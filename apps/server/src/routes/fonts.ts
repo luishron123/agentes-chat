@@ -47,13 +47,14 @@ export function registerFonts(api: OpenAPIHono): void {
 
   api.get("/fonts/:id{[a-z0-9-]+}/static.json", (c) => {
     const id = c.req.param("id");
-    if (!catalogFont(id)) return apiError(c, 404, "font.not_found", "No such font on this server");
+    const font = catalogFont(id);
+    if (!font) return apiError(c, 404, "font.not_found", "No such font on this server");
     const v = fontsVersion();
     const files = Object.fromEntries(
       Object.entries(catalogStaticFiles(id)).map(([key, path]) => [key, `/api/fonts/v/${v}/${path}`]),
     );
     c.header("cache-control", A_DAY);
-    return c.json({ files }, 200);
+    return c.json({ files, metrics: font.metrics }, 200);
   });
 
   api.get("/fonts/v/:version/:id{[a-z0-9-]+}/*", async (c) => {

@@ -9497,3 +9497,45 @@ export interface IntegrationAppSecrets {
   token?: string;
   webhookSecret?: string | null;
 }
+
+/** Vertical alignment metrics (fractions of 1em + `--cap-mid`/`--cap-top` in `ex`, ADR 0220 addendum). */
+export interface FontAlignMetrics {
+  ascent: number;
+  descent: number;
+  capHeight: number;
+  xHeight: number;
+  capMid: number;
+  capTop: number;
+}
+
+/** One of the signed-in person's custom app fonts (`GET /api/app/me/fonts`, ADR 0220 addendum). */
+export interface UserFont {
+  id: string;
+  ref: string;
+  cssFamily: string;
+  family: string;
+  style: string;
+  weight: number;
+  weightRange: [number, number] | null;
+  italic: boolean;
+  format: "ttf" | "otf" | "woff";
+  size: number;
+  embedding: "installable" | "editable" | "preview" | "restricted";
+  metrics: FontAlignMetrics;
+  cssUrl: string;
+  fileUrl: string;
+  staticUrl: string;
+  createdAt: string;
+}
+
+export interface UserFontList {
+  fonts: UserFont[];
+  limit: number;
+}
+
+export interface UserFontStatic {
+  files: Record<string, string>;
+  format: "ttf" | "otf" | "woff";
+  cssFamily: string;
+  metrics: FontAlignMetrics;
+}

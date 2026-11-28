@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Platform, Text as RNText, type TextProps as RNTextProps, StyleSheet, type TextStyle } from "react-native";
+import { useAppFont } from "./app-font";
 import { useTextScale } from "./text-scale";
 import { useTheme } from "./theme";
 import {
@@ -73,8 +74,11 @@ export function fieldText(style: TypeStyle, fontWeight?: Weight): TextStyle {
  */
 export function useSystemText(style: TypeStyle, fontWeight?: Weight): TextStyle {
   const k = useTextScale();
+  const appFont = useAppFont();
   const base = typeStyle(os, style, fontWeight);
-  return k === 1 ? base : { ...base, ...scaleMetrics(base.fontSize, base.lineHeight, k) };
+  const scaled = k === 1 ? base : { ...base, ...scaleMetrics(base.fontSize, base.lineHeight, k) };
+  const face = appFont?.face(base.fontWeight, false);
+  return face ? { ...scaled, ...face } : scaled;
 }
 
 /** `useSystemText` for a one-line field: no line height, as `fieldText`. */
@@ -155,20 +159,25 @@ export function textLineOf(
 export function Text({ variant = "body", tone, style, maxFontSizeMultiplier, ...rest }: TextProps) {
   const { colors } = useTheme();
   const appScale = useTextScale();
+  const appFont = useAppFont();
   const color = colors[tone ?? DEFAULT_TONE[variant]];
   const cap = maxFontSizeMultiplier ?? MAX_SCALE[variant];
-  const own = appScale === 1 ? null : StyleSheet.flatten(style);
+  const own = appScale === 1 && !appFont ? null : StyleSheet.flatten(style);
   const fixed = own?.fontSize != null || (cap != null && cap > 0 && cap <= 1);
   const k = appScale === 1 || fixed ? 1 : cap != null && cap > 0 ? Math.min(appScale, cap) : appScale;
   const base = variantStyle(variant);
   const sized = k === 1 ? base : { ...base, ...scaleMetrics(base.fontSize ?? 17, base.lineHeight ?? 22, k) };
   // A line set over the variant (and no size of its own) grows with the size, or the letters clip.
   const line = k !== 1 && own?.lineHeight != null ? { lineHeight: Math.round(own.lineHeight * k) } : null;
+  const face =
+    appFont && own?.fontFamily == null
+      ? appFont.face(own?.fontWeight ?? base.fontWeight, own?.fontStyle === "italic")
+      : null;
   return (
     <RNText
       {...rest}
       maxFontSizeMultiplier={k !== 1 && cap != null && cap > 0 ? Math.max(1, cap / k) : cap}
-      style={[sized, { color }, style, line]}
+      style={[sized, { color }, style, line, face]}
     />
   );
 }

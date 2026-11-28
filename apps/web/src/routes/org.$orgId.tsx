@@ -1,4 +1,5 @@
-import { useApi, useMe } from "@agenteschat/client";
+import { useApi, useMe, useUserFonts } from "@agenteschat/client";
+import { userFontIdOf } from "@agenteschat/client/lib/chat-look";
 import { membershipIn, settingUp } from "@agenteschat/client/lib/guards";
 import { can } from "@agenteschat/client/lib/permissions";
 import { useToolLabelSource } from "@agenteschat/client/lib/tool-labels";
@@ -7,7 +8,7 @@ import { createFileRoute, Outlet, redirect, useNavigate, useRouterState } from "
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { requireUserIn } from "@/app/guards";
-import { usePageTextSize } from "@/chat/look";
+import { usePageAppFont, usePageTextSize } from "@/chat/look";
 import { ServerUpdateNotice } from "@/components/AboutSettings";
 import { useFollowPickedAgent } from "@/components/AppIconPicker";
 import { Arrival } from "@/components/arrival/Arrival";
@@ -95,7 +96,9 @@ function OrgLayout() {
   useToolLabelSource(i18n, orgId, useApi().connectors.toolLabels);
   // …and the ones it still shows for what was already read elsewhere close.
   useWebPushClear();
+  const userFonts = useUserFonts(Boolean(userFontIdOf(membership?.chatPrefs?.font)));
   usePageTextSize(membership?.chatPrefs);
+  usePageAppFont(membership?.chatPrefs, userFonts.data?.fonts);
   useWorkspaceAccent(membership?.accent);
   // An agent picked as the app icon follows its name and look in its workspace (ADR 0179).
   useFollowPickedAgent(orgId);

@@ -1,4 +1,5 @@
 import { inflateSync } from "node:zlib";
+import { type FontAlignMetrics, fontAlignMetrics } from "@agenteschat/live";
 
 /**
  * A font file read the safe way (ADR 0220 §2): what the server needs of a font a person or an agent uploads, or of one
@@ -28,6 +29,8 @@ export interface FontInfo {
   style: string;
   /** 100 to 900, from the OS/2 table (400 when it has none). */
   weight: number;
+  /** Variable font weight range `[min, max]` from `fvar` `wght` axis when present. */
+  weightRange?: [number, number];
   italic: boolean;
   /**
    * What its license lets documents do with it (OS/2 `fsType`): `installable` and `editable` embed anywhere,
@@ -35,6 +38,8 @@ export interface FontInfo {
    * `restricted` embeds nowhere.
    */
   embedding: "installable" | "editable" | "preview" | "restricted";
+  /** Vertical alignment metrics (fractions of 1em + `--cap-mid`/`--cap-top` in `ex`). */
+  metrics: FontAlignMetrics;
   /** The sfnt bytes (unwrapped from a WOFF), what metrics and PDFs read. */
   sfnt: Uint8Array;
 }
@@ -44,6 +49,8 @@ export interface FontMetrics {
   ascent: number;
   descent: number;
   lineGap: number;
+  capHeight: number;
+  xHeight: number;
   /** Advance width of a character in font units, or null when the font lacks it. */
   advanceOf(codePoint: number): number | null;
 }
@@ -100,14 +107,20 @@ interface Table {
   length: number;
 }
 
+/** Rounds a byte length up to a 4-byte boundary without 32-bit signed bitwise coercion (ADR 0220 §2). */
+function align4(n: number): number {
+  return Math.ceil(n / 4) * 4;
+}
+
 /** WOFF 1.0 to the sfnt it wraps: each table inflated (zlib) when compressed, checked against its stated length. */
 function unwrapWoff(bytes: Uint8Array): Uint8Array {
   const r = new Reader(bytes);
   const flavor = r.u32(4);
   const numTables = r.u16(12);
   const totalSfntSize = r.u32(16);
+  const maxSize = FONT_MAX_BYTES * 4;
   if (numTables === 0 || numTables > MAX_TABLES) throw new FontError("The font has no tables or too many");
-  if (totalSfntSize > FONT_MAX_BYTES * 4) throw new FontError("The font is too large once unpacked");
+  if (totalSfntSize > maxSize) throw new FontError("The font is too large once unpacked");
   const entries: { tag: string; offset: number; compLength: number; origLength: number; checksum: number }[] = [];
   for (let i = 0; i < numTables; i++) {
     const at = 44 + i * 20;
@@ -121,8 +134,11 @@ function unwrapWoff(bytes: Uint8Array): Uint8Array {
   }
   const headerSize = 12 + numTables * 16;
   let size = headerSize;
-  for (const e of entries) size += (e.origLength + 3) & ~3;
-  if (size > FONT_MAX_BYTES * 4) throw new FontError("The font is too large once unpacked");
+  for (const e of entries) {
+    if (e.origLength > maxSize) throw new FontError("The font is too large once unpacked");
+    size += align4(e.origLength);
+    if (size > maxSize) throw new FontError("The font is too large once unpacked");
+  }
   const out = new Uint8Array(size);
   const view = new DataView(out.buffer);
   view.setUint32(0, flavor);
@@ -146,7 +162,7 @@ function unwrapWoff(bytes: Uint8Array): Uint8Array {
     view.setUint32(rec + 8, at);
     view.setUint32(rec + 12, e.origLength);
     out.set(data, at);
-    at += (e.origLength + 3) & ~3;
+    at += align4(e.origLength);
   });
   return out;
 }
@@ -297,9 +313,86 @@ function cmapOf(r: Reader, tables: Map<string, Table>): (codePoint: number) => n
   };
 }
 
+/** Variable font `wght` axis bounds `[min, max]` from `fvar`, or undefined for a static face. */
+function fvarWeightRange(r: Reader, tables: Map<string, Table>): [number, number] | undefined {
+  const fvar = tables.get("fvar");
+  if (!fvar || fvar.length < 16) return undefined;
+  const axesOffset = r.u16(fvar.offset + 4);
+  const axisCount = Math.min(r.u16(fvar.offset + 8), 32);
+  const axisSize = r.u16(fvar.offset + 10);
+  if (axisSize < 20) return undefined;
+  for (let i = 0; i < axisCount; i++) {
+    const at = fvar.offset + axesOffset + i * axisSize;
+    if (at + 20 > fvar.offset + fvar.length) break;
+    if (r.tag(at) !== "wght") continue;
+    // Fixed 16.16 signed values: shift right by 16 for the integer part.
+    const rawMin = r.view.getInt32(at + 4) / 65536;
+    const rawMax = r.view.getInt32(at + 12) / 65536;
+    const lo = Math.min(900, Math.max(100, Math.round(rawMin)));
+    const hi = Math.min(900, Math.max(100, Math.round(rawMax)));
+    if (hi > lo) return [lo, hi];
+  }
+  return undefined;
+}
+
+/** Reads a TrueType glyph's `yMax` from `loca`+`glyf`, used only when `OS/2` lacks `sCapHeight` or `sxHeight`. */
+function glyfYMax(
+  r: Reader,
+  tables: Map<string, Table>,
+  head: Table,
+  glyphOf: (cp: number) => number,
+  cp: number,
+): number | null {
+  const loca = tables.get("loca");
+  const glyf = tables.get("glyf");
+  if (!loca || !glyf) return null;
+  const gid = glyphOf(cp);
+  if (gid === 0) return null;
+  const longLoca = r.i16(head.offset + 50) === 1;
+  const step = longLoca ? 4 : 2;
+  if ((gid + 2) * step > loca.length) return null;
+  const start = longLoca ? r.u32(loca.offset + gid * 4) : r.u16(loca.offset + gid * 2) * 2;
+  const end = longLoca ? r.u32(loca.offset + (gid + 1) * 4) : r.u16(loca.offset + (gid + 1) * 2) * 2;
+  if (end <= start || end - start < 10 || end > glyf.length) return null;
+  const yMax = r.i16(glyf.offset + start + 8);
+  return yMax > 0 ? yMax : null;
+}
+
+function verticalMetrics(r: Reader, tables: Map<string, Table>, glyphOf: (cp: number) => number) {
+  const head = need(tables, "head", 54);
+  const hhea = need(tables, "hhea", 36);
+  const unitsPerEm = r.u16(head.offset + 18) || 1000;
+  const os2 = tables.get("OS/2");
+  // Browsers line text up by the typographic metrics when the font asks for them (USE_TYPO_METRICS), else hhea.
+  const useTypo = os2 && os2.length >= 78 && (r.u16(os2.offset + 62) & 0x80) !== 0;
+  const ascent = useTypo && os2 ? r.i16(os2.offset + 68) : r.i16(hhea.offset + 4);
+  const descent = useTypo && os2 ? r.i16(os2.offset + 70) : r.i16(hhea.offset + 6);
+  const lineGap = useTypo && os2 ? r.i16(os2.offset + 72) : r.i16(hhea.offset + 8);
+  const os2Version = os2 && os2.length >= 2 ? r.u16(os2.offset) : -1;
+  let xHeight = os2 && os2Version >= 2 && os2.length >= 88 ? r.i16(os2.offset + 86) : 0;
+  let capHeight = os2 && os2Version >= 2 && os2.length >= 90 ? r.i16(os2.offset + 88) : 0;
+  if (capHeight <= 0) {
+    capHeight = glyfYMax(r, tables, head, glyphOf, 0x48) ?? Math.round(Math.max(ascent, unitsPerEm * 0.7) * 0.72);
+  }
+  if (xHeight <= 0) {
+    xHeight = glyfYMax(r, tables, head, glyphOf, 0x78) ?? Math.round(capHeight * 0.72);
+  }
+  const maxUnit = unitsPerEm * 2;
+  capHeight = Math.min(maxUnit, Math.max(1, capHeight));
+  xHeight = Math.min(maxUnit, Math.max(1, xHeight));
+  const align = fontAlignMetrics({
+    ascent: ascent / unitsPerEm,
+    descent: Math.abs(descent) / unitsPerEm,
+    capHeight: capHeight / unitsPerEm,
+    xHeight: xHeight / unitsPerEm,
+  });
+  return { unitsPerEm, ascent, descent, lineGap, capHeight, xHeight, align };
+}
+
 /**
- * Reads a font file: refuses what isn't one (or is too big, or malformed), and says its names, weight, slant and
- * embedding rights. A WOFF is unwrapped; WOFF2 isn't taken (its tables need a decoder the server doesn't carry).
+ * Reads a font file: refuses what isn't one (or is too big, or malformed), and says its names, weight, slant,
+ * alignment metrics and embedding rights. A WOFF is unwrapped; WOFF2 isn't taken (its tables need a decoder the
+ * server doesn't carry).
  */
 export function readFont(input: Uint8Array): FontInfo {
   if (input.length > FONT_MAX_BYTES) throw new FontError("The font is over 10 MB");
@@ -319,7 +412,7 @@ export function readFont(input: Uint8Array): FontInfo {
   const maxp = need(tables, "maxp", 6);
   if (r.u16(maxp.offset + 4) > MAX_GLYPHS) throw new FontError("The font has too many glyphs");
   need(tables, "hmtx", 4);
-  cmapOf(r, tables);
+  const glyphOf = cmapOf(r, tables);
   const names = namesOf(r, tables);
   if (!names.family) throw new FontError("The font has no family name");
   const os2 = tables.get("OS/2");
@@ -336,13 +429,17 @@ export function readFont(input: Uint8Array): FontInfo {
     else if (fsType & 0x0008) embedding = "editable";
     if (os2.length >= 64 && (r.u16(os2.offset + 62) & 1) !== 0) italic = true;
   }
+  const weightRange = fvarWeightRange(r, tables);
+  const { align } = verticalMetrics(r, tables, glyphOf);
   return {
     format,
     family: names.family,
     style: names.style || (italic ? "Italic" : "Regular"),
     weight,
+    ...(weightRange ? { weightRange } : {}),
     italic,
     embedding,
+    metrics: align,
     sfnt,
   };
 }
@@ -351,25 +448,20 @@ export function readFont(input: Uint8Array): FontInfo {
 export function fontMetrics(sfnt: Uint8Array): FontMetrics {
   const r = new Reader(sfnt);
   const tables = tablesOf(r);
-  const head = need(tables, "head", 54);
   const hhea = need(tables, "hhea", 36);
   const hmtx = need(tables, "hmtx", 4);
-  const unitsPerEm = r.u16(head.offset + 18) || 1000;
   const numberOfHMetrics = Math.max(1, r.u16(hhea.offset + 34));
   if (numberOfHMetrics * 4 > hmtx.length) throw new FontError("The font's widths are cut short");
   const glyphOf = cmapOf(r, tables);
-  const os2 = tables.get("OS/2");
-  // Browsers line text up by the typographic metrics when the font asks for them (USE_TYPO_METRICS), else hhea.
-  const useTypo = os2 && os2.length >= 78 && (r.u16(os2.offset + 62) & 0x80) !== 0;
-  const ascent = useTypo && os2 ? r.i16(os2.offset + 68) : r.i16(hhea.offset + 4);
-  const descent = useTypo && os2 ? r.i16(os2.offset + 70) : r.i16(hhea.offset + 6);
-  const lineGap = useTypo && os2 ? r.i16(os2.offset + 72) : r.i16(hhea.offset + 8);
+  const { unitsPerEm, ascent, descent, lineGap, capHeight, xHeight } = verticalMetrics(r, tables, glyphOf);
   const cache = new Map<number, number | null>();
   return {
     unitsPerEm,
     ascent,
     descent,
     lineGap,
+    capHeight,
+    xHeight,
     advanceOf(cp) {
       const hit = cache.get(cp);
       if (hit !== undefined) return hit;

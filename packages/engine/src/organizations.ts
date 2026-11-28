@@ -27,6 +27,7 @@ import { recordAudit } from "./audit";
 import { caches, cachesEnabled } from "./cache";
 import { memberCardVia } from "./card-via";
 import {
+  assertOwnAppFont,
   assertOwnWallpaper,
   type ChatPrefs,
   chatPrefsOf,
@@ -884,6 +885,7 @@ export async function setChatPrefs(db: Database, userId: string, orgId: string, 
   // A conversation's own background changes one at a time (`setConversationWallpaper`): the map is never replaced.
   const { wallpapers: _one, ...known } = chatPrefsOf(patch);
   assertOwnWallpaper(known.wallpaper, userId);
+  await assertOwnAppFont(db, known.font, userId);
   const prefs = (await saveChatPrefs(db, orgId, userId, known)) ?? {};
   // My other devices take it at once (`chat.prefs` on my topic).
   await publishUserEvent(pubsub, orgId, userId, { type: "chat.prefs", chatPrefs: prefs });

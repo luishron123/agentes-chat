@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Text as RNText, StyleSheet } from "react-native";
 import { serverUrl } from "@/lib/server";
 import { useOrg } from "@/providers/org";
-import { Icon } from "@/ui";
+import { Icon, useAppFont } from "@/ui";
 import { router } from "@/ui/navigation";
 import { messageRefHref } from "../links/app-links";
 import { useColors } from "../shared/hooks";
@@ -19,12 +19,13 @@ import { messageRefWords } from "./logic";
 export function MessageRefText({ link }: { link: MessageLink }) {
   const { t } = useTranslation();
   const c = useColors();
+  const bold = useAppFont()?.face("600", false);
   const { orgId } = useOrg();
   const card = useMessageCard(link.orgId, link.messageId);
   const icon = <Icon name="chat" size={14} color={c.ink} />;
   if (card.isPending) {
     return (
-      <RNText accessibilityLabel={t("messageRefs.message")} style={[styles.ref, { backgroundColor: c.sunken }]}>
+      <RNText accessibilityLabel={t("messageRefs.message")} style={[styles.ref, bold, { backgroundColor: c.sunken }]}>
         {icon}
       </RNText>
     );
@@ -32,7 +33,9 @@ export function MessageRefText({ link }: { link: MessageLink }) {
   const m = card.data;
   if (!m) {
     return (
-      <RNText style={[styles.ref, { backgroundColor: c.sunken, color: c.muted }]}>{messageRefLabel(t, null)}</RNText>
+      <RNText style={[styles.ref, bold, { backgroundColor: c.sunken, color: c.muted }]}>
+        {messageRefLabel(t, null)}
+      </RNText>
     );
   }
   return (
@@ -40,7 +43,7 @@ export function MessageRefText({ link }: { link: MessageLink }) {
       accessibilityRole="link"
       accessibilityLabel={messageRefLabel(t, m)}
       onPress={() => router.push(messageRefHref(link.orgId, m, orgId, serverUrl()) as Href)}
-      style={[styles.ref, { backgroundColor: c.sunken, color: c.ink }]}
+      style={[styles.ref, bold, { backgroundColor: c.sunken, color: c.ink }]}
     >
       {messageRefWords(t, m)}
       {icon}

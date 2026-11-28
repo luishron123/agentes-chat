@@ -1164,6 +1164,7 @@ export const featureKeysEn = {
       activity: "tools, what agents did",
       chatLook: "bubbles, messages, conversation",
       wallpaper: "background, wallpaper, photo",
+      appFont: "font, typeface, text, arial, lexend, custom",
       agentStyle: "technical, simple, tone",
       sounds: "sound, quiet, silent",
       appearance: "theme, dark, light, mode",

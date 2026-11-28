@@ -125,6 +125,8 @@ export const MULTIPART_PATHS = [
   /\/organizations\/[^/]+\/imports\/files$/,
   /\/organizations\/[^/]+\/channels\/[^/]+\/voice$/,
   /\/feedback\/files$/,
+  // A person's own app font upload (ADR 0220 addendum).
+  /\/me\/fonts$/,
 ];
 /** Multipart overhead allowed on top of an uploaded file itself. */
 export const MULTIPART_SLACK_BYTES = 64 * 1024;

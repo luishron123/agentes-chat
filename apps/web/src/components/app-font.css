@@ -1,0 +1,309 @@
+/*
+ * App-wide font picker (AppFontDialog.tsx, ADR 0220 addendum): two-column layout mirroring WallpaperDialog,
+ * collapsing to one column with the live preview on top on narrow viewports.
+ */
+
+.app-font-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.app-font-dialog__cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: 24px;
+  align-items: start;
+}
+
+.app-font-dialog__choices {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.app-font-dialog__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.app-font-dialog__cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.app-font-dialog__scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 2px;
+  min-width: 0;
+}
+
+.app-font-dialog__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.app-font-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.app-font-dialog__section-title {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--faint);
+}
+
+.app-font-dialog__limit {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.app-font-dialog__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.app-font-dialog__user-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.app-font-dialog__user-row > .app-font-option {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-font-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--out),
+    border-color var(--dur-fast) var(--out),
+    box-shadow var(--dur-fast) var(--out);
+}
+
+.app-font-option:hover {
+  background: var(--plate-soft);
+  border-color: var(--line2);
+}
+
+.app-font-option[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+html:not([data-pointer]) .app-font-option:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.app-font-option__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.app-font-option__name {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-font-option__desc {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--faint);
+}
+
+.app-font-option__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.app-font-option__tag {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.app-font-option__check {
+  color: var(--ink);
+}
+
+.app-font-dialog__upload {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.app-font-dialog__hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--faint);
+}
+
+.app-font-dialog__empty {
+  margin: 8px 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--faint);
+}
+
+/* Preview column */
+.app-font-dialog__side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.app-font-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line2);
+  background: var(--bg);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.app-font-preview__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.app-font-preview__label {
+  flex: none;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--faint);
+}
+
+.app-font-preview__name {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-font-specimen {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+}
+
+.app-font-specimen__heading {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.app-font-specimen__body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-muted);
+}
+
+.app-font-specimen__count {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.app-font-preview .chat-look__mini {
+  height: auto;
+  overflow: visible;
+  border-radius: 10px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.app-font-preview .chat-look__mini .channel__messages {
+  height: auto;
+  padding: 10px 4px;
+  zoom: 0.85;
+}
+
+.app-font-preview .chat-look__mini .ac-msg__text {
+  white-space: normal;
+}
+
+.app-font-dialog__note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 17px;
+  color: var(--faint);
+}
+
+@media (max-width: 760px) {
+  .app-font-dialog__cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-font-dialog__side {
+    order: -1;
+  }
+  .app-font-dialog__scroll {
+    max-height: none;
+    overflow-y: visible;
+  }
+}

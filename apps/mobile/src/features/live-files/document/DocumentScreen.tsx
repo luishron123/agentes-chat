@@ -689,7 +689,7 @@ function LiveDocument({
             haptic={false}
             onPress={() => openTalk({ selection: null })}
             accessibilityRole="button"
-            style={styles.pendingPill}
+            contentStyle={styles.pendingPill}
           >
             <Icon name="chat" size={15} color={c.muted} />
             <Text variant="footnote" tone="ink2" style={styles.bold}>

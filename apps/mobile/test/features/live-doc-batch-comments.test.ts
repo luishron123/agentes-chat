@@ -115,8 +115,9 @@ describe("mobile live document batch comments UI wiring", () => {
     const row = src("features/chat/MessageRow.tsx");
     expect(row).toContain("messageLiveRefs(m)");
     expect(row).toContain("<MessageLiveRefs liveRefs={liveRefs}");
-    expect(row).toContain("gap={liveRef || liveRefs.length > 0 ? 0 : rowGap}");
-    expect(row).toContain("(liveRef !== null || liveRefs.length > 0) && styles.replied");
+    expect(row).toContain("const liveAbove = liveRef !== null || liveRefs.length > 0;");
+    expect(row).toContain("gap={quoteGap}");
+    expect(row).toContain("liveAbove && styles.replied");
   });
 
   test("restores pending comments without duplicates and drops matching items on retry", () => {

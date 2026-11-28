@@ -998,6 +998,8 @@ function RowBody({
   // (`BubblePartContext`, `BUBBLE_JOIN`).
   const bubblePart = bubbled ? { fill: otherFill, edge: bubbleEdge } : null;
   const partTop = bubbled && (body || media) ? BUBBLE_JOIN - rhythm.part : cardTop;
+  const liveAbove = liveRef !== null || liveRefs.length > 0;
+  const quoteGap = liveAbove ? 0 : rowGap;
   return (
     <>
       {pairRow && m.author.id ? (
@@ -1018,9 +1020,7 @@ function RowBody({
           <MessageLiveRefs liveRefs={liveRefs} messageId={m.id} />
         </View>
       ) : null}
-      {quote && !inBubble ? (
-        <QuoteAbove look={look} reply={quote} onJump={onQuote} gap={liveRef || liveRefs.length > 0 ? 0 : rowGap} />
-      ) : null}
+      {quote && !inBubble ? <QuoteAbove look={look} reply={quote} onJump={onQuote} gap={quoteGap} /> : null}
       <Pressable
         onPress={onTap}
         onLongPress={press}
@@ -1037,7 +1037,7 @@ function RowBody({
           rowFrame(rhythm.block, rowGap),
           // On the quote it answers (or the line about a file's part), its plate never over it.
           quoteAbove && styles.replied,
-          (liveRef !== null || liveRefs.length > 0) && styles.replied,
+          liveAbove && styles.replied,
           // A mention of me: the row's tint says it, with round corners; no accent bar on its left edge. In bubbles the
           // bubble says it.
           mentionsMe && !inBubble && { backgroundColor: `${c.amber}17`, borderRadius: 14 },

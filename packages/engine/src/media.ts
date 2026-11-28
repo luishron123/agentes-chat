@@ -1,6 +1,6 @@
 import { and, count, type Database, type Executor, eq, gte, schema, sql } from "@agenteschat/db";
 import { caches } from "./cache";
-import { liveRefsOf } from "./live/conversation";
+import { liveRefsOf } from "./live/refs";
 
 /**
  * GIFs and stickers in chat (ADR 0091): what a message carries in `meta.media`, the agents' sticker moods and

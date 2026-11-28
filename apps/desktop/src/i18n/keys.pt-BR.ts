@@ -8,10 +8,31 @@ import type { LocaleStrings } from "@agenteschat/i18n/plurals";
  * its `›` (`\u00a0`), so a line never breaks inside it.
  */
 export const desktopPtBR = {
+  permissionAsk: {
+    title: "O agentes.chat precisa de {{permission}}",
+    done: "Já permiti",
+    later: "Agora não",
+    trayTitle: "Aguardando {{permission}}",
+    why: {
+      app_management: "Os agentes precisam disso para alterar apps neste {{device}}.",
+      screen: "Os agentes precisam disso para tirar capturas de tela deste {{device}}.",
+      accessibility: "Os agentes precisam disso para clicar e digitar em apps neste {{device}}.",
+      disk: "Os agentes precisam disso para abrir seus arquivos sem o macOS perguntar a cada pasta.",
+      network: "Os agentes precisam disso para alcançar celulares e aparelhos na sua rede.",
+      camera: "Os agentes precisam disso para usar a câmera deste {{device}}.",
+      microphone: "Os agentes precisam disso para usar o microfone deste {{device}}.",
+      automation: "Os agentes precisam disso para controlar outros apps neste {{device}}.",
+    },
+  },
   /** This computer's name in the copy: "este {{device}}", "neste {{device}}" (all masculine). */
   device: { mac: "Mac", windows: "PC", linux: "computador" },
   /** O nome das janelas do próprio app (a lista do Dock, o menu Janela, o Mission Control). */
   windowTitle: { welcome: "Boas-vindas", prefs: "Preferências" },
+  background: {
+    title: "O agentes.chat continua aberto",
+    bodyMac: "Ele fica na barra de menus, no alto da tela. É por lá que você abre o app ou sai dele.",
+    bodyTray: "Ele fica na bandeja do sistema. É por lá que você abre o app ou sai dele.",
+  },
   common: {
     cancel: "Cancelar",
     close: "Fechar",
@@ -71,6 +92,12 @@ export const desktopPtBR = {
         capturing: "tirando um print",
         tabs: "trocando de aba",
       },
+    },
+    apps: {
+      title: "{{agent}} está usando {{app}}",
+      detail: "Seu mouse e teclado continuam seus",
+      stop: "Parar",
+      stopped: "{{agent}} parou de usar seus apps",
     },
     label: "agentes.chat",
     now: "Agora",
@@ -135,12 +162,17 @@ export const desktopPtBR = {
     allowedOne: "{{folder}} liberada para {{agent}}",
     allowedAll: "{{folder}} liberada para todos os agentes",
     denied: "Recusado. {{agent}} avisa no chat.",
+    answerFailed: "Não deu para responder a este pedido: {{message}}",
     notifTitle: "{{agent}} quer usar a pasta {{folder}}",
     allowedTitle: "{{name}} ligou {{tool}} pelo agentes.chat",
     allowedBody: "Se não foi você, desfaça aqui.",
     allowedUndo: "Desfazer",
     allowedOk: "Ok",
     allowedUndone: "Desligado de novo: {{tool}}",
+    pickTitle: "{{name}} pede uma pasta para os agentes",
+    pickTitleAgent: "{{name}} pede uma pasta para {{agent}}",
+    pickBody: "Escolha qual pasta liberar neste {{device}}.",
+    pickChoose: "Escolher pasta",
     quitTitle: "Sair do agentes.chat?",
     quitBody:
       "Os agentes não conseguem usar este {{device}} com o app fechado. O que já está rodando termina e manda o resultado quando você abrir de novo.",
@@ -495,6 +527,16 @@ export const desktopPtBR = {
     waiting: "Esperando {{by}} deixar entrar…",
     done: "Conectado a {{org}}",
     share: "Deixar o workspace todo usar",
+    internet: "Agentes usam a internet deste computador",
+    internetOn: "Sites e servidores que os agentes acessam veem a sua localização",
+    internetOff: "Desligado: os agentes usam a conexão de sempre",
+    internetHint:
+      "Os agentes do workspace acessam a internet pela conexão deste computador: sites, git, SSH, bancos de dados e outras conexões TCP. Nunca nada da sua própria rede, nem e-mail pela porta 25. A IA dos agentes, consultas de nome, chamadas e outro tráfego UDP usam a conexão de sempre, assim como tudo enquanto este computador estiver offline.",
+    internetHintProxy:
+      "O navegador dos agentes do workspace e os programas que seguem as configurações de proxy (git por HTTPS, curl, a maioria das ferramentas de linha de comando) acessam a internet pela conexão deste computador. SSH, clientes de banco de dados e outros programas que ignoram as configurações de proxy usam a conexão de sempre, assim como a IA dos agentes, consultas de nome e tráfego UDP. Nunca nada da sua própria rede, nem e-mail pela porta 25. Enquanto este computador estiver offline, tudo usa a conexão de sempre.",
+    internetOnly: "Usar só a internet deste computador",
+    internetOnlyHint:
+      "Os agentes usam só a internet deste computador, inclusive a IA, e nunca a conexão de sempre. Enquanto ele estiver offline, ficam sem internet até ele voltar.",
     shareOff: "Só você por enquanto",
     shareHint: "Os agentes de todos em {{org}} podem rodar tarefas nele, com o seu usuário.",
     addFolders: "Adicionar pastas",
@@ -542,6 +584,10 @@ export const desktopPtBR = {
     grokDesc: "Escreve e muda código nas pastas liberadas, com a sua conta do Grok.",
     antigravityName: "Antigravity CLI",
     antigravityDesc: "Escreve e muda código nas pastas liberadas, com a sua conta do Gemini.",
+    devinName: "Devin CLI",
+    devinDesc: "Escreve e muda código nas pastas liberadas, com a sua conta do Devin.",
+    devinWindows:
+      "O Devin ainda não roda no Windows: aqui a CLI dele não consegue manter separado o login de cada conta. Os agentes pensam com o Devin num computador Mac ou Linux.",
     found: "Encontrado",
     notFound: "Não encontrado",
     loggedOut: "Sem login",
@@ -843,6 +889,7 @@ export const desktopPtBR = {
       brainMaxDesc:
         "Quantas ficam abertas em cada workspace. Mais conversas abertas respondem mais rápido, mas usam mais memória.",
       brainIdle: "Fechar conversa parada depois de",
+      mixed: "Diferente em cada workspace: {{values}}. Uma mudança aqui vale para todos.",
       folder: "Pasta dos agentes",
       folderDesc: "Uma pasta por workspace, com uma pasta para cada agente.",
     },

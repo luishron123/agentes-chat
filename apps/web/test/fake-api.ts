@@ -25,7 +25,6 @@ import type {
   Availability,
   BrainMachine,
   Channel,
-  ChannelCategory,
   ChannelMember,
   ChannelOverride,
   ComposioUsage,
@@ -60,6 +59,7 @@ import type {
   JoinApproval,
   JoinClaim,
   JoinRequest,
+  LocalSpeech,
   Me,
   Member,
   MemberPresence,
@@ -120,6 +120,7 @@ import { stepIndex } from "@agenteschat/client/lib/onboarding";
 import type { PlanModel } from "@agenteschat/client/lib/plans";
 import { type LodiPrefs, lodiPrefsOf } from "@agenteschat/client/lib/right-hand-prefs";
 import { grants, rowMax, SUMMARY_ORDER, withRowHolders } from "@agenteschat/client/lib/roles";
+import type { ServerRelease } from "@agenteschat/client/lib/server-release";
 import { sidebarItemOrder, sidebarSections } from "@agenteschat/client/lib/sidebar-items";
 import { driveFolder, isSecretFile } from "@agenteschat/ui/names";
 import { createFakeAccess } from "./fakes/access";
@@ -131,6 +132,7 @@ import { createMockCustomConnectors } from "./fakes/custom-connectors";
 import { createFakeDashboards, type FakeDashboards } from "./fakes/dashboards";
 import { createFakeDatabases, type FakeDatabases } from "./fakes/databases";
 import { createFakeDevices, type FakeDevices } from "./fakes/devices";
+import { createFakeIntegrationApps } from "./fakes/integration-apps";
 import { createFakeLive, type FakeLive } from "./fakes/live";
 import { createFakeMachines, type FakeMachines, withNamed } from "./fakes/machines";
 import { createFakeMail, type FakeMail } from "./fakes/mail";
@@ -259,8 +261,6 @@ export interface FakeState {
   /** The archived channels the viewer may bring back (`chat.archived`). */
   archivedChannels?: ArchivedChannel[];
   channels: Channel[];
-  /** Sidebar categories (ADR 0080); absent: none. */
-  channelCategories?: ChannelCategory[];
   channelMembers: Record<string, ChannelMember[]>;
   messages: Message[];
   invitations: InvitationWithStatus[];
@@ -408,6 +408,10 @@ export interface FakeState {
   edition?: Edition;
   /** Overrides `system.instance` (default: agentes.chat Cloud). */
   instance?: Partial<Instance>;
+  /** `system.serverRelease`: the newest server release on GitHub (default: none found). */
+  serverRelease?: ServerRelease | null;
+  /** How many times the app asked for it. */
+  serverReleaseAsked?: number;
   /** `agents.brainMachines`: the computers a new agent could think on ("Criar agente"); unset = none. */
   brainMachines?: BrainMachine[];
   /** `agents.newAgentSetup`: what a new agent starts thinking with; unset = none ("Automático"). */
@@ -432,6 +436,8 @@ export interface FakeState {
    * (null). Saving one makes GIFs available here (`media.gifsAvailable`), removing it takes them away.
    */
   gifKey?: GifKey;
+  /** `system.speechLocal` for the installation's owner (with `speechKey`): unset = not offered here. */
+  speechLocal?: LocalSpeech;
   /** `system.speechKey`: unset = I'm not the installation's owner on a self-hosted server (null). */
   speechKey?: SpeechKey;
   /** The keys a provider refuses when `system.saveSpeechKey` tries them (422, nothing kept). */
@@ -708,6 +714,8 @@ export const OPENROUTER_KEY: Credential = {
 type MediaSetting =
   | "voiceMessages"
   | "voiceAvailable"
+  | "speechState"
+  | "speechOwner"
   | "gifs"
   | "gifRating"
   | "agentStickers"
@@ -735,6 +743,10 @@ function mediaSettings(state: FakeState): Pick<OrgSettings, MediaSetting> {
     agentMedia: state.media?.agentMedia ?? "sometimes",
     voiceMessages: state.media?.voiceMessages ?? true,
     voiceAvailable: state.media?.voiceAvailable ?? false,
+    // Unset: a server older than `speechState`, whose microphone shows only with an engine.
+    ...(state.media?.speechState
+      ? { speechState: state.media.speechState, speechOwner: state.media.speechOwner ?? null }
+      : {}),
     gifsAvailable: state.media?.gifsAvailable ?? true,
     agentMediaAvailable: state.media?.agentMediaAvailable ?? true,
   };
@@ -1290,6 +1302,7 @@ const id = (prefix: string) => `${prefix}-${++n}`;
 /** Served by the in-memory fakes in `test/fakes` (same shapes as the server). */
 type FakedParts =
   | "apps"
+  | "integrationApps"
   | "wiki"
   | "notifications"
   | "sandbox"
@@ -1507,6 +1520,10 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
   return {
     system: {
       health: async () => ({ status: "ok", version: "test", edition: state.edition ?? "cloud" }),
+      serverRelease: async () => {
+        state.serverReleaseAsked = (state.serverReleaseAsked ?? 0) + 1;
+        return state.serverRelease ?? null;
+      },
       instance: async () => ({
         name: "agentes.chat",
         version: "test",
@@ -1637,6 +1654,20 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
         state.speechKey = { provider: null, hint: null, state: "off", envProviders: [] };
         state.media = { ...state.media, voiceAvailable: false };
         return state.speechKey;
+      },
+      speechLocal: async () => (state.speechKey ? (state.speechLocal ?? null) : null),
+      installSpeechLocal: async () => {
+        log("system.installSpeechLocal");
+        if (!state.speechLocal) throw new ApiError(404, "not_found", "Not found");
+        state.speechLocal = { ...state.speechLocal, status: { state: "ready" } };
+        state.media = { ...state.media, speechState: "ready" };
+        return state.speechLocal;
+      },
+      removeSpeechLocal: async () => {
+        log("system.removeSpeechLocal");
+        if (!state.speechLocal) throw new ApiError(404, "not_found", "Not found");
+        state.speechLocal = { ...state.speechLocal, status: { state: "off" } };
+        return state.speechLocal;
       },
     },
     voice: {
@@ -1769,6 +1800,13 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
         if (sf?.removeError) throw sf.removeError;
         if (!sf?.links.some((l) => l.id === linkId)) throw new ApiError(404, "surface.link_gone", "This link is gone");
         sf.links = sf.links.filter((l) => l.id !== linkId);
+      },
+      setNudge: async (linkId, input) => {
+        log("surfaces.setNudge", linkId, input);
+        const link = state.surface?.links.find((l) => l.id === linkId && l.status === "active");
+        if (!link) throw new ApiError(404, "surface.link_gone", "This link is gone");
+        link.nudge = { ...link.nudge, ...input };
+        return link.nudge;
       },
       undo: async () => {
         log("surfaces.undo");
@@ -2462,18 +2500,25 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
       list: async () => {
         const all = listsAllAgents(state.me ? withPermissions(state.me).organizations[0] : undefined);
         const ids = new Set(listed().map((a) => a.id));
-        return structuredClone(state.agentGroups ?? [])
-          .map((g) => ({ ...g, agentIds: g.agentIds.filter((id) => ids.has(id)), was: g.agentIds.length }))
-          .filter((g) => g.agentIds.length > 0 || (all && g.was === 0))
-          .map(({ was: _was, ...g }) => g);
+        return (
+          structuredClone(state.agentGroups ?? [])
+            .map((g) => ({ ...g, agentIds: g.agentIds.filter((id) => ids.has(id)), was: g.agentIds.length }))
+            // A sector holding a channel the person sees shows too (ADR 0240).
+            .filter(
+              (g) => g.agentIds.length > 0 || state.channels.some((c) => c.groupId === g.id) || (all && g.was === 0),
+            )
+            .map(({ was: _was, ...g }) => g)
+        );
       },
       create: async (orgId, input) => {
         state.calls.push({ method: "agentGroups.create", args: [orgId, input] });
         const ids = input.agentIds ?? [];
+        const made = crypto.randomUUID();
         state.agentGroups = [
           ...(state.agentGroups ?? []).map((g) => ({ ...g, agentIds: g.agentIds.filter((id) => !ids.includes(id)) })),
-          { id: crypto.randomUUID(), name: input.name, agentIds: ids },
+          { id: made, name: input.name, agentIds: ids, color: input.color, icon: input.icon },
         ];
+        for (const c of state.channels) if (input.channelIds?.includes(c.id)) c.groupId = made;
         return structuredClone(state.agentGroups);
       },
       update: async (orgId, groupId, patch) => {
@@ -2493,6 +2538,7 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
       remove: async (orgId, groupId) => {
         state.calls.push({ method: "agentGroups.remove", args: [orgId, groupId] });
         state.agentGroups = (state.agentGroups ?? []).filter((g) => g.id !== groupId);
+        for (const c of state.channels) if (c.groupId === groupId) c.groupId = null;
         return structuredClone(state.agentGroups);
       },
       move: async (orgId, agentId, input) => {
@@ -2857,6 +2903,13 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
         if (agent.setup && !agent.setup.done.includes(step)) {
           agent.setup = { ...agent.setup, done: [...agent.setup.done, step] };
         }
+        return { ...agent };
+      },
+      closeSetup: async (orgId, agentId) => {
+        log("agents.closeSetup", orgId, agentId);
+        const agent = state.agents.find((a) => a.id === agentId);
+        if (!agent) throw new ApiError(404, "not_found", "Agent not found");
+        if (agent.setup) agent.setup = { ...agent.setup, closed: true };
         return { ...agent };
       },
       mailLoss: async (orgId, agentId, audience) => {
@@ -3357,10 +3410,15 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
       },
     },
     chat: {
-      channels: async () => state.channels,
+      // Each with its first agents and how many it has, as the server lists them (a group conversation's face).
+      channels: async () =>
+        state.channels.map((c) => {
+          const agents = (state.channelMembers[c.id] ?? []).filter((m) => m.type === "agent").map((m) => m.id);
+          return { ...c, agentIds: agents.slice(0, 4), agentCount: agents.length };
+        }),
       createChannel: async (orgId, input) => {
         log("chat.createChannel", orgId, input);
-        if (state.channels.some((c) => c.name === input.name))
+        if (state.channels.some((c) => c.name.toLowerCase() === input.name.toLowerCase()))
           throw new ApiError(409, "conflict", `#${input.name} already exists`);
         const channel: Channel = {
           id: id("chan"),
@@ -3369,47 +3427,17 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
           visibility: input.visibility ?? "public",
           isMember: true,
           createdAt: new Date().toISOString(),
-          categoryId: input.categoryId ?? null,
+          groupId: input.groupId ?? null,
         };
         state.channels.push(channel);
         state.channelMembers[channel.id] = [{ type: "person", id: state.me?.user.id ?? "" }];
         return channel;
       },
-      categories: async () => structuredClone(state.channelCategories ?? []),
-      createCategory: async (orgId, input) => {
-        log("chat.createCategory", orgId, input);
-        state.channelCategories ??= [];
-        const list = state.channelCategories;
-        if (list.some((c) => c.name.toLowerCase() === input.name.trim().toLowerCase()))
-          throw new ApiError(409, "conflict", `The category ${input.name} already exists`);
-        const category: ChannelCategory = { id: id("cat"), name: input.name.trim(), position: list.length };
-        list.push(category);
-        for (const channelId of input.channelIds ?? []) {
-          const c = state.channels.find((x) => x.id === channelId);
-          if (c) c.categoryId = category.id;
-        }
-        return { ...category };
-      },
-      renameCategory: async (orgId, categoryId, name) => {
-        log("chat.renameCategory", orgId, categoryId, name);
-        const c = state.channelCategories?.find((x) => x.id === categoryId);
-        if (!c) throw new ApiError(404, "not_found", "Category not found");
-        c.name = name.trim();
-        return { ...c };
-      },
-      deleteCategory: async (orgId, categoryId) => {
-        log("chat.deleteCategory", orgId, categoryId);
-        state.channelCategories = (state.channelCategories ?? []).filter((c) => c.id !== categoryId);
-        for (const c of state.channels) if (c.categoryId === categoryId) c.categoryId = null;
-      },
-      placeCategory: async (orgId, categoryId, beforeCategoryId) => {
-        log("chat.placeCategory", orgId, categoryId, beforeCategoryId);
-      },
       place: async (orgId, channelId, input) => {
         log("chat.place", orgId, channelId, input);
         const c = state.channels.find((x) => x.id === channelId);
         if (!c) throw new ApiError(404, "not_found", "Channel not found");
-        c.categoryId = input.categoryId;
+        c.groupId = input.groupId;
         // Like the server: before `beforeChannelId`, else at the end; the list comes back in that order.
         const rest = state.channels.filter((x) => x !== c);
         const at = rest.findIndex((x) => x.id === input.beforeChannelId);
@@ -3754,6 +3782,15 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
         });
         return { ...a };
       },
+      runNow: async (orgId, approvalId) => {
+        log("approvals.runNow", orgId, approvalId);
+        const a = state.approvals.find((x) => x.id === approvalId);
+        if (a?.status !== "approved" || a.executedAt || !a.afterIds?.length) {
+          throw new ApiError(409, "approval.not_waiting", "This request isn't waiting for another one");
+        }
+        Object.assign(a, { afterIds: [], canRunNow: false });
+        return { ...a };
+      },
       decideMany: async (orgId, input) => {
         log("approvals.decideMany", orgId, input.ids, input.decision, ...(input.only ? [input.only] : []));
         if (input.via) log("via", input.via);
@@ -3820,6 +3857,10 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
     },
     connectors: {
       catalog: async () => CATALOG,
+      toolLabels: async (orgId, locale, keys) => {
+        log("connectors.toolLabels", orgId, locale, keys);
+        return {};
+      },
       // As the backend: the team's and the viewer's own; everyone's with `others`.
       list: async (_orgId, options) =>
         structuredClone(
@@ -3947,7 +3988,7 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
                 m.threadId && m.threadId !== m.id
                   ? (state.messages.find((r) => r.id === m.threadId)?.body.split("\n")[0] ?? null)
                   : null,
-              author: m.author.id ? { type: m.author.type, id: m.author.id, name } : null,
+              author: m.author.id && m.author.type !== "app" ? { type: m.author.type, id: m.author.id, name } : null,
             };
           });
         const items = state.memories
@@ -4123,6 +4164,11 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
           decidedBy: { userId: state.me?.user.id ?? "", name: state.me?.user.name ?? "" },
           decidedAt: new Date().toISOString(),
           canDecide: false,
+          // Applied by a person now, as the server answers: no review's word on it, nothing left to apply.
+          reviewed: false,
+          decidedByAgent: null,
+          review: null,
+          applicable: false,
         });
         return structuredClone(p);
       },
@@ -4375,6 +4421,7 @@ export function createFakeApi(state: FakeState = seedState(), options: { seed?: 
     },
   };
   const threads = createFakeThreads(ctx, (method, ...args) => state.calls.push({ method, args }));
+  const missions = createFakeMissions(ctx, (method, ...args) => state.calls.push({ method, args }));
   state.openThread = threads.openByReply;
   const machines = createFakeMachines(ctx, (method, ...args) => state.calls.push({ method, args }));
   const devices = createFakeDevices(
@@ -4416,12 +4463,14 @@ export function createFakeApi(state: FakeState = seedState(), options: { seed?: 
   );
   const browser = createFakeBrowser((method, ...args) => state.calls.push({ method, args }), ctx.now);
   const apps = createFakeApps((method, ...args) => state.calls.push({ method, args }), ctx.now);
+  const integrationApps = createFakeIntegrationApps((method, ...args) => state.calls.push({ method, args }), ctx.now);
   const artifacts = createMockArtifacts(ctx, (method, ...args) => state.calls.push({ method, args }));
   state.drive = artifacts;
   const live = createFakeLive(ctx, (method, ...args) => state.calls.push({ method, args }), artifacts);
   const client: ApiClient = {
     ...http,
     apps: apps.client,
+    integrationApps: integrationApps.client,
     sandbox: createFakeSandbox(ctx, (method, ...args) => state.calls.push({ method, args }), machines),
     machines: machines.client,
     devices: devices.client,
@@ -4435,8 +4484,25 @@ export function createFakeApi(state: FakeState = seedState(), options: { seed?: 
       (method, ...args) => state.calls.push({ method, args }),
     ),
     wiki: createFakeWiki(ctx, (method, ...args) => state.calls.push({ method, args })),
-    threads,
-    missions: createFakeMissions(ctx, (method, ...args) => state.calls.push({ method, args })),
+    threads: {
+      ...threads,
+      // Like the server, a thread names the mission in it.
+      get: async (orgId, threadId) => {
+        const thread = await threads.get(orgId, threadId);
+        if (thread.mission) return thread;
+        const m = await missions.ofThread(orgId, threadId).catch(() => null);
+        if (!m) return thread;
+        const mission = {
+          id: m.id,
+          agentId: m.agentId,
+          status: m.status,
+          planDone: m.plan.done,
+          planTotal: m.plan.total,
+        };
+        return { ...thread, mission: { ...mission, waitingYou: m.plan.waiting } };
+      },
+    },
+    missions,
     skills: createFakeSkills(
       ctx,
       (method, ...args) => state.calls.push({ method, args }),

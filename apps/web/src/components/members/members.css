@@ -119,11 +119,8 @@ html:not([data-pointer]) .members-side__row.profile-trigger:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
-.members-side__inner .sidebar__trail {
-  z-index: -1;
-  opacity: 0.9;
-}
-.members-side__inner > .ac-avatar {
+.members-side__inner > .ac-avatar,
+.members-side__inner > .ac-orbit > .ac-avatar {
   flex: none;
   width: var(--name-face);
   height: var(--name-face);
@@ -188,10 +185,6 @@ html:not([data-pointer]) .members-side__row.profile-trigger:focus-visible {
   font-size: 11.5px;
   line-height: 18px;
 }
-/* An agent working here: its pixel orbit beside its name (what it does is the orbit's label and the row's title). */
-.members-side__spin {
-  flex: none;
-}
 /* Everyone under Offline (people, and agents out of office, held or with no AI) is faded alike, whatever its badge. */
 .members-side__group[data-off] .members-side__inner {
   opacity: 0.45;
@@ -228,7 +221,7 @@ html:not([data-pointer]) .members-side__row.profile-trigger:focus-visible {
 .members-sheet {
   position: fixed;
   z-index: 40;
-  top: 0;
+  top: var(--window-top);
   right: 0;
   bottom: 0;
   width: 86%;

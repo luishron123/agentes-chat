@@ -1,7 +1,8 @@
 /**
  * Test fake — bring your own devices. Mirrors the server's `/organizations/{orgId}/devices` routes:
  * - `GET …/devices` → `{ devices, requests }` (what `set()` gave; nothing by default)
- * - `PATCH`/`DELETE …/devices/computers/{id}`, `PATCH`/`DELETE …/devices/phones/{id}`, `POST …/phones/{id}/stop`
+ * - `PATCH`/`DELETE …/devices/computers/{id}`, `PATCH`/`DELETE …/devices/phones/{id}`, `POST …/phones/{id}/stop`,
+ *   `POST …/phones/{id}/power` `{ on }` (a simulator starting, or offline)
  * - `POST …/devices/connect-links` `{ kind }` → a link with its two one-line commands
  * - `GET …/devices/connect-links/{id}` → where it stands (`setLink()` moves it on: a computer asking, joined…)
  * - `POST …/devices/requests/{id}/approve` `{ name?, audience? }` → `{ machineId }`, `…/deny`
@@ -106,9 +107,16 @@ export function createFakeDevices(
     },
     updateComputer: async (orgId, id, input) => {
       record("devices.updateComputer", orgId, id, input);
-      const { spill, ...rest } = input;
+      const { spill, shareInternet, internetOnly, ...rest } = input;
       const c = computer(id);
       Object.assign(c, rest, spill ? { spill: { ...c.spill, ...spill } } : {});
+      // As the server: on again picks this one, so it is the one in use while the workspace's computer goes out.
+      if (shareInternet !== undefined && c.shareInternet) {
+        if (shareInternet) for (const d of current().devices) if (d.shareInternet) d.shareInternet.inUse = false;
+        c.shareInternet = { ...c.shareInternet, on: shareInternet, inUse: shareInternet };
+        if (!shareInternet && c.shareInternet.only !== undefined) c.shareInternet.only = false;
+      }
+      if (internetOnly !== undefined && c.shareInternet) c.shareInternet.only = internetOnly;
       return clone(c);
     },
     setHelp: async (orgId, on) => {
@@ -135,6 +143,12 @@ export function createFakeDevices(
     stopPhone: async (orgId, id) => {
       record("devices.stopPhone", orgId, id);
       phone(id).status = { kind: "ready" };
+    },
+    powerPhone: async (orgId, id, on) => {
+      record("devices.powerPhone", orgId, id, on);
+      phone(id).status = on
+        ? { kind: "preparing", reason: "booting" }
+        : { kind: "offline", lastSeenAt: now().toISOString() };
     },
     createLink: async (orgId, kind) => {
       record("devices.createLink", orgId, kind);

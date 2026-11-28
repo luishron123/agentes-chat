@@ -327,6 +327,13 @@ pub fn open(app: &AppHandle, url: Option<Url>) -> Result<(), String> {
             });
         });
     }
+    // Windows' side: WebView2 has no reload of its own when the page's renderer ends (a crash, the system out of
+    // memory), it shows its "This page is having a problem" page and keeps it until someone presses Refresh.
+    #[cfg(target_os = "windows")]
+    {
+        let app = app.clone();
+        let _ = built.with_webview(move |view| reload_when_renderer_ends(app, &view));
+    }
     // A new window starts with the bundle's icon on Windows and Linux: the person's pick (ADR 0179).
     crate::app_icon::show(app);
     let window = built.as_ref().window();
@@ -342,6 +349,58 @@ pub fn open(app: &AppHandle, url: Option<Url>) -> Result<(), String> {
     follow_lights(app);
     fit_page(app);
     front(app)
+}
+
+/// The main frame's renderer ended: logged with its exit code (`0x80000003` is the `STATUS_BREAKPOINT` WebView2's page
+/// shows, a crash of the renderer itself), the cover over it and the page loaded again, as on macOS and Linux. Only the
+/// page's own renderer: an iframe's, or one that stopped answering and may come back, leave the page as it is, and
+/// WebView2's browser process ending takes the web view with it, which no reload brings back.
+#[cfg(target_os = "windows")]
+fn reload_when_renderer_ends(app: AppHandle, view: &tauri::webview::PlatformWebview) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2ProcessFailedEventArgs2, COREWEBVIEW2_PROCESS_FAILED_KIND,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
+    };
+    use webview2_com::ProcessFailedEventHandler;
+    use windows::core::Interface;
+
+    // SAFETY: on the main thread (`with_webview`), the controller is this window's live one, and WebView2 calls the
+    // handler on that same thread.
+    unsafe {
+        let Ok(core) = view.controller().CoreWebView2() else { return };
+        let last_reload = std::cell::Cell::new(None::<Instant>);
+        let handler = ProcessFailedEventHandler::create(Box::new(move |sender, args| {
+            let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
+            let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+            args.ProcessFailedKind(&mut kind)?;
+            if kind != COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED {
+                return Ok(());
+            }
+            let mut code = 0i32;
+            if let Ok(args) = args.cast::<ICoreWebView2ProcessFailedEventArgs2>() {
+                let _ = args.ExitCode(&mut code);
+            }
+            // A renderer that ends again within a minute of the last reload would only crash again: WebView2's own
+            // page stays, with its Refresh button, instead of a reload loop. Unlike macOS and Linux, where the window
+            // would be left blank, Windows has that page to fall back on.
+            if last_reload.get().is_some_and(|at| at.elapsed() < Duration::from_secs(60)) {
+                crate::health::note(
+                    &app,
+                    &format!("the web process of {LABEL} ended again ({:#010x}): left as it is", code as u32),
+                );
+                return Ok(());
+            }
+            last_reload.set(Some(Instant::now()));
+            crate::health::note(
+                &app,
+                &format!("the web process of {LABEL} ended ({:#010x}): loading it again", code as u32),
+            );
+            crate::cover::show(&app);
+            sender.Reload()
+        }));
+        let mut token = 0i64;
+        let _ = core.add_ProcessFailed(&handler, &mut token);
+    }
 }
 
 /// The window's name for the page's title: the site's own long title (sign-in, the landing) is just the app's.
@@ -763,6 +822,7 @@ fn quarantine(_path: &Path) {}
 
 fn front(app: &AppHandle) -> Result<(), String> {
     let window = app.get_window(LABEL).ok_or("window not found")?;
+    crate::background::showing(app);
     let _ = window.unminimize();
     window.show().map_err(|e| e.to_string())?;
     window.set_focus().map_err(|e| e.to_string())
@@ -801,7 +861,9 @@ const LISTEN_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_WAITING: usize = 16;
 /// Organizations in the Go menu (⌘⌥1–9 for the first nine).
 const MAX_ORGS: usize = 20;
-const PREF_TABS: &[&str] = &["folders", "tools", "updates"];
+const PREF_TABS: &[&str] = &["folders", "tools", "updates", "servers"];
+/// The System Settings lists a page may open (control/this-mac.ts `PRIVACY_PANES`): a voice message, Wi-Fi pairing.
+const PRIVACY_PANES: &[&str] = &["microphone", "network"];
 /// A notification's size, as a phone push's (apps/server push-messages.ts).
 const NOTIFY_TITLE_MAX: usize = 80;
 const NOTIFY_BODY_MAX: usize = 180;
@@ -892,6 +954,11 @@ fn checked(request: &Value) -> Result<Value, String> {
         Some("prefs") => match text("tab") {
             Some(tab) if PREF_TABS.contains(&tab) => Ok(json!({ "kind": "prefs", "tab": tab })),
             _ => Err("unknown tab".into()),
+        },
+        // System Settings on one permission's list: the page's way out where the system refused it something.
+        Some("privacy") => match text("pane") {
+            Some(pane) if PRIVACY_PANES.contains(&pane) => Ok(json!({ "kind": "privacy", "pane": pane })),
+            _ => Err("unknown pane".into()),
         },
         // The Dock's badge: two counts, nothing else.
         Some("badge") => {
@@ -1505,6 +1572,12 @@ mod tests {
         assert!(checked(&json!({ "kind": "connect" })).is_err());
         assert_eq!(checked(&json!({ "kind": "prefs", "tab": "folders" })), Ok(json!({ "kind": "prefs", "tab": "folders" })));
         assert!(checked(&json!({ "kind": "prefs", "tab": "advanced" })).is_err());
+        assert_eq!(checked(&json!({ "kind": "prefs", "tab": "servers" })), Ok(json!({ "kind": "prefs", "tab": "servers" })));
+        assert_eq!(
+            checked(&json!({ "kind": "privacy", "pane": "microphone", "x": 1 })),
+            Ok(json!({ "kind": "privacy", "pane": "microphone" }))
+        );
+        assert!(checked(&json!({ "kind": "privacy", "pane": "screen" })).is_err());
         assert_eq!(checked(&json!({ "kind": "reconnect", "orgId": "o1" })), Ok(json!({ "kind": "reconnect", "orgId": "o1" })));
         assert!(checked(&json!({ "kind": "reconnect" })).is_err());
         assert_eq!(checked(&json!({ "kind": "requests", "x": 1 })), Ok(json!({ "kind": "requests" })));

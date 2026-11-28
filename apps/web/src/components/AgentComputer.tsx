@@ -10,6 +10,7 @@ import {
   setupView,
   WORKSPACE_COMPUTER_KIND,
 } from "@agenteschat/client/lib/computer";
+import { maintenanceOf } from "@agenteschat/client/lib/computer-maintenance";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import {
@@ -20,6 +21,7 @@ import {
   machineTitle,
 } from "@agenteschat/client/lib/machines";
 import { can } from "@agenteschat/client/lib/permissions";
+import { isRightHand } from "@agenteschat/client/lib/right-hand";
 import { modeKey } from "@agenteschat/client/lib/workspace-mode";
 import {
   Card,
@@ -64,7 +66,7 @@ function MachineTargetView({ target }: { target: Extract<ComputerTarget, { kind:
             {managed ? t("computerSetup.managedHint") : t("computer.machineHint")}
           </InfoHint>
         </span>
-        <MachineChip online={target.online} moving={row?.moving} />
+        <MachineChip online={target.online} maintenance={maintenanceOf(row)} />
       </span>
       {!managed && !target.online && (
         <span className="small muted">{here ? t("machines.thisMac.offline") : t("computer.machineOffline")}</span>
@@ -288,7 +290,8 @@ function AgentComputerRow({
   const value = current?.id ?? NO_COMPUTER;
   const none = noComputer.choice(value === NO_COMPUTER);
   const choices = machines.filter((m) => admin || m.pairedBy?.id === me.user.id || m.id === value);
-  const canPick = (admin || ownsAgentAs(agent, me.user.id, myRoleIds)) && choices.length > 0;
+  // The right hand always uses the workspace's own computer (ADR 0175): its row only says which.
+  const canPick = !isRightHand(agent) && (admin || ownsAgentAs(agent, me.user.id, myRoleIds)) && choices.length > 0;
   const iconOf = (id: string) =>
     id === NO_COMPUTER && none ? (
       <NoComputerIcon choice={none} />

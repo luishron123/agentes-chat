@@ -28,11 +28,34 @@ html[data-desktop-renderer="cpu"] *::after {
   /* biome-ignore lint/complexity/noImportantStyles: painting on the CPU must beat every component's own loop */
   animation-iteration-count: 1 !important;
 }
+/* Nobody sees the app (`data-sight`, packages/ui/src/sight.ts, ADR 0228: hidden, or another window in front with the
+   pointer elsewhere): an endless loop (typing dots, pulses, shimmers) ends its round and waits, here and in a browser
+   tab. The desktop window keeps running its page out of sight, where each loop kept the GPU drawing for nobody. Only
+   loops: what plays once (a message fading in) still plays. Not when merely `idle`: someone reading while an agent
+   works still sees it working. */
+html[data-sight="away"] *,
+html[data-sight="away"] *::before,
+html[data-sight="away"] *::after,
+html[data-sight="hidden"] *,
+html[data-sight="hidden"] *::before,
+html[data-sight="hidden"] *::after {
+  /* biome-ignore lint/complexity/noImportantStyles: with nobody looking, no component's loop may keep going */
+  animation-iteration-count: 1 !important;
+}
 /* Full screen: the buttons hide, so does their room. Windows and Linux keep the system's own title bar. */
 html[data-fullscreen],
 html[data-desktop="windows"],
 html[data-desktop="linux"] {
   --titlebar-lights: 12px;
+}
+/* The kit's `--window-top` (layers.css): on a Mac whose window shows its buttons, dialogs, sheets and full-window
+   overlays start under the bar they are drawn over, never with their head behind them. An element the engine put in
+   full screen has the screen to itself. */
+html[data-desktop="mac"]:not([data-fullscreen], :fullscreen) {
+  --window-top: var(--titlebar-h);
+}
+:fullscreen {
+  --window-top: 0px;
 }
 
 .titlebar {
@@ -59,6 +82,15 @@ html[data-desktop="linux"] {
   html[data-desktop] .shell__work {
     padding-top: 0;
   }
+  /* The bar is the sidebar's room on top too: its workspace header starts on the sheet's top line, beside the page's
+     head, not 16px under it. */
+  html[data-desktop] .shell .sidebar {
+    padding-top: 0;
+  }
+  /* A team's sidebar has no padding of its own: its tool column and its list carry it (ADR 0260). */
+  html[data-desktop] .shell .sidebar :is(.sidebar__col, .sidebar__main) {
+    padding-top: 0;
+  }
 }
 /* The workspace's sky over the sidebar's width, its hairline included: one sky with the header below. */
 .workspace-sky--bar {
@@ -70,6 +102,13 @@ html[data-desktop="linux"] {
 /* Over the icon rail (68px, its hairline left free). */
 .workspace-sky--bar.workspace-sky--rail {
   width: 67px;
+}
+/* A team's sidebar is its tool column and its list (ADR 0260): 320px, the column's 64 alone when collapsed. */
+:root:has(.sidebar[data-layout="column"]) .workspace-sky--bar {
+  width: 320px;
+}
+:root:has(.sidebar[data-layout="column"]) .workspace-sky--bar.workspace-sky--rail {
+  width: 63px;
 }
 .titlebar__nav {
   display: flex;

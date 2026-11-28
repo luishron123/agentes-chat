@@ -27,7 +27,8 @@ import { managesAgent } from "@agenteschat/client/lib/audience";
 import { channelRefsOf } from "@agenteschat/client/lib/channel-refs";
 import { type RunPosition, runAround } from "@agenteschat/client/lib/chat";
 import { mineOnRight } from "@agenteschat/client/lib/chat-look";
-import { choiceReplyLine } from "@agenteschat/client/lib/choices";
+import { choiceReplyLine, choiceReplyRows } from "@agenteschat/client/lib/choices";
+import type { RelayedAnswer } from "@agenteschat/client/lib/consult-group";
 import { spilledText } from "@agenteschat/client/lib/devices";
 import { agentsByAnyHandle } from "@agenteschat/client/lib/directory";
 import {
@@ -45,6 +46,7 @@ import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { issueWorkOf } from "@agenteschat/client/lib/issues";
 import { workAnchorBody, workContinuable, workIsOver } from "@agenteschat/client/lib/long-work";
 import { brainUnavailableOf, messageToolOff } from "@agenteschat/client/lib/machine-outages";
+import { hasWideBlock } from "@agenteschat/client/lib/markdown";
 import { isMediaAfterReply, messageMediaOf } from "@agenteschat/client/lib/media";
 import { memberRoleColor } from "@agenteschat/client/lib/member-groups";
 import { serverBody } from "@agenteschat/client/lib/message-body";
@@ -57,7 +59,7 @@ import { replyOf } from "@agenteschat/client/lib/reply";
 import { isReminderMessage, reminderBody, routineReplyOf } from "@agenteschat/client/lib/routines";
 import { replyChipsOf } from "@agenteschat/client/lib/team-plan";
 import { usagePauseCardOf, usageWaitOf } from "@agenteschat/client/lib/usage-pause";
-import { appVia } from "@agenteschat/client/lib/via";
+import { appAuthor, appVia } from "@agenteschat/client/lib/via";
 import { listedText, voiceOf } from "@agenteschat/client/lib/voice";
 import { type ReplyStop, splitCanceled } from "@agenteschat/client/lib/work";
 import { useShowsWork } from "@agenteschat/client/lib/work-context";
@@ -95,6 +97,7 @@ import {
   useTheme,
   useToast,
 } from "@/ui";
+import { AppMark } from "@/ui/AppMark";
 import { Shake } from "@/ui/auth/Shake";
 import { router } from "@/ui/navigation";
 import { RADIUS } from "@/ui/radius";
@@ -134,7 +137,7 @@ import { secretRequestOf } from "./ask-store";
 import { useBubbleCap } from "./bubble-cap";
 import { ChatMedia } from "./ChatMedia";
 import { ClippedMessage, OpenedMessagesContext } from "./ClippedMessage";
-import { ConsultQuote, useRunConsults } from "./ConsultGroup";
+import { ConsultPairRow, useRunConsults } from "./ConsultGroup";
 import { ApprovalInline, QuestionCard, ThreadLink, ThreadReplyingLink } from "./cards";
 import { FeedbackOfferRow } from "./FeedbackOffer";
 import { HandedTaskChips, IssueWorkCard } from "./issue-work";
@@ -144,6 +147,7 @@ import {
   approvalIdOf,
   artifactsOf,
   BUBBLES_EDGE,
+  BUBBLES_END,
   CHAT_TEXT_MAX_SCALE,
   chatNameOf,
   chatTimeOf,
@@ -170,6 +174,7 @@ import { MessageText } from "./MessageText";
 import { aboveInset, QuoteAbove, QuotePlate } from "./QuoteLine";
 import { ReachLines } from "./ReachLines";
 import { Receipts } from "./Receipts";
+import { RelayQuote } from "./RelayQuote";
 import {
   useRowConsultsPart,
   useRowDirectory,
@@ -184,6 +189,7 @@ import { useStopMovedOn, useStoppedRun } from "./stopped-runs";
 import { SwipeSlide, SwipeTime, useGiveWay, useSwipeSlide } from "./swipe-time";
 import { TeamChecks } from "./TeamChecks";
 import { SavedTools, TurnTools } from "./ToolCalls";
+import { ThreadBubbleVeil, ThreadRootMark, useLandingEntrance } from "./thread-open";
 import { keptTurn, stepLimitOf, stoppedOf, turnOpener } from "./turn";
 import { HandedWorkLines, MessageWorkLine } from "./WorkLine";
 
@@ -210,11 +216,16 @@ const TRAIL_RECENT_MS = 12 * 60 * 60_000;
  */
 export const MessageRow = memo(function MessageRow(props: RowProps) {
   const opened = useContext(OpenedMessagesContext)?.has(props.message.id) === true;
-  return (
+  const reduced = useReducedMotion();
+  const entering = useLandingEntrance(reduced);
+  const body = (
     <LayoutAnimationConfig key={opened ? "opened" : "row"} skipEntering>
       <RowBody {...props} />
     </LayoutAnimationConfig>
   );
+  const row = props.thread ? <ThreadRootMark threadId={props.thread.id}>{body}</ThreadRootMark> : body;
+  // A row of a thread's first load, as its screen opens: it fades in after the one above it.
+  return entering ? <Animated.View entering={entering}>{row}</Animated.View> : row;
 });
 
 interface RowProps {
@@ -227,6 +238,8 @@ interface RowProps {
   /** The message it groups under, and whether that one shows its thread's link: what hangs under it ends the run. */
   above?: Message;
   aboveThread?: boolean;
+  /** Another agent's words it passes on (`relayedAnswers`): quoted at the top of its words. */
+  relay?: RelayedAnswer<Message> | undefined;
   meId: string | null;
   /** Its thread, when it is the root of one the conversation shows as a link. */
   thread?: ThreadInfo;
@@ -264,6 +277,7 @@ function RowBody({
   run: runAt = "solo",
   above,
   aboveThread = false,
+  relay,
 }: RowProps) {
   const { t, i18n } = useTranslation();
   // Mine and not sent for lack of a connection: it waits and goes by itself when the connection is back.
@@ -294,8 +308,10 @@ function RowBody({
   const agent = isAgent && m.author.id ? dir.agentById.get(m.author.id) : undefined;
   const accent = agent ? agentLook(agent).color : undefined;
   const color = agentLook(agent).color;
-  const name = dir.nameOf(m.author) || t("mobile.chat.someone");
   const meta = m.meta;
+  // An integration app's message (ADR 0251): its mark, its name and an "App" tag, never a person's face or profile.
+  const app = m.author.type === "app" ? appAuthor(meta) : null;
+  const name = app?.name ?? (dir.nameOf(m.author) || t("mobile.chat.someone"));
   const standIn = modelStandInText(t, meta);
   // What a routine found, told by its agent (as on the web): a small tag, and the report it answers on demand
   // (that report's own line folds into this message). Unfolded, it comes back unfolded with its row (`keptOpen`).
@@ -337,8 +353,8 @@ function RowBody({
   // The right hand's stand-in line is its pill's sentence (`NoAiCard`): no text above it too.
   const body = isStandInLine(meta) ? "" : m.longWork ? workAnchorBody(t, said, meta, m.longWork) : said;
   const workOver = Boolean(m.longWork && workIsOver(m.longWork));
-  // The person's pick on a choice card (ADR 0124): one compact line, not a bubble.
-  const choiceReply = meta?.choiceReply && body ? <ChoiceReply text={choiceReplyLine(body)} /> : null;
+  // The person's picks on a choice card (ADR 0124): compact lines, not a bubble.
+  const choiceReply = meta?.choiceReply && body ? <ChoiceReply body={body} meta={meta} /> : null;
   const consulted = isAgent && m.author.id ? consultationsOf(meta) : [];
   // A long message from one agent to another (ADR 0034): its first paragraph and "Ver mais", which opens the rest in
   // place. On its thread's screen, and where it is read only, it stays whole.
@@ -372,14 +388,16 @@ function RowBody({
     reached,
   );
   // Work it handed over that reports here: its line under this reply says what the pair row would.
-  const paired = consults.filter((c) => !m.handedWorks?.some((w) => w.handedBy?.consultationId === c.id));
-  const consultQuote =
-    isAgent && m.author.id && paired.length > 0 ? (
-      <ConsultQuote askerId={m.author.id} channelId={m.channelId} items={paired} />
-    ) : null;
-  const quoteAlone = consultQuote !== null && (!body || Boolean(choiceReply));
-  const quoteInWords = quoteAlone ? null : consultQuote;
-  const grouped = groupedIn && !quoteAlone;
+  // The question whose answer it passes on is quoted with those words (`relay`), not in the pair's quote too.
+  const paired = consults.filter(
+    (c) => !m.handedWorks?.some((w) => w.handedBy?.consultationId === c.id) && c.id !== relay?.consultation.id,
+  );
+  const relayQuote = relay && !readOnly ? <RelayQuote relay={relay} channelId={m.channelId} /> : null;
+  // The agents it asked first: the web's slim row between hairlines, before the reply (its face and name again).
+  const pairRow = isAgent && m.author.id && paired.length > 0;
+  const quoteAlone = relayQuote !== null && (!body || Boolean(choiceReply));
+  const quoteInWords = quoteAlone ? null : relayQuote;
+  const grouped = groupedIn && !quoteAlone && !pairRow;
   // A question to another agent (in their DM) carries the asking run: its work shows on that run's reply.
   const ownWork = isAgent && Boolean(m.agentRunId) && !meta?.consultation && !mediaAfter;
   const steps = ownWork ? workStepsOf(meta) : null;
@@ -633,6 +651,9 @@ function RowBody({
   const bubbleCap = useBubbleCap();
   // A compact row runs to the screen's edge: its face and words slide over with the pull, for its time.
   const slide = useSwipeSlide(compact);
+  // A table or code in someone else's bubble takes the conversation's width, out to the screen's margin: at a bubble's
+  // own width a table showed two of its columns on a phone (the web's bubble widens the same way).
+  const wide = useMemo(() => bubbled && Boolean(body) && hasWideBlock(body ?? ""), [bubbled, body]);
 
   if (onRight) {
     // In bubbles the time and what became of the message are never in it (a mark coming in or swapping changed the
@@ -666,6 +687,9 @@ function RowBody({
           bubbleEdge,
         ]}
       >
+        <ThreadBubbleVeil
+          corners={{ borderRadius: (bubbled ? lookRows.bubble : styles.bubble).borderRadius, ...BUBBLE_RUN[run] }}
+        />
         {quote ? <QuotePlate reply={quote} onJump={onQuote} {...(solidInk ? { ink: solidInk } : {})} /> : null}
         <ClippedMessage id={m.id} behind={[(bubbled && look.fill) || c.bubble]} ink={solidInk}>
           <MessageText
@@ -786,6 +810,14 @@ function RowBody({
         >
           {name}
         </Text>
+      ) : null}
+      {app ? <Tag icon="bolt" label={t("integrations.badge")} hint={t("integrations.appTip", { name })} /> : null}
+      {app?.sender ? (
+        <Tag
+          icon="person"
+          label={t("integrations.sender", { sender: app.sender })}
+          hint={t("integrations.senderTip", { sender: app.sender, name })}
+        />
       ) : null}
       {reminder ? <Tag icon="bell" label={t("channel.reminder")} /> : null}
       {via ? (
@@ -924,7 +956,7 @@ function RowBody({
   ) : null;
   // The bubble holds its words, the tags of its name line and, at its end, the time; a row with none keeps its line.
   const inBubble = bubbled && Boolean(body) && !brainWait && !deviceWait && !choiceReply;
-  const tagged = Boolean(reminder || via || surfaceTag || routine || talker || helping || m.pinned);
+  const tagged = Boolean(app || reminder || via || surfaceTag || routine || talker || helping || m.pinned);
   const opener = opened?.said ? <MessageText body={opened.said} selectable={false} accent={accent} /> : null;
   // Outside a bubble the line it opened with is a part of its own, as the web's second text.
   const openerPart = opener && words ? <View style={{ marginBottom: rhythm.part }}>{opener}</View> : opener;
@@ -965,10 +997,13 @@ function RowBody({
   const partTop = bubbled && (body || media) ? BUBBLE_JOIN - rhythm.part : cardTop;
   return (
     <>
-      {quoteAlone && m.author.id ? (
-        <View style={[plateInset(look, aboveInset(look)), { marginTop: rhythm.turn }]}>
-          <ConsultQuote askerId={m.author.id} channelId={m.channelId} items={paired} alone />
+      {pairRow && m.author.id ? (
+        <View style={{ marginTop: rhythm.turn }}>
+          <ConsultPairRow askerId={m.author.id} channelId={m.channelId} items={paired} />
         </View>
+      ) : null}
+      {quoteAlone ? (
+        <View style={[plateInset(look, aboveInset(look)), { marginTop: rhythm.turn }]}>{relayQuote}</View>
       ) : null}
       {liveRef ? (
         <View style={[styles.aboutAbove, { paddingLeft: aboveInset(look), marginTop: rowGap }]}>
@@ -1016,6 +1051,8 @@ function RowBody({
                   <ReceiptMark message={m} mine={mine} receipt={receipt} seenBy={seenBy} />
                 </View>
               ) : null
+            ) : app ? (
+              <AppMark color={app.color} name={app.name} size={compact ? 18 : bubbled ? 30 : 34} />
             ) : (
               <Face who={m.author} size={compact ? 18 : bubbled ? 30 : 34} live={false} />
             )}
@@ -1037,12 +1074,14 @@ function RowBody({
                       }}
                       style={[
                         lookRows.bubble,
+                        wide && styles.wideBubble,
                         OTHER_RUN[run],
                         { backgroundColor: otherBubble },
                         bubbleEdge,
                         bubbleCap.capStyle,
                       ]}
                     >
+                      <ThreadBubbleVeil corners={{ borderRadius: lookRows.bubble.borderRadius, ...OTHER_RUN[run] }} />
                       {!grouped && (look.names || tagged) ? who(true) : null}
                       {quoteInWords}
                       {quote ? <QuotePlate reply={quote} onJump={onQuote} /> : null}
@@ -1382,14 +1421,33 @@ function StoppedLine({
 }
 
 /** The person's pick sent from a choice card (ADR 0124): a check and what they picked. */
-function ChoiceReply({ text }: { text: string }) {
+/**
+ * The person's picks on a choice card, as the web draws them: the check on the first line, then a line per question,
+ * the question quiet and the answer standing out. A reply that doesn't carry them apart is one line.
+ */
+function ChoiceReply({ body, meta }: { body: string; meta: Record<string, unknown> | undefined }) {
   const c = useColors();
+  const rows = choiceReplyRows(body, meta);
   return (
     <View style={styles.choiceReply}>
       <LineIcon name="check" size={13} color={c.muted} variant="footnote" />
-      <Text variant="footnote" tone="ink" style={[styles.medium, styles.shrink]}>
-        {text}
-      </Text>
+      {rows ? (
+        <View style={styles.choiceRows}>
+          {rows.map((r, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the card's questions in their order, never reordered
+            <Text key={i} variant="footnote" tone="muted">
+              {r.question}{" "}
+              <Text variant="footnote" tone="ink" style={styles.medium}>
+                {r.answer}
+              </Text>
+            </Text>
+          ))}
+        </View>
+      ) : (
+        <Text variant="footnote" tone="ink" style={[styles.medium, styles.shrink]}>
+          {choiceReplyLine(body)}
+        </Text>
+      )}
     </View>
   );
 }
@@ -1406,7 +1464,7 @@ function Tag({
   hint,
   wrap,
 }: {
-  icon: "bell" | "chat" | "clock" | "sparkle";
+  icon: "bell" | "chat" | "clock" | "sparkle" | "bolt" | "person";
   /** In place of the icon (an app's mark). */
   lead?: ReactNode;
   label: string;
@@ -1656,12 +1714,15 @@ const styles = StyleSheet.create({
   replied: { marginTop: 0, paddingTop: QUOTE_GAP },
   // Bubbles only: the other looks' cards cast shadows past the row.
   ownBox: { overflow: "hidden" },
+  // To the screen's margin past the room a bubble leaves at its end (`BUBBLES_END`), as far in as mine stands.
+  wideBubble: { alignSelf: "stretch", marginRight: -(BUBBLES_END - BUBBLES_EDGE) },
   aboutAbove: { paddingRight: 16 },
   // A quote of the agents' talk with no words to sit in: on the words' column, as wide as a bubble's.
   avslot: { width: MSG_AVATAR, alignItems: "center", paddingTop: 2 },
   body: { flex: 1, minWidth: 0 },
   // A long pick wraps: the check stays on its first line.
   choiceReply: { flexDirection: "row", alignItems: "flex-start", gap: 6, paddingVertical: 2 },
+  choiceRows: { flexShrink: 1, gap: 2 },
   // Wraps on a narrow phone: a routine's tag and "Ver relatório" go to the next line instead of off the edge.
   who: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 8, rowGap: 4, marginBottom: 4 },
   // A person's name line keeps room at its end for the receipt's mark, with or without one, so a mark that comes

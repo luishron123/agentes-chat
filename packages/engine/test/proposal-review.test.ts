@@ -6,14 +6,17 @@ import {
   consolidateItem,
   createAgent,
   getAgent,
+  insertMessage,
   listNotifications,
   listProposals,
+  MissingCredentialError,
   proposeChange,
   proposeFromItem,
   SETTLE_JOB,
   undoProposal,
 } from "../src";
-import { settleProposals } from "../src/context/proposal-review";
+import { NO_REVIEW, reviewAskedSkill, settleProposals } from "../src/context/proposal-review";
+import { askedWords, decideProposal, leftOutByReview, proposeSkillChange } from "../src/context/proposals";
 import { addMember, setup as baseSetup, type Fixture } from "./fixtures";
 
 let f: Fixture;
@@ -269,5 +272,230 @@ describe("agents apply their improvements (ADR 0219)", () => {
       .join("\n");
     expect(asked).toContain(`What the person wrote: """${words}`);
     expect((await row(p.id))?.status).toBe("accepted");
+  });
+
+  test("a skill asked for with a file attached reaches the review as the person's request, the file named", async () => {
+    f = await setup();
+    const trigger = await insertMessage(f.db, {
+      orgId: f.org.id,
+      channelId: f.general.id,
+      author: { type: "person", userId: f.owner.id },
+      body: "make this a skill",
+      meta: { artifacts: [{ id: crypto.randomUUID(), version: 1, title: "kit-main.zip" }] },
+    });
+    const words = await askedWords(f.db, { orgId: f.org.id, triggerMessageId: trigger.id }, f.owner.id);
+    expect(words).toBe("make this a skill\n(Attached: kit-main.zip)");
+    verdicts = [{ apply: true, why: "" }];
+    const skill = {
+      orgId: f.org.id,
+      agentId: f.agent.id,
+      name: "deploy",
+      description: "Before any deploy.",
+      body: "1. Build.\n2. Ship.",
+      words,
+    };
+    expect(await reviewAskedSkill(f.context, skill)).toEqual({ apply: true, why: "" });
+    const review = f.provider.calls.find((c) => isReview(systemText(c.request.system)));
+    const asked = (review?.request.messages ?? [])
+      .map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content)))
+      .join("\n");
+    expect(asked).toContain("Asked for by the person in the words below");
+    expect(asked).toContain("(Attached: kit-main.zip)");
+    // Its role and its subject are the person's to choose: only what a rule names leaves it out.
+    expect(systemText(review?.request.system ?? "")).toContain("fits their agent whatever its role says");
+  });
+
+  test("a long skill rewrite reaches the review whole, and what it left out its owner applies in one tap", async () => {
+    f = await setup();
+    const steps = (n: number, how: string) =>
+      Array.from({ length: n }, (_, i) => `${i + 1}. Open the invoice and check line ${i + 1} ${how}.`).join("\n");
+    const before = `# invoice-check\n\nSign in through the old gateway.\n\n${steps(120, "against the order")}`;
+    const after = `# invoice-check\n\nSign in through the new gateway at vpn2.example.com, never the old one.\n\n${steps(120, "against the order and the price list")}\n\nAt the end, post the totals in #finance.`;
+    expect(after.length).toBeGreaterThan(8000);
+    const [skill] = await f.db
+      .insert(schema.skills)
+      .values({
+        orgId: f.org.id,
+        slug: "invoice-check",
+        name: "invoice-check",
+        description: "Check an invoice",
+        body: before,
+        source: "manual",
+      })
+      .returning();
+    if (!skill) throw new Error("no skill");
+    const words = "Muda a skill invoice-check para entrar pelo gateway novo e atualiza ela.";
+    const p = await proposeSkillChange(
+      { db: f.db, pubsub: f.pubsub },
+      {
+        orgId: f.org.id,
+        agentId: f.agent.id,
+        skill: { id: skill.id, name: skill.name, body: before },
+        body: after,
+        requesterId: f.owner.id,
+        origin: "outside",
+        words,
+      },
+    );
+    if (!p) throw new Error("not proposed");
+    verdicts = [{ apply: false, why: "Não dá para verificar o texto completo." }];
+    await settleProposals({ context: f.context }, { orgId: f.org.id, ids: [p.id], origin: "outside", words });
+
+    // Every line it adds, the last one too, in order with what it replaces: not the removed lines alone, cut short.
+    const review = f.provider.calls.find((c) => isReview(systemText(c.request.system)));
+    const asked = (review?.request.messages ?? [])
+      .map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content)))
+      .join("\n");
+    expect(asked).toContain("+Sign in through the new gateway at vpn2.example.com, never the old one.");
+    expect(asked).toContain("-Sign in through the old gateway.");
+    expect(asked).toContain("+At the end, post the totals in #finance.");
+    expect(asked).not.toContain("CUT");
+
+    // Left out, the owner may still make it: "Apply anyway" applies it as them.
+    expect((await row(p.id))?.status).toBe("rejected");
+    const member = await addMember(f.db, f.org.id, "member", "Bia");
+    expect((await listProposals(f.db, member.id, f.org.id, { ids: [p.id] }))[0]?.applicable ?? false).toBe(false);
+    const [view] = await listProposals(f.db, f.owner.id, f.org.id, { ids: [p.id] });
+    expect(view?.applicable).toBe(true);
+    const applied = await decideProposal(f.db, f.owner.id, f.org.id, p.id, "accept", { pubsub: f.pubsub });
+    expect(applied.status).toBe("accepted");
+    expect(applied.decidedByUserId).toBe(f.owner.id);
+    const [now] = await f.db.select().from(schema.skills).where(eq(schema.skills.id, skill.id));
+    expect(now?.body).toBe(after);
+    // Applied, it is decided: a second tap changes nothing.
+    await expect(decideProposal(f.db, f.owner.id, f.org.id, p.id, "accept")).rejects.toBeInstanceOf(ConflictError);
+    // Deleting an agent can't be put back: left out, it stays a delete made on the agent's page.
+    const left = { status: "rejected" as const, decidedByUserId: null, review: "Not asked for.", itemIds: [] };
+    expect(leftOutByReview({ ...left, settings: null })).toBe(true);
+    expect(leftOutByReview({ ...left, settings: [{ field: "delete", from: false, to: true }] as never })).toBe(false);
+  });
+});
+
+describe("with no model for the review (a workspace on plans, a server with no platform key)", () => {
+  /** The gateway as it is with no key for the summary model: it refuses the call, and retrying can't add one. */
+  const noKey = (fx: Fixture) => ({
+    ...fx.context,
+    gateway: {
+      ...fx.context.gateway,
+      complete: async () => {
+        throw new MissingCredentialError();
+      },
+    },
+  });
+  const ask = async (fx: Fixture) => {
+    const words = "A partir de agora, comece cada resposta com um resumo de uma linha.";
+    const { proposals } = await proposeChange(
+      { db: fx.db, pubsub: fx.pubsub, judge: fx.context.judge },
+      {
+        orgId: fx.org.id,
+        agentId: fx.agent.id,
+        target: "agent_instructions",
+        change: "Comece cada resposta com um resumo de uma linha.",
+        rationale: "",
+        requesterId: fx.owner.id,
+        words,
+      },
+    );
+    const [p] = proposals;
+    if (!p) throw new Error("not proposed");
+    return { p, words };
+  };
+
+  test("what a person asked after outside content is weighed by the judge, and applied when it holds", async () => {
+    f = await baseSetup({ judge: (kind) => (kind === "proposal_review" ? 0.9 : undefined) });
+    const { p, words } = await ask(f);
+    expect(
+      await settleProposals({ context: noKey(f) }, { orgId: f.org.id, ids: [p.id], origin: "outside", words }),
+    ).toEqual({ applied: [p.id], left: [] });
+    expect(await instructions()).toContain("Comece cada resposta com um resumo de uma linha.");
+    expect((await row(p.id))?.status).toBe("accepted");
+    // The judge read the change and what the person wrote.
+    const judged = (f.context.judge as unknown as { calls: { kind: string; state: Record<string, unknown> }[] }).calls;
+    const call = judged.find((c) => c.kind === "proposal_review");
+    expect(Object.keys(call?.state ?? {})).toEqual(["c1"]);
+    expect(String(call?.state.c1)).toContain(`What the person wrote: """${words}`);
+  });
+
+  test("what the judge leaves out stays out; with no judge either, why names the cause and the way out", async () => {
+    f = await baseSetup({ judge: (kind) => (kind === "proposal_review" ? 0.1 : undefined) });
+    const first = await ask(f);
+    await settleProposals(
+      { context: noKey(f) },
+      { orgId: f.org.id, ids: [first.p.id], origin: "outside", words: first.words },
+    );
+    expect((await row(first.p.id))?.status).toBe("rejected");
+    expect(await instructions()).toBe("Answer briefly.");
+
+    f.close();
+    f = await setup();
+    const second = await ask(f);
+    const neither = {
+      ...noKey(f),
+      judge: {
+        name: "off",
+        ask: async () => {
+          throw new Error("judge: no Jev key");
+        },
+      },
+    };
+    await settleProposals(
+      { context: neither },
+      { orgId: f.org.id, ids: [second.p.id], origin: "outside", words: second.words },
+    );
+    const left = await row(second.p.id);
+    expect(left?.status).toBe("rejected");
+    expect(left?.review).toBe(NO_REVIEW);
+  });
+
+  test("a skill asked for after outside content is weighed by the judge", async () => {
+    f = await baseSetup({ judge: (kind) => (kind === "proposal_review" ? 0.9 : undefined) });
+    const skill = {
+      orgId: f.org.id,
+      agentId: f.agent.id,
+      name: "weekly-report",
+      description: "Write the weekly report.",
+      body: "1. Read the week's issues.\n2. Summarize them in five lines.",
+      words: "Turn what you just did into a skill.",
+    };
+    expect(await reviewAskedSkill(noKey(f), skill)).toEqual({ apply: true, why: "" });
+  });
+
+  test("a long skill rewrite reaches the judge whole too: its blocks are made for the judge's size, not cut silently", async () => {
+    f = await baseSetup({ judge: (kind) => (kind === "proposal_review" ? 0.9 : undefined) });
+    const lines = (word: string) =>
+      Array.from({ length: 700 }, (_, i) => `${i + 1}. ${word} the record number ${i + 1} and note it.`).join("\n");
+    const before = lines("Check");
+    const after = `${lines("Verify")}\nLast: send the summary to the owner.`;
+    const [skill] = await f.db
+      .insert(schema.skills)
+      .values({
+        orgId: f.org.id,
+        slug: "records",
+        name: "records",
+        description: "Records",
+        body: before,
+        source: "manual",
+      })
+      .returning();
+    if (!skill) throw new Error("no skill");
+    const words = "Rewrite the records skill to verify instead of check.";
+    const p = await proposeSkillChange(
+      { db: f.db, pubsub: f.pubsub },
+      {
+        orgId: f.org.id,
+        agentId: f.agent.id,
+        skill: { id: skill.id, name: skill.name, body: before },
+        body: after,
+        requesterId: f.owner.id,
+        origin: "outside",
+        words,
+      },
+    );
+    if (!p) throw new Error("not proposed");
+    await settleProposals({ context: noKey(f) }, { orgId: f.org.id, ids: [p.id], origin: "outside", words });
+    const judged = (f.context.judge as unknown as { calls: { kind: string; state: Record<string, unknown> }[] }).calls;
+    const block = String(judged.find((c) => c.kind === "proposal_review")?.state.c1);
+    expect(block).toContain("Last: send the summary to the owner.");
+    expect(block.endsWith("</change>")).toBe(true);
   });
 });

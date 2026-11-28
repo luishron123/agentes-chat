@@ -8,6 +8,7 @@
 //! web view.
 
 mod app_icon;
+mod background;
 mod bench;
 mod cookies;
 mod cover;
@@ -34,13 +35,14 @@ mod workspaces;
 use std::io::{self, Read};
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, Url, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_positioner::{Position, WindowExt};
@@ -105,6 +107,9 @@ pub(crate) fn present(app: &AppHandle, name: &str) -> Result<(), String> {
     if name == "popover" {
         // Right under the menu bar icon.
         let _ = window.move_window(Position::TrayCenter);
+    }
+    if background::APP_WINDOWS.contains(&name) {
+        background::showing(app);
     }
     let _ = window.unminimize();
     window.show().map_err(|e| e.to_string())?;
@@ -173,6 +178,7 @@ pub(crate) fn open_app(app: &AppHandle) {
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn toggle_popover(app: &AppHandle) {
     let Some(window) = app.get_webview_window("popover") else { return };
+    POPOVER_KEPT.store(false, Ordering::Release);
     if window.is_visible().unwrap_or(false) {
         let _ = window.hide();
         return;
@@ -316,7 +322,7 @@ pub(crate) fn run_watched(
 }
 
 /// Graceful quit: the children stop, then the app exits.
-fn begin_quit(app: AppHandle) {
+pub(crate) fn begin_quit(app: AppHandle) {
     leave(app, false);
 }
 
@@ -457,20 +463,63 @@ async fn reveal_folder(app: AppHandle, path: String) -> Result<(), String> {
     .map_err(|e| e.to_string())?
 }
 
+/// The system's folder picker is open. The popover that opened it loses its focus to it and stays up meanwhile
+/// (`on_window_event`), and a second pick opens no second picker over it.
+static PICKING: AtomicBool = AtomicBool::new(false);
+/// The popover came up for a request (a folder asked for from the apps), not a click on the menu bar icon. Raised
+/// while another app is in front it never gets the focus it would lose, so it stays until the person answers or
+/// hides it, instead of going the moment it shows.
+static POPOVER_KEPT: AtomicBool = AtomicBool::new(false);
+
+/// One picker at a time, for the person here: the app comes forward first, or a picker raised over another app's
+/// window goes away with it.
 #[tauri::command]
 async fn pick_folder(app: AppHandle) -> Option<String> {
+    if PICKING.swap(true, Ordering::AcqRel) {
+        return None;
+    }
+    struct Done;
+    impl Drop for Done {
+        fn drop(&mut self) {
+            PICKING.store(false, Ordering::Release);
+        }
+    }
+    let _done = Done;
+    bring_forward(&app);
     let picked = app.dialog().file().blocking_pick_folder()?;
     picked.into_path().ok().map(|p| p.to_string_lossy().into_owned())
 }
+
+#[cfg(target_os = "macos")]
+fn bring_forward(app: &AppHandle) {
+    let _ = app.run_on_main_thread(|| {
+        use objc2::runtime::AnyObject;
+        use objc2::{class, msg_send};
+        // SAFETY: NSApplication's shared instance, on the main thread.
+        unsafe {
+            let ns_app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+            if !ns_app.is_null() {
+                let _: () = msg_send![ns_app, activateIgnoringOtherApps: true];
+            }
+        }
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+fn bring_forward(_app: &AppHandle) {}
 
 #[tauri::command]
 fn set_tray_state(app: AppHandle, state: String) -> Result<(), String> {
     tray::set_state(&app, &state)
 }
 
-/// Async: Welcome and Preferences are made here (`server_choose`).
+/// Async: Welcome and Preferences are made here (`server_choose`). `keep`: the popover, raised for a request, stays
+/// up when it loses focus (`POPOVER_KEPT`); shown without it, it hides on focus loss again.
 #[tauri::command]
-async fn show_window(app: AppHandle, name: String) -> Result<(), String> {
+async fn show_window(app: AppHandle, name: String, keep: Option<bool>) -> Result<(), String> {
+    if name == "popover" {
+        POPOVER_KEPT.store(keep == Some(true), Ordering::Release);
+    }
     present(&app, &name)
 }
 
@@ -478,6 +527,9 @@ async fn show_window(app: AppHandle, name: String) -> Result<(), String> {
 fn hide_window(app: AppHandle, name: String) -> Result<(), String> {
     if !WINDOWS.contains(&name.as_str()) {
         return Err(format!("unknown window: {name}"));
+    }
+    if name == "popover" {
+        POPOVER_KEPT.store(false, Ordering::Release);
     }
     let Some(window) = app.get_webview_window(&name) else { return Ok(()) };
     if MADE_ON_OPEN.contains(&name.as_str()) {
@@ -493,6 +545,42 @@ fn hide_window(app: AppHandle, name: String) -> Result<(), String> {
 #[tauri::command]
 fn quit_app(app: AppHandle) {
     begin_quit(app);
+}
+
+/// Quit from the menu while agents work here: the system's own dialog asks, a window of its own that stays up while
+/// another window takes focus (the popover hides on any focus loss, and has the main window's title). The words come
+/// from the popover in the app's language; true when the person chose to quit.
+#[tauri::command]
+async fn quit_ask(
+    app: AppHandle,
+    window: tauri::Window,
+    title: String,
+    body: String,
+    quit: String,
+    cancel: String,
+) -> Result<bool, String> {
+    if window.label() != "popover" {
+        return Err("only the popover asks this".into());
+    }
+    if [&title, &body, &quit, &cancel].iter().any(|s| s.is_empty() || s.chars().count() > 400) {
+        return Err("bad words".into());
+    }
+    let asker = app.clone();
+    let yes = tauri::async_runtime::spawn_blocking(move || {
+        asker
+            .dialog()
+            .message(body)
+            .title(title)
+            .kind(MessageDialogKind::Warning)
+            .buttons(MessageDialogButtons::OkCancelCustom(quit, cancel))
+            .blocking_show()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    if yes {
+        begin_quit(app);
+    }
+    Ok(yes)
 }
 
 /// Async, as every command that reads files (Linux's graphics cards and system name here): a sync command runs on
@@ -735,6 +823,7 @@ pub fn run() {
             show_window,
             hide_window,
             quit_app,
+            quit_ask,
             app_info,
             app_reopen,
             graphics::compat_get,
@@ -792,6 +881,7 @@ pub fn run() {
             cover::page_ready,
             cover::cover_retry,
             cover::cover_hide,
+            cover::cover_hold,
             cover::cover_server,
             cover::cover_details,
             prepare::screen_access,
@@ -858,6 +948,8 @@ pub fn run() {
             }
             // The app icon picked on this computer (ADR 0179).
             app_icon::show(&handle);
+            // A start at login: on a Mac out of the Dock, in the menu bar.
+            background::settle(&handle, None);
             bench::setup_done(&handle);
             Ok(())
         });
@@ -913,7 +1005,11 @@ fn window_event_name(event: &WindowEvent) -> &'static str {
 
 fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     match event {
-        WindowEvent::Focused(false) if window.label() == "popover" => {
+        WindowEvent::Focused(false)
+            if window.label() == "popover"
+                && !PICKING.load(Ordering::Acquire)
+                && !POPOVER_KEPT.load(Ordering::Acquire) =>
+        {
             let _ = window.hide();
             if let Ok(mut at) = window.app_handle().state::<PopoverClock>().0.lock() {
                 *at = Some(Instant::now());
@@ -931,26 +1027,26 @@ fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
         {
             api.prevent_close();
             let _ = window.hide();
+            background::settle(window.app_handle(), None);
         }
         // Welcome and Preferences really close (made again when they open), and a setup on screen ends with them.
         WindowEvent::CloseRequested { .. } if MADE_ON_OPEN.contains(&window.label()) => {
             prepare::closed(window.app_handle(), window.label());
         }
+        WindowEvent::Destroyed if MADE_ON_OPEN.contains(&window.label()) => {
+            background::settle(window.app_handle(), Some(window.label()))
+        }
         WindowEvent::CloseRequested { api, .. } => {
-            // The other windows are made once and only hidden; quitting goes through "Quit".
+            // The other windows are made once and only hidden; quitting goes through "Quit". The main window
+            // goes to the background (background.rs).
             api.prevent_close();
             if window.label() == main_window::LABEL {
                 window_state::remember(window, false);
-                // Some Linux desktops show no tray icon: there the window stays in reach, minimized. One that
-                // may be black (its page arrived on the graphics card and never painted) quits instead, so
-                // opening the app again draws without the graphics card (graphics.rs `decide`).
+                // A window that may be black on Linux (its page arrived on the graphics card and never painted)
+                // quits instead, so opening the app again draws without the graphics card (graphics.rs `decide`).
                 #[cfg(target_os = "linux")]
-                {
-                    if cover::unpainted_on_gpu(window.app_handle()) {
-                        begin_quit(window.app_handle().clone());
-                        return;
-                    }
-                    let _ = window.minimize();
+                if cover::unpainted_on_gpu(window.app_handle()) {
+                    begin_quit(window.app_handle().clone());
                     return;
                 }
                 // ⌘W in full screen: out of full screen first, so no empty Space stays behind.
@@ -961,9 +1057,13 @@ fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
                     std::thread::spawn(move || {
                         std::thread::sleep(Duration::from_millis(700));
                         let _ = window.hide();
+                        background::closed(window.app_handle());
                     });
                     return;
                 }
+                let _ = window.hide();
+                background::closed(window.app_handle());
+                return;
             }
             let _ = window.hide();
         }

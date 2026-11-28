@@ -244,6 +244,7 @@ export async function createTestServer(
       gifKey,
       githubApp: engine.githubApp,
       speech: engine.speech,
+      speechLocal: engine.speechLocal,
       voice: engine.voice,
       live: engine.live,
       liveDeps: engine.liveDeps,
@@ -286,6 +287,8 @@ export async function createTestServer(
     streams: createStreamSockets({ db, auth, config, broker: engine.streams }),
     live,
     overloaded: options.overloaded,
+    // Read at each frame, so a test can spy on it.
+    onTyping: (where) => engine.warmWhileTyping(where),
   });
   return {
     db,

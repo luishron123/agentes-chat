@@ -199,10 +199,20 @@ p {
   font-size: 13px;
   border-radius: 9px 9px 9px 3px;
 }
+/* Whole (a wordmark arrives uncropped), on the web's `.org-mark` plate: only where the surface would hide the ink. */
 .dk-org--logo {
   display: inline-block;
-  object-fit: cover;
-  background: transparent;
+  object-fit: contain;
+  background: none;
+}
+.dk-org--logo[data-ink="light"] {
+  background: #1c1c1b;
+}
+[data-theme="dark"] .dk-org--logo {
+  background: #ffffff;
+}
+[data-theme="dark"] .dk-org--logo[data-ink="light"] {
+  background: none;
 }
 .dk-orgmark {
   flex: none;
@@ -1655,6 +1665,11 @@ body[data-window="popover"] {
   border-top: 1px solid var(--line);
   flex-wrap: wrap;
   min-width: 0;
+}
+/* Under the row it depends on: its words start under that row's title (past the 32px logo and the 12px gap). */
+.dk-crow[data-nested] {
+  border-top: 0;
+  padding-inline-start: 44px;
 }
 .dk-crow:first-child {
   border-top: 0;

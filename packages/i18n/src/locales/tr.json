@@ -22774,6 +22774,21 @@
         "image": "Görsel",
         "table": "Tablo"
       },
+      "comments": {
+        "action": "Yorum yap",
+        "quote": "Alıntıla",
+        "placeholder": "Bir yorum bırak",
+        "add": "Ekle",
+        "save": "Kaydet",
+        "edit": "Yorumu düzenle",
+        "remove": "Yorumu kaldır",
+        "count_one": "{{count}} yorum",
+        "count_other": "{{count}} yorum",
+        "limitReached": "Mesaj başına en fazla {{max}} yorum eklenebilir.",
+        "tooLong": "Yorum çok uzun (sınır: {{max}} karakter).",
+        "toggle": "Bekleyen yorumları göster veya gizle",
+        "itemLabel": "Yorum {{n}}: {{what}}"
+      },
       "keys": {
         "title": "Belgede",
         "text": "Normal metin",

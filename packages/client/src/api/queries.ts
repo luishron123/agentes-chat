@@ -74,7 +74,7 @@ import { listedText } from "../lib/voice";
 import type { Wallpaper } from "../lib/wallpaper";
 import type { AudienceChoice } from "../lib/who-sees";
 import type { WikiAccess } from "../lib/wiki";
-import { liveRefOf, type ResolvedMark } from "../live/types";
+import { liveRefOf, liveRefsOf, type ResolvedMark } from "../live/types";
 import { type RealtimeConnection, realtimeOpen } from "../realtime/connection";
 import { readList, readUnknownMembers, setOrgDeletion } from "../realtime/machines";
 import type { ApiClient } from "./client";
@@ -2378,8 +2378,13 @@ function postBody({ body, clientId, threadId, meta, steer }: PostInput) {
   const replyTo = replyOf(meta)?.messageId;
   const attachments = artifactRefs(meta).map((r) => r.id);
   const media = messageMediaOf(meta);
-  // The quote bar of a live file's conversation (ADR 0199): the server adds the file's kind and title.
+  // The quote bar or batch comments of a live file's conversation (ADR 0199): the server adds the file's kind and title.
   const about = liveRefOf(meta);
+  const aboutList = liveRefsOf(meta).flatMap((r) =>
+    r.selection
+      ? [{ artifactId: r.artifactId, selection: r.selection, ...(r.comment ? { comment: r.comment } : {}) }]
+      : [],
+  );
   return {
     body,
     clientId,
@@ -2392,6 +2397,7 @@ function postBody({ body, clientId, threadId, meta, steer }: PostInput) {
     ...(about
       ? { liveRef: { artifactId: about.artifactId, ...(about.selection ? { selection: about.selection } : {}) } }
       : {}),
+    ...(aboutList.length > 0 ? { liveRefs: aboutList } : {}),
   };
 }
 

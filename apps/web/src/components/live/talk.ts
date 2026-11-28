@@ -11,6 +11,13 @@ import type { LiveAskRequest } from "./editor";
  * editor in it, so every conversation can read it without loading the file's page.
  */
 
+/** One commented passage waiting to go with the next message (`meta.liveRefs`, ADR 0199 addendum). */
+export interface PendingLiveComment {
+  id: string;
+  selection: LiveSelection;
+  comment: string;
+}
+
 /** The open file, as its conversation beside it needs it. */
 export interface FileTalk {
   artifactId: string;
@@ -35,6 +42,20 @@ export interface FileTalk {
   tookPrefill(): void;
   /** A message's line about this file was clicked: the editor selects that part. */
   reveal(selection: LiveSelection): void;
+  /** Pending commented passages waiting to go together in the next message (`meta.liveRefs`). */
+  comments?: readonly PendingLiveComment[];
+  /** Adds a commented passage to the pending batch; returns false when at `MAX_LIVE_REFS`. */
+  addComment?(selection: LiveSelection, comment: string): boolean;
+  /** Updates the text of one pending comment. */
+  updateComment?(id: string, comment: string): void;
+  /** Removes one pending comment from the batch. */
+  removeComment?(id: string): void;
+  /** Clears all pending comments (after send). */
+  clearComments?(): void;
+  /** Restores unsent comments (on send failure or edit), skipping duplicates. */
+  restoreComments?(items: readonly { selection: LiveSelection; comment: string }[]): void;
+  /** Removes comments matching a retried message so they are not double-sent. */
+  dropMatchingComments?(items: readonly { selection: LiveSelection; comment: string }[]): void;
 }
 
 export const FileTalkContext = createContext<FileTalk | null>(null);

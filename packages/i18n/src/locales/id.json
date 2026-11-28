@@ -22246,6 +22246,20 @@
         "image": "Gambar",
         "table": "Tabel"
       },
+      "comments": {
+        "action": "Komentari",
+        "quote": "Kutip",
+        "placeholder": "Tulis komentar",
+        "add": "Tambahkan",
+        "save": "Simpan",
+        "edit": "Edit komentar",
+        "remove": "Hapus komentar",
+        "count_other": "{{count}} komentar",
+        "limitReached": "Maksimal {{max}} komentar per pesan.",
+        "tooLong": "Komentar terlalu panjang (batas: {{max}} karakter).",
+        "toggle": "Tampilkan atau sembunyikan komentar tertunda",
+        "itemLabel": "Komentar {{n}}: {{what}}"
+      },
       "keys": {
         "title": "Di dokumen",
         "text": "Teks biasa",

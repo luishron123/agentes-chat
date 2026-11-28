@@ -3682,6 +3682,17 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
           if (!gif) throw new ApiError(422, "message.media_not_found", "That GIF isn't available");
           meta.media = { kind: "gif", provider: "giphy", ...gif };
         } else if (media?.kind === "sticker") meta.media = { ...media };
+        if (input.liveRefs?.length) {
+          const root = state.messages.find((m) => m.channelId === channelId && m.threadId === null);
+          const fc = (root?.meta?.fileConversation ?? null) as { kind?: string; title?: string } | null;
+          meta.liveRefs = input.liveRefs.map((ref) => ({
+            artifactId: ref.artifactId,
+            kind: fc?.kind ?? "document",
+            title: fc?.title ?? "",
+            selection: ref.selection,
+            ...(ref.comment ? { comment: ref.comment } : {}),
+          }));
+        }
         const message: Message = {
           id: input.clientId ? `srv-${input.clientId}` : id("msg"),
           channelId,

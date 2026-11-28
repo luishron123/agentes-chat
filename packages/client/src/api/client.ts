@@ -13,7 +13,7 @@ import type { AudienceChoice } from "../lib/who-sees";
 import type { WikiAccess } from "../lib/wiki";
 import type { WorkAreaAnswer } from "../lib/work-area";
 import type { LiveApi } from "../live/api";
-import type { LiveRefInput } from "../live/types";
+import type { LiveRefCommentInput, LiveRefInput } from "../live/types";
 import type {
   SecretToVaultInput,
   VaultAccess,
@@ -1132,6 +1132,12 @@ export interface ApiClient {
          * another file or another conversation.
          */
         liveRef?: LiveRefInput;
+        /**
+         * In a live file's conversation (ADR 0199 addendum): several selections in the file, each with an optional
+         * comment, sent together in one message (up to 20). Mutually exclusive with `liveRef`; the server adds `kind`
+         * and `title` and stores `meta.liveRefs`; 400 `message.live_ref` for another file or another conversation.
+         */
+        liveRefs?: LiveRefCommentInput[];
       },
     ): Promise<Message>;
     reactions(orgId: string, messageId: string): Promise<ReactionCount[]>;

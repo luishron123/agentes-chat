@@ -22140,6 +22140,20 @@
         "image": "画像",
         "table": "表"
       },
+      "comments": {
+        "action": "コメント",
+        "quote": "引用",
+        "placeholder": "コメントを入力",
+        "add": "追加",
+        "save": "保存",
+        "edit": "コメントを編集",
+        "remove": "コメントを削除",
+        "count_other": "{{count}}件のコメント",
+        "limitReached": "1つのメッセージにつき最大{{max}}件までコメントできます。",
+        "tooLong": "コメントが長すぎます（上限：{{max}}文字）。",
+        "toggle": "保留中のコメントを表示または非表示",
+        "itemLabel": "コメント{{n}}：{{what}}"
+      },
       "keys": {
         "title": "ドキュメント内",
         "text": "標準テキスト",

@@ -22322,6 +22322,20 @@
         "image": "图片",
         "table": "表格"
       },
+      "comments": {
+        "action": "评论",
+        "quote": "引用",
+        "placeholder": "写下评论",
+        "add": "添加",
+        "save": "保存",
+        "edit": "编辑评论",
+        "remove": "删除评论",
+        "count_other": "{{count}} 条评论",
+        "limitReached": "每条消息最多添加 {{max}} 条评论。",
+        "tooLong": "评论过长（上限 {{max}} 个字符）。",
+        "toggle": "展开或收起待发送评论",
+        "itemLabel": "评论 {{n}}：{{what}}"
+      },
       "keys": {
         "title": "在文档中",
         "text": "正文",

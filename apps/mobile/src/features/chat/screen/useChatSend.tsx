@@ -3,6 +3,7 @@ import {
   type ArtifactDetail,
   type ArtifactRef,
   keys,
+  liveRefsOf,
   type Message,
   type MessageMedia,
   newClientId,
@@ -42,8 +43,15 @@ import { isLocalMedia, LOCAL_FILES, type LocalFile, localFilesOf } from "../../f
 import { rememberLocalCopy } from "../../files/source";
 import { uploadPart } from "../../files/upload-part";
 import { chatHref } from "../../links/logic";
-import { LiveQuoteBar } from "../../live-files/talk/AboutLine";
-import { dropTalkAbout, useTalkAbout } from "../../live-files/talk/store";
+import { LiveCommentsBar, LiveQuoteBar } from "../../live-files/talk/AboutLine";
+import {
+  clearTalkComments,
+  dropMatchingTalkComments,
+  dropTalkAbout,
+  restoreTalkComments,
+  useTalkAbout,
+  useTalkComments,
+} from "../../live-files/talk/store";
 import { RemindSheet } from "../../reminders/RemindSheet";
 import { takeShareHandoff, useShareHandoff } from "../../share/handoff";
 import { suggestAgent } from "../../share/suggestions";
@@ -78,11 +86,37 @@ import type { ChatData } from "./useChatData";
 
 /** How long a photo or file picker takes to cover the screen as it opens (ms). */
 const PICKER_COVERS_MS = 500;
-/**
- * A run in these takes a new message of its conversation into its work (the server steers it there): no second
+/** A run in these takes a new message of its conversation into its work (the server steers it there): no second
  * "pensando…" for it. One waiting for an approval never does (the message gets a run of its own).
  */
 const AT_WORK: ReadonlySet<string> = new Set(["thinking", "queued", "running"]);
+
+function batchRefsForFile(m: Message | undefined, targetFileId: string | null | undefined) {
+  if (!m || !targetFileId) return [];
+  return liveRefsOf(m.meta).filter(
+    (r): r is typeof r & { selection: NonNullable<typeof r.selection>; comment: string } =>
+      r.artifactId === targetFileId && Boolean(r.selection && r.comment),
+  );
+}
+
+function restoreBatchForMessage(m: Message | undefined, targetFileId: string | null | undefined) {
+  const refs = batchRefsForFile(m, targetFileId);
+  if (refs.length === 0 || !targetFileId) return false;
+  restoreTalkComments(
+    targetFileId,
+    refs.map((r) => ({ kind: r.kind, title: r.title, selection: r.selection, comment: r.comment })),
+  );
+  return true;
+}
+
+function dropBatchForMessage(m: Message | undefined, targetFileId: string | null | undefined) {
+  const refs = batchRefsForFile(m, targetFileId);
+  if (refs.length === 0 || !targetFileId) return;
+  dropMatchingTalkComments(
+    targetFileId,
+    refs.map((r) => ({ selection: r.selection, comment: r.comment })),
+  );
+}
 
 /**
  * Writing in the conversation: sending (behind files still going up), the slash commands, photos and files, voice
@@ -91,6 +125,7 @@ const AT_WORK: ReadonlySet<string> = new Set(["thinking", "queued", "running"]);
 export function useChatSend({
   channelId,
   threadId,
+  fileId,
   orgId,
   meId,
   api,
@@ -105,6 +140,7 @@ export function useChatSend({
 }: {
   channelId: string;
   threadId: string | null;
+  fileId?: string | null;
   orgId: string;
   meId: string | null;
   api: ReturnType<typeof useApi>;
@@ -133,6 +169,12 @@ export function useChatSend({
 }) {
   const { channel, dm, dmAgentId, isThread, list, live, mentionMembers, mission, org, planHeld, roster, sendTyping } =
     data;
+  const qc = useQueryClient();
+  const fileIdRef = useRef(fileId);
+  fileIdRef.current = fileId;
+  // Tracks clientIds whose batch comments were restored after failure so retry drops them and edit won't duplicate.
+  const restoredLiveClients = useRef(new Set<string>());
+
   // ── Sending ──
   // Without a connection (no internet, or the server restarting) a message isn't "failed": it waits with a
   // clock and goes by itself when the connection is back, from whatever screen is open (`useSendWaiting`).
@@ -144,6 +186,9 @@ export function useChatSend({
     // when the agent is at work here already: the server takes the message into that work ("reads it at the next pause"), no
     // second run; nor for a GIF or a sticker alone, which no agent answers (ADR 0091).
     onOptimistic: (local) => {
+      if (local.clientId && restoredLiveClients.current.delete(local.clientId)) {
+        dropBatchForMessage(local, fileIdRef.current);
+      }
       // What waits behind it stays under it (`keepBehind`).
       if (waitingBehind.current.length > 0) keepBehind(local);
       if (isMediaAlone(local)) return;
@@ -163,6 +208,7 @@ export function useChatSend({
     // "pensando…" goes: no second run comes. Steered into a run waiting with no row (a wait this message ends), the
     // guess stays until the run resumes and takes its place: dropped now, the line went and came back a moment later.
     onSent: (message, local) => {
+      if (local.clientId) restoredLiveClients.current.delete(local.clientId);
       live.retarget(local.id, message.id);
       // A message to an agent: it comes up among the share sheet's suggestions (ADR 0213).
       const agent = dmAgentId ? dir.agents.find((a) => a.id === dmAgentId) : undefined;
@@ -172,6 +218,14 @@ export function useChatSend({
     },
     // Why, in words: the failed row under it says the same and keeps the text. Not sent, nothing answers it yet.
     onFailed: (error, { clientId, waits }) => {
+      if (!waits) {
+        const local = qc
+          .getQueryData<Message[]>(keys.messages(orgId, channelId))
+          ?.find((m) => m.local && m.clientId === clientId);
+        if (restoreBatchForMessage(local, fileIdRef.current)) {
+          restoredLiveClients.current.add(clientId);
+        }
+      }
       live.forget(`local-${clientId}`, true);
       if (!waits) toast({ title: errorText(t, error, i18n.language), icon: "x" });
     },
@@ -215,20 +269,34 @@ export function useChatSend({
   }, []);
   const onQuoteText = useLatest((m: Message) => sheet.push(<QuoteTextSheet message={m} onQuote={addTextQuote} />));
   // In a live file's conversation (ADR 0199), what the person had selected in the file (the quote over the field)
-  // rides on the next message as `meta.liveRef`, once.
+  // rides on the next message as `meta.liveRef`, once; pending batch comments ride as `meta.liveRefs` instead.
   const about = useTalkAbout(isThread ? channelId : "");
+  const pendingComments = useTalkComments(isThread && fileId ? fileId : "");
   const takeAbout = (): Record<string, unknown> => {
+    if (fileId && pendingComments.length > 0) {
+      const liveRefs = pendingComments.map((item) => ({
+        artifactId: item.artifactId,
+        kind: item.kind,
+        title: item.title,
+        selection: item.selection,
+        comment: item.comment,
+      }));
+      clearTalkComments(fileId);
+      dropTalkAbout(channelId);
+      return { liveRefs };
+    }
     if (!about) return {};
     dropTalkAbout(channelId);
     return { liveRef: about };
   };
   const takeQuote = (files: ArtifactRef[] = []) => {
-    const liveRef = takeAbout();
-    if (!quote) return files.length > 0 ? { ...localMeta(null, "", files), ...liveRef } : about ? liveRef : undefined;
+    const livePart = takeAbout();
+    const hasLive = Object.keys(livePart).length > 0;
+    if (!quote)
+      return files.length > 0 ? { ...localMeta(null, "", files), ...livePart } : hasLive ? livePart : undefined;
     setQuote(null);
-    return { ...localMeta(quote, dir.nameOf(quote.author), files), ...liveRef };
+    return { ...localMeta(quote, dir.nameOf(quote.author), files), ...livePart };
   };
-  const qc = useQueryClient();
   const voiceRefused = useSayVoiceRefusal();
   // Rows keep the same callback (so a streaming reply doesn't re-render every message).
   const retryRef = useRef(retry);
@@ -237,6 +305,9 @@ export function useChatSend({
     (m: Message) => {
       // Files that didn't go up go again, from the phone, then the message with them.
       if (m.local && localFilesOf(m.meta).length > 0) {
+        if (m.clientId && restoredLiveClients.current.delete(m.clientId)) {
+          dropBatchForMessage(m, fileIdRef.current);
+        }
         qc.setQueryData<Message[]>(keys.messages(orgId, channelId), (list) =>
           list?.map((x) => (x.id === m.id ? { ...x, local: "pending" as const, sendFailure: undefined } : x)),
         );
@@ -246,6 +317,8 @@ export function useChatSend({
       else if (voiceOf(m.meta) && m.local) retryVoice(qc, m.clientId, voiceRefused);
       // Only a change to its text can make it go: it leaves the list and the text returns to the field.
       else if (sendNeedsEdit(m.sendFailure)) {
+        const alreadyRestored = m.clientId ? restoredLiveClients.current.delete(m.clientId) : false;
+        if (!alreadyRestored) restoreBatchForMessage(m, fileIdRef.current);
         qc.setQueryData<Message[]>(keys.messages(orgId, channelId), (list) => list?.filter((x) => x.id !== m.id));
         setCaptionBack({ text: m.body, at: Date.now(), join: true });
       } else retryRef.current(m);
@@ -404,8 +477,8 @@ export function useChatSend({
       sendWithFiles(text, how);
       return;
     }
-    if (!text) return;
-    const cmd = quotesNow.length > 0 ? null : parseSlash(text);
+    if (!text && pendingComments.length === 0) return;
+    const cmd = quotesNow.length > 0 || pendingComments.length > 0 ? null : parseSlash(text);
     if (!cmd) {
       if (quotesNow.length > 0) setTextQuotes([]);
       const meta = takeQuote();
@@ -686,6 +759,9 @@ export function useChatSend({
             : m,
         ),
       );
+      if (local.clientId && restoreBatchForMessage(local, fileIdRef.current)) {
+        restoredLiveClients.current.add(local.clientId);
+      }
       // Why, when it is known (too large, the workspace's storage full, no connection…); else the plain line.
       const said = errorText(t, failed.reason, i18n.language, { maxMb: MAX_UPLOAD_MB });
       toast({ title: said !== t("common.unknownError") ? said : t("mobile.chat.uploadFailed"), icon: "x" });
@@ -872,6 +948,8 @@ export function useChatSend({
     const topBar =
       quoteName !== null ? (
         <QuoteBar name={quoteName} onCancel={cancelQuote} />
+      ) : fileId && pendingComments.length > 0 ? (
+        <LiveCommentsBar fileId={fileId} comments={pendingComments} />
       ) : about ? (
         <LiveQuoteBar liveRef={about} onDrop={dropAbout} />
       ) : null;
@@ -883,7 +961,7 @@ export function useChatSend({
         {pills}
       </>
     );
-  }, [quoteName, cancelQuote, about, dropAbout, textQuotes, removeTextQuote]);
+  }, [quoteName, cancelQuote, fileId, pendingComments, about, dropAbout, textQuotes, removeTextQuote]);
   // Photos and files waiting to go, inside the field over their caption.
   const composerAttachments = useMemo(
     () =>
@@ -931,6 +1009,7 @@ export function useChatSend({
     onQuoteText,
     openRemind,
     pending,
+    pendingComments,
     plusFromField,
     quote,
     replyAt,

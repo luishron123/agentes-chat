@@ -1731,6 +1731,11 @@ export interface Message {
    * line above it. An older server leaves it in `meta` only: `liveRefOf(message.meta)` reads it there.
    */
   liveRef?: LiveRef;
+  /**
+   * `meta.liveRefs` (ADR 0199 addendum): several selections in the live file, each with an optional comment, sent
+   * together in one message. An older server leaves it in `meta` only: `liveRefsOf(message.meta)` reads it there.
+   */
+  liveRefs?: LiveRef[];
   /** Client only: an optimistic message waiting for the server, or one that failed to send. */
   local?: "pending" | "failed";
   /** Client only, on a `failed` one the server refused: why (`sendFailureText`). */

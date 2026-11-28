@@ -2454,7 +2454,7 @@ export async function carriesLiveFile(
   meta: Json | null | undefined,
   channelId?: string,
 ): Promise<boolean> {
-  if (meta && isJson(meta.liveRef)) return true;
+  if (meta && (isJson(meta.liveRef) || (Array.isArray(meta.liveRefs) && meta.liveRefs.length > 0))) return true;
   if (channelId && (await conversationFileId(db, orgId, channelId))) return true;
   if (!meta) return false;
   const ids = (Array.isArray(meta.artifacts) ? meta.artifacts : [])

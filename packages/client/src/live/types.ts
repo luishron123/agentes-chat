@@ -218,21 +218,36 @@ export interface AskAgentResult {
   threadId: string | null;
 }
 
+/** Most selections a single message's `liveRefs` batch may carry (ADR 0199 addendum). */
+export const MAX_LIVE_REFS = 20;
+/** Longest per-selection comment in a `liveRefs` batch, in characters (ADR 0199 addendum). */
+export const MAX_LIVE_REF_COMMENT = 2_000;
+
 /**
- * `message.liveRef` (from `meta.liveRef`, ADR 0199): the file a message is about and what its writer had selected in
- * it. The server fills `kind` and `title`; a message sends only `LiveRefInput`.
+ * `message.liveRef` (from `meta.liveRef`, ADR 0199) or an entry of `message.liveRefs` (ADR 0199 addendum): the file a
+ * message is about, what its writer had selected in it, and an optional comment. The server fills `kind` and `title`;
+ * a message sends only `LiveRefInput` or `LiveRefCommentInput[]`.
  */
 export interface LiveRef {
   artifactId: string;
   kind: TalkKind;
   title: string;
   selection?: LiveSelection;
+  /** The person's comment on this selection, in a `liveRefs` batch (ADR 0199 addendum). */
+  comment?: string;
 }
 
 /** What a message in a file's conversation sends of its `liveRef`: the server adds the file's kind and title. */
 export interface LiveRefInput {
   artifactId: string;
   selection?: LiveSelection;
+}
+
+/** One selection (with an optional comment) sent in a message's `liveRefs` batch (ADR 0199 addendum). */
+export interface LiveRefCommentInput {
+  artifactId: string;
+  selection: LiveSelection;
+  comment?: string;
 }
 
 /**
@@ -335,4 +350,39 @@ export function liveRefOf(meta: Record<string, unknown> | null | undefined): Liv
   const selection = liveSelectionOf(o.selection);
   if (selection) ref.selection = selection;
   return ref;
+}
+
+/**
+ * Several selections a message carries in its file (ADR 0199 addendum): the server's `liveRefs`, else its
+ * `meta.liveRefs` (an optimistic copy or an older server). Empty array when none.
+ */
+export const messageLiveRefs = (m: { liveRefs?: LiveRef[]; meta?: Record<string, unknown> }): LiveRef[] =>
+  m.liveRefs && m.liveRefs.length > 0 ? m.liveRefs : liveRefsOf(m.meta);
+
+/** `message.meta.liveRefs`, when a message has a batch of selections that reads right; empty array otherwise. */
+export function liveRefsOf(meta: Record<string, unknown> | null | undefined): LiveRef[] {
+  const raw = meta?.liveRefs;
+  if (!Array.isArray(raw)) return [];
+  const out: LiveRef[] = [];
+  for (const item of raw) {
+    if (out.length >= MAX_LIVE_REFS) break;
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const o = item as Record<string, unknown>;
+    const artifactId = text(o.artifactId, 100);
+    if (!artifactId || !isTalkKind(o.kind)) continue;
+    const selection = liveSelectionOf(o.selection);
+    if (!selection) continue;
+    const ref: LiveRef = {
+      artifactId,
+      kind: o.kind,
+      title: typeof o.title === "string" ? o.title.slice(0, 200) : "",
+      selection,
+    };
+    if (typeof o.comment === "string") {
+      const trimmed = o.comment.trim();
+      if (trimmed) ref.comment = trimmed.slice(0, MAX_LIVE_REF_COMMENT).trimEnd();
+    }
+    out.push(ref);
+  }
+  return out;
 }

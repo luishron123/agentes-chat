@@ -15,6 +15,7 @@ import type {
   StickerMedia,
   StickerMood,
 } from "../api/types";
+import { messageLiveRefs } from "../live/types";
 import { agentGrammar } from "./grammar";
 import { plainLine } from "./markdown";
 import { isVoiceMeta, voiceLength, voiceOf, voiceWord } from "./voice";
@@ -108,10 +109,16 @@ export const isMediaAfterReply = (meta: Meta) =>
   typeof meta?.[MEDIA_AFTER_KEY] === "string" || meta?.[MEDIA_IN_RUN_KEY] === true;
 
 /**
- * True for a GIF or a sticker with no words: it routes to nobody and starts no run (ADR 0091), so no agent is about
- * to answer it.
+ * True for a GIF or a sticker with no words, files or commented selections: it routes to nobody and starts no run
+ * (ADR 0091 §1, ADR 0199 addendum), so no agent is about to answer it.
  */
-export const isMediaAlone = (m: Pick<Message, "body" | "meta">) => !m.body.trim() && messageMediaOf(m.meta) !== null;
+export function isMediaAlone(m: Pick<Message, "body" | "meta" | "liveRefs">): boolean {
+  const files = m.meta?.artifacts;
+  const commentedRefs = messageLiveRefs(m).some((r) => Boolean(r.comment?.trim()));
+  return (
+    !m.body.trim() && !(Array.isArray(files) && files.length > 0) && !commentedRefs && messageMediaOf(m.meta) !== null
+  );
+}
 
 /**
  * What the picker offers here: GIFs where this client can search, this server has GIF search and the workspace has

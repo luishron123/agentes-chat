@@ -22132,6 +22132,20 @@
         "image": "이미지",
         "table": "표"
       },
+      "comments": {
+        "action": "댓글",
+        "quote": "인용",
+        "placeholder": "댓글을 남겨 주세요",
+        "add": "추가",
+        "save": "저장",
+        "edit": "댓글 수정",
+        "remove": "댓글 삭제",
+        "count_other": "댓글 {{count}}개",
+        "limitReached": "메시지당 최대 {{max}}개의 댓글을 보낼 수 있습니다.",
+        "tooLong": "댓글이 너무 깁니다(최대 {{max}}자).",
+        "toggle": "대기 중인 댓글 표시 또는 숨기기",
+        "itemLabel": "댓글 {{n}}: {{what}}"
+      },
       "keys": {
         "title": "문서에서",
         "text": "본문",

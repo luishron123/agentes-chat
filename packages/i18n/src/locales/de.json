@@ -22852,6 +22852,21 @@
         "image": "Bild",
         "table": "Tabelle"
       },
+      "comments": {
+        "action": "Kommentieren",
+        "quote": "Zitieren",
+        "placeholder": "Kommentar hinterlassen",
+        "add": "Hinzufügen",
+        "save": "Speichern",
+        "edit": "Kommentar bearbeiten",
+        "remove": "Kommentar entfernen",
+        "count_one": "{{count}} Kommentar",
+        "count_other": "{{count}} Kommentare",
+        "limitReached": "Bis zu {{max}} Kommentare pro Nachricht.",
+        "tooLong": "Der Kommentar ist zu lang (Limit: {{max}} Zeichen).",
+        "toggle": "Ausstehende Kommentare ein- oder ausblenden",
+        "itemLabel": "Kommentar {{n}}: {{what}}"
+      },
       "keys": {
         "title": "Im Dokument",
         "text": "Normaler Text",

@@ -7,6 +7,7 @@ import {
   CHAT_STYLES,
   CHAT_TEXT_SIZES,
   CHAT_TONES,
+  MAX_LIVE_REF_COMMENT,
   MAX_PHOTO_DIM,
   ONBOARDING_STEPS,
   STANDING_STATES,
@@ -96,6 +97,11 @@ export const LiveRef = z
     }),
     title: z.string(),
     selection: LiveSelection.optional(),
+    comment: z
+      .string()
+      .max(MAX_LIVE_REF_COMMENT)
+      .optional()
+      .openapi({ description: "The person's comment on this selection, in a `liveRefs` batch (ADR 0199 addendum)." }),
   })
   .openapi("LiveRef");
 
@@ -926,6 +932,10 @@ const MessageBase = z.object({
   clientId: z.string().nullable().openapi({ description: "Echo of the sender's `clientId`." }),
   liveRef: LiveRef.optional().openapi({
     description: "`meta.liveRef`: the live file the message is about and what was selected in it (ADR 0199).",
+  }),
+  liveRefs: z.array(LiveRef).optional().openapi({
+    description:
+      "`meta.liveRefs`: several selections in the live file with an optional comment on each (ADR 0199 addendum).",
   }),
   receipts: z
     .object({

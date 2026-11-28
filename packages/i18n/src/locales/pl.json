@@ -24270,6 +24270,23 @@
         "image": "Obraz",
         "table": "Tabela"
       },
+      "comments": {
+        "action": "Komentuj",
+        "quote": "Cytuj",
+        "placeholder": "Dodaj komentarz",
+        "add": "Dodaj",
+        "save": "Zapisz",
+        "edit": "Edytuj komentarz",
+        "remove": "Usuń komentarz",
+        "count_one": "{{count}} komentarz",
+        "count_few": "{{count}} komentarze",
+        "count_many": "{{count}} komentarzy",
+        "count_other": "{{count}} komentarza",
+        "limitReached": "Maksymalnie {{max}} komentarzy w jednej wiadomości.",
+        "tooLong": "Komentarz jest za długi (limit: {{max}} znaków).",
+        "toggle": "Pokaż lub ukryj oczekujące komentarze",
+        "itemLabel": "Komentarz {{n}}: {{what}}"
+      },
       "keys": {
         "title": "W dokumencie",
         "text": "Zwykły tekst",

@@ -23629,6 +23629,21 @@
         "image": "Image",
         "table": "Tableau"
       },
+      "comments": {
+        "action": "Commenter",
+        "quote": "Citer",
+        "placeholder": "Laisser un commentaire",
+        "add": "Ajouter",
+        "save": "Enregistrer",
+        "edit": "Modifier le commentaire",
+        "remove": "Supprimer le commentaire",
+        "count_one": "{{count}} commentaire",
+        "count_other": "{{count}} commentaires",
+        "limitReached": "Jusqu'à {{max}} commentaires par message.",
+        "tooLong": "Le commentaire est trop long (limite : {{max}} caractères).",
+        "toggle": "Afficher ou masquer les commentaires en attente",
+        "itemLabel": "Commentaire {{n}} : {{what}}"
+      },
       "keys": {
         "title": "Dans le document",
         "text": "Texte normal",

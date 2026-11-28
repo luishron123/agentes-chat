@@ -9,6 +9,7 @@ import {
   gifMediaUrl,
   hitText,
   isMediaAfterReply,
+  isMediaAlone,
   mediaKindOf,
   messageMediaOf,
   postedMedia,
@@ -103,6 +104,37 @@ describe("what a message carries (ADR 0091)", () => {
     expect(isMediaAfterReply({ media: STICKER, mediaAfter: "m-reply" })).toBe(true);
     expect(isMediaAfterReply({ media: STICKER })).toBe(false);
     expect(isMediaAfterReply(undefined)).toBe(false);
+  });
+
+  test("isMediaAlone rejects text, attached files and commented liveRefs", () => {
+    expect(isMediaAlone(message({ body: "", meta: { media: GIF } }))).toBe(true);
+    expect(isMediaAlone(message({ body: "   ", meta: { media: STICKER } }))).toBe(true);
+    expect(isMediaAlone(message({ body: "olha", meta: { media: GIF } }))).toBe(false);
+    expect(isMediaAlone(message({ body: "", meta: { media: GIF, artifacts: [{ id: "f-1" }] } }))).toBe(false);
+    expect(
+      isMediaAlone(
+        message({
+          body: "",
+          meta: {
+            media: GIF,
+            liveRefs: [
+              { artifactId: "f-1", kind: "document", title: "Doc", selection: { label: "P1" }, comment: "oi" },
+            ],
+          },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isMediaAlone(
+        message({
+          body: "",
+          meta: {
+            media: GIF,
+            liveRefs: [{ artifactId: "f-1", kind: "document", title: "Doc", selection: { label: "P1" } }],
+          },
+        }),
+      ),
+    ).toBe(true);
   });
 
   test("a GIF's file is always our server's media route, never the provider's address", () => {

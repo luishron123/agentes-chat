@@ -1,8 +1,8 @@
 import type { ArtifactAuthor, ArtifactDetail, LiveRef, ResolvedMark, TalkKind } from "@agenteschat/client";
-import { isMediaKind, useArtifact } from "@agenteschat/client";
-import { joinNames } from "@agenteschat/client/lib/format";
+import { isMediaKind, MAX_LIVE_REF_COMMENT, MAX_LIVE_REFS, useArtifact } from "@agenteschat/client";
+import { formatInt, joinNames } from "@agenteschat/client/lib/format";
 import { Image } from "expo-image";
-import { memo } from "react";
+import { memo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Icon, type IconName, Text, TOUCH } from "@/ui";
@@ -10,10 +10,13 @@ import { router } from "@/ui/navigation";
 import { useRowDirectory, useRowMeId } from "../../chat/row-data";
 import { chatHref } from "../../links/logic";
 import { useColors, useOrgId, useWhen } from "../../shared/hooks";
+import { PromptForm } from "../../shared/PromptForm";
+import { useSheet } from "../../shared/SheetHost";
 import { talkIcon } from "../routes";
 import { useFilePictures } from "../slides/pictures";
 import { useOpenLiveRef } from "./hooks";
 import { aboutParts, aboutWords } from "./logic";
+import { type PendingLiveComment, removeTalkComment, updateTalkComment } from "./store";
 
 /*
  * What the chat draws of a file's conversation (ADR 0199; a picture's, a video's or a PDF's, ADR 0208): the line over
@@ -112,6 +115,167 @@ export function LiveQuoteBar({ liveRef, onDrop }: { liveRef: LiveRef; onDrop: ()
       >
         <Icon name="x" size={X} color={c.muted} />
       </Pressable>
+    </View>
+  );
+}
+
+/**
+ * Pending batch comments above the mobile composer ("N comentários", ADR 0199 addendum): expands to review, reveal,
+ * edit (via sheet) or remove each item before sending them all together as `meta.liveRefs`.
+ */
+export function LiveCommentsBar({ fileId, comments }: { fileId: string; comments: readonly PendingLiveComment[] }) {
+  const { t, i18n } = useTranslation();
+  const c = useColors();
+  const sheet = useSheet();
+  const open = useOpenLiveRef();
+  const [expanded, setExpanded] = useState(true);
+  if (comments.length === 0) return null;
+  const atLimit = comments.length >= MAX_LIVE_REFS;
+
+  const editItem = (item: PendingLiveComment) => {
+    sheet.open(
+      <PromptForm
+        title={t("live.doc.comments.edit")}
+        intro={item.selection.text ? `“${item.selection.text}”` : item.selection.label}
+        placeholder={t("live.doc.comments.placeholder")}
+        submitLabel={t("live.doc.comments.save")}
+        initial={item.comment}
+        limit={{ max: MAX_LIVE_REF_COMMENT }}
+        onSubmit={(next) => {
+          updateTalkComment(fileId, item.id, next);
+          sheet.close();
+        }}
+      />,
+    );
+  };
+
+  return (
+    <View style={[styles.batchBar, { backgroundColor: c.sunken, borderColor: c.line }]}>
+      <Pressable
+        onPress={() => setExpanded((was) => !was)}
+        accessibilityRole="button"
+        accessibilityLabel={t("live.doc.comments.toggle")}
+        accessibilityState={{ expanded }}
+        style={styles.batchHead}
+      >
+        <Icon name="chat" size={15} color={c.muted} />
+        <Text variant="footnote" tone="ink2" style={styles.batchTitle}>
+          {t("live.doc.comments.count", { count: comments.length })}
+        </Text>
+        <Text variant="caption" tone={atLimit ? "danger" : "faint"} style={styles.batchCap}>
+          {`${formatInt(i18n.language, comments.length)} / ${formatInt(i18n.language, MAX_LIVE_REFS)}`}
+        </Text>
+        <Icon name={expanded ? "chev" : "right"} size={14} color={c.muted} />
+      </Pressable>
+      {expanded ? (
+        <View style={styles.batchList}>
+          {comments.map((item, idx) => {
+            const excerpt = item.selection.text ? `“${item.selection.text}”` : item.selection.label;
+            return (
+              <View key={item.id} style={[styles.batchItem, { backgroundColor: c.raised, borderColor: c.line }]}>
+                <View style={styles.batchRow}>
+                  <Pressable
+                    onPress={() =>
+                      open({
+                        artifactId: item.artifactId,
+                        kind: item.kind,
+                        title: item.title,
+                        selection: item.selection,
+                      })
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel={t("live.doc.comments.itemLabel", { n: idx + 1, what: excerpt })}
+                    style={({ pressed }) => [styles.batchRef, pressed && styles.pressed]}
+                  >
+                    <View style={[styles.batchNum, { backgroundColor: c.plate }]}>
+                      <Text variant="caption" tone="ink2" style={styles.batchNumText}>
+                        {idx + 1}
+                      </Text>
+                    </View>
+                    <Text variant="caption" tone="muted" numberOfLines={1} style={styles.batchExcerpt}>
+                      {excerpt}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => editItem(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("live.doc.comments.edit")}
+                    hitSlop={(TOUCH - X) / 2}
+                    style={({ pressed }) => pressed && styles.pressed}
+                  >
+                    <Icon name="pen" size={14} color={c.muted} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => removeTalkComment(fileId, item.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("live.doc.comments.remove")}
+                    hitSlop={(TOUCH - X) / 2}
+                    style={({ pressed }) => pressed && styles.pressed}
+                  >
+                    <Icon name="x" size={X} color={c.muted} />
+                  </Pressable>
+                </View>
+                <Text variant="footnote" tone="ink">
+                  {item.comment}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** A sent message's batch of commented selections (`meta.liveRefs`), numbered and tappable to reveal each passage. */
+export function MessageLiveRefs({
+  liveRefs,
+  messageId,
+  end = false,
+}: {
+  liveRefs: readonly LiveRef[];
+  messageId: string;
+  end?: boolean;
+}) {
+  const { t } = useTranslation();
+  const c = useColors();
+  const open = useOpenLiveRef();
+  if (liveRefs.length === 0) return null;
+  return (
+    <View style={[styles.sentBatch, end && styles.end]}>
+      {liveRefs.map((ref, idx) => {
+        const { what, where } = aboutParts(t, ref);
+        const excerpt = ref.selection?.text ? `“${ref.selection.text}”` : what;
+        return (
+          <View
+            // biome-ignore lint/suspicious/noArrayIndexKey: sent batch comments are static and ordered
+            key={`${ref.artifactId}-${idx}`}
+            style={[styles.sentBatchItem, { backgroundColor: c.sunken, borderColor: c.line }]}
+          >
+            <Pressable
+              onPress={() => open(ref, messageId)}
+              accessibilityRole="button"
+              accessibilityLabel={t("live.conversation.aboutLine", { what: excerpt, where })}
+              hitSlop={{ top: 8, bottom: 8 }}
+              style={({ pressed }) => [styles.batchRef, pressed && styles.pressed]}
+            >
+              <View style={[styles.batchNum, { backgroundColor: c.plate }]}>
+                <Text variant="caption" tone="ink2" style={styles.batchNumText}>
+                  {idx + 1}
+                </Text>
+              </View>
+              <Text variant="caption" tone="muted" numberOfLines={1} style={styles.batchExcerpt}>
+                {excerpt}
+              </Text>
+            </Pressable>
+            {ref.comment ? (
+              <Text variant="footnote" tone="ink">
+                {ref.comment}
+              </Text>
+            ) : null}
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -255,4 +419,47 @@ const styles = StyleSheet.create({
   originWords: { flexShrink: 1, textAlign: "center" },
   originRoom: { height: 28 },
   bold: { fontWeight: "600" },
+  batchBar: {
+    marginBottom: 6,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+  },
+  batchHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 10,
+  },
+  batchTitle: { flex: 1, fontWeight: "600" },
+  batchCap: { fontVariant: ["tabular-nums"] },
+  batchList: { gap: 6, paddingHorizontal: 8, paddingBottom: 8 },
+  batchItem: {
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  batchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  batchRef: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 },
+  batchNum: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  batchNumText: { fontWeight: "600", fontVariant: ["tabular-nums"] },
+  batchExcerpt: { flex: 1 },
+  sentBatch: { gap: 6, maxWidth: "100%" },
+  sentBatchItem: {
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
 });

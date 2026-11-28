@@ -23974,6 +23974,24 @@ export const en = {
         image: "Image",
         table: "Table",
       },
+      /** Batch comments on document passages, sent together in one message (ADR 0199 addendum). */
+      comments: {
+        /** Action in the selection bubble to leave a comment on the selected passage. */
+        action: "Comment",
+        /** Action in the selection bubble to quote the selected passage in the conversation. */
+        quote: "Quote",
+        placeholder: "Leave a comment",
+        add: "Add",
+        save: "Save",
+        edit: "Edit comment",
+        remove: "Remove comment",
+        count_one: "{{count}} comment",
+        count_other: "{{count}} comments",
+        limitReached: "Up to {{max}} comments per message.",
+        tooLong: "Comment is too long (limit: {{max}} characters).",
+        toggle: "Toggle pending comments",
+        itemLabel: "Comment {{n}}: {{what}}",
+      },
       /** The keys, in "Keyboard shortcuts". */
       keys: {
         title: "In the document",

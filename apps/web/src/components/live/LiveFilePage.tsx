@@ -2,6 +2,8 @@ import type { LiveKind, LiveRoomError, LiveSelection } from "@agenteschat/client
 import {
   ApiError,
   isLiveFileKind,
+  MAX_LIVE_REF_COMMENT,
+  MAX_LIVE_REFS,
   useArtifact,
   useArtifactVersions,
   useFileConversation,
@@ -58,6 +60,7 @@ import {
   type FileTalk,
   FileTalkContext,
   LiveAskContext,
+  type PendingLiveComment,
   selectionKey,
   takeRevealOnOpen,
 } from "./talk";
@@ -275,6 +278,11 @@ export function LiveFilePage({
   const about = previewing ? null : asked ? asked.selection : selection && selected !== dropped ? selection : null;
   const [prefill, setPrefill] = useState<{ text: string; key: number } | null>(null);
   const [reveal, setReveal] = useState<LiveReveal | null>(null);
+  const [pendingComments, setPendingComments] = useState<PendingLiveComment[]>([]);
+  const commentSeq = useRef(0);
+  // Switching files drops pending comments from the previous file.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset batch comments when fileId changes
+  useEffect(() => setPendingComments([]), [fileId]);
   // A message's line elsewhere opened this file at part of it.
   useEffect(() => {
     const waiting = takeRevealOnOpen(fileId);
@@ -305,6 +313,71 @@ export function LiveFilePage({
     if (!column.open) column.toggle();
   }, [artifact, dir.memberById, column, t]);
 
+  const addComment = useCallback(
+    (part: LiveSelection, raw: string) => {
+      const comment = raw.trim();
+      if (!comment || comment.length > MAX_LIVE_REF_COMMENT) return false;
+      let added = false;
+      setPendingComments((now) => {
+        if (now.length >= MAX_LIVE_REFS) return now;
+        added = true;
+        return [...now, { id: `c-${++commentSeq.current}`, selection: part, comment }];
+      });
+      if (added && wide && !column.open) column.toggle();
+      return added;
+    },
+    [wide, column],
+  );
+  const updateComment = useCallback((id: string, raw: string) => {
+    const comment = raw.trim();
+    if (!comment || comment.length > MAX_LIVE_REF_COMMENT) return;
+    setPendingComments((now) => now.map((c) => (c.id === id ? { ...c, comment } : c)));
+  }, []);
+  const removeComment = useCallback((id: string) => {
+    setPendingComments((now) => now.filter((c) => c.id !== id));
+  }, []);
+  const clearComments = useCallback(() => setPendingComments([]), []);
+  const restoreComments = useCallback((items: readonly { selection: LiveSelection; comment: string }[]) => {
+    const valid = items
+      .map((item) => ({ selection: item.selection, comment: item.comment.trim() }))
+      .filter((item) => item.comment && item.comment.length <= MAX_LIVE_REF_COMMENT);
+    if (valid.length === 0) return;
+    setPendingComments((now) => {
+      const next = [...now];
+      let added = false;
+      for (const item of valid) {
+        if (next.length >= MAX_LIVE_REFS) break;
+        const key = selectionKey(item.selection);
+        if (next.some((existing) => selectionKey(existing.selection) === key && existing.comment === item.comment)) {
+          continue;
+        }
+        next.push({ id: `c-${++commentSeq.current}`, selection: item.selection, comment: item.comment });
+        added = true;
+      }
+      return added ? next : now;
+    });
+  }, []);
+  const dropMatchingComments = useCallback((items: readonly { selection: LiveSelection; comment: string }[]) => {
+    if (items.length === 0) return;
+    setPendingComments((now) => {
+      if (now.length === 0) return now;
+      const remaining = [...now];
+      let changed = false;
+      for (const item of items) {
+        const key = selectionKey(item.selection);
+        const trimmed = item.comment.trim();
+        const idx = remaining.findIndex(
+          (existing) => selectionKey(existing.selection) === key && existing.comment === trimmed,
+        );
+        if (idx >= 0) {
+          remaining.splice(idx, 1);
+          changed = true;
+        }
+      }
+      return changed ? remaining : now;
+    });
+  }, []);
+
   const talk = useMemo<FileTalk | null>(
     () =>
       artifact && kind
@@ -321,9 +394,31 @@ export function LiveFilePage({
             prefill,
             tookPrefill: () => setPrefill(null),
             reveal: (part) => setReveal({ selection: part, key: Date.now() }),
+            comments: previewing ? undefined : pendingComments,
+            addComment: previewing ? undefined : addComment,
+            updateComment: previewing ? undefined : updateComment,
+            removeComment: previewing ? undefined : removeComment,
+            clearComments: previewing ? undefined : clearComments,
+            restoreComments: previewing ? undefined : restoreComments,
+            dropMatchingComments: previewing ? undefined : dropMatchingComments,
           }
         : null,
-    [artifact, kind, at?.rootId, about, selected, prefill],
+    [
+      artifact,
+      kind,
+      at?.rootId,
+      about,
+      selected,
+      prefill,
+      previewing,
+      pendingComments,
+      addComment,
+      updateComment,
+      removeComment,
+      clearComments,
+      restoreComments,
+      dropMatchingComments,
+    ],
   );
 
   const notFound =

@@ -55720,6 +55720,45 @@
   "live.doc.selection.table": {
     "value": "Table"
   },
+  "live.doc.comments.action": {
+    "value": "Comment"
+  },
+  "live.doc.comments.quote": {
+    "value": "Quote"
+  },
+  "live.doc.comments.placeholder": {
+    "value": "Leave a comment"
+  },
+  "live.doc.comments.add": {
+    "value": "Add"
+  },
+  "live.doc.comments.save": {
+    "value": "Save"
+  },
+  "live.doc.comments.edit": {
+    "value": "Edit comment"
+  },
+  "live.doc.comments.remove": {
+    "value": "Remove comment"
+  },
+  "live.doc.comments.count": {
+    "value": {
+      "one": "{{count}} comment",
+      "other": "{{count}} comments"
+    }
+  },
+  "live.doc.comments.limitReached": {
+    "value": "Up to {{max}} comments per message."
+  },
+  "live.doc.comments.tooLong": {
+    "value": "Comment is too long (limit: {{max}} characters)."
+  },
+  "live.doc.comments.toggle": {
+    "value": "Toggle pending comments"
+  },
+  "live.doc.comments.itemLabel": {
+    "value": "Comment {{n}}: {{what}}"
+  },
   "live.doc.keys.title": {
     "value": "In the document"
   },

@@ -8,21 +8,29 @@ import type {
   TalkKind,
   ThreadInfo,
 } from "@agenteschat/client";
-import { fileConversationOf, isMediaKind, useApi, useArtifact, useThreadMessages } from "@agenteschat/client";
+import {
+  fileConversationOf,
+  isMediaKind,
+  MAX_LIVE_REF_COMMENT,
+  MAX_LIVE_REFS,
+  useApi,
+  useArtifact,
+  useThreadMessages,
+} from "@agenteschat/client";
 import { KIND_ICON } from "@agenteschat/client/lib/artifacts";
 import { artifactPlace } from "@agenteschat/client/lib/drive";
-import { joinNames } from "@agenteschat/client/lib/format";
+import { formatInt, joinNames } from "@agenteschat/client/lib/format";
 import type { OpenTarget } from "@agenteschat/client/lib/notifications";
-import { Icon } from "@agenteschat/ui";
+import { Button, Icon } from "@agenteschat/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useMaybeArtifactViewer } from "@/components/artifacts/viewer-context";
 import { useOrg } from "@/components/org-context";
 import { useDirectory } from "@/hooks/useDirectory";
 import { TYPED_VALUES } from "@/i18n";
 import { openLivePage } from "./open";
-import { aboutParts, aboutWords, revealOnOpen, useFileTalk } from "./talk";
+import { aboutParts, aboutWords, type PendingLiveComment, revealOnOpen, useFileTalk } from "./talk";
 import "./talk.css";
 
 /*
@@ -113,6 +121,251 @@ export function LiveRefLine({ liveRef }: { liveRef: LiveRef }) {
         {where}
       </span>
     </button>
+  );
+}
+
+/**
+ * Pending document comments waiting above the conversation's composer ("N comentários"): expands to review, reveal,
+ * edit or remove each item before sending all of them in a single message (`meta.liveRefs`, ADR 0199 addendum).
+ */
+export function LiveCommentsBar({
+  comments,
+  onReveal,
+  onUpdate,
+  onRemove,
+}: {
+  comments: readonly PendingLiveComment[];
+  onReveal: (selection: LiveSelection) => void;
+  onUpdate?: (id: string, comment: string) => void;
+  onRemove?: (id: string) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const [open, setOpen] = useState(true);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const editAreaRef = useRef<HTMLTextAreaElement>(null);
+  const editBtnRefs = useRef(new Map<string, HTMLButtonElement>());
+  const returnFocusId = useRef<string | null>(null);
+
+  useLayoutEffect(() => {
+    if (editingId) {
+      const area = editAreaRef.current;
+      if (!area) return;
+      area.focus();
+      area.setSelectionRange(area.value.length, area.value.length);
+      return;
+    }
+    const targetId = returnFocusId.current;
+    if (targetId) {
+      returnFocusId.current = null;
+      editBtnRefs.current.get(targetId)?.focus();
+    }
+  }, [editingId]);
+
+  if (comments.length === 0) return null;
+  const atLimit = comments.length >= MAX_LIVE_REFS;
+
+  const startEdit = (item: PendingLiveComment) => {
+    returnFocusId.current = null;
+    setEditingId(item.id);
+    setDraft(item.comment);
+  };
+
+  const cancelEdit = () => {
+    returnFocusId.current = editingId;
+    setEditingId(null);
+  };
+
+  const commitEdit = () => {
+    if (!editingId) return;
+    const trimmed = draft.trim();
+    if (!trimmed || trimmed.length > MAX_LIVE_REF_COMMENT) return;
+    returnFocusId.current = editingId;
+    onUpdate?.(editingId, trimmed);
+    setEditingId(null);
+    setDraft("");
+  };
+
+  return (
+    <section className="lf-comments-bar" aria-label={t("live.doc.comments.count", { count: comments.length })}>
+      <button
+        type="button"
+        className="lf-comments-bar__head"
+        aria-expanded={open}
+        aria-label={t("live.doc.comments.toggle")}
+        onClick={() => setOpen((was) => !was)}
+      >
+        <Icon name="message" size={14} />
+        <span className="lf-comments-bar__title">{t("live.doc.comments.count", { count: comments.length })}</span>
+        <span className="lf-comments-bar__cap" data-limit={atLimit || undefined}>
+          {`${formatInt(i18n.language, comments.length)} / ${formatInt(i18n.language, MAX_LIVE_REFS)}`}
+        </span>
+        <Icon name={open ? "chevronDown" : "chevronRight"} size={14} className="lf-comments-bar__chev" />
+      </button>
+      {open && (
+        <ol className="lf-comments-bar__list">
+          {comments.map((item, idx) => {
+            const editing = editingId === item.id;
+            const excerpt = item.selection.text ? `“${item.selection.text}”` : item.selection.label;
+            const len = draft.trim().length;
+            const tooLong = len > MAX_LIVE_REF_COMMENT;
+            return (
+              <li key={item.id} className="lf-comments-bar__item">
+                <div className="lf-comments-bar__row">
+                  <button
+                    type="button"
+                    className="lf-comments-bar__ref"
+                    aria-label={t("live.doc.comments.itemLabel", { n: idx + 1, what: excerpt })}
+                    onClick={() => onReveal(item.selection)}
+                  >
+                    <span className="lf-comments-bar__num">{idx + 1}</span>
+                    <span className="lf-comments-bar__excerpt">{excerpt}</span>
+                  </button>
+                  <div className="lf-comments-bar__acts">
+                    {onUpdate && !editing && (
+                      <button
+                        ref={(el) => {
+                          if (el) editBtnRefs.current.set(item.id, el);
+                          else editBtnRefs.current.delete(item.id);
+                        }}
+                        type="button"
+                        className="lf-comments-bar__icon"
+                        aria-label={t("live.doc.comments.edit")}
+                        onClick={() => startEdit(item)}
+                      >
+                        <Icon name="edit" size={14} />
+                      </button>
+                    )}
+                    {onRemove && (
+                      <button
+                        type="button"
+                        className="lf-comments-bar__icon"
+                        aria-label={t("live.doc.comments.remove")}
+                        onClick={() => {
+                          if (editing) setEditingId(null);
+                          onRemove(item.id);
+                        }}
+                      >
+                        <Icon name="close" size={14} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {editing ? (
+                  <div className="lf-comments-bar__edit" data-esc-layer="">
+                    <textarea
+                      ref={editAreaRef}
+                      className="lf-comments-bar__textarea"
+                      rows={2}
+                      value={draft}
+                      aria-label={t("live.doc.comments.edit")}
+                      onChange={(e) => setDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          cancelEdit();
+                        } else if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                          e.preventDefault();
+                          commitEdit();
+                        }
+                      }}
+                    />
+                    <div className="lf-comments-bar__edit-foot">
+                      <span className="lf-comments-bar__count" data-error={tooLong || undefined}>
+                        {tooLong
+                          ? t("live.doc.comments.tooLong", { max: formatInt(i18n.language, MAX_LIVE_REF_COMMENT) })
+                          : `${formatInt(i18n.language, len)} / ${formatInt(i18n.language, MAX_LIVE_REF_COMMENT)}`}
+                      </span>
+                      <div className="lf-comments-bar__edit-acts">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={cancelEdit}
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              cancelEdit();
+                            }
+                          }}
+                        >
+                          {t("common.cancel")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          disabled={len === 0 || tooLong}
+                          onClick={commitEdit}
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              cancelEdit();
+                            }
+                          }}
+                        >
+                          {t("live.doc.comments.save")}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="lf-comments-bar__body">{item.comment}</p>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+/**
+ * A sent message's batch of commented passages (`meta.liveRefs`, ADR 0199 addendum): numbered list where clicking any
+ * passage reveals and lights it in the open document (or opens the document there).
+ */
+export function LiveRefsList({ liveRefs }: { liveRefs: readonly LiveRef[] }) {
+  const { t } = useTranslation();
+  const { org } = useOrg();
+  const navigate = useNavigate();
+  const talk = useFileTalk();
+  const viewer = useMaybeArtifactViewer();
+  if (liveRefs.length === 0) return null;
+
+  const openRef = (ref: LiveRef) => {
+    if (talk?.artifactId === ref.artifactId) {
+      if (ref.selection) talk.reveal(ref.selection);
+      return;
+    }
+    if (ref.selection) revealOnOpen(ref.artifactId, ref.selection);
+    if (viewer && isMediaKind(ref.kind)) viewer.open(ref.artifactId, undefined, undefined, {});
+    else openLivePage(navigate, org.id, ref.artifactId);
+  };
+
+  return (
+    <ol className="lf-batch" aria-label={t("live.doc.comments.count", { count: liveRefs.length })}>
+      {liveRefs.map((ref, idx) => {
+        const { what, where } = aboutParts(t, ref);
+        const excerpt = ref.selection?.text ? `“${ref.selection.text}”` : what;
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: sent batch comments are static and ordered
+          <li key={`${ref.artifactId}-${idx}`} className="lf-batch__item">
+            <button
+              type="button"
+              className="lf-batch__ref"
+              aria-label={t("live.conversation.aboutLine", { what: excerpt, where })}
+              onClick={() => openRef(ref)}
+            >
+              <span className="lf-batch__num">{idx + 1}</span>
+              <span className="lf-batch__excerpt">{excerpt}</span>
+            </button>
+            {ref.comment && <p className="lf-batch__comment">{ref.comment}</p>}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

@@ -1,11 +1,11 @@
 import type { Artifact, LiveSelection } from "@agenteschat/client";
-import { useApi, useFileFonts, useLiveSelector } from "@agenteschat/client";
+import { MAX_LIVE_REF_COMMENT, MAX_LIVE_REFS, useApi, useFileFonts, useLiveSelector } from "@agenteschat/client";
 import { errorText } from "@agenteschat/client/lib/errors";
-import { agentGrammar } from "@agenteschat/client/lib/grammar";
+import { formatInt } from "@agenteschat/client/lib/format";
 import { type FileFonts, type FontRef, isFontRole, LOCAL } from "@agenteschat/live";
 import { type PeerUser, readPeerState } from "@agenteschat/live/awareness";
 import { DOC_BODY, documentFonts, setDocumentFonts } from "@agenteschat/live/document";
-import { Button } from "@agenteschat/ui";
+import { Button, Icon, isApple, Kbd, modKey } from "@agenteschat/ui";
 import { deleteSelection } from "prosemirror-commands";
 import type { Node as PMNode } from "prosemirror-model";
 import { type Command, EditorState, NodeSelection, Selection, TextSelection } from "prosemirror-state";
@@ -15,7 +15,6 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ySyncPlugin, ySyncPluginKey } from "y-prosemirror";
 import type * as Y from "yjs";
-import { AgentAvatar } from "@/components/AgentAvatar";
 import { useToast } from "@/lib/toast";
 import type { LiveEditorProps } from "../editor";
 import { FontAssetUrl, fontFamilyCss, loadFontRef } from "../fonts";
@@ -23,7 +22,7 @@ import { LiveMeta } from "../LiveHeader";
 import { PeerFace, usePeerLooks } from "../peers";
 import { redoWith, richUndo, undoWith } from "../rich/undo";
 import { DrivePicker } from "../slides/DrivePicker";
-import { useFileAgentHere } from "../talk";
+import { useFileTalk } from "../talk";
 import { FileFontsDialog, useFontFromDrive } from "../type/FileFonts";
 import { type FontChoices, fontWeights } from "../type/FontPicker";
 import { TYPE_WEIGHTS, type TypePatch } from "../type/TypeMenus";
@@ -54,7 +53,18 @@ import { DocTitle } from "./DocTitle";
 import { ImageView } from "./image";
 import { docInputRules, pastedText } from "./input";
 import { docKeymap } from "./keys";
-import { blockIds, emptyHint, findBlock, findText, listNumbering, revealKey, revealLight } from "./plugins";
+import {
+  blockIds,
+  emptyHint,
+  findBlock,
+  findText,
+  listNumbering,
+  type PendingCommentRange,
+  pendingCommentsHighlight,
+  pendingCommentsKey,
+  revealKey,
+  revealLight,
+} from "./plugins";
 import { type DocCaretLook, docPresence } from "./presence";
 import { docSchema, M, N } from "./schema";
 import { DocToolbar, type TableAction } from "./Toolbar";
@@ -167,6 +177,7 @@ export function docState(
       listNumbering(),
       emptyHint(options.hint),
       revealLight(),
+      pendingCommentsHighlight(),
     ],
   });
 }
@@ -196,7 +207,7 @@ export function DocumentEditor(props: LiveEditorProps) {
   const api = useApi();
   const toast = useToast();
   const looks = usePeerLooks();
-  const fileAgent = useFileAgentHere();
+  const fileTalk = useFileTalk();
   const fragment = useMemo(() => room.doc.getXmlFragment(DOC_BODY), [room]);
   const host = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLElement>(null);
@@ -209,11 +220,20 @@ export function DocumentEditor(props: LiveEditorProps) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [driveOpen, setDriveOpen] = useState(false);
   const [uploading, setUploading] = useState(0);
-  const [bubble, setBubble] = useState<{ x: number; y: number } | null>(null);
+  const [bubble, setBubble] = useState<{ x: number; y: number; selection: LiveSelection } | null>(null);
+  const [commentDraft, setCommentDraft] = useState<{
+    x: number;
+    y: number;
+    selection: LiveSelection;
+    text: string;
+  } | null>(null);
+  const commentInputRef = useRef<HTMLTextAreaElement>(null);
   const [agents, setAgents] = useState<AgentCaret[]>([]);
   const agentHosts = useRef(new Map<number, HTMLElement>());
   const fileId = artifact.id;
-  const canAsk = Boolean(onAsk && fileAgent);
+  const canAsk = Boolean(onAsk);
+  const pendingComments = fileTalk?.comments ?? [];
+  const commentsAtLimit = pendingComments.length >= MAX_LIVE_REFS;
 
   /** The element an agent's caret is drawn in (kept per agent, so redraws reuse it). */
   const agentCaret = useCallback((clientId: number) => {
@@ -277,18 +297,28 @@ export function DocumentEditor(props: LiveEditorProps) {
       latest.current.selectionKey = key;
       latest.current.onSelection(selection);
     }
-    let at: { x: number; y: number } | null = null;
-    if (latest.current.canAsk && next.ranged && view.hasFocus() && page.current) {
+    let at: { x: number; y: number; selection: LiveSelection } | null = null;
+    if (latest.current.canAsk && next.ranged && selection && view.hasFocus() && page.current) {
       try {
         const box = page.current.getBoundingClientRect();
         const start = view.coordsAtPos(state.selection.from);
-        at = { x: Math.max(0, start.left - box.left), y: Math.max(0, start.top - box.top) };
+        const rawX = start.left - box.left;
+        const maxX = box.width > 352 ? box.width - 336 : Math.max(16, box.width - 16);
+        at = {
+          x: box.width > 0 ? Math.max(16, Math.min(maxX, rawX)) : 16,
+          y: Math.max(48, start.top - box.top),
+          selection,
+        };
       } catch {
-        // No layout (a page being drawn): at the page's corner.
-        at = { x: 0, y: 0 };
+        // No layout (a page being drawn): inset inside the page so the popover never clips the scroll box.
+        at = { x: 16, y: 48, selection };
       }
     }
-    setBubble((was) => (was && at && was.x === at.x && was.y === at.y ? was : at));
+    setBubble((was) =>
+      was && at && was.x === at.x && was.y === at.y && selectionKeyOf(was.selection) === selectionKeyOf(at.selection)
+        ? was
+        : at,
+    );
   }, []);
 
   const assetUrl = useCallback((asset: string) => api.live.assetUrl(orgId, fileId, asset), [api, orgId, fileId]);
@@ -543,6 +573,60 @@ export function DocumentEditor(props: LiveEditorProps) {
     return () => clearTimeout(id);
   }, [reveal?.key]);
 
+  // Keep every pending commented passage highlighted in the document until sent or removed.
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const state = view.state;
+    const ranges: PendingCommentRange[] = [];
+    for (const item of pendingComments) {
+      const part = item.selection;
+      const block = part.block ? findBlock(state, part.block) : null;
+      let range: PendingCommentRange | null = null;
+      if (part.text) {
+        const words = part.text.replace(/…$/, "");
+        let hit = block ? findText(block.node, block.pos, words) : null;
+        for (let i = 0, pos = 0; !hit && i < state.doc.childCount; i++) {
+          const node = state.doc.child(i);
+          hit = findText(node, pos, words);
+          pos += node.nodeSize;
+        }
+        if (hit) range = { ...hit, block: false };
+      }
+      if (!range && block) range = { from: block.pos, to: block.pos + block.node.nodeSize, block: true };
+      if (range) ranges.push(range);
+    }
+    view.dispatch(state.tr.setMeta(pendingCommentsKey, ranges).setMeta("addToHistory", false));
+  }, [pendingComments]);
+
+  const openCommentBox = useCallback((source: { x: number; y: number; selection: LiveSelection }) => {
+    setCommentDraft({ x: source.x, y: source.y, selection: source.selection, text: "" });
+    requestAnimationFrame(() => commentInputRef.current?.focus());
+  }, []);
+
+  // Shortcuts while text is selected: ⌘L / Ctrl+L quotes; C (in read-only) or Alt+C opens the comment box.
+  useEffect(() => {
+    if (!bubble || commentDraft) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const key = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && key === "l") {
+        e.preventDefault();
+        onAsk?.();
+        return;
+      }
+      const isCommentShortcut =
+        (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.code === "KeyC") ||
+        (readOnly && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && key === "c");
+      if (isCommentShortcut && fileTalk?.addComment) {
+        e.preventDefault();
+        openCommentBox(bubble);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [bubble, commentDraft, onAsk, readOnly, fileTalk?.addComment, openCommentBox]);
+
   // ── Fonts (ADR 0220 §3, §8) ───────────────────────────────────────────────────────────────────────────────────
 
   const fontsKey = useLiveSelector(room, docFontsKey) ?? "|";
@@ -677,8 +761,26 @@ export function DocumentEditor(props: LiveEditorProps) {
             >
               <div ref={host} className="lf-doc__host" />
             </div>
-            {bubble && fileAgent && onAsk && (
+            {bubble && !commentDraft && onAsk && (
               <div className="lf-doc__ask ac-glass" style={{ left: bubble.x, top: bubble.y } as CSSProperties}>
+                {fileTalk?.addComment && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="lf-doc__ask-btn"
+                      disabled={commentsAtLimit}
+                      title={commentsAtLimit ? t("live.doc.comments.limitReached", { max: MAX_LIVE_REFS }) : undefined}
+                      onMouseDown={keep}
+                      onClick={() => openCommentBox(bubble)}
+                    >
+                      <Icon name="message" size={14} />
+                      <span className="ac-btn__label">{t("live.doc.comments.action")}</span>
+                      <Kbd className="lf-doc__ask-kbd">{readOnly ? "C" : isApple() ? "⌥C" : "Alt+C"}</Kbd>
+                    </Button>
+                    <span className="lf-doc__ask-sep" aria-hidden="true" />
+                  </>
+                )}
                 <Button
                   size="sm"
                   variant="ghost"
@@ -686,9 +788,98 @@ export function DocumentEditor(props: LiveEditorProps) {
                   onMouseDown={keep}
                   onClick={() => onAsk()}
                 >
-                  <AgentAvatar agentId={fileAgent.id} name={fileAgent.name} size="xs" />
-                  <span className="ac-btn__label">{t("live.conversation.ask", agentGrammar(fileAgent.name))}</span>
+                  <Icon name="quote" size={14} />
+                  <span className="ac-btn__label">{t("live.doc.comments.quote")}</span>
+                  <Kbd className="lf-doc__ask-kbd">{`${modKey()}L`}</Kbd>
                 </Button>
+              </div>
+            )}
+            {commentDraft && fileTalk?.addComment && (
+              <div
+                className="lf-doc__comment-box ac-glass"
+                role="dialog"
+                aria-label={t("live.doc.comments.action")}
+                data-esc-layer=""
+                style={{ left: commentDraft.x, top: commentDraft.y } as CSSProperties}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setCommentDraft(null);
+                    focusText();
+                  }
+                }}
+              >
+                <p className="lf-doc__comment-excerpt">
+                  “{commentDraft.selection.text ?? commentDraft.selection.label}”
+                </p>
+                <textarea
+                  ref={commentInputRef}
+                  className="lf-doc__comment-input"
+                  rows={3}
+                  value={commentDraft.text}
+                  placeholder={t("live.doc.comments.placeholder")}
+                  aria-label={t("live.doc.comments.placeholder")}
+                  onChange={(e) => setCommentDraft((now) => (now ? { ...now, text: e.target.value } : null))}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                      e.preventDefault();
+                      const trimmed = commentDraft.text.trim();
+                      if (trimmed && trimmed.length <= MAX_LIVE_REF_COMMENT && !commentsAtLimit) {
+                        if (fileTalk.addComment?.(commentDraft.selection, trimmed)) {
+                          setCommentDraft(null);
+                          focusText();
+                        }
+                      }
+                    }
+                  }}
+                />
+                {(() => {
+                  const len = commentDraft.text.trim().length;
+                  const tooLong = len > MAX_LIVE_REF_COMMENT;
+                  const blocked = len === 0 || tooLong || commentsAtLimit;
+                  return (
+                    <div className="lf-doc__comment-foot">
+                      <span
+                        className="lf-doc__comment-count"
+                        data-error={tooLong || commentsAtLimit || undefined}
+                        role={tooLong || commentsAtLimit ? "alert" : undefined}
+                      >
+                        {commentsAtLimit
+                          ? t("live.doc.comments.limitReached", { max: MAX_LIVE_REFS })
+                          : tooLong
+                            ? t("live.doc.comments.tooLong", { max: formatInt(i18n.language, MAX_LIVE_REF_COMMENT) })
+                            : `${formatInt(i18n.language, len)} / ${formatInt(i18n.language, MAX_LIVE_REF_COMMENT)}`}
+                      </span>
+                      <div className="lf-doc__comment-acts">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setCommentDraft(null);
+                            focusText();
+                          }}
+                        >
+                          {t("common.cancel")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          disabled={blocked}
+                          onClick={() => {
+                            if (blocked) return;
+                            if (fileTalk.addComment?.(commentDraft.selection, commentDraft.text.trim())) {
+                              setCommentDraft(null);
+                              focusText();
+                            }
+                          }}
+                        >
+                          {t("live.doc.comments.add")}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </article>

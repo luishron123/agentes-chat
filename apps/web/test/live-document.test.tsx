@@ -450,7 +450,7 @@ describe("the file's conversation", () => {
       view().focus();
       select(view(), 10, 17);
     });
-    const ask = await waitFor(() => screen().getByRole("button", { name: "Pedir ao Atlas" }));
+    const ask = await waitFor(() => screen().getByRole("button", { name: /Citar/ }));
     await act(async () => fireEvent.click(ask));
     expect(seen.asked).toBe(1);
   });

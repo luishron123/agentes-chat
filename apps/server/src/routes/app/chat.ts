@@ -14,6 +14,8 @@ import {
   listChannels,
   listMessages,
   listWorkingRuns,
+  MAX_LIVE_REF_COMMENT,
+  MAX_LIVE_REFS,
   MAX_MESSAGE_LENGTH,
   MEDIA_REFUSALS,
   type MessageView,
@@ -676,7 +678,7 @@ export function chatRoutes(deps: AppDeps) {
               .string()
               .max(MAX_MESSAGE_LENGTH * 10)
               .openapi({
-                description: `Markdown, up to ${MAX_MESSAGE_LENGTH} characters (400 \`message.too_long\` with \`params.length\` and \`params.max\`). May be empty only when \`attachments\` has files or \`media\` is set.`,
+                description: `Markdown, up to ${MAX_MESSAGE_LENGTH} characters (400 \`message.too_long\` with \`params.length\` and \`params.max\`). May be empty only when \`attachments\` has files, \`media\` is set, or \`liveRefs\` carries a comment.`,
               }),
             threadId: z.uuid().nullable().optional(),
             replyTo: z.uuid().nullable().optional().openapi({
@@ -712,6 +714,21 @@ export function chatRoutes(deps: AppDeps) {
               .openapi({
                 description:
                   "In a live file's conversation (ADR 0199): what you had selected in the file. Stored as `meta.liveRef` ({ artifactId, kind, title, selection? }) and shown as the message's `liveRef`. Only that conversation's own file (400 `message.live_ref`).",
+              }),
+            liveRefs: z
+              .array(
+                z.object({
+                  artifactId: z.uuid(),
+                  selection: LiveSelection,
+                  comment: z.string().trim().max(MAX_LIVE_REF_COMMENT).optional(),
+                }),
+              )
+              .min(1)
+              .max(MAX_LIVE_REFS)
+              .nullable()
+              .optional()
+              .openapi({
+                description: `In a live file's conversation (ADR 0199 addendum): up to ${MAX_LIVE_REFS} selections in the file, each with an optional comment (up to ${MAX_LIVE_REF_COMMENT} characters). Stored as \`meta.liveRefs\` and shown as the message's \`liveRefs\`. Mutually exclusive with \`liveRef\`; every item must name that conversation's own file (400 \`message.live_ref\`).`,
               }),
             clientId: z
               .string()

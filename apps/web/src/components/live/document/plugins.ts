@@ -168,6 +168,39 @@ export function revealLight(): Plugin<DecorationSet> {
   });
 }
 
+export const pendingCommentsKey = new PluginKey<DecorationSet>("docPendingComments");
+
+/** One commented passage highlighted in the document while it waits in the pending batch. */
+export interface PendingCommentRange {
+  from: number;
+  to: number;
+  block: boolean;
+}
+
+/** Keeps pending commented passages visibly marked in the document until they are sent or removed. */
+export function pendingCommentsHighlight(): Plugin<DecorationSet> {
+  return new Plugin<DecorationSet>({
+    key: pendingCommentsKey,
+    state: {
+      init: () => DecorationSet.empty,
+      apply(tr, old) {
+        const ranges = tr.getMeta(pendingCommentsKey) as PendingCommentRange[] | undefined;
+        if (ranges === undefined) return old.map(tr.mapping, tr.doc);
+        if (ranges.length === 0) return DecorationSet.empty;
+        const decos = ranges
+          .filter((r) => r.from >= 0 && r.to <= tr.doc.content.size && r.to > r.from)
+          .map((r) =>
+            r.block
+              ? Decoration.node(r.from, r.to, { class: "lf-doc__commented" })
+              : Decoration.inline(r.from, r.to, { class: "lf-doc__commented" }),
+          );
+        return decos.length ? DecorationSet.create(tr.doc, decos) : DecorationSet.empty;
+      },
+    },
+    props: { decorations: (state) => pendingCommentsKey.getState(state) },
+  });
+}
+
 /** The top-level block with `id`, and where it starts. */
 export function findBlock(state: EditorState, id: string): { node: PMNode; pos: number } | null {
   let found: { node: PMNode; pos: number } | null = null;

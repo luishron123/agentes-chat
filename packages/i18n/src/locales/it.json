@@ -23647,6 +23647,21 @@
         "image": "Immagine",
         "table": "Tabella"
       },
+      "comments": {
+        "action": "Commenta",
+        "quote": "Cita",
+        "placeholder": "Lascia un commento",
+        "add": "Aggiungi",
+        "save": "Salva",
+        "edit": "Modifica commento",
+        "remove": "Rimuovi commento",
+        "count_one": "{{count}} commento",
+        "count_other": "{{count}} commenti",
+        "limitReached": "Fino a {{max}} commenti per messaggio.",
+        "tooLong": "Il commento è troppo lungo (limite: {{max}} caratteri).",
+        "toggle": "Mostra o nascondi i commenti in sospeso",
+        "itemLabel": "Commento {{n}}: {{what}}"
+      },
       "keys": {
         "title": "Nel documento",
         "text": "Testo normale",

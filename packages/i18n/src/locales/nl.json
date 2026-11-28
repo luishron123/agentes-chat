@@ -23032,6 +23032,21 @@
         "image": "Afbeelding",
         "table": "Tabel"
       },
+      "comments": {
+        "action": "Reageren",
+        "quote": "Citeren",
+        "placeholder": "Laat een opmerking achter",
+        "add": "Toevoegen",
+        "save": "Opslaan",
+        "edit": "Opmerking bewerken",
+        "remove": "Opmerking verwijderen",
+        "count_one": "{{count}} opmerking",
+        "count_other": "{{count}} opmerkingen",
+        "limitReached": "Maximaal {{max}} opmerkingen per bericht.",
+        "tooLong": "De opmerking is te lang (limiet: {{max}} tekens).",
+        "toggle": "Openstaande opmerkingen tonen of verbergen",
+        "itemLabel": "Opmerking {{n}}: {{what}}"
+      },
       "keys": {
         "title": "In het document",
         "text": "Normale tekst",

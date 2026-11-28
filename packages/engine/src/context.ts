@@ -2395,7 +2395,7 @@ function fileList(meta: Message["meta"] | undefined): string {
 /**
  * Files attached to someone else's message (a person's or another agent's): titles and ids, so the agent can open or
  * send them with its file tools instead of searching the Drive for a file by name. Then what the message points at in
- * a live file (`meta.liveRef`, ADR 0199).
+ * a live file (`meta.liveRef` or `meta.liveRefs`, ADR 0199).
  */
 export function attachedLine(m: Pick<Message, "meta">): string {
   const list = fileList(m.meta);

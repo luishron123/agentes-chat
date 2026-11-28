@@ -7,167 +7,37 @@ import { quietNoticeSql } from "../notices";
 import { fileConversationReaderSql } from "../task-access";
 import { neutralizeUntrusted, untrustedBlock } from "../untrusted";
 import { isMediaKind, type MediaKind, mediaOfType, talkKindOf } from "./media";
+import {
+  cleanSelection,
+  type FileConversationMeta,
+  type FileConversationRef,
+  fileConversationOf,
+  isPinned,
+  type LiveAskSelection,
+  type LiveRef,
+  type LiveRefCommentInput,
+  liveRefOf,
+  liveRefsOf,
+  MAX_LIVE_REF_COMMENT,
+  MAX_LIVE_REFS,
+} from "./refs";
 
 const { artifacts, channels, channelMembers, messages, users, agents } = schema;
 
-/**
- * A file's conversation (ADR 0199; pictures, videos and PDFs too, ADR 0208), the task's (ADR 0145) for a file: a channel of kind `file` of its own, read by
- * whoever reads the file, and one thread in it, whose root (`meta.fileConversation`) stands for the file and is never
- * shown; the conversation is that thread's replies, so posting, mentions, runs, receipts, reactions and the thread's
- * screens are the chat's. A message there may point at what its writer had selected in the file (`meta.liveRef`).
- */
-export interface FileConversationMeta {
-  artifactId: string;
-  kind: string;
-  title: string;
-}
-
-/** `meta.fileConversation` of a file conversation's root, when it reads right. */
-export const fileConversationOf = (meta: Record<string, unknown> | null | undefined): FileConversationMeta | null => {
-  const v = meta?.fileConversation as Partial<FileConversationMeta> | undefined;
-  if (!v || typeof v.artifactId !== "string" || typeof v.kind !== "string" || typeof v.title !== "string") return null;
-  return { artifactId: v.artifactId, kind: v.kind, title: v.title };
+export {
+  cleanSelection,
+  type FileConversationMeta,
+  type FileConversationRef,
+  fileConversationOf,
+  isPinned,
+  type LiveAskSelection,
+  type LiveRef,
+  type LiveRefCommentInput,
+  liveRefOf,
+  liveRefsOf,
+  MAX_LIVE_REF_COMMENT,
+  MAX_LIVE_REFS,
 };
-
-export interface FileConversationRef {
-  channelId: string;
-  rootId: string;
-}
-
-// ── What a message points at ───────────────────────────────────────────────────────────────────────────────────────
-
-/**
- * What a person had selected in the file when they wrote (`meta.liveRef.selection`), as the apps describe it: a range
- * of a sheet, a slide, canvas shapes, a point on the canvas (a comment pinned there, in world units), a quote of a
- * document and its block; on a picture, a video or a PDF (ADR 0208) a mark (a point or an area, in fractions of the
- * picture, the video's frame or the page), the video's moment, the PDF's page, the version it was made on and the
- * two pictures the app took of it.
- */
-export interface LiveAskSelection {
-  /** How it reads: "Sheet 1!B2:C9", "slide 3", "2 images". */
-  label: string;
-  sheet?: string;
-  range?: string;
-  slide?: string;
-  shapes?: string[];
-  /** A canvas comment's pin, in world units. */
-  point?: { x: number; y: number };
-  /** A document's quoted words (at most 200 characters). */
-  text?: string;
-  /** A document's block id. */
-  block?: string;
-  /** A point (`w` and `h` absent) or an area of a picture, a video's frame or a PDF's page, in fractions (0 to 1). */
-  mark?: { x: number; y: number; w?: number; h?: number };
-  /** A video's moment, in seconds. */
-  time?: number;
-  /** A PDF's page, from 1. */
-  page?: number;
-  /** The file's version the mark was made on. */
-  version?: number;
-  /** The app's picture of what was marked, readable size (a picture of the file, `putMarkPicture`). */
-  crop?: string;
-  /** The app's picture of the whole picture, frame or page with the mark drawn, small. */
-  frame?: string;
-}
-
-/** The longest video a moment points into: a day. */
-const MAX_TIME_S = 86_400;
-const UUID_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** A fraction of a side (0 to 1), rounded to a ten-thousandth; null otherwise. */
-const fraction = (value: unknown) =>
-  typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1
-    ? Math.round(value * 10_000) / 10_000
-    : null;
-
-/** A mark as stored: a point, or an area inside the picture (a side of zero is a point). */
-function cleanMark(raw: unknown): LiveAskSelection["mark"] | undefined {
-  if (!raw || typeof raw !== "object") return undefined;
-  const m = raw as Record<string, unknown>;
-  const x = fraction(m.x);
-  const y = fraction(m.y);
-  if (x === null || y === null) return undefined;
-  const w = fraction(m.w);
-  const h = fraction(m.h);
-  if (w === null || h === null || w === 0 || h === 0) return { x, y };
-  return {
-    x,
-    y,
-    w: Math.min(w, Math.round((1 - x) * 10_000) / 10_000),
-    h: Math.min(h, Math.round((1 - y) * 10_000) / 10_000),
-  };
-}
-
-/** `meta.liveRef`: the file a message is about and what was selected in it. */
-export interface LiveRef {
-  artifactId: string;
-  kind: string;
-  title: string;
-  selection?: LiveAskSelection;
-}
-
-const textOf = (value: unknown, max: number) =>
-  typeof value === "string" && value.trim() ? value.replace(/\s+/g, " ").trim().slice(0, max).trimEnd() : undefined;
-
-/** Ids the editors use (a sheet's, a slide's, a shape's, a block's): plain and short. */
-const ID = /^[A-Za-z0-9_-]{1,64}$/;
-
-/** A point's coordinate: a finite number within the canvas's reach, rounded to a tenth. */
-const coordinate = (value: unknown) =>
-  typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= 1e7 ? Math.round(value * 10) / 10 : null;
-
-/** The selection as stored: known fields only, each cut to its size, ids only where ids go. */
-export function cleanSelection(raw: LiveAskSelection | undefined): LiveAskSelection | undefined {
-  if (!raw || typeof raw !== "object") return undefined;
-  const label = textOf(raw.label, 200);
-  if (!label) return undefined;
-  const out: LiveAskSelection = { label };
-  const sheet = textOf(raw.sheet, 100);
-  const range = textOf(raw.range, 100);
-  const slide = textOf(raw.slide, 100);
-  if (sheet) out.sheet = sheet;
-  if (range) out.range = range;
-  if (slide) out.slide = slide;
-  const shapes = Array.isArray(raw.shapes)
-    ? raw.shapes.filter((s): s is string => typeof s === "string" && ID.test(s)).slice(0, 200)
-    : [];
-  if (shapes.length > 0) out.shapes = shapes;
-  const point = raw.point && typeof raw.point === "object" ? raw.point : null;
-  const x = point ? coordinate(point.x) : null;
-  const y = point ? coordinate(point.y) : null;
-  if (x !== null && y !== null) out.point = { x, y };
-  const text = textOf(raw.text, 200);
-  if (text) out.text = text;
-  if (typeof raw.block === "string" && ID.test(raw.block)) out.block = raw.block;
-  const mark = cleanMark(raw.mark);
-  if (mark) out.mark = mark;
-  if (typeof raw.time === "number" && Number.isFinite(raw.time) && raw.time >= 0 && raw.time <= MAX_TIME_S) {
-    out.time = Math.round(raw.time * 10) / 10;
-  }
-  if (Number.isInteger(raw.page) && (raw.page as number) >= 1 && (raw.page as number) <= 100_000) out.page = raw.page;
-  if (Number.isInteger(raw.version) && (raw.version as number) >= 1) out.version = raw.version;
-  if (typeof raw.crop === "string" && UUID_ID.test(raw.crop)) out.crop = raw.crop.toLowerCase();
-  if (typeof raw.frame === "string" && UUID_ID.test(raw.frame)) out.frame = raw.frame.toLowerCase();
-  return out;
-}
-
-/** A comment that points at a place in a picture, a video or a PDF (ADR 0208): it has a pin there. */
-export const isPinned = (s: LiveAskSelection | undefined) =>
-  Boolean(s && (s.mark || s.time !== undefined || s.page !== undefined));
-
-/** `meta.liveRef` when it reads right (what the apps and the agent's context read of it); null otherwise. */
-export function liveRefOf(meta: Record<string, unknown> | null | undefined): LiveRef | null {
-  const raw = meta?.liveRef as Partial<LiveRef> | undefined;
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  if (typeof raw.artifactId !== "string" || typeof raw.kind !== "string") return null;
-  const selection = cleanSelection(raw.selection);
-  return {
-    artifactId: raw.artifactId,
-    kind: raw.kind,
-    title: typeof raw.title === "string" ? raw.title.slice(0, 200) : "",
-    ...(selection ? { selection } : {}),
-  };
-}
 
 /**
  * The `meta.liveRef` of a person's message in a file's conversation: the conversation's own file (any other is
@@ -186,6 +56,62 @@ export async function liveRefFor(
   const selection = cleanSelection(raw.selection);
   const kind = (await talkKindOf(db, file)) ?? file.kind;
   return { artifactId: file.id, kind, title: file.title, ...(selection ? { selection } : {}) };
+}
+
+/**
+ * The `meta.liveRefs` of a person's message in a file's conversation (ADR 0199 addendum): 1 to `MAX_LIVE_REFS`
+ * selections, all pointing at the conversation's own file, each with a valid selection and optional comment up to
+ * `MAX_LIVE_REF_COMMENT` characters. Any violation is refused with `message.live_ref`.
+ */
+export async function liveRefsFor(
+  db: Executor,
+  orgId: string,
+  channelId: string,
+  raw: readonly LiveRefCommentInput[],
+): Promise<LiveRef[]> {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw new ValidationError("Send at least one selection in liveRefs", "message.live_ref");
+  }
+  if (raw.length > MAX_LIVE_REFS) {
+    throw new ValidationError(`A message can carry at most ${MAX_LIVE_REFS} selections`, "message.live_ref");
+  }
+  const file = await fileOfConversation(db, orgId, channelId);
+  if (!file) {
+    throw new ValidationError("A message can only point at its own conversation's file", "message.live_ref");
+  }
+  const kind = (await talkKindOf(db, file)) ?? file.kind;
+  const out: LiveRef[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || item.artifactId !== file.id) {
+      throw new ValidationError("A message can only point at its own conversation's file", "message.live_ref");
+    }
+    const selection = cleanSelection(item.selection);
+    if (!selection) {
+      throw new ValidationError("Each selection in liveRefs needs a label", "message.live_ref");
+    }
+    let comment: string | undefined;
+    if (item.comment !== undefined) {
+      if (typeof item.comment !== "string") {
+        throw new ValidationError("A selection comment must be text", "message.live_ref");
+      }
+      const trimmed = item.comment.trim();
+      if (trimmed.length > MAX_LIVE_REF_COMMENT) {
+        throw new ValidationError(
+          `A selection comment can be at most ${MAX_LIVE_REF_COMMENT} characters`,
+          "message.live_ref",
+        );
+      }
+      if (trimmed) comment = trimmed;
+    }
+    out.push({
+      artifactId: file.id,
+      kind,
+      title: file.title,
+      selection,
+      ...(comment ? { comment } : {}),
+    });
+  }
+  return out;
 }
 
 /** A file in words, as the agent reads it. */
@@ -238,37 +164,73 @@ const titleWords = (title: string) =>
       .slice(0, 120),
   ) || "untitled";
 
-/**
- * What a message points at in its file, as the agent reads it under the message (`attachedLine`): the file and what
- * was selected. A document's quoted words are the file's content, so they come as outside text (`untrustedBlock`).
- */
-export function liveRefLine(meta: Record<string, unknown> | null | undefined): string {
-  const ref = liveRefOf(meta);
-  if (!ref) return "";
-  const file = `the ${kindWord(ref.kind)} "${titleWords(ref.title)}" (artifact ${ref.artifactId})`;
-  const s = ref.selection;
-  if (!s) return `\n(about ${file})`;
+/** Safe structural coordinates of a selection (ids, A1 range, pin): client words stay inside `untrustedBlock`. */
+function selectionParts(kind: string, s: LiveAskSelection): string[] {
   // A client writes these: outside the block only when they read as an id or an A1 range, so no words of theirs pass
   // for the server's own (the label, outside text, still says the place).
   const range = placeWord(s.range);
   const sheet = placeWord(s.sheet);
   const slide = placeWord(s.slide);
-  const parts = [
+  return [
     range ? `range ${range}${sheet ? ` of sheet id ${sheet}` : ""}` : sheet ? `sheet id ${sheet}` : "",
     slide ? `slide id ${slide}` : "",
     s.shapes?.length ? `shapes ${s.shapes.slice(0, 20).join(", ")}` : "",
     s.point ? `a comment pinned at x ${s.point.x}, y ${s.point.y}` : "",
     s.block ? `block ${s.block}` : "",
-    isMediaKind(ref.kind) && isPinned(s) ? markWords(ref.kind, s) : "",
+    isMediaKind(kind) && isPinned(s) ? markWords(kind, s) : "",
   ].filter(Boolean);
+}
+
+/** One selection's outside-text blocks (label, quoted words, optional comment, optional mark pictures). */
+function selectionBlocks(s: LiveAskSelection, comment?: string): string {
   const label = untrustedBlock("what the person selected, as their app names it", s.label, 200);
   const quote = s.text ? `\nThe words they selected:\n${untrustedBlock("the file's words", s.text, 200)}` : "";
+  const note = comment
+    ? `\nTheir comment on it:\n${untrustedBlock("their comment on this selection", comment, MAX_LIVE_REF_COMMENT)}`
+    : "";
   // The app's pictures of the place: the agent sees them with one call, as it sees a file (ADR 0208).
   const pictures =
     s.crop || s.frame
       ? `\nTo see the place they marked, call look_at_comment with comment "${s.crop ?? s.frame}".`
       : "";
-  return `\n(about what they selected in ${file}${parts.length ? `: ${parts.join("; ")}` : ""})\n${label}${quote}${pictures}`;
+  return `${label}${quote}${note}${pictures}`;
+}
+
+/**
+ * What a message points at in its file, as the agent reads it under the message (`attachedLine`): a single selection
+ * (`meta.liveRef`) or a numbered list of commented selections (`meta.liveRefs`, ADR 0199 addendum). Quoted words,
+ * labels and comments come as outside text (`untrustedBlock`).
+ */
+export function liveRefLine(meta: Record<string, unknown> | null | undefined): string {
+  const out: string[] = [];
+  const ref = liveRefOf(meta);
+  if (ref) {
+    const file = `the ${kindWord(ref.kind)} "${titleWords(ref.title)}" (artifact ${ref.artifactId})`;
+    const s = ref.selection;
+    if (!s) {
+      out.push(`\n(about ${file})`);
+    } else {
+      const parts = selectionParts(ref.kind, s);
+      out.push(
+        `\n(about what they selected in ${file}${parts.length ? `: ${parts.join("; ")}` : ""})\n${selectionBlocks(s)}`,
+      );
+    }
+  }
+  const refs = liveRefsOf(meta);
+  const first = refs[0];
+  if (first) {
+    const file = `the ${kindWord(first.kind)} "${titleWords(first.title)}" (artifact ${first.artifactId})`;
+    const count = refs.length === 1 ? "1 selection" : `${refs.length} selections`;
+    const items = refs.flatMap((r, i) => {
+      const s = r.selection;
+      if (!s) return [];
+      const parts = selectionParts(r.kind, s);
+      const head = parts.length ? `${i + 1}. (${parts.join("; ")})` : `${i + 1}.`;
+      return [`${head}\n${selectionBlocks(s, r.comment)}`];
+    });
+    if (items.length > 0) out.push(`\n(about ${count} in ${file})\n${items.join("\n")}`);
+  }
+  return out.join("");
 }
 
 // ── The conversation ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -556,7 +518,7 @@ export async function fileConversationBrief(
       : tools
         ? `Read it with \`${tools.read}\` before you answer about it, and change it with \`${tools.edit}\`: here both act on this file when you name no other. People see your changes as you make them.`
         : "",
-    'A message may say what its writer had selected in the file ("about what they selected"): that is what it is about.',
+    'A message may say what its writer had selected in the file ("about what they selected", or a numbered list of selections with a comment on each): that is what it is about.',
   ]
     .filter(Boolean)
     .join("\n");

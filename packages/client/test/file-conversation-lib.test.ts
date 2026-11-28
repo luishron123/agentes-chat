@@ -6,11 +6,16 @@ import {
   isPinnedSelection,
   isTalkKind,
   liveRefOf,
+  liveRefsOf,
   liveSelectionOf,
+  MAX_LIVE_REF_COMMENT,
+  MAX_LIVE_REFS,
   messageLiveRef,
+  messageLiveRefs,
   resolvedOf,
 } from "../src/index";
 import { mediaKindOfArtifact, mediaKindOfType } from "../src/lib/files";
+import { isMediaAlone } from "../src/lib/media";
 import { openTarget } from "../src/lib/notifications";
 
 /**
@@ -213,4 +218,146 @@ test("a comment's picture goes up as a file, and resolving sends the state", asy
   expect(part.name).toBe("mark.png");
   expect(part.type).toBe("image/png");
   expect(JSON.parse(String(calls[1]?.init.body))).toEqual({ resolved: false });
+});
+
+test("a message's batch of commented selections (liveRefs) reads from server or meta and posts over HTTP", async () => {
+  const refs = [
+    {
+      artifactId: "f1",
+      kind: "document" as const,
+      title: "Plano",
+      selection: { label: "Parágrafo 1", text: "Prazo", block: "b1" },
+      comment: "Muda para 15 dias",
+    },
+    {
+      artifactId: "f1",
+      kind: "document" as const,
+      title: "Plano",
+      selection: { label: "Parágrafo 2", text: "Preço", block: "b2" },
+    },
+  ];
+  expect(messageLiveRefs({ liveRefs: refs })).toBe(refs);
+  expect(messageLiveRefs({ meta: { liveRefs: refs } })).toEqual(refs);
+  expect(messageLiveRefs({ meta: {} })).toEqual([]);
+  // Ignores malformed entries and enforces client-side caps.
+  expect(
+    liveRefsOf({
+      liveRefs: [
+        { artifactId: "f1", kind: "document", title: "Plano", selection: { label: "OK" }, comment: "  oi  " },
+        { artifactId: "f1", kind: "document", title: "Plano" },
+        { artifactId: "f1", kind: "poster", title: "Bad", selection: { label: "X" } },
+      ],
+    }),
+  ).toEqual([{ artifactId: "f1", kind: "document", title: "Plano", selection: { label: "OK" }, comment: "oi" }]);
+  expect(
+    liveRefsOf({
+      liveRefs: Array.from({ length: MAX_LIVE_REFS + 5 }, (_, i) => ({
+        artifactId: "f1",
+        kind: "document",
+        title: "Plano",
+        selection: { label: `T${i}` },
+        comment: "a".repeat(MAX_LIVE_REF_COMMENT + 50),
+      })),
+    }),
+  ).toHaveLength(MAX_LIVE_REFS);
+  expect(
+    liveRefsOf({
+      liveRefs: [
+        {
+          artifactId: "f1",
+          kind: "document",
+          title: "Plano",
+          selection: { label: "T" },
+          comment: "a".repeat(MAX_LIVE_REF_COMMENT + 50),
+        },
+      ],
+    })[0]?.comment,
+  ).toHaveLength(MAX_LIVE_REF_COMMENT);
+
+  const { fetch, calls } = fakeFetch({ [`POST ${ORG}/channels/c1/messages`]: { id: "m2" } });
+  const api = createHttpApi({ fetch });
+  await api.chat.post("o1", "c1", {
+    body: "",
+    threadId: "r1",
+    liveRefs: [
+      { artifactId: "f1", selection: { label: "Parágrafo 1", text: "Prazo", block: "b1" }, comment: "Ajusta" },
+    ],
+  });
+  expect(JSON.parse(String(calls[0]?.init.body))).toMatchObject({
+    body: "",
+    threadId: "r1",
+    liveRefs: [
+      { artifactId: "f1", selection: { label: "Parágrafo 1", text: "Prazo", block: "b1" }, comment: "Ajusta" },
+    ],
+  });
+});
+
+test("isMediaAlone matches server isMediaOnly for GIF with commented vs uncommented liveRefs", () => {
+  const gif = { kind: "gif", provider: "giphy", id: "abc", title: "ok", width: 100, height: 100 };
+  expect(
+    isMediaAlone({
+      body: "",
+      meta: {
+        media: gif,
+        liveRefs: [
+          {
+            artifactId: "f1",
+            kind: "document",
+            title: "Plano",
+            selection: { label: "Parágrafo 1", text: "Prazo", block: "b1" },
+            comment: "Ajusta isso",
+          },
+        ],
+      },
+    }),
+  ).toBe(false);
+  expect(
+    isMediaAlone({
+      body: "",
+      meta: {
+        media: gif,
+        liveRefs: [
+          {
+            artifactId: "f1",
+            kind: "document",
+            title: "Plano",
+            selection: { label: "Parágrafo 2", text: "Outro", block: "b2" },
+          },
+        ],
+      },
+    }),
+  ).toBe(true);
+  expect(
+    isMediaAlone({
+      body: "",
+      meta: {
+        media: gif,
+        liveRefs: [
+          {
+            artifactId: "f1",
+            kind: "document",
+            title: "Plano",
+            selection: { label: "Parágrafo 2", text: "Outro", block: "b2" },
+            comment: "   ",
+          },
+        ],
+      },
+    }),
+  ).toBe(true);
+  // Server-hydrated top-level liveRefs with a comment also keeps isMediaAlone false.
+  expect(
+    isMediaAlone({
+      body: "",
+      meta: { media: gif },
+      liveRefs: [
+        {
+          artifactId: "f1",
+          kind: "document",
+          title: "Plano",
+          selection: { label: "Parágrafo 1", text: "Prazo", block: "b1" },
+          comment: "Ajusta isso",
+        },
+      ],
+    }),
+  ).toBe(false);
 });

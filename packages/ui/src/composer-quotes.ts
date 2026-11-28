@@ -5,8 +5,9 @@ const PAD_UNIT = "\u2060\u2003";
 const MIN_PAD = 3;
 const MAX_PAD = 24;
 const DEFAULT_PAD = 14;
-const PREVIEW_MAX = 160;
-const PREVIEW_SLICE = 1024;
+
+import { quotePreview } from "./quote-format";
+
 const PILL_MAX_PX = 320;
 const PILL_MIN_PX = 64;
 const PILL_ROOM_SHARE = 0.44;
@@ -15,29 +16,7 @@ const PILL_CHROME_PX = 38;
 const TOKEN = /\u200B\u2003[\uFE00-\uFE0F]{3}(?:\u2060\u2003){1,24}\u200B/g;
 
 export type ComposerQuotes = Readonly<Record<string, string>>;
-
-/** Short one-line preview shown inside an inline quote pill. */
-export function quotePreview(markdown: string): string {
-  const first = markdown.search(/[^\s>]/);
-  if (first < 0) return "";
-  const lineStart = first > 0 ? markdown.lastIndexOf("\n", first - 1) + 1 : 0;
-  const end = lineStart + PREVIEW_SLICE;
-  const truncated = end < markdown.length;
-  const raw = truncated ? markdown.slice(lineStart, end).replace(/[\uD800-\uDBFF]$/, "") : markdown.slice(lineStart);
-  const text = raw
-    .replace(/^> /gm, "")
-    .replace(/(^|\n)([ \t]*)\\(?=`{3,}|~{3,})/g, "$1$2")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (text.length <= PREVIEW_MAX) {
-    return truncated && text && /\S/.test(markdown.slice(end)) ? `${text}…` : text;
-  }
-  const preview = text
-    .slice(0, PREVIEW_MAX)
-    .replace(/[\uD800-\uDBFF]$/, "")
-    .trimEnd();
-  return `${preview}…`;
-}
+export { quotePreview };
 
 /**
  * Picks how many em-space pads to reserve inside the textarea for one inline quote pill: wide enough for ~30+

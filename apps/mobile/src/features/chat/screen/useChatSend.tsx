@@ -63,6 +63,8 @@ import { MediaPickerSheet } from "../MediaPickerSheet";
 import { MentionPicker } from "../MentionPicker";
 import { newMissionHref } from "../new-mission";
 import { QuoteBar } from "../QuoteLine";
+import { QuotePillsBar, QuoteTextSheet } from "../QuoteTextSheet";
+import { createPendingTextQuote, expandMobileQuotes, type PendingTextQuote } from "../quote-text";
 import { datedBehind } from "../send-order";
 import { MissionSummaryView, PlusActions, type PlusPick } from "../sheets";
 import { useLatest } from "./hooks";
@@ -187,11 +189,25 @@ export function useChatSend({
   }, []);
   // "Responder" in a thread: the next message answers this one (`meta.replyTo`).
   const [quote, setQuote] = useState<Message | null>(null);
+  const [textQuotes, setTextQuotes] = useState<PendingTextQuote[]>([]);
+  const textQuotesRef = useRef(textQuotes);
+  textQuotesRef.current = textQuotes;
+  const quoteSeq = useRef(0);
   const [replyAt, setReplyAt] = useState(0);
   const onReply = useCallback((m: Message) => {
     setQuote(m);
     setReplyAt(Date.now());
   }, []);
+  const addTextQuote = useCallback((raw: string) => {
+    const item = createPendingTextQuote(raw, `q-${Date.now()}-${++quoteSeq.current}`);
+    if (!item) return;
+    setTextQuotes((now) => [...now, item]);
+    setReplyAt(Date.now());
+  }, []);
+  const removeTextQuote = useCallback((id: string) => {
+    setTextQuotes((now) => now.filter((q) => q.id !== id));
+  }, []);
+  const onQuoteText = useLatest((m: Message) => sheet.push(<QuoteTextSheet message={m} onQuote={addTextQuote} />));
   // In a live file's conversation (ADR 0199), what the person had selected in the file (the quote over the field)
   // rides on the next message as `meta.liveRef`, once.
   const about = useTalkAbout(isThread ? channelId : "");
@@ -353,7 +369,9 @@ export function useChatSend({
 
   // Sending always goes to the end. While an agent works, "Parar e mandar" makes it read this one now.
   const onSend = (raw: string, how: SendHow = "join", keyChecked = false) => {
-    const text = raw.trim();
+    const typed = raw.trim();
+    const quotesNow = keyChecked ? [] : textQuotesRef.current;
+    const text = quotesNow.length > 0 ? expandMobileQuotes(quotesNow, typed) : typed;
     const found = keyChecked ? null : looksLikeApiKey(text);
     if (found) {
       guardKey(text, found, () => sendFromField(text, how, true));
@@ -361,12 +379,14 @@ export function useChatSend({
     }
     // Photos or files waiting above the field: they go with the words, which are their caption (or with none).
     if (pending.length > 0) {
+      if (quotesNow.length > 0) setTextQuotes([]);
       sendWithFiles(text, how);
       return;
     }
     if (!text) return;
-    const cmd = parseSlash(text);
+    const cmd = quotesNow.length > 0 ? null : parseSlash(text);
     if (!cmd) {
+      if (quotesNow.length > 0) setTextQuotes([]);
       const meta = takeQuote();
       sendText(text, how === "now" ? { ...meta, steer: "now" } : meta);
       toEnd();
@@ -450,8 +470,10 @@ export function useChatSend({
   const withVoice = async (typed: string) => {
     // A key typed beside the take: the take goes without the words, which wait on the key guard. Asked only once the
     // take goes: when the files can't upload, the composer keeps the words, key and all, and nothing was sent.
-    const found = looksLikeApiKey(typed);
-    const text = found ? "" : typed;
+    const quotesNow = textQuotesRef.current;
+    const combined = quotesNow.length > 0 ? expandMobileQuotes(quotesNow, typed) : typed;
+    const found = looksLikeApiKey(combined);
+    const text = found ? "" : combined;
     let artifacts: ArtifactRef[] = [];
     if (pending.length > 0) {
       const uploaded = await uploadPending(pending);
@@ -463,7 +485,8 @@ export function useChatSend({
       setPending([]);
       artifacts = uploaded;
     }
-    if (found) guardKey(typed, found, () => sendFromField(typed, "join", true));
+    if (quotesNow.length > 0 && !found) setTextQuotes([]);
+    if (found) guardKey(combined, found, () => sendFromField(combined, "join", true));
     return { text, artifacts };
   };
   const onRecording = useCallback(() => sendTyping(threadId, undefined, "voice"), [sendTyping, threadId]);
@@ -809,16 +832,24 @@ export function useChatSend({
   const quoteName = quote ? dir.nameOf(quote.author) : null;
   const canAttach = pending.length < MAX_PENDING;
   const dropAbout = useCallback(() => dropTalkAbout(channelId), [channelId]);
-  // Whom it answers, over the field; in a live file's conversation, else what the person had selected in the file.
-  const composerBanner = useMemo(
-    () =>
+  // Whom it answers, over the field; in a live file's conversation, else what the person had selected in the file,
+  // plus any quoted message passages stacked as removable pills.
+  const composerBanner = useMemo(() => {
+    const topBar =
       quoteName !== null ? (
         <QuoteBar name={quoteName} onCancel={cancelQuote} />
       ) : about ? (
         <LiveQuoteBar liveRef={about} onDrop={dropAbout} />
-      ) : undefined,
-    [quoteName, cancelQuote, about, dropAbout],
-  );
+      ) : null;
+    const pills = textQuotes.length > 0 ? <QuotePillsBar quotes={textQuotes} onRemove={removeTextQuote} /> : null;
+    if (!topBar && !pills) return undefined;
+    return (
+      <>
+        {topBar}
+        {pills}
+      </>
+    );
+  }, [quoteName, cancelQuote, about, dropAbout, textQuotes, removeTextQuote]);
   // Photos and files waiting to go, inside the field over their caption.
   const composerAttachments = useMemo(
     () =>
@@ -862,11 +893,13 @@ export function useChatSend({
     onSend,
     onType,
     openNewMission,
+    onQuoteText,
     openRemind,
     pending,
     plusFromField,
     quote,
     replyAt,
+    textQuotes,
     sendFromField,
     talkable,
     voiceFromField,

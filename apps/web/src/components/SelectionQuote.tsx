@@ -1,4 +1,4 @@
-import { Icon, isApple } from "@agenteschat/ui";
+import { formatMarkdownQuote, Icon, isApple, normalizeQuoteSelection } from "@agenteschat/ui";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -62,28 +62,10 @@ function elementOf(node: Node | null): Element | null {
   return node instanceof Element ? node : node.parentElement;
 }
 
-/** Normalizes selected plain text while keeping intentional line breaks for multi-line Markdown blockquotes. */
-function normalizeQuoteSelection(raw: string): string {
-  const lines = raw.replace(/\r\n?/g, "\n");
-  let start = 0;
-  let end = lines.length;
-  while (lines[start] === "\n") start++;
-  while (end > start && lines[end - 1] === "\n") end--;
-  return lines.slice(start, end);
-}
-
 /** Alt+Q (⌥Q on a Mac, by the key's place: Option changes the letter). */
 const quotesKey = (e: KeyboardEvent) => e.code === "KeyQ" && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
 
-/** Format every selected line, including quoted paragraph breaks. Mentions stay as written: the server ignores `>` lines. */
-export function formatMarkdownQuote(raw: string): string {
-  const text = normalizeQuoteSelection(raw);
-  if (!text.trim()) return "";
-  return text
-    .split("\n")
-    .map((line) => `> ${line.replace(/^(\s*)(`{3,}|~{3,})/, "$1\\$2")}`)
-    .join("\n");
-}
+export { formatMarkdownQuote };
 
 /**
  * Inserts `inserted` at `[start, end]` in `el`, preferring `document.execCommand("insertText")` so browsers push the

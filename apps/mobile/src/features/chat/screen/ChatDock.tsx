@@ -106,6 +106,7 @@ export function ChatDock({
   orgId,
   dmAgentId,
   quote,
+  textQuotes,
   voiceOn,
   afterVoice,
   voiceFromField,
@@ -156,6 +157,7 @@ export function ChatDock({
     | "mentionCard"
     | "onType"
     | "quote"
+    | "textQuotes"
     | "voiceOn"
     | "afterVoice"
     | "voiceFromField"
@@ -308,7 +310,7 @@ export function ChatDock({
               focusAt={replyAt}
               banner={composerBanner}
               attachments={composerAttachments}
-              sendEmpty={pending.length > 0}
+              sendEmpty={pending.length > 0 || textQuotes.length > 0}
               {...(canAttach ? { onLongAsFile: longFromField } : {})}
               mention={mentionCard}
               onType={onType}

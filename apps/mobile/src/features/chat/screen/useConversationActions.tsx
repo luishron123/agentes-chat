@@ -60,6 +60,7 @@ export function useConversationActions({
   personDm,
   leavePlace,
   onReply,
+  onQuoteText,
   openNewMission,
   openRemind,
   follow,
@@ -84,6 +85,7 @@ export function useConversationActions({
   personDm: string | null;
   leavePlace: () => void;
   onReply: (m: Message) => void;
+  onQuoteText: (m: Message) => void;
   openNewMission: (goal?: string, homeThreadId?: string | null) => void;
   openRemind: (input?: { text?: string; message?: Message }) => void;
   follow: Pick<FollowEnd, "aimAt" | "letGo" | "listRef" | "shownRows" | "toEnd">;
@@ -146,6 +148,7 @@ export function useConversationActions({
         onMission={onMission}
         onRemind={onRemind}
         onReply={canReply ? onReply : undefined}
+        onQuoteText={canReply ? onQuoteText : undefined}
       />,
     ),
   );

@@ -1,5 +1,6 @@
-import { useSetChatPrefs } from "@agenteschat/client";
+import { useSetChatPrefs, useUserFonts } from "@agenteschat/client";
 import {
+  appFontOf,
   CHAT_RHYTHM,
   CHAT_STYLES,
   CHAT_TEXT_SIZES,
@@ -13,6 +14,7 @@ import {
   mineOnRight,
   openAtOf,
   textSizeOf,
+  userFontIdOf,
 } from "@agenteschat/client/lib/chat-look";
 import {
   defaultWallpaperOf,
@@ -62,6 +64,7 @@ import { MessageText } from "../chat/MessageText";
 import { wallpaperHrefs, wallpaperKey } from "../chat/wallpaper-logic";
 import { Face } from "../shared/Face";
 import { useColors, useDirectory, useMeId } from "../shared/hooks";
+import { appFontDisplayName } from "./app-font-logic";
 import { Page } from "./parts";
 
 /** The agent of the preview: the pixel face a DM has, and the color "auto" takes in the DMs' preview. */
@@ -557,6 +560,11 @@ export function ChatLookPage() {
   const wallpaper = defaultWallpaperOf(prefs);
   const shownWallpaper = resolveWallpaper(wallpaper, dm ? SAMPLE_HUE : null);
   const nameOf = useWallpaperName();
+  const userFonts = useUserFonts(Boolean(userFontIdOf(prefs?.font)));
+  const fontLabel = appFontDisplayName(appFontOf(prefs), userFonts.data?.fonts, {
+    system: t("settings.account.chat.font.system"),
+    customFont: t("settings.account.chat.font.customFont"),
+  });
   const save = (patch: ChatPrefs) =>
     set.mutate(patch, {
       onError: () => {
@@ -614,6 +622,16 @@ export function ChatLookPage() {
           {...(hasWallpaper(wallpaper) ? { valueLeading: <WallpaperThumb wallpaper={shownWallpaper} /> } : {})}
           chevron
           onPress={() => router.push(wallpaperHrefs.choose({ all: true }))}
+        />
+      </GroupedList>
+      <View style={styles.previewGap} />
+      <GroupedList>
+        <GroupedRow
+          label={t("settings.account.chat.font.title")}
+          sub={t("settings.account.chat.font.rowSub")}
+          value={fontLabel}
+          chevron
+          onPress={() => router.push("/me/app-font" as never)}
         />
       </GroupedList>
       <GroupedHeader

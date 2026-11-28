@@ -1,5 +1,6 @@
-import { useSetChatPrefs } from "@agenteschat/client";
+import { useSetChatPrefs, useUserFonts } from "@agenteschat/client";
 import {
+  appFontOf,
   CHAT_STYLES,
   CHAT_TEXT_SIZES,
   type ChatOpenAt,
@@ -11,6 +12,7 @@ import {
   facesShown,
   openAtOf,
   textSizeOf,
+  userFontIdOf,
 } from "@agenteschat/client/lib/chat-look";
 import { defaultWallpaperOf, hasWallpaper, resolveWallpaper, wallpaperHueOf } from "@agenteschat/client/lib/wallpaper";
 import { isPersonal, modeKey } from "@agenteschat/client/lib/workspace-mode";
@@ -29,6 +31,7 @@ import {
 
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AppFontDialog, useAppFontName } from "@/components/AppFontDialog";
 import { SAMPLE_AGENT, type SampleLine, SampleMini, SampleRows } from "@/components/ChatSamples";
 import { WallpaperThumb } from "@/components/ChatWallpaper";
 import { useOrg } from "@/components/org-context";
@@ -72,9 +75,12 @@ export function ChatLookSettings() {
   const toast = useToast();
   const [kind, setKind] = useState<"channels" | "dms">("channels");
   const [choosingWallpaper, setChoosingWallpaper] = useState(false);
+  const [choosingFont, setChoosingFont] = useState(false);
   const wallpaperName = useWallpaperName();
+  const appFontName = useAppFontName();
   const dm = kind === "dms";
   const prefs = org.chatPrefs;
+  const userFonts = useUserFonts(Boolean(userFontIdOf(prefs?.font)));
   // What shows checked is what the conversations use: in a personal workspace, bubbles for channels too (ADR 0159).
   const { style, tone } = chatLookOf(prefs, dm, isPersonal(org));
   const textSize = textSizeOf(prefs);
@@ -218,6 +224,23 @@ export function ChatLookSettings() {
           </div>
         </div>
         <WallpaperDialog open={choosingWallpaper} onOpenChange={setChoosingWallpaper} />
+        <div className="settings-row ac-actrow settings-row--button">
+          <span className="settings-row__text ac-actrow__text">
+            <span className="ac-hintline">
+              <span className="settings-row__label">{t("settings.account.chat.font.title")}</span>
+              <InfoHint name={t("common.about", { label: t("settings.account.chat.font.title") })}>
+                {t("settings.account.chat.font.rowHelp")}
+              </InfoHint>
+            </span>
+          </span>
+          <div className="settings-row__end wallpaper-row__end">
+            <span className="wallpaper-row__name">{appFontName(appFontOf(prefs), userFonts.data?.fonts)}</span>
+            <Button size="sm" onClick={() => setChoosingFont(true)}>
+              {t("settings.account.chat.font.choose")}
+            </Button>
+          </div>
+        </div>
+        <AppFontDialog open={choosingFont} onOpenChange={setChoosingFont} />
         <div className="chat-look__group">
           <span className="settings-row__text ac-actrow__text">
             <span className="ac-hintline">

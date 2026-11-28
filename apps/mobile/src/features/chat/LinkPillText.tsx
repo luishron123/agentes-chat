@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
 import { Text as RNText, StyleSheet } from "react-native";
 import { serverUrl } from "@/lib/server";
-import { Icon, type IconName } from "@/ui";
+import { Icon, type IconName, useAppFont } from "@/ui";
 import { openPage } from "../ai/parts";
 import { brandOf, iconUri } from "../connectors/logic";
 import { useColors } from "../shared/hooks";
@@ -21,6 +21,7 @@ const KIND_ICON: Record<NonNullable<LinkPill["kind"]>, IconName> = {
 export function LinkPillText({ href, pill }: { href: string; pill: LinkPill }) {
   const { t } = useTranslation();
   const c = useColors();
+  const bold = useAppFont()?.face("600", false);
   const uri = iconUri(serverUrl(), pill.iconUrl);
   return (
     <RNText
@@ -28,7 +29,7 @@ export function LinkPillText({ href, pill }: { href: string; pill: LinkPill }) {
       accessibilityLabel={linkPillLabel(t, pill)}
       accessibilityHint={href}
       onPress={() => openPage(href)}
-      style={[styles.pill, { backgroundColor: c.sunken, color: c.ink }]}
+      style={[styles.pill, bold, { backgroundColor: c.sunken, color: c.ink }]}
     >
       {uri ? (
         <Image

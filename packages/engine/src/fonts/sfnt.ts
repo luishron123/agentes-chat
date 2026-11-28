@@ -107,14 +107,20 @@ interface Table {
   length: number;
 }
 
+/** Rounds a byte length up to a 4-byte boundary without 32-bit signed bitwise coercion (ADR 0220 §2). */
+function align4(n: number): number {
+  return Math.ceil(n / 4) * 4;
+}
+
 /** WOFF 1.0 to the sfnt it wraps: each table inflated (zlib) when compressed, checked against its stated length. */
 function unwrapWoff(bytes: Uint8Array): Uint8Array {
   const r = new Reader(bytes);
   const flavor = r.u32(4);
   const numTables = r.u16(12);
   const totalSfntSize = r.u32(16);
+  const maxSize = FONT_MAX_BYTES * 4;
   if (numTables === 0 || numTables > MAX_TABLES) throw new FontError("The font has no tables or too many");
-  if (totalSfntSize > FONT_MAX_BYTES * 4) throw new FontError("The font is too large once unpacked");
+  if (totalSfntSize > maxSize) throw new FontError("The font is too large once unpacked");
   const entries: { tag: string; offset: number; compLength: number; origLength: number; checksum: number }[] = [];
   for (let i = 0; i < numTables; i++) {
     const at = 44 + i * 20;
@@ -128,8 +134,11 @@ function unwrapWoff(bytes: Uint8Array): Uint8Array {
   }
   const headerSize = 12 + numTables * 16;
   let size = headerSize;
-  for (const e of entries) size += (e.origLength + 3) & ~3;
-  if (size > FONT_MAX_BYTES * 4) throw new FontError("The font is too large once unpacked");
+  for (const e of entries) {
+    if (e.origLength > maxSize) throw new FontError("The font is too large once unpacked");
+    size += align4(e.origLength);
+    if (size > maxSize) throw new FontError("The font is too large once unpacked");
+  }
   const out = new Uint8Array(size);
   const view = new DataView(out.buffer);
   view.setUint32(0, flavor);
@@ -153,7 +162,7 @@ function unwrapWoff(bytes: Uint8Array): Uint8Array {
     view.setUint32(rec + 8, at);
     view.setUint32(rec + 12, e.origLength);
     out.set(data, at);
-    at += (e.origLength + 3) & ~3;
+    at += align4(e.origLength);
   });
   return out;
 }

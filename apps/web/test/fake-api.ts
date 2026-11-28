@@ -108,6 +108,7 @@ import type {
   TeamTemplate,
   UnreadTask,
   UsageQueue,
+  UserFont,
   WorkspaceLimits,
 } from "@agenteschat/client";
 import { ApiError, codeSuggestionOf } from "@agenteschat/client";
@@ -244,6 +245,8 @@ export interface FakeState {
   answerHold?: Promise<void>;
   /** The accounts signed in on this browser (`account.deviceAccounts`, ADR 0183); unset: the server names none. */
   deviceAccounts?: DeviceAccount[];
+  /** Custom app fonts for the signed-in user (ADR 0220 addendum). */
+  userFonts?: UserFont[];
   /** Threads I follow with an unread reply (`reads.unreadThreads`). */
   unreadThreads?: number;
   /** Tasks whose conversation has a reply I haven't read (`reads.unreadTasks`). */
@@ -1519,16 +1522,61 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
   };
   return {
     userFonts: {
-      list: async () => ({ fonts: [], limit: 10 }),
-      upload: async () => {
-        throw new ApiError(501, "not_implemented", "Not implemented");
+      list: async () => ({ fonts: structuredClone(state.userFonts ?? []), limit: 10 }),
+      upload: async (file, fileName) => {
+        log("userFonts.upload", fileName ?? (file instanceof File ? file.name : "font"));
+        const fonts = state.userFonts ?? [];
+        state.userFonts = fonts;
+        if (fonts.length >= 10) throw new ApiError(400, "font.limit_reached", "Too many fonts");
+        const name = fileName ?? (file instanceof File ? file.name : "Custom.ttf");
+        const ext = name.split(".").pop()?.toLowerCase();
+        const format = ext === "otf" || ext === "woff" ? ext : "ttf";
+        const id = `00000000-0000-4000-8000-${String(fonts.length + 1).padStart(12, "0")}`;
+        const family = name.replace(/\.(ttf|otf|woff)$/i, "") || "Custom";
+        const created: UserFont = {
+          id,
+          ref: `user:${id}`,
+          cssFamily: `uf-${id}`,
+          family,
+          style: "Regular",
+          weight: 400,
+          weightRange: null,
+          italic: false,
+          format,
+          size: file.size || 1024,
+          embedding: "installable",
+          metrics: { ascent: 0.95, descent: 0.25, capHeight: 0.7, xHeight: 0.5, capMid: 0, capTop: 0.7 },
+          cssUrl: `/api/app/me/fonts/${id}.css`,
+          fileUrl: `/api/app/me/fonts/${id}/file`,
+          staticUrl: `/api/app/me/fonts/${id}/static.json`,
+          createdAt: NOW.toISOString(),
+        };
+        fonts.push(created);
+        return structuredClone(created);
       },
       addFromDrive: async () => {
         throw new ApiError(501, "not_implemented", "Not implemented");
       },
-      remove: async () => {},
-      staticInfo: async () => {
-        throw new ApiError(404, "font.not_found", "Not found");
+      remove: async (fontId) => {
+        log("userFonts.remove", fontId);
+        state.userFonts = (state.userFonts ?? []).filter((f) => f.id !== fontId);
+        const ref = `user:${fontId.toLowerCase()}`;
+        for (const org of state.me?.organizations ?? []) {
+          if (org.chatPrefs?.font?.toLowerCase() === ref) {
+            const { font: _drop, ...rest } = org.chatPrefs;
+            org.chatPrefs = rest;
+          }
+        }
+      },
+      staticInfo: async (fontId) => {
+        const hit = (state.userFonts ?? []).find((f) => f.id === fontId);
+        if (!hit) throw new ApiError(404, "font.not_found", "Not found");
+        return {
+          files: { "400": hit.format === "woff" ? `${hit.fileUrl}?format=sfnt` : hit.fileUrl },
+          format: hit.format,
+          cssFamily: hit.cssFamily,
+          metrics: hit.metrics,
+        };
       },
     },
     system: {

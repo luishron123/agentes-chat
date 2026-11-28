@@ -45639,6 +45639,84 @@
   "settings.account.chat.wallpaper.done": {
     "value": "Done"
   },
+  "settings.account.chat.font.title": {
+    "value": "Font"
+  },
+  "settings.account.chat.font.help": {
+    "value": "Changes only for you, across the app on all your devices"
+  },
+  "settings.account.chat.font.rowHelp": {
+    "value": "The typeface used across the app on all your devices."
+  },
+  "settings.account.chat.font.rowSub": {
+    "value": "Only for you, across the app"
+  },
+  "settings.account.chat.font.choose": {
+    "value": "Choose…"
+  },
+  "settings.account.chat.font.defaultTag": {
+    "value": "Default"
+  },
+  "settings.account.chat.font.onestDesc": {
+    "value": "The app's default typeface."
+  },
+  "settings.account.chat.font.system": {
+    "value": "System / Arial"
+  },
+  "settings.account.chat.font.systemDesc": {
+    "value": "Uses your device's local font with no download."
+  },
+  "settings.account.chat.font.search": {
+    "value": "Search fonts"
+  },
+  "settings.account.chat.font.clearSearch": {
+    "value": "Clear search"
+  },
+  "settings.account.chat.font.allCategories": {
+    "value": "All"
+  },
+  "settings.account.chat.font.yourFonts": {
+    "value": "Your fonts"
+  },
+  "settings.account.chat.font.yourFontsLimit": {
+    "value": "{{count}} of {{limit}}"
+  },
+  "settings.account.chat.font.upload": {
+    "value": "Upload font"
+  },
+  "settings.account.chat.font.uploadHint": {
+    "value": "Pick a .ttf, .otf or .woff file up to {{max}} MB."
+  },
+  "settings.account.chat.font.removeFont": {
+    "value": "Remove {{name}}"
+  },
+  "settings.account.chat.font.catalogTitle": {
+    "value": "Font catalog"
+  },
+  "settings.account.chat.font.customFont": {
+    "value": "Custom font"
+  },
+  "settings.account.chat.font.preview": {
+    "value": "Preview"
+  },
+  "settings.account.chat.font.previewHeading": {
+    "value": "Project summary"
+  },
+  "settings.account.chat.font.previewBody": {
+    "value": "Clean alignment keeps headings, icons and numbers easy to scan."
+  },
+  "settings.account.chat.font.previewCount": {
+    "value": "4 tasks · 98.4%"
+  },
+  "settings.account.chat.font.done": {
+    "value": "Done"
+  },
+  "settings.account.chat.font.failed": {
+    "value": "Couldn't save the font. Try again."
+  },
+  "settings.account.chat.font.tooLarge": {
+    "value": "The font is too large (max {{max}} MB)."
+  },
   "settings.account.agentStyle": {
     "value": "How agents talk to you"
   },

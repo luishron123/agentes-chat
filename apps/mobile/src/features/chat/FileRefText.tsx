@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Text as RNText, StyleSheet } from "react-native";
 import { serverUrl } from "@/lib/server";
 import { useOrg } from "@/providers/org";
-import { Icon } from "@/ui";
+import { Icon, useAppFont } from "@/ui";
 import { router } from "@/ui/navigation";
 import { useOpenFile } from "../files/open";
 import { appLinkFromUrl } from "../links/app-links";
@@ -29,6 +29,7 @@ export function FilePillText({
 }) {
   const { t } = useTranslation();
   const c = useColors();
+  const bold = useAppFont()?.face("600", false);
   const here = useOrg().orgId;
   const openFile = useOpenFile();
   const open = () => {
@@ -44,7 +45,7 @@ export function FilePillText({
       accessibilityRole="link"
       accessibilityLabel={t("share.fileRef", { title })}
       onPress={open}
-      style={[styles.ref, { backgroundColor: c.sunken, color: c.ink }]}
+      style={[styles.ref, bold, { backgroundColor: c.sunken, color: c.ink }]}
     >
       <Icon name="file" size={14} color={c.ink} /> {title}
     </RNText>
@@ -58,10 +59,11 @@ export function FilePillText({
 export function FileRefText({ link }: { link: FileLink }) {
   const { t } = useTranslation();
   const c = useColors();
+  const bold = useAppFont()?.face("600", false);
   const query = useArtifact(link.orgId, link.artifactId, link.version ?? undefined);
   if (query.isPending) {
     return (
-      <RNText accessibilityLabel={t("share.fileRefNone")} style={[styles.ref, { backgroundColor: c.sunken }]}>
+      <RNText accessibilityLabel={t("share.fileRefNone")} style={[styles.ref, bold, { backgroundColor: c.sunken }]}>
         <Icon name="file" size={14} color={c.ink} />
       </RNText>
     );
@@ -69,7 +71,9 @@ export function FileRefText({ link }: { link: FileLink }) {
   const a = query.data;
   if (!a) {
     return (
-      <RNText style={[styles.ref, { backgroundColor: c.sunken, color: c.muted }]}>{t("share.fileRefNone")}</RNText>
+      <RNText style={[styles.ref, bold, { backgroundColor: c.sunken, color: c.muted }]}>
+        {t("share.fileRefNone")}
+      </RNText>
     );
   }
   return <FilePillText orgId={link.orgId} id={a.id} title={a.title} version={link.version} />;

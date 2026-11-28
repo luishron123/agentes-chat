@@ -2623,6 +2623,9 @@
   "settingsSearch.words.wallpaper": {
     "value": "background, wallpaper, photo"
   },
+  "settingsSearch.words.appFont": {
+    "value": "font, typeface, text, arial, lexend, custom"
+  },
   "settingsSearch.words.agentStyle": {
     "value": "technical, simple, tone"
   },

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { catalogFont } from "@agenteschat/live";
-import { fontMetrics, readFont } from "../src/fonts/sfnt";
+import { FONT_MAX_BYTES, FontError, fontMetrics, readFont } from "../src/fonts/sfnt";
 
 const ONEST = new Uint8Array(readFileSync(new URL("../assets/fonts/Onest-Regular.ttf", import.meta.url)));
 
@@ -95,5 +95,58 @@ describe("sfnt alignment metrics", () => {
     expect(info.metrics.xHeight).toBeGreaterThan(0.4);
     expect(Number.isFinite(info.metrics.capMid)).toBe(true);
     expect(Number.isFinite(info.metrics.capTop)).toBe(true);
+  });
+});
+
+/** Builds a minimal WOFF 1.0 header with arbitrary table `origLength` values to exercise unwrap bounds. */
+function malformedWoff(origLengths: number[]): Uint8Array {
+  const headerLen = 44 + origLengths.length * 20;
+  const buf = new Uint8Array(headerLen);
+  const view = new DataView(buf.buffer);
+  buf.set([0x77, 0x4f, 0x46, 0x46], 0); // "wOFF"
+  view.setUint32(4, 0x00010000);
+  view.setUint32(8, headerLen);
+  view.setUint16(12, origLengths.length);
+  view.setUint32(16, 12 + origLengths.length * 16);
+  origLengths.forEach((origLength, i) => {
+    const rec = 44 + i * 20;
+    buf.set([0x68, 0x65, 0x61, 0x64], rec); // "head"
+    view.setUint32(rec + 4, headerLen);
+    view.setUint32(rec + 8, 0);
+    view.setUint32(rec + 12, origLength);
+  });
+  return buf;
+}
+
+describe("woff unwrap bounds", () => {
+  test("rejects 32-bit sign-bit and max-u32 origLength values with FontError", () => {
+    for (const origLengths of [
+      [0x80000000],
+      [0xffffffff],
+      [0x80000000, 0x80000000],
+      [16, 0x80000000],
+      [0xffffffff, 0x80000000],
+      [0x80000000, 0x7fffffff],
+      [FONT_MAX_BYTES * 2 + 1, FONT_MAX_BYTES * 2 + 1],
+      [FONT_MAX_BYTES * 4, 0],
+    ]) {
+      let caught: unknown;
+      try {
+        readFont(malformedWoff(origLengths));
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(FontError);
+      expect(caught).not.toBeInstanceOf(RangeError);
+    }
+  });
+
+  test("rejects patched multi-table WOFF when an entry origLength overflows signed 32-bit math", () => {
+    for (const badOrigLength of [0x80000000, 0xffffffff]) {
+      const patched = wrapAsWoff(ONEST);
+      const view = new DataView(patched.buffer, patched.byteOffset, patched.byteLength);
+      view.setUint32(44 + 20 + 12, badOrigLength); // second table's origLength
+      expect(() => readFont(patched)).toThrow(FontError);
+    }
   });
 });

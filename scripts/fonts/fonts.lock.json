@@ -356,6 +356,20 @@
    }
   },
   {
+   "id": "lexend",
+   "source": "google",
+   "commit": "83c62e30d87daa70216dab6b984d00d20d96d585",
+   "dir": "ofl/lexend",
+   "files": [
+    "Lexend[wght].ttf"
+   ],
+   "license": "OFL.txt",
+   "sha256": {
+    "Lexend[wght].ttf": "3add53e641fbc81da64da4bb254285e2831b52b029527bc0714e2b9610832ee6",
+    "OFL.txt": "5da8505887d0fa7fe963445fd58852707fda34adfeb65af25c99d152bab285bd"
+   }
+  },
+  {
    "id": "fraunces",
    "source": "google",
    "commit": "83c62e30d87daa70216dab6b984d00d20d96d585",

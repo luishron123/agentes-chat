@@ -1518,6 +1518,19 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
     return budget > 0 ? Math.round((spent / budget) * 1000) / 10 : 0;
   };
   return {
+    userFonts: {
+      list: async () => ({ fonts: [], limit: 10 }),
+      upload: async () => {
+        throw new ApiError(501, "not_implemented", "Not implemented");
+      },
+      addFromDrive: async () => {
+        throw new ApiError(501, "not_implemented", "Not implemented");
+      },
+      remove: async () => {},
+      staticInfo: async () => {
+        throw new ApiError(404, "font.not_found", "Not found");
+      },
+    },
     system: {
       health: async () => ({ status: "ok", version: "test", edition: state.edition ?? "cloud" }),
       serverRelease: async () => {

@@ -3767,6 +3767,50 @@ export function useUploadWallpaperPhoto(orgId: string) {
   });
 }
 
+/** My custom app fonts (`GET /api/app/me/fonts`, ADR 0220 addendum). */
+export function useUserFonts(enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.userFonts,
+    queryFn: () => api.userFonts.list(),
+    enabled,
+  });
+}
+
+/** Uploads a custom `.ttf`, `.otf` or `.woff` app font. */
+export function useUploadUserFont() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file, fileName }: { file: File | Blob; fileName?: string }) => api.userFonts.upload(file, fileName),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.userFonts }),
+  });
+}
+
+/** Copies a font from a workspace's Drive into my custom app fonts. */
+export function useAddUserFontFromDrive() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ orgId, artifactId }: { orgId: string; artifactId: string }) =>
+      api.userFonts.addFromDrive(orgId, artifactId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.userFonts }),
+  });
+}
+
+/** Removes one of my custom app fonts and refreshes `/me` in case it was active. */
+export function useRemoveUserFont() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (fontId: string) => api.userFonts.remove(fontId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.userFonts });
+      void qc.invalidateQueries({ queryKey: keys.me });
+    },
+  });
+}
+
 /** Your own row with a status change applied, as the server will answer it. */
 function withStatus(p: Person, input: StatusInput): Person {
   const presence = input.availability === undefined ? p.presence : AVAILABILITY_PRESENCE[input.availability];

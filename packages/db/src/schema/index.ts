@@ -30,6 +30,7 @@ export * from "./surfaces";
 export * from "./team-actions";
 export * from "./telemetry";
 export * from "./tenancy";
+export * from "./user-fonts";
 export * from "./vault";
 export * from "./voice";
 export * from "./waitlist";

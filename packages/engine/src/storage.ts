@@ -738,7 +738,7 @@ export async function purgeOrgFiles(deps: StorageDeps, orgId: string, limit = 10
 export async function purgeUserFiles(deps: StorageDeps, userId: string) {
   // Irreversible: never for an account that still exists.
   const [alive] = await deps.db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.id, userId));
-  if (!alive) await purgePrefixes(deps.platform, [`avatars/${userId}/`], 1000);
+  if (!alive) await purgePrefixes(deps.platform, [`avatars/${userId}/`, `user-fonts/${userId}/`], 1000);
 }
 
 /** Deletes what is under each prefix, a page of `limit` keys each where the store can't take a folder at once. */

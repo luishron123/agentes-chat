@@ -275,6 +275,9 @@ import type {
   UnreadTask,
   UsageQueue,
   UsageReport,
+  UserFont,
+  UserFontList,
+  UserFontStatic,
   WaitingList,
   WebhookSetup,
   WifiIphones,
@@ -703,6 +706,21 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       liveActivityOff: (installId) =>
         request<void>("/api/app/push/live-activity", { method: "DELETE", json: { installId } }),
       stale: async (ids) => (await request<{ stale: string[] }>("/api/app/push/stale", { json: { ids } })).stale,
+    },
+    userFonts: {
+      list: () => request<UserFontList>("/api/app/me/fonts"),
+      upload: (file, fileName) => {
+        const form = new FormData();
+        if (fileName) form.append("file", file, fileName);
+        else form.append("file", file);
+        return files.upload<UserFont>("/api/app/me/fonts", form);
+      },
+      addFromDrive: (orgId, artifactId) =>
+        request<UserFont>("/api/app/me/fonts/from-drive", { json: { orgId, artifactId } }),
+      remove: async (fontId) => {
+        await request(`/api/app/me/fonts/${enc(fontId)}`, { method: "DELETE" });
+      },
+      staticInfo: (fontId) => request<UserFontStatic>(`/api/app/me/fonts/${enc(fontId)}/static.json`),
     },
     orgs: {
       create: (input) =>

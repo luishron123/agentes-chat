@@ -1,7 +1,8 @@
 import { and, type Executor, eq, schema, sql } from "@agenteschat/db";
+import { type AppFont, catalogFont, SYSTEM_APP_FONT, userFontIdOf, userFontRef } from "@agenteschat/live";
 import { ValidationError } from "./errors";
 
-const { organizationMembers } = schema;
+const { organizationMembers, userFonts } = schema;
 
 /** How a conversation's rows are drawn. Mirrored in packages/client/src/lib/chat-look.ts, which also holds the defaults. */
 export const CHAT_STYLES = ["comfortable", "left", "bubbles", "compact"] as const;
@@ -24,6 +25,8 @@ export interface ChatPrefs {
   dmTone?: ChatTone;
   openAt?: ChatOpenAt;
   textSize?: ChatTextSize;
+  /** App-wide font choice (ADR 0220 addendum): a catalog id, `"system"`, or `user:<uuid>`; absent: Onest. */
+  font?: AppFont;
   /** Show every message in full, without folding it behind See more. */
   fullMessages?: boolean;
   /**
@@ -114,6 +117,25 @@ export function assertOwnWallpaper(w: Wallpaper | undefined, userId: string) {
     throw new ValidationError("That photo isn't one of yours", "wallpaper.photo_not_yours");
 }
 
+/** A value as an app font choice this build knows (catalog id, `"system"`, or `user:<uuid>`); anything else is dropped. */
+export function appFontOf(v: unknown): AppFont | undefined {
+  if (v === SYSTEM_APP_FONT) return SYSTEM_APP_FONT;
+  if (catalogFont(v) !== undefined) return v as AppFont;
+  const id = userFontIdOf(v);
+  return id ? userFontRef(id) : undefined;
+}
+
+/** A custom app font (`user:<uuid>`) has to belong to this person; another person's font is refused. */
+export async function assertOwnAppFont(db: Executor, font: AppFont | undefined, userId: string): Promise<void> {
+  const id = userFontIdOf(font);
+  if (!id) return;
+  const [row] = await db
+    .select({ id: userFonts.id })
+    .from(userFonts)
+    .where(and(eq(userFonts.id, id), eq(userFonts.userId, userId)));
+  if (!row) throw new ValidationError("That font isn't one of yours", "font.not_yours");
+}
+
 const oneOf = <T extends string>(list: readonly T[], v: unknown) => (list.includes(v as T) ? (v as T) : undefined);
 
 /** The stored value, keeping only what this build knows. */
@@ -126,6 +148,7 @@ export function chatPrefsOf(stored: unknown): ChatPrefs {
     dmTone: oneOf(CHAT_TONES, o.dmTone),
     openAt: oneOf(CHAT_OPEN_AT, o.openAt),
     textSize: oneOf(CHAT_TEXT_SIZES, o.textSize),
+    font: appFontOf(o.font),
     fullMessages: typeof o.fullMessages === "boolean" ? o.fullMessages : undefined,
     feedbackAuto: typeof o.feedbackAuto === "boolean" ? o.feedbackAuto : undefined,
     wallpaper: wallpaperOf(o.wallpaper),
@@ -166,4 +189,22 @@ export async function saveConversationWallpaper(
     .where(and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.userId, userId)))
     .returning({ chatPrefs: organizationMembers.chatPrefs });
   return rows[0] ? chatPrefsOf(rows[0].chatPrefs) : null;
+}
+
+/**
+ * Clears `chatPrefs.font` on every workspace membership of `userId` that currently points at `user:<fontId>`, so
+ * deleting a custom font reverts the person's devices back to the default (Onest). Returns the updated prefs per org.
+ */
+export async function clearDeletedUserFont(
+  db: Executor,
+  userId: string,
+  fontId: string,
+): Promise<{ orgId: string; chatPrefs: ChatPrefs }[]> {
+  const ref = userFontRef(fontId);
+  const rows = await db
+    .update(organizationMembers)
+    .set({ chatPrefs: sql`${organizationMembers.chatPrefs} - 'font'` })
+    .where(and(eq(organizationMembers.userId, userId), sql`${organizationMembers.chatPrefs} ->> 'font' = ${ref}`))
+    .returning({ orgId: organizationMembers.orgId, chatPrefs: organizationMembers.chatPrefs });
+  return rows.map((r) => ({ orgId: r.orgId, chatPrefs: chatPrefsOf(r.chatPrefs) }));
 }

@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
 import {
+  appFontCssFamily,
+  appFontMetrics,
+  appFontOf,
   CHAT_TEXT_SIZES,
   chatLookOf,
   facesShown,
@@ -7,6 +10,8 @@ import {
   mineOnRight,
   openAtOf,
   opensAtLastRead,
+  SYSTEM_FONT_METRICS,
+  SYSTEM_FONT_STACK,
   textSizeOf,
   unreadThreadRootId,
 } from "../src/lib/chat-look";
@@ -119,4 +124,18 @@ test("opened with an unread reply in a thread and nothing new at the end: the th
   // Something new in the conversation itself: the end has it.
   const withNew = [...list, said("new", ada, "2026-11-05T12:30:00.000Z")];
   expect(unreadThreadRootId(withNew, [thread("root", ada, "2026-11-05T12:00:00.000Z")], read, "me")).toBeNull();
+});
+
+test("app font preference: Onest by default, system stack, catalog and custom user fonts with metrics", () => {
+  expect(appFontOf(undefined)).toBe("onest");
+  expect(appFontOf({ font: "lexend" })).toBe("lexend");
+  expect(appFontCssFamily(undefined)).toContain("Onest");
+  expect(appFontCssFamily("system")).toBe(SYSTEM_FONT_STACK);
+  expect(appFontCssFamily("lexend")).toBe('"Lexend", system-ui, sans-serif');
+  const id = "019c1234-5678-7abc-8def-0123456789ab";
+  expect(appFontCssFamily(`user:${id}`)).toBe(`"uf-${id}", system-ui, sans-serif`);
+  expect(appFontMetrics("system")).toEqual(SYSTEM_FONT_METRICS);
+  expect(appFontMetrics("lexend").capHeight).toBe(0.7);
+  const custom = { ascent: 0.9, descent: 0.2, capHeight: 0.68, xHeight: 0.5, capMid: -0.02, capTop: 0.66 };
+  expect(appFontMetrics(`user:${id}`, [{ id, metrics: custom }])).toEqual(custom);
 });

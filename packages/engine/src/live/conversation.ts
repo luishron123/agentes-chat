@@ -98,12 +98,26 @@ function cleanMark(raw: unknown): LiveAskSelection["mark"] | undefined {
   };
 }
 
-/** `meta.liveRef`: the file a message is about and what was selected in it. */
+/** Most selections a single message's `liveRefs` batch may carry (ADR 0199 addendum). */
+export const MAX_LIVE_REFS = 20;
+/** Longest per-selection comment in a `liveRefs` batch, in characters (ADR 0199 addendum). */
+export const MAX_LIVE_REF_COMMENT = 2_000;
+
+/** `meta.liveRef` (or an entry of `meta.liveRefs`): the file a message is about, what was selected and an optional comment. */
 export interface LiveRef {
   artifactId: string;
   kind: string;
   title: string;
   selection?: LiveAskSelection;
+  /** The person's comment on this selection in a `liveRefs` batch (ADR 0199 addendum). */
+  comment?: string;
+}
+
+/** One selection (with an optional comment) sent in a message's `liveRefs` batch (ADR 0199 addendum). */
+export interface LiveRefCommentInput {
+  artifactId: string;
+  selection: LiveAskSelection;
+  comment?: string;
 }
 
 const textOf = (value: unknown, max: number) =>
@@ -155,6 +169,13 @@ export function cleanSelection(raw: LiveAskSelection | undefined): LiveAskSelect
 export const isPinned = (s: LiveAskSelection | undefined) =>
   Boolean(s && (s.mark || s.time !== undefined || s.page !== undefined));
 
+/** A batch comment as stored when reading `meta.liveRefs`: trimmed, capped, preserving line breaks. */
+const cleanStoredComment = (value: unknown): string | undefined => {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed ? trimmed.slice(0, MAX_LIVE_REF_COMMENT).trimEnd() : undefined;
+};
+
 /** `meta.liveRef` when it reads right (what the apps and the agent's context read of it); null otherwise. */
 export function liveRefOf(meta: Record<string, unknown> | null | undefined): LiveRef | null {
   const raw = meta?.liveRef as Partial<LiveRef> | undefined;
@@ -167,6 +188,33 @@ export function liveRefOf(meta: Record<string, unknown> | null | undefined): Liv
     title: typeof raw.title === "string" ? raw.title.slice(0, 200) : "",
     ...(selection ? { selection } : {}),
   };
+}
+
+/**
+ * `meta.liveRefs` when it reads right (ADR 0199 addendum): several selections in the file, each with an optional
+ * comment, in order. Empty array otherwise.
+ */
+export function liveRefsOf(meta: Record<string, unknown> | null | undefined): LiveRef[] {
+  const raw = meta?.liveRefs;
+  if (!Array.isArray(raw)) return [];
+  const out: LiveRef[] = [];
+  for (const item of raw) {
+    if (out.length >= MAX_LIVE_REFS) break;
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const r = item as Partial<LiveRef>;
+    if (typeof r.artifactId !== "string" || typeof r.kind !== "string") continue;
+    const selection = cleanSelection(r.selection);
+    if (!selection) continue;
+    const comment = cleanStoredComment(r.comment);
+    out.push({
+      artifactId: r.artifactId,
+      kind: r.kind,
+      title: typeof r.title === "string" ? r.title.slice(0, 200) : "",
+      selection,
+      ...(comment ? { comment } : {}),
+    });
+  }
+  return out;
 }
 
 /**
@@ -186,6 +234,62 @@ export async function liveRefFor(
   const selection = cleanSelection(raw.selection);
   const kind = (await talkKindOf(db, file)) ?? file.kind;
   return { artifactId: file.id, kind, title: file.title, ...(selection ? { selection } : {}) };
+}
+
+/**
+ * The `meta.liveRefs` of a person's message in a file's conversation (ADR 0199 addendum): 1 to `MAX_LIVE_REFS`
+ * selections, all pointing at the conversation's own file, each with a valid selection and optional comment up to
+ * `MAX_LIVE_REF_COMMENT` characters. Any violation is refused with `message.live_ref`.
+ */
+export async function liveRefsFor(
+  db: Executor,
+  orgId: string,
+  channelId: string,
+  raw: readonly LiveRefCommentInput[],
+): Promise<LiveRef[]> {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw new ValidationError("Send at least one selection in liveRefs", "message.live_ref");
+  }
+  if (raw.length > MAX_LIVE_REFS) {
+    throw new ValidationError(`A message can carry at most ${MAX_LIVE_REFS} selections`, "message.live_ref");
+  }
+  const file = await fileOfConversation(db, orgId, channelId);
+  if (!file) {
+    throw new ValidationError("A message can only point at its own conversation's file", "message.live_ref");
+  }
+  const kind = (await talkKindOf(db, file)) ?? file.kind;
+  const out: LiveRef[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || item.artifactId !== file.id) {
+      throw new ValidationError("A message can only point at its own conversation's file", "message.live_ref");
+    }
+    const selection = cleanSelection(item.selection);
+    if (!selection) {
+      throw new ValidationError("Each selection in liveRefs needs a label", "message.live_ref");
+    }
+    let comment: string | undefined;
+    if (item.comment !== undefined) {
+      if (typeof item.comment !== "string") {
+        throw new ValidationError("A selection comment must be text", "message.live_ref");
+      }
+      const trimmed = item.comment.trim();
+      if (trimmed.length > MAX_LIVE_REF_COMMENT) {
+        throw new ValidationError(
+          `A selection comment can be at most ${MAX_LIVE_REF_COMMENT} characters`,
+          "message.live_ref",
+        );
+      }
+      if (trimmed) comment = trimmed;
+    }
+    out.push({
+      artifactId: file.id,
+      kind,
+      title: file.title,
+      selection,
+      ...(comment ? { comment } : {}),
+    });
+  }
+  return out;
 }
 
 /** A file in words, as the agent reads it. */
@@ -238,37 +342,73 @@ const titleWords = (title: string) =>
       .slice(0, 120),
   ) || "untitled";
 
-/**
- * What a message points at in its file, as the agent reads it under the message (`attachedLine`): the file and what
- * was selected. A document's quoted words are the file's content, so they come as outside text (`untrustedBlock`).
- */
-export function liveRefLine(meta: Record<string, unknown> | null | undefined): string {
-  const ref = liveRefOf(meta);
-  if (!ref) return "";
-  const file = `the ${kindWord(ref.kind)} "${titleWords(ref.title)}" (artifact ${ref.artifactId})`;
-  const s = ref.selection;
-  if (!s) return `\n(about ${file})`;
+/** Safe structural coordinates of a selection (ids, A1 range, pin): client words stay inside `untrustedBlock`. */
+function selectionParts(kind: string, s: LiveAskSelection): string[] {
   // A client writes these: outside the block only when they read as an id or an A1 range, so no words of theirs pass
   // for the server's own (the label, outside text, still says the place).
   const range = placeWord(s.range);
   const sheet = placeWord(s.sheet);
   const slide = placeWord(s.slide);
-  const parts = [
+  return [
     range ? `range ${range}${sheet ? ` of sheet id ${sheet}` : ""}` : sheet ? `sheet id ${sheet}` : "",
     slide ? `slide id ${slide}` : "",
     s.shapes?.length ? `shapes ${s.shapes.slice(0, 20).join(", ")}` : "",
     s.point ? `a comment pinned at x ${s.point.x}, y ${s.point.y}` : "",
     s.block ? `block ${s.block}` : "",
-    isMediaKind(ref.kind) && isPinned(s) ? markWords(ref.kind, s) : "",
+    isMediaKind(kind) && isPinned(s) ? markWords(kind, s) : "",
   ].filter(Boolean);
+}
+
+/** One selection's outside-text blocks (label, quoted words, optional comment, optional mark pictures). */
+function selectionBlocks(s: LiveAskSelection, comment?: string): string {
   const label = untrustedBlock("what the person selected, as their app names it", s.label, 200);
   const quote = s.text ? `\nThe words they selected:\n${untrustedBlock("the file's words", s.text, 200)}` : "";
+  const note = comment
+    ? `\nTheir comment on it:\n${untrustedBlock("their comment on this selection", comment, MAX_LIVE_REF_COMMENT)}`
+    : "";
   // The app's pictures of the place: the agent sees them with one call, as it sees a file (ADR 0208).
   const pictures =
     s.crop || s.frame
       ? `\nTo see the place they marked, call look_at_comment with comment "${s.crop ?? s.frame}".`
       : "";
-  return `\n(about what they selected in ${file}${parts.length ? `: ${parts.join("; ")}` : ""})\n${label}${quote}${pictures}`;
+  return `${label}${quote}${note}${pictures}`;
+}
+
+/**
+ * What a message points at in its file, as the agent reads it under the message (`attachedLine`): a single selection
+ * (`meta.liveRef`) or a numbered list of commented selections (`meta.liveRefs`, ADR 0199 addendum). Quoted words,
+ * labels and comments come as outside text (`untrustedBlock`).
+ */
+export function liveRefLine(meta: Record<string, unknown> | null | undefined): string {
+  const out: string[] = [];
+  const ref = liveRefOf(meta);
+  if (ref) {
+    const file = `the ${kindWord(ref.kind)} "${titleWords(ref.title)}" (artifact ${ref.artifactId})`;
+    const s = ref.selection;
+    if (!s) {
+      out.push(`\n(about ${file})`);
+    } else {
+      const parts = selectionParts(ref.kind, s);
+      out.push(
+        `\n(about what they selected in ${file}${parts.length ? `: ${parts.join("; ")}` : ""})\n${selectionBlocks(s)}`,
+      );
+    }
+  }
+  const refs = liveRefsOf(meta);
+  const first = refs[0];
+  if (first) {
+    const file = `the ${kindWord(first.kind)} "${titleWords(first.title)}" (artifact ${first.artifactId})`;
+    const count = refs.length === 1 ? "1 selection" : `${refs.length} selections`;
+    const items = refs.flatMap((r, i) => {
+      const s = r.selection;
+      if (!s) return [];
+      const parts = selectionParts(r.kind, s);
+      const head = parts.length ? `${i + 1}. (${parts.join("; ")})` : `${i + 1}.`;
+      return [`${head}\n${selectionBlocks(s, r.comment)}`];
+    });
+    if (items.length > 0) out.push(`\n(about ${count} in ${file})\n${items.join("\n")}`);
+  }
+  return out.join("");
 }
 
 // ── The conversation ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -556,7 +696,7 @@ export async function fileConversationBrief(
       : tools
         ? `Read it with \`${tools.read}\` before you answer about it, and change it with \`${tools.edit}\`: here both act on this file when you name no other. People see your changes as you make them.`
         : "",
-    'A message may say what its writer had selected in the file ("about what they selected"): that is what it is about.',
+    'A message may say what its writer had selected in the file ("about what they selected", or a numbered list of selections with a comment on each): that is what it is about.',
   ]
     .filter(Boolean)
     .join("\n");

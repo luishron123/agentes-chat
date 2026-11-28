@@ -46,8 +46,25 @@ import {
 } from "./integrations/author";
 import { type EveryoneAnswer, everyoneShape, type Judge, personMentionAddressees } from "./judge";
 import { PLATFORM_CAP } from "./limits";
-import { admitFileAgents, type LiveAskSelection, type LiveRef, liveRefFor, liveRefOf } from "./live/conversation";
-import { isMediaAfterReply, isStickerMood, type MessageMedia, mediaOf, mediaSettings, type StickerMood } from "./media";
+import {
+  admitFileAgents,
+  type LiveAskSelection,
+  type LiveRef,
+  type LiveRefCommentInput,
+  liveRefFor,
+  liveRefOf,
+  liveRefsFor,
+  liveRefsOf,
+} from "./live/conversation";
+import {
+  isMediaAfterReply,
+  isMediaOnly,
+  isStickerMood,
+  type MessageMedia,
+  mediaOf,
+  mediaSettings,
+  type StickerMood,
+} from "./media";
 import { type MessageMemory, memoriesFor } from "./message-memories";
 import { readableBody, voiceOf } from "./message-preview";
 import { agentOnlyNoticeSql, quietNoticeSql } from "./notices";
@@ -146,6 +163,8 @@ export interface MessageView {
   handedWorks?: WorkView[];
   /** `meta.liveRef` as the chat reads it (ADR 0199): the live file the message is about and what was selected in it. */
   liveRef?: LiveRef;
+  /** `meta.liveRefs` (ADR 0199 addendum): several selections in the live file, each with an optional comment. */
+  liveRefs?: LiveRef[];
   /** Only as just written: the parts of an agent's text too long for one message, posted ahead of this, its last. */
   before?: MessageView[];
   createdAt: string;
@@ -222,6 +241,7 @@ export interface MessageUsage {
 export const messageView = (stored: PostedMessage): MessageView => {
   const m = unsealed(stored);
   const liveRef = liveRefOf(m.meta);
+  const liveRefs = liveRefsOf(m.meta);
   return {
     ...(stored.before?.length ? { before: stored.before.map(messageView) } : {}),
     id: m.id,
@@ -235,6 +255,7 @@ export const messageView = (stored: PostedMessage): MessageView => {
     meta: m.meta,
     clientId: typeof m.meta.clientId === "string" ? m.meta.clientId : null,
     ...(liveRef ? { liveRef } : {}),
+    ...(liveRefs.length > 0 ? { liveRefs } : {}),
     createdAt: m.createdAt.toISOString(),
   };
 };
@@ -820,16 +841,17 @@ export async function insertMessageWithRuns(
   duplicate: boolean;
 }> {
   const body = await withNamedMentions(tx, input, input.body.trim());
-  // Files alone are a message (`meta.artifacts`), and so is a GIF or a sticker (`meta.media`, ADR 0091): the
-  // text may be empty then.
+  // Files alone are a message (`meta.artifacts`), and so is a GIF or a sticker (`meta.media`, ADR 0091), or a batch
+  // of commented selections in a file's conversation (`meta.liveRefs`, ADR 0199 addendum): the text may be empty then.
   const attached = input.meta?.artifacts;
   const files = Array.isArray(attached) && attached.length > 0;
   const media = mediaOf(input.meta);
-  if (body === "" && !files && !media) throw new ValidationError("Message is empty");
+  const commentedRefs = liveRefsOf(input.meta).some((r) => Boolean(r.comment));
+  if (body === "" && !files && !media && !commentedRefs) throw new ValidationError("Message is empty");
   // A GIF or a sticker alone is like a reaction (ADR 0091 §1): it routes to nobody, starts no run, reaches no run in
   // progress (nor answers its question), suggests nothing in a mission and reopens no thread. Agents read it in the
   // conversation later. Nothing to search in it either.
-  const mediaOnly = body === "" && !files && media !== null;
+  const mediaOnly = isMediaOnly({ body, meta: input.meta });
   // The sticker or GIF an agent adds after its own reply is silent (ADR 0091 §4): it notifies nobody, and a thread
   // waits for the reply's own assessment.
   const silent = isMediaAfterReply(input.meta);
@@ -1457,6 +1479,12 @@ export async function postPersonMessage(
      * with the file's kind and title. Only that conversation's own file (`message.live_ref` otherwise).
      */
     liveRef?: { artifactId: string; selection?: LiveAskSelection } | null;
+    /**
+     * In a live file's conversation (ADR 0199 addendum): several selections in the file, each with an optional
+     * comment, stored as `meta.liveRefs`. Mutually exclusive with `liveRef`; only that conversation's own file
+     * (`message.live_ref` otherwise).
+     */
+    liveRefs?: LiveRefCommentInput[] | null;
     /** How it reached the server (ADR 0250): `app` by default, for what the person typed in our own apps. */
     origin?: "app" | "mcp" | "surface";
   },
@@ -1490,10 +1518,14 @@ export async function postPersonMessage(
       handles: await currentHandles(deps.db, orgId, parseMentionHandles(input.body)),
     });
   }
-  if (input.liveRef && channel.kind !== "file") {
+  if (input.liveRef && input.liveRefs) {
+    throw new ValidationError("Send either liveRef or liveRefs, not both", "message.live_ref");
+  }
+  if ((input.liveRef || input.liveRefs) && channel.kind !== "file") {
     throw new ValidationError("Only a message in a live file's conversation points at the file", "message.live_ref");
   }
   const liveRef = input.liveRef ? await liveRefFor(deps.db, orgId, channelId, input.liveRef) : null;
+  const liveRefs = input.liveRefs ? await liveRefsFor(deps.db, orgId, channelId, input.liveRefs) : null;
   const clientId = normalizeClientId(input.clientId);
   // A resend found before the judge call (no cost again); a resend racing the first send is caught by the insert.
   const resent = clientId ? await sentWithClientId(deps.db, orgId, userId, clientId) : null;
@@ -1511,10 +1543,11 @@ export async function postPersonMessage(
   ]);
   const referencedIds = [...new Set([...(addressees?.referenced ?? []), ...(everyone?.referenced ?? [])])];
   const meta =
-    replyTo || files || media || referencedIds.length > 0 || everyone || liveRef
+    replyTo || files || media || referencedIds.length > 0 || everyone || liveRef || liveRefs
       ? {
           ...(input.meta ?? {}),
           ...(liveRef ? { liveRef } : {}),
+          ...(liveRefs ? { liveRefs } : {}),
           ...(replyTo ? { replyTo } : {}),
           ...(files ? { artifacts: files } : {}),
           ...(media ? { media } : {}),

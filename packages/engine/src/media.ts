@@ -1,5 +1,6 @@
 import { and, count, type Database, type Executor, eq, gte, schema, sql } from "@agenteschat/db";
 import { caches } from "./cache";
+import { liveRefsOf } from "./live/conversation";
 
 /**
  * GIFs and stickers in chat (ADR 0091): what a message carries in `meta.media`, the agents' sticker moods and
@@ -121,12 +122,18 @@ export const isMediaAfterReply = (meta: Record<string, unknown> | null | undefin
   typeof meta?.[MEDIA_AFTER_KEY] === "string";
 
 /**
- * A message of only a GIF or a sticker: no text and no files. Like a reaction it routes to nobody and starts no run
- * (ADR 0091 §1), whoever sent it.
+ * A message of only a GIF or a sticker: no text, no files and no commented selections. Like a reaction it routes to
+ * nobody and starts no run (ADR 0091 §1), whoever sent it.
  */
 export function isMediaOnly(message: { body: string; meta: Record<string, unknown> | null | undefined }): boolean {
   const files = message.meta?.artifacts;
-  return message.body.trim() === "" && !(Array.isArray(files) && files.length > 0) && mediaOf(message.meta) !== null;
+  const commentedRefs = liveRefsOf(message.meta).some((r) => Boolean(r.comment));
+  return (
+    message.body.trim() === "" &&
+    !(Array.isArray(files) && files.length > 0) &&
+    !commentedRefs &&
+    mediaOf(message.meta) !== null
+  );
 }
 
 /**

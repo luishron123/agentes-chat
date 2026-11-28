@@ -161,3 +161,19 @@ the live screens, `chat/ChatScreen.tsx` and `MessageRow.tsx`, `links/logic.ts`.
   the file rules (`FILE_CONVERSATION_DEPTH`).
 - Consultations' hand-offs and the canceling of a consulted run stay a DM's and a task's (`answersHandOffs`,
   `cancel.ts`): the right hand hands work only to those.
+
+## Addendum (2026-11-28): several commented selections in one message
+
+Reviewing a live document often produces several comments on different passages before asking an agent to revise it.
+Sending each passage as its own message with `meta.liveRef` would trigger a separate turn per comment and scatter one
+review across many messages.
+
+A message in a file's conversation may now carry `meta.liveRefs` instead of `meta.liveRef` (mutually exclusive): a
+non-empty list of up to `MAX_LIVE_REFS` (20) entries, each `{ artifactId, kind, title, selection, comment? }`. The post
+route takes `liveRefs: [{ artifactId, selection, comment? }]` (1 to 20 items, `comment` up to `MAX_LIVE_REF_COMMENT` =
+2,000 characters after trimming), validated by `liveRefsFor`: every item must name that conversation's own file and
+carry a valid `selection` (`cleanSelection`), or the server refuses with 400 `message.live_ref`. When at least one entry
+carries a `comment`, `body` may be empty so a review can be sent without an extra cover message. `messageView` exposes
+`liveRefs` (`liveRefsOf`), and `liveRefLine` renders the batch in the agent's context as a numbered list in order with
+each selection's label, quoted words and comment wrapped as outside text (`untrustedBlock`). Single `meta.liveRef`
+stays unchanged.

@@ -18,7 +18,13 @@ afterEach(async () => {
 });
 
 type Ref = { channelId: string; rootId: string };
-type Msg = { id: string; body: string; meta: Record<string, unknown>; liveRef?: Record<string, unknown> };
+type Msg = {
+  id: string;
+  body: string;
+  meta: Record<string, unknown>;
+  liveRef?: Record<string, unknown>;
+  liveRefs?: Record<string, unknown>[];
+};
 
 /** A 1×1 PNG. */
 const PNG = new Uint8Array(
@@ -267,4 +273,156 @@ test("a comment points at a place with the app's pictures of it, and is resolved
   const refused = await api(`/messages/${plain.id}/resolve`, { json: { resolved: true } });
   expect(refused.status).toBe(400);
   expect(await refused.json()).toMatchObject({ error: { code: "message.not_comment" } });
+});
+
+test("a message carries a batch of commented selections (liveRefs); empty, over limit, wrong file and no access are refused", async () => {
+  const { owner, org, api, as, make } = await seeded();
+  const ana = await joinByInvitation(t, owner, org.orgId, "ana@example.com");
+  const doc = await make({ kind: "document", title: "Proposta", channelId: org.channelId });
+  const other = await make({ kind: "document", title: "Outro", channelId: org.channelId });
+  const room = (await (await api("/channels", { json: { name: "privado", visibility: "private" } })).json()) as {
+    id: string;
+  };
+  const hidden = await make({ kind: "document", title: "Sigiloso", channelId: room.id });
+  const at = (await (await api(`/artifacts/${doc.id}/conversation`, { json: {} })).json()) as Ref;
+  const hiddenAt = (await (await api(`/artifacts/${hidden.id}/conversation`, { json: {} })).json()) as Ref;
+
+  const firstSel = { label: "Parágrafo 1", text: "Prazo de 30 dias", block: "b1" };
+  const secondSel = { label: "Parágrafo 3", text: "Sem desconto", block: "b3" };
+  const posted = await api(`/channels/${at.channelId}/messages`, {
+    json: {
+      body: "Revisa esses dois pontos",
+      threadId: at.rootId,
+      liveRefs: [
+        { artifactId: doc.id, selection: firstSel, comment: "Troca para 15 dias" },
+        { artifactId: doc.id, selection: secondSel, comment: "Coloca 10% à vista" },
+      ],
+    },
+  });
+  expect(posted.status).toBe(201);
+  const message = (await posted.json()) as Msg;
+  const expected = [
+    { artifactId: doc.id, kind: "document", title: "Proposta", selection: firstSel, comment: "Troca para 15 dias" },
+    { artifactId: doc.id, kind: "document", title: "Proposta", selection: secondSel, comment: "Coloca 10% à vista" },
+  ];
+  expect(message.liveRefs).toEqual(expected);
+  expect(message.meta.liveRefs).toEqual(expected);
+
+  // Empty body is allowed when liveRefs carries a comment.
+  const commentOnly = await api(`/channels/${at.channelId}/messages`, {
+    json: {
+      body: "",
+      threadId: at.rootId,
+      liveRefs: [{ artifactId: doc.id, selection: firstSel, comment: "Só esse ajuste" }],
+    },
+  });
+  expect(commentOnly.status).toBe(201);
+  expect(((await commentOnly.json()) as Msg).liveRefs).toEqual([
+    { artifactId: doc.id, kind: "document", title: "Proposta", selection: firstSel, comment: "Só esse ajuste" },
+  ]);
+
+  const thread = (await (await api(`/channels/${at.channelId}/messages?threadId=${at.rootId}`)).json()) as {
+    messages: Msg[];
+  };
+  expect(thread.messages.filter((m) => !m.meta.fileConversation).map((m) => m.liveRefs?.length)).toEqual([2, 1]);
+
+  // Empty list -> 400.
+  const empty = await api(`/channels/${at.channelId}/messages`, {
+    json: { body: "Vazio", threadId: at.rootId, liveRefs: [] },
+  });
+  expect(empty.status).toBe(400);
+
+  // Above max count (21) -> 400.
+  const tooMany = await api(`/channels/${at.channelId}/messages`, {
+    json: {
+      body: "Muitos",
+      threadId: at.rootId,
+      liveRefs: Array.from({ length: 21 }, (_, i) => ({
+        artifactId: doc.id,
+        selection: { label: `Trecho ${i + 1}` },
+        comment: "Ajusta",
+      })),
+    },
+  });
+  expect(tooMany.status).toBe(400);
+  expect(await tooMany.json()).toMatchObject({ error: { code: "invalid_request", params: { max: 20 } } });
+
+  // Comment of exactly 2000 chars padded with spaces passes after trim (ADR 0199 addendum).
+  const paddedMax = await api(`/channels/${at.channelId}/messages`, {
+    json: {
+      body: "",
+      threadId: at.rootId,
+      liveRefs: [{ artifactId: doc.id, selection: firstSel, comment: `  ${"x".repeat(2000)}  ` }],
+    },
+  });
+  expect(paddedMax.status).toBe(201);
+  const paddedBody = (await paddedMax.json()) as { liveRefs?: { comment?: string }[] };
+  expect(paddedBody.liveRefs?.[0]?.comment).toBe("x".repeat(2000));
+
+  // Spaces-only comment with empty body is still rejected (400).
+  const spacesOnly = await api(`/channels/${at.channelId}/messages`, {
+    json: {
+      body: "",
+      threadId: at.rootId,
+      liveRefs: [{ artifactId: doc.id, selection: firstSel, comment: "   " }],
+    },
+  });
+  expect(spacesOnly.status).toBe(400);
+
+  // Comment above max length after trim (2001) -> 400.
+  const tooLong = await api(`/channels/${at.channelId}/messages`, {
+    json: {
+      body: "Longo",
+      threadId: at.rootId,
+      liveRefs: [{ artifactId: doc.id, selection: firstSel, comment: ` ${"x".repeat(2001)} ` }],
+    },
+  });
+  expect(tooLong.status).toBe(400);
+
+  // Another file or non-file channel -> 400 message.live_ref.
+  for (const [channelId, artifactId] of [
+    [at.channelId, other.id],
+    [org.channelId, doc.id],
+  ] as const) {
+    const wrong = await api(`/channels/${channelId}/messages`, {
+      json: {
+        body: "Errado",
+        ...(channelId === at.channelId ? { threadId: at.rootId } : {}),
+        liveRefs: [{ artifactId, selection: firstSel, comment: "Oi" }],
+      },
+    });
+    expect(wrong.status).toBe(400);
+    expect(await wrong.json()).toMatchObject({ error: { code: "message.live_ref" } });
+  }
+
+  // Both liveRef and liveRefs -> 400 message.live_ref.
+  const both = await api(`/channels/${at.channelId}/messages`, {
+    json: {
+      body: "Ambos",
+      threadId: at.rootId,
+      liveRef: { artifactId: doc.id, selection: firstSel },
+      liveRefs: [{ artifactId: doc.id, selection: secondSel, comment: "Oi" }],
+    },
+  });
+  expect(both.status).toBe(400);
+  expect(await both.json()).toMatchObject({ error: { code: "message.live_ref" } });
+
+  // Document without access: Ana cannot post liveRefs to the private document's conversation (403) or reference it elsewhere (400).
+  const forbidden = await as(ana, `/channels/${hiddenAt.channelId}/messages`, {
+    json: {
+      body: "Sem acesso",
+      threadId: hiddenAt.rootId,
+      liveRefs: [{ artifactId: hidden.id, selection: firstSel, comment: "Oi" }],
+    },
+  });
+  expect(forbidden.status).toBe(403);
+  const crossRef = await as(ana, `/channels/${at.channelId}/messages`, {
+    json: {
+      body: "Outro",
+      threadId: at.rootId,
+      liveRefs: [{ artifactId: hidden.id, selection: firstSel, comment: "Oi" }],
+    },
+  });
+  expect(crossRef.status).toBe(400);
+  expect(await crossRef.json()).toMatchObject({ error: { code: "message.live_ref" } });
 });

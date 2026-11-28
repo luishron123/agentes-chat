@@ -261,6 +261,7 @@ function Chat({
     composerMedia,
     helloAgent,
     longFromField,
+    measureLength,
     mentionCard,
     onRecording,
     onReply,
@@ -931,6 +932,7 @@ function Chat({
                 dmAgentId={dmAgentId}
                 quote={quote}
                 textQuotes={textQuotes}
+                measureLength={measureLength}
                 voiceOn={voiceOn}
                 afterVoice={afterVoice}
                 voiceFromField={voiceFromField}

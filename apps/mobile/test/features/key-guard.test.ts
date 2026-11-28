@@ -51,8 +51,8 @@ describe("the phone's key guard (the web's KeyGuardDialog)", () => {
     // Before the files' send, which would take the words along as their caption.
     expect(send.indexOf("guardKey(")).toBeLessThan(send.indexOf("sendWithFiles("));
     const voice = chat.slice(chat.indexOf("const withVoice = async"), chat.indexOf("const onRecording ="));
-    expect(voice).toContain('const text = found ? "" : typed;');
+    expect(voice).toContain('const text = found ? "" : combined;');
     // A sheet dismissed with no pick gives the words back as typed.
-    expect(chat).toContain("{ onClose: () => !picked && back(text) }");
+    expect(chat).toContain("{ onClose: () => !picked && back(typed) }");
   });
 });

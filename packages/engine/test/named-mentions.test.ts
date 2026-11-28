@@ -8,6 +8,7 @@ import {
   listNotifications,
   mentionsByName,
   postPersonMessage,
+  unreachedPeople,
 } from "../src";
 import { addMember, type Fixture, setup } from "./fixtures";
 
@@ -124,4 +125,39 @@ test("a person's own message keeps today's reading", async () => {
   expect(message.body).toBe(body);
   const [row] = await f.db.select().from(schema.messages).where(eq(schema.messages.id, message.id));
   expect(row?.body).toBe(body);
+});
+
+test("quoted lines (`> …`) stay as written in mentionsByName and don't trigger unreachedPeople or postPersonMessage mentions", async () => {
+  expect(mentionsByName("> @João Vitor Araújo\n  > @Bia Reis", [JOAO, person("Bia Reis", "bia")])).toBe(
+    "> @João Vitor Araújo\n  > @Bia Reis",
+  );
+  expect(mentionsByName("> @João Vitor Araújo\n@João Vitor Araújo", [JOAO])).toBe("> @João Vitor Araújo\n@joao");
+
+  f = await setup();
+  const bia = await addMember(f.db, f.org.id, "member", "Beatriz Araújo");
+  const claudia = await addMember(f.db, f.org.id, "member", "Cláudia Reis");
+  await listMembers(f.db, f.org.id);
+  await addChannelMember(f.db, f.owner.id, f.org.id, f.general.id, { userId: bia.id });
+
+  expect(
+    await unreachedPeople(f.db, {
+      orgId: f.org.id,
+      channelId: f.general.id,
+      body: "> @Cláudia Reis falou isso\n  > @claudia também",
+    }),
+  ).toEqual([]);
+  expect(
+    await unreachedPeople(f.db, {
+      orgId: f.org.id,
+      channelId: f.general.id,
+      body: "> @Beatriz Araújo\n@Cláudia Reis não leu",
+    }),
+  ).toEqual(["claudia"]);
+
+  const quotedPost = await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+    body: "> @Beatriz Araújo @Cláudia Reis\n> @beatriz\nconcordo",
+  });
+  expect(quotedPost.mentionedUserIds).toEqual([]);
+  expect(quotedPost.mentionedAgentIds).toEqual([]);
+  expect(claudia.id).toBeTruthy();
 });

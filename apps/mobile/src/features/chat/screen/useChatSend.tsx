@@ -13,7 +13,7 @@ import {
   usePostMessage,
   useSettings,
 } from "@agenteschat/client";
-import { type FoundKey, looksLikeApiKey, withoutApiKeys } from "@agenteschat/client/lib/api-key-text";
+import { type FoundKey, looksLikeApiKey } from "@agenteschat/client/lib/api-key-text";
 import { canTalk } from "@agenteschat/client/lib/audience";
 import { errorText, sendFailureOf, sendNeedsEdit } from "@agenteschat/client/lib/errors";
 import { offersEveryone } from "@agenteschat/client/lib/everyone";
@@ -57,14 +57,20 @@ import { VoiceSetupSheet } from "../../voice/VoiceSetupSheet";
 import { AttachmentStrip, MAX_PENDING, type PendingFile } from "../AttachmentStrip";
 import { ChannelPicker } from "../ChannelPicker";
 import { KeyGuardSheet } from "../KeyGuardSheet";
-import { handKeyToVault } from "../key-guard";
+import { handKeyToVault, type KeyGuardChoice } from "../key-guard";
 import { parseSlash, runInConversation } from "../logic";
 import { MediaPickerSheet } from "../MediaPickerSheet";
 import { MentionPicker } from "../MentionPicker";
 import { newMissionHref } from "../new-mission";
 import { QuoteBar } from "../QuoteLine";
 import { QuotePillsBar, QuoteTextSheet } from "../QuoteTextSheet";
-import { createPendingTextQuote, expandMobileQuotes, type PendingTextQuote } from "../quote-text";
+import {
+  createPendingTextQuote,
+  expandedQuotesLength,
+  expandMobileQuotes,
+  type PendingTextQuote,
+  resolveKeyGuardDraft,
+} from "../quote-text";
 import { datedBehind } from "../send-order";
 import { MissionSummaryView, PlusActions, type PlusPick } from "../sheets";
 import { useLatest } from "./hooks";
@@ -337,12 +343,28 @@ export function useChatSend({
 
   /**
    * A key in the words (`KeyGuardSheet`, the web's `KeyGuardDialog`): the field already let them go, so nothing is sent
-   * until the person picks, and the words come back to the field unless they send them as typed.
+   * until the person picks, and the words come back to the field unless they send them as typed. Pending quote pills
+   * stay out of the input on cancel/redact and clear when confirmed.
    */
-  const guardKey = (text: string, found: FoundKey, sendAnyway: () => void) => {
+  const guardKey = (
+    typed: string,
+    quotes: readonly PendingTextQuote[],
+    found: FoundKey,
+    sendAnyway: (text: string) => void,
+  ) => {
     let picked = false;
     const back = (words: string) => {
       if (words) setCaptionBack({ text: words, at: Date.now(), join: true });
+    };
+    const applyOutcome = (choice: KeyGuardChoice) => {
+      const outcome = resolveKeyGuardDraft(choice, typed, quotes);
+      if (outcome.send !== null) {
+        if (quotes.length > 0) setTextQuotes([]);
+        sendAnyway(outcome.send);
+        return;
+      }
+      back(outcome.restoreTyped);
+      if (outcome.nextQuotes !== quotes) setTextQuotes([...outcome.nextQuotes]);
     };
     sheet.open(
       <KeyGuardSheet
@@ -351,8 +373,7 @@ export function useChatSend({
         onPick={(choice) => {
           picked = true;
           sheet.close(() => {
-            if (choice === "send") return sendAnyway();
-            back(withoutApiKeys(text));
+            applyOutcome(choice);
             if (choice === "vault") {
               handKeyToVault(found);
               router.push(vaultHref.create("personal") as never);
@@ -363,7 +384,7 @@ export function useChatSend({
           });
         }}
       />,
-      { onClose: () => !picked && back(text) },
+      { onClose: () => !picked && back(typed) },
     );
   };
 
@@ -374,7 +395,7 @@ export function useChatSend({
     const text = quotesNow.length > 0 ? expandMobileQuotes(quotesNow, typed) : typed;
     const found = keyChecked ? null : looksLikeApiKey(text);
     if (found) {
-      guardKey(text, found, () => sendFromField(text, how, true));
+      guardKey(typed, quotesNow, found, (words) => sendFromField(words, how, true));
       return;
     }
     // Photos or files waiting above the field: they go with the words, which are their caption (or with none).
@@ -470,8 +491,9 @@ export function useChatSend({
   const withVoice = async (typed: string) => {
     // A key typed beside the take: the take goes without the words, which wait on the key guard. Asked only once the
     // take goes: when the files can't upload, the composer keeps the words, key and all, and nothing was sent.
+    const trimmed = typed.trim();
     const quotesNow = textQuotesRef.current;
-    const combined = quotesNow.length > 0 ? expandMobileQuotes(quotesNow, typed) : typed;
+    const combined = quotesNow.length > 0 ? expandMobileQuotes(quotesNow, trimmed) : trimmed;
     const found = looksLikeApiKey(combined);
     const text = found ? "" : combined;
     let artifacts: ArtifactRef[] = [];
@@ -486,7 +508,7 @@ export function useChatSend({
       artifacts = uploaded;
     }
     if (quotesNow.length > 0 && !found) setTextQuotes([]);
-    if (found) guardKey(combined, found, () => sendFromField(combined, "join", true));
+    if (found) guardKey(trimmed, quotesNow, found, (words) => sendFromField(words, "join", true));
     return { text, artifacts };
   };
   const onRecording = useCallback(() => sendTyping(threadId, undefined, "voice"), [sendTyping, threadId]);
@@ -569,12 +591,16 @@ export function useChatSend({
   };
   const removePending = (id: string) => setPending((now) => now.filter((f) => f.id !== id));
   // A draft past the length limit goes as a text file instead, which agents open like any other.
-  const longAsFile = (text: string) => {
+  const longAsFile = (typed: string) => {
+    const quotesNow = textQuotesRef.current;
+    const text = quotesNow.length > 0 ? expandMobileQuotes(quotesNow, typed) : typed;
+    if (!text) return;
     const dir = new Directory(Paths.cache, "drafts", String(Date.now()));
     dir.create({ intermediates: true, idempotent: true });
     const file = new File(dir, t("channel.tooLong.fileName"));
     file.write(text);
     addPending([{ uri: file.uri, name: file.name, type: "text/plain" }]);
+    if (quotesNow.length > 0) setTextQuotes([]);
   };
   const uploadOne = async (file: LocalFile): Promise<ArtifactRef> => {
     const saved: ArtifactDetail = await api.artifacts.upload(orgId, uploadPart(file), {
@@ -826,6 +852,14 @@ export function useChatSend({
     () => (canSendMedia ? { label: t("media.picker.send"), onPress: mediaFromField } : null),
     [canSendMedia, t, mediaFromField],
   );
+  const quotedLength = useMemo(
+    () => (textQuotes.length > 0 ? expandMobileQuotes(textQuotes, "").length : 0),
+    [textQuotes],
+  );
+  const measureLength = useMemo(
+    () => (quotedLength > 0 ? (typed: string) => expandedQuotesLength(quotedLength, typed) : undefined),
+    [quotedLength],
+  );
   const longFromField = useLatest(longAsFile);
   const removeFromStrip = useLatest(removePending);
   const cancelQuote = useCallback(() => setQuote(null), []);
@@ -885,6 +919,7 @@ export function useChatSend({
     composerMedia,
     helloAgent,
     longFromField,
+    measureLength,
     mentionCard,
     onRecording,
     onReply,

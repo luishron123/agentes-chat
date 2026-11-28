@@ -90,7 +90,9 @@ export function QuotePillsBar({
           <Pressable
             onPress={() => onRemove(q.id)}
             accessibilityRole="button"
-            accessibilityLabel={t("mobile.chat.removeQuote")}
+            accessibilityLabel={
+              q.preview ? `${t("mobile.chat.removeQuote")}: ${q.preview}` : t("mobile.chat.removeQuote")
+            }
             hitSlop={(TOUCH - X) / 2}
             style={({ pressed }) => pressed && styles.pressed}
           >

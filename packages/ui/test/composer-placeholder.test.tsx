@@ -127,6 +127,7 @@ test("inline quote pills size to field width, open @mentions right after a pill,
   expect(quotePreview(longMd).length).toBeLessThanOrEqual(161);
   expect(quotePreview(longMd).endsWith("…")).toBe(true);
   expect(quotePreview("> \\```ts\n> @dev")).toBe("```ts @dev");
+  expect(quotePreview("> First\n>\n> Second")).toBe("First Second");
 
   const desktop = sized(700);
   const ta = document.createElement("textarea");

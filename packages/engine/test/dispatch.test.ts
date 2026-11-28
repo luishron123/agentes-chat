@@ -17,6 +17,12 @@ describe("parseMentionHandles", () => {
     expect(parseMentionHandles("(@ops)")).toEqual(["ops"]);
     expect(parseMentionHandles("no mentions")).toEqual([]);
   });
+
+  test("ignores @handle on quoted lines (`> …`), including indented quotes, while keeping unquoted ones", () => {
+    expect(parseMentionHandles("> @dev please look")).toEqual([]);
+    expect(parseMentionHandles("  > @dev\n\t> @qa\n@ops check this")).toEqual(["ops"]);
+    expect(parseMentionHandles("@dev\n> @qa said hi\n@ops")).toEqual(["dev", "ops"]);
+  });
 });
 
 describe("dispatchMentions", () => {

@@ -38,7 +38,7 @@ export function quotePreview(markdown: string): string {
   const truncated = end < markdown.length;
   const raw = truncated ? markdown.slice(lineStart, end).replace(/[\uD800-\uDBFF]$/, "") : markdown.slice(lineStart);
   const text = raw
-    .replace(/^> /gm, "")
+    .replace(/^> ?/gm, "")
     .replace(/(^|\n)([ \t]*)\\(?=`{3,}|~{3,})/g, "$1$2")
     .replace(/\s+/g, " ")
     .trim();

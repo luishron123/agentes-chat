@@ -30,7 +30,6 @@ import { textOrMedia } from "@agenteschat/client/lib/media";
 import { messagePath } from "@agenteschat/client/lib/message-links";
 import { summaryParts } from "@agenteschat/client/lib/missions";
 import { sectionOfChannel } from "@agenteschat/client/lib/sidebar-view";
-import { listedText } from "@agenteschat/client/lib/voice";
 import { conversationWallpaperOf } from "@agenteschat/client/lib/wallpaper";
 import { chartBlocksOf } from "@agenteschat/ui/widgets/spec";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -56,6 +55,7 @@ import { useSheet } from "../shared/SheetHost";
 import { useWallpaperName } from "./ChatWallpaper";
 import { QUICK_REACTIONS, reactionName, reactionPills } from "./logic";
 import type { MenuSymbol } from "./MessageMenu";
+import { quotedTextOf } from "./quote-text";
 import { useRowDirectory, useRowMeId } from "./row-data";
 import { wallpaperHrefs } from "./wallpaper-logic";
 
@@ -74,6 +74,8 @@ export interface MessageActionsContext {
   onRemind: (m: Message) => void;
   /** "Responder": the next message answers this one, in the conversation (a quote). Absent where nothing can be written. */
   onReply?: ((m: Message) => void) | undefined;
+  /** "Citar trecho": opens the text-selection sheet to quote part of this message in the composer. */
+  onQuoteText?: ((m: Message) => void) | undefined;
 }
 
 /** One action of a message's menu: the sheet's row, with the system's symbol for the native menu. */
@@ -121,7 +123,7 @@ export function useMessageActions(context: MessageActionsContext, close: () => v
  * row (`MessageMenuFor`). A reaction reads the message's reactions as they are when it is picked.
  */
 export function messageActionsOf(context: MessageActionsContext, close: () => void, hands: MessageActionHands) {
-  const { message: m, canMission, inThread, thread, onMission, onRemind, onReply } = context;
+  const { message: m, canMission, inThread, thread, onMission, onRemind, onReply, onQuoteText } = context;
   const { t, orgId, meId, dir, toast, qc, toggle, pin, resolve } = hands;
   const pinned = Boolean(m.pinned);
   const togglePin = () => {
@@ -155,7 +157,8 @@ export function messageActionsOf(context: MessageActionsContext, close: () => vo
   const agentName = m.author.type === "agent" ? dir.nameOf(m.author) : "";
   const rootId = m.threadId ?? m.id;
   // Of a voice message only what was typed beside it: its words are the audio's.
-  const text = previewOf(listedText(m.body, m.meta));
+  const rawText = quotedTextOf(m.body, m.meta);
+  const text = previewOf(rawText);
   // An agent's charts can be pinned to a dashboard as widgets (ADR 0135).
   const charts = m.local || m.author.type !== "agent" ? [] : chartBlocksOf(m.body);
   const pinChart = () => {
@@ -185,6 +188,18 @@ export function messageActionsOf(context: MessageActionsContext, close: () => vo
               close();
               onReply(m);
             },
+          },
+        ]
+      : []),
+    ...(!m.local && onQuoteText && rawText
+      ? [
+          {
+            key: "quoteText",
+            icon: "quote" as const,
+            symbol: "text.quote" as const,
+            label: t("mobile.chat.quoteText"),
+            // The selection sheet stacks over this one (no close in between).
+            onPress: () => onQuoteText(m),
           },
         ]
       : []),

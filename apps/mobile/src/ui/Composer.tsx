@@ -1,4 +1,4 @@
-import { joinDrafts, tooLongText, tooLongToSend } from "@agenteschat/client/lib/message-length";
+import { joinDrafts, MAX_MESSAGE_LENGTH, tooLongText } from "@agenteschat/client/lib/message-length";
 import { applyFormat, FORMAT_KINDS, type FormatKind } from "@agenteschat/ui/format";
 import { Canvas, Group, Path, Skia, vec } from "@shopify/react-native-skia";
 import {
@@ -129,6 +129,11 @@ export interface ComposerProps {
   attachments?: ReactNode;
   /** Something waits above the field to go with the message (photos, files): send shows and sends with no words. */
   sendEmpty?: boolean;
+  /**
+   * Computes the character count of the final sent message from the typed input (used when pending quote pills
+   * prepend Markdown on send so the length guard and counter reflect the full message).
+   */
+  measureLength?: (text: string) => number;
   /**
    * The words are past the length limit (said above the field, the send held): this takes them as a text file
    * instead ("Enviar como arquivo"), and the field empties. Absent where no more files fit: the words say it.
@@ -319,6 +324,7 @@ export function Composer({
   banner,
   attachments,
   sendEmpty = false,
+  measureLength,
   onLongAsFile,
   onType,
   draftKey,
@@ -334,7 +340,8 @@ export function Composer({
   const emptyCap = Platform.OS === "ios" ? { maxHeight: oneLineIos(fontScale) } : null;
   const toast = useToast();
   const [text, setText] = useState(() => (draftKey ? (DRAFTS.get(draftKey) ?? "") : ""));
-  const tooLong = tooLongToSend(text);
+  const sentLength = measureLength ? measureLength(text) : text.trim().length;
+  const tooLong = sentLength > MAX_MESSAGE_LENGTH;
   // Every change of the words is the draft too; an empty field leaves none behind.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key is the conversation the field belongs to
   useEffect(() => {
@@ -572,7 +579,7 @@ export function Composer({
             maxFontSizeMultiplier={CHROME_MAX_SCALE}
             style={[systemText("footnote", weights.regular), { color: colors.danger }]}
           >
-            {tooLongText(t, i18n.language, text.trim().length)}
+            {tooLongText(t, i18n.language, sentLength)}
             {onLongAsFile ? "" : ` ${t("channel.tooLong.fix")}`}
           </RNText>
           {onLongAsFile ? (

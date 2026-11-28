@@ -261,6 +261,7 @@ function Chat({
     composerMedia,
     helloAgent,
     longFromField,
+    measureLength,
     mentionCard,
     onRecording,
     onReply,
@@ -269,6 +270,7 @@ function Chat({
     onSend,
     onType,
     openNewMission,
+    onQuoteText,
     openRemind,
     pending,
     plusFromField,
@@ -276,6 +278,7 @@ function Chat({
     replyAt,
     sendFromField,
     talkable,
+    textQuotes,
     voiceFromField,
     voiceOn,
     voiceTakeBack,
@@ -348,6 +351,7 @@ function Chat({
     personDm,
     leavePlace,
     onReply,
+    onQuoteText: onQuoteText,
     openNewMission,
     openRemind,
     follow,
@@ -428,8 +432,8 @@ function Chat({
   // What every message row is handed alike (`ChatMessage`), each keeping its identity across the screen's redraws.
   const onOfferDone = useCallback(() => setOfferAt(OFFER_DONE), []);
   const hands = useMemo<RowHands>(
-    () => ({ onReply, onMission, onRemind, onLongPress, onRetry, onQuote, onResend, onOfferDone }),
-    [onReply, onMission, onRemind, onLongPress, onRetry, onQuote, onResend, onOfferDone],
+    () => ({ onReply, onMission, onRemind, onLongPress, onRetry, onQuote, onQuoteText, onResend, onOfferDone }),
+    [onReply, onMission, onRemind, onLongPress, onRetry, onQuote, onQuoteText, onResend, onOfferDone],
   );
 
   // Pushes about this conversation stay quiet while it is on screen (no banner, no buzz), and so does the island.
@@ -927,6 +931,8 @@ function Chat({
                 orgId={orgId}
                 dmAgentId={dmAgentId}
                 quote={quote}
+                textQuotes={textQuotes}
+                measureLength={measureLength}
                 voiceOn={voiceOn}
                 afterVoice={afterVoice}
                 voiceFromField={voiceFromField}

@@ -17,7 +17,7 @@ import {
   schema,
   sql,
 } from "@agenteschat/db";
-import { mentionsEveryone } from "@agenteschat/i18n/everyone";
+import { mentionsEveryone, unquoted } from "@agenteschat/i18n/everyone";
 import { CHANNEL_REF } from "@agenteschat/ui/channel-refs";
 import { plainLine } from "@agenteschat/ui/markdown";
 import { type AgentActionView, actionsFor } from "./agent-actions";
@@ -405,10 +405,10 @@ function decisionOf(strategy: string | undefined, authorUserId: string | null): 
   return decidedBy ? { decidedBy } : {};
 }
 
-/** `@handle` tokens in a message, lower-cased and de-duplicated. Emails (`a@b.c`) are not mentions. */
+/** `@handle` tokens in a message, lower-cased and de-duplicated. Emails (`a@b.c`) and quoted lines (`> …`) are not mentions. */
 export function parseMentionHandles(body: string): string[] {
   const found = new Set<string>();
-  for (const match of body.matchAll(/(^|[^\w@.])@([a-zA-Z0-9][a-zA-Z0-9_-]{1,31})(?![\w@-])/g)) {
+  for (const match of unquoted(body).matchAll(/(^|[^\w@.])@([a-zA-Z0-9][a-zA-Z0-9_-]{1,31})(?![\w@-])/g)) {
     if (match[2]) found.add(match[2].toLowerCase());
   }
   return [...found];
@@ -422,7 +422,7 @@ const CODE_OR_LINK = /```[\s\S]*?(?:```|$)|`[^`\n]+`|\[[^\]]*\]\([^)\s]*\)|https
  * the names they read, and a mention is one word. Only the whole name, the longest one first, ignoring case. A name two
  * members share, or the full name of someone outside the conversation (`outsiders`), mentions nobody: it loses its @, or
  * `@Ana` of `@Ana Souza` would reach whoever holds that handle. A name that is also a member's handle already mentions
- * them, and code, links and package scopes (`@ana/kit`) stay as written.
+ * them, and code, links, quoted lines (`> …`) and package scopes (`@ana/kit`) stay as written.
  */
 export function mentionsByName(
   body: string,
@@ -444,7 +444,7 @@ export function mentionsByName(
     .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .join("|");
   const mention = new RegExp(
-    `${CODE_OR_LINK.source}|(^|[^\\p{L}\\p{N}_@./])@(${names})(?![\\p{L}\\p{N}_@/-]|\\.[\\p{L}\\p{N}])`,
+    `${CODE_OR_LINK.source}|(?:^|\\n)[ \\t]*>[^\\n]*|(^|[^\\p{L}\\p{N}_@./])@(${names})(?![\\p{L}\\p{N}_@/-]|\\.[\\p{L}\\p{N}])`,
     "giu",
   );
   return body.replace(mention, (whole, before: string | undefined, written: string | undefined) => {
@@ -459,7 +459,7 @@ export function mentionsByName(
 
 /** `mentionsByName` for a message going to `channelId`: its people and agents, an agent's message only. */
 async function withNamedMentions(tx: Executor, input: NewMessage, body: string) {
-  if (input.author.type !== "agent" || !/@\p{L}/u.test(body)) return body;
+  if (input.author.type !== "agent" || !/@\p{L}/u.test(unquoted(body))) return body;
   const { organizationMembers, users } = schema;
   // ponytail: reads every member's name for such a message; filter by the text in SQL if a workspace's size calls for it.
   const people = await tx
@@ -564,15 +564,16 @@ export async function unreachedPeople(
   db: Executor,
   input: { orgId: string; channelId: string; body: string },
 ): Promise<string[]> {
-  if (!input.body.includes("@")) return [];
-  const handles = parseMentionHandles(input.body);
+  const prose = unquoted(input.body);
+  if (!prose.includes("@")) return [];
+  const handles = parseMentionHandles(prose);
   const rows = rowsOf<{ handle: string }>(
     await db.execute(sql`select om.handle from ${schema.organizationMembers} om
       join ${schema.users} on ${schema.users.id} = om.user_id
       join ${channels} c on c.id = ${input.channelId}::uuid
       where om.org_id = ${input.orgId}::uuid and om.handle is not null and ${accountInUse}
         and (om.handle = any(${`{${handles.join(",")}}`}::text[])
-          or (strpos(${schema.users.name}, ' ') > 0 and strpos(lower(${input.body}::text), lower('@' || ${schema.users.name})) > 0))
+          or (strpos(${schema.users.name}, ' ') > 0 and strpos(lower(${prose}::text), lower('@' || ${schema.users.name})) > 0))
         and not exists (select 1 from ${channelMembers} cm where cm.channel_id = c.id and cm.user_id = om.user_id)
         and not (c.kind = 'channel' and ${maySql(sql`om.org_id`, sql`om.user_id`, "administrator")})
         and not (c.kind = 'task' and ${taskReaderSql(sql`c.id`, sql`om.user_id`)})

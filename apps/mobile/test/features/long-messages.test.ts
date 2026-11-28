@@ -94,9 +94,10 @@ describe("long messages on the phone", () => {
 
   test("the field holds a draft past the limit, says the sizes and offers it as a file", () => {
     const composer = src("ui/Composer.tsx");
-    expect(composer).toContain("const tooLong = tooLongToSend(text);");
+    expect(composer).toContain("const sentLength = measureLength ? measureLength(text) : text.trim().length;");
+    expect(composer).toContain("const tooLong = sentLength > MAX_MESSAGE_LENGTH;");
     expect(composer).toContain("if ((!value && !sendEmpty) || tooLong) return;");
-    expect(composer).toContain("{tooLongText(t, i18n.language, text.trim().length)}");
+    expect(composer).toContain("{tooLongText(t, i18n.language, sentLength)}");
     expect(composer).toContain('t("channel.tooLong.asFile")');
     expect(chatScreenSource()).toContain('new File(dir, t("channel.tooLong.fileName"))');
   });

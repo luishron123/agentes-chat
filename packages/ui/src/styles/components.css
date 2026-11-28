@@ -7824,13 +7824,26 @@ html:not([data-pointer]) .ac-composer__send:focus-visible {
 .ac-composer__text > textarea {
   position: relative;
 }
-/* Mirror backdrop behind the composer textarea when draft has `> ` quote lines: matches textarea typography/padding
-   1:1 so caret and selection stay native while quoted lines render as compact rounded pills with a quote icon. */
-.ac-composer__backdrop {
+/* When the quote mirror is mounted, it flows naturally to size the field (up to 240px) and the textarea overlays it
+   1:1 so resizing or wrapping never clips the mirror and both stay aligned pixel-for-pixel. */
+.ac-composer__text:has(> .ac-composer__backdrop) > textarea {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+}
+/* Mirror backdrop behind the composer textarea when draft has `> ` quote lines: flows naturally to size the field
+   while the textarea overlays it 1:1 so caret and selection stay native and quotes render as compact rounded pills. */
+.ac-composer__backdrop {
   pointer-events: none;
-  overflow: hidden;
+  min-width: 0;
+  min-height: var(--composer-row);
+  max-height: 240px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
   box-sizing: border-box;
   border: 0;
   margin: 0;
@@ -7843,6 +7856,9 @@ html:not([data-pointer]) .ac-composer__send:focus-visible {
   overflow-wrap: break-word;
   word-break: break-word;
   --quote-pill-bg: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.ac-composer__backdrop::-webkit-scrollbar {
+  display: none;
 }
 [data-theme="dark"] .ac-composer__backdrop {
   --quote-pill-bg: color-mix(in srgb, var(--ink) 11%, transparent);
@@ -7862,9 +7878,8 @@ html:not([data-pointer]) .ac-composer__send:focus-visible {
   background: var(--quote-pill-bg);
   border-radius: 6px;
   box-shadow:
-    0 0 0 2px var(--quote-pill-bg),
-    5px 0 0 2px var(--quote-pill-bg),
-    -5px 0 0 2px var(--quote-pill-bg);
+    5px 0 0 0 var(--quote-pill-bg),
+    -5px 0 0 0 var(--quote-pill-bg);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
@@ -7873,20 +7888,27 @@ html:not([data-pointer]) .ac-composer__send:focus-visible {
 }
 .ac-composer__quote-slot {
   position: relative;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+  color: transparent;
 }
 .ac-composer__quote-pill--inline {
   position: absolute;
-  inset-inline: 0 5px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
+  inset-inline-start: 0;
+  top: calc((var(--composer-line) - 20px) / 2);
+  display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding-inline: 4px;
+  width: max-content;
+  max-width: calc(100% - 5px);
+  box-sizing: border-box;
+  padding-inline: 5px;
   box-shadow: none;
   white-space: nowrap;
   height: 20px;
   font-size: 13px;
+  line-height: normal;
 }
 .ac-composer__quote-pill--inline > svg {
   flex: none;

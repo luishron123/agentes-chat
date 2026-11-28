@@ -7771,9 +7771,12 @@ html:not([data-pointer]) .composer-reply__close:focus-visible {
   font: inherit;
   font-size: 13px;
   font-weight: 500;
-  line-height: 1;
+  line-height: normal;
   color: var(--ink);
   cursor: pointer;
+}
+.selection-quote__btn > .ac-icon {
+  translate: 0 calc(-1 * var(--cap-mid));
 }
 .selection-quote__btn:hover {
   background: var(--plate);

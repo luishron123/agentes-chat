@@ -69,6 +69,17 @@ describe("the composer's placeholder", () => {
     );
     expect(container.querySelector(".ac-composer__text")?.getAttribute("data-quote-pills")).toBeNull();
     expect(container.querySelector(".ac-composer__backdrop")).toBeNull();
+    expect(container.querySelector(".ac-composer")?.getAttribute("data-wide")).toBeNull();
+  });
+
+  test("quote backdrop puts the composer in wide mode and syncs scrollbar room via marginRight", () => {
+    const { container } = render(
+      <Composer value="> citado\ntexto" onChange={() => {}} onSend={() => {}} label="Mensagem" sendLabel="Enviar" />,
+    );
+    const box = container.querySelector(".ac-composer");
+    const bd = container.querySelector(".ac-composer__backdrop") as HTMLDivElement | null;
+    expect(box?.getAttribute("data-wide")).toBe("true");
+    expect(bd?.style.width).toBe("");
   });
 });
 

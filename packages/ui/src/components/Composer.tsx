@@ -761,12 +761,14 @@ export function Composer({
     const ta = ref.current;
     const bd = backdrop.current;
     if (!ta || !bd) return;
-    if (ta.clientWidth > 0) bd.style.width = `${ta.clientWidth}px`;
+    if (ta.style.height) ta.style.height = "";
+    const scrollbar = Math.max(0, ta.offsetWidth - ta.clientWidth);
+    bd.style.marginRight = scrollbar > 0 ? `${scrollbar}px` : "";
     bd.scrollTop = ta.scrollTop;
     bd.scrollLeft = ta.scrollLeft;
   };
 
-  useAutoGrow(ref, value);
+  useAutoGrow(ref, value, !showQuoteBackdrop);
   const wide = useWideText(ref, value);
   // Once the text is in: the caret after an inserted mention, or a selection put back, then sync the quote mirror
   // after `useAutoGrow` and `setSelectionRange` have settled `height` and `scrollTop`.
@@ -791,7 +793,7 @@ export function Composer({
       selectAfter.current = null;
     }
     syncBackdrop();
-  }, [value, showQuoteBackdrop]);
+  }, [value, showQuoteBackdrop, wide]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: syncBackdrop reads refs on textarea resize
   useLayoutEffect(() => {
@@ -1335,7 +1337,7 @@ export function Composer({
         <div
           ref={box}
           className={cx("ac-composer", className)}
-          data-wide={wide || undefined}
+          data-wide={wide || showQuoteBackdrop || undefined}
           data-disabled={disabled || undefined}
           data-dragging={dragging || undefined}
           data-voice={recording ? rec.phase : undefined}

@@ -19,7 +19,7 @@ import {
 import { ScrollView as GestureScrollView } from "react-native-gesture-handler";
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { serverUrl } from "@/lib/server";
-import { Text, useTheme } from "@/ui";
+import { Text, useAppFont, useTheme } from "@/ui";
 import { router } from "@/ui/navigation";
 import { withAlpha } from "@/ui/palette";
 import { variantStyle } from "@/ui/Text";
@@ -68,9 +68,12 @@ export function Spans({
   ink?: string | undefined;
 }) {
   const c = useColors();
+  const appFont = useAppFont();
   // In a conversation, the size of code in its card (`chatCodeOf`), so inline and fenced code agree at every step.
   const sized = useRowLook().text;
   const codeSize = sized ? { fontSize: chatCodeOf(sized).fontSize } : undefined;
+  const boldStyle = appFont?.face("700", false) ?? styles.bold;
+  const italicStyle = appFont?.face("400", true) ?? styles.italic;
   return (
     <>
       {inline.map((s, i) => {
@@ -78,13 +81,13 @@ export function Spans({
         switch (s.kind) {
           case "bold":
             return (
-              <RNText key={key} style={styles.bold}>
+              <RNText key={key} style={boldStyle}>
                 {s.text}
               </RNText>
             );
           case "italic":
             return (
-              <RNText key={key} style={styles.italic}>
+              <RNText key={key} style={italicStyle}>
                 {s.text}
               </RNText>
             );
@@ -149,6 +152,7 @@ export function Spans({
  */
 function MentionText({ text, everyone, ink }: { text: string; everyone: boolean; ink: string | undefined }) {
   const c = useColors();
+  const appFont = useAppFont();
   const myHandle = useRowMyHandle();
   const { i18n } = useTranslation();
   const { agentById, memberByHandle } = useRowDirectory();
@@ -157,10 +161,11 @@ function MentionText({ text, everyone, ink }: { text: string; everyone: boolean;
   const all = everyone && isEveryoneWord(handle);
   const tint = mentionTint(handle, [...agentById.values()], scheme);
   if (!all && !tint && !memberByHandle.has(handle.toLowerCase())) return <RNText>{text}</RNText>;
+  const boldStyle = appFont?.face("600", false) ?? styles.bold;
   return (
     <RNText
       style={[
-        styles.bold,
+        boldStyle,
         ink
           ? { color: ink, backgroundColor: "rgba(0,0,0,0.16)" }
           : all || handle.toLowerCase() === myHandle
@@ -480,6 +485,8 @@ function SiteCell({
   style: StyleProp<TextStyle>;
 }) {
   const c = useColors();
+  const appFont = useAppFont();
+  const siteFace = appFont?.face("400", false);
   const open = () => {
     const own = ownLinkHref(site.href, serverUrl());
     if (own) router.push(own as never);
@@ -488,7 +495,7 @@ function SiteCell({
   return (
     <Pressable onPress={open} accessibilityRole="link" accessibilityHint={site.href} style={styles.site}>
       <SiteIcon host={site.host} />
-      <RNText numberOfLines={1} style={[style, styles.siteName, { color: c.ink2 }]}>
+      <RNText numberOfLines={1} style={[style, styles.siteName, { color: c.ink2 }, siteFace]}>
         {site.label}
       </RNText>
     </Pressable>

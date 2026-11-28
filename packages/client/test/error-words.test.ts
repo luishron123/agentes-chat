@@ -628,6 +628,10 @@ const PLAIN_LINE = new Set([
   "widget.already_updated",
   "widget.failed_why",
   "widget.not_this_run",
+  "font.limit_reached",
+  "font.not_found",
+  "font.not_yours",
+  "font.too_large",
   "wiki.no_free_slug",
 ]);
 

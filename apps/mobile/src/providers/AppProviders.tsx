@@ -16,6 +16,7 @@ import { outboxStoreFor } from "@/lib/outbox";
 import { startPerfReports } from "@/lib/perf";
 import { usePlace } from "@/lib/server";
 import { snapshotStoreFor } from "@/lib/snapshot";
+import { AppFontProvider } from "@/ui/app-font";
 import { hintTouches } from "@/ui/hints";
 import { ToastHost } from "@/ui/Toast";
 import { DuoProvider } from "@/ui/TwoPane";
@@ -142,7 +143,9 @@ function AppTextSize({ children }: { children: ReactNode }) {
   const org = useOrgMaybe()?.org;
   return (
     <AccentProvider accent={org?.accent}>
-      <TextScaleProvider size={textSizeOf(org?.chatPrefs)}>{children}</TextScaleProvider>
+      <TextScaleProvider size={textSizeOf(org?.chatPrefs)}>
+        <AppFontProvider font={org?.chatPrefs?.font}>{children}</AppFontProvider>
+      </TextScaleProvider>
     </AccentProvider>
   );
 }

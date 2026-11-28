@@ -1005,6 +1005,7 @@
       "activity": "ツール, エージェントがしたこと",
       "chatLook": "吹き出し, メッセージ, 会話",
       "wallpaper": "背景, 壁紙, 写真",
+      "appFont": "フォント, 書体, テキスト, arial, lexend, カスタム",
       "agentStyle": "技術的, シンプル, 口調",
       "sounds": "サウンド, 消音, マナー",
       "appearance": "テーマ, ダーク, ライト, モード",

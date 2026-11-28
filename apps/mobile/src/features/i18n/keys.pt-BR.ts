@@ -1133,6 +1133,7 @@ export const featureKeysPtBR = {
       activity: "ferramentas, o que os agentes fizeram",
       chatLook: "balões, mensagens, conversa",
       wallpaper: "fundo, papel de parede, foto",
+      appFont: "fonte, tipografia, letra, arial, lexend, própria",
       agentStyle: "técnico, simples, tom",
       sounds: "som, silencioso, barulho",
       appearance: "tema, escuro, claro, modo",

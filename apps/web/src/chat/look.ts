@@ -1,4 +1,17 @@
-import { type ChatPrefs, chatLookOf, facesShown, textSizeOf } from "@agenteschat/client/lib/chat-look";
+import type { UserFont } from "@agenteschat/client";
+import {
+  type AppFont,
+  appFontCssFamily,
+  appFontMetrics,
+  appFontOf,
+  type ChatPrefs,
+  chatLookOf,
+  DEFAULT_APP_FONT,
+  facesShown,
+  SYSTEM_APP_FONT,
+  textSizeOf,
+  userFontIdOf,
+} from "@agenteschat/client/lib/chat-look";
 import {
   hasWallpaper,
   NO_WALLPAPER,
@@ -7,6 +20,7 @@ import {
   wallpaperHueOf,
 } from "@agenteschat/client/lib/wallpaper";
 import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
+import { catalogFont } from "@agenteschat/live";
 import { type AgentColor, agentGradient, MessageLookContext, useDarkTheme } from "@agenteschat/ui";
 import { wallpaperStrength } from "@agenteschat/ui/sky/wallpaper";
 import { useContext, useLayoutEffect, useMemo } from "react";
@@ -74,4 +88,62 @@ export function usePageTextSize(prefs: ChatPrefs | undefined) {
       delete root.dataset.textSize;
     };
   }, [size]);
+}
+
+const loadedAppFonts = new Set<string>();
+
+function appFontLinkSpec(font: AppFont | undefined): { key: string; href: string } | null {
+  const chosen = font ?? DEFAULT_APP_FONT;
+  if (chosen === DEFAULT_APP_FONT || chosen === SYSTEM_APP_FONT) return null;
+  const userId = userFontIdOf(chosen);
+  if (userId) return { key: `user:${userId}`, href: `/api/app/me/fonts/${userId}.css` };
+  if (catalogFont(chosen)) return { key: chosen, href: `/api/fonts/${chosen}.css` };
+  return null;
+}
+
+/**
+ * Loads the `@font-face` stylesheet for an app font choice (`<link rel="stylesheet" data-app-font="...">`), once per
+ * font while its element remains in `<head>`. `"onest"` and `"system"` inject nothing.
+ */
+export function loadAppFontStylesheet(font: AppFont, _userFonts?: readonly UserFont[]): void {
+  if (typeof document === "undefined") return;
+  const spec = appFontLinkSpec(font);
+  if (!spec) return;
+  const existing = document.head.querySelector(`link[data-app-font="${spec.key}"]`);
+  if (loadedAppFonts.has(spec.key) && existing) return;
+  loadedAppFonts.add(spec.key);
+  if (existing) return;
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = spec.href;
+  link.dataset.appFont = spec.key;
+  document.head.appendChild(link);
+}
+
+/**
+ * Applies the person's app-wide font choice (`ChatPrefs.font`, ADR 0220 addendum) onto `<html>`: injects its
+ * stylesheet when needed and sets `--font-sans`, `--cap-mid` and `--cap-top` (removing them for the default Onest or
+ * on unmount).
+ */
+export function usePageAppFont(prefs: ChatPrefs | undefined, userFonts?: readonly UserFont[]) {
+  const font = appFontOf(prefs);
+  const { capMid, capTop } = appFontMetrics(font, userFonts);
+  useLayoutEffect(() => {
+    const style = document.documentElement.style;
+    if (font === DEFAULT_APP_FONT) {
+      style.removeProperty("--font-sans");
+      style.removeProperty("--cap-mid");
+      style.removeProperty("--cap-top");
+    } else {
+      loadAppFontStylesheet(font, userFonts);
+      style.setProperty("--font-sans", appFontCssFamily(font));
+      style.setProperty("--cap-mid", `${capMid}ex`);
+      style.setProperty("--cap-top", `${capTop}ex`);
+    }
+    return () => {
+      style.removeProperty("--font-sans");
+      style.removeProperty("--cap-mid");
+      style.removeProperty("--cap-top");
+    };
+  }, [font, capMid, capTop, userFonts]);
 }

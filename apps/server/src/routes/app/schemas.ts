@@ -17,6 +17,7 @@ import {
   WALLPAPER_PHOTO_PATH,
   WORKSPACE_MODES,
 } from "@agenteschat/engine";
+import { isAppFont } from "@agenteschat/live";
 import { CONTEXT_LIMITS, ENDPOINT_STYLES, MODEL_TIERS, PROVIDER_IDS } from "@agenteschat/providers";
 import { z } from "@hono/zod-openapi";
 
@@ -228,6 +229,26 @@ export const Wallpaper = z
       "`auto` is the conversation's own color: the agent's in a DM with it, the workspace's sky elsewhere. `none`: no background.",
   });
 
+export const FontAlignMetrics = z
+  .object({
+    ascent: z.number(),
+    descent: z.number(),
+    capHeight: z.number(),
+    xHeight: z.number(),
+    capMid: z.number(),
+    capTop: z.number(),
+  })
+  .openapi("FontAlignMetrics", {
+    description: "Vertical alignment metrics (fractions of 1em) and `--cap-mid`/`--cap-top` offsets in `ex`.",
+  });
+
+export const AppFont = z
+  .string()
+  .refine(isAppFont, { message: "Must be a catalog font id, 'system', or 'user:<uuid>'" })
+  .openapi("AppFont", {
+    description: "A catalog font id (`onest`, `lexend`, …), `system`, or a person's own font (`user:<uuid>`).",
+  });
+
 export const ChatPrefs = z
   .object({
     channelStyle: z.enum(CHAT_STYLES).optional(),
@@ -239,6 +260,10 @@ export const ChatPrefs = z
       .enum(CHAT_TEXT_SIZES)
       .optional()
       .openapi({ description: "Tamanho do texto of the messages, smallest first; absent: `md`." }),
+    font: AppFont.optional().openapi({
+      description:
+        "App-wide font choice (ADR 0220 addendum): a catalog id, `system` (Arial/Helvetica/Arimo/sans-serif), or `user:<uuid>` (one of yours); absent: Onest.",
+    }),
     fullMessages: z.boolean().optional().openapi({
       description: "Show messages in full without See more; absent: long messages are folded.",
     }),

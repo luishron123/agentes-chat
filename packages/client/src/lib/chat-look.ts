@@ -1,4 +1,36 @@
+import {
+  type AppFont,
+  capOffsets,
+  catalogFont,
+  DEFAULT_APP_FONT,
+  FONT_FALLBACK,
+  type FontAlignMetrics,
+  isAppFont,
+  MAX_USER_FONTS,
+  SYSTEM_APP_FONT,
+  SYSTEM_FONT_METRICS,
+  SYSTEM_FONT_STACK,
+  userFontFamily,
+  userFontIdOf,
+  userFontRef,
+} from "@agenteschat/live";
 import type { Message, ThreadInfo } from "../api/types";
+
+export {
+  type AppFont,
+  capOffsets,
+  DEFAULT_APP_FONT,
+  type FontAlignMetrics,
+  isAppFont,
+  MAX_USER_FONTS,
+  SYSTEM_APP_FONT,
+  SYSTEM_FONT_METRICS,
+  SYSTEM_FONT_STACK,
+  userFontFamily,
+  userFontIdOf,
+  userFontRef,
+};
+
 import { landedAfter } from "./timeline";
 import type { Wallpaper } from "./wallpaper";
 
@@ -30,6 +62,8 @@ export interface ChatPrefs {
   dmTone?: ChatTone;
   openAt?: ChatOpenAt;
   textSize?: ChatTextSize;
+  /** App-wide font choice (ADR 0220 addendum): a catalog id, `"system"`, or `user:<uuid>`; absent: Onest. */
+  font?: AppFont;
   /** Show every message in full, without folding it behind See more. */
   fullMessages?: boolean;
   /** "Always send": a report an agent offers about the app goes with its reply, without asking me. */
@@ -53,6 +87,35 @@ export const DEFAULT_TEXT_SIZE: ChatTextSize = "md";
 export const DEFAULT_OPEN_AT: ChatOpenAt = "read";
 
 export const textSizeOf = (prefs: ChatPrefs | undefined): ChatTextSize => prefs?.textSize ?? DEFAULT_TEXT_SIZE;
+export const appFontOf = (prefs: ChatPrefs | undefined): AppFont => prefs?.font ?? DEFAULT_APP_FONT;
+
+/** CSS `font-family` value for an app font preference (catalog id, `"system"`, or `user:<uuid>`). */
+export function appFontCssFamily(font: AppFont | undefined): string {
+  const chosen = font ?? DEFAULT_APP_FONT;
+  if (chosen === SYSTEM_APP_FONT) return SYSTEM_FONT_STACK;
+  const userId = userFontIdOf(chosen);
+  if (userId) return `"${userFontFamily(userId)}", system-ui, sans-serif`;
+  const entry = catalogFont(chosen);
+  if (!entry || entry.id === DEFAULT_APP_FONT) return 'Onest, "Segoe UI", system-ui, sans-serif';
+  return `"${entry.family}", ${FONT_FALLBACK[entry.category]}`;
+}
+
+/** Alignment metrics (`ascent`, `descent`, `capHeight`, `xHeight`, `capMid`, `capTop`) for an app font preference. */
+export function appFontMetrics(
+  font: AppFont | undefined,
+  userFonts?: readonly { id: string; metrics: FontAlignMetrics }[],
+): FontAlignMetrics {
+  const chosen = font ?? DEFAULT_APP_FONT;
+  if (chosen === SYSTEM_APP_FONT) return SYSTEM_FONT_METRICS;
+  const userId = userFontIdOf(chosen);
+  if (userId) {
+    const hit = userFonts?.find((f) => f.id.toLowerCase() === userId);
+    if (hit) return hit.metrics;
+  }
+  const entry = catalogFont(chosen) ?? catalogFont(DEFAULT_APP_FONT);
+  if (entry) return entry.metrics;
+  return SYSTEM_FONT_METRICS;
+}
 export const openAtOf = (prefs: ChatPrefs | undefined): ChatOpenAt => prefs?.openAt ?? DEFAULT_OPEN_AT;
 
 /**

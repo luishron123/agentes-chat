@@ -14,7 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Text as RNText, StyleSheet, View } from "react-native";
-import { Button, Icon, Text, useToast } from "@/ui";
+import { Button, Icon, Text, useAppFont, useToast } from "@/ui";
 import { router } from "@/ui/navigation";
 import { chatHref } from "../links/logic";
 import { useColors, useOrgId } from "../shared/hooks";
@@ -31,6 +31,7 @@ const NO_CHANNELS: Channel[] = [];
 export function ChannelRefText({ name, text, refs }: { name: string; text: string; refs?: Record<string, string> }) {
   const { t } = useTranslation();
   const c = useColors();
+  const bold = useAppFont()?.face("700", false);
   const toast = useToast();
   const orgId = useOrgId();
   const api = useApi();
@@ -62,7 +63,7 @@ export function ChannelRefText({ name, text, refs }: { name: string; text: strin
         accessibilityLabel={t("mobile.channelRef.archivedA11y", { name: shown })}
         onPress={() => toast({ title: t("mobile.channelRef.archived", { name: shown }), icon: "archive" })}
         {...card}
-        style={[styles.ref, styles.archived, { color: c.muted }]}
+        style={[styles.ref, bold, styles.archived, { color: c.muted }]}
       >
         #{shown}
       </RNText>
@@ -74,7 +75,7 @@ export function ChannelRefText({ name, text, refs }: { name: string; text: strin
       accessibilityLabel={t("mobile.channelRef.a11y", { name: shown })}
       onPress={() => router.push(chatHref(id))}
       {...card}
-      style={[styles.ref, { color: c.ink }]}
+      style={[styles.ref, bold, { color: c.ink }]}
     >
       #{shown}
     </RNText>

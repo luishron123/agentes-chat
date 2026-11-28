@@ -2,7 +2,7 @@ import { useIdRef } from "@agenteschat/client";
 import type { ReactElement } from "react";
 import { Text as RNText, StyleSheet } from "react-native";
 import { useOrg } from "@/providers/org";
-import { Icon } from "@/ui";
+import { Icon, useAppFont } from "@/ui";
 import { router } from "@/ui/navigation";
 import { useColors } from "../shared/hooks";
 import { FilePillText } from "./FileRefText";
@@ -16,12 +16,13 @@ import { MessageRefText } from "./MessageRefText";
  */
 export function IdRefText({ id, shown }: { id: string; shown: ReactElement }) {
   const c = useColors();
+  const bold = useAppFont()?.face("600", false);
   const { orgId } = useOrg();
   const query = useIdRef(orgId, id);
   const ref = query.data;
   if (query.isPending) {
     return (
-      <RNText style={[styles.ref, { backgroundColor: c.sunken }]}>
+      <RNText style={[styles.ref, bold, { backgroundColor: c.sunken }]}>
         <Icon name="more" size={14} color={c.muted} />
       </RNText>
     );
@@ -40,7 +41,7 @@ export function IdRefText({ id, shown }: { id: string; shown: ReactElement }) {
     <RNText
       accessibilityRole="link"
       onPress={() => router.push(`/issues/${ref.number}`)}
-      style={[styles.ref, { backgroundColor: c.sunken, color: c.ink }]}
+      style={[styles.ref, bold, { backgroundColor: c.sunken, color: c.ink }]}
     >
       <Icon name="issue" size={14} color={c.ink} /> {`#${ref.number} ${ref.title}`}
     </RNText>

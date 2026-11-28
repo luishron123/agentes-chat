@@ -377,6 +377,9 @@ import type {
   UnreadTask,
   UsageQueue,
   UsageReport,
+  UserFont,
+  UserFontList,
+  UserFontStatic,
   WaitingList,
   WebhookProvider,
   WebhookSetup,
@@ -611,6 +614,14 @@ export interface ApiClient {
      * gone): a browser closes the notifications it still shows for them (clear on read, ADR 0071).
      */
     stale(ids: string[]): Promise<string[]>;
+  };
+  /** A person's own custom app fonts (ADR 0220 addendum). */
+  userFonts: {
+    list(): Promise<UserFontList>;
+    upload(file: File | Blob, fileName?: string): Promise<UserFont>;
+    addFromDrive(orgId: string, artifactId: string): Promise<UserFont>;
+    remove(fontId: string): Promise<void>;
+    staticInfo(fontId: string): Promise<UserFontStatic>;
   };
   orgs: {
     /**

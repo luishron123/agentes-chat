@@ -158,6 +158,15 @@ function mine(reach: SettingsReach): SettingEntry[] {
       href: "/me/chat-wallpaper",
       words: `${WORDS}.wallpaper`,
     },
+    org?.chatPrefs !== undefined && {
+      id: "appFont",
+      scope: "me",
+      icon: "textTool",
+      label: "settings.account.chat.font.title",
+      path: [ME, PREFERENCES, "settings.account.chat.title"],
+      href: "/me/app-font",
+      words: `${WORDS}.appFont`,
+    },
     org?.agentStyle !== undefined && {
       id: "agentStyle",
       scope: "me",

@@ -411,6 +411,7 @@ export * from "./usage";
 export * from "./usage-pause";
 export * from "./usage-queue";
 export * from "./usage-tools";
+export * from "./user-fonts";
 export * from "./vault";
 export * from "./vault/tools";
 export * from "./voice";

@@ -2556,6 +2556,13 @@
       "when": 1795819522705,
       "tag": "0369_egress_only",
       "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1795876492599,
+      "tag": "0370_user_fonts",
+      "breakpoints": true
     }
   ]
 }

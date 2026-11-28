@@ -389,22 +389,103 @@
   }
 }
 
-/* "Ask Atlas" over a selection: a small glass bar above its first line. */
+/* A passage with a pending batch comment: warm highlight until the review is sent. */
+.lf-doc__commented {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-bottom: 2px solid color-mix(in srgb, var(--accent) 48%, transparent);
+  border-radius: 2px;
+}
+
+/* "Comment · Quote" over a selection: a small glass bar above its first line. */
 .lf-doc__ask {
   position: absolute;
   z-index: var(--z-lifted);
   display: flex;
+  align-items: center;
+  gap: 2px;
   padding: 2px;
   border-radius: var(--radius-md);
   transform: translateY(calc(-100% - var(--space-2)));
 }
 .ac-btn.lf-doc__ask-btn {
   gap: 6px;
-  padding: 0 10px 0 6px;
+  padding: 0 8px;
   font-weight: 600;
+  line-height: normal;
 }
-.lf-doc__ask-btn .ac-avatar {
+.lf-doc__ask-btn > .ac-icon {
+  translate: 0 calc(-1 * var(--cap-mid));
+}
+.lf-doc__ask-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--line);
   flex: none;
+}
+.lf-doc__ask-kbd {
+  font-size: 11px;
+}
+
+/* Inline popover for adding a comment next to the selected passage. */
+.lf-doc__comment-box {
+  position: absolute;
+  z-index: var(--z-lifted);
+  width: min(320px, calc(100% - var(--space-6)));
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  transform: translateY(var(--space-2));
+}
+.lf-doc__comment-excerpt {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lf-doc__comment-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 68px;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+}
+.lf-doc__comment-input:focus {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: -1px;
+}
+.lf-doc__comment-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.lf-doc__comment-count {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.lf-doc__comment-count[data-error] {
+  color: var(--danger);
+}
+.lf-doc__comment-acts {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
 }
 
 /* ── Narrow ─────────────────────────────────────────────────────────────────────────────────────────────────────── */

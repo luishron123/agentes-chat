@@ -2,6 +2,9 @@ import {
   type ArtifactDetail,
   isLiveFileKind,
   type LiveRoom,
+  type LiveSelection,
+  MAX_LIVE_REF_COMMENT,
+  MAX_LIVE_REFS,
   nextFrame,
   useArtifact,
   useLiveDocVersion,
@@ -63,7 +66,8 @@ import { LiveBar, LiveUnavailable } from "../shared/LiveBar";
 import { usePeerLook } from "../shared/peers";
 import { type LiveDoc, useLiveDoc } from "../shared/useLiveDoc";
 import { useFilePictures } from "../slides/pictures";
-import { useAskAgent, useRevealHere, useTalkFocus } from "../talk/hooks";
+import { useAskAgent, useOpenFileTalk, useRevealHere, useTalkFocus } from "../talk/hooks";
+import { addTalkComment, useTalkComments } from "../talk/store";
 import { FileTalkLine } from "../talk/TalkLine";
 import {
   askSelection,
@@ -430,10 +434,58 @@ function LiveDocument({
     setEditing(null);
     asking.ask(askSelection(block, chosen));
   };
+  const openTalk = useOpenFileTalk(detail);
+  const pendingComments = useTalkComments(fileId);
+  const commentedBlockIds = useMemo(
+    () => new Set(pendingComments.map((item) => item.selection.block).filter((id): id is string => Boolean(id))),
+    [pendingComments],
+  );
+  const [commenting, setCommenting] = useState<{ selection: LiveSelection; text: string } | null>(null);
+  const startComment = (selection: LiveSelection | null) => {
+    if (!selection) return;
+    if (pendingComments.length >= MAX_LIVE_REFS) {
+      toast({ title: t("live.doc.comments.limitReached", { max: MAX_LIVE_REFS }), icon: "x" });
+      return;
+    }
+    setEditing(null);
+    setCommenting({ selection, text: "" });
+  };
+  const commentHere = () => {
+    const now = latest.current;
+    const element = elementNow();
+    const block = now ? readBlock(doc, now.id) : null;
+    if (!now || !element || !block) return;
+    const { start, end } = caret.current;
+    const chosen = end > start ? plainOf(element).slice(start, end) : undefined;
+    startComment(askSelection(block, chosen));
+  };
+  const endComment = (save: boolean) => {
+    const draft = commenting;
+    if (!save || !draft) {
+      setCommenting(null);
+      return;
+    }
+    const trimmed = draft.text.trim();
+    if (!trimmed) return;
+    if (trimmed.length > MAX_LIVE_REF_COMMENT) {
+      toast({ title: t("live.doc.comments.tooLong", { max: MAX_LIVE_REF_COMMENT }), icon: "x" });
+      return;
+    }
+    if (!addTalkComment(fileId, { kind: "document", title, selection: draft.selection, comment: trimmed })) {
+      toast({ title: t("live.doc.comments.limitReached", { max: MAX_LIVE_REFS }), icon: "x" });
+      return;
+    }
+    setCommenting(null);
+  };
 
   // ── A block's menu ─────────────────────────────────────────────────────────────────────────────────────────────
   const hold = (block: DocBlock) => {
     const actions: { label: string; icon: IconName; destructive?: boolean; onPress: () => void }[] = [];
+    actions.push({
+      label: t("live.doc.comments.action"),
+      icon: "chat",
+      onPress: () => startComment(askSelection(block)),
+    });
     const label = asking.label;
     if (label) actions.push({ label, icon: "sparkle", onPress: () => asking.ask(askSelection(block)) });
     if (!readOnly && editable(block))
@@ -536,7 +588,12 @@ function LiveDocument({
                 onLayout={(e) => {
                   if (block.id) tops.current.set(block.id, e.nativeEvent.layout.y);
                 }}
-                style={[styles.block, lit === block.id && { backgroundColor: c.plate }]}
+                style={[
+                  styles.block,
+                  (lit === block.id || (block.id ? commentedBlockIds.has(block.id) : false)) && {
+                    backgroundColor: c.plate,
+                  },
+                ]}
               >
                 <BlockFlags peers={block.id ? others.get(block.id) : undefined} />
                 {isEditing && editing && editedElement ? (
@@ -593,7 +650,15 @@ function LiveDocument({
             </PressScale>
           )}
         </ScrollView>
-        {link ? (
+        {commenting ? (
+          <CommentBar
+            excerpt={commenting.selection.text ?? commenting.selection.label}
+            value={commenting.text}
+            onChange={(text) => setCommenting((now) => (now ? { ...now, text } : null))}
+            onAdd={() => endComment(true)}
+            onCancel={() => endComment(false)}
+          />
+        ) : link ? (
           <LinkBar
             url={link.url}
             onUrl={(url) => setLink((now) => (now ? { ...now, url } : now))}
@@ -613,11 +678,28 @@ function LiveDocument({
             onNumbers={() => change((b) => toggledList(b, "ordered"))}
             onQuote={() => change(toggledQuote)}
             onLink={startLink}
+            onComment={commentHere}
             onAsk={askHere}
           />
         ) : null}
       </KeyboardAvoidingView>
-      {editing ? null : <FileTalkLine file={detail} />}
+      {!editing && !commenting && pendingComments.length > 0 ? (
+        <View style={[styles.pendingBar, { backgroundColor: c.sunken, borderTopColor: c.line2 }]}>
+          <PressScale
+            haptic={false}
+            onPress={() => openTalk({ selection: null })}
+            accessibilityRole="button"
+            style={styles.pendingPill}
+          >
+            <Icon name="chat" size={15} color={c.muted} />
+            <Text variant="footnote" tone="ink2" style={styles.bold}>
+              {t("live.doc.comments.count", { count: pendingComments.length })}
+            </Text>
+            <Icon name="right" size={14} color={c.muted} />
+          </PressScale>
+        </View>
+      ) : null}
+      {editing || commenting ? null : <FileTalkLine file={detail} />}
     </>
   );
 }
@@ -945,6 +1027,7 @@ function FormatBar({
   onNumbers,
   onQuote,
   onLink,
+  onComment,
   onAsk,
 }: {
   agent: string | null;
@@ -959,6 +1042,7 @@ function FormatBar({
   onNumbers: () => void;
   onQuote: () => void;
   onLink: () => void;
+  onComment: () => void;
   onAsk: () => void;
 }) {
   const { t } = useTranslation();
@@ -975,6 +1059,7 @@ function FormatBar({
       <FormatButton icon="numberedList" label={t("mobile.live.doc.numbers")} onPress={onNumbers} />
       <FormatButton icon="quote" label={t("mobile.live.doc.quote")} onPress={onQuote} />
       <FormatButton icon="link" label={t("mobile.live.doc.link")} onPress={onLink} />
+      <FormatButton icon="chat" label={t("live.doc.comments.action")} onPress={onComment} />
       {agent && askLabel ? (
         <PressScale
           haptic={false}
@@ -1097,7 +1182,109 @@ function DocumentBones() {
 /** A list's indent per level, and its marker's column. */
 const LIST_INDENT = 20;
 
+/** Short comment field over the keyboard for one selected passage (ADR 0199 addendum). */
+function CommentBar({
+  excerpt,
+  value,
+  onChange,
+  onAdd,
+  onCancel,
+}: {
+  excerpt: string;
+  value: string;
+  onChange: (next: string) => void;
+  onAdd: () => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const { colors: c } = useTheme();
+  const field = useSystemText("body");
+  const trimmed = value.trim();
+  const tooLong = trimmed.length > MAX_LIVE_REF_COMMENT;
+  const blocked = trimmed.length === 0 || tooLong;
+  return (
+    <View style={[styles.commentBar, { backgroundColor: c.grouped, borderTopColor: c.line2 }]}>
+      <Text variant="caption" tone="muted" numberOfLines={1}>
+        “{excerpt}”
+      </Text>
+      <TextInput
+        autoFocus
+        multiline
+        value={value}
+        onChangeText={onChange}
+        placeholder={t("live.doc.comments.placeholder")}
+        placeholderTextColor={c.faint}
+        accessibilityLabel={t("live.doc.comments.placeholder")}
+        style={[
+          field,
+          styles.commentInput,
+          { backgroundColor: c.raised, color: c.ink, borderColor: tooLong ? c.danger : c.line },
+        ]}
+      />
+      <View style={styles.commentFoot}>
+        <Text variant="caption" tone={tooLong ? "danger" : "faint"} style={styles.commentCount}>
+          {tooLong
+            ? t("live.doc.comments.tooLong", { max: MAX_LIVE_REF_COMMENT })
+            : `${trimmed.length} / ${MAX_LIVE_REF_COMMENT}`}
+        </Text>
+        <View style={styles.commentActs}>
+          <PressScale onPress={onCancel} accessibilityRole="button" style={styles.commentBtn}>
+            <Text variant="footnote" tone="muted">
+              {t("common.cancel")}
+            </Text>
+          </PressScale>
+          <PressScale
+            onPress={blocked ? undefined : onAdd}
+            disabled={blocked}
+            accessibilityRole="button"
+            style={[styles.commentAdd, { backgroundColor: blocked ? c.plate : c.ink }]}
+          >
+            <Text variant="footnote" style={{ color: blocked ? c.muted : c.bg, fontWeight: "600" }}>
+              {t("live.doc.comments.add")}
+            </Text>
+          </PressScale>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  pendingBar: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  pendingPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  commentBar: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  commentInput: {
+    minHeight: 64,
+    maxHeight: 140,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    textAlignVertical: "top",
+  },
+  commentFoot: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  commentCount: { fontVariant: ["tabular-nums"], flexShrink: 1 },
+  commentActs: { flexDirection: "row", alignItems: "center", gap: 8 },
+  commentBtn: { paddingHorizontal: 10, paddingVertical: 6 },
+  commentAdd: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   fill: { flex: 1 },
   page: { paddingHorizontal: SCREEN_X + 4, paddingTop: 12, paddingBottom: 32 },
   title: { marginBottom: 6 },

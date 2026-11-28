@@ -251,6 +251,13 @@ function Chat({
     markTouched,
   } = follow;
   const { freeze, leavePlace, placeNow, stickers } = useKeepPlace({ sheet, follow });
+  const { codeId, info, personDm, rootFile, rootTask, subtitle, title } = useChatTitle({
+    threadId,
+    orgId,
+    t,
+    dir,
+    data,
+  });
   const {
     afterVoice,
     canAttach,
@@ -271,6 +278,7 @@ function Chat({
     openNewMission,
     openRemind,
     pending,
+    pendingComments,
     plusFromField,
     quote,
     replyAt,
@@ -283,6 +291,7 @@ function Chat({
   } = useChatSend({
     channelId,
     threadId,
+    fileId: rootFile?.artifactId ?? null,
     orgId,
     meId,
     api,
@@ -302,13 +311,6 @@ function Chat({
     () => (group && channel ? <GroupCover name={channel.name} group={group} /> : null),
     [group, channel],
   );
-  const { codeId, info, personDm, rootFile, rootTask, subtitle, title } = useChatTitle({
-    threadId,
-    orgId,
-    t,
-    dir,
-    data,
-  });
   const {
     canMission,
     canReply,
@@ -920,6 +922,7 @@ function Chat({
                 composerBanner={composerBanner}
                 composerAttachments={composerAttachments}
                 pending={pending}
+                pendingComments={pendingComments}
                 canAttach={canAttach}
                 longFromField={longFromField}
                 mentionCard={mentionCard}

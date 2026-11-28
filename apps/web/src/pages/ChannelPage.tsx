@@ -35,8 +35,10 @@ import {
   isScreenTool,
   keys,
   type LiveRun,
+  liveRefsOf,
   MESSAGES_PAGE,
   messageLiveRef,
+  messageLiveRefs,
   OPEN_THREAD,
   PAGE_AHEAD_SCREENS,
   runsInChannel,
@@ -347,7 +349,7 @@ import { CodePanel, lastCodeCall } from "@/components/LiveCode";
 import { ErrorState, LoadingConversation } from "@/components/Loading";
 import { ResolveButton, ResolvedLine } from "@/components/live/media/ResolveBits";
 import { ChatCommentsLine } from "@/components/live/media/ViewerBits";
-import { LiveQuoteBar, LiveRefLine } from "@/components/live/TalkBits";
+import { LiveCommentsBar, LiveQuoteBar, LiveRefLine, LiveRefsList } from "@/components/live/TalkBits";
 import { useFileTalk } from "@/components/live/talk";
 import { AwayPill, WaitingCard } from "@/components/MachineOutages";
 import { useMediaTabs } from "@/components/MediaPicker";
@@ -1218,18 +1220,27 @@ function ChannelView({
       box.setSelectionRange(box.value.length, box.value.length);
     });
   }, [prefill?.key]);
-  // "Sobre C2:D6 em Custos" over the composer, as "Respondendo a" shows; × drops it.
-  const aboutBar = fileHere?.about ? (
-    <LiveQuoteBar
-      kind={fileHere.kind}
-      selection={fileHere.about}
-      thumb={fileHere.aboutThumb}
-      onDrop={() => {
-        fileHere.dropAbout();
-        composer.current?.focus();
-      }}
-    />
-  ) : null;
+  const pendingComments = fileHere?.comments ?? [];
+  // Pending batch comments ("N comentários") take precedence over the single selection quote (mutually exclusive on send).
+  const aboutBar =
+    fileHere && pendingComments.length > 0 ? (
+      <LiveCommentsBar
+        comments={pendingComments}
+        onReveal={fileHere.reveal}
+        onUpdate={fileHere.updateComment}
+        onRemove={fileHere.removeComment}
+      />
+    ) : fileHere?.about ? (
+      <LiveQuoteBar
+        kind={fileHere.kind}
+        selection={fileHere.about}
+        thumb={fileHere.aboutThumb}
+        onDrop={() => {
+          fileHere.dropAbout();
+          composer.current?.focus();
+        }}
+      />
+    ) : null;
   const emojiPicker = useEmojiLabels();
   const emojiLabels = useMemo(() => ({ ...emojiPicker, button: t("channel.emoji") }), [emojiPicker, t]);
   const formatLabels: ComposerFormatLabels = useMemo(
@@ -1279,12 +1290,32 @@ function ChannelView({
   const toast = useToast();
   const planToast = usePlanToast();
   const qc = useQueryClient();
+  const latestFileHere = useRef(fileHere);
+  latestFileHere.current = fileHere;
+  // Tracks clientIds whose batch comments were restored after a failed send, so editUnsent won't duplicate them
+  // and a manual retry drops the matching comments from the pending bar before re-sending.
+  const restoredLiveClients = useRef(new Set<string>());
+  const fileLiveCommentItems = (local: MessageType, artifactId: string) =>
+    liveRefsOf(local.meta)
+      .filter(
+        (r): r is typeof r & { selection: NonNullable<typeof r.selection>; comment: string } =>
+          r.artifactId === artifactId && Boolean(r.selection && r.comment),
+      )
+      .map((r) => ({ selection: r.selection, comment: r.comment }));
+
   const post = usePostMessage(org.id, channel.id, {
     me: { id: me.user.id },
     mentioned,
     // Optimistic "pensando…" only for an explicit @mention or an agent DM. Anything else is the
     // router's call: wait for `message.routed` / `agent.thinking` from the server.
     onOptimistic: (local) => {
+      if (local.clientId && restoredLiveClients.current.delete(local.clientId)) {
+        const file = latestFileHere.current;
+        if (file?.dropMatchingComments) {
+          const items = fileLiveCommentItems(local, file.artifactId);
+          if (items.length > 0) file.dropMatchingComments(items);
+        }
+      }
       const agents = local.mentionedAgentIds.length
         ? local.mentionedAgentIds
         : chrome?.dmAgentId && !chrome.locked
@@ -1308,11 +1339,27 @@ function ChannelView({
       else if (agents.length === 0 && !chrome?.dmAgentId && channelAgents.length > 0 && !isMediaAlone(local))
         live.apply({ type: "message.routing", channelId: channel.id, messageId: local.id, step: "plan" });
     },
-    onSent: (message, local) => live.retarget(local.id, message.id),
+    onSent: (message, local) => {
+      if (local.clientId) restoredLiveClients.current.delete(local.clientId);
+      live.retarget(local.id, message.id);
+    },
     // A thread archived meanwhile (`thread.archived`), GIFs or stickers turned off or a GIF gone (`message.media_*`):
     // say so in the person's language. Without a connection (or with the server restarting) it waits instead, "sai
     // quando a conexão voltar" (`useSendWaiting`).
-    onFailed: (error) => {
+    onFailed: (error, { clientId, waits }) => {
+      if (!waits) {
+        const file = latestFileHere.current;
+        const local = qc
+          .getQueryData<MessageType[]>(keys.messages(org.id, channel.id))
+          ?.find((m) => m.local && m.clientId === clientId);
+        if (file?.restoreComments && local) {
+          const items = fileLiveCommentItems(local, file.artifactId);
+          if (items.length > 0) {
+            file.restoreComments(items);
+            restoredLiveClients.current.add(clientId);
+          }
+        }
+      }
       const code = errorCode(error);
       if (code?.startsWith("thread.") || code?.startsWith("message.media_") || code === "message.reply_not_found")
         toast.show(errorText(t, error), "error");
@@ -2364,13 +2411,14 @@ function ChannelView({
   // A key pasted in the message: nothing goes out until the person chooses (`KeyGuardDialog`).
   const [keyAsk, setKeyAsk] = useState<{ text: string; found: FoundKey; interrupt?: boolean } | null>(null);
   const onSend = (text: string, opts?: { interrupt?: boolean; keyChecked?: boolean }) => {
-    if (uploading || (!text && attached.length === 0)) return;
+    const batch = fileHere?.comments ?? [];
+    if (uploading || (!text && attached.length === 0 && batch.length === 0)) return;
     const found = opts?.keyChecked ? null : looksLikeApiKey(text);
     if (found) {
       setKeyAsk({ text, found, interrupt: opts?.interrupt });
       return;
     }
-    if (attached.length === 0 && parseMissionCommand(text)) {
+    if (attached.length === 0 && batch.length === 0 && parseMissionCommand(text)) {
       void runCommand(text);
       return;
     }
@@ -2391,6 +2439,29 @@ function ChannelView({
     setDraft("");
     const meta = localMeta(quote, quote ? dir.authorName(quote.author, quote.meta) : "", attached);
     setQuote(null);
+    sendWithFileTalk(text, meta, opts);
+    dropFiles(() => false);
+  };
+  // Attaches either pending batch comments (`meta.liveRefs`) or single selection (`meta.liveRef`) to a message.
+  const sendWithFileTalk = (body: string, baseMeta: Record<string, unknown>, opts?: { interrupt?: boolean }) => {
+    const batch = fileHere?.comments ?? [];
+    if (fileHere && batch.length > 0) {
+      const meta: Record<string, unknown> = {
+        ...baseMeta,
+        liveRefs: batch.map((item) => ({
+          artifactId: fileHere.artifactId,
+          kind: fileHere.kind,
+          title: fileHere.title,
+          selection: item.selection,
+          comment: item.comment,
+        })),
+      };
+      fileHere.clearComments?.();
+      fileHere.dropAbout();
+      if (thread && chrome?.openThread) meta[OPEN_THREAD] = true;
+      send(body, thread ? thread.id : null, meta, opts?.interrupt ? { steer: "now" } : undefined);
+      return;
+    }
     // About what is selected in the file beside it (ADR 0199): the message carries it, then the quote goes. A comment
     // on a picture, a video or a PDF uploads its pictures of the place first (ADR 0208), so only a sent one keeps them.
     const file = fileHere?.about ? fileHere : null;
@@ -2398,17 +2469,17 @@ function ChannelView({
     const prepared = about && file?.prepareAbout ? file.prepareAbout(about) : null;
     file?.dropAbout();
     const go = (selection: LiveSelection | null) => {
+      const meta: Record<string, unknown> = { ...baseMeta };
       if (file && selection) {
         meta.liveRef = { artifactId: file.artifactId, kind: file.kind, title: file.title, selection };
       }
       // From the thread panel or page: the reply makes it a "Responder" thread (out of the channel's timeline).
       if (thread && chrome?.openThread) meta[OPEN_THREAD] = true;
       // "Parar e mandar" (⌘↵): the agent drops the step it is on and reads this now.
-      send(text, thread ? thread.id : null, meta, opts?.interrupt ? { steer: "now" } : undefined);
+      send(body, thread ? thread.id : null, meta, opts?.interrupt ? { steer: "now" } : undefined);
     };
     if (prepared) void prepared.then(go, () => go(about));
     else go(about);
-    dropFiles(() => false);
   };
   // A GIF or a sticker from the picker (ADR 0091): one click sends it here, as a message of its own (no text), shown
   // at once like any message I send. The tabs read the latest handler, so they stay the same across keystrokes.
@@ -2420,8 +2491,7 @@ function ChannelView({
       media,
     };
     setQuote(null);
-    if (thread && chrome?.openThread) meta[OPEN_THREAD] = true;
-    send("", thread ? thread.id : null, meta);
+    sendWithFileTalk("", meta);
   };
   const sendMedia = useCallback((media: MessageMedia) => sendMediaNow.current(media), []);
   const mediaTabs = useMediaTabs(sendMedia);
@@ -2666,6 +2736,11 @@ function ChannelView({
       qc.setQueryData<MessageType[]>(keys.messages(org.id, channel.id), (list) =>
         list?.filter((m) => m.id !== local.id),
       );
+      const alreadyRestored = local.clientId ? restoredLiveClients.current.delete(local.clientId) : false;
+      if (!alreadyRestored && fileHere?.restoreComments) {
+        const items = fileLiveCommentItems(local, fileHere.artifactId);
+        if (items.length > 0) fileHere.restoreComments(items);
+      }
       setDraft((now) => joinDrafts(local.body, now));
       composer.current?.focus();
     },
@@ -3240,7 +3315,7 @@ function ChannelView({
                                     : undefined
                                 }
                                 onFiles={canAttach ? addFiles : undefined}
-                                canSendEmpty={attached.length > 0}
+                                canSendEmpty={attached.length > 0 || pendingComments.length > 0}
                                 format={formatLabels}
                                 emoji={mediaTabs ? { ...emojiLabels, button: mediaTabs.button } : emojiLabels}
                                 pickerTabs={mediaTabs?.tabs}
@@ -4812,6 +4887,7 @@ export const TimelineMessage = memo(function TimelineMessage({
   const quoted = useMemo(() => replyOf(m.meta) ?? replyContext ?? null, [m.meta, replyContext]);
   // About part of a live file (ADR 0199): its line in the same place, opening that part in the file.
   const liveRef = useMemo(() => messageLiveRef(m), [m]);
+  const liveRefs = useMemo(() => messageLiveRefs(m), [m]);
   // A mission's cards (ADR 0029): the plan, a decision, a review; a report says where it ran.
   const missionPlan = m.author.type === "agent" ? missionPlanOf(meta) : null;
   const missionDecision = m.author.type === "agent" && meta.missionDecision ? m : null;
@@ -4921,7 +4997,7 @@ export const TimelineMessage = memo(function TimelineMessage({
       !(question && body.trim() === question.text.trim()) &&
       !(voice && !body.trim()) &&
       !choiceReply &&
-      Boolean(body.trim() || (!card && !stopped.canceled && artifacts.length === 0 && !media));
+      Boolean(body.trim() || (!card && !stopped.canceled && artifacts.length === 0 && !media && liveRefs.length === 0));
   // People see name, time and text; the date, model and tokens wait behind the time. An agent's sticker after its
   // reply carries the reply's run: its model and tokens are the reply's, never said twice.
   const usage = m.author.type === "agent" && !mediaAfter ? messageUsage(m) : null;
@@ -5135,6 +5211,7 @@ export const TimelineMessage = memo(function TimelineMessage({
         ) : (
           <Parts resetKey={m}>
             {routine && report && reportOpen && <RoutineReport text={report} />}
+            {liveRefs.length > 0 && <LiveRefsList liveRefs={liveRefs} />}
             {bodyShown && (
               <MessageText key="body" style={workOver ? { opacity: 0.6 } : undefined}>
                 <ClippedBody id={m.id} addressed={answer || mentionsMe} lead={talk?.lead}>

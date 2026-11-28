@@ -99,6 +99,7 @@ export function ChatDock({
   composerBanner,
   composerAttachments,
   pending,
+  pendingComments,
   canAttach,
   longFromField,
   mentionCard,
@@ -151,6 +152,7 @@ export function ChatDock({
     | "composerBanner"
     | "composerAttachments"
     | "pending"
+    | "pendingComments"
     | "canAttach"
     | "longFromField"
     | "mentionCard"
@@ -308,7 +310,7 @@ export function ChatDock({
               focusAt={replyAt}
               banner={composerBanner}
               attachments={composerAttachments}
-              sendEmpty={pending.length > 0}
+              sendEmpty={pending.length > 0 || pendingComments.length > 0}
               {...(canAttach ? { onLongAsFile: longFromField } : {})}
               mention={mentionCard}
               onType={onType}

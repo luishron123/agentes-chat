@@ -8,6 +8,7 @@ import {
   type Message,
   type MessageReceipt,
   messageLiveRef,
+  messageLiveRefs,
   type ReplyRef,
   type RunConsultation,
   resolvedOf,
@@ -118,7 +119,7 @@ import { WaitToolOffAction } from "../devices/ToolOneClick";
 import { localFilesOf } from "../files/local-files";
 import { LocalFiles, MessageFiles } from "../files/MessageFiles";
 import { consultationHref, routineHref } from "../links/logic";
-import { MessageAbout, ResolvedLine } from "../live-files/talk/AboutLine";
+import { MessageAbout, MessageLiveRefs, ResolvedLine } from "../live-files/talk/AboutLine";
 import { surfaceTagText } from "../me/surface";
 import { DecisionCard, MissionCard, PlanCard, ReviewCard, SetupFailedCard } from "../missions/cards";
 import { AwayPill, BrainWait } from "../outages/WaitCard";
@@ -573,6 +574,7 @@ function RowBody({
   const quote = replyOf(meta);
   // About part of a live file (ADR 0199): its line over the message, a tap shows that part in the file.
   const liveRef = messageLiveRef(m);
+  const liveRefs = messageLiveRefs(m);
   // A comment with a pin on a picture, a video or a PDF, resolved (ADR 0208): who did it, under it.
   const resolved = liveRef && !m.local && isPinnedSelection(liveRef.selection) ? resolvedOf(meta) : null;
   const myHandle = useRowMyHandle();
@@ -742,6 +744,7 @@ function RowBody({
                 </View>
               ) : null}
               {liveRef ? <MessageAbout liveRef={liveRef} messageId={m.id} end /> : null}
+              {liveRefs.length > 0 ? <MessageLiveRefs liveRefs={liveRefs} messageId={m.id} end /> : null}
               {/* With no words there is no bubble to hold it. */}
               {quote && (!body || choiceReply) ? (
                 <View style={styles.meEnd}>
@@ -1010,7 +1013,14 @@ function RowBody({
           <MessageAbout liveRef={liveRef} messageId={m.id} />
         </View>
       ) : null}
-      {quote && !inBubble ? <QuoteAbove look={look} reply={quote} onJump={onQuote} gap={liveRef ? 0 : rowGap} /> : null}
+      {liveRefs.length > 0 ? (
+        <View style={[styles.aboutAbove, { paddingLeft: aboveInset(look), marginTop: rowGap }]}>
+          <MessageLiveRefs liveRefs={liveRefs} messageId={m.id} />
+        </View>
+      ) : null}
+      {quote && !inBubble ? (
+        <QuoteAbove look={look} reply={quote} onJump={onQuote} gap={liveRef || liveRefs.length > 0 ? 0 : rowGap} />
+      ) : null}
       <Pressable
         onPress={onTap}
         onLongPress={press}
@@ -1027,7 +1037,7 @@ function RowBody({
           rowFrame(rhythm.block, rowGap),
           // On the quote it answers (or the line about a file's part), its plate never over it.
           quoteAbove && styles.replied,
-          liveRef !== null && styles.replied,
+          (liveRef !== null || liveRefs.length > 0) && styles.replied,
           // A mention of me: the row's tint says it, with round corners; no accent bar on its left edge. In bubbles the
           // bubble says it.
           mentionsMe && !inBubble && { backgroundColor: `${c.amber}17`, borderRadius: 14 },

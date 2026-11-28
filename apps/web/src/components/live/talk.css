@@ -53,3 +53,243 @@
   font-size: 13px;
   line-height: 18px;
 }
+
+/* Pending batch comments bar above the file conversation composer (ADR 0199 addendum). */
+.lf-comments-bar {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-md);
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  margin-bottom: var(--space-2);
+  overflow: hidden;
+}
+.lf-comments-bar__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink2);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.lf-comments-bar__head > .ac-icon {
+  flex: none;
+  color: var(--muted);
+}
+.lf-comments-bar__title {
+  flex: 1;
+  min-width: 0;
+}
+.lf-comments-bar__cap {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.lf-comments-bar__cap[data-limit] {
+  color: var(--danger);
+}
+.lf-comments-bar__chev {
+  flex: none;
+  color: var(--muted);
+}
+.lf-comments-bar__list {
+  list-style: none;
+  margin: 0;
+  padding: 0 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.lf-comments-bar__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.lf-comments-bar__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.lf-comments-bar__ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink2);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+  text-align: left;
+}
+.lf-comments-bar__ref:hover .lf-comments-bar__excerpt {
+  text-decoration: underline;
+}
+.lf-comments-bar__num,
+.lf-batch__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.lf-comments-bar__excerpt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.lf-comments-bar__acts {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.lf-comments-bar__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.lf-comments-bar__icon:hover {
+  background: var(--sunken);
+  color: var(--ink);
+}
+.lf-comments-bar__body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.lf-comments-bar__edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lf-comments-bar__textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--sunken);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+}
+.lf-comments-bar__edit-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.lf-comments-bar__count {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.lf-comments-bar__count[data-error] {
+  color: var(--danger);
+}
+.lf-comments-bar__edit-acts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+/* Sent message carrying a batch of commented passages (`meta.liveRefs`). */
+.lf-batch {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 100%;
+}
+.lf-batch__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--sunken);
+  border: 1px solid var(--line);
+}
+.lf-batch__ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink2);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+  text-align: left;
+}
+.lf-batch__ref:hover .lf-batch__excerpt {
+  text-decoration: underline;
+}
+.lf-batch__excerpt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.lf-batch__comment {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}

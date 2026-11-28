@@ -23480,6 +23480,21 @@
         "image": "Imagen",
         "table": "Tabla"
       },
+      "comments": {
+        "action": "Comentar",
+        "quote": "Citar",
+        "placeholder": "Deja un comentario",
+        "add": "Añadir",
+        "save": "Guardar",
+        "edit": "Editar comentario",
+        "remove": "Quitar comentario",
+        "count_one": "{{count}} comentario",
+        "count_other": "{{count}} comentarios",
+        "limitReached": "Hasta {{max}} comentarios por mensaje.",
+        "tooLong": "El comentario es demasiado largo (límite: {{max}} caracteres).",
+        "toggle": "Mostrar u ocultar comentarios pendientes",
+        "itemLabel": "Comentario {{n}}: {{what}}"
+      },
       "keys": {
         "title": "En el documento",
         "text": "Texto normal",

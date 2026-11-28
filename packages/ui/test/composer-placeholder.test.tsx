@@ -197,3 +197,45 @@ test("inline quote pills size to field width, open @mentions right after a pill,
   });
   expect(screen.getByRole("option", { name: "Ada" })).toBeTruthy();
 });
+
+test("inline quotes expose full quoted text to screen readers in draft order via aria-describedby", () => {
+  const firstCreated = inlineQuoteToken("", {}, 8) ?? "";
+  const secondCreated = inlineQuoteToken(firstCreated, { [firstCreated]: "> First" }, 8) ?? "";
+  const longSecond = `> ${"Beta ".repeat(40).trim()}\n> Second line`;
+  const quotes = {
+    [firstCreated]: "> Alpha quote",
+    [secondCreated]: longSecond,
+  };
+
+  function Harness() {
+    // Draft places `secondCreated` BEFORE `firstCreated` to prove draft order (not map insertion order).
+    const [value, set] = useState(`Before ${secondCreated} middle ${firstCreated} after`);
+    return (
+      <Composer value={value} inlineQuotes={quotes} onChange={set} onSend={() => {}} label="Message" sendLabel="Send" />
+    );
+  }
+
+  render(<Harness />);
+  const field = screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
+  const backdrop = field.closest(".ac-composer__text")?.querySelector(".ac-composer__backdrop");
+  expect(backdrop?.getAttribute("aria-hidden")).toBe("true");
+
+  const descId = field.getAttribute("aria-describedby");
+  expect(descId).toBeTruthy();
+  const desc = descId ? document.getElementById(descId) : null;
+  expect(desc).toBeTruthy();
+  expect(desc?.closest('[aria-hidden="true"]')).toBeNull();
+
+  const items = [...(desc?.querySelectorAll("blockquote") ?? [])].map((el) => el.textContent);
+  expect(items).toEqual([`${"Beta ".repeat(40).trim()}\nSecond line`, "Alpha quote"]);
+
+  // Removing the first quote in the draft leaves only the remaining quote in the accessible description.
+  fireEvent.change(field, { target: { value: `Only ${firstCreated}` } });
+  const remaining = [...(desc?.querySelectorAll("blockquote") ?? [])].map((el) => el.textContent);
+  expect(remaining).toEqual(["Alpha quote"]);
+
+  // Removing all inline quotes clears aria-describedby and unmounts the hidden quote list.
+  fireEvent.change(field, { target: { value: "Plain text only" } });
+  expect(field.getAttribute("aria-describedby")).toBeNull();
+  expect(descId ? document.getElementById(descId) : null).toBeNull();
+});

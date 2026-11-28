@@ -20,6 +20,7 @@ import {
   inlineQuoteRanges,
   inlineQuoteSelection,
   protectInlineQuoteEdit,
+  quotePlainText,
   quotePreview,
 } from "../composer-quotes";
 import { cx } from "../cx";
@@ -736,6 +737,7 @@ export function Composer({
   const notePicked = (start: number, end: number) =>
     setSelected((was) => (start === end ? null : was?.[0] === start && was[1] === end ? was : [start, end]));
   const listId = useId();
+  const quotesId = useId();
   useImperativeHandle(textareaRef, () => ref.current as HTMLTextAreaElement, []);
   useStillDefaultText(ref);
   // The "@…" being typed, and the one the person closed with Esc.
@@ -1247,6 +1249,7 @@ export function Composer({
       id={id}
       rows={1}
       aria-label={label}
+      aria-describedby={inline.length ? quotesId : undefined}
       data-esc-own={keepsEsc ? "" : undefined}
       placeholder={shownPlaceholder}
       value={value}
@@ -1438,6 +1441,13 @@ export function Composer({
             <div className="ac-composer__text" data-quote-pills={showQuoteBackdrop && !composing ? "true" : undefined}>
               {showQuoteBackdrop && <QuoteBackdrop value={value} quotes={inlineQuotes} backdropRef={backdrop} />}
               {textarea}
+              {inline.length > 0 && (
+                <div id={quotesId} className="ac-visually-hidden">
+                  {inline.map((quote) => (
+                    <blockquote key={quote.start}>{quotePlainText(quote.markdown)}</blockquote>
+                  ))}
+                </div>
+              )}
               {format && !disabled && (
                 <FormatBar
                   labels={format}

@@ -6,7 +6,7 @@ const MIN_PAD = 3;
 const MAX_PAD = 24;
 const DEFAULT_PAD = 14;
 
-import { quotePreview } from "./quote-format";
+import { quotePlainText, quotePreview } from "./quote-format";
 
 const PILL_MAX_PX = 320;
 const PILL_MIN_PX = 64;
@@ -16,7 +16,7 @@ const PILL_CHROME_PX = 38;
 const TOKEN = /\u200B\u2003[\uFE00-\uFE0F]{3}(?:\u2060\u2003){1,24}\u200B/g;
 
 export type ComposerQuotes = Readonly<Record<string, string>>;
-export { quotePreview };
+export { quotePlainText, quotePreview };
 
 /**
  * Picks how many em-space pads to reserve inside the textarea for one inline quote pill: wide enough for ~30+

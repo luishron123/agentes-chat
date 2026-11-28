@@ -21,6 +21,14 @@ export function formatMarkdownQuote(raw: string): string {
     .join("\n");
 }
 
+/** Full plain text of a formatted Markdown blockquote without `> ` markers, for assistive technologies. */
+export function quotePlainText(markdown: string): string {
+  return markdown
+    .replace(/^> ?/gm, "")
+    .replace(/(^|\n)([ \t]*)\\(?=`{3,}|~{3,})/g, "$1$2")
+    .trim();
+}
+
 /** Short one-line preview shown inside a quote pill. */
 export function quotePreview(markdown: string): string {
   const first = markdown.search(/[^\s>]/);

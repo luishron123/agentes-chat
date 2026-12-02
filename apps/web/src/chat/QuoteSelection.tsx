@@ -33,11 +33,59 @@ const elementOf = (node: Node | null) => (node instanceof Element ? node : (node
 const bodyOf = (node: Node | null) => elementOf(node)?.closest(`.${QUOTABLE}`) ?? null;
 
 /**
- * The selected range held to one body: as it is when both its ends are in the same one; cut at the body's edge when
- * one end is past it with no words between (a paragraph taken with a triple click, its end put at the start of what
- * comes after: the next message, its name, a button). Null when it holds words of two bodies, or of none.
+ * Whether the person can select `node`'s words: none under `user-select: none` (a message's name, time, reactions,
+ * thread line, a hidden label) nor under `display: none`. The nearest element that sets `user-select` decides it.
  */
-function rangeInOneBody(range: Range): { body: Element; range: Range } | null {
+function selectable(node: Node): boolean {
+  let decided = false;
+  for (let el = elementOf(node); el; el = el.parentElement) {
+    const style = window.getComputedStyle(el);
+    if (style.display === "none") return false;
+    if (decided) continue;
+    const select =
+      style.getPropertyValue("user-select") || style.getPropertyValue("-webkit-user-select") || style.userSelect;
+    if (select === "none") return false;
+    if (select && select !== "auto") decided = true;
+  }
+  return true;
+}
+
+/**
+ * The words in `range` the person can select, as a selection reads them: a range's own text ignores CSS, so it holds
+ * the names and times a triple click passes over (they are `user-select: none`) and the selection never takes.
+ */
+function selectableText(range: Range): string {
+  const root = range.commonAncestorContainer;
+  const nodes: Text[] = [];
+  if (root instanceof Text) nodes.push(root);
+  else {
+    // From where the range starts, never from the conversation's top; stopped at the first text past its end.
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const start = range.startContainer;
+    if (start instanceof Text) nodes.push(start);
+    walker.currentNode = start;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (range.intersectsNode(n)) nodes.push(n as Text);
+      else if (nodes.length > 0 || range.comparePoint(n, 0) > 0) break;
+    }
+  }
+  let text = "";
+  for (const node of nodes) {
+    if (!selectable(node)) continue;
+    const from = node === range.startContainer ? range.startOffset : 0;
+    const to = node === range.endContainer ? range.endOffset : node.data.length;
+    text += node.data.slice(from, to);
+  }
+  return text;
+}
+
+/**
+ * The selected range held to one body: as it is when both its ends are in the same one; cut at the body's edge when
+ * one end is past it with no words the person can select between (a paragraph taken with a triple click, its end put
+ * at the start of what comes after: the next message, the composer; the message's name and time, which take no
+ * selection, between). Null when it holds words of two bodies, or of none.
+ */
+function rangeInOneBody(range: Range): { body: Element; range: Range; trim?: (text: string) => string } | null {
   const first = bodyOf(range.startContainer);
   const last = bodyOf(range.endContainer);
   if (first && first === last) return { body: first, range };
@@ -52,13 +100,21 @@ function rangeInOneBody(range: Range): { body: Element; range: Range } | null {
     past.setEnd(body, 0);
     held.setStart(body, 0);
   }
-  return cleanQuoteText(past.toString()) ? null : { body, range: held };
+  if (cleanQuoteText(selectableText(past))) return null;
+  // A browser whose selection still reads the words it can't select (as a range does) gets them taken off its end.
+  const skipped = past.toString();
+  const trim = (text: string) => {
+    if (!skipped) return text;
+    if (body === first) return text.endsWith(skipped) ? text.slice(0, -skipped.length) : text;
+    return text.startsWith(skipped) ? text.slice(skipped.length) : text;
+  };
+  return { body, range: held, trim };
 }
 
 /**
  * The text selected now, when it may be quoted from the conversation whose root is `root`: inside one message's words
- * or one panel of it (never across two messages, a name or a card; an end just past it, with nothing but spaces
- * between, counts as its edge) and in this conversation, not in one nested in it (a thread's panel inside its
+ * or one panel of it (never across two messages, a name or a card; an end just past it, with no words the person
+ * can select between, counts as its edge) and in this conversation, not in one nested in it (a thread's panel inside its
  * channel). Null otherwise, when nothing but spaces is selected, or when it is in a field (what a panel's text box
  * holds is the person's, and its own selection keeps the field's keys).
  */
@@ -68,7 +124,7 @@ export function quotableSelection(root: HTMLElement | null): QuotableSelection |
   if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
   const held = rangeInOneBody(selection.getRangeAt(0));
   if (!held) return null;
-  const { body, range } = held;
+  const { body, range, trim } = held;
   if (body.closest(".shell__main--chat") !== root) return null;
   const focused = document.activeElement;
   if (focused?.matches(FIELDS) && body.contains(focused)) return null;
@@ -76,7 +132,8 @@ export function quotableSelection(root: HTMLElement | null): QuotableSelection |
   const messageId = body.closest("[data-message-id]")?.getAttribute("data-message-id");
   if (!messageId) return null;
   // The selection's own words keep its line breaks (a range's run paragraphs together); past the body it has none.
-  const text = cleanQuoteText(selection.toString());
+  const read = selection.toString();
+  const text = cleanQuoteText(trim ? trim(read) : read);
   if (!text) return null;
   const source = body.getAttribute(QUOTE_SOURCE)?.trim() || undefined;
   const box = range.getBoundingClientRect();

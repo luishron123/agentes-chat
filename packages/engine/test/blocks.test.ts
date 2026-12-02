@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { eq, schema } from "@agenteschat/db";
 import { type ModelRequest, systemText } from "@agenteschat/providers";
+import { fakeImagePng } from "@agenteschat/providers/testing";
 import type { BlockSpec } from "@agenteschat/ui/blocks/spec";
 import {
   addChannelMember,
@@ -294,6 +295,182 @@ describe("live blocks", () => {
 
   test("it speaks only in its own conversation, so a routine's room refuses it", () => {
     for (const name of ["show_block", "start_poll"]) expect(toolKind({ name, scope: "" })).toEqual({ kind: "here" });
+  });
+});
+
+describe("pictures in a block", () => {
+  const PNG = fakeImagePng("caixa", "1:1");
+  /** A fake web: the picture at its address, a page that is no picture; every host public. */
+  const web = () => {
+    const asked: string[] = [];
+    return {
+      asked,
+      deps: {
+        fetch: async (url: string) => {
+          asked.push(url);
+          if (url.startsWith("https://loja.example.com/a.png"))
+            return new Response(PNG as Uint8Array<ArrayBuffer>, { headers: { "content-type": "image/png" } });
+          return new Response("<html></html>", { headers: { "content-type": "text/html" } });
+        },
+        resolveHost: async () => ["93.184.216.34"],
+      },
+    };
+  };
+  /** The spec the agent sends next, as `show_block`'s input. */
+  let nextSpec: unknown;
+  /** The block it changes next, when it changes one. */
+  let nextBlockId: string | undefined;
+  const shows = (req: ModelRequest) => {
+    const text = last(req);
+    if (text.includes("tool_result")) {
+      toolResult = text;
+      return { chunks: ["Olha aí."] };
+    }
+    const input = { title: "Comparativo", spec: nextSpec, ...(nextBlockId ? { block_id: nextBlockId } : {}) };
+    return { chunks: [], toolUses: [{ name: "show_block", input }] };
+  };
+  const card = (label: string, image: Record<string, unknown>) => ({
+    type: "card",
+    label,
+    parts: [{ type: "image", ...image }],
+  });
+  const blocks = () => f.db.select().from(schema.artifacts).where(eq(schema.artifacts.kind, "block"));
+  const files = () => f.db.select().from(schema.artifacts).where(eq(schema.artifacts.kind, "file"));
+
+  test("a web picture is downloaded once into a file of the conversation, out of the Drive and of the reply", async () => {
+    const w = web();
+    f = await setup({ blockTools: true, reply: shows, blockWeb: w.deps });
+    nextSpec = {
+      parts: [
+        {
+          type: "row",
+          parts: [
+            card("A", { url: "https://loja.example.com/a.png", alt: "Caixa azul" }),
+            card("B", { url: "https://loja.example.com/a.png", caption: "Mesma foto" }),
+          ],
+        },
+      ],
+    };
+    await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+      body: "@dev compara",
+    });
+    await drainOutbox(f.db, f.handlers);
+    expect(w.asked).toEqual(["https://loja.example.com/a.png"]);
+    const [file] = await files();
+    if (!file) throw new Error("no picture file");
+    expect(file).toMatchObject({ inDrive: false, channelId: f.general.id, title: "Caixa azul" });
+    const [block] = await blocks();
+    if (!block) throw new Error("no block");
+    const shown = await getArtifact(f.artifactDeps, person(f.owner.id), f.org.id, block.id);
+    const spec = (shown.content as { spec: BlockSpec }).spec;
+    const row = spec.parts[0] as { parts: { parts: unknown[] }[] };
+    expect(row.parts[0]?.parts[0]).toEqual({ type: "image", file: file.id, version: 1, alt: "Caixa azul" });
+    expect(row.parts[1]?.parts[0]).toEqual({ type: "image", file: file.id, version: 1, caption: "Mesma foto" });
+    // The reply carries the block alone; the picture is inside it.
+    const reply = (await listMessages(f.db, f.owner.id, f.org.id, f.general.id)).at(-1);
+    expect((reply?.meta.artifacts as { id: string }[] | undefined)?.map((a) => a.id)).toEqual([block.id]);
+    expect(await listArtifacts(f.db, person(f.owner.id), f.org.id)).toEqual([]);
+    expect(toolResult).toContain(`parts[0].parts[0].parts[0] (loja.example.com) is file ${file.id}`);
+  });
+
+  test("a picture file it reads is pinned at its version; anything else is refused, saying where", async () => {
+    const w = web();
+    f = await setup({ blockTools: true, reply: shows, blockWeb: w.deps });
+    nextSpec = { parts: [card("A", { url: "https://loja.example.com/a.png" })] };
+    await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+      body: "@dev mostra",
+    });
+    await drainOutbox(f.db, f.handlers);
+    const [file] = await files();
+    if (!file) throw new Error("no picture file");
+
+    nextSpec = { parts: [{ type: "image", file: file.id }] };
+    await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+      body: "@dev de novo",
+    });
+    await drainOutbox(f.db, f.handlers);
+    expect(w.asked).toHaveLength(1);
+    const kept = await Promise.all(
+      (await blocks()).map(
+        async (b) => (await getArtifact(f.artifactDeps, person(f.owner.id), f.org.id, b.id)).content,
+      ),
+    );
+    expect(kept).toContainEqual({ kind: "block", spec: { parts: [{ type: "image", file: file.id, version: 1 }] } });
+
+    const doc = await createArtifact(f.artifactDeps, person(f.owner.id), f.org.id, {
+      title: "Doc",
+      content: { kind: "document", markdown: "a" },
+    });
+    nextSpec = {
+      parts: [
+        { type: "text", text: "Oi" },
+        { type: "image", file: doc.id },
+      ],
+    };
+    await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, { body: "@dev doc" });
+    await drainOutbox(f.db, f.handlers);
+    expect(toolResult).toContain("parts[1]: ");
+    expect(toolResult).toContain(doc.id);
+
+    nextSpec = { parts: [{ type: "image", url: "https://loja.example.com/pagina" }] };
+    await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+      body: "@dev pagina",
+    });
+    await drainOutbox(f.db, f.handlers);
+    expect(toolResult).toContain("parts[0]: ");
+    expect(toolResult).toContain("not a picture");
+    expect(await blocks()).toHaveLength(2);
+  });
+
+  test("a change to a block it can't change is refused before any picture is brought", async () => {
+    const w = web();
+    f = await setup({ blockTools: true, reply: shows, blockWeb: w.deps });
+    nextSpec = { parts: [card("A", { url: "https://loja.example.com/a.png" })] };
+    nextBlockId = "00000000-0000-4000-8000-000000000001";
+    try {
+      await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+        body: "@dev troca",
+      });
+      await drainOutbox(f.db, f.handlers);
+    } finally {
+      nextBlockId = undefined;
+    }
+    expect(toolResult).toContain("File not found");
+    expect(w.asked).toEqual([]);
+    expect(await files()).toEqual([]);
+    expect(await blocks()).toEqual([]);
+  });
+
+  test("a refused picture takes the ones already brought for that block with it", async () => {
+    const w = web();
+    f = await setup({ blockTools: true, reply: shows, blockWeb: w.deps });
+    nextSpec = {
+      parts: [
+        card("A", { url: "https://loja.example.com/a.png" }),
+        card("B", { url: "https://loja.example.com/pagina" }),
+      ],
+    };
+    await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+      body: "@dev compara",
+    });
+    await drainOutbox(f.db, f.handlers);
+    expect(toolResult).toContain("not a picture");
+    expect(w.asked).toHaveLength(2);
+    expect(await blocks()).toEqual([]);
+    // The picture that came is gone at once: a tombstone, no bytes, nobody's to open.
+    const left = await files();
+    expect(left).toHaveLength(1);
+    expect(left[0]?.deletedAt).not.toBeNull();
+    const versions = await f.db
+      .select()
+      .from(schema.artifactVersions)
+      .where(eq(schema.artifactVersions.artifactId, left[0]?.id ?? ""));
+    expect(versions).toEqual([]);
+  });
+
+  test("the manual tells how to put pictures side by side", () => {
+    expect(BLOCK_MANUAL).toContain('{"type":"image"');
+    expect(BLOCK_MANUAL).toContain("put each picture in a card");
   });
 });
 

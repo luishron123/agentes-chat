@@ -20,6 +20,11 @@ export interface FileTalk {
   rootId: string | null;
   /** What the person has selected in the file: over the composer, and on the next message sent there. */
   about: LiveSelection | null;
+  /**
+   * The person asked about `about` ("Pedir ao Atlas", "Variações"): it shows and rides along even with quotes in the
+   * draft, which otherwise say what the message is about by themselves.
+   */
+  asking?: boolean;
   /** A picture's, a video's or a PDF's comment (ADR 0208): the app's picture of the place, shown in the quote. */
   aboutThumb?: string | null;
   /**

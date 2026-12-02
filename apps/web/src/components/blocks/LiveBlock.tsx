@@ -19,6 +19,7 @@ import { BoundedMap, Button, Menu, MenuItem, Spinner } from "@agenteschat/ui";
 import { chartRamp } from "@agenteschat/ui/sky/chart";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useExpandInChat } from "@/chat/expand";
 import { QUOTABLE, QUOTE_SOURCE, QuotableHere } from "@/chat/QuoteSelection";
 import { usePageUrl } from "@/components/artifacts/HtmlFrame";
 import { useArtifactViewer } from "@/components/artifacts/viewer-context";
@@ -369,6 +370,7 @@ export function LiveBlockCard({ id, version }: { id: string; version?: number })
   const keep = useKeepBlock(org.id, id);
   const toast = useToast();
   const quotableHere = useContext(QuotableHere);
+  const expandInChat = useExpandInChat();
   const a = query.data;
   if (a?.content.kind !== "block") {
     return (
@@ -403,13 +405,24 @@ export function LiveBlockCard({ id, version }: { id: string; version?: number })
             icon="expand"
             aria-label={t("blocks.openBig")}
             title={t("blocks.openBig")}
-            onClick={() => viewer.open(a.id)}
+            onClick={(e) => {
+              // Large in its own conversation, on the computer; in a window elsewhere (a phone, outside a chat).
+              const messageId = e.currentTarget.closest("[data-message-id]")?.getAttribute("data-message-id");
+              if (expandInChat && messageId) {
+                expandInChat({ kind: "block", id: a.id, version, messageId, quotable: quotableHere });
+              } else viewer.open(a.id);
+            }}
           />
           <Menu
             align="end"
             label={t("blocks.more")}
             trigger={<Button variant="ghost" size="sm" iconOnly icon="more" aria-label={t("blocks.more")} />}
           >
+            {expandInChat && (
+              <MenuItem icon="external" onSelect={() => viewer.open(a.id)}>
+                {t("blocks.openWindow")}
+              </MenuItem>
+            )}
             <MenuItem
               icon="drive"
               disabled={a.inDrive || keep.isPending}

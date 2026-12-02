@@ -14261,6 +14261,11 @@ export const en = {
     thousand: "k",
     building: "Putting it together…",
     openBig: "Open large",
+    /** In the "…" of a panel open large in its conversation, and of its card there: the old window. */
+    openWindow: "Open in a window",
+    /** The × of a panel open large in its conversation: back to its messages. */
+    closeBig: "Close",
+    downloadAs: "Download as {{format}}",
     keep: "Keep in Drive",
     kept: "Kept in Drive",
     inDrive: "In Drive",

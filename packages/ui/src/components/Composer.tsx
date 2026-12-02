@@ -1222,6 +1222,8 @@ export function Composer({
         }
         if (!format) return;
         const { start, end } = selection();
+        // Over a quoted passage, a link pasted replaces what is selected as any paste does: never wraps the mark.
+        if (overQuote(start, end)) return;
         const linked = pasteLink(value, start, end, e.clipboardData?.getData("text/plain") ?? "");
         if (!linked) return;
         e.preventDefault();

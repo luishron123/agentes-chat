@@ -294,6 +294,51 @@ export function selectionLabel(sheetName: string, range: GridRange, size?: GridS
   return `${sheetName}!${rangeA1(range, size)}`;
 }
 
+/** "Citar" on cells carries at most this many rows and columns of values, and about this many characters. */
+export const QUOTE_ROWS = 30;
+export const QUOTE_COLS = 12;
+export const QUOTE_CHARS = 2000;
+
+/**
+ * Cells taken by "Citar", as words a message carries: "Custos!B2:C4" (the sheet and the range selected), then a line
+ * per row with its values as shown, " | " between them. Only as far as the sheet holds anything (a whole column
+ * selected stops at its last value), and at most `QUOTE_ROWS` × `QUOTE_COLS` and about `QUOTE_CHARS`: what is left
+ * out ends with "…". Empty: nothing selected holds a value (the range alone).
+ */
+export function quoteCells(
+  source: { cell(r: number, c: number): { text: string } | null; used(): CellPos | null },
+  sheetName: string,
+  range: GridRange,
+  size?: GridSize,
+): string {
+  const head = selectionLabel(sheetName, range, size);
+  const used = source.used();
+  if (!used) return head;
+  const r2 = Math.min(range.r2, used.r);
+  const c2 = Math.min(range.c2, used.c);
+  const rows: string[] = [];
+  let length = head.length;
+  let cut = r2 - range.r1 + 1 > QUOTE_ROWS || c2 - range.c1 + 1 > QUOTE_COLS;
+  for (let r = range.r1; r <= Math.min(r2, range.r1 + QUOTE_ROWS - 1); r++) {
+    const cells: string[] = [];
+    for (let c = range.c1; c <= Math.min(c2, range.c1 + QUOTE_COLS - 1); c++) {
+      cells.push((source.cell(r, c)?.text ?? "").replace(/\s+/g, " ").trim());
+    }
+    while (cells.length > 0 && !cells[cells.length - 1]) cells.pop();
+    const line = cells.join(" | ");
+    if (length + line.length + 1 > QUOTE_CHARS) {
+      cut = true;
+      break;
+    }
+    rows.push(line);
+    length += line.length + 1;
+  }
+  // Rows past the last value are left out, so a selection reaching under the table doesn't end in blank lines.
+  while (rows.length > 0 && !rows[rows.length - 1]) rows.pop();
+  if (rows.length === 0) return head;
+  return [head, ...rows, ...(cut ? ["…"] : [])].join("\n");
+}
+
 // ── The status line ───────────────────────────────────────────────────────────────────────────────────────────────
 
 export interface SelectionStats {

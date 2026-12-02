@@ -76,9 +76,11 @@ function measure(field: HTMLTextAreaElement, value: string, ranges: readonly Quo
   const spans: HTMLSpanElement[] = [];
   let at = 0;
   for (const r of ranges) {
-    twin.append(value.slice(at, r.start));
+    // The mark's first character (a zero width space) stays with the word before it when the line wraps there: only
+    // the rest, which never breaks, is the chip's room.
+    twin.append(value.slice(at, r.start + 1));
     const span = document.createElement("span");
-    span.textContent = r.token;
+    span.textContent = r.token.slice(1);
     twin.append(span);
     spans.push(span);
     at = r.end;
@@ -87,12 +89,27 @@ function measure(field: HTMLTextAreaElement, value: string, ranges: readonly Quo
   twin.append(`${value.slice(at)}\u200B`);
   parent.append(twin);
   try {
-    return spans.map((span, i) => ({
-      token: ranges[i]?.token ?? "",
-      left: span.offsetLeft + INSET,
-      top: span.offsetTop + Math.round((span.offsetHeight - CHIP_H) / 2),
-      width: Math.max(0, span.offsetWidth - INSET * 2),
-    }));
+    const origin = twin.getBoundingClientRect();
+    return spans.map((span, i) => {
+      const token = ranges[i]?.token ?? "";
+      // A mark wider than the line (the box narrowed after it was put) is cut by the box's own wrapping: the chip
+      // takes its first line, never the lines after it.
+      const first = span.getClientRects()[0];
+      if (first && first.width > 0) {
+        return {
+          token,
+          left: Math.round(first.left - origin.left - twin.clientLeft) + INSET,
+          top: Math.round(first.top - origin.top - twin.clientTop + (first.height - CHIP_H) / 2),
+          width: Math.max(0, Math.round(first.width) - INSET * 2),
+        };
+      }
+      return {
+        token,
+        left: span.offsetLeft + INSET,
+        top: span.offsetTop + Math.round((span.offsetHeight - CHIP_H) / 2),
+        width: Math.max(0, span.offsetWidth - INSET * 2),
+      };
+    });
   } finally {
     twin.remove();
   }

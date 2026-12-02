@@ -7836,12 +7836,17 @@ html:not([data-pointer]) .ac-react:focus-visible {
   overflow: hidden;
   pointer-events: none;
 }
+/* As wide as the box: with only placed chips inside, a sheet sized by its content would be 0px wide, and a chip's
+   `max-width: 100%` (from `.ac-composer__pill`) would crush it to its padding. */
 .ac-composer__quotes-sheet {
   position: absolute;
-  inset: 0 auto auto 0;
+  inset: 0;
 }
 .ac-composer__quote {
   position: absolute;
+  box-sizing: border-box;
+  /* Its width is the mark's, measured (`ComposerQuoteLayer`), never a share of the sheet's. */
+  max-width: none;
   height: 20px;
   gap: 4px;
   padding: 0 2px 0 6px;

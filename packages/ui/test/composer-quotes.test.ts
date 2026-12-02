@@ -1,10 +1,15 @@
 import { describe, expect, test } from "bun:test";
+import { setupDom } from "../testing/dom";
+
+setupDom();
+
 import {
   type ComposerQuote,
   type ComposerQuotes,
   dropLostQuotes,
   expandInlineQuotes,
   inlineQuoteRanges,
+  inlineQuoteRoom,
   inlineQuoteSelection,
   inlineQuoteToken,
   protectInlineQuoteEdit,
@@ -52,6 +57,21 @@ describe("the mark of a quoted passage", () => {
     expect(short.length).toBeLessThan(long.length);
     expect(short.match(/\u2060/g)).toHaveLength(3);
     expect(long.match(/\u2060/g)).toHaveLength(24);
+  });
+
+  test("a chip for a long passage stays narrow enough for a box made narrower later", () => {
+    const field = document.createElement("textarea");
+    Object.defineProperty(field, "clientWidth", { value: 1200 });
+    field.style.fontSize = "15px";
+    document.body.append(field);
+    try {
+      // Em spaces of 15px, the first one carrying the id: about 200px at most, on a wide line too.
+      const room = inlineQuoteRoom(field, "um trecho bem comprido de uma mensagem antiga ".repeat(4));
+      expect((room + 1) * 15).toBeLessThanOrEqual(215);
+      expect(room).toBeGreaterThanOrEqual(3);
+    } finally {
+      field.remove();
+    }
   });
 });
 

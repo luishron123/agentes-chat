@@ -270,6 +270,8 @@ import { tokenizeBody } from "@/chat/body";
 import { ChatMedia } from "@/chat/ChatMedia";
 import { ChatVoice } from "@/chat/ChatVoice";
 import { ClippedBody } from "@/chat/ClippedBody";
+import { ExpandedInChat } from "@/chat/ExpandedInChat";
+import { type ExpandedItem, ExpandInChatContext } from "@/chat/expand";
 import { LongDraftNotice } from "@/chat/LongDraftNotice";
 import { useConversationLook, useConversationWallpaper } from "@/chat/look";
 import { MessageBody } from "@/chat/MessageBody";
@@ -393,7 +395,7 @@ import {
 } from "@/components/missions/MissionCards";
 import { MissionCommandCard } from "@/components/missions/MissionCommandCard";
 import { NewMissionDialog } from "@/components/missions/MissionDialogs";
-import { NavToggle } from "@/components/NavDrawer";
+import { COMPACT_QUERY, NavToggle, useMediaQuery } from "@/components/NavDrawer";
 import { ChannelAccessChoice, channelNameError, toChannelName, toGroupName } from "@/components/NewChannelDialog";
 import { FailedRunFix, KeyGuardDialog, NoAiBanner, NoAiCard, useNoAiAutoOpen } from "@/components/NoAi";
 import { useNotificationOpener } from "@/components/NotificationOpen";
@@ -1205,6 +1207,15 @@ function ChannelView({
   // A printable key typed on the conversation, outside any field, goes into its box. Space, Enter, the arrows and the
   // page keys stay the list's, and a key with ⌘, Ctrl or Alt is a shortcut.
   const root = useRef<HTMLElement>(null);
+  // A panel a message here carries, opened large over the messages (`ExpandedInChat`): on a computer's screen only, a
+  // phone keeps its window.
+  const compact = useMediaQuery(COMPACT_QUERY);
+  const [expanded, setExpanded] = useState<ExpandedItem | null>(null);
+  const expandHere = useMemo(() => (compact ? null : (item: ExpandedItem) => setExpanded(item)), [compact]);
+  const closeExpanded = useCallback(() => setExpanded(null), []);
+  // Another conversation shown here, or the screen gone narrow: it closes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: closes when any of them changes
+  useEffect(() => setExpanded(null), [channel.id, thread?.id, compact]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const box = composer.current;
@@ -3048,7 +3059,8 @@ function ChannelView({
                             </span>
                           </div>
                         )}
-                        {olderState !== "loading" && <DatePill scroller={scroller} ref={datePill} />}
+                        {/* The floating date and "to the latest" stay away while a panel is open large over the list. */}
+                        {olderState !== "loading" && !expanded && <DatePill scroller={scroller} ref={datePill} />}
                         <RowsProvider
                           asks={askRegistry}
                           stop={stopTarget?.runId}
@@ -3060,10 +3072,16 @@ function ChannelView({
                             dm: Boolean(chrome?.dmAgentId || chrome?.dmPersonId || thread?.channelKind === "dm"),
                           }}
                           code={thread?.channelKind === "code"}
+                          expand={expandHere}
+                          expanded={
+                            expanded && <ExpandedInChat key={expanded.id} item={expanded} onClose={closeExpanded} />
+                          }
                         >
                           <section
                             ref={scroller}
                             className="channel__messages"
+                            // Under a panel open large: kept as it was (its scroll too), out of reach meanwhile.
+                            inert={Boolean(expanded)}
                             data-look={look.style}
                             data-faces={look.faces ? undefined : "false"}
                             data-wallpaper={wallpaper?.wallpaper.kind}
@@ -3266,7 +3284,7 @@ function ChannelView({
                           </section>
                         </RowsProvider>
                         <ToLatest
-                          shown={!adjustThreadId && (far || pillOn || gap)}
+                          shown={!expanded && !adjustThreadId && (far || pillOn || gap)}
                           count={unseenSummary.count}
                           mentionsMe={unseenSummary.mentionsMe}
                           label={
@@ -3276,7 +3294,7 @@ function ChannelView({
                           }
                           onClick={() => toBottom(true)}
                         />
-                        {holding && (
+                        {holding && !expanded && (
                           <div className="channel__pill">
                             <Button size="sm" className="ac-new-messages" onClick={() => toBottom(true)}>
                               <Icon name="chevronDown" size={16} />
@@ -4171,8 +4189,10 @@ const RowDrawnContext = createContext<(() => void) | undefined>(undefined);
 
 /**
  * What the conversation's rows read from their view: the requests' registry, which row stops, "a row drew", which
- * place the right hand's cards in them show (`seat`: its work here is on that one, not on the viewer's own) and
- * whether it is a code session's (`code`: the agents' work always shows, ADR 0215).
+ * place the right hand's cards in them show (`seat`: its work here is on that one, not on the viewer's own), whether
+ * it is a code session's (`code`: the agents' work always shows, ADR 0215) and where a panel of theirs opens large
+ * (`expand`). The list and what is open large over it (`expanded`) share its stage, the room between the header's
+ * bars and the composer.
  */
 function RowsProvider({
   asks,
@@ -4180,6 +4200,8 @@ function RowsProvider({
   drawn,
   seat,
   code,
+  expand,
+  expanded,
   children,
 }: {
   asks: AskRegistry;
@@ -4187,6 +4209,8 @@ function RowsProvider({
   drawn: () => void;
   seat: Omit<Parameters<typeof ConversationSeat>[0], "children">;
   code: boolean;
+  expand: ((item: ExpandedItem) => void) | null;
+  expanded: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -4194,7 +4218,14 @@ function RowsProvider({
       <CodeConversation.Provider value={code}>
         <AskRegistryProvider value={asks}>
           <RowDrawnContext.Provider value={drawn}>
-            <RowStopContext.Provider value={stop}>{children}</RowStopContext.Provider>
+            <RowStopContext.Provider value={stop}>
+              <ExpandInChatContext.Provider value={expand}>
+                <div className="channel__stage">
+                  {children}
+                  {expanded}
+                </div>
+              </ExpandInChatContext.Provider>
+            </RowStopContext.Provider>
           </RowDrawnContext.Provider>
         </AskRegistryProvider>
       </CodeConversation.Provider>

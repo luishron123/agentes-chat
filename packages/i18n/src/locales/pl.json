@@ -14688,6 +14688,8 @@
     "brokenBody": "Odpowiedź jest powyżej. Możesz poprosić o nią ponownie.",
     "retry": "Poproś ponownie",
     "retryText": "Ten blok się tu nie otworzył. Możesz wysłać go jeszcze raz?",
+    "imageOpen": "Zobacz obraz",
+    "imageMissing": "Ten obraz się nie wczytał",
     "pageTitle": "Blok z własnym kodem",
     "pageBody": "Działa oddzielnie od aplikacji, bez dostępu do Twojego konta i internetu.",
     "runPage": "Otwórz blok",

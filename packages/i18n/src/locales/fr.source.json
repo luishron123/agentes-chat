@@ -33266,6 +33266,12 @@
   "blocks.retryText": {
     "value": "That block didn't open here. Can you send it again?"
   },
+  "blocks.imageOpen": {
+    "value": "See the picture"
+  },
+  "blocks.imageMissing": {
+    "value": "This picture didn't load"
+  },
   "blocks.pageTitle": {
     "value": "A block with its own code"
   },

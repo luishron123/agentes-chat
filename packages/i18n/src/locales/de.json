@@ -13649,6 +13649,8 @@
     "brokenBody": "Die Antwort steht oben. Du kannst sie noch einmal anfordern.",
     "retry": "Erneut anfordern",
     "retryText": "Dieser Block ließ sich hier nicht öffnen. Kannst du ihn noch einmal senden?",
+    "imageOpen": "Bild ansehen",
+    "imageMissing": "Dieses Bild wurde nicht geladen",
     "pageTitle": "Block mit eigenem Code",
     "pageBody": "Er läuft getrennt von der App, ohne Zugriff auf dein Konto oder das Internet.",
     "runPage": "Block öffnen",

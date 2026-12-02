@@ -40,7 +40,14 @@ export const BLOCK_LIMITS = {
   dataBytes: 60_000,
   chartPoints: 24,
   sendChars: 2000,
+  /** Pictures in one block: enough to compare a few products or deliver a set of pieces. */
+  images: 12,
+  /** A picture's address on the web, as the agent gives it. */
+  imageUrl: 2048,
 } as const;
+
+/** A picture file's id (a UUID): what an image part shows once the server has it. */
+const FILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A button's label, and the send button's: short enough for a row of them on a phone. */
 export const BLOCK_BUTTON_LABEL = 40;
@@ -121,7 +128,22 @@ export type BlockPart = PartBase &
         parts?: BlockPart[];
       }
     | { type: "actions"; align?: "end" | "center" | "start"; buttons: BlockButton[] }
+    | ImagePart
   );
+
+/**
+ * A picture: a picture file of the conversation or the Drive (`file`, at `version`), or one on the web (`url`) that
+ * the server downloads into a file before the block is kept, so the apps only ever show the workspace's own files and
+ * nobody's browser reaches a third party's address. `caption` takes `{name}` like a text.
+ */
+export interface ImagePart extends PartBase {
+  type: "image";
+  file?: string;
+  version?: number;
+  url?: string;
+  alt?: string;
+  caption?: string;
+}
 
 type PartOf<T extends BlockPart["type"]> = Extract<BlockPart, { type: T }>;
 
@@ -186,6 +208,7 @@ const PART_TYPES = new Set([
   "row",
   "card",
   "actions",
+  "image",
 ]);
 
 /** Everything wrong with a spec, found in one pass: `message` starts with the first problem, as it always did. */
@@ -315,6 +338,7 @@ function closest(name: string, known: Iterable<string>): string | null {
 /** Collects names and formulas while it cleans a spec, then checks every formula reads only known names. */
 class Checker {
   private parts = 0;
+  private images = 0;
   private inputs = new Map<string, string>();
   private implicit = new Set<string>();
   private formulas: { at: string; expr: Expr; extra?: ReadonlySet<string> }[] = [];
@@ -361,6 +385,10 @@ class Checker {
     this.computeNames = Object.keys(computeRaw).filter((n) => BLOCK_NAME.test(n));
     if (!Array.isArray(raw.parts) || raw.parts.length === 0) this.problems.push("parts must be a list of parts");
     else out.parts = this.partList(raw.parts, "parts", 1);
+    if (this.images > BLOCK_LIMITS.images)
+      this.problems.push(
+        `this block has too many pictures: ${this.images}, the limit is ${BLOCK_LIMITS.images}: show the best ones, or split it into two blocks`,
+      );
     if (this.parts > BLOCK_LIMITS.parts)
       this.problems.push(
         `this block has too many parts: ${this.parts} parts, the limit is ${BLOCK_LIMITS.parts}: split it into two blocks, or show long lists as a table`,
@@ -766,8 +794,44 @@ class Checker {
           buttons: raw.buttons.map((b, i) => this.button(b, `${at}.buttons[${i}]`)),
         };
       }
+      case "image":
+        return { ...base, ...this.image(raw, at) };
     }
     throw new BlockSpecError(`${at}: unknown part`);
+  }
+
+  private image(raw: Record<string, unknown>, at: string): ImagePart {
+    this.images++;
+    const file = typeof raw.file === "string" ? raw.file.trim() : raw.file;
+    const url = typeof raw.url === "string" ? raw.url.trim() : raw.url;
+    const has = (v: unknown) => v !== undefined && v !== null && v !== "";
+    if (has(file) === has(url))
+      throw new BlockSpecError(
+        `${at}: an image takes file (a picture file's id) or url (a picture's own address on the web), one of them`,
+      );
+    const alt = this.text(raw.alt, `${at}.alt`, BLOCK_LIMITS.label * 2, false);
+    const caption = this.filled(raw.caption, `${at}.caption`, BLOCK_LIMITS.label, false);
+    const out: ImagePart = { type: "image", ...(alt ? { alt } : {}), ...(caption ? { caption } : {}) };
+    if (has(file)) {
+      if (typeof file !== "string" || !FILE_ID.test(file))
+        throw new BlockSpecError(`${at}.file must be a picture file's id (a UUID)`);
+      out.file = file.toLowerCase();
+      if (raw.version !== undefined && raw.version !== null) {
+        if (typeof raw.version !== "number" || !Number.isSafeInteger(raw.version) || raw.version < 1)
+          throw new BlockSpecError(`${at}.version must be a version number`);
+        out.version = raw.version;
+      }
+      return out;
+    }
+    if (typeof url !== "string" || !/^https?:\/\/[^\s]+$/i.test(url))
+      throw new BlockSpecError(`${at}.url must be a picture's address on the web (https://…)`);
+    if (url.length > BLOCK_LIMITS.imageUrl)
+      throw new BlockSpecError(
+        `${at}.url is too long: ${url.length} characters, the limit is ${BLOCK_LIMITS.imageUrl}`,
+      );
+    if (raw.version !== undefined) throw new BlockSpecError(`${at}.version goes with file`);
+    out.url = url;
+    return out;
   }
 
   private stat(raw: Record<string, unknown>, at: string, withWhen = true): StatPart {
@@ -956,6 +1020,13 @@ export type BlockViewPart = { key: string } & (
       parts: BlockViewPart[];
     }
   | { kind: "actions"; align: "end" | "center" | "start"; buttons: BlockViewButton[] }
+  | {
+      kind: "image";
+      /** The picture file, or null while it isn't one yet (an address the server hasn't downloaded). */
+      file: { id: string; version: number | null } | null;
+      alt: string;
+      caption: string;
+    }
 );
 
 export interface BlockViewStat {
@@ -1243,6 +1314,14 @@ export function viewBlock(compiled: CompiledBlock, state: Record<string, unknown
         });
         return buttons.length ? { key, kind: "actions", align: p.align ?? "end", buttons } : null;
       }
+      case "image":
+        return {
+          key,
+          kind: "image",
+          file: p.file ? { id: p.file, version: p.version ?? null } : null,
+          alt: p.alt ?? "",
+          caption: p.caption ? fill(p.caption) : "",
+        };
     }
     return null;
   };
@@ -1313,6 +1392,7 @@ export function blockSpecText(spec: BlockSpec): string {
       if (p.type === "list") out.push(...p.items);
       if (p.type === "choice") out.push(...p.options);
       if (p.type === "card" && p.sub) out.push(p.sub);
+      if (p.type === "image") out.push(...[p.caption, p.alt].filter((x): x is string => Boolean(x)));
       if (p.type === "stats") out.push(...p.items.map((s) => s.label));
       if (p.type === "table") out.push(...p.columns.map((c) => c.label));
       if (p.type === "actions") out.push(...p.buttons.map((b) => b.label));

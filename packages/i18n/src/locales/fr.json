@@ -14159,6 +14159,8 @@
     "brokenBody": "La réponse est au-dessus. Vous pouvez la redemander.",
     "retry": "Redemander",
     "retryText": "Ce bloc ne s'est pas ouvert ici. Pouvez-vous le renvoyer ?",
+    "imageOpen": "Voir l'image",
+    "imageMissing": "Cette image ne s'est pas chargée",
     "pageTitle": "Bloc avec son propre code",
     "pageBody": "Il s’exécute à part de l’app, sans accès à ton compte ni à internet.",
     "runPage": "Ouvrir le bloc",

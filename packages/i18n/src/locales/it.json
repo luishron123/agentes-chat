@@ -14184,6 +14184,8 @@
     "brokenBody": "La risposta è qui sopra. Puoi chiederla di nuovo.",
     "retry": "Chiedi di nuovo",
     "retryText": "Quel blocco non si è aperto qui. Puoi inviarlo di nuovo?",
+    "imageOpen": "Vedi l'immagine",
+    "imageMissing": "Questa immagine non si è caricata",
     "pageTitle": "Blocco con codice proprio",
     "pageBody": "Funziona separato dall’app, senza accesso al tuo account né a internet.",
     "runPage": "Apri blocco",

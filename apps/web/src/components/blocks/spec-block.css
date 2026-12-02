@@ -380,3 +380,55 @@ html:not([data-pointer]) .spec-block__card:focus-visible {
     transition: none;
   }
 }
+
+/* A picture: whole, on a quiet ground, its corners the card's; pressed, it opens in the viewer. Side by side in a row. */
+.spec-block__image {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+.spec-block__image-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 96px;
+  max-height: 320px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px 12px 12px 4px;
+  background: var(--sunken, var(--raised));
+  box-shadow: 0 0 0 1px var(--line2);
+  color: var(--faint);
+  font: inherit;
+}
+button.spec-block__image-frame {
+  cursor: zoom-in;
+}
+html:not([data-pointer]) button.spec-block__image-frame:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.spec-block__image-frame img {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+}
+.chat-expanded .spec-block__image-frame,
+.chat-expanded .spec-block__image-frame img {
+  max-height: 560px;
+}
+.spec-block__image[data-missing] .spec-block__image-frame {
+  aspect-ratio: 4 / 3;
+  max-height: 200px;
+}
+.spec-block__image-caption {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--muted);
+  text-wrap: pretty;
+}

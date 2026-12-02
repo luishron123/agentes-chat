@@ -13718,6 +13718,8 @@
     "brokenBody": "Het antwoord staat hierboven. Je kunt het opnieuw vragen.",
     "retry": "Opnieuw vragen",
     "retryText": "Dat blok ging hier niet open. Kun je het opnieuw sturen?",
+    "imageOpen": "Afbeelding bekijken",
+    "imageMissing": "Deze afbeelding is niet geladen",
     "pageTitle": "Blok met eigen code",
     "pageBody": "Het draait los van de app, zonder toegang tot je account of internet.",
     "runPage": "Blok openen",

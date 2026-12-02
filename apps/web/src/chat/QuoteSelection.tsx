@@ -34,28 +34,53 @@ const elementOf = (node: Node | null) => (node instanceof Element ? node : (node
 const bodyOf = (node: Node | null) => elementOf(node)?.closest(`.${QUOTABLE}`) ?? null;
 
 /**
+ * The selected range held to one body: as it is when both its ends are in the same one; cut at the body's edge when
+ * one end is past it with no words between (a paragraph taken with a triple click, its end put at the start of what
+ * comes after: the next message, its name, a button). Null when it holds words of two bodies, or of none.
+ */
+function rangeInOneBody(range: Range): { body: Element; range: Range } | null {
+  const first = bodyOf(range.startContainer);
+  const last = bodyOf(range.endContainer);
+  if (first && first === last) return { body: first, range };
+  const body = first ?? last;
+  if (!body) return null;
+  const past = range.cloneRange();
+  const held = range.cloneRange();
+  if (body === first) {
+    past.setStart(body, body.childNodes.length);
+    held.setEnd(body, body.childNodes.length);
+  } else {
+    past.setEnd(body, 0);
+    held.setStart(body, 0);
+  }
+  return cleanQuoteText(past.toString()) ? null : { body, range: held };
+}
+
+/**
  * The text selected now, when it may be quoted from the conversation whose root is `root`: inside one message's words
- * or one panel of it (both ends in the same body, never across two messages, a name or a card) and in this
- * conversation, not in one nested in it (a thread's panel inside its channel). Null otherwise, when nothing but
- * spaces is selected, or when it is in a field (what a panel's text box holds is the person's, and its own selection
- * keeps the field's keys).
+ * or one panel of it (never across two messages, a name or a card; an end just past it, with nothing but spaces
+ * between, counts as its edge) and in this conversation, not in one nested in it (a thread's panel inside its
+ * channel). Null otherwise, when nothing but spaces is selected, or when it is in a field (what a panel's text box
+ * holds is the person's, and its own selection keeps the field's keys).
  */
 export function quotableSelection(root: HTMLElement | null): QuotableSelection | null {
   if (!root || typeof window.getSelection !== "function") return null;
   const selection = window.getSelection();
   if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
-  const body = bodyOf(selection.anchorNode);
-  if (!body || body !== bodyOf(selection.focusNode)) return null;
+  const held = rangeInOneBody(selection.getRangeAt(0));
+  if (!held) return null;
+  const { body, range } = held;
   if (body.closest(".shell__main--chat") !== root) return null;
   const focused = document.activeElement;
   if (focused?.matches(FIELDS) && body.contains(focused)) return null;
-  if (elementOf(selection.anchorNode)?.closest(FIELDS) || elementOf(selection.focusNode)?.closest(FIELDS)) return null;
+  if (elementOf(range.startContainer)?.closest(FIELDS) || elementOf(range.endContainer)?.closest(FIELDS)) return null;
   const messageId = body.closest("[data-message-id]")?.getAttribute("data-message-id");
   if (!messageId) return null;
+  // The selection's own words keep its line breaks (a range's run paragraphs together); past the body it has none.
   const text = cleanQuoteText(selection.toString());
   if (!text) return null;
   const source = body.getAttribute(QUOTE_SOURCE)?.trim() || undefined;
-  const box = selection.getRangeAt(0).getBoundingClientRect();
+  const box = range.getBoundingClientRect();
   return { messageId, text, source, rect: { left: box.left, top: box.top, right: box.right, bottom: box.bottom } };
 }
 

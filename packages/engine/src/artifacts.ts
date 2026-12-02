@@ -1785,6 +1785,8 @@ export async function createFileArtifact(
     author?: ArtifactAuthor;
     /** What a tool brought back for the agent to work on, not saved for anyone: it stays in the run's conversation. */
     byProduct?: boolean;
+    /** False for a picture that lives only in what shows it (a block's, ADR 0113): out of the Drive, its search and the reply's files. */
+    inDrive?: boolean;
   },
 ): Promise<ArtifactDetailView> {
   const place = await (input.byProduct ? placeNew : placeFile)(deps.db, actor, orgId, input);
@@ -1797,6 +1799,7 @@ export async function createFileArtifact(
     stored: file.stored,
     note: input.note,
     author: input.author,
+    ...(input.inDrive === false ? { inDrive: false } : {}),
   });
   return detail(artifact, 1, storedFileContent(file.name, blob, input.bytes));
 }
@@ -3520,6 +3523,49 @@ export async function purgeArtifactNow(deps: ArtifactDeps, userId: string, orgId
     .where(eq(artifactVersions.artifactId, a.id));
   await dropVersions(deps, versions);
   if (isLiveArtifactKind(a.kind)) await dropLiveContent(deps, orgId, a.id);
+  await publishListChanged(deps.pubsub, orgId, "artifacts");
+}
+
+/**
+ * `show_block` with a block_id: refused like `updateArtifact` would refuse it, before anything is made for the new
+ * version (its pictures), so a refused change leaves nothing behind.
+ */
+export async function checkBlockUpdate(deps: ArtifactDeps, actor: ArtifactActor, orgId: string, artifactId: string) {
+  const current = await writable(deps, actor, orgId, artifactId);
+  if (current.kind !== "block") throw new ValidationError(`this artifact is a ${current.kind}`);
+}
+
+/**
+ * Picture files made for a block that wasn't kept after all (one of its pictures, or the block itself, was refused):
+ * never shown to anyone, so they go now, as "Apagar para sempre" would take them, leaving only the tombstone row.
+ */
+export async function dropUnshownPictures(deps: ArtifactDeps, orgId: string, ids: string[]) {
+  if (ids.length === 0) return;
+  const gone = new Date(Date.now() - ARTIFACT_TRASH_DAYS * 86_400_000 - 1000);
+  const dropped = await deps.db
+    .update(artifacts)
+    .set({ deletedAt: gone })
+    .where(
+      and(
+        inArray(artifacts.id, ids),
+        eq(artifacts.orgId, orgId),
+        eq(artifacts.kind, "file"),
+        eq(artifacts.inDrive, false),
+      ),
+    )
+    .returning({ id: artifacts.id });
+  if (dropped.length === 0) return;
+  const versions = await deps.db
+    .select({ version: artifactVersions, orgId: artifacts.orgId })
+    .from(artifactVersions)
+    .innerJoin(artifacts, eq(artifacts.id, artifactVersions.artifactId))
+    .where(
+      inArray(
+        artifactVersions.artifactId,
+        dropped.map((d) => d.id),
+      ),
+    );
+  await dropVersions(deps, versions);
   await publishListChanged(deps.pubsub, orgId, "artifacts");
 }
 

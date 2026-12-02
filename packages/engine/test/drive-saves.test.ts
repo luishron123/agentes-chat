@@ -396,6 +396,86 @@ describe("shared_drive", () => {
   });
 });
 
+describe("update_artifact's edits: an HTML page changed in place", () => {
+  const PAGE = "<h1>Sales</h1><p>Goal: 120k</p><p>Team: 4</p><p>Team: 4</p>";
+  async function page() {
+    await world();
+    const dm = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
+    const ctx = ctxOf(await runAfter(f.agent.id, dm.id, "traduz a página"));
+    const made = await call(ctx, "create_artifact", { title: "Vendas", kind: "html", html: PAGE });
+    const id = (made.data as { artifact: { id: string } }).artifact.id;
+    const read = async () => {
+      const a = await getArtifact(f.artifactDeps, { type: "person", userId: f.owner.id }, f.org.id, id);
+      return { version: a.version, html: a.content.kind === "html" ? a.content.html : "" };
+    };
+    return { ctx, id, read };
+  }
+
+  test("only what changes is sent: a new version with each change made, in order", async () => {
+    const { ctx, id, read } = await page();
+    const out = await call(ctx, "update_artifact", {
+      artifact_id: id,
+      note: "em português",
+      edits: [
+        { find: "<h1>Sales</h1>", replace: "<h1>Vendas</h1>" },
+        { find: "Goal: 120k", replace: "Meta: 120 mil" },
+        // The text the edit before it made is what the next one finds.
+        { find: "<h1>Vendas</h1>", replace: "<h1>Vendas do trimestre</h1>" },
+      ],
+    });
+    expect(out.isError).toBeFalsy();
+    expect(out.content).toContain("Saved version 2");
+    expect(await read()).toEqual({
+      version: 2,
+      html: "<h1>Vendas do trimestre</h1><p>Meta: 120 mil</p><p>Team: 4</p><p>Team: 4</p>",
+    });
+  });
+
+  test("a change it can't place saves nothing and says which and why", async () => {
+    const { ctx, id, read } = await page();
+    const missing = await call(ctx, "update_artifact", {
+      artifact_id: id,
+      note: "x",
+      edits: [
+        { find: "Goal: 120k", replace: "Meta: 120 mil" },
+        { find: "Goal", replace: "Meta" },
+      ],
+    });
+    expect(missing.isError).toBe(true);
+    expect(missing.content).toContain("edits[1].find isn't in the page");
+    const twice = await call(ctx, "update_artifact", {
+      artifact_id: id,
+      note: "x",
+      edits: [{ find: "Team: 4", replace: "Time: 4" }],
+    });
+    expect(twice.isError).toBe(true);
+    expect(twice.content).toContain("edits[0].find appears more than once");
+    const both = await call(ctx, "update_artifact", {
+      artifact_id: id,
+      note: "x",
+      html: "<p>x</p>",
+      edits: [{ find: "Sales", replace: "Vendas" }],
+    });
+    expect(both.isError).toBe(true);
+    expect(both.content).toContain("not both");
+    expect(await read()).toEqual({ version: 1, html: PAGE });
+  });
+
+  test("edits are for HTML pages: another kind is told to send its whole content", async () => {
+    await world();
+    const dm = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
+    const ctx = ctxOf(await runAfter(f.agent.id, dm.id, "salva"));
+    const id = ((await save(ctx)).data as { artifact: { id: string } }).artifact.id;
+    const out = await call(ctx, "update_artifact", {
+      artifact_id: id,
+      note: "x",
+      edits: [{ find: "oi", replace: "olá" }],
+    });
+    expect(out.isError).toBe(true);
+    expect(out.content).toContain("edits change an HTML page only");
+  });
+});
+
 describe("a routine's own files", () => {
   test("its next run still lists, reads and updates them where they landed", async () => {
     await world();

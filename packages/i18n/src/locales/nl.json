@@ -10480,6 +10480,14 @@
     },
     "waitingCloud": "Missies starten zodra {{computer}} klaar is."
   },
+  "textQuotes": {
+    "quote": "Citeren",
+    "toolbar": "Deze passage citeren",
+    "chip": "Geciteerde passage: {{text}}",
+    "chipOf": "Citaat van {{name}}: {{text}}",
+    "remove": "Citaat verwijderen",
+    "full": "Je kunt tot {{max}} passages in één bericht citeren."
+  },
   "threads": {
     "title": "Threads",
     "subtitle": "Onderwerpen die uit kanalen en DM's zijn gehaald.",

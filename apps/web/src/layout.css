@@ -7713,6 +7713,35 @@ html:not([data-pointer]) .composer-reply__close:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
+/* A passage quoted with "Citar" (`QuoteChips`): its start in normal weight, the whole of it on hover. */
+.composer-cite {
+  font-weight: 500;
+  cursor: default;
+}
+/* "Citar" over text selected in a message (`QuoteSelectionBar`): a small glass strip, placed by its script. */
+.quote-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-floating);
+  display: flex;
+  padding: 3px;
+  border-radius: 12px;
+  -webkit-user-select: none;
+  user-select: none;
+  animation: quote-bar-in 0.12s ease-out;
+}
+@keyframes quote-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quote-bar {
+    animation: none;
+  }
+}
 /* "Respondendo a Ana" at the top of the composer card; its × or Esc drops it. */
 .composer-quote {
   display: flex;

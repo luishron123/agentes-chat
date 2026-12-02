@@ -10758,6 +10758,14 @@
     },
     "waitingCloud": "Las misiones empiezan cuando {{computer}} esté lista."
   },
+  "textQuotes": {
+    "quote": "Citar",
+    "toolbar": "Citar este fragmento",
+    "chip": "Fragmento citado: {{text}}",
+    "chipOf": "Cita de {{name}}: {{text}}",
+    "remove": "Quitar cita",
+    "full": "Puedes citar hasta {{max}} fragmentos en un mensaje."
+  },
   "threads": {
     "title": "Hilos",
     "subtitle": "Temas que salieron de canales y mensajes directos.",

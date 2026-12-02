@@ -544,7 +544,7 @@ export function buildEngine(o: EngineOptions) {
       // Comments on a picture, a video or a PDF, seen, made and resolved by the agent there (ADR 0208).
       createCommentToolSource({ artifacts, pubsub: adapters.pubsub, judge: context.judge }),
       // Live blocks and votes in the agent's own conversation (ADR 0113).
-      createBlockToolSource(artifacts),
+      createBlockToolSource(artifacts, { resolveHost: o.resolveHost }),
       createChatToolSource({ pubsub: adapters.pubsub, artifacts, gif: createAgentGifPoster(adapters.gifs) }),
       createWorkspaceToolSource({ pubsub: adapters.pubsub }),
       // Setting up the workspace from the chat: Connect cards a person clicks, channels with Undo, new agents proposed.

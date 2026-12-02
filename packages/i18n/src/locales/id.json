@@ -13109,6 +13109,8 @@
     "openBig": "Buka besar",
     "openWindow": "Buka di jendela",
     "closeBig": "Tutup",
+    "pickBlock": "Pilih blok",
+    "pickBlockHint": "Klik blok di halaman untuk mengutipnya. Esc untuk berhenti.",
     "downloadAs": "Unduh sebagai {{format}}",
     "keep": "Simpan di Drive",
     "kept": "Tersimpan di Drive",

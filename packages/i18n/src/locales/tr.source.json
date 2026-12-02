@@ -33176,6 +33176,12 @@
   "blocks.closeBig": {
     "value": "Close"
   },
+  "blocks.pickBlock": {
+    "value": "Select block"
+  },
+  "blocks.pickBlockHint": {
+    "value": "Click a block on the page to quote it. Esc to stop."
+  },
   "blocks.downloadAs": {
     "value": "Download as {{format}}"
   },

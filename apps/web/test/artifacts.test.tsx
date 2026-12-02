@@ -1150,6 +1150,56 @@ describe("html shim", () => {
     expect(PAGE_CSP).not.toContain("http");
   });
 
+  test("a blob page the browser refuses (Safari, the Mac app) moves on at once, and later pages go the way that worked", async () => {
+    const create = URL.createObjectURL;
+    let blobs = 0;
+    URL.createObjectURL = () => `blob:page-${++blobs}`;
+    /** The frame's page, as its window: what it says reaches us as from that frame. */
+    const pageOf = (frame: HTMLIFrameElement) => {
+      const win = { postMessage: () => {} };
+      Object.defineProperty(frame, "contentWindow", { configurable: true, value: win });
+      return (data: unknown) =>
+        act(async () => {
+          window.dispatchEvent(new MessageEvent("message", { source: win as unknown as MessageEventSource, data }));
+        });
+    };
+    const wait = (ms: number) => act(() => new Promise((r) => setTimeout(r, ms)));
+    try {
+      // Chrome: the blob page says it started; its load changes nothing.
+      const chrome = render(<HtmlFrame html="<p>um</p>" title="um" />);
+      await settle(1);
+      const first = chrome.container.querySelector("iframe") as HTMLIFrameElement;
+      expect(first.getAttribute("src")).toBe("blob:page-1");
+      await pageOf(first)({ agentesHtml: "ready" });
+      await act(async () => fireEvent.load(first));
+      await wait(500);
+      expect(first.getAttribute("src")).toBe("blob:page-1");
+      chrome.unmount();
+
+      // Safari: the frame loads at once and the page never says a word. Its data URL follows well under a second,
+      // not after the 4 s it used to wait.
+      const safari = render(<HtmlFrame html="<p>dois</p>" title="dois" />);
+      await settle(1);
+      const frame = safari.container.querySelector("iframe") as HTMLIFrameElement;
+      expect(frame.getAttribute("src")).toBe("blob:page-2");
+      const says = pageOf(frame);
+      await act(async () => fireEvent.load(frame));
+      await wait(500);
+      expect(frame.getAttribute("src")?.startsWith("data:text/html")).toBe(true);
+      expect(decodeURIComponent(frame.getAttribute("src") ?? "")).toContain(PAGE_CSP);
+      await says({ agentesHtml: "ready" });
+      safari.unmount();
+
+      // From then on a page, a card's too, goes straight by its data URL: no blob tried, no wait.
+      const card = render(<HtmlFrame html="<p>três</p>" title="três" thumbnail />);
+      await settle(1);
+      expect(card.container.querySelector("iframe")?.getAttribute("src")?.startsWith("data:text/html")).toBe(true);
+      expect(blobs).toBe(2);
+    } finally {
+      URL.createObjectURL = create;
+    }
+  });
+
   test("the card's frame loads the page behind the policy", async () => {
     const pages: Blob[] = [];
     const create = URL.createObjectURL;

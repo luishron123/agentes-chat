@@ -474,12 +474,36 @@ describe("the file's conversation", () => {
       select(view(), 10, 53 + 300);
     });
     await waitFor(() => screen().getByRole("button", { name: "Pedir ao Atlas" }));
-    const quote = screen().getByRole("button", { name: "Citar" });
-    await act(async () => fireEvent.click(quote));
     // The quote over the composer keeps its 200; "Citar" keeps every word.
     expect(seen.selection?.text?.length).toBe(200);
+    const quote = screen().getByRole("button", { name: "Citar" });
+    await act(async () => fireEvent.click(quote));
     expect(seen.quoted).toEqual([`Pessoas de 25 a 40 anos\nBanner principal\n${"x".repeat(300)}`]);
     expect(seen.asked).toBe(0);
+  });
+
+  test("Citar takes the selection away: nothing selected is left to ride along, and each next passage quotes itself", async () => {
+    const { view, seen } = await setup({ quote: true });
+    const spans: [number, number, string][] = [
+      [10, 17, "Pessoas"],
+      [21, 23, "25"],
+      [26, 28, "40"],
+    ];
+    for (const [from, to] of spans) {
+      act(() => {
+        view().focus();
+        select(view(), from, to);
+      });
+      expect(seen.selection?.text).toBe(view().state.doc.textBetween(from, to));
+      const quote = await waitFor(() => screen().getByRole("button", { name: "Citar" }));
+      await act(async () => fireEvent.click(quote));
+      // Taken: the caret after the words, nothing selected, the bubble gone.
+      expect(view().state.selection.empty).toBe(true);
+      expect(view().state.selection.from).toBe(to);
+      expect(seen.selection).toBeNull();
+      await waitFor(() => expect(screen().queryByRole("button", { name: "Citar" })).toBeNull());
+    }
+    expect(seen.quoted).toEqual(spans.map(([, , words]) => words));
   });
 
   test("Citar alone with no agent to ask; nothing over a caret or a picture", async () => {

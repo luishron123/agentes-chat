@@ -191,3 +191,87 @@ describe("Citar in a thread's panel", () => {
     });
   });
 });
+
+describe("Citar where the bar used to fail", () => {
+  /** `count` old messages of Walter's in #eng, one minute apart, oldest first: more than the latest page holds. */
+  const history = (count: number): Message[] =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `h-${i}`,
+      channelId: ENG_ID,
+      threadId: null,
+      author: { type: "person" as const, id: "u-walter" },
+      body: `Mensagem antiga ${i}`,
+      mentionedAgentIds: [],
+      agentRunId: null,
+      createdAt: new Date(Date.UTC(2026, 9, 1, 8, 0) + i * 60_000).toISOString(),
+    }));
+  /** A keyboard selection (Shift and the arrows) of `text` in `node`: no mouse, only the selection changing. */
+  const selectByKeys = async (node: Text, text: string) => {
+    await act(async () => {
+      const at = node.data.indexOf(text);
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + text.length);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    await settle(3);
+  };
+
+  test("a message far back (opened by its link, outside the latest page) is quoted too", async () => {
+    const state = seedState();
+    state.messages = [...history(130), ...state.messages];
+    const proto = HTMLElement.prototype as unknown as { scrollIntoView?: () => void };
+    const before = proto.scrollIntoView;
+    proto.scrollIntoView = () => undefined;
+    try {
+      await renderApp(URL_OF("?m=h-10"), { api: createFakeApi(state) });
+      await settle(12);
+      await selectIn("h-10", "antiga 10");
+      await click(within(bar() as HTMLElement).getByRole("button", { name: "Citar" }));
+      await settle(2);
+      expect(chips()).toEqual(["Citação de Walter: antiga 10"]);
+      await click(screen().getByRole("button", { name: "Enviar" }));
+      await settle(8);
+      expect(posted(state).at(-1)?.body).toBe(`> antiga 10\n— Walter · ${linkTo("h-10")}`);
+    } finally {
+      proto.scrollIntoView = before;
+    }
+  });
+
+  test("a selection taller than the window keeps the bar inside it", async () => {
+    const real = Range.prototype.getBoundingClientRect;
+    Range.prototype.getBoundingClientRect = () =>
+      ({ left: 100, right: 300, top: -1312, bottom: 2060, width: 200, height: 3372, x: 100, y: -1312 }) as DOMRect;
+    try {
+      await renderApp(URL_OF(), { api: createFakeApi(seedState()) });
+      await settle(8);
+      await selectIn("m-2", "Achei a causa");
+      const top = Number.parseFloat((bar() as HTMLElement).style.top);
+      expect(top).toBeGreaterThanOrEqual(8);
+      expect(top).toBeLessThanOrEqual(window.innerHeight - 8);
+    } finally {
+      Range.prototype.getBoundingClientRect = real;
+    }
+  });
+
+  test("a right click, or a press let go outside the window, doesn't stop a keyboard selection from showing the bar", async () => {
+    await renderApp(URL_OF(), { api: createFakeApi(seedState()) });
+    await settle(8);
+    const node = textNode(words("m-2"), "Achei a causa");
+    // The right click's mouseup never comes (its menu takes it).
+    await act(async () => fireEvent.mouseDown(node.parentElement as HTMLElement, { button: 2 }));
+    await selectByKeys(node, "Achei a causa");
+    expect(bar()).toBeTruthy();
+
+    // Let go outside the window: its mouseup lands elsewhere, the window's blur ends the press.
+    await act(async () => fireEvent.keyDown(document.body, { key: "Escape" }));
+    await act(async () => {
+      fireEvent.mouseDown(node.parentElement as HTMLElement, { button: 0 });
+      fireEvent.blur(window);
+    });
+    await selectByKeys(node, "Achei");
+    expect(bar()).toBeTruthy();
+  });
+});

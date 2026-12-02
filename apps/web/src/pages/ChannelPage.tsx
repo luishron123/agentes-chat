@@ -2447,7 +2447,11 @@ function ChannelView({
   // "Citar" on a passage selected in a message here: a chip in this composer (named for its author, linking it), then
   // the box takes the keyboard, its caret at the end, to write about it.
   const takeQuote = ({ messageId, text }: { messageId: string; text: string }) => {
-    const m = messages.data?.find((x) => x.id === messageId) ?? channelMessages.data?.find((x) => x.id === messageId);
+    // Any message drawn here: the latest page, the channel's, or one far back (older pages, or opened by its link).
+    const m =
+      messages.data?.find((x) => x.id === messageId) ??
+      channelMessages.data?.find((x) => x.id === messageId) ??
+      older.find((x) => x.id === messageId);
     if (!m) return;
     if (quotes.length >= MAX_QUOTES) {
       toast.show(t("textQuotes.full", { max: MAX_QUOTES }), "error");

@@ -141,7 +141,7 @@ function BlockFrame({
     return blockPage(html, host);
   }, [face, html, blockKey]);
 
-  const { url, failed } = usePageUrl(page ?? "", ready);
+  const { url, failed, onLoad } = usePageUrl(page ?? "", ready);
   useEffect(() => {
     if (failed) onFailed();
   }, [failed, onFailed]);
@@ -177,14 +177,18 @@ function BlockFrame({
   }, [rev]);
 
   if (!page || !url) return <div className="live-block__room" style={{ height: height || initialHeight }} />;
+  // A new frame for each URL, never a new `src` on the same one: Safari and the Mac app would add a step to the tab's
+  // history (see HtmlFrame).
   return (
     <iframe
+      key={url}
       ref={frame}
       className="live-block__frame"
       src={url}
       title={title}
       sandbox={PAGE_SANDBOX}
       referrerPolicy="no-referrer"
+      onLoad={onLoad}
       style={{ height: height || initialHeight }}
     />
   );

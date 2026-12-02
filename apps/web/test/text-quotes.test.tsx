@@ -50,8 +50,37 @@ const selectIn = async (id: string, text: string, root: ParentNode = document) =
 };
 
 const bar = () => screen().queryByRole("toolbar", { name: "Citar este trecho" });
+/** The passages in the composer, as a screen reader hears them, in the draft's order. */
 const chips = (root: HTMLElement = document.body) =>
-  Array.from(root.querySelectorAll<HTMLElement>(".composer-cite .ac-visually-hidden")).map((c) => c.textContent);
+  Array.from(root.querySelectorAll<HTMLElement>(".ac-composer__quote-said")).map((c) =>
+    (c.textContent ?? "").trim().replace(/\.$/, ""),
+  );
+/** The chip drawn over a passage, by the start of its words. */
+const chip = (title: string) =>
+  Array.from(document.querySelectorAll<HTMLElement>(".ac-composer__quote")).find(
+    (c) => c.title === title,
+  ) as HTMLElement;
+/** The main composer's text box. */
+const composerBox = () =>
+  screen()
+    .getAllByRole("combobox")
+    .find((el) => el.tagName === "TEXTAREA") as HTMLTextAreaElement;
+/** Types `value` in `box`, the caret at `caret` (its end when not given), as the box sees a person's typing. */
+const type = async (box: HTMLTextAreaElement, value: string, caret = value.length) => {
+  await act(async () => fireEvent.change(box, { target: { value } }));
+  await act(async () => {
+    box.focus();
+    box.setSelectionRange(caret, caret);
+  });
+};
+/** Quotes `text` of message `id` with the bar's Citar. */
+const quote = async (id: string, text: string, root: ParentNode = document) => {
+  await selectIn(id, text, root);
+  await click(within(bar() as HTMLElement).getByRole("button", { name: "Citar" }));
+  await settle(2);
+};
+/** The invisible marks of the passages in a box's text, in order. */
+const marksIn = (value: string) => value.match(/\u200B\u2003[\uFE00-\uFE0F]{3}(?:\u2060\u2003)+\u200B/g) ?? [];
 const posted = (state: ReturnType<typeof seedState>) =>
   state.calls.filter((c) => c.method === "chat.post").map((c) => c.args[2] as { body: string; threadId?: string });
 const linkTo = (id: string, thread = "") =>
@@ -81,12 +110,13 @@ describe("Citar in a channel", () => {
     await click(within(bar() as HTMLElement).getByRole("button", { name: "Citar" }));
     await settle(2);
     expect(chips()).toHaveLength(3);
-    const third = document.querySelectorAll(".composer-cite")[2] as HTMLElement;
-    expect(third.getAttribute("title")).toBe("o refresh");
-    await click(within(third).getByRole("button", { name: "Remover citação" }));
+    expect(marksIn(box.value)).toHaveLength(3);
+    expect(box.value.replace(/\u200B|\u2003|\u2060|[\uFE00-\uFE0F]/g, "")).toBe("");
+    await click(chip("o refresh").querySelector(".ac-composer__quote-x") as HTMLElement);
     expect(chips()).toEqual(["Citação de Ada: Achei a causa", "Citação de João: o login está devolvendo 401"]);
+    expect(marksIn(box.value)).toHaveLength(2);
 
-    await act(async () => fireEvent.change(box, { target: { value: "  vale olhar isso  " } }));
+    await type(box, `${box.value}  vale olhar isso  `);
     await click(screen().getByRole("button", { name: "Enviar" }));
     await settle(8);
     expect(posted(state).at(-1)?.body).toBe(
@@ -116,9 +146,7 @@ describe("Citar in a channel", () => {
     await select([textNode(words("m-1"), "login"), 3], [textNode(words("m-2"), "Achei"), 3]);
     expect(bar()).toBeNull();
 
-    const box = screen()
-      .getAllByRole("combobox")
-      .find((el) => el.tagName === "TEXTAREA") as HTMLTextAreaElement;
+    const box = composerBox();
     await act(async () => fireEvent.change(box, { target: { value: "um texto qualquer" } }));
     await act(async () => {
       box.focus();
@@ -158,6 +186,133 @@ describe("Citar in a channel", () => {
     );
     await settle(8);
     expect(chips()).toEqual(["Citação de Ada: Achei a causa"]);
+  });
+});
+
+describe("Citar where the caret is", () => {
+  const ADA = (text: string) => `> ${text}\n— Ada · ${linkTo("m-2")}`;
+  const JOAO = (text: string) => `> ${text}\n— João · ${linkTo("m-1")}`;
+  const send = async () => {
+    await click(screen().getByRole("button", { name: "Enviar" }));
+    await settle(8);
+  };
+
+  test("a passage goes in the middle, at the start or at the end, and is sent where it was", async () => {
+    const state = seedState();
+    await renderApp(URL_OF(), { api: createFakeApi(state) });
+    await settle(8);
+    const box = composerBox();
+
+    await type(box, "olha isso aqui", 5);
+    await quote("m-2", "Achei a causa");
+    const [mark] = marksIn(box.value);
+    expect(box.value).toBe(`olha ${mark}isso aqui`);
+    // The caret right after it, to go on writing.
+    expect(document.activeElement).toBe(box);
+    expect([box.selectionStart, box.selectionEnd]).toEqual([5 + (mark?.length ?? 0), 5 + (mark?.length ?? 0)]);
+    await send();
+    expect(posted(state).at(-1)?.body).toBe(`olha\n\n${ADA("Achei a causa")}\n\nisso aqui`);
+    expect(box.value).toBe("");
+
+    await type(box, "comentário", 0);
+    await quote("m-2", "Achei a causa");
+    await send();
+    expect(posted(state).at(-1)?.body).toBe(`${ADA("Achei a causa")}\n\ncomentário`);
+
+    await type(box, "comentário");
+    await quote("m-2", "Achei a causa");
+    await send();
+    expect(posted(state).at(-1)?.body).toBe(`comentário\n\n${ADA("Achei a causa")}`);
+  });
+
+  test("two passages on one line with words between them: sent in the draft's order, heard in it too", async () => {
+    const state = seedState();
+    await renderApp(URL_OF(), { api: createFakeApi(state) });
+    await settle(8);
+    const box = composerBox();
+
+    await quote("m-2", "Achei a causa");
+    await type(box, `${box.value} continuo escrevendo `);
+    await quote("m-1", "o login está devolvendo 401");
+    await type(box, `${box.value}, `);
+    await quote("m-2", "o refresh");
+    expect(marksIn(box.value)).toHaveLength(3);
+    expect(box.value.includes("\n")).toBe(false);
+    expect(chips()).toEqual([
+      "Citação de Ada: Achei a causa",
+      "Citação de João: o login está devolvendo 401",
+      "Citação de Ada: o refresh",
+    ]);
+    // A passage put between two others goes there, not at the end.
+    const second = box.value.indexOf(marksIn(box.value)[1] ?? "");
+    await act(async () => box.setSelectionRange(second, second));
+    await quote("m-2", "Achei");
+    expect(chips()[1]).toBe("Citação de Ada: Achei");
+
+    await send();
+    expect(posted(state).at(-1)?.body).toBe(
+      `${ADA("Achei a causa")}\n\ncontinuo escrevendo\n\n${ADA("Achei")}\n\n${JOAO("o login está devolvendo 401")}\n\n,\n\n${ADA("o refresh")}`,
+    );
+  });
+
+  test("a chip goes whole: Backspace and Delete take all of it, the arrows step over it, a part never stays", async () => {
+    await renderApp(URL_OF(), { api: createFakeApi(seedState()) });
+    await settle(8);
+    const box = composerBox();
+    await type(box, "ab", 1);
+    await quote("m-2", "Achei a causa");
+    const mark = marksIn(box.value)[0] ?? "";
+    const end = 1 + mark.length;
+    const key = (k: string, shift = false) => act(async () => fireEvent.keyDown(box, { key: k, shiftKey: shift }));
+
+    await act(async () => box.setSelectionRange(end, end));
+    await key("ArrowLeft");
+    expect([box.selectionStart, box.selectionEnd]).toEqual([1, 1]);
+    await key("ArrowRight");
+    expect([box.selectionStart, box.selectionEnd]).toEqual([end, end]);
+    await key("ArrowLeft", true);
+    expect([box.selectionStart, box.selectionEnd]).toEqual([1, end]);
+
+    // Backspace right after it selects all of it, and the browser's own delete takes that.
+    await act(async () => box.setSelectionRange(end, end));
+    await key("Backspace");
+    expect([box.selectionStart, box.selectionEnd]).toEqual([1, end]);
+    await act(async () => box.setSelectionRange(1, 1));
+    await key("Delete");
+    expect([box.selectionStart, box.selectionEnd]).toEqual([1, end]);
+    await act(async () => fireEvent.change(box, { target: { value: "ab" } }));
+    expect(chips()).toEqual([]);
+
+    // A keyboard that deletes one character of it (a phone's): all of it goes, the words stay.
+    await type(box, "ab", 1);
+    await quote("m-2", "Achei a causa");
+    const again = marksIn(box.value)[0] ?? "";
+    await act(async () => fireEvent.change(box, { target: { value: `a${again.slice(0, -1)}b` } }));
+    expect(box.value).toBe("ab");
+    expect(chips()).toEqual([]);
+  });
+
+  test("copying words with a chip gives the passage as a quote, nothing invisible", async () => {
+    await renderApp(URL_OF(), { api: createFakeApi(seedState()) });
+    await settle(8);
+    const box = composerBox();
+    await type(box, "olha  aqui", 5);
+    await quote("m-2", "Achei a causa");
+    let copied = "";
+    await act(async () => {
+      box.setSelectionRange(0, box.value.length);
+      fireEvent.copy(box, { clipboardData: { setData: (_: string, text: string) => (copied = text) } });
+    });
+    expect(copied).toBe(`olha\n\n${ADA("Achei a causa")}\n\naqui`);
+  });
+
+  test("at most 10 passages in a message: the 11th is left out, and I'm told", async () => {
+    await renderApp(URL_OF(), { api: createFakeApi(seedState()) });
+    await settle(8);
+    for (let i = 0; i < 11; i++) await quote("m-2", "Achei a causa");
+    expect(chips()).toHaveLength(10);
+    expect(marksIn(composerBox().value)).toHaveLength(10);
+    expect(screen().getByText("Dá para citar até 10 trechos numa mensagem.")).toBeTruthy();
   });
 });
 

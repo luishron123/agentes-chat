@@ -7858,11 +7858,6 @@ html:not([data-pointer]) .composer-reply__close:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
-/* A passage quoted with "Citar" (`QuoteChips`): its start in normal weight, the whole of it on hover. */
-.composer-cite {
-  font-weight: 500;
-  cursor: default;
-}
 /* "Citar" over text selected in a message (`QuoteSelectionBar`): a small glass strip, placed by its script. */
 .quote-bar {
   position: fixed;

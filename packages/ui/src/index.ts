@@ -447,6 +447,21 @@ export {
 } from "./components/voice-recorder";
 export { Reaction, Reactions, type WorkStep, WorkSummary } from "./components/Work";
 export { WorkLine, WorkLineAction, type WorkLineTone, WorkPlan } from "./components/WorkLine";
+export {
+  type ComposerQuote,
+  type ComposerQuotes,
+  dropLostQuotes,
+  expandInlineQuotes,
+  inlineQuoteRanges,
+  inlineQuoteRoom,
+  inlineQuoteSelection,
+  inlineQuoteToken,
+  MAX_QUOTE_ROOM,
+  MIN_QUOTE_ROOM,
+  protectInlineQuoteEdit,
+  type QuoteRange,
+  withoutQuotes,
+} from "./composer-quotes";
 export { COMPUTER_GRID, COMPUTER_KINDS, COMPUTER_STATES, drawComputer, PHONE_KINDS } from "./computer/portrait.js";
 export { cx } from "./cx";
 export {
@@ -603,6 +618,7 @@ export {
 } from "./timezones";
 export { installTitleTips, TITLE_TIP_GRACE_MS, TITLE_TIP_ID, TITLE_TIP_OPEN_MS } from "./title-tips";
 export { dragsFiles, pastedFiles, transferFiles } from "./transfer";
+export { typeInto } from "./type-into";
 export {
   ChartTip,
   type ChartTipAt,

@@ -167,7 +167,7 @@ import { isTalkerReply, noticeOf, routineReportText, talkerWaited } from "@agent
 import { brainUnavailableOf, isOfflineNotice } from "@agenteschat/client/lib/outages";
 import { can, leavesChannel, makesAgents, managesChannel, setsAutoReply } from "@agenteschat/client/lib/permissions";
 import { modelStandInText } from "@agenteschat/client/lib/plan-usage";
-import { cleanQuoteText, composeWithQuotes, MAX_QUOTES, withQuote } from "@agenteschat/client/lib/quotes";
+import { cleanQuoteText, MAX_QUOTES, quoteBlock, quoteChipText, type TextQuote } from "@agenteschat/client/lib/quotes";
 import { reachHandoffs } from "@agenteschat/client/lib/reach";
 import { localMeta, replyOf } from "@agenteschat/client/lib/reply";
 import { isRightHand } from "@agenteschat/client/lib/right-hand";
@@ -196,6 +196,7 @@ import {
   ComposerFile,
   type ComposerFormatLabels,
   type ComposerProps,
+  type ComposerQuotes,
   type ComposerVoice,
   cx,
   DayDivider,
@@ -203,8 +204,10 @@ import {
   DialogBody,
   DialogFooter,
   DialogSearchList,
+  dropLostQuotes,
   EmptyState,
   EventPillAction,
+  expandInlineQuotes,
   Field,
   FORMAT_KINDS,
   type FormatKind,
@@ -212,6 +215,10 @@ import {
   Icon,
   type IconName,
   Input,
+  inlineQuoteRanges,
+  inlineQuoteRoom,
+  inlineQuoteSelection,
+  inlineQuoteToken,
   isIdHandle,
   Locked,
   Mention,
@@ -236,7 +243,9 @@ import {
   Spinner,
   Switch,
   skeletonOnScreen,
+  typeInto,
   type VoiceNotice,
+  withoutQuotes,
 } from "@agenteschat/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate, useRouter } from "@tanstack/react-router";
@@ -268,7 +277,7 @@ import { ClippedBody } from "@/chat/ClippedBody";
 import { LongDraftNotice } from "@/chat/LongDraftNotice";
 import { useConversationLook, useConversationWallpaper } from "@/chat/look";
 import { MessageBody } from "@/chat/MessageBody";
-import { QUOTABLE, QuoteChips, QuoteSelectionBar } from "@/chat/QuoteSelection";
+import { QUOTABLE, QuoteSelectionBar } from "@/chat/QuoteSelection";
 import { readingLanding } from "@/chat/reading";
 import {
   blockRowByRun,
@@ -665,6 +674,7 @@ function DraftComposer({
   longNotice,
   onTyped,
   header,
+  inlineQuotes,
   ...props
 }: Omit<ComposerProps, "value" | "onChange" | "sendBlocked" | "notice"> & {
   draft: DraftStore;
@@ -677,11 +687,14 @@ function DraftComposer({
 }) {
   const text = useDraftText(draft);
   const finishing = handed !== undefined && /:\s*$/.test(handed) && text === handed;
-  const tooLong = tooLongToSend(text);
+  // Measured as it goes out: the quoted passages in full, in their places.
+  const sent = inlineQuotes ? expandInlineQuotes(text, inlineQuotes) : text;
+  const tooLong = tooLongToSend(sent);
   const locked = useLockedMentions(text);
   return (
     <Composer
       {...props}
+      inlineQuotes={inlineQuotes}
       header={
         header || (finishing ? finishingHint : locked.length > 0 ? <TalkComposerHint agents={locked} /> : undefined)
       }
@@ -691,7 +704,7 @@ function DraftComposer({
         onTyped(v);
       }}
       sendBlocked={uploading || tooLong}
-      notice={tooLong ? longNotice(text) : undefined}
+      notice={tooLong ? longNotice(sent) : undefined}
     />
   );
 }
@@ -1012,9 +1025,34 @@ function ChannelView({
     draftKey ? peekDraft(draftKey) : undefined,
   );
   const setDraft = draft.set;
-  // Passages taken with "Citar" from this conversation's messages, as chips in its composer: they wait here while I
-  // look at another conversation (this tab only), and go ahead of the text when it is sent.
+  // Passages taken with "Citar" from this conversation's messages, as chips in its composer's text, where the caret
+  // was: they wait here while I look at another conversation (this tab only), and go in their place when it is sent.
+  // Each is keyed by its mark in the draft; one taken out stays listed until the message goes, for ⌘Z to bring back.
   const [quotes, setQuotes] = useQuoteDraft(me.user.id, draftKeyOf(channel.id, thread?.id));
+  const quoteMap = useMemo<ComposerQuotes>(
+    () =>
+      Object.fromEntries(
+        quotes.map((q) => [
+          q.key,
+          {
+            markdown: quoteBlock(q),
+            preview: quoteChipText(q.text),
+            full: q.text,
+            spoken: q.authorName
+              ? t("textQuotes.chipOf", { name: q.authorName, text: q.text })
+              : t("textQuotes.chip", { text: q.text }),
+          },
+        ]),
+      ),
+    [quotes, t],
+  );
+  // A draft kept across a reload has lost its passages (they live in this tab): their marks go, the words stay.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per conversation, with its passages as they are then
+  useEffect(() => {
+    const now = draft.get();
+    const clean = dropLostQuotes(now, quoteMap);
+    if (clean !== now) setDraft(clean);
+  }, [draft]);
   // A first task handed with a blank at its end ("…para este cliente:"): a hint to finish it, gone at the first key.
   const [handed] = useState(() => (draftKey ? peekDraft(draftKey) : undefined));
   // Stopping is immediate, nothing asked (what it did stays, "Continuar" picks it up): the composer's
@@ -1344,6 +1382,43 @@ function ChannelView({
       .map((a) => a.id);
 
   const toast = useToast();
+  /**
+   * Passages taken ("Citar"): each a chip in the composer's text where its caret is (its end when the box isn't
+   * drawn), side by side when several come at once, then the box takes the keyboard, its caret after them, to write
+   * about them. Past `MAX_QUOTES` in the text, the rest are left out and the person is told.
+   */
+  const placeQuotes = (taken: Omit<TextQuote, "key">[]) => {
+    const now = draft.get();
+    const room = MAX_QUOTES - inlineQuoteRanges(now, quoteMap).length;
+    const fit = taken.filter((q) => q.text.trim()).slice(0, Math.max(0, room));
+    if (fit.length < taken.length) toast.show(t("textQuotes.full", { max: MAX_QUOTES }), "error");
+    if (fit.length === 0) return;
+    const box = composer.current;
+    const where =
+      box && box.value === now
+        ? inlineQuoteSelection(inlineQuoteRanges(now, quoteMap), box.selectionStart, box.selectionEnd)
+        : { start: now.length, end: now.length };
+    let marks = "";
+    const added: TextQuote[] = [];
+    for (const q of fit) {
+      // A mark of its own: not one listed (a passage taken out may come back with ⌘Z), nor one just made.
+      const key = inlineQuoteToken(now + marks, quoteMap, inlineQuoteRoom(box, quoteChipText(q.text)));
+      if (!key) break;
+      marks += key;
+      added.push({ ...q, key });
+    }
+    if (added.length === 0) return;
+    setQuotes((list) => [...list, ...added]);
+    const next = now.slice(0, where.start) + marks + now.slice(where.end);
+    const caret = where.start + marks.length;
+    if (!box || !typeInto(box, next)) setDraft(next);
+    requestAnimationFrame(() => {
+      const el = composer.current;
+      if (!el) return;
+      el.focus({ preventScroll: true });
+      el.setSelectionRange(caret, caret);
+    });
+  };
   // "Citar" on words of the file beside this conversation: chips named for the file and linking it, as a passage of a
   // message is named for its author. They waited on the page while the conversation was being made.
   const fileQuotes = fileHere?.quotes ?? [];
@@ -1353,23 +1428,8 @@ function ChannelView({
     if (!fileHere || fileQuotes.length === 0) return;
     const link = `${publicOrigin()}${filePath(org.id, fileHere.artifactId)}`;
     const authorName = fileHere.title.trim() || t("live.conversation.untitled");
-    const taken = fileQuotes.slice(0, Math.max(0, MAX_QUOTES - quotes.length));
-    if (taken.length < fileQuotes.length) toast.show(t("textQuotes.full", { max: MAX_QUOTES }), "error");
-    if (taken.length > 0) {
-      setQuotes((now) =>
-        taken.reduce(
-          (list, q) => withQuote(list, { key: `file:${q.key}`, text: cleanQuoteText(q.text), authorName, link }),
-          now,
-        ),
-      );
-    }
+    placeQuotes(fileQuotes.map((q) => ({ text: cleanQuoteText(q.text), authorName, link })));
     fileHere.tookQuotes?.(fileQuotes.map((q) => q.key));
-    requestAnimationFrame(() => {
-      const box = composer.current;
-      if (!box) return;
-      box.focus({ preventScroll: true });
-      box.setSelectionRange(box.value.length, box.value.length);
-    });
   }, [fileQuotesKey, fileHere?.rootId]);
   const planToast = usePlanToast();
   const qc = useQueryClient();
@@ -2119,7 +2179,7 @@ function ChannelView({
     chrome?.panel ? null : channel.id,
     dmWithAgent ? colorOf(dmWithAgent) : undefined,
   );
-  // The composer's pills: the mission this message answers, which can be called off, then the passages quoted.
+  // The composer's pill: the mission this message answers, which can be called off.
   const missionPill = missionReply ? (
     <span className="ac-composer__pill composer-reply">
       <Icon name="message" size={14} />
@@ -2134,19 +2194,8 @@ function ChannelView({
       </button>
     </span>
   ) : null;
-  const composerPills =
-    missionPill || quotes.length > 0 ? (
-      <>
-        {missionPill}
-        <QuoteChips
-          quotes={quotes}
-          onRemove={(key) => {
-            setQuotes((now) => now.filter((q) => q.key !== key));
-            composer.current?.focus();
-          }}
-        />
-      </>
-    ) : undefined;
+  // The passages quoted are chips in the text itself (`inlineQuotes`), not here.
+  const composerPills = missionPill ?? undefined;
   // "/" commands, for the DM agent or the channel's suggested agent.
   const commandAgent = dmAgent ?? suggestedAgent;
   const navigateTo = useNavigate();
@@ -2467,13 +2516,16 @@ function ChannelView({
   }, [canAttach]);
   // A draft past the length limit goes as a text file instead, which agents open like any other.
   const draftAsFile = () => {
-    addFiles([new File([draft.get()], t("channel.tooLong.fileName"), { type: "text/plain" })]);
+    addFiles([
+      new File([expandInlineQuotes(draft.get(), quoteMap)], t("channel.tooLong.fileName"), { type: "text/plain" }),
+    ]);
     setDraft("");
+    setQuotes([]);
   };
   const attached = files.flatMap((f) => (f.status === "done" && f.ref ? [f.ref] : []));
   const uploading = files.some((f) => f.status === "uploading");
-  // "Citar" on a passage selected in a message here: a chip in this composer (named for its author, linking it), then
-  // the box takes the keyboard, its caret at the end, to write about it.
+  // "Citar" on a passage selected in a message here: a chip in this composer's text where the caret is, named for its
+  // author and linking the message.
   const takeQuote = ({ messageId, text }: { messageId: string; text: string }) => {
     // Any message drawn here: the latest page, the channel's, or one far back (older pages, or opened by its link).
     const m =
@@ -2481,41 +2533,29 @@ function ChannelView({
       channelMessages.data?.find((x) => x.id === messageId) ??
       older.find((x) => x.id === messageId);
     if (!m) return;
-    if (quotes.length >= MAX_QUOTES) {
-      toast.show(t("textQuotes.full", { max: MAX_QUOTES }), "error");
-      return;
-    }
-    const quote = {
-      key: `${messageId}:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 8)}`,
-      text,
-      authorName: dir.authorName(m.author, m.meta),
-      link: messageLink(publicOrigin(), org.id, m),
-    };
-    setQuotes((now) => withQuote(now, quote));
-    const box = composer.current;
-    if (box) {
-      box.focus();
-      box.setSelectionRange(box.value.length, box.value.length);
-    }
+    placeQuotes([{ text, authorName: dir.authorName(m.author, m.meta), link: messageLink(publicOrigin(), org.id, m) }]);
   };
 
   // A key pasted in the message: nothing goes out until the person chooses (`KeyGuardDialog`).
   const [keyAsk, setKeyAsk] = useState<{ text: string; found: FoundKey; interrupt?: boolean } | null>(null);
   const onSend = (typed: string, opts?: { interrupt?: boolean; keyChecked?: boolean }) => {
-    if (uploading || (!typed && attached.length === 0 && quotes.length === 0)) return;
+    // The words alone (the passages' marks out), and whether a passage waits in the text.
+    const words = withoutQuotes(typed).trim();
+    const quoting = inlineQuoteRanges(typed, quoteMap).length > 0;
+    if (uploading || (!words && attached.length === 0 && !quoting)) return;
     // Only what I typed is checked for a key: a quoted passage is a message already in the conversation.
-    const found = opts?.keyChecked ? null : looksLikeApiKey(typed);
+    const found = opts?.keyChecked ? null : looksLikeApiKey(words);
     if (found) {
       setKeyAsk({ text: typed, found, interrupt: opts?.interrupt });
       return;
     }
-    if (attached.length === 0 && quotes.length === 0 && parseMissionCommand(typed)) {
-      void runCommand(typed);
+    if (attached.length === 0 && !quoting && parseMissionCommand(words)) {
+      void runCommand(words);
       return;
     }
-    // The quoted passages first ("> …", then who wrote it and the link), then what I typed (`composeWithQuotes`).
+    // The words and the passages in the draft's order, each passage a quote ("> …", then who wrote it and the link).
     const sentQuotes = quotes;
-    const text = composeWithQuotes(sentQuotes, typed);
+    const text = expandInlineQuotes(typed, quoteMap);
     if (missionReply && text) {
       const target = missionReply;
       setDraft("");
@@ -2605,15 +2645,17 @@ function ChannelView({
           onRecording: () => sendTyping(undefined, "voice"),
           onTake: ({ blob, durationMs, peaks }) => {
             const typed = draft.get().trim();
-            const found = looksLikeApiKey(typed);
-            // The quoted passages go with the recording, ahead of its text, like a typed message.
-            const sentQuotes = quotes;
-            const text = found ? "" : typed;
+            const found = looksLikeApiKey(withoutQuotes(typed));
+            // The quoted passages go with the recording, in their places in its text, like a typed message; with a
+            // key in the text, they stay in the box with it. A refused take keeps them in its "Não enviada" row's text.
+            const text = found ? "" : expandInlineQuotes(typed, quoteMap);
             toBottom(true);
             setQuote(null);
-            setQuotes([]);
             if (found) setKeyAsk({ text: typed, found });
-            else if (text) setDraft("");
+            else if (typed) {
+              setDraft("");
+              setQuotes([]);
+            }
             const sentFiles = files.filter((f) => f.status === "done" && f.ref);
             const uploading = setInterval(() => sendTyping(undefined, "voice", true), 1000);
             const meta = localMeta(quote, quote ? dir.authorName(quote.author, quote.meta) : "", attached);
@@ -2628,7 +2670,7 @@ function ChannelView({
                 threadId: thread ? thread.id : null,
                 replyTo: quote?.id ?? null,
                 language: i18n.language.split("-")[0] ?? null,
-                text: composeWithQuotes(sentQuotes, text),
+                text,
                 meta,
                 liveRef: liveRef ? { artifactId: liveRef.artifactId, selection: liveRef.selection } : null,
                 openThread,
@@ -3420,7 +3462,9 @@ function ChannelView({
                                     : undefined
                                 }
                                 onFiles={canAttach ? addFiles : undefined}
-                                canSendEmpty={attached.length > 0 || quotes.length > 0}
+                                canSendEmpty={attached.length > 0}
+                                inlineQuotes={quoteMap}
+                                quoteRemoveLabel={t("textQuotes.remove")}
                                 format={formatLabels}
                                 emoji={mediaTabs ? { ...emojiLabels, button: mediaTabs.button } : emojiLabels}
                                 pickerTabs={mediaTabs?.tabs}

@@ -331,6 +331,16 @@ export function LiveFilePage({
     },
     [showTalk, selected],
   );
+  // Beside a conversation (`FilePanel`), "Citar" goes to that conversation's composer, where the person is talking;
+  // "Sobre o trecho" stays the file's own conversation's.
+  const besideQuote = panel?.onQuote;
+  const quoteBeside = useCallback(
+    (text: string) => {
+      if (!text.trim() || !besideQuote || !artifact) return;
+      besideQuote({ id: artifact.id, title: artifact.title }, text);
+    },
+    [besideQuote, artifact],
+  );
   const tookQuotes = useCallback((keys: readonly string[]) => {
     const took = new Set(keys);
     setQuotes((now) => now.filter((q) => !took.has(q.key)));
@@ -521,7 +531,7 @@ export function LiveFilePage({
                       onStopFollowing={stopFollowing}
                       onSelection={onSelection}
                       onAsk={previewing ? undefined : ask}
-                      onQuote={previewing ? undefined : quote}
+                      onQuote={previewing ? undefined : besideQuote ? quoteBeside : quote}
                       reveal={previewing ? null : reveal}
                       onVersions={() => setVersionsOpen((o) => !o)}
                     />

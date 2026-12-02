@@ -22,6 +22,7 @@ import { useTranslation } from "react-i18next";
 import { QUOTABLE, QUOTE_SOURCE, QuotableHere } from "@/chat/QuoteSelection";
 import { usePageUrl } from "@/components/artifacts/HtmlFrame";
 import { useArtifactViewer } from "@/components/artifacts/viewer-context";
+import { FilePanelContext } from "@/components/live/open";
 import { useOrg } from "@/components/org-context";
 import { CardSky, colorOf } from "@/components/Sky";
 import { useDirectory } from "@/hooks/useDirectory";
@@ -369,6 +370,8 @@ export function LiveBlockCard({ id, version }: { id: string; version?: number })
   const keep = useKeepBlock(org.id, id);
   const toast = useToast();
   const quotableHere = useContext(QuotableHere);
+  // In a conversation, large in the panel beside it; elsewhere (the Drive, a page of its own) in a window.
+  const beside = useContext(FilePanelContext);
   const a = query.data;
   if (a?.content.kind !== "block") {
     return (
@@ -403,13 +406,18 @@ export function LiveBlockCard({ id, version }: { id: string; version?: number })
             icon="expand"
             aria-label={t("blocks.openBig")}
             title={t("blocks.openBig")}
-            onClick={() => viewer.open(a.id)}
+            onClick={() => (beside ? beside(a.id, version) : viewer.open(a.id))}
           />
           <Menu
             align="end"
             label={t("blocks.more")}
             trigger={<Button variant="ghost" size="sm" iconOnly icon="more" aria-label={t("blocks.more")} />}
           >
+            {beside && (
+              <MenuItem icon="external" onSelect={() => viewer.open(a.id)}>
+                {t("blocks.openWindow")}
+              </MenuItem>
+            )}
             <MenuItem
               icon="drive"
               disabled={a.inDrive || keep.isPending}

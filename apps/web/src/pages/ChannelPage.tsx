@@ -1443,6 +1443,16 @@ function ChannelView({
     placeQuotes(fileQuotes.map((q) => ({ text: cleanQuoteText(q.text), authorName, link })));
     fileHere.tookQuotes?.(fileQuotes.map((q) => q.key));
   }, [fileQuotesKey, fileHere?.rootId]);
+  // "Citar" on words of a file, panel or page open beside this conversation (`FilePanel`): a chip named for it and
+  // linking it, as one taken from the file's own page.
+  const quoteFile = (file: { id: string; title: string }, text: string) =>
+    placeQuotes([
+      {
+        text: cleanQuoteText(text),
+        authorName: file.title.trim() || t("live.conversation.untitled"),
+        link: `${publicOrigin()}${filePath(org.id, file.id)}`,
+      },
+    ]);
   const planToast = usePlanToast();
   const qc = useQueryClient();
   const post = usePostMessage(org.id, channel.id, {
@@ -3736,7 +3746,12 @@ function ChannelView({
               )}
               {filePlace && (
                 <Suspense fallback={null}>
-                  <FilePanel key={filePlace.fileId} place={filePlace} onClose={closeFilePanel} />
+                  <FilePanel
+                    key={filePlace.fileId}
+                    place={filePlace}
+                    onClose={closeFilePanel}
+                    {...(canAttach ? { onQuote: quoteFile } : {})}
+                  />
                 </Suspense>
               )}
             </ThreadsAndFiles>

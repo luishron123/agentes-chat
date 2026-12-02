@@ -27,10 +27,14 @@ const SAVING_AFTER_MS = 400;
 /** Kinds whose page carries its own title and meta row, Wiki style (a document, ADR 0200): only the top row here. */
 const TITLED_ON_THE_PAGE: ReadonlySet<string> = new Set(["document"]);
 
-/** The ways out of a file in the panel beside a conversation: open it on its own page (↗), or close it (×). */
+/**
+ * The ways out of a file in the panel beside a conversation: open it on its own page (↗), or close it (×). And,
+ * where that conversation takes a message, "Citar" on the file's words: a chip in its composer, named for the file.
+ */
 export interface LivePanelControls {
   onClose: () => void;
   onExpand: () => void;
+  onQuote?: (file: { id: string; title: string }, text: string) => void;
 }
 
 /**

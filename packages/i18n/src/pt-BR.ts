@@ -11278,6 +11278,8 @@ export const ptBR = {
       label: "Thread",
       expand: "Abrir em tela cheia",
       close: "Fechar a thread",
+      resize: "Largura da thread",
+      resizeHint: "Arraste para mudar a largura · clique duas vezes para voltar ao padrão",
     },
     view: {
       in: "thread em #{{channel}}",

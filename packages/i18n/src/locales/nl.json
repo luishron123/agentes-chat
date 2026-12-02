@@ -10717,7 +10717,9 @@
     "side": {
       "label": "Thread",
       "expand": "Volledig scherm openen",
-      "close": "De thread sluiten"
+      "close": "De thread sluiten",
+      "resize": "Breedte van de thread",
+      "resizeHint": "Sleep om de breedte te wijzigen · dubbelklik om terug te zetten"
     },
     "view": {
       "in": "thread in #{{channel}}",

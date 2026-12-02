@@ -38,6 +38,7 @@ import { useOrg } from "@/components/org-context";
 import { SelectionBar } from "@/components/SelectionBar";
 import { SidePanel } from "@/components/SidePanel";
 import { ThreadStatusChip, useThreadControls } from "@/components/threads/ThreadBits";
+import { THREAD_SIZED, ThreadGrip } from "@/components/threads/ThreadGrip";
 import { useRightHandLook } from "@/hooks/useRightHandLook";
 import { useOpenParam } from "@/lib/open-param";
 import { useToast } from "@/lib/toast";
@@ -368,7 +369,7 @@ export function ThreadsPage({ initialTab, initialChannel }: { initialTab?: Threa
       </div>
       {openId && (
         // The thread itself, as a channel opens one beside its conversation: no details to go through first.
-        <SidePanel label={t("threads.side.label")} onClose={() => setOpenId(null)}>
+        <SidePanel className={THREAD_SIZED} label={t("threads.side.label")} onClose={() => setOpenId(null)}>
           <ThreadPage
             key={openId}
             threadId={openId}
@@ -378,6 +379,7 @@ export function ThreadsPage({ initialTab, initialChannel }: { initialTab?: Threa
               toast.show(t("threads.view.notFoundTitle"));
             }}
           />
+          <ThreadGrip />
         </SidePanel>
       )}
       {controls.dialog}

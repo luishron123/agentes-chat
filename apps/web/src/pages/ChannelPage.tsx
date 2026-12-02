@@ -275,7 +275,7 @@ import { ClippedBody } from "@/chat/ClippedBody";
 import { LongDraftNotice } from "@/chat/LongDraftNotice";
 import { useConversationLook, useConversationWallpaper } from "@/chat/look";
 import { MessageBody } from "@/chat/MessageBody";
-import { QUOTABLE, QuoteSelectionBar } from "@/chat/QuoteSelection";
+import { QUOTABLE, QuotableHere, QuoteSelectionBar } from "@/chat/QuoteSelection";
 import { readingLanding } from "@/chat/reading";
 import {
   blockRowByRun,
@@ -2476,16 +2476,23 @@ function ChannelView({
   };
   const attached = files.flatMap((f) => (f.status === "done" && f.ref ? [f.ref] : []));
   const uploading = files.some((f) => f.status === "uploading");
-  // "Citar" on a passage selected in a message here: a chip in this composer's text where the caret is, named for its
-  // author and linking the message.
-  const takeQuote = ({ messageId, text }: { messageId: string; text: string }) => {
+  // "Citar" on a passage selected in a message here (or in a panel it carries, `source`): a chip in this composer's
+  // text where the caret is, named for its author (and the panel) and linking the message.
+  const takeQuote = ({ messageId, text, source }: { messageId: string; text: string; source?: string }) => {
     // Any message drawn here: the latest page, the channel's, or one far back (older pages, or opened by its link).
     const m =
       messages.data?.find((x) => x.id === messageId) ??
       channelMessages.data?.find((x) => x.id === messageId) ??
       older.find((x) => x.id === messageId);
     if (!m) return;
-    placeQuotes([{ text, authorName: dir.authorName(m.author, m.meta), link: messageLink(publicOrigin(), org.id, m) }]);
+    const author = dir.authorName(m.author, m.meta);
+    placeQuotes([
+      {
+        text,
+        authorName: source?.trim() ? `${author} · ${source.trim()}` : author,
+        link: messageLink(publicOrigin(), org.id, m),
+      },
+    ]);
   };
 
   // A key pasted in the message: nothing goes out until the person chooses (`KeyGuardDialog`).
@@ -5424,11 +5431,14 @@ export const TimelineMessage = memo(function TimelineMessage({
             )}
             {artifacts.length > 0 && (
               <ImageSet refs={artifacts}>
-                <div className="artifact-cards">
-                  {artifacts.map((r) => (
-                    <ArtifactCard key={`${r.id}@${r.version}`} artifact={r} alone={artifacts.length === 1} />
-                  ))}
-                </div>
+                {/* An interactive panel of a sent message gives its words to "Citar", as the message's do. */}
+                <QuotableHere.Provider value={!m.local && !readOnly}>
+                  <div className="artifact-cards">
+                    {artifacts.map((r) => (
+                      <ArtifactCard key={`${r.id}@${r.version}`} artifact={r} alone={artifacts.length === 1} />
+                    ))}
+                  </div>
+                </QuotableHere.Provider>
               </ImageSet>
             )}
             {/* A picture, a video or a PDF with comments (ADR 0208): its line, to its page. */}

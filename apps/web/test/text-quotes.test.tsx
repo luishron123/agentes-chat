@@ -316,6 +316,65 @@ describe("Citar where the caret is", () => {
   });
 });
 
+describe("Citar in a panel", () => {
+  test("words of a panel are quoted with its name; its fields keep their own selection and typing", async () => {
+    const state = seedState();
+    const api = createFakeApi(state);
+    const panel = await state.drive?.create(ORG_ID, {
+      title: "Painel de margem",
+      channelId: ENG_ID,
+      content: {
+        kind: "block",
+        spec: {
+          parts: [
+            { type: "text", text: "Margem de 30% no plano anual" },
+            { type: "field", name: "nota", label: "Nota", value: "rascunho da nota" },
+          ],
+        },
+      },
+    });
+    state.messages.push({
+      id: "p-1",
+      channelId: ENG_ID,
+      threadId: null,
+      author: { type: "agent", id: ADA_ID },
+      body: "Montei o painel",
+      mentionedAgentIds: [],
+      agentRunId: null,
+      createdAt: new Date(NOW.getTime() - 60_000).toISOString(),
+      meta: { artifacts: [{ id: panel?.id, version: 1 }] },
+    } as Message);
+    await renderApp(URL_OF(), { api });
+    await settle(12);
+    const card = document.querySelector('[data-quote-source="Painel de margem"]') as HTMLElement;
+    expect(card).toBeTruthy();
+
+    // Its field: selecting its words is the field's, typing in it still works.
+    const field = within(card).getByRole("textbox") as HTMLInputElement;
+    await act(async () => {
+      field.focus();
+      field.setSelectionRange(0, 8);
+      fireEvent.mouseUp(field);
+    });
+    await settle(3);
+    expect(bar()).toBeNull();
+    await act(async () => fireEvent.change(field, { target: { value: "outra nota" } }));
+    expect(field.value).toBe("outra nota");
+
+    // A press on its text takes the focus out of the field, as a browser does.
+    await act(async () => field.blur());
+    const node = textNode(card, "Margem de 30%");
+    const at = node.data.indexOf("Margem de 30%");
+    await select([node, at], [node, at + "Margem de 30%".length]);
+    await click(within(bar() as HTMLElement).getByRole("button", { name: "Citar" }));
+    await settle(2);
+    expect(chips()).toEqual(["Citação de Ada · Painel de margem: Margem de 30%"]);
+    await click(screen().getByRole("button", { name: "Enviar" }));
+    await settle(8);
+    expect(posted(state).at(-1)?.body).toBe(`> Margem de 30%\n— Ada · Painel de margem · ${linkTo("p-1")}`);
+  });
+});
+
 describe("Citar in a thread's panel", () => {
   test("a passage of a thread reply goes to the thread's composer, not the channel's", async () => {
     const state = seedState();

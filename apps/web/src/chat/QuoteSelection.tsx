@@ -1,5 +1,5 @@
-import { cleanQuoteText, quoteChipText, type TextQuote } from "@agenteschat/client/lib/quotes";
-import { Button, Icon } from "@agenteschat/ui";
+import { cleanQuoteText } from "@agenteschat/client/lib/quotes";
+import { Button } from "@agenteschat/ui";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -163,36 +163,5 @@ export function QuoteSelectionBar({
       </Button>
     </div>,
     document.body,
-  );
-}
-
-/** The passages waiting in the composer, as chips in its pill line: the start of each, all of it on hover, × drops it. */
-export function QuoteChips({ quotes, onRemove }: { quotes: readonly TextQuote[]; onRemove: (key: string) => void }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      {quotes.map((q) => (
-        <span key={q.key} className="ac-composer__pill composer-reply composer-cite" title={q.text} data-quote={q.key}>
-          <Icon name="quote" size={14} />
-          <span className="ac-composer__pill-text" aria-hidden="true">
-            {quoteChipText(q.text)}
-          </span>
-          {/* Read out whole, with who wrote it (the chip shows only its start). */}
-          <span className="ac-visually-hidden">
-            {q.authorName
-              ? t("textQuotes.chipOf", { name: q.authorName, text: q.text })
-              : t("textQuotes.chip", { text: q.text })}
-          </span>
-          <button
-            type="button"
-            className="composer-reply__close"
-            aria-label={t("textQuotes.remove")}
-            onClick={() => onRemove(q.key)}
-          >
-            <Icon name="close" size={14} />
-          </button>
-        </span>
-      ))}
-    </>
   );
 }

@@ -283,7 +283,7 @@ describe("a live file's conversation", () => {
     await waitFor(() => expect(composer().value).toBe("@ada soma por situação "));
   });
 
-  test("Citar in the file: the conversation opens (made now if new), a chip named for the file goes first, the selection beside it", async () => {
+  test("Citar in the file: the conversation opens (made now if new), a chip named for the file in the text, the selection beside it", async () => {
     const { api, state, file } = await setup();
     await open(`/org/${ORG_ID}/drive/${file.id}`, api);
     expect(panel()).toBeNull();
@@ -291,8 +291,8 @@ describe("a live file's conversation", () => {
     await click(within(editor()).getByRole("button", { name: "quote words" }));
     await settle(8);
     const chips = () =>
-      Array.from((panel() as HTMLElement).querySelectorAll(".composer-cite .ac-visually-hidden")).map(
-        (c) => c.textContent,
+      Array.from((panel() as HTMLElement).querySelectorAll(".ac-composer__quote-said")).map((c) =>
+        (c.textContent ?? "").trim().replace(/\.$/, ""),
       );
     await waitFor(() => expect(chips()).toEqual(["Citação de Orçamento: Total por situação\nPago: 1.200"]));
     // "Sobre o trecho…" stays as it was, beside the chip.
@@ -301,8 +301,10 @@ describe("a live file's conversation", () => {
     await click(within(editor()).getByRole("button", { name: "quote words" }));
     await settle(4);
     expect(chips()).toHaveLength(2);
-    await click((panel() as HTMLElement).querySelectorAll(".composer-cite button")[1] as Element);
-    await type(composer(), "Confere isso");
+    await click((panel() as HTMLElement).querySelectorAll(".ac-composer__quote-x")[1] as Element);
+    expect(chips()).toHaveLength(1);
+    // Words typed after the chip go after its passage.
+    await type(composer(), `${composer().value} Confere isso`);
     await act(async () => fireEvent.keyDown(composer(), { key: "Enter" }));
     await settle(6);
     const sent = state.calls.filter((c) => c.method === "chat.post").at(-1)?.args[2] as

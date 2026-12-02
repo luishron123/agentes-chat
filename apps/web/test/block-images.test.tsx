@@ -10,7 +10,8 @@ import { renderApp, screen, settle } from "./render";
 
 /**
  * Pictures in an interactive panel (an `image` part): drawn from the workspace's own file at its version, through
- * its thumbnail; pressed, opened in the viewer; a picture that can't be drawn says so in its place.
+ * its thumbnail (its whole file when it has none); pressed, opened in the viewer; a picture that can't be drawn
+ * says so in its place.
  */
 
 afterEach(() => cleanup());
@@ -70,13 +71,28 @@ describe("a picture in a panel", () => {
     expect(screen().queryByRole("dialog")).not.toBeNull();
   });
 
+  test("one the server doesn't make small (a GIF) shows its whole file, still opening in the viewer", async () => {
+    const card = await withPanel([{ type: "image", file: PICTURE, version: 2, alt: "Caixa animada" }]);
+    const thumb = card.querySelector(".spec-block__image img") as HTMLImageElement;
+    expect(thumb.getAttribute("src")).toContain("/thumb?");
+    await act(async () => fireEvent.error(thumb));
+    const img = card.querySelector(".spec-block__image img") as HTMLImageElement;
+    expect(img.getAttribute("src")).toBe(`/api/app/organizations/${ORG_ID}/artifacts/${PICTURE}/file?version=2`);
+    expect(img.getAttribute("srcset")).toBeNull();
+    expect(img.getAttribute("alt")).toBe("Caixa animada");
+    expect(card.querySelector(".spec-block__image[data-missing]")).toBeNull();
+    expect(within(card).queryByText("Esta imagem não carregou")).toBeNull();
+    expect(within(card).getByRole("button", { name: "Ver a imagem: Caixa animada" })).not.toBeNull();
+  });
+
   test("one that doesn't load, or was never brought in, says so in its place", async () => {
     const card = await withPanel([
       { type: "image", file: PICTURE, version: 1, alt: "Caixa azul" },
       { type: "image", url: "https://loja.example.com/b.png", caption: "Caixa B" },
     ]);
-    const img = card.querySelector(".spec-block__image img") as HTMLImageElement;
-    await act(async () => fireEvent.error(img));
+    // Neither its small copy nor its whole file.
+    await act(async () => fireEvent.error(card.querySelector(".spec-block__image img") as HTMLImageElement));
+    await act(async () => fireEvent.error(card.querySelector(".spec-block__image img") as HTMLImageElement));
     const missing = card.querySelectorAll(".spec-block__image[data-missing]");
     expect(missing).toHaveLength(2);
     expect(within(card).getAllByText("Esta imagem não carregou")).toHaveLength(2);

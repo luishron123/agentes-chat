@@ -413,11 +413,12 @@ describe("a document opened large in its conversation", () => {
     await openDocument();
     const view = docView();
     act(() => view?.focus());
-    await act(async () => fireEvent.keyDown(view?.dom as HTMLElement, { key: "Escape" }));
+    // As a browser sends it: with its keyCode, which the editor always takes (`preventDefault`) for itself.
+    await act(async () => fireEvent.keyDown(view?.dom as HTMLElement, { key: "Escape", keyCode: 27 }));
     await settle(2);
     expect(expanded()).toBeTruthy();
     expect(document.activeElement).toBe(expanded());
-    await act(async () => fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" }));
+    await act(async () => fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape", keyCode: 27 }));
     await settle(2);
     expect(expanded()).toBeNull();
   });

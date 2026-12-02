@@ -2110,6 +2110,21 @@ html:not([data-pointer]) .artifact-tile__open:focus-visible {
   transform-origin: top left;
   background: #fff;
 }
+/* Until the page has drawn itself: the tile's own quiet surface, then the page fades in. */
+.artifact-tile__page:not([data-drawn]) {
+  background: var(--sunken);
+}
+.artifact-tile__page:not([data-drawn]) .artifact-tile__page-frame {
+  opacity: 0;
+}
+.artifact-tile__page[data-drawn] .artifact-tile__page-frame {
+  transition: opacity 0.18s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .artifact-tile__page[data-drawn] .artifact-tile__page-frame {
+    transition: none;
+  }
+}
 .artifact-tile__cover .artifact-diagram--compact {
   height: 100%;
   max-height: none;

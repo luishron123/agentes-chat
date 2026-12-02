@@ -699,9 +699,16 @@ function TypeCover({ content }: { content: ArtifactFileContent }) {
 
 /** The page drawn at `PAGE_WIDTH` and scaled to the tile's width. */
 const PAGE_WIDTH = 1000;
+/**
+ * A page runs only once its tile comes near the screen (a conversation opened on many pages runs the few in view
+ * first), and stays from then on, so scrolling back never starts it over. Until it has drawn itself the tile shows its
+ * loading look, never the frame's blank white.
+ */
 function PageThumbnail({ html, label, title }: { html: string; label: string; title: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.25);
+  const [near, setNear] = useState(typeof IntersectionObserver !== "function");
+  const [drawn, setDrawn] = useState(false);
   useEffect(() => {
     const el = box.current;
     if (!el || typeof ResizeObserver !== "function") return;
@@ -713,15 +720,34 @@ function PageThumbnail({ html, label, title }: { html: string; label: string; ti
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+  useEffect(() => {
+    const el = box.current;
+    if (near || !el || typeof IntersectionObserver !== "function") return;
+    const seen = new IntersectionObserver(([e]) => e?.isIntersecting && setNear(true), { rootMargin: "400px 0px" });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [near]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new page draws itself again
+  useEffect(() => setDrawn(false), [html]);
   return (
     <div
       ref={box}
       className="artifact-tile__page"
       role="img"
       aria-label={label}
+      aria-busy={!drawn || undefined}
+      data-drawn={drawn || undefined}
       style={{ "--page-scale": scale } as CSSProperties}
     >
-      <HtmlFrame html={html} title={title} className="artifact-tile__page-frame" thumbnail />
+      {near && (
+        <HtmlFrame
+          html={html}
+          title={title}
+          className="artifact-tile__page-frame"
+          thumbnail
+          onDrawn={() => setDrawn(true)}
+        />
+      )}
     </div>
   );
 }

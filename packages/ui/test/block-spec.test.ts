@@ -222,6 +222,67 @@ describe("a block's spec", () => {
     expect(formatBlockValue(null, undefined, undefined, words)).toBe("–");
   });
 
+  test("pictures: a file at a version or a web address, one of them, drawn with their caption", () => {
+    const id = "0F9E8D7C-6B5A-4321-8FED-CBA987654321";
+    const spec = parseBlockSpec({
+      data: { loja: "Centro" },
+      parts: [
+        {
+          type: "row",
+          parts: [
+            {
+              type: "card",
+              label: "A",
+              parts: [{ type: "image", file: id, version: 2, alt: "Caixa azul", caption: "Loja {loja}" }],
+            },
+            { type: "card", label: "B", parts: [{ type: "image", url: " https://cdn.example.com/b.png " }] },
+          ],
+        },
+      ],
+    });
+    const row = spec.parts[0] as { parts: { parts: unknown[] }[] };
+    expect(row.parts[0]?.parts[0]).toEqual({
+      type: "image",
+      file: id.toLowerCase(),
+      version: 2,
+      alt: "Caixa azul",
+      caption: "Loja {loja}",
+    });
+    expect(row.parts[1]?.parts[0]).toEqual({ type: "image", url: "https://cdn.example.com/b.png" });
+    const view = viewBlock(compileBlock(spec), {}, words);
+    const cards = (view.parts[0] as { parts: { parts: unknown[] }[] }).parts;
+    expect(cards[0]?.parts[0]).toMatchObject({
+      kind: "image",
+      file: { id: id.toLowerCase(), version: 2 },
+      alt: "Caixa azul",
+      caption: "Loja Centro",
+    });
+    expect(cards[1]?.parts[0]).toMatchObject({ kind: "image", file: null, caption: "" });
+    expect(blockSpecText(spec)).toContain("Caixa azul");
+  });
+
+  test("a picture names one thing it can be, and a block holds at most 12", () => {
+    const one = (image: Record<string, unknown>) => problems({ parts: [{ type: "image", ...image }] });
+    expect(one({})[0]).toContain("parts[0]: an image takes file");
+    expect(one({ file: "0f9e8d7c-6b5a-4321-8fed-cba987654321", url: "https://a.example/x.png" })[0]).toContain(
+      "one of them",
+    );
+    expect(one({ file: "x.png" })).toEqual(["parts[0].file must be a picture file's id (a UUID)"]);
+    expect(one({ file: "0f9e8d7c-6b5a-4321-8fed-cba987654321", version: 0 })).toEqual([
+      "parts[0].version must be a version number",
+    ]);
+    expect(one({ url: "javascript:alert(1)" })).toEqual([
+      "parts[0].url must be a picture's address on the web (https://…)",
+    ]);
+    expect(one({ url: "https://a.example/x.png", version: 1 })).toEqual(["parts[0].version goes with file"]);
+    expect(one({ url: `https://a.example/${"x".repeat(BLOCK_LIMITS.imageUrl)}` })[0]).toContain("is too long");
+    const many = Array.from({ length: BLOCK_LIMITS.images + 1 }, () => ({
+      type: "image",
+      url: "https://a.example/x.png",
+    }));
+    expect(problems({ parts: many }).join("\n")).toContain("too many pictures: 13, the limit is 12");
+  });
+
   test("its words are what search finds", () => {
     expect(blockSpecText(SIMULATOR)).toContain("Preço");
     expect(blockSpecText(SIMULATOR)).toContain("Usar este preço");
@@ -270,7 +331,7 @@ describe("a block's spec forgives what it can and says all the rest at once (01/
     const list = problems(spec);
     expect(list).toEqual([
       "parts[0]: max must be more than min",
-      'parts[1]: type "iframe" is not a part (heading, text, note, list, slider, choice, field, switch, stat, stats, result, progress, chart, table, more, row, card, actions)',
+      'parts[1]: type "iframe" is not a part (heading, text, note, list, slider, choice, field, switch, stat, stats, result, progress, chart, table, more, row, card, actions, image)',
       "parts[3].buttons[0] needs set or draw: what it does when pressed",
       'compute.total: there is no value "qtd": the values are preco, total',
       'parts[2].value: there is no value "lucro": the values are preco, total',

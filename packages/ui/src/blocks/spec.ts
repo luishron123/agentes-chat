@@ -242,12 +242,42 @@ export function checkBlockSpec(raw: unknown): CheckedBlockSpec {
   return { spec, shortened: c.shortened };
 }
 
+/** What joins onto the character before it: an accent, a variation or keycap mark, a joiner, a skin tone, a tag. */
+const JOINS_BEFORE = /^(?:\p{M}|\u200D|[\u{1F3FB}-\u{1F3FF}]|[\u{E0020}-\u{E007F}])/u;
+/** Half of a flag: flags are pairs of these. */
+const REGIONAL = /^[\u{1F1E6}-\u{1F1FF}]/u;
+
+const isHigh = (c: number) => c >= 0xd800 && c <= 0xdbff;
+const isLow = (c: number) => c >= 0xdc00 && c <= 0xdfff;
+
+/** Where the character (code point) ending at `end` starts. */
+const before = (s: string, end: number) =>
+  end >= 2 && isLow(s.charCodeAt(end - 1)) && isHigh(s.charCodeAt(end - 2)) ? end - 2 : end - 1;
+
+/**
+ * Where to cut `s` at or before `end` without splitting what a person sees as one symbol: a surrogate pair, an
+ * emoji with its marks or joined to others (👨‍👩‍👧‍👦, 1️⃣), a flag (🇧🇷), a letter and its accent. Plain rules
+ * rather than `Intl.Segmenter`, which not every app's engine has, so every app cuts in the same place.
+ */
+function symbolBoundary(s: string, end: number): number {
+  while (end > 0) {
+    if (isLow(s.charCodeAt(end)) && isHigh(s.charCodeAt(end - 1))) end--;
+    else if (JOINS_BEFORE.test(s.slice(end)) || s[end - 1] === "\u200D") end = before(s, end);
+    else if (REGIONAL.test(s.slice(end))) {
+      let halves = 0;
+      for (let i = end; i > 0 && REGIONAL.test(s.slice(before(s, i), i)); i = before(s, i)) halves++;
+      if (halves % 2 === 0) break;
+      end = before(s, end);
+    } else break;
+  }
+  return end;
+}
+
 /** Text cut to `max` characters with "…", without leaving half a `{name}` or half an emoji at the end. */
 export function shortenBlockText(s: string, max: number): string {
   if (s.length <= max) return s;
-  let cut = s.slice(0, Math.max(0, max - 1));
+  let cut = s.slice(0, symbolBoundary(s, Math.max(0, max - 1)));
   cut = cut.replace(/\{[A-Za-z_]?\w*(?::\w*)?$/, "");
-  if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
   return `${cut.trimEnd()}…`;
 }
 
@@ -327,7 +357,8 @@ class Checker {
     for (const k of Object.keys(data ?? {})) declare(k, "data");
     for (const k of Object.keys(state ?? {})) declare(k, "state");
     const computeRaw = isObject(raw.compute) ? raw.compute : {};
-    this.computeNames = Object.keys(computeRaw);
+    // Only names a formula could read: an invalid one is refused, never suggested.
+    this.computeNames = Object.keys(computeRaw).filter((n) => BLOCK_NAME.test(n));
     if (!Array.isArray(raw.parts) || raw.parts.length === 0) this.problems.push("parts must be a list of parts");
     else out.parts = this.partList(raw.parts, "parts", 1);
     if (this.parts > BLOCK_LIMITS.parts)
@@ -361,7 +392,7 @@ class Checker {
           if (typeof src !== "string") throw new BlockSpecError(`${at}: must be a formula`);
           compute[name] = src;
           const expr = this.parse(src, at);
-          this.reads(expr, known, at);
+          this.reads(expr, known, at, name);
         });
         declared.add(name);
         known.add(name);
@@ -402,15 +433,18 @@ class Checker {
     }
   }
 
-  private reads(expr: Expr, known: ReadonlySet<string>, at: string) {
+  /** `self`: the computed value whose formula this is. */
+  private reads(expr: Expr, known: ReadonlySet<string>, at: string, self?: string) {
     const missing = [...new Set(namesIn(expr))].filter((name) => !known.has(name));
     if (missing.length === 0) return;
-    const lines = missing.map((name) => `${at}: there is no value "${name}"${this.hint(name)}`);
+    const lines = missing.map((name) => `${at}: there is no value "${name}"${this.hint(name, self)}`);
     throw new BlockSpecError(lines.join("\n"), lines);
   }
 
   /** How to fix a name that is not there: computed further down, a typo, or the names there are. */
-  private hint(name: string): string {
+  private hint(name: string, self?: string): string {
+    if (name === self)
+      return `: a computed value can't read itself; start it in state and change it with a button, or give it another name`;
     if (this.computeNames.includes(name)) return `: it is computed below this; move it above in compute`;
     const near = closest(name, this.everyName);
     if (near) return `: did you mean "${near}"?`;
@@ -562,7 +596,7 @@ class Checker {
         let value: string | null | undefined;
         if (raw.value === null || raw.value === "") value = null;
         else if (raw.value !== undefined) {
-          value = String(raw.value);
+          value = String(raw.value).trim();
           // An option cut to fit still matches the value it started as.
           if (!options.includes(value)) value = shortenBlockText(value, L.label);
           if (!options.includes(value))
@@ -600,7 +634,8 @@ class Checker {
         return { ...base, type, name, label: this.text(raw.label, `${at}.label`), value: raw.value === true };
       }
       case "stat":
-        return { ...base, ...this.stat(raw, at) };
+        // Its `when` is read above, with every part's: checked once, so one mistake is one problem.
+        return { ...base, ...this.stat(raw, at, false) };
       case "stats": {
         if (!Array.isArray(raw.items) || raw.items.length === 0 || raw.items.length > 6)
           throw new BlockSpecError(
@@ -735,7 +770,7 @@ class Checker {
     throw new BlockSpecError(`${at}: unknown part`);
   }
 
-  private stat(raw: Record<string, unknown>, at: string): StatPart {
+  private stat(raw: Record<string, unknown>, at: string, withWhen = true): StatPart {
     const sub = this.filled(raw.sub, `${at}.sub`, BLOCK_LIMITS.label, false);
     const out: StatPart = {
       type: "stat",
@@ -749,7 +784,7 @@ class Checker {
       this.formula(raw.tone, `${at}.tone`);
       out.tone = raw.tone;
     }
-    if (raw.when !== undefined && typeof raw.when === "string") {
+    if (withWhen && raw.when !== undefined && typeof raw.when === "string") {
       this.formula(raw.when, `${at}.when`);
       out.when = raw.when;
     }
@@ -765,7 +800,13 @@ class Checker {
   private options(v: unknown, at: string): string[] {
     const list = typeof v === "string" ? v.split("|") : v;
     if (!Array.isArray(list)) throw new BlockSpecError(`${at} must be a list of options`);
-    const options = list.map((o, i) => this.text(o, `${at}[${i}]`).trim()).filter(Boolean);
+    // Trimmed before a long one is cut, as the value is, so the two still match.
+    const options = list
+      .map((o, i) => {
+        if (typeof o !== "string") return this.text(o, `${at}[${i}]`);
+        return o !== "" && !o.trim() ? "" : this.text(o.trim(), `${at}[${i}]`);
+      })
+      .filter(Boolean);
     if (options.length < 2 || options.length > BLOCK_LIMITS.options)
       throw new BlockSpecError(
         `${at} must list 2 to ${BLOCK_LIMITS.options} options${options.length > BLOCK_LIMITS.options ? ` (it has ${options.length}): use a field, or split the choice in two` : ""}`,

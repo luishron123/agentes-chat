@@ -24,6 +24,7 @@ import {
 } from "@agenteschat/db";
 import type { LiveMode } from "@agenteschat/live/protocol";
 import {
+  BLOCK_MAX_PROBLEMS,
   type BlockSpec,
   BlockSpecError,
   blockSpecText,
@@ -399,7 +400,8 @@ export function validateContent(raw: unknown): TextContent {
         }
         // Drawn once from its start: a formula that fails on the block's own data is the agent's to fix now.
         const failing = dryRunBlock(spec);
-        if (failing.length > 0) throw new ValidationError(failing.slice(0, 5).join(". "), "block.spec");
+        if (failing.length > 0)
+          throw new ValidationError(failing.slice(0, BLOCK_MAX_PROBLEMS).join("\n"), "block.spec");
         return { kind: "block", spec, ...more };
       }
       if (typeof c.html !== "string" || !c.html.trim()) throw new ValidationError("a block needs a spec or html");

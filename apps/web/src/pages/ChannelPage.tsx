@@ -149,6 +149,7 @@ import { hasWideBlock } from "@agenteschat/client/lib/markdown";
 import { isMediaAfterReply, isMediaAlone, messageMediaOf, quoteText } from "@agenteschat/client/lib/media";
 import { serverBody } from "@agenteschat/client/lib/message-body";
 import { answerIds, joinDrafts, tooLongToSend } from "@agenteschat/client/lib/message-length";
+import { filePath } from "@agenteschat/client/lib/message-links";
 import {
   isOpenMission,
   missionCommandOf,
@@ -166,7 +167,7 @@ import { isTalkerReply, noticeOf, routineReportText, talkerWaited } from "@agent
 import { brainUnavailableOf, isOfflineNotice } from "@agenteschat/client/lib/outages";
 import { can, leavesChannel, makesAgents, managesChannel, setsAutoReply } from "@agenteschat/client/lib/permissions";
 import { modelStandInText } from "@agenteschat/client/lib/plan-usage";
-import { composeWithQuotes, MAX_QUOTES, withQuote } from "@agenteschat/client/lib/quotes";
+import { cleanQuoteText, composeWithQuotes, MAX_QUOTES, withQuote } from "@agenteschat/client/lib/quotes";
 import { reachHandoffs } from "@agenteschat/client/lib/reach";
 import { localMeta, replyOf } from "@agenteschat/client/lib/reply";
 import { isRightHand } from "@agenteschat/client/lib/right-hand";
@@ -1343,6 +1344,33 @@ function ChannelView({
       .map((a) => a.id);
 
   const toast = useToast();
+  // "Citar" on words of the file beside this conversation: chips named for the file and linking it, as a passage of a
+  // message is named for its author. They waited on the page while the conversation was being made.
+  const fileQuotes = fileHere?.quotes ?? [];
+  const fileQuotesKey = fileQuotes.map((q) => q.key).join(",");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per batch taken (their keys); the chips are read as they are then
+  useEffect(() => {
+    if (!fileHere || fileQuotes.length === 0) return;
+    const link = `${publicOrigin()}${filePath(org.id, fileHere.artifactId)}`;
+    const authorName = fileHere.title.trim() || t("live.conversation.untitled");
+    const taken = fileQuotes.slice(0, Math.max(0, MAX_QUOTES - quotes.length));
+    if (taken.length < fileQuotes.length) toast.show(t("textQuotes.full", { max: MAX_QUOTES }), "error");
+    if (taken.length > 0) {
+      setQuotes((now) =>
+        taken.reduce(
+          (list, q) => withQuote(list, { key: `file:${q.key}`, text: cleanQuoteText(q.text), authorName, link }),
+          now,
+        ),
+      );
+    }
+    fileHere.tookQuotes?.(fileQuotes.map((q) => q.key));
+    requestAnimationFrame(() => {
+      const box = composer.current;
+      if (!box) return;
+      box.focus({ preventScroll: true });
+      box.setSelectionRange(box.value.length, box.value.length);
+    });
+  }, [fileQuotesKey, fileHere?.rootId]);
   const planToast = usePlanToast();
   const qc = useQueryClient();
   const post = usePostMessage(org.id, channel.id, {

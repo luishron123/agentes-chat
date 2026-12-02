@@ -48,6 +48,7 @@ interface Seen {
   room: LiveRoomView["room"];
   selection: LiveSelection | null;
   asked: number;
+  quoted: string[];
   reveal: (reveal: LiveReveal | null) => void;
 }
 
@@ -56,11 +57,13 @@ function Harness({
   seen,
   readOnly = false,
   ask = false,
+  quote = false,
 }: {
   artifact: Artifact;
   seen: Seen;
   readOnly?: boolean;
   ask?: boolean;
+  quote?: boolean;
 }) {
   const { org } = useOrg();
   const dir = useDirectory(org.id);
@@ -92,6 +95,7 @@ function Harness({
                 }
               : undefined
           }
+          onQuote={quote ? (text) => void seen.quoted.push(text) : undefined}
           reveal={reveal}
         />
       </div>
@@ -108,7 +112,7 @@ const BLOCKS: DocBlock[] = [
   { type: "paragraph", id: "p2aaaaaaaa", list: "bullet", runs: [{ text: "Banner principal" }] },
 ];
 
-async function setup(options: { blocks?: DocBlock[]; readOnly?: boolean; ask?: boolean } = {}) {
+async function setup(options: { blocks?: DocBlock[]; readOnly?: boolean; ask?: boolean; quote?: boolean } = {}) {
   const api = createFakeApi(seedState());
   const live = fakeLiveOf.get(api);
   if (!live) throw new Error("no live fake");
@@ -118,11 +122,14 @@ async function setup(options: { blocks?: DocBlock[]; readOnly?: boolean; ask?: b
     title: "Campanha de verão",
     init: (doc) => void writeDocument(doc, blocks, SYSTEM),
   });
-  const seen: Seen = { room: null, selection: null, asked: 0, reveal: () => {} };
-  await renderPage(<Harness artifact={file} seen={seen} readOnly={options.readOnly} ask={options.ask} />, {
-    api,
-    org: true,
-  });
+  const seen: Seen = { room: null, selection: null, asked: 0, quoted: [], reveal: () => {} };
+  await renderPage(
+    <Harness artifact={file} seen={seen} readOnly={options.readOnly} ask={options.ask} quote={options.quote} />,
+    {
+      api,
+      org: true,
+    },
+  );
   const view = (): EditorView => {
     const v = docViewOf(document.querySelector(".lf-doc__body"));
     if (!v) throw new Error("no editor");
@@ -453,6 +460,49 @@ describe("the file's conversation", () => {
     const ask = await waitFor(() => screen().getByRole("button", { name: "Pedir ao Atlas" }));
     await act(async () => fireEvent.click(ask));
     expect(seen.asked).toBe(1);
+  });
+
+  test("Citar floats beside Ask Atlas and takes the selected words whole, a line per block", async () => {
+    const { view, seen } = await setup({
+      ask: true,
+      quote: true,
+      blocks: [...BLOCKS, { type: "paragraph", id: "p3aaaaaaaa", runs: [{ text: "x".repeat(300) }] }],
+    });
+    act(() => {
+      view().focus();
+      select(view(), 10, 53 + 300);
+    });
+    await waitFor(() => screen().getByRole("button", { name: "Pedir ao Atlas" }));
+    const quote = screen().getByRole("button", { name: "Citar" });
+    await act(async () => fireEvent.click(quote));
+    // The quote over the composer keeps its 200; "Citar" keeps every word.
+    expect(seen.selection?.text?.length).toBe(200);
+    expect(seen.quoted).toEqual([`Pessoas de 25 a 40 anos\nBanner principal\n${"x".repeat(300)}`]);
+    expect(seen.asked).toBe(0);
+  });
+
+  test("Citar alone with no agent to ask; nothing over a caret or a picture", async () => {
+    const { view, seen } = await setup({ quote: true });
+    act(() => {
+      view().focus();
+      select(view(), 10, 17);
+    });
+    const quote = await waitFor(() => screen().getByRole("button", { name: "Citar" }));
+    expect(screen().queryByRole("button", { name: "Pedir ao Atlas" })).toBeNull();
+    await act(async () => fireEvent.click(quote));
+    expect(seen.quoted).toEqual(["Pessoas"]);
+    act(() => select(view(), 12));
+    await waitFor(() => expect(screen().queryByRole("button", { name: "Citar" })).toBeNull());
+  });
+
+  test("a saved version (no onQuote, no onAsk): no bubble at all", async () => {
+    const { view } = await setup();
+    act(() => {
+      view().focus();
+      select(view(), 10, 17);
+    });
+    await settle(2);
+    expect(document.querySelector(".lf-doc__ask")).toBeNull();
   });
 
   test("a message's line about the document: its words selected and lit", async () => {

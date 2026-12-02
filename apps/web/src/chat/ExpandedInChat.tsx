@@ -1,10 +1,11 @@
 import { type Artifact, useArtifact } from "@agenteschat/client";
 import { Button, Menu, MenuItem, Spinner } from "@agenteschat/ui";
 import { useNavigate } from "@tanstack/react-router";
-import { type KeyboardEvent, lazy, type ReactNode, Suspense, useRef } from "react";
+import { type KeyboardEvent, lazy, type ReactNode, Suspense, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { QUOTABLE, QUOTE_SOURCE, QuotableHere } from "@/chat/QuoteSelection";
+import { FrameQuoteBar, QUOTABLE, QUOTE_SOURCE, QuotableHere } from "@/chat/QuoteSelection";
 import { useArtifactDownload } from "@/components/artifacts/ArtifactActions";
+import { type FrameSelection, HtmlFrame } from "@/components/artifacts/HtmlFrame";
 import { useArtifactViewer } from "@/components/artifacts/viewer-context";
 import { LiveBlock } from "@/components/blocks/LiveBlock";
 import { SpecBlock } from "@/components/blocks/SpecBlock";
@@ -23,7 +24,8 @@ const ExpandedFile = lazy(() => import("./ExpandedFile"));
  * "Citar"'s bar and before a thread's panel it is in. An interactive panel (its bar: the title, "…" to open it in a
  * window, see its versions or download it, and ×): its words quote into this conversation's composer, as from its
  * message (`data-message-id`). A live file (a document, a spreadsheet): edited live there, its bar "Abrir no Drive" and ×; its own
- * "Citar" goes to this conversation's composer through `onQuoteFile`, and Esc while writing in it stays the file's.
+ * "Citar" goes to this conversation's composer through `onQuoteFile`, and Esc while writing in it stays the file's. An
+ * agent's page: its bar as a panel's, its words' "Citar" to the composer through `onQuoteFile` too.
  */
 export function ExpandedInChat({
   item,
@@ -35,11 +37,9 @@ export function ExpandedInChat({
   /** "Citar" on words of an open file: a chip in this conversation's composer, named for the file and linking it. */
   onQuoteFile: (file: Pick<Artifact, "id" | "title">, text: string) => void;
 }) {
-  return item.kind === "file" ? (
-    <ExpandedFileShell item={item} onClose={onClose} onQuote={onQuoteFile} />
-  ) : (
-    <ExpandedBlock item={item} onClose={onClose} />
-  );
+  if (item.kind === "file") return <ExpandedFileShell item={item} onClose={onClose} onQuote={onQuoteFile} />;
+  if (item.kind === "page") return <ExpandedPage item={item} onClose={onClose} onQuote={onQuoteFile} />;
+  return <ExpandedBlock item={item} onClose={onClose} />;
 }
 
 /** The frame both share: the bar (the title, then `acts`) over the body, on the message it came from. */
@@ -183,6 +183,101 @@ function ExpandedBlock({ item, onClose }: { item: Extract<ExpandedItem, { kind: 
           </QuotableHere.Provider>
         )}
       </div>
+    </Shell>
+  );
+}
+
+/**
+ * An agent's page, large: its bar the title, "…" (open it in a window, see its versions, download it) and ×; the
+ * page fills the room under it, isolated as everywhere (`HtmlFrame`). Words selected in it get "Citar", to this
+ * conversation's composer through `onQuote`, as a live file's do; Esc in it closes it as anywhere here.
+ */
+function ExpandedPage({
+  item,
+  onClose,
+  onQuote,
+}: {
+  item: Extract<ExpandedItem, { kind: "page" }>;
+  onClose: () => void;
+  onQuote: (file: Pick<Artifact, "id" | "title">, text: string) => void;
+}) {
+  const { t } = useTranslation();
+  const { org } = useOrg();
+  const viewer = useArtifactViewer();
+  const downloads = useArtifactDownload();
+  const a = useArtifact(org.id, item.id, item.version).data;
+  const [selection, setSelection] = useState<FrameSelection | null>(null);
+  useEscClose(onClose);
+  const page = a?.content.kind === "html" ? a.content.html : null;
+  const title = a?.title || t("live.conversation.untitled");
+  const formats = a ? downloads.formats(a.kind) : [];
+  const dismiss = () => {
+    selection?.clear();
+    setSelection(null);
+  };
+  return (
+    <Shell
+      title={title}
+      messageId={item.messageId}
+      acts={
+        <>
+          {a && (
+            <Menu
+              align="end"
+              label={t("blocks.more")}
+              trigger={<Button variant="ghost" size="sm" iconOnly icon="more" aria-label={t("blocks.more")} />}
+            >
+              <MenuItem
+                icon="external"
+                onSelect={() => {
+                  onClose();
+                  viewer.open(a.id, item.version);
+                }}
+              >
+                {t("blocks.openWindow")}
+              </MenuItem>
+              {a.versioned !== false && (
+                <MenuItem icon="waiting" onSelect={() => viewer.open(a.id, item.version)}>
+                  {t("artifacts.seeVersions")}
+                </MenuItem>
+              )}
+              {formats.map((f) => (
+                <MenuItem
+                  key={f.key}
+                  icon={f.icon}
+                  onSelect={() => void downloads.save(a, f.format, a.shownVersion, a.content)}
+                >
+                  {formats.length === 1 ? t("artifacts.downloadMenu") : t("blocks.downloadAs", { format: f.label })}
+                </MenuItem>
+              ))}
+            </Menu>
+          )}
+          <CloseButton onClose={onClose} />
+        </>
+      }
+    >
+      <div className="chat-expanded__page">
+        {a && page !== null ? (
+          <HtmlFrame
+            html={page}
+            title={t("artifacts.htmlFrame", { title })}
+            className="chat-expanded__page-frame"
+            onSelection={setSelection}
+          />
+        ) : (
+          <Loading label={t("live.shell.loading")} />
+        )}
+      </div>
+      {a && (
+        <FrameQuoteBar
+          selection={selection}
+          onDismiss={dismiss}
+          onQuote={(text) => {
+            setSelection(null);
+            onQuote(a, text);
+          }}
+        />
+      )}
     </Shell>
   );
 }

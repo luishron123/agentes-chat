@@ -3,6 +3,7 @@ import { Button } from "@agenteschat/ui";
 import { createContext, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import type { FrameSelection } from "@/components/artifacts/HtmlFrame";
 
 /**
  * Words that may be quoted: a saved message's body (`TimelineMessage`), or an interactive panel it carries
@@ -74,7 +75,6 @@ export function QuoteSelectionBar({
   enabled: boolean;
   onQuote: (quote: { messageId: string; text: string; source?: string }) => void;
 }) {
-  const { t } = useTranslation();
   const [shown, setShown] = useState<QuotableSelection | null>(null);
   const bar = useRef<HTMLDivElement>(null);
   const showing = useRef(false);
@@ -142,21 +142,48 @@ export function QuoteSelectionBar({
     };
   }, [enabled, root]);
 
-  // Centred over the selection, under it when the window has no room above, inside the window's edges (a selection
-  // taller than the window keeps the bar on screen, at its nearest edge).
+  if (!shown) return null;
+  return (
+    <QuoteBar
+      barRef={bar}
+      rect={shown.rect}
+      onQuote={() => {
+        const { messageId, text, source } = shown;
+        setShown(null);
+        window.getSelection()?.removeAllRanges();
+        onQuote({ messageId, text, source });
+      }}
+    />
+  );
+}
+
+/**
+ * The glass bar with "Citar", centred over the words at `rect` (on screen), under them when the window has no room
+ * above, inside the window's edges (words taller than the window keep the bar on screen, at its nearest edge).
+ */
+export function QuoteBar({
+  rect,
+  onQuote,
+  barRef,
+}: {
+  rect: QuotableSelection["rect"];
+  onQuote: () => void;
+  barRef?: RefObject<HTMLDivElement | null>;
+}) {
+  const { t } = useTranslation();
+  const own = useRef<HTMLDivElement>(null);
+  const bar = barRef ?? own;
   useLayoutEffect(() => {
     const el = bar.current;
-    if (!shown || !el) return;
+    if (!el) return;
     const { width, height } = { width: el.offsetWidth, height: el.offsetHeight };
-    const middle = (shown.rect.left + shown.rect.right) / 2;
+    const middle = (rect.left + rect.right) / 2;
     const left = Math.max(GAP, Math.min(middle - width / 2, window.innerWidth - GAP - width));
-    const over = shown.rect.top - GAP - height;
-    const top = over >= GAP ? over : shown.rect.bottom + GAP;
+    const over = rect.top - GAP - height;
+    const top = over >= GAP ? over : rect.bottom + GAP;
     el.style.left = `${left}px`;
     el.style.top = `${Math.max(GAP, Math.min(top, window.innerHeight - GAP - height))}px`;
-  }, [shown]);
-
-  if (!shown) return null;
+  }, [rect, bar]);
   return createPortal(
     <div
       ref={bar}
@@ -168,20 +195,64 @@ export function QuoteSelectionBar({
       // Keeps the selection while the button is pressed.
       onMouseDown={(e) => e.preventDefault()}
     >
-      <Button
-        variant="ghost"
-        size="sm"
-        icon="quote"
-        onClick={() => {
-          const { messageId, text, source } = shown;
-          setShown(null);
-          window.getSelection()?.removeAllRanges();
-          onQuote({ messageId, text, source });
-        }}
-      >
+      <Button variant="ghost" size="sm" icon="quote" onClick={onQuote}>
         {t("textQuotes.quote")}
       </Button>
     </div>,
     document.body,
+  );
+}
+
+/**
+ * "Citar" over words selected in a page in a frame (`HtmlFrame`'s `onSelection`), which keeps its own selection and
+ * keys: shown while the page says words are selected; gone with Esc (here or in the page), a press outside the page,
+ * a scroll or a resize. Pressed, the words go to `onQuote` and the page drops its selection.
+ */
+export function FrameQuoteBar({
+  selection,
+  onQuote,
+  onDismiss,
+}: {
+  selection: FrameSelection | null;
+  onQuote: (text: string) => void;
+  onDismiss: () => void;
+}) {
+  const bar = useRef<HTMLDivElement>(null);
+  const shown = Boolean(selection);
+  const dismiss = useRef(onDismiss);
+  dismiss.current = onDismiss;
+  useEffect(() => {
+    if (!shown) return;
+    const hide = () => dismiss.current();
+    const onDown = (e: MouseEvent) => {
+      if (!(e.target instanceof Node && bar.current?.contains(e.target))) hide();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // Esc here is the bar's alone: not the open page's close.
+      e.preventDefault();
+      hide();
+    };
+    document.addEventListener("mousedown", onDown, true);
+    window.addEventListener("scroll", hide, true);
+    window.addEventListener("resize", hide);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("mousedown", onDown, true);
+      window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("resize", hide);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [shown]);
+  if (!selection) return null;
+  return (
+    <QuoteBar
+      barRef={bar}
+      rect={selection.rect}
+      onQuote={() => {
+        selection.clear();
+        onQuote(selection.text);
+      }}
+    />
   );
 }

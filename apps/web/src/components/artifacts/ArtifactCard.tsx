@@ -106,13 +106,19 @@ export function ArtifactCard({
   if (a.kind === "choices") return <ChoicesCard id={a.id} version={a.shownVersion} />;
   // A live file opens on its own page, as it is now (ADR 0196 §9); the rest in the viewer, at the version they name.
   // A document on a conversation's message opens large in that conversation instead.
-  const inChat = live && expandableFileKind(a.kind) && expandInChat && messageId ? expandInChat : null;
+  // An agent's page too, at the version its message names; its window stays in its "…".
+  const inChat =
+    ((live && expandableFileKind(a.kind)) || a.kind === "html") && expandInChat && messageId ? expandInChat : null;
   const openPage = () => openLivePage(navigate, org.id, a.id);
+  // The version the message names, none for the latest.
+  const shown = full ? (a.shownVersion < a.version ? a.shownVersion : undefined) : a.shownVersion;
+  const openWindow = () => viewer.open(a.id, shown);
   const open = () => {
     if (inChat && messageId && expandableFileKind(a.kind))
       inChat({ kind: "file", id: a.id, fileKind: a.kind, messageId });
+    else if (inChat && messageId && a.kind === "html") inChat({ kind: "page", id: a.id, version: shown, messageId });
     else if (live) openPage();
-    else viewer.open(a.id, full ? (a.shownVersion < a.version ? a.shownVersion : undefined) : a.shownVersion);
+    else openWindow();
   };
   // A live file downloads as it is now (its versions are checkpoints behind it, ADR 0196 §7).
   const save = () => void download.save(a, undefined, live ? undefined : a.shownVersion, a.content);
@@ -127,8 +133,14 @@ export function ArtifactCard({
   // trash for who may delete it: the right click and the More menu.
   const actions = (): MenuEntry[] => [
     { kind: "item", id: "open", label: t("contextMenu.open"), icon: "eye", run: open },
-    ...(inChat
+    ...(inChat && live
       ? ([{ kind: "item", id: "open-page", label: t("blocks.openInDrive"), icon: "external", run: openPage }] as const)
+      : []),
+    // A page opened large here still has its window, with its versions beside it.
+    ...(inChat && !live
+      ? ([
+          { kind: "item", id: "open-window", label: t("blocks.openWindow"), icon: "external", run: openWindow },
+        ] as const)
       : []),
     { kind: "item", id: "download", label: t("contextMenu.download"), icon: "download", run: save },
     ...(picture && canCopyImage()

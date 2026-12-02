@@ -76,3 +76,17 @@
     width: min(900px, calc(100vw - 20px));
   }
 }
+/* An agent's page: its frame fills the room under the bar, scrolling inside itself. */
+.chat-expanded__page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.chat-expanded__page-frame {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  background: #fff;
+}

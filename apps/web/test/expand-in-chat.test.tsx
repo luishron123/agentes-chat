@@ -648,3 +648,189 @@ describe("a spreadsheet opened large in its conversation", () => {
     });
   });
 });
+
+/** A page (HTML) of Ada's on message `messageId` in `channelId` (in thread `threadId` when given). */
+async function withPage(
+  state: ReturnType<typeof seedState>,
+  { channelId = ENG_ID, threadId = null as string | null, messageId = "h-1" } = {},
+) {
+  const api = createFakeApi(state);
+  const page = await state.drive?.create(ORG_ID, {
+    title: "Painel de vendas",
+    channelId,
+    content: { kind: "html", html: "<h1>Vendas</h1><p>Meta de 120 mil no trimestre</p>" },
+  });
+  if (!page) throw new Error("no page");
+  state.messages.push({
+    id: messageId,
+    channelId,
+    threadId,
+    author: { type: "agent", id: ADA_ID },
+    body: "Montei a página",
+    mentionedAgentIds: [],
+    agentRunId: null,
+    createdAt: new Date(NOW.getTime() - 60_000).toISOString(),
+    meta: { artifacts: [{ id: page.id, version: 1 }] },
+  } as Message);
+  return { api, page };
+}
+
+/** The open page's frame, its window stood in for (happy-dom runs no page): what we post to it is kept. */
+function pageFrame(root: ParentNode = document) {
+  const frame = root.querySelector(".chat-expanded iframe") as HTMLIFrameElement;
+  const posted: unknown[] = [];
+  const win = { postMessage: (m: unknown) => posted.push(m) };
+  Object.defineProperty(frame, "contentWindow", { configurable: true, value: win });
+  /** A message from the page (or from `from`, any other window). */
+  const says = (data: unknown, from: unknown = win) =>
+    act(async () => {
+      window.dispatchEvent(new MessageEvent("message", { source: from as MessageEventSource, data }));
+    });
+  return { frame, posted, says };
+}
+const PICKED = { left: 10, top: 40, right: 140, bottom: 58 };
+
+describe("an agent's page opened large in its conversation", () => {
+  test("its card opens it over the messages, isolated as everywhere; its … still opens the window", async () => {
+    const state = seedState();
+    const { api } = await withPage(state);
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    const list = document.querySelector(".channel__messages") as HTMLElement;
+    await click(screen().getByRole("button", { name: "Abrir Painel de vendas" }));
+    await settle(6);
+    const big = expanded() as HTMLElement;
+    expect(big.parentElement?.classList.contains("channel__stage")).toBe(true);
+    expect(list.hasAttribute("inert")).toBe(true);
+    expect(screen().queryByRole("dialog")).toBeNull();
+    expect(within(big).getByText("Painel de vendas", { selector: ".chat-expanded__title" })).toBeTruthy();
+    const frame = big.querySelector("iframe") as HTMLIFrameElement;
+    expect(frame.getAttribute("title")).toBe("Página: Painel de vendas");
+    expect(frame.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
+    expect(frame.getAttribute("src")).toMatch(/^(blob:|data:text\/html)/);
+    // Never inlined into our DOM.
+    expect(document.body.innerHTML).not.toContain("Meta de 120 mil");
+
+    // Its "…" on the bar: Abrir em janela closes it and opens the window.
+    await openMenu(within(big).getByRole("button", { name: "Mais" }));
+    await click(within(screen().getByRole("menu")).getByRole("menuitem", { name: "Abrir em janela" }));
+    await settle(6);
+    expect(expanded()).toBeNull();
+    expect(screen().getByRole("dialog", { name: "Painel de vendas" })).toBeTruthy();
+  });
+
+  test("its card's … opens the window too", async () => {
+    const state = seedState();
+    const { api } = await withPage(state);
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    await openMenu(screen().getByRole("button", { name: "Mais ações: Painel de vendas" }));
+    expect(within(screen().getByRole("menu")).queryByRole("menuitem", { name: "Abrir no Drive" })).toBeNull();
+    await click(within(screen().getByRole("menu")).getByRole("menuitem", { name: "Abrir em janela" }));
+    await settle(6);
+    expect(expanded()).toBeNull();
+    expect(screen().getByRole("dialog", { name: "Painel de vendas" })).toBeTruthy();
+  });
+
+  test("Citar on words selected in it goes to this conversation's composer, named for the page with its link", async () => {
+    const state = seedState();
+    const { api, page } = await withPage(state);
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    await click(screen().getByRole("button", { name: "Abrir Painel de vendas" }));
+    await settle(6);
+    const { posted, says } = pageFrame();
+    // Only the page's own frame is heard: another window saying the same is not.
+    await says({ agentesHtml: "selection", text: "Meta de 120 mil", rect: PICKED }, window);
+    expect(bar()).toBeNull();
+    await says({ agentesHtml: "selection", text: "Meta de 120 mil", rect: PICKED });
+    expect(bar()).toBeTruthy();
+    // The selection gone in the page: so is the bar.
+    await says({ agentesHtml: "selection", text: "", rect: null });
+    expect(bar()).toBeNull();
+
+    await says({ agentesHtml: "selection", text: "Meta de 120 mil", rect: PICKED });
+    await click(within(bar() as HTMLElement).getByRole("button", { name: "Citar" }));
+    await settle(2);
+    expect(bar()).toBeNull();
+    // The page drops its selection once quoted.
+    expect(posted).toContainEqual({ agentesHtml: "clear" });
+    expect(chips()).toEqual(["Citação de Painel de vendas: Meta de 120 mil"]);
+    await click(screen().getByRole("button", { name: "Enviar" }));
+    await settle(8);
+    expect(state.calls.filter((c) => c.method === "chat.post").at(-1)?.args[2]).toMatchObject({
+      body: `> Meta de 120 mil\n— Painel de vendas · ${window.location.origin}/org/${ORG_ID}/drive?artifact=${page.id}`,
+    });
+    // It stays open after sending, until closed.
+    expect(expanded()).toBeTruthy();
+  });
+
+  test("Esc pressed in the page: the Citar bar first, then the page closes; the conversation stays", async () => {
+    const state = seedState();
+    const { api } = await withPage(state);
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    await click(screen().getByRole("button", { name: "Abrir Painel de vendas" }));
+    await settle(6);
+    const { says } = pageFrame();
+    await says({ agentesHtml: "selection", text: "Vendas", rect: PICKED });
+    expect(bar()).toBeTruthy();
+    await says({ agentesHtml: "escape" });
+    await settle(2);
+    expect(bar()).toBeNull();
+    expect(expanded()).toBeTruthy();
+    await says({ agentesHtml: "escape" });
+    await settle(2);
+    expect(expanded()).toBeNull();
+    expect(document.querySelector(".channel__composer")).toBeTruthy();
+  });
+
+  test("in a thread's panel: it opens there and Citar goes to the thread's composer", async () => {
+    const state = seedState();
+    const { api } = await withPage(state, { threadId: "m-1", messageId: "t-7" });
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}?thread=m-1`, { api });
+    await settle(12);
+    const thread = screen().getByRole("complementary", { name: "Thread" });
+    await click(within(thread).getByRole("button", { name: "Abrir Painel de vendas" }));
+    await settle(6);
+    expect(expanded(thread)?.closest(".thread-panel__chat")).toBeTruthy();
+    expect(document.querySelectorAll(".chat-expanded")).toHaveLength(1);
+    const { says } = pageFrame(thread);
+    await says({ agentesHtml: "selection", text: "Meta de 120 mil", rect: PICKED });
+    await click(within(bar() as HTMLElement).getByRole("button", { name: "Citar" }));
+    await settle(2);
+    expect(chips(thread)).toEqual(["Citação de Painel de vendas: Meta de 120 mil"]);
+    expect(chips()).toHaveLength(1);
+    await click(within(thread).getByRole("button", { name: "Enviar" }));
+    await settle(8);
+    expect(posted(state).at(-1)?.threadId).toBe("m-1");
+  });
+
+  test("in a DM: it opens over the DM's messages and closes", async () => {
+    const state = seedState();
+    state.dms.push({ channelId: DM_ID, with: { type: "agent", id: ADA_ID, name: "Ada", handle: "ada" } });
+    const { api } = await withPage(state, { channelId: DM_ID });
+    await renderApp(`/org/${ORG_ID}/dm/agent/${ADA_ID}`, { api });
+    await settle(12);
+    await click(screen().getByRole("button", { name: "Abrir Painel de vendas" }));
+    await settle(6);
+    const big = expanded() as HTMLElement;
+    expect(big?.parentElement?.classList.contains("channel__stage")).toBe(true);
+    await click(within(big).getByRole("button", { name: "Fechar" }));
+    await settle(2);
+    expect(expanded()).toBeNull();
+  });
+
+  test("on a phone nothing changes: its card opens the window", async () => {
+    await onPhone(async () => {
+      const state = seedState();
+      const { api } = await withPage(state);
+      await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+      await settle(12);
+      await click(screen().getByRole("button", { name: "Abrir Painel de vendas" }));
+      await settle(6);
+      expect(expanded()).toBeNull();
+      expect(screen().getByRole("dialog", { name: "Painel de vendas" })).toBeTruthy();
+    });
+  });
+});

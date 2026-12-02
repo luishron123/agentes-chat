@@ -2,7 +2,8 @@ import { createContext, useContext } from "react";
 
 /**
  * Something a message carries, opened large in its conversation's place (the messages' area, under its header and
- * over its composer): an interactive panel, or a live file to work on there (a document, a spreadsheet). The conversation it opens in
+ * over its composer): an interactive panel, a live file to work on there (a document, a spreadsheet), or an agent's
+ * page. The conversation it opens in
  * is the one its message is in: a channel, a DM or a thread's panel, each with its own.
  */
 export type ExpandedItem =
@@ -20,6 +21,15 @@ export type ExpandedItem =
       kind: "file";
       id: string;
       fileKind: ExpandableFileKind;
+      /** The message that carries it. */
+      messageId: string;
+    }
+  | {
+      /** An agent's page (HTML) at the version its message names; "Citar" on its words quotes the page (its title, its link). */
+      kind: "page";
+      id: string;
+      /** An older version the message names; none for the latest. */
+      version?: number | undefined;
       /** The message that carries it. */
       messageId: string;
     };

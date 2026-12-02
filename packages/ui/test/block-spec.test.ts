@@ -408,4 +408,74 @@ describe("a block's spec forgives what it can and says all the rest at once (01/
     expect(shortenBlockText("ab😀cd", 4)).toBe("ab…");
     expect(shortenBlockText("Total de {lucro}", 13)).toBe("Total de…");
   });
+
+  test("shortening never splits an emoji a person sees as one: flags, joined families, keycaps, skin tones", () => {
+    const flag = "\u{1F1E7}\u{1F1F7}";
+    const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}";
+    const keycap = "1\uFE0F\u20E3";
+    const thumb = "\u{1F44D}\u{1F3FD}";
+    const england = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}";
+    for (const emoji of [flag, family, keycap, thumb, england, "e\u0301"]) {
+      const s = `ab ${emoji}${emoji} cd`;
+      // Every cut lands before or after a whole emoji, never inside one.
+      for (let max = 1; max < s.length; max++) {
+        const cut = shortenBlockText(s, max).slice(0, -1);
+        expect(cut.length).toBeLessThan(max);
+        expect(["ab", `ab ${emoji}`, `ab ${emoji}${emoji}`, "a", ""]).toContain(cut);
+      }
+    }
+    // Two flags side by side: the cut falls between them, not inside the second.
+    expect(shortenBlockText(`${flag}${flag}${flag}`, 9)).toBe(`${flag}${flag}…`);
+    expect(shortenBlockText(`${flag}${flag}${flag}`, 7)).toBe(`${flag}…`);
+  });
+
+  test("one mistake is one problem: a stat's `when` is read once", () => {
+    for (const when of ["nada > 1", "1 +"]) {
+      const spec = { parts: [{ type: "stat", label: "X", value: "1", when }] };
+      expect(problems(spec)).toHaveLength(1);
+    }
+    expect(() => parseBlockSpec({ parts: [{ type: "stat", label: "X", value: "1", when: "nada" }] })).toThrow(
+      /^parts\[0\]\.when: there is no value "nada": the block has no values yet; add it to data, state or compute$/,
+    );
+    // In a row of stats, each one's `when` still counts.
+    expect(problems({ parts: [{ type: "stats", items: [{ label: "X", value: "1", when: "nada" }] }] })).toEqual([
+      'parts[0].items[0].when: there is no value "nada": the block has no values yet; add it to data, state or compute',
+    ]);
+    const ok = parseBlockSpec({ state: { on: true }, parts: [{ type: "stat", label: "X", value: "1", when: "on" }] });
+    expect(ok.parts[0]).toEqual({ type: "stat", label: "X", value: "1", when: "on" });
+  });
+
+  test("an invalid compute name is never suggested, and a value reading itself is told so", () => {
+    expect(problems({ compute: { "bad-name": "1", b: "bad_name" }, parts: [{ type: "text", text: "x" }] })).toEqual([
+      'compute.bad-name: "bad-name" is not a valid name',
+      'compute.b: there is no value "bad_name": the values are b',
+    ]);
+    expect(problems({ compute: { a: "a + 1" }, parts: [{ type: "text", text: "x" }] })).toEqual([
+      'compute.a: there is no value "a": a computed value can\'t read itself; start it in state and change it with a button, or give it another name',
+    ]);
+  });
+
+  test("a choice's value with spaces around it still matches its long option, cut the same way", () => {
+    const long = `Opção ${"x".repeat(150)}`;
+    const spec = parseBlockSpec({
+      parts: [{ type: "choice", name: "c", options: [`  ${long}  `, "Outra"], value: ` ${long} ` }],
+    });
+    const choice = spec.parts[0] as { options: string[]; value: string };
+    expect(choice.options[0]?.length).toBeLessThanOrEqual(BLOCK_LIMITS.label);
+    expect(choice.options[0]?.startsWith("Opção")).toBe(true);
+    expect(choice.value).toBe(choice.options[0] as string);
+    expect(
+      parseBlockSpec({ parts: [{ type: "choice", name: "c", options: ["A", "B"], value: " B " }] }).parts[0],
+    ).toMatchObject({
+      value: "B",
+    });
+    // A blank option is still left out, as before.
+    expect(
+      (
+        parseBlockSpec({ parts: [{ type: "choice", name: "c", options: ["A", "   ", "B"] }] }).parts[0] as {
+          options: string[];
+        }
+      ).options,
+    ).toEqual(["A", "B"]);
+  });
 });

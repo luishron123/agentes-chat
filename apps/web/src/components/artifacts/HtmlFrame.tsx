@@ -1,5 +1,5 @@
 import { isolatedPage, PAGE_SANDBOX } from "@agenteschat/client/lib/isolated-page";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 /**
@@ -11,6 +11,12 @@ export const HTML_SANDBOX = PAGE_SANDBOX;
 
 /** How long the page has to say it started before we try the next way to load it. */
 const READY_MS = 4000;
+/**
+ * How long a frame that has loaded has left to say its page started. The page says so first thing, so a frame loaded
+ * without it is a load the browser refused: Safari and the Mac app turn a blob page down at once (it takes our page's
+ * `frame-ancestors 'none'`), and waiting the whole `READY_MS` there kept every page blank for seconds.
+ */
+const LOADED_MS = 400;
 /** How long after it started a page is shown even if it hasn't said it has drawn. */
 const DRAWN_MS = 2500;
 
@@ -48,7 +54,18 @@ export function withShim(html: string, extra = ""): string {
   return isolatedPage(html, SHIM + extra);
 }
 
-type Load = "blob" | "data" | "failed";
+type Way = "blob" | "data";
+
+/**
+ * This browser refused a page's blob URL and took its data URL: from then on pages go by data URL first, in their
+ * card and their window alike, never waiting on a blob again.
+ */
+let blobRefused = false;
+
+function firstWays(dataOnly = false): Way[] {
+  if (dataOnly) return ["data"];
+  return blobRefused || typeof URL.createObjectURL !== "function" ? ["data", "blob"] : ["blob", "data"];
+}
 
 /**
  * Blob URLs of pages shown lately, by the page: a card's page opened in the window, the card drawn again after its
@@ -84,40 +101,64 @@ function dropPageUrl(page: string) {
   }
 }
 
-/** Frees every kept page (tests). */
+/** Frees every kept page, and forgets which way this browser takes (tests). */
 export function forgetPageUrls() {
   for (const [, k] of pageUrls) URL.revokeObjectURL(k.url);
   pageUrls.clear();
+  blobRefused = false;
 }
 
-/** How a page gets into its frame: a blob URL, a data URL where that is refused, and `failed` if neither started. */
-export function usePageUrl(page: string, ready: boolean) {
-  const [load, setLoad] = useState<Load>("blob");
+/**
+ * How a page gets into its frame: a blob URL, a data URL where that is refused, and `failed` if neither started.
+ * `onLoad` goes on the frame: a load with no word from the page moves on to the next way at once.
+ *
+ * `dataOnly`: a page whose scripts are off never says it started, so a blob refused (Safari and the Mac app turn
+ * blob pages down in a sandboxed frame) would never be told from one shown: it goes by data URL from the start.
+ */
+export function usePageUrl(page: string, ready: boolean, dataOnly = false) {
+  const [load, setLoad] = useState(() => ({ ways: firstWays(dataOnly), step: 0 }));
   const [url, setUrl] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const way: Way | undefined = load.ways[load.step];
+  const failed = !way;
+  const urlRef = useRef(url);
+  urlRef.current = url;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new page starts over from a blob URL
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new page starts over
   useEffect(() => {
-    setLoad("blob");
-  }, [page]);
+    setLoad({ ways: firstWays(dataOnly), step: 0 });
+  }, [page, dataOnly]);
+
+  const next = useCallback((step: number) => setLoad((l) => (l.step === step ? { ...l, step: step + 1 } : l)), []);
 
   useEffect(() => {
-    if (load === "failed" || !page) return;
-    if (load === "data" || typeof URL.createObjectURL !== "function") {
+    if (!way || !page) return;
+    if (way === "data") {
       setUrl(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`);
+      return;
+    }
+    if (typeof URL.createObjectURL !== "function") {
+      next(load.step);
       return;
     }
     setUrl(takePageUrl(page));
     return () => dropPageUrl(page);
-  }, [page, load]);
+  }, [page, way, load.step, next]);
 
-  // Some browsers refuse a blob page in a sandboxed frame: try a data URL, then say so.
+  // Some browsers refuse a blob page in a sandboxed frame: try the next way, then say so.
   useEffect(() => {
-    if (ready || load === "failed" || !url) return;
-    const timer = setTimeout(() => setLoad(load === "blob" ? "data" : "failed"), READY_MS);
+    if (ready || !way || !url) return;
+    const timer = setTimeout(() => next(load.step), loaded === url ? LOADED_MS : READY_MS);
     return () => clearTimeout(timer);
-  }, [ready, load, url]);
+  }, [ready, way, url, loaded, load.step, next]);
 
-  return { url: load === "failed" ? null : url, failed: load === "failed" };
+  // Its data URL started where its blob didn't: this browser refuses blob pages.
+  useEffect(() => {
+    if (ready && way === "data" && load.ways[0] === "blob" && load.step > 0) blobRefused = true;
+  }, [ready, way, load]);
+
+  const onLoad = useCallback(() => setLoaded(urlRef.current), []);
+  return { url: failed ? null : url, failed, onLoad };
 }
 
 export function HtmlFrame({
@@ -149,7 +190,7 @@ export function HtmlFrame({
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const page = useMemo(() => withShim(html), [html]);
-  const { url, failed } = usePageUrl(page, ready || !scripts);
+  const { url, failed, onLoad: loadedWay } = usePageUrl(page, ready || !scripts, !scripts);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new page starts over
   useEffect(() => {
@@ -159,6 +200,11 @@ export function HtmlFrame({
 
   const drawn = useRef(onDrawn);
   drawn.current = onDrawn;
+  // A page whose scripts are off never says it drew itself: loaded, it is as drawn as it will be.
+  const onLoad = useCallback(() => {
+    loadedWay();
+    if (!scripts) drawn.current?.();
+  }, [loadedWay, scripts]);
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (!frame.current || e.source !== frame.current.contentWindow) return;
@@ -177,19 +223,21 @@ export function HtmlFrame({
     return () => clearTimeout(timer);
   }, [ready]);
 
+  // A new frame for each way the page goes in: changing a frame's `src` makes Safari and the Mac app add a step to the
+  // tab's history (a blob refused, then its data URL), and Back would then stay on the page instead of closing it.
   const iframe = url ? (
     <iframe
+      key={url}
       ref={frame}
       className={className ?? "artifact-html"}
       src={url}
       title={title}
       sandbox={scripts ? HTML_SANDBOX : ""}
       referrerPolicy="no-referrer"
+      onLoad={onLoad}
       tabIndex={thumbnail ? -1 : undefined}
       aria-hidden={thumbnail || undefined}
       scrolling={thumbnail ? "no" : undefined}
-      // A page whose scripts are off never says it drew itself: loaded, it is as drawn as it will be.
-      onLoad={scripts ? undefined : () => drawn.current?.()}
     />
   ) : null;
   if (thumbnail) return iframe;

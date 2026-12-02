@@ -1259,6 +1259,68 @@ describe("html shim", () => {
     expect(PAGE_CSP).not.toContain("http");
   });
 
+  test("a blob page the browser refuses (Safari, the Mac app) moves on at once, and later pages go the way that worked", async () => {
+    const create = URL.createObjectURL;
+    let blobs = 0;
+    URL.createObjectURL = () => `blob:page-${++blobs}`;
+    /** The frame's page, as its window: what it says reaches us as from that frame. */
+    const pageOf = (frame: HTMLIFrameElement) => {
+      const win = { postMessage: () => {} };
+      Object.defineProperty(frame, "contentWindow", { configurable: true, value: win });
+      return (data: unknown) =>
+        act(async () => {
+          window.dispatchEvent(new MessageEvent("message", { source: win as unknown as MessageEventSource, data }));
+        });
+    };
+    const wait = (ms: number) => act(() => new Promise((r) => setTimeout(r, ms)));
+    try {
+      // Chrome: the blob page says it started; its load changes nothing.
+      const chrome = render(<HtmlFrame html="<p>um</p>" title="um" />);
+      await settle(1);
+      const first = chrome.container.querySelector("iframe") as HTMLIFrameElement;
+      expect(first.getAttribute("src")).toBe("blob:page-1");
+      await pageOf(first)({ agentesHtml: "ready" });
+      await act(async () => fireEvent.load(first));
+      await wait(500);
+      expect(first.getAttribute("src")).toBe("blob:page-1");
+      chrome.unmount();
+
+      // Safari: the frame loads at once and the page never says a word. Its data URL follows well under a second,
+      // not after the 4 s it used to wait.
+      const safari = render(<HtmlFrame html="<p>dois</p>" title="dois" />);
+      await settle(1);
+      const refused = safari.container.querySelector("iframe") as HTMLIFrameElement;
+      expect(refused.getAttribute("src")).toBe("blob:page-2");
+      await act(async () => fireEvent.load(refused));
+      await wait(500);
+      // A new frame takes the data URL: a new `src` on the same frame adds a step to Safari's history, and Back would
+      // stay on the page.
+      const frame = safari.container.querySelector("iframe") as HTMLIFrameElement;
+      expect(frame).not.toBe(refused);
+      expect(refused.isConnected).toBe(false);
+      expect(refused.getAttribute("src")).toBe("blob:page-2");
+      expect(safari.container.querySelectorAll("iframe")).toHaveLength(1);
+      expect(frame.getAttribute("src")?.startsWith("data:text/html")).toBe(true);
+      expect(decodeURIComponent(frame.getAttribute("src") ?? "")).toContain(PAGE_CSP);
+      // The new frame's page is heard: it started, and its load moves nothing on.
+      await pageOf(frame)({ agentesHtml: "ready" });
+      await act(async () => fireEvent.load(frame));
+      await wait(500);
+      expect(safari.container.querySelector("iframe")).toBe(frame);
+      // No "could not show" line under it.
+      expect(safari.container.querySelector("p")).toBeNull();
+      safari.unmount();
+
+      // From then on a page, a card's too, goes straight by its data URL: no blob tried, no wait.
+      const card = render(<HtmlFrame html="<p>três</p>" title="três" thumbnail />);
+      await settle(1);
+      expect(card.container.querySelector("iframe")?.getAttribute("src")?.startsWith("data:text/html")).toBe(true);
+      expect(blobs).toBe(2);
+    } finally {
+      URL.createObjectURL = create;
+    }
+  });
+
   test("with scripts off the page is drawn, nothing runs, and the frame stays past the wait for a start", async () => {
     const create = URL.createObjectURL;
     const revoke = URL.revokeObjectURL;
@@ -1270,12 +1332,54 @@ describe("html shim", () => {
       expect(container.querySelector("iframe")?.getAttribute("sandbox")).toBe("");
       // Such a page never says it started: it isn't taken for one the browser refused (READY_MS, 4 s).
       await act(() => new Promise((r) => setTimeout(r, 4500)));
-      expect(container.querySelector("iframe")?.getAttribute("src")).toBe("blob:file-page");
+      expect(container.querySelector("iframe")?.getAttribute("src")).toMatch(/^data:text\/html/);
     } finally {
       URL.createObjectURL = create;
       URL.revokeObjectURL = revoke;
     }
   }, 15_000);
+
+  test("with scripts off the page goes by data URL at once: Safari and the Mac app refuse a blob page there, unseen", async () => {
+    forgetPageUrls();
+    const create = URL.createObjectURL;
+    let blobs = 0;
+    URL.createObjectURL = () => {
+      blobs++;
+      return "blob:file-refused";
+    };
+    try {
+      const { container } = render(
+        <HtmlFrame html="<h1>Painel de vendas</h1>" title="card" thumbnail scripts={false} />,
+      );
+      await settle(1);
+      const frame = container.querySelector("iframe") as HTMLIFrameElement;
+      expect(frame.getAttribute("sandbox")).toBe("");
+      expect(frame.getAttribute("src")).toMatch(/^data:text\/html/);
+      expect(decodeURIComponent(frame.getAttribute("src") ?? "")).toContain("Painel de vendas");
+      expect(blobs).toBe(0);
+      // A page that runs its scripts still goes by blob first.
+      const run = render(<HtmlFrame html="<h1>z</h1>" title="page" />);
+      await settle(1);
+      expect(run.container.querySelector("iframe")?.getAttribute("src")).toBe("blob:file-refused");
+    } finally {
+      URL.createObjectURL = create;
+      forgetPageUrls();
+    }
+  });
+
+  test("with scripts off the page counts as drawn once its frame has loaded (its tile leaves its loading look)", async () => {
+    let drawn = 0;
+    const { container } = render(
+      <HtmlFrame html="<h1>y</h1>" title="card" thumbnail scripts={false} onDrawn={() => drawn++} />,
+    );
+    await settle(1);
+    const frame = container.querySelector("iframe") as HTMLIFrameElement;
+    expect(frame.getAttribute("src")).toMatch(/^data:text\/html/);
+    // Not before its page is in: only a load of the page itself.
+    expect(drawn).toBe(0);
+    await act(async () => fireEvent.load(frame));
+    expect(drawn).toBe(1);
+  });
 
   test("the card's frame loads the page behind the policy", async () => {
     const pages: Blob[] = [];

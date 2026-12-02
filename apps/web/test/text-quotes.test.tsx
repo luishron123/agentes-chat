@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
@@ -564,6 +564,52 @@ describe("Citar where the bar used to fail", () => {
       const message = document.querySelector('[data-message-id="g-1"]') as HTMLElement;
       await select([message, 0], [textNode(last, ""), 6]);
       expect(bar()).toBeNull();
+    });
+
+    describe("with a message's chrome taking no selection, as the app's CSS has it", () => {
+      /** The rows' chrome the app's CSS keeps out of a selection (components.css and looks.css). */
+      const CHROME = `.ac-msg__avatar, .ac-msg__gutter, .ac-msg__reply, .ac-msg__head, .ac-msg__aside, .ac-msg__foot,
+        .ac-msg__actions, .ac-msg .ac-visually-hidden, .ac-msg .ac-reacts, .ac-msg .ac-receipt, .ac-msg .thread-line,
+        .ac-msg__own-time, .ac-msg__bubble-head, .ac-msg__stamp, .ac-msg__clock { user-select: none; }`;
+      let style: HTMLStyleElement;
+      beforeEach(() => {
+        style = document.createElement("style");
+        style.textContent = CHROME;
+        document.head.append(style);
+      });
+      afterEach(() => style.remove());
+
+      /** Where Chrome puts a triple click's end: past the name and time it can't select, at the next words' start. */
+      const nextWords = (id: string): [Node, number] => [words(id).querySelector("p") ?? words(id), 0];
+
+      test("the last paragraph, its end at the next message's words past its name and time, shows the bar", async () => {
+        await renderApp(URL_OF(), { api: createFakeApi(withPlan()) });
+        await settle(8);
+        const head = document.querySelector(
+          '[data-message-id="m-1"] .ac-msg__head, [data-message-id="m-1"] .ac-msg__clock',
+        );
+        // The next message's name or time sits between them, as in the app.
+        expect(head?.textContent?.trim()).toBeTruthy();
+
+        await select([textNode(paragraph("g-1", 2), ""), 0], nextWords("m-1"));
+        expect(bar()).toBeTruthy();
+        expect(await quoteShown()).toEqual(["Citação de Ada: Último parágrafo, com a decisão."]);
+
+        // The one paragraph of a message, its end at the next one's words, past Ada's name and time.
+        const only = words("m-1");
+        await select([only.querySelector("p") ?? only, 0], nextWords("m-2"));
+        expect(bar()).toBeTruthy();
+        expect((await quoteShown()).at(-1)).toBe(
+          "Citação de João: @Ada o login está devolvendo 401 desde o deploy das 9h. Consegue olhar?",
+        );
+      });
+
+      test("words of the next message still keep the bar away", async () => {
+        await renderApp(URL_OF(), { api: createFakeApi(withPlan()) });
+        await settle(8);
+        await select([textNode(paragraph("g-1", 2), ""), 0], [textNode(words("m-1"), "login"), 3]);
+        expect(bar()).toBeNull();
+      });
     });
 
     test("a panel whose last part is words: a triple click on them shows the bar", async () => {

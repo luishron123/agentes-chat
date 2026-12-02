@@ -31,6 +31,14 @@ function showWidth(mode: Mode, width: number | null) {
   if (width === null) root.removeProperty(VAR[mode]);
   else root.setProperty(VAR[mode], `${width}px`);
 }
+/**
+ * Marks the page while a drag goes on (threads.css): frames let the pointer through, so one crossed on the way (an
+ * agent's page open large in the thread) doesn't take its moves and its release and leave the drag stuck.
+ */
+function markResizing(on: boolean) {
+  if (on) document.documentElement.dataset.threadResizing = "";
+  else delete document.documentElement.dataset.threadResizing;
+}
 /** The panel a handle sizes, and its width on screen now. */
 const panelOf = (grip: HTMLElement | null) => grip?.closest<HTMLElement>(".thread-panel") ?? null;
 const widthOf = (grip: HTMLElement | null) => Math.round(panelOf(grip)?.getBoundingClientRect().width ?? THREAD_MIN);
@@ -78,6 +86,7 @@ export function ThreadGrip() {
     return () => {
       window.removeEventListener("resize", apply);
       cancelAnimationFrame(frame.current);
+      if (drag.current) markResizing(false);
       // The panel's ghost playing its exit (`leaveAnimated`) keeps the width it closed at.
       for (const ghost of document.querySelectorAll<HTMLElement>(".thread-panel[data-leaving]"))
         ghost.style.width = `${ghost.getBoundingClientRect().width}px`;
@@ -98,6 +107,7 @@ export function ThreadGrip() {
     const from = now();
     drag.current = { pointer: e.pointerId, x: e.clientX, from, to: from, mode: modeNow() };
     e.currentTarget.dataset.active = "";
+    markResizing(true);
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
@@ -116,8 +126,9 @@ export function ThreadGrip() {
     const d = drag.current;
     if (!d || d.pointer !== e.pointerId) return;
     drag.current = null;
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     delete e.currentTarget.dataset.active;
+    markResizing(false);
     cancelAnimationFrame(frame.current);
     if (d.to === d.from) return;
     showWidth(d.mode, d.to);
@@ -163,6 +174,7 @@ export function ThreadGrip() {
       onPointerMove={onPointerMove}
       onPointerUp={end}
       onPointerCancel={end}
+      onLostPointerCapture={end}
       onDoubleClick={onDoubleClick}
       onKeyDown={onKeyDown}
     />

@@ -148,6 +148,33 @@ describe("a thread panel's width", () => {
     expect(px("--thread-panel-w")).toBeNull();
   });
 
+  test("while it moves, the page lets frames pass the pointer, and a lost capture ends the drag", async () => {
+    await renderPage(<Thread />, { api: createFakeApi(seedState()), org: true });
+    const handle = grip();
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 900 });
+    expect(document.documentElement.hasAttribute("data-thread-resizing")).toBe(true);
+    expect(handle.hasAttribute("data-active")).toBe(true);
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 800 });
+    // The release went somewhere else (out of the window, into a frame): the capture goes, and the drag with it.
+    fireEvent(handle, new PointerEvent("lostpointercapture", { bubbles: true, pointerId: 1 }));
+    await settle();
+    expect(document.documentElement.hasAttribute("data-thread-resizing")).toBe(false);
+    expect(handle.hasAttribute("data-active")).toBe(false);
+    expect(width()).toBe(740);
+    // A move after it changes nothing.
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 600 });
+    await settle();
+    expect(width()).toBe(740);
+  });
+
+  test("closing the panel mid-drag takes the mark off the page", async () => {
+    await renderPage(<Thread />, { api: createFakeApi(seedState()), org: true });
+    fireEvent.pointerDown(grip(), { button: 0, pointerId: 1, clientX: 900 });
+    expect(document.documentElement.hasAttribute("data-thread-resizing")).toBe(true);
+    await act(async () => setOpen(false));
+    expect(document.documentElement.hasAttribute("data-thread-resizing")).toBe(false);
+  });
+
   test("a panel that isn't a thread's has no handle", async () => {
     await renderPage(
       <SidePanel label="Tarefa" onClose={() => {}}>
@@ -171,4 +198,8 @@ test("the CSS reads the widths, with the defaults standing without them, and the
   );
   // Hidden on a narrow window (the panel is the whole screen) and under a finger.
   expect(text).toContain("@media(width<=860px),(hover:none){.thread-grip{display:none}}");
+  // Over what is open large in the thread, and no frame takes the pointer while it moves.
+  const z = (selector: string) => Number(Object.fromEntries(declarations(topLevel(css), selector))["z-index"]);
+  expect(z(".thread-grip")).toBeGreaterThan(z(".chat-expanded"));
+  expect(text).toContain("html[data-thread-resizing]iframe{pointer-events:none}");
 });

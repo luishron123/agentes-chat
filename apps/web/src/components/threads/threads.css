@@ -1017,11 +1017,12 @@ html:not([data-pointer]) .thread-line:focus-visible {
 /*
  * The handle on a thread panel's left edge (`ThreadGrip`), as the docked conversation's (talk-grip.css): 8 wide, over
  * the panel's own edge. Nothing shows until the pointer is on it; then a bar of ink down it, whole while it moves or
- * holds the keys. Computer only: the panel is the whole screen under 861px, and a finger has no edge to find.
+ * holds the keys. Computer only: the panel is the whole screen under 861px, and a finger has no edge to find. Over
+ * whatever is open large in the thread (`.chat-expanded`, 4), whose bar and body reach the panel's edge too.
  */
 .thread-grip {
   position: absolute;
-  z-index: var(--z-raised);
+  z-index: 5;
   top: 0;
   bottom: 0;
   left: 0;
@@ -1043,6 +1044,14 @@ html:not([data-pointer]) .thread-line:focus-visible {
 }
 .thread-grip[data-active]::after {
   background: var(--ink);
+}
+/* While it moves, no frame (an agent's page, a PDF) takes the pointer as it passes over one: the drag would stop there. */
+html[data-thread-resizing] iframe {
+  pointer-events: none;
+}
+html[data-thread-resizing] {
+  cursor: col-resize;
+  user-select: none;
 }
 html:not([data-pointer]) .thread-grip:focus-visible {
   outline: none;

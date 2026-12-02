@@ -492,6 +492,22 @@ describe("an agent's page beside its conversation", () => {
     expect(screen().getByRole("dialog", { name: "Painel de vendas" })).toBeTruthy();
   });
 
+  test("its width handle lets the pointer cross the page while it moves, and a lost capture ends the drag", async () => {
+    const state = seedState();
+    const { api } = await withPage(state);
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    await openPage();
+    const handle = document.querySelector(".lf-talk-grip--side") as HTMLElement;
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 600 });
+    expect(document.documentElement.hasAttribute("data-grip-resizing")).toBe(true);
+    // The release went into the page's frame: the capture goes, and the drag with it.
+    fireEvent(handle, new PointerEvent("lostpointercapture", { bubbles: true, pointerId: 1 }));
+    await settle(2);
+    expect(document.documentElement.hasAttribute("data-grip-resizing")).toBe(false);
+    expect(handle.hasAttribute("data-active")).toBe(false);
+  });
+
   test("its card's … opens the window too, never the Drive", async () => {
     const state = seedState();
     const { api } = await withPage(state);

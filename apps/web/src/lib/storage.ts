@@ -92,6 +92,10 @@ export const STORAGE_KEYS = {
   liveTalk: "agentes.live.talk",
   /** Prefix (`.<user id>.<org id>`): the width (px) the person dragged a live file's conversation to there. */
   liveTalkWidth: "agentes.live.talkWidth",
+  /** Prefix (`.<user id>.<org id>`): the width (px) the person dragged a thread's side panel to there (`ThreadGrip`). */
+  threadWidth: "agentes.thread.width",
+  /** Prefix (`.<user id>.<org id>`): the same, while something is open large in the panel (`ThreadGrip`). */
+  threadWideWidth: "agentes.thread.wideWidth",
   /** Prefix (`.<user id>.<org id>`): the width (px) the person dragged the sidebar to there (`SidebarGrip`). */
   sidebarWidth: "agentes.sidebar.width",
   /** The server release whose notice this browser already showed (`ServerUpdateNotice`). */

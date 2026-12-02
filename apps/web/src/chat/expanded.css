@@ -70,10 +70,11 @@
   gap: var(--space-2);
   color: var(--ink-muted);
 }
-/* A thread's panel takes more room while one is open large in it. */
+/* A thread's panel takes more room while one is open large in it: 900, or the thread's own width if the person made it
+   wider, until they drag it to another (`ThreadGrip`). */
 @media (min-width: 861px) {
   .thread-panel:not(.lf-talk):has(.chat-expanded) {
-    width: min(900px, calc(100vw - 20px));
+    width: min(var(--thread-panel-wide-w, max(900px, var(--thread-panel-w, 0px))), calc(100vw - 20px));
   }
 }
 /* An agent's page: its frame fills the room under the bar, scrolling inside itself. */

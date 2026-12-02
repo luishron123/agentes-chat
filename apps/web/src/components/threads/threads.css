@@ -963,7 +963,8 @@ html:not([data-pointer]) .thread-line:focus-visible {
   top: calc(10px + var(--window-top));
   right: 10px;
   bottom: 10px;
-  width: min(640px, calc(100vw - 20px));
+  /* A thread's own width, once the person dragged its edge (`ThreadGrip`). */
+  width: min(var(--thread-panel-w, 640px), calc(100vw - 20px));
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -1002,7 +1003,7 @@ html:not([data-pointer]) .thread-line:focus-visible {
 }
 @media (max-width: 1100px) {
   .thread-panel {
-    width: min(560px, calc(100vw - 20px));
+    width: min(var(--thread-panel-w, 560px), calc(100vw - 20px));
   }
 }
 @media (max-width: 860px) {
@@ -1011,6 +1012,53 @@ html:not([data-pointer]) .thread-line:focus-visible {
     width: auto;
     border-radius: 0;
     box-shadow: none;
+  }
+}
+/*
+ * The handle on a thread panel's left edge (`ThreadGrip`), as the docked conversation's (talk-grip.css): 8 wide, over
+ * the panel's own edge. Nothing shows until the pointer is on it; then a bar of ink down it, whole while it moves or
+ * holds the keys. Computer only: the panel is the whole screen under 861px, and a finger has no edge to find.
+ */
+.thread-grip {
+  position: absolute;
+  z-index: var(--z-raised);
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--space-2);
+  cursor: col-resize;
+  touch-action: none;
+}
+.thread-grip::after {
+  content: "";
+  position: absolute;
+  inset-block: var(--space-6);
+  left: 2px;
+  width: 3px;
+  border-radius: var(--radius-full);
+  background: transparent;
+}
+.thread-grip:hover::after {
+  background: color-mix(in srgb, var(--ink) 30%, transparent);
+}
+.thread-grip[data-active]::after {
+  background: var(--ink);
+}
+html:not([data-pointer]) .thread-grip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+html:not([data-pointer]) .thread-grip:focus-visible::after {
+  background: var(--ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .thread-grip::after {
+    transition: background-color var(--dur-fast);
+  }
+}
+@media (max-width: 860px), (hover: none) {
+  .thread-grip {
+    display: none;
   }
 }
 @media (min-width: 861px) {

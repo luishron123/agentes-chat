@@ -2,6 +2,7 @@ import { cx } from "@agenteschat/ui";
 import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { ThreadGrip } from "@/components/threads/ThreadGrip";
 import { useModalSheet } from "@/hooks/useModalSheet";
 import { leaveAnimated, takeOverLeaving } from "@/lib/leave";
 
@@ -17,6 +18,7 @@ const LANDING_MS = 1200;
  * in from the right and out again; a pane replacing another in the same commit just swaps.
  * `className` sizes it (`thread-panel--wide`, `tm-panel`, `dm-side--float`). `inAddress`: the URL holds it open (a
  * thread's `?thread=`, an agent's `?agent=`), so a history Back closes it by moving the URL (`useBackCloses`).
+ * `resizable`: a thread's pane, whose left edge the person drags to the width they want (`ThreadGrip`).
  */
 export function SidePanel({
   label,
@@ -24,6 +26,7 @@ export function SidePanel({
   className,
   panelRef,
   inAddress,
+  resizable,
   children,
 }: {
   label: string;
@@ -31,6 +34,7 @@ export function SidePanel({
   className?: string;
   panelRef?: RefObject<HTMLElement | null>;
   inAddress?: boolean;
+  resizable?: boolean;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -72,6 +76,7 @@ export function SidePanel({
         data-in-address={inAddress ? "" : undefined}
       >
         {children}
+        {resizable && <ThreadGrip />}
       </aside>
     </>,
     document.body,

@@ -368,7 +368,7 @@ export function ThreadsPage({ initialTab, initialChannel }: { initialTab?: Threa
       </div>
       {openId && (
         // The thread itself, as a channel opens one beside its conversation: no details to go through first.
-        <SidePanel label={t("threads.side.label")} onClose={() => setOpenId(null)}>
+        <SidePanel resizable label={t("threads.side.label")} onClose={() => setOpenId(null)}>
           <ThreadPage
             key={openId}
             threadId={openId}

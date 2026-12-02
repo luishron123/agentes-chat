@@ -1,6 +1,12 @@
 import type { PubSub } from "@agenteschat/adapters";
 import { and, count, type Database, eq, inArray, isNotNull, isNull, lt, schema } from "@agenteschat/db";
-import type { BlockSpec } from "@agenteschat/ui/blocks/spec";
+import {
+  BLOCK_LIMITS,
+  type BlockSpec,
+  BlockSpecError,
+  BLOCK_BUTTON_LABEL as BUTTON_LABEL,
+  checkBlockSpec,
+} from "@agenteschat/ui/blocks/spec";
 import { type ApprovalView, listApprovals } from "./approvals";
 import {
   type ArtifactContent,
@@ -55,7 +61,9 @@ export const BLOCK_REPLY_CHARS = 2000;
  * `expr`, which the apps draw with their own components. The agent's own page (`html`, over the kit in
  * `packages/client/src/lib/block-kit.ts`) is the way out for what no part shows, and runs only when a person asks.
  */
-export const BLOCK_MANUAL = `A live block is a small interactive thing inside your reply: something the person uses now (a simulator, a filterable view, options to see side by side, a short form). Reports and documents are files, not blocks; a question with plain choices is ask_choices.
+export const BLOCK_MANUAL = `Limits: ${BLOCK_LIMITS.parts} parts, nested ${BLOCK_LIMITS.depth} deep, ${BLOCK_LIMITS.compute} compute values, ${BLOCK_LIMITS.buttons} buttons and ${BLOCK_LIMITS.options} options each, button labels ${BUTTON_LABEL} characters, labels ${BLOCK_LIMITS.label}, texts ${BLOCK_LIMITS.text}, data ${BLOCK_LIMITS.dataBytes / 1000} KB. Keep it compact: one block per decision; a long review goes as a table or several blocks.
+
+A live block is a small interactive thing inside your reply: something the person uses now (a simulator, a filterable view, options to see side by side, a short form). Reports and documents are files, not blocks; a question with plain choices is ask_choices.
 
 Describe it in spec, as JSON. The app draws it with its own parts, in its look and in both themes: you write no HTML, CSS or colors. There is no network: put the data in the block. Everyone in the conversation sees what is typed in a block, so never ask for passwords, keys or card numbers in one: use request_secret. Every word on it is in the person's language.
 
@@ -86,7 +94,7 @@ A random pick (a draw, a wheel, dice, a shuffle) is a button with draw: the serv
 
 To get an answer, add send: {"label":"Usar este preço","text":"Usar {preco:brl}.","needs":["a"],"hint":"Why it waits"}. The app shows the text and the button outside the block and the person decides; it reaches you as their message. needs lists values that must be filled or true. Add it only when your next step depends on the answer: you read what people set even without it.
 
-When a number comes from your own formula, show how in a "more" part and call it an estimate. If the block is refused, the error says where (parts[2].value: ...): fix that and call again.
+When a number comes from your own formula, show how in a "more" part and call it an estimate. If the block is refused, the error lists every problem and where (parts[2].value: ...): fix them all and call again. A text over its limit is not refused: it is shortened with "…" and you are told which.
 
 Example:
 {"data":{"custo":40},"compute":{"margem":"(preco - custo) / preco * 100"},"parts":[{"type":"slider","name":"preco","label":"Preço","min":50,"max":200,"step":10,"value":100,"format":"brl"},{"type":"stat","label":"Margem","value":"margem","format":"pct"}],"send":{"label":"Usar este preço","text":"Usar {preco:brl}."}}
@@ -97,6 +105,14 @@ A draw:
 Only when no part can show it (a game, a free drawing, an animation), send html instead of spec: short HTML with an inline script and canvas, no <html> or <body>, no network, colors only from the CSS variables --ink, --muted, --raised, --line and --s1 to --s6. agentes.set(name, value), agentes.on(s => ...) and agentes.draw(name, options) share its state like the parts do. It shows as a card that runs only when a person presses it, so a spec is always better when the parts reach.`;
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
+/** The texts cut to fit, told to the agent: shown anyway, to keep shorter next time. */
+function shortenedNote(shortened: string[]): string {
+  if (shortened.length === 0) return "";
+  const listed = shortened.slice(0, 10).join("; ");
+  const more = shortened.length > 10 ? `; and ${shortened.length - 10} more` : "";
+  const texts = shortened.length === 1 ? "1 text" : `${shortened.length} texts`;
+  return ` It is shown with ${texts} shortened with "…" to fit: ${listed}${more}. If the cut lost something that matters, call again with its block_id and shorter texts.`;
+}
 const failed = (error: unknown): ToolOutput => ({
   content: `Failed: ${error instanceof Error ? error.message : String(error)}`,
   isError: true,
@@ -494,7 +510,11 @@ export function createBlockToolSource(deps: ArtifactDeps): ToolSource {
       properties: {
         title: { type: "string", minLength: 1, maxLength: 200, description: "What it is, in the person's language" },
         subtitle: { type: "string", maxLength: 120, description: "A short line: where the data comes from and when" },
-        spec: { type: "object", description: "The block: data, state, compute, parts and send (see the manual)" },
+        // Text holding the JSON is read too: some models send an object argument as a string (Copywriter, 01/12).
+        spec: {
+          type: ["object", "string"],
+          description: "The block as a JSON object: data, state, compute, parts and send (see the manual)",
+        },
         html: {
           type: "string",
           description: "Only when no part can show it: your own page, which runs only when a person presses it",
@@ -508,7 +528,7 @@ export function createBlockToolSource(deps: ArtifactDeps): ToolSource {
     async execute(input, ctx) {
       const spec = input.spec;
       const html = str(input.html);
-      const hasSpec = spec !== undefined && spec !== null;
+      const hasSpec = spec !== undefined && spec !== null && spec !== "";
       if (!hasSpec && !html.trim()) return { content: BLOCK_MANUAL };
       try {
         const actor = actorOf(ctx);
@@ -520,15 +540,25 @@ export function createBlockToolSource(deps: ArtifactDeps): ToolSource {
         if (blockId && ctx.confidential && !(await shownInRunThread(deps.db, ctx, blockId))) {
           return confidentialRefusal();
         }
+        // Checked here first, to tell the agent which texts were cut to fit; the clean spec is what is kept.
+        let checked: { spec: BlockSpec; shortened: string[] } | null = null;
+        if (hasSpec) {
+          try {
+            checked = checkBlockSpec(spec);
+          } catch (error) {
+            if (error instanceof BlockSpecError) throw new ValidationError(error.message, "block.spec");
+            throw error;
+          }
+        }
         // A spec when there is one: a page runs only on a click, so the parts win when the agent sent both.
-        const content: Extract<ArtifactContent, { kind: "block" }> = hasSpec
-          ? { kind: "block", spec: spec as BlockSpec, subtitle }
+        const content: Extract<ArtifactContent, { kind: "block" }> = checked
+          ? { kind: "block", spec: checked.spec, subtitle }
           : { kind: "block", html, subtitle };
         const a = blockId
           ? await updateArtifact(deps, actor, ctx.orgId, blockId, { content, note: "updated", title })
           : await createConversationArtifact(deps, actor, ctx.orgId, { title, content });
         return {
-          content: `Showing "${a.title}" in your reply as block ${a.id}. Write a line or two around it, and don't repeat what it shows.`,
+          content: `Showing "${a.title}" in your reply as block ${a.id}.${shortenedNote(checked?.shortened ?? [])} Write a line or two around it, and don't repeat what it shows.`,
           data: { artifact: { id: a.id, version: a.version, title: a.title } },
         };
       } catch (error) {

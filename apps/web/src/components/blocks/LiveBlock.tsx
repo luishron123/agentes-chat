@@ -17,8 +17,9 @@ import { formatTime } from "@agenteschat/client/lib/format";
 import { PAGE_SANDBOX } from "@agenteschat/client/lib/isolated-page";
 import { BoundedMap, Button, Menu, MenuItem, Spinner } from "@agenteschat/ui";
 import { chartRamp } from "@agenteschat/ui/sky/chart";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { QUOTABLE, QUOTE_SOURCE, QuotableHere } from "@/chat/QuoteSelection";
 import { usePageUrl } from "@/components/artifacts/HtmlFrame";
 import { useArtifactViewer } from "@/components/artifacts/viewer-context";
 import { useOrg } from "@/components/org-context";
@@ -367,6 +368,7 @@ export function LiveBlockCard({ id, version }: { id: string; version?: number })
   const query = useArtifact(org.id, id, version);
   const keep = useKeepBlock(org.id, id);
   const toast = useToast();
+  const quotableHere = useContext(QuotableHere);
   const a = query.data;
   if (a?.content.kind !== "block") {
     return (
@@ -378,8 +380,15 @@ export function LiveBlockCard({ id, version }: { id: string; version?: number })
   }
   const agentId = a.createdBy.id;
   const subtitle = a.inDrive ? t("blocks.inDrive") : a.content.subtitle;
+  // In a saved message, a panel drawn by the app (not a page of its own, whose words live in a frame) gives its words
+  // to "Citar" (`QuoteSelectionBar`), named after it.
+  const quotable = quotableHere && Boolean(a.content.spec);
   return (
-    <section className="live-block" aria-label={a.title}>
+    <section
+      className={quotable ? `live-block ${QUOTABLE}` : "live-block"}
+      aria-label={a.title}
+      {...(quotable ? { [QUOTE_SOURCE]: a.title } : {})}
+    >
       <CardSky color={colorOf(dir.anyAgent(agentId))} />
       <header className="live-block__head ac-actline">
         <span className="live-block__titles">

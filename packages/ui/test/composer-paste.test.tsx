@@ -6,6 +6,7 @@ setupDom();
 import { act, cleanup, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { Composer, ComposerFile, emojiQuery } from "../src/components/Composer";
+import { type ComposerQuotes, inlineQuoteRanges, inlineQuoteToken } from "../src/composer-quotes";
 import { pasteLink } from "../src/format";
 import { pastedFiles, transferFiles } from "../src/transfer";
 
@@ -51,7 +52,7 @@ const transfer = (opts: { files?: File[]; items?: File[]; text?: Record<string, 
   getData: (kind: string) => opts.text?.[kind] ?? "",
 });
 
-function Box({ files, initial = "" }: { files: File[][]; initial?: string }) {
+function Box({ files, initial = "", quotes }: { files: File[][]; initial?: string; quotes?: ComposerQuotes }) {
   const [value, setValue] = useState(initial);
   return (
     <Composer
@@ -63,13 +64,15 @@ function Box({ files, initial = "" }: { files: File[][]; initial?: string }) {
       onFiles={(f) => files.push(f)}
       format={FORMAT}
       emoji={EMOJI}
+      inlineQuotes={quotes}
+      quoteRemoveLabel="Remover citação"
     />
   );
 }
 
-function setup(initial = "") {
+function setup(initial = "", quotes?: ComposerQuotes) {
   const files: File[][] = [];
-  render(<Box files={files} initial={initial} />);
+  render(<Box files={files} initial={initial} quotes={quotes} />);
   const box = screen.getByLabelText("Mensagem") as HTMLTextAreaElement;
   const paste = async (data: ReturnType<typeof transfer>) => {
     const event = createEvent.paste(box, { clipboardData: data });
@@ -130,6 +133,23 @@ test("a URL pasted over selected words links them, the caret after the link", as
   await paste(transfer({ text: { "text/plain": "https://example.com/guia" } }));
   expect(box.value).toBe("leia o [guia](https://example.com/guia) hoje");
   expect(box.selectionStart).toBe("leia o [guia](https://example.com/guia)".length);
+});
+
+test("a URL pasted over words with a quoted passage never wraps the passage's mark in a link", async () => {
+  const mark = inlineQuoteToken("", {}) as string;
+  const quotes: ComposerQuotes = {
+    [mark]: { markdown: "> trecho", preview: "trecho", full: "trecho", spoken: "Citação: trecho" },
+  };
+  const { box, paste } = setup(`leia ${mark} hoje`, quotes);
+  await act(async () => {
+    box.focus();
+    box.setSelectionRange(0, `leia ${mark}`.length);
+  });
+  const event = await paste(transfer({ text: { "text/plain": "https://example.com/guia" } }));
+  // Left to the browser, which puts the URL in place of what is selected, the passage's mark with it.
+  expect(event.defaultPrevented).toBe(false);
+  expect(box.value).toBe(`leia ${mark} hoje`);
+  expect(inlineQuoteRanges(box.value, quotes)).toHaveLength(1);
 });
 
 test("pasteLink only links a single URL over words on one line", () => {

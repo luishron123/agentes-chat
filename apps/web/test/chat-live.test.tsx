@@ -390,7 +390,7 @@ describe("bottom anchoring", () => {
     // before the composer and its working bar.
     const dock = button.closest(".channel__latest") as HTMLElement;
     expect(dock.previousElementSibling?.className).toBe("channel__stage");
-    expect(log.parentElement).toBe(dock.previousElementSibling);
+    expect(dock.previousElementSibling).toBe(log.parentElement);
     expect(dock.nextElementSibling?.className).toBe("channel__composer");
     const at = button.parentElement as HTMLElement;
     expect(at.querySelector(".channel__latest-count")).toBeNull();

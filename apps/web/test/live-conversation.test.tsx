@@ -367,6 +367,26 @@ describe("a live file's conversation", () => {
     expect(document.querySelector(".lf-quote")?.textContent).toBe("Sobre C2:D6 em Custos");
   });
 
+  test('a chip taken out of the draft no longer keeps "Sobre o trecho" away', async () => {
+    const { api, file } = await setup({ count: 1 });
+    await open(`/org/${ORG_ID}/drive/${file.id}`, api);
+    await waitFor(() => expect(composer()).toBeTruthy());
+    const chips = () => (panel() as HTMLElement).querySelectorAll(".ac-composer__quote-said").length;
+    await click(within(editor()).getByRole("button", { name: "select range" }));
+    await click(within(editor()).getByRole("button", { name: "quote words" }));
+    await settle(4);
+    expect(chips()).toBe(1);
+    // The chip's ×: the draft is empty again (the passage stays listed only for ⌘Z).
+    await click((panel() as HTMLElement).querySelector(".ac-composer__quote-x") as Element);
+    await settle(2);
+    expect(chips()).toBe(0);
+    // Another part selected without Citar: "Sobre o trecho" as with no chip ever taken.
+    await click(within(editor()).getByRole("button", { name: "select nothing" }));
+    await click(within(editor()).getByRole("button", { name: "select range" }));
+    await settle(2);
+    expect(document.querySelector(".lf-quote")?.textContent).toBe("Sobre C2:D6 em Custos");
+  });
+
   test("a message about part of the file has its line; a click selects that part in the file", async () => {
     const liveRef = {
       artifactId: "",

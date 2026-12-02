@@ -336,7 +336,8 @@ describe("a live file's conversation", () => {
   test('with chips in the draft, another part selected isn\'t "Sobre o trecho" nor the liveRef, unless asked about', async () => {
     const { api, state, file } = await setup({ count: 1 });
     await open(`/org/${ORG_ID}/drive/${file.id}`, api);
-    await waitFor(() => expect(composer()).toBeTruthy());
+    // The file's conversation starts closed (#1787): open it as the person would.
+    await openTalk();
     const chips = () => (panel() as HTMLElement).querySelectorAll(".ac-composer__quote-said").length;
     await click(within(editor()).getByRole("button", { name: "select range" }));
     await click(within(editor()).getByRole("button", { name: "quote words" }));
@@ -377,7 +378,8 @@ describe("a live file's conversation", () => {
   test('a chip taken out of the draft no longer keeps "Sobre o trecho" away', async () => {
     const { api, file } = await setup({ count: 1 });
     await open(`/org/${ORG_ID}/drive/${file.id}`, api);
-    await waitFor(() => expect(composer()).toBeTruthy());
+    // The file's conversation starts closed (#1787): open it as the person would.
+    await openTalk();
     const chips = () => (panel() as HTMLElement).querySelectorAll(".ac-composer__quote-said").length;
     await click(within(editor()).getByRole("button", { name: "select range" }));
     await click(within(editor()).getByRole("button", { name: "quote words" }));

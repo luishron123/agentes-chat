@@ -31,12 +31,22 @@ export function forgetComposerDrafts() {
   }
 }
 
-/** Signing out forgets every unsent text in this browser too (it may be someone else's next). */
+/**
+ * What else signing out forgets, registered by its own module when it loads (`useFileDraft`'s waiting files): this one
+ * loads with the app, and importing them here would pull them, and the file viewer, into the first load.
+ */
+const alsoForget = new Set<() => void>();
+export function forgetOnSignOut(forget: () => void) {
+  alsoForget.add(forget);
+}
+
+/** Signing out forgets every unsent text (and waiting file) in this browser too (it may be someone else's next). */
 export function withComposerDraftsSignOut(auth: AuthClient): AuthClient {
   return {
     ...auth,
     signOut: async () => {
       forgetComposerDrafts();
+      for (const forget of alsoForget) forget();
       await auth.signOut();
     },
   };

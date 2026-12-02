@@ -71,8 +71,13 @@ export function QuoteSelectionBar({
     const inBar = (target: EventTarget | null) => target instanceof Node && Boolean(bar.current?.contains(target));
     const onDown = (e: MouseEvent) => {
       if (inBar(e.target)) return;
-      pressing = true;
+      // Only the main button drags a selection: a right click opens a menu, and its mouseup may never reach the page.
+      pressing = e.button === 0;
       setShown(null);
+    };
+    // A press that never ends here (let go outside the window, a drag, a menu): keyboard selections count again.
+    const release = () => {
+      pressing = false;
     };
     // Read after the browser settles the selection a click or a double click makes.
     const onUp = (e: MouseEvent) => {
@@ -97,6 +102,9 @@ export function QuoteSelectionBar({
     document.addEventListener("mousedown", onDown, true);
     document.addEventListener("mouseup", onUp, true);
     document.addEventListener("selectionchange", onSelection);
+    document.addEventListener("contextmenu", release, true);
+    document.addEventListener("dragend", release, true);
+    window.addEventListener("blur", release);
     window.addEventListener("scroll", hide, true);
     window.addEventListener("resize", hide);
     window.addEventListener("keydown", onKey, true);
@@ -105,13 +113,17 @@ export function QuoteSelectionBar({
       document.removeEventListener("mousedown", onDown, true);
       document.removeEventListener("mouseup", onUp, true);
       document.removeEventListener("selectionchange", onSelection);
+      document.removeEventListener("contextmenu", release, true);
+      document.removeEventListener("dragend", release, true);
+      window.removeEventListener("blur", release);
       window.removeEventListener("scroll", hide, true);
       window.removeEventListener("resize", hide);
       window.removeEventListener("keydown", onKey, true);
     };
   }, [enabled, root]);
 
-  // Centred over the selection, under it when the window has no room above, inside the window's edges.
+  // Centred over the selection, under it when the window has no room above, inside the window's edges (a selection
+  // taller than the window keeps the bar on screen, at its nearest edge).
   useLayoutEffect(() => {
     const el = bar.current;
     if (!shown || !el) return;
@@ -119,8 +131,9 @@ export function QuoteSelectionBar({
     const middle = (shown.rect.left + shown.rect.right) / 2;
     const left = Math.max(GAP, Math.min(middle - width / 2, window.innerWidth - GAP - width));
     const over = shown.rect.top - GAP - height;
+    const top = over >= GAP ? over : shown.rect.bottom + GAP;
     el.style.left = `${left}px`;
-    el.style.top = `${over >= GAP ? over : shown.rect.bottom + GAP}px`;
+    el.style.top = `${Math.max(GAP, Math.min(top, window.innerHeight - GAP - height))}px`;
   }, [shown]);
 
   if (!shown) return null;

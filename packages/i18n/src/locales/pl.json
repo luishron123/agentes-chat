@@ -14688,6 +14688,8 @@
     "openBig": "Otwórz w dużym widoku",
     "openWindow": "Otwórz w oknie",
     "closeBig": "Zamknij",
+    "pickBlock": "Wybierz blok",
+    "pickBlockHint": "Kliknij blok na stronie, aby go zacytować. Esc kończy.",
     "downloadAs": "Pobierz jako {{format}}",
     "keep": "Zachowaj na Drive",
     "kept": "Zachowano na Drive",

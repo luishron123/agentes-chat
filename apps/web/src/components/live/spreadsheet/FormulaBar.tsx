@@ -1,5 +1,5 @@
 import { Icon } from "@agenteschat/ui";
-import { type KeyboardEvent, type Ref, useState } from "react";
+import { type KeyboardEvent, type ReactNode, type Ref, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type ColoredSpan, FormulaInput } from "./FormulaInput";
 
@@ -27,6 +27,8 @@ export interface FormulaBarProps {
   onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>): void;
   /** Copy, cut and paste typed in the bar stay the field's own. */
   onBlurInput?(): void;
+  /** At the bar's end, about the selection (its "Citar"). */
+  end?: ReactNode;
 }
 
 export function FormulaBar(props: FormulaBarProps) {
@@ -92,6 +94,7 @@ export function FormulaBar(props: FormulaBarProps) {
           onKeyDown={props.onKeyDown}
         />
       </div>
+      {props.end}
     </div>
   );
 }

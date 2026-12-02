@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 
 /**
  * Something a message carries, opened large in its conversation's place (the messages' area, under its header and
- * over its composer): an interactive panel, or a live file to work on there (a document). The conversation it opens in
+ * over its composer): an interactive panel, or a live file to work on there (a document, a spreadsheet). The conversation it opens in
  * is the one its message is in: a channel, a DM or a thread's panel, each with its own.
  */
 export type ExpandedItem =
@@ -25,7 +25,7 @@ export type ExpandedItem =
     };
 
 /** The live files that open large in a conversation; the rest open on their own page. */
-export const EXPANDABLE_FILE_KINDS = ["document"] as const;
+export const EXPANDABLE_FILE_KINDS = ["document", "spreadsheet"] as const;
 export type ExpandableFileKind = (typeof EXPANDABLE_FILE_KINDS)[number];
 
 export const expandableFileKind = (kind: string | null | undefined): kind is ExpandableFileKind =>

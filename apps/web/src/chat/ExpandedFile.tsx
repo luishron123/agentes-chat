@@ -4,6 +4,7 @@ import { type ComponentType, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { DocumentEditor } from "@/components/live/document";
 import type { LiveEditorProps } from "@/components/live/editor";
+import { Spreadsheet } from "@/components/live/spreadsheet";
 import { useLiveRoomWeb } from "@/components/live/useLiveRoomWeb";
 import { useOrg } from "@/components/org-context";
 import type { ExpandableFileKind } from "./expand";
@@ -12,6 +13,7 @@ import "@/components/live/live.css";
 /** The editor of each kind that opens large in a conversation. */
 const EDITORS: Record<ExpandableFileKind, ComponentType<LiveEditorProps>> = {
   document: DocumentEditor,
+  spreadsheet: Spreadsheet,
 };
 
 const noop = () => {};

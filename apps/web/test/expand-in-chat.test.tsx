@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
@@ -6,6 +6,7 @@ setupDom();
 import { closeAllLiveRooms, type Message } from "@agenteschat/client";
 import { SYSTEM } from "@agenteschat/live";
 import { type DocBlock, writeDocument } from "@agenteschat/live/document";
+import { getCell, setValues, sheetIds, sheetLocale } from "@agenteschat/live/spreadsheet";
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { TextSelection } from "prosemirror-state";
 import { docViewOf } from "@/components/live/document";
@@ -445,6 +446,201 @@ describe("a document opened large in its conversation", () => {
       const { router } = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
       await settle(12);
       await click(screen().getByRole("button", { name: "Abrir Campanha de verão" }));
+      await settle(8);
+      expect(expanded()).toBeNull();
+      expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/drive/${file.id}`);
+    });
+  });
+});
+
+/** A spreadsheet of Ada's on message `messageId` in the engineering channel (in thread `threadId` when given). */
+async function withSheet(
+  state: ReturnType<typeof seedState>,
+  { threadId = null as string | null, messageId = "s-1" } = {},
+) {
+  const api = createFakeApi(state);
+  const live = fakeLiveOf.get(api);
+  if (!live) throw new Error("no live fake");
+  const file = await live.addFile(ORG_ID, {
+    kind: "spreadsheet",
+    title: "Orçamento",
+    channelId: ENG_ID,
+    init: (doc) => {
+      const sheet = sheetIds(doc)[0] as string;
+      setValues(
+        doc,
+        { sheet, row: 0, col: 0 },
+        [
+          ["Mês", "Valor"],
+          ["Jan", 100],
+          ["Fev", 250],
+        ],
+        sheetLocale("en-US"),
+        SYSTEM,
+      );
+    },
+  });
+  state.messages.push({
+    id: messageId,
+    channelId: ENG_ID,
+    threadId,
+    author: { type: "agent", id: ADA_ID },
+    body: "Montei a planilha",
+    mentionedAgentIds: [],
+    agentRunId: null,
+    createdAt: new Date(NOW.getTime() - 60_000).toISOString(),
+    meta: { artifacts: [{ id: file.id, version: 1 }] },
+  } as Message);
+  return { api, live, file };
+}
+
+const cellField = () => document.querySelector<HTMLTextAreaElement>(".chat-expanded .sheet-editor__input");
+const sheetEditing = () =>
+  document.querySelector(".chat-expanded .sheet-grid__editor")?.getAttribute("data-editing") === "true";
+/** Clicks the spreadsheet's card (in `root`) and waits for its grid. */
+async function openSheet(root: HTMLElement = document.body) {
+  await click(within(root).getByRole("button", { name: "Abrir Orçamento" }));
+  await waitFor(() => expect(root.querySelector(".chat-expanded .sheet-grid")).not.toBeNull());
+  await settle(2);
+}
+/** Selects `a1` through the sheet's name box. */
+async function goTo(a1: string) {
+  const box = document.querySelector<HTMLInputElement>(".chat-expanded .sheet-bar__name") as HTMLInputElement;
+  await act(async () => {
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: a1 } });
+    fireEvent.keyDown(box, { key: "Enter" });
+  });
+  await settle(2);
+}
+async function quoteCells(a1: string) {
+  await goTo(a1);
+  await click(within(expanded()?.querySelector(".sheet-bar") as HTMLElement).getByRole("button", { name: "Citar" }));
+  await settle(3);
+}
+const SHEET_QUOTE = "> Planilha 1!A1:B3\n> Mês | Valor\n> Jan | 100\n> Fev | 250";
+
+describe("a spreadsheet opened large in its conversation", () => {
+  // happy-dom lays nothing out: the grid's scroller gets a size, alone; canvases draw nothing.
+  let sizes: (readonly [string, PropertyDescriptor | undefined])[] = [];
+  let canvas: HTMLCanvasElement | null = null;
+  let getContext: HTMLCanvasElement["getContext"] | null = null;
+  beforeAll(() => {
+    sizes = ["clientWidth", "clientHeight"].map(
+      (k) => [k, Object.getOwnPropertyDescriptor(HTMLElement.prototype, k)] as const,
+    );
+    canvas = Object.getPrototypeOf(document.createElement("canvas")) as HTMLCanvasElement;
+    getContext = canvas.getContext;
+    for (const [k, d] of sizes) {
+      const size = k === "clientWidth" ? 1000 : 600;
+      Object.defineProperty(HTMLElement.prototype, k, {
+        configurable: true,
+        get(this: HTMLElement) {
+          return this.classList?.contains("sheet-grid__scroller") ? size : (d?.get?.call(this) ?? 0);
+        },
+      });
+    }
+    canvas.getContext = (() => null) as unknown as HTMLCanvasElement["getContext"];
+  });
+  afterAll(() => {
+    for (const [k, d] of sizes) if (d) Object.defineProperty(HTMLElement.prototype, k, d);
+    if (canvas && getContext) canvas.getContext = getContext;
+  });
+
+  test("its card opens it over the messages, live and editable; Abrir no Drive on top goes to its page", async () => {
+    const state = seedState();
+    const { api, live, file } = await withSheet(state);
+    const { router } = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    await openSheet();
+    const big = expanded() as HTMLElement;
+    expect(big.getAttribute("data-kind")).toBe("spreadsheet");
+    expect(big.parentElement?.classList.contains("channel__stage")).toBe(true);
+    expect((document.querySelector(".channel__messages") as HTMLElement).hasAttribute("inert")).toBe(true);
+    // Live: a value typed in a cell lands in the file.
+    await goTo("A4");
+    await act(async () => {
+      cellField()?.focus();
+      fireEvent.change(cellField() as HTMLTextAreaElement, { target: { value: "Mar" } });
+    });
+    await act(async () => fireEvent.keyDown(cellField() as HTMLTextAreaElement, { key: "Enter" }));
+    await settle(4);
+    await act(() => live.server.settle());
+    const served = live.server.file(file.id).doc;
+    await waitFor(() => expect(getCell(served, sheetIds(served)[0] as string, 3, 0)?.v).toBe("Mar"));
+    await click(
+      within(big.querySelector(".chat-expanded__bar") as HTMLElement).getByRole("button", { name: "Abrir no Drive" }),
+    );
+    await settle(8);
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/drive/${file.id}`);
+  });
+
+  test("Citar on cells goes to this conversation's composer: the sheet, the range and the values, with the file's link", async () => {
+    const state = seedState();
+    const { api, file } = await withSheet(state);
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    await openSheet();
+    await quoteCells("A1:B3");
+    expect(chips()).toEqual(["Citação de Orçamento: Planilha 1!A1:B3\nMês | Valor\nJan | 100\nFev | 250"]);
+    await click(screen().getByRole("button", { name: "Enviar" }));
+    await settle(8);
+    expect(posted(state).at(-1)?.body).toBe(
+      `${SHEET_QUOTE}\n— Orçamento · ${window.location.origin}/org/${ORG_ID}/drive?artifact=${file.id}`,
+    );
+    expect(expanded()).toBeTruthy();
+  });
+
+  test("Esc while typing in a cell puts the cell back and keeps the sheet; then it leaves the grid; then it closes", async () => {
+    const state = seedState();
+    const { api } = await withSheet(state);
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    await openSheet();
+    await goTo("A2");
+    await act(async () => {
+      cellField()?.focus();
+      fireEvent.change(cellField() as HTMLTextAreaElement, { target: { value: "Dez" } });
+    });
+    expect(sheetEditing()).toBe(true);
+    await act(async () => fireEvent.keyDown(cellField() as HTMLTextAreaElement, { key: "Escape" }));
+    await settle(2);
+    expect(sheetEditing()).toBe(false);
+    expect(expanded()).toBeTruthy();
+    expect(document.querySelector<HTMLTextAreaElement>(".chat-expanded .sheet-bar__input")?.value).toBe("Jan");
+    await act(async () => fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" }));
+    await settle(2);
+    expect(expanded()).toBeTruthy();
+    expect(document.activeElement).toBe(expanded());
+    await act(async () => fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" }));
+    await settle(2);
+    expect(expanded()).toBeNull();
+  });
+
+  test("in a thread's panel: it opens there and Citar goes to the thread's composer", async () => {
+    const state = seedState();
+    const { api } = await withSheet(state, { threadId: "m-1", messageId: "t-9" });
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}?thread=m-1`, { api });
+    await settle(12);
+    const thread = screen().getByRole("complementary", { name: "Thread" });
+    await openSheet(thread);
+    expect(expanded(thread)?.closest(".thread-panel__chat")).toBeTruthy();
+    await quoteCells("A1:B3");
+    expect(chips(thread)).toHaveLength(1);
+    expect(chips()).toHaveLength(1);
+    await click(within(thread).getByRole("button", { name: "Enviar" }));
+    await settle(8);
+    expect(posted(state).at(-1)).toMatchObject({ threadId: "m-1" });
+    expect(posted(state).at(-1)?.body.startsWith(SHEET_QUOTE)).toBe(true);
+  });
+
+  test("on a phone nothing changes: its card opens its page", async () => {
+    await onPhone(async () => {
+      const state = seedState();
+      const { api, file } = await withSheet(state);
+      const { router } = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+      await settle(12);
+      await click(screen().getByRole("button", { name: "Abrir Orçamento" }));
       await settle(8);
       expect(expanded()).toBeNull();
       expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/drive/${file.id}`);

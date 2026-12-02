@@ -7874,7 +7874,6 @@ html:not([data-pointer]) .composer-reply__close:focus-visible {
   border-radius: 12px;
   -webkit-user-select: none;
   user-select: none;
-  animation: quote-bar-in 0.12s ease-out;
 }
 @keyframes quote-bar-in {
   from {
@@ -7882,9 +7881,9 @@ html:not([data-pointer]) .composer-reply__close:focus-visible {
     transform: translateY(2px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: no-preference) {
   .quote-bar {
-    animation: none;
+    animation: quote-bar-in 0.12s ease-out;
   }
 }
 /* "Respondendo a Ana" at the top of the composer card; its × or Esc drops it. */

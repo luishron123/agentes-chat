@@ -91,7 +91,7 @@ import { listedText } from "../lib/voice";
 import type { Wallpaper } from "../lib/wallpaper";
 import type { AudienceChoice } from "../lib/who-sees";
 import type { WikiAccess } from "../lib/wiki";
-import { liveRefOf, type ResolvedMark } from "../live/types";
+import { isLiveFileKind, liveRefOf, type ResolvedMark } from "../live/types";
 import { type RealtimeConnection, realtimeOpen } from "../realtime/connection";
 import { readList, readUnknownMembers, setOrgDeletion } from "../realtime/machines";
 import type { ApiClient } from "./client";
@@ -5964,14 +5964,45 @@ export function useFileConversation(
   return known ?? made.data ?? null;
 }
 
+/**
+ * The same version of a file already read under its other key: a card names its version ("v3") and the window opens
+ * the latest, or the other way round. A big page (its pictures inlined) then opens at once instead of being read
+ * again first; the latest is still read again behind it. Not a live file, whose latest is its head, never a version.
+ */
+export function sameVersionCached(
+  qc: QueryClient,
+  orgId: string,
+  id: string,
+  version: number | undefined,
+): { data: ArtifactDetail; updatedAt: number } | undefined {
+  const pick = (key: readonly unknown[], fits: (a: ArtifactDetail) => boolean) => {
+    const state = qc.getQueryState<ArtifactDetail>(key);
+    const a = state?.data;
+    return a && !isLiveFileKind(a.kind) && fits(a) ? { data: a, updatedAt: state.dataUpdatedAt } : undefined;
+  };
+  if (version === undefined) {
+    // Each numbered copy read of it: the one that was the latest when it was read.
+    const copies = qc.getQueriesData<ArtifactDetail>({ queryKey: ["org", orgId, "artifacts", "one", id] });
+    const head = copies
+      .map(([key, a]) => (a && key[5] !== "latest" && a.shownVersion === a.version ? a : undefined))
+      .filter((a): a is ArtifactDetail => Boolean(a))
+      .sort((a, b) => b.version - a.version)[0];
+    return head ? pick(keys.artifact(orgId, id, head.shownVersion), () => true) : undefined;
+  }
+  return pick(keys.artifact(orgId, id), (a) => a.shownVersion === version);
+}
+
 export const useArtifact = (orgId: string, id: string | null, version?: number) => {
   const api = useApi();
+  const qc = useQueryClient();
   return useQuery({
     queryKey: keys.artifact(orgId, id ?? "", version),
     queryFn: () => api.artifacts.get(orgId, id ?? "", version),
     enabled: Boolean(id),
     // Old versions never change.
     staleTime: version ? Number.POSITIVE_INFINITY : 0,
+    initialData: () => (id ? sameVersionCached(qc, orgId, id, version)?.data : undefined),
+    initialDataUpdatedAt: () => (id ? sameVersionCached(qc, orgId, id, version)?.updatedAt : undefined),
   });
 };
 

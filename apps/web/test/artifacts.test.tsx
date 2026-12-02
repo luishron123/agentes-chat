@@ -23,11 +23,11 @@ import {
 import { PAGE_CSP } from "@agenteschat/client/lib/isolated-page";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 import { fileSaver } from "@/components/artifacts/fileSaver";
-import { HTML_SANDBOX, HtmlFrame, withShim } from "@/components/artifacts/HtmlFrame";
+import { forgetPageUrls, HTML_SANDBOX, HtmlFrame, withShim } from "@/components/artifacts/HtmlFrame";
 import { setMermaidRenderer } from "@/components/artifacts/Mermaid";
 import { Markdown, parseMarkdown } from "@/lib/markdown";
 import { ATLAS_ID, createFakeApi, ENG_ID, ORG_ID, seedState } from "./fake-api";
-import { renderApp, screen, settle, showIn } from "./render";
+import { onScreen, renderApp, screen, settle, showIn } from "./render";
 
 const saved: { url: string; name: string }[] = [];
 const copied: string[] = [];
@@ -48,8 +48,13 @@ afterAll(() => {
   setMermaidRenderer(null);
   fileSaver.save = realSave;
 });
+/** Puts the page tiles back off screen (happy-dom's observer never answers). */
+let offScreen = () => {};
 afterEach(() => {
   cleanup();
+  offScreen();
+  offScreen = () => {};
+  forgetPageUrls();
   saved.length = 0;
   copied.length = 0;
 });
@@ -123,6 +128,7 @@ const openCard = async (title: string) => {
 
 describe("artifact cards in the chat", () => {
   test("one tile per kind: what it holds drawn small on top, its name with its kind and size under it", async () => {
+    offScreen = onScreen(".artifact-tile__page");
     await openChannel();
     const meta = (tile: HTMLElement) => tile.querySelector(".artifact-tile__meta")?.textContent;
     const doc = card("Relatório de incidente: checkout");
@@ -165,6 +171,34 @@ describe("artifact cards in the chat", () => {
     expect(thumb.getAttribute("scrolling")).toBe("no");
     expect(thumb.getAttribute("tabindex")).toBe("-1");
     expect(thumb.getAttribute("aria-hidden")).toBe("true");
+    // Until the page says it has drawn itself the tile keeps its loading look, never the frame's blank white.
+    const tile = html.querySelector(".artifact-tile__page") as HTMLElement;
+    expect(tile.getAttribute("aria-busy")).toBe("true");
+    expect(tile.hasAttribute("data-drawn")).toBe(false);
+  });
+
+  test("a page's tile runs its page only once it nears the screen", async () => {
+    await openChannel();
+    await settle(3);
+    // Off screen (the observer hasn't said otherwise): its picture's box, no page running yet.
+    const html = card("Painel de erros da semana");
+    expect(within(html).getByRole("img", { name: "Página interativa. Abra para ver." })).toBeTruthy();
+    expect(html.querySelector("iframe")).toBeNull();
+  });
+
+  test("a page's card opens in the window at once: the page the card read, not read again first", async () => {
+    const { api, a } = await (async () => {
+      offScreen = onScreen(".artifact-tile__page");
+      return openChannel();
+    })();
+    await settle(3);
+    // From now on reading the page never answers: the window can only show what the card already read.
+    const get = api.artifacts.get;
+    api.artifacts.get = (orgId, id, version) => (id === a.html.id ? new Promise(() => {}) : get(orgId, id, version));
+    const dialog = await openCard("Painel de erros da semana");
+    const frame = dialog.querySelector("iframe") as HTMLIFrameElement;
+    expect(frame).not.toBeNull();
+    expect(frame.getAttribute("title")).toBe("Página: Painel de erros da semana");
   });
 });
 

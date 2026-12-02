@@ -10374,7 +10374,9 @@
     "side": {
       "label": "话题",
       "expand": "全屏打开",
-      "close": "关闭话题"
+      "close": "关闭话题",
+      "resize": "话题宽度",
+      "resizeHint": "拖动调整宽度 · 双击恢复默认"
     },
     "view": {
       "in": "#{{channel}} 中的话题",

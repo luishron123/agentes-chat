@@ -11205,7 +11205,9 @@
     "side": {
       "label": "Thread",
       "expand": "Apri a schermo intero",
-      "close": "Chiudi il thread"
+      "close": "Chiudi il thread",
+      "resize": "Larghezza del thread",
+      "resizeHint": "Trascina per ridimensionare · doppio clic per ripristinare"
     },
     "view": {
       "in": "thread in #{{channel}}",

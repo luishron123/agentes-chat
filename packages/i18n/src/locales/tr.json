@@ -10712,7 +10712,9 @@
     "side": {
       "label": "İleti dizisi",
       "expand": "Tam ekran aç",
-      "close": "İleti dizisini kapat"
+      "close": "İleti dizisini kapat",
+      "resize": "İleti dizisi genişliği",
+      "resizeHint": "Boyutu değiştirmek için sürükleyin · sıfırlamak için çift tıklayın"
     },
     "view": {
       "in": "#{{channel}} kanalında ileti dizisi",

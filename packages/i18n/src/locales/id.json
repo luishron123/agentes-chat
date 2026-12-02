@@ -10387,7 +10387,9 @@
     "side": {
       "label": "Utas",
       "expand": "Buka layar penuh",
-      "close": "Tutup utas"
+      "close": "Tutup utas",
+      "resize": "Lebar utas",
+      "resizeHint": "Seret untuk mengubah lebar · klik dua kali untuk mengembalikan"
     },
     "view": {
       "in": "utas di #{{channel}}",

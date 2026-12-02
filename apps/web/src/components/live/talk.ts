@@ -33,6 +33,13 @@ export interface FileTalk {
   prefill: { text: string; key: number } | null;
   /** The composer took `prefill`. */
   tookPrefill(): void;
+  /**
+   * Words "Citar" took from the file, waiting for the conversation's composer (as chips named for the file, linking
+   * it): kept here until it exists and takes them, so the first one, with the panel just opening, isn't lost.
+   */
+  quotes?: readonly { text: string; key: string }[];
+  /** The composer took these quotes (by `key`). */
+  tookQuotes?(keys: readonly string[]): void;
   /** A message's line about this file was clicked: the editor selects that part. */
   reveal(selection: LiveSelection): void;
 }

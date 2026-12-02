@@ -1785,6 +1785,8 @@ export async function createFileArtifact(
     author?: ArtifactAuthor;
     /** What a tool brought back for the agent to work on, not saved for anyone: it stays in the run's conversation. */
     byProduct?: boolean;
+    /** False for a picture that lives only in what shows it (a block's, ADR 0113): out of the Drive, its search and the reply's files. */
+    inDrive?: boolean;
   },
 ): Promise<ArtifactDetailView> {
   const place = await (input.byProduct ? placeNew : placeFile)(deps.db, actor, orgId, input);
@@ -1797,6 +1799,7 @@ export async function createFileArtifact(
     stored: file.stored,
     note: input.note,
     author: input.author,
+    ...(input.inDrive === false ? { inDrive: false } : {}),
   });
   return detail(artifact, 1, storedFileContent(file.name, blob, input.bytes));
 }

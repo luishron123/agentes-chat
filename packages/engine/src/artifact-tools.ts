@@ -58,6 +58,63 @@ const contentProperties = {
   },
 };
 
+/** At most this many changes in one `edits`. */
+const MAX_EDITS = 50;
+
+/** `update_artifact`'s `edits`: an HTML page changed in place, without sending it whole. */
+const EDITS_INPUT = {
+  type: "array",
+  minItems: 1,
+  maxItems: MAX_EDITS,
+  items: {
+    type: "object",
+    properties: {
+      find: { type: "string", minLength: 1 },
+      replace: { type: "string" },
+    },
+    required: ["find", "replace"],
+    additionalProperties: false,
+  },
+  description:
+    "html: the changes instead of the whole page, much faster for anything short of a rewrite (a translation section by section, a fix, a new block). Each `find` is text copied exactly from the current version (read_artifact) that appears there once, replaced by `replace`; they apply in order. Send `html` whole only to rewrite most of the page.",
+} as const;
+
+/**
+ * `text` with each edit applied in order: its `find` must be there exactly once (else the error says which edit and
+ * why, for the agent to fix it), replaced by its `replace`.
+ */
+export function applyEdits(text: string, edits: readonly { find: string; replace: string }[]): string {
+  let out = text;
+  edits.forEach(({ find, replace }, i) => {
+    const at = out.indexOf(find);
+    if (!find || at < 0) {
+      throw new Error(
+        `edits[${i}].find isn't in the page (after the edits before it): read it again with read_artifact and copy the text exactly`,
+      );
+    }
+    if (out.indexOf(find, at + 1) >= 0) {
+      throw new Error(`edits[${i}].find appears more than once in the page: add more of the text around it`);
+    }
+    out = out.slice(0, at) + replace + out.slice(at + find.length);
+  });
+  return out;
+}
+
+/** The edits an agent sent, checked as the schema says (a model may still send something else). */
+function editsOf(raw: unknown): { find: string; replace: string }[] {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_EDITS) {
+    throw new Error(`edits must be a list of 1 to ${MAX_EDITS} changes`);
+  }
+  return raw.map((e, i) => {
+    const find = (e as { find?: unknown })?.find;
+    const replace = (e as { replace?: unknown })?.replace;
+    if (typeof find !== "string" || !find || typeof replace !== "string") {
+      throw new Error(`edits[${i}] needs find (text of the page) and replace (text)`);
+    }
+    return { find, replace };
+  });
+}
+
 /** The `shared_drive` input of the tools that save a Drive file. */
 export const SHARED_DRIVE_INPUT = {
   type: "boolean",
@@ -227,7 +284,7 @@ export function createArtifactToolSource(deps: ArtifactDeps): ToolSource {
     {
       name: "update_artifact",
       description:
-        "Save a new version of an artifact (old versions are kept). Send the whole new content and a short note on what changed. Documents are live files: change them with edit_document instead, and uploaded files (kind file) get new versions with upload_file and artifact_id. With shared_drive or folder and no content, it only moves the file: moving never posts it in the conversation. To move several files, use move_files.",
+        "Save a new version of an artifact (old versions are kept). Send the whole new content and a short note on what changed; an HTML page takes `edits` instead, only what changes. Documents are live files: change them with edit_document instead, and uploaded files (kind file) get new versions with upload_file and artifact_id. With shared_drive or folder and no content, it only moves the file: moving never posts it in the conversation. To move several files, use move_files.",
       scope: "drive:write",
       inputSchema: {
         type: "object",
@@ -238,6 +295,7 @@ export function createArtifactToolSource(deps: ArtifactDeps): ToolSource {
           shared_drive: SHARED_DRIVE_INPUT,
           folder: FOLDER_INPUT,
           ...contentProperties,
+          edits: EDITS_INPUT,
         },
         required: ["artifact_id", "note"],
         additionalProperties: false,
@@ -246,7 +304,8 @@ export function createArtifactToolSource(deps: ArtifactDeps): ToolSource {
         try {
           const actor = actorOf(ctx);
           const current = await getArtifact(deps, actor, ctx.orgId, str(input.artifact_id));
-          const moveOnly = !Object.keys(contentProperties).some((k) => input[k] !== undefined);
+          const moveOnly =
+            input.edits === undefined && !Object.keys(contentProperties).some((k) => input[k] !== undefined);
           if (moveOnly && (input.shared_drive === true || str(input.folder))) {
             // Only a move: one refused is this call's failure.
             if (input.shared_drive === true) {
@@ -259,10 +318,21 @@ export function createArtifactToolSource(deps: ArtifactDeps): ToolSource {
             // No `data.artifact`: a move is filing, and filing never adds the file to the reply.
             return { content: `"${current.title}": ${await fileLanded(deps, ctx, current.id, false, input.folder)}` };
           }
+          let content = contentFrom(current.kind, input);
+          // Only what changes, on the version just read: saved over that one only (none newer in between).
+          let baseVersion: number | undefined;
+          if (input.edits !== undefined) {
+            if (current.content.kind !== "html")
+              throw new Error("edits change an HTML page only: send the whole content");
+            if (input.html !== undefined) throw new Error("send either html (the whole page) or edits, not both");
+            content = { kind: "html", html: applyEdits(current.content.html, editsOf(input.edits)) };
+            baseVersion = current.version;
+          }
           const a = await updateArtifact(deps, actor, ctx.orgId, current.id, {
-            content: contentFrom(current.kind, input),
+            content,
             note: str(input.note),
             title: str(input.title) || undefined,
+            ...(baseVersion !== undefined ? { baseVersion } : {}),
           });
           return {
             content: `Saved version ${a.version} of "${a.title}". ${await fileLanded(deps, ctx, a.id, input.shared_drive, input.folder)}`,

@@ -333,17 +333,44 @@ describe("a live file's conversation", () => {
     expect(chips()).toEqual([]);
   });
 
-  test('selecting without Citar still shows "Sobre o trecho"; once nothing is selected, the part quoted counts again', async () => {
-    const { api, file } = await setup({ count: 1 });
+  test('with chips in the draft, another part selected isn\'t "Sobre o trecho" nor the liveRef, unless asked about', async () => {
+    const { api, state, file } = await setup({ count: 1 });
     await open(`/org/${ORG_ID}/drive/${file.id}`, api);
     await waitFor(() => expect(composer()).toBeTruthy());
+    const chips = () => (panel() as HTMLElement).querySelectorAll(".ac-composer__quote-said").length;
     await click(within(editor()).getByRole("button", { name: "select range" }));
     await click(within(editor()).getByRole("button", { name: "quote words" }));
     await settle(4);
+    expect(chips()).toBe(1);
     expect(document.querySelector(".lf-quote")).toBeNull();
+    // A second part selected, not quoted yet: the chip already says what the message is about.
     await click(within(editor()).getByRole("button", { name: "select nothing" }));
     await click(within(editor()).getByRole("button", { name: "select range" }));
     await settle(2);
+    expect(document.querySelector(".lf-quote")).toBeNull();
+    await type(composer(), `${composer().value} Confere isso`);
+    await act(async () => fireEvent.keyDown(composer(), { key: "Enter" }));
+    await settle(6);
+    const sent = state.calls.filter((c) => c.method === "chat.post").at(-1)?.args[2] as
+      | { liveRef?: unknown }
+      | undefined;
+    expect(sent?.liveRef).toBeUndefined();
+    // Sent, the part selected beside the chip doesn't come back as "Sobre".
+    expect(chips()).toBe(0);
+    expect(document.querySelector(".lf-quote")).toBeNull();
+
+    // No chips: a part selected without Citar is "Sobre o trecho" again.
+    await click(within(editor()).getByRole("button", { name: "select nothing" }));
+    await click(within(editor()).getByRole("button", { name: "select range" }));
+    await settle(2);
+    expect(document.querySelector(".lf-quote")?.textContent).toBe("Sobre C2:D6 em Custos");
+
+    // A chip again, then "Pedir ao Atlas" about the selection: asked about, it shows beside the chip.
+    await click(within(editor()).getByRole("button", { name: "quote words" }));
+    await settle(4);
+    expect(document.querySelector(".lf-quote")).toBeNull();
+    await click(within(editor()).getByRole("button", { name: "ask the agent" }));
+    await settle(4);
     expect(document.querySelector(".lf-quote")?.textContent).toBe("Sobre C2:D6 em Custos");
   });
 

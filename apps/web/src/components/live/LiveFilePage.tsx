@@ -265,6 +265,8 @@ export function LiveFilePage({
   // the cell a spreadsheet simply opens on.
   const [dropped, setDropped] = useState<string | null>(null);
   const [asked, setAsked] = useState<{ selection: LiveSelection | null } | null>(null);
+  // "Pedir ao Atlas" on what is selected: it rides along even with quotes waiting in the draft (`FileTalk.asking`).
+  const [asking, setAsking] = useState(false);
   // The editor shown (the file, or a saved version): each one's first selection is where it opened.
   const editorKey = previewing ? `v${search.v}` : "live";
   const opened = useRef<string | null>(null);
@@ -282,7 +284,10 @@ export function LiveFilePage({
   const selected = selectionKey(selection);
   // Another selection: what was asked about before ("Variações" on one picture) gives way to it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the selection's key stands for it
-  useEffect(() => setAsked(null), [selected]);
+  useEffect(() => {
+    setAsked(null);
+    setAsking(false);
+  }, [selected]);
   const about = previewing ? null : asked ? asked.selection : selection && selected !== dropped ? selection : null;
   const [prefill, setPrefill] = useState<{ text: string; key: number } | null>(null);
   const [quotes, setQuotes] = useState<readonly { text: string; key: string }[]>([]);
@@ -303,6 +308,7 @@ export function LiveFilePage({
       // A request about something in particular; else what is selected now rides along, even after its ×.
       if (request.selection !== undefined) setAsked({ selection: request.selection });
       else setDropped(null);
+      setAsking(true);
       showTalk();
     },
     [dir.agentById, fileAgent, showTalk],
@@ -319,10 +325,11 @@ export function LiveFilePage({
       const key = `${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 8)}`;
       setQuotes((now) => [...now, { text, key }]);
       setAsked(null);
+      setAsking(false);
       setDropped(selected);
-      if (!column.open) column.toggle();
+      showTalk();
     },
-    [column, selected],
+    [showTalk, selected],
   );
   const tookQuotes = useCallback((keys: readonly string[]) => {
     const took = new Set(keys);
@@ -347,8 +354,10 @@ export function LiveFilePage({
             title: artifact.title,
             rootId: at?.rootId ?? null,
             about,
+            asking: Boolean(about) && asking,
             dropAbout: () => {
               setAsked(null);
+              setAsking(false);
               setDropped(selected);
             },
             prefill,
@@ -358,7 +367,7 @@ export function LiveFilePage({
             reveal: (part) => setReveal({ selection: part, key: Date.now() }),
           }
         : null,
-    [artifact, kind, at?.rootId, about, selected, prefill, quotes, tookQuotes],
+    [artifact, kind, at?.rootId, about, asking, selected, prefill, quotes, tookQuotes],
   );
 
   const notFound =

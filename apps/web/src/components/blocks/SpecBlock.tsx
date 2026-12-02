@@ -12,6 +12,8 @@ import {
 } from "@agenteschat/ui/blocks/spec";
 import { type CSSProperties, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useApi } from "@/api/context";
+import { useMaybeArtifactViewer } from "@/components/artifacts/viewer-context";
 import { ChartAccent, ChartView } from "@/components/ChartBlock";
 import { useOrg } from "@/components/org-context";
 import { colorOf } from "@/components/Sky";
@@ -391,7 +393,64 @@ function Part({ part: p, values }: { part: BlockViewPart; values: Values }) {
           ))}
         </div>
       );
+    case "image":
+      return <BlockImage part={p} />;
   }
+}
+
+/**
+ * A picture in the block: a picture file of the workspace, never an address on the web (the server brought it in
+ * first). Pressed, it opens whole in the viewer, as a picture in a message does. One that doesn't load says so.
+ */
+function BlockImage({ part }: { part: Extract<BlockViewPart, { kind: "image" }> }) {
+  const { t } = useTranslation();
+  const { org } = useOrg();
+  const api = useApi();
+  const viewer = useMaybeArtifactViewer();
+  const [failed, setFailed] = useState(false);
+  const file = part.file;
+  const version = file?.version ?? null;
+  const shown = file && version !== null && !failed;
+  const caption = part.caption && <figcaption className="spec-block__image-caption">{part.caption}</figcaption>;
+  if (!shown)
+    return (
+      <figure className="spec-block__image" data-missing="">
+        <span className="spec-block__image-frame" role="img" aria-label={part.alt || t("blocks.imageMissing")}>
+          <small>{t("blocks.imageMissing")}</small>
+        </span>
+        {caption}
+      </figure>
+    );
+  const src = (width: 480 | 960) => api.artifacts.thumbUrl(org.id, file.id, { version, width });
+  const img = (
+    <img
+      src={src(960)}
+      srcSet={`${src(480)} 480w, ${src(960)} 960w`}
+      sizes="(max-width: 440px) 100vw, 480px"
+      alt={part.alt}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+    />
+  );
+  return (
+    <figure className="spec-block__image">
+      {viewer ? (
+        <button
+          type="button"
+          className="spec-block__image-frame"
+          aria-label={part.alt ? `${t("blocks.imageOpen")}: ${part.alt}` : t("blocks.imageOpen")}
+          title={t("blocks.imageOpen")}
+          onClick={() => viewer.open(file.id, version)}
+        >
+          {img}
+        </button>
+      ) : (
+        <span className="spec-block__image-frame">{img}</span>
+      )}
+      {caption}
+    </figure>
+  );
 }
 
 function MoreLabel() {

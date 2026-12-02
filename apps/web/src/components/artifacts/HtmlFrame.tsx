@@ -11,13 +11,16 @@ export const HTML_SANDBOX = PAGE_SANDBOX;
 
 /** How long the page has to say it started before we try the next way to load it. */
 const READY_MS = 4000;
+/** How long after it started a page is shown even if it hasn't said it has drawn. */
+const DRAWN_MS = 2500;
 
 /**
  * Runs first inside the page. In an opaque origin `localStorage`,
  * `sessionStorage` and `document.cookie` throw, and a page that touches them
  * dies before drawing anything (a blank frame): give it in-memory stand-ins.
  * It also tells us the page started (so a load the browser refused can be
- * retried) and passes on its errors, as plain text. Its style gives the page
+ * retried), when it has drawn itself once loaded (a card shows it from then
+ * on, never a blank page), and passes on its errors, as plain text. Its style gives the page
  * our scrollbars (the kit's, in `packages/ui` components.css) in a grey that
  * reads on any page's colours. The track takes its element's background: Chrome
  * styles the page's own scrollbar from its `<body>`, and a clear one would show
@@ -29,6 +32,7 @@ function mem(){var d={};return{getItem:function(k){k=String(k);return Object.pro
 try{void document.cookie}catch(e){try{Object.defineProperty(document,"cookie",{get:function(){return""},set:function(){},configurable:true})}catch(_){}}
 function post(m){try{parent.postMessage(m,"*")}catch(_){}}
 window.addEventListener("error",function(e){post({agentesHtml:"error",message:String(e&&e.message||"").slice(0,300)})});
+window.addEventListener("load",function(){requestAnimationFrame(function(){requestAnimationFrame(function(){post({agentesHtml:"drawn"})})})});
 post({agentesHtml:"ready"});
 })();</script><style>@media (hover:hover) and (pointer:fine){
 ::-webkit-scrollbar{width:8px;height:8px}
@@ -46,6 +50,46 @@ export function withShim(html: string): string {
 
 type Load = "blob" | "data" | "failed";
 
+/**
+ * Blob URLs of pages shown lately, by the page: a card's page opened in the window, the card drawn again after its
+ * conversation came back, or two cards of the same page share one, never copying a big page (pictures inlined) into a
+ * new blob each time. One no frame uses waits among the last `KEPT_PAGES` before it is freed.
+ */
+const pageUrls = new Map<string, { url: string; users: number }>();
+const KEPT_PAGES = 8;
+
+function takePageUrl(page: string): string {
+  const kept = pageUrls.get(page);
+  if (kept) {
+    kept.users += 1;
+    // The newest at the end: the oldest unused goes first.
+    pageUrls.delete(page);
+    pageUrls.set(page, kept);
+    return kept.url;
+  }
+  const url = URL.createObjectURL(new Blob([page], { type: "text/html" }));
+  pageUrls.set(page, { url, users: 1 });
+  return url;
+}
+
+function dropPageUrl(page: string) {
+  const kept = pageUrls.get(page);
+  if (kept) kept.users = Math.max(0, kept.users - 1);
+  let unused = [...pageUrls].filter(([, k]) => k.users === 0);
+  while (unused.length > KEPT_PAGES) {
+    const [oldest, k] = unused[0] as [string, { url: string }];
+    pageUrls.delete(oldest);
+    URL.revokeObjectURL(k.url);
+    unused = unused.slice(1);
+  }
+}
+
+/** Frees every kept page (tests). */
+export function forgetPageUrls() {
+  for (const [, k] of pageUrls) URL.revokeObjectURL(k.url);
+  pageUrls.clear();
+}
+
 /** How a page gets into its frame: a blob URL, a data URL where that is refused, and `failed` if neither started. */
 export function usePageUrl(page: string, ready: boolean) {
   const [load, setLoad] = useState<Load>("blob");
@@ -62,9 +106,8 @@ export function usePageUrl(page: string, ready: boolean) {
       setUrl(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`);
       return;
     }
-    const next = URL.createObjectURL(new Blob([page], { type: "text/html" }));
-    setUrl(next);
-    return () => URL.revokeObjectURL(next);
+    setUrl(takePageUrl(page));
+    return () => dropPageUrl(page);
   }, [page, load]);
 
   // Some browsers refuse a blob page in a sandboxed frame: try a data URL, then say so.
@@ -82,12 +125,15 @@ export function HtmlFrame({
   title,
   className,
   thumbnail = false,
+  onDrawn,
 }: {
   html: string;
   title: string;
   className?: string;
   /** A small non-interactive picture of the page (message cards): no notes, no scrollbar, out of the tab order. */
   thumbnail?: boolean;
+  /** The page has drawn itself once loaded (or it said it started and never said more). */
+  onDrawn?: () => void;
 }) {
   const { t } = useTranslation();
   const frame = useRef<HTMLIFrameElement>(null);
@@ -102,16 +148,25 @@ export function HtmlFrame({
     setError(null);
   }, [page]);
 
+  const drawn = useRef(onDrawn);
+  drawn.current = onDrawn;
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (!frame.current || e.source !== frame.current.contentWindow) return;
       const m = e.data as { agentesHtml?: unknown; message?: unknown } | null;
       if (m?.agentesHtml === "ready") setReady(true);
+      else if (m?.agentesHtml === "drawn") drawn.current?.();
       else if (m?.agentesHtml === "error" && typeof m.message === "string") setError(m.message.slice(0, 300));
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
+  // A page still loading something long after it started (a script that never ends) is shown as it is by then.
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => drawn.current?.(), DRAWN_MS);
+    return () => clearTimeout(timer);
+  }, [ready]);
 
   const iframe = url ? (
     <iframe

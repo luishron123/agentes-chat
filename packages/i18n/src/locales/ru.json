@@ -14551,6 +14551,7 @@
     "openWindow": "Открыть в окне",
     "closeBig": "Закрыть",
     "downloadAs": "Скачать как {{format}}",
+    "openInDrive": "Открыть в Drive",
     "keep": "Сохранить в Drive",
     "kept": "Сохранено в Drive",
     "inDrive": "В Drive",

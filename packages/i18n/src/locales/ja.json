@@ -13002,6 +13002,7 @@
     "openWindow": "ウィンドウで開く",
     "closeBig": "閉じる",
     "downloadAs": "{{format}}でダウンロード",
+    "openInDrive": "Driveで開く",
     "keep": "Driveに保存",
     "kept": "Driveに保存済み",
     "inDrive": "Drive内",

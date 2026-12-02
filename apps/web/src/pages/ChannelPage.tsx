@@ -1405,6 +1405,15 @@ function ChannelView({
     placeQuotes(fileQuotes.map((q) => ({ text: cleanQuoteText(q.text), authorName, link })));
     fileHere.tookQuotes?.(fileQuotes.map((q) => q.key));
   }, [fileQuotesKey, fileHere?.rootId]);
+  // "Citar" on words of a file open large here (`ExpandedInChat`): a chip named for the file and linking it, as above.
+  const quoteFile = (file: { id: string; title: string }, text: string) =>
+    placeQuotes([
+      {
+        text: cleanQuoteText(text),
+        authorName: file.title.trim() || t("live.conversation.untitled"),
+        link: `${publicOrigin()}${filePath(org.id, file.id)}`,
+      },
+    ]);
   const planToast = usePlanToast();
   const qc = useQueryClient();
   const post = usePostMessage(org.id, channel.id, {
@@ -3100,7 +3109,14 @@ function ChannelView({
                           code={thread?.channelKind === "code"}
                           expand={expandHere}
                           expanded={
-                            expanded && <ExpandedInChat key={expanded.id} item={expanded} onClose={closeExpanded} />
+                            expanded && (
+                              <ExpandedInChat
+                                key={expanded.id}
+                                item={expanded}
+                                onClose={closeExpanded}
+                                onQuoteFile={quoteFile}
+                              />
+                            )
                           }
                         >
                           <section
@@ -5478,7 +5494,12 @@ export const TimelineMessage = memo(function TimelineMessage({
                 <QuotableHere.Provider value={!m.local && !readOnly}>
                   <div className="artifact-cards">
                     {artifacts.map((r) => (
-                      <ArtifactCard key={`${r.id}@${r.version}`} artifact={r} alone={artifacts.length === 1} />
+                      <ArtifactCard
+                        key={`${r.id}@${r.version}`}
+                        artifact={r}
+                        alone={artifacts.length === 1}
+                        messageId={m.id}
+                      />
                     ))}
                   </div>
                 </QuotableHere.Provider>

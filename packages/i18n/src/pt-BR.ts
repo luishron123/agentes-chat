@@ -14244,6 +14244,7 @@ export const ptBR = {
     openWindow: "Abrir em janela",
     closeBig: "Fechar",
     downloadAs: "Baixar como {{format}}",
+    openInDrive: "Abrir no Drive",
     keep: "Guardar no Drive",
     kept: "Guardado no Drive",
     inDrive: "No Drive",

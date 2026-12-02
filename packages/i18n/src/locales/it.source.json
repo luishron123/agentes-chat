@@ -33065,6 +33065,9 @@
   "blocks.downloadAs": {
     "value": "Download as {{format}}"
   },
+  "blocks.openInDrive": {
+    "value": "Open in Drive"
+  },
   "blocks.keep": {
     "value": "Keep in Drive"
   },

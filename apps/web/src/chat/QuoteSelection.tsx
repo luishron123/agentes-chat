@@ -1,27 +1,43 @@
 import { cleanQuoteText } from "@agenteschat/client/lib/quotes";
 import { Button } from "@agenteschat/ui";
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
-/** A message's words that may be quoted (`TimelineMessage` marks a saved message's body with it). */
+/**
+ * Words that may be quoted: a saved message's body (`TimelineMessage`), or an interactive panel it carries
+ * (`LiveBlockCard`, which also names itself with `QUOTE_SOURCE`).
+ */
 export const QUOTABLE = "msg-quotable";
+/** On a quotable panel: its name, said after the author's ("Ana · Simulador de preço"). */
+export const QUOTE_SOURCE = "data-quote-source";
+/**
+ * Whether what is drawn here is a saved message's, whose words "Citar" may take: `TimelineMessage` says so around the
+ * files and panels it carries (never one on its way, nor where the conversation is read only).
+ */
+export const QuotableHere = createContext(false);
 /** Room kept between the bar and the selection, and from the window's edges. */
 const GAP = 8;
+/** Where a selection is the person's own typing, not words to quote: a panel's fields. */
+const FIELDS = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
 
 export interface QuotableSelection {
   messageId: string;
   text: string;
+  /** The panel it was taken from, by its name. */
+  source?: string;
   rect: { left: number; top: number; right: number; bottom: number };
 }
 
-const bodyOf = (node: Node | null) =>
-  (node instanceof Element ? node : (node?.parentElement ?? null))?.closest(`.${QUOTABLE}`) ?? null;
+const elementOf = (node: Node | null) => (node instanceof Element ? node : (node?.parentElement ?? null));
+const bodyOf = (node: Node | null) => elementOf(node)?.closest(`.${QUOTABLE}`) ?? null;
 
 /**
  * The text selected now, when it may be quoted from the conversation whose root is `root`: inside one message's words
- * (both ends in the same body, never across two messages, a name or a card) and in this conversation, not in one
- * nested in it (a thread's panel inside its channel). Null otherwise, or when nothing but spaces is selected.
+ * or one panel of it (both ends in the same body, never across two messages, a name or a card) and in this
+ * conversation, not in one nested in it (a thread's panel inside its channel). Null otherwise, when nothing but
+ * spaces is selected, or when it is in a field (what a panel's text box holds is the person's, and its own selection
+ * keeps the field's keys).
  */
 export function quotableSelection(root: HTMLElement | null): QuotableSelection | null {
   if (!root || typeof window.getSelection !== "function") return null;
@@ -30,12 +46,16 @@ export function quotableSelection(root: HTMLElement | null): QuotableSelection |
   const body = bodyOf(selection.anchorNode);
   if (!body || body !== bodyOf(selection.focusNode)) return null;
   if (body.closest(".shell__main--chat") !== root) return null;
+  const focused = document.activeElement;
+  if (focused?.matches(FIELDS) && body.contains(focused)) return null;
+  if (elementOf(selection.anchorNode)?.closest(FIELDS) || elementOf(selection.focusNode)?.closest(FIELDS)) return null;
   const messageId = body.closest("[data-message-id]")?.getAttribute("data-message-id");
   if (!messageId) return null;
   const text = cleanQuoteText(selection.toString());
   if (!text) return null;
+  const source = body.getAttribute(QUOTE_SOURCE)?.trim() || undefined;
   const box = selection.getRangeAt(0).getBoundingClientRect();
-  return { messageId, text, rect: { left: box.left, top: box.top, right: box.right, bottom: box.bottom } };
+  return { messageId, text, source, rect: { left: box.left, top: box.top, right: box.right, bottom: box.bottom } };
 }
 
 /**
@@ -52,7 +72,7 @@ export function QuoteSelectionBar({
   root: RefObject<HTMLElement | null>;
   /** Off where this conversation takes no message (read only, locked, adjusting a range). */
   enabled: boolean;
-  onQuote: (quote: { messageId: string; text: string }) => void;
+  onQuote: (quote: { messageId: string; text: string; source?: string }) => void;
 }) {
   const { t } = useTranslation();
   const [shown, setShown] = useState<QuotableSelection | null>(null);
@@ -153,10 +173,10 @@ export function QuoteSelectionBar({
         size="sm"
         icon="quote"
         onClick={() => {
-          const { messageId, text } = shown;
+          const { messageId, text, source } = shown;
           setShown(null);
           window.getSelection()?.removeAllRanges();
-          onQuote({ messageId, text });
+          onQuote({ messageId, text, source });
         }}
       >
         {t("textQuotes.quote")}

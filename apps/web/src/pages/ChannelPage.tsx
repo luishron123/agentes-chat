@@ -1257,6 +1257,9 @@ function ChannelView({
   // buttons ("Pedir ao Atlas") put their words in this composer.
   const fileTalk = useFileTalk();
   const fileHere = fileTalk && thread && fileTalk.rootId === thread.id ? fileTalk : null;
+  // Quotes in the draft say by themselves what the message is about: another part selected then isn't "Sobre…" too
+  // (nor the message's `liveRef`), unless the person asked about it ("Pedir ao Atlas").
+  const aboutHere = fileHere?.about && (quotes.length === 0 || fileHere.asking) ? fileHere.about : null;
   const prefill = fileHere?.prefill ?? null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per request (its key); the draft is read as it is then
   useEffect(() => {
@@ -1273,17 +1276,18 @@ function ChannelView({
     });
   }, [prefill?.key]);
   // "Sobre C2:D6 em Custos" over the composer, as "Respondendo a" shows; × drops it.
-  const aboutBar = fileHere?.about ? (
-    <LiveQuoteBar
-      kind={fileHere.kind}
-      selection={fileHere.about}
-      thumb={fileHere.aboutThumb}
-      onDrop={() => {
-        fileHere.dropAbout();
-        composer.current?.focus();
-      }}
-    />
-  ) : null;
+  const aboutBar =
+    fileHere && aboutHere ? (
+      <LiveQuoteBar
+        kind={fileHere.kind}
+        selection={aboutHere}
+        thumb={fileHere.aboutThumb}
+        onDrop={() => {
+          fileHere.dropAbout();
+          composer.current?.focus();
+        }}
+      />
+    ) : null;
   const emojiPicker = useEmojiLabels();
   const emojiLabels = useMemo(() => ({ ...emojiPicker, button: t("channel.emoji") }), [emojiPicker, t]);
   const formatLabels: ComposerFormatLabels = useMemo(
@@ -2531,10 +2535,11 @@ function ChannelView({
     setQuote(null);
     // About what is selected in the file beside it (ADR 0199): the message carries it, then the quote goes. A comment
     // on a picture, a video or a PDF uploads its pictures of the place first (ADR 0208), so only a sent one keeps them.
-    const file = fileHere?.about ? fileHere : null;
-    const about = file?.about ?? null;
+    const file = aboutHere ? fileHere : null;
+    const about = file ? aboutHere : null;
     const prepared = about && file?.prepareAbout ? file.prepareAbout(about) : null;
-    file?.dropAbout();
+    // A part selected beside quotes goes too, or it would come back as "Sobre…" once they are sent.
+    if (fileHere?.about) fileHere.dropAbout();
     const go = (selection: LiveSelection | null) => {
       if (file && selection) {
         meta.liveRef = { artifactId: file.artifactId, kind: file.kind, title: file.title, selection };

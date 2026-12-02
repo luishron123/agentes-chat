@@ -1257,9 +1257,16 @@ function ChannelView({
   // buttons ("Pedir ao Atlas") put their words in this composer.
   const fileTalk = useFileTalk();
   const fileHere = fileTalk && thread && fileTalk.rootId === thread.id ? fileTalk : null;
+  // Chips in the draft's text now: one taken out (×, Backspace) stays listed for ⌘Z, but no longer counts. Read from
+  // the draft as a yes or no, so typing draws this view only when that flips.
+  const chipsInDraft = useSyncExternalStore(
+    draft.subscribe,
+    () => inlineQuoteRanges(draft.get(), quoteMap).length > 0,
+    () => inlineQuoteRanges(draft.get(), quoteMap).length > 0,
+  );
   // Quotes in the draft say by themselves what the message is about: another part selected then isn't "Sobre…" too
   // (nor the message's `liveRef`), unless the person asked about it ("Pedir ao Atlas").
-  const aboutHere = fileHere?.about && (quotes.length === 0 || fileHere.asking) ? fileHere.about : null;
+  const aboutHere = fileHere?.about && (!chipsInDraft || fileHere.asking) ? fileHere.about : null;
   const prefill = fileHere?.prefill ?? null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per request (its key); the draft is read as it is then
   useEffect(() => {

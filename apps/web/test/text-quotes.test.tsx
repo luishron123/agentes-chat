@@ -470,6 +470,131 @@ describe("Citar where the bar used to fail", () => {
     }
   });
 
+  describe("a whole paragraph, taken with a triple click", () => {
+    /** Ada's answer in three paragraphs, before the rest of #eng. */
+    const withPlan = () => {
+      const state = seedState();
+      state.messages.unshift({
+        id: "g-1",
+        channelId: ENG_ID,
+        threadId: null,
+        author: { type: "agent", id: ADA_ID },
+        body: "Primeiro parágrafo do plano.\n\nParágrafo do meio, com o prazo.\n\nÚltimo parágrafo, com a decisão.",
+        mentionedAgentIds: [],
+        agentRunId: null,
+        createdAt: new Date(NOW.getTime() - 3 * 60 * 60_000).toISOString(),
+      } as Message);
+      return state;
+    };
+    const paragraph = (id: string, n: number) => words(id).querySelectorAll("p")[n] as HTMLElement;
+    /** Where a triple click puts the selection's end: the start of what comes after `el` (often past the message). */
+    const pastEnd = (el: Element): [Node, number] => {
+      let at: Element | null = el;
+      while (at && !at.nextElementSibling) at = at.parentElement;
+      const next = at?.nextElementSibling;
+      return next ? [next, 0] : [document.body, document.body.childNodes.length];
+    };
+    /** A triple click on `el`: from its first word to the start of what follows it. */
+    const tripleClick = (el: Element) => select([textNode(el, ""), 0], pastEnd(el));
+    const quoteShown = async () => {
+      await click(within(bar() as HTMLElement).getByRole("button", { name: "Citar" }));
+      await settle(2);
+      return chips();
+    };
+
+    test("the last paragraph, the only one, and one in the middle all show the bar, and quote just their words", async () => {
+      await renderApp(URL_OF(), { api: createFakeApi(withPlan()) });
+      await settle(8);
+
+      await tripleClick(paragraph("g-1", 2));
+      expect(bar()).toBeTruthy();
+      expect(await quoteShown()).toEqual(["Citação de Ada: Último parágrafo, com a decisão."]);
+
+      await tripleClick(paragraph("g-1", 1));
+      expect(bar()).toBeTruthy();
+      expect((await quoteShown()).at(-1)).toBe("Citação de Ada: Parágrafo do meio, com o prazo.");
+
+      // A message of one paragraph: its end lands past it too.
+      await tripleClick(words("m-2"));
+      expect(bar()).toBeTruthy();
+      expect((await quoteShown()).at(-1)).toBe(
+        "Citação de Ada: Achei a causa: o refresh compara expires_at em segundos com milissegundos.",
+      );
+
+      // A double click, on one word, as before.
+      await selectIn("g-1", "decisão");
+      expect((await quoteShown()).at(-1)).toBe("Citação de Ada: decisão");
+    });
+
+    test("made from the bottom up, or starting just before the words, it is quoted too", async () => {
+      await renderApp(URL_OF(), { api: createFakeApi(withPlan()) });
+      await settle(8);
+      const last = paragraph("g-1", 2);
+      const [after, at] = pastEnd(last);
+      await act(async () => {
+        window.getSelection()?.setBaseAndExtent(after, at, textNode(last, ""), 0);
+        fireEvent.mouseUp(last);
+      });
+      await settle(3);
+      expect(bar()).toBeTruthy();
+      expect(await quoteShown()).toEqual(["Citação de Ada: Último parágrafo, com a decisão."]);
+
+      const body = words("g-1");
+      const parent = body.parentElement as HTMLElement;
+      const first = textNode(paragraph("g-1", 0), "");
+      await select([parent, Array.from(parent.childNodes).indexOf(body)], [first, "Primeiro parágrafo".length]);
+      expect(bar()).toBeTruthy();
+      expect((await quoteShown()).at(-1)).toBe("Citação de Ada: Primeiro parágrafo");
+    });
+
+    test("words of the next message, or its author's name, still keep the bar away", async () => {
+      await renderApp(URL_OF(), { api: createFakeApi(withPlan()) });
+      await settle(8);
+      const last = paragraph("g-1", 2);
+      await select([textNode(last, ""), 0], [textNode(words("m-1"), "login"), 3]);
+      expect(bar()).toBeNull();
+      // From the bottom up, the same.
+      await act(async () => {
+        window.getSelection()?.setBaseAndExtent(textNode(words("m-1"), "login"), 3, textNode(last, ""), 0);
+        fireEvent.mouseUp(last);
+      });
+      await settle(3);
+      expect(bar()).toBeNull();
+      // From the message's top (its author's name) into its words.
+      const message = document.querySelector('[data-message-id="g-1"]') as HTMLElement;
+      await select([message, 0], [textNode(last, ""), 6]);
+      expect(bar()).toBeNull();
+    });
+
+    test("a panel whose last part is words: a triple click on them shows the bar", async () => {
+      const state = seedState();
+      const api = createFakeApi(state);
+      const panel = await state.drive?.create(ORG_ID, {
+        title: "Painel de margem",
+        channelId: ENG_ID,
+        content: { kind: "block", spec: { parts: [{ type: "text", text: "Margem de 30% no plano anual" }] } },
+      });
+      state.messages.push({
+        id: "p-1",
+        channelId: ENG_ID,
+        threadId: null,
+        author: { type: "agent", id: ADA_ID },
+        body: "Montei o painel",
+        mentionedAgentIds: [],
+        agentRunId: null,
+        createdAt: new Date(NOW.getTime() - 60_000).toISOString(),
+        meta: { artifacts: [{ id: panel?.id, version: 1 }] },
+      } as Message);
+      await renderApp(URL_OF(), { api });
+      await settle(12);
+      const card = document.querySelector('[data-quote-source="Painel de margem"]') as HTMLElement;
+      const node = textNode(card, "Margem de 30%");
+      await select([node, 0], pastEnd(card));
+      expect(bar()).toBeTruthy();
+      expect(await quoteShown()).toEqual(["Citação de Ada · Painel de margem: Margem de 30% no plano anual"]);
+    });
+  });
+
   test("a right click, or a press let go outside the window, doesn't stop a keyboard selection from showing the bar", async () => {
     await renderApp(URL_OF(), { api: createFakeApi(seedState()) });
     await settle(8);

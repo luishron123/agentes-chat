@@ -50,6 +50,8 @@ post({agentesHtml:"ready"});
 @supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:rgba(128,128,128,.4) transparent}}
 }</style>`;
 
+/** The most of a page's words one selection passes on: a quote's, and one more for its "…". */
+const QUOTE_CHARS = PASSAGE_CHARS + 1;
 /**
  * Only in a page whose words may be quoted (`quotable`): tells us the words selected in it (capped, plain text, where
  * they are in the frame), never what is typed in its fields, and an Esc pressed in it (a frame keeps its keys: the
@@ -61,9 +63,7 @@ post({agentesHtml:"ready"});
  * short, never what is typed in a field) instead of reaching the page: its links, buttons and forms do nothing then.
  * Esc there turns it off and tells us so ("pickoff"), not as the conversation's Esc.
  */
-/** The most of a page's words one selection passes on: a quote's, and one more for its "…". */
-const QUOTE_CHARS = PASSAGE_CHARS + 1;
-const QUOTE_SHIM = `<script>(function(){
+export const QUOTE_SHIM = `<script>(function(){
 function post(m){try{parent.postMessage(m,"*")}catch(_){}}
 var last="";
 function field(n){var e=n&&(n.nodeType===1?n:n.parentElement);return Boolean(e&&e.closest&&e.closest("input,textarea,select,[contenteditable]:not([contenteditable='false'])"))}
@@ -76,9 +76,9 @@ document.addEventListener("mouseup",function(){pressing=false;setTimeout(look,0)
 document.addEventListener("selectionchange",function(){if(!pressing)look()});
 window.addEventListener("scroll",function(){if(last){last="";post({agentesHtml:"selection",text:"",rect:null})}},true);
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!e.defaultPrevented)post({agentesHtml:"escape"})});
-var picking=false,box=null,look2=null,over=null,FIELDS="input,textarea,select,[contenteditable]:not([contenteditable='false'])",NAMES=["alt","aria-label","title","placeholder"];
+var picking=false,box=null,look2=null,over=null,FIELDS="input,textarea,select,[contenteditable]:not([contenteditable='false'])",NAMES=["alt","aria-label","title","placeholder"],CONTROLS="a,button,label,summary,[role=button],[role=link],[role=tab],[role=menuitem]";
 function unselect(){try{window.getSelection().removeAllRanges()}catch(_){}}
-function under(t){var e=t&&(t.nodeType===1?t:t.parentElement);return !e||e===document.documentElement||e===document.body||e===box?null:e}
+function under(t){var e=t&&(t.nodeType===1?t:t.parentElement);if(e&&e.closest){var s=e.closest("svg");if(s){for(var o=s.parentElement&&s.parentElement.closest("svg");o;o=s.parentElement&&s.parentElement.closest("svg"))s=o;e=(s.parentElement&&s.parentElement.closest(CONTROLS))||s}}return !e||e===document.documentElement||e===document.body||e===box?null:e}
 function place(){if(!box)return;if(!over||!over.isConnected){box.style.display="none";return}var b=over.getBoundingClientRect();box.style.display="block";box.style.left=b.left+"px";box.style.top=b.top+"px";box.style.width=b.width+"px";box.style.height=b.height+"px"}
 function pick(on){if(on===picking)return;picking=on;unselect();if(on){look2=document.createElement("style");look2.textContent="*,*::before,*::after{cursor:crosshair!important;-webkit-user-select:none!important;user-select:none!important}";(document.head||document.documentElement).appendChild(look2);box=document.createElement("div");box.setAttribute("aria-hidden","true");box.style.cssText="all:initial;position:fixed;display:none;pointer-events:none;z-index:2147483647;box-sizing:border-box;outline:2px solid #2f7cf6;outline-offset:-1px;border-radius:3px;background:rgba(47,124,246,.12)";document.documentElement.appendChild(box)}else{if(look2)look2.remove();if(box)box.remove();look2=null;box=null;over=null}}
 function squash(s){return String(s||"").split("\\n").map(function(l){return l.replace(/\\s+/g," ").trim()}).filter(Boolean).join("\\n")}

@@ -26135,6 +26135,12 @@
   "threads.side.close": {
     "value": "Close the thread"
   },
+  "threads.side.resize": {
+    "value": "Thread width"
+  },
+  "threads.side.resizeHint": {
+    "value": "Drag to resize · double-click to reset"
+  },
   "threads.view.in": {
     "value": "thread in #{{channel}}"
   },

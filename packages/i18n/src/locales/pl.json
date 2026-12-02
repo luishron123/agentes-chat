@@ -11556,7 +11556,9 @@
     "side": {
       "label": "Wątek",
       "expand": "Otwórz na pełnym ekranie",
-      "close": "Zamknij wątek"
+      "close": "Zamknij wątek",
+      "resize": "Szerokość wątku",
+      "resizeHint": "Przeciągnij, aby zmienić szerokość · kliknij dwukrotnie, aby przywrócić"
     },
     "view": {
       "in": "wątek na #{{channel}}",

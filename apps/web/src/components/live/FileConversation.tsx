@@ -211,6 +211,8 @@ export interface GripDock {
   max: (work: HTMLElement) => number;
   /** The width when the person never dragged it; null leaves it to the stylesheet. */
   fallback: (work: HTMLElement) => number | null;
+  /** Its panel still playing its exit once the grip goes (`leaveAnimated`): it keeps the width it closed at. */
+  leaving?: string;
 }
 
 /** A file's conversation docked beside it (the page's, or the viewer's beside a picture, a video or a PDF). */
@@ -240,6 +242,30 @@ export const SIDE_DOCK: GripDock = {
   fallback: (work) => clampTo(SIDE_DOCK, work, work.clientWidth * SIDE_SHARE),
 };
 
+/** A thread's side panel: at least this wide, and it leaves the conversation this much, right of the sidebar. */
+export const THREAD_MIN = 360;
+const THREAD_ROOM = 200;
+/** The panel's gap from the window's right edge (`.thread-panel` in threads.css). */
+const THREAD_GAP = 8;
+const threadMax = () => {
+  const start = document.querySelector(".sidebar")?.getBoundingClientRect().right ?? 0;
+  return Math.max(THREAD_MIN, Math.round(window.innerWidth - THREAD_GAP - Math.max(0, start) - THREAD_ROOM));
+};
+
+/**
+ * A thread's side panel (a channel's thread or search, the Threads page's thread: `ThreadGrip`), floating over the
+ * window from <body>: its width goes there, threads.css reading it, the stylesheet's own width standing without it.
+ */
+export const THREAD_DOCK: GripDock = {
+  prop: "--thread-w",
+  key: STORAGE_KEYS.threadWidth,
+  panel: ":scope > .thread-panel--sized:not([data-leaving])",
+  min: THREAD_MIN,
+  max: threadMax,
+  fallback: () => null,
+  leaving: ":scope > .thread-panel--sized[data-leaving]",
+};
+
 /** A width within what `dock` allows in `work` now. */
 export const clampTo = (dock: GripDock, work: HTMLElement, width: number) =>
   Math.round(Math.min(dock.max(work), Math.max(dock.min, width)));
@@ -250,18 +276,22 @@ export const clampTo = (dock: GripDock, work: HTMLElement, width: number) =>
  * back the default. The width is the person's, kept per person and workspace, and set on `work`: the page's work area,
  * whose right padding keeps the page clear of it, or the viewer's body beside a picture, a video or a PDF (ADR 0208),
  * whose column follows it. `dock`: which panel (a file's conversation by default, `SIDE_DOCK` a file beside a
- * conversation). `className` places it there. While it moves, frames let the pointer through (talk-grip.css): one
- * crossed on the way (an agent's page) would take its moves and its release and leave the drag stuck; a lost capture
- * ends it too.
+ * conversation, `THREAD_DOCK` a thread's). `className` places it there; `label` and `hint` name it, the
+ * conversation's width by default. While it moves, frames let the pointer through (talk-grip.css): one crossed on the
+ * way (an agent's page) would take its moves and its release and leave the drag stuck; a lost capture ends it too.
  */
 export function TalkGrip({
   work,
   className,
   dock = TALK_DOCK,
+  label: named,
+  hint,
 }: {
   work: HTMLElement;
   className?: string;
   dock?: GripDock;
+  label?: string;
+  hint?: string;
 }) {
   const { t } = useTranslation();
   const { org, me } = useOrg();
@@ -287,6 +317,9 @@ export function TalkGrip({
     return () => {
       window.removeEventListener("resize", apply);
       cancelAnimationFrame(frame.current);
+      if (dock.leaving)
+        for (const ghost of work.querySelectorAll<HTMLElement>(dock.leaving))
+          ghost.style.width = `${ghost.getBoundingClientRect().width}px`;
       showWidth(work, dock, null);
     };
   }, [saved, work, dock]);
@@ -353,7 +386,7 @@ export function TalkGrip({
     show(width);
     save(width);
   };
-  const label = t("live.conversation.resize");
+  const label = named ?? t("live.conversation.resize");
   return (
     // biome-ignore lint/a11y/useSemanticElements: a separator that moves is a control with a value, which `hr` is not.
     <div
@@ -364,7 +397,7 @@ export function TalkGrip({
       aria-valuenow={shown ?? undefined}
       aria-valuemin={dock.min}
       aria-valuemax={dock.max(work)}
-      title={t("live.conversation.resizeHint")}
+      title={hint ?? t("live.conversation.resizeHint")}
       tabIndex={0}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

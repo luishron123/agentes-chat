@@ -969,7 +969,8 @@ html:not([data-pointer]) .thread-line:focus-visible {
   top: calc(var(--shell-top, 0px) + var(--sheet-top));
   right: var(--space-2);
   bottom: var(--space-2);
-  width: min(640px, calc(100vw - 16px));
+  /* A thread's width, once the person dragged its edge (`ThreadGrip`, set on <body> only while it is open). */
+  width: min(var(--thread-w, 640px), calc(100vw - 16px));
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -1008,7 +1009,7 @@ html:not([data-pointer]) .thread-line:focus-visible {
 }
 @media (max-width: 1100px) {
   .thread-panel {
-    width: min(560px, calc(100vw - 16px));
+    width: min(var(--thread-w, 560px), calc(100vw - 16px));
   }
 }
 @media (max-width: 860px) {
@@ -1017,6 +1018,26 @@ html:not([data-pointer]) .thread-line:focus-visible {
     width: auto;
     border-radius: 0;
     box-shadow: none;
+  }
+}
+/*
+ * The handle on a thread's left edge (`ThreadGrip`, the docked conversation's `TalkGrip` in talk-grip.css): over the
+ * panel's own edge, 8 wide, its bar 2 in. Computer only: the panel is the whole screen under 861px, and a finger has
+ * no edge to find.
+ */
+.lf-talk-grip.thread-grip {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: auto;
+  width: var(--space-2);
+}
+.lf-talk-grip.thread-grip::after {
+  left: 2px;
+}
+@media (max-width: 860px), (hover: none) {
+  .lf-talk-grip.thread-grip {
+    display: none;
   }
 }
 @media (min-width: 861px) {

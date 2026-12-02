@@ -10771,7 +10771,9 @@
     "side": {
       "label": "Thread",
       "expand": "Im Vollbild öffnen",
-      "close": "Thread schließen"
+      "close": "Thread schließen",
+      "resize": "Breite des Threads",
+      "resizeHint": "Ziehen, um die Breite zu ändern · Doppelklick zum Zurücksetzen"
     },
     "view": {
       "in": "Thread in #{{channel}}",

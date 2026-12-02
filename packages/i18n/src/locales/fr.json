@@ -11167,7 +11167,9 @@
     "side": {
       "label": "Fil",
       "expand": "Ouvrir en plein écran",
-      "close": "Fermer le fil"
+      "close": "Fermer le fil",
+      "resize": "Largeur du fil",
+      "resizeHint": "Faites glisser pour redimensionner · double-cliquez pour rétablir"
     },
     "view": {
       "in": "fil dans #{{channel}}",

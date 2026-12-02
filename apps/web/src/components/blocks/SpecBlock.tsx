@@ -400,17 +400,19 @@ function Part({ part: p, values }: { part: BlockViewPart; values: Values }) {
 
 /**
  * A picture in the block: a picture file of the workspace, never an address on the web (the server brought it in
- * first). Pressed, it opens whole in the viewer, as a picture in a message does. One that doesn't load says so.
+ * first). Pressed, it opens whole in the viewer, as a picture in a message does. One the server doesn't make small (a
+ * GIF) shows its whole file instead, as a picture's card does; one that doesn't load either says so.
  */
 function BlockImage({ part }: { part: Extract<BlockViewPart, { kind: "image" }> }) {
   const { t } = useTranslation();
   const { org } = useOrg();
   const api = useApi();
   const viewer = useMaybeArtifactViewer();
-  const [failed, setFailed] = useState(false);
+  // The small copy first; then the whole file; then the notice.
+  const [source, setSource] = useState<"thumb" | "whole" | "failed">("thumb");
   const file = part.file;
   const version = file?.version ?? null;
-  const shown = file && version !== null && !failed;
+  const shown = file && version !== null && source !== "failed";
   const caption = part.caption && <figcaption className="spec-block__image-caption">{part.caption}</figcaption>;
   if (!shown)
     return (
@@ -422,17 +424,26 @@ function BlockImage({ part }: { part: Extract<BlockViewPart, { kind: "image" }> 
       </figure>
     );
   const src = (width: 480 | 960) => api.artifacts.thumbUrl(org.id, file.id, { version, width });
-  const img = (
-    <img
-      src={src(960)}
-      srcSet={`${src(480)} 480w, ${src(960)} 960w`}
-      sizes="(max-width: 440px) 100vw, 480px"
-      alt={part.alt}
-      loading="lazy"
-      decoding="async"
-      onError={() => setFailed(true)}
-    />
-  );
+  const img =
+    source === "thumb" ? (
+      <img
+        src={src(960)}
+        srcSet={`${src(480)} 480w, ${src(960)} 960w`}
+        sizes="(max-width: 440px) 100vw, 480px"
+        alt={part.alt}
+        loading="lazy"
+        decoding="async"
+        onError={() => setSource("whole")}
+      />
+    ) : (
+      <img
+        src={api.artifacts.fileUrl(org.id, file.id, { version })}
+        alt={part.alt}
+        loading="lazy"
+        decoding="async"
+        onError={() => setSource("failed")}
+      />
+    );
   return (
     <figure className="spec-block__image">
       {viewer ? (

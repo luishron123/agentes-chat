@@ -13803,6 +13803,8 @@
     "brokenBody": "Yanıt yukarıda. Yeniden isteyebilirsiniz.",
     "retry": "Yeniden iste",
     "retryText": "Bu blok burada açılmadı. Yeniden gönderebilir misiniz?",
+    "imageOpen": "Görseli gör",
+    "imageMissing": "Bu görsel yüklenemedi",
     "pageTitle": "Kendi kodu olan blok",
     "pageBody": "Uygulamadan ayrı çalışır. Hesabına ya da internete erişemez.",
     "runPage": "Bloğu aç",

@@ -13363,6 +13363,8 @@
     "brokenBody": "Jawabannya ada di atas. Kamu bisa memintanya lagi.",
     "retry": "Minta lagi",
     "retryText": "Blok itu tidak terbuka di sini. Bisa kirim lagi?",
+    "imageOpen": "Lihat gambar",
+    "imageMissing": "Gambar ini tidak termuat",
     "pageTitle": "Blok dengan kodenya sendiri",
     "pageBody": "Berjalan terpisah dari aplikasi, tanpa akses ke akunmu atau internet.",
     "runPage": "Buka blok",

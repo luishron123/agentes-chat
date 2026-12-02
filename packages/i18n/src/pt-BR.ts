@@ -14654,6 +14654,8 @@ export const ptBR = {
     brokenBody: "A resposta segue acima. Dá para pedir de novo.",
     retry: "Pedir de novo",
     retryText: "Esse bloco não abriu aqui. Pode mandar de novo?",
+    imageOpen: "Ver a imagem",
+    imageMissing: "Esta imagem não carregou",
     pageTitle: "Bloco com código próprio",
     pageBody: "Roda separado do app, sem acesso à sua conta nem à internet.",
     runPage: "Abrir bloco",

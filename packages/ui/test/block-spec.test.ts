@@ -1,14 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import { createBudget, EXPR_LIMITS, evalExpr, namesIn, parseExpr, type Value } from "../src/blocks/expr";
 import {
+  BLOCK_BUTTON_LABEL,
+  BLOCK_LIMITS,
+  BLOCK_MAX_PROBLEMS,
   type BlockSpec,
   BlockSpecError,
   blockSpecText,
+  checkBlockSpec,
   compileBlock,
   dryRunBlock,
   formatBlockValue,
   inputValue,
   parseBlockSpec,
+  shortenBlockText,
   viewBlock,
 } from "../src/blocks/spec";
 
@@ -220,5 +225,187 @@ describe("a block's spec", () => {
   test("its words are what search finds", () => {
     expect(blockSpecText(SIMULATOR)).toContain("Preço");
     expect(blockSpecText(SIMULATOR)).toContain("Usar este preço");
+  });
+});
+
+/** Every problem a refusal lists. */
+const problems = (spec: unknown): string[] => {
+  try {
+    parseBlockSpec(spec);
+  } catch (e) {
+    if (e instanceof BlockSpecError) return e.problems;
+    throw e;
+  }
+  throw new Error("it was not refused");
+};
+
+describe("a block's spec forgives what it can and says all the rest at once (01/12: 30 of 41 refused)", () => {
+  test("sent as text holding the JSON, it is read as the object", () => {
+    expect(parseBlockSpec(JSON.stringify(SIMULATOR))).toEqual(SIMULATOR);
+    // Encoded twice over, as some models do.
+    expect(parseBlockSpec(JSON.stringify(JSON.stringify(SIMULATOR)))).toEqual(SIMULATOR);
+    expect(parseBlockSpec(`  ${JSON.stringify(SIMULATOR)}\n`)).toEqual(SIMULATOR);
+  });
+
+  test("text that is not a JSON object is refused with the right shape in one line", () => {
+    for (const junk of ["test", "{parts:", "[1,2]", "null", "42", '"oi"', 7, [SIMULATOR]]) {
+      expect(() => parseBlockSpec(junk)).toThrow("spec must be the JSON object itself, not text");
+      expect(() => parseBlockSpec(junk)).toThrow('{"parts":[{"type":"text","text":"Hello"}]}');
+    }
+    // An empty object is an object: what it lacks is said as before.
+    expect(() => parseBlockSpec("{}")).toThrow("parts must be a list of parts");
+  });
+
+  test("every problem comes in one refusal, each saying where, the first one first", () => {
+    const spec = {
+      compute: { total: "preco * qtd" },
+      parts: [
+        { type: "slider", name: "preco", label: "Preço", min: 5, max: 1 },
+        { type: "iframe" },
+        { type: "stat", label: "A", value: "lucro" },
+        { type: "actions", buttons: [{ label: "Nada" }] },
+        { type: "stat", label: "B", value: "total" },
+      ],
+    };
+    const list = problems(spec);
+    expect(list).toEqual([
+      "parts[0]: max must be more than min",
+      'parts[1]: type "iframe" is not a part (heading, text, note, list, slider, choice, field, switch, stat, stats, result, progress, chart, table, more, row, card, actions)',
+      "parts[3].buttons[0] needs set or draw: what it does when pressed",
+      'compute.total: there is no value "qtd": the values are preco, total',
+      'parts[2].value: there is no value "lucro": the values are preco, total',
+    ]);
+    // The slider that failed still gives its name: the formula reading "preco" is not a second error.
+    expect(list.some((p) => p.includes('"preco"'))).toBe(false);
+    let message = "";
+    try {
+      parseBlockSpec(spec);
+    } catch (e) {
+      message = (e as Error).message;
+    }
+    expect(message.startsWith("parts[0]: max must be more than min\n")).toBe(true);
+    expect(message).toContain("(5 problems: fix them all, then call again)");
+  });
+
+  test("a long list of problems is cut, saying how many more", () => {
+    const parts = Array.from({ length: 30 }, (_, i) => ({ type: "stat", label: `S${i}`, value: `nada${i}` }));
+    let message = "";
+    try {
+      parseBlockSpec({ parts });
+    } catch (e) {
+      expect((e as BlockSpecError).problems).toHaveLength(30);
+      message = (e as Error).message;
+    }
+    expect(message.split("\n")).toHaveLength(BLOCK_MAX_PROBLEMS + 2);
+    expect(message).toContain("…and 10 more like these");
+  });
+
+  test("a name that is not there lists the names there are, or the one it was probably meant to be", () => {
+    const base = { data: { custo: 40, preco: 100 }, compute: { margem: "preco - custo" } };
+    expect(problems({ ...base, parts: [{ type: "stat", label: "X", value: "preço" }] })).toEqual([
+      'parts[0].value: there is no value "preço": did you mean "preco"?',
+    ]);
+    expect(problems({ ...base, parts: [{ type: "stat", label: "X", value: "Margem" }] })).toEqual([
+      'parts[0].value: there is no value "Margem": did you mean "margem"?',
+    ]);
+    expect(problems({ ...base, parts: [{ type: "stat", label: "X", value: "lucro" }] })).toEqual([
+      'parts[0].value: there is no value "lucro": the values are custo, preco, margem',
+    ]);
+    // Read before it is computed: the order is what is wrong.
+    expect(problems({ compute: { b: "a + 1", a: "1" }, parts: [{ type: "stat", label: "X", value: "b" }] })).toEqual([
+      'compute.b: there is no value "a": it is computed below this; move it above in compute',
+    ]);
+  });
+
+  test("too many parts or compute values says how many were sent, the limit and what to do", () => {
+    const parts = Array.from({ length: 130 }, (_, i) => ({ type: "text", text: `Linha ${i}` }));
+    expect(problems({ parts })).toEqual([
+      "this block has too many parts: 130 parts, the limit is 120: split it into two blocks, or show long lists as a table",
+    ]);
+    const compute = Object.fromEntries(Array.from({ length: 45 }, (_, i) => [`v${i}`, String(i)]));
+    expect(problems({ compute, parts: [{ type: "text", text: "x" }] })).toEqual([
+      "compute has too many values: 45 values, the limit is 40: write fixed numbers in data, or split it into two blocks",
+    ]);
+    expect(
+      problems({ parts: [{ type: "choice", name: "c", options: Array.from({ length: 14 }, (_, i) => `O${i}`) }] }),
+    ).toEqual(["parts[0].options must list 2 to 12 options (it has 14): use a field, or split the choice in two"]);
+  });
+
+  test("a text over its limit is shortened with … and noted, never refused", () => {
+    const long = (n: number) => "Palavra ".repeat(n).trim();
+    const { spec, shortened } = checkBlockSpec({
+      parts: [
+        { type: "heading", text: long(300) },
+        { type: "card", label: long(30), sub: long(30), name: "plano", value: "a" },
+        { type: "stat", label: "Total", value: 1, sub: `${long(20)} {total}` },
+        { type: "choice", name: "c", label: "Qual", options: [long(20), "Outra"], value: long(20) },
+        { type: "actions", buttons: [{ label: "Aprovar esta versão da copy para a loja", set: { ok: "true" } }] },
+        {
+          type: "actions",
+          buttons: [{ label: "Aprovar esta versão da copy para a loja inteira agora", set: { ok2: "true" } }],
+        },
+      ],
+      send: { label: "Mandar as decisões de todas as copies para o time", text: "Ok {plano}" },
+    });
+    expect(shortened).toEqual([
+      "parts[0].text (2399 characters, the limit is 1500)",
+      "parts[1].label (239 characters, the limit is 120)",
+      "parts[1].sub (239 characters, the limit is 120)",
+      "parts[2].sub (167 characters, the limit is 120)",
+      "parts[3].options[0] (159 characters, the limit is 120)",
+      "parts[5].buttons[0].label (53 characters, the limit is 40)",
+      "send.label (49 characters, the limit is 40)",
+    ]);
+    const part = (i: number) => (spec.parts[i] ?? {}) as unknown as Record<string, unknown>;
+    const text = (i: number, key: string) => String(part(i)[key]);
+    const button = (i: number) => String((part(i).buttons as { label: string }[])[0]?.label);
+    expect(text(0, "text").length).toBeLessThanOrEqual(BLOCK_LIMITS.text);
+    expect(text(0, "text").endsWith("…")).toBe(true);
+    expect(text(1, "sub").length).toBeLessThanOrEqual(BLOCK_LIMITS.label);
+    // A cut never leaves half a {name}: it would show as is.
+    expect(text(2, "sub")).not.toContain("{");
+    // The starting value follows its option, cut the same way.
+    expect(part(3).value).toBe((part(3).options as string[])[0]);
+    expect(button(4)).toBe("Aprovar esta versão da copy para a loja");
+    expect(button(5)).toBe("Aprovar esta versão da copy para a loja…");
+    expect(spec.send?.label.length).toBe(BLOCK_BUTTON_LABEL);
+  });
+
+  test("what is kept stays within the limits: checked again, nothing is cut and nothing changes", () => {
+    const long = "x".repeat(5000);
+    const { spec } = checkBlockSpec({
+      parts: [
+        { type: "text", text: long },
+        { type: "slider", name: "a", label: long, min: 0, max: 1, unit: "quilômetros por hora" },
+        { type: "field", name: "f", label: long, placeholder: long, value: long },
+        { type: "list", items: [long, "b"] },
+        { type: "chart", label: long, unit: "unidades", items: [{ label: long, value: 1 }] },
+        { type: "table", columns: [{ label: long, key: "k" }], rows: [{ k: 1 }] },
+        { type: "more", label: long, parts: [{ type: "note", text: long }] },
+        { type: "actions", buttons: [{ label: long, draw: { name: "d", options: [long, "b"] } }] },
+      ],
+      send: { label: long, text: `${long}${long}`, hint: long },
+    });
+    // The same rules the apps run (a phone with an older install included): the kept spec passes as it is.
+    const again = checkBlockSpec(JSON.parse(JSON.stringify(spec)));
+    expect(again.shortened).toEqual([]);
+    expect(again.spec).toEqual(spec);
+    expect(dryRunBlock(spec)).toEqual([]);
+  });
+
+  test("a value or a key a cut would change is still refused, saying the limit", () => {
+    expect(problems({ parts: [{ type: "table", columns: [{ label: "A", key: "k".repeat(70) }], rows: [] }] })).toEqual([
+      "parts[0].columns[0].key is too long: 70 characters, the limit is 64",
+    ]);
+    expect(problems({ parts: [{ type: "card", label: "A", name: "p", value: "v".repeat(130) }] })).toEqual([
+      "parts[0].value is too long: 130 characters, the limit is 120",
+    ]);
+  });
+
+  test("shortening keeps whole characters", () => {
+    expect(shortenBlockText("abc", 3)).toBe("abc");
+    expect(shortenBlockText("abcdef", 4)).toBe("abc…");
+    expect(shortenBlockText("ab😀cd", 4)).toBe("ab…");
+    expect(shortenBlockText("Total de {lucro}", 13)).toBe("Total de…");
   });
 });

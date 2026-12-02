@@ -262,6 +262,8 @@ export function LiveFilePage({
   const onSelection = useCallback(
     (next: LiveSelection | null) => {
       setSelection(next);
+      // Nothing selected anymore: a part dropped before (its ×, a message sent, "Citar") counts again once selected.
+      if (!next) setDropped(null);
       if (opened.current === editorKey || !next) return;
       opened.current = editorKey;
       if (kind === "spreadsheet") setDropped(selectionKey(next));
@@ -297,15 +299,21 @@ export function LiveFilePage({
     [dir.agentById, fileAgent, column],
   );
 
-  /** "Citar" on words of the file: the conversation opens and its composer gets them as a chip (`FileTalk.quotes`). */
+  /**
+   * "Citar" on words of the file: the conversation opens and its composer gets them as a chip (`FileTalk.quotes`).
+   * The chip is what goes: the selection quoted isn't also "Sobre o trecho selecionado" over the composer, nor the
+   * message's `liveRef`.
+   */
   const quote = useCallback(
     (text: string) => {
       if (!text.trim()) return;
       const key = `${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 8)}`;
       setQuotes((now) => [...now, { text, key }]);
+      setAsked(null);
+      setDropped(selected);
       if (!column.open) column.toggle();
     },
-    [column],
+    [column, selected],
   );
   const tookQuotes = useCallback((keys: readonly string[]) => {
     const took = new Set(keys);

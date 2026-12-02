@@ -740,7 +740,13 @@ export function DocumentEditor(props: LiveEditorProps) {
                     onClick={() => {
                       const view = viewRef.current;
                       const words = view ? quotedText(view.state) : "";
-                      if (words) onQuote(words);
+                      if (!view || !words) return;
+                      onQuote(words);
+                      // Taken, the selection goes as a message's does: the chip is all the composer gets (no "Sobre o
+                      // trecho selecionado" beside it, nor the same words on the message), and the next passage
+                      // selected starts fresh instead of the last one coming back.
+                      const end = view.state.selection.to;
+                      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)));
                     }}
                   >
                     {t("textQuotes.quote")}

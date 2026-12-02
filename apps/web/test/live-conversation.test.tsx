@@ -24,6 +24,9 @@ function EditorStub(props: LiveEditorProps) {
       <button type="button" onClick={() => props.onSelection({ label: "Custos!C2:D6", sheet: "s1", range: "C2:D6" })}>
         select range
       </button>
+      <button type="button" onClick={() => props.onSelection(null)}>
+        select nothing
+      </button>
       <button type="button" onClick={() => props.onAsk?.({ text: "soma por situação" })}>
         ask the agent
       </button>
@@ -247,7 +250,7 @@ describe("a live file's conversation", () => {
     await waitFor(() => expect(composer().value).toBe("@ada soma por situação "));
   });
 
-  test("Citar in the file: the conversation opens (made now if new), a chip named for the file in the text, the selection beside it", async () => {
+  test('Citar in the file: the conversation opens (made now if new), only a chip named for the file in the text, never "Sobre o trecho" beside it', async () => {
     const { api, state, file } = await setup();
     await open(`/org/${ORG_ID}/drive/${file.id}`, api);
     expect(panel()).toBeNull();
@@ -259,12 +262,17 @@ describe("a live file's conversation", () => {
         (c.textContent ?? "").trim().replace(/\.$/, ""),
       );
     await waitFor(() => expect(chips()).toEqual(["Citação de Orçamento: Total por situação\nPago: 1.200"]));
-    // "Sobre o trecho…" stays as it was, beside the chip.
-    expect(document.querySelector(".lf-quote")?.textContent).toBe("Sobre C2:D6 em Custos");
-    // A second one, with the conversation open: one more chip.
+    // The chip is what goes: the selection quoted isn't also the quote over the composer.
+    expect(document.querySelector(".lf-quote")).toBeNull();
+    // Two more in a row: one more chip each, still no "Sobre".
     await click(within(editor()).getByRole("button", { name: "quote words" }));
     await settle(4);
-    expect(chips()).toHaveLength(2);
+    await click(within(editor()).getByRole("button", { name: "select range" }));
+    await click(within(editor()).getByRole("button", { name: "quote words" }));
+    await settle(4);
+    expect(chips()).toHaveLength(3);
+    expect(document.querySelector(".lf-quote")).toBeNull();
+    await click((panel() as HTMLElement).querySelectorAll(".ac-composer__quote-x")[1] as Element);
     await click((panel() as HTMLElement).querySelectorAll(".ac-composer__quote-x")[1] as Element);
     expect(chips()).toHaveLength(1);
     // Words typed after the chip go after its passage.
@@ -277,11 +285,23 @@ describe("a live file's conversation", () => {
     expect(sent?.body).toBe(
       `> Total por situação\n> Pago: 1.200\n— Orçamento · ${window.location.origin}/org/${ORG_ID}/drive?artifact=${file.id}\n\nConfere isso`,
     );
-    expect(sent?.liveRef).toEqual({
-      artifactId: file.id,
-      selection: { label: "Custos!C2:D6", sheet: "s1", range: "C2:D6" },
-    });
+    // Nor do the words quoted ride on the message a second time.
+    expect(sent?.liveRef).toBeUndefined();
     expect(chips()).toEqual([]);
+  });
+
+  test('selecting without Citar still shows "Sobre o trecho"; once nothing is selected, the part quoted counts again', async () => {
+    const { api, file } = await setup({ count: 1 });
+    await open(`/org/${ORG_ID}/drive/${file.id}`, api);
+    await waitFor(() => expect(composer()).toBeTruthy());
+    await click(within(editor()).getByRole("button", { name: "select range" }));
+    await click(within(editor()).getByRole("button", { name: "quote words" }));
+    await settle(4);
+    expect(document.querySelector(".lf-quote")).toBeNull();
+    await click(within(editor()).getByRole("button", { name: "select nothing" }));
+    await click(within(editor()).getByRole("button", { name: "select range" }));
+    await settle(2);
+    expect(document.querySelector(".lf-quote")?.textContent).toBe("Sobre C2:D6 em Custos");
   });
 
   test("a message about part of the file has its line; a click selects that part in the file", async () => {

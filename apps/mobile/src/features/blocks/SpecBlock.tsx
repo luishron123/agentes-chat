@@ -10,6 +10,7 @@ import {
   viewBlock,
 } from "@agenteschat/ui/blocks/spec";
 import { randomUUID } from "expo-crypto";
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,6 +21,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import {
   Button,
   haptics,
+  Icon,
   motion,
   PressScale,
   Segmented,
@@ -34,6 +36,8 @@ import { keepSize, keptHeightAfter, keptSize, PAST_RULE } from "../chat/kept-siz
 import { useLayoutKey } from "../chat/look";
 import { Table } from "../chat/MessageSpans";
 import { useRowDirectory, useRowMeId } from "../chat/row-data";
+import { pictureFade, useTilePicture } from "../files/source";
+import { openMedia } from "../lightbox/open";
 import { useColors, useOrgId, useWhen } from "../shared/hooks";
 import { agentLook } from "../shared/logic";
 import { TextArea } from "../shared/TextArea";
@@ -413,7 +417,88 @@ function Part({ part: p, values, accent }: { part: BlockViewPart; values: Values
           ))}
         </View>
       );
+    case "image":
+      return <BlockImage part={p} />;
   }
+}
+
+/** The tallest a block's picture is drawn: a phone's block stays a block, the viewer shows it whole. */
+const IMAGE_MAX = 280;
+
+/**
+ * A picture in the block: a picture file of the workspace (the server brought a web picture in first), the server's
+ * small copy drawn whole in its box; a tap opens it in the viewer. One that doesn't load says so.
+ */
+function BlockImage({ part }: { part: Extract<BlockViewPart, { kind: "image" }> }) {
+  const { t } = useTranslation();
+  const orgId = useOrgId();
+  const c = useColors();
+  const file = part.file;
+  const version = file?.version ?? undefined;
+  const picture = useTilePicture(orgId, file && version !== undefined ? file.id : null, version, {
+    points: IMAGE_MAX,
+    small: true,
+  });
+  const [aspect, setAspect] = useState<number | null>(null);
+  const missing = !file || version === undefined || picture.failed;
+  const box = [
+    styles.image,
+    { backgroundColor: c.sunken, borderColor: c.line2 },
+    aspect ? { aspectRatio: Math.max(aspect, 0.6) } : styles.imageWaiting,
+  ];
+  return (
+    <View style={styles.imagePart}>
+      {missing ? (
+        <View
+          style={[
+            styles.image,
+            styles.imageWaiting,
+            styles.imageMissing,
+            { backgroundColor: c.sunken, borderColor: c.line2 },
+          ]}
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={part.alt || t("blocks.imageMissing")}
+        >
+          <Icon name="image" size={22} color={c.faint} />
+          <Text variant="footnote" tone="faint">
+            {t("blocks.imageMissing")}
+          </Text>
+        </View>
+      ) : (
+        <PressScale
+          haptic={false}
+          onPress={() => openMedia({ id: file.id, version, kind: "file" }, [])}
+          accessibilityRole="imagebutton"
+          accessibilityLabel={part.alt || t("blocks.imageOpen")}
+          accessibilityHint={t("blocks.imageOpen")}
+          style={box}
+        >
+          {picture.source ? (
+            <Image
+              source={picture.source}
+              recyclingKey={picture.key}
+              cachePolicy="memory-disk"
+              contentFit="contain"
+              transition={pictureFade(picture.key)}
+              onLoad={(e) => {
+                picture.drawn();
+                if (e.source.width > 0 && e.source.height > 0) setAspect(e.source.width / e.source.height);
+              }}
+              onError={picture.onError}
+              style={StyleSheet.absoluteFill}
+              accessible={false}
+            />
+          ) : null}
+        </PressScale>
+      )}
+      {part.caption ? (
+        <Text variant="footnote" tone="muted">
+          {part.caption}
+        </Text>
+      ) : null}
+    </View>
+  );
 }
 
 function Label({ text, value }: { text: string; value?: string }) {
@@ -740,6 +825,17 @@ const styles = StyleSheet.create({
   fill: { height: "100%", borderRadius: 999 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   rowItem: { flexGrow: 1, flexBasis: 140, gap: 12 },
+  imagePart: { gap: 6 },
+  image: {
+    width: "100%",
+    maxHeight: IMAGE_MAX,
+    overflow: "hidden",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    borderBottomLeftRadius: 4,
+  },
+  imageWaiting: { height: 160 },
+  imageMissing: { alignItems: "center", justifyContent: "center", gap: 6 },
   card: {
     gap: 10,
     paddingHorizontal: 14,

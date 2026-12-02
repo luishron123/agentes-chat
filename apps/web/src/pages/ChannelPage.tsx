@@ -419,6 +419,7 @@ import { LiveSubagents, LiveTools, SavedTools } from "@/components/ToolCalls";
 import { AgentTasksPanel } from "@/components/tasks/AgentTasksPanel";
 import { AgentTasksContext } from "@/components/tasks/agent-tasks-context";
 import { RangeBar, RangeRows, useRangeAdjust } from "@/components/threads/RangeSelect";
+import { THREAD_SIZED, ThreadGrip } from "@/components/threads/ThreadGrip";
 import {
   ArchivedThreadsNote,
   ChannelThreadsContext,
@@ -3516,6 +3517,7 @@ function ChannelView({
                     />
                   ) : panel || searchOpen ? (
                     <SidePanel
+                      className={THREAD_SIZED}
                       inAddress={Boolean(panel)}
                       label={t(panel ? "threads.side.label" : "searchPage.panel.label")}
                       onClose={() => {
@@ -3563,6 +3565,7 @@ function ChannelView({
                           }}
                         />
                       )}
+                      <ThreadGrip />
                     </SidePanel>
                   ) : (
                     side &&

@@ -10517,6 +10517,14 @@
     },
     "waitingCloud": "Missionen starten, sobald {{computer}} bereit ist."
   },
+  "textQuotes": {
+    "quote": "Zitieren",
+    "toolbar": "Diese Stelle zitieren",
+    "chip": "Zitierte Stelle: {{text}}",
+    "chipOf": "Zitat von {{name}}: {{text}}",
+    "remove": "Zitat entfernen",
+    "full": "Du kannst bis zu {{max}} Stellen in einer Nachricht zitieren."
+  },
   "threads": {
     "title": "Threads",
     "subtitle": "Themen, die aus Kanälen und Direktnachrichten herausgelöst wurden.",

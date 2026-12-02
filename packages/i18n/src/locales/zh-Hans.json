@@ -10129,6 +10129,14 @@
     },
     "waitingCloud": "{{computer}} 准备就绪后，专项任务就会开始。"
   },
+  "textQuotes": {
+    "quote": "引用",
+    "toolbar": "引用这段文字",
+    "chip": "引用的文字：{{text}}",
+    "chipOf": "引用 {{name}} 的话：{{text}}",
+    "remove": "移除引用",
+    "full": "一条消息最多可以引用 {{max}} 段文字。"
+  },
   "threads": {
     "title": "话题",
     "subtitle": "从频道和私信中分出来的主题。",

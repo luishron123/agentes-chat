@@ -13035,6 +13035,7 @@
     "openWindow": "在窗口中打开",
     "closeBig": "关闭",
     "downloadAs": "下载为 {{format}}",
+    "openInDrive": "在 Drive 中打开",
     "keep": "保存到 Drive",
     "kept": "已保存到 Drive",
     "inDrive": "在 Drive 中",

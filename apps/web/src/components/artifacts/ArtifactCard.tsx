@@ -17,6 +17,7 @@ import type { TFunction } from "i18next";
 import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
+import { expandableFileKind, useExpandInChat } from "@/chat/expand";
 import { useArtifactViewer } from "@/components/artifacts/viewer-context";
 import { ChoicesCard } from "@/components/blocks/ChoicesCard";
 import { LiveBlockCard } from "@/components/blocks/LiveBlock";
@@ -53,8 +54,19 @@ const COVER_CHARS = 1200;
  * (CSS: `.artifact-cards > :only-child`), in its own proportions when its size is known (`pictureRatio`). Every tile
  * has its size before what it holds loads (`LoadingTile`). A picture or a video whose card carries its file's facts
  * (`quickFile`) draws from them at once, while its details load. `alone`: the only one on its message, drawn bigger.
+ * On a conversation's message (`messageId`) on a desktop, a document opens large in that conversation
+ * (`ExpandInChatContext`), "Abrir no Drive" in its "…" for its page.
  */
-export function ArtifactCard({ artifact: ref, alone = false }: { artifact: ArtifactRef; alone?: boolean }) {
+export function ArtifactCard({
+  artifact: ref,
+  alone = false,
+  messageId,
+}: {
+  artifact: ArtifactRef;
+  alone?: boolean;
+  /** The conversation's message that carries it: where a document opens large. */
+  messageId?: string;
+}) {
   const { t, i18n } = useTranslation();
   const { org } = useOrg();
   const api = useApi();
@@ -67,6 +79,7 @@ export function ArtifactCard({ artifact: ref, alone = false }: { artifact: Artif
   const full = query.data;
   const a = full ?? quickFile(ref);
   const navigate = useNavigate();
+  const expandInChat = useExpandInChat();
   // A live file is the file as it is now (ADR 0196 §7), whichever version the message named: its head's preview.
   const live = Boolean(a && isLiveFileKind(a.kind));
   const head = useArtifact(org.id, live && ref.version ? ref.id : null).data;
@@ -92,8 +105,13 @@ export function ArtifactCard({ artifact: ref, alone = false }: { artifact: Artif
   if (a.kind === "poll") return <PollCard id={a.id} version={a.shownVersion} />;
   if (a.kind === "choices") return <ChoicesCard id={a.id} version={a.shownVersion} />;
   // A live file opens on its own page, as it is now (ADR 0196 §9); the rest in the viewer, at the version they name.
+  // A document on a conversation's message opens large in that conversation instead.
+  const inChat = live && expandableFileKind(a.kind) && expandInChat && messageId ? expandInChat : null;
+  const openPage = () => openLivePage(navigate, org.id, a.id);
   const open = () => {
-    if (live) openLivePage(navigate, org.id, a.id);
+    if (inChat && messageId && expandableFileKind(a.kind))
+      inChat({ kind: "file", id: a.id, fileKind: a.kind, messageId });
+    else if (live) openPage();
     else viewer.open(a.id, full ? (a.shownVersion < a.version ? a.shownVersion : undefined) : a.shownVersion);
   };
   // A live file downloads as it is now (its versions are checkpoints behind it, ADR 0196 §7).
@@ -109,6 +127,9 @@ export function ArtifactCard({ artifact: ref, alone = false }: { artifact: Artif
   // trash for who may delete it: the right click and the More menu.
   const actions = (): MenuEntry[] => [
     { kind: "item", id: "open", label: t("contextMenu.open"), icon: "eye", run: open },
+    ...(inChat
+      ? ([{ kind: "item", id: "open-page", label: t("blocks.openInDrive"), icon: "external", run: openPage }] as const)
+      : []),
     { kind: "item", id: "download", label: t("contextMenu.download"), icon: "download", run: save },
     ...(picture && canCopyImage()
       ? ([

@@ -14190,6 +14190,8 @@ export const en = {
     /** The × of a panel open large in its conversation: back to its messages. */
     closeBig: "Close",
     downloadAs: "Download as {{format}}",
+    /** A document open large in its conversation, and the "…" of its card there: its own page, in the Drive. */
+    openInDrive: "Open in Drive",
     keep: "Keep in Drive",
     kept: "Kept in Drive",
     inDrive: "In Drive",

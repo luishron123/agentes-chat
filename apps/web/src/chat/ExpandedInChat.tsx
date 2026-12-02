@@ -1,23 +1,106 @@
-import { useArtifact } from "@agenteschat/client";
+import { type Artifact, useArtifact } from "@agenteschat/client";
 import { Button, Menu, MenuItem, Spinner } from "@agenteschat/ui";
+import { useNavigate } from "@tanstack/react-router";
+import { type KeyboardEvent, lazy, type ReactNode, Suspense, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { QUOTABLE, QUOTE_SOURCE, QuotableHere } from "@/chat/QuoteSelection";
 import { useArtifactDownload } from "@/components/artifacts/ArtifactActions";
 import { useArtifactViewer } from "@/components/artifacts/viewer-context";
 import { LiveBlock } from "@/components/blocks/LiveBlock";
 import { SpecBlock } from "@/components/blocks/SpecBlock";
+import { openLivePage } from "@/components/live/open";
 import { useOrg } from "@/components/org-context";
 import { useEscClose } from "@/hooks/useEscClose";
-import type { ExpandedItem } from "./expand";
+import type { ExpandableFileKind, ExpandedItem } from "./expand";
 import "./expanded.css";
 
+// The editors load only when a file opens large here.
+const ExpandedFile = lazy(() => import("./ExpandedFile"));
+
 /**
- * A panel a message carries, opened large in its conversation (`ExpandInChatContext`): over the messages' area alone,
- * the conversation's header and composer free around it, the list kept under it as it was. Its bar: the title, "…"
- * (open it in a window, its versions there, download) and ×; Esc closes it too, after "Citar"'s bar and before a
- * thread's panel it is in. Its words quote into this conversation's composer, as from its message (`data-message-id`).
+ * What a message carries, opened large in its conversation (`ExpandInChatContext`): over the messages' area alone, the
+ * conversation's header and composer free around it, the list kept under it as it was. Esc closes it too, after
+ * "Citar"'s bar and before a thread's panel it is in. An interactive panel (its bar: the title, "…" to open it in a
+ * window, see its versions or download it, and ×): its words quote into this conversation's composer, as from its
+ * message (`data-message-id`). A live file (a document): edited live there, its bar "Abrir no Drive" and ×; its own
+ * "Citar" goes to this conversation's composer through `onQuoteFile`, and Esc while writing in it stays the file's.
  */
-export function ExpandedInChat({ item, onClose }: { item: ExpandedItem; onClose: () => void }) {
+export function ExpandedInChat({
+  item,
+  onClose,
+  onQuoteFile,
+}: {
+  item: ExpandedItem;
+  onClose: () => void;
+  /** "Citar" on words of an open file: a chip in this conversation's composer, named for the file and linking it. */
+  onQuoteFile: (file: Pick<Artifact, "id" | "title">, text: string) => void;
+}) {
+  return item.kind === "file" ? (
+    <ExpandedFileShell item={item} onClose={onClose} onQuote={onQuoteFile} />
+  ) : (
+    <ExpandedBlock item={item} onClose={onClose} />
+  );
+}
+
+/** The frame both share: the bar (the title, then `acts`) over the body, on the message it came from. */
+function Shell({
+  title,
+  messageId,
+  acts,
+  children,
+  section,
+}: {
+  title: string;
+  messageId: string;
+  acts: ReactNode;
+  children: ReactNode;
+  section?: { ref: React.RefObject<HTMLElement | null>; kind: string };
+}) {
+  return (
+    <section
+      ref={section?.ref}
+      className="chat-expanded"
+      data-message-id={messageId}
+      data-kind={section?.kind}
+      aria-label={title}
+      tabIndex={-1}
+    >
+      <header className="chat-expanded__bar">
+        <b className="chat-expanded__title" title={title}>
+          {title}
+        </b>
+        <span className="ac-acts">{acts}</span>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function CloseButton({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      iconOnly
+      icon="close"
+      aria-label={t("blocks.closeBig")}
+      title={t("blocks.closeBig")}
+      onClick={onClose}
+    />
+  );
+}
+
+function Loading({ label }: { label: string }) {
+  return (
+    <div className="chat-expanded__wait" aria-busy="true">
+      <Spinner />
+      <span>{label}</span>
+    </div>
+  );
+}
+
+function ExpandedBlock({ item, onClose }: { item: Extract<ExpandedItem, { kind: "block" }>; onClose: () => void }) {
   const { t } = useTranslation();
   const { org } = useOrg();
   const viewer = useArtifactViewer();
@@ -31,12 +114,11 @@ export function ExpandedInChat({ item, onClose }: { item: ExpandedItem; onClose:
   const quotable = item.quotable && Boolean(block?.spec);
   const formats = a ? downloads.formats(a.kind) : [];
   return (
-    <section className="chat-expanded" data-message-id={item.messageId} aria-label={title}>
-      <header className="chat-expanded__bar">
-        <b className="chat-expanded__title" title={title}>
-          {title}
-        </b>
-        <span className="ac-acts">
+    <Shell
+      title={title}
+      messageId={item.messageId}
+      acts={
+        <>
           {a && (
             <Menu
               align="end"
@@ -69,17 +151,10 @@ export function ExpandedInChat({ item, onClose }: { item: ExpandedItem; onClose:
               ))}
             </Menu>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            icon="close"
-            aria-label={t("blocks.closeBig")}
-            title={t("blocks.closeBig")}
-            onClick={onClose}
-          />
-        </span>
-      </header>
+          <CloseButton onClose={onClose} />
+        </>
+      }
+    >
       <div className="chat-expanded__body">
         {!a || !block ? (
           <div className="live-block live-block--loading chat-expanded__card" aria-busy="true">
@@ -108,6 +183,71 @@ export function ExpandedInChat({ item, onClose }: { item: ExpandedItem; onClose:
           </QuotableHere.Provider>
         )}
       </div>
-    </section>
+    </Shell>
+  );
+}
+
+function ExpandedFileShell({
+  item,
+  onClose,
+  onQuote,
+}: {
+  item: Extract<ExpandedItem, { kind: "file" }>;
+  onClose: () => void;
+  onQuote: (file: Pick<Artifact, "id" | "title">, text: string) => void;
+}) {
+  const { t } = useTranslation();
+  const { org } = useOrg();
+  const navigate = useNavigate();
+  const section = useRef<HTMLElement | null>(null);
+  // The file as it is now (ADR 0196 §7), whichever version the message named.
+  const a = useArtifact(org.id, item.id).data;
+  useEscClose(onClose);
+  const title = a?.title || t("live.conversation.untitled");
+  // Esc while working in the file (writing, a cell, its toolbar) is the file's: its own keys run first (a cell's typing
+  // undone, a title's edit put back), then it only leaves the file's keyboard; the next Esc closes the file.
+  const leaveWriting = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Escape" || e.defaultPrevented || !(e.target instanceof HTMLElement)) return;
+    e.target.blur();
+    section.current?.focus({ preventScroll: true });
+  };
+  return (
+    <Shell
+      title={title}
+      messageId={item.messageId}
+      section={{ ref: section, kind: item.fileKind }}
+      acts={
+        <>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon="external"
+            onClick={() => {
+              onClose();
+              openLivePage(navigate, org.id, item.id);
+            }}
+          >
+            {t("blocks.openInDrive")}
+          </Button>
+          <CloseButton onClose={onClose} />
+        </>
+      }
+    >
+      {/* Esc inside the file (writing, a cell) never closes it: `data-esc-own`. */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: Esc bubbling up from the editor's own fields */}
+      <div className="chat-expanded__file" data-esc-own="" onKeyDown={leaveWriting}>
+        {a ? (
+          <Suspense fallback={<Loading label={t("live.shell.loading")} />}>
+            <ExpandedFile
+              artifact={a}
+              kind={item.fileKind as ExpandableFileKind}
+              onQuote={(text) => onQuote(a, text)}
+            />
+          </Suspense>
+        ) : (
+          <Loading label={t("live.shell.loading")} />
+        )}
+      </div>
+    </Shell>
   );
 }

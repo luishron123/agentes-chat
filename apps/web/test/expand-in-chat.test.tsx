@@ -3,16 +3,21 @@ import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
 
-import type { Message } from "@agenteschat/client";
-import { act, cleanup, fireEvent, within } from "@testing-library/react";
+import { closeAllLiveRooms, type Message } from "@agenteschat/client";
+import { SYSTEM } from "@agenteschat/live";
+import { type DocBlock, writeDocument } from "@agenteschat/live/document";
+import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
+import { TextSelection } from "prosemirror-state";
+import { docViewOf } from "@/components/live/document";
 import { forgetQuoteDrafts } from "@/hooks/useQuoteDraft";
-import { ADA_ID, createFakeApi, ENG_ID, NOW, ORG_ID, seedState } from "./fake-api";
+import { ADA_ID, createFakeApi, ENG_ID, fakeLiveOf, NOW, ORG_ID, seedState } from "./fake-api";
 import { renderApp, screen, settle } from "./render";
 
 afterEach(async () => {
   await act(async () => window.getSelection()?.removeAllRanges());
   forgetQuoteDrafts();
   cleanup();
+  closeAllLiveRooms();
 });
 
 const click = (el: Element) => act(async () => fireEvent.click(el));
@@ -100,6 +105,78 @@ async function selectText(el: HTMLElement, text: string) {
     window.getSelection()?.addRange(range);
     fireEvent.mouseUp(node.parentElement ?? document.body);
   });
+  await settle(3);
+}
+
+/** Pretends the window is a phone's (the app's compact width) while `run` runs. */
+async function onPhone(run: () => Promise<void>) {
+  const media = spyOn(window, "matchMedia").mockImplementation(
+    (query: string) =>
+      ({
+        matches: query === "(max-width: 760px)",
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as MediaQueryList,
+  );
+  try {
+    await run();
+  } finally {
+    media.mockRestore();
+  }
+}
+
+/** Positions (ProseMirror's): the heading's words 1–8, the paragraph's 10–33 ("Pessoas" 10–17). */
+const DOC: DocBlock[] = [
+  { type: "heading", id: "h1aaaaaaaa", level: 1, runs: [{ text: "Público" }] },
+  { type: "paragraph", id: "p1aaaaaaaa", runs: [{ text: "Pessoas de 25 a 40 anos" }] },
+];
+
+/** A document of Ada's on message `messageId` in the engineering channel (in thread `threadId` when given). */
+async function withDocument(
+  state: ReturnType<typeof seedState>,
+  { threadId = null as string | null, messageId = "d-1" } = {},
+) {
+  const api = createFakeApi(state);
+  const live = fakeLiveOf.get(api);
+  if (!live) throw new Error("no live fake");
+  const file = await live.addFile(ORG_ID, {
+    kind: "document",
+    title: "Campanha de verão",
+    channelId: ENG_ID,
+    init: (doc) => void writeDocument(doc, DOC, SYSTEM),
+  });
+  state.messages.push({
+    id: messageId,
+    channelId: ENG_ID,
+    threadId,
+    author: { type: "agent", id: ADA_ID },
+    body: "Escrevi o documento",
+    mentionedAgentIds: [],
+    agentRunId: null,
+    createdAt: new Date(NOW.getTime() - 60_000).toISOString(),
+    meta: { artifacts: [{ id: file.id, version: 1 }] },
+  } as Message);
+  return { api, file };
+}
+
+const docView = (root: ParentNode = document) => docViewOf(root.querySelector(".chat-expanded .lf-doc__body"));
+/** Clicks the document's card (in `root`) and waits for its words in the editor. */
+async function openDocument(root: HTMLElement = document.body) {
+  await click(within(root).getByRole("button", { name: "Abrir Campanha de verão" }));
+  await waitFor(() => expect(docView(root)?.state.doc.textContent).toContain("Pessoas"));
+  await settle(2);
+}
+/** Selects `from`–`to` in the open document, then its "Citar". */
+async function quoteInDocument(from: number, to: number) {
+  const view = docView();
+  if (!view) throw new Error("no editor");
+  act(() => {
+    view.focus();
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, to)));
+  });
+  const quote = await waitFor(() => within(expanded() as HTMLElement).getByRole("button", { name: "Citar" }));
+  await click(quote);
   await settle(3);
 }
 
@@ -247,16 +324,7 @@ describe("a panel opened large in its conversation", () => {
   });
 
   test("on a phone nothing changes: the panel opens in its window", async () => {
-    const media = spyOn(window, "matchMedia").mockImplementation(
-      (query: string) =>
-        ({
-          matches: query === "(max-width: 760px)",
-          media: query,
-          addEventListener: () => {},
-          removeEventListener: () => {},
-        }) as unknown as MediaQueryList,
-    );
-    try {
+    await onPhone(async () => {
       const state = seedState();
       const api = await withPanel(state);
       await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
@@ -269,8 +337,117 @@ describe("a panel opened large in its conversation", () => {
       await settle(4);
       await openMenu(within(card()).getByRole("button", { name: "Mais" }));
       expect(within(screen().getByRole("menu")).queryByRole("menuitem", { name: "Abrir em janela" })).toBeNull();
-    } finally {
-      media.mockRestore();
-    }
+    });
+  });
+});
+
+describe("a document opened large in its conversation", () => {
+  test("its card opens it over the messages, live and editable; Abrir no Drive on top goes to its page", async () => {
+    const state = seedState();
+    const { api, file } = await withDocument(state);
+    const { router } = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    const list = document.querySelector(".channel__messages") as HTMLElement;
+    await openDocument();
+    const big = expanded() as HTMLElement;
+    expect(big.getAttribute("data-kind")).toBe("document");
+    expect(big.parentElement?.classList.contains("channel__stage")).toBe(true);
+    expect(big.contains(document.querySelector(".channel__composer"))).toBe(false);
+    expect(list.hasAttribute("inert")).toBe(true);
+    expect(within(big).getByText("Campanha de verão", { selector: ".chat-expanded__title" })).toBeTruthy();
+    // Live: what is typed lands in the file.
+    const view = docView() ?? null;
+    expect(view?.editable).toBe(true);
+    act(() => {
+      view?.dispatch(view.state.tr.insertText("Novo: ", 10));
+    });
+    await settle(2);
+    expect(docView()?.state.doc.textContent).toContain("Novo: Pessoas");
+    // "Abrir no Drive" on its bar: the file's own page.
+    const bar = big.querySelector(".chat-expanded__bar") as HTMLElement;
+    await click(within(bar).getByRole("button", { name: "Abrir no Drive" }));
+    await settle(8);
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/drive/${file.id}`);
+    expect(expanded()).toBeNull();
+  });
+
+  test("its card's … opens its page too", async () => {
+    const state = seedState();
+    const { api, file } = await withDocument(state);
+    const { router } = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    await openMenu(screen().getByRole("button", { name: "Mais ações: Campanha de verão" }));
+    await click(within(screen().getByRole("menu")).getByRole("menuitem", { name: "Abrir no Drive" }));
+    await settle(8);
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/drive/${file.id}`);
+  });
+
+  test("Citar in it goes to this conversation's composer, named for the file with its link; it stays open after sending", async () => {
+    const state = seedState();
+    const { api, file } = await withDocument(state);
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    await openDocument();
+    await quoteInDocument(10, 17);
+    expect(chips()).toEqual(["Citação de Campanha de verão: Pessoas"]);
+    // Never "Sobre o trecho" over the composer: that is the file's own conversation's.
+    expect(document.querySelector(".lf-quote")).toBeNull();
+    await click(screen().getByRole("button", { name: "Enviar" }));
+    await settle(8);
+    const sent = state.calls.filter((c) => c.method === "chat.post").at(-1)?.args[2] as
+      | { body: string; liveRef?: unknown }
+      | undefined;
+    expect(sent?.body).toBe(
+      `> Pessoas\n— Campanha de verão · ${window.location.origin}/org/${ORG_ID}/drive?artifact=${file.id}`,
+    );
+    expect(sent?.liveRef).toBeUndefined();
+    expect(expanded()).toBeTruthy();
+  });
+
+  test("Esc while writing in it stays the file's: it leaves the text; the next Esc closes it", async () => {
+    const state = seedState();
+    const { api } = await withDocument(state);
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    await openDocument();
+    const view = docView();
+    act(() => view?.focus());
+    await act(async () => fireEvent.keyDown(view?.dom as HTMLElement, { key: "Escape" }));
+    await settle(2);
+    expect(expanded()).toBeTruthy();
+    expect(document.activeElement).toBe(expanded());
+    await act(async () => fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" }));
+    await settle(2);
+    expect(expanded()).toBeNull();
+  });
+
+  test("in a thread's panel: it opens there and Citar goes to the thread's composer", async () => {
+    const state = seedState();
+    const { api } = await withDocument(state, { threadId: "m-1", messageId: "t-9" });
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}?thread=m-1`, { api });
+    await settle(12);
+    const thread = screen().getByRole("complementary", { name: "Thread" });
+    await openDocument(thread);
+    expect(expanded(thread)?.closest(".thread-panel__chat")).toBeTruthy();
+    expect(document.querySelectorAll(".chat-expanded")).toHaveLength(1);
+    await quoteInDocument(10, 17);
+    expect(chips(thread)).toEqual(["Citação de Campanha de verão: Pessoas"]);
+    expect(chips()).toHaveLength(1);
+    await click(within(thread).getByRole("button", { name: "Enviar" }));
+    await settle(8);
+    expect(posted(state).at(-1)?.threadId).toBe("m-1");
+  });
+
+  test("on a phone nothing changes: its card opens its page", async () => {
+    await onPhone(async () => {
+      const state = seedState();
+      const { api, file } = await withDocument(state);
+      const { router } = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+      await settle(12);
+      await click(screen().getByRole("button", { name: "Abrir Campanha de verão" }));
+      await settle(8);
+      expect(expanded()).toBeNull();
+      expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/drive/${file.id}`);
+    });
   });
 });

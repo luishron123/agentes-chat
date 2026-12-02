@@ -11095,6 +11095,14 @@ export const ptBR = {
     },
     waitingCloud: "As missões começam quando o {{computer}} ficar pronto.",
   },
+  textQuotes: {
+    quote: "Citar",
+    toolbar: "Citar este trecho",
+    chip: "Trecho citado: {{text}}",
+    chipOf: "Citação de {{name}}: {{text}}",
+    remove: "Remover citação",
+    full: "Dá para citar até {{max}} trechos numa mensagem.",
+  },
   threads: {
     title: "Threads",
     subtitle: "Assuntos que saíram dos canais e das DMs.",

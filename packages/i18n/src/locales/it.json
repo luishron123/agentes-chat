@@ -10891,6 +10891,14 @@
     },
     "waitingCloud": "Le missioni partono quando {{computer}} è pronto."
   },
+  "textQuotes": {
+    "quote": "Cita",
+    "toolbar": "Cita questo passaggio",
+    "chip": "Passaggio citato: {{text}}",
+    "chipOf": "Citazione di {{name}}: {{text}}",
+    "remove": "Rimuovi citazione",
+    "full": "Puoi citare fino a {{max}} passaggi in un messaggio."
+  },
   "threads": {
     "title": "Thread",
     "subtitle": "Argomenti usciti da canali e messaggi diretti.",

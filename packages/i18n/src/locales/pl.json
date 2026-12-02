@@ -11235,6 +11235,14 @@
     },
     "waitingCloud": "Misje ruszą, gdy {{computer}} będzie gotowy."
   },
+  "textQuotes": {
+    "quote": "Cytuj",
+    "toolbar": "Zacytuj ten fragment",
+    "chip": "Cytowany fragment: {{text}}",
+    "chipOf": "Cytat od {{name}}: {{text}}",
+    "remove": "Usuń cytat",
+    "full": "W jednej wiadomości możesz zacytować maksymalnie {{max}} fragmentów."
+  },
   "threads": {
     "title": "Wątki",
     "subtitle": "Tematy, które wyszły z kanałów i wiadomości bezpośrednich.",

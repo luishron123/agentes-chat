@@ -10420,6 +10420,14 @@
     },
     "waitingCloud": "Misyonlar {{computer}} hazır olunca başlar."
   },
+  "textQuotes": {
+    "quote": "Alıntıla",
+    "toolbar": "Bu bölümü alıntıla",
+    "chip": "Alıntılanan bölüm: {{text}}",
+    "chipOf": "{{name}} alıntısı: {{text}}",
+    "remove": "Alıntıyı kaldır",
+    "full": "Bir mesajda en fazla {{max}} bölüm alıntılayabilirsin."
+  },
   "threads": {
     "title": "İleti dizileri",
     "subtitle": "Kanallardan ve doğrudan mesajlardan ayrılan konular.",

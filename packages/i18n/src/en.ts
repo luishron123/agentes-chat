@@ -11153,6 +11153,15 @@ export const en = {
     },
     waitingCloud: "Missions start once {{computer}} is ready.",
   },
+  // "Citar" on a passage selected in a message (web): a chip in the composer, sent ahead of the text as a quote.
+  textQuotes: {
+    quote: "Quote",
+    toolbar: "Quote this passage",
+    chip: "Quoted passage: {{text}}",
+    chipOf: "Quoted from {{name}}: {{text}}",
+    remove: "Remove quote",
+    full: "You can quote up to {{max}} passages in one message.",
+  },
   threads: {
     title: "Threads",
     subtitle: "Subjects that left channels and DMs.",

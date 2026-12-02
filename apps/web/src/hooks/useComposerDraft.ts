@@ -2,6 +2,7 @@ import { type ComposerDraft, readDraftBook, withDraft } from "@agenteschat/clien
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AuthClient } from "@/auth/client";
 import { STORAGE_KEYS, storage } from "@/lib/storage";
+import { forgetQuoteDrafts } from "./useQuoteDraft";
 
 /** How long typing settles before the text is written down (the last change is also written when leaving). */
 const SAVE_DELAY_MS = 400;
@@ -31,12 +32,13 @@ export function forgetComposerDrafts() {
   }
 }
 
-/** Signing out forgets every unsent text in this browser too (it may be someone else's next). */
+/** Signing out forgets every unsent text (and quoted passage) in this browser too (it may be someone else's next). */
 export function withComposerDraftsSignOut(auth: AuthClient): AuthClient {
   return {
     ...auth,
     signOut: async () => {
       forgetComposerDrafts();
+      forgetQuoteDrafts();
       await auth.signOut();
     },
   };

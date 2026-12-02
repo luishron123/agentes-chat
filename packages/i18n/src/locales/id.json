@@ -10116,6 +10116,14 @@
     },
     "waitingCloud": "Misi dimulai setelah {{computer}} siap."
   },
+  "textQuotes": {
+    "quote": "Kutip",
+    "toolbar": "Kutip bagian ini",
+    "chip": "Bagian yang dikutip: {{text}}",
+    "chipOf": "Kutipan dari {{name}}: {{text}}",
+    "remove": "Hapus kutipan",
+    "full": "Kamu bisa mengutip hingga {{max}} bagian dalam satu pesan."
+  },
   "threads": {
     "title": "Utas",
     "subtitle": "Topik yang keluar dari kanal dan DM.",

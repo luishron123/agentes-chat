@@ -68,12 +68,13 @@ export function inlineQuoteToken(value: string, quotes: ComposerQuotes, room = D
 
 /** Chip parts besides its words (icon, gaps, padding, ×), in px. */
 const CHIP_CHROME = 54;
-const CHIP_MAX = 300;
+/** Narrow enough for the narrowest box it may end up in (a side panel, a window made smaller after it was put). */
+const CHIP_MAX = 200;
 const CHIP_MIN = 72;
 
 /**
- * How many em spaces a chip for `preview` takes in `field`: its words' width plus the icon and ×, at most ~300px or
- * 45% of the line, so the mark always fits on one line. A guess without a laid out field (tests, a hidden box).
+ * How many em spaces a chip for `preview` takes in `field`: its words' width plus the icon and ×, at most ~200px or
+ * 45% of the line, so the mark fits on one line, also once the box gets narrower. A guess without a laid out field (tests, a hidden box).
  */
 export function inlineQuoteRoom(field: HTMLTextAreaElement | null | undefined, preview: string): number {
   if (!field?.clientWidth || typeof document === "undefined") return DEFAULT_ROOM;

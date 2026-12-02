@@ -68,6 +68,16 @@ function agent(req: ModelRequest) {
       ],
     };
   }
+  if (text.includes("em texto")) {
+    return { chunks: [], toolUses: [{ name: "show_block", input: { title: "Preço", spec: JSON.stringify(SPEC) } }] };
+  }
+  if (text.includes("lixo")) {
+    return { chunks: [], toolUses: [{ name: "show_block", input: { title: "Preço", spec: "test" } }] };
+  }
+  if (text.includes("comprido")) {
+    const long = { ...SPEC, send: { label: "Usar este preço em todas as lojas a partir de amanhã", text: "Ok." } };
+    return { chunks: [], toolUses: [{ name: "show_block", input: { title: "Preço", spec: long } }] };
+  }
   if (text.includes("monta")) {
     return {
       chunks: [],
@@ -115,6 +125,10 @@ describe("the prompt", () => {
     expect(BLOCK_MANUAL).toContain("you write no HTML, CSS or colors");
     expect(BLOCK_MANUAL).toContain("runs only when a person presses it");
     expect(BLOCK_MANUAL.length).toBeLessThan(6500);
+    // The limits come first, so a block is written to fit them.
+    expect(BLOCK_MANUAL.split("\n")[0]).toBe(
+      "Limits: 120 parts, nested 5 deep, 40 compute values, 6 buttons and 12 options each, button labels 40 characters, labels 120, texts 1500, data 60 KB. Keep it compact: one block per decision; a long review goes as a table or several blocks.",
+    );
   });
 
   test("show_block is short and says to show one unprompted; the manual comes with a call without html", async () => {
@@ -219,6 +233,42 @@ describe("live blocks", () => {
     await drainOutbox(f.db, f.handlers);
     expect(await f.db.select().from(schema.artifacts)).toEqual([]);
     expect(toolResult).toContain('parts[0].value: there is no value \\"lucro\\"');
+  });
+
+  test("a spec sent as text holding the JSON is shown, kept as the object", async () => {
+    f = await setup({ blockTools: true, reply: agent });
+    const row = await ask("@dev manda em texto");
+    const shown = await getArtifact(f.artifactDeps, person(f.owner.id), f.org.id, row.id);
+    expect(shown.content).toEqual({ kind: "block", spec: SPEC });
+  });
+
+  test("text that is no JSON object comes back with the shape to send, and nothing is shown", async () => {
+    f = await setup({ blockTools: true, reply: agent });
+    await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+      body: "@dev manda lixo",
+    });
+    await drainOutbox(f.db, f.handlers);
+    expect(await f.db.select().from(schema.artifacts)).toEqual([]);
+    expect(toolResult).toContain("spec must be the JSON object itself, not text");
+  });
+
+  test("a label over its limit is shortened and shown, and the agent hears which", async () => {
+    f = await setup({ blockTools: true, reply: agent });
+    const row = await ask("@dev monta um comprido");
+    const shown = await getArtifact(f.artifactDeps, person(f.owner.id), f.org.id, row.id);
+    const spec = (shown.content as { spec: BlockSpec }).spec;
+    expect(spec.send?.label).toBe("Usar este preço em todas as lojas a par…");
+    expect(toolResult).toContain("shortened with");
+    expect(toolResult).toContain("send.label (52 characters, the limit is 40)");
+  });
+
+  test("the input schema takes the spec as an object or as text", async () => {
+    f = await setup();
+    const tools = await createBlockToolSource(f.artifactDeps).tools({} as ToolContext);
+    const show = tools.find((t) => t.name === "show_block");
+    if (!show) throw new Error("no show_block");
+    const spec = (show.inputSchema.properties as Record<string, { type: unknown }>).spec;
+    expect(spec?.type).toEqual(["object", "string"]);
   });
 
   test("a spec is checked like any content: its parts, its formulas on its own data, and both kinds at once", () => {

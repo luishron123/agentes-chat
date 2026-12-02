@@ -10110,6 +10110,14 @@
     },
     "waitingCloud": "{{computer}}이(가) 준비되면 미션이 시작돼요."
   },
+  "textQuotes": {
+    "quote": "인용",
+    "toolbar": "이 부분 인용",
+    "chip": "인용한 부분: {{text}}",
+    "chipOf": "{{name}} 님의 인용: {{text}}",
+    "remove": "인용 삭제",
+    "full": "한 메시지에 최대 {{max}}개까지 인용할 수 있어요."
+  },
   "threads": {
     "title": "스레드",
     "subtitle": "채널과 DM에서 갈라져 나온 주제예요.",

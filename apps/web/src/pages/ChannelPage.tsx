@@ -166,6 +166,7 @@ import { isTalkerReply, noticeOf, routineReportText, talkerWaited } from "@agent
 import { brainUnavailableOf, isOfflineNotice } from "@agenteschat/client/lib/outages";
 import { can, leavesChannel, makesAgents, managesChannel, setsAutoReply } from "@agenteschat/client/lib/permissions";
 import { modelStandInText } from "@agenteschat/client/lib/plan-usage";
+import { composeWithQuotes, MAX_QUOTES, withQuote } from "@agenteschat/client/lib/quotes";
 import { reachHandoffs } from "@agenteschat/client/lib/reach";
 import { localMeta, replyOf } from "@agenteschat/client/lib/reply";
 import { isRightHand } from "@agenteschat/client/lib/right-hand";
@@ -266,6 +267,7 @@ import { ClippedBody } from "@/chat/ClippedBody";
 import { LongDraftNotice } from "@/chat/LongDraftNotice";
 import { useConversationLook, useConversationWallpaper } from "@/chat/look";
 import { MessageBody } from "@/chat/MessageBody";
+import { QUOTABLE, QuoteChips, QuoteSelectionBar } from "@/chat/QuoteSelection";
 import { readingLanding } from "@/chat/reading";
 import {
   blockRowByRun,
@@ -356,7 +358,13 @@ import { AwayPill, WaitingCard } from "@/components/MachineOutages";
 import { useMediaTabs } from "@/components/MediaPicker";
 import { MemberPickerRows, memberOf, type PickKey, useMemberRows } from "@/components/MemberPicker";
 import { MessageFeedback } from "@/components/MessageFeedback";
-import { MessageMoreMenu, PersonMessageActions, ReplyButton, useMessageMenu } from "@/components/MessageMore";
+import {
+  MessageMoreMenu,
+  messageLink,
+  PersonMessageActions,
+  ReplyButton,
+  useMessageMenu,
+} from "@/components/MessageMore";
 import { MessageReceipts, SeenMark } from "@/components/MessageReceipts";
 import { MembersColumn, MembersSheet } from "@/components/members/MembersColumn";
 import { MissionPanelProvider } from "@/components/missions/MissionBits";
@@ -441,6 +449,7 @@ import { useDmSidebar, useMembersColumn } from "@/hooks/useMembersColumn";
 import { useMentionSearch } from "@/hooks/useMentionSearch";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useAgentLines } from "@/hooks/usePresence";
+import { useQuoteDraft } from "@/hooks/useQuoteDraft";
 import { useRightHandLook } from "@/hooks/useRightHandLook";
 import { useHeaderSearch } from "@/hooks/useWorkspaceSearch";
 import { TYPED_VALUES } from "@/i18n";
@@ -463,6 +472,7 @@ import {
   useThreadPanel,
 } from "@/lib/open-param";
 import { reportPainted } from "@/lib/perf";
+import { publicOrigin } from "@/lib/public-origin";
 import { useToast } from "@/lib/toast";
 import { useValueStore, type ValueStore } from "@/lib/value-store";
 import {
@@ -1001,6 +1011,9 @@ function ChannelView({
     draftKey ? peekDraft(draftKey) : undefined,
   );
   const setDraft = draft.set;
+  // Passages taken with "Citar" from this conversation's messages, as chips in its composer: they wait here while I
+  // look at another conversation (this tab only), and go ahead of the text when it is sent.
+  const [quotes, setQuotes] = useQuoteDraft(me.user.id, draftKeyOf(channel.id, thread?.id));
   // A first task handed with a blank at its end ("…para este cliente:"): a hint to finish it, gone at the first key.
   const [handed] = useState(() => (draftKey ? peekDraft(draftKey) : undefined));
   // Stopping is immediate, nothing asked (what it did stays, "Continuar" picks it up): the composer's
@@ -2078,8 +2091,8 @@ function ChannelView({
     chrome?.panel ? null : channel.id,
     dmWithAgent ? colorOf(dmWithAgent) : undefined,
   );
-  // The composer's one pill: the mission this message answers, which can be called off.
-  const composerPills = missionReply ? (
+  // The composer's pills: the mission this message answers, which can be called off, then the passages quoted.
+  const missionPill = missionReply ? (
     <span className="ac-composer__pill composer-reply">
       <Icon name="message" size={14} />
       <span className="ac-composer__pill-text">{t("missions.reply.pill", { label: missionReply.label })}</span>
@@ -2092,7 +2105,20 @@ function ChannelView({
         <Icon name="close" size={14} />
       </button>
     </span>
-  ) : undefined;
+  ) : null;
+  const composerPills =
+    missionPill || quotes.length > 0 ? (
+      <>
+        {missionPill}
+        <QuoteChips
+          quotes={quotes}
+          onRemove={(key) => {
+            setQuotes((now) => now.filter((q) => q.key !== key));
+            composer.current?.focus();
+          }}
+        />
+      </>
+    ) : undefined;
   // "/" commands, for the DM agent or the channel's suggested agent.
   const commandAgent = dmAgent ?? suggestedAgent;
   const navigateTo = useNavigate();
@@ -2418,35 +2444,64 @@ function ChannelView({
   };
   const attached = files.flatMap((f) => (f.status === "done" && f.ref ? [f.ref] : []));
   const uploading = files.some((f) => f.status === "uploading");
+  // "Citar" on a passage selected in a message here: a chip in this composer (named for its author, linking it), then
+  // the box takes the keyboard, its caret at the end, to write about it.
+  const takeQuote = ({ messageId, text }: { messageId: string; text: string }) => {
+    const m = messages.data?.find((x) => x.id === messageId) ?? channelMessages.data?.find((x) => x.id === messageId);
+    if (!m) return;
+    if (quotes.length >= MAX_QUOTES) {
+      toast.show(t("textQuotes.full", { max: MAX_QUOTES }), "error");
+      return;
+    }
+    const quote = {
+      key: `${messageId}:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 8)}`,
+      text,
+      authorName: dir.authorName(m.author, m.meta),
+      link: messageLink(publicOrigin(), org.id, m),
+    };
+    setQuotes((now) => withQuote(now, quote));
+    const box = composer.current;
+    if (box) {
+      box.focus();
+      box.setSelectionRange(box.value.length, box.value.length);
+    }
+  };
 
   // A key pasted in the message: nothing goes out until the person chooses (`KeyGuardDialog`).
   const [keyAsk, setKeyAsk] = useState<{ text: string; found: FoundKey; interrupt?: boolean } | null>(null);
-  const onSend = (text: string, opts?: { interrupt?: boolean; keyChecked?: boolean }) => {
-    if (uploading || (!text && attached.length === 0)) return;
-    const found = opts?.keyChecked ? null : looksLikeApiKey(text);
+  const onSend = (typed: string, opts?: { interrupt?: boolean; keyChecked?: boolean }) => {
+    if (uploading || (!typed && attached.length === 0 && quotes.length === 0)) return;
+    // Only what I typed is checked for a key: a quoted passage is a message already in the conversation.
+    const found = opts?.keyChecked ? null : looksLikeApiKey(typed);
     if (found) {
-      setKeyAsk({ text, found, interrupt: opts?.interrupt });
+      setKeyAsk({ text: typed, found, interrupt: opts?.interrupt });
       return;
     }
-    if (attached.length === 0 && parseMissionCommand(text)) {
-      void runCommand(text);
+    if (attached.length === 0 && quotes.length === 0 && parseMissionCommand(typed)) {
+      void runCommand(typed);
       return;
     }
+    // The quoted passages first ("> …", then who wrote it and the link), then what I typed (`composeWithQuotes`).
+    const sentQuotes = quotes;
+    const text = composeWithQuotes(sentQuotes, typed);
     if (missionReply && text) {
       const target = missionReply;
       setDraft("");
+      setQuotes([]);
       setMissionReply(null);
       api.missions
         .message(org.id, target.missionId, text)
         .then((out) => toast.show(out.delivered ? t("missions.reply.sent") : t("missions.reply.queued")))
         .catch((error) => {
-          setDraft(text);
+          setDraft(typed);
+          setQuotes(sentQuotes);
           toast.show(errorText(t, error), "error");
         });
       return;
     }
     toBottom(true);
     setDraft("");
+    setQuotes([]);
     const meta = localMeta(quote, quote ? dir.authorName(quote.author, quote.meta) : "", attached);
     setQuote(null);
     withAbout((liveRef) => {
@@ -2519,9 +2574,12 @@ function ChannelView({
           onTake: ({ blob, durationMs, peaks }) => {
             const typed = draft.get().trim();
             const found = looksLikeApiKey(typed);
+            // The quoted passages go with the recording, ahead of its text, like a typed message.
+            const sentQuotes = quotes;
             const text = found ? "" : typed;
             toBottom(true);
             setQuote(null);
+            setQuotes([]);
             if (found) setKeyAsk({ text: typed, found });
             else if (text) setDraft("");
             const sentFiles = files.filter((f) => f.status === "done" && f.ref);
@@ -2538,7 +2596,7 @@ function ChannelView({
                 threadId: thread ? thread.id : null,
                 replyTo: quote?.id ?? null,
                 language: i18n.language.split("-")[0] ?? null,
-                text,
+                text: composeWithQuotes(sentQuotes, text),
                 meta,
                 liveRef: liveRef ? { artifactId: liveRef.artifactId, selection: liveRef.selection } : null,
                 openThread,
@@ -2881,6 +2939,8 @@ function ChannelView({
                 className={cx("shell__main shell__main--chat", chrome?.panel && "thread-panel__chat")}
                 data-continues={continues || undefined}
               >
+                {/* "Citar" over text selected in a message here (a thread's panel has its own). */}
+                <QuoteSelectionBar root={root} enabled={canAttach} onQuote={takeQuote} />
                 {/* A page's own header (a DM's) gets the agent's tasks for its pill (`AgentTasksPill`). */}
                 {chrome?.header ? (
                   <AgentTasksContext.Provider value={tasksControl}>
@@ -3328,7 +3388,7 @@ function ChannelView({
                                     : undefined
                                 }
                                 onFiles={canAttach ? addFiles : undefined}
-                                canSendEmpty={attached.length > 0}
+                                canSendEmpty={attached.length > 0 || quotes.length > 0}
                                 format={formatLabels}
                                 emoji={mediaTabs ? { ...emojiLabels, button: mediaTabs.button } : emojiLabels}
                                 pickerTabs={mediaTabs?.tabs}
@@ -5244,7 +5304,8 @@ export const TimelineMessage = memo(function TimelineMessage({
                 <ClippedBody id={m.id} addressed={answer || mentionsMe} lead={talk?.lead}>
                   {(clip, lead) => (
                     <MessageBody
-                      className={clip}
+                      // A sent message's words take "Citar" (`QuoteSelectionBar`); one on its way or read only doesn't.
+                      className={cx(clip, !m.local && !readOnly && QUOTABLE)}
                       body={lead ?? body}
                       resolveMention={dir.mentionName}
                       mentionTone={dir.mentionTone}

@@ -25562,6 +25562,24 @@
   "missions.waitingCloud": {
     "value": "Missions start once {{computer}} is ready."
   },
+  "textQuotes.quote": {
+    "value": "Quote"
+  },
+  "textQuotes.toolbar": {
+    "value": "Quote this passage"
+  },
+  "textQuotes.chip": {
+    "value": "Quoted passage: {{text}}"
+  },
+  "textQuotes.chipOf": {
+    "value": "Quoted from {{name}}: {{text}}"
+  },
+  "textQuotes.remove": {
+    "value": "Remove quote"
+  },
+  "textQuotes.full": {
+    "value": "You can quote up to {{max}} passages in one message."
+  },
   "threads.title": {
     "value": "Threads"
   },

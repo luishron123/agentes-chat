@@ -10116,6 +10116,14 @@
     },
     "waitingCloud": "{{computer}}の準備ができしだい、ミッションが始まります。"
   },
+  "textQuotes": {
+    "quote": "引用",
+    "toolbar": "この部分を引用",
+    "chip": "引用した部分: {{text}}",
+    "chipOf": "{{name}}さんの引用: {{text}}",
+    "remove": "引用を削除",
+    "full": "1つのメッセージで引用できるのは{{max}}件までです。"
+  },
   "threads": {
     "title": "スレッド",
     "subtitle": "チャンネルやDMから分かれた話題。",

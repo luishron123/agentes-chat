@@ -22,7 +22,7 @@ const ExpandedFile = lazy(() => import("./ExpandedFile"));
  * conversation's header and composer free around it, the list kept under it as it was. Esc closes it too, after
  * "Citar"'s bar and before a thread's panel it is in. An interactive panel (its bar: the title, "…" to open it in a
  * window, see its versions or download it, and ×): its words quote into this conversation's composer, as from its
- * message (`data-message-id`). A live file (a document): edited live there, its bar "Abrir no Drive" and ×; its own
+ * message (`data-message-id`). A live file (a document, a spreadsheet): edited live there, its bar "Abrir no Drive" and ×; its own
  * "Citar" goes to this conversation's composer through `onQuoteFile`, and Esc while writing in it stays the file's.
  */
 export function ExpandedInChat({

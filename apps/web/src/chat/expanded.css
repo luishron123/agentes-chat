@@ -47,10 +47,14 @@
 .chat-expanded:focus {
   outline: none;
 }
-/* A live file (a document): its editor fills the room under the bar, scrolling inside itself as on its page. */
+/* A live file (a document, a spreadsheet): its editor fills the room under the bar, scrolling inside itself as on its
+   page. Narrower than the page (a thread's panel), a sheet's grid and toolbar scroll sideways inside it, never the
+   panel. */
 .chat-expanded__file {
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }

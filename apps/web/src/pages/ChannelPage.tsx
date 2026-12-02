@@ -277,7 +277,7 @@ import { ClippedBody } from "@/chat/ClippedBody";
 import { LongDraftNotice } from "@/chat/LongDraftNotice";
 import { useConversationLook, useConversationWallpaper } from "@/chat/look";
 import { MessageBody } from "@/chat/MessageBody";
-import { QUOTABLE, QuoteSelectionBar } from "@/chat/QuoteSelection";
+import { QUOTABLE, QuotableHere, QuoteSelectionBar } from "@/chat/QuoteSelection";
 import { readingLanding } from "@/chat/reading";
 import {
   blockRowByRun,
@@ -2524,16 +2524,23 @@ function ChannelView({
   };
   const attached = files.flatMap((f) => (f.status === "done" && f.ref ? [f.ref] : []));
   const uploading = files.some((f) => f.status === "uploading");
-  // "Citar" on a passage selected in a message here: a chip in this composer's text where the caret is, named for its
-  // author and linking the message.
-  const takeQuote = ({ messageId, text }: { messageId: string; text: string }) => {
+  // "Citar" on a passage selected in a message here (or in a panel it carries, `source`): a chip in this composer's
+  // text where the caret is, named for its author (and the panel) and linking the message.
+  const takeQuote = ({ messageId, text, source }: { messageId: string; text: string; source?: string }) => {
     // Any message drawn here: the latest page, the channel's, or one far back (older pages, or opened by its link).
     const m =
       messages.data?.find((x) => x.id === messageId) ??
       channelMessages.data?.find((x) => x.id === messageId) ??
       older.find((x) => x.id === messageId);
     if (!m) return;
-    placeQuotes([{ text, authorName: dir.authorName(m.author, m.meta), link: messageLink(publicOrigin(), org.id, m) }]);
+    const author = dir.authorName(m.author, m.meta);
+    placeQuotes([
+      {
+        text,
+        authorName: source?.trim() ? `${author} · ${source.trim()}` : author,
+        link: messageLink(publicOrigin(), org.id, m),
+      },
+    ]);
   };
 
   // A key pasted in the message: nothing goes out until the person chooses (`KeyGuardDialog`).
@@ -5490,7 +5497,12 @@ export const TimelineMessage = memo(function TimelineMessage({
             {issueWork && (
               <IssueWorkCard work={issueWork} authorId={m.author.type === "person" ? (m.author.id ?? null) : null} />
             )}
-            {artifacts.length > 0 && <MessageFileCards refs={artifacts} />}
+            {artifacts.length > 0 && (
+              // An interactive panel of a sent message gives its words to "Citar", as the message's do.
+              <QuotableHere.Provider value={!m.local && !readOnly}>
+                <MessageFileCards refs={artifacts} />
+              </QuotableHere.Provider>
+            )}
             {/* Its tools after its words and what it changed: the same place live, kept and saved. */}
             {keptSteps?.length && seenLive ? (
               <LiveTools work={keptSteps} agentName={name} color={colorOf(agent)} done stopped={stopped.canceled} />

@@ -14265,6 +14265,9 @@ export const en = {
     openWindow: "Open in a window",
     /** The × of a panel open large in its conversation: back to its messages. */
     closeBig: "Close",
+    /** On the bar of an agent's page open large in its conversation: a click on a block of the page quotes it. */
+    pickBlock: "Select block",
+    pickBlockHint: "Click a block on the page to quote it. Esc to stop.",
     downloadAs: "Download as {{format}}",
     /** A document open large in its conversation, and the "…" of its card there: its own page, in the Drive. */
     openInDrive: "Open in Drive",

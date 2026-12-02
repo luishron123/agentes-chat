@@ -1,7 +1,7 @@
 import { type Artifact, useArtifact } from "@agenteschat/client";
 import { Button, Menu, MenuItem, Spinner } from "@agenteschat/ui";
 import { useNavigate } from "@tanstack/react-router";
-import { type KeyboardEvent, lazy, type ReactNode, Suspense, useRef, useState } from "react";
+import { type KeyboardEvent, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FrameQuoteBar, QUOTABLE, QUOTE_SOURCE, QuotableHere } from "@/chat/QuoteSelection";
 import { useArtifactDownload } from "@/components/artifacts/ArtifactActions";
@@ -11,7 +11,7 @@ import { LiveBlock } from "@/components/blocks/LiveBlock";
 import { SpecBlock } from "@/components/blocks/SpecBlock";
 import { openLivePage } from "@/components/live/open";
 import { useOrg } from "@/components/org-context";
-import { useEscClose } from "@/hooks/useEscClose";
+import { layerOpen, useEscClose } from "@/hooks/useEscClose";
 import type { ExpandableFileKind, ExpandedItem } from "./expand";
 import "./expanded.css";
 
@@ -188,9 +188,11 @@ function ExpandedBlock({ item, onClose }: { item: Extract<ExpandedItem, { kind: 
 }
 
 /**
- * An agent's page, large: its bar the title, "…" (open it in a window, see its versions, download it) and ×; the
- * page fills the room under it, isolated as everywhere (`HtmlFrame`). Words selected in it get "Citar", to this
- * conversation's composer through `onQuote`, as a live file's do; Esc in it closes it as anywhere here.
+ * An agent's page, large: its bar the title, "Selecionar bloco", "…" (open it in a window, see its versions, download
+ * it) and ×; the page fills the room under it, isolated as everywhere (`HtmlFrame`). Words selected in it get "Citar",
+ * to this conversation's composer through `onQuote`, as a live file's do; with "Selecionar bloco" on, a click on one of
+ * its blocks quotes that block the same way, one after another, and the page's own links and buttons do nothing. Esc
+ * goes to "Citar"'s bar, then turns "Selecionar bloco" off, then closes the page (then the thread it is in).
  */
 function ExpandedPage({
   item,
@@ -207,7 +209,20 @@ function ExpandedPage({
   const downloads = useArtifactDownload();
   const a = useArtifact(org.id, item.id, item.version).data;
   const [selection, setSelection] = useState<FrameSelection | null>(null);
-  useEscClose(onClose);
+  const [picking, setPicking] = useState(false);
+  const stopPicking = () => setPicking(false);
+  useEscClose(picking ? stopPicking : onClose);
+  // On, Esc turns it off wherever the focus is: in the composer too, where a picked block's chip has just gone.
+  useEffect(() => {
+    if (!picking) return;
+    const onEsc = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || layerOpen()) return;
+      e.preventDefault();
+      setPicking(false);
+    };
+    window.addEventListener("keydown", onEsc, true);
+    return () => window.removeEventListener("keydown", onEsc, true);
+  }, [picking]);
   const page = a?.content.kind === "html" ? a.content.html : null;
   const title = a?.title || t("live.conversation.untitled");
   const formats = a ? downloads.formats(a.kind) : [];
@@ -221,6 +236,21 @@ function ExpandedPage({
       messageId={item.messageId}
       acts={
         <>
+          {a && page !== null && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon="pointerTool"
+              aria-pressed={picking}
+              title={t("blocks.pickBlockHint")}
+              onClick={() => {
+                if (!picking) dismiss();
+                setPicking(!picking);
+              }}
+            >
+              {t("blocks.pickBlock")}
+            </Button>
+          )}
           {a && (
             <Menu
               align="end"
@@ -262,7 +292,11 @@ function ExpandedPage({
             html={page}
             title={t("artifacts.htmlFrame", { title })}
             className="chat-expanded__page-frame"
-            onSelection={setSelection}
+            // Picking, the page selects nothing: no "Citar" bar over it.
+            onSelection={(s) => setSelection(picking ? null : s)}
+            pick={picking}
+            onBlock={(text) => onQuote(a, text)}
+            onPickOff={stopPicking}
           />
         ) : (
           <Loading label={t("live.shell.loading")} />

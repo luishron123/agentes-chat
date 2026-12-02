@@ -13569,6 +13569,8 @@
     "openBig": "Groß öffnen",
     "openWindow": "In einem Fenster öffnen",
     "closeBig": "Schließen",
+    "pickBlock": "Block auswählen",
+    "pickBlockHint": "Klick auf einen Block der Seite, um ihn zu zitieren. Esc beendet.",
     "downloadAs": "Als {{format}} herunterladen",
     "openInDrive": "In Drive öffnen",
     "keep": "In Drive behalten",

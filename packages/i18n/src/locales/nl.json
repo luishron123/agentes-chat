@@ -13638,6 +13638,8 @@
     "openBig": "Groot openen",
     "openWindow": "Openen in een venster",
     "closeBig": "Sluiten",
+    "pickBlock": "Blok selecteren",
+    "pickBlockHint": "Klik op een blok van de pagina om het te citeren. Esc om te stoppen.",
     "downloadAs": "Downloaden als {{format}}",
     "openInDrive": "Openen in Drive",
     "keep": "Bewaren in Drive",

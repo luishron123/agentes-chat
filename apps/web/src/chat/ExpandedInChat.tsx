@@ -205,9 +205,11 @@ function ExpandedFileShell({
   useEscClose(onClose);
   const title = a?.title || t("live.conversation.untitled");
   // Esc while working in the file (writing, a cell, its toolbar) is the file's: its own keys run first (a cell's typing
-  // undone, a title's edit put back), then it only leaves the file's keyboard; the next Esc closes the file.
+  // undone, a title's edit put back), then it only leaves the file's keyboard; the next Esc closes the file. A document's
+  // text is the one exception to "taken already": its editor (ProseMirror) prevents every Esc's default, using none.
   const leaveWriting = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "Escape" || e.defaultPrevented || !(e.target instanceof HTMLElement)) return;
+    if (e.key !== "Escape" || !(e.target instanceof HTMLElement)) return;
+    if (e.defaultPrevented && !e.target.classList.contains("ProseMirror")) return;
     e.target.blur();
     section.current?.focus({ preventScroll: true });
   };

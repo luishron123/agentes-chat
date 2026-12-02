@@ -33,8 +33,9 @@ test("a thread floats over the window like a dialog, 8px in, over a scrim; a pho
   for (const edge of ["right", "bottom"]) expect(last(base, ".thread-panel", edge)).toBe("var(--space-2)");
   // Its top is the sheet's, under the desktop app's bar too (`--shell-top`, unset in a browser).
   expect(last(base, ".thread-panel", "top")).toBe("calc(var(--shell-top,0px) + var(--sheet-top))");
-  // As wide as it always was (640px), from the window, rounded and lifted, no hairline of its own.
-  expect(last(base, ".thread-panel", "width")).toBe("min(640px,100vw - 16px)");
+  // As wide as it always was (640px, or the width the person dragged it to), from the window, rounded and lifted, no
+  // hairline of its own.
+  expect(last(base, ".thread-panel", "width")).toBe("min(var(--thread-w,640px), calc(100vw - 16px))");
   expect(last(base, ".thread-panel", "border-radius")).toBe("var(--radius-section)");
   expect(last(base, ".thread-panel", "box-shadow")).toBe("var(--e3), var(--top)");
   expect(last(base, ".thread-panel", "border-left")).toBeUndefined();

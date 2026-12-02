@@ -18,6 +18,7 @@ import {
   updateArtifact,
 } from "./artifacts";
 import { runAuthorityById, UUID } from "./authority";
+import { bringBlockImages } from "./block-images";
 import { type BlockStateView, getBlockState } from "./block-state";
 import { requireChannelAccess } from "./channels";
 import { publishDelivery } from "./delivery";
@@ -26,6 +27,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from ".
 import { publishChannelEvent } from "./events";
 import { cutText } from "./format";
 import type { Judge } from "./judge";
+import type { WebPictureDeps } from "./live/web-pictures";
 import { MAX_MESSAGE_LENGTH, type MessageView, postPersonMessage } from "./messages";
 import type { Notice } from "./notices";
 import { can } from "./organizations";
@@ -65,7 +67,7 @@ export const BLOCK_MANUAL = `Limits: ${BLOCK_LIMITS.parts} parts, nested ${BLOCK
 
 A live block is a small interactive thing inside your reply: something the person uses now (a simulator, a filterable view, options to see side by side, a short form). Reports and documents are files, not blocks; a question with plain choices is ask_choices.
 
-Describe it in spec, as JSON. The app draws it with its own parts, in its look and in both themes: you write no HTML, CSS or colors. There is no network: put the data in the block. Everyone in the conversation sees what is typed in a block, so never ask for passwords, keys or card numbers in one: use request_secret. Every word on it is in the person's language.
+Describe it in spec, as JSON. The app draws it with its own parts, in its look and in both themes: you write no HTML, CSS or colors. There is no network: put the data in the block (a picture comes in as an image part, which the server downloads). Everyone in the conversation sees what is typed in a block, so never ask for passwords, keys or card numbers in one: use request_secret. Every word on it is in the person's language.
 
 spec: {data, state, compute, parts, send}, all but parts optional.
 - data: fixed values the formulas read (prices, lists of records).
@@ -85,6 +87,7 @@ Showing:
 - {"type":"progress","label","value","max","format"}
 - {"type":"chart","chart":"bar|line|pie","label","items":[{"label","value"}],"unit"}, or "data": a formula giving [{label, value}]
 - {"type":"table","columns":[{"label","key","format"}],"rows"}: the records, or a formula giving them
+- {"type":"image","url","alt","caption"} a picture: url is a picture's own address on the web (from image_search, or one a person gave), which the server downloads; or "file": a picture file's id (one posted in the conversation, one you made, one from the Drive). Up to ${BLOCK_LIMITS.images} a block. For a comparison or a delivery, put each picture in a card with its name and numbers, the cards in a row
 Layout: {"type":"row","parts"} side by side; {"type":"card","label","sub","parts"}, and with "name" and "value" a card is a choice (a click sets name to value); {"type":"more","label","parts"} details that open; {"type":"actions","buttons":[{"label","set":{"name":"formula"}} or {"label","draw":{"name","options":[...]}}]}.
 format: brl (1200 is R$ 1.200), mil (12 is R$ 12 mil: the value is in thousands), pct, int. A chart takes unit ("R$", "%", "h").
 
@@ -112,6 +115,13 @@ function shortenedNote(shortened: string[]): string {
   const more = shortened.length > 10 ? `; and ${shortened.length - 10} more` : "";
   const texts = shortened.length === 1 ? "1 text" : `${shortened.length} texts`;
   return ` It is shown with ${texts} shortened with "…" to fit: ${listed}${more}. If the cut lost something that matters, call again with its block_id and shorter texts.`;
+}
+/** The pictures downloaded for a block, told to the agent with the file each is now, to name when it changes the block. */
+function picturesNote(brought: { at: string; file: string; from: string | null }[]): string {
+  const web = brought.filter((b) => b.from);
+  if (web.length === 0) return "";
+  const listed = web.map((b) => `${b.at} (${b.from}) is file ${b.file}`).join("; ");
+  return ` Pictures downloaded: ${listed}; to change the block later, give those as "file" instead of the url.`;
 }
 const failed = (error: unknown): ToolOutput => ({
   content: `Failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -491,7 +501,7 @@ export async function someoneAnswers(ctx: ToolContext) {
  * `show_block` and `start_poll`: no scope, like `react` and `ask_user`, because they only speak in the agent's own
  * conversation and touch nothing outside it (ADR 0109). `tools/run-policy.ts` lists them as `HERE`.
  */
-export function createBlockToolSource(deps: ArtifactDeps): ToolSource {
+export function createBlockToolSource(deps: ArtifactDeps, web?: WebPictureDeps): ToolSource {
   const showBlock: ToolDefinition = {
     name: SHOW_BLOCK_TOOL,
     // The manual comes on first use (a call without html), not in every request (token-trim B2).
@@ -543,6 +553,10 @@ export function createBlockToolSource(deps: ArtifactDeps): ToolSource {
             throw error;
           }
         }
+        // Its pictures, made the workspace's own files first: the apps never reach an address on the web.
+        const pictures = checked
+          ? await bringBlockImages({ artifacts: deps, ...(web ? { web } : {}) }, ctx, actor, checked.spec)
+          : null;
         // A spec when there is one: a page runs only on a click, so the parts win when the agent sent both.
         const content: Extract<ArtifactContent, { kind: "block" }> = checked
           ? { kind: "block", spec: checked.spec, subtitle }
@@ -551,7 +565,7 @@ export function createBlockToolSource(deps: ArtifactDeps): ToolSource {
           ? await updateArtifact(deps, actor, ctx.orgId, blockId, { content, note: "updated", title })
           : await createConversationArtifact(deps, actor, ctx.orgId, { title, content });
         return {
-          content: `Showing "${a.title}" in your reply as block ${a.id}.${shortenedNote(checked?.shortened ?? [])} Write a line or two around it, and don't repeat what it shows.`,
+          content: `Showing "${a.title}" in your reply as block ${a.id}.${picturesNote(pictures?.brought ?? [])}${shortenedNote(checked?.shortened ?? [])} Write a line or two around it, and don't repeat what it shows.`,
           data: { artifact: { id: a.id, version: a.version, title: a.title } },
         };
       } catch (error) {

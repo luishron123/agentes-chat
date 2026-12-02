@@ -274,6 +274,7 @@ export function LiveFilePage({
   useEffect(() => setAsked(null), [selected]);
   const about = previewing ? null : asked ? asked.selection : selection && selected !== dropped ? selection : null;
   const [prefill, setPrefill] = useState<{ text: string; key: number } | null>(null);
+  const [quotes, setQuotes] = useState<readonly { text: string; key: string }[]>([]);
   const [reveal, setReveal] = useState<LiveReveal | null>(null);
   // A message's line elsewhere opened this file at part of it.
   useEffect(() => {
@@ -295,6 +296,21 @@ export function LiveFilePage({
     },
     [dir.agentById, fileAgent, column],
   );
+
+  /** "Citar" on words of the file: the conversation opens and its composer gets them as a chip (`FileTalk.quotes`). */
+  const quote = useCallback(
+    (text: string) => {
+      if (!text.trim()) return;
+      const key = `${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 8)}`;
+      setQuotes((now) => [...now, { text, key }]);
+      if (!column.open) column.toggle();
+    },
+    [column],
+  );
+  const tookQuotes = useCallback((keys: readonly string[]) => {
+    const took = new Set(keys);
+    setQuotes((now) => now.filter((q) => !took.has(q.key)));
+  }, []);
 
   /** Pedir para editar (ADR 0202): the conversation opens with the words for who made the file, mine to send. */
   const requestEdit = useCallback(() => {
@@ -320,10 +336,12 @@ export function LiveFilePage({
             },
             prefill,
             tookPrefill: () => setPrefill(null),
+            quotes,
+            tookQuotes,
             reveal: (part) => setReveal({ selection: part, key: Date.now() }),
           }
         : null,
-    [artifact, kind, at?.rootId, about, selected, prefill],
+    [artifact, kind, at?.rootId, about, selected, prefill, quotes, tookQuotes],
   );
 
   const notFound =
@@ -463,6 +481,7 @@ export function LiveFilePage({
                       onStopFollowing={stopFollowing}
                       onSelection={onSelection}
                       onAsk={previewing ? undefined : ask}
+                      onQuote={previewing ? undefined : quote}
                       reveal={previewing ? null : reveal}
                       onVersions={() => setVersionsOpen((o) => !o)}
                     />

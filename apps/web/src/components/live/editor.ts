@@ -41,6 +41,12 @@ export interface LiveEditorProps {
    */
   onAsk?(request?: LiveAskRequest): void;
   /**
+   * "Citar" on words selected in the file (a document's text): they become a chip in the file's conversation's
+   * composer, named for the file and linking it, beside the quote `onSelection` puts over it. The conversation opens;
+   * the chip waits there until it exists. Absent: the page doesn't (a saved version).
+   */
+  onQuote?(text: string): void;
+  /**
    * A message's line about part of this file was clicked (ADR 0199): select that part and bring it into view. A new
    * `key` for each click, so the same part shown twice moves there twice.
    */

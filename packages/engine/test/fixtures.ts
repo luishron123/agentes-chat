@@ -69,6 +69,7 @@ import {
   type StorageDeps,
   type ToolGateway,
   type ToolSource,
+  type WebPictureDeps,
   type WorkspaceComputer,
   zonedParts,
 } from "../src";
@@ -218,6 +219,8 @@ export async function setup(
     artifactTools?: boolean;
     /** Add `show_block` and `start_poll` (ADR 0113). */
     blockTools?: boolean;
+    /** How `show_block` reaches the web for a block's pictures (a fake web in tests). */
+    blockWeb?: WebPictureDeps;
     chatTools?: boolean;
     /** Add the issue tools (create_issue, comment_issue…). */
     issueTools?: boolean;
@@ -393,7 +396,7 @@ export async function setup(
         ]
       : []),
     ...(options.artifactTools ? [createArtifactToolSource(artifactDeps)] : []),
-    ...(options.blockTools ? [createBlockToolSource(artifactDeps)] : []),
+    ...(options.blockTools ? [createBlockToolSource(artifactDeps, options.blockWeb)] : []),
     ...(options.chatTools
       ? [
           createChatToolSource({

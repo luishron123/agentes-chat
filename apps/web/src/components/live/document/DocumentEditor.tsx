@@ -125,6 +125,13 @@ export function selectionOf(
   return { label: words.text, text: quote, ...block };
 }
 
+/** The selected words whole, a line for each block, for "Citar" (the chip keeps up to its own limit); "" for none. */
+export function quotedText(state: EditorState): string {
+  const sel = state.selection;
+  if (sel.empty || sel instanceof NodeSelection) return "";
+  return state.doc.textBetween(sel.from, sel.to, "\n", " ").trim();
+}
+
 const selectionKeyOf = (s: LiveSelection | null) => (s ? `${s.label}|${s.block ?? ""}|${s.text ?? ""}` : "");
 
 /** What the editor's state is made with (the plugins' inputs). */
@@ -191,7 +198,7 @@ interface AgentCaret {
 }
 
 export function DocumentEditor(props: LiveEditorProps) {
-  const { room, orgId, artifact, readOnly, following, onStopFollowing, onAsk, reveal } = props;
+  const { room, orgId, artifact, readOnly, following, onStopFollowing, onAsk, onQuote, reveal } = props;
   const { t, i18n } = useTranslation();
   const api = useApi();
   const toast = useToast();
@@ -214,6 +221,8 @@ export function DocumentEditor(props: LiveEditorProps) {
   const agentHosts = useRef(new Map<number, HTMLElement>());
   const fileId = artifact.id;
   const canAsk = Boolean(onAsk && fileAgent);
+  // "Citar" beside "Ask Atlas" (or alone, with no agent to ask): the words go to the conversation's composer.
+  const canQuote = Boolean(onQuote);
 
   /** The element an agent's caret is drawn in (kept per agent, so redraws reuse it). */
   const agentCaret = useCallback((clientId: number) => {
@@ -235,6 +244,7 @@ export function DocumentEditor(props: LiveEditorProps) {
     readOnly,
     onSelection: props.onSelection,
     canAsk,
+    canQuote,
     selectionKey: "",
     openLink: () => setLinkOpen(true),
     assetUrl: null as ((assetId: string) => string) | null,
@@ -248,9 +258,10 @@ export function DocumentEditor(props: LiveEditorProps) {
     latest.current.readOnly = readOnly;
     latest.current.onSelection = props.onSelection;
     latest.current.canAsk = canAsk;
+    latest.current.canQuote = canQuote;
   });
 
-  /** After every change: the toolbar's state, the selection for the conversation, "Ask Atlas" over it. */
+  /** After every change: the toolbar's state, the selection for the conversation, "Ask Atlas" and "Citar" over it. */
   const tell = useCallback((view: EditorView) => {
     const state = view.state;
     // The fonts the words name load as they come in (ADR 0220 §8).
@@ -278,7 +289,7 @@ export function DocumentEditor(props: LiveEditorProps) {
       latest.current.onSelection(selection);
     }
     let at: { x: number; y: number } | null = null;
-    if (latest.current.canAsk && next.ranged && view.hasFocus() && page.current) {
+    if ((latest.current.canAsk || latest.current.canQuote) && next.ranged && view.hasFocus() && page.current) {
       try {
         const box = page.current.getBoundingClientRect();
         const start = view.coordsAtPos(state.selection.from);
@@ -677,18 +688,36 @@ export function DocumentEditor(props: LiveEditorProps) {
             >
               <div ref={host} className="lf-doc__host" />
             </div>
-            {bubble && fileAgent && onAsk && (
+            {bubble && ((fileAgent && onAsk) || onQuote) && (
               <div className="lf-doc__ask ac-glass" style={{ left: bubble.x, top: bubble.y } as CSSProperties}>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="lf-doc__ask-btn"
-                  onMouseDown={keep}
-                  onClick={() => onAsk()}
-                >
-                  <AgentAvatar agentId={fileAgent.id} name={fileAgent.name} size="xs" />
-                  <span className="ac-btn__label">{t("live.conversation.ask", agentGrammar(fileAgent.name))}</span>
-                </Button>
+                {fileAgent && onAsk && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="lf-doc__ask-btn"
+                    onMouseDown={keep}
+                    onClick={() => onAsk()}
+                  >
+                    <AgentAvatar agentId={fileAgent.id} name={fileAgent.name} size="xs" />
+                    <span className="ac-btn__label">{t("live.conversation.ask", agentGrammar(fileAgent.name))}</span>
+                  </Button>
+                )}
+                {onQuote && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="lf-doc__ask-btn"
+                    icon="quote"
+                    onMouseDown={keep}
+                    onClick={() => {
+                      const view = viewRef.current;
+                      const words = view ? quotedText(view.state) : "";
+                      if (words) onQuote(words);
+                    }}
+                  >
+                    {t("textQuotes.quote")}
+                  </Button>
+                )}
               </div>
             )}
           </article>

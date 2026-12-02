@@ -27,6 +27,9 @@ function EditorStub(props: LiveEditorProps) {
       <button type="button" onClick={() => props.onAsk?.({ text: "soma por situação" })}>
         ask the agent
       </button>
+      <button type="button" onClick={() => props.onQuote?.("Total por situação\nPago: 1.200")}>
+        quote words
+      </button>
     </div>
   );
 }
@@ -242,6 +245,41 @@ describe("a live file's conversation", () => {
     await click(within(editor()).getByRole("button", { name: "ask the agent" }));
     await settle(8);
     await waitFor(() => expect(composer().value).toBe("@ada soma por situação "));
+  });
+
+  test("Citar in the file: the conversation opens (made now if new), a chip named for the file goes first, the selection beside it", async () => {
+    const { api, state, file } = await setup();
+    await open(`/org/${ORG_ID}/drive/${file.id}`, api);
+    expect(panel()).toBeNull();
+    await click(within(editor()).getByRole("button", { name: "select range" }));
+    await click(within(editor()).getByRole("button", { name: "quote words" }));
+    await settle(8);
+    const chips = () =>
+      Array.from((panel() as HTMLElement).querySelectorAll(".composer-cite .ac-visually-hidden")).map(
+        (c) => c.textContent,
+      );
+    await waitFor(() => expect(chips()).toEqual(["Citação de Orçamento: Total por situação\nPago: 1.200"]));
+    // "Sobre o trecho…" stays as it was, beside the chip.
+    expect(document.querySelector(".lf-quote")?.textContent).toBe("Sobre C2:D6 em Custos");
+    // A second one, with the conversation open: one more chip.
+    await click(within(editor()).getByRole("button", { name: "quote words" }));
+    await settle(4);
+    expect(chips()).toHaveLength(2);
+    await click((panel() as HTMLElement).querySelectorAll(".composer-cite button")[1] as Element);
+    await type(composer(), "Confere isso");
+    await act(async () => fireEvent.keyDown(composer(), { key: "Enter" }));
+    await settle(6);
+    const sent = state.calls.filter((c) => c.method === "chat.post").at(-1)?.args[2] as
+      | { body: string; liveRef?: unknown }
+      | undefined;
+    expect(sent?.body).toBe(
+      `> Total por situação\n> Pago: 1.200\n— Orçamento · ${window.location.origin}/org/${ORG_ID}/drive?artifact=${file.id}\n\nConfere isso`,
+    );
+    expect(sent?.liveRef).toEqual({
+      artifactId: file.id,
+      selection: { label: "Custos!C2:D6", sheet: "s1", range: "C2:D6" },
+    });
+    expect(chips()).toEqual([]);
   });
 
   test("a message about part of the file has its line; a click selects that part in the file", async () => {

@@ -466,6 +466,9 @@ const PLAIN_LINE = new Set([
   // Only an agent writes the markup `add_html` lays out (ADR 0220 §4): the refusal goes back to its tool call.
   "live.html_invalid",
   "live.html_too_large",
+  // Only an agent's `show_block` brings a panel's pictures (an address or a file it names): the refusal goes back to
+  // its tool call, never to a person.
+  "block.image",
   // Only the outside chat surface's service meets these, on its own bridge routes (ADR 0187).
   "surface.busy",
   "surface.claim_limit",

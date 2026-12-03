@@ -1180,14 +1180,26 @@ describe("html shim", () => {
       // not after the 4 s it used to wait.
       const safari = render(<HtmlFrame html="<p>dois</p>" title="dois" />);
       await settle(1);
-      const frame = safari.container.querySelector("iframe") as HTMLIFrameElement;
-      expect(frame.getAttribute("src")).toBe("blob:page-2");
-      const says = pageOf(frame);
-      await act(async () => fireEvent.load(frame));
+      const refused = safari.container.querySelector("iframe") as HTMLIFrameElement;
+      expect(refused.getAttribute("src")).toBe("blob:page-2");
+      await act(async () => fireEvent.load(refused));
       await wait(500);
+      // A new frame takes the data URL: a new `src` on the same frame adds a step to Safari's history, and Back would
+      // stay on the page.
+      const frame = safari.container.querySelector("iframe") as HTMLIFrameElement;
+      expect(frame).not.toBe(refused);
+      expect(refused.isConnected).toBe(false);
+      expect(refused.getAttribute("src")).toBe("blob:page-2");
+      expect(safari.container.querySelectorAll("iframe")).toHaveLength(1);
       expect(frame.getAttribute("src")?.startsWith("data:text/html")).toBe(true);
       expect(decodeURIComponent(frame.getAttribute("src") ?? "")).toContain(PAGE_CSP);
-      await says({ agentesHtml: "ready" });
+      // The new frame's page is heard: it started, and its load moves nothing on.
+      await pageOf(frame)({ agentesHtml: "ready" });
+      await act(async () => fireEvent.load(frame));
+      await wait(500);
+      expect(safari.container.querySelector("iframe")).toBe(frame);
+      // No "could not show" line under it.
+      expect(safari.container.querySelector("p")).toBeNull();
       safari.unmount();
 
       // From then on a page, a card's too, goes straight by its data URL: no blob tried, no wait.

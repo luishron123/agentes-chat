@@ -43,6 +43,14 @@ html:not([data-pointer]) .lf-talk-grip:focus-visible {
 html:not([data-pointer]) .lf-talk-grip:focus-visible::after {
   background: var(--ink);
 }
+/* While one moves, no frame (an agent's page, a PDF) takes the pointer as it passes over one: the drag would stop there. */
+html[data-grip-resizing] iframe {
+  pointer-events: none;
+}
+html[data-grip-resizing] {
+  cursor: col-resize;
+  user-select: none;
+}
 @media (prefers-reduced-motion: no-preference) {
   .lf-talk-grip::after {
     transition: background-color var(--dur-fast);

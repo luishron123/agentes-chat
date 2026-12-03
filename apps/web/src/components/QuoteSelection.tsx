@@ -3,6 +3,7 @@ import { Button } from "@agenteschat/ui";
 import { type CSSProperties, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import type { FrameSelection } from "@/components/artifacts/HtmlFrame";
 import { matchesNow, TOUCH } from "@/hooks/useMatchMedia";
 import { inTextField } from "@/lib/context-menu";
 import { typingInField } from "@/lib/keys";
@@ -120,6 +121,29 @@ function heldInOneMessage(range: Range): { row: HTMLElement; range: Range; trim:
   return { row, range: held, trim };
 }
 
+/** Where the button goes for words at `box` (on screen): over them; under them on touch or at the window's top. */
+function placeAt(box: { left: number; right: number; top: number; bottom: number }): Omit<Picked, "text" | "source"> {
+  // On touch the system's own selection menu sits above the words, and at the window's top there is no room: under them.
+  const below = matchesNow(TOUCH) || box.top < EDGE;
+  const x = Math.min(Math.max((box.left + box.right) / 2, EDGE), window.innerWidth - EDGE);
+  // Words taller than the window: under them would be past its bottom, so the button stays inside it.
+  const y = below ? Math.min(box.bottom, window.innerHeight - EDGE) : box.top;
+  return { x, y, below };
+}
+
+/** The words selected inside `scope`, a file's own (a panel open beside the conversation): quoted from that file. */
+function pickedInFile(scope: HTMLElement | null, artifactId: string): Picked | null {
+  const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
+  if (!scope || !selection || selection.isCollapsed || selection.rangeCount === 0) return null;
+  const range = selection.getRangeAt(0);
+  if (!scope.contains(range.startContainer) || !scope.contains(range.endContainer)) return null;
+  const el = elementOf(range.commonAncestorContainer);
+  if (!el || inTextField(el)) return null;
+  const text = selection.toString().trim();
+  if (!text) return null;
+  return { text, source: { kind: "file", artifactId }, ...placeAt(range.getBoundingClientRect()) };
+}
+
 /** The words selected inside one message of `scope` (none across messages, in a field or elsewhere). */
 function pickedIn(scope: HTMLElement | null): Picked | null {
   const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
@@ -133,27 +157,24 @@ function pickedIn(scope: HTMLElement | null): Picked | null {
   const text = trim(selection.toString()).trim();
   const messageId = row.dataset.messageId;
   if (!text || !messageId) return null;
-  const box = range.getBoundingClientRect();
-  // On touch the system's own selection menu sits above the words, and at the window's top there is no room: under them.
-  const below = matchesNow(TOUCH) || box.top < EDGE;
-  const x = Math.min(Math.max(box.left + box.width / 2, EDGE), window.innerWidth - EDGE);
-  // Words taller than the window: under them would be past its bottom, so the button stays inside it.
-  const y = below ? Math.min(box.bottom, window.innerHeight - EDGE) : box.top;
-  return { text, source: quoteSourceAt(el, messageId), x, y, below };
+  return { text, source: quoteSourceAt(el, messageId), ...placeAt(range.getBoundingClientRect()) };
 }
 
 /**
  * "Citar" by words selected in a message of this conversation (`scope`, its `.channel__messages`): a small button over
- * them, and the Q key while they stay selected (outside any field), put them in the composer as a quote.
+ * them, and the Q key while they stay selected (outside any field), put them in the composer as a quote. With `file`,
+ * `scope` holds that file's words instead (a panel open beside the conversation): any of them, quoted from the file,
+ * and Esc drops the selection before it reaches the panel.
  */
 export function QuoteSelection({
   scope,
+  file,
   onQuote,
 }: {
   scope: RefObject<HTMLElement | null>;
+  file?: string;
   onQuote: (text: string, source: QuoteSource) => void;
 }) {
-  const { t } = useTranslation();
   const [picked, setPicked] = useState<Picked | null>(null);
   const latest = useRef({ picked, onQuote });
   latest.current = { picked, onQuote };
@@ -164,12 +185,18 @@ export function QuoteSelection({
   }, []);
 
   useEffect(() => {
-    const read = () => setPicked(pickedIn(scope.current));
+    const read = () => setPicked(file ? pickedInFile(scope.current, file) : pickedIn(scope.current));
     // Before the conversation's own keys (a printable key outside a field goes into the composer).
     const onKey = (e: KeyboardEvent) => {
       const now = latest.current.picked;
-      if (!now || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.key.toLowerCase() !== "q") return;
-      if (typingInField(e.target)) return;
+      if (!now || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (file && e.key === "Escape") {
+        e.preventDefault();
+        window.getSelection()?.removeAllRanges();
+        setPicked(null);
+        return;
+      }
+      if (e.key.toLowerCase() !== "q" || typingInField(e.target)) return;
       e.preventDefault();
       quote(now);
     };
@@ -183,23 +210,95 @@ export function QuoteSelection({
       window.removeEventListener("resize", read);
       window.removeEventListener("keydown", onKey, true);
     };
-  }, [scope, quote]);
+  }, [scope, file, quote]);
 
   if (!picked) return null;
+  return <QuoteButton at={picked} kbd={!picked.below} onPress={() => quote(picked)} />;
+}
+
+/**
+ * "Citar" over words selected in a page in a frame (`HtmlFrame`'s `onSelection`), which keeps its own selection and
+ * keys: shown while the page says words are selected; gone with Esc (here or in the page), a press outside the page,
+ * a scroll or a resize. Pressed, the words go to `onQuote` and the page drops its selection.
+ */
+export function FrameQuoteSelection({
+  selection,
+  onQuote,
+  onDismiss,
+}: {
+  selection: FrameSelection | null;
+  onQuote: (text: string) => void;
+  onDismiss: () => void;
+}) {
+  const pick = useRef<HTMLDivElement>(null);
+  const shown = Boolean(selection);
+  const dismiss = useRef(onDismiss);
+  dismiss.current = onDismiss;
+  useEffect(() => {
+    if (!shown) return;
+    const hide = () => dismiss.current();
+    const onDown = (e: MouseEvent) => {
+      if (!(e.target instanceof Node && pick.current?.contains(e.target))) hide();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // Esc here is the button's alone: not the open page's close.
+      e.preventDefault();
+      hide();
+    };
+    document.addEventListener("mousedown", onDown, true);
+    window.addEventListener("scroll", hide, true);
+    window.addEventListener("resize", hide);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("mousedown", onDown, true);
+      window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("resize", hide);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [shown]);
+  if (!selection) return null;
+  return (
+    <QuoteButton
+      at={placeAt(selection.rect)}
+      kbd={false}
+      pickRef={pick}
+      onPress={() => {
+        selection.clear();
+        onQuote(selection.text);
+      }}
+    />
+  );
+}
+
+/** The small glass button with "Citar", at `at` on screen (over the words, or under them). */
+function QuoteButton({
+  at,
+  kbd,
+  onPress,
+  pickRef,
+}: {
+  at: Omit<Picked, "text" | "source">;
+  kbd: boolean;
+  onPress: () => void;
+  pickRef?: RefObject<HTMLDivElement | null>;
+}) {
+  const { t } = useTranslation();
   return createPortal(
     <div
+      ref={pickRef}
       className="quote-pick ac-glass"
-      data-below={picked.below ? "" : undefined}
-      style={{ left: picked.x, top: picked.y } as CSSProperties}
+      data-below={at.below ? "" : undefined}
+      style={{ left: at.x, top: at.y } as CSSProperties}
     >
       <Button
         size="sm"
         variant="ghost"
         icon="quote"
-        kbd={picked.below ? undefined : ["Q"]}
+        kbd={kbd ? ["Q"] : undefined}
         // The selection stays until the click is done.
         onMouseDown={(e) => e.preventDefault()}
-        onClick={() => quote(picked)}
+        onClick={onPress}
       >
         {t("contextMenu.quote")}
       </Button>

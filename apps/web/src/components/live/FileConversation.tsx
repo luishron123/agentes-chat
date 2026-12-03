@@ -250,7 +250,9 @@ export const clampTo = (dock: GripDock, work: HTMLElement, width: number) =>
  * back the default. The width is the person's, kept per person and workspace, and set on `work`: the page's work area,
  * whose right padding keeps the page clear of it, or the viewer's body beside a picture, a video or a PDF (ADR 0208),
  * whose column follows it. `dock`: which panel (a file's conversation by default, `SIDE_DOCK` a file beside a
- * conversation). `className` places it there.
+ * conversation). `className` places it there. While it moves, frames let the pointer through (talk-grip.css): one
+ * crossed on the way (an agent's page) would take its moves and its release and leave the drag stuck; a lost capture
+ * ends it too.
  */
 export function TalkGrip({
   work,
@@ -288,6 +290,13 @@ export function TalkGrip({
       showWidth(work, dock, null);
     };
   }, [saved, work, dock]);
+  // Gone mid-drag (the panel closed): the frames take the pointer again.
+  useEffect(
+    () => () => {
+      if (drag.current) markResizing(false);
+    },
+    [],
+  );
 
   const save = (width: number | null) => {
     if (width === null) storage.remove(key);
@@ -301,6 +310,7 @@ export function TalkGrip({
     const from = now();
     drag.current = { pointer: e.pointerId, x: e.clientX, from, to: from };
     e.currentTarget.dataset.active = "";
+    markResizing(true);
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
@@ -318,8 +328,9 @@ export function TalkGrip({
     const d = drag.current;
     if (!d || d.pointer !== e.pointerId) return;
     drag.current = null;
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     delete e.currentTarget.dataset.active;
+    markResizing(false);
     cancelAnimationFrame(frame.current);
     if (d.to === d.from) return;
     show(d.to);
@@ -359,10 +370,17 @@ export function TalkGrip({
       onPointerMove={onPointerMove}
       onPointerUp={end}
       onPointerCancel={end}
+      onLostPointerCapture={end}
       onDoubleClick={() => save(null)}
       onKeyDown={onKeyDown}
     />
   );
+}
+
+/** Marks the page while a grip moves (talk-grip.css: frames let the pointer through), or takes the mark off. */
+function markResizing(on: boolean) {
+  if (on) document.documentElement.dataset.gripResizing = "";
+  else delete document.documentElement.dataset.gripResizing;
 }
 
 /** The docked panel's width on screen now. */

@@ -14264,6 +14264,8 @@
     "openBig": "Ouvrir en grand",
     "openWindow": "Ouvrir dans une fenêtre",
     "closeBig": "Fermer",
+    "pickBlock": "Sélectionner un bloc",
+    "pickBlockHint": "Cliquez sur un bloc de la page pour le citer. Échap pour arrêter.",
     "downloadAs": "Télécharger en {{format}}",
     "keep": "Garder dans le Drive",
     "kept": "Gardé dans le Drive",

@@ -13169,6 +13169,8 @@
     "openBig": "크게 열기",
     "openWindow": "창에서 열기",
     "closeBig": "닫기",
+    "pickBlock": "블록 선택",
+    "pickBlockHint": "페이지의 블록을 클릭하면 인용돼요. Esc로 끝내요.",
     "downloadAs": "{{format}}(으)로 다운로드",
     "keep": "Drive에 보관",
     "kept": "Drive에 보관됨",

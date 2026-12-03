@@ -1,6 +1,6 @@
 import { type ArtifactDetail, useArtifact } from "@agenteschat/client";
 import { Button, Menu, MenuItem, Spinner } from "@agenteschat/ui";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useArtifactDownload } from "@/components/artifacts/ArtifactActions";
 import { type FrameSelection, HtmlFrame } from "@/components/artifacts/HtmlFrame";
@@ -9,6 +9,7 @@ import { LiveBlock } from "@/components/blocks/LiveBlock";
 import { SpecBlock } from "@/components/blocks/SpecBlock";
 import { useOrg } from "@/components/org-context";
 import { FrameQuoteSelection, QuoteSelection } from "@/components/QuoteSelection";
+import { layerOpen } from "@/hooks/useEscClose";
 import type { LivePanelControls } from "./LiveHeader";
 import "./file-panel.css";
 
@@ -16,8 +17,8 @@ import "./file-panel.css";
  * What else opens in the panel beside a conversation (`FilePanel`) besides a live file: an interactive panel
  * (`BlockBeside`) and an agent's page (`PageBeside`), each under a bar of its own (the title, "…" for its versions and
  * downloads, ↗ for its window, ×). Words in them get "Citar" to the conversation beside (`LivePanelControls.onQuote`),
- * the file their source, as a live file's do there. Esc in the panel closes it (`FilePanel`), after the Citar button;
- * an Esc pressed in a page's frame reaches it too.
+ * the file their source, as a live file's do there. Esc in the panel closes it (`FilePanel`), after the Citar button
+ * (and, on a page, after "Selecionar bloco"); an Esc pressed in a page's frame reaches it too.
  */
 interface BesideProps {
   fileId: string;
@@ -168,13 +169,17 @@ export function BlockBeside({ fileId, version, controls }: BesideProps) {
 
 /**
  * An agent's page beside its conversation, filling the panel under its bar, isolated as everywhere (`HtmlFrame`).
- * Words selected in it get "Citar" (`FrameQuoteSelection`); `acts` go in the bar before "…".
+ * Words selected in it get "Citar" (`FrameQuoteSelection`). "Selecionar bloco", first on the bar: while on, a click on
+ * one of the page's blocks quotes that block the same way, one after another, and the page's own links and buttons do
+ * nothing. Esc goes to the Citar button, then turns "Selecionar bloco" off (in the page, or in the composer where a
+ * picked block has just gone), then closes the panel.
  */
-export function PageBeside({ fileId, version, controls, acts }: BesideProps & { acts?: ReactNode }) {
+export function PageBeside({ fileId, version, controls }: BesideProps) {
   const { t } = useTranslation();
   const { org } = useOrg();
   const a = useArtifact(org.id, fileId, version).data;
   const [selection, setSelection] = useState<FrameSelection | null>(null);
+  const [picking, setPicking] = useState(false);
   const page = a?.content.kind === "html" ? a.content.html : null;
   const title = a?.title || t("live.conversation.untitled");
   const quote = controls.onQuote;
@@ -182,16 +187,51 @@ export function PageBeside({ fileId, version, controls, acts }: BesideProps & { 
     selection?.clear();
     setSelection(null);
   };
+  // On, Esc turns it off wherever the focus is, before the panel's own Esc (a capture on the window runs first).
+  useEffect(() => {
+    if (!picking) return;
+    const onEsc = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || layerOpen()) return;
+      e.preventDefault();
+      setPicking(false);
+    };
+    window.addEventListener("keydown", onEsc, true);
+    return () => window.removeEventListener("keydown", onEsc, true);
+  }, [picking]);
+  const pickButton =
+    a && page !== null && quote ? (
+      <Button
+        variant="ghost"
+        size="sm"
+        icon="pointerTool"
+        aria-pressed={picking}
+        title={t("blocks.pickBlockHint")}
+        onClick={() => {
+          if (!picking) dismiss();
+          setPicking(!picking);
+        }}
+      >
+        {t("blocks.pickBlock")}
+      </Button>
+    ) : undefined;
   return (
     <div className="lf-side-item">
-      <Bar artifact={a} title={title} version={version} controls={controls} acts={acts} />
+      <Bar artifact={a} title={title} version={version} controls={controls} acts={pickButton} />
       <div className="lf-side-item__page">
         {a && page !== null ? (
           <HtmlFrame
             html={page}
             title={t("artifacts.htmlFrame", { title })}
             className="lf-side-item__frame"
-            {...(quote ? { onSelection: setSelection } : {})}
+            {...(quote
+              ? {
+                  // Picking, the page selects nothing: no "Citar" button over it.
+                  onSelection: (s: FrameSelection | null) => setSelection(picking ? null : s),
+                  pick: picking,
+                  onBlock: (text: string) => quote(text, { kind: "file", artifactId: a.id }),
+                  onPickOff: () => setPicking(false),
+                }
+              : {})}
           />
         ) : (
           <Loading label={t("live.shell.loading")} />

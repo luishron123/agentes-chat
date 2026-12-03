@@ -18,24 +18,108 @@ interface Picked {
   below: boolean;
 }
 
+const elementOf = (node: Node | null) => (node instanceof Element ? node : (node?.parentElement ?? null));
+const rowOf = (node: Node | null) => elementOf(node)?.closest<HTMLElement>("[data-message-id]") ?? null;
+
+/**
+ * Whether the person can select `node`'s words: none under `display: none` nor `user-select: none` (a message's name,
+ * time, reactions, thread line, a hidden label). The nearest element that sets `user-select` decides it.
+ */
+function selectable(node: Node): boolean {
+  let decided = false;
+  for (let el = elementOf(node); el; el = el.parentElement) {
+    const style = window.getComputedStyle(el);
+    if (style.display === "none") return false;
+    if (decided) continue;
+    const select =
+      style.getPropertyValue("user-select") || style.getPropertyValue("-webkit-user-select") || style.userSelect;
+    if (select === "none") return false;
+    if (select && select !== "auto") decided = true;
+  }
+  return true;
+}
+
+/**
+ * The words in `range` the person can select, as a selection reads them: a range's own text ignores CSS, so it holds
+ * the names and times a triple click passes over (they are `user-select: none`), which the selection never takes.
+ */
+function selectableText(range: Range): string {
+  const root = range.commonAncestorContainer;
+  const nodes: Text[] = [];
+  if (root instanceof Text) nodes.push(root);
+  else {
+    // From where the range starts, never from the conversation's top; stopped at the first text past its end.
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const start = range.startContainer;
+    if (start instanceof Text) nodes.push(start);
+    walker.currentNode = start;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (range.intersectsNode(n)) nodes.push(n as Text);
+      else if (nodes.length > 0 || range.comparePoint(n, 0) > 0) break;
+    }
+  }
+  let text = "";
+  for (const node of nodes) {
+    if (!selectable(node)) continue;
+    const from = node === range.startContainer ? range.startOffset : 0;
+    const to = node === range.endContainer ? range.endOffset : node.data.length;
+    text += node.data.slice(from, to);
+  }
+  return text;
+}
+
+/**
+ * The selected range held to one message: as it is when both its ends are in the same one; cut at the message's edge
+ * when one end is past it with no words the person can select between. A triple click on a message's last paragraph
+ * (or its only one) puts its end at the start of what follows: the next message's words or the composer, past the
+ * names, times and reactions between, which take no selection. Null when it holds words of two messages, or of none.
+ */
+function heldInOneMessage(range: Range): { row: HTMLElement; range: Range; trim: (text: string) => string } | null {
+  const first = rowOf(range.startContainer);
+  const last = rowOf(range.endContainer);
+  if (first && first === last) return { row: first, range, trim: (text) => text };
+  const row = first ?? last;
+  if (!row) return null;
+  const past = range.cloneRange();
+  const held = range.cloneRange();
+  if (row === first) {
+    past.setStart(row, row.childNodes.length);
+    held.setEnd(row, row.childNodes.length);
+  } else {
+    past.setEnd(row, 0);
+    held.setStart(row, 0);
+  }
+  if (selectableText(past).trim()) return null;
+  // A browser whose selection still reads the words it can't select (as a range does) gets them taken off.
+  const skipped = past.toString();
+  const trim = (text: string) => {
+    if (!skipped) return text;
+    if (row === first) return text.endsWith(skipped) ? text.slice(0, -skipped.length) : text;
+    return text.startsWith(skipped) ? text.slice(skipped.length) : text;
+  };
+  return { row, range: held, trim };
+}
+
 /** The words selected inside one message of `scope` (none across messages, in a field or elsewhere). */
 function pickedIn(scope: HTMLElement | null): Picked | null {
   const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
   if (!scope || !selection || selection.isCollapsed || selection.rangeCount === 0) return null;
-  const range = selection.getRangeAt(0);
-  const node = range.commonAncestorContainer;
-  const el = node instanceof Element ? node : node.parentElement;
-  const row = el?.closest<HTMLElement>("[data-message-id]");
+  const held = heldInOneMessage(selection.getRangeAt(0));
+  if (!held) return null;
+  const { row, range, trim } = held;
+  const el = elementOf(range.commonAncestorContainer);
   // This conversation's own list: a thread's panel beside it has its own.
-  if (!el || !row || row.closest(".channel__messages") !== scope || inTextField(el)) return null;
-  const text = selection.toString().trim();
+  if (!el || row.closest(".channel__messages") !== scope || inTextField(el)) return null;
+  const text = trim(selection.toString()).trim();
   const messageId = row.dataset.messageId;
   if (!text || !messageId) return null;
   const box = range.getBoundingClientRect();
   // On touch the system's own selection menu sits above the words, and at the window's top there is no room: under them.
   const below = matchesNow(TOUCH) || box.top < EDGE;
   const x = Math.min(Math.max(box.left + box.width / 2, EDGE), window.innerWidth - EDGE);
-  return { text, messageId, x, y: below ? box.bottom : box.top, below };
+  // Words taller than the window: under them would be past its bottom, so the button stays inside it.
+  const y = below ? Math.min(box.bottom, window.innerHeight - EDGE) : box.top;
+  return { text, messageId, x, y, below };
 }
 
 /**

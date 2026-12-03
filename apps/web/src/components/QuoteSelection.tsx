@@ -1,3 +1,4 @@
+import type { QuoteSource } from "@agenteschat/client/lib/quotes";
 import { Button } from "@agenteschat/ui";
 import { type CSSProperties, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -12,14 +13,33 @@ const EDGE = 64;
 
 interface Picked {
   text: string;
-  messageId: string;
+  source: QuoteSource;
   x: number;
   y: number;
   below: boolean;
 }
 
+/** On a file a message carries whose words may be quoted (an interactive panel): its id, the quote's source. */
+export const QUOTE_FILE = "data-quote-file";
+
 const elementOf = (node: Node | null) => (node instanceof Element ? node : (node?.parentElement ?? null));
 const rowOf = (node: Node | null) => elementOf(node)?.closest<HTMLElement>("[data-message-id]") ?? null;
+
+/**
+ * Where words selected at `el`, in message `messageId`, come from: a panel the message carries (its words are the
+ * panel's, not the message's), else the message.
+ */
+export function quoteSourceAt(el: Element | null, messageId: string): QuoteSource {
+  const artifactId = el?.closest(`[${QUOTE_FILE}]`)?.getAttribute(QUOTE_FILE);
+  return artifactId ? { kind: "file", artifactId } : { kind: "message", messageId };
+}
+
+/** Where the words selected now come from, when they are in message `messageId` (its right click's "Citar"). */
+export function selectionSource(messageId: string): QuoteSource {
+  const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
+  const node = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).commonAncestorContainer : null;
+  return quoteSourceAt(elementOf(node), messageId);
+}
 
 /**
  * Whether the person can select `node`'s words: none under `display: none` nor `user-select: none` (a message's name,
@@ -119,7 +139,7 @@ function pickedIn(scope: HTMLElement | null): Picked | null {
   const x = Math.min(Math.max(box.left + box.width / 2, EDGE), window.innerWidth - EDGE);
   // Words taller than the window: under them would be past its bottom, so the button stays inside it.
   const y = below ? Math.min(box.bottom, window.innerHeight - EDGE) : box.top;
-  return { text, messageId, x, y, below };
+  return { text, source: quoteSourceAt(el, messageId), x, y, below };
 }
 
 /**
@@ -131,14 +151,14 @@ export function QuoteSelection({
   onQuote,
 }: {
   scope: RefObject<HTMLElement | null>;
-  onQuote: (text: string, messageId: string) => void;
+  onQuote: (text: string, source: QuoteSource) => void;
 }) {
   const { t } = useTranslation();
   const [picked, setPicked] = useState<Picked | null>(null);
   const latest = useRef({ picked, onQuote });
   latest.current = { picked, onQuote };
   const quote = useCallback((now: Picked) => {
-    latest.current.onQuote(now.text, now.messageId);
+    latest.current.onQuote(now.text, now.source);
     window.getSelection()?.removeAllRanges();
     setPicked(null);
   }, []);

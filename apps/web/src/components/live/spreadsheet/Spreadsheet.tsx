@@ -93,6 +93,7 @@ import {
   inRange,
   jumpFrom,
   normalize,
+  quoteCells,
   rangeA1,
   rangesMeet,
   type SheetSelection,
@@ -1102,6 +1103,14 @@ export function Spreadsheet(props: LiveEditorProps) {
     });
   };
 
+  // "Citar" on cells: the sheet, the range and its values become a chip in the conversation's composer (`onQuote`),
+  // named for the file and linking it.
+  const quoteSelection = () => {
+    const quote = props.onQuote;
+    if (!quote || !current || !source) return;
+    quote(quoteCells(source, current.name, range, size));
+  };
+
   // ── Menus ───────────────────────────────────────────────────────────────────────────────────────────────────────
   const rowCount = range.r2 - range.r1 + 1;
   const colCount = range.c2 - range.c1 + 1;
@@ -1122,6 +1131,7 @@ export function Spreadsheet(props: LiveEditorProps) {
     ) => entries.push({ kind: "item", id, label, run: runIt, ...extra });
     if (editable) item("cut", t("live.sheet.menu.cut"), () => void copyFromMenu(true));
     item("copy", t("live.sheet.menu.copy"), () => void copyFromMenu(false));
+    if (props.onQuote) item("quote", t("contextMenu.quote"), quoteSelection);
     const askItem = () => {
       const ask = props.onAsk;
       if (!ask) return;
@@ -1443,6 +1453,21 @@ export function Spreadsheet(props: LiveEditorProps) {
           if (e.nativeEvent.isComposing || e.keyCode === 229) return;
           onEditKey(e);
         }}
+        end={
+          props.onQuote && (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon="quote"
+              className="sheet-bar__quote"
+              disabled={edit !== null}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={quoteSelection}
+            >
+              {t("contextMenu.quote")}
+            </Button>
+          )
+        }
       />
       <Grid
         ref={grid}

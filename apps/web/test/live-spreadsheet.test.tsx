@@ -82,6 +82,7 @@ function Harness({
   onRoom,
   onSelection,
   onSearch,
+  onQuote,
 }: {
   artifact: Artifact;
   readOnly?: boolean;
@@ -89,6 +90,7 @@ function Harness({
   onRoom: (room: LiveRoom) => void;
   onSelection: (selection: LiveSelection | null) => void;
   onSearch: (patch: Partial<LiveEditorSearch>) => void;
+  onQuote?: (text: string) => void;
 }) {
   const view = useLiveRoomWeb(ORG_ID, artifact.id);
   const peers = useLivePeers(view.room);
@@ -110,13 +112,14 @@ function Harness({
       following={peers.find((p) => p.clientId === follow) ?? null}
       onStopFollowing={() => {}}
       onSelection={onSelection}
+      {...(onQuote ? { onQuote } : {})}
     />
   );
 }
 
 async function open(
   rows: (string | number | null)[][] = [],
-  options: { readOnly?: boolean; follow?: number; init?: (doc: Y.Doc) => void } = {},
+  options: { readOnly?: boolean; follow?: number; init?: (doc: Y.Doc) => void; onQuote?: (text: string) => void } = {},
 ) {
   const api = createFakeApi(seedState());
   const live = fakeLiveOf.get(api);
@@ -143,6 +146,7 @@ async function open(
       }}
       onSelection={(s) => selections.push(s)}
       onSearch={(s) => searches.push(s)}
+      onQuote={options.onQuote}
     />,
     { api, org: true },
   );
@@ -636,6 +640,48 @@ describe("the spreadsheet editor", () => {
     await type("5");
     await key("Enter");
     expect(s.cell(0, 0)?.v).toBe(1);
+  });
+});
+
+describe("Citar on cells", () => {
+  test("where the editor has a conversation to quote into: the bar's Citar and the menu's take the cells selected", async () => {
+    const quoted: string[] = [];
+    await open(
+      [
+        ["Mês", "Valor"],
+        ["Jan", 1200.5],
+      ],
+      { onQuote: (text) => quoted.push(text) },
+    );
+    await go("A1:B2");
+    const quote = screen().getByRole("button", { name: "Citar" });
+    await act(() => {
+      fireEvent.click(quote);
+    });
+    expect(quoted).toEqual(["Planilha 1!A1:B2\nMês | Valor\nJan | 1200,5"]);
+    // The right-click menu has it too, for the cells under it.
+    await go("B2");
+    await act(() => {
+      fireEvent.contextMenu(scroller(), over(1, 1));
+    });
+    await waitFor(() => expect(menu).not.toBeNull());
+    const entry = menu?.entries.find((e) => e.kind === "item" && e.label === "Citar");
+    if (entry?.kind !== "item") throw new Error("no Citar");
+    act(() => entry.run());
+    expect(quoted.at(-1)).toBe("Planilha 1!B2\n1200,5");
+    // Not while a cell is being typed in: Enter or Esc first.
+    await type("x");
+    expect((screen().getByRole("button", { name: "Citar" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test("nowhere to quote into (a saved version), no Citar", async () => {
+    await open([["a"]]);
+    expect(screen().queryByRole("button", { name: "Citar" })).toBeNull();
+    await act(() => {
+      fireEvent.contextMenu(scroller(), over(0, 0));
+    });
+    await waitFor(() => expect(menu).not.toBeNull());
+    expect(menu?.entries.some((e) => e.kind === "item" && e.label === "Citar")).toBe(false);
   });
 });
 

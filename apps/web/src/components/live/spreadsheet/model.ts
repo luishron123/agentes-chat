@@ -3,6 +3,7 @@
  * labels the name box and "Ask an agent" show, what the fill handle reaches, and the status line's sum. No DOM, so
  * they are tested on their own and drawn by `draw.ts`.
  */
+import { QUOTE_CHARS } from "@agenteschat/client/lib/quotes";
 import { formatA1Range } from "@agenteschat/live/spreadsheet";
 
 export interface CellPos {
@@ -292,6 +293,54 @@ export function rangeA1(range: GridRange, size?: GridSize): string {
 /** "Planilha 1!B2:E9": the selection as "Ask an agent" and the page's header say it. */
 export function selectionLabel(sheetName: string, range: GridRange, size?: GridSize): string {
   return `${sheetName}!${rangeA1(range, size)}`;
+}
+
+/**
+ * "Citar" on cells carries at most this many rows and columns of values, and fewer characters than a quoted passage
+ * may have (`QUOTE_CHARS`), so the rows cut short end with "…" rather than mid-row.
+ */
+export const QUOTE_ROWS = 30;
+export const QUOTE_COLS = 12;
+
+/**
+ * Cells taken by "Citar", as words a message carries: "Custos!B2:C4" (the sheet and the range selected), then a line
+ * per row with its values as shown, " | " between them. Only as far as the sheet holds anything (a whole column
+ * selected stops at its last value), and at most `QUOTE_ROWS` × `QUOTE_COLS` and about `QUOTE_CHARS`: what is left
+ * out ends with "…". Empty: nothing selected holds a value (the range alone).
+ */
+export function quoteCells(
+  source: { cell(r: number, c: number): { text: string } | null; used(): CellPos | null },
+  sheetName: string,
+  range: GridRange,
+  size?: GridSize,
+): string {
+  const head = selectionLabel(sheetName, range, size);
+  const used = source.used();
+  if (!used) return head;
+  const r2 = Math.min(range.r2, used.r);
+  const c2 = Math.min(range.c2, used.c);
+  const rows: string[] = [];
+  let length = head.length;
+  let cut = r2 - range.r1 + 1 > QUOTE_ROWS || c2 - range.c1 + 1 > QUOTE_COLS;
+  for (let r = range.r1; r <= Math.min(r2, range.r1 + QUOTE_ROWS - 1); r++) {
+    const cells: string[] = [];
+    for (let c = range.c1; c <= Math.min(c2, range.c1 + QUOTE_COLS - 1); c++) {
+      cells.push((source.cell(r, c)?.text ?? "").replace(/\s+/g, " ").trim());
+    }
+    while (cells.length > 0 && !cells[cells.length - 1]) cells.pop();
+    const line = cells.join(" | ");
+    // One character kept for the "…" a cut adds.
+    if (length + line.length + 1 > QUOTE_CHARS - 2) {
+      cut = true;
+      break;
+    }
+    rows.push(line);
+    length += line.length + 1;
+  }
+  // Rows past the last value are left out, so a selection reaching under the table doesn't end in blank lines.
+  while (rows.length > 0 && !rows[rows.length - 1]) rows.pop();
+  if (rows.length === 0) return head;
+  return [head, ...rows, ...(cut ? ["…"] : [])].join("\n");
 }
 
 // ── The status line ───────────────────────────────────────────────────────────────────────────────────────────────

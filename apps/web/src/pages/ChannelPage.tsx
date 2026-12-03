@@ -3336,7 +3336,7 @@ function ChannelView({
                               {actions.quote && (
                                 <QuoteSelection
                                   scope={scroller}
-                                  onQuote={(text, messageId) => actions.quote?.(text, { kind: "message", messageId })}
+                                  onQuote={(text, source) => actions.quote?.(text, source)}
                                 />
                               )}
                               <DraftComposer

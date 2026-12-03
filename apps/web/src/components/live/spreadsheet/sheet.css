@@ -124,6 +124,11 @@
 }
 /* The address reads as text (76 wide); its field shows only while it holds the focus. Its padding sits in the bar's
    own edge (the negative margin), so the words line up with the toolbar's first glyph. */
+/* "Citar" on the cells selected, at the bar's end where the editor has a conversation to quote into. */
+.sheet-bar__quote {
+  flex: none;
+  margin-right: calc(-1 * var(--space-2));
+}
 .sheet-bar__name {
   flex: none;
   box-sizing: border-box;

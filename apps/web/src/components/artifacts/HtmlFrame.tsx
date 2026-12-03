@@ -55,6 +55,11 @@ post({agentesHtml:"ready"});
  * they are in the frame), never what is typed in its fields, and an Esc pressed in it (a frame keeps its keys: the
  * conversation's Esc would never hear it). We may ask it to drop its selection once quoted. Nothing else of ours
  * reaches it.
+ *
+ * "Selecionar bloco" (`pick`, on only when we ask): an outline follows the pointer over the page's blocks, and a click
+ * passes on the block under it (its visible words, else its alt, label, title or placeholder, else its markup cut
+ * short, never what is typed in a field) instead of reaching the page: its links, buttons and forms do nothing then.
+ * Esc there turns it off and tells us so ("pickoff"), not as the conversation's Esc.
  */
 /** The most of a page's words one selection passes on: a quote's, and one more for its "…". */
 const QUOTE_CHARS = PASSAGE_CHARS + 1;
@@ -71,7 +76,24 @@ document.addEventListener("mouseup",function(){pressing=false;setTimeout(look,0)
 document.addEventListener("selectionchange",function(){if(!pressing)look()});
 window.addEventListener("scroll",function(){if(last){last="";post({agentesHtml:"selection",text:"",rect:null})}},true);
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!e.defaultPrevented)post({agentesHtml:"escape"})});
-window.addEventListener("message",function(e){if(e.source===parent&&e.data&&e.data.agentesHtml==="clear"){last="";try{window.getSelection().removeAllRanges()}catch(_){}}});
+var picking=false,box=null,look2=null,over=null,FIELDS="input,textarea,select,[contenteditable]:not([contenteditable='false'])",NAMES=["alt","aria-label","title","placeholder"];
+function unselect(){try{window.getSelection().removeAllRanges()}catch(_){}}
+function under(t){var e=t&&(t.nodeType===1?t:t.parentElement);return !e||e===document.documentElement||e===document.body||e===box?null:e}
+function place(){if(!box)return;if(!over||!over.isConnected){box.style.display="none";return}var b=over.getBoundingClientRect();box.style.display="block";box.style.left=b.left+"px";box.style.top=b.top+"px";box.style.width=b.width+"px";box.style.height=b.height+"px"}
+function pick(on){if(on===picking)return;picking=on;unselect();if(on){look2=document.createElement("style");look2.textContent="*,*::before,*::after{cursor:crosshair!important;-webkit-user-select:none!important;user-select:none!important}";(document.head||document.documentElement).appendChild(look2);box=document.createElement("div");box.setAttribute("aria-hidden","true");box.style.cssText="all:initial;position:fixed;display:none;pointer-events:none;z-index:2147483647;box-sizing:border-box;outline:2px solid #2f7cf6;outline-offset:-1px;border-radius:3px;background:rgba(47,124,246,.12)";document.documentElement.appendChild(box)}else{if(look2)look2.remove();if(box)box.remove();look2=null;box=null;over=null}}
+function squash(s){return String(s||"").split("\\n").map(function(l){return l.replace(/\\s+/g," ").trim()}).filter(Boolean).join("\\n")}
+function words(el){if(el.closest(FIELDS))return"";if(!el.querySelector(FIELDS))return squash(el.innerText);var out=[],w=document.createTreeWalker(el,4),n;while((n=w.nextNode())){var p=n.parentElement;if(p&&!p.closest(FIELDS)&&p.getClientRects().length)out.push(n.nodeValue)}return squash(out.join(" "))}
+function named(el){for(var i=0;i<NAMES.length;i++){var v=el.getAttribute(NAMES[i]);if(v&&v.trim())return squash(v)}return""}
+function markup(el){var c=el.cloneNode(true);[].slice.call(c.querySelectorAll("script,style")).forEach(function(x){x.remove()});[c].concat([].slice.call(c.querySelectorAll("*"))).forEach(function(x){[].slice.call(x.attributes).forEach(function(a){var k=a.name.toLowerCase();if(k==="style"||k==="value"||k.indexOf("on")===0)x.removeAttribute(a.name)});if(x.tagName!=="SELECT"&&x.matches(FIELDS))x.textContent=""});var h=c.outerHTML.replace(/\\s+/g," ");return h.length>200?h.slice(0,200)+"\\u2026":h}
+function quote(el){var f=el.closest(FIELDS);if(f)return(named(el)||named(f)||"<"+f.tagName.toLowerCase()+">").slice(0,${QUOTE_CHARS});var t=words(el)||named(el);if(!t){var d=el.querySelector("[alt],[aria-label],[title],[placeholder]");if(d)t=named(d)}return(t||markup(el)).slice(0,${QUOTE_CHARS})}
+function hold(e){if(!picking)return;e.preventDefault();e.stopImmediatePropagation();if(e.type!=="click")return;var el=under(e.target);if(!el)return;var t=quote(el);if(!t.trim())return;var b=el.getBoundingClientRect();post({agentesHtml:"block",text:t,rect:{left:b.left,top:b.top,right:b.right,bottom:b.bottom}});if(box){box.style.background="rgba(47,124,246,.35)";setTimeout(function(){if(box)box.style.background="rgba(47,124,246,.12)"},300)}}
+["pointerdown","pointerup","mousedown","mouseup","click","dblclick","auxclick","contextmenu","submit","touchstart"].forEach(function(n){window.addEventListener(n,hold,{capture:true,passive:false})});
+function hover(e){if(!picking)return;over=under(e.target);place()}
+window.addEventListener("pointermove",hover,true);window.addEventListener("mousemove",hover,true);
+window.addEventListener("mouseout",function(e){if(picking&&!e.relatedTarget){over=null;place()}},true);
+window.addEventListener("scroll",function(){if(picking)place()},true);window.addEventListener("resize",function(){if(picking)place()});
+window.addEventListener("keydown",function(e){if(!picking)return;if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();pick(false);post({agentesHtml:"pickoff"});return}var t=e.target;if((e.key==="Enter"||e.key===" ")&&t&&t!==document.body&&t!==document.documentElement){e.preventDefault();e.stopImmediatePropagation()}},true);
+window.addEventListener("message",function(e){if(e.source!==parent||!e.data)return;if(e.data.agentesHtml==="clear"){last="";unselect()}else if(e.data.agentesHtml==="pick")pick(e.data.on===true)});
 })();</script>`;
 
 /** The page behind its policy, with the shim first (and the quoting one, for a page whose words may be quoted). */
@@ -208,6 +230,11 @@ function selectionIn(frame: HTMLIFrameElement, text: unknown, rect: unknown): Fr
   };
 }
 
+/** The words of a block a quotable page says was picked in it, checked: anything else is nothing. */
+function blockIn(text: unknown): string | null {
+  return typeof text === "string" && text.trim() ? text.slice(0, QUOTE_CHARS) : null;
+}
+
 export function HtmlFrame({
   html,
   title,
@@ -215,6 +242,9 @@ export function HtmlFrame({
   thumbnail = false,
   onDrawn,
   onSelection,
+  pick = false,
+  onBlock,
+  onPickOff,
 }: {
   html: string;
   title: string;
@@ -228,6 +258,12 @@ export function HtmlFrame({
    * on to the conversation, as if pressed there.
    */
   onSelection?: (selection: FrameSelection | null) => void;
+  /** A quotable page's "Selecionar bloco" is on: a click in it picks the block under the pointer (`onBlock`). */
+  pick?: boolean;
+  /** A block picked in the page: its words, capped. */
+  onBlock?: (text: string) => void;
+  /** Esc in the page turned "Selecionar bloco" off there. */
+  onPickOff?: () => void;
 }) {
   const { t } = useTranslation();
   const frame = useRef<HTMLIFrameElement>(null);
@@ -247,21 +283,37 @@ export function HtmlFrame({
   drawn.current = onDrawn;
   const selected = useRef(onSelection);
   selected.current = onSelection;
+  const picked = useRef({ pick, onBlock, onPickOff });
+  picked.current = { pick: quotable && pick, onBlock, onPickOff };
+  // Tells the page whether "Selecionar bloco" is on (again once it starts over: a page loaded anew forgets).
+  const sendPick = useCallback(() => {
+    if (quotable) frame.current?.contentWindow?.postMessage({ agentesHtml: "pick", on: picked.current.pick }, "*");
+  }, [quotable]);
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       const el = frame.current;
       if (!el || e.source !== el.contentWindow) return;
       const m = e.data as { agentesHtml?: unknown; message?: unknown; text?: unknown; rect?: unknown } | null;
-      if (m?.agentesHtml === "ready") setReady(true);
-      else if (m?.agentesHtml === "drawn") drawn.current?.();
+      if (m?.agentesHtml === "ready") {
+        setReady(true);
+        if (picked.current.pick) sendPick();
+      } else if (m?.agentesHtml === "drawn") drawn.current?.();
       else if (m?.agentesHtml === "error" && typeof m.message === "string") setError(m.message.slice(0, 300));
       else if (m?.agentesHtml === "selection" && selected.current) selected.current(selectionIn(el, m.text, m.rect));
       else if (m?.agentesHtml === "escape" && selected.current)
         el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      else if (m?.agentesHtml === "block" && selected.current && picked.current.pick) {
+        const text = blockIn(m.text);
+        if (text) picked.current.onBlock?.(text);
+      } else if (m?.agentesHtml === "pickoff" && selected.current) picked.current.onPickOff?.();
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, []);
+  }, [sendPick]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: said again whenever it changes, and to a page newly shown
+  useEffect(() => {
+    if (ready) sendPick();
+  }, [pick, ready, url, sendPick]);
   // A page still loading something long after it started (a script that never ends) is shown as it is by then.
   useEffect(() => {
     if (!ready) return;

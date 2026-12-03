@@ -1,4 +1,5 @@
 import { isolatedPage, PAGE_SANDBOX } from "@agenteschat/client/lib/isolated-page";
+import { QUOTE_CHARS as PASSAGE_CHARS } from "@agenteschat/client/lib/quotes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -49,9 +50,40 @@ post({agentesHtml:"ready"});
 @supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:rgba(128,128,128,.4) transparent}}
 }</style>`;
 
-/** The page behind its policy, with the shim first. */
-export function withShim(html: string): string {
-  return isolatedPage(html, SHIM);
+/**
+ * Only in a page whose words may be quoted (`quotable`): tells us the words selected in it (capped, plain text, where
+ * they are in the frame), never what is typed in its fields, and an Esc pressed in it (a frame keeps its keys: the
+ * conversation's Esc would never hear it). We may ask it to drop its selection once quoted. Nothing else of ours
+ * reaches it.
+ */
+/** The most of a page's words one selection passes on: a quote's, and one more for its "…". */
+const QUOTE_CHARS = PASSAGE_CHARS + 1;
+const QUOTE_SHIM = `<script>(function(){
+function post(m){try{parent.postMessage(m,"*")}catch(_){}}
+var last="";
+function field(n){var e=n&&(n.nodeType===1?n:n.parentElement);return Boolean(e&&e.closest&&e.closest("input,textarea,select,[contenteditable]:not([contenteditable='false'])"))}
+function look(){var s=window.getSelection&&window.getSelection();var t="";var r=null;
+if(s&&!s.isCollapsed&&s.rangeCount&&!field(s.anchorNode)&&!field(s.focusNode)){t=String(s).slice(0,${QUOTE_CHARS});if(t.trim()){var b=s.getRangeAt(0).getBoundingClientRect();r={left:b.left,top:b.top,right:b.right,bottom:b.bottom}}else t=""}
+if(!t&&!last)return;last=t;post({agentesHtml:"selection",text:t,rect:r})}
+var pressing=false;
+document.addEventListener("mousedown",function(e){pressing=e.button===0},true);
+document.addEventListener("mouseup",function(){pressing=false;setTimeout(look,0)},true);
+document.addEventListener("selectionchange",function(){if(!pressing)look()});
+window.addEventListener("scroll",function(){if(last){last="";post({agentesHtml:"selection",text:"",rect:null})}},true);
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!e.defaultPrevented)post({agentesHtml:"escape"})});
+window.addEventListener("message",function(e){if(e.source===parent&&e.data&&e.data.agentesHtml==="clear"){last="";try{window.getSelection().removeAllRanges()}catch(_){}}});
+})();</script>`;
+
+/** The page behind its policy, with the shim first (and the quoting one, for a page whose words may be quoted). */
+export function withShim(html: string, quotable = false): string {
+  return isolatedPage(html, quotable ? SHIM + QUOTE_SHIM : SHIM);
+}
+
+/** Words selected in a quotable page: where they are on our screen, and a way to drop the selection there. */
+export interface FrameSelection {
+  text: string;
+  rect: { left: number; top: number; right: number; bottom: number };
+  clear: () => void;
 }
 
 type Way = "blob" | "data";
@@ -157,12 +189,32 @@ export function usePageUrl(page: string, ready: boolean) {
   return { url: failed ? null : url, failed, onLoad };
 }
 
+/** What a quotable page says is selected in it, on our screen (inside its frame), checked: anything else is nothing. */
+function selectionIn(frame: HTMLIFrameElement, text: unknown, rect: unknown): FrameSelection | null {
+  if (typeof text !== "string" || !text.trim() || !rect || typeof rect !== "object") return null;
+  const r = rect as Record<string, unknown>;
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const box = frame.getBoundingClientRect();
+  const inside = (v: number, low: number, high: number) => Math.max(low, Math.min(v, high));
+  return {
+    text: text.slice(0, QUOTE_CHARS),
+    rect: {
+      left: inside(box.left + n(r.left), box.left, box.right),
+      right: inside(box.left + n(r.right), box.left, box.right),
+      top: inside(box.top + n(r.top), box.top, box.bottom),
+      bottom: inside(box.top + n(r.bottom), box.top, box.bottom),
+    },
+    clear: () => frame.contentWindow?.postMessage({ agentesHtml: "clear" }, "*"),
+  };
+}
+
 export function HtmlFrame({
   html,
   title,
   className,
   thumbnail = false,
   onDrawn,
+  onSelection,
 }: {
   html: string;
   title: string;
@@ -171,12 +223,18 @@ export function HtmlFrame({
   thumbnail?: boolean;
   /** The page has drawn itself once loaded (or it said it started and never said more). */
   onDrawn?: () => void;
+  /**
+   * Its words may be quoted: the words selected in it as they change (null once none), and an Esc pressed in it passed
+   * on to the conversation, as if pressed there.
+   */
+  onSelection?: (selection: FrameSelection | null) => void;
 }) {
   const { t } = useTranslation();
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const page = useMemo(() => withShim(html), [html]);
+  const quotable = Boolean(onSelection);
+  const page = useMemo(() => withShim(html, quotable), [html, quotable]);
   const { url, failed, onLoad } = usePageUrl(page, ready);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new page starts over
@@ -187,13 +245,19 @@ export function HtmlFrame({
 
   const drawn = useRef(onDrawn);
   drawn.current = onDrawn;
+  const selected = useRef(onSelection);
+  selected.current = onSelection;
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
-      if (!frame.current || e.source !== frame.current.contentWindow) return;
-      const m = e.data as { agentesHtml?: unknown; message?: unknown } | null;
+      const el = frame.current;
+      if (!el || e.source !== el.contentWindow) return;
+      const m = e.data as { agentesHtml?: unknown; message?: unknown; text?: unknown; rect?: unknown } | null;
       if (m?.agentesHtml === "ready") setReady(true);
       else if (m?.agentesHtml === "drawn") drawn.current?.();
       else if (m?.agentesHtml === "error" && typeof m.message === "string") setError(m.message.slice(0, 300));
+      else if (m?.agentesHtml === "selection" && selected.current) selected.current(selectionIn(el, m.text, m.rect));
+      else if (m?.agentesHtml === "escape" && selected.current)
+        el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);

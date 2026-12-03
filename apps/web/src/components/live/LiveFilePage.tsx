@@ -316,6 +316,16 @@ export function LiveFilePage({
     },
     [selected, showTalk],
   );
+  // Beside a conversation (`FilePanel`), "Citar" goes to that conversation's composer, where the person is talking;
+  // "Sobre o trecho" stays the file's own conversation's.
+  const besideQuote = panel?.onQuote;
+  const quoteBeside = useCallback(
+    (text: string) => {
+      if (!text.trim() || !besideQuote || !artifact) return;
+      besideQuote(text, { kind: "file", artifactId: artifact.id });
+    },
+    [besideQuote, artifact],
+  );
 
   /** Pedir para editar (ADR 0202): the conversation opens with the words for who made the file, mine to send. */
   const requestEdit = useCallback(() => {
@@ -500,7 +510,7 @@ export function LiveFilePage({
                       onStopFollowing={stopFollowing}
                       onSelection={onSelection}
                       onAsk={previewing ? undefined : ask}
-                      onQuote={previewing ? undefined : quote}
+                      onQuote={previewing ? undefined : besideQuote ? quoteBeside : quote}
                       reveal={previewing ? null : reveal}
                       onVersions={() => setVersionsOpen((o) => !o)}
                     />

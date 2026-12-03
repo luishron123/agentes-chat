@@ -14217,6 +14217,8 @@
     "openBig": "Apri in grande",
     "openWindow": "Apri in una finestra",
     "closeBig": "Chiudi",
+    "pickBlock": "Seleziona blocco",
+    "pickBlockHint": "Fai clic su un blocco della pagina per citarlo. Esc per uscire.",
     "downloadAs": "Scarica come {{format}}",
     "keep": "Conserva in Drive",
     "kept": "Conservato in Drive",

@@ -13184,6 +13184,8 @@
     "openBig": "放大打开",
     "openWindow": "在窗口中打开",
     "closeBig": "关闭",
+    "pickBlock": "选择区块",
+    "pickBlockHint": "点击页面上的区块即可引用，按 Esc 退出。",
     "downloadAs": "下载为 {{format}}",
     "keep": "保存到 Drive",
     "kept": "已保存到 Drive",

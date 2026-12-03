@@ -373,6 +373,43 @@ describe("Citar in a panel", () => {
     await settle(8);
     expect(posted(state).at(-1)?.body).toBe(`> Margem de 30%\n— Ada · Painel de margem · ${linkTo("p-1")}`);
   });
+  test("a panel past a message's first six files is quoted too, once '+ N arquivos' shows it", async () => {
+    const state = seedState();
+    const api = createFakeApi(state);
+    const ids: string[] = [];
+    for (let i = 1; i <= 6; i++)
+      ids.push((await api.artifacts.upload(ORG_ID, new File([new Uint8Array([1])], `notas-${i}.txt`))).id);
+    const panel = await state.drive?.create(ORG_ID, {
+      title: "Painel do fim",
+      channelId: ENG_ID,
+      content: { kind: "block", spec: { parts: [{ type: "text", text: "Prazo de entrega em 5 dias" }] } },
+    });
+    state.messages.push({
+      id: "p-7",
+      channelId: ENG_ID,
+      threadId: null,
+      author: { type: "agent", id: ADA_ID },
+      body: "Sete arquivos",
+      mentionedAgentIds: [],
+      agentRunId: null,
+      createdAt: new Date(NOW.getTime() - 60_000).toISOString(),
+      meta: { artifacts: [...ids, panel?.id].map((id) => ({ id, version: 1 })) },
+    } as Message);
+    await renderApp(URL_OF(), { api });
+    await settle(12);
+    expect(document.querySelector('[data-quote-source="Painel do fim"]')).toBeNull();
+    const row = document.querySelector('[data-message-id="p-7"]') as HTMLElement;
+    await click(within(row).getByRole("button", { name: "+ 1 arquivo" }));
+    await settle(8);
+    const card = document.querySelector('[data-quote-source="Painel do fim"]') as HTMLElement;
+    expect(card).toBeTruthy();
+    const node = textNode(card, "Prazo de entrega");
+    const at = node.data.indexOf("Prazo de entrega");
+    await select([node, at], [node, at + "Prazo de entrega".length]);
+    await click(within(bar() as HTMLElement).getByRole("button", { name: "Citar" }));
+    await settle(2);
+    expect(chips()).toEqual(["Citação de Ada · Painel do fim: Prazo de entrega"]);
+  });
 });
 
 describe("Citar in a thread's panel", () => {

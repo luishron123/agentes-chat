@@ -178,8 +178,11 @@ function BlockFrame({
   }, [rev]);
 
   if (!page || !url) return <div className="live-block__room" style={{ height: height || initialHeight }} />;
+  // A new frame for each URL, never a new `src` on the same one: Safari and the Mac app would add a step to the tab's
+  // history (see HtmlFrame).
   return (
     <iframe
+      key={url}
       ref={frame}
       className="live-block__frame"
       src={url}

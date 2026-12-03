@@ -321,8 +321,11 @@ export function HtmlFrame({
     return () => clearTimeout(timer);
   }, [ready]);
 
+  // A new frame for each way the page goes in: changing a frame's `src` makes Safari and the Mac app add a step to the
+  // tab's history (a blob refused, then its data URL), and Back would then stay on the page instead of closing it.
   const iframe = url ? (
     <iframe
+      key={url}
       ref={frame}
       className={className ?? "artifact-html"}
       src={url}

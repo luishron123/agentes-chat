@@ -35,7 +35,9 @@ function pickedIn(scope: HTMLElement | null): Picked | null {
   // On touch the system's own selection menu sits above the words, and at the window's top there is no room: under them.
   const below = matchesNow(TOUCH) || box.top < EDGE;
   const x = Math.min(Math.max(box.left + box.width / 2, EDGE), window.innerWidth - EDGE);
-  return { text, messageId, x, y: below ? box.bottom : box.top, below };
+  // Words taller than the window: under them would be past its bottom, so the button stays inside it.
+  const y = below ? Math.min(box.bottom, window.innerHeight - EDGE) : box.top;
+  return { text, messageId, x, y, below };
 }
 
 /**

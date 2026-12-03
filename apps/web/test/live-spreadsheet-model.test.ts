@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { QUOTE_CHARS, quotePassage } from "@agenteschat/client/lib/quotes";
 import { initLiveDoc, LOCAL } from "@agenteschat/live";
 import {
   formatRange,
@@ -41,6 +42,9 @@ import {
   fillTarget,
   jumpFrom,
   MergeIndex,
+  QUOTE_COLS,
+  QUOTE_ROWS,
+  quoteCells,
   rangeA1,
   rangeBox,
   screenX,
@@ -465,6 +469,37 @@ describe("where the grid's cells come from", () => {
     expect(s.frozen).toEqual({ rows: 1, cols: 0 });
     expect(s.merges.at(2, 1)).toEqual({ r1: 2, c1: 0, r2: 2, c2: 1 });
     expect(s.used()).toEqual({ r: 2, c: 2 });
+  });
+
+  test("Citar on cells: the sheet and range, then its values as shown, a row per line; a big selection cut short", () => {
+    const { source } = sheetDoc([
+      ["Mês", "Valor", null],
+      ["Jan", 1234.5, null],
+      ["Fev", "=B2*2", null],
+    ]);
+    const s = source();
+    expect(quoteCells(s, "Custos", { r1: 0, c1: 0, r2: 2, c2: 1 })).toBe(
+      "Custos!A1:B3\nMês | Valor\nJan | 1234,5\nFev | 2469",
+    );
+    // A whole column stops at its last value; empty cells at a row's end and empty rows at its foot are left out.
+    expect(quoteCells(s, "Custos", { r1: 0, c1: 1, r2: 999, c2: 3 }, { rows: 1000, cols: 26 })).toBe(
+      "Custos!B:D\nValor\n1234,5\n2469",
+    );
+    // Nothing there: the range alone.
+    expect(quoteCells(s, "Custos", { r1: 10, c1: 5, r2: 12, c2: 6 })).toBe("Custos!F11:G13");
+    // Past the limits: what fits, then "…".
+    const wide = sheetDoc(
+      Array.from({ length: QUOTE_ROWS + 5 }, (_, r) => Array.from({ length: 20 }, (_, c) => r * 100 + c)),
+    );
+    const text = quoteCells(wide.source(), "Big", { r1: 0, c1: 0, r2: QUOTE_ROWS + 4, c2: 19 });
+    const lines = text.split("\n");
+    expect(lines[0]).toBe(`Big!A1:T${QUOTE_ROWS + 5}`);
+    expect(lines.at(-1)).toBe("…");
+    expect(lines.length).toBeLessThanOrEqual(QUOTE_ROWS + 2);
+    expect(lines[1]?.split(" | ")).toHaveLength(QUOTE_COLS);
+    // Within what a quoted passage may hold: the composer keeps it whole, its "…" after a whole row.
+    expect(text.length).toBeLessThanOrEqual(QUOTE_CHARS);
+    expect(quotePassage(text)).toBe(text);
   });
 
   test("an agent's arrow points just inside its range's last cell", () => {

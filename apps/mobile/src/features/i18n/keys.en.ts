@@ -492,6 +492,16 @@ export const featureKeysEn = {
     toMission: "Turn into a mission",
     copy: "Copy text",
     copied: "Copied",
+    /** Action in a message's menu to select part of its text and quote it in the composer. */
+    quoteText: "Quote text",
+    /** Subtitle in the text-selection sheet for quoting part of a message. */
+    quoteHint: "Select the part you want to quote, or quote the whole message.",
+    /** Primary button when the person selected a slice of the message. */
+    quoteSelection: "Quote selection",
+    /** Primary button when nothing is selected yet, quoting the full message text. */
+    quoteWhole: "Quote message",
+    /** Accessibility label on the × button of a pending quote pill above the composer. */
+    removeQuote: "Remove quote",
     seeAgent: "See {{name}}",
     summaryMessage: "Sum up the chat for me: what happened while I was away?",
     noMission: "This chat has no mission.",

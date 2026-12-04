@@ -25,6 +25,7 @@ export interface RowHands {
   onLongPress: ((m: Message) => void) | undefined;
   onRetry: (m: Message) => void;
   onQuote: (reply: ReplyRef) => void;
+  onQuoteText: (m: Message) => void;
   onResend: (m: Message) => Promise<unknown> | undefined;
   onOfferDone: () => void;
 }
@@ -91,7 +92,7 @@ export const ChatMessage = memo(function ChatMessage({
   if (PERF_BENCH) markChatOpening("firstRow");
   const c = useColors();
   const dir = useRowDirectory();
-  const { onReply, onMission, onRemind } = hands;
+  const { onReply, onMission, onRemind, onQuoteText } = hands;
   const reply = useCallback(() => onReply(m), [onReply, m]);
   const menu = useMemo<MessageActionsContext>(
     () => ({
@@ -102,8 +103,9 @@ export const ChatMessage = memo(function ChatMessage({
       onMission,
       onRemind,
       onReply: canReply ? onReply : undefined,
+      onQuoteText: canReply ? onQuoteText : undefined,
     }),
-    [m, canMission, isThread, menuThread, onMission, onRemind, canReply, onReply],
+    [m, canMission, isThread, menuThread, onMission, onRemind, canReply, onReply, onQuoteText],
   );
   const row = (
     <MessageRow

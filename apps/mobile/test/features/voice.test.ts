@@ -306,7 +306,9 @@ describe("a voice note with typed text and files", () => {
     expect(src("features/voice/VoiceMessage.tsx")).toContain(
       "const words = useMemo(() => spokenWords(message), [message]);",
     );
-    expect(src("features/chat/sheets.tsx")).toContain("const text = previewOf(listedText(m.body, m.meta));");
+    expect(src("features/chat/sheets.tsx")).toContain("const rawText = quotedTextOf(m.body, m.meta);");
+    expect(src("features/chat/sheets.tsx")).toContain("const text = previewOf(rawText);");
+    expect(src("features/chat/quote-text.ts")).toContain("return listedText(body, meta).trim();");
   });
 });
 

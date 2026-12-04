@@ -1090,6 +1090,21 @@
   "chat.copied": {
     "value": "Copied"
   },
+  "chat.quoteText": {
+    "value": "Quote text"
+  },
+  "chat.quoteHint": {
+    "value": "Select the part you want to quote, or quote the whole message."
+  },
+  "chat.quoteSelection": {
+    "value": "Quote selection"
+  },
+  "chat.quoteWhole": {
+    "value": "Quote message"
+  },
+  "chat.removeQuote": {
+    "value": "Remove quote"
+  },
   "chat.seeAgent": {
     "value": "See {{name}}"
   },

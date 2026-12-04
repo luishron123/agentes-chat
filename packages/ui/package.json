@@ -53,6 +53,7 @@
     "./names": "./src/names.ts",
     "./org-logo": "./src/org-logo.ts",
     "./plan-state": "./src/plan-state.ts",
+    "./quote-format": "./src/quote-format.ts",
     "./recurrence": "./src/recurrence.ts",
     "./search": "./src/search.ts",
     "./timezones": "./src/timezones.ts",

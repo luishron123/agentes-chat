@@ -1,4 +1,5 @@
 import { useArtifact } from "@agenteschat/client";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,7 +7,10 @@ import { useOrg } from "@/components/org-context";
 import { SidePanel } from "@/components/SidePanel";
 import { nearerEsc } from "@/hooks/useEscClose";
 import type { FilePanelPlace } from "@/lib/open-param";
+import { BlockBeside, PageBeside, WaitBeside } from "./FilePanelBodies";
 import { LiveFilePage, type LiveFileSearch } from "./LiveFilePage";
+import type { LivePanelControls } from "./LiveHeader";
+import { cachedKind } from "./open";
 import "@/components/threads/threads.css";
 
 /**
@@ -18,25 +22,35 @@ import "@/components/threads/threads.css";
  * suggestions) stays in reach. ↗ opens the file's page, Esc or × closes it. What the editor writes in the address (a
  * sheet, a slide) stays the sheet's own. `over`: opened from inside the viewer (a document in a video's comments), it
  * is the side panel floating over the viewer, inside its dialog: closing it shows the video again.
+ * An interactive panel or an agent's page opens in it too, under a bar of its own (`FilePanelBodies`), ↗ opening
+ * its window. "Citar" on words in any of them goes to the conversation's composer under the sheet (`onQuote`), where
+ * there is one to write in.
  */
 export function FilePanel({
   place,
   onClose,
   over,
+  onQuote,
 }: {
   place: FilePanelPlace;
   onClose: () => void;
   over?: Element | undefined;
+  onQuote?: LivePanelControls["onQuote"];
 }) {
   const { t } = useTranslation();
   const { org } = useOrg();
   const navigate = useNavigate();
-  const title = useArtifact(org.id, place.fileId).data?.title;
+  const qc = useQueryClient();
+  const query = useArtifact(org.id, place.fileId);
+  const title = query.data?.title;
+  // Its kind as the card that opened it knew it, else once it loads: a live file, a panel or a page.
+  const kind = query.data?.kind ?? cachedKind(qc, org.id, place.fileId);
   const [search, setSearch] = useState<LiveFileSearch>(() => (place.version ? { v: place.version } : {}));
   const onSearch = useCallback((patch: Partial<LiveFileSearch>) => setSearch((s) => ({ ...s, ...patch })), []);
-  const controls = useMemo(
+  const controls = useMemo<LivePanelControls>(
     () => ({
       onClose,
+      ...(onQuote ? { onQuote } : {}),
       onExpand: () =>
         void navigate({
           to: "/org/$orgId/drive/$fileId",
@@ -44,13 +58,24 @@ export function FilePanel({
           search: { ...search, present: undefined },
         }),
     }),
-    [onClose, navigate, org.id, place.fileId, search],
+    [onClose, onQuote, navigate, org.id, place.fileId, search],
   );
-  // From the header or the panel itself: Esc inside the editor (a cell, a shape, a selection) stays the editor's, and
-  // the file's conversation closes itself first.
+  // From the header or the panel itself. Esc while working in the file (writing, a cell, a shape) is the editor's: its
+  // own keys run first (a cell's typing undone), then it only leaves the editor's keyboard, the panel taking it; the
+  // next Esc closes the panel. A document's text is the one exception to "taken already": its editor (ProseMirror)
+  // prevents every Esc's default, using none. The file's conversation closes itself first.
   const onKey = (e: KeyboardEvent<HTMLElement>) => {
-    if (e.key !== "Escape" || e.defaultPrevented || nearerEsc(e.nativeEvent)) return;
-    if (e.target instanceof Element && e.target.closest(".lf-editor, .lf-talk-inline")) return;
+    if (e.key !== "Escape") return;
+    const target = e.target instanceof HTMLElement ? e.target : null;
+    if (target?.closest(".lf-talk-inline")) return;
+    if (target?.closest(".lf-editor")) {
+      if (e.defaultPrevented && !target.classList.contains("ProseMirror")) return;
+      e.preventDefault();
+      target.blur();
+      sheet.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (e.defaultPrevented || nearerEsc(e.nativeEvent)) return;
     e.preventDefault();
     onClose();
   };
@@ -71,7 +96,17 @@ export function FilePanel({
     return () => el.removeEventListener("keydown", onSelf);
   }, []);
   const label = title ?? t("shell.drive");
-  const page = <LiveFilePage fileId={place.fileId} search={search} onSearch={onSearch} panel={controls} />;
+  const page =
+    kind === "block" ? (
+      <BlockBeside fileId={place.fileId} version={place.version} controls={controls} />
+    ) : kind === "html" ? (
+      <PageBeside fileId={place.fileId} version={place.version} controls={controls} />
+    ) : !kind && query.isPending && query.errorUpdateCount === 0 ? (
+      // Only until it first loads or fails: a file that failed is the live page's to say so (it asks again).
+      <WaitBeside title={label} controls={controls} />
+    ) : (
+      <LiveFilePage fileId={place.fileId} search={search} onSearch={onSearch} panel={controls} />
+    );
   return (
     <SidePanel
       label={label}

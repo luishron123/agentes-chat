@@ -33805,6 +33805,15 @@
   "blocks.openBig": {
     "value": "Open large"
   },
+  "blocks.openWindow": {
+    "value": "Open in a window"
+  },
+  "blocks.closeBig": {
+    "value": "Close"
+  },
+  "blocks.downloadAs": {
+    "value": "Download as {{format}}"
+  },
   "blocks.keep": {
     "value": "Keep in Drive"
   },

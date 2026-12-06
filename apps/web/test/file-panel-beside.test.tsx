@@ -742,6 +742,28 @@ describe("this fork's dock beside the conversation", () => {
     expect(work.style.getPropertyValue("--lf-side-w")).toBe("1040px");
   });
 
+  test("the document's own conversation inside it takes at most half of it, never the window's", async () => {
+    const state = seedState();
+    const { api } = await withDocument(state);
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    const aside = await openDocument();
+    await click(within(aside).getByRole("button", { name: /^Conversa/ }));
+    await settle(8);
+    const handle = await waitFor(() => aside.querySelector(".lf-talk-grip--inline") as HTMLElement);
+    const body = aside.querySelector(".lf-body") as HTMLElement;
+    // The card at its default 672: the column gets half of it less the 16 and 12 around it, the file the rest.
+    Object.defineProperty(body, "clientWidth", { configurable: true, value: 672 });
+    await act(async () => fireEvent.keyDown(handle, { key: "End" }));
+    expect(body.style.getPropertyValue("--lf-talk-w")).toBe("322px");
+    // The stylesheet holds it there as the card narrows, and on a card under 640 the column takes it.
+    const css = readFileSync(join(import.meta.dir, "../src/components/live/live.css"), "utf8");
+    expect(css).toMatch(
+      /\.lf-side \.lf-body:has\(> \.lf-talk-inline\) \{\s*--lf-inline-w: min\(var\(--lf-talk-w, 460px\), calc\(50cqw - 14px\)\);/,
+    );
+    expect(css).toMatch(/@container thread-dock \(max-width: 639\.98px\) \{\s*\.lf-side \.lf-body:has/);
+  });
+
   test("on a narrow window it is the official sheet over the conversation", async () => {
     const real = window.matchMedia.bind(window);
     const media = spyOn(window, "matchMedia").mockImplementation((query: string) =>

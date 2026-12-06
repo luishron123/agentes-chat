@@ -13836,6 +13836,8 @@
     "openBig": "Büyük aç",
     "openWindow": "Pencerede aç",
     "closeBig": "Kapat",
+    "pickBlock": "Blok seç",
+    "pickBlockHint": "Alıntılamak için sayfada bir bloğa tıkla. Çıkmak için Esc.",
     "downloadAs": "{{format}} olarak indir",
     "keep": "Drive'da sakla",
     "kept": "Drive'da saklandı",

@@ -14695,6 +14695,8 @@ export const ptBR = {
     openBig: "Abrir grande",
     openWindow: "Abrir em janela",
     closeBig: "Fechar",
+    pickBlock: "Selecionar bloco",
+    pickBlockHint: "Clique num bloco da página para citar. Esc sai.",
     downloadAs: "Baixar como {{format}}",
     keep: "Guardar no Drive",
     kept: "Guardado no Drive",

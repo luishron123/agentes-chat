@@ -237,6 +237,31 @@
 }
 /* The handle that sizes it: talk-grip.css (`TalkGrip`, shared with the viewer's comments). */
 
+/* ── This fork: a file opened from a conversation, docked beside it on a wide window (`FilePanel`, `SIDE_DOCK`) ──── */
+
+/* The task's panel's card, as wide as `TalkGrip` sets it (60% of the work area until dragged); the work area keeps
+   that width on its right, so the conversation stays in sight and in use beside it. */
+.thread-panel.lf-side {
+  position: absolute;
+  z-index: var(--z-raised);
+  top: var(--sheet-top);
+  right: var(--space-2);
+  bottom: var(--space-2);
+  width: var(--lf-side-w);
+  border-radius: var(--radius-section) var(--radius-section) var(--radius-section) 4px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+[data-theme="light"] .thread-panel.lf-side {
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 1px 3px rgba(9, 20, 34, 0.05);
+}
+@media (min-width: 1100px) {
+  .shell__work:has(> .lf-side) {
+    padding-right: calc(var(--lf-side-w) + var(--space-4));
+  }
+}
+
 /* ── A file opened from a conversation (`FilePanel`): centered over it in the viewer's frame ───────────────────────── */
 
 /*

@@ -922,8 +922,9 @@
       // conversation is a column of the work area beside the file's page, with no scrim, never over it (ADR 0199).
       // One opened from a dialog (a file over the viewer) hangs inside it and floats over the dialog's box, its scrim
       // dimming only the dialog: the dialog is its frame there, the window everywhere else. A file opened from a
-      // conversation (`.lf-sheet`) is centered in the viewer's frame instead, 16 from every edge.
-      for (const pane of document.querySelectorAll(".thread-panel:not([style], .lf-talk)")) {
+      // conversation (`.lf-sheet`) is centered in the viewer's frame instead, 16 from every edge. This fork docks it
+      // beside the conversation on a wide window (`.lf-side`), the same kind of docked card as `.lf-talk`.
+      for (const pane of document.querySelectorAll(".thread-panel:not([style], .lf-talk, .lf-side)")) {
         if (!seen(pane)) continue;
         const a = pane.getBoundingClientRect();
         const host = pane.parentElement?.closest(".ac-details");

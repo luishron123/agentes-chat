@@ -1,17 +1,21 @@
 import { useArtifact } from "@agenteschat/client";
+import { useMatchMedia } from "@agenteschat/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useOrg } from "@/components/org-context";
 import { SidePanel } from "@/components/SidePanel";
 import { nearerEsc } from "@/hooks/useEscClose";
 import type { FilePanelPlace } from "@/lib/open-param";
+import { LIVE_TALK_DOCKED, SIDE_DOCK, TalkGrip } from "./FileConversation";
 import { BlockBeside, PageBeside, WaitBeside } from "./FilePanelBodies";
 import { LiveFilePage, type LiveFileSearch } from "./LiveFilePage";
 import type { LivePanelControls } from "./LiveHeader";
 import { cachedKind } from "./open";
 import "@/components/threads/threads.css";
+import "./talk-grip.css";
 
 /**
  * A live file opened from a preview in a conversation (a channel's, a DM's, a thread's), instead of on its own page,
@@ -25,6 +29,10 @@ import "@/components/threads/threads.css";
  * An interactive panel or an agent's page opens in it too, under a bar of its own (`FilePanelBodies`), ↗ opening
  * its window. "Citar" on words in any of them goes to the conversation's composer under the sheet (`onQuote`), where
  * there is one to write in.
+ * On a wide window (`LIVE_TALK_DOCKED`), this fork docks it beside the conversation instead, as it did up to
+ * 0.1.26: a card hung from the work area, the conversation it came from still in sight and in use beside it (its
+ * context, its composer for notes and Citar), about 60% of the width until the person drags its handle (`SIDE_DOCK`),
+ * the width kept. Narrower, and opened from the viewer, it is the official one.
  */
 export function FilePanel({
   place,
@@ -40,6 +48,8 @@ export function FilePanel({
   const { t } = useTranslation();
   const { org } = useOrg();
   const navigate = useNavigate();
+  const wide = useMatchMedia(LIVE_TALK_DOCKED);
+  const docked = wide && !over;
   const qc = useQueryClient();
   const query = useArtifact(org.id, place.fileId);
   const title = query.data?.title;
@@ -64,6 +74,7 @@ export function FilePanel({
   // own keys run first (a cell's typing undone), then it only leaves the editor's keyboard, the panel taking it; the
   // next Esc closes the panel. A document's text is the one exception to "taken already": its editor (ProseMirror)
   // prevents every Esc's default, using none. The file's conversation closes itself first.
+  const dock = useRef<HTMLElement>(null);
   const onKey = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== "Escape") return;
     const target = e.target instanceof HTMLElement ? e.target : null;
@@ -72,7 +83,7 @@ export function FilePanel({
       if (e.defaultPrevented && !target.classList.contains("ProseMirror")) return;
       e.preventDefault();
       target.blur();
-      sheet.current?.focus({ preventScroll: true });
+      (docked ? dock.current : sheet.current)?.focus({ preventScroll: true });
       return;
     }
     if (e.defaultPrevented || nearerEsc(e.nativeEvent)) return;
@@ -86,7 +97,7 @@ export function FilePanel({
   closeRef.current = onClose;
   useEffect(() => {
     const el = sheet.current;
-    if (!el) return;
+    if (docked || !el) return;
     const onSelf = (e: globalThis.KeyboardEvent) => {
       if (e.target !== el || e.key !== "Escape" || e.defaultPrevented || nearerEsc(e)) return;
       e.preventDefault();
@@ -94,7 +105,7 @@ export function FilePanel({
     };
     el.addEventListener("keydown", onSelf);
     return () => el.removeEventListener("keydown", onSelf);
-  }, []);
+  }, [docked]);
   const label = title ?? t("shell.drive");
   const page =
     kind === "block" ? (
@@ -107,6 +118,19 @@ export function FilePanel({
     ) : (
       <LiveFilePage fileId={place.fileId} search={search} onSearch={onSearch} panel={controls} />
     );
+  if (docked) {
+    // Hung from the work area, as the file's docked conversation is: the work area keeps its width on its right.
+    const work = document.querySelector<HTMLElement>(".shell__work");
+    return createPortal(
+      <>
+        {work && <TalkGrip work={work} dock={SIDE_DOCK} className="lf-talk-grip--side" />}
+        <aside ref={dock} className="thread-panel lf-side" aria-label={label} tabIndex={-1} onKeyDown={onKey}>
+          {page}
+        </aside>
+      </>,
+      work ?? document.body,
+    );
+  }
   return (
     <SidePanel
       label={label}

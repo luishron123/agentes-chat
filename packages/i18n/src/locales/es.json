@@ -11213,7 +11213,9 @@
     "side": {
       "label": "Hilo",
       "expand": "Abrir en pantalla completa",
-      "close": "Cerrar panel"
+      "close": "Cerrar panel",
+      "resize": "Ancho del hilo",
+      "resizeHint": "Arrastra para cambiar el ancho · doble clic para restablecerlo"
     },
     "view": {
       "in": "hilo en #{{channel}}",

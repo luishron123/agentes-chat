@@ -1,0 +1,66 @@
+/*
+ * An interactive panel or an agent's page in the sheet over a conversation (`FilePanel`, `FilePanelBodies`): its bar
+ * over its body, filling the sheet.
+ */
+.lf-side-item {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* As a live file's header in the same sheet (`.lf-head`): set apart by its space, its title wrapping whole (G9, G16). */
+.lf-side-item__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--page-x);
+}
+/* Narrow (a phone), the actions leave the title its own row and go on the next, at the end. */
+.lf-side-item__bar > .ac-acts {
+  margin-left: auto;
+}
+.lf-side-item__title {
+  flex: 1 1 10em;
+  min-width: 0;
+  padding-top: var(--space-1);
+  font-size: 14.5px;
+  line-height: 20px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+/* A panel: as large as the room under the bar, scrolling inside it. */
+.lf-side-item__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-4) var(--page-x) var(--space-6);
+}
+.lf-side-item__card.live-block {
+  max-width: 960px;
+  margin: 0 auto;
+}
+/* An agent's page: its frame fills the room under the bar, scrolling inside itself. */
+.lf-side-item__page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.lf-side-item__frame {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  background: #fff;
+}
+.lf-side-item__wait {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--ink-muted);
+}

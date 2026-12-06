@@ -15411,6 +15411,9 @@ export const en = {
     openWindow: "Open in a window",
     /** The × of a panel or a page open beside its conversation. */
     closeBig: "Close",
+    /** On the bar of an agent's page open beside its conversation: a click on a block of the page quotes it. */
+    pickBlock: "Select block",
+    pickBlockHint: "Click a block on the page to quote it. Esc to stop.",
     downloadAs: "Download as {{format}}",
     keep: "Keep in Drive",
     kept: "Kept in Drive",

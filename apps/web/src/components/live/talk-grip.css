@@ -62,3 +62,13 @@ html[data-grip-resizing] {
     background: color-mix(in srgb, var(--ink) 18%, transparent);
   }
 }
+/* Beside a file docked by a conversation on a wide window (`FilePanel`, `SIDE_DOCK`), the same gap at that
+   panel's edge. */
+.lf-talk-grip.lf-talk-grip--side {
+  right: calc(var(--lf-side-w) + 6px);
+}
+@media (hover: none) {
+  .lf-talk-grip.lf-talk-grip--side {
+    right: var(--lf-side-w);
+  }
+}

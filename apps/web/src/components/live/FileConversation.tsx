@@ -232,6 +232,26 @@ const TALK_DOCK: GripDock = {
   fallback: () => null,
 };
 
+/** A live file's panel beside a conversation: at least this wide, and it leaves the conversation at least this. */
+export const SIDE_MIN = 420;
+const SIDE_CHAT_MIN = 360;
+/** Its share of the work area until the person drags it. */
+const SIDE_SHARE = 0.6;
+const sideMax = (work: HTMLElement) => Math.max(SIDE_MIN, work.clientWidth - SIDE_CHAT_MIN);
+
+/**
+ * A file opened from a conversation on a wide window, docked beside it (`FilePanel`): the conversation it came from
+ * stays in sight and in use. Narrower, it is the sheet over the conversation.
+ */
+export const SIDE_DOCK: GripDock = {
+  prop: "--lf-side-w",
+  key: STORAGE_KEYS.liveSideWidth,
+  panel: ":scope > .lf-side",
+  min: SIDE_MIN,
+  max: sideMax,
+  fallback: (work) => clampTo(SIDE_DOCK, work, work.clientWidth * SIDE_SHARE),
+};
+
 /** A width within what `dock` allows in `work` now. */
 export const clampTo = (dock: GripDock, work: HTMLElement, width: number) =>
   Math.round(Math.min(dock.max(work), Math.max(dock.min, width)));

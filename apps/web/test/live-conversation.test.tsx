@@ -366,7 +366,7 @@ describe("a live file opened from a conversation", () => {
   }
   /** The file's panel (not the copy a closed one leaves while it plays its exit). */
   function side(): HTMLElement | null {
-    for (const el of document.querySelectorAll(".lf-side__in")) {
+    for (const el of document.querySelectorAll(".lf-side__in, aside.lf-side")) {
       const aside = el.closest("aside");
       if (aside && !aside.hasAttribute("data-leaving")) return aside;
     }
@@ -379,19 +379,19 @@ describe("a live file opened from a conversation", () => {
       return aside;
     });
 
-  test("its preview opens it centered over the channel, the conversation closed; × closes it, Back too", async () => {
+  test("its preview docks it beside the channel on a wide window, the conversation closed; × closes it, Back too", async () => {
     const { app, file } = await inChannel(3);
-    // The channel stays where it was, the file over it (in the address, so Back closes it).
+    // The channel stays where it was, the file beside it (in the address, so Back closes it).
     expect(app.router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${GENERAL_ID}`);
     expect(app.router.state.location.search).toMatchObject({ file: file.id });
     const aside = await shown();
-    // Centered in the viewer's frame, as a picture or a video opens: in <body> over its scrim, never at the window's
-    // right nor a column docked beside the channel (with the file's own conversation open, that made three columns).
-    expect(aside.classList.contains("lf-sheet")).toBe(true);
-    expect(aside.classList.contains("thread-panel--wide")).toBe(false);
-    expect(aside.parentElement).toBe(document.body);
-    expect(aside.previousElementSibling?.classList.contains("thread-panel__scrim")).toBe(true);
-    expect(document.querySelector(".shell__work > .thread-panel")).toBeNull();
+    // This fork: docked beside the channel on a wide window, the channel still in sight and in use (the official
+    // sheet over it stays for a narrow window, file-panel-beside.test.tsx): hung from the work area, which keeps its
+    // width; nothing dims behind it.
+    expect(aside.classList.contains("lf-side")).toBe(true);
+    expect(aside.parentElement?.classList.contains("shell__work")).toBe(true);
+    expect(aside.parentElement?.style.getPropertyValue("--lf-side-w")).toMatch(/^\d+px$/);
+    expect(document.querySelector(".thread-panel__scrim")).toBeNull();
     expect(document.querySelector(".channel__composer")).toBeTruthy();
     expect(within(aside).getByTestId("editor")).toBeTruthy();
     // Its conversation has messages, none for the person: closed, the file the panel's whole width.
@@ -421,7 +421,7 @@ describe("a live file opened from a conversation", () => {
     await settle(8);
     const talk = await waitFor(() => aside.querySelector(".lf-talk-inline") as HTMLElement);
     await waitFor(() => expect(within(talk).getByRole("heading", { name: "Conversa da planilha" })).toBeTruthy());
-    // Inside the file, never a column docked on the work area beside it.
+    // Inside the file, never a column of its own on the work area beside it.
     expect(panel()).toBeNull();
     // Beside the file, sized by the handle the viewer's comments have: dragged, the column takes that width.
     const body = talk.parentElement as HTMLElement;

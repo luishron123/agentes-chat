@@ -163,7 +163,13 @@ export function FileConversationPanel({
   if (inline) {
     return (
       <>
-        {host && <TalkGrip work={host} className="lf-talk-grip--inline" />}
+        {host && (
+          <TalkGrip
+            work={host}
+            dock={host.closest(".lf-side") ? SIDE_TALK_DOCK : undefined}
+            className="lf-talk-grip--inline"
+          />
+        )}
         <aside ref={placeGrip} className="lf-talk-inline" aria-label={label} onKeyDownCapture={onKey}>
           {body}
         </aside>
@@ -229,16 +235,36 @@ export const SIDE_DOCK: GripDock = {
 };
 
 /**
+ * The file's own conversation inside a file docked beside a conversation (`SIDE_DOCK`): the same width the person
+ * keeps, but never more than half the file's body (less the 16 and 12 around the column: live.css `.lf-side`), so the
+ * file keeps the other half; the stylesheet holds it there as the card is dragged narrower.
+ */
+const SIDE_TALK_DOCK: GripDock = {
+  ...TALK_DOCK,
+  min: 280,
+  max: (work) => Math.max(280, Math.floor((work.clientWidth - 28) / 2)),
+};
+
+/**
  * The handle on the docked conversation's left edge (`PanelGrip`, ADR 0199), set on `work`: the page's work area,
  * whose right padding keeps the page clear of it, the viewer's body beside a picture, a video or a PDF (ADR 0208), or
  * the body of a file opened from a conversation, whose column follows it. `className` places it there.
  */
-export function TalkGrip({ work, className }: { work: HTMLElement; className?: string }) {
+export function TalkGrip({
+  work,
+  className,
+  dock = TALK_DOCK,
+}: {
+  work: HTMLElement;
+  className?: string;
+  /** This fork: inside a file docked beside a conversation, `SIDE_TALK_DOCK`. */
+  dock?: GripDock;
+}) {
   const { t } = useTranslation();
   return (
     <PanelGrip
       work={work}
-      dock={TALK_DOCK}
+      dock={dock}
       label={t("live.conversation.resize")}
       hint={t("live.conversation.resizeHint")}
       className={className}

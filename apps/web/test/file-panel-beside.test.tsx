@@ -7,7 +7,7 @@ setupDom();
 
 import { closeAllLiveRooms, type Message } from "@agenteschat/client";
 import { draftKeyOf } from "@agenteschat/client/lib/composer-drafts";
-import { draftQuotes, forgetQuotes } from "@agenteschat/client/lib/quotes";
+import { draftQuotes, forgetQuotes, QUOTE_CHARS } from "@agenteschat/client/lib/quotes";
 import { SYSTEM } from "@agenteschat/live";
 import { type DocBlock, writeDocument } from "@agenteschat/live/document";
 import { setValues, sheetIds, sheetLocale } from "@agenteschat/live/spreadsheet";
@@ -578,6 +578,129 @@ describe("an agent's page beside its conversation", () => {
     await settle(4);
     expect(side()).toBeNull();
     expect(document.querySelector(".channel__composer")).toBeTruthy();
+  });
+
+  test("Selecionar bloco: first on its bar, on and off, the page told; each block clicked in it is quoted, the page its source", async () => {
+    const state = seedState();
+    const { api, page } = await withPage(state);
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    const aside = await openPage();
+    const { sent: told, says } = pageFrame();
+    await says({ agentesHtml: "ready" });
+    const pick = within(aside).getByRole("button", { name: "Selecionar bloco" });
+    // In the panel's bar, before "…" and ↗.
+    const acts = Array.from(aside.querySelectorAll(".lf-side-item__bar button")).map(
+      (b) => b.getAttribute("aria-label") ?? b.textContent,
+    );
+    expect(acts).toEqual(["Selecionar bloco", "Mais", "Abrir em janela", "Fechar"]);
+    expect(pick.getAttribute("aria-pressed")).toBe("false");
+    expect(pick.getAttribute("title")).toBe("Clique num bloco da página para citar. Esc sai.");
+    // Off, a block the page says was picked is nothing.
+    await says({ agentesHtml: "block", text: "Status", rect: PICKED });
+    expect(composerBox().value).toBe("");
+
+    // Turning it on drops a Citar button open over the page's words, and tells the page.
+    await says({ agentesHtml: "selection", text: "Versão 2 prevista", rect: PICKED });
+    expect(bar()).toBeTruthy();
+    await click(pick);
+    expect(pick.getAttribute("aria-pressed")).toBe("true");
+    expect(bar()).toBeNull();
+    expect(told).toContainEqual({ agentesHtml: "clear" });
+    expect(told.at(-1)).toEqual({ agentesHtml: "pick", on: true });
+    // Picking, the page's words get no button.
+    await says({ agentesHtml: "selection", text: "Versão 2 prevista", rect: PICKED });
+    expect(bar()).toBeNull();
+
+    // Only the page's own frame is heard; a blank block is nothing.
+    await says({ agentesHtml: "block", text: "Status", rect: PICKED }, window);
+    await says({ agentesHtml: "block", text: "   ", rect: PICKED });
+    await says({ agentesHtml: "block", text: 42, rect: PICKED });
+    expect(composerBox().value).toBe("");
+    // Three blocks in a row: three quotes, still picking, the panel still open.
+    await says({ agentesHtml: "block", text: "Status", rect: PICKED });
+    await says({ agentesHtml: "block", text: "Versão 2 prevista para sexta", rect: PICKED });
+    await says({ agentesHtml: "block", text: `Notas\n${Array(700).fill("palavra").join(" ")}`, rect: PICKED });
+    await settle(2);
+    const { text, sources } = drafted();
+    expect(sources).toEqual([...fromFile(page.id), ...fromFile(page.id), ...fromFile(page.id)]);
+    expect(text.startsWith("> Status\n\n> Versão 2 prevista para sexta\n\n> Notas\n> palavra palavra")).toBe(true);
+    expect(pick.getAttribute("aria-pressed")).toBe("true");
+    expect(side()).toBeTruthy();
+
+    await click(pick);
+    expect(pick.getAttribute("aria-pressed")).toBe("false");
+    expect(told.at(-1)).toEqual({ agentesHtml: "pick", on: false });
+
+    await click(screen().getByRole("button", { name: "Enviar" }));
+    await settle(8);
+    const body = String(posted(state).at(-1)?.body);
+    expect(body).toContain("> Status\n\n> Versão 2 prevista para sexta\n\n> Notas\n> palavra palavra");
+    // A long block is cut to a quote's size, with "…".
+    expect(body.length).toBeLessThan(QUOTE_CHARS * 2);
+    expect(body.endsWith("…")).toBe(true);
+  });
+
+  test("Selecionar bloco and Esc: the Citar button first, then the mode, then the panel; the page's own Esc turns it off too", async () => {
+    const state = seedState();
+    const { api } = await withPage(state);
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    const aside = await openPage();
+    const { sent: told, says } = pageFrame();
+    // Asked before the page started: told once it has.
+    const pick = within(aside).getByRole("button", { name: "Selecionar bloco" });
+    await click(pick);
+    expect(told).not.toContainEqual({ agentesHtml: "pick", on: true });
+    await says({ agentesHtml: "ready" });
+    expect(told.at(-1)).toEqual({ agentesHtml: "pick", on: true });
+
+    // Esc in the panel: the mode goes, the panel stays.
+    await esc(pick);
+    expect(pick.getAttribute("aria-pressed")).toBe("false");
+    expect(told.at(-1)).toEqual({ agentesHtml: "pick", on: false });
+    expect(side()).toBeTruthy();
+
+    // Esc pressed in the page while picking: the page turns it off there and says so, never as the page's Esc.
+    await click(pick);
+    await says({ agentesHtml: "pickoff" }, window);
+    expect(pick.getAttribute("aria-pressed")).toBe("true");
+    await says({ agentesHtml: "pickoff" });
+    expect(pick.getAttribute("aria-pressed")).toBe("false");
+    expect(side()).toBeTruthy();
+
+    // A block just picked went into the composer, which has the focus: Esc there still turns the mode off.
+    await click(pick);
+    await says({ agentesHtml: "block", text: "Status", rect: PICKED });
+    await settle(2);
+    expect(composerBox().value).toBe("> Status\n");
+    await act(async () => fireEvent.keyDown(composerBox(), { key: "Escape" }));
+    await settle(2);
+    expect(pick.getAttribute("aria-pressed")).toBe("false");
+    expect(side()).toBeTruthy();
+    expect(composerBox().value).toBe("> Status\n");
+
+    // Off, the Citar button on the page's words is as before: Esc drops it, then closes the panel.
+    await says({ agentesHtml: "selection", text: "Status", rect: PICKED });
+    expect(bar()).toBeTruthy();
+    await esc(pick);
+    expect(bar()).toBeNull();
+    expect(side()).toBeTruthy();
+    await esc(pick);
+    expect(side()).toBeNull();
+  });
+
+  test("in a conversation that can't be written in, the page has no Selecionar bloco", async () => {
+    const state = seedState();
+    const { api } = await withPage(state);
+    const ro = state.channels.find((c) => c.id === ENG_ID);
+    if (!ro) throw new Error("no channel");
+    ro.can = { post: false, callAgents: true, manage: false };
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    const aside = await openPage();
+    pageFrame();
+    expect(within(aside).queryByRole("button", { name: "Selecionar bloco" })).toBeNull();
   });
 
   test("while a handle moves, no frame takes the pointer", () => {

@@ -10,9 +10,14 @@ const LAYERS = '[role="dialog"], [role="menu"], [role="listbox"], dialog[open], 
  * inside itself (a live file's conversation beside the file, ADR 0199) asks this too.
  */
 export function nearerEsc(e: KeyboardEvent): boolean {
-  if (document.querySelector(LAYERS)) return true;
+  if (layerOpen()) return true;
   const from = e.target instanceof Element ? e.target : null;
   return Boolean(from?.closest("[data-esc-own]") || (holdsText(from) && !from?.closest("[data-esc-free]")));
+}
+
+/** A dialog, menu or picker is open, or anything else marked `data-esc-layer`: it takes Esc first. */
+export function layerOpen(): boolean {
+  return Boolean(document.querySelector(LAYERS));
 }
 
 /** The panels open now, the newest last: Esc closes that one alone (a panel can open over another). */

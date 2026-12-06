@@ -9,7 +9,7 @@ import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "re
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useOrg } from "@/components/org-context";
-import { type GripDock, PanelGrip } from "@/components/PanelGrip";
+import { clampTo, type GripDock, PanelGrip } from "@/components/PanelGrip";
 import { SidePanel } from "@/components/SidePanel";
 import { useDirectory } from "@/hooks/useDirectory";
 import { nearerEsc } from "@/hooks/useEscClose";
@@ -206,6 +206,26 @@ const TALK_DOCK: GripDock = {
   min: TALK_MIN,
   max: talkMax,
   fallback: () => null,
+};
+
+/** A live file's panel beside a conversation: at least this wide, and it leaves the conversation at least this. */
+export const SIDE_MIN = 420;
+const SIDE_CHAT_MIN = 360;
+/** Its share of the work area until the person drags it. */
+const SIDE_SHARE = 0.6;
+const sideMax = (work: HTMLElement) => Math.max(SIDE_MIN, work.clientWidth - SIDE_CHAT_MIN);
+
+/**
+ * A file opened from a conversation on a wide window, docked beside it (`FilePanel`): the conversation it came from
+ * stays in sight and in use. Narrower, it is the official sheet over the conversation.
+ */
+export const SIDE_DOCK: GripDock = {
+  prop: "--lf-side-w",
+  key: STORAGE_KEYS.liveSideWidth,
+  panel: ":scope > .lf-side",
+  min: SIDE_MIN,
+  max: sideMax,
+  fallback: (work) => clampTo(SIDE_DOCK, work, work.clientWidth * SIDE_SHARE),
 };
 
 /**

@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setupDom } from "@agenteschat/ui/testing/dom";
@@ -11,14 +11,16 @@ import { draftQuotes, forgetQuotes, QUOTE_CHARS } from "@agenteschat/client/lib/
 import { SYSTEM } from "@agenteschat/live";
 import { type DocBlock, writeDocument } from "@agenteschat/live/document";
 import { setValues, sheetIds, sheetLocale } from "@agenteschat/live/spreadsheet";
+import type { RouterHistory } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { TextSelection } from "prosemirror-state";
 import { docViewOf } from "@/components/live/document";
+import { holdBackForOverlays } from "@/hooks/useBackCloses";
 import { ADA_ID, createFakeApi, ENG_ID, fakeLiveOf, NOW, ORG_ID, seedState } from "./fake-api";
 import { renderApp, screen, settle } from "./render";
 
 /**
- * What opens in the sheet over a conversation (`FilePanel`) besides what the official app opens there (a live
+ * What opens in the panel docked beside a conversation (`FilePanel`, the official sheet over it on a narrow window) besides what the official app opens there (a live
  * file's own page): an interactive panel and an agent's page, each under a bar of its own; and "Citar" on words of
  * any of them (a panel, a page, a document, a sheet's cells) into that conversation's composer (#1844's quote lines),
  * the file their source. Esc: the Citar button first; in an editor, the editor's, then out of it; then the panel.
@@ -46,7 +48,7 @@ async function esc(el: Element = document.body) {
   await act(async () => fireEvent.keyDown(el, { key: "Escape", keyCode: 27 }));
   await settle(2);
 }
-const side = () => document.querySelector("aside.lf-sheet") as HTMLElement | null;
+const side = () => document.querySelector("aside.lf-side") as HTMLElement | null;
 const bar = () => document.querySelector<HTMLElement>(".quote-pick");
 /** The channel's composer: its words, and where each passage quoted in them came from. */
 const composerBox = () => document.querySelector(".channel__composer textarea") as HTMLTextAreaElement;
@@ -129,7 +131,7 @@ async function openPanel(root: ParentNode = document) {
 }
 
 describe("an interactive panel opened beside its conversation", () => {
-  test("its expand button opens it over the channel, in the address; × closes it, Back too", async () => {
+  test("its expand button docks it beside the channel, in the address; × closes it, Back too", async () => {
     const state = seedState();
     const { api, panel } = await withPanel(state);
     const app = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
@@ -137,11 +139,12 @@ describe("an interactive panel opened beside its conversation", () => {
     const aside = await openPanel();
     expect(app.router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
     expect(app.router.state.location.search).toMatchObject({ file: panel.id });
-    // Where the official app opens a live file from a conversation (ADR 0196, 2026-12-05): centered over it, in the
-    // viewer's frame; the conversation stays under it, its composer where Citar writes. No window.
-    expect(aside.classList.contains("lf-sheet")).toBe(true);
-    expect(aside.parentElement).toBe(document.body);
-    expect(document.querySelector(".shell__work > .thread-panel")).toBeNull();
+    // Docked on a wide window, the conversation still in sight and in use beside it, its composer where Citar writes;
+    // hung from the work area, which keeps its width; nothing dims behind it. No window.
+    expect(aside.classList.contains("lf-sheet")).toBe(false);
+    expect(aside.parentElement?.classList.contains("shell__work")).toBe(true);
+    expect(aside.parentElement?.style.getPropertyValue("--lf-side-w")).toMatch(/^\d+px$/);
+    expect(document.querySelector(".thread-panel__scrim")).toBeNull();
     expect(document.querySelector(".channel__composer")).toBeTruthy();
     expect(screen().queryByRole("dialog")).toBeNull();
     expect(within(aside).getByText("Painel do projeto", { selector: ".lf-side-item__title" })).toBeTruthy();
@@ -231,7 +234,7 @@ describe("an interactive panel opened beside its conversation", () => {
     expect(document.querySelector(".channel__composer")).toBeTruthy();
   });
 
-  test("in a thread: it opens over the channel, the thread closed; Citar goes to the channel's composer", async () => {
+  test("in a thread: it docks beside the channel, the thread closed; Citar goes to the channel's composer", async () => {
     const state = seedState();
     const { api, panel } = await withPanel(state, { threadId: "m-1" });
     await renderApp(`/org/${ORG_ID}/c/${ENG_ID}?thread=m-1`, { api });
@@ -245,7 +248,7 @@ describe("an interactive panel opened beside its conversation", () => {
     expect(drafted()).toEqual({ text: "> Revisão do projeto\n", sources: fromFile(panel.id) });
   });
 
-  test("a page of its own (a frame) opens there too, its words not for Citar", async () => {
+  test("a page of its own (a frame) opens beside too, its words not for Citar", async () => {
     const state = seedState();
     const { api } = await withPanel(state, { html: true });
     await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
@@ -276,7 +279,7 @@ async function withDocument(state: ReturnType<typeof seedState>) {
   carrying(state, file.id, { messageId: "d-1" });
   return { api, file };
 }
-const docView = () => docViewOf(document.querySelector("aside.lf-sheet .lf-doc__body"));
+const docView = () => docViewOf(document.querySelector("aside.lf-side .lf-doc__body"));
 async function openDocument() {
   await click(screen().getByRole("button", { name: "Abrir Notas de estudo" }));
   await waitFor(() => expect(docView()?.state.doc.textContent).toContain("Leituras"));
@@ -371,17 +374,17 @@ async function withSheet(state: ReturnType<typeof seedState>) {
   carrying(state, file.id, { messageId: "s-1" });
   return { api, file };
 }
-const cellField = () => document.querySelector<HTMLTextAreaElement>("aside.lf-sheet .sheet-editor__input");
+const cellField = () => document.querySelector<HTMLTextAreaElement>("aside.lf-side .sheet-editor__input");
 const sheetEditing = () =>
-  document.querySelector("aside.lf-sheet .sheet-grid__editor")?.getAttribute("data-editing") === "true";
+  document.querySelector("aside.lf-side .sheet-grid__editor")?.getAttribute("data-editing") === "true";
 async function openSheet() {
   await click(screen().getByRole("button", { name: "Abrir Cronograma" }));
-  await waitFor(() => expect(document.querySelector("aside.lf-sheet .sheet-grid")).not.toBeNull());
+  await waitFor(() => expect(document.querySelector("aside.lf-side .sheet-grid")).not.toBeNull());
   await settle(2);
   return side() as HTMLElement;
 }
 async function goTo(a1: string) {
-  const box = document.querySelector<HTMLInputElement>("aside.lf-sheet .sheet-bar__name") as HTMLInputElement;
+  const box = document.querySelector<HTMLInputElement>("aside.lf-side .sheet-bar__name") as HTMLInputElement;
   await act(async () => {
     fireEvent.focus(box);
     fireEvent.change(box, { target: { value: a1 } });
@@ -432,7 +435,7 @@ describe("a spreadsheet beside its conversation", () => {
     await esc(cellField() as HTMLTextAreaElement);
     expect(sheetEditing()).toBe(false);
     expect(side()).toBeTruthy();
-    expect(document.querySelector<HTMLTextAreaElement>("aside.lf-sheet .sheet-bar__input")?.value).toBe("Jan");
+    expect(document.querySelector<HTMLTextAreaElement>("aside.lf-side .sheet-bar__input")?.value).toBe("Jan");
     await esc(document.activeElement as HTMLElement);
     expect(side()).toBeTruthy();
     expect(document.activeElement === aside).toBe(true);
@@ -454,7 +457,7 @@ async function withPage(state: ReturnType<typeof seedState>) {
 }
 /** The open page's frame, its window stood in for (happy-dom runs no page): what we post to it is kept. */
 function pageFrame() {
-  const frame = document.querySelector("aside.lf-sheet iframe") as HTMLIFrameElement;
+  const frame = document.querySelector("aside.lf-side iframe") as HTMLIFrameElement;
   const sent: unknown[] = [];
   const win = { postMessage: (m: unknown) => sent.push(m) };
   Object.defineProperty(frame, "contentWindow", { configurable: true, value: win });
@@ -473,7 +476,7 @@ async function openPage() {
 }
 
 describe("an agent's page beside its conversation", () => {
-  test("its card opens it over the channel, isolated as everywhere; ↗ opens its window", async () => {
+  test("its card docks it beside the channel, isolated as everywhere; ↗ opens its window", async () => {
     const state = seedState();
     const { api, page } = await withPage(state);
     const app = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
@@ -678,5 +681,103 @@ describe("an agent's page beside its conversation", () => {
   test("while a handle moves, no frame takes the pointer", () => {
     const css = readFileSync(join(import.meta.dir, "../src/components/live/talk-grip.css"), "utf8");
     expect(css).toMatch(/html:has\(\.lf-talk-grip\[data-active\]\) iframe \{\s*pointer-events: none;\s*\}/);
+  });
+});
+
+describe("this fork's dock beside the conversation", () => {
+  test("its handle sets the width, kept for the next file; the pointer crosses a frame while it moves", async () => {
+    const state = seedState();
+    const { api } = await withPage(state);
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    const work = document.querySelector(".shell__work") as HTMLElement;
+    Object.defineProperty(work, "clientWidth", { configurable: true, value: 1400 });
+    // The width the dock sets on the work area, in pixels; null while nothing is docked.
+    const sideWidth = () => {
+      const value = work.style.getPropertyValue("--lf-side-w");
+      return value ? Number.parseFloat(value) : null;
+    };
+    let aside = await openPage();
+    expect(aside.parentElement).toBe(work);
+    // 60% of the work area until dragged.
+    expect(sideWidth()).toBe(840);
+    const handle = () => document.querySelector(".lf-talk-grip--side") as HTMLElement;
+    // The widest it goes leaves the conversation 360.
+    await act(async () => fireEvent.keyDown(handle(), { key: "End" }));
+    expect(sideWidth()).toBe(1040);
+    // While it moves the kit marks its handle active, and the page's frame lets the pointer through (talk-grip.css);
+    // a lost capture ends the drag.
+    fireEvent.pointerDown(handle(), { button: 0, pointerId: 1, clientX: 600 });
+    expect(handle().hasAttribute("data-active")).toBe(true);
+    fireEvent(handle(), new PointerEvent("lostpointercapture", { bubbles: true, pointerId: 1 }));
+    await settle(2);
+    expect(handle().hasAttribute("data-active")).toBe(false);
+    // Closed, the work area gives its room back; opened again, it is at the width the person left.
+    await click(within(aside).getByRole("button", { name: "Fechar" }));
+    await settle(4);
+    expect(side()).toBeNull();
+    expect(sideWidth()).toBeNull();
+    aside = await openPage();
+    expect(aside.parentElement).toBe(work);
+    expect(sideWidth()).toBe(1040);
+  });
+
+  test("the address holds it open: Back closes it by moving the URL, Forward opens it again", async () => {
+    const state = seedState();
+    const { api, file } = await withDocument(state);
+    const app = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    const aside = await openDocument();
+    // The hold that closes an overlay on Back (`holdBackForOverlays`, where overlays have no entries of their own) lets
+    // it through, as it does an official pane the URL holds: held, it closed the panel with an Esc and an entry of its
+    // own, which left nothing for Forward.
+    expect(aside.hasAttribute("data-in-address")).toBe(true);
+    const blockers: Parameters<RouterHistory["block"]>[0][] = [];
+    const history = {
+      block: (b: Parameters<RouterHistory["block"]>[0]) => {
+        blockers.push(b);
+        return () => {};
+      },
+      back: () => {},
+    } as unknown as RouterHistory;
+    const undo = holdBackForOverlays(history, () => false);
+    try {
+      expect(await blockers[0]?.blockerFn({ action: "BACK" } as never)).toBe(false);
+    } finally {
+      undo();
+    }
+    expect(side()).toBe(aside);
+    expect(app.router.state.location.search).toMatchObject({ file: file.id });
+    await act(async () => app.router.history.back());
+    await settle(8);
+    expect(side()).toBeNull();
+    expect(app.router.state.location.search).not.toHaveProperty("file");
+    await act(async () => app.router.history.forward());
+    await settle(8);
+    expect(app.router.state.location.search).toMatchObject({ file: file.id });
+    await waitFor(() => expect(side()).toBeTruthy());
+  });
+
+  test("on a narrow window it is the official sheet over the conversation", async () => {
+    const real = window.matchMedia.bind(window);
+    const media = spyOn(window, "matchMedia").mockImplementation((query: string) =>
+      query === "(min-width: 1100px)"
+        ? ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} } as unknown as MediaQueryList)
+        : real(query),
+    );
+    try {
+      const state = seedState();
+      const { api } = await withPanel(state);
+      await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+      await settle(12);
+      await click(within(card()).getByRole("button", { name: "Abrir grande" }));
+      await settle(6);
+      const sheet = await waitFor(() => document.querySelector("aside.lf-sheet") as HTMLElement);
+      expect(sheet.parentElement).toBe(document.body);
+      expect(document.querySelector(".shell__work > .thread-panel")).toBeNull();
+      expect(document.querySelector(".lf-talk-grip--side")).toBeNull();
+    } finally {
+      media.mockRestore();
+    }
   });
 });

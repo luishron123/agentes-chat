@@ -27,3 +27,13 @@ html:has(.lf-talk-grip[data-active]) iframe {
     width: var(--space-6);
   }
 }
+/* This fork: beside a file docked by a conversation on a wide window (`FilePanel`, `SIDE_DOCK`), the same gap at that
+   panel's edge. */
+.lf-talk-grip.lf-talk-grip--side {
+  right: calc(var(--lf-side-w) + 6px);
+}
+@media (hover: none) {
+  .lf-talk-grip.lf-talk-grip--side {
+    right: var(--lf-side-w);
+  }
+}

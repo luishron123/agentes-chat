@@ -3497,7 +3497,7 @@ function ChannelView({
                               {actions.quote && (
                                 <QuoteSelection
                                   scope={scroller}
-                                  onQuote={(text, messageId) => actions.quote?.(text, { kind: "message", messageId })}
+                                  onQuote={(text, source) => actions.quote?.(text, source)}
                                 />
                               )}
                               <DraftComposer
@@ -3833,7 +3833,12 @@ function ChannelView({
               )}
               {filePlace && (
                 <Suspense fallback={null}>
-                  <FilePanel key={filePlace.fileId} place={filePlace} onClose={closeFilePanel} />
+                  <FilePanel
+                    key={filePlace.fileId}
+                    place={filePlace}
+                    onClose={closeFilePanel}
+                    {...(actions.quote ? { onQuote: actions.quote } : {})}
+                  />
                 </Suspense>
               )}
             </ThreadsAndFiles>

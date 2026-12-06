@@ -13,6 +13,13 @@
   right: calc(var(--lf-talk-w) + 6px);
   width: var(--space-3);
 }
+/*
+ * While one moves (the kit marks its handle active), no frame (an agent's page, a PDF) takes the pointer as it passes
+ * over one: Safari would hand it the moves and the release and leave the drag stuck.
+ */
+html:has(.lf-talk-grip[data-active]) iframe {
+  pointer-events: none;
+}
 /* Under a finger there is no hover to find it by: a wider place to press (the kit's bar shows, faint). */
 @media (hover: none) {
   .lf-talk-grip {

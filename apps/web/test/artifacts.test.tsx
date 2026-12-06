@@ -202,7 +202,7 @@ describe("artifact cards in the chat", () => {
     expect(html.querySelector("iframe")).toBeNull();
   });
 
-  test("a page's card opens in the window at once: the page the card read, not read again first", async () => {
+  test("a page's card opens it at once: the page the card read, not read again first", async () => {
     const { api, a } = await (async () => {
       offScreen = onScreen(".artifact-tile__page");
       return openChannel();
@@ -211,8 +211,10 @@ describe("artifact cards in the chat", () => {
     // From now on reading the page never answers: the window can only show what the card already read.
     const get = api.artifacts.get;
     api.artifacts.get = (orgId, id, version) => (id === a.html.id ? new Promise(() => {}) : get(orgId, id, version));
-    const dialog = await openCard("Painel de erros da semana");
-    const frame = dialog.querySelector("iframe") as HTMLIFrameElement;
+    // In a conversation it opens over it.
+    await click(screen().getByRole("button", { name: "Abrir Painel de erros da semana" }));
+    await settle(6);
+    const frame = document.querySelector("aside.lf-sheet iframe") as HTMLIFrameElement;
     expect(frame).not.toBeNull();
     expect(frame.getAttribute("title")).toBe("Página: Painel de erros da semana");
   });
@@ -509,7 +511,10 @@ describe("artifact viewer", () => {
 
   test("html: only in a sandboxed iframe, with scripts and forms and never allow-same-origin", async () => {
     await openChannel();
-    const dialog = await openCard("Painel de erros da semana");
+    // Its window: the card's "…" (a click opens it large in the conversation).
+    await pick(document.body, "Mais ações: Painel de erros da semana", "Abrir em janela");
+    await settle(6);
+    const dialog = screen().getByRole("dialog", { name: "Painel de erros da semana" });
     await settle(3);
     const frame = dialog.querySelector("iframe") as HTMLIFrameElement;
     expect(frame).not.toBeNull();

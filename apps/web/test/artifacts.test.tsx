@@ -211,10 +211,10 @@ describe("artifact cards in the chat", () => {
     // From now on reading the page never answers: the window can only show what the card already read.
     const get = api.artifacts.get;
     api.artifacts.get = (orgId, id, version) => (id === a.html.id ? new Promise(() => {}) : get(orgId, id, version));
-    // In a conversation it opens over it.
+    // In a conversation it opens beside it.
     await click(screen().getByRole("button", { name: "Abrir Painel de erros da semana" }));
     await settle(6);
-    const frame = document.querySelector("aside.lf-sheet iframe") as HTMLIFrameElement;
+    const frame = document.querySelector("aside.lf-side iframe") as HTMLIFrameElement;
     expect(frame).not.toBeNull();
     expect(frame.getAttribute("title")).toBe("Página: Painel de erros da semana");
   });

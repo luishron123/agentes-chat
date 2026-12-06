@@ -619,6 +619,22 @@ describe("the dock beside the conversation on a wide window", () => {
     expect(Number.parseFloat(work.style.getPropertyValue("--lf-side-w"))).toBe(1040);
   });
 
+  test("the document's own conversation inside it takes at most half of it, never the window's", async () => {
+    const state = seedState();
+    const { api } = await withDocument(state);
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    const aside = await openDocument();
+    await click(within(aside).getByRole("button", { name: /^Conversa/ }));
+    await settle(8);
+    const handle = await waitFor(() => aside.querySelector(".lf-talk-grip--inline") as HTMLElement);
+    const body = aside.querySelector(".lf-body") as HTMLElement;
+    // The card at its default 672: the column gets half of it less the 16 and 12 around it, the file the rest.
+    Object.defineProperty(body, "clientWidth", { configurable: true, value: 672 });
+    await act(async () => fireEvent.keyDown(handle, { key: "End" }));
+    expect(Number.parseFloat(body.style.getPropertyValue("--lf-talk-w"))).toBe(322);
+  });
+
   test("on a narrow window it is the sheet over the conversation", async () => {
     const real = window.matchMedia.bind(window);
     const media = spyOn(window, "matchMedia").mockImplementation((query: string) =>

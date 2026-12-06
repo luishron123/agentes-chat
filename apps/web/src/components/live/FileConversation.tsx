@@ -171,7 +171,13 @@ export function FileConversationPanel({
   if (inline) {
     return (
       <>
-        {host && <TalkGrip work={host} className="lf-talk-grip--inline" />}
+        {host && (
+          <TalkGrip
+            work={host}
+            dock={host.closest(".lf-side") ? SIDE_TALK_DOCK : undefined}
+            className="lf-talk-grip--inline"
+          />
+        )}
         <aside ref={placeGrip} className="lf-talk-inline" aria-label={label} onKeyDownCapture={onKey}>
           {body}
         </aside>
@@ -250,6 +256,17 @@ export const SIDE_DOCK: GripDock = {
   min: SIDE_MIN,
   max: sideMax,
   fallback: (work) => clampTo(SIDE_DOCK, work, work.clientWidth * SIDE_SHARE),
+};
+
+/**
+ * The file's own conversation inside a file docked beside a conversation (`SIDE_DOCK`): the same width the person
+ * keeps, but never more than half the file's body (less the 16 and 12 around the column: live.css `.lf-side`), so the
+ * file keeps the other half; the stylesheet holds it there as the card is dragged narrower.
+ */
+const SIDE_TALK_DOCK: GripDock = {
+  ...TALK_DOCK,
+  min: 280,
+  max: (work) => Math.max(280, Math.floor((work.clientWidth - 28) / 2)),
 };
 
 /** A width within what `dock` allows in `work` now. */

@@ -261,6 +261,28 @@
     padding-right: calc(var(--lf-side-w) + var(--space-4));
   }
 }
+/* The file's own conversation inside it (`.lf-talk-inline`, `SIDE_TALK_DOCK`), measured on this card (a container,
+   `.thread-panel`), not on the window: at most half of it (less the 16 and 12 around the column), the file keeping the
+   rest; on a card under 640, it takes the card, as it does on a narrow window. */
+.lf-side .lf-body:has(> .lf-talk-inline) {
+  --lf-inline-w: min(var(--lf-talk-w, 460px), calc(50cqw - 14px));
+}
+@container thread-dock (max-width: 639.98px) {
+  .lf-side .lf-body:has(> .lf-talk-inline) {
+    gap: 0;
+    padding: 0;
+  }
+  .lf-side .lf-body:has(> .lf-talk-inline) > .lf-stage,
+  .lf-side .lf-talk-grip.lf-talk-grip--inline {
+    display: none;
+  }
+  .lf-side .lf-talk-inline {
+    flex: 1 1 auto;
+    width: auto;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
 
 /* ── A file opened from a conversation (`FilePanel`): centered over it in the viewer's frame ───────────────────────── */
 

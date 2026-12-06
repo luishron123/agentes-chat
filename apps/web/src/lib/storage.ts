@@ -94,6 +94,8 @@ export const STORAGE_KEYS = {
   dmSidebar: "agentes.dm.sidebar",
   /** Prefix (`.<user id>.<org id>`): the width (px) the person dragged a live file's conversation to there. */
   liveTalkWidth: "agentes.live.talkWidth",
+  /** Prefix (`.<user id>.<org id>`): the width (px) the person dragged a thread's side panel to there (`THREAD_DOCK`). */
+  threadWidth: "agentes.thread.width",
   /** Prefix (`.<user id>.<org id>`): the width (px) the person dragged the sidebar to there (`SidebarGrip`). */
   sidebarWidth: "agentes.sidebar.width",
   /** The server release whose notice this browser already showed (`ServerUpdateNotice`). */

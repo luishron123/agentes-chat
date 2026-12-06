@@ -11615,6 +11615,8 @@ export const en = {
       label: "Thread",
       expand: "Open full screen",
       close: "Close panel",
+      resize: "Thread width",
+      resizeHint: "Drag to resize · double-click to reset",
     },
     view: {
       in: "thread in #{{channel}}",

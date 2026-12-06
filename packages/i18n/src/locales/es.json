@@ -14343,6 +14343,8 @@
     "openBig": "Abrir en grande",
     "openWindow": "Abrir en una ventana",
     "closeBig": "Cerrar",
+    "pickBlock": "Seleccionar bloque",
+    "pickBlockHint": "Haz clic en un bloque de la página para citarlo. Esc para salir.",
     "downloadAs": "Descargar como {{format}}",
     "keep": "Guardar en el Drive",
     "kept": "Guardado en el Drive",

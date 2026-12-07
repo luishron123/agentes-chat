@@ -22,6 +22,7 @@ afterEach(() => {
   steerStore.reset();
   cleanup();
   Reflect.deleteProperty(document, "visibilityState");
+  Reflect.deleteProperty(document, "hasFocus");
 });
 
 const THREAD_ID = "0198f000-0000-7000-8000-000000000001";
@@ -81,6 +82,23 @@ describe("the open conversation reads itself again on a thread's reply", () => {
     await mine({ type: "channel.activity", channelId: ENG_ID, threadId: THREAD_ID });
     expect(reads()).toBe(before);
     await visibility("visible");
+    await settle(3);
+    expect(reads()).toBeGreaterThan(before);
+  });
+
+  test("with its window in view but without the focus (a desktop app left open behind others) nothing is marked until it is focused again", async () => {
+    const { mine, reads } = await open();
+    await act(async () => {
+      Object.defineProperty(document, "hasFocus", { configurable: true, value: () => false });
+      window.dispatchEvent(new Event("blur"));
+    });
+    const before = reads();
+    await mine({ type: "channel.activity", channelId: ENG_ID, threadId: THREAD_ID });
+    expect(reads()).toBe(before);
+    await act(async () => {
+      Object.defineProperty(document, "hasFocus", { configurable: true, value: () => true });
+      window.dispatchEvent(new Event("focus"));
+    });
     await settle(3);
     expect(reads()).toBeGreaterThan(before);
   });

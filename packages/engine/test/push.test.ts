@@ -656,7 +656,7 @@ describe("Android push (FCM)", () => {
       latest: { text: "oi" },
     });
     const push = createPhonePushSender({ android: null, ios: createFakePushSender() });
-    expect(await deliverPush({ db: f.db, push }, n?.id ?? "")).toEqual({ sent: 0, removed: 0, failed: 0 });
+    expect(await deliverPush({ db: f.db, push }, n?.id ?? "")).toEqual({ sent: 0, removed: 0, failed: 0, skipped: 1 });
     expect(await listPushDevices(f.db, bia.id)).toHaveLength(1);
 
     // So a browser's failure that may work later is still tried again.
@@ -681,13 +681,23 @@ describe("Android push (FCM)", () => {
     });
     const fcm = createFakePushSender();
     const keyless = createPhonePushSender({ android: fcm, ios: null });
-    expect(await deliverPush({ db: f.db, push: keyless }, n?.id ?? "")).toEqual({ sent: 1, removed: 0, failed: 0 });
+    expect(await deliverPush({ db: f.db, push: keyless }, n?.id ?? "")).toEqual({
+      sent: 1,
+      removed: 0,
+      failed: 0,
+      skipped: 1,
+    });
     expect(fcm.sent.map((m) => m.to)).toEqual([FCM_BIA]);
     expect(await listPushDevices(f.db, bia.id)).toHaveLength(2);
 
     // Only the iPhone: nothing sent is still no failure, so the outbox doesn't try again.
     const onlyIos = createPhonePushSender({ android: null, ios: null });
-    expect(await deliverPush({ db: f.db, push: onlyIos }, n?.id ?? "")).toEqual({ sent: 0, removed: 0, failed: 0 });
+    expect(await deliverPush({ db: f.db, push: onlyIos }, n?.id ?? "")).toEqual({
+      sent: 0,
+      removed: 0,
+      failed: 0,
+      skipped: 2,
+    });
     expect(await listPushDevices(f.db, bia.id)).toHaveLength(2);
 
     // The key arrives: the same registration is pushed, with no new build and no new sign-in.
@@ -695,6 +705,47 @@ describe("Android push (FCM)", () => {
     const keyed = createPhonePushSender({ android: createFakePushSender(), ios: apns });
     expect((await deliverPush({ db: f.db, push: keyed }, n?.id ?? "")).sent).toBe(2);
     expect(apns.sent.map((m) => m.to)).toEqual([TOKEN_BIA]);
+  });
+
+  test("a push job some phone didn't get says so in the server's log; one every device got says nothing", async () => {
+    f = await setup();
+    const bia = await addMember(f.db, f.org.id, "member", "bia");
+    await registerPushDevice(f.db, bia.id, { token: TOKEN_BIA, platform: "ios", locale: "pt-BR" });
+    await registerPushDevice(f.db, bia.id, { token: FCM_BIA, platform: "android", locale: "pt-BR" });
+    const warned: { message: string; data?: Record<string, unknown> }[] = [];
+    const log = {
+      info: () => {},
+      warn: (message: string, data?: Record<string, unknown>) => warned.push({ message, data }),
+    };
+
+    // The iPhone is skipped (as by a relay that sends it nothing): the job ends, and the log tells it.
+    const skipping = createPhonePushSender({ android: createFakePushSender(), ios: null });
+    const [n] = await notify(deps(), {
+      orgId: f.org.id,
+      userIds: [bia.id],
+      kind: "mention",
+      groupKey: "mention:log-skipped",
+      actor: { type: "agent", id: f.agent.id },
+      source: { channelId: f.general.id },
+      latest: { text: "oi" },
+    });
+    await drainOutbox(f.db, createJobHandlers({ ...f.jobDeps, push: skipping, log }));
+    expect(warned).toHaveLength(1);
+    expect(warned[0]?.data).toMatchObject({ notificationId: n?.id, sent: 1, skipped: 1, failed: 0, removed: 0 });
+
+    // Both phones took it: nothing in the log.
+    await notify(deps(), {
+      orgId: f.org.id,
+      userIds: [bia.id],
+      kind: "mention",
+      groupKey: "mention:log-sent",
+      actor: { type: "agent", id: f.agent.id },
+      source: { channelId: f.general.id },
+      latest: { text: "oi de novo" },
+    });
+    const both = createPhonePushSender({ android: createFakePushSender(), ios: createFakePushSender() });
+    await drainOutbox(f.db, createJobHandlers({ ...f.jobDeps, push: both, log }));
+    expect(warned).toHaveLength(1);
   });
 });
 

@@ -453,6 +453,7 @@ import { useMentionSearch } from "@/hooks/useMentionSearch";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useAgentLines } from "@/hooks/usePresence";
 import { useRightHandLook } from "@/hooks/useRightHandLook";
+import { useWindowActive } from "@/hooks/useWindowActive";
 import { useHeaderSearch } from "@/hooks/useWorkspaceSearch";
 import { TYPED_VALUES } from "@/i18n";
 import { onAgentPanel, takeAgentPanel } from "@/lib/agent-panel-ask";
@@ -1403,8 +1404,10 @@ function ChannelView({
   });
 
   const api = useApi();
-  // Reading the channel marks it read: the sidebar's badges (channel and DM) clear at once. Only while the tab is
-  // in view: an answer arriving in a tab left in the background is unread, and its notification pushes (ADR 0071).
+  // Reading the channel marks it read: the sidebar's badges (channel and DM) clear at once. Only while the person is
+  // on this window (it shows and has the focus): an answer arriving in a tab left in the background, or in a desktop
+  // window left open behind other apps while they are away, stays unread, and its notification pushes (ADR 0071).
+  const windowActive = useWindowActive();
   const markChannelRead = useMarkChannelRead(org.id).mutate;
   // On screen, this conversation raises no notice on the island (ADR 0071 §9): its messages already show here.
   const screenThread = thread?.id ?? null;
@@ -1414,27 +1417,17 @@ function ChannelView({
   const threadReplies = useThreadActivity(org.id, channel.id);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a thread's reply marks the channel read again
   useEffect(() => {
-    if (!isMember || !lastId) return;
-    const mark = () => {
-      if (document.visibilityState === "visible") markChannelRead(channel.id);
-    };
-    mark();
-    document.addEventListener("visibilitychange", mark);
-    return () => document.removeEventListener("visibilitychange", mark);
-  }, [markChannelRead, channel.id, isMember, lastId, threadReplies]);
+    if (!isMember || !lastId || !windowActive) return;
+    markChannelRead(channel.id);
+  }, [markChannelRead, channel.id, isMember, lastId, threadReplies, windowActive]);
   // A thread open in view: its replies are read (its unread and the Threads mark clear, on every device).
   const markThreadRead = useMarkThreadRead(org.id).mutate;
   const threadId = thread?.id;
   const lastReplyId = threadId && !threadMessages.isPlaceholderData ? lastPostedId(threadMessages.data) : undefined;
   useEffect(() => {
-    if (!threadId || !isMember || !lastReplyId) return;
-    const mark = () => {
-      if (document.visibilityState === "visible") markThreadRead(threadId);
-    };
-    mark();
-    document.addEventListener("visibilitychange", mark);
-    return () => document.removeEventListener("visibilitychange", mark);
-  }, [markThreadRead, threadId, isMember, lastReplyId]);
+    if (!threadId || !isMember || !lastReplyId || !windowActive) return;
+    markThreadRead(threadId);
+  }, [markThreadRead, threadId, isMember, lastReplyId, windowActive]);
 
   // Person messages loaded over HTTP start their receipts.
   useEffect(() => {

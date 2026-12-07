@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import path from "node:path";
 import { accountCodeAad, CLI_HOME_ONLY } from "@agenteschat/adapters/machine-protocol";
 import { cutAtWord } from "@agenteschat/adapters/redact";
-import { sealSecret } from "@agenteschat/adapters/secret-box";
+import { redactSecrets, sealSecret } from "@agenteschat/adapters/secret-box";
 import {
   ACCOUNT_SIGNED_OUT,
   type AccountFolders,
@@ -33,6 +33,7 @@ import {
   writeAgySettings,
 } from "../../runner/agy-home";
 import {
+  AGY_REFUSED_WORDS,
   type AntigravityBrainContext,
   type AntigravityBrainTurnRequest,
   antigravityChatBreach,
@@ -41,9 +42,12 @@ import {
   antigravityTurnArgs,
   handleAntigravityBrainTurn,
   isOurAgyTool,
+  keepStderr,
   parseAgyError,
+  refusedWords,
+  runAntigravityTurn,
 } from "../../runner/brain-antigravity";
-import type { CodexBrainEvent } from "../../runner/brain-codex";
+import { type CodexBrainEvent, CodexThreads } from "../../runner/brain-codex";
 import { detectExecutors, inHomeDirs, parseAgyModels } from "../../runner/executors";
 import { addUsualDirs } from "../../runner/login-path";
 import { CODEX_MCP_SERVER } from "../../runner/mcp";
@@ -73,6 +77,7 @@ const ACCOUNT = "0193eeee-0000-7000-8000-0000000000b1";
 const ORG = "0193dddd-0000-7000-8000-000000000001";
 const FIRST = "c3b60000-0000-4000-8000-000000000001";
 const NOW = Date.parse("2026-11-04T12:00:00Z");
+const LIMIT_LINE = 'AGY_ERROR: {"status":"RESOURCE_EXHAUSTED","code":429,"message":"Quota exceeded."}';
 
 test("command line: headless stream-json in the sandbox; work takes edits, plan doesn't, chat runs as Lodi's agent", () => {
   const work = antigravityTurnArgs({ prompt: "oi", model: "gemini-4-argon-high", chat: FIRST, effort: "max" });
@@ -252,6 +257,25 @@ test("a turn that went wrong: AGY_ERROR's quota is a plan limit with its reset, 
   expect(parseAgyError("plain failure")).toBeNull();
   // Nothing it knows to read: the line itself, never a made-up reason.
   expect(parseAgyError('AGY_ERROR: {"reason":"sandbox setup"}')?.message).toBe('{"reason":"sandbox setup"}');
+  // 1.5.x: its status as `short_error`, its longer words when it has them; a malformed request is a refusal.
+  expect(parseAgyError('AGY_ERROR: {"short_error":"INVALID_ARGUMENT"}')).toEqual({
+    message: "INVALID_ARGUMENT",
+    limit: false,
+    auth: false,
+    refused: true,
+  });
+  expect(
+    parseAgyError('AGY_ERROR: {"short_error":"INVALID_ARGUMENT","full_error":"Unsupported MIME type: image/gif"}')
+      ?.message,
+  ).toBe("Unsupported MIME type: image/gif");
+  expect(parseAgyError('AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED"}')).toMatchObject({ limit: true });
+  expect(parseAgyError(LIMIT_LINE)?.refused).toBeUndefined();
+  // A bare status gets words of our own, never the CLI's other stderr lines (they can hold anything); words of the
+  // CLI's own stay as they are.
+  expect(refusedWords("INVALID_ARGUMENT")).toBe(AGY_REFUSED_WORDS);
+  expect(refusedWords("Unsupported MIME type: image/gif")).toBe("Unsupported MIME type: image/gif");
+  expect(refusedWords("UNAVAILABLE")).toBe("UNAVAILABLE");
+  expect(refusedWords("Quota exceeded.")).toBe("Quota exceeded.");
 });
 
 test("the CLI's words: its models, its sign-in status, its sign-in link and when a quota resets", () => {
@@ -506,6 +530,143 @@ test.skipIf(!posix)(
   },
   20_000,
 );
+
+test.skipIf(!posix)(
+  "a conversation Google refuses as malformed is forgotten: the next turn starts anew, a refused resume at once",
+  async () => {
+    const root = tempDir("brain-agy-");
+    dirs.push(root);
+    const { ctx, home, accountDir } = turnContext(root);
+    signIn(accountDir);
+    const log = path.join(root, "agy.log");
+    process.env.FAKE_AGY_LOG = log;
+    const chats = () => JSON.parse(readFileSync(antigravityChatsFile(home), "utf8"));
+    expect((await run(ctx, turn())).at(-1)).toMatchObject({ type: "done" });
+    expect(chats()).toEqual({ [`${ACCOUNT}:${SESSION}`]: FIRST });
+    // Refused after a tool ran: the turn ends there (nothing may run twice), with words of our own (never the CLI's
+    // other stderr lines), and the conversation is forgotten.
+    const refused = await run(ctx, turn({ runId: RUN.replace(/1$/, "2"), prompt: "REFUSE AFTER_TOOL" }));
+    expect(refused.at(-1)).toEqual({
+      type: "error",
+      code: "antigravity_failed",
+      message: AGY_REFUSED_WORDS,
+      retryable: true,
+    });
+    expect(JSON.stringify(refused)).not.toContain("STDERR_ONLY_DETAIL");
+    expect(logOf(log)).toHaveLength(2);
+    expect(chats()).toEqual({});
+    // The next turn starts a new conversation with the context.
+    expect((await run(ctx, turn({ runId: RUN.replace(/1$/, "3"), prompt: "and now?" }))).at(-1)).toMatchObject({
+      type: "done",
+    });
+    const third = logOf(log)[2];
+    expect(third?.args).not.toContain("--conversation");
+    expect(third?.args[1]).toBe("You are Dev, the team's developer.\n\nand now?");
+    const second = chats()[`${ACCOUNT}:${SESSION}`];
+    expect(second).not.toBe(FIRST);
+    // A conversation refused before anything ran (one refused on a runner that kept it) starts over in the same turn.
+    writeFileSync(
+      path.join(accountDir, ".gemini", "antigravity-cli", "fake-refused.json"),
+      JSON.stringify([FIRST, second]),
+    );
+    const over = await run(ctx, turn({ runId: RUN.replace(/1$/, "4"), prompt: "still there?" }));
+    expect(over.at(-1)).toMatchObject({ type: "done" });
+    const [resumed, fresh] = logOf(log).slice(3);
+    expect(resumed?.args.join(" ")).toContain(`--conversation ${second}`);
+    expect(fresh?.args).not.toContain("--conversation");
+    expect(fresh?.args[1]).toBe("You are Dev, the team's developer.\n\nstill there?");
+    const third2 = chats()[`${ACCOUNT}:${SESSION}`];
+    expect(third2).not.toBe(second);
+    // A resume refused once a tool step began (still ACTIVE, before its DONE): it may have run, so never again.
+    writeFileSync(
+      path.join(accountDir, ".gemini", "antigravity-cli", "fake-refused.json"),
+      JSON.stringify([FIRST, second, third2]),
+    );
+    const before = logOf(log).length;
+    const active = await run(ctx, turn({ runId: RUN.replace(/1$/, "5"), prompt: "AFTER_ACTIVE go on" }));
+    expect(active.at(-1)).toMatchObject({ type: "error", message: AGY_REFUSED_WORDS });
+    expect(logOf(log)).toHaveLength(before + 1);
+    expect(chats()).toEqual({});
+  },
+  20_000,
+);
+
+test.skipIf(!posix)(
+  "a failed turn's words are redacted whole before any cut: no part of a secret on stderr reaches the conversation",
+  async () => {
+    const root = tempDir("brain-agy-redact-");
+    dirs.push(root);
+    const secret = "SYNTHETIC_PRIVATE_MARKER_4Z8";
+    const quoted = 'SYNTHETIC_"QUOTED"_MARKER_7Q2';
+    const redact = (s: string) =>
+      redactSecrets(s, [
+        { name: "REVIEW_SYNTHETIC", value: secret },
+        { name: "REVIEW_QUOTED", value: quoted },
+      ]);
+    const turnWith = async (name: string, stderr: string) => {
+      const cwd = path.join(root, name);
+      mkdirSync(cwd, { recursive: true });
+      const events: CodexBrainEvent[] = [];
+      const script = `process.stderr.write(${JSON.stringify(stderr)});process.exitCode=3`;
+      await runAntigravityTurn(
+        {
+          runId: RUN,
+          sessionId: SESSION,
+          cwd,
+          system: "context",
+          prompt: "go",
+          mcp: { token: "t" },
+          account: { id: ACCOUNT, home: cwd },
+        },
+        {
+          chats: new CodexThreads(path.join(cwd, "chats.json")),
+          emit: (e) => events.push(e),
+          signal: new AbortController().signal,
+          redact,
+          spawn: ((_, __, options) => spawn(process.execPath, ["-e", script], options)) as Spawn,
+        },
+      );
+      return JSON.stringify(events);
+    };
+    // The CLI's last 500 characters begin inside the secret: redacted first, nothing of it is left.
+    const cut = await turnWith("cut", `${secret}${"y".repeat(480)}\n`);
+    expect(cut).toContain("y".repeat(400));
+    for (const part of [secret.slice(0, 10), secret.slice(-10)]) expect(cut).not.toContain(part);
+    // A bare INVALID_ARGUMENT: words of our own, never the line before it, cut or not.
+    const bare = await turnWith(
+      "bare",
+      `${"x".repeat(390)}${secret}\nAGY_ERROR: ${JSON.stringify({ short_error: "INVALID_ARGUMENT" })}\n`,
+    );
+    expect(bare).toContain(AGY_REFUSED_WORDS);
+    for (const part of [secret.slice(0, 10), "x".repeat(50)]) expect(bare).not.toContain(part);
+    // Spelled otherwise in the JSON (a `"` escaped) and past the 500 kept: redacted as decoded, before the cut.
+    const json = await turnWith(
+      "json",
+      `AGY_ERROR: ${JSON.stringify({ message: `${"m".repeat(480)}${quoted}${"z".repeat(100)}` })}\n`,
+    );
+    expect(json).toContain("m".repeat(400));
+    expect(json).not.toContain("SYNTHETIC_");
+    expect(
+      parseAgyError(`AGY_ERROR: ${JSON.stringify({ message: `${"m".repeat(480)}${quoted}` })}`, redact)?.message,
+    ).not.toContain("SYNTHETIC_");
+  },
+  20_000,
+);
+
+test("stderr kept is redacted whole before its oldest part is cut: no piece of a secret is left at the cut", () => {
+  const secret = "SYNTHETIC_PRIVATE_MARKER_4Z8";
+  const redact = (s: string) => redactSecrets(s, [{ name: "REVIEW_SYNTHETIC", value: secret }]);
+  // The 4,000 kept would begin inside the secret.
+  const kept = keepStderr("", `${secret}${"y".repeat(3_990)}`, redact, secret.length - 1);
+  expect(kept).toContain("y".repeat(3_990));
+  for (const part of [secret.slice(0, 10), secret.slice(-10)]) expect(kept).not.toContain(part);
+  // A secret split between two pieces: its start waits at the end until the rest comes, then goes whole.
+  let parts = keepStderr("", `${"a".repeat(5_000)}${secret.slice(0, 12)}`, redact, secret.length - 1);
+  expect(parts.endsWith(secret.slice(0, 12))).toBe(true);
+  parts = keepStderr(parts, `${secret.slice(12)}${"b".repeat(3_995)}`, redact, secret.length - 1);
+  for (const part of [secret.slice(0, 10), secret.slice(-10)]) expect(parts).not.toContain(part);
+  expect(parts).toContain("b".repeat(3_995));
+});
 
 test.skipIf(!posix)(
   "an account's turn: none or gone refused, signed out is not_logged_in, a quota is plan_limit, elsewhere than Linux refused",

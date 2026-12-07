@@ -59,7 +59,8 @@ import { turnZoneEnv } from "./turn-zone";
  *   the whole conversation).
  * - A failed turn exits non-zero; a model or agent failure exits 3 with an `AGY_ERROR: {…}` line on stderr (its
  *   canonical status, HTTP or gRPC code, retryability): quota and rate limits are `plan_limit`, a refused sign-in
- *   `not_logged_in`.
+ *   `not_logged_in`. A request Google refused as malformed (`INVALID_ARGUMENT`) leaves the CLI's conversation unusable:
+ *   it is forgotten, and a resume refused before doing anything starts again as a new chat with the context.
  * - No live steering: `-p` takes nothing mid-turn (`brain.steer` answers `unsupported`).
  */
 
@@ -172,7 +173,10 @@ export function antigravityChatBreach(ev: Record<string, unknown>, sawInit: bool
 }
 
 /** `AGY_ERROR: {…}` on stderr (CLI 1.2.x): what it says, and whether it is a limit or a refused sign-in. */
-export function parseAgyError(stderr: string): { message: string; limit: boolean; auth: boolean } | null {
+export function parseAgyError(
+  stderr: string,
+  clean: (text: string) => string = (text) => text,
+): { message: string; limit: boolean; auth: boolean; refused?: true } | null {
   const line = stderr
     .split("\n")
     .reverse()
@@ -185,15 +189,55 @@ export function parseAgyError(stderr: string): { message: string; limit: boolean
   } catch {
     return { message: line.slice(0, 500), limit: false, auth: false };
   }
-  const str = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
-  const status = `${str(o.status)} ${str(o.canonical_status)} ${str(o.code)} ${str(o.http_status)}`;
+  // Redacted as decoded, before any cut: JSON may spell a secret otherwise (`\"`, `\u…`) than the line did.
+  const str = (v: unknown) => clean(typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
+  // 1.5.x names its status `short_error` (`INVALID_ARGUMENT`) beside the longer words it may also give.
+  const status = `${str(o.status)} ${str(o.canonical_status)} ${str(o.short_error)} ${str(o.error_code)} ${str(o.code)} ${str(o.http_status)}`;
   const raw = line.slice("AGY_ERROR:".length).trim();
-  const message = (str(o.message) || str(o.error) || status.trim() || raw).slice(0, 500);
+  const words =
+    str(o.message) ||
+    str(o.user_error_message) ||
+    str(o.full_error) ||
+    str(o.model_error_message) ||
+    str(o.error_message) ||
+    str(o.error);
+  const message = (words || status.trim().replace(/\s+/g, " ") || raw).slice(0, 500);
   return {
     message,
     limit: /RESOURCE_EXHAUSTED|\b429\b/i.test(status) || AGY_LIMIT.test(message),
     auth: /UNAUTHENTICATED|\b401\b/i.test(status) || AGY_AUTH.test(message),
+    ...(AGY_REFUSED.test(`${status} ${message}`) ? { refused: true } : {}),
   };
+}
+
+/** How much of the CLI's stderr a turn keeps: its end, besides what a secret still arriving may need. */
+const STDERR_KEEP = 4000;
+
+/**
+ * Stderr kept so far with one more piece: redacted whole before the oldest is cut, so no cut splits a secret it hasn't
+ * seen yet. A secret still arriving sits at the end, within `hold` characters, never where the cut falls.
+ */
+export function keepStderr(kept: string, text: string, clean: (text: string) => string, hold = 0): string {
+  return clean(kept + text).slice(-(STDERR_KEEP + hold));
+}
+
+/**
+ * Google refused the request as malformed (`INVALID_ARGUMENT`, HTTP 400): something already in the CLI's conversation
+ * (a picture or file it can't take, a cut recording) is sent again with every later request, so that conversation
+ * fails for good. The turn after starts a new one with the engine's context.
+ */
+export const AGY_REFUSED = /INVALID_ARGUMENT|invalid argument/i;
+
+/**
+ * What a bare `INVALID_ARGUMENT` says to the conversation. Never the CLI's other stderr lines: they can hold anything
+ * (a file's contents, a secret cut where redaction can't see it).
+ */
+export const AGY_REFUSED_WORDS =
+  "Google refused the request as malformed (INVALID_ARGUMENT): something in this conversation it can't take, like a picture or a file. The next turn starts a new conversation.";
+
+/** A bare status (`INVALID_ARGUMENT`) gets the words above; words of the CLI's own stay as they are. */
+export function refusedWords(why: string): string {
+  return /^[A-Z][A-Z_]+$/.test(why.trim()) && AGY_REFUSED.test(why) ? AGY_REFUSED_WORDS : why;
 }
 
 const AGY_LIMIT = /quota|rate.?limit|usage limit|resource.?exhausted|weekly limit|five.?hour limit|out of credits/i;
@@ -345,11 +389,13 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
     let stderr = "";
     const stderrText = new ConsoleDecoder();
     child.stderr?.on("data", (c: Buffer) => {
-      stderr = (stderr + stderrText.write(c)).slice(-4000);
+      stderr = keepStderr(stderr, stderrText.write(c), clean, hold);
     });
     let tail = "";
     let streamed = false;
     let worked = false;
+    // A tool step seen in any state (ACTIVE included): something may have run, so the turn is never sent again.
+    let acted = false;
     const flush = (text: string, whole: boolean) => {
       const out = clean(tail + text);
       const at = whole ? out.length : Math.max(0, out.length - hold);
@@ -413,6 +459,7 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
         return;
       }
       const info = isRecord(step.tool_info) ? step.tool_info : null;
+      if (step.step_type === "tool" || info) acted = true;
       if (step.step_type !== "tool" || step.state !== "DONE" || !info) return;
       const name = typeof step.tool_name === "string" ? step.tool_name : String(info.name ?? "tool");
       worked = true;
@@ -489,8 +536,10 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
       opts.emit({ type: "done", text, session: { id: input.sessionId } });
       return;
     }
-    const agyError = parseAgyError(stderr);
-    const why =
+    // Redacted before anything is cut from it, so no cut leaves part of a secret behind.
+    const shown = clean(stderr);
+    const agyError = parseAgyError(shown, clean);
+    const said =
       agyError?.message ??
       (typeof r.error === "string" && r.error
         ? r.error
@@ -498,9 +547,16 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
           ? "The Antigravity CLI ran out of time"
           : exit.code === 0
             ? "The Antigravity CLI ended without finishing the turn"
-            : `The Antigravity CLI exited with code ${exit.code ?? "?"}${stderr.trim() ? `: ${stderr.trim().slice(-500)}` : ""}`);
+            : `The Antigravity CLI exited with code ${exit.code ?? "?"}${shown.trim() ? `: ${shown.trim().slice(-500)}` : ""}`);
+    const why = refusedWords(said);
+    if (agyError?.refused || AGY_REFUSED.test(why)) {
+      // That conversation can't go on: forgotten, so the next turn starts a new one with the context. A resume refused
+      // before it did anything starts over at once.
+      opts.chats.delete(chatKey);
+      if (chat && attempt === 0 && !worked && !acted && !streamed) continue;
+    }
     for (const event of antigravityProblem(clean(why), {
-      worked: worked || streamed,
+      worked: worked || acted || streamed,
       limit: agyError?.limit ?? false,
       auth: agyError?.auth ?? false,
       ...(opts.now ? { now: opts.now() } : {}),

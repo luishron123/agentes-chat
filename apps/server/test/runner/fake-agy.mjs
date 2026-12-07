@@ -16,7 +16,8 @@
 // `--conversation`'s, or a new one when it doesn't know that one; its tools: our server's alone with `--agent`, else
 // the CLI's own and ours, or $FAKE_AGY_TOOLS), a text delta, a shell step (none with "BRIDGE_ONLY"), a call to our
 // server (a tool of the CLI's own with "OWN_TOOL"), the last delta with usage and the result. "LIMIT": an AGY_ERROR
-// quota line on stderr and exit 3. "ENV": the shell step's output is the env.
+// quota line on stderr and exit 3. "ENV": the shell step's output is the env. "REFUSE": Google refuses that conversation
+// for good from then on (an `INVALID_ARGUMENT` AGY_ERROR, exit 3), after a shell step with "AFTER_TOOL".
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -177,6 +178,36 @@ if (args[0] === "-p") {
       `AGY_ERROR: ${JSON.stringify({ status: "RESOURCE_EXHAUSTED", code: 429, retryable: true, message: "Quota exceeded for Gemini 4 Argon. Resets in 2h 5m." })}\n`,
     );
     out({ event: "result", result: { conversation_id: conversation, status: "ERROR", response: "", error: "quota" } });
+    process.exit(3);
+  }
+  // A conversation Google now refuses for good (as 1.5.x reports it): every request on it, the first included.
+  const refused = path.join(dir, "fake-refused.json");
+  const poisoned = existsSync(refused) ? JSON.parse(readFileSync(refused, "utf8")) : [];
+  if (prompt.includes("REFUSE") && !poisoned.includes(conversation)) {
+    writeFileSync(refused, JSON.stringify([...poisoned, conversation]));
+    poisoned.push(conversation);
+  }
+  if (poisoned.includes(conversation)) {
+    if (prompt.includes("REFUSE") && prompt.includes("AFTER_TOOL")) {
+      step({
+        step_index: 1,
+        state: "DONE",
+        step_type: "tool",
+        tool_name: "run_command",
+        tool_info: { name: "run_command", parameters: { CommandLine: "ls" }, output: "a.gif\n" },
+      });
+    }
+    // A tool that began and never said DONE: it may have run all the same.
+    if (prompt.includes("AFTER_ACTIVE")) {
+      step({ step_index: 1, state: "ACTIVE", step_type: "tool", tool_name: "run_command" });
+    }
+    process.stderr.write(
+      `model request failed: STDERR_ONLY_DETAIL Unsupported MIME type: image/gif\nAGY_ERROR: ${JSON.stringify({ short_error: "INVALID_ARGUMENT" })}\n`,
+    );
+    out({
+      event: "result",
+      result: { conversation_id: conversation, status: "ERROR", response: "", error: "INVALID_ARGUMENT" },
+    });
     process.exit(3);
   }
   step({ step_index: 1, state: "ACTIVE", step_type: "agent_response", text_delta: "Let me check. " });

@@ -156,10 +156,17 @@ export function createWorkToolSource(deps: { pubsub?: PubSub }): ToolSource {
       const due = out.work.nextUpdateAt?.toISOString().slice(11, 16);
       // Cut in silence, an agent believed the sign-in link at the end of its line went out, and asked on a card for
       // the address that link leads to, with nothing for the person to open.
-      const cut =
-        out.left > 0
-          ? ` It was cut: an update holds ${WORK_LIMITS.updateMax} characters plus its links, so the last ${out.left} characters of your line did not go. What the person must read or do from them goes in a short update of its own or in your reply.`
-          : "";
+      // Where the cut fell isn't said: links after it still go, so "the last N characters" would be wrong.
+      const links = out.linksLeft.length;
+      const missed = [
+        out.left > 0 ? `${out.left} characters of your words did not go` : "",
+        links > 0
+          ? `${links === 1 ? "a link" : `${links} links`} of ${out.linksLeft.join(", ")} characters did not go, left out whole: links hold ${WORK_LIMITS.linksMax} characters in all`
+          : "",
+      ].filter(Boolean);
+      const cut = missed.length
+        ? ` It was cut (an update holds ${WORK_LIMITS.updateMax} characters of words plus its links, each kept whole): ${missed.join("; ")}. What the person must read or open from them goes in a short update of its own or in your reply.`
+        : "";
       return { content: `Posted.${cut}${due ? ` Your next update is due at ${due} UTC.` : ""} Keep working.` };
     },
   };

@@ -778,11 +778,19 @@ test("updates are plain lines: a @handle in one calls nobody in", async () => {
   await moved(run);
   const out = await postWorkUpdate(deps(), run.id, { text: "@dev pode revisar o PR? Falta o @ops." });
   expect(out.ok && out.message.body).toBe("dev pode revisar o PR? Falta o ops.");
+  // A link's `@` is part of its path, not a mention: taken out, the link leads somewhere else.
+  const linked = await postWorkUpdate(
+    deps(),
+    run.id,
+    { text: "@ops abra https://a.example/@demo/x", important: true },
+    new Date(Date.now() + 120_000),
+  );
+  expect(linked.ok && linked.message.body).toBe("ops abra https://a.example/@demo/x");
   expect(await runs()).toHaveLength(1);
 });
 
 test("a long update keeps its link whole and tells the agent what didn't go", async () => {
-  const link = `https://accounts.example.com/oauth/authorize?client_id=cli&redirect_uri=http%3A%2F%2F127.0.0.1%3A3456&state=${"x".repeat(300)}`;
+  const link = `https://accounts.example.com/@cli/oauth/authorize?client_id=cli&redirect_uri=http%3A%2F%2F127.0.0.1%3A3456&state=${"x".repeat(300)}`;
   const long = `${"Instalei a CLI e iniciei o login; ".repeat(20)}abra o link e aprove: ${link}`;
   f = await setup({
     workTools: true,
@@ -800,24 +808,58 @@ test("a long update keeps its link whole and tells the agent what didn't go", as
   await drainOutbox(f.db, f.handlers);
   const update = (await messages()).find((m) => m.meta.workUpdate);
   // Its words are cut to the limit, never the link: a half link opens nothing.
-  expect(update?.body).toEndWith(`… ${link}`);
-  expect((update?.body.length ?? 0) - link.length).toBeLessThanOrEqual(WORK_LIMITS.updateMax + 1);
-  // The agent hears of the cut instead of believing it all went.
+  const body = update?.body ?? "";
+  expect(body).toEndWith(` ${link}`);
+  expect(body.length - link.length).toBeLessThanOrEqual(WORK_LIMITS.updateMax);
+  // The agent hears of the cut, and how much of its words didn't go, instead of believing it all went.
+  const solid = (s: string) => s.replace(/\s/g, "").length;
   const told = lastText(f.provider.calls[2]?.request as ModelRequest);
   expect(told).toContain("It was cut");
-  expect(told).toContain(`the last ${long.length - (update?.body.length ?? 0) + 1} characters`);
+  expect(told).toContain(`${solid(long) - solid(body)} characters of your words did not go`);
+  expect(told).not.toContain("the last");
 });
 
 test("cutUpdateLine: words to the limit, links whole on top, a link past their room left out whole", () => {
-  expect(cutUpdateLine("curto", 10, 20)).toEqual({ text: "curto", left: 0 });
+  expect(cutUpdateLine("curto", 10, 20)).toEqual({ text: "curto", left: 0, linksLeft: [] });
+  // Words without a link are cut as they always were: no ellipsis, and the count is exact.
+  expect(cutUpdateLine("x".repeat(600), 500, 2000)).toEqual({ text: "x".repeat(500), left: 100, linksLeft: [] });
   const cut = cutUpdateLine("um dois tres quatro cinco https://a.example/x seis", 12, 30);
-  expect(cut.text).toBe("um dois tre… https://a.example/x");
-  expect(cut.text).not.toContain("seis");
-  expect(cut.left).toBeGreaterThan(0);
-  // Never half a link: it goes whole or not at all.
+  expect(cut).toEqual({ text: "um dois tre https://a.example/x", left: 16, linksLeft: [] });
+  // Never half a link: it goes whole or not at all, and the agent hears which.
   const big = cutUpdateLine(`oi https://a.example/${"y".repeat(50)} fim`, 2, 20);
-  expect(big.text).not.toContain("https://");
-  expect(big.left).toBeGreaterThan(50);
+  expect(big).toEqual({ text: "oi", left: 3, linksLeft: [68] });
+});
+
+test("cutUpdateLine: nothing glued to a link, nothing past the limits, and the count is of what didn't go", () => {
+  const url = "https://one.example.com/pass";
+  const other = "https://two.example.com/next";
+  const long = (n: number) => url + "z".repeat(n - url.length);
+  // The words' room ran out right before the link: no "…" on its end to send it elsewhere.
+  const edge = cutUpdateLine(`${"x".repeat(499)} ${url} depois`, 500, 2000);
+  expect(edge).toEqual({ text: `${"x".repeat(499)} ${url}`, left: 6, linksLeft: [] });
+  // Links after the cut still go, whole and in order; the agent hears how much of the words didn't.
+  const two = cutUpdateLine(`${"x".repeat(600)} ${url} ${other}`, 500, 2000);
+  expect(two).toEqual({ text: `${"x".repeat(498)} ${url} ${other}`, left: 102, linksLeft: [] });
+  // The space before a link comes out of the words: never past the two limits together.
+  const full = cutUpdateLine(`${"x".repeat(600)} ${long(2000)}`, 500, 2000);
+  expect(full.text).toEndWith(` ${long(2000)}`);
+  expect(full.text.length).toBe(2500);
+  // A link past what is left is left out whole, and a later shorter one still goes.
+  const skip = cutUpdateLine(`Abra ${long(1980)} ${other} https://a.example/x`, 500, 2000);
+  expect(skip).toEqual({ text: `Abra ${long(1980)} https://a.example/x`, left: 0, linksLeft: [other.length] });
+});
+
+test("cutUpdateLine: a Markdown link's brackets count as words, never against its address", () => {
+  const url = "https://one.example.com/pass";
+  const long = url + "z".repeat(2000 - url.length);
+  // An address of exactly the links' room goes whole, its words and brackets beside it.
+  const md = `Abra [página](${long}) ${"x".repeat(600)}`;
+  const cut = cutUpdateLine(md, 500, 2000);
+  expect(cut.text).toStartWith(`Abra [página](${long}) x`);
+  expect(cut.linksLeft).toEqual([]);
+  // No room left for its words: the address goes bare, with no stray bracket.
+  const bare = cutUpdateLine(`${"x".repeat(600)} [Abra](${url})`, 500, 2000);
+  expect(bare).toEqual({ text: `${"x".repeat(499)} ${url}`, left: 101 + "[Abra]()".length, linksLeft: [] });
 });
 
 test("card_issue: only a card the asker reads, here or workspace-wide; elsewhere a new card is made", async () => {

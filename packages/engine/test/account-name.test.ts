@@ -27,6 +27,12 @@ describe("accountDisplayName", () => {
     expect(accountDisplayName({ ...account, label: "Trabalho" })).toBe("Trabalho · Team");
   });
 
+  test("a name its owner chose that reads automatic is kept too, for everyone", () => {
+    expect(accountDisplayName({ ...account, label: "Claude", named: true }, "u-ana")).toBe("Claude · Team");
+    expect(accountDisplayName({ ...account, label: "Claude 2", named: true })).toBe("Claude 2 · Team");
+    expect(accountDisplayName({ ...account, label: "Claude", named: false }, "u-ana")).toBe("ana@example.com · Team");
+  });
+
   test("the plan once, and no email to fall back on", () => {
     // An older automatic name said the plan already.
     expect(accountDisplayName({ ...account, label: "Claude Max 2", plan: "max", email: null }, "u-ana")).toBe(

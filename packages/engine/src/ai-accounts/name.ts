@@ -44,6 +44,7 @@ export const accountNameColumns = {
   plan: machineAccounts.plan,
   email: machineAccounts.email,
   ownerId: machineAccounts.createdBy,
+  named: machineAccounts.named,
 };
 
 export interface AccountNameRow {
@@ -53,6 +54,8 @@ export interface AccountNameRow {
   plan: string | null;
   email: string | null;
   ownerId: string | null;
+  /** Its owner chose this name, even one that reads automatic ("Claude"). */
+  named?: boolean | null;
 }
 
 /**
@@ -63,8 +66,9 @@ export interface AccountNameRow {
  */
 export function accountDisplayName(a: AccountNameRow, viewerId: string | null = null): string {
   const kind = isAccountKind(a.kind) ? a.kind : "claude_code";
-  const name = isDefaultAccountLabel(kind, a.label, a.provider)
-    ? (viewerId !== null && a.ownerId === viewerId && a.email) || labelBase(kind, a.provider)
-    : a.label;
+  const name =
+    !a.named && isDefaultAccountLabel(kind, a.label, a.provider)
+      ? (viewerId !== null && a.ownerId === viewerId && a.email) || labelBase(kind, a.provider)
+      : a.label;
   return withPlan(name, a.plan);
 }

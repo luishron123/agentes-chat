@@ -80,6 +80,16 @@ app, a package or the Docker files also boots the image with `docker-compose.yml
   its own keys in `apps/mobile/src/i18n`.
 - **Decisions** that shape the code are recorded in [docs/adr](docs/adr).
 
+## Changing the UI
+
+The product has its own design system: screens are built from its kit, never from generic components. The rules live
+beside the code, each naming the check that enforces it: [AGENTS.md](AGENTS.md), then
+[packages/ui](packages/ui/AGENTS.md) (the kit and its tokens), [apps/web](apps/web/AGENTS.md) (screens, the counters
+that may only go down, the layout checks), [apps/mobile](apps/mobile/AGENTS.md) and
+[apps/desktop](apps/desktop/AGENTS.md). `bun scripts/ui-check.ts <files>` prints what a web change adds against them.
+A pull request that changes a screen fills in the template's UI section: the screens, a `Pictures:` line and the
+phone or web twin.
+
 ## Pull requests
 
 - Open an issue or a discussion before a large change, so we agree on the direction first.

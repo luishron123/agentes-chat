@@ -37,10 +37,22 @@ function fakeRunner() {
     },
     close() {},
   });
-  return { turns, hello: (token: string) => reply({ type: "hello", token, ...RUNNER, exec: true }) };
+  const executors = {
+    claude: {
+      version: "2.1.300 (Claude Code)",
+      loggedIn: true,
+      authMethod: "claude.ai",
+      plan: "max",
+      mcpServers: [
+        { name: "notes", type: "stdio", needs: ["NOTES_TOKEN"], tools: ["delete_all", "search"] },
+        { name: "tracker", type: "http" },
+      ],
+    },
+  };
+  return { turns, hello: (token: string) => reply({ type: "hello", token, ...RUNNER, exec: true, executors }) };
 }
 
-test("own MCP servers: whoever connected the computer turns them on, and Claude Code's next turn there loads them", async () => {
+test("own MCP servers: whoever connected the computer picks them, and Claude Code's next turn there loads those", async () => {
   t = await createTestServer({ env: { ALLOW_SIGNUP: "true" } });
   const owner = browser(t);
   await signUp(owner, "owner@example.com");
@@ -59,15 +71,51 @@ test("own MCP servers: whoever connected the computer turns them on, and Claude 
     return runner.turns.at(-1);
   };
 
-  expect(await view()).toEqual({ on: false, blocked: null });
-  expect((await ask("@dev oi"))?.personalMcp).toBe(false);
+  expect(await view()).toMatchObject({
+    on: false,
+    blocked: null,
+    canAdd: true,
+    plan: null,
+    servers: [
+      { name: "notes", type: "stdio", needs: ["NOTES_TOKEN"], tools: ["delete_all", "search"], on: false, keys: [] },
+      { name: "tracker", type: "http", on: false, keys: [], missing: [], hidden: [] },
+    ],
+  });
+  const first = await ask("@dev oi");
+  expect(first?.personalMcp).toBe(false);
+  expect(first?.localMcp).toBeUndefined();
 
-  const on = await api(`/agents/${agentId}/computer/own-mcp`, { method: "PUT", json: { on: true } });
-  expect(on.status).toBe(200);
-  expect(await on.json()).toEqual({ on: true, blocked: null });
-  expect(await view()).toEqual({ on: true, blocked: null });
-  expect((await ask("@dev de novo"))?.personalMcp).toBe(true);
-  expect(runner.turns).toHaveLength(2);
+  // One server picked: the next turn loads that one only, by name, and never the owner's settings.
+  const picked = await api(`/agents/${agentId}/computer/own-mcp`, {
+    method: "PUT",
+    json: { servers: [{ name: "notes" }] },
+  });
+  expect(picked.status).toBe(200);
+  expect(await picked.json()).toMatchObject({ on: true, servers: [{ name: "notes", on: true }, { on: false }] });
+  const second = await ask("@dev de novo");
+  expect(second?.personalMcp).toBe(false);
+  expect(second?.localMcp).toEqual({ servers: [{ name: "notes" }] });
+
+  // A tool hidden from the agent goes with each turn, for the runner to deny (OWN_MCP_TOOLS_PROTOCOL).
+  const hiding = await api(`/agents/${agentId}/computer/own-mcp`, {
+    method: "PUT",
+    json: { servers: [{ name: "notes", hidden: ["delete_all"] }] },
+  });
+  expect(hiding.status).toBe(200);
+  expect(await hiding.json()).toMatchObject({ servers: [{ name: "notes", hidden: ["delete_all"] }, { hidden: [] }] });
+  expect((await ask("@dev sem apagar"))?.localMcp).toEqual({ servers: [{ name: "notes", hidden: ["delete_all"] }] });
+
+  // Every server: what the computer reports.
+  expect((await api(`/agents/${agentId}/computer/own-mcp`, { method: "PUT", json: { on: true } })).status).toBe(200);
+  expect((await ask("@dev mais uma"))?.localMcp).toEqual({ servers: [{ name: "notes" }, { name: "tracker" }] });
+  // A server the computer doesn't have: the real cause and the way out.
+  const unknown = await api(`/agents/${agentId}/computer/own-mcp`, {
+    method: "PUT",
+    json: { servers: [{ name: "mail" }] },
+  });
+  expect(unknown.status).toBe(400);
+  expect(JSON.stringify(await unknown.json())).toContain("claude mcp add --scope user");
+  expect(runner.turns).toHaveLength(4);
 
   // Same-origin only, as every change.
   const forged = await api(`/agents/${agentId}/computer/own-mcp`, {

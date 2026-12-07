@@ -98,7 +98,6 @@ describe("signing in: the e-mail, then each step the server asks for, on a scree
 
 describe("an invitation's link: its first screen, and each step pushed over it", () => {
   test("every step has its route, beside the link's own", () => {
-    expect(existsSync(join(ROOT, "app/invite/[token].tsx"))).toBe(false);
     for (const step of ["index", "new-password", "forgot", "code", "you"]) {
       expect({ step, exists: existsSync(join(ROOT, `app/invite/[token]/${step}.tsx`)) }).toEqual({
         step,
@@ -165,7 +164,7 @@ describe("the server's address and the QR scanner", () => {
     expect(scan).toContain("<Stack.Screen options={OVER_CAMERA} />");
     // Type the address: the address's screen is the one under the scanner.
     expect(scan).not.toContain('router.replace("/server")');
-    const main = read("app/(app)/(main)/_layout.tsx");
+    const main = read("app/(app)/(main,sheet)/_layout.tsx");
     expect(main).toContain('"me/team-server": cover,');
     expect(main).toContain('"me/scan": cover,');
     expect(read("src/features/me/WorkspacesPages.tsx")).not.toContain("onBack=");

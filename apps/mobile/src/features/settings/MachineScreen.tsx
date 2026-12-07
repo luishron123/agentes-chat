@@ -1,3 +1,4 @@
+import { CHROME_DOWNLOAD_URL } from "@agenteschat/adapters/machine-protocol";
 import type { Machine, ScopeGrant } from "@agenteschat/client";
 import {
   BROWSER_TOOL_SCOPE,
@@ -26,6 +27,7 @@ import {
   maintenanceShort,
 } from "@agenteschat/client/lib/computer-maintenance";
 import {
+  computerLine,
   doctorShown,
   mayChangeTasks,
   offlineCauseText,
@@ -37,7 +39,7 @@ import {
   terminalInstall,
 } from "@agenteschat/client/lib/devices";
 import { errorText } from "@agenteschat/client/lib/errors";
-import { clockAt, firstName, formatTime, joinNames } from "@agenteschat/client/lib/format";
+import { clockAt, firstName, formatTime, joinNames, relativeTime } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import {
   allowedFolders,
@@ -56,6 +58,7 @@ import {
   machineReasonText,
   oneClickTerminal,
   PAUSE_CHOICES,
+  pairCommand,
   pauseChoiceText,
   pausedByText,
   pauseUntil,
@@ -73,22 +76,21 @@ import { helpUrl } from "@agenteschat/client/lib/server";
 import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
 import { countryFlagSvg } from "@agenteschat/ui/brand/flags";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { SvgXml } from "react-native-svg";
 import { ComputerPortrait } from "@/computer/ComputerPortrait";
+import { serverUrl } from "@/lib/server";
 import { useOrg } from "@/providers/org";
 import {
   Button,
-  Chip,
   EmptyState,
   GroupedFooter,
   GroupedHeader,
   GroupedList,
   GroupedRow,
   Icon,
-  type IconName,
   ProviderLogo,
   SkeletonList,
   Text,
@@ -96,19 +98,20 @@ import {
 } from "@/ui";
 import { router } from "@/ui/navigation";
 import { openPage } from "../ai/parts";
+import { SignedOutRows } from "../ai/SignedOutRows";
 import { openComputer } from "../computer/AgentComputerRow";
 import { ComputerSection } from "../devices/ComputerSection";
-import { findDevice } from "../devices/logic";
-import { ProxySection } from "../devices/ProxySection";
-import { PermissionWaits, StatusLine } from "../devices/parts";
+import { findDevice, statusView } from "../devices/logic";
+import { openProxy, useProxyWord } from "../devices/ProxySection";
+import { PermissionWaits } from "../devices/parts";
 import { useDevices } from "../devices/queries";
 import { MachineToolButton } from "../devices/ToolOneClick";
 import { AgentFace } from "../shared/Face";
 import { LoadFailed } from "../shared/FirstUse";
-import { useColors, useDirectory, useMeId, useOrgId } from "../shared/hooks";
+import { useColors, useDirectory, useMeId, useOrgId, useWhen } from "../shared/hooks";
 import { FocusLive, goBack, successHaptic } from "../shared/parts";
 import { TextArea } from "../shared/TextArea";
-import { DESKTOP_TURN_ON, grantCommand, osOf, pauseText, type Reduce, reduceTexts, seenText } from "./logic";
+import { DESKTOP_TURN_ON, grantCommand, osOf, pauseText, type Reduce, reduceTexts } from "./logic";
 import {
   CommandBlock,
   chooseAction,
@@ -120,12 +123,13 @@ import {
 } from "./parts";
 
 /**
- * One computer, as the web's page: its portrait and state (online, paused, who connected it) and what it is; the
- * agents that use it (each opens its page; Abrir shows its computer to whoever may watch it); then what it allows:
- * the folders and who uses each, its tools, the agents' browser, apps on the agents' screens, and how to allow more
- * (only ever on the computer itself). Admins and whoever connected it take things away, rename or remove it;
- * everyone else reads. The workspace's own computer (ADR 0056 §10) shows its size and its help page instead. Its
- * portrait and the agents at work hold still while a screen it opened is over it.
+ * One computer, as the system Settings' pages: its name as the large title; the computer itself as the first row (its
+ * portrait, its state in its color and what it is, every line on one line), which opens its details; the agents that
+ * use it (each opens its page, View screen shows its computer to whoever may watch it); then a row for each thing it
+ * allows (folders, tools, the agents' browser, the proxy), each on a screen of its own, how it is used, and Pause,
+ * Rename and Remove. Admins and whoever connected it take things away, rename or remove it; everyone else reads. The
+ * workspace's own computer (ADR 0056 §10) shows its size and its help page instead. Its portrait and the agents at work
+ * hold still while a screen it opened is over it.
  */
 export function MachineScreen({ machineId }: { machineId: string }) {
   return (
@@ -137,12 +141,11 @@ export function MachineScreen({ machineId }: { machineId: string }) {
 
 function MachinePage({ machineId }: { machineId: string }) {
   const { t, i18n } = useTranslation();
-  const c = useColors();
   const api = useApi();
   const toast = useToast();
+  const when = useWhen();
   const { orgId, org } = useOrg();
   const machines = useMachines(orgId);
-  const askReduce = useAskReduce(machineId);
   const action = useMachineAction(orgId);
   const pause = useMachinePause(orgId);
   const meId = useMeId();
@@ -167,9 +170,8 @@ function MachinePage({ machineId }: { machineId: string }) {
     enabled: Boolean(sharedOf),
     retry: false,
   });
+  const proxyWord = useProxyWord(machineId);
 
-  const [moreOpen, setMoreOpen] = useState(false);
-  const [techOpen, setTechOpen] = useState(false);
   if (!m) {
     return (
       <SettingsPage title={t("machines.page.back")}>
@@ -189,6 +191,7 @@ function MachinePage({ machineId }: { machineId: string }) {
   const managed = m.kind === "managed";
   const title = computerName(t, org?.name ?? "", m, isPersonal(org));
   const paused = pauseText(t, i18n.language, m.paused);
+  const open = (pathname: string) => router.push({ pathname, params: { machineId: m.id } });
   const askRemove = () => {
     const host = m.kind === "host";
     const name = m.name;
@@ -240,86 +243,88 @@ function MachinePage({ machineId }: { machineId: string }) {
   // Pause from here: whoever connected it and admins, while it's online; never the workspace's own computer.
   const pausable = m.canManage && m.online && !managed;
 
-  // What we do to it (ADR 0257): away, said instead of offline; its line and details in the facts.
+  // What we do to it (ADR 0257): away, said instead of offline; its line and details under the computer's row.
   const told = maintenanceOf(m);
   const away = !m.online && told?.away ? told : null;
-  // One status word (the device's own line says it when there is one): paused outranks online.
-  const status: { icon: IconName; label: string } | null = device
-    ? null
-    : paused
-      ? { icon: "pause", label: paused }
-      : m.online
-        ? { icon: "check", label: t("machines.online") }
-        : away
-          ? { icon: "swap", label: maintenanceShort(t, away) }
-          : { icon: "circle", label: t("machines.offline") };
-  // One facts line, and why it's paused while it is.
-  const facts = [
-    managed
-      ? [setup?.specs ? t("computerSetup.specs", setup.specs) : null, m.online ? null : seenText(t, i18n.language, m)]
+  const s = device?.status;
+  // Its state in one line, in the state's color: paused outranks the rest; online, the device's own word (in use, busy,
+  // needs you) where there is one; away for upkeep; else since when it is offline.
+  const deviceView = s && s.kind !== "offline" && s.kind !== "paused" ? statusView(t, s, when) : null;
+  // Its words where they say why (what it needs, what it prepares), not who uses it since when.
+  const why = s?.kind === "needs_you" || s?.kind === "preparing" || s?.kind === "unsupported" ? deviceView?.line : null;
+  const state: { label: string; tone: "ok" | "amber" | "quiet" } = paused
+    ? { label: paused, tone: "amber" }
+    : m.online
+      ? deviceView
+        ? { label: deviceView.label, tone: deviceView.wait || s?.kind === "unsupported" ? "amber" : "ok" }
+        : { label: t("machines.online"), tone: "ok" }
+      : away
+        ? { label: maintenanceShort(t, away), tone: "amber" }
+        : {
+            label: m.lastSeenAt
+              ? t("agentComputer.status.offline", { time: clockAt(i18n.language, m.lastSeenAt) })
+              : t("machines.offline"),
+            tone: "quiet",
+          };
+  // What it is, in one line: the workspace's computer its size; another its system, processor count and memory.
+  const what = managed
+    ? setup?.specs
+      ? t("mobile.settings.machine.specs", setup.specs)
+      : null
+    : device
+      ? computerLine(t, device)
+      : [
+          t(`machines.os.${osOf(m.os)}`),
+          m.runnerVersion ? t("machines.versionShort", { version: m.runnerVersion }) : null,
+        ]
           .filter(Boolean)
-          .join(" · ")
-      : seenText(t, i18n.language, m),
-    isPaused(m) ? (pausedByText(t, i18n.language, m.paused, meId ?? "") ?? t("machines.pausedHint")) : null,
+          .join(" · ");
+  // Under the computer's row, the sentences its state carries: why it is offline and the way out, why it is busy, who
+  // paused it, what we are doing to it.
+  const causeLine =
+    s?.kind === "offline" && s.elsewhere
+      ? t("devices.line.offlineElsewhere")
+      : s?.kind === "offline" && s.cause && s.lastSeenAt
+        ? offlineCauseText(t, s.cause, clockAt(i18n.language, s.lastSeenAt), "line", terminalInstall(m))
+        : device
+          ? taskLimitLine(t, device, mayChangeTasks(device, meId ?? "", can(org, "configure")))
+          : null;
+  const notes = [
+    causeLine,
+    why ?? null,
+    pausedNow ? (pausedByText(t, i18n.language, m.paused, meId ?? "") ?? t("machines.pausedHint")) : null,
     told && (away || m.online)
       ? [maintenanceLine(t, told), ...maintenanceDetails(t, i18n.language, told)].join(" ")
       : null,
   ].filter((x): x is string => Boolean(x));
-  // What most people never need, behind one "Detalhes" row, as the web's: its system, processor and memory first.
-  const processor = device ? processorText(t, device) : null;
-  const specs = [
-    managed
+
+  const access = m.access;
+  const folderCount = access ? allowedFolders(access).length : null;
+  const toolsOn = access ? MACHINE_TOOLS.filter((tool) => access.tools[tool]).length : null;
+  const browserOn = access?.tools.browser === true;
+  // The browser's word: ready, off, or not yet (what it misses is on its screen).
+  const browserWord =
+    !access && !m.browser
       ? null
-      : { label: t("devices.facts.system"), value: device ? systemText(t, device) : t(`machines.os.${osOf(m.os)}`) },
-    processor ? { label: t("devices.facts.cpu"), value: processor.name, note: processor.cores } : null,
-    !managed && device?.memoryGb
-      ? { label: t("devices.facts.memory"), value: t("devices.memory", { gb: device.memoryGb }) }
-      : null,
-  ].filter((x) => x !== null);
-  const details = [
-    m.kind === "host" ? t(`machines.host.${hostDescKey(m.os)}`) : null,
-    managed ? t("computerSetup.users") : null,
-    !managed && m.runnerVersion ? t("machines.versionShort", { version: m.runnerVersion }) : null,
-    // System mode: each agent works in its own home, never in the folder the computer was connected from.
-    m.mode === "system" && !managed && m.kind !== "host" ? t("machines.agentUsers") : null,
-    managed && m.online && m.egressWaiting ? t("machines.egress.waiting") : null,
-    egressOfflineText(t, m),
-    egressViaText(t, m),
-    managed && m.networkTransition
-      ? t(m.networkTransition.state === "draining" ? "machines.egress.draining" : "machines.egress.restart", {
-          when: formatTime(i18n.language, m.networkTransition.deadline),
-        })
-      : null,
-    m.workspace && m.mode !== "system" ? `${t("machines.workspace")} ${m.workspace}` : null,
-    m.pairedBy ? t("machines.pairedBy", { name: m.pairedBy.name }) : null,
-  ].filter((x): x is string => Boolean(x));
-  // Offline with a known cause: the sentence with its way out, in place of the row's short words.
-  const s = device?.status;
-  const causeLine =
-    s?.kind === "offline" && s.cause && s.lastSeenAt
-      ? offlineCauseText(t, s.cause, clockAt(i18n.language, s.lastSeenAt), "line", terminalInstall(m))
-      : device
-        ? taskLimitLine(t, device, mayChangeTasks(device, meId ?? "", can(org, "configure")))
-        : null;
-  const egressIp = managed && m.online ? (m.egress?.ip ?? null) : null;
-  const flag = egressIp ? countryFlagSvg(m.egress?.country) : null;
+      : !browserOn
+        ? t("browser.machine.off")
+        : m.browser?.available && !m.browser.chromeMissing
+          ? t("browser.machine.ready")
+          : t("desktop.use.unavailable");
 
   return (
-    <SettingsPage title={title}>
-      <View style={styles.head}>
-        <ComputerPortrait kind={computerKind(m.os)} state={computerState(m)} size={96} />
-        {device ? <StatusLine status={device.status} center text={causeLine} /> : null}
-        {status ? (
-          <View style={styles.chips}>
-            <Chip icon={status.icon} label={status.label} />
-          </View>
-        ) : null}
-        {facts.map((line) => (
-          <Text key={line} variant="small" tone="muted" style={styles.center}>
-            {line}
-          </Text>
-        ))}
-      </View>
+    <SettingsPage title={title} largeTitle>
+      <GroupedList>
+        <GroupedRow
+          leading={<ComputerPortrait kind={computerKind(m.os)} state={computerState(m)} size={48} />}
+          label={state.label}
+          labelTone={state.tone}
+          {...(what ? { sub: what } : {})}
+          chevron
+          onPress={() => open("/settings/computers/details")}
+        />
+      </GroupedList>
+      {notes.length > 0 ? <GroupedFooter>{notes.join(" ")}</GroupedFooter> : null}
 
       {device?.permissions?.length ? (
         <>
@@ -341,132 +346,105 @@ function MachinePage({ machineId }: { machineId: string }) {
         </>
       ) : null}
 
-      {m.canManage && doctorShown(s, m) ? (
+      {m.canManage && s?.kind === "offline" && s.elsewhere && terminalInstall(m) ? (
         <>
           <Gap />
-          <GroupedList>
-            <GroupedRow
-              icon={techOpen ? "up" : "down"}
-              label={t("devices.technical.title")}
-              onPress={() => setTechOpen((o) => !o)}
-            />
-          </GroupedList>
-          {techOpen ? (
-            <>
-              <GroupedFooter>{t("devices.technical.doctor")}</GroupedFooter>
-              <Gap />
-              <CommandBlock command={RUNNER_DOCTOR_COMMAND} />
-            </>
-          ) : null}
-        </>
-      ) : null}
-
-      {specs.length > 0 || details.length > 0 || egressIp ? (
-        <>
+          <GroupedFooter>{t("devices.bringBack")}</GroupedFooter>
           <Gap />
-          <GroupedList>
-            <GroupedRow
-              icon={moreOpen ? "up" : "down"}
-              label={t("common.details")}
-              onPress={() => setMoreOpen((o) => !o)}
-            />
-            {moreOpen
-              ? specs.map((f) => (
-                  <GroupedRow key={f.label} label={f.label} value={f.value} valueNote={f.note ?? undefined} />
-                ))
-              : null}
-            {moreOpen ? details.map((line) => <GroupedRow key={line} label={line} labelLines={4} />) : null}
-            {moreOpen && egressIp ? (
-              <GroupedRow
-                leading={
-                  flag ? <SvgXml xml={flag} width={20} height={14} /> : <Icon name="globe" size={15} color={c.muted} />
-                }
-                label={t("machines.egress.line", { ip: egressIp })}
-              />
-            ) : null}
-          </GroupedList>
+          <CommandBlock command={pairCommand(serverUrl())} />
         </>
       ) : null}
-
-      {pausable ? (
-        <>
-          <Gap />
-          <GroupedList>
-            <GroupedRow
-              icon={pausedNow ? "play" : "pause"}
-              label={t(pausedNow ? "machines.remotePause.resume" : "machines.remotePause.button")}
-              {...(m.remotePause ? {} : { sub: t("machines.remotePause.outdated"), subLines: 3 })}
-              // Pausing lists how long in the app's short menu: the three dots of a row that opens one.
-              {...(pausedNow ? {} : { more: true })}
-              disabled={!m.remotePause || pause.isPending}
-              onPress={pausedNow ? () => setPause("resume") : askPause}
-            />
-          </GroupedList>
-        </>
-      ) : null}
-
-      {device ? <ComputerSection device={device} name={title} /> : null}
-      <ProxySection machineId={m.id} canChange={m.canManage} />
 
       {m.agents.length > 0 ? (
         <>
-          <GroupedHeader>{t("machines.page.agents")}</GroupedHeader>
+          <GroupedHeader>{t("mobile.settings.machine.agents")}</GroupedHeader>
           <GroupedList>
-            {m.agents.flatMap((a, i) => {
-              // What this agent may use here, beyond its own folder (only who may see the access knows).
-              const folders = m.access?.folders.filter((f) => f.agents.includes(a.id)).map((f) => folderName(f.path));
-              const line =
-                folders && (folders.length > 0 || !managed)
-                  ? folders.length > 0
-                    ? t("machines.page.agentFolders", {
-                        ...agentGrammar(a.name),
-                        folders: joinNames(folders, t),
-                      })
-                    : t("machines.page.agentOwnFolder", agentGrammar(a.name))
-                  : null;
-              const agentRow = (
-                <GroupedRow
-                  key={a.id}
-                  leading={<AgentFace agentId={a.id} size={30} live={false} />}
-                  label={a.name}
-                  sub={[`@${a.handle}`, line].filter(Boolean).join(" · ")}
-                  subLines={2}
-                  chevron
-                  onPress={() => router.push(`/agent/${a.id}`)}
-                />
-              );
-              // Abrir: the agent's computer, full screen, for whoever may watch it (its screen's state answers them;
-              // anyone else gets a refusal), as on the agent's page. A row of its own, so screen readers reach it.
-              if (!desktops[i]?.isSuccess) return [agentRow];
-              return [
-                agentRow,
-                <GroupedRow
-                  key={`${a.id}:computer`}
-                  icon="laptop"
-                  label={t("agentComputer.title", agentGrammar(a.name))}
-                  value={t("agentComputer.open")}
-                  chevron
-                  onPress={() => router.push(`/computer/${a.id}`)}
-                />,
-              ];
-            })}
+            {m.agents.map((a, i) => (
+              <GroupedRow
+                key={a.id}
+                leading={<AgentFace agentId={a.id} size={30} live={false} />}
+                label={a.name}
+                sub={`@${a.handle}`}
+                // View screen: the agent's computer, full screen, for whoever may watch it (its screen's state answers
+                // them; anyone else gets a refusal), as on the agent's page.
+                {...(desktops[i]?.isSuccess
+                  ? {
+                      action: {
+                        label: t("mobile.settings.machine.seeScreen"),
+                        said: t("agentComputer.openOf", agentGrammar(a.name)),
+                        onPress: () => router.push(`/computer/${a.id}`),
+                      },
+                    }
+                  : { chevron: true })}
+                onPress={() => router.push(`/agent/${a.id}`)}
+              />
+            ))}
             {sharedOf && sharedDesktop.isSuccess ? (
               <GroupedRow
-                icon="laptop"
-                label={t(
-                  "agentComputer.title",
-                  agentGrammar(sharedOf.name, t("rightHand.sharedName", { name: sharedOf.name })),
-                )}
-                sub={t("rightHand.sharedPlace")}
-                subLines={4}
-                value={t("agentComputer.open")}
-                chevron
+                leading={<AgentFace agentId={sharedOf.id} size={30} live={false} />}
+                label={t("rightHand.sharedName", { name: sharedOf.name })}
+                hint={{
+                  name: t("common.about", { label: t("rightHand.sharedName", { name: sharedOf.name }) }),
+                  text: t("rightHand.sharedPlace"),
+                }}
+                action={{
+                  label: t("mobile.settings.machine.seeScreen"),
+                  said: t(
+                    "agentComputer.openOf",
+                    agentGrammar(sharedOf.name, t("rightHand.sharedName", { name: sharedOf.name })),
+                  ),
+                  onPress: () => openComputer(sharedOf.id, SHARED_SEAT),
+                }}
                 onPress={() => openComputer(sharedOf.id, SHARED_SEAT)}
               />
             ) : null}
           </GroupedList>
+          <SignedOutRows agentIds={m.agents.map((a) => a.id)} />
         </>
       ) : null}
+
+      <Gap />
+      {/* Each row its own child: the list draws the hairline between rows by each row's lead. */}
+      <GroupedList>
+        {managed ? null : (
+          <GroupedRow
+            icon="drive"
+            label={t("mobile.settings.machine.folders")}
+            {...(folderCount ? { value: String(folderCount) } : {})}
+            chevron
+            onPress={() => open("/settings/computers/folders")}
+          />
+        )}
+        {access && !managed ? (
+          <GroupedRow
+            icon="code"
+            label={t("machines.access.tools")}
+            value={
+              toolsOn
+                ? t("mobile.settings.machine.toolsOn", { count: toolsOn })
+                : t("mobile.settings.machine.toolsNone")
+            }
+            chevron
+            onPress={() => open("/settings/computers/tools")}
+          />
+        ) : null}
+        {browserWord && !managed ? (
+          <GroupedRow
+            icon="globe"
+            label={t("browser.title")}
+            value={browserWord}
+            chevron
+            onPress={() => open("/settings/computers/browser")}
+          />
+        ) : null}
+        <GroupedRow
+          icon="wifi"
+          label={t("agentProxy.title")}
+          {...(proxyWord ? { value: proxyWord } : {})}
+          chevron
+          onPress={() => openProxy(m.id)}
+        />
+      </GroupedList>
       {/* Nobody in the workspace changes what its own computer allows, admins included. */}
       {!m.canManage && !managed ? (
         <GroupedFooter>
@@ -474,54 +452,238 @@ function MachinePage({ machineId }: { machineId: string }) {
         </GroupedFooter>
       ) : null}
 
-      {managed ? (
-        <>
-          <Gap />
-          <GroupedList>
-            <GroupedRow
-              icon="help"
-              label={t("computers.about")}
-              chevron
-              onPress={() => openPage(helpUrl("workspace-computer", i18n.language))}
-            />
-          </GroupedList>
-        </>
+      {device ? <ComputerSection device={device} name={title} /> : null}
+
+      <Gap />
+      <GroupedList>
+        {pausable ? (
+          <GroupedRow
+            icon={pausedNow ? "play" : "pause"}
+            label={t(pausedNow ? "machines.remotePause.resume" : "machines.remotePause.button")}
+            {...(m.remotePause ? {} : { sub: t("mobile.settings.machine.pauseOutdated") })}
+            // Pausing lists how long in the app's short menu: the three dots of a row that opens one.
+            {...(pausedNow ? {} : { more: true })}
+            disabled={!m.remotePause || pause.isPending}
+            onPress={pausedNow ? () => setPause("resume") : askPause}
+          />
+        ) : null}
+        {m.canManage ? (
+          <GroupedRow
+            icon="pen"
+            label={t("machines.rename")}
+            chevron
+            onPress={() => open("/settings/computers/rename")}
+          />
+        ) : null}
+        {managed ? (
+          <GroupedRow
+            icon="help"
+            label={t("computers.about")}
+            chevron
+            onPress={() => openPage(helpUrl("workspace-computer", i18n.language))}
+          />
+        ) : null}
+        {/* The workspace's own computer stays: people rename it, never remove it. */}
+        {m.canManage && !managed ? (
+          <GroupedRow
+            icon={m.kind === "host" ? "stop" : "x"}
+            label={m.kind === "host" ? t("machines.host.stop") : t("machines.remove")}
+            danger
+            disabled={action.isPending}
+            onPress={askRemove}
+          />
+        ) : null}
+      </GroupedList>
+    </SettingsPage>
+  );
+}
+
+/**
+ * A computer's own screen pushed over its page (its details, folders, tools, browser): the computer as the page reads
+ * it, the list's skeleton while it loads, and its failure with a retry.
+ */
+function MachineSubPage({
+  machineId,
+  title,
+  children,
+}: {
+  machineId: string;
+  title: string;
+  children: (m: Machine) => ReactNode;
+}) {
+  const { t } = useTranslation();
+  const machines = useMachines(useOrgId());
+  const m = machines.data?.find((x) => x.id === machineId);
+  return (
+    <SettingsPage title={title}>
+      {m ? (
+        children(m)
+      ) : machines.isLoading ? (
+        <SkeletonList rows={4} />
+      ) : machines.isError && !machines.data ? (
+        <LoadFailed onRetry={() => void machines.refetch()} />
       ) : (
+        <View style={styles.missing}>
+          <EmptyState title={t("machines.page.notFound")} subtitle={t("machines.page.notFoundText")} />
+        </View>
+      )}
+    </SettingsPage>
+  );
+}
+
+/**
+ * Details, pushed from the computer's row: what most people never need, one fact a row (its system, processor and
+ * memory, or the workspace computer's size; its version and who connected it), the sentences about its users and its
+ * way out to the internet under them, its address out with its flag, and for who manages it the check to run on it.
+ */
+export function MachineDetailsScreen({ machineId }: { machineId: string }) {
+  const { t, i18n } = useTranslation();
+  const c = useColors();
+  const { orgId } = useOrg();
+  const setupQ = useComputerSetup(orgId);
+  const setup = setupView(setupQ.data, setupQ.dataUpdatedAt);
+  const device = findDevice(useDevices().data?.devices, machineId)?.computer;
+  return (
+    <MachineSubPage machineId={machineId} title={t("common.details")}>
+      {(m) => {
+        const managed = m.kind === "managed";
+        const processor = device ? processorText(t, device) : null;
+        const facts = [
+          !m.online && m.lastSeenAt
+            ? { label: t("devices.facts.lastSeen"), value: relativeTime(t, i18n.language, m.lastSeenAt) }
+            : null,
+          managed
+            ? null
+            : {
+                label: t("devices.facts.system"),
+                value: device ? systemText(t, device) : t(`machines.os.${osOf(m.os)}`),
+              },
+          managed && setup?.specs
+            ? { label: t("devices.facts.cpu"), value: t("devices.cpus", { count: setup.specs.cpus }) }
+            : processor
+              ? { label: t("devices.facts.cpu"), value: processor.name, note: processor.cores }
+              : null,
+          managed && setup?.specs
+            ? { label: t("devices.facts.memory"), value: t("devices.memory", { gb: setup.specs.memoryGb }) }
+            : device?.memoryGb
+              ? { label: t("devices.facts.memory"), value: t("devices.memory", { gb: device.memoryGb }) }
+              : null,
+          managed && setup?.specs
+            ? { label: t("mobile.settings.machine.disk"), value: t("devices.memory", { gb: setup.specs.diskGb }) }
+            : null,
+          !managed && m.runnerVersion ? { label: t("mobile.settings.machine.version"), value: m.runnerVersion } : null,
+        ].filter((x) => x !== null);
+        // One line each, read as they are: whose folder it runs in, and who connected it.
+        const lines = [
+          m.workspace && m.mode !== "system" ? `${t("machines.workspace")} ${m.workspace}` : null,
+          m.pairedBy ? t("machines.pairedBy", { name: m.pairedBy.name }) : null,
+        ].filter((x): x is string => Boolean(x));
+        // The sentences: how its users work, and how its agents reach the internet now.
+        const sentences = [
+          m.kind === "host" ? t(`machines.host.${hostDescKey(m.os)}`) : null,
+          managed ? t("computerSetup.users") : null,
+          // System mode: each agent works in its own home, never in the folder the computer was connected from.
+          m.mode === "system" && !managed && m.kind !== "host" ? t("machines.agentUsers") : null,
+          managed && m.online && m.egressWaiting ? t("machines.egress.waiting") : null,
+          egressOfflineText(t, m),
+          egressViaText(t, m),
+          managed && m.networkTransition
+            ? t(m.networkTransition.state === "draining" ? "machines.egress.draining" : "machines.egress.restart", {
+                when: formatTime(i18n.language, m.networkTransition.deadline),
+              })
+            : null,
+        ].filter((x): x is string => Boolean(x));
+        const egressIp = managed && m.online ? (m.egress?.ip ?? null) : null;
+        const flag = egressIp ? countryFlagSvg(m.egress?.country) : null;
+        return (
+          <>
+            {facts.length > 0 || lines.length > 0 ? (
+              <GroupedList>
+                {facts.map((f) => (
+                  <GroupedRow key={f.label} label={f.label} value={f.value} valueNote={f.note ?? undefined} />
+                ))}
+                {lines.map((line) => (
+                  <GroupedRow key={line} label={line} />
+                ))}
+              </GroupedList>
+            ) : null}
+            {sentences.length > 0 ? <GroupedFooter>{sentences.join(" ")}</GroupedFooter> : null}
+            {egressIp ? (
+              <>
+                <Gap />
+                <GroupedList>
+                  <GroupedRow
+                    leading={
+                      flag ? (
+                        <SvgXml xml={flag} width={20} height={14} />
+                      ) : (
+                        <Icon name="globe" size={15} color={c.muted} />
+                      )
+                    }
+                    label={t("machines.egress.line", { ip: egressIp })}
+                  />
+                </GroupedList>
+              </>
+            ) : null}
+            {m.canManage && doctorShown(device?.status, m) ? (
+              <>
+                <GroupedHeader>{t("devices.technical.title")}</GroupedHeader>
+                <GroupedFooter>{t("devices.technical.doctor")}</GroupedFooter>
+                <Gap />
+                <CommandBlock command={RUNNER_DOCTOR_COMMAND} />
+              </>
+            ) : null}
+          </>
+        );
+      }}
+    </MachineSubPage>
+  );
+}
+
+/** Folders, pushed from the computer's page: the folders it allows and who uses each, then how to allow more. */
+export function MachineFoldersScreen({ machineId }: { machineId: string }) {
+  const { t } = useTranslation();
+  return (
+    <MachineSubPage machineId={machineId} title={t("mobile.settings.machine.folders")}>
+      {(m) => (
         <>
           <FoldersSection machine={m} />
-          <ToolsSection machine={m} onReduce={askReduce} />
-          <BrowserSection machine={m} onTurnOff={() => askReduce({ kind: "tool", tool: "browser" })} />
-          <ProfilesSection machine={m} />
-          <DesktopUseSection machine={m} />
           <GrantSection machine={m} />
         </>
       )}
+    </MachineSubPage>
+  );
+}
 
-      {m.canManage ? (
+/** Tools, pushed from the computer's page: each tool on or off, and on Linux the agents' own screens. */
+export function MachineToolsScreen({ machineId }: { machineId: string }) {
+  const { t } = useTranslation();
+  const askReduce = useAskReduce(machineId);
+  return (
+    <MachineSubPage machineId={machineId} title={t("machines.access.tools")}>
+      {(m) => (
         <>
-          <Gap />
-          <GroupedList>
-            <GroupedRow
-              icon="pen"
-              label={t("machines.rename")}
-              chevron
-              onPress={() => router.push({ pathname: "/settings/computers/rename", params: { machineId: m.id } })}
-            />
-            {/* The workspace's own computer stays: people rename it, never remove it. */}
-            {!managed ? (
-              <GroupedRow
-                icon={m.kind === "host" ? "stop" : "x"}
-                label={m.kind === "host" ? t("machines.host.stop") : t("machines.remove")}
-                labelLines={2}
-                danger
-                disabled={action.isPending}
-                onPress={askRemove}
-              />
-            ) : null}
-          </GroupedList>
+          <ToolsSection machine={m} onReduce={askReduce} />
+          <DesktopUseSection machine={m} />
         </>
-      ) : null}
-    </SettingsPage>
+      )}
+    </MachineSubPage>
+  );
+}
+
+/** Browser, pushed from the computer's page: whether the agents' browser is ready there, and its shared profiles. */
+export function MachineBrowserScreen({ machineId }: { machineId: string }) {
+  const { t } = useTranslation();
+  const askReduce = useAskReduce(machineId);
+  return (
+    <MachineSubPage machineId={machineId} title={t("browser.title")}>
+      {(m) => (
+        <>
+          <BrowserSection machine={m} onTurnOff={() => askReduce({ kind: "tool", tool: "browser" })} />
+          <ProfilesSection machine={m} />
+        </>
+      )}
+    </MachineSubPage>
   );
 }
 
@@ -581,25 +743,17 @@ function FoldersSection({ machine: m }: { machine: Machine }) {
       ) : (
         <>
           <GroupedList>
-            <GroupedRow
-              icon="lock"
-              label={t("machines.access.ownFolder")}
-              sub={t("machines.access.ownFolderText")}
-              subLines={2}
-              media
-            />
+            <GroupedRow icon="lock" label={t("machines.access.ownFolder")} sub={t("machines.access.ownFolderText")} />
             {shared ? (
+              // What it is, behind its ⓘ: the row keeps to its name and its path.
               <GroupedRow
                 icon="members"
                 label={t("machines.shared.title")}
-                sub={shared}
-                subLines={2}
-                media
-                below={
-                  <Text variant="caption" tone="faint" numberOfLines={4}>
-                    {`${t("machines.shared.text")} ${sharedFolderFacts(t, i18n.language, m.disk)}`}
-                  </Text>
-                }
+                hint={{
+                  name: t("common.about", { label: t("machines.shared.title") }),
+                  text: `${t("machines.shared.text")} ${sharedFolderFacts(t, i18n.language, m.disk)}`,
+                }}
+                status={shared}
               />
             ) : null}
             {folders.map((f) => (
@@ -608,10 +762,9 @@ function FoldersSection({ machine: m }: { machine: Machine }) {
                 icon="drive"
                 label={folderName(f.path)}
                 sub={f.path}
-                subLines={2}
                 media
                 below={
-                  <Text variant="caption" tone="faint" numberOfLines={2}>
+                  <Text variant="caption" tone="faint" numberOfLines={1}>
                     {f.agents.length > 0 ? joinNames(f.agents.map(nameOf), t) : t("machines.access.nobody")}
                   </Text>
                 }
@@ -669,12 +822,6 @@ function ToolsSection({ machine: m, onReduce }: { machine: Machine; onReduce: (r
       <GroupedList>
         {MACHINE_TOOLS.map((tool) => {
           const on = access.tools[tool];
-          const sub = [
-            t(`machines.access.toolText.${tool}`),
-            tool === "commands" && on ? t("machines.access.commandsWarn") : null,
-          ]
-            .filter(Boolean)
-            .join(" ");
           const label = t(`machines.access.tool.${tool}`);
           // Codex on Windows: what holds its commands there, when that is less than MXC.
           const note = tool === "codex" ? codexSandboxNote(t, m) : null;
@@ -686,9 +833,6 @@ function ToolsSection({ machine: m, onReduce }: { machine: Machine; onReduce: (r
                 : { leading: <ProviderLogo id={tool} size="sm" off={!on} /> })}
               label={label}
               {...(note ? { hint: { name: t("common.about", { label }), text: note } } : {})}
-              sub={sub}
-              subLines={3}
-              media
               value={on ? t("machines.access.on") : t("machines.access.off")}
               {...(on && reduces
                 ? { onPress: () => onReduce({ kind: "tool", tool }) }
@@ -699,6 +843,7 @@ function ToolsSection({ machine: m, onReduce }: { machine: Machine; onReduce: (r
           );
         })}
       </GroupedList>
+      {access.tools.commands ? <GroupedFooter>{t("machines.access.commandsWarn")}</GroupedFooter> : null}
     </>
   );
 }
@@ -823,7 +968,7 @@ function BrowserSection({ machine: m, onTurnOff }: { machine: Machine; onTurnOff
   const { t } = useTranslation();
   const api = useApi();
   const toast = useToast();
-  const orgId = useOrgId();
+  const { orgId, org } = useOrg();
   const oneClick = toolOneClick(m, useMeId());
   const actions = useBrowserHandoffMutations(orgId);
   const agentIds = m.agents.map((a) => a.id);
@@ -848,8 +993,18 @@ function BrowserSection({ machine: m, onTurnOff }: { machine: Machine; onTurnOff
   if (!access && !m.browser) return null;
   const switchedOn = access?.tools.browser === true;
   const ready = switchedOn && m.browser?.available === true;
+  // Ready to start, but every start fails: the computer has no Google Chrome, nor a Chrome for Testing of the runner's.
+  const noChrome = switchedOn && m.browser?.chromeMissing === true;
   const command = commandInReason(m.browser?.reason);
-  const status = ready ? "ready" : !switchedOn ? "off" : command ? "needsCommand" : "notReady";
+  const status = noChrome
+    ? "needsChrome"
+    : ready
+      ? "ready"
+      : !switchedOn
+        ? "off"
+        : command
+          ? "needsCommand"
+          : "notReady";
   const uses = m.agents.flatMap((a, i) => {
     const h = handoffs[i];
     return h && isOpenHandoff(h) ? [{ agent: a, open: h }] : [];
@@ -888,10 +1043,10 @@ function BrowserSection({ machine: m, onTurnOff }: { machine: Machine; onTurnOff
         <GroupedRow
           icon="globe"
           label={t(`browser.machine.${status}`)}
-          {...(ready && m.browser?.chrome ? { value: m.browser.chrome } : {})}
+          {...(ready && !noChrome && m.browser?.chrome ? { value: m.browser.chrome } : {})}
         />
         {switchedOn && canReduceAccess(m) ? (
-          <GroupedRow icon="x" label={t("browser.machine.turnOffLabel")} labelLines={2} danger onPress={onTurnOff} />
+          <GroupedRow icon="x" label={t("browser.machine.turnOff")} danger onPress={onTurnOff} />
         ) : null}
       </GroupedList>
       {!switchedOn && oneClick && oneClick.kind !== "outdated" ? (
@@ -919,6 +1074,31 @@ function BrowserSection({ machine: m, onTurnOff }: { machine: Machine; onTurnOff
           </>
         )
       ) : null}
+      {noChrome ? (
+        <>
+          <GroupedFooter>
+            {t("browser.machine.noChrome", { computer: computerName(t, org?.name ?? "", m, isPersonal(org)) })}
+          </GroupedFooter>
+          <Gap />
+          <Button
+            variant="secondary"
+            size="sm"
+            label={t("browser.chrome.get")}
+            onPress={() => openPage(CHROME_DOWNLOAD_URL)}
+          />
+        </>
+      ) : ready && m.browser?.chromeForTesting ? (
+        <>
+          <GroupedFooter>{t("browser.machine.chromeForTesting")}</GroupedFooter>
+          <Gap />
+          <Button
+            variant="secondary"
+            size="sm"
+            label={t("browser.chrome.get")}
+            onPress={() => openPage(CHROME_DOWNLOAD_URL)}
+          />
+        </>
+      ) : null}
       {switchedOn && !ready && m.browser?.reason ? (
         <>
           <GroupedFooter>{machineReasonText(t, m.browser)}</GroupedFooter>
@@ -938,17 +1118,17 @@ function BrowserSection({ machine: m, onTurnOff }: { machine: Machine; onTurnOff
           ) : (
             <GroupedList>
               {uses.map(({ agent, open }) => {
-                const g = agentGrammar(agent.name);
                 const waiting = open.status === "pending";
                 return (
                   <GroupedRow
                     key={agent.id}
                     leading={<AgentFace agentId={agent.id} size={30} mode={waiting ? "idle" : "think"} />}
-                    label={waiting ? t("browser.machine.waiting", g) : t("browser.machine.helping", g)}
-                    labelLines={2}
-                    {...(open.kind === "ask" && open.instructions ? { sub: open.instructions } : {})}
-                    subLines={2}
-                    media
+                    label={agent.name}
+                    {...(open.kind === "ask" && open.instructions
+                      ? { sub: open.instructions }
+                      : waiting
+                        ? {}
+                        : { sub: t("mobile.settings.machine.browserHelping") })}
                     {...(waiting ? { value: t("browser.machine.waitingChip") } : {})}
                     more
                     onPress={() => use(agent.id, agent.name)}
@@ -975,11 +1155,9 @@ function BrowserSection({ machine: m, onTurnOff }: { machine: Machine; onTurnOff
                   label={agent.name}
                   sub={
                     domains?.length
-                      ? t("browser.machine.whoOnly", { sites: domains.join(", ") })
-                      : t("browser.machine.whoAny")
+                      ? t("mobile.settings.machine.browserOnly", { sites: domains.join(", ") })
+                      : t("mobile.settings.machine.browserAny")
                   }
-                  subLines={2}
-                  media
                 />
               ))}
             </GroupedList>
@@ -1185,7 +1363,6 @@ export function FolderScreen({ machineId, path }: { machineId: string; path: str
 /** Renomear, pushed over a computer's page: its name (how people and agents see it); "Salvar" saves and goes back. */
 export function RenameMachineScreen({ machineId }: { machineId: string }) {
   const { t } = useTranslation();
-  const toast = useToast();
   const orgId = useOrgId();
   const machines = useMachines(orgId);
   const action = useMachineAction(orgId);
@@ -1204,7 +1381,6 @@ export function RenameMachineScreen({ machineId }: { machineId: string }) {
       {
         onSuccess: () => {
           successHaptic();
-          toast({ title: t("machines.renamed", { name: clean }), icon: "check" });
           leave();
           goBack();
         },
@@ -1246,8 +1422,5 @@ export function RenameMachineScreen({ machineId }: { machineId: string }) {
 const styles = StyleSheet.create({
   oneClicks: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   missing: { paddingTop: 40 },
-  head: { alignItems: "center", gap: 8, paddingTop: 10, paddingBottom: 6, paddingHorizontal: 8 },
-  chips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6, paddingBottom: 2 },
-  center: { textAlign: "center" },
   error: { paddingTop: 8, paddingHorizontal: 16 },
 });

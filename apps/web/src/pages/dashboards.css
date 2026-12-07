@@ -85,10 +85,6 @@ html:not([data-pointer]) .db-card:focus-visible {
   color: var(--ink);
   min-width: 0;
 }
-.db-card__title .ac-icon {
-  flex: none;
-  color: var(--muted);
-}
 /* The board on Início: a chip under its title. */
 .db-card__home {
   align-self: flex-start;

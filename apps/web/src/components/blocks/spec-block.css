@@ -242,41 +242,10 @@ html:not([data-pointer]) .spec-block__slider input[type="range"]:focus-visible {
   overflow-x: auto;
 }
 
-.spec-block__more summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--muted);
-  cursor: pointer;
-  list-style: none;
-  border-radius: 6px;
-}
-.spec-block__more summary::-webkit-details-marker {
-  display: none;
-}
-.spec-block__more summary::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-right: 1.6px solid;
-  border-bottom: 1.6px solid;
-  transform: rotate(-45deg);
-  transition: transform 0.15s;
-}
-.spec-block__more[open] summary::before {
-  transform: rotate(45deg);
-}
-html:not([data-pointer]) .spec-block__more summary:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
 .spec-block__more-body {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-top: 8px;
   font-size: 12.5px;
   line-height: 18px;
   color: var(--muted);
@@ -379,4 +348,59 @@ html:not([data-pointer]) .spec-block__card:focus-visible {
     animation: none;
     transition: none;
   }
+}
+
+/* A picture: whole, on a quiet ground, its corners the card's; pressed, it opens in the viewer. Side by side in a row. */
+.spec-block__image {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+.spec-block__image-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 96px;
+  max-height: 320px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px 12px 12px 4px;
+  background: var(--sunken, var(--raised));
+  box-shadow: 0 0 0 1px var(--line2);
+  color: var(--faint);
+  font: inherit;
+}
+button.spec-block__image-frame {
+  cursor: zoom-in;
+}
+html:not([data-pointer]) button.spec-block__image-frame:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+/* Its box is 4:3 before it loads (the file's size isn't known), so nothing under it moves when it comes; the picture
+   sits whole inside it. */
+.spec-block__image-frame img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 320px;
+  object-fit: contain;
+}
+.chat-expanded .spec-block__image-frame,
+.chat-expanded .spec-block__image-frame img {
+  max-height: 560px;
+}
+.spec-block__image[data-missing] .spec-block__image-frame {
+  aspect-ratio: 4 / 3;
+  max-height: 200px;
+}
+.spec-block__image-caption {
+  font-size: var(--text-xs);
+  line-height: 18px;
+  color: var(--muted);
+  text-wrap: pretty;
 }

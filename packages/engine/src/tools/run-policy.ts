@@ -1,5 +1,5 @@
 import { and, type Executor, eq, schema } from "@agenteschat/db";
-import { fedByRoutine, fromApp, type RunAuthority } from "../authority";
+import { fedByRoutine, fedByWebhook, fromApp, type RunAuthority } from "../authority";
 import { gitVerbOf } from "../git/hosts/refs";
 import { directoryRole } from "./directory";
 import type { JsonSchema } from "./json-schema";
@@ -20,7 +20,7 @@ import type { ToolDefinition } from "./types";
  *   or a teammate's answer to its question woke while that is all it read, the routine's own actions (`onOwnJob`,
  *   ADR 0053 addendum 2026-11-13).
  * - `unattended` an integration app's message started (`fromApp`, ADR 0252): as one a routine's reading feeds, and
- *   besides the web (`PUBLIC_READS`) every read, internal change and word elsewhere asks a person.
+ *   besides the web (`PUBLIC_READS`) and the help pages every read, internal change and word elsewhere asks a person.
  * - `routine`: nothing that speaks for someone (reactions, GIFs and stickers, questions, reminders,
  *   routines, events, channels, secrets, permissions). It may come back to its own work (`follow_up`, `ROUTINE_RESUME`):
  *   blocked now, it resumes by itself where it reports, in a run that keeps its bounds. It reports through `hand_off`, whose message may carry a GIF
@@ -156,8 +156,14 @@ const ROUTINE_RESUME = new Set(["follow_up", "cancel_follow_up"]);
 /** What a routine may use of `ELSEWHERE`, by name. */
 const ROUTINE_REACH = new Set(["post_message", "send_dm", "ask_agent", "tell_agent"]);
 
-/** What a run an integration app's message started reads without asking (ADR 0252): the web holds nothing of ours. */
+/**
+ * What a run an integration app's message started reads without asking (ADR 0252): the web holds nothing of ours. A
+ * run a webhook's calls feed asks for these instead (`fedByWebhook`): a fetched address can carry out what it read.
+ */
 const PUBLIC_READS = new Set(["web_search", "web_fetch", "image_search"]);
+
+/** What an app's run reads unasked: the web, and the help pages, which are public and fetch nothing. */
+const APP_READS = new Set([...PUBLIC_READS, "product_help"]);
 
 /** Speaks in the run's own conversation, by name. */
 const HERE = new Set([
@@ -202,6 +208,9 @@ const READS = new Set([
   "list_reminders",
   "find_agent",
   "read_agent",
+  "why_no_answer",
+  "explain_agent",
+  "explain_routine",
   "get_my_usage",
   "computer_status",
   "read_file",
@@ -214,6 +223,8 @@ const READS = new Set([
   "web_search",
   "web_fetch",
   "image_search",
+  // No scope (the help pages are public), so its name says it reads.
+  "product_help",
   "list_dashboards",
   "team_status",
   "phone_screenshot",
@@ -296,6 +307,8 @@ const INTERNAL_BY_NAME: Readonly<Record<string, InternalArea>> = {
   create_dashboard: "dashboards",
   create_widget: "dashboards",
   share_dashboard: "dashboards",
+  // Its scope only says the agent may read the file: this sends it to an app.
+  send_file_to_url: "drive",
 };
 
 /** Built-in scopes of internal changes (`issues:write` → issues…). */
@@ -305,6 +318,7 @@ const INTERNAL_BY_SCOPE: Readonly<Record<string, InternalArea>> = {
   "drive:write": "drive",
   "wiki:write": "wiki",
   "sandbox:run": "code",
+  "sandbox:files": "code",
   "browser:use": "browser",
   "desktop:use": "desktop",
   // Contacts and descriptions in the Vault (ADR 0144): never a value, and an agent deletes only what it saved.
@@ -455,14 +469,15 @@ export function toolPolicy(
   // workspace's data, an internal change and a word to another conversation or agent ask a person first, so an
   // injected request can't carry the workspace out through the reply.
   if (fromApp(authority)) {
-    if (what.kind === "read" && !PUBLIC_READS.has(tool.name)) return APPROVE;
+    if (what.kind === "read" && !APP_READS.has(tool.name)) return APPROVE;
     if (what.kind === "internal" || (what.kind === "elsewhere" && ROUTINE_REACH.has(tool.name))) return APPROVE;
   }
   // What a routine read feeds a run its report or work woke (`fedByRoutine`): that run keeps the routine's
   // bounds, replies where it is, and asks a person before writing to a connected app.
   switch (what.kind) {
     case "read":
-      return ALLOW;
+      // Anyone holding a webhook's address writes what feeds the run: a page it opens could carry what it read out.
+      return fedByWebhook(authority) && PUBLIC_READS.has(tool.name) ? APPROVE : ALLOW;
     case "hand_off":
       return fed ? refuse(REFUSALS.handOffOnly) : ALLOW;
     case "elsewhere":

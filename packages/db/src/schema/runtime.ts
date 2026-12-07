@@ -20,6 +20,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { agents, providerCredentials } from "./agents";
+import { users } from "./auth";
 import { connectorConnections } from "./connectors";
 import { machines } from "./machines";
 import { missions } from "./missions";
@@ -80,6 +81,12 @@ export const outbox = pgTable(
       .on(t.kind, sql`(${t.payload}->>'messageId')`)
       .where(sql`${t.status} in ('pending', 'processing')`)
       .concurrently(),
+    // Open jobs by their key's start: whether a routine run's job is still alive (`routineJobAlive`), a byte range of
+    // this index. A handful among millions of finished rows.
+    index("outbox_open_dedupe2_idx")
+      .on(t.dedupeKey.op("text_pattern_ops"))
+      .where(sql`${t.status} in ('pending', 'processing')`)
+      .concurrently(),
     // Emails by when they were queued: the daily sweeps of their words and codes, and the operator's list of them.
     index("outbox_email_created_idx").on(t.createdAt).where(sql`${t.kind} = 'email.send'`).concurrently(),
   ],
@@ -114,6 +121,13 @@ export const agentRunStatusEnum = pgEnum("agent_run_status", [
 ]);
 /** `forum` is unused since the forum was removed (migration 0216); dropping it would rewrite `agent_runs`. */
 export const agentRunTriggerEnum = pgEnum("agent_run_trigger", ["mention", "router", "dm", "forum"]);
+/** The triggers a run has: no row is `forum` since migration 0216. */
+export const RUN_TRIGGERS = [
+  "mention",
+  "router",
+  "dm",
+] as const satisfies readonly (typeof agentRunTriggerEnum.enumValues)[number][];
+export type RunTrigger = (typeof RUN_TRIGGERS)[number];
 
 export const agentRuns = pgTable(
   "agent_runs",
@@ -132,7 +146,7 @@ export const agentRuns = pgTable(
      * `reply_in_threads` when the run was created, so turning it off or on never moves a run (ADR 0214).
      */
     replyInThread: boolean().notNull().default(false),
-    trigger: agentRunTriggerEnum().notNull(),
+    trigger: agentRunTriggerEnum().$type<RunTrigger>().notNull(),
     /** Hop of the reply this run will post (trigger hop + 1). */
     hop: integer().notNull(),
     /**
@@ -1071,6 +1085,11 @@ export const agentConsultations = pgTable(
     kind: agentConsultationKindEnum().notNull().default("question"),
     /** Once closed, what came of it; while open, what came back so far from agents its run handed part to. */
     answer: text(),
+    /**
+     * How it closed, for people (`ConsultationCloseReason` in the engine): `answer` is written for the agent that
+     * asked, in English, so the apps word it from this. Null while open and on rows closed before the column.
+     */
+    closeReason: text(),
     answeredAt: timestamp({ withTimezone: true }),
     /** The sender heard what came of it, or there was nothing worth telling it (a note's acknowledgement). */
     reportedAt: timestamp({ withTimezone: true }),
@@ -1379,6 +1398,38 @@ export const machineAccessRequests = pgTable(
     foreignKey({ columns: [t.orgId, t.agentId], foreignColumns: [agents.orgId, agents.id] }).onDelete("cascade"),
     index().on(t.machineId, t.status),
     index().on(t.orgId, t.agentId, t.createdAt),
+  ],
+);
+
+/**
+ * A person asks to talk to an agent whose "Quem pode falar" leaves them out, from their message that named it. Who
+ * owns or manages the agent decides under that message (or from the inbox): `once` runs the agent on that message
+ * alone, `always` follows their adding the person to its audience, `denied` keeps it quiet. One per message and agent.
+ */
+export const agentTalkAsks = pgTable(
+  "agent_talk_asks",
+  {
+    id: uuid()
+      .primaryKey()
+      .$defaultFn(() => Bun.randomUUIDv7()),
+    orgId: uuid().notNull(),
+    agentId: uuid().notNull(),
+    channelId: uuid().notNull(),
+    /** The person's message that named the agent (no foreign key: `messages` is partitioned). */
+    messageId: uuid().notNull(),
+    requesterUserId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** `pending`, `once`, `always` or `denied`. */
+    status: text().notNull().default("pending"),
+    decidedByUserId: text().references(() => users.id, { onDelete: "set null" }),
+    decidedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.orgId, t.agentId], foreignColumns: [agents.orgId, agents.id] }).onDelete("cascade"),
+    unique().on(t.messageId, t.agentId),
+    index().on(t.orgId, t.channelId),
   ],
 );
 

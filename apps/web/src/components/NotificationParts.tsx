@@ -3,7 +3,7 @@ import { approvalDoing } from "@agenteschat/client/lib/approval-words";
 import { appCreatedLine } from "@agenteschat/client/lib/apps";
 import { WORKSPACE_COMPUTER_KIND } from "@agenteschat/client/lib/computer";
 import { isComputerOutage } from "@agenteschat/client/lib/computer-outage";
-import { deviceNoticeOf } from "@agenteschat/client/lib/devices";
+import { deviceNoticeOf, newSignInLine } from "@agenteschat/client/lib/devices";
 import { formatUsd, namesText } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import {
@@ -140,6 +140,12 @@ export function SystemFace({ n, className = "nt-av24" }: { n: AppNotification; c
         <Icon name="agent" size={16} />
       </span>
     );
+  if (n.kind === "new_sign_in")
+    return (
+      <span className={cx("nt-sys", className)} aria-hidden="true">
+        <Icon name="lock" size={16} />
+      </span>
+    );
   if (n.kind === "usage_limit")
     return (
       <span className={cx("nt-sys", className)} aria-hidden="true">
@@ -229,6 +235,7 @@ type WhatKey =
   | "adminAskWebhook"
   | "adminAskVoice"
   | "adminAskConnector"
+  | "talkRequest"
   | "reaction";
 
 /** The line on top of a row: who did what, where. */
@@ -265,6 +272,7 @@ export function Headline({
   if (own === "computerSetup.notification.ready" && personal) return t("computerSetup.notification.readyPersonal");
   if (own) return t(own, { name: n.source.label });
   if (n.kind === "app_created") return appCreatedLine(t, n);
+  if (n.kind === "new_sign_in") return newSignInLine(t, n);
   if (deviceNoticeOf(n)) return <DeviceHeadline n={n} dir={dir} />;
   // A board's notice (ADR 0135): the agent who looks after the widget or asks to publish the board.
   const widget = widgetNoticeOf(n);
@@ -439,6 +447,12 @@ export function Headline({
             : n.latest.reason === "connector"
               ? k("adminAskConnector", { name, service: n.latest.title ?? "" })
               : k("adminAskCreate", { name });
+    case "talk_request":
+      return k("talkRequest", {
+        name,
+        agent:
+          (n.source.agentId && dir.anyAgent(n.source.agentId)?.name) || n.source.label || t("channel.unknownAgent"),
+      });
     case "approval_cover":
       return k(
         n.latest.statusTo === "declined"

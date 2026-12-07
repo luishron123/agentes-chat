@@ -85,6 +85,8 @@ export const strings: Partial<PushStrings> = {
   deviceAccessTitle: (a, p, d) =>
     p ? `${a}（${p} の依頼）があなたの ${d} の使用を求めています` : `${a} があなたの ${d} の使用を求めています`,
   deviceAccessBody: "タップして今回のみ許可、常に許可、または断る",
+  talkRequestTitle: (p, a) => `${p}さんが${a}と話したいと言っています`,
+  talkRequestBody: "今回だけ許可、常に許可、または今はしない。",
   deviceToolTitle: (a, d) => `${a} が ${d} のツールをオンにするよう求めています`,
   deviceToolBody: "タップしてワンクリックでオンにする",
   deviceCliTitle: (a, d) => `${a} が ${d} にプログラムをインストールするよう求めています`,

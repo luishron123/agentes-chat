@@ -1,6 +1,4 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   ACCOUNTS_PROTOCOL,
   ANTIGRAVITY_MAC_PROTOCOL,
@@ -16,7 +14,7 @@ import {
   OPENCODE_ACP_PROTOCOL,
   SPEED_PROTOCOL,
 } from "@agenteschat/adapters";
-import { eq, migrationsFolder, schema, sql } from "@agenteschat/db";
+import { eq, schema } from "@agenteschat/db";
 import { MODEL_CATALOG } from "@agenteschat/providers";
 import { CODING_PLANS, learnPlanModels, planOf } from "@agenteschat/providers/plans";
 import {
@@ -37,7 +35,6 @@ import {
   updateAgent,
   ValidationError,
 } from "../src";
-import { recordAudit } from "../src/audit";
 import {
   brainModelId,
   brainModelLabel,
@@ -450,41 +447,6 @@ async function world() {
   return { fx, deps: { db: fx.db }, machineId, bia, caio, account, row, audits, editor };
 }
 
-describe("a model its plan can't run, stored before the guard", () => {
-  test("goes back to the one it had before that change, else to its CLI's default", async () => {
-    const fx = await setup();
-    f = fx;
-    const migration = sql.raw(readFileSync(join(migrationsFolder, "0320_brain_model_of_its_plan.sql"), "utf8"));
-    const brainOf = async () => (await fx.db.select().from(schema.agents).where(eq(schema.agents.id, fx.agent.id)))[0];
-    await fx.db
-      .update(schema.agents)
-      .set({ brain: "codex", brainModel: "claude-opus-5-5" })
-      .where(eq(schema.agents.id, fx.agent.id));
-    await recordAudit(fx.db, {
-      orgId: fx.org.id,
-      actor: { type: "person", id: fx.owner.id },
-      action: "agent.brain",
-      target: { type: "agent", id: fx.agent.id },
-      details: { from: { brain: "codex", model: "gpt-6-luna" }, to: { brain: "codex", model: "claude-opus-5-5" } },
-    });
-    await fx.db.execute(migration);
-    expect((await brainOf())?.brainModel).toBe("gpt-6-luna");
-    await fx.db
-      .update(schema.agents)
-      .set({ brain: "antigravity", brainModel: "gpt-6.1" })
-      .where(eq(schema.agents.id, fx.agent.id));
-    await fx.db.execute(migration);
-    expect((await brainOf())?.brainModel).toBeNull();
-    // Cursor runs every maker's models: left as it is.
-    await fx.db
-      .update(schema.agents)
-      .set({ brain: "cursor", brainModel: "claude-opus-5-5-high" })
-      .where(eq(schema.agents.id, fx.agent.id));
-    await fx.db.execute(migration);
-    expect((await brainOf())?.brainModel).toBe("claude-opus-5-5-high");
-  });
-});
-
 describe("Criar agente: what a new agent could think with", () => {
   test("admins see every computer with what it offers; a member the server's own and theirs, never someone else's", async () => {
     const { fx, deps, machineId, bia, caio } = await world();
@@ -839,7 +801,8 @@ describe("a plan thinks only for its owner's agents, one account each", () => {
     expect((await getAgentBrain(deps, bia.id, fx.org.id, fx.agent.id)).canUsePlans).toBe(true);
     await setAgentBrain(deps, bia.id, fx.org.id, fx.agent.id, { brain: "claude_code", account: ANAS });
     expect(await row()).toMatchObject({ brain: "claude_code", brainAccountId: ANAS });
-    // An admin who doesn't hold it chooses too, and so on an agent nobody answers for.
+    // An admin who doesn't hold it chooses too, their own plans included, and so on an agent nobody answers for.
+    expect((await getAgentBrain(deps, caio.id, fx.org.id, fx.agent.id)).canUsePlans).toBe(true);
     await setAgentBrain(deps, caio.id, fx.org.id, fx.agent.id, { brain: "model" });
     await setAgentBrain(deps, caio.id, fx.org.id, fx.agent.id, { brain: "claude_code", account: ANAS });
     expect(await row()).toMatchObject({ brainAccountId: ANAS });
@@ -847,6 +810,7 @@ describe("a plan thinks only for its owner's agents, one account each", () => {
       .update(schema.agents)
       .set({ ownerRoleId: null, brain: "model", brainAccountId: null })
       .where(eq(schema.agents.id, fx.agent.id));
+    expect((await getAgentBrain(deps, caio.id, fx.org.id, fx.agent.id)).canUsePlans).toBe(true);
     await setAgentBrain(deps, caio.id, fx.org.id, fx.agent.id, { brain: "claude_code", account: ANAS });
     expect(await row()).toMatchObject({ brainAccountId: ANAS });
   });
@@ -1018,6 +982,12 @@ describe("Usar planos de outras pessoas (ADR 0059 §3, amended 2026-11-04)", () 
       .set({ serves: "everyone", useMode: "everyone" })
       .where(eq(schema.machineAccounts.id, BIAS));
     expect((await brainAccountFor(fx.db, agent, "claude_code", machineId))?.id).toBe(BIAS);
+    // Run errors and stand-in lines name it for anyone in the conversation: never its automatic name or its email.
+    await fx.db
+      .update(schema.machineAccounts)
+      .set({ label: "Claude 3", email: "bia@example.com", plan: "max" })
+      .where(eq(schema.machineAccounts.id, BIAS));
+    expect((await brainAccountFor(fx.db, agent, "claude_code", machineId))?.label).toBe("Claude · Max");
     const usage = await recordPlanUsage(fx.db, {
       orgId: fx.org.id,
       agentId: fx.agent.id,

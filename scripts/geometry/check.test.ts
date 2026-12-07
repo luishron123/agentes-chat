@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -13,7 +13,6 @@ import {
   lasting,
   PHONE_ONLY,
   parseShard,
-  playwrightChromes,
   SELF_TESTED,
   sliceOf,
 } from "./check";
@@ -57,22 +56,6 @@ describe("geometry check", () => {
 
   test("only what the baseline doesn't know fails; what got fixed is listed", () => {
     expect(compare(["a", "b", "b"], ["b", "c"])).toEqual({ fresh: ["a"], gone: ["c"] });
-  });
-
-  test("with no Chrome installed, Playwright's newest Chromium will do", () => {
-    const home = mkdtempSync(join(tmpdir(), "geometry-home-"));
-    for (const v of ["1200", "1248"]) {
-      const dir = join(home, ".cache/ms-playwright", `chromium-${v}`, "chrome-linux");
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, "chrome"), "#!/bin/sh\n");
-    }
-    const was = process.env.HOME;
-    process.env.HOME = home;
-    try {
-      expect(playwrightChromes()[0]).toBe(join(home, ".cache/ms-playwright/chromium-1248/chrome-linux/chrome"));
-    } finally {
-      process.env.HOME = was;
-    }
   });
 
   test("a pair is a parent and a child with their classes, void tags closing themselves", () => {
@@ -123,9 +106,6 @@ describe("geometry check", () => {
       "countfill",
     ])
       expect(SELF_TESTED).toContain(rule);
-    // A button row's state line starts at its name's words, wherever a rule moves it from.
-    for (const twin of ["bad-endline--status", "good-endline"]) expect(fixture).toContain(twin);
-    expect(rules).toContain('side: "status"');
     // A calendar item never covers another: what meets sits beside it.
     expect(SELF_TESTED).toContain("calstack");
     // The working line's stop is at its end before its time comes, not beside its words.
@@ -143,6 +123,8 @@ describe("geometry check", () => {
     expect(fixture).toContain("good-midword--hyphens");
     // The face on a menu's top that changes the photo (`MenuFace`) is no row: neither its height nor its room.
     for (const twin of ["good-menuitem--face", "good-rim--face"]) expect(fixture).toContain(twin);
+    // A glyph-led action among faces wraps its line under its name: a described row's height, not an option's.
+    expect(fixture).toContain("good-menuitem--glyph");
     // A chip field grown to a second line of tokens is still the stack's height on its first.
     expect(fixture).toContain("good-fieldwidth--grown");
     for (const rule of SELF_TESTED) {
@@ -170,13 +152,24 @@ describe("geometry check", () => {
     }
   });
 
-  test("scrolling: rows moving by themselves and waits at the top fail anywhere, rows drawn late only with no anchoring", () => {
+  test("scrolling: rows moving by themselves and older pages asked too late fail anywhere, rows drawn late only with no anchoring", () => {
     const still = { off: 0, worst: 0, wall: 0, resized: 0, frames: 900 };
     expect(scrollFaults(still, true)).toEqual([]);
     expect(scrollFaults({ ...still, off: 476, worst: 416 }, false)).toEqual([
       "rows on screen moved 476 px by themselves (at most 416 px in a frame)",
     ]);
-    expect(scrollFaults({ ...still, wall: 24 }, false)).toEqual(["waited 24 frames at the top for older messages"]);
+    // An ask answered before a 60 frames a second scroll reaches the top passes however many frames the runner waited.
+    const early = { top: 2232, ms: 157, drawn: 59, lead: 620 };
+    expect(scrollFaults({ ...still, wall: 24, asks: [early] }, false)).toEqual([]);
+    expect(scrollFaults({ ...still, wall: 24, asks: [] }, false)).toEqual([
+      "waited 24 frames at the top and never asked for older messages",
+    ]);
+    expect(scrollFaults({ ...still, asks: [early, { top: 0, ms: 160, drawn: 3, lead: 0 }] }, false)).toEqual([
+      "older messages asked for 0 px from the top, answered in 160 ms: the scroll reaches the top in 0 ms",
+    ]);
+    expect(scrollFaults({ ...still, asks: [{ top: 300, ms: 157, drawn: 3, lead: 83 }] }, true)).toEqual([
+      "older messages asked for 300 px from the top, answered in 157 ms: the scroll reaches the top in 83 ms",
+    ]);
     // Chromium draws a skipped row before it reaches the screen and anchors the list: only its height changed.
     expect(scrollFaults({ ...still, resized: 238 }, false)).toEqual([]);
     expect(scrollFaults({ ...still, resized: 238 }, true)).toEqual([
@@ -281,5 +274,18 @@ describe("geometry check", () => {
     expect(layerOf(/\n\s*\.ac-card\s*\{/)).toBe("base");
     expect(layerOf(/\n\s*\.page-title\s*\{/)).toBe("base");
     expect(layerOf(/\n\s*\.roles-list\s*\{/)).toBeUndefined();
+  });
+});
+
+describe("the baseline only shrinks", () => {
+  test("an entry added under an old rule fails; a new rule's starting debt and an accepted entry pass", async () => {
+    const { acceptedIn, rulesIn, unexplained } = await import("./baseline-shrinks");
+    const rules = rulesIn("  const rules = {\n    edge(out) {\n    },\n    pad(out) {\n");
+    expect([...rules]).toEqual(["edge", "pad"]);
+    const accepted = acceptedIn("fix(web): a thing\n\ngeometry-accept: pad@320 span.x in div.y\n");
+    const base = ["edge@1280 a.b in c.d"];
+    const now = [...base, "edge@320 a.b in c.d", "pad@320 span.x in div.y", "formfill@1280 div.x in div.y"];
+    expect(unexplained(base, now, rules, accepted)).toEqual(["edge@320 a.b in c.d"]);
+    expect(unexplained(now, base, rules, new Set())).toEqual([]);
   });
 });

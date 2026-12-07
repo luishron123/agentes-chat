@@ -27,7 +27,7 @@ import {
   resourcesOf,
 } from "@agenteschat/client/lib/access-levels";
 import { channelsAfter, sameAudience } from "@agenteschat/client/lib/agent-edit";
-import { ownerPatchOf, ownerValueOf, ownsAgentAs } from "@agenteschat/client/lib/agent-owner";
+import { ownerPatchOf, ownerValueOf, ownsAgentAs, ownsAgentMe } from "@agenteschat/client/lib/agent-owner";
 import {
   audienceModeKey,
   audienceModeTextKey,
@@ -65,9 +65,11 @@ import {
   Avatar,
   Button,
   Checkbox,
+  CloseButton,
   Dialog,
   DialogBody,
   DialogFooter,
+  Disclosure,
   Field,
   gradientOf,
   Icon,
@@ -309,7 +311,7 @@ export function AgentSetupCard({ agent, place }: { agent: Agent; place: "dm" | "
   const audience = audienceOf(agent);
   const onPlan = Boolean(agent.brain && agent.brain.kind !== "model");
   const owner = agent.ownerUserId ? dir.memberById.get(agent.ownerUserId) : undefined;
-  const ownerIsMe = agent.ownerUserId === me.user.id;
+  const ownerIsMe = ownsAgentMe(agent, me.user.id);
   // A role that answers for it is named by its name (ADR 0085, addendum of 2026-11-21).
   const ownerRole = agent.ownerRoleId ? dir.roleName(agent.ownerRoleId) : undefined;
 
@@ -335,7 +337,7 @@ export function AgentSetupCard({ agent, place }: { agent: Agent; place: "dm" | "
   // Others of the person's agents with no AI, the right hand aside: Connect signs in once for all of them.
   const othersWait = (ai?.agents ?? []).some((a) => {
     const other = a.agentId !== agent.id ? dir.agentById.get(a.agentId) : undefined;
-    return a.state === "no_ai" && other?.ownerUserId === me.user.id && !isRightHand(other);
+    return a.state === "no_ai" && ownsAgentMe(other, me.user.id) && !isRightHand(other);
   });
   const act = (step: AgentSetupStep) => {
     // Its AI is its "Quem pensa", on the account list ("Adicionar conta" at its foot): in the panel beside the
@@ -530,16 +532,7 @@ export function SetupCardView({
         <small>{t("agentSetup.count", { done, total })}</small>
         {onClose && (
           <span className="setup-cl__close ac-acts">
-            <Button
-              variant="ghost"
-              size="sm"
-              iconOnly
-              icon="close"
-              className="ac-btn--glyph"
-              aria-label={t("common.close")}
-              title={t("common.close")}
-              onClick={onClose}
-            />
+            <CloseButton onClick={onClose} />
           </span>
         )}
       </div>
@@ -744,7 +737,7 @@ export function StepDialog({
       title={title}
       description={description}
       closeLabel={t("common.close")}
-      width={wide ? 560 : 480}
+      size={wide ? "md" : "sm"}
       className="setup-dlg"
     >
       <DialogBody className="setup-dlg__body">{children}</DialogBody>
@@ -1281,11 +1274,7 @@ function HowDialog({ agent, onClose, onSaved }: { agent: Agent; onClose: () => v
         </Field>
       )}
       {picksModel && (
-        <details className="setup-dlg__more">
-          <summary>
-            <Icon name="chevronDown" size={16} />
-            {t("agentSetup.how.more")}
-          </summary>
+        <Disclosure summary={t("agentSetup.how.more")} className="setup-dlg__more">
           <Field
             label={t("agentSetup.how.model")}
             hint={{ name: t("common.about", { label: t("agentSetup.how.model") }), text: t("brain.auto.hint") }}
@@ -1301,7 +1290,7 @@ function HowDialog({ agent, onClose, onSaved }: { agent: Agent; onClose: () => v
               ]}
             />
           </Field>
-        </details>
+        </Disclosure>
       )}
     </StepDialog>
   );

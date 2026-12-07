@@ -10,6 +10,7 @@ import {
   fellByItself,
   type Health,
   needsYou,
+  waitsOnSystemSettings,
 } from "../src/control/essentials";
 import { type LocalServerStatus, NO_SERVER } from "../src/control/local-server";
 import type { TrayInput } from "../src/control/tray";
@@ -133,9 +134,25 @@ describe("essentialsOf", () => {
     expect(byId(list, "screen").fix).toEqual({ kind: "permission", permission: "screen" });
     expect(byId(list, "disk").fix).toEqual({ kind: "permission", permission: "disk" });
     expect(needsYou(list)).toBe(4);
-    // Notifications turned off by the person read the same way: off, fixed in System Settings by the screen.
-    const denied = essentialsOf(input({ health: health({ notifications: "denied" }) }));
-    expect(byId(denied, "notifications").state).toBe("off");
+  });
+
+  test("notifications: off until macOS allows them, never asked and turned off alike", () => {
+    const state = (notifications: Health["notifications"]) =>
+      byId(essentialsOf(input({ health: health({ notifications }) })), "notifications").state;
+    expect(state("notDetermined")).toBe("off");
+    expect(state("denied")).toBe("off");
+    expect(state("granted")).toBe("on");
+  });
+
+  test("a screen brought up reads the system again at once while System Settings has something to turn on", () => {
+    expect(waitsOnSystemSettings(null)).toBe(false);
+    expect(waitsOnSystemSettings(health())).toBe(false);
+    expect(waitsOnSystemSettings(health({ notifications: "notDetermined" }))).toBe(false);
+    expect(waitsOnSystemSettings(health({ notifications: "denied" }))).toBe(true);
+    expect(waitsOnSystemSettings(health({ screen: false }))).toBe(true);
+    expect(waitsOnSystemSettings(health({ disk: false }))).toBe(true);
+    // Opening at login is the app's own switch, turned on from the popover itself.
+    expect(waitsOnSystemSettings(health({ autostart: false }))).toBe(false);
   });
 
   test("Windows and Linux: open at login, no macOS permissions, nothing to keep awake, no macOS settings", () => {

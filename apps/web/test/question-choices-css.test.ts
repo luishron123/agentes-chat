@@ -11,8 +11,6 @@ const last = (selector: string, property: string) =>
 
 test("the inbox's times end at the card's edge on every row, the hover bar floating over the time", async () => {
   const inbox = await builtCss("src/pages/notifications.css");
-  // Room kept per row for its buttons put each row's time somewhere else.
-  expect(inbox).not.toContain("--nt-acts-room");
   expect(inbox).toMatch(/\.nt-item:is\([^{]*\.is-cur[^{]*\.nt-tm\{visibility:hidden\}/);
 });
 

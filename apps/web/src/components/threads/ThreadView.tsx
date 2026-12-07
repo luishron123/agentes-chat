@@ -11,12 +11,13 @@ import {
   AvatarStack,
   Button,
   Chip,
+  CloseButton,
   cx,
   Icon,
   InlineName,
-  Menu,
   MenuItem,
   MenuSeparator,
+  MoreMenu,
 } from "@agenteschat/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -88,7 +89,6 @@ function ThreadTitle({ thread }: { thread: ThreadInfo }) {
     mutation.mutate(
       { type: "update", thread, patch: { title: next } },
       {
-        onSuccess: () => toast.show(t("threads.view.renamed", { title: next })),
         onError: (error) => toast.show(errorText(t, error), "error"),
         onSettled: () => setSaving(null),
       },
@@ -200,11 +200,7 @@ export function ThreadHeader({
         />
       </div>
       {thread.state !== "open" && <ThreadStatusChip thread={thread} />}
-      <Menu
-        align="end"
-        label={more}
-        trigger={<Button size="sm" variant="ghost" iconOnly icon="more" aria-label={more} />}
-      >
+      <MoreMenu label={more}>
         <MenuItem
           icon="channel"
           onSelect={() => {
@@ -257,7 +253,7 @@ export function ThreadHeader({
             )}
           </>
         )}
-      </Menu>
+      </MoreMenu>
       {onClose && (
         <>
           {/* A mission's thread has a page of its own (its plan on top); any other opens right here. */}
@@ -274,15 +270,7 @@ export function ThreadHeader({
               }
             />
           )}
-          <Button
-            size="sm"
-            variant="ghost"
-            iconOnly
-            icon="close"
-            aria-label={t("threads.side.close")}
-            title={t("threads.side.close")}
-            onClick={onClose}
-          />
+          <CloseButton label={t("threads.side.close")} onClick={onClose} />
         </>
       )}
       {controls.dialog}

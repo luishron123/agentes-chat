@@ -134,6 +134,12 @@ export function crossFade(el: HTMLElement, old: HTMLElement) {
   out.addEventListener("cancel", done);
 }
 
+/**
+ * A scroll's behaviour: smooth, or at once under reduced motion. A smooth scroll is motion too, and one still under way
+ * leaves the page somewhere else a moment later.
+ */
+export const scrollMotion = (): ScrollBehavior => (prefersReducedMotion() ? "auto" : "smooth");
+
 /** `.ac-arrive`'s place in a sequence: it starts `ms` after the click, one place at a time. */
 export const arriveAfter = (ms: number) => ({ "--arrive-delay": `${ms}ms` }) as CSSProperties;
 

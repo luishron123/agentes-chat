@@ -12,7 +12,7 @@
     },
     "apps/desktop": {
       "name": "@agenteschat/desktop",
-      "version": "0.8.20",
+      "version": "0.9.7",
       "dependencies": {
         "@agenteschat/adapters": "workspace:*",
         "@agenteschat/client": "workspace:*",
@@ -40,6 +40,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@agenteschat/adapters": "workspace:*",
+        "@agenteschat/analytics": "workspace:*",
         "@agenteschat/client": "workspace:*",
         "@agenteschat/i18n": "workspace:*",
         "@agenteschat/live": "workspace:*",
@@ -119,9 +120,10 @@
     },
     "apps/server": {
       "name": "@agenteschat/server",
-      "version": "0.1.18",
+      "version": "0.1.26",
       "dependencies": {
         "@agenteschat/adapters": "workspace:*",
+        "@agenteschat/analytics": "workspace:*",
         "@agenteschat/client": "workspace:*",
         "@agenteschat/config": "workspace:*",
         "@agenteschat/db": "workspace:*",
@@ -137,7 +139,7 @@
         "@hono/zod-openapi": "^1.6.3",
         "@scalar/hono-api-reference": "^0.12.9",
         "better-auth": "^1.7.7",
-        "hono": "^4.13.13",
+        "hono": "^4.13.23",
         "lib0": "0.2.120",
         "y-protocols": "1.0.7",
         "yaml": "^2.9.1",
@@ -154,6 +156,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@agenteschat/adapters": "workspace:*",
+        "@agenteschat/analytics": "workspace:*",
         "@agenteschat/client": "workspace:*",
         "@agenteschat/i18n": "workspace:*",
         "@agenteschat/live": "workspace:*",
@@ -231,10 +234,15 @@
         "@types/nodemailer": "^8.0.2",
       },
     },
+    "packages/analytics": {
+      "name": "@agenteschat/analytics",
+      "version": "0.0.0",
+    },
     "packages/client": {
       "name": "@agenteschat/client",
       "version": "0.0.0",
       "dependencies": {
+        "@agenteschat/analytics": "workspace:*",
         "@agenteschat/i18n": "workspace:*",
         "@agenteschat/live": "workspace:*",
         "@agenteschat/providers": "workspace:*",
@@ -388,9 +396,9 @@
   },
   "patchedDependencies": {
     "@legendapp/list@3.9.2": "patches/@legendapp%2Flist@3.9.2.patch",
+    "react-native-pdf-light@3.2.1": "patches/react-native-pdf-light@3.2.1.patch",
     "react-native-screens@4.30.0": "patches/react-native-screens@4.30.0.patch",
     "expo-router@58.0.23": "patches/expo-router@58.0.23.patch",
-    "react-native-pdf-light@3.2.1": "patches/react-native-pdf-light@3.2.1.patch",
     "expo-widgets@58.0.29": "patches/expo-widgets@58.0.29.patch",
   },
   "packages": {
@@ -401,6 +409,8 @@
     "@1password/sdk-core": ["@1password/sdk-core@0.5.0", "", {}, "sha512-9g7LWOKRKdePZ85evVgE9xEom3DAg3hRIyQdOwLPvpL/F7KpDXmUHMi72rsqJxKaDbWApXmrYjDExMSPqUg7xw=="],
 
     "@agenteschat/adapters": ["@agenteschat/adapters@workspace:packages/adapters"],
+
+    "@agenteschat/analytics": ["@agenteschat/analytics@workspace:packages/analytics"],
 
     "@agenteschat/client": ["@agenteschat/client@workspace:packages/client"],
 
@@ -1902,7 +1912,7 @@
 
     "hermes-parser": ["hermes-parser@0.36.1", "", { "dependencies": { "hermes-estree": "0.36.1" } }, "sha512-GApNk4zLHi2UWoWZZkx7LNCOSzLSc5lB55pZ/PhK7ycFeg7u5LcF88p/WbpIi1XUDtE0MpHE3uRR3u3KB7TjSQ=="],
 
-    "hono": ["hono@4.13.13", "", {}, "sha512-CQ46U0ZkAGmbT/4UxdzzGJpacP2IeKgY4a5/tOI9AABbpOMfK739wfDXmv1usCk+3RkKj1hQy4/fjhiwa2xlrA=="],
+    "hono": ["hono@4.13.23", "", {}, "sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg=="],
 
     "hosted-git-info": ["hosted-git-info@7.0.2", "", { "dependencies": { "lru-cache": "^10.0.1" } }, "sha512-puUZAUKT5m8Zzvs72XWy3HtvVbTWljRE66cP60bxJzAqf2DgICo7lYTY2IHUmLnNpjYvw5bvmoHvPc0QO2a62w=="],
 

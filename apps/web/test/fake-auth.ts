@@ -13,6 +13,8 @@ export function createFakeAuth(
     open?: { requestId: string; code: string } | null;
     requestCode?: string | null;
     oneTime?: AuthResult;
+    /** What `signInCode` answers ("Have a code?"). */
+    code?: AuthResult;
     claim?: AuthResult;
     verification?: AuthResult;
     updateName?: AuthResult;
@@ -40,6 +42,10 @@ export function createFakeAuth(
     sendVerificationEmail: async (email) => {
       calls.push({ method: "sendVerificationEmail", args: [email] });
       return options.verification ?? { ok: true };
+    },
+    linkSocial: async (provider, callbackURL, errorCallbackURL) => {
+      calls.push({ method: "linkSocial", args: [provider, callbackURL, errorCallbackURL] });
+      return { ok: true };
     },
     signInSocial: async (provider, callbackURL, earlyAccess, errorCallbackURL) => {
       calls.push({
@@ -83,6 +89,10 @@ export function createFakeAuth(
     signInOneTime: async (token) => {
       calls.push({ method: "signInOneTime", args: [token] });
       return options.oneTime ?? { ok: true };
+    },
+    signInCode: async (code) => {
+      calls.push({ method: "signInCode", args: [code] });
+      return options.code ?? { ok: true };
     },
     ownerClaim: async (input) => {
       calls.push({ method: "ownerClaim", args: [input] });

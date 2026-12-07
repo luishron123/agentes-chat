@@ -20,7 +20,7 @@ import {
 import { AGY_CHAT_AGENT, prepareAgyHome } from "./agy-home";
 import { LIMIT_TEXT } from "./brain";
 import { type CodexBrainEvent, CodexThreads, chatFolder, codexProfileOf, codexThreadKey } from "./brain-codex";
-import { cursorPrompt, promptMaxOn } from "./brain-cursor";
+import { cursorPrompt, promptBytesOn, promptMaxOn } from "./brain-cursor";
 import { ConsoleDecoder } from "./console-text";
 import { RunnerError } from "./errors";
 import { killTree } from "./exec";
@@ -59,7 +59,8 @@ import { turnZoneEnv } from "./turn-zone";
  *   the whole conversation).
  * - A failed turn exits non-zero; a model or agent failure exits 3 with an `AGY_ERROR: {…}` line on stderr (its
  *   canonical status, HTTP or gRPC code, retryability): quota and rate limits are `plan_limit`, a refused sign-in
- *   `not_logged_in`.
+ *   `not_logged_in`. A request Google refused as malformed (`INVALID_ARGUMENT`) leaves the CLI's conversation unusable:
+ *   it is forgotten, and a resume refused before doing anything starts again as a new chat with the context.
  * - No live steering: `-p` takes nothing mid-turn (`brain.steer` answers `unsupported`).
  */
 
@@ -172,7 +173,9 @@ export function antigravityChatBreach(ev: Record<string, unknown>, sawInit: bool
 }
 
 /** `AGY_ERROR: {…}` on stderr (CLI 1.2.x): what it says, and whether it is a limit or a refused sign-in. */
-export function parseAgyError(stderr: string): { message: string; limit: boolean; auth: boolean } | null {
+export function parseAgyError(
+  stderr: string,
+): { message: string; limit: boolean; auth: boolean; refused?: true } | null {
   const line = stderr
     .split("\n")
     .reverse()
@@ -186,22 +189,59 @@ export function parseAgyError(stderr: string): { message: string; limit: boolean
     return { message: line.slice(0, 500), limit: false, auth: false };
   }
   const str = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
-  const status = `${str(o.status)} ${str(o.canonical_status)} ${str(o.code)} ${str(o.http_status)}`;
+  // 1.5.x names its status `short_error` (`INVALID_ARGUMENT`) beside the longer words it may also give.
+  const status = `${str(o.status)} ${str(o.canonical_status)} ${str(o.short_error)} ${str(o.error_code)} ${str(o.code)} ${str(o.http_status)}`;
   const raw = line.slice("AGY_ERROR:".length).trim();
-  const message = (str(o.message) || str(o.error) || status.trim() || raw).slice(0, 500);
+  const words =
+    str(o.message) ||
+    str(o.user_error_message) ||
+    str(o.full_error) ||
+    str(o.model_error_message) ||
+    str(o.error_message) ||
+    str(o.error);
+  const message = (words || status.trim().replace(/\s+/g, " ") || raw).slice(0, 500);
   return {
     message,
     limit: /RESOURCE_EXHAUSTED|\b429\b/i.test(status) || AGY_LIMIT.test(message),
     auth: /UNAUTHENTICATED|\b401\b/i.test(status) || AGY_AUTH.test(message),
+    ...(AGY_REFUSED.test(`${status} ${message}`) ? { refused: true } : {}),
   };
 }
 
-const AGY_LIMIT = /quota|rate.?limit|usage limit|resource.?exhausted|weekly limit|five.?hour limit|out of credits/i;
-/** The CLI can't sign in (signed out, a refused token, no license). */
-export const AGY_AUTH =
-  /auth(?:entication)? required|not (?:authenticated|logged in|signed in)|unauthenticated|unauthori[sz]ed|\b401\b|invalid (?:token|credentials|grant)|license/i;
+/**
+ * Google refused the request as malformed (`INVALID_ARGUMENT`, HTTP 400): something already in the CLI's conversation
+ * (a picture or file it can't take, a cut recording) is sent again with every later request, so that conversation
+ * fails for good. The turn after starts a new one with the engine's context.
+ */
+export const AGY_REFUSED = /INVALID_ARGUMENT|invalid argument/i;
 
-/** How a turn that went wrong ends: `limit` then `plan_limit`, `not_logged_in`, or `antigravity_failed`. */
+/** A bare status (`INVALID_ARGUMENT`) with the CLI's last other line on stderr, when it said more there. */
+export function withStderrLine(why: string, stderr: string): string {
+  if (!/^[A-Z][A-Z_]+$/.test(why.trim())) return why;
+  const line = stderr
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("AGY_ERROR:") && !l.includes(why.trim()))
+    .at(-1);
+  return line ? `${why.trim()}: ${line.replace(/^(?:error|Error):\s*/, "").slice(0, 400)}` : why;
+}
+
+const AGY_LIMIT = /quota|rate.?limit|usage limit|resource.?exhausted|weekly limit|five.?hour limit|out of credits/i;
+/** The CLI can't sign in (signed out, a refused token). */
+export const AGY_AUTH =
+  /auth(?:entication)? required|not (?:authenticated|logged in|signed in)|unauthenticated|unauthori[sz]ed|\b401\b|invalid (?:token|credentials|grant)/i;
+/**
+ * Signed in, but the Google account's plan doesn't include the CLI (no license, not entitled or eligible). Never a
+ * sign-out: one would mark the account signed out on the computer, and signing in again with it ends the same way.
+ */
+export const AGY_NO_PLAN =
+  /licen[cs]e|entitle(?:d|ment)|(?:not |in)eligible|(?:doesn't|does not|don't|do not) have (?:an? )?(?:valid |active )?(?:subscription|plan)/i;
+
+/**
+ * How a turn that went wrong ends: `limit` then `plan_limit`; a plan without the CLI (`AGY_NO_PLAN`) as Google's refusal
+ * of the account (`antigravity_failed`, cause `account_disabled`, 403), not retried; `not_logged_in`; or
+ * `antigravity_failed`.
+ */
 export function antigravityProblem(
   problem: string,
   o: { worked?: boolean; limit?: boolean; auth?: boolean; now?: number } = {},
@@ -211,6 +251,18 @@ export function antigravityProblem(
     return [
       { type: "limit", ...(resetsAt ? { resetsAt } : {}) },
       { type: "error", code: "plan_limit", message: problem, retryable: true, worked: o.worked ?? false },
+    ];
+  }
+  if (AGY_NO_PLAN.test(problem)) {
+    return [
+      {
+        type: "error",
+        code: "antigravity_failed",
+        message: problem,
+        retryable: false,
+        cause: "account_disabled",
+        httpStatus: 403,
+      },
     ];
   }
   if (o.auth || AGY_AUTH.test(problem))
@@ -298,7 +350,7 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
   for (let attempt = 0; ; attempt++) {
     const chat = opts.chats.get(chatKey);
     const args = antigravityTurnArgs({
-      prompt: cursorPrompt(input.system, input.prompt, !chat, promptMaxOn(platform)),
+      prompt: cursorPrompt(input.system, input.prompt, !chat, promptMaxOn(platform), promptBytesOn(platform)),
       ...(chat ? { chat } : {}),
       ...(input.model ? { model: input.model } : {}),
       ...(input.effort ? { effort: input.effort } : {}),
@@ -468,7 +520,7 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
       return;
     }
     const agyError = parseAgyError(stderr);
-    const why =
+    const said =
       agyError?.message ??
       (typeof r.error === "string" && r.error
         ? r.error
@@ -477,6 +529,13 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
           : exit.code === 0
             ? "The Antigravity CLI ended without finishing the turn"
             : `The Antigravity CLI exited with code ${exit.code ?? "?"}${stderr.trim() ? `: ${stderr.trim().slice(-500)}` : ""}`);
+    const why = withStderrLine(said, stderr);
+    if (agyError?.refused || AGY_REFUSED.test(why)) {
+      // That conversation can't go on: forgotten, so the next turn starts a new one with the context. A resume refused
+      // before it did anything starts over at once.
+      opts.chats.delete(chatKey);
+      if (chat && attempt === 0 && !worked && !streamed) continue;
+    }
     for (const event of antigravityProblem(clean(why), {
       worked: worked || streamed,
       limit: agyError?.limit ?? false,

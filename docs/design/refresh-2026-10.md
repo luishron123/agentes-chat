@@ -1,6 +1,6 @@
 # Design system 2026-10: mais viva, mais em camadas
 
-Tokens em `design-system/tokens.css` (cópia em `packages/ui/src/styles/tokens.css`, um teste mantém as duas iguais) e `design-system/tokens.json`.
+Tokens em `packages/ui/src/styles/tokens.css`, a fonte única (`@agenteschat/tokens` é gerado dele).
 
 As regras não mudam: cards neutros (estado em chip com ícone, nunca card tingido nem borda da mesma cor), azul só na identidade dos agentes, âmbar só no que espera um humano, mono só em código, controles sempre próprios, sem exclamações.
 
@@ -57,7 +57,7 @@ Onest com `font-feature-settings: "ss01", "tnum"`. Escala: 12 (meta) · 13 (pequ
 
 ## Componentes
 
-- **Botões** (`Button`): altura 40 (sm 32), raio 12, peso 600. `primary` (b1): degradê da própria tinta (82% → 100%), luz em cima, sombra na base, `filter: brightness(1.08)` no hover. `default` (b2): `raised` + e1 + top, e2 no hover. `ghost`: transparente, texto `muted`, placa no hover. Pressionar: `scale(.97) translateY(.5px)` com mola. Foco: anel de 2px em `ink` com 2px de `raised`. `loading`: spinner, mesma largura. Atalhos com `Kbd` dentro do botão. **Split** (`SplitButton`) e **segmentado** (`Segmented`, pílula que desliza com mola).
+- **Botões** (`Button`): altura 40 (sm 32), raio 12, peso 600. Nenhum botão tem sombra, contorno ou fio de luz: cada face é só a sua cor, um pouco mais clara em cima (`--b1-face`, `--b2-face`, `--danger-face` em `components.css`). `primary` (b1): a tinta, de 89% (com branco) em cima a 100% embaixo; no escuro, o osso escurece até 90% na base. `default` (b2): placa cinza de 4% a 7,5% de tinta sobre `raised`. `danger`: placa da própria cor, de 7% a 12%. No hover a face sobe um degrau; pressionar deixa a face chapada, um degrau mais forte, com `scale(.97) translateY(.5px)` com mola. `ghost`: transparente, texto `muted`, placa no hover. Foco: anel de 2px em `ink` com 2px de `raised`. `loading`: spinner, mesma largura. Atalhos com `Kbd` dentro do botão. **Split** (`SplitButton`) e **segmentado** (`Segmented`, pílula que desliza com mola).
 - **Kbd**: 18px de altura, raio 5, fundo cinza 14%, peso 600, opacidade .75.
 - **Vidro** (`.ac-glass`): `glass` + `backdrop-filter: blur(18px) saturate(1.6)` + e3, raio 16 (paleta 20); sem suporte, `glass-solid`. Em Menu, Popover, Select, Toast e ⌘K.
 - **Avatar do agente**: o símbolo vivo. Degradê `agent2 → agent`, raio `radius-agent`, dois olhos brancos. Estados: `idle` (pisca a cada ~5 s), `thinking` (olhos olham em volta + halo), `writing` (olhos em traço + halo). Mapeamento do tempo real: run `queued`/`thinking`/`running` sem texto → `thinking`; texto chegando → `writing`; o resto → `idle`. Usado na conversa, barra lateral, perfil, barra de atividade e pílula do composer.

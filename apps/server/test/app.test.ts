@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { MachineRequestError } from "@agenteschat/engine";
 import type { ModuleContext } from "@agenteschat/modules";
 import { createApp } from "../src/app";
+import { PING_WAIT_MS } from "../src/pool-watch";
 import { workerHealth } from "../src/routes/health";
 import { createTestServer } from "./harness";
 
@@ -28,6 +29,21 @@ test("health reports database state", async () => {
     pingDatabase: async () => Promise.reject(new Error("x")),
   });
   expect((await down.request("/api/health")).status).toBe(503);
+});
+
+test("health answers 503 within seconds while the database's pool has no connection to give", async () => {
+  const app = createApp({
+    edition: "selfhost",
+    version: "1",
+    modules: [],
+    // Queued behind a pool whose connections never come back.
+    pingDatabase: () => new Promise<void>(() => {}),
+  });
+  const started = performance.now();
+  const res = await app.request("/api/health");
+  expect(res.status).toBe(503);
+  expect(await res.json()).toMatchObject({ status: "degraded", database: "unreachable" });
+  expect(performance.now() - started).toBeLessThan(PING_WAIT_MS + 1_000);
 });
 
 test("health answers 503 once the server is shutting down, so a proxy stops sending requests first", async () => {

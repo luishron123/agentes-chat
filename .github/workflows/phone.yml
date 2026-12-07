@@ -1,0 +1,379 @@
+name: Phone pictures
+
+# Pictures of the phone app's screens on an Android emulator, on a made-up workspace and no server (apps/mobile/pictures,
+# switched in by EXPO_PUBLIC_PICTURES when the JavaScript is bundled), compared with main's by hash. Advisory, like the
+# catalog: a changed picture never fails it. The native app is built only when its fingerprint or its images change; each
+# run puts this commit's JavaScript into it. A pull request's run needs no secret, so a fork's runs the same. Pictures
+# leave the runner only sealed (scripts/catalog/pictures-public.pem), or, from main's own runs, to the review site when
+# the variable PICTURES_URL is set. It fails when a shot is broken that main pictures whole, and when GitHub does not
+# say which of main's runs to compare with: a run never says that nothing changed without comparing.
+# That a store build holds none of the made-up workspace is checked in ci.yml, whose result is required.
+on:
+  pull_request:
+    # `edited`: a `Pictures:` line added to the description after the run is read without a new push. Other edits
+    # build nothing: the job "What the edit changed" tells them apart.
+    types: [opened, synchronize, reopened, edited]
+    paths: &paths
+      - "apps/mobile/**"
+      - "packages/adapters/**"
+      - "packages/analytics/**"
+      - "packages/client/**"
+      - "packages/i18n/**"
+      - "packages/live/**"
+      - "packages/providers/**"
+      - "packages/tokens/**"
+      - "packages/ui/**"
+      # The made-up workspace.
+      - "apps/web/test/fake-api.ts"
+      - "apps/web/test/fake-socket.ts"
+      - "apps/web/test/fakes/**"
+      - "apps/web/stories/english.ts"
+      - "apps/web/src/lib/recurrence.ts"
+      - "scripts/catalog/**"
+      - ".github/workflows/phone.yml"
+      # phone.test.ts checks that no store build names the flag.
+      - ".github/workflows/android.yml"
+      - ".github/workflows/ios.yml"
+      - ".github/workflows/mobile.yml"
+      - "bun.lock"
+      - "package.json"
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# An edit runs in a group of its own, so that an edit which changes nothing never cancels a run.
+concurrency:
+  group: phone-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || github.event.action == 'edited' && github.run_id || 'latest' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  APP_VARIANT: preview
+  APP_PLATFORM: android
+  # Raise when the native build's steps below change: the cached app is then built again.
+  APK_BUILD: "1"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  edit:
+    name: What the edit changed
+    if: github.event.action == 'edited'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      matters: ${{ steps.matters.outputs.matters }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/catalog
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: The base or the Pictures line changed
+        id: matters
+        run: echo "matters=$(bun scripts/catalog/intent.ts)" | tee -a "$GITHUB_OUTPUT"
+
+  pictures:
+    # Not "Phone pictures": that is the commit status's name, which this job's own check must never stand for.
+    name: Phone pictures (Android)
+    needs: edit
+    # Every event but an edit, and an edit that matters (or that could not be read).
+    if: ${{ !cancelled() && (needs.edit.result != 'success' || needs.edit.outputs.matters == 'true') }}
+    runs-on: ubuntu-latest
+    # A pull request may wait for main's run still picturing (20 minutes at most), and any run for GitHub's limit (10).
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      # Main's "phone-picture-manifest" to compare with.
+      actions: read
+    # Main's token lives in an environment only main may use; no pull request's run names it. Its secret only: no
+    # deployment is filed.
+    environment:
+      name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PICTURES_URL != '' && 'catalog-main' || '' }}
+      deployment: false
+    outputs:
+      compared: ${{ steps.compare.outputs.compared }}
+    steps:
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: bun install --frozen-lockfile
+      - name: Test the phone picture scripts
+        run: bun test scripts/catalog/phone.test.ts
+
+      - name: This commit's JavaScript, on the made-up workspace
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_PICTURES: "1"
+        run: |
+          entry=$(node -e "require('expo/scripts/resolveAppEntry')" "$PWD" android absolute | tail -n 1)
+          echo "ENTRY=$entry" >> "$GITHUB_ENV"
+          bunx expo export:embed --platform android --dev false --reset-cache \
+            --entry-file "$entry" --bundle-output "$RUNNER_TEMP/pictures.bundle" --assets-dest "$RUNNER_TEMP/res"
+          for marker in '[pictures] settled' 'Not in the made-up workspace'; do
+            grep -qF "$marker" "$RUNNER_TEMP/pictures.bundle" || { echo "::error::The picture bundle lacks $marker"; exit 1; }
+          done
+          # The Hermes compiler React Native itself resolves: another installed version would build a bundle the app can't load.
+          hermesc=$(node -p "require('path').join(require('path').dirname(require.resolve('hermes-compiler/package.json', { paths: [require('path').dirname(require.resolve('react-native/package.json'))] })), 'hermesc/linux64-bin/hermesc')")
+          mkdir -p "$RUNNER_TEMP/swap/assets"
+          "$hermesc" -emit-binary -max-diagnostic-width=80 -O -out "$RUNNER_TEMP/swap/assets/index.android.bundle" \
+            "$RUNNER_TEMP/pictures.bundle"
+          # The images go into the native app's resources, so a changed image needs the native app built again.
+          images=$(cd "$RUNNER_TEMP/res" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16)
+          # Expo's own fingerprint of what the native build is made from (app.config.ts, plugins, native modules).
+          fingerprint=$(node -e "
+            const path = require('path');
+            const at = require.resolve('@expo/fingerprint', { paths: [path.dirname(require.resolve('expo/package.json'))] });
+            require(at).createFingerprintAsync(process.cwd(), { platforms: ['android'] }).then((f) => console.log(f.hash));
+          ")
+          test -n "$fingerprint"
+          echo "APK_KEY=phone-apk-$APK_BUILD-$fingerprint-$images" >> "$GITHUB_ENV"
+
+      - name: The native app, as last built
+        id: apk
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/phone-apk
+          key: ${{ env.APK_KEY }}
+      # Toolchains the build never uses, and 8 GB more swap so a peak of the C++ compiles slows it down instead of
+      # killing the runner (as android.yml does).
+      - name: Disk and swap
+        if: steps.apk.outputs.cache-hit != 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/share/swift /opt/ghc /usr/local/.ghcup /usr/local/share/boost \
+            /opt/hostedtoolcache/CodeQL
+          sudo fallocate -l 8G /extra.swap
+          sudo chmod 600 /extra.swap
+          sudo mkswap /extra.swap > /dev/null
+          sudo swapon /extra.swap
+      - name: App icons, as last drawn
+        if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/mobile/node_modules/.cache/app-icons
+          key: app-icons-${{ hashFiles('packages/ui/scripts/app-icons/made-files.mjs', 'packages/ui/scripts/app-icons/scenes.mjs', 'packages/ui/scripts/app-icons/raster.mjs', 'packages/ui/src/agent/engine.js') }}
+      # The preview app for x86_64, debug-signed. A picture build is not a release test: R8 and resource shrinking stay
+      # with the store builds.
+      - name: The native app
+        if: steps.apk.outputs.cache-hit != 'true'
+        working-directory: apps/mobile
+        run: |
+          start=$SECONDS
+          bunx expo prebuild --platform android --clean --no-install
+          cd android
+          ./gradlew --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" \
+            "-Pkotlin.daemon.jvmargs=-Xmx2g" -PreactNativeArchitectures=x86_64 \
+            -Pandroid.enableMinifyInReleaseBuilds=false -Pandroid.enableShrinkResourcesInReleaseBuilds=false assembleRelease
+          mkdir -p ~/phone-apk
+          cp app/build/outputs/apk/release/*.apk ~/phone-apk/app.apk
+          echo "The native app was built again in $(( (SECONDS - start) / 60 )) min." >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the native app
+        if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/phone-apk
+          key: ${{ env.APK_KEY }}
+
+      # As the Gradle build does it: the bundle compiled for Hermes, in the APK's assets, signed again with a throwaway
+      # debug key.
+      - name: This commit's JavaScript in the app
+        run: |
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          cp ~/phone-apk/app.apk "$RUNNER_TEMP/work.apk"
+          zip -q -d "$RUNNER_TEMP/work.apk" assets/index.android.bundle
+          (cd "$RUNNER_TEMP/swap" && zip -q -0 "$RUNNER_TEMP/work.apk" assets/index.android.bundle)
+          "$tools/zipalign" -f -p 4 "$RUNNER_TEMP/work.apk" "$RUNNER_TEMP/aligned.apk"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/debug.keystore" -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Android Debug,O=Android,C=US"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/debug.keystore" --ks-pass pass:android --key-pass pass:android \
+            --ks-key-alias androiddebugkey --out "$RUNNER_TEMP/app.apk" "$RUNNER_TEMP/aligned.apk"
+          echo "APK=$RUNNER_TEMP/app.apk" >> "$GITHUB_ENV"
+      - name: Main's lists from earlier runs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: phone-out/main-runs
+          key: phone-main-runs-${{ github.run_id }}
+          restore-keys: phone-main-runs-
+      # As the catalog's: a pull request waits for main's run of the commit it sits on while that run still pictures;
+      # main's own runs never wait for the one before. When GitHub does not answer, no picture is taken.
+      - name: Main's pictures to compare with
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before || 'HEAD' }}
+          WAIT: ${{ github.event_name == 'pull_request' && 1200 || 0 }}
+        run: |
+          mkdir -p phone-out
+          if ! bun scripts/catalog/base.ts --suite phone --target "$TARGET" --out phone-out/base \
+            --cache phone-out/main-runs --wait "$WAIT" | tee phone-out/base.txt; then
+            line=$(tail -n 1 phone-out/base.txt)
+            printf '## Phone pictures\n\nNot compared: %s\n' "$line" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::$line"
+            exit 1
+          fi
+          { echo "## Main's phone pictures"; echo; sed 's/$/  /' phone-out/base.txt; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep main's lists for the next runs
+        if: github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: phone-out/main-runs
+          key: phone-main-runs-${{ github.run_id }}
+      - name: Picture every shot
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          # A fixed emulator: it draws in software, and a runner image's newer one would change every picture.
+          emulator-build: "16970787"
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          # 390 x 844 points at 2x, as the web's phone pictures; a hardware keyboard keeps the soft one down.
+          pre-emulator-launch-script: printf 'hw.lcd.width=780\nhw.lcd.height=1688\nhw.lcd.density=320\nhw.keyboard=yes\n' >> "$HOME/.android/avd/test.avd/config.ini"
+          script: bun scripts/catalog/phone.ts --apk "$APK" --out phone-out/head --base-dir phone-out/base
+
+      - name: Compare with main
+        id: compare
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          args=(--suite phone --head phone-out/head/manifest.json --out phone-out/result)
+          if [ -f phone-out/base/manifest.json ]; then args+=(--base phone-out/base/manifest.json); fi
+          for seen in phone-out/base/seen/*/manifest.json; do
+            if [ -f "$seen" ]; then args+=(--seen "$seen"); fi
+          done
+          # The pictures that differed from main's, taken again from a cold start: changed only when they repeat.
+          if [ -f phone-out/head/again/manifest.json ]; then args+=(--again phone-out/head/again/manifest.json); fi
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then printf '%s' "$BODY" > phone-out/body.txt; args+=(--body phone-out/body.txt --kit false); fi
+          bun scripts/catalog/compare.ts "${args[@]}"
+          { echo; echo "### The device"; echo; cat phone-out/head/notes.md; } >> phone-out/result/summary.md
+          cat phone-out/result/summary.md >> "$GITHUB_STEP_SUMMARY"
+          cp phone-out/head/log.txt phone-out/head/notes.md phone-out/result/
+          echo "compared=true" >> "$GITHUB_OUTPUT"
+      # On a pull request the pictures that changed or were added, with every broken shot's picture; on main all.
+      - name: Seal the pictures
+        id: seal
+        run: |
+          src=phone-out/head/pictures
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            src=phone-out/to-seal
+            mkdir -p "$src"
+            { jq -r '(.changed[], .added[]) | .after' phone-out/result/diff.json; cat phone-out/head/broken.txt; } | sort -u \
+              | while read -r hash; do cp "phone-out/head/pictures/$hash.png" "$src/"; done
+          fi
+          if [ -z "$(ls -A "$src")" ]; then echo "No picture to seal."; exit 0; fi
+          bun scripts/catalog/seal.ts seal --in "$src" --out phone-out/pictures.sealed
+          echo "sealed=true" >> "$GITHUB_OUTPUT"
+      - if: steps.seal.outputs.sealed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phone-pictures-sealed
+          path: phone-out/pictures.sealed
+          if-no-files-found: error
+          retention-days: 3
+      # Text only: ids, hashes, counts, the app's [pictures] lines.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.compare.outputs.compared == 'true'
+        with:
+          name: phone-picture-manifest
+          path: phone-out/result
+          if-no-files-found: error
+          retention-days: ${{ github.event_name == 'pull_request' && 14 || 90 }}
+
+      # Main's pictures and manifest, under the suite's name. Pull requests' phone runs are not reported yet. A site
+      # that is down or refuses leaves the run as it is, with a note.
+      - name: Report main's run to the review site
+        id: send
+        continue-on-error: true
+        if: >-
+          steps.compare.outputs.compared == 'true' && vars.PICTURES_URL != '' &&
+          github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          PICTURES_URL: ${{ vars.PICTURES_URL }}
+          PICTURES_TOKEN: ${{ secrets.PICTURES_MAIN_TOKEN }}
+        run: |
+          bun scripts/catalog/report.ts --suite phone --manifest phone-out/result/manifest.json \
+            --pictures phone-out/head/pictures
+      - name: The pictures did not reach the review site
+        if: steps.send.outcome == 'failure'
+        run: |
+          echo "::warning::Main's phone pictures did not reach the review site."
+          { echo; echo "Main's phone pictures did not reach the review site."; } >> "$GITHUB_STEP_SUMMARY"
+
+      # An app that no longer starts breaks every shot and changes no picture. Other broken shots are listed in the
+      # summary and fail nothing.
+      - name: No broken shot that main pictures whole
+        if: github.event_name == 'pull_request'
+        run: |
+          base=phone-out/base/manifest.json
+          if [ ! -f "$base" ]; then base=phone-out/no-base.json; echo '{"stories":[]}' > "$base"; fi
+          jq -r --slurpfile base "$base" '
+            ([$base[0].stories[] | select(all(.shots[]; has("hash"))) | .id]) as $whole
+            | .stories[]
+            | select(any(.shots[]; has("error")))
+            | . as $s
+            | select(any($whole[]; . == $s.id))
+            | "\($s.file)\t\($s.title)/\($s.name): \([.shots[] | .error? // empty][0] | split("\n")[0])"
+          ' phone-out/result/manifest.json > phone-out/broken-whole.txt
+          while IFS=$'\t' read -r file message; do
+            echo "::error file=$file::$message"
+          done < phone-out/broken-whole.txt
+          test ! -s phone-out/broken-whole.txt
+
+  # The status and the comment, from the text the pictures job uploaded. The only job that may write.
+  comment:
+    name: Phone pictures comment
+    needs: pictures
+    if: >-
+      !cancelled() && needs.pictures.outputs.compared == 'true' &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (vars.PICTURES_COMMENTS == 'on' || contains(github.event.pull_request.body, 'Pictures:'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/catalog
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: phone-picture-manifest
+          path: phone-out
+      # No review site here: pull requests' phone runs are not reported to it yet.
+      - name: Status and comment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PICTURES_COMMENTS: ${{ vars.PICTURES_COMMENTS }}
+        run: bun scripts/catalog/report.ts --suite phone --manifest phone-out/manifest.json --diff phone-out/diff.json --kit false

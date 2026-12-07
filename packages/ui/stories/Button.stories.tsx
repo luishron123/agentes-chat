@@ -1,0 +1,205 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { fn } from "storybook/test";
+import { Button, SwapLabel } from "../src/components/Button";
+
+const meta = {
+  title: "Kit/Actions/Button",
+  component: Button,
+  subcomponents: { SwapLabel },
+  parameters: { layout: "centered" },
+  args: { children: "Save changes", onClick: fn() },
+} satisfies Meta<typeof Button>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Default: Story = {};
+export const Primary: Story = { args: { variant: "primary" } };
+export const Agent: Story = { args: { variant: "agent", children: "Ask Ada" } };
+export const Danger: Story = { args: { variant: "danger", children: "Delete channel" } };
+export const Ghost: Story = { args: { variant: "ghost", icon: "search", children: "Search" } };
+export const Link: Story = { args: { variant: "link", children: "Edit" } };
+export const Small: Story = { args: { size: "sm" } };
+export const Large: Story = { args: { size: "lg", variant: "primary", children: "Create workspace" } };
+export const WithIcon: Story = { name: "With icon", args: { icon: "plus", children: "New channel" } };
+export const IconOnly: Story = {
+  name: "Icon only",
+  args: { icon: "more", iconOnly: true, "aria-label": "More options", children: undefined },
+};
+export const Keys: Story = { args: { variant: "primary", children: "Send", kbd: ["⌘", "↵"] } };
+export const Loading: Story = { args: { variant: "primary", loading: true } };
+export const Disabled: Story = { args: { disabled: true } };
+export const Block: Story = { parameters: { layout: "padded" }, args: { block: true, variant: "primary" } };
+export const LongLabel: Story = {
+  name: "Long label",
+  render: (args) => (
+    <div style={{ width: 200 }}>
+      <Button {...args} />
+    </div>
+  ),
+  args: { children: "Invite everyone from the Acme workspace to this channel right now" },
+};
+
+const ROW = { display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" as const };
+
+export const Variants: Story = {
+  parameters: { layout: "padded" },
+  render: (args) => (
+    <div style={ROW}>
+      <Button {...args}>Default</Button>
+      <Button {...args} variant="primary">
+        Primary
+      </Button>
+      <Button {...args} variant="agent">
+        Ask Ada
+      </Button>
+      <Button {...args} variant="danger">
+        Delete
+      </Button>
+      <Button {...args} variant="ghost">
+        Ghost
+      </Button>
+      <Button {...args} variant="link">
+        Link
+      </Button>
+    </div>
+  ),
+};
+export const VariantsDisabled: Story = {
+  name: "Variants disabled",
+  parameters: { layout: "padded" },
+  render: (args) => (
+    <div style={ROW}>
+      <Button {...args} disabled>
+        Default
+      </Button>
+      <Button {...args} variant="primary" disabled>
+        Primary
+      </Button>
+      <Button {...args} variant="agent" disabled>
+        Ask Ada
+      </Button>
+      <Button {...args} variant="danger" disabled>
+        Delete
+      </Button>
+      <Button {...args} variant="ghost" disabled>
+        Ghost
+      </Button>
+      <Button {...args} variant="link" disabled>
+        Link
+      </Button>
+    </div>
+  ),
+};
+export const VariantsLoading: Story = {
+  name: "Variants loading",
+  parameters: { layout: "padded" },
+  render: (args) => (
+    <div style={ROW}>
+      <Button {...args} loading>
+        Default
+      </Button>
+      <Button {...args} variant="agent" loading>
+        Ask Ada
+      </Button>
+      <Button {...args} variant="danger" loading>
+        Delete
+      </Button>
+      <Button {...args} variant="ghost" loading>
+        Ghost
+      </Button>
+    </div>
+  ),
+};
+export const Sizes: Story = {
+  parameters: { layout: "padded" },
+  render: (args) => (
+    <div style={ROW}>
+      <Button {...args} size="sm" icon="plus">
+        Small
+      </Button>
+      <Button {...args} size="md" icon="plus">
+        Medium
+      </Button>
+      <Button {...args} size="lg" icon="plus">
+        Large
+      </Button>
+      <Button {...args} size="sm" iconOnly icon="more" aria-label="More small" {...{ children: undefined }} />
+      <Button {...args} size="md" iconOnly icon="more" aria-label="More medium" {...{ children: undefined }} />
+      <Button {...args} size="lg" iconOnly icon="more" aria-label="More large" {...{ children: undefined }} />
+    </div>
+  ),
+};
+export const AgentWithIcon: Story = {
+  name: "Agent with icon",
+  args: { variant: "agent", icon: "search", children: "Ask Atlas to search" },
+};
+export const IconOnlyDisabled: Story = {
+  name: "Icon only disabled",
+  args: { icon: "more", iconOnly: true, disabled: true, "aria-label": "More options", children: undefined },
+};
+export const IconOnlyLoading: Story = {
+  name: "Icon only loading",
+  args: {
+    variant: "primary",
+    icon: "send",
+    iconOnly: true,
+    loading: true,
+    "aria-label": "Sending",
+    children: undefined,
+  },
+};
+export const AsLink: Story = {
+  name: "As child",
+  args: { variant: "primary", asChild: true, children: <a href="https://example.com">Open the Acme report</a> },
+};
+export const AsLinkDisabled: Story = {
+  name: "As child disabled",
+  args: {
+    variant: "primary",
+    asChild: true,
+    disabled: true,
+    children: <a href="https://example.com">Open the Acme report</a>,
+  },
+};
+export const BlockLoading: Story = {
+  name: "Block loading",
+  parameters: { layout: "padded" },
+  args: { block: true, variant: "primary", loading: true, children: "Creating workspace" },
+};
+export const LongLabelWithIconAndKeys: Story = {
+  name: "Long label with icon and keys",
+  render: (args) => (
+    <div style={{ width: 240 }}>
+      <Button {...args} />
+    </div>
+  ),
+  args: {
+    variant: "primary",
+    icon: "send",
+    kbd: ["⌘", "↵"],
+    children: "Send the whole thread to everyone in Acme Industries",
+  },
+};
+export const UnbreakableLabel: Story = {
+  name: "Unbreakable label",
+  render: (args) => (
+    <div style={{ width: 160 }}>
+      <Button {...args} />
+    </div>
+  ),
+  args: { children: "walter.joao.ada.atlas.lodi@example.com" },
+};
+export const SwapLabels: Story = {
+  name: "Swap label",
+  render: () => (
+    <div style={{ display: "flex", gap: 12 }}>
+      <Button>
+        <SwapLabel label="Copy link" alt="Copied" showAlt={false} icon="copy" altIcon="check" />
+      </Button>
+      <Button>
+        <SwapLabel label="Copy link" alt="Copied" showAlt icon="copy" altIcon="check" />
+      </Button>
+    </div>
+  ),
+};

@@ -34,7 +34,7 @@ test("Sua IA is the one choice, or the call to connect a plan; Lodi's settings o
   expect(screen).toContain('label: t("agentPage.work.brain.connectPlan"),');
   expect(screen).toContain("onPick: connect,");
   // Nobody answers me: the call to connect my plan, and why it is mine alone behind the ⓘ, not a paragraph under it.
-  expect(screen).toContain('sub={t("rightHand.settings.mineNobody")}');
+  expect(screen).toContain('status={t("rightHand.settings.mineNobody")}');
   expect(screen).toContain('text: t("rightHand.settings.mineHelp", agentGrammar(agent.name)),');
   expect(screen).not.toContain("rightHandFallback");
   expect(screen).toContain("openConnectAi({ agentId: agent.id })");
@@ -54,9 +54,10 @@ test("Sua IA is the one choice, or the call to connect a plan; Lodi's settings o
   // The workspace's group is only for who manages it (the server's `canManage`), and the settings open for everyone
   // from the profile.
   expect(screen.slice(mine, workspace)).toContain("{managesAgent(agent) ? (");
-  expect(profile).toContain(
-    '? { action: { label: t("rightHand.profile.configure"), onPress: openRightHandSettings, opens: true } }',
-  );
+  // The bar's word on iOS ("Configurar", a word that opens), its edit icon button on Android.
+  expect(profile).toContain('? { label: t("rightHand.profile.configure"), onPress: openRightHandSettings }');
+  expect(profile).toContain('? { actions: [{ icon: "pen" as const, sf: "pencil" as const, ...edit }] }');
+  expect(profile).toContain(": { action: { ...edit, opens: true } }");
   expect(profile).not.toContain(
     '? can(org, "manage_agents")\n              ? { action: { label: t("rightHand.profile.configure")',
   );
@@ -116,5 +117,17 @@ test("Connect for someone else's agent that the person manages signs a plan in f
   const sheet = source("ConnectAi.tsx");
   expect(sheet).toContain("named.includes(a.id) && connectsPlanFor(a, meId)");
   // `locked` (who connects it) is only for an agent that left the list: one they neither own nor manage.
-  expect(sheet).toContain("agents.length > 0 || bare ? undefined : one ? noAiLockedLine(t, one.name, owner)");
+  expect(sheet).toContain("noAiLockedLine(t, one, ownerNameIn(one, dir.memberById, roles))");
+});
+
+test("Lodi's instructions are any agent's: a row on its profile for who may change them, the same field on Editar", () => {
+  const agents = (path: string) => readFileSync(join(import.meta.dir, "../../src/features/agents", path), "utf8");
+  const profile = agents("AgentProfileScreen.tsx");
+  const how = profile.indexOf('<GroupedHeader>{t("rightHand.profile.how")}</GroupedHeader>');
+  const row = profile.indexOf('label={t("agentPage.overview.does", agentGrammar(name))}');
+  expect(row).toBeGreaterThan(how);
+  expect(profile.slice(how, row)).toContain("{decides || editsAgent(agent) ? (");
+  const edit = agents("AgentEditScreen.tsx");
+  const lodi = edit.slice(edit.indexOf("{rightHand ? ("), edit.indexOf('t("rightHand.settings.lock"'));
+  expect(lodi).toContain("{instructions}");
 });

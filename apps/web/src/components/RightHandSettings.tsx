@@ -5,6 +5,8 @@ import {
   useCredentials,
   useModels,
   usePlatformKey,
+  useRightHandPlace,
+  useSetRightHandPlace,
   useSetTeamWeekPrefs,
   useSettings,
   useTeamWeekPrefs,
@@ -15,10 +17,11 @@ import {
 import { selfHosted } from "@agenteschat/client/lib/about";
 import { accountTitle } from "@agenteschat/client/lib/ai-accounts";
 import { audienceOf, audiencePatch } from "@agenteschat/client/lib/audience";
-
 import { modelRows } from "@agenteschat/client/lib/brain-picker";
+import { WORKSPACE_COMPUTER_KIND } from "@agenteschat/client/lib/computer";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
+import { computerKind } from "@agenteschat/client/lib/machines";
 import { handleAfterRename, workspaceBudgetText } from "@agenteschat/client/lib/new-agent";
 
 import { can } from "@agenteschat/client/lib/permissions";
@@ -26,9 +29,11 @@ import { brainPlan } from "@agenteschat/client/lib/plans";
 import { AUTO, modelChoices } from "@agenteschat/client/lib/providers";
 import {
   mineStatus,
+  placeAudienceKey,
   RIGHT_HAND_POWERS,
   rightHandComputerLine,
   rightHandNoComputer,
+  rightHandPlaceFacts,
 } from "@agenteschat/client/lib/right-hand";
 import {
   type LodiPrefs,
@@ -44,6 +49,7 @@ import {
   Card,
   CardFooter,
   CardHeader,
+  ComputerIcon,
   Dialog,
   DialogBody,
   DialogFooter,
@@ -51,6 +57,10 @@ import {
   Icon,
   Input,
   ProviderLogo,
+  Select,
+  type SelectOption,
+  SettingRow,
+  SettingRows,
   Switch,
 } from "@agenteschat/ui";
 
@@ -69,7 +79,6 @@ import { useOpenComputer } from "@/components/computer/open";
 import { useConnectAi } from "@/components/connect-ai-context";
 import { HelpLink } from "@/components/HelpLink";
 import { LoadingLine } from "@/components/Loading";
-import { PrefRow } from "@/components/NoticePrefs";
 import { useOrg } from "@/components/org-context";
 import { TeamWeekSchedule } from "@/components/TeamWeekSchedule";
 
@@ -83,8 +92,8 @@ import { useToast } from "@/lib/toast";
  * The right hand's page (ADR 0137): what it is (its computer when it has one, what only it does), then its settings in
  * three groups. "Só para você": the AI the viewer's own conversation thinks with, and what it creates and adjusts for
  * them without asking. What it does by itself, each with its switch. "Para todo o workspace", only for who manages
- * agents: its name and look, the AI of people with no plan of their own, and who may use it. Its instructions are the
- * product's.
+ * agents: its name and look, the AI of people with no plan of their own, and who may use it. Its instructions are on
+ * their own tab, as any agent's.
  */
 export function RightHandSettingsSection({ agent }: { agent: Agent }) {
   const { t } = useTranslation();
@@ -92,17 +101,17 @@ export function RightHandSettingsSection({ agent }: { agent: Agent }) {
   return (
     <div className="ac-groups">
       <Card>
-        <div className="settings-rows">
+        <SettingRows>
           <RightHandComputerRow agent={agent} />
           <RightHandPowersRow />
-        </div>
+        </SettingRows>
       </Card>
       <section className="rh-group" aria-labelledby="rh-group-mine">
         <GroupHeading id="rh-group-mine" title={t("rightHand.settings.groupMine")} />
         <Card>
-          <div className="settings-rows">
+          <SettingRows>
             <RightHandMineRow agent={agent} />
-          </div>
+          </SettingRows>
         </Card>
         <RightHandApprovalsCard />
       </section>
@@ -207,13 +216,7 @@ export function RightHandMineRow({ agent }: { agent: Agent }) {
   const g = agentGrammar(agent.name);
   return (
     <>
-      <PrefRow
-        id="rh-mine"
-        icon="person"
-        label={t("rightHand.settings.mine")}
-        status={value}
-        onOpen={() => setOpen(true)}
-      />
+      <SettingRow id="rh-mine" title={t("rightHand.settings.mine")} status={value} onOpen={() => setOpen(true)} />
       <AiChoiceDialog
         open={open}
         onClose={() => setOpen(false)}
@@ -231,33 +234,110 @@ export function RightHandMineRow({ agent }: { agent: Agent }) {
 
 /**
  * "Computador": the row opens the computer every agent's page opens, which for the right hand is the viewer's own
- * seat on the workspace's computer and nobody else's. Where it has none for anyone (the workspace has no computer of
- * its own) the row stays and says why, with nothing to open.
+ * place and nobody else's. Like any agent's, where it works is picked here (ADR 0175, amendment of 2026-12-02): the
+ * workspace's computer or one the viewer connected, for what they ask in their own conversation. Where it has none
+ * for anyone (the workspace has no computer of its own, none of theirs picked) the row stays and says why.
  */
 function RightHandComputerRow({ agent }: { agent: Agent }) {
   const { t } = useTranslation();
+  const { org } = useOrg();
+  const toast = useToast();
   const view = useAgentComputer(agent);
   const openComputer = useOpenComputer();
+  const placeQ = useRightHandPlace(org.id);
+  const setPlace = useSetRightHandPlace(org.id);
   const none = useRightHandNoComputer(view.desktop?.reason);
   if (!view.ready || view.forbidden || !view.facts) return null;
-  if (none)
-    return (
-      <PrefRow
+  const place = rightHandPlaceFacts(placeQ.data);
+  const g = agentGrammar(agent.name);
+  const move = (machineId: string | null) => {
+    const name = machineId ? place?.choices.find((m) => m.machineId === machineId)?.name : null;
+    setPlace.mutate(machineId, {
+      onSuccess: () =>
+        toast.show(
+          name ? t("rightHand.place.saved", { ...g, computer: name }) : t("rightHand.place.savedWorkspace", g),
+        ),
+      onError: (e) => toast.show(errorText(t, e), "error"),
+    });
+  };
+  const options: SelectOption[] = [
+    ...(place?.workspace
+      ? [
+          {
+            value: place.workspace.machineId,
+            label: t("rightHand.place.workspace"),
+            description: t("rightHand.place.workspaceNote"),
+            leading: <ComputerIcon kind={WORKSPACE_COMPUTER_KIND} size={16} />,
+          },
+        ]
+      : []),
+    ...(place?.choices ?? []).map((m) => ({
+      value: m.machineId,
+      label: m.name,
+      description: `${m.online ? t("rightHand.place.online") : t("rightHand.place.offline")} · ${t(placeAudienceKey(m.audience), g)}`,
+      leading: <ComputerIcon kind={computerKind(m.os)} size={16} />,
+    })),
+  ];
+  const picker =
+    place && place.choices.length > 0 ? (
+      <Select
+        size="sm"
+        aria-label={t("rightHand.place.label", g)}
+        placeholder={t("rightHand.place.label", g)}
+        value={place.value ?? ""}
+        options={options}
+        disabled={setPlace.isPending}
+        onValueChange={(v) => {
+          if (v === place.value) return;
+          move(v === place.workspace?.machineId ? null : v);
+        }}
+      />
+    ) : null;
+  // Its own computer offline: the cause, and the one way out beside it.
+  const out =
+    place?.line?.key === "rightHand.place.offlineLine" && place.workspace ? (
+      <Button size="sm" disabled={setPlace.isPending} onClick={() => move(null)}>
+        {t("rightHand.place.useWorkspace")}
+      </Button>
+    ) : null;
+  const placeLine = place?.line ? t(place.line.key, { ...g, computer: place.line.computer }) : null;
+  // On the workspace's computer the row says what that place is, after why it went back there when it did.
+  const workspaceLine = none ? none.line : t(rightHandComputerLine(view.facts.machine));
+  const status = place?.own ? (
+    placeLine
+  ) : placeLine ? (
+    <>
+      {placeLine} {workspaceLine}
+    </>
+  ) : (
+    workspaceLine
+  );
+  const canOpen = !none || place?.own;
+  if (!picker && !out) {
+    return none ? (
+      <SettingRow id="rh-computer" title={t("agentComputer.button")} status={status}>
+        {none.action}
+      </SettingRow>
+    ) : (
+      <SettingRow
         id="rh-computer"
-        icon="computer"
-        label={t("agentComputer.button")}
-        status={none.line}
-        control={none.action}
+        title={t("agentComputer.button")}
+        status={status}
+        onOpen={() => openComputer(agent.id)}
       />
     );
+  }
   return (
-    <PrefRow
-      id="rh-computer"
-      icon="computer"
-      label={t("agentComputer.button")}
-      status={t(rightHandComputerLine(view.facts.machine))}
-      onOpen={() => openComputer(agent.id)}
-    />
+    <SettingRow id="rh-computer" title={t("agentComputer.button")} status={status}>
+      {picker}
+      {out}
+      {canOpen && (
+        <Button size="sm" onClick={() => openComputer(agent.id)}>
+          {t("rightHand.place.open")}
+        </Button>
+      )}
+      {!canOpen && none?.action}
+    </SettingRow>
   );
 }
 
@@ -294,14 +374,14 @@ function RightHandPowersRow() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <PrefRow id="rh-powers" icon="bolt" label={t("rightHand.powers.title")} onOpen={() => setOpen(true)} />
+      <SettingRow id="rh-powers" title={t("rightHand.powers.title")} onOpen={() => setOpen(true)} />
       <Dialog
         open={open}
         onOpenChange={setOpen}
         title={t("rightHand.powers.title")}
         description={t("rightHand.powers.help")}
         closeLabel={t("common.close")}
-        width={480}
+        size="sm"
       >
         <DialogBody>
           <ul className="rh-powers">
@@ -386,38 +466,35 @@ function RightHandForm({ agent }: { agent: Agent }) {
         </Card>
       )}
       <Card>
-        <div className="settings-rows">
-          <PrefRow
+        <SettingRows>
+          <SettingRow
             id="rh-name"
-            icon="agent"
-            label={t("rightHand.settings.name")}
+            title={t("rightHand.settings.name")}
             hint={t("rightHand.settings.nameHelp", { ...g, label })}
-            control={
-              <span className="rh-set__name">
-                <button
-                  type="button"
-                  className="rh-set__face-edit"
-                  aria-label={t("rightHand.settings.lookEdit", g)}
-                  title={t("rightHand.settings.lookEdit", g)}
-                  onClick={() => setLooking(true)}
-                >
-                  <AgentAvatar agentId={agent.id} name={agent.name} size="md" />
-                </button>
-                <Input
-                  aria-label={t("rightHand.settings.name")}
-                  value={name}
-                  maxLength={60}
-                  onChange={(e) => setName(e.target.value)}
-                  onBlur={rename}
-                  onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                />
-              </span>
-            }
-          />
-          <PrefRow
+          >
+            <span className="rh-set__name">
+              <button
+                type="button"
+                className="rh-set__face-edit"
+                aria-label={t("rightHand.settings.lookEdit", g)}
+                title={t("rightHand.settings.lookEdit", g)}
+                onClick={() => setLooking(true)}
+              >
+                <AgentAvatar agentId={agent.id} name={agent.name} size="md" />
+              </button>
+              <Input
+                aria-label={t("rightHand.settings.name")}
+                value={name}
+                maxLength={60}
+                onChange={(e) => setName(e.target.value)}
+                onBlur={rename}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              />
+            </span>
+          </SettingRow>
+          <SettingRow
             id="rh-ai"
-            icon="members"
-            label={t("rightHand.settings.workspace")}
+            title={t("rightHand.settings.workspace")}
             status={
               kind ? (
                 <PlanLine
@@ -439,29 +516,27 @@ function RightHandForm({ agent }: { agent: Agent }) {
             onOpen={() => setChoosing(true)}
           />
           {usesApi && (
-            <PrefRow
+            <SettingRow
               id="rh-budget"
-              icon="wallet"
-              label={t("rightHand.settings.budget")}
+              title={t("rightHand.settings.budget")}
               hint={t("rightHand.settings.budgetHelp", g)}
-              control={
-                <span className="rh-set__budget">
-                  <AffixInput
-                    aria-label={t("rightHand.settings.budget")}
-                    prefix="US$"
-                    inputMode="decimal"
-                    value={budget}
-                    placeholder={workspaceBudgetText(t, i18n.language, defaultBudget)}
-                    onChange={(e) => setBudget(e.target.value)}
-                    onBlur={saveBudget}
-                    onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                  />
-                  <span className="muted">{t("rightHand.settings.perMonth")}</span>
-                </span>
-              }
-            />
+            >
+              <span className="rh-set__budget">
+                <AffixInput
+                  aria-label={t("rightHand.settings.budget")}
+                  prefix="US$"
+                  inputMode="decimal"
+                  value={budget}
+                  placeholder={workspaceBudgetText(t, i18n.language, defaultBudget)}
+                  onChange={(e) => setBudget(e.target.value)}
+                  onBlur={saveBudget}
+                  onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                />
+                <span className="muted">{t("rightHand.settings.perMonth")}</span>
+              </span>
+            </SettingRow>
           )}
-        </div>
+        </SettingRows>
         <CardFooter icon="lock">
           {t("rightHand.settings.lock", g)}{" "}
           <Link
@@ -477,7 +552,6 @@ function RightHandForm({ agent }: { agent: Agent }) {
         <Card aria-labelledby="rh-audience">
           <CardHeader
             id="rh-audience"
-            icon="audiencePeople"
             title={t("rightHand.settings.audience")}
             subtitle={t("rightHand.settings.audienceHelp", g)}
           />
@@ -510,7 +584,7 @@ function RightHandForm({ agent }: { agent: Agent }) {
         onOpenChange={setLooking}
         title={t("rightHand.settings.changeLook")}
         closeLabel={t("common.close")}
-        width={480}
+        size="sm"
       >
         <DialogBody>
           <span className="rh-set__face">
@@ -567,13 +641,12 @@ function OwnRows({ name, prefs }: { name: string; prefs: LodiPrefs }) {
   const shows = (s: LodiSwitch) => prefs.switches.includes(s);
   // One of the two cards: its row's switch stops and starts it, and while it is on its day and hour stand beside its
   // name. A group by the card's name: the two rows hold the same selects, told apart by it when read aloud.
-  const card = (period: TeamWeekPeriod, id: string, icon: "clock" | "calendar", label: string, hint: string) => {
+  const card = (period: TeamWeekPeriod, id: string, label: string, hint: string) => {
     const on = teamWeekOn(prefs, period, admin);
     return (
-      <PrefRow
+      <SettingRow
         id={id}
-        icon={icon}
-        label={label}
+        title={label}
         hint={hint}
         value={
           on && (
@@ -591,62 +664,57 @@ function OwnRows({ name, prefs }: { name: string; prefs: LodiPrefs }) {
             </span>
           )
         }
-        control={
-          <Switch
-            aria-label={label}
-            checked={on}
-            disabled={set.isPending}
-            onCheckedChange={(next) => save(period === "week" ? { weekOff: !next } : { dayOff: !next })}
-          />
-        }
-      />
+      >
+        <Switch
+          aria-label={label}
+          checked={on}
+          disabled={set.isPending}
+          onCheckedChange={(next) => save(period === "week" ? { weekOff: !next } : { dayOff: !next })}
+        />
+      </SettingRow>
     );
   };
-  const mine = (id: "digest" | "reminders", icon: "shield" | "bell", off: "digestOff" | "remindOff") =>
+  const mine = (id: "digest" | "reminders", off: "digestOff" | "remindOff") =>
     shows(id) && (
-      <PrefRow
+      <SettingRow
         id={`rh-own-${id}`}
-        icon={icon}
-        label={t(`rightHand.settings.own.${id}`)}
+        title={t(`rightHand.settings.own.${id}`)}
         hint={t(`rightHand.settings.own.${id}Help`, g)}
-        control={
-          <Switch
-            aria-label={t(`rightHand.settings.own.${id}`)}
-            checked={!prefs[off]}
-            disabled={set.isPending}
-            onCheckedChange={(on) => save({ [off]: !on })}
-          />
-        }
-      />
+      >
+        <Switch
+          aria-label={t(`rightHand.settings.own.${id}`)}
+          checked={!prefs[off]}
+          disabled={set.isPending}
+          onCheckedChange={(on) => save({ [off]: !on })}
+        />
+      </SettingRow>
     );
-  const everyones = (id: "teamWatch" | "welcomePeople", icon: "eye" | "personAdd", words: "teamWatch" | "welcome") =>
+  const everyones = (id: "teamWatch" | "welcomePeople", words: "teamWatch" | "welcome") =>
     configures &&
     settings &&
     shows(id) && (
-      <PrefRow
+      <SettingRow
         id={`rh-own-${id}`}
-        icon={icon}
-        label={t(`rightHand.settings.own.${words}`)}
+        title={t(`rightHand.settings.own.${words}`)}
         hint={t(`rightHand.settings.own.${words}Help`, g)}
         value={t("rightHand.settings.groupWorkspace")}
-        control={
-          <Switch
-            aria-label={t(`rightHand.settings.own.${words}`)}
-            checked={settings[id] !== false}
-            disabled={setSettings.isPending}
-            onCheckedChange={(on) => setSettings.mutate({ [id]: on }, { onError: failed })}
-          />
-        }
-      />
+      >
+        <Switch
+          aria-label={t(`rightHand.settings.own.${words}`)}
+          checked={settings[id] !== false}
+          disabled={setSettings.isPending}
+          onCheckedChange={(on) => setSettings.mutate({ [id]: on }, { onError: failed })}
+        />
+      </SettingRow>
     );
   return (
-    <div className="settings-rows">
-      {card("day", "rh-day", "clock", t("teamWeek.settings.dayLabel"), t("teamWeek.settings.dayHelp", g))}
-      {admin && card("week", "rh-team-week", "calendar", t("teamWeek.settings.label"), t("teamWeek.settings.help", g))}
-      {mine("digest", "shield", "digestOff")}
-      {mine("reminders", "bell", "remindOff")}
-      {everyones("teamWatch", "eye", "teamWatch")}
-      {everyones("welcomePeople", "personAdd", "welcome")}
-    </div>
+    <SettingRows>
+      {card("day", "rh-day", t("teamWeek.settings.dayLabel"), t("teamWeek.settings.dayHelp", g))}
+      {admin && card("week", "rh-team-week", t("teamWeek.settings.label"), t("teamWeek.settings.help", g))}
+      {mine("digest", "digestOff")}
+      {mine("reminders", "remindOff")}
+      {everyones("teamWatch", "teamWatch")}
+      {everyones("welcomePeople", "welcome")}
+    </SettingRows>
   );
 }

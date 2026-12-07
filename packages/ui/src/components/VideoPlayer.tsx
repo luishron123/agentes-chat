@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { cx } from "../cx";
+import { useNearScreen } from "../hooks/useNearScreen";
 import { Icon } from "../icons/Icon";
 import { claimPlayback, type PlaybackState, playbackOf, releasePlayback, seatTile, takeOver } from "./media-playback";
 import { PixelSpinner } from "./PixelSpinner";
@@ -228,6 +229,9 @@ export function VideoPlayer({
   const [volume, setVolume] = useState(1);
   const [speed, setSpeed] = useState(1);
   const [full, setFull] = useState(false);
+  // A chat tile loads nothing (not even its first frame) until it comes near the screen: a hundred videos on one
+  // message would otherwise fetch every file's header on open.
+  const near = useNearScreen(root, variant !== "tile");
 
   const pause = useCallback(() => video.current?.pause(), []);
   const placeVideo = useCallback(
@@ -405,9 +409,9 @@ export function VideoPlayer({
         ref={placeVideo}
         className="ac-video__media"
         // `#t`: the first frame shows before it plays (Safari shows nothing otherwise).
-        src={`${src}${src.includes("#") ? "" : "#t=0.001"}`}
+        src={near ? `${src}${src.includes("#") ? "" : "#t=0.001"}` : undefined}
         crossOrigin={crossOrigin}
-        preload="metadata"
+        preload={near ? "metadata" : "none"}
         playsInline
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
         onDurationChange={(e) => Number.isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)}

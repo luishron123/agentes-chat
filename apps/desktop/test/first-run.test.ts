@@ -11,6 +11,7 @@ import {
   INSTALL_COMMAND,
   linkView,
   needsPrivateNetwork,
+  noneFoundText,
   ownAddresses,
   PROBLEM_TEXT,
   phoneLinkRefreshMs,
@@ -89,6 +90,23 @@ describe("discovery", () => {
       { server: "http://127.0.0.1:4310", where: "here", problem: "no-owner" },
       { server: mini, where: "tailnet", problem: "server-too-old" },
     ]);
+  });
+
+  test("'No server found' only after the search, with nothing found and no address typed", () => {
+    expect(noneFoundText(false, 0, "", true)).toBe("desktop.connect.noneFound");
+    expect(noneFoundText(false, 0, "   ", true)).toBe("desktop.connect.noneFound");
+    expect(noneFoundText(true, 0, "", true), "still looking").toBeNull();
+    expect(noneFoundText(false, 1, "", true), "found one").toBeNull();
+    // Under a typed address it would read as "your address is wrong".
+    expect(noneFoundText(false, 0, "box.example.com", true)).toBeNull();
+    // Tailscale off or not installed: only this computer was looked at.
+    expect(noneFoundText(false, 0, "", false)).toBe("desktop.connect.noneFoundHere");
+  });
+
+  test("its words say where the app looked, not that the address is wrong", () => {
+    const i18n = createDesktopI18n("en", "mac");
+    expect(i18n.t("desktop.connect.noneFound")).toBe("No server found on this Mac or your Tailscale network.");
+    expect(i18n.t("desktop.connect.noneFoundHere")).toBe("No server found on this Mac.");
   });
 });
 

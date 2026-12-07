@@ -428,6 +428,14 @@ export const fedByRoutine = (authority: RunAuthority | null): boolean =>
   authority?.kind === "routine" || (authority?.kind === "unattended" && authority.reason !== "agent");
 
 /**
+ * Whether a plain webhook's calls feed this run (`RoutineBrief.webhook`): the routine's own run, or one its report or
+ * work woke. Anyone holding the address wrote what it reads, so it acts for nobody (ADR 0144, 0137 §13 addenda): not
+ * its creator's mail, Vault, memory or rules, and it asks before reaching the web.
+ */
+export const fedByWebhook = (authority: RunAuthority | null): boolean =>
+  !!authority && authority.kind !== "person" && fedByRoutine(authority) && authority.brief?.webhook === true;
+
+/**
  * A run an integration app's message started (ADR 0251): someone outside wrote what feeds it and reads its reply, so
  * it also keeps the workspace's own data out of reach unless a person approves (ADR 0252).
  */

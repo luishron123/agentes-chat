@@ -102,16 +102,16 @@ describe("mentions of me in a task's conversation (ADR 0145)", () => {
   });
 });
 
-test("what ships floats every side pane 10px in from the window's top, right and bottom, rounded", async () => {
+test("what ships floats every side pane 8px in from the window's right and bottom, on the sheet's top line, rounded", async () => {
   const css = topLevel(await builtCss("src/styles.css", "src/components/threads/threads.css", "src/pages/issues.css"));
   const last = (selector: string, property: string) =>
     declarations(css, selector)
       .filter(([p]) => p === property)
       .at(-1)?.[1];
   expect(last(".thread-panel", "position")).toBe("fixed");
-  for (const edge of ["right", "bottom"]) expect(last(".thread-panel", edge)).toBe("10px");
-  // Its top clears the Mac app's window buttons too (`--window-top`, 0 in a browser).
-  expect(last(".thread-panel", "top")).toBe("calc(10px + var(--window-top))");
+  for (const edge of ["right", "bottom"]) expect(last(".thread-panel", edge)).toBe("var(--space-2)");
+  // Its top is the sheet's, under the desktop app's bar too (`--shell-top`, unset in a browser).
+  expect(last(".thread-panel", "top")).toBe("calc(var(--shell-top,0px) + var(--sheet-top))");
   expect(last(".thread-panel", "border-radius")).toBe("var(--radius-section)");
   // The task's page has no layout of its own for its conversation any more.
   expect(css).not.toContain(".issue-page--talk");

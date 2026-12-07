@@ -15,6 +15,7 @@
  * element's CSS background shows.
  */
 import { onScreenNow } from "../device";
+import { rng } from "../person/engine.js";
 import { onSight } from "../sight";
 import { PAINT_ATTRS } from "../theme";
 import {
@@ -34,7 +35,7 @@ import {
   spriteTone,
 } from "./math";
 
-export { drawSprite, type SkyBlob, type SkyFrame, SPRITE } from "./math";
+export { drawSprite, SKY_FRAME_MS, type SkyBlob, type SkyFrame, SPRITE } from "./math";
 
 /** What a sky draws, read again on every frame (so it can change live). */
 export interface SkyOptions {
@@ -211,7 +212,11 @@ export function startSky(canvas: HTMLCanvasElement, get: () => SkyOptions): () =
   let img: ImageData | null = null;
   let buf = new Uint32Array(0);
   let visible = true;
-  let t = Math.random() * 50;
+  // Still, the sky draws from its own seeded numbers: the same picture on every load, whatever else on the page drew
+  // from Math.random before it. Moving, it keeps Math.random.
+  const seeded = rng("sky");
+  const random = () => (reduced ? seeded() : Math.random());
+  let t = random() * 50;
   const flock: Sprite[] = [];
   // The first frame stands the agents about the sky; after it they rise from below (with reduced motion, all stand).
   let first = true;
@@ -231,20 +236,20 @@ export function startSky(canvas: HTMLCanvasElement, get: () => SkyOptions): () =
    * a column whose path keeps clear of `clear`.
    */
   const spawn = (o: SkyOptions, avoid: CalmZone[] | null, clear: CalmZone[], pad: number, mx: number): Sprite => {
-    const near = Math.random() < (o.near ?? 0.3);
+    const near = random() < (o.near ?? 0.3);
     const k = near ? 2 : 1;
-    const ph = Math.random() * 6.28;
+    const ph = random() * 6.28;
     const top = o.ceil ? h * o.ceil : 0;
-    const at = avoid ? placeSprite(Math.random, w, h, k, top, avoid, pad) : null;
+    const at = avoid ? placeSprite(random, w, h, k, top, avoid, pad) : null;
     return {
       // Sway and parallax can carry a rising one 10 sprite pixels sideways: its column keeps that much more room.
-      x: at ? at[0] - Math.sin(ph) * 2 * k + mx * 10 * k : riseColumn(Math.random, w, k, top, clear, pad + 10 * k),
+      x: at ? at[0] - Math.sin(ph) * 2 * k + mx * 10 * k : riseColumn(random, w, k, top, clear, pad + 10 * k),
       y: at ? at[1] : h + 12,
       k,
-      vy: near ? 7 : 3.5 + Math.random() * 2,
+      vy: near ? 7 : 3.5 + random() * 2,
       ph,
-      blink: Math.random() * 6,
-      ghost: !near && Math.random() < (o.faint ?? 0.5),
+      blink: random() * 6,
+      ghost: !near && random() < (o.faint ?? 0.5),
     };
   };
   const wanted = (o: SkyOptions) => {
@@ -418,8 +423,10 @@ export function startSky(canvas: HTMLCanvasElement, get: () => SkyOptions): () =
     wanted: () => visible && (!reduced || sky.dirty),
     step(dt) {
       if (!visible || !canvas.isConnected || canvas.offsetParent === null) return;
-      // Behind a full-screen menu (MenuOverlay) the app is blurred: hold still there.
-      if (document.documentElement.dataset.menuOverlay !== undefined && !canvas.closest(".ac-mo")) return;
+      // Behind a full-screen menu (MenuOverlay) the app is blurred: hold still there. Asked to draw again (a theme, a
+      // new size, `redrawSkies`), it still draws that once: else it keeps a frame from before the menu opened.
+      const covered = document.documentElement.dataset.menuOverlay !== undefined && !canvas.closest(".ac-mo");
+      if (covered && !sky.dirty) return;
       if (!img) resize();
       if (reduced && !sky.dirty) return;
       draw(reduced ? 0 : dt);

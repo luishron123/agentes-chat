@@ -9,7 +9,7 @@
 .lf-talk-grip {
   position: absolute;
   z-index: var(--z-raised);
-  top: var(--space-2);
+  top: var(--sheet-top);
   bottom: var(--space-2);
   right: calc(var(--lf-talk-w) + 6px);
   width: var(--space-3);
@@ -39,6 +39,14 @@ html:not([data-pointer]) .lf-talk-grip:focus-visible {
 html:not([data-pointer]) .lf-talk-grip:focus-visible::after {
   background: var(--ink);
 }
+/* While one moves, no frame (an agent's page, a PDF) takes the pointer as it passes over one: the drag would stop there. */
+html[data-grip-resizing] iframe {
+  pointer-events: none;
+}
+html[data-grip-resizing] {
+  cursor: col-resize;
+  user-select: none;
+}
 @media (prefers-reduced-motion: no-preference) {
   .lf-talk-grip::after {
     transition: background-color var(--dur-fast);
@@ -52,5 +60,15 @@ html:not([data-pointer]) .lf-talk-grip:focus-visible::after {
   }
   .lf-talk-grip::after {
     background: color-mix(in srgb, var(--ink) 18%, transparent);
+  }
+}
+/* This fork: beside a file docked by a conversation on a wide window (`FilePanel`, `SIDE_DOCK`), the same gap at that
+   panel's edge. */
+.lf-talk-grip.lf-talk-grip--side {
+  right: calc(var(--lf-side-w) + 6px);
+}
+@media (hover: none) {
+  .lf-talk-grip.lf-talk-grip--side {
+    right: var(--lf-side-w);
   }
 }

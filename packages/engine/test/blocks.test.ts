@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { eq, schema } from "@agenteschat/db";
 import { type ModelRequest, systemText } from "@agenteschat/providers";
+import { fakeImagePng } from "@agenteschat/providers/testing";
 import type { BlockSpec } from "@agenteschat/ui/blocks/spec";
 import {
   addChannelMember,
@@ -68,6 +69,16 @@ function agent(req: ModelRequest) {
       ],
     };
   }
+  if (text.includes("em texto")) {
+    return { chunks: [], toolUses: [{ name: "show_block", input: { title: "Preço", spec: JSON.stringify(SPEC) } }] };
+  }
+  if (text.includes("lixo")) {
+    return { chunks: [], toolUses: [{ name: "show_block", input: { title: "Preço", spec: "test" } }] };
+  }
+  if (text.includes("comprido")) {
+    const long = { ...SPEC, send: { label: "Usar este preço em todas as lojas a partir de amanhã", text: "Ok." } };
+    return { chunks: [], toolUses: [{ name: "show_block", input: { title: "Preço", spec: long } }] };
+  }
   if (text.includes("monta")) {
     return {
       chunks: [],
@@ -115,6 +126,10 @@ describe("the prompt", () => {
     expect(BLOCK_MANUAL).toContain("you write no HTML, CSS or colors");
     expect(BLOCK_MANUAL).toContain("runs only when a person presses it");
     expect(BLOCK_MANUAL.length).toBeLessThan(6500);
+    // The limits come first, so a block is written to fit them.
+    expect(BLOCK_MANUAL.split("\n")[0]).toBe(
+      "Limits: 120 parts, nested 5 deep, 40 compute values, 6 buttons and 12 options each, button labels 40 characters, labels 120, texts 1500, data 60 KB. Keep it compact: one block per decision; a long review goes as a table or several blocks.",
+    );
   });
 
   test("show_block is short and says to show one unprompted; the manual comes with a call without html", async () => {
@@ -221,6 +236,42 @@ describe("live blocks", () => {
     expect(toolResult).toContain('parts[0].value: there is no value \\"lucro\\"');
   });
 
+  test("a spec sent as text holding the JSON is shown, kept as the object", async () => {
+    f = await setup({ blockTools: true, reply: agent });
+    const row = await ask("@dev manda em texto");
+    const shown = await getArtifact(f.artifactDeps, person(f.owner.id), f.org.id, row.id);
+    expect(shown.content).toEqual({ kind: "block", spec: SPEC });
+  });
+
+  test("text that is no JSON object comes back with the shape to send, and nothing is shown", async () => {
+    f = await setup({ blockTools: true, reply: agent });
+    await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+      body: "@dev manda lixo",
+    });
+    await drainOutbox(f.db, f.handlers);
+    expect(await f.db.select().from(schema.artifacts)).toEqual([]);
+    expect(toolResult).toContain("spec must be the JSON object itself, not text");
+  });
+
+  test("a label over its limit is shortened and shown, and the agent hears which", async () => {
+    f = await setup({ blockTools: true, reply: agent });
+    const row = await ask("@dev monta um comprido");
+    const shown = await getArtifact(f.artifactDeps, person(f.owner.id), f.org.id, row.id);
+    const spec = (shown.content as { spec: BlockSpec }).spec;
+    expect(spec.send?.label).toBe("Usar este preço em todas as lojas a par…");
+    expect(toolResult).toContain("shortened with");
+    expect(toolResult).toContain("send.label (52 characters, the limit is 40)");
+  });
+
+  test("the input schema takes the spec as an object or as text", async () => {
+    f = await setup();
+    const tools = await createBlockToolSource(f.artifactDeps).tools({} as ToolContext);
+    const show = tools.find((t) => t.name === "show_block");
+    if (!show) throw new Error("no show_block");
+    const spec = (show.inputSchema.properties as Record<string, { type: unknown }>).spec;
+    expect(spec?.type).toEqual(["object", "string"]);
+  });
+
   test("a spec is checked like any content: its parts, its formulas on its own data, and both kinds at once", () => {
     expect(validateContent({ kind: "block", spec: SPEC, subtitle: " Hoje " })).toEqual({
       kind: "block",
@@ -244,6 +295,133 @@ describe("live blocks", () => {
 
   test("it speaks only in its own conversation, so a routine's room refuses it", () => {
     for (const name of ["show_block", "start_poll"]) expect(toolKind({ name, scope: "" })).toEqual({ kind: "here" });
+  });
+});
+
+describe("pictures in a block", () => {
+  const PNG = fakeImagePng("caixa", "1:1");
+  /** A fake web: the picture at its address, a page that is no picture; every host public. */
+  const web = () => {
+    const asked: string[] = [];
+    return {
+      asked,
+      deps: {
+        fetch: async (url: string) => {
+          asked.push(url);
+          if (url.startsWith("https://loja.example.com/a.png"))
+            return new Response(PNG as Uint8Array<ArrayBuffer>, { headers: { "content-type": "image/png" } });
+          return new Response("<html></html>", { headers: { "content-type": "text/html" } });
+        },
+        resolveHost: async () => ["93.184.216.34"],
+      },
+    };
+  };
+  /** The spec the agent sends next, as `show_block`'s input. */
+  let nextSpec: unknown;
+  const shows = (req: ModelRequest) => {
+    const text = last(req);
+    if (text.includes("tool_result")) {
+      toolResult = text;
+      return { chunks: ["Olha aí."] };
+    }
+    return { chunks: [], toolUses: [{ name: "show_block", input: { title: "Comparativo", spec: nextSpec } }] };
+  };
+  const card = (label: string, image: Record<string, unknown>) => ({
+    type: "card",
+    label,
+    parts: [{ type: "image", ...image }],
+  });
+  const blocks = () => f.db.select().from(schema.artifacts).where(eq(schema.artifacts.kind, "block"));
+  const files = () => f.db.select().from(schema.artifacts).where(eq(schema.artifacts.kind, "file"));
+
+  test("a web picture is downloaded once into a file of the conversation, out of the Drive and of the reply", async () => {
+    const w = web();
+    f = await setup({ blockTools: true, reply: shows, blockWeb: w.deps });
+    nextSpec = {
+      parts: [
+        {
+          type: "row",
+          parts: [
+            card("A", { url: "https://loja.example.com/a.png", alt: "Caixa azul" }),
+            card("B", { url: "https://loja.example.com/a.png", caption: "Mesma foto" }),
+          ],
+        },
+      ],
+    };
+    await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+      body: "@dev compara",
+    });
+    await drainOutbox(f.db, f.handlers);
+    expect(w.asked).toEqual(["https://loja.example.com/a.png"]);
+    const [file] = await files();
+    if (!file) throw new Error("no picture file");
+    expect(file).toMatchObject({ inDrive: false, channelId: f.general.id, title: "Caixa azul" });
+    const [block] = await blocks();
+    if (!block) throw new Error("no block");
+    const shown = await getArtifact(f.artifactDeps, person(f.owner.id), f.org.id, block.id);
+    const spec = (shown.content as { spec: BlockSpec }).spec;
+    const row = spec.parts[0] as { parts: { parts: unknown[] }[] };
+    expect(row.parts[0]?.parts[0]).toEqual({ type: "image", file: file.id, version: 1, alt: "Caixa azul" });
+    expect(row.parts[1]?.parts[0]).toEqual({ type: "image", file: file.id, version: 1, caption: "Mesma foto" });
+    // The reply carries the block alone; the picture is inside it.
+    const reply = (await listMessages(f.db, f.owner.id, f.org.id, f.general.id)).at(-1);
+    expect((reply?.meta.artifacts as { id: string }[] | undefined)?.map((a) => a.id)).toEqual([block.id]);
+    expect(await listArtifacts(f.db, person(f.owner.id), f.org.id)).toEqual([]);
+    expect(toolResult).toContain(`parts[0].parts[0].parts[0] (loja.example.com) is file ${file.id}`);
+  });
+
+  test("a picture file it reads is pinned at its version; anything else is refused, saying where", async () => {
+    const w = web();
+    f = await setup({ blockTools: true, reply: shows, blockWeb: w.deps });
+    nextSpec = { parts: [card("A", { url: "https://loja.example.com/a.png" })] };
+    await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+      body: "@dev mostra",
+    });
+    await drainOutbox(f.db, f.handlers);
+    const [file] = await files();
+    if (!file) throw new Error("no picture file");
+
+    nextSpec = { parts: [{ type: "image", file: file.id }] };
+    await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+      body: "@dev de novo",
+    });
+    await drainOutbox(f.db, f.handlers);
+    expect(w.asked).toHaveLength(1);
+    const kept = await Promise.all(
+      (await blocks()).map(
+        async (b) => (await getArtifact(f.artifactDeps, person(f.owner.id), f.org.id, b.id)).content,
+      ),
+    );
+    expect(kept).toContainEqual({ kind: "block", spec: { parts: [{ type: "image", file: file.id, version: 1 }] } });
+
+    const doc = await createArtifact(f.artifactDeps, person(f.owner.id), f.org.id, {
+      title: "Doc",
+      content: { kind: "document", markdown: "a" },
+    });
+    nextSpec = {
+      parts: [
+        { type: "text", text: "Oi" },
+        { type: "image", file: doc.id },
+      ],
+    };
+    await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, { body: "@dev doc" });
+    await drainOutbox(f.db, f.handlers);
+    expect(toolResult).toContain("parts[1]: ");
+    expect(toolResult).toContain(doc.id);
+
+    nextSpec = { parts: [{ type: "image", url: "https://loja.example.com/pagina" }] };
+    await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+      body: "@dev pagina",
+    });
+    await drainOutbox(f.db, f.handlers);
+    expect(toolResult).toContain("parts[0]: ");
+    expect(toolResult).toContain("not a picture");
+    expect(await blocks()).toHaveLength(2);
+  });
+
+  test("the manual tells how to put pictures side by side", () => {
+    expect(BLOCK_MANUAL).toContain('{"type":"image"');
+    expect(BLOCK_MANUAL).toContain("put each picture in a card");
   });
 });
 

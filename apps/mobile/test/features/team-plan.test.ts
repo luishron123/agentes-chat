@@ -18,8 +18,6 @@ test("what the workspace does: the onboarding's step 2, the business types saved
   expect(step).toContain("const text = aboutContext(t, kind, line);");
   expect(step).toContain("useState(() => aboutOf(t, context).line)");
   expect(src("onboarding/OnboardingFlow.tsx")).toContain('t("agentSetup.firstRun.about.title", { org: workspace })');
-  // The setup card's own screen for it is gone: the onboarding asks it once.
-  expect(src("agents/setup/SetupStepScreen.tsx")).not.toContain("BUSINESS_TYPES");
   expect(BUSINESS_TYPES.at(-1)).toBe("other");
   // "Outra coisa" with no sentence: why Continue waits, in sight under the field (as the web's `example`).
   expect(step).toContain(

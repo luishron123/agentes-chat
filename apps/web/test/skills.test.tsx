@@ -147,7 +147,7 @@ describe("Skills, a page of its own", () => {
     expect(skillsPage().textContent).toContain("Nenhuma skill com “nada assim”.");
   });
 
-  test("who manages agents sees others' personal skills by name and person, with Remover only", async () => {
+  test("who manages agents sees others' personal skills by name and person, with Remover only, gone with no toast", async () => {
     const { state, api } = await seeded();
     const joao = state.members.find((m) => m.userId !== state.me?.user.id);
     const theirs = await api.skills.create(ORG_ID, { name: "propostas", description: "De outra pessoa.", body: "# x" });
@@ -171,7 +171,9 @@ describe("Skills, a page of its own", () => {
     );
     await settle(4);
     expect(calls(state, "skills.remove")).toEqual([[theirs.id]]);
-    expect(screen().getByText("propostas removida.")).toBeTruthy();
+    // The row leaving is the answer: no toast repeats it.
+    expect(within(list()).queryByText("propostas")).toBeNull();
+    expect(screen().queryByText("propostas removida.")).toBeNull();
   });
 
   test("Agentes melhoram as skills sozinhos: the workspace's switch in the page's menu; a skill's own follows it", async () => {

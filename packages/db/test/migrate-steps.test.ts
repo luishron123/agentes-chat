@@ -4,7 +4,9 @@ import { vector } from "@electric-sql/pglite-pgvector";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { rowsOf, sql } from "../src";
 import { migrateInSteps, migrationsFolder } from "../src/client";
+import { createTestDatabase, runMigration } from "./pglite";
 
 const migrations = readMigrationFiles({ migrationsFolder });
 /** 0215 adds channel_kind's `task`, and 0229 uses it: a server from before 0215 meets both in one update. */
@@ -63,3 +65,30 @@ test("an index of a busy table is built in no transaction, and again when a buil
     await pg.close();
   }
 }, 180_000);
+
+test("the open jobs' key index: one built by hand is kept, one a cut-short build left invalid is built again", async () => {
+  const { db, close } = await createTestDatabase();
+  const index = async () =>
+    rowsOf<{ oid: number; valid: boolean }>(
+      await db.execute(
+        sql`select indexrelid::int as oid, indisvalid as valid from pg_index where indexrelid = 'outbox_open_dedupe2_idx'::regclass`,
+      ),
+    )[0];
+  try {
+    const built = await index();
+    expect(built?.valid).toBe(true);
+    await runMigration(db, "outbox_open_dedupe");
+    expect(await index()).toEqual(built);
+
+    await db.execute(
+      sql`update pg_index set indisvalid = false where indexrelid = 'outbox_open_dedupe2_idx'::regclass`,
+    );
+    await runMigration(db, "outbox_open_dedupe");
+    expect(await index()).toMatchObject({ valid: true });
+    expect((await index())?.oid).not.toBe(built?.oid);
+    const left = await db.execute(sql`select 1 from pg_class where relname = 'outbox_open_dedupe_idx'`);
+    expect(rowsOf(left)).toHaveLength(0);
+  } finally {
+    await close();
+  }
+});

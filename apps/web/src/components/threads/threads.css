@@ -93,6 +93,12 @@ html:not([data-pointer]) .thread-marker__open:focus-visible {
 .thread-closed--quiet {
   box-shadow: none;
 }
+/* Under its root message, in the place of the replies' line: the message's own column, not the timeline's indent. */
+.thread-closed--under {
+  align-self: flex-start;
+  max-width: 100%;
+  margin-inline: 0;
+}
 .thread-closed__text {
   min-width: 0;
 }
@@ -253,7 +259,6 @@ html:not([data-pointer]) .pins-pop__item:has(> .thread-pop__row:focus-visible) {
 /* A row of several asked agents: one choice each, between the dialog's head and the chosen exchange, on its sides. */
 .consult-dialog__choice {
   flex: none;
-  width: auto;
   margin: 0 var(--dialog-pad) var(--space-1);
 }
 /* The answer on its own, when the consulted agent's words in the DM are left out: under the messages, at their text. */
@@ -318,20 +323,19 @@ html:not([data-pointer]) .pins-pop__item:has(> .thread-pop__row:focus-visible) {
     text-overflow: ellipsis;
   }
 }
+/* The title is meaning: it wraps whole, a long word broken where it must, never cut. */
 .thread-title__text,
 .thread-title__button {
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
-/* A box of its own: a phone's title is a block, where words left inline run past the panel's edge with no "…". */
 .thread-title__text {
   display: block;
 }
-/* Capped at the title's width: a phone's title is a block, where the button wouldn't shrink and its "…" wouldn't show. */
+/* Capped at the title's width: a phone's title is a block, where the button would run past the panel's edge. */
 .thread-title__button {
   max-width: 100%;
+  text-align: start;
   margin: 0 -4px;
   padding: 0 4px;
   border: 0;
@@ -952,18 +956,20 @@ html:not([data-pointer]) .thread-line:focus-visible {
 
 /*
  * Every side pane (`SidePanel`: a thread, search, an agent's page, a task's conversation or steps, Auditoria's details,
- * a DM's side on a narrow window): a card floating 10px in from the window's top, right and bottom, over a scrim that
- * dims the whole window, the sidebar included. It is `fixed` to the window, so its widths come from the window too.
+ * a DM's side on a narrow window): a card floating 8px in from the window's right and bottom, its top on the sheet's
+ * top line (`--sheet-top`, under the desktop app's bar by `--shell-top`), over a scrim that dims the whole window, the
+ * sidebar included. It is `fixed` to the window, so its widths come from the window too.
  * The thread view inside is the same as its page (header, messages, composer). Phones: the whole screen, no scrim.
  * The geometry guard's `floating` rule (scripts/geometry/rules.js) measures both.
  */
 .thread-panel {
   position: fixed;
   z-index: var(--z-dialog);
-  top: calc(10px + var(--window-top));
-  right: 10px;
-  bottom: 10px;
-  width: min(640px, calc(100vw - 20px));
+  top: calc(var(--shell-top, 0px) + var(--sheet-top));
+  right: var(--space-2);
+  bottom: var(--space-2);
+  /* A thread's width, once the person dragged its edge (`ThreadGrip`, set on <body> only while it is open). */
+  width: min(var(--thread-w, 640px), calc(100vw - 16px));
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -1002,7 +1008,7 @@ html:not([data-pointer]) .thread-line:focus-visible {
 }
 @media (max-width: 1100px) {
   .thread-panel {
-    width: min(560px, calc(100vw - 20px));
+    width: min(var(--thread-w, 560px), calc(100vw - 16px));
   }
 }
 @media (max-width: 860px) {
@@ -1011,6 +1017,26 @@ html:not([data-pointer]) .thread-line:focus-visible {
     width: auto;
     border-radius: 0;
     box-shadow: none;
+  }
+}
+/*
+ * The handle on a thread's left edge (`ThreadGrip`, the docked conversation's `TalkGrip` in talk-grip.css): over the
+ * panel's own edge, 8 wide, its bar 2 in. Computer only: the panel is the whole screen under 861px, and a finger has
+ * no edge to find.
+ */
+.lf-talk-grip.thread-grip {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: auto;
+  width: var(--space-2);
+}
+.lf-talk-grip.thread-grip::after {
+  left: 2px;
+}
+@media (hover: none) {
+  .lf-talk-grip.thread-grip {
+    display: none;
   }
 }
 @media (min-width: 861px) {
@@ -1042,12 +1068,16 @@ html:not([data-pointer]) .thread-line:focus-visible {
 }
 /* The agent's page needs more room than a thread: wider, and its narrow rules follow this width. */
 .thread-panel--wide {
-  width: min(900px, calc(100vw - 20px));
+  width: min(900px, calc(100vw - 16px));
   container: agp-side / inline-size;
 }
 @media (max-width: 860px) {
   .thread-panel--wide {
     width: auto;
+  }
+  /* A thread's handle goes too: the panel is the whole screen (its touch rule is beside it, above). */
+  .lf-talk-grip.thread-grip {
+    display: none;
   }
 }
 /* Its × (AgentPanel), top right where the cover's buttons end, stays put while the page scrolls under it; the

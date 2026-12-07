@@ -19,7 +19,7 @@ import { Gap, SettingsPage } from "../settings/parts";
 import { LoadFailed } from "../shared/FirstUse";
 import { firstUseCopy } from "../shared/first-use";
 import { Loaded } from "../shared/parts";
-import { ProxySection } from "./ProxySection";
+import { openProxy, useProxyWord } from "./ProxySection";
 import { DevicePortrait, JoinRequestCard, StatusLine } from "./parts";
 import { useDeviceMutation, useDevices } from "./queries";
 
@@ -49,6 +49,7 @@ export function DevicesScreen() {
   const managed = useMachines(orgId).data?.find((m) => m.kind === "managed");
   const requests = list.data?.requests ?? [];
   const admin = can(org, "configure");
+  const proxyWord = useProxyWord(null);
   const toast = useToast();
   const help = useDeviceMutation((api, id, on: boolean) => api.devices.setHelp(id, on));
   // A switch moves as it is tapped, and holds until the list is read again.
@@ -136,7 +137,15 @@ export function DevicesScreen() {
       {admin ? (
         <>
           <Gap />
-          <ProxySection machineId={null} />
+          <GroupedList>
+            <GroupedRow
+              icon="wifi"
+              label={t("agentProxy.title")}
+              {...(proxyWord ? { value: proxyWord } : {})}
+              chevron
+              onPress={() => openProxy(null)}
+            />
+          </GroupedList>
         </>
       ) : null}
       <Gap />

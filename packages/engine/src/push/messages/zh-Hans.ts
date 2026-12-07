@@ -83,6 +83,8 @@ export const strings: Partial<PushStrings> = {
   deviceInUseBody: "点按停止它。",
   deviceAccessTitle: (a, p, d) => (p ? `${a}（为 ${p}）请求使用你的 ${d}` : `${a} 请求使用你的 ${d}`),
   deviceAccessBody: "点按允许一次、始终允许，或拒绝。",
+  talkRequestTitle: (p, a) => `${p} 想和 ${a} 对话`,
+  talkRequestBody: "允许这一次、始终允许，或暂不允许。",
   deviceToolTitle: (a, d) => `${a} 请你在 ${d} 上打开一个工具`,
   deviceToolBody: "点按即可一键打开。",
   deviceCliTitle: (a, d) => `${a} 请你在 ${d} 上安装一个程序`,

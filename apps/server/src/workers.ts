@@ -31,6 +31,7 @@ import {
   expireSecretRequests,
   type FeedbackFileDeps,
   fireDueRoutines,
+  type GitHubPollDeps,
   isHandback,
   type JobHandlers,
   LANE_SLOW_FOR_MS,
@@ -43,6 +44,7 @@ import {
   type MailDeps,
   type OutboxJob,
   onceOnDatabase,
+  pollGitHub,
   pollMailWatches,
   pollTelegramBots,
   postAutonomyDigests,
@@ -145,6 +147,8 @@ export interface WorkerDeps {
   mail?: { deps: MailDeps; pollSeconds: number };
   /** Connectors of our own (ADR 0170): Telegram bots without a webhook are polled. */
   connectors?: ConnectorDeps;
+  /** The server's GitHub App: polled when GitHub's webhook doesn't reach the server (ADR 0156 addendum of 2026-12-02). */
+  github?: GitHubPollDeps;
   /** The agent browser's live view (ADR 0040): expired handoffs are told to its viewers. */
   browserLive?: BrowserLive;
   /** Connected computers: plans stuck at their limit are read again there (`recheckStuckPlans`). */
@@ -262,6 +266,8 @@ export const WORKER_INTERVALS_MS = {
   mailPoll: 30_000,
   /** Telegram bots on a server the internet doesn't reach: `getUpdates` (ADR 0170 §5). */
   telegramPoll: 30_000,
+  /** GitHub on a server its webhook doesn't reach (ADR 0156 addendum of 2026-12-02). */
+  githubPoll: 60_000,
   /** Long-lived tokens of our own connectors renewed before they end (Threads). */
   connectorTokens: 12 * 3600_000,
   /** What Telegram bots heard past 30 days. */
@@ -569,6 +575,12 @@ export function startWorkers(deps: WorkerDeps) {
     every("connectorTokens", WORKER_INTERVALS_MS.connectorTokens, async () => {
       const renewed = await refreshNativeTokens(connectors);
       if (renewed > 0) log.info("connector tokens renewed", { renewed });
+    });
+  }
+  const github = deps.github;
+  if (github) {
+    every("githubPoll", WORKER_INTERVALS_MS.githubPoll, async () => {
+      if ((await pollGitHub(github)) > 0) void ticks.get("outbox")?.();
     });
   }
   every("telegramPurge", WORKER_INTERVALS_MS.telegramPurge, () => purgeTelegramUpdates(db));

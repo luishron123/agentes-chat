@@ -26,6 +26,7 @@ import {
   createPostgresPubSub,
   createPostgresRateLimiter,
   createPostgresSearchResolver,
+  createProductAnalyticsSender,
   createRelayPushSender,
   createS3BlobStore,
   createSmtpEmailSender,
@@ -40,7 +41,14 @@ import {
   postgresJsNotifier,
   type WebPushSender,
 } from "@agenteschat/adapters";
-import { type Config, ConfigError, composioAuthConfigs, loadConfig, redactConfig } from "@agenteschat/config";
+import {
+  type Config,
+  ConfigError,
+  composioAuthConfigs,
+  loadConfig,
+  productAnalyticsOf,
+  redactConfig,
+} from "@agenteschat/config";
 import {
   createDatabase,
   type Database,
@@ -65,6 +73,7 @@ import {
   enableAccountContacts,
   enableCaches,
   enableOperatorEvents,
+  enableProductEvents,
   enableSvgRasterizer,
   ensureRightHands,
   friendlyMachineNames,
@@ -93,6 +102,7 @@ import {
   setRestrictionNotices,
   setScreenJudgments,
   setServerLending,
+  setServerStartedAt,
   setSurface,
   setWakeAtRunStart,
   setWorkspaceComputers,
@@ -118,6 +128,7 @@ import { nativeHostGuard } from "./http/native-hosts";
 import { watchLoad } from "./load-shed";
 import { createLogger, type Logger } from "./logger";
 import { OPERATOR_API_PREFIX, serveOperatorApi } from "./operator/app";
+import { watchPool } from "./pool-watch";
 import { watchProcessHealth } from "./process-health";
 import { apnsKeyGaps, directPushSenders, phonePushMode, relayServeSender } from "./push-senders";
 import { createLiveSockets } from "./realtime/live";
@@ -344,6 +355,8 @@ async function boot(
         source,
       ]),
     ),
+    // Product analytics' collector (ADR 0274): the apps' events and the workspaces' own, only with `ANALYTICS_API_URL`.
+    productAnalytics: createProductAnalyticsSender(productAnalyticsOf(config)),
   };
   log.info("platform file storage", { kind: defaults.platformBlobs.kind });
   log.info("transactional email", { sender: defaults.email.id });
@@ -440,12 +453,15 @@ async function boot(
     log.warn("OUTBOUND_ALLOW_HOSTS and OUTBOUND_ALLOW_CIDRS are ignored on agentes.chat Cloud");
   // Per-process caches for agent/org/channel config, scopes, connections, credential rows (30 s TTL).
   enableCaches();
+  setServerStartedAt();
   // A write in any process (the app, a worker) clears what every process cached of it.
   shareCacheInvalidations(adapters.pubsub);
   // OpenRouter's public model list (ADR 0087): read only while a workspace has an OpenRouter key.
   enableOpenRouterModels(fetch);
   applyBootSwitches(config, log);
   enableAccountContacts(config.PUBLIC_URL, adapters.email);
+  // Product analytics: queued only with a collector to send it to.
+  enableProductEvents(Boolean(adapters.productAnalytics));
   if (config.OPERATOR_API_TOKEN) {
     // Before the API serves a page: a caller restarting after a restore must find these rows first.
     const adopted = await adoptRestoredOperatorEvents(database.db);
@@ -635,6 +651,12 @@ async function boot(
     approvalDigest: { publicUrl: config.PUBLIC_URL, afterHours: config.APPROVAL_REMINDER_HOURS },
     mail: { deps: engine.mail, pollSeconds: config.MAIL_POLL_SECONDS },
     connectors: engine.connectorDeps,
+    github: {
+      db: database.db,
+      github: engine.githubAccess,
+      publicUrl: config.PUBLIC_URL,
+      connectors: engine.connectorDeps,
+    },
     browserLive: engine.browserLive,
     desktops: engine.desktops,
     machines: engine.machineHub,
@@ -784,6 +806,15 @@ async function boot(
     url: `http://${config.HOST}:${config.PORT}`,
   });
   const eventLoopLag = watchEventLoopLag(log);
+  // The built-in database has no pool to get stuck.
+  const poolWatch = database.client
+    ? watchPool({
+        ping: database.ping,
+        probe: database.probe,
+        log,
+        exit: () => void log.flush(EXIT_FLUSH_MS).finally(() => process.exit(1)),
+      })
+    : null;
   const processHealth = watchProcessHealth({
     db: database.db,
     log,
@@ -843,6 +874,7 @@ async function boot(
     // promise resolves only once every socket is closed, and browser tabs never close theirs.
     telemetry?.stop();
     load?.stop();
+    poolWatch?.stop();
     processHealth.stop();
     void server?.stop();
     void operator?.stop();

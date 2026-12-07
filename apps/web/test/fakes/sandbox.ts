@@ -43,8 +43,9 @@ export function createFakeSandbox(
       return clone(settings);
     },
     computer: async (_orgId, agentId) => clone({ target: targetOf(agentId), ownMcp: await ownMcpOf(agentId) }),
-    setOwnMcp: async (orgId, agentId, on) => {
-      log("sandbox.setOwnMcp", orgId, agentId, on);
+    setOwnMcp: async (orgId, agentId, change) => {
+      log("sandbox.setOwnMcp", orgId, agentId, change);
+      const on = typeof change === "boolean" ? change : "on" in change ? change.on : change.servers.length > 0;
       if (on) ownMcpOn.add(agentId);
       else ownMcpOn.delete(agentId);
       return { on, blocked: null };

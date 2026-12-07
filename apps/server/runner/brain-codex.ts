@@ -14,6 +14,7 @@ import {
   isAccountId,
   isBrainEffort,
   isContextTokens,
+  type ProviderFailureCause,
 } from "@agenteschat/adapters/machine-protocol";
 import {
   ACCOUNT_MISSING_MESSAGE,
@@ -131,6 +132,9 @@ export type CodexBrainEvent =
       message: string;
       retryable?: boolean;
       worked?: boolean;
+      /** Protocol 50: why the provider refused it, and its HTTP status (`MachineEvent`'s). */
+      cause?: ProviderFailureCause;
+      httpStatus?: number;
       timings?: BrainTurnTimings;
     }
   /** Protocol 15 (app-server only): messages handed with `brain.steer` that the turn read. */

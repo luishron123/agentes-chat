@@ -3,9 +3,11 @@
  * `rules.js` on them. No dev server. Fails on an offender that isn't in `baseline.json`.
  *
  *   GEOMETRY_OUT=<states dir> bun test --preload ./scripts/geometry/capture.ts apps/web packages/ui
- *   bun run check:geometry <states dir> [--report <file>] [--update] [--text-size xs,xl] [--shard 2/4]
+ *   bun run check:geometry <states dir> [--report <file>] [--update | --prune] [--text-size xs,xl] [--shard 2/4]
  *
- * `--update` rewrites the baseline: after fixing offenders, or to accept one the rules got wrong. `--text-size` lays a
+ * `--update` rewrites the baseline: after fixing offenders, or to accept one the rules got wrong. `--prune`, on a whole
+ * run only, drops the entries nothing hits any more and fails when there were any (the weekly geometry-baseline
+ * workflow): the pull requests' slices can't tell an entry is gone, so without it the baseline never shrinks. `--text-size` lays a
  * screen with messages out again at those steps of Tamanho do texto (`html[data-text-size]`), the only screens it
  * changes. `--shard` lays out one slice of the screens coverage picks, so CI splits the check over runners at once:
  * each runner reads every screen, picks the same ones, and measures its slice. Chromium comes from CHROME_BIN, or a Chrome found on the machine, over plain DevTools Protocol: the check
@@ -19,7 +21,7 @@ const HERE = import.meta.dir;
 const ROOT = join(HERE, "../..");
 const WEB = join(ROOT, "apps/web");
 const BASELINE = join(HERE, "baseline.json");
-const USAGE = "<states dir> [--report <file>] [--update] [--text-size xs,xl] [--shard 2/4]";
+const USAGE = "<states dir> [--report <file>] [--update | --prune] [--text-size xs,xl] [--shard 2/4]";
 /** A desktop, the narrowest phone, and the common one: a row can fit at 320 and still squeeze its words at 390. */
 const WIDTHS = [1280, 320, 390];
 /**
@@ -117,7 +119,7 @@ export function sliceOf<T>(items: T[], shard: { index: number; count: number } |
 }
 
 /** A Chromium Playwright installed, newest first: a Mac without Chrome may still have one. */
-export function playwrightChromes() {
+function playwrightChromes() {
   const home = process.env.HOME ?? "";
   return [join(home, "Library/Caches/ms-playwright"), join(home, ".cache/ms-playwright")].flatMap((dir) => {
     try {
@@ -209,6 +211,15 @@ export async function launch(bin: string, profile: string) {
       // Text advances as on every machine, not hinted to this one's pixels.
       "--font-render-hinting=none",
       "--hide-scrollbars",
+      // Every frame rastered whole, on one thread, before it is shown (headless Chrome's deterministic switches).
+      // Without them the anti-aliased pixels of a rounded corner or an icon's edge came out a level or two apart from
+      // a fast take of a page to a take on a slowed CPU.
+      "--run-all-compositor-stages-before-draw",
+      "--disable-partial-raster",
+      "--disable-checker-imaging",
+      "--disable-threaded-animation",
+      "--disable-threaded-scrolling",
+      "--num-raster-threads=1",
       "--no-first-run",
       "--no-sandbox",
       "about:blank",
@@ -255,7 +266,7 @@ export async function launch(bin: string, profile: string) {
   /** A DevTools event, from any tab (`shifts.ts` counts the requests in flight). */
   const on = (method: string, fn: (params: Record<string, unknown>) => void) =>
     listeners.set(method, [...(listeners.get(method) ?? []), fn]);
-  return { send, on, close: () => chrome.kill() };
+  return { send, on, close: (signal?: number) => chrome.kill(signal) };
 }
 
 type Send = Awaited<ReturnType<typeof launch>>["send"];
@@ -338,9 +349,15 @@ export const SELF_TESTED = [
   "stampout",
   "stampover",
   "msgaside",
-  "tileglyph",
-  "endline",
   "strayend",
+  "formfill",
+  "imgsize",
+  "nowrapmeta",
+  "platein",
+  "closebtn",
+  "cardbleed",
+  "dialogshell",
+  "pieceout",
 ];
 
 /** Rules about a desktop layout only (panes floating beside the conversation, a toolbar's one row): a phone has none. */
@@ -479,7 +496,8 @@ async function main() {
   const textSizes = value("--text-size")?.split(",").filter(Boolean) ?? [];
   const shard = parseShard(value("--shard"));
   // The baseline is every screen's: one slice would drop what the others find.
-  if (shard && flag("--update")) throw new Error("--update needs every screen: run it without --shard");
+  if (shard && (flag("--update") || flag("--prune")))
+    throw new Error("--update and --prune need every screen: run them without --shard");
 
   const out = mkdtempSync(join(tmpdir(), "geometry-"));
   const browsers = await Promise.all(
@@ -542,12 +560,19 @@ async function main() {
         ? `${captured.length} screens captured, ${measured} laid out (slice ${shard.index} of ${shard.count}), ${found.size} offenders, ${fresh.length} new`
         : `${captured.length} screens captured, ${measured} laid out, ${found.size} offenders, ${fresh.length} new, ${gone.length} gone from the baseline`,
     );
-    if (!shard) for (const key of gone) console.log(`  fixed, drop with --update: ${key}`);
+    if (!shard) for (const key of gone) console.log(`  fixed, drop with --prune: ${key}`);
+    const prune = flag("--prune");
+    if (prune && gone.length) {
+      const fixed = new Set(gone);
+      const kept = baseline.filter((key) => !fixed.has(key));
+      writeFileSync(BASELINE, `${JSON.stringify(kept, null, 2)}\n`);
+      console.error(`Baseline: ${gone.length} fixed entries dropped, ${kept.length} left`);
+    }
     for (const key of fresh) {
       const h = hits.find((x) => keyOf(x.finding, x.width) === key) as Hit;
       console.error(`NEW ${key}\n    on "${h.screen}": ${JSON.stringify(h.finding)}`);
     }
-    process.exitCode = fresh.length ? 1 : 0;
+    process.exitCode = fresh.length || (prune && gone.length) ? 1 : 0;
   } finally {
     for (const b of browsers) b.close();
     rmSync(out, { recursive: true, force: true });

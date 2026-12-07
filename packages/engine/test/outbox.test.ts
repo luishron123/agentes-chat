@@ -3,6 +3,7 @@ import { type Database, eq, inArray, schema } from "@agenteschat/db";
 import { createTestDatabase } from "@agenteschat/db/testing";
 import {
   APP_JOB_KINDS,
+  BusyJobError,
   claimJobs,
   claimLaneAlarm,
   clearOldOutboxPayloads,
@@ -237,6 +238,20 @@ test("a handback (its worker is shutting down) is due again at once and spends n
     lastError: "stopped by a shutdown",
   });
   expect(await claimJobs(db, { workerId: "next" })).toHaveLength(1);
+});
+
+test("a job whose lock is busy comes back after its wait, its attempt not spent, however often it is busy", async () => {
+  await enqueue(db, job("run", { maxAttempts: 1 }));
+  const busy = { run: async () => Promise.reject(new BusyJobError("routine-event:r is busy", 10_000)) };
+  for (let i = 0; i < 3; i++) {
+    await processOutbox(db, busy, { workerId: "w", now: new Date() });
+    const [row] = await rows();
+    expect(row).toMatchObject({ status: "pending", attempts: 0, lockedBy: null });
+    expect(row?.nextAttemptAt.getTime()).toBeGreaterThan(Date.now() + 9_000);
+    // Not due before its wait.
+    expect(await claimJobs(db, { workerId: "early" })).toHaveLength(0);
+    await db.update(schema.outbox).set({ nextAttemptAt: new Date() });
+  }
 });
 
 test("a stopping worker hands its running jobs back: due at once for the next one, the attempt not spent", async () => {

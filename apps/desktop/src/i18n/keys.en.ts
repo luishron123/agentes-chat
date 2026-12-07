@@ -72,6 +72,8 @@ export const desktopEn = {
     soon: "Soon",
     less: "Less",
     more: "More",
+    /** A ⋯ menu's name for one thing (a program, an account). */
+    moreFor: "More for {{name}}",
     copy: "Copy",
     copied: "Copied",
     error: "Something went wrong. Try again.",
@@ -148,7 +150,7 @@ export const desktopEn = {
     resume: "Resume the agents",
     open: "Open agentes.chat",
     /** The tray's item on Windows and Linux: this computer's settings in the app's window (ADR 0265). */
-    thisMac: "This {{device}} settings…",
+    thisMac: "This {{device}} settings",
     quit: "Quit agentes.chat",
     pausedFor1h: "Paused for 1 hour",
     pausedTomorrow: "Paused until tomorrow at 9 AM",
@@ -227,7 +229,7 @@ export const desktopEn = {
         body: "After a restart, agents can't use this {{device}} until you open the app.",
       },
       notifications: {
-        title: "Notifications are off",
+        title: "Notifications are off in macOS",
         body: "You won't know when an agent needs you here.",
       },
       screen: { body: "Without it, agents can't see the screen." },
@@ -272,8 +274,11 @@ export const desktopEn = {
     /** Adding a workspace, under "Sign in to agentes.chat": a new one instead. */
     addNew: "Want a new workspace?",
     addNewLink: "Create one",
-    /** Over the titles of a company's server and of installing one, as "Run on this Mac" is over Run here's. */
-    companyFlow: "Your company's server",
+    /**
+     * Over the titles of signing in to a server by its address and of installing one, as "Run on this Mac" is over Run
+     * here's. The server may be the person's own (a Mac mini, a VPS) or one their team runs: never "company".
+     */
+    companyFlow: "On a server",
     /** The first screen (ADR 0265 §2): sign in first, the other ways under it, a server found on top. */
     welcome: {
       title: "Welcome to agentes.chat",
@@ -285,10 +290,11 @@ export const desktopEn = {
       others: "Other ways to use it",
       here: "Run free on this {{device}}",
       hereText: "Your data stays here. No cloud account.",
-      company: "Sign in to my company's server",
-      companyText: "By its address, like agentes.yourcompany.com.",
+      /** A server the person runs themselves or one their team runs, by its address: never "company". */
+      company: "Sign in to a server",
+      companyText: "One you or your team run, by its address.",
       /** The last line, before its link ("See how"). */
-      install: "Installing it for the team on a server?",
+      install: "Installing it on a server?",
       installLink: "See how",
       /** A server found on the person's Tailscale network, on top (its address under it). */
       foundTailnet: "agentes.chat is on your network",
@@ -418,18 +424,21 @@ export const desktopEn = {
     title: "Sign in to a workspace that already exists",
     lead: "Its address, the same one you open in the browser.",
     label: "Server address",
-    placeholder: "agentes.yourteam.ts.net",
+    placeholder: "agentes.example.com",
     go: "Sign in",
     checking: "Checking…",
     found: "Found",
     looking: "Looking for your server…",
-    foundTailnet: "On your team's network",
+    foundTailnet: "On your Tailscale network",
     foundHere: "agentes.chat is running here",
     /** A server found on this computer that still waits for its owner account (the app opens its owner page). */
     foundNoOwner: "Waiting for its owner account",
     use: "Use",
     setUp: "Set up",
-    noneFound: "No server found.",
+    /** Discovery found nothing (shown only while no address is typed, so it never reads as about one). */
+    noneFound: "No server found on this {{device}} or your Tailscale network.",
+    /** The same, while Tailscale is off or not installed here: the app looked on this computer only. */
+    noneFoundHere: "No server found on this {{device}}.",
     lookAgain: "Look again",
     tailnetOff: "Tailscale is off on this {{device}}, so servers on your Tailscale network don't show up here.",
     /** Under the address field: what an address looks like, and what a Tailscale one ends in. */
@@ -437,7 +446,7 @@ export const desktopEn = {
     checkUpdates: "Check for updates",
     /** Under the found servers: none yet, so the always-on install. */
     noneYet: "Don't have one yet?",
-    invalid: "Check the address, something like agentes.yourteam.ts.net.",
+    invalid: "Check the address, something like agentes.example.com.",
     httpRefused:
       "{{host}} doesn't use a secure connection (https), and only servers on this {{device}} may go without one. Use its https address or its Tailscale one.",
     noOwner:
@@ -563,8 +572,8 @@ export const desktopEn = {
     hereTailnet: "Runs here · on your Tailscale network",
     open: "Open",
     openNow: "Open now",
-    add: "Add a server…",
-    manage: "Manage servers…",
+    add: "Add a server",
+    manage: "Manage servers",
     more: "More for {{host}}",
     remove: "Remove",
     removeTitle: "Remove {{host}} from this app?",
@@ -612,7 +621,7 @@ export const desktopEn = {
     start: "Start it",
     stop: "Stop",
     restart: "Restart",
-    stopHere: "Stop running it here…",
+    stopHere: "Stop running it here",
     stopHereTitle: "Stop agentes.chat on this {{device}}?",
     stopHereBody: "It stops now and no longer starts with the app. Its data stays in {{path}}.",
     stopHereConfirm: "Stop it",
@@ -620,7 +629,7 @@ export const desktopEn = {
     stopFor1h: "Stop for 1 hour",
     startNow: "Start now",
     stopUntilStart: "Stop until I start it",
-    stopForget: "Don't start it with the app…",
+    stopForget: "Don't start it with the app",
     stopNote: "Stopping cuts everyone off, the phone included.",
     stopTitle: "Stop agentes.chat on this {{device}}?",
     stopBody: "The phone and the team lose access until it's back.",
@@ -661,10 +670,10 @@ export const desktopEn = {
       "Each new backup is copied to this folder too, like a USB drive or iCloud Drive. The two newest stay there.",
     copyToNone: "Only on this {{device}}",
     copyToStop: "Stop copying",
-    choose: "Choose…",
-    change: "Change…",
+    choose: "Choose",
+    change: "Change",
     copyFailed: "The last backup didn't reach this folder. Check that it's still there, or choose another.",
-    restore: "Restore…",
+    restore: "Restore",
     restoreTitle: "Restore a backup?",
     restoreBody:
       "agentes.chat on this {{device}} goes back to that backup: messages, files and settings. It stops for a minute. What's there now is kept in the backups folder.",
@@ -675,7 +684,7 @@ export const desktopEn = {
     restoreFailed: "That backup didn't start, so agentes.chat is back as it was. Try the other backup.",
     restoreUnreadable: "That backup can't be opened. Try the other one.",
     /** Preferences › Servers: it stops, its folder moves whole to a dated folder in the home folder, its agents' homes here (browser profiles, sign-ins, machine tokens) are deleted, and a new setup starts. */
-    erase: "Erase and start over…",
+    erase: "Erase and start over",
     eraseTitle: "Erase agentes.chat on this {{device}}?",
     eraseBody:
       "Its workspaces go for everyone who uses them, on every device. Its data moves to {{path}} and stays there. What its agents kept on this {{device}}, such as their browsers and sign-ins, is deleted. The agents' files in ~/agentes are yours and stay where they are. Then you set it up again with a new owner.",
@@ -910,6 +919,8 @@ export const desktopEn = {
     commandsAsk: "Turn on Commands for {{org}}?",
     commandsTurnOn: "Turn on",
     checkAgain: "Check again",
+    /** In a missing program's ⋯: copies the command that installs it. */
+    copyInstall: "Copy install command",
     lookPath: "agentes.chat looks in your login shell's PATH.",
     lookPathWindows: "agentes.chat looks in PATH.",
     stillMissing: "{{tool}} still isn't found. Run the command above, then check again.",
@@ -1031,7 +1042,7 @@ export const desktopEn = {
       otherWorkspace: "Another workspace",
       otherWorkspaceDesc:
         "Let a workspace on agentes.chat Cloud or on another server use this {{device}} too. Each one keeps its own sign-in.",
-      addWorkspace: "Add a workspace…",
+      addWorkspace: "Add a workspace",
     },
     folders: {
       title: "Folders",
@@ -1128,6 +1139,8 @@ export const desktopEn = {
       whatsNew: "What's new in {{version}}",
       /** The app's and the system's versions (on Linux also how it draws the app), one line to copy. */
       systemDetails: "System details",
+      /** In the version row's ⋯: copies this computer's system details for a report. */
+      copyDetails: "Copy system details",
     },
     activity: {
       title: "Activity",
@@ -1312,7 +1325,7 @@ export const desktopEn = {
       onlyHere: "Only on this {{device}}",
       /** Updates' first row: this app's version. */
       version: "Version {{version}}",
-      /** The last row of Servers and accounts, beside Add a server…. */
+      /** The last row of Servers and accounts, beside Add a server. */
       otherServer: "Another server",
     },
   },
@@ -1359,6 +1372,10 @@ export const desktopEn = {
     openTailscale: "Open Tailscale",
     otherServer: "Use another server",
     stuck: "agentes.chat didn't open. Try again, or see the page as it is.",
+    /** Something other than agentes.chat answers at the server's address (another program, an error page). */
+    notAppTitle: "{{host}} isn't answering as agentes.chat",
+    notAppLine:
+      "Something else answers at this address now. Check that agentes.chat runs there, or use another server.",
     showAnyway: "Show it anyway",
     copyFailed: "Couldn't copy",
     /** Stopped by the person to stay stopped (until Start, or until a time). */
@@ -1412,8 +1429,8 @@ export const desktopEn = {
   },
   menu: {
     about: "About agentes.chat",
-    updates: "Check for updates…",
-    prefs: "App preferences…",
+    updates: "Check for updates",
+    prefs: "App preferences",
     orgSettings: "Workspace settings",
     services: "Services",
     hide: "Hide agentes.chat",
@@ -1424,8 +1441,8 @@ export const desktopEn = {
     file: "File",
     newChannel: "New channel",
     newAgent: "New agent",
-    search: "Search or ask…",
-    print: "Print…",
+    search: "Search or ask",
+    print: "Print",
     closeWindow: "Close window",
     edit: "Edit",
     undo: "Undo",

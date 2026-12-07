@@ -1,0 +1,72 @@
+name: Pictures from main
+
+# Works out a pull request's pictures result again with main's code (scripts/catalog/from-main.ts). GitHub runs a
+# workflow started by `workflow_run` or `pull_request_target` from the default branch only, so a pull request can't
+# change what this one says, as it can change its own Catalog run. It checks out the default branch and nothing else:
+# the Catalog run's `picture-manifest`, the description and the changed files are read as data, never run.
+#
+# For now it writes only its job summary and the commit status "Pictures (from main)", beside the status "Pictures"
+# that the pull request's own run writes, and its summary says when the two disagree. No secret is used.
+on:
+  workflow_run:
+    workflows: [Catalog]
+    types: [completed]
+  # A `Pictures:` line added or changed after the run: recomputed from the last finished run, with no new pictures.
+  pull_request_target:
+    types: [edited]
+    # Catalog's paths: a pull request outside them has no run to recompute.
+    paths:
+      - "packages/ui/**"
+      - "apps/web/**"
+      - "apps/mobile/**"
+      - "packages/tokens/**"
+      - "packages/i18n/**"
+      - "tools/catalog/**"
+      - "scripts/catalog/**"
+      - ".github/workflows/catalog.yml"
+      - "bun.lock"
+      - "package.json"
+      - "scripts/geometry/check.ts"
+
+permissions: {}
+
+# One result at a time per commit; the later event's is the one left standing.
+concurrency:
+  group: catalog-report-${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
+  cancel-in-progress: false
+
+jobs:
+  report:
+    name: Pictures (from main)
+    if: github.event_name == 'pull_request_target' || github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # The Catalog runs and their "picture-manifest", and main's runs to compare with.
+      actions: read
+      statuses: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: scripts/catalog
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      # Main's lists that catalog.yml's base job kept, so that base.ts downloads only the newer ones. This runs on the
+      # default branch, so it restores only caches that main's own runs saved, never one a pull request's run wrote:
+      # what it compares with still comes from main alone.
+      - name: Main's lists from earlier runs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: catalog-out/main-runs
+          key: catalog-main-runs-${{ github.run_id }}
+          restore-keys: catalog-main-runs-
+      - name: The result, from main's code
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/catalog/from-main.ts --out "$RUNNER_TEMP/from-main" --cache catalog-out/main-runs

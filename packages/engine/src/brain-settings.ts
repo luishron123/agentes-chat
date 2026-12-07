@@ -68,7 +68,13 @@ import {
   speedFits,
 } from "@agenteschat/providers/plans";
 import { type Agent, getAgent, rememberAgentSetup, setupOfAgent } from "./agents";
-import { accountServes, accountsServing } from "./ai-accounts/serves";
+import {
+  accountAudienceAllows,
+  accountPermissionsOf,
+  accountPersonOf,
+  accountServes,
+  accountsServing,
+} from "./ai-accounts/serves";
 import {
   type AgentAudience,
   answersOthers,
@@ -87,6 +93,8 @@ import { fetchesCli } from "./cli-fetch";
 import { defaultCredentials, providerKeyOf } from "./credentials";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors";
 import {
+  accountDisplayName,
+  accountNameColumns,
   defaultAccountLabel,
   forgetAgents,
   getListedAccount,
@@ -108,6 +116,7 @@ import {
   mayBeHome,
   publishMachineAgentsChanged,
   shownOnline,
+  shownReachable,
 } from "./machines";
 import {
   agentMissionApproval,
@@ -874,7 +883,7 @@ async function candidateMachines(
         (admin || m.kind !== "connected" || m.pairedByUserId === userId || m.id === current) &&
         (mayBeHome(m) || m.id === current),
     )
-    .map((m) => ({ machineId: m.id, name: m.name, online: shownOnline(m), os: m.os, options: brainOptions(m) }));
+    .map((m) => ({ machineId: m.id, name: m.name, online: shownReachable(m), os: m.os, options: brainOptions(m) }));
 }
 
 async function agentMachine(db: Database, orgId: string, machineId: string | null) {
@@ -890,6 +899,7 @@ function view(
   accounts: BrainAccounts,
   userId: string,
   roleIds: readonly string[] = [],
+  admin = false,
 ): AgentBrainView {
   const brain = brainOf(agent.brain);
   const { replyOwnerOnly, ...listed } = accounts;
@@ -917,7 +927,9 @@ function view(
     onlyOwner: isRightHand(agent)
       ? !agent.planForOthers
       : !answersOthers(audienceOf(agent), agent.ownerUserId) || (brain !== "model" && replyOwnerOnly === true),
-    canUsePlans: ownsAgent(agent, userId, roleIds),
+    // The plan's person (`planPersonOf`) is the caller when the agent has no one person as its owner: then an admin
+    // outside its owner role signs their own plan in for it too, as `nextBrainAccount` lets them.
+    canUsePlans: planPersonOf(agent, userId) === userId && (admin || ownsAgent(agent, userId, roleIds)),
     // Every plan that serves the workspace is listed for whoever chooses (ADR 0059 §3): no permission lends one.
     canUseOthersPlans: true,
     ownSignIn: Boolean(machine?.pairedByUserId) && machine?.pairedByUserId === agent.ownerUserId,
@@ -1330,7 +1342,7 @@ export async function getAgentBrain(
     brainOf(agent.brain) === "model" ? keyInUse(deps.db, agent) : null,
   ]);
   return {
-    ...view(agent, machine, machines, accounts, userId, roleIds),
+    ...view(agent, machine, machines, accounts, userId, roleIds, admin),
     keys,
     keyId: inUse?.id ?? null,
     ...(access.scope ? { workspaceAi: await workspaceAi(deps.db, access.agent, userId) } : {}),
@@ -1553,7 +1565,7 @@ export async function setAgentBrain(
     contextTokens !== agent.contextTokens ||
     planForOthers !== agent.planForOthers ||
     pinned !== agent.brainAccountPinned;
-  if (!thinks && !audience) return view(agent, machine, machines, accounts, userId, roleIds);
+  if (!thinks && !audience) return view(agent, machine, machines, accounts, userId, roleIds, admin);
   const { row, released } = await deps.db.transaction(async (tx) => {
     // A login made for one agent thinks for one: the check is taken again under its row's lock, so two agents
     // picking it at once can't both have it.
@@ -1720,7 +1732,7 @@ export async function setAgentBrain(
     account !== agent.brainAccountId || shownMachine !== machine
       ? await brainAccounts(deps.db, userId, orgId, shown, shownMachine, admin, roleIds)
       : accounts;
-  return view(shown, shownMachine, machines, fresh, userId, roleIds);
+  return view(shown, shownMachine, machines, fresh, userId, roleIds, admin);
 }
 
 /**
@@ -2101,6 +2113,12 @@ export interface AgentBrainSummary {
   speed?: "fast";
   /** An API brain on Automático: the maker its models come from (`agentBrainLines`), whose logo the app shows. */
   maker?: string;
+  /**
+   * Its plan's "Atender todos" leaves the viewer out (`replyAllowsSql`), so the apps say so before they send: whose
+   * plan it is (null: nobody's), and whether the viewer may open it to everyone (`canReplyAll`: the plan's owner or an
+   * administrator; only then its `accountId`).
+   */
+  planOwnerOnly?: { ownerUserId: string | null; canOpen: boolean; accountId?: string };
 }
 
 /**
@@ -2152,7 +2170,7 @@ export async function agentBrainSummaries(
     ),
   ];
   const [membership, machines, accounts] = await Promise.all([
-    computerIds.length ? getMembership(db, viewerId, orgId) : Promise.resolve(null),
+    computerIds.length || accountIds.length ? getMembership(db, viewerId, orgId) : Promise.resolve(null),
     computerIds.length
       ? db
           .select({
@@ -2169,9 +2187,18 @@ export async function agentBrainSummaries(
       ? db
           .select({
             id: schema.machineAccounts.id,
-            label: schema.machineAccounts.label,
-            provider: schema.machineAccounts.provider,
+            ...accountNameColumns,
             usage: schema.machineAccounts.usage,
+            createdBy: schema.machineAccounts.createdBy,
+            manageMode: schema.machineAccounts.manageMode,
+            manageUserIds: schema.machineAccounts.manageUserIds,
+            manageRoleIds: schema.machineAccounts.manageRoleIds,
+            useMode: schema.machineAccounts.useMode,
+            useUserIds: schema.machineAccounts.useUserIds,
+            useRoleIds: schema.machineAccounts.useRoleIds,
+            replyMode: schema.machineAccounts.replyMode,
+            replyUserIds: schema.machineAccounts.replyUserIds,
+            replyRoleIds: schema.machineAccounts.replyRoleIds,
           })
           .from(schema.machineAccounts)
           .where(and(eq(schema.machineAccounts.orgId, orgId), inArray(schema.machineAccounts.id, accountIds)))
@@ -2180,6 +2207,7 @@ export async function agentBrainSummaries(
   const live = new Map(machines.filter((m) => !m.deletedAt).map((m) => [m.id, m]));
   const accountById = new Map(accounts.map((r) => [r.id, r]));
   const reads = membership !== null && !readRefusal(membership.standing);
+  const person = membership ? accountPersonOf(viewerId, membership) : null;
   for (const given of agents) {
     const a = { ...given, ownerRoleId: given.ownerRoleId ?? null };
     const kind = brainOf(a.brain);
@@ -2200,7 +2228,14 @@ export async function agentBrainSummaries(
             usage: machine.executors?.ownUsage?.[kind],
           }
         : null;
-    const plan = row ? { account: row.label, usage: row.usage ?? undefined } : own;
+    const plan = row ? { account: accountDisplayName(row, viewerId), usage: row.usage ?? undefined } : own;
+    const keptOut =
+      row &&
+      person &&
+      !isRightHand(a) &&
+      !ownsAgent(a, viewerId, person.roleIds) &&
+      !accountAudienceAllows(accountPermissionsOf(row).reply, person);
+    const canOpen = Boolean(person && (row?.createdBy === viewerId || person.admin));
     out.set(a.id, {
       kind,
       model: brainModelLabel(kind, a.brainModel, provider),
@@ -2212,6 +2247,9 @@ export async function agentBrainSummaries(
       !isRightHand(a) &&
       speedFits({ kind, provider: row?.provider, model: a.brainModel })
         ? { speed: "fast" as const }
+        : {}),
+      ...(keptOut
+        ? { planOwnerOnly: { ownerUserId: row.createdBy, canOpen, ...(canOpen ? { accountId: row.id } : {}) } }
         : {}),
     });
   }
@@ -2307,7 +2345,7 @@ export async function listAiAccounts(deps: BrainDeps, userId: string, orgId: str
       return {
         machineId: m.id,
         name: m.name,
-        online: shownOnline(m),
+        online: shownReachable(m),
         os: m.os,
         mine: m.pairedByUserId === userId,
         canAdd: mayAddAccounts(m, userId) && m.protocol >= ACCOUNTS_PROTOCOL,

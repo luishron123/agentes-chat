@@ -1,3 +1,5 @@
+// Picture builds only (metro.config.js, EXPO_PUBLIC_PICTURES): the made-up workspace's host loads before anything else.
+import "@/lib/pictures";
 import { keys, type Me, meQuery, useApi, useAuthConfig } from "@agenteschat/client";
 import { ErrorBoundary } from "@agenteschat/client/lib/error-boundary";
 import { joinInstead } from "@agenteschat/client/lib/guards";
@@ -31,6 +33,7 @@ import {
 } from "@/features/onboarding/draft";
 import { ServerDownPanel, useServerDown } from "@/features/server/ServerDown";
 import { ScreenError } from "@/features/shared/ScreenError";
+import { useAnalytics } from "@/lib/analytics";
 import { startupRequestCount } from "@/lib/api";
 import { catchGlobalErrors, setErrorScope, startErrorReports } from "@/lib/error-reports";
 import { keepLastCrash } from "@/lib/last-crash";
@@ -38,6 +41,7 @@ import { newWorkspaceDone, newWorkspaceMade, newWorkspaceShown, useNewWorkspaceA
 import { enteringShown, firstRunMounted, joinFirstOf, suspendedOf } from "@/lib/org-choice";
 import { followScreens } from "@/lib/orientation";
 import { countStartupFrom, markReady } from "@/lib/perf";
+import { PicturesHost } from "@/lib/pictures";
 // Measuring builds only: a launch argument opens a link inside the app (`perf-bench`), the threads' frames are watched
 // and a scripted walk can run (`perf-watch`). Inert in store builds.
 import "@/lib/perf-bench";
@@ -70,11 +74,14 @@ countStartupFrom(() => ({ snapshot: snapshotStats(), requests: startupRequestCou
  */
 export default function RootLayout() {
   return (
-    <AppProviders>
-      <ErrorBoundary fallback={(error, reset) => <ScreenError error={error as Error} retry={async () => reset()} />}>
-        <Gate />
-      </ErrorBoundary>
-    </AppProviders>
+    <>
+      <AppProviders>
+        <ErrorBoundary fallback={(error, reset) => <ScreenError error={error as Error} retry={async () => reset()} />}>
+          <Gate />
+        </ErrorBoundary>
+      </AppProviders>
+      <PicturesHost />
+    </>
   );
 }
 
@@ -116,6 +123,8 @@ function Gate() {
   const userId = me.data?.userId;
   const orgId = org.state?.orgId;
   useEffect(() => setErrorScope({ orgId, userId }), [orgId, userId]);
+  // Product analytics where the server collects (ADR 0274): each screen by its route's template.
+  useAnalytics();
   const accountDeletion = ready && signedIn ? me.data?.deletion : undefined;
   // A workspace being deleted opens as ever, read-only, under its notice (ADR 0088 §7): only a suspension covers it.
   const suspended = ready && signedIn && org.state ? suspendedOf(org.state.orgs, org.state.orgId) : null;

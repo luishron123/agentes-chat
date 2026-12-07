@@ -166,9 +166,9 @@ describe("whom it is for: the right hand never picks the computer", () => {
     expect(calls(state, "agents.setBrain").map((c) => c.args[1])).toEqual([ADA_ID, ATLAS_ID]);
     // The right hand is counted by its own AI status: still none, so it is named apart, with its own Connect.
     expect(shownText(dialog)).toContain("2 agentes acordaram");
-    expect(shownText(dialog)).toMatch(/(O|A) Lodi ainda não tem IA para você\./);
+    expect(shownText(dialog)).toContain("O Lodi ainda não tem IA para você.");
     expect(facesOf(dialog)).toEqual(["done", "done", "failed"]);
-    expect(within(dialog).getByRole("button", { name: /^Conectar (o|a) Lodi$/ })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Conectar o Lodi" })).toBeTruthy();
     // Once the status says it thinks (the person's own AI now serves it), the whole team is awake.
     state.aiStatus = {
       any: true,
@@ -187,9 +187,9 @@ describe("whom it is for: the right hand never picks the computer", () => {
     for (const n of [1, 2, 3]) machines?.endLogin(`login_${n}`, { state: "done", account: max(n) });
     await pickPlan(dialog, "Claude");
     for (const _ of [1, 2, 3]) await signIn(dialog);
-    await click(within(dialog).getByRole("button", { name: /^Conectar (o|a) Lodi$/ }));
+    await click(within(dialog).getByRole("button", { name: "Conectar o Lodi" }));
     await settle(4);
-    const own = screen().getByRole("dialog", { name: /^Conectar uma IA para (o|a) Lodi$/ });
+    const own = screen().getByRole("dialog", { name: "Conectar uma IA para o Lodi" });
     expect(inBand(own)).toBe(true);
     expect(own.querySelector(".ai-picker")).toBeNull();
   });
@@ -199,7 +199,7 @@ describe("whom it is for: the right hand never picks the computer", () => {
     expect(inBand(dialog)).toBe(true);
     expect(dialog.querySelector(".ai-picker")).toBeNull();
     // Its own dialog, named for it, never the generic one over agents that already think.
-    expect(screen().getByRole("dialog", { name: /^Conectar uma IA para (o|a) Lodi$/ })).toBe(dialog);
+    expect(screen().getByRole("dialog", { name: "Conectar uma IA para o Lodi" })).toBe(dialog);
     expect(within(dialog).queryByRole("combobox", { name: "Agentes que usam este plano" })).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isFeminineName } from "@agenteschat/i18n/format";
 import { type AppLocale, localeInfo } from "@agenteschat/i18n/locale";
 /**
  * At most `max` UTF-16 units of `text`, never half of a pair (an emoji) at the end: Postgres refuses jsonb that
@@ -51,6 +52,12 @@ export const plainWords = (s: string) =>
 
 /** "Ana's", for the English the agents read. */
 export const possessive = (name: string) => `${name}'s`;
+
+/** An agent's grammatical gender as the apps' copy reads it from the name ("o Lodi", "a Ada"), so its replies agree. */
+export const genderLine = (name: string) =>
+  isFeminineName(name)
+    ? `In languages with grammatical gender you are feminine ("a ${name}", "ela", "pronta").`
+    : `In languages with grammatical gender you are masculine ("o ${name}", "ele", "pronto").`;
 
 /** "in 3 h", "in 2 days": how soon `at` comes, for the English the agents read. */
 export function fromNow(at: Date, now = Date.now()) {
@@ -402,4 +409,27 @@ function cutLine(line: string, room: number): string[] {
   }
   out.push(rest);
   return out;
+}
+
+/**
+ * A number as people write it, in any of the usual conventions: "18.400,50" and "18,400.50" are both 18400.5, "1.240"
+ * and "1,240" are 1240 (a lone separator before exactly three digits groups thousands), "3,5" is 3.5.
+ */
+export function parseNumber(written: string): number | null {
+  const s = written.replace(/[   ]/g, "");
+  const dot = s.lastIndexOf(".");
+  const comma = s.lastIndexOf(",");
+  let n: string;
+  if (dot >= 0 && comma >= 0) {
+    const decimal = dot > comma ? "." : ",";
+    n = s.replace(decimal === "." ? /,/g : /\./g, "").replace(",", ".");
+  } else {
+    const sep = dot >= 0 ? "." : comma >= 0 ? "," : "";
+    const parts = sep ? s.split(sep) : [s];
+    // A group of thousands never starts with a 0: "0.125" is a fraction.
+    const grouped = parts[0] !== "0" && (parts.length > 2 || (parts.length === 2 && parts[1]?.length === 3));
+    n = grouped ? parts.join("") : parts.join(".");
+  }
+  const value = Number(n);
+  return Number.isFinite(value) ? value : null;
 }

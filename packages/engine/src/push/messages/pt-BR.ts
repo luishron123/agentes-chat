@@ -82,6 +82,8 @@ export const ptBR: PushStrings = {
   deviceInUseBody: "Toque para parar.",
   deviceAccessTitle: (a, p, d) => (p ? `${a} (para ${p}) pede para usar seu ${d}` : `${a} pede para usar seu ${d}`),
   deviceAccessBody: "Toque para permitir uma vez, sempre, ou dizer não.",
+  talkRequestTitle: (p, a) => `${p} quer falar com ${a}`,
+  talkRequestBody: "Deixe responder esta vez, sempre, ou agora não.",
   deviceToolTitle: (a, d) => `${a} pede para você ligar uma ferramenta no seu ${d}`,
   deviceToolBody: "Toque para ligar com um clique.",
   deviceCliTitle: (a, d) => `${a} pede para você instalar um programa no seu ${d}`,

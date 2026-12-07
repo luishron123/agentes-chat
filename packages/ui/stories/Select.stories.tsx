@@ -1,0 +1,107 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fn, userEvent, within } from "storybook/test";
+import { Field } from "../src/components/Field";
+import { ChosenValue, Select } from "../src/components/Select";
+
+const meta = {
+  title: "Kit/Forms/Select",
+  component: Select,
+  subcomponents: { ChosenValue },
+  parameters: { layout: "padded" },
+  args: {
+    value: "member",
+    onValueChange: fn(),
+    "aria-label": "Role",
+    options: [
+      { value: "owner", label: "Owner", description: "Everything, billing included" },
+      { value: "admin", label: "Admin", description: "People, agents and settings" },
+      { value: "member", label: "Member" },
+      { value: "guest", label: "Guest", disabled: true, hint: "Not on this plan" },
+    ],
+  },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 280, minHeight: 320 }}>
+        <Story />
+      </div>
+    ),
+  ],
+} satisfies Meta<typeof Select>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Closed: Story = {};
+export const Placeholder: Story = { args: { value: undefined, placeholder: "Choose a role" } };
+export const Small: Story = { args: { size: "sm" } };
+export const Disabled: Story = { args: { disabled: true } };
+export const Open: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("combobox"));
+    await expect(await within(document.body).findByRole("listbox")).toBeVisible();
+  },
+};
+export const LeadingAndGroups: Story = {
+  name: "Groups and leading marks",
+  args: {
+    value: "atlas",
+    options: [
+      { value: "ada", label: "Ada", group: "Agents", leading: <span aria-hidden="true">A</span> },
+      { value: "atlas", label: "Atlas", group: "Agents", leading: <span aria-hidden="true">A</span> },
+      { value: "walter", label: "Walter", group: "People", leading: <span aria-hidden="true">W</span> },
+      { value: "new", label: "New category", action: true },
+    ],
+  },
+  play: Open.play,
+};
+export const EmptyValueOption: Story = {
+  name: "An option with an empty value",
+  args: {
+    value: "",
+    options: [
+      { value: "", label: "Nobody" },
+      { value: "ada", label: "Ada" },
+    ],
+  },
+};
+export const SmallOpen: Story = { name: "Small, open", args: { size: "sm" }, play: Open.play };
+export const AlignEnd: Story = {
+  name: "List aligned to the end",
+  args: {
+    align: "end",
+    options: [{ value: "member", label: "Member, with a very long name that is wider than its trigger" }],
+  },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 120, marginInlineStart: 160 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: Open.play,
+};
+export const LongLabel: Story = {
+  name: "Long label",
+  args: {
+    value: "long",
+    options: [
+      {
+        value: "long",
+        label: "Averyveryveryverylongroledescriptionwithnospacesthatnevergetsshorter",
+        description: "Everything Acme, João and Walter can do together",
+      },
+    ],
+  },
+};
+export const InField: Story = {
+  name: "Inside a Field, with a hint",
+  render: (args) => (
+    <Field label="Role" hint={{ name: "About roles", text: "Roles decide what a person can change." }}>
+      <Select {...args} />
+    </Field>
+  ),
+};
+export const RenderedValue: Story = {
+  name: "Custom trigger value",
+  args: { renderValue: (option) => <strong>{option.label.toUpperCase()}</strong> },
+};

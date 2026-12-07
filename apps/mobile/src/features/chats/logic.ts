@@ -301,10 +301,10 @@ export function appBadgeCount(input: {
 // ── The home ────────────────────────────────────────────────────────────────
 
 /**
- * Conversas' collapsible sections, in order, remembered on the phone: Início's widgets, the pinned strip, Recentes, and
- * the channels an administrator reads but isn't in.
+ * Conversas' collapsible sections, in order, remembered on the phone: "Continuar de onde parou", Início's widgets, the
+ * pinned strip, Recentes, and the channels an administrator reads but isn't in.
  */
-export const HOME_SECTIONS = ["widgets", "pinned", "recent", "otherChannels"] as const;
+export const HOME_SECTIONS = ["continue", "widgets", "pinned", "recent", "otherChannels"] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
 /** The kinds of rows: DMs with agents, channels, DMs with people, and threads and missions (their own tab). */
 export type RowKind = "agents" | "channels" | "people" | "threads";
@@ -332,6 +332,26 @@ export const rowsOfKind = (rows: ConversationRow[], kind: RowKind) => rows.filte
  * the pins, so nothing here is put first for them.
  */
 export const recentRows = (rows: ConversationRow[]) => rows.filter((r) => kindOf(r) !== "threads");
+
+/** A conversation's key among Favoritos (`agent:<id>`, `channel:<id>`, `person:<user id>`); null for a thread. */
+export function favoriteKeyOf(r: ConversationRow): string | null {
+  if (r.kind === "channel") return `channel:${r.channelId}`;
+  if (r.kind === "dm") return `${kindOf(r) === "agents" ? "agent" : "person"}:${r.with.id}`;
+  return null;
+}
+
+/**
+ * Recentes while the strip of Favoritos is hidden (Você › Personalizar Conversas): the favorites lead, each in its
+ * place by activity, then the rest, so what the person pinned stays on top.
+ */
+export function favoritesFirst(rows: readonly ConversationRow[], favorites: readonly string[]): ConversationRow[] {
+  const on = new Set(favorites);
+  const isFav = (r: ConversationRow) => {
+    const key = favoriteKeyOf(r);
+    return key !== null && on.has(key);
+  };
+  return [...rows.filter(isFav), ...rows.filter((r) => !isFav(r))];
+}
 
 /**
  * The strip of Favoritos (pure, ADR 0260): the person's favorites (`usePins().favorites`), people, agents and channels

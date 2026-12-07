@@ -6,6 +6,7 @@ import type { HumanCheck } from "./human-check";
 import type { KeyWrapper, PlatformCredentials } from "./keys";
 import type { MailAdapters } from "./mail";
 import type { Presence } from "./presence";
+import type { ProductAnalyticsSender } from "./product-analytics";
 import type { PubSub } from "./pubsub";
 import type { PushSender } from "./push";
 import type { RateLimiter } from "./rate-limiter";
@@ -35,6 +36,7 @@ export * from "./mail-presets";
 export * from "./outbound-url";
 export * from "./presence";
 export * from "./problem-report";
+export * from "./product-analytics";
 export * from "./pubsub";
 export * from "./push";
 export * from "./push-apns";
@@ -99,4 +101,9 @@ export interface Adapters {
    * The built-in source is the engine's own. null/absent = only built-in items.
    */
   vaultSources?: VaultSources | null;
+  /**
+   * Product analytics (`ANALYTICS_API_URL`, ADR 0274): the apps' events and the workspaces' own, from the
+   * `product_analytics.track` outbox job; null/absent = none.
+   */
+  productAnalytics?: ProductAnalyticsSender | null;
 }

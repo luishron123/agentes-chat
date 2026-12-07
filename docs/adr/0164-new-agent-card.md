@@ -1,6 +1,6 @@
 # 0164. One card to create an agent
 
-- Status: Accepted (the web app; the phone app keeps its screens for now)
+- Status: Accepted (the web app; the phone app since the addendum of 2026-12-06)
 - Date: 2026-11-10
 - Amends: ADR 0155 §1 (the two steps become one card), ADR 0159 §3 (a personal workspace's "New agent" opens the card
   instead of asking the right hand in one sentence)
@@ -116,7 +116,8 @@ rail's `--sidebar-rail-face`), their framed radius and the gap to their names.
 
 ### 6. What stays
 
-`/agents/new` stays for the import and old links. The phone app keeps its screens until it gets the same card.
+`/agents/new` stays for the import and old links. The phone app keeps its screens until it gets the same card (it
+did: addendum of 2026-12-06).
 
 ### 7. An agent's proposal, reviewed on the same card
 
@@ -148,3 +149,20 @@ created from the review or in one click on the card.
 - The starter tasks and greetings are product words in every language; skills are suggested by matching role names to
   the library, which is a best effort.
 - The phone app follows later, reading the same `setup` fields.
+
+## Addendum of 2026-12-06: the phone app's card
+
+The phone app's four pushed steps (role, who it is, what it does, review) give way to the card, on two screens of the
+stack, as the web's narrow dialog: `/new-agent` lists where it starts (from scratch, then a personal workspace's
+starters or a team's ready-made roles, each row with its chevron) and a row pushes its card (`/new-agent/card`), filled
+in by it. The bar says "Create agent" alone, with no step count. The card is the agent standing in its sky, edge to edge
+behind a clear bar as on its page, over its bubble ("Hi, I'm Clara", the name and what it does typed in place, its @
+from the name, the next free one when that is taken); from scratch with no name yet, three name ideas sit there as tags,
+from what it will do. Under it: the look, the apps it uses at their levels (a level from the app's picker, "None" takes
+an app off the card, "Other app" adds a connected one; connecting new ones is left to its chat's checklist), how it
+works, who thinks, where it works (a team's, or a proposal's) and, for a proposal, its routine and Refuse. Create sends
+the same `setup` as the web (its role, the starter, `hello` and the apps), then the rest one part at a time.
+
+An example from an empty Conversas (`?what=`) and an agent's proposal (`?proposal=`) open the card itself as the
+flow's first screen. The row that brought agents from another app is gone from the list: the import stays in Settings
+› Import and export.

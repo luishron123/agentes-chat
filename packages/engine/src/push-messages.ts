@@ -210,6 +210,9 @@ function renderOne(locale: PushLocale, input: PushTextInput): { title: string; b
     case "device.folder_request":
       // The folder (`title`) and the computer (`label`): it is allowed there, never from the notification.
       return out(s.deviceFolderTitle(actor, input.title?.trim() ?? "", input.label?.trim() ?? ""), s.deviceFolderBody);
+    // The person (`actor`) and the agent's name (`label`): decided in the app, where the message is in view.
+    case "talk_request":
+      return out(s.talkRequestTitle(actor, input.label?.trim() || s.anAgent), s.talkRequestBody);
     case "admin_ask":
       return out(
         s.adminAskTitle(
@@ -239,7 +242,8 @@ function renderOne(locale: PushLocale, input: PushTextInput): { title: string; b
       }
     case "team_watch":
       // The right hand's name, then its whole sentence: what is wrong and the one way out, in the person's language.
-      return out(actor, text || s.openBody);
+      // A computer's own sign-in is told with no right hand too: then nobody's name heads it.
+      return out(input.actorName?.trim() ? actor : s.waitingTitle, text || s.openBody);
     case "budget_paused":
       // The agent's name, then its pause line in the person's language.
       return out(actor, text || s.openBody);

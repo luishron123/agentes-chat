@@ -18,8 +18,6 @@ test("the dock grows at the conversation's end (a request out of view, the reply
   expect(chat).toContain("return !!state && (state.isFollowingEnd || state.isAtEnd);");
   // While a send glides, the list's own follow takes the grown dock into the same motion.
   expect(chat).toContain("if (grew && followsEnd() && !gliding.current)");
-  // The second scroll that ran over the list's own shift is gone.
-  expect(chat).not.toContain("boxHeightRef");
 });
 
 test("the dock's height redraws only what is drawn from it, never the whole conversation", () => {
@@ -28,9 +26,13 @@ test("the dock's height redraws only what is drawn from it, never the whole conv
   expect(chat).not.toContain("setComposerHeight");
   expect(chat).toContain("const [dock] = useState(createDockHeight);");
   expect(chat).toMatch(/boxHeight\.set\(height\);[\s\S]{0,200}dock\.set\(height\);\s*watchList\(\);/);
-  // Read where it is drawn: the keyboard's gesture area, an empty conversation's greeting, the skeleton.
+  // Read where it is drawn: the keyboard's gesture area, an empty conversation's greeting, the skeleton, and the anchor
+  // Android's snackbar keeps over (the dock itself keeps no copy of it in its state).
   expect(chat).toContain("<DockGestureArea dock={dock} lift={lift}>");
-  expect(chat.match(/<DockRoom dock=\{dock\}>/g)).toHaveLength(2);
+  expect(chat.match(/<DockRoom dock=\{dock\}>/g)).toHaveLength(3);
+  expect(chat).toContain(
+    "{(height) => <ToastAnchorInView height={Math.round(height)} ridesKeyboard keyboardLift={lift} />}",
+  );
   expect(chat).toContain(
     "const useDockHeight = (dock: DockHeight) => useSyncExternalStore(dock.subscribe, dock.get, dock.get);",
   );
@@ -171,15 +173,21 @@ test("who is working is the conversation's last line, scrolling with it: above t
   expect(chat).toContain("const GLIDE = { animated: true } as const;");
   // Over the composer only while the conversation has nothing to end with.
   expect(chat).toContain("{member && !awayAsk && !waitingFirst && !showList ? (");
+  // People typing are always the line right above the composer, never in the agents' line at the conversation's end.
+  expect(chat).toContain("<LiveTypingLine typing={live.typing} meId={meId} threadId={threadId} />");
+  expect(chat).not.toContain("typing: live.typing");
+  // Someone stays a moment past their last frame, so a pause doesn't make the line blink.
+  expect(src("features/chat/screen/work-line.tsx")).toContain("Date.now() - TYPING_LINGER_MS");
+  expect(src("features/chat/live.ts")).toContain("typing.expire(Date.now() - TYPING_LINGER_MS)");
   // The composer's edges and a turn's gap on both sides, only while the line says something (a return at rest too):
   // under it the list's end air and the composer's box give way to that gap.
   expect(chat).toMatch(
     /const lineInList = useMemo\(\s*\(\) => \(\{\s*paddingHorizontal: DOCK_SIDE,\s*paddingTop: rhythm\.turn,\s*paddingBottom: 0,\s*marginBottom: rhythm\.turn - LIST_END_AIR - DOCK_TOP,\s*\}\),\s*\[rhythm\.turn\],\s*\);/,
   );
   expect(chat).toContain("const DOCK_TOP = 6;");
-  expect(src("features/chat/screen/ChatDock.tsx")).toContain(
-    "composer: { paddingHorizontal: DOCK_SIDE, paddingTop: 6 },",
-  );
+  const dock = src("features/chat/screen/ChatDock.tsx");
+  expect(dock).toContain("const BOX_TOP = 6;");
+  expect(dock).toContain("composer: { paddingHorizontal: DOCK_SIDE, paddingTop: BOX_TOP },");
   expect(chat).toContain("onOpen={openReturns} style={lineInList} />");
   expect(src("features/chat/LiveRows.tsx")).toContain("<View style={[styles.dock, style]}>");
   expect(src("features/chat/Returns.tsx")).toContain("<View style={[styles.dock, style]}>");

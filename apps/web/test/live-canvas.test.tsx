@@ -239,7 +239,8 @@ describe("the canvas editor", () => {
     });
     await drag(plane, screenOf({ x: 250, y: 230 }), screenOf({ x: 350, y: 330 }), { on: corner });
     expect(only(readShapes(room().doc), "note")).toMatchObject({ x: 50, y: 30, w: 300, h: 300 });
-    expect(only(await onServer(), "note")).toMatchObject({ x: 50, y: 30, w: 300, h: 300 });
+    // The resize reaches the server on the room's next send, a timer away: wait for it, not for a fixed time.
+    await waitFor(async () => expect(only(await onServer(), "note")).toMatchObject({ x: 50, y: 30, w: 300, h: 300 }));
 
     await key(plane, "Delete");
     expect(readShapes(room().doc)).toHaveLength(0);

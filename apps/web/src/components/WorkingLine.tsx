@@ -2,16 +2,12 @@ import { elapsedClock } from "@agenteschat/client";
 import {
   type ActivityEntry,
   activitySentence,
-  activityVerb,
   barAsking,
   barFaces,
   barWords,
-  facesOf,
-  listNames,
   markedPieces,
   markFaced,
   markInk,
-  peopleGroups,
 } from "@agenteschat/client/lib/activity";
 import { Avatar, Icon } from "@agenteschat/ui";
 import { Fragment, type ReactNode, useState } from "react";
@@ -57,10 +53,10 @@ export function WorkingWords({ entries }: { entries: ActivityEntry[] }) {
 }
 
 /**
- * The card's phrase: one agent on its own is just its name (its row in the conversation says what it does), several
- * the sentence. Who is typing comes after it, in a piece of its own that keeps its width (`barWords`), and who records
- * a voice message last, after their mark and faces. While both are at it, each verb is a group with its own mark and
- * faces, and the second takes a line of its own when one is short of room.
+ * The phrase: one agent on its own is just its name (its row in the conversation says what it does), several the
+ * sentence. People (the line above the composer) come in pieces that keep their width (`barWords`): who types, then who
+ * records a voice message, after their mark. While both are at it, each verb is a group with its own mark, and the
+ * second takes a line of its own when one is short of room. No faces: their words say who.
  */
 export function BarPhrase({ entries }: { entries: ActivityEntry[] }) {
   const { t } = useTranslation();
@@ -84,7 +80,6 @@ export function BarPhrase({ entries }: { entries: ActivityEntry[] }) {
         (recording ? (
           <span className="ac-typing__group">
             <TypingMark />
-            <WorkingStack entries={entries} faces={facesOf(entries, "typing")} />
             {people(typers, typing, voiceSep)}
           </span>
         ) : (
@@ -93,7 +88,6 @@ export function BarPhrase({ entries }: { entries: ActivityEntry[] }) {
       {recording && (
         <span className="ac-typing__group">
           <RecordingMark />
-          <WorkingStack entries={entries} faces={facesOf(entries, "recordingVoice")} />
           {people(recorders, recording)}
         </span>
       )}
@@ -140,21 +134,6 @@ export function BarStep({ name, step }: { name: string; step: string }) {
 }
 
 /**
- * Who is typing or recording beside that agent, after its time: "· Marina digitando · Rui gravando áudio…". The names
- * give way first, never what they do; the time and the stop stay the agent's.
- */
-export function BarAlsoTyping({ entries }: { entries: ActivityEntry[] }) {
-  const { t } = useTranslation();
-  const groups = peopleGroups(entries);
-  return groups.map((g, i) => (
-    <span key={g.kind} className="ac-typing__also">
-      <span className="ac-typing__typers">{boldNames(listNames(t, g.names, markInk))}</span>
-      {` ${activityVerb(t, { kind: g.kind })}${i === groups.length - 1 ? "…" : ""}`}
-    </span>
-  ));
-}
-
-/**
  * A new phrase comes up from below while the old one leaves upward (just a swap with reduced motion).
  * The one leaving is drawn from an attribute, so the text on the page is only the phrase now.
  */
@@ -180,10 +159,11 @@ export function TurnText({ text }: { text: string }) {
 }
 
 /**
- * The stacked mini bodies, a few at most (`barFaces`, or the `faces` given): each on a plate so overlaps stay
- * readable. An agent on its own asking another, or handing it work, shows both, with an arrow (the one asked is
- * thinking). When the one asked waits on the person reading, the pulsing wait mark takes the arrow's place and it
- * looks up; when it waits on someone else, a quiet clock does and it rests. Nothing when there is no face to stack.
+ * The faces of who is on it, a few at most (`barFaces`, or the `faces` given). Agents stand in their tile, as the one
+ * in the row's face column, side by side so each one's aura (an agent at work) shows whole; people stack on a plate so
+ * overlaps stay readable. An agent on its own asking another, or handing it work, shows both, with an arrow (the one
+ * asked is thinking). When the one asked waits on the person reading, the pulsing wait mark takes the arrow's place
+ * and it looks up; when it waits on someone else, a quiet clock does and it rests. Nothing when there is no face.
  */
 export function WorkingStack({
   entries,
@@ -196,8 +176,8 @@ export function WorkingStack({
   const dir = useDirectory(org.id);
   const asking = barAsking(entries);
   if (faces.length === 0) return null;
-  const tok = (key: string, node: ReactNode) => (
-    <span key={key} className="ac-typing__tok">
+  const tok = (key: string, node: ReactNode, agent = true) => (
+    <span key={key} className="ac-typing__tok" data-agent={agent || undefined}>
       {node}
     </span>
   );
@@ -205,11 +185,11 @@ export function WorkingStack({
     <span className="ac-typing__avatars" aria-hidden="true">
       {faces.map((e) => {
         if (e.type === "person")
-          return tok(`p:${e.id}`, <Avatar size="xs" name={e.name} imageUrl={dir.memberById.get(e.id)?.image} />);
+          return tok(`p:${e.id}`, <Avatar size="xs" name={e.name} imageUrl={dir.memberById.get(e.id)?.image} />, false);
         if (asking && e.consult === asking)
           return (
             <Fragment key={`c:${e.id}`}>
-              {tok(`a:${e.id}`, <AgentAvatar agentId={e.id} size="xs" name={e.name} state="idle" />)}
+              {tok(`a:${e.id}`, <AgentAvatar agentId={e.id} size="sm" name={e.name} state="idle" />)}
               <span className="ac-typing__to">
                 {asking.yours ? (
                   <WaitMark />
@@ -223,14 +203,14 @@ export function WorkingStack({
                 `t:${asking.to}`,
                 <AgentAvatar
                   agentId={asking.to}
-                  size="xs"
+                  size="sm"
                   name={asking.toName}
                   state={asking.yours ? "waiting" : asking.wait ? "idle" : "thinking"}
                 />,
               )}
             </Fragment>
           );
-        return tok(`a:${e.id}`, <AgentAvatar agentId={e.id} size="xs" name={e.name} state="writing" />);
+        return tok(`a:${e.id}`, <AgentAvatar agentId={e.id} size="sm" name={e.name} state="writing" />);
       })}
     </span>
   );

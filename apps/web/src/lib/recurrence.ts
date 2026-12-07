@@ -1,15 +1,15 @@
 import type { ApiRule, ProposedRoutine } from "@agenteschat/client";
 import { clockHour, joinNames, toYmd } from "@agenteschat/client/lib/format";
 import { timezoneName } from "@agenteschat/client/lib/routines";
+import type { RecurrenceLabels } from "@agenteschat/ui";
 import {
   BUSINESS_DAYS,
   nextOccurrences,
-  type RecurrenceLabels,
   type RecurrenceRule,
   WEEKDAYS,
   type Weekday,
   weekdayOfYmd,
-} from "@agenteschat/ui";
+} from "@agenteschat/ui/recurrence";
 import type { TFunction } from "i18next";
 
 const pad = (n: number) => String(n).padStart(2, "0");

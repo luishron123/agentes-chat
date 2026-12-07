@@ -46,6 +46,8 @@ export const STORAGE_KEYS = {
   lastOrg: "agentes.lastOrg",
   /** The last page shown in each workspace (JSON, by workspace id): where "Onde você parou" opens (ADR 0108). */
   lastPlace: "agentes.lastPlace",
+  /** JSON list: the visits "Você estava em…" told on this browser, newest first (`withTold`). */
+  toldPlaces: "agentes.toldPlaces",
   /** How this browser signed in last ("google", "github", "apple" or "email"): marked on the sign-in screen. */
   lastSignIn: "agentes.lastSignIn",
   /**
@@ -58,6 +60,8 @@ export const STORAGE_KEYS = {
    * "Create a new password" (ADR 0158).
    */
   newPasswordAsk: "agentes.newPasswordAsk",
+  /** sessionStorage: the address typed on the sign-in page before opening the Terms or Privacy, filled in again on Back. */
+  signInEmail: "agentes.signIn.email",
   /**
    * sessionStorage: the new address typed in Sua conta › E-mail before signing in again instead of typing the code,
    * filled in again when the dialog comes back.
@@ -88,10 +92,12 @@ export const STORAGE_KEYS = {
   membersColumn: "agentes.members.column",
   /** Prefix (`.<user id>.<org id>`): "1" or "0", the person opened or closed the sidebar of a DM with an agent there. */
   dmSidebar: "agentes.dm.sidebar",
-  /** Prefix (`.<user id>.<org id>`): "1" or "0", the person opened or closed a live file's conversation there. */
-  liveTalk: "agentes.live.talk",
   /** Prefix (`.<user id>.<org id>`): the width (px) the person dragged a live file's conversation to there. */
   liveTalkWidth: "agentes.live.talkWidth",
+  /** Prefix (`.<user id>.<org id>`): the width (px) the person dragged a live file's panel beside a conversation to. */
+  liveSideWidth: "agentes.live.sideWidth",
+  /** Prefix (`.<user id>.<org id>`): the width (px) the person dragged a thread's side panel to there (`THREAD_DOCK`). */
+  threadWidth: "agentes.thread.width",
   /** Prefix (`.<user id>.<org id>`): the width (px) the person dragged the sidebar to there (`SidebarGrip`). */
   sidebarWidth: "agentes.sidebar.width",
   /** The server release whose notice this browser already showed (`ServerUpdateNotice`). */

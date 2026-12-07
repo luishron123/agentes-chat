@@ -145,6 +145,9 @@ export function isUniqueViolation(error: unknown): boolean {
   return false;
 }
 
+/** A lock waited past `lock_timeout` (SQLSTATE 55P03), with postgres.js and PGlite. */
+export const isLockTimeout = (error: unknown) => codedError(error)?.code === "55P03";
+
 /** The first error in `error`'s cause chain with a string `code` (the driver's, under Drizzle's wrapper), or null. */
 function codedError(error: unknown): { code: string; message?: string } | null {
   let e: unknown = error;

@@ -179,10 +179,6 @@
   font-size: 13.5px;
   line-height: 19px;
 }
-/* The row is an .ac-iconline: the icon on the first line's capitals. */
-.wiz-betaline .ac-icon {
-  color: var(--ink);
-}
 .wiz-betaline b {
   color: var(--ink);
   font-weight: 600;

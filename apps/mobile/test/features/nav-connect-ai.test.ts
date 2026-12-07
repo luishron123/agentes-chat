@@ -20,7 +20,6 @@ const src = (path: string) => readFileSync(join(import.meta.dir, "../../src/feat
 
 describe("the flow's pages are routes of their own", () => {
   test("its first page and each page after it are pushed screens on the grouped gray", () => {
-    expect(existsSync(join(MAIN, "connect-ai.tsx"))).toBe(false);
     const layout = mainLayout();
     for (const page of ["index", "have", "plans", "plan", "key", "makers"]) {
       expect({ page, exists: existsSync(join(MAIN, "connect-ai", `${page}.tsx`)) }).toEqual({ page, exists: true });

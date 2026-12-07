@@ -38,7 +38,7 @@ export function DashboardsPage() {
       <DashboardThumb thumbs={list.data.home?.thumbs ?? []} />
       <span className="db-card__text">
         <span className="db-card__title">
-          <Icon name="home" size={16} />
+          <Icon name="home" size={16} tone="muted" />
           {t("dashboards.home")}
         </span>
         <span className="db-card__meta">
@@ -166,7 +166,7 @@ function BoardCard({ board: b, onHome = false }: { board: DashboardSummary; onHo
       <span className="db-card__text">
         <span className="db-card__title">
           <span className="db-card__name">{b.title}</span>
-          {b.audience !== "workspace" && <Icon name="lock" size={14} />}
+          {b.audience !== "workspace" && <Icon name="lock" size={14} tone="muted" />}
         </span>
         {onHome && (
           <span className="ac-chip db-card__home">

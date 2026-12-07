@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   check,
   foreignKey,
@@ -41,13 +42,44 @@ export interface MachinePlanUsage {
   checkedAt?: string;
 }
 
+/** `AccountSignOut` in the machine protocol, as `machine_accounts.signed_out` keeps it. */
+export interface MachineAccountSignOut {
+  at: string;
+  by?: "turn" | "task";
+  httpStatus?: number;
+  cause?: string;
+  said?: string;
+  retried: boolean;
+}
+
+/**
+ * The provider put the account on hold or restricted it (Claude Code: "Your account is on hold and can't use Claude
+ * Code… appeal"), as `machine_accounts.provider_hold` keeps it: since when, and the provider's appeal link when its
+ * CLI printed one.
+ */
+export interface MachineAccountHold {
+  at: string;
+  appealUrl?: string;
+}
+
 /**
  * What `hello` says about the coding CLIs on the machine (ADR 0025, protocol 7), its browser (protocol 12),
  * its desktops and its terminal (protocol 18), and the agents' use of their desktops (protocol 21).
  */
 export interface MachineExecutors {
-  /** `loggedIn`/`authMethod`/`plan`: from `claude auth status` (protocol 8; absent = unknown). */
-  claude?: { version: string; loggedIn?: boolean; authMethod?: string; plan?: string };
+  /**
+   * `loggedIn`/`authMethod`/`plan`: from `claude auth status` (protocol 8; absent = unknown). `outSince`: the server's
+   * stamp of when it was first reported signed out (`stampSignOuts`), while it stays so.
+   */
+  claude?: {
+    version: string;
+    loggedIn?: boolean;
+    authMethod?: string;
+    plan?: string;
+    outSince?: string;
+    /** The owner's user-scope MCP servers, names only (runner protocol 100, ADR 0032 addendum 2026-12-02). */
+    mcpServers?: { name: string; type: "stdio" | "http" | "sse"; needs?: string[]; optional?: string[] }[];
+  };
   /**
    * `path`: the copy its runner starts, the newest it found. `loggedIn`/`authMethod`/`plan`: its own sign-in as its
    * app-server's `account/read` says (`chatgpt` with its plan, `api_key`, `provider`), else `codex login status` on a
@@ -61,6 +93,8 @@ export interface MachineExecutors {
     authMethod?: string;
     plan?: string;
     sandbox?: "mxc" | "unelevated" | "none";
+    /** As Claude Code's. */
+    outSince?: string;
   };
   /** Cursor's CLI (protocol 36, ADR 0114) and the models its sign-in lists; `inPlan`: the CLI said the plan includes it. */
   cursor?: { version: string; models?: { id: string; label?: string; inPlan?: boolean }[] };
@@ -96,6 +130,7 @@ export interface MachineExecutors {
     /** `reason` as a code the apps word (protocol frames from older runners have none). */
     code?: string;
     chromeMissing?: true;
+    chromeForTesting?: true;
   };
   /** `hello.desktop` (ADR 0058): whether the agents' desktops can run there; absent = not reported. */
   desktop?: { available: boolean; reason?: string; code?: string; width?: number; height?: number };
@@ -330,6 +365,12 @@ export const machines = pgTable(
      */
     previousAgentIds: uuid().array().notNull().default(sql`'{}'::uuid[]`),
     /**
+     * The machine this computer became when it was connected to another workspace (ADR 0025, amendment of 2026-11-12:
+     * one runner home holds one connection). Set when that machine takes its token, cleared when this one comes back.
+     * Its proof lets that computer come back here as this row: it holds the other machine's token.
+     */
+    movedToMachineId: uuid().references((): AnyPgColumn => machines.id, { onDelete: "set null" }),
+    /**
      * Who may point their agents at it as a target (bring your own devices): `owner` (its pairer, and agents working
      * for them), `everyone`, or `people` (`audience_user_ids`, anyone holding one of `audience_role_ids`, plus the
      * owner). An agent whose home it is always uses it; the machine's own `access` stays the ceiling.
@@ -421,6 +462,7 @@ export const machines = pgTable(
     // managed computer again, brings the same row back.
     uniqueIndex("machines_host_org").on(t.orgId).where(sql`${t.kind} = 'host'`),
     uniqueIndex("machines_managed_org").on(t.orgId).where(sql`${t.kind} = 'managed'`),
+    index("machines_moved_to").on(t.movedToMachineId).where(sql`${t.movedToMachineId} is not null`),
   ],
 );
 
@@ -569,12 +611,21 @@ export const machineAccounts = pgTable(
     authMethod: text(),
     /** The runner's last look at its status was inconclusive: `status` is the last conclusive one. */
     statusUnknown: boolean().notNull().default(false),
+    /** Why and when the computer marked it signed out (`AccountSignOut`); null while signed in or not said. */
+    signedOut: jsonb().$type<MachineAccountSignOut>(),
+    /**
+     * On hold by its provider since a turn was refused so (`MachineAccountHold`): no turn goes to it until a turn on
+     * it answers again or someone tries it again. Null: not held.
+     */
+    providerHold: jsonb().$type<MachineAccountHold>(),
     /** The Claude organization it signed in to, as the CLI reports it (no secret). */
     providerOrgId: text(),
     /** Why its last turn failed (a `ProviderFailureCause`), and when; and when a turn last succeeded. */
     lastFailureCause: text(),
     lastFailureAt: timestamp({ withTimezone: true }),
     lastSuccessAt: timestamp({ withTimezone: true }),
+    /** When it last became signed in (a sign-in finished, or a signed-out one came back); null: since `createdAt`. */
+    signedInAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     lastUsedAt: timestamp({ withTimezone: true }),

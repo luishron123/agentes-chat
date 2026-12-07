@@ -34,7 +34,15 @@ import {
 import { sameServer } from "@agenteschat/client/lib/custom-tools";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { relativeTime } from "@agenteschat/client/lib/format";
-import { appAccountsText, githubDisconnectNote, missingEventsText } from "@agenteschat/client/lib/github-app";
+import {
+  appAccountsText,
+  BOT_LOGO_PATH,
+  githubDisconnectNote,
+  missingEventsText,
+  serverAppNeedText,
+  serverAppSteps,
+  serverAppToSetUp,
+} from "@agenteschat/client/lib/github-app";
 import { choiceOf, mailboxName, newestAccount } from "@agenteschat/client/lib/mail";
 import { ownerScopeOf } from "@agenteschat/client/lib/owner-split";
 import { can } from "@agenteschat/client/lib/permissions";
@@ -53,8 +61,8 @@ import {
   Input,
   List,
   Locked,
-  Menu,
   MenuItem,
+  MoreMenu,
 } from "@agenteschat/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -73,7 +81,13 @@ import {
   DatabaseReconnectDialog,
   DatabaseScopeDialog,
 } from "@/components/DatabaseConnect";
-import { GitHubAppPanel, RemoveServerAppDialog, useCreateServerApp } from "@/components/GitHubAppPanel";
+import {
+  GitHubAppPanel,
+  RemoveServerAppDialog,
+  useCallbackAdded,
+  useCreateServerApp,
+  useLinkGitHub,
+} from "@/components/GitHubAppPanel";
 import {
   MailAddressesDialog,
   MailConnectFlow,
@@ -84,6 +98,7 @@ import {
   mailChoiceName,
   mailChoices,
 } from "@/components/MailConnect";
+import { CommandBlock } from "@/components/machine-bits";
 import { type OwnerTab, OwnerTabs, PersonalOf } from "@/components/OwnerScope";
 import { useOrg } from "@/components/org-context";
 import { useAgentsAccess } from "@/hooks/useAgentsAccess";
@@ -93,6 +108,7 @@ import { useRightHandLook } from "@/hooks/useRightHandLook";
 import { takesConnectorReturn } from "@/lib/desktop";
 import { navigateAway } from "@/lib/navigate";
 import { useToast } from "@/lib/toast";
+import "./connectors.css";
 
 /** One connection as the Connected tab and its page show it, whatever its kind (a service, a mailbox, a database). */
 interface Linked {
@@ -172,8 +188,11 @@ export function ConnectorsSection({
       search: key ? { service: key } : {},
     });
   const [flow, setFlow] = useState<FlowState | null>(null);
-  const serverApp = useGitHubApp(org.id).data?.setup;
+  const githubApp = useGitHubApp(org.id).data;
+  const serverApp = githubApp?.setup;
   const createApp = useCreateServerApp();
+  const linkGitHub = useLinkGitHub();
+  const callbackAdded = useCallbackAdded();
   const [removingApp, setRemovingApp] = useState(false);
   const [removing, setRemoving] = useState<ConnectedItem | null>(null);
   const [renaming, setRenaming] = useState<ConnectedItem | null>(null);
@@ -541,10 +560,75 @@ export function ConnectorsSection({
       disconnect: () => setRemovingDb(db),
     };
   };
+  /**
+   * What the server's app still asks on GitHub, once GitHub said who owns it: our logo (without one GitHub shows its
+   * owner's picture on every pull request and comment), moving a person's app to the organization it's installed on,
+   * and linking the owner's own GitHub account ("Sou eu").
+   */
+  const serverAppStepLines = () => {
+    const steps = serverAppSteps(githubApp);
+    if (!steps) return [];
+    const open = (href: string) => (
+      <Button asChild size="sm">
+        <a href={href} target="_blank" rel="noopener noreferrer">
+          <Icon name="external" size={14} />
+          {t("githubApp.server.open")}
+        </a>
+      </Button>
+    );
+    return [
+      {
+        id: "face",
+        title: t("githubApp.face.title"),
+        text: t("githubApp.face.text", { owner: steps.owner }),
+        action: (
+          <span className="ac-acts">
+            <Button asChild size="sm">
+              <a href={BOT_LOGO_PATH} download="agentes-chat-bot.png">
+                <Icon name="download" size={14} />
+                {t("githubApp.face.download")}
+              </a>
+            </Button>
+            {open(steps.settingsUrl)}
+          </span>
+        ),
+      },
+      ...(steps.transfer
+        ? [
+            {
+              id: "transfer",
+              title: t("githubApp.transfer.title", { org: steps.transfer.org }),
+              text: t("githubApp.transfer.text", { owner: steps.owner }),
+              action: open(steps.transfer.url),
+            },
+          ]
+        : []),
+      ...(steps.isYou
+        ? [
+            {
+              id: "me",
+              title: t("githubApp.me.isYou", { owner: steps.owner }),
+              text: t("githubApp.me.isYouText"),
+              action: (
+                <Button
+                  size="sm"
+                  loading={linkGitHub.pending}
+                  disabled={linkGitHub.pending}
+                  onClick={() => linkGitHub.run(`/org/${org.id}/settings/connectors?service=on:github-app`)}
+                >
+                  {t("githubApp.me.thisIsMe")}
+                </Button>
+              ),
+            },
+          ]
+        : []),
+    ];
+  };
   // This server's GitHub app (its owner's, never on agentes.chat Cloud): to create while missing, then its own page.
   const fromServerApp = (setup: NonNullable<typeof serverApp>): Linked => {
     const name = t("githubApp.server.title");
     const events = missingEventsText(t, setup);
+    const needText = serverAppNeedText(t, githubApp);
     const note =
       setup.source === "env"
         ? t("githubApp.server.line.env")
@@ -560,13 +644,7 @@ export function ConnectorsSection({
       </Button>
     );
     const create = (
-      <Button
-        size="sm"
-        variant="primary"
-        loading={createApp.pending}
-        disabled={createApp.pending}
-        onClick={createApp.run}
-      >
+      <Button size="sm" variant="primary" onClick={createApp.run}>
         {t("githubApp.server.create")}
       </Button>
     );
@@ -574,18 +652,27 @@ export function ConnectorsSection({
       key: "on:github-app",
       icon: <ConnectorIcon def={defs.find((d) => d.id === "github") ?? null} label="GitHub" />,
       name,
-      sub: [setup.canCreate ? t("githubApp.server.lead") : (setup.slug ?? "")].filter(Boolean),
-      need: setup.canCreate
-        ? { text: t("connectors.store.appMissing"), label: t("githubApp.server.create"), run: createApp.run }
-        : setup.state === "invalid"
-          ? { text: t("githubApp.server.state.invalid") }
-          : events
-            ? { text: t("connectors.store.appEvents") }
-            : null,
+      sub: setup.canCreate || !setup.slug ? [] : [setup.slug],
+      need: needText
+        ? { text: needText, ...(setup.canCreate ? { label: t("githubApp.server.create"), run: createApp.run } : {}) }
+        : null,
       using: null,
       mayChange: true,
       lines: setup.canCreate
-        ? [{ id: "app", title: t("connectors.store.appLine"), text: t("githubApp.server.without"), action: create }]
+        ? [
+            {
+              id: "app",
+              title: t("connectors.store.appLine"),
+              text: (
+                <>
+                  {t("githubApp.server.without")}
+                  <br />
+                  {t("githubApp.server.permissions")}
+                </>
+              ),
+              action: create,
+            },
+          ]
         : [
             {
               id: "app",
@@ -603,6 +690,34 @@ export function ConnectorsSection({
               ),
               action: setup.htmlUrl ? outside(setup.htmlUrl, t("githubApp.server.open")) : undefined,
             },
+            // The server's address moved since the app was made: GitHub sends nobody back here until it has this one.
+            ...(setup.callback
+              ? [
+                  {
+                    id: "callback",
+                    title: t("githubApp.callback.title"),
+                    text: (
+                      <>
+                        {t("githubApp.callback.text")}
+                        <CommandBlock command={setup.callback.url} labelled />
+                      </>
+                    ),
+                    action: (
+                      <span className="ac-acts">
+                        {setup.settingsUrl && outside(setup.settingsUrl, t("githubApp.callback.open"))}
+                        <Button
+                          size="sm"
+                          loading={callbackAdded.pending}
+                          disabled={callbackAdded.pending}
+                          onClick={() => callbackAdded.run()}
+                        >
+                          {t("githubApp.callback.done")}
+                        </Button>
+                      </span>
+                    ),
+                  },
+                ]
+              : []),
             ...(events
               ? [
                   {
@@ -613,6 +728,7 @@ export function ConnectorsSection({
                   },
                 ]
               : []),
+            ...serverAppStepLines(),
           ],
       more: [],
       disconnect: setup.source === "settings" && !setup.canCreate ? () => setRemovingApp(true) : undefined,
@@ -625,8 +741,11 @@ export function ConnectorsSection({
   const linked = [...listedMail.map(fromMail), ...dbList.map(fromDatabase), ...items.map(fromItem)];
   // Nothing connected yet shows the empty state; this server's GitHub app still lists under it.
   const noneYet = loaded && !mailAccounts.isLoading && !databases.isLoading && ownMail.length + linked.length === 0;
-  const listed = first([...(serverApp && !personal ? [fromServerApp(serverApp)] : []), ...linked]);
-  const everyLinked = [...ownMail, ...listed];
+  // Until it exists and is installed here, this server's app is a step to take, never a connection.
+  const serverAppRow = serverApp && !personal ? fromServerApp(serverApp) : null;
+  const setUp = serverAppRow && serverAppToSetUp(githubApp) ? serverAppRow : null;
+  const listed = first([...(serverAppRow && !setUp ? [serverAppRow] : []), ...linked]);
+  const everyLinked = [...ownMail, ...(setUp ? [setUp] : []), ...listed];
 
   // The store is a page of its own (Browse connectors); a service by its address connects in the dialog right here.
   const openStore = () => void navigate({ to: "/org/$orgId/connectors", params: { orgId: org.id } });
@@ -641,23 +760,29 @@ export function ConnectorsSection({
   const current = service ? (everyLinked.find((l) => l.key === service) ?? null) : null;
   const back = () => openService();
 
-  const linkedRow = (l: Linked) => (
-    <li key={l.key} className="store-item store-item--link">
+  // What the row says under its name: what waits on a person, then its facts. A step says it under its head line (the
+  // mark, the name and its button on one line), wrapping whole.
+  const stateLine = (l: Linked) =>
+    (l.need || l.sub.length > 0) && (
+      <>
+        {l.need && (
+          <>
+            <span className="store-state" data-s="wait">
+              {l.need.text}
+            </span>
+            {l.sub.length > 0 && " · "}
+          </>
+        )}
+        {l.sub.join(" · ")}
+      </>
+    );
+  const linkedRow = (l: Linked, step = false) => (
+    <li key={l.key} className={step ? "store-item store-item--link store-item--step" : "store-item store-item--link"}>
       <button type="button" className="store-item__open" onClick={() => openService(l.key)}>
         {l.icon}
         <span className="store-item__text">
-          <b className="ac-captop">{l.name}</b>
-          <small>
-            {l.need && (
-              <>
-                <span className="store-state" data-s="wait">
-                  {l.need.text}
-                </span>
-                {l.sub.length > 0 && " · "}
-              </>
-            )}
-            {l.sub.join(" · ")}
-          </small>
+          <b className={step ? undefined : "ac-captop"}>{l.name}</b>
+          {!step && <small>{stateLine(l)}</small>}
         </span>
       </button>
       {l.need?.run && l.mayChange ? (
@@ -673,6 +798,7 @@ export function ConnectorsSection({
         )
       )}
       <Icon name="chevronRight" size={16} className="store-item__chev" />
+      {step && <small className="store-item__state">{stateLine(l)}</small>}
     </li>
   );
 
@@ -693,24 +819,13 @@ export function ConnectorsSection({
               </p>
             </div>
             {current.mayChange && current.more.length > 0 && (
-              <Menu
-                align="end"
-                label={t("connectors.actionsName", { name: current.name })}
-                trigger={
-                  <Button
-                    variant="ghost"
-                    iconOnly
-                    icon="more"
-                    aria-label={t("connectors.actionsName", { name: current.name })}
-                  />
-                }
-              >
+              <MoreMenu label={t("connectors.actionsName", { name: current.name })}>
                 {current.more.map((m) => (
                   <MenuItem key={m.id} icon={m.icon} onSelect={m.run}>
                     {m.label}
                   </MenuItem>
                 ))}
-              </Menu>
+              </MoreMenu>
             )}
           </div>
           {current.mayChange ? (
@@ -786,7 +901,7 @@ export function ConnectorsSection({
                 <h3 id="sec-own-mail">{t("connectors.personal.mailTitle")}</h3>
               </div>
               <p className="small muted">{t("connectors.personal.mailNote")}</p>
-              <ul className="store-list">{first(ownMail).map(linkedRow)}</ul>
+              <ul className="store-list">{first(ownMail).map((l) => linkedRow(l))}</ul>
             </section>
           )}
           {!loading && personal && items.length > 0 && (
@@ -795,6 +910,14 @@ export function ConnectorsSection({
               <span>{t("connectors.personal.note")}</span>
             </p>
           )}
+          {!loading && setUp && (
+            <section className="store-sec" aria-labelledby="sec-set-up">
+              <div className="store-sec__head">
+                <h3 id="sec-set-up">{t("connectors.setUpFilter")}</h3>
+              </div>
+              <ul className="store-list">{linkedRow(setUp, true)}</ul>
+            </section>
+          )}
           {!loading && listed.length > 0 && (
             <section className="store-sec" aria-labelledby="sec-conn">
               <div className="store-sec__head">
@@ -802,7 +925,7 @@ export function ConnectorsSection({
                   {t("connectors.connectedFilter")}
                 </h3>
               </div>
-              <ul className="store-list">{listed.map(linkedRow)}</ul>
+              <ul className="store-list">{listed.map((l) => linkedRow(l))}</ul>
             </section>
           )}
           {!loading && !personal && (
@@ -846,6 +969,8 @@ export function ConnectorsSection({
       />
       <RenameDialog item={renaming} onClose={() => setRenaming(null)} />
       <RemoveServerAppDialog open={removingApp} onClose={() => setRemovingApp(false)} />
+      {createApp.dialog}
+      {linkGitHub.dialog}
       <MoveToTeamDialog item={moving} onClose={() => setMoving(null)} />
       <TakeOffDialog item={takingOff} agents={takingOff ? using(takingOff) : []} onClose={() => setTakingOff(null)} />
     </div>
@@ -884,7 +1009,6 @@ function DatabaseRefresh({ connection }: { connection: DatabaseConnection }) {
 function RenameDialog({ item, onClose }: { item: ConnectedItem | null; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const { org } = useOrg();
-  const toast = useToast();
   const rename = useRenameConnection(org.id);
   const [label, setLabel] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -900,10 +1024,7 @@ function RenameDialog({ item, onClose }: { item: ConnectedItem | null; onClose: 
     rename.mutate(
       { id: item.id, label: wanted },
       {
-        onSuccess: (saved) => {
-          toast.show(t("connectors.renamed", { name: saved.label }));
-          onClose();
-        },
+        onSuccess: onClose,
         onError: (failed) => setError(errorText(t, failed, i18n.language)),
       },
     );
@@ -914,7 +1035,7 @@ function RenameDialog({ item, onClose }: { item: ConnectedItem | null; onClose: 
       onOpenChange={(o) => !o && onClose()}
       title={t("connectors.renameTitle", { name })}
       closeLabel={t("common.close")}
-      width={440}
+      size="sm"
     >
       <form
         onSubmit={(e) => {
@@ -985,7 +1106,7 @@ function DisconnectDialog({
       title={t(theirs ? "connectors.personal.removeTitle" : "connectors.disconnectTitle", { name })}
       description={using > 0 ? t("connectors.disconnectText", { count: using }) : t("connectors.disconnectTextNone")}
       closeLabel={t("common.close")}
-      width={440}
+      size="sm"
     >
       {item?.viaComposio && (
         <DialogBody>
@@ -1156,7 +1277,7 @@ function TakeOffDialog({
       onOpenChange={(o) => !o && onClose()}
       title={t("connectors.personal.takeOffTitle", { name })}
       closeLabel={t("common.close")}
-      width={440}
+      size="sm"
     >
       <DialogBody>
         <ul className="connected-takeoff">
@@ -1210,7 +1331,7 @@ function MoveToTeamDialog({ item, onClose }: { item: ConnectedItem | null; onClo
       title={t("connectors.personal.moveTitle", { name })}
       description={t("connectors.personal.moveText")}
       closeLabel={t("common.close")}
-      width={440}
+      size="sm"
     >
       <DialogFooter>
         <Button disabled={move.isPending} onClick={onClose}>

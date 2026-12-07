@@ -330,3 +330,23 @@ describe("a message's line patches its row instead of reading the list again", (
     expect(stale(qc, keys.dms(ORG))).toBe(true);
   });
 });
+
+describe("place.visited (on my own topic)", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    jest.runAllTimers();
+    jest.useRealTimers();
+  });
+
+  test("my recents read again once per burst, wherever I read or wrote", () => {
+    const qc = new QueryClient();
+    qc.setQueryData(keys.recents("org-r"), []);
+    const visited = (channelId: string) =>
+      applyUnreadEvent(qc, "org-r", { type: "place.visited", channelId, threadId: null, at: "x" } as never);
+    visited("c1");
+    visited("c2");
+    expect(qc.getQueryState(keys.recents("org-r"))?.isInvalidated).toBe(false);
+    jest.advanceTimersByTime(UNREAD_REFRESH_MS + UNREAD_SPREAD_MS);
+    expect(qc.getQueryState(keys.recents("org-r"))?.isInvalidated).toBe(true);
+  });
+});

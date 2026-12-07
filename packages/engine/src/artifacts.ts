@@ -24,6 +24,7 @@ import {
 } from "@agenteschat/db";
 import type { LiveMode } from "@agenteschat/live/protocol";
 import {
+  BLOCK_MAX_PROBLEMS,
   type BlockSpec,
   BlockSpecError,
   blockSpecText,
@@ -399,7 +400,8 @@ export function validateContent(raw: unknown): TextContent {
         }
         // Drawn once from its start: a formula that fails on the block's own data is the agent's to fix now.
         const failing = dryRunBlock(spec);
-        if (failing.length > 0) throw new ValidationError(failing.slice(0, 5).join(". "), "block.spec");
+        if (failing.length > 0)
+          throw new ValidationError(failing.slice(0, BLOCK_MAX_PROBLEMS).join("\n"), "block.spec");
         return { kind: "block", spec, ...more };
       }
       if (typeof c.html !== "string" || !c.html.trim()) throw new ValidationError("a block needs a spec or html");
@@ -1785,6 +1787,8 @@ export async function createFileArtifact(
     author?: ArtifactAuthor;
     /** What a tool brought back for the agent to work on, not saved for anyone: it stays in the run's conversation. */
     byProduct?: boolean;
+    /** False for a picture that lives only in what shows it (a block's, ADR 0113): out of the Drive, its search and the reply's files. */
+    inDrive?: boolean;
   },
 ): Promise<ArtifactDetailView> {
   const place = await (input.byProduct ? placeNew : placeFile)(deps.db, actor, orgId, input);
@@ -1797,6 +1801,7 @@ export async function createFileArtifact(
     stored: file.stored,
     note: input.note,
     author: input.author,
+    ...(input.inDrive === false ? { inDrive: false } : {}),
   });
   return detail(artifact, 1, storedFileContent(file.name, blob, input.bytes));
 }

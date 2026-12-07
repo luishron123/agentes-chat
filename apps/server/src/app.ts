@@ -1,3 +1,4 @@
+import { StorageError } from "@agenteschat/adapters";
 import {
   hostLook,
   isAgentesCloud,
@@ -88,6 +89,7 @@ import { telemetryRoutes } from "./routes/app/telemetry";
 import { threadRoutes } from "./routes/app/threads";
 import { thumbRoutes } from "./routes/app/thumbs";
 import { toolLabelRoutes } from "./routes/app/tool-labels";
+import { trackerRoutes } from "./routes/app/tracker";
 import { vaultRoutes } from "./routes/app/vault";
 import { speechKeyRoutes, voiceRoutes } from "./routes/app/voice";
 import { waitingRoutes } from "./routes/app/waiting";
@@ -277,6 +279,7 @@ export function createApp(options: AppOptions) {
     api.route("/app", firstAgentRoutes(deps));
     api.route("/app", dashboardRoutes(deps));
     api.route("/app", telemetryRoutes(deps));
+    api.route("/app", trackerRoutes(deps));
     api.route("/app", problemReportRoutes(deps));
     api.route("/app", jevRoutes(deps));
     api.route("/app", feedbackRoutes(deps));
@@ -369,11 +372,15 @@ export function createApp(options: AppOptions) {
     }
     const mapped = domainErrorResponse(error, c);
     if (mapped) return mapped;
+    // The file storage failing on its own side (after the adapter's tries again) is ours to report, the person's
+    // to try again: the apps say that, not "something went wrong".
+    const storageDown =
+      error instanceof StorageError && (error.code === "network" || (error.status ?? 0) >= 500 || error.status === 429);
     log.error("unhandled error", {
       method: c.req.method,
       path: loggedPath(c.req.path),
       route: routeOf(c),
-      status: 500,
+      status: storageDown ? 503 : 500,
       requestId: c.get("requestId"),
       orgId: c.req.param("orgId"),
       userId: (c.var as { user?: { id: string } }).user?.id,
@@ -382,6 +389,9 @@ export function createApp(options: AppOptions) {
     });
     // Reported like any failure, but the apps can say what's wrong and who fixes it.
     if (error instanceof MisconfiguredError) return apiError(c, 500, error.code, error.message, error.params);
+    if (storageDown) {
+      return apiError(c, 503, "storage.unavailable", "The file storage didn't answer. Try again in a moment");
+    }
     return apiError(c, 500, "internal_error", "Something went wrong on our side");
   });
   // Ties a request's failure in the log to its report, and to what the client saw (`X-Request-Id`).

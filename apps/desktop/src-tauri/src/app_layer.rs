@@ -51,7 +51,7 @@ const OVERLAY: bool = cfg!(target_os = "macos");
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FirstRunMode {
-    /// "Add a workspace" (the site, the menu bar's Add a server…, settings).
+    /// "Add a workspace" (the site, the menu bar's Add a server, settings).
     Add,
     /// The server here has no account left (or was just erased): its setup makes the new owner.
     Owner,
@@ -156,6 +156,15 @@ pub fn mode_for(route: &Route, site_there: bool, overlay: bool) -> Mode {
         _ if overlay && site_there => Mode::Sheet,
         _ => Mode::Full,
     }
+}
+
+/// Whether the site's web view hides while the layer shows in `mode` (`linux`, `mac`: the system). Linux packs web
+/// views side by side, so the site always gives the layer the window. On macOS a web view covered by another still
+/// sets the cursor for its own page under the mouse (WebKit before 313907@main, "WebView on macOS fights with other
+/// views for NSCursor control"), so the site under a full layer flipped the layer's pointer back to its arrow while the
+/// mouse moved over a link: there the site hides too. A sheet shows the site through its scrim, so it stays.
+pub fn hides_site(mode: Mode, linux: bool, mac: bool) -> bool {
+    linux || (mac && mode == Mode::Full)
 }
 
 /// A name a page or the popover sends (a workspace's): trimmed, at most 80 characters, no control characters.
@@ -440,10 +449,13 @@ fn reveal(app: &AppHandle, seq: u64) {
         let _ = layer.set_size(size);
     }
     let _ = layer.show();
-    // Linux has no overlay: the site gives the window to the layer while it shows.
-    #[cfg(target_os = "linux")]
     if let Some(site) = app.get_webview(main_window::LABEL) {
-        let _ = site.hide();
+        if hides_site(mode, cfg!(target_os = "linux"), cfg!(target_os = "macos")) {
+            let _ = site.hide();
+        } else if cfg!(target_os = "macos") {
+            // A sheet after a full route: the site shows through the scrim again.
+            let _ = site.show();
+        }
     }
     // Named after what fills it (the Dock's list, the Window menu), never a second "agentes.chat".
     let title = route.as_ref().and_then(Route::title_key).and_then(|k| crate::menus::labels(app).get(k).cloned());
@@ -478,7 +490,7 @@ pub fn hide(app: &AppHandle) {
         let _ = layer.hide();
         let _ = layer.set_size(LogicalSize::new(0.0, 0.0));
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(not(target_os = "windows"))]
     if let Some(site) = app.get_webview(main_window::LABEL) {
         let _ = site.show();
     }
@@ -594,6 +606,11 @@ pub fn layer_hide(app: AppHandle, webview: tauri::Webview, after_site_paints: Op
         inner.hide_after_paint = Some(inner.seq);
         inner.seq
     };
+    // A hidden web view doesn't paint: a site hidden under a full layer (macOS, `hides_site`) comes back under it now.
+    #[cfg(target_os = "macos")]
+    if let Some(site) = app.get_webview(main_window::LABEL) {
+        let _ = site.show();
+    }
     std::thread::spawn(move || {
         std::thread::sleep(SITE_PAINT_WAIT);
         let still = lock(&app).hide_after_paint == Some(seq);
@@ -750,6 +767,16 @@ mod tests {
         assert_eq!(mode_for(&Route::settings(None, None), false, true), Mode::Full, "no site behind it");
         assert_eq!(mode_for(&Route::first_run(None), true, true), Mode::Full);
         assert_eq!(serde_json::to_value(Mode::Sheet).unwrap(), json!("sheet"));
+    }
+
+    #[test]
+    fn the_site_hides_under_a_full_layer_on_macos_and_always_on_linux() {
+        // (mode, linux, mac)
+        assert!(hides_site(Mode::Full, false, true), "macOS: a covered site would set the cursor");
+        assert!(!hides_site(Mode::Sheet, false, true), "macOS: the site shows through a sheet's scrim");
+        assert!(hides_site(Mode::Full, true, false));
+        assert!(hides_site(Mode::Sheet, true, false), "Linux packs web views side by side");
+        assert!(!hides_site(Mode::Full, false, false), "Windows");
     }
 
     #[test]

@@ -21,6 +21,7 @@ import {
   sealSecret,
   type VaultUse,
   vaultAad,
+  vaultUsePurpose,
 } from "@agenteschat/adapters/secret-box";
 import { parseVaultRule, type VaultOriginRule } from "@agenteschat/adapters/vault/site";
 import { RunnerError } from "./errors";
@@ -79,6 +80,8 @@ export interface SiteSecret {
   name: string;
   /** Its origin (`https://host`). */
   site: string;
+  /** Asked as a one-time code: it may go into a plain text field too. */
+  code?: true;
   value: string | null;
   size: number;
   requestId: string;
@@ -237,7 +240,7 @@ export class VaultOpening {
   ) {}
 
   async open(keyId: string, box: SecretBox, use: VaultUse, label: string): Promise<string> {
-    const purpose = use.kind === "fill" ? `fill:${use.rule}` : `env:${use.name}`;
+    const purpose = vaultUsePurpose(use);
     const id = `${keyId}|${purpose}|${box.epk}|${box.iv}|${box.ct}`;
     const known = this.values.get(id);
     if (known !== undefined) return known;

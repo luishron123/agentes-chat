@@ -99,6 +99,10 @@
     "search": "検索",
     "withCount": "{{label}}、{{count}}"
   },
+  "dock": {
+    "goTo": "移動",
+    "goToWaiting": "{{label}}、{{waiting}}"
+  },
   "home": {
     "greeting": {
       "morning": "おはようございます、{{name}}さん",
@@ -278,7 +282,7 @@
   },
   "new": {
     "title": "新規",
-    "chat": "チャットする相手…",
+    "chat": "チャットする相手",
     "name": "名前",
     "channelFine": "チームやトピック用。",
     "channelPersonal": "グループ会話",
@@ -587,7 +591,7 @@
       "tonight": "今夜",
       "tomorrowMorning": "明日の朝"
     },
-    "custom": "時間を選ぶ…",
+    "custom": "時間を選ぶ",
     "tomorrow": "明日",
     "todayAt": "今日 {{time}}",
     "tomorrowAt": "明日 {{time}}",
@@ -807,11 +811,6 @@
     "keepEditing": "編集を続ける"
   },
   "newAgent": {
-    "identityQuestion": "エージェントはだれですか？",
-    "identityLead": "名前、チャットでの呼び方、顔です。",
-    "handleMention": "@{{handle}}とメンションすると呼べます。",
-    "handleFromName": "チャットでは@{{handle}}です。名前から作られます。変更もできます。",
-    "handleFromNameEmpty": "チャットでの@は名前から作られます。",
     "planHint": "または、あなたのAIプランを接続してください。{{name}}はそのプランで考えるので、キーを消費しません。",
     "partly": "エージェントは作成されましたが、役割に含まれる一部の設定が反映されませんでした。プロフィールで調整してください。",
     "import": {
@@ -955,8 +954,9 @@
     "title": "検索",
     "short": "検索",
     "recent": "最近",
-    "placeholder": "チャット、エージェント、メッセージを検索",
+    "placeholder": "メンバー、エージェント、メッセージを検索",
     "actions": "アクション",
+    "people": "メンバー",
     "agents": "エージェント",
     "conversations": "チャット",
     "messages": "メッセージ",
@@ -1008,6 +1008,7 @@
       "notifications": "通知, プッシュ, バッジ",
       "approvals": "承認, 委任",
       "start": "開く, ホーム, 最初の画面",
+      "homeLayout": "ホーム, セクション, 非表示, 隠す, 順序, ウィジェット, お気に入り",
       "activity": "ツール, エージェントがしたこと",
       "chatLook": "吹き出し, メッセージ, 会話",
       "wallpaper": "背景, 壁紙, 写真",
@@ -1034,6 +1035,21 @@
       "import": "エクスポート, インポート, 移行",
       "audit": "ログ, 履歴"
     }
+  },
+  "homeLayout": {
+    "title": "チャットをカスタマイズ",
+    "top": "上部",
+    "field": "{{name}}の入力欄",
+    "fieldHint": "タイトルのすぐ下で{{name}}と話せます",
+    "parts": "表示する項目",
+    "widgetsHint": "エージェントのウィジェット",
+    "always": "常に表示",
+    "hint": "ハンドルを長押ししてドラッグすると順序を変えられます。チャットの一覧は常に表示されます。この端末にだけ適用されます。",
+    "reset": "デフォルトに戻す",
+    "move": "{{name}}を移動",
+    "hide": "チャットで非表示",
+    "hidden": "{{name}}をチャットから外しました",
+    "options": "{{name}}のオプション"
   },
   "me": {
     "title": "あなた",
@@ -1119,14 +1135,21 @@
     "teamServerFoot": "どのワークスペースからも抜けません。チームのサーバーがリストに加わり、そこでのアカウントで使えます。",
     "workspacesHoldHint": "長押しでワークスペースを切り替え",
     "workspacesSheetFoot": "すべてにログインしたままです。それぞれの通知がここに届きます。",
-    "addWorkspaceTeamShort": "チームのサーバーに参加",
+    "addWorkspaceTeamShort": "サーバーにサインイン",
     "addWorkspaceTeamSubShort": "アドレスかコンピューターのQRコード",
     "addWorkspaceFoot": "どのワークスペースからも抜けません。",
-    "addAccount": "別のアカウントにログイン",
-    "addAccountSub": "{{host}} で、このアカウントのまま",
+    "addAccount": "別のアカウントを追加",
+    "addAccountSub": "{{host}} に別の人としてサインイン、今のアカウントはそのまま",
     "accountNoWorkspace": "ワークスペースはまだありません",
-    "teamServerLeadShort": "チームがブラウザで開いているアドレスです。",
-    "teamServerQuestion": "チームのアドレスは？",
+    "teamServerLeadShort": "ブラウザで開くものと同じです。",
+    "teamServerQuestion": "サーバーのアドレスは？",
+    "computerSignIn": {
+      "title": "コンピューターでサインイン",
+      "stepOpen": "コンピューターで {{server}} を開きます。",
+      "stepCode": "サインインページで {{ask}} を選び、このコードを入力します。",
+      "stepLink": "このリンクを自分に送って、コンピューターで開きます。",
+      "share": "リンクを共有"
+    },
     "account": {
       "title": "アカウント",
       "save": "OK",
@@ -1135,8 +1158,6 @@
       "fromCamera": "写真を撮る",
       "removePhoto": "写真を削除",
       "noCamera": "カメラへのアクセスがありません",
-      "photoSaved": "写真を保存しました",
-      "photoRemoved": "写真を削除しました",
       "photoFailed": "写真をアップロードできませんでした",
       "photoTooBig": "写真が大きすぎます。別の写真をお試しください。",
       "name": "名前",
@@ -1224,7 +1245,11 @@
       "unmute": "ミュート解除",
       "fullscreen": "全画面表示",
       "open": "開く",
-      "cantPlay": "この動画はこの端末では再生できません。"
+      "cantPlay": "この動画はこの端末では再生できません。",
+      "at": "{{length}}中{{time}}",
+      "playing": "再生中",
+      "paused": "一時停止中",
+      "ended": "再生終了"
     },
     "talk": {
       "hint": {
@@ -1257,7 +1282,7 @@
       "canceled": "キャンセル済み"
     },
     "columnEmpty": "今は何もありません。",
-    "commentHere": "コメント…",
+    "commentHere": "コメント",
     "state": {
       "running": "作業中",
       "waiting": "あなたの対応待ち",
@@ -1426,7 +1451,7 @@
     "create": "作成",
     "when": {
       "custom": "カスタム",
-      "write": "自由に書く…",
+      "write": "自由に書く",
       "day": "日",
       "monthDay": "{{day}}日",
       "lastDay": "末日"
@@ -1636,7 +1661,6 @@
       "forgotten": "忘れました"
     },
     "thinks": "使用しているAI",
-    "asksApproval": "あなたの承認を求めています",
     "uses": {
       "title": "使えるもの",
       "title_female": "使えるもの",
@@ -1916,7 +1940,6 @@
       "shareNote": "スマートフォンを共有しても、{{host}}は共有されません。",
       "showHow": "やり方を見る",
       "name": "名前",
-      "renamed": "名前を{{name}}に変更しました",
       "stop": "{{name}}を停止",
       "stopTitle": "{{device}}で{{name}}を停止しますか？",
       "stopText": "実行中の処理はすぐに停止します。あとでもう一度依頼できます。",
@@ -2342,7 +2365,35 @@
     },
     "machine": {
       "toolsHow": "オンのツールをタップするとオフになります。再びオンにするには、そのコンピューター上で、またはここで接続した人が行います。",
-      "toolsHowOwner": "ツールをタップしてオン・オフを切り替えます。"
+      "toolsHowOwner": "ツールをタップしてオン・オフを切り替えます。",
+      "agents": "エージェント",
+      "seeScreen": "画面を見る",
+      "specs": "CPU {{cpus}}個 · {{memoryGb}} GB · ディスク {{diskGb}} GB",
+      "folders": "フォルダ",
+      "toolsOn_other": "{{count}}個オン",
+      "toolsNone": "オンなし",
+      "proxyOn": "オン",
+      "proxyWorkspace": "ワークスペースのもの",
+      "proxyNone": "なし",
+      "proxyNow": "現在",
+      "proxyNoneLabel": "プロキシなし",
+      "proxyWorks": "動作しています",
+      "proxyFailed": "動作しませんでした",
+      "proxyTesting": "テスト中…",
+      "proxyRemove": "プロキシを削除",
+      "tasksRoom": "{{running}}件実行中 · あと{{more}}件可能",
+      "tasksFull": "{{running}}件実行中 · 現在満杯",
+      "helpTeam": "チームを手伝う",
+      "helpOffWorkspace": "ワークスペースでオフ",
+      "lendInternet": "インターネットを貸す",
+      "lendOnly": "このインターネットのみ使う",
+      "wifiNear": "同じWi-Fi上",
+      "pauseOutdated": "一時停止するにはアプリを更新",
+      "browserAny": "すべてのサイト",
+      "browserOnly": "{{sites}}のみ",
+      "browserHelping": "人が操作中",
+      "version": "バージョン",
+      "disk": "ディスク"
     },
     "import": {
       "preparing": "ファイルを準備中…",
@@ -2762,6 +2813,28 @@
       "titlePlaceholder": "ウィジェットの短い名前",
       "titleSaved": "タイトルを保存しました"
     },
+    "example": {
+      "stats1": "訪問者",
+      "stats2": "表示",
+      "stats3": "セッション",
+      "rank1": "直接",
+      "rank2": "検索",
+      "rank3": "ソーシャル",
+      "rank4": "メール",
+      "rank5": "広告",
+      "status1": "サイト",
+      "status2": "ログイン",
+      "status3": "支払い",
+      "statusSlow": "10分前から遅い",
+      "funnel1": "訪問",
+      "funnel2": "登録",
+      "funnel3": "試用",
+      "funnel4": "支払い済み",
+      "share1": "チーム",
+      "share2": "個人",
+      "share3": "企業",
+      "share4": "無料"
+    },
     "formatAuto": "{{name}}が最適なものを選びます",
     "newWidget": {
       "realData": "実データ",
@@ -3159,6 +3232,7 @@
     "keyFallbackHint": "最後のアカウントの後は、ワークスペースのAPIキー(従量課金)で続けます。ミッションはキーに切り替わりません。",
     "keyFallbackLocked": "変更できるのは管理者だけです。",
     "limits": "上限",
+    "usage": "エージェント別の利用",
     "permissions": "権限",
     "manage": "管理",
     "manageSub": "名前の変更、再ログイン、削除",
@@ -3174,8 +3248,8 @@
       "ownerOf": "{{name}}だけ",
       "admins": "あなたと管理者",
       "adminsOf": "{{name}}と管理者",
-      "roles": "役割…",
-      "people": "メンバー…",
+      "roles": "役割",
+      "people": "メンバー",
       "everyone": "全員",
       "agentOwner": "エージェントのオーナーだけ",
       "rolesCount_other": "{{count}}個の役割",

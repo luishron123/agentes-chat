@@ -54,6 +54,11 @@ html[data-desktop="linux"] {
 html[data-desktop="mac"]:not([data-fullscreen], :fullscreen) {
   --window-top: var(--titlebar-h);
 }
+/* The workspace's shell starts under the app's bar on every system, full screen included: a floating panel's top line
+   (threads.css `.thread-panel`) is measured from the window's top. */
+html[data-desktop] {
+  --shell-top: var(--titlebar-h);
+}
 :fullscreen {
   --window-top: 0px;
 }
@@ -79,8 +84,8 @@ html[data-desktop="mac"]:not([data-fullscreen], :fullscreen) {
   html[data-desktop] .titlebar {
     border-bottom: 0;
   }
-  html[data-desktop] .shell__work {
-    padding-top: 0;
+  html[data-desktop] {
+    --sheet-top: 0px;
   }
   /* The bar is the sidebar's room on top too: its workspace header starts on the sheet's top line, beside the page's
      head, not 16px under it. */
@@ -90,6 +95,26 @@ html[data-desktop="mac"]:not([data-fullscreen], :fullscreen) {
   /* A team's sidebar has no padding of its own: its tool column and its list carry it (ADR 0260). */
   html[data-desktop] .shell .sidebar :is(.sidebar__col, .sidebar__main) {
     padding-top: 0;
+  }
+  /* Nothing starts or stops under the window's buttons: the sidebar's sky goes on from the bar's over the sidebar's
+     whole width, the tool column included, and fades out past the workspace's name. The tool column has no hairline
+     (its tiles' plates and the room around them set it apart) and stays over the sky. A collapsed team sidebar is the
+     column alone, with no sky under the bar: the bar's own fades out instead. */
+  html[data-desktop] .shell .workspace-sky--side {
+    top: 0;
+    height: 64px;
+  }
+  html[data-desktop] .shell .workspace-sky--side > .ac-sky,
+  :root:has(.sidebar[data-layout="column"][data-rail="true"]) .workspace-sky--bar > .ac-sky {
+    -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
+    mask-image: linear-gradient(to bottom, #000, transparent);
+  }
+  html[data-desktop] .shell .sidebar[data-layout="column"] .workspace-sky--side {
+    left: calc(-12px - 64px);
+  }
+  html[data-desktop] .shell .sidebar[data-layout="column"] > .sidebar__col {
+    z-index: 2;
+    border-right: 0;
   }
 }
 /* The workspace's sky over the sidebar's width, its hairline included: one sky with the header below. */

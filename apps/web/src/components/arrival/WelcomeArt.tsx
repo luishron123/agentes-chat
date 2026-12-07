@@ -323,7 +323,7 @@ function ArtRoutines({ s }: { s: Scene }) {
           <b>{tx(`arrival.welcome.routines.routine${m}`)}</b>
           <span>{tx(`arrival.welcome.routines.routineText${m}`)}</span>
         </span>
-        <Icon name="routines" size={16} />
+        <Icon name="routines" size={16} tone="muted" />
       </div>
       <div className="wiz-card wiz-card--ask">
         <Face who={s.star} size="sm" />

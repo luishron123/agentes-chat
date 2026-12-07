@@ -23,5 +23,9 @@ docs/design/telas/
 *.keystore
 *.jks
 
+# Catalog pictures and reports (bun run check:catalog, catalog:capture)
+catalog-out/
+tools/catalog/emails/
+
 # Translation work files (bun run i18n:missing)
 i18n-work/

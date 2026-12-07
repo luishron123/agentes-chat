@@ -8,7 +8,13 @@ import { Button, ComputerPortrait, Input, PixelSpinner } from "@agenteschat/ui";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHost } from "../../app";
-import { INSTALL_COMMAND, type LinkView, type OwnAddresses, PROBLEM_TEXT } from "../../control/first-run";
+import {
+  INSTALL_COMMAND,
+  type LinkView,
+  noneFoundText,
+  type OwnAddresses,
+  PROBLEM_TEXT,
+} from "../../control/first-run";
 import { tailscaleFrom } from "../../control/local-server";
 import { serverKind, serverName } from "../../control/server";
 import { useTailnet } from "../../hooks";
@@ -53,6 +59,7 @@ export function Connect({
     if (address.trim()) void use.submit(address);
   };
   const hereCount = found.filter((o) => o.where === "here").length;
+  const noneFound = noneFoundText(looking, found.length, address, tailnet?.state === "on");
   const own = ways.own;
   // The typed address is being checked (not one of the servers found, whose own button shows it).
   const typedChecking = use.checking !== null && !found.some((f) => f.server === use.checking);
@@ -160,9 +167,9 @@ export function Connect({
           <span className="dk-shimmer">{t("desktop.connect.looking")}</span>
         </p>
       ) : (
-        found.length === 0 && (
+        noneFound && (
           <p className="dk-first__hint dk-first__lookagain">
-            {t("desktop.connect.noneFound")}{" "}
+            {t(noneFound)}{" "}
             <button type="button" className="ac-link dk-link" onClick={again}>
               {t("desktop.connect.lookAgain")}
             </button>

@@ -81,6 +81,16 @@ const QUOTE_CHARS = 200;
 const REVEAL_MS = 2400;
 
 const keep = (e: { preventDefault(): void }) => e.preventDefault();
+/** Room kept between the bubble over a selection and the page's right edge. */
+const BUBBLE_GAP = 8;
+
+/**
+ * Where the bubble over a selection starts: at the selection's first word, moved left when it would pass the
+ * page's right edge (a selection near the end of a line), never past its left one.
+ */
+export function bubbleLeft(x: number, width: number, room: number, gap = BUBBLE_GAP): number {
+  return Math.max(0, Math.min(x, room - width - gap));
+}
 const noop = () => {};
 
 /** The app's own text font: what a document draws its headings and text with until it has fonts of its own. */
@@ -191,7 +201,7 @@ interface AgentCaret {
 }
 
 export function DocumentEditor(props: LiveEditorProps) {
-  const { room, orgId, artifact, readOnly, following, onStopFollowing, onAsk, reveal } = props;
+  const { room, orgId, artifact, readOnly, following, onStopFollowing, onAsk, onQuote, reveal } = props;
   const { t, i18n } = useTranslation();
   const api = useApi();
   const toast = useToast();
@@ -210,10 +220,15 @@ export function DocumentEditor(props: LiveEditorProps) {
   const [driveOpen, setDriveOpen] = useState(false);
   const [uploading, setUploading] = useState(0);
   const [bubble, setBubble] = useState<{ x: number; y: number } | null>(null);
+  const ask = useRef<HTMLDivElement>(null);
+  /** The bubble's left once measured against the page: its buttons always fit. */
+  const [bubbleX, setBubbleX] = useState<number | null>(null);
   const [agents, setAgents] = useState<AgentCaret[]>([]);
   const agentHosts = useRef(new Map<number, HTMLElement>());
   const fileId = artifact.id;
   const canAsk = Boolean(onAsk && fileAgent);
+  // The bubble over a selection: "Citar" (into the conversation's composer), and "Ask Atlas" where the file has one.
+  const canBubble = canAsk || Boolean(onQuote);
 
   /** The element an agent's caret is drawn in (kept per agent, so redraws reuse it). */
   const agentCaret = useCallback((clientId: number) => {
@@ -234,7 +249,7 @@ export function DocumentEditor(props: LiveEditorProps) {
     looks,
     readOnly,
     onSelection: props.onSelection,
-    canAsk,
+    canBubble,
     selectionKey: "",
     openLink: () => setLinkOpen(true),
     assetUrl: null as ((assetId: string) => string) | null,
@@ -247,7 +262,7 @@ export function DocumentEditor(props: LiveEditorProps) {
     latest.current.looks = looks;
     latest.current.readOnly = readOnly;
     latest.current.onSelection = props.onSelection;
-    latest.current.canAsk = canAsk;
+    latest.current.canBubble = canBubble;
   });
 
   /** After every change: the toolbar's state, the selection for the conversation, "Ask Atlas" over it. */
@@ -278,7 +293,7 @@ export function DocumentEditor(props: LiveEditorProps) {
       latest.current.onSelection(selection);
     }
     let at: { x: number; y: number } | null = null;
-    if (latest.current.canAsk && next.ranged && view.hasFocus() && page.current) {
+    if (latest.current.canBubble && next.ranged && view.hasFocus() && page.current) {
       try {
         const box = page.current.getBoundingClientRect();
         const start = view.coordsAtPos(state.selection.from);
@@ -290,6 +305,24 @@ export function DocumentEditor(props: LiveEditorProps) {
     }
     setBubble((was) => (was && at && was.x === at.x && was.y === at.y ? was : at));
   }, []);
+
+  /** "Citar": the selected words, whole (paragraphs kept), into the conversation's composer. */
+  const quoteSelection = () => {
+    const state = viewRef.current?.state;
+    if (!state || state.selection.empty) return;
+    const text = state.doc.textBetween(state.selection.from, state.selection.to, "\n\n", " ").trim();
+    if (text) onQuote?.(text);
+  };
+
+  // The bubble measured before it is painted: near a line's right edge it moves left so "Citar" is never cut.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again when its words change width: the agent's name, the language
+  useLayoutEffect(() => {
+    if (!bubble || !canBubble || !ask.current || !page.current) {
+      setBubbleX(null);
+      return;
+    }
+    setBubbleX(bubbleLeft(bubble.x, ask.current.offsetWidth, page.current.clientWidth));
+  }, [bubble, canBubble, fileAgent, t]);
 
   const assetUrl = useCallback((asset: string) => api.live.assetUrl(orgId, fileId, asset), [api, orgId, fileId]);
 
@@ -677,18 +710,29 @@ export function DocumentEditor(props: LiveEditorProps) {
             >
               <div ref={host} className="lf-doc__host" />
             </div>
-            {bubble && fileAgent && onAsk && (
-              <div className="lf-doc__ask ac-glass" style={{ left: bubble.x, top: bubble.y } as CSSProperties}>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="lf-doc__ask-btn"
-                  onMouseDown={keep}
-                  onClick={() => onAsk()}
-                >
-                  <AgentAvatar agentId={fileAgent.id} name={fileAgent.name} size="xs" />
-                  <span className="ac-btn__label">{t("live.conversation.ask", agentGrammar(fileAgent.name))}</span>
-                </Button>
+            {bubble && canBubble && (
+              <div
+                ref={ask}
+                className="lf-doc__ask ac-glass"
+                style={{ left: bubbleX ?? bubble.x, top: bubble.y } as CSSProperties}
+              >
+                {onQuote && (
+                  <Button size="sm" variant="ghost" icon="quote" onMouseDown={keep} onClick={quoteSelection}>
+                    {t("contextMenu.quote")}
+                  </Button>
+                )}
+                {fileAgent && onAsk && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="lf-doc__ask-btn"
+                    onMouseDown={keep}
+                    onClick={() => onAsk()}
+                  >
+                    <AgentAvatar agentId={fileAgent.id} name={fileAgent.name} size="xs" />
+                    <span className="ac-btn__label">{t("live.conversation.ask", agentGrammar(fileAgent.name))}</span>
+                  </Button>
+                )}
               </div>
             )}
           </article>

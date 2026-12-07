@@ -27,6 +27,9 @@ export const CELL = 2;
 export const reduced = () =>
   typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches === true;
 
+/** The pixel art's clock in seconds: 0 with reduced motion, so a still art shows its first frame on every load. */
+export const artTime = (still = reduced()) => (still ? 0 : performance.now() / 1000);
+
 /** A color token as "#rrggbb" (the mixer reads six digits: "#fff" would come out blue). */
 export function token(el: Element, name: string, fallback: string) {
   const v = getComputedStyle(el).getPropertyValue(name).trim();
@@ -117,9 +120,10 @@ export function useCanvas(
     const canvas = ref.current;
     const ctx = canvas?.getContext?.("2d");
     if (!canvas || !ctx) return;
-    const paint = () => fn.current(ctx, canvas, performance.now() / 1000);
+    const still = reduced();
+    const paint = () => fn.current(ctx, canvas, artTime(still));
     paint();
-    if (!moving || reduced()) return;
+    if (!moving || still) return;
     const timer = setInterval(() => {
       if (!document.hidden && canvas.isConnected) paint();
     }, 80);
@@ -129,7 +133,7 @@ export function useCanvas(
     const canvas = ref.current;
     const ctx = canvas?.getContext?.("2d");
     if (!canvas || !ctx || typeof MutationObserver === "undefined") return;
-    const theme = new MutationObserver(() => fn.current(ctx, canvas, performance.now() / 1000));
+    const theme = new MutationObserver(() => fn.current(ctx, canvas, artTime()));
     theme.observe(document.documentElement, { attributes: true, attributeFilter: PAINT_ATTRS });
     return () => theme.disconnect();
   }, []);
@@ -577,48 +581,6 @@ export function CriteriaPixels({
       style={{ width: width * CELL, height: H * CELL }}
     />
   );
-}
-
-/**
- * An agent at work: a thin dithered sweep along the bottom of whatever holds
- * it (give the holder `position: relative`), in the agent's light tones.
- * `waiting` holds still and dim (it waits on a person).
- */
-export function WorkSweep({
-  color = "sky",
-  waiting = false,
-  className,
-}: {
-  color?: AgentColor;
-  waiting?: boolean;
-  className?: string;
-}) {
-  const ref = useCanvas((ctx, canvas, t) => {
-    const w = Math.max(8, Math.round(canvas.clientWidth / CELL) || 120);
-    if (canvas.width !== w) canvas.width = w;
-    if (canvas.height !== 2) canvas.height = 2;
-    const surface = token(canvas, "--raised", "#ffffff");
-    const [top, bottom] = gradientOf(color);
-    const pal = [
-      surface,
-      mixHex(surface, top, 0.2),
-      mixHex(surface, top, 0.45),
-      mixHex(surface, bottom, 0.55),
-      mixHex(top, bottom, 0.5),
-    ];
-    const last = pal.length - 1;
-    const c = ((t * 0.45) % 1.6) - 0.3;
-    for (let y = 0; y < 2; y++)
-      for (let x = 0; x < w; x++) {
-        const u = x / w;
-        const f = waiting ? 0.2 + 0.08 * Math.sin(u * 30) : 0.1 + 0.85 * Math.exp(-((u - c) * (u - c)) / 0.02);
-        const s = Math.max(0, Math.min(1, f)) * last;
-        const b = Math.floor(s);
-        ctx.fillStyle = pal[Math.min(last, s - b > (BAYER[((y & 3) << 2) | (x & 3)] ?? 0.5) ? b + 1 : b)] ?? surface;
-        ctx.fillRect(x, y, 1, 1);
-      }
-  }, !waiting);
-  return <canvas ref={ref} className={cx("ac-work-sweep", className)} />;
 }
 
 /** A plan cell's side in canvas pixels (square), and the gap between cells. */

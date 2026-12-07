@@ -296,6 +296,11 @@ export interface PushDelivery {
   removed: number;
   /** Devices that didn't take it, for another reason. */
   failed: number;
+  /**
+   * Phones their sender sent nothing to (`skipped`: no sender for the platform here, or the push relay answering it
+   * sends none): kept and no failure, but nothing reached them. Absent when none.
+   */
+  skipped?: number;
   /** Held because the person has the app open: a later `push.send` decides. */
   held?: boolean;
 }
@@ -503,6 +508,7 @@ export async function deliverPush(
   };
 
   let sent = 0;
+  let skipped = 0;
   const gone: string[] = [];
   const failures: { retryable: boolean; error: string; status?: number | null }[] = [];
   let phoneRequestFailed = false;
@@ -528,6 +534,7 @@ export async function deliverPush(
       // Phones answer one by one (FCM, APNs): one that may take it later (429, 5xx) lets the outbox try again. A
       // platform this server sends nothing to (`skipped`) is no failure: it would keep the others from a retry.
       for (const r of results) {
+        if (r.skipped) skipped++;
         if (r.ok || r.unregistered || r.skipped) continue;
         failures.push({ retryable: r.retryable === true, error: r.error ?? "not sent" });
       }
@@ -579,7 +586,7 @@ export async function deliverPush(
       throw new PushError(`push not delivered: ${failures.map((f) => f.error).join("; ")}`, retryable, status);
     }
   }
-  return { sent, removed: gone.length, failed: failures.length };
+  return { sent, removed: gone.length, failed: failures.length, ...(skipped > 0 ? { skipped } : {}) };
 }
 
 /** Ids `POST /push/stale` takes at once. */

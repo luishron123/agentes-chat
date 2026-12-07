@@ -1356,11 +1356,24 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
     },
     // A notification for a person's phones and browsers (ADR 0035, 0071): skipped if read, done or snoozed meanwhile.
     "push.send": async (job) => {
-      await deliverPush(
+      const notificationId = String(job.payload.notificationId);
+      const delivery = await deliverPush(
         { db: deps.db, push: deps.push, webPush: deps.webPush, presence: deps.presence, server: deps.pushServer },
-        String(job.payload.notificationId),
+        notificationId,
         { held: job.payload.held === true },
       );
+      // A push some device didn't get finishes the job all the same: the server's log says so, per job, or a phone
+      // the relay skips (or a sender that keeps failing one device) goes unseen.
+      if (delivery.skipped || delivery.failed) {
+        deps.log?.warn("push: not every device got it", {
+          notificationId,
+          attempt: job.attempts,
+          sent: delivery.sent,
+          skipped: delivery.skipped ?? 0,
+          failed: delivery.failed,
+          removed: delivery.removed,
+        });
+      }
     },
     // The Live Activity of a person's agents at work, on their iPhones (ADR 0210): sent when what it shows changed.
     [LIVE_ACTIVITY_JOB]: async (job) => {

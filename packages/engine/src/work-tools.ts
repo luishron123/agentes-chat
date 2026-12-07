@@ -126,12 +126,13 @@ export function createWorkToolSource(deps: { pubsub?: PubSub }): ToolSource {
   };
   const update: ToolDefinition = {
     name: POST_UPDATE_TOOL,
-    description: `Only in background work (after ${WORK_IN_BACKGROUND_TOOL}): post one short progress line where people follow it (what's done, what's next), at most every 5 minutes. \`next_update_minutes\` (5–20, default 10) is your next promise: keep it. \`plan\` replaces your plan's steps. \`important\` for a blocker, an early result or a changed plan (still at most one a minute). Plain text, no markdown, no mentions.`,
+    description: `Only in background work (after ${WORK_IN_BACKGROUND_TOOL}): post one short progress line where people follow it (what's done, what's next), at most every 5 minutes. \`next_update_minutes\` (5–20, default 10) is your next promise: keep it. \`plan\` replaces your plan's steps. \`important\` for a blocker, an early result or a changed plan (still at most one a minute). Plain text, no markdown, no mentions: one line of at most ${WORK_LIMITS.updateMax} characters, plus its links, each kept whole.`,
     scope: "",
     inputSchema: {
       type: "object",
       properties: {
-        // Cut to `WORK_LIMITS.updateMax` by `postWorkUpdate`, never refused.
+        // Cut to `WORK_LIMITS.updateMax` (links on top, kept whole) by `postWorkUpdate`, never refused: the result
+        // says how much didn't go.
         text: { type: "string", minLength: 1 },
         // Clamped to 5–20 by `postWorkUpdate`, never refused: an agent's "30" means "later", not a wrong call.
         next_update_minutes: { type: "number" },
@@ -153,7 +154,13 @@ export function createWorkToolSource(deps: { pubsub?: PubSub }): ToolSource {
       });
       if (!out.ok) return out.quiet ? { content: out.reason } : refused(out.reason);
       const due = out.work.nextUpdateAt?.toISOString().slice(11, 16);
-      return { content: `Posted.${due ? ` Your next update is due at ${due} UTC.` : ""} Keep working.` };
+      // Cut in silence, an agent believed the sign-in link at the end of its line went out, and asked on a card for
+      // the address that link leads to, with nothing for the person to open.
+      const cut =
+        out.left > 0
+          ? ` It was cut: an update holds ${WORK_LIMITS.updateMax} characters plus its links, so the last ${out.left} characters of your line did not go. What the person must read or do from them goes in a short update of its own or in your reply.`
+          : "";
+      return { content: `Posted.${cut}${due ? ` Your next update is due at ${due} UTC.` : ""} Keep working.` };
     },
   };
   const steer: ToolDefinition = {

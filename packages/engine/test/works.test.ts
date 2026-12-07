@@ -21,6 +21,7 @@ import {
   createPassToolSource,
   createSetupToolSource,
   createToolGateway,
+  cutUpdateLine,
   drainOutbox,
   endWork,
   enqueue,
@@ -778,6 +779,45 @@ test("updates are plain lines: a @handle in one calls nobody in", async () => {
   const out = await postWorkUpdate(deps(), run.id, { text: "@dev pode revisar o PR? Falta o @ops." });
   expect(out.ok && out.message.body).toBe("dev pode revisar o PR? Falta o ops.");
   expect(await runs()).toHaveLength(1);
+});
+
+test("a long update keeps its link whole and tells the agent what didn't go", async () => {
+  const link = `https://accounts.example.com/oauth/authorize?client_id=cli&redirect_uri=http%3A%2F%2F127.0.0.1%3A3456&state=${"x".repeat(300)}`;
+  const long = `${"Instalei a CLI e iniciei o login; ".repeat(20)}abra o link e aprove: ${link}`;
+  f = await setup({
+    workTools: true,
+    reply: (_req, call) =>
+      call === 1
+        ? {
+            chunks: [],
+            toolUses: [{ name: WORK_IN_BACKGROUND_TOOL, input: { title: "Login da CLI", say: "Vou fazer o login." } }],
+          }
+        : call === 2
+          ? { chunks: [], toolUses: [{ name: POST_UPDATE_TOOL, input: { text: long } }] }
+          : { chunks: ["Feito."] },
+  });
+  await ask("@dev faz o login da CLI");
+  await drainOutbox(f.db, f.handlers);
+  const update = (await messages()).find((m) => m.meta.workUpdate);
+  // Its words are cut to the limit, never the link: a half link opens nothing.
+  expect(update?.body).toEndWith(`… ${link}`);
+  expect((update?.body.length ?? 0) - link.length).toBeLessThanOrEqual(WORK_LIMITS.updateMax + 1);
+  // The agent hears of the cut instead of believing it all went.
+  const told = lastText(f.provider.calls[2]?.request as ModelRequest);
+  expect(told).toContain("It was cut");
+  expect(told).toContain(`the last ${long.length - (update?.body.length ?? 0) + 1} characters`);
+});
+
+test("cutUpdateLine: words to the limit, links whole on top, a link past their room left out whole", () => {
+  expect(cutUpdateLine("curto", 10, 20)).toEqual({ text: "curto", left: 0 });
+  const cut = cutUpdateLine("um dois tres quatro cinco https://a.example/x seis", 12, 30);
+  expect(cut.text).toBe("um dois tre… https://a.example/x");
+  expect(cut.text).not.toContain("seis");
+  expect(cut.left).toBeGreaterThan(0);
+  // Never half a link: it goes whole or not at all.
+  const big = cutUpdateLine(`oi https://a.example/${"y".repeat(50)} fim`, 2, 20);
+  expect(big.text).not.toContain("https://");
+  expect(big.left).toBeGreaterThan(50);
 });
 
 test("card_issue: only a card the asker reads, here or workspace-wide; elsewhere a new card is made", async () => {

@@ -2,8 +2,10 @@ import { afterEach, expect, test } from "bun:test";
 import { eq, schema } from "@agenteschat/db";
 import {
   addChannelMember,
+  addFileVersion,
   ConflictError,
   createArtifact,
+  createFileArtifact,
   deleteArtifact,
   drainOutbox,
   ForbiddenError,
@@ -113,4 +115,89 @@ test("after 30 days the purge job removes every version's contents; restore is n
   // The tombstone keeps the title for old messages.
   const [row] = await f.db.select().from(schema.artifacts).where(eq(schema.artifacts.id, file.id));
   expect(row?.title).toBe("Relatório");
+});
+
+/** A text file of the owner's in the Drive, and the keys of every blob stored so far. */
+async function ownerFile() {
+  f = await setup({ reply: () => ({ chunks: ["ok"] }) });
+  const owner = { type: "person" as const, userId: f.owner.id };
+  const file = await createFileArtifact(f.artifactDeps, owner, f.org.id, {
+    title: "Notas",
+    name: "notas.txt",
+    bytes: new TextEncoder().encode("v1"),
+    contentType: "text/plain",
+  });
+  return { owner, file };
+}
+
+/** The next transaction on the database fails, as a refused insert or update would. */
+function failNextTransaction() {
+  const db = f.db as unknown as { transaction: (...args: unknown[]) => Promise<unknown> };
+  const real = db.transaction;
+  db.transaction = () => {
+    db.transaction = real;
+    return Promise.reject(new Error("refused by the database"));
+  };
+}
+
+test("bytes stored for a file or a version whose rows fail to save are deleted again", async () => {
+  const { owner, file } = await ownerFile();
+  const before = [...f.platformBlobs.objects.keys()];
+
+  failNextTransaction();
+  await expect(
+    createFileArtifact(f.artifactDeps, owner, f.org.id, {
+      title: "Outra",
+      name: "outra.txt",
+      bytes: new TextEncoder().encode("nunca salva"),
+      contentType: "text/plain",
+    }),
+  ).rejects.toThrow("refused by the database");
+  expect([...f.platformBlobs.objects.keys()]).toEqual(before);
+
+  failNextTransaction();
+  await expect(
+    addFileVersion(f.artifactDeps, owner, f.org.id, file.id, {
+      name: "notas.txt",
+      bytes: new TextEncoder().encode("v2 nunca salva"),
+      contentType: "text/plain",
+    }),
+  ).rejects.toThrow("refused by the database");
+  expect([...f.platformBlobs.objects.keys()]).toEqual(before);
+  const versions = await f.db
+    .select()
+    .from(schema.artifactVersions)
+    .where(eq(schema.artifactVersions.artifactId, file.id));
+  expect(versions.map((v) => v.version)).toEqual([1]);
+});
+
+test("a blob the storage refuses to delete keeps its version row, and the next purge removes it", async () => {
+  const { owner, file } = await ownerFile();
+  await deleteArtifact(f.artifactDeps, owner.userId, f.org.id, file.id);
+  await f.db
+    .update(schema.artifacts)
+    .set({ deletedAt: new Date(Date.now() - 31 * 86_400_000) })
+    .where(eq(schema.artifacts.id, file.id));
+  const [version] = await f.db
+    .select()
+    .from(schema.artifactVersions)
+    .where(eq(schema.artifactVersions.artifactId, file.id));
+  const key = version?.blobKey ?? "";
+  expect(f.platformBlobs.objects.has(key)).toBe(true);
+
+  const realDelete = f.platformBlobs.delete;
+  f.platformBlobs.delete = () => Promise.reject(new Error("storage unavailable"));
+  expect(await purgeDeletedArtifacts(f.artifactDeps)).toBe(0);
+  f.platformBlobs.delete = realDelete;
+  // Its key is still known: the row stays, and so do the bytes.
+  expect(f.platformBlobs.objects.has(key)).toBe(true);
+  expect(
+    (await f.db.select().from(schema.artifactVersions).where(eq(schema.artifactVersions.artifactId, file.id))).length,
+  ).toBe(1);
+
+  expect(await purgeDeletedArtifacts(f.artifactDeps)).toBe(1);
+  expect(f.platformBlobs.objects.has(key)).toBe(false);
+  expect(
+    await f.db.select().from(schema.artifactVersions).where(eq(schema.artifactVersions.artifactId, file.id)),
+  ).toEqual([]);
 });

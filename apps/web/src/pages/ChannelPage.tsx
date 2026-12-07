@@ -3678,7 +3678,12 @@ function ChannelView({
               )}
               {filePlace && (
                 <Suspense fallback={null}>
-                  <FilePanel key={filePlace.fileId} place={filePlace} onClose={closeFilePanel} />
+                  <FilePanel
+                    key={filePlace.fileId}
+                    place={filePlace}
+                    onClose={closeFilePanel}
+                    {...(actions.quote ? { onQuote: actions.quote } : {})}
+                  />
                 </Suspense>
               )}
             </ThreadsAndFiles>

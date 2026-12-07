@@ -121,8 +121,13 @@ const clampNext = (n: unknown) =>
     ),
   );
 
-/** A web address as written in a line: up to the next space. */
-const WEB_ADDRESS = /https?:\/\/\S+/gi;
+/**
+ * A bare web address where a message makes it a link, as `INLINE` in `@agenteschat/ui/markdown` draws it: up to a
+ * space, an angle bracket or a parenthesis, and without the punctuation that ends its sentence. Counted any other way, the
+ * engine keeps or drops a link the person's screen doesn't open the same way.
+ */
+const BARE_ADDRESS = "https?:\\/\\/[^\\s<>()]*[^\\s<>().,;:!?'\"]";
+const WEB_ADDRESS = new RegExp(BARE_ADDRESS, "g");
 const noHandles = (s: string) => s.replace(/(^|[^\w@.])@(?=[a-zA-Z0-9])/g, "$1");
 
 /**
@@ -143,8 +148,10 @@ const plainLine = (s: unknown) => {
 };
 const plainText = (s: unknown, max: number) => cutText(plainLine(s), max);
 
-/** A Markdown link (`[words](address)`, one level of parentheses in the address) or a bare web address. */
-const UPDATE_LINK = /\[([^\]]*)\]\((https?:\/\/[^\s()]*(?:\([^\s()]*\)[^\s()]*)*)\)|https?:\/\/\S+/gi;
+/**
+ * A Markdown link (`[words](address)`, its address up to the first ")" as the app draws it) or a bare web address.
+ */
+const UPDATE_LINK = new RegExp(`\\[([^\\]]+)\\]\\((https?:\\/\\/[^)\\s]+)\\)|${BARE_ADDRESS}`, "g");
 type LinePart = { text: string } | { url: string; label?: string };
 const solid = (s: string) => s.replace(/\s/g, "").length;
 
@@ -917,6 +924,13 @@ export async function postWorkUpdate(
   now = new Date(),
 ): Promise<UpdateOutcome> {
   const { text, left, linksLeft } = cutUpdateLine(plainLine(input.text), WORK_LIMITS.updateMax, WORK_LIMITS.linksMax);
+  if (!text && linksLeft.length) {
+    const many = linksLeft.length > 1;
+    return {
+      ok: false,
+      reason: `Not posted: nothing fit. ${many ? "Its links have" : "Its link has"} ${linksLeft.join(", ")} characters, past the ${WORK_LIMITS.linksMax} links hold in an update, and ${many ? "were" : "was"} left out whole. Give ${many ? "them" : "it"} in your reply instead.`,
+    };
+  }
   if (!text) return { ok: false, reason: "Write the update: one plain line." };
   const out = await deps.db.transaction(async (tx) => {
     const work = await workOfRun(tx, runId);

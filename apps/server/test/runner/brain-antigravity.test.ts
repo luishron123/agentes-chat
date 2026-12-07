@@ -42,6 +42,7 @@ import {
   handleAntigravityBrainTurn,
   isOurAgyTool,
   parseAgyError,
+  withStderrLine,
 } from "../../runner/brain-antigravity";
 import type { CodexBrainEvent } from "../../runner/brain-codex";
 import { detectExecutors, inHomeDirs, parseAgyModels } from "../../runner/executors";
@@ -73,6 +74,7 @@ const ACCOUNT = "0193eeee-0000-7000-8000-0000000000b1";
 const ORG = "0193dddd-0000-7000-8000-000000000001";
 const FIRST = "c3b60000-0000-4000-8000-000000000001";
 const NOW = Date.parse("2026-11-04T12:00:00Z");
+const LIMIT_LINE = 'AGY_ERROR: {"status":"RESOURCE_EXHAUSTED","code":429,"message":"Quota exceeded."}';
 
 test("command line: headless stream-json in the sandbox; work takes edits, plan doesn't, chat runs as Lodi's agent", () => {
   const work = antigravityTurnArgs({ prompt: "oi", model: "gemini-4-argon-high", chat: FIRST, effort: "max" });
@@ -252,6 +254,26 @@ test("a turn that went wrong: AGY_ERROR's quota is a plan limit with its reset, 
   expect(parseAgyError("plain failure")).toBeNull();
   // Nothing it knows to read: the line itself, never a made-up reason.
   expect(parseAgyError('AGY_ERROR: {"reason":"sandbox setup"}')?.message).toBe('{"reason":"sandbox setup"}');
+  // 1.5.x: its status as `short_error`, its longer words when it has them; a malformed request is a refusal.
+  expect(parseAgyError('AGY_ERROR: {"short_error":"INVALID_ARGUMENT"}')).toEqual({
+    message: "INVALID_ARGUMENT",
+    limit: false,
+    auth: false,
+    refused: true,
+  });
+  expect(
+    parseAgyError('AGY_ERROR: {"short_error":"INVALID_ARGUMENT","full_error":"Unsupported MIME type: image/gif"}')
+      ?.message,
+  ).toBe("Unsupported MIME type: image/gif");
+  expect(parseAgyError('AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED"}')).toMatchObject({ limit: true });
+  expect(parseAgyError(LIMIT_LINE)?.refused).toBeUndefined();
+  // A bare status gets the CLI's last other line on stderr; words of its own stay as they are.
+  const stderr = `model request failed: Unsupported MIME type: image/gif\nAGY_ERROR: {"short_error":"INVALID_ARGUMENT"}\n`;
+  expect(withStderrLine("INVALID_ARGUMENT", stderr)).toBe(
+    "INVALID_ARGUMENT: model request failed: Unsupported MIME type: image/gif",
+  );
+  expect(withStderrLine("INVALID_ARGUMENT", "error: INVALID_ARGUMENT\n")).toBe("INVALID_ARGUMENT");
+  expect(withStderrLine("Quota exceeded.", stderr)).toBe("Quota exceeded.");
 });
 
 test("the CLI's words: its models, its sign-in status, its sign-in link and when a quota resets", () => {
@@ -503,6 +525,54 @@ test.skipIf(!posix)(
     const again = await run(other.ctx, turn({ runId: RUN.replace(/1$/, "3"), prompt: "still there?" }));
     expect(again.at(-1)).toMatchObject({ type: "done" });
     expect(logOf(log).at(-1)?.args[1]).toBe("You are Dev, the team's developer.\n\nstill there?");
+  },
+  20_000,
+);
+
+test.skipIf(!posix)(
+  "a conversation Google refuses as malformed is forgotten: the next turn starts anew, a refused resume at once",
+  async () => {
+    const root = tempDir("brain-agy-");
+    dirs.push(root);
+    const { ctx, home, accountDir } = turnContext(root);
+    signIn(accountDir);
+    const log = path.join(root, "agy.log");
+    process.env.FAKE_AGY_LOG = log;
+    const chats = () => JSON.parse(readFileSync(antigravityChatsFile(home), "utf8"));
+    expect((await run(ctx, turn())).at(-1)).toMatchObject({ type: "done" });
+    expect(chats()).toEqual({ [`${ACCOUNT}:${SESSION}`]: FIRST });
+    // Refused after a tool ran: the turn ends there (nothing may run twice), with the CLI's words, and the
+    // conversation is forgotten.
+    const refused = await run(ctx, turn({ runId: RUN.replace(/1$/, "2"), prompt: "REFUSE AFTER_TOOL" }));
+    expect(refused.at(-1)).toEqual({
+      type: "error",
+      code: "antigravity_failed",
+      message: "INVALID_ARGUMENT: model request failed: Unsupported MIME type: image/gif",
+      retryable: true,
+    });
+    expect(logOf(log)).toHaveLength(2);
+    expect(chats()).toEqual({});
+    // The next turn starts a new conversation with the context.
+    expect((await run(ctx, turn({ runId: RUN.replace(/1$/, "3"), prompt: "and now?" }))).at(-1)).toMatchObject({
+      type: "done",
+    });
+    const third = logOf(log)[2];
+    expect(third?.args).not.toContain("--conversation");
+    expect(third?.args[1]).toBe("You are Dev, the team's developer.\n\nand now?");
+    const second = chats()[`${ACCOUNT}:${SESSION}`];
+    expect(second).not.toBe(FIRST);
+    // A conversation refused before anything ran (one refused on a runner that kept it) starts over in the same turn.
+    writeFileSync(
+      path.join(accountDir, ".gemini", "antigravity-cli", "fake-refused.json"),
+      JSON.stringify([FIRST, second]),
+    );
+    const over = await run(ctx, turn({ runId: RUN.replace(/1$/, "4"), prompt: "still there?" }));
+    expect(over.at(-1)).toMatchObject({ type: "done" });
+    const [resumed, fresh] = logOf(log).slice(3);
+    expect(resumed?.args.join(" ")).toContain(`--conversation ${second}`);
+    expect(fresh?.args).not.toContain("--conversation");
+    expect(fresh?.args[1]).toBe("You are Dev, the team's developer.\n\nstill there?");
+    expect(chats()[`${ACCOUNT}:${SESSION}`]).not.toBe(second);
   },
   20_000,
 );

@@ -2,6 +2,7 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { channelTopic } from "@agenteschat/adapters";
 import { and, eq, schema } from "@agenteschat/db";
 import { type ModelRequest, systemText } from "@agenteschat/providers";
+import { INLINE } from "@agenteschat/ui/markdown";
 import {
   type AgentProposalCard,
   type AgentRun,
@@ -786,7 +787,29 @@ test("updates are plain lines: a @handle in one calls nobody in", async () => {
     new Date(Date.now() + 120_000),
   );
   expect(linked.ok && linked.message.body).toBe("ops abra https://a.example/@demo/x");
+  // A link ends where the app's link ends: a handle glued after it is prose, and calls nobody in either.
+  const glued = await postWorkUpdate(
+    deps(),
+    run.id,
+    { text: "[guia](https://a.example/pass/@demo),@ops veja", important: true },
+    new Date(Date.now() + 240_000),
+  );
+  expect(glued.ok && glued.message.body).toBe("[guia](https://a.example/pass/@demo),ops veja");
   expect(await runs()).toHaveLength(1);
+});
+
+test("an update that is only a link too long to go says so instead of asking for a line", async () => {
+  f = await setup();
+  const run = await working("@dev faz o login da CLI");
+  await moved(run);
+  const link = `https://a.example/${"y".repeat(WORK_LIMITS.linksMax + 1 - "https://a.example/".length)}`;
+  const out = await postWorkUpdate(deps(), run.id, { text: link });
+  expect(out.ok).toBe(false);
+  const reason = out.ok ? "" : out.reason;
+  expect(reason).toContain(`Its link has ${WORK_LIMITS.linksMax + 1} characters`);
+  expect(reason).toContain("left out whole");
+  expect(reason).not.toContain("Write the update");
+  expect((await messages()).some((m) => m.meta.workUpdate)).toBe(false);
 });
 
 test("a long update keeps its link whole and tells the agent what didn't go", async () => {
@@ -847,6 +870,28 @@ test("cutUpdateLine: nothing glued to a link, nothing past the limits, and the c
   // A link past what is left is left out whole, and a later shorter one still goes.
   const skip = cutUpdateLine(`Abra ${long(1980)} ${other} https://a.example/x`, 500, 2000);
   expect(skip).toEqual({ text: `Abra ${long(1980)} https://a.example/x`, left: 0, linksLeft: [other.length] });
+});
+
+/** The addresses a message opens, as the app draws its line. */
+const hrefs = (text: string) =>
+  [...text.matchAll(new RegExp(INLINE.source, "g"))].flatMap((m) =>
+    m[4] ? [m[4].slice(m[4].indexOf("](") + 2, -1)] : m[5] ? [m[5]] : [],
+  );
+
+test("cutUpdateLine: a link is what the app opens, its sentence's punctuation and a stray ')' aside", () => {
+  const url = "https://one.example.com/pass";
+  const long = url + "z".repeat(2000 - url.length);
+  // The full stop that ends the sentence isn't the link's: an address of exactly the links' room goes whole.
+  const stop = cutUpdateLine(`Abra ${long}. ${"x".repeat(600)}`, 500, 2000);
+  expect(stop.linksLeft).toEqual([]);
+  expect(stop.text).toStartWith(`Abra ${long}. x`);
+  expect(hrefs(stop.text)).toEqual([long]);
+  // The app's Markdown link ends at the first ")": what the engine counts is what the person opens.
+  const paren = `[página](https://one.example.com/a(b)c) ${"x".repeat(600)}`;
+  const cut = cutUpdateLine(paren, 500, 2000);
+  expect(cut.text).toStartWith("[página](https://one.example.com/a(b)c) x");
+  expect(hrefs(cut.text)).toEqual(hrefs(paren));
+  expect(hrefs(paren)).toEqual(["https://one.example.com/a(b"]);
 });
 
 test("cutUpdateLine: a Markdown link's brackets count as words, never against its address", () => {

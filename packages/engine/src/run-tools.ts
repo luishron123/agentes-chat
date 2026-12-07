@@ -1240,7 +1240,8 @@ export async function suspendRunForTool(
   }
   if (gated.type === "secret") {
     return {
-      content: "Waiting for a person to provide the secret. Stop now and end your turn; you'll be resumed.",
+      content:
+        "Waiting for a person to provide the secret. A link they must open to get it goes in your text now, whole: a short line that only points at the card is not posted. Then stop and end your turn; you'll be resumed.",
       pause: { kind: "input", id: gated.requestId },
     };
   }

@@ -200,4 +200,11 @@ describe("what a run posts beside the request it stops on", () => {
     const analysis = "Comparei os três fornecedores e o segundo sai mais barato por causa do frete. ".repeat(5);
     expect(pauseLead(analysis)).toBe(analysis);
   });
+
+  test("a short line with a link is posted: it is what the person opens to answer the card", () => {
+    const link =
+      "Abra https://accounts.example.com/oauth/authorize?client_id=cli&state=x7, aprove e cole o endereço no cartão.";
+    expect(pauseLead(link)).toBe(link);
+    expect(pauseLead("Deixei o cartão para o endereço de retorno do login.")).toBe("");
+  });
 });

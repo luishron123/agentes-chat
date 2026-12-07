@@ -4310,6 +4310,38 @@ test("a short line before a bridged approval is never posted: the card says it",
   expect((await timeline(f)).some((m) => m.body.includes("Vou pedir"))).toBe(false);
 });
 
+test("a short line with a link, written after a bridged card, is posted: it is what the person opens", async () => {
+  const gh = fakeGithub();
+  f = await setup({ toolSources: [gh.source] });
+  await grantScopes(f.db, f.org.id, f.agent.id, ALL_GITHUB_SCOPES);
+  const machineId = await computerAgent(f);
+  const line = "Abra https://accounts.example.com/oauth/authorize?state=x7 e aprove; depois aprove o cartão.";
+  const { brain } = scriptedComputerBrain(async function* (_n, turn) {
+    const id = { orgId: turn.orgId, agentId: turn.agentId, runId: turn.runId, machineId };
+    await executeToolForRun(f.jobDeps, id, {
+      id: "call-1",
+      name: "github_merge_pr",
+      input: { repo: "acme/app", pr: 42, why: "CI passed on the PR and it was reviewed: merging ships the fix." },
+    });
+    yield { type: "text_delta", text: line };
+    yield { type: "done", text: line };
+  });
+  const handlers = createJobHandlers({
+    ...f.jobDeps,
+    brains: { claude_code: () => brain },
+    machines: { status: async (id) => statusOf(id) },
+  });
+  await post(f, "@dev faz o merge do PR 42");
+  await drainOutbox(f.db, handlers);
+
+  expect((await f.db.select().from(schema.agentRuns))[0]?.status).toBe("waiting_approval");
+  const main = await timeline(f);
+  const lead = main.findIndex((m) => m.body === line);
+  expect(lead).toBeGreaterThan(0);
+  // It reads right before the card it leads to.
+  expect(typeof main[lead + 1]?.meta.approvalId).toBe("string");
+});
+
 /** A computer brain that writes a long line, asks for the merge's approval and says the line again; `post` writes first. */
 async function bridgedMergeWithLine(meanwhile: "before" | "after") {
   const gh = fakeGithub();

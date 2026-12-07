@@ -65,7 +65,10 @@ import { turnZoneEnv } from "./turn-zone";
  *   Cursor's config folder (`accountEnv`), or its sealed `CURSOR_API_KEY`.
  */
 
-/** The longest prompt argument: Linux refuses a single argument past 128 KiB (`MAX_ARG_STRLEN`). */
+/**
+ * The longest prompt argument, in UTF-8 bytes: Linux refuses a single argument past 128 KiB (`MAX_ARG_STRLEN`), in
+ * bytes, so 40,000 Japanese characters (3 bytes each) already fill it.
+ */
 export const CURSOR_PROMPT_MAX = 120_000;
 /**
  * On Windows: a whole command line is at most 32,767 characters there (CreateProcess), the program's path and the
@@ -76,6 +79,8 @@ export const WINDOWS_PROMPT_MAX = 24_000;
 /** The longest prompt argument on `platform`. */
 export const promptMaxOn = (platform: NodeJS.Platform) =>
   platform === "win32" ? WINDOWS_PROMPT_MAX : CURSOR_PROMPT_MAX;
+/** Whether `promptMaxOn(platform)` counts UTF-8 bytes (Linux, macOS) or UTF-16 characters (Windows' command line). */
+export const promptBytesOn = (platform: NodeJS.Platform) => platform !== "win32";
 const KILL_GRACE_MS = 5000;
 
 /** `brain.turn` with `kind: "cursor"`. */
@@ -189,18 +194,72 @@ export function cursorMayApproveMcps(folder: string, cwd: string): boolean {
   return true;
 }
 
-/** The prompt argument: a new chat's leads with the engine's context, cut in its middle past `max`. */
-export function cursorPrompt(system: string, prompt: string, newChat: boolean, max = CURSOR_PROMPT_MAX): string {
+const isHighSurrogate = (code: number) => code >= 0xd800 && code <= 0xdbff;
+const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff;
+/** A UTF-8 byte that continues a character (`10xxxxxx`). */
+const isContinuation = (byte: number | undefined) => byte !== undefined && (byte & 0xc0) === 0x80;
+
+/** How a prompt is measured and cut: in UTF-8 bytes, or in UTF-16 characters; a cut never splits a character. */
+function promptUnit(bytes: boolean) {
+  if (!bytes) {
+    return {
+      size: (text: string) => text.length,
+      head: (text: string, n: number) => {
+        if (n >= text.length) return text;
+        const end = Math.max(0, n);
+        return text.slice(0, end > 0 && isHighSurrogate(text.charCodeAt(end - 1)) ? end - 1 : end);
+      },
+      tail: (text: string, n: number) => {
+        if (n >= text.length) return text;
+        const start = text.length - Math.max(0, n);
+        return text.slice(start < text.length && isLowSurrogate(text.charCodeAt(start)) ? start + 1 : start);
+      },
+    };
+  }
+  return {
+    size: (text: string) => Buffer.byteLength(text, "utf8"),
+    head: (text: string, n: number) => {
+      const buf = Buffer.from(text, "utf8");
+      if (n >= buf.length) return text;
+      let end = Math.max(0, n);
+      while (end > 0 && isContinuation(buf[end])) end--;
+      return buf.subarray(0, end).toString("utf8");
+    },
+    tail: (text: string, n: number) => {
+      const buf = Buffer.from(text, "utf8");
+      if (n >= buf.length) return text;
+      let start = buf.length - Math.max(0, n);
+      while (start < buf.length && isContinuation(buf[start])) start++;
+      return buf.subarray(start).toString("utf8");
+    },
+  };
+}
+
+/**
+ * The prompt argument: a new chat's leads with the engine's context, cut in its middle past `max`. `bytes` (the
+ * default, as Linux counts) measures in UTF-8 bytes; false, in UTF-16 characters (`promptBytesOn`).
+ */
+export function cursorPrompt(
+  system: string,
+  prompt: string,
+  newChat: boolean,
+  max = CURSOR_PROMPT_MAX,
+  bytes = true,
+): string {
+  const unit = promptUnit(bytes);
   const context = newChat ? system.trim() : "";
-  const room = max - prompt.length - 2;
+  const room = max - unit.size(prompt) - 2;
   // ponytail: a context past the argument limit loses its middle; a rules file per chat if real contexts get there.
-  const fitted =
-    context.length <= room
-      ? context
-      : room > 2000
-        ? `${context.slice(0, Math.floor(room / 2) - 1)}\n…\n${context.slice(context.length - Math.floor(room / 2) + 2)}`
-        : "";
-  return (fitted ? `${fitted}\n\n${prompt}` : prompt).slice(-max);
+  const cut = "\n…\n";
+  const contextSize = unit.size(context);
+  let fitted = "";
+  if (contextSize <= room) fitted = context;
+  else if (room > 2000) {
+    const keep = room - unit.size(cut);
+    const head = unit.head(context, Math.floor(keep / 2));
+    fitted = `${head}${cut}${unit.tail(context, keep - unit.size(head))}`;
+  }
+  return unit.tail(fitted ? `${fitted}\n\n${prompt}` : prompt, max);
 }
 
 /** The `agent` arguments for one turn. */
@@ -475,7 +534,7 @@ export async function runCursorTurn(input: CursorTurnInput, opts: CursorTurnOpti
   const chat = opts.chats.get(chatKey);
   const args = cursorTurnArgs({
     cwd: input.cwd,
-    prompt: cursorPrompt(input.system, input.prompt, !chat, promptMaxOn(platform)),
+    prompt: cursorPrompt(input.system, input.prompt, !chat, promptMaxOn(platform), promptBytesOn(platform)),
     ...(chat ? { chat } : {}),
     ...(input.model ? { model: input.model } : {}),
     profile: input.profile ?? "work",

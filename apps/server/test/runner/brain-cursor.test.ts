@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { MachineRequest } from "@agenteschat/adapters";
@@ -91,6 +91,53 @@ test("the prompt: a new chat leads with the context, a resumed one doesn't; a co
   expect(fitted.length).toBeLessThanOrEqual(CURSOR_PROMPT_MAX);
   expect(fitted.startsWith("HEAD")).toBe(true);
   expect(fitted).toContain("TAIL\n\nthe question");
+});
+
+// Linux counts MAX_ARG_STRLEN (128 KiB) in bytes: a 3-byte character (Japanese) or a 4-byte one (an emoji) fills it
+// well before the prompt reaches `CURSOR_PROMPT_MAX` characters.
+const ARG_LIMIT = 128 * 1024;
+const fitsAnArgument = (text: string) => Buffer.byteLength(text, "utf8") < ARG_LIMIT;
+/** No half of a character: no lone surrogate, nothing the round trip through UTF-8 would change. */
+const whole = (text: string) => Buffer.from(text, "utf8").toString("utf8") === text;
+
+test("the prompt fits Linux's argument limit in bytes, with multibyte text, and never splits a character", () => {
+  const ja = "日本語の文章です。";
+  const context = `HEAD${ja.repeat(10_000)}TAIL`; // 90,008 characters, 270,008 bytes
+  expect(context.length).toBeLessThan(CURSOR_PROMPT_MAX);
+  expect(fitsAnArgument(context)).toBe(false);
+  const fitted = cursorPrompt(context, "質問です", true);
+  expect(fitsAnArgument(fitted)).toBe(true);
+  expect(Buffer.byteLength(fitted, "utf8")).toBeLessThanOrEqual(CURSOR_PROMPT_MAX);
+  expect(fitted.startsWith("HEAD")).toBe(true);
+  expect(fitted).toContain("\n…\n");
+  expect(fitted.endsWith("TAIL\n\n質問です")).toBe(true);
+  expect(whole(fitted)).toBe(true);
+  if (process.platform === "linux") {
+    // The kernel itself: the uncut text is refused as one argument (E2BIG), the fitted one starts.
+    expect(spawnSync("true", ["-p", `${context}\n\n質問です`]).error?.message).toContain("E2BIG");
+    expect(spawnSync("true", ["-p", fitted]).status).toBe(0);
+  }
+
+  // A resumed chat's prompt alone past the limit keeps its end; 4-byte characters (surrogate pairs) stay whole.
+  const emoji = `${"🙂".repeat(40_000)}END`;
+  expect(emoji.length).toBeLessThan(CURSOR_PROMPT_MAX);
+  for (const cut of [cursorPrompt("", emoji, false), cursorPrompt("ctx", `é${emoji}`, true)]) {
+    expect(fitsAnArgument(cut)).toBe(true);
+    expect(cut.endsWith("END")).toBe(true);
+    expect(whole(cut)).toBe(true);
+  }
+
+  // Every byte offset of the cut, around 1-, 2-, 3- and 4-byte characters.
+  const mixed = "aé日🙂".repeat(5_000);
+  for (let max = 2_990; max < 3_010; max++) {
+    const out = cursorPrompt(mixed, "q", true, max);
+    expect(Buffer.byteLength(out, "utf8")).toBeLessThanOrEqual(max);
+    expect(whole(out)).toBe(true);
+    expect(out.endsWith("\n\nq")).toBe(true);
+  }
+
+  // Text that fits is left alone.
+  expect(cursorPrompt(ja, "質問", true)).toBe(`${ja}\n\n質問`);
 });
 
 test("secrets: a value split between deltas never leaves in pieces; one in a tool's input is redacted", () => {

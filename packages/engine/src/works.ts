@@ -55,7 +55,9 @@ export const WORK_LIMITS = {
   /** Live works per agent: they share its computer and browser. Past it the work waits in line. */
   perAgent: 3,
   sayMax: 280,
+  /** An update's words; its links come on top (`linksMax`), each kept whole (`cutUpdateLine`). */
   updateMax: 500,
+  linksMax: 2000,
   titleMax: 80,
   planMax: 12,
   /** Between two updates, unless one is `important` (then at most one a minute). */
@@ -120,14 +122,53 @@ const clampNext = (n: unknown) =>
   );
 
 /** One plain line: credentials masked, and no @handle, so an update never calls another agent or person in. */
-const plainText = (s: unknown, max: number) =>
-  cutText(
-    maskCredentials(String(s ?? ""))
-      .replace(/(^|[^\w@.])@(?=[a-zA-Z0-9])/g, "$1")
-      .replace(/\s+/g, " ")
-      .trim(),
-    max,
-  );
+const plainLine = (s: unknown) =>
+  maskCredentials(String(s ?? ""))
+    .replace(/(^|[^\w@.])@(?=[a-zA-Z0-9])/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+const plainText = (s: unknown, max: number) => cutText(plainLine(s), max);
+
+/**
+ * An update's line within `max` characters of words. A web address doesn't count against them and is never cut in
+ * the middle: a sign-in link the person must open is often longer than the whole line, and half of one opens nothing.
+ * Links take up to `linksMax` more; one past that is left out whole. `left`: how many characters of the line didn't
+ * go, so the agent hears of the cut instead of believing it all went.
+ */
+export function cutUpdateLine(line: string, max: number, linksMax: number): { text: string; left: number } {
+  if (line.length <= max) return { text: line, left: 0 };
+  const parts = line.split(/(https?:\/\/\S+)/i);
+  const out: string[] = [];
+  let words = 0;
+  let links = 0;
+  let cut = false;
+  let left = 0;
+  for (const [i, part] of parts.entries()) {
+    if (i % 2 === 1) {
+      if (links + part.length > linksMax) {
+        left += part.length;
+        continue;
+      }
+      links += part.length;
+      out.push(cut ? ` ${part}` : part);
+      continue;
+    }
+    if (cut) {
+      left += part.trim().length;
+      continue;
+    }
+    if (words + part.length <= max) {
+      words += part.length;
+      out.push(part);
+      continue;
+    }
+    const kept = cutText(part, Math.max(0, max - words - 1)).trimEnd();
+    left += part.trimEnd().length - kept.length;
+    out.push(`${kept}…`);
+    cut = true;
+  }
+  return { text: out.join("").replace(/\s+/g, " ").trim(), left };
+}
 
 /** Moves and releases count live works against the caps one at a time per workspace (§7). */
 const lockWorkCaps = (tx: Executor, orgId: string) =>
@@ -819,7 +860,8 @@ export async function workOfRun(db: Executor, runId: string): Promise<WorkRow | 
 
 /** `quiet`: nothing to post, and nothing wrong either (the agent reads it as a plain answer, not a refusal). */
 export type UpdateOutcome =
-  | { ok: true; message: Message; work: WorkRow }
+  /** `left`: characters of the agent's line that didn't fit and weren't posted (`cutUpdateLine`). */
+  | { ok: true; message: Message; work: WorkRow; left: number }
   | { ok: false; reason: string; quiet?: boolean; planned?: WorkRow };
 
 /**
@@ -832,7 +874,7 @@ export async function postWorkUpdate(
   input: { text: string; nextUpdateMin?: number; plan?: WorkPlanItem[] | null; important?: boolean },
   now = new Date(),
 ): Promise<UpdateOutcome> {
-  const text = plainText(input.text, WORK_LIMITS.updateMax);
+  const { text, left } = cutUpdateLine(plainLine(input.text), WORK_LIMITS.updateMax, WORK_LIMITS.linksMax);
   if (!text) return { ok: false, reason: "Write the update: one plain line." };
   const out = await deps.db.transaction(async (tx) => {
     const work = await workOfRun(tx, runId);
@@ -892,7 +934,7 @@ export async function postWorkUpdate(
     await scheduleCheckIn(tx, updated);
     // A check-in delivered before this update but not read yet would ask for the update just posted.
     await dropWorkNotices(tx, runId, { checkInsOnly: true });
-    return { ok: true as const, message, work: updated };
+    return { ok: true as const, message, work: updated, left };
   });
   if (!out.ok) {
     if ("planned" in out && out.planned) {

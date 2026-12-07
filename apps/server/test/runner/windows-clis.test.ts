@@ -2,7 +2,13 @@ import { afterEach, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { accountEnv, signInFileOnWindows } from "../../runner/accounts";
-import { CURSOR_PROMPT_MAX, cursorPrompt, promptMaxOn, WINDOWS_PROMPT_MAX } from "../../runner/brain-cursor";
+import {
+  CURSOR_PROMPT_MAX,
+  cursorPrompt,
+  promptBytesOn,
+  promptMaxOn,
+  WINDOWS_PROMPT_MAX,
+} from "../../runner/brain-cursor";
 import { GIT_BASH_PICK, gitBashPath, withGitBash } from "../../runner/cli-install";
 import { setCliPick } from "../../runner/executors";
 import { removeDirs, tempDir } from "./helpers";
@@ -76,4 +82,11 @@ test("a prompt fits Windows' command line: the context loses its middle, the pro
   expect(out.endsWith("the question")).toBe(true);
   expect(out.startsWith("a")).toBe(true);
   expect(out).toContain("\n…\n");
+  // Windows' limit is in UTF-16 characters, not bytes: Japanese keeps its whole room there.
+  const ja = "日本語".repeat(10_000);
+  const jaOut = cursorPrompt(ja, "質問", true, WINDOWS_PROMPT_MAX, promptBytesOn("win32"));
+  expect(jaOut.length).toBeLessThanOrEqual(WINDOWS_PROMPT_MAX);
+  expect(jaOut.length).toBeGreaterThan(WINDOWS_PROMPT_MAX - 10);
+  expect(promptBytesOn("linux")).toBe(true);
+  expect(promptBytesOn("darwin")).toBe(true);
 });

@@ -121,53 +121,95 @@ const clampNext = (n: unknown) =>
     ),
   );
 
-/** One plain line: credentials masked, and no @handle, so an update never calls another agent or person in. */
-const plainLine = (s: unknown) =>
-  maskCredentials(String(s ?? ""))
-    .replace(/(^|[^\w@.])@(?=[a-zA-Z0-9])/g, "$1")
-    .replace(/\s+/g, " ")
-    .trim();
-const plainText = (s: unknown, max: number) => cutText(plainLine(s), max);
+/** A web address as written in a line: up to the next space. */
+const WEB_ADDRESS = /https?:\/\/\S+/gi;
+const noHandles = (s: string) => s.replace(/(^|[^\w@.])@(?=[a-zA-Z0-9])/g, "$1");
 
 /**
- * An update's line within `max` characters of words. A web address doesn't count against them and is never cut in
- * the middle: a sign-in link the person must open is often longer than the whole line, and half of one opens nothing.
- * Links take up to `linksMax` more; one past that is left out whole. `left`: how many characters of the line didn't
- * go, so the agent hears of the cut instead of believing it all went.
+ * One plain line: credentials masked, and no @handle, so an update never calls another agent or person in. A web
+ * address keeps its `@` (`…/@demo` is a path, not a mention): without it the link would lead somewhere else.
  */
-export function cutUpdateLine(line: string, max: number, linksMax: number): { text: string; left: number } {
-  if (line.length <= max) return { text: line, left: 0 };
-  const parts = line.split(/(https?:\/\/\S+)/i);
-  const out: string[] = [];
-  let words = 0;
-  let links = 0;
-  let cut = false;
-  let left = 0;
-  for (const [i, part] of parts.entries()) {
-    if (i % 2 === 1) {
-      if (links + part.length > linksMax) {
-        left += part.length;
+const plainLine = (s: unknown) => {
+  const line = maskCredentials(String(s ?? ""))
+    .replace(/\s+/g, " ")
+    .trim();
+  let out = "";
+  let at = 0;
+  for (const m of line.matchAll(WEB_ADDRESS)) {
+    out += noHandles(line.slice(at, m.index)) + m[0];
+    at = m.index + m[0].length;
+  }
+  return (out + noHandles(line.slice(at))).trim();
+};
+const plainText = (s: unknown, max: number) => cutText(plainLine(s), max);
+
+/** A Markdown link (`[words](address)`, one level of parentheses in the address) or a bare web address. */
+const UPDATE_LINK = /\[([^\]]*)\]\((https?:\/\/[^\s()]*(?:\([^\s()]*\)[^\s()]*)*)\)|https?:\/\/\S+/gi;
+type LinePart = { text: string } | { url: string; label?: string };
+const solid = (s: string) => s.replace(/\s/g, "").length;
+
+/**
+ * An update's line within `max` characters of words, cut as before links counted apart (no ellipsis). A web address
+ * doesn't count against them and is never cut, nor gets anything glued to it: a sign-in link the person must open is
+ * often longer than the whole line, and half of one, or one with a stray "…" on its end, leads nowhere. Links take up
+ * to `linksMax` more, in order; one past what is left is left out whole, and a later shorter one may still go. A
+ * Markdown link's words and brackets count as words: without room for them its address goes bare. The space before
+ * each link comes out of the words' room, so the line never passes `max + linksMax`.
+ * `left`: characters of words (spaces aside) that didn't go; `linksLeft`: the length of each link left out. The agent
+ * hears of both instead of believing it all went.
+ */
+export function cutUpdateLine(
+  line: string,
+  max: number,
+  linksMax: number,
+): { text: string; left: number; linksLeft: number[] } {
+  if (line.length <= max) return { text: line, left: 0, linksLeft: [] };
+  const parts: LinePart[] = [];
+  let at = 0;
+  for (const m of line.matchAll(UPDATE_LINK)) {
+    if (m.index > at) parts.push({ text: line.slice(at, m.index) });
+    parts.push(m[2] === undefined ? { url: m[0] } : { url: m[2], label: m[1] });
+    at = m.index + m[0].length;
+  }
+  if (at < line.length) parts.push({ text: line.slice(at) });
+  let room = linksMax;
+  const going = new Set<LinePart>();
+  const linksLeft: number[] = [];
+  for (const p of parts) {
+    if (!("url" in p)) continue;
+    if (p.url.length <= room) {
+      room -= p.url.length;
+      going.add(p);
+    } else linksLeft.push(p.url.length);
+  }
+  let words = max - going.size;
+  let full = false;
+  let out = "";
+  for (const p of parts) {
+    if ("url" in p) {
+      if (!going.has(p)) continue;
+      const md = p.label === undefined ? null : `[${p.label}](${p.url})`;
+      if (md && !full && md.length - p.url.length <= words) {
+        words -= md.length - p.url.length;
+        out += md;
         continue;
       }
-      links += part.length;
-      out.push(cut ? ` ${part}` : part);
+      if (md) full = true;
+      out += out && !/\s$/.test(out) ? ` ${p.url}` : p.url;
       continue;
     }
-    if (cut) {
-      left += part.trim().length;
+    if (full) continue;
+    if (p.text.length <= words) {
+      words -= p.text.length;
+      out += p.text;
       continue;
     }
-    if (words + part.length <= max) {
-      words += part.length;
-      out.push(part);
-      continue;
-    }
-    const kept = cutText(part, Math.max(0, max - words - 1)).trimEnd();
-    left += part.trimEnd().length - kept.length;
-    out.push(`${kept}…`);
-    cut = true;
+    out += cutText(p.text, words);
+    full = true;
   }
-  return { text: out.join("").replace(/\s+/g, " ").trim(), left };
+  const text = out.replace(/\s+/g, " ").trim();
+  const left = solid(line) - solid(text) - linksLeft.reduce((a, n) => a + n, 0);
+  return { text, left, linksLeft };
 }
 
 /** Moves and releases count live works against the caps one at a time per workspace (§7). */
@@ -860,8 +902,8 @@ export async function workOfRun(db: Executor, runId: string): Promise<WorkRow | 
 
 /** `quiet`: nothing to post, and nothing wrong either (the agent reads it as a plain answer, not a refusal). */
 export type UpdateOutcome =
-  /** `left`: characters of the agent's line that didn't fit and weren't posted (`cutUpdateLine`). */
-  | { ok: true; message: Message; work: WorkRow; left: number }
+  /** `left`, `linksLeft`: the words and links of the agent's line that didn't fit and weren't posted (`cutUpdateLine`). */
+  | { ok: true; message: Message; work: WorkRow; left: number; linksLeft: number[] }
   | { ok: false; reason: string; quiet?: boolean; planned?: WorkRow };
 
 /**
@@ -874,7 +916,7 @@ export async function postWorkUpdate(
   input: { text: string; nextUpdateMin?: number; plan?: WorkPlanItem[] | null; important?: boolean },
   now = new Date(),
 ): Promise<UpdateOutcome> {
-  const { text, left } = cutUpdateLine(plainLine(input.text), WORK_LIMITS.updateMax, WORK_LIMITS.linksMax);
+  const { text, left, linksLeft } = cutUpdateLine(plainLine(input.text), WORK_LIMITS.updateMax, WORK_LIMITS.linksMax);
   if (!text) return { ok: false, reason: "Write the update: one plain line." };
   const out = await deps.db.transaction(async (tx) => {
     const work = await workOfRun(tx, runId);
@@ -934,7 +976,7 @@ export async function postWorkUpdate(
     await scheduleCheckIn(tx, updated);
     // A check-in delivered before this update but not read yet would ask for the update just posted.
     await dropWorkNotices(tx, runId, { checkInsOnly: true });
-    return { ok: true as const, message, work: updated, left };
+    return { ok: true as const, message, work: updated, left, linksLeft };
   });
   if (!out.ok) {
     if ("planned" in out && out.planned) {

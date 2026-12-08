@@ -78,7 +78,42 @@ export function rememberQuote(key: string, text: string, source: QuoteSource) {
 export const draftQuotes = (key: string, body: string) => quotesIn(body, remembered.get(key) ?? []);
 
 /** The draft was sent or dropped. */
-export const forgetQuotes = (key: string) => void remembered.delete(key);
+export const forgetQuotes = (key: string) => {
+  remembered.delete(key);
+  waiting.delete(key);
+};
+
+/**
+ * The web composer's way: each passage waits beside the draft `key` (a compact box above the text, the text box left
+ * alone), in the order taken, and goes with the message as its quote block before the words (`withQuotes`).
+ */
+const waiting = new Map<string, DraftQuote[]>();
+
+/** The passages waiting beside the draft `key`, in order. */
+export const waitingQuotes = (key: string): readonly DraftQuote[] => waiting.get(key) ?? [];
+
+/**
+ * One more passage beside the draft `key`; false when it has no words, waits there already, or the draft holds
+ * `MAX_QUOTES`.
+ */
+export function addWaitingQuote(key: string, raw: string, source: QuoteSource): boolean {
+  const text = quotePassage(raw);
+  const list = waiting.get(key) ?? [];
+  if (!text || list.length >= MAX_QUOTES || list.some((q) => q.text === text)) return false;
+  waiting.set(key, [...list, { text, source }]);
+  return true;
+}
+
+/** The passage at `index` taken out of the draft `key`. */
+export function dropWaitingQuote(key: string, index: number) {
+  const list = (waiting.get(key) ?? []).filter((_, i) => i !== index);
+  if (list.length) waiting.set(key, list);
+  else waiting.delete(key);
+}
+
+/** The message's words: each passage as its Markdown quote block, in order, then what was typed. */
+export const withQuotes = (quotes: readonly DraftQuote[], text: string) =>
+  [...quotes.map((q) => quoteLines(q.text)), text.trim()].filter(Boolean).join("\n\n");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

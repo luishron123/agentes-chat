@@ -4,8 +4,11 @@ import { setupDom } from "@agenteschat/ui/testing/dom";
 setupDom();
 
 import type { Message } from "@agenteschat/client";
+import { draftKeyOf } from "@agenteschat/client/lib/composer-drafts";
+import { forgetQuotes } from "@agenteschat/client/lib/quotes";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { quotedLink } from "@/chat/quote-links";
+import { drafted } from "./composer-quotes";
 import { ADA_ID, createFakeApi, ENG_ID, NOW, ORG_ID, seedState } from "./fake-api";
 import { renderApp, screen, settle } from "./render";
 
@@ -13,6 +16,7 @@ const desktop = () => window as { __agentesDesktop?: unknown; __TAURI_INTERNALS_
 afterEach(async () => {
   await act(async () => window.getSelection()?.removeAllRanges());
   cleanup();
+  forgetQuotes(draftKeyOf(ENG_ID));
   delete desktop().__agentesDesktop;
   delete desktop().__TAURI_INTERNALS__;
 });
@@ -61,7 +65,7 @@ const composer = () =>
 const quoteShown = async () => {
   await act(async () => fireEvent.click(citar() as HTMLElement));
   await settle(2);
-  return composer().value;
+  return drafted(composer());
 };
 
 describe("Citar across a link keeps where it goes", () => {
@@ -74,7 +78,7 @@ describe("Citar across a link keeps where it goes", () => {
     const before = textNode(p, "Antes");
     const after = textNode(p, "depois");
     await select([before, 0], [after, after.data.indexOf("depois") + "depois".length]);
-    expect(await quoteShown()).toBe(`> Antes ${SITE} depois\n`);
+    expect(await quoteShown()).toBe(`> Antes ${SITE} depois`);
   });
 
   test("dragged over a link's label, the quote is a Markdown link with the label once", async () => {
@@ -87,7 +91,7 @@ describe("Citar across a link keeps where it goes", () => {
     const after = textNode(p, "hoje");
     await select([before, 0], [after, after.data.indexOf("hoje") + 4]);
     const quote = await quoteShown();
-    expect(quote).toBe(`> Veja o [Guia curto](${href.replace("(", "%28").replace(")", "%29")}) hoje\n`);
+    expect(quote).toBe(`> Veja o [Guia curto](${href.replace("(", "%28").replace(")", "%29")}) hoje`);
     expect(quote.split("Guia curto").length).toBe(2);
   });
 
@@ -109,7 +113,7 @@ describe("Citar across a link keeps where it goes", () => {
     const menu = screen().getByRole("menu");
     await act(async () => fireEvent.click(within(menu).getByRole("menuitem", { name: "Citar" })));
     await settle(2);
-    expect(composer().value).toBe(`> Antes ${SITE} depois 91234-5678\n`);
+    expect(drafted(composer())).toBe(`> Antes ${SITE} depois 91234-5678`);
   });
 
   test("a triple click stopped at the pill takes the whole paragraph, the address in it", async () => {
@@ -121,7 +125,7 @@ describe("Citar across a link keeps where it goes", () => {
     await select([before, 0], [before, before.data.length]);
     await act(async () => fireEvent.click(before.parentElement as HTMLElement, { detail: 3 }));
     await settle(2);
-    expect(await quoteShown()).toBe(`> Antes ${SITE} depois 91234-5678.\n`);
+    expect(await quoteShown()).toBe(`> Antes ${SITE} depois 91234-5678.`);
   });
 
   test("a link's words: the address alone when they are it, brackets kept out of the label", () => {

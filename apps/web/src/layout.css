@@ -6864,6 +6864,55 @@ html:not([data-pointer]) .composer-reply__close:focus-visible {
 .composer-quote > .ac-icon {
   flex: none;
 }
+/* A quoted passage ("Citar", `QuoteBox`): folded to two lines cut with "…" until its toggle opens it. The words are
+   all in the page (a selection or a copy takes them whole); only what shows is cut. */
+.quote-box[data-folded] .quote-box__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.quote-box__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.quote-box__toggle {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-xs);
+}
+/* In the composer: one compact row per passage over the text, the quote bar's look, its × at the end. */
+.quote-box--composer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--icon-gap-sm);
+  align-items: start;
+  margin: 0;
+  padding: 4px 8px 4px 10px;
+  border-radius: var(--radius-item);
+  background: var(--sunken);
+  font-size: var(--text-xs);
+  line-height: 18px;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+.quote-box__icon {
+  display: flex;
+  margin-top: 2px;
+}
+.quote-box--composer:not(:last-child) {
+  margin-bottom: 4px;
+}
+.quote-box--composer > .quote-box__toggle {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: start;
+}
+.quote-box--composer > .quote-box__remove {
+  grid-column: 3;
+  grid-row: 1;
+}
 /* A note over the composer about the draft (an agent it names that doesn't answer me): the quote bar's look, laid out
    by .ac-iconline so its icon stays on the first of the lines it may wrap to. */
 .composer-hint {

@@ -7627,6 +7627,15 @@
   "channel.quoteFull": {
     "value": "This message already has {{max}} quotes. Send it and continue in the next one."
   },
+  "channel.quoteUnfold": {
+    "value": "Show all"
+  },
+  "channel.quoteFold": {
+    "value": "Show less"
+  },
+  "channel.quoteRemove": {
+    "value": "Remove quote"
+  },
   "channel.selectText": {
     "value": "Select text"
   },

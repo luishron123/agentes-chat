@@ -5,8 +5,9 @@ setupDom();
 
 import type { Message } from "@agenteschat/client";
 import { draftKeyOf } from "@agenteschat/client/lib/composer-drafts";
-import { draftQuotes, forgetQuotes } from "@agenteschat/client/lib/quotes";
+import { forgetQuotes, waitingQuotes } from "@agenteschat/client/lib/quotes";
 import { act, cleanup, fireEvent } from "@testing-library/react";
+import { drafted } from "./composer-quotes";
 import { ADA_ID, createFakeApi, ENG_ID, NOW, ORG_ID, seedState } from "./fake-api";
 import { renderApp, screen, settle } from "./render";
 
@@ -68,15 +69,14 @@ test("words of a panel a message carries are quoted with the panel as their sour
   await select(card, "Revisão do projeto");
   await act(async () => fireEvent.click(screen().getByRole("button", { name: /Citar/ })));
   await settle(2);
-  expect(composer().value).toBe("> Revisão do projeto\n");
+  expect(drafted(composer())).toBe("> Revisão do projeto");
 
   const words = document.querySelector('[data-message-id="p-1"] .ac-msg__text') as HTMLElement;
-  await act(async () => composer().setSelectionRange(composer().value.length, composer().value.length));
   await select(words, "com o prazo");
   await act(async () => fireEvent.keyDown(document.body, { key: "q" }));
   await settle(2);
-  expect(composer().value).toBe("> Revisão do projeto\n\n> com o prazo\n");
-  expect(draftQuotes(draftKeyOf(ENG_ID), composer().value)).toEqual([
+  expect(drafted(composer())).toBe("> Revisão do projeto\n\n> com o prazo");
+  expect(waitingQuotes(draftKeyOf(ENG_ID))).toEqual([
     { text: "Revisão do projeto", source: { kind: "file", artifactId: panel.id } },
     { text: "com o prazo", source: { kind: "message", messageId: "p-1" } },
   ]);

@@ -10902,10 +10902,11 @@
       "see": "Bekijken"
     },
     "popover": {
-      "title": "Threads",
-      "button_one": "Threads: {{count}} in dit kanaal",
-      "button_other": "Threads: {{count}} in dit kanaal",
-      "many": "{{count}}+",
+      "live_one": "Threads: {{count}} bezig in dit kanaal",
+      "live_other": "Threads: {{count}} bezig in dit kanaal",
+      "liveNone": "Threads: niets bezig in dit kanaal",
+      "liveTitle": "Threads. Het getal telt de threads waarin een agent werkt of op iemand wacht",
+      "closed": "Gesloten ({{count}})",
       "label": "Threads in #{{channel}}",
       "in": "Threads in #{{channel}}",
       "countArchived": "{{count}} · {{archived}} gearchiveerd",

@@ -11259,11 +11259,12 @@
       "see": "Voir"
     },
     "popover": {
-      "title": "Fils",
-      "button_one": "Fils : {{count}} dans ce canal",
-      "button_many": "Fils : {{count}} dans ce canal",
-      "button_other": "Fils : {{count}} dans ce canal",
-      "many": "{{count}}+",
+      "live_one": "Fils : {{count}} en cours dans ce canal",
+      "live_many": "Fils : {{count}} en cours dans ce canal",
+      "live_other": "Fils : {{count}} en cours dans ce canal",
+      "liveNone": "Fils : rien en cours dans ce canal",
+      "liveTitle": "Fils. Le nombre compte ceux où un agent travaille ou attend quelqu’un",
+      "closed": "Fermés ({{count}})",
       "label": "Fils dans #{{channel}}",
       "in": "Fils dans #{{channel}}",
       "countArchived": "{{count}} · {{archived}} archivés",

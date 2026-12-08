@@ -26347,17 +26347,20 @@
   "threads.line.see": {
     "value": "See"
   },
-  "threads.popover.title": {
-    "value": "Threads"
-  },
-  "threads.popover.button": {
+  "threads.popover.live": {
     "value": {
-      "one": "Threads: {{count}} in this channel",
-      "other": "Threads: {{count}} in this channel"
+      "one": "Threads: {{count}} in progress in this channel",
+      "other": "Threads: {{count}} in progress in this channel"
     }
   },
-  "threads.popover.many": {
-    "value": "{{count}}+"
+  "threads.popover.liveNone": {
+    "value": "Threads: nothing in progress in this channel"
+  },
+  "threads.popover.liveTitle": {
+    "value": "Threads. The number counts those where an agent is working or waiting on someone"
+  },
+  "threads.popover.closed": {
+    "value": "Closed ({{count}})"
   },
   "threads.popover.label": {
     "value": "Threads in #{{channel}}"

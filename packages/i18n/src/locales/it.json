@@ -11284,11 +11284,12 @@
       "see": "Vedi"
     },
     "popover": {
-      "title": "Thread",
-      "button_one": "Thread: {{count}} in questo canale",
-      "button_many": "Thread: {{count}} in questo canale",
-      "button_other": "Thread: {{count}} in questo canale",
-      "many": "{{count}}+",
+      "live_one": "Thread: {{count}} in corso in questo canale",
+      "live_many": "Thread: {{count}} in corso in questo canale",
+      "live_other": "Thread: {{count}} in corso in questo canale",
+      "liveNone": "Thread: niente in corso in questo canale",
+      "liveTitle": "Thread. Il numero conta quelli in cui un agente sta lavorando o aspetta qualcuno",
+      "closed": "Chiusi ({{count}})",
       "label": "Thread in #{{channel}}",
       "in": "Thread in #{{channel}}",
       "countArchived": "{{count}} · {{archived}} archiviati",

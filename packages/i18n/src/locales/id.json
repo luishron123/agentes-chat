@@ -10464,9 +10464,10 @@
       "see": "Lihat"
     },
     "popover": {
-      "title": "Utas",
-      "button_other": "Utas: {{count}} di kanal ini",
-      "many": "{{count}}+",
+      "live_other": "Utas: {{count}} sedang berjalan di kanal ini",
+      "liveNone": "Utas: tidak ada yang sedang berjalan di kanal ini",
+      "liveTitle": "Utas. Angkanya menghitung utas yang agennya sedang bekerja atau menunggu seseorang",
+      "closed": "Ditutup ({{count}})",
       "label": "Utas di #{{channel}}",
       "in": "Utas di #{{channel}}",
       "countArchived": "{{count}} · {{archived}} diarsipkan",

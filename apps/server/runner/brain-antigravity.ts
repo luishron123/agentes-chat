@@ -215,15 +215,16 @@ export function parseAgyError(
  */
 export const AGY_REFUSED = /INVALID_ARGUMENT|invalid argument/i;
 
-/** A bare status (`INVALID_ARGUMENT`) with the CLI's last other line on stderr, when it said more there. */
-export function withStderrLine(why: string, stderr: string): string {
-  if (!/^[A-Z][A-Z_]+$/.test(why.trim())) return why;
-  const line = stderr
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith("AGY_ERROR:") && !l.includes(why.trim()))
-    .at(-1);
-  return line ? `${why.trim()}: ${line.replace(/^(?:error|Error):\s*/, "").slice(0, 400)}` : why;
+/**
+ * What a bare `INVALID_ARGUMENT` says to the conversation. Never the CLI's other stderr lines: they can hold anything
+ * (a file's contents, a secret cut where redaction can't see it).
+ */
+export const AGY_REFUSED_WORDS =
+  "Google refused the request as malformed (INVALID_ARGUMENT): something in this conversation it can't take, like a picture or a file. The next turn starts a new conversation.";
+
+/** A bare status (`INVALID_ARGUMENT`) gets the words above; words of the CLI's own stay as they are. */
+export function refusedWords(why: string): string {
+  return /^[A-Z][A-Z_]+$/.test(why.trim()) && AGY_REFUSED.test(why) ? AGY_REFUSED_WORDS : why;
 }
 
 const AGY_LIMIT = /quota|rate.?limit|usage limit|resource.?exhausted|weekly limit|five.?hour limit|out of credits/i;
@@ -380,6 +381,8 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
     let tail = "";
     let streamed = false;
     let worked = false;
+    // A tool step seen in any state (ACTIVE included): something may have run, so the turn is never sent again.
+    let acted = false;
     const flush = (text: string, whole: boolean) => {
       const out = clean(tail + text);
       const at = whole ? out.length : Math.max(0, out.length - hold);
@@ -443,6 +446,7 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
         return;
       }
       const info = isRecord(step.tool_info) ? step.tool_info : null;
+      if (step.step_type === "tool" || info) acted = true;
       if (step.step_type !== "tool" || step.state !== "DONE" || !info) return;
       const name = typeof step.tool_name === "string" ? step.tool_name : String(info.name ?? "tool");
       worked = true;
@@ -519,7 +523,9 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
       opts.emit({ type: "done", text, session: { id: input.sessionId } });
       return;
     }
-    const agyError = parseAgyError(stderr);
+    // Redacted before anything is cut from it, so no cut leaves part of a secret behind.
+    const shown = clean(stderr);
+    const agyError = parseAgyError(shown);
     const said =
       agyError?.message ??
       (typeof r.error === "string" && r.error
@@ -528,16 +534,16 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
           ? "The Antigravity CLI ran out of time"
           : exit.code === 0
             ? "The Antigravity CLI ended without finishing the turn"
-            : `The Antigravity CLI exited with code ${exit.code ?? "?"}${stderr.trim() ? `: ${stderr.trim().slice(-500)}` : ""}`);
-    const why = withStderrLine(said, stderr);
+            : `The Antigravity CLI exited with code ${exit.code ?? "?"}${shown.trim() ? `: ${shown.trim().slice(-500)}` : ""}`);
+    const why = refusedWords(said);
     if (agyError?.refused || AGY_REFUSED.test(why)) {
       // That conversation can't go on: forgotten, so the next turn starts a new one with the context. A resume refused
       // before it did anything starts over at once.
       opts.chats.delete(chatKey);
-      if (chat && attempt === 0 && !worked && !streamed) continue;
+      if (chat && attempt === 0 && !worked && !acted && !streamed) continue;
     }
     for (const event of antigravityProblem(clean(why), {
-      worked: worked || streamed,
+      worked: worked || acted || streamed,
       limit: agyError?.limit ?? false,
       auth: agyError?.auth ?? false,
       ...(opts.now ? { now: opts.now() } : {}),

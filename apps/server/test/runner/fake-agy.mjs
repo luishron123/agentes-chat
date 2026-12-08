@@ -197,8 +197,12 @@ if (args[0] === "-p") {
         tool_info: { name: "run_command", parameters: { CommandLine: "ls" }, output: "a.gif\n" },
       });
     }
+    // A tool that began and never said DONE: it may have run all the same.
+    if (prompt.includes("AFTER_ACTIVE")) {
+      step({ step_index: 1, state: "ACTIVE", step_type: "tool", tool_name: "run_command" });
+    }
     process.stderr.write(
-      `model request failed: Unsupported MIME type: image/gif\nAGY_ERROR: ${JSON.stringify({ short_error: "INVALID_ARGUMENT" })}\n`,
+      `model request failed: STDERR_ONLY_DETAIL Unsupported MIME type: image/gif\nAGY_ERROR: ${JSON.stringify({ short_error: "INVALID_ARGUMENT" })}\n`,
     );
     out({
       event: "result",

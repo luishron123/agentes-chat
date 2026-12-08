@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import path from "node:path";
 import { accountCodeAad, CLI_HOME_ONLY } from "@agenteschat/adapters/machine-protocol";
 import { cutAtWord } from "@agenteschat/adapters/redact";
-import { sealSecret } from "@agenteschat/adapters/secret-box";
+import { redactSecrets, sealSecret } from "@agenteschat/adapters/secret-box";
 import {
   ACCOUNT_SIGNED_OUT,
   type AccountFolders,
@@ -33,6 +33,7 @@ import {
   writeAgySettings,
 } from "../../runner/agy-home";
 import {
+  AGY_REFUSED_WORDS,
   type AntigravityBrainContext,
   type AntigravityBrainTurnRequest,
   antigravityChatBreach,
@@ -42,9 +43,10 @@ import {
   handleAntigravityBrainTurn,
   isOurAgyTool,
   parseAgyError,
-  withStderrLine,
+  refusedWords,
+  runAntigravityTurn,
 } from "../../runner/brain-antigravity";
-import type { CodexBrainEvent } from "../../runner/brain-codex";
+import { type CodexBrainEvent, CodexThreads } from "../../runner/brain-codex";
 import { detectExecutors, inHomeDirs, parseAgyModels } from "../../runner/executors";
 import { addUsualDirs } from "../../runner/login-path";
 import { CODEX_MCP_SERVER } from "../../runner/mcp";
@@ -267,13 +269,12 @@ test("a turn that went wrong: AGY_ERROR's quota is a plan limit with its reset, 
   ).toBe("Unsupported MIME type: image/gif");
   expect(parseAgyError('AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED"}')).toMatchObject({ limit: true });
   expect(parseAgyError(LIMIT_LINE)?.refused).toBeUndefined();
-  // A bare status gets the CLI's last other line on stderr; words of its own stay as they are.
-  const stderr = `model request failed: Unsupported MIME type: image/gif\nAGY_ERROR: {"short_error":"INVALID_ARGUMENT"}\n`;
-  expect(withStderrLine("INVALID_ARGUMENT", stderr)).toBe(
-    "INVALID_ARGUMENT: model request failed: Unsupported MIME type: image/gif",
-  );
-  expect(withStderrLine("INVALID_ARGUMENT", "error: INVALID_ARGUMENT\n")).toBe("INVALID_ARGUMENT");
-  expect(withStderrLine("Quota exceeded.", stderr)).toBe("Quota exceeded.");
+  // A bare status gets words of our own, never the CLI's other stderr lines (they can hold anything); words of the
+  // CLI's own stay as they are.
+  expect(refusedWords("INVALID_ARGUMENT")).toBe(AGY_REFUSED_WORDS);
+  expect(refusedWords("Unsupported MIME type: image/gif")).toBe("Unsupported MIME type: image/gif");
+  expect(refusedWords("UNAVAILABLE")).toBe("UNAVAILABLE");
+  expect(refusedWords("Quota exceeded.")).toBe("Quota exceeded.");
 });
 
 test("the CLI's words: its models, its sign-in status, its sign-in link and when a quota resets", () => {
@@ -541,15 +542,16 @@ test.skipIf(!posix)(
     const chats = () => JSON.parse(readFileSync(antigravityChatsFile(home), "utf8"));
     expect((await run(ctx, turn())).at(-1)).toMatchObject({ type: "done" });
     expect(chats()).toEqual({ [`${ACCOUNT}:${SESSION}`]: FIRST });
-    // Refused after a tool ran: the turn ends there (nothing may run twice), with the CLI's words, and the
-    // conversation is forgotten.
+    // Refused after a tool ran: the turn ends there (nothing may run twice), with words of our own (never the CLI's
+    // other stderr lines), and the conversation is forgotten.
     const refused = await run(ctx, turn({ runId: RUN.replace(/1$/, "2"), prompt: "REFUSE AFTER_TOOL" }));
     expect(refused.at(-1)).toEqual({
       type: "error",
       code: "antigravity_failed",
-      message: "INVALID_ARGUMENT: model request failed: Unsupported MIME type: image/gif",
+      message: AGY_REFUSED_WORDS,
       retryable: true,
     });
+    expect(JSON.stringify(refused)).not.toContain("STDERR_ONLY_DETAIL");
     expect(logOf(log)).toHaveLength(2);
     expect(chats()).toEqual({});
     // The next turn starts a new conversation with the context.
@@ -572,7 +574,65 @@ test.skipIf(!posix)(
     expect(resumed?.args.join(" ")).toContain(`--conversation ${second}`);
     expect(fresh?.args).not.toContain("--conversation");
     expect(fresh?.args[1]).toBe("You are Dev, the team's developer.\n\nstill there?");
-    expect(chats()[`${ACCOUNT}:${SESSION}`]).not.toBe(second);
+    const third2 = chats()[`${ACCOUNT}:${SESSION}`];
+    expect(third2).not.toBe(second);
+    // A resume refused once a tool step began (still ACTIVE, before its DONE): it may have run, so never again.
+    writeFileSync(
+      path.join(accountDir, ".gemini", "antigravity-cli", "fake-refused.json"),
+      JSON.stringify([FIRST, second, third2]),
+    );
+    const before = logOf(log).length;
+    const active = await run(ctx, turn({ runId: RUN.replace(/1$/, "5"), prompt: "AFTER_ACTIVE go on" }));
+    expect(active.at(-1)).toMatchObject({ type: "error", message: AGY_REFUSED_WORDS });
+    expect(logOf(log)).toHaveLength(before + 1);
+    expect(chats()).toEqual({});
+  },
+  20_000,
+);
+
+test.skipIf(!posix)(
+  "a failed turn's words are redacted whole before any cut: no part of a secret on stderr reaches the conversation",
+  async () => {
+    const root = tempDir("brain-agy-redact-");
+    dirs.push(root);
+    const secret = "SYNTHETIC_PRIVATE_MARKER_4Z8";
+    const redact = (s: string) => redactSecrets(s, [{ name: "REVIEW_SYNTHETIC", value: secret }]);
+    const turnWith = async (name: string, stderr: string) => {
+      const cwd = path.join(root, name);
+      mkdirSync(cwd, { recursive: true });
+      const events: CodexBrainEvent[] = [];
+      const script = `process.stderr.write(${JSON.stringify(stderr)});process.exitCode=3`;
+      await runAntigravityTurn(
+        {
+          runId: RUN,
+          sessionId: SESSION,
+          cwd,
+          system: "context",
+          prompt: "go",
+          mcp: { token: "t" },
+          account: { id: ACCOUNT, home: cwd },
+        },
+        {
+          chats: new CodexThreads(path.join(cwd, "chats.json")),
+          emit: (e) => events.push(e),
+          signal: new AbortController().signal,
+          redact,
+          spawn: ((_, __, options) => spawn(process.execPath, ["-e", script], options)) as Spawn,
+        },
+      );
+      return JSON.stringify(events);
+    };
+    // The CLI's last 500 characters begin inside the secret: redacted first, nothing of it is left.
+    const cut = await turnWith("cut", `${secret}${"y".repeat(480)}\n`);
+    expect(cut).toContain("y".repeat(400));
+    for (const part of [secret.slice(0, 10), secret.slice(-10)]) expect(cut).not.toContain(part);
+    // A bare INVALID_ARGUMENT: words of our own, never the line before it, cut or not.
+    const bare = await turnWith(
+      "bare",
+      `${"x".repeat(390)}${secret}\nAGY_ERROR: ${JSON.stringify({ short_error: "INVALID_ARGUMENT" })}\n`,
+    );
+    expect(bare).toContain(AGY_REFUSED_WORDS);
+    for (const part of [secret.slice(0, 10), "x".repeat(50)]) expect(bare).not.toContain(part);
   },
   20_000,
 );

@@ -7618,6 +7618,12 @@
   "channel.quoteGone": {
     "value": "Original message deleted"
   },
+  "channel.quotedFrom": {
+    "value": "Quoted from {{name}}: {{excerpt}}. See the message"
+  },
+  "channel.quotedFromFile": {
+    "value": "Quoted from {{name}}: {{excerpt}}. Open the file"
+  },
   "channel.quoteNoWords": {
     "value": "Message with no text"
   },

@@ -10,6 +10,8 @@ export const MAX_QUOTES = 20;
 /** The most characters of one quoted passage (the server's limit too). */
 export const QUOTE_CHARS = 1000;
 
+import type { ReplyRef } from "../api/types";
+
 export type QuoteSource = { kind: "message"; messageId: string } | { kind: "file"; artifactId: string };
 
 export interface DraftQuote {
@@ -95,4 +97,53 @@ export function postedQuotes(
     if (typeof id !== "string" || !UUID.test(id)) return [];
     return [q.source.kind === "message" ? { text: q.text, messageId: id } : { text: q.text, artifactId: id }];
   });
+}
+
+/** Where a sent message's quoted passages came from, as the server checked and wrote them (`meta.quotes`). */
+export type QuotedFrom =
+  | {
+      kind: "message";
+      messageId: string;
+      threadId: string | null;
+      author: ReplyRef["author"];
+      authorName: string;
+      text: string;
+    }
+  | { kind: "file"; artifactId: string; title: string; text: string };
+
+/**
+ * The sources a sent message's quotes name, once each in the order they first appear, with the first passage quoted
+ * from each: what everyone who reads it sees above its words. A source the server didn't check (the copy still on its
+ * way holds only an id) is left out until the server's copy comes.
+ */
+export function quotedFrom(meta: Record<string, unknown> | undefined): QuotedFrom[] {
+  const list = meta?.quotes;
+  if (!Array.isArray(list)) return [];
+  const seen = new Set<string>();
+  const out: QuotedFrom[] = [];
+  for (const q of list as { text?: unknown; source?: Record<string, unknown> }[]) {
+    const s = q?.source;
+    if (!s || typeof q.text !== "string") continue;
+    if (s.kind === "message" && typeof s.messageId === "string" && typeof s.authorName === "string") {
+      if (seen.has(s.messageId)) continue;
+      seen.add(s.messageId);
+      const a = s.author as Partial<ReplyRef["author"]> | undefined;
+      out.push({
+        kind: "message",
+        messageId: s.messageId,
+        threadId: typeof s.threadId === "string" ? s.threadId : null,
+        author:
+          a && (a.type === "person" || a.type === "agent" || a.type === "app")
+            ? { type: a.type, id: typeof a.id === "string" ? a.id : null }
+            : { type: "person", id: null },
+        authorName: s.authorName,
+        text: q.text,
+      });
+    } else if (s.kind === "file" && typeof s.artifactId === "string" && typeof s.title === "string") {
+      if (seen.has(s.artifactId)) continue;
+      seen.add(s.artifactId);
+      out.push({ kind: "file", artifactId: s.artifactId, title: s.title, text: q.text });
+    }
+  }
+  return out;
 }

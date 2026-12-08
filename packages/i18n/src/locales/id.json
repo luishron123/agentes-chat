@@ -2956,6 +2956,8 @@
     "reply": "Balas",
     "quoteOf": "Balasan untuk {{name}}: {{excerpt}}. Lihat pesannya",
     "quoteGone": "Pesan asli dihapus",
+    "quotedFrom": "Dikutip dari {{name}}: {{excerpt}}. Lihat pesannya",
+    "quotedFromFile": "Dikutip dari {{name}}: {{excerpt}}. Buka filenya",
     "quoteNoWords": "Pesan tanpa teks",
     "replyingTo": "Membalas {{name}}",
     "quoteFull": "Pesan ini sudah berisi {{max}} kutipan. Kirim dulu, lalu lanjutkan di pesan berikutnya.",

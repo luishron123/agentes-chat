@@ -3074,6 +3074,8 @@
     "reply": "Yanıtla",
     "quoteOf": "{{name}} kişisine yanıt: {{excerpt}}. Mesajı gör",
     "quoteGone": "Orijinal mesaj silindi",
+    "quotedFrom": "{{name}} kaynağından alıntı: {{excerpt}}. Mesajı gör",
+    "quotedFromFile": "{{name}} kaynağından alıntı: {{excerpt}}. Dosyayı aç",
     "quoteNoWords": "Metinsiz mesaj",
     "replyingTo": "{{name}} yanıtlanıyor",
     "quoteFull": "Bu mesajda zaten {{max}} alıntı var. Gönderin ve bir sonrakinde devam edin.",

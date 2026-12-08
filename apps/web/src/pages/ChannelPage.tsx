@@ -168,9 +168,17 @@ import { isTalkerReply, noticeOf, routineReportText, talkerWaited } from "@agent
 import { brainUnavailableOf, isOfflineNotice } from "@agenteschat/client/lib/outages";
 import { can, leavesChannel, makesAgents, managesChannel, setsAutoReply } from "@agenteschat/client/lib/permissions";
 import { modelStandInText } from "@agenteschat/client/lib/plan-usage";
-import { draftQuotes, forgetQuotes, insertQuote, MAX_QUOTES, rememberQuote } from "@agenteschat/client/lib/quotes";
+import {
+  draftQuotes,
+  forgetQuotes,
+  insertQuote,
+  MAX_QUOTES,
+  type QuotedFrom,
+  quotedFrom,
+  rememberQuote,
+} from "@agenteschat/client/lib/quotes";
 import { reachHandoffs } from "@agenteschat/client/lib/reach";
-import { localMeta, replyOf } from "@agenteschat/client/lib/reply";
+import { localMeta, quoteExcerpt, replyOf } from "@agenteschat/client/lib/reply";
 import { isRightHand } from "@agenteschat/client/lib/right-hand";
 import {
   isReminderMessage,
@@ -359,7 +367,7 @@ import { useUploadFailed } from "@/components/Limits";
 import { CodePanel, lastCodeCall } from "@/components/LiveCode";
 import { ErrorState, LoadingConversation } from "@/components/Loading";
 import { ResolveButton, ResolvedLine } from "@/components/live/media/ResolveBits";
-import { FilePanelContext } from "@/components/live/open";
+import { FilePanelContext, useOpenLive } from "@/components/live/open";
 import { LiveQuoteBar, LiveRefLine } from "@/components/live/TalkBits";
 import { useFileTalk } from "@/components/live/talk";
 import { AwayPill, WaitingCard } from "@/components/MachineOutages";
@@ -715,7 +723,7 @@ function QuoteBar({ name, onCancel }: { name: string; onCancel: () => void }) {
 }
 
 /** The line above a reply: face, name and one line of what it answers; opens the original, or says it is gone. */
-function QuotedMessage({ reply }: { reply: ReplyRef }) {
+function QuotedMessage({ reply, quote = false }: { reply: ReplyRef; quote?: boolean }) {
   const { t } = useTranslation();
   const { org } = useOrg();
   const dir = useDirectory(org.id);
@@ -733,7 +741,7 @@ function QuotedMessage({ reply }: { reply: ReplyRef }) {
     <button
       type="button"
       className="msg-quote"
-      aria-label={t("channel.quoteOf", { name, excerpt })}
+      aria-label={t(quote ? "channel.quotedFrom" : "channel.quoteOf", { name, excerpt })}
       onClick={() => {
         // In the channel's timeline a thread's reply isn't a row: it is in its thread. A thread view has no panel.
         if (reply.threadId && actions?.openThread) actions.openThread(reply.threadId, reply.messageId);
@@ -750,6 +758,50 @@ function QuotedMessage({ reply }: { reply: ReplyRef }) {
         {excerpt}
       </span>
     </button>
+  );
+}
+
+/**
+ * "Citar": where the passages a message quotes came from, one line each above its words, for everyone who reads it: a
+ * message's author (opens that message, as a reply's line does) or a file's name (opens the file).
+ */
+function QuotedSources({ sources }: { sources: QuotedFrom[] }) {
+  const { t } = useTranslation();
+  const openLive = useOpenLive();
+  return (
+    <>
+      {sources.map((s) =>
+        s.kind === "message" ? (
+          <QuotedMessage
+            key={s.messageId}
+            quote
+            reply={{
+              messageId: s.messageId,
+              threadId: s.threadId,
+              author: s.author,
+              authorName: s.authorName,
+              excerpt: quoteExcerpt(s.text),
+            }}
+          />
+        ) : (
+          <button
+            key={s.artifactId}
+            type="button"
+            className="msg-quote"
+            aria-label={t("channel.quotedFromFile", { name: s.title, excerpt: quoteExcerpt(s.text) })}
+            onClick={() => openLive(s.artifactId)}
+          >
+            <Icon name="file" size={14} />
+            <span className="msg-quote__who" aria-hidden="true">
+              {s.title}
+            </span>
+            <span className="msg-quote__excerpt" aria-hidden="true">
+              {quoteExcerpt(s.text)}
+            </span>
+          </button>
+        ),
+      )}
+    </>
   );
 }
 
@@ -5049,6 +5101,8 @@ export const TimelineMessage = memo(function TimelineMessage({
   const replyRun = mediaAfter ? null : m.agentRunId;
   // "Responder": the message this one quotes.
   const quoted = useMemo(() => replyOf(m.meta) ?? replyContext ?? null, [m.meta, replyContext]);
+  // "Citar": where each passage it quotes came from (the server's checked `meta.quotes`).
+  const quotedSources = useMemo(() => quotedFrom(m.meta), [m.meta]);
   // About part of a live file (ADR 0199): its line in the same place, opening that part in the file.
   const liveRef = useMemo(() => messageLiveRef(m), [m]);
   // A mission's cards (ADR 0029): the plan, a decision, a review; a report says where it ran.
@@ -5275,9 +5329,10 @@ export const TimelineMessage = memo(function TimelineMessage({
         bare={waiting || !bodyShown}
         cardHead={askOnly && bubbled}
         quote={
-          quoted || liveRef ? (
+          quoted || liveRef || quotedSources.length > 0 ? (
             <>
               {quoted && <QuotedMessage reply={quoted} />}
+              {quotedSources.length > 0 && <QuotedSources sources={quotedSources} />}
               {liveRef && <LiveRefLine liveRef={liveRef} />}
             </>
           ) : undefined

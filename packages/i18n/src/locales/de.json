@@ -3082,6 +3082,8 @@
     "reply": "Antworten",
     "quoteOf": "Antwort an {{name}}: {{excerpt}}. Nachricht ansehen",
     "quoteGone": "Ursprüngliche Nachricht gelöscht",
+    "quotedFrom": "Zitiert aus {{name}}: {{excerpt}}. Nachricht ansehen",
+    "quotedFromFile": "Zitiert aus {{name}}: {{excerpt}}. Datei öffnen",
     "quoteNoWords": "Nachricht ohne Text",
     "replyingTo": "Antwort an {{name}}",
     "quoteFull": "Diese Nachricht hat schon {{max}} Zitate. Sende sie und mach in der nächsten weiter.",

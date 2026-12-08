@@ -3200,6 +3200,8 @@
     "reply": "Répondre",
     "quoteOf": "Réponse à {{name}} : {{excerpt}}. Voir le message",
     "quoteGone": "Message d'origine supprimé",
+    "quotedFrom": "Cité de {{name}} : {{excerpt}}. Voir le message",
+    "quotedFromFile": "Cité de {{name}} : {{excerpt}}. Ouvrir le fichier",
     "quoteNoWords": "Message sans texte",
     "replyingTo": "Réponse à {{name}}",
     "quoteFull": "Ce message contient déjà {{max}} citations. Envoyez-le et continuez dans le suivant.",

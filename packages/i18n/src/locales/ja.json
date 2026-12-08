@@ -2956,6 +2956,8 @@
     "reply": "返信",
     "quoteOf": "{{name}}への返信: {{excerpt}}。メッセージを見る",
     "quoteGone": "元のメッセージは削除されました",
+    "quotedFrom": "{{name}}からの引用：{{excerpt}}。メッセージを見る",
+    "quotedFromFile": "{{name}}からの引用：{{excerpt}}。ファイルを開く",
     "quoteNoWords": "テキストなしのメッセージ",
     "replyingTo": "{{name}} に返信中",
     "quoteFull": "このメッセージにはすでに{{max}}件の引用があります。送信して次のメッセージで続けてください。",

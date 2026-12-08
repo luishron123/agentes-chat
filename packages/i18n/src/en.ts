@@ -2271,6 +2271,8 @@ export const en = {
     label: "Actions",
     react: "React",
     reply: "Reply",
+    /** An agent's message in a conversation's timeline: its thread opens (its "Reply" answers it right there). */
+    replyInThread: "Reply in thread",
     copy: "Copy",
     copyText: "Copy text",
     textCopied: "Text copied.",

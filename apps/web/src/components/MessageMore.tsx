@@ -126,17 +126,27 @@ export function useMessageMenu(
       icon: "copy",
       run: () => void copyText(text, () => toast.show(t("contextMenu.textCopied"))),
     });
-    const reply: MenuEntry[] = actions?.reply
-      ? [
-          {
-            kind: "item",
-            id: "reply",
-            label: t("contextMenu.reply"),
-            icon: "reply",
-            run: () => actions.reply?.(message),
-          },
-        ]
-      : [];
+    // An agent's message in a conversation's timeline (a channel's or a DM's): "Responder" answers it right here, linked
+    // to it, and goes to that agent with no @; "Responder em thread" opens its thread (the `reply` everyone else has).
+    const here = message.author.type === "agent" && !message.threadId ? actions?.replyHere : undefined;
+    const reply: MenuEntry[] = [
+      ...(here
+        ? ([
+            { kind: "item", id: "reply-here", label: t("contextMenu.reply"), icon: "reply", run: () => here(message) },
+          ] satisfies MenuEntry[])
+        : []),
+      ...(actions?.reply
+        ? ([
+            {
+              kind: "item",
+              id: "reply",
+              label: t(here ? "contextMenu.replyInThread" : "contextMenu.reply"),
+              icon: here ? "thread" : "reply",
+              run: () => actions.reply?.(message),
+            },
+          ] satisfies MenuEntry[])
+        : []),
+    ];
     const copyLink: MenuEntry = {
       kind: "item",
       id: "copy-link",

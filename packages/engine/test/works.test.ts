@@ -795,6 +795,18 @@ test("updates are plain lines: a @handle in one calls nobody in", async () => {
     new Date(Date.now() + 240_000),
   );
   expect(glued.ok && glued.message.body).toBe("[guia](https://a.example/pass/@demo),ops veja");
+  // An `@` past a "(" is still the Markdown link's address: it stays, and the link opens where it was written to. Its
+  // words are prose, and lose theirs.
+  const inner = "https://one.example.com/a(@demo)b";
+  const nested = await postWorkUpdate(
+    deps(),
+    run.id,
+    { text: `[@ops guia](${inner}),@ops veja`, important: true },
+    new Date(Date.now() + 360_000),
+  );
+  const body = nested.ok ? nested.message.body : "";
+  expect(body).toBe("[ops guia](https://one.example.com/a%28@demo%29b),ops veja");
+  expect(hrefs(body).map(decodeURI)).toEqual([inner]);
   expect(await runs()).toHaveLength(1);
 });
 
@@ -886,12 +898,25 @@ test("cutUpdateLine: a link is what the app opens, its sentence's punctuation an
   expect(stop.linksLeft).toEqual([]);
   expect(stop.text).toStartWith(`Abra ${long}. x`);
   expect(hrefs(stop.text)).toEqual([long]);
-  // The app's Markdown link ends at the first ")": what the engine counts is what the person opens.
-  const paren = `[página](https://one.example.com/a(b)c) ${"x".repeat(600)}`;
+  // The app's Markdown link ends at the first ")": an address with parentheses in it goes with them encoded, and the
+  // person opens the whole address, not what comes before its first ")".
+  const inner = "https://one.example.com/a(b)c";
+  const paren = `[página](${inner}) ${"x".repeat(600)}`;
   const cut = cutUpdateLine(paren, 500, 2000);
-  expect(cut.text).toStartWith("[página](https://one.example.com/a(b)c) x");
-  expect(hrefs(cut.text)).toEqual(hrefs(paren));
-  expect(hrefs(paren)).toEqual(["https://one.example.com/a(b"]);
+  expect(cut.text).toStartWith("[página](https://one.example.com/a%28b%29c) x");
+  expect(cut.linksLeft).toEqual([]);
+  expect(hrefs(cut.text).map(decodeURI)).toEqual([inner]);
+});
+
+test("cutUpdateLine: a Markdown link's scheme in capitals is still a link the app opens, kept whole", () => {
+  const url = "HTTPS://one.example.com/pass";
+  const long = url + "z".repeat(2000 - url.length);
+  const md = `Abra [guia](${long}) ${"x".repeat(600)}`;
+  const cut = cutUpdateLine(md, 500, 2000);
+  expect(cut.text).toStartWith(`Abra [guia](${long}) x`);
+  expect(cut.linksLeft).toEqual([]);
+  expect(cut.left).toBe(600 - (500 - "Abra [guia]() ".length - 1));
+  expect(hrefs(cut.text)).toEqual([long]);
 });
 
 test("cutUpdateLine: a Markdown link's brackets count as words, never against its address", () => {

@@ -218,6 +218,26 @@ describe("a key inside a passage waiting beside the draft", () => {
     ]);
   });
 
+  test("a passage of code with a key: Tirar do texto takes only the key, the braces stay and are sent", async () => {
+    const state = withMessage(PLAN_ID, PLAN);
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
+    await settle(8);
+    addWaitingQuote(draftKeyOf(GENERAL_ID), `config = {\n  ${KEY}\n};`, { kind: "message", messageId: PLAN_ID });
+    addWaitingQuote(draftKeyOf(GENERAL_ID), `{ ${KEY} }`, { kind: "message", messageId: PLAN_ID });
+    await type("isso vale?");
+    await enter();
+    await act(async () =>
+      fireEvent.click(within(guard() as HTMLElement).getByRole("button", { name: "Tirar do texto" })),
+    );
+    await settle(4);
+    expect(guard()).toBeNull();
+    expect(boxes().length).toBe(2);
+    await enter();
+    const [post] = posts(state);
+    expect(post?.body).toBe("> config = {\n>\n> };\n\n> { }\n\nisso vale?");
+    expect(JSON.stringify(post)).not.toContain(KEY);
+  });
+
   test("a key only in what was typed, with a passage of code: Tirar do texto leaves the code and its source as they were", async () => {
     const state = withMessage(PLAN_ID, PLAN);
     await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });

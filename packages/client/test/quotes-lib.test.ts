@@ -149,6 +149,23 @@ test("taking a key out of the passages waiting: one without it stays the very sa
   forgetQuotes(key);
 });
 
+test("taking a key out of a passage of code or symbols keeps what is left; only a blank passage goes", () => {
+  const key = "edit-symbols";
+  const from = { kind: "message", messageId: ID } as const;
+  addWaitingQuote(key, `{ ${SECRET} }`, from);
+  addWaitingQuote(key, `config = {\n  ${SECRET}\n};`, from);
+  addWaitingQuote(key, `${SECRET}\n---`, from);
+  addWaitingQuote(key, `  ${SECRET}  `, from);
+  addWaitingQuote(key, `\n  ${SECRET}\n\n`, from);
+  editWaitingQuotes(key, withoutApiKeysKeepingLayout);
+  expect(waitingQuotes(key)).toEqual([
+    { text: "{ }", source: from },
+    { text: "config = {\n\n};", source: from },
+    { text: "---", source: from },
+  ]);
+  forgetQuotes(key);
+});
+
 test("withoutApiKeysKeepingLayout takes only the token: words around it, indent and line breaks stay", () => {
   expect(withoutApiKeysKeepingLayout(`a chave é ${SECRET} e vale`)).toBe("a chave é e vale");
   expect(withoutApiKeysKeepingLayout(`  ${SECRET} depois\n\tlinha`)).toBe("  depois\n\tlinha");

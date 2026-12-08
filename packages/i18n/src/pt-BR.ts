@@ -13174,6 +13174,8 @@ export const ptBR = {
     pcText: "rodar no PC do {{name}}",
     pcText_female: "rodar no PC da {{name}}",
     pcInsert: "rode no seu PC: ",
+    /** "/thread" at the start of a message in a channel: the agents answer it in the thread under it. */
+    threadText: "responder numa thread",
     /** The round "+" at the start of the message box and its menu (each item's name comes from elsewhere). */
     add: {
       button: "Adicionar",

@@ -10790,10 +10790,11 @@
       "see": "Gör"
     },
     "popover": {
-      "title": "İleti dizileri",
-      "button_one": "İleti dizileri: bu kanalda {{count}}",
-      "button_other": "İleti dizileri: bu kanalda {{count}}",
-      "many": "{{count}}+",
+      "live_one": "İleti dizileri: bu kanalda {{count}} tanesi sürüyor",
+      "live_other": "İleti dizileri: bu kanalda {{count}} tanesi sürüyor",
+      "liveNone": "İleti dizileri: bu kanalda süren bir şey yok",
+      "liveTitle": "İleti dizileri. Sayı, bir ajanın çalıştığı ya da birini beklediği dizileri gösterir",
+      "closed": "Kapalı ({{count}})",
       "label": "#{{channel}} kanalındaki ileti dizileri",
       "in": "#{{channel}} kanalındaki ileti dizileri",
       "countArchived": "{{count}} · {{archived}} arşivlenmiş",

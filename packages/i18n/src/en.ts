@@ -11650,10 +11650,13 @@ export const en = {
       see: "See",
     },
     popover: {
-      title: "Threads",
-      button_one: "Threads: {{count}} in this channel",
-      button_other: "Threads: {{count}} in this channel",
-      many: "{{count}}+",
+      /** The button's name: how many threads have an agent working or waiting on someone (its badge). */
+      live_one: "Threads: {{count}} in progress in this channel",
+      live_other: "Threads: {{count}} in progress in this channel",
+      liveNone: "Threads: nothing in progress in this channel",
+      liveTitle: "Threads. The number counts those where an agent is working or waiting on someone",
+      /** The fold that holds the closed threads, under the open ones. */
+      closed: "Closed ({{count}})",
       label: "Threads in #{{channel}}",
       in: "Threads in #{{channel}}",
       countArchived: "{{count}} · {{archived}} archived",

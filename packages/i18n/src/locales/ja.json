@@ -10408,9 +10408,10 @@
       "see": "見る"
     },
     "popover": {
-      "title": "スレッド",
-      "button_other": "スレッド: このチャンネルに{{count}}件",
-      "many": "{{count}}+",
+      "live_other": "スレッド: このチャンネルで進行中 {{count}}件",
+      "liveNone": "スレッド: このチャンネルで進行中のものはありません",
+      "liveTitle": "スレッド。数字はエージェントが作業中か、誰かの返事を待っているスレッドの数です",
+      "closed": "終了済み ({{count}})",
       "label": "#{{channel}}のスレッド",
       "in": "#{{channel}}のスレッド",
       "countArchived": "{{count}} · アーカイブ済み{{archived}}",

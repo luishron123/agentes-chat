@@ -250,6 +250,14 @@ export function threadStatus(t: Pick<ThreadInfo, "state" | "working" | "needsYou
 }
 
 /**
+ * A thread still going: open, with an agent at work there (or in line), or waiting on a person (a question, an
+ * approval, "Esperando você"). A return scheduled for later (`laterAt`) alone isn't: nothing runs or waits until then.
+ * The channel's Threads button counts these.
+ */
+export const threadIsLive = (t: Pick<ThreadInfo, "state" | "working" | "needsYou" | "wait">) =>
+  t.state === "open" && (t.needsYou || t.working || Boolean(t.wait));
+
+/**
  * Messages a thread holds, for the lines and rows ("12 mensagens"). Plain
  * thread: its root and replies. Made from a range: the range and the replies
  * (its root is only the marker); moved messages are replies already.

@@ -11206,11 +11206,12 @@
       "see": "Ver"
     },
     "popover": {
-      "title": "Hilos",
-      "button_one": "Hilos: {{count}} en este canal",
-      "button_many": "Hilos: {{count}} en este canal",
-      "button_other": "Hilos: {{count}} en este canal",
-      "many": "{{count}}+",
+      "live_one": "Hilos: {{count}} en curso en este canal",
+      "live_many": "Hilos: {{count}} en curso en este canal",
+      "live_other": "Hilos: {{count}} en curso en este canal",
+      "liveNone": "Hilos: nada en curso en este canal",
+      "liveTitle": "Hilos. El número cuenta los que tienen un agente trabajando o esperando a alguien",
+      "closed": "Cerrados ({{count}})",
       "label": "Hilos en #{{channel}}",
       "in": "Hilos en #{{channel}}",
       "countArchived": "{{count}} · {{archived}} archivados",

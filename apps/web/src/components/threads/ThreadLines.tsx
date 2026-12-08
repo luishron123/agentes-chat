@@ -10,8 +10,8 @@ import {
   workTime,
 } from "@agenteschat/client/lib/agent-work";
 import { formatTime, joinNames, relativeTime } from "@agenteschat/client/lib/format";
-import { threadMessageCount, threadTitle } from "@agenteschat/client/lib/threads";
-import { AvatarStack, Button, CountBadge, Icon, Popover } from "@agenteschat/ui";
+import { threadIsLive, threadMessageCount, threadTitle } from "@agenteschat/client/lib/threads";
+import { AvatarStack, Button, CountBadge, Disclosure, Icon, Popover } from "@agenteschat/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -383,7 +383,11 @@ export function ArchivedThreadsNote({ channelId, count }: { channelId: string; c
   );
 }
 
-/** The channel header's "Threads (N)": a popover with this channel's threads and their state. */
+/**
+ * The channel header's Threads button: its number counts the threads still going (an agent at work there or waiting on
+ * someone, `threadIsLive`), none when nothing is. Its popover lists those first, then the open ones at rest, and the
+ * closed ones folded under "Fechadas (N)": nothing leaves the list, only the order and the count change.
+ */
 export function ChannelThreadsButton({ channelId, channelName }: { channelId: string; channelName: string }) {
   const { t, i18n } = useTranslation();
   const { org } = useOrg();
@@ -393,14 +397,34 @@ export function ChannelThreadsButton({ channelId, channelName }: { channelId: st
   const list = useChannelThreads(org.id, channelId, "all");
   const archived = useChannelThreads(org.id, channelId, "archived");
   const threads = list.data?.threads ?? [];
-  const more = Boolean(list.data?.nextCursor);
-  const count = more ? t("threads.popover.many", { count: threads.length }) : String(threads.length);
   const archivedCount = archived.data?.threads.length ?? 0;
+  const live = threads.filter(threadIsLive);
+  const resting = threads.filter((thread) => thread.state !== "closed" && !threadIsLive(thread));
+  const closed = threads.filter((thread) => thread.state === "closed");
   const go = (threadId: string) => {
     setOpen(false);
     if (actions?.openThread) actions.openThread(threadId);
     else void navigate({ to: "/org/$orgId/threads/$threadId", params: { orgId: org.id, threadId } });
   };
+  const row = (thread: ThreadInfo) => (
+    <button key={thread.id} type="button" className="thread-pop__row ac-mediarow" onClick={() => go(thread.id)}>
+      <span className="ac-mediarow__face">
+        <span className="thread-kind" aria-hidden="true">
+          <Icon name="thread" size={14} />
+        </span>
+      </span>
+      <span className="ac-mediarow__head thread-pop__name">
+        <b>{threadTitle(thread)}</b>
+      </span>
+      <span className="ac-mediarow__end">
+        <ThreadStatusChip thread={thread} face />
+      </span>
+      <small className="ac-mediarow__body thread-pop__sub">
+        {t("threads.messages", { count: threadMessageCount(thread) })} ·{" "}
+        {relativeTime(t, i18n.language, thread.lastActivityAt)}
+      </small>
+    </button>
+  );
   return (
     <Popover
       open={open}
@@ -413,11 +437,13 @@ export function ChannelThreadsButton({ channelId, channelName }: { channelId: st
         <button
           type="button"
           className="ac-btn ac-btn--ghost ac-btn--icon channel__icon channel__threads"
-          aria-label={t("threads.popover.button", { count: threads.length })}
-          title={t("threads.popover.title")}
+          aria-label={
+            live.length > 0 ? t("threads.popover.live", { count: live.length }) : t("threads.popover.liveNone")
+          }
+          title={t("threads.popover.liveTitle")}
         >
           <Icon name="thread" />
-          {threads.length > 0 && <CountBadge className="channel__icon-count">{count}</CountBadge>}
+          {live.length > 0 && <CountBadge className="channel__icon-count">{live.length}</CountBadge>}
         </button>
       }
     >
@@ -431,25 +457,13 @@ export function ChannelThreadsButton({ channelId, channelName }: { channelId: st
       </div>
       {threads.length === 0 && <p className="thread-pop__empty">{t("threads.popover.empty")}</p>}
       <div className="thread-pop__list">
-        {threads.map((thread) => (
-          <button key={thread.id} type="button" className="thread-pop__row ac-mediarow" onClick={() => go(thread.id)}>
-            <span className="ac-mediarow__face">
-              <span className="thread-kind" aria-hidden="true">
-                <Icon name="thread" size={14} />
-              </span>
-            </span>
-            <span className="ac-mediarow__head thread-pop__name">
-              <b>{threadTitle(thread)}</b>
-            </span>
-            <span className="ac-mediarow__end">
-              <ThreadStatusChip thread={thread} face />
-            </span>
-            <small className="ac-mediarow__body thread-pop__sub">
-              {t("threads.messages", { count: threadMessageCount(thread) })} ·{" "}
-              {relativeTime(t, i18n.language, thread.lastActivityAt)}
-            </small>
-          </button>
-        ))}
+        {live.map(row)}
+        {resting.map(row)}
+        {closed.length > 0 && (
+          <Disclosure summary={t("threads.popover.closed", { count: closed.length })} className="thread-pop__closed">
+            {closed.map(row)}
+          </Disclosure>
+        )}
       </div>
       {/* TODO(missions): "Nova missão aqui" goes in this footer when missions land (ADR 0029 §3). */}
       <div className="thread-pop__foot">

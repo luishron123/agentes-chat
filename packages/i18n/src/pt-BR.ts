@@ -11536,10 +11536,13 @@ export const ptBR = {
       see: "Ver",
     },
     popover: {
-      title: "Threads",
-      button_one: "Threads: {{count}} neste canal",
-      button_other: "Threads: {{count}} neste canal",
-      many: "{{count}}+",
+      /** The button's name: how many threads have an agent working or waiting on someone (its badge). */
+      live_one: "Threads: {{count}} em andamento neste canal",
+      live_other: "Threads: {{count}} em andamento neste canal",
+      liveNone: "Threads: nada em andamento neste canal",
+      liveTitle: "Threads. O número conta as que têm um agente trabalhando ou esperando alguém",
+      /** The fold that holds the closed threads, under the open ones. */
+      closed: "Fechadas ({{count}})",
       label: "Threads em #{{channel}}",
       in: "Threads em #{{channel}}",
       countArchived: "{{count}} · {{archived}} arquivadas",

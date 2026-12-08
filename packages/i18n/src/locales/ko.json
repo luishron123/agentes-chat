@@ -10402,9 +10402,10 @@
       "see": "보기"
     },
     "popover": {
-      "title": "스레드",
-      "button_other": "스레드: 이 채널에 {{count}}개",
-      "many": "{{count}}+",
+      "live_other": "스레드: 이 채널에서 진행 중 {{count}}개",
+      "liveNone": "스레드: 이 채널에서 진행 중인 것이 없어요",
+      "liveTitle": "스레드. 숫자는 에이전트가 작업 중이거나 누군가를 기다리는 스레드 수예요",
+      "closed": "닫힘 ({{count}})",
       "label": "#{{channel}}의 스레드",
       "in": "#{{channel}}의 스레드",
       "countArchived": "{{count}} · 보관됨 {{archived}}",

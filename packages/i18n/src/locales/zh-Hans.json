@@ -10451,9 +10451,10 @@
       "see": "查看"
     },
     "popover": {
-      "title": "话题",
-      "button_other": "话题：此频道中有 {{count}} 个",
-      "many": "{{count}}+",
+      "live_other": "话题：此频道有 {{count}} 个正在进行",
+      "liveNone": "话题：此频道没有正在进行的话题",
+      "liveTitle": "话题。数字统计有智能体正在工作或在等人回复的话题",
+      "closed": "已关闭（{{count}}）",
       "label": "#{{channel}} 中的话题",
       "in": "#{{channel}} 中的话题",
       "countArchived": "{{count}} · {{archived}} 个已归档",

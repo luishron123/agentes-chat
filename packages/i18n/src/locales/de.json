@@ -10861,10 +10861,11 @@
       "see": "Ansehen"
     },
     "popover": {
-      "title": "Threads",
-      "button_one": "Threads: {{count}} in diesem Kanal",
-      "button_other": "Threads: {{count}} in diesem Kanal",
-      "many": "{{count}}+",
+      "live_one": "Threads: {{count}} läuft gerade in diesem Kanal",
+      "live_other": "Threads: {{count}} laufen gerade in diesem Kanal",
+      "liveNone": "Threads: in diesem Kanal läuft gerade nichts",
+      "liveTitle": "Threads. Die Zahl zählt die, in denen ein Agent arbeitet oder auf jemanden wartet",
+      "closed": "Geschlossen ({{count}})",
       "label": "Threads in #{{channel}}",
       "in": "Threads in #{{channel}}",
       "countArchived": "{{count}} · {{archived}} archiviert",

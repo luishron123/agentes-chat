@@ -2,7 +2,7 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { eq, schema } from "@agenteschat/db";
 import { createAgentRuns, drainOutbox, getMessage, type Message, openDm, postPersonMessage } from "../src";
 import { threadAsk } from "../src/thread-ask";
-import { type Fixture, setup } from "./fixtures";
+import { addMember, type Fixture, setup } from "./fixtures";
 
 /**
  * "/thread" at the start of a person's message in a channel's main timeline: the agents answer it in the thread under
@@ -93,18 +93,106 @@ test("the router's pick for a /thread message answers under it and joins no run"
   expect((await runs()).find((r) => r.id === working?.id)?.pendingMessageIds).toEqual([]);
 });
 
-test("in a thread or a DM, /thread is plain words", async () => {
+test("in a thread or a DM between people, /thread is plain words", async () => {
   f = await setup({ reply: () => ({ chunks: ["Ok."] }) });
   const root = await say("@dev confere as lojas");
   await drainOutbox(f.db, f.handlers);
   const inThread = await say("/thread @dev e agora?", { threadId: root.id });
   expect(await row(inThread.id)).toMatchObject({ body: "/thread @dev e agora?", threadId: root.id });
 
+  const ana = await addMember(f.db, f.org.id, "member", "ana");
+  const people = await openDm(f.db, f.owner.id, f.org.id, { userId: ana.id });
+  const between = await say("/thread confere", { channelId: people.id });
+  expect(await row(between.id)).toMatchObject({ body: "/thread confere" });
+  expect((await row(between.id))?.meta).not.toMatchObject({ askThread: true });
+});
+
+test("in a DM with a bot, /thread A starts a run of its own that answers under A, no @ needed", async () => {
+  f = await setup({ reply: () => ({ chunks: ["Conferi o pedido A."] }) });
   const dm = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
-  const inDm = await say("/thread confere", { channelId: dm.id });
-  expect((await row(inDm.id))?.body).toBe("/thread confere");
-  const run = (await runs()).find((r) => r.triggerMessageId === inDm.id);
-  expect(run?.replyInThread ?? false).toBe(false);
+  const asking = await say("/thread confere o pedido A", { channelId: dm.id });
+  expect(await row(asking.id)).toMatchObject({ body: "confere o pedido A", threadId: null });
+  expect((await row(asking.id))?.meta).toMatchObject({ askThread: true });
+  const [run] = await runs();
+  expect(run).toMatchObject({
+    agentId: f.agent.id,
+    threadRootId: asking.id,
+    triggerMessageId: asking.id,
+    replyInThread: true,
+  });
+
+  await drainOutbox(f.db, f.handlers);
+  expect((await runs()).length).toBe(1);
+  const [reply] = await postsOf();
+  expect(reply).toMatchObject({ body: "Conferi o pedido A.", threadId: asking.id, channelId: dm.id });
+  const [opened] = await f.db.select().from(schema.threads).where(eq(schema.threads.rootMessageId, asking.id));
+  expect(opened?.openedByReplyAt).not.toBeNull();
+});
+
+test("in a DM, each /thread is a run of its own; a plain message neither joins one nor is joined", async () => {
+  f = await setup({ reply: () => ({ chunks: ["Ok."] }) });
+  const dm = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
+  const a = await say("/thread confere o pedido A", { channelId: dm.id });
+  const b = await say("/thread confere o pedido B", { channelId: dm.id });
+  const c = await say("e o tempo hoje?", { channelId: dm.id });
+  const d = await say("/thread confere o pedido D", { channelId: dm.id });
+
+  const all = await runs();
+  expect(all.map((r) => [r.triggerMessageId, r.threadRootId, r.replyInThread])).toEqual([
+    [a.id, a.id, true],
+    [b.id, b.id, true],
+    [c.id, c.id, false],
+    [d.id, d.id, true],
+  ]);
+  expect(all.map((r) => r.pendingMessageIds)).toEqual([[], [], [], []]);
+});
+
+test("in a DM, a reply in a /thread's thread goes to its run; a later plain message stays out", async () => {
+  f = await setup({ reply: () => ({ chunks: ["Ok."] }) });
+  const dm = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
+  const a = await say("/thread confere o pedido A", { channelId: dm.id });
+  const b = await say("/thread confere o pedido B", { channelId: dm.id });
+  const inA = await say("e o frete do A?", { channelId: dm.id, threadId: a.id });
+  const plain = await say("outra coisa", { channelId: dm.id });
+
+  const all = await runs();
+  expect(all.find((r) => r.triggerMessageId === a.id)?.pendingMessageIds).toEqual([inA.id]);
+  expect(all.find((r) => r.triggerMessageId === b.id)?.pendingMessageIds).toEqual([]);
+  expect(all.find((r) => r.triggerMessageId === plain.id)).toMatchObject({
+    threadRootId: plain.id,
+    replyInThread: false,
+  });
+  expect(all.length).toBe(3);
+});
+
+test("in a DM, a plain run at work doesn't take a /thread: it starts its own under the message", async () => {
+  f = await setup({ reply: () => ({ chunks: ["Ok."] }) });
+  const dm = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
+  const plain = await say("confere as lojas", { channelId: dm.id });
+  const [working] = await runs();
+  expect(working?.status).toBe("queued");
+  const asking = await say("/thread vê o deploy", { channelId: dm.id });
+  const next = await say("e o backup?", { channelId: dm.id });
+
+  const all = await runs();
+  expect(all.map((r) => [r.triggerMessageId, r.replyInThread])).toEqual([
+    [plain.id, false],
+    [asking.id, true],
+  ]);
+  expect(all[0]?.pendingMessageIds).toEqual([next.id]);
+  expect(all[1]?.pendingMessageIds).toEqual([]);
+});
+
+test("in a DM, a /thread run that ends done closes its thread by itself", async () => {
+  f = await setup({ reply: () => ({ chunks: ["Feito."] }) });
+  const dm = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
+  const asking = await say("/thread confere o pedido A", { channelId: dm.id });
+  await drainOutbox(f.db, f.handlers);
+
+  const [run] = await runs();
+  expect(run?.status).toBe("done");
+  const [thread] = await f.db.select().from(schema.threads).where(eq(schema.threads.rootMessageId, asking.id));
+  expect(thread).toMatchObject({ state: "closed", closedBy: null });
 });
 
 test("while a /thread run works, the next request in the channel starts its own run there; a reply in the thread joins", async () => {

@@ -111,8 +111,12 @@ export function keepWaitingQuotes(owner: string, keep: WaitingQuotesKeeper) {
   keeper = { owner, keep };
 }
 
-/** Forgets the passages held in memory (a reload, in tests); the keeper's stay. */
+/**
+ * Forgets every passage held in memory, waiting or remembered, and the keeper: signing out (whoever signs in next in
+ * this tab, the same person too, starts from what is written down) and a reload in tests. What a keeper wrote stays.
+ */
 export function resetWaitingQuotes() {
+  remembered.clear();
   waiting.clear();
   read.clear();
   keeper = null;

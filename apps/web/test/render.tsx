@@ -241,11 +241,16 @@ export async function renderApp(
     strict?: boolean;
     /** A reload of the same browser: keep what this browser wrote down (unsent composer text). */
     reload?: boolean;
+    /**
+     * The same tab, nothing reloaded (signing out and in again): what the app holds in memory stays as the last one
+     * left it, as does what this browser wrote down.
+     */
+    sameTab?: boolean;
   },
 ) {
   // Unsent composer text lives in localStorage, a flow's way back in sessionStorage: an app starts like a fresh
   // browser unless the test reloads one.
-  if (!options.reload) {
+  if (!options.reload && !options.sameTab) {
     forgetComposerDrafts();
     sessionStore.remove(STORAGE_KEYS.flowReturn);
   }
@@ -254,7 +259,7 @@ export async function renderApp(
   // So do the files waiting in a composer (`useFileDraft`).
   forgetFileDrafts();
   // And the passages quoted beside a draft, as held in memory (what was written down with the draft stays).
-  resetWaitingQuotes();
+  if (!options.sameTab) resetWaitingQuotes();
   // Each app starts in its own language (pt-BR), whatever page language a test before it showed (`showIn`).
   document.documentElement.lang = "";
   forgetExits();

@@ -6,7 +6,9 @@ setupDom();
 import { draftKeyOf } from "@agenteschat/client/lib/composer-drafts";
 import { forgetQuotes } from "@agenteschat/client/lib/quotes";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
+import { withComposerDraftsSignOut } from "@/hooks/useComposerDraft";
 import { createFakeApi, GENERAL_ID, ORG_ID, seedState } from "./fake-api";
+import { createFakeAuth } from "./fake-auth";
 import { renderApp, screen, settle } from "./render";
 
 afterEach(() => {
@@ -228,5 +230,61 @@ describe("Citar: the passages waiting beside a draft outlive a reload, as its wo
     expect(boxes().length).toBe(1);
     expect(boxes()[0]?.textContent).toContain(SECOND);
     expect(boxes()[0]?.textContent).not.toContain(FIRST);
+  });
+});
+
+describe("Citar: signing out forgets the passages waiting beside a draft, as it forgets its words", () => {
+  const quote = async (words: string) => {
+    await select(words);
+    await act(async () => fireEvent.click(screen().getByRole("button", { name: /Citar/ })));
+    await settle(2);
+  };
+  /** Quotes FIRST and types a sentence, not sent, then signs out the way the app does (`main.tsx`). */
+  const quoteThenSignOut = async (state: ReturnType<typeof withPlan>) => {
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
+    await settle(8);
+    await quote(FIRST);
+    await act(async () => fireEvent.change(composer(), { target: { value: "Na quinta." } }));
+    expect(boxes().length).toBe(1);
+    // Typing settles (the words are written down) before the menu's "Sair" is reached.
+    await act(() => new Promise((done) => setTimeout(done, 500)));
+    const { auth } = createFakeAuth();
+    await act(() => withComposerDraftsSignOut(auth).signOut());
+    cleanup();
+  };
+  /** Signed in again in the same tab: nothing reloaded. */
+  const signIn = async (state: ReturnType<typeof withPlan>) => {
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state), sameTab: true });
+    await settle(8);
+  };
+
+  test("the same person signing in again in the same tab finds the draft empty: no quote, no words", async () => {
+    const state = withPlan();
+    await quoteThenSignOut(state);
+    await signIn(state);
+    expect(composer().value).toBe("");
+    expect(boxes().length).toBe(0);
+  });
+
+  test("someone else signing in in the same tab sees nothing of the one before", async () => {
+    const state = withPlan();
+    await quoteThenSignOut(state);
+    if (state.me) state.me = { ...state.me, user: { ...state.me.user, id: "u-joao", name: "João" } };
+    await signIn(state);
+    expect(composer().value).toBe("");
+    expect(boxes().length).toBe(0);
+  });
+
+  test("after signing out and in again, a passage quoted then still outlives a reload", async () => {
+    const state = withPlan();
+    await quoteThenSignOut(state);
+    await signIn(state);
+    await quote(SECOND);
+    await act(async () => void window.dispatchEvent(new Event("pagehide")));
+    cleanup();
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state), reload: true });
+    await settle(4);
+    expect(boxes().length).toBe(1);
+    expect(boxes()[0]?.textContent).toContain(SECOND);
   });
 });

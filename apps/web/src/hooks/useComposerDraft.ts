@@ -1,5 +1,5 @@
 import { type ComposerDraft, readDraftBook, withDraft, withDraftQuotes } from "@agenteschat/client/lib/composer-drafts";
-import type { WaitingQuotesKeeper } from "@agenteschat/client/lib/quotes";
+import { resetWaitingQuotes, type WaitingQuotesKeeper } from "@agenteschat/client/lib/quotes";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AuthClient } from "@/auth/client";
 import { STORAGE_KEYS, storage } from "@/lib/storage";
@@ -54,12 +54,16 @@ export function forgetOnSignOut(forget: () => void) {
   alsoForget.add(forget);
 }
 
-/** Signing out forgets every unsent text (and waiting file) in this browser too (it may be someone else's next). */
+/**
+ * Signing out forgets every unsent text (and waiting file, and quoted passage held in memory) in this browser too (it
+ * may be someone else's next).
+ */
 export function withComposerDraftsSignOut(auth: AuthClient): AuthClient {
   return {
     ...auth,
     signOut: async () => {
       forgetComposerDrafts();
+      resetWaitingQuotes();
       for (const forget of alsoForget) forget();
       await auth.signOut();
     },

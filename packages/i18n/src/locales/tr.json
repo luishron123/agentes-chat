@@ -12019,6 +12019,7 @@
     "pc": "/pc",
     "pcText": "{{name}} bilgisayarında çalıştır",
     "pcInsert": "bunu bilgisayarında çalıştır: ",
+    "threadText": "bir alt başlıkta yanıtla",
     "add": {
       "button": "Ekle",
       "tipAttach": "dosya ekle",

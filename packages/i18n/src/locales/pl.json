@@ -13004,6 +13004,7 @@
     "pc": "/pc",
     "pcText": "uruchom na PC agenta {{name}}",
     "pcInsert": "uruchom to na swoim PC: ",
+    "threadText": "odpowiedz w wątku",
     "add": {
       "button": "Dodaj",
       "tipAttach": "załącz",

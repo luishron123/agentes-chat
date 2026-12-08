@@ -5,7 +5,7 @@ setupDom();
 
 import type { ApiClient } from "@agenteschat/client";
 import { draftKeyOf } from "@agenteschat/client/lib/composer-drafts";
-import { forgetQuotes } from "@agenteschat/client/lib/quotes";
+import { addWaitingQuote, forgetQuotes } from "@agenteschat/client/lib/quotes";
 import { fakeMicrophone } from "@agenteschat/ui/testing";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { createFakeApi, GENERAL_ID, ORG_ID, seedState } from "./fake-api";
@@ -25,6 +25,8 @@ const KEY = "sk-ant-api03-Zq8xW2pL5mN7vR1tY4uI9oP3aS6dF0gH-jK2lZ8xC5vB1nM4qW7eR9
 const PLAN = "Rodar a migração de preços na sexta de manhã, antes da abertura das lojas";
 const LEAK = `a chave do teste é ${KEY} e vale até sexta`;
 const PLAN_ID = "0193b6a4-7c1e-7d2a-9f3b-1a2b3c4d5e6f";
+/** A passage of code with its indent, quoted from João's plan message. */
+const CODE = 'precos.rodar({\n  loja: 1,\n  quando:   "sexta",\n})';
 const LEAK_ID = "0193b6a4-7c1e-7d2a-9f3b-1a2b3c4d5e70";
 
 type VoiceInput = Parameters<ApiClient["voice"]["send"]>[2];
@@ -93,9 +95,20 @@ describe("Citar with a command typed first", () => {
     await enter();
     const [post] = posts(state);
     // The server reads "/thread" only at the start of the body.
-    expect(post?.body).toBe(`/thread\n\n> ${PLAN}\n\ndá pra fazer na quinta?`);
+    expect(post?.body).toBe(`/thread dá pra fazer na quinta?\n\n> ${PLAN}`);
     expect(post?.quotes).toEqual([{ text: PLAN, messageId: PLAN_ID }]);
     expect(boxes().length).toBe(0);
+  });
+
+  test("with no passage waiting, a command's words go exactly as typed, never split", async () => {
+    const state = seedState();
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
+    await settle(8);
+    for (const words of ["/thread x", "/stop agora"]) {
+      await type(words);
+      await enter();
+    }
+    expect(posts(state).map((p) => p.body)).toEqual(["/thread x", "/stop agora"]);
   });
 });
 
@@ -177,5 +190,51 @@ describe("a key inside a passage waiting beside the draft", () => {
     expect(boxes()[0]?.textContent).toContain(PLAN);
     await enter();
     expect(posts(state).map((p) => p.body)).toEqual([`> ${PLAN}\n\nusa essa`]);
+  });
+
+  test("two passages, one with a key and one of code: Tirar do texto takes only the token, the code stays the same", async () => {
+    const state = withMessage(LEAK_ID, LEAK);
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
+    await settle(8);
+    await quote(LEAK);
+    addWaitingQuote(draftKeyOf(GENERAL_ID), CODE, { kind: "message", messageId: PLAN_ID });
+    await type("isso vale?");
+    await enter();
+    await act(async () =>
+      fireEvent.click(within(guard() as HTMLElement).getByRole("button", { name: "Tirar do texto" })),
+    );
+    await settle(4);
+    expect(boxes().length).toBe(2);
+    await enter();
+    const sent = posts(state);
+    expect(sent).toHaveLength(1);
+    const code = CODE.split("\n")
+      .map((line) => `> ${line}`)
+      .join("\n");
+    expect(sent[0]?.body).toBe(`> a chave do teste é e vale até sexta\n\n${code}\n\nisso vale?`);
+    expect(sent[0]?.quotes).toEqual([
+      { text: "a chave do teste é e vale até sexta", messageId: LEAK_ID },
+      { text: CODE, messageId: PLAN_ID },
+    ]);
+  });
+
+  test("a key only in what was typed, with a passage of code: Tirar do texto leaves the code and its source as they were", async () => {
+    const state = withMessage(PLAN_ID, PLAN);
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
+    await settle(8);
+    addWaitingQuote(draftKeyOf(GENERAL_ID), CODE, { kind: "message", messageId: PLAN_ID });
+    await type(`usa essa ${KEY}`);
+    await enter();
+    await act(async () =>
+      fireEvent.click(within(guard() as HTMLElement).getByRole("button", { name: "Tirar do texto" })),
+    );
+    await settle(4);
+    await enter();
+    const [post] = posts(state);
+    const code = CODE.split("\n")
+      .map((line) => `> ${line}`)
+      .join("\n");
+    expect(post?.body).toBe(`${code}\n\nusa essa`);
+    expect(post?.quotes).toEqual([{ text: CODE, messageId: PLAN_ID }]);
   });
 });

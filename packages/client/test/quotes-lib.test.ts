@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test";
 import { parseMarkdown } from "@agenteschat/ui/markdown";
+import { withoutApiKeysKeepingLayout } from "../src/lib/api-key-text";
 import { parseMissionCommand } from "../src/lib/missions";
 import {
   addWaitingQuote,
+  type DraftQuote,
   draftQuotes,
   dropWaitingQuote,
   editWaitingQuotes,
@@ -18,6 +20,8 @@ import {
 } from "../src/lib/quotes";
 
 const ID = "0193b6a4-7c1e-7d2a-9f3b-1a2b3c4d5e6f";
+// A made-up key in Anthropic's shape.
+const SECRET = "sk-ant-api03-Zq8xW2pL5mN7vR1tY4uI9oP3aS6dF0gH-jK2lZ8xC5vB1nM4qW7eR9tY2uI6oP0aS3dF";
 
 test("passages wait beside a draft in order, one taken out by its place, and go first as quote blocks", () => {
   const key = "waiting-test";
@@ -102,21 +106,55 @@ test("what the post carries: each passage with its source's id; a message still 
   expect(postedQuotes(undefined)).toEqual([]);
 });
 
-test("a command typed first stays first, the passages after it: /thread and the mission ones still read", () => {
+test("words typed starting with a command go first, whole, the passages after them; with none they go as typed", () => {
   const from = { kind: "message", messageId: ID } as const;
-  const quotes = [{ text: "Rodar na sexta", source: from }];
-  const thread = withQuotes(quotes, "/thread dá na quinta?");
-  expect(thread).toBe("/thread\n\n> Rodar na sexta\n\ndá na quinta?");
+  const q = [{ text: "trecho", source: from }];
+  // No passage: the words exactly as typed, a command's words not split from it (a literal "/thread x" in a thread).
+  for (const typed of ["/thread x", "/plan x", "/stop agora", "/mission y", "/thread"]) {
+    expect(withQuotes([], typed)).toBe(typed);
+    expect(withQuotes([], `  ${typed} `)).toBe(typed);
+  }
+  expect(withQuotes(q, "/thread x")).toBe("/thread x\n\n> trecho");
+  expect(withQuotes(q, "oi")).toBe("> trecho\n\noi");
+  const thread = withQuotes(q, "/thread dá na quinta?");
   // The server's test (packages/engine/src/thread-ask.ts): "/thread" at the very start.
   expect(/^\/thread(?:\s+|$)/i.test(thread)).toBe(true);
-  expect(withQuotes(quotes, "/thread")).toBe("/thread\n\n> Rodar na sexta");
-  expect(parseMissionCommand(withQuotes(quotes, "/mission revisar o plano"))).toEqual({
+  expect(withQuotes(q, "/thread")).toBe("/thread\n\n> trecho");
+  expect(parseMissionCommand(withQuotes(q, "/mission revisar o plano"))).toEqual({
     command: "mission",
-    arg: "> Rodar na sexta\n\nrevisar o plano",
+    arg: "revisar o plano\n\n> trecho",
   });
   // Not a command: a path, or a word after a slash further in, keeps the passages first.
-  expect(withQuotes(quotes, "/threads/abc está fora")).toBe("> Rodar na sexta\n\n/threads/abc está fora");
-  expect(withQuotes(quotes, "olha /thread")).toBe("> Rodar na sexta\n\nolha /thread");
+  expect(withQuotes(q, "/threads/abc está fora")).toBe("> trecho\n\n/threads/abc está fora");
+  expect(withQuotes(q, "olha /thread")).toBe("> trecho\n\nolha /thread");
+});
+
+test("taking a key out of the passages waiting: one without it stays the very same, one with it keeps its indent", () => {
+  const key = "edit-layout";
+  const from = { kind: "message", messageId: ID } as const;
+  const other = { kind: "message", messageId: "0193b6a4-7c1e-7d2a-9f3b-1a2b3c4d5e70" } as const;
+  const code = "const a = 1;\n  if (a) {\n    run(a,   b);\n  }";
+  addWaitingQuote(key, code, from);
+  addWaitingQuote(key, `config:\n  token: ${SECRET}\n  url:   x\n    ${SECRET} fim`, other);
+  const [before] = waitingQuotes(key);
+  editWaitingQuotes(key, withoutApiKeysKeepingLayout);
+  const after = waitingQuotes(key);
+  expect(after[0]).toBe(before as DraftQuote);
+  expect(after[0]?.text).toBe(code);
+  expect(after[1]).toEqual({ text: "config:\n  token:\n  url:   x\n    fim", source: other });
+  // Only a key, or nothing with words left: the passage goes.
+  addWaitingQuote(key, `  ${SECRET}  `, from);
+  editWaitingQuotes(key, withoutApiKeysKeepingLayout);
+  expect(waitingQuotes(key).map((q) => q.text)).toEqual([code, "config:\n  token:\n  url:   x\n    fim"]);
+  forgetQuotes(key);
+});
+
+test("withoutApiKeysKeepingLayout takes only the token: words around it, indent and line breaks stay", () => {
+  expect(withoutApiKeysKeepingLayout(`a chave é ${SECRET} e vale`)).toBe("a chave é e vale");
+  expect(withoutApiKeysKeepingLayout(`  ${SECRET} depois\n\tlinha`)).toBe("  depois\n\tlinha");
+  expect(withoutApiKeysKeepingLayout("sem chave,  dois  espaços\n  recuo  ")).toBe(
+    "sem chave,  dois  espaços\n  recuo  ",
+  );
 });
 
 test("editWaitingQuotes changes each passage waiting, drops one left empty, and keeps the order", () => {

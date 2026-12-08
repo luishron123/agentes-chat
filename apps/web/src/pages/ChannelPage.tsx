@@ -103,7 +103,7 @@ import {
 import type { AgentTab } from "@agenteschat/client/lib/agent-edit";
 import { foldTalk, TALK_LINE_CHARS, talksToAgent } from "@agenteschat/client/lib/agent-talk";
 import { returnsHere } from "@agenteschat/client/lib/agent-work";
-import { type FoundKey, looksLikeApiKey, withoutApiKeys } from "@agenteschat/client/lib/api-key-text";
+import { type FoundKey, looksLikeApiKey, withoutApiKeysKeepingLayout } from "@agenteschat/client/lib/api-key-text";
 import { approvalCardItems, asOfNow, cardDeadline } from "@agenteschat/client/lib/approval-card";
 import { artifactRefs } from "@agenteschat/client/lib/artifacts";
 import { canTalk, planKeepsOut, unavailableNotice } from "@agenteschat/client/lib/audience";
@@ -3538,7 +3538,7 @@ function ChannelView({
                                 onEdit={(text) => {
                                   setKeyAsk(null);
                                   // The key may be in a passage waiting: it leaves there too, so the next send is clean.
-                                  editWaitingQuotes(quoteKey, withoutApiKeys);
+                                  editWaitingQuotes(quoteKey, withoutApiKeysKeepingLayout);
                                   quotesChanged();
                                   setDraft(text);
                                   composer.current?.focus();

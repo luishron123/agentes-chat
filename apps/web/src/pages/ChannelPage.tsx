@@ -2251,9 +2251,10 @@ function ChannelView({
         },
       ]
     : [];
-  // "/thread" (the server reads it, like `/mission`): in a channel's main timeline (not a DM's, a code session's or a
-  // thread's page, which come with their `chrome`), the agents answer in the thread under the message.
-  if (!thread && !chrome) {
+  // "/thread" (the server reads it, like `/mission`): in a channel's main timeline or a DM's with an agent (not a DM
+  // between people, a code session's or a thread's page, which come with their `chrome`), the agents answer in the
+  // thread under the message; in the DM it is a work of its own there.
+  if (!thread && (!chrome || chrome.dmAgentId)) {
     commands.push({
       key: "thread",
       label: "/thread",

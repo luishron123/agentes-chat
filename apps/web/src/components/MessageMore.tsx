@@ -153,7 +153,10 @@ export function useMessageMenu(
       run: () => setSaving(text),
     });
     if (selected) {
-      // "Citar": the selected words into the composer, as a quote (the Q key does the same).
+      // "Citar": the selected words into the composer, as a quote (the Q key does the same). Read from the selection as
+      // the menu opens: once the menu is clicked, Safari may have moved or dropped it, and the links' targets with it.
+      const quoted = quotedWords(selected);
+      const source = selectionSource(message.id);
       const quote: MenuEntry[] = actions?.quote
         ? [
             {
@@ -161,7 +164,7 @@ export function useMessageMenu(
               id: "quote",
               label: t("contextMenu.quote"),
               icon: "quote",
-              run: () => actions.quote?.(quotedWords(selected), selectionSource(message.id)),
+              run: () => actions.quote?.(quoted, source),
             },
           ]
         : [];

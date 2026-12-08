@@ -310,6 +310,47 @@ describe("a picture's tile", () => {
   });
 });
 
+describe("an HTML file", () => {
+  test("its tile draws the page small and the viewer opens it as a page, in the sandbox of an agent's page", async () => {
+    const state = seedState();
+    const api = createFakeApi(state);
+    // Past the text the server keeps with a file (40,000 characters): read from the download.
+    const source = `<h1 id="hero">Painel de vendas</h1>${"<p>linha</p>".repeat(4000)}`;
+    const page = await api.artifacts.upload(ORG_ID, new File([source], "painel.html", { type: "text/html" }), {
+      channelId: ENG_ID,
+    });
+    state.messages.push({
+      id: "m-page",
+      channelId: ENG_ID,
+      threadId: null,
+      author: { type: "agent", id: ATLAS_ID },
+      body: "O protótipo.",
+      mentionedAgentIds: [],
+      agentRunId: "r-page",
+      meta: { artifacts: [{ id: page.id, version: 1 }] },
+      createdAt: new Date().toISOString(),
+    });
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(8);
+    const tile = card("painel.html");
+    expect(within(tile).getByRole("img", { name: "Página interativa. Abra para ver." })).toBeTruthy();
+    const thumb = tile.querySelector("iframe") as HTMLIFrameElement;
+    expect(thumb.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
+    expect(thumb.getAttribute("tabindex")).toBe("-1");
+
+    const dialog = await openCard("painel.html");
+    await settle(3);
+    expect(within(dialog).queryByText("Sem prévia para este tipo de arquivo. Baixe para abrir.")).toBeNull();
+    const frame = dialog.querySelector("iframe.artifact-html") as HTMLIFrameElement;
+    expect(frame.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
+    expect(frame.getAttribute("sandbox")).not.toContain("allow-same-origin");
+    expect(frame.getAttribute("src")).toMatch(/^(blob:|data:text\/html)/);
+    expect(frame.getAttribute("title")).toBe("Página: painel.html");
+    // The page is never inlined into our DOM.
+    expect(document.getElementById("hero")).toBeNull();
+  });
+});
+
 describe("a file card's right click (desktop app)", () => {
   test("who may delete it gets Mover para a lixeira, which asks first and sends it to the trash", async () => {
     const w = window as { __agentesDesktop?: unknown; __TAURI_INTERNALS__?: unknown };

@@ -150,21 +150,7 @@ function PreviewBody({
     case "block":
     case "poll":
     case "choices":
-      return (
-        <div className="drive-pv__sheet drive-pv__browser">
-          <span className="drive-pv__bar">
-            <i />
-            <i />
-            <i />
-          </span>
-          <span className="drive-pv__hero">{artifact.title}</span>
-          <span className="drive-pv__blocks">
-            <i />
-            <i />
-            <i />
-          </span>
-        </div>
-      );
+      return <PageSketch title={artifact.title} />;
     case "file":
       return <FilePreview content={content} artifact={artifact} onAudioFailed={onAudioFailed} />;
     // Live files (ADR 0196 §7), documents too (ADR 0200): drawn from the preview the server keeps.
@@ -174,6 +160,25 @@ function PreviewBody({
     case "canvas":
       return <LiveCover content={content} fileId={artifact.id} size={size} />;
   }
+}
+
+/** A page drawn as a browser window with its title: an agent's page, a block, an HTML file. */
+function PageSketch({ title }: { title: string }) {
+  return (
+    <div className="drive-pv__sheet drive-pv__browser">
+      <span className="drive-pv__bar">
+        <i />
+        <i />
+        <i />
+      </span>
+      <span className="drive-pv__hero">{title}</span>
+      <span className="drive-pv__blocks">
+        <i />
+        <i />
+        <i />
+      </span>
+    </div>
+  );
 }
 
 function FilePreview({
@@ -193,6 +198,13 @@ function FilePreview({
   const { url, failed } = usePreviewUrl(artifact.id, artifact.version, content.contentType, image);
   const ext = extensionOf(content.name) || t("drive.fileBadge");
   if (image && !failed) return url ? <img src={url} alt="" /> : null;
+  if (previewKind(content.contentType, content.name) === "page")
+    return (
+      <>
+        <PageSketch title={artifact.title} />
+        <span className="drive-pv__tag">{ext}</span>
+      </>
+    );
   if (kind === "pdf" || content.text !== undefined) {
     const lines =
       content.text

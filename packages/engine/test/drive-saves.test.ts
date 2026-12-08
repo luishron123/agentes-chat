@@ -342,6 +342,38 @@ describe("shared_drive", () => {
     expect(await titles(bob.id)).toEqual(["nota.md"]);
   });
 
+  test("upload_file: an .html is a page people open here, versions too; past a page's limit, a file", async () => {
+    await world();
+    const dm = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
+    const ctx = ctxOf(await runAfter(f.agent.id, dm.id, "manda o protótipo"));
+    const owner = { type: "person" as const, userId: f.owner.id };
+    computerFiles().set("prototipo.html", new TextEncoder().encode("<h1>Painel</h1>"));
+    const out = await call(ctx, "upload_file", { path: "prototipo.html", title: "Protótipo" });
+    expect(out.isError).toBeFalsy();
+    expect(out.content).toContain('Saved prototipo.html as the page "Protótipo" (html)');
+    const id = (out.data as { artifact: { id: string } }).artifact.id;
+    expect((await getArtifact(f.artifactDeps, owner, f.org.id, id)).content).toMatchObject({
+      kind: "html",
+      html: "<h1>Painel</h1>",
+    });
+
+    computerFiles().set("prototipo.html", new TextEncoder().encode("<h1>Painel v2</h1>"));
+    const next = await call(ctx, "upload_file", { path: "prototipo.html", artifact_id: id });
+    expect(next.isError).toBeFalsy();
+    const page = await getArtifact(f.artifactDeps, owner, f.org.id, id);
+    expect(page.version).toBe(2);
+    expect(page.content).toMatchObject({ kind: "html", html: "<h1>Painel v2</h1>" });
+
+    // Bigger than a page may be: the file as it is.
+    computerFiles().set("grande.html", new TextEncoder().encode("a".repeat(2_000_001)));
+    const big = await call(ctx, "upload_file", { path: "grande.html" });
+    expect(big.content).toContain("(file,");
+    // And a page can't take a version too big to be one.
+    const refused = await call(ctx, "upload_file", { path: "grande.html", artifact_id: id });
+    expect(refused.isError).toBe(true);
+    expect(refused.content).toContain("can't be a new version of the page");
+  });
+
   test("upload_file filing in a folder or the shared Drive saves quietly: no card, unless post asks for one", async () => {
     await world();
     const dm = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });

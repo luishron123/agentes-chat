@@ -29,7 +29,7 @@ import { Markdown } from "@/lib/markdown";
 import { useToast } from "@/lib/toast";
 import { useArtifactDownload, useDeleteArtifact } from "./ArtifactActions";
 import { FileAudio } from "./FileAudio";
-import { FileVideo, MAX_THUMB_BYTES, usePreviewUrl } from "./FileView";
+import { FileVideo, MAX_THUMB_BYTES, usePageText, usePreviewUrl } from "./FileView";
 import { HtmlFrame } from "./HtmlFrame";
 import { MermaidDiagram } from "./Mermaid";
 import { PdfCover } from "./PdfCover";
@@ -42,6 +42,8 @@ const COVER_FILES = 4;
 const COVER_LINES = 12;
 /** The start of a document drawn on its cover (cut at a line, never mid-word). */
 const COVER_CHARS = 1200;
+/** HTML files up to a page's limit (`ARTIFACT_LIMITS.htmlBytes`) are drawn on their tile; bigger ones in the viewer. */
+const MAX_PAGE_COVER_BYTES = 2_000_000;
 
 /**
  * An attachment on a message as a tile of one size, so several sit side by side: what it holds drawn small on top
@@ -241,6 +243,13 @@ export function ArtifactCard({ artifact: ref, alone = false }: { artifact: Artif
           fallback={<TypeCover content={content} />}
         />
       ),
+    });
+  // An HTML file is drawn small as a page, as an agent's page is.
+  if (previewKind(content.contentType, content.name) === "page" && content.size <= MAX_PAGE_COVER_BYTES)
+    return tile({
+      icon,
+      meta,
+      cover: <FilePageCover content={content} artifactId={a.id} version={a.shownVersion} title={a.title} />,
     });
   return tile({
     icon,
@@ -695,6 +704,25 @@ function FileCover({ content }: { content: ArtifactFileContent }) {
   ) : (
     <p className="artifact-tile__text">{lines}</p>
   );
+}
+
+/** An HTML file's cover: its page drawn small once its text is here; its type if it can't be read. */
+function FilePageCover({
+  content,
+  artifactId,
+  version,
+  title,
+}: {
+  content: ArtifactFileContent;
+  artifactId: string;
+  version: number;
+  title: string;
+}) {
+  const { t } = useTranslation();
+  const { html, failed } = usePageText(content, artifactId, version, true);
+  if (failed) return <TypeCover content={content} />;
+  if (html === null) return null;
+  return <PageThumbnail html={html} label={t("artifacts.htmlPreview")} title={t("artifacts.htmlFrame", { title })} />;
 }
 
 /** No preview: the type's icon and its extension, quiet in the middle. */

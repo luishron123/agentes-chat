@@ -347,3 +347,14 @@ export function HtmlFrame({
     </>
   );
 }
+
+/** A page in the viewer, with what it may do above it: an agent's page or an HTML file (ADR 0019). */
+export function PageView({ html, title }: { html: string; title: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="stack-4" style={{ gap: 8, height: "100%" }}>
+      <p className="small muted">{t("artifacts.htmlNote")}</p>
+      <HtmlFrame html={html} title={t("artifacts.htmlFrame", { title })} />
+    </div>
+  );
+}

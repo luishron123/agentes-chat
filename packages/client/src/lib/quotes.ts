@@ -174,7 +174,7 @@ export function dropWaitingQuote(key: string, index: number) {
 
 /**
  * Each passage waiting beside the draft `key` as `edit` leaves it (a key taken out, "Tirar do texto"); one left with
- * no words goes. Written down as the others are.
+ * nothing but blanks goes. Written down as the others are.
  */
 export function editWaitingQuotes(key: string, edit: (text: string) => string) {
   const list = waitingList(key);
@@ -187,7 +187,8 @@ export function editWaitingQuotes(key: string, edit: (text: string) => string) {
       .replace(/^(?:[ \t]*\n)+/, "")
       .replace(/\n{3,}/g, "\n\n")
       .trimEnd();
-    return /[\p{L}\p{N}]/u.test(text) ? [{ ...q, text }] : [];
+    // Only blank left goes; symbols or code ("{ }", "};", "---") stay as they were in the passage.
+    return text.trim() ? [{ ...q, text }] : [];
   });
   if (next.length !== list.length || next.some((q, i) => q !== list[i])) setWaiting(key, next);
 }

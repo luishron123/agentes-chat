@@ -12159,6 +12159,7 @@
     "pcText": "uitvoeren op de pc van {{name}}",
     "pcText_female": "uitvoeren op de pc van {{name}}",
     "pcInsert": "voer dit uit op je pc:",
+    "threadText": "in een thread antwoorden",
     "add": {
       "button": "Toevoegen",
       "tipAttach": "bijvoegen",

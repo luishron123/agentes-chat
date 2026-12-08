@@ -11587,6 +11587,7 @@
     "pc": "/pc",
     "pcText": "{{name}}のPCで実行",
     "pcInsert": "これをあなたのPCで実行して:",
+    "threadText": "スレッドで返信",
     "add": {
       "button": "追加",
       "tipAttach": "添付",

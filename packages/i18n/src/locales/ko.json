@@ -11581,6 +11581,7 @@
     "pc": "/pc",
     "pcText": "{{name}}의 PC에서 실행",
     "pcInsert": "PC에서 실행: ",
+    "threadText": "스레드로 답하기",
     "add": {
       "button": "추가",
       "tipAttach": "첨부",

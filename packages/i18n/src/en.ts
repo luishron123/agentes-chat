@@ -12911,6 +12911,8 @@ export const en = {
     pc: "/pc",
     pcText: "run on {{name}}'s PC",
     pcInsert: "run this on your PC: ",
+    /** "/thread" at the start of a message in a channel: the agents answer it in the thread under it. */
+    threadText: "answer this in a thread",
     /** The round "+" at the start of the message box and its menu (each item's name comes from elsewhere). */
     add: {
       button: "Add",

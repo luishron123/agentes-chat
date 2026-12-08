@@ -27,7 +27,7 @@ import { audienceSql, notifyBlocked } from "./audience";
 import { postRefusal, requireChannelAccess } from "./channels";
 import { admitCodeMembers, codeAgentSql } from "./code-sessions";
 import { CONFIDENTIAL_STUB, confidentialThreadSql, threadIsConfidential, unsealed } from "./confidential";
-import { requireDmWriter } from "./dms";
+import { dmAgents, requireDmWriter } from "./dms";
 import { ConflictError, NotFoundError, ValidationError } from "./errors";
 import {
   type DecidedBy,
@@ -958,7 +958,8 @@ export async function insertMessageWithRuns(
         and rm.id = ${threadId}::uuid))))`;
   // Where it reaches runs from (`joinsRun`) when it is new in the main timeline. It calls several agents: where it
   // answers in the thread under it, it joins none of their runs (ADR 0214 §5).
-  // A person's "/thread" there (`threadAsk`, a regular channel's only): it joins no run and its runs answer under it.
+  // A person's "/thread" there (`threadAsk`, a regular channel's or a DM's with an agent): it joins no run and its runs
+  // answer under it.
   const askedThread = person && !threadId && input.meta?.[ASK_THREAD_META] === true;
   const main: Arrival = {
     main: { userId, several: sql`((select count(*) from answering) > 1)`, asked: askedThread },
@@ -1560,9 +1561,14 @@ export async function postPersonMessage(
   // A resend found before the judge call (no cost again); a resend racing the first send is caught by the insert.
   const resent = clientId ? await sentWithClientId(deps.db, orgId, userId, clientId) : null;
   if (resent) return resendView(deps, orgId, resent);
-  // "/thread" at the start, in a regular channel's main timeline: the agents answer it in the thread under it.
+  // "/thread" at the start, in a regular channel's main timeline or a DM's with an agent: the agents answer it in the
+  // thread under it. In the DM it starts a work of its own there: the DM's next messages don't join it, nor it theirs.
+  const mayAsk = !input.threadId && (channel.kind === "channel" || channel.kind === "dm");
+  const found = mayAsk ? threadAsk(input.body) : null;
   const ask =
-    !input.threadId && channel.kind === "channel" ? threadAsk(input.body) : { body: input.body, asked: false };
+    found?.asked && (channel.kind === "channel" || (await dmAgents(deps.db, orgId, channelId)).length > 0)
+      ? found
+      : { body: input.body, asked: false };
   const body = ask.body;
   const judged = { orgId, channelId, userId, body, threadId: input.threadId };
   const [replyTo, quotes, files, media, addressees, everyone] = await Promise.all([

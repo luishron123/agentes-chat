@@ -2956,8 +2956,6 @@
     "reply": "답장",
     "quoteOf": "{{name}}에게 답장: {{excerpt}}. 메시지 보기",
     "quoteGone": "원본 메시지가 삭제되었습니다",
-    "quotedFrom": "{{name}}에서 인용: {{excerpt}}. 메시지 보기",
-    "quotedFromFile": "{{name}}에서 인용: {{excerpt}}. 파일 열기",
     "quoteNoWords": "텍스트 없는 메시지",
     "replyingTo": "{{name}}님에게 답장 중",
     "quoteFull": "이 메시지에는 이미 인용이 {{max}}개 있습니다. 보낸 뒤 다음 메시지에서 이어서 작성하세요.",

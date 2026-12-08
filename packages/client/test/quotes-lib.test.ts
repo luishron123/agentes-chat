@@ -7,7 +7,6 @@ import {
   MAX_QUOTES,
   postedQuotes,
   QUOTE_CHARS,
-  quotedFrom,
   quotePassage,
   rememberQuote,
 } from "../src/lib/quotes";
@@ -76,31 +75,4 @@ test("what the post carries: each passage with its source's id; a message still 
     { text: "b", artifactId: ID },
   ]);
   expect(postedQuotes(undefined)).toEqual([]);
-});
-
-test("a sent message's quote sources: once each, in order, only as the server checked them", () => {
-  const ada = {
-    kind: "message",
-    messageId: ID,
-    threadId: null,
-    author: { type: "agent", id: "a-1" },
-    authorName: "Ada",
-  };
-  const doc = { kind: "file", artifactId: "f-1", title: "Plano de preços" };
-  expect(
-    quotedFrom({
-      quotes: [
-        { text: "na sexta", source: ada },
-        { text: "às 10h", source: ada },
-        { text: "margem de 30%", source: doc },
-        // The copy still on its way: an id the server hasn't checked, no author.
-        { text: "sábado", source: { kind: "message", messageId: "local-1" } },
-      ],
-    }),
-  ).toEqual([
-    { ...ada, author: { type: "agent", id: "a-1" }, text: "na sexta" } as never,
-    { ...doc, text: "margem de 30%" } as never,
-  ]);
-  expect(quotedFrom(undefined)).toEqual([]);
-  expect(quotedFrom({ quotes: "x" })).toEqual([]);
 });

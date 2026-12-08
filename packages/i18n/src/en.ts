@@ -3392,9 +3392,6 @@ export const en = {
     reply: "Reply",
     quoteOf: "Reply to {{name}}: {{excerpt}}. See the message",
     quoteGone: "Original message deleted",
-    /** "Citar": above a message, where a passage it quotes came from: a message (opens it) or a file (opens it). */
-    quotedFrom: "Quoted from {{name}}: {{excerpt}}. See the message",
-    quotedFromFile: "Quoted from {{name}}: {{excerpt}}. Open the file",
     quoteNoWords: "Message with no text",
     replyingTo: "Replying to {{name}}",
     /** "Quote" refused: one message holds at most {{max}} quotes. */

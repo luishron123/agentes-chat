@@ -2956,8 +2956,6 @@
     "reply": "回复",
     "quoteOf": "回复 {{name}}：{{excerpt}}。查看消息",
     "quoteGone": "原消息已删除",
-    "quotedFrom": "引用自 {{name}}：{{excerpt}}。查看消息",
-    "quotedFromFile": "引用自 {{name}}：{{excerpt}}。打开文件",
     "quoteNoWords": "无文字消息",
     "replyingTo": "正在回复 {{name}}",
     "quoteFull": "这条消息已有 {{max}} 条引用。请先发送，再在下一条中继续。",

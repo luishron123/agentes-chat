@@ -4021,18 +4021,6 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
             excerpt: quoted.body.replace(/\s+/g, " ").trim().slice(0, 200),
           };
         }
-        // Like the server (`quoteRefsFor`): each quoted passage of a message of this conversation, with its author.
-        const quotes = (input.quotes ?? []).flatMap((q) => {
-          const from = q.messageId ? state.messages.find((m) => m.id === q.messageId) : undefined;
-          if (!from || from.channelId !== channelId) return [];
-          const who =
-            from.author.type === "agent"
-              ? state.agents.find((a) => a.id === from.author.id)?.name
-              : state.members.find((m) => m.userId === from.author.id)?.name;
-          const source = { kind: "message", messageId: from.id, threadId: from.threadId, author: from.author };
-          return [{ text: q.text, source: { ...source, authorName: who ?? "" } }];
-        });
-        if (quotes.length > 0) meta.quotes = quotes;
         if (input.attachments?.length) meta.artifacts = input.attachments.map((a) => ({ id: a, version: 1 }));
         // Like the server (ADR 0091): a GIF looked up again (its size and title are the provider's), a sticker as sent.
         const media = input.media;

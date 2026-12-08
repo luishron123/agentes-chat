@@ -3235,8 +3235,6 @@ export const ptBR = {
     reply: "Responder",
     quoteOf: "Resposta a {{name}}: {{excerpt}}. Ver a mensagem",
     quoteGone: "Mensagem original apagada",
-    quotedFrom: "Citado de {{name}}: {{excerpt}}. Ver a mensagem",
-    quotedFromFile: "Citado de {{name}}: {{excerpt}}. Abrir o arquivo",
     quoteNoWords: "Mensagem sem texto",
     replyingTo: "Respondendo a {{name}}",
     quoteFull: "Esta mensagem já tem {{max}} citações. Envie e continue na próxima.",

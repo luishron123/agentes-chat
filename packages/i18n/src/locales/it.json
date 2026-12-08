@@ -3194,8 +3194,6 @@
     "reply": "Rispondi",
     "quoteOf": "Risposta a {{name}}: {{excerpt}}. Vedi il messaggio",
     "quoteGone": "Messaggio originale eliminato",
-    "quotedFrom": "Citato da {{name}}: {{excerpt}}. Vedi il messaggio",
-    "quotedFromFile": "Citato da {{name}}: {{excerpt}}. Apri il file",
     "quoteNoWords": "Messaggio senza testo",
     "replyingTo": "Risposta a {{name}}",
     "quoteFull": "Questo messaggio ha già {{max}} citazioni. Invialo e continua nel prossimo.",

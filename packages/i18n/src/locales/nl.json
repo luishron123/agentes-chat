@@ -3079,8 +3079,6 @@
     "reply": "Beantwoorden",
     "quoteOf": "Antwoord op {{name}}: {{excerpt}}. Bekijk het bericht",
     "quoteGone": "Oorspronkelijk bericht verwijderd",
-    "quotedFrom": "Geciteerd uit {{name}}: {{excerpt}}. Bekijk het bericht",
-    "quotedFromFile": "Geciteerd uit {{name}}: {{excerpt}}. Open het bestand",
     "quoteNoWords": "Bericht zonder tekst",
     "replyingTo": "Antwoord aan {{name}}",
     "quoteFull": "Dit bericht heeft al {{max}} citaten. Verstuur het en ga verder in het volgende.",

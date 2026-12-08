@@ -3316,8 +3316,6 @@
     "reply": "Odpowiedz",
     "quoteOf": "Odpowiedź do {{name}}: {{excerpt}}. Zobacz wiadomość",
     "quoteGone": "Pierwotna wiadomość została usunięta",
-    "quotedFrom": "Cytat – {{name}}: {{excerpt}}. Zobacz wiadomość",
-    "quotedFromFile": "Cytat – {{name}}: {{excerpt}}. Otwórz plik",
     "quoteNoWords": "Wiadomość bez tekstu",
     "replyingTo": "Odpowiadasz: {{name}}",
     "quoteFull": "Ta wiadomość ma już {{max}} cytatów. Wyślij ją i kontynuuj w następnej.",

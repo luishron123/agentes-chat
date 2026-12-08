@@ -1284,7 +1284,9 @@ describe("html shim", () => {
       return "blob:file-refused";
     };
     try {
-      const { container } = render(<HtmlFrame html="<h1>Painel de vendas</h1>" title="card" thumbnail scripts={false} />);
+      const { container } = render(
+        <HtmlFrame html="<h1>Painel de vendas</h1>" title="card" thumbnail scripts={false} />,
+      );
       await settle(1);
       const frame = container.querySelector("iframe") as HTMLIFrameElement;
       expect(frame.getAttribute("sandbox")).toBe("");

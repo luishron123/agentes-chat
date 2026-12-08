@@ -12484,6 +12484,7 @@
     "pcText": "ejecutar en la PC de {{name}}",
     "pcText_female": "ejecutar en la PC de {{name}}",
     "pcInsert": "ejecuta esto en tu PC: ",
+    "threadText": "responder en un hilo",
     "add": {
       "button": "Añadir",
       "tipAttach": "adjuntar",

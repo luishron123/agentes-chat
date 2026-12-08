@@ -12587,6 +12587,7 @@
     "pcText": "esegui sul PC di {{name}}",
     "pcText_female": "esegui sul PC di {{name}}",
     "pcInsert": "esegui questo sul tuo PC: ",
+    "threadText": "rispondere in un thread",
     "add": {
       "button": "Aggiungi",
       "tipAttach": "allega",

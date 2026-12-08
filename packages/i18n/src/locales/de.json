@@ -12089,6 +12089,7 @@
     "pc": "/pc",
     "pcText": "auf dem PC von {{name}} ausführen",
     "pcInsert": "führ das auf deinem PC aus: ",
+    "threadText": "in einem Thread antworten",
     "add": {
       "button": "Hinzufügen",
       "tipAttach": "anhängen",

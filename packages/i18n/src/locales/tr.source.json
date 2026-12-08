@@ -29366,6 +29366,9 @@
   "composer.pcInsert": {
     "value": "run this on your PC: "
   },
+  "composer.threadText": {
+    "value": "answer this in a thread"
+  },
   "composer.add.button": {
     "value": "Add"
   },

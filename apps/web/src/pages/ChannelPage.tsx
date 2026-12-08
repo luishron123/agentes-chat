@@ -2147,6 +2147,17 @@ function ChannelView({
         },
       ]
     : [];
+  // "/thread" (the server reads it, like `/mission`): in a channel's main timeline (not a DM's, a code session's or a
+  // thread's page, which come with their `chrome`), the agents answer in the thread under the message.
+  if (!thread && !chrome) {
+    commands.push({
+      key: "thread",
+      label: "/thread",
+      description: t("composer.threadText"),
+      leading: <Icon name="thread" size={16} />,
+      insert: "/thread ",
+    });
+  }
   // Mission commands (English, like the server's): `/mission` anywhere with an agent; the rest in a mission's thread.
   const threadMission = useThreadMission(org.id, thread?.id);
   const homeMission = threadMission.data && isOpenMission(threadMission.data) ? threadMission.data : null;

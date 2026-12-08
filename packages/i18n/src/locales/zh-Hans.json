@@ -11657,6 +11657,7 @@
     "pcText": "在 {{name}} 的电脑上运行",
     "pcText_female": "在 {{name}} 的电脑上运行",
     "pcInsert": "在你的电脑上运行：",
+    "threadText": "在话题中回复",
     "add": {
       "button": "添加",
       "tipAttach": "附件",

@@ -5,11 +5,12 @@ import { FOLLOW_UP_JOB } from "./follow-through";
 
 /**
  * A run that answered in a thread of its own (`reply_in_thread`: under the message that asked it in a channel that
- * replies in threads, ADR 0214) ended done, and nothing there waits: no run at work or waiting, no open question, no
- * pending approval, no open request to another agent, no return (`follow_up`) still to come. The thread closes itself,
- * as "Fechar" does but by nobody (`closed_by` null), and anyone's reply reopens it. A thread a person started with
- * "Responder" is never the run's own (its runs answer there without `reply_in_thread`), nor is a mission's, a work's or
- * a background run's. The apps hear it at once. Returns the thread that closed.
+ * replies in threads, ADR 0214, or under a "/thread" of a channel or a DM) ended done, and nothing there waits: no run
+ * at work or waiting, no open question, no pending approval, no open request to another agent, no return (`follow_up`)
+ * still to come. The thread closes itself, as "Fechar" does but by nobody (`closed_by` null), and anyone's reply
+ * reopens it. A thread a person started with "Responder" is never the run's own (its runs answer there without
+ * `reply_in_thread`), nor is a mission's, a work's or a background run's. The apps hear it at once. Returns the thread
+ * that closed.
  */
 export async function closeDoneTurnThread(
   db: Executor,
@@ -21,7 +22,7 @@ export async function closeDoneTurnThread(
     pubsub,
     runId,
     sql`select r.org_id, r.channel_id, r.thread_root_id from agent_runs r
-        join channels c on c.id = r.channel_id and c.kind = 'channel'
+        join channels c on c.id = r.channel_id and c.kind in ('channel', 'dm')
         where r.id = ${runId}::uuid and r.status = 'done' and r.reply_in_thread and r.work_id is null
           and not r.background`,
   );

@@ -116,7 +116,8 @@ type Way = "blob" | "data";
  */
 let blobRefused = false;
 
-function firstWays(): Way[] {
+function firstWays(dataOnly = false): Way[] {
+  if (dataOnly) return ["data"];
   return blobRefused || typeof URL.createObjectURL !== "function" ? ["data", "blob"] : ["blob", "data"];
 }
 
@@ -164,9 +165,12 @@ export function forgetPageUrls() {
 /**
  * How a page gets into its frame: a blob URL, a data URL where that is refused, and `failed` if neither started.
  * `onLoad` goes on the frame: a load with no word from the page moves on to the next way at once.
+ *
+ * `dataOnly`: a page whose scripts are off never says it started, so a blob refused (Safari and the Mac app turn
+ * blob pages down in a sandboxed frame) would never be told from one shown: it goes by data URL from the start.
  */
-export function usePageUrl(page: string, ready: boolean) {
-  const [load, setLoad] = useState(() => ({ ways: firstWays(), step: 0 }));
+export function usePageUrl(page: string, ready: boolean, dataOnly = false) {
+  const [load, setLoad] = useState(() => ({ ways: firstWays(dataOnly), step: 0 }));
   const [url, setUrl] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<string | null>(null);
   const way: Way | undefined = load.ways[load.step];
@@ -176,8 +180,8 @@ export function usePageUrl(page: string, ready: boolean) {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new page starts over
   useEffect(() => {
-    setLoad({ ways: firstWays(), step: 0 });
-  }, [page]);
+    setLoad({ ways: firstWays(dataOnly), step: 0 });
+  }, [page, dataOnly]);
 
   const next = useCallback((step: number) => setLoad((l) => (l.step === step ? { ...l, step: step + 1 } : l)), []);
 
@@ -281,7 +285,7 @@ export function HtmlFrame({
   // A page that runs nothing can't be quoted from (its words are told by its script).
   const quotable = Boolean(onSelection) && scripts;
   const page = useMemo(() => withShim(html, quotable), [html, quotable]);
-  const { url, failed, onLoad: loadedWay } = usePageUrl(page, ready || !scripts);
+  const { url, failed, onLoad: loadedWay } = usePageUrl(page, ready || !scripts, !scripts);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new page starts over
   useEffect(() => {

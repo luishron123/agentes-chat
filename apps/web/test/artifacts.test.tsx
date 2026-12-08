@@ -1268,29 +1268,51 @@ describe("html shim", () => {
       expect(container.querySelector("iframe")?.getAttribute("sandbox")).toBe("");
       // Such a page never says it started: it isn't taken for one the browser refused (READY_MS, 4 s).
       await act(() => new Promise((r) => setTimeout(r, 4500)));
-      expect(container.querySelector("iframe")?.getAttribute("src")).toBe("blob:file-page");
+      expect(container.querySelector("iframe")?.getAttribute("src")).toMatch(/^data:text\/html/);
     } finally {
       URL.createObjectURL = create;
       URL.revokeObjectURL = revoke;
     }
   }, 15_000);
 
-  test("with scripts off the page counts as drawn once its frame has loaded (its tile leaves its loading look)", async () => {
+  test("with scripts off the page goes by data URL at once: Safari and the Mac app refuse a blob page there, unseen", async () => {
+    forgetPageUrls();
     const create = URL.createObjectURL;
-    URL.createObjectURL = () => "blob:file-drawn";
+    let blobs = 0;
+    URL.createObjectURL = () => {
+      blobs++;
+      return "blob:file-refused";
+    };
     try {
-      let drawn = 0;
-      const { container } = render(
-        <HtmlFrame html="<h1>y</h1>" title="card" thumbnail scripts={false} onDrawn={() => drawn++} />,
-      );
+      const { container } = render(<HtmlFrame html="<h1>Painel de vendas</h1>" title="card" thumbnail scripts={false} />);
       await settle(1);
       const frame = container.querySelector("iframe") as HTMLIFrameElement;
-      expect(drawn).toBe(0);
-      await act(async () => fireEvent.load(frame));
-      expect(drawn).toBe(1);
+      expect(frame.getAttribute("sandbox")).toBe("");
+      expect(frame.getAttribute("src")).toMatch(/^data:text\/html/);
+      expect(decodeURIComponent(frame.getAttribute("src") ?? "")).toContain("Painel de vendas");
+      expect(blobs).toBe(0);
+      // A page that runs its scripts still goes by blob first.
+      const run = render(<HtmlFrame html="<h1>z</h1>" title="page" />);
+      await settle(1);
+      expect(run.container.querySelector("iframe")?.getAttribute("src")).toBe("blob:file-refused");
     } finally {
       URL.createObjectURL = create;
+      forgetPageUrls();
     }
+  });
+
+  test("with scripts off the page counts as drawn once its frame has loaded (its tile leaves its loading look)", async () => {
+    let drawn = 0;
+    const { container } = render(
+      <HtmlFrame html="<h1>y</h1>" title="card" thumbnail scripts={false} onDrawn={() => drawn++} />,
+    );
+    await settle(1);
+    const frame = container.querySelector("iframe") as HTMLIFrameElement;
+    expect(frame.getAttribute("src")).toMatch(/^data:text\/html/);
+    // Not before its page is in: only a load of the page itself.
+    expect(drawn).toBe(0);
+    await act(async () => fireEvent.load(frame));
+    expect(drawn).toBe(1);
   });
 
   test("the card's frame loads the page behind the policy", async () => {

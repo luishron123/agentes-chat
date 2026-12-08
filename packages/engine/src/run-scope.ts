@@ -14,12 +14,13 @@ export const inChannelRun = (r: SQL) =>
 /**
  * SQL: a run asked by a message in `channelId` (in the thread `threadId`, null for the main timeline) answers in the
  * thread under that message (`agent_runs.reply_in_thread`, ADR 0214): asked in a regular channel's main timeline
- * while the channel replies in threads, or by a message that asked for it (`asked`: "/thread", `threadAsk`). Read
- * once, when the run is created.
+ * while the channel replies in threads, or by a message that asked for it (`asked`: "/thread", `threadAsk`), in a
+ * regular channel or a DM. Read once, when the run is created.
  */
 export const repliesInThreadSql = (channelId: string, threadId: string | null, asked: boolean | SQL = false) =>
   sql<boolean>`(${threadId}::uuid is null and exists (select 1 from channels rc where rc.id = ${channelId}::uuid
-    and rc.kind = 'channel' and (rc.reply_in_threads or ${asked === true ? sql`true` : asked === false ? sql`false` : asked})))`;
+    and ((rc.kind = 'channel' and rc.reply_in_threads)
+      or (rc.kind in ('channel', 'dm') and ${asked === true ? sql`true` : asked === false ? sql`false` : asked}))))`;
 
 /**
  * SQL: the message `messageId`, a person's, asked for its answer in the thread under it ("/thread", `threadAsk`).

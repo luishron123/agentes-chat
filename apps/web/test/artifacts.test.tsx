@@ -330,6 +330,8 @@ describe("an HTML file", () => {
       meta: { artifacts: [{ id: page.id, version: 1 }] },
       createdAt: new Date().toISOString(),
     });
+    // Its tile draws the page once it nears the screen.
+    offScreen = onScreen(".artifact-tile__page");
     await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
     await settle(8);
     const tile = card("painel.html");

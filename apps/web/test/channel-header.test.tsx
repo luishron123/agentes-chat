@@ -36,7 +36,8 @@ describe("the channel header, as Discord's", () => {
       .filter((b) => !b.classList.contains("channel__search-icon"))
       .map((b) => b.getAttribute("aria-label"));
     expect(icons).toEqual([
-      expect.stringMatching(/^Threads: \d+ neste canal$/),
+      // The seed has no thread in progress here: the count says so (threads-button.test.tsx covers a number).
+      "Threads: nada em andamento neste canal",
       "Mensagens fixadas",
       "Configurações do canal",
       "Membros do canal (4)",

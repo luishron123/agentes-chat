@@ -328,6 +328,7 @@ describe("message action bars", () => {
       const agent = screen().getByRole("menu", { name: "Ações da mensagem de Ada" });
       expect(items(agent)).toEqual([
         "Responder",
+        "Responder em thread",
         "Não ajudou",
         "Corrigir resposta",
         "Copiar texto",

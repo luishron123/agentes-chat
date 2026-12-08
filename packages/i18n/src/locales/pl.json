@@ -2205,6 +2205,7 @@
     "label": "Akcje",
     "react": "Zareaguj",
     "reply": "Odpowiedz",
+    "replyInThread": "Odpowiedz w wątku",
     "copy": "Kopiuj",
     "copyText": "Kopiuj tekst",
     "textCopied": "Skopiowano tekst.",

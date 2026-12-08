@@ -2056,6 +2056,7 @@
     "label": "Acties",
     "react": "Reageren",
     "reply": "Beantwoorden",
+    "replyInThread": "Beantwoorden in thread",
     "copy": "Kopiëren",
     "copyText": "Tekst kopiëren",
     "textCopied": "Tekst gekopieerd.",

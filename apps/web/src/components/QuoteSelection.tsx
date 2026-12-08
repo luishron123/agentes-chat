@@ -3,6 +3,7 @@ import { Button } from "@agenteschat/ui";
 import { type CSSProperties, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { withLinkTargets } from "@/chat/quote-links";
 import type { FrameSelection } from "@/components/artifacts/HtmlFrame";
 import { matchesNow, TOUCH } from "@/hooks/useMatchMedia";
 import { inTextField } from "@/lib/context-menu";
@@ -40,6 +41,35 @@ export function selectionSource(messageId: string): QuoteSource {
   const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
   const node = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).commonAncestorContainer : null;
   return quoteSourceAt(elementOf(node), messageId);
+}
+
+/**
+ * The selected words as Citar quotes them (`text`, as the selection reads them): each link in them still opens where it
+ * went, as its address or as `[words](address)`, never only the few words a pill or a label shows.
+ */
+export function quotedWords(text: string): string {
+  const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return text;
+  const range = selection.getRangeAt(0);
+  return withLinkTargets(range, text, rowOf(range.commonAncestorContainer) ?? document).trim();
+}
+
+/** What a pill draws out of the line (its icon), which ends a paragraph for a triple click before the pill or after it. */
+const PILLS = ".link-pill, .id-ref, .file-ref";
+
+/**
+ * After a triple click at `node`, inside `within`: the whole paragraph selected when a pill in it stopped the
+ * browser's own at the pill (Chrome and Safari take an icon drawn out of the line for a paragraph's edge).
+ */
+function wholeParagraph(node: Node, within: HTMLElement) {
+  const at = elementOf(node);
+  let el = at?.closest("a")?.parentElement ?? at;
+  for (; el && within.contains(el) && el !== within; el = el.parentElement) {
+    if (window.getComputedStyle(el).display.startsWith("inline")) continue;
+    if (!el.querySelector(PILLS)) return;
+    window.getSelection()?.selectAllChildren(el);
+    return;
+  }
 }
 
 /**
@@ -139,7 +169,7 @@ function pickedInFile(scope: HTMLElement | null, artifactId: string): Picked | n
   if (!scope.contains(range.startContainer) || !scope.contains(range.endContainer)) return null;
   const el = elementOf(range.commonAncestorContainer);
   if (!el || inTextField(el)) return null;
-  const text = selection.toString().trim();
+  const text = withLinkTargets(range, selection.toString(), scope).trim();
   if (!text) return null;
   return { text, source: { kind: "file", artifactId }, ...placeAt(range.getBoundingClientRect()) };
 }
@@ -154,7 +184,7 @@ function pickedIn(scope: HTMLElement | null): Picked | null {
   const el = elementOf(range.commonAncestorContainer);
   // This conversation's own list: a thread's panel beside it has its own.
   if (!el || row.closest(".channel__messages") !== scope || inTextField(el)) return null;
-  const text = trim(selection.toString()).trim();
+  const text = withLinkTargets(range, trim(selection.toString()), row).trim();
   const messageId = row.dataset.messageId;
   if (!text || !messageId) return null;
   return { text, source: quoteSourceAt(el, messageId), ...placeAt(range.getBoundingClientRect()) };
@@ -200,12 +230,20 @@ export function QuoteSelection({
       e.preventDefault();
       quote(now);
     };
+    const onTriple = (e: MouseEvent) => {
+      const at = scope.current;
+      if (e.detail !== 3 || !(e.target instanceof Node) || !at?.contains(e.target)) return;
+      const within = file ? at : rowOf(e.target);
+      if (within) wholeParagraph(e.target, within);
+    };
     document.addEventListener("selectionchange", read);
+    document.addEventListener("click", onTriple, true);
     window.addEventListener("scroll", read, true);
     window.addEventListener("resize", read);
     window.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("selectionchange", read);
+      document.removeEventListener("click", onTriple, true);
       window.removeEventListener("scroll", read, true);
       window.removeEventListener("resize", read);
       window.removeEventListener("keydown", onKey, true);

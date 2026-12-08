@@ -245,13 +245,17 @@ export function HtmlFrame({
   pick = false,
   onBlock,
   onPickOff,
+  scripts = true,
 }: {
   html: string;
   title: string;
   className?: string;
   /** A small non-interactive picture of the page (message cards): no notes, no scrollbar, out of the tab order. */
   thumbnail?: boolean;
-  /** The page has drawn itself once loaded (or it said it started and never said more). */
+  /**
+   * The page has drawn itself once loaded (or it said it started and never said more); with its scripts off, once its
+   * frame has loaded.
+   */
   onDrawn?: () => void;
   /**
    * Its words may be quoted: the words selected in it as they change (null once none), and an Esc pressed in it passed
@@ -264,14 +268,20 @@ export function HtmlFrame({
   onBlock?: (text: string) => void;
   /** Esc in the page turned "Selecionar bloco" off there. */
   onPickOff?: () => void;
+  /**
+   * Off: the page is drawn and nothing in it runs (sandbox with no flags), for an HTML file's card, whose code runs
+   * only once someone opens it (ADR 0025 §3). Such a page never says it started, so it is taken as started.
+   */
+  scripts?: boolean;
 }) {
   const { t } = useTranslation();
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const quotable = Boolean(onSelection);
+  // A page that runs nothing can't be quoted from (its words are told by its script).
+  const quotable = Boolean(onSelection) && scripts;
   const page = useMemo(() => withShim(html, quotable), [html, quotable]);
-  const { url, failed, onLoad } = usePageUrl(page, ready);
+  const { url, failed, onLoad: loadedWay } = usePageUrl(page, ready || !scripts);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new page starts over
   useEffect(() => {
@@ -281,6 +291,11 @@ export function HtmlFrame({
 
   const drawn = useRef(onDrawn);
   drawn.current = onDrawn;
+  // A page whose scripts are off never says it drew itself: loaded, it is as drawn as it will be.
+  const onLoad = useCallback(() => {
+    loadedWay();
+    if (!scripts) drawn.current?.();
+  }, [loadedWay, scripts]);
   const selected = useRef(onSelection);
   selected.current = onSelection;
   const picked = useRef({ pick, onBlock, onPickOff });
@@ -330,7 +345,7 @@ export function HtmlFrame({
       className={className ?? "artifact-html"}
       src={url}
       title={title}
-      sandbox={HTML_SANDBOX}
+      sandbox={scripts ? HTML_SANDBOX : ""}
       referrerPolicy="no-referrer"
       onLoad={onLoad}
       tabIndex={thumbnail ? -1 : undefined}

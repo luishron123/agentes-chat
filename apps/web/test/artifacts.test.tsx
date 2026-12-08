@@ -311,7 +311,7 @@ describe("a picture's tile", () => {
 });
 
 describe("an HTML file", () => {
-  test("its tile draws the page small and the viewer opens it as a page, in the sandbox of an agent's page", async () => {
+  test("its tile draws the page without running it; the viewer opens it as an agent's page", async () => {
     const state = seedState();
     const api = createFakeApi(state);
     // Past the text the server keeps with a file (40,000 characters): read from the download.
@@ -334,10 +334,12 @@ describe("an HTML file", () => {
     await settle(8);
     const tile = card("painel.html");
     expect(within(tile).getByRole("img", { name: "Página interativa. Abra para ver." })).toBeTruthy();
+    // On its tile the page is drawn and nothing in it runs: a sandbox with no flags.
     const thumb = tile.querySelector("iframe") as HTMLIFrameElement;
-    expect(thumb.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
+    expect(thumb.getAttribute("sandbox")).toBe("");
     expect(thumb.getAttribute("tabindex")).toBe("-1");
 
+    // Opened, it runs as an agent's page does.
     const dialog = await openCard("painel.html");
     await settle(3);
     expect(within(dialog).queryByText("Sem prévia para este tipo de arquivo. Baixe para abrir.")).toBeNull();
@@ -1248,6 +1250,42 @@ describe("html shim", () => {
       await settle(1);
       expect(card.container.querySelector("iframe")?.getAttribute("src")?.startsWith("data:text/html")).toBe(true);
       expect(blobs).toBe(2);
+    } finally {
+      URL.createObjectURL = create;
+    }
+  });
+
+  test("with scripts off the page is drawn, nothing runs, and the frame stays past the wait for a start", async () => {
+    const create = URL.createObjectURL;
+    const revoke = URL.revokeObjectURL;
+    URL.createObjectURL = () => "blob:file-page";
+    URL.revokeObjectURL = () => undefined;
+    try {
+      const { container } = render(<HtmlFrame html="<h1>x</h1>" title="card" thumbnail scripts={false} />);
+      await settle(1);
+      expect(container.querySelector("iframe")?.getAttribute("sandbox")).toBe("");
+      // Such a page never says it started: it isn't taken for one the browser refused (READY_MS, 4 s).
+      await act(() => new Promise((r) => setTimeout(r, 4500)));
+      expect(container.querySelector("iframe")?.getAttribute("src")).toBe("blob:file-page");
+    } finally {
+      URL.createObjectURL = create;
+      URL.revokeObjectURL = revoke;
+    }
+  }, 15_000);
+
+  test("with scripts off the page counts as drawn once its frame has loaded (its tile leaves its loading look)", async () => {
+    const create = URL.createObjectURL;
+    URL.createObjectURL = () => "blob:file-drawn";
+    try {
+      let drawn = 0;
+      const { container } = render(
+        <HtmlFrame html="<h1>y</h1>" title="card" thumbnail scripts={false} onDrawn={() => drawn++} />,
+      );
+      await settle(1);
+      const frame = container.querySelector("iframe") as HTMLIFrameElement;
+      expect(drawn).toBe(0);
+      await act(async () => fireEvent.load(frame));
+      expect(drawn).toBe(1);
     } finally {
       URL.createObjectURL = create;
     }

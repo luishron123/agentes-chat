@@ -267,7 +267,7 @@ import {
 } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
-import { anchorShift, anchorsScroll, listMover, type RowResize, topInList } from "@/chat/anchor";
+import { anchorShift, anchorsScroll, listMover, markDrawn, type RowResize, topInList } from "@/chat/anchor";
 import { tokenizeBody } from "@/chat/body";
 import { ChatMedia } from "@/chat/ChatMedia";
 import { ChatVoice } from "@/chat/ChatVoice";
@@ -1873,6 +1873,9 @@ function ChannelView({
   };
   const followRef = useRef(follow);
   followRef.current = follow;
+  // Listening before the first paint: it draws the rows then on screen.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the list only exists for members; re-attach when it appears
+  useLayoutEffect(() => (scroller.current ? markDrawn(scroller.current) : undefined), [isMember]);
   // Pinned to the bottom: anything that grows (an agent's words, images, cards, the skeleton turning
   // into messages, fonts) keeps the latest message in view until the person scrolls. A ResizeObserver
   // on the rows does it (at most once a frame, after layout), not a loop per streaming delta.

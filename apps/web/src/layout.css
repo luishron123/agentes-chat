@@ -5971,6 +5971,15 @@ html:not([data-pointer]) .tr-ok:focus-visible {
 .channel__messages[data-manual-anchor] .ac-msg:not([data-sized]) {
   content-visibility: visible;
 }
+/*
+ * With scroll anchoring, the first thing on screen keeps the person's place, so it must never move by itself. Not a
+ * day's divider: it goes to the top of its day when older messages of that day land above it. Not a row never drawn
+ * (`markDrawn`, chat/anchor.ts): it stands at the placeholder's height, and once drawn grows down over what is read.
+ */
+.channel__messages > .ac-divider,
+.channel__messages[data-anchor-drawn] .ac-msg:not([data-sized]) {
+  overflow-anchor: none;
+}
 /* A shift held back while a touch scroll runs (`listMover`, chat/anchor.ts): writing scrollTop would stop it. */
 .channel__messages[data-anchor-held] > * {
   translate: 0 var(--anchor-held);

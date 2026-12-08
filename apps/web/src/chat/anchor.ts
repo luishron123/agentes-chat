@@ -32,6 +32,24 @@ export function anchorShift(rows: readonly RowResize[], scrollTop: number): numb
 export const anchorsScroll = () =>
   typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("overflow-anchor", "auto");
 
+/**
+ * Scroll anchoring keeps the first row on screen where it is. A row the browser never drew stands at its placeholder's
+ * height (layout.css) and, once drawn, grows down from its top: as the anchor, it pushes what the person reads down by
+ * as much. A list moved by hand brings such rows on screen: an older page landing at its very top, where Chromium
+ * doesn't anchor. Marks each row once drawn (`data-sized`), and the list (`data-anchor-drawn`) anchors on those alone;
+ * a browser that never says which rows it drew, on any row. Returns the cleanup.
+ */
+export function markDrawn(list: HTMLElement) {
+  if (typeof ContentVisibilityAutoStateChangeEvent === "undefined") return undefined;
+  const drawn = (e: Event) => {
+    if (!(e as ContentVisibilityAutoStateChangeEvent).skipped) (e.target as HTMLElement).dataset.sized = "";
+  };
+  list.dataset.anchorDrawn = "";
+  // Captured: the event doesn't bubble.
+  list.addEventListener("contentvisibilityautostatechange", drawn, true);
+  return () => list.removeEventListener("contentvisibilityautostatechange", drawn, true);
+}
+
 /** Where `row` stands in `list`'s content (0 = its top): what scrolling never changes, nor a held shift. */
 export const topInList = (list: HTMLElement, row: HTMLElement) =>
   row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop + (movers.get(list)?.held ?? 0);

@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test";
-import { DRAFT_TTL_MS, draftKeyOf, MAX_DRAFTS, readDraftBook, withDraft } from "../src/lib/composer-drafts";
+import {
+  DRAFT_TTL_MS,
+  draftKeyOf,
+  MAX_DRAFTS,
+  readDraftBook,
+  withDraft,
+  withDraftQuotes,
+} from "../src/lib/composer-drafts";
+import { MAX_QUOTES } from "../src/lib/quotes";
 
 const NOW = Date.parse("2026-11-02T12:00:00.000Z");
 
@@ -46,4 +54,33 @@ test("the book keeps only the most recent drafts", () => {
   expect(keys).toHaveLength(MAX_DRAFTS);
   expect(keys).not.toContain("channel:0");
   expect(keys).toContain(`channel:${MAX_DRAFTS + 4}`);
+});
+
+test("the passages quoted beside a draft are kept with it, its text untouched; with no words they still keep it", () => {
+  const a = { text: "primeiro trecho", source: { kind: "message" as const, messageId: "m1" } };
+  const b = { text: "segundo", source: { kind: "file" as const, artifactId: "f1" } };
+  let book = withDraft({}, "channel:c1", "Na quinta.", NOW);
+  book = withDraftQuotes(book, "channel:c1", [a, b], NOW);
+  // Typing again keeps them.
+  book = withDraft(book, "channel:c1", "Na quinta, cedo.", NOW);
+  let read = readDraftBook(JSON.stringify(book), NOW + 1000);
+  expect(read["channel:c1"]).toEqual({ text: "Na quinta, cedo.", at: NOW, quotes: [a, b] });
+  // Only quotes, no words: the entry stays; nothing at all: it goes.
+  book = withDraft(read, "channel:c1", "", NOW);
+  read = readDraftBook(JSON.stringify(book), NOW);
+  expect(read["channel:c1"]?.quotes).toEqual([a, b]);
+  expect(withDraftQuotes(read, "channel:c1", [], NOW)["channel:c1"]).toBeUndefined();
+});
+
+test("broken saved quotes never break a draft: bad ones are dropped, at most MAX_QUOTES come back", () => {
+  const good = (i: number) => ({ text: `trecho ${i}`, source: { kind: "message", messageId: `m${i}` } });
+  const raw = JSON.stringify({
+    a: { text: "ok", at: NOW, quotes: "nope" },
+    b: { text: "", at: NOW, quotes: [{ text: 3 }, null, { text: "x", source: { kind: "evil" } }] },
+    c: { text: "", at: NOW, quotes: Array.from({ length: MAX_QUOTES + 5 }, (_, i) => good(i)) },
+  });
+  const read = readDraftBook(raw, NOW);
+  expect(read.a).toEqual({ text: "ok", at: NOW });
+  expect(read.b).toBeUndefined();
+  expect(read.c?.quotes?.length).toBe(MAX_QUOTES);
 });

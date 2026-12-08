@@ -172,6 +172,7 @@ import {
   addWaitingQuote,
   dropWaitingQuote,
   forgetQuotes,
+  keepWaitingQuotes,
   MAX_QUOTES,
   waitingQuotes,
   withQuotes,
@@ -455,7 +456,7 @@ import { PushAskContext, PushAskInline, usePushAsk } from "@/components/WebPush"
 import { useWikiLinkRenderer } from "@/components/WikiLinks";
 import { BarPhrase, BarStep, ConsultClock, TypingMark, WorkingStack } from "@/components/WorkingLine";
 import { useChannelSearch } from "@/hooks/useChannelSearch";
-import { type DraftStore, useComposerDraft, useDraftText } from "@/hooks/useComposerDraft";
+import { composerQuotesKeeper, type DraftStore, useComposerDraft, useDraftText } from "@/hooks/useComposerDraft";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useFileDraft } from "@/hooks/useFileDraft";
 import { useFileDrop } from "@/hooks/useFileDrop";
@@ -1026,7 +1027,9 @@ function ChannelView({
   );
   const setDraft = draft.set;
   const quoteKey = draftKeyOf(channel.id, thread?.id);
-  // "Citar": the passages waiting beside this draft, each a compact box above the text (kept per draft key).
+  // "Citar": the passages waiting beside this draft, each a compact box above the text (kept per draft key, written
+  // down with the draft's words: reloading keeps them).
+  keepWaitingQuotes(me.user.id, composerQuotesKeeper(me.user.id));
   const [, setQuotesSeen] = useState(0);
   const quotesChanged = () => setQuotesSeen((n) => n + 1);
   const passages = waitingQuotes(quoteKey);

@@ -170,3 +170,63 @@ describe("a sent quote in the message", () => {
     expect(within(quote).queryByRole("button")).toBeNull();
   });
 });
+
+describe("Citar: the passages waiting beside a draft outlive a reload, as its words do", () => {
+  const reload = async (state: ReturnType<typeof withPlan>) => {
+    // The page goes away (the draft is written down), then the app starts again with its memory empty.
+    await act(async () => void window.dispatchEvent(new Event("pagehide")));
+    cleanup();
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state), reload: true });
+    await settle(4);
+  };
+  const quote = async (words: string) => {
+    await select(words);
+    await act(async () => fireEvent.click(screen().getByRole("button", { name: /Citar/ })));
+    await settle(2);
+  };
+
+  test("a passage quoted and a sentence typed, not sent: after a reload both are back, in order", async () => {
+    const state = withPlan();
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
+    await settle(8);
+    await quote(FIRST);
+    await quote(SECOND);
+    await act(async () => fireEvent.change(composer(), { target: { value: "Na quinta." } }));
+
+    await reload(state);
+    expect(composer().value).toBe("Na quinta.");
+    expect(boxes().length).toBe(2);
+    expect(boxes()[0]?.textContent).toContain(FIRST);
+    expect(boxes()[1]?.textContent).toContain(SECOND);
+  });
+
+  test("once sent, nothing comes back after a reload", async () => {
+    const state = withPlan();
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
+    await settle(8);
+    await quote(FIRST);
+    await act(async () => fireEvent.change(composer(), { target: { value: "Pode ser?" } }));
+    await act(async () => fireEvent.keyDown(composer(), { key: "Enter" }));
+    await settle(4);
+
+    await reload(state);
+    expect(composer().value).toBe("");
+    expect(boxes().length).toBe(0);
+  });
+
+  test("two passages, one taken out by its ×: after a reload only the other is back", async () => {
+    const state = withPlan();
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
+    await settle(8);
+    await quote(FIRST);
+    await quote(SECOND);
+    const remove = within(boxes()[0] as HTMLElement).getByRole("button", { name: "Tirar citação" });
+    await act(async () => fireEvent.click(remove));
+    await settle(2);
+
+    await reload(state);
+    expect(boxes().length).toBe(1);
+    expect(boxes()[0]?.textContent).toContain(SECOND);
+    expect(boxes()[0]?.textContent).not.toContain(FIRST);
+  });
+});

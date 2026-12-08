@@ -1,4 +1,5 @@
-import { type ComposerDraft, readDraftBook, withDraft } from "@agenteschat/client/lib/composer-drafts";
+import { type ComposerDraft, readDraftBook, withDraft, withDraftQuotes } from "@agenteschat/client/lib/composer-drafts";
+import type { WaitingQuotesKeeper } from "@agenteschat/client/lib/quotes";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AuthClient } from "@/auth/client";
 import { STORAGE_KEYS, storage } from "@/lib/storage";
@@ -19,6 +20,19 @@ export function writeComposerDraft(userId: string, key: string, text: string) {
   const next = withDraft(readDraftBook(storage.get(name), Date.now()), key, text, Date.now());
   if (Object.keys(next).length === 0) storage.remove(name);
   else storage.set(name, JSON.stringify(next));
+}
+
+/** The passages quoted beside this person's unsent texts ("Citar"), kept in the same book as the words. */
+export function composerQuotesKeeper(userId: string): WaitingQuotesKeeper {
+  const name = bookKey(userId);
+  return {
+    read: (key) => readDraftBook(storage.get(name), Date.now())[key]?.quotes,
+    write(key, quotes) {
+      const next = withDraftQuotes(readDraftBook(storage.get(name), Date.now()), key, quotes, Date.now());
+      if (Object.keys(next).length === 0) storage.remove(name);
+      else storage.set(name, JSON.stringify(next));
+    },
+  };
 }
 
 /** Every person's unsent texts in this browser, forgotten on sign-out. */

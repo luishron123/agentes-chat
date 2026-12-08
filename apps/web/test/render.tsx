@@ -1,6 +1,7 @@
 import type { ApiClient, SocketFactory } from "@agenteschat/client";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { shownWhole } from "@agenteschat/client/lib/message-length";
+import { resetWaitingQuotes } from "@agenteschat/client/lib/quotes";
 import { domWindow } from "@agenteschat/ui/testing/dom";
 import {
   createMemoryHistory,
@@ -252,6 +253,8 @@ export async function renderApp(
   shownWhole.clear();
   // So do the files waiting in a composer (`useFileDraft`).
   forgetFileDrafts();
+  // And the passages quoted beside a draft, as held in memory (what was written down with the draft stays).
+  resetWaitingQuotes();
   // Each app starts in its own language (pt-BR), whatever page language a test before it showed (`showIn`).
   document.documentElement.lang = "";
   forgetExits();

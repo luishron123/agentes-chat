@@ -201,3 +201,55 @@ test("a blob the storage refuses to delete keeps its version row, and the next p
     await f.db.select().from(schema.artifactVersions).where(eq(schema.artifactVersions.artifactId, file.id)),
   ).toEqual([]);
 });
+
+/** A file of the owner's, deleted 31 days ago, with a transcript stored beside its blob: its version's keys. */
+async function purgeableFile() {
+  const { owner, file } = await ownerFile();
+  await deleteArtifact(f.artifactDeps, owner.userId, f.org.id, file.id);
+  await f.db
+    .update(schema.artifacts)
+    .set({ deletedAt: new Date(Date.now() - 31 * 86_400_000) })
+    .where(eq(schema.artifacts.id, file.id));
+  const [version] = await f.db
+    .select()
+    .from(schema.artifactVersions)
+    .where(eq(schema.artifactVersions.artifactId, file.id));
+  const key = version?.blobKey ?? "";
+  const transcript = `${key}.transcript.txt`;
+  await f.platformBlobs.put(transcript, new TextEncoder().encode("transcrição"), { contentType: "text/plain" });
+  const rows = async () =>
+    (await f.db.select().from(schema.artifactVersions).where(eq(schema.artifactVersions.artifactId, file.id))).length;
+  return { key, transcript, rows };
+}
+
+test("a version whose storage can't be reached keeps its row and bytes, and the next purge removes them", async () => {
+  const { key, transcript, rows } = await purgeableFile();
+  const realFor = f.artifactDeps.blobs.forConfig;
+  f.artifactDeps.blobs.forConfig = () => Promise.reject(new Error("storage settings unreadable"));
+  expect(await purgeDeletedArtifacts(f.artifactDeps)).toBe(0);
+  f.artifactDeps.blobs.forConfig = realFor;
+  expect(await rows()).toBe(1);
+  expect(f.platformBlobs.objects.has(key)).toBe(true);
+
+  expect(await purgeDeletedArtifacts(f.artifactDeps)).toBe(1);
+  expect(await rows()).toBe(0);
+  expect(f.platformBlobs.objects.has(key)).toBe(false);
+  expect(f.platformBlobs.objects.has(transcript)).toBe(false);
+});
+
+test("a transcript the storage refuses to delete keeps its version row, and the next purge removes it", async () => {
+  const { key, transcript, rows } = await purgeableFile();
+  const realDelete = f.platformBlobs.delete;
+  f.platformBlobs.delete = (k: string) =>
+    k === transcript ? Promise.reject(new Error("storage unavailable")) : realDelete.call(f.platformBlobs, k);
+  expect(await purgeDeletedArtifacts(f.artifactDeps)).toBe(0);
+  f.platformBlobs.delete = realDelete;
+  // The transcript's key lives only in the row: it stays.
+  expect(await rows()).toBe(1);
+  expect(f.platformBlobs.objects.has(transcript)).toBe(true);
+
+  expect(await purgeDeletedArtifacts(f.artifactDeps)).toBe(1);
+  expect(await rows()).toBe(0);
+  expect(f.platformBlobs.objects.has(key)).toBe(false);
+  expect(f.platformBlobs.objects.has(transcript)).toBe(false);
+});

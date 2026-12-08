@@ -3468,19 +3468,24 @@ export async function restoreArtifact(deps: ArtifactDeps, userId: string, orgId:
 }
 
 /**
- * Removes these versions' blobs and rows (the artifact row stays as a tombstone). A blob its storage refused to delete
- * keeps its row, the only place its key lives, so the next purge tries again; the count is of versions removed.
+ * Removes these versions' blobs and rows (the artifact row stays as a tombstone). A version whose storage can't be
+ * reached, or refused to delete its blob or its transcript, keeps its row, the only place their keys live, so the next
+ * purge tries again; the count is of versions removed. Deleting a key that isn't there succeeds on every store.
  */
 async function dropVersions(deps: ArtifactDeps, list: { version: VersionRow; orgId: string }[]) {
   let dropped = 0;
   for (const { version: v, orgId } of list) {
-    const store = await deps.blobs.forConfig(orgId, v.storageConfigId).catch(() => null);
-    const deleted = await (store?.delete(v.blobKey) ?? Promise.resolve()).then(
-      () => true,
-      () => false,
-    );
+    const deleted = await deps.blobs
+      .forConfig(orgId, v.storageConfigId)
+      .then(async (store) => {
+        await store.delete(v.blobKey);
+        await store.delete(transcriptKey(v.blobKey));
+      })
+      .then(
+        () => true,
+        () => false,
+      );
     if (!deleted) continue;
-    await store?.delete(transcriptKey(v.blobKey)).catch(() => undefined);
     await deps.db.delete(artifactVersions).where(eq(artifactVersions.id, v.id));
     dropped += 1;
   }

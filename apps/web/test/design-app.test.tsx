@@ -369,6 +369,7 @@ describe("composer in a DM", () => {
       expect.stringContaining("/relatório"),
       expect.stringContaining("/rotina"),
       expect.stringContaining("/pc"),
+      expect.stringContaining("/thread"),
       expect.stringContaining("/mission"),
     ]);
     await act(async () => fireEvent.keyDown(composer, { key: "Enter" }));

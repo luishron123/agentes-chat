@@ -706,7 +706,7 @@ function FileCover({ content }: { content: ArtifactFileContent }) {
   );
 }
 
-/** An HTML file's cover: its page drawn small once its text is here; its type if it can't be read. */
+/** An HTML file's cover: its page drawn small, not run, once its text is here; its type if it can't be read. */
 function FilePageCover({
   content,
   artifactId,
@@ -722,7 +722,15 @@ function FilePageCover({
   const { html, failed } = usePageText(content, artifactId, version, true);
   if (failed) return <TypeCover content={content} />;
   if (html === null) return null;
-  return <PageThumbnail html={html} label={t("artifacts.htmlPreview")} title={t("artifacts.htmlFrame", { title })} />;
+  // Drawn with its scripts off: a file's code (an upload, an e-mail's attachment) runs only once someone opens it.
+  return (
+    <PageThumbnail
+      html={html}
+      label={t("artifacts.htmlPreview")}
+      title={t("artifacts.htmlFrame", { title })}
+      scripts={false}
+    />
+  );
 }
 
 /** No preview: the type's icon and its extension, quiet in the middle. */
@@ -743,7 +751,18 @@ const PAGE_WIDTH = 1000;
  * first), and stays from then on, so scrolling back never starts it over. Until it has drawn itself the tile shows its
  * loading look, never the frame's blank white.
  */
-function PageThumbnail({ html, label, title }: { html: string; label: string; title: string }) {
+function PageThumbnail({
+  html,
+  label,
+  title,
+  scripts = true,
+}: {
+  html: string;
+  label: string;
+  title: string;
+  /** Off for an HTML file: drawn, nothing in it run (`HtmlFrame`). */
+  scripts?: boolean;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.25);
   const [near, setNear] = useState(typeof IntersectionObserver !== "function");
@@ -784,6 +803,7 @@ function PageThumbnail({ html, label, title }: { html: string; label: string; ti
           title={title}
           className="artifact-tile__page-frame"
           thumbnail
+          scripts={scripts}
           onDrawn={() => setDrawn(true)}
         />
       )}

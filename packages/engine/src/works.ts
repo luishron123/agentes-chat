@@ -122,17 +122,29 @@ const clampNext = (n: unknown) =>
   );
 
 /**
- * A bare web address where a message makes it a link, as `INLINE` in `@agenteschat/ui/markdown` draws it: up to a
- * space, an angle bracket or a parenthesis, and without the punctuation that ends its sentence. Counted any other way, the
- * engine keeps or drops a link the person's screen doesn't open the same way.
+ * A bare web address where a message makes it a link, as `INLINE` in `@agenteschat/ui/markdown` draws it: `http` in
+ * lower case, up to a space, an angle bracket or a parenthesis, and without the punctuation that ends its sentence.
+ * Counted any other way, the engine keeps or drops a link the person's screen doesn't open the same way.
  */
 const BARE_ADDRESS = "https?:\\/\\/[^\\s<>()]*[^\\s<>().,;:!?'\"]";
-const WEB_ADDRESS = new RegExp(BARE_ADDRESS, "g");
+/**
+ * A Markdown link: `[words](address)`, its scheme in any case as the app opens it (`SAFE_URL`), its address keeping
+ * one level of balanced parentheses (`…/a(b)c`), else up to the first ")". The app ends the address at its first ")",
+ * so `plainLine` writes the parentheses of the address encoded.
+ */
+const MARKDOWN_LINK =
+  "\\[([^\\]]+)\\]\\(([hH][tT][tT][pP][sS]?:\\/\\/(?:(?:[^()\\s]|\\([^()\\s]*\\))+(?=\\))|[^)\\s]+))\\)";
+/** A Markdown link or a bare web address, in the order they come. */
+const UPDATE_LINK = new RegExp(`${MARKDOWN_LINK}|${BARE_ADDRESS}`, "g");
 const noHandles = (s: string) => s.replace(/(^|[^\w@.])@(?=[a-zA-Z0-9])/g, "$1");
+const encodeParens = (url: string) => url.replace(/\(/g, "%28").replace(/\)/g, "%29");
 
 /**
  * One plain line: credentials masked, and no @handle, so an update never calls another agent or person in. A web
- * address keeps its `@` (`…/@demo` is a path, not a mention): without it the link would lead somewhere else.
+ * address keeps its `@` (`…/@demo`, `…/a(@demo)b` in a Markdown link): it is part of the path, not a mention, and
+ * without it the link would lead somewhere else. A Markdown link's words lose theirs. A Markdown link's address has
+ * its parentheses as `%28` and `%29`, the same address to the site: the app's link ends at its first ")" and, as
+ * typed, `…/a(b)c` would open `…/a(b`.
  */
 const plainLine = (s: unknown) => {
   const line = maskCredentials(String(s ?? ""))
@@ -140,18 +152,15 @@ const plainLine = (s: unknown) => {
     .trim();
   let out = "";
   let at = 0;
-  for (const m of line.matchAll(WEB_ADDRESS)) {
-    out += noHandles(line.slice(at, m.index)) + m[0];
+  for (const m of line.matchAll(UPDATE_LINK)) {
+    out += noHandles(line.slice(at, m.index));
+    out += m[2] === undefined ? m[0] : `[${noHandles(m[1] ?? "")}](${encodeParens(m[2])})`;
     at = m.index + m[0].length;
   }
   return (out + noHandles(line.slice(at))).trim();
 };
 const plainText = (s: unknown, max: number) => cutText(plainLine(s), max);
 
-/**
- * A Markdown link (`[words](address)`, its address up to the first ")" as the app draws it) or a bare web address.
- */
-const UPDATE_LINK = new RegExp(`\\[([^\\]]+)\\]\\((https?:\\/\\/[^)\\s]+)\\)|${BARE_ADDRESS}`, "g");
 type LinePart = { text: string } | { url: string; label?: string };
 const solid = (s: string) => s.replace(/\s/g, "").length;
 
@@ -175,7 +184,7 @@ export function cutUpdateLine(
   let at = 0;
   for (const m of line.matchAll(UPDATE_LINK)) {
     if (m.index > at) parts.push({ text: line.slice(at, m.index) });
-    parts.push(m[2] === undefined ? { url: m[0] } : { url: m[2], label: m[1] });
+    parts.push(m[2] === undefined ? { url: m[0] } : { url: encodeParens(m[2]), label: m[1] });
     at = m.index + m[0].length;
   }
   if (at < line.length) parts.push({ text: line.slice(at) });
@@ -202,7 +211,9 @@ export function cutUpdateLine(
         continue;
       }
       if (md) full = true;
-      out += out && !/\s$/.test(out) ? ` ${p.url}` : p.url;
+      // Bare, the app makes a link only of a scheme in lower case (`INLINE`): `HTTPS://` would go as plain words.
+      const url = p.url.replace(/^https?(?=:)/i, (s) => s.toLowerCase());
+      out += out && !/\s$/.test(out) ? ` ${url}` : url;
       continue;
     }
     if (full) continue;

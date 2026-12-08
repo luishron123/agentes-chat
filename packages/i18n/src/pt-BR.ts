@@ -2192,6 +2192,8 @@ export const ptBR = {
     label: "Ações",
     react: "Reagir",
     reply: "Responder",
+    /** An agent's message in a conversation's timeline: its thread opens (its "Reply" answers it right there). */
+    replyInThread: "Responder em thread",
     copy: "Copiar",
     copyText: "Copiar texto",
     textCopied: "Texto copiado.",

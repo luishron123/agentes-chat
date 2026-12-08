@@ -5050,6 +5050,9 @@
   "contextMenu.reply": {
     "value": "Reply"
   },
+  "contextMenu.replyInThread": {
+    "value": "Reply in thread"
+  },
   "contextMenu.copy": {
     "value": "Copy"
   },

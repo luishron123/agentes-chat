@@ -1977,6 +1977,7 @@
     "label": "Tindakan",
     "react": "Beri reaksi",
     "reply": "Balas",
+    "replyInThread": "Balas di utas",
     "copy": "Salin",
     "copyText": "Salin teks",
     "textCopied": "Teks disalin.",

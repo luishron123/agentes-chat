@@ -64,6 +64,8 @@ export function FirstRun({
   const [adding, setAdding] = useState(mode === "add");
   // Adding a workspace with agentes.chat already signed in here: making one is the button, not signing in.
   const [cloudSignedIn, setCloudSignedIn] = useState(false);
+  // A server is open under the layer: the first screen offers Back to it, as Esc does.
+  const [serverOpen, setServerOpen] = useState(false);
   const [link, setLink] = useState<LinkOnScreen | null>(null);
   // This build carries the server: "Run free on this computer" is offered.
   const [canRunHere, setCanRunHere] = useState(false);
@@ -159,6 +161,10 @@ export function FirstRun({
       .workspaces()
       .then((list) => setCloudSignedIn(list.some((s) => s.server === CLOUD_SERVER && s.signedIn)))
       .catch(() => setCloudSignedIn(false));
+    void host
+      .servers()
+      .then(({ current }) => setServerOpen(!!current))
+      .catch(() => setServerOpen(false));
   }, [host, mode]);
   useEffect(takeMode, [takeMode]);
 
@@ -225,6 +231,15 @@ export function FirstRun({
     again.current();
   }, [shownAt]);
 
+  /** Steps aside to the server open under the layer, if there is one. */
+  const leave = useCallback(
+    () =>
+      void host.servers().then(({ current }) => {
+        if (current) void host.hideLayer().catch(() => {});
+      }),
+    [host],
+  );
+
   // Esc goes back a screen, or steps aside when a server is open already. Run here has its own (a step back).
   useEffect(() => {
     if (screen === "here") return;
@@ -232,14 +247,11 @@ export function FirstRun({
       if (e.key !== "Escape" || e.defaultPrevented) return;
       const action = escapeAction(trail.length, busy.current);
       if (action === "back") back();
-      else if (action === "close")
-        void host.servers().then(({ current }) => {
-          if (current) void host.hideLayer().catch(() => {});
-        });
+      else if (action === "close") leave();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [host, screen, trail, back]);
+  }, [screen, trail, back, leave]);
 
   const cancelLink = () => {
     const typed = link?.typed;
@@ -311,6 +323,7 @@ export function FirstRun({
           onHere={() => go("here")}
           onCompany={() => go("company")}
           onInstall={() => go("install")}
+          onLeave={serverOpen && trail.length === 0 ? leave : undefined}
         />
       );
   }

@@ -142,6 +142,9 @@ export const LONG_JOB_KINDS = [
   "team_week.post",
   "team_day.post",
   "team_watch.check",
+  // A model call each, the weekly one queued for every workspace at once (`right-hand-rules.ts`).
+  "right_hand.rule_spread",
+  "right_hand.instruction_conflicts",
   // Pictures for a canvas (ADR 0197): up to four provider calls of a minute or so each.
   "live.image",
 ];
@@ -350,21 +353,36 @@ export async function completeJob(db: Database, job: OutboxJob, now = new Date()
   return rows.length > 0;
 }
 
-/** Back in the queue, due `now`, with the attempt it was claimed for given back: its worker stopped, not the job. */
-const handedBack = (now: Date) => ({
+/** Back in the queue, due at `at`, with the attempt it was claimed for given back: its worker stopped, not the job. */
+const handedBack = (at: Date) => ({
   status: "pending" as const,
   attempts: sql`greatest(${outbox.attempts} - 1, 0)`,
   lockedUntil: null,
   lockedBy: null,
-  nextAttemptAt: now,
+  nextAttemptAt: at,
 });
 
 /** A handler that stopped because its worker is shutting down throws an error with `handback: true`. */
 export const isHandback = (error: unknown) => (error as { handback?: unknown } | null)?.handback === true;
 
 /**
+ * Throw from a handler when what it needs is held by another job (a lock): a handback (`isHandback`), due again after
+ * `retryInMs`, so a crowd of jobs waiting on one lock never spends their attempts, nor holds a connection while it waits.
+ */
+export class BusyJobError extends Error {
+  readonly handback = true;
+  constructor(
+    message: string,
+    readonly retryInMs: number,
+  ) {
+    super(message);
+    this.name = "BusyJobError";
+  }
+}
+
+/**
  * Records a failure: schedules a retry with backoff, or marks the job `failed`. A handback (`isHandback`) is no
- * failure: the job is due again at once, the attempt not spent.
+ * failure: the job is due again at once (after a `BusyJobError`'s wait), the attempt not spent.
  */
 export async function failJob(
   db: Database,
@@ -379,7 +397,7 @@ export async function failJob(
   if (isHandback(error)) {
     await db
       .update(outbox)
-      .set({ ...handedBack(now), ...said })
+      .set({ ...handedBack(new Date(now.getTime() + (error instanceof BusyJobError ? error.retryInMs : 0))), ...said })
       .where(held(job));
     return "retry";
   }

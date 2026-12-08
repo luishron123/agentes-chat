@@ -127,6 +127,8 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
     "aiAccounts.connect.noComputer",
     // A connector of ours whose developer app this server lacks: the listing marks it off the Cloud only (`needsApp`).
     "connectors.needsApp",
+    // The server's own GitHub App lacks its callback URL: an app made from Settings, which the Cloud never has.
+    "githubApp.callback.",
     "brain.reasons.no_computer",
     "browser.inCard.noComputer",
     "browser.live.noComputer",
@@ -156,6 +158,7 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
     "onboarding.import.aiApp.private",
     // A desktop app's or terminal install's server at its own computer's address (`phone.local_only`).
     "openOnPhone.localOnly",
+    "openOnPhone.localOnlyComputer",
     "openOnPhone.stepTailscale",
     // The same server where people invite (`auth-config.localOnly`).
     "invites.localOnly",
@@ -198,6 +201,8 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
     "voice.local.",
     // The right hand's card to turn voice on: it asks only where voice doesn't become text (never on the Cloud).
     "voice.offer.askOwner",
+    // What turns voice into text, and Settings › Voice: only a self-hosted server shows them (ADR 0100).
+    "voiceSetup.",
     // Deleting: computers people connected, and the person who set up the server, only a self-hosted server has.
     "deleteOrg.goes.computers",
     "deleteAccount.computers_one",
@@ -219,6 +224,9 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
     // the admins' line about it only where `ownerCreates` (false on agentes.chat, ADR 0156).
     "githubApp.server.",
     "githubApp.ownerHint",
+    // Agents check GitHub every minute only where GitHub's webhook can't reach the server (`githubPolls`: no webhook
+    // secret, or a private address), never on agentes.chat.
+    "githubApp.polled",
     // The same app as a line of Settings › Connectors: listed only where `setup` is there (its owner, off agentes.chat).
     "connectors.store.appMissing",
     "connectors.store.appLine",

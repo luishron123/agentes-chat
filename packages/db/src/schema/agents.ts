@@ -215,6 +215,8 @@ export const agents = pgTable(
       apps?: Record<string, "read" | "write">;
       /** Closed on its page (its ×): the page shows it no more; its chat's stays. */
       closed?: boolean;
+      /** It finished work once: in use, its checklist shows nowhere. */
+      used?: boolean;
     }>(),
     /**
      * Its computer (ADR 0025): the connected machine it works on; null = none yet (the workspace's own computer
@@ -226,6 +228,11 @@ export const agents = pgTable(
      * only: a move or a lent computer leaves it off. Null = off.
      */
     ownMcpMachineId: uuid(),
+    /**
+     * Which of those servers, by name, each with the Vault keys (variable names) it starts with and the tools it hides
+     * from the agent (`agentOwnMcp`); null = every server the computer reports. Read only with `ownMcpMachineId`.
+     */
+    ownMcpServers: jsonb().$type<{ name: string; keys?: string[]; hidden?: string[] }[]>(),
     /**
      * The autonomy its new missions start with (`always | low_risk_auto |
      * never`, validated in code; "Usar como padrão"). Null = `low_risk_auto`.
@@ -548,8 +555,22 @@ export const rightHandSeats = pgTable(
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
     userId: text().notNull(),
+    /**
+     * Where a person's place is (ADR 0175, amendment of 2026-12-02): a computer that person connected, or null for the
+     * workspace's own. Saved at first use, so it never moves by itself. The shared place is always the workspace's.
+     */
+    machineId: uuid().references(() => machines.id, { onDelete: "set null" }),
+    /**
+     * This person's seat works in the right hand's own folder (`<handle>-<first 8 of the agent's id>`) on a computer
+     * that runs every agent as one OS user (ADR 0175, addendum of 2026-12-04). Set once, for the workspace's only
+     * person, and never handed to anyone else: at most one row per workspace, removed ones included.
+     */
+    agentFolder: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     removedAt: timestamp({ withTimezone: true }),
   },
-  (t) => [uniqueIndex("right_hand_seats_one_live").on(t.orgId, t.userId).where(sql`${t.removedAt} is null`)],
+  (t) => [
+    uniqueIndex("right_hand_seats_one_live").on(t.orgId, t.userId).where(sql`${t.removedAt} is null`),
+    uniqueIndex("right_hand_seats_one_agent_folder").on(t.orgId).where(sql`${t.agentFolder}`),
+  ],
 );

@@ -11,6 +11,7 @@ import { eligibleChannelAgents } from "../dispatch";
 import { isAgentOnlyDm, openPersonAgentDm } from "../dms";
 import { ConflictError, NotFoundError } from "../errors";
 import { cutText } from "../format";
+import { queueAfterMerged } from "../issues";
 import { inMillisecondOf } from "../message-place";
 import { getMessage } from "../messages";
 import type { Notice } from "../notices";
@@ -315,22 +316,55 @@ export function githubAppEventOf(
 }
 
 /**
- * Queues what GitHub sent for an installation bound here (true), once per delivery (`X-GitHub-Delivery`: GitHub's
- * Redeliver sends the same id): the webhook answers at once and the job does the rest. False when it isn't an event
- * agents hear, or no workspace installed the app there.
+ * What happened, by GitHub's own ids: the same for the webhook's delivery and the poller's read of it (`github-poll.ts`),
+ * so whichever comes second is a duplicate. Null when the payload carries none (the delivery id is used then).
+ */
+function eventIdentity(event: string, payload: Record<string, unknown>, e: GitHubAppEvent): string | null {
+  if (e.action === "check_failed") return null;
+  const idOf = (v: unknown) => {
+    const id = obj(v).id;
+    return typeof id === "number" ? String(id) : null;
+  };
+  const item = `${e.repo.toLowerCase()}#${e.number}`;
+  switch (e.action) {
+    case "comment": {
+      const id = idOf(payload.comment);
+      return id && `${event}:${id}`;
+    }
+    case "review": {
+      const id = idOf(payload.review);
+      return id && `review:${id}`;
+    }
+    case "merged":
+    case "closed": {
+      const at = Date.parse(str(obj(payload.pull_request).closed_at) || str(obj(payload.issue).closed_at));
+      return Number.isNaN(at) ? null : `closed:${item}:${at}`;
+    }
+    case "opened":
+    case "pr_opened":
+      return `opened:${item}`;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Queues what GitHub sent for an installation bound here (true), once per event (by GitHub's ids, else its
+ * `X-GitHub-Delivery`: Redeliver sends the same one): the webhook answers at once and the job does the rest. False
+ * when it isn't an event agents hear, or no workspace installed the app there.
  */
 export async function queueGitHubAppEvent(
   db: Database,
   input: { event: string | null; delivery: string | null; payload: Record<string, unknown>; slug?: string },
 ): Promise<boolean> {
   const event = githubAppEventOf(input.event, input.payload, input.slug);
-  if (!event) return false;
+  if (!event || !input.event) return false;
   const [bound] = await db
     .select({ orgId: githubAppInstallations.orgId })
     .from(githubAppInstallations)
     .where(eq(githubAppInstallations.installationId, event.installationId));
   if (!bound) return false;
-  const delivery = input.delivery?.trim().slice(0, 100);
+  const delivery = (eventIdentity(input.event, input.payload, event) ?? input.delivery?.trim())?.slice(0, 100);
   await enqueue(db, {
     orgId: bound.orgId,
     kind: GITHUB_EVENT_JOB,
@@ -386,7 +420,7 @@ function checkLine(e: GitHubCheckEvent, pr: number | null) {
 }
 
 /** The member whose GitHub sign-in is this GitHub account, while they belong to the workspace. */
-async function linkedMember(db: Database, orgId: string, githubId: number) {
+export async function linkedMember(db: Database, orgId: string, githubId: number) {
   const [row] = await db
     .select({ id: users.id, name: users.name })
     .from(accounts)
@@ -448,6 +482,8 @@ export async function handleGitHubAppEvent(
   const opening = e.action === "pr_opened" || e.action === "opened" || e.action === "merged";
   if (opening && e.item === "pull_request" && e.branch && isAgentBranch(e.branch))
     await recordCodeSessionPr(deps, orgId, e.repo, e.branch, { number: e.number, url: e.url || null });
+  // A merge counts as its tasks done for the ones waiting on them ("Depois de"), whoever opened it.
+  if (e.action === "merged" && e.item === "pull_request") await queueAfterMerged(db, orgId, e.url);
   if (e.action === "pr_opened") return "recorded";
   const [item] = await db
     .select()

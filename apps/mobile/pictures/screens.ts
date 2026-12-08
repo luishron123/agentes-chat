@@ -1,0 +1,272 @@
+import { ADA_ID, ENG_ID } from "../../web/test/fake-api";
+import { DESIGN_ID, DM_ADA_ID, EMPTY_FOLDER_ID, FIRST_FILE_ID, QUESTION_ID, REPORTS_FOLDER_ID } from "./worlds";
+
+/**
+ * The phone pictures' shots (.github/workflows/phone.yml, scripts/catalog/phone.ts), in the order they are taken. Add a
+ * row to picture one more state of a screen. `path` is what the app opens: a real route with ids from the made-up
+ * workspace; `world` is the workspace it opens in (`worlds.ts`); `route` is the route file under apps/mobile/app.
+ * `sheet`: the route presents a sheet, and the walk starts the app again for it and after it. A state that needs a tap or typing
+ * cannot be pictured yet: never change a screen to reach one.
+ */
+export type Shot = {
+  area: "Chat" | "Shell" | "Settings" | "Onboarding" | "Work" | "Agents" | "AI accounts" | "Files";
+  screen: string;
+  state: string;
+  world: string;
+  route: string;
+  path: string;
+  sheet?: true;
+};
+
+export const SHOTS: Shot[] = [
+  {
+    area: "Chat",
+    screen: "Conversas",
+    state: "Team workspace",
+    world: "team",
+    route: "(app)/(main,sheet)/(tabs)/(chats)/index.tsx",
+    path: "/",
+  },
+  {
+    area: "Chat",
+    screen: "Conversation",
+    state: "Channel with messages",
+    world: "team",
+    route: "(app)/(main,sheet)/chat/[channelId].tsx",
+    path: `/chat/${ENG_ID}`,
+  },
+  {
+    area: "Chat",
+    screen: "Conversation",
+    state: "Empty channel",
+    world: "team",
+    route: "(app)/(main,sheet)/chat/[channelId].tsx",
+    path: `/chat/${DESIGN_ID}`,
+  },
+  {
+    area: "Chat",
+    screen: "Conversation",
+    state: "Direct message with Ada",
+    world: "team",
+    route: "(app)/(main,sheet)/chat/[channelId].tsx",
+    path: `/chat/${DM_ADA_ID}`,
+  },
+  {
+    area: "Chat",
+    screen: "Conversation",
+    state: "Thread open",
+    world: "team",
+    route: "(app)/(main,sheet)/chat/[channelId].tsx",
+    path: `/chat/${ENG_ID}?thread=m-1`,
+  },
+  {
+    area: "Work",
+    screen: "Inbox",
+    state: "Everything",
+    world: "team",
+    route: "(app)/(main,sheet)/(tabs)/activity/index.tsx",
+    path: "/activity",
+  },
+  {
+    area: "Agents",
+    screen: "Agents",
+    state: "Loaded",
+    world: "team",
+    route: "(app)/(main,sheet)/(tabs)/agents/index.tsx",
+    path: "/agents",
+  },
+  {
+    area: "Files",
+    screen: "Drive",
+    state: "Loaded",
+    world: "team",
+    route: "(app)/(main,sheet)/(tabs)/drive/index.tsx",
+    path: "/drive",
+  },
+  {
+    area: "Work",
+    screen: "Search",
+    state: "Start",
+    world: "team",
+    route: "(app)/(main,sheet)/(tabs)/search/index.tsx",
+    path: "/search",
+  },
+  {
+    area: "Shell",
+    screen: "You",
+    state: "Team workspace admin",
+    world: "team",
+    route: "(app)/(main,sheet)/me/index.tsx",
+    path: "/me",
+  },
+  {
+    area: "Agents",
+    screen: "Agent profile",
+    state: "Overview",
+    world: "team",
+    route: "(app)/(main,sheet)/agent/[id].tsx",
+    path: `/agent/${ADA_ID}`,
+  },
+  {
+    area: "Work",
+    screen: "Approval",
+    state: "Open",
+    world: "team",
+    route: "(app)/(main,sheet)/approval/[id].tsx",
+    path: "/approval/ap-merge",
+  },
+  {
+    area: "Work",
+    screen: "Approval",
+    state: "Decided",
+    world: "team",
+    route: "(app)/(main,sheet)/approval/[id].tsx",
+    path: "/approval/ap-old",
+  },
+  {
+    area: "Work",
+    screen: "Agent question",
+    state: "Open",
+    world: "team",
+    route: "(app)/(main,sheet)/question/[id].tsx",
+    path: `/question/${QUESTION_ID}`,
+  },
+  {
+    area: "Files",
+    screen: "Folder",
+    state: "Loaded",
+    world: "team",
+    route: "(app)/(main,sheet)/folder/[id].tsx",
+    path: `/folder/${REPORTS_FOLDER_ID}`,
+  },
+  {
+    area: "Files",
+    screen: "Folder",
+    state: "Empty",
+    world: "team",
+    route: "(app)/(main,sheet)/folder/[id].tsx",
+    path: `/folder/${EMPTY_FOLDER_ID}`,
+  },
+  {
+    area: "Files",
+    screen: "File",
+    state: "Document",
+    world: "team",
+    route: "(app)/(main,sheet)/file/[id].tsx",
+    path: `/file/${FIRST_FILE_ID}`,
+  },
+  {
+    area: "Chat",
+    screen: "Conversations",
+    state: "Recent",
+    world: "team",
+    route: "(app)/(main,sheet)/conversations/[kind].tsx",
+    path: "/conversations/recent",
+  },
+  {
+    area: "Chat",
+    screen: "Conversations",
+    state: "Threads",
+    world: "team",
+    route: "(app)/(main,sheet)/conversations/[kind].tsx",
+    path: "/conversations/threads",
+  },
+  {
+    area: "Chat",
+    screen: "Channel members",
+    state: "Loaded",
+    world: "team",
+    route: "(app)/(main,sheet)/channel-members.tsx",
+    path: `/channel-members?channelId=${ENG_ID}`,
+  },
+  {
+    area: "Settings",
+    screen: "Settings",
+    state: "Admin",
+    world: "team",
+    route: "(app)/(main,sheet)/settings/index.tsx",
+    path: "/settings",
+  },
+  {
+    area: "Settings",
+    screen: "Notifications",
+    state: "Loaded",
+    world: "team",
+    route: "(app)/(main,sheet)/me/notifications.tsx",
+    path: "/me/notifications",
+  },
+  {
+    area: "Agents",
+    screen: "New agent",
+    state: "First step",
+    world: "team",
+    route: "(app)/(main,sheet)/new-agent/index.tsx",
+    path: "/new-agent",
+  },
+  { area: "Shell", screen: "New", state: "At rest", world: "team", route: "(app)/new.tsx", path: "/new", sheet: true },
+  {
+    area: "Chat",
+    screen: "New chat",
+    state: "People and agents",
+    world: "team",
+    route: "(app)/new-chat.tsx",
+    path: "/new-chat",
+    sheet: true,
+  },
+  {
+    area: "Chat",
+    screen: "Conversas",
+    state: "First day",
+    world: "first-day",
+    route: "(app)/(main,sheet)/(tabs)/(chats)/index.tsx",
+    path: "/",
+  },
+  {
+    area: "Work",
+    screen: "Inbox",
+    state: "Empty",
+    world: "first-day",
+    route: "(app)/(main,sheet)/(tabs)/activity/index.tsx",
+    path: "/activity",
+  },
+  {
+    area: "Agents",
+    screen: "Agents",
+    state: "No agents",
+    world: "first-day",
+    route: "(app)/(main,sheet)/(tabs)/agents/index.tsx",
+    path: "/agents",
+  },
+  {
+    area: "Files",
+    screen: "Drive",
+    state: "Empty",
+    world: "first-day",
+    route: "(app)/(main,sheet)/(tabs)/drive/index.tsx",
+    path: "/drive",
+  },
+  {
+    area: "Chat",
+    screen: "Conversas",
+    state: "Agents working now",
+    world: "working",
+    route: "(app)/(main,sheet)/(tabs)/(chats)/index.tsx",
+    path: "/",
+  },
+  {
+    area: "Agents",
+    screen: "Agents",
+    state: "Agent working",
+    world: "working",
+    route: "(app)/(main,sheet)/(tabs)/agents/index.tsx",
+    path: "/agents",
+  },
+  {
+    area: "Onboarding",
+    screen: "Sign in",
+    state: "Blank",
+    world: "signed-out",
+    route: "(auth)/(pages)/sign-in/index.tsx",
+    path: "/sign-in",
+  },
+];

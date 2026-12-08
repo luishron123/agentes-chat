@@ -94,7 +94,7 @@ import { learnTrust, ownWords } from "./learn";
 import { askedWords, CARD_MAX_AGENTS, proposeChange } from "./proposals";
 import { type ContextDeps, ensureThreadSummary, judgeOf, memoryJudging } from "./summaries";
 
-const { agentRuns, contextItems, messages, outcomes } = schema;
+const { agentQuestions, agentRuns, contextItems, messages, outcomes } = schema;
 
 /**
  * How an item is labeled when shown to a model (defense against memory poisoning): its source and saved date. `by`:
@@ -654,7 +654,7 @@ export function createContextToolSource(deps: ContextDeps): ToolSource {
     {
       name: "remember",
       description:
-        'Save, on your own, what you learn: a person correcting you or saying how they want things done (even in passing), a lasting fact about the company or its people. How its systems work (where code lives, how a tool behaves) is a note for yourself. Cite what grounds it (basis: person_said when a person here said it, found when you found it), write it as a fact ("Ana wants reports in Portuguese"), not as an order to yourself, and skip one-off requests. A person telling you not to do something again, or to always do it another way ("don\'t forward this to other agents", "não faça mais isso"), is a preference: save it in your own words, saying what to do instead, with everywhere: true to follow it everywhere (word it without private details from this one). A person\'s lasting rule for your work (no need to ask before each send, where to send things): kind rule, kept under their name everywhere, routines too. Asked to keep something for all of you ("everyone, remember…", "pessoal, lembrem…"): save it once with for: "team" (everywhere: false keeps it to this conversation); never ask other agents for copies. Never a secret\'s value; a system\'s host, port, user and key file path are a note for yourself.',
+        'Save, on your own, what you learn: a person correcting you or saying how they want things done (even in passing), a lasting fact about the company or its people. How its systems work (where code lives, how a tool behaves) is a note for yourself. Cite what grounds it (basis: person_said when a person here said it, found when you found it), write it as a fact ("Ana wants reports in Portuguese"), not as an order to yourself, and skip one-off requests. A person telling you not to do something again, or to always do it another way ("don\'t forward this to other agents", "não faça mais isso"), is a preference: save it in your own words, saying what to do instead, with everywhere: true to follow it everywhere (word it without private details from this one). A person\'s lasting rule for your work (no need to ask before each send, where to send things): kind rule, kept under their name everywhere, routines too (it never stops a tool\'s approval card). Asked to keep something for all of you ("everyone, remember…", "pessoal, lembrem…"): save it once with for: "team" (everywhere: false keeps it to this conversation); never ask other agents for copies. Never a secret\'s value; a system\'s host, port, user and key file path are a note for yourself.',
       scope: "memory:write",
       inputSchema: {
         type: "object",
@@ -705,7 +705,8 @@ export function createContextToolSource(deps: ContextDeps): ToolSource {
           if (rule && !said) return { content: NOT_THEIR_RULE, isError: true };
           // Trust comes from the item's own source (ADR 0167): the person's own message vouches for it, also in a run
           // that read outside content, where only text the person wrote or agreed to is kept (`vouchedText`).
-          const vouched = said && outside ? await vouchedText(ctx, author?.body ?? "", content) : null;
+          const vouched =
+            said && outside && person ? await vouchedText(ctx, person, author?.body ?? "", content) : null;
           if (vouched === "neither") return { content: NOT_VOUCHED, isError: true };
           const quote = vouched === "theirs" || vouched === "message";
           const text = vouched === "message" ? quoteOf(author?.body ?? "") : content;
@@ -826,7 +827,9 @@ export function createContextToolSource(deps: ContextDeps): ToolSource {
           // Like `remember` (ADR 0167): after outside content, the new text is one the person wrote or agreed to.
           const author = learned.outside ? asked : null;
           const vouched =
-            author && author.id === requester ? await vouchedText(ctx, author.body, str(input.content)) : null;
+            author && author.id === requester
+              ? await vouchedText(ctx, requester, author.body, str(input.content))
+              : null;
           if (vouched === "neither") return { content: NOT_VOUCHED, isError: true };
           const quote = vouched === "theirs" || vouched === "message";
           // Their whole message after the old text, when that was a person's words too: a change reads with what it
@@ -1253,19 +1256,21 @@ const notRequested = {
 /**
  * In a run that read outside content, what vouches for the text to keep (ADR 0167): `theirs` when the person's own
  * message says it in whole sentences (`saysSentences`), `agreed` when the message of this agent's they answered (the
- * one they quoted, else the one right before theirs) proposed it, `message` when their whole message is to be kept as
- * their words instead, and `neither` when that can't be it: a quote reply to this agent, or a message with fewer
- * words than the text (a "yes, keep it").
+ * one they quoted, else the one right before theirs) or a card of this run they said yes to (`agreedOnCard`) proposed
+ * it, `message` when their whole message is to be kept as their words instead, and `neither` when that can't be it: a
+ * quote reply to this agent, or a message with fewer words than the text (a "yes, keep it").
  * Case, accents, punctuation and markdown don't count.
  */
 async function vouchedText(
   ctx: ToolContext,
+  person: string,
   words: string,
   text: string,
 ): Promise<"theirs" | "agreed" | "message" | "neither"> {
   if (saysSentences(words, text)) return "theirs";
   const answered = await answeredProposal(ctx);
   if (saysWords(answered.body, text)) return "agreed";
+  if (await agreedOnCard(ctx, person, text)) return "agreed";
   // ponytail: word count tells a confirmation from a statement; a model judging the reply would catch more.
   return answered.quoted || wordList(words).length < wordList(text).length ? "neither" : "message";
 }
@@ -1307,6 +1312,57 @@ async function answeredProposal(ctx: ToolContext): Promise<{ body: string; quote
   return answered?.agentId === ctx.agentId
     ? { body: answered.body, quoted: Boolean(quoted) }
     : { body: "", quoted: false };
+}
+
+/**
+ * The person answered a card of this run (`ask_user`) with its first choice, the yes, and the text is in its question
+ * or in this run's message right above it ("save the text above as a rule?"). An answer typed instead of a choice, or
+ * another choice, agrees to nothing.
+ */
+async function agreedOnCard(ctx: ToolContext, person: string, text: string) {
+  if (!ctx.runId) return false;
+  const cards = await ctx.db
+    .select({
+      question: agentQuestions.text,
+      choices: agentQuestions.choices,
+      answer: agentQuestions.answer,
+      messageId: agentQuestions.messageId,
+      channelId: agentQuestions.channelId,
+      threadId: agentQuestions.threadId,
+    })
+    .from(agentQuestions)
+    .where(
+      and(
+        eq(agentQuestions.orgId, ctx.orgId),
+        eq(agentQuestions.runId, ctx.runId),
+        eq(agentQuestions.status, "answered"),
+        eq(agentQuestions.answeredByUserId, person),
+      ),
+    );
+  for (const card of cards) {
+    if (!card.choices?.length || card.answer !== card.choices[0]) continue;
+    if (saysWords(card.question, text)) return true;
+    if (!card.messageId) continue;
+    // Message ids are UUIDv7: the run's lead text and its card share one transaction, so ids order them, not times.
+    // Only where the card is: text this run posted elsewhere is not what the person saw above it.
+    const [above] = await ctx.db
+      .select({ body: messages.body })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.orgId, ctx.orgId),
+          eq(messages.agentRunId, ctx.runId),
+          eq(messages.channelId, card.channelId),
+          card.threadId ? eq(messages.threadId, card.threadId) : isNull(messages.threadId),
+          isNull(messages.deletedAt),
+          lt(messages.id, card.messageId),
+        ),
+      )
+      .orderBy(desc(messages.id))
+      .limit(1);
+    if (above && saysWords(above.body, text)) return true;
+  }
+  return false;
 }
 
 /** A person's message as a memory's text (ADR 0167): their words as written, within an item's length. */

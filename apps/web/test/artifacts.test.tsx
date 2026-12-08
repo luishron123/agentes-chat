@@ -23,11 +23,11 @@ import {
 import { PAGE_CSP } from "@agenteschat/client/lib/isolated-page";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 import { fileSaver } from "@/components/artifacts/fileSaver";
-import { HTML_SANDBOX, HtmlFrame, withShim } from "@/components/artifacts/HtmlFrame";
+import { forgetPageUrls, HTML_SANDBOX, HtmlFrame, withShim } from "@/components/artifacts/HtmlFrame";
 import { setMermaidRenderer } from "@/components/artifacts/Mermaid";
 import { Markdown, parseMarkdown } from "@/lib/markdown";
 import { ATLAS_ID, createFakeApi, ENG_ID, ORG_ID, seedState } from "./fake-api";
-import { renderApp, screen, settle, showIn } from "./render";
+import { onScreen, renderApp, screen, settle, showIn } from "./render";
 
 const saved: { url: string; name: string }[] = [];
 const copied: string[] = [];
@@ -48,8 +48,13 @@ afterAll(() => {
   setMermaidRenderer(null);
   fileSaver.save = realSave;
 });
+/** Puts the page tiles back off screen (happy-dom's observer never answers). */
+let offScreen = () => {};
 afterEach(() => {
   cleanup();
+  offScreen();
+  offScreen = () => {};
+  forgetPageUrls();
   saved.length = 0;
   copied.length = 0;
 });
@@ -123,6 +128,7 @@ const openCard = async (title: string) => {
 
 describe("artifact cards in the chat", () => {
   test("one tile per kind: what it holds drawn small on top, its name with its kind and size under it", async () => {
+    offScreen = onScreen(".artifact-tile__page");
     await openChannel();
     const meta = (tile: HTMLElement) => tile.querySelector(".artifact-tile__meta")?.textContent;
     const doc = card("Relatório de incidente: checkout");
@@ -165,15 +171,47 @@ describe("artifact cards in the chat", () => {
     expect(thumb.getAttribute("scrolling")).toBe("no");
     expect(thumb.getAttribute("tabindex")).toBe("-1");
     expect(thumb.getAttribute("aria-hidden")).toBe("true");
+    // Until the page says it has drawn itself the tile keeps its loading look, never the frame's blank white.
+    const tile = html.querySelector(".artifact-tile__page") as HTMLElement;
+    expect(tile.getAttribute("aria-busy")).toBe("true");
+    expect(tile.hasAttribute("data-drawn")).toBe(false);
+  });
+
+  test("a page's tile runs its page only once it nears the screen", async () => {
+    await openChannel();
+    await settle(3);
+    // Off screen (the observer hasn't said otherwise): its picture's box, no page running yet.
+    const html = card("Painel de erros da semana");
+    expect(within(html).getByRole("img", { name: "Página interativa. Abra para ver." })).toBeTruthy();
+    expect(html.querySelector("iframe")).toBeNull();
+  });
+
+  test("a page's card opens it at once: the page the card read, not read again first", async () => {
+    const { api, a } = await (async () => {
+      offScreen = onScreen(".artifact-tile__page");
+      return openChannel();
+    })();
+    await settle(3);
+    // From now on reading the page never answers: the window can only show what the card already read.
+    const get = api.artifacts.get;
+    api.artifacts.get = (orgId, id, version) => (id === a.html.id ? new Promise(() => {}) : get(orgId, id, version));
+    // In a conversation it opens beside it.
+    await click(screen().getByRole("button", { name: "Abrir Painel de erros da semana" }));
+    await settle(6);
+    const frame = document.querySelector("aside.lf-side iframe") as HTMLIFrameElement;
+    expect(frame).not.toBeNull();
+    expect(frame.getAttribute("title")).toBe("Página: Painel de erros da semana");
   });
 });
 
 describe("a tile's actions", () => {
-  test("Download and More sit over the cover: Download saves it, More has the right click's other actions", async () => {
+  test("Open and More sit over the cover: Open does what the cover does, More has Download and the right click's other actions", async () => {
     await openChannel();
     const doc = card("Relatório de incidente: checkout");
     const acts = doc.querySelector(".artifact-tile__acts") as HTMLElement;
-    await click(within(acts).getByRole("button", { name: "Baixar" }));
+    expect(within(acts).queryByRole("button", { name: "Baixar" })).toBeNull();
+    expect(within(acts).getByRole("button", { name: "Abrir" })).toBeTruthy();
+    await pick(acts, "Mais ações: Relatório de incidente: checkout", "Baixar");
     await settle(2);
     // A document downloads as Word (ADR 0200).
     expect(saved.at(-1)?.name).toMatch(/\.docx$/);
@@ -403,7 +441,10 @@ describe("artifact viewer", () => {
 
   test("html: only in a sandboxed iframe, with scripts and forms and never allow-same-origin", async () => {
     await openChannel();
-    const dialog = await openCard("Painel de erros da semana");
+    // Its window: the card's "…" (a click opens it large in the conversation).
+    await pick(document.body, "Mais ações: Painel de erros da semana", "Abrir em janela");
+    await settle(6);
+    const dialog = screen().getByRole("dialog", { name: "Painel de erros da semana" });
     await settle(3);
     const frame = dialog.querySelector("iframe") as HTMLIFrameElement;
     expect(frame).not.toBeNull();
@@ -875,10 +916,10 @@ describe("Drive", () => {
     const bar = () => screen().getByRole("toolbar", { name: "Seleção" });
     expect(bar().textContent).toContain("3 selecionados");
     expect(boxes().map((b) => b.getAttribute("aria-checked"))).toEqual(["true", "true", "true", "false", "false"]);
-    await click(within(bar()).getByRole("button", { name: "Selecionar os 5" }));
+    await click(within(bar()).getByRole("checkbox", { name: "Selecionar os 5" }));
     expect(bar().textContent).toContain("5 selecionados");
-    // Everything picked: the button goes.
-    expect(within(bar()).queryByRole("button", { name: "Selecionar os 5" })).toBeNull();
+    // Everything picked: the box is checked.
+    expect(within(bar()).getByRole("checkbox", { name: "Selecionar os 5" }).getAttribute("aria-checked")).toBe("true");
   });
 
   test("the list's head checkbox: all, some (a dash) and none", async () => {
@@ -1107,6 +1148,68 @@ describe("html shim", () => {
     expect(preview.indexOf(policy)).toBeLessThan(preview.indexOf("<script>"));
     expect(PAGE_CSP).toContain("default-src 'none'");
     expect(PAGE_CSP).not.toContain("http");
+  });
+
+  test("a blob page the browser refuses (Safari, the Mac app) moves on at once, and later pages go the way that worked", async () => {
+    const create = URL.createObjectURL;
+    let blobs = 0;
+    URL.createObjectURL = () => `blob:page-${++blobs}`;
+    /** The frame's page, as its window: what it says reaches us as from that frame. */
+    const pageOf = (frame: HTMLIFrameElement) => {
+      const win = { postMessage: () => {} };
+      Object.defineProperty(frame, "contentWindow", { configurable: true, value: win });
+      return (data: unknown) =>
+        act(async () => {
+          window.dispatchEvent(new MessageEvent("message", { source: win as unknown as MessageEventSource, data }));
+        });
+    };
+    const wait = (ms: number) => act(() => new Promise((r) => setTimeout(r, ms)));
+    try {
+      // Chrome: the blob page says it started; its load changes nothing.
+      const chrome = render(<HtmlFrame html="<p>um</p>" title="um" />);
+      await settle(1);
+      const first = chrome.container.querySelector("iframe") as HTMLIFrameElement;
+      expect(first.getAttribute("src")).toBe("blob:page-1");
+      await pageOf(first)({ agentesHtml: "ready" });
+      await act(async () => fireEvent.load(first));
+      await wait(500);
+      expect(first.getAttribute("src")).toBe("blob:page-1");
+      chrome.unmount();
+
+      // Safari: the frame loads at once and the page never says a word. Its data URL follows well under a second,
+      // not after the 4 s it used to wait.
+      const safari = render(<HtmlFrame html="<p>dois</p>" title="dois" />);
+      await settle(1);
+      const refused = safari.container.querySelector("iframe") as HTMLIFrameElement;
+      expect(refused.getAttribute("src")).toBe("blob:page-2");
+      await act(async () => fireEvent.load(refused));
+      await wait(500);
+      // A new frame takes the data URL: a new `src` on the same frame adds a step to Safari's history, and Back would
+      // stay on the page.
+      const frame = safari.container.querySelector("iframe") as HTMLIFrameElement;
+      expect(frame).not.toBe(refused);
+      expect(refused.isConnected).toBe(false);
+      expect(refused.getAttribute("src")).toBe("blob:page-2");
+      expect(safari.container.querySelectorAll("iframe")).toHaveLength(1);
+      expect(frame.getAttribute("src")?.startsWith("data:text/html")).toBe(true);
+      expect(decodeURIComponent(frame.getAttribute("src") ?? "")).toContain(PAGE_CSP);
+      // The new frame's page is heard: it started, and its load moves nothing on.
+      await pageOf(frame)({ agentesHtml: "ready" });
+      await act(async () => fireEvent.load(frame));
+      await wait(500);
+      expect(safari.container.querySelector("iframe")).toBe(frame);
+      // No "could not show" line under it.
+      expect(safari.container.querySelector("p")).toBeNull();
+      safari.unmount();
+
+      // From then on a page, a card's too, goes straight by its data URL: no blob tried, no wait.
+      const card = render(<HtmlFrame html="<p>três</p>" title="três" thumbnail />);
+      await settle(1);
+      expect(card.container.querySelector("iframe")?.getAttribute("src")?.startsWith("data:text/html")).toBe(true);
+      expect(blobs).toBe(2);
+    } finally {
+      URL.createObjectURL = create;
+    }
   });
 
   test("the card's frame loads the page behind the policy", async () => {

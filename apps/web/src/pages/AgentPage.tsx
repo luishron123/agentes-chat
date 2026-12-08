@@ -12,7 +12,7 @@ import {
   useSettings,
   useUpdateAgent,
 } from "@agenteschat/client";
-import { type Level, levelsOf, resourcesOf } from "@agenteschat/client/lib/access-levels";
+import { type Level, levelsOf, levelWord, resourcesOf } from "@agenteschat/client/lib/access-levels";
 import { hidesAgentPage } from "@agenteschat/client/lib/agent-facts";
 import { groupOf, NO_GROUP } from "@agenteschat/client/lib/agent-groups";
 import { ownerPatchOf, ownerValueOf, ownsAgentAs, roleOfOwnerValue } from "@agenteschat/client/lib/agent-owner";
@@ -51,6 +51,7 @@ import {
   MenuItem,
   normalizeAppearance,
   PageHeader,
+  scrollMotion,
   TabPanel,
   Tabs,
 } from "@agenteschat/ui";
@@ -122,7 +123,7 @@ const sortIds = (ids: string[]) => [...ids].sort();
 const MAIN_TABS: AgentTab[] = ["overview", "instructions", "skills", "memory", "activity"];
 const MORE_TABS = AGENT_TABS.filter((id) => !MAIN_TABS.includes(id) && id !== "advanced");
 const PERSONAL_TABS: readonly AgentTab[] = PERSONAL_AGENT_TABS;
-const RIGHT_HAND_TABS: readonly AgentTab[] = ["settings", "access", "skills", "memory"];
+const RIGHT_HAND_TABS: readonly AgentTab[] = ["settings", "instructions", "access", "skills", "memory"];
 const MORE_ICON: Partial<Record<AgentTab, IconName>> = {
   access: "plug",
   files: "file",
@@ -218,9 +219,8 @@ function AgentProfile({
         : "member";
   // A personal workspace's page (ADR 0159 §3): a shorter bar, the hard parts in Advanced; every address still works.
   const personal = isPersonal(org);
-  // The right hand's page (ADR 0137): its settings, what it may use and what it keeps for the viewer. Its
-  // instructions are the product's, and it is in no channel and on no computer, so the other tabs have nothing of
-  // its own.
+  // The right hand's page (ADR 0137): its settings, its instructions as any agent's, what it may use and what it
+  // keeps for the viewer. It is in no channel and on no computer, so the other tabs have nothing of its own.
   const rightHand = isRightHand(agent);
   const view = rightHand ? (RIGHT_HAND_TABS.includes(tab) ? tab : "settings") : shownAgentTab(tab, section, personal);
   const models = useModels();
@@ -417,8 +417,8 @@ function AgentProfile({
         return {
           ...base,
           label: r ? resourceName(t, r, items) : label("levels"),
-          was: t(`access.level.${saved.levels?.[resource ?? ""] ?? "none"}`),
-          now: t(`access.level.${draft.levels[resource ?? ""] ?? "none"}`),
+          was: t(`access.level.${levelWord(r?.area, saved.levels?.[resource ?? ""] ?? "none")}`),
+          now: t(`access.level.${levelWord(r?.area, draft.levels[resource ?? ""] ?? "none")}`),
         };
       }
       case "repos":
@@ -536,7 +536,7 @@ function AgentProfile({
   useEffect(() => {
     if ((view !== "settings" && view !== "advanced") || !section) return;
     const timer = setTimeout(() =>
-      document.getElementById(`agp-sec-${section}`)?.scrollIntoView?.({ block: "start", behavior: "smooth" }),
+      document.getElementById(`agp-sec-${section}`)?.scrollIntoView?.({ block: "start", behavior: scrollMotion() }),
     );
     return () => clearTimeout(timer);
   }, [view, section]);
@@ -832,7 +832,9 @@ function AgentProfile({
               {null}
             </Tabs>
           </div>
-          {view === "access" ? (
+          {view === "instructions" ? (
+            <InstructionsTab />
+          ) : view === "access" ? (
             <AccessTab />
           ) : view === "skills" ? (
             <SkillsTab />
@@ -970,7 +972,7 @@ function AgentProfile({
         title={t("agentPage.leave.title")}
         description={t("agentPage.leave.text", { count: changes.length, ...g })}
         closeLabel={t("common.close")}
-        width={440}
+        size="sm"
       >
         <DialogFooter>
           <Button
@@ -1002,7 +1004,7 @@ function AgentProfile({
         title={t("agentPage.archive.title", g)}
         description={t("agentPage.archive.text", g)}
         closeLabel={t("common.close")}
-        width={440}
+        size="sm"
       >
         <DialogFooter>
           <Button onClick={() => setArchiving(false)}>{t("common.cancel")}</Button>

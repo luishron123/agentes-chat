@@ -85,6 +85,8 @@ export const strings: Partial<PushStrings> = {
   deviceAccessTitle: (a, p, d) =>
     p ? `${a}이(가) ${p} 님을 위해 내 ${d} 사용을 요청해요` : `${a}이(가) 내 ${d} 사용을 요청해요`,
   deviceAccessBody: "탭해서 한 번 허용, 항상 허용 또는 거절을 선택하세요.",
+  talkRequestTitle: (p, a) => `${p} 님이 ${a}와 대화하고 싶어 해요`,
+  talkRequestBody: "이번만 허용, 항상 허용, 또는 지금은 안 함을 선택하세요.",
   deviceToolTitle: (a, d) => `${a} 님이 ${d}의 도구를 켜 달라고 요청합니다`,
   deviceToolBody: "탭해서 한 번에 켜세요.",
   deviceCliTitle: (a, d) => `${a} 님이 ${d}에 프로그램을 설치해 달라고 요청합니다`,

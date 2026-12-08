@@ -4,6 +4,16 @@
 
 <!-- What does this change, and what problem does it solve? Link the issue: closes #NNN -->
 
+## UI
+
+<!-- Delete this section when no screen changed. Rules: AGENTS.md in packages/ui, apps/web, apps/mobile, apps/desktop.
+Add these where they apply, each on a line of its own, starting the line:
+- A line starting with the word Pictures and a colon, then the stories whose pictures you mean to change (globs over
+  their titles, such as Kit/Actions/Button or Web/Settings/*), or the word none.
+- `Phone: <why>` when the phone twin needs no change (`Web: <why>` for a phone-only change). Otherwise change both. -->
+
+Screens and states changed:
+
 ## Checklist
 
 - [ ] Linked to an issue or discussion (for non-trivial changes)

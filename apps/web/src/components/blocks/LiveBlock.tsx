@@ -15,13 +15,15 @@ import {
 } from "@agenteschat/client/lib/blocks";
 import { formatTime } from "@agenteschat/client/lib/format";
 import { PAGE_SANDBOX } from "@agenteschat/client/lib/isolated-page";
-import { BoundedMap, Button, Menu, MenuItem, Spinner } from "@agenteschat/ui";
+import { BoundedMap, Button, MenuItem, MoreMenu, Spinner } from "@agenteschat/ui";
 import { chartRamp } from "@agenteschat/ui/sky/chart";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePageUrl } from "@/components/artifacts/HtmlFrame";
 import { useArtifactViewer } from "@/components/artifacts/viewer-context";
+import { FilePanelContext } from "@/components/live/open";
 import { useOrg } from "@/components/org-context";
+import { QUOTE_FILE } from "@/components/QuoteSelection";
 import { CardSky, colorOf } from "@/components/Sky";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useReveal } from "@/hooks/useReveal";
@@ -140,7 +142,7 @@ function BlockFrame({
     return blockPage(html, host);
   }, [face, html, blockKey]);
 
-  const { url, failed } = usePageUrl(page ?? "", ready);
+  const { url, failed, onLoad } = usePageUrl(page ?? "", ready);
   useEffect(() => {
     if (failed) onFailed();
   }, [failed, onFailed]);
@@ -176,14 +178,18 @@ function BlockFrame({
   }, [rev]);
 
   if (!page || !url) return <div className="live-block__room" style={{ height: height || initialHeight }} />;
+  // A new frame for each URL, never a new `src` on the same one: Safari and the Mac app would add a step to the tab's
+  // history (see HtmlFrame).
   return (
     <iframe
+      key={url}
       ref={frame}
       className="live-block__frame"
       src={url}
       title={title}
       sandbox={PAGE_SANDBOX}
       referrerPolicy="no-referrer"
+      onLoad={onLoad}
       style={{ height: height || initialHeight }}
     />
   );
@@ -367,6 +373,8 @@ export function LiveBlockCard({ id, version }: { id: string; version?: number })
   const query = useArtifact(org.id, id, version);
   const keep = useKeepBlock(org.id, id);
   const toast = useToast();
+  // In a conversation, large in the panel beside it; elsewhere (the Drive, a page of its own) in a window.
+  const beside = useContext(FilePanelContext);
   const a = query.data;
   if (a?.content.kind !== "block") {
     return (
@@ -379,7 +387,8 @@ export function LiveBlockCard({ id, version }: { id: string; version?: number })
   const agentId = a.createdBy.id;
   const subtitle = a.inDrive ? t("blocks.inDrive") : a.content.subtitle;
   return (
-    <section className="live-block" aria-label={a.title}>
+    // Its words quoted ("Citar") from a message come from the panel, not from the message's words.
+    <section className="live-block" aria-label={a.title} {...{ [QUOTE_FILE]: a.id }}>
       <CardSky color={colorOf(dir.anyAgent(agentId))} />
       <header className="live-block__head ac-actline">
         <span className="live-block__titles">
@@ -394,13 +403,14 @@ export function LiveBlockCard({ id, version }: { id: string; version?: number })
             icon="expand"
             aria-label={t("blocks.openBig")}
             title={t("blocks.openBig")}
-            onClick={() => viewer.open(a.id)}
+            onClick={() => (beside ? beside(a.id, version) : viewer.open(a.id))}
           />
-          <Menu
-            align="end"
-            label={t("blocks.more")}
-            trigger={<Button variant="ghost" size="sm" iconOnly icon="more" aria-label={t("blocks.more")} />}
-          >
+          <MoreMenu label={t("blocks.more")}>
+            {beside && (
+              <MenuItem icon="external" onSelect={() => viewer.open(a.id)}>
+                {t("blocks.openWindow")}
+              </MenuItem>
+            )}
             <MenuItem
               icon="drive"
               disabled={a.inDrive || keep.isPending}
@@ -408,7 +418,7 @@ export function LiveBlockCard({ id, version }: { id: string; version?: number })
             >
               {a.inDrive ? t("blocks.inDrive") : t("blocks.keep")}
             </MenuItem>
-          </Menu>
+          </MoreMenu>
         </span>
       </header>
       {a.content.spec ? (

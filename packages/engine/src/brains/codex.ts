@@ -431,7 +431,7 @@ export class CodexBrain implements Brain {
       yield {
         type: "error",
         code: "runner_outdated",
-        message: `The agentes.chat program on the computer is too old to keep ${name} to the right hand's tools. ${runnerUpdateWay(status)}`,
+        message: `The agentes.chat program on the computer is too old to keep ${name} to agentes.chat's tools alone. ${runnerUpdateWay(status)}`,
         retryable: true,
       };
       return;

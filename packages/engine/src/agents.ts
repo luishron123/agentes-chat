@@ -57,6 +57,7 @@ import { publishAgentsChanged, publishListChanged } from "./events";
 import type { CommandApproval } from "./missions";
 import { recordOperatorEvent } from "./operator-events";
 import { can, getMembership, type Membership, requireActiveMembership, requirePermission } from "./organizations";
+import { productEvent } from "./product-events";
 import { isRightHand, RIGHT_HAND_EDITABLE, refuseRightHand, rightHandPermanent } from "./right-hand";
 import { newSetup, type SetupExtras, setupOf } from "./setup-checklist";
 import { APPROVALS_LEVELS, type ApprovalsLevel } from "./tools/run-policy";
@@ -336,8 +337,11 @@ export async function createAgent(
     setup?: { role: string | null } & SetupExtras;
   },
   defaults: { model: string },
-  /** `via`: the agent whose card it was created from (the audit's "via"). */
-  options: { remember?: boolean; via?: string; pubsub?: PubSub } = {},
+  /**
+   * `via`: the agent whose card it was created from (the audit's "via"). `asksAlways`: it asks a person before every
+   * tool call, whoever creates it: asking more is never wider, so this needs no `manage_agents` (an import's own level).
+   */
+  options: { remember?: boolean; via?: string; pubsub?: PubSub; asksAlways?: boolean } = {},
 ): Promise<Agent> {
   const membership = await requirePermission(db, actorId, orgId, "create_agents");
   const { autonomy, audienceMode, audience, editors, appearance, setup, approvalsLevel, ...fields } = input;
@@ -405,7 +409,7 @@ export async function createAgent(
         .values({
           ...values,
           ...brainAuto,
-          ...(await approvalsLevelFields(tx, orgId, approvalsLevel)),
+          ...(await approvalsLevelFields(tx, orgId, options.asksAlways ? "always" : approvalsLevel)),
           machineId: home,
           orgId,
           ownerUserId,
@@ -429,6 +433,7 @@ export async function createAgent(
           handle: row.handle,
           model: row.model,
           ...(autonomy ? { autonomy } : {}),
+          ...(row.approvalsLevelOwn ? { approvalsLevel: row.approvalsLevel } : {}),
           ...(broad ? { access: "broad" } : {}),
           ...(options.via ? { via: options.via } : {}),
         },
@@ -523,6 +528,13 @@ export async function createAgent(
   caches.agents.delete(`${orgId}:team`);
   agent = await moveOwnLearned(db, actorId, agent, options.pubsub);
   await publishAgentsChanged(options.pubsub, orgId);
+  // Product analytics: from an agent's card or by a person, and the ready-made role it started from, if any.
+  await productEvent(db, {
+    orgId,
+    userId: actorId,
+    event: "agent_created",
+    props: { from: options.via ? "agent_card" : "person", ...(setup?.role ? { role: setup.role } : {}) },
+  });
   return agent;
 }
 
@@ -584,7 +596,7 @@ export async function handOver(
   await repointApprovals(deps, before.orgId, [before.id], owner);
 }
 
-/** The right hand's instructions, role, owner and the rest are the product's (ADR 0137): only `RIGHT_HAND_EDITABLE` changes. */
+/** The right hand's role, owner and the rest are the product's (ADR 0137): only `RIGHT_HAND_EDITABLE` changes. */
 function refuseRightHandFields(agent: Pick<Agent, "builtin">, patch: Partial<AgentInput>) {
   const fixed = Object.keys(patch).filter(
     (k) => patch[k as keyof AgentInput] !== undefined && !RIGHT_HAND_EDITABLE.has(k),

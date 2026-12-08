@@ -81,6 +81,7 @@ import { useTextLimit } from "@/hooks/useTextLimit";
 import {
   BLANK_LOOK,
   type CardLevel,
+  cardLevelFor,
   freeHandle,
   handleForName,
   PERSONAL_STARTERS,
@@ -150,13 +151,6 @@ export interface Draft {
   channels?: string[];
   mail?: Record<string, CardLevel>;
   routine?: boolean;
-}
-
-/** The level an app comes onto the card at: write for a person's own agent, a team's at its role's (else read). */
-function cardLevelFor(personal: boolean, role: RoleId | null, appId: string): CardLevel | null {
-  if (personal) return "write";
-  const level = (ROLE_DEFAULTS[role ?? "custom"].levels as Record<string, Level>)[appId];
-  return level === "none" ? null : level === "write" ? "write" : "read";
 }
 
 /** The ready-made words of a starting point: a personal starter's (`teamTemplates.agents`) or a role's. */
@@ -938,7 +932,7 @@ export function NewAgentDialog({
         ) : undefined
       }
       closeLabel={t("common.close")}
-      width={1000}
+      size="lg"
       className="nac"
       onEscapeKeyDown={(e) => {
         // Esc closes the look first, then the dialog.
@@ -1630,7 +1624,7 @@ function SkillDialog({
         </span>
       }
       closeLabel={t("common.close")}
-      width={460}
+      size="sm"
       className="nac-app"
     >
       <DialogBody>
@@ -1693,7 +1687,7 @@ function AppLevelDialog({
         agentName ? t("newAgentCard.app.lead", { ...g, app: name }) : t("newAgentCard.app.leadBlank", { app: name })
       }
       closeLabel={t("common.close")}
-      width={460}
+      size="sm"
       className="nac-app"
     >
       <DialogBody>

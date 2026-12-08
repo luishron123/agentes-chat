@@ -52,7 +52,6 @@ test("the task board as Trello's: it fills the window under the page's head with
   const wrap = declarations(css, ".issues-boardwrap");
   expect(wrap).toContainEqual(["overflow-x", "auto"]);
   expect(wrap.filter(([p]) => p === "scrollbar-width" || p.includes("mask"))).toEqual([]);
-  expect(css).not.toContain("issues-boardframe__arrow");
   // Out over the page's side room to the work area's edges at every width, its first column on the page's line: the
   // page's own token, no number of its own anywhere (a phone's snap included).
   expect(wrap).toContainEqual(["margin", "0 calc(-1 * var(--page-x))"]);

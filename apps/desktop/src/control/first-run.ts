@@ -70,6 +70,22 @@ export function foundServers(candidates: readonly Candidate[], checks: readonly 
   return out;
 }
 
+/**
+ * "No server found" once the search ended empty, and only while no address is typed: right under a typed address it
+ * would read as about that address. It names where the app looked: the Tailscale network only while Tailscale is on.
+ */
+export const noneFoundText = (
+  looking: boolean,
+  found: number,
+  address: string,
+  tailnetOn: boolean,
+): "desktop.connect.noneFound" | "desktop.connect.noneFoundHere" | null =>
+  looking || found > 0 || address.trim() !== ""
+    ? null
+    : tailnetOn
+      ? "desktop.connect.noneFound"
+      : "desktop.connect.noneFoundHere";
+
 /** What can go wrong with an address, in the words of `desktop.connect.*`. */
 export type ConnectProblem =
   | ServerProblem

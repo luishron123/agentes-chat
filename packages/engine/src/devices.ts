@@ -87,12 +87,15 @@ export type DeviceStatus =
   | { kind: "preparing"; reason: PhoneReason | string }
   | { kind: "paused"; until: string | null }
   /**
-   * The workspace's own computer, away for what we do to it (`shownMaintenance`: a move, a restart, an update…), since
-   * `since`. Named from when only moves were said: `maintenance` says which (absent from servers before ADR 0257).
+   * The workspace's own computer, away for what we do to it (`shownMaintenance`: a move, a restart, an update…), or
+   * any computer reconnecting, since `since`. Named from when only moves were said: `maintenance` says which (absent from servers before ADR 0257).
    */
   | { kind: "moving"; since: string; maintenance?: ShownMaintenance }
-  /** `withHost`: a phone whose host is offline. `cause`: a computer's, as `offlineCause` reads it. */
-  | { kind: "offline"; lastSeenAt: string | null; withHost?: boolean; cause?: OfflineCause }
+  /**
+   * `withHost`: a phone whose host is offline. `cause`: a computer's, as `offlineCause` reads it. `elsewhere`: the
+   * computer was connected to another workspace (`movedToMachineId`), never named.
+   */
+  | { kind: "offline"; lastSeenAt: string | null; withHost?: boolean; cause?: OfflineCause; elsewhere?: true }
   | { kind: "unsupported"; reason: PhoneReason | string };
 
 export interface PhoneDevice {
@@ -362,7 +365,12 @@ function computerStatus(m: MachineRow, running: number, now: Date): DeviceStatus
   // Asleep in standby and waking as it should, it reads ready (ADR 0161).
   if (!shownOnline(m, now)) {
     const cause = offlineCause(m, false);
-    return { kind: "offline", lastSeenAt: iso(m.lastSeenAt), ...(cause ? { cause } : {}) };
+    return {
+      kind: "offline",
+      lastSeenAt: iso(m.lastSeenAt),
+      ...(cause ? { cause } : {}),
+      ...(m.movedToMachineId ? { elsewhere: true as const } : {}),
+    };
   }
   const pause = machinePause(m, now);
   if (pause) return { kind: "paused", until: pause.until };

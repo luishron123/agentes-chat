@@ -24,6 +24,7 @@ import {
 } from "@agenteschat/db";
 import type { LiveMode } from "@agenteschat/live/protocol";
 import {
+  BLOCK_MAX_PROBLEMS,
   type BlockSpec,
   BlockSpecError,
   blockSpecText,
@@ -399,7 +400,8 @@ export function validateContent(raw: unknown): TextContent {
         }
         // Drawn once from its start: a formula that fails on the block's own data is the agent's to fix now.
         const failing = dryRunBlock(spec);
-        if (failing.length > 0) throw new ValidationError(failing.slice(0, 5).join(". "), "block.spec");
+        if (failing.length > 0)
+          throw new ValidationError(failing.slice(0, BLOCK_MAX_PROBLEMS).join("\n"), "block.spec");
         return { kind: "block", spec, ...more };
       }
       if (typeof c.html !== "string" || !c.html.trim()) throw new ValidationError("a block needs a spec or html");
@@ -1362,6 +1364,25 @@ async function writeBlob(deps: ArtifactDeps, orgId: string, artifactId: string, 
   };
 }
 
+/**
+ * Runs the transaction that records bytes `writeBlob` just put. When it fails (a refused insert, a newer version in
+ * between), no row ever points at those bytes and nothing would find them again, so they go before the error does.
+ */
+async function savingBlob<T>(
+  deps: ArtifactDeps,
+  orgId: string,
+  blob: { storageConfigId: string | null; key: string },
+  save: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await save();
+  } catch (error) {
+    const store = await deps.blobs.forConfig(orgId, blob.storageConfigId).catch(() => null);
+    await store?.delete(blob.key).catch(() => undefined);
+    throw error;
+  }
+}
+
 /** Who may create, and where: people in the Drive or a channel they see; agents in their run's channel and thread. */
 async function placeNew(
   db: Database,
@@ -1455,59 +1476,61 @@ async function insertArtifact(
   const sharing = input.sharing ?? (input.channelId ? CONVERSATION_ALONE : SHARED_WITH_EVERYONE);
   const blob = await writeBlob(deps, orgId, id, 1, input.stored);
   const author = input.author ?? authorOf(actor);
-  const row = await db.transaction(async (tx) => {
-    const [a] = await tx
-      .insert(artifacts)
-      .values({
-        id,
+  const row = await savingBlob(deps, orgId, blob, () =>
+    db.transaction(async (tx) => {
+      const [a] = await tx
+        .insert(artifacts)
+        .values({
+          id,
+          orgId,
+          kind: input.kind,
+          title: input.title,
+          channelId: input.channelId,
+          threadId: input.threadId,
+          folderId: input.folderId ?? null,
+          untrusted: input.untrusted,
+          inDrive: input.inDrive ?? true,
+          excerpt: input.excerpt,
+          share: sharing.mode,
+          shareUserIds: sharing.userIds,
+          shareRoleIds: sharing.roleIds,
+          currentVersion: 1,
+          createdByType: author.type,
+          createdById: author.id,
+          updatedByType: author.type,
+          updatedById: author.id,
+        })
+        .returning();
+      if (!a) throw new Error("artifact insert returned nothing");
+      await tx.insert(artifactVersions).values({
         orgId,
-        kind: input.kind,
-        title: input.title,
-        channelId: input.channelId,
-        threadId: input.threadId,
-        folderId: input.folderId ?? null,
-        untrusted: input.untrusted,
-        inDrive: input.inDrive ?? true,
-        excerpt: input.excerpt,
-        share: sharing.mode,
-        shareUserIds: sharing.userIds,
-        shareRoleIds: sharing.roleIds,
-        currentVersion: 1,
-        createdByType: author.type,
-        createdById: author.id,
-        updatedByType: author.type,
-        updatedById: author.id,
-      })
-      .returning();
-    if (!a) throw new Error("artifact insert returned nothing");
-    await tx.insert(artifactVersions).values({
-      orgId,
-      artifactId: id,
-      version: 1,
-      storageConfigId: blob.storageConfigId,
-      blobKey: blob.key,
-      contentType: blob.contentType,
-      size: blob.size,
-      sha256: blob.sha,
-      fileName: input.stored.fileName ?? null,
-      width: blob.width,
-      height: blob.height,
-      note: input.note?.trim().slice(0, 500) || null,
-      authorType: author.type,
-      authorId: author.id,
-      runId: actor.type === "agent" ? (actor.runId ?? null) : null,
-    });
-    await input.inTx?.(tx, a);
-    if (input.inDrive !== false) await enqueueIndex(tx, { orgId, kind: "file", sourceId: id });
-    await recordAudit(tx, {
-      orgId,
-      actor: authorOf(actor),
-      action: "artifact.created",
-      target: { type: "artifact", id },
-      details: { kind: input.kind, version: 1, size: blob.size },
-    });
-    return a;
-  });
+        artifactId: id,
+        version: 1,
+        storageConfigId: blob.storageConfigId,
+        blobKey: blob.key,
+        contentType: blob.contentType,
+        size: blob.size,
+        sha256: blob.sha,
+        fileName: input.stored.fileName ?? null,
+        width: blob.width,
+        height: blob.height,
+        note: input.note?.trim().slice(0, 500) || null,
+        authorType: author.type,
+        authorId: author.id,
+        runId: actor.type === "agent" ? (actor.runId ?? null) : null,
+      });
+      await input.inTx?.(tx, a);
+      if (input.inDrive !== false) await enqueueIndex(tx, { orgId, kind: "file", sourceId: id });
+      await recordAudit(tx, {
+        orgId,
+        actor: authorOf(actor),
+        action: "artifact.created",
+        target: { type: "artifact", id },
+        details: { kind: input.kind, version: 1, size: blob.size },
+      });
+      return a;
+    }),
+  );
   const artifact = view(row, editableKind(row.kind));
   if (row.channelId) {
     await publishChannelEvent(deps.pubsub, { type: "artifact.created", channelId: row.channelId, artifact });
@@ -1538,48 +1561,50 @@ export async function insertVersion(
   const author = authorOf(actor);
   const title = input.title?.trim().slice(0, ARTIFACT_LIMITS.titleChars) || current.title;
   const note = input.note?.trim().slice(0, 500) || null;
-  const row = await db.transaction(async (tx) => {
-    const [a] = await tx
-      .update(artifacts)
-      .set({
-        currentVersion: version,
-        title,
-        excerpt: input.excerpt,
-        updatedByType: author.type,
-        updatedById: author.id,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(artifacts.id, artifactId), eq(artifacts.currentVersion, current.currentVersion)))
-      .returning();
-    if (!a) throw new ConflictError("Someone saved a newer version. Reload and try again.");
-    await tx.insert(artifactVersions).values({
-      orgId,
-      artifactId,
-      version,
-      storageConfigId: blob.storageConfigId,
-      blobKey: blob.key,
-      contentType: blob.contentType,
-      size: blob.size,
-      sha256: blob.sha,
-      fileName: input.stored.fileName ?? null,
-      width: blob.width,
-      height: blob.height,
-      note,
-      authorType: author.type,
-      authorId: author.id,
-      runId: actor.type === "agent" ? (actor.runId ?? null) : null,
-    });
-    await input.inTx?.(tx);
-    await enqueueIndex(tx, { orgId, kind: "file", sourceId: artifactId });
-    await recordAudit(tx, {
-      orgId,
-      actor: author,
-      action: "artifact.version_created",
-      target: { type: "artifact", id: artifactId },
-      details: { version, size: blob.size, note },
-    });
-    return a;
-  });
+  const row = await savingBlob(deps, orgId, blob, () =>
+    db.transaction(async (tx) => {
+      const [a] = await tx
+        .update(artifacts)
+        .set({
+          currentVersion: version,
+          title,
+          excerpt: input.excerpt,
+          updatedByType: author.type,
+          updatedById: author.id,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(artifacts.id, artifactId), eq(artifacts.currentVersion, current.currentVersion)))
+        .returning();
+      if (!a) throw new ConflictError("Someone saved a newer version. Reload and try again.");
+      await tx.insert(artifactVersions).values({
+        orgId,
+        artifactId,
+        version,
+        storageConfigId: blob.storageConfigId,
+        blobKey: blob.key,
+        contentType: blob.contentType,
+        size: blob.size,
+        sha256: blob.sha,
+        fileName: input.stored.fileName ?? null,
+        width: blob.width,
+        height: blob.height,
+        note,
+        authorType: author.type,
+        authorId: author.id,
+        runId: actor.type === "agent" ? (actor.runId ?? null) : null,
+      });
+      await input.inTx?.(tx);
+      await enqueueIndex(tx, { orgId, kind: "file", sourceId: artifactId });
+      await recordAudit(tx, {
+        orgId,
+        actor: author,
+        action: "artifact.version_created",
+        target: { type: "artifact", id: artifactId },
+        details: { version, size: blob.size, note },
+      });
+      return a;
+    }),
+  );
   const artifact = view(row, editableKind(row.kind));
   if (row.channelId) {
     await publishChannelEvent(deps.pubsub, { type: "artifact.updated", channelId: row.channelId, artifact });
@@ -1785,6 +1810,8 @@ export async function createFileArtifact(
     author?: ArtifactAuthor;
     /** What a tool brought back for the agent to work on, not saved for anyone: it stays in the run's conversation. */
     byProduct?: boolean;
+    /** False for a picture that lives only in what shows it (a block's, ADR 0113): out of the Drive, its search and the reply's files. */
+    inDrive?: boolean;
   },
 ): Promise<ArtifactDetailView> {
   const place = await (input.byProduct ? placeNew : placeFile)(deps.db, actor, orgId, input);
@@ -1797,6 +1824,7 @@ export async function createFileArtifact(
     stored: file.stored,
     note: input.note,
     author: input.author,
+    ...(input.inDrive === false ? { inDrive: false } : {}),
   });
   return detail(artifact, 1, storedFileContent(file.name, blob, input.bytes));
 }
@@ -3439,15 +3467,29 @@ export async function restoreArtifact(deps: ArtifactDeps, userId: string, orgId:
   return view(row, true);
 }
 
-/** Removes these versions' blobs and rows (the artifact row stays as a tombstone). */
+/**
+ * Removes these versions' blobs and rows (the artifact row stays as a tombstone). A version whose storage can't be
+ * reached, or refused to delete its blob or its transcript, keeps its row, the only place their keys live, so the next
+ * purge tries again; the count is of versions removed. Deleting a key that isn't there succeeds on every store.
+ */
 async function dropVersions(deps: ArtifactDeps, list: { version: VersionRow; orgId: string }[]) {
+  let dropped = 0;
   for (const { version: v, orgId } of list) {
-    const store = await deps.blobs.forConfig(orgId, v.storageConfigId).catch(() => null);
-    await store?.delete(v.blobKey).catch(() => undefined);
-    await store?.delete(transcriptKey(v.blobKey)).catch(() => undefined);
+    const deleted = await deps.blobs
+      .forConfig(orgId, v.storageConfigId)
+      .then(async (store) => {
+        await store.delete(v.blobKey);
+        await store.delete(transcriptKey(v.blobKey));
+      })
+      .then(
+        () => true,
+        () => false,
+      );
+    if (!deleted) continue;
     await deps.db.delete(artifactVersions).where(eq(artifactVersions.id, v.id));
+    dropped += 1;
   }
-  return list.length;
+  return dropped;
 }
 
 /**
@@ -3520,6 +3562,49 @@ export async function purgeArtifactNow(deps: ArtifactDeps, userId: string, orgId
     .where(eq(artifactVersions.artifactId, a.id));
   await dropVersions(deps, versions);
   if (isLiveArtifactKind(a.kind)) await dropLiveContent(deps, orgId, a.id);
+  await publishListChanged(deps.pubsub, orgId, "artifacts");
+}
+
+/**
+ * `show_block` with a block_id: refused like `updateArtifact` would refuse it, before anything is made for the new
+ * version (its pictures), so a refused change leaves nothing behind.
+ */
+export async function checkBlockUpdate(deps: ArtifactDeps, actor: ArtifactActor, orgId: string, artifactId: string) {
+  const current = await writable(deps, actor, orgId, artifactId);
+  if (current.kind !== "block") throw new ValidationError(`this artifact is a ${current.kind}`);
+}
+
+/**
+ * Picture files made for a block that wasn't kept after all (one of its pictures, or the block itself, was refused):
+ * never shown to anyone, so they go now, as "Apagar para sempre" would take them, leaving only the tombstone row.
+ */
+export async function dropUnshownPictures(deps: ArtifactDeps, orgId: string, ids: string[]) {
+  if (ids.length === 0) return;
+  const gone = new Date(Date.now() - ARTIFACT_TRASH_DAYS * 86_400_000 - 1000);
+  const dropped = await deps.db
+    .update(artifacts)
+    .set({ deletedAt: gone })
+    .where(
+      and(
+        inArray(artifacts.id, ids),
+        eq(artifacts.orgId, orgId),
+        eq(artifacts.kind, "file"),
+        eq(artifacts.inDrive, false),
+      ),
+    )
+    .returning({ id: artifacts.id });
+  if (dropped.length === 0) return;
+  const versions = await deps.db
+    .select({ version: artifactVersions, orgId: artifacts.orgId })
+    .from(artifactVersions)
+    .innerJoin(artifacts, eq(artifacts.id, artifactVersions.artifactId))
+    .where(
+      inArray(
+        artifactVersions.artifactId,
+        dropped.map((d) => d.id),
+      ),
+    );
+  await dropVersions(deps, versions);
   await publishListChanged(deps.pubsub, orgId, "artifacts");
 }
 

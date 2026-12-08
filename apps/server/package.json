@@ -1,6 +1,6 @@
 {
   "name": "@agenteschat/server",
-  "version": "0.1.20",
+  "version": "0.1.28",
   "private": true,
   "type": "module",
   "main": "./src/index.ts",
@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@agenteschat/adapters": "workspace:*",
+    "@agenteschat/analytics": "workspace:*",
     "@agenteschat/client": "workspace:*",
     "@agenteschat/config": "workspace:*",
     "@agenteschat/db": "workspace:*",
@@ -31,7 +32,7 @@
     "@hono/zod-openapi": "^1.6.3",
     "@scalar/hono-api-reference": "^0.12.9",
     "better-auth": "^1.7.7",
-    "hono": "^4.13.13",
+    "hono": "^4.13.23",
     "lib0": "0.2.120",
     "y-protocols": "1.0.7",
     "yaml": "^2.9.1",

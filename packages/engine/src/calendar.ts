@@ -302,7 +302,7 @@ async function checkParticipants(db: Database, orgId: string, participants: Cale
  * "Oct 20, 2026 at 9:00 AM GMT-3" / "20 de out. de 2026, 09:00 BRT": in a time zone and the email's language,
  * naming the zone, which may be the event's rather than the reader's.
  */
-const formatWhen = (d: Date, timeZone: string, locale: EmailLocale) =>
+export const formatWhen = (d: Date, timeZone: string, locale: EmailLocale) =>
   new Intl.DateTimeFormat(localeInfo(locale).intl, {
     timeZone,
     year: "numeric",

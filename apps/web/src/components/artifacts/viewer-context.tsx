@@ -3,9 +3,19 @@ import { keys } from "@agenteschat/client";
 import { isPreviewImage } from "@agenteschat/client/lib/files";
 import { filePath } from "@agenteschat/client/lib/message-links";
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { createContext, type ReactNode, Suspense, useCallback, useContext, useMemo, useState } from "react";
-import { knownLive, openLivePage } from "@/components/live/open";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
+import {
+  createContext,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { FilePanelContext, knownLive, openLivePage } from "@/components/live/open";
 import { useOrg } from "@/components/org-context";
 import { useDirectory } from "@/hooks/useDirectory";
 import { lazyDialog } from "@/lib/lazy-dialog";
@@ -39,6 +49,8 @@ interface ViewerTarget extends ViewerItem {
   key: string;
   /** Opened with its comments open (the chat's line under it, a link to one). */
   comments?: ViewerCommentsAt | undefined;
+  /** The page it opened over: a link inside it that goes to another page closes it, never left over that page. */
+  path: string;
 }
 
 const ViewerContext = createContext<{
@@ -52,31 +64,38 @@ export function ArtifactViewerProvider({ children }: { children: ReactNode }) {
   const { org } = useOrg();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const pathNow = useRef(pathname);
+  pathNow.current = pathname;
   const orgId = org.id;
   const open = useCallback(
     (id: string, version?: number, set?: ViewerItem[], comments?: ViewerCommentsAt) => {
       // A spreadsheet, a presentation or a canvas opens on its own page (ADR 0196 §9), not in the viewer.
       if (knownLive(qc, orgId, id)) openLivePage(navigate, orgId, id, { version });
-      else setTarget({ id, version, set, key: id, comments });
+      else setTarget({ id, version, set, key: id, comments, path: pathNow.current });
     },
     [qc, orgId, navigate],
   );
   const close = useCallback(() => setTarget(null), []);
   const value = useMemo(() => ({ open, close }), [open, close]);
+  const shown = target?.path === pathname ? target : null;
+  useEffect(() => {
+    if (target && target.path !== pathname) setTarget(null);
+  }, [target, pathname]);
   return (
     <ViewerContext.Provider value={value}>
       {children}
       <Suspense fallback={null}>
-        {target && (
+        {shown && (
           <LazyArtifactViewer
-            key={target.key}
-            id={target.id}
-            version={target.version}
-            set={target.set}
-            comments={target.comments}
-            onVersion={(version) => setTarget({ ...target, version })}
+            key={shown.key}
+            id={shown.id}
+            version={shown.version}
+            set={shown.set}
+            comments={shown.comments}
+            onVersion={(version) => setTarget({ ...shown, version })}
             // The comment it opened at was the first picture's.
-            onMove={(item) => setTarget({ ...target, id: item.id, version: item.version, comments: undefined })}
+            onMove={(item) => setTarget({ ...shown, id: item.id, version: item.version, comments: undefined })}
             onClose={close}
           />
         )}
@@ -111,14 +130,19 @@ export function ImageSet({ refs, children }: { refs: ArtifactRef[]; children: Re
 export function useArtifactViewer() {
   const value = useContext(ViewerContext);
   const setOf = useContext(ImageSetContext);
+  // In a conversation, a live file opens in the panel beside it rather than on its own page.
+  const beside = useContext(FilePanelContext);
+  const qc = useQueryClient();
+  const { org } = useOrg();
   if (!value) throw new Error("useArtifactViewer must be used inside ArtifactViewerProvider");
-  return setOf
-    ? {
-        ...value,
-        open: (id: string, version?: number, _set?: ViewerItem[], comments?: ViewerCommentsAt) =>
-          value.open(id, version, setOf(id), comments),
-      }
-    : value;
+  if (!setOf && !beside) return value;
+  return {
+    ...value,
+    open: (id: string, version?: number, set?: ViewerItem[], comments?: ViewerCommentsAt) => {
+      if (beside && knownLive(qc, org.id, id)) beside(id, version);
+      else value.open(id, version, setOf ? setOf(id) : set, comments);
+    },
+  };
 }
 
 /** The viewer where there is one; a text with no viewer around it (a page of its own) opens the Drive instead. */

@@ -17,17 +17,11 @@
   gap: 12px;
   min-width: 0;
 }
-.vlt-body > .ac-seg {
-  align-self: flex-start;
-}
 .vlt-tabnote {
   gap: 6px;
   margin: 0;
   font-size: 13px;
   color: var(--muted);
-}
-.vlt-tabnote .ac-icon {
-  color: var(--faint);
 }
 .vlt-kind {
   min-width: 150px;

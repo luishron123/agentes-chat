@@ -19,7 +19,7 @@ import {
 } from "./accounts";
 import { ClaudeStreamParser, LIMIT_TEXT } from "./brain";
 import { type CodexBrainEvent, CodexThreads, chatFolder, codexProfileOf, codexThreadKey } from "./brain-codex";
-import { cursorPrompt } from "./brain-cursor";
+import { CURSOR_PROMPT_MAX, cursorPrompt } from "./brain-cursor";
 import { ConsoleDecoder } from "./console-text";
 import { RunnerError } from "./errors";
 import { killTree } from "./exec";
@@ -415,7 +415,8 @@ export async function runGrokTurn(input: GrokTurnInput, opts: GrokTurnOptions): 
   // One retry, as a new chat, when Grok can't find the chat it was to resume.
   for (let attempt = 0; ; attempt++) {
     const chat = opts.chats.get(chatKey);
-    const prompt = cursorPrompt(input.system, input.prompt, !chat);
+    // Windows hands it over in a file, measured as before; elsewhere it is one argument, measured in bytes.
+    const prompt = cursorPrompt(input.system, input.prompt, !chat, CURSOR_PROMPT_MAX, !windows);
     let promptDir: string | undefined;
     try {
       if (windows) {

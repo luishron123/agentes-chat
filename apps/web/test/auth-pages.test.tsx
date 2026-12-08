@@ -132,6 +132,65 @@ describe("an account out of password tries", () => {
   });
 });
 
+describe("Tem um código? (a sign-in another device of the person's shows)", () => {
+  test("typed as read off the other screen, it signs in and lands where the page was going", async () => {
+    const state = seedState({ me: null });
+    const signedIn = seedState().me;
+    const { auth, calls } = createFakeAuth({ code: { ok: true } });
+    const signInCode = auth.signInCode;
+    auth.signInCode = async (code) => {
+      state.me = signedIn;
+      return signInCode(code);
+    };
+    const { api } = authApi(ACCOUNT, { state });
+    const { router } = await renderApp(`/login?redirect=/org/${ORG_ID}/drive`, { api, auth });
+    await press("Tem um código?");
+    expect(heading()).toBe("Digite o código");
+    expect(lead()).toBe(
+      "Num dispositivo em que você já entrou, abra Sua conta\u00a0›\u00a0Abrir em outro dispositivo\u00a0›\u00a0Computador.",
+    );
+    const send = () => screen().getByRole("button", { name: /^Entrar/ });
+    await type("Código de entrada", "abcd-efg");
+    expect(send().hasAttribute("disabled")).toBe(true);
+    await type("Código de entrada", "abcd-efgh");
+    expect((screen().getByLabelText("Código de entrada") as HTMLInputElement).value).toBe("ABCD-EFGH");
+    await press(/^Entrar/);
+    expect(calls.filter((c) => c.method === "signInCode").map((c) => c.args)).toEqual([["ABCD-EFGH"]]);
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/drive`);
+  });
+
+  test("a spent code and too many tries each say what happened and the way on", async () => {
+    const real = globalThis.fetch;
+    let answer = Response.json(
+      { code: "SIGN_IN_CODE_INVALID", message: "This code expired or was already used" },
+      { status: 401 },
+    );
+    globalThis.fetch = (async () => answer.clone()) as unknown as typeof fetch;
+    try {
+      const { api } = authApi(ACCOUNT);
+      await renderApp("/login", { api, auth: createBetterAuthClient("http://localhost:3000") });
+      await press("Tem um código?");
+      await type("Código de entrada", "ABCD-EFGH");
+      await press(/^Entrar/);
+      expect(screen().getByRole("alert").textContent).toBe(
+        "Este código expirou ou já foi usado. Gere outro no seu outro dispositivo.",
+      );
+      answer = Response.json(
+        { code: "TOO_MANY_CODE_TRIES", message: "Too many tries of a sign-in code.", retryIn: 600 },
+        { status: 429, headers: { "retry-after": "600" } },
+      );
+      await press(/^Entrar/);
+      expect(screen().getByRole("alert").textContent).toBe(
+        "Muitas tentativas de código de entrada. Tente de novo em 10 minutos.",
+      );
+      await press("Voltar");
+      expect(heading()).toBe("Oi. Qual é o seu e-mail?");
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+});
+
 describe("Entrar (e-mail primeiro)", () => {
   test("the e-mail has a password: a wrong one frowns and offers a link; the right one enters", async () => {
     const state = seedState({ me: null });
@@ -601,6 +660,24 @@ describe("Criar conta (e-mail novo)", () => {
     expect(screen().getByRole("link", { name: "Política de privacidade" }).getAttribute("href")).toBe(
       "https://example.com/privacy",
     );
+  });
+
+  test("this app's own Terms open in place, and Back finds the e-mail as it was typed", async () => {
+    const here = window.location.origin;
+    const authConfig = { termsUrl: `${here}/terms`, privacyUrl: `${here}/privacy` };
+    const { router } = await renderApp("/login", { api: createFakeApi(seedState({ me: null, authConfig })) });
+    await type("E-mail", "ana@example.com");
+    const terms = screen().getByRole("link", { name: "Termos" });
+    expect(terms.getAttribute("href")).toBe("/terms");
+    await act(async () => fireEvent.click(terms));
+    await settle(4);
+    expect(router.state.location.pathname).toBe("/terms");
+    await act(async () => router.history.back());
+    await settle(4);
+    expect(router.state.location.pathname).toBe("/login");
+    expect((screen().getByLabelText("E-mail") as HTMLInputElement).value).toBe("ana@example.com");
+    // Read once: signing out later in this tab opens an empty sign-in.
+    expect(sessionStorage.getItem("agentes.signIn.email")).toBeNull();
   });
 });
 
@@ -1125,12 +1202,14 @@ describe("Aceitar convite", () => {
       "Seu convite continua valendo. Peça a quem convidou você para abrir uma vaga, e você entra por este mesmo link.",
     );
     expect(document.querySelector(".invite button, .invite input")).toBeNull();
+    expect(screen().getByRole("link", { name: "Entrar" }).getAttribute("href")).toBe("/login");
     cleanup();
 
     await openInvite({ closed: true, invitedBy: null, agents: [] });
     expect(heading()).toBe("Este link não funciona mais");
     expect(lead()).toBe("Peça um novo a quem mandou.");
     expect(document.querySelector(".invite button, .invite input")).toBeNull();
+    expect(screen().getByRole("link", { name: "Entrar" }).getAttribute("href")).toBe("/login");
   });
 
   test("an invitation that no longer opens says what happened: used (open the workspace), or nothing to go on", async () => {
@@ -1172,6 +1251,15 @@ describe("Aceitar convite", () => {
     expect(heading()).toBe("Este convite não vale mais.");
     expect(lead()).toBe("Pode ter sido cancelado. Fale com quem te convidou.");
     expect(document.querySelector(".invite button")).toBeNull();
+    // Never a dead end: the sign-in, or the app for who is already signed in.
+    await act(async () => fireEvent.click(screen().getByRole("link", { name: "Entrar" })));
+    await settle(4);
+    expect(heading()).toBe("Oi. Qual é o seu e-mail?");
+    cleanup();
+
+    await renderApp("/invite/nope", { api: createFakeApi(seedState()) });
+    await settle(4);
+    expect(screen().getByRole("link", { name: "Abrir o agentes.chat" }).getAttribute("href")).toBe("/");
   });
 
   test("expired: asks whoever invited for a new one, by name, where email goes out", async () => {
@@ -1216,6 +1304,7 @@ describe("Aceitar convite", () => {
     expect(heading()).toBe("Este convite expirou em 24 out.");
     expect(lead()).toBe("Peça um novo a Ana.");
     expect(screen().queryByRole("button", { name: "Pedir um novo convite" })).toBeNull();
+    expect(screen().getByRole("link", { name: "Entrar" }).getAttribute("href")).toBe("/login");
     expect(state.calls.some((c) => c.method === "invites.requestNew")).toBe(false);
   });
 });

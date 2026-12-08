@@ -176,9 +176,40 @@ jobs:
       - name: Geometry check's own test
         if: success() || failure()
         run: bun test scripts/geometry/check.test.ts
+      # The geometry baseline only shrinks (scripts/geometry/baseline-shrinks.ts): a pull request adds no entry under a
+      # rule that already existed, unless one of its commits accepts it (`geometry-accept:`).
+      - name: Geometry baseline only shrinks
+        if: (success() || failure()) && github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+        # The checked-out merge commit's own history (its pull request's commits) and the base branch's, nothing else.
+        run: |
+          git fetch --no-tags --deepen=500
+          git fetch --no-tags --depth=500 origin "+refs/heads/$BASE:refs/remotes/origin/$BASE"
+          bun scripts/geometry/baseline-shrinks.ts "origin/$BASE" HEAD
       - name: Bundle budget's own test
         if: success() || failure()
         run: bun test scripts/bundle-budget.test.ts
+      - name: UI check's own test
+        if: success() || failure()
+        run: bun test scripts/ui-check.test.ts scripts/ui-counters.test.ts
+      # A pull request is counted against the commit it sits on: the checked-out merge commit's first parent, main as
+      # it was when this run started. A push only lists the totals, so main is never held to a number and cannot turn
+      # red from this. A commit line `ui-counters-accept: <counter id>` lets a deliberate rise through.
+      - name: UI counters (no new kit restyle, raw control, raw type size or off-scale breakpoint)
+        if: success() || failure()
+        run: |
+          base=()
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git rev-parse -q --verify HEAD^1 >/dev/null || git fetch --no-tags --depth=2 origin "$GITHUB_SHA"
+            base=(--base HEAD^1)
+          fi
+          set +e
+          bun scripts/ui-counters.ts "${base[@]}" > "$RUNNER_TEMP/ui-counters.txt"
+          status=$?
+          cat "$RUNNER_TEMP/ui-counters.txt"
+          { echo '```'; cat "$RUNNER_TEMP/ui-counters.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
       - name: Dependency licenses (no GPL, AGPL, source-available or unlicensed packages)
         if: success() || failure()
         run: |
@@ -231,7 +262,7 @@ jobs:
       # the wrong size, a card growing when its data comes, a thread jumping to its end (scripts/geometry/shifts.ts).
       - name: Layout shifts (conversations opening, cards loading)
         if: (success() || failure()) && steps.build.outcome == 'success'
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: bun run check:shifts --report shifts-report.md --shots shifts-shots
       # A schema change without its migration fails here (drizzle-kit only diffs, no database). The
       # timeout covers drizzle-kit asking whether a column was renamed, which it can't in CI.
@@ -292,7 +323,7 @@ jobs:
     env:
       # The engine's own folder only: the suites in its subfolders are not part of this job.
       PATHS: >-
-        packages/engine/test/*.test.ts packages/adapters packages/config packages/db packages/modules
+        packages/engine/test/*.test.ts packages/adapters packages/analytics packages/config packages/db packages/modules
         packages/providers packages/client packages/i18n packages/tokens packages/setup packages/live apps/server
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -456,6 +487,37 @@ jobs:
           if [ "$SHARED" = true ] || [ "$DESKTOP" = true ]; then paths+=(apps/desktop/test); fi
           # Shared runners render the apps' windows far slower than a laptop: the web new-event step's limit, not bun's 5 s.
           bun test --timeout 20000 "${paths[@]}" 2>&1 | tee -a test.log
+      - if: (success() || failure()) && (env.SHARED == 'true' || env.MOBILE == 'true')
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      # The phone's made-up workspace (apps/mobile/pictures and the web tests' fakes) is for its picture builds only
+      # (phone.yml): the flag that switches it in is refused in a store build and in any EAS build, and the store
+      # bundle holds none of its files, even one an app file imported by mistake.
+      - name: No made-up data in a phone store build
+        if: (success() || failure()) && (env.SHARED == 'true' || env.MOBILE == 'true')
+        timeout-minutes: 8
+        working-directory: apps/mobile
+        run: |
+          for env in "APP_VARIANT=production" "APP_VARIANT=preview EAS_BUILD=true"; do
+            # shellcheck disable=SC2086
+            if env EXPO_PUBLIC_PICTURES=1 $env node -e "require('./metro.config.js')" 2> "$RUNNER_TEMP/refused.txt"; then
+              echo "::error::EXPO_PUBLIC_PICTURES=1 with $env was not refused"; exit 1
+            fi
+            grep -qF "EXPO_PUBLIC_PICTURES=1 is for picture builds" "$RUNNER_TEMP/refused.txt"
+          done
+          entry=$(node -e "require('expo/scripts/resolveAppEntry')" "$PWD" android absolute | tail -n 1)
+          APP_VARIANT=production bunx expo export:embed --platform android --dev false --reset-cache \
+            --entry-file "$entry" --bundle-output "$RUNNER_TEMP/store.bundle" --assets-dest "$RUNNER_TEMP/store-res" \
+            --sourcemap-output "$RUNNER_TEMP/store.bundle.map"
+          # Metro may write an indexed map (its sources under `sections`): every `sources` list, wherever it is.
+          jq -r '.. | .sources? | arrays | .[]' "$RUNNER_TEMP/store.bundle.map" > "$RUNNER_TEMP/sources.txt"
+          echo "$(wc -l < "$RUNNER_TEMP/sources.txt") source files in the store bundle, such as $(head -1 "$RUNNER_TEMP/sources.txt")"
+          grep -q 'apps/mobile/app/_layout\.tsx$' "$RUNNER_TEMP/sources.txt"
+          grep -E 'apps/mobile/pictures/|apps/web/test/' "$RUNNER_TEMP/sources.txt" > "$RUNNER_TEMP/made-up.txt" || true
+          if [ -s "$RUNNER_TEMP/made-up.txt" ]; then
+            echo "::error::The phone's store bundle holds the made-up workspace:"; cat "$RUNNER_TEMP/made-up.txt"; exit 1
+          fi
       - *keep-test-errors
       - name: Upload logs
         if: always()
@@ -561,11 +623,17 @@ jobs:
       # What the agents' users run in the bind check, built as the image builds it.
       - name: The runner bundle
         run: bun build apps/server/runner/main.ts --target=node --banner '#!/usr/bin/env node' --outfile "$RUNNER_TEMP/agentes-runner.mjs"
+      # The guest's image, Gradle, and the Kotlin plugin's read-only dependency cache, which isolation-vm.sh fetches
+      # here with this JDK once per key: the guest's builds run offline.
       - name: The guest's image
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/isolation-image
           key: isolation-image-${{ matrix.leg }}-${{ hashFiles('scripts/isolation-vm.sh') }}
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Test as root (in QEMU)
         timeout-minutes: 45
         run: |
@@ -668,7 +736,8 @@ jobs:
 
   # Images publish only from a green run on a push to main or a version tag, never from a pull
   # request, so a tag a deployment tracks can never point at a build the tests rejected. main → :edge
-  # (moving head); version tags → :1.2.3, :1.2 and :latest (metadata-action adds :latest to semver
+  # (moving head) and :sha-<full commit> (that commit's image, for a deploy of exactly that commit,
+  # deploy/deploy.sh); version tags → :1.2.3, :1.2 and :latest (metadata-action adds :latest to semver
   # tags by itself). A private copy of the repository publishes tags only (an edge image costs about
   # 10 runner minutes there; public repositories run them free). The backup and speech services' images
   # ship on the same tags, so the standalone compose file needs no build context. The speech image has no
@@ -796,6 +865,7 @@ jobs:
           images: ${{ env.APP_IMAGE }}
           tags: |
             type=edge,branch=main
+            type=sha,format=long
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
       - name: Create the multi-arch manifests

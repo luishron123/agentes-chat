@@ -107,10 +107,10 @@ export function GitPane({ session, onOpen }: { session: CodeSession; onOpen: (op
         ) : data ? (
           <>
             <button type="button" className="code-vcs__row code-vcs__row--all" onClick={() => onOpen({ kind: "all" })}>
-              <Icon name="layers" size={16} />
+              <Icon name="layers" size={16} tone="faint" />
               <span className="code-vcs__name">{t("codeSessions.gitTab.all", { base })}</span>
               {session.stat.at && <Counts added={session.stat.added} removed={session.stat.removed} />}
-              <Icon name="chevronRight" size={14} className="code-vcs__go" />
+              <Icon name="chevronRight" size={14} tone="faint" className="code-vcs__go" />
             </button>
 
             <h3 className="code-vcs__h">

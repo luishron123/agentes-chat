@@ -419,7 +419,7 @@ describe("the server here's Stop (ADR 0158)", () => {
       const stop = [...el.querySelectorAll(".dk-trayhere__more > button")].find((b) => b.textContent === "Stop");
       await act(async () => (stop as HTMLElement).click());
       const rows = [...el.querySelectorAll(".dk-trayhere__stop button")].map((b) => b.textContent);
-      expect(rows).toEqual(["Stop for 1 hour", "Stop until I start it", "Don't start it with the app…"]);
+      expect(rows).toEqual(["Stop for 1 hour", "Stop until I start it", "Don't start it with the app"]);
       expect(el.querySelector(".dk-trayhere__stop .dk-sub__hint")?.textContent).toBe(
         "Stopping cuts everyone off, the phone included.",
       );
@@ -708,30 +708,42 @@ describe("the head, the essentials' banner and the menu (ADR 0265 §7)", () => {
     );
   });
 
-  test("notifications: the system's prompt while never asked, else This Mac settings where they are turned on", async () => {
+  test("notifications: the system's prompt while never asked, else their page in System Settings", async () => {
+    const title = "Notifications are off in macOS";
     writePref(ESSENTIALS_NOTIFIED_PREF, null);
     const asked = createFakeHost("popover", "here", { macOn: ["screen", "disk"] });
     await withMenu(
       async (el) => {
         await press(el, ".dk-banner__acts button", "Turn on");
         expect(asked.mac.notifyAsks).toBe(1);
-        await until(() => !banners(el).some((b) => b.title === "Notifications are off"));
+        await until(() => !banners(el).some((b) => b.title === title));
+        expect(asked.mac.panes).toEqual([]);
         expect(asked.routes.some((r) => r.screen === "settings")).toBe(false);
       },
       asked,
-      (el) => banners(el).some((b) => b.title === "Notifications are off"),
+      (el) => banners(el).some((b) => b.title === title),
     );
 
     const denied = createFakeHost("popover", "here", { macOn: ["screen", "disk"] });
     denied.mac.notifications = "denied";
     await withMenu(
       async (el) => {
+        expect(banners(el)[0]).toEqual({
+          title,
+          line: "You won't know when an agent needs you here.",
+          actions: ["Turn on"],
+        });
         await press(el, ".dk-banner__acts button", "Turn on");
-        await until(() => denied.layer.route?.screen === "settings");
-        expect(denied.layer.route).toEqual({ screen: "settings", section: "overview", focus: "notifications" });
+        expect(denied.mac.panes).toEqual(["notifications"]);
+        expect(denied.mac.notifyAsks).toBe(0);
+        expect(denied.routes.some((r) => r.screen === "settings")).toBe(false);
+        // Turned on in System Settings: the popover brought up again reads it at once and the banner goes.
+        denied.mac.notifications = "granted";
+        await act(() => denied.showWindow("popover"));
+        await until(() => !banners(el).some((b) => b.title === title));
       },
       denied,
-      (el) => banners(el).some((b) => b.title === "Notifications are off"),
+      (el) => banners(el).some((b) => b.title === title),
     );
   });
 

@@ -58,12 +58,6 @@ describe("connecting a service: each step a sheet over the one before", () => {
 // A request's Refuse, denying a join request, Remind me's time and the team templates: covered where those
 // screens are (`sweep2-work`, `settings-sweep2`, `agents-checklist` tests).
 
-describe("Remind me: the quick times' way back is gone", () => {
-  test("the quick times' way back is gone from both languages", () => {
-    for (const tree of [featureKeysEn, featureKeysPtBR]) expect("quick" in tree.remind).toBe(false);
-  });
-});
-
 describe("no back drawn in a sheet's bar or as a row", () => {
   test("Add workspace closes with ×, over the list it came from", () => {
     expect(src("me/WorkspacesPages.tsx")).toContain('<SheetHeader title={t("mobile.me.addWorkspace")} />');

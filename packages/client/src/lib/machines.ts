@@ -16,6 +16,7 @@ import type {
   MachineTool,
   MachineToolName,
 } from "../api/types";
+import { maintenanceShort } from "./computer-maintenance";
 import { errorCode, errorText, sendWaits } from "./errors";
 import { formatBytes } from "./files";
 import { clockAt, firstName } from "./format";
@@ -51,6 +52,12 @@ export function locationText(loc: DeviceLocation | null | undefined): string | n
 export function shellQuote(value: string): string {
   return /^[\w@%+=:,./~-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`;
 }
+
+/**
+ * Connects a computer installed from the Terminal to this server again: it prints a code to confirm in the browser, and
+ * a computer that left for another workspace comes back as the computer it was.
+ */
+export const pairCommand = (origin: string) => `agentes-runner pair --server ${origin.replace(/\/+$/, "")}`;
 
 /** The terminal installer (servers, Linux): no code; it prints one to confirm in the browser. */
 export const installCommand = (origin: string) =>
@@ -450,6 +457,19 @@ export function platformOf(userAgent: string): Platform {
   return "linux";
 }
 
+/**
+ * A device's system from its user agent, as `osName` says it: `darwin`, `windows`, `linux`, or `iOS` and `Android`
+ * named as they are; null when it names none.
+ */
+export function systemOfUserAgent(userAgent: string): string | null {
+  if (/iPhone|iPad|iPod/i.test(userAgent)) return "iOS";
+  if (/Android/i.test(userAgent)) return "Android";
+  if (/Windows/i.test(userAgent)) return "windows";
+  if (/Macintosh|Mac OS X/i.test(userAgent)) return "darwin";
+  if (/Linux|X11|CrOS/i.test(userAgent)) return "linux";
+  return null;
+}
+
 /** A phone or a tablet, from its browser's user agent: the app is for computers. */
 export const isHandheld = (userAgent: string) => /Android|iPhone|iPad|iPod/i.test(userAgent);
 
@@ -510,10 +530,26 @@ export function computerKind(os: string | null | undefined): ComputerKind {
  */
 export const canReduceAccess = (m: Pick<Machine, "canManage" | "kind">) => m.canManage && m.kind !== "managed";
 
-/** Paused wins over online (a paused machine is still connected); otherwise online or offline. */
-export function computerState(m: Pick<Machine, "online" | "paused">, now = Date.now()): ComputerState {
+/**
+ * Paused wins over online (a paused machine is still connected); otherwise online or offline. Away for what we do to
+ * it, or reconnecting (`maintenance`), it is drawn dimmed, never dark: it comes back by itself.
+ */
+export function computerState(
+  m: Pick<Machine, "online" | "paused"> & { maintenance?: Machine["maintenance"] },
+  now = Date.now(),
+): ComputerState {
   if (isPaused(m, now)) return "paused";
+  if (!m.online && m.maintenance?.away) return "paused";
   return m.online ? "online" : "offline";
+}
+
+/** A computer's state in words ("online", "Reconnecting", "Restarting"): away for maintenance, never "paused". */
+export function computerStateText(
+  t: TFunction,
+  m: Pick<Machine, "online" | "paused"> & { maintenance?: Machine["maintenance"] },
+) {
+  if (!m.online && m.maintenance?.away && !isPaused(m)) return maintenanceShort(t, m.maintenance);
+  return (t as unknown as (key: string) => string)(`computers.agents.state.${computerState(m)}`);
 }
 
 /**
@@ -551,6 +587,19 @@ export function isSignInCode(text: string, signInUrl: string): boolean {
   const code = text.trim();
   return Boolean(state) && code.length > (state?.length ?? 0) + 1 && code.endsWith(`#${state}`) && !/\s/.test(code);
 }
+
+/**
+ * A paste that is only digits: the verification code Claude shows when its email link opens in another browser, meant
+ * for Claude's own sign-in page. Claude Code's login refuses it the same way (`^\d{4,10}$` once spaces and dashes go),
+ * so it is never sent.
+ */
+export const isEmailVerificationCode = (text: string) => /^\d{4,10}$/.test(text.replace(/[\s-]/g, ""));
+
+/**
+ * A Claude sign-in whose page opened this long ago with no code back is most likely stuck at the verification code of
+ * an email link opened in another browser.
+ */
+export const SIGN_IN_STALL_MS = 3 * 60_000;
 
 /**
  * A pasted address that carries no sign-in code (no `code` in its query): Google's page shows the code and takes it
@@ -631,6 +680,13 @@ export function freeDuplicate(status: AccountLoginStatus | undefined): MachineAc
   const account = status?.duplicate?.account;
   return account?.status === "active" && (account.usedBy.length === 0 || account.shared === true) ? account : null;
 }
+
+/**
+ * Signing in again to an account (`again`) came back as another one (`signedInAs`): its email, which "Usar" keeps for
+ * the account's agents (`keepSignedInAccount`). Null otherwise.
+ */
+export const keptSignIn = (again: string | undefined, status: AccountLoginStatus | undefined): string | null =>
+  again && status?.state === "failed" && status.signedInAs ? status.signedInAs : null;
 
 /**
  * A Gemini sign-in for all agents the computer couldn't hand to each of them (`not_kept`: its copy didn't sign in, or

@@ -164,8 +164,6 @@ const palette = (t: ThemeColors) => ({
   muted: t.muted,
   faint: t.faint,
   action: t.action,
-  /** The top of the primary button's gradient, as the app's `color-mix(in srgb, var(--ink) 82%, var(--bg))`. */
-  actionTop: mix(t.action, t.bg, 0.18),
   onAction: t.onAction,
   warnSoft: t.warnSoft,
   warn: t.warn,
@@ -173,6 +171,14 @@ const palette = (t: ThemeColors) => ({
 });
 const L = palette(light);
 const D = palette(dark);
+/**
+ * The primary button's face, top to foot (`--b1-face` in `packages/ui/src/styles/components.css`): lighter at the top
+ * in both designs, the ink under 11% white in light, the bone over 90% of itself on the page in dark.
+ */
+const FACE = {
+  light: [mix(L.action, "#ffffff", 0.11), L.action],
+  dark: [D.action, mix(D.action, D.page, 0.1)],
+};
 
 /** Japanese, Chinese and Korean fall back to each system's own fonts before the generic one. */
 const SANS =
@@ -181,11 +187,11 @@ const SANS =
 /**
  * The bottom margin of the card's last block, by what its lowest ink is: the room under that ink then matches the
  * room over the headline's, which is the card's padding plus the 4 px of the headline's line above its ink. A line
- * of text keeps about 2 px of its line under its descenders or its link's underline, and the button's shadow shows
- * about 2 px under it in light and none on the dark card (`.end-btn`). Whole pixels: the card's cell rounds its
- * height up, so half a pixel would count as one.
+ * of text keeps about 2 px of its line under its descenders or its link's underline; a box (the code's well, the
+ * button, which has no shadow) ends on its own edge. Whole pixels: the card's cell rounds its height up, so half a
+ * pixel would count as one.
  */
-const END = { text: 2, box: 4, button: 6 };
+const END = { text: 2, box: 4 };
 
 /**
  * The dark design, by class. The media query reaches Apple Mail, the Outlook apps, Samsung and Thunderbird;
@@ -211,7 +217,6 @@ const DARK = [
   `.warn-t{color:${D.warn}!important}`,
   `.ln-d{color:${D.danger}!important;text-decoration-color:${D.border}!important}`,
   `.ln-m{color:${D.muted}!important;text-decoration-color:${D.border}!important}`,
-  `.end-btn{margin-bottom:${END.box}px!important}`,
   ".logo-ink{display:none!important}",
   ".logo-bone{display:block!important}",
 ];
@@ -285,14 +290,6 @@ const P = `font-family:${SANS};mso-line-height-rule:exactly`;
 const PW = `${P};word-break:break-word`;
 /** `P` for a link button: classic Outlook clips a button whose line height is exact. */
 const PB = `font-family:${SANS};mso-line-height-rule:at-least`;
-/**
- * The app's primary button (`.ac-btn--primary` in `packages/ui/src/styles/components.css`): its highlight, bottom
- * edge and shadows. Every client that draws box-shadow reads rgba(). The app's dark highlight is .12, too close to
- * matter on a 1 px line, so one value serves both themes.
- */
-const LIFT =
-  "inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.3),0 1px 2px rgba(0,0,0,.18),0 6px 14px -6px rgba(0,0,0,.45)";
-
 const cidOf = (file: string) => `${file.replace(/\.png$/, "")}@agentes.chat`;
 
 /** The pictures one email shows: linked, or attached (only those its HTML names). */
@@ -371,13 +368,13 @@ function block(b: Block, src: (file: string) => string, last: boolean): string {
     // fill and its label but leave a gradient as drawn, which would put a darkened label on the light design's ink.
     // The border in the fill's colour is unseen in light; Gmail for Android lightens it as a line, so the button keeps
     // an edge on its darkened card. It takes 1 px of the padding: still 48 tall.
-    const btn = `<a class="btn" href="${esc(b.url)}" target="_blank" style="display:inline-block;background-color:${L.action};border:1px solid ${L.action};border-radius:14px;box-shadow:${LIFT};color:${L.onAction};${PB};font-size:15px;line-height:20px;font-weight:600;text-decoration:none;padding:13px 15px;mso-padding-alt:0;text-underline-color:${L.action}"><!--[if mso]><i style="mso-font-width:107%;mso-text-raise:187%" hidden>&emsp;</i><![endif]--><span style="mso-text-raise:93%;color:${L.onAction}">${esc(b.button)}</span><!--[if mso]><i style="mso-font-width:107%" hidden>&emsp;&#8203;</i><![endif]--></a>`;
+    const btn = `<a class="btn" href="${esc(b.url)}" target="_blank" style="display:inline-block;background-color:${L.action};border:1px solid ${L.action};border-radius:14px;color:${L.onAction};${PB};font-size:15px;line-height:20px;font-weight:600;text-decoration:none;padding:13px 15px;mso-padding-alt:0;text-underline-color:${L.action}"><!--[if mso]><i style="mso-font-width:107%;mso-text-raise:187%" hidden>&emsp;</i><![endif]--><span style="mso-text-raise:93%;color:${L.onAction}">${esc(b.button)}</span><!--[if mso]><i style="mso-font-width:107%" hidden>&emsp;&#8203;</i><![endif]--></a>`;
     // Four spaces too: classic Outlook ignores the span's width. The second label has no colour of its own, so the
     // dark rules reach it through the link, and classic Outlook raises it like the button's.
     const also = b.also
       ? `<span style="display:inline-block;width:16px;font-size:15px;line-height:20px">&nbsp;&nbsp;&nbsp;&nbsp;</span><a class="${b.also.danger ? "ln-d" : "ln"}" href="${esc(b.also.url)}" target="_blank" style="display:inline-block;padding:14px 0;color:${b.also.danger ? L.danger : L.ink};${PB};font-size:15px;line-height:20px;font-weight:600;text-decoration:underline;text-decoration-color:${L.border};text-underline-offset:3px;text-underline-color:${L.border}"><span style="mso-text-raise:93%">${esc(b.also.label)}</span></a>`
       : "";
-    return `<table${last ? ' class="end-btn"' : ""} ${T(`margin:8px 0 ${gap(20, "button")}px`)}><tr><td>${btn}${also}</td></tr></table>`;
+    return `<table ${T(`margin:8px 0 ${gap(20, "box")}px`)}><tr><td>${btn}${also}</td></tr></table>`;
   }
   return `<p class="mu" style="margin:0 0 ${gap(12)}px;${P};font-size:13px;line-height:19px;color:${L.muted}">${html(b.fallback)}<br><a class="ln-m" href="${esc(b.url)}" target="_blank" style="${LINK_MUTED};word-break:break-all">${esc(b.url)}</a></p>`;
 }
@@ -453,10 +450,10 @@ export const EMAIL_DARK_HEAD = `<meta name="color-scheme" content="light dark">
 ${DARK.map((r) => `[data-ogsc] ${r}[data-ogsb] ${r}`).join("\n")}
 </style>
 <style>
-@media (prefers-color-scheme:light){.btn{background-image:linear-gradient(180deg,${L.actionTop} 0%,${L.action} 100%)!important}}
+@media (prefers-color-scheme:light){.btn{background-image:linear-gradient(180deg,${FACE.light[0]} 0%,${FACE.light[1]} 100%)!important}}
 </style>
 <style>
-@media (prefers-color-scheme:dark){.btn{background-image:linear-gradient(180deg,${D.actionTop} 0%,${D.action} 100%)!important}}
+@media (prefers-color-scheme:dark){.btn{background-image:linear-gradient(180deg,${FACE.dark[0]} 0%,${FACE.dark[1]} 100%)!important}}
 </style>`;
 
 /** After the preheader, so the body's first words don't trail into the inbox preview (iOS and Yahoo need the last two). */

@@ -260,6 +260,8 @@ export function restrictionOf(n: Pick<AppNotification, "kind" | "latest">) {
 /** What the right hand's notice may be about (`latest.reason`), each worded by `notifications.teamWatch.<cause>`. */
 export const TEAM_WATCH_CAUSES = [
   "sign_in",
+  "sign_in_soon",
+  "sign_in_hold",
   "connector",
   "mailbox",
   "database",
@@ -272,6 +274,8 @@ export type TeamWatchCause = (typeof TEAM_WATCH_CAUSES)[number];
 /** The way out of each cause, the notice's one button (`notifications.teamWatch.act.<act>`). */
 const TEAM_WATCH_ACT = {
   sign_in: "sign_in",
+  sign_in_soon: "sign_in",
+  sign_in_hold: "held",
   connector: "reconnect",
   mailbox: "reconnect",
   database: "reconnect",
@@ -416,6 +420,7 @@ export type OpenTarget =
       to: "/org/$orgId/settings/$section";
       params: {
         section:
+          | "account"
           | "computers"
           | "members"
           | "invites"
@@ -463,6 +468,8 @@ export function openTarget(n: AppNotification): OpenTarget | null {
   if (n.kind === "change_request") return null;
   // What agents applied themselves (ADR 0219) is in their history, with Undo.
   if (n.kind === "proposal_waiting" || n.kind === "proposal_applied") return { to: "/org/$orgId/proposals" };
+  // A sign-in on another device: Your account, where a new password ends every other session.
+  if (n.kind === "new_sign_in") return { to: "/org/$orgId/settings/$section", params: { section: "account" } };
   // Who approves for whom (ADR 0139) is set, seen and declined in Configurações › Sua conta › Aprovações.
   if (n.kind === "approval_cover") return { to: "/org/$orgId/settings/$section", params: { section: "approvals" } };
   // What the right hand does without asking is on its own page, which its old settings address opens.
@@ -474,7 +481,8 @@ export function openTarget(n: AppNotification): OpenTarget | null {
   // budget it is, the computer.
   const found = teamWatchOf(n);
   if (found) {
-    if (found.cause === "sign_in") return { to: "/org/$orgId/settings/$section", params: { section: "usage" } };
+    if (found.cause === "sign_in" || found.cause === "sign_in_soon" || found.cause === "sign_in_hold")
+      return { to: "/org/$orgId/settings/$section", params: { section: "usage" } };
     if (found.cause === "budget_out" || found.cause === "budget_low")
       return s.agentId
         ? { to: "/org/$orgId/agents/$agentId", params: { agentId: s.agentId } }

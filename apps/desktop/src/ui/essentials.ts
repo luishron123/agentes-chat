@@ -17,12 +17,16 @@ import {
   fallenSince,
   type Health,
   needsYou,
+  waitsOnSystemSettings,
 } from "../control/essentials";
 import type { TrayInput } from "../control/tray";
 import { AUTO_UPDATE_PREF, autoUpdateOn } from "../control/version";
 import { readPref, useLocalServer, writePref } from "../hooks";
 
-/** A popover brought up again and again reads at most this often (each read runs two programs and opens a file). */
+/**
+ * A popover brought up again and again reads at most this often (each read runs two programs and opens a file), unless
+ * it waits on System Settings.
+ */
 const SHOWN_READ_GAP_MS = 15_000;
 
 /**
@@ -32,6 +36,8 @@ const SHOWN_READ_GAP_MS = 15_000;
 export function useHealth(): { health: Health | null; reread: () => void } {
   const host = useHost();
   const [health, setHealth] = useState<Health | null>(null);
+  const latest = useRef(health);
+  latest.current = health;
   const readAt = useRef(0);
   const live = useRef(true);
   const reread = useCallback(() => {
@@ -50,7 +56,8 @@ export function useHealth(): { health: Health | null; reread: () => void } {
     });
     // The popover brought up from the menu bar: the app may never have come to the front since the last read.
     const offShown = host.onShown((name) => {
-      if (name === host.window && Date.now() - readAt.current >= SHOWN_READ_GAP_MS) reread();
+      if (name !== host.window) return;
+      if (waitsOnSystemSettings(latest.current) || Date.now() - readAt.current >= SHOWN_READ_GAP_MS) reread();
     });
     return () => {
       live.current = false;

@@ -192,20 +192,22 @@ describe("Tarefas: a card", () => {
     const [whoId, helpId] = card.getAttribute("aria-describedby")?.split(" ") ?? [];
     expect(document.getElementById(whoId ?? "")?.textContent).toBe("Responsável: Ada");
     expect(helpId).toBeTruthy();
-    // Waiting on a person: the approval card's sky at its top, and no sweep, which is for an agent at work.
+    // Waiting on a person: the approval card's sky at its top, and no aura, which is for an agent at work.
     expect(card.firstElementChild?.className).toBe("ac-approval__sky");
-    expect(card.querySelector(".ac-work-sweep")).toBeNull();
+    expect(card.querySelector(".ac-avatar--running")).toBeNull();
     expect(facts(card)).toContain("22");
   });
 
-  test("an agent at work: its face moves, Trabalhando in its color, the sweep along the bottom, no sky", async () => {
+  test("an agent at work: its face in its aura, Trabalhando in its color, no band and no sky", async () => {
     await go();
     const card = cardOf(129);
     expect(card.querySelector(".issue-card__state")?.getAttribute("data-tone")).toBe("agent");
     expect(card.querySelector(".issue-card__state")?.textContent).toBe("Trabalhando");
     // Its mark is the kit's inline glyph, on the capitals of the words it sits in.
     expect(card.querySelector(".issue-card__state > svg")?.getAttribute("class")).toBe("ac-icon ac-icon--inline");
-    expect(card.querySelector(".ac-work-sweep")).toBeTruthy();
+    // The face's aura is the card's one sign of the work (ADR 0084 §26): no band along its bottom.
+    expect(card.querySelector(".issue-card__who .ac-avatar--running")).toBeTruthy();
+    expect(card.querySelector(".ac-work-sweep")).toBeNull();
     expect(card.querySelector(".ac-approval__sky")).toBeNull();
   });
 
@@ -529,6 +531,41 @@ describe("Tarefas: moving a card", () => {
       "Organizar o roadmap do trimestre",
     ]);
     expect(toast()).toContain("Movida para Feito");
+  });
+
+  test("a long column: moving a card renders only the cards it passes, not the hundred others", async () => {
+    const state = seedState();
+    const api = createFakeApi(state);
+    for (let k = 0; k < 120; k++) {
+      const made = await api.issues.create(ORG_ID, { title: `Feita ${k}` });
+      await api.issues.update(ORG_ID, made.id, { status: "done" });
+    }
+    // Every card reads its task's title as it renders: counted on the tasks in Feito, which this drag never reaches.
+    let reads = 0;
+    const list = api.issues.list;
+    api.issues.list = async (...args) =>
+      (await list(...args)).map((i) =>
+        i.status !== "done"
+          ? i
+          : new Proxy(i, {
+              get: (target, key, receiver) => {
+                if (key === "title") reads++;
+                return Reflect.get(target, key, receiver);
+              },
+            }),
+      );
+    await go(state, api);
+    layBoard();
+    expect(column("Feito").querySelectorAll("[data-slot]").length).toBeGreaterThan(120);
+    await drag(cardOf(131), 300, 240);
+    reads = 0;
+    // Up and down Em andamento: the place where it would land changes on every move.
+    for (const y of [240, 330, 420, 330, 240, 330]) {
+      await act(async () => fireEvent.pointerMove(document, at(300, y)));
+      await settle(1);
+    }
+    expect(reads).toBe(0);
+    await press("Escape", document.body);
   });
 
   test("the keyboard: Space picks the card up, the arrows move it, Enter drops it; Esc puts it back", async () => {

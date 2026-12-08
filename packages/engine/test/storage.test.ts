@@ -129,6 +129,44 @@ describe("S3 client against the fake server", () => {
     const whole = createS3BlobStore(settings, { fetch: async () => new Response("0123456789", { status: 200 }) });
     await expect(whole.stream?.("a/clip", { start: 2, end: 5 })).rejects.toBeInstanceOf(StorageError);
   });
+
+  test("a storage that fails for a moment (503, unreachable) is tried again; a refusal is not", async () => {
+    f = await setup();
+    const settings = { ...bucket(), accessKeyId: "AKIATEST", secretAccessKey: SECRET };
+    const flaky = (failures: (() => Response)[]) => {
+      let calls = 0;
+      return {
+        calls: () => calls,
+        fetch: (url: string, init: RequestInit) => {
+          const fail = failures[calls++];
+          return fail ? Promise.resolve(fail()) : f.s3.fetch(url, init);
+        },
+      };
+    };
+    const unavailable = () => new Response("<Error><Code>ServiceUnavailable</Code></Error>", { status: 503 });
+    const down = () => {
+      throw new TypeError("The operation timed out");
+    };
+    const twice = flaky([unavailable, down]);
+    const store = createS3BlobStore(settings, { fetch: twice.fetch, retryMs: [0, 0] });
+    await store.put("v/clip", new TextEncoder().encode("voz"), { contentType: "audio/webm" });
+    expect(twice.calls()).toBe(3);
+    expect(new TextDecoder().decode((await store.get("v/clip"))?.body)).toBe("voz");
+
+    const always = flaky([unavailable, unavailable, unavailable]);
+    const out = createS3BlobStore(settings, { fetch: always.fetch, retryMs: [0, 0] });
+    await expect(out.put("v/x", new Uint8Array(1), { contentType: "audio/webm" })).rejects.toMatchObject({
+      status: 503,
+    });
+    expect(always.calls()).toBe(3);
+
+    const denied = flaky([() => new Response("<Error><Code>AccessDenied</Code></Error>", { status: 403 })]);
+    const refused = createS3BlobStore(settings, { fetch: denied.fetch, retryMs: [0, 0] });
+    await expect(refused.put("v/y", new Uint8Array(1), { contentType: "audio/webm" })).rejects.toMatchObject({
+      code: "permission",
+    });
+    expect(denied.calls()).toBe(1);
+  });
 });
 
 describe("org storage", () => {
@@ -400,10 +438,11 @@ describe("org storage", () => {
     const filesOf = (orgId: string) =>
       [...f.platformBlobs.objects.keys()].filter((k) => k.startsWith(`orgs/${orgId}/`));
     await f.platformBlobs.put(`orgs/${f.org.id}/artifacts/a/v1`, new Uint8Array([1]), { contentType: "text/plain" });
-    // Every delete fails for 5 hours.
+    // Every delete fails for 5 hours, and while `down`.
+    let down = false;
     const remove = f.platformBlobs.delete;
     f.platformBlobs.delete = async (key) => {
-      if (Date.now() < t0 + 5 * HOUR) throw new Error("storage unreachable");
+      if (down || Date.now() < t0 + 5 * HOUR) throw new Error("storage unreachable");
       await remove(key);
     };
     const purges = () => f.db.select().from(schema.outbox).where(eq(schema.outbox.kind, ORG_FILES_PURGE_JOB));
@@ -425,9 +464,15 @@ describe("org storage", () => {
     expect((await purges()).find((j) => j.status === "done")?.attempts).toBe(9);
     expect(filesOf(f.org.id)).toEqual([]);
 
-    // An agent's upload under way: the file is stored, then its row is refused (the workspace is gone).
+    // An agent's upload under way: the file is stored, then its row is refused (the workspace is gone). Its bytes
+    // go with the refusal, so nothing waits for the purge.
     const agent = { type: "agent" as const, agentId: f.agent.id, channelId: f.general.id };
     await expect(createArtifact(f.artifactDeps, agent, f.org.id, doc("Late"))).rejects.toThrow();
+    expect(filesOf(f.org.id)).toEqual([]);
+    // When the storage refuses that delete too, the file stays behind, and the purge's pass a day later takes it.
+    down = true;
+    await expect(createArtifact(f.artifactDeps, agent, f.org.id, doc("Later"))).rejects.toThrow();
+    down = false;
     expect(filesOf(f.org.id)).toHaveLength(1);
     await runUntil(t0 + 2 * DAY);
     expect(filesOf(f.org.id)).toEqual([]);

@@ -141,6 +141,7 @@ describe("every email, in both languages", () => {
       email_change_code: true,
       email_change_link: true,
       email_changed: true,
+      github_linked: true,
       surface_linked: true,
       surface_unlinked: true,
       surface_pin_reset: true,
@@ -185,19 +186,18 @@ describe("the look", () => {
 
   test("the button is the app's primary at its large size, in layers a client can drop one by one", () => {
     const { html } = renderEmail(EMAIL_SAMPLES["join_request.en"] as EmailTemplate, art);
-    const lift =
-      "inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.3),0 1px 2px rgba(0,0,0,.18),0 6px 14px -6px rgba(0,0,0,.45)";
-    // The flat fill and the lift inline; the gradient only where a client reads the colour scheme.
-    expect(html).toContain(`background-color:#151514;border:1px solid #151514;border-radius:14px;box-shadow:${lift}`);
+    // The flat fill inline, with no shadow, as the app's; the gradient only where a client reads the colour scheme.
+    expect(html).toContain("background-color:#151514;border:1px solid #151514;border-radius:14px;color:#fbfbfa");
+    expect(html).not.toContain("box-shadow");
     expect(html).toContain(
-      "@media (prefers-color-scheme:light){.btn{background-image:linear-gradient(180deg,#3e3e3d 0%,#151514 100%)!important}}",
+      "@media (prefers-color-scheme:light){.btn{background-image:linear-gradient(180deg,#2f2f2e 0%,#151514 100%)!important}}",
     );
     expect(html).not.toMatch(/style="[^"]*background-image/);
     expect(html).toContain("font-size:15px;line-height:20px;font-weight:600;text-decoration:none;padding:13px 15px");
     // Dark: the flat bone wherever our dark applies, and the bone gradient in a block of its own after Outlook's hooks.
     expect(html).toContain(".btn{background:#efefec!important;color:#0f0f0e!important;border-color:#efefec!important}");
     const gradient =
-      "<style>\n@media (prefers-color-scheme:dark){.btn{background-image:linear-gradient(180deg,#c7c7c4 0%,#efefec 100%)!important}}\n</style>";
+      "<style>\n@media (prefers-color-scheme:dark){.btn{background-image:linear-gradient(180deg,#efefec 0%,#d9d9d6 100%)!important}}\n</style>";
     expect(html.indexOf(gradient)).toBeGreaterThan(html.lastIndexOf("[data-ogsb] "));
     // Classic Outlook: its spacers in em at the 15 px label, both labels raised alike, no exact line height on a link.
     expect(html).toContain('<i style="mso-font-width:107%;mso-text-raise:187%" hidden>&emsp;</i>');
@@ -216,17 +216,14 @@ describe("the look", () => {
     const css = readFileSync(`${styles}/components.css`, "utf8");
     const at = css.lastIndexOf(".ac-btn--primary {");
     const primary = css.slice(at, css.indexOf("}", at));
-    expect(primary).toContain(
-      "linear-gradient(180deg, color-mix(in srgb, var(--ink) 82%, var(--bg)) 0%, var(--ink) 100%)",
+    expect(primary).toContain("background: var(--b1-face) var(--b1-ground);");
+    expect(primary).toContain("box-shadow: none;");
+    expect(css).toMatch(
+      /\[data-theme="light"\] \{[^}]*--b1-face: linear-gradient\(180deg, color-mix\(in srgb, var\(--ink\) 89%, #fff\) 0%, var\(--ink\) 100%\);/,
     );
-    for (const layer of [
-      "inset 0 1px 0 var(--b1-light)",
-      "inset 0 -1px 0 rgba(0, 0, 0, 0.3)",
-      "0 1px 2px rgba(0, 0, 0, 0.18)",
-      "0 6px 14px -6px rgba(0, 0, 0, 0.45)",
-    ])
-      expect(primary).toContain(layer);
-    expect(css).toMatch(/\[data-theme="light"\] \{[^}]*--b1-light: rgba\(255, 255, 255, 0\.18\);/);
+    expect(css).toMatch(
+      /\[data-theme="dark"\] \{[^}]*--b1-face: linear-gradient\(180deg, var\(--ink\) 0%, color-mix\(in srgb, var\(--ink\) 90%, var\(--bg\)\) 100%\);/,
+    );
     const tokens = readFileSync(`${styles}/tokens.css`, "utf8");
     for (const lg of ["--control-h-lg: 48px", "--control-r-lg: 14px", "--control-px-lg: 16px", "--control-fs-lg: 15px"])
       expect(tokens).toContain(lg);
@@ -402,15 +399,13 @@ describe("the look", () => {
         html.indexOf('\n</td></tr>\n<tr><td style="padding:24px 0 0">'),
       );
       const last = card.slice(card.lastIndexOf("\n") + 1);
-      // 2 px under a line of text; 6 px under the button for its shadow, 4 in dark, where the shadow doesn't show.
+      // 2 px under a line of text; 4 under the button, which ends on its own edge (no shadow), in both designs.
       expect({ id, last }).toEqual({
         id,
-        last: expect.stringMatching(
-          /^<p class="mu" style="margin:0 0 2px;|^<table class="end-btn" [^>]*"margin:8px 0 6px">/,
-        ),
+        last: expect.stringMatching(/^<p class="mu" style="margin:0 0 2px;|^<table [^>]*"margin:8px 0 4px">/),
       });
     }
-    expect(renderEmail(verify, art).html).toContain(".end-btn{margin-bottom:4px!important}");
+    expect(renderEmail(verify, art).html).not.toContain("end-btn");
     // Between blocks the room stays as it was.
     expect(renderEmail(EMAIL_SAMPLES["join_request.en"] as EmailTemplate, art).html).toContain(
       '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px">',

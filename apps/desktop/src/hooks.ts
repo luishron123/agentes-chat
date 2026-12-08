@@ -309,3 +309,28 @@ export function usePending<K extends string>() {
   }, []);
   return [pending, run] as const;
 }
+
+/**
+ * Whether the person signed in to the server at `address` has no password (the owner signs in on this computer
+ * without one, the app's one-time sign-in): elsewhere they need one, or a code from a device signed in. Asked while
+ * `on`; false until known.
+ */
+export function useNoPassword(address: string, on: boolean): boolean {
+  const host = useHost();
+  const [noPassword, setNoPassword] = useState(false);
+  useEffect(() => {
+    if (!on || !address) return;
+    let live = true;
+    void host
+      .siteFetch(address, "GET", "/api/app/me")
+      .then((a) => {
+        const me = a.status === 200 ? (JSON.parse(a.body) as { user?: { hasPassword?: boolean } }) : null;
+        if (live) setNoPassword(me?.user?.hasPassword === false);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [host, address, on]);
+  return noPassword;
+}

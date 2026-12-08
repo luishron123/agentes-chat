@@ -52,6 +52,6 @@ describe("a personal workspace's agent", () => {
     const create = read("src/features/agents/NewAgentScreen.tsx");
     expect(create).toContain("{(personal ? [] : ROLE_GROUPS).map((group) => (");
     expect(create).toContain("{PERSONAL_STARTERS.map((s) => (");
-    expect(create).toContain("onPress={() => pickStarter(s)}");
+    expect(create).toContain("onPress={() => open(s.id)}");
   });
 });

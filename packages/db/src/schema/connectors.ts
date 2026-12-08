@@ -365,6 +365,30 @@ export const githubItems = pgTable(
   ],
 );
 
+/**
+ * Where the GitHub poller left off on one repository's stream (ADR 0156 addendum of 2026-12-02), on a server GitHub's
+ * webhook doesn't reach. `since` is GitHub's own time of the last item read, asked again inclusively, so an unchanged
+ * answer comes back as a 304 to `etag`, which GitHub doesn't count against the rate limit. Streams: `issue_comments`,
+ * `review_comments`, `issues`, `reviews:<number>`.
+ */
+export const githubPollCursors = pgTable(
+  "github_poll_cursors",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    orgId: uuid()
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** `owner/name`, lowercased. */
+    repo: text().notNull(),
+    stream: text().notNull(),
+    since: timestamp({ withTimezone: true }).notNull(),
+    /** The ETag of the answer to `since` as it is now; `not_pull` for a `reviews:` stream whose number is an issue. */
+    etag: text(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.orgId, t.repo, t.stream)],
+);
+
 /** How a connector's tools reach it: our own code, an MCP server, or this server's Composio project. */
 export type ConnectorVia = "native" | "mcp" | "composio";
 

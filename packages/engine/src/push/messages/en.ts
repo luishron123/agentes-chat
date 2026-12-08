@@ -76,6 +76,9 @@ export interface PushStrings {
   deviceInUseBody: string;
   deviceAccessTitle: (agent: string, person: string, device: string) => string;
   deviceAccessBody: string;
+  /** `talk_request`: `p` asks to talk to the agent `a`, which doesn't answer them yet. */
+  talkRequestTitle: (p: string, a: string) => string;
+  talkRequestBody: string;
   /** `device.tool_request`: someone needs a tool on the person's computer (`a` who, `d` the computer). */
   deviceToolTitle: (a: string, d: string) => string;
   deviceToolBody: string;
@@ -217,6 +220,8 @@ export const en: PushStrings = {
   deviceInUseBody: "Tap to stop it.",
   deviceAccessTitle: (a, p, d) => (p ? `${a} (for ${p}) asks to use your ${d}` : `${a} asks to use your ${d}`),
   deviceAccessBody: "Tap to allow once, always, or say no.",
+  talkRequestTitle: (p, a) => `${p} wants to talk to ${a}`,
+  talkRequestBody: "Let them talk this once, always, or not now.",
   deviceToolTitle: (a, d) => `${a} asks you to turn on a tool on your ${d}`,
   deviceToolBody: "Tap to turn it on in one click.",
   deviceCliTitle: (a, d) => `${a} asks you to install a program on your ${d}`,

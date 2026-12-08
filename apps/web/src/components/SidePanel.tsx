@@ -10,13 +10,15 @@ const LANDING_MS = 1200;
 
 /**
  * Every side pane (a thread, search's results, an agent's page, a task's conversation or steps, Auditoria's details, a
- * DM's side on a narrow window): a card floating 10px in from the window's top, right and bottom over a scrim that dims
- * the whole window, the sidebar included (`.thread-panel` in threads.css; the geometry guard's `floating` rule). A
- * click on the scrim closes it; everything behind is inert while it is open and the focus comes back when it goes. Esc
- * is the pane's own (`useEscClose`): a pane with steps inside (search, then a thread) goes back a step first. It slides
- * in from the right and out again; a pane replacing another in the same commit just swaps.
+ * DM's side on a narrow window): a card floating 8px in from the window's right and bottom, its top on the sheet's,
+ * over a scrim that dims the whole window, the sidebar included (`.thread-panel` in threads.css; the geometry guard's
+ * `floating` rule). A click on the scrim closes it; everything behind is inert while it is open and the focus comes
+ * back when it goes. Esc is the pane's own (`useEscClose`): a pane with steps inside (search, then a thread) goes back a
+ * step first. It slides in from the right and out again; a pane replacing another in the same commit just swaps.
  * `className` sizes it (`thread-panel--wide`, `tm-panel`, `dm-side--float`). `inAddress`: the URL holds it open (a
  * thread's `?thread=`, an agent's `?agent=`), so a history Back closes it by moving the URL (`useBackCloses`).
+ * `container`: what it floats over when that is not the window, a dialog it opens from (a file over the viewer): it
+ * hangs inside it, which keeps it in the dialog's focus and clicks, and its scrim dims only the dialog.
  */
 export function SidePanel({
   label,
@@ -24,6 +26,7 @@ export function SidePanel({
   className,
   panelRef,
   inAddress,
+  container,
   children,
 }: {
   label: string;
@@ -31,6 +34,7 @@ export function SidePanel({
   className?: string;
   panelRef?: RefObject<HTMLElement | null>;
   inAddress?: boolean;
+  container?: Element | undefined;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -74,6 +78,6 @@ export function SidePanel({
         {children}
       </aside>
     </>,
-    document.body,
+    container ?? document.body,
   );
 }

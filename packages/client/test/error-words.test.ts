@@ -6,6 +6,7 @@ import i18next, { type TFunction } from "i18next";
 import { ApiError, createFileRequester, createRequester, invitationQuery, NetworkError } from "../src/index";
 import {
   authErrorText,
+  deviceFailure,
   errorText,
   hasWordsFor,
   noAnswer,
@@ -47,6 +48,17 @@ describe("a request that got no answer", () => {
       },
     });
     expect(await request("/x").catch((e: unknown) => e)).toBe(stopped);
+  });
+
+  test("deviceFailure: the phone's own throws, never the server's answer, the network or a stop", () => {
+    expect(deviceFailure(new Error("Unsupported FormDataPart implementation"))).toBe(true);
+    expect(deviceFailure(new TypeError("Cannot read properties of undefined (reading 'id')"))).toBe(true);
+    expect(deviceFailure(new TypeError("Network request failed"))).toBe(false);
+    expect(deviceFailure(new Error("fetch failed: The Internet connection appears to be offline."))).toBe(false);
+    expect(deviceFailure(new NetworkError(new Error("no answer in 5000 ms")))).toBe(false);
+    expect(deviceFailure(new ApiError(500, "internal_error", "Something went wrong on our side"))).toBe(false);
+    expect(deviceFailure(new ApiError(413, "file.too_large", "Too large"))).toBe(false);
+    expect(deviceFailure(new DOMException("stopped", "AbortError"))).toBe(false);
   });
 
   test("noAnswer: none at all, or only the proxy's; never the server's own refusal or a bug", () => {
@@ -349,6 +361,15 @@ test("an agent that doesn't answer this person says whom it answers, in the pers
   expect(errorText(instance.t, nobody)).toBe("O Theo não está respondendo a ninguém agora.");
 });
 
+test("a talk ask refused when decided speaks of who asked, not of the decider", () => {
+  const instance = i18next.createInstance();
+  void instance.init({ lng: "pt-BR", fallbackLng: "en", resources, initAsync: false });
+  expect(errorText(instance.t, new ApiError(409, "talk_ask.kept_out", "x"))).toBe(ptBR.talkAsk.errors.keptOut);
+  expect(errorText(instance.t, new ApiError(409, "talk_ask.not_audience", "x"))).toBe(ptBR.talkAsk.errors.notAudience);
+  const plan = new ApiError(409, "audience.plan_owner_only", "x", { agentId: "a", agentName: "Ada" });
+  expect(errorText(instance.t, plan)).toContain("Ada");
+});
+
 test("a password manager's refusal to connect: in its own words when the app has them, else as any refusal", () => {
   const instance = i18next.createInstance();
   void instance.init({ lng: "pt-BR", fallbackLng: "en", resources, initAsync: false });
@@ -409,10 +430,23 @@ test("a provider refused this server's own OAuth app: what's wrong and who fixes
  * hit goes in `KNOWN` instead.
  */
 const PLAIN_LINE = new Set([
-  // "Usar seus servidores MCP": the switch can't be turned on while its line says why.
+  // "Pedir para falar" (talk asks): `refusalText` words the plan's refusal before `KNOWN`; the apps offer the ask only
+  // on the person's own message.
+  "audience.plan_owner_only",
+  "talk_ask.not_yours",
+  // A DM with an agent my roles don't write to: `refusalText` words it, with the agent's name, before `KNOWN`.
+  "audience.no_dm",
+  // "Usar seus servidores MCP": the switch can't be turned on while its line says why; a key, a server or a computer
+  // that isn't there to pick, or the Vault off, the rows don't offer.
   "machine.own_mcp_blocked",
+  "machine.own_mcp_invalid",
+  "machine.own_mcp_no_computer",
+  "machine.own_mcp_vault_off",
   // A proxy card saved twice (ADR 0262): once saved, the card shows it and has no Save left.
   "proxy.card_saved",
+  // A person's open on a computer whose Google Chrome is too old: the address bar words it (`openRefusalKey`), with
+  // the computer's name.
+  "browser.chrome_outdated",
   // Integration apps (ADR 0251): refusals of the app's own public API and `/mcp`, read by a program, never by the
   // apps (a color comes from the swatches, a new webhook secret is offered only with a webhook); a rate limit says
   // `common.tooMany` by its status.
@@ -449,6 +483,9 @@ const PLAIN_LINE = new Set([
   // Only an agent writes the markup `add_html` lays out (ADR 0220 §4): the refusal goes back to its tool call.
   "live.html_invalid",
   "live.html_too_large",
+  // Only an agent's `show_block` brings a panel's pictures (an address or a file it names): the refusal goes back to
+  // its tool call, never to a person.
+  "block.image",
   // Only the outside chat surface's service meets these, on its own bridge routes (ADR 0187).
   "surface.busy",
   "surface.claim_limit",
@@ -611,6 +648,8 @@ const PLAIN_LINE = new Set([
   "schedule.unknown_freq",
   "schedule.unknown_timezone",
   "setup.invalid",
+  // Sua conta offers Unlink only on a provider that is linked.
+  "sign_in.not_linked",
   "skill.auto_update_owner_gone",
   "skill.duplicate_path",
   "skill.no_dismissed_update",
@@ -689,6 +728,15 @@ describe("a message past the length limit", () => {
     expect(sendFailureText(t.t, undefined)).toBe("Não enviada. Algo deu errado.");
     expect(sendNeedsEdit(kept)).toBe(true);
     expect(sendNeedsEdit(undefined)).toBe(false);
+  });
+
+  test("a voice take past today's limit says so on its row, never a plain 'too many tries'", () => {
+    const t = i18next.createInstance();
+    void t.init({ lng: "pt-BR", resources, initAsync: false, interpolation: { escapeValue: false } });
+    for (const code of ["voice_limit", "voice.limit"])
+      expect(sendFailureText(t.t, sendFailureOf(new ApiError(429, code, "Too many voice messages")), "pt-BR")).toBe(
+        `Não enviada. ${ptBR.voice.limit}`,
+      );
   });
 
   test("a message shows whole up to a height, then clipped well short of it", () => {

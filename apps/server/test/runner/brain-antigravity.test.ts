@@ -231,6 +231,24 @@ test("a turn that went wrong: AGY_ERROR's quota is a plan limit with its reset, 
   expect(parseAgyError('AGY_ERROR: {"status":"UNAUTHENTICATED","code":401}')).toMatchObject({ auth: true });
   expect(antigravityProblem("Error: authentication required")[0]).toMatchObject({ code: "not_logged_in" });
   expect(antigravityProblem("boom")[0]).toMatchObject({ code: "antigravity_failed" });
+  // A plan without the CLI is Google's refusal of the account, never a sign-out that would mark it signed out.
+  const license = "Your Google account does not have a valid license for Antigravity CLI.";
+  expect(parseAgyError(`AGY_ERROR: {"status":"PERMISSION_DENIED","code":403,"message":"${license}"}`)).toMatchObject({
+    auth: false,
+  });
+  expect(antigravityProblem(license, { auth: true })).toEqual([
+    {
+      type: "error",
+      code: "antigravity_failed",
+      message: license,
+      retryable: false,
+      cause: "account_disabled",
+      httpStatus: 403,
+    },
+  ]);
+  expect(antigravityProblem("This account is not eligible for Gemini Code Assist")[0]).toMatchObject({
+    cause: "account_disabled",
+  });
   expect(parseAgyError("plain failure")).toBeNull();
   // Nothing it knows to read: the line itself, never a made-up reason.
   expect(parseAgyError('AGY_ERROR: {"reason":"sandbox setup"}')?.message).toBe('{"reason":"sandbox setup"}');

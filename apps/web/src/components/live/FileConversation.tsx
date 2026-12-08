@@ -5,14 +5,21 @@ import { rightHandOf } from "@agenteschat/client/lib/right-hand";
 import { badgeCount } from "@agenteschat/client/lib/unread";
 import { Button, CountBadge, CountChip, cx } from "@agenteschat/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useOrg } from "@/components/org-context";
 import { SidePanel } from "@/components/SidePanel";
 import { useDirectory } from "@/hooks/useDirectory";
 import { nearerEsc } from "@/hooks/useEscClose";
-import { useSideColumn } from "@/hooks/useMembersColumn";
 import { STORAGE_KEYS, storage } from "@/lib/storage";
 import { ChannelSkeleton } from "@/pages/ChannelPage";
 import { ThreadPage } from "@/pages/ThreadPage";
@@ -28,15 +35,22 @@ import "./talk-grip.css";
 
 /** From this width the conversation is a column beside the file; under it, it opens over the page like a task's. */
 export const LIVE_TALK_DOCKED = "(min-width: 1100px)";
-const LIVE_TALK_OVER = "(max-width: 1099px)";
 
 /**
- * Whether the conversation is open, the person's last choice (kept per person and workspace); a file with a
- * conversation opens it by itself the first time. Under `LIVE_TALK_DOCKED` it opens over the page, until closed.
+ * Whether the conversation is open. Closed when the file opens, so the file has the whole width, unless it is for the
+ * person (`forMe`: they came from one of its messages, or it has a mention of them): then it opens by itself, and
+ * stays open until closed, even once that mention is read.
  */
-export function useFileTalkColumn(artifact: Pick<Artifact, "conversation"> | null | undefined) {
-  const has = (artifact?.conversation?.count ?? 0) > 0;
-  return useSideColumn(STORAGE_KEYS.liveTalk, LIVE_TALK_OVER, LIVE_TALK_DOCKED, has);
+export function useFileTalkColumn(forMe: boolean) {
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (forMe) setChosen((c) => c ?? true);
+  }, [forMe]);
+  const open = chosen ?? forMe;
+  const toggle = useCallback(() => setChosen(!open), [open]);
+  const show = useCallback(() => setChosen(true), []);
+  const close = useCallback(() => setChosen(false), []);
+  return { open, toggle, show, close };
 }
 
 /**
@@ -126,22 +140,50 @@ export function FileConversationPanel({
   kind,
   rootId,
   docked,
+  inline = false,
   focusMessageId,
   onClose,
 }: {
   kind: TalkKind;
   rootId: string | null;
   docked: boolean;
+  /** The file opened from a conversation (`FilePanel`): its own conversation is a column inside it, with a handle. */
+  inline?: boolean;
   focusMessageId?: string;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  // Inside the file (`inline`): the box it is a column of, which its handle sizes.
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  const placeGrip = useCallback((el: HTMLElement | null) => setHost(el?.parentElement ?? null), []);
   const label = t(`live.conversation.title.${kind}` as "live.conversation.title.file");
   const body = rootId ? (
-    <ThreadPage threadId={rootId} focusMessageId={focusMessageId} onClose={onClose} escInside={docked} />
+    <ThreadPage threadId={rootId} focusMessageId={focusMessageId} onClose={onClose} escInside={docked || inline} />
   ) : (
     <ChannelSkeleton thread panel />
   );
+  // First, before the composer's own keys, as a panel's Esc is (`useEscClose`), but only from inside it.
+  const onKey = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key !== "Escape" || e.defaultPrevented || nearerEsc(e.nativeEvent)) return;
+    e.preventDefault();
+    onClose();
+  };
+  if (inline) {
+    return (
+      <>
+        {host && (
+          <TalkGrip
+            work={host}
+            dock={host.closest(".lf-side") ? SIDE_TALK_DOCK : undefined}
+            className="lf-talk-grip--inline"
+          />
+        )}
+        <aside ref={placeGrip} className="lf-talk-inline" aria-label={label} onKeyDownCapture={onKey}>
+          {body}
+        </aside>
+      </>
+    );
+  }
   if (!docked) {
     return (
       <SidePanel label={label} onClose={onClose}>
@@ -149,12 +191,6 @@ export function FileConversationPanel({
       </SidePanel>
     );
   }
-  // First, before the composer's own keys, as a panel's Esc is (`useEscClose`), but only from inside it.
-  const onKey = (e: KeyboardEvent<HTMLElement>) => {
-    if (e.key !== "Escape" || e.defaultPrevented || nearerEsc(e.nativeEvent)) return;
-    e.preventDefault();
-    onClose();
-  };
   // Hung from the work area (the page's own box runs an entrance that would hold a fixed panel inside it).
   const work = document.querySelector<HTMLElement>(".shell__work");
   return createPortal(
@@ -174,42 +210,155 @@ export const TALK_MAX = 720;
 /** An arrow key's step. */
 const TALK_STEP = 16;
 const talkMax = () => Math.max(TALK_MIN, Math.min(TALK_MAX, Math.round(window.innerWidth / 2)));
-/** A width within the bounds the window allows now. */
-export const clampTalk = (width: number) => Math.round(Math.min(talkMax(), Math.max(TALK_MIN, width)));
+
+/** What a grip sizes: the panel it measures, the length on the work area it sets, and that length's bounds. */
+export interface GripDock {
+  /** The custom property on the work area that holds the panel's width. */
+  prop: string;
+  /** Where the person's width is kept (`.<user id>.<org id>` after it). */
+  key: string;
+  /** The panel, a child of the work area. */
+  panel: string;
+  min: number;
+  max: (work: HTMLElement) => number;
+  /** The width when the person never dragged it; null leaves it to the stylesheet. */
+  fallback: (work: HTMLElement) => number | null;
+  /** Its panel still playing its exit once the grip goes (`leaveAnimated`): it keeps the width it closed at. */
+  leaving?: string;
+}
 
 /**
- * The handle on the docked conversation's left edge (ADR 0199): dragged, the conversation takes that width and the
- * file beside it follows as it moves; ←/→ change it a step, Home and End go to the narrowest and the widest, a double
- * click gives back the default (`--lf-talk-w` in live.css). The width is the person's, kept per person and workspace,
- * and set on `work`: the page's work area, whose right padding keeps the file clear of it, or the viewer's body
- * beside a picture, a video or a PDF (ADR 0208), whose column follows it. `className` places it there.
+ * A file's conversation docked beside it: the page's, the viewer's beside a picture, a video or a PDF, or the column
+ * inside a file opened from a conversation.
  */
-export function TalkGrip({ work, className }: { work: HTMLElement; className?: string }) {
+const TALK_DOCK: GripDock = {
+  prop: "--lf-talk-w",
+  key: STORAGE_KEYS.liveTalkWidth,
+  panel: ":scope > .lf-talk, :scope > .viewer-talk, :scope > .lf-talk-inline",
+  min: TALK_MIN,
+  max: talkMax,
+  fallback: () => null,
+};
+
+/** A live file's panel beside a conversation: at least this wide, and it leaves the conversation at least this. */
+export const SIDE_MIN = 420;
+const SIDE_CHAT_MIN = 360;
+/** Its share of the work area until the person drags it. */
+const SIDE_SHARE = 0.6;
+const sideMax = (work: HTMLElement) => Math.max(SIDE_MIN, work.clientWidth - SIDE_CHAT_MIN);
+
+/**
+ * A file opened from a conversation on a wide window, docked beside it (`FilePanel`): the conversation it came from
+ * stays in sight and in use. Narrower, it is the official sheet over the conversation.
+ */
+export const SIDE_DOCK: GripDock = {
+  prop: "--lf-side-w",
+  key: STORAGE_KEYS.liveSideWidth,
+  panel: ":scope > .lf-side",
+  min: SIDE_MIN,
+  max: sideMax,
+  fallback: (work) => clampTo(SIDE_DOCK, work, work.clientWidth * SIDE_SHARE),
+};
+
+/**
+ * The file's own conversation inside a file docked beside a conversation (`SIDE_DOCK`): the same width the person
+ * keeps, but never more than half the file's body (less the 16 and 12 around the column: live.css `.lf-side`), so the
+ * file keeps the other half; the stylesheet holds it there as the card is dragged narrower.
+ */
+const SIDE_TALK_DOCK: GripDock = {
+  ...TALK_DOCK,
+  min: 280,
+  max: (work) => Math.max(280, Math.floor((work.clientWidth - 28) / 2)),
+};
+
+/** A thread's side panel: at least this wide, and it leaves the conversation this much, right of the sidebar. */
+export const THREAD_MIN = 360;
+const THREAD_ROOM = 200;
+/** The panel's gap from the window's right edge (`.thread-panel` in threads.css). */
+const THREAD_GAP = 8;
+const threadMax = () => {
+  const start = document.querySelector(".sidebar")?.getBoundingClientRect().right ?? 0;
+  return Math.max(THREAD_MIN, Math.round(window.innerWidth - THREAD_GAP - Math.max(0, start) - THREAD_ROOM));
+};
+
+/**
+ * A thread's side panel (a channel's thread or search, the Threads page's thread: `ThreadGrip`), floating over the
+ * window from <body>: its width goes there, threads.css reading it, the stylesheet's own width standing without it.
+ */
+export const THREAD_DOCK: GripDock = {
+  prop: "--thread-w",
+  key: STORAGE_KEYS.threadWidth,
+  panel: ":scope > .thread-panel--sized:not([data-leaving])",
+  min: THREAD_MIN,
+  max: threadMax,
+  fallback: () => null,
+  leaving: ":scope > .thread-panel--sized[data-leaving]",
+};
+
+/** A width within what `dock` allows in `work` now. */
+export const clampTo = (dock: GripDock, work: HTMLElement, width: number) =>
+  Math.round(Math.min(dock.max(work), Math.max(dock.min, width)));
+
+/**
+ * The handle on a docked panel's left edge (ADR 0199): dragged, the panel takes that width and what is beside it
+ * follows as it moves; ←/→ change it a step, Home and End go to the narrowest and the widest, a double click gives
+ * back the default. The width is the person's, kept per person and workspace, and set on `work`: the page's work area,
+ * whose right padding keeps the page clear of it, the viewer's body beside a picture, a video or a PDF (ADR 0208), or
+ * the body of a file opened from a conversation, whose column follows it. `dock`: which panel (a file's conversation by
+ * default, `THREAD_DOCK` a thread's). `className` places it there; `label` and `hint` name it, the conversation's width
+ * by default. While it moves, frames let the pointer through (talk-grip.css): one crossed on the way (an agent's page)
+ * would take its moves and its release and leave the drag stuck; a lost capture ends it too.
+ */
+export function TalkGrip({
+  work,
+  className,
+  dock = TALK_DOCK,
+  label: named,
+  hint,
+}: {
+  work: HTMLElement;
+  className?: string;
+  dock?: GripDock;
+  label?: string;
+  hint?: string;
+}) {
   const { t } = useTranslation();
   const { org, me } = useOrg();
-  const key = `${STORAGE_KEYS.liveTalkWidth}.${me.user.id}.${org.id}`;
+  const key = `${dock.key}.${me.user.id}.${org.id}`;
   const [saved, setSaved] = useState<number | null>(() => readWidth(storage.get(key)));
   const [shown, setShown] = useState<number | null>(null);
   const drag = useRef<{ pointer: number; x: number; from: number; to: number } | null>(null);
   const frame = useRef(0);
-  const now = () => talkWidth(work);
-  const show = (width: number | null) => showTalkWidth(work, width);
+  const clamp = (width: number) => clampTo(dock, work, width);
+  const now = () => panelWidth(work, dock);
+  const show = (width: number | null) => showWidth(work, dock, width);
 
   // The person's width while docked (within what the window allows now, again as it resizes); the default after.
-  useEffect(() => {
+  // Before the first paint, so the panel never shows at another width first.
+  useLayoutEffect(() => {
     const apply = () => {
       if (drag.current) return;
-      showTalkWidth(work, saved === null ? null : clampTalk(saved));
-      setShown(talkWidth(work));
+      showWidth(work, dock, saved === null ? dock.fallback(work) : clampTo(dock, work, saved));
+      setShown(panelWidth(work, dock));
     };
     apply();
     window.addEventListener("resize", apply);
     return () => {
       window.removeEventListener("resize", apply);
       cancelAnimationFrame(frame.current);
-      showTalkWidth(work, null);
+      if (dock.leaving)
+        for (const ghost of work.querySelectorAll<HTMLElement>(dock.leaving))
+          ghost.style.width = `${ghost.getBoundingClientRect().width}px`;
+      showWidth(work, dock, null);
     };
-  }, [saved, work]);
+  }, [saved, work, dock]);
+  // Gone mid-drag (the panel closed): the frames take the pointer again.
+  useEffect(
+    () => () => {
+      if (drag.current) markResizing(false);
+    },
+    [],
+  );
 
   const save = (width: number | null) => {
     if (width === null) storage.remove(key);
@@ -223,12 +372,13 @@ export function TalkGrip({ work, className }: { work: HTMLElement; className?: s
     const from = now();
     drag.current = { pointer: e.pointerId, x: e.clientX, from, to: from };
     e.currentTarget.dataset.active = "";
+    markResizing(true);
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d || d.pointer !== e.pointerId) return;
     // The handle is the panel's left edge: leftwards widens it.
-    const to = clampTalk(d.from + d.x - e.clientX);
+    const to = clamp(d.from + d.x - e.clientX);
     if (to === d.to) return;
     d.to = to;
     e.currentTarget.setAttribute("aria-valuenow", String(to));
@@ -240,8 +390,9 @@ export function TalkGrip({ work, className }: { work: HTMLElement; className?: s
     const d = drag.current;
     if (!d || d.pointer !== e.pointerId) return;
     drag.current = null;
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     delete e.currentTarget.dataset.active;
+    markResizing(false);
     cancelAnimationFrame(frame.current);
     if (d.to === d.from) return;
     show(d.to);
@@ -254,17 +405,17 @@ export function TalkGrip({ work, className }: { work: HTMLElement; className?: s
         : e.key === "ArrowRight"
           ? now() - TALK_STEP
           : e.key === "Home"
-            ? TALK_MIN
+            ? dock.min
             : e.key === "End"
-              ? talkMax()
+              ? dock.max(work)
               : null;
     if (next === null) return;
     e.preventDefault();
-    const width = clampTalk(next);
+    const width = clamp(next);
     show(width);
     save(width);
   };
-  const label = t("live.conversation.resize");
+  const label = named ?? t("live.conversation.resize");
   return (
     // biome-ignore lint/a11y/useSemanticElements: a separator that moves is a control with a value, which `hr` is not.
     <div
@@ -273,31 +424,35 @@ export function TalkGrip({ work, className }: { work: HTMLElement; className?: s
       aria-orientation="vertical"
       aria-label={label}
       aria-valuenow={shown ?? undefined}
-      aria-valuemin={TALK_MIN}
-      aria-valuemax={TALK_MAX}
-      title={t("live.conversation.resizeHint")}
+      aria-valuemin={dock.min}
+      aria-valuemax={dock.max(work)}
+      title={hint ?? t("live.conversation.resizeHint")}
       tabIndex={0}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={end}
       onPointerCancel={end}
+      onLostPointerCapture={end}
       onDoubleClick={() => save(null)}
       onKeyDown={onKeyDown}
     />
   );
 }
 
-/** The docked conversation's width on screen now (the page's, or the viewer's). */
-const talkWidth = (work: HTMLElement) =>
-  Math.round(
-    work.querySelector<HTMLElement>(":scope > .lf-talk, :scope > .viewer-talk")?.getBoundingClientRect().width ??
-      TALK_MIN,
-  );
+/** Marks the page while a grip moves (talk-grip.css: frames let the pointer through), or takes the mark off. */
+function markResizing(on: boolean) {
+  if (on) document.documentElement.dataset.gripResizing = "";
+  else delete document.documentElement.dataset.gripResizing;
+}
 
-/** Sets the conversation's width on the work area (`--lf-talk-w`: the panel's width and the room kept for it). */
-function showTalkWidth(work: HTMLElement, width: number | null) {
-  if (width === null) work.style.removeProperty("--lf-talk-w");
-  else work.style.setProperty("--lf-talk-w", `${width}px`);
+/** The docked panel's width on screen now. */
+const panelWidth = (work: HTMLElement, dock: GripDock) =>
+  Math.round(work.querySelector<HTMLElement>(dock.panel)?.getBoundingClientRect().width ?? dock.min);
+
+/** Sets the panel's width on the work area (its width and the room kept for it). */
+function showWidth(work: HTMLElement, dock: GripDock, width: number | null) {
+  if (width === null) work.style.removeProperty(dock.prop);
+  else work.style.setProperty(dock.prop, `${width}px`);
 }
 
 /** A stored width, or null for none (or one that isn't a width). */

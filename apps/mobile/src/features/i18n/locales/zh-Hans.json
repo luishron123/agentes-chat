@@ -99,6 +99,10 @@
     "search": "搜索",
     "withCount": "{{label}}，{{count}}"
   },
+  "dock": {
+    "goTo": "前往",
+    "goToWaiting": "{{label}}，{{waiting}}"
+  },
   "home": {
     "greeting": {
       "morning": "早上好，{{name}}",
@@ -587,7 +591,7 @@
       "tonight": "今晚",
       "tomorrowMorning": "明天早上"
     },
-    "custom": "选择时间…",
+    "custom": "选择时间",
     "tomorrow": "明天",
     "todayAt": "今天 {{time}}",
     "tomorrowAt": "明天 {{time}}",
@@ -807,11 +811,6 @@
     "keepEditing": "继续编辑"
   },
   "newAgent": {
-    "identityQuestion": "这个智能体是谁？",
-    "identityLead": "名字、聊天中的称呼和头像。",
-    "handleMention": "提及 @{{handle}} 即可呼叫。",
-    "handleFromName": "聊天中：@{{handle}}。根据名字生成，可以更改。",
-    "handleFromNameEmpty": "聊天中的 @ 根据名字生成。",
     "planHint": "或者连接你的 AI 套餐：之后 {{name}} 会用它思考，不消耗密钥。",
     "partly": "智能体已创建，但其角色附带的部分内容没有成功。请在它的资料中调整。",
     "import": {
@@ -955,8 +954,9 @@
     "title": "搜索",
     "short": "搜索",
     "recent": "最近",
-    "placeholder": "搜索聊天、智能体、消息",
+    "placeholder": "搜索成员、智能体、消息",
     "actions": "操作",
+    "people": "成员",
     "agents": "智能体",
     "conversations": "聊天",
     "messages": "消息",
@@ -1008,6 +1008,7 @@
       "notifications": "提醒, 推送, 角标",
       "approvals": "批准, 委派",
       "start": "打开, 首页, 首屏",
+      "homeLayout": "首页, 分区, 隐藏, 顺序, 小组件, 收藏",
       "activity": "工具, 智能体做了什么",
       "chatLook": "气泡, 消息, 对话",
       "wallpaper": "背景, 壁纸, 照片",
@@ -1034,6 +1035,21 @@
       "import": "导出, 导入, 迁移",
       "audit": "日志, 历史"
     }
+  },
+  "homeLayout": {
+    "title": "自定义聊天",
+    "top": "顶部",
+    "field": "{{name}} 的输入栏",
+    "fieldHint": "在标题下方直接和 {{name}} 对话",
+    "parts": "显示的内容",
+    "widgetsHint": "你的智能体的小组件",
+    "always": "始终显示",
+    "hint": "按住拖动手柄即可调整顺序。聊天列表始终显示。仅对这台手机生效。",
+    "reset": "恢复默认",
+    "move": "移动 {{name}}",
+    "hide": "在聊天中隐藏",
+    "hidden": "已从聊天中隐藏 {{name}}",
+    "options": "{{name}} 选项"
   },
   "me": {
     "title": "我",
@@ -1119,14 +1135,21 @@
     "teamServerFoot": "你不会退出任何工作区:团队的服务器会加入你的列表,使用你在那里的账号。",
     "workspacesHoldHint": "长按以切换工作区",
     "workspacesSheetFoot": "你在所有工作区都保持登录。每个工作区的通知都会发到这里。",
-    "addWorkspaceTeamShort": "加入团队的服务器",
+    "addWorkspaceTeamShort": "登录服务器",
     "addWorkspaceTeamSubShort": "地址或电脑上的二维码",
     "addWorkspaceFoot": "你不会退出任何工作区。",
-    "addAccount": "登录其他账号",
-    "addAccountSub": "在 {{host}} 上，无需退出当前账号",
+    "addAccount": "添加另一个账户",
+    "addAccountSub": "另一个人在 {{host}} 上的登录，与你的并存",
     "accountNoWorkspace": "还没有工作区",
-    "teamServerLeadShort": "你的团队在浏览器中打开的地址。",
-    "teamServerQuestion": "你团队的地址是什么？",
+    "teamServerLeadShort": "与你在浏览器中打开的相同。",
+    "teamServerQuestion": "服务器的地址是什么？",
+    "computerSignIn": {
+      "title": "在电脑上登录",
+      "stepOpen": "在电脑上打开 {{server}}。",
+      "stepCode": "在登录页选择“{{ask}}”并输入这个登录码。",
+      "stepLink": "把这个链接发给自己，在电脑上打开。",
+      "share": "分享链接"
+    },
     "account": {
       "title": "账号",
       "save": "确定",
@@ -1135,8 +1158,6 @@
       "fromCamera": "拍照",
       "removePhoto": "移除照片",
       "noCamera": "无法访问相机",
-      "photoSaved": "照片已保存",
-      "photoRemoved": "照片已移除",
       "photoFailed": "无法上传照片",
       "photoTooBig": "照片太大了，请换一张。",
       "name": "名称",
@@ -1224,7 +1245,11 @@
       "unmute": "取消静音",
       "fullscreen": "全屏",
       "open": "打开",
-      "cantPlay": "此视频无法在这部手机上播放。"
+      "cantPlay": "此视频无法在这部手机上播放。",
+      "at": "{{time}} / {{length}}",
+      "playing": "正在播放",
+      "paused": "已暂停",
+      "ended": "已播完"
     },
     "talk": {
       "hint": {
@@ -1257,7 +1282,7 @@
       "canceled": "已取消"
     },
     "columnEmpty": "这里暂时没有内容。",
-    "commentHere": "评论…",
+    "commentHere": "评论",
     "state": {
       "running": "工作中",
       "waiting": "等你处理",
@@ -1426,7 +1451,7 @@
     "create": "创建",
     "when": {
       "custom": "自定义",
-      "write": "用自己的话写…",
+      "write": "用自己的话写",
       "day": "日",
       "monthDay": "{{day}} 日",
       "lastDay": "最后一天"
@@ -1636,7 +1661,6 @@
       "forgotten": "已忘记"
     },
     "thinks": "使用的模型",
-    "asksApproval": "请求你审批",
     "uses": {
       "title": "他可以使用的内容",
       "title_female": "她可以使用的内容",
@@ -1916,7 +1940,6 @@
       "shareNote": "共享手机绝不会共享 {{host}}。",
       "showHow": "告诉我怎么做",
       "name": "名称",
-      "renamed": "已重命名为 {{name}}",
       "stop": "停止 {{name}}",
       "stopTitle": "在 {{device}} 上停止 {{name}}？",
       "stopText": "上面正在运行的内容会立即停止。之后可以再次请求。",
@@ -2342,7 +2365,35 @@
     },
     "machine": {
       "toolsHow": "点按已打开的工具即可关闭。要重新打开：在那台电脑上，或由连接它的人在这里打开。",
-      "toolsHowOwner": "点按工具即可打开或关闭。"
+      "toolsHowOwner": "点按工具即可打开或关闭。",
+      "agents": "智能体",
+      "seeScreen": "查看屏幕",
+      "specs": "{{cpus}} 个 CPU · {{memoryGb}} GB · {{diskGb}} GB 磁盘",
+      "folders": "文件夹",
+      "toolsOn_other": "已开启 {{count}} 个",
+      "toolsNone": "均未开启",
+      "proxyOn": "已开启",
+      "proxyWorkspace": "工作区的",
+      "proxyNone": "无",
+      "proxyNow": "当前",
+      "proxyNoneLabel": "无代理",
+      "proxyWorks": "可以使用",
+      "proxyFailed": "未能使用",
+      "proxyTesting": "测试中…",
+      "proxyRemove": "移除代理",
+      "tasksRoom": "{{running}} 个运行中 · 还能再放 {{more}} 个",
+      "tasksFull": "{{running}} 个运行中 · 暂时已满",
+      "helpTeam": "帮助团队",
+      "helpOffWorkspace": "已对工作区关闭",
+      "lendInternet": "共享网络",
+      "lendOnly": "只用这台电脑的网络",
+      "wifiNear": "在同一 Wi-Fi 下",
+      "pauseOutdated": "更新其应用后才能暂停",
+      "browserAny": "任意网站",
+      "browserOnly": "仅 {{sites}}",
+      "browserHelping": "有人正在控制",
+      "version": "版本",
+      "disk": "磁盘"
     },
     "import": {
       "preparing": "正在准备文件…",
@@ -2762,6 +2813,28 @@
       "titlePlaceholder": "小组件的简短名称",
       "titleSaved": "标题已保存"
     },
+    "example": {
+      "stats1": "访客",
+      "stats2": "浏览",
+      "stats3": "会话",
+      "rank1": "直接",
+      "rank2": "搜索",
+      "rank3": "社交",
+      "rank4": "邮件",
+      "rank5": "广告",
+      "status1": "网站",
+      "status2": "登录",
+      "status3": "支付",
+      "statusSlow": "已慢 10 分钟",
+      "funnel1": "访问",
+      "funnel2": "注册",
+      "funnel3": "试用",
+      "funnel4": "付费",
+      "share1": "团队",
+      "share2": "个人",
+      "share3": "企业",
+      "share4": "免费"
+    },
     "formatAuto": "{{name}} 会选最合适的",
     "newWidget": {
       "realData": "真实数据",
@@ -3159,6 +3232,7 @@
     "keyFallbackHint": "最后一个账号之后,智能体改用工作区的 API 密钥继续,按用量计费。任务永远不会换到密钥。",
     "keyFallbackLocked": "只有管理员可以更改。",
     "limits": "限额",
+    "usage": "按智能体查看用量",
     "permissions": "权限",
     "manage": "管理",
     "manageSub": "重命名、重新登录、移除",
@@ -3174,8 +3248,8 @@
       "ownerOf": "仅 {{name}}",
       "admins": "你和管理员",
       "adminsOf": "{{name}} 和管理员",
-      "roles": "角色…",
-      "people": "成员…",
+      "roles": "角色",
+      "people": "成员",
       "everyone": "所有人",
       "agentOwner": "仅智能体的所有者",
       "rolesCount_other": "{{count}} 个角色",

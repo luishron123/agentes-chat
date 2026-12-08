@@ -22,7 +22,15 @@ import { ConflictError, NotFoundError, TooManyError, ValidationError } from "./e
 import { publishRoutineRuns } from "./events";
 import { cutText, shortenJson, textOfBytes, valueAtPath } from "./format";
 import { oneLine } from "./mail/text";
-import { type EventMerge, queueEventRun, type RoutineEventPayload, requeueEventRun } from "./routine-events";
+import { BusyJobError } from "./outbox";
+import {
+  type EventMerge,
+  lockBriefly,
+  MAX_QUEUED_RUNS,
+  queueEventRun,
+  type RoutineEventPayload,
+  requeueEventRun,
+} from "./routine-events";
 import { assertCanWork, closedOrg } from "./standing";
 import type { ToolContext, ToolDefinition, ToolSource } from "./tools/types";
 import { untrustedBlock } from "./untrusted";
@@ -357,6 +365,12 @@ export async function sendRoutineHookTest(deps: RoutineHookDeps, routine: Routin
   const body = new TextEncoder().encode(JSON.stringify(SAMPLE));
   const headers = new Headers({ "content-type": "application/json", "user-agent": "agentes.chat" });
   const answer = await accept(deps, hook, { headers, body, test: true });
+  if (answer.status === 429) {
+    throw new TooManyError(
+      "This routine has too many calls waiting. Try again in a minute.",
+      "routine.webhook_rate_limited",
+    );
+  }
   return { runId: answer.runId, hook: await routineHookView(deps, routine) };
 }
 
@@ -423,7 +437,7 @@ export async function receiveRoutineHook(
     method,
     ...(method === "GET" ? { query: input.query ?? {} } : {}),
   });
-  if (!answer.duplicate) await publishRoutineRuns(deps.pubsub, hook.orgId, hook.routineId);
+  if (answer.status === 202 && !answer.duplicate) await publishRoutineRuns(deps.pubsub, hook.orgId, hook.routineId);
   return answer;
 }
 
@@ -515,17 +529,44 @@ const idempotencyKeyOf = (headers: Headers) =>
     .trim()
     .slice(0, 200) || null;
 
-/** A call that passed the checks: a repeat answers with the first one's run, anything else joins the next run. */
+/**
+ * A call that passed the checks: a repeat answers with the first one's run, anything else joins the next run. A
+ * routine too busy to take it now (its lock held past `ROUTINE_LOCK_WAIT_MS`, or `MAX_QUEUED_RUNS` waiting) answers
+ * 429: the sender tries again later, and the routine's page shows the call refused.
+ */
 async function accept(
   deps: Pick<RoutineHookDeps, "db">,
   hook: HookRow,
   call: CallInput,
-): Promise<Extract<HookAnswer, { status: 202 }>> {
+): Promise<Extract<HookAnswer, { status: 202 }> | { status: 429; code: "rate_limited" }> {
+  const refused = async () => {
+    await logCall(deps.db, hook, {
+      outcome: "rate_limited",
+      status: 429,
+      bytes: call.body.byteLength,
+      test: call.test,
+    });
+    return { status: 429 as const, code: "rate_limited" as const };
+  };
+  try {
+    return (await acceptIn(deps, hook, call)) ?? (await refused());
+  } catch (error) {
+    if (error instanceof BusyJobError) return refused();
+    throw error;
+  }
+}
+
+/** `accept` in one transaction; null when the routine has `MAX_QUEUED_RUNS` waiting. */
+async function acceptIn(
+  deps: Pick<RoutineHookDeps, "db">,
+  hook: HookRow,
+  call: CallInput,
+): Promise<Extract<HookAnswer, { status: 202 }> | null> {
   const key = call.test ? null : idempotencyKeyOf(call.headers);
   const bytes = call.body.byteLength;
   return deps.db.transaction(async (tx) => {
     // Two copies of the same call at once: the second waits here, then finds the first.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`routine-hook:${hook.routineId}`}, 0))`);
+    await lockBriefly(tx, `routine-hook:${hook.routineId}`);
     if (key) {
       const [seen] = await tx
         .select({ runId: routineHookCalls.routineRunId })
@@ -546,7 +587,7 @@ async function accept(
     // Its log row's id goes with it, so a call given back to the queue still points to its run.
     const id = Bun.randomUUIDv7();
     const kept = { ...callOf(call), id };
-    const { runId } = await queueEventRun(
+    const { outcome, runId } = await queueEventRun(
       { db: tx },
       { id: hook.routineId, orgId: hook.orgId },
       {
@@ -554,8 +595,11 @@ async function accept(
         merge: mergeWebhookCalls,
         full: (event) => callsOf(event).length >= CALLS_PER_RUN,
         line: hook.groupBy ? groupKeyOf(call, hook.groupBy) : "",
+        maxQueued: MAX_QUEUED_RUNS,
+        refuseWhenBusy: true,
       },
     );
+    if (outcome === "backlogged") return null;
     await logCall(tx, hook, {
       id,
       outcome: "accepted",

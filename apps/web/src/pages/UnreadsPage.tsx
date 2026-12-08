@@ -19,7 +19,6 @@ import { ErrorState, LoadingCards } from "@/components/Loading";
 import { useNotificationOpener } from "@/components/NotificationOpen";
 import { useOrg } from "@/components/org-context";
 import { useDirectory } from "@/hooks/useDirectory";
-import { useToast } from "@/lib/toast";
 import { InboxItemRow } from "./NotificationsPage";
 import "./unreads.css";
 
@@ -49,7 +48,6 @@ export function UnreadsPage() {
   const { org } = useOrg();
   const orgId = org.id;
   const navigate = useNavigate();
-  const toast = useToast();
   const channels = useChannels(orgId);
   const dms = useDms(orgId);
   const notifications = useNotifications(orgId, "all");
@@ -109,7 +107,6 @@ export function UnreadsPage() {
   const nothing = loaded && forYou.length === 0 && conversations.length === 0;
   const markAll = () => {
     for (const c of conversations) markRead.mutate(c.channelId);
-    toast.show(t("unreads.markedAll"), "info");
   };
 
   return (

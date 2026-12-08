@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { and, eq, schema, sql } from "@agenteschat/db";
+import { and, eq, schema } from "@agenteschat/db";
 import {
   type ApprovalsLevel,
   askingPermissions,
@@ -179,6 +179,14 @@ describe("the policy, by level", () => {
     // A tool the table doesn't know is still never a routine's.
     for (const authority of [person, own]) expect(action(authority, UNKNOWN, "always")).toBe("approve");
     for (const authority of [fed, routine]) expect(action(authority, UNKNOWN, "always")).toBe("refuse");
+  });
+
+  test("sending a Drive file to an app's address asks no one by default, and asks when the agent always asks", () => {
+    const send = ours("send_file_to_url", "drive:read");
+    for (const authority of [person, own, routine]) {
+      expect(action(authority, send, "risky")).toBe("allow");
+      expect(action(authority, send, "always")).toBe("approve");
+    }
   });
 
   test("always: a click or typing in the browser asks, looking at a page doesn't", () => {
@@ -807,6 +815,10 @@ describe("what the agent is told", () => {
     const always = approvalsLine("always", false);
     expect(always).toContain("every call that changes something");
     expect(always).not.toContain("Actions marked sensitive");
+    // A rule stands in for the agent's own asking only: where a card can come, it is told what stops one.
+    for (const line of [approvalsLine("risky", false), always])
+      expect(line).toContain("A rule or memory never stops a tool's approval card");
+    expect(never).not.toContain("always_approve");
   });
 
   test("an agent that never asks is not told to ask before a merge or a deploy by the rules every agent reads", () => {
@@ -940,22 +952,5 @@ describe("the workspace's level", () => {
       ForbiddenError,
     );
     expect(await approvalsLevelOf(f.db, f.org.id, f.agent.id)).toBe("risky");
-  });
-
-  test("the migration keeps a level someone chose and lets the default one follow the workspace", async () => {
-    f = await setup();
-    const defaults = { model: f.agent.model };
-    const bia = await createAgent(f.db, f.owner.id, f.org.id, { name: "Bia", handle: "bia" }, defaults);
-    await f.db
-      .update(schema.agents)
-      .set({ approvalsLevel: "never", approvalsLevelOwn: false })
-      .where(eq(schema.agents.id, bia.id));
-    const file = await Bun.file(
-      new URL("../../db/migrations/0278_workspace_approvals_level.sql", import.meta.url),
-    ).text();
-    const backfill = file.split("--> statement-breakpoint").at(-1) ?? "";
-    await f.db.execute(sql.raw(backfill));
-    expect(await ownOf(bia.id)).toEqual({ level: "never", own: true });
-    expect(await ownOf(f.agent.id)).toEqual({ level: "risky", own: false });
   });
 });

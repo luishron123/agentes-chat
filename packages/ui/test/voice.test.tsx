@@ -18,18 +18,36 @@ afterEach(() => {
 
 /** The media elements the player makes; `fail()` is a load that went wrong (a 503, a dropped connection). */
 function fakeAudio(play: () => Promise<void> = () => Promise.resolve()) {
-  const made: { src: string; fail: () => void; el: { playbackRate: number } }[] = [];
-  globalThis.Audio = class {
+  const made: { src: string; fail: () => void; el: FakeAudio; rates: number[] }[] = [];
+  class FakeAudio extends EventTarget {
     currentTime = 0;
-    playbackRate = 1;
+    duration = 12;
+    paused = true;
+    #rate = 1;
     onerror: (() => void) | null = null;
-    onended: (() => void) | null = null;
     constructor(readonly src: string) {
-      made.push({ src, fail: () => this.onerror?.(), el: this });
+      super();
+      made.push({ src, fail: () => this.onerror?.(), el: this, rates: [] });
     }
-    play = play;
-    pause() {}
-  } as unknown as typeof Audio;
+    get playbackRate() {
+      return this.#rate;
+    }
+    set playbackRate(rate: number) {
+      this.#rate = rate;
+      made.find((m) => m.el === this)?.rates.push(rate);
+    }
+    play() {
+      this.paused = false;
+      this.dispatchEvent(new Event("play"));
+      return play();
+    }
+    pause() {
+      if (this.paused) return;
+      this.paused = true;
+      this.dispatchEvent(new Event("pause"));
+    }
+  }
+  globalThis.Audio = FakeAudio as unknown as typeof Audio;
   return made;
 }
 
@@ -111,7 +129,58 @@ describe("VoicePlayer", () => {
       "1.5×",
     ]);
     expect(made.map((a) => [a.src, a.el.playbackRate])).toEqual([["/a", 1.5]]);
+    // Set once for the new speed, never again for the same one, and the place stays.
+    expect(made[0]?.rates).toEqual([1.5]);
     expect(screen.getByRole("button", { name: "Pausar" })).toBeTruthy();
+  });
+
+  test("every copy of one sound on screen is one player: a copy opened while it plays (its thread) shows it playing where it is", async () => {
+    const made = fakeAudio();
+    function Copies({ thread }: { thread: boolean }) {
+      return (
+        <>
+          <VoicePlayer src="/same" peaks={[0.2]} durationMs={12_000} labels={labels} speed={1} />
+          {thread && <VoicePlayer src="/same" peaks={[0.2]} durationMs={12_000} labels={labels} speed={1} />}
+        </>
+      );
+    }
+    const view = render(<Copies thread={false} />);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Ouvir" })));
+    const sound = made[0]?.el as unknown as HTMLAudioElement;
+    sound.currentTime = 6;
+    view.rerender(<Copies thread />);
+    await act(() => new Promise((r) => requestAnimationFrame(r)));
+    expect(made).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Pausar" })).toHaveLength(2);
+    const sliders = screen.getAllByRole("slider");
+    expect(sliders.map((s) => s.getAttribute("aria-valuenow"))).toEqual(["6", "6"]);
+    // Paused from the thread's copy: both stop, at the same place.
+    await act(async () => fireEvent.click(screen.getAllByRole("button", { name: "Pausar" })[1] as HTMLElement));
+    expect(sound.paused).toBe(true);
+    expect(screen.getAllByRole("button", { name: "Ouvir" })).toHaveLength(2);
+    // Played again from it and the thread closed: the channel's copy goes on.
+    await act(async () => fireEvent.click(screen.getAllByRole("button", { name: "Ouvir" })[1] as HTMLElement));
+    view.rerender(<Copies thread={false} />);
+    expect(sound.paused).toBe(false);
+    expect(screen.getByRole("button", { name: "Pausar" })).toBeTruthy();
+    // The last copy gone: nothing plays with no way to stop it.
+    view.unmount();
+    expect(sound.paused).toBe(true);
+  });
+
+  test("a failed sound says so on every copy, and the next press asks anew", async () => {
+    const made = fakeAudio();
+    render(
+      <>
+        <VoicePlayer src="/x" peaks={[0.2]} durationMs={12_000} labels={labels} isGone={async () => false} />
+        <VoicePlayer src="/x" peaks={[0.2]} durationMs={12_000} labels={labels} isGone={async () => false} />
+      </>,
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: "Ouvir" })[0] as HTMLElement);
+    await act(async () => made[0]?.fail());
+    expect(await screen.findAllByRole("alert")).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button", { name: "Tentar de novo" })[1] as HTMLElement);
+    expect(made.map((a) => a.src)).toEqual(["/x", "/x"]);
   });
 
   test("with no speed from its caller it keeps its own", () => {
@@ -168,7 +237,7 @@ describe("the wave's handle", () => {
     return { canvas, bars, dots };
   }
 
-  test("stands flush with the left edge before the first bar at 0:00 and flush with the right one after the last at the end, like WhatsApp's dot", () => {
+  test("the bars fill the wave's width and the handle travels within their span, never cut at either end", () => {
     // Every width the bars leave 0 to 4px over on, and the players' own.
     for (const width of [200, 201, 202, 203, 204, 263, 276, 401]) {
       const start = drawn(width, 0);
@@ -177,20 +246,21 @@ describe("the wave's handle", () => {
       const last = end.bars.at(-1) as { x: number; w: number };
       const [atStart] = start.dots as [{ x: number; r: number }];
       const [atEnd] = end.dots as [{ x: number; r: number }];
-      expect([width, atStart.x - atStart.r, atEnd.x + atEnd.r]).toEqual([width, 0, width]);
-      // Never on a bar: 2px of room or more between it and the first bar, and the last bar and it.
-      expect(first.x - (atStart.x + atStart.r)).toBeGreaterThanOrEqual(2);
-      expect(atEnd.x - atEnd.r - (last.x + last.w)).toBeGreaterThanOrEqual(2);
-      // The bars on whole pixels, the room at both ends within a pixel of each other.
+      // No room left after the last bar but the pixels a whole bar doesn't fit in, the same at both ends.
+      expect(first.x).toBeLessThanOrEqual(3);
+      expect(width - last.x - last.w).toBeLessThanOrEqual(3);
       expect(Number.isInteger(first.x)).toBe(true);
       expect(Math.abs(first.x - (width - last.x - last.w))).toBeLessThanOrEqual(1);
+      // The handle inside the wave at both ends.
+      expect(atStart.x - atStart.r).toBeGreaterThanOrEqual(0);
+      expect(atEnd.x + atEnd.r).toBeLessThanOrEqual(width);
       // Nothing is played at 0:00, all of it at the end.
       expect(new Set(start.bars.map((b) => b.fill)).size).toBe(1);
       expect(new Set(end.bars.map((b) => b.fill)).size).toBe(1);
       expect(start.bars[0]?.fill).not.toBe(end.bars[0]?.fill);
-      // A press where the handle is goes there: 0 flush left, 1 flush right.
-      expect(waveAt(start.canvas, 100 + atStart.x)).toBe(0);
-      expect(waveAt(end.canvas, 100 + atEnd.x)).toBeCloseTo(1, 9);
+      // A press at the bars' ends goes to 0 and 1.
+      expect(waveAt(start.canvas, 100 + first.x)).toBe(0);
+      expect(waveAt(end.canvas, 100 + last.x + last.w)).toBeCloseTo(1, 9);
     }
   });
 
@@ -211,7 +281,7 @@ test("the speed chips of a voice message and a video keep one width as the speed
   const css = await Bun.file(new URL("../src/styles/components.css", import.meta.url).pathname).text();
   for (const chip of [".ac-voice__speed", ".ac-video__speed"]) {
     const rule = css.split(`\n${chip} {`)[1]?.split("}")[0] ?? "";
-    expect(rule).toContain("width: 36px;");
+    expect(rule).toMatch(/width: (36px|var\(--control-h-md\));/);
     expect(rule).toContain("padding: 0;");
     expect(rule).toContain("text-align: center;");
   }

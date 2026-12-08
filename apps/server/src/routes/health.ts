@@ -1,5 +1,6 @@
 import type { Edition } from "@agenteschat/modules";
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
+import { answersWithin, PING_WAIT_MS } from "../pool-watch";
 
 const HealthResponse = z
   .object({
@@ -17,7 +18,7 @@ const route = createRoute({
   tags: ["System"],
   summary: "Health check",
   description:
-    "Liveness and readiness probe. 200 when the database is reachable, 503 otherwise, and 503 (`draining`) once the server is shutting down. While the process turns new sockets and reads away (`LOAD_SHED_*`) the status is `overloaded`: still 200, or 503 with `?load=1` (a proxy's health check across several app processes).",
+    "Liveness and readiness probe. 200 when the database is reachable, 503 otherwise (a `select 1` unanswered within 3 seconds included), and 503 (`draining`) once the server is shutting down. While the process turns new sockets and reads away (`LOAD_SHED_*`) the status is `overloaded`: still 200, or 503 with `?load=1` (a proxy's health check across several app processes).",
   request: {
     query: z.object({
       load: z.string().optional().openapi({
@@ -47,10 +48,9 @@ export interface HealthDeps {
 }
 
 async function healthOf(deps: HealthDeps) {
-  const database = await deps
-    .pingDatabase()
-    .then(() => "ok" as const)
-    .catch(() => "unreachable" as const);
+  // Bounded: behind a pool with no free connection a `select 1` waits as long as the pool does, and a health check
+  // that hangs tells a proxy or a monitor nothing.
+  const database = (await answersWithin(deps.pingDatabase, PING_WAIT_MS)) ? ("ok" as const) : ("unreachable" as const);
   const draining = deps.draining?.() === true;
   const status = draining
     ? ("draining" as const)

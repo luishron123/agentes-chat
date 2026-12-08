@@ -59,6 +59,8 @@ export interface DatabaseHandle {
   migrate: () => Promise<void>;
   /** Cheap connectivity check for health endpoints. */
   ping: () => Promise<void>;
+  /** `select 1` on a new connection of its own, outside the pool: whether the database answers whatever the pool's state. */
+  probe: () => Promise<void>;
   close: () => Promise<void>;
 }
 
@@ -156,6 +158,19 @@ export function createDatabase(options: DatabaseOptions): DatabaseHandle {
     ping: async () => {
       await client`select 1`;
     },
+    probe: async () => {
+      const alone = postgres(options.url, {
+        max: 1,
+        connect_timeout: 5,
+        onnotice: () => {},
+        connection: { application_name: name(":probe") },
+      });
+      try {
+        await alone`select 1`;
+      } finally {
+        await alone.end({ timeout: 1 });
+      }
+    },
     close: () => client.end({ timeout: 5 }),
   };
 }
@@ -183,6 +198,10 @@ function createPgliteDatabase(folder: string): DatabaseHandle {
       await migrateInSteps(db, migrationsFolder);
     },
     ping: async () => {
+      await ready;
+      await pg.query("select 1");
+    },
+    probe: async () => {
       await ready;
       await pg.query("select 1");
     },

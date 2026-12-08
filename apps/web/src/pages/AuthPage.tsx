@@ -13,11 +13,13 @@ import {
   authErrorText,
   EARLY_ACCESS_OTHER_EMAIL,
   errorText,
+  signInCodeErrorText,
   signInRefusalText,
 } from "@agenteschat/client/lib/errors";
 import { signInFor } from "@agenteschat/client/lib/guards";
 import { type HumanAction, isHumanCheckRefusal, withHumanCheck } from "@agenteschat/client/lib/human-check";
-import { serverHost } from "@agenteschat/client/lib/server";
+import { normalizeUserCode } from "@agenteschat/client/lib/machines";
+import { SIGN_IN_CODE_LENGTH, serverHost } from "@agenteschat/client/lib/server";
 import {
   emailTypoFix,
   isEmail,
@@ -28,9 +30,9 @@ import {
 } from "@agenteschat/client/lib/text";
 import { Button, Icon, Input, Locked } from "@agenteschat/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useAuth } from "@/auth/context";
 import { AgentAvatar } from "@/components/AgentAvatar";
@@ -49,8 +51,9 @@ import {
   thisMac,
 } from "@/lib/desktop";
 import { useHumanCheck } from "@/lib/human-check";
-import { publicOrigin } from "@/lib/public-origin";
+import { ownOrigins, publicOrigin } from "@/lib/public-origin";
 import { STORAGE_KEYS, sessionStore, storage } from "@/lib/storage";
+import { inAppPath } from "@/lib/web-push";
 
 /**
  * Sign in and sign up in one flow: the e-mail
@@ -60,7 +63,8 @@ import { STORAGE_KEYS, sessionStore, storage } from "@/lib/storage";
  * In the Mac app, Google/GitHub/Apple open in the browser and the window
  * waits for the sign-in to come back ("browser", ADR 0036). On the server the
  * app runs on this computer, its owner has no password: "Continue on this Mac"
- * asks the app, which signs them in (ADR 0060 §6).
+ * asks the app, which signs them in (ADR 0060 §6). "Have a code?" takes the one-time sign-in another device of
+ * the person's shows (Open on another device › Computer).
  */
 type Step =
   | "email"
@@ -76,7 +80,9 @@ type Step =
   | "forgotHere"
   | "sent"
   | "browser"
-  | "ownerWaits";
+  | "ownerWaits"
+  /** "Have a code?": the code another signed-in device shows. */
+  | "code";
 
 /** The steps that send something a bot could flood, and what their bot check is for (ADR 0075). */
 const STEP_ACTIONS: Partial<Record<Step, HumanAction>> = {
@@ -128,6 +134,46 @@ export function PasswordHelp({ password }: { password: string }) {
   );
 }
 
+/** A legal page: this app's own (`/terms`) opens in place, so the form keeps what was typed and Back returns to it. */
+function LegalLink({ url, onLeave, children }: { url: string; onLeave?: () => void; children: ReactNode }) {
+  const path = inAppPath(url, ownOrigins());
+  return path ? (
+    <Link to={path} onClick={onLeave}>
+      {children}
+    </Link>
+  ) : (
+    <a href={url}>{children}</a>
+  );
+}
+
+/** "By continuing you agree to the Terms and the Privacy policy", where the server has both. */
+export function TermsLine({
+  terms,
+  privacy,
+  onLeave,
+}: {
+  terms?: string | null;
+  privacy?: string | null;
+  /** Called before this app's own legal page opens in place of the form. */
+  onLeave?: () => void;
+}) {
+  const { t } = useTranslation();
+  if (!terms || !privacy) return null;
+  return (
+    <p className="auth__fine">
+      {t("auth.termsBefore")}
+      <LegalLink url={terms} onLeave={onLeave}>
+        {t("auth.terms")}
+      </LegalLink>
+      {t("auth.termsMiddle")}
+      <LegalLink url={privacy} onLeave={onLeave}>
+        {t("auth.privacy")}
+      </LegalLink>
+      {t("auth.termsAfter")}
+    </p>
+  );
+}
+
 /** Under a name step's field: a soft line, never a block, when what's typed there looks like a password. */
 export function NameHint({ name }: { name: string }) {
   const { t } = useTranslation();
@@ -173,9 +219,14 @@ export function AuthPage({
   const qc = useQueryClient();
   const config = useAuthConfig();
   const [step, setStep] = useState<Step>("email");
-  const [email, setEmail] = useState(initialEmail ?? "");
+  const [email, setEmail] = useState(() => initialEmail ?? sessionStore.get(STORAGE_KEYS.signInEmail) ?? "");
+  // Read once: a later visit to the sign-in (after signing out) starts empty again.
+  useEffect(() => {
+    sessionStore.remove(STORAGE_KEYS.signInEmail);
+  }, []);
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const [options, setOptions] = useState<SignInOptions | null>(null);
   const canReset = config.data?.passwordReset === true;
   const refusal = refused ? signInRefusalText(t, refused, canReset) : null;
@@ -372,6 +423,19 @@ export function AuthPage({
     await enter(redirect ?? "/onboarding");
   };
 
+  const signInWithCode = async () => {
+    setPending(true);
+    setError(null);
+    const result = await auth.signInCode(code);
+    setPending(false);
+    if (!result.ok) {
+      setError(signInCodeErrorText(t, result));
+      return;
+    }
+    storage.remove(STORAGE_KEYS.signedOut);
+    await enter(redirect ?? "/");
+  };
+
   const sendReset = async () => {
     setPending(true);
     setError(null);
@@ -402,7 +466,9 @@ export function AuthPage({
           ? name.trim().length > 0
           : step === "newPassword"
             ? passwordState(password) === "ok"
-            : false;
+            : step === "code"
+              ? normalizeUserCode(code).length === SIGN_IN_CODE_LENGTH
+              : false;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -417,6 +483,7 @@ export function AuthPage({
       setError(t("auth.flow.nameIsPassword"));
     } else if (step === "newPassword") void signUp();
     else if (step === "forgot") void sendReset();
+    else if (step === "code") void signInWithCode();
   };
 
   /** The Mac app: the provider in the browser; this window keeps the verifier, shows the code and waits. */
@@ -521,6 +588,7 @@ export function AuthPage({
           t("auth.desktop.browserLead", { provider: browser ? t(`auth.provider.${browser.provider}`) : "" }),
         ],
     ownerWaits: [t("auth.flow.ownerWaits"), t("auth.flow.ownerWaitsLead")],
+    code: [t("auth.code.title"), t("auth.code.lead")],
   };
   // No account yet, and only the installer's owner link makes the first one: nothing to sign in to here.
   const shown: Step = config.data?.ownerClaim ? "ownerWaits" : step;
@@ -530,15 +598,20 @@ export function AuthPage({
   const help = passwordHelp(t, password);
   const mail = webmailOf(email);
   // Only with an address typed: a provider's sign-in has none, and its account is the one picked at the provider.
-  const who = email.trim() !== "" && step !== "email" && step !== "forgot" && step !== "sent" && step !== "browser" && (
-    <span className="auth__who">
-      <Icon name="mail" size={14} />
-      <span className="auth__who-email">{email.trim()}</span>
-      <button type="button" className="auth__who-change" onClick={() => go("email")}>
-        {t("auth.flow.change")}
-      </button>
-    </span>
-  );
+  const who = email.trim() !== "" &&
+    step !== "email" &&
+    step !== "forgot" &&
+    step !== "sent" &&
+    step !== "browser" &&
+    step !== "code" && (
+      <span className="auth__who">
+        <Icon name="mail" size={14} />
+        <span className="auth__who-email">{email.trim()}</span>
+        <button type="button" className="auth__who-change" onClick={() => go("email")}>
+          {t("auth.flow.change")}
+        </button>
+      </span>
+    );
 
   // Which server this signs in to, on every step, with Change: the desktop app's window of servers (it keeps several,
   // and the same screen on another one looks the same, ADR 0158), or on the web "Onde fica o seu workspace?". Said
@@ -622,6 +695,7 @@ export function AuthPage({
     name: t("auth.flow.continue"),
     newPassword: t("auth.createAccount"),
     forgot: t("auth.flow.sendLink"),
+    code: t("auth.signIn"),
   };
 
   return (
@@ -719,6 +793,24 @@ export function AuthPage({
                 </div>
               )}
 
+              {step === "code" && (
+                <div className="auth__field">
+                  <Input
+                    className="auth__big auth__codeInput"
+                    aria-label={t("auth.code.label")}
+                    placeholder={"ABCD-EFGH"}
+                    autoComplete="one-time-code"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    maxLength={16}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.toUpperCase())}
+                    invalid={error !== null}
+                    autoFocus
+                  />
+                </div>
+              )}
+
               {submitLabel[step] && human.slot}
 
               {error && (
@@ -766,6 +858,18 @@ export function AuthPage({
                     earlyAccess={access}
                   />
                 </>
+              )}
+
+              {step === "email" && start === "in" && !local && (
+                <button type="button" className="auth__quiet" onClick={() => go("code")}>
+                  {t("auth.code.ask")}
+                </button>
+              )}
+
+              {step === "code" && (
+                <button type="button" className="auth__quiet" onClick={() => go("email")}>
+                  {t("auth.flow.back")}
+                </button>
               )}
 
               {step === "password" && (
@@ -880,14 +984,12 @@ export function AuthPage({
                 </>
               )}
 
-              {(step === "email" || step === "newPassword") && termsUrl && privacyUrl && (
-                <p className="auth__fine">
-                  {t("auth.termsBefore")}
-                  <a href={termsUrl}>{t("auth.terms")}</a>
-                  {t("auth.termsMiddle")}
-                  <a href={privacyUrl}>{t("auth.privacy")}</a>
-                  {t("auth.termsAfter")}
-                </p>
+              {(step === "email" || step === "newPassword") && (
+                <TermsLine
+                  terms={termsUrl}
+                  privacy={privacyUrl}
+                  onLeave={() => sessionStore.set(STORAGE_KEYS.signInEmail, email)}
+                />
               )}
             </Locked>
           </div>

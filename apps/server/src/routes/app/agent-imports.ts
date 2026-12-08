@@ -99,6 +99,10 @@ const Bundle = z
             accessory: z.string().max(40).optional(),
           }),
           skills: z.array(Key).max(IMPORT_LIMITS.skills),
+          approvals: z.enum(["always", "never"]).optional().openapi({
+            description:
+              "How much a new agent asks, from the source's approval mode. `never` lands only for who manages agents.",
+          }),
         }),
       )
       .max(IMPORT_LIMITS.agents),
@@ -146,7 +150,7 @@ const Bundle = z
     todo: z
       .array(
         z.object({
-          kind: z.enum(["connection", "app", "secret", "model", "file", "path", "webhook"]),
+          kind: z.enum(["connection", "app", "secret", "model", "file", "path", "webhook", "computer"]),
           label: z.string().max(500),
           url: z.string().max(2000).optional(),
           agents: z.array(Key).max(IMPORT_LIMITS.agents),
@@ -190,6 +194,9 @@ const ImportPlan = z
           description: "The @handle an agent gets when it isn't the bundle's: that one was taken, or is an id.",
         }),
         targetId: z.string().optional(),
+        approvals: z.enum(["always", "never"]).optional().openapi({
+          description: "A new agent's own approvals level from the bundle; none: it follows the workspace's.",
+        }),
       }),
     ),
   })

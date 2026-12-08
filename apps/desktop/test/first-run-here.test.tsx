@@ -176,13 +176,14 @@ describe("Sign in first", () => {
       expect(el.querySelector(".dk-welcome__or")?.textContent).toBe("Other ways to use it");
       expect([...el.querySelectorAll(".ac-optrow__title")].map((r) => r.textContent)).toEqual([
         "Run free on this Mac",
-        "Sign in to my company's server",
+        "Sign in to a server",
       ]);
       expect(el.querySelector(".dk-welcome__card > .dk-first__foot:last-child")?.textContent).toBe(
-        "Installing it for the team on a server? See how",
+        "Installing it on a server? See how",
       );
-      // Nothing found: nothing on top.
+      // Nothing found: nothing on top. No server open under it: no Back either.
       expect(el.querySelector(".dk-welcome__found")).toBeNull();
+      expect(el.querySelector(".dk-welcome__card .dk-flow__foot")).toBeNull();
       // The team's sky behind the card, and the team drawn on it (the cloud's scene, no place picked yet).
       expect(el.querySelector(".dk-first__sky canvas")).not.toBeNull();
       expect(el.querySelector(".dk-welcome__card .dk-first__art .ac-place")?.getAttribute("data-place")).toBe("cloud");
@@ -192,13 +193,13 @@ describe("Sign in first", () => {
       expect(signIns).toEqual(["google", "apple", "email"]);
     }));
 
-  test("a build without the server: only a company's server under the sign-in", () =>
+  test("a build without the server: only a server by its address under the sign-in", () =>
     firstRun(
       "first",
       async ({ el }) => {
         await until(() => el.querySelector(".ac-optrow__title"));
         expect([...el.querySelectorAll(".ac-optrow__title")].map((r) => r.textContent)).toEqual([
-          "Sign in to my company's server",
+          "Sign in to a server",
         ]);
       },
       {
@@ -264,25 +265,66 @@ describe("Sign in first", () => {
   });
 });
 
-/** The first run opened by the site's "Add workspace", with agentes.chat signed in here or not. */
-function adding(cloud: boolean, chosen: (string | undefined)[]) {
+describe("Add a workspace: the way back", () => {
+  test("Back at the card's foot returns to the workspace open under it, as Esc does", () => {
+    const hides: number[] = [];
+    return firstRun(
+      "first",
+      async ({ el, press, button }) => {
+        await until(() => button("Back"));
+        expect(el.querySelector(".dk-welcome__card > .dk-flow__foot:last-child")?.textContent).toBe("Back");
+        await press("Back");
+        await until(() => hides.length === 1);
+        await pressEscape();
+        await until(() => hides.length === 2);
+      },
+      { host: adding(false, [], hides) },
+    );
+  });
+
+  test("a step further in, Back goes back a step and the first screen keeps its Back", () => {
+    const hides: number[] = [];
+    return firstRun(
+      "first",
+      async ({ press, step, button }) => {
+        await until(() => button("Back"));
+        await press("Sign in to a server");
+        expect(step()).toBe("company");
+        await press("Back");
+        expect(step()).toBe("add");
+        expect(hides).toEqual([]);
+        expect(button("Back")).toBeTruthy();
+      },
+      { host: adding(false, [], hides) },
+    );
+  });
+});
+
+/**
+ * The first run opened by the site's "Add workspace" over agentes.chat open in the window, with agentes.chat signed in
+ * here or not. `hides`: each time the layer stepped aside.
+ */
+function adding(cloud: boolean, chosen: (string | undefined)[], hides: number[] = []) {
   return (host: FakeHost) => {
     host.layer.route = { screen: "firstRun", mode: "add" };
+    host.list.current = "https://app.agentes.chat";
     host.workspaces = async () => [{ server: "https://app.agentes.chat", signedIn: cloud, orgs: [] }];
     host.chooseServer = async (_server, page) => {
       chosen.push(page);
     };
-    host.hideLayer = async () => {};
+    host.hideLayer = async () => {
+      hides.push(1);
+    };
   };
 }
 
-describe("A company's server", () => {
+describe("A server by its address", () => {
   test("its address in the frame, Sign in in the footer, what's wrong under the field, and Back", () =>
     firstRun("first", async ({ el, press, title, step, foot, submit, counter }) => {
-      await press("Sign in to my company's server");
+      await press("Sign in to a server");
       expect(step()).toBe("company");
       // Where the person is, over the title, as over Run here's steps.
-      expect(counter()).toBe("Your company's server");
+      expect(counter()).toBe("On a server");
       expect(title()).toBe("Sign in to a workspace that already exists");
       expect(el.querySelector(".dk-first__card .dk-first__art .ac-place")?.getAttribute("data-place")).toBe("box");
       expect(foot()).toEqual(["Back", "Sign in"]);
@@ -290,7 +332,7 @@ describe("A company's server", () => {
       await submit("dk-first-connect");
       await until(() => el.querySelector(".dk-first__problem"));
       expect(el.querySelector(".dk-first__problem")?.textContent).toBe(
-        "Check the address, something like agentes.yourteam.ts.net.",
+        "Check the address, something like agentes.example.com.",
       );
       await press("Back");
       expect(title()).toBe("Welcome to agentes.chat");
@@ -944,6 +986,29 @@ describe("Done, take it to your phone", () => {
       else delete (window.navigator as { clipboard?: unknown }).clipboard;
     }
   });
+
+  test("an owner with no password is offered one, in the window where they are signed in", () =>
+    firstRun(
+      "first",
+      async (screen) => {
+        const { el, press, step, host } = screen;
+        await toSetup(screen);
+        await until(() => step() === "done");
+        await until(() => el.textContent?.includes("Add a password to sign in from your phone and other computers."));
+        await press("Add a password");
+        await until(() => host.sitePaths.includes("/?open=password"));
+      },
+      {
+        here: { pace: 10 },
+        host: (host) => {
+          const fetch = host.siteFetch;
+          host.siteFetch = (server, method, path, body) =>
+            path === "/api/app/me"
+              ? Promise.resolve({ status: 200, body: JSON.stringify({ user: { hasPassword: false } }) })
+              : fetch(server, method, path, body);
+        },
+      },
+    ));
 
   test("a code that didn't load says so, and tries again", () =>
     firstRun(

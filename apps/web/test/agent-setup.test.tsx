@@ -85,6 +85,15 @@ describe("the setup checklist in a new agent's DM", () => {
     expect(card()).toBeNull();
   });
 
+  test("an agent in use (it finished work once) shows none, done or not, to whoever manages it too", async () => {
+    const state = withSetup(seedState(), ["apps", "who", "how"]);
+    const ada = state.agents.find((a) => a.id === ADA_ID);
+    if (ada?.setup) ada.setup = { ...ada.setup, used: true };
+    await openDm(state);
+    expect(card()).toBeNull();
+    expect(document.body.textContent).not.toContain("Estou pronto");
+  });
+
   test("alone in a personal workspace nobody else could talk to it, nor a channel to join: neither step, back once someone joins (ADR 0159)", async () => {
     const personal = (alone: boolean) => {
       const state = withSetup(seedState());

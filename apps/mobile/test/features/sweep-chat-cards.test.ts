@@ -35,9 +35,21 @@ describe("the request card's motion", () => {
     expect(fn(asks, "AskWaiting")).toContain("const entering = useEntrance(PILL_IN);");
   });
 
-  test("the line above the composer: its words reach 44 points in the 28-point pill", () => {
+  test("the line above the composer: its words reach a finger's target around the 28-point pill", () => {
+    // iOS: the words take 8 of slop above and below the pill.
     expect(asks).toContain("const BAR_SLOP = { top: 8, bottom: 8 };");
     expect(asks.match(/hitSlop=\{BAR_SLOP\}/g)).toHaveLength(2);
+    // Android: a touch outside a view's box never reaches inside it there, so the pill (which clips) sits in one row
+    // a finger's target tall that opens what waits, Material's list item with its ripple; "Parar" stays its own button.
+    const row = fn(asks, "BarRow");
+    expect(row).toContain("android_ripple={rippleOf(c.ripple)}");
+    expect(row).toContain("style={styles.barRow}");
+    expect(style(asks, "barRow")).toBe(" paddingVertical: (TOUCH - PILL) / 2 ");
+    expect(fn(asks, "AskBar")).toContain("<BarRow onPress={see} label={label}>");
+    expect(fn(asks, "AskBar")).toContain("<LineStop runs={stops} onStop={onStop} />");
+    expect(fn(asks, "WaitingHereBar")).toContain("<BarRow onPress={onSee} label={label}>");
+    // There "Ver" is only the word: the row is its press.
+    expect(fn(asks, "SeeWord")).toContain("if (ANDROID) return word;");
   });
 });
 
@@ -90,6 +102,21 @@ describe("code and charts in a message", () => {
       "Skia.RRectXY(Skia.XYWHRect(0, 0, Math.max(0, grown.value), height), BAR_RADIUS, BAR_RADIUS)",
     );
     expect(bar).toContain("<Group clip={clip}>");
+  });
+
+  test("charts of several series draw every one, each in its own tone, as the web does", () => {
+    const chart = src("chat/ChartCard.tsx");
+    const line = fn(chart, "Line");
+    // Every line on one shared scale, named in a legend: none dropped after the first.
+    expect(line).toContain("seriesLinePoints(");
+    expect(line).toContain("<SeriesLegend");
+    expect(line).not.toContain("linePoints(values");
+    const bars = fn(chart, "SeriesBars");
+    expect(bars).toContain("seriesTone(slices, k, spec.series.length)");
+    expect(bars).not.toContain("(k * 2) % slices.length");
+    // A stack's total sits on its stack, and only its free end is rounded.
+    expect(bars).toContain("corners(b.end)");
+    expect(style(chart, "columnTotal")).toContain('position: "absolute"');
   });
 });
 

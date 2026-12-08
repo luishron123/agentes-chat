@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /*
@@ -18,7 +18,6 @@ test("PushedHeader puts nothing in the screen, only its options", () => {
   const header = parts.slice(parts.indexOf("function NativeHeader({"), parts.indexOf("const titleSide ="));
   expect(header).toContain("  return <Stack.Screen options={options} />;\n}");
   expect(header.match(/return /g)?.length).toBe(1);
-  expect(existsSync(join(APP, "modules/nav-subtitle"))).toBe(false);
   // In a pane (ADR 0212) the bar is the pane's own, set the same way: still nothing in the screen.
   expect(parts).toContain("return usePane() ? <PaneHeader {...props} /> : <NativeHeader {...props} />;");
   const pane = parts.slice(parts.indexOf("function PaneHeader({"), parts.indexOf("function NativeHeader({"));

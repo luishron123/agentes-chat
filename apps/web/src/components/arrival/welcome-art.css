@@ -514,9 +514,6 @@
   color: var(--muted);
   font-size: 12.5px;
 }
-.wiz-card > .ac-icon {
-  color: var(--muted);
-}
 .wiz-card--routine {
   top: 82px;
 }

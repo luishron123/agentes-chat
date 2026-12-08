@@ -95,6 +95,7 @@ export {
 export { AgentSticker, type AgentStickerProps } from "./components/AgentSticker";
 export { AppMark } from "./components/AppMark";
 export { ApprovalCard, type ApprovalCardProps, type ApprovalStatus } from "./components/ApprovalCard";
+export { AgentAura } from "./components/Aura";
 export { type AutonomyKind, AutonomyPixels, drawAutonomy } from "./components/AutonomyPixels";
 export {
   type AgentState,
@@ -112,6 +113,7 @@ export {
   type BrainPortraitProps,
   type BrainPortraitState,
 } from "./components/Brain";
+export { BulkBar, type BulkBarProps, useSelection } from "./components/BulkBar";
 export { Button, type ButtonProps, type ButtonVariant, SwapLabel } from "./components/Button";
 export { CardHorizon, horizonCrest, horizonHeight, horizonTones } from "./components/CardHorizon";
 export { type CardCut, CardMore, useCardCut } from "./components/CardMore";
@@ -136,6 +138,7 @@ export {
   CountChip,
 } from "./components/Chip";
 export { ChipField, type ChipFieldOption, type ChipFieldProps, type ChipFieldToken } from "./components/ChipField";
+export { CloseButton, type CloseButtonProps } from "./components/CloseButton";
 export { CodeInput, type CodeInputProps } from "./components/CodeInput";
 export { codeAndBold } from "./components/CodeWords";
 export { ColorDot, dotTone } from "./components/ColorDot";
@@ -177,6 +180,9 @@ export {
   DialogFooter,
   type DialogProps,
   DialogSearchList,
+  type DialogSection,
+  DialogSections,
+  type DialogSize,
   useUnsavedInDialog,
 } from "./components/Dialog";
 export { Diff, type DiffBlock, type DiffKind, type DiffLine, diffBlocks, diffLines } from "./components/Diff";
@@ -227,13 +233,13 @@ export {
   type FilterOption,
 } from "./components/FilterChip";
 export { FilterMenu, type FilterMenuChip } from "./components/FilterMenu";
-export { FoldRow } from "./components/FoldRow";
 export { GroupHeading } from "./components/GroupHeading";
 export { type Hosting, HostingScene, type Place, PlaceScene } from "./components/HostingScene";
 export { HintLine, type HintLineProps, InfoHint, type InfoHintProps } from "./components/InfoHint";
 export { InlineName, type InlineNameProps } from "./components/InlineName";
 export { type Journey, JourneyScene } from "./components/JourneyScene";
 export { isApple, Kbd, modKey, shortcut } from "./components/Kbd";
+export { KitWords, type KitWordsValue, useKitWords } from "./components/KitWords";
 export { Logo, LogoMark, type LogoProps } from "./components/Logo";
 export {
   GifPicker,
@@ -258,6 +264,7 @@ export {
   MenuReactions,
   MenuSeparator,
   MenuSub,
+  MoreMenu,
 } from "./components/Menu";
 export {
   MenuOverlay,
@@ -281,7 +288,6 @@ export {
   type OptionListItem,
   type OptionListProps,
 } from "./components/OptionList";
-export { OrbitGlyph } from "./components/OrbitGlyph";
 export { PageHeader, type PageHeaderProps } from "./components/PageHeader";
 export {
   PixelDone,
@@ -337,7 +343,7 @@ export {
   RecurrencePicker,
   type RecurrencePickerProps,
 } from "./components/RecurrencePicker";
-export { RoleMark } from "./components/RoleMark";
+export { KindMark, RoleMark } from "./components/RoleMark";
 export {
   BrowserMark,
   type BrowserPixelKind,
@@ -358,7 +364,6 @@ export {
   RunStrip,
   SkyStrip,
   STRIP_CELL,
-  WorkSweep,
 } from "./components/RunPixels";
 export { SavedNote } from "./components/SavedNote";
 export { ScrollArea, type ScrollAreaProps } from "./components/ScrollArea";
@@ -366,7 +371,13 @@ export { AgentSearching } from "./components/SearchPixels";
 export { SearchSelect, type SearchSelectLabels, type SearchSelectProps } from "./components/SearchSelect";
 export { Segmented, type SegmentedOption, SplitButton } from "./components/Segmented";
 export { ChosenValue, Select, type SelectOption, type SelectProps } from "./components/Select";
-export { SettingNote, SettingRow, SettingsMore, SettingsSection } from "./components/Settings";
+export {
+  Section,
+  SettingNote,
+  SettingRow,
+  type SettingRowProps,
+  SettingRows,
+} from "./components/Settings";
 export { SettingsPath } from "./components/SettingsPath";
 export {
   Refreshing,
@@ -384,6 +395,7 @@ export {
   skeletonOnScreen,
   useDelayed,
 } from "./components/Skeleton";
+export { Fill, type LayoutGap, Row, Stack } from "./components/Stack";
 export { StepTrack, type StepTrackState, type StepTrackStep } from "./components/StepTrack";
 export {
   Alert,
@@ -496,11 +508,12 @@ export {
   useHoverCard,
 } from "./hooks/useHoverCard";
 export { HOVERLESS, matchesNow, TOUCH, useMatchMedia } from "./hooks/useMatchMedia";
+export { useNearScreen } from "./hooks/useNearScreen";
 export { useNow } from "./hooks/useNow";
 export { useScrollEdges } from "./hooks/useScrollEdges";
 export { type ScrollSides, useScrollSides } from "./hooks/useScrollSides";
 export { Icon, type IconName, type IconProps, iconNames, icons } from "./icons/Icon";
-export { arriveAfter, crossFade, glideHeight, MorphRoom, useMorph } from "./motion";
+export { arriveAfter, crossFade, glideHeight, MorphRoom, scrollMotion, useMorph } from "./motion";
 export { driveFolder, initialsOf, isIdHandle } from "./names";
 export {
   BGS as PERSON_BACKGROUNDS,
@@ -518,6 +531,7 @@ export {
   randomPerson,
   recipeOfUrl,
   renderPerson,
+  rng as seededRandom,
   swatchOf as personSwatchOf,
 } from "./person/engine.js";
 export { PersonPortrait } from "./person/PersonPortrait";
@@ -544,6 +558,7 @@ export {
   holdSkies,
   prefersReducedMotion,
   redrawSkies,
+  SKY_FRAME_MS,
   type SkyBlob,
   type SkyFrame,
   type SkyOptions,
@@ -607,14 +622,16 @@ export {
   type ChartTipAt,
   DitherLine,
   fillEnds,
+  lineAreaClip,
   paintCells,
   paintLineArea,
   useChartCursor,
+  useElementSize,
   useElementWidth,
 } from "./widgets/ChartPieces";
 export { formatWidgetNumber, formatWithUnit, seriesTip, useCountUp, widgetDigits } from "./widgets/format";
 export { ditherTile, WIDGET_CELL, widgetTileVars, widgetTones } from "./widgets/tiles";
-export { BuildingDither, WidgetBody, type WidgetBodyProps } from "./widgets/WidgetBody";
+export { BuildingDither, WidgetBody, type WidgetBodyProps, type WidgetWords } from "./widgets/WidgetBody";
 export {
   type CardBoardLabels,
   WidgetBleed,

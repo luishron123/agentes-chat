@@ -95,6 +95,9 @@ const Status = z
       cause: z.enum(["unresponsive", "stopped", "dropped"]).optional().openapi({
         description: "A computer someone brought: why it went offline (`Machine.offlineCause`). Absent: unknown.",
       }),
+      elsewhere: z.literal(true).optional().openapi({
+        description: "The computer was connected to another workspace (`Machine.movedAway`), never named.",
+      }),
     }),
     z.object({ kind: z.literal("unsupported"), reason: Reason }),
   ])

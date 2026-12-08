@@ -105,6 +105,10 @@
     "search": "Suche",
     "withCount": "{{label}}, {{count}}"
   },
+  "dock": {
+    "goTo": "Gehe zu",
+    "goToWaiting": "{{label}}, {{waiting}}"
+  },
   "home": {
     "greeting": {
       "morning": "Guten Morgen, {{name}}",
@@ -287,7 +291,7 @@
   },
   "new": {
     "title": "Neu",
-    "chat": "Chatten mit…",
+    "chat": "Chatten mit",
     "name": "Name",
     "channelFine": "Für ein Team oder ein Thema.",
     "channelPersonal": "Gruppenunterhaltung",
@@ -603,7 +607,7 @@
       "tonight": "Heute Abend",
       "tomorrowMorning": "Morgen früh"
     },
-    "custom": "Zeit wählen…",
+    "custom": "Zeit wählen",
     "tomorrow": "Morgen",
     "todayAt": "Heute, {{time}}",
     "tomorrowAt": "Morgen, {{time}}",
@@ -831,11 +835,6 @@
     "keepEditing": "Weiter bearbeiten"
   },
   "newAgent": {
-    "identityQuestion": "Wer ist der Agent?",
-    "identityLead": "Sein Name, wie du ihn im Chat rufst, und sein Gesicht.",
-    "handleMention": "Erwähne @{{handle}}, um ihn zu rufen.",
-    "handleFromName": "Im Chat: @{{handle}}. Das kommt vom Namen. Du kannst es ändern.",
-    "handleFromNameEmpty": "Sein @ im Chat kommt vom Namen.",
     "planHint": "Oder verbinde dein KI-Abo: Dann denkt {{name}} damit, ohne den Schlüssel zu belasten.",
     "partly": "Der Agent wurde erstellt, aber ein Teil dessen, was seine Rolle mitbringt, hat nicht geklappt. Pass es in seinem Profil an.",
     "import": {
@@ -1033,8 +1032,9 @@
     "title": "Suche",
     "short": "Suchen",
     "recent": "Zuletzt",
-    "placeholder": "Chats, Agenten, Nachrichten durchsuchen",
+    "placeholder": "Personen, Agenten, Nachrichten durchsuchen",
     "actions": "Aktionen",
+    "people": "Personen",
     "agents": "Agenten",
     "conversations": "Chats",
     "messages": "Nachrichten",
@@ -1086,6 +1086,7 @@
       "notifications": "Mitteilungen, Push, Kennzeichen",
       "approvals": "genehmigen, delegieren",
       "start": "öffnen, Start, erster Bildschirm",
+      "homeLayout": "Startseite, Bereiche, ausblenden, verbergen, Reihenfolge, Widgets, Favoriten",
       "activity": "Werkzeuge, was Agenten getan haben",
       "chatLook": "Blasen, Nachrichten, Unterhaltung",
       "wallpaper": "Hintergrund, Hintergrundbild, Foto",
@@ -1112,6 +1113,21 @@
       "import": "exportieren, importieren, migrieren",
       "audit": "Protokoll, Verlauf"
     }
+  },
+  "homeLayout": {
+    "title": "Chats anpassen",
+    "top": "Oben",
+    "field": "Feld für {{name}}",
+    "fieldHint": "Um {{name}} unter dem Titel zu schreiben",
+    "parts": "Was angezeigt wird",
+    "widgetsHint": "Die Widgets deiner Agenten",
+    "always": "Immer",
+    "hint": "Halte den Griff gedrückt und ziehe, um die Reihenfolge zu ändern. Die Liste der Chats wird immer angezeigt. Gilt für dieses Handy.",
+    "reset": "Auf Standard zurücksetzen",
+    "move": "{{name}} verschieben",
+    "hide": "In Chats ausblenden",
+    "hidden": "{{name}} ist nicht mehr in Chats",
+    "options": "Optionen für {{name}}"
   },
   "me": {
     "title": "Du",
@@ -1202,14 +1218,21 @@
     "teamServerFoot": "Du verlässt keinen Workspace: Der Server deines Teams kommt in deine Liste, mit deinem Konto dort.",
     "workspacesHoldHint": "Gedrückt halten, um den Workspace zu wechseln",
     "workspacesSheetFoot": "Du bleibst in allen angemeldet. Die Benachrichtigungen von jedem kommen hier an.",
-    "addWorkspaceTeamShort": "Dem Server deines Teams beitreten",
+    "addWorkspaceTeamShort": "Bei einem Server anmelden",
     "addWorkspaceTeamSubShort": "Adresse oder QR-Code des Computers",
     "addWorkspaceFoot": "Du verlässt keinen Workspace.",
-    "addAccount": "Bei einem weiteren Konto anmelden",
-    "addAccountSub": "Auf {{host}}, ohne dieses zu verlassen",
+    "addAccount": "Weiteres Konto hinzufügen",
+    "addAccountSub": "Die Anmeldung einer anderen Person auf {{host}}, neben deiner",
     "accountNoWorkspace": "Noch kein Workspace",
-    "teamServerLeadShort": "Was dein Team im Browser öffnet.",
-    "teamServerQuestion": "Wie lautet die Adresse deines Teams?",
+    "teamServerLeadShort": "Dieselbe, die du im Browser öffnest.",
+    "teamServerQuestion": "Wie lautet die Adresse des Servers?",
+    "computerSignIn": {
+      "title": "Auf einem Computer anmelden",
+      "stepOpen": "Öffne auf dem Computer {{server}}.",
+      "stepCode": "Wähle auf der Anmeldeseite {{ask}} und gib diesen Code ein.",
+      "stepLink": "Schick dir diesen Link und öffne ihn auf dem Computer.",
+      "share": "Link teilen"
+    },
     "account": {
       "title": "Konto",
       "save": "Fertig",
@@ -1218,8 +1241,6 @@
       "fromCamera": "Foto aufnehmen",
       "removePhoto": "Foto entfernen",
       "noCamera": "Kein Zugriff auf die Kamera",
-      "photoSaved": "Foto gespeichert",
-      "photoRemoved": "Foto entfernt",
       "photoFailed": "Das Foto ließ sich nicht hochladen",
       "photoTooBig": "Das Foto ist zu groß. Versuch ein anderes.",
       "name": "Name",
@@ -1307,7 +1328,11 @@
       "unmute": "Ton an",
       "fullscreen": "Vollbild",
       "open": "Öffnen",
-      "cantPlay": "Dieses Video kann auf diesem Handy nicht abgespielt werden."
+      "cantPlay": "Dieses Video kann auf diesem Handy nicht abgespielt werden.",
+      "at": "{{time}} von {{length}}",
+      "playing": "Wird abgespielt",
+      "paused": "Pausiert",
+      "ended": "Beendet"
     },
     "talk": {
       "hint": {
@@ -1340,7 +1365,7 @@
       "canceled": "Abgebrochen"
     },
     "columnEmpty": "Hier ist gerade nichts.",
-    "commentHere": "Kommentieren…",
+    "commentHere": "Kommentieren",
     "state": {
       "running": "Arbeitet",
       "waiting": "Wartet auf dich",
@@ -1516,7 +1541,7 @@
     "create": "Erstellen",
     "when": {
       "custom": "Auf deine Art",
-      "write": "Auf deine Art schreiben…",
+      "write": "Auf deine Art schreiben",
       "day": "Tag",
       "monthDay": "Tag {{day}}",
       "lastDay": "Letzter Tag"
@@ -1731,7 +1756,6 @@
       "forgotten": "Vergessen"
     },
     "thinks": "Denkt mit",
-    "asksApproval": "Bittet um deine Freigabe",
     "uses": {
       "title": "Was er nutzen kann",
       "title_female": "Was sie nutzen kann",
@@ -2021,7 +2045,6 @@
       "shareNote": "Wer ein Handy freigibt, gibt nie {{host}} frei.",
       "showHow": "Zeig mir, wie",
       "name": "Gerätename",
-      "renamed": "Heißt jetzt {{name}}",
       "stop": "{{name}} stoppen",
       "stopTitle": "{{name}} auf {{device}} stoppen?",
       "stopText": "Was darauf läuft, stoppt jetzt. Du kannst es später erneut anfragen.",
@@ -2454,7 +2477,36 @@
     },
     "machine": {
       "toolsHow": "Tippe auf ein eingeschaltetes Werkzeug, um es auszuschalten. Wieder einschalten: am Computer selbst, oder hier durch die Person, die ihn verbunden hat.",
-      "toolsHowOwner": "Tippe auf ein Werkzeug, um es ein- oder auszuschalten."
+      "toolsHowOwner": "Tippe auf ein Werkzeug, um es ein- oder auszuschalten.",
+      "agents": "Agenten",
+      "seeScreen": "Bildschirm ansehen",
+      "specs": "{{cpus}} CPUs · {{memoryGb}} GB · {{diskGb}} GB Festplatte",
+      "folders": "Ordner",
+      "toolsOn_one": "{{count}} aktiv",
+      "toolsOn_other": "{{count}} aktiv",
+      "toolsNone": "Keines aktiv",
+      "proxyOn": "Aktiv",
+      "proxyWorkspace": "Vom Workspace",
+      "proxyNone": "Keiner",
+      "proxyNow": "Jetzt",
+      "proxyNoneLabel": "Kein Proxy",
+      "proxyWorks": "Es funktioniert",
+      "proxyFailed": "Hat nicht funktioniert",
+      "proxyTesting": "Wird getestet…",
+      "proxyRemove": "Proxy entfernen",
+      "tasksRoom": "{{running}} laufen · Platz für {{more}} weitere",
+      "tasksFull": "{{running}} laufen · gerade voll",
+      "helpTeam": "Dem Team helfen",
+      "helpOffWorkspace": "Für den Workspace aus",
+      "lendInternet": "Sein Internet leihen",
+      "lendOnly": "Nur dieses Internet nutzen",
+      "wifiNear": "Im selben WLAN",
+      "pauseOutdated": "Aktualisiere die App dort zum Pausieren",
+      "browserAny": "Jede Website",
+      "browserOnly": "Nur {{sites}}",
+      "browserHelping": "Eine Person hat die Kontrolle",
+      "version": "Version",
+      "disk": "Festplatte"
     },
     "import": {
       "preparing": "Datei wird vorbereitet…",
@@ -2886,6 +2938,28 @@
       "titlePlaceholder": "Ein kurzer Name für das Widget",
       "titleSaved": "Titel gespeichert"
     },
+    "example": {
+      "stats1": "Besucher",
+      "stats2": "Aufrufe",
+      "stats3": "Sitzungen",
+      "rank1": "Direkt",
+      "rank2": "Suche",
+      "rank3": "Social Media",
+      "rank4": "E-Mail",
+      "rank5": "Anzeigen",
+      "status1": "Website",
+      "status2": "Anmeldung",
+      "status3": "Zahlungen",
+      "statusSlow": "seit 10 Min. langsam",
+      "funnel1": "Besucht",
+      "funnel2": "Registriert",
+      "funnel3": "Ausprobiert",
+      "funnel4": "Bezahlt",
+      "share1": "Team",
+      "share2": "Privat",
+      "share3": "Unternehmen",
+      "share4": "Kostenlos"
+    },
     "formatAuto": "{{name}} wählt die beste aus",
     "newWidget": {
       "realData": "Echte Daten",
@@ -3297,6 +3371,7 @@
     "keyFallbackHint": "Nach dem letzten Konto machen die Agenten mit dem API-Schlüssel des Workspaces weiter, der pro Nutzung abrechnet. Missionen wechseln nie zum Schlüssel.",
     "keyFallbackLocked": "Nur ein Admin ändert das.",
     "limits": "Limits",
+    "usage": "Nutzung nach Agent",
     "permissions": "Berechtigungen",
     "manage": "Verwalten",
     "manageSub": "Umbenennen, neu anmelden, entfernen",
@@ -3312,8 +3387,8 @@
       "ownerOf": "Nur {{name}}",
       "admins": "Du und Admins",
       "adminsOf": "{{name}} und Admins",
-      "roles": "Rollen…",
-      "people": "Personen…",
+      "roles": "Rollen",
+      "people": "Personen",
       "everyone": "Alle",
       "agentOwner": "Nur der Besitzer des Agenten",
       "rolesCount_one": "{{count}} Rolle",

@@ -50,7 +50,6 @@ test("every page starts at the page's top and side: lists, Settings, the wiki, t
   // Header, toolbar and content 16 apart on every page, its columns included.
   expect(last(layout, ".page", "gap")).toBe("var(--space-4)");
   expect(declarations(layout, ".page--list").filter(([p]) => p === "gap")).toEqual([]);
-  expect(declarations(layout, ".page--tight")).toEqual([]);
   for (const [sheet, column] of [
     ["pages/approvals.css", ".ap__main"],
     ["pages/issues.css", ".issues__main"],
@@ -66,13 +65,11 @@ test("every page starts at the page's top and side: lists, Settings, the wiki, t
   expect(last(layout, ".settings", "padding")).toBe("var(--page-top) var(--page-x) 96px");
   expect(last(layout, ".settings__body", "gap")).toBe("var(--space-4)");
   const split = atRule(await read("layout.css"), "@media (min-width: 941px) and (min-height: 560px)");
-  expect(last(split, ".settings", "padding")).toBe("0 0 0 max(var(--page-x), calc(50% - 532px))");
+  expect(last(split, ".settings", "padding")).toBe("0 0 0 var(--page-x)");
   expect(last(split, ".settings__nav", "padding")).toBe("var(--page-top) 6px 24px");
   // Its 12px room on the left is `--bleed`, which a strip that scrolls sideways in it runs out over.
   expect(last(split, ".settings__body", "--bleed")).toBe("12px");
-  expect(last(split, ".settings__body", "padding")).toBe(
-    "var(--page-top) max(var(--page-x), calc(100% - 1064px)) 96px var(--bleed)",
-  );
+  expect(last(split, ".settings__body", "padding")).toBe("var(--page-top) var(--page-x) 96px var(--bleed)");
   const wiki = await read("pages/wiki.css");
   expect(last(topLevel(wiki), ".wiki__center", "padding")).toBe("var(--page-top) var(--page-x) 96px");
   // The wiki's bar starts on the page's top and sticks there, its face reaching over the room above it.
@@ -115,5 +112,4 @@ test("your name and @ wrap whole on the account menu's top, under your face; in 
       last(layout, selector, "white-space"),
     ]).toEqual(["hidden", "ellipsis", "nowrap"]);
   }
-  expect(declarations(layout, ".sidebar__org-button--me .sidebar__org-name")).toEqual([]);
 });

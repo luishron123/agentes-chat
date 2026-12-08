@@ -13,6 +13,7 @@ import {
   useUpdateSettings,
 } from "@agenteschat/client";
 import { CLI_OF_BRAIN } from "@agenteschat/client/lib/activity";
+import { ownsAgentMe } from "@agenteschat/client/lib/agent-owner";
 import {
   accountSub,
   accountTitle,
@@ -22,6 +23,7 @@ import {
   identityUnknown,
   keyRemovalText,
   newestUsage,
+  nextAccountOf,
   offersSignInAgain,
   onSeveralComputers,
   orderAccounts,
@@ -47,7 +49,7 @@ import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOrg } from "@/providers/org";
 import {
@@ -59,6 +61,7 @@ import {
   InfoHint,
   Locked,
   ProviderLogo,
+  RefreshControl,
   SkeletonList,
   Text,
   useToast,
@@ -162,7 +165,7 @@ function AiAccounts() {
   const accountRow = (a: Account, g?: AccountOrderGroup, n?: number | null) => {
     const plan = planOf(a.provider);
     // Every login of the account: one agent's sign-in may have ended while the row goes by another's.
-    const note = signInNote(t, ownOf(a), Boolean(plan));
+    const note = signInNote(t, ownOf(a), Boolean(plan), i18n.language);
     const off = ownOf(a).signedOut.length === ownOf(a).logins.length;
     const unread = notSharedText(t, a);
     const facts = [
@@ -362,6 +365,7 @@ export function useAccountActions(
   const status = useAiStatus(orgId);
   const move = useMoveAccountInOrder(orgId);
   const loginsOf = (a: Account) => ownOf(a).logins;
+  const ai = useAiAccounts(orgId);
   const refetch = () => void qc.invalidateQueries({ queryKey: keys.aiAccounts(orgId) });
   const failed = () => {
     errorHaptic();
@@ -374,7 +378,7 @@ export function useAccountActions(
   const signInAgain = (a: Account) => {
     const agentId = a.usedByIds?.find((id) => {
       const agent = dir.agentById.get(id);
-      return agent !== undefined && (agent.ownerUserId === meId || isRightHand(agent));
+      return agent !== undefined && (ownsAgentMe(agent, meId) || isRightHand(agent));
     });
     openConnectAi({
       plan: planOfAccount(a),
@@ -389,20 +393,26 @@ export function useAccountActions(
   const give = (a: Account, agent: { id: string; name: string }) =>
     api.agents.setBrain(orgId, agent.id, { brain: a.kind, account: a.id }).then(() => {
       successHaptic();
-      toast({ title: t("aiAccounts.done.savedAgent", { agent: agent.name, label: a.label }), icon: "check" });
+      toast({
+        title: t("aiAccounts.done.savedAgent", { agent: agent.name, label: accountTitle(t, a) }),
+        icon: "check",
+      });
       refetch();
       for (const key of [keys.agents(orgId), keys.aiStatus(orgId), keys.agentBrain(orgId, agent.id)])
         void qc.invalidateQueries({ queryKey: key });
     }, failed);
-  const remove = (a: Account) =>
+  const remove = (a: Account) => {
+    // Where its agents go: another account of its owner's of its kind there, else none.
+    const next = nextAccountOf(loginsOf(a), ai.data?.hub?.accounts ?? ai.data?.accounts ?? []);
     Alert.alert(
-      t("aiAccounts.page.disconnectTitle", { label: a.label }),
+      t("aiAccounts.page.disconnectTitle", { label: accountTitle(t, a) }),
       [
         a.usedBy.length > 0
-          ? t("aiAccounts.page.disconnectAgents", {
+          ? t(next ? "aiAccounts.page.disconnectMoves" : "aiAccounts.page.disconnectAgents", {
               count: a.usedBy.length,
               agents: names(a.usedBy),
               computer: computerOf(a.computer),
+              ...(next ? { next: accountTitle(t, next) } : {}),
             })
           : t("aiAccounts.page.disconnectNone", { computer: computerOf(a.computer) }),
         ...(endsOnClaude(a, machineOf(a)) ? [t("aiAccounts.page.revokeOnClaude")] : []),
@@ -416,7 +426,7 @@ export function useAccountActions(
             Promise.all(loginsOf(a).map((l) => api.machines.removeAccount(orgId, l.machineId, l.id))).then(
               () => {
                 successHaptic();
-                toast({ title: t("aiAccounts.page.disconnected", { label: a.label }), icon: "check" });
+                toast({ title: t("aiAccounts.page.disconnected", { label: accountTitle(t, a) }), icon: "check" });
                 refetch();
                 void qc.invalidateQueries({ queryKey: keys.agents(orgId) });
               },
@@ -429,6 +439,7 @@ export function useAccountActions(
         },
       ],
     );
+  };
   const put = (accountId: string, index: number | null) => {
     if (index === null) return;
     move.mutate(
@@ -788,7 +799,6 @@ export function RenameAiAccountScreen({ machineId, accountId }: { machineId: str
       await api.machines.renameAccount(orgId, machineId, accountId, name);
       leave();
       successHaptic();
-      toast({ title: t("aiAccounts.page.renamed", { label: name }), icon: "check" });
       // Every list that shows it reads it again: the accounts, each agent's AI (`keys.agentBrain`'s prefix), usage.
       for (const key of [keys.aiAccounts(orgId), keys.planUsage(orgId), ["org", orgId, "agent"]])
         void qc.invalidateQueries({ queryKey: key });

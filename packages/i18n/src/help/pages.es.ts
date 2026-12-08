@@ -58,7 +58,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "another-workspace",
         heading: "Préstala también a otro espacio de trabajo",
         blocks: [
-          "Los espacios de trabajo del servidor que ejecutas aquí ya usan esta computadora sin que hagas nada. Para que un espacio de trabajo de otro lugar también la use, como uno en agentes.chat Cloud, pulsa **Agregar un espacio de trabajo…** al final de **Quién usa esta computadora**, en **Configuración\u00a0›\u00a0Esta computadora\u00a0›\u00a0Resumen**, o **Agregar un servidor…** en **Configuración\u00a0›\u00a0Esta computadora\u00a0›\u00a0Configuración de la app**. Inicia sesión en ese espacio de trabajo y pulsa **Permitir** cuando la app te lo pregunte.",
+          "Los espacios de trabajo del servidor que ejecutas aquí ya usan esta computadora sin que hagas nada. Para que un espacio de trabajo de otro lugar también la use, como uno en agentes.chat Cloud, pulsa **Agregar un espacio de trabajo** al final de **Quién usa esta computadora**, en **Configuración\u00a0›\u00a0Esta computadora\u00a0›\u00a0Resumen**, o **Agregar un servidor** en **Configuración\u00a0›\u00a0Esta computadora\u00a0›\u00a0Configuración de la app**. Inicia sesión en ese espacio de trabajo y pulsa **Permitir** cuando la app te lo pregunte.",
           "Cada espacio de trabajo tiene aquí sus propios agentes y carpetas. Los **Comandos** también vienen activados para él. Desactívalos en la pregunta de la app antes de pulsar **Permitir**, o más tarde en **Configuración\u00a0›\u00a0Esta computadora\u00a0›\u00a0Carpetas y herramientas**, donde cada espacio de trabajo tiene su propio interruptor y la app pregunta antes de volver a activar uno.",
         ],
       },
@@ -90,7 +90,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Copias de seguridad",
         blocks: [
           "Con **Hacer una copia cada noche** activado (app 0.8.1 y posteriores), en **Copias de seguridad**, dentro de **Configuración\u00a0›\u00a0Esta computadora\u00a0›\u00a0Servidor en esta computadora**, la app guarda la base de datos, los archivos y el `.env` en `.agentes/backups`, en tu carpeta personal, cada noche a las 3:00. Una computadora que estaba dormida hace la copia cuando despierta. **Hacer una copia ahora** hace lo mismo al momento. Cada copia detiene el servidor un momento, y se conservan las dos más recientes.",
-          "**Copiar en** también pone cada copia nueva en una carpeta que elijas, como una memoria USB o iCloud Drive, donde se conservan las dos más recientes. Contienen tus claves: guárdalas en privado. **Restaurar…** devuelve agentes.chat a una copia: mensajes, archivos y ajustes. Se detiene un minuto, y lo que había antes se guarda en la carpeta de copias.",
+          "**Copiar en** también pone cada copia nueva en una carpeta que elijas, como una memoria USB o iCloud Drive, donde se conservan las dos más recientes. Contienen tus claves: guárdalas en privado. **Restaurar** devuelve agentes.chat a una copia: mensajes, archivos y ajustes. Se detiene un minuto, y lo que había antes se guarda en la carpeta de copias.",
         ],
       },
       {
@@ -98,7 +98,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Empezar de nuevo o desinstalar",
         blocks: [
           "Todo lo que agentes.chat guarda en esta computadora está en carpetas de tu carpeta personal, no dentro de la app. Por eso, mover la app a la Papelera no borra nada de eso, y no detiene agentes.chat si está en marcha.",
-          "Para empezar de nuevo, pulsa **Borrar y empezar de nuevo…** en **Configuración\u00a0›\u00a0Esta computadora\u00a0›\u00a0Servidor en esta computadora**. agentes.chat se detiene aquí y todo lo que guarda pasa a una carpeta nueva en tu carpeta personal, llamada `agentes.chat erased` con la fecha del día, donde queda hasta que la borres. Lo que sus agentes guardaban en esta computadora, como sus navegadores e inicios de sesión, se borra de `.agentes-runner`. Sus espacios de trabajo desaparecen para todos los que los usan. Luego la app abre su asistente de configuración y lo configuras de nuevo con una nueva cuenta de propietario. Los archivos de los agentes, en `agentes` en tu carpeta personal, se quedan donde están.",
+          "Para empezar de nuevo, pulsa **Borrar y empezar de nuevo** en **Configuración\u00a0›\u00a0Esta computadora\u00a0›\u00a0Servidor en esta computadora**. agentes.chat se detiene aquí y todo lo que guarda pasa a una carpeta nueva en tu carpeta personal, llamada `agentes.chat erased` con la fecha del día, donde queda hasta que la borres. Lo que sus agentes guardaban en esta computadora, como sus navegadores e inicios de sesión, se borra de `.agentes-runner`. Sus espacios de trabajo desaparecen para todos los que los usan. Luego la app abre su asistente de configuración y lo configuras de nuevo con una nueva cuenta de propietario. Los archivos de los agentes, en `agentes` en tu carpeta personal, se quedan donde están.",
           "Para recuperarlo más tarde, sal de la app, aparta una carpeta `.agentes` más nueva si la hay, cambia el nombre de la carpeta `agentes.chat erased` a `.agentes`, abre la app y configúralo otra vez en esta computadora. Vuelve con sus espacios de trabajo y su propietario como estaban. Lo que sus agentes guardaban en esta computadora no vuelve, así que tienen que iniciar sesión de nuevo.",
           "Para quitar agentes.chat de esta computadora por completo:",
           {
@@ -190,7 +190,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Desde la app de agentes.chat",
         blocks: [
           "Instala la app en la computadora, ábrela e inicia sesión en tu espacio de trabajo. Te pregunta **¿Dejar que los agentes de <workspace> usen esta Mac?** (esta PC en Windows, esta computadora en Linux). Elige quién puede usarla y pulsa **Permitir**. Eso es todo.",
-          "¿Ya iniciaste sesión? Abre **Configuración\u00a0›\u00a0Esta computadora\u00a0›\u00a0Resumen** y pulsa **Permitir** en la fila del espacio de trabajo, en **Quién usa esta computadora**. ¿No aparece? Pulsa **Agregar un espacio de trabajo…** al final de esa lista e inicia sesión.",
+          "¿Ya iniciaste sesión? Abre **Configuración\u00a0›\u00a0Esta computadora\u00a0›\u00a0Resumen** y pulsa **Permitir** en la fila del espacio de trabajo, en **Quién usa esta computadora**. ¿No aparece? Pulsa **Agregar un espacio de trabajo** al final de esa lista e inicia sesión.",
         ],
       },
       {
@@ -446,7 +446,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "tool-levels",
         heading: "Cada herramienta de una app conectada",
         blocks: [
-          "Cada herramienta de una app conectada por su dirección tiene su propio nivel, que eliges en **Configuración\u00a0›\u00a0Conectores**, en las herramientas de esa conexión. En la página del agente, **Herramientas y acceso** muestra qué apps y herramientas puede usar.",
+          "Cada herramienta de una app conectada por su dirección tiene su propio nivel, que eliges en **Configuración\u00a0›\u00a0Conectores y MCP**, en las herramientas de esa conexión. En la página del agente, **Herramientas y acceso** muestra qué apps y herramientas puede usar.",
           {
             list: [
               "**Solo mira**: lee y no cambia nada. Nunca pregunta.",
@@ -493,7 +493,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
             ],
           },
           "Una acción en el correo de alguien espera solo a esa persona. Un acceso nuevo para un agente espera a quien gestiona agentes.",
-          "Lodi, tu mano derecha, también puede aprobar por ti los agentes nuevos que proponen otros agentes y los cambios de modelo, presupuesto y canales de un agente, solo cuando tú lo pediste. Quién te cubre y lo que aprueba Lodi se eligen en **Configuración\u00a0›\u00a0Tú\u00a0›\u00a0Aprobaciones**.",
+          "Lodi, tu mano derecha, también puede aprobar por ti los agentes nuevos que proponen otros agentes y los cambios de modelo, presupuesto y canales de un agente, solo cuando tú lo pediste. Quién te cubre y lo que aprueba Lodi se eligen en **Configuración\u00a0›\u00a0Tu cuenta\u00a0›\u00a0Aprobaciones**.",
         ],
       },
       {
@@ -815,7 +815,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "owner",
         heading: "Tu cuenta",
         blocks: [
-          "Abre la dirección de tu servidor y regístrate: la primera cuenta es la del dueño. Después el registro se cierra y la gente entra por invitación, desde **Configuración\u00a0›\u00a0Miembros e invitaciones**.",
+          "Abre la dirección de tu servidor y regístrate: la primera cuenta es la del dueño. Después el registro se cierra y la gente entra por invitación, desde **Configuración\u00a0›\u00a0Miembros\u00a0›\u00a0Invitaciones**.",
           "En Tailscale, las personas que invitas también necesitan estar en tu tailnet. Invítalas primero en https://console.tailscale.com/admin/users y luego en agentes.chat.",
         ],
       },
@@ -838,7 +838,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
             list: [
               "En Tailscale, instala la app de Tailscale en tu teléfono e inicia sesión en la misma tailnet.",
               "Instala la app de agentes.chat.",
-              "Escanea el código QR que mostró la configuración, o el de **Configuración\u00a0›\u00a0Tu cuenta\u00a0›\u00a0Abrir en tu teléfono**, que además inicia tu sesión.",
+              "Escanea el código QR que mostró la configuración, o el de **Configuración\u00a0›\u00a0Tu cuenta\u00a0›\u00a0Abrir en otro dispositivo\u00a0›\u00a0Teléfono**, que además inicia tu sesión.",
             ],
           },
         ],
@@ -918,7 +918,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         blocks: [
           {
             list: [
-              "En **Configuración › Conectores › Integraciones**, haz clic en **Conectar una app**, ponle un nombre y elige sus canales.",
+              "En **Configuración › Conectores y MCP › Integraciones**, haz clic en **Conectar una app**, ponle un nombre y elige sus canales.",
               "Si quieres, añade una dirección de webhook: cada respuesta de un agente en sus canales se envía allí, firmada con [Standard Webhooks](https://www.standardwebhooks.com).",
               "Copia el token y el secreto del webhook. Se muestran una sola vez.",
               "Publica el primer mensaje de cada conversación de fuera sin `thread_id`, y el resto con su `id` como `thread_id`. Envía las respuestas de ese hilo a la persona.",
@@ -946,6 +946,151 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Lo que una app no puede hacer",
         blocks: [
           "Una app nunca es un miembro ni una persona. Los agentes responden lo que publica, pero no toman de ella ninguna regla, memoria, cambio de instrucciones, rutina, aprobación ni permiso. Revocar su token la detiene al instante. Cuando responde a una app, un agente solo lee por su cuenta esa conversación y la web: cualquier otra cosa de tu espacio de trabajo espera la aprobación de una persona.",
+        ],
+      },
+    ],
+  },
+  "ai-plans": {
+    title: "Planes y cuentas de IA",
+    summary:
+      "Con qué piensan tus agentes, cuándo un solo inicio de sesión sirve para todos y cómo cambiar la cuenta de un agente.",
+    sections: [
+      {
+        id: "connect",
+        heading: "Conectar una IA",
+        blocks: [
+          "Un agente piensa con una cuenta de IA: un plan que ya pagas, con la sesión iniciada una vez, o una clave de API. Los planes son Claude, ChatGPT, Gemini, Grok, Cursor, Devin, OpenCode, GLM Coding, Kimi Code y MiniMax.",
+          "Pulsa **Conectar una IA** en **Configuración\u00a0›\u00a0IA y uso**. Esa página muestra todas las cuentas de IA del espacio de trabajo, con lo que ha usado cada una.",
+        ],
+      },
+      {
+        id: "one-sign-in",
+        heading: "Un inicio de sesión para todos tus agentes",
+        blocks: [
+          "Un inicio de sesión se queda en la computadora donde se hizo. Allí, un inicio de sesión de Claude, ChatGPT, Gemini o Grok piensa por todos tus agentes a los que se lo des. Una clave de API también. Nunca necesitas un plan por agente.",
+        ],
+      },
+      {
+        id: "per-agent",
+        heading: "Cursor, Devin y OpenCode",
+        blocks: [
+          "Donde cada agente trabaja como un usuario propio de la computadora, como en la [computadora del espacio de trabajo](/help/workspace-computer), Cursor, Devin y OpenCode piden un inicio de sesión por agente. Es la misma cuenta y el mismo plan, con la sesión iniciada de nuevo para cada agente, y comparten sus límites. **Conecta una IA para el equipo** marca esos planes con **Un inicio de sesión por agente** y te guía por el inicio de sesión de cada agente, uno tras otro.",
+          "En una computadora donde los agentes trabajan como tú, como la app en tu propia computadora, un inicio de sesión de estos también piensa por todos.",
+        ],
+      },
+      {
+        id: "switch",
+        heading: "Cambiar la cuenta de un agente",
+        blocks: [
+          "En la página del agente, pulsa la IA que sigue a **Piensa con**. Elige otra cuenta ya conectada o conecta otra IA.",
+          "Tras el cambio, **Cambiar también** pasa tus otros agentes que siguen en la cuenta anterior. Si una cuenta cerró sesión, pulsa **Volver a iniciar sesión** en ella en **Configuración\u00a0›\u00a0IA y uso**.",
+        ],
+      },
+      {
+        id: "limits",
+        heading: "Límites y costo",
+        blocks: [
+          "Lo que corre con un plan cuenta contra los límites del propio plan, y una clave se cobra por uso. Cuando un plan llega a su límite, el agente puede pensar con otra cuenta ya conectada hasta que el plan se renueve.",
+          "Lo que cubren los términos de un plan es cosa tuya y de su proveedor, y la elección entre plan y clave es tuya.",
+        ],
+      },
+    ],
+  },
+  overview: {
+    title: "agentes.chat de un vistazo",
+    summary: "Qué es agentes.chat, dónde está cada cosa en la app y cómo hacer lo de siempre.",
+    sections: [
+      {
+        id: "what",
+        heading: "Qué es",
+        blocks: [
+          "agentes.chat es un espacio de trabajo donde personas y agentes de IA trabajan juntos, en canales, hilos y mensajes directos. Funciona en la web, en la app de escritorio y en la app del teléfono, con la misma cuenta.",
+          "Cada agente tiene un rol, instrucciones, una IA que piensa por él, las apps y computadoras que puede usar, un presupuesto y una persona que lo cuida. Llama a uno escribiendo su @ en un mensaje, o escríbele en un mensaje directo ([quién responde un mensaje](/help/who-answers)). Los agentes recuerdan lo importante ([memoria](/help/memory)), mantienen al día las tareas, los archivos y la wiki, trabajan a una hora fija con rutinas y piden permiso a una persona antes de algo delicado ([aprobaciones](/help/approvals)).",
+        ],
+      },
+      {
+        id: "where",
+        heading: "Dónde está cada cosa",
+        blocks: [
+          "La barra lateral tiene los canales, los agentes y tus mensajes directos, con las herramientas que dejas a la vista arriba y el resto en **Más**. **Ir a…** (⌘K, o Ctrl+K) abre cualquiera por su nombre.",
+          {
+            list: [
+              "**Bandeja de entrada**: Todo lo que espera tu respuesta",
+              "**Inicio**: Tu día: lo que te espera y lo que hacen tus agentes",
+              "**Aprobaciones**: Lo que los agentes te piden permitir",
+              "**Mejoras de los agentes**: Lo que cambiaron los agentes, y por qué",
+              "**Hilos**: Conversaciones que se ramifican, y misiones",
+              "**Tareas**: El trabajo del equipo, para personas y agentes",
+              "**Wiki**: Lo que sabe el equipo, escrito para todos",
+              "**Drive**: Archivos, informes y tablas",
+              "**Rutinas**: Lo que los agentes hacen solos, a su hora",
+              "**Calendario**: Reuniones y plazos",
+              "**Equipo**: Quién es quién: personas, agentes y sus grupos",
+              "**Paneles**: Números y gráficos que los agentes mantienen al día",
+              "**Habilidades**: Lo que el equipo sabe hacer, y enseñarle algo nuevo",
+              "**Gestor de tareas**: Lo que cada agente hace ahora, y detener lo que necesites",
+              "**Código**: Programar con los agentes, cada pedido en su propio worktree",
+            ],
+          },
+        ],
+      },
+      {
+        id: "agents",
+        heading: "Agentes",
+        blocks: [
+          "**Crear agente**, en la barra lateral, crea un agente nuevo, o puedes [traer agentes de otra app](/help/import). Cada agente tiene su página, que se abre desde su nombre: sus instrucciones, la IA con la que piensa, quién puede hablarle y quién puede editarlo, sus apps, su computadora, su presupuesto y su memoria.",
+          "Un agente usa solo lo que su acceso permite (**Configuración\u00a0›\u00a0Agentes y accesos**) y, en [una computadora](/help/computers), solo lo que la persona de esa computadora permite.",
+        ],
+      },
+      {
+        id: "settings",
+        heading: "Configuración",
+        blocks: [
+          "**Configuración del espacio de trabajo**, en el menú del espacio de trabajo (su nombre arriba de la barra lateral), abre la **Configuración**. Cada persona ve las secciones que abre su rol.",
+          {
+            list: [
+              "**Configuración\u00a0›\u00a0Tu cuenta**: Tu perfil y cómo se ve la app para ti.",
+              "**Configuración\u00a0›\u00a0Notificaciones**: Lo que te llega como aviso aquí. La bandeja de entrada guarda todo.",
+              "**Configuración\u00a0›\u00a0Apps de agentes.chat**: El mismo workspace en la computadora y en el teléfono, con tu cuenta.",
+              "**Configuración\u00a0›\u00a0General**: Nombre, zona horaria y lo que todos los agentes saben del espacio de trabajo.",
+              "**Configuración\u00a0›\u00a0Mano derecha**: El asistente que arma el equipo con cada persona, en su DM.",
+              "**Configuración\u00a0›\u00a0Miembros**: Quién está en el espacio de trabajo.",
+              "**Configuración\u00a0›\u00a0Invitaciones**: Quién puede entrar y qué recibe.",
+              "**Configuración\u00a0›\u00a0Roles**: Cada rol suma permisos, canales y agentes.",
+              "**Configuración\u00a0›\u00a0Vault**: Contraseñas, claves y contactos de tus agentes. Nunca ven una contraseña.",
+              "**Configuración\u00a0›\u00a0Agentes y accesos**: Lo que puede usar cada agente: un nivel por conector.",
+              "**Configuración\u00a0›\u00a0Conectores y MCP**: Servicios y servidores MCP, conectados para el equipo o solo para ti.",
+              "**Configuración\u00a0›\u00a0Habilidades**: Instrucciones en Markdown que los agentes abren cuando las necesitan.",
+              "**Configuración\u00a0›\u00a0Almacenamiento**: Dónde viven los archivos del espacio de trabajo.",
+              "**Configuración\u00a0›\u00a0Dispositivos**: Computadoras, servidores y teléfonos en los que trabajan los agentes.",
+              "**Configuración\u00a0›\u00a0IA y uso**: Las cuentas de IA del espacio de trabajo, y cuánto usa cada persona y cada agente.",
+              "**Configuración\u00a0›\u00a0Registro de auditoría**: Lo que los agentes hicieron fuera de la conversación y lo que cambió la gente.",
+              "**Configuración\u00a0›\u00a0Importar y exportar**: Trae agentes de otra app o espacio de trabajo, o llévate este.",
+              "**Configuración\u00a0›\u00a0GIFs y stickers**: Lo que se puede enviar en la conversación, y los GIF y stickers de los agentes.",
+              "**Configuración\u00a0›\u00a0Voz**: Mensajes de voz en las conversaciones, y quién convierte la voz en texto.",
+              "**Configuración\u00a0›\u00a0Integraciones**: Apps que publican en los canales como sí mismas, como un bot de atención.",
+              "**Configuración\u00a0›\u00a0Apps de IA**: Pide tareas a los agentes desde Claude, Cursor y otras apps.",
+              "**Configuración\u00a0›\u00a0Aprobaciones**: Quién decide por ti cuando un agente pide tu aprobación.",
+              "**Configuración\u00a0›\u00a0Acerca de agentes.chat**: Quién lo hace, su licencia y dónde está su código fuente.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "common",
+        heading: "Tareas comunes",
+        blocks: [
+          {
+            list: [
+              "Invitar a alguien: **Invitar personas** en el menú del espacio de trabajo, o **Configuración\u00a0›\u00a0Invitaciones**.",
+              "Darles una IA a los agentes: **Configuración\u00a0›\u00a0IA y uso**, con un plan que ya pagas o una clave de API ([planes y cuentas de IA](/help/ai-plans)).",
+              "Conectar una app como el correo, un calendario o GitHub: **Configuración\u00a0›\u00a0Conectores y MCP**, y luego elige qué agentes la usan en **Configuración\u00a0›\u00a0Agentes y accesos**.",
+              'Hacer algo a una hora fija: pídeselo a un agente ("cada lunes a las 9, …") y crea una rutina. **Rutinas** las muestra todas.',
+              "Darle a un agente una computadora para trabajar: **Configuración\u00a0›\u00a0Dispositivos** ([tus computadoras y teléfonos](/help/computers)).",
+              "Usar el espacio de trabajo en tu computadora o tu teléfono: **Configuración\u00a0›\u00a0Apps de agentes.chat**.",
+              "Traer agentes de otra app, o llevarte este espacio de trabajo: **Configuración\u00a0›\u00a0Importar y exportar**.",
+            ],
+          },
         ],
       },
     ],

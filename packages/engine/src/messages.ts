@@ -17,7 +17,7 @@ import {
   schema,
   sql,
 } from "@agenteschat/db";
-import { mentionsEveryone } from "@agenteschat/i18n/everyone";
+import { mentionsEveryone, unquoted } from "@agenteschat/i18n/everyone";
 import { CHANNEL_REF } from "@agenteschat/ui/channel-refs";
 import { plainLine } from "@agenteschat/ui/markdown";
 import { type AgentActionView, actionsFor } from "./agent-actions";
@@ -27,6 +27,7 @@ import { audienceSql, notifyBlocked } from "./audience";
 import { postRefusal, requireChannelAccess } from "./channels";
 import { admitCodeMembers, codeAgentSql } from "./code-sessions";
 import { CONFIDENTIAL_STUB, confidentialThreadSql, threadIsConfidential, unsealed } from "./confidential";
+import { requireDmWriter } from "./dms";
 import { ConflictError, NotFoundError, ValidationError } from "./errors";
 import {
   type DecidedBy,
@@ -34,6 +35,7 @@ import {
   MENTION_NEEDED,
   publishChannelEvent,
   publishMessageCreated,
+  publishPlaceVisited,
   publishUserEvent,
 } from "./events";
 import { cutText, inertLinks, splitMarkdown } from "./format";
@@ -46,7 +48,14 @@ import {
 } from "./integrations/author";
 import { type EveryoneAnswer, everyoneShape, type Judge, personMentionAddressees } from "./judge";
 import { PLATFORM_CAP } from "./limits";
-import { admitFileAgents, type LiveAskSelection, type LiveRef, liveRefFor, liveRefOf } from "./live/conversation";
+import {
+  admitFileAgents,
+  fileOfConversation,
+  type LiveAskSelection,
+  type LiveRef,
+  liveRefFor,
+  liveRefOf,
+} from "./live/conversation";
 import { wakeForRuns } from "./machine-wake";
 import { isMediaAfterReply, isStickerMood, type MessageMedia, mediaOf, mediaSettings, type StickerMood } from "./media";
 import { type MessageMemory, memoriesFor } from "./message-memories";
@@ -406,10 +415,10 @@ function decisionOf(strategy: string | undefined, authorUserId: string | null): 
   return decidedBy ? { decidedBy } : {};
 }
 
-/** `@handle` tokens in a message, lower-cased and de-duplicated. Emails (`a@b.c`) are not mentions. */
+/** `@handle` tokens in a message, lower-cased and de-duplicated. Emails (`a@b.c`) and quoted lines (`> …`) are not mentions. */
 export function parseMentionHandles(body: string): string[] {
   const found = new Set<string>();
-  for (const match of body.matchAll(/(^|[^\w@.])@([a-zA-Z0-9][a-zA-Z0-9_-]{1,31})(?![\w@-])/g)) {
+  for (const match of unquoted(body).matchAll(/(^|[^\w@.])@([a-zA-Z0-9][a-zA-Z0-9_-]{1,31})(?![\w@-])/g)) {
     if (match[2]) found.add(match[2].toLowerCase());
   }
   return [...found];
@@ -878,8 +887,11 @@ export async function insertMessageWithRuns(
   const answers = deliver && person;
   // Agents the person only referenced (`classifyAddressees`): mentioned, but no run and no steering.
   const referenced = `{${(person ? referencedOf(input.meta ?? {}) : []).filter((v) => UUID.test(v)).join(",")}}`;
-  // A quote reply to an agent's message is for that agent (`replyRefFor` wrote it, never the client).
-  const quoted = person ? (input.meta?.replyTo as ReplyRef | undefined)?.author : undefined;
+  // A quote reply to an agent's message is for that agent (`replyRefFor` wrote it, never the client), and so is a
+  // message quoting only that agent's words (`quoteRefsFor`).
+  const quoted = person
+    ? ((input.meta?.replyTo as ReplyRef | undefined)?.author ?? soleQuotedAuthor(input.meta))
+    : undefined;
   const quotedAgentId = quoted?.type === "agent" && quoted.id && UUID.test(quoted.id) ? quoted.id : null;
   /**
    * SQL: the message is for another agent than `agent`: it doesn't mention it, and mentions others or quotes another
@@ -1228,10 +1240,11 @@ export async function insertMessageWithRuns(
           where ${threads}.opened_by_reply_at is null
         returning id
       ), reopened as (
-        -- A person replying in a closed thread reopens it (one indexed update; no row = nothing to do). A GIF or a
-        -- sticker alone doesn't, like a reaction.
+        -- A person replying in a closed thread reopens it (one indexed update; no row = nothing to do), and so does
+        -- an agent's reply in one that closed by itself when its run ended (closed by nobody). A GIF or a sticker
+        -- alone doesn't, like a reaction.
         update ${threads} t set state = 'open', closed_by = null, closed_at = null, updated_at = now()
-        where ${person}::boolean and not ${mediaOnly}::boolean and ${threadId}::uuid is not null
+        where (${person}::boolean or t.closed_by is null) and not ${mediaOnly}::boolean and ${threadId}::uuid is not null
           and t.org_id = ${input.orgId}::uuid
           and t.root_message_id = ${threadId}::uuid and t.state = 'closed' and exists (select 1 from m)
         returning t.id
@@ -1458,6 +1471,11 @@ export async function postPersonMessage(
      * with the file's kind and title. Only that conversation's own file (`message.live_ref` otherwise).
      */
     liveRef?: { artifactId: string; selection?: LiveAskSelection } | null;
+    /**
+     * "Citar": the passages quoted in `body`, in order, each with the message (of this conversation, as `replyTo`) or
+     * this conversation's file it came from. Stored as `meta.quotes` (`quoteRefsFor`).
+     */
+    quotes?: { text: string; messageId?: string | null; artifactId?: string | null }[];
     /** How it reached the server (ADR 0250): `app` by default, for what the person typed in our own apps. */
     origin?: "app" | "mcp" | "surface";
   },
@@ -1468,6 +1486,7 @@ export async function postPersonMessage(
   const closed = closedRefusal(membership.standing);
   if (closed) throw closed;
   if (!can(membership, "post")) throw postRefusal(workspace);
+  await requireDmWriter(deps.db, orgId, membership, channel);
   // A task's conversation (ADR 0145): an agent mentioned there that sees the task joins it, so the mention wakes it,
   // and so does the task's agent, which answers what names nobody there (`taskAgentSql`).
   if (channel.kind === "task") {
@@ -1500,9 +1519,10 @@ export async function postPersonMessage(
   const resent = clientId ? await sentWithClientId(deps.db, orgId, userId, clientId) : null;
   if (resent) return resendView(deps, orgId, resent);
   const judged = { orgId, channelId, userId, body: input.body, threadId: input.threadId };
-  const [replyTo, files, media, addressees, everyone] = await Promise.all([
-    // Quote, files and media: checked and resolved here, so the run's context reads them from the meta (no query there).
+  const [replyTo, quotes, files, media, addressees, everyone] = await Promise.all([
+    // Quotes, files and media: checked and resolved here, so the run's context reads them from the meta (no query there).
     input.replyTo ? replyRefFor(deps.db, orgId, channelId, input.replyTo, input.threadId) : null,
+    input.quotes?.length ? quoteRefsFor(deps.db, orgId, channel, input.quotes, input.threadId) : null,
     input.attachments?.length ? attachmentRefsFor(deps.db, userId, orgId, channelId, input.attachments) : null,
     input.media ? resolveMedia(deps, orgId, input.media) : null,
     // Several agents mentioned: who is asked to act now, who is only referenced (no run for those).
@@ -1512,11 +1532,12 @@ export async function postPersonMessage(
   ]);
   const referencedIds = [...new Set([...(addressees?.referenced ?? []), ...(everyone?.referenced ?? [])])];
   const meta =
-    replyTo || files || media || referencedIds.length > 0 || everyone || liveRef
+    replyTo || quotes?.length || files || media || referencedIds.length > 0 || everyone || liveRef
       ? {
           ...(input.meta ?? {}),
           ...(liveRef ? { liveRef } : {}),
           ...(replyTo ? { replyTo } : {}),
+          ...(quotes?.length ? { quotes } : {}),
           ...(files ? { artifacts: files } : {}),
           ...(media ? { media } : {}),
           ...(referencedIds.length > 0 ? { referencedAgentIds: referencedIds } : {}),
@@ -1556,6 +1577,12 @@ export async function postPersonMessage(
   const [view] = (await withWikiLinks(deps.db, orgId, [messageView(message)])) as [MessageView];
   // Right after the commit, before any routing: the sender's optimistic copy reconciles by `clientId`.
   await publishMessageCreated(deps.pubsub, view);
+  // Where I wrote is my newest place (`GET …/recents`): my other devices hear it. Off the send's path.
+  void publishPlaceVisited(deps.pubsub, orgId, userId, {
+    channelId,
+    threadId: message.threadId,
+    at: message.createdAt,
+  });
   // One decision per message: the named agents' when there are several, else the mention of everyone's.
   const decision = addressees ?? (message.meta.mentionsEveryone === true ? everyone : null);
   if (decision) await recordAddressees(deps.db, message, decision);
@@ -1927,18 +1954,9 @@ async function resolveMedia(
   return { kind: "sticker", agentId: agent.id, mood: input.mood };
 }
 
-/**
- * The quoted message (one statement, with its author's name): a live message of this channel and, from a thread, of
- * that thread. The main timeline stays open to the channel: it shows the agents' replies, which live in their threads.
- */
-async function replyRefFor(
-  db: Database,
-  orgId: string,
-  channelId: string,
-  messageId: string,
-  threadId?: string | null,
-): Promise<ReplyRef> {
-  const [row] = await db
+/** Quoted messages (one statement, with their authors' names), by id. */
+async function quotedRows(db: Database, orgId: string, ids: string[]) {
+  return db
     .select({
       id: messages.id,
       channelId: messages.channelId,
@@ -1955,24 +1973,146 @@ async function replyRefFor(
     .from(messages)
     .leftJoin(schema.users, eq(schema.users.id, messages.authorUserId))
     .leftJoin(agents, eq(agents.id, messages.authorAgentId))
-    .where(and(eq(messages.id, messageId), eq(messages.orgId, orgId)));
-  const elsewhere = threadId && row?.id !== threadId && row?.threadId !== threadId;
-  if (!row || row.deletedAt || row.channelId !== channelId || elsewhere) {
+    .where(and(inArray(messages.id, ids), eq(messages.orgId, orgId)));
+}
+type QuotedRow = Awaited<ReturnType<typeof quotedRows>>[number];
+
+/**
+ * A message one here may quote: live, of this channel and, from a thread, of that thread. The main timeline stays open
+ * to the channel: it shows the agents' replies, which live in their threads.
+ */
+const quotableHere = (row: QuotedRow | undefined, channelId: string, threadId?: string | null): row is QuotedRow =>
+  Boolean(row) &&
+  !row?.deletedAt &&
+  row?.channelId === channelId &&
+  !(threadId && row?.id !== threadId && row?.threadId !== threadId);
+
+const quotedAuthor = (row: QuotedRow) => ({
+  author: { type: row.authorType, id: authorIdOf(row) },
+  authorName:
+    (row.authorType === "person"
+      ? row.userName
+      : row.authorType === "app"
+        ? appAuthorOf(row.meta)?.name
+        : row.agentName) ?? "",
+});
+
+/** The quoted message of a quote reply (`quotableHere`), as `meta.replyTo` keeps it. */
+async function replyRefFor(
+  db: Database,
+  orgId: string,
+  channelId: string,
+  messageId: string,
+  threadId?: string | null,
+): Promise<ReplyRef> {
+  const [row] = await quotedRows(db, orgId, [messageId]);
+  if (!quotableHere(row, channelId, threadId)) {
     throw new ValidationError("replyTo must be a message of this conversation", "message.reply_not_found");
   }
-  const person = row.authorType === "person";
   const media = mediaOf(row.meta);
   const voice = voiceOf(row.meta);
   return {
     messageId: row.id,
     threadId: row.threadId,
-    author: { type: row.authorType, id: authorIdOf(row) },
-    authorName: (person ? row.userName : row.authorType === "app" ? appAuthorOf(row.meta)?.name : row.agentName) ?? "",
+    ...quotedAuthor(row),
     // A file with no words is quoted by its name, so people and agents still see what is answered.
     excerpt: replyExcerpt(readableBody(row.body, row.meta) || fileNameOf(row.meta)),
     // A voice message with typed text is quoted by that text (`readableBody`), else named as one.
     ...(voice ? (voice.text ? {} : { mediaKind: "voice" as const }) : media ? { mediaKind: media.kind } : {}),
   };
+}
+
+/** `meta.quotes` ("Citar"): the passages a message quotes, in order, each with where it came from. */
+export interface QuoteRef {
+  text: string;
+  source:
+    | {
+        kind: "message";
+        messageId: string;
+        threadId: string | null;
+        author: ReplyRef["author"];
+        authorName: string;
+      }
+    | { kind: "file"; artifactId: string; title: string };
+}
+
+/** The most quotes one message carries, and characters per quote (the apps' `MAX_QUOTES`, `QUOTE_CHARS`). */
+export const MAX_MESSAGE_QUOTES = 20;
+export const QUOTE_TEXT_CHARS = 1000;
+
+/** Words alone, for "is this passage in that message": its marks, spaces and case don't count. */
+const bareWords = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+/**
+ * The sources of the passages quoted in a message, checked: a message one may quote here (`quotableHere`) whose words
+ * hold the passage, this conversation's own file (a live file's conversation, ADR 0199), or a file of this channel
+ * (a panel an agent drew in a message here, a document or a page it made here). A passage whose source doesn't check
+ * out stays in the words, with no source: what the person wrote goes as written.
+ */
+async function quoteRefsFor(
+  db: Database,
+  orgId: string,
+  channel: { id: string; kind: string },
+  raw: { text: string; messageId?: string | null; artifactId?: string | null }[],
+  threadId?: string | null,
+): Promise<QuoteRef[]> {
+  const asked = raw
+    .slice(0, MAX_MESSAGE_QUOTES)
+    .map((q) => ({ ...q, text: q.text.trim().slice(0, QUOTE_TEXT_CHARS) }))
+    .filter((q) => q.text);
+  const ids = [...new Set(asked.flatMap((q) => (q.messageId ? [q.messageId] : [])))];
+  const fileIds = [...new Set(asked.flatMap((q) => (q.artifactId ? [q.artifactId] : [])))];
+  const [rows, file, channelFiles] = await Promise.all([
+    ids.length > 0 ? quotedRows(db, orgId, ids) : [],
+    channel.kind === "file" && fileIds.length > 0 ? fileOfConversation(db, orgId, channel.id) : null,
+    fileIds.length > 0 ? channelFilesOf(db, orgId, channel.id, fileIds) : [],
+  ]);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const filesById = new Map(channelFiles.map((r) => [r.id, r]));
+  return asked.flatMap((q): QuoteRef[] => {
+    if (q.messageId) {
+      const row = byId.get(q.messageId);
+      if (!quotableHere(row, channel.id, threadId)) return [];
+      // As the apps show it (a link by its words) or as written.
+      const words = readableBody(row.body, row.meta);
+      const said = bareWords(q.text);
+      if (![plainLine(words), words].some((w) => bareWords(w).includes(said))) return [];
+      return [
+        { text: q.text, source: { kind: "message", messageId: row.id, threadId: row.threadId, ...quotedAuthor(row) } },
+      ];
+    }
+    if (q.artifactId && file && file.id === q.artifactId) {
+      return [{ text: q.text, source: { kind: "file", artifactId: file.id, title: file.title } }];
+    }
+    const own = q.artifactId ? filesById.get(q.artifactId) : undefined;
+    if (own) return [{ text: q.text, source: { kind: "file", artifactId: own.id, title: own.title } }];
+    return [];
+  });
+}
+
+/** Of `ids`, the live files of this channel (what its messages carry: a panel, a document, a page), with their titles. */
+const channelFilesOf = (db: Database, orgId: string, channelId: string, ids: string[]) =>
+  db
+    .select({ id: schema.artifacts.id, title: schema.artifacts.title })
+    .from(schema.artifacts)
+    .where(
+      and(
+        eq(schema.artifacts.orgId, orgId),
+        eq(schema.artifacts.channelId, channelId),
+        inArray(schema.artifacts.id, ids),
+        isNull(schema.artifacts.deletedAt),
+      ),
+    );
+
+/**
+ * The one author every quoted message of `meta.quotes` has, when they all have the same: a message quoting only an
+ * agent's words is for that agent, as a quote reply is.
+ */
+function soleQuotedAuthor(meta: Record<string, unknown> | undefined): ReplyRef["author"] | undefined {
+  const quotes = (Array.isArray(meta?.quotes) ? meta.quotes : []) as QuoteRef[];
+  const authors = quotes.flatMap((q) => (q.source.kind === "message" ? [q.source.author] : []));
+  const first = authors[0];
+  return first && authors.every((a) => a.type === first.type && a.id === first.id) ? first : undefined;
 }
 
 const fileNameOf = (meta: Record<string, unknown>) => {

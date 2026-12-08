@@ -78,6 +78,9 @@ pub fn attach(app: &AppHandle, window: &tauri::Window, splash: bool) -> tauri::R
             .background_color(SKY)
             .auto_resize();
         window.add_child(cover, LogicalPosition::new(0.0, 0.0), size)?;
+        // A splash covers from here on, with its buttons when the server won't start: the site under it lets go of the
+        // pointer now, not at the next change of what is on top.
+        main_window::pointer_to_top(app);
         // The site painted while the cover was being made (or there is no site yet): it steps aside at once.
         if !lock(app).covering {
             if let Some(cover) = app.get_webview(LABEL) {
@@ -359,6 +362,25 @@ pub fn cover_retry(
         return Ok(());
     }
     page.navigate(site).map_err(|e| e.to_string())
+}
+
+/// The cover: the server open now answers at another port of its own name (its 421 `server.moved`, which
+/// `checkServer` follows): the app's list keeps that address in the old one's place, and the window opens it there.
+#[tauri::command]
+pub fn cover_moved(app: AppHandle, webview: tauri::Webview, to: String) -> Result<(), String> {
+    if webview.label() != LABEL {
+        return Err("only the cover asks this".into());
+    }
+    let site = main_window::site(&app).ok_or("no server chosen")?;
+    let to = crate::servers::origin_of(&to).ok_or("not an address")?;
+    let next: tauri::Url = to.parse().map_err(|_| "not an address")?;
+    if !main_window::port_move(&next, &site) {
+        return Err("not another port of the same server".into());
+    }
+    crate::health::note(&app, "the server answers at another port now: opening it there");
+    crate::servers::replace(&app, &site.origin().ascii_serialization(), &to);
+    let page = app.get_webview(main_window::LABEL).ok_or("no site")?;
+    page.navigate(next).map_err(|e| e.to_string())
 }
 
 /// The cover: which server the window opens, to ask whether it answers and to name it when it doesn't.

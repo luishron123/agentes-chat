@@ -30,6 +30,13 @@ export interface Health {
   awake: boolean | null;
 }
 
+/**
+ * Something only System Settings turns on is off (notifications, Screen Recording, Full Disk Access): the person may
+ * have just turned it on there, so a screen brought up reads the system again at once.
+ */
+export const waitsOnSystemSettings = (h: Health | null): boolean =>
+  h !== null && (h.notifications === "denied" || !h.screen || !h.disk);
+
 export type EssentialId =
   | "launchAtLogin"
   | "notifications"
@@ -171,6 +178,8 @@ export function essentialsOf(input: EssentialsInput): Essential[] {
 
   const permission = (id: MacPermission, on: boolean | undefined) =>
     mac && used ? onOff(id, on, { kind: "permission", permission: id }) : item(id, "na");
+  // Never asked is off too: macOS keeps the app's notifications out of sight (no banner, no Notification Center) until
+  // the person allows them, whichever center the app posts through.
   list.push(
     permission(
       "notifications",

@@ -167,7 +167,7 @@ export async function continueRun(
       .onConflictDoNothing()
       .returning({ id: agentRuns.id });
     if (!inserted) return false;
-    if (work) await reopenWork(tx, work.id);
+    const reopened = work ? await reopenWork(tx, work.id) : null;
     // A skipped note says who asked for the answer, in its own words ("Ana pediu para eu responder mesmo assim").
     const mark = JSON.stringify({
       continuedRunId: newRunId,
@@ -203,13 +203,21 @@ export async function continueRun(
       target: { type: "agent_run", id: newRunId },
       details: { agentId: stopped.agentId, continues: stopped.id, ...(skipped ? { answerAnyway: true } : {}) },
     });
-    return true;
+    return { threadReopened: reopened?.threadReopened ?? false };
   });
   if (!created) throw notContinuable();
   if (work) {
     if (work.issueId) await setWorkIssueState(deps, work, {}).catch(() => null);
     await settleHandedWorkTrace(deps, work).catch(() => {});
     await announceWork(deps.pubsub, db, orgId, work.id).catch(() => {});
+    if (created.threadReopened)
+      await publishChannelEvent(deps.pubsub, {
+        type: "thread.updated",
+        channelId: work.channelId,
+        threadId: work.anchorMessageId,
+        change: "reopened",
+        state: "open",
+      });
   }
 
   const where = { channelId: stopped.channelId, threadId: reply.threadId, agentId: stopped.agentId };

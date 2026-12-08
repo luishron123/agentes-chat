@@ -30,6 +30,7 @@ import { runStretchOf } from "./stretch";
 import { ago, stepLine } from "./talker-snapshot";
 import { nameConversation } from "./thread-assess";
 import { maskCredentials } from "./tool-detail";
+import { closeDoneWorkThread } from "./turn-thread";
 
 const {
   agentConsultations,
@@ -1298,6 +1299,9 @@ export async function endWork(
   if (!ended) return null;
   if (ended.end && deps.pubsub) await publishMessageCreated(deps.pubsub, messageView(ended.end));
   if (ended.work.issueId) await setWorkIssueState(deps, ended.work, { ended: ended.status }).catch(() => null);
+  // Done, with nothing waiting in the thread it opened for its updates: that thread closes itself, as a turn's does.
+  if (ended.status === "done" && ended.work.ownThread)
+    await closeDoneWorkThread(db, deps.pubsub, ended.work.id, run.id).catch(() => null);
   await settleHandedWorkTrace(deps, ended.work).catch(() => {});
   await announceWork(deps.pubsub, db, ended.work.orgId, ended.work.id);
   for (const id of ended.released) await announceWork(deps.pubsub, db, ended.work.orgId, id);
@@ -1911,7 +1915,10 @@ export async function ensureWorkCard(
   return linkIssueToWork(deps, work, run, { number: input.number, description });
 }
 
-/** Continuar on a work's end (§7): the new run carries the same work, line and card, live again. */
+/**
+ * Continuar on a work's end (§7): the new run carries the same work, line and card, live again. `threadReopened`: its
+ * own thread had closed by itself and is open again (the caller tells the apps).
+ */
 export async function reopenWork(tx: Executor, workId: string, now = new Date()) {
   const [row] = await tx
     .update(agentWorks)
@@ -1925,5 +1932,21 @@ export async function reopenWork(tx: Executor, workId: string, now = new Date())
     .where(eq(agentWorks.id, workId))
     .returning();
   if (row) await scheduleCheckIn(tx, row);
-  return row ?? null;
+  // Its own thread, closed by itself at an earlier end, opens again: a live work never sits in a closed thread. One a
+  // person closed stays as they left it.
+  const reopened = row?.ownThread
+    ? await tx
+        .update(schema.threads)
+        .set({ state: "open", closedAt: null, updatedAt: now })
+        .where(
+          and(
+            eq(schema.threads.orgId, row.orgId),
+            eq(schema.threads.rootMessageId, row.anchorMessageId),
+            eq(schema.threads.state, "closed"),
+            isNull(schema.threads.closedBy),
+          ),
+        )
+        .returning({ id: schema.threads.id })
+    : [];
+  return row ? { ...row, threadReopened: reopened.length > 0 } : null;
 }

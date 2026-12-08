@@ -483,6 +483,43 @@ describe("routeMessage", () => {
     expect(inputs[0]?.body).toStartWith("(replying to Dev:");
   });
 
+  test("Responder on an agent's message in the channel's timeline: it goes to that agent, not the other, with no @", async () => {
+    f = await setup();
+    const ops = await createAgent(
+      f.db,
+      f.owner.id,
+      f.org.id,
+      { name: "ops", handle: "ops" },
+      { model: "claude-sonnet-5-5" },
+    );
+    await f.db.insert(schema.channelMembers).values({ orgId: f.org.id, channelId: f.general.id, agentId: ops.id });
+    const answer = await insertMessage(f.db, {
+      orgId: f.org.id,
+      channelId: f.general.id,
+      author: { type: "agent", agentId: f.agent.id, runId: null, hop: 1, stretchId: null },
+      body: "The deploy finished; the staging server is up.",
+    });
+    // The router alone would pick ops (it talks about servers).
+    const strategy: RouterStrategy = {
+      name: "fixed",
+      async decide(input) {
+        return { agents: input.candidates.map((c) => ({ agentId: c.agentId, score: c.handle === "ops" ? 0.9 : 0.1 })) };
+      },
+    };
+    const reply = await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+      body: "and the production server, is it up too?",
+      replyTo: answer.id,
+    });
+    expect((await f.db.select().from(schema.messages).where(eq(schema.messages.id, reply.id)))[0]).toMatchObject({
+      threadId: null,
+      meta: expect.objectContaining({ replyTo: expect.objectContaining({ messageId: answer.id }) }),
+    });
+    const result = await routeMessage({ db: f.db, strategy, policy }, { orgId: f.org.id, messageId: reply.id });
+    expect(result.selected).toEqual([f.agent.id]);
+    const woken = (await f.db.select().from(schema.agentRuns)).filter((r) => r.triggerMessageId === reply.id);
+    expect(woken.map((r) => r.agentId)).toEqual([f.agent.id]);
+  });
+
   test("a reply under an agent's message goes to that agent, long after it, with the message in view", async () => {
     f = await setup();
     const report = await insertMessage(f.db, {

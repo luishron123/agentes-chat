@@ -22,6 +22,7 @@ export function MessageBody({
   accent = "sky",
   pinFrom = null,
   className,
+  compactQuotes,
 }: {
   body: string;
   /** A handle's name here; null for a handle of no one in this workspace (an X username), which stays plain text. */
@@ -40,6 +41,8 @@ export function MessageBody({
   pinFrom?: { messageId: string; agentId: string } | null;
   /** On the words' root, beside the Markdown's own. */
   className?: string;
+  /** A person's message: its long quotes ("Citar") start folded in a compact box. */
+  compactQuotes?: boolean;
 }) {
   const mention = useCallback(
     (handle: string, key: string) => {
@@ -69,6 +72,7 @@ export function MessageBody({
           wikiLink={wikiLink}
           idRef={renderIdRef}
           className={className}
+          compactQuotes={compactQuotes}
         />
       </ChartMessage.Provider>
     </ChartAccent.Provider>

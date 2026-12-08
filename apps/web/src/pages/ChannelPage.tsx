@@ -168,7 +168,15 @@ import { isTalkerReply, noticeOf, routineReportText, talkerWaited } from "@agent
 import { brainUnavailableOf, isOfflineNotice } from "@agenteschat/client/lib/outages";
 import { can, leavesChannel, makesAgents, managesChannel, setsAutoReply } from "@agenteschat/client/lib/permissions";
 import { modelStandInText } from "@agenteschat/client/lib/plan-usage";
-import { draftQuotes, forgetQuotes, insertQuote, MAX_QUOTES, rememberQuote } from "@agenteschat/client/lib/quotes";
+import {
+  addWaitingQuote,
+  dropWaitingQuote,
+  forgetQuotes,
+  keepWaitingQuotes,
+  MAX_QUOTES,
+  waitingQuotes,
+  withQuotes,
+} from "@agenteschat/client/lib/quotes";
 import { reachHandoffs } from "@agenteschat/client/lib/reach";
 import { localMeta, replyOf } from "@agenteschat/client/lib/reply";
 import { isRightHand } from "@agenteschat/client/lib/right-hand";
@@ -276,6 +284,7 @@ import { LinkPreviews } from "@/chat/LinkPreviews";
 import { LongDraftNotice } from "@/chat/LongDraftNotice";
 import { useConversationLook, useConversationWallpaper } from "@/chat/look";
 import { MessageBody } from "@/chat/MessageBody";
+import { foldsQuote, QuoteBox } from "@/chat/QuoteBox";
 import { readingLanding } from "@/chat/reading";
 import {
   blockRowByRun,
@@ -447,7 +456,7 @@ import { PushAskContext, PushAskInline, usePushAsk } from "@/components/WebPush"
 import { useWikiLinkRenderer } from "@/components/WikiLinks";
 import { BarPhrase, BarStep, ConsultClock, TypingMark, WorkingStack } from "@/components/WorkingLine";
 import { useChannelSearch } from "@/hooks/useChannelSearch";
-import { type DraftStore, useComposerDraft, useDraftText } from "@/hooks/useComposerDraft";
+import { composerQuotesKeeper, type DraftStore, useComposerDraft, useDraftText } from "@/hooks/useComposerDraft";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useFileDraft } from "@/hooks/useFileDraft";
 import { useFileDrop } from "@/hooks/useFileDrop";
@@ -1018,6 +1027,12 @@ function ChannelView({
   );
   const setDraft = draft.set;
   const quoteKey = draftKeyOf(channel.id, thread?.id);
+  // "Citar": the passages waiting beside this draft, each a compact box above the text (kept per draft key, written
+  // down with the draft's words: reloading keeps them).
+  keepWaitingQuotes(me.user.id, composerQuotesKeeper(me.user.id));
+  const [, setQuotesSeen] = useState(0);
+  const quotesChanged = () => setQuotesSeen((n) => n + 1);
+  const passages = waitingQuotes(quoteKey);
   // A first task handed with a blank at its end ("…para este cliente:"): a hint to finish it, gone at the first key.
   const [handed] = useState(() => (draftKey ? peekDraft(draftKey) : undefined));
   // Stopping is immediate, nothing asked (what it did stays, "Continuar" picks it up): the composer's
@@ -2460,11 +2475,15 @@ function ChannelView({
 
   // A key pasted in the message: nothing goes out until the person chooses (`KeyGuardDialog`).
   const [keyAsk, setKeyAsk] = useState<{ text: string; found: FoundKey; interrupt?: boolean } | null>(null);
-  const onSend = (text: string, opts?: { interrupt?: boolean; keyChecked?: boolean }) => {
+  const onSend = (typed: string, opts?: { interrupt?: boolean; keyChecked?: boolean }) => {
+    // "Citar": the waiting passages go first, each as its quote block, in the order taken.
+    const quotes = waitingQuotes(quoteKey);
+    const text = withQuotes(quotes, typed);
     if (uploading || (!text && attached.length === 0)) return;
     const found = opts?.keyChecked ? null : looksLikeApiKey(text);
     if (found) {
-      setKeyAsk({ text, found, interrupt: opts?.interrupt });
+      // The passages keep waiting: the choice sends what was typed again, with them.
+      setKeyAsk({ text: typed, found, interrupt: opts?.interrupt });
       return;
     }
     if (attached.length === 0 && parseMissionCommand(text)) {
@@ -2474,6 +2493,9 @@ function ChannelView({
     if (missionReply && text) {
       const target = missionReply;
       setDraft("");
+      // A failed reply comes back to the box whole, the passages as their quote lines.
+      forgetQuotes(quoteKey);
+      quotesChanged();
       setMissionReply(null);
       api.missions
         .message(org.id, target.missionId, text)
@@ -2488,10 +2510,10 @@ function ChannelView({
     setDraft("");
     const meta = localMeta(quote, quote ? dir.authorName(quote.author, quote.meta) : "", attached);
     setQuote(null);
-    // "Citar": the passages still quoted in the words, each with where it came from.
-    const quotes = draftQuotes(quoteKey, text);
-    if (quotes.length > 0) meta.quotes = quotes;
+    // "Citar": the passages, each with where it came from (the server's quote blocks for the agent).
+    if (quotes.length > 0) meta.quotes = [...quotes];
     forgetQuotes(quoteKey);
+    quotesChanged();
     withAbout((liveRef) => {
       if (liveRef) meta.liveRef = liveRef;
       // From the thread panel or page: the reply makes it a "Responder" thread (out of the channel's timeline).
@@ -2562,7 +2584,9 @@ function ChannelView({
           onTake: ({ blob, durationMs, peaks }) => {
             const typed = draft.get().trim();
             const found = looksLikeApiKey(typed);
-            const text = found ? "" : typed;
+            // "Citar": the passages waiting go with the recording, before what was typed (with a key, they wait).
+            const quotes = found ? [] : waitingQuotes(quoteKey);
+            const text = found ? "" : withQuotes(quotes, typed);
             toBottom(true);
             setQuote(null);
             if (found) setKeyAsk({ text: typed, found });
@@ -2570,6 +2594,11 @@ function ChannelView({
             const sentFiles = files.filter((f) => f.status === "done" && f.ref);
             const uploading = setInterval(() => sendTyping(undefined, "voice", true), 1000);
             const meta = localMeta(quote, quote ? dir.authorName(quote.author, quote.meta) : "", attached);
+            if (quotes.length > 0) {
+              meta.quotes = [...quotes];
+              forgetQuotes(quoteKey);
+              quotesChanged();
+            }
             const openThread = Boolean(thread && chrome?.openThread);
             // A failed send keeps the recording, with what was typed and attached, on its own "Não enviada" row.
             withAbout((liveRef) => {
@@ -2771,20 +2800,14 @@ function ChannelView({
     quote: (passage, source) => {
       const box = composer.current;
       if (!box) return;
-      const now = draft.get();
-      if (draftQuotes(quoteKey, now).length >= MAX_QUOTES) {
+      // A compact box above the text (`waitingQuotes`), in the order taken: the text box keeps only what is typed.
+      if (waitingQuotes(quoteKey).length >= MAX_QUOTES) {
         toast.show(t("channel.quoteFull", { max: MAX_QUOTES }), "error");
         return;
       }
-      // At the caret the box kept; a box never typed in (its caret at 0 with words) takes it at the end.
-      const caret = box.selectionEnd === 0 && now ? now.length : box.selectionEnd;
-      const next = insertQuote(now, caret, passage);
-      rememberQuote(quoteKey, passage, source);
-      setDraft(next.text);
-      requestAnimationFrame(() => {
-        box.focus({ preventScroll: true });
-        box.setSelectionRange(next.caret, next.caret);
-      });
+      if (!addWaitingQuote(quoteKey, passage, source)) return;
+      quotesChanged();
+      requestAnimationFrame(() => box.focus({ preventScroll: true }));
     },
     retry: (local) => {
       stick.current = true;
@@ -3363,15 +3386,32 @@ function ChannelView({
                                 }}
                                 onFocus={() => sendIntent("focus")}
                                 header={
-                                  quote ? (
+                                  quote || passages.length > 0 ? (
                                     <>
-                                      <QuoteBar
-                                        name={dir.authorName(quote.author, quote.meta)}
-                                        onCancel={() => {
-                                          setQuote(null);
-                                          composer.current?.focus();
-                                        }}
-                                      />
+                                      {quote && (
+                                        <QuoteBar
+                                          name={dir.authorName(quote.author, quote.meta)}
+                                          onCancel={() => {
+                                            setQuote(null);
+                                            composer.current?.focus();
+                                          }}
+                                        />
+                                      )}
+                                      {passages.map((q, i) => (
+                                        <QuoteBox
+                                          // A passage waits once in a draft (`addWaitingQuote`): its words name it.
+                                          key={q.text}
+                                          composer
+                                          long={foldsQuote(q.text)}
+                                          onRemove={() => {
+                                            dropWaitingQuote(quoteKey, i);
+                                            quotesChanged();
+                                            composer.current?.focus();
+                                          }}
+                                        >
+                                          {q.text}
+                                        </QuoteBox>
+                                      ))}
                                       {aboutBar}
                                     </>
                                   ) : (
@@ -3403,7 +3443,7 @@ function ChannelView({
                                     : undefined
                                 }
                                 onFiles={canAttach ? addFiles : undefined}
-                                canSendEmpty={attached.length > 0}
+                                canSendEmpty={attached.length > 0 || passages.length > 0}
                                 format={formatLabels}
                                 emoji={mediaTabs ? { ...emojiLabels, button: mediaTabs.button } : emojiLabels}
                                 pickerTabs={mediaTabs?.tabs}
@@ -5452,6 +5492,7 @@ export const TimelineMessage = memo(function TimelineMessage({
                         wikiLink={wikiLink}
                         channelRefs={channelRefsOf(m.meta)}
                         accent={colorOf(agent)}
+                        compactQuotes={m.author.type === "person"}
                         pinFrom={
                           m.author.type === "agent" && m.author.id && !m.local && !readOnly
                             ? { messageId: m.id, agentId: m.author.id }

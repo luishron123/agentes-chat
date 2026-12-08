@@ -6864,6 +6864,54 @@ html:not([data-pointer]) .composer-reply__close:focus-visible {
 .composer-quote > .ac-icon {
   flex: none;
 }
+/* A quoted passage ("Citar", `QuoteBox`): folded to two lines cut with "…" until its toggle opens it. The words are
+   all in the page (a selection or a copy takes them whole); only what shows is cut. */
+.quote-box[data-folded] .quote-box__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.quote-box__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.quote-box__toggle {
+  display: block;
+  font-size: var(--text-xs);
+}
+/* In the composer: one compact row per passage over the text, the quote bar's look: its icon and words in an
+   `.ac-iconline`, the × at the end centred by the row. */
+.quote-box--composer {
+  display: flex;
+  align-items: center;
+  gap: var(--icon-gap-sm);
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-item);
+  background: var(--sunken);
+  font-size: var(--text-xs);
+  line-height: 18px;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+.quote-box__line {
+  flex: 1;
+  min-width: 0;
+  gap: var(--icon-gap-sm);
+}
+.quote-box__body {
+  flex: 1;
+  min-width: 0;
+}
+/* The kit's 32 square ×, centred on the row without making a one-line row taller. */
+.quote-box__remove {
+  margin-block: calc(-1 * var(--space-2));
+}
+.quote-box--composer:not(:last-child) {
+  margin-bottom: var(--space-1);
+}
 /* A note over the composer about the draft (an agent it names that doesn't answer me): the quote bar's look, laid out
    by .ac-iconline so its icon stays on the first of the lines it may wrap to. */
 .composer-hint {

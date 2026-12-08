@@ -3398,6 +3398,11 @@ export const en = {
     replyingTo: "Replying to {{name}}",
     /** "Quote" refused: one message holds at most {{max}} quotes. */
     quoteFull: "This message already has {{max}} quotes. Send it and continue in the next one.",
+    /** A long quoted passage ("Quote") shows its first lines: this opens all of it, and folds it again. */
+    quoteUnfold: "Show all",
+    quoteFold: "Show less",
+    /** The × on a passage waiting in the composer: it leaves the message. */
+    quoteRemove: "Remove quote",
     /** Phone: a message's menu opens its words to select a passage and quote it. */
     selectText: "Select text",
     cancelReply: "Cancel reply",

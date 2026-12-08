@@ -78,7 +78,103 @@ export function rememberQuote(key: string, text: string, source: QuoteSource) {
 export const draftQuotes = (key: string, body: string) => quotesIn(body, remembered.get(key) ?? []);
 
 /** The draft was sent or dropped. */
-export const forgetQuotes = (key: string) => void remembered.delete(key);
+export const forgetQuotes = (key: string) => {
+  remembered.delete(key);
+  read.add(key);
+  setWaiting(key, []);
+};
+
+/**
+ * The web composer's way: each passage waits beside the draft `key` (a compact box above the text, the text box left
+ * alone), in the order taken, and goes with the message as its quote block before the words (`withQuotes`).
+ */
+const waiting = new Map<string, DraftQuote[]>();
+
+/**
+ * Where the passages waiting beside a draft are written down with its text, so reloading keeps them as it keeps the
+ * words: each app gives its own (the web, its browser's storage). Without one they last while the app runs.
+ */
+export interface WaitingQuotesKeeper {
+  read(key: string): readonly DraftQuote[] | undefined;
+  write(key: string, quotes: readonly DraftQuote[]): void;
+}
+let keeper: { owner: string; keep: WaitingQuotesKeeper } | null = null;
+/** Draft keys read from the keeper since it was set: read once, then the memory holds them. */
+const read = new Set<string>();
+
+/** The keeper of `owner`'s drafts (a person's); another owner starts from nothing in memory. */
+export function keepWaitingQuotes(owner: string, keep: WaitingQuotesKeeper) {
+  if (keeper?.owner !== owner) {
+    waiting.clear();
+    read.clear();
+  }
+  keeper = { owner, keep };
+}
+
+/**
+ * Forgets every passage held in memory, waiting or remembered, and the keeper: signing out (whoever signs in next in
+ * this tab, the same person too, starts from what is written down) and a reload in tests. What a keeper wrote stays.
+ */
+export function resetWaitingQuotes() {
+  remembered.clear();
+  waiting.clear();
+  read.clear();
+  keeper = null;
+}
+
+function waitingList(key: string): DraftQuote[] {
+  if (keeper && !read.has(key)) {
+    read.add(key);
+    if (!waiting.has(key)) {
+      let saved: readonly DraftQuote[] | undefined;
+      try {
+        saved = keeper.keep.read(key);
+      } catch {
+        saved = undefined;
+      }
+      const list = (Array.isArray(saved) ? saved : []).slice(0, MAX_QUOTES);
+      if (list.length) waiting.set(key, [...list]);
+    }
+  }
+  return waiting.get(key) ?? [];
+}
+
+function setWaiting(key: string, list: DraftQuote[]) {
+  if (list.length) waiting.set(key, list);
+  else waiting.delete(key);
+  try {
+    keeper?.keep.write(key, list);
+  } catch {
+    // Storage unavailable: they still wait while the app runs.
+  }
+}
+
+/** The passages waiting beside the draft `key`, in order. */
+export const waitingQuotes = (key: string): readonly DraftQuote[] => waitingList(key);
+
+/**
+ * One more passage beside the draft `key`; false when it has no words, waits there already, or the draft holds
+ * `MAX_QUOTES`.
+ */
+export function addWaitingQuote(key: string, raw: string, source: QuoteSource): boolean {
+  const text = quotePassage(raw);
+  const list = waitingList(key);
+  if (!text || list.length >= MAX_QUOTES || list.some((q) => q.text === text)) return false;
+  setWaiting(key, [...list, { text, source }]);
+  return true;
+}
+
+/** The passage at `index` taken out of the draft `key`. */
+export function dropWaitingQuote(key: string, index: number) {
+  setWaiting(
+    key,
+    waitingList(key).filter((_, i) => i !== index),
+  );
+}
+
+/** The message's words: each passage as its Markdown quote block, in order, then what was typed. */
+export const withQuotes = (quotes: readonly DraftQuote[], text: string) =>
+  [...quotes.map((q) => quoteLines(q.text)), text.trim()].filter(Boolean).join("\n\n");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

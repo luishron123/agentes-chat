@@ -3240,6 +3240,11 @@ export const ptBR = {
     quoteNoWords: "Mensagem sem texto",
     replyingTo: "Respondendo a {{name}}",
     quoteFull: "Esta mensagem já tem {{max}} citações. Envie e continue na próxima.",
+    /** A long quoted passage ("Citar") shows its first lines: this opens all of it, and folds it again. */
+    quoteUnfold: "Ver tudo",
+    quoteFold: "Ver menos",
+    /** The × on a passage waiting in the composer: it leaves the message. */
+    quoteRemove: "Tirar citação",
     selectText: "Selecionar texto",
     cancelReply: "Cancelar resposta",
     jumpMissing: "Essa mensagem não está disponível. Ela pode ter sido apagada ou não estar visível para você.",

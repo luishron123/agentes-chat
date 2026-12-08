@@ -10,6 +10,7 @@ import { type ReactNode, useMemo } from "react";
 import { FileRef } from "@/chat/FileRef";
 import { LinkPill, SitePill } from "@/chat/LinkPill";
 import { MessageRef } from "@/chat/MessageRef";
+import { foldsQuote, QuoteBox } from "@/chat/QuoteBox";
 import { MermaidOrCode } from "@/components/artifacts/Mermaid";
 import { ChartOrCode } from "@/components/ChartBlock";
 import { CodeBlock } from "@/components/CodeBlock";
@@ -279,6 +280,8 @@ export interface MarkdownProps {
   className?: string;
   /** The blocks without a wrapper of their own: a `<details>`'s body, inside its parent's. */
   bare?: boolean;
+  /** A person's message: a long quote block ("Citar") shows folded in a compact box (`QuoteBox`). */
+  compactQuotes?: boolean;
 }
 
 const TASK = /^\[( |x|X)\]\s+(.*)$/;
@@ -320,6 +323,7 @@ export function Markdown({
   excerpt,
   className,
   bare,
+  compactQuotes,
 }: MarkdownProps) {
   const message = variant === "message";
   const inline = (text: string, k: string) =>
@@ -400,6 +404,13 @@ export function Markdown({
             </aside>
           );
         }
+        if (message && compactQuotes) {
+          return (
+            <QuoteBox key={k} long={foldsQuote(b.text)}>
+              {inline(b.text, k)}
+            </QuoteBox>
+          );
+        }
         return <blockquote key={k}>{inline(b.text, k)}</blockquote>;
       }
       case "embed":
@@ -420,6 +431,7 @@ export function Markdown({
               embed={embed}
               idRef={idRef}
               excerpt={excerpt}
+              compactQuotes={compactQuotes}
               bare
             />
           </details>

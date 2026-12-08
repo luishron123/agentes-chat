@@ -4,13 +4,19 @@ import { setupDom } from "@agenteschat/ui/testing/dom";
 setupDom();
 
 import type { Message } from "@agenteschat/client";
-import { act, cleanup, fireEvent } from "@testing-library/react";
+import { draftKeyOf } from "@agenteschat/client/lib/composer-drafts";
+import { forgetQuotes } from "@agenteschat/client/lib/quotes";
+import { act, cleanup, fireEvent, within } from "@testing-library/react";
+import { drafted } from "./composer-quotes";
 import { ADA_ID, createFakeApi, ENG_ID, NOW, ORG_ID, seedState } from "./fake-api";
 import { renderApp, screen, settle } from "./render";
 
 afterEach(async () => {
   await act(async () => window.getSelection()?.removeAllRanges());
   cleanup();
+  // The passages waiting beside a draft live as long as the app: the next test starts with none.
+  forgetQuotes(draftKeyOf(ENG_ID));
+  forgetQuotes(draftKeyOf(ENG_ID, "m-1"));
 });
 
 const URL_OF = (search = "") => `/org/${ORG_ID}/c/${ENG_ID}${search}`;
@@ -73,16 +79,18 @@ const composer = (root?: HTMLElement) =>
   Array.from(document.querySelectorAll<HTMLTextAreaElement>("textarea[role='combobox']")).find((box) =>
     root ? root.contains(box) : !box.closest(".thread-panel"),
   ) as HTMLTextAreaElement;
-/** Presses Citar and gives the composer's words. */
+/** Presses Citar and gives the composer's draft as it goes (the passages waiting, then the words). */
 const quoteShown = async (root?: HTMLElement) => {
   await act(async () => fireEvent.click(citar() as HTMLElement));
   await settle(2);
-  return composer(root).value;
+  return drafted(composer(root));
 };
-/** Empties the main composer, as a person would before the next quote. */
+/** Empties the main composer, as a person would before the next quote: its words, and each passage by its ×. */
 const clear = async () => {
   await act(async () => fireEvent.change(composer(), { target: { value: "" } }));
-  composer().setSelectionRange(0, 0);
+  const card = composer().closest(".ac-composer") as HTMLElement;
+  for (const x of within(card).queryAllByRole("button", { name: "Tirar citação" }))
+    await act(async () => fireEvent.click(x));
 };
 
 describe("Citar on a whole paragraph, taken with a triple click", () => {
@@ -92,18 +100,18 @@ describe("Citar on a whole paragraph, taken with a triple click", () => {
 
     await tripleClick(paragraph("g-1", 2));
     expect(citar()).toBeTruthy();
-    expect(await quoteShown()).toBe("> Último parágrafo, com a decisão.\n");
+    expect(await quoteShown()).toBe("> Último parágrafo, com a decisão.");
 
     await clear();
     await tripleClick(paragraph("g-1", 1));
     expect(citar()).toBeTruthy();
-    expect(await quoteShown()).toBe("> Parágrafo do meio, com o prazo.\n");
+    expect(await quoteShown()).toBe("> Parágrafo do meio, com o prazo.");
 
     // A message of one paragraph: its end lands past it too.
     await clear();
     await tripleClick(words("m-2"));
     expect(citar()).toBeTruthy();
-    expect(await quoteShown()).toBe("> Achei a causa: o refresh compara expires_at em segundos com milissegundos.\n");
+    expect(await quoteShown()).toBe("> Achei a causa: o refresh compara expires_at em segundos com milissegundos.");
   });
 
   test("made from the bottom up, it is quoted too", async () => {
@@ -117,7 +125,7 @@ describe("Citar on a whole paragraph, taken with a triple click", () => {
     });
     await settle(2);
     expect(citar()).toBeTruthy();
-    expect(await quoteShown()).toBe("> Último parágrafo, com a decisão.\n");
+    expect(await quoteShown()).toBe("> Último parágrafo, com a decisão.");
   });
 
   test("words of the next message still keep Citar away", async () => {
@@ -155,14 +163,14 @@ describe("Citar on a whole paragraph, taken with a triple click", () => {
 
       await select([textNode(paragraph("g-1", 2), ""), 0], nextWords("m-1"));
       expect(citar()).toBeTruthy();
-      expect(await quoteShown()).toBe("> Último parágrafo, com a decisão.\n");
+      expect(await quoteShown()).toBe("> Último parágrafo, com a decisão.");
 
       // The one paragraph of a message, its end at the next one's words, past Ada's name and time.
       await clear();
       const only = words("m-1");
       await select([only.querySelector("p") ?? only, 0], nextWords("m-2"));
       expect(citar()).toBeTruthy();
-      expect(await quoteShown()).toBe("> @Ada o login está devolvendo 401 desde o deploy das 9h. Consegue olhar?\n");
+      expect(await quoteShown()).toBe("> @Ada o login está devolvendo 401 desde o deploy das 9h. Consegue olhar?");
     });
 
     test("words of the next message still keep Citar away", async () => {
@@ -196,8 +204,8 @@ describe("Citar on a whole paragraph, taken with a triple click", () => {
       const last = words("t-1", panel).querySelectorAll("p")[1] as HTMLElement;
       await select([textNode(last, ""), 0], nextWords("t-2", panel));
       expect(citar()).toBeTruthy();
-      expect(await quoteShown(panel)).toBe("> Troquei o relógio do refresh.\n");
-      expect(composer().value).toBe("");
+      expect(await quoteShown(panel)).toBe("> Troquei o relógio do refresh.");
+      expect(drafted(composer())).toBe("");
     });
   });
 

@@ -7,7 +7,7 @@ setupDom();
 
 import { closeAllLiveRooms, type Message } from "@agenteschat/client";
 import { draftKeyOf } from "@agenteschat/client/lib/composer-drafts";
-import { draftQuotes, forgetQuotes, QUOTE_CHARS } from "@agenteschat/client/lib/quotes";
+import { forgetQuotes, QUOTE_CHARS, waitingQuotes } from "@agenteschat/client/lib/quotes";
 import { SYSTEM } from "@agenteschat/live";
 import { type DocBlock, writeDocument } from "@agenteschat/live/document";
 import { setValues, sheetIds, sheetLocale } from "@agenteschat/live/spreadsheet";
@@ -16,6 +16,7 @@ import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react
 import { TextSelection } from "prosemirror-state";
 import { docViewOf } from "@/components/live/document";
 import { holdBackForOverlays } from "@/hooks/useBackCloses";
+import { drafted as draftOf } from "./composer-quotes";
 import { ADA_ID, createFakeApi, ENG_ID, fakeLiveOf, NOW, ORG_ID, seedState } from "./fake-api";
 import { renderApp, screen, settle } from "./render";
 
@@ -50,11 +51,11 @@ async function esc(el: Element = document.body) {
 }
 const side = () => document.querySelector("aside.lf-side") as HTMLElement | null;
 const bar = () => document.querySelector<HTMLElement>(".quote-pick");
-/** The channel's composer: its words, and where each passage quoted in them came from. */
+/** The channel's composer: its draft as it goes (the passages waiting, then the words), and where each came from. */
 const composerBox = () => document.querySelector(".channel__composer textarea") as HTMLTextAreaElement;
 const drafted = () => ({
-  text: composerBox().value,
-  sources: draftQuotes(draftKeyOf(ENG_ID), composerBox().value).map((q) => q.source),
+  text: draftOf(composerBox()),
+  sources: waitingQuotes(draftKeyOf(ENG_ID)).map((q) => q.source),
 });
 /** The file as a quote's source (sent with the message as its id: the fake's ids are no UUIDs, so it holds them back). */
 const fromFile = (artifactId: string) => [{ kind: "file" as const, artifactId }];
@@ -211,7 +212,7 @@ describe("an interactive panel opened beside its conversation", () => {
     await selectText(aside, "Revisão do projeto");
     await click(within(bar() as HTMLElement).getByRole("button", { name: "Citar" }));
     await settle(2);
-    expect(drafted()).toEqual({ text: "> Revisão do projeto\n", sources: fromFile(panel.id) });
+    expect(drafted()).toEqual({ text: "> Revisão do projeto", sources: fromFile(panel.id) });
     await click(screen().getByRole("button", { name: "Enviar" }));
     await settle(8);
     expect(posted(state).at(-1)?.body).toBe("> Revisão do projeto");
@@ -245,7 +246,7 @@ describe("an interactive panel opened beside its conversation", () => {
     await selectText(aside, "Revisão do projeto");
     await click(within(bar() as HTMLElement).getByRole("button", { name: "Citar" }));
     await settle(2);
-    expect(drafted()).toEqual({ text: "> Revisão do projeto\n", sources: fromFile(panel.id) });
+    expect(drafted()).toEqual({ text: "> Revisão do projeto", sources: fromFile(panel.id) });
   });
 
   test("a page of its own (a frame) opens beside too, its words not for Citar", async () => {
@@ -302,7 +303,7 @@ describe("a document beside its conversation", () => {
     });
     await click(await waitFor(() => within(aside).getByRole("button", { name: "Citar" })));
     await settle(3);
-    expect(drafted()).toEqual({ text: "> Leituras\n", sources: fromFile(file.id) });
+    expect(drafted()).toEqual({ text: "> Leituras", sources: fromFile(file.id) });
     // Nothing went to the file's own conversation: it stays closed, and no "Sobre o trecho" anywhere.
     expect(aside.querySelector(".lf-talk-inline")).toBeNull();
     expect(document.querySelector(".lf-quote")).toBeNull();
@@ -437,7 +438,7 @@ describe("a spreadsheet beside its conversation", () => {
     await click(within(aside.querySelector(".sheet-bar") as HTMLElement).getByRole("button", { name: "Citar" }));
     await settle(3);
     expect(drafted()).toEqual({
-      text: "> Planilha 1!A1:B3\n> Mês | Horas\n> Jan | 12\n> Fev | 20\n",
+      text: "> Planilha 1!A1:B3\n> Mês | Horas\n> Jan | 12\n> Fev | 20",
       sources: fromFile(file.id),
     });
     await click(
@@ -557,7 +558,7 @@ describe("an agent's page beside its conversation", () => {
     await settle(2);
     expect(bar()).toBeNull();
     expect(sent).toContainEqual({ agentesHtml: "clear" });
-    expect(drafted()).toEqual({ text: "> Versão 2 prevista\n", sources: fromFile(page.id) });
+    expect(drafted()).toEqual({ text: "> Versão 2 prevista", sources: fromFile(page.id) });
     await click(screen().getByRole("button", { name: "Enviar" }));
     await settle(8);
     expect(posted(state).at(-1)?.body).toBe("> Versão 2 prevista");
@@ -601,7 +602,7 @@ describe("an agent's page beside its conversation", () => {
     expect(pick.getAttribute("title")).toBe("Clique num bloco da página para citar. Esc sai.");
     // Off, a block the page says was picked is nothing.
     await says({ agentesHtml: "block", text: "Status", rect: PICKED });
-    expect(composerBox().value).toBe("");
+    expect(drafted().text).toBe("");
 
     // Turning it on drops a Citar button open over the page's words, and tells the page.
     await says({ agentesHtml: "selection", text: "Versão 2 prevista", rect: PICKED });
@@ -619,7 +620,7 @@ describe("an agent's page beside its conversation", () => {
     await says({ agentesHtml: "block", text: "Status", rect: PICKED }, window);
     await says({ agentesHtml: "block", text: "   ", rect: PICKED });
     await says({ agentesHtml: "block", text: 42, rect: PICKED });
-    expect(composerBox().value).toBe("");
+    expect(drafted().text).toBe("");
     // Three blocks in a row: three quotes, still picking, the panel still open.
     await says({ agentesHtml: "block", text: "Status", rect: PICKED });
     await says({ agentesHtml: "block", text: "Versão 2 prevista para sexta", rect: PICKED });
@@ -676,12 +677,12 @@ describe("an agent's page beside its conversation", () => {
     await click(pick);
     await says({ agentesHtml: "block", text: "Status", rect: PICKED });
     await settle(2);
-    expect(composerBox().value).toBe("> Status\n");
+    expect(drafted().text).toBe("> Status");
     await act(async () => fireEvent.keyDown(composerBox(), { key: "Escape" }));
     await settle(2);
     expect(pick.getAttribute("aria-pressed")).toBe("false");
     expect(side()).toBeTruthy();
-    expect(composerBox().value).toBe("> Status\n");
+    expect(drafted().text).toBe("> Status");
 
     // Off, the Citar button on the page's words is as before: Esc drops it, then closes the panel.
     await says({ agentesHtml: "selection", text: "Status", rect: PICKED });

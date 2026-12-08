@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import { parseMarkdown } from "@agenteschat/ui/markdown";
 import {
+  addWaitingQuote,
   draftQuotes,
+  dropWaitingQuote,
   forgetQuotes,
   insertQuote,
   MAX_QUOTES,
@@ -9,9 +11,30 @@ import {
   QUOTE_CHARS,
   quotePassage,
   rememberQuote,
+  waitingQuotes,
+  withQuotes,
 } from "../src/lib/quotes";
 
 const ID = "0193b6a4-7c1e-7d2a-9f3b-1a2b3c4d5e6f";
+
+test("passages wait beside a draft in order, one taken out by its place, and go first as quote blocks", () => {
+  const key = "waiting-test";
+  const from = { kind: "message", messageId: ID } as const;
+  expect(addWaitingQuote(key, "  Rodar na sexta  ", from)).toBe(true);
+  expect(addWaitingQuote(key, "   ", from)).toBe(false);
+  expect(addWaitingQuote(key, "Rodar na sexta", from)).toBe(false);
+  expect(addWaitingQuote(key, "e-mail\nno sábado", from)).toBe(true);
+  expect(addWaitingQuote(key, "o cupom", from)).toBe(true);
+  dropWaitingQuote(key, 1);
+  expect(waitingQuotes(key).map((q) => q.text)).toEqual(["Rodar na sexta", "o cupom"]);
+  expect(withQuotes(waitingQuotes(key), " Na quinta. ")).toBe("> Rodar na sexta\n\n> o cupom\n\nNa quinta.");
+  expect(withQuotes([], "só texto")).toBe("só texto");
+  expect(withQuotes([{ text: "a\n\nb", source: from }], "")).toBe("> a\n>\n> b");
+  for (let i = waitingQuotes(key).length; i < MAX_QUOTES; i++) addWaitingQuote(key, `trecho ${i}`, from);
+  expect(addWaitingQuote(key, "um a mais", from)).toBe(false);
+  forgetQuotes(key);
+  expect(waitingQuotes(key)).toEqual([]);
+});
 
 test("a quote goes in on lines of its own, the caret on the line under it", () => {
   expect(insertQuote("", 0, "  Rodar na sexta  ")).toEqual({ text: "> Rodar na sexta\n", caret: 17 });

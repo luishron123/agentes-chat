@@ -1978,6 +1978,7 @@
     "label": "操作",
     "react": "リアクション",
     "reply": "返信",
+    "replyInThread": "スレッドで返信",
     "copy": "コピー",
     "copyText": "テキストをコピー",
     "textCopied": "テキストをコピーしました。",

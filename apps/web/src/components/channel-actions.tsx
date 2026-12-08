@@ -31,6 +31,12 @@ export interface ChannelActions {
    */
   reply?: (message: MessageType) => void;
   /**
+   * "Responder" on an agent's message in a conversation's timeline (a channel's or a DM's, not a thread view, where
+   * `reply` does it): the next message from this composer answers it here (`meta.replyTo`, "Respondendo a Dev"), and
+   * goes to that agent with no @. Absent in a thread view and where nothing can be written.
+   */
+  replyHere?: (message: MessageType) => void;
+  /**
    * A thread's line or link: the panel beside the channel (absent in a thread view: links go to its page). With
    * `focusMessageId`, it opens at that message (a pin).
    */

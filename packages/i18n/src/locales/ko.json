@@ -1978,6 +1978,7 @@
     "label": "작업",
     "react": "반응 추가",
     "reply": "답장",
+    "replyInThread": "스레드에서 답장",
     "copy": "복사",
     "copyText": "텍스트 복사",
     "textCopied": "텍스트를 복사했어요.",

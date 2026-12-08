@@ -14,11 +14,19 @@ export const inChannelRun = (r: SQL) =>
 /**
  * SQL: a run asked by a message in `channelId` (in the thread `threadId`, null for the main timeline) answers in the
  * thread under that message (`agent_runs.reply_in_thread`, ADR 0214): asked in a regular channel's main timeline
- * while the channel replies in threads. Read once, when the run is created.
+ * while the channel replies in threads, or by a message that asked for it (`asked`: "/thread", `threadAsk`). Read
+ * once, when the run is created.
  */
-export const repliesInThreadSql = (channelId: string, threadId: string | null) =>
+export const repliesInThreadSql = (channelId: string, threadId: string | null, asked: boolean | SQL = false) =>
   sql<boolean>`(${threadId}::uuid is null and exists (select 1 from channels rc where rc.id = ${channelId}::uuid
-    and rc.kind = 'channel' and rc.reply_in_threads))`;
+    and rc.kind = 'channel' and (rc.reply_in_threads or ${asked === true ? sql`true` : asked === false ? sql`false` : asked})))`;
+
+/**
+ * SQL: the message `messageId`, a person's, asked for its answer in the thread under it ("/thread", `threadAsk`).
+ */
+export const askedThreadSql = (orgId: string, messageId: string) =>
+  sql<boolean>`exists (select 1 from messages am where am.org_id = ${orgId}::uuid and am.id = ${messageId}::uuid
+    and am.author_type = 'person' and am.thread_id is null and am.meta ->> 'askThread' = 'true')`;
 
 /**
  * Where a run that goes on from `from` answers, `message` being its trigger (the place rule, ADR 0214: Continuar, a
@@ -44,12 +52,20 @@ export const askedBy = (r: SQL, userId: string | null) =>
   sql`exists (select 1 from messages ja where ja.org_id = ${r}.org_id and ja.id = ${r}.thread_root_id
     and coalesce(ja.author_user_id, ja.meta->'turnThread'->>'askedBy') = ${userId})`;
 
+/** SQL: the run `r` answers under a message that asked for it with "/thread" (`threadAsk`). */
+const askedThreadRoot = (r: SQL) =>
+  sql`exists (select 1 from messages jt where jt.org_id = ${r}.org_id and jt.id = ${r}.thread_root_id
+    and jt.meta ->> 'askThread' = 'true')`;
+
 /** Where a message reaches an agent's runs from (`joinsRun`). */
 export type Arrival =
   /** In the thread under `thread`: a reply there, or a message a run hands on into it (`placeAfter`). */
   | { thread: string | SQL }
-  /** New in the main timeline, from `userId`. `several`: it calls other agents too. */
-  | { main: { userId: string | null; several: boolean | SQL } }
+  /**
+   * New in the main timeline, from `userId`. `several`: it calls other agents too. `asked`: it asked for its answer in
+   * the thread under it ("/thread"): it joins no run, so every agent it reaches answers there.
+   */
+  | { main: { userId: string | null; several: boolean | SQL; asked?: boolean | SQL } }
   /** In the main timeline, handed on from a run that answered there (`placeAfter`). */
   | { main: "handed" };
 
@@ -63,8 +79,12 @@ export type Arrival =
 export const joinsRun = (r: SQL, at: Arrival): SQL => {
   if ("thread" in at) return sql`(${r}.thread_root_id = ${at.thread}::uuid)`;
   if (at.main === "handed") return inChannelRun(r);
-  const { userId, several } = at.main;
-  const joins = sql`(${inChannelRun(r)} or (${r}.reply_in_thread and ${askedBy(r, userId)}))`;
+  const { userId, several, asked = false } = at.main;
+  if (asked === true) return sql`false`;
+  // A run a "/thread" asked for keeps to its thread: the person's next message in the main timeline starts its own.
+  const mine = sql`(${r}.reply_in_thread and ${askedBy(r, userId)} and not ${askedThreadRoot(r)})`;
+  const joins =
+    asked === false ? sql`(${inChannelRun(r)} or ${mine})` : sql`(not ${asked} and (${inChannelRun(r)} or ${mine}))`;
   if (several === false) return joins;
   return sql`(${joins} and not (${several === true ? sql`true` : several} and exists (select 1 from channels jc
     where jc.id = ${r}.channel_id and jc.kind = 'channel' and jc.reply_in_threads)))`;

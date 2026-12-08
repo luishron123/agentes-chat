@@ -27,6 +27,7 @@ import { holdsMessages } from "./run-hold";
 import { ACTIVE_RUN_STATUSES, queueOnRun } from "./run-inbox";
 import {
   type Arrival,
+  askedThreadSql,
   joinsRun,
   placeAfter,
   repliesInThreadSql,
@@ -150,6 +151,9 @@ export async function startOrJoinRun(
 ): Promise<{ created: AgentRun } | { joined: string } | null> {
   const place = options.after ? placeAfter(options.after, message) : null;
   const threadRootId = place?.threadRootId ?? message.threadId ?? message.id;
+  // A person's "/thread" in a channel's main timeline (`threadAsk`): its runs answer in the thread under it.
+  const askedThread =
+    !place && !message.threadId && message.authorUserId ? askedThreadSql(message.orgId, message.id) : false;
   // Where the message reaches the agent's runs from (`joinsRun`): the main timeline, new there or handed on from a run
   // that answered there; otherwise only its own conversation, a thread or the one handed on into the thread under it.
   const main: Arrival | null =
@@ -157,7 +161,7 @@ export async function startOrJoinRun(
       ? null
       : place
         ? { main: "handed" }
-        : { main: { userId: message.authorUserId, several: Boolean(options.several) } };
+        : { main: { userId: message.authorUserId, several: Boolean(options.several), asked: askedThread } };
   // One active run per agent and conversation (background runs hold no slot): the message goes to it, read at its next step, instead of a second run.
   if (!options.background) {
     // Several runs may be active (in the agents' DM one per person behind them; elsewhere a person's run
@@ -267,7 +271,7 @@ export async function startOrJoinRun(
       channelId: message.channelId,
       threadRootId,
       triggerMessageId: message.id,
-      replyInThread: place?.replyInThread ?? repliesInThreadSql(message.channelId, message.threadId),
+      replyInThread: place?.replyInThread ?? repliesInThreadSql(message.channelId, message.threadId, askedThread),
       trigger,
       hop: options.granted ? 1 : message.hop + 1,
       stretchId: options.granted ?? stretchOf(message),

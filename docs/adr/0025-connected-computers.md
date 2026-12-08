@@ -1,6 +1,6 @@
 # 0025. Connected computers, provider-agnostic computers, and binary files in the Drive
 
-- Status: Accepted. Superseded in part by ADR 0077 (2026-10-28): §1's lifecycle half of `SandboxProvider`, §2's server-side upload fallback and, in §6, a null `agents.machine_id` as the cloud computer (now no computer), the `cloud` target, the organization's network mode and the tools only with Daytona. Amended 2026-11-12 by ADR 0032 ("spill-over" addendum): a computer's owner may let replies people wait on think there while an agent's own computer is full (`machines.spill_own`, `spill_others`). Amended 2026-12-02: a computer that left for another workspace says so there and comes back as itself (the addendum below).
+- Status: Accepted. Superseded in part by ADR 0077 (2026-10-28): §1's lifecycle half of `SandboxProvider`, §2's server-side upload fallback and, in §6, a null `agents.machine_id` as the cloud computer (now no computer), the `cloud` target, the organization's network mode and the tools only with Daytona. Amended 2026-11-12 by ADR 0032 ("spill-over" addendum): a computer's owner may let replies people wait on think there while an agent's own computer is full (`machines.spill_own`, `spill_others`). Amended 2026-12-02: a computer that left for another workspace says so there and comes back as itself (the addendum below). Amended 2026-12-08: an HTML file opens as a page, in the isolated frame of ADR 0019 (§3), and `upload_file` saves a single `.html` as a page (§4).
 - Date: 2026-10-15
 
 ## Context
@@ -53,14 +53,14 @@ Addendum 2026-11-05. Chat and the Drive take files up to 50 MB, while a `write` 
 A new artifact kind `file` (migration adds the enum value): any bytes, with the original name, MIME type, size and SHA-256 in the version row.
 
 - Limit: 50 MB per file version (`ARTIFACT_LIMITS.fileBytes`).
-- Always `untrusted`: downloaded as an attachment with `nosniff`, never rendered on the app's origin. The app previews only raster images (`png`, `jpeg`, `gif`, `webp`) and PDF from a download URL, and plays videos (`mp4`, `webm`, `mov`) in its own player straight from the download, which answers `Range` requests (a media element never runs the file as a page); `svg` and everything else is download-only.
+- Always `untrusted`: downloaded as an attachment with `nosniff`, never rendered on the app's origin. The app previews only raster images (`png`, `jpeg`, `gif`, `webp`) and PDF from a download URL, and plays videos (`mp4`, `webm`, `mov`) in its own player straight from the download, which answers `Range` requests (a media element never runs the file as a page); an HTML file (`text/html`, or `.html`/`.htm` under a generic type) opens as a page, only in the frame an agent's page runs in (ADR 0019: sandboxed with no `allow-same-origin`, behind a policy with no network), on its card and in the viewer, and the phone already did so; `svg` and everything else is download-only.
 - Search indexes the title and file name only.
 - `read_artifact` returns the metadata (and the text of small UTF-8 text files); `import_file` copies the bytes back into a computer.
 - Versions work like other kinds (`upload_file` with `artifact_id`).
 
 ### 4. `upload_file` tool
 
-`upload_file(path, title?, artifact_id?, note?)`, scope `sandbox:run` (same as `export_file`). A file goes as is; a folder becomes `<name>.zip`. The tool creates an `artifact_uploads` row (pending, bound to org, agent, run and computer, expires in 10 minutes), asks the channel to push, waits for completion (pub/sub signal plus a database poll, so it works across replicas) and answers with the artifact id and version. `export_file` stays for text that should become a native kind.
+`upload_file(path, title?, artifact_id?, note?)`, scope `sandbox:run` (same as `export_file`). A file goes as is; a folder becomes `<name>.zip`. The tool creates an `artifact_uploads` row (pending, bound to org, agent, run and computer, expires in 10 minutes), asks the channel to push, waits for completion (pub/sub signal plus a database poll, so it works across replicas) and answers with the artifact id and version. `export_file` stays for text that should become a native kind. A single `.html` file up to a page's limit (`ARTIFACT_LIMITS.htmlBytes`) is saved as a page (`html`), as `export_file` would, read through the channel instead of pushed: agents sent their pages with `upload_file` and people got a file to download; a page is drawn here and edited as one. Bigger or binary, it goes as a file. A new version of an uploaded `.html` (`artifact_id` of a `file`) stays a file.
 
 ### 5. Connected machines and the runner
 

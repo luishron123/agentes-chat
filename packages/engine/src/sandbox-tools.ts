@@ -621,6 +621,9 @@ function binaryFileNote(path: string, data: Uint8Array): string {
   return `${path}: binary file (${formatBytes(data.byteLength)}, ${type}): not shown as text. ${instead}`;
 }
 
+/** A file `upload_file` saves as a page (ADR 0025 §4). */
+const PAGE_FILE = /\.html?$/i;
+
 function contentFromFile(path: string, text: string): unknown {
   const ext = /\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase() ?? "";
   if (ext === "md" || ext === "markdown" || ext === "txt") return { kind: "document", markdown: text };
@@ -749,6 +752,42 @@ export function createSandboxToolSource(
     const inFolder = pathInOwnFolder(path, ctx.agentId);
     const hit = held.find((f) => f === inFolder || inFolder === "" || f.startsWith(`${inFolder}/`));
     if (hit) throw new Error(`${path || "The workspace"} holds a secret (${hit}); it stays on the computer.`);
+  };
+  /** Text from the computer as a native Drive file: a new one, or a new version of `artifactId`. */
+  const saveNative = (
+    ctx: ToolContext,
+    path: string,
+    content: unknown,
+    input: Record<string, unknown>,
+    artifactId: string | null,
+  ) => {
+    const actor = actorOf(ctx);
+    return artifactId
+      ? updateArtifact(deps.artifacts, actor, ctx.orgId, artifactId, {
+          content,
+          note: str(input.note) || `Atualizado a partir de ${path}`,
+          title: str(input.title) || str(input.name) || undefined,
+        })
+      : createArtifact(deps.artifacts, actor, ctx.orgId, {
+          title: str(input.title) || str(input.name) || path.split("/").at(-1) || path,
+          content,
+        });
+  };
+  /**
+   * An .html file's text, to save it as a page (ADR 0025 §4): null when it can't be one (no such file, a folder, not
+   * text, over a page's limit), and it then goes as an uploaded file.
+   */
+  const pageText = async (ctx: ToolContext, path: string, input: Record<string, unknown>) => {
+    const data = await run(
+      ctx,
+      async (c) => {
+        await refuseSecretPath(ctx, c, path);
+        return c.provider.readFile(c.id, path).catch(() => null);
+      },
+      input,
+    );
+    if (!data || data.byteLength > ARTIFACT_LIMITS.htmlBytes) return null;
+    return textOfBytes(data);
   };
 
   const pathProp = { type: "string", minLength: 1, maxLength: 300, description: "Path inside the workspace" };
@@ -1431,17 +1470,7 @@ export function createSandboxToolSource(
             };
           }
           const content = contentFromFile(path, text);
-          const actor = actorOf(ctx);
-          const a = str(input.artifact_id)
-            ? await updateArtifact(deps.artifacts, actor, ctx.orgId, str(input.artifact_id), {
-                content,
-                note: str(input.note) || `Atualizado a partir de ${path}`,
-                title: str(input.title) || str(input.name) || undefined,
-              })
-            : await createArtifact(deps.artifacts, actor, ctx.orgId, {
-                title: str(input.title) || str(input.name) || path.split("/").at(-1) || path,
-                content,
-              });
+          const a = await saveNative(ctx, path, content, input, str(input.artifact_id) || null);
           return {
             content: `Saved ${path} as "${a.title}" (${a.kind}), artifact ${a.id}, version ${a.version}. ${await fileLanded(deps.artifacts, ctx, a.id, input.shared_drive, input.folder)}`,
             data: { artifact: { id: a.id, version: a.version, title: a.title } },
@@ -1453,7 +1482,7 @@ export function createSandboxToolSource(
     },
     {
       name: "upload_file",
-      description: `Share a file from your computer in this conversation: it goes to the Drive as is and is attached to your reply, so people in the channel or chat see it. Send or attach any file this way (an image, a screenshot, a PDF, a zip, Office files, anything), up to ${ARTIFACT_LIMITS.fileBytes / 1024 / 1024} MB; a folder goes as a .zip. The bytes go straight to the Drive and never through you. With artifact_id, saves a new version of that uploaded file (not of an image, a video or a recording, which have no versions: share a new one without artifact_id). The path is relative to your workspace; a file elsewhere on the machine must be copied into the workspace first (run_code, e.g. \`cp ~/x/report.pdf .\`). To turn a text file into a native document, table, page or diagram, use export_file instead. To file it in the Drive without posting it (organizing, archiving), set folder or shared_drive: filing never attaches the file to your reply unless you also set post.`,
+      description: `Share a file from your computer in this conversation: it goes to the Drive as is and is attached to your reply, so people in the channel or chat see it. Send or attach any file this way (an image, a screenshot, a PDF, a zip, Office files, anything), up to ${ARTIFACT_LIMITS.fileBytes / 1024 / 1024} MB; a folder goes as a .zip. The bytes go straight to the Drive and never through you. With artifact_id, saves a new version of that uploaded file (not of an image, a video or a recording, which have no versions: share a new one without artifact_id). The path is relative to your workspace; a file elsewhere on the machine must be copied into the workspace first (run_code, e.g. \`cp ~/x/report.pdf .\`). An .html file up to ${ARTIFACT_LIMITS.htmlBytes / 1_000_000} MB goes as a page people open here, as export_file saves it (a new version of an uploaded .html stays a file); to turn another text file into a native document, table or diagram, use export_file. To file it in the Drive without posting it (organizing, archiving), set folder or shared_drive: filing never attaches the file to your reply unless you also set post.`,
       scope: SANDBOX_SCOPE,
       inputSchema: {
         type: "object",
@@ -1481,18 +1510,38 @@ export function createSandboxToolSource(
           const path = toolPath(str(input.path), computerInfo);
           if (!path) return { content: "path is required (a file or folder inside the workspace)", isError: true };
           const targetArtifactId = str(input.artifact_id) || null;
-          if (targetArtifactId) {
-            const target = await getArtifact(deps.artifacts, actorOf(ctx), ctx.orgId, targetArtifactId);
-            if (target.kind !== "file") {
+          const page = PAGE_FILE.test(path);
+          const filing = input.shared_drive === true || Boolean(str(input.folder).trim());
+          const post = typeof input.post === "boolean" ? input.post : !filing;
+          const target = targetArtifactId
+            ? await getArtifact(deps.artifacts, actorOf(ctx), ctx.orgId, targetArtifactId)
+            : null;
+          if (target && target.kind !== "file" && !(page && target.kind === "html")) {
+            return {
+              content: `Artifact ${target.id} is a ${target.kind}: upload_file adds versions to uploaded files and pages only (use export_file for a ${target.kind}).`,
+              isError: true,
+            };
+          }
+          if (target?.kind === "file" && !target.versioned) {
+            return {
+              content: `Artifact ${target.id} is an image, a video or a recording, which has no versions: upload it again without artifact_id to share it as a new file.`,
+              isError: true,
+            };
+          }
+          // An .html file is a page people open here (ADR 0025 §4), unless it is a new version of an uploaded file.
+          if (page && target?.kind !== "file") {
+            const html = await pageText(ctx, path, input);
+            if (html === null && target) {
               return {
-                content: `Artifact ${target.id} is a ${target.kind}: upload_file adds versions to uploaded files only (use export_file for a ${target.kind}).`,
+                content: `${path} can't be a new version of the page ${target.id}: a page is a text .html file up to ${ARTIFACT_LIMITS.htmlBytes / 1_000_000} MB.`,
                 isError: true,
               };
             }
-            if (!target.versioned) {
+            if (html !== null) {
+              const a = await saveNative(ctx, path, { kind: "html", html }, input, target?.id ?? null);
               return {
-                content: `Artifact ${target.id} is an image, a video or a recording, which has no versions: upload it again without artifact_id to share it as a new file.`,
-                isError: true,
+                content: `Saved ${path} as the page "${a.title}" (html), artifact ${a.id}, version ${a.version}. ${await fileLanded(deps.artifacts, ctx, a.id, input.shared_drive, input.folder)}${post ? "" : " Not attached to your reply."}`,
+                ...(post ? { data: { artifact: { id: a.id, version: a.version, title: a.title } } } : {}),
               };
             }
           }
@@ -1510,8 +1559,6 @@ export function createSandboxToolSource(
           );
           const done = await uploadedFile(deps.db, row);
           if (!done) return { content: `Failed: ${row.error ?? "the upload did not finish"}`, isError: true };
-          const filing = input.shared_drive === true || Boolean(str(input.folder).trim());
-          const post = typeof input.post === "boolean" ? input.post : !filing;
           return {
             content: `Uploaded ${path} as "${done.title}" (file, ${formatBytes(done.size)}), artifact ${done.id}, version ${done.version}. ${await fileLanded(deps.artifacts, ctx, done.id, input.shared_drive, input.folder)}${post ? "" : " Not attached to your reply."}`,
             ...(post ? { data: { artifact: { id: done.id, version: done.version, title: done.title } } } : {}),

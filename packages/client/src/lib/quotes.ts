@@ -179,10 +179,17 @@ export function dropWaitingQuote(key: string, index: number) {
 export function editWaitingQuotes(key: string, edit: (text: string) => string) {
   const list = waitingList(key);
   const next = list.flatMap((q) => {
-    const text = quotePassage(edit(q.text));
-    return text ? [{ ...q, text }] : [];
+    const edited = edit(q.text);
+    // One the edit left as it was stays the very passage quoted, so it still matches its message.
+    if (edited === q.text) return [q];
+    const text = edited
+      .replace(/\r\n?/g, "\n")
+      .replace(/^(?:[ \t]*\n)+/, "")
+      .replace(/\n{3,}/g, "\n\n")
+      .trimEnd();
+    return /[\p{L}\p{N}]/u.test(text) ? [{ ...q, text }] : [];
   });
-  if (next.length !== list.length || next.some((q, i) => q.text !== list[i]?.text)) setWaiting(key, next);
+  if (next.length !== list.length || next.some((q, i) => q !== list[i])) setWaiting(key, next);
 }
 
 /**
@@ -192,15 +199,15 @@ export function editWaitingQuotes(key: string, edit: (text: string) => string) {
 const LEADING_COMMAND = /^\/(?:thread|mission|stop|pause|resume|summary|plan)(?=\s|$)/i;
 
 /**
- * The message's words: each passage as its Markdown quote block, in order, then what was typed; a command typed
- * first ("/thread …") stays first, before the passages.
+ * The message's words: each passage as its Markdown quote block, in order, then what was typed. Words typed starting
+ * with a command ("/thread …") go first, whole, the passages after them, so the command still reads; with no passage
+ * the words go exactly as typed.
  */
 export function withQuotes(quotes: readonly DraftQuote[], text: string): string {
   const typed = text.trim();
+  if (quotes.length === 0) return typed;
   const blocks = quotes.map((q) => quoteLines(q.text));
-  const command = LEADING_COMMAND.exec(typed)?.[0] ?? "";
-  const rest = typed.slice(command.length).trim();
-  return [command, ...blocks, rest].filter(Boolean).join("\n\n");
+  return (LEADING_COMMAND.test(typed) ? [typed, ...blocks] : [...blocks, typed]).filter(Boolean).join("\n\n");
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

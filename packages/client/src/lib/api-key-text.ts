@@ -58,3 +58,28 @@ export function withoutApiKeys(text: string): string {
     .replace(/[ \t]{2,}/g, " ")
     .trim();
 }
+
+/**
+ * A quoted passage with its key-shaped tokens taken out and nothing else touched: the indent at the start of each
+ * line, the line breaks and the spaces elsewhere stay (code, a list), and one without a key comes back as it was.
+ */
+export function withoutApiKeysKeepingLayout(text: string): string {
+  if (!looksLikeApiKey(text)) return text;
+  let out = "";
+  let last = 0;
+  for (const m of text.matchAll(KEY_SHAPES)) {
+    const token = m[2];
+    if (!token || !random(token)) continue;
+    const start = (m.index ?? 0) + (m[1]?.length ?? 0);
+    let from = start;
+    let end = start + token.length;
+    // One space goes with the token: the one before it after a word, else the one after it (an indent stays).
+    if (/[ \t]/.test(text[end] ?? "")) {
+      if (/[ \t]/.test(text[start - 1] ?? "") && /\S/.test(text[start - 2] ?? "")) from = start - 1;
+      else end += 1;
+    }
+    out += text.slice(last, Math.max(from, last));
+    last = end;
+  }
+  return `${out}${text.slice(last)}`.replace(/[ \t]+$/gm, "");
+}

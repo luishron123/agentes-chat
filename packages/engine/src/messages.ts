@@ -95,6 +95,7 @@ import {
   taskAgentSql,
   taskReaderSql,
 } from "./task-access";
+import { ASK_THREAD_META, threadAsk } from "./thread-ask";
 import { WEB_USAGE_PROVIDER } from "./web-tools";
 import { syncWikiLinks, withWikiLinks } from "./wiki-links";
 import { type WorkView, workViews } from "./works";
@@ -920,7 +921,11 @@ export async function insertMessageWithRuns(
         and rm.id = ${threadId}::uuid))))`;
   // Where it reaches runs from (`joinsRun`) when it is new in the main timeline. It calls several agents: where it
   // answers in the thread under it, it joins none of their runs (ADR 0214 §5).
-  const main: Arrival = { main: { userId, several: sql`((select count(*) from answering) > 1)` } };
+  // A person's "/thread" there (`threadAsk`, a regular channel's only): it joins no run and its runs answer under it.
+  const askedThread = person && !threadId && input.meta?.[ASK_THREAD_META] === true;
+  const main: Arrival = {
+    main: { userId, several: sql`((select count(*) from answering) > 1)`, asked: askedThread },
+  };
   // Idempotent send: a person's `clientId` is claimed with the message; a resend finds it taken.
   const clientId = person ? normalizeClientId(input.clientId) : null;
   // Where the message may go: no thread, or a top-level message of this channel (`m` checks it too).
@@ -1253,7 +1258,7 @@ export async function insertMessageWithRuns(
           stretch_id, reply_in_thread)
         select gen_random_uuid(), ${input.orgId}::uuid, an.agent_id, ${input.channelId}::uuid,
           coalesce(${threadId}::uuid, ${id}::uuid), ${id}::uuid, an.trig::agent_run_trigger, ${hop} + 1, ${id}::uuid,
-          ${repliesInThreadSql(input.channelId, threadId)}
+          ${repliesInThreadSql(input.channelId, threadId, askedThread)}
         from (select agent_id, trig from answering
           union select agent_id, 'mention' from held where agent_id not in (select agent_id from answering)) an
         where exists (select 1 from m)
@@ -1518,7 +1523,11 @@ export async function postPersonMessage(
   // A resend found before the judge call (no cost again); a resend racing the first send is caught by the insert.
   const resent = clientId ? await sentWithClientId(deps.db, orgId, userId, clientId) : null;
   if (resent) return resendView(deps, orgId, resent);
-  const judged = { orgId, channelId, userId, body: input.body, threadId: input.threadId };
+  // "/thread" at the start, in a regular channel's main timeline: the agents answer it in the thread under it.
+  const ask =
+    !input.threadId && channel.kind === "channel" ? threadAsk(input.body) : { body: input.body, asked: false };
+  const body = ask.body;
+  const judged = { orgId, channelId, userId, body, threadId: input.threadId };
   const [replyTo, quotes, files, media, addressees, everyone] = await Promise.all([
     // Quotes, files and media: checked and resolved here, so the run's context reads them from the meta (no query there).
     input.replyTo ? replyRefFor(deps.db, orgId, channelId, input.replyTo, input.threadId) : null,
@@ -1553,14 +1562,15 @@ export async function postPersonMessage(
       channelId,
       threadId: input.threadId,
       author: { type: "person", userId },
-      body: input.body,
+      body,
       origin: input.origin ?? "app",
       clientId,
       meta:
-        clientId || meta || input.steer === "now"
+        clientId || meta || input.steer === "now" || ask.asked
           ? {
               ...(meta ?? {}),
               ...(clientId ? { clientId } : {}),
+              ...(ask.asked ? { [ASK_THREAD_META]: true } : {}),
               // A computer brain can't drop a turn halfway: its task stops and starts again from this message.
               ...(input.steer === "now" ? { steerNow: true } : {}),
             }

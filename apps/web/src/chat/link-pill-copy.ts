@@ -18,8 +18,8 @@ export function withPillAddresses(
   return out + text.slice(at);
 }
 
-/** What of a pill's words `range` holds. */
-function selectedWords(pill: Element, range: Range): string {
+/** What of a pill's (or any link's) words `range` holds. */
+export function selectedWords(pill: Element, range: Range): string {
   const own = document.createRange();
   own.selectNodeContents(pill);
   if (own.compareBoundaryPoints(Range.START_TO_START, range) < 0) own.setStart(range.startContainer, range.startOffset);

@@ -22,7 +22,7 @@ import {
 import { publicOrigin } from "@/lib/public-origin";
 import { useToast } from "@/lib/toast";
 import { CorrectionDialog } from "./MessageFeedback";
-import { selectionSource } from "./QuoteSelection";
+import { quotedWords, selectionSource } from "./QuoteSelection";
 import { DOWN, ReactButton, reactionOf, useEmojiLabels, useMessageReactions } from "./Reactions";
 import { SaveToWikiDialog } from "./SaveToWiki";
 
@@ -161,7 +161,7 @@ export function useMessageMenu(
               id: "quote",
               label: t("contextMenu.quote"),
               icon: "quote",
-              run: () => actions.quote?.(selected, selectionSource(message.id)),
+              run: () => actions.quote?.(quotedWords(selected), selectionSource(message.id)),
             },
           ]
         : [];

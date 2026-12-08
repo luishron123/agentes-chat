@@ -172,9 +172,36 @@ export function dropWaitingQuote(key: string, index: number) {
   );
 }
 
-/** The message's words: each passage as its Markdown quote block, in order, then what was typed. */
-export const withQuotes = (quotes: readonly DraftQuote[], text: string) =>
-  [...quotes.map((q) => quoteLines(q.text)), text.trim()].filter(Boolean).join("\n\n");
+/**
+ * Each passage waiting beside the draft `key` as `edit` leaves it (a key taken out, "Tirar do texto"); one left with
+ * no words goes. Written down as the others are.
+ */
+export function editWaitingQuotes(key: string, edit: (text: string) => string) {
+  const list = waitingList(key);
+  const next = list.flatMap((q) => {
+    const text = quotePassage(edit(q.text));
+    return text ? [{ ...q, text }] : [];
+  });
+  if (next.length !== list.length || next.some((q, i) => q.text !== list[i]?.text)) setWaiting(key, next);
+}
+
+/**
+ * A command the server or the composer reads only at the start of the words: "/thread" (the answer in a thread) and
+ * the mission ones. Typed first, it stays first, the passages after it.
+ */
+const LEADING_COMMAND = /^\/(?:thread|mission|stop|pause|resume|summary|plan)(?=\s|$)/i;
+
+/**
+ * The message's words: each passage as its Markdown quote block, in order, then what was typed; a command typed
+ * first ("/thread …") stays first, before the passages.
+ */
+export function withQuotes(quotes: readonly DraftQuote[], text: string): string {
+  const typed = text.trim();
+  const blocks = quotes.map((q) => quoteLines(q.text));
+  const command = LEADING_COMMAND.exec(typed)?.[0] ?? "";
+  const rest = typed.slice(command.length).trim();
+  return [command, ...blocks, rest].filter(Boolean).join("\n\n");
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

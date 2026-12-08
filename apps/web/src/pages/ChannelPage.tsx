@@ -103,7 +103,7 @@ import {
 import type { AgentTab } from "@agenteschat/client/lib/agent-edit";
 import { foldTalk, TALK_LINE_CHARS, talksToAgent } from "@agenteschat/client/lib/agent-talk";
 import { returnsHere } from "@agenteschat/client/lib/agent-work";
-import { type FoundKey, looksLikeApiKey } from "@agenteschat/client/lib/api-key-text";
+import { type FoundKey, looksLikeApiKey, withoutApiKeys } from "@agenteschat/client/lib/api-key-text";
 import { approvalCardItems, asOfNow, cardDeadline } from "@agenteschat/client/lib/approval-card";
 import { artifactRefs } from "@agenteschat/client/lib/artifacts";
 import { canTalk, planKeepsOut, unavailableNotice } from "@agenteschat/client/lib/audience";
@@ -171,6 +171,7 @@ import { modelStandInText } from "@agenteschat/client/lib/plan-usage";
 import {
   addWaitingQuote,
   dropWaitingQuote,
+  editWaitingQuotes,
   forgetQuotes,
   keepWaitingQuotes,
   MAX_QUOTES,
@@ -2487,6 +2488,11 @@ function ChannelView({
       return;
     }
     if (attached.length === 0 && parseMissionCommand(text)) {
+      // The passages go with the command ("/mission", into its goal), so they no longer wait.
+      if (quotes.length > 0) {
+        forgetQuotes(quoteKey);
+        quotesChanged();
+      }
       void runCommand(text);
       return;
     }
@@ -2583,7 +2589,8 @@ function ChannelView({
           onRecording: () => sendTyping(undefined, "voice"),
           onTake: ({ blob, durationMs, peaks }) => {
             const typed = draft.get().trim();
-            const found = looksLikeApiKey(typed);
+            // A key in a passage waiting counts as one typed: the passages wait with the words for the choice.
+            const found = looksLikeApiKey(withQuotes(waitingQuotes(quoteKey), typed));
             // "Citar": the passages waiting go with the recording, before what was typed (with a key, they wait).
             const quotes = found ? [] : waitingQuotes(quoteKey);
             const text = found ? "" : withQuotes(quotes, typed);
@@ -3530,6 +3537,9 @@ function ChannelView({
                                 }}
                                 onEdit={(text) => {
                                   setKeyAsk(null);
+                                  // The key may be in a passage waiting: it leaves there too, so the next send is clean.
+                                  editWaitingQuotes(quoteKey, withoutApiKeys);
+                                  quotesChanged();
                                   setDraft(text);
                                   composer.current?.focus();
                                 }}

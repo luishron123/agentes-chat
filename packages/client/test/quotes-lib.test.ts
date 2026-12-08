@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
 import { parseMarkdown } from "@agenteschat/ui/markdown";
+import { parseMissionCommand } from "../src/lib/missions";
 import {
   addWaitingQuote,
   draftQuotes,
   dropWaitingQuote,
+  editWaitingQuotes,
   forgetQuotes,
   insertQuote,
   MAX_QUOTES,
@@ -98,4 +100,32 @@ test("what the post carries: each passage with its source's id; a message still 
     { text: "b", artifactId: ID },
   ]);
   expect(postedQuotes(undefined)).toEqual([]);
+});
+
+test("a command typed first stays first, the passages after it: /thread and the mission ones still read", () => {
+  const from = { kind: "message", messageId: ID } as const;
+  const quotes = [{ text: "Rodar na sexta", source: from }];
+  const thread = withQuotes(quotes, "/thread dá na quinta?");
+  expect(thread).toBe("/thread\n\n> Rodar na sexta\n\ndá na quinta?");
+  // The server's test (packages/engine/src/thread-ask.ts): "/thread" at the very start.
+  expect(/^\/thread(?:\s+|$)/i.test(thread)).toBe(true);
+  expect(withQuotes(quotes, "/thread")).toBe("/thread\n\n> Rodar na sexta");
+  expect(parseMissionCommand(withQuotes(quotes, "/mission revisar o plano"))).toEqual({
+    command: "mission",
+    arg: "> Rodar na sexta\n\nrevisar o plano",
+  });
+  // Not a command: a path, or a word after a slash further in, keeps the passages first.
+  expect(withQuotes(quotes, "/threads/abc está fora")).toBe("> Rodar na sexta\n\n/threads/abc está fora");
+  expect(withQuotes(quotes, "olha /thread")).toBe("> Rodar na sexta\n\nolha /thread");
+});
+
+test("editWaitingQuotes changes each passage waiting, drops one left empty, and keeps the order", () => {
+  const key = "edit-test";
+  const from = { kind: "message", messageId: ID } as const;
+  addWaitingQuote(key, "a chave é XYZ e vale", from);
+  addWaitingQuote(key, "XYZ", from);
+  addWaitingQuote(key, "nada aqui", from);
+  editWaitingQuotes(key, (text) => text.replace("XYZ", "").replace(/\s{2,}/g, " "));
+  expect(waitingQuotes(key).map((q) => q.text)).toEqual(["a chave é e vale", "nada aqui"]);
+  forgetQuotes(key);
 });

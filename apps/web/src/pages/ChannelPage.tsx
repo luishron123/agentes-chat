@@ -2980,6 +2980,11 @@ function ChannelView({
           setSearchOpen(false);
           setPanel({ id: message.threadId ?? message.id, reply: true });
         },
+    replyHere: (message) => {
+      setMissionReply(null);
+      setQuote(message);
+      composer.current?.focus();
+    },
     openThread: (id, focus) => {
       if (profileKeeps()) return;
       setSearchOpen(false);
@@ -3005,8 +3010,8 @@ function ChannelView({
   };
   const inThread = Boolean(thread);
   // A thread with no composer (archived, read only here) has nothing for "Responder" to do.
-  const replies =
-    !thread || !(chrome?.composerReplacement || chrome?.locked || channel.can?.post === false || org.deletion);
+  const writes = !(chrome?.composerReplacement || chrome?.locked || channel.can?.post === false || org.deletion);
+  const replies = !thread || writes;
   const actions = useMemo<ChannelActions>(() => {
     const now = () => latestActions.current;
     return {
@@ -3022,6 +3027,8 @@ function ChannelView({
       channelAgents,
       channelName: channel.name,
       reply: replies ? (message) => now().reply(message) : undefined,
+      // A conversation's timeline: "Responder" answers an agent's message right here (a thread view has `reply`).
+      replyHere: inThread || !writes ? undefined : (message) => now().replyHere(message),
       // A thread view has no panel: its links go to the thread's page.
       openThread: inThread ? undefined : (id, focus) => now().openThread(id, focus),
       openConsultation: (id, group) => now().openConsultation(id, group),
@@ -3030,7 +3037,7 @@ function ChannelView({
       jumpTo: (messageId) => now().jumpTo(messageId),
       replyToMission: (missionId, label) => now().replyToMission(missionId, label),
     };
-  }, [channelAgents, channel.name, inThread, replies, canAttach]);
+  }, [channelAgents, channel.name, inThread, replies, writes, canAttach]);
 
   // A DM with an agent (not one of its threads): its side column.
   const agentDm = Boolean(chrome?.dmAgentId) && !thread;

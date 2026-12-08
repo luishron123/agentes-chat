@@ -2053,6 +2053,7 @@
     "label": "İşlemler",
     "react": "Tepki ver",
     "reply": "Yanıtla",
+    "replyInThread": "Alt başlıkta yanıtla",
     "copy": "Kopyala",
     "copyText": "Metni kopyala",
     "textCopied": "Metin kopyalandı.",

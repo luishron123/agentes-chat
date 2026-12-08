@@ -2130,6 +2130,7 @@
     "label": "Azioni",
     "react": "Reagisci",
     "reply": "Rispondi",
+    "replyInThread": "Rispondi nel thread",
     "copy": "Copia",
     "copyText": "Copia testo",
     "textCopied": "Testo copiato.",

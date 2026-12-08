@@ -1978,6 +1978,7 @@
     "label": "操作",
     "react": "回应",
     "reply": "回复",
+    "replyInThread": "在话题中回复",
     "copy": "复制",
     "copyText": "复制文本",
     "textCopied": "文本已复制。",

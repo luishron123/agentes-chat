@@ -2135,6 +2135,7 @@
     "label": "Menu d'actions",
     "react": "Réagir",
     "reply": "Répondre",
+    "replyInThread": "Répondre dans un fil",
     "copy": "Copier",
     "copyText": "Copier le texte",
     "textCopied": "Texte copié.",

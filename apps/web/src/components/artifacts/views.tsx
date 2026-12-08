@@ -8,7 +8,7 @@ import { LiveBlock } from "@/components/blocks/LiveBlock";
 import { PollCard } from "@/components/blocks/PollCard";
 import { SpecBlock } from "@/components/blocks/SpecBlock";
 import { FileSummary, FileView } from "./FileView";
-import { HtmlFrame } from "./HtmlFrame";
+import { PageView } from "./HtmlFrame";
 import { MermaidOrCode } from "./Mermaid";
 
 /** Read-only view of one artifact version, per kind. `source`: which artifact and version (uploaded files load from it). */
@@ -24,7 +24,6 @@ export function ArtifactContentView({
   /** A picture: a finger's sideways swipe moves to the next or previous one. */
   onSwipe?: ((dir: 1 | -1) => void) | undefined;
 }) {
-  const { t } = useTranslation();
   switch (content.kind) {
     // A live file, a document included (ADR 0200), opens on its own page, never here.
     case "document":
@@ -41,12 +40,7 @@ export function ArtifactContentView({
       // "Show diagram" (and Copy) where it shares the thread, so opening a big diagram can't freeze the tab there.
       return <MermaidOrCode text={content.mermaid} />;
     case "html":
-      return (
-        <div className="stack-4" style={{ gap: 8, height: "100%" }}>
-          <p className="small muted">{t("artifacts.htmlNote")}</p>
-          <HtmlFrame html={content.html} title={t("artifacts.htmlFrame", { title })} />
-        </div>
-      );
+      return <PageView html={content.html} title={title} />;
     case "block":
       if (!source) return null;
       return content.spec ? (

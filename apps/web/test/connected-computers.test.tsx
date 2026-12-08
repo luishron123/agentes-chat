@@ -1375,7 +1375,7 @@ describe("realtime: machines and agent computers", () => {
 });
 
 describe("file helpers", () => {
-  test("previews only raster images, PDF and video", () => {
+  test("previews only raster images, PDF, video and HTML pages", () => {
     expect(previewKind("image/png")).toBe("image");
     expect(previewKind("video/mp4")).toBe("video");
     expect(previewKind("video/quicktime")).toBe("video");
@@ -1383,7 +1383,12 @@ describe("file helpers", () => {
     expect(previewKind("image/jpeg; charset=binary")).toBe("image");
     expect(previewKind("application/pdf")).toBe("pdf");
     expect(previewKind("image/svg+xml")).toBeNull();
-    expect(previewKind("text/html")).toBeNull();
+    expect(previewKind("text/html")).toBe("page");
+    expect(previewKind("text/html; charset=utf-8")).toBe("page");
+    // A generic type: the name says it is a page.
+    expect(previewKind("application/octet-stream", "painel.html")).toBe("page");
+    expect(previewKind("text/plain", "painel.HTM")).toBe("page");
+    expect(previewKind("text/plain", "notas.txt")).toBeNull();
     expect(previewKind("application/octet-stream")).toBeNull();
   });
 

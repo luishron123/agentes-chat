@@ -917,6 +917,12 @@ test("cutUpdateLine: a Markdown link's scheme in capitals is still a link the ap
   expect(cut.linksLeft).toEqual([]);
   expect(cut.left).toBe(600 - (500 - "Abra [guia]() ".length - 1));
   expect(hrefs(cut.text)).toEqual([long]);
+  // No room left for its words: it goes bare, its scheme in lower case, the only way the app opens a bare address.
+  const bare = cutUpdateLine(`${"x".repeat(510)} [guia](${long})`, 500, 2000);
+  const opened = `https${long.slice("HTTPS".length)}`;
+  expect(bare.text).toBe(`${"x".repeat(499)} ${opened}`);
+  expect(bare.linksLeft).toEqual([]);
+  expect(hrefs(bare.text)).toEqual([opened]);
 });
 
 test("cutUpdateLine: a Markdown link's brackets count as words, never against its address", () => {

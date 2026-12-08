@@ -211,7 +211,9 @@ export function cutUpdateLine(
         continue;
       }
       if (md) full = true;
-      out += out && !/\s$/.test(out) ? ` ${p.url}` : p.url;
+      // Bare, the app makes a link only of a scheme in lower case (`INLINE`): `HTTPS://` would go as plain words.
+      const url = p.url.replace(/^https?(?=:)/i, (s) => s.toLowerCase());
+      out += out && !/\s$/.test(out) ? ` ${url}` : url;
       continue;
     }
     if (full) continue;

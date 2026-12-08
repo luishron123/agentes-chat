@@ -1,4 +1,4 @@
-import { Button, Icon } from "@agenteschat/ui";
+import { Button, CloseButton, Icon } from "@agenteschat/ui";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -26,34 +26,32 @@ export function QuoteBox({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const text = <span className="quote-box__text">{children}</span>;
+  const toggle = long && (
+    <Button variant="link" className="quote-box__toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      {open ? t("channel.quoteFold") : t("channel.quoteUnfold")}
+    </Button>
+  );
+  const folded = long && !open ? "" : undefined;
+  if (!composer)
+    return (
+      <blockquote className="quote-box" data-folded={folded}>
+        {text}
+        {toggle}
+      </blockquote>
+    );
+  // In the composer: the quote bar's row (`.composer-quote`'s look), its icon on the first line by `.ac-iconline`, and
+  // the kit's one close at the end, out of that line so the row centres it.
   return (
-    <blockquote
-      className={composer ? "quote-box quote-box--composer" : "quote-box"}
-      data-folded={long && !open ? "" : undefined}
-    >
-      {composer && (
-        <span className="quote-box__icon">
-          <Icon name="quote" size={14} />
+    <blockquote className="quote-box quote-box--composer" data-folded={folded}>
+      <span className="quote-box__line ac-iconline">
+        <Icon name="quote" size={14} />
+        <span className="quote-box__body">
+          {text}
+          {toggle}
         </span>
-      )}
-      <span className="quote-box__text">{children}</span>
-      {long && (
-        <Button variant="link" className="quote-box__toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          {open ? t("channel.quoteFold") : t("channel.quoteUnfold")}
-        </Button>
-      )}
-      {onRemove && (
-        <Button
-          variant="ghost"
-          size="sm"
-          icon="close"
-          iconOnly
-          className="quote-box__remove"
-          aria-label={t("channel.quoteRemove")}
-          title={t("channel.quoteRemove")}
-          onClick={onRemove}
-        />
-      )}
+      </span>
+      {onRemove && <CloseButton className="quote-box__remove" label={t("channel.quoteRemove")} onClick={onRemove} />}
     </blockquote>
   );
 }

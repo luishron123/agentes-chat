@@ -6879,17 +6879,16 @@ html:not([data-pointer]) .composer-reply__close:focus-visible {
 }
 .quote-box__toggle {
   display: block;
-  margin-top: 2px;
   font-size: var(--text-xs);
 }
-/* In the composer: one compact row per passage over the text, the quote bar's look, its × at the end. */
+/* In the composer: one compact row per passage over the text, the quote bar's look: its icon and words in an
+   `.ac-iconline`, the × at the end centred by the row. */
 .quote-box--composer {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  column-gap: var(--icon-gap-sm);
-  align-items: start;
+  display: flex;
+  align-items: center;
+  gap: var(--icon-gap-sm);
   margin: 0;
-  padding: 4px 8px 4px 10px;
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-item);
   background: var(--sunken);
   font-size: var(--text-xs);
@@ -6897,21 +6896,21 @@ html:not([data-pointer]) .composer-reply__close:focus-visible {
   color: var(--muted);
   white-space: pre-wrap;
 }
-.quote-box__icon {
-  display: flex;
-  margin-top: 2px;
+.quote-box__line {
+  flex: 1;
+  min-width: 0;
+  gap: var(--icon-gap-sm);
+}
+.quote-box__body {
+  flex: 1;
+  min-width: 0;
+}
+/* The kit's 32 square ×, centred on the row without making a one-line row taller. */
+.quote-box__remove {
+  margin-block: calc(-1 * var(--space-2));
 }
 .quote-box--composer:not(:last-child) {
-  margin-bottom: 4px;
-}
-.quote-box--composer > .quote-box__toggle {
-  grid-column: 2;
-  grid-row: 2;
-  justify-self: start;
-}
-.quote-box--composer > .quote-box__remove {
-  grid-column: 3;
-  grid-row: 1;
+  margin-bottom: var(--space-1);
 }
 /* A note over the composer about the draft (an agent it names that doesn't answer me): the quote bar's look, laid out
    by .ac-iconline so its icon stays on the first of the lines it may wrap to. */

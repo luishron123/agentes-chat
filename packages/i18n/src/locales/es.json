@@ -3201,6 +3201,7 @@
     "quoteUnfold": "Ver todo",
     "quoteFold": "Ver menos",
     "quoteRemove": "Quitar cita",
+    "quoteSpoken": "Cita: {{text}}",
     "selectText": "Seleccionar texto",
     "cancelReply": "Cancelar respuesta",
     "jumpMissing": "Ese mensaje no está disponible. Puede que se haya borrado o que no puedas verlo.",

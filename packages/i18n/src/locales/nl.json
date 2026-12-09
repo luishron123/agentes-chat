@@ -3086,6 +3086,7 @@
     "quoteUnfold": "Alles tonen",
     "quoteFold": "Minder tonen",
     "quoteRemove": "Citaat verwijderen",
+    "quoteSpoken": "Citaat: {{text}}",
     "selectText": "Tekst selecteren",
     "cancelReply": "Antwoord annuleren",
     "jumpMissing": "Dit bericht is niet beschikbaar. Het is misschien verwijderd, of je kunt het niet zien.",

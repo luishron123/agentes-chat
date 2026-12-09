@@ -2963,6 +2963,7 @@
     "quoteUnfold": "모두 보기",
     "quoteFold": "접기",
     "quoteRemove": "인용 삭제",
+    "quoteSpoken": "인용: {{text}}",
     "selectText": "텍스트 선택",
     "cancelReply": "답장 취소",
     "jumpMissing": "이 메시지를 볼 수 없어요. 삭제되었거나 볼 수 있는 권한이 없어요.",

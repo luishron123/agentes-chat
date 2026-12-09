@@ -7639,6 +7639,9 @@
   "channel.quoteRemove": {
     "value": "Remove quote"
   },
+  "channel.quoteSpoken": {
+    "value": "Quote: {{text}}"
+  },
   "channel.selectText": {
     "value": "Select text"
   },

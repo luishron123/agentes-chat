@@ -8296,8 +8296,8 @@ html:not([data-pointer]) .ac-react:focus-visible {
   /* Its width is the mark's, measured (`ComposerQuoteLayer`), never a share of the sheet's. */
   max-width: none;
   height: 20px;
-  gap: 4px;
-  padding: 0 2px 0 6px;
+  gap: var(--space-1);
+  padding: 0 0 0 var(--space-2);
   border-radius: 6px;
   font-weight: 500;
   pointer-events: auto;
@@ -8326,11 +8326,11 @@ html:not([data-pointer]) .ac-react:focus-visible {
 /* All of a chip's passage, from a tap (a touch has no hover): over the box, scrolled when long. */
 .ac-composer__quote-full {
   position: absolute;
-  inset: auto 0 calc(100% + 4px);
-  z-index: 2;
+  inset: auto 0 calc(100% + var(--space-1));
+  z-index: var(--z-lifted);
   max-height: 40vh;
   overflow: auto;
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-3);
   border-radius: 8px;
   background: var(--raised);
   box-shadow: var(--overlay);

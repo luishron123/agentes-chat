@@ -2963,6 +2963,7 @@
     "quoteUnfold": "显示全部",
     "quoteFold": "收起",
     "quoteRemove": "移除引用",
+    "quoteSpoken": "引用：{{text}}",
     "selectText": "选择文本",
     "cancelReply": "取消回复",
     "jumpMissing": "这条消息不可用。它可能已被删除,或者你无权查看。",

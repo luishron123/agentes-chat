@@ -3323,6 +3323,7 @@
     "quoteUnfold": "Pokaż wszystko",
     "quoteFold": "Pokaż mniej",
     "quoteRemove": "Usuń cytat",
+    "quoteSpoken": "Cytat: {{text}}",
     "selectText": "Zaznacz tekst",
     "cancelReply": "Anuluj odpowiedź",
     "jumpMissing": "Ta wiadomość jest niedostępna. Mogła zostać usunięta albo nie masz do niej dostępu.",

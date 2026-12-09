@@ -19,6 +19,7 @@ import {
 } from "./accounts";
 import { AGY_CHAT_AGENT, prepareAgyHome } from "./agy-home";
 import { LIMIT_TEXT } from "./brain";
+import type { AgyAcpServers } from "./brain-antigravity-acp";
 import { type CodexBrainEvent, CodexThreads, chatFolder, codexProfileOf, codexThreadKey } from "./brain-codex";
 import { cursorPrompt, promptBytesOn, promptMaxOn } from "./brain-cursor";
 import { ConsoleDecoder } from "./console-text";
@@ -112,7 +113,7 @@ export function isOurAgyToolCall(name: unknown, info?: Record<string, unknown> |
  * `--effort`: low, medium or high (`xhigh` and `max` as high: not every model has the extra level); a slug that names
  * its level (`…-high`, `…-xhigh`) takes none.
  */
-const agyEffort = (effort?: BrainEffort, model?: string) =>
+export const agyEffort = (effort?: BrainEffort, model?: string) =>
   model && ANTIGRAVITY_LEVEL.test(model) ? undefined : effort === "xhigh" || effort === "max" ? "high" : effort;
 
 /** The `agy` arguments for one turn. */
@@ -579,6 +580,11 @@ export interface AntigravityBrainContext {
   accounts?: AccountFolders;
   /** In a worker, a sign-in root keeps for all agents (protocol 58): the copy this turn gets (`AccountManager.grant`). */
   grant?: AccountGrant;
+  /**
+   * Kept `agy acp` processes (ADR 0143, "Persistent ACP mode"): a turn its flag file takes runs there, any other on
+   * `-p` as before. Single-user runners only (the daemon's); a worker has none.
+   */
+  acp?: AgyAcpServers;
   spawn?: Spawn;
   platform?: NodeJS.Platform;
 }
@@ -589,7 +595,12 @@ const chatStores = new Map<string, CodexThreads>();
 export async function handleAntigravityBrainTurn(
   ctx: AntigravityBrainContext,
   req: AntigravityBrainTurnRequest,
-  scope: { signal: AbortSignal; emit: (event: CodexBrainEvent) => void },
+  scope: {
+    signal: AbortSignal;
+    emit: (event: CodexBrainEvent) => void;
+    /** The turn ran on a kept `agy acp` (`warm`: one already open), for its timings. */
+    warm?: (warm: boolean) => void;
+  },
 ): Promise<void> {
   if (!ctx.exec) throw new RunnerError("not_allowed", "The Antigravity CLI is turned off on this computer");
   if (!req.agent) throw new RunnerError("bad_request", "A brain turn belongs to an agent");
@@ -652,32 +663,48 @@ export async function handleAntigravityBrainTurn(
     const file = antigravityChatsFile(ctx.runnerHome);
     const chats = ctx.chats ?? chatStores.get(file) ?? new CodexThreads(file);
     chatStores.set(file, chats);
-    await runAntigravityTurn(
+    const input: AntigravityTurnInput = {
+      runId: req.runId,
+      sessionId: req.session.id,
+      cwd,
+      ...(typeof req.model === "string" && req.model ? { model: req.model } : {}),
+      ...(req.effort ? { effort: req.effort } : {}),
+      system: typeof req.system === "string" ? req.system : "",
+      prompt: typeof req.prompt === "string" ? req.prompt : "",
+      mcp: { token: req.mcp.token },
+      account: { id: accountId, home: signIn.home },
+      profile: codexProfileOf(req),
+      ...(chat ? { chat } : {}),
+    };
+    const options: AntigravityTurnOptions = {
+      chats,
+      emit: scope.emit,
+      signal: scope.signal,
+      runnerHome: ctx.runnerHome,
+      ...(ctx.mcp ? { mcpCommand: ctx.mcp.command, socketPath: ctx.mcp.socketPath } : {}),
+      env: { ...secrets?.env, ...turnZoneEnv(req.timeZone) },
+      ...(secrets ? { redact: secrets.redact, redactHold: secrets.hold } : {}),
+      ...(ctx.bin ? { bin: ctx.bin } : {}),
+      ...(ctx.spawn ? { spawn: ctx.spawn } : {}),
+      ...(ctx.platform ? { platform: ctx.platform } : {}),
+    };
+    if (!ctx.acp) {
+      await runAntigravityTurn(input, options);
+      return;
+    }
+    // The pool reads its flag: off, or a turn it can't take, runs exactly the `-p` turn above.
+    await ctx.acp.turn(
+      input,
+      options,
       {
-        runId: req.runId,
-        sessionId: req.session.id,
-        cwd,
-        ...(typeof req.model === "string" && req.model ? { model: req.model } : {}),
-        ...(req.effort ? { effort: req.effort } : {}),
-        system: typeof req.system === "string" ? req.system : "",
-        prompt: typeof req.prompt === "string" ? req.prompt : "",
-        mcp: { token: req.mcp.token },
-        account: { id: accountId, home: signIn.home },
-        profile: codexProfileOf(req),
-        ...(chat ? { chat } : {}),
-      },
-      {
-        chats,
-        emit: scope.emit,
-        signal: scope.signal,
+        agentId: String(req.agent.id),
+        folder,
         runnerHome: ctx.runnerHome,
-        ...(ctx.mcp ? { mcpCommand: ctx.mcp.command, socketPath: ctx.mcp.socketPath } : {}),
-        env: { ...secrets?.env, ...turnZoneEnv(req.timeZone) },
-        ...(secrets ? { redact: secrets.redact, redactHold: secrets.hold } : {}),
-        ...(ctx.bin ? { bin: ctx.bin } : {}),
-        ...(ctx.spawn ? { spawn: ctx.spawn } : {}),
-        ...(ctx.platform ? { platform: ctx.platform } : {}),
+        ...(req.keepAlive === false ? { keepAlive: false } : {}),
+        ...(signIn.release ? { perTurnSignIn: true } : {}),
+        ...(scope.warm ? { warm: scope.warm } : {}),
       },
+      () => runAntigravityTurn(input, options),
     );
   } finally {
     signIn.release?.();

@@ -1207,8 +1207,9 @@ export function Composer({
         let next = e.target.value;
         let start = e.target.selectionStart ?? next.length;
         let end = e.target.selectionEnd ?? start;
-        // An edit that broke a quoted passage's mark (an input method, a phone's keyboard, a drag): made whole again.
-        const fixed = inline.length > 0 ? protectInlineQuoteEdit(value, next, inline) : null;
+        // An edit that broke a quoted passage's mark (an input method, a phone's keyboard, a drag): made whole again;
+        // pieces of a mark pasted in without its passage go.
+        const fixed = protectInlineQuoteEdit(value, next, inline);
         if (fixed) {
           next = fixed.value;
           start = fixed.caret;

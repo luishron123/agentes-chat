@@ -117,6 +117,65 @@ describe("the message sent", () => {
   });
 });
 
+describe("text someone typed or pasted stays as it is", () => {
+  const ZW = "\u200B";
+  const WJ = "\u2060";
+  const EM = "\u2003";
+
+  test("a zero width space or a word joiner alone isn't a piece of a mark", () => {
+    for (const text of [`日本${ZW}語 teste`, `A${WJ}B`, `A${WJ}${EM}B`, `ภาษา${ZW}ไทย e A${WJ}B`, `❤️${EM}ok`]) {
+      expect(dropLostQuotes(text, {})).toBe(text);
+      expect(dropLostQuotes(text, undefined)).toBe(text);
+      expect(expandInlineQuotes(text, {})).toBe(text);
+      expect(withoutQuotes(text)).toBe(text);
+    }
+  });
+
+  test("with a passage, the words around it keep their zero width spaces", () => {
+    const { quotes, a } = setup();
+    const value = `日本${ZW}語 ${a} fim${ZW}`;
+    expect(dropLostQuotes(value, quotes)).toBe(value);
+    expect(expandInlineQuotes(value, quotes)).toBe(`日本${ZW}語\n\n${quotes[a]?.markdown}\n\nfim${ZW}`);
+  });
+
+  test("an unknown or broken mark goes, a zero width space elsewhere stays", () => {
+    const { quotes, a } = setup();
+    const lost = inlineQuoteToken("", quotes) as string;
+    expect(dropLostQuotes(`日本${ZW}語 ${lost} x`, quotes)).toBe(`日本${ZW}語  x`);
+    expect(dropLostQuotes(`日本${ZW}語 ${a.slice(0, 8)} x`, quotes)).toBe(`日本${ZW}語  x`);
+    expect(dropLostQuotes(`日本${ZW}語 ${a.slice(5)} x`, quotes)).toBe(`日本${ZW}語  x`);
+    // An emoji's own variation selector right before a broken mark stays with the emoji.
+    expect(dropLostQuotes(`❤️${a.slice(0, 8)}`, quotes)).toBe("❤️");
+  });
+
+  test("pieces of a mark pasted without its passage don't reach the message", () => {
+    const { a } = setup();
+    const piece = a.slice(0, 7);
+    expect(expandInlineQuotes(`oi ${piece}tchau`, {})).toBe("oi tchau");
+    expect(protectInlineQuoteEdit("oi ", `oi ${piece}`, [])).toEqual({ value: "oi ", caret: 3 });
+    expect(protectInlineQuoteEdit("oi ", `oi ${ZW}x`, [])).toBeNull();
+  });
+
+  test("pasting a zero width space beside a chip keeps the chip and the pasted character", () => {
+    const { quotes, a } = setup();
+    const value = `ab${a}cd`;
+    const ranges = inlineQuoteRanges(value, quotes);
+    const at = 2 + a.length;
+    expect(protectInlineQuoteEdit(value, `${value.slice(0, at)}日${ZW}本${value.slice(at)}`, ranges)).toBeNull();
+    // Right before a chip it can't be told from the chip's own first character: it is kept, after the chip.
+    const before = protectInlineQuoteEdit(value, `ab${ZW}${a}cd`, ranges);
+    expect(before?.value ?? `ab${ZW}${a}cd`).toBe(`ab${a}${ZW}cd`);
+  });
+
+  test("a line's indentation around a chip is sent as typed", () => {
+    const { quotes, a } = setup();
+    const A = quotes[a]?.markdown ?? "";
+    expect(expandInlineQuotes(`Antes  ${a}\n    depois`, quotes)).toBe(`Antes\n\n${A}\n\n    depois`);
+    expect(expandInlineQuotes(`${a}\n\n  - item\n    - sub`, quotes)).toBe(`${A}\n\n  - item\n    - sub`);
+    expect(expandInlineQuotes(`${a}  comentário  `, quotes)).toBe(`${A}\n\ncomentário`);
+  });
+});
+
 describe("keeping a mark whole", () => {
   test("a caret inside goes to the nearer edge; a selection takes all of it", () => {
     const { quotes, a } = setup();

@@ -34,9 +34,21 @@ const DEFAULT_ROOM = 10;
 
 /** Any mark, known or not. */
 const MARK = /\u200B\u2003[\uFE00-\uFE0F]{3}(?:\u2060\u2003){1,24}\u200B/g;
-/** What is left of a broken mark: word joiners, an em space carrying ids, ids run together. */
-const SHARDS = /\u2060\u2003?|\u2003[\uFE00-\uFE0F]+|[\uFE00-\uFE0F]{2,}|\u200B/g;
-const hasShards = (text: string) => /\u2060|\u2003[\uFE00-\uFE0F]|[\uFE00-\uFE0F]{2,}/.test(text);
+/** A run of the characters marks are made of. */
+const PIECE = /(?:\u200B|\u2060|\u2003|[\uFE00-\uFE0F])+/g;
+/**
+ * What only a mark has: an em space carrying an id, ids run together, the pad's word joiners and em spaces. A zero
+ * width space or a word joiner alone is text someone pasted (Japanese, Thai) and stays.
+ */
+const SIGN = /\u2003[\uFE00-\uFE0F]|[\uFE00-\uFE0F]{2}|(?:\u2060\u2003){2}/;
+const hasShards = (text: string) => SIGN.test(text);
+/** `text` without the pieces of broken marks: each run that has a mark's signature, with what is stuck to it. */
+const dropShards = (text: string) =>
+  text.replace(PIECE, (run) => {
+    if (!SIGN.test(run)) return run;
+    // One variation selector first belongs to the character before it (an emoji), not to the mark.
+    return /^[\uFE00-\uFE0F](?![\uFE00-\uFE0F])/.test(run) ? run.charAt(0) : "";
+  });
 
 export interface QuoteRange {
   token: string;
@@ -100,15 +112,16 @@ export function inlineQuoteRoom(field: HTMLTextAreaElement | null | undefined, p
 
 /** `value` keeping the marks `keep` says, without the others nor pieces of broken marks. */
 function sweep(value: string, keep: (token: string) => boolean): string {
-  if (!value.includes(EDGE) && !hasShards(value)) return value;
+  // Every mark has the signature too.
+  if (!hasShards(value)) return value;
   let out = "";
   let at = 0;
   for (const m of value.matchAll(MARK)) {
-    out += value.slice(at, m.index).replace(SHARDS, "");
+    out += dropShards(value.slice(at, m.index));
     if (keep(m[0])) out += m[0];
     at = m.index + m[0].length;
   }
-  return out + value.slice(at).replace(SHARDS, "");
+  return out + dropShards(value.slice(at));
 }
 
 /** `value` without marks of unknown passages nor pieces of broken marks (a reload, a paste, an odd edit). */
@@ -127,20 +140,21 @@ const BLOCK_START = /^(?:[-+*]\s|#{1,6}\s|>|\d{1,9}[.)]\s)/;
 /**
  * The message as sent: the words and the passages in the order they are in the box, each passage a Markdown quote
  * block with a blank line around it (a quote takes whole lines). Words written on a chip's line, right after it, that
- * would start a list or a heading on a line of their own keep reading as written. Without known passages, `value`
- * as it is (only stray marks out).
+ * would start a list or a heading on a line of their own keep reading as written; a line's indentation stays. Without
+ * known passages, `value` as it is (only stray marks and their pieces out).
  */
 export function expandInlineQuotes(value: string, quotes: ComposerQuotes | undefined): string {
   const ranges = inlineQuoteRanges(value, quotes);
-  if (ranges.length === 0) return withoutQuotes(value);
+  if (ranges.length === 0) return sweep(value, () => false);
   const parts: string[] = [];
   let at = 0;
   let afterQuote = false;
   const words = (raw: string) => {
     const clean = sweep(raw, () => false);
-    const text = clean.trim();
-    if (!text) return;
-    const sameLine = afterQuote && !clean.slice(0, clean.length - clean.trimStart().length).includes("\n");
+    if (!clean.trim()) return;
+    // Only the blanks that separate the words from a quote go: a line's own indentation stays as typed.
+    const sameLine = afterQuote && !/^[^\S\n]*\n/.test(clean);
+    const text = !afterQuote || sameLine ? clean.trim() : clean.replace(/^(?:[^\S\n]*\n)+/, "").trimEnd();
     parts.push(sameLine && BLOCK_START.test(text) ? `\\${text}` : text);
   };
   for (const r of ranges) {

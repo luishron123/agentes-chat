@@ -29,7 +29,7 @@ import { Markdown } from "@/lib/markdown";
 import { useToast } from "@/lib/toast";
 import { useArtifactDownload, useDeleteArtifact } from "./ArtifactActions";
 import { FileAudio } from "./FileAudio";
-import { FileVideo, MAX_THUMB_BYTES, usePageText, usePreviewUrl } from "./FileView";
+import { FileVideo, MAX_THUMB_BYTES, opensAsPage, usePageText, usePreviewUrl } from "./FileView";
 import { HtmlFrame } from "./HtmlFrame";
 import { MermaidDiagram } from "./Mermaid";
 import { PdfCover } from "./PdfCover";
@@ -98,7 +98,8 @@ export function ArtifactCard({ artifact: ref, alone = false }: { artifact: Artif
   // its "…".
   const shown = full ? (a.shownVersion < a.version ? a.shownVersion : undefined) : a.shownVersion;
   const openWindow = () => viewer.open(a.id, shown);
-  const pageBeside = a.kind === "html" ? beside : null;
+  // So does an HTML file drawn as a page (fork): there it gets "Citar" and "Selecionar bloco" for that conversation.
+  const pageBeside = a.kind === "html" || opensAsPage(a.content) ? beside : null;
   const open = () => {
     if (live) openLive(a.id);
     else if (pageBeside) pageBeside(a.id, shown);

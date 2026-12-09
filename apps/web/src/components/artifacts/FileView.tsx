@@ -1,4 +1,4 @@
-import type { ArtifactFileContent } from "@agenteschat/client";
+import type { ArtifactDetail, ArtifactFileContent } from "@agenteschat/client";
 import { useArtifactBlob } from "@agenteschat/client";
 import {
   extensionOf,
@@ -87,6 +87,15 @@ export function usePreviewUrl(artifactId: string, version: number, contentType: 
   }, [blob.data, contentType]);
   return { url, failed: blob.isError };
 }
+
+/**
+ * An HTML file the viewer draws as a page (within the preview limit): opened from a conversation, it opens beside it
+ * as an agent's page does, with "Citar" and "Selecionar bloco" (fork).
+ */
+export const opensAsPage = (content: ArtifactDetail["content"]) =>
+  content.kind === "file" &&
+  previewKind(content.contentType, content.name) === "page" &&
+  content.size <= MAX_PREVIEW_BYTES;
 
 /**
  * An HTML file's text, to draw it as a page: what the server kept (a small file), else the download, read once per

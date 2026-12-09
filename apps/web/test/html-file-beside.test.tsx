@@ -5,9 +5,8 @@ setupDom();
 
 import { closeAllLiveRooms } from "@agenteschat/client";
 import { draftKeyOf } from "@agenteschat/client/lib/composer-drafts";
-import { forgetQuotes, waitingQuotes } from "@agenteschat/client/lib/quotes";
+import { draftQuotes, forgetQuotes } from "@agenteschat/client/lib/quotes";
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
-import { drafted as draftOf } from "./composer-quotes";
 import { ADA_ID, createFakeApi, ENG_ID, NOW, ORG_ID, seedState } from "./fake-api";
 import { onScreen, renderApp, screen, settle } from "./render";
 
@@ -40,8 +39,8 @@ const side = () => document.querySelector("aside.lf-side") as HTMLElement | null
 const bar = () => document.querySelector<HTMLElement>(".quote-pick");
 const composerBox = () => document.querySelector(".channel__composer textarea") as HTMLTextAreaElement;
 const drafted = () => ({
-  text: draftOf(composerBox()),
-  sources: waitingQuotes(draftKeyOf(ENG_ID)).map((q) => q.source),
+  text: composerBox().value,
+  sources: draftQuotes(draftKeyOf(ENG_ID), composerBox().value).map((q) => q.source),
 });
 const PICKED = { left: 10, top: 40, right: 140, bottom: 58 };
 
@@ -147,7 +146,7 @@ describe("an HTML file attached in a conversation", () => {
     await settle(2);
     expect(bar()).toBeNull();
     expect(sent).toContainEqual({ agentesHtml: "clear" });
-    expect(drafted()).toEqual({ text: "> Meta batida", sources: [{ kind: "file", artifactId: file.id }] });
+    expect(drafted()).toEqual({ text: "> Meta batida\n", sources: [{ kind: "file", artifactId: file.id }] });
     expect(side()).toBeTruthy();
   });
 
@@ -165,7 +164,7 @@ describe("an HTML file attached in a conversation", () => {
     expect(sent.at(-1)).toEqual({ agentesHtml: "pick", on: true });
     await says({ agentesHtml: "block", text: "Painel de vendas", rect: PICKED });
     await settle(2);
-    expect(drafted()).toEqual({ text: "> Painel de vendas", sources: [{ kind: "file", artifactId: file.id }] });
+    expect(drafted()).toEqual({ text: "> Painel de vendas\n", sources: [{ kind: "file", artifactId: file.id }] });
     await says({ agentesHtml: "escape" });
     await settle(2);
     expect(pick.getAttribute("aria-pressed")).toBe("false");
@@ -229,7 +228,7 @@ describe("an HTML file attached in a side thread", () => {
     expect(app.router.state.location.search).toMatchObject({ thread: "m-1" });
     expect(app.router.state.location.search).not.toHaveProperty("file");
     expect(threadPane()).toBeTruthy();
-    expect(draftOf(threadBox())).toBe("meu comentário");
+    expect(threadBox().value).toBe("meu comentário");
   });
 
   test("an agent's page in the thread still docks beside the channel, as before", async () => {

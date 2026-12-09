@@ -1220,7 +1220,11 @@ export function Composer({
         let end = e.target.selectionEnd ?? start;
         // An edit that broke a quoted passage's mark (an input method, a phone's keyboard, a drag): fixed by where the
         // mark was; a loose mark core pasted in goes. Anything else typed or pasted stays as it is.
-        const fixed = protectInlineQuoteEdit(value, next, inline, { before: editFrom.current, after: end });
+        const fixed = protectInlineQuoteEdit(value, next, inline, {
+          before: editFrom.current,
+          after: end,
+          data: (e.nativeEvent as InputEvent).data,
+        });
         editFrom.current = null;
         if (fixed) {
           next = fixed.value;

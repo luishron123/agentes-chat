@@ -194,6 +194,29 @@ describe("Citar: the passage goes in the box where the caret is, among the words
     expect(posts(state).at(-1)?.body).toBe("A\u200BB");
   });
 
+  test("a Z put over the chip's start, told only by the input's data (no beforeinput), stays; the chip goes", async () => {
+    const state = withPlan();
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
+    await settle(8);
+    await type("AB", 1);
+    await quote(FIRST);
+    const [mark = ""] = marksIn(composer().value);
+    const box = composer();
+    expect(box.value).toBe(`A${mark}B`);
+    // Chrome's execCommand("insertText") over [1, 7): only an input, with what it put as its data.
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+      set?.call(box, `A\u200B${mark.slice(6)}B`);
+      box.setSelectionRange(2, 2);
+      box.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: "\u200B" }));
+    });
+    await settle(2);
+    expect(composer().value).toBe("A\u200BB");
+    expect(chips().length).toBe(0);
+    await send();
+    expect(posts(state).at(-1)?.body).toBe("A\u200BB");
+  });
+
   test("copying words with a chip gives the passage as a quote, nothing invisible", async () => {
     await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(withPlan()) });
     await settle(8);

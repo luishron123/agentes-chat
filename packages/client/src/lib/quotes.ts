@@ -15,6 +15,8 @@ export type QuoteSource = { kind: "message"; messageId: string } | { kind: "file
 export interface DraftQuote {
   text: string;
   source: QuoteSource;
+  /** The web composer: the invisible mark of its chip in the draft's text. */
+  mark?: string;
 }
 
 /** The passage as quoted: trimmed, one blank line at most between its lines, cut at `QUOTE_CHARS`. */
@@ -81,17 +83,19 @@ export const draftQuotes = (key: string, body: string) => quotesIn(body, remembe
 export const forgetQuotes = (key: string) => {
   remembered.delete(key);
   read.add(key);
-  setWaiting(key, []);
+  setChips(key, []);
 };
 
 /**
- * The web composer's way: each passage waits beside the draft `key` (a compact box above the text, the text box left
- * alone), in the order taken, and goes with the message as its quote block before the words (`withQuotes`).
+ * The web composer's way: each passage is a chip in the draft's own text, where the caret was, as an invisible mark
+ * (`inlineQuoteToken`, `@agenteschat/ui`). Here, per draft key, each mark's passage and where it came from, written
+ * down with the draft (a reload finds each chip's passage again); the message goes with the passages in their places
+ * (`expandInlineQuotes`) and these as `meta.quotes`, in the order their marks are in the text (`chipQuotesIn`).
  */
-const waiting = new Map<string, DraftQuote[]>();
+const chips = new Map<string, DraftQuote[]>();
 
 /**
- * Where the passages waiting beside a draft are written down with its text, so reloading keeps them as it keeps the
+ * Where the passages of a draft's chips are written down with its text, so reloading keeps them as it keeps the
  * words: each app gives its own (the web, its browser's storage). Without one they last while the app runs.
  */
 export interface WaitingQuotesKeeper {
@@ -105,27 +109,27 @@ const read = new Set<string>();
 /** The keeper of `owner`'s drafts (a person's); another owner starts from nothing in memory. */
 export function keepWaitingQuotes(owner: string, keep: WaitingQuotesKeeper) {
   if (keeper?.owner !== owner) {
-    waiting.clear();
+    chips.clear();
     read.clear();
   }
   keeper = { owner, keep };
 }
 
 /**
- * Forgets every passage held in memory, waiting or remembered, and the keeper: signing out (whoever signs in next in
+ * Forgets every passage held in memory, of chips or remembered, and the keeper: signing out (whoever signs in next in
  * this tab, the same person too, starts from what is written down) and a reload in tests. What a keeper wrote stays.
  */
 export function resetWaitingQuotes() {
   remembered.clear();
-  waiting.clear();
+  chips.clear();
   read.clear();
   keeper = null;
 }
 
-function waitingList(key: string): DraftQuote[] {
+function chipList(key: string): DraftQuote[] {
   if (keeper && !read.has(key)) {
     read.add(key);
-    if (!waiting.has(key)) {
+    if (!chips.has(key)) {
       let saved: readonly DraftQuote[] | undefined;
       try {
         saved = keeper.keep.read(key);
@@ -133,51 +137,87 @@ function waitingList(key: string): DraftQuote[] {
         saved = undefined;
       }
       const list = (Array.isArray(saved) ? saved : []).slice(0, MAX_QUOTES);
-      if (list.length) waiting.set(key, [...list]);
+      if (list.length) chips.set(key, [...list]);
     }
   }
-  return waiting.get(key) ?? [];
+  return chips.get(key) ?? [];
 }
 
-function setWaiting(key: string, list: DraftQuote[]) {
-  if (list.length) waiting.set(key, list);
-  else waiting.delete(key);
+function setChips(key: string, list: DraftQuote[]) {
+  if (list.length) chips.set(key, list);
+  else chips.delete(key);
   try {
     keeper?.keep.write(key, list);
   } catch {
-    // Storage unavailable: they still wait while the app runs.
+    // Storage unavailable: they still last while the app runs.
   }
 }
 
-/** The passages waiting beside the draft `key`, in order. */
-export const waitingQuotes = (key: string): readonly DraftQuote[] => waitingList(key);
+/**
+ * The passages of the draft `key`'s chips, by mark. One whose chip was taken out stays listed (Ctrl/Cmd+Z brings the
+ * chip back) until the draft goes or room is needed. Passages saved before chips (waiting above the text, no mark)
+ * come without one: `adoptLooseQuotes` gives them theirs.
+ */
+export const chipQuotes = (key: string): readonly DraftQuote[] => chipList(key);
 
 /**
- * One more passage beside the draft `key`; false when it has no words, waits there already, or the draft holds
- * `MAX_QUOTES`.
+ * One more chip's passage in the draft `key`, its mark `mark`; false when it has no words or `text` (the draft as it
+ * is) holds `MAX_QUOTES` chips. Passages of chips no longer in `text` make room.
  */
-export function addWaitingQuote(key: string, raw: string, source: QuoteSource): boolean {
-  const text = quotePassage(raw);
-  const list = waitingList(key);
-  if (!text || list.length >= MAX_QUOTES || list.some((q) => q.text === text)) return false;
-  setWaiting(key, [...list, { text, source }]);
+export function addChipQuote(key: string, text: string, raw: string, source: QuoteSource, mark: string): boolean {
+  const passage = quotePassage(raw);
+  if (!passage) return false;
+  const list = chipList(key);
+  const live = list.filter((q) => q.mark && text.includes(q.mark));
+  if (live.length >= MAX_QUOTES) return false;
+  const kept = list.length >= MAX_QUOTES ? live : list;
+  setChips(key, [...kept.filter((q) => q.mark !== mark), { text: passage, source, mark }]);
   return true;
 }
 
-/** The passage at `index` taken out of the draft `key`. */
-export function dropWaitingQuote(key: string, index: number) {
-  setWaiting(
-    key,
-    waitingList(key).filter((_, i) => i !== index),
-  );
+/**
+ * Passages saved without a mark (from the box that held them above the text) as chips at the start of `text`, in
+ * their order: the text with their marks first. `markFor` makes a new mark, given the text with the ones made so far.
+ */
+export function adoptLooseQuotes(
+  key: string,
+  text: string,
+  markFor: (text: string, passage: string) => string | undefined,
+): string {
+  const list = chipList(key);
+  if (!list.some((q) => !q.mark)) return text;
+  let marks = "";
+  const next = list.flatMap((q) => {
+    if (q.mark) return [q];
+    const mark = markFor(marks + text, q.text);
+    if (!mark) return [];
+    marks += mark;
+    return [{ ...q, mark }];
+  });
+  setChips(key, next);
+  if (!marks) return text;
+  return text.trim() ? `${marks}\n${text}` : marks;
+}
+
+/** The passages of the chips in `text`, in the order their marks are there, at most `MAX_QUOTES`. */
+export function chipQuotesIn(key: string, text: string): DraftQuote[] {
+  return chipList(key)
+    .flatMap((q) => {
+      const at = q.mark ? text.indexOf(q.mark) : -1;
+      return at >= 0 ? [{ at, q }] : [];
+    })
+    .sort((a, b) => a.at - b.at)
+    .slice(0, MAX_QUOTES)
+    .map(({ q }) => q);
 }
 
 /**
- * Each passage waiting beside the draft `key` as `edit` leaves it (a key taken out, "Tirar do texto"); one left with
- * nothing but blanks goes. Written down as the others are.
+ * Each chip's passage in the draft `key` as `edit` leaves it (a key taken out, "Tirar do texto"); one left with
+ * nothing but blanks goes (its mark, with no passage, then leaves the text: `dropLostQuotes`). Written down as the
+ * others are.
  */
-export function editWaitingQuotes(key: string, edit: (text: string) => string) {
-  const list = waitingList(key);
+export function editChipQuotes(key: string, edit: (text: string) => string) {
+  const list = chipList(key);
   const next = list.flatMap((q) => {
     const edited = edit(q.text);
     // One the edit left as it was stays the very passage quoted, so it still matches its message.
@@ -190,25 +230,29 @@ export function editWaitingQuotes(key: string, edit: (text: string) => string) {
     // Only blank left goes; symbols or code ("{ }", "};", "---") stay as they were in the passage.
     return text.trim() ? [{ ...q, text }] : [];
   });
-  if (next.length !== list.length || next.some((q, i) => q !== list[i])) setWaiting(key, next);
+  if (next.length !== list.length || next.some((q, i) => q !== list[i])) setChips(key, next);
 }
 
 /**
  * A command the server or the composer reads only at the start of the words: "/thread" (the answer in a thread) and
- * the mission ones. Typed first, it stays first, the passages after it.
+ * the mission ones.
  */
 const LEADING_COMMAND = /^\/(?:thread|mission|stop|pause|resume|summary|plan)(?=\s|$)/i;
 
 /**
- * The message's words: each passage as its Markdown quote block, in order, then what was typed. Words typed starting
- * with a command ("/thread …") go first, whole, the passages after them, so the command still reads; with no passage
- * the words go exactly as typed.
+ * The message as sent from the draft `typed` (`expand` turns it into the words and passages in their order): when
+ * the words typed (`words`, the marks out) start with a command ("/thread …") and a passage comes before it, the
+ * command goes first on a line of its own, so it still reads, the rest after it in its order.
  */
-export function withQuotes(quotes: readonly DraftQuote[], text: string): string {
-  const typed = text.trim();
-  if (quotes.length === 0) return typed;
-  const blocks = quotes.map((q) => quoteLines(q.text));
-  return (LEADING_COMMAND.test(typed) ? [typed, ...blocks] : [...blocks, typed]).filter(Boolean).join("\n\n");
+export function commandFirst(typed: string, words: string, expand: (text: string) => string): string {
+  const body = expand(typed);
+  const command = LEADING_COMMAND.exec(words.trim())?.[0];
+  if (!command || LEADING_COMMAND.test(body)) return body;
+  // Only marks and blanks come before it in the draft (the words start with it), and a mark holds no "/".
+  const at = typed.indexOf(command);
+  if (at < 0) return body;
+  const rest = expand(`${typed.slice(0, at)}${typed.slice(at + command.length)}`).trim();
+  return rest ? `${command}\n\n${rest}` : command;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

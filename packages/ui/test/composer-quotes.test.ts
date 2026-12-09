@@ -1,0 +1,159 @@
+import { describe, expect, test } from "bun:test";
+import { setupDom } from "../testing/dom";
+
+setupDom();
+
+import {
+  type ComposerQuote,
+  type ComposerQuotes,
+  dropLostQuotes,
+  expandInlineQuotes,
+  inlineQuoteRanges,
+  inlineQuoteRoom,
+  inlineQuoteSelection,
+  inlineQuoteToken,
+  protectInlineQuoteEdit,
+  withoutQuotes,
+} from "../src/composer-quotes";
+
+const quote = (text: string, who = "Ada"): ComposerQuote => ({
+  markdown: `> ${text}\n— ${who} · https://x.test/m`,
+  preview: text,
+  full: text,
+  spoken: `Citação de ${who}: ${text}`,
+});
+
+/** Passages with their marks: `a`, `b`, `c`, in that order. */
+function setup() {
+  const quotes: Record<string, ComposerQuote> = {};
+  const a = inlineQuoteToken("", quotes, 4) as string;
+  quotes[a] = quote("citação 1");
+  const b = inlineQuoteToken("", quotes, 6) as string;
+  quotes[b] = quote("citação 2", "João");
+  const c = inlineQuoteToken("", quotes) as string;
+  quotes[c] = quote("citação 3");
+  return { quotes: quotes as ComposerQuotes, a, b, c };
+}
+
+describe("the mark of a quoted passage", () => {
+  test("is invisible, one of a kind, and found only when its passage is known", () => {
+    const { quotes, a, b, c } = setup();
+    expect(new Set([a, b, c]).size).toBe(3);
+    for (const t of [a, b, c]) expect(t.trim()).not.toBe("");
+    // Nothing a person sees.
+    expect(a.replace(/\u200B|\u2003|\u2060|[\uFE00-\uFE0F]/g, "")).toBe("");
+    const value = `x ${a} y ${b}`;
+    expect(inlineQuoteRanges(value, quotes).map((r) => r.token)).toEqual([a, b]);
+    expect(inlineQuoteRanges(value, {})).toEqual([]);
+    expect(inlineQuoteRanges(value, undefined)).toEqual([]);
+    // A new one is never one in the text nor one listed.
+    const d = inlineQuoteToken(value, quotes) as string;
+    expect([a, b, c]).not.toContain(d);
+  });
+
+  test("its width follows the room asked, within bounds", () => {
+    const short = inlineQuoteToken("", {}, 1) as string;
+    const long = inlineQuoteToken("", {}, 99) as string;
+    expect(short.length).toBeLessThan(long.length);
+    expect(short.match(/\u2060/g)).toHaveLength(3);
+    expect(long.match(/\u2060/g)).toHaveLength(24);
+  });
+
+  test("a chip for a long passage stays narrow enough for a box made narrower later", () => {
+    const field = document.createElement("textarea");
+    Object.defineProperty(field, "clientWidth", { value: 1200 });
+    field.style.fontSize = "15px";
+    document.body.append(field);
+    try {
+      // Em spaces of 15px, the first one carrying the id: about 200px at most, on a wide line too.
+      const room = inlineQuoteRoom(field, "um trecho bem comprido de uma mensagem antiga ".repeat(4));
+      expect((room + 1) * 15).toBeLessThanOrEqual(215);
+      expect(room).toBeGreaterThanOrEqual(3);
+    } finally {
+      field.remove();
+    }
+  });
+});
+
+describe("the message sent", () => {
+  test("a passage in the middle, at the start and at the end goes where it is, with the words around it", () => {
+    const { quotes, a, b } = setup();
+    const A = quotes[a]?.markdown ?? "";
+    const B = quotes[b]?.markdown ?? "";
+    expect(expandInlineQuotes(`olha ${a} isso aqui`, quotes)).toBe(`olha\n\n${A}\n\nisso aqui`);
+    expect(expandInlineQuotes(`${a} comentário`, quotes)).toBe(`${A}\n\ncomentário`);
+    expect(expandInlineQuotes(`comentário ${a}`, quotes)).toBe(`comentário\n\n${A}`);
+    expect(expandInlineQuotes(a, quotes)).toBe(A);
+    // Rick's own examples.
+    expect(expandInlineQuotes(`${a} - comentário, ${b} - comentário`, quotes)).toBe(
+      `${A}\n\n\\- comentário,\n\n${B}\n\n\\- comentário`,
+    );
+  });
+
+  test("two passages on one line, with and without words between them", () => {
+    const { quotes, a, b, c } = setup();
+    const [A, B, C] = [a, b, c].map((t) => quotes[t]?.markdown);
+    expect(expandInlineQuotes(`${a}${b}`, quotes)).toBe(`${A}\n\n${B}`);
+    expect(expandInlineQuotes(`${c} continuo escrevendo ${a}, ${b}`, quotes)).toBe(
+      `${C}\n\ncontinuo escrevendo\n\n${A}\n\n,\n\n${B}`,
+    );
+  });
+
+  test("lines typed after a chip keep reading as written; a list on its own line stays a list", () => {
+    const { quotes, a } = setup();
+    const A = quotes[a]?.markdown ?? "";
+    expect(expandInlineQuotes(`${a} # não é título`, quotes)).toBe(`${A}\n\n\\# não é título`);
+    expect(expandInlineQuotes(`${a}\n- um\n- dois`, quotes)).toBe(`${A}\n\n- um\n- dois`);
+  });
+
+  test("marks of unknown passages and broken pieces go; without passages the text is as typed", () => {
+    const { quotes, a } = setup();
+    const lost = inlineQuoteToken("", quotes) as string;
+    expect(expandInlineQuotes(`oi ${lost} tchau`, quotes)).toBe("oi  tchau");
+    expect(expandInlineQuotes(`oi ${a.slice(0, 6)} ${a} tchau`, quotes)).toBe(`oi\n\n${quotes[a]?.markdown}\n\ntchau`);
+    expect(expandInlineQuotes("  só texto  ", quotes)).toBe("  só texto  ");
+    expect(withoutQuotes(`oi ${a}tchau`)).toBe("oi tchau");
+    expect(dropLostQuotes(`oi ${lost}${a} tchau`, quotes)).toBe(`oi ${a} tchau`);
+  });
+});
+
+describe("keeping a mark whole", () => {
+  test("a caret inside goes to the nearer edge; a selection takes all of it", () => {
+    const { quotes, a } = setup();
+    const value = `ab${a}cd`;
+    const ranges = inlineQuoteRanges(value, quotes);
+    const end = 2 + a.length;
+    expect(inlineQuoteSelection(ranges, 3, 3)).toEqual({ start: 2, end: 2 });
+    expect(inlineQuoteSelection(ranges, end - 1, end - 1)).toEqual({ start: end, end });
+    expect(inlineQuoteSelection(ranges, 1, 4)).toEqual({ start: 1, end });
+    expect(inlineQuoteSelection(ranges, 4, end + 1)).toEqual({ start: 2, end: end + 1 });
+    expect(inlineQuoteSelection(ranges, 0, 1)).toEqual({ start: 0, end: 1 });
+  });
+
+  test("words put inside a mark go after it", () => {
+    const { quotes, a } = setup();
+    const value = `ab${a}cd`;
+    const ranges = inlineQuoteRanges(value, quotes);
+    const next = `${value.slice(0, 5)}xy${value.slice(5)}`;
+    expect(protectInlineQuoteEdit(value, next, ranges)).toEqual({
+      value: `ab${a}xycd`,
+      caret: 2 + a.length + 2,
+    });
+  });
+
+  test("a mark cut in part goes whole; plain edits and whole new marks are left alone", () => {
+    const { quotes, a, b } = setup();
+    const value = `ab${a}cd`;
+    const ranges = inlineQuoteRanges(value, quotes);
+    // One character of it deleted (a phone's keyboard): all of it goes.
+    const cut = value.slice(0, 2 + a.length - 1) + value.slice(2 + a.length);
+    expect(protectInlineQuoteEdit(value, cut, ranges)).toEqual({ value: "abcd", caret: 2 });
+    // A word deleted across its edge.
+    expect(protectInlineQuoteEdit(value, `ab${a.slice(0, 5)}`, ranges)).toEqual({ value: "ab", caret: 2 });
+    // Typing outside, deleting it whole, a new passage put right before or after it.
+    expect(protectInlineQuoteEdit(value, `${value}e`, ranges)).toBeNull();
+    expect(protectInlineQuoteEdit(value, "abcd", ranges)).toBeNull();
+    expect(protectInlineQuoteEdit(value, `ab${b}${a}cd`, ranges)).toBeNull();
+    expect(protectInlineQuoteEdit(value, `ab${a}${b}cd`, ranges)).toBeNull();
+  });
+});

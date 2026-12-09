@@ -5,7 +5,7 @@ setupDom();
 
 import type { ApiClient } from "@agenteschat/client";
 import { draftKeyOf } from "@agenteschat/client/lib/composer-drafts";
-import { addWaitingQuote, forgetQuotes } from "@agenteschat/client/lib/quotes";
+import { addChipQuote, forgetQuotes } from "@agenteschat/client/lib/quotes";
 import { fakeMicrophone } from "@agenteschat/ui/testing";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { createFakeApi, GENERAL_ID, ORG_ID, seedState } from "./fake-api";
@@ -48,8 +48,17 @@ const withMessage = (id: string, body: string, opts?: Parameters<typeof seedStat
 };
 
 const composer = () => screen().getByRole("combobox", { name: /Mensagem para/, hidden: true }) as HTMLTextAreaElement;
-const boxes = () =>
-  Array.from((composer().closest(".ac-composer") as HTMLElement).querySelectorAll("blockquote")) as HTMLElement[];
+/** The chips in the composer's text, each with its whole passage as its title. */
+const chips = () =>
+  Array.from(
+    (composer().closest(".ac-composer") as HTMLElement).querySelectorAll<HTMLElement>(
+      ".ac-composer__quote[data-quote]",
+    ),
+  );
+/** The invisible marks of the chips in the box's text, in order. */
+const marksIn = (value: string) => value.match(/\u200B\u2003[\uFE00-\uFE0F]{3}(?:\u2060\u2003)+\u200B/g) ?? [];
+/** The box's words without its chips' marks. */
+const typedIn = () => composer().value.replace(/\u200B\u2003[\uFE00-\uFE0F]{3}(?:\u2060\u2003)+\u200B/g, "");
 const guard = () => screen().queryByRole("dialog", { name: "Isso parece uma chave de API" });
 const posts = (state: ReturnType<typeof seedState>) =>
   state.calls.filter((c) => c.method === "chat.post").map((c) => c.args[2] as { body: string; quotes?: unknown[] });
@@ -79,7 +88,29 @@ const quote = async (words: string) => {
   await act(async () => fireEvent.click(screen().getByRole("button", { name: /Citar/ })));
   await settle(2);
 };
-const type = async (text: string) => act(async () => fireEvent.change(composer(), { target: { value: text } }));
+/** Types `text` after the chips already in the box. */
+const type = async (text: string) =>
+  act(async () => fireEvent.change(composer(), { target: { value: `${marksIn(composer().value).join("")}${text}` } }));
+let nth = 0;
+/**
+ * Passages of João's plan put as chips at the end of the box, then the page reloaded, as a draft left with them is
+ * found again (their words can't be selected in the message: code, or a key shown apart).
+ */
+const addChips = async (state: ReturnType<typeof seedState>, ...list: string[]) => {
+  let value = composer().value;
+  for (const words of list) {
+    nth += 1;
+    const mark = `\u200B\u2003${String.fromCharCode(0xfe00, 0xfe01, 0xfe00 + (nth & 15))}${"\u2060\u2003".repeat(3)}\u200B`;
+    addChipQuote(draftKeyOf(GENERAL_ID), value, words, { kind: "message", messageId: PLAN_ID }, mark);
+    value += mark;
+  }
+  await act(async () => fireEvent.change(composer(), { target: { value } }));
+  await act(async () => void window.dispatchEvent(new Event("pagehide")));
+  cleanup();
+  await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state), reload: true });
+  await settle(6);
+  expect(chips().length).toBe(marksIn(composer().value).length);
+};
 const enter = async () => {
   await act(async () => fireEvent.keyDown(composer(), { key: "Enter" }));
   await settle(4);
@@ -94,10 +125,10 @@ describe("Citar with a command typed first", () => {
     await type("/thread dá pra fazer na quinta?");
     await enter();
     const [post] = posts(state);
-    // The server reads "/thread" only at the start of the body.
-    expect(post?.body).toBe(`/thread dá pra fazer na quinta?\n\n> ${PLAN}`);
+    // The server reads "/thread" only at the start of the body: it goes first, the rest in the box's order.
+    expect(post?.body).toBe(`/thread\n\n> ${PLAN}\n\ndá pra fazer na quinta?`);
     expect(post?.quotes).toEqual([{ text: PLAN, messageId: PLAN_ID }]);
-    expect(boxes().length).toBe(0);
+    expect(chips().length).toBe(0);
   });
 
   test("with no passage waiting, a command's words go exactly as typed, never split", async () => {
@@ -112,7 +143,7 @@ describe("Citar with a command typed first", () => {
   });
 });
 
-describe("a key inside a passage waiting beside the draft", () => {
+describe("a key inside a chip's passage", () => {
   test("Enviar opens the guard; Tirar do texto takes it out of the passage too, kept so; the next send is clean", async () => {
     const state = withMessage(LEAK_ID, LEAK);
     await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
@@ -127,18 +158,15 @@ describe("a key inside a passage waiting beside the draft", () => {
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Tirar do texto" })));
     await settle(4);
     expect(guard()).toBeNull();
-    expect(composer().value).toBe("isso vale?");
-    expect(boxes().length).toBe(1);
-    expect(boxes()[0]?.textContent).toContain("a chave do teste é e vale até sexta");
-    expect(boxes()[0]?.textContent).not.toContain(KEY);
+    expect(typedIn()).toBe("isso vale?");
+    expect(chips().map((c) => c.title)).toEqual(["a chave do teste é e vale até sexta"]);
 
     // Written down without it: a reload brings the passage back clean.
     await act(async () => void window.dispatchEvent(new Event("pagehide")));
     cleanup();
     await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state), reload: true });
     await settle(6);
-    expect(boxes().length).toBe(1);
-    expect(boxes()[0]?.textContent).not.toContain(KEY);
+    expect(chips().map((c) => c.title)).toEqual(["a chave do teste é e vale até sexta"]);
 
     await enter();
     expect(guard()).toBeNull();
@@ -171,7 +199,7 @@ describe("a key inside a passage waiting beside the draft", () => {
     expect(JSON.stringify(sent)).not.toContain(KEY);
     expect(sent.every((s) => !s.text)).toBe(true);
     // The passage waits for the choice.
-    expect(boxes().length).toBe(1);
+    expect(chips().length).toBe(1);
   });
 
   test("a key only in what was typed, with a clean passage: Tirar do texto leaves the passage as it was", async () => {
@@ -185,9 +213,8 @@ describe("a key inside a passage waiting beside the draft", () => {
       fireEvent.click(within(guard() as HTMLElement).getByRole("button", { name: "Tirar do texto" })),
     );
     await settle(4);
-    expect(composer().value).toBe("usa essa");
-    expect(boxes().length).toBe(1);
-    expect(boxes()[0]?.textContent).toContain(PLAN);
+    expect(typedIn()).toBe("usa essa");
+    expect(chips().map((c) => c.title)).toEqual([PLAN]);
     await enter();
     expect(posts(state).map((p) => p.body)).toEqual([`> ${PLAN}\n\nusa essa`]);
   });
@@ -197,14 +224,14 @@ describe("a key inside a passage waiting beside the draft", () => {
     await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
     await settle(8);
     await quote(LEAK);
-    addWaitingQuote(draftKeyOf(GENERAL_ID), CODE, { kind: "message", messageId: PLAN_ID });
+    await addChips(state, CODE);
     await type("isso vale?");
     await enter();
     await act(async () =>
       fireEvent.click(within(guard() as HTMLElement).getByRole("button", { name: "Tirar do texto" })),
     );
     await settle(4);
-    expect(boxes().length).toBe(2);
+    expect(chips().length).toBe(2);
     await enter();
     const sent = posts(state);
     expect(sent).toHaveLength(1);
@@ -222,8 +249,7 @@ describe("a key inside a passage waiting beside the draft", () => {
     const state = withMessage(PLAN_ID, PLAN);
     await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
     await settle(8);
-    addWaitingQuote(draftKeyOf(GENERAL_ID), `config = {\n  ${KEY}\n};`, { kind: "message", messageId: PLAN_ID });
-    addWaitingQuote(draftKeyOf(GENERAL_ID), `{ ${KEY} }`, { kind: "message", messageId: PLAN_ID });
+    await addChips(state, `config = {\n  ${KEY}\n};`, `{ ${KEY} }`);
     await type("isso vale?");
     await enter();
     await act(async () =>
@@ -231,7 +257,7 @@ describe("a key inside a passage waiting beside the draft", () => {
     );
     await settle(4);
     expect(guard()).toBeNull();
-    expect(boxes().length).toBe(2);
+    expect(chips().length).toBe(2);
     await enter();
     const [post] = posts(state);
     expect(post?.body).toBe("> config = {\n>\n> };\n\n> { }\n\nisso vale?");
@@ -242,7 +268,7 @@ describe("a key inside a passage waiting beside the draft", () => {
     const state = withMessage(PLAN_ID, PLAN);
     await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
     await settle(8);
-    addWaitingQuote(draftKeyOf(GENERAL_ID), CODE, { kind: "message", messageId: PLAN_ID });
+    await addChips(state, CODE);
     await type(`usa essa ${KEY}`);
     await enter();
     await act(async () =>

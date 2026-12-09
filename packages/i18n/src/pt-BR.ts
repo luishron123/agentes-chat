@@ -3243,8 +3243,10 @@ export const ptBR = {
     /** A long quoted passage ("Citar") shows its first lines: this opens all of it, and folds it again. */
     quoteUnfold: "Ver tudo",
     quoteFold: "Ver menos",
-    /** The × on a passage waiting in the composer: it leaves the message. */
+    /** The × on a quoted passage's chip in the composer's text: it leaves the message. */
     quoteRemove: "Tirar citação",
+    /** Read out for a quoted passage's chip in the composer's text. */
+    quoteSpoken: "Citação: {{text}}",
     selectText: "Selecionar texto",
     cancelReply: "Cancelar resposta",
     jumpMissing: "Essa mensagem não está disponível. Ela pode ter sido apagada ou não estar visível para você.",

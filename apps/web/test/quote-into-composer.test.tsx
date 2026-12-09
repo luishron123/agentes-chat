@@ -4,10 +4,10 @@ import { setupDom } from "@agenteschat/ui/testing/dom";
 setupDom();
 
 import { draftKeyOf } from "@agenteschat/client/lib/composer-drafts";
-import { forgetQuotes } from "@agenteschat/client/lib/quotes";
+import { forgetQuotes, MAX_QUOTES } from "@agenteschat/client/lib/quotes";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { withComposerDraftsSignOut } from "@/hooks/useComposerDraft";
-import { createFakeApi, GENERAL_ID, ORG_ID, seedState } from "./fake-api";
+import { createFakeApi, ENG_ID, GENERAL_ID, ORG_ID, seedState } from "./fake-api";
 import { createFakeAuth } from "./fake-auth";
 import { renderApp, screen, settle } from "./render";
 
@@ -41,8 +41,23 @@ const withPlan = () => {
 
 const composer = () => screen().getByRole("combobox", { name: /Mensagem para/ }) as HTMLTextAreaElement;
 const card = () => composer().closest(".ac-composer") as HTMLElement;
-/** The passages waiting in the composer, each in its box. */
-const boxes = () => Array.from(card().querySelectorAll("blockquote"));
+/** The chips in the composer's text, each with its whole passage as its title, in the text's order. */
+const chips = () => Array.from(card().querySelectorAll<HTMLElement>(".ac-composer__quote[data-quote]"));
+const passages = () => chips().map((c) => c.title);
+/** The invisible marks of the chips in the box's text, in order. */
+const marksIn = (value: string) => value.match(/\u200B\u2003[\uFE00-\uFE0F]{3}(?:\u2060\u2003)+\u200B/g) ?? [];
+const INVISIBLE = /\u200B|\u2003|\u2060|[\uFE00-\uFE0F]/;
+/** Types `value` in the box with the caret at `caret` (its end when not given), as a person's typing leaves it. */
+const type = async (value: string, caret = value.length) => {
+  const box = composer();
+  await act(async () => fireEvent.change(box, { target: { value } }));
+  await act(async () => {
+    box.focus();
+    box.setSelectionRange(caret, caret);
+  });
+};
+const posts = (state: ReturnType<typeof seedState>) =>
+  state.calls.filter((c) => c.method === "chat.post").map((c) => c.args[2] as Record<string, unknown>);
 
 /** Selects `words` inside the message's text, as a drag would. */
 const select = async (words: string) => {
@@ -60,73 +75,138 @@ const select = async (words: string) => {
   selection?.addRange(range);
   await act(async () => void document.dispatchEvent(new Event("selectionchange")));
 };
+/** Quotes `words` of the plan with the button "Citar". */
+const quote = async (words: string) => {
+  await select(words);
+  await act(async () => fireEvent.click(screen().getByRole("button", { name: /Citar/ })));
+  await settle(2);
+};
+const send = async () => {
+  await act(async () => fireEvent.keyDown(composer(), { key: "Enter" }));
+  await settle(4);
+};
 
-describe("Citar: several passages in one message", () => {
-  test("each passage waits in a compact box of its own, the text box keeps only what is typed, Enter sends them whole", async () => {
+describe("Citar: the passage goes in the box where the caret is, among the words typed", () => {
+  test("in the middle, at the start or at the end of the words: sent where it was, the words as typed", async () => {
     const state = withPlan();
     await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
     await settle(8);
 
-    await select(FIRST);
-    await act(async () => fireEvent.click(screen().getByRole("button", { name: /Citar/ })));
-    await settle(2);
+    await type("olha isso aqui", 5);
+    await quote(FIRST);
     expect(screen().queryByRole("button", { name: /Citar/ })).toBeNull();
-    expect(composer().value).toBe("");
-
-    await act(async () => fireEvent.change(composer(), { target: { value: "Na quinta." } }));
-    await select(SECOND);
-    await act(async () => fireEvent.keyDown(document.body, { key: "q" }));
+    const [mark] = marksIn(composer().value);
+    expect(composer().value).toBe(`olha ${mark}isso aqui`);
+    expect(passages()).toEqual([FIRST]);
+    // The caret right after it, to go on writing.
     await settle(2);
-    // The words typed stay as they were: the passages are beside them, not in them.
-    expect(composer().value).toBe("Na quinta.");
+    expect(document.activeElement).toBe(composer());
+    const after = 5 + (mark?.length ?? 0);
+    expect([composer().selectionStart, composer().selectionEnd]).toEqual([after, after]);
+    await send();
+    expect(posts(state).at(-1)?.body).toBe(`olha\n\n> ${FIRST}\n\nisso aqui`);
+    expect(posts(state).at(-1)?.quotes).toEqual([{ text: FIRST, messageId: PLAN_ID }]);
+    expect(composer().value).toBe("");
+    expect(chips().length).toBe(0);
 
-    // Two boxes, in the order taken, each folded to its first lines with a way to see all of it.
-    const [one, two] = boxes();
-    expect(boxes().length).toBe(2);
-    expect(one?.textContent).toContain(FIRST);
-    expect(two?.textContent).toContain(SECOND);
-    for (const box of [one, two] as HTMLElement[]) {
-      expect(box.hasAttribute("data-folded")).toBe(true);
-      expect(within(box).getByRole("button", { name: "Ver tudo" }).getAttribute("aria-expanded")).toBe("false");
-    }
-    await act(async () => fireEvent.click(within(one as HTMLElement).getByRole("button", { name: "Ver tudo" })));
-    expect(one?.hasAttribute("data-folded")).toBe(false);
-    expect(
-      within(one as HTMLElement)
-        .getByRole("button", { name: "Ver menos" })
-        .getAttribute("aria-expanded"),
-    ).toBe("true");
+    await type("comentário", 0);
+    await quote(SECOND);
+    await send();
+    expect(posts(state).at(-1)?.body).toBe(`> ${SECOND}\n\ncomentário`);
 
-    await act(async () => fireEvent.keyDown(composer(), { key: "Enter" }));
-    await settle(4);
-    const post = state.calls.find((c) => c.method === "chat.post")?.args[2] as Record<string, unknown>;
-    expect(post.body).toBe(`> ${FIRST}\n\n> ${SECOND}\n\nNa quinta.`);
-    expect(post.quotes).toEqual([
+    await type("comentário");
+    await quote(SECOND);
+    await send();
+    expect(posts(state).at(-1)?.body).toBe(`comentário\n\n> ${SECOND}`);
+  });
+
+  test("an empty box takes the chip at its start; two passages with words between go in the box's order", async () => {
+    const state = withPlan();
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
+    await settle(8);
+    await quote(FIRST);
+    expect(marksIn(composer().value)).toHaveLength(1);
+    expect(composer().value.replace(/\u200B\u2003[\uFE00-\uFE0F]{3}(?:\u2060\u2003)+\u200B/g, "")).toBe("");
+    await type(`${composer().value} - comentário, `);
+    await quote(SECOND);
+    await type(`${composer().value} - comentário`);
+    expect(composer().value.includes("\n")).toBe(false);
+    expect(passages()).toEqual([FIRST, SECOND]);
+    // The chips are heard with the box, in its order.
+    const said = document.getElementById(composer().getAttribute("aria-describedby") ?? "");
+    expect(said?.textContent).toBe(`Citação: ${FIRST}. Citação: ${SECOND}. `);
+
+    await send();
+    // A "-" right after a chip is the person's words, not a list.
+    expect(posts(state).at(-1)?.body).toBe(`> ${FIRST}\n\n\\- comentário,\n\n> ${SECOND}\n\n\\- comentário`);
+    expect(posts(state).at(-1)?.quotes).toEqual([
       { text: FIRST, messageId: PLAN_ID },
       { text: SECOND, messageId: PLAN_ID },
     ]);
-    expect(boxes().length).toBe(0);
+    expect(INVISIBLE.test(String(posts(state).at(-1)?.body))).toBe(false);
   });
 
-  test("× takes a passage out; passages alone, nothing typed, still send", async () => {
+  test("× takes a chip out of the text, the words stay; passages alone, nothing typed, still send", async () => {
     const state = withPlan();
     await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
     await settle(8);
-    await select(FIRST);
-    await act(async () => fireEvent.keyDown(document.body, { key: "q" }));
-    await select(SECOND);
-    await act(async () => fireEvent.keyDown(document.body, { key: "q" }));
+    await quote(FIRST);
+    await type(`${composer().value} e `);
+    await quote(SECOND);
+    expect(chips().length).toBe(2);
+
+    await act(async () => fireEvent.click(chips()[0]?.querySelector(".ac-composer__quote-x") as HTMLElement));
     await settle(2);
-    expect(boxes().length).toBe(2);
+    expect(passages()).toEqual([SECOND]);
+    expect(marksIn(composer().value)).toHaveLength(1);
+    expect(composer().value.replace(/\u200B\u2003[\uFE00-\uFE0F]{3}(?:\u2060\u2003)+\u200B/g, "")).toBe(" e ");
 
-    const remove = within(boxes()[0] as HTMLElement).getByRole("button", { name: "Tirar citação" });
-    await act(async () => fireEvent.click(remove));
-    expect(boxes().map((b) => b.textContent?.includes(SECOND))).toEqual([true]);
+    await type(marksIn(composer().value).join(""));
+    await send();
+    expect(posts(state).at(-1)?.body).toBe(`> ${SECOND}`);
+  });
 
-    await act(async () => fireEvent.keyDown(composer(), { key: "Enter" }));
-    await settle(4);
-    const post = state.calls.find((c) => c.method === "chat.post")?.args[2] as Record<string, unknown>;
-    expect(post.body).toBe(`> ${SECOND}`);
+  test("copying words with a chip gives the passage as a quote, nothing invisible", async () => {
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(withPlan()) });
+    await settle(8);
+    await type("olha  aqui", 5);
+    await quote(FIRST);
+    let copied = "";
+    await act(async () => {
+      composer().setSelectionRange(0, composer().value.length);
+      fireEvent.copy(composer(), { clipboardData: { setData: (_: string, text: string) => (copied = text) } });
+    });
+    expect(copied).toBe(`olha\n\n> ${FIRST}\n\naqui`);
+  });
+
+  test(`at most ${MAX_QUOTES} chips in a message: one more is left out, and I'm told`, async () => {
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(withPlan()) });
+    await settle(8);
+    for (let i = 0; i <= MAX_QUOTES; i++) await quote(FIRST);
+    expect(chips()).toHaveLength(MAX_QUOTES);
+    expect(marksIn(composer().value)).toHaveLength(MAX_QUOTES);
+    expect(
+      screen().getByText(`Esta mensagem já tem ${MAX_QUOTES} citações. Envie e continue na próxima.`),
+    ).toBeTruthy();
+  });
+
+  test("the chips wait while I look at another conversation", async () => {
+    const r = await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(withPlan()) });
+    await settle(8);
+    await type("Na quinta.", 0);
+    await quote(FIRST);
+    const before = composer().value;
+    await act(async () =>
+      r.router.navigate({ to: "/org/$orgId/c/$channelId", params: { orgId: ORG_ID, channelId: ENG_ID } }),
+    );
+    await settle(8);
+    expect(document.querySelectorAll(".ac-composer__quote[data-quote]").length).toBe(0);
+    await act(async () =>
+      r.router.navigate({ to: "/org/$orgId/c/$channelId", params: { orgId: ORG_ID, channelId: GENERAL_ID } }),
+    );
+    await settle(8);
+    expect(composer().value).toBe(before);
+    expect(passages()).toEqual([FIRST]);
   });
 });
 
@@ -173,7 +253,7 @@ describe("a sent quote in the message", () => {
   });
 });
 
-describe("Citar: the passages waiting beside a draft outlive a reload, as its words do", () => {
+describe("Citar: the chips in a draft outlive a reload, as its words do", () => {
   const reload = async (state: ReturnType<typeof withPlan>) => {
     // The page goes away (the draft is written down), then the app starts again with its memory empty.
     await act(async () => void window.dispatchEvent(new Event("pagehide")));
@@ -181,25 +261,19 @@ describe("Citar: the passages waiting beside a draft outlive a reload, as its wo
     await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state), reload: true });
     await settle(4);
   };
-  const quote = async (words: string) => {
-    await select(words);
-    await act(async () => fireEvent.click(screen().getByRole("button", { name: /Citar/ })));
-    await settle(2);
-  };
 
   test("a passage quoted and a sentence typed, not sent: after a reload both are back, in order", async () => {
     const state = withPlan();
     await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
     await settle(8);
     await quote(FIRST);
+    await type(`${composer().value} Na quinta. `);
     await quote(SECOND);
-    await act(async () => fireEvent.change(composer(), { target: { value: "Na quinta." } }));
+    const typed = composer().value;
 
     await reload(state);
-    expect(composer().value).toBe("Na quinta.");
-    expect(boxes().length).toBe(2);
-    expect(boxes()[0]?.textContent).toContain(FIRST);
-    expect(boxes()[1]?.textContent).toContain(SECOND);
+    expect(composer().value).toBe(typed);
+    expect(passages()).toEqual([FIRST, SECOND]);
   });
 
   test("once sent, nothing comes back after a reload", async () => {
@@ -207,13 +281,12 @@ describe("Citar: the passages waiting beside a draft outlive a reload, as its wo
     await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
     await settle(8);
     await quote(FIRST);
-    await act(async () => fireEvent.change(composer(), { target: { value: "Pode ser?" } }));
-    await act(async () => fireEvent.keyDown(composer(), { key: "Enter" }));
-    await settle(4);
+    await type(`${composer().value} Pode ser?`);
+    await send();
 
     await reload(state);
     expect(composer().value).toBe("");
-    expect(boxes().length).toBe(0);
+    expect(chips().length).toBe(0);
   });
 
   test("two passages, one taken out by its ×: after a reload only the other is back", async () => {
@@ -222,30 +295,22 @@ describe("Citar: the passages waiting beside a draft outlive a reload, as its wo
     await settle(8);
     await quote(FIRST);
     await quote(SECOND);
-    const remove = within(boxes()[0] as HTMLElement).getByRole("button", { name: "Tirar citação" });
-    await act(async () => fireEvent.click(remove));
+    await act(async () => fireEvent.click(chips()[0]?.querySelector(".ac-composer__quote-x") as HTMLElement));
     await settle(2);
 
     await reload(state);
-    expect(boxes().length).toBe(1);
-    expect(boxes()[0]?.textContent).toContain(SECOND);
-    expect(boxes()[0]?.textContent).not.toContain(FIRST);
+    expect(passages()).toEqual([SECOND]);
   });
 });
 
-describe("Citar: signing out forgets the passages waiting beside a draft, as it forgets its words", () => {
-  const quote = async (words: string) => {
-    await select(words);
-    await act(async () => fireEvent.click(screen().getByRole("button", { name: /Citar/ })));
-    await settle(2);
-  };
+describe("Citar: signing out forgets the chips in a draft, as it forgets its words", () => {
   /** Quotes FIRST and types a sentence, not sent, then signs out the way the app does (`main.tsx`). */
   const quoteThenSignOut = async (state: ReturnType<typeof withPlan>) => {
     await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
     await settle(8);
     await quote(FIRST);
-    await act(async () => fireEvent.change(composer(), { target: { value: "Na quinta." } }));
-    expect(boxes().length).toBe(1);
+    await type(`${composer().value} Na quinta.`);
+    expect(chips().length).toBe(1);
     // Typing settles (the words are written down) before the menu's "Sair" is reached.
     await act(() => new Promise((done) => setTimeout(done, 500)));
     const { auth } = createFakeAuth();
@@ -263,7 +328,7 @@ describe("Citar: signing out forgets the passages waiting beside a draft, as it 
     await quoteThenSignOut(state);
     await signIn(state);
     expect(composer().value).toBe("");
-    expect(boxes().length).toBe(0);
+    expect(chips().length).toBe(0);
   });
 
   test("someone else signing in in the same tab sees nothing of the one before", async () => {
@@ -272,7 +337,7 @@ describe("Citar: signing out forgets the passages waiting beside a draft, as it 
     if (state.me) state.me = { ...state.me, user: { ...state.me.user, id: "u-joao", name: "João" } };
     await signIn(state);
     expect(composer().value).toBe("");
-    expect(boxes().length).toBe(0);
+    expect(chips().length).toBe(0);
   });
 
   test("after signing out and in again, a passage quoted then still outlives a reload", async () => {
@@ -284,7 +349,6 @@ describe("Citar: signing out forgets the passages waiting beside a draft, as it 
     cleanup();
     await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state), reload: true });
     await settle(4);
-    expect(boxes().length).toBe(1);
-    expect(boxes()[0]?.textContent).toContain(SECOND);
+    expect(passages()).toEqual([SECOND]);
   });
 });

@@ -8277,6 +8277,69 @@ html:not([data-pointer]) .ac-react:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Quoted passages ("Citar") in the text: drawn over the room their mark takes in the box (`ComposerQuoteLayer`), the
+   box itself left as it is. The layer lets the pointer through to the text; only the chips take it. */
+.ac-composer__quotes {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* As wide as the box: with only placed chips inside, a sheet sized by its content would be 0px wide, and a chip's
+   `max-width: 100%` (from `.ac-composer__pill`) would crush it to its padding. */
+.ac-composer__quotes-sheet {
+  position: absolute;
+  inset: 0;
+}
+.ac-composer__quote {
+  position: absolute;
+  box-sizing: border-box;
+  /* Its width is the mark's, measured (`ComposerQuoteLayer`), never a share of the sheet's. */
+  max-width: none;
+  height: 20px;
+  gap: 4px;
+  padding: 0 2px 0 6px;
+  border-radius: 6px;
+  font-weight: 500;
+  pointer-events: auto;
+  cursor: default;
+  user-select: none;
+}
+.ac-composer__quote .ac-composer__pill-text {
+  flex: 1;
+}
+.ac-composer__quote-x {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ac-composer__quote-x:hover {
+  background: var(--plate);
+  color: var(--ink);
+}
+/* All of a chip's passage, from a tap (a touch has no hover): over the box, scrolled when long. */
+.ac-composer__quote-full {
+  position: absolute;
+  inset: auto 0 calc(100% + 4px);
+  z-index: 2;
+  max-height: 40vh;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: var(--overlay);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 /* Send: the composer's primary circle (its buttons' size, concentric with the card): a key in the ink once there is
    something to send (or an agent to stop), a quiet circle with a faint arrow until then. */
 .ac-composer__send {

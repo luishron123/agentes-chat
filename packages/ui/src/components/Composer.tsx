@@ -1,5 +1,6 @@
 import { Popover as RPopover } from "radix-ui";
 import {
+  type ClipboardEvent,
   type DragEvent,
   type KeyboardEvent,
   type ReactNode,
@@ -13,6 +14,13 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { channelQuery, insertChannelRef } from "../channel-refs";
+import {
+  type ComposerQuotes,
+  expandInlineQuotes,
+  inlineQuoteRanges,
+  inlineQuoteSelection,
+  protectInlineQuoteEdit,
+} from "../composer-quotes";
 import { cx } from "../cx";
 import { composes, onScreenKeyboard } from "../device";
 import { searchEmoji } from "../emoji-data";
@@ -33,6 +41,7 @@ import { selectionRect } from "../selection-rect";
 import { dragsFiles, pastedFiles, transferFiles } from "../transfer";
 import { typeInto } from "../type-into";
 import { Button } from "./Button";
+import { ComposerQuoteLayer } from "./ComposerQuoteLayer";
 import { type EmojiPickerLabels, EmojiPickerPopover, type PickerTab } from "./EmojiPicker";
 import { useAutoGrow, useLocked, useStillDefaultText } from "./Field";
 import { modKey } from "./Kbd";
@@ -236,6 +245,14 @@ export interface ComposerProps {
   agentBusy?: boolean;
   /** The microphone: absent, there is none. */
   voice?: ComposerVoice;
+  /**
+   * Passages quoted in the text ("Citar"), by their mark in `value` (`inlineQuoteToken`): each shows as a chip where it
+   * was put, between the words. The box keeps them whole (a caret steps over one, Backspace takes it out as one
+   * character) and copies them as Markdown quotes. The page turns the text into the message (`expandInlineQuotes`).
+   */
+  inlineQuotes?: ComposerQuotes;
+  /** The × on a quoted passage's chip ("Remover citação"). */
+  quoteRemoveLabel?: string;
   /**
    * The round "+" at the start of the row: one menu for what can go in the message, each item named and told in a
    * line (attach, emoji, call an agent, a command). Without it the row has no "+": the box still takes typed "@", ":"
@@ -657,6 +674,8 @@ export function Composer({
   agentBusy,
   voice,
   add,
+  inlineQuotes,
+  quoteRemoveLabel,
 }: ComposerProps) {
   const locked = useLocked();
   const disabled = off || locked;
@@ -708,6 +727,13 @@ export function Composer({
 
   useAutoGrow(ref, value);
   const wide = useWideText(ref, value);
+  // The quoted passages in the text, in order.
+  const inline = inlineQuoteRanges(value, inlineQuotes);
+  const quotesId = useId();
+  // An input method is choosing a word: its selection is its own until it ends.
+  const composing = useRef(false);
+  /** Whether `start`–`end` takes in a quoted passage (formatting would wrap its mark). */
+  const overQuote = (start: number, end: number) => inline.some((r) => r.start < end && start < r.end);
   // Once the text is in: the caret after an inserted mention, or a selection put back.
   useLayoutEffect(() => {
     // The box emptied without a keystroke (the message went out, a draft was cleared): no list stays open over it.
@@ -752,6 +778,7 @@ export function Composer({
   };
   const applyKind = (kind: FormatKind) => {
     const { start, end } = selection();
+    if (overQuote(start, end)) return;
     edit(applyFormat(value, start, end, kind, { link: format?.linkText }));
   };
   const insertEmoji = (e: string) => {
@@ -817,7 +844,9 @@ export function Composer({
   const open = items.length > 0;
   const current = Math.min(active, Math.max(0, items.length - 1));
 
-  const track = (text: string, caret: number) => {
+  const track = (raw: string, caret: number) => {
+    // A passage's edges count as a space: "@" right after a chip starts a mention. Same length, same places.
+    const text = inline.length > 0 ? raw.replaceAll("\u200B", " ") : raw;
     if (links) {
       const nextLink = linkQuery(text, caret);
       if (nextLink?.start !== linkToken?.start || nextLink?.query !== linkToken?.query) {
@@ -939,7 +968,53 @@ export function Composer({
               : (token?.start ?? null),
     );
 
+  /**
+   * The keys over a quoted passage: an arrow steps over all of it (with Shift, the selection takes all of it),
+   * Backspace right after it or Delete right before it selects it, so the browser's own delete takes it out whole and
+   * Ctrl/Cmd+Z puts it back. True when the key was handled here.
+   */
+  const stepOverQuote = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return false;
+    const el = e.currentTarget;
+    const start = el.selectionStart ?? 0;
+    const end = el.selectionEnd ?? 0;
+    if ((e.key === "Backspace" || e.key === "Delete") && start === end) {
+      const r = e.key === "Backspace" ? inline.find((q) => q.end === start) : inline.find((q) => q.start === start);
+      if (r) el.setSelectionRange(r.start, r.end);
+      // Left to the browser: it deletes what is selected now.
+      return false;
+    }
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return false;
+    if (!e.shiftKey && start !== end) return false;
+    const backward = el.selectionDirection === "backward";
+    const moving = backward ? start : end;
+    const anchor = backward ? end : start;
+    const r = e.key === "ArrowLeft" ? inline.find((q) => q.end === moving) : inline.find((q) => q.start === moving);
+    if (!r) return false;
+    e.preventDefault();
+    const to = e.key === "ArrowLeft" ? r.start : r.end;
+    if (e.shiftKey)
+      el.setSelectionRange(Math.min(anchor, to), Math.max(anchor, to), to < anchor ? "backward" : "forward");
+    else el.setSelectionRange(to, to);
+    notePicked(el.selectionStart ?? 0, el.selectionEnd ?? 0);
+    return true;
+  };
+
+  /** Copy and cut with a passage in it: the words and the passage as a Markdown quote, nothing invisible. */
+  const copyQuotes = (e: ClipboardEvent<HTMLTextAreaElement>, cut: boolean) => {
+    const el = e.currentTarget;
+    const start = el.selectionStart ?? 0;
+    const end = el.selectionEnd ?? 0;
+    if (start === end || !overQuote(start, end) || !e.clipboardData) return;
+    e.preventDefault();
+    e.clipboardData.setData("text/plain", expandInlineQuotes(value.slice(start, end), inlineQuotes));
+    if (!cut) return;
+    caretAfter.current = start;
+    put(value.slice(0, start) + value.slice(end));
+  };
+
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (inline.length > 0 && stepOverQuote(e)) return;
     // Choosing and confirming a word in an input method takes Enter, Tab, Esc and the arrows: none is the box's.
     if (composes(e.nativeEvent)) return;
     // A layer above already closed on this Esc: the suggestions, or a card that opened under the pointer and left the
@@ -1129,15 +1204,47 @@ export function Composer({
       value={value}
       disabled={disabled}
       onChange={(e) => {
-        if (dismissed === -1 && !e.target.value.startsWith("/")) setDismissed(null);
-        onChange(e.target.value);
-        track(e.target.value, e.target.selectionStart ?? e.target.value.length);
-        notePicked(e.target.selectionStart ?? 0, e.target.selectionEnd ?? 0);
+        let next = e.target.value;
+        let start = e.target.selectionStart ?? next.length;
+        let end = e.target.selectionEnd ?? start;
+        // An edit that broke a quoted passage's mark (an input method, a phone's keyboard, a drag): made whole again.
+        const fixed = inline.length > 0 ? protectInlineQuoteEdit(value, next, inline) : null;
+        if (fixed) {
+          next = fixed.value;
+          start = fixed.caret;
+          end = fixed.caret;
+          caretAfter.current = fixed.caret;
+        }
+        if (dismissed === -1 && !next.startsWith("/")) setDismissed(null);
+        onChange(next);
+        track(next, start);
+        notePicked(start, end);
       }}
       onSelect={(e) => {
-        track(e.currentTarget.value, e.currentTarget.selectionStart ?? 0);
-        notePicked(e.currentTarget.selectionStart ?? 0, e.currentTarget.selectionEnd ?? 0);
+        const el = e.currentTarget;
+        let start = el.selectionStart ?? 0;
+        let end = el.selectionEnd ?? 0;
+        // Never inside a passage: the caret goes to its nearer edge, a selection takes all of it.
+        if (inline.length > 0 && !composing.current) {
+          const whole = inlineQuoteSelection(inline, start, end);
+          if (whole.start !== start || whole.end !== end) {
+            el.setSelectionRange(whole.start, whole.end, el.selectionDirection ?? undefined);
+            start = whole.start;
+            end = whole.end;
+          }
+        }
+        track(el.value, start);
+        notePicked(start, end);
       }}
+      onCompositionStart={() => {
+        composing.current = true;
+      }}
+      onCompositionEnd={() => {
+        composing.current = false;
+      }}
+      onCopy={inline.length > 0 ? (e) => copyQuotes(e, false) : undefined}
+      onCut={inline.length > 0 ? (e) => copyQuotes(e, true) : undefined}
+      aria-describedby={inline.length > 0 ? quotesId : undefined}
       onFocus={(e) => {
         setInField(true);
         onFocus?.();
@@ -1158,6 +1265,8 @@ export function Composer({
         }
         if (!format) return;
         const { start, end } = selection();
+        // Over a quoted passage, a link pasted replaces what is selected as any paste does: never wraps the mark.
+        if (overQuote(start, end)) return;
         const linked = pasteLink(value, start, end, e.clipboardData?.getData("text/plain") ?? "");
         if (!linked) return;
         e.preventDefault();
@@ -1358,11 +1467,42 @@ export function Composer({
             </div>
             <div className="ac-composer__text">
               {textarea}
+              {inline.length > 0 && (
+                <>
+                  <ComposerQuoteLayer
+                    field={ref}
+                    value={value}
+                    ranges={inline}
+                    removeLabel={quoteRemoveLabel ?? ""}
+                    onPick={(mark) => {
+                      const r = inline.find((q) => q.token === mark);
+                      const el = ref.current;
+                      if (!r || !el) return;
+                      el.focus();
+                      el.setSelectionRange(r.end, r.end);
+                      notePicked(r.end, r.end);
+                    }}
+                    onRemove={(mark) => {
+                      const r = inline.find((q) => q.token === mark);
+                      if (!r) return;
+                      caretAfter.current = r.start;
+                      put(value.slice(0, r.start) + value.slice(r.end));
+                      ref.current?.focus();
+                    }}
+                  />
+                  {/* The passages, read with the box in the draft's order. */}
+                  <span id={quotesId} className="ac-visually-hidden">
+                    {inline.map((r) => (
+                      <span key={r.token}>{`${r.quote.spoken}. `}</span>
+                    ))}
+                  </span>
+                </>
+              )}
               {format && !disabled && (
                 <FormatBar
                   labels={format}
                   onFormat={applyKind}
-                  range={open ? null : selected}
+                  range={open || (selected && overQuote(...selected)) ? null : selected}
                   value={value}
                   field={ref}
                   card={box}

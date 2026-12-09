@@ -3,43 +3,88 @@ import { parseMarkdown } from "@agenteschat/ui/markdown";
 import { withoutApiKeysKeepingLayout } from "../src/lib/api-key-text";
 import { parseMissionCommand } from "../src/lib/missions";
 import {
-  addWaitingQuote,
+  addChipQuote,
+  adoptLooseQuotes,
+  chipQuotes,
+  chipQuotesIn,
+  commandFirst,
   type DraftQuote,
   draftQuotes,
-  dropWaitingQuote,
-  editWaitingQuotes,
+  editChipQuotes,
   forgetQuotes,
   insertQuote,
+  keepWaitingQuotes,
   MAX_QUOTES,
   postedQuotes,
   QUOTE_CHARS,
   quotePassage,
   rememberQuote,
-  waitingQuotes,
-  withQuotes,
+  resetWaitingQuotes,
 } from "../src/lib/quotes";
 
 const ID = "0193b6a4-7c1e-7d2a-9f3b-1a2b3c4d5e6f";
 // A made-up key in Anthropic's shape.
 const SECRET = "sk-ant-api03-Zq8xW2pL5mN7vR1tY4uI9oP3aS6dF0gH-jK2lZ8xC5vB1nM4qW7eR9tY2uI6oP0aS3dF";
+/** A chip's mark in a draft's text (`inlineQuoteToken`), the `i`th. */
+const M = (i: number) =>
+  `\u200B\u2003${String.fromCharCode(0xfe00, 0xfe00 + (i >> 4), 0xfe00 + (i & 15))}${"\u2060\u2003".repeat(3)}\u200B`;
+/** Adds each passage as a chip with its mark, the draft holding `text`. */
+const chipsIn = (key: string, text: string, list: readonly [string, number][], from: DraftQuote["source"]) => {
+  for (const [words, i] of list) addChipQuote(key, text, words, from, M(i));
+};
 
-test("passages wait beside a draft in order, one taken out by its place, and go first as quote blocks", () => {
-  const key = "waiting-test";
+test("each chip's passage is kept by its mark; the message takes them in the text's order, at most MAX_QUOTES", () => {
+  const key = "chips-test";
   const from = { kind: "message", messageId: ID } as const;
-  expect(addWaitingQuote(key, "  Rodar na sexta  ", from)).toBe(true);
-  expect(addWaitingQuote(key, "   ", from)).toBe(false);
-  expect(addWaitingQuote(key, "Rodar na sexta", from)).toBe(false);
-  expect(addWaitingQuote(key, "e-mail\nno sábado", from)).toBe(true);
-  expect(addWaitingQuote(key, "o cupom", from)).toBe(true);
-  dropWaitingQuote(key, 1);
-  expect(waitingQuotes(key).map((q) => q.text)).toEqual(["Rodar na sexta", "o cupom"]);
-  expect(withQuotes(waitingQuotes(key), " Na quinta. ")).toBe("> Rodar na sexta\n\n> o cupom\n\nNa quinta.");
-  expect(withQuotes([], "só texto")).toBe("só texto");
-  expect(withQuotes([{ text: "a\n\nb", source: from }], "")).toBe("> a\n>\n> b");
-  for (let i = waitingQuotes(key).length; i < MAX_QUOTES; i++) addWaitingQuote(key, `trecho ${i}`, from);
-  expect(addWaitingQuote(key, "um a mais", from)).toBe(false);
+  expect(addChipQuote(key, "", "  Rodar na sexta  ", from, M(1))).toBe(true);
+  expect(addChipQuote(key, "", "   ", from, M(2))).toBe(false);
+  // The same words twice: two chips, each its own.
+  expect(addChipQuote(key, "", "Rodar na sexta", from, M(2))).toBe(true);
+  expect(addChipQuote(key, "", "e-mail\nno sábado", from, M(3))).toBe(true);
+  expect(chipQuotes(key).map((q) => q.text)).toEqual(["Rodar na sexta", "Rodar na sexta", "e-mail\nno sábado"]);
+  // In the order of the marks in the text; one taken out of the text doesn't go.
+  const text = `${M(3)} sobre isso ${M(1)} e isso`;
+  expect(chipQuotesIn(key, text).map((q) => q.mark)).toEqual([M(3), M(1)]);
+  expect(chipQuotesIn(key, text)[0]).toEqual({ text: "e-mail\nno sábado", source: from, mark: M(3) });
   forgetQuotes(key);
-  expect(waitingQuotes(key)).toEqual([]);
+  expect(chipQuotes(key)).toEqual([]);
+  // MAX_QUOTES chips in the text: no more; one taken out of the text makes room.
+  let full = "";
+  for (let i = 0; i < MAX_QUOTES; i++) {
+    expect(addChipQuote(key, full, `trecho ${i}`, from, M(i + 10))).toBe(true);
+    full += M(i + 10);
+  }
+  expect(addChipQuote(key, full, "um a mais", from, M(99))).toBe(false);
+  const less = full.replace(M(10), "");
+  expect(addChipQuote(key, less, "um a mais", from, M(99))).toBe(true);
+  expect(chipQuotesIn(key, less + M(99)).length).toBe(MAX_QUOTES);
+  forgetQuotes(key);
+});
+
+test("passages saved beside a draft (before chips) become chips at its start, in order", () => {
+  const key = "loose-test";
+  const from = { kind: "message", messageId: ID } as const;
+  const book = new Map<string, DraftQuote[]>([
+    [
+      key,
+      [
+        { text: "primeiro", source: from },
+        { text: "segundo", source: from },
+      ],
+    ],
+  ]);
+  keepWaitingQuotes("loose-owner", { read: (k) => book.get(k), write: (k, list) => book.set(k, [...list]) });
+  let n = 40;
+  const text = adoptLooseQuotes(key, "meu comentário", () => M(n++));
+  expect(text).toBe(`${M(40)}${M(41)}\nmeu comentário`);
+  expect(chipQuotesIn(key, text).map((q) => q.text)).toEqual(["primeiro", "segundo"]);
+  // Written down with their marks: once is enough.
+  expect(book.get(key)?.map((q) => q.mark)).toEqual([M(40), M(41)]);
+  expect(adoptLooseQuotes(key, text, () => M(n++))).toBe(text);
+  // An empty draft: only the chips.
+  book.set("loose-2", [{ text: "só", source: from }]);
+  expect(adoptLooseQuotes("loose-2", "", () => M(50))).toBe(M(50));
+  resetWaitingQuotes();
 });
 
 test("a quote goes in on lines of its own, the caret on the line under it", () => {
@@ -106,62 +151,73 @@ test("what the post carries: each passage with its source's id; a message still 
   expect(postedQuotes(undefined)).toEqual([]);
 });
 
-test("words typed starting with a command go first, whole, the passages after them; with none they go as typed", () => {
+test("words typed starting with a command keep it first, the rest in its order; with none they go as typed", () => {
+  const key = "command-test";
   const from = { kind: "message", messageId: ID } as const;
-  const q = [{ text: "trecho", source: from }];
-  // No passage: the words exactly as typed, a command's words not split from it (a literal "/thread x" in a thread).
-  for (const typed of ["/thread x", "/plan x", "/stop agora", "/mission y", "/thread"]) {
-    expect(withQuotes([], typed)).toBe(typed);
-    expect(withQuotes([], `  ${typed} `)).toBe(typed);
-  }
-  expect(withQuotes(q, "/thread x")).toBe("/thread x\n\n> trecho");
-  expect(withQuotes(q, "oi")).toBe("> trecho\n\noi");
-  const thread = withQuotes(q, "/thread dá na quinta?");
+  chipsIn(key, "", [["trecho", 1]], from);
+  // The passage's mark as the composer sends it (`expandInlineQuotes`, tested in packages/ui): its quote on lines of
+  // its own, the words around it trimmed, blank parts left out.
+  const expand = (v: string) =>
+    v
+      .split(M(1))
+      .flatMap((part, i) => (i === 0 ? [part.trim()] : ["> trecho", part.trim()]))
+      .filter(Boolean)
+      .join("\n\n");
+  const strip = (v: string) => v.replaceAll(M(1), "");
+  const send = (typed: string) => commandFirst(typed, strip(typed), expand).trim();
+  // No chip: the words exactly as typed (a literal "/thread x" in a thread).
+  for (const typed of ["/thread x", "/plan x", "/stop agora", "/mission y", "/thread"]) expect(send(typed)).toBe(typed);
+  // The command after a chip: first anyway, the rest in the box's order.
+  expect(send(`${M(1)} /thread x`)).toBe("/thread\n\n> trecho\n\nx");
+  expect(send(`/thread x ${M(1)}`)).toBe("/thread x\n\n> trecho");
+  expect(send(`${M(1)}\noi`)).toBe("> trecho\n\noi");
   // The server's test (packages/engine/src/thread-ask.ts): "/thread" at the very start.
-  expect(/^\/thread(?:\s+|$)/i.test(thread)).toBe(true);
-  expect(withQuotes(q, "/thread")).toBe("/thread\n\n> trecho");
-  expect(parseMissionCommand(withQuotes(q, "/mission revisar o plano"))).toEqual({
+  expect(/^\/thread(?:\s+|$)/i.test(send(`${M(1)} /thread dá na quinta?`))).toBe(true);
+  expect(send(`${M(1)} /thread`)).toBe("/thread\n\n> trecho");
+  // The passages go into the mission's goal.
+  expect(parseMissionCommand(send(`${M(1)} /mission revisar o plano`))).toEqual({
     command: "mission",
-    arg: "revisar o plano\n\n> trecho",
+    arg: "> trecho\n\nrevisar o plano",
   });
-  // Not a command: a path, or a word after a slash further in, keeps the passages first.
-  expect(withQuotes(q, "/threads/abc está fora")).toBe("> trecho\n\n/threads/abc está fora");
-  expect(withQuotes(q, "olha /thread")).toBe("> trecho\n\nolha /thread");
+  // Not a command: a path, or a word after a slash further in, stays where it was.
+  expect(send(`${M(1)} /threads/abc está fora`)).toBe("> trecho\n\n/threads/abc está fora");
+  expect(send(`${M(1)} olha /thread`)).toBe("> trecho\n\nolha /thread");
+  forgetQuotes(key);
 });
 
-test("taking a key out of the passages waiting: one without it stays the very same, one with it keeps its indent", () => {
+test("taking a key out of the chips' passages: one without it stays the very same, one with it keeps its indent", () => {
   const key = "edit-layout";
   const from = { kind: "message", messageId: ID } as const;
   const other = { kind: "message", messageId: "0193b6a4-7c1e-7d2a-9f3b-1a2b3c4d5e70" } as const;
   const code = "const a = 1;\n  if (a) {\n    run(a,   b);\n  }";
-  addWaitingQuote(key, code, from);
-  addWaitingQuote(key, `config:\n  token: ${SECRET}\n  url:   x\n    ${SECRET} fim`, other);
-  const [before] = waitingQuotes(key);
-  editWaitingQuotes(key, withoutApiKeysKeepingLayout);
-  const after = waitingQuotes(key);
+  addChipQuote(key, "", code, from, M(61));
+  addChipQuote(key, "", `config:\n  token: ${SECRET}\n  url:   x\n    ${SECRET} fim`, other, M(62));
+  const [before] = chipQuotes(key);
+  editChipQuotes(key, withoutApiKeysKeepingLayout);
+  const after = chipQuotes(key);
   expect(after[0]).toBe(before as DraftQuote);
   expect(after[0]?.text).toBe(code);
-  expect(after[1]).toEqual({ text: "config:\n  token:\n  url:   x\n    fim", source: other });
+  expect(after[1]).toEqual({ text: "config:\n  token:\n  url:   x\n    fim", source: other, mark: M(62) });
   // Only a key, or nothing with words left: the passage goes.
-  addWaitingQuote(key, `  ${SECRET}  `, from);
-  editWaitingQuotes(key, withoutApiKeysKeepingLayout);
-  expect(waitingQuotes(key).map((q) => q.text)).toEqual([code, "config:\n  token:\n  url:   x\n    fim"]);
+  addChipQuote(key, "", `  ${SECRET}  `, from, M(63));
+  editChipQuotes(key, withoutApiKeysKeepingLayout);
+  expect(chipQuotes(key).map((q) => q.text)).toEqual([code, "config:\n  token:\n  url:   x\n    fim"]);
   forgetQuotes(key);
 });
 
 test("taking a key out of a passage of code or symbols keeps what is left; only a blank passage goes", () => {
   const key = "edit-symbols";
   const from = { kind: "message", messageId: ID } as const;
-  addWaitingQuote(key, `{ ${SECRET} }`, from);
-  addWaitingQuote(key, `config = {\n  ${SECRET}\n};`, from);
-  addWaitingQuote(key, `${SECRET}\n---`, from);
-  addWaitingQuote(key, `  ${SECRET}  `, from);
-  addWaitingQuote(key, `\n  ${SECRET}\n\n`, from);
-  editWaitingQuotes(key, withoutApiKeysKeepingLayout);
-  expect(waitingQuotes(key)).toEqual([
-    { text: "{ }", source: from },
-    { text: "config = {\n\n};", source: from },
-    { text: "---", source: from },
+  addChipQuote(key, "", `{ ${SECRET} }`, from, M(64));
+  addChipQuote(key, "", `config = {\n  ${SECRET}\n};`, from, M(65));
+  addChipQuote(key, "", `${SECRET}\n---`, from, M(66));
+  addChipQuote(key, "", `  ${SECRET}  `, from, M(67));
+  addChipQuote(key, "", `\n  ${SECRET}\n\n`, from, M(68));
+  editChipQuotes(key, withoutApiKeysKeepingLayout);
+  expect(chipQuotes(key)).toEqual([
+    { text: "{ }", source: from, mark: M(64) },
+    { text: "config = {\n\n};", source: from, mark: M(65) },
+    { text: "---", source: from, mark: M(66) },
   ]);
   forgetQuotes(key);
 });
@@ -174,13 +230,13 @@ test("withoutApiKeysKeepingLayout takes only the token: words around it, indent 
   );
 });
 
-test("editWaitingQuotes changes each passage waiting, drops one left empty, and keeps the order", () => {
+test("editChipQuotes changes each chip's passage, drops one left empty, and keeps the order", () => {
   const key = "edit-test";
   const from = { kind: "message", messageId: ID } as const;
-  addWaitingQuote(key, "a chave é XYZ e vale", from);
-  addWaitingQuote(key, "XYZ", from);
-  addWaitingQuote(key, "nada aqui", from);
-  editWaitingQuotes(key, (text) => text.replace("XYZ", "").replace(/\s{2,}/g, " "));
-  expect(waitingQuotes(key).map((q) => q.text)).toEqual(["a chave é e vale", "nada aqui"]);
+  addChipQuote(key, "", "a chave é XYZ e vale", from, M(69));
+  addChipQuote(key, "", "XYZ", from, M(70));
+  addChipQuote(key, "", "nada aqui", from, M(71));
+  editChipQuotes(key, (text) => text.replace("XYZ", "").replace(/\s{2,}/g, " "));
+  expect(chipQuotes(key).map((q) => q.text)).toEqual(["a chave é e vale", "nada aqui"]);
   forgetQuotes(key);
 });

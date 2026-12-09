@@ -35,8 +35,17 @@ export function composerQuotesKeeper(userId: string): WaitingQuotesKeeper {
   };
 }
 
+/**
+ * How many times the unsent texts were forgotten in this tab: a text typed before a forgetting, still waiting to be
+ * written down (the settle timer, a composer closing, the page going away), is dropped instead of written back.
+ * What is typed after it is written down as always.
+ */
+let forgotten = 0;
+export const draftsForgotten = () => forgotten;
+
 /** Every person's unsent texts in this browser, forgotten on sign-out. */
 export function forgetComposerDrafts() {
+  forgotten += 1;
   try {
     const prefix = `${STORAGE_KEYS.composerDrafts}.`;
     for (const name of Object.keys(localStorage)) if (name.startsWith(prefix)) storage.remove(name);
@@ -86,13 +95,15 @@ export interface DraftStore {
  */
 export function useComposerDraft(userId: string, key: string, handed?: string): DraftStore {
   const pending = useRef<string | null>(handed ?? null);
+  // When the pending text was typed (`draftsForgotten`): one typed before signing out is never written back.
+  const pendingSince = useRef(forgotten);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flush = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     if (pending.current === null) return;
-    writeComposerDraft(userId, key, pending.current);
+    if (pendingSince.current === forgotten) writeComposerDraft(userId, key, pending.current);
     pending.current = null;
   }, [userId, key]);
   const flushNow = useRef(flush);
@@ -108,6 +119,7 @@ export function useComposerDraft(userId: string, key: string, handed?: string): 
         if (value === text) return;
         text = value;
         pending.current = value;
+        pendingSince.current = forgotten;
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => flushNow.current(), SAVE_DELAY_MS);
         for (const l of listeners) l();

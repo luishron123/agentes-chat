@@ -39,7 +39,7 @@ import { useOrg } from "@/components/org-context";
 import { WhoSeesButton, WhoSeesDialog } from "@/components/WhoSees";
 import { WikiEditor } from "@/components/WikiEditor";
 import { useWikiLinkRenderer } from "@/components/WikiLinks";
-import { readComposerDraft, writeComposerDraft } from "@/hooks/useComposerDraft";
+import { draftsForgotten, readComposerDraft, writeComposerDraft } from "@/hooks/useComposerDraft";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useRightHandLook } from "@/hooks/useRightHandLook";
 import { copyText, type MenuEntry } from "@/lib/context-menu";
@@ -717,7 +717,10 @@ export function WikiReader({
   // What isn't saved stays in this browser while it is written (a page left and opened again picks it up).
   useEffect(() => {
     if (!draft || !original) return;
+    // An edit from before signing out isn't written back while the sign-out finishes.
+    const since = draftsForgotten();
     const id = setTimeout(() => {
+      if (draftsForgotten() !== since) return;
       writeComposerDraft(
         me.user.id,
         savedKey,

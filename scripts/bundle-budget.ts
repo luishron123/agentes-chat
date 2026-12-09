@@ -16,9 +16,10 @@ export const BUDGET = {
    * the English words of the voice setup's choices, rebuilt with one way per option; 794: with the web's own settings
    * row gone, Notifications no longer shares a chunk with the web push code the shell loads, so the bundler splits that
    * code, the outside chat app's row and its QR code into chunks of their own, some preloaded; 796: the card an agent's
-   * question for the person's location or a choice shows in the chat).
+   * question for the person's location or a choice shows in the chat; 797: the quoted passages waiting beside the
+   * draft, a box above the composer (fork)).
    */
-  startJs: 796,
+  startJs: 797,
   /** The stylesheets index.html loads (119: the widgets' six kinds and their agent's foot, ADR 0135). */
   startCss: 119,
   /**

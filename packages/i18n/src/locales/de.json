@@ -3089,6 +3089,7 @@
     "quoteUnfold": "Alles anzeigen",
     "quoteFold": "Weniger anzeigen",
     "quoteRemove": "Zitat entfernen",
+    "quoteSpoken": "Zitat: {{text}}",
     "selectText": "Text auswählen",
     "cancelReply": "Antwort abbrechen",
     "jumpMissing": "Diese Nachricht ist nicht verfügbar. Sie wurde vielleicht gelöscht, oder du kannst sie nicht sehen.",

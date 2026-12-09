@@ -3207,6 +3207,7 @@
     "quoteUnfold": "Tout afficher",
     "quoteFold": "Afficher moins",
     "quoteRemove": "Retirer la citation",
+    "quoteSpoken": "Citation : {{text}}",
     "selectText": "Sélectionner le texte",
     "cancelReply": "Annuler la réponse",
     "jumpMissing": "Ce message n'est pas disponible. Il a peut-être été supprimé, ou vous ne pouvez pas le voir.",

@@ -3081,6 +3081,7 @@
     "quoteUnfold": "Tümünü göster",
     "quoteFold": "Daha az göster",
     "quoteRemove": "Alıntıyı kaldır",
+    "quoteSpoken": "Alıntı: {{text}}",
     "selectText": "Metni seç",
     "cancelReply": "Yanıtı iptal et",
     "jumpMissing": "Bu mesaj kullanılamıyor. Silinmiş olabilir ya da sen göremiyor olabilirsin.",

@@ -2963,6 +2963,7 @@
     "quoteUnfold": "Lihat semua",
     "quoteFold": "Lihat lebih sedikit",
     "quoteRemove": "Hapus kutipan",
+    "quoteSpoken": "Kutipan: {{text}}",
     "selectText": "Pilih teks",
     "cancelReply": "Batalkan balasan",
     "jumpMissing": "Pesan itu tidak tersedia. Mungkin sudah dihapus, atau kamu tidak bisa melihatnya.",

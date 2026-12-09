@@ -2963,6 +2963,7 @@
     "quoteUnfold": "すべて表示",
     "quoteFold": "折りたたむ",
     "quoteRemove": "引用を削除",
+    "quoteSpoken": "引用: {{text}}",
     "selectText": "テキストを選択",
     "cancelReply": "返信をキャンセル",
     "jumpMissing": "このメッセージは表示できません。削除されたか、あなたには表示されないメッセージです。",

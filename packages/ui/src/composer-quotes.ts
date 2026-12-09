@@ -34,21 +34,13 @@ const DEFAULT_ROOM = 10;
 
 /** Any mark, known or not. */
 const MARK = /\u200B\u2003[\uFE00-\uFE0F]{3}(?:\u2060\u2003){1,24}\u200B/g;
-/** A run of the characters marks are made of. */
-const PIECE = /(?:\u200B|\u2060|\u2003|[\uFE00-\uFE0F])+/g;
 /**
- * What only a mark has: an em space carrying an id, ids run together, the pad's word joiners and em spaces. A zero
- * width space or a word joiner alone is text someone pasted (Japanese, Thai) and stays.
+ * The core of a mark found loose, outside a whole one: an em space carrying an id (exactly three variation selectors),
+ * with the pad stuck to it. Variation selectors only mean something after a base character; three in a row after a
+ * space are no language's text. The zero width spaces around it may be someone's (Japanese, Thai) and stay.
  */
-const SIGN = /\u2003[\uFE00-\uFE0F]|[\uFE00-\uFE0F]{2}|(?:\u2060\u2003){2}/;
-const hasShards = (text: string) => SIGN.test(text);
-/** `text` without the pieces of broken marks: each run that has a mark's signature, with what is stuck to it. */
-const dropShards = (text: string) =>
-  text.replace(PIECE, (run) => {
-    if (!SIGN.test(run)) return run;
-    // One variation selector first belongs to the character before it (an emoji), not to the mark.
-    return /^[\uFE00-\uFE0F](?![\uFE00-\uFE0F])/.test(run) ? run.charAt(0) : "";
-  });
+const STRAY = / [︀-️]{3}(?:⁠ ){0,24}/g;
+const hasStray = (text: string) => / [︀-️]{3}/.test(text);
 
 export interface QuoteRange {
   token: string;
@@ -110,23 +102,25 @@ export function inlineQuoteRoom(field: HTMLTextAreaElement | null | undefined, p
   return Math.max(MIN_QUOTE_ROOM, Math.min(MAX_QUOTE_ROOM, Math.ceil(width / em) - 1));
 }
 
-/** `value` keeping the marks `keep` says, without the others nor pieces of broken marks. */
-function sweep(value: string, keep: (token: string) => boolean): string {
-  // Every mark has the signature too.
-  if (!hasShards(value)) return value;
+/**
+ * `value` keeping the whole marks `keep` says, without the others nor loose mark cores. Nothing else is taken out by
+ * its shape: every other character is someone's.
+ */
+function dropStray(value: string, keep: (token: string) => boolean): string {
+  if (!value.includes(EDGE) && !hasStray(value)) return value;
   let out = "";
   let at = 0;
   for (const m of value.matchAll(MARK)) {
-    out += dropShards(value.slice(at, m.index));
+    out += value.slice(at, m.index).replace(STRAY, "");
     if (keep(m[0])) out += m[0];
     at = m.index + m[0].length;
   }
-  return out + dropShards(value.slice(at));
+  return out + value.slice(at).replace(STRAY, "");
 }
 
-/** `value` without marks of unknown passages nor pieces of broken marks (a reload, a paste, an odd edit). */
+/** `value` without marks of unknown passages nor loose mark cores (a reload, a paste). */
 export function dropLostQuotes(value: string, quotes: ComposerQuotes | undefined): string {
-  return sweep(value, (token) => Boolean(quotes?.[token]));
+  return dropStray(value, (token) => Boolean(quotes?.[token]));
 }
 
 /** The typed words alone, every mark out (to look for a pasted key, a command). */
@@ -141,16 +135,16 @@ const BLOCK_START = /^(?:[-+*]\s|#{1,6}\s|>|\d{1,9}[.)]\s)/;
  * The message as sent: the words and the passages in the order they are in the box, each passage a Markdown quote
  * block with a blank line around it (a quote takes whole lines). Words written on a chip's line, right after it, that
  * would start a list or a heading on a line of their own keep reading as written; a line's indentation stays. Without
- * known passages, `value` as it is (only stray marks and their pieces out).
+ * known passages, `value` as it is (only marks of unknown passages and loose mark cores out).
  */
 export function expandInlineQuotes(value: string, quotes: ComposerQuotes | undefined): string {
   const ranges = inlineQuoteRanges(value, quotes);
-  if (ranges.length === 0) return sweep(value, () => false);
+  if (ranges.length === 0) return dropStray(value, () => false);
   const parts: string[] = [];
   let at = 0;
   let afterQuote = false;
   const words = (raw: string) => {
-    const clean = sweep(raw, () => false);
+    const clean = dropStray(raw, () => false);
     if (!clean.trim()) return;
     // Only the blanks that separate the words from a quote go: a line's own indentation stays as typed.
     const sameLine = afterQuote && !/^[^\S\n]*\n/.test(clean);
@@ -187,15 +181,31 @@ export function inlineQuoteSelection(ranges: readonly QuoteRange[], start: numbe
 
 /**
  * An edit the browser made (`previous` → `next`) that broke a mark (an input method, a phone's keyboard, a drag):
- * what it should have been. Words put inside a mark go after it; a mark cut in part goes whole. Null when no mark was
- * broken, also when a new whole mark came in (a passage taken).
+ * what it should have been. Marks are told by where they were, never by the shape of what was typed: words put inside
+ * a mark go after it; what is left of a mark cut in part goes, and only that. A loose mark core pasted in goes too.
+ * Null when nothing needs fixing, also when a new whole mark came in (a passage taken).
  */
 export function protectInlineQuoteEdit(
   previous: string,
   next: string,
   ranges: readonly QuoteRange[],
 ): { value: string; caret: number } | null {
-  if (previous === next || (!ranges.length && !hasShards(next))) return null;
+  if (previous === next) return null;
+  const fixed = ranges.length ? keepMarks(previous, next, ranges) : null;
+  const value = fixed?.value ?? next;
+  if (!hasStray(value) || dropStray(value, () => true) === value) return fixed;
+  // Split where the caret goes, never inside a whole mark (the comparison may place it there).
+  let caret = fixed?.caret ?? changeOf(previous, next).right;
+  for (const m of value.matchAll(MARK)) {
+    const end = m.index + m[0].length;
+    if (m.index < caret && caret < end) caret = end;
+  }
+  const before = dropStray(value.slice(0, caret), () => true);
+  return { value: before + dropStray(value.slice(caret), () => true), caret: before.length };
+}
+
+/** Where an edit starts in both texts, where it ends in `previous` (`left`) and in `next` (`right`). */
+function changeOf(previous: string, next: string) {
   let start = 0;
   while (start < previous.length && start < next.length && previous[start] === next[start]) start++;
   let left = previous.length;
@@ -204,23 +214,37 @@ export function protectInlineQuoteEdit(
     left--;
     right--;
   }
-  // Only added, inside a mark (marks share their first characters, so a whole new one put right before another
-  // looks like this too: that one is fine as it is).
+  return { start, left, right };
+}
+
+function keepMarks(
+  previous: string,
+  next: string,
+  ranges: readonly QuoteRange[],
+): { value: string; caret: number } | null {
+  // A mark still whole somewhere in the new text wasn't broken, whatever the comparison below makes of it (marks
+  // start with a zero width space, so one typed right before a mark looks like typed inside it).
+  const broken = ranges.filter((r) => !next.includes(r.token));
+  if (!broken.length) return null;
+  const { start, left, right } = changeOf(previous, next);
+  // Only added, inside a mark: the mark comes back whole and the words go after it.
   if (start === left) {
-    const inside = ranges.find((r) => r.start < start && start < r.end);
+    const inside = broken.find((r) => r.start < start && start < r.end);
+    if (!inside) return null;
     const added = next.slice(start, right);
-    if (inside && !hasShards(added)) {
-      return {
-        value: previous.slice(0, inside.end) + added + previous.slice(inside.end),
-        caret: inside.end + added.length,
-      };
-    }
+    return {
+      value: previous.slice(0, inside.end) + added + previous.slice(inside.end),
+      caret: inside.end + added.length,
+    };
   }
-  // The change, widened to whole marks: unchanged characters on both sides, the same in both texts.
-  const from = ranges.find((r) => r.start < start && start < r.end)?.start ?? start;
-  const to = ranges.find((r) => r.start < left && left < r.end)?.end ?? left;
-  const put = next.slice(from, right + (to - left));
-  if (!hasShards(put.replace(MARK, ""))) return null;
-  const fixed = sweep(put, () => true);
-  return { value: previous.slice(0, from) + fixed + previous.slice(to), caret: from + fixed.length };
+  // Cut in part: what is left of the mark before the change is `previous.slice(r.start, start)` (in `next` at the same
+  // place), after it `previous.slice(left, r.end)` (in `next` right after what was put). Those go, by place; what the
+  // edit put stays as it is.
+  const head = broken.find((r) => r.start < start && start < r.end);
+  const tail = broken.find((r) => r.start < left && left < r.end);
+  if (!head && !tail) return null;
+  const from = head ? head.start : start;
+  const to = tail ? right + (tail.end - left) : right;
+  const put = next.slice(start, right);
+  return { value: next.slice(0, from) + put + next.slice(to), caret: from + put.length };
 }

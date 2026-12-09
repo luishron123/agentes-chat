@@ -106,11 +106,14 @@ describe("the message sent", () => {
     expect(expandInlineQuotes(`${a}\n- um\n- dois`, quotes)).toBe(`${A}\n\n- um\n- dois`);
   });
 
-  test("marks of unknown passages and broken pieces go; without passages the text is as typed", () => {
+  test("marks of unknown passages and loose mark cores go; without passages the text is as typed", () => {
     const { quotes, a } = setup();
     const lost = inlineQuoteToken("", quotes) as string;
     expect(expandInlineQuotes(`oi ${lost} tchau`, quotes)).toBe("oi  tchau");
-    expect(expandInlineQuotes(`oi ${a.slice(0, 6)} ${a} tchau`, quotes)).toBe(`oi\n\n${quotes[a]?.markdown}\n\ntchau`);
+    // The core of a pasted piece goes; its zero width space and word joiner may be someone's and stay.
+    expect(expandInlineQuotes(`oi ${a.slice(0, 6)} ${a} tchau`, quotes)).toBe(
+      `oi \u200B\u2060\n\n${quotes[a]?.markdown}\n\ntchau`,
+    );
     expect(expandInlineQuotes("  só texto  ", quotes)).toBe("  só texto  ");
     expect(withoutQuotes(`oi ${a}tchau`)).toBe("oi tchau");
     expect(dropLostQuotes(`oi ${lost}${a} tchau`, quotes)).toBe(`oi ${a} tchau`);
@@ -138,21 +141,24 @@ describe("text someone typed or pasted stays as it is", () => {
     expect(expandInlineQuotes(value, quotes)).toBe(`日本${ZW}語\n\n${quotes[a]?.markdown}\n\nfim${ZW}`);
   });
 
-  test("an unknown or broken mark goes, a zero width space elsewhere stays", () => {
+  test("an unknown mark and a loose mark core go; everything else stays", () => {
     const { quotes, a } = setup();
     const lost = inlineQuoteToken("", quotes) as string;
     expect(dropLostQuotes(`日本${ZW}語 ${lost} x`, quotes)).toBe(`日本${ZW}語  x`);
-    expect(dropLostQuotes(`日本${ZW}語 ${a.slice(0, 8)} x`, quotes)).toBe(`日本${ZW}語  x`);
-    expect(dropLostQuotes(`日本${ZW}語 ${a.slice(5)} x`, quotes)).toBe(`日本${ZW}語  x`);
-    // An emoji's own variation selector right before a broken mark stays with the emoji.
-    expect(dropLostQuotes(`❤️${a.slice(0, 8)}`, quotes)).toBe("❤️");
+    // The core (em space, three selectors, the pad stuck to it) goes; the zero width space and a lone word joiner stay.
+    expect(dropLostQuotes(`日本${ZW}語 ${a.slice(0, 8)} x`, quotes)).toBe(`日本${ZW}語 ${ZW}${WJ} x`);
+    // No core: someone's text, as it is.
+    const tail = `日本${ZW}語 ${a.slice(5)} x`;
+    expect(dropLostQuotes(tail, quotes)).toBe(tail);
+    // An emoji's own variation selector right before a piece stays with the emoji.
+    expect(dropLostQuotes(`❤️${a.slice(0, 8)}`, quotes)).toBe(`❤️${ZW}${WJ}`);
   });
 
   test("pieces of a mark pasted without its passage don't reach the message", () => {
     const { a } = setup();
     const piece = a.slice(0, 7);
-    expect(expandInlineQuotes(`oi ${piece}tchau`, {})).toBe("oi tchau");
-    expect(protectInlineQuoteEdit("oi ", `oi ${piece}`, [])).toEqual({ value: "oi ", caret: 3 });
+    expect(expandInlineQuotes(`oi ${piece}tchau`, {})).toBe(`oi ${ZW}tchau`);
+    expect(protectInlineQuoteEdit("oi ", `oi ${piece}`, [])).toEqual({ value: `oi ${ZW}`, caret: 4 });
     expect(protectInlineQuoteEdit("oi ", `oi ${ZW}x`, [])).toBeNull();
   });
 
@@ -162,9 +168,9 @@ describe("text someone typed or pasted stays as it is", () => {
     const ranges = inlineQuoteRanges(value, quotes);
     const at = 2 + a.length;
     expect(protectInlineQuoteEdit(value, `${value.slice(0, at)}日${ZW}本${value.slice(at)}`, ranges)).toBeNull();
-    // Right before a chip it can't be told from the chip's own first character: it is kept, after the chip.
-    const before = protectInlineQuoteEdit(value, `ab${ZW}${a}cd`, ranges);
-    expect(before?.value ?? `ab${ZW}${a}cd`).toBe(`ab${a}${ZW}cd`);
+    // Right before or right after a chip it stays where it was put.
+    expect(protectInlineQuoteEdit(value, `ab${ZW}${a}cd`, ranges)).toBeNull();
+    expect(protectInlineQuoteEdit(value, `ab${a}${ZW}cd`, ranges)).toBeNull();
   });
 
   test("a line's indentation around a chip is sent as typed", () => {
@@ -214,5 +220,59 @@ describe("keeping a mark whole", () => {
     expect(protectInlineQuoteEdit(value, "abcd", ranges)).toBeNull();
     expect(protectInlineQuoteEdit(value, `ab${b}${a}cd`, ranges)).toBeNull();
     expect(protectInlineQuoteEdit(value, `ab${a}${b}cd`, ranges)).toBeNull();
+  });
+});
+
+describe("what the reviewer reproduced (#481), exact strings", () => {
+  const ZW = "\u200B";
+  const WJ = "\u2060";
+  const EM = "\u2003";
+
+  test("1. word joiner and em space pairs without a chip stay, in the box, a reload and the message", () => {
+    for (const text of [`A${WJ}${EM}${WJ}${EM}B`, `A${EM}\uFE0FB`]) {
+      expect(protectInlineQuoteEdit("", text, [])).toBeNull();
+      expect(dropLostQuotes(text, {})).toBe(text);
+      expect(dropLostQuotes(text, undefined)).toBe(text);
+      expect(expandInlineQuotes(text, {})).toBe(text);
+    }
+  });
+
+  test("2. only the core of each pasted piece goes, the characters stuck to it stay", () => {
+    const F = `${ZW}${EM}\uFE00\uFE00\uFE00${WJ}${EM}`;
+    const text = `日本${ZW}${F}${WJ}語 ❤️${F}fim`;
+    const want = `日本${ZW}${ZW}${WJ}語 ❤️${ZW}fim`;
+    expect(dropLostQuotes(text, {})).toBe(want);
+    expect(expandInlineQuotes(text, {})).toBe(want);
+    expect(protectInlineQuoteEdit("", text, [])).toEqual({ value: want, caret: want.length });
+  });
+
+  test("3. a zero width space typed right before or after a chip stays there, also in the message", () => {
+    const { quotes, a } = setup();
+    const value = `ab${a}CD`;
+    const ranges = inlineQuoteRanges(value, quotes);
+    const A = quotes[a]?.markdown ?? "";
+    for (const typed of [`ab${ZW}${a}CD`, `ab${a}${ZW}CD`]) {
+      expect(protectInlineQuoteEdit(value, typed, ranges)).toBeNull();
+      expect(dropLostQuotes(typed, quotes)).toBe(typed);
+    }
+    expect(expandInlineQuotes(`ab${ZW}${a}CD`, quotes)).toBe(`ab${ZW}\n\n${A}\n\nCD`);
+    expect(expandInlineQuotes(`ab${a}${ZW}CD`, quotes)).toBe(`${"ab"}\n\n${A}\n\n${ZW}CD`);
+  });
+
+  test("4. a chip cut from its start to two characters before its end leaves nothing of it", () => {
+    const { quotes, a } = setup();
+    const value = `A${a}B`;
+    const ranges = inlineQuoteRanges(value, quotes);
+    const next = `A${a.slice(-2)}B`;
+    expect(protectInlineQuoteEdit(value, next, ranges)).toEqual({ value: "AB", caret: 1 });
+    // And from two characters after its start to its end.
+    expect(protectInlineQuoteEdit(value, `A${a.slice(0, 2)}B`, ranges)).toEqual({ value: "AB", caret: 1 });
+    // Text typed in the same edit stays.
+    expect(protectInlineQuoteEdit(value, `Axy${a.slice(-2)}B`, ranges)).toEqual({ value: "AxyB", caret: 3 });
+  });
+
+  test("5. pairs typed right after an em space, or together with it, stay as typed", () => {
+    expect(protectInlineQuoteEdit(`a${EM}b`, `a${EM}${WJ}${EM}${WJ}${EM}b`, [])).toBeNull();
+    expect(protectInlineQuoteEdit("ab", `a${EM}${WJ}${EM}${WJ}${EM}b`, [])).toBeNull();
   });
 });

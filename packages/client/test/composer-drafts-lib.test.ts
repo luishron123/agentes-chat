@@ -47,3 +47,21 @@ test("the book keeps only the most recent drafts", () => {
   expect(keys).not.toContain("channel:0");
   expect(keys).toContain(`channel:${MAX_DRAFTS + 4}`);
 });
+
+test("a draft saved by the fork's old quote box keeps its text; the quotes waiting beside it are dropped", () => {
+  // The shape 0.1.29-rick6 wrote: `quotes` beside the text, and an entry with only quotes and no text.
+  const raw = JSON.stringify({
+    "channel:c1": {
+      text: "meu comentário",
+      at: NOW,
+      quotes: [{ text: "trecho citado", source: { kind: "message", messageId: "m1" } }],
+    },
+    "thread:t1": { text: "", at: NOW, quotes: [{ text: "só a citação", source: { kind: "file", artifactId: "a1" } }] },
+    "channel:c2": { text: "outro", at: NOW, quotes: "not a list" },
+  });
+  const read = readDraftBook(raw, NOW + 1000);
+  expect(read).toEqual({ "channel:c1": { text: "meu comentário", at: NOW }, "channel:c2": { text: "outro", at: NOW } });
+  // Typing again writes the official shape back, with nothing of the old quotes.
+  const next = withDraft(read, "channel:c1", "meu comentário!", NOW + 2000);
+  expect(next["channel:c1"]).toEqual({ text: "meu comentário!", at: NOW + 2000 });
+});

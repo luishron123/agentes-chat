@@ -60,3 +60,31 @@ test("sending clears the saved text", async () => {
   await wait(500);
   expect(localStorage.getItem(BOOK)).toBeNull();
 });
+
+test("a draft the fork's old quote box saved opens with its typed text, the waiting quote gone", async () => {
+  const state = seedState();
+  // What 0.1.29-rick6 left in this browser: quotes waiting beside the text.
+  localStorage.setItem(
+    BOOK,
+    JSON.stringify({
+      [`channel:${ENG_ID}`]: {
+        text: "metade de uma ideia",
+        at: Date.now(),
+        quotes: [{ text: "trecho citado", source: { kind: "message", messageId: "m-1" } }],
+      },
+      [`channel:${GENERAL_ID}`]: {
+        text: "",
+        at: Date.now(),
+        quotes: [{ text: "só a citação", source: { kind: "message", messageId: "m-1" } }],
+      },
+    }),
+  );
+  await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(state), reload: true });
+  await settle(8);
+  expect(box("Mensagem para #eng").value).toBe("metade de uma ideia");
+  cleanup();
+
+  await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state), reload: true });
+  await settle(8);
+  expect(box("Mensagem para #general").value).toBe("");
+});

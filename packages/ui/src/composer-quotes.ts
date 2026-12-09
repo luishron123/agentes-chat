@@ -105,6 +105,7 @@ export function inlineQuoteRoom(field: HTMLTextAreaElement | null | undefined, p
 /**
  * `value` keeping the whole marks `keep` says, without the others nor loose mark cores. Nothing else is taken out by
  * its shape: every other character is someone's. `caret` moves back by what went before it (into a core: its start).
+ * Again until nothing changes: a core made by joining the sides goes too, so cleaning twice is cleaning once.
  */
 function dropStray(value: string, keep: (token: string) => boolean, caret = 0): { text: string; caret: number } {
   if (!value.includes(EDGE) && !hasStray(value)) return { text: value, caret };
@@ -128,7 +129,7 @@ function dropStray(value: string, keep: (token: string) => boolean, caret = 0): 
     at = m.index + m[0].length;
   }
   words(value.length);
-  return { text, caret: moved };
+  return text === value ? { text, caret: moved } : dropStray(text, keep, moved);
 }
 
 /** `value` without marks of unknown passages nor loose mark cores (a reload, a paste). */
@@ -150,14 +151,15 @@ const BLOCK_START = /^(?:[-+*]\s|#{1,6}\s|>|\d{1,9}[.)]\s)/;
  * would start a list or a heading on a line of their own keep reading as written; a line's indentation stays. Without
  * known passages, `value` as it is (only marks of unknown passages and loose mark cores out).
  */
-export function expandInlineQuotes(value: string, quotes: ComposerQuotes | undefined): string {
+export function expandInlineQuotes(raw: string, quotes: ComposerQuotes | undefined): string {
+  // Cleaned whole first, as a reload does: the box, a reload and the message read the same.
+  const value = dropLostQuotes(raw, quotes);
   const ranges = inlineQuoteRanges(value, quotes);
-  if (ranges.length === 0) return dropStray(value, () => false).text;
+  if (ranges.length === 0) return value;
   const parts: string[] = [];
   let at = 0;
   let afterQuote = false;
-  const words = (raw: string) => {
-    const clean = dropStray(raw, () => false).text;
+  const words = (clean: string) => {
     if (!clean.trim()) return;
     // Only the blanks that separate the words from a quote go: a line's own indentation stays as typed.
     const sameLine = afterQuote && !/^[^\S\n]*\n/.test(clean);
@@ -192,10 +194,11 @@ export function inlineQuoteSelection(ranges: readonly QuoteRange[], start: numbe
   return { start: from, end: to };
 }
 
-/** What the browser knows of an edit: the selection before it (`beforeinput`) and the caret after it. */
+/** What the browser knows of an edit: the selection before it (`beforeinput`), the caret after, what it put (`data`). */
 export interface QuoteEditHint {
   before?: { start: number; end: number } | null;
   after?: number | null;
+  data?: string | null;
 }
 
 /**
@@ -249,6 +252,10 @@ function exactChange(previous: string, next: string, hint: QuoteEditHint | undef
   if (left < 0 || previous.slice(left) !== next.slice(right)) return null;
   let start = 0;
   while (start < Math.min(left, right) && previous[start] === next[start]) start++;
+  // What the browser says it put ends at the caret: the edit starts there at the latest, even if it looks like before.
+  const put = hint?.data;
+  if (put && right >= put.length && next.slice(right - put.length, right) === put)
+    start = Math.min(start, right - put.length);
   return { start, left, right };
 }
 

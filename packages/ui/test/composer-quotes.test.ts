@@ -371,3 +371,70 @@ describe("what the reviewer reproduced (#486): the edit as the browser made it",
     expect(protectInlineQuoteEdit(value, next, ranges, wrong)).toEqual(protectInlineQuoteEdit(value, next, ranges));
   });
 });
+
+describe("what the reviewer reproduced (#490): what the browser put, and cleaning to the end", () => {
+  const Z = "\u200B";
+  const W = "\u2060";
+  const E = "\u2003";
+  const V = "\uFE00";
+
+  test("exec-substituicao-prefixo-igual: a Z put over the chip's first six units, told only by the input's data", () => {
+    const { quotes, a } = setup();
+    const value = `A${a}B`;
+    const ranges = inlineQuoteRanges(value, quotes);
+    const next = `A${Z}${a.slice(6)}B`;
+    expect(protectInlineQuoteEdit(value, next, ranges, { before: null, after: 2, data: Z })).toEqual({
+      value: `A${Z}B`,
+      caret: 2,
+    });
+    // Without the data (no beforeinput either) the Z can't be told from the chip's own: the limit, as before.
+    expect(protectInlineQuoteEdit(value, next, ranges, { before: null, after: 2 })).toEqual({ value: "AB", caret: 1 });
+  });
+
+  test("data that isn't what is right before the caret is left aside", () => {
+    const { quotes, a } = setup();
+    const value = `A${a}B`;
+    const ranges = inlineQuoteRanges(value, quotes);
+    const next = `A${Z}${a.slice(6)}B`;
+    const without = protectInlineQuoteEdit(value, next, ranges, { before: null, after: 2 });
+    for (const data of ["x", `${Z}${Z}`, `A${Z}x`, ""])
+      expect(protectInlineQuoteEdit(value, next, ranges, { before: null, after: 2, data })).toEqual(without);
+  });
+
+  test("nucleo-gera-outro-na-recarga: a core the cleaning makes goes too, the same in the box, a reload and the message", () => {
+    const raw = `A${E}${V}${V}${E}${V}${V}${V}${W}${E}${V}B`;
+    expect(protectInlineQuoteEdit("", raw, [], { after: raw.length })).toEqual({ value: "AB", caret: 2 });
+    // The caret right before the B: still right before it.
+    expect(protectInlineQuoteEdit("B", raw, [], { after: raw.length - 1 })).toEqual({ value: "AB", caret: 1 });
+    expect(protectInlineQuoteEdit("", raw, [])?.value).toBe("AB");
+    expect(dropLostQuotes(raw, {})).toBe("AB");
+    expect(expandInlineQuotes(raw, {})).toBe("AB");
+  });
+
+  test("cleaning twice is cleaning once, and the message reads the same from the raw value or the cleaned one", () => {
+    const { quotes, a, b } = setup();
+    const F = `${Z}${E}${V}${V}${V}${W}${E}`;
+    const raws = [
+      `A${E}${V}${V}${E}${V}${V}${V}${W}${E}${V}B`,
+      `A${E}${V.repeat(4)}B`,
+      `A${E}${V.repeat(3)}B`,
+      `A${E}${V.repeat(3)}${W}${E}B`,
+      `A${E}\uFE00\uFE02\uFE01B`,
+      `日本${Z}${F}${W}語 ❤️${F}fim`,
+      `A${W}${E}${W}${E}B`,
+      // An unknown chip between a part core and its last selector: taking the chip out joins them.
+      `A${E}${V}${V}${b}${V}B ${a} C`,
+      `x${E}${V}${E}${V}${V}${V}${V}${V}y`,
+    ];
+    for (const raw of raws) {
+      for (const known of [{}, quotes, { [a]: quotes[a] } as ComposerQuotes]) {
+        const once = dropLostQuotes(raw, known);
+        expect(dropLostQuotes(once, known)).toBe(once);
+        expect(expandInlineQuotes(once, known)).toBe(expandInlineQuotes(raw, known));
+      }
+      const box = protectInlineQuoteEdit("", raw, [])?.value ?? raw;
+      expect(protectInlineQuoteEdit("", box, [])).toBeNull();
+    }
+    expect(dropLostQuotes(`A${E}${V}${V}${b}${V}B`, { [a]: quotes[a] } as ComposerQuotes)).toBe("AB");
+  });
+});

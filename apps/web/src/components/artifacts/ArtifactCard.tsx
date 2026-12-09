@@ -22,7 +22,7 @@ import { LiveBlockCard } from "@/components/blocks/LiveBlock";
 import { PollCard } from "@/components/blocks/PollCard";
 import { MenuEntries } from "@/components/DesktopMenus";
 import { LiveCover } from "@/components/live/LiveCover";
-import { FilePanelContext, useOpenLive } from "@/components/live/open";
+import { FilePanelContext, PageFileBesideContext, useOpenLive } from "@/components/live/open";
 import { useOrg } from "@/components/org-context";
 import { canCopyImage, contextMenuHandler, copyImage, type MenuEntry } from "@/lib/context-menu";
 import { Markdown } from "@/lib/markdown";
@@ -69,6 +69,7 @@ export function ArtifactCard({ artifact: ref, alone = false }: { artifact: Artif
   const a = full ?? quickFile(ref);
   const openLive = useOpenLive();
   const beside = useContext(FilePanelContext);
+  const pageFiles = useContext(PageFileBesideContext);
   // A live file is the file as it is now (ADR 0196 §7), whichever version the message named: its head's preview.
   const live = Boolean(a && isLiveFileKind(a.kind));
   const head = useArtifact(org.id, live && ref.version ? ref.id : null).data;
@@ -99,7 +100,8 @@ export function ArtifactCard({ artifact: ref, alone = false }: { artifact: Artif
   const shown = full ? (a.shownVersion < a.version ? a.shownVersion : undefined) : a.shownVersion;
   const openWindow = () => viewer.open(a.id, shown);
   // So does an HTML file drawn as a page (fork): there it gets "Citar" and "Selecionar bloco" for that conversation.
-  const pageBeside = a.kind === "html" || opensAsPage(a.content) ? beside : null;
+  // Not from a side thread: docking it there would close the thread, so it keeps its window.
+  const pageBeside = a.kind === "html" || (pageFiles && opensAsPage(a.content)) ? beside : null;
   const open = () => {
     if (live) openLive(a.id);
     else if (pageBeside) pageBeside(a.id, shown);

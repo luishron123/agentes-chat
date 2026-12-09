@@ -13,6 +13,12 @@ type Navigate = ReturnType<typeof useNavigate>;
  */
 export const FilePanelContext = createContext<((fileId: string, version?: number) => void) | null>(null);
 
+/**
+ * Whether an HTML file drawn as a page (fork) may dock in that panel too. A side thread's panel is its channel's, and
+ * docking there closes the thread: there it opens in its window, the thread and its draft staying open.
+ */
+export const PageFileBesideContext = createContext(true);
+
 /** Opens a live file from a preview: beside the conversation when there is one, else on its own page. */
 export function useOpenLive() {
   const beside = useContext(FilePanelContext);

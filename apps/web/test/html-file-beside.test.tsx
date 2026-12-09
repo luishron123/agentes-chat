@@ -46,7 +46,7 @@ const drafted = () => ({
 const PICKED = { left: 10, top: 40, right: 140, bottom: 58 };
 
 /** An HTML file Ada attached in the engineering channel. */
-async function withHtmlFile(state: ReturnType<typeof seedState>) {
+async function withHtmlFile(state: ReturnType<typeof seedState>, threadId: string | null = null) {
   const api = createFakeApi(state);
   const source = '<h1 id="hero">Painel de vendas</h1><p>Meta batida em novembro</p>';
   const file = await api.artifacts.upload(ORG_ID, new File([source], "painel.html", { type: "text/html" }), {
@@ -55,7 +55,7 @@ async function withHtmlFile(state: ReturnType<typeof seedState>) {
   state.messages.push({
     id: "m-page",
     channelId: ENG_ID,
-    threadId: null,
+    threadId,
     author: { type: "agent", id: ADA_ID },
     body: "O painel.",
     mentionedAgentIds: [],
@@ -208,5 +208,56 @@ describe("an HTML file attached in a conversation", () => {
     } finally {
       media.mockRestore();
     }
+  });
+});
+
+describe("an HTML file attached in a side thread", () => {
+  const threadPane = () => screen().queryByRole("complementary", { name: "Thread" }) as HTMLElement | null;
+  const threadBox = () => threadPane()?.querySelector("textarea") as HTMLTextAreaElement;
+
+  test("opens in its window: the thread stays open, its draft as typed, nothing docks beside the channel", async () => {
+    const state = seedState();
+    const { api } = await withHtmlFile(state, "m-1");
+    const app = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}?thread=m-1`, { api });
+    await settle(12);
+    await act(async () => fireEvent.change(threadBox(), { target: { value: "meu comentário" } }));
+    await settle(2);
+    await click(within(threadPane() as HTMLElement).getByRole("button", { name: "Abrir painel.html" }));
+    await settle(6);
+    expect(screen().getByRole("dialog", { name: "painel.html" })).toBeTruthy();
+    expect(side()).toBeNull();
+    expect(app.router.state.location.search).toMatchObject({ thread: "m-1" });
+    expect(app.router.state.location.search).not.toHaveProperty("file");
+    expect(threadPane()).toBeTruthy();
+    expect(draftOf(threadBox())).toBe("meu comentário");
+  });
+
+  test("an agent's page in the thread still docks beside the channel, as before", async () => {
+    const state = seedState();
+    const api = createFakeApi(state);
+    const page = await state.drive?.create(ORG_ID, {
+      title: "Página de status",
+      channelId: ENG_ID,
+      content: { kind: "html", html: "<h1>Status</h1>" },
+    });
+    if (!page) throw new Error("no page");
+    state.messages.push({
+      id: "t-page",
+      channelId: ENG_ID,
+      threadId: "m-1",
+      author: { type: "agent", id: ADA_ID },
+      body: "A página.",
+      mentionedAgentIds: [],
+      agentRunId: null,
+      createdAt: new Date(NOW.getTime() - 60_000).toISOString(),
+      meta: { artifacts: [{ id: page.id, version: 1 }] },
+    });
+    const app = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}?thread=m-1`, { api });
+    await settle(12);
+    await click(within(threadPane() as HTMLElement).getByRole("button", { name: "Abrir Página de status" }));
+    await settle(6);
+    await waitFor(() => expect(side()).toBeTruthy());
+    expect(app.router.state.location.search).toMatchObject({ file: page.id });
+    expect(screen().queryByRole("dialog")).toBeNull();
   });
 });

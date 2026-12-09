@@ -381,7 +381,7 @@ import { useUploadFailed } from "@/components/Limits";
 import { CodePanel, lastCodeCall } from "@/components/LiveCode";
 import { ErrorState, LoadingConversation } from "@/components/Loading";
 import { ResolveButton, ResolvedLine } from "@/components/live/media/ResolveBits";
-import { FilePanelContext } from "@/components/live/open";
+import { FilePanelContext, PageFileBesideContext } from "@/components/live/open";
 import { LiveQuoteBar, LiveRefLine } from "@/components/live/TalkBits";
 import { useFileTalk } from "@/components/live/talk";
 import { AwayPill, WaitingCard } from "@/components/MachineOutages";
@@ -521,15 +521,20 @@ const FilePanel = lazyDialog(() => import("@/components/live/FilePanel").then((m
 function ThreadsAndFiles({
   threads,
   openFile,
+  pageFiles,
   children,
 }: {
   threads: ValueStore<ChannelThreadsView | null>;
   openFile: ((fileId: string, version?: number) => void) | null;
+  /** An HTML file drawn as a page docks beside too (fork): not from a thread, whose panel is its channel's. */
+  pageFiles: boolean;
   children: ReactNode;
 }) {
   return (
     <ChannelThreadsContext.Provider value={threads}>
-      <FilePanelContext.Provider value={openFile}>{children}</FilePanelContext.Provider>
+      <FilePanelContext.Provider value={openFile}>
+        <PageFileBesideContext.Provider value={pageFiles}>{children}</PageFileBesideContext.Provider>
+      </FilePanelContext.Provider>
     </ChannelThreadsContext.Provider>
   );
 }
@@ -3048,7 +3053,7 @@ function ChannelView({
         <MessageLookContext.Provider value={look}>
           <ChannelActionsContext.Provider value={actions}>
             {/* A thread's previews open their file beside its conversation, not inside the thread. */}
-            <ThreadsAndFiles threads={threadsStore} openFile={thread ? outerFile : openFilePanel}>
+            <ThreadsAndFiles threads={threadsStore} openFile={thread ? outerFile : openFilePanel} pageFiles={!thread}>
               {/* A DM with an agent reads as one centered column; channels, threads and DMs between people
             are a left-aligned team chat. */}
               <Tag

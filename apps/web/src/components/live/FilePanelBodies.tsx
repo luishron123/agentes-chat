@@ -1,8 +1,9 @@
-import { type ArtifactDetail, useArtifact } from "@agenteschat/client";
+import { type ArtifactDetail, type ArtifactFileContent, useArtifact } from "@agenteschat/client";
 import { Button, CloseButton, MenuItem, MoreMenu, Spinner } from "@agenteschat/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useArtifactDownload } from "@/components/artifacts/ArtifactActions";
+import { usePageText } from "@/components/artifacts/FileView";
 import { type FrameSelection, HtmlFrame } from "@/components/artifacts/HtmlFrame";
 import { useArtifactViewer } from "@/components/artifacts/viewer-context";
 import { LiveBlock } from "@/components/blocks/LiveBlock";
@@ -156,19 +157,57 @@ export function BlockBeside({ fileId, version, controls }: BesideProps) {
 }
 
 /**
- * An agent's page beside its conversation, filling the panel under its bar, isolated as everywhere (`HtmlFrame`).
+ * An agent's page (or an HTML file drawn as a page, fork) beside its conversation, filling the panel under its bar, isolated as everywhere (`HtmlFrame`).
  * Words selected in it get "Citar" (`FrameQuoteSelection`). "Selecionar bloco", first on the bar: while on, a click on
  * one of the page's blocks quotes that block the same way, one after another, and the page's own links and buttons do
  * nothing. Esc goes to the Citar button, then turns "Selecionar bloco" off (in the page, or in the composer where a
  * picked block has just gone), then closes the panel.
  */
 export function PageBeside({ fileId, version, controls }: BesideProps) {
-  const { t } = useTranslation();
   const { org } = useOrg();
   const a = useArtifact(org.id, fileId, version).data;
+  // An HTML file (fork): its text comes as the viewer reads it, then it is a page like an agent's.
+  if (a?.content.kind === "file") return <FilePageBeside artifact={a} version={version} controls={controls} />;
+  return (
+    <PageBody
+      artifact={a}
+      page={a?.content.kind === "html" ? a.content.html : null}
+      version={version}
+      controls={controls}
+    />
+  );
+}
+
+function FilePageBeside({
+  artifact,
+  version,
+  controls,
+}: {
+  artifact: ArtifactDetail;
+  version?: number;
+  controls: LivePanelControls;
+}) {
+  const content = artifact.content as ArtifactFileContent;
+  const { html, failed } = usePageText(content, artifact.id, artifact.shownVersion, true);
+  return <PageBody artifact={artifact} page={html} failed={failed} version={version} controls={controls} />;
+}
+
+function PageBody({
+  artifact: a,
+  page,
+  failed,
+  version,
+  controls,
+}: {
+  artifact: ArtifactDetail | undefined;
+  page: string | null;
+  failed?: boolean;
+  version?: number;
+  controls: LivePanelControls;
+}) {
+  const { t } = useTranslation();
   const [selection, setSelection] = useState<FrameSelection | null>(null);
   const [picking, setPicking] = useState(false);
-  const page = a?.content.kind === "html" ? a.content.html : null;
   const title = a?.title || t("live.conversation.untitled");
   const quote = controls.onQuote;
   const dismiss = () => {
@@ -221,6 +260,8 @@ export function PageBeside({ fileId, version, controls }: BesideProps) {
                 }
               : {})}
           />
+        ) : failed ? (
+          <p className="lf-side-item__wait small muted">{t("files.previewFailed")}</p>
         ) : (
           <Loading label={t("live.shell.loading")} />
         )}

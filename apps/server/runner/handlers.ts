@@ -31,6 +31,7 @@ import type { AccountFolders, AccountGrant, AccountManager, RefusalSeen } from "
 import type { AppControl } from "./apps";
 import { type BrainManager, brainKey } from "./brain";
 import { type AntigravityBrainTurnRequest, handleAntigravityBrainTurn } from "./brain-antigravity";
+import type { AgyAcpServers } from "./brain-antigravity-acp";
 import { type CodexBrainEvent, type CodexBrainTurnRequest, handleCodexBrainTurn } from "./brain-codex";
 import type { CodexAppServers } from "./brain-codex-app";
 import { type CursorBrainTurnRequest, handleCursorBrainTurn } from "./brain-cursor";
@@ -377,6 +378,8 @@ export interface HandlerContext {
     runs: Map<string, McpTaskInfo>;
     /** Protocol 15: long-lived `codex app-server`s (turns take messages mid-turn); without it, `codex exec`. */
     app?: CodexAppServers;
+    /** Kept `agy acp` processes (ADR 0143, "Persistent ACP mode"), on when its flag file says; without it, `agy -p`. */
+    agyAcp?: AgyAcpServers;
     /**
      * System mode, in a worker: the account folders lent to this agent (`accounts` is root's), and its own folder
      * for an account root keeps (`agentHome`, protocol 29).
@@ -1681,14 +1684,16 @@ async function doCodexTurn(
   }
   // A Codex turn's timings on its final event, as Claude Code turns give them: its first event, and whether a process
   // already open took it (`warm`, an app-server's). Only Codex says `warm`: another CLI's would read as a cold start.
+  // So does an Antigravity turn a kept `agy acp` ran (`agyAcp`), never one on `-p`.
   const timedHere = !cursor && !opencode && !grok && !agy && !devin;
   const startedAt = Date.now();
   let firstEventMs: number | undefined;
   let warm = false;
+  let agyAcp = false;
   const emit = (event: CodexBrainEvent) => {
     if (ended) return;
     if (event.type === "done" || event.type === "error") {
-      if (timedHere && !event.timings)
+      if ((timedHere || agyAcp) && !event.timings)
         event = { ...event, timings: { warm, ...(firstEventMs === undefined ? {} : { firstEventMs }) } };
       final = event;
       ended = true;
@@ -1729,9 +1734,17 @@ async function doCodexTurn(
           ...(ctx.accounts || codex.accounts ? { accounts: ctx.accounts ?? codex.accounts } : {}),
           ...(codex.spawn ? { spawn: codex.spawn } : {}),
           ...(ctx.grant ? { grant: ctx.grant } : {}),
+          ...(codex.agyAcp ? { acp: codex.agyAcp } : {}),
         },
         req as unknown as AntigravityBrainTurnRequest,
-        { signal: scope.signal, emit },
+        {
+          signal: scope.signal,
+          emit,
+          warm: (w) => {
+            warm = w;
+            agyAcp = true;
+          },
+        },
       );
     } else if (grok) {
       await handleGrokBrainTurn(

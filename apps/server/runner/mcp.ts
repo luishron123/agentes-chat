@@ -104,6 +104,11 @@ export interface McpTaskInfo {
   delegated?: DelegatedSurface;
   /** A brain process's local MCP servers with Vault keys (`relay-local`), by name: the runner starts them. */
   local?: Map<string, LocalSpawn>;
+  /**
+   * Tool calls the bridge took for this entry and relayed to the server, counted when present: a kept `agy acp`'s
+   * turn reads it to know it acted (never sent again on `-p`), even when the CLI died before saying so.
+   */
+  relayed?: number;
 }
 
 /** One block of a tool's result (MCP `content`). */
@@ -560,6 +565,7 @@ export class McpBridge {
       args,
       ...(info.serverToken ? { token: info.serverToken } : {}),
     };
+    if (info.relayed !== undefined) info.relayed++;
     this.opts.onCall?.(taskId, 1);
     try {
       return await this.relayAndWait(callId, tool, frame, !info.runId || RESEND_SAFE.has(tool));

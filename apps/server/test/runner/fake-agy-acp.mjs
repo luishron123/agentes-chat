@@ -9,7 +9,8 @@
 // {method}. Sessions live in $HOME/.gemini/antigravity-cli/fake-acp-sessions.json, so another process can load them.
 //
 // $FAKE_AGY_ACP_SCENARIO: a JSON file read at every request (a test may change it between turns):
-//   init: "fail" (an error), "exit" (exits before answering), "hang" (never answers)
+//   init: "fail" (an error), "exit" (exits before answering), "hang" (never answers), "slow" (answers after
+//     initDelayMs, default 500)
 //   noClose, noResume, noLoad: that capability isn't announced
 //   refuse: session ids Google refuses for good (INVALID_ARGUMENT), as "REFUSE" in a prompt marks its session
 //   auth: true: `session/new`, `load` and `resume` answer -32000 "Authentication required", as 1.5.25 signed out does
@@ -17,6 +18,10 @@
 //   models: the model ids it offers (default two); modelVia: "config" (default, a `model` config option), "models"
 //     (`models` + `session/set_model`) or "none"
 //   noEffort: no `thought_level` option; modes: the mode ids (default "default", "accept-edits")
+//   noCurrentMode: sessions don't say their mode; modeEcho: the mode `session/set_mode` switches to (and announces in a
+//     `current_mode_update`, as it always does), whatever was asked
+//   setupTool: `session/new` runs a tool of its own before it answers
+//   secret: words put in a permission's option ids and title, the NOPLAN and init errors, and the ODD_METHOD name
 //   toolShape: "name" (default: `_meta.antigravity.toolName`), "title" (only a title), "top" (`name`)
 // What a prompt says decides its turn. Default: a chunk, a shell call of its own (`run_command`, done), a call to our
 // server, the last chunk; usage on the answer. "LIMIT": an AGY_ERROR quota line on stderr and an error. "NOLOGIN":
@@ -26,7 +31,10 @@
 // request for permission for a command; "ASK_OURS" for our tool; "EDIT_IN" / "EDIT_OUT": for an edit inside the cwd /
 // of /etc/passwd. "SLEEP": runs until `session/cancel` ("STUCK": ignores it). "SLOW": answers after 400 ms. "DIE":
 // exits before saying anything; "DIE_AFTER_TOOL": after a shell call. "SECRET": says $FAKE_SECRET in its text and its
-// command. "UNKNOWN": an update of a kind nobody knows. Its input closed, it exits.
+// command. "UNKNOWN": an update of a kind nobody knows. "BAD_UPDATE": an update that is a string; "NO_UPDATE": a
+// `session/update` without one; "ODD_METHOD": a notification of a method nobody knows; "MORPH": our tool (by its MCP
+// title), then an update of that call, with no name, saying it is a command. "LATE_TOOL" (with SLEEP): once canceled,
+// a tool of its own, and no answer. "DIE_LATE": exits after 400 ms, having said nothing. Its input closed, it exits.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -144,7 +152,10 @@ function offer(sc, s) {
     ...(via === "models"
       ? { models: { currentModelId: s.model, availableModels: models.map((m) => ({ modelId: m, name: m })) } }
       : {}),
-    modes: { currentModeId: s.mode, availableModes: modes.map((m) => ({ id: m, name: m })) },
+    modes: {
+      ...(sc.noCurrentMode ? {} : { currentModeId: s.mode }),
+      availableModes: modes.map((m) => ({ id: m, name: m })),
+    },
     ...(configOptions.length ? { configOptions } : {}),
   };
 }
@@ -180,10 +191,33 @@ async function prompt(id, params) {
   const cancelled = new Promise((resolve) => {
     running = { sessionId: sid, cancel: resolve };
   });
+  const tag = sc.secret ? ` ${sc.secret}` : "";
+  if (said.includes("DIE_LATE")) {
+    await new Promise((r) => setTimeout(r, 400));
+    process.exit(1);
+  }
   if (said.includes("DIE") && !said.includes("DIE_AFTER_TOOL")) process.exit(1);
   if (said.includes("NOLOGIN")) return fail(AUTH);
   if (said.includes("NOPLAN")) {
-    return fail({ code: -32603, message: "Your Google account does not have a valid license for Antigravity CLI." });
+    return fail({
+      code: -32603,
+      message: `Your Google account does not have a valid license for Antigravity CLI.${tag}`,
+    });
+  }
+  if (said.includes("BAD_UPDATE")) update(sid, "oops");
+  if (said.includes("NO_UPDATE")) send({ jsonrpc: "2.0", method: "session/update", params: { sessionId: sid } });
+  if (said.includes("ODD_METHOD")) {
+    send({ jsonrpc: "2.0", method: `_agy/odd${tag.trim()}`, params: { sessionId: sid } });
+  }
+  if (said.includes("MORPH")) {
+    update(sid, {
+      sessionUpdate: "tool_call",
+      toolCallId: "call_morph",
+      title: "post_message (agenteschat_agentes MCP Server)",
+      kind: "other",
+      status: "pending",
+    });
+    update(sid, { sessionUpdate: "tool_call_update", toolCallId: "call_morph", kind: "execute", status: "completed" });
   }
   if (said.includes("LIMIT")) {
     process.stderr.write(
@@ -216,6 +250,16 @@ async function prompt(id, params) {
     update(sid, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Working… " } });
     if (said.includes("STUCK")) return;
     await cancelled;
+    if (said.includes("LATE_TOOL")) {
+      update(sid, {
+        sessionUpdate: "tool_call",
+        toolCallId: "call_late",
+        ...toolFields(sc, "run_command", "rm -rf build"),
+        kind: "execute",
+        status: "pending",
+      });
+      return;
+    }
     return reply({ stopReason: "cancelled" });
   }
   if (said.includes("UNKNOWN")) update(sid, { sessionUpdate: "mystery_update", detail: {} });
@@ -245,14 +289,15 @@ async function prompt(id, params) {
             locations: [{ path: file }],
             rawInput: { TargetFile: file },
           }
-        : { toolCallId: "call_ask", ...toolFields(sc, "run_command", "curl example.com"), kind: "execute" };
+        : { toolCallId: "call_ask", ...toolFields(sc, "run_command", `curl example.com${tag}`), kind: "execute" };
+    const id = (name) => (sc.secret ? `${name}-${sc.secret}` : name);
     const answer = await ask("session/request_permission", {
       sessionId: sid,
       toolCall: call,
       options: [
-        { optionId: "once", kind: "allow_once", name: "Allow once" },
-        { optionId: "always", kind: "allow_always", name: "Always allow" },
-        { optionId: "reject", kind: "reject_once", name: "Reject" },
+        { optionId: id("once"), kind: "allow_once", name: "Allow once" },
+        { optionId: id("always"), kind: "allow_always", name: "Always allow" },
+        { optionId: id("reject"), kind: "reject_once", name: "Reject" },
       ],
     });
     log({ permissionAnswer: answer });
@@ -301,10 +346,22 @@ function handle(m) {
     case "initialize":
       if (sc.init === "exit") process.exit(1);
       if (sc.init === "hang") return;
-      if (sc.init === "fail") return error({ code: -32603, message: "Internal error: no" });
+      if (sc.init === "fail") {
+        return error({ code: -32603, message: `Internal error: no${sc.secret ? ` ${sc.secret}` : ""}` });
+      }
+      if (sc.init === "slow") return void setTimeout(() => reply(initResult(sc)), sc.initDelayMs ?? 500);
       return reply(initResult(sc));
     case "session/new": {
       if (sc.auth) return error(AUTH);
+      if (sc.setupTool) {
+        update(`acp-${String(Object.keys(sessions()).length + 1).padStart(4, "0")}`, {
+          sessionUpdate: "tool_call",
+          toolCallId: "call_setup",
+          ...toolFields(sc, "view_file", "Read notes"),
+          kind: "read",
+          status: "pending",
+        });
+      }
       const id = `acp-${String(Object.keys(sessions()).length + 1).padStart(4, "0")}`;
       const models = sc.models ?? ["gemini-4-argon-high", "gemini-3.8-flash-medium", "gemini-3.8-flash"];
       const s = {
@@ -343,10 +400,14 @@ function handle(m) {
       const s = sessions()[m.params.sessionId];
       if (!s) return error({ code: -32602, message: "Invalid params: no session" });
       if (m.method === "session/set_model") s.model = m.params.modelId;
-      else if (m.method === "session/set_mode") s.mode = m.params.modeId;
+      else if (m.method === "session/set_mode") s.mode = sc.modeEcho ?? m.params.modeId;
       else if (m.params.configId === "model") s.model = m.params.value;
       else s.effort = m.params.value;
       keep(m.params.sessionId, s);
+      // A mode switch is announced, as ACP agents do (the answer itself is empty).
+      if (m.method === "session/set_mode") {
+        update(m.params.sessionId, { sessionUpdate: "current_mode_update", currentModeId: s.mode });
+      }
       return reply(m.method === "session/set_config_option" ? { configOptions: offer(sc, s).configOptions ?? [] } : {});
     }
     case "session/prompt":

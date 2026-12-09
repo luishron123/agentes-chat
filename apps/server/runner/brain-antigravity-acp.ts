@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import type { EventEmitter } from "node:events";
-import { mkdirSync, rmSync } from "node:fs";
+import { lstatSync, mkdirSync, realpathSync, rmSync } from "node:fs";
 import path from "node:path";
 import type { CommandProfile } from "@agenteschat/adapters/command-policy";
 import { accountEnv, withoutContainers, withoutSignIns } from "./accounts";
@@ -39,24 +39,29 @@ import type { Spawn } from "./scope-gate";
  *
  * - One `agy acp --sandbox` per (agent, account, chat or not, folder), `--agent agenteschat-chat` for the team's right
  *   hand. The account's folder is its `HOME` (`prepareAgyHome` before every turn, as `-p`). One turn at a time: a
- *   process busy with another conversation sends the turn to `-p`; turns of one conversation wait for each other.
- * - Our MCP bridge is the process's (`AGENTES_MCP_RUN` = its id, a local token), as `codex app-server`'s: idle between
- *   turns (every call refused), the turn's run and server token swapped in for the turn. It reaches the CLI both
- *   through the home's `mcp_config.json` and through `mcpServers` on the session, the same command, id and token.
+ *   process busy with another conversation (or still starting) sends the turn to `-p`; turns of one conversation wait
+ *   for each other, on `-p` too. A key and a place under the caps are taken before the process is spawned.
+ * - Our MCP bridge is the process's (`AGENTES_MCP_RUN` = its id, a local token), as `codex app-server`'s: idle (every
+ *   call refused) except while a prompt runs, when the turn's run and server token are swapped in. It reaches the CLI
+ *   both through the home's `mcp_config.json` and through `mcpServers` on the session, the same command, id and token.
+ *   A call it relayed means the turn acted: never sent again on `-p`.
  * - Our conversation → the CLI's lives in the same `antigravity-chats.json` as `-p`'s. A session loaded here is used
  *   as it is; a stored one is resumed (`session/resume`, else `session/load`, whose replayed history is skipped); none,
  *   or one the CLI no longer has, starts a new one with the engine's context leading the first prompt. A conversation
- *   that took a turn elsewhere (`-p`) is stale here: closed and loaded again before its next prompt.
+ *   that took a turn elsewhere (`-p`, another process) is stale here: closed and loaded again before its next prompt.
+ *   A session the CLI holds is let go only by a `session/close` it confirmed; else the process retires.
  * - Model and effort only when the session offers them (`set_config_option`, `set_model`); otherwise `-p`, before any
- *   prompt. `work` asks for the CLI's accept-edits mode when it lists one; a request for permission is answered by
- *   `agyAcpPermission` (never "always"). A prompt that starts with "/" leads with a line, so it reaches the model.
- * - `chat`: every tool call that isn't our server's, a subagent, anything unknown or a request for permission that
- *   isn't ours stops the turn (`tools_not_locked`) and the process is killed and never used again.
+ *   prompt. The session's mode must be one it lists; `work` asks for the CLI's accept-edits mode when it lists one
+ *   that isn't loose. A request for permission is answered by `agyAcpPermission` (never "always"). A prompt that
+ *   starts with "/" leads with a line, so it reaches the model as text.
+ * - `chat`: every tool call that isn't our server's, a subagent, anything unknown or unreadable, a frame of another
+ *   method or session, or a request for permission that isn't ours stops the turn (`tools_not_locked`) and the
+ *   process is killed and never used again; before the prompt too, except a load's replayed history.
  * - Errors as `-p` reads them (`AGY_ERROR` lines, `antigravityProblem`); "Authentication required" is
  *   `not_logged_in` (never `authenticate`). A process that doesn't start or answer `initialize` sends every turn of
  *   that binary to `-p` from then on; one that dies before a turn did anything sends that turn to `-p`.
- * - `trace` in the flag: one log line per ACP frame, with its shape only (methods, kinds, key names, tool names, option
- *   kinds, error codes, token counts), never what a message, a tool or the env holds.
+ * - `trace` in the flag: one log line per ACP frame, with its shape only (known methods, key names, types, lengths,
+ *   counts, labels of closed lists), never an id, a title, the CLI's words or a value. Errors in the log likewise.
  */
 
 /** Sessions one process keeps loaded at most: past it, the least recently used one is closed. */
@@ -82,6 +87,13 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0);
 const cut = (text: string) =>
   text.length > CODEX_TOOL_OUTPUT_MAX ? `${text.slice(0, CODEX_TOOL_OUTPUT_MAX)}\n…` : text;
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms).unref?.();
+  });
+
+/** A step that took too long (`inTime`). */
+class TimeUp extends Error {}
 
 // ── The flag ────────────────────────────────────────────────────────────────
 
@@ -135,6 +147,19 @@ export function agyAcpPromptText(text: string): string {
   return /^\s*\//.test(text) ? `${AGY_ACP_PROMPT_LEAD}${text}` : text;
 }
 
+/** The CLI's mode that takes edits without asking (`--mode accept-edits` on `-p`). */
+const EDITS_MODE = /accept.?edits|auto.?edit/i;
+/** Modes that would let anything run unasked: never ours. */
+const LOOSE_MODE = /yolo|bypass|dangerous|full.?access|skip.?perm/i;
+
+const kindOf = (update: Record<string, unknown>) => str(update.sessionUpdate) || str(update.session_update);
+const callIdOf = (call: Record<string, unknown>) => str(call.toolCallId) || str(call.tool_call_id);
+/** The mode a `current_mode_update` says the session is in now; "" for anything else. */
+const modeOf = (update: unknown) =>
+  isRecord(update) && kindOf(update) === "current_mode_update"
+    ? str(update.currentModeId) || str(update.current_mode_id) || str(update.modeId)
+    : "";
+
 /** The names a tool call may carry, in the shapes a CLI may use. Never its title: that can carry the model's words. */
 function namesOf(call: Record<string, unknown>): string[] {
   const meta = rec(call._meta);
@@ -154,6 +179,7 @@ function namesOf(call: Record<string, unknown>): string[] {
 }
 
 const inputOf = (call: Record<string, unknown>) => rec(call.rawInput ?? call.raw_input);
+const hasInput = (call: Record<string, unknown>) => call.rawInput !== undefined || call.raw_input !== undefined;
 
 /** Gemini CLI's title of an MCP tool's call (`post_message (agenteschat_agentes MCP Server)`). */
 const MCP_TITLE = new RegExp(`^[\\w.-]+ \\(${CODEX_MCP_SERVER} MCP Server\\)$`);
@@ -169,7 +195,7 @@ export function agyAcpToolIsOurs(call: Record<string, unknown>): boolean {
   return MCP_TITLE.test(str(call.title));
 }
 
-/** A call's name for the transcript and the log (cut). */
+/** A call's name for the transcript and the turn's error (cut). */
 const labelOf = (call: Record<string, unknown>, max = 128) =>
   (namesOf(call)[0] ?? (str(call.title) || "tool")).slice(0, max);
 
@@ -187,24 +213,50 @@ const CHAT_QUIET = new Set([
 ]);
 const SUBAGENT = /sub.?agent|spawn.?agent|invoke.?agent|start.?agent|agent.?spawn/i;
 
+/** What a `chat` turn saw of a call of ours when it let it by: every later update of it must say the same. */
+export interface AgyAcpCallIdentity {
+  kind: string;
+  title: string;
+  /** `ServerName` of its input (`call_mcp_tool`), "" when none. */
+  server: string;
+}
+
+const identityOf = (call: Record<string, unknown>): AgyAcpCallIdentity => {
+  const input = inputOf(call);
+  return {
+    kind: str(call.kind),
+    title: str(call.title),
+    server: str(input.ServerName) || str(input.serverName) || str(input.server_name),
+  };
+};
+
 /**
- * A `chat` turn's guard over one `session/update`: a tool call that isn't our server's, a subagent, or an update of a
- * kind it doesn't know stops the turn. `ours`: the ids of the turn's calls found to be ours (an update of one may come
- * without its name). Null when the update is fine.
+ * A `chat` turn's guard over one `session/update`, closed on doubt: an update it can't read, a tool call that isn't
+ * our server's (or has no id), a subagent, or an update of a kind it doesn't know stops the turn. `ours`: the turn's
+ * calls found to be ours, with what they said then; a later update of one may come without its name, but whatever
+ * else it says (kind, title, server) must still match. Null when the update is fine.
  */
-export function agyAcpChatBreach(update: unknown, ours: Set<string>): string | null {
+export function agyAcpChatBreach(update: unknown, ours: Map<string, AgyAcpCallIdentity>): string | null {
   const stop = (why: string) => `${why}, so the turn stopped.`;
-  if (!isRecord(update)) return null;
-  const kind = str(update.sessionUpdate) || str(update.session_update);
+  if (!isRecord(update)) return stop("The Antigravity CLI sent an update this turn can't read");
+  const kind = kindOf(update);
   if (rec(rec(update._meta).antigravity).subagent !== undefined || SUBAGENT.test(kind)) {
     return stop("The Antigravity CLI started another agent");
   }
   if (kind === "tool_call" || kind === "tool_call_update") {
-    const id = str(update.toolCallId) || str(update.tool_call_id);
-    const named = namesOf(update).length > 0;
-    if (kind === "tool_call_update" && id && ours.has(id) && !named) return null;
-    if (agyAcpToolIsOurs(update)) {
-      if (id) ours.add(id);
+    const id = callIdOf(update);
+    if (!id) return stop("The Antigravity CLI sent a tool call without its id");
+    const was = ours.get(id);
+    if (was) {
+      const now = identityOf(update);
+      const same =
+        (!now.kind || now.kind === was.kind) &&
+        (!now.title || now.title === was.title) &&
+        (!hasInput(update) || now.server === was.server);
+      if (!same) return stop("The Antigravity CLI changed what one of our tool calls was");
+      if (namesOf(update).length === 0 || agyAcpToolIsOurs(update)) return null;
+    } else if (agyAcpToolIsOurs(update)) {
+      ours.set(id, identityOf(update));
       return null;
     }
     const label = labelOf(update, 64);
@@ -215,11 +267,41 @@ export function agyAcpChatBreach(update: unknown, ours: Set<string>): string | n
   return stop(`The Antigravity CLI sent something this turn doesn't allow (${kind.slice(0, 64) || "unknown"})`);
 }
 
-/** Whether `p` is `root` or inside it. */
+/** Whether `p` is `root` or inside it (as written). */
 const within = (root: string, p: string) => {
   const rel = path.relative(path.resolve(root), path.resolve(p));
   return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
 };
+
+/**
+ * Where `p` lands on disk: every link followed as far as something exists, the rest as written. Null when it can't be
+ * told (a link that leads nowhere, which a write would follow out; an unreadable link).
+ */
+function realOf(p: string): string | null {
+  const rest: string[] = [];
+  let at = path.resolve(p);
+  for (;;) {
+    let there = false;
+    try {
+      lstatSync(at);
+      there = true;
+    } catch {}
+    if (there) {
+      try {
+        return path.join(realpathSync(at), ...rest);
+      } catch {
+        return null;
+      }
+    }
+    const up = path.dirname(at);
+    if (up === at) return null;
+    rest.unshift(path.basename(at));
+    at = up;
+  }
+}
+
+/** A `..` step anywhere: the kernel takes it after a link, `path.resolve` before; never let one by. */
+const UP_STEP = /(?:^|[\\/])\.\.(?:[\\/]|$)/;
 
 /** The files a call names: its locations and the usual path fields of its input. */
 function pathsOf(call: Record<string, unknown>): string[] {
@@ -235,8 +317,9 @@ const EDIT_TOOL = /(?:write|edit|replace|create)_?(?:to_)?file|multi_?edit|apply
 
 /**
  * The runner's answer to one `session/request_permission` (its `toolCall`): our server's tools are allowed; in a
- * `chat` turn nothing else; in `work` an edit of files that are all inside `roots` (absolute paths); anything else is
- * refused, as nobody approves anything on `-p`.
+ * `chat` turn nothing else; in `work` an edit of files that are all inside `roots` (absolute, no `..`, inside both as
+ * written and once every link is followed); anything else is refused, as nobody approves anything on `-p`. Beside
+ * `--sandbox`, never instead of it.
  */
 export function agyAcpPermission(
   call: Record<string, unknown>,
@@ -248,12 +331,20 @@ export function agyAcpPermission(
   if (!edit) return "reject";
   const files = pathsOf(call);
   if (files.length === 0) return "reject";
-  return files.every((f) => path.isAbsolute(f) && o.roots.some((r) => within(r, f))) ? "allow" : "reject";
+  const realRoots = o.roots.map(realOf).filter((r): r is string => r !== null);
+  const confined = (f: string) => {
+    if (!path.isAbsolute(f) || UP_STEP.test(f) || !o.roots.some((r) => within(r, f))) return false;
+    const real = realOf(f);
+    return real !== null && realRoots.some((r) => within(r, real));
+  };
+  return files.every(confined) ? "allow" : "reject";
 }
 
 export type AgyAcpPermissionReply = {
   outcome: { outcome: "selected"; optionId: string } | { outcome: "cancelled" };
 };
+
+const optionIdOf = (o: Record<string, unknown>) => str(o.optionId) || str(o.option_id);
 
 /** The option that says the answer: `allow_once` only (never "always"), else a `reject…` one; none: cancelled. */
 export function agyAcpPermissionReply(params: unknown, answer: "allow" | "reject"): AgyAcpPermissionReply {
@@ -263,7 +354,7 @@ export function agyAcpPermissionReply(params: unknown, answer: "allow" | "reject
     answer === "allow"
       ? options.find((o) => kind(o) === "allow_once")
       : (options.find((o) => kind(o) === "reject_once") ?? options.find((o) => kind(o).startsWith("reject")));
-  const id = pick ? str(pick.optionId) || str(pick.option_id) : "";
+  const id = pick ? optionIdOf(pick) : "";
   return id ? { outcome: { outcome: "selected", optionId: id } } : { outcome: { outcome: "cancelled" } };
 }
 
@@ -298,7 +389,7 @@ export class AgyAcpTurnReader {
   /** A `chat` turn met what it doesn't allow: why it stops. */
   breach?: string;
   private afterTool = false;
-  private readonly ours = new Set<string>();
+  private readonly ours = new Map<string, AgyAcpCallIdentity>();
   private readonly tools = new Map<string, { call: Record<string, unknown>; output?: string }>();
 
   constructor(private readonly opts: { chat?: boolean; redact?: (text: string) => string; hold?: number } = {}) {}
@@ -317,15 +408,17 @@ export class AgyAcpTurnReader {
   }
 
   update(update: unknown): CodexBrainEvent[] {
-    if (!isRecord(update) || this.breach) return [];
+    if (this.breach) return [];
     if (this.opts.chat) {
+      // Before anything else, an update it can't read included.
       const breach = agyAcpChatBreach(update, this.ours);
       if (breach) {
         this.breach = breach;
         return [];
       }
     }
-    const kind = str(update.sessionUpdate) || str(update.session_update);
+    if (!isRecord(update)) return [];
+    const kind = kindOf(update);
     if (kind === "agent_message_chunk") {
       const content = rec(update.content);
       if (content.type !== undefined && content.type !== "text") return [];
@@ -339,7 +432,7 @@ export class AgyAcpTurnReader {
       return this.emitText(lead + text, false);
     }
     if (kind !== "tool_call" && kind !== "tool_call_update") return [];
-    const id = str(update.toolCallId) || str(update.tool_call_id);
+    const id = callIdOf(update);
     if (!id) return [];
     this.acted = true;
     this.afterTool = true;
@@ -412,86 +505,158 @@ export class AgyAcpTurnReader {
   }
 }
 
+// ── The trace ───────────────────────────────────────────────────────────────
+
+/** ACP's methods this runner speaks or answers: any other is "other" in the trace. */
+const TRACE_METHODS = new Set([
+  "initialize",
+  "authenticate",
+  "session/new",
+  "session/load",
+  "session/resume",
+  "session/close",
+  "session/prompt",
+  "session/cancel",
+  "session/set_mode",
+  "session/set_model",
+  "session/set_config_option",
+  "session/update",
+  "session/request_permission",
+]);
+const TRACE_UPDATES = new Set([...CHAT_QUIET, "tool_call", "tool_call_update"]);
+/** The Antigravity CLI's own tools a trace may name (read off its catalog); ours are "ours", the rest "other". */
+const TRACE_TOOLS = new Set([
+  "run_command",
+  "command_status",
+  "send_command_input",
+  "read_terminal",
+  "view_file",
+  "view_file_outline",
+  "view_code_item",
+  "list_dir",
+  "find_by_name",
+  "grep_search",
+  "codebase_search",
+  "write_to_file",
+  "replace_file_content",
+  "multi_replace_file_content",
+  "read_url_content",
+  "search_web",
+  "browser_subagent",
+  "invoke_subagent",
+  "generate_image",
+  "call_mcp_tool",
+]);
+const TOOL_KINDS = new Set(["read", "edit", "delete", "move", "search", "execute", "think", "fetch", "switch_mode"]);
+const TOOL_STATUS = new Set(["pending", "in_progress", "completed", "failed"]);
+const OPTION_KINDS = new Set(["allow_once", "allow_always", "reject_once", "reject_always"]);
+const STOP_REASONS = new Set(["end_turn", "max_tokens", "max_turn_requests", "refusal", "cancelled"]);
+const CONTENT_TYPES = new Set(["text", "image", "audio", "resource", "resource_link", "content", "diff", "terminal"]);
+const CONFIG_IDS = new Set(["model", "mode", "thought_level", "effort", "reasoning", "thinking"]);
+const TRACE_MODES = new Set(["default", "plan", "ask", "code", "architect", "agent"]);
+
+/** A value of a closed list, or "other"; "" when there is none. */
+const labelIn = (v: unknown, known: ReadonlySet<string>) => {
+  const s = str(v);
+  return s ? (known.has(s) ? s : "other") : "";
+};
+/** A method for the trace: one of `TRACE_METHODS` (with " result" or " error" after it), else "other". */
+function traceMethod(method: string): string {
+  const [base = "", phase, ...more] = method.split(" ");
+  if (!TRACE_METHODS.has(base) || more.length > 0) return "other";
+  if (phase === undefined) return base;
+  return phase === "result" || phase === "error" ? `${base} ${phase}` : "other";
+}
+const keyName = (k: string) => (/^[A-Za-z_][A-Za-z0-9_]{0,39}$/.test(k) ? k : "?");
+const keysOf = (o: Record<string, unknown>) => Object.keys(o).slice(0, 24).map(keyName).join(",");
+const modeLabel = (m: string) =>
+  LOOSE_MODE.test(m) ? "loose" : EDITS_MODE.test(m) ? "edits" : TRACE_MODES.has(m) ? m : "other";
+
 /**
- * One trace line (`trace` in the flag): a frame's shape only. Methods, update kinds, key names, a tool's names, title
- * and kind (cut), permission options' kinds, error codes and words (redacted, cut), token counts, and the ids of the
- * models, modes and options a session offers. Never a message's text, a tool's input or output, an env or a token.
+ * One trace line (`trace` in the flag): a frame's shape only. Its direction and method (known ones, else "other"), key
+ * names, types, lengths, counts and labels of closed lists (update kinds, the CLI's own tool names, a tool's kind and
+ * status, permission options' kinds, stop reasons, kinds of mode). Never an id (session, call, option, model), a
+ * title, the CLI's words in an error, a message, a tool's input or output, an env or a token.
  */
-export function agyAcpTraceLine(
-  dir: "in" | "out",
-  method: string,
-  payload: unknown,
-  clean: (text: string) => string = (t) => t,
-): string {
+export function agyAcpTraceLine(dir: "in" | "out", method: string, payload: unknown): string {
   const p = rec(payload);
-  const short = (s: string, n = 64) => clean(s).replace(/\s+/g, " ").slice(0, n);
-  const keys = (o: Record<string, unknown>) => Object.keys(o).slice(0, 24).join(",");
-  const parts = [`agy acp trace ${dir} ${method}`, `keys=${keys(p)}`];
-  const update = isRecord(p.update) ? p.update : null;
-  if (update) parts.push(`update=${short(str(update.sessionUpdate) || str(update.session_update))}`);
+  const parts = [`agy acp trace ${dir} ${traceMethod(method)}`, `keys=${keysOf(p)}`];
+  const raw = p.update ?? p.session_update;
+  const update = isRecord(raw) ? raw : null;
+  if (update) parts.push(`update=${labelIn(kindOf(update), TRACE_UPDATES) || "none"}`);
+  else if (raw !== undefined) parts.push(`update=${raw === null ? "null" : typeof raw}`);
   const call = update ?? (isRecord(p.toolCall) ? p.toolCall : isRecord(p.tool_call) ? p.tool_call : null);
   if (call) {
-    parts.push(`ukeys=${keys(call)}`);
-    const names = namesOf(call);
-    if (names.length) parts.push(`names=${names.map((n) => short(n)).join("|")}`);
-    if (str(call.title)) parts.push(`title=${short(str(call.title))}`);
-    if (str(call.kind)) parts.push(`kind=${short(str(call.kind), 32)}`);
-    if (str(call.status)) parts.push(`status=${short(str(call.status), 32)}`);
+    parts.push(`ukeys=${keysOf(call)}`);
     const input = inputOf(call);
-    if (Object.keys(input).length) parts.push(`inputKeys=${keys(input)}`);
+    const names = namesOf(call).map((n) =>
+      isOurAgyToolCall(n, { parameters: input }) ? "ours" : TRACE_TOOLS.has(n) ? n : "other",
+    );
+    if (names.length) parts.push(`names=${names.join("|")}`);
+    if (str(call.title)) parts.push(`title=${str(call.title).length}`);
+    if (str(call.kind)) parts.push(`kind=${labelIn(call.kind, TOOL_KINDS)}`);
+    if (str(call.status)) parts.push(`status=${labelIn(call.status, TOOL_STATUS)}`);
+    if (Object.keys(input).length) parts.push(`inputKeys=${keysOf(input)}`);
     const meta = rec(call._meta);
-    if (Object.keys(meta).length) parts.push(`metaKeys=${keys(meta)}`);
-    const content = rec(call.content);
-    if (str(content.type)) parts.push(`content=${short(str(content.type), 32)}`);
+    if (Object.keys(meta).length) parts.push(`metaKeys=${keysOf(meta)}`);
+    if (Array.isArray(call.content)) parts.push(`content=${call.content.length}`);
+    else if (isRecord(call.content)) parts.push(`content=${labelIn(call.content.type, CONTENT_TYPES) || "none"}`);
   }
   const options = arr(p.options).filter(isRecord);
-  if (options.length) parts.push(`options=${options.map((o) => short(str(o.kind), 32)).join(",")}`);
+  if (options.length) parts.push(`options=${options.map((o) => labelIn(o.kind, OPTION_KINDS) || "none").join(",")}`);
   const error = rec(p.error);
   if (error.code !== undefined || error.message !== undefined) {
-    const code = typeof error.code === "number" ? String(error.code) : short(str(error.code), 32);
-    parts.push(`error=${code}:${short(str(error.message), 160)}`);
+    const code = typeof error.code === "number" && Number.isFinite(error.code) ? String(error.code) : "?";
+    parts.push(`error=${code}:${str(error.message).length}`);
   }
   const usage = [p.usage, rec(p._meta).usage].find(isRecord);
   if (usage) {
     const counts = Object.entries(usage)
-      .filter(([, v]) => typeof v === "number")
-      .map(([k, v]) => `${k.slice(0, 32)}:${v}`);
+      .filter(([, v]) => typeof v === "number" && Number.isFinite(v))
+      .map(([k, v]) => `${keyName(k)}:${v}`);
     parts.push(`usage=${counts.join(",")}`);
   }
-  if (str(p.stopReason)) parts.push(`stop=${short(str(p.stopReason), 32)}`);
+  const stop = p.stopReason ?? p.stop_reason;
+  if (str(stop)) parts.push(`stop=${labelIn(stop, STOP_REASONS)}`);
   const models = rec(p.models);
   if (Object.keys(models).length) {
-    const ids = arr(models.availableModels ?? models.available_models).map((m) =>
-      short(str(rec(m).modelId) || str(rec(m).model_id) || str(rec(m).id), 48),
-    );
-    parts.push(`models=${short(str(models.currentModelId) || str(models.current_model_id), 48)}[${ids.join(",")}]`);
+    const listed = arr(models.availableModels ?? models.available_models).length;
+    const current = str(models.currentModelId) || str(models.current_model_id);
+    parts.push(`models=${listed}${current ? "+current" : ""}`);
   }
   const modes = rec(p.modes);
   if (Object.keys(modes).length) {
-    const ids = arr(modes.availableModes ?? modes.available_modes).map((m) => short(str(rec(m).id), 48));
-    parts.push(`modes=${short(str(modes.currentModeId) || str(modes.current_mode_id), 48)}[${ids.join(",")}]`);
+    const ids = arr(modes.availableModes ?? modes.available_modes).map((m) => modeLabel(str(rec(m).id)));
+    const current = str(modes.currentModeId) || str(modes.current_mode_id);
+    parts.push(`modes=${current ? modeLabel(current) : "none"}[${ids.join(",")}]`);
   }
   const config = arr(p.configOptions ?? p.config_options).filter(isRecord);
   if (config.length) {
-    parts.push(
-      `config=${config
-        .map(
-          (c) =>
-            `${short(str(c.id), 32)}:${short(str(c.category), 32)}=${short(str(c.currentValue ?? c.current_value), 32)}[${valuesOf(
-              c,
-            )
-              .map((v) => short(v, 32))
-              .join("|")}]`,
-        )
-        .join(";")}`,
+    const shown = config.map(
+      (c) =>
+        `${labelIn(c.id, CONFIG_IDS) || "none"}:${labelIn(c.category, CONFIG_IDS) || "none"}=${valuesOf(c).length}`,
     );
+    parts.push(`config=${shown.join(";")}`);
   }
   const caps = rec(p.agentCapabilities ?? p.agent_capabilities);
   if (Object.keys(caps).length) {
-    parts.push(`caps=${keys(caps)}`, `session=${keys(rec(caps.sessionCapabilities ?? caps.session_capabilities))}`);
+    const session = rec(caps.sessionCapabilities ?? caps.session_capabilities);
+    parts.push(`caps=${keysOf(caps)}`, `session=${keysOf(session)}`);
   }
   return parts.join(" ");
 }
+
+/** An error for the log: a label of a closed list, never its words. */
+function errorLabel(err: unknown): string {
+  if (err instanceof AcpError) return `code ${Number.isFinite(err.code) ? err.code : "?"}`;
+  if (err instanceof TimeUp) return "timeout";
+  const code = (err as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && /^E[A-Z]{2,20}$/.test(code)) return code;
+  return "no answer";
+}
+
+/** A version for the log: only when it looks like one. */
+const versionLabel = (v: string) => (/^[\w.+-]{1,32}$/.test(v) ? v : "?");
 
 // ── What a session offers ───────────────────────────────────────────────────
 
@@ -511,14 +676,15 @@ function valuesOf(option: Record<string, unknown>): string[] {
 interface AgySession {
   id: string;
   lastUsed: number;
-  /** A turn of its conversation ran elsewhere (`-p`): closed and loaded again before its next prompt. */
+  /** A turn of its conversation ran elsewhere (`-p`, another process): closed and loaded again before the next. */
   stale: boolean;
   model?: string;
   /** How its model is chosen: a config option, or `session/set_model` over `models`. */
   modelOption?: { configId: string; values: string[] };
   models: string[];
   effort?: { configId: string; current?: string; values: string[] };
-  mode?: string;
+  /** The mode it says it is in (undefined: it said none, so nothing is assumed). */
+  mode?: string | undefined;
   modes: string[];
 }
 
@@ -561,11 +727,6 @@ function sessionOf(id: string, answer: unknown, was?: AgySession): AgySession {
   return s;
 }
 
-/** The CLI's mode that takes edits without asking (`--mode accept-edits` on `-p`). */
-const EDITS_MODE = /accept.?edits|auto.?edit/i;
-/** Modes that would let anything run unasked: never ours. */
-const LOOSE_MODE = /yolo|bypass|dangerous|full.?access|skip.?perm/i;
-
 // ── The processes ───────────────────────────────────────────────────────────
 
 interface AgyCaps {
@@ -588,10 +749,23 @@ export function agyAcpCaps(init: unknown): AgyCaps {
   };
 }
 
+/** While a prompt runs: where its session's frames go. */
 interface TurnHooks {
   sessionId: string;
   update(update: unknown): void;
   permission(params: unknown): AgyAcpPermissionReply;
+  /** A frame of another method or session, or a request nobody serves: a `chat` turn stops. */
+  strange(): void;
+}
+
+/** While a turn's session is opened and set (before its prompt). */
+interface SetupHooks {
+  /** The session a `session/load` replays now: its updates are history, skipped (nothing runs, nothing shows). */
+  replay: string | null;
+  /** The mode each session announced meanwhile (`current_mode_update`). */
+  modes: Map<string, string>;
+  /** A `chat` process acted meanwhile: why the turn stops before its prompt. */
+  breach: string | null;
 }
 
 interface AgyLive {
@@ -608,22 +782,35 @@ interface AgyLive {
   conn: AcpConnection;
   caps: AgyCaps;
   exited: Promise<void>;
+  /** Its handshake ended and it is in the pool (until it is dropped). */
+  ready: boolean;
   /** The process exited. */
   gone: boolean;
-  /** Out of the pool (closed, or killed). */
+  /** Out of the pool (closed, or killed): until it exits it still holds its place under the caps. */
   dropped: boolean;
+  /** Why it leaves once its turn ends (the flag went off, a session it couldn't close). */
+  retire: string | null;
   bridge: McpTaskInfo | null;
+  /** Our conversations' sessions here (`codexThreadKey`). */
   sessions: Map<string, AgySession>;
+  /** Every session the CLI holds in memory, kept or not (a new one whose turn failed first): `close` lets one go. */
+  held: Set<string>;
   busy: boolean;
   lastUsed: number;
   idleSince: number;
   idleTimer: ReturnType<typeof setTimeout> | null;
   hooks: {
     turn: TurnHooks | null;
+    setup: SetupHooks | null;
     trace: boolean;
-    clean: (text: string) => string;
     stderr: ((text: string) => void) | null;
   };
+}
+
+/** A key taken before its process is spawned: `live` once it is. */
+interface AgyStarting {
+  agentId: string;
+  live: AgyLive | null;
 }
 
 export interface AgyAcpServersOptions {
@@ -668,7 +855,7 @@ function inTime<T>(p: Promise<T>, ms: number, message: string): Promise<T> {
   return Promise.race([
     p,
     new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(message)), ms);
+      timer = setTimeout(() => reject(new TimeUp(message)), ms);
     }),
   ]).finally(() => clearTimeout(timer));
 }
@@ -676,7 +863,7 @@ function inTime<T>(p: Promise<T>, ms: number, message: string): Promise<T> {
 /** "Authentication required" (ACP's -32000) or words that say so: `not_logged_in`, never `-p` nor `broken`. */
 const acpAuth = (err: unknown) => err instanceof AcpError && (err.code === -32000 || AGY_AUTH.test(err.message));
 
-/** An ACP error's words without JSON-RPC's prefix, with its data when it says more. */
+/** An ACP error's words without JSON-RPC's prefix, with its data when it says more (for the turn's error only). */
 function acpWords(err: unknown): string {
   if (!(err instanceof AcpError)) return err instanceof Error ? err.message : String(err);
   const data = typeof err.data === "string" ? err.data : str(rec(err.data).message);
@@ -692,7 +879,12 @@ type Opened =
   | { kind: "error"; events: CodexBrainEvent[] };
 
 export class AgyAcpServers {
+  /** Processes in the pool, by key. */
   private readonly live = new Map<string, AgyLive>();
+  /** Keys taken by a process on its way (reserved, spawned, handshaking). */
+  private readonly starting = new Map<string, AgyStarting>();
+  /** Every process spawned and not exited yet: starting, in the pool, or dropped and on its way out. */
+  private readonly procs = new Set<AgyLive>();
   private readonly chains = new Map<string, Promise<unknown>>();
   /** Binaries whose `agy acp` didn't start or answer `initialize`: `-p` for them from then on. */
   private readonly broken = new Set<string>();
@@ -704,9 +896,14 @@ export class AgyAcpServers {
     this.log = opts.log ?? (() => {});
   }
 
-  /** Processes alive now. */
+  /** Processes alive in the pool now. */
   get size() {
     return [...this.live.values()].filter((l) => !l.gone).length;
+  }
+
+  /** Processes not exited yet, whatever their state (starting, in the pool, on their way out). */
+  get running() {
+    return [...this.procs].filter((l) => !l.gone).length;
   }
 
   /** The processes (tests, diagnostics). */
@@ -734,19 +931,47 @@ export class AgyAcpServers {
     viaP: () => Promise<void>,
   ): Promise<void> {
     const flag = readAgyAcpFlag(turn.runnerHome);
-    if (!flag || !agyAcpOn(flag, turn.agentId, input.account.id)) {
-      // Off (or off for them now): their idle processes go, and the turn runs as it always did.
-      this.retire(turn.agentId, input.account.id);
-      return viaP();
+    const on = flag !== null && agyAcpOn(flag, turn.agentId, input.account.id);
+    const chatKey = codexThreadKey(input.sessionId, input.account.id);
+    // Turns of one conversation wait for each other, whichever way they run (the flag off included).
+    const convKey = `${turn.agentId}|${chatKey}`;
+    const prev = this.chains.get(convKey) ?? Promise.resolve();
+    const run = prev
+      .catch(() => undefined)
+      .then(async () => {
+        if (on && flag) {
+          await this.onTurn(input, opts, turn, viaP, flag, chatKey);
+          return;
+        }
+        // Off (or off for them now): their processes go (a busy one once its turn ends), a copy of this conversation
+        // they hold is stale, and the turn runs as it always did.
+        this.retire(turn.agentId, input.account.id);
+        this.markStale(turn.agentId, chatKey);
+        await viaP();
+      });
+    this.chains.set(convKey, run);
+    try {
+      await run;
+    } finally {
+      if (this.chains.get(convKey) === run) this.chains.delete(convKey);
     }
+  }
+
+  private async onTurn(
+    input: AntigravityTurnInput,
+    opts: AntigravityTurnOptions,
+    turn: AgyAcpTurn,
+    viaP: () => Promise<void>,
+    flag: AgyAcpFlag,
+    chatKey: string,
+  ): Promise<void> {
     this.limits = {
       idleMs: this.opts.idleMs ?? flag.idleMs,
       maxPerAgent: flag.maxPerAgent,
       maxTotal: flag.maxTotal,
     };
-    const chatKey = codexThreadKey(input.sessionId, input.account.id);
     const skip = async (why: string) => {
-      this.log(`agy acp skipped: ${why}; -p (${input.sessionId.slice(0, 8)})`);
+      this.log(`agy acp skipped: ${why}; -p`);
       // Its conversation goes on elsewhere: a copy loaded here is stale from now on.
       this.markStale(turn.agentId, chatKey);
       await viaP();
@@ -766,30 +991,17 @@ export class AgyAcpServers {
       if (!ended) tracked.emit({ type: "error", code: "antigravity_failed", message, retryable: true });
       return null;
     };
-    // Turns of one conversation wait for each other, whichever way they run.
-    const convKey = `${turn.agentId}|${chatKey}`;
-    const prev = this.chains.get(convKey) ?? Promise.resolve();
-    const run = prev
-      .catch(() => undefined)
-      .then(async () => {
-        const why = await this.decide(input, tracked, turn, flag, chatKey).then(
-          (w) => (w === null ? endless("The Antigravity CLI ended without an answer.") : w),
-          (err: unknown) => {
-            this.log(`agy acp turn failed: ${err instanceof Error ? err.message : String(err)}`);
-            return said ? endless("The Antigravity CLI's turn failed on this computer.") : "failed";
-          },
-        );
-        if (why === null) return;
-        // Never run again on `-p` what the process already began to say or do.
-        if (said) endless("The Antigravity CLI stopped before the turn ended.");
-        else await skip(why);
-      });
-    this.chains.set(convKey, run);
-    try {
-      await run;
-    } finally {
-      if (this.chains.get(convKey) === run) this.chains.delete(convKey);
-    }
+    const why = await this.decide(input, tracked, turn, flag, chatKey).then(
+      (w) => (w === null ? endless("The Antigravity CLI ended without an answer.") : w),
+      (err: unknown) => {
+        this.log(`agy acp turn failed (${err instanceof Error ? err.name : "error"})`);
+        return said ? endless("The Antigravity CLI's turn failed on this computer.") : "failed";
+      },
+    );
+    if (why === null) return;
+    // Never run again on `-p` what the process already began to say or do.
+    if (said) endless("The Antigravity CLI stopped before the turn ended.");
+    else await skip(why);
   }
 
   /** The turn on a process: null when it ran there (its events emitted), else why it goes to `-p`. */
@@ -827,6 +1039,8 @@ export class AgyAcpServers {
         live = undefined;
       }
     }
+    // One process per key: a key another turn is starting is busy, as a busy process is.
+    if (!live && this.starting.has(key)) return "busy";
     try {
       prepareAgyHome(input.account.home, opts.mcpCommand);
       if (chat) {
@@ -844,8 +1058,19 @@ export class AgyAcpServers {
     }
     const warm = live !== undefined;
     if (!live) {
-      if (!this.room(turn.agentId)) return "cap";
-      const started = await this.start(key, sig, input, opts, turn, flag.trace);
+      // Taken before anything waits: a turn starting meanwhile finds the key taken and counts the place.
+      const slot: AgyStarting = { agentId: turn.agentId, live: null };
+      this.starting.set(key, slot);
+      let started: AgyLive | string;
+      try {
+        started = !(await this.room(turn.agentId))
+          ? this.closed
+            ? "closed"
+            : "cap"
+          : await this.start(key, sig, input, opts, turn, flag.trace, slot);
+      } finally {
+        if (this.starting.get(key) === slot) this.starting.delete(key);
+      }
       if (typeof started === "string") return started;
       live = started;
     }
@@ -870,33 +1095,52 @@ export class AgyAcpServers {
     });
   }
 
-  /** Room for one more process: the agent's cap, then the computer's, each by closing the least recently used idle one. */
-  private room(agentId: string): boolean {
-    const alive = (f: (l: AgyLive) => boolean) => [...this.live.values()].filter((l) => !l.gone && f(l)).length;
-    const mine = (l: AgyLive) => l.agentId === agentId;
-    while (alive(mine) >= this.limits.maxPerAgent) {
-      const lru = this.lruIdle(mine);
+  /** Places held under the caps: keys taken and not spawned yet, and every process not exited (whatever its state). */
+  private held(f: (agentId: string) => boolean): number {
+    let n = 0;
+    for (const s of this.starting.values()) if (!s.live && f(s.agentId)) n++;
+    for (const l of this.procs) if (!l.gone && f(l.agentId)) n++;
+    return n;
+  }
+
+  /**
+   * Room for the place the caller already took (counted in `held`): the agent's cap, then the computer's, each by
+   * closing the least recently used idle process (the agent's own first). A process on its way out holds its place
+   * until it exits: it is killed and waited for, a few times at most. False when nothing idle is left to close.
+   */
+  private async room(agentId: string): Promise<boolean> {
+    const mine = (a: string) => a === agentId;
+    let waits = 0;
+    for (;;) {
+      if (this.closed) return false;
+      const overMine = this.held(mine) - this.limits.maxPerAgent;
+      const overAll = this.held(() => true) - this.limits.maxTotal;
+      if (overMine <= 0 && overAll <= 0) return true;
+      const own = overMine > 0;
+      const over = own ? overMine : overAll;
+      const leaving = [...this.procs].filter((l) => l.dropped && !l.gone && (!own || mine(l.agentId)));
+      if (leaving.length >= over) {
+        if (waits++ >= 3) return false;
+        for (const l of leaving) killTree(l.child, "SIGKILL");
+        await Promise.race([Promise.all(leaving.map((l) => l.exited)), sleep(CLOSE_GRACE_MS)]);
+        continue;
+      }
+      const lru = this.lruIdle((l) => mine(l.agentId)) ?? (own ? undefined : this.lruIdle(() => true));
       if (!lru) return false;
-      this.drop(lru, "the agent's cap");
+      this.drop(lru, own ? "the agent's cap" : "the computer's cap", true);
     }
-    while (alive(() => true) >= this.limits.maxTotal) {
-      const lru = this.lruIdle(mine) ?? this.lruIdle(() => true);
-      if (!lru) return false;
-      this.drop(lru, "the computer's cap");
-    }
-    return true;
   }
 
   private lruIdle(f: (l: AgyLive) => boolean): AgyLive | undefined {
     let lru: AgyLive | undefined;
     for (const l of this.live.values()) {
-      if (l.busy || !f(l)) continue;
+      if (l.busy || l.dropped || !f(l)) continue;
       if (!lru || l.lastUsed < lru.lastUsed) lru = l;
     }
     return lru;
   }
 
-  /** A new `agy acp`, handshaken; why not (`-p`) as a string. */
+  /** A new `agy acp` on the key `slot` holds, handshaken; why not (`-p`) as a string. */
   private async start(
     key: string,
     sig: string,
@@ -904,7 +1148,9 @@ export class AgyAcpServers {
     opts: AntigravityTurnOptions,
     turn: AgyAcpTurn,
     trace: boolean,
+    slot: AgyStarting,
   ): Promise<AgyLive | string> {
+    if (this.closed) return "closed";
     const platform = opts.platform ?? process.platform;
     const chat = input.chat === true;
     const bin = opts.bin ?? AGY_BIN;
@@ -933,11 +1179,18 @@ export class AgyAcpServers {
         ...(run.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
       });
     } catch (err) {
-      this.log(`agy acp didn't start: ${err instanceof Error ? err.message : String(err)}; using -p`);
+      this.log(`agy acp didn't start (${errorLabel(err)}); using -p`);
       this.broken.add(bin);
       return "broken";
     }
-    const hooks: AgyLive["hooks"] = { turn: null, trace, clean: (t) => t, stderr: null };
+    const hooks: AgyLive["hooks"] = { turn: null, setup: null, trace, stderr: null };
+    // The process, once there is one (the handlers below run only after it is).
+    let self: AgyLive | null = null;
+    /** A `chat` process may say quiet things outside a prompt, nothing more: one that acts is never used again. */
+    const outside = () => {
+      if (hooks.setup) hooks.setup.breach ??= "The Antigravity CLI acted before the turn began, so the turn stopped.";
+      if (self) this.drop(self, "a chat process acted outside its turn", true);
+    };
     const stderrText = new ConsoleDecoder();
     child.stderr?.on("data", (c: Buffer) => hooks.stderr?.(stderrText.write(c)));
     const conn = new AcpConnection(
@@ -945,28 +1198,45 @@ export class AgyAcpServers {
       child.stdout as NonNullable<ChildProcess["stdout"]>,
       {
         onNotification: (method, params) => {
-          if (hooks.trace) this.log(agyAcpTraceLine("in", method, params, hooks.clean));
-          if (method !== "session/update" || !isRecord(params)) return;
+          if (hooks.trace) this.log(agyAcpTraceLine("in", method, params));
+          const p = isRecord(params) ? params : null;
+          const sid = p ? str(p.sessionId) || str(p.session_id) : "";
+          const update: unknown = p ? (p.update ?? p.session_update) : undefined;
           const t = hooks.turn;
-          const sid = str(params.sessionId) || str(params.session_id);
-          if (!t || sid !== t.sessionId) return;
-          t.update(params.update ?? params.session_update);
+          if (t) {
+            // The turn's session's updates go to it (an unreadable one included); anything else is strange.
+            if (method === "session/update" && p && sid === t.sessionId) t.update(update);
+            else t.strange();
+            return;
+          }
+          const s = hooks.setup;
+          if (method === "session/update" && p) {
+            // A load's replay is the history: never run, never shown, never a breach.
+            if (s && s.replay !== null && sid === s.replay) return;
+            const mode = modeOf(update);
+            if (s && sid && mode) s.modes.set(sid, mode);
+            if (isRecord(update) && CHAT_QUIET.has(kindOf(update))) return;
+          }
+          if (chat) outside();
         },
         onRequest: (method, params) => {
-          if (hooks.trace) this.log(agyAcpTraceLine("in", method, params, hooks.clean));
+          if (hooks.trace) this.log(agyAcpTraceLine("in", method, params));
+          const t = hooks.turn;
           if (method !== "session/request_permission") {
-            throw new AcpError(ACP_METHOD_NOT_FOUND, `Method not found: ${method}`);
+            if (t) t.strange();
+            else if (chat) outside();
+            throw new AcpError(ACP_METHOD_NOT_FOUND, "Method not found");
           }
-          // Between turns nobody asked for anything: refused.
-          const reply = hooks.turn ? hooks.turn.permission(params) : agyAcpPermissionReply(params, "reject");
+          // Outside a prompt nobody asked for anything: refused (and in `chat`, the process goes).
+          if (!t && chat) outside();
+          const reply = t ? t.permission(params) : agyAcpPermissionReply(params, "reject");
           if (hooks.trace) {
-            const picked = reply.outcome.outcome === "selected" ? reply.outcome.optionId : "cancelled";
-            const kind = str(
-              arr(rec(params).options)
-                .filter(isRecord)
-                .find((o) => str(o.optionId) === picked)?.kind,
-            );
-            this.log(`agy acp trace answer ${method} ${kind || picked}`.slice(0, 200));
+            const picked = reply.outcome.outcome === "selected" ? reply.outcome.optionId : "";
+            const option = arr(rec(params).options)
+              .filter(isRecord)
+              .find((o) => optionIdOf(o) === picked);
+            const label = picked ? labelIn(option?.kind, OPTION_KINDS) || "other" : "cancelled";
+            this.log(`agy acp trace answer ${traceMethod(method)} ${label}`);
           }
           return reply;
         },
@@ -985,33 +1255,40 @@ export class AgyAcpServers {
       conn,
       caps: { load: false, resume: false, close: false, version: "" },
       exited: Promise.resolve(),
+      ready: false,
       gone: false,
       dropped: false,
+      retire: null,
       bridge: null,
       sessions: new Map(),
+      held: new Set(),
       busy: false,
       lastUsed: Date.now(),
       idleSince: awakeClock.read(),
       idleTimer: null,
       hooks,
     };
+    self = live;
+    slot.live = live;
+    this.procs.add(live);
     live.exited = new Promise<void>((resolve) => {
       let settled = false;
       const end = (why: string) => {
         if (settled) return;
         settled = true;
         live.gone = true;
+        this.procs.delete(live);
         conn.close(new Error(why));
-        // Gone while idle: forgotten; the next turn starts another (its sessions load again).
-        if (!live.busy && !live.dropped) this.drop(live, "exited");
+        // Gone while idle in the pool: forgotten; the next turn starts another (its sessions load again).
+        if (live.ready && !live.busy && !live.dropped) this.drop(live, "exited");
         resolve();
       };
       const proc = child as unknown as EventEmitter;
-      proc.on("error", (err: Error) => end(err.message));
+      proc.on("error", () => end("The Antigravity CLI couldn't run"));
       proc.on("close", (code: number | null) => end(`The Antigravity CLI exited with code ${code ?? "?"}`));
     });
     try {
-      if (trace) this.log(agyAcpTraceLine("out", "initialize", {}, hooks.clean));
+      if (trace) this.log(agyAcpTraceLine("out", "initialize", {}));
       const init = await inTime(
         conn.request<unknown>("initialize", {
           protocolVersion: ACP_PROTOCOL_VERSION,
@@ -1021,22 +1298,23 @@ export class AgyAcpServers {
         this.opts.startTimeoutMs ?? SETUP_TIMEOUT_MS,
         "The Antigravity CLI took too long to start",
       );
-      if (trace) this.log(agyAcpTraceLine("in", "initialize result", init, hooks.clean));
+      if (trace) this.log(agyAcpTraceLine("in", "initialize result", init));
       live.caps = agyAcpCaps(init);
     } catch (err) {
+      // The runner stopping killed it: nothing wrong with the binary.
+      if (this.closed) {
+        this.drop(live, "the runner is stopping", true);
+        return "closed";
+      }
       // An older CLI without `acp`, a refused handshake, no answer: `-p` for this binary from now on.
-      this.log(`agy acp handshake failed (${acpWords(err).slice(0, 200)}); using -p`);
+      this.log(`agy acp handshake failed (${errorLabel(err)}); using -p`);
       this.broken.add(bin);
-      live.dropped = true;
-      conn.close();
-      killTree(child, "SIGKILL");
+      this.drop(live, "its handshake failed", true);
       return "broken";
     }
-    // The runner began to stop during the handshake: nothing would close this process.
-    if (this.closed) {
-      live.dropped = true;
-      conn.close();
-      killTree(child, "SIGKILL");
+    // The runner began to stop during the handshake.
+    if (this.closed || live.dropped) {
+      this.drop(live, "the runner is stopping", true);
       return "closed";
     }
     const bridge: McpTaskInfo = {
@@ -1048,25 +1326,27 @@ export class AgyAcpServers {
       folder: turn.folder,
     };
     live.bridge = bridge;
+    live.ready = true;
+    // Its first turn is the one that started it: nobody else takes it meanwhile.
+    live.busy = true;
     this.opts.runs.set(id, bridge);
     this.live.set(key, live);
-    this.log(`agy acp for ${turn.agentId.slice(0, 8)} started (${live.caps.version || "?"})`);
+    this.log(`agy acp for ${turn.agentId.slice(0, 8)} started (${versionLabel(live.caps.version)})`);
     return live;
   }
 
   /** A request of ours, traced when the flag says so. */
   private rpc<T = unknown>(live: AgyLive, method: string, params: unknown): Promise<T> {
-    const clean = live.hooks.clean;
-    if (live.hooks.trace) this.log(agyAcpTraceLine("out", method, params, clean));
+    if (live.hooks.trace) this.log(agyAcpTraceLine("out", method, params));
     return live.conn.request<T>(method, params).then(
       (r) => {
-        if (live.hooks.trace) this.log(agyAcpTraceLine("in", `${method} result`, r, clean));
+        if (live.hooks.trace) this.log(agyAcpTraceLine("in", `${method} result`, r));
         return r;
       },
       (err: unknown) => {
         if (live.hooks.trace) {
           const error = err instanceof AcpError ? { code: err.code, message: err.message } : { message: "closed" };
-          this.log(agyAcpTraceLine("in", `${method} error`, { error }, clean));
+          this.log(agyAcpTraceLine("in", `${method} error`, { error }));
         }
         throw err;
       },
@@ -1084,6 +1364,11 @@ export class AgyAcpServers {
     });
   }
 
+  /** The bridge back to idle (every call refused), while the process is in the pool. */
+  private idleBridge(live: AgyLive) {
+    if (live.bridge && !live.dropped) this.opts.runs.set(live.id, live.bridge);
+  }
+
   private async onLive(
     live: AgyLive,
     input: AntigravityTurnInput,
@@ -1095,31 +1380,55 @@ export class AgyAcpServers {
     live.busy = true;
     if (live.idleTimer) clearTimeout(live.idleTimer);
     live.idleTimer = null;
-    const clean = (t: string) => (opts.redact ? opts.redact(t) : t);
-    live.hooks.clean = clean;
-    // The bridge relays for this run now, with its server token.
-    this.opts.runs.set(live.id, {
-      token: live.token,
-      missionId: "",
-      running: true,
-      cwd: input.cwd,
-      folder: turn.folder,
-      runId: input.runId,
-      serverToken: input.mcp.token,
-      ...(opts.redact ? { redact: opts.redact } : {}),
-    });
     try {
       return await this.runOn(live, input, opts, turn, chatKey, warm);
     } finally {
       live.busy = false;
       live.hooks.turn = null;
+      live.hooks.setup = null;
       live.hooks.stderr = null;
-      live.hooks.clean = (t) => t;
       live.lastUsed = Date.now();
-      if (live.bridge && this.opts.runs.has(live.id)) this.opts.runs.set(live.id, live.bridge);
+      this.idleBridge(live);
       if (live.gone && !live.dropped) this.drop(live, "exited");
+      else if (live.retire && !live.dropped) this.drop(live, live.retire);
       else if (this.live.get(live.key) === live && !live.dropped) this.armIdle(live);
     }
+  }
+
+  /** Lets one of the CLI's sessions go: true only when it confirmed `session/close`. */
+  private async unload(live: AgyLive, sessionId: string): Promise<boolean> {
+    if (!live.caps.close || live.gone || live.dropped) return false;
+    try {
+      await inTime(
+        this.rpc(live, "session/close", { sessionId }),
+        this.opts.startTimeoutMs ?? SETUP_TIMEOUT_MS,
+        "The Antigravity CLI took too long to answer",
+      );
+      live.held.delete(sessionId);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Room for one more session in the CLI's memory: past `AGY_ACP_MAX_SESSIONS` the least recently used one closes
+   * (one no conversation keeps here first). False when one couldn't be closed: the process retires.
+   */
+  private async fit(live: AgyLive): Promise<boolean> {
+    while (live.held.size >= AGY_ACP_MAX_SESSIONS) {
+      const kept = new Set([...live.sessions.values()].map((s) => s.id));
+      let victim = [...live.held].find((id) => !kept.has(id));
+      if (!victim) {
+        let lru: [string, AgySession] | undefined;
+        for (const entry of live.sessions) if (!lru || entry[1].lastUsed < lru[1].lastUsed) lru = entry;
+        if (!lru) return false;
+        live.sessions.delete(lru[0]);
+        victim = lru[1].id;
+      }
+      if (!(await this.unload(live, victim))) return false;
+    }
+    return true;
   }
 
   /** The session of our conversation on this process: loaded already, resumed or loaded, or a new one. */
@@ -1128,83 +1437,73 @@ export class AgyAcpServers {
     input: AntigravityTurnInput,
     opts: AntigravityTurnOptions,
     chatKey: string,
+    setup: SetupHooks,
   ): Promise<Opened> {
-    const setup = <T>(p: Promise<T>) =>
+    const ask = <T>(p: Promise<T>) =>
       inTime(p, this.opts.startTimeoutMs ?? SETUP_TIMEOUT_MS, "The Antigravity CLI took too long to answer");
-    const clean = live.hooks.clean;
+    const clean = (t: string) => (opts.redact ? opts.redact(t) : t);
     const authFailed = (err: unknown): Opened => ({
       kind: "error",
       events: antigravityProblem(clean(acpWords(err)), { auth: true }),
     });
+    const lost = (why: string): Opened => ({ kind: "skip", why: live.gone ? "died" : why });
     const stored = opts.chats.get(chatKey);
-    let s = live.sessions.get(chatKey);
-    if (s && (s.stale || s.id !== stored)) {
-      // A copy older than the conversation (a turn ran on `-p` meanwhile): closed here, loaded again.
-      const old = s;
+    const s = live.sessions.get(chatKey);
+    if (s && !s.stale && s.id === stored) return { kind: "ok", session: s, fresh: false };
+    if (s) {
+      // A copy older than the conversation (a turn ran elsewhere meanwhile): closed here, else the process goes.
       live.sessions.delete(chatKey);
-      s = undefined;
-      if (live.caps.close) {
-        try {
-          await setup(this.rpc(live, "session/close", { sessionId: old.id }));
-        } catch (err) {
-          if (!(err instanceof AcpError)) return { kind: "skip", why: "died" };
-        }
-      }
+      if (!(await this.unload(live, s.id))) return lost("stale");
     }
-    if (s) return { kind: "ok", session: s, fresh: false };
+    if (!(await this.fit(live))) return lost("sessions");
     const mcpServers = [this.bridgeOf(live, opts)];
     if (stored) {
       const method = live.caps.resume ? "session/resume" : live.caps.load ? "session/load" : null;
       // Nothing to take it up with: a new session would leave its turns behind.
       if (!method) return { kind: "skip", why: "no load" };
+      // A load replays the history as updates: skipped while it runs (`replay`), none of them is this turn's.
+      if (method === "session/load") setup.replay = stored;
       try {
-        // A load replays the history as updates: none of them is this turn's (no hooks yet).
-        const r = await setup(this.rpc(live, method, { sessionId: stored, cwd: input.cwd, mcpServers }));
-        this.fit(live);
+        const r = await ask(this.rpc(live, method, { sessionId: stored, cwd: input.cwd, mcpServers }));
+        live.held.add(stored);
         const loaded = sessionOf(stored, r);
         live.sessions.set(chatKey, loaded);
         return { kind: "ok", session: loaded, fresh: false };
       } catch (err) {
-        if (!(err instanceof AcpError)) return { kind: "skip", why: "died" };
+        if (!(err instanceof AcpError)) return lost("died");
         if (acpAuth(err)) return authFailed(err);
         // Lost (another home, a cleaned folder): a new session, with the context again, as `-p` does.
-        this.log(`agy acp: conversation ${stored.slice(0, 8)} not loaded (${clean(acpWords(err)).slice(0, 120)})`);
+        this.log(`agy acp: a conversation didn't load (${errorLabel(err)})`);
         opts.chats.delete(chatKey);
+      } finally {
+        setup.replay = null;
       }
     }
     try {
-      const r = await setup(this.rpc(live, "session/new", { cwd: input.cwd, mcpServers }));
+      const r = await ask(this.rpc(live, "session/new", { cwd: input.cwd, mcpServers }));
       const id = str(rec(r).sessionId) || str(rec(r).session_id);
       if (!id) return { kind: "skip", why: "no session" };
+      // Held from now on, kept or not: a turn that fails before the prompt is taken still leaves it in memory.
+      live.held.add(id);
       return { kind: "ok", session: sessionOf(id, r), fresh: true };
     } catch (err) {
-      if (!(err instanceof AcpError)) return { kind: "skip", why: "died" };
+      if (!(err instanceof AcpError)) return lost("died");
       if (acpAuth(err)) return authFailed(err);
-      this.log(`agy acp: no new session (${clean(acpWords(err)).slice(0, 120)})`);
+      this.log(`agy acp: no new session (${errorLabel(err)})`);
       return { kind: "skip", why: "session" };
-    }
-  }
-
-  /** Room for one more loaded session: the least recently used one closes. */
-  private fit(live: AgyLive) {
-    while (live.sessions.size >= AGY_ACP_MAX_SESSIONS) {
-      let lru: [string, AgySession] | undefined;
-      for (const entry of live.sessions) if (!lru || entry[1].lastUsed < lru[1].lastUsed) lru = entry;
-      if (!lru) return;
-      live.sessions.delete(lru[0]);
-      if (live.caps.close) void this.rpc(live, "session/close", { sessionId: lru[1].id }).catch(() => undefined);
     }
   }
 
   /**
    * The turn's model, effort and mode on the session, each changed only when it differs. Null when set; else why the
-   * turn goes to `-p` (before any prompt: it never thinks with another model).
+   * turn goes to `-p` (before any prompt: it never thinks with another model, nor in a mode nobody checked).
    */
   private async tune(
     live: AgyLive,
     s: AgySession,
     input: AntigravityTurnInput,
     profile: CommandProfile,
+    setup: SetupHooks,
   ): Promise<string | null> {
     const sessionId = s.id;
     const ask = async (method: string, params: Record<string, unknown>): Promise<boolean> => {
@@ -1239,15 +1538,18 @@ export class AgyAcpServers {
         if (!effortValue) return "effort";
       }
     }
-    // `work` takes edits without asking when the CLI has such a mode; nothing else may run unasked.
+    // Nothing is assumed of a mode the session didn't say, or of one it doesn't list.
+    const current = s.mode;
+    if (current === undefined || !s.modes.includes(current)) return "mode";
+    // `work` takes edits without asking when the CLI has such a mode that isn't loose; nothing else may run unasked.
     const work = profile === "work" && input.chat !== true;
     const fine = (m: string) => !LOOSE_MODE.test(m) && (work || !EDITS_MODE.test(m));
-    const want = work ? s.modes.find((m) => EDITS_MODE.test(m)) : undefined;
+    const want = work ? s.modes.find((m) => EDITS_MODE.test(m) && !LOOSE_MODE.test(m)) : undefined;
     const modeTo = want
-      ? s.mode !== want
+      ? current !== want
         ? want
         : undefined
-      : s.mode !== undefined && !fine(s.mode)
+      : !fine(current)
         ? (s.modes.find(fine) ?? null)
         : undefined;
     if (modeTo === null) return "mode";
@@ -1268,7 +1570,19 @@ export class AgyAcpServers {
       if (s.effort) s.effort.current = effortValue;
     }
     if (modeTo) {
-      if (!(await ask("session/set_mode", { modeId: modeTo }))) return failed("mode");
+      // What the CLI answers or announces is the mode it is in: another one than asked, and the turn goes to `-p`.
+      // Away from a mode that isn't fine, it must say so: silence there is no switch.
+      const must = !fine(current);
+      s.mode = undefined;
+      setup.modes.delete(sessionId);
+      const done = await ask("session/set_mode", { modeId: modeTo });
+      const told = s.mode ?? setup.modes.get(sessionId);
+      if (!done || (told !== undefined && told !== modeTo) || (told === undefined && must)) {
+        s.mode = told ?? current;
+        // Loaded again before its next turn: what it says then is what counts.
+        s.stale = true;
+        return failed("mode");
+      }
       s.mode = modeTo;
     }
     return null;
@@ -1286,7 +1600,7 @@ export class AgyAcpServers {
     const platform = opts.platform ?? process.platform;
     const chat = input.chat === true;
     const profile = input.profile ?? "work";
-    const clean = live.hooks.clean;
+    const clean = (t: string) => (opts.redact ? opts.redact(t) : t);
     const hold = opts.redact ? (opts.redactHold ?? 0) : 0;
     let emitted = false;
     const emit = (event: CodexBrainEvent) => {
@@ -1298,14 +1612,37 @@ export class AgyAcpServers {
     live.hooks.stderr = (text) => {
       stderr = keepStderr(stderr, text, clean, hold);
     };
+    // The bridge relays for this run only while its prompt runs. A call it took (`relayed`) may have done something
+    // the ACP frames never told: the turn acted.
+    const active: McpTaskInfo = {
+      token: live.token,
+      missionId: "",
+      running: true,
+      cwd: input.cwd,
+      folder: turn.folder,
+      runId: input.runId,
+      serverToken: input.mcp.token,
+      relayed: 0,
+      ...(opts.redact ? { redact: opts.redact } : {}),
+    };
+    const relayed = () => (active.relayed ?? 0) > 0;
+    const breached = (why: string): null => {
+      this.drop(live, "a chat process acted outside its turn", true);
+      emit({ type: "error", code: "tools_not_locked", message: why });
+      return null;
+    };
 
     // One retry, as a new session, when Google refused a resumed conversation before the turn did anything.
     for (let attempt = 0; ; attempt++) {
       // A retry reads only its own `AGY_ERROR` lines.
       stderr = "";
-      const opened = await this.openSession(live, input, opts, chatKey);
+      const setup: SetupHooks = { replay: null, modes: new Map(), breach: null };
+      live.hooks.setup = setup;
+      const opened = await this.openSession(live, input, opts, chatKey, setup);
+      if (setup.breach) return breached(setup.breach);
       if (opened.kind === "skip") {
         if (opened.why === "died") this.drop(live, "died");
+        else if (opened.why === "stale" || opened.why === "sessions") this.drop(live, "a session it couldn't close");
         return emitted ? this.failed(emit, "The Antigravity CLI stopped before the turn began.") : opened.why;
       }
       if (opened.kind === "error") {
@@ -1313,16 +1650,20 @@ export class AgyAcpServers {
         return null;
       }
       const { session, fresh } = opened;
-      const tuned = await this.tune(live, session, input, profile);
+      const tuned = await this.tune(live, session, input, profile, setup);
+      if (setup.breach) return breached(setup.breach);
       if (tuned !== null) {
         if (tuned === "died") this.drop(live, "died");
         return emitted ? this.failed(emit, "The Antigravity CLI stopped before the turn began.") : tuned;
       }
+      live.hooks.setup = null;
       if (opts.signal.aborted) {
         emit(canceledEvent);
         return null;
       }
       const sessionId = session.id;
+      // The conversation goes on here: a copy of it another process holds is stale from now on.
+      this.markStale(turn.agentId, chatKey, live);
       const reader = new AgyAcpTurnReader({
         ...(chat ? { chat: true } : {}),
         ...(opts.redact ? { redact: opts.redact, hold } : {}),
@@ -1339,35 +1680,49 @@ export class AgyAcpServers {
         session.lastUsed = Date.now();
         if (st.admitted) return;
         st.admitted = true;
-        this.fit(live);
         live.sessions.set(chatKey, session);
         opts.chats.set(chatKey, sessionId);
       };
       const stop = (why: "canceled" | "breach") => {
-        if (st.stopping) return;
+        if (st.stopping === why || st.stopping === "breach") return;
+        if (st.stopping === null) live.conn.notify("session/cancel", { sessionId });
         st.stopping = why;
-        live.conn.notify("session/cancel", { sessionId });
-        const kill = () => {
+        if (why === "breach") {
+          // A breach outranks a cancel under way: killed now, and its bridge entry gone (every call refused).
+          clearTimeout(st.killTimer);
+          st.killed = true;
+          this.drop(live, "a tool of its own in a chat turn", true);
+          return;
+        }
+        st.killTimer = setTimeout(() => {
           st.killed = true;
           killTree(live.child, "SIGKILL");
-        };
-        // A tool of its own in a `chat` turn: no waiting for it to run.
-        if (why === "breach") kill();
-        else st.killTimer = setTimeout(kill, this.opts.cancelWaitMs ?? CANCEL_WAIT_MS);
+        }, this.opts.cancelWaitMs ?? CANCEL_WAIT_MS);
+      };
+      const strange = () => {
+        if (!chat || st.stopping === "breach") return;
+        reader.breach ??= "The Antigravity CLI sent something this turn doesn't allow, so the turn stopped.";
+        stop("breach");
       };
       live.hooks.turn = {
         sessionId,
         update: (u) => {
           if (st.stopping === "breach") return;
           admit();
+          const mode = modeOf(u);
+          if (mode) session.mode = mode;
           const events = reader.update(u);
           if (reader.breach) return stop("breach");
           for (const e of events) emit(e);
         },
+        strange,
         permission: (params) => {
           const p = rec(params);
           const sid = str(p.sessionId) || str(p.session_id);
-          if (sid && sid !== sessionId) return agyAcpPermissionReply(params, "reject");
+          if (sid && sid !== sessionId) {
+            strange();
+            return agyAcpPermissionReply(params, "reject");
+          }
           const call = rec(p.toolCall ?? p.tool_call);
           const answer = agyAcpPermission(call, { chat, profile, roots: [input.cwd] });
           if (answer === "reject") {
@@ -1385,6 +1740,8 @@ export class AgyAcpServers {
       const text = agyAcpPromptText(
         cursorPrompt(input.system, input.prompt, fresh, promptMaxOn(platform), promptBytesOn(platform)),
       );
+      // The bridge relays for this run from now until the prompt ends.
+      if (!live.dropped) this.opts.runs.set(live.id, active);
       const answer = await this.rpc<unknown>(live, "session/prompt", {
         sessionId,
         prompt: [{ type: "text", text }],
@@ -1395,6 +1752,7 @@ export class AgyAcpServers {
       opts.signal.removeEventListener("abort", onAbort);
       clearTimeout(st.killTimer);
       live.hooks.turn = null;
+      this.idleBridge(live);
 
       if (st.stopping === "breach") {
         // Never used again after a breach, whatever it did since.
@@ -1440,14 +1798,15 @@ export class AgyAcpServers {
       }
       const err = answer.error;
       if (!(err instanceof AcpError) || live.gone) {
-        // The process went mid-turn. Nothing out of the turn yet: `-p` once. Something done: never again.
+        // The process went mid-turn. Nothing out of the turn yet, and nothing through the bridge: `-p` once.
+        // Something done: never again (and a call the bridge relayed may have done more than anyone saw).
         this.drop(live, "died mid-turn");
-        if (!emitted && !reader.acted && !reader.said) return "died";
+        if (!emitted && !reader.acted && !reader.said && !relayed()) return "died";
         emit({
           type: "error",
           code: "antigravity_failed",
           message: "The Antigravity CLI stopped in the middle of the turn, after it had begun to act.",
-          retryable: true,
+          retryable: !relayed(),
           worked: true,
         });
         return null;
@@ -1463,11 +1822,11 @@ export class AgyAcpServers {
         // one refused before it did anything starts over at once.
         opts.chats.delete(chatKey);
         live.sessions.delete(chatKey);
-        if (live.caps.close) void this.rpc(live, "session/close", { sessionId }).catch(() => undefined);
-        if (!fresh && attempt === 0 && !emitted && !reader.acted && !reader.said) continue;
+        if (!(await this.unload(live, sessionId))) live.retire ??= "a session it couldn't close";
+        if (!fresh && attempt === 0 && !emitted && !reader.acted && !reader.said && !relayed()) continue;
       }
       for (const e of antigravityProblem(clean(why), {
-        worked: reader.worked || reader.acted || emitted,
+        worked: reader.worked || reader.acted || emitted || relayed(),
         limit: agyError?.limit ?? false,
         auth: (agyError?.auth ?? false) || acpAuth(err),
         ...(opts.now ? { now: opts.now() } : {}),
@@ -1482,20 +1841,21 @@ export class AgyAcpServers {
     return null;
   }
 
-  /** A turn of this conversation ran elsewhere: the copies loaded here are stale. */
-  private markStale(agentId: string, chatKey: string) {
+  /** A turn of this conversation ran elsewhere: the copies loaded in the pool (but `except`) are stale. */
+  private markStale(agentId: string, chatKey: string, except?: AgyLive) {
     for (const l of this.live.values()) {
-      if (l.agentId !== agentId) continue;
+      if (l === except || l.agentId !== agentId) continue;
       const s = l.sessions.get(chatKey);
       if (s) s.stale = true;
     }
   }
 
-  /** The flag no longer takes an agent or account: its idle processes close. */
+  /** The flag no longer takes an agent or account: its idle processes close, a busy one once its turn ends. */
   private retire(agentId: string, account: string) {
     for (const l of [...this.live.values()]) {
-      if (l.busy || l.agentId !== agentId || l.account !== account) continue;
-      this.drop(l, "the flag is off");
+      if (l.agentId !== agentId || l.account !== account) continue;
+      if (l.busy) l.retire ??= "the flag is off";
+      else this.drop(l, "the flag is off");
     }
   }
 
@@ -1525,16 +1885,23 @@ export class AgyAcpServers {
     return true;
   }
 
-  /** Out of the pool: its bridge entry goes, its input ends, and its tree is killed if it lingers (at once: `now`). */
+  /**
+   * Out of the pool: its bridge entry goes, its input ends, and its tree is killed if it lingers (at once: `now`, also
+   * for one dropped before). Until it exits it holds its place under the caps (`procs`).
+   */
   private drop(live: AgyLive, why: string, now = false) {
     if (live.idleTimer) clearTimeout(live.idleTimer);
     live.idleTimer = null;
     if (this.live.get(live.key) === live) this.live.delete(live.key);
     this.opts.runs.delete(live.id);
     live.bridge = null;
-    if (live.dropped) return;
-    live.dropped = true;
     live.hooks.turn = null;
+    live.hooks.setup = null;
+    if (live.dropped) {
+      if (now && !live.gone) killTree(live.child, "SIGKILL");
+      return;
+    }
+    live.dropped = true;
     this.log(`agy acp for ${live.agentId.slice(0, 8)} closed (${why})`);
     live.conn.close();
     if (live.gone) return;
@@ -1556,11 +1923,12 @@ export class AgyAcpServers {
     t.unref?.();
   }
 
-  /** The runner is exiting: every process is killed with its tree, and its bridge entry goes. */
+  /**
+   * The runner is exiting: every process is killed with its tree at once, in the pool, still in its handshake or on
+   * its way out, and its bridge entry goes.
+   */
   close() {
     this.closed = true;
-    for (const l of [...this.live.values()]) {
-      this.drop(l, "the runner is stopping", true);
-    }
+    for (const l of [...this.procs, ...this.live.values()]) this.drop(l, "the runner is stopping", true);
   }
 }

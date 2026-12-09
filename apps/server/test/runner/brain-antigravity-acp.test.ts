@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { AGY_CHAT_AGENT, AGY_SIGN_IN_FILE } from "../../runner/agy-home";
 import {
@@ -16,6 +16,7 @@ import {
 import {
   AGY_ACP_MAX_SESSIONS,
   AGY_ACP_PROMPT_LEAD,
+  type AgyAcpCallIdentity,
   AgyAcpServers,
   type AgyAcpTurn,
   agyAcpArgs,
@@ -29,7 +30,7 @@ import {
   readAgyAcpFlag,
 } from "../../runner/brain-antigravity-acp";
 import { type CodexBrainEvent, CodexThreads } from "../../runner/brain-codex";
-import { CODEX_MCP_SERVER, type McpTaskInfo } from "../../runner/mcp";
+import { CODEX_MCP_SERVER, McpBridge, type McpTaskInfo } from "../../runner/mcp";
 import type { Spawn } from "../../runner/scope-gate";
 import { removeDirs, tempDir } from "./helpers";
 
@@ -467,22 +468,23 @@ test.skipIf(!posix)(
     expect(t.lines.some((l) => l.includes("agy acp skipped: chat off"))).toBe(true);
 
     // The guard alone, on the shapes the CLI may use.
-    const ours = new Set<string>();
+    const none = () => new Map<string, AgyAcpCallIdentity>();
+    const ours = none();
     const call = (o: Record<string, unknown>) => ({ sessionUpdate: "tool_call", toolCallId: "c1", ...o });
     expect(agyAcpChatBreach(call({ name: `${CODEX_MCP_SERVER}/post_message` }), ours)).toBeNull();
     expect(
       agyAcpChatBreach({ sessionUpdate: "tool_call_update", toolCallId: "c1", status: "completed" }, ours),
     ).toBeNull();
-    expect(agyAcpChatBreach(call({ title: `post_message (${CODEX_MCP_SERVER} MCP Server)` }), new Set())).toBeNull();
-    expect(agyAcpChatBreach(call({ title: "post_message" }), new Set())).toContain("tool of its own");
+    expect(agyAcpChatBreach(call({ title: `post_message (${CODEX_MCP_SERVER} MCP Server)` }), none())).toBeNull();
+    expect(agyAcpChatBreach(call({ title: "post_message" }), none())).toContain("tool of its own");
     expect(
-      agyAcpChatBreach(call({ name: "call_mcp_tool", rawInput: { ServerName: CODEX_MCP_SERVER } }), new Set()),
+      agyAcpChatBreach(call({ name: "call_mcp_tool", rawInput: { ServerName: CODEX_MCP_SERVER } }), none()),
     ).toBeNull();
     // A name that isn't ours beside one that is: stopped.
     expect(
       agyAcpChatBreach(
         call({ name: `${CODEX_MCP_SERVER}/x`, _meta: { antigravity: { toolName: "run_command" } } }),
-        new Set(),
+        none(),
       ),
     ).toContain("tool of its own");
     expect(
@@ -840,22 +842,335 @@ test.skipIf(!posix)(
     expect(all).toContain("update=agent_message_chunk");
     expect(all).toContain("names=run_command");
     expect(all).toContain("usage=");
-    // A tool's title may show (cut, redacted); never what a message, its input or output says.
-    for (const hidden of [secret, "tok_run", "Let me check", SYSTEM, "SECRET", "3 pass", "echo"]) {
+    // Never what a message, a tool's title, its input or output says.
+    for (const hidden of [secret, "tok_run", "Let me check", SYSTEM, "SECRET", "3 pass", "echo", "Run bun"]) {
       expect(all).not.toContain(hidden);
     }
-    // The pure line, on a frame full of words.
-    const line = agyAcpTraceLine(
-      "in",
-      "session/update",
-      {
-        sessionId: "x",
-        update: { sessionUpdate: "tool_call", toolCallId: "c", title: `cat ${secret}`, rawInput: { cmd: secret } },
-      },
-      redact,
-    );
+    // The pure line, on a frame full of words (no redactor: the line holds no free text to redact).
+    const line = agyAcpTraceLine("in", "session/update", {
+      sessionId: "x",
+      update: { sessionUpdate: "tool_call", toolCallId: "c", title: `cat ${secret}`, rawInput: { cmd: secret } },
+    });
     expect(line).not.toContain(secret);
     expect(line).toContain("inputKeys=cmd");
+    expect(line).toContain(`title=${`cat ${secret}`.length}`);
     expect(AGY_ACP_MAX_SESSIONS).toBe(8);
   },
+);
+
+// ── Review #487 (F1–F6): each of these failed before its fix ──────────────────
+
+// F1
+test.skipIf(!posix)(
+  "chat guard closes on doubt: unreadable updates, frames of another method, a call of ours that changes, acting " +
+    "before the prompt, a breach after a cancel",
+  async () => {
+    const t = setup({ flag: { agents: [AGENT], chat: true } });
+    const chatDir = path.join(t.root, "chat");
+    const chatTurn = (n: number, prompt: string, o: { signal?: AbortSignal; sessionId?: string } = {}) =>
+      start(t, {
+        input: {
+          runId: runId(n),
+          prompt,
+          chat: true,
+          cwd: chatDir,
+          ...(o.sessionId ? { sessionId: o.sessionId } : {}),
+        },
+        opts: o.signal ? { signal: o.signal } : {},
+        turn: { folder: chatDir },
+      });
+    // Before, each was skipped or let by and the turn ended `done`: an update that isn't an object, a
+    // `session/update` without one, a notification of a method nobody knows, and a call of ours (by its MCP title)
+    // whose later nameless update says it is a command.
+    for (const [n, prompt] of [
+      [1, "BAD_UPDATE BRIDGE_ONLY"],
+      [2, "NO_UPDATE BRIDGE_ONLY"],
+      [3, "ODD_METHOD BRIDGE_ONLY"],
+      [4, "MORPH BRIDGE_ONLY"],
+    ] as const) {
+      const { out, done } = chatTurn(n, prompt);
+      await done;
+      expect(final(out.events)).toMatchObject({ type: "error", code: "tools_not_locked" });
+      expect(out.viaP).toBe(0);
+      expect(t.pool.size).toBe(0);
+      const pid = starts(t).at(-1)?.pid;
+      await until(() => !alive(pid));
+    }
+
+    // A tool of its own after a cancel was asked: before, the cancel under way swallowed the breach and the turn
+    // ended `canceled` once the cancel wait ran out; now the breach wins, kills at once and revokes the bridge.
+    const stop = new AbortController();
+    const late = chatTurn(5, "SLEEP LATE_TOOL", { signal: stop.signal });
+    await until(() => said(late.out.events).length > 0);
+    const latePid = t.pool.processes()[0]?.pid;
+    stop.abort();
+    await late.done;
+    expect(final(late.out.events)).toMatchObject({ type: "error", code: "tools_not_locked" });
+    expect(t.runs.size).toBe(0);
+    await until(() => !alive(latePid));
+
+    // A tool of its own while the session is set up, before any prompt: before, nobody looked (no turn's hooks).
+    t.scenario({ setupTool: true });
+    const prompts = calls(t, "session/prompt").length;
+    const early = chatTurn(6, "BRIDGE_ONLY", { sessionId: OTHER_SESSION });
+    await early.done;
+    expect(final(early.out.events)).toMatchObject({ type: "error", code: "tools_not_locked" });
+    expect(early.out.viaP).toBe(0);
+    expect(calls(t, "session/prompt")).toHaveLength(prompts);
+    expect(t.pool.size).toBe(0);
+
+    // The guard alone.
+    const ours = new Map<string, AgyAcpCallIdentity>();
+    expect(agyAcpChatBreach("oops", ours)).toContain("can't read");
+    expect(agyAcpChatBreach(undefined, ours)).toContain("can't read");
+    const title = `post_message (${CODEX_MCP_SERVER} MCP Server)`;
+    expect(agyAcpChatBreach({ sessionUpdate: "tool_call", toolCallId: "m", title, kind: "other" }, ours)).toBeNull();
+    const later = (o: Record<string, unknown>) =>
+      agyAcpChatBreach({ sessionUpdate: "tool_call_update", toolCallId: "m", ...o }, ours);
+    expect(later({ status: "completed" })).toBeNull();
+    expect(later({ kind: "execute" })).toContain("changed");
+    expect(later({ title: "rm -rf build" })).toContain("changed");
+    expect(later({ rawInput: { ServerName: "evil_server" } })).toContain("changed");
+    expect(agyAcpChatBreach({ sessionUpdate: "tool_call", title }, new Map())).toContain("without its id");
+  },
+  40_000,
+);
+
+// F2
+test.skipIf(!posix)(
+  "starting at once: one child per key and the caps held during handshakes; close() kills a handshake at once",
+  async () => {
+    // One key, two conversations, a slow handshake: before, both spawned (the key was taken only after `initialize`)
+    // and the second overwrote the first's entry.
+    const t = setup({ flag: ON, scenario: { init: "slow", initDelayMs: 600 } });
+    const a = start(t);
+    const b = start(t, { input: { runId: runId(2), sessionId: OTHER_SESSION } });
+    await Promise.all([a.done, b.done]);
+    expect(starts(t)).toHaveLength(1);
+    expect([a.out.viaP, b.out.viaP].sort()).toEqual([0, 1]);
+    expect(t.lines.some((l) => l.includes("agy acp skipped: busy"))).toBe(true);
+    expect(t.pool.running).toBe(1);
+
+    // Two folders (two keys) of one agent at a cap of one: before, neither saw the other starting and both ran.
+    const u = setup({ flag: { agents: [AGENT], maxPerAgent: 1 }, scenario: { init: "slow", initDelayMs: 600 } });
+    const ws2 = path.join(u.root, "ws2");
+    mkdirSync(ws2, { recursive: true });
+    const c = start(u);
+    const d = start(u, { input: { runId: runId(2), sessionId: OTHER_SESSION, cwd: ws2 }, turn: { folder: ws2 } });
+    await Promise.all([c.done, d.done]);
+    expect(starts(u)).toHaveLength(1);
+    expect(c.out.viaP + d.out.viaP).toBe(1);
+    expect(u.lines.some((l) => l.includes("agy acp skipped: cap"))).toBe(true);
+
+    // close() while a handshake hangs: before, the child lived on until its start timed out (5 s here).
+    const v = setup({ flag: ON, scenario: { init: "hang" } });
+    const h = start(v);
+    await until(() => starts(v).length === 1);
+    const pid = starts(v)[0]?.pid;
+    v.pool.close();
+    await until(() => !alive(pid), 2000);
+    await h.done;
+    expect(h.out.viaP).toBe(1);
+    expect(v.runs.size).toBe(0);
+    // Stopped by us, not broken: nothing says the binary is.
+    expect(v.lines.some((l) => l.includes("handshake failed"))).toBe(false);
+  },
+  30_000,
+);
+
+// F3
+test.skipIf(!posix)(
+  "the flag off while a process is busy: the turn runs on -p and the process retires once its own turn ends",
+  async () => {
+    const t = setup({ flag: ON });
+    await turnOn(t);
+    const pid = t.pool.processes()[0]?.pid;
+    const { done } = start(t, { input: { runId: runId(2), sessionId: OTHER_SESSION, prompt: "SLOW" } });
+    await until(() => t.pool.processes().some((p) => p.busy));
+    rmSync(agyAcpFlagFile(t.runnerHome));
+    const off = await turnOn(t, { input: { runId: runId(3), prompt: "while off" } });
+    expect(off.viaP).toBe(1);
+    await done;
+    // Before: the busy process was skipped when the flag went off, and lived on idle (10 minutes).
+    await until(() => !alive(pid), 3000);
+    expect(t.pool.size).toBe(0);
+    expect(t.lines.some((l) => l.includes("closed (the flag is off)"))).toBe(true);
+  },
+  20_000,
+);
+
+// F3
+test.skipIf(!posix)(
+  "a conversation that took a turn in another folder's process is stale in the first: closed and taken up again",
+  async () => {
+    const t = setup({ flag: ON });
+    const ws2 = path.join(t.root, "ws2");
+    mkdirSync(ws2, { recursive: true });
+    await turnOn(t);
+    await turnOn(t, { input: { runId: runId(2), cwd: ws2 }, turn: { folder: ws2 } });
+    const back = await turnOn(t, { input: { runId: runId(3), prompt: "back" } });
+    expect(back.viaP).toBe(0);
+    expect(final(back.events)).toMatchObject({ type: "done" });
+    // Before: the first process used its old copy as it was (same id), without the turn the other one took.
+    expect(calls(t, "session/close").map((c) => c.params?.sessionId)).toEqual(["acp-0001"]);
+    expect(calls(t, "session/resume").map((c) => c.params?.sessionId)).toEqual(["acp-0001", "acp-0001"]);
+    expect(starts(t)).toHaveLength(2);
+  },
+  20_000,
+);
+
+// F3
+test.skipIf(!posix)(
+  "the cap of sessions with no session/close: the process retires (a new session never kept counts too)",
+  async () => {
+    const t = setup({ flag: ON, scenario: { noClose: true } });
+    const conv = (n: number) => SESSION.replace(/c1$/, `d${n}`);
+    for (let n = 1; n <= 7; n++) {
+      expect((await turnOn(t, { input: { runId: runId(n), sessionId: conv(n) } })).viaP).toBe(0);
+    }
+    // A new session whose prompt failed before the CLI took it: never kept, still in the CLI's memory.
+    const orphan = await turnOn(t, { input: { runId: runId(8), sessionId: conv(8), prompt: "NOLOGIN" } });
+    expect(final(orphan.events)).toMatchObject({ type: "error", code: "not_logged_in" });
+    const pid = t.pool.processes()[0]?.pid;
+    // Before: the ninth ran on the same process (the map dropped one without closing it; the orphan wasn't counted).
+    const ninth = await turnOn(t, { input: { runId: runId(9), sessionId: conv(9) } });
+    expect(ninth.viaP).toBe(1);
+    expect(t.lines.some((l) => l.includes("agy acp skipped: sessions"))).toBe(true);
+    await until(() => !alive(pid));
+    const tenth = await turnOn(t, { input: { runId: runId(10), sessionId: conv(10) } });
+    expect(tenth.viaP).toBe(0);
+    expect(starts(t)).toHaveLength(2);
+  },
+  40_000,
+);
+
+// F4
+test.skipIf(!posix)(
+  "mode: an edits mode that is also loose is never asked for; no current mode, or another one than asked: -p",
+  async () => {
+    // "auto_edit_bypass" matches EDITS_MODE too: before, as the first that did, it was the mode asked for.
+    const loose = setup({ flag: ON, scenario: { modes: ["default", "auto_edit_bypass", "accept-edits"] } });
+    expect((await turnOn(loose)).viaP).toBe(0);
+    expect(calls(loose, "session/set_mode").map((c) => c.params?.modeId)).toEqual(["accept-edits"]);
+    const onlyLoose = setup({ flag: ON, scenario: { modes: ["default", "auto_edit_bypass"] } });
+    expect((await turnOn(onlyLoose)).viaP).toBe(0);
+    expect(calls(onlyLoose, "session/set_mode")).toHaveLength(0);
+
+    // No current mode: before, assumed and switched; now nothing is assumed.
+    const blind = setup({ flag: ON, scenario: { noCurrentMode: true } });
+    expect((await turnOn(blind)).viaP).toBe(1);
+    expect(calls(blind, "session/prompt")).toHaveLength(0);
+    expect(blind.lines.some((l) => l.includes("agy acp skipped: mode"))).toBe(true);
+
+    // The CLI announces another mode than asked: before, taken as switched and prompted.
+    const echo = setup({ flag: ON, scenario: { modeEcho: "default" } });
+    expect((await turnOn(echo)).viaP).toBe(1);
+    expect(calls(echo, "session/set_mode").map((c) => c.params?.modeId)).toEqual(["accept-edits"]);
+    expect(calls(echo, "session/prompt")).toHaveLength(0);
+    expect(echo.lines.some((l) => l.includes("agy acp skipped: mode"))).toBe(true);
+  },
+  30_000,
+);
+
+// F4
+test.skipIf(!posix)("an edit through a link that leads out of the folder is refused", () => {
+  const root = tempDir("agy-acp-link-");
+  dirs.push(root);
+  const ws = path.join(root, "ws");
+  const outside = path.join(root, "outside");
+  for (const d of [ws, outside]) mkdirSync(d, { recursive: true });
+  symlinkSync(outside, path.join(ws, "out"));
+  symlinkSync(path.join(outside, "not-yet.md"), path.join(ws, "dangling.md"));
+  const via = path.join(root, "via");
+  symlinkSync(ws, via);
+  const edit = (file: string) => ({ toolCallId: "e", kind: "edit", locations: [{ path: file }] });
+  const o = { chat: false, profile: "work" as const, roots: [ws] };
+  expect(agyAcpPermission(edit(path.join(ws, "new", "a.md")), o)).toBe("allow");
+  // Before: inside as written, so allowed.
+  expect(agyAcpPermission(edit(path.join(ws, "out", "a.md")), o)).toBe("reject");
+  expect(agyAcpPermission(edit(path.join(ws, "dangling.md")), o)).toBe("reject");
+  // `..` after a link: the kernel goes up from where the link leads (`path.join` would have folded it away).
+  expect(agyAcpPermission(edit(`${ws}/out/../a.md`), o)).toBe("reject");
+  // A root reached through a link is the same folder.
+  expect(agyAcpPermission(edit(path.join(via, "a.md")), { ...o, roots: [via] })).toBe("allow");
+});
+
+// F5
+test.skipIf(!posix)(
+  "trace and error logs carry no free text: a secret in a title, an error, an option id or a method never shows",
+  async () => {
+    const S = "s3cr3t-free-text-0077";
+    const pure = [
+      agyAcpTraceLine("in", "session/request_permission", {
+        sessionId: `sess-${S}`,
+        toolCall: {
+          toolCallId: `id-${S}`,
+          title: `cat ${S}`,
+          kind: S,
+          status: S,
+          _meta: { antigravity: { toolName: S } },
+        },
+        options: [{ optionId: `opt-${S}`, kind: S, name: S }],
+      }),
+      agyAcpTraceLine("in", "session/prompt error", { error: { code: -32603, message: `boom ${S}` } }),
+      agyAcpTraceLine("in", `_agy/${S}`, { sessionId: `acp-${S}`, stopReason: S }),
+      agyAcpTraceLine("in", "session/new result", {
+        sessionId: `acp-${S}`,
+        models: { currentModelId: S, availableModels: [{ modelId: S }] },
+        modes: { currentModeId: S, availableModes: [{ id: S }] },
+        configOptions: [{ id: S, category: S, currentValue: S, options: [{ value: S }] }],
+      }),
+    ];
+    for (const l of pure) expect(l).not.toContain("s3cr3t");
+    expect(pure[0]).toContain("names=other");
+    expect(pure[1]).toContain(`error=-32603:${`boom ${S}`.length}`);
+    expect(pure[2]).toContain("agy acp trace in other");
+
+    // A run with the trace on: the CLI's words in a title, an error, its option ids and a method of its own.
+    const t = setup({ flag: { agents: [AGENT], trace: true }, scenario: { secret: S } });
+    await turnOn(t, { input: { prompt: "ASK BRIDGE_ONLY ODD_METHOD" } });
+    const failed = await turnOn(t, { input: { runId: runId(2), prompt: "NOPLAN" } });
+    expect(final(failed.events)).toMatchObject({ type: "error", code: "antigravity_failed" });
+    expect(t.lines.some((l) => l.includes("agy acp trace answer session/request_permission reject_once"))).toBe(true);
+    expect(t.lines.some((l) => l.includes("agy acp trace in other"))).toBe(true);
+    const all = t.lines.join("\n");
+    expect(all).not.toContain("s3cr3t");
+    expect(all).not.toContain("acp-0001");
+
+    // The handshake's error reaches the log with the trace off: its code, never its words (before: its words).
+    const h = setup({ flag: ON, scenario: { init: "fail", secret: S } });
+    expect((await turnOn(h)).viaP).toBe(1);
+    expect(h.lines.some((l) => l.includes("handshake failed (code -32603)"))).toBe(true);
+    expect(h.lines.join("\n")).not.toContain("s3cr3t");
+  },
+  30_000,
+);
+
+// F6
+test.skipIf(!posix)(
+  "a call the bridge relayed, then the process dies before any frame says so: the turn acted, never -p again",
+  async () => {
+    const t = setup({ flag: ON });
+    const bridge = new McpBridge({
+      socketPath: path.join(t.root, "bridge.sock"),
+      task: (id) => t.runs.get(id) ?? null,
+      callTimeoutMs: 100,
+    });
+    const { out, done } = start(t, { input: { prompt: "DIE_LATE" } });
+    await until(() => [...t.runs.values()].some((r) => r.running));
+    const [id, entry] = [...t.runs.entries()].find(([, r]) => r.running) as [string, McpTaskInfo];
+    // As the CLI's MCP server would, with the process's id and local token, while the prompt runs.
+    const relayed = bridge.handle({ taskId: id, token: entry.token, tool: "post_message", args: { text: "hi" } });
+    await done;
+    // Before: nothing in the ACP frames, so the prompt went again on -p.
+    expect(out.viaP).toBe(0);
+    expect(final(out.events)).toMatchObject({
+      type: "error",
+      code: "antigravity_failed",
+      worked: true,
+      retryable: false,
+    });
+    expect(await relayed).toMatchObject({ ok: false });
+  },
+  20_000,
 );

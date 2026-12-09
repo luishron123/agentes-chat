@@ -5,6 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { opensAsPage } from "@/components/artifacts/FileView";
 import { useOrg } from "@/components/org-context";
 import { SidePanel } from "@/components/SidePanel";
 import { nearerEsc } from "@/hooks/useEscClose";
@@ -110,10 +111,11 @@ export function FilePanel({
   const page =
     kind === "block" ? (
       <BlockBeside fileId={place.fileId} version={place.version} controls={controls} />
-    ) : kind === "html" ? (
+    ) : kind === "html" || (query.data && opensAsPage(query.data.content)) ? (
       <PageBeside fileId={place.fileId} version={place.version} controls={controls} />
-    ) : !kind && query.isPending && query.errorUpdateCount === 0 ? (
-      // Only until it first loads or fails: a file that failed is the live page's to say so (it asks again).
+    ) : (!kind || kind === "file") && query.isPending && query.errorUpdateCount === 0 ? (
+      // Only until it first loads or fails: a file that failed is the live page's to say so (it asks again). A file
+      // waits too until its details say whether it is a page (fork): never the live editor flashing first.
       <WaitBeside title={label} controls={controls} />
     ) : (
       <LiveFilePage fileId={place.fileId} search={search} onSearch={onSearch} panel={controls} />

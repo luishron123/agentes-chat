@@ -23,6 +23,7 @@ import {
   agyAcpCaps,
   agyAcpChatBreach,
   agyAcpFlagFile,
+  agyAcpModeFine,
   agyAcpPermission,
   agyAcpPermissionReply,
   agyAcpPromptText,
@@ -1171,6 +1172,165 @@ test.skipIf(!posix)(
       retryable: false,
     });
     expect(await relayed).toMatchObject({ ok: false });
+  },
+  20_000,
+);
+
+/** A turn straight through the pool with a `-p` of the test's own: when it begins, and a gate for when it ends. */
+function gated(t: Setup, n: number, sessionId = SESSION) {
+  const state = { began: false, ended: false };
+  let open = () => {};
+  const gate = new Promise<void>((r) => {
+    open = r;
+  });
+  const input: AntigravityTurnInput = {
+    runId: runId(n),
+    sessionId,
+    cwd: t.ws,
+    system: SYSTEM,
+    prompt: "run the tests",
+    mcp: { token: "tok_run" },
+    account: { id: ACCOUNT, home: t.accountDir },
+    profile: "work",
+  };
+  const opts: AntigravityTurnOptions = {
+    chats: t.chats,
+    emit: () => {},
+    signal: new AbortController().signal,
+    runnerHome: t.runnerHome,
+    spawn: spawnFake,
+    platform: "linux",
+  };
+  const done = t.pool.turn(input, opts, { agentId: AGENT, folder: t.ws, runnerHome: t.runnerHome }, async () => {
+    state.began = true;
+    await gate;
+    state.ended = true;
+  });
+  return { state, open, done };
+}
+const chainsOf = (pool: AgyAcpServers) => (pool as unknown as { chains: Map<string, unknown> }).chains;
+
+// C1
+test.skipIf(!posix)(
+  "the flag off and nothing of the agent in the pool: two turns of one conversation run at once, as -p always did",
+  async () => {
+    const t = setup();
+    const a = gated(t, 1);
+    const b = gated(t, 2);
+    // Before: the second waited in the conversation's queue until the first ended.
+    await until(() => a.state.began && b.state.began, 2000);
+    expect(a.state.ended).toBe(false);
+    expect(chainsOf(t.pool).size).toBe(0);
+    a.open();
+    b.open();
+    await Promise.all([a.done, b.done]);
+    expect(starts(t)).toHaveLength(0);
+    expect(t.lines.join("\n")).not.toContain("agy acp");
+  },
+  20_000,
+);
+
+// C1
+test.skipIf(!posix)(
+  "the flag off with a busy process of the agent: the conversation's next turn still waits for the one running",
+  async () => {
+    const t = setup({ flag: ON });
+    await turnOn(t);
+    const busy = start(t, { input: { runId: runId(2), prompt: "SLOW" } });
+    await until(() => t.pool.processes().some((p) => p.busy));
+    rmSync(agyAcpFlagFile(t.runnerHome));
+    const next = gated(t, 3);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(next.state.began).toBe(false);
+    await busy.done;
+    await until(() => next.state.began);
+    next.open();
+    await next.done;
+    expect(final(busy.out.events)).toMatchObject({ type: "done" });
+    await until(() => t.pool.size === 0);
+  },
+  20_000,
+);
+
+// C2
+test.skipIf(!posix)(
+  "the flag read again after the queue: off meanwhile, the waiting turn runs on -p",
+  async () => {
+    const t = setup({ flag: ON });
+    const first = start(t, { input: { prompt: "SLOW" } });
+    await until(() => t.pool.processes().some((p) => p.busy));
+    const second = start(t, { input: { runId: runId(2), prompt: "after" } });
+    rmSync(agyAcpFlagFile(t.runnerHome));
+    await Promise.all([first.done, second.done]);
+    expect(first.out.viaP).toBe(0);
+    // Before: the reading taken before the wait counted, and it ran on the process.
+    expect(second.out.viaP).toBe(1);
+    expect(calls(t, "session/prompt")).toHaveLength(1);
+    await until(() => t.pool.running === 0);
+  },
+  20_000,
+);
+
+// C2
+test.skipIf(!posix)(
+  "the flag off during a slow handshake: the process never enters the pool, is killed, and the turn runs on -p",
+  async () => {
+    const t = setup({ flag: ON, scenario: { init: "slow", initDelayMs: 600 } });
+    const h = start(t);
+    await until(() => starts(t).length === 1);
+    const pid = starts(t)[0]?.pid;
+    rmSync(agyAcpFlagFile(t.runnerHome));
+    await h.done;
+    // Before: pooled after its handshake and the turn ran on it.
+    expect(h.out.viaP).toBe(1);
+    expect(calls(t, "session/new")).toHaveLength(0);
+    expect(t.pool.size).toBe(0);
+    expect(t.runs.size).toBe(0);
+    await until(() => !alive(pid) && t.pool.running === 0, 3000);
+
+    // Another turn of the agent finding the flag off marks one still starting: the same, never pooled.
+    const u = setup({ flag: ON, scenario: { init: "slow", initDelayMs: 600 } });
+    const s = start(u);
+    await until(() => starts(u).length === 1);
+    rmSync(agyAcpFlagFile(u.runnerHome));
+    const other = await turnOn(u, { input: { runId: runId(2), sessionId: OTHER_SESSION } });
+    expect(other.viaP).toBe(1);
+    await s.done;
+    expect(s.out.viaP).toBe(1);
+    expect(u.pool.size).toBe(0);
+    await until(() => u.pool.running === 0, 3000);
+  },
+  20_000,
+);
+
+// C3
+test.skipIf(!posix)(
+  "a switch mid-turn to a loose mode stops the turn: one error, the process out of the pool and killed",
+  async () => {
+    expect(agyAcpModeFine("accept-edits", true)).toBe(true);
+    expect(agyAcpModeFine("accept-edits", false)).toBe(false);
+    expect(agyAcpModeFine("default", false)).toBe(true);
+    expect(agyAcpModeFine("yolo", true)).toBe(false);
+    expect(agyAcpModeFine("auto_edit_bypass", true)).toBe(false);
+
+    const t = setup({ flag: ON, scenario: { midMode: "yolo" } });
+    const out = await turnOn(t, { input: { prompt: "MODE_SWITCH" } });
+    const pid = starts(t)[0]?.pid;
+    // Before: the mode was only noted, and the turn went on (its shell call shown, then done).
+    expect(out.viaP).toBe(0);
+    expect(out.events.filter((e) => e.type === "error" || e.type === "done")).toHaveLength(1);
+    expect(final(out.events)).toMatchObject({ type: "error", code: "antigravity_failed", retryable: false });
+    expect(out.events.some((e) => e.type === "tool_call" || e.type === "tool_started")).toBe(false);
+    expect(t.pool.size).toBe(0);
+    expect(t.runs.size).toBe(0);
+    await until(() => !alive(pid) && t.pool.running === 0, 3000);
+
+    // To a mode `work` may run in: the turn goes on.
+    const ok = setup({ flag: ON, scenario: { midMode: "accept-edits" } });
+    const fine = await turnOn(ok, { input: { prompt: "MODE_SWITCH" } });
+    expect(fine.viaP).toBe(0);
+    expect(final(fine.events)).toMatchObject({ type: "done" });
+    expect(ok.pool.size).toBe(1);
   },
   20_000,
 );

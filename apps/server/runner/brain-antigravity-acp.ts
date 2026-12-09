@@ -152,6 +152,11 @@ const EDITS_MODE = /accept.?edits|auto.?edit/i;
 /** Modes that would let anything run unasked: never ours. */
 const LOOSE_MODE = /yolo|bypass|dangerous|full.?access|skip.?perm/i;
 
+/** A mode a turn may run in: never a loose one, and one that takes edits unasked only in `work` (not `chat`). */
+export function agyAcpModeFine(mode: string, work: boolean): boolean {
+  return !LOOSE_MODE.test(mode) && (work || !EDITS_MODE.test(mode));
+}
+
 const kindOf = (update: Record<string, unknown>) => str(update.sessionUpdate) || str(update.session_update);
 const callIdOf = (call: Record<string, unknown>) => str(call.toolCallId) || str(call.tool_call_id);
 /** The mode a `current_mode_update` says the session is in now; "" for anything else. */
@@ -810,7 +815,10 @@ interface AgyLive {
 /** A key taken before its process is spawned: `live` once it is. */
 interface AgyStarting {
   agentId: string;
+  account: string;
   live: AgyLive | null;
+  /** The flag stopped taking its agent or account meanwhile: never pooled, its turn goes to `-p`. */
+  retired: boolean;
 }
 
 export interface AgyAcpServersOptions {
@@ -930,22 +938,29 @@ export class AgyAcpServers {
     turn: AgyAcpTurn,
     viaP: () => Promise<void>,
   ): Promise<void> {
-    const flag = readAgyAcpFlag(turn.runnerHome);
-    const on = flag !== null && agyAcpOn(flag, turn.agentId, input.account.id);
-    const chatKey = codexThreadKey(input.sessionId, input.account.id);
-    // Turns of one conversation wait for each other, whichever way they run (the flag off included).
+    const account = input.account.id;
+    const read = () => {
+      const flag = readAgyAcpFlag(turn.runnerHome);
+      return flag !== null && agyAcpOn(flag, turn.agentId, account) ? flag : null;
+    };
+    const chatKey = codexThreadKey(input.sessionId, account);
     const convKey = `${turn.agentId}|${chatKey}`;
+    // The flag off for them, nothing of theirs queued or running: the turn as it always ran, nothing waits.
+    if (!read() && !this.chains.has(convKey) && !this.holds(turn.agentId, account)) return viaP();
+    // Turns of one conversation wait for each other while the pool has something of theirs.
     const prev = this.chains.get(convKey) ?? Promise.resolve();
     const run = prev
       .catch(() => undefined)
       .then(async () => {
-        if (on && flag) {
+        // Read again after the wait: the flag may have changed meanwhile, and the new reading counts.
+        const flag = read();
+        if (flag) {
           await this.onTurn(input, opts, turn, viaP, flag, chatKey);
           return;
         }
         // Off (or off for them now): their processes go (a busy one once its turn ends), a copy of this conversation
         // they hold is stale, and the turn runs as it always did.
-        this.retire(turn.agentId, input.account.id);
+        this.retire(turn.agentId, account);
         this.markStale(turn.agentId, chatKey);
         await viaP();
       });
@@ -1059,7 +1074,7 @@ export class AgyAcpServers {
     const warm = live !== undefined;
     if (!live) {
       // Taken before anything waits: a turn starting meanwhile finds the key taken and counts the place.
-      const slot: AgyStarting = { agentId: turn.agentId, live: null };
+      const slot: AgyStarting = { agentId: turn.agentId, account: input.account.id, live: null, retired: false };
       this.starting.set(key, slot);
       let started: AgyLive | string;
       try {
@@ -1067,7 +1082,9 @@ export class AgyAcpServers {
           ? this.closed
             ? "closed"
             : "cap"
-          : await this.start(key, sig, input, opts, turn, flag.trace, slot);
+          : slot.retired
+            ? "flag off"
+            : await this.start(key, sig, input, opts, turn, flag.trace, slot);
       } finally {
         if (this.starting.get(key) === slot) this.starting.delete(key);
       }
@@ -1093,6 +1110,14 @@ export class AgyAcpServers {
       cwd: input.cwd,
       platform: opts.platform ?? process.platform,
     });
+  }
+
+  /** Something of this agent and account in the pool: a key being started, or a process not exited. */
+  private holds(agentId: string, account: string): boolean {
+    for (const s of this.starting.values()) if (s.agentId === agentId && s.account === account) return true;
+    for (const l of this.procs) if (!l.gone && l.agentId === agentId && l.account === account) return true;
+    for (const l of this.live.values()) if (!l.gone && l.agentId === agentId && l.account === account) return true;
+    return false;
   }
 
   /** Places held under the caps: keys taken and not spawned yet, and every process not exited (whatever its state). */
@@ -1316,6 +1341,12 @@ export class AgyAcpServers {
     if (this.closed || live.dropped) {
       this.drop(live, "the runner is stopping", true);
       return "closed";
+    }
+    // The flag stopped taking them during the handshake: never pooled, the turn goes to `-p`.
+    const flag = readAgyAcpFlag(turn.runnerHome);
+    if (slot.retired || flag === null || !agyAcpOn(flag, turn.agentId, input.account.id)) {
+      this.drop(live, "the flag is off", true);
+      return "flag off";
     }
     const bridge: McpTaskInfo = {
       token,
@@ -1543,7 +1574,7 @@ export class AgyAcpServers {
     if (current === undefined || !s.modes.includes(current)) return "mode";
     // `work` takes edits without asking when the CLI has such a mode that isn't loose; nothing else may run unasked.
     const work = profile === "work" && input.chat !== true;
-    const fine = (m: string) => !LOOSE_MODE.test(m) && (work || !EDITS_MODE.test(m));
+    const fine = (m: string) => agyAcpModeFine(m, work);
     const want = work ? s.modes.find((m) => EDITS_MODE.test(m) && !LOOSE_MODE.test(m)) : undefined;
     const modeTo = want
       ? current !== want
@@ -1683,6 +1714,7 @@ export class AgyAcpServers {
         live.sessions.set(chatKey, session);
         opts.chats.set(chatKey, sessionId);
       };
+      const work = profile === "work" && !chat;
       const stop = (why: "canceled" | "breach") => {
         if (st.stopping === why || st.stopping === "breach") return;
         if (st.stopping === null) live.conn.notify("session/cancel", { sessionId });
@@ -1691,7 +1723,7 @@ export class AgyAcpServers {
           // A breach outranks a cancel under way: killed now, and its bridge entry gone (every call refused).
           clearTimeout(st.killTimer);
           st.killed = true;
-          this.drop(live, "a tool of its own in a chat turn", true);
+          this.drop(live, "a breach mid-turn", true);
           return;
         }
         st.killTimer = setTimeout(() => {
@@ -1711,6 +1743,11 @@ export class AgyAcpServers {
           admit();
           const mode = modeOf(u);
           if (mode) session.mode = mode;
+          // A switch mid-turn to a mode this profile may not run in: the turn stops, nothing more of it goes out.
+          if (mode && !agyAcpModeFine(mode, work)) {
+            reader.breach ??= "The Antigravity CLI switched to a mode this agent may not run in, so the turn stopped.";
+            return stop("breach");
+          }
           const events = reader.update(u);
           if (reader.breach) return stop("breach");
           for (const e of events) emit(e);
@@ -1756,12 +1793,13 @@ export class AgyAcpServers {
 
       if (st.stopping === "breach") {
         // Never used again after a breach, whatever it did since.
-        this.drop(live, "a tool of its own in a chat turn", true);
-        emit({
-          type: "error",
-          code: "tools_not_locked",
-          message: reader.breach ?? "The Antigravity CLI used a tool of its own, so the turn stopped.",
-        });
+        this.drop(live, "a breach mid-turn", true);
+        const message = reader.breach ?? "The Antigravity CLI used a tool of its own, so the turn stopped.";
+        emit(
+          chat
+            ? { type: "error", code: "tools_not_locked", message }
+            : { type: "error", code: "antigravity_failed", message, retryable: false },
+        );
         return null;
       }
       for (const e of reader.flush()) emit(e);
@@ -1850,8 +1888,12 @@ export class AgyAcpServers {
     }
   }
 
-  /** The flag no longer takes an agent or account: its idle processes close, a busy one once its turn ends. */
+  /**
+   * The flag no longer takes an agent or account: its idle processes close, a busy one once its turn ends, and one
+   * still starting never enters the pool.
+   */
   private retire(agentId: string, account: string) {
+    for (const s of this.starting.values()) if (s.agentId === agentId && s.account === account) s.retired = true;
     for (const l of [...this.live.values()]) {
       if (l.agentId !== agentId || l.account !== account) continue;
       if (l.busy) l.retire ??= "the flag is off";

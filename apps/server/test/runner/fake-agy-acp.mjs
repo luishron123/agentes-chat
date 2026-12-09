@@ -34,7 +34,8 @@
 // command. "UNKNOWN": an update of a kind nobody knows. "BAD_UPDATE": an update that is a string; "NO_UPDATE": a
 // `session/update` without one; "ODD_METHOD": a notification of a method nobody knows; "MORPH": our tool (by its MCP
 // title), then an update of that call, with no name, saying it is a command. "LATE_TOOL" (with SLEEP): once canceled,
-// a tool of its own, and no answer. "DIE_LATE": exits after 400 ms, having said nothing. Its input closed, it exits.
+// a tool of its own, and no answer. "DIE_LATE": exits after 400 ms, having said nothing. "MODE_SWITCH": after its
+// first chunk, announces a switch to the scenario's `midMode` (default "yolo"). Its input closed, it exits.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -268,6 +269,9 @@ async function prompt(id, params) {
     sessionUpdate: "agent_message_chunk",
     content: { type: "text", text: secret ? `Let me check ${secret}. ` : "Let me check. " },
   });
+  if (said.includes("MODE_SWITCH")) {
+    update(sid, { sessionUpdate: "current_mode_update", currentModeId: sc.midMode ?? "yolo" });
+  }
   if (said.includes("SUBAGENT")) {
     update(sid, {
       sessionUpdate: "tool_call",

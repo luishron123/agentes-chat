@@ -101,6 +101,7 @@ import {
 } from "./agent-users";
 import { AppControl } from "./apps";
 import { BrainManager, readyRoom } from "./brain";
+import { AgyAcpServers } from "./brain-antigravity-acp";
 import { CodexAppServers } from "./brain-codex-app";
 import { BrowserManager } from "./browser";
 import { ensureBrowserBindPolicy, prepareAgents } from "./browser-bind-policy";
@@ -412,6 +413,8 @@ interface Session {
   /** System mode: the CLIs of Claude sign-ins several agents share, run by root. */
   accountBrains: AccountBrains | null;
   codexApp: CodexAppServers;
+  /** Kept `agy acp` processes, used only where `brain/antigravity-acp.json` says (ADR 0143). */
+  agyAcp: AgyAcpServers;
   mcp: McpBridge;
   browser: BrowserManager;
   /** Desktop and terminal streams (ADR 0058): they end with the session. */
@@ -1619,6 +1622,9 @@ export class RunnerDaemon implements RequestObserver {
         this.accounts.noteCodexRateLimits(account ?? OWN_USAGE_ID.codex, rateLimits),
       log,
     });
+    // Antigravity turns on kept `agy acp` processes, off unless its flag file names the agent or account; their
+    // bridges are Codex runs too (the same registry). A worker has none: its turns stay on `agy -p`.
+    const agyAcp = new AgyAcpServers({ runs: codexRuns, log });
     const mcp = new McpBridge({
       socketPath,
       task: (taskId) => tasks.mcpTask(taskId) ?? brains.mcpTask(taskId) ?? codexRuns.get(taskId) ?? null,
@@ -1925,11 +1931,11 @@ export class RunnerDaemon implements RequestObserver {
       reclaimBrains: supervisor
         ? async (spare) =>
             (await (accountBrains?.reclaim(spare) ?? supervisor.reclaimBrains(spare))) || supervisor.reclaimBrowsers()
-        : async (spare) => (await brains.reclaimIdle(spare)) || browser.reclaimIdle(),
+        : async (spare) => (await brains.reclaimIdle(spare)) || agyAcp.reclaimIdle() || browser.reclaimIdle(),
       warmBrain: supervisor
         ? async (spare) => accountBrains?.warm(spare) || supervisor.warmBrain(spare)
         : async (spare) => brains.warm(spare),
-      codex: { runnerHome: home, mcp: mcpCommand, runs: codexRuns, app: codexApp },
+      codex: { runnerHome: home, mcp: mcpCommand, runs: codexRuns, app: codexApp, agyAcp },
       paused: () => this.stopping || this.pauseState().paused,
       setPause: (paused, until, by) => (paused ? this.pause(until, by) : this.resume()),
       setTaskLimit: ({ maxTasks, pushHarder }) => {
@@ -2098,6 +2104,7 @@ export class RunnerDaemon implements RequestObserver {
       brains,
       accountBrains,
       codexApp,
+      agyAcp,
       mcp,
       browser,
       streams,
@@ -2438,6 +2445,7 @@ export class RunnerDaemon implements RequestObserver {
     s.brains.close();
     s.accountBrains?.brains.close();
     s.codexApp.close();
+    s.agyAcp.close();
     await s.browser.close().catch(() => undefined);
     await s.mcp.close().catch(() => undefined);
   }

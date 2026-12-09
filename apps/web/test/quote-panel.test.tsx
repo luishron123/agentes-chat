@@ -5,7 +5,7 @@ setupDom();
 
 import type { Message } from "@agenteschat/client";
 import { draftKeyOf } from "@agenteschat/client/lib/composer-drafts";
-import { forgetQuotes, waitingQuotes } from "@agenteschat/client/lib/quotes";
+import { chipQuotes, forgetQuotes } from "@agenteschat/client/lib/quotes";
 import { act, cleanup, fireEvent } from "@testing-library/react";
 import { drafted } from "./composer-quotes";
 import { ADA_ID, createFakeApi, ENG_ID, NOW, ORG_ID, seedState } from "./fake-api";
@@ -76,7 +76,7 @@ test("words of a panel a message carries are quoted with the panel as their sour
   await act(async () => fireEvent.keyDown(document.body, { key: "q" }));
   await settle(2);
   expect(drafted(composer())).toBe("> Revisão do projeto\n\n> com o prazo");
-  expect(waitingQuotes(draftKeyOf(ENG_ID))).toEqual([
+  expect(chipQuotes(draftKeyOf(ENG_ID)).map(({ text, source }) => ({ text, source }))).toEqual([
     { text: "Revisão do projeto", source: { kind: "file", artifactId: panel.id } },
     { text: "com o prazo", source: { kind: "message", messageId: "p-1" } },
   ]);

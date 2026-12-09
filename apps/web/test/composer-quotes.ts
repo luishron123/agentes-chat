@@ -1,11 +1,21 @@
 import { quoteLines } from "@agenteschat/client/lib/quotes";
+import { type ComposerQuotes, expandInlineQuotes } from "@agenteschat/ui";
 
-/** The passages waiting in `box`'s composer ("Citar"), each whole, in order. */
-export const waitingIn = (box: HTMLTextAreaElement) =>
-  Array.from((box.closest(".ac-composer") ?? document).querySelectorAll(".quote-box__text")).map(
-    (el) => el.textContent ?? "",
+const chipsOf = (box: HTMLTextAreaElement) =>
+  Array.from(
+    (box.closest(".ac-composer") ?? document).querySelectorAll<HTMLElement>(".ac-composer__quote[data-quote]"),
   );
 
-/** The draft in `box` as it goes: each passage waiting as its quote lines, then the words typed. */
-export const drafted = (box: HTMLTextAreaElement) =>
-  [...waitingIn(box).map(quoteLines), box.value.trim()].filter(Boolean).join("\n\n");
+/** The passages of the chips in `box`'s text ("Citar"), each whole, in the text's order. */
+export const quotedIn = (box: HTMLTextAreaElement) => chipsOf(box).map((el) => el.title);
+
+/** The draft in `box` as it goes: the words and each chip's passage as its quote lines, in the text's order. */
+export const drafted = (box: HTMLTextAreaElement) => {
+  const quotes: ComposerQuotes = Object.fromEntries(
+    chipsOf(box).map((el) => [
+      el.dataset.quote ?? "",
+      { markdown: quoteLines(el.title), preview: el.title, full: el.title, spoken: el.title },
+    ]),
+  );
+  return expandInlineQuotes(box.value, quotes).trim();
+};

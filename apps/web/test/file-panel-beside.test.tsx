@@ -7,7 +7,7 @@ setupDom();
 
 import { closeAllLiveRooms, type Message } from "@agenteschat/client";
 import { draftKeyOf } from "@agenteschat/client/lib/composer-drafts";
-import { forgetQuotes, QUOTE_CHARS, waitingQuotes } from "@agenteschat/client/lib/quotes";
+import { chipQuotes, forgetQuotes, QUOTE_CHARS } from "@agenteschat/client/lib/quotes";
 import { SYSTEM } from "@agenteschat/live";
 import { type DocBlock, writeDocument } from "@agenteschat/live/document";
 import { setValues, sheetIds, sheetLocale } from "@agenteschat/live/spreadsheet";
@@ -51,11 +51,11 @@ async function esc(el: Element = document.body) {
 }
 const side = () => document.querySelector("aside.lf-side") as HTMLElement | null;
 const bar = () => document.querySelector<HTMLElement>(".quote-pick");
-/** The channel's composer: its draft as it goes (the passages waiting, then the words), and where each came from. */
+/** The channel's composer: its draft as it goes (its words and chips in order), and where each came from. */
 const composerBox = () => document.querySelector(".channel__composer textarea") as HTMLTextAreaElement;
 const drafted = () => ({
   text: draftOf(composerBox()),
-  sources: waitingQuotes(draftKeyOf(ENG_ID)).map((q) => q.source),
+  sources: chipQuotes(draftKeyOf(ENG_ID)).map((q) => q.source),
 });
 /** The file as a quote's source (sent with the message as its id: the fake's ids are no UUIDs, so it holds them back). */
 const fromFile = (artifactId: string) => [{ kind: "file" as const, artifactId }];

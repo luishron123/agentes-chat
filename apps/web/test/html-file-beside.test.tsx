@@ -5,7 +5,7 @@ setupDom();
 
 import { closeAllLiveRooms } from "@agenteschat/client";
 import { draftKeyOf } from "@agenteschat/client/lib/composer-drafts";
-import { forgetQuotes, waitingQuotes } from "@agenteschat/client/lib/quotes";
+import { chipQuotes, forgetQuotes } from "@agenteschat/client/lib/quotes";
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { drafted as draftOf } from "./composer-quotes";
 import { ADA_ID, createFakeApi, ENG_ID, NOW, ORG_ID, seedState } from "./fake-api";
@@ -41,7 +41,7 @@ const bar = () => document.querySelector<HTMLElement>(".quote-pick");
 const composerBox = () => document.querySelector(".channel__composer textarea") as HTMLTextAreaElement;
 const drafted = () => ({
   text: draftOf(composerBox()),
-  sources: waitingQuotes(draftKeyOf(ENG_ID)).map((q) => q.source),
+  sources: chipQuotes(draftKeyOf(ENG_ID)).map((q) => q.source),
 });
 const PICKED = { left: 10, top: 40, right: 140, bottom: 58 };
 

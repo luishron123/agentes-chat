@@ -169,14 +169,18 @@ import { brainUnavailableOf, isOfflineNotice } from "@agenteschat/client/lib/out
 import { can, leavesChannel, makesAgents, managesChannel, setsAutoReply } from "@agenteschat/client/lib/permissions";
 import { modelStandInText } from "@agenteschat/client/lib/plan-usage";
 import {
-  addWaitingQuote,
-  dropWaitingQuote,
-  editWaitingQuotes,
+  addChipQuote,
+  adoptLooseQuotes,
+  chipQuotes,
+  chipQuotesIn,
+  commandFirst,
+  type DraftQuote,
+  editChipQuotes,
   forgetQuotes,
   keepWaitingQuotes,
   MAX_QUOTES,
-  waitingQuotes,
-  withQuotes,
+  quoteLines,
+  quotePassage,
 } from "@agenteschat/client/lib/quotes";
 import { reachHandoffs } from "@agenteschat/client/lib/reach";
 import { localMeta, replyOf } from "@agenteschat/client/lib/reply";
@@ -214,6 +218,7 @@ import {
   ComposerFile,
   type ComposerFormatLabels,
   type ComposerProps,
+  type ComposerQuotes,
   type ComposerVoice,
   cx,
   DayDivider,
@@ -221,8 +226,10 @@ import {
   DialogBody,
   DialogFooter,
   DialogSearchList,
+  dropLostQuotes,
   EmptyState,
   EventPillAction,
+  expandInlineQuotes,
   Field,
   FORMAT_KINDS,
   type FormatKind,
@@ -230,6 +237,10 @@ import {
   Icon,
   type IconName,
   Input,
+  inlineQuoteRanges,
+  inlineQuoteRoom,
+  inlineQuoteSelection,
+  inlineQuoteToken,
   isIdHandle,
   Locked,
   Mention,
@@ -252,7 +263,9 @@ import {
   SkeletonGroup,
   Spinner,
   skeletonOnScreen,
+  typeInto,
   type VoiceNotice,
+  withoutQuotes,
 } from "@agenteschat/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate, useRouter } from "@tanstack/react-router";
@@ -285,7 +298,6 @@ import { LinkPreviews } from "@/chat/LinkPreviews";
 import { LongDraftNotice } from "@/chat/LongDraftNotice";
 import { useConversationLook, useConversationWallpaper } from "@/chat/look";
 import { MessageBody } from "@/chat/MessageBody";
-import { foldsQuote, QuoteBox } from "@/chat/QuoteBox";
 import { readingLanding } from "@/chat/reading";
 import {
   blockRowByRun,
@@ -679,6 +691,7 @@ function DraftComposer({
   longNotice,
   onTyped,
   header,
+  inlineQuotes,
   ...props
 }: Omit<ComposerProps, "value" | "onChange" | "sendBlocked" | "notice"> & {
   draft: DraftStore;
@@ -691,11 +704,14 @@ function DraftComposer({
 }) {
   const text = useDraftText(draft);
   const finishing = handed !== undefined && /:\s*$/.test(handed) && text === handed;
-  const tooLong = tooLongToSend(text);
+  // Measured as it goes out: the quoted passages in full, in their places, nothing invisible.
+  const sent = inlineQuotes ? expandInlineQuotes(text, inlineQuotes) : text;
+  const tooLong = tooLongToSend(sent);
   const locked = useLockedMentions(text);
   return (
     <Composer
       {...props}
+      inlineQuotes={inlineQuotes}
       header={
         header || (finishing ? finishingHint : locked.length > 0 ? <TalkComposerHint agents={locked} /> : undefined)
       }
@@ -705,10 +721,27 @@ function DraftComposer({
         onTyped(v);
       }}
       sendBlocked={uploading || tooLong}
-      notice={tooLong ? longNotice(text) : undefined}
+      notice={tooLong ? longNotice(sent) : undefined}
     />
   );
 }
+
+/** A chip's words: the passage on one line (the chip cuts it with "…"). */
+const chipWords = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 160);
+
+/** The passages of a draft's chips by mark, as the composer draws and sends them. */
+function chipMap(list: readonly DraftQuote[], spoken: (text: string) => string): ComposerQuotes {
+  return Object.fromEntries(
+    list.flatMap((q) =>
+      q.mark
+        ? [[q.mark, { markdown: quoteLines(q.text), preview: chipWords(q.text), full: q.text, spoken: spoken(q.text) }]]
+        : [],
+    ),
+  );
+}
+
+/** `meta.quotes` as sent: each passage and its source, never its mark. */
+const sentQuotes = (list: readonly DraftQuote[]) => list.map(({ text, source }) => ({ text, source }));
 
 /** "Respondendo a Ana" on top of the composer; its × or Esc drops it. Marked so Esc goes here before the panel. */
 function QuoteBar({ name, onCancel }: { name: string; onCancel: () => void }) {
@@ -1028,12 +1061,14 @@ function ChannelView({
   );
   const setDraft = draft.set;
   const quoteKey = draftKeyOf(channel.id, thread?.id);
-  // "Citar": the passages waiting beside this draft, each a compact box above the text (kept per draft key, written
-  // down with the draft's words: reloading keeps them).
+  // "Citar": each passage a chip in this draft's text, where the caret was (`inlineQuotes`). Here, by its mark, its
+  // words and where it came from, written down with the draft (reloading finds each chip's passage again).
   keepWaitingQuotes(me.user.id, composerQuotesKeeper(me.user.id));
   const [, setQuotesSeen] = useState(0);
   const quotesChanged = () => setQuotesSeen((n) => n + 1);
-  const passages = waitingQuotes(quoteKey);
+  const chips = chipQuotes(quoteKey);
+  const quoteSpoken = useCallback((text: string) => t("channel.quoteSpoken", { text }), [t]);
+  const quoteMap = useMemo(() => chipMap(chips, quoteSpoken), [chips, quoteSpoken]);
   // A first task handed with a blank at its end ("…para este cliente:"): a hint to finish it, gone at the first key.
   const [handed] = useState(() => (draftKey ? peekDraft(draftKey) : undefined));
   // Stopping is immediate, nothing asked (what it did stays, "Continuar" picks it up): the composer's
@@ -1285,6 +1320,22 @@ function ChannelView({
   );
   const channelSearch = useChannelSearch();
   const composer = useRef<HTMLTextAreaElement>(null);
+  // The draft as kept: passages saved beside its text (before chips) become chips at its start, in order; marks with
+  // no passage known, or pieces of one, leave it, the words staying as they are.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per draft, with its passages as they are then
+  useEffect(() => {
+    const now = draft.get();
+    const adopted = adoptLooseQuotes(quoteKey, now, (text, passage) =>
+      inlineQuoteToken(
+        text,
+        chipMap(chipQuotes(quoteKey), quoteSpoken),
+        inlineQuoteRoom(composer.current, chipWords(passage)),
+      ),
+    );
+    const clean = dropLostQuotes(adopted, chipMap(chipQuotes(quoteKey), quoteSpoken));
+    if (adopted !== now) quotesChanged();
+    if (clean !== now) setDraft(clean);
+  }, [quoteKey]);
   // The live file beside its own conversation (ADR 0199): what is selected there rides on the next message, and its
   // buttons ("Pedir ao Atlas") put their words in this composer.
   const fileTalk = useFileTalk();
@@ -2468,8 +2519,12 @@ function ChannelView({
   }, [canAttach]);
   // A draft past the length limit goes as a text file instead, which agents open like any other.
   const draftAsFile = () => {
-    addFiles([new File([draft.get()], t("channel.tooLong.fileName"), { type: "text/plain" })]);
+    // The passages in full, in their places: the file holds nothing invisible.
+    const text = expandInlineQuotes(draft.get(), quoteMap);
+    addFiles([new File([text], t("channel.tooLong.fileName"), { type: "text/plain" })]);
     setDraft("");
+    forgetQuotes(quoteKey);
+    quotesChanged();
   };
   const attached = files.flatMap((f) => (f.status === "done" && f.ref ? [f.ref] : []));
   const uploading = files.some((f) => f.status === "uploading");
@@ -2477,13 +2532,14 @@ function ChannelView({
   // A key pasted in the message: nothing goes out until the person chooses (`KeyGuardDialog`).
   const [keyAsk, setKeyAsk] = useState<{ text: string; found: FoundKey; interrupt?: boolean } | null>(null);
   const onSend = (typed: string, opts?: { interrupt?: boolean; keyChecked?: boolean }) => {
-    // "Citar": the waiting passages go first, each as its quote block, in the order taken.
-    const quotes = waitingQuotes(quoteKey);
-    const text = withQuotes(quotes, typed);
+    // "Citar": the words and the chips' passages in the draft's order, each passage its quote block in its place; a
+    // command typed first ("/thread", "/mission") still goes first.
+    const text = commandFirst(typed, withoutQuotes(typed), (v) => expandInlineQuotes(v, quoteMap)).trim();
+    const quotes = chipQuotesIn(quoteKey, typed);
     if (uploading || (!text && attached.length === 0)) return;
     const found = opts?.keyChecked ? null : looksLikeApiKey(text);
     if (found) {
-      // The passages keep waiting: the choice sends what was typed again, with them.
+      // The chips stay in the draft: the choice sends it again, as it is.
       setKeyAsk({ text: typed, found, interrupt: opts?.interrupt });
       return;
     }
@@ -2499,15 +2555,18 @@ function ChannelView({
     if (missionReply && text) {
       const target = missionReply;
       setDraft("");
-      // A failed reply comes back to the box whole, the passages as their quote lines.
-      forgetQuotes(quoteKey);
-      quotesChanged();
       setMissionReply(null);
       api.missions
         .message(org.id, target.missionId, text)
-        .then((out) => toast.show(out.delivered ? t("missions.reply.sent") : t("missions.reply.queued")))
+        .then((out) => {
+          forgetQuotes(quoteKey);
+          quotesChanged();
+          toast.show(out.delivered ? t("missions.reply.sent") : t("missions.reply.queued"));
+        })
         .catch((error) => {
-          setDraft(text);
+          // Back to the box whole: its chips while their passages are still known, else their quote lines.
+          const known = chipMap(chipQuotes(quoteKey), quoteSpoken);
+          setDraft(inlineQuoteRanges(typed, known).length === quotes.length ? typed : text);
           toast.show(errorText(t, error), "error");
         });
       return;
@@ -2516,8 +2575,9 @@ function ChannelView({
     setDraft("");
     const meta = localMeta(quote, quote ? dir.authorName(quote.author, quote.meta) : "", attached);
     setQuote(null);
-    // "Citar": the passages, each with where it came from (the server's quote blocks for the agent).
-    if (quotes.length > 0) meta.quotes = [...quotes];
+    // "Citar": the passages in the order they are in the text, each with where it came from (the server's quote
+    // blocks for the agent).
+    if (quotes.length > 0) meta.quotes = sentQuotes(quotes);
     forgetQuotes(quoteKey);
     quotesChanged();
     withAbout((liveRef) => {
@@ -2589,11 +2649,12 @@ function ChannelView({
           onRecording: () => sendTyping(undefined, "voice"),
           onTake: ({ blob, durationMs, peaks }) => {
             const typed = draft.get().trim();
-            // A key in a passage waiting counts as one typed: the passages wait with the words for the choice.
-            const found = looksLikeApiKey(withQuotes(waitingQuotes(quoteKey), typed));
-            // "Citar": the passages waiting go with the recording, before what was typed (with a key, they wait).
-            const quotes = found ? [] : waitingQuotes(quoteKey);
-            const text = found ? "" : withQuotes(quotes, typed);
+            // "Citar": the chips' passages go with the recording in their places in its text, like a typed message.
+            const body = expandInlineQuotes(typed, quoteMap).trim();
+            // A key in a passage counts as one typed: the chips stay with the words for the choice.
+            const found = looksLikeApiKey(body);
+            const quotes = found ? [] : chipQuotesIn(quoteKey, typed);
+            const text = found ? "" : body;
             toBottom(true);
             setQuote(null);
             if (found) setKeyAsk({ text: typed, found });
@@ -2602,7 +2663,7 @@ function ChannelView({
             const uploading = setInterval(() => sendTyping(undefined, "voice", true), 1000);
             const meta = localMeta(quote, quote ? dir.authorName(quote.author, quote.meta) : "", attached);
             if (quotes.length > 0) {
-              meta.quotes = [...quotes];
+              meta.quotes = sentQuotes(quotes);
               forgetQuotes(quoteKey);
               quotesChanged();
             }
@@ -2806,15 +2867,30 @@ function ChannelView({
     },
     quote: (passage, source) => {
       const box = composer.current;
-      if (!box) return;
-      // A compact box above the text (`waitingQuotes`), in the order taken: the text box keeps only what is typed.
-      if (waitingQuotes(quoteKey).length >= MAX_QUOTES) {
-        toast.show(t("channel.quoteFull", { max: MAX_QUOTES }), "error");
-        return;
-      }
-      if (!addWaitingQuote(quoteKey, passage, source)) return;
+      const words = quotePassage(passage);
+      if (!box || !words) return;
+      const now = draft.get();
+      const ranges = inlineQuoteRanges(now, quoteMap);
+      const full = () => toast.show(t("channel.quoteFull", { max: MAX_QUOTES }), "error");
+      if (ranges.length >= MAX_QUOTES) return full();
+      // A chip where the caret is in this conversation's box (out of it, where it was last; never inside another
+      // chip), nothing typed taken out; then the box takes the keyboard, its caret after the chip.
+      const caret =
+        box.value === now ? (box.selectionDirection === "backward" ? box.selectionStart : box.selectionEnd) : 0;
+      const at = inlineQuoteSelection(ranges, caret, caret).start;
+      const mark = inlineQuoteToken(now, quoteMap, inlineQuoteRoom(box, chipWords(words)));
+      if (!mark) return full();
+      if (!addChipQuote(quoteKey, now, words, source, mark)) return full();
       quotesChanged();
-      requestAnimationFrame(() => box.focus({ preventScroll: true }));
+      const next = now.slice(0, at) + mark + now.slice(at);
+      const after = at + mark.length;
+      if (!typeInto(box, next)) setDraft(next);
+      requestAnimationFrame(() => {
+        const el = composer.current;
+        if (!el) return;
+        el.focus({ preventScroll: true });
+        el.setSelectionRange(after, after);
+      });
     },
     retry: (local) => {
       stick.current = true;
@@ -3393,32 +3469,15 @@ function ChannelView({
                                 }}
                                 onFocus={() => sendIntent("focus")}
                                 header={
-                                  quote || passages.length > 0 ? (
+                                  quote ? (
                                     <>
-                                      {quote && (
-                                        <QuoteBar
-                                          name={dir.authorName(quote.author, quote.meta)}
-                                          onCancel={() => {
-                                            setQuote(null);
-                                            composer.current?.focus();
-                                          }}
-                                        />
-                                      )}
-                                      {passages.map((q, i) => (
-                                        <QuoteBox
-                                          // A passage waits once in a draft (`addWaitingQuote`): its words name it.
-                                          key={q.text}
-                                          composer
-                                          long={foldsQuote(q.text)}
-                                          onRemove={() => {
-                                            dropWaitingQuote(quoteKey, i);
-                                            quotesChanged();
-                                            composer.current?.focus();
-                                          }}
-                                        >
-                                          {q.text}
-                                        </QuoteBox>
-                                      ))}
+                                      <QuoteBar
+                                        name={dir.authorName(quote.author, quote.meta)}
+                                        onCancel={() => {
+                                          setQuote(null);
+                                          composer.current?.focus();
+                                        }}
+                                      />
                                       {aboutBar}
                                     </>
                                   ) : (
@@ -3450,7 +3509,9 @@ function ChannelView({
                                     : undefined
                                 }
                                 onFiles={canAttach ? addFiles : undefined}
-                                canSendEmpty={attached.length > 0 || passages.length > 0}
+                                canSendEmpty={attached.length > 0}
+                                inlineQuotes={quoteMap}
+                                quoteRemoveLabel={t("channel.quoteRemove")}
                                 format={formatLabels}
                                 emoji={mediaTabs ? { ...emojiLabels, button: mediaTabs.button } : emojiLabels}
                                 pickerTabs={mediaTabs?.tabs}
@@ -3537,10 +3598,11 @@ function ChannelView({
                                 }}
                                 onEdit={(text) => {
                                   setKeyAsk(null);
-                                  // The key may be in a passage waiting: it leaves there too, so the next send is clean.
-                                  editWaitingQuotes(quoteKey, withoutApiKeysKeepingLayout);
+                                  // The key may be in a chip's passage: it leaves there too, so the next send is clean; a
+                                  // chip left with no words leaves the text, the words around it staying.
+                                  editChipQuotes(quoteKey, withoutApiKeysKeepingLayout);
                                   quotesChanged();
-                                  setDraft(text);
+                                  setDraft(dropLostQuotes(text, chipMap(chipQuotes(quoteKey), quoteSpoken)));
                                   composer.current?.focus();
                                 }}
                               />

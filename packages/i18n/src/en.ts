@@ -3401,8 +3401,10 @@ export const en = {
     /** A long quoted passage ("Quote") shows its first lines: this opens all of it, and folds it again. */
     quoteUnfold: "Show all",
     quoteFold: "Show less",
-    /** The × on a passage waiting in the composer: it leaves the message. */
+    /** The × on a quoted passage's chip in the composer's text: it leaves the message. */
     quoteRemove: "Remove quote",
+    /** Read out for a quoted passage's chip in the composer's text. */
+    quoteSpoken: "Quote: {{text}}",
     /** Phone: a message's menu opens its words to select a passage and quote it. */
     selectText: "Select text",
     cancelReply: "Cancel reply",

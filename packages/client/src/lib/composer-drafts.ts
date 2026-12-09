@@ -10,7 +10,10 @@ export interface ComposerDraft {
   text: string;
   /** When it was last typed (ms). */
   at: number;
-  /** The passages quoted beside the text ("Citar"), in order: there only when there are some. */
+  /**
+   * The passages quoted ("Citar"), each with the mark of its chip in the text (saved before chips, beside the text:
+   * without one): there only when there are some.
+   */
   quotes?: DraftQuote[];
 }
 
@@ -19,6 +22,9 @@ export type DraftBook = Record<string, ComposerDraft>;
 export const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const MAX_DRAFTS = 100;
 
+/** A chip's mark in a draft's text (`inlineQuoteToken`, `@agenteschat/ui`): invisible characters only. */
+const CHIP_MARK = /^\u200B\u2003[\uFE00-\uFE0F]{3}(?:\u2060\u2003){1,24}\u200B$/;
+
 /** Quotes as saved, checked: anything else is dropped; at most `MAX_QUOTES`, each cut to `QUOTE_CHARS`. */
 function savedQuotes(raw: unknown): DraftQuote[] {
   if (!Array.isArray(raw)) return [];
@@ -26,7 +32,7 @@ function savedQuotes(raw: unknown): DraftQuote[] {
   for (const q of raw) {
     if (quotes.length >= MAX_QUOTES) break;
     if (!q || typeof q !== "object") continue;
-    const { text, source } = q as { text?: unknown; source?: unknown };
+    const { text, source, mark } = q as { text?: unknown; source?: unknown; mark?: unknown };
     if (typeof text !== "string" || !source || typeof source !== "object") continue;
     const passage = quotePassage(text);
     const s = source as { kind?: unknown; messageId?: unknown; artifactId?: unknown };
@@ -36,7 +42,11 @@ function savedQuotes(raw: unknown): DraftQuote[] {
         : s.kind === "file" && typeof s.artifactId === "string"
           ? { kind: "file", artifactId: s.artifactId }
           : null;
-    if (passage && kept && !quotes.some((o) => o.text === passage)) quotes.push({ text: passage, source: kept });
+    if (!passage || !kept) continue;
+    // A chip's (web composer): its mark finds it in the text, so the same words may be there twice.
+    if (typeof mark === "string" && CHIP_MARK.test(mark)) {
+      if (!quotes.some((o) => o.mark === mark)) quotes.push({ text: passage, source: kept, mark });
+    } else if (!quotes.some((o) => !o.mark && o.text === passage)) quotes.push({ text: passage, source: kept });
   }
   return quotes;
 }

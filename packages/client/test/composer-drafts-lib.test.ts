@@ -72,6 +72,29 @@ test("the passages quoted beside a draft are kept with it, its text untouched; w
   expect(withDraftQuotes(read, "channel:c1", [], NOW)["channel:c1"]).toBeUndefined();
 });
 
+test("a chip's passage keeps its mark, the same words twice as two chips; a mark of anything else is dropped", () => {
+  const mark = (i: number) =>
+    `\u200B\u2003\uFE00\uFE00${String.fromCharCode(0xfe00 + i)}${"\u2060\u2003".repeat(3)}\u200B`;
+  const source = { kind: "message" as const, messageId: "m1" };
+  const raw = JSON.stringify({
+    "channel:c1": {
+      text: `${mark(1)} e ${mark(2)}`,
+      at: NOW,
+      quotes: [
+        { text: "igual", source, mark: mark(1) },
+        { text: "igual", source, mark: mark(2) },
+        { text: "repetida", source, mark: mark(2) },
+        { text: "outra", source, mark: "<b>" },
+      ],
+    },
+  });
+  expect(readDraftBook(raw, NOW)["channel:c1"]?.quotes).toEqual([
+    { text: "igual", source, mark: mark(1) },
+    { text: "igual", source, mark: mark(2) },
+    { text: "outra", source },
+  ]);
+});
+
 test("broken saved quotes never break a draft: bad ones are dropped, at most MAX_QUOTES come back", () => {
   const good = (i: number) => ({ text: `trecho ${i}`, source: { kind: "message", messageId: `m${i}` } });
   const raw = JSON.stringify({

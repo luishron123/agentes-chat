@@ -276,3 +276,98 @@ describe("what the reviewer reproduced (#481), exact strings", () => {
     expect(protectInlineQuoteEdit("ab", `a${EM}${WJ}${EM}${WJ}${EM}b`, [])).toBeNull();
   });
 });
+
+describe("what the reviewer reproduced (#486): the edit as the browser made it", () => {
+  const Z = "​";
+  const W = "⁠";
+  const E = " ";
+  const V = "︀";
+  /** The box, the reload and the message agree on what is left. */
+  const allSay = (raw: string, want: string, quotes: ComposerQuotes = {}) => {
+    const box = protectInlineQuoteEdit("", raw, [])?.value ?? raw;
+    expect(box).toBe(want);
+    expect(dropLostQuotes(raw, quotes)).toBe(want);
+    expect(expandInlineQuotes(raw, quotes)).toBe(want);
+  };
+
+  test("substituicao-perde-zw: a selection from inside a chip to its end, typed over with x and Z", () => {
+    const { quotes, a } = setup();
+    const value = `A${a}B`;
+    const ranges = inlineQuoteRanges(value, quotes);
+    const next = `A${a.slice(0, 5)}x${Z}B`;
+    const hint = { before: { start: 6, end: 1 + a.length }, after: 8 };
+    expect(protectInlineQuoteEdit(value, next, ranges, hint)).toEqual({ value: `Ax${Z}B`, caret: 3 });
+    // Mirror: from its start to inside it, typed over with Z and x.
+    const mirror = `A${Z}x${a.slice(5)}B`;
+    const back = { before: { start: 1, end: 6 }, after: 3 };
+    expect(protectInlineQuoteEdit(value, mirror, ranges, back)).toEqual({ value: `A${Z}xB`, caret: 3 });
+  });
+
+  test("corte-com-vizinho-igual: the chip's own last Z goes, the person's Z next to it stays", () => {
+    const { quotes, a } = setup();
+    const value = `A${a}${Z}B`;
+    const ranges = inlineQuoteRanges(value, quotes);
+    // Only the chip's last unit deleted, the caret left where it was.
+    const next = `A${a.slice(0, -1)}${Z}B`;
+    expect(protectInlineQuoteEdit(value, next, ranges, { after: a.length })).toEqual({ value: `A${Z}B`, caret: 1 });
+    // Mirror: Delete with the caret before the chip takes its first Z, not the person's one before it.
+    const before = `A${Z}${a}B`;
+    const cut = `A${Z}${a.slice(1)}B`;
+    const at = { before: { start: 2, end: 2 }, after: 2 };
+    expect(protectInlineQuoteEdit(before, cut, inlineQuoteRanges(before, quotes), at)).toEqual({
+      value: `A${Z}B`,
+      caret: 2,
+    });
+    // Control: Backspace with the caret after the person's Z takes that Z; the chip stays whole.
+    const back = { before: { start: a.length + 2, end: a.length + 2 }, after: a.length + 1 };
+    expect(protectInlineQuoteEdit(value, `A${a}B`, ranges, back)).toBeNull();
+  });
+
+  test("corte-perde-unicode-vizinho: cutting the chip's end or start keeps the person's W", () => {
+    const { quotes, a } = setup();
+    const value = `A${a}${W}B`;
+    const ranges = inlineQuoteRanges(value, quotes);
+    const end = a.length - 2;
+    const hint = { before: { start: end, end: a.length + 1 }, after: end };
+    expect(protectInlineQuoteEdit(value, `A${a.slice(0, -3)}${W}B`, ranges, hint)).toEqual({
+      value: `A${W}B`,
+      caret: 1,
+    });
+    // Mirror: the first six units (Z E V V V W) of a chip after a W.
+    const other = `A${W}${a}B`;
+    const cut = { before: { start: 2, end: 8 }, after: 2 };
+    expect(protectInlineQuoteEdit(other, `A${W}${a.slice(6)}B`, inlineQuoteRanges(other, quotes), cut)).toEqual({
+      value: `A${W}B`,
+      caret: 2,
+    });
+  });
+
+  test("quatro-seletores: an em space with four variation selectors is someone's text; three go", () => {
+    allSay(`A${E}${V.repeat(4)}B`, `A${E}${V.repeat(4)}B`);
+    expect(protectInlineQuoteEdit("AB", `A${E}${V.repeat(4)}B`, [], { after: 6 })).toBeNull();
+    allSay(`A${E}${V.repeat(3)}B`, "AB");
+  });
+
+  test("a loose core is taken from the whole value, as a reload and the message take it", () => {
+    // nucleo-antes-de-enchimento: the pair after the core goes with it everywhere.
+    const raw = `A${E}${V.repeat(3)}${W}${E}B`;
+    allSay(raw, "AB");
+    expect(protectInlineQuoteEdit(`A${W}${E}B`, raw, [], { before: { start: 1, end: 1 }, after: 5 })).toEqual({
+      value: "AB",
+      caret: 1,
+    });
+    // nucleo-input-exato: a third selector put between two.
+    const exact = `A${E}︀︂︁B`;
+    allSay(exact, "AB");
+    expect(protectInlineQuoteEdit(`A${E}︀︁B`, exact, [], { after: 4 })).toEqual({ value: "AB", caret: 1 });
+  });
+
+  test("a hint that doesn't explain the edit is left aside: the comparison of before", () => {
+    const { quotes, a } = setup();
+    const value = `A${a}B`;
+    const ranges = inlineQuoteRanges(value, quotes);
+    const next = `A${a.slice(-2)}B`;
+    const wrong = { before: { start: 0, end: 0 }, after: 0 };
+    expect(protectInlineQuoteEdit(value, next, ranges, wrong)).toEqual(protectInlineQuoteEdit(value, next, ranges));
+  });
+});

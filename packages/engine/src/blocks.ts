@@ -525,7 +525,7 @@ export function createBlockToolSource(deps: ArtifactDeps, web?: WebPictureDeps):
         // Text holding the JSON is read too: some models send an object argument as a string (Copywriter, 01/12).
         spec: {
           type: ["object", "string"],
-          description: "The block as a JSON object: data, state, compute, parts and send (see the manual)",
+          description: "The block: data, state, compute, parts and send (see the manual)",
         },
         html: {
           type: "string",

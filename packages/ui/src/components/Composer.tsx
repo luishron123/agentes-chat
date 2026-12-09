@@ -703,6 +703,17 @@ export function Composer({
     setSelected((was) => (start === end ? null : was?.[0] === start && was[1] === end ? was : [start, end]));
   const listId = useId();
   useImperativeHandle(textareaRef, () => ref.current as HTMLTextAreaElement, []);
+  // The selection an edit replaces, as the browser had it before (React's onBeforeInput misses deleting): the edit is
+  // then known, not guessed, when it touches a quoted passage.
+  const editFrom = useRef<{ start: number; end: number } | null>(null);
+  useEffect(() => {
+    const note = (e: Event) => {
+      const el = ref.current;
+      if (e.target === el && el) editFrom.current = { start: el.selectionStart, end: el.selectionEnd };
+    };
+    document.addEventListener("beforeinput", note, true);
+    return () => document.removeEventListener("beforeinput", note, true);
+  }, []);
   useStillDefaultText(ref);
   // The "@…" being typed, and the one the person closed with Esc.
   const [token, setToken] = useState<{ start: number; query: string } | null>(null);
@@ -1209,7 +1220,8 @@ export function Composer({
         let end = e.target.selectionEnd ?? start;
         // An edit that broke a quoted passage's mark (an input method, a phone's keyboard, a drag): fixed by where the
         // mark was; a loose mark core pasted in goes. Anything else typed or pasted stays as it is.
-        const fixed = protectInlineQuoteEdit(value, next, inline);
+        const fixed = protectInlineQuoteEdit(value, next, inline, { before: editFrom.current, after: end });
+        editFrom.current = null;
         if (fixed) {
           next = fixed.value;
           start = fixed.caret;

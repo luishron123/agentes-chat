@@ -166,6 +166,34 @@ describe("Citar: the passage goes in the box where the caret is, among the words
     expect(posts(state).at(-1)?.body).toBe(`> ${SECOND}`);
   });
 
+  test("an edit taking only the chip's own last character, beside the same character typed, drops the chip and keeps mine", async () => {
+    const state = withPlan();
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
+    await settle(8);
+    await type("A\u200BB", 1);
+    await quote(FIRST);
+    const [mark = ""] = marksIn(composer().value);
+    const box = composer();
+    expect(box.value).toBe(`A${mark}\u200BB`);
+    // The browser tells where the edit was (beforeinput, then the caret after it): the chip's last unit went.
+    const end = 1 + mark.length;
+    await act(async () => {
+      box.setSelectionRange(end, end);
+      box.dispatchEvent(
+        new InputEvent("beforeinput", { bubbles: true, cancelable: true, inputType: "deleteContentBackward" }),
+      );
+      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+      set?.call(box, `A${mark.slice(0, -1)}\u200BB`);
+      box.setSelectionRange(end - 1, end - 1);
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await settle(2);
+    expect(composer().value).toBe("A\u200BB");
+    expect(chips().length).toBe(0);
+    await send();
+    expect(posts(state).at(-1)?.body).toBe("A\u200BB");
+  });
+
   test("copying words with a chip gives the passage as a quote, nothing invisible", async () => {
     await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(withPlan()) });
     await settle(8);

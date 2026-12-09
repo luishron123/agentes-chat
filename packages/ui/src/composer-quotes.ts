@@ -35,12 +35,12 @@ const DEFAULT_ROOM = 10;
 /** Any mark, known or not. */
 const MARK = /\u200B\u2003[\uFE00-\uFE0F]{3}(?:\u2060\u2003){1,24}\u200B/g;
 /**
- * The core of a mark found loose, outside a whole one: an em space carrying an id (exactly three variation selectors),
- * with the pad stuck to it. Variation selectors only mean something after a base character; three in a row after a
- * space are no language's text. The zero width spaces around it may be someone's (Japanese, Thai) and stay.
+ * The core of a mark found loose, outside a whole one: an em space carrying an id (exactly three variation selectors,
+ * not a fourth), with the pad stuck to it. Variation selectors only mean something after a base character; three in a
+ * row after a space are no language's text. The zero width spaces around it may be someone's (Japanese, Thai) and stay.
  */
-const STRAY = / [︀-️]{3}(?:⁠ ){0,24}/g;
-const hasStray = (text: string) => / [︀-️]{3}/.test(text);
+const STRAY = /\u2003[\uFE00-\uFE0F]{3}(?![\uFE00-\uFE0F])(?:\u2060\u2003){0,24}/g;
+const hasStray = (text: string) => /\u2003[\uFE00-\uFE0F]{3}(?![\uFE00-\uFE0F])/.test(text);
 
 export interface QuoteRange {
   token: string;
@@ -104,23 +104,36 @@ export function inlineQuoteRoom(field: HTMLTextAreaElement | null | undefined, p
 
 /**
  * `value` keeping the whole marks `keep` says, without the others nor loose mark cores. Nothing else is taken out by
- * its shape: every other character is someone's.
+ * its shape: every other character is someone's. `caret` moves back by what went before it (into a core: its start).
  */
-function dropStray(value: string, keep: (token: string) => boolean): string {
-  if (!value.includes(EDGE) && !hasStray(value)) return value;
-  let out = "";
+function dropStray(value: string, keep: (token: string) => boolean, caret = 0): { text: string; caret: number } {
+  if (!value.includes(EDGE) && !hasStray(value)) return { text: value, caret };
+  let text = "";
   let at = 0;
+  let moved = caret;
+  const cut = (from: number, to: number) => {
+    if (from < caret) moved -= Math.min(to, caret) - from;
+  };
+  const words = (to: number) => {
+    const part = value.slice(at, to);
+    text += part.replace(STRAY, (core, i: number) => {
+      cut(at + i, at + i + core.length);
+      return "";
+    });
+  };
   for (const m of value.matchAll(MARK)) {
-    out += value.slice(at, m.index).replace(STRAY, "");
-    if (keep(m[0])) out += m[0];
+    words(m.index);
+    if (keep(m[0])) text += m[0];
+    else cut(m.index, m.index + m[0].length);
     at = m.index + m[0].length;
   }
-  return out + value.slice(at).replace(STRAY, "");
+  words(value.length);
+  return { text, caret: moved };
 }
 
 /** `value` without marks of unknown passages nor loose mark cores (a reload, a paste). */
 export function dropLostQuotes(value: string, quotes: ComposerQuotes | undefined): string {
-  return dropStray(value, (token) => Boolean(quotes?.[token]));
+  return dropStray(value, (token) => Boolean(quotes?.[token])).text;
 }
 
 /** The typed words alone, every mark out (to look for a pasted key, a command). */
@@ -139,12 +152,12 @@ const BLOCK_START = /^(?:[-+*]\s|#{1,6}\s|>|\d{1,9}[.)]\s)/;
  */
 export function expandInlineQuotes(value: string, quotes: ComposerQuotes | undefined): string {
   const ranges = inlineQuoteRanges(value, quotes);
-  if (ranges.length === 0) return dropStray(value, () => false);
+  if (ranges.length === 0) return dropStray(value, () => false).text;
   const parts: string[] = [];
   let at = 0;
   let afterQuote = false;
   const words = (raw: string) => {
-    const clean = dropStray(raw, () => false);
+    const clean = dropStray(raw, () => false).text;
     if (!clean.trim()) return;
     // Only the blanks that separate the words from a quote go: a line's own indentation stays as typed.
     const sameLine = afterQuote && !/^[^\S\n]*\n/.test(clean);
@@ -179,33 +192,38 @@ export function inlineQuoteSelection(ranges: readonly QuoteRange[], start: numbe
   return { start: from, end: to };
 }
 
+/** What the browser knows of an edit: the selection before it (`beforeinput`) and the caret after it. */
+export interface QuoteEditHint {
+  before?: { start: number; end: number } | null;
+  after?: number | null;
+}
+
 /**
  * An edit the browser made (`previous` → `next`) that broke a mark (an input method, a phone's keyboard, a drag):
  * what it should have been. Marks are told by where they were, never by the shape of what was typed: words put inside
- * a mark go after it; what is left of a mark cut in part goes, and only that. A loose mark core pasted in goes too.
- * Null when nothing needs fixing, also when a new whole mark came in (a passage taken).
+ * a mark go after it; what is left of a mark cut in part goes, and only that. A loose mark core goes too, from the
+ * whole value as a reload would. Where the edit was comes from `hint` when it explains `next` exactly; only without
+ * it is it guessed from what both texts share. Null when nothing needs fixing, also when a whole mark came in.
  */
 export function protectInlineQuoteEdit(
   previous: string,
   next: string,
   ranges: readonly QuoteRange[],
+  hint?: QuoteEditHint,
 ): { value: string; caret: number } | null {
   if (previous === next) return null;
-  const fixed = ranges.length ? keepMarks(previous, next, ranges) : null;
+  const exact = exactChange(previous, next, hint);
+  const fixed = ranges.length ? keepMarks(previous, next, ranges, exact) : null;
   const value = fixed?.value ?? next;
-  if (!hasStray(value) || dropStray(value, () => true) === value) return fixed;
-  // Split where the caret goes, never inside a whole mark (the comparison may place it there).
-  let caret = fixed?.caret ?? changeOf(previous, next).right;
-  for (const m of value.matchAll(MARK)) {
-    const end = m.index + m[0].length;
-    if (m.index < caret && caret < end) caret = end;
-  }
-  const before = dropStray(value.slice(0, caret), () => true);
-  return { value: before + dropStray(value.slice(caret), () => true), caret: before.length };
+  if (!hasStray(value)) return fixed;
+  const clean = dropStray(value, () => true, fixed?.caret ?? (exact ?? changeOf(previous, next)).right);
+  return clean.text === value ? fixed : { value: clean.text, caret: clean.caret };
 }
 
-/** Where an edit starts in both texts, where it ends in `previous` (`left`) and in `next` (`right`). */
-function changeOf(previous: string, next: string) {
+type Change = { start: number; left: number; right: number };
+
+/** Where an edit starts in both texts, where it ends in `previous` (`left`) and in `next` (`right`), by comparing. */
+function changeOf(previous: string, next: string): Change {
   let start = 0;
   while (start < previous.length && start < next.length && previous[start] === next[start]) start++;
   let left = previous.length;
@@ -217,16 +235,35 @@ function changeOf(previous: string, next: string) {
   return { start, left, right };
 }
 
+/** The edit as the browser made it: the selection before replaced, or else up to the caret after. Null if neither fits. */
+function exactChange(previous: string, next: string, hint: QuoteEditHint | undefined): Change | null {
+  const b = hint?.before;
+  if (b && 0 <= b.start && b.start <= b.end && b.end <= previous.length) {
+    const right = next.length - (previous.length - b.end);
+    if (right >= b.start && next.startsWith(previous.slice(0, b.start)) && next.slice(right) === previous.slice(b.end))
+      return { start: b.start, left: b.end, right };
+  }
+  const right = hint?.after;
+  if (right == null || right < 0 || right > next.length) return null;
+  const left = previous.length - (next.length - right);
+  if (left < 0 || previous.slice(left) !== next.slice(right)) return null;
+  let start = 0;
+  while (start < Math.min(left, right) && previous[start] === next[start]) start++;
+  return { start, left, right };
+}
+
 function keepMarks(
   previous: string,
   next: string,
   ranges: readonly QuoteRange[],
+  exact: Change | null,
 ): { value: string; caret: number } | null {
-  // A mark still whole somewhere in the new text wasn't broken, whatever the comparison below makes of it (marks
-  // start with a zero width space, so one typed right before a mark looks like typed inside it).
-  const broken = ranges.filter((r) => !next.includes(r.token));
+  // Guessed only: a mark still whole somewhere in the new text wasn't broken, whatever the comparison makes of it
+  // (marks start with a zero width space, so one typed right before a mark looks like typed inside it). Known exactly,
+  // a mark is broken by where the edit was, nothing else.
+  const broken = exact ? ranges : ranges.filter((r) => !next.includes(r.token));
   if (!broken.length) return null;
-  const { start, left, right } = changeOf(previous, next);
+  const { start, left, right } = exact ?? changeOf(previous, next);
   // Only added, inside a mark: the mark comes back whole and the words go after it.
   if (start === left) {
     const inside = broken.find((r) => r.start < start && start < r.end);

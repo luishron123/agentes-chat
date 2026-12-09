@@ -21,7 +21,7 @@ import {
   sortArtifacts,
 } from "@agenteschat/client/lib/drive";
 import { PAGE_CSP } from "@agenteschat/client/lib/isolated-page";
-import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { fileSaver } from "@/components/artifacts/fileSaver";
 import { forgetPageUrls, HTML_SANDBOX, HtmlFrame, withShim } from "@/components/artifacts/HtmlFrame";
 import { setMermaidRenderer } from "@/components/artifacts/Mermaid";
@@ -327,7 +327,7 @@ describe("a picture's tile", () => {
 });
 
 describe("an HTML file", () => {
-  test("its tile draws the page without running it; the viewer opens it as an agent's page", async () => {
+  test("its tile draws the page without running it; opened, it runs as an agent's page, beside the conversation or in the viewer", async () => {
     const state = seedState();
     const api = createFakeApi(state);
     // Past the text the server keeps with a file (40,000 characters): read from the download.
@@ -357,8 +357,22 @@ describe("an HTML file", () => {
     expect(thumb.getAttribute("sandbox")).toBe("");
     expect(thumb.getAttribute("tabindex")).toBe("-1");
 
-    // Opened, it runs as an agent's page does.
-    const dialog = await openCard("painel.html");
+    // Opened from the conversation, it docks beside it as an agent's page does (fork), read from the download.
+    await click(screen().getByRole("button", { name: "Abrir painel.html" }));
+    await settle(6);
+    const beside = await waitFor(() => {
+      const frame = document.querySelector("aside.lf-side iframe");
+      expect(frame).toBeTruthy();
+      return frame as HTMLIFrameElement;
+    });
+    expect(beside.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
+    expect(beside.getAttribute("title")).toBe("Página: painel.html");
+    expect(document.getElementById("hero")).toBeNull();
+
+    // Its window, from the panel's ↗, runs it as an agent's page does.
+    await click(screen().getByRole("button", { name: "Abrir em janela" }));
+    await settle(6);
+    const dialog = screen().getByRole("dialog", { name: "painel.html" });
     await settle(3);
     expect(within(dialog).queryByText("Sem prévia para este tipo de arquivo. Baixe para abrir.")).toBeNull();
     const frame = dialog.querySelector("iframe.artifact-html") as HTMLIFrameElement;

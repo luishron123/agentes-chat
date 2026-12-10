@@ -48,7 +48,7 @@ import type { DesktopManager } from "./desktop";
 import { type DesktopSessions, freeMemoryNow, MIN_FREE_BYTES } from "./desktop-session";
 import type { EgressShare } from "./egress-share";
 import { RunnerError, toMachineError } from "./errors";
-import { runCommand } from "./exec";
+import { MAX_OUTPUT_BYTES, runCommand } from "./exec";
 import { type CacheFill, type CloneSlots, gitSync } from "./git";
 import { isGitInternalPath, touchesGitInternals } from "./git-guard";
 import { type McpTaskInfo, redactDeep } from "./mcp";
@@ -597,10 +597,12 @@ async function doExec(
     command,
     cwd,
     timeoutSeconds: clampInt(req.timeoutSeconds, 1, 24 * 3600, 60),
+    maxOutputBytes: clampInt(req.maxOutputBytes, 1024, MAX_OUTPUT_BYTES, MAX_OUTPUT_BYTES),
     signal: scope.signal,
     onOutput: req.stream === true ? scope.output : undefined,
     ...(env ? { env } : {}),
     ...(redact ? { redact: redact.redact, redactHold: redact.hold } : {}),
+    ...(sealed ? { endGroup: true } : {}),
   });
   const output = `${result.stderr}\n${result.stdout}`;
   // A script may go on after a refused screenshot and end well: that refusal still asks.

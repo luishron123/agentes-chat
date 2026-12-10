@@ -8,7 +8,7 @@ import type { PageLayout, PageLayoutRequest, PageSnapshot } from "./page-layout"
  */
 
 /** Bumped on breaking changes; the server refuses runners older than `MIN_RUNNER_PROTOCOL`. */
-export const MACHINE_PROTOCOL_VERSION = 108;
+export const MACHINE_PROTOCOL_VERSION = 109;
 export const MIN_RUNNER_PROTOCOL = 1;
 /** From this protocol on, requests carry `agent` and each agent works in its own folder. */
 export const AGENT_FOLDERS_PROTOCOL = 2;
@@ -1015,6 +1015,12 @@ export const TERMINAL_GROUP_PROTOCOL = 107;
  * field or a frame it can't check. It never starts a browser. The server asks no computer below it.
  */
 export const BROWSER_PICTURE_PROTOCOL = 108;
+/**
+ * From this protocol on: `exec` takes `maxOutputBytes`, and a process a command leaves running in the background
+ * outlives it (its output pipes are drained, no longer closed). An older runner keeps `MAX_OUTPUT_BYTES` per stream,
+ * and a background process that prints after the command ends dies there.
+ */
+export const EXEC_BACKGROUND_PROTOCOL = 109;
 /** `browser.picture`: its width, its JPEG quality, and the most bytes it takes (a larger one isn't sent). */
 export const BROWSER_PICTURE = { width: 640, quality: 50, maxBytes: 64 * 1024 } as const;
 /** Most servers a computer reports, most Vault keys one server takes, and most tools reported or hidden per server. */
@@ -3889,6 +3895,8 @@ export type MachineRequest = (
       vault?: ExecVault;
       /** What the person's Activity says it ran, in place of the command line (run_code: its language and first line). */
       label?: string;
+      /** `EXEC_BACKGROUND_PROTOCOL`: bytes kept per stream (head and tail), in place of the runner's default. */
+      maxOutputBytes?: number;
     }
   | { op: "read"; path: string; maxBytes: number }
   /** `internal`: the platform's own file (the script run_code writes before running it), kept out of the Activity. */

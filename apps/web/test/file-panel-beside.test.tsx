@@ -497,6 +497,26 @@ describe("an agent's page beside its conversation", () => {
     expect(screen().getByRole("dialog", { name: "Página de status" })).toBeTruthy();
   });
 
+  test("from the details column's recent files it docks beside the channel too, not in a window", async () => {
+    const state = seedState();
+    const { api } = await withPage(state);
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    const details = screen().getByRole("button", { name: "Detalhes" });
+    if (details.getAttribute("aria-pressed") !== "true") await click(details);
+    await settle(6);
+    const files = await waitFor(() => screen().getByRole("region", { name: "Arquivos recentes" }));
+    const row = [...files.querySelectorAll<HTMLButtonElement>("button.side-row")].find(
+      (b) => b.getAttribute("title") === "Página de status",
+    ) as HTMLButtonElement;
+    expect(row.getAttribute("aria-haspopup")).toBeNull();
+    await click(row);
+    await settle(6);
+    const aside = await waitFor(() => side() as HTMLElement);
+    expect(within(aside).getByText("Página de status", { selector: ".lf-side-item__title" })).toBeTruthy();
+    expect(screen().queryByRole("dialog", { name: "Página de status" })).toBeNull();
+  });
+
   test("its card's … opens the window too, never the Drive", async () => {
     const state = seedState();
     const { api } = await withPage(state);

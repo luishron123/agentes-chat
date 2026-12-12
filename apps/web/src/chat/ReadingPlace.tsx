@@ -1,0 +1,154 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { Component, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useOpenConversation } from "@/hooks/useOpenConversation";
+import type { AgentPanelPlace, FilePanelPlace, ThreadPanel } from "@/lib/open-param";
+import { listMover } from "./anchor";
+
+export interface ReadingPoint {
+  id: string;
+  offset: number;
+}
+
+const rowsOf = (list: HTMLElement) => list.querySelectorAll<HTMLElement>(".ac-msg[data-message-id]");
+
+/** One stable row and its neighbours. Binary search avoids laying out the whole backlog on each prepend. */
+export function visiblePoints(list: HTMLElement): ReadingPoint[] {
+  const rows = rowsOf(list);
+  const top = list.getBoundingClientRect().top;
+  let lo = 0;
+  let hi = rows.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if ((rows[mid]?.getBoundingClientRect().bottom ?? top) <= top) lo = mid + 1;
+    else hi = mid;
+  }
+  const result: ReadingPoint[] = [];
+  for (const index of [lo, lo + 1, lo - 1]) {
+    const row = rows[index];
+    if (!row?.dataset.messageId) continue;
+    const box = row.getBoundingClientRect();
+    if (box.height > 0 && box.bottom > top && box.top < top + list.clientHeight)
+      result.push({ id: row.dataset.messageId, offset: box.top - top });
+  }
+  return result;
+}
+
+/** The browser might have covered all, some or none of the displacement already. Move by the residual only. */
+export function restorePoints(list: HTMLElement, points: readonly ReadingPoint[]): boolean {
+  if (!points.length) return false;
+  const rows = rowsOf(list);
+  for (const point of points) {
+    let row: HTMLElement | undefined;
+    for (const item of rows) {
+      if (item.dataset.messageId === point.id) {
+        row = item;
+        break;
+      }
+    }
+    if (!row) continue;
+    const residual = row.getBoundingClientRect().top - list.getBoundingClientRect().top - point.offset;
+    if (Math.abs(residual) > 0.5) listMover(list).by(residual);
+    return true;
+  }
+  return false;
+}
+
+interface HistoryProps {
+  list: RefObject<HTMLElement | null>;
+  pinned: RefObject<boolean>;
+  page: readonly unknown[];
+  full: boolean;
+  children: ReactNode;
+}
+
+/**
+ * React may spend many frames preparing older rows in a transition. Sample the old DOM just before it changes,
+ * after any intervening user scroll. A layout effect on its own can only see the new DOM.
+ */
+export class HoldHistory extends Component<HistoryProps, unknown, ReadingPoint[]> {
+  getSnapshotBeforeUpdate(prev: HistoryProps) {
+    const { list, page, full, pinned } = this.props;
+    return list.current && !pinned.current && (page !== prev.page || full !== prev.full)
+      ? visiblePoints(list.current)
+      : [];
+  }
+  componentDidUpdate(_prev: HistoryProps, _state: unknown, points?: ReadingPoint[]) {
+    const list = this.props.list.current;
+    if (list && points?.length && !this.props.pinned.current) restorePoints(list, points);
+  }
+  render() {
+    return this.props.children;
+  }
+}
+
+export interface Dock {
+  thread: ThreadPanel | null;
+  agent: AgentPanelPlace | null;
+  file: FilePanelPlace | null;
+}
+interface Place extends Dock {
+  point?: ReadingPoint;
+  lastKey?: string;
+}
+
+/** Session cache only. No message body, draft, file content or signed URL. */
+export function useReadingPlace(input: {
+  user: string;
+  org: string;
+  channel: string;
+  topic?: string;
+  allowed: boolean;
+  directed: boolean;
+  dock: Dock;
+}) {
+  const { user, org, channel, topic, allowed, directed, dock } = input;
+  const qc = useQueryClient();
+  const [key] = useState(() => ["org", org, "reading-place", user, channel, topic ?? ""]);
+  const [saved] = useState(() => (allowed && !directed ? qc.getQueryData<Place>(key) : undefined));
+  const current = useRef({ allowed, directed, dock });
+  useLayoutEffect(() => {
+    current.current = { allowed, directed, dock };
+    if (!allowed) qc.removeQueries({ queryKey: key, exact: true });
+  });
+  const open = useOpenConversation();
+  useEffect(() => {
+    if (!allowed || topic) return;
+    const pair = ["org", org, "reading-pair", user];
+    const previous = qc.getQueryData<string[]>(pair) ?? [];
+    if (previous[0] !== channel) qc.setQueryData(pair, [channel, ...previous.filter((c) => c !== channel).slice(0, 1)]);
+    const swap = (e: KeyboardEvent) => {
+      if (
+        !e.altKey ||
+        !e.shiftKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.code !== "KeyJ" ||
+        e.defaultPrevented ||
+        e.repeat ||
+        e.isComposing
+      )
+        return;
+      if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+      const [active, other] = qc.getQueryData<string[]>(pair) ?? [];
+      if (active !== channel || !other) return;
+      e.preventDefault();
+      open({ channelId: other });
+    };
+    window.addEventListener("keydown", swap);
+    return () => window.removeEventListener("keydown", swap);
+  }, [qc, org, user, channel, topic, allowed, open]);
+  return {
+    saved,
+    remember(list: HTMLElement, atEnd: boolean, lastKey?: string) {
+      const now = current.current;
+      if (!now.allowed || now.directed || list.clientHeight === 0) return;
+      const point = atEnd ? undefined : visiblePoints(list)[0];
+      if (!atEnd && !point) return;
+      qc.setQueryData<Place>(key, {
+        ...now.dock,
+        thread: now.dock.thread ? { id: now.dock.thread.id, reply: false } : null,
+        ...(point ? { point, lastKey } : {}),
+      });
+    },
+  };
+}

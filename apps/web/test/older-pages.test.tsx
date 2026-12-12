@@ -123,12 +123,14 @@ const go = async (
 };
 
 describe("older pages above a latest page read whole", () => {
-  test("back in the conversation after more came: it opens at its end, the pages read before don't stand above it", async () => {
+  test("leaving at the end keeps the latest messages in view on return", async () => {
     const c = longChannel(400);
     const { router } = await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: c.api });
     await settle(10);
-    await up(layout());
+    const list = layout();
+    await up(list);
     expect(shown()).toEqual([250, 399]);
+    await down(list);
     await go(router, ENG_ID);
     add(c.state, 400, 430);
     // Closed meanwhile, its latest page is read whole as it opens again: the newest 100, from far-330.
@@ -182,6 +184,10 @@ describe("older pages above a latest page read whole", () => {
     // Scrolled, the thread reads none of the conversation's pages: nothing of it was apart.
     await down(layout(panel()));
     expect(c.reads).not.toContain("after");
+    await go(router, ENG_ID);
+    await act(async () => fireEvent.keyDown(window, { code: "KeyJ", altKey: true, shiftKey: true }));
+    await settle(12);
+    await waitFor(() => expect(panel()?.querySelector('[data-message-id="r-2"]')).not.toBeNull(), { timeout: 4000 });
   }, 15_000);
 });
 
@@ -245,3 +251,26 @@ describe("a saved copy's newest 50", () => {
     await c.release("latest");
   }, 15_000);
 });
+
+test("a delayed page respects movement and the same line comes back after a different chat and new messages", async () => {
+  const c = longChannel(400);
+  const { router } = await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: c.api });
+  await settle(10);
+  const list = layout();
+  c.held.add("before");
+  await up(list);
+  list.scrollTop = 139;
+  await c.release("before");
+  expect(row("far-303")?.getBoundingClientRect().top).toBe(-19);
+  list.scrollTop = 337;
+  const before = row("far-258")?.getBoundingClientRect().top;
+  expect(before).toBe(-17);
+  await go(router, ENG_ID);
+  add(c.state, 400, 430);
+  await go(router, GENERAL_ID);
+  await waitFor(() => expect(row("far-258")?.getBoundingClientRect().top).toBe(before), { timeout: 4000 });
+  expect(new Set(c.state.messages.map((m) => m.id)).size).toBe(c.state.messages.length);
+  await go(router, ENG_ID);
+  await go(router, GENERAL_ID, { m: "far-403" });
+  await waitFor(() => expect(row("far-403")?.classList.contains("ac-msg--focus")).toBe(true));
+}, 20000);

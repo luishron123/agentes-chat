@@ -222,7 +222,9 @@ function withoutFilePanel(search: Record<string, unknown>) {
  * `useAgentPanel` keeps an agent's page: Back closes it, a reload keeps it. One panel at a time: it takes the thread and
  * the agent's page out, and either of them takes it out. `enabled` false (a thread in a panel): always empty.
  */
-export function useFilePanel(enabled: boolean): [FilePanelPlace | null, (next: FilePanelPlace | null) => void] {
+export function useFilePanel(
+  enabled: boolean,
+): [FilePanelPlace | null, (next: FilePanelPlace | null, how?: { replace?: boolean }) => void] {
   const search = useRouterState({ select: (s) => s.location.search }) as Record<string, unknown>;
   const router = useRouter();
   const navigate = useNavigate();
@@ -231,11 +233,12 @@ export function useFilePanel(enabled: boolean): [FilePanelPlace | null, (next: F
     return enabled && file ? { fileId: file, ...(fileV ? { version: fileV } : {}) } : null;
   }, [enabled, search]);
   const set = useCallback(
-    (next: FilePanelPlace | null) => {
+    (next: FilePanelPlace | null, how?: { replace?: boolean }) => {
       if (!enabled) return;
       if (!next && !filePanelSearch(router.state.location.search as Record<string, unknown>).file) return;
       void navigate({
         to: ".",
+        replace: how?.replace,
         search: ((prev: Record<string, unknown>) => {
           const rest = withoutFilePanel(prev);
           if (!next) return rest;

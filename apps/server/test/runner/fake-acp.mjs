@@ -75,7 +75,6 @@ export async function serve(kind) {
           result({ stopReason: "rate_limit" });
           break;
         }
-        if (text.includes("BREACH")) update({ sessionUpdate: "tool_call", name: "shell", toolCallId: "t" });
         if (text.includes("WAIT")) {
           waiting = id;
           steers = 0;

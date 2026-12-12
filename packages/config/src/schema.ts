@@ -181,6 +181,11 @@ export const envVars = {
     description: "Runner only. Maximum ACP processes per agent across accounts and CLIs.",
     section: "Server",
   },
+  AGENTES_GROK_ACP: {
+    schema: z.enum(["0", "1"]).default("1"),
+    description: "Runner only. Set to 0 to use one Grok command per turn.",
+    section: "Server",
+  },
   WEB_DIR: {
     schema: z.string().default("./public"),
     description:

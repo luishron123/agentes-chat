@@ -878,19 +878,19 @@ export function buildEngine(o: EngineOptions) {
         permissions: turnPermissions,
         prepare: prepareCode,
       }),
-    // ADR 0142: Grok Build, one process per turn like Cursor's.
-    grok: (_agent, _run, setup) =>
+    grok: (_agent, run, setup) =>
       new GrokBrain({
         link: brainLink,
+        keepAlive: !run.background,
         mcp: async () => ({ token: setup.mcpToken() }),
         agent: agentScope,
         permissions: turnPermissions,
         prepare: prepareCode,
       }),
-    // ADR 0143: Google's Antigravity CLI, one process per turn like Grok's.
-    antigravity: (_agent, _run, setup) =>
+    antigravity: (_agent, run, setup) =>
       new AntigravityBrain({
         link: brainLink,
+        keepAlive: !run.background,
         mcp: async () => ({ token: setup.mcpToken() }),
         agent: agentScope,
         permissions: turnPermissions,

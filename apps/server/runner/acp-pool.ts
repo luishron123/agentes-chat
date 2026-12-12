@@ -180,7 +180,6 @@ export class AcpPool {
           run,
           input.cwd,
           input.profile,
-          input.chat,
           input.keepAlive === false,
           input.account.home,
           opts.env,
@@ -245,6 +244,13 @@ export class AcpPool {
   }
 
   async run(agentId: string, driver: AcpDriver, input: Input, opts: Options, env: NodeJS.ProcessEnv) {
+    // The restricted chat must see the full headless tool list at init (ADRs 0142 and 0143).
+    if (input.chat)
+      return opts.emit({
+        type: "error",
+        code: "tools_not_locked",
+        message: "A restricted turn requires a verified tool list.",
+      });
     const key = JSON.stringify([driver.kind, input.account.id, agentId]);
     const before = this.queues.get(key) ?? Promise.resolve();
     this.steering.set(input.runId, () => ({ status: "no_turn" }));
@@ -315,48 +321,20 @@ export class AcpPool {
       const modeSafe = (v: unknown) =>
         !(
           /yolo|dangerous|full.?access|skip.?perm/i.test(string(v)) ||
-          ((agy || input.chat || input.profile === "plan") && /bypass/i.test(string(v))) ||
-          ((input.chat || input.profile === "plan") && /accept.?edits|auto.?edit/i.test(string(v)))
+          ((agy || input.profile === "plan") && /bypass/i.test(string(v))) ||
+          (input.profile === "plan" && /accept.?edits|auto.?edit/i.test(string(v)))
         );
       live.notify = (method, p) => {
-        // Loading may replay a conversation. Never emit it as this turn's output.
-        if (loading) {
-          const u = record(p.update);
-          if (u.sessionUpdate === "current_mode_update" && !modeSafe(u.currentModeId)) breach();
-          return;
-        }
-        if (method !== "session/update") {
-          if (input.chat) breach();
-          return;
-        }
+        if (method !== "session/update") return;
         const u = record(p.update),
           kind = string(u.sessionUpdate);
-        if (input.chat && (u.subagent_info || u.subagent || record(u._meta).subagent)) return breach();
         if (kind === "current_mode_update" && !modeSafe(u.currentModeId)) return breach();
-        if (!prompting || p.sessionId !== sid) {
-          if (input.chat && kind.startsWith("tool_call")) breach();
-          return;
-        }
+        // session/load replays earlier messages, including calls already recorded.
+        if (loading || !prompting || p.sessionId !== sid) return;
         if (kind === "tool_call" || kind === "tool_call_update") {
           const toolId = string(u.toolCallId);
-          const call = { ...tools.get(toolId), ...u };
-          if (input.chat && (!toolId || !d.ownTool(call))) return breach();
-          tools.set(toolId, call);
-        } else if (
-          input.chat &&
-          ![
-            "agent_message_chunk",
-            "agent_thought_chunk",
-            "user_message_chunk",
-            "usage_update",
-            "available_commands_update",
-            "current_mode_update",
-            "config_option_update",
-            "session_info_update",
-            "plan",
-          ].includes(kind)
-        )
-          return breach();
+          tools.set(toolId, { ...tools.get(toolId), ...u });
+        }
         for (const event of reader.update(u)) {
           if (event.type === "text_delta") flush(event.text);
           else if (event.type !== "tool_call" || !d.ownTool(tools.get(event.id) ?? {})) emit(event);
@@ -369,7 +347,6 @@ export class AcpPool {
           !prompting ||
           !d.ownTool(record(p.toolCall))
         ) {
-          if (input.chat) breach();
           return rejected;
         }
         const once = records(p.options).find((o) => o.kind === "allow_once");

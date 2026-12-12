@@ -354,14 +354,15 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
   const clean = (text: string) => (opts.redact ? opts.redact(text) : text);
   const hold = opts.redact ? (opts.redactHold ?? 0) : 0;
 
-  if (opts.acp && process.env.AGENTES_AGY_ACP !== "0") {
+  // ADR 0143 requires init.tools and the locked agent before the first step. ACP has no such attestation.
+  if (opts.acp && !input.chat && process.env.AGENTES_AGY_ACP !== "0") {
     const auth = statSync(path.join(input.account.home, AGY_SIGN_IN_FILE), { throwIfNoEntry: false });
     return opts.acp.pool.run(
       opts.acp.agentId,
       {
         kind: "antigravity",
         bin: AGY_BIN,
-        args: ["acp", "--sandbox", ...(input.chat ? ["--agent", AGY_CHAT_AGENT] : [])],
+        args: ["acp", "--sandbox"],
         borrowed: opts.acp.borrowed,
         identity: JSON.stringify([auth?.ino, auth?.mtimeMs, input.model, input.effort]),
         ownTool(call) {
@@ -411,7 +412,7 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
             if (!AGY_EFFORT_REFUSED.test(rpcMessage(e))) throw e;
           }
           const modes = record(session.modes);
-          if (!input.chat && input.profile !== "plan" && Array.isArray(modes.availableModes)) {
+          if (input.profile !== "plan" && Array.isArray(modes.availableModes)) {
             const edit = modes.availableModes
               .map((m) => record(m).id)
               .find((id) => /^accept[-_]?edits$/i.test(String(id)));

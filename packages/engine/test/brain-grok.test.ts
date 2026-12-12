@@ -79,6 +79,13 @@ async function collect(it: AsyncIterable<BrainEvent>) {
   return out;
 }
 
+test("a background routine asks the Grok runner to release the process", async () => {
+  const l = link({ events: [{ type: "done", text: "ok" }] });
+  const background = new GrokBrain({ link: l, keepAlive: false, mcp: async () => ({ token: "tok" }) });
+  await collect(background.run(turn(), io()));
+  expect(l.sent[0]).toMatchObject({ kind: "grok", keepAlive: false });
+});
+
 const brain = (l: ComputerBrainLink, permissions?: BrainTurnRequest["permissions"]) =>
   new GrokBrain({
     link: l,

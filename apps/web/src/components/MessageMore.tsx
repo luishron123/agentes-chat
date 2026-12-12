@@ -11,6 +11,7 @@ import { MenuEntries } from "@/components/DesktopMenus";
 import { ResolveButton } from "@/components/live/media/ResolveBits";
 import { useOrg } from "@/components/org-context";
 import { PinToDashboard } from "@/components/widgets/PinToDashboard";
+import { useReviewMarks } from "@/hooks/ReviewMarks";
 import {
   contextMenuHandler,
   copyText,
@@ -107,6 +108,8 @@ export function useMessageMenu(
   const [correcting, setCorrecting] = useState(false);
   const [picking, setPicking] = useState(false);
   const pin = usePinMessage(org.id);
+  const marks = useReviewMarks();
+  const marked = marks.ids.includes(message.id);
   // An agent's chart can go on a board as a widget (ADR 0135): the first one the message has that reads as one.
   const chart = useMemo(
     () =>
@@ -226,6 +229,17 @@ export function useMessageMenu(
       ...(words ? [copy(text, "copy-text", t("contextMenu.copyText"))] : []),
       copyLink,
       { kind: "separator" },
+      ...(message.author.type === "agent" && !message.meta?.notice
+        ? ([
+            {
+              kind: "item",
+              id: "review",
+              icon: "stageReview",
+              label: t(marked ? "reviewTools.unmark" : "reviewTools.mark"),
+              run: () => marks.change([message.id], !marked),
+            },
+          ] satisfies MenuEntry[])
+        : []),
       ...(pinEntry ? [pinEntry] : []),
       ...(chart
         ? ([

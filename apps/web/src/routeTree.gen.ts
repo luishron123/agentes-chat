@@ -47,6 +47,7 @@ import { Route as OrgOrgIdMembersRouteImport } from './routes/org.$orgId.members
 import { Route as OrgOrgIdNotificationsRouteImport } from './routes/org.$orgId.notifications'
 import { Route as OrgOrgIdOnboardingRouteImport } from './routes/org.$orgId.onboarding'
 import { Route as OrgOrgIdProposalsRouteImport } from './routes/org.$orgId.proposals'
+import { Route as OrgOrgIdReviewsRouteImport } from './routes/org.$orgId.reviews'
 import { Route as OrgOrgIdRoutinesRouteImport } from './routes/org.$orgId.routines'
 import { Route as OrgOrgIdSearchRouteImport } from './routes/org.$orgId.search'
 import { Route as OrgOrgIdSettingsRouteImport } from './routes/org.$orgId.settings'
@@ -271,6 +272,11 @@ const OrgOrgIdProposalsRoute = OrgOrgIdProposalsRouteImport.update({
   path: '/proposals',
   getParentRoute: () => OrgOrgIdRoute,
 } as any)
+const OrgOrgIdReviewsRoute = OrgOrgIdReviewsRouteImport.update({
+  id: '/reviews',
+  path: '/reviews',
+  getParentRoute: () => OrgOrgIdRoute,
+} as any)
 const OrgOrgIdRoutinesRoute = OrgOrgIdRoutinesRouteImport.update({
   id: '/routines',
   path: '/routines',
@@ -484,6 +490,7 @@ export interface FileRoutesByFullPath {
   '/org/$orgId/notifications': typeof OrgOrgIdNotificationsRoute
   '/org/$orgId/onboarding': typeof OrgOrgIdOnboardingRoute
   '/org/$orgId/proposals': typeof OrgOrgIdProposalsRoute
+  '/org/$orgId/reviews': typeof OrgOrgIdReviewsRoute
   '/org/$orgId/routines': typeof OrgOrgIdRoutinesRoute
   '/org/$orgId/search': typeof OrgOrgIdSearchRoute
   '/org/$orgId/settings': typeof OrgOrgIdSettingsRoute
@@ -556,6 +563,7 @@ export interface FileRoutesByTo {
   '/org/$orgId/notifications': typeof OrgOrgIdNotificationsRoute
   '/org/$orgId/onboarding': typeof OrgOrgIdOnboardingRoute
   '/org/$orgId/proposals': typeof OrgOrgIdProposalsRoute
+  '/org/$orgId/reviews': typeof OrgOrgIdReviewsRoute
   '/org/$orgId/routines': typeof OrgOrgIdRoutinesRoute
   '/org/$orgId/search': typeof OrgOrgIdSearchRoute
   '/org/$orgId/settings': typeof OrgOrgIdSettingsRoute
@@ -630,6 +638,7 @@ export interface FileRoutesById {
   '/org/$orgId/notifications': typeof OrgOrgIdNotificationsRoute
   '/org/$orgId/onboarding': typeof OrgOrgIdOnboardingRoute
   '/org/$orgId/proposals': typeof OrgOrgIdProposalsRoute
+  '/org/$orgId/reviews': typeof OrgOrgIdReviewsRoute
   '/org/$orgId/routines': typeof OrgOrgIdRoutinesRoute
   '/org/$orgId/search': typeof OrgOrgIdSearchRoute
   '/org/$orgId/settings': typeof OrgOrgIdSettingsRoute
@@ -705,6 +714,7 @@ export interface FileRouteTypes {
     | '/org/$orgId/notifications'
     | '/org/$orgId/onboarding'
     | '/org/$orgId/proposals'
+    | '/org/$orgId/reviews'
     | '/org/$orgId/routines'
     | '/org/$orgId/search'
     | '/org/$orgId/settings'
@@ -777,6 +787,7 @@ export interface FileRouteTypes {
     | '/org/$orgId/notifications'
     | '/org/$orgId/onboarding'
     | '/org/$orgId/proposals'
+    | '/org/$orgId/reviews'
     | '/org/$orgId/routines'
     | '/org/$orgId/search'
     | '/org/$orgId/settings'
@@ -850,6 +861,7 @@ export interface FileRouteTypes {
     | '/org/$orgId/notifications'
     | '/org/$orgId/onboarding'
     | '/org/$orgId/proposals'
+    | '/org/$orgId/reviews'
     | '/org/$orgId/routines'
     | '/org/$orgId/search'
     | '/org/$orgId/settings'
@@ -1185,6 +1197,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgOrgIdProposalsRouteImport
       parentRoute: typeof OrgOrgIdRoute
     }
+    '/org/$orgId/reviews': {
+      id: '/org/$orgId/reviews'
+      path: '/reviews'
+      fullPath: '/org/$orgId/reviews'
+      preLoaderRoute: typeof OrgOrgIdReviewsRouteImport
+      parentRoute: typeof OrgOrgIdRoute
+    }
     '/org/$orgId/routines': {
       id: '/org/$orgId/routines'
       path: '/routines'
@@ -1429,6 +1448,7 @@ interface OrgOrgIdRouteChildren {
   OrgOrgIdNotificationsRoute: typeof OrgOrgIdNotificationsRoute
   OrgOrgIdOnboardingRoute: typeof OrgOrgIdOnboardingRoute
   OrgOrgIdProposalsRoute: typeof OrgOrgIdProposalsRoute
+  OrgOrgIdReviewsRoute: typeof OrgOrgIdReviewsRoute
   OrgOrgIdRoutinesRoute: typeof OrgOrgIdRoutinesRoute
   OrgOrgIdSearchRoute: typeof OrgOrgIdSearchRoute
   OrgOrgIdSettingsRoute: typeof OrgOrgIdSettingsRoute
@@ -1475,6 +1495,7 @@ const OrgOrgIdRouteChildren: OrgOrgIdRouteChildren = {
   OrgOrgIdNotificationsRoute: OrgOrgIdNotificationsRoute,
   OrgOrgIdOnboardingRoute: OrgOrgIdOnboardingRoute,
   OrgOrgIdProposalsRoute: OrgOrgIdProposalsRoute,
+  OrgOrgIdReviewsRoute: OrgOrgIdReviewsRoute,
   OrgOrgIdRoutinesRoute: OrgOrgIdRoutinesRoute,
   OrgOrgIdSearchRoute: OrgOrgIdSearchRoute,
   OrgOrgIdSettingsRoute: OrgOrgIdSettingsRoute,

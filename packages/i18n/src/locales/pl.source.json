@@ -56,6 +56,36 @@
   "reviewTools.calm": {
     "value": "No exceptions in recent runs"
   },
+  "reviewTools.needsMe": {
+    "value": "Needs me"
+  },
+  "reviewTools.ready": {
+    "value": "Ready to review"
+  },
+  "reviewTools.working": {
+    "value": "In progress"
+  },
+  "reviewTools.mark": {
+    "value": "Mark for review"
+  },
+  "reviewTools.unmark": {
+    "value": "Remove review mark"
+  },
+  "reviewTools.reviewHint": {
+    "value": "Opening an item leaves all decisions pending."
+  },
+  "reviewTools.clear": {
+    "value": "Nothing here right now"
+  },
+  "reviewTools.markHint": {
+    "value": "Right-click an agent’s message to mark it for review in this browser."
+  },
+  "reviewTools.original": {
+    "value": "Original"
+  },
+  "reviewTools.open": {
+    "value": "Open"
+  },
   "app.name": {
     "value": "agentes"
   },
@@ -5935,6 +5965,9 @@
   "shell.moreWhat.skillsPersonal": {
     "value": "What your agents know how to do, and teaching something new"
   },
+  "shell.moreWhat.reviews": {
+    "value": "Decisions and work ready for review"
+  },
   "shell.moreWhat.taskManager": {
     "value": "What each agent does now, and stop what you need"
   },
@@ -6279,6 +6312,9 @@
   },
   "shell.skills": {
     "value": "Skills"
+  },
+  "shell.reviews": {
+    "value": "Reviews"
   },
   "shell.taskManager": {
     "value": "Task manager"

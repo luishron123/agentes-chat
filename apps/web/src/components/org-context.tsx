@@ -1,6 +1,7 @@
 import type { Me, OrgSummary } from "@agenteschat/client";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 import { usePresenceQueries } from "@/hooks/presence-queries";
+import { ReviewMarksProvider } from "@/hooks/ReviewMarks";
 import { DirectoryContext, useDirectoryData } from "@/hooks/useDirectory";
 
 interface Membership {
@@ -22,7 +23,9 @@ export function OrgProvider({ org, me, children }: Membership & { children: Reac
   const directory = useDirectoryData(org.id, org.standing?.state !== "suspended");
   return (
     <OrgContext.Provider value={value}>
-      <DirectoryContext.Provider value={directory}>{children}</DirectoryContext.Provider>
+      <ReviewMarksProvider key={JSON.stringify([org.id, me.user.id])} org={org.id} user={me.user.id}>
+        <DirectoryContext.Provider value={directory}>{children}</DirectoryContext.Provider>
+      </ReviewMarksProvider>
     </OrgContext.Provider>
   );
 }

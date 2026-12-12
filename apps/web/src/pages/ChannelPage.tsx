@@ -2498,6 +2498,10 @@ function ChannelView({
   const jumpTo = (messageId: string) => {
     focusRequest.current++;
     if (highlightMessage(scroller.current, messageId)) {
+      jumping.current = false;
+      setAround(null);
+      setFocusTarget(messageId);
+      setFocusDone(true);
       stick.current = false;
       if (!panel) setSearchOpen(false);
       return;

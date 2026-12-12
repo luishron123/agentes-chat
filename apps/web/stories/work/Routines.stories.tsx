@@ -39,3 +39,9 @@ export const RoutineDetails: StoryObj = screen(path, {
     await expect(await page().findByRole("dialog", {}, { timeout: 5000 })).toBeVisible();
   },
 });
+
+export const Exceptions: StoryObj = screen(path, {
+  play: async () => {
+    await userEvent.click(await page().findByRole("radio", { name: /Exceptions/ }, { timeout: 5000 }));
+  },
+});

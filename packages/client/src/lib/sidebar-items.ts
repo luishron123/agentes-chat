@@ -8,6 +8,7 @@ export const SIDEBAR_ITEMS: readonly SidebarItem[] = [
   "issues",
   "wiki",
   "drive",
+  "reviews",
   "routines",
   "calendar",
   "team",
@@ -27,6 +28,7 @@ export const SIDEBAR_DEFAULTS: Record<SidebarItem, SidebarPlace> = {
   issues: "always",
   wiki: "more",
   drive: "always",
+  reviews: "more",
   routines: "more",
   calendar: "more",
   team: "always",
@@ -51,6 +53,7 @@ export const PERSONAL_SIDEBAR_DEFAULTS: Record<SidebarItem, SidebarPlace> = {
   issues: "more",
   wiki: "more",
   drive: "more",
+  reviews: "always",
   routines: "more",
   calendar: "more",
   team: "more",
@@ -73,6 +76,7 @@ export const PERSONAL_SIDEBAR_ITEMS: readonly SidebarItem[] = [
   "proposals",
   "routines",
   "drive",
+  "reviews",
   "calendar",
   "issues",
   "threads",
@@ -99,7 +103,7 @@ export const offeredTools = (order: readonly SidebarItem[], code: boolean | unde
   offersCode(code, saved) ? [...order] : order.filter((id) => id !== "code");
 
 /** The tools with a count in the sidebar: only these can wait in More until there is something (`auto`). */
-export const SIDEBAR_COUNTED: readonly SidebarItem[] = ["waiting", "threads"];
+export const SIDEBAR_COUNTED: readonly SidebarItem[] = ["waiting", "threads", "reviews"];
 
 /** The sidebar's sections in their default order (mirrors `SIDEBAR_SECTIONS`, packages/engine/src/sidebar-items.ts). */
 export const SIDEBAR_SECTIONS: readonly SidebarSection[] = ["tools", "channels", "agents", "people"];

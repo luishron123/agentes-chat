@@ -1,0 +1,50 @@
+.reviews,
+.reviews__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.reviews__filters {
+  overflow-x: auto;
+}
+.reviews__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reviews__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-section);
+  background: var(--raised);
+  box-shadow: var(--e1), var(--top);
+  font-size: var(--text-md);
+}
+.reviews__detail {
+  display: grid;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.reviews__detail time {
+  font-size: var(--text-xs);
+  color: var(--muted);
+  margin-inline-start: var(--space-2);
+}
+.reviews__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+@media (max-width: 760px) {
+  .reviews__row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .reviews__actions {
+    grid-column: 1 / -1;
+  }
+}

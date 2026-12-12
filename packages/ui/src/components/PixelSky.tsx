@@ -10,13 +10,15 @@ import type { AgentColor } from "./AgentLook";
  * frame, so changing them (a color, how many agents work) needs no restart.
  * Decorative: a presentation canvas with nothing to read.
  */
-export function PixelSky({ options, className }: { options: SkyOptions; className?: string }) {
+export function PixelSky({ options, className }: { options: SkyOptions | (() => SkyOptions); className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const opts = useRef(options);
   opts.current = options;
   useEffect(() => {
     const canvas = ref.current;
-    return canvas ? startSky(canvas, () => opts.current) : undefined;
+    return canvas
+      ? startSky(canvas, () => (typeof opts.current === "function" ? opts.current() : opts.current))
+      : undefined;
   }, []);
   // With reduced motion a sky only redraws when asked: new options are a reason.
   useEffect(() => redrawSkies());

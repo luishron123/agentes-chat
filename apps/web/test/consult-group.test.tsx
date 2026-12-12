@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
@@ -6,6 +6,7 @@ setupDom();
 import type { Message, RunConsultation, WorkView } from "@agenteschat/client";
 import { clockAt } from "@agenteschat/client/lib/format";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
+import * as ConsultGroup from "@/components/ConsultGroup";
 import { askOf, type PendingAsk } from "@/components/RequestCard";
 import { ADA_ID, ATLAS_ID, createFakeApi, ENG_ID, LODI_ID, ORG_ID, seedState, withRightHand } from "./fake-api";
 import { renderApp, screen, settle, talkState, talkWords as words } from "./render";
@@ -800,6 +801,28 @@ describe("the talk line before the reply that asked (ConsultPairRow)", () => {
 });
 
 describe("the working line while the row shows the questions", () => {
+  for (const listed of [false, true]) {
+    test(`a new run leaves old rows alone ${listed ? "with" : "without"} a previous question`, async () => {
+      // Each message reads its handed works when it draws. Only the working line has news here.
+      const draws = spyOn(ConsultGroup, "useHandedWorks");
+      try {
+        const { socket } = await open(withAsk(listed ? [consultation({})] : []));
+        expect(draws).toHaveBeenCalledWith("msg-asked");
+        draws.mockClear();
+        const run = { runId: "r-next", agentId: ADA_ID };
+        await push(socket, { type: "agent.thinking", ...run });
+        await settle();
+        expect(bar()).toBe("Ada pensando…");
+        await push(socket, { type: "agent.idle", ...run });
+        await settle();
+        expect(bar()).toBe("");
+        expect(draws).not.toHaveBeenCalledWith("msg-asked");
+      } finally {
+        draws.mockRestore();
+      }
+    });
+  }
+
   test("the reply that asked is close: its row says it, the line doesn't; the asker's own work stays", async () => {
     const { socket } = await open(withAsk([consultation({})]));
     await push(socket, asking);

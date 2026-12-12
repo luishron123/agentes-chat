@@ -642,6 +642,9 @@ function ConnectAiFlow({ request, poll, settingUp, onClose, onConnected, onPairC
           setPickedTarget(target);
           setHeldReader(reader);
         }}
+        // AI status can turn ready before the directory reports the plan. Keep each successful sign-in
+        // in the group while the remaining agents finish or retry.
+        onAssigned={(id) => setLinked((l) => ({ ...l, [id]: choice }))}
         locked={locked}
         {...(login?.choice === choice ? { login } : {})}
         {...(use && planOfAccount(use) === choice ? { use } : {})}

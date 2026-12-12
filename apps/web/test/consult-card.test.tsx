@@ -67,6 +67,22 @@ const pairButton = (pair: HTMLElement | null) => pair?.querySelector("button") a
 const consultDialog = () => document.querySelector(".ac-dialog.consult-dialog") as HTMLElement | null;
 
 describe("a reply's `meta.consulted`: the talk line before it", () => {
+  test("a thread reply's own questions wait for its run even before the list has them", async () => {
+    const { socket, thread } = await openInThread(
+      withReply({
+        consulted: [{ agentId: ATLAS_ID, status: "answered", question: QUESTION, answer: ANSWER }],
+      }),
+    );
+    const run = { threadId: "m-1", runId: "r-reply", agentId: ADA_ID };
+    expect(thread.querySelector(".talk-line")).not.toBeNull();
+    await push(socket, { type: "agent.thinking", ...run });
+    await settle();
+    expect(thread.querySelector(".talk-line")).toBeNull();
+    await push(socket, { type: "agent.idle", ...run });
+    await settle();
+    expect(thread.querySelector(".talk-line")).not.toBeNull();
+  });
+
   test("in a channel: the two faces and 'Ada ⇄ Atlas', no subject, preview or time; a click opens the dialog", async () => {
     await open(
       withReply({

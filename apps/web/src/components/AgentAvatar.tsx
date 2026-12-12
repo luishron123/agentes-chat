@@ -165,7 +165,7 @@ function LiveAgentAvatar({
   asleep,
   ...rest
 }: Omit<AgentAvatarProps, "presence"> & { agentId: string; presence: AgentFace | null }) {
-  const live = useStreams((s) => agentStateIn(s, agentId, channelId));
+  const live = useStreams((s) => (state ? "idle" : agentStateIn(s, agentId, channelId)));
   const { org } = useOrg();
   const dir = useDirectory(org.id);
   const known = dir.anyAgent(agentId);

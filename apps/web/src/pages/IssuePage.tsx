@@ -74,7 +74,7 @@ import { useOrg } from "@/components/org-context";
 import { SidePanel } from "@/components/SidePanel";
 import { TaskConversationButton, TaskConversationPanel, TaskConversationSummary } from "@/components/TaskConversation";
 import { IssueWhoSeesDialog, WhoSeesButton } from "@/components/WhoSees";
-import { useWikiLinkRenderer } from "@/components/WikiLinks";
+import { renderWikiLink } from "@/components/WikiLinks";
 import { useOpenConversation } from "@/hooks/useOpenConversation";
 import { usePersonalView } from "@/hooks/usePersonalView";
 import { useTextLimit } from "@/hooks/useTextLimit";
@@ -433,7 +433,6 @@ function IssueDescription({ issue: i, hasFiles, onSaved }: { issue: Issue; hasFi
   const { t } = useTranslation();
   const { org } = useOrg();
   const action = useIssueAction(org.id);
-  const wikiLink = useWikiLinkRenderer();
   const [draft, setDraft] = useState<string | null>(null);
   const sent = useSent<string>(i.description);
   const description = sent.pending ?? i.description;
@@ -483,7 +482,7 @@ function IssueDescription({ issue: i, hasFiles, onSaved }: { issue: Issue; hasFi
     <EditInPlace label={t("issues.edit.description")} onEdit={() => setDraft(description)}>
       {description ? (
         <div className="issue-description">
-          <Markdown source={description} variant="message" wikiLink={wikiLink} idRef={renderIdRef} />
+          <Markdown source={description} variant="message" wikiLink={renderWikiLink} idRef={renderIdRef} />
         </div>
       ) : (
         // With the files it was created with and no text, the files say it all; the pencil still opens the box.

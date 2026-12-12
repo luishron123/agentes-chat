@@ -1118,11 +1118,39 @@ export function agentStateOfRun(r: LiveRun): "idle" | "thinking" | "writing" {
   return "idle";
 }
 
-/** Where the agent is working now (a run thinking or writing), or null. */
+type BusyState = Exclude<ReturnType<typeof agentStateOfRun>, "idle">;
+interface AgentActivity {
+  firstChannel: string;
+  state: BusyState;
+  byChannel: Map<string, BusyState>;
+}
+
+// Runs are immutable snapshots. All avatars, authors and sidebar rows reading one update share a single pass.
+const activityByRuns = new WeakMap<StreamsState["runs"], Map<string, AgentActivity>>();
+
+function activityOf({ runs }: StreamsState) {
+  const known = activityByRuns.get(runs);
+  if (known) return known;
+  const agents = new Map<string, AgentActivity>();
+  for (const run of Object.values(runs)) {
+    const state = agentStateOfRun(run);
+    if (state === "idle") continue;
+    const { agentId, channelId } = run;
+    const agent = agents.get(agentId);
+    if (!agent) {
+      agents.set(agentId, { firstChannel: channelId, state, byChannel: new Map([[channelId, state]]) });
+      continue;
+    }
+    if (state === "writing") agent.state = state;
+    if (state === "writing" || !agent.byChannel.has(channelId)) agent.byChannel.set(channelId, state);
+  }
+  activityByRuns.set(runs, agents);
+  return agents;
+}
+
+/** Where the agent is working now (the first run thinking or writing), or null. */
 export function agentWorkingIn(state: StreamsState, agentId: string): string | null {
-  for (const r of Object.values(state.runs))
-    if (r.agentId === agentId && agentStateOfRun(r) !== "idle") return r.channelId;
-  return null;
+  return activityOf(state).get(agentId)?.firstChannel ?? null;
 }
 
 /** An agent's state across its live runs (optionally in one channel): writing beats thinking beats idle. */
@@ -1131,12 +1159,6 @@ export function agentStateIn(
   agentId: string,
   channelId?: string,
 ): "idle" | "thinking" | "writing" {
-  let best: "idle" | "thinking" | "writing" = "idle";
-  for (const r of Object.values(state.runs)) {
-    if (r.agentId !== agentId || (channelId && r.channelId !== channelId)) continue;
-    const s = agentStateOfRun(r);
-    if (s === "writing") return "writing";
-    if (s === "thinking") best = "thinking";
-  }
-  return best;
+  const agent = activityOf(state).get(agentId);
+  return (channelId ? agent?.byChannel.get(channelId) : agent?.state) ?? "idle";
 }

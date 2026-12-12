@@ -2081,6 +2081,31 @@ describe("All agents: one plan for the team, a login per agent", () => {
     expect(calls(state, "machines.cancelAccountLogin")).toHaveLength(0);
   });
 
+  test("GLM for all keeps the last login when AI status updates ahead of the directory", async () => {
+    const { state, api, machines, dialog, choose, services } = await connect({ crew: true });
+    const before = structuredClone(await api.agents.list(ORG_ID));
+    api.agents.list = async () => before;
+    serverMoves(state, api, GLM);
+    const land = (n: number) =>
+      machines?.endLogin(`login_${n}`, { state: "done", account: account({ id: `acct_${n}` }) });
+    land(1);
+    land(2);
+    await choose("GLM Coding");
+    const panel = within(dialog).getByRole("region", { name: "GLM Coding Plan" });
+    await type(within(panel).getByLabelText("Chave do GLM Coding"), GLM_KEY);
+    await click(within(panel).getByRole("button", { name: "Enviar ao MacBook" }));
+    await sealed(panel);
+    expect(calls(state, "agents.setBrain").map((c) => c.args[1])).toEqual([ADA_ID, ATLAS_ID]);
+    expect(calls(state, "machines.cancelAccountLogin")).toHaveLength(0);
+    land(3);
+    const poll = keys.accountLogin(ORG_ID, "machine_1", "login_3");
+    await act(() => services.queryClient.invalidateQueries({ queryKey: poll }));
+    await settle(12);
+    expect(shownText(dialog)).toContain("Eles já pensam com o seu GLM Coding");
+    expect(calls(state, "machines.beginAccountLogin")).toHaveLength(3);
+    expect(calls(state, "agents.setBrain").map((c) => c.args[1])).toEqual([ADA_ID, ATLAS_ID, LIA_ID]);
+  });
+
   test("GLM for all, one login failing: that agent waits, and Try again signs in only that one", async () => {
     const { state, api, machines, dialog, choose } = await connect({ crew: true });
     serverMoves(state, api, GLM);

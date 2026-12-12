@@ -3,10 +3,11 @@ import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
 
-import type { AgentStatus, StatusInput } from "@agenteschat/client";
+import { type AgentStatus, keys, type StatusInput } from "@agenteschat/client";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
+import { useAgentPresence, usePersonPresence } from "@/hooks/usePresence";
 import { ADA_ID, ATLAS_ID, createFakeApi, ENG_ID, ORG_ID, seedDm, seedState } from "./fake-api";
-import { renderApp, screen, settle } from "./render";
+import { renderApp, renderPage, screen, settle } from "./render";
 
 /* Presence and written status (ADR 0084): the "Definir status" dialog, and where a status shows. */
 
@@ -155,6 +156,44 @@ describe("Definir status", () => {
     // Its time is up: how I appear instead.
     expect(account().querySelector(".sidebar__user-line")?.textContent).toBe("Disponível");
   });
+});
+
+test("repeated faces share the presence queries and only the changed agent redraws", async () => {
+  const row = (agentId: string): AgentStatus => ({ agentId, presence: "online", status: null, activeAt: null });
+  const api = createFakeApi(seedState({ agentStatuses: [row(ADA_ID), row(ATLAS_ID)] }));
+  const renders = new Map<string, number>();
+  function Face({ id }: { id: string }) {
+    const agent = useAgentPresence(id);
+    usePersonPresence("u-joao");
+    renders.set(id, (renders.get(id) ?? 0) + 1);
+    return <span>{agent?.presence}</span>;
+  }
+  const page = await renderPage(
+    <>
+      <Face id={ADA_ID} />
+      <Face id={ADA_ID} />
+      <Face id={ATLAS_ID} />
+    </>,
+    { org: true, api },
+  );
+  await settle();
+  const qc = page.services.queryClient;
+  const counts = () =>
+    [keys.people(ORG_ID), keys.agentStatus(ORG_ID), keys.aiStatus(ORG_ID)].map((queryKey) =>
+      qc.getQueryCache().find({ queryKey })?.getObserversCount(),
+    );
+  expect(counts()).toEqual([1, 1, 1]);
+  renders.clear();
+  await act(async () => {
+    qc.setQueryData<AgentStatus[]>(keys.agentStatus(ORG_ID), (rows) =>
+      rows?.map((r) => (r.agentId === ADA_ID ? { ...r, presence: "away" } : r)),
+    );
+  });
+  await settle();
+  expect(renders.get(ADA_ID)).toBe(2);
+  expect(renders.has(ATLAS_ID)).toBe(false);
+  page.unmount();
+  expect(counts()).toEqual([0, 0, 0]);
 });
 
 describe("where a status shows", () => {

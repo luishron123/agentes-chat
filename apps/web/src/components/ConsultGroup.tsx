@@ -23,7 +23,7 @@ import {
   pairItemOf,
   placeConsults,
 } from "@agenteschat/client/lib/consult-group";
-import { withoutRelayLine } from "@agenteschat/client/lib/consultations";
+import { consultationsOf, withoutRelayLine } from "@agenteschat/client/lib/consultations";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { talkStateOfPair } from "@agenteschat/client/lib/talk-line";
 import { Icon, useMorph } from "@agenteschat/ui";
@@ -49,7 +49,7 @@ export interface ConsultGroups extends ConsultPlaces {
   listed: ReadonlySet<string>;
   /** Runs whose reply shows their questions near the end: the working line doesn't say them again. */
   nearEnd: ReadonlySet<string>;
-  /** Runs at work: their questions wait for their reply (a message they already posted leaves them to it). */
+  /** Runs at work when one has questions here: those questions wait for its reply. */
   live: ReadonlySet<string>;
   /** The question open in its dialog over the conversation: its line shows pressed. */
   open: string | null;
@@ -82,7 +82,7 @@ const RELOAD_ON = new Set(["agent.consulting", "agent.consulted", "agent.consult
 
 /**
  * The conversation's questions to other agents, by the run that asked; reloaded when one changes, with its threads'
- * list, whose chips say how a hand-off's work stands. `rows`: the messages drawn here, in order; `live`: the runs at
+ * list, whose chips say how a hand-off's work stands. `rows`: the messages drawn here, in order; `active`: the runs at
  * work after them. A reply shows its run's questions: the answers' notices close to it fold, and the working line
  * leaves out the ones near the end. A run at work draws none until its reply comes (its answers' notices fold
  * meanwhile): the line says its questions.
@@ -90,7 +90,7 @@ const RELOAD_ON = new Set(["agent.consulting", "agent.consulted", "agent.consult
 export function useConsultGroups(
   channelId: string,
   rows: readonly Message[],
-  live: ReadonlySet<string>,
+  active: ReadonlySet<string>,
   open: string | null = null,
 ): ConsultGroups {
   const { org } = useOrg();
@@ -101,6 +101,15 @@ export function useConsultGroups(
     void qc.invalidateQueries({ queryKey: keys.consultations(org.id, channelId) });
     void qc.invalidateQueries({ queryKey: keys.channelThreads(org.id, channelId, "all") });
   });
+  // Every message reads this context. An unrelated run starting or stopping must not redraw the history.
+  // A listed question can have its asking reply off screen. An older reply can also carry questions of its own.
+  const live = useMemo(() => {
+    if (!active.size) return EMPTY.live;
+    if (list.data?.some((c) => active.has(c.runId))) return active;
+    return rows.some((r) => r.agentRunId && active.has(r.agentRunId) && consultationsOf(r.meta).length > 0)
+      ? active
+      : EMPTY.live;
+  }, [active, list.data, rows]);
   // Its own memo: opening a question doesn't hand every row a new map.
   const helping = useMemo(() => {
     const out = new Map<string, RunConsultation>();

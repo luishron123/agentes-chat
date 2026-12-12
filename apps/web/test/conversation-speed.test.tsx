@@ -3,10 +3,10 @@ import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
 
-import type { Message } from "@agenteschat/client";
+import { keys, type Message } from "@agenteschat/client";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import * as React from "react";
-import { createFakeApi, GENERAL_ID, ORG_ID, seedState } from "./fake-api";
+import { ADA_ID, createFakeApi, GENERAL_ID, ORG_ID, seedState } from "./fake-api";
 import { layOutRows } from "./fake-layout";
 import { renderApp, screen, settle } from "./render";
 
@@ -45,7 +45,12 @@ describe("conversations load fast", () => {
 
   test("scrolling to the top loads the previous page, older first, without losing the newer ones; its rows add no cache listeners", async () => {
     const state = seedState();
-    state.messages = [...history(130), ...state.messages];
+    const messages = history(130);
+    // Both people and agents in the older page. Plain replies carry no feedback offer, hand-off or machine action.
+    for (const [i, message] of messages.slice(0, 30).entries()) {
+      if (i % 2 === 1) message.author = { type: "agent", id: ADA_ID };
+    }
+    state.messages = [...messages, ...state.messages];
     const api = createFakeApi(state);
     const pages: { before?: string; limit?: number }[] = [];
     const real = api.chat.messages;
@@ -63,6 +68,23 @@ describe("conversations load fast", () => {
     const listeners = () =>
       (services.queryClient.getQueryCache() as unknown as { listeners: Set<unknown> }).listeners.size;
     const before = listeners();
+    // The workspace already watches these lists. Paging shouldn't subscribe to each again per row.
+    const sharedObservers = () =>
+      [
+        keys.me,
+        keys.authConfig,
+        keys.agents(ORG_ID),
+        keys.formerAgents(ORG_ID),
+        keys.members(ORG_ID),
+        keys.roles(ORG_ID),
+        keys.wikiTree(ORG_ID),
+        keys.channels(ORG_ID),
+        keys.machines(ORG_ID),
+        keys.people(ORG_ID),
+        keys.agentStatus(ORG_ID),
+        keys.aiStatus(ORG_ID),
+      ].map((queryKey) => services.queryClient.getQueryCache().find({ queryKey })?.getObserversCount() ?? 0);
+    const observers = sharedObservers();
     const list = screen().getByRole("region", { name: "Mensagens" });
     await act(async () => {
       fireEvent.wheel(list);
@@ -73,6 +95,7 @@ describe("conversations load fast", () => {
     expect(document.body.textContent).toContain("Mensagem antiga 29");
     expect(document.body.textContent).toContain("Mensagem antiga 129");
     expect(listeners()).toBe(before);
+    expect(sharedObservers()).toEqual(observers);
     // 180 messages rendered twice: ~2 s on a runner, more when it's busy; past 5 s the timeout broke the next files.
   }, 15_000);
 
@@ -147,6 +170,56 @@ describe("conversations load fast", () => {
       ownLayout();
     }
   }, 15_000);
+
+  test("Safari measures the batch before letting WebKit skip offscreen rows", async () => {
+    const supports = spyOn(Object.getPrototypeOf(CSS) as typeof CSS, "supports").mockImplementation(
+      (property: string) => property !== "overflow-anchor",
+    );
+    const native = globalThis.ResizeObserver;
+    const observed = new Map<Element, ResizeObserverCallback>();
+    globalThis.ResizeObserver = class {
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        observed.set(target, this.callback);
+      }
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      const state = seedState();
+      state.messages = history(4);
+      await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(state) });
+      await settle();
+      const list = screen().getByRole("region", { name: "Mensagens" });
+      const rows = Array.from(list.children) as HTMLElement[];
+      const resize = observed.get(rows[0] as HTMLElement);
+      if (!resize || rows.length < 2) throw new Error("missing row observer");
+      let interleaved = false;
+      for (const row of rows) {
+        delete row.dataset.sized;
+        Object.defineProperty(row, "offsetHeight", {
+          configurable: true,
+          get: () => {
+            if (rows.some((r) => r.dataset.sized !== undefined)) interleaved = true;
+            return 40;
+          },
+        });
+      }
+      const entries = rows.map((target) => ({
+        target,
+        contentRect: target.getBoundingClientRect(),
+        borderBoxSize: [],
+        contentBoxSize: [],
+        devicePixelContentBoxSize: [],
+      }));
+      await act(async () => resize(entries, {} as ResizeObserver));
+      expect(rows.every((row) => row.dataset.sized === "")).toBe(true);
+      expect(interleaved).toBe(false);
+    } finally {
+      supports.mockRestore();
+      globalThis.ResizeObserver = native;
+    }
+  });
 
   test("Safari: an older page still on its way at the first scroll up lands above the same row too", async () => {
     const state = seedState();

@@ -21,6 +21,24 @@ const agentLine = (id: string, meta: Record<string, unknown>, body = "Deixei o r
   createdAt: new Date(Date.now() - 60_000).toISOString(),
 });
 
+test("only the intended recipient sees a pending feedback offer under an agent reply", async () => {
+  const state = seedState();
+  const offer = (id: string, forUserId: string, summary: string, status = "offered") =>
+    agentLine(id, { feedbackOffer: { id, forUserId, summary, text: "Detalhes", state: status } });
+  const me = state.me?.user.id;
+  if (!me) throw new Error("missing session");
+  state.messages = [
+    offer("report-1", me, "Busca indisponível"),
+    offer("report-2", "u-joao", "Falha na conexão"),
+    offer("report-3", me, "Erro ao enviar", "dismissed"),
+  ];
+  await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(state) });
+  await settle(6);
+  expect(screen().getByRole("group", { name: "Relato sobre o app" }).textContent).toContain("Busca indisponível");
+  expect(document.body.textContent).not.toContain("Falha na conexão");
+  expect(document.body.textContent).not.toContain("Erro ao enviar");
+});
+
 // The geometry guard lays these out at phone widths too: a sentence beside its action must never wrap a word a line.
 test("a mention that woke nobody: the event pill and the reach line with its action, both the one automatic line", async () => {
   const state = seedState();

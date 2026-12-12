@@ -38,7 +38,7 @@ import { ErrorState, LoadingList, LoadingPage } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
 import { WhoSeesButton, WhoSeesDialog } from "@/components/WhoSees";
 import { WikiEditor } from "@/components/WikiEditor";
-import { useWikiLinkRenderer } from "@/components/WikiLinks";
+import { renderWikiLink } from "@/components/WikiLinks";
 import { readComposerDraft, writeComposerDraft } from "@/hooks/useComposerDraft";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useRightHandLook } from "@/hooks/useRightHandLook";
@@ -149,14 +149,13 @@ function Embed({ id, name, block }: { id: string; name: string; block: boolean }
 /** `![[…]]`: attachments imported to the Drive; another note embedded shows as its link. */
 function useEmbedRenderer(attachments: Record<string, string> | undefined): EmbedRenderer {
   const { t } = useTranslation();
-  const wikiLink = useWikiLinkRenderer();
   return (target, key, block) => {
     const name = leafTitle(target);
     const id =
       attachments?.[target] ??
       Object.entries(attachments ?? {}).find(([k]) => leafTitle(k).toLowerCase() === name.toLowerCase())?.[1];
     if (id) return <Embed key={key} id={id} name={name} block={block} />;
-    if (!isAttachmentName(target)) return wikiLink(target, name, key);
+    if (!isAttachmentName(target)) return renderWikiLink(target, name, key);
     return (
       <span key={key} className="wiki-embed wiki-embed--missing" title={t("wiki.embedMissing")}>
         <span className="wiki-embed__thumb">
@@ -642,7 +641,6 @@ export function WikiReader({
   const navigate = useNavigate();
   const page = useWikiPage(org.id, slug ?? null);
   const action = useWikiAction(org.id);
-  const wikiLink = useWikiLinkRenderer();
   const isNew = !slug;
   const p = page.data;
   const savedKey = `wiki:${p?.id ?? "new"}`;
@@ -1067,7 +1065,13 @@ export function WikiReader({
               />
               <div className="wiki-page__body wiki-prose">
                 {p.body.trim() ? (
-                  <Markdown source={p.body} wikiLink={wikiLink} embed={embed} idRef={renderIdRef} title={p.title} />
+                  <Markdown
+                    source={p.body}
+                    wikiLink={renderWikiLink}
+                    embed={embed}
+                    idRef={renderIdRef}
+                    title={p.title}
+                  />
                 ) : (
                   <p className="muted">{t("wiki.emptyPage")}</p>
                 )}

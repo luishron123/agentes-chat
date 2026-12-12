@@ -29,6 +29,7 @@ import {
   placeSprite,
   riseColumn,
   SKY_FRAME_MS,
+  SKY_TONES,
   type SkyBlob,
   type SkyFrame,
   spriteNear,
@@ -79,6 +80,22 @@ export interface SkyOptions {
   seeThrough?: boolean;
   /** Draws over the field (e.g. one sprite of its own) before the frame is shown. */
   after?: (frame: SkyFrame) => void;
+}
+
+/** The desktop cover and the site's loading screen meet on the same sky. */
+export const SKY_FILL_MS = 1800;
+
+export function bootSky(elapsedMs: number, dimmed = false): SkyOptions {
+  // Sample the fill once per frame. The field runs once per pixel.
+  const fill = Math.min(1, elapsedMs / SKY_FILL_MS) * (dimmed ? 0.55 : 1);
+  return {
+    pixel: 4,
+    palette: SKY_TONES,
+    sprites: { area: 700, max: 40 },
+    rise: 2.2,
+    light: 0.12,
+    base: (u, v, t) => -0.3 + 1.15 * fill * (0.35 + 0.65 * v) + 0.05 * Math.sin(u * 6 + t),
+  };
 }
 
 const WHITE = pixelOf("#ffffff");

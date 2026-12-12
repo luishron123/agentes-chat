@@ -1,24 +1,35 @@
 import type { Agent, Member, Message, OrgRole } from "@agenteschat/client";
-import { useAllAgents, useFormerAgents, useMembers, useRoles } from "@agenteschat/client";
+import { agentsQuery, formerAgentsQuery, membersQuery, rolesQuery, useApi } from "@agenteschat/client";
 import { type AgentOwnerLike, ownerNameOf } from "@agenteschat/client/lib/agent-owner";
 import { agentsByAnyHandle, formerById } from "@agenteschat/client/lib/directory";
 import { memberRoleColor } from "@agenteschat/client/lib/member-groups";
 import { appAuthor } from "@agenteschat/client/lib/via";
 import { type AgentColor, agentGradient } from "@agenteschat/ui";
-import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { createContext, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { lookOf } from "@/lib/look";
+
+/** All the rows, faces and menus in a workspace share one set of queries and lookups. */
+export const DirectoryContext = createContext<ReturnType<typeof useDirectoryData> | null>(null);
+
+export function useDirectory(orgId: string) {
+  const directory = useContext(DirectoryContext);
+  if (!directory || directory.orgId !== orgId) throw new Error("useDirectory requires the matching OrgProvider");
+  return directory;
+}
 
 /**
  * People and agents of the organization, by id and handle, for names and avatars. `agents` is what lists and pickers
  * offer (`listed`); the lookups also resolve an agent unlisted to me, whose messages and public card still show.
  */
-export function useDirectory(orgId: string) {
+export function useDirectoryData(orgId: string, enabled: boolean) {
   const { t } = useTranslation();
-  const agents = useAllAgents(orgId);
-  const former = useFormerAgents(orgId);
-  const members = useMembers(orgId);
-  const roles = useRoles(orgId);
+  const api = useApi();
+  const agents = useQuery({ ...agentsQuery(api, orgId), enabled });
+  const former = useQuery({ ...formerAgentsQuery(api, orgId), enabled });
+  const members = useQuery({ ...membersQuery(api, orgId), enabled });
+  const roles = useQuery({ ...rolesQuery(api, orgId), enabled });
   return useMemo(() => {
     const roleList = roles.data?.roles ?? [];
     const roleById = new Map<string, OrgRole>(roleList.map((r) => [r.id, r]));
@@ -79,6 +90,7 @@ export function useDirectory(orgId: string) {
       return [deep, top] as const;
     };
     return {
+      orgId,
       agents: (agents.data ?? []).filter((a) => a.listed !== false),
       members: people,
       agentById,
@@ -98,5 +110,5 @@ export function useDirectory(orgId: string) {
       ownerName,
       loading: agents.isPending || members.isPending,
     };
-  }, [agents.data, former.data, members.data, roles.data, agents.isPending, members.isPending, t]);
+  }, [orgId, agents.data, former.data, members.data, roles.data, agents.isPending, members.isPending, t]);
 }

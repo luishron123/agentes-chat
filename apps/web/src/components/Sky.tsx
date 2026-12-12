@@ -5,6 +5,7 @@ import {
   type AgentColor,
   agentGradient,
   agentTones,
+  bootSky,
   cloudAt,
   cx,
   formingField,
@@ -463,20 +464,7 @@ export function BootSplash() {
   const mark = useRef<HTMLDivElement>(null);
   return (
     <div className="sky-boot" role="status" aria-live="polite">
-      <PixelSky
-        options={{
-          pixel: 4,
-          palette: SKY_TONES,
-          sprites: { area: 700, max: 40 },
-          rise: 2.2,
-          light: 0.12,
-          clear: () => [mark.current],
-          base: (u, v, tt) => {
-            const fill = Math.min(1, (performance.now() - start) / 1800);
-            return -0.3 + 1.15 * fill * (0.35 + 0.65 * v) + 0.05 * S(u * 6 + tt);
-          },
-        }}
-      />
+      <PixelSky options={() => ({ ...bootSky(performance.now() - start), clear: () => [mark.current] })} />
       <div className="sky-boot__in" ref={mark}>
         <Logo size={40} />
         <span>{t("sky.boot")}</span>

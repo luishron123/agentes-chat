@@ -1935,7 +1935,7 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         return `${base}${org(orgId)}/artifacts/${enc(id)}/file${qs ? `?${qs}` : ""}`;
       },
       thumbUrl: (orgId, id, { version, width }) =>
-        `${base}${org(orgId)}/artifacts/${enc(id)}/thumb?version=${version}&w=${width}`,
+        `${base}${org(orgId)}/artifacts/${enc(id)}/thumb?preview=2&version=${version}&w=${width}`,
       upload: (orgId, file, options = {}, upload) => {
         const form = new FormData();
         form.append("file", file, file.name);
@@ -1952,7 +1952,7 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         return files.upload<ArtifactDetail>(`${org(orgId)}/artifacts/${enc(id)}/files`, form);
       },
       fileBlob: (orgId, id, version) =>
-        files.blob(`${org(orgId)}/artifacts/${enc(id)}/file${version ? `?version=${version}` : ""}`),
+        files.blob(`${org(orgId)}/artifacts/${enc(id)}/file${version ? `?version=${version}&preview=2` : ""}`),
       create: (orgId, input) => request<ArtifactDetail>(`${org(orgId)}/artifacts`, { json: input }),
       update: (orgId, id, input) =>
         request<ArtifactDetail>(`${org(orgId)}/artifacts/${enc(id)}/versions`, { json: input }),

@@ -1,7 +1,7 @@
 import type { Agent, ArtifactDetail, FileMediaKind, LiveSelection } from "@agenteschat/client";
 import { keys, useApi, useFileConversation, useThreadMessages } from "@agenteschat/client";
 import { mayAsk } from "@agenteschat/client/lib/audience";
-import { MAX_PREVIEW_BYTES } from "@agenteschat/client/lib/files";
+import { hasThumbnail, MAX_PREVIEW_BYTES } from "@agenteschat/client/lib/files";
 import { formatPercent } from "@agenteschat/client/lib/format";
 import { Button, ComposerStart, cx } from "@agenteschat/ui";
 import { useQueryClient } from "@tanstack/react-query";
@@ -424,8 +424,8 @@ export function ViewerComments({
     stage = (
       <div className="file-view file-view--image mf-viewstage">
         <VideoStage
-          src={fileUrl}
-          handoff={fileId}
+          src={`${fileUrl}&preview=2`}
+          handoff={`${org.id}/${fileId}/${version}`}
           name={content.name}
           marks={marks}
           pad={bar ? VIDEO_PAD_BAR : VIDEO_PAD}
@@ -568,6 +568,8 @@ function ImageCommentStage({
   onMark: (mark: Mark, picture: HTMLImageElement) => void;
 }) {
   const { t } = useTranslation();
+  const api = useApi();
+  const { org } = useOrg();
   const canPreview = content.size <= MAX_PREVIEW_BYTES;
   const { url, failed } = usePreviewUrl(artifact.id, artifact.shownVersion, content.contentType, canPreview);
   if (!canPreview || failed) {
@@ -579,6 +581,20 @@ function ImageCommentStage({
         title={artifact.title}
         onSwipe={onSwipe}
       />
+    );
+  }
+  if (!url && hasThumbnail(content.contentType)) {
+    return (
+      <div className="file-view file-view--image" aria-busy="true">
+        <img
+          className="file-view__preview"
+          src={api.artifacts.thumbUrl(org.id, artifact.id, { version: artifact.shownVersion, width: 480 })}
+          alt={t("files.imageAlt", { title: artifact.title })}
+          onError={(e) => {
+            e.currentTarget.hidden = true;
+          }}
+        />
+      </div>
     );
   }
   const marking = marks.tool === "comment" && hint ? { hint, onMark, onDraft } : undefined;

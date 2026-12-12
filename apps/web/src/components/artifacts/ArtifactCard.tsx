@@ -11,7 +11,7 @@ import {
   previewKind,
   previewKindOfName,
 } from "@agenteschat/client/lib/files";
-import { Button, Icon, type IconName, MoreMenu, Tip } from "@agenteschat/ui";
+import { Button, Icon, type IconName, MoreMenu, Tip, useNearScreen } from "@agenteschat/ui";
 import type { TFunction } from "i18next";
 import { type CSSProperties, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -64,9 +64,13 @@ export function ArtifactCard({ artifact: ref, alone = false }: { artifact: Artif
   const share = useFileShare();
   const remove = useDeleteArtifact();
   const toast = useToast();
-  const query = useArtifact(org.id, ref.deleted ? null : ref.id, ref.version);
+  const quick = quickFile(ref);
+  const tileRef = useRef<HTMLDivElement>(null);
+  // Media refs already contain what the tile needs. Ask for actions and permissions near the viewport only.
+  const near = useNearScreen(tileRef, !quick, "160px 0px");
+  const query = useArtifact(org.id, ref.deleted || (!near && quick) ? null : ref.id, ref.version);
   const full = query.data;
-  const a = full ?? quickFile(ref);
+  const a = full ?? quick;
   const openLive = useOpenLive();
   const beside = useContext(FilePanelContext);
   const pageFiles = useContext(PageFileBesideContext);
@@ -164,7 +168,7 @@ export function ArtifactCard({ artifact: ref, alone = false }: { artifact: Artif
   ];
   const tile = (props: Pick<TileProps, "icon" | "meta" | "cover" | "media" | "ratio" | "quick">) => (
     <>
-      <Tile artifact={a} actions={actions} onOpen={open} {...props} />
+      <Tile tileRef={tileRef} artifact={a} actions={actions} onOpen={open} {...props} />
       {remove.dialog}
       {share.dialog}
     </>
@@ -194,6 +198,7 @@ export function ArtifactCard({ artifact: ref, alone = false }: { artifact: Artif
     return (
       <>
         <FileVideo
+          tileRef={tileRef}
           content={content}
           artifactId={a.id}
           version={a.shownVersion}
@@ -363,12 +368,13 @@ interface TileProps {
   /** A picture's width over its height: alone on its message, its tile takes that shape. */
   ratio?: number;
   /** Its own button beside More: Open, unless the viewer has no preview of it (a zip), when Download is the useful one. */
+  tileRef?: React.RefObject<HTMLDivElement | null>;
   quick?: "open" | "download";
   actions: () => MenuEntry[];
   onOpen: () => void;
 }
 
-function Tile({ artifact: a, icon, meta, cover, media, ratio, quick = "open", actions, onOpen }: TileProps) {
+function Tile({ tileRef, artifact: a, icon, meta, cover, media, ratio, quick = "open", actions, onOpen }: TileProps) {
   const { t } = useTranslation();
   const sizeId = useId();
   // The whole tile opens the viewer; the actions sit above it.
@@ -385,6 +391,7 @@ function Tile({ artifact: a, icon, meta, cover, media, ratio, quick = "open", ac
     // biome-ignore lint/a11y/noStaticElementInteractions: right click only; the open button inside is the accessible way
     <div
       className="artifact-tile"
+      ref={tileRef}
       data-kind={a.kind}
       data-media={media || undefined}
       {...(media ? ratioProps(ratio) : {})}
@@ -616,7 +623,10 @@ function PictureCover({
   const { org } = useOrg();
   const api = useApi();
   // What the server can't make small (a picture it can't decode): the file itself, as before, when not too big.
+  const box = useRef<HTMLSpanElement>(null);
+  const visible = useNearScreen(box, false, "80px 0px");
   const [whole, setWhole] = useState(!hasThumbnail(content.contentType));
+  if (!visible) return <span className="artifact-tile__picture" ref={box} />;
   if (whole)
     return content.size <= MAX_THUMB_BYTES ? (
       <WholePicture content={content} artifactId={artifactId} version={version} title={title} />
@@ -632,6 +642,7 @@ function PictureCover({
         sizes={alone ? "400px" : "206px"}
         alt={t("files.imageAlt", { title })}
         loading="lazy"
+        fetchPriority={alone ? "high" : "auto"}
         decoding="async"
         // Loaded after it showed (a picture just sent, not one the browser kept): it comes in softly.
         ref={(img) => {

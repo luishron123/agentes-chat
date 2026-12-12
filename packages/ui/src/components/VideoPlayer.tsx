@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { cx } from "../cx";
 import { useNearScreen } from "../hooks/useNearScreen";
 import { Icon } from "../icons/Icon";
@@ -189,6 +190,37 @@ function Rail({
   );
 }
 
+// Background probes share two slots. A deliberate play and the open viewer never wait for the queue.
+const probes = new Set<() => void>();
+let probing = 0;
+function queueProbe(video: HTMLVideoElement, begin: () => void) {
+  let active = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function start() {
+    probes.delete(start);
+    active = true;
+    probing++;
+    video.addEventListener("loadedmetadata", finish);
+    video.addEventListener("error", finish);
+    // Data saver can decline a preload without sending either event.
+    timer = setTimeout(finish, 8000);
+    begin();
+  }
+  function finish() {
+    probes.delete(start);
+    if (!active) return;
+    active = false;
+    clearTimeout(timer);
+    video.removeEventListener("loadedmetadata", finish);
+    video.removeEventListener("error", finish);
+    probing--;
+    probes.values().next().value?.();
+  }
+  if (probing < 2) start();
+  else probes.add(start);
+  return finish;
+}
+
 /**
  * A video with our own controls: stopped, its first frame with a play key in the middle and its length in a small
  * badge at its foot (no name over the picture, as a picture's tile has none); playing, a glass bar over its foot (play, timeline, time, speed, sound, full
@@ -231,7 +263,21 @@ export function VideoPlayer({
   const [full, setFull] = useState(false);
   // A chat tile loads nothing (not even its first frame) until it comes near the screen: a hundred videos on one
   // message would otherwise fetch every file's header on open.
-  const near = useNearScreen(root, variant !== "tile");
+  const near = useNearScreen(root, variant !== "tile", "60px 0px");
+  const [preview, setPreview] = useState<string | null>(null);
+  const ready = variant !== "tile" || preview === src;
+  const direct = useRef<string | null>(null);
+  const release = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => {
+    const el = video.current;
+    if (!near || variant !== "tile" || !el || direct.current === src) return;
+    const finish = queueProbe(el, () => setPreview(src));
+    release.current = finish;
+    return () => {
+      release.current = undefined;
+      finish();
+    };
+  }, [src, near, variant]);
 
   const pause = useCallback(() => video.current?.pause(), []);
   const placeVideo = useCallback(
@@ -323,6 +369,9 @@ export function VideoPlayer({
     const v = video.current;
     if (!v) return;
     if (v.paused || v.ended) {
+      direct.current = src;
+      release.current?.();
+      if (!ready) flushSync(() => setPreview(src));
       v.play().catch(() => undefined);
     } else v.pause();
   };
@@ -409,9 +458,9 @@ export function VideoPlayer({
         ref={placeVideo}
         className="ac-video__media"
         // `#t`: the first frame shows before it plays (Safari shows nothing otherwise).
-        src={near ? `${src}${src.includes("#") ? "" : "#t=0.001"}` : undefined}
+        src={ready ? `${src}${src.includes("#") ? "" : "#t=0.001"}` : undefined}
         crossOrigin={crossOrigin}
-        preload={near ? "metadata" : "none"}
+        preload={ready ? "metadata" : "none"}
         playsInline
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
         onDurationChange={(e) => Number.isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)}

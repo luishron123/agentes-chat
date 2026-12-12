@@ -76,18 +76,19 @@ export const MAX_THUMB_BYTES = 8 * 1024 * 1024;
 export function usePreviewUrl(artifactId: string, version: number, contentType: string, enabled: boolean) {
   const { org } = useOrg();
   const blob = useArtifactBlob(org.id, artifactId, version, enabled);
-  const [url, setUrl] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ key: string; url: string | null } | null>(null);
+  const key = JSON.stringify([org.id, artifactId, version, contentType]);
   useEffect(() => {
     if (!blob.data) return;
     // Exactly the allowed type, whatever the server or the bytes say.
     const typed = new Blob([blob.data], { type: previewType(contentType) });
     const next = objectUrls.create(typed);
-    setUrl(next);
+    setPreview({ key, url: next });
     return () => {
       if (next) objectUrls.revoke(next);
     };
-  }, [blob.data, contentType]);
-  return { url, failed: blob.isError };
+  }, [blob.data, contentType, key]);
+  return { url: enabled && !blob.isError && preview?.key === key ? preview.url : null, failed: blob.isError };
 }
 
 /**
@@ -129,6 +130,7 @@ export function usePageText(content: ArtifactFileContent, artifactId: string, ve
  * file's tile.
  */
 export function FileVideo({
+  tileRef,
   content,
   artifactId,
   version,
@@ -138,6 +140,7 @@ export function FileVideo({
   tip,
   ratio,
 }: {
+  tileRef?: React.RefObject<HTMLDivElement | null>;
   content: ArtifactFileContent;
   artifactId: string;
   version: number;
@@ -154,17 +157,17 @@ export function FileVideo({
   const labels = useVideoLabels();
   if (failed) return <>{fallback}</>;
   return (
-    <div className="artifact-tile" data-kind="video">
+    <div ref={tileRef} className="artifact-tile" data-kind="video">
       <Tip className="artifact-tile__tip" tip={tip} look="ac-msg__tip">
         <VideoPlayer
-          src={api.artifacts.fileUrl(org.id, artifactId, { version })}
+          src={`${api.artifacts.fileUrl(org.id, artifactId, { version })}&preview=2`}
           name={content.name}
           ratio={ratio}
           labels={labels}
           onOpen={onOpen}
           actions={actions}
           onFailed={() => setFailed(true)}
-          handoff={artifactId}
+          handoff={`${org.id}/${artifactId}/${version}`}
         />
       </Tip>
     </div>
@@ -226,11 +229,11 @@ export function FileView({
           <VideoPlayer
             key={`${artifactId}:${version}`}
             variant="viewer"
-            src={api.artifacts.fileUrl(org.id, artifactId, { version })}
+            src={`${api.artifacts.fileUrl(org.id, artifactId, { version })}&preview=2`}
             name={content.name}
             labels={videoLabels}
             onFailed={() => setMediaFailed(true)}
-            handoff={artifactId}
+            handoff={`${org.id}/${artifactId}/${version}`}
           />
         )}
       </div>

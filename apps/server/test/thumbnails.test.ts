@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { deflateSync } from "node:zlib";
 import { eq, schema } from "@agenteschat/db";
+import { thumbnail } from "../src/http/thumbnail";
 import { type Browser, browser, createTestServer, ORIGIN, seedOrg, signUp, type TestServer } from "./harness";
 
 let t: TestServer;
@@ -45,7 +46,7 @@ function upload(b: Browser, orgId: string, file: File, channelId?: string) {
   });
 }
 
-test("a picture comes small as WebP, kept by the browser for good; anything else isn't made small", async () => {
+test("a WebP preview can be revalidated only with current access; anything else isn't made small", async () => {
   const owner = browser(t);
   await signUp(owner, "owner@example.com");
   const { orgId, channelId } = await seedOrg(owner);
@@ -57,7 +58,11 @@ test("a picture comes small as WebP, kept by the browser for good; anything else
   const small = await thumb("480");
   expect(small.status).toBe(200);
   expect(small.headers.get("content-type")).toBe("image/webp");
-  expect(small.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+  expect(small.headers.get("cache-control")).toBe("private, no-cache");
+  const headers = { "if-none-match": small.headers.get("etag") ?? "" };
+  const path = `/api/app/organizations/${orgId}/artifacts/${id}/thumb?version=1&w=480`;
+  expect((await owner(path, { headers })).status).toBe(304);
+  expect((await browser(t)(path, { headers })).status).toBe(401);
   expect(small.headers.get("x-content-type-options")).toBe("nosniff");
   expect(await new Bun.Image(new Uint8Array(await small.arrayBuffer())).metadata()).toEqual({
     width: 480,
@@ -128,4 +133,31 @@ test("a message's file card carries its name, type and size: the apps draw it wi
       height: 30,
     },
   ]);
+});
+
+test("requests for one preview share reads, stay scoped and retry after failure", async () => {
+  let reads = 0;
+  let active = 0;
+  let peak = 0;
+  const bytes = png(8, 8);
+  const read = async () => {
+    reads++;
+    active++;
+    peak = Math.max(active, peak);
+    await Bun.sleep(2);
+    active--;
+    return bytes;
+  };
+  const keys = ["a/item", "b/item", "c/item", "d/item"];
+  const previews = await Promise.all(Array.from({ length: 40 }, (_, i) => thumbnail(keys[i % 4] ?? "", 480, read)));
+  expect(previews.every((p) => p?.length)).toBe(true);
+  expect(peak).toBe(2);
+  expect(reads).toBe(4);
+  expect(
+    await thumbnail("a/item", 960, async () => {
+      throw new Error("retry");
+    }),
+  ).toBeNull();
+  expect(await thumbnail("a/item", 960, read)).not.toBeNull();
+  expect(reads).toBe(5);
 });

@@ -238,7 +238,8 @@ describe("a tile's actions", () => {
 });
 
 describe("a picture's tile", () => {
-  test("a card with its file's facts shows the picture's small copy, kept by the browser and loaded as it nears the screen", async () => {
+  test("a card with its file's facts shows the picture's small copy as it nears the screen", async () => {
+    offScreen = onScreen(".artifact-tile__picture,.artifact-tile");
     const state = seedState();
     const api = createFakeApi(state);
     const shot = await api.artifacts.upload(ORG_ID, new File(["png"], "tela.png", { type: "image/png" }), {

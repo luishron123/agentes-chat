@@ -9,7 +9,16 @@
     "cli": "Lijst op de computer",
     "key": "Lijst van de API-sleutel",
     "lastGood": "Vernieuwen mislukt. De bewaarde lijst wordt getoond.",
-    "access": "Toegang hangt af van je account."
+    "access": "Toegang hangt af van je account.",
+    "exceptions": "Uitzonderingen",
+    "trouble": "Aandacht nodig",
+    "late": "Vertraagd",
+    "changed": "Rapport gewijzigd",
+    "recovered": "Hersteld",
+    "incidents": "Incidenten in 7 dagen · {{total}}",
+    "lastGoodRun": "Laatste succes",
+    "previousReport": "Vorig rapport",
+    "calm": "Geen recente uitzonderingen"
   },
   "app": {
     "name": "agentes",

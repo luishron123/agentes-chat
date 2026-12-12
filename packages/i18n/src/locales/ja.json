@@ -9,7 +9,16 @@
     "cli": "パソコンの一覧",
     "key": "API キーの一覧",
     "lastGood": "更新できないため保存済みの一覧を表示しています。",
-    "access": "利用可能なモデルはアカウントによって異なります。"
+    "access": "利用可能なモデルはアカウントによって異なります。",
+    "exceptions": "要確認",
+    "trouble": "対応が必要",
+    "late": "遅延",
+    "changed": "レポートに変更あり",
+    "recovered": "復旧",
+    "incidents": "7日間の問題 · {{total}}",
+    "lastGoodRun": "前回の成功",
+    "previousReport": "前のレポート",
+    "calm": "最近の実行に問題はありません"
   },
   "app": {
     "name": "agentes",

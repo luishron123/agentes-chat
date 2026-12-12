@@ -9,7 +9,16 @@
     "cli": "Lista del equipo",
     "key": "Lista de la clave de API",
     "lastGood": "Error al actualizar. Se muestra la lista guardada.",
-    "access": "El acceso depende de tu cuenta."
+    "access": "El acceso depende de tu cuenta.",
+    "exceptions": "Excepciones",
+    "trouble": "Requiere atención",
+    "late": "Con retraso",
+    "changed": "El informe cambió",
+    "recovered": "Se recuperó",
+    "incidents": "Incidentes en 7 días · {{total}}",
+    "lastGoodRun": "Último éxito",
+    "previousReport": "Informe anterior",
+    "calm": "No hay excepciones recientes"
   },
   "app": {
     "name": "agentes",

@@ -29,6 +29,33 @@
   "reviewTools.access": {
     "value": "Your plan determines which models you can use."
   },
+  "reviewTools.exceptions": {
+    "value": "Exceptions"
+  },
+  "reviewTools.trouble": {
+    "value": "Needs attention"
+  },
+  "reviewTools.late": {
+    "value": "Delayed"
+  },
+  "reviewTools.changed": {
+    "value": "Report changed"
+  },
+  "reviewTools.recovered": {
+    "value": "Recovered"
+  },
+  "reviewTools.incidents": {
+    "value": "Incidents in 7 days · {{total}}"
+  },
+  "reviewTools.lastGoodRun": {
+    "value": "Last success"
+  },
+  "reviewTools.previousReport": {
+    "value": "Previous report"
+  },
+  "reviewTools.calm": {
+    "value": "No exceptions in recent runs"
+  },
   "app.name": {
     "value": "agentes"
   },

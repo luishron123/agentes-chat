@@ -9,7 +9,16 @@
     "cli": "Bilgisayarın listesi",
     "key": "API anahtarının listesi",
     "lastGood": "Yenileme başarısız. Kayıtlı liste gösteriliyor.",
-    "access": "Erişim hesabınıza bağlıdır."
+    "access": "Erişim hesabınıza bağlıdır.",
+    "exceptions": "İstisnalar",
+    "trouble": "İlgilenmeniz gerekiyor",
+    "late": "Gecikti",
+    "changed": "Rapor değişti",
+    "recovered": "Düzeldi",
+    "incidents": "7 gündeki sorunlar · {{total}}",
+    "lastGoodRun": "Son başarılı çalışma",
+    "previousReport": "Önceki rapor",
+    "calm": "Son çalışmalarda istisna yok"
   },
   "app": {
     "name": "agentes",

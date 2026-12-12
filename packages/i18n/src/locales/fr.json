@@ -9,7 +9,16 @@
     "cli": "Liste de l’ordinateur",
     "key": "Liste de la clé API",
     "lastGood": "Échec de l’actualisation. Liste enregistrée affichée.",
-    "access": "L’accès dépend du compte."
+    "access": "L’accès dépend du compte.",
+    "exceptions": "Exceptions",
+    "trouble": "À vérifier",
+    "late": "En retard",
+    "changed": "Rapport modifié",
+    "recovered": "Rétablie",
+    "incidents": "Incidents sur 7 jours · {{total}}",
+    "lastGoodRun": "Dernier succès",
+    "previousReport": "Rapport précédent",
+    "calm": "Aucune exception récente"
   },
   "app": {
     "name": "agentes",

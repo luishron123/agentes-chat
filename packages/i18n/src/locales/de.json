@@ -9,7 +9,16 @@
     "cli": "Liste des Computers",
     "key": "Liste des API-Schlüssels",
     "lastGood": "Abruf fehlgeschlagen. Gespeicherte Modelle werden angezeigt.",
-    "access": "Der Zugang hängt vom Konto ab."
+    "access": "Der Zugang hängt vom Konto ab.",
+    "exceptions": "Ausnahmen",
+    "trouble": "Zu prüfen",
+    "late": "Verzögert",
+    "changed": "Bericht geändert",
+    "recovered": "Wieder aktiv",
+    "incidents": "Vorfälle in 7 Tagen · {{total}}",
+    "lastGoodRun": "Letzter Erfolg",
+    "previousReport": "Vorheriger Bericht",
+    "calm": "Keine Ausnahmen bei den letzten Läufen"
   },
   "app": {
     "name": "agentes",

@@ -9,7 +9,16 @@
     "cli": "电脑提供的列表",
     "key": "API 密钥的列表",
     "lastGood": "刷新失败，正在显示已保存的列表。",
-    "access": "模型的使用权限取决于账号。"
+    "access": "模型的使用权限取决于账号。",
+    "exceptions": "异常",
+    "trouble": "需关注",
+    "late": "已延迟",
+    "changed": "报告已变化",
+    "recovered": "已恢复",
+    "incidents": "7 天内的异常 · {{total}}",
+    "lastGoodRun": "上次成功",
+    "previousReport": "上次报告",
+    "calm": "最近的运行无异常"
   },
   "app": {
     "name": "agentes",

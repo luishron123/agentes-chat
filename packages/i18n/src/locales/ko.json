@@ -9,7 +9,16 @@
     "cli": "컴퓨터 목록",
     "key": "API 키의 목록",
     "lastGood": "새로 고침에 실패하여 저장된 목록을 표시합니다.",
-    "access": "계정에 따라 사용할 수 있는 모델이 다릅니다."
+    "access": "계정에 따라 사용할 수 있는 모델이 다릅니다.",
+    "exceptions": "예외",
+    "trouble": "확인 필요",
+    "late": "지연",
+    "changed": "보고서 변경",
+    "recovered": "복구됨",
+    "incidents": "7일간 문제 · {{total}}",
+    "lastGoodRun": "최근 성공",
+    "previousReport": "이전 보고서",
+    "calm": "최근 예외 없음"
   },
   "app": {
     "name": "agentes",

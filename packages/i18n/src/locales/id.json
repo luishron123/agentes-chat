@@ -9,7 +9,16 @@
     "cli": "Daftar komputer",
     "key": "Daftar kunci API",
     "lastGood": "Pembaruan gagal. Daftar tersimpan ditampilkan.",
-    "access": "Akses bergantung pada akun."
+    "access": "Akses bergantung pada akun.",
+    "exceptions": "Pengecualian",
+    "trouble": "Perlu perhatian",
+    "late": "Terlambat",
+    "changed": "Laporan berubah",
+    "recovered": "Pulih",
+    "incidents": "Insiden dalam 7 hari · {{total}}",
+    "lastGoodRun": "Terakhir berhasil",
+    "previousReport": "Laporan sebelumnya",
+    "calm": "Tidak ada pengecualian baru"
   },
   "app": {
     "name": "agentes",

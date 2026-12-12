@@ -9,7 +9,16 @@
     "cli": "Lista z komputera",
     "key": "Lista klucza API",
     "lastGood": "Nie udało się odświeżyć. Wyświetlono zapisaną listę.",
-    "access": "Dostęp zależy od konta."
+    "access": "Dostęp zależy od konta.",
+    "exceptions": "Wyjątki",
+    "trouble": "Wymaga uwagi",
+    "late": "Opóźnienie",
+    "changed": "Raport się zmienił",
+    "recovered": "Przywrócono",
+    "incidents": "Problemy w ciągu 7 dni · {{total}}",
+    "lastGoodRun": "Ostatni sukces",
+    "previousReport": "Poprzedni raport",
+    "calm": "Brak ostatnich wyjątków"
   },
   "app": {
     "name": "agentes",

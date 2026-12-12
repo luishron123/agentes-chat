@@ -9,7 +9,16 @@
     "cli": "Elenco del computer",
     "key": "Elenco della chiave API",
     "lastGood": "Aggiornamento non riuscito. Ecco i modelli salvati.",
-    "access": "L’accesso dipende dall’account."
+    "access": "L’accesso dipende dall’account.",
+    "exceptions": "Eccezioni",
+    "trouble": "Da controllare",
+    "late": "In ritardo",
+    "changed": "Rapporto cambiato",
+    "recovered": "Ripristinata",
+    "incidents": "Problemi in 7 giorni · {{total}}",
+    "lastGoodRun": "Ultimo successo",
+    "previousReport": "Rapporto precedente",
+    "calm": "Nessuna eccezione recente"
   },
   "app": {
     "name": "agentes",

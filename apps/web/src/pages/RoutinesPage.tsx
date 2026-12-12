@@ -47,6 +47,7 @@ import {
 } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { can } from "@agenteschat/client/lib/permissions";
+import { type RoutineException, routineExceptions } from "@agenteschat/client/lib/routine-exceptions";
 import { githubFilterOf, isGitHubPrEvent, sameGitHubFilter } from "@agenteschat/client/lib/routine-github";
 import {
   blankLeft,
@@ -309,6 +310,59 @@ export function useWhen() {
 }
 
 /** Rotinas: scheduled and event-driven agent tasks. */
+function ExceptionCard({ item, open }: { item: RoutineException; open: () => void }) {
+  const { t, i18n } = useTranslation();
+  const say = useSay();
+  const { routine: r, run, kind, since, incidents, lastGood } = item;
+  const agent = useDirectory(useOrg().org.id).agentById.get(r.agentId);
+  const report = (x: RoutineRun) =>
+    (r.canSeeDetails && (x.status === "reported" || x.status === "silent") && x.summary.trim()) || say(runOutcome(x));
+  const prior = lastGood && lastGood.id !== run?.id ? lastGood : null;
+  return (
+    <article className="routines-list routine-exception" data-kind={kind}>
+      <header>
+        <strong>{r.name}</strong>
+        <span>{agent?.name}</span>
+        <Button variant="ghost" size="sm" icon="waiting" onClick={open}>
+          {t("routines.runs")}
+        </Button>
+      </header>
+      <div className="routine-exception__pair">
+        <div>
+          <strong>
+            <Icon
+              size={16}
+              name={
+                kind === "recovered" ? "check" : kind === "changed" ? "repeat" : kind === "late" ? "waiting" : "alert"
+              }
+            />
+            {t(`reviewTools.${kind}`)}
+          </strong>
+          <time dateTime={since}>{whenAt(t, i18n.language, since)}</time>
+          {incidents > 0 && <span>{t("reviewTools.incidents", { total: incidents })}</span>}
+          {run && run.id !== prior?.id && (
+            <>
+              <p>{report(run)}</p>
+              {r.canSeeDetails && <RunChatLink run={run} />}
+            </>
+          )}
+          {kind === "trouble" && (!run || (r.state !== "failing" && r.state !== "active")) && (
+            <p>{say(routineStateWords(r))}</p>
+          )}
+        </div>
+        {prior && (
+          <div>
+            <strong>{t(kind === "changed" ? "reviewTools.previousReport" : "reviewTools.lastGoodRun")}</strong>
+            <time dateTime={prior.at}>{whenAt(t, i18n.language, prior.at)}</time>
+            <p>{report(prior)}</p>
+            {r.canSeeDetails && <RunChatLink run={prior} />}
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
 export function RoutinesPage() {
   const { t } = useTranslation();
   const { org } = useOrg();
@@ -319,7 +373,7 @@ export function RoutinesPage() {
   // The routine whose details are open, in the URL (`?open=…`).
   const [openId, setOpenId] = useOpenParam();
   const [showDone, setShowDone] = useState(false);
-  const [status, setStatus] = useState<"all" | "active" | "paused" | "event">("all");
+  const [status, setStatus] = useState<"all" | "active" | "paused" | "event" | "exceptions">("all");
   const [q, setQ] = useState("");
   const list = routines.data ?? [];
   // After the directory: who may create hangs on the agents they own.
@@ -337,6 +391,7 @@ export function RoutinesPage() {
     (agents.length === 0 || agents.includes(`agent:${r.agentId}`)) &&
     (!query || `${r.name} ${r.prompt ?? ""} ${when(r)}`.toLowerCase().includes(query));
   const shown = list.filter(matches);
+  const exceptions = routineExceptions(shown, now.getTime());
   const current = shown.filter((r) => !isDoneOnce(r));
   const done = shown.filter(isDoneOnce);
   const counts = {
@@ -344,6 +399,7 @@ export function RoutinesPage() {
     active: current.filter((r) => r.active).length,
     paused: current.filter(isPaused).length,
     event: current.filter(isEventDriven).length,
+    exceptions: exceptions.length,
   };
   const byStatus = (r: Routine) =>
     status === "all" ||
@@ -459,9 +515,9 @@ export function RoutinesPage() {
                 label={t("routines.statusLabel")}
                 value={status}
                 onValueChange={setStatus}
-                options={(["all", "active", "paused", "event"] as const).map((v) => ({
+                options={(["all", "active", "paused", "event", "exceptions"] as const).map((v) => ({
                   value: v,
-                  label: t(`routines.status.${v}`),
+                  label: v === "exceptions" ? t("reviewTools.exceptions") : t(`routines.status.${v}`),
                   count: counts[v],
                 }))}
               />
@@ -495,9 +551,17 @@ export function RoutinesPage() {
               />
             </Toolbar>
             <div className="ac-groups">
+              {status === "exceptions" &&
+                (exceptions.length ? (
+                  exceptions.map((item) => (
+                    <ExceptionCard key={item.routine.id} item={item} open={() => openRuns(item.routine.id)} />
+                  ))
+                ) : (
+                  <EmptyState size="panel">{t("reviewTools.calm")}</EmptyState>
+                ))}
               {group(status === "paused" ? t("routines.groupPaused") : t("routines.groupLive"), live)}
               {group(t("routines.groupPaused"), paused)}
-              {live.length === 0 && paused.length === 0 && filtered && (
+              {status !== "exceptions" && live.length === 0 && paused.length === 0 && filtered && (
                 <EmptyState
                   size="panel"
                   actions={
@@ -2187,6 +2251,7 @@ function RunChatLink({ run }: { run: RoutineRun }) {
     <Link
       to="/org/$orgId/threads/$threadId"
       params={{ orgId: org.id, threadId: link.threadId }}
+      search={{ m: link.messageId }}
       className="routine-runs__open"
     >
       {t("routines.openInChat")}

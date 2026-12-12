@@ -933,3 +933,51 @@ html:not([data-pointer]) .routine-row__title:focus-visible {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.routine-exception {
+  display: grid;
+  padding: var(--space-4);
+  gap: var(--space-3);
+  color: var(--ink);
+}
+.routine-exception header,
+.routine-exception__pair strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.routine-exception header > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.routine-exception header > button {
+  margin-inline-start: auto;
+}
+.routine-exception span,
+.routine-exception time {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  margin-inline-end: var(--space-3);
+}
+.routine-exception__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: var(--space-4);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.routine-exception__pair p {
+  margin: var(--space-1) 0 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.routine-exception[data-kind="trouble"] .routine-exception__pair > div:first-child strong {
+  color: var(--danger);
+}
+.routine-exception[data-kind="recovered"] .routine-exception__pair > div:first-child strong {
+  color: var(--success);
+}

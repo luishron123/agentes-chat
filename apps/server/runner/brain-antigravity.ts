@@ -1,12 +1,12 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import type { EventEmitter } from "node:events";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import type { CommandProfile } from "@agenteschat/adapters/command-policy";
 import type { AgentScope, BrainEffort } from "@agenteschat/adapters/machine-protocol";
 import { isAccountId } from "@agenteschat/adapters/machine-protocol";
-import { antigravityTakesEffort } from "@agenteschat/providers/plans";
+import { antigravityBaseModel, antigravityTakesEffort } from "@agenteschat/providers/plans";
 import {
   ACCOUNT_MISSING_MESSAGE,
   ACCOUNT_SIGNED_OUT,
@@ -17,7 +17,8 @@ import {
   withoutContainers,
   withoutSignIns,
 } from "./accounts";
-import { AGY_CHAT_AGENT, prepareAgyHome } from "./agy-home";
+import { type AcpPool, configureEffort, configureModel, ModelRefused, modelIds, record, rpcMessage } from "./acp-pool";
+import { AGY_CHAT_AGENT, AGY_SIGN_IN_FILE, prepareAgyHome } from "./agy-home";
 import { LIMIT_TEXT } from "./brain";
 import { type CodexBrainEvent, CodexThreads, chatFolder, codexProfileOf, codexThreadKey } from "./brain-codex";
 import { cursorPrompt, promptMaxOn } from "./brain-cursor";
@@ -59,7 +60,8 @@ import { turnZoneEnv } from "./turn-zone";
  *   the whole conversation).
  * - A failed turn exits non-zero; a model or agent failure exits 3 with an `AGY_ERROR: {…}` line on stderr (its
  *   canonical status, HTTP or gRPC code, retryability): quota and rate limits are `plan_limit`, a refused sign-in
- *   `not_logged_in`.
+ *   `not_logged_in`. A request Google refused as malformed (`INVALID_ARGUMENT`) leaves the CLI's conversation unusable:
+ *   it is forgotten, and a resume refused before doing anything starts again as a new chat with the context.
  * - No live steering: `-p` takes nothing mid-turn (`brain.steer` answers `unsupported`).
  */
 
@@ -175,7 +177,9 @@ export function antigravityChatBreach(ev: Record<string, unknown>, sawInit: bool
 }
 
 /** `AGY_ERROR: {…}` on stderr (CLI 1.2.x): what it says, and whether it is a limit or a refused sign-in. */
-export function parseAgyError(stderr: string): { message: string; limit: boolean; auth: boolean } | null {
+export function parseAgyError(
+  stderr: string,
+): { message: string; limit: boolean; auth: boolean; refused?: true } | null {
   const line = stderr
     .split("\n")
     .reverse()
@@ -189,14 +193,42 @@ export function parseAgyError(stderr: string): { message: string; limit: boolean
     return { message: line.slice(0, 500), limit: false, auth: false };
   }
   const str = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
-  const status = `${str(o.status)} ${str(o.canonical_status)} ${str(o.code)} ${str(o.http_status)}`;
+  // 1.5.x names its status `short_error` (`INVALID_ARGUMENT`) beside the longer words it may also give.
+  const status = `${str(o.status)} ${str(o.canonical_status)} ${str(o.short_error)} ${str(o.error_code)} ${str(o.code)} ${str(o.http_status)}`;
   const raw = line.slice("AGY_ERROR:".length).trim();
-  const message = (str(o.message) || str(o.error) || status.trim() || raw).slice(0, 500);
+  const words =
+    str(o.message) ||
+    str(o.user_error_message) ||
+    str(o.full_error) ||
+    str(o.model_error_message) ||
+    str(o.error_message) ||
+    str(o.error);
+  const message = (words || status.trim().replace(/\s+/g, " ") || raw).slice(0, 500);
   return {
     message,
     limit: /RESOURCE_EXHAUSTED|\b429\b/i.test(status) || AGY_LIMIT.test(message),
     auth: /UNAUTHENTICATED|\b401\b/i.test(status) || AGY_AUTH.test(message),
+    ...(AGY_REFUSED.test(`${status} ${message}`) ? { refused: true } : {}),
   };
+}
+
+/**
+ * Google refused the request as malformed (`INVALID_ARGUMENT`, HTTP 400): something already in the CLI's conversation
+ * (a picture or file it can't take, a cut recording) is sent again with every later request, so that conversation
+ * fails for good. The turn after starts a new one with the engine's context.
+ */
+export const AGY_REFUSED = /INVALID_ARGUMENT|invalid argument/i;
+
+/**
+ * What a bare `INVALID_ARGUMENT` says to the conversation. Never the CLI's other stderr lines: they can hold anything
+ * (a file's contents, a secret cut where redaction can't see it).
+ */
+export const AGY_REFUSED_WORDS =
+  "Google refused the request as malformed (INVALID_ARGUMENT): something in this conversation it can't take, like a picture or a file. The next turn starts a new conversation.";
+
+/** A bare status (`INVALID_ARGUMENT`) gets the words above; words of the CLI's own stay as they are. */
+export function refusedWords(why: string): string {
+  return /^[A-Z][A-Z_]+$/.test(why.trim()) && AGY_REFUSED.test(why) ? AGY_REFUSED_WORDS : why;
 }
 
 const AGY_LIMIT = /quota|rate.?limit|usage limit|resource.?exhausted|weekly limit|five.?hour limit|out of credits/i;
@@ -253,6 +285,7 @@ function usageOf(u: Record<string, unknown>) {
 }
 
 export interface AntigravityTurnInput {
+  keepAlive?: boolean;
   runId: string;
   sessionId: string;
   cwd: string;
@@ -269,6 +302,7 @@ export interface AntigravityTurnInput {
 }
 
 export interface AntigravityTurnOptions {
+  acp?: { pool: AcpPool; agentId: string; borrowed: boolean };
   chats: CodexThreads;
   emit: (event: CodexBrainEvent) => void;
   signal: AbortSignal;
@@ -319,8 +353,86 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
   const clean = (text: string) => (opts.redact ? opts.redact(text) : text);
   const hold = opts.redact ? (opts.redactHold ?? 0) : 0;
 
-  // One retry, as a new chat, when the CLI doesn't have the conversation it was to resume; one without `--effort` when
-  // the CLI refuses it for a model `antigravityTakesEffort` doesn't know takes none.
+  if (opts.acp && process.env.AGENTES_AGY_ACP !== "0") {
+    const auth = statSync(path.join(input.account.home, AGY_SIGN_IN_FILE), { throwIfNoEntry: false });
+    return opts.acp.pool.run(
+      opts.acp.agentId,
+      {
+        kind: "antigravity",
+        bin: AGY_BIN,
+        args: ["acp", "--sandbox", ...(input.chat ? ["--agent", AGY_CHAT_AGENT] : [])],
+        borrowed: opts.acp.borrowed,
+        identity: JSON.stringify([auth?.ino, auth?.mtimeMs, input.model, input.effort]),
+        ownTool(call) {
+          const meta = record(call._meta),
+            agy = record(meta.antigravity);
+          if (call.subagent_info || meta.subagent || agy.subagent) return false;
+          const names = [call.name, call.toolName, call.tool_name, meta.toolName, agy.toolName, agy.name].filter(
+            Boolean,
+          );
+          const parameters = record(call.rawInput);
+          const title = String(call.title);
+          if (parameters.CommandLine !== undefined) return false;
+          const lazy = /^MCP Tool ([\w.-]+)\??$/.exec(title);
+          if (!names.length && lazy && parameters.ToolName === lazy[1]) names.push("call_mcp_tool");
+          const direct = /^Run (mcp_[\w.-]+)\??$/.exec(title);
+          if (!names.length && direct?.[1]) names.push(direct[1]);
+          return (
+            names.length > 0 &&
+            names.every(
+              (name) =>
+                !antigravityChatBreach(
+                  {
+                    event: "step_update",
+                    step_update: { step_type: "tool", tool_name: name, tool_info: { parameters } },
+                  },
+                  true,
+                ),
+            )
+          );
+        },
+        recover: (e) =>
+          AGY_AUTH.test(rpcMessage(e)) ||
+          /invalid.session|session.*(?:invalid|expired|missing|not found)|conversation.*not found/i.test(rpcMessage(e)),
+        async configure(session, rpc) {
+          const base = input.model ? antigravityBaseModel(input.model) : "";
+          const ids = modelIds(session);
+          const split = input.model && base !== input.model && !ids.includes(input.model) && ids.includes(base);
+          await configureModel(session, rpc, split ? base : input.model);
+          const level = split
+            ? input.model?.slice(base.length + 1)
+            : input.effort === "xhigh" && antigravityTakesEffort(input.model)
+              ? "xhigh"
+              : agyEffort(input.effort, input.model);
+          try {
+            await configureEffort(session, rpc, level);
+          } catch (e) {
+            if (!AGY_EFFORT_REFUSED.test(rpcMessage(e))) throw e;
+          }
+          const modes = record(session.modes);
+          if (!input.chat && input.profile !== "plan" && Array.isArray(modes.availableModes)) {
+            const edit = modes.availableModes
+              .map((m) => record(m).id)
+              .find((id) => /^accept[-_]?edits$/i.test(String(id)));
+            if (edit && modes.currentModeId !== edit) await rpc("session/set_mode", { modeId: edit });
+          }
+        },
+        problem(e, stderr, worked) {
+          const parsed = parseAgyError(clean(stderr));
+          const why = parsed?.message || rpcMessage(e);
+          if (parsed?.refused || AGY_REFUSED.test(why))
+            return [{ type: "error", code: "antigravity_failed", message: AGY_REFUSED_WORDS, retryable: false }];
+          if (e instanceof ModelRefused)
+            return [{ type: "error", code: "antigravity_failed", message: why, retryable: false }];
+          return antigravityProblem(why, { worked, auth: parsed?.auth ?? false, limit: parsed?.limit ?? false });
+        },
+      },
+      input,
+      opts,
+      env,
+    );
+  }
+
   let effort = input.effort;
   for (let attempt = 0; ; attempt++) {
     const chat = opts.chats.get(chatKey);
@@ -355,6 +467,8 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
     let tail = "";
     let streamed = false;
     let worked = false;
+    // A tool step seen in any state (ACTIVE included): something may have run, so the turn is never sent again.
+    let acted = false;
     const flush = (text: string, whole: boolean) => {
       const out = clean(tail + text);
       const at = whole ? out.length : Math.max(0, out.length - hold);
@@ -418,6 +532,7 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
         return;
       }
       const info = isRecord(step.tool_info) ? step.tool_info : null;
+      if (step.step_type === "tool" || info) acted = true;
       if (step.step_type !== "tool" || step.state !== "DONE" || !info) return;
       const name = typeof step.tool_name === "string" ? step.tool_name : String(info.name ?? "tool");
       worked = true;
@@ -475,7 +590,7 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
       continue;
     }
     const refused = `${stderr}\n${typeof result?.error === "string" ? result.error : ""}`;
-    if (args.includes("--effort") && !worked && !streamed && AGY_EFFORT_REFUSED.test(refused)) {
+    if (args.includes("--effort") && !worked && !acted && !streamed && AGY_EFFORT_REFUSED.test(refused)) {
       effort = undefined;
       if (chat) opts.chats.set(chatKey, chat);
       else opts.chats.delete(chatKey);
@@ -501,8 +616,10 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
       opts.emit({ type: "done", text, session: { id: input.sessionId } });
       return;
     }
-    const agyError = parseAgyError(stderr);
-    const why =
+    // Redacted before anything is cut from it, so no cut leaves part of a secret behind.
+    const shown = clean(stderr);
+    const agyError = parseAgyError(shown);
+    const said =
       agyError?.message ??
       (typeof r.error === "string" && r.error
         ? r.error
@@ -510,9 +627,16 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
           ? "The Antigravity CLI ran out of time"
           : exit.code === 0
             ? "The Antigravity CLI ended without finishing the turn"
-            : `The Antigravity CLI exited with code ${exit.code ?? "?"}${stderr.trim() ? `: ${stderr.trim().slice(-500)}` : ""}`);
+            : `The Antigravity CLI exited with code ${exit.code ?? "?"}${shown.trim() ? `: ${shown.trim().slice(-500)}` : ""}`);
+    const why = refusedWords(said);
+    if (agyError?.refused || AGY_REFUSED.test(why)) {
+      // That conversation can't go on: forgotten, so the next turn starts a new one with the context. A resume refused
+      // before it did anything starts over at once.
+      opts.chats.delete(chatKey);
+      if (chat && attempt === 0 && !worked && !acted && !streamed) continue;
+    }
     for (const event of antigravityProblem(clean(why), {
-      worked: worked || streamed,
+      worked: worked || acted || streamed,
       limit: agyError?.limit ?? false,
       auth: agyError?.auth ?? false,
       ...(opts.now ? { now: opts.now() } : {}),
@@ -524,6 +648,7 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
 
 /** What the runner's `brain.turn` handler hands the Antigravity branch. */
 export interface AntigravityBrainContext {
+  acp?: AcpPool;
   folder: string;
   exec: boolean;
   runnerHome: string;
@@ -612,6 +737,7 @@ export async function handleAntigravityBrainTurn(
       {
         runId: req.runId,
         sessionId: req.session.id,
+        keepAlive: req.keepAlive,
         cwd,
         ...(typeof req.model === "string" && req.model ? { model: req.model } : {}),
         ...(req.effort ? { effort: req.effort } : {}),
@@ -623,6 +749,7 @@ export async function handleAntigravityBrainTurn(
         ...(chat ? { chat } : {}),
       },
       {
+        ...(ctx.acp ? { acp: { pool: ctx.acp, agentId: String(req.agent.id), borrowed: !!signIn.release } } : {}),
         chats,
         emit: scope.emit,
         signal: scope.signal,

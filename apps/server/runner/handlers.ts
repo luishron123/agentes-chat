@@ -30,6 +30,7 @@ import { redactSecrets } from "@agenteschat/adapters/secret-box";
 import { realFoldersFor } from "./access";
 import type { AccountBrains } from "./account-brains";
 import type { AccountFolders, AccountGrant, AccountManager, RefusalSeen } from "./accounts";
+import type { AcpPool } from "./acp-pool";
 import type { AppControl } from "./apps";
 import { type BrainManager, brainKey } from "./brain";
 import { type AntigravityBrainTurnRequest, handleAntigravityBrainTurn } from "./brain-antigravity";
@@ -387,6 +388,7 @@ export interface HandlerContext {
     runs: Map<string, McpTaskInfo>;
     /** Protocol 15: long-lived `codex app-server`s (turns take messages mid-turn); without it, `codex exec`. */
     app?: CodexAppServers;
+    acp?: AcpPool;
     /**
      * System mode, in a worker: the account folders lent to this agent (`accounts` is root's), and its own folder
      * for an account root keeps (`agentHome`, protocol 29).
@@ -1616,6 +1618,8 @@ function doBrainSteer(
     if (typeof m.text !== "string" || !m.text.trim()) throw new RunnerError("bad_request", "Empty message");
     return { uuid: m.uuid, text: m.text.slice(0, STEER_LIMITS.text), ...(m.urgent === true ? { urgent: true } : {}) };
   });
+  const steer = ctx.codex?.acp?.steer(String(req.agent.id), { runId, session, messages });
+  if (steer) return steer;
   const turnOnly = turnOnlyRuns.get(runId);
   if (turnOnly) return { status: "unsupported", reason: `${turnOnly} reads messages only between turns` };
   if (opencodeRuns.has(runId)) {
@@ -1764,6 +1768,7 @@ async function doCodexTurn(
         {
           folder,
           exec: toolOn(ctx, "antigravity"),
+          ...(codex.acp ? { acp: codex.acp } : {}),
           runnerHome: codex.runnerHome,
           ...(ctx.secretsDir && !chat ? { secretsDir: ctx.secretsDir } : {}),
           ...(codex.mcp ? { mcp: codex.mcp } : {}),

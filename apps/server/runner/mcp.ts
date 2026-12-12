@@ -66,6 +66,9 @@ import { type LocalSpawn, serveLocal, toolPrefixOf } from "./local-mcp";
 
 /** Daemon side: what a task needs to call through the bridge. */
 export interface McpTaskInfo {
+  listingOnly?: boolean;
+  compactDescriptions?: boolean;
+  relayed?: number;
   token: string;
   missionId: string;
   running: boolean;
@@ -519,6 +522,7 @@ export class McpBridge {
       this.opts.onList?.(taskId, at, Date.now() - at);
       return reply;
     }
+    if (info.listingOnly) return { ok: false, error: "No prompt is running." };
     const tool = typeof req.tool === "string" ? req.tool.slice(0, 64) : "";
     // A bridge (server token): any tool the server lists; the server decides. Else the fixed mission tools.
     const known = info.serverToken ? TOOL_NAME.test(tool) : MISSION_MCP_TOOLS.some((t) => t.name === tool);
@@ -560,6 +564,7 @@ export class McpBridge {
       args,
       ...(info.serverToken ? { token: info.serverToken } : {}),
     };
+    info.relayed = (info.relayed ?? 0) + 1;
     this.opts.onCall?.(taskId, 1);
     try {
       return await this.relayAndWait(callId, tool, frame, !info.runId || RESEND_SAFE.has(tool));
@@ -598,7 +603,16 @@ export class McpBridge {
       if (this.listing.get(taskId)?.reply === reply) this.listing.delete(taskId);
       if (!r.ok) return r;
       for (const [id, l] of this.lists) if (now - l.at >= LIST_MEMO_MS) this.lists.delete(id);
+      // Keep the schema and tool name intact. Budget descriptions in UTF-8, never split a code point.
       const kept: IpcReply = { ...r, memo: true };
+      if (info.compactDescriptions && kept.tools?.length) {
+        const limit = Math.max(0, Math.floor(48_000 / kept.tools.length) - 3);
+        kept.tools = kept.tools.map((t) => {
+          if (Buffer.byteLength(t.description) <= limit) return t;
+          const bytes = Buffer.from(t.description).subarray(0, limit);
+          return { ...t, description: bytes.toString("utf8").replace(/\uFFFD$/, "") + "…" };
+        });
+      }
       this.lists.set(taskId, { run, at: now, reply: kept });
       if (info.agentId) {
         this.agentLists.delete(info.agentId);

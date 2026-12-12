@@ -44,7 +44,8 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 export class AcpConnection {
   private nextId = 0;
   private readonly pending = new Map<number, Pending>();
-  private buffer = "";
+  private parts: string[] = [];
+  private bytes = 0;
   private ended: Error | null = null;
   /** When the agent last sent anything (any message or line). */
   lastHeard = Date.now();
@@ -58,8 +59,7 @@ export class AcpConnection {
     output.on("data", (chunk: string) => this.read(chunk));
     output.on("end", () => this.close(new Error("The agent closed its output")));
     output.on("error", (err: Error) => this.close(err));
-    // A child gone before it read what we wrote ends the connection by its exit, not by a broken pipe.
-    input.on("error", () => undefined);
+    input.on("error", (err: Error) => this.close(err));
   }
 
   /** Whether the connection ended (and why). */
@@ -92,7 +92,9 @@ export class AcpConnection {
 
   private write(message: unknown) {
     try {
-      this.input.write(`${JSON.stringify(message)}\n`);
+      const line = JSON.stringify(message);
+      if (Buffer.byteLength(line) > ACP_MAX_LINE) return this.close(new Error("ACP message too large"));
+      if (!this.ended) this.input.write(`${line}\n`);
     } catch (err) {
       this.close(err instanceof Error ? err : new Error(String(err)));
     }
@@ -100,16 +102,22 @@ export class AcpConnection {
 
   private read(chunk: string) {
     this.lastHeard = Date.now();
-    this.buffer += chunk;
-    if (this.buffer.length > ACP_MAX_LINE && !this.buffer.includes("\n")) {
-      this.buffer = "";
-      this.close(new Error("The agent sent a message too large to read"));
-      return;
-    }
-    for (let at = this.buffer.indexOf("\n"); at >= 0; at = this.buffer.indexOf("\n")) {
-      const line = this.buffer.slice(0, at).trim();
-      this.buffer = this.buffer.slice(at + 1);
+    let start = 0;
+    while (!this.ended && start < chunk.length) {
+      const end = chunk.indexOf("\n", start);
+      const part = chunk.slice(start, end < 0 ? undefined : end);
+      this.bytes += Buffer.byteLength(part);
+      if (this.bytes > ACP_MAX_LINE) {
+        this.parts = [];
+        return this.close(new Error("The agent sent a message too large to read"));
+      }
+      this.parts.push(part);
+      if (end < 0) break;
+      const line = this.parts.join("").trim();
+      this.parts = [];
+      this.bytes = 0;
       if (line) this.receive(line);
+      start = end + 1;
     }
   }
 

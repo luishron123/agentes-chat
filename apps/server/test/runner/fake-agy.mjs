@@ -22,6 +22,10 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileS
 import path from "node:path";
 
 const args = process.argv.slice(2);
+if (args[0] === "acp" && !args.includes("--login")) {
+  await (await import("./fake-acp.mjs")).serve("antigravity");
+  process.exit(0);
+}
 const env = process.env;
 const dir = path.join(env.HOME ?? "/nonexistent", ".gemini", "antigravity-cli");
 const auth = path.join(dir, "antigravity-oauth-token");

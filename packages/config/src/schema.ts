@@ -166,6 +166,21 @@ export const envVars = {
     section: "Server",
     example: "https://github.com/your-org/your-fork",
   },
+  AGENTES_AGY_ACP: {
+    schema: z.enum(["0", "1"]).default("1"),
+    description: "Runner only. Set to 0 to use one Antigravity command per turn.",
+    section: "Server",
+  },
+  AGENTES_ACP_IDLE_MS: {
+    schema: z.coerce.number().int().min(1).max(86400000).default(600000),
+    description: "Runner only. How long an unused ACP process stays open, in milliseconds.",
+    section: "Server",
+  },
+  AGENTES_ACP_MAX_PER_AGENT: {
+    schema: z.coerce.number().int().min(1).max(16).default(2),
+    description: "Runner only. Maximum ACP processes per agent across accounts and CLIs.",
+    section: "Server",
+  },
   WEB_DIR: {
     schema: z.string().default("./public"),
     description:

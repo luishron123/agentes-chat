@@ -1,0 +1,114 @@
+import { afterEach, expect, test } from "bun:test";
+import { spawn } from "node:child_process";
+import { mkdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { AcpPool } from "../../runner/acp-pool";
+import { type AntigravityTurnOptions, runAntigravityTurn } from "../../runner/brain-antigravity";
+import { type CodexBrainEvent, CodexThreads } from "../../runner/brain-codex";
+import { removeDirs, tempDir, waitFor } from "./helpers";
+
+const dirs: string[] = [];
+const pools: AcpPool[] = [];
+afterEach(() => {
+  for (const pool of pools.splice(0)) pool.close();
+  removeDirs(dirs);
+});
+const drivers = { antigravity: runAntigravityTurn };
+function setup(kind: keyof typeof drivers) {
+  const root = tempDir("acp-");
+  dirs.push(root);
+  const home = path.join(root, "account");
+  mkdirSync(home);
+  const log = path.join(root, "events");
+  const runs = new Map();
+  const pool = new AcpPool(runs);
+  pools.push(pool);
+  const chats = new CodexThreads(path.join(root, "chats.json"));
+  const events: CodexBrainEvent[] = [];
+  const turn = (
+    prompt: string,
+    controller = new AbortController(),
+    extra: Partial<Parameters<typeof runAntigravityTurn>[0]> = {},
+  ) => {
+    events.length = 0;
+    const options: AntigravityTurnOptions = {
+      chats,
+      acp: { pool, agentId: "agent", borrowed: false },
+      emit: (e) => events.push(e),
+      signal: controller.signal,
+      env: { FAKE_ACP_LOG: log },
+      spawn: (_, args, opts) => spawn(process.execPath, [path.join(import.meta.dir, "fake-agy.mjs"), ...args], opts),
+    };
+    return drivers[kind](
+      {
+        cwd: root,
+        runId: "run",
+        sessionId: "session",
+        system: "context",
+        account: { home, id: "account" },
+        prompt,
+        mcp: { token: "test" },
+        ...extra,
+      },
+      options,
+    );
+  };
+  const frames = () =>
+    readFileSync(log, "utf8")
+      .trim()
+      .split("\n")
+      .map((s) => JSON.parse(s) as { pid: number; method: string; bytes: number; context: boolean; value?: string });
+  const steer = (uuid: string) =>
+    pool.steer("agent", { runId: "run", session: "session", messages: [{ uuid, text: uuid }] });
+  return { events, turn, frames, steer, runs, pool, home, chats };
+}
+for (const kind of Object.keys(drivers) as (keyof typeof drivers)[]) {
+  test(`${kind} ACP keeps the process, sends the entire UTF-8 prompt and handles overlapping steers`, async () => {
+    const { turn, events, frames, steer, runs } = setup(kind);
+    const text = "日本語".repeat(30000);
+    await turn(text);
+    expect(events.at(-1)).toMatchObject({ type: "done", text: "ok" });
+    expect(frames().find((f) => f.method === "session/prompt")?.bytes).toBeGreaterThan(Buffer.byteLength(text));
+    expect(runs.size).toBe(0);
+    const task = turn("WAIT");
+    await waitFor(() => events.some((e) => e.type === "text_delta"));
+    expect(steer("one")?.status).toBe("accepted");
+    expect(steer("two")?.status).toBe("accepted");
+    await task;
+    expect(events.filter((e) => e.type === "steer_read")).toHaveLength(2);
+    expect(events.at(-1)).toMatchObject({ type: "done", text: "waitingsteeredsteereddone" });
+    expect(new Set(frames().map((f) => f.pid)).size).toBe(1);
+    expect(runs.size).toBe(0);
+  });
+  test(`${kind} Stop and a crash both evict without replaying the prompt`, async () => {
+    const { turn, events, frames } = setup(kind);
+    const c = new AbortController();
+    const task = turn("WAIT", c);
+    await waitFor(() => events.some((e) => e.type === "text_delta"));
+    c.abort();
+    await task;
+    expect(events.at(-1)).toMatchObject({ code: "canceled" });
+    await turn("after");
+    expect(events.at(-1)).toMatchObject({ type: "done" });
+    await turn("CRASH");
+    expect(events.at(-1)).toMatchObject({ type: "error", retryable: false });
+    await turn("again");
+    expect(events.at(-1)).toMatchObject({ type: "done" });
+    expect(frames().filter((f) => f.method === "session/prompt")).toHaveLength(4);
+    expect(new Set(frames().map((f) => f.pid)).size).toBe(3);
+  });
+}
+test("Antigravity forgets an expired resume and invalid attachment, and locks chat", async () => {
+  const { turn, events, frames, chats } = setup("antigravity");
+  chats.set("account:session", "expired");
+  await turn("first", undefined, { model: "sample", effort: "medium" });
+  expect(events.at(-1)).toMatchObject({ type: "done" });
+  expect(frames().some((f) => f.method === "session/resume")).toBe(true);
+  expect(frames().some((f) => f.value === "medium")).toBe(true);
+  expect(frames().find((f) => f.method === "session/prompt")?.context).toBe(true);
+  await turn("INVALID");
+  expect(events.at(-1)).toMatchObject({ code: "antigravity_failed", retryable: false });
+  expect(chats.get("account:session")).toBeUndefined();
+  await turn("BREACH", undefined, { chat: true });
+  expect(events.at(-1)).toMatchObject({ code: "tools_not_locked" });
+});

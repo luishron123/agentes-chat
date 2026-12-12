@@ -6,7 +6,7 @@ import {
   type PlanWindowKind,
 } from "@agenteschat/adapters";
 import { and, type Database, eq, gte, inArray, isNull, or, schema, sql } from "@agenteschat/db";
-import { catalogModelOf, nanoUsdToUsd, summedCostNanoUsd } from "@agenteschat/providers";
+import { nanoUsdToUsd, pricedModelOf, summedCostNanoUsd } from "@agenteschat/providers";
 import { modelLimitOf } from "@agenteschat/providers/plans";
 import { agentIdsWithDetails, canTalkTo, speakerFor } from "./audience";
 import { sha256 } from "./crypto";
@@ -131,9 +131,12 @@ interface Counts {
 }
 export const tokensOf = (u: Counts) => u.input + u.output + u.cacheRead + u.cacheWrite;
 
-/** What these tokens (an hour's or a day's) would cost through the API, in nano-USD; null for a model without a price. */
+/**
+ * What these tokens (an hour's or a day's) would cost through the API, in nano-USD: a model newer than the catalog at
+ * its family's newest row (`pricedModelOf`); null for a model of no known maker.
+ */
 export function apiNano(model: string | null, u: Counts): number | null {
-  const id = catalogModelOf(model);
+  const id = pricedModelOf(model)?.id;
   return id
     ? summedCostNanoUsd(id, {
         inputTokens: u.input,

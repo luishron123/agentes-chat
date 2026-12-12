@@ -65,7 +65,7 @@ import {
   userMessageLine,
 } from "../../runner/brain";
 import { CLAUDE_SILENCE, silenceLimit } from "../../runner/brain-silence";
-import { claudeAuth } from "../../runner/executors";
+import { CLAUDE_MODELS_ARGS, claudeAuth, detectExecutors, parseClaudeModels } from "../../runner/executors";
 import { handleRequest } from "../../runner/handlers";
 import {
   chatToolsBreach,
@@ -199,6 +199,63 @@ test("hello: Claude Code's login state travels (never anything else from auth st
   // Timed out: it couldn't tell, so the last good look stands.
   const timedOut = Object.assign(new Error("timed out"), { code: "ETIMEDOUT" });
   expect(await claudeAuth(() => ({ status: null, stdout: "", error: timedOut }))).toBeNull();
+});
+
+test("hello: Claude Code's own models, as its stream-json initialize lists them", async () => {
+  // Claude Code 2.1's answer, cut down: `default` is the brain's own default, never a choice of its own.
+  const answer = [
+    line({ type: "system", subtype: "init" }),
+    line({
+      type: "control_response",
+      response: {
+        subtype: "success",
+        request_id: "models",
+        response: {
+          commands: [],
+          models: [
+            { value: "default", resolvedModel: "claude-opus-5-5", displayName: "Default (recommended)" },
+            { value: "opus", resolvedModel: "claude-opus-5-5", displayName: "Opus 5.5" },
+            { value: "zephyr", resolvedModel: "claude-zephyr-1", displayName: "Zephyr 1" },
+            { value: "claude-opus-4-6", displayName: "Opus 4.6", overflow: true },
+            { displayName: "no value" },
+          ],
+        },
+      },
+    }),
+  ].join("\n");
+  const models = [
+    { id: "opus", label: "Opus 5.5", resolved: "claude-opus-5-5" },
+    { id: "zephyr", label: "Zephyr 1", resolved: "claude-zephyr-1" },
+    { id: "claude-opus-4-6", label: "Opus 4.6", overflow: true },
+  ];
+  expect(parseClaudeModels(answer)).toEqual(models);
+  expect(parseClaudeModels("not json\n")).toEqual([]);
+  const asked: (string | undefined)[] = [];
+  const run = (command: string, args: string[], input?: string) => {
+    if (command !== "claude")
+      return { status: null, stdout: "", error: Object.assign(new Error("x"), { code: "ENOENT" }) };
+    if (args[0] === "--version") return { status: 0, stdout: "2.1.400 (Claude Code)\n" };
+    if (args[0] === "auth") return { status: 0, stdout: line({ loggedIn: true, authMethod: "claude.ai" }) };
+    if (args.join(" ") === CLAUDE_MODELS_ARGS.join(" ")) {
+      asked.push(input);
+      return { status: 0, stdout: answer };
+    }
+    return { status: 1, stdout: "" };
+  };
+  expect((await detectExecutors(run)).found.claude).toEqual({
+    version: "2.1.400 (Claude Code)",
+    loggedIn: true,
+    authMethod: "claude.ai",
+    models,
+  });
+  // One initialize request on stdin, then it closes: no turn starts.
+  expect(asked.map((i) => JSON.parse(i ?? "null"))).toEqual([
+    { type: "control_request", request_id: "models", request: { subtype: "initialize" } },
+  ]);
+  // The server keeps both CLIs' lists now (an older server dropped them).
+  expect(
+    parseExecutors({ claude: { version: "2.1", models }, codex: { version: "0.180", models: [{ id: "gpt-9" }] } }),
+  ).toEqual({ claude: { version: "2.1", models }, codex: { version: "0.180", models: [{ id: "gpt-9" }] } });
 });
 
 test.if(posix)("the computer's own sign-in: its tier read through a link, as Claude Code reads it", async () => {

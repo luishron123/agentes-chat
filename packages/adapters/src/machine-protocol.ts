@@ -8,7 +8,7 @@ import type { PageLayout, PageLayoutRequest, PageSnapshot } from "./page-layout"
  */
 
 /** Bumped on breaking changes; the server refuses runners older than `MIN_RUNNER_PROTOCOL`. */
-export const MACHINE_PROTOCOL_VERSION = 110;
+export const MACHINE_PROTOCOL_VERSION = 111;
 export const MIN_RUNNER_PROTOCOL = 1;
 /** From this protocol on, requests carry `agent` and each agent works in its own folder. */
 export const AGENT_FOLDERS_PROTOCOL = 2;
@@ -1027,6 +1027,12 @@ export const EXEC_BACKGROUND_PROTOCOL = 109;
  * says so with a `session_fresh` event. An older runner ignores the field; the server sends it to no older runner.
  */
 export const FRESH_PROMPT_PROTOCOL = 110;
+/**
+ * `executors.claude.models` and `executors.codex.models`: what the CLI itself lists (Claude Code's stream-json
+ * `initialize`, Codex's app-server `model/list`), so a model newer than our catalog shows. An older runner sends none,
+ * and the pickers show the catalog's; the server gates nothing on it.
+ */
+export const CLI_MODEL_LISTS_PROTOCOL = 111;
 /** `browser.picture`: its width, its JPEG quality, and the most bytes it takes (a larger one isn't sent). */
 export const BROWSER_PICTURE = { width: 640, quality: 50, maxBytes: 64 * 1024 } as const;
 /** Most servers a computer reports, most Vault keys one server takes, and most tools reported or hidden per server. */
@@ -2922,6 +2928,7 @@ export interface RunnerExecutorInfo {
    * says. Protocol 39, `opencode`: the models `opencode models` lists (`provider/model`), `free` on OpenCode's free tier.
    * Protocol 43, `grok`: the models `grok models` lists. Protocol 44, `antigravity`: the models `agy models` lists.
    * Protocol 89, `devin`: the model families `devin models list` lists to the accounts signed in here.
+   * `CLI_MODEL_LISTS_PROTOCOL`, `claude` and `codex`: what the CLI itself lists.
    */
   models?: CursorModelInfo[];
   /** `LOCAL_MCP_PROTOCOL`, `claude`: the owner's user-scope MCP servers (`~/.claude.json`), names only. */
@@ -2947,6 +2954,10 @@ export interface CursorModelInfo {
   contextWindow?: number;
   /** Devin, on the runner only (never sent): its variants' ids, the CLI's default first (`devinVariant`). */
   variants?: string[];
+  /** Claude Code (`CLI_MODEL_LISTS_PROTOCOL`): the model an alias runs now (`opus` → `claude-opus-5-5`). */
+  resolved?: string;
+  /** Claude Code: one of its older models, listed apart from its main ones. */
+  overflow?: boolean;
 }
 
 /** Most models kept from `agent models` (and a Devin account's families, ADR 0253), and their longest id and label. */
@@ -4949,6 +4960,8 @@ export function parseCursorModels(v: unknown): CursorModelInfo[] {
       ...(m.inPlan === true ? { inPlan: true } : {}),
       ...(m.free === true ? { free: true } : {}),
       ...devinModelFields(m),
+      ...(isString(m.resolved) && /^[\w.:/-]{1,80}$/.test(m.resolved) ? { resolved: m.resolved } : {}),
+      ...(m.overflow === true ? { overflow: true } : {}),
     });
     if (out.length >= CURSOR_MODEL_LIMITS.models) break;
   }
@@ -4977,7 +4990,7 @@ export function parseExecutors(v: Record<string, unknown>): NonNullable<RunnerIn
       ...(authMethod ? { authMethod } : {}),
       ...(plan ? { plan } : {}),
     };
-    const models = name === "claude" || name === "codex" ? [] : parseCursorModels(e.models);
+    const models = parseCursorModels(e.models);
     if (models.length) out[name] = { ...out[name], models } as RunnerExecutorInfo;
     const mcpServers = name === "claude" ? parseLocalMcpServers(e.mcpServers) : [];
     if (mcpServers.length) out[name] = { ...out[name], mcpServers } as RunnerExecutorInfo;

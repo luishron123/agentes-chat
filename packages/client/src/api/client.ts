@@ -1125,6 +1125,7 @@ export interface ApiClient {
     ): Promise<AgentChannel[]>;
     /** "Quem pensa": the API, Claude Code or Codex on its computer (its owner or an admin). */
     brain(orgId: string, agentId: string, scope?: BrainScope): Promise<AgentBrain>;
+    refreshModels?(orgId: string, agentId: string): Promise<AgentBrain>;
     setBrain(orgId: string, agentId: string, input: AgentBrainInput): Promise<AgentBrain>;
     /** "Quem pensa" for an agent still being created: the workspace's computers and what each offers (admins). */
     brainMachines(orgId: string): Promise<BrainMachine[]>;

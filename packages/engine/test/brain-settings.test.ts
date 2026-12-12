@@ -36,6 +36,7 @@ import {
   ValidationError,
 } from "../src";
 import {
+  accountModelList,
   brainModelId,
   brainModelLabel,
   brainModelOptions,
@@ -1460,4 +1461,13 @@ describe("one API choice", () => {
     ).rejects.toBeInstanceOf(ForbiddenError);
     expect(before.apiModel).toBe((await row()).model);
   });
+});
+
+test("the picker scopes the machine's list to the selected sign-in", () => {
+  const models = [{ id: "shared" }, { id: "restricted" }];
+  const cli = { models, modelIndices: { guest: [0], full: [0, 1] } };
+  expect(accountModelList(cli, "guest").models).toEqual(models.slice(0, 1));
+  expect(accountModelList(cli, "removed").models).toEqual([]);
+  expect(accountModelList(cli, "full").models).toEqual(models);
+  expect(accountModelList({ models }, "legacy").models).toEqual(models);
 });

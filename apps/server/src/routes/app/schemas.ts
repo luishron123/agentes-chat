@@ -1173,6 +1173,14 @@ export const Model = z
       .boolean()
       .optional()
       .openapi({ description: "No prices known: its calls cost 0, so a budget can't count money for it." }),
+    estimated: z.boolean().optional().openapi({
+      description:
+        "Listed by the workspace's own key before the catalog has its prices: priced at its family's dearest known rates (else its provider's), so budgets err high. Runs only on that key; Automático never picks it.",
+    }),
+    listedBy: z.array(z.string()).optional().openapi({
+      description:
+        "With `estimated`, on the list of every workspace: the ids of the keys that list it, so a workspace's picker offers it only where it has one.",
+    }),
   })
   .openapi("Model");
 
@@ -1415,6 +1423,13 @@ export const AgentBrain = z
   .object({
     apiModel: z.string().optional(),
     choiceRevision: z.string().optional(),
+    modelList: z
+      .object({
+        source: z.enum(["catalog", "key", "cli"]),
+        at: z.string().optional(),
+        stale: z.boolean().optional(),
+      })
+      .optional(),
     agentId: z.uuid(),
     scope: z.enum(["mine", "workspace"]).optional().openapi({
       description:

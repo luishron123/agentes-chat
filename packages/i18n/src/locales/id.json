@@ -2,7 +2,14 @@
   "reviewTools": {
     "missingModel": "{{model}} (tidak terdaftar)",
     "changeEffort": "Gunakan {{model}} dengan upaya {{effort}}?",
-    "useChoice": "Gunakan pilihan ini"
+    "useChoice": "Gunakan pilihan ini",
+    "estimated": "{{model}} (perkiraan biaya)",
+    "refresh": "Perbarui model",
+    "catalog": "Katalog bawaan",
+    "cli": "Daftar komputer",
+    "key": "Daftar kunci API",
+    "lastGood": "Pembaruan gagal. Daftar tersimpan ditampilkan.",
+    "access": "Akses bergantung pada akun."
   },
   "app": {
     "name": "agentes",
@@ -7881,6 +7888,7 @@
       "opus": "Tugas panjang dan sulit",
       "haiku": "Cepat dan murah",
       "other": "US$ {{input}} / US$ {{output}} per sejuta token",
+      "estimated": "Harga perkiraan: hingga US$ {{input}} / US$ {{output}} per sejuta token",
       "free": "Gratis, dengan batas harian"
     },
     "price": "US$ {{input}} / {{output}} per sejuta token",

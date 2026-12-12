@@ -7,17 +7,24 @@ import {
   customModelsOf,
   type EndpointStyle,
   ensureOpenRouterModels,
+  estimatedModelInfo,
+  estimatedModelOf,
+  estimatedModelsOf,
   isAutoModel,
   isCustomModel,
   isKnownProvider,
   isOpenRouterModel,
+  LISTED_PROVIDERS,
+  type ListedProvider,
   listedModels,
+  listProviderModels,
   type ModelInfo,
   modelInfo,
   modelProvider,
   PROVIDERS,
   type ProviderId,
   parseCustomModel,
+  setEstimatedModels,
 } from "@agenteschat/providers";
 import { recordAudit } from "./audit";
 import { caches } from "./cache";
@@ -39,6 +46,7 @@ import {
   UNREADABLE_KEY,
   ValidationError,
 } from "./errors";
+import { getOrMake } from "./format";
 import type { KeyCheck, ModelGateway } from "./gateway";
 import { requirePermission } from "./organizations";
 import { firstIn, productEvent } from "./product-events";
@@ -143,17 +151,150 @@ export async function modelInfoFor(db: Executor, model: string, orgId?: string):
     return customModelOf(orgId, model);
   }
   if (isOpenRouterModel(model) && (await openRouterInUse(db))) await ensureOpenRouterModels(model);
-  return modelInfo(model);
+  const info = modelInfo(model);
+  if (info && !info.estimated) return info;
+  if (!orgId) return undefined;
+  await loadListedModels(db, orgId);
+  return estimatedModelOf(orgId, model);
 }
 
 /**
  * Every model for the pickers: the catalog's, then OpenRouter's (its list read first only while it is in use), then
- * the endpoint models of `orgIds` (ADR 0146).
+ * the endpoint models of `orgIds` (ADR 0146), then the models their keys list that the catalog lacks (estimated).
  */
 export async function pickerModels(db: Executor, orgIds: readonly string[] = []): Promise<[string, ModelInfo][]> {
   if (await openRouterInUse(db)) await ensureOpenRouterModels();
-  for (const orgId of orgIds) await loadEndpointModels(db, orgId);
-  return [...listedModels(), ...orgIds.flatMap((orgId) => customModelsOf(orgId))];
+  for (const orgId of orgIds) {
+    await loadEndpointModels(db, orgId);
+    await refreshListedModels(db, orgId);
+  }
+  // One id listed by several workspaces keeps every workspace's keys, so each picker still offers it.
+  const estimated = new Map<string, ModelInfo>();
+  for (const [id, info] of orgIds.flatMap((orgId) => estimatedModelsOf(orgId))) {
+    const seen = estimated.get(id);
+    estimated.set(id, seen ? { ...info, listedBy: [...(seen.listedBy ?? []), ...(info.listedBy ?? [])] } : info);
+  }
+  return [...listedModels(), ...orgIds.flatMap((orgId) => customModelsOf(orgId)), ...estimated];
+}
+
+/** How often a key's model list is asked for again, at most. */
+export const MODEL_LIST_EVERY_MS = 3600_000;
+
+/** How keys' model lists are read (`enableModelListing`): off until the server turns it on, so tests make no call. */
+let listing: { keyWrappers: () => KeyWrapper[]; fetch: typeof fetch } | null = null;
+const listingNow = new Map<string, Promise<void>>();
+
+/** Turns on reading workspaces' keys' model lists, with the wrappers that open the keys (tests pass a fake fetch). */
+export function enableModelListing(deps: typeof listing) {
+  listing = deps;
+}
+
+type ListedRow = {
+  id: string;
+  provider: ListedProvider;
+  workspaceId: string | null;
+  options: CredentialRow["options"];
+};
+
+/** An organization's keys whose providers list models (`LISTED_PROVIDERS`), cached like other credential rows. */
+const listedRows = (db: Executor, orgId: string) =>
+  caches.credentials.getOrLoad(`${orgId}:listed`, () =>
+    db
+      .select({
+        id: providerCredentials.id,
+        provider: providerCredentials.provider,
+        workspaceId: providerCredentials.workspaceId,
+        options: providerCredentials.options,
+      })
+      .from(providerCredentials)
+      .where(
+        and(
+          eq(providerCredentials.orgId, orgId),
+          inArray(providerCredentials.provider, [...LISTED_PROVIDERS]),
+          isNull(providerCredentials.revokedAt),
+        ),
+      ),
+  ) as Promise<ListedRow[]>;
+
+/**
+ * Puts in memory the models an organization's keys last listed that the catalog lacks (`setEstimatedModels`), priced by
+ * estimate (`estimatedModelInfo`).
+ */
+export async function loadListedModels(db: Executor, orgId: string) {
+  const models: Record<string, ModelInfo> = {};
+  for (const r of await listedRows(db, orgId))
+    for (const m of r.options.listed?.models ?? []) {
+      const info = models[m.id] ?? estimatedModelInfo(r.provider, m);
+      if (info) models[m.id] = { ...info, listedBy: [...(info.listedBy ?? []), r.id] };
+    }
+  setEstimatedModels(orgId, models);
+}
+
+/**
+ * Asks each of the organization's keys for its models when its list is over an hour old (`force`: now), then loads them
+ * (`loadListedModels`). Waited for only while a key has never been listed (a key just saved); otherwise the last list
+ * answers while the new one is read. A failed ask keeps the last list and waits the hour like a good one.
+ */
+export async function refreshListedModels(db: Executor, orgId: string, force = false, keyId?: string) {
+  const deps = listing;
+  if (deps) {
+    const due = (await listedRows(db, orgId)).filter((r) => {
+      if (keyId && keyId !== r.id) return false;
+      const at = r.options.listed?.at;
+      if (!at || !Number.isFinite(Date.parse(at))) return true;
+      const age = Date.now() - Date.parse(at);
+      return age < 0 || age >= (keyId ? 30_000 : force ? 0 : MODEL_LIST_EVERY_MS);
+    });
+    const asked = Promise.all(
+      due.map((r) =>
+        getOrMake(listingNow, r.id, () => listKey(db, deps, orgId, r).finally(() => listingNow.delete(r.id))),
+      ),
+    );
+    if (force || due.some((r) => !r.options.listed)) await asked;
+    else void asked.catch(() => {});
+  }
+  await loadListedModels(db, orgId);
+}
+
+async function listKey(db: Executor, deps: NonNullable<typeof listing>, orgId: string, r: ListedRow) {
+  const previous = r.options.listed;
+  let models = previous?.models ?? [];
+  let stale = true;
+  try {
+    const key = await decryptCredential(db, deps.keyWrappers(), orgId, r.id);
+    if (key) {
+      const fresh = await listProviderModels(
+        r.provider,
+        {
+          apiKey: key.apiKey,
+          ...(key.workspaceId ? { workspaceId: key.workspaceId } : {}),
+          ...(key.options?.organization ? { organization: key.options.organization } : {}),
+          ...(key.options?.project ? { project: key.options.project } : {}),
+        },
+        deps.fetch,
+      );
+      if (fresh.length) {
+        models = fresh;
+        stale = false;
+      }
+    }
+  } catch {
+    // Kept: the last list (a model an agent runs stays callable through a provider's bad hour).
+  }
+  const lastGood = previous?.stale ? previous.lastGood : previous?.at;
+  const listed = { at: new Date().toISOString(), models, ...(stale ? { stale, lastGood } : {}) };
+  await db
+    .update(providerCredentials)
+    .set({ options: sql`${providerCredentials.options} || ${JSON.stringify({ listed })}::jsonb` })
+    .where(
+      and(
+        eq(providerCredentials.id, r.id),
+        eq(providerCredentials.orgId, orgId),
+        isNull(providerCredentials.revokedAt),
+      ),
+    )
+    .catch(() => {});
+  caches.credentials.delete(`${orgId}:listed`);
 }
 
 /**
@@ -426,6 +567,7 @@ function cleanOptions(input: { organization?: string | null; project?: string | 
 export function invalidateDefaults(orgId: string) {
   caches.credentials.deletePrefix(`${orgId}:default:`);
   caches.credentials.delete(`${orgId}:endpoints`);
+  caches.credentials.delete(`${orgId}:listed`);
 }
 
 /** Makes a key its provider's default (and the legacy single default), in the caller's transaction. */
@@ -543,6 +685,8 @@ export async function listCredentials(
       .from(schema.agents)
       .where(and(eq(schema.agents.orgId, orgId), isNull(schema.agents.archivedAt))),
     orgModelProvider(db, orgId),
+    // So `modelProvider` knows the models only these keys list.
+    loadListedModels(db, orgId),
   ]);
   // An agent with no key of its own thinks with its provider's key all the same: removing that one changes it too.
   const keyOf = (a: (typeof agents)[number]) => {
@@ -628,7 +772,7 @@ export async function usableCredentialRow(db: Executor, orgId: string, credentia
  * (ADR 0073 §9). Org-scoped: a credential id from another org is not found.
  */
 export async function decryptCredential(
-  db: Database,
+  db: Executor,
   keyWrappers: KeyWrapper[],
   orgId: string,
   credentialId: string,

@@ -2940,6 +2940,8 @@ export interface RunnerExecutorInfo {
    * `CLI_MODEL_LISTS_PROTOCOL`, `claude` and `codex`: what the CLI itself lists.
    */
   models?: CursorModelInfo[];
+  /** For account-bound CLIs, indices into the sanitized model list. Never credentials or paths. */
+  modelIndices?: Record<string, number[]>;
   /** `LOCAL_MCP_PROTOCOL`, `claude`: the owner's user-scope MCP servers (`~/.claude.json`), names only. */
   mcpServers?: LocalMcpServerInfo[];
 }
@@ -5000,7 +5002,24 @@ export function parseExecutors(v: Record<string, unknown>): NonNullable<RunnerIn
       ...(plan ? { plan } : {}),
     };
     const models = parseCursorModels(e.models);
-    if (models.length) out[name] = { ...out[name], models } as RunnerExecutorInfo;
+    if (models.length) {
+      const row = { ...out[name], models } as RunnerExecutorInfo;
+      if ((name === "antigravity" || name === "grok") && isObject(e.modelIndices)) {
+        // Filtering invalid ids can shift indices. An invalid frame must not attach a neighbour's model to a key.
+        const aligned = Array.isArray(e.models) && e.models.every((m, i) => isObject(m) && m.id === models[i]?.id);
+        row.modelIndices = {};
+        if (aligned) {
+          for (const [id, indices] of Object.entries(e.modelIndices).slice(0, 64)) {
+            if (!isAccountId(id) || !Array.isArray(indices)) continue;
+            const valid = indices
+              .slice(0, models.length)
+              .filter((i): i is number => typeof i === "number" && Number.isInteger(i) && i >= 0 && i < models.length);
+            row.modelIndices[id] = [...new Set(valid)];
+          }
+        }
+      }
+      out[name] = row;
+    }
     const mcpServers = name === "claude" ? parseLocalMcpServers(e.mcpServers) : [];
     if (mcpServers.length) out[name] = { ...out[name], mcpServers } as RunnerExecutorInfo;
   }

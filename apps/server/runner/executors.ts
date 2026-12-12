@@ -912,7 +912,7 @@ async function claudeModels(run: Run, key: string): Promise<CursorModelInfo[]> {
   const models = r && !r.error ? parseClaudeModels(r.stdout) : [];
   // A failed ask is asked again at the next look.
   if (cache && models.length) claudeListed = { key, at: Date.now(), models };
-  return models.length || !cache ? models : (claudeListed?.models ?? []);
+  return models.length || !cache || claudeListed?.key !== key ? models : claudeListed.models;
 }
 
 /**
@@ -1105,7 +1105,10 @@ export function cachedExecutors(
     return value;
   }) as ExecutorsCache;
   get.ready = () => (known ? Promise.resolve(get()) : look());
-  get.fresh = look;
+  get.fresh = () => {
+    if (claudeListed) claudeListed.at = 0;
+    return look();
+  };
   Object.defineProperty(get, "known", { get: () => known });
   return get;
 }

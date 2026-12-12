@@ -228,14 +228,20 @@ export function aiChoiceModels(
     const k = row.apiKey;
     const chosen = same ? (ctx.current?.model ?? AUTO) : AUTO;
     const list = ctx.models.filter((m) =>
-      k?.endpoint ? m.endpoint?.credentialId === k.id : m.provider === k?.provider && m.pick !== false,
+      k?.endpoint
+        ? m.endpoint?.credentialId === k.id
+        : m.provider === k?.provider && m.pick !== false && (!m.listedBy || (!!k && m.listedBy.includes(k.id))),
     );
     return [
       { value: AUTO, label: t("brain.auto.label"), sub: t("brain.auto.hint"), checked: isAuto(chosen) },
       ...(!isAuto(chosen) && !list.some((m) => m.id === chosen)
         ? [{ value: chosen, label: t("reviewTools.missingModel", { model: chosen }), checked: true, unlisted: true }]
         : []),
-      ...list.map((m) => ({ value: m.id, label: m.label, checked: m.id === chosen })),
+      ...list.map((m) => ({
+        value: m.id,
+        label: m.estimated ? t("reviewTools.estimated", { model: m.label }) : m.label,
+        checked: m.id === chosen,
+      })),
     ];
   }
   return modelRows(

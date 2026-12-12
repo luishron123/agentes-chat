@@ -2,7 +2,14 @@
   "reviewTools": {
     "missingModel": "{{model}} (목록에 없음)",
     "changeEffort": "{{model}} 모델을 {{effort}} 수준으로 사용할까요?",
-    "useChoice": "이 설정 사용"
+    "useChoice": "이 설정 사용",
+    "estimated": "{{model}} (예상 비용)",
+    "refresh": "모델 새로 고침",
+    "catalog": "기본 카탈로그",
+    "cli": "컴퓨터 목록",
+    "key": "API 키의 목록",
+    "lastGood": "새로 고침에 실패하여 저장된 목록을 표시합니다.",
+    "access": "계정에 따라 사용할 수 있는 모델이 다릅니다."
   },
   "app": {
     "name": "agentes",
@@ -7847,6 +7854,7 @@
       "opus": "길고 어려운 작업",
       "haiku": "빠르고 저렴함",
       "other": "100만 토큰당 US$ {{input}} / US$ {{output}}",
+      "estimated": "예상 가격: 100만 토큰당 최대 US$ {{input}} / US$ {{output}}",
       "free": "무료, 하루 한도 있음"
     },
     "price": "100만 토큰당 US$ {{input}} / {{output}}",

@@ -750,7 +750,12 @@ export class RunnerDaemon implements RequestObserver {
       for (const kind of ["grok", "antigravity", "cursor"] as const) {
         const models = this.accounts?.listedModels(kind);
         const entry = found[kind];
-        if (entry && models) found[kind] = { ...entry, models };
+        if (entry && models)
+          found[kind] = {
+            ...entry,
+            models,
+            ...(kind !== "cursor" ? { modelIndices: this.accounts.modelIndices(kind, models) } : {}),
+          };
       }
       // Each family's variants stay here: the turns pick one (`devinTurnModel`).
       const devin = this.accounts?.listedModels("devin")?.map(({ variants: _v, ...m }) => m);
@@ -1988,7 +1993,7 @@ export class RunnerDaemon implements RequestObserver {
       ...(this.holds && agentUser ? { keep: this.keepOps(this.holds, agentUser) } : {}),
       xcodeFix: (req) => this.xcodeFixer().handle(req),
       clisCheck: async () => {
-        await this.clisLook();
+        await Promise.all([this.clisLook(), this.accounts.refresh().catch(() => undefined)]);
         return { executors: this.executors() };
       },
       cliInstall: (req) => this.cliInstaller().handle(req),

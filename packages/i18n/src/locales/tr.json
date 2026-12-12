@@ -2,7 +2,14 @@
   "reviewTools": {
     "missingModel": "{{model}} (listede yok)",
     "changeEffort": "{{model}}, {{effort}} çaba düzeyiyle kullanılsın mı?",
-    "useChoice": "Bu seçimi kullan"
+    "useChoice": "Bu seçimi kullan",
+    "estimated": "{{model}} (tahmini maliyet)",
+    "refresh": "Modelleri yenile",
+    "catalog": "Uygulama kataloğu",
+    "cli": "Bilgisayarın listesi",
+    "key": "API anahtarının listesi",
+    "lastGood": "Yenileme başarısız. Kayıtlı liste gösteriliyor.",
+    "access": "Erişim hesabınıza bağlıdır."
   },
   "app": {
     "name": "agentes",
@@ -8118,6 +8125,7 @@
       "opus": "Uzun, zor görevler",
       "haiku": "Hızlı ve ucuz",
       "other": "Milyon token başına US$ {{input}} / US$ {{output}}",
+      "estimated": "Tahmini fiyat: milyon token başına en fazla US$ {{input}} / US$ {{output}}",
       "free": "Ücretsiz, günlük sınırla"
     },
     "price": "Milyon token başına US$ {{input}} / {{output}}",

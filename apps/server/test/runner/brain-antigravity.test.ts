@@ -743,6 +743,10 @@ test.skipIf(!posix)(
     const again = new AccountManager({ root });
     managers.push(again);
     expect(again.listedModels("antigravity")).toEqual([...paid, flash]);
+    const by = again.modelIndices("antigravity", [...paid, flash]);
+    expect(by[other]).toEqual([0, 1, 2]);
+    expect(by[id]).toContain(3);
+    expect(by[id]).not.toContain(0);
     // A removed account's models go with its folder.
     rmSync(path.join(root, "antigravity", other), { recursive: true, force: true });
     expect(again.listedModels("antigravity")).toEqual([

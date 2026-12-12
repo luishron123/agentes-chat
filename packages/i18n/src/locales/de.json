@@ -2,7 +2,14 @@
   "reviewTools": {
     "missingModel": "{{model}} (nicht gelistet)",
     "changeEffort": "{{model}} mit Aufwand {{effort}} verwenden?",
-    "useChoice": "Auswahl übernehmen"
+    "useChoice": "Auswahl übernehmen",
+    "estimated": "{{model}} (geschätzte Kosten)",
+    "refresh": "Modelle aktualisieren",
+    "catalog": "Integrierter Katalog",
+    "cli": "Liste des Computers",
+    "key": "Liste des API-Schlüssels",
+    "lastGood": "Abruf fehlgeschlagen. Gespeicherte Modelle werden angezeigt.",
+    "access": "Der Zugang hängt vom Konto ab."
   },
   "app": {
     "name": "agentes",
@@ -8170,6 +8177,7 @@
       "opus": "Lange, schwierige Aufgaben",
       "haiku": "Schnell und günstig",
       "other": "US$ {{input}} / US$ {{output}} pro Million Tokens",
+      "estimated": "Preis geschätzt: bis zu US$ {{input}} / US$ {{output}} pro Million Tokens",
       "free": "Kostenlos, mit Tageslimit"
     },
     "price": "US$ {{input}} / {{output}} pro Million Tokens",

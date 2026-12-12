@@ -73,6 +73,7 @@ import {
   emailArtFor,
   enableAccountContacts,
   enableCaches,
+  enableModelListing,
   enableOperatorEvents,
   enableProductEvents,
   enableSvgRasterizer,
@@ -471,6 +472,8 @@ async function boot(
   shareCacheInvalidations(adapters.pubsub);
   // OpenRouter's public model list (ADR 0087): read only while a workspace has an OpenRouter key.
   enableOpenRouterModels(fetch);
+  // Each workspace key's own model list (openai, anthropic, gemini, deepseek, moonshot), read at most hourly per key.
+  enableModelListing({ keyWrappers: () => [adapters.keyWrapper, ...adapters.legacyKeyWrappers], fetch });
   applyBootSwitches(config, log);
   enableAccountContacts(config.PUBLIC_URL, adapters.email);
   // Product analytics: queued only with a collector to send it to.

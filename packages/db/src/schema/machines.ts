@@ -112,9 +112,9 @@ export interface MachineExecutors {
   /** OpenCode's CLI (protocol 39, ADR 0132) and the models it lists; `free`: OpenCode's free tier. */
   opencode?: { version: string; models?: { id: string; label?: string; free?: boolean }[] };
   /** Grok Build, xAI's CLI (protocol 43, ADR 0142), and the models it lists. */
-  grok?: { version: string; models?: { id: string; label?: string }[] };
+  grok?: { version: string; models?: { id: string; label?: string }[]; modelIndices?: Record<string, number[]> };
   /** Google's Antigravity CLI (protocol 44, ADR 0143), and the models it lists. */
-  antigravity?: { version: string; models?: { id: string; label?: string }[] };
+  antigravity?: { version: string; models?: { id: string; label?: string }[]; modelIndices?: Record<string, number[]> };
   /**
    * Cognition's Devin CLI (protocol 89, ADR 0253), and the model families its accounts list: each one's levels, whether
    * it has a faster variant, its window, and whether the plan serves it at no cost.

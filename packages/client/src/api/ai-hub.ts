@@ -143,6 +143,9 @@ export interface AiChoiceState {
    */
   save: (choice: AiChoice, options?: { preview?: boolean }) => Promise<AgentSetupResult[] | null>;
   saving: boolean;
+  modelList?: import("./types").AgentBrain["modelList"];
+  refreshModels?: () => Promise<void>;
+  refreshing?: boolean;
   loading: boolean;
   /** The caller may change it (an agent's owner or who manages it; a mission before Start). */
   canEdit: boolean;
@@ -208,6 +211,20 @@ export function useAiChoice(orgId: string, target: AiChoiceTarget): AiChoiceStat
     return machines.data?.find((m) => m.machineId === machineId)?.options ?? view?.options ?? [];
   };
   const catalog = models.data?.models ?? [];
+
+  const refresh = useMutation({
+    mutationFn: async () => {
+      if (target.kind !== "agent" || !view?.canEdit) return;
+      if (view.brain === "model") {
+        if (view.keyId && view.choiceRevision) await api.agents.refreshModels?.(orgId, target.agentId);
+        await models.refetch({ throwOnError: true });
+      } else if (view.computer) {
+        await api.machines.checkClis(orgId, view.computer.machineId);
+        await qc.invalidateQueries({ queryKey: keys.brainMachines(orgId) });
+      }
+      await brain.refetch({ throwOnError: true });
+    },
+  });
 
   const mutation = useMutation({
     mutationFn: async ({ choice, preview }: { choice: AiChoice; preview?: boolean }) => {
@@ -283,14 +300,26 @@ export function useAiChoice(orgId: string, target: AiChoiceTarget): AiChoiceStat
     rows,
     current,
     selected: rows.find((r) => r.selected) ?? null,
-    models: (row, t) => aiChoiceModels(t, row, { current, options: optionsFor(row), models: catalog }),
+    models: (row, t) =>
+      aiChoiceModels(t, row, {
+        current,
+        options: optionsFor(row),
+        models: target.kind === "autoTier" ? catalog.filter((m) => !m.estimated) : catalog,
+      }),
     efforts: (row, model) => aiChoiceEfforts(row, model, optionsFor(row)),
     choose: (row) => aiChoiceOf(row, current),
     save: (choice, options) => mutation.mutateAsync({ choice, ...(options?.preview ? { preview: true } : {}) }),
     saving: mutation.isPending,
+    ...(target.kind === "agent" && view?.modelList && view.canEdit
+      ? {
+          modelList: view.modelList,
+          refreshing: refresh.isPending,
+          refreshModels: () => refresh.mutateAsync(),
+        }
+      : {}),
     loading:
       loading ||
-      (brainTarget && brain.isLoading) ||
+      (brainTarget && (brain.isLoading || (view?.brain === "model" && models.isLoading))) ||
       (target.kind === "mission" && mission.isLoading) ||
       (target.kind === "newAgent" && newSetup.isLoading),
     canEdit:

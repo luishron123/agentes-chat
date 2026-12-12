@@ -194,6 +194,15 @@ describe("what a row chooses and saves", () => {
     const models: Model[] = [
       { id: "claude-a", label: "Claude A", provider: "anthropic", inputUsdPerMTok: 1, outputUsdPerMTok: 1 },
       { id: "gpt-b", label: "GPT B", provider: "openai", inputUsdPerMTok: 1, outputUsdPerMTok: 1 },
+      {
+        id: "claude-private",
+        label: "Other key",
+        provider: "anthropic",
+        inputUsdPerMTok: 1,
+        outputUsdPerMTok: 1,
+        estimated: true,
+        listedBy: ["k2"],
+      },
     ];
     const rows = aiChoiceModels(t, k, { current: { brain: "model", model: "claude-a" }, options: [], models });
     expect(rows.map((r) => [r.value, r.checked])).toEqual([

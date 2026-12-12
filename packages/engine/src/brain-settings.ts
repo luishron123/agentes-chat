@@ -92,7 +92,7 @@ import { recordAudit } from "./audit";
 import { BRAIN_NAMES, type BrainKind, brainRunsOn, type ComputerBrainKind, isComputerBrain } from "./brains/types";
 import { caches } from "./cache";
 import { fetchesCli } from "./cli-fetch";
-import { defaultCredentials, providerKeyOf } from "./credentials";
+import { defaultCredentials, modelInfoFor, providerKeyOf } from "./credentials";
 import { sha256 } from "./crypto";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors";
 import {
@@ -759,6 +759,8 @@ export interface RightHandWorkspaceAi {
 }
 
 export interface AgentBrainView {
+  /** Discovery describes where the list came from, never a guarantee of the plan's entitlement. */
+  modelList?: { source: "catalog" | "key" | "cli"; at?: string; stale?: boolean };
   /** The agent's API model. The plan's model remains independent, even in automatic mode. */
   apiModel?: string;
   /** Optimistic concurrency token for a combined API account, model and effort change. */
@@ -980,6 +982,23 @@ async function agentMachine(db: Database, orgId: string, machineId: string | nul
   return machine && !machine.deletedAt ? machine : null;
 }
 
+/** A machine may serve two different subscriptions. Do not offer the other one's model by accident. */
+export function accountModelList<
+  T extends { models?: { id: string; label?: string }[]; modelIndices?: Record<string, number[]> },
+>(entry: T, id: string) {
+  if (!entry.modelIndices) return entry;
+  const indices = new Set(entry.modelIndices[id] ?? []);
+  return { ...entry, models: entry.models?.filter((_, i) => indices.has(i)) ?? [] };
+}
+
+function accountMachine(machine: MachineRow | null, agent: Agent) {
+  const kind = agent.brain;
+  if (!agent.brainAccountId || (kind !== "grok" && kind !== "antigravity")) return machine;
+  const cli = machine?.executors?.[kind];
+  if (!machine || !cli?.modelIndices) return machine;
+  return { ...machine, executors: { ...machine.executors, [kind]: accountModelList(cli, agent.brainAccountId) } };
+}
+
 function view(
   agent: Agent,
   machine: MachineRow | null,
@@ -1001,7 +1020,7 @@ function view(
     computer: machine
       ? { machineId: machine.id, name: machine.name, online: shownOnline(machine), os: machine.os }
       : null,
-    options: brainOptions(machine, { chat: isRightHand(agent), current: agent.brainModel }),
+    options: brainOptions(accountMachine(machine, agent), { chat: isRightHand(agent), current: agent.brainModel }),
     machines,
     canEdit: true,
     account: agent.brainAccountId,
@@ -1110,13 +1129,16 @@ async function workspaceKey(db: Database, agent: Agent) {
 async function keyInUse(db: Database, agent: Agent) {
   const pinned = parseCustomModel(agent.model)?.credentialId ?? agent.credentialId;
   const [provider, defaults, rows] = await Promise.all([
-    isAutoModel(agent.model) ? orgModelProvider(db, agent.orgId) : modelProvider(agent.model),
+    isAutoModel(agent.model)
+      ? orgModelProvider(db, agent.orgId)
+      : (modelProvider(agent.model) ?? modelInfoFor(db, agent.model, agent.orgId).then((m) => m?.provider)),
     defaultCredentials(db, agent.orgId),
     db
       .select({
         id: schema.providerCredentials.id,
         provider: schema.providerCredentials.provider,
         label: schema.providerCredentials.label,
+        listed: sql<schema.StoredModelList | null>`${schema.providerCredentials.options}->'listed'`,
         revokedAt: schema.providerCredentials.revokedAt,
       })
       .from(schema.providerCredentials)
@@ -1441,8 +1463,17 @@ export async function getAgentBrain(
       .where(and(eq(providerCredentials.orgId, orgId), isNull(providerCredentials.revokedAt))),
     brainOf(agent.brain) === "model" ? keyInUse(deps.db, agent) : null,
   ]);
+  const kind = brainOf(agent.brain);
+  const reported = accountMachine(machine, agent)?.executors;
+  const cli = kind === "model" ? undefined : reported?.[kind === "claude_code" ? "claude" : kind];
+  const list = inUse?.listed;
   return {
     ...view(agent, machine, machines, accounts, userId, roleIds, admin),
+    modelList: list
+      ? { source: "key", at: list.stale ? list.lastGood : list.at, stale: !!list.stale }
+      : cli?.models?.length
+        ? { source: "cli", at: reported?.detectedAt }
+        : { source: "catalog" },
     keys,
     keyId: inUse?.id ?? null,
     ...(brainOf(agent.brain) === "model" ? { apiModel: agent.model } : {}),

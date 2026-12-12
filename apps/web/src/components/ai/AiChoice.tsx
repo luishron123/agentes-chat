@@ -534,6 +534,33 @@ export function AiChoiceFields({
           )}
         </div>
       )}
+      {showModel && !onChange && state.modelList && state.refreshModels && (
+        <div className="aa-list-source">
+          <span title={t("reviewTools.access")}>
+            {state.modelList.stale ? t("reviewTools.lastGood") : t(`reviewTools.${state.modelList.source}`)}
+            {state.modelList.at && Number.isFinite(Date.parse(state.modelList.at)) && (
+              <time dateTime={state.modelList.at}>
+                {new Date(state.modelList.at).toLocaleString(undefined, {
+                  day: "2-digit",
+                  month: "short",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </time>
+            )}
+          </span>
+          <Button
+            size="sm"
+            disabled={locked}
+            loading={state.refreshing}
+            onClick={() => {
+              void state.refreshModels?.().catch((e: unknown) => toast.show(errorText(t, e), "error"));
+            }}
+          >
+            {t("reviewTools.refresh")}
+          </Button>
+        </div>
+      )}
       {proposal && (
         <div role="status" className="aa-proposal">
           <span>{proposal.text}</span>

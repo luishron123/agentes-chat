@@ -182,7 +182,7 @@ export async function validateAgentFields(db: Database, orgId: string, input: Pa
     const onEndpoint = await endpointModelError(db, orgId, input.model, input.credentialId);
     if (onEndpoint) throw onEndpoint;
     throw new ValidationError(
-      `model must be ${AUTO_MODEL}, one of: ${Object.keys(MODEL_CATALOG).join(", ")}, or one OpenRouter lists`,
+      `model must be ${AUTO_MODEL}, one of: ${Object.keys(MODEL_CATALOG).join(", ")}, one OpenRouter lists, or one the workspace's own key lists`,
     );
   }
   if (input.monthlyBudgetNanoUsd != null && input.monthlyBudgetNanoUsd < 0) {

@@ -1637,6 +1637,7 @@ export function managementRoutes(deps: AppDeps) {
                 }),
                 endpoint: Model.shape.endpoint,
                 unpriced: Model.shape.unpriced,
+                estimated: Model.shape.estimated,
               }),
             ),
             providers: z.array(
@@ -1668,6 +1669,7 @@ export function managementRoutes(deps: AppDeps) {
             ...(m.pick !== undefined ? { pick: m.pick } : {}),
             ...(m.tier ? { tier: m.tier } : {}),
             ...pickerEndpoint(id, m),
+            ...(m.estimated ? { estimated: true } : {}),
           })),
           providers: providerIds.map((id) => ({
             id,

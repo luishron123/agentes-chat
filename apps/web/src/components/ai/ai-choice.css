@@ -207,14 +207,20 @@
   transition: opacity 0.15s;
 }
 
+.aa-list-source,
 .aa-proposal {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  font-size: 13px;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
 }
 
+.aa-list-source time {
+  margin-inline-start: var(--space-2);
+}
+
+.aa-list-source > span,
 .aa-proposal > span {
   flex: 1 1 140px;
 }

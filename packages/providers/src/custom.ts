@@ -107,6 +107,18 @@ async function endpointModelList(endpoint: Endpoint, apiKey: string, http: typeo
     endpoint.style === "anthropic"
       ? { "x-api-key": apiKey, "anthropic-version": "2023-06-01", accept: "application/json" }
       : { authorization: `Bearer ${apiKey}`, accept: "application/json" };
+  return readModelList(url, headers, http);
+}
+
+/**
+ * A model list's JSON body, ten seconds and 2 MB at most. A refusal or an unreadable answer throws a `ProviderError`
+ * whose message an admin may read.
+ */
+export async function readModelList(
+  url: string,
+  headers: Record<string, string>,
+  http: typeof fetch,
+): Promise<unknown> {
   let res: Response;
   try {
     res = await http(url, { headers, signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });

@@ -141,6 +141,14 @@ export interface ModelInfo {
   unpriced?: true;
   /** A workspace endpoint's name (ADR 0146), which the pickers group its models under. */
   endpoint?: string;
+  /**
+   * Listed by a workspace's own key but not in the catalog yet (`estimatedModelInfo`): priced at its family's dearest
+   * known rates (else its tier's, else its provider's), never a pick for Automático, routing, the judge or summaries,
+   * never run on the platform key.
+   */
+  estimated?: true;
+  /** An estimated model's keys that list it (credential ids): a picker offers it where one of them is. */
+  listedBy?: string[];
 }
 
 /** The sizes "Automático" chooses between: a fast cheap model, the everyday one, the strongest. */
@@ -810,12 +818,103 @@ export const customModelsOf = (orgId: string): [string, ModelInfo][] => [...(cus
 export const customModelOf = (orgId: string, id: string) => custom.get(orgId)?.get(id);
 
 /**
- * A model of the catalog, of a list read at run time or of an endpoint loaded in this process (also one removed
- * since, for the cost of a call still running); undefined for any other id.
+ * Models a workspace's own provider key lists that the catalog doesn't have yet, by organization, under the provider's
+ * own ids: the day a catalog row lands, the catalog wins. Never in `listedModels`, so no tier, router or cheap pick.
+ */
+const estimated = new Map<string, Map<string, ModelInfo>>();
+/** Every estimated model this process has loaded, for `modelInfo` (pricing); who may call one is `estimatedModelOf`. */
+const lastEstimated = new Map<string, ModelInfo>();
+
+/** Replaces an organization's estimated models; catalog ids are dropped, an empty record forgets them. */
+export function setEstimatedModels(orgId: string, models: Record<string, ModelInfo>) {
+  const entries = Object.entries(models).filter(([id]) => !Object.hasOwn(MODEL_CATALOG, id));
+  if (entries.length === 0) {
+    estimated.delete(orgId);
+    return;
+  }
+  for (const [id, info] of entries) lastEstimated.set(id, info);
+  estimated.set(orgId, new Map(entries));
+}
+
+export const estimatedModelsOf = (orgId: string): [string, ModelInfo][] => [...(estimated.get(orgId) ?? [])];
+
+/** One estimated model of this organization; undefined for a catalog model or another workspace's. */
+export const estimatedModelOf = (orgId: string, id: string) => estimated.get(orgId)?.get(id);
+
+/**
+ * Lines older than the catalog's rows that providers still list, as id prefixes (up to a `-` or `.`). A key's list
+ * leaves them out (`parseProviderModels`): an estimate follows its family's catalog rows (`estimatedModelInfo`), and
+ * an older line can cost more than its family's newest, as Claude Opus 4 and 4.1 do at $15 / $75 against Opus 5.5's
+ * $4 / $20.
+ */
+export const OLDER_MODEL_LINES: Partial<Record<ProviderId, readonly string[]>> = {
+  anthropic: [
+    "claude-instant",
+    "claude-1",
+    "claude-2",
+    "claude-3",
+    "claude-opus-4",
+    "claude-sonnet-4",
+    "claude-haiku-4",
+  ],
+  openai: ["gpt-3", "gpt-4", "gpt-4o", "gpt-5", "o1", "o3", "o4"],
+  gemini: ["gemini-1", "gemini-2"],
+  moonshot: ["kimi-k1", "kimi-k2"],
+};
+
+export const isOlderModelLine = (provider: ProviderId, id: string) =>
+  (OLDER_MODEL_LINES[provider] ?? []).some(
+    (line) => id === line || id.startsWith(`${line}-`) || id.startsWith(`${line}.`),
+  );
+
+/**
+ * A listed model without a catalog row, priced so budgets err high: each rate is the highest of its family's catalog
+ * rows (`estimatedPriceRows`), so never below the family's newest, else of its tier's, else of all its provider's rows;
+ * long-context prices kept from the dearest above the lowest threshold. Null when the provider has no catalog row:
+ * nothing to price it by. No reasoning, effort or thinking flags: the adapters send it plain. Its window is what the
+ * list said, else `DEFAULT_CONTEXT_WINDOW`.
+ */
+export function estimatedModelInfo(
+  provider: ProviderId,
+  model: { id: string; label?: string; contextWindow?: number; maxOutputTokens?: number },
+): ModelInfo | null {
+  const rows = estimatedPriceRows(model.id, provider).rows.flatMap((id) => MODEL_CATALOG[id] ?? []);
+  if (rows.length === 0) return null;
+  const top = (all: TokenPrices[]): TokenPrices => ({
+    input: Math.max(...all.map((p) => p.input)),
+    output: Math.max(...all.map((p) => p.output)),
+    cacheRead: Math.max(...all.map((p) => p.cacheRead)),
+    cacheWrite: Math.max(...all.map((p) => p.cacheWrite)),
+  });
+  const base = rows.map((m) => m.prices);
+  const long = rows.flatMap((m) => (m.longContext ? [m.longContext] : []));
+  return {
+    provider,
+    label: model.label ?? model.id,
+    prices: top(base),
+    ...(long.length > 0
+      ? {
+          longContext: {
+            aboveInputTokens: Math.min(...long.map((l) => l.aboveInputTokens)),
+            prices: top([...base, ...long.map((l) => l.prices)]),
+          },
+        }
+      : {}),
+    contextWindow: model.contextWindow ?? DEFAULT_CONTEXT_WINDOW,
+    ...(model.maxOutputTokens ? { maxOutputTokens: model.maxOutputTokens } : {}),
+    serverSideFallback: false,
+    structuredOutput: false,
+    estimated: true,
+  };
+}
+
+/**
+ * A model of the catalog, of a list read at run time, of an endpoint or a key's list loaded in this process (also one
+ * removed since, for the cost of a call still running); undefined for any other id.
  */
 export function modelInfo(model: string): ModelInfo | undefined {
   if (Object.hasOwn(MODEL_CATALOG, model)) return MODEL_CATALOG[model];
-  return isCustomModel(model) ? lastKnown.get(model) : listed.get(model);
+  return isCustomModel(model) ? lastKnown.get(model) : (listed.get(model) ?? lastEstimated.get(model));
 }
 
 /** Every model: the catalog's, then the listed ones in their list's order. */
@@ -862,7 +961,11 @@ export function modelForTier(provider: string, tier: ModelTier): string | null {
 /** The model's context window in tokens (`DEFAULT_CONTEXT_WINDOW` when the catalog doesn't say). */
 export const contextWindowOf = (model: string) => modelInfo(model)?.contextWindow ?? DEFAULT_CONTEXT_WINDOW;
 
-export const isKnownModel = (model: string) => modelInfo(model) !== undefined;
+/** A model with real prices: the catalog's, a list's or an endpoint's, never an estimated one. */
+export const isKnownModel = (model: string) => {
+  const info = modelInfo(model);
+  return info !== undefined && !info.estimated;
+};
 
 /**
  * `name` without a closing `[…]` (`claude-opus-5-5[1m]` → `claude-opus-5-5`), as `/\[[^\]]*\]$/` would cut it: from
@@ -921,13 +1024,11 @@ const newest = (ids: string[]) =>
   ids.reduce<string | undefined>((best, id) => (!best || newer(id, best) ? id : best), undefined);
 
 /**
- * The catalog row a model the catalog lacks is priced at until its row lands: the newest row of its family (a new
- * `claude-haiku-6` at Haiku 5.5's price), else the newest row of that family's tier, else its maker's dearest by
- * output, so a budget errs high only when nothing closer is known. Null for a maker with no rows.
+ * The catalog rows a model the catalog lacks is priced by: its family's (a new `claude-haiku-6` by Haiku's), else that
+ * family's tier's, else all its maker's (`kin` false); none for a maker with no rows.
  */
-export function estimatedPriceRow(model: string, maker: string | null = makerOfModel(model)): string | null {
+function estimatedPriceRows(model: string, maker: string | null): { rows: string[]; kin: boolean } {
   const own = Object.keys(MODEL_CATALOG).filter((id) => MODEL_CATALOG[id]?.provider === maker);
-  if (own.length === 0) return null;
   const words = nameWords(model);
   const families = FAMILIES[maker ?? ""] ?? [];
   const at = families.findIndex(([w]) => words.includes(w));
@@ -939,10 +1040,24 @@ export function estimatedPriceRow(model: string, maker: string | null = makerOfM
     const w = nameWords(id);
     return w.includes(family?.[0] ?? "") && !earlier.some((e) => w.includes(e));
   };
-  const byFamily = family && newest(own.filter(ofFamily));
-  const byTier = family?.[1] && newest(own.filter((id) => MODEL_CATALOG[id]?.tier === family[1]));
-  const prices = (id: string) => MODEL_CATALOG[id]?.prices.output ?? 0;
-  return byFamily || byTier || own.reduce((top, id) => (prices(id) > prices(top) ? id : top));
+  const byFamily = family ? own.filter(ofFamily) : [];
+  if (byFamily.length > 0) return { rows: byFamily, kin: true };
+  const tier = family?.[1];
+  const byTier = tier ? own.filter((id) => MODEL_CATALOG[id]?.tier === tier) : [];
+  return byTier.length > 0 ? { rows: byTier, kin: true } : { rows: own, kin: false };
+}
+
+/**
+ * The catalog row a model the catalog lacks is priced at until its row lands: the newest of `estimatedPriceRows`, or
+ * its maker's dearest by output when nothing closer is known, so a budget errs high then. Null for a maker with no
+ * rows.
+ */
+export function estimatedPriceRow(model: string, maker: string | null = makerOfModel(model)): string | null {
+  const { rows, kin } = estimatedPriceRows(model, maker);
+  if (rows.length === 0) return null;
+  if (kin) return newest(rows) ?? null;
+  const output = (id: string) => MODEL_CATALOG[id]?.prices.output ?? 0;
+  return rows.reduce((top, id) => (output(id) > output(top) ? id : top));
 }
 
 /**

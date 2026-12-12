@@ -191,7 +191,9 @@ export async function updateOrgSettings(
     for (const [tier, model] of Object.entries(tiers ?? {})) {
       if (!MODEL_TIERS.includes(tier as ModelTier)) throw new ValidationError(`autoModels has no tier ${tier}`);
       if (model === null) continue;
-      if ((await modelInfoFor(db, model, orgId))?.provider !== provider)
+      const info = await modelInfoFor(db, model, orgId);
+      // Automático picks only models with real prices: an estimated one is chosen by hand.
+      if (info?.provider !== provider || info.estimated)
         throw new ValidationError(`autoModels.${provider}.${tier} must be one of ${provider}'s models`);
     }
   }

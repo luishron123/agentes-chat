@@ -38,7 +38,6 @@ import {
   type EndpointNet,
   editAgent,
   editorsOf,
-  endpointOrgsOf,
   getAgent,
   getAgentBrain,
   getAgentProposal,
@@ -53,6 +52,7 @@ import {
   listsAgentTo,
   listTeamTemplates,
   type Membership,
+  modelListOrgsOf,
   moveAgentToGroup,
   NEW_AGENT_DEFAULTS,
   NotFoundError,
@@ -65,6 +65,7 @@ import {
   proposeChannelMove,
   publishAgentsChanged,
   publishMachineAgentsChanged,
+  refreshListedModels,
   removeCredentialCopies,
   requirePermission,
   revokeCredential,
@@ -445,7 +446,7 @@ export function agentRoutes(deps: AppDeps) {
         {
           defaultModel: NEW_AGENT_DEFAULTS.model,
           planModels: learnedPlanModels(),
-          models: (await pickerModels(db, await endpointOrgsOf(db, c.get("user").id))).map(([id, m]) => ({
+          models: (await pickerModels(db, await modelListOrgsOf(db, c.get("user").id))).map(([id, m]) => ({
             id,
             label: m.label,
             provider: m.provider,
@@ -455,6 +456,7 @@ export function agentRoutes(deps: AppDeps) {
             ...(m.pick !== undefined ? { pick: m.pick } : {}),
             ...(m.tier ? { tier: m.tier } : {}),
             ...pickerEndpoint(id, m),
+            ...(m.estimated ? { estimated: true, listedBy: m.listedBy ?? [] } : {}),
           })),
         },
         200,
@@ -2026,6 +2028,25 @@ export function agentRoutes(deps: AppDeps) {
       const { orgId, agentId } = c.req.valid("param");
       const scope = c.req.valid("query").scope ?? "mine";
       return c.json(await getAgentBrain({ db }, c.get("user").id, orgId, agentId, scope), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/organizations/{orgId}/agents/{agentId}/brain/models",
+      tags,
+      security,
+      summary: "Refresh only the API key in use by this agent, without starting a conversation",
+      request: { params: AgentParams },
+      responses: { 200: json(AgentBrain), ...errors },
+    }),
+    async (c) => {
+      const { orgId, agentId } = c.req.valid("param");
+      const userId = c.get("user").id;
+      const view = await getAgentBrain({ db }, userId, orgId, agentId);
+      if (view.canEdit && view.keyId) await refreshListedModels(db, orgId, true, view.keyId);
+      return c.json(await getAgentBrain({ db }, userId, orgId, agentId), 200);
     },
   );
 

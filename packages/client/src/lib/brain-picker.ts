@@ -90,11 +90,14 @@ const claudeFamily = (model: Model) =>
 const freeModel = (model: Model) => model.inputUsdPerMTok === 0 && model.outputUsdPerMTok === 0;
 
 export function modelDescription(t: TFunction, locale: string, model: Model) {
-  const family = claudeFamily(model);
+  const family = model.estimated ? undefined : claudeFamily(model);
   if (family) return t(`newAgent.modelDesc.${family}`);
   if (freeModel(model)) return t("newAgent.modelDesc.free");
   const fmt = (n: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n);
-  return t("newAgent.modelDesc.other", { input: fmt(model.inputUsdPerMTok), output: fmt(model.outputUsdPerMTok) });
+  return t(model.estimated ? "newAgent.modelDesc.estimated" : "newAgent.modelDesc.other", {
+    input: fmt(model.inputUsdPerMTok),
+    output: fmt(model.outputUsdPerMTok),
+  });
 }
 
 /** A plan's model line, as the agent's page and the new agent's step say it: what it's for, sold as, or costs. */

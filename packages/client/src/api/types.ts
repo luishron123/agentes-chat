@@ -1732,6 +1732,10 @@ export interface Model {
   endpoint?: { credentialId: string; name: string };
   /** No prices known: its calls cost 0, so a budget can't count money for it. */
   unpriced?: boolean;
+  /** Listed by the workspace's own key before agentes.chat has its prices: priced at its family's dearest rates. */
+  estimated?: boolean;
+  /** With `estimated`, on the list of every workspace: the keys (credential ids) that list it. */
+  listedBy?: string[];
 }
 
 export interface AgentUsage {
@@ -7443,6 +7447,8 @@ export interface BrainMachine {
 
 /** `GET …/agents/{id}/brain` (its owner or an admin; the team's right hand's `mine`, anyone). */
 export interface AgentBrain {
+  /** Discovery describes where the list came from, never a guarantee of the plan's entitlement. */
+  modelList?: { source: "catalog" | "key" | "cli"; at?: string; stale?: boolean };
   /** The agent's API model. The plan's model remains independent, even in automatic mode. */
   apiModel?: string;
   /** Optimistic concurrency token for a combined API account, model and effort change. */

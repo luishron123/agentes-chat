@@ -2,7 +2,14 @@
   "reviewTools": {
     "missingModel": "{{model}}（不在列表中）",
     "changeEffort": "要使用 {{model}} 并将推理强度设为“{{effort}}”吗？",
-    "useChoice": "使用此选项"
+    "useChoice": "使用此选项",
+    "estimated": "{{model}}（预估费用）",
+    "refresh": "刷新模型",
+    "catalog": "内置目录",
+    "cli": "电脑提供的列表",
+    "key": "API 密钥的列表",
+    "lastGood": "刷新失败，正在显示已保存的列表。",
+    "access": "模型的使用权限取决于账号。"
   },
   "app": {
     "name": "agentes",
@@ -7886,6 +7893,7 @@
       "opus": "长时间、高难度的任务",
       "haiku": "快速又便宜",
       "other": "每百万 token US$ {{input}} / US$ {{output}}",
+      "estimated": "价格为估算：每百万 token 最高 US$ {{input}} / US$ {{output}}",
       "free": "免费，每日有限额"
     },
     "price": "每百万 token US$ {{input}} / {{output}}",

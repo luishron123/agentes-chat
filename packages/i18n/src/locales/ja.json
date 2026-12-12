@@ -2,7 +2,14 @@
   "reviewTools": {
     "missingModel": "{{model}}（リスト外）",
     "changeEffort": "{{model}} を思考レベル「{{effort}}」で使いますか？",
-    "useChoice": "この設定を使う"
+    "useChoice": "この設定を使う",
+    "estimated": "{{model}}（推定料金）",
+    "refresh": "モデルを更新",
+    "catalog": "アプリのカタログ",
+    "cli": "パソコンの一覧",
+    "key": "API キーの一覧",
+    "lastGood": "更新できないため保存済みの一覧を表示しています。",
+    "access": "利用可能なモデルはアカウントによって異なります。"
   },
   "app": {
     "name": "agentes",
@@ -7849,6 +7856,7 @@
       "opus": "長く難しいタスク向け",
       "haiku": "高速で低コスト",
       "other": "100万トークンあたりUS$ {{input}} / US$ {{output}}",
+      "estimated": "推定価格: 100万トークンあたり最大 US$ {{input}} / US$ {{output}}",
       "free": "無料、1日の上限あり"
     },
     "price": "100万トークンあたりUS$ {{input}} / {{output}}",

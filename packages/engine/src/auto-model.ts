@@ -381,7 +381,7 @@ export function autoModelFor(
   const ownHere = own
     ? provider === "custom"
       ? endpoint?.credentialId === parseCustomModel(own)?.credentialId
-      : modelInfo(own)?.provider === provider
+      : modelInfo(own)?.provider === provider && !modelInfo(own)?.estimated
     : false;
   if (own && ownHere) return own;
   // An endpoint declares no catalog tiers: its one best model answers for every tier.

@@ -2,7 +2,14 @@
   "reviewTools": {
     "missingModel": "{{model}} (fuera de la lista)",
     "changeEffort": "¿Usar {{model}} con esfuerzo {{effort}}?",
-    "useChoice": "Usar esta opción"
+    "useChoice": "Usar esta opción",
+    "estimated": "{{model}} (coste estimado)",
+    "refresh": "Actualizar modelos",
+    "catalog": "Catálogo integrado",
+    "cli": "Lista del equipo",
+    "key": "Lista de la clave de API",
+    "lastGood": "Error al actualizar. Se muestra la lista guardada.",
+    "access": "El acceso depende de tu cuenta."
   },
   "app": {
     "name": "agentes",
@@ -8402,6 +8409,7 @@
       "opus": "Tareas largas y difíciles",
       "haiku": "Rápido y económico",
       "other": "US$ {{input}} / US$ {{output}} por millón de tokens",
+      "estimated": "Precio estimado: hasta US$ {{input}} / US$ {{output}} por millón de tokens",
       "free": "Gratis, con límite diario"
     },
     "price": "US$ {{input}} / {{output}} por millón de tokens",

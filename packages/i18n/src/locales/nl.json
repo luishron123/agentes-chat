@@ -2,7 +2,14 @@
   "reviewTools": {
     "missingModel": "{{model}} (niet vermeld)",
     "changeEffort": "{{model}} gebruiken met inspanning {{effort}}?",
-    "useChoice": "Keuze gebruiken"
+    "useChoice": "Keuze gebruiken",
+    "estimated": "{{model}} (geschatte kosten)",
+    "refresh": "Modellen vernieuwen",
+    "catalog": "Ingebouwde catalogus",
+    "cli": "Lijst op de computer",
+    "key": "Lijst van de API-sleutel",
+    "lastGood": "Vernieuwen mislukt. De bewaarde lijst wordt getoond.",
+    "access": "Toegang hangt af van je account."
   },
   "app": {
     "name": "agentes",
@@ -8205,6 +8212,7 @@
       "opus": "Lange, moeilijke taken",
       "haiku": "Snel en goedkoop",
       "other": "US$ {{input}} / US$ {{output}} per miljoen tokens",
+      "estimated": "Prijs geschat: tot US$ {{input}} / US$ {{output}} per miljoen tokens",
       "free": "Gratis, met een daglimiet"
     },
     "price": "US$ {{input}} / {{output}} per miljoen tokens",

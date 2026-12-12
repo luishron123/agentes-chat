@@ -8,6 +8,27 @@
   "reviewTools.useChoice": {
     "value": "Use this choice"
   },
+  "reviewTools.estimated": {
+    "value": "{{model}} (estimated cost)"
+  },
+  "reviewTools.refresh": {
+    "value": "Refresh models"
+  },
+  "reviewTools.catalog": {
+    "value": "Built-in catalog"
+  },
+  "reviewTools.cli": {
+    "value": "Computer’s list"
+  },
+  "reviewTools.key": {
+    "value": "API key’s list"
+  },
+  "reviewTools.lastGood": {
+    "value": "Refresh failed. Showing saved models."
+  },
+  "reviewTools.access": {
+    "value": "Your plan determines which models you can use."
+  },
   "app.name": {
     "value": "agentes"
   },
@@ -20001,6 +20022,9 @@
   },
   "newAgent.modelDesc.other": {
     "value": "US$ {{input}} / US$ {{output}} per million tokens"
+  },
+  "newAgent.modelDesc.estimated": {
+    "value": "Price estimated: up to US$ {{input}} / US$ {{output}} per million tokens"
   },
   "newAgent.modelDesc.free": {
     "value": "Free, with a daily limit"

@@ -1178,6 +1178,8 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         ).channels,
       brain: (orgId, agentId, scope) =>
         request<AgentBrain>(`${org(orgId)}/agents/${enc(agentId)}/brain${scope ? `?scope=${scope}` : ""}`),
+      refreshModels: (orgId, agentId) =>
+        request<AgentBrain>(`${org(orgId)}/agents/${enc(agentId)}/brain/models`, { method: "POST" }),
       setBrain: (orgId, agentId, input) =>
         request<AgentBrain>(`${org(orgId)}/agents/${enc(agentId)}/brain`, { method: "PUT", json: input }),
       brainMachines: async (orgId) =>

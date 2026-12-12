@@ -2,7 +2,14 @@
   "reviewTools": {
     "missingModel": "{{model}} (hors liste)",
     "changeEffort": "Utiliser {{model}} avec le niveau d’effort {{effort}} ?",
-    "useChoice": "Utiliser ce choix"
+    "useChoice": "Utiliser ce choix",
+    "estimated": "{{model}} (coût estimé)",
+    "refresh": "Actualiser les modèles",
+    "catalog": "Catalogue intégré",
+    "cli": "Liste de l’ordinateur",
+    "key": "Liste de la clé API",
+    "lastGood": "Échec de l’actualisation. Liste enregistrée affichée.",
+    "access": "L’accès dépend du compte."
   },
   "app": {
     "name": "agentes",
@@ -8456,6 +8463,7 @@
       "opus": "Tâches longues et difficiles",
       "haiku": "Rapide et économique",
       "other": "{{input}} US$ / {{output}} US$ par million de jetons",
+      "estimated": "Prix estimé : jusqu'à {{input}} US$ / {{output}} US$ par million de jetons",
       "free": "Gratuit, avec une limite quotidienne"
     },
     "price": "{{input}} / {{output}} US$ par million de jetons",

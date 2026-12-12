@@ -1,10 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { AcpPool } from "../../runner/acp-pool";
 import { type AntigravityTurnOptions, runAntigravityTurn } from "../../runner/brain-antigravity";
 import { type CodexBrainEvent, CodexThreads } from "../../runner/brain-codex";
+import { runGrokTurn } from "../../runner/brain-grok";
 import { removeDirs, tempDir, waitFor } from "./helpers";
 
 const dirs: string[] = [];
@@ -13,7 +14,7 @@ afterEach(() => {
   for (const pool of pools.splice(0)) pool.close();
   removeDirs(dirs);
 });
-const drivers = { antigravity: runAntigravityTurn };
+const drivers = { grok: runGrokTurn, antigravity: runAntigravityTurn };
 function setup(kind: keyof typeof drivers) {
   const root = tempDir("acp-");
   dirs.push(root);
@@ -37,7 +38,12 @@ function setup(kind: keyof typeof drivers) {
       emit: (e) => events.push(e),
       signal: controller.signal,
       env: { FAKE_ACP_LOG: log },
-      spawn: (_, args, opts) => spawn(process.execPath, [path.join(import.meta.dir, "fake-agy.mjs"), ...args], opts),
+      spawn: (_, args, opts) =>
+        spawn(
+          process.execPath,
+          [path.join(import.meta.dir, kind === "grok" ? "fake-grok.mjs" : "fake-agy.mjs"), ...args],
+          opts,
+        ),
     };
     return drivers[kind](
       {
@@ -111,4 +117,26 @@ test("Antigravity forgets an expired resume and invalid attachment, and locks ch
   expect(chats.get("account:session")).toBeUndefined();
   await turn("BREACH", undefined, { chat: true });
   expect(events.at(-1)).toMatchObject({ code: "tools_not_locked" });
+});
+
+test("Grok closes before returning, loads without replay and distinguishes auth, quota and model errors", async () => {
+  const { turn, frames, events, home } = setup("grok");
+  await turn("hello");
+  const file = path.join(home, "config.toml");
+  expect(readFileSync(file, "utf8")).toContain('[ui]\nfollow_up_behavior = "steer"');
+  if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
+  expect(frames().at(-1)?.method).toBe("session/close");
+  await turn("TEMP");
+  expect(frames().some((f) => f.method === "session/load")).toBe(true);
+  expect(events.at(-1)).toMatchObject({ code: "grok_failed", retryable: true });
+  await turn("LIMIT");
+  expect(events[0]?.type).toBe("limit");
+  expect(events.at(-1)).toMatchObject({ code: "plan_limit" });
+  await turn("bad", undefined, { model: "missing" });
+  expect(events.at(-1)).toMatchObject({
+    code: "grok_failed",
+    retryable: false,
+    message: expect.stringContaining("sample"),
+  });
+  expect(frames().filter((f) => f.method === "session/prompt")).toHaveLength(3);
 });

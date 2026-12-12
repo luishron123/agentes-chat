@@ -1785,6 +1785,7 @@ async function doCodexTurn(
         {
           folder,
           exec: toolOn(ctx, "grok"),
+          ...(codex.acp ? { acp: codex.acp } : {}),
           runnerHome: codex.runnerHome,
           ...(ctx.secretsDir && !chat ? { secretsDir: ctx.secretsDir } : {}),
           ...(codex.mcp ? { mcp: codex.mcp } : {}),

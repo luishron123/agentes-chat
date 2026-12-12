@@ -7197,6 +7197,8 @@
             "opencode": "Questa chiave OpenCode è già collegata come {{account}}."
           },
           "startFailed": "Nessuna risposta da {{computer}}. Riprova tra un attimo.",
+          "notReady": "L'accesso a Claude per tutti gli agenti è ancora in preparazione su {{computer}}. Riprova tra qualche minuto.",
+          "loginOff": "L'accesso a Claude per tutti gli agenti non può funzionare ora su {{computer}}. Rimuovi questo account in Account IA e collega di nuovo Claude.",
           "sendFailed": "Impossibile inviare il codice. Controllalo e riprova.",
           "done": "L'account {{account}} è di nuovo collegato su {{computer}}. Ora è in uso."
         },

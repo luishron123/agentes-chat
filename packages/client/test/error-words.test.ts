@@ -92,6 +92,30 @@ function offline<T>(run: () => T): T {
   }
 }
 
+describe("a computer that couldn't start an AI account's sign-in", () => {
+  const t = ((key: string, o?: Record<string, unknown>) => `${key} ${JSON.stringify(o ?? {})}`) as unknown as TFunction;
+  test("Claude's login it can't run yet says to wait; one off says how to connect again; the computer's words stay out", () => {
+    const params = { computer: "MacBook" };
+    expect(errorText(t, new ApiError(409, "account.claude_login_starting", "x", params))).toMatch(
+      /^agentPage\.work\.brain\.add\.notReady .*"computer":"MacBook"/,
+    );
+    expect(errorText(t, new ApiError(409, "account.claude_login_off", "x", params))).toMatch(
+      /^agentPage\.work\.brain\.add\.loginOff .*"computer":"MacBook"/,
+    );
+    expect(errorText(t, new ApiError(503, "machine.internal", "spawn /usr/bin/claude ENOENT"))).toBe(
+      "common.ourSide {}",
+    );
+  });
+  test("every language has both lines", () => {
+    for (const lng of Object.keys(resources)) {
+      const instance = i18next.createInstance();
+      void instance.init({ lng, fallbackLng: false, resources, initAsync: false });
+      for (const key of ["agentPage.work.brain.add.notReady", "agentPage.work.brain.add.loginOff"])
+        expect(instance.exists(key)).toBe(true);
+    }
+  });
+});
+
 describe("a failed request in the person's words (errorText)", () => {
   test("no answer: offline, else the server out of reach; never fetch's or the proxy's own words", () => {
     const network = new NetworkError(new TypeError("Failed to fetch"));

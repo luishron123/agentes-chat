@@ -7,6 +7,7 @@ import {
   accountCodeAad,
   BRAIN_PROTOCOL,
   CLAUDE_AUTH_PROTOCOL,
+  CLAUDE_RELOGIN_TOKEN_PROTOCOL,
   CLI_COPIES_PROTOCOL,
   GROK_WINDOWS_PROTOCOL,
   generateSecretKeyPair,
@@ -26,6 +27,8 @@ import {
   SHARED_CODEX_PROTOCOL,
   SHARED_GEMINI_PROTOCOL,
   SHARED_GROK_PROTOCOL,
+  SHARED_LOGIN_OFF,
+  SHARED_LOGIN_STARTING,
   sealSecret,
 } from "@agenteschat/adapters";
 import { and, eq, schema } from "@agenteschat/db";
@@ -49,6 +52,7 @@ import {
   listMachineAccounts,
   type MachineHub,
   MachineOfflineError,
+  MachineRequestError,
   type MachineStatus,
   NotFoundError,
   noteModelLimit,
@@ -2571,6 +2575,73 @@ test("system mode: one agent's Claude login signed in again for all agents goes 
   await beginAccountLogin(runner.deps, f.owner.id, f.org.id, machineId, "claude_code", CLAUDE_ID);
   expect(runner.calls[0]).toMatchObject({ action: "begin", again: true, shared: true });
   expect(runner.calls[0]).not.toHaveProperty("method");
+});
+
+test("signing in again on Claude's own login the computer doesn't offer now: a signed-out one takes a token, a working one stays", async () => {
+  f = await setup();
+  const errors: unknown[][] = [];
+  const log = { error: (...a: unknown[]) => void errors.push(a), warn: () => {} };
+  const { machineId } = await systemMachine(CLAUDE_RELOGIN_TOKEN_PROTOCOL, ["setup_token"]);
+  await addAccount(machineId, CLAUDE_ID, "claude_code", {
+    status: "signed_out",
+    authMethod: "cli_login",
+    shared: true,
+  });
+  const over = { protocol: CLAUDE_RELOGIN_TOKEN_PROTOCOL };
+  const runner = fakeHub(machineId, () => ({ url: "https://claude.ai/x" }), over);
+  await beginAccountLogin({ ...runner.deps, log }, f.owner.id, f.org.id, machineId, "claude_code", CLAUDE_ID);
+  expect(runner.calls[0]).toMatchObject({ action: "begin", again: true, shared: true, method: "setup_token" });
+  expect(await accountRow(CLAUDE_ID)).toMatchObject({ authMethod: "setup_token" });
+  expect(errors[0]?.[1]).toMatchObject({ machineId, reason: "pending" });
+
+  // Offered, or a login still signed in: Claude's own login stays, and the runner waits for its check or says why.
+  for (const [methods, status] of [
+    [["setup_token", "cli_login"], "signed_out"],
+    [["setup_token"], "active"],
+  ] as const) {
+    const { machineId: other } = await systemMachine(CLAUDE_RELOGIN_TOKEN_PROTOCOL, [...methods]);
+    const id = crypto.randomUUID();
+    await addAccount(other, id, "claude_code", { status, authMethod: "cli_login", shared: true });
+    const kept = fakeHub(other, () => ({ url: "https://claude.ai/x" }), over);
+    await beginAccountLogin(kept.deps, f.owner.id, f.org.id, other, "claude_code", id);
+    expect(kept.calls[0]).toMatchObject({ action: "begin", again: true, method: "cli_login" });
+    expect(await accountRow(id)).toMatchObject({ authMethod: "cli_login" });
+  }
+
+  // A runner that can't switch isn't asked: it's to be updated.
+  const { machineId: old } = await systemMachine(CLAUDE_AUTH_PROTOCOL, ["setup_token"]);
+  const oldId = crypto.randomUUID();
+  await addAccount(old, oldId, "claude_code", { status: "signed_out", authMethod: "cli_login", shared: true });
+  const asked = fakeHub(old, () => ({ url: "https://claude.ai/x" }), { protocol: CLAUDE_AUTH_PROTOCOL });
+  await expect(beginAccountLogin(asked.deps, f.owner.id, f.org.id, old, "claude_code", oldId)).rejects.toMatchObject({
+    code: "account.method_unsupported",
+  });
+  expect(asked.calls).toHaveLength(0);
+});
+
+test("Claude's own login the computer can't run: still settling, or off for a new sign-in, says to wait; off, signing in again, says to connect again", async () => {
+  f = await setup();
+  for (const [said, again, code] of [
+    [SHARED_LOGIN_STARTING, true, "account.claude_login_starting"],
+    [SHARED_LOGIN_STARTING, false, "account.claude_login_starting"],
+    [SHARED_LOGIN_OFF, true, "account.claude_login_off"],
+    [SHARED_LOGIN_OFF, false, "account.claude_login_starting"],
+  ] as const) {
+    const { machineId } = await systemMachine(CLAUDE_RELOGIN_TOKEN_PROTOCOL, ["setup_token", "cli_login"]);
+    const id = again ? crypto.randomUUID() : undefined;
+    if (id) await addAccount(machineId, id, "claude_code", { status: "active", authMethod: "cli_login", shared: true });
+    await setClaudeAuthPolicy(f.db, { method: "cli_login", rollout: "selected", orgIds: [f.org.id] });
+    const runner = fakeHub(
+      machineId,
+      (req) => {
+        if (req.action === "begin") throw new MachineRequestError("unsupported", said);
+        return {};
+      },
+      { protocol: CLAUDE_RELOGIN_TOKEN_PROTOCOL },
+    );
+    const begun = beginAccountLogin(runner.deps, f.owner.id, f.org.id, machineId, "claude_code", id);
+    await expect(begun).rejects.toMatchObject({ code, params: { computer: expect.any(String) } });
+  }
 });
 
 test("a runner that says it signs in for all agents with a token alone is in system mode, whatever the hub kept", async () => {

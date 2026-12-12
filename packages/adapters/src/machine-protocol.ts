@@ -8,7 +8,7 @@ import type { PageLayout, PageLayoutRequest, PageSnapshot } from "./page-layout"
  */
 
 /** Bumped on breaking changes; the server refuses runners older than `MIN_RUNNER_PROTOCOL`. */
-export const MACHINE_PROTOCOL_VERSION = 111;
+export const MACHINE_PROTOCOL_VERSION = 112;
 export const MIN_RUNNER_PROTOCOL = 1;
 /** From this protocol on, requests carry `agent` and each agent works in its own folder. */
 export const AGENT_FOLDERS_PROTOCOL = 2;
@@ -1033,6 +1033,15 @@ export const FRESH_PROMPT_PROTOCOL = 110;
  * and the pickers show the catalog's; the server gates nothing on it.
  */
 export const CLI_MODEL_LISTS_PROTOCOL = 111;
+/**
+ * From this protocol on, a Claude login for all agents that ran on Claude's own login (`cli_login`) may sign in again
+ * with a token (`begin` with `again` and `method: "setup_token"`): its sign-in's user and store go, and the folder
+ * starts over the token's way. The server asks only for a login signed out on a computer that doesn't offer `cli_login`;
+ * the runner refuses it with `SHARED_LOGIN_STARTING` while its check settles. A `cli_login` sign-in it can't run is
+ * refused with `SHARED_LOGIN_STARTING` or `SHARED_LOGIN_OFF`. An older runner refuses a switch ("signs in another
+ * way"); the server asks no older runner, and tells a person signing in again on one to update it.
+ */
+export const CLAUDE_RELOGIN_TOKEN_PROTOCOL = 112;
 /** `browser.picture`: its width, its JPEG quality, and the most bytes it takes (a larger one isn't sent). */
 export const BROWSER_PICTURE = { width: 640, quality: 50, maxBytes: 64 * 1024 } as const;
 /** Most servers a computer reports, most Vault keys one server takes, and most tools reported or hidden per server. */

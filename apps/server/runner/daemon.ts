@@ -76,7 +76,13 @@ import {
   writeAgents,
 } from "./access";
 import { AccountBrains } from "./account-brains";
-import { accountSelfCheck, SELF_CHECK_DEFERRED, SELF_CHECK_EVERY_MS, SELF_CHECK_RETRY_MS } from "./account-check";
+import {
+  accountSelfCheck,
+  SELF_CHECK_DEFERRED,
+  SELF_CHECK_EVERY_MS,
+  SELF_CHECK_RETRY_MS,
+  SELF_CHECK_SETTLE_RETRY_MS,
+} from "./account-check";
 import { AccountManager, grokSandboxFails, lchownTree, SYSTEM_ACCOUNTS_ROOT } from "./accounts";
 import { AcpPool } from "./acp-pool";
 import { ActivityLog } from "./activity";
@@ -957,15 +963,17 @@ export class RunnerDaemon implements RequestObserver {
     this.sharedLoginRetry = null;
     // A failure can be the machine's own moment (a busy boot, a relay starting): waiting for the next 6-hourly run
     // would withhold the method that long. Waiting for an agent is asked again by the turn that makes one.
+    // While it settles, sign-ins and refusals' checks wait for it (`SHARED_LOGIN_WAIT_MS`): sooner then.
     if (verdict && verdict !== SELF_CHECK_DEFERRED && !this.stopped) {
       this.sharedLoginRetry = setTimeout(
         () => void this.checkSharedLogin(),
-        this.opts.selfCheckRetryMs ?? SELF_CHECK_RETRY_MS,
+        this.opts.selfCheckRetryMs ?? (this.sharedLoginSettling ? SELF_CHECK_SETTLE_RETRY_MS : SELF_CHECK_RETRY_MS),
       );
       this.sharedLoginRetry.unref?.();
     }
     if (verdict) this.opts.log(`Claude's own login for all agents: ${verdict}`);
     this.keepHosted(this.agents);
+    if (this.sharedLoginReady) void this.accounts.recheckSignedOut().catch(() => undefined);
     if (verdict !== before) {
       // A look taken before this answer couldn't ask the sign-ins' CLIs (status unknown) and would stand for the
       // list's whole TTL.
@@ -1072,6 +1080,14 @@ export class RunnerDaemon implements RequestObserver {
       this.opts.log(`config.json can't be read: ${err instanceof Error ? err.message : String(err)}`);
     }
     this.applyStored(stored, null, true);
+    void this.accounts.recheckSignedOut().catch(() => undefined);
+    // ChatGPT's and Grok Build's logins, whatever Claude's self-check says (it only gates Claude's part).
+    const recheck = setInterval(
+      () => void this.accounts.recheckSignedOut().catch(() => undefined),
+      SELF_CHECK_EVERY_MS,
+    );
+    recheck.unref?.();
+    this.timers.push(recheck);
     if (this.accountUsers) {
       this.accountUsers.sweep();
       this.sharedLoginSince = this.now();

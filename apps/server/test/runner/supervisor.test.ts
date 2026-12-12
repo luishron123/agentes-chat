@@ -26,7 +26,7 @@ import {
 } from "@agenteschat/adapters/machine-protocol";
 import { sealSecret, secretAad, vaultAad } from "@agenteschat/adapters/secret-box";
 import { AccountBrains, type AccountBrainsOptions } from "../../runner/account-brains";
-import { SELF_CHECK_DEFERRED } from "../../runner/account-check";
+import { SELF_CHECK_DEFERRED, SELF_CHECK_EVERY_MS } from "../../runner/account-check";
 import { AccountManager } from "../../runner/accounts";
 import { AGENT_USERS_FILE, type AgentUser, systemLauncher } from "../../runner/agent-users";
 import { AGY_SIGN_IN_FILE } from "../../runner/agy-home";
@@ -2832,16 +2832,21 @@ test.if(posix)(
     await off.daemon.stop();
 
     const on = { refresh: "A" };
+    // The start and each pass ask the logins read as signed out again; a failure doesn't.
+    const rechecked = spyOn(AccountManager.prototype, "recheckSignedOut");
     const passed = await run(on, null);
     await waitFor(
       () => hellos(passed.sockets).at(-1)?.claudeLoginMethods?.toString() === "setup_token,cli_login",
       8000,
     );
     expect(passed.daemon.accounts.claudeLoginMethods()).toEqual(["setup_token", "cli_login"]);
+    expect(rechecked).toHaveBeenCalledTimes(2);
     await passed.daemon.stop();
 
     const failed = await run(on, "The Claude CLI kept a tool of its own (Bash)");
     await waitFor(() => failed.checks() === 1 && hellos(failed.sockets).length >= 1);
+    expect(rechecked).toHaveBeenCalledTimes(3);
+    rechecked.mockRestore();
     expect(failed.daemon.accounts.claudeLoginMethods()).toEqual(["setup_token"]);
     failed.daemon.reconnect();
     await waitFor(() => hellos(failed.sockets).at(-1)?.claudeLoginBlocked !== undefined, 8000);
@@ -2878,6 +2883,42 @@ test.if(posix)(
   },
   20_000,
 );
+
+test("signed-out ChatGPT and Grok Build logins are asked again every 6 hours, with no Claude self-check at all", async () => {
+  const intervals: { fn: () => void; ms: number | undefined }[] = [];
+  const setInterval = spyOn(globalThis, "setInterval");
+  setInterval.mockImplementation(((fn: () => void, ms?: number) => {
+    intervals.push({ fn, ms });
+    return { unref() {} } as unknown as ReturnType<typeof globalThis.setInterval>;
+  }) as unknown as typeof globalThis.setInterval);
+  const rechecked = spyOn(AccountManager.prototype, "recheckSignedOut");
+  const daemon = new RunnerDaemon({
+    probeEgress: async () => null,
+    home: newHome(),
+    mode: "start",
+    log: () => {},
+    watch: false,
+    executors: () => ({}),
+    self: { command: ["/opt/agentes-runner/agentes-runner"], compiled: true },
+    caffeinate: false,
+    dial: (_url, handlers) => new FakeSocket(handlers),
+    workers: { user: userOf, start: (user) => new FakeWorker(user) },
+  });
+  try {
+    daemon.start();
+    setInterval.mockRestore();
+    expect(rechecked).toHaveBeenCalledTimes(1);
+    // Toolchains' look shares the period: the recheck is the timer that asks it.
+    const every = intervals.filter((t) => t.ms === SELF_CHECK_EVERY_MS && t.fn.toString().includes("recheckSignedOut"));
+    expect(every).toHaveLength(1);
+    every[0]?.fn();
+    expect(rechecked).toHaveBeenCalledTimes(2);
+  } finally {
+    setInterval.mockRestore();
+    rechecked.mockRestore();
+    await daemon.stop();
+  }
+});
 
 /** A system-mode daemon of Ana's with the login's switch on, its self-check answered by the test. */
 function sharedLoginDaemon(over: Partial<ConstructorParameters<typeof RunnerDaemon>[0]> = {}) {

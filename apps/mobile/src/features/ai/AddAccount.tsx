@@ -2,7 +2,7 @@ import type { AccountLoginStart, MachineAccount, MachineAccountKind } from "@age
 import { keys, useAccountLogin, useAiAccounts, useApi, useMachines } from "@agenteschat/client";
 import { accountInLine, reusableAccount, signInOf } from "@agenteschat/client/lib/ai-accounts";
 import { useStalled } from "@agenteschat/client/lib/devices";
-import { errorText, knownErrorText } from "@agenteschat/client/lib/errors";
+import { errorText, loginStartErrorText } from "@agenteschat/client/lib/errors";
 import {
   beginLogin,
   freeDuplicate,
@@ -210,8 +210,7 @@ function AddAccountFlow({
       setLogin(l);
       return l;
     } catch (error) {
-      if (!gone.current)
-        setStartFailed(knownErrorText(t, error) ?? t("agentPage.work.brain.add.startFailed", { computer }));
+      if (!gone.current) setStartFailed(loginStartErrorText(t, error, computer));
       return null;
     } finally {
       if (!gone.current) setStarting(false);

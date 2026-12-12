@@ -6964,6 +6964,8 @@
             "opencode": "Die OpenCode-sleutel is al gekoppeld als {{account}}."
           },
           "startFailed": "Geen antwoord van {{computer}}. Probeer het zo opnieuw.",
+          "notReady": "Inloggen bij Claude voor alle agents wordt op {{computer}} nog klaargezet. Probeer het over een paar minuten opnieuw.",
+          "loginOff": "Inloggen bij Claude voor alle agents kan nu niet op {{computer}}. Verwijder dit account bij AI-accounts en koppel Claude opnieuw.",
           "sendFailed": "Kon de code niet versturen. Controleer hem en probeer het opnieuw.",
           "done": "Het account {{account}} is weer ingelogd op {{computer}}. Het is nu in gebruik."
         },

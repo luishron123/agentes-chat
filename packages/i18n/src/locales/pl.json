@@ -7453,6 +7453,8 @@
             "opencode": "Ten klucz OpenCode jest już połączony jako {{account}}."
           },
           "startFailed": "Brak odpowiedzi od komputera {{computer}}. Spróbuj ponownie za chwilę.",
+          "notReady": "Komputer {{computer}} wciąż przygotowuje logowanie do Claude dla wszystkich agentów. Spróbuj ponownie za kilka minut.",
+          "loginOff": "Komputer {{computer}} nie może teraz używać logowania do Claude dla wszystkich agentów. Usuń to konto w Konta AI i połącz Claude ponownie.",
           "sendFailed": "Nie udało się wysłać kodu. Sprawdź go i spróbuj ponownie.",
           "done": "Konto {{account}} jest znowu zalogowane na komputerze {{computer}}. Jest teraz w użyciu."
         },

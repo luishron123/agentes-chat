@@ -155,6 +155,8 @@ const KNOWN = {
   "machine.not_found": "errors.machine.notFound",
   "machine.name_required": "errors.machine.nameRequired",
   "account.method_unsupported": "errors.machine.accountMethodUnsupported",
+  "account.claude_login_starting": "agentPage.work.brain.add.notReady",
+  "account.claude_login_off": "agentPage.work.brain.add.loginOff",
   "account.windows_one_gemini": "errors.machine.windowsOneGemini",
   "account.signed_in_as_gone": "errors.machine.signedInAsGone",
   "brain.unavailable": "errors.machine.brainUnavailable",
@@ -1111,6 +1113,16 @@ export const isGone = (error: unknown) => error instanceof ApiError && (error.st
  */
 export const invitedErrorText = (t: TFunction, error: unknown, locale?: string): string | null =>
   errorCode(error) === "org.members_full" ? t("errors.org.membersFull") : knownErrorText(t, error, locale);
+
+/**
+ * An AI account's sign-in its computer couldn't start: the server's reason when the app has words for it, the
+ * computer's own refusal (`machine.<code>`) by its kind, anything else that the computer didn't answer.
+ */
+export const loginStartErrorText = (t: TFunction, error: unknown, computer: string): string =>
+  knownErrorText(t, error) ??
+  (errorCode(error)?.startsWith("machine.")
+    ? errorText(t, error)
+    : t("agentPage.work.brain.add.startFailed", { computer }));
 
 /**
  * The device says it has no network: a browser's `navigator.onLine`. React Native has none, so the phone says the

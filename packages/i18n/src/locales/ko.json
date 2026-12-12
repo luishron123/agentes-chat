@@ -6662,6 +6662,8 @@
             "opencode": "이 OpenCode 키는 이미 {{account}}(으)로 연결되어 있어요."
           },
           "startFailed": "{{computer}}에서 응답이 없어요. 잠시 후 다시 시도하세요.",
+          "notReady": "{{computer}}이(가) 모든 에이전트용 Claude 로그인을 아직 준비하고 있어요. 몇 분 후 다시 시도하세요.",
+          "loginOff": "{{computer}}에서 지금 모든 에이전트용 Claude 로그인을 쓸 수 없어요. AI 계정에서 이 계정을 삭제하고 Claude를 다시 연결하세요.",
           "sendFailed": "코드를 보내지 못했어요. 확인하고 다시 시도하세요.",
           "done": "{{account}} 계정으로 {{computer}}에 다시 로그인했어요. 지금 사용 중이에요."
         },

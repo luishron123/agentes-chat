@@ -17115,6 +17115,12 @@
   "agentPage.work.brain.add.startFailed": {
     "value": "No answer from {{computer}}. Try again in a moment."
   },
+  "agentPage.work.brain.add.notReady": {
+    "value": "Claude's sign-in for all agents is still getting ready on {{computer}}. Try again in a few minutes."
+  },
+  "agentPage.work.brain.add.loginOff": {
+    "value": "Claude's sign-in for all agents can't run on {{computer}} right now. Remove this account in AI accounts and connect Claude again."
+  },
   "agentPage.work.brain.add.sendFailed": {
     "value": "Couldn't send the code. Check it and try again."
   },

@@ -6686,6 +6686,8 @@
             "opencode": "Kunci OpenCode itu sudah terhubung sebagai {{account}}."
           },
           "startFailed": "Tidak ada jawaban dari {{computer}}. Coba lagi sebentar lagi.",
+          "notReady": "Login Claude untuk semua agen masih disiapkan di {{computer}}. Coba lagi dalam beberapa menit.",
+          "loginOff": "Login Claude untuk semua agen tidak bisa berjalan di {{computer}} saat ini. Hapus akun ini di Akun AI, lalu hubungkan Claude lagi.",
           "sendFailed": "Tidak bisa mengirim kode. Periksa lalu coba lagi.",
           "done": "Akun {{account}} sudah masuk lagi di {{computer}}. Sekarang sedang dipakai."
         },

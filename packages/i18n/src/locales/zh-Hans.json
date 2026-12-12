@@ -6685,6 +6685,8 @@
             "opencode": "这个 OpenCode 密钥已作为 {{account}} 连接。"
           },
           "startFailed": "{{computer}} 没有响应，请稍后重试。",
+          "notReady": "{{computer}} 仍在为所有智能体准备 Claude 登录，请几分钟后重试。",
+          "loginOff": "{{computer}} 目前无法使用为所有智能体准备的 Claude 登录。请在 AI 账号中移除此账号，然后重新连接 Claude。",
           "sendFailed": "无法发送代码，请检查后重试。",
           "done": "{{account}} 账号已在 {{computer}} 上重新登录，现在正在使用。"
         },

@@ -1586,13 +1586,15 @@ async function doHostedTurn(
 }
 
 /**
- * Cursor, Grok, Antigravity and Devin turns in progress, by run: `brain.steer` answers `unsupported` for them (`agent
+ * Cursor, headless Grok and Antigravity, and Devin turns in progress, by run: `brain.steer` answers `unsupported` for them (`agent
  * -p`, `grok -p` and `agy -p` take nothing mid-turn, and the Devin CLI's turns are read whole).
  */
 const turnOnlyRuns = new Map<string, "Cursor" | "Grok Build" | "Antigravity CLI" | "Devin CLI">();
 
 /** OpenCode turns in progress, by run: `no_turn` until the turn can take messages (`steerOpencodeTurn`). */
 const opencodeRuns = new Set<string>();
+// Keep messages eligible for retry during account setup and between resume attempts.
+const acpRuns = new Set<string>();
 
 const STEER_UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
@@ -1620,6 +1622,7 @@ function doBrainSteer(
   });
   const steer = ctx.codex?.acp?.steer(String(req.agent.id), { runId, session, messages });
   if (steer) return steer;
+  if (acpRuns.has(runId)) return { status: "no_turn" };
   const turnOnly = turnOnlyRuns.get(runId);
   if (turnOnly) return { status: "unsupported", reason: `${turnOnly} reads messages only between turns` };
   if (opencodeRuns.has(runId)) {
@@ -1742,6 +1745,12 @@ async function doCodexTurn(
     scope.emit?.({ type: "brain.event", runId, event });
   };
   if (opencode) opencodeRuns.add(runId);
+  else if (
+    codex.acp &&
+    ((agy && process.env.AGENTES_AGY_ACP !== "0") ||
+      (grok && !chat && !req.mcp?.url && process.env.AGENTES_GROK_ACP !== "0"))
+  )
+    acpRuns.add(runId);
   else if (cursor || grok || agy || devin)
     turnOnlyRuns.set(runId, cursor ? "Cursor" : grok ? "Grok Build" : agy ? "Antigravity CLI" : "Devin CLI");
   try {
@@ -1785,6 +1794,7 @@ async function doCodexTurn(
         {
           folder,
           exec: toolOn(ctx, "grok"),
+          ...(codex.acp ? { acp: codex.acp } : {}),
           runnerHome: codex.runnerHome,
           ...(ctx.secretsDir && !chat ? { secretsDir: ctx.secretsDir } : {}),
           ...(codex.mcp ? { mcp: codex.mcp } : {}),
@@ -1854,6 +1864,7 @@ async function doCodexTurn(
     codex.runs.delete(runId);
     turnOnlyRuns.delete(runId);
     opencodeRuns.delete(runId);
+    acpRuns.delete(runId);
   }
   signedOut(ctx, req, final);
   scope.emit?.({ type: "brain.done", runId });

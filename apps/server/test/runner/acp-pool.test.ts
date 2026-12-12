@@ -1,10 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { AcpPool } from "../../runner/acp-pool";
 import { type AntigravityTurnOptions, runAntigravityTurn } from "../../runner/brain-antigravity";
 import { type CodexBrainEvent, CodexThreads } from "../../runner/brain-codex";
+import { runGrokTurn } from "../../runner/brain-grok";
 import { removeDirs, tempDir, waitFor } from "./helpers";
 
 const dirs: string[] = [];
@@ -13,15 +14,15 @@ afterEach(() => {
   for (const pool of pools.splice(0)) pool.close();
   removeDirs(dirs);
 });
-const drivers = { antigravity: runAntigravityTurn };
-function setup(kind: keyof typeof drivers) {
+const drivers = { grok: runGrokTurn, antigravity: runAntigravityTurn };
+function setup(kind: keyof typeof drivers, idleMs?: number, max?: number) {
   const root = tempDir("acp-");
   dirs.push(root);
   const home = path.join(root, "account");
   mkdirSync(home);
   const log = path.join(root, "events");
   const runs = new Map();
-  const pool = new AcpPool(runs);
+  const pool = new AcpPool(runs, idleMs, max);
   pools.push(pool);
   const chats = new CodexThreads(path.join(root, "chats.json"));
   const events: CodexBrainEvent[] = [];
@@ -29,6 +30,7 @@ function setup(kind: keyof typeof drivers) {
     prompt: string,
     controller = new AbortController(),
     extra: Partial<Parameters<typeof runAntigravityTurn>[0]> = {},
+    env: NodeJS.ProcessEnv = {},
   ) => {
     events.length = 0;
     const options: AntigravityTurnOptions = {
@@ -36,8 +38,13 @@ function setup(kind: keyof typeof drivers) {
       acp: { pool, agentId: "agent", borrowed: false },
       emit: (e) => events.push(e),
       signal: controller.signal,
-      env: { FAKE_ACP_LOG: log },
-      spawn: (_, args, opts) => spawn(process.execPath, [path.join(import.meta.dir, "fake-agy.mjs"), ...args], opts),
+      env: { FAKE_ACP_LOG: log, ...env },
+      spawn: (_, args, opts) =>
+        spawn(
+          process.execPath,
+          [path.join(import.meta.dir, kind === "grok" ? "fake-grok.mjs" : "fake-agy.mjs"), ...args],
+          opts,
+        ),
     };
     return drivers[kind](
       {
@@ -78,7 +85,34 @@ for (const kind of Object.keys(drivers) as (keyof typeof drivers)[]) {
     expect(events.filter((e) => e.type === "steer_read")).toHaveLength(2);
     expect(events.at(-1)).toMatchObject({ type: "done", text: "waitingsteeredsteereddone" });
     expect(new Set(frames().map((f) => f.pid)).size).toBe(1);
+    expect(frames().filter((f) => f.method === "authenticate")).toHaveLength(kind === "grok" ? 1 : 0);
     expect(runs.size).toBe(0);
+  });
+  test(`${kind} isolates a routine, releases it and restores only the conversation`, async () => {
+    const { turn, frames, events, runs } = setup(kind);
+    await turn("chat");
+    await turn("routine", undefined, { sessionId: "background", keepAlive: false, runId: "job" });
+    expect(events.at(-1)).toMatchObject({ type: "done", text: "ok" });
+    expect(runs.size).toBe(0);
+    await turn("next");
+    const prompts = frames().filter((f) => f.method === "session/prompt");
+    expect(prompts.map((f) => f.context)).toEqual([true, true, false]);
+    expect(new Set(prompts.map((f) => f.pid)).size).toBe(3);
+    expect(events.at(-1)).toMatchObject({ type: "done", text: "ok" });
+    expect(runs.size).toBe(0);
+  });
+  test(`${kind} replaces stale credentials and isolates the plan profile`, async () => {
+    const { turn, frames } = setup(kind);
+    await turn("first");
+    await turn("second", undefined, {}, { EXAMPLE_SETTING: "changed" });
+    await turn("third", undefined, { profile: "plan" }, { EXAMPLE_SETTING: "changed" });
+    expect(
+      new Set(
+        frames()
+          .filter((f) => f.method === "session/prompt")
+          .map((f) => f.pid),
+      ).size,
+    ).toBe(3);
   });
   test(`${kind} Stop and a crash both evict without replaying the prompt`, async () => {
     const { turn, events, frames } = setup(kind);
@@ -98,6 +132,33 @@ for (const kind of Object.keys(drivers) as (keyof typeof drivers)[]) {
     expect(new Set(frames().map((f) => f.pid)).size).toBe(3);
   });
 }
+test("idle ACP expires and the per-agent limit evicts the least recently used idle account", async () => {
+  const { turn, frames, home } = setup("antigravity", 1500, 2);
+  const account = (id: string) => ({ account: { id, home } });
+  for (const id of ["a", "b", "a", "c", "b"]) await turn("test", undefined, account(id));
+  const pids = frames()
+    .filter((f) => f.method === "session/prompt")
+    .map((f) => f.pid);
+  expect(pids[0]).toBe(pids[2]);
+  expect(new Set(pids).size).toBe(4);
+  const idle = setup("grok", 20);
+  await idle.turn("first");
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  await idle.turn("second");
+  expect(new Set(idle.frames().map((f) => f.pid)).size).toBe(2);
+});
+
+test("Antigravity separates the model level and a refused effort never duplicates the prompt", async () => {
+  const { turn, frames, events } = setup("antigravity");
+  await turn("task", undefined, { model: "sample-low" });
+  expect(
+    frames()
+      .filter((f) => f.method === "session/set_config_option")
+      .map((f) => f.value),
+  ).toEqual(["sample", "low"]);
+  expect(frames().filter((f) => f.method === "session/prompt")).toHaveLength(1);
+  expect(events.at(-1)).toMatchObject({ type: "done", text: "ok" });
+});
 test("Antigravity forgets an expired resume and invalid attachment, and locks chat", async () => {
   const { turn, events, frames, chats } = setup("antigravity");
   chats.set("account:session", "expired");
@@ -111,4 +172,26 @@ test("Antigravity forgets an expired resume and invalid attachment, and locks ch
   expect(chats.get("account:session")).toBeUndefined();
   await turn("BREACH", undefined, { chat: true });
   expect(events.at(-1)).toMatchObject({ code: "tools_not_locked" });
+});
+
+test("Grok closes before returning, loads without replay and distinguishes auth, quota and model errors", async () => {
+  const { turn, frames, events, home } = setup("grok");
+  await turn("hello");
+  const file = path.join(home, "config.toml");
+  expect(readFileSync(file, "utf8")).toContain('[ui]\nfollow_up_behavior = "steer"');
+  if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
+  expect(frames().at(-1)?.method).toBe("session/close");
+  await turn("TEMP");
+  expect(frames().some((f) => f.method === "session/load")).toBe(true);
+  expect(events.at(-1)).toMatchObject({ code: "grok_failed", retryable: true });
+  await turn("LIMIT");
+  expect(events[0]?.type).toBe("limit");
+  expect(events.at(-1)).toMatchObject({ code: "plan_limit" });
+  await turn("bad", undefined, { model: "missing" });
+  expect(events.at(-1)).toMatchObject({
+    code: "grok_failed",
+    retryable: false,
+    message: expect.stringContaining("sample"),
+  });
+  expect(frames().filter((f) => f.method === "session/prompt")).toHaveLength(3);
 });

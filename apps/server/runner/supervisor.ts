@@ -1981,7 +1981,7 @@ export function workerCommand(
     env: {
       ...l.env,
       ...Object.fromEntries(
-        ["AGENTES_AGY_ACP", "AGENTES_ACP_IDLE_MS", "AGENTES_ACP_MAX_PER_AGENT"].flatMap((k) =>
+        ["AGENTES_GROK_ACP", "AGENTES_AGY_ACP", "AGENTES_ACP_IDLE_MS", "AGENTES_ACP_MAX_PER_AGENT"].flatMap((k) =>
           process.env[k] ? [[k, process.env[k]]] : [],
         ),
       ),

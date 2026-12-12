@@ -1,6 +1,17 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import type { EventEmitter } from "node:events";
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -14,9 +25,12 @@ import {
   type AccountGrant,
   accountEnv,
   accountSignIn,
+  GROK_TEMP_AUTH,
   withoutContainers,
   withoutSignIns,
 } from "./accounts";
+import { AcpError } from "./acp";
+import { type AcpPool, configureEffort, configureModel, ModelRefused, rpcMessage } from "./acp-pool";
 import { ClaudeStreamParser, LIMIT_TEXT } from "./brain";
 import { type CodexBrainEvent, CodexThreads, chatFolder, codexProfileOf, codexThreadKey } from "./brain-codex";
 import { cursorPrompt } from "./brain-cursor";
@@ -31,7 +45,8 @@ import { agentSecrets } from "./secrets";
 import { turnZoneEnv } from "./turn-zone";
 
 /**
- * The Grok branch of `brain.turn` (protocol 43, ADR 0142): one agent turn as one run of xAI's Grok Build CLI
+ * The Grok branch of `brain.turn` (protocol 43, ADR 0142). See acp-pool.ts for persistent sessions.
+ * The fallback runs one turn through xAI's Grok Build CLI
  * (`grok -p --output-format streaming-messages-json`), whose lines are Claude Code's `stream-json` shape and go through
  * the same parser. Flags as `grok --help` and Grok Build 1.0.34's docs (`docs/user-guide/14-headless-mode.md`, `18-sandbox.md`,
  * `22-permissions-and-safety.md`) list them, read 2026-11-04.
@@ -56,7 +71,7 @@ import { turnZoneEnv } from "./turn-zone";
  *   before `init`, or a call that isn't to our bridge.
  * - Our bridge's calls (`use_tool` / `search_tool`) are not repeated as `tool_call`: the engine ran them. Grok's own
  *   tools are, as what the turn tried. Usage is the plan's (`source: "plan"`).
- * - No live steering: `-p` takes nothing mid-turn (`brain.steer` answers `unsupported`).
+ * - ACP supports steering through session/prompt. Only the -p fallback rejects mid-turn input.
  */
 
 const KILL_GRACE_MS = 5000;
@@ -119,17 +134,24 @@ export const GROK_CHAT_DENIED = [
  * mcp`, the run, token, socket and home from the env) or the bridge's URL with the token as a bearer from the env.
  */
 export function grokConfig(input: { command?: string[]; url?: string }): string {
+  const ui = ["[ui]", 'follow_up_behavior = "steer"', ""];
   const q = JSON.stringify;
   const key = `mcp_servers.${CODEX_MCP_SERVER}`;
   const timeouts = ["startup_timeout_sec = 60", "tool_timeout_sec = 360"];
   if (input.url) {
-    return [`[${key}]`, `url = ${q(input.url)}`, `bearer_token_env_var = ${q(CODEX_MCP_ENV[0])}`, ...timeouts, ""].join(
-      "\n",
-    );
+    return [
+      ...ui,
+      `[${key}]`,
+      `url = ${q(input.url)}`,
+      `bearer_token_env_var = ${q(CODEX_MCP_ENV[0])}`,
+      ...timeouts,
+      "",
+    ].join("\n");
   }
   const [command, ...args] = input.command ?? [];
   const names = [...CODEX_MCP_ENV, GROK_RUN_ENV];
   return [
+    ...ui,
     `[${key}]`,
     `command = ${q(command ?? "agentes-runner")}`,
     `args = ${q([...args, "mcp"])}`,
@@ -154,17 +176,39 @@ export const GROK_PLANTED = ["managed_config.toml", "trusted_folders.toml", "lsp
  * Writes `<home>/config.toml` (written whole, then renamed) when it isn't that already, after dropping `GROK_PLANTED`.
  */
 export function writeGrokConfig(home: string, text: string) {
+  const personal = path.join(os.homedir(), ".grok");
+  if (
+    !path.isAbsolute(home) ||
+    path.resolve(home) === personal ||
+    lstatSync(home, { throwIfNoEntry: false })?.isSymbolicLink()
+  )
+    throw new Error("Grok needs a dedicated account folder.");
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  if (realpathSync(home) === (statSync(personal, { throwIfNoEntry: false }) ? realpathSync(personal) : personal))
+    throw new Error("Refusing the personal Grok folder.");
   for (const name of GROK_PLANTED) rmSync(path.join(home, name), { recursive: true, force: true });
   const file = path.join(home, "config.toml");
   try {
-    if (readFileSync(file, "utf8") === text) return;
+    const info = lstatSync(file);
+    if (
+      info.isFile() &&
+      info.nlink === 1 &&
+      (info.mode & 0o777) === 0o600 &&
+      info.size === Buffer.byteLength(text) &&
+      readFileSync(file, "utf8") === text
+    )
+      return;
   } catch {
     // not there yet
   }
   mkdirSync(home, { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, text, { mode: 0o600 });
-  renameSync(tmp, file);
+  const tmp = `${file}.${randomUUID()}.tmp`;
+  writeFileSync(tmp, text, { mode: 0o600, flag: "wx" });
+  try {
+    renameSync(tmp, file);
+  } finally {
+    rmSync(tmp, { force: true });
+  }
 }
 
 /** What a Windows `work` turn is told about its own tools there (`--rules`). */
@@ -188,13 +232,22 @@ export function grokTurnArgs(input: {
   /** The file the prompt was written to, instead of `-p` (Windows). */
   promptFile?: string;
 }): string[] {
-  const ours = `MCPTool(${CODEX_MCP_SERVER}__*)`;
   const effort = grokEffort(input.effort);
   return [
     ...(input.promptFile ? ["--prompt-file", input.promptFile] : ["-p", input.prompt]),
     "--output-format",
     "streaming-messages-json",
     "--include-partial-messages",
+    ...grokPolicy(input),
+    ...(input.model ? ["--model", input.model] : []),
+    ...(effort ? ["--effort", effort] : []),
+    ...(input.chat ? ["--resume", input.chat] : []),
+  ];
+}
+
+function grokPolicy(input: { profile?: CommandProfile; locked?: boolean; windows?: boolean }) {
+  const ours = `MCPTool(${CODEX_MCP_SERVER}__*)`;
+  return [
     "--sandbox",
     "workspace",
     ...(input.locked
@@ -230,9 +283,6 @@ export function grokTurnArgs(input: {
               GROK_WINDOWS_RULES,
             ]
           : ["--permission-mode", "bypassPermissions", "--no-plan"]),
-    ...(input.model ? ["--model", input.model] : []),
-    ...(effort ? ["--effort", effort] : []),
-    ...(input.chat ? ["--resume", input.chat] : []),
   ];
 }
 
@@ -345,6 +395,16 @@ const SESSION_GONE = /session[^\n]*(?:not found|does not exist|no such)|no sessi
 
 /** How a turn that went wrong ends: `limit` then `plan_limit`, `not_logged_in`, or `grok_failed`. */
 export function grokProblem(problem: string, worked = false): CodexBrainEvent[] {
+  if (GROK_TEMP_AUTH.test(problem) && !/invalid_grant/i.test(problem))
+    return [
+      {
+        type: "error",
+        code: "grok_failed",
+        message: "Grok could not refresh authentication temporarily. Try again.",
+        retryable: true,
+        worked,
+      },
+    ];
   if (GROK_LIMIT.test(problem) || LIMIT_TEXT.test(problem)) {
     return [{ type: "limit" }, { type: "error", code: "plan_limit", message: problem, retryable: true, worked }];
   }
@@ -353,6 +413,7 @@ export function grokProblem(problem: string, worked = false): CodexBrainEvent[] 
 }
 
 export interface GrokTurnInput {
+  keepAlive?: boolean;
   runId: string;
   sessionId: string;
   cwd: string;
@@ -369,6 +430,7 @@ export interface GrokTurnInput {
 }
 
 export interface GrokTurnOptions {
+  acp?: { pool: AcpPool; agentId: string; borrowed: boolean };
   chats: CodexThreads;
   emit: (event: CodexBrainEvent) => void;
   signal: AbortSignal;
@@ -412,7 +474,42 @@ export async function runGrokTurn(input: GrokTurnInput, opts: GrokTurnOptions): 
   const clean = (text: string) => (opts.redact ? opts.redact(text) : text);
   const hold = opts.redact ? (opts.redactHold ?? 0) : 0;
 
-  // One retry, as a new chat, when Grok can't find the chat it was to resume.
+  // Only headless init attests the complete native tool list for chat (ADR 0142).
+  // A per-run HTTP bearer must never be retained by the stdio pool either.
+  if (opts.acp && !input.chat && !input.mcp.url && process.env.AGENTES_GROK_ACP !== "0") {
+    const auth = statSync(path.join(input.account.home, "auth.json"), { throwIfNoEntry: false });
+    const policy = grokPolicy({ windows, profile: input.profile });
+    const effort = grokEffort(input.effort);
+    return opts.acp.pool.run(
+      opts.acp.agentId,
+      {
+        kind: "grok",
+        bin: GROK_BIN,
+        args: [...policy, "agent", "--no-leader", ...(effort ? ["--reasoning-effort", effort] : []), "stdio"],
+        identity: JSON.stringify([auth?.ino, auth?.mtimeMs, input.model]),
+        formatToolResult: decodeGrokToolOutput,
+        ownTool: (call) => call.name === "search_tool" || (call.name === "use_tool" && useToolIsOurs(call.rawInput)),
+        recover: (e) => SESSION_GONE.test(rpcMessage(e)) || /invalid session/i.test(rpcMessage(e)),
+        async configure(session, rpc) {
+          await configureModel(session, rpc, input.model);
+          await configureEffort(session, rpc, effort);
+        },
+        problem(e, stderr, worked) {
+          const why = rpcMessage(e);
+          if (e instanceof ModelRefused || /unknown model/i.test(why))
+            return [{ type: "error", code: "grok_failed", message: why, retryable: false }];
+          if (e instanceof AcpError && e.code === -32003) return grokProblem("Grok rate limit", worked);
+          if (GROK_TEMP_AUTH.test(`${why} ${stderr}`))
+            return grokProblem("Authentication is temporarily unavailable", worked);
+          return grokProblem(why, worked);
+        },
+      },
+      input,
+      opts,
+      { ...env, GROK_SANDBOX: "workspace" },
+    );
+  }
+
   for (let attempt = 0; ; attempt++) {
     const chat = opts.chats.get(chatKey);
     const prompt = cursorPrompt(input.system, input.prompt, !chat);
@@ -575,7 +672,9 @@ export async function runGrokTurn(input: GrokTurnInput, opts: GrokTurnOptions): 
           : `Grok Build exited with code ${exit.code ?? "?"}${stderr.trim() ? `: ${stderr.trim()}` : ""}`;
     // The parser named it Claude's: it is Grok's, by Grok's words.
     const events =
-      final?.type === "error" && (final.code === "plan_limit" || final.code === "not_logged_in")
+      !GROK_TEMP_AUTH.test(why) &&
+      final?.type === "error" &&
+      (final.code === "plan_limit" || final.code === "not_logged_in")
         ? [final]
         : grokProblem(clean(why), final?.type === "error" ? final.worked : false);
     for (const event of events) opts.emit(event);
@@ -585,6 +684,7 @@ export async function runGrokTurn(input: GrokTurnInput, opts: GrokTurnOptions): 
 
 /** What the runner's `brain.turn` handler hands the Grok branch. */
 export interface GrokBrainContext {
+  acp?: AcpPool;
   folder: string;
   exec: boolean;
   runnerHome: string;
@@ -668,6 +768,7 @@ export async function handleGrokBrainTurn(
       {
         runId: req.runId,
         sessionId: req.session.id,
+        keepAlive: req.keepAlive,
         cwd,
         ...(typeof req.model === "string" && req.model ? { model: req.model } : {}),
         ...(req.effort ? { effort: req.effort } : {}),
@@ -679,6 +780,7 @@ export async function handleGrokBrainTurn(
         ...(chat ? { chat } : {}),
       },
       {
+        ...(ctx.acp ? { acp: { pool: ctx.acp, agentId: String(req.agent.id), borrowed: false } } : {}),
         chats,
         emit: scope.emit,
         signal: scope.signal,

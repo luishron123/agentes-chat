@@ -402,6 +402,9 @@ export const GROK_QUIET_ENV: Readonly<Record<string, string>> = {
   GROK_DISABLE_AUTOUPDATER: "1",
   // Memory is shared by every turn on the account (several agents', Lodi's): forced off whatever a config says.
   GROK_MEMORY: "0",
+  GROK_IMAGE_GEN: "false",
+  GROK_IMAGE_EDIT: "false",
+  GROK_VIDEO_GEN: "false",
 };
 
 /** What every Antigravity CLI process gets (ADR 0143): no updates of its own (the image pins it), no logo. */
@@ -1360,6 +1363,7 @@ export function parseGrokLogin(output: string, final = false): { url: string; us
   return final || /[?&](?:user_)?code=/i.test(first.url) ? { url: first.url } : null;
 }
 
+export const GROK_TEMP_AUTH = /authentication is temporarily unavailable|still signed in/i;
 const GROK_SIGN_OUT_WORDS = /not (?:authenticated|logged in|signed in)/i;
 const GROK_REVOKED_WORDS = /\binvalid_grant\b/i;
 
@@ -1378,6 +1382,7 @@ export function parseGrokStatus(
   if (!hasAuth) return { loggedIn: false };
   const text = stripAnsi(output);
   if (GROK_REVOKED_WORDS.test(text)) return { loggedIn: false };
+  if (GROK_TEMP_AUTH.test(text)) return { loggedIn: false, statusUnknown: true };
   const saidOut = GROK_SIGN_OUT_WORDS.test(text);
   if (status === 0 && !saidOut) return { loggedIn: true };
   if (saidOut && !refreshDue) return { loggedIn: false };

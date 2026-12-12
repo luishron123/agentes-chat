@@ -13,6 +13,17 @@ import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 
 import path from "node:path";
 
 const args = process.argv.slice(2);
+if (args.includes("agent") && args.at(-1) === "stdio") {
+  if (
+    !args.includes("--sandbox") ||
+    !args.includes("workspace") ||
+    !args.includes("--no-leader") ||
+    process.env.GROK_IMAGE_GEN !== "false"
+  )
+    process.exit(1);
+  await (await import("./fake-acp.mjs")).serve("grok");
+  process.exit(0);
+}
 const env = process.env;
 const home = env.GROK_HOME ?? path.join(env.HOME ?? "/nonexistent", ".grok");
 const auth = path.join(home, "auth.json");

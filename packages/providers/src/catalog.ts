@@ -254,11 +254,25 @@ export const MODEL_CATALOG: Record<string, ModelInfo> = {
     tier: "small",
   },
   // OpenAI, Standard tier, checked on developers.openai.com/api/docs/pricing (2026-10-20, GPT-6.1 Terra
-  // 2026-10-31, GPT-6 Astra 2026-11-09, GPT-6.2 Sol and Astra 2026-11-17); cache writes at the 30-minute rate.
-  // Above 272K prompt tokens, input, cached input and cache writes cost 2×, output 1.5×. Context windows from each
-  // model's page (2026-10-26, Terra's 2026-10-31, Astra's 2026-11-09, 6.2's 2026-11-17).
-  // GPT-6.2 Astra, OpenAI's flagship ("our most capable model"), 4× GPT-6.2 Sol's prices: like GPT-6 Astra, no tier
+  // 2026-10-31, GPT-6 Astra 2026-11-09, GPT-6.2 Sol and Astra 2026-11-17, GPT-6.3 Astra 2026-12-11); cache writes at
+  // the 30-minute rate. Above 272K prompt tokens, input, cached input and cache writes cost 2×, output 1.5×. Context
+  // windows from each model's page (2026-10-26, Terra's 2026-10-31, Astra's 2026-11-09, 6.2's 2026-11-17, 6.3 Astra's
+  // 2026-12-11).
+  // GPT-6.3 Astra, OpenAI's flagship, at GPT-6.2 Astra's prices (4× GPT-6.2 Sol's): like the earlier Astras, no tier
   // and no pick for routing or system tasks, so Automatic never chooses it, people do.
+  "gpt-6.3-astra": {
+    provider: "openai",
+    label: "GPT-6.3 Astra",
+    prices: { input: 8000, output: 40000, cacheRead: 400, cacheWrite: 10000 },
+    longContext: {
+      aboveInputTokens: 272_000,
+      prices: { input: 16000, output: 60000, cacheRead: 800, cacheWrite: 20000 },
+    },
+    contextWindow: 1_050_000,
+    serverSideFallback: false,
+    reasoning: true,
+  },
+  // OpenAI's previous flagship, priced like GPT-6.3 Astra.
   "gpt-6.2-astra": {
     provider: "openai",
     label: "GPT-6.2 Astra",

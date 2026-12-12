@@ -80,6 +80,7 @@ describe("brain settings", () => {
     expect(brainModelOptions("codex").every((o) => o.modelId?.startsWith("gpt"))).toBe(true);
     // Codex offers the catalog's OpenAI rows, the Astras among them; the newest Sol is its default.
     expect(brainModelOptions("codex").map((o) => o.label)).toEqual([
+      "GPT-6.3 Astra",
       "GPT-6.2 Astra",
       "GPT-6.2 Sol",
       "GPT-6 Astra",
@@ -89,8 +90,8 @@ describe("brain settings", () => {
       "GPT-6 Luna",
     ]);
     expect(brainModelOptions("codex")[0]).toMatchObject({
-      value: "gpt-6.2-astra",
-      modelId: "gpt-6.2-astra",
+      value: "gpt-6.3-astra",
+      modelId: "gpt-6.3-astra",
       contextWindow: 1_050_000,
     });
     expect(normalizeBrainModel("codex", "gpt-6-astra")).toBe("gpt-6-astra");

@@ -18,10 +18,12 @@ import {
   shareArtifact,
   TEXT_ARTIFACT_KINDS,
   tableToCsv,
-  updateArtifact,
+  validateContent,
 } from "./artifacts";
 import { folderByPath, folderPath } from "./drive-folders";
 import type { ModelFile } from "./file-reader";
+import { saveTable, saveVersion } from "./live/create";
+import type { LiveDocs } from "./live/docs";
 import { personBehindCall } from "./requester";
 import { replyThreadOf } from "./runs";
 import type { ToolContext, ToolDefinition, ToolOutput, ToolSource } from "./tools/types";
@@ -246,12 +248,12 @@ async function landed(deps: ArtifactDeps, ctx: ToolContext, artifactId: string, 
  * channel and thread (`placeFile`), or with `shared_drive` in the workspace's
  * Drive; the reply carries `meta.artifacts` for the preview card.
  */
-export function createArtifactToolSource(deps: ArtifactDeps): ToolSource {
+export function createArtifactToolSource(deps: ArtifactDeps, live?: LiveDocs): ToolSource {
   const tools: ToolDefinition[] = [
     {
       name: "create_artifact",
       description:
-        "Save a file people can open in the Drive: a document written in Markdown (reports, plans: a live document people and you then edit together, changed with edit_document), a table, a diff, a Mermaid diagram (org charts, flows) or a self-contained HTML page. Use it for anything longer than a chat message or meant to be kept. Its result says who sees it: tell people that, never more.",
+        "Save a file people can open in the Drive: a document written in Markdown (reports, plans: a live document people and you then edit together, changed with edit_document), a spreadsheet from columns and rows (kind table, changed with edit_spreadsheet), a diff, a Mermaid diagram (org charts, flows) or a self-contained HTML page. Use it for anything longer than a chat message or meant to be kept. Its result says who sees it: tell people that, never more.",
       scope: "drive:write",
       inputSchema: {
         type: "object",
@@ -268,10 +270,15 @@ export function createArtifactToolSource(deps: ArtifactDeps): ToolSource {
       async execute(input, ctx) {
         try {
           const kind = input.kind as ArtifactKind;
-          const a = await createArtifact(deps, actorOf(ctx), ctx.orgId, {
-            title: str(input.title),
-            content: contentFrom(kind, input),
-          });
+          const content = contentFrom(kind, input);
+          const title = str(input.title);
+          const a =
+            kind === "table"
+              ? await saveTable(deps, actorOf(ctx), ctx.orgId, {
+                  title,
+                  ...(validateContent(content) as Extract<ArtifactContent, { kind: "table" }>),
+                })
+              : await createArtifact(deps, actorOf(ctx), ctx.orgId, { title, content });
           return {
             content: `Saved "${a.title}" (${a.kind}) as artifact ${a.id}, version 1. ${await fileLanded(deps, ctx, a.id, input.shared_drive, input.folder)}`,
             data: { artifact: { id: a.id, version: a.version, title: a.title } },
@@ -284,7 +291,7 @@ export function createArtifactToolSource(deps: ArtifactDeps): ToolSource {
     {
       name: "update_artifact",
       description:
-        "Save a new version of an artifact (old versions are kept). Send the whole new content and a short note on what changed; an HTML page takes `edits` instead, only what changes. Documents are live files: change them with edit_document instead, and uploaded files (kind file) get new versions with upload_file and artifact_id. With shared_drive or folder and no content, it only moves the file: moving never posts it in the conversation. To move several files, use move_files.",
+        "Save a new version of an artifact (old versions are kept). Send the whole new content and a short note on what changed; an HTML page takes `edits` instead, only what changes. Documents are live files: change them with edit_document instead. A spreadsheet takes columns and rows as a table, replacing all sheets (use edit_spreadsheet for individual cells), and uploaded files (kind file) get new versions with upload_file and artifact_id. With shared_drive or folder and no content, it only moves the file: moving never posts it in the conversation. To move several files, use move_files.",
       scope: "drive:write",
       inputSchema: {
         type: "object",
@@ -318,17 +325,18 @@ export function createArtifactToolSource(deps: ArtifactDeps): ToolSource {
             // No `data.artifact`: a move is filing, and filing never adds the file to the reply.
             return { content: `"${current.title}": ${await fileLanded(deps, ctx, current.id, false, input.folder)}` };
           }
-          let content = contentFrom(current.kind, input);
+          let content = contentFrom(current.kind === "spreadsheet" ? "table" : current.kind, input);
           // Only what changes, on the version just read: saved over that one only (none newer in between).
           let baseVersion: number | undefined;
           if (input.edits !== undefined) {
             if (current.content.kind !== "html")
               throw new Error("edits change an HTML page only: send the whole content");
-            if (input.html !== undefined) throw new Error("send either html (the whole page) or edits, not both");
+            if (Object.keys(contentProperties).some((k) => input[k] !== undefined))
+              throw new Error("send either html (the whole page) or edits, not both");
             content = { kind: "html", html: applyEdits(current.content.html, editsOf(input.edits)) };
             baseVersion = current.version;
           }
-          const a = await updateArtifact(deps, actor, ctx.orgId, current.id, {
+          const a = await saveVersion(deps, live, actor, ctx.orgId, current.id, {
             content,
             note: str(input.note),
             title: str(input.title) || undefined,

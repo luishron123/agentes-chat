@@ -10,6 +10,7 @@ import {
   createChannel,
   createFileArtifact,
   drainOutbox,
+  exportLive,
   fileReach,
   getArtifact,
   grantScopes,
@@ -38,6 +39,7 @@ afterEach(async () => {
   await f?.machineHub?.stop();
   const current = f;
   f = undefined as unknown as Fixture;
+  await current?.live?.stop();
   await current?.close();
 });
 
@@ -52,10 +54,11 @@ const lastText = (req: { messages: unknown[] }) => JSON.stringify(req.messages.a
 type Reply = NonNullable<NonNullable<Parameters<typeof setup>[0]>["reply"]>;
 
 /** @dev on a connected computer with a PDF on it, the Drive and wiki tools; `reply` answers its model calls. */
-async function world(reply?: Reply) {
+async function world(reply?: Reply, live = false) {
   f = await setup({
     machines: true,
     artifactTools: true,
+    live,
     askAgent: true,
     handOff: true,
     chatTools: true,
@@ -510,7 +513,7 @@ describe("update_artifact's edits: an HTML page changed in place", () => {
 
 describe("a routine's own files", () => {
   test("its next run still lists, reads and updates them where they landed", async () => {
-    await world();
+    await world(undefined, true);
     const routine = await channelRoutine(f, { target: { type: "dm" } });
     const first = ctxOf(await agentRunRow(f, (await fire(f, routine.id, new Date())).agentRunId));
     const id = ((await save(first)).data as { artifact: { id: string } }).artifact.id;
@@ -518,14 +521,32 @@ describe("a routine's own files", () => {
     await f.db.update(schema.agentRuns).set({ status: "done" });
     const next = ctxOf(await agentRunRow(f, (await fire(f, routine.id, new Date(Date.now() + 86_400_000))).agentRunId));
     expect((await call(next, "list_artifacts", {})).content).toContain(id);
-    expect((await call(next, "read_artifact", { artifact_id: id })).content).toContain("oi");
+    expect((await call(next, "read_artifact", { artifact_id: id })).content).toContain("read_spreadsheet");
+    const cells = async () => {
+      const csv = await exportLive(
+        { ...f.artifactDeps, live: f.live },
+        {
+          type: "agent",
+          agentId: next.agentId,
+          channelId: next.channelId,
+          runId: next.runId,
+        },
+        f.org.id,
+        id,
+        "csv",
+      );
+      return new TextDecoder().decode(csv.body);
+    };
+    expect(await cells()).toBe("oi\r\n1\r\n");
     expect(
       (await call(next, "update_artifact", { artifact_id: id, note: "semana", columns: ["novo"], rows: [["2"]] }))
         .isError,
     ).toBeFalsy();
+    expect(await cells()).toBe("novo\r\n2\r\n");
     expect((await call(next, "update_artifact", { artifact_id: id, note: "x", shared_drive: true })).content).toContain(
       "the workspace's shared Drive",
     );
+    expect(await cells()).toBe("novo\r\n2\r\n");
   });
 
   test("but not the creator's other files in that DM", async () => {
@@ -818,7 +839,13 @@ describe("who may widen a file to the whole workspace", () => {
     const { bob } = await world();
     const routine = await channelRoutine(f, { target: { type: "dm" } });
     const first = ctxOf(await agentRunRow(f, (await fire(f, routine.id, new Date())).agentRunId));
-    const id = idOf(await save(first));
+    // Existing plain tables remain editable by people as a whole.
+    const { id } = await createArtifact(
+      f.artifactDeps,
+      { type: "agent", agentId: first.agentId, channelId: first.channelId, runId: first.runId },
+      f.org.id,
+      { title: "Relatório", content: { kind: "table", columns: ["oi"], rows: [["1"]] } },
+    );
     await updateArtifact(f.artifactDeps, { type: "person", userId: f.owner.id }, f.org.id, id, {
       content: { kind: "table", columns: ["anotação"], rows: [["privada"]] },
       note: "minha",

@@ -41,6 +41,7 @@ import {
   createHandOffToolSource,
   createIssueToolSource,
   createJobHandlers,
+  createLiveDocs,
   createLocalKeyWrapper,
   createMachineHub,
   createMediaToolSource,
@@ -75,6 +76,7 @@ import {
 } from "../src";
 import { settleProposals } from "../src/context/proposal-review";
 import { type LiveSteeringHooks, listenLiveSteering } from "../src/live-steer";
+import { FAST, quietLog } from "./live-fixtures";
 
 export const SECRET = "test-secret-".padEnd(48, "x");
 
@@ -217,6 +219,7 @@ export async function setup(
     handOff?: boolean;
     /** Add the Drive tools (create_artifact…). Storage is always wired (memory platform store, fake S3). */
     artifactTools?: boolean;
+    live?: boolean;
     /** Add `show_block` and `start_poll` (ADR 0113). */
     blockTools?: boolean;
     /** How `show_block` reaches the web for a block's pictures (a fake web in tests). */
@@ -355,6 +358,9 @@ export async function setup(
     resolveHost: async (host) => (host.endsWith("example.com") ? ["93.184.216.34"] : ["10.0.0.5"]),
   };
   const artifactDeps: ArtifactDeps = { db, blobs: createBlobStoreResolver(storage), pubsub };
+  const live = options.live
+    ? createLiveDocs({ ...artifactDeps, pubsub, replicaId: "replica-a", log: quietLog, timing: FAST })
+    : undefined;
   const machineHub = options.machines ? createMachineHub({ db, pubsub, replicaId: "replica-a" }) : null;
   const sandboxDeps: SandboxDeps | null = machineHub
     ? { db, machines: { hub: machineHub }, publicUrl: "http://localhost:3000" }
@@ -395,7 +401,7 @@ export async function setup(
           }),
         ]
       : []),
-    ...(options.artifactTools ? [createArtifactToolSource(artifactDeps)] : []),
+    ...(options.artifactTools ? [createArtifactToolSource(artifactDeps, live)] : []),
     ...(options.blockTools ? [createBlockToolSource(artifactDeps, options.blockWeb)] : []),
     ...(options.chatTools
       ? [
@@ -498,6 +504,7 @@ export async function setup(
     s3,
     storage,
     artifactDeps,
+    live,
     sandboxDeps,
     machineHub,
     missionDeps: { db, ...missionDeps },

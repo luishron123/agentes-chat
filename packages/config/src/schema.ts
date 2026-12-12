@@ -186,6 +186,33 @@ export const envVars = {
     description: "Runner only. Set to 0 to use one Grok command per turn.",
     section: "Server",
   },
+  CLI_LIVE_UPDATE: {
+    schema: z.enum(["0", "1"]).default("1"),
+    description: "Refresh official CLI pins on the server. Set to 0 for the built-in pins.",
+    section: "Server",
+  },
+  CLI_LIVE_INTERVAL_MS: {
+    schema: z.coerce.number().int().min(60000).max(604800000).default(21600000),
+    description: "Time between stable CLI release checks in milliseconds.",
+    section: "Server",
+  },
+  CLI_LIVE_DIR: {
+    schema: z.string().min(1).optional(),
+    description:
+      "Private writable server directory for cli-pins-live.json. Defaults to the server user home under .agentes-chat.",
+    section: "Server",
+  },
+  CLI_VERSION_LOCKS: {
+    schema: z
+      .string()
+      .regex(
+        /^(?:claude|codex|opencode|grok|antigravity)=(?:base|\d+\.\d+\.\d+)(?:,(?:claude|codex|opencode|grok|antigravity)=(?:base|\d+\.\d+\.\d+))*$/,
+      )
+      .optional(),
+    description:
+      "Comma-separated exact pins, e.g. grok=base,codex=0.177.3. Only built-in and previously verified cached versions are eligible. Missing versions use the built-in pin.",
+    section: "Server",
+  },
   WEB_DIR: {
     schema: z.string().default("./public"),
     description:

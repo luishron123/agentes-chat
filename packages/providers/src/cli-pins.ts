@@ -72,6 +72,8 @@ export interface CliBuild {
 }
 
 export interface CliPin {
+  /** Operator lock. Prefer the verified build even over a newer user installation. */
+  exact?: boolean;
   version: string;
   builds: Partial<Record<PinPlatform, CliBuild>>;
 }
@@ -499,7 +501,7 @@ export function pinPlatformOf(platform: string, arch: string, musl: boolean): Pi
 
 /** The person's own copy runs when it is at the pinned version or newer (a line with no version never does). */
 export const ownCopyServes = (pin: CliPin, versionLine: string | null | undefined) =>
-  cliVersionAtLeast(versionLine, pin.version) === true;
+  !pin.exact && cliVersionAtLeast(versionLine, pin.version) === true;
 
 const HEX = { sha256: /^[0-9a-f]{64}$/, sha512: /^[0-9a-f]{128}$/ } as const;
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -515,6 +517,7 @@ export function parseCliPins(v: unknown): Partial<CliPins> | null {
   for (const cli of PIN_CLIS) {
     const pin = v[cli];
     if (!isObj(pin) || typeof pin.version !== "string" || !/^[\w.+-]{1,60}$/.test(pin.version)) continue;
+    if (cli !== "cursor" && !/^(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}$/.test(pin.version)) continue;
     if (!isObj(pin.builds)) continue;
     const builds: CliPin["builds"] = {};
     for (const platform of PIN_PLATFORMS) {
@@ -548,7 +551,8 @@ export function parseCliPins(v: unknown): Partial<CliPins> | null {
         ...(typeof b.from === "string" ? { from: b.from } : {}),
       };
     }
-    if (Object.keys(builds).length) out[cli] = { version: pin.version, builds };
+    if (Object.keys(builds).length)
+      out[cli] = { version: pin.version, builds, ...(pin.exact === true ? { exact: true } : {}) };
   }
   return Object.keys(out).length ? out : null;
 }

@@ -793,6 +793,7 @@ export async function decideApproval(
 type SteerMessage = BrainSteerRequest["messages"][number];
 
 interface AppLive {
+  generation: number;
   key: string;
   /** Also the MCP bridge's id (`mcp --run <id>`). */
   id: string;
@@ -862,6 +863,13 @@ export class CodexAppServers implements CodexAppRunner {
 
   constructor(private readonly opts: CodexAppServersOptions) {
     this.log = opts.log ?? (() => {});
+  }
+
+  private generation = 0;
+  retireBinary() {
+    this.generation++;
+    this.broken.clear();
+    for (const live of this.live.values()) if (!live.busy) this.drop(live);
   }
 
   setLimits(limits: { idleMs?: number; maxProcesses?: number }) {
@@ -1036,6 +1044,7 @@ export class CodexAppServers implements CodexAppRunner {
     input: CodexTurnInput & { version: string },
     opts: CodexTurnOptions,
   ): Promise<AppLive | null> {
+    const generation = this.generation;
     const id = randomUUID();
     const token = newMcpToken();
     const base: NodeJS.ProcessEnv = {
@@ -1122,6 +1131,7 @@ export class CodexAppServers implements CodexAppRunner {
     };
     this.opts.runs.set(id, bridge);
     const live: AppLive = {
+      generation,
       key,
       id,
       agentId: input.agentId ?? "",
@@ -1183,7 +1193,8 @@ export class CodexAppServers implements CodexAppRunner {
       live.turn = null;
       live.lastUsed = Date.now();
       if (live.bridge && this.opts.runs.has(live.id)) this.opts.runs.set(live.id, live.bridge);
-      if (this.live.get(live.key) === live) this.armIdle(live);
+      if (live.generation !== this.generation) this.drop(live);
+      else if (this.live.get(live.key) === live) this.armIdle(live);
       this.trim(live.agentId);
     }
   }

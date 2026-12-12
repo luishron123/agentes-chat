@@ -1055,3 +1055,24 @@ test("two different messages that read alike are both sent", () => {
   }
   expect(sent.join("")).toBe("Feito.\n\nFeito.");
 });
+
+test.skipIf(!posix)(
+  "a new Codex binary retires a busy server only after the answer",
+  async () => {
+    const t = await setup();
+    const turn = start(t.ctx, request(3, "WAIT for news"));
+    await waitFor(() => deltas(turn.events).includes("Working"), 10000);
+    t.app.retireBinary();
+    expect(t.app.size).toBe(1);
+    expect(
+      (await t.app.steer(AGENT.id, { runId: run(3), session: SESSION, messages: [{ uuid: U1, text: "finish" }] }))
+        .status,
+    ).toBe("accepted");
+    await turn.done;
+    expect(turn.events.at(-1)?.type).toBe("done");
+    expect(t.app.size).toBe(0);
+    await start(t.ctx, request(4, "Say pong")).done;
+    expect(t.starts()).toHaveLength(2);
+  },
+  20000,
+);

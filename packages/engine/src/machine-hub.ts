@@ -46,7 +46,7 @@ import {
 } from "@agenteschat/adapters";
 import { and, type Database, eq, inArray, lt, schema, sql } from "@agenteschat/db";
 import type { ToolImage } from "@agenteschat/providers";
-import { CLI_PINS } from "@agenteschat/providers/cli-pins";
+import { CLI_PINS, type CliPins, type PinPlatform, pinPlatformOf } from "@agenteschat/providers/cli-pins";
 import { proxyForMachine } from "./agent-proxies";
 import { getAgentCached } from "./agents";
 import { UUID } from "./authority";
@@ -351,6 +351,8 @@ interface Pending {
 }
 
 export interface MachineConnection {
+  cliPlatform?: PinPlatform | null;
+  receivedPins?: boolean;
   readonly connectionId: string;
   readonly socket: MachineSocket;
   machineId: string | null;
@@ -654,6 +656,13 @@ export function createMachineHub(deps: MachineHubDeps) {
   const holderSilentMs = 5 * heartbeatMs + Math.min(40_000, heartbeatMs * 1.6);
   /** Sockets on this replica, by machine id. */
   const local = new Map<string, MachineConnection>();
+  let pins = CLI_PINS;
+  let platformChanged = () => {};
+  const sendPins = (conn: MachineConnection) => {
+    // Until the first digest exists for a newly connected architecture, serve its built-in build.
+    const selected = conn.cliPlatform && pins.grok.builds[conn.cliPlatform] ? pins : { ...pins, grok: CLI_PINS.grok };
+    send(conn, { type: "clis.pins", pins: selected as unknown as Record<string, unknown> });
+  };
   /** Cross-replica requests this replica is running, to cancel them. */
   const running = new Map<string, AbortController>();
   /** `mcp.call`s this process answers, by machine and `callId`: a copy sent here waits on the same answer. */
@@ -1017,7 +1026,10 @@ export function createMachineHub(deps: MachineHubDeps) {
     startPings(conn);
     // The pin list its runner fetches the coding CLIs by (ADR 0228 §6): this server's, so a new pin needs no new runner.
     if (conn.protocol >= CLI_COPIES_PROTOCOL) {
-      send(conn, { type: "clis.pins", pins: CLI_PINS as unknown as Record<string, unknown> });
+      conn.cliPlatform = frame.clis?.fetchable?.includes("grok") ? pinPlatformOf(frame.os, frame.arch, false) : null;
+      conn.receivedPins = true;
+      sendPins(conn);
+      if (conn.cliPlatform) platformChanged();
     }
     // The workspace's own computer (ADR 0056 §10): ready on its first hello, with its agents, before they are listed.
     const readyEmail = deps.readyEmail ? { ...deps.readyEmail, machines: hub } : null;
@@ -1744,6 +1756,15 @@ export function createMachineHub(deps: MachineHubDeps) {
 
   const hub = {
     replicaId,
+    activeCliPlatforms: () =>
+      new Set([...local.values()].flatMap((c) => (!c.closed && c.cliPlatform ? [c.cliPlatform] : []))),
+    onCliPlatform(cb: () => void) {
+      platformChanged = cb;
+    },
+    publishCliPins(next: CliPins) {
+      pins = next;
+      for (const conn of local.values()) if (conn.receivedPins) sendPins(conn);
+    },
 
     /** A socket opened on `/api/machines/connect`: it has `HELLO_TIMEOUT_MS` to say `hello`. */
     open(socket: MachineSocket): MachineConnection {

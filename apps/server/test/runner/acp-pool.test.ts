@@ -1,11 +1,14 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { AcpPool } from "../../runner/acp-pool";
 import { type AntigravityTurnOptions, runAntigravityTurn } from "../../runner/brain-antigravity";
 import { type CodexBrainEvent, CodexThreads } from "../../runner/brain-codex";
 import { runGrokTurn } from "../../runner/brain-grok";
+import { CliCopies } from "../../runner/cli-copies";
+import { pickedCli, setCliPick } from "../../runner/executors";
 import { removeDirs, tempDir, waitFor } from "./helpers";
 
 const dirs: string[] = [];
@@ -140,3 +143,50 @@ test("Grok closes before returning, loads without replay and distinguishes auth,
   });
   expect(frames().filter((f) => f.method === "session/prompt")).toHaveLength(3);
 });
+
+for (const kind of Object.keys(drivers) as (keyof typeof drivers)[]) {
+  test(`clis.pins updates ${kind} without breaking a running prompt`, async () => {
+    const { turn, frames, events, pool, steer, home } = setup(kind);
+    const task = turn("WAIT");
+    await waitFor(() => events.some((e) => e.type === "text_delta"));
+    const bytes = Buffer.from("#!/bin/sh\nexit 1\n");
+    const name = kind === "grok" ? "grok" : "agy";
+    const copies = new CliCopies({
+      home,
+      log: () => {},
+      platform: "linux-x64",
+      own: async () => null,
+      inUse: (c) => c === kind,
+      onChange: (c) => {
+        if (c === kind) pool.retire(kind);
+      },
+      onFetch: () => {},
+      fetch: (async () => new Response(bytes)) as unknown as typeof fetch,
+    });
+    try {
+      await copies.setPins({
+        [kind]: {
+          version: "9.0.0",
+          builds: {
+            "linux-x64": {
+              url: "https://example.com/cli",
+              archive: "file",
+              executable: name,
+              hash: { algorithm: "sha256", value: createHash("sha256").update(bytes).digest("hex") },
+            },
+          },
+        },
+      });
+      await copies.check();
+      expect(pickedCli(name)).toContain("9.0.0");
+      expect(steer("one")?.status).toBe("accepted");
+      expect(steer("two")?.status).toBe("accepted");
+      await task;
+      expect(events.at(-1)?.type).toBe("done");
+      await turn("next");
+      expect(new Set(frames().map((f) => f.pid)).size).toBe(2);
+    } finally {
+      setCliPick(name, undefined);
+    }
+  });
+}

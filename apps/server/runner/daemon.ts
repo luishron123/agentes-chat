@@ -772,17 +772,20 @@ export class RunnerDaemon implements RequestObserver {
           ...(system
             ? {
                 shared: { bin: path.dirname(SYSTEM_LAUNCHER) },
-                own: async (cli: PinCli, pinned: string) =>
-                  (await agentsCopy(CLI_COMMAND[cli], opts.home, opts.agentsRun)) === null
-                    ? null
-                    : { file: CLI_COMMAND[cli], version: pinned },
+                own: async (cli: PinCli) => {
+                  const version = await agentsCopy(CLI_COMMAND[cli], opts.home, opts.agentsRun);
+                  return version ? { file: CLI_COMMAND[cli], version } : null;
+                },
               }
             : {}),
           log: opts.log,
           // Git for Windows is wanted where Claude Code is, on Windows: its bash is Claude Code's shell there.
           inUse: (cli) =>
             this.accounts.snapshot()?.some((a) => CLI_OF_BRAIN[a.kind] === (cli === "git" ? "claude" : cli)) ?? false,
-          onChange: () => {
+          onChange: (cli) => {
+            if (cli === "codex") this.session?.codexApp.retireBinary();
+            if (cli === "antigravity" || cli === "grok") this.session?.acp.retire(cli);
+            this.session?.supervisor?.stateChanged();
             void this.clisLook().then(() => this.accounts.refresh(true).catch(() => undefined));
           },
           onFetch: (cli, fetch) => this.send({ type: "cli.fetch", cli, fetch }),
@@ -1392,6 +1395,7 @@ export class RunnerDaemon implements RequestObserver {
     return {
       access: this.access(),
       paused: this.pauseState(),
+      ...(this.copies?.forAgents ? { cliPicks: this.copies.workerPicks() } : {}),
       privateNetwork: Boolean(
         (this.session?.network ?? c)?.networkLauncher || (this.session?.network ?? c)?.networkMark,
       ),

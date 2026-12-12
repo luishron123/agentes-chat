@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { MACHINE_PROTOCOL_VERSION, orgTopic, parseRunnerFrame, type ServerFrame } from "@agenteschat/adapters";
 import { and, eq, schema } from "@agenteschat/db";
+import { CLI_PINS } from "@agenteschat/providers/cli-pins";
 import {
   accessNotice,
   authenticateMachine,
@@ -440,6 +441,20 @@ describe("pause (protocol 9)", () => {
 });
 
 describe("the agents frame (protocol 9)", () => {
+  test("a connected Windows runner receives the live Grok build only after its own digest exists", async () => {
+    f = await setup({ machines: true });
+    const hub = f.machineHub as MachineHub;
+    const paired = await pairMachine(deps(), f.owner.id, f.org.id, COMPUTER);
+    const runner = fakeRunner(hub);
+    const grok = { ...CLI_PINS.grok, version: "9.0.0" };
+    hub.publishCliPins({ ...CLI_PINS, grok: { ...grok, builds: { "linux-x64": grok.builds["linux-x64"] } } });
+    await runner.hello(paired.token, { os: "windows", arch: "arm64", clis: { fetchable: ["grok"], fetch: {} } });
+    expect([...hub.activeCliPlatforms()]).toEqual(["win32-arm64"]);
+    const sent = () => runner.sent.filter((frame) => frame.type === "clis.pins");
+    expect(sent()).toMatchObject([{ pins: { grok: { version: CLI_PINS.grok.version } } }]);
+    hub.publishCliPins({ ...CLI_PINS, grok });
+    expect(sent().at(-1)).toMatchObject({ pins: { grok: { version: "9.0.0" } } });
+  });
   test("sent after welcome and again when an agent is pointed at or away, renamed or re-styled", async () => {
     f = await setup({ machines: true });
     const hub = f.machineHub as MachineHub;

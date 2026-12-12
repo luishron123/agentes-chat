@@ -134,7 +134,7 @@ export interface CliCopiesOptions {
   /** Whether a CLI is wanted here though no turn asks yet: an account of it on this computer. */
   inUse: (cli: PinCli) => boolean;
   /** A copy started or stopped being the one to run: the CLIs and the accounts' models are looked at again. */
-  onChange: () => void;
+  onChange: (cli: PinCli) => void;
   /** A fetch moved on (throttled), ended or failed: told to the server (`cli.fetch`). */
   onFetch: (cli: PinCli, state: CliFetchState) => void;
   /** Tests. */
@@ -153,6 +153,26 @@ export interface CliCopiesOptions {
 
 export class CliCopies {
   private pins: CliPins;
+  private changing = Promise.resolve();
+  private readonly leases = new Set<Promise<void>>();
+  private readonly used = new Set<string>();
+
+  /** Workers get only paths chosen by the supervisor, never a path from the server. */
+  workerPicks() {
+    return Object.fromEntries(
+      [...this.picked].flatMap(([cli, file]) =>
+        file && ["claude", "codex", "grok", "antigravity", "opencode"].includes(cli) ? [[CLI_COMMAND[cli], file]] : [],
+      ),
+    );
+  }
+
+  private withPins(work: () => Promise<void>) {
+    return this.changing.then(() => {
+      const task = work().finally(() => this.leases.delete(task));
+      this.leases.add(task);
+      return task;
+    });
+  }
   private readonly platform: PinPlatform | null;
   private running: Promise<void> | null = null;
   private readonly fetching = new Map<PinCli, Promise<string>>();
@@ -179,13 +199,32 @@ export class CliCopies {
   async setPins(raw: unknown) {
     const given = parseCliPins(raw);
     if (!given) return;
-    const next = { ...CLI_PINS, ...given };
-    if (JSON.stringify(next) === JSON.stringify(this.pins)) return;
-    this.pins = next;
-    await writeFile(path.join(this.opts.home, "cli-pins.json"), JSON.stringify(given), { mode: 0o600 }).catch(
-      () => undefined,
-    );
-    void this.check();
+    // Never combine a download at one version with another version's directory or launch arguments.
+    let changed = false;
+    this.changing = this.changing.then(async () => {
+      await Promise.allSettled([...this.leases]);
+      const next = { ...CLI_PINS, ...given };
+      if (JSON.stringify(next) === JSON.stringify(this.pins)) return;
+      const file = path.join(this.opts.home, "cli-pins.json"),
+        tmp = `${file}.${process.pid}.tmp`;
+      try {
+        await writeFile(tmp, JSON.stringify(given), { mode: 0o600, flag: "wx" });
+        await rename(tmp, file);
+      } catch {
+        this.opts.log("Could not keep CLI pins for the next start");
+      } finally {
+        await rm(tmp, { force: true }).catch(() => {});
+      }
+      for (const cli of PIN_CLIS) if (next[cli].version !== this.pins[cli].version) this.failedAt.delete(cli);
+      this.pins = next;
+      changed = true;
+    });
+    await this.changing;
+    if (!changed) return;
+    // Even a check already past this CLI must look at its new pin.
+    const was = this.running;
+    if (was) void was.then(() => this.check());
+    else void this.check();
   }
 
   /** Where `cli`'s pinned build goes. */
@@ -198,7 +237,7 @@ export class CliCopies {
   check(): Promise<void> {
     this.running ??= (async () => {
       for (const cli of PIN_CLIS) {
-        await this.look(cli).catch((err: unknown) =>
+        await this.withPins(() => this.look(cli)).catch((err: unknown) =>
           this.opts.log(`${cli}: ${err instanceof Error ? err.message : String(err)}`),
         );
       }
@@ -225,18 +264,21 @@ export class CliCopies {
    * `cli` ready to run now, for a turn or a sign-in: the person's own when it serves, else the runner's copy, fetched
    * at once if it isn't here (no waiting out an earlier failure). Throws, in words for the person, when it can't be.
    */
-  async ensure(cli: PinCli): Promise<void> {
+  ensure(cli: PinCli) {
+    return this.withPins(() => this.prepare(cli));
+  }
+  private async prepare(cli: PinCli): Promise<void> {
     const own = await this.ownOf(cli);
     if (own && ownCopyServes(this.pins[cli], own.version)) return this.use(cli, undefined);
     const file = this.file(cli);
     if (!file) {
-      if (own) return;
+      if (own && !this.pins[cli].exact) return;
       throw new RunnerError("not_found", `${cliName(cli)} isn't on this computer, and ${FAILURE_WORDS.no_build}.`);
     }
     try {
       await this.use(cli, isExecutable(file) ? file : await this.fetchOnce(cli));
     } catch (err) {
-      if (own) return;
+      if (own && !this.pins[cli].exact) return;
       const why = FAILURE_WORDS[failureOf(err)];
       throw new RunnerError("internal", `Couldn't get ${cliName(cli)} ready on this computer: ${why}.`);
     }
@@ -321,7 +363,8 @@ export class CliCopies {
     this.opts.log(
       file ? `${cli}: running the runner's own ${this.pins[cli].version}` : `${cli}: running the computer's own`,
     );
-    this.opts.onChange();
+    if (file) this.used.add(this.folder(cli));
+    this.opts.onChange(cli);
     if (file) await this.prune(cli, this.folder(cli));
   }
 
@@ -352,7 +395,7 @@ export class CliCopies {
     const root = path.dirname(keep);
     for (const name of await readdir(root).catch(() => [] as string[])) {
       const dir = path.join(root, name);
-      if (name.startsWith(`${cli}-`) && !name.includes(".tmp") && dir !== keep) {
+      if (name.startsWith(`${cli}-`) && !name.includes(".tmp") && dir !== keep && !this.used.has(dir)) {
         await rm(dir, { recursive: true, force: true }).catch(() => undefined);
       }
     }
@@ -374,6 +417,7 @@ export class CliCopies {
         redirect: "follow",
         signal: AbortSignal.timeout(FETCH_MS),
       });
+      if (res.url && !res.url.startsWith("https://")) throw new FetchError("failed", "Insecure redirect");
       if (!res.ok || !res.body) {
         throw new FetchError(res.status >= 500 ? "offline" : "failed", `download failed: HTTP ${res.status}`);
       }

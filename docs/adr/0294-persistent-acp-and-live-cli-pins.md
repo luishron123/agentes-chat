@@ -1,0 +1,33 @@
+# 0294. Persistent ACP sessions and live CLI pins
+
+This amends ADRs 0142, 0143 and 0228 §6. The account, rotation, sandbox and chat restrictions of ADRs 0053, 0137,
+0142 and 0143 still apply. Existing runners need one upgrade to gain ACP and process retirement.
+
+The runner and each agent worker own an ACP pool. A lease belongs to one CLI, account and agent. Session lookup
+still uses the account and engine conversation. A different profile, working directory, environment, authentication
+file or selected executable retires the process. The MCP relay knows the server token only during a lease. It can
+list tools during setup and call them only during a prompt. Borrowed Google credentials require eviction at release.
+An idle process expires after AGENTES_ACP_IDLE_MS (600000 by default). AGENTES_ACP_MAX_PER_AGENT defaults to 2.
+A new key displaces the least recently used idle process. When all slots are busy it returns a retryable error.
+
+Antigravity resumes saved sessions. Stop discards the loaded conversation. A stale sign-in during resume gets one
+fresh process and a new session with the engine context. No submitted prompt is replayed after a crash. Grok closes
+each session before reuse and loads the saved id on the next turn. Grok chat keeps the headless tool-list guard,
+since its native ACP tool list cannot be attested. HTTP bridges with per-run credentials stay single-use.
+Set AGENTES_AGY_ACP=0 or AGENTES_GROK_ACP=0 in the runner environment to select the corresponding command path.
+Restart the affected runner after changing its environment.
+
+Each socket-serving server checks stable releases after boot and every CLI_LIVE_INTERVAL_MS (21600000 by default).
+CLI_LIVE_DIR must be private, writable and persistent. Its default is ~/.agentes-chat. The server writes
+cli-pins-live.json by rename. Give each replica its own cache. No new infrastructure is required. The server
+pushes updates to connected protocol 86+ runners and includes current pins at welcome. Earlier runners retain
+their own behavior. The fetchers are shared with scripts/cli-pins.ts. GitHub digests and vendor manifests are
+trusted over HTTPS. Grok publishes no independent digest. The server hashes the official HTTPS response once per
+active platform and version. This detects a different runner download but cannot detect a compromised vendor.
+The runner verifies downloads in a staging folder. An old executable used during this runner lifetime remains
+available until a later runner start, including while a turn or its children still need the old files.
+
+CLI_LIVE_UPDATE=0 restores static pins. With updates enabled, CLI_VERSION_LOCKS accepts comma-separated pairs such
+as grok=base,codex=0.177.3. A lock selects a verified cached version (five retained per CLI) or the bundled version
+if unavailable. Exact selection requires an updated runner. Change the environment and restart the relevant
+process to apply these switches. A normal vendor release requires neither a server rebuild nor a restart.

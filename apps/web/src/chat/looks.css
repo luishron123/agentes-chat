@@ -252,8 +252,12 @@
   width: 14px;
   height: 14px;
 }
-.ac-msg[data-look="bubbles"]:not(.ac-msg--streaming) .ac-msg__text .md > p:last-child::after,
-.ac-msg[data-look="bubbles"]:not(.ac-msg--streaming) .ac-msg__text .md > :is(ul, ol):last-child > li:last-child::after {
+.ac-msg[data-look="bubbles"]:not(.ac-msg--streaming) .ac-msg__text .md:not(.msg-clip--cut) > p:last-child::after,
+.ac-msg[data-look="bubbles"]:not(.ac-msg--streaming)
+  .ac-msg__text
+  .md:not(.msg-clip--cut)
+  > :is(ul, ol):last-child
+  > li:last-child::after {
   /* The time's own words, unseen, in the time's type: as wide as "23:43", "11:43 PM" or "오후 11:43" is drawn. A time
      that isn't plain words keeps the widest clock's room. A float, not an inline-block: WebKit maps a point under the
      last line to its line's last box, and generated content there maps to the paragraph's start (a drag that lets go

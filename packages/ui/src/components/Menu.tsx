@@ -391,7 +391,7 @@ export function MenuAt({
   align = "start",
   children,
 }: {
-  at: { x: number; y: number; width?: number; height?: number };
+  at: { x: number; y: number; width?: number; height?: number; owner?: Element };
   onClose: () => void;
   follows?: boolean;
   label?: string;
@@ -406,6 +406,8 @@ export function MenuAt({
     const onScroll = (e: Event) => {
       // Scrolling a long menu itself keeps it open.
       if (e.target instanceof Element && e.target.closest(".ac-menu--at")) return;
+      // A sidebar, preview or background chat can scroll while this menu takes focus.
+      if (at.owner && e.target instanceof Element && !e.target.contains(at.owner)) return;
       onClose();
     };
     window.addEventListener("blur", close);
@@ -418,7 +420,7 @@ export function MenuAt({
       window.removeEventListener("resize", close);
       window.removeEventListener("scroll", onScroll, true);
     };
-  }, [onClose, follows]);
+  }, [onClose, follows, at.owner]);
   return (
     <DropdownMenu.Root open onOpenChange={(open) => !open && onClose()} modal={false}>
       <DropdownMenu.Trigger asChild>

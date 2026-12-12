@@ -5508,8 +5508,14 @@ export const TimelineMessage = memo(function TimelineMessage({
           mentionsMe && !reminder && "ac-msg--mentions-me",
           wide && "ac-msg--wide",
         )}
-        onMouseEnter={feedback ? () => setActive(true) : undefined}
-        onFocus={feedback ? () => setActive(true) : undefined}
+        onMouseEnter={(e) => {
+          if (feedback) setActive(true);
+          placeMessageActions(e.currentTarget);
+        }}
+        onFocus={(e) => {
+          if (feedback) setActive(true);
+          placeMessageActions(e.currentTarget);
+        }}
         onContextMenu={live || readOnly ? undefined : menu.onContextMenu}
         avatar={
           m.author.type === "app" ? (
@@ -5865,6 +5871,20 @@ export const TimelineMessage = memo(function TimelineMessage({
   );
   return helpingLook ? <MessageLookContext.Provider value={helpingLook}>{row}</MessageLookContext.Provider> : row;
 });
+
+// Measure only the row in use. Right-aligned messages already have the bar beside them.
+function placeMessageActions(row: HTMLElement) {
+  if (row.dataset.look !== "bubbles" || row.classList.contains("ac-msg--own")) return;
+  const bar = row.querySelector<HTMLElement>(".ac-msg__actions");
+  const bubble = row.querySelector<HTMLElement>(".ac-msg__text");
+  if (!bar || !bubble || !bar.offsetParent) return;
+  const bounds = bar.offsetParent.getBoundingClientRect();
+  const edge = bubble.getBoundingClientRect();
+  const room = bounds.right - edge.right - bar.offsetWidth - 8;
+  // Align with its first line where there is room and sit above the text on a narrow screen.
+  bar.style.right = `${Math.max(12, room)}px`;
+  bar.style.top = `${Math.max(0, edge.top - bounds.top) + (room >= 12 ? 16 : -8)}px`;
+}
 
 function isSecretRequest(v: unknown): v is SecretRequest {
   if (!v || typeof v !== "object") return false;

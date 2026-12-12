@@ -47,6 +47,23 @@ const mainBox = () =>
 const panel = () => screen().getByRole("complementary", { name: "Thread" });
 
 describe("Responder on an agent's message", () => {
+  test("a browser Control-click on the words keeps both replies while an unrelated pane scrolls", async () => {
+    delete win().__agentesDesktop;
+    delete win().__TAURI_INTERNALS__;
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(seedState()) });
+    await settle(8);
+    const words = article("m-2").querySelector(".ac-msg__text p") ?? article("m-2");
+    await act(async () => fireEvent.contextMenu(words, { button: 0, ctrlKey: true, clientX: 30, clientY: 80 }));
+    await settle(2);
+    const other = document.createElement("aside");
+    document.body.append(other);
+    try {
+      await act(async () => fireEvent.scroll(other));
+      expect(replies(screen().getByRole("menu", { name: "Ações" }))).toEqual(["Responder", "Responder em thread"]);
+    } finally {
+      other.remove();
+    }
+  });
   test("in a channel: Responder and Responder em thread; a person's message keeps its one Responder", async () => {
     await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(seedState()) });
     await settle(8);

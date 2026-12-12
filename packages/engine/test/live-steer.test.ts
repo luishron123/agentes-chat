@@ -484,6 +484,23 @@ async function inboxRun(fx: Fixture) {
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+test("an ACP read before the steer reply joins the conversation exactly once", async () => {
+  f = await setup();
+  const events = f.listen(f.general.id);
+  const { msg, live, pending } = await inboxRun(f);
+  live.steerable(async (messages) => {
+    const accepted = messages.map((m) => m.uuid);
+    live.read(accepted);
+    live.read(accepted);
+    return { status: "accepted", accepted };
+  });
+  await waitUntil(() => events.some((e) => e.type === "agent.run.delivered"));
+  expect(await live.endTurn()).toEqual([]);
+  expect(events.filter((e) => e.type === "agent.run.read").map((e) => e.messageIds)).toEqual([[msg.id]]);
+  expect(await pending()).toEqual([]);
+  live.close();
+});
+
 test("a turn whose CLI is still starting (no_turn) gets the message on a retry once it can take it", async () => {
   f = await setup();
   const fx = f;

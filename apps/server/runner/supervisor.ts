@@ -1978,7 +1978,14 @@ export function workerCommand(
   return {
     argv: [...l.prefix, ...runner, "worker", "--agent", user.id, "--dir", l.home, "--home", home],
     cwd: l.home,
-    env: l.env,
+    env: {
+      ...l.env,
+      ...Object.fromEntries(
+        ["AGENTES_AGY_ACP", "AGENTES_ACP_IDLE_MS", "AGENTES_ACP_MAX_PER_AGENT"].flatMap((k) =>
+          process.env[k] ? [[k, process.env[k]]] : [],
+        ),
+      ),
+    },
   };
 }
 

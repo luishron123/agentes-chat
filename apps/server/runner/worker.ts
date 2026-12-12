@@ -16,6 +16,7 @@ import {
 } from "@agenteschat/adapters/machine-protocol";
 import { realFoldersFor } from "./access";
 import { agentAccountHome, agentAccountsDir, grantOf, lentAccounts } from "./accounts";
+import { AcpPool } from "./acp-pool";
 import { dropAgySignIns } from "./agy-home";
 import { BrainManager, readyRoom, turnContext } from "./brain";
 import { CodexAppServers } from "./brain-codex-app";
@@ -629,6 +630,7 @@ export async function runWorker(o: WorkerOptions): Promise<number> {
     log,
   });
   const codexRuns = new Map<string, McpTaskInfo>();
+  const acp = new AcpPool(codexRuns);
   const codexApp = new CodexAppServers({
     runs: codexRuns,
     ...codexLimits(),
@@ -815,6 +817,7 @@ export async function runWorker(o: WorkerOptions): Promise<number> {
       mcp: mcpCommand,
       runs: codexRuns,
       app: codexApp,
+      acp,
       accounts,
       ...(cli ? { spawn: cli } : {}),
     },
@@ -888,6 +891,7 @@ export async function runWorker(o: WorkerOptions): Promise<number> {
   desktopUse.stopAll();
   tasks.close();
   brains.close();
+  acp.close();
   codexApp.close();
   delegated.close();
   await browser.close().catch(() => undefined);

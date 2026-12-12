@@ -84,6 +84,13 @@ async function collect(it: AsyncIterable<BrainEvent>) {
   return out;
 }
 
+test("a background routine asks the Antigravity runner to release the process", async () => {
+  const l = link({ events: [{ type: "done", text: "ok" }] });
+  const background = new AntigravityBrain({ link: l, keepAlive: false, mcp: async () => ({ token: "tok" }) });
+  await collect(background.run(turn(), io()));
+  expect(l.sent[0]).toMatchObject({ kind: "antigravity", keepAlive: false });
+});
+
 const brain = (l: ComputerBrainLink, permissions?: BrainTurnRequest["permissions"]) =>
   new AntigravityBrain({
     link: l,

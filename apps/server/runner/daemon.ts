@@ -78,6 +78,7 @@ import {
 import { AccountBrains } from "./account-brains";
 import { accountSelfCheck, SELF_CHECK_DEFERRED, SELF_CHECK_EVERY_MS, SELF_CHECK_RETRY_MS } from "./account-check";
 import { AccountManager, grokSandboxFails, lchownTree, SYSTEM_ACCOUNTS_ROOT } from "./accounts";
+import { AcpPool } from "./acp-pool";
 import { ActivityLog } from "./activity";
 import { agentsCopy, agentsReach, type RunAs } from "./agent-reach";
 import {
@@ -412,6 +413,7 @@ interface Session {
   /** System mode: the CLIs of Claude sign-ins several agents share, run by root. */
   accountBrains: AccountBrains | null;
   codexApp: CodexAppServers;
+  acp: AcpPool;
   mcp: McpBridge;
   browser: BrowserManager;
   /** Desktop and terminal streams (ADR 0058): they end with the session. */
@@ -1611,6 +1613,7 @@ export class RunnerDaemon implements RequestObserver {
       log,
     });
     const codexRuns = new Map<string, McpTaskInfo>();
+    const acp = new AcpPool(codexRuns);
     // Codex turns on long-lived app-servers (live steering); `codex exec` where they can't run.
     const codexApp = new CodexAppServers({
       runs: codexRuns,
@@ -1929,7 +1932,7 @@ export class RunnerDaemon implements RequestObserver {
       warmBrain: supervisor
         ? async (spare) => accountBrains?.warm(spare) || supervisor.warmBrain(spare)
         : async (spare) => brains.warm(spare),
-      codex: { runnerHome: home, mcp: mcpCommand, runs: codexRuns, app: codexApp },
+      codex: { runnerHome: home, mcp: mcpCommand, runs: codexRuns, acp, app: codexApp },
       paused: () => this.stopping || this.pauseState().paused,
       setPause: (paused, until, by) => (paused ? this.pause(until, by) : this.resume()),
       setTaskLimit: ({ maxTasks, pushHarder }) => {
@@ -2098,6 +2101,7 @@ export class RunnerDaemon implements RequestObserver {
       brains,
       accountBrains,
       codexApp,
+      acp,
       mcp,
       browser,
       streams,
@@ -2437,6 +2441,7 @@ export class RunnerDaemon implements RequestObserver {
     s.tasks.close();
     s.brains.close();
     s.accountBrains?.brains.close();
+    s.acp.close();
     s.codexApp.close();
     await s.browser.close().catch(() => undefined);
     await s.mcp.close().catch(() => undefined);

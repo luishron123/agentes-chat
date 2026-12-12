@@ -324,7 +324,13 @@ export class OpencodeTurnReader {
   private boundary = false;
   private afterTool = false;
 
-  constructor(private readonly opts: { chat?: boolean; redact?: (text: string) => string } = {}) {}
+  constructor(
+    private readonly opts: {
+      chat?: boolean;
+      redact?: (text: string) => string;
+      formatToolResult?: (raw: string, name: string) => string;
+    } = {},
+  ) {}
 
   private clean(text: string) {
     return this.opts.redact ? this.opts.redact(text) : text;
@@ -386,13 +392,17 @@ export class OpencodeTurnReader {
         // Our bridge's tools: the engine records its own calls.
         if (tool.name.startsWith(BRIDGE_PREFIX)) return [];
         const failed = status === "failed";
+        const raw = toolText(update, failed);
         return [
           {
             type: "tool_call",
             id,
             name: tool.name,
             input: redactDeep(isRecord(tool.input) ? tool.input : {}, (t) => this.clean(t)),
-            executed: { content: cut(this.clean(toolText(update, failed))), ...(failed ? { isError: true } : {}) },
+            executed: {
+              content: cut(this.clean(this.opts.formatToolResult?.(raw, tool.name) ?? raw)),
+              ...(failed ? { isError: true } : {}),
+            },
           },
         ];
       }

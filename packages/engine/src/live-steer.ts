@@ -421,6 +421,9 @@ export function listenLiveSteering(
   let refused = false;
   /** Handed to the turn in flight and not confirmed yet, by uuid. */
   const handed = new Map<string, SteeredText>();
+  // A fast CLI can acknowledge a prompt before the runner replies to brain.steer.
+  const sending = new Set<string>();
+  const earlyReads = new Set<string>();
   let chain: Promise<unknown> = Promise.resolve();
   const reads = new Set<Promise<unknown>>();
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -442,6 +445,7 @@ export function listenLiveSteering(
     const rows = await renderSteered(deps.db, run.orgId, ids, { workId: hooks.workId?.() ?? null, runId: run.id });
     if (rows.length === 0) return false;
     const sent = rows.map((r) => ({ row: r, uuid: randomUUID() }));
+    for (const s of sent) sending.add(s.uuid);
     const reply = await turn(
       sent.map(({ row, uuid }) => ({ uuid, text: row.text, ...(urgent && row.id === messageId ? { urgent } : {}) })),
     ).catch((): SteerReply => ({ status: "no_turn" }));
@@ -449,7 +453,14 @@ export function listenLiveSteering(
     if (reply.status === "unsupported") refused = true;
     const back = sent.filter((s) => !ok.has(s.uuid)).map((s) => s.row.id);
     const taken = sent.filter((s) => ok.has(s.uuid));
-    for (const s of taken) handed.set(s.uuid, s.row);
+    const read: SteeredText[] = [];
+    for (const s of sent) {
+      sending.delete(s.uuid);
+      const early = earlyReads.delete(s.uuid);
+      if (!ok.has(s.uuid)) continue;
+      if (early) read.push(s.row);
+      else handed.set(s.uuid, s.row);
+    }
     // Deleted meanwhile (not rendered): dropped, as the loop drops them.
     await returnToInbox(deps.db, deps.pubsub, run, back);
     if (back.length) hooks.onReturned?.(back);
@@ -457,7 +468,11 @@ export function listenLiveSteering(
     if (taken.length === 0) return false;
     const takenIds = taken.map((s) => s.row.id);
     hooks.onHanded?.(takenIds);
-    await publishChannelEvent(deps.pubsub, { type: "agent.run.delivered", ...where, messageIds: takenIds });
+    try {
+      await publishChannelEvent(deps.pubsub, { type: "agent.run.delivered", ...where, messageIds: takenIds });
+    } finally {
+      confirm(read);
+    }
     return messageId !== null && takenIds.includes(messageId);
   };
 
@@ -535,6 +550,7 @@ export function listenLiveSteering(
     },
     read(uuids) {
       const rows = uuids.flatMap((u) => {
+        if (sending.has(u)) earlyReads.add(u);
         const row = handed.get(u);
         handed.delete(u);
         return row ? [row] : [];

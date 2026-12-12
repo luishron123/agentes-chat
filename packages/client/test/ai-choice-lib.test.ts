@@ -261,3 +261,11 @@ describe("accountChain follows the one order and the server's word", () => {
     expect(chain.map((a) => a.id)).toEqual(["own", "a2", "w0", "w1"]);
   });
 });
+
+test("each API key keeps the explicit model and effort separate from the plan defaults", () => {
+  for (const apiModel of ["claude-sonnet-5-5", "gpt-6.3-astra", "gemini-4-carbon", "auto"]) {
+    const brain = { brain: "model", model: null, effort: "high", account: null, computer: null, apiModel } as const;
+    expect(currentOf({ kind: "agent", agentId: "a" }, { brain })).toMatchObject({ model: apiModel, effort: "high" });
+    expect(currentOf({ kind: "agent", agentId: "a" }, { brain: { ...brain, brain: "codex" } })?.model).toBeNull();
+  }
+});

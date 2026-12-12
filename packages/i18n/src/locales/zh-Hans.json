@@ -1,4 +1,9 @@
 {
+  "reviewTools": {
+    "missingModel": "{{model}}（不在列表中）",
+    "changeEffort": "要使用 {{model}} 并将推理强度设为“{{effort}}”吗？",
+    "useChoice": "使用此选项"
+  },
   "app": {
     "name": "agentes",
     "tabTitle": "agentes.chat · 你的团队和智能体，在同一对话中"

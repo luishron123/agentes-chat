@@ -1413,6 +1413,8 @@ export const BrainMachine = z
 
 export const AgentBrain = z
   .object({
+    apiModel: z.string().optional(),
+    choiceRevision: z.string().optional(),
     agentId: z.uuid(),
     scope: z.enum(["mine", "workspace"]).optional().openapi({
       description:

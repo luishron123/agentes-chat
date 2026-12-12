@@ -1,4 +1,9 @@
 {
+  "reviewTools": {
+    "missingModel": "{{model}} (tidak terdaftar)",
+    "changeEffort": "Gunakan {{model}} dengan upaya {{effort}}?",
+    "useChoice": "Gunakan pilihan ini"
+  },
   "app": {
     "name": "agentes",
     "tabTitle": "agentes.chat · Timmu dan agenmu, dalam percakapan yang sama"

@@ -7,6 +7,11 @@ import type { LocaleStrings } from "./plurals";
  * no exclamation marks, buttons start with a verb, "agentes" in lower case.
  */
 export const ptBR = {
+  reviewTools: {
+    missingModel: "{{model}} (fora da lista)",
+    changeEffort: "Usar {{model}} com esforço {{effort}}?",
+    useChoice: "Usar essa opção",
+  },
   app: {
     name: "agentes",
     /** The browser tab's title on every screen that doesn't set its own. */

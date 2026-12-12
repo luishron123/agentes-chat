@@ -105,6 +105,13 @@ export const effortToSave = (c: EffortChoice): EffortLevel | typeof AUTO => c ||
 /** Automático as the model picks the effort too; any other model keeps the effort as it was, Automático included. */
 export const effortWithModel = <E>(model: string, effort: E): E | typeof AUTO => (isAuto(model) ? AUTO : effort);
 
+/** Ask before replacing an explicit level the next model cannot run. */
+export function changedEffort(kind: BrainKind, model: string, levels: readonly EffortLevel[], stored?: string | null) {
+  if (!stored || isAuto(stored) || isAuto(model)) return null;
+  const next = effortChoiceOf(kind, false, levels, stored);
+  return next === stored ? null : (next ?? "");
+}
+
 /** Velocidade's choices (ADR 0149). */
 export const SPEEDS: readonly BrainSpeed[] = ["standard", "fast"];
 

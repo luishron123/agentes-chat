@@ -1,4 +1,13 @@
 {
+  "reviewTools.missingModel": {
+    "value": "{{model}} (not listed)"
+  },
+  "reviewTools.changeEffort": {
+    "value": "Use {{model}} with {{effort}} effort?"
+  },
+  "reviewTools.useChoice": {
+    "value": "Use this choice"
+  },
   "app.name": {
     "value": "agentes"
   },

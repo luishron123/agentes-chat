@@ -2042,6 +2042,14 @@ export function agentRoutes(deps: AppDeps) {
         body: body(
           z.object({
             scope: BrainScope.optional(),
+            apiChoice: z
+              .object({
+                revision: z.string().length(64),
+                model: z.string().trim().min(1).max(512).optional(),
+                credentialId: z.uuid().nullable().optional(),
+              })
+              .strict()
+              .optional(),
             brain: BrainKind.optional(),
             model: z.string().max(100).nullable().optional().openapi({
               description:

@@ -7443,6 +7443,10 @@ export interface BrainMachine {
 
 /** `GET …/agents/{id}/brain` (its owner or an admin; the team's right hand's `mine`, anyone). */
 export interface AgentBrain {
+  /** The agent's API model. The plan's model remains independent, even in automatic mode. */
+  apiModel?: string;
+  /** Optimistic concurrency token for a combined API account, model and effort change. */
+  choiceRevision?: string;
   agentId: string;
   /**
    * The team's right hand only (ADR 0137 §11): `mine`, the viewer's own AI for their DM with it (`brain` `model`: none,
@@ -7779,6 +7783,7 @@ export interface PlanUsage {
 }
 
 export interface AgentBrainInput {
+  apiChoice?: { revision: string; model?: string; credentialId?: string | null };
   /** The team's right hand: the viewer's own AI (`mine`, the server's default) or the workspace's (admins). */
   scope?: BrainScope;
   brain?: BrainKind;

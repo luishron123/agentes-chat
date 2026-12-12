@@ -206,3 +206,15 @@
   opacity: 0.6;
   transition: opacity 0.15s;
 }
+
+.aa-proposal {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.aa-proposal > span {
+  flex: 1 1 140px;
+}

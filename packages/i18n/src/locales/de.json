@@ -1,4 +1,9 @@
 {
+  "reviewTools": {
+    "missingModel": "{{model}} (nicht gelistet)",
+    "changeEffort": "{{model}} mit Aufwand {{effort}} verwenden?",
+    "useChoice": "Auswahl übernehmen"
+  },
   "app": {
     "name": "agentes",
     "tabTitle": "agentes.chat · Dein Team und deine Agenten, in derselben Unterhaltung"

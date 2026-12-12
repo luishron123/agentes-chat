@@ -232,6 +232,9 @@ export function aiChoiceModels(
     );
     return [
       { value: AUTO, label: t("brain.auto.label"), sub: t("brain.auto.hint"), checked: isAuto(chosen) },
+      ...(!isAuto(chosen) && !list.some((m) => m.id === chosen)
+        ? [{ value: chosen, label: t("reviewTools.missingModel", { model: chosen }), checked: true, unlisted: true }]
+        : []),
       ...list.map((m) => ({ value: m.id, label: m.label, checked: m.id === chosen })),
     ];
   }
@@ -262,14 +265,20 @@ export const aiChoiceEfforts = (
 export function aiChoiceOf(row: AiChoiceRow, current: AiChoice | null): AiChoice {
   // Lodi's "A do workspace": the workspace's own AI, nothing of the person's to carry.
   if (row.type === "workspace") return { brain: "model" };
-  const keep = current?.brain === row.brain;
+  const switchedKey = row.type === "key" && !!row.apiKey && !!current && !keyChosen(current, row.apiKey);
+  const keep = current?.brain === row.brain && !switchedKey;
   const rest = keep
     ? { model: current?.model ?? null, effort: current?.effort ?? null }
     : { model: null, effort: null };
   if (row.type === "plan" && row.account)
     return { brain: row.brain, account: row.account.id, machineId: row.account.machineId, ...rest };
   if (row.type === "key")
-    return { brain: "model", key: row.apiKey?.isDefault ? null : (row.apiKey?.id ?? null), ...rest };
+    return {
+      brain: "model",
+      key: row.apiKey?.isDefault ? null : (row.apiKey?.id ?? null),
+      ...rest,
+      ...(switchedKey && current?.brain === "model" ? { model: AUTO, effort: AUTO } : {}),
+    };
   return { brain: row.brain, ...rest };
 }
 

@@ -1,4 +1,9 @@
 {
+  "reviewTools": {
+    "missingModel": "{{model}} (listede yok)",
+    "changeEffort": "{{model}}, {{effort}} çaba düzeyiyle kullanılsın mı?",
+    "useChoice": "Bu seçimi kullan"
+  },
   "app": {
     "name": "agentes",
     "tabTitle": "agentes.chat · Ekibin ve ajanların aynı sohbette"

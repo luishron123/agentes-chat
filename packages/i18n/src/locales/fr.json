@@ -1,4 +1,9 @@
 {
+  "reviewTools": {
+    "missingModel": "{{model}} (hors liste)",
+    "changeEffort": "Utiliser {{model}} avec le niveau d’effort {{effort}} ?",
+    "useChoice": "Utiliser ce choix"
+  },
   "app": {
     "name": "agentes",
     "tabTitle": "agentes.chat · Votre équipe et vos agents, dans la même conversation"

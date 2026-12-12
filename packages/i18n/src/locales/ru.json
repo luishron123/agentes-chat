@@ -1,4 +1,9 @@
 {
+  "reviewTools": {
+    "missingModel": "{{model}} (нет в списке)",
+    "changeEffort": "Использовать {{model}} с уровнем усилий «{{effort}}»?",
+    "useChoice": "Применить выбор"
+  },
   "app": {
     "name": "agentes",
     "tabTitle": "agentes.chat · Ваша команда и ваши агенты в одной переписке"

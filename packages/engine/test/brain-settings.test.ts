@@ -1421,3 +1421,43 @@ describe("the key an agent on the API thinks with (the picker's Conta)", () => {
     expect(await keyId()).toBeNull();
   });
 });
+
+describe("one API choice", () => {
+  test("the picker reads the API model, a failed effort rolls back the model and stale tabs lose", async () => {
+    const { fx, deps, row } = await world();
+    const args = [deps, fx.owner.id, fx.org.id, fx.agent.id] as const;
+    const before = await getAgentBrain(...args);
+    expect(before.apiModel).toBe((await row()).model);
+    const revision = before.choiceRevision ?? "";
+    const apiChoice = { revision, model: "claude-sonnet-5-5" };
+    await expect(setAgentBrain(...args, { brain: "model", apiChoice, effort: "turbo" })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    expect(await row()).toMatchObject({ model: before.apiModel, brainEffort: before.effort });
+    const saved = await setAgentBrain(...args, { brain: "model", apiChoice, effort: "high" });
+    expect(saved).toMatchObject({ apiModel: "claude-sonnet-5-5", effort: "high" });
+    expect(saved.choiceRevision).not.toBe(revision);
+    await expect(setAgentBrain(...args, { brain: "model", apiChoice, effort: "low" })).rejects.toBeInstanceOf(
+      ConflictError,
+    );
+    expect(await getAgentBrain(...args)).toMatchObject({ apiModel: "claude-sonnet-5-5", effort: "high" });
+    await setAgentBrain(...args, {
+      brain: "model",
+      apiChoice: { revision: saved.choiceRevision ?? "", model: "auto" },
+      effort: "auto",
+    });
+    expect(await row()).toMatchObject({ model: "auto", brainEffort: "auto" });
+  });
+
+  test("locking the row does not give a member permission to edit it", async () => {
+    const { fx, deps, bia, row } = await world();
+    const before = await getAgentBrain(deps, fx.owner.id, fx.org.id, fx.agent.id);
+    await expect(
+      setAgentBrain(deps, bia.id, fx.org.id, fx.agent.id, {
+        brain: "model",
+        apiChoice: { revision: before.choiceRevision ?? "", model: "auto" },
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(before.apiModel).toBe((await row()).model);
+  });
+});

@@ -1,4 +1,9 @@
 {
+  "reviewTools": {
+    "missingModel": "{{model}} (niet vermeld)",
+    "changeEffort": "{{model}} gebruiken met inspanning {{effort}}?",
+    "useChoice": "Keuze gebruiken"
+  },
   "app": {
     "name": "agentes",
     "tabTitle": "agentes.chat · Je team en je agents, in hetzelfde gesprek"

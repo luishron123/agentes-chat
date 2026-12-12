@@ -223,6 +223,18 @@ export function useAiChoice(orgId: string, target: AiChoiceTarget): AiChoiceStat
               ...(choice.key !== undefined ? { credentialId: choice.key } : {}),
               ...(model ? { model } : {}),
             };
+            if (scope !== "mine" && view?.choiceRevision) {
+              const saved = await api.agents.setBrain(orgId, target.agentId, {
+                ...aiChoiceBrainInput(rest, scope),
+                apiChoice: { revision: view.choiceRevision, ...fields },
+              });
+              const base = keys.agentBrain(orgId, target.agentId);
+              const queryKey = scope ? [...base, scope] : base;
+              await qc.cancelQueries({ queryKey, exact: true });
+              qc.setQueryData(queryKey, saved);
+              return null;
+            }
+            // Older servers do not yet accept a combined choice.
             if (scope !== "mine" && Object.keys(fields).length > 0)
               await api.agents.update(orgId, target.agentId, fields);
             await api.agents.setBrain(orgId, target.agentId, aiChoiceBrainInput(rest, scope));
@@ -258,7 +270,7 @@ export function useAiChoice(orgId: string, target: AiChoiceTarget): AiChoiceStat
           return null;
       }
     },
-    onSuccess: () => {
+    onSettled: () => {
       if (brainTarget || target.kind === "agents")
         for (const key of [keys.agentPages(orgId), keys.agents(orgId), keys.aiStatus(orgId)])
           void qc.invalidateQueries({ queryKey: key });
@@ -299,6 +311,7 @@ export function currentOf(
       effort: AiChoice["effort"];
       computer: { machineId: string } | null;
       keyId?: string | null;
+      apiModel?: string;
     };
     newSetup?: {
       brain: AiChoice["brain"];
@@ -321,7 +334,7 @@ export function currentOf(
         brain: b.brain,
         account: b.brain === "model" ? null : b.account,
         machineId: b.computer?.machineId ?? null,
-        model: b.model,
+        model: b.brain === "model" ? (b.apiModel ?? b.model) : b.model,
         effort: b.effort,
         ...(b.brain === "model" && b.keyId ? { usesKey: b.keyId } : {}),
       };

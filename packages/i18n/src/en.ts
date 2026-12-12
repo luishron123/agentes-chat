@@ -7,6 +7,11 @@ import type { Widen } from "./widen";
  * no exclamation marks, buttons start with a verb, "agentes" in lower case.
  */
 export const en = {
+  reviewTools: {
+    missingModel: "{{model}} (not listed)",
+    changeEffort: "Use {{model}} with {{effort}} effort?",
+    useChoice: "Use this choice",
+  },
   app: {
     name: "agentes",
     /** The browser tab's title on every screen that doesn't set its own. */

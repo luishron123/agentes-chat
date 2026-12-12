@@ -1,4 +1,9 @@
 {
+  "reviewTools": {
+    "missingModel": "{{model}} (목록에 없음)",
+    "changeEffort": "{{model}} 모델을 {{effort}} 수준으로 사용할까요?",
+    "useChoice": "이 설정 사용"
+  },
   "app": {
     "name": "agentes",
     "tabTitle": "agentes.chat · 팀과 에이전트가 같은 대화에서"

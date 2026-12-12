@@ -69,7 +69,7 @@ import {
   planOf,
   speedFits,
 } from "@agenteschat/providers/plans";
-import { type Agent, getAgent, rememberAgentSetup, setupOfAgent } from "./agents";
+import { type Agent, getAgent, rememberAgentSetup, setupOfAgent, updateAgent } from "./agents";
 import {
   accountAudienceAllows,
   accountPermissionsOf,
@@ -93,6 +93,7 @@ import { BRAIN_NAMES, type BrainKind, brainRunsOn, type ComputerBrainKind, isCom
 import { caches } from "./cache";
 import { fetchesCli } from "./cli-fetch";
 import { defaultCredentials, providerKeyOf } from "./credentials";
+import { sha256 } from "./crypto";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors";
 import {
   accountDisplayName,
@@ -758,6 +759,10 @@ export interface RightHandWorkspaceAi {
 }
 
 export interface AgentBrainView {
+  /** The agent's API model. The plan's model remains independent, even in automatic mode. */
+  apiModel?: string;
+  /** Optimistic concurrency token for a combined API account, model and effort change. */
+  choiceRevision?: string;
   agentId: string;
   /** The team's right hand only: which of its AIs this is. */
   scope?: BrainScope;
@@ -1404,6 +1409,13 @@ async function setPersonalSignIn(
 }
 
 /** `GET …/agents/{id}/brain`: the choice, the computer and what it can offer. */
+// Only the fields that determine a choice. Unrelated edits must not invalidate an open picker.
+function choiceRevision(a: Agent) {
+  return sha256(
+    JSON.stringify([a.id, a.brain, a.brainModel, a.brainAccountId, a.credentialId, a.model, a.brainEffort]),
+  );
+}
+
 export async function getAgentBrain(
   deps: BrainDeps,
   userId: string,
@@ -1433,6 +1445,8 @@ export async function getAgentBrain(
     ...view(agent, machine, machines, accounts, userId, roleIds, admin),
     keys,
     keyId: inUse?.id ?? null,
+    ...(brainOf(agent.brain) === "model" ? { apiModel: agent.model } : {}),
+    choiceRevision: choiceRevision(access.agent),
     ...(access.scope ? { workspaceAi: await workspaceAi(deps.db, access.agent, userId) } : {}),
   };
 }
@@ -1451,6 +1465,7 @@ export async function newAgentBrainMachines(
 }
 
 export interface AgentBrainInput {
+  apiChoice?: { revision: string; model?: string; credentialId?: string | null };
   /** The team's right hand: `mine` (the caller's own AI) or `workspace` (the default). Ignored for any other agent. */
   scope?: unknown;
   brain?: unknown;
@@ -1525,6 +1540,47 @@ export async function setAgentBrain(
     onPlanOpened?: () => void;
   } = {},
 ): Promise<AgentBrainView> {
+  const choice = input.apiChoice;
+  if (choice) {
+    // Keep PATCH's authorization, endpoint qualification and validation. The outer transaction also covers the
+    // brain switch, effort, audit and remembered setup. An out-of-date tab cannot undo a newer selection.
+    if (input.brain !== "model" || input.model !== undefined)
+      throw new ValidationError("Invalid API choice", "brain.invalid");
+    const { agents } = schema;
+    try {
+      await deps.db.transaction(async (raw) => {
+        const db = raw as unknown as Database;
+        const [locked] = await db
+          .select()
+          .from(agents)
+          .where(and(eq(agents.orgId, orgId), eq(agents.id, agentId), isNull(agents.deletedAt)))
+          .for("update");
+        if (!locked) throw new NotFoundError("Agent not found");
+        const { scope } = await agentBrainAccess(db, userId, orgId, agentId, input.scope);
+        if (scope === "mine") throw new ForbiddenError();
+        if (choice.revision !== choiceRevision(locked))
+          throw new ConflictError("The AI choice changed. Reload and try again.");
+        if (choice.model !== undefined || choice.credentialId !== undefined)
+          await updateAgent(
+            db,
+            userId,
+            orgId,
+            agentId,
+            {
+              ...(choice.model !== undefined ? { model: choice.model } : {}),
+              ...(choice.credentialId !== undefined ? { credentialId: choice.credentialId } : {}),
+            },
+            { remember: options.remember },
+          );
+        const { apiChoice: _choice, ...rest } = input;
+        await setAgentBrain({ ...deps, db }, userId, orgId, agentId, rest, options);
+      });
+    } finally {
+      caches.agents.delete(`${orgId}:${agentId}`);
+      caches.agents.delete(`${orgId}:team`);
+    }
+    return getAgentBrain(deps, userId, orgId, agentId, input.scope);
+  }
   const access = await agentBrainAccess(deps.db, userId, orgId, agentId, input.scope);
   const { admin, membership } = access;
   const { roleIds } = membership;

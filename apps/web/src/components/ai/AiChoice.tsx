@@ -12,6 +12,7 @@ import {
   reasonText,
 } from "@agenteschat/client/lib/ai-choice";
 import {
+  changedEffort,
   type EffortChoice,
   effortChoiceOf,
   effortChoices,
@@ -24,6 +25,7 @@ import { planMeterText } from "@agenteschat/client/lib/plan-usage";
 import { planModelById, planName } from "@agenteschat/client/lib/plans";
 import { AUTO, isAuto, providerLabel } from "@agenteschat/client/lib/providers";
 import {
+  Button,
   cx,
   Field,
   Icon,
@@ -275,15 +277,20 @@ export function AiChoiceFields({
   const toast = useToast();
   const id = useId();
   const [pending, setPending] = useState<AiChoice | null>(null);
+  const [proposal, setProposal] = useState<{ choice: AiChoice; row: AiChoiceRow; text: string } | null>(null);
   const currentKey = JSON.stringify(state.current);
   // What the server says now replaces what was just picked, once it has it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when what is saved changes
-  useEffect(() => setPending(null), [currentKey]);
+  useEffect(() => {
+    setPending(null);
+    setProposal(null);
+  }, [currentKey]);
   const shown = value ?? pending ?? state.current;
   const row = rowOfChoice(state.rows, shown) ?? (shown ? undefined : state.selected) ?? undefined;
-  const locked = disabled || !state.canEdit || state.saving;
+  const locked = disabled || !state.canEdit || state.saving || state.loading;
 
   const commit = (next: AiChoice, at: AiChoiceRow) => {
+    setProposal(null);
     if (onChange) return onChange(next, at);
     setPending(next);
     state.save(next).then(
@@ -327,7 +334,17 @@ export function AiChoiceFields({
     if (next && onAgain && again(next)) return onAgain(next);
     if (!next || next.key === row?.key) return;
     if (onAccount) return onAccount(next);
-    commit(aiChoiceOf(next, shown ?? null), next);
+    const choice = aiChoiceOf(next, shown ?? null);
+    if (next.type === "key" && shown?.brain === "model" && shown.model && !isAuto(shown.model)) {
+      if (state.models(next, t).some((m) => m.value === shown.model && !m.unlisted))
+        return commit({ ...choice, model: shown.model, effort: shown.effort }, next);
+      return setProposal({
+        choice,
+        row: next,
+        text: t("reviewTools.changeEffort", { model: rowName(t, next), effort: t("brain.auto.label") }),
+      });
+    }
+    commit(choice, next);
   };
 
   const models = row ? state.models(row, t) : [];
@@ -353,6 +370,16 @@ export function AiChoiceFields({
   ];
   const pickModel = (v: string) => {
     if (!row || !shown || v === model) return;
+    const adjusted = changedEffort(row.brain, v, state.efforts(row, v), shown.effort);
+    if (adjusted !== null)
+      return setProposal({
+        choice: { ...shown, model: v, effort: effortToSave(adjusted) },
+        row,
+        text: t("reviewTools.changeEffort", {
+          model: models.find((m) => m.value === v)?.label ?? v,
+          effort: effortName(adjusted),
+        }),
+      });
     const effort = effortWithModel(v, shown.effort);
     commit({ ...shown, model: v, ...(effort !== undefined ? { effort } : {}) }, row);
   };
@@ -480,7 +507,7 @@ export function AiChoiceFields({
                 : {})}
             >
               <SearchSelect
-                value={model}
+                value={state.loading && !shown ? undefined : model}
                 onValueChange={pickModel}
                 options={modelOptions}
                 disabled={locked || models.length === 0}
@@ -505,6 +532,17 @@ export function AiChoiceFields({
               />
             </Field>
           )}
+        </div>
+      )}
+      {proposal && (
+        <div role="status" className="aa-proposal">
+          <span>{proposal.text}</span>
+          <Button size="sm" disabled={locked} onClick={() => setProposal(null)}>
+            {t("common.cancel")}
+          </Button>
+          <Button size="sm" variant="primary" disabled={locked} onClick={() => commit(proposal.choice, proposal.row)}>
+            {t("reviewTools.useChoice")}
+          </Button>
         </div>
       )}
     </div>

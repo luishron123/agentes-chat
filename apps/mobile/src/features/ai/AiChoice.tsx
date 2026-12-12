@@ -9,6 +9,7 @@ import {
   giveBackLogin,
   loginHolders,
 } from "@agenteschat/client/lib/ai-choice";
+import { changedEffort, effortToSave } from "@agenteschat/client/lib/brain-advanced";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { isAuto } from "@agenteschat/client/lib/providers";
 import { type ReactNode, useState } from "react";
@@ -175,7 +176,21 @@ export function AiChoiceFields({
       lit: true,
     });
     if (picked === null || picked === model?.value) return;
-    apply(withModel(current, picked));
+    const adjusted = active ? changedEffort(active.brain, picked, state.efforts(active, picked), current.effort) : null;
+    const choice = withModel(current, picked);
+    if (adjusted === null) return apply(choice);
+    const accept = await pickOne({
+      title: t("reviewTools.changeEffort", {
+        model: models.find((m) => m.value === picked)?.label ?? picked,
+        effort: t(`agentPage.work.brain.efforts.${adjusted || "none"}`),
+      }),
+      options: [
+        { key: "apply", label: t("reviewTools.useChoice") },
+        { key: "cancel", label: t("common.cancel") },
+      ],
+      value: null,
+    });
+    if (accept === "apply") apply({ ...choice, effort: effortToSave(adjusted) });
   };
 
   const autoModel = !model || isAuto(model.value);

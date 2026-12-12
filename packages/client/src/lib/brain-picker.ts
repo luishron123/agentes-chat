@@ -411,6 +411,8 @@ export function pickGroups<O extends Pick<BrainPickOption, "group"> & { groupKey
 
 /** A row of the agent's model page. */
 export interface ModelRow {
+  /** A saved id that no longer appears in this account’s list. */
+  unlisted?: boolean;
   value: string;
   label: string;
   /** What it does or is sold as. */

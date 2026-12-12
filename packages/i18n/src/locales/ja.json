@@ -1,4 +1,9 @@
 {
+  "reviewTools": {
+    "missingModel": "{{model}}（リスト外）",
+    "changeEffort": "{{model}} を思考レベル「{{effort}}」で使いますか？",
+    "useChoice": "この設定を使う"
+  },
   "app": {
     "name": "agentes",
     "tabTitle": "agentes.chat · チームとエージェントが、同じ会話で"

@@ -1515,6 +1515,28 @@ test("Fast: the turn of a conversation asks for it; refused, the reply says it c
   expect((await timeline(f)).at(-1)?.meta.speedFallback).toBeUndefined();
 });
 
+test("a runner that started a new session though resume was asked: the run records it as a context step", async () => {
+  f = await setup({});
+  await computerAgent(f, { brain: "codex" });
+  const { brain } = scriptedComputerBrain(() => [{ type: "session_fresh" }, { type: "done", text: "Respondi." }]);
+  const handlers = createJobHandlers({
+    ...f.jobDeps,
+    brains: { codex: () => ({ ...brain, kind: "codex" }) },
+    machines: {
+      status: async (id) =>
+        statusOf(id, {
+          protocol: MACHINE_PROTOCOL_VERSION,
+          executors: { codex: { version: "codex-cli 0.166.0" }, detectedAt: new Date().toISOString() },
+        }),
+    },
+  });
+  await post(f, "@dev oi");
+  await drainOutbox(f.db, handlers);
+  expect((await timeline(f)).at(-1)?.body).toBe("Respondi.");
+  const steps = await f.db.select().from(schema.agentRunSteps);
+  expect(steps.some((s) => (s.data as { sessionFresh?: boolean }).sessionFresh === true)).toBe(true);
+});
+
 test("a file a computer brain's own tool made goes to the Drive and is a card on the reply", async () => {
   f = await setup({});
   const machineId = await computerAgent(f, { brain: "codex" });

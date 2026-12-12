@@ -595,6 +595,27 @@ test.skipIf(!posix)(
 );
 
 test.skipIf(!posix)(
+  "a thread Codex lost on a resume: the new thread reads the whole conversation (promptFresh), said with session_fresh",
+  async () => {
+    const t = await setup();
+    new CodexThreads(codexThreadsFile(t.home)).set(SESSION, "01a1463b-0000-7000-8000-00000000dead");
+    const whole = "The conversation so far:\n\nUser: build it\n\nYou: built\n\nNow answer this:\n\nand now?";
+    const first = start(t.ctx, request(2, "and now?", { promptFresh: whole }));
+    await first.done;
+    expect(t.rpcs("thread/resume")).toHaveLength(1);
+    expect(t.rpcs("turn/start").at(-1)?.input).toEqual([expect.objectContaining({ text: whole })]);
+    expect(first.events[0]).toEqual({ type: "session_fresh" });
+    expect(first.events.at(-1)).toMatchObject({ type: "done", text: "pong" });
+    // The same process's thread holds the conversation now: the next turn sends only what is new.
+    const next = start(t.ctx, request(3, "and then?", { promptFresh: whole }));
+    await next.done;
+    expect(t.rpcs("turn/start").at(-1)?.input).toEqual([expect.objectContaining({ text: "and then?" })]);
+    expect(next.events.some((e) => e.type === "session_fresh")).toBe(false);
+  },
+  20_000,
+);
+
+test.skipIf(!posix)(
   "rate limits Codex reports during a turn go to the process's account (or its own sign-in); account turns see no stray key",
   async () => {
     process.env.OPENAI_API_KEY = "sk-stray";

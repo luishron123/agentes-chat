@@ -38,7 +38,7 @@ import {
 } from "./claude-code";
 import { noteModelRefusal, skipRefusedModel, withFailureCause } from "./failure-causes";
 import { inPhase } from "./phase";
-import { computerPrompt, systemWithConversation } from "./prompt";
+import { promptFields, systemWithConversation } from "./prompt";
 import {
   askingPermissions,
   type Brain,
@@ -456,7 +456,7 @@ export class CodexBrain implements Brain {
       cwd: code?.cwd || session.cwd,
       ...(turn.model ? { model: turn.model } : {}),
       system: systemWithConversation(turn, code?.prompt),
-      prompt: computerPrompt(turn, code?.start),
+      ...promptFields(status.protocol, turn, code?.start),
       mcp: { ...mcp, tools: toolNames.join(" ") },
       ...(agent ? { agent } : {}),
       // An Antigravity model that takes no effort fails its turn when sent one (`antigravityTakesEffort`).

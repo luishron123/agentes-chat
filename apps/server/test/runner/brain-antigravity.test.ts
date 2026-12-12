@@ -514,6 +514,34 @@ test.skipIf(!posix)(
 );
 
 test.skipIf(!posix)(
+  "a resume of a conversation the CLI no longer has: the new one reads the whole conversation (promptFresh), told once",
+  async () => {
+    const root = tempDir("brain-agy-");
+    dirs.push(root);
+    const { ctx, home, accountDir } = turnContext(root);
+    signIn(accountDir);
+    mkdirSync(path.dirname(antigravityChatsFile(home)), { recursive: true });
+    writeFileSync(
+      antigravityChatsFile(home),
+      JSON.stringify({ [`${ACCOUNT}:${SESSION}`]: "c3b60000-0000-4000-8000-0000000000ff" }),
+    );
+    const log = path.join(root, "agy.log");
+    process.env.FAKE_AGY_LOG = log;
+    const whole = "The conversation so far:\n\nUser: build it\n\nYou: built\n\nNow answer this:\n\nand now?";
+    const events = await run(
+      ctx,
+      turn({ session: { id: SESSION, resume: true }, prompt: "and now?", promptFresh: whole }),
+    );
+    expect(events.at(-1)).toMatchObject({ type: "done" });
+    const [lost, fresh] = logOf(log);
+    expect(lost?.args[1]).toBe("and now?");
+    expect(fresh?.args[1]).toBe(`You are Dev, the team's developer.\n\n${whole}`);
+    expect(events.filter((e) => e.type === "session_fresh")).toHaveLength(1);
+  },
+  20_000,
+);
+
+test.skipIf(!posix)(
   "a fake agy: a model the CLI refuses an effort for runs its turn again without one, as a new conversation",
   async () => {
     const root = tempDir("brain-agy-");

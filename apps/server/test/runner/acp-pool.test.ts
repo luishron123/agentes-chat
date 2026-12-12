@@ -92,6 +92,17 @@ for (const kind of Object.keys(drivers) as (keyof typeof drivers)[]) {
     expect(frames().filter((f) => f.method === "authenticate")).toHaveLength(kind === "grok" ? 1 : 0);
     expect(runs.size).toBe(0);
   });
+  test(`${kind} gives only a new ACP session the full conversation on resume`, async () => {
+    const { turn, events, frames } = setup(kind);
+    const extra = { promptFresh: "previous message ".repeat(100) };
+    await turn("first", undefined, extra);
+    expect(events.filter((e) => e.type === "session_fresh")).toHaveLength(1);
+    await turn("next", undefined, extra);
+    expect(events.some((e) => e.type === "session_fresh")).toBe(false);
+    const prompts = frames().filter((f) => f.method === "session/prompt");
+    expect(prompts[0]?.bytes).toBeGreaterThan(1500);
+    expect(prompts[1]?.bytes).toBeLessThan(100);
+  });
   test(`${kind} isolates a routine, releases it and restores only the conversation`, async () => {
     const { turn, frames, events, runs } = setup(kind);
     await turn("chat");
@@ -184,7 +195,9 @@ test("Antigravity separates the model level and a refused effort never duplicate
 test("Antigravity forgets an expired resume and invalid attachment", async () => {
   const { turn, events, frames, chats } = setup("antigravity");
   chats.set("account:session", "expired");
-  await turn("first", undefined, { model: "sample", effort: "medium" });
+  await turn("first", undefined, { model: "sample", effort: "medium", promptFresh: "history ".repeat(100) });
+  expect(events.filter((e) => e.type === "session_fresh")).toHaveLength(1);
+  expect(frames().find((f) => f.method === "session/prompt")?.bytes).toBeGreaterThan(800);
   expect(events.at(-1)).toMatchObject({ type: "done" });
   expect(frames().some((f) => f.method === "session/resume")).toBe(true);
   expect(frames().some((f) => f.value === "medium")).toBe(true);

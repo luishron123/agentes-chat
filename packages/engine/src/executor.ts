@@ -6301,6 +6301,7 @@ async function executeRunInner(
               transcript.speedFallback = true;
               later(() => addRunStep(db, run, "context", { speedFallback: message }));
             },
+            onSessionFresh: () => later(() => addRunStep(db, run, "context", { sessionFresh: true })),
             // The end of a wait for room, for the operator's analytics (`work-analytics.ts`): the turn's own first
             // step can come minutes later.
             onTaken: async () => {
@@ -7955,6 +7956,8 @@ async function thinkOnce(
     onTaken?(): void | Promise<void>;
     /** Fast failed and the turn answered at standard speed. */
     onSpeedFallback?(message: string): void;
+    /** Resume was asked, but the computer started a new session with the whole conversation (`session_fresh`). */
+    onSessionFresh?(): void;
     /** The computer stopped the brain's CLI for its silence (`stalled`): resumed there, or the turn ends. */
     onStalled?(stall: Extract<BrainEvent, { type: "stalled" }>): void;
     /** A failed turn that is the plan's refusal, though the CLI didn't call it a limit. */
@@ -8055,6 +8058,7 @@ async function thinkOnce(
       if (!(await hooks.onAnswer?.(event.text).catch(() => false))) kept.push(event.text);
     } else if (event.type === "file") hooks.onFile?.(event.path);
     else if (event.type === "speed_fallback") hooks.onSpeedFallback?.(event.message);
+    else if (event.type === "session_fresh") hooks.onSessionFresh?.();
     // `event.session`: computer brains keep a stable session per conversation (`brainSessionId`); nothing to store.
     else if (event.type === "done") {
       text = kept.length > 0 ? [...kept, event.text].filter(Boolean).join("\n\n") : event.text;

@@ -400,6 +400,36 @@ test.skipIf(!posix)(
 );
 
 test.skipIf(!posix)(
+  "a resume of a session Grok no longer has: the new one reads the whole conversation (promptFresh), said with session_fresh",
+  async () => {
+    const root = tempDir("brain-grok-");
+    dirs.push(root);
+    const { ctx, home, accountDir } = turnContext(root);
+    writeFileSync(path.join(accountDir, "auth.json"), "{}");
+    mkdirSync(path.dirname(grokChatsFile(home)), { recursive: true });
+    writeFileSync(
+      grokChatsFile(home),
+      JSON.stringify({ [`${ACCOUNT}:${SESSION}`]: "9a0c0000-0000-4000-8000-0000000000ff" }),
+    );
+    const log = path.join(root, "grok.log");
+    process.env.FAKE_GROK_LOG = log;
+    const whole = "The conversation so far:\n\nUser: build it\n\nYou: built\n\nNow answer this:\n\nand now?";
+    const frames: unknown[] = [];
+    const reply = (await handleRequest(
+      ctx as never,
+      turn({ session: { id: SESSION, resume: true }, prompt: "and now?", promptFresh: whole }),
+      scopeOf(frames) as never,
+    )) as { final: CodexBrainEvent };
+    expect(reply.final).toMatchObject({ type: "done" });
+    const [gone, fresh] = logOf(log);
+    expect(gone?.args[1]).toBe("and now?");
+    expect(fresh?.args[1]).toBe(`You are Dev, the team's developer.\n\n${whole}`);
+    expect(eventsOf(frames).filter((e) => e.type === "session_fresh")).toHaveLength(1);
+  },
+  20_000,
+);
+
+test.skipIf(!posix)(
   "an account's turn: none or gone refused, signed out is not_logged_in, a limit is plan_limit, the agent's secrets never leave",
   async () => {
     const root = tempDir("brain-grok-");

@@ -5,7 +5,7 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import type { CommandProfile } from "@agenteschat/adapters/command-policy";
 import type { AgentScope, BrainEffort } from "@agenteschat/adapters/machine-protocol";
-import { isAccountId } from "@agenteschat/adapters/machine-protocol";
+import { freshPromptOf, isAccountId } from "@agenteschat/adapters/machine-protocol";
 import { antigravityBaseModel, antigravityTakesEffort } from "@agenteschat/providers/plans";
 import {
   ACCOUNT_MISSING_MESSAGE,
@@ -79,6 +79,8 @@ export interface AntigravityBrainTurnRequest {
   model?: string;
   system: string;
   prompt: string;
+  /** `FRESH_PROMPT_PROTOCOL`: the turn as a new session reads it (`freshPromptOf`). */
+  promptFresh?: string;
   mcp: { token: string; url?: string; tools?: string };
   agent?: AgentScope;
   account?: string;
@@ -294,6 +296,8 @@ export interface AntigravityTurnInput {
   effort?: BrainEffort;
   system: string;
   prompt: string;
+  /** The whole conversation (`freshPromptOf`): what a new session reads instead of `prompt`, when resume was asked. */
+  promptFresh?: string;
   mcp: { token: string };
   /** The account: its folder is the CLI's `HOME`, its chats are its own. */
   account: { id: string; home: string };
@@ -436,10 +440,16 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
   }
 
   let effort = input.effort;
+  let toldFresh = false;
   for (let attempt = 0; ; attempt++) {
     const chat = opts.chats.get(chatKey);
+    const fresh = chat ? undefined : input.promptFresh;
+    if (fresh && !toldFresh) {
+      toldFresh = true;
+      opts.emit({ type: "session_fresh" });
+    }
     const args = antigravityTurnArgs({
-      prompt: cursorPrompt(input.system, input.prompt, !chat, promptMaxOn(platform)),
+      prompt: cursorPrompt(input.system, fresh ?? input.prompt, !chat, promptMaxOn(platform)),
       ...(chat ? { chat } : {}),
       ...(input.model ? { model: input.model } : {}),
       ...(effort ? { effort } : {}),
@@ -745,6 +755,7 @@ export async function handleAntigravityBrainTurn(
         ...(req.effort ? { effort: req.effort } : {}),
         system: typeof req.system === "string" ? req.system : "",
         prompt: typeof req.prompt === "string" ? req.prompt : "",
+        promptFresh: freshPromptOf(req),
         mcp: { token: req.mcp.token },
         account: { id: accountId, home: signIn.home },
         profile: codexProfileOf(req),

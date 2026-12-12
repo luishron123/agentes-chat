@@ -11,6 +11,7 @@ import {
   type BrainSpeed,
   type BrainTurnTimings,
   type CodexSandbox,
+  freshPromptOf,
   isAccountId,
   isBrainEffort,
   isContextTokens,
@@ -144,6 +145,7 @@ export type CodexBrainEvent =
   /** App-server only: the answer of a Codex turn an urgent message ended, posted as it comes (`answers: "each"`). */
   | { type: "answer"; text: string }
   | { type: "speed_fallback"; message: string }
+  | { type: "session_fresh" }
   /** A file a tool of Codex's own made (an image), kept in the agent's folder: the server shows it with the reply. */
   | { type: "file"; path: string };
 
@@ -159,6 +161,8 @@ export interface CodexBrainTurnRequest {
   model?: string;
   system: string;
   prompt: string;
+  /** `FRESH_PROMPT_PROTOCOL`: the turn as a new session reads it (`freshPromptOf`). */
+  promptFresh?: string;
   mcp: { token: string; url?: string; tools?: string };
   agent?: AgentScope;
   /** Protocol 13: the account folder to run in (`accounts/codex/<id>`); absent: the machine's own sign-in. */
@@ -855,6 +859,8 @@ export interface CodexTurnInput {
   model?: string;
   system: string;
   prompt: string;
+  /** The whole conversation (`freshPromptOf`): what a new session reads instead of `prompt`, when resume was asked. */
+  promptFresh?: string;
   /** `tools`: the run's tool names, space-separated (`BrainTurnRequest.mcp.tools`). */
   mcp: { token: string; url?: string; tools?: string };
   /** Protocol 10: folders allowed for the agent besides its own. */
@@ -1049,8 +1055,11 @@ async function runCodexExec(input: CodexTurnInput, opts: CodexTurnOptions, versi
     if (mapper.thread) opts.threads.set(threadKey, mapper.thread);
   });
   child.stdin?.on("error", () => {});
+  const fresh = thread ? undefined : input.promptFresh;
+  if (fresh) opts.emit({ type: "session_fresh" });
+  const prompt = fresh ?? input.prompt;
   // Windows: a new thread's instructions lead its first prompt (`codexTurnArgs` leaves them off the command line).
-  child.stdin?.end(windows && !thread ? codexStdinPrompt(input.system, input.prompt) : input.prompt);
+  child.stdin?.end(windows && !thread ? codexStdinPrompt(input.system, prompt) : prompt);
 
   let killTimer: ReturnType<typeof setTimeout> | undefined;
   const abort = () => {
@@ -1211,6 +1220,7 @@ export async function handleCodexBrainTurn(
         ...(typeof req.model === "string" && req.model ? { model: req.model } : {}),
         system: typeof req.system === "string" ? req.system : "",
         prompt: typeof req.prompt === "string" ? req.prompt : "",
+        promptFresh: freshPromptOf(req),
         mcp: {
           token: req.mcp.token,
           ...(typeof req.mcp.url === "string" && req.mcp.url ? { url: req.mcp.url } : {}),

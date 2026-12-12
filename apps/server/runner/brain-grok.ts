@@ -17,7 +17,7 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import type { CommandProfile } from "@agenteschat/adapters/command-policy";
 import type { AgentScope, BrainEffort } from "@agenteschat/adapters/machine-protocol";
-import { isAccountId } from "@agenteschat/adapters/machine-protocol";
+import { freshPromptOf, isAccountId } from "@agenteschat/adapters/machine-protocol";
 import {
   ACCOUNT_MISSING_MESSAGE,
   ACCOUNT_SIGNED_OUT,
@@ -87,6 +87,8 @@ export interface GrokBrainTurnRequest {
   model?: string;
   system: string;
   prompt: string;
+  /** `FRESH_PROMPT_PROTOCOL`: the turn as a new session reads it (`freshPromptOf`). */
+  promptFresh?: string;
   mcp: { token: string; url?: string; tools?: string };
   agent?: AgentScope;
   account?: string;
@@ -421,6 +423,8 @@ export interface GrokTurnInput {
   effort?: BrainEffort;
   system: string;
   prompt: string;
+  /** The whole conversation (`freshPromptOf`): what a new session reads instead of `prompt`, when resume was asked. */
+  promptFresh?: string;
   mcp: { token: string; url?: string };
   /** The account: its folder is `GROK_HOME`, its chats are its own. */
   account: { id: string; home: string };
@@ -512,7 +516,9 @@ export async function runGrokTurn(input: GrokTurnInput, opts: GrokTurnOptions): 
 
   for (let attempt = 0; ; attempt++) {
     const chat = opts.chats.get(chatKey);
-    const prompt = cursorPrompt(input.system, input.prompt, !chat);
+    const fresh = chat ? undefined : input.promptFresh;
+    if (fresh) opts.emit({ type: "session_fresh" });
+    const prompt = cursorPrompt(input.system, fresh ?? input.prompt, !chat);
     let promptDir: string | undefined;
     try {
       if (windows) {
@@ -774,6 +780,7 @@ export async function handleGrokBrainTurn(
         ...(req.effort ? { effort: req.effort } : {}),
         system: typeof req.system === "string" ? req.system : "",
         prompt: typeof req.prompt === "string" ? req.prompt : "",
+        promptFresh: freshPromptOf(req),
         mcp: { token: req.mcp.token, ...(typeof req.mcp.url === "string" && req.mcp.url ? { url: req.mcp.url } : {}) },
         account: { id: accountId, home },
         profile: codexProfileOf(req),

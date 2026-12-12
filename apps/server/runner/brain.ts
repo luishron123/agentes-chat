@@ -30,6 +30,7 @@ import {
   type BrainTurnTimings,
   type BrainWarmReply,
   type BrainWarmRequest,
+  freshPromptOf,
   isAccountId,
   isBrainEffort,
   isContextTokens,
@@ -2233,6 +2234,8 @@ interface Live {
   repoInFirst: boolean;
   /** A new session: its next turn opens with "# This conversation" (protocol 40, `turnPrompt`). */
   opening: boolean;
+  /** Started as a new session (`--session-id`): its first turn reads the request's `promptFresh` when it has one. */
+  fresh: boolean;
   busy: boolean;
   lastUsed: number;
   /** Awake time (`AwakeClock`) its last turn ended at. */
@@ -2940,7 +2943,7 @@ export class BrainManager {
     ctx = {
       ...ctx,
       emit: (e) => {
-        firstEventMs ??= Date.now() - startedAt;
+        if (e.type !== "session_fresh") firstEventMs ??= Date.now() - startedAt;
         emit(e);
       },
     };
@@ -3236,7 +3239,11 @@ export class BrainManager {
         });
       }
       sent?.();
-      const prompt = turnPrompt(live, req);
+      // Resume was asked, but this process started a new session: it reads the conversation so far, not only what's new.
+      const fresh = live.fresh ? freshPromptOf(req) : undefined;
+      live.fresh = false;
+      if (fresh) ctx.emit({ type: "session_fresh" });
+      const prompt = turnPrompt(live, fresh ? { ...req, prompt: fresh } : req);
       const lead = [told, stalledBefore ? stallNote(stalledBefore) : ""].filter(Boolean).join("\n\n");
       const out = await runTurnOnProcess(live.proc, lead ? `${lead}\n\n${prompt}` : prompt, {
         emit: ctx.emit,
@@ -3699,6 +3706,7 @@ export class BrainManager {
         !started.text.includes(REPO_HEADING),
       // A resume whose first text is gone may have begun with the conversation in it (an older server): read it again.
       opening: !resume || !started.kept,
+      fresh: !resume,
       // Its turn comes next (`onLive`): a turn starting meanwhile must not take it for an idle one to close.
       busy: true,
       lastUsed: Date.now(),

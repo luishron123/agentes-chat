@@ -453,7 +453,9 @@ export class AcpPool {
             });
           pending.add(task);
         };
-        send(opencodePrompt(input.system, input.prompt, !saved));
+        const full = saved ? undefined : input.promptFresh;
+        if (full) emit({ type: "session_fresh" });
+        send(opencodePrompt(input.system, full ?? input.prompt, !saved));
         this.steering.set(input.runId, (agent, req) => {
           if (agent !== agentId || req.session !== input.sessionId || !pending.size || conn.closed)
             return { status: "no_turn" };

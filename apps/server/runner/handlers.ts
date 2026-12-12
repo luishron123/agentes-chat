@@ -1743,7 +1743,7 @@ async function doCodexTurn(
         event = { ...event, timings: { warm, ...(firstEventMs === undefined ? {} : { firstEventMs }) } };
       final = event;
       ended = true;
-    } else firstEventMs ??= Date.now() - startedAt;
+    } else if (event.type !== "session_fresh") firstEventMs ??= Date.now() - startedAt;
     scope.emit?.({ type: "brain.event", runId, event });
   };
   if (opencode) opencodeRuns.add(runId);

@@ -2047,6 +2047,28 @@ test.if(posix)(
 );
 
 test.if(posix)(
+  "resume asked but a new session started: it reads the whole conversation (promptFresh), said with session_fresh",
+  async () => {
+    const accountDir = tempDir("claude-account-");
+    dirs.push(accountDir);
+    const { spawns, turn } = setup({
+      accounts: { accountDir: (kind, id) => (kind === "claude_code" && id === ACCOUNT ? accountDir : null) },
+    });
+    const whole = "The conversation so far:\n\nUser: build it\n\nYou: built\n\nNow answer this:\n\nand now?";
+    const resumed = { account: ACCOUNT, session: { id: SESSION(1), resume: true }, promptFresh: whole };
+    const a = await turn(1, "and now?", resumed);
+    expect(spawns()[0]?.args.slice(-2)).toEqual(["--session-id", SESSION(1)]);
+    expect(a.final).toMatchObject({ type: "done", text: `echo 1: ${whole}` });
+    expect(a.events[0]).toEqual({ type: "session_fresh" });
+    // The same process holds the conversation now: only what is new.
+    const b = await turn(2, "and then?", resumed);
+    expect(spawns()).toHaveLength(1);
+    expect(b.final).toMatchObject({ type: "done", text: "echo 2: and then?" });
+    expect(b.events.some((e) => e.type === "session_fresh")).toBe(false);
+  },
+);
+
+test.if(posix)(
   "an account turn runs in its folder (CLAUDE_CONFIG_DIR), a new session there; a change restarts the process",
   async () => {
     const accountDir = tempDir("claude-account-");

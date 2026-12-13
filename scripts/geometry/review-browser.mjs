@@ -292,7 +292,7 @@ async function compare(page) {
   await gallery.scrollIntoViewIfNeeded();
   await gallery.hover();
   await actions.click({ force: true });
-  await page.getByRole("menuitem", { name: "Comparar com…" }).click();
+  await page.getByRole("menuitem", { name: "Comparar arquivos" }).click();
   const modal = page.getByRole("dialog", { name: "Comparar entregas" });
   await modal
     .getByRole("button", { name: /capa-10\.png.*v1/ })

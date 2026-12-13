@@ -89,6 +89,8 @@ export interface AiChoiceContext {
   machineId?: string | null;
   /** The accounts that may think for the target as the server says (an agent's "Quem pensa", `usable`). */
   usable?: ReadonlySet<string>;
+  /** An agent's sign-ins, or one's own on a new agent. The hub only has their names and permissions. */
+  modelAccounts?: readonly Pick<AiHubAccount, "id" | "modelOptions">[];
   /** A mission's brains (it picks a brain and a model, never an account). */
   brains?: readonly BrainOption[];
 }
@@ -173,12 +175,13 @@ export function aiChoiceRows(hub: AiHub | null | undefined, ctx: AiChoiceContext
     }));
     for (const { logins, first } of firsts) {
       const why = blocked(first, ctx);
+      const scoped = ctx.modelAccounts?.find((a) => a.id === first.id)?.modelOptions;
       rows.push({
         key: first.id,
         type: "plan",
         group: first.mine ? "yours" : "others",
         brain: first.kind,
-        account: first,
+        account: scoped ? { ...first, modelOptions: scoped } : first,
         usable: why === null,
         ...(why ? { reason: why } : {}),
         selected: !!current?.account && logins.some((l) => l.id === current.account),
@@ -272,12 +275,26 @@ export function aiChoiceOf(row: AiChoiceRow, current: AiChoice | null): AiChoice
   // Lodi's "A do workspace": the workspace's own AI, nothing of the person's to carry.
   if (row.type === "workspace") return { brain: "model" };
   const switchedKey = row.type === "key" && !!row.apiKey && !!current && !keyChosen(current, row.apiKey);
-  const keep = current?.brain === row.brain && !switchedKey;
+  const unavailable =
+    row.type === "plan" &&
+    row.account &&
+    row.account.id !== current?.account &&
+    current?.model &&
+    !isAuto(current.model) &&
+    row.account.modelOptions &&
+    !row.account.modelOptions.some((m) => m.value === current.model || m.modelId === current.model);
+  const keep = current?.brain === row.brain && !switchedKey && !unavailable;
   const rest = keep
     ? { model: current?.model ?? null, effort: current?.effort ?? null }
     : { model: null, effort: null };
   if (row.type === "plan" && row.account)
-    return { brain: row.brain, account: row.account.id, machineId: row.account.machineId, ...rest };
+    return {
+      brain: row.brain,
+      account: row.account.id,
+      machineId: row.account.machineId,
+      ...rest,
+      ...(unavailable && current?.brain === row.brain ? { model: AUTO, effort: AUTO } : {}),
+    };
   if (row.type === "key")
     return {
       brain: "model",

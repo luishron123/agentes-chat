@@ -1,6 +1,7 @@
 {
   "reviewTools": {
     "missingModel": "{{model}} (목록에 없음)",
+    "changeAccount": "{{account}} 목록에 이 모델이 없습니다. 모델과 노력을 자동으로 선택할까요?",
     "changeEffort": "{{model}} 모델을 {{effort}} 수준으로 사용할까요?",
     "useChoice": "이 설정 사용",
     "estimated": "{{model}} (예상 비용)",
@@ -29,7 +30,7 @@
     "markHint": "이 브라우저에서 에이전트 답변을 우클릭하여 표시하세요.",
     "original": "원본",
     "open": "열기",
-    "compare": "비교할 파일…",
+    "compare": "파일 비교",
     "compareTitle": "파일 비교",
     "previous": "버전 {{version}}을 A로 사용",
     "find": "파일 A 선택",

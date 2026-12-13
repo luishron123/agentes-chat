@@ -1,6 +1,7 @@
 {
   "reviewTools": {
     "missingModel": "{{model}} (nicht gelistet)",
+    "changeAccount": "{{account}} bietet dieses Modell nicht an. Modell und Aufwand automatisch wählen?",
     "changeEffort": "{{model}} mit Aufwand {{effort}} verwenden?",
     "useChoice": "Auswahl übernehmen",
     "estimated": "{{model}} (geschätzte Kosten)",
@@ -29,7 +30,7 @@
     "markHint": "Markiere eine Agentenantwort per Rechtsklick in diesem Browser.",
     "original": "Original",
     "open": "Öffnen",
-    "compare": "Vergleichen mit…",
+    "compare": "Dateien vergleichen",
     "compareTitle": "Dateien vergleichen",
     "previous": "V{{version}} als A verwenden",
     "find": "Datei A wählen",

@@ -9,6 +9,7 @@ import type { Widen } from "./widen";
 export const en = {
   reviewTools: {
     missingModel: "{{model}} (not listed)",
+    changeAccount: "{{account}} does not list this model. Switch to automatic model and effort?",
     changeEffort: "Use {{model}} with {{effort}} effort?",
     useChoice: "Use this choice",
     estimated: "{{model}} (estimated cost)",
@@ -37,7 +38,7 @@ export const en = {
     markHint: "Right-click an agent’s message to mark it for review in this browser.",
     original: "Original",
     open: "Open",
-    compare: "Compare with…",
+    compare: "Compare files",
     compareTitle: "Compare files",
     previous: "Use v{{version}} as A",
     find: "Choose file A",

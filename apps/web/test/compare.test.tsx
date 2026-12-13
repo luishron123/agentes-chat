@@ -58,7 +58,7 @@ async function opening({ version = false, other = false, video = false } = {}) {
     fireEvent.keyUp(button, { key: "Enter" });
   });
   await settle(2);
-  await click(within(screen().getByRole("menu")).getByRole("menuitem", { name: "Comparar com…" }));
+  await click(within(screen().getByRole("menu")).getByRole("menuitem", { name: "Comparar arquivos" }));
   await settle(10);
   await press(version ? "Usar a versão 1 como A" : /alpha\..* · v1/);
   expect(document.querySelectorAll(".compare-side")).toHaveLength(2);

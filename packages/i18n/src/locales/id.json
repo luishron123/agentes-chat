@@ -1,6 +1,7 @@
 {
   "reviewTools": {
     "missingModel": "{{model}} (tidak terdaftar)",
+    "changeAccount": "Akun {{account}} tidak mencantumkan model ini. Gunakan model dan upaya otomatis?",
     "changeEffort": "Gunakan {{model}} dengan upaya {{effort}}?",
     "useChoice": "Gunakan pilihan ini",
     "estimated": "{{model}} (perkiraan biaya)",
@@ -29,7 +30,7 @@
     "markHint": "Klik kanan balasan agen untuk menandainya di peramban ini.",
     "original": "Asli",
     "open": "Buka",
-    "compare": "Bandingkan dengan…",
+    "compare": "Bandingkan berkas",
     "compareTitle": "Bandingkan berkas",
     "previous": "Pakai v{{version}} sebagai A",
     "find": "Pilih berkas A",

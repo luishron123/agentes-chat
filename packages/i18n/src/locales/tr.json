@@ -1,6 +1,7 @@
 {
   "reviewTools": {
     "missingModel": "{{model}} (listede yok)",
+    "changeAccount": "{{account}} hesabında bu model listelenmiyor. Model ve çaba düzeyi otomatik seçilsin mi?",
     "changeEffort": "{{model}}, {{effort}} çaba düzeyiyle kullanılsın mı?",
     "useChoice": "Bu seçimi kullan",
     "estimated": "{{model}} (tahmini maliyet)",
@@ -29,7 +30,7 @@
     "markHint": "Bu tarayıcıda işaretlemek için ajan yanıtına sağ tıklayın.",
     "original": "Orijinal",
     "open": "Aç",
-    "compare": "Şununla karşılaştır…",
+    "compare": "Dosyaları karşılaştır",
     "compareTitle": "Dosyaları karşılaştır",
     "previous": "v{{version}} sürümünü A olarak kullan",
     "find": "A dosyasını seç",

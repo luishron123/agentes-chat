@@ -214,6 +214,27 @@ describe("what a row chooses and saves", () => {
     expect(aiChoiceEfforts(k, "claude-opus-5-5", [])).toEqual(["low", "medium", "high", "xhigh", "max"]);
   });
 
+  test("the dialog joins the selected login's own models to the hub and does not carry over an unavailable model", () => {
+    const current = { brain: "grok" as const, account: "one", model: "grok-4.6", effort: "high" as const };
+    const byLogin = [
+      { id: "one", modelOptions: [{ value: "grok-4.6", label: "A" }] },
+      { id: "two", modelOptions: [{ value: "grok-4.7", label: "B" }] },
+    ];
+    const rows = aiChoiceRows(
+      hub(byLogin.map(({ id }) => account(id, { kind: "grok" }))),
+      ctx({ current, modelAccounts: byLogin }),
+    );
+    const a = rows.find((r) => r.key === "one");
+    const b = rows.find((r) => r.key === "two");
+    if (!a || !b) throw Error("missing rows");
+    const choices = (row: typeof a) => aiChoiceModels(t, row, { current, options: [], models: [] }).map((m) => m.value);
+    expect(choices(a)).toEqual(["auto", "grok-4.6"]);
+    expect(choices(b)).toEqual(["auto", "grok-4.7"]);
+    expect(aiChoiceOf(a, current)).toMatchObject({ model: current.model, effort: "high" });
+    expect(aiChoiceOf(b, current)).toMatchObject({ model: "auto", effort: "auto" });
+    expect(aiChoiceOf(b, { ...current, model: "grok-4.7" })).toMatchObject({ model: "grok-4.7", effort: "high" });
+  });
+
   test("the current choice as each target's own view says it", () => {
     expect(
       currentOf(

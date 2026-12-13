@@ -1,6 +1,7 @@
 {
   "reviewTools": {
     "missingModel": "{{model}} (niet vermeld)",
+    "changeAccount": "Dit model staat niet in de lijst van {{account}}. Model en inspanning automatisch kiezen?",
     "changeEffort": "{{model}} gebruiken met inspanning {{effort}}?",
     "useChoice": "Keuze gebruiken",
     "estimated": "{{model}} (geschatte kosten)",
@@ -29,7 +30,7 @@
     "markHint": "Klik met rechts op het antwoord van een agent om het in deze browser te markeren.",
     "original": "Origineel",
     "open": "Openen",
-    "compare": "Vergelijken met…",
+    "compare": "Bestanden vergelijken",
     "compareTitle": "Bestanden vergelijken",
     "previous": "Gebruik v{{version}} als A",
     "find": "Kies bestand A",

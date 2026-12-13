@@ -2,6 +2,9 @@
   "reviewTools.missingModel": {
     "value": "{{model}} (not listed)"
   },
+  "reviewTools.changeAccount": {
+    "value": "{{account}} does not list this model. Switch to automatic model and effort?"
+  },
   "reviewTools.changeEffort": {
     "value": "Use {{model}} with {{effort}} effort?"
   },
@@ -87,7 +90,7 @@
     "value": "Open"
   },
   "reviewTools.compare": {
-    "value": "Compare with…"
+    "value": "Compare files"
   },
   "reviewTools.compareTitle": {
     "value": "Compare files"

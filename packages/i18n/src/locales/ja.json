@@ -1,6 +1,7 @@
 {
   "reviewTools": {
     "missingModel": "{{model}}（リスト外）",
+    "changeAccount": "{{account}} の一覧にこのモデルはありません。モデルと思考レベルを自動にしますか？",
     "changeEffort": "{{model}} を思考レベル「{{effort}}」で使いますか？",
     "useChoice": "この設定を使う",
     "estimated": "{{model}}（推定料金）",
@@ -29,7 +30,7 @@
     "markHint": "このブラウザーでエージェントの返信を右クリックしてマークできます。",
     "original": "元のメッセージ",
     "open": "開く",
-    "compare": "比較する…",
+    "compare": "ファイルを比較",
     "compareTitle": "ファイルを比較",
     "previous": "バージョン{{version}}をAにする",
     "find": "ファイルAを選択",

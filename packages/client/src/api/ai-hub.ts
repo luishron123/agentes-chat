@@ -36,6 +36,7 @@ export function useAiHub(orgId: string, enabled = true) {
   const query = useAiAccounts(orgId, enabled);
   return {
     hub: query.data?.hub ?? null,
+    modelAccounts: query.data?.accounts,
     loading: query.isLoading,
     error: query.error,
     refetch: query.refetch,
@@ -168,7 +169,7 @@ export function useAiChoice(orgId: string, target: AiChoiceTarget): AiChoiceStat
   const api = useApi();
   const qc = useQueryClient();
   const me = useMe();
-  const { hub, loading } = useAiHub(orgId);
+  const { hub, loading, modelAccounts } = useAiHub(orgId);
   const viewerId = me.data?.user.id ?? "";
   const brainTarget = target.kind === "agent" || target.kind === "lodi";
   const brain = useAgentBrain(
@@ -197,6 +198,7 @@ export function useAiChoice(orgId: string, target: AiChoiceTarget): AiChoiceStat
     target,
     viewerId,
     current,
+    ...((view?.accounts ?? modelAccounts) ? { modelAccounts: view?.accounts ?? modelAccounts } : {}),
     // An agent's plan thinks on its computer; Lodi's on any.
     ...(target.kind === "agent" ? { machineId: view?.computer?.machineId ?? null } : {}),
     ...(target.kind === "agent" && view
@@ -220,7 +222,9 @@ export function useAiChoice(orgId: string, target: AiChoiceTarget): AiChoiceStat
         await models.refetch({ throwOnError: true });
       } else if (view.computer) {
         await api.machines.checkClis(orgId, view.computer.machineId);
-        await qc.invalidateQueries({ queryKey: keys.brainMachines(orgId) });
+        await Promise.all(
+          [keys.brainMachines(orgId), keys.aiAccounts(orgId)].map((queryKey) => qc.invalidateQueries({ queryKey })),
+        );
       }
       await brain.refetch({ throwOnError: true });
     },

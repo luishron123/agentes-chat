@@ -9,6 +9,7 @@ import type { LocaleStrings } from "./plurals";
 export const ptBR = {
   reviewTools: {
     missingModel: "{{model}} (fora da lista)",
+    changeAccount: "A conta {{account}} não lista esse modelo. Usar modelo e esforço automáticos?",
     changeEffort: "Usar {{model}} com esforço {{effort}}?",
     useChoice: "Usar essa opção",
     estimated: "{{model}} (custo estimado)",
@@ -37,7 +38,7 @@ export const ptBR = {
     markHint: "Clique com o botão direito na resposta de um agente e escolha “Marcar para revisar” neste navegador.",
     original: "Original",
     open: "Abrir",
-    compare: "Comparar com…",
+    compare: "Comparar arquivos",
     compareTitle: "Comparar entregas",
     previous: "Usar a versão {{version}} como A",
     find: "Escolher o arquivo A",

@@ -1,6 +1,7 @@
 {
   "reviewTools": {
     "missingModel": "{{model}}（不在列表中）",
+    "changeAccount": "{{account}} 未列出此模型。自动选择模型和推理强度吗？",
     "changeEffort": "要使用 {{model}} 并将推理强度设为“{{effort}}”吗？",
     "useChoice": "使用此选项",
     "estimated": "{{model}}（预估费用）",
@@ -29,7 +30,7 @@
     "markHint": "右键点击智能体回复，即可在此浏览器中标记。",
     "original": "原始消息",
     "open": "打开",
-    "compare": "比较…",
+    "compare": "比较文件",
     "compareTitle": "比较文件",
     "previous": "将版本 {{version}} 设为 A",
     "find": "选择文件 A",

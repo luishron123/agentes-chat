@@ -1,6 +1,7 @@
 {
   "reviewTools": {
     "missingModel": "{{model}} (non in elenco)",
+    "changeAccount": "Il modello non è elencato per {{account}}. Scegliere modello e impegno in automatico?",
     "changeEffort": "Usare {{model}} con impegno {{effort}}?",
     "useChoice": "Usa questa scelta",
     "estimated": "{{model}} (costo stimato)",
@@ -29,7 +30,7 @@
     "markHint": "Fai clic destro sulla risposta di un agente per segnarla in questo browser.",
     "original": "Originale",
     "open": "Apri",
-    "compare": "Confronta con…",
+    "compare": "Confronta file",
     "compareTitle": "Confronta file",
     "previous": "Usa v{{version}} come A",
     "find": "Scegli il file A",

@@ -335,13 +335,25 @@ export function AiChoiceFields({
     if (!next || next.key === row?.key) return;
     if (onAccount) return onAccount(next);
     const choice = aiChoiceOf(next, shown ?? null);
+    if (
+      next.type === "plan" &&
+      shown?.brain === next.brain &&
+      shown.model &&
+      !isAuto(shown.model) &&
+      choice.model === AUTO
+    )
+      return setProposal({
+        choice,
+        row: next,
+        text: t("reviewTools.changeAccount", { account: rowName(t, next) }),
+      });
     if (next.type === "key" && shown?.brain === "model" && shown.model && !isAuto(shown.model)) {
       if (state.models(next, t).some((m) => m.value === shown.model && !m.unlisted))
         return commit({ ...choice, model: shown.model, effort: shown.effort }, next);
       return setProposal({
         choice,
         row: next,
-        text: t("reviewTools.changeEffort", { model: rowName(t, next), effort: t("brain.auto.label") }),
+        text: t("reviewTools.changeAccount", { account: rowName(t, next) }),
       });
     }
     commit(choice, next);

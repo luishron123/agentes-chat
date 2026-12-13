@@ -5,8 +5,16 @@
  * and a DM with an agent that holds cards too. Made-up names and example.com addresses.
  */
 import { deflateSync } from "node:zlib";
-import { schema } from "@agenteschat/db";
-import { createArtifact, createConversationArtifact, createFileArtifact, insertMessage } from "@agenteschat/engine";
+import { and, eq, schema } from "@agenteschat/db";
+import {
+  type AgentRun,
+  createArtifact,
+  createConversationArtifact,
+  createFileArtifact,
+  endWork,
+  insertMessage,
+  onConsultedRunFinished,
+} from "@agenteschat/engine";
 import { browser, signUp, type TestServer } from "./harness";
 
 export const PERSON = { email: "bia@example.com", name: "bia" };
@@ -437,6 +445,9 @@ export async function seed(t: TestServer, origin: string, clips?: { fast: Uint8A
       }
     }
   }
+  const delegation = clips
+    ? await seedDelegation(t, orgId, userId, dm.channelId, nina, otto, await agent("Clara", "clara"))
+    : null;
   // Everything read, and the workspace past its onboarding and first visit (which open the right hand's DM first).
   await json(api("/onboarding", { method: "PATCH", json: { finished: true } }));
   const { dms } = await json<{ dms: { channelId: string }[] }>(api("/dms"));
@@ -452,10 +463,100 @@ export async function seed(t: TestServer, origin: string, clips?: { fast: Uint8A
     dmChannelId: dm.channelId,
     pictureId: tall.id,
     inbox,
+    delegation,
     folded,
     gallery,
     lateClip,
     many,
     cookie: b.cookie(),
   };
+}
+
+/** Exercise the real tools and reports without running a model or an outbox worker. */
+export async function seedDelegation(
+  t: TestServer,
+  orgId: string,
+  userId: string,
+  channelId: string,
+  leadId: string,
+  organizerId: string,
+  reviewerId: string,
+) {
+  const { db } = t;
+  const { agentRuns, agentConsultations } = schema;
+  const ask = await insertMessage(db, {
+    orgId,
+    channelId,
+    author: { type: "person", userId },
+    body: "Organize a feira com a equipe.",
+  });
+  const [lead] = await db
+    .insert(agentRuns)
+    .values({
+      orgId,
+      agentId: leadId,
+      channelId,
+      threadRootId: ask.id,
+      triggerMessageId: ask.id,
+      trigger: "dm",
+      hop: 1,
+      stretchId: ask.id,
+    })
+    .returning();
+  if (!lead) throw new Error("Missing fixture lead");
+  const pass = async (run: AgentRun, agent: string, target: string, message: string) => {
+    const result = await t.engine.tools.invoke(
+      {
+        db,
+        orgId,
+        agentId: run.agentId,
+        runId: run.id,
+        channelId: run.channelId,
+        threadRootId: run.threadRootId,
+        triggerMessageId: run.triggerMessageId,
+        replyInThread: run.replyInThread,
+      },
+      { toolUseId: Bun.randomUUIDv7(), name: "tell_agent", input: { agent, message } },
+    );
+    if (result.type !== "result") throw new Error("Synthetic delegation did not finish");
+    const [row] = await db
+      .select({ run: agentRuns, consultationId: agentConsultations.id })
+      .from(agentConsultations)
+      .innerJoin(agentRuns, eq(agentRuns.id, agentConsultations.targetRunId))
+      .where(and(eq(agentConsultations.askerRunId, run.id), eq(agentConsultations.targetAgentId, target)));
+    if (!row?.run.workId) throw new Error("Missing synthetic hand-off");
+    return row;
+  };
+  const first = await pass(lead, "@otto", organizerId, "Organize a feira.");
+  const second = await pass(first.run, "@clara", reviewerId, "Confira a capacidade da sala.");
+  const reply = await insertMessage(db, {
+    orgId,
+    channelId,
+    threadId: ask.id,
+    author: { type: "agent", agentId: leadId, runId: lead.id, hop: 1 },
+    body: "Otto está organizando a feira.",
+  });
+  await db.update(agentRuns).set({ status: "done", replyMessageId: reply.id }).where(eq(agentRuns.id, lead.id));
+  const report = async (run: AgentRun, body: string) => {
+    const sent = await insertMessage(db, {
+      orgId,
+      channelId: run.channelId,
+      author: { type: "agent", agentId: run.agentId, runId: run.id, hop: run.hop },
+      body,
+      meta: { workEnd: { id: run.workId, status: "done" } },
+    });
+    const [finished] = await db
+      .update(agentRuns)
+      .set({ status: "done", replyMessageId: sent.id })
+      .where(eq(agentRuns.id, run.id))
+      .returning();
+    if (!finished) throw new Error("Missing synthetic reporter");
+    const work = await endWork({ db }, finished, "done");
+    await onConsultedRunFinished({ db }, finished, "done");
+    if (!work?.resultMessageId || work.handedThreadId !== ask.id) throw new Error("Synthetic report missed the thread");
+    return work.resultMessageId;
+  };
+  const delivery = await report(second.run, "A sala comporta seis pessoas.");
+  await report(first.run, "A sala está pronta para o evento.");
+  return { channelId, threadId: ask.id, first: first.consultationId, second: second.consultationId, delivery };
 }

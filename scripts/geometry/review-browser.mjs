@@ -320,6 +320,54 @@ async function menu(page) {
   await article.waitFor();
   report("menuAndReview", true);
 }
+async function delegation(page, touch) {
+  const { channelId, threadId, first, second, delivery } = ids.delegation;
+  const line = (id) => page.locator(`.talk-line[data-handoff="${id}"] .talk-line__open`);
+  await page.goto(chat(channelId));
+  const root = page.locator(message(threadId));
+  await root.waitFor();
+  assert.equal(await line(first).count(), 0);
+  assert.equal(await line(second).count(), 0);
+  await root.locator(".thread-line").first().click();
+  await line(first).waitFor();
+  await line(second).waitFor();
+  assert.equal(await line(first).count(), 1);
+  assert.equal(await line(second).count(), 1);
+  assert.match(await line(first).innerText(), /Nina[\s\S]*Otto/);
+  assert.match(await line(second).innerText(), /Otto[\s\S]*Clara/);
+  await shot(page, touch ? "team-phone" : "team");
+  await line(second).click();
+  const dialog = page.locator(".ac-dialog.consult-dialog");
+  await dialog
+    .getByText(/Confira a capacidade da sala/)
+    .first()
+    .waitFor();
+  await dialog
+    .getByText(/A sala comporta seis/)
+    .first()
+    .waitFor();
+  await shot(page, touch ? "helper-phone" : "helper");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  const text = page
+    .locator(message(delivery))
+    .getByText(/A sala comporta seis/)
+    .first();
+  await text.waitFor();
+  if (!touch) {
+    await text.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Marcar para revisar" }).click();
+    await page.goto(`${here}/reviews`);
+    await page.getByRole("radio", { name: /Pronto para revisar/ }).click();
+    const item = page.locator(".reviews__row").filter({ hasText: "A sala comporta seis" });
+    await item.getByRole("button", { name: "Abrir", exact: true }).click();
+    await text.waitFor();
+    await line(second).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("thread"), threadId);
+  }
+  report(touch ? "threadOnPhone" : "threadAndReview", { levels: 2, exchange: true, delivery: true });
+}
+
 async function compare(page) {
   await page.goto(chat(ids.inbox[10].channelId));
   const gallery = page.locator(message(ids.gallery));
@@ -455,6 +503,7 @@ try {
     await check(desktop.page, "compare", () => compare(desktop.page));
     await check(desktop.page, "clips", () => compareClips(desktop.page));
     await check(desktop.page, "chrome", () => reading(desktop.page, false, "chromeOffsets"));
+    await check(desktop.page, "delegation", () => delegation(desktop.page, false));
   }
 } finally {
   await desktop.browser.close();
@@ -465,6 +514,7 @@ if (!old) {
     const key = touch ? "touch" : "webkit";
     try {
       await check(page, key, () => reading(page, touch, `${key}Offsets`));
+      if (touch) await check(page, "delegationTouch", () => delegation(page, true));
     } finally {
       await browser.close();
     }

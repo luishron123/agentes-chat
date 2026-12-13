@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { eq, schema } from "@agenteschat/db";
 import { insertMessage, openAgentDm, traceHandOff } from "@agenteschat/engine";
-import { browser, createTestServer, seedOrg, signUp, type TestServer } from "./harness";
+import { browser, createTestServer, joinByInvitation, seedOrg, signUp, type TestServer } from "./harness";
+import { seedDelegation } from "./shifts-seed";
 
 let t: TestServer;
 beforeEach(async () => {
@@ -211,4 +212,44 @@ test("a hand-off opens from the DM of the agent it was handed to, where it left 
   expect(
     (await owner(`/api/app/organizations/${orgId}/channels/${devDm.channelId}/consultations/${row.id}`)).status,
   ).toBe(404);
+});
+
+test("a two-level DM hand-off opens from its home thread only, even with a guessed id or whole exchange", async () => {
+  const owner = browser(t);
+  await signUp(owner, "organizer@example.com");
+  const { orgId, agentId, channelId, credentialId } = await seedOrg(owner);
+  const prefix = `/api/app/organizations/${orgId}`;
+  const [user] = await t.db.select({ id: schema.users.id }).from(schema.users);
+  if (!user) throw new Error("Missing fixture reader");
+  const make = async (name: string) => {
+    const response = await owner(`${prefix}/agents`, {
+      json: { name, handle: name.toLowerCase(), credentialId, model: "claude-sonnet-5-5" },
+    });
+    return ((await response.json()) as { id: string }).id;
+  };
+  const { channelId: dm } = (await (await owner(`${prefix}/dms`, { json: { agentId } })).json()) as {
+    channelId: string;
+  };
+  const team = await seedDelegation(t, orgId, user.id, dm, agentId, await make("Otto"), await make("Clara"));
+  const member = await joinByInvitation(t, owner, orgId, "another@example.com");
+  const inbox = `${prefix}/channels/${dm}`;
+  const request = `${inbox}/messages?threadId=${team.threadId}`;
+  const thread = await owner(request);
+  expect(thread.status).toBe(200);
+  type Row = { id: string; handedWorks?: { handedBy: { consultationId: string } }[] };
+  const { messages } = (await thread.json()) as { messages: Row[] };
+  expect(messages[0]?.handedWorks?.map((w) => w.handedBy.consultationId)).toEqual([team.first, team.second]);
+  expect(messages.slice(1).some((m) => m.handedWorks?.length)).toBe(false);
+  expect(messages.some((m) => m.id === team.delivery)).toBe(true);
+  expect((await member(request)).status).toBe(403);
+  for (const suffix of ["", "?whole=1"]) {
+    const talk = `/consultations/${team.second}${suffix}`;
+    const opened = await owner(inbox + talk);
+    expect(opened.status).toBe(200);
+    const data = (await opened.json()) as Opened;
+    expect(data.consultation.id).toBe(team.second);
+    expect(data.messages.map((m) => m.body)).toContain("A sala comporta seis pessoas.");
+    expect((await member(inbox + talk)).status).toBe(403);
+    expect((await owner(`${prefix}/channels/${channelId}${talk}`)).status).toBe(404);
+  }
 });

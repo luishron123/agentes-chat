@@ -6,15 +6,16 @@ import {
   useArtifact,
 } from "@agenteschat/client";
 import { Image } from "expo-image";
-import { memo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Platform, Text as RNText, StyleSheet, useWindowDimensions, View } from "react-native";
 import { CHROME_MAX_SCALE, Icon, type IconName, PressScale, systemText, Text, useTheme, weights } from "@/ui";
 import { useRowDirectory } from "../chat/row-data";
 import { type FileRef, makesSmall, pdfPreviewable } from "../files/logic";
 import { useOpenFile } from "../files/open";
-import { PdfCover } from "../files/pdf-preview";
-import { useTilePicture } from "../files/source";
+import { PdfCover, useInSight } from "../files/pdf-preview";
+import { pictureKey, useRemoteFile, useTilePicture } from "../files/source";
+import { VideoStill } from "../files/VideoPlayer";
 import { PresentFaces } from "../live-files/shared/HereFaces";
 import { LiveCover } from "../live-files/shared/LiveCover";
 import { Face } from "../shared/Face";
@@ -119,6 +120,7 @@ function Preview({ artifact: a }: { artifact: Artifact }) {
   const p = cardPreview(a.title, content);
   if (p.kind === "image") return <ImagePreview artifact={a} detail={detail.data} />;
   if (p.kind === "live") return <LivePreview content={p.content} />;
+  if (p.kind === "video") return <VideoPreview key={pictureKey(a.id, a.version)} artifact={a} ext={p.ext} />;
   // A PDF shows its first page over its type's tile, downloaded only once its card is in sight: the grid draws every
   // card at once.
   if (p.kind === "file" && detail.data && pdfPreviewable(detail.data))
@@ -143,6 +145,29 @@ function LivePreview({ content }: { content: ArtifactLiveContent }) {
       }}
     >
       {box.width > 0 ? <LiveCover content={content} width={box.width} height={box.height} /> : null}
+    </View>
+  );
+}
+
+/**
+ * A video's card: its still (`VideoStill`: a moment in, with its length, read once per version and shared with the
+ * message's tile and the viewer) over its type's tile, which stays while the still is read and when this phone can't
+ * open the video. Its link is read only once the card comes in sight: the grid draws every card at once.
+ */
+function VideoPreview({ artifact: a, ext }: { artifact: Artifact; ext: string }) {
+  const sight = useInSight(true);
+  const link = useRemoteFile(useOrgId(), sight.seen ? a.id : null, a.version);
+  const source = useMemo(() => (link.data ? { uri: link.data.uri, headers: link.data.headers } : null), [link.data]);
+  return (
+    <View
+      ref={sight.ref}
+      onLayout={sight.seen ? undefined : sight.look}
+      style={StyleSheet.absoluteFill}
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+    >
+      <ContentPreview preview={{ kind: "file", ext }} />
+      <VideoStill source={source} stillKey={pictureKey(a.id, a.version)} />
     </View>
   );
 }
@@ -216,7 +241,11 @@ function Placeholder() {
   );
 }
 
-function ContentPreview({ preview: p }: { preview: Exclude<CardPreview, { kind: "image" } | { kind: "live" }> }) {
+function ContentPreview({
+  preview: p,
+}: {
+  preview: Exclude<CardPreview, { kind: "image" } | { kind: "live" } | { kind: "video" }>;
+}) {
   const { colors: c, fonts } = useTheme();
   switch (p.kind) {
     case "document":

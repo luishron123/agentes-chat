@@ -216,6 +216,8 @@ export type CardPreview =
   | { kind: "image" }
   /** A live file: its card draws the preview it carries (ADR 0196 §7). */
   | { kind: "live"; content: ArtifactLiveContent }
+  /** A video: its still over its type's tile (`ext`), which stays while the still is read and when it can't be. */
+  | { kind: "video"; ext: string }
   | { kind: "file"; ext: string };
 
 const extOf = (name: string) => (/\.([a-z0-9]{1,8})$/i.exec(name)?.[1] ?? "").slice(0, 4).toUpperCase();
@@ -248,10 +250,12 @@ export function cardPreview(title: string, content: ArtifactContent): CardPrevie
       }
       return { kind: "diff", lines };
     }
-    case "file":
-      return previewKind(content.contentType) === "image"
-        ? { kind: "image" }
-        : { kind: "file", ext: extOf(content.name) || extOf(title) || "FILE" };
+    case "file": {
+      const kind = previewKind(content.contentType);
+      if (kind === "image") return { kind: "image" };
+      const ext = extOf(content.name) || extOf(title) || "FILE";
+      return kind === "video" ? { kind: "video", ext } : { kind: "file", ext };
+    }
     case "diagram":
       return { kind: "file", ext: "MMD" };
     case "html":

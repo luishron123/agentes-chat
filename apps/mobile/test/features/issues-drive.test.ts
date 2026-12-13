@@ -445,6 +445,27 @@ describe("drive", () => {
     expect(gridRows([1, 2, 3])).toEqual([[1, 2], [3]]);
   });
 
+  test("previews: a video is its still over its type's tile; a video the phone doesn't play, a file", () => {
+    const file = { kind: "file" as const, size: 1, sha256: "" };
+    expect(cardPreview("x", { ...file, name: "demo.mp4", contentType: "video/mp4" })).toEqual({
+      kind: "video",
+      ext: "MP4",
+    });
+    expect(cardPreview("x", { ...file, name: "tela.mov", contentType: "video/quicktime" })).toEqual({
+      kind: "video",
+      ext: "MOV",
+    });
+    // Its name says nothing: the title's does.
+    expect(cardPreview("Gravação.webm", { ...file, name: "gravacao", contentType: "video/webm" })).toEqual({
+      kind: "video",
+      ext: "WEBM",
+    });
+    expect(cardPreview("x", { ...file, name: "antigo.avi", contentType: "video/x-msvideo" })).toEqual({
+      kind: "file",
+      ext: "AVI",
+    });
+  });
+
   test("previews: document, table, diff, file", () => {
     expect(
       cardPreview("T", { kind: "document", markdown: "# Resultado\n\nVendas *subiram*.\n- 12%\n```\ncode\n```\nFim" }),

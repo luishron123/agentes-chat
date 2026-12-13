@@ -3172,13 +3172,22 @@ html:not([data-pointer]) .artifact-table__sort:focus-visible {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent);
   pointer-events: none;
 }
-.drive-pv > img {
+.drive-pv > :is(img, video) {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+}
+/* A video's frame (`VideoCover`): over its type's tile once drawn, never under the pointer (the card opens it). */
+.drive-pv__video {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--out);
+}
+.drive-pv__video[data-drawn] {
+  opacity: 1;
 }
 .drive-pv__sheet {
   position: absolute;

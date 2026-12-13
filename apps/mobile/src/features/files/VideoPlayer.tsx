@@ -178,12 +178,16 @@ function readStill(key: string, source: StillSource): Promise<Still> {
 /** The cover a message showed for a video (`stills`), for the viewer to open on: null when none was read yet. */
 export const keptStill = (key: string): VideoThumbnail | null => stills.get(key)?.frame ?? null;
 
-/** A video's still by its key (`stills`), read once; undefined while it is read. */
-function useStill(key: string, source: StillSource): Still | undefined {
+/**
+ * A video's still by its key (`stills`), read once; undefined while it is read, and while there is no `source` yet (a
+ * Drive card's link, read once the card is in sight): a still kept in this run shows without one.
+ */
+function useStill(key: string, source: StillSource | null): Still | undefined {
   const [still, setStill] = useState(() => stills.get(key));
   // The link the still is read from: one per key (a message's video reads its link once), never a reason to read again.
   const from = useRef(source);
   from.current = source;
+  const ready = source !== null;
   useEffect(() => {
     const kept = stills.get(key);
     if (kept) {
@@ -191,14 +195,16 @@ function useStill(key: string, source: StillSource): Still | undefined {
       return;
     }
     setStill(undefined);
+    const at = from.current;
+    if (!ready || !at) return;
     let live = true;
-    void readStill(key, from.current).then((s) => {
+    void readStill(key, at).then((s) => {
       if (live) setStill(s);
     });
     return () => {
       live = false;
     };
-  }, [key]);
+  }, [key, ready]);
   return still;
 }
 
@@ -952,6 +958,37 @@ export function VideoFirstFrame({ uri }: { uri: string }) {
   return still?.frame ? (
     <Image source={still.frame} contentFit="cover" transition={0} accessible={false} style={StyleSheet.absoluteFill} />
   ) : null;
+}
+
+/**
+ * A video where its picture goes (the Drive's card): its still (`useStill`, read once per version, `stillKey`, and
+ * shared with the message's tile and the viewer, which opens on it), covering, with its length on the pill a message's
+ * video has. Nothing until there is a frame (no `source` yet, still read, or a video this phone can't open): what is
+ * under it shows.
+ */
+export function VideoStill({ source, stillKey }: { source: StillSource | null; stillKey: string }) {
+  const still = useStill(stillKey, source);
+  if (!still?.frame) return null;
+  const length = still.duration > 0 ? videoClock(still.duration) : "";
+  return (
+    <>
+      <Image
+        source={still.frame}
+        contentFit="cover"
+        transition={160}
+        accessible={false}
+        style={StyleSheet.absoluteFill}
+      />
+      {length ? (
+        <View style={styles.length} pointerEvents="none">
+          <Icon name="play" size={9} color="#fff" />
+          <RNText maxFontSizeMultiplier={CHROME_MAX_SCALE} style={styles.lengthText}>
+            {length}
+          </RNText>
+        </View>
+      ) : null}
+    </>
+  );
 }
 
 const styles = StyleSheet.create({

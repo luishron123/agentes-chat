@@ -255,6 +255,7 @@ describe("viewer", () => {
   test("a video's cover is a moment into it, never its first frame (often black), and opens the viewer on it", () => {
     expect([stillAt(0), stillAt(10), stillAt(600)]).toEqual([0, 2, 2]);
     expect(stillAt(3)).toBeCloseTo(0.6, 9);
+    expect([stillAt(Number.POSITIVE_INFINITY), stillAt(Number.NaN), stillAt(-1)]).toEqual([0, 0, 0]);
     expect(mediaViewOf({ id: "a", title: "clip.MOV" })).toBe("video");
     expect(mediaViewOf({ id: "a", title: "foto.heic" })).toBe("image");
     expect(mediaViewOf({ id: "a", title: "Plano" })).toBeUndefined();

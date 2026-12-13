@@ -105,7 +105,7 @@ const KIND_TYPE: Record<Exclude<ArtifactKind, "file">, FileTypeKey> = {
   canvas: "canvas",
 };
 
-export { extensionOf, isCodeName } from "@agenteschat/client/lib/files";
+export { extensionOf, isCodeName, stillAt, videoClock } from "@agenteschat/client/lib/files";
 
 /** The tile's label: "MD", "PDF", "JPEG" (4 letters at most); "" → the caller shows an icon. */
 export const extLabel = (ext: string) => ext.slice(0, 4).toUpperCase();
@@ -196,15 +196,6 @@ function fileType(name: string, mime: string, view: FileView): FileTypeKey {
  * once it loads, and a box that took it then would move the rows around it.
  */
 export const videoHeight = (width: number) => Math.round((width * 9) / 16);
-
-/** "0:07", "12:05", "1:02:09": a video's time. */
-export function videoClock(seconds: number): string {
-  const s = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const ss = String(s % 60).padStart(2, "0");
-  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
-}
 
 /** A lone picture's height for `width`: one box (4:3), the picture whole inside it, for the video's reason. */
 export const singleImageHeight = (width: number) => Math.round(width * 0.75);
@@ -402,18 +393,6 @@ export function mediaViewOf(ref: FileRef): MediaView | undefined {
   }
   const ext = extensionOf(ref.title ?? "");
   return IMAGE_EXT.has(ext) ? "image" : VIDEO_EXT.has(ext) ? "video" : undefined;
-}
-
-/** A video's cover, a fifth of the way in, never further than this (seconds). */
-const STILL_MAX_S = 2;
-const STILL_SHARE = 0.2;
-
-/**
- * Where a video's cover is taken (seconds): a moment into it, not its first frame, which is often black (a fade in,
- * a recording's first instant); 0 when its length isn't known.
- */
-export function stillAt(duration: number): number {
-  return duration > 0 ? Math.min(STILL_MAX_S, duration * STILL_SHARE) : 0;
 }
 
 /** A file as it's opened from where it shows: what's known of it before (or once) its details load. */

@@ -71,9 +71,9 @@ export function noteCardsScrolled(): void {
 /**
  * Whether the view has come within a screen of the window (true from the start unless `wait`), and stays so: a card
  * looks when it is laid out and each time its scroll view comes to rest (`noteCardsScrolled`), and downloads its PDF
- * only then.
+ * (or reads its video's still, the Drive's card) only then.
  */
-function useInSight(wait: boolean) {
+export function useInSight(wait: boolean) {
   const ref = useRef<ComponentRef<typeof View>>(null);
   const { height } = useWindowDimensions();
   const [seen, setSeen] = useState(!wait);

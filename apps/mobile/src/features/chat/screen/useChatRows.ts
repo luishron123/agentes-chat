@@ -241,11 +241,12 @@ export function useChatRows({
     if (works.size === 0 && elsewhere.size === 0) return messageRows;
     const asked = groupsByRun(consultList);
     return messageRows.map((row) => {
-      if (row.kind !== "message" || !row.message.agentRunId) return row;
+      // A thread's root carries every work handed into the thread, whoever wrote it.
+      if (row.kind !== "message" || (!row.message.agentRunId && !works.has(row.message.id))) return row;
       const { id, agentRunId, meta, handedWorks } = row.message;
       const mine = works.get(id);
       const own = [
-        ...(asked.get(agentRunId) ?? []).map((c) => c.id),
+        ...((agentRunId && asked.get(agentRunId)) || []).map((c) => c.id),
         ...consultationsOf(meta).map((c) => c.consultationId),
       ].filter((c) => elsewhere.has(c));
       if (!mine && own.length === 0) return row;

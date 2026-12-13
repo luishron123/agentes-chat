@@ -345,6 +345,8 @@ export const agentWorks = pgTable(
     index().on(t.agentId, t.status).where(sql`${t.status} in ('queued', 'live')`),
     index().on(t.issueId).where(sql`${t.issueId} is not null`),
     index().on(t.consultationId).where(sql`${t.consultationId} is not null`),
+    // A thread's listing reads every work handed into it (`handedWorksOf`).
+    index().on(t.handedThreadId, t.channelId).where(sql`${t.handedThreadId} is not null`),
   ],
 );
 

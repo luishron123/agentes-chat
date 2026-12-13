@@ -78,7 +78,8 @@ function useWorkLine(work: WorkView, inUpdatesThread = false) {
 }
 
 /**
- * Under the reply of the agent that handed work over (`askerId`): one talk line per hand-off ("Ada ⇄ Atlas", a
+ * Under the reply of the agent that handed work over (`askerId`), or under a thread's root, every hand-off of the job
+ * handed into that thread: one talk line per hand-off, each with its own asker ("Ada ⇄ Atlas", a
  * state word only until it is done), and two or more that failed for one reason as one line ("Ada ⇄ Atlas and
  * Rio", red, why in its tip) that opens each one's line under it. Their end is said here alone: the helper's own
  * report and the answer's notice give way to it (`handedReportsShown`, `consultNoticeFolds`).
@@ -98,7 +99,7 @@ function HandedFailedLine({ works, text, askerId }: { works: WorkView[]; text: s
   const [open, setOpen] = useState(false);
   return (
     <AgentTalkLine
-      askers={[askerId]}
+      askers={[...new Set(works.map((w) => w.handedBy?.agentId ?? askerId))]}
       asked={works.map((w) => w.agentId)}
       state={{ key: "chat.consultPair.notFinished", tone: "failed" }}
       tip={text}

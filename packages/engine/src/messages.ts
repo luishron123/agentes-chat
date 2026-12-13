@@ -2270,7 +2270,7 @@ export async function listMessages(
       )
       .orderBy(desc(messages.createdAt), desc(messages.id))
       .limit(limit);
-    return withReceipts(db, orgId, [root, ...replies.reverse()]);
+    return withReceipts(db, orgId, [root, ...replies.reverse()], root);
   }
   const top = and(scope, isNull(messages.threadId));
   let rows: Message[];
@@ -2434,9 +2434,15 @@ const longWorkOf = (m: Message, works: Map<string, WorkView>) => {
 
 /**
  * The works runs in this list handed over, on each run's last message here (one read for the page's runs, as
- * `longWorkOf`'s): the line under the reply that handed it, "Handed to Atlas · working on it".
+ * `longWorkOf`'s): the line under the reply that handed it, "Handed to Atlas · working on it". In a thread (`root`),
+ * every work handed into it, at any depth of the chain, goes on its root in start order: the whole job in one place.
  */
-async function handedWorksOf(db: Database, orgId: string, list: Message[]): Promise<Map<string, WorkView[]>> {
+async function handedWorksOf(
+  db: Database,
+  orgId: string,
+  list: Message[],
+  root?: Message,
+): Promise<Map<string, WorkView[]>> {
   const out = new Map<string, WorkView[]>();
   const last = new Map<string, Message>();
   for (const m of list) {
@@ -2444,28 +2450,43 @@ async function handedWorksOf(db: Database, orgId: string, list: Message[]): Prom
     const seen = last.get(m.agentRunId);
     if (!seen || seen.createdAt <= m.createdAt) last.set(m.agentRunId, m);
   }
-  if (last.size === 0) return out;
-  const rows = await db
-    .select({ id: schema.agentWorks.id })
-    .from(schema.agentWorks)
-    .innerJoin(schema.agentConsultations, eq(schema.agentConsultations.id, schema.agentWorks.consultationId))
-    .where(
-      and(
-        eq(schema.agentWorks.orgId, orgId),
-        eq(schema.agentConsultations.orgId, orgId),
-        inArray(schema.agentConsultations.askerRunId, [...last.keys()]),
-      ),
-    );
-  if (rows.length === 0) return out;
-  const views = await workViews(
-    db,
-    orgId,
-    rows.map((r) => r.id),
-  );
+  if (last.size === 0 && !root) return out;
+  const w = schema.agentWorks;
+  // Two reads, each on its own index: by the runs that handed work here, and by the thread works report to.
+  const [byRun, inThread] = await Promise.all([
+    last.size > 0
+      ? db
+          .select({ id: w.id })
+          .from(w)
+          .innerJoin(schema.agentConsultations, eq(schema.agentConsultations.id, w.consultationId))
+          .where(
+            and(
+              eq(w.orgId, orgId),
+              eq(schema.agentConsultations.orgId, orgId),
+              inArray(schema.agentConsultations.askerRunId, [...last.keys()]),
+            ),
+          )
+      : [],
+    root
+      ? db
+          .select({ id: w.id })
+          .from(w)
+          .where(and(eq(w.handedThreadId, root.id), eq(w.channelId, root.channelId), eq(w.orgId, orgId)))
+      : [],
+  ]);
+  const ids = [...new Set([...byRun, ...inThread].map((r) => r.id))];
+  if (ids.length === 0) return out;
+  const views = await workViews(db, orgId, ids);
   for (const v of [...views.values()].sort((a, b) => a.startedAt.localeCompare(b.startedAt))) {
-    const m = v.askerRunId ? last.get(v.askerRunId) : undefined;
-    // Only where the work reports: the reply that handed it, in the person's conversation.
+    const m =
+      root && v.channelId === root.channelId && v.homeThreadId === root.id
+        ? root
+        : v.askerRunId
+          ? last.get(v.askerRunId)
+          : undefined;
+    // Only where the work reports: the reply that handed it, in the person's conversation, in that thread or its root.
     if (!m || m.channelId !== v.channelId) continue;
+    if (m !== root && (m.threadId ?? null) !== v.homeThreadId && m.id !== v.homeThreadId) continue;
     out.set(m.id, [...(out.get(m.id) ?? []), v]);
   }
   return out;
@@ -2474,7 +2495,7 @@ async function handedWorksOf(db: Database, orgId: string, list: Message[]): Prom
 /** Message views with what lists carry: receipts, usage, reactions, memory marks, pins, wiki links. */
 export const withMessageDetails = (db: Database, orgId: string, list: Message[]) => withReceipts(db, orgId, list);
 
-async function withReceipts(db: Database, orgId: string, list: Message[]): Promise<MessageView[]> {
+async function withReceipts(db: Database, orgId: string, list: Message[], root?: Message): Promise<MessageView[]> {
   const agentMessageIds = list.flatMap((m) => (m.authorType === "agent" ? [m.id] : []));
   const workIds = list.flatMap((m) => {
     const id = (m.meta.longWork as { id?: unknown } | undefined)?.id;
@@ -2497,7 +2518,7 @@ async function withReceipts(db: Database, orgId: string, list: Message[]): Promi
     pinnedOf(db, orgId, list),
     actionsFor(db, orgId, agentMessageIds),
     workIds.length ? workViews(db, orgId, workIds) : Promise.resolve(new Map<string, WorkView>()),
-    handedWorksOf(db, orgId, list),
+    handedWorksOf(db, orgId, list, root),
   ]);
   const views = list.map((m) => {
     const runUsage = m.agentRunId ? usage.get(m.agentRunId) : undefined;

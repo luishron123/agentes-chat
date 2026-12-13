@@ -1168,6 +1168,11 @@ describe("what the router reads, and a person's messages in a row", () => {
       replyTo: report.id,
     });
     const more = await post("deu erro 500");
+    // Within the quiet window whatever the runner's speed: a slow insert must not split the pair.
+    await f.db
+      .update(schema.messages)
+      .set({ createdAt: new Date(new Date(quoted.createdAt).getTime() + 100) })
+      .where(eq(schema.messages.id, more.id));
     const failing: RouterStrategy = { name: "boom", decide: async () => Promise.reject(new Error("down")) };
     const quick = { db: f.db, strategy: failing, policy: { ...DEFAULT_ROUTER_POLICY, maxHops: 3 }, quietMs: 300 };
     expect((await routeMessage(quick, { orgId: f.org.id, messageId: quoted.id })).skipped).toBe("continued");

@@ -1215,7 +1215,7 @@ function RowBody({
                 {isAgent && feedbackOfferOf(meta) ? <FeedbackOfferRow message={m} /> : null}
                 {isAgent && m.longWork ? <MessageWorkLine message={m} threaded={Boolean(thread)} /> : null}
                 {isAgent && !m.local && routineRunsOf(meta).length > 0 ? <RoutineRunLines message={m} /> : null}
-                {isAgent && !m.local && works?.length ? <HandedWorkLines message={m} works={works} /> : null}
+                {!m.local && works?.length ? <HandedWorkLines message={m} works={works} /> : null}
                 {files.length > 0 ? <MessageFiles files={files} /> : null}
                 {localFiles.length > 0 ? <LocalFiles files={localFiles} sending={m.local === "pending"} /> : null}
                 {trails && m.author.id && trails.browser.length > 0 ? (

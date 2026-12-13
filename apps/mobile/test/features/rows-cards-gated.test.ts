@@ -25,7 +25,7 @@ describe("an agent's row mounts only the cards its message carries", () => {
       "{isAgent && viewRefsOf(meta).length > 0 ? <ViewChips message={m} /> : null}",
       "{isAgent && teamChecksOf(meta).length > 0 ? <TeamChecks message={m} /> : null}",
       "{isAgent && reachOf(meta).length > 0 ? <ReachLines message={m} /> : null}",
-      "{isAgent && !m.local && works?.length ? <HandedWorkLines message={m} works={works} /> : null}",
+      "{!m.local && works?.length ? <HandedWorkLines message={m} works={works} /> : null}",
       "{isAgent && agentProposalOf(meta) ? <ProposalCard message={m} /> : null}",
       "{isAgent && teamProposalOf(meta) ? <TeamCard message={m} /> : null}",
       "{isAgent && actionCardOf(meta) ? <OfferCard message={m} /> : null}",

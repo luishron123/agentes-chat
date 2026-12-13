@@ -4,8 +4,8 @@ import { QueryClient } from "@tanstack/react-query";
 import i18next, { type TFunction } from "i18next";
 import { keys } from "../src/api/keys";
 import { cacheMessage, cacheMessageWork, threadMessagesQuery, withHandedWork } from "../src/api/queries";
-import type { ApiClient } from "../src/index";
 import type { Message, WorkView } from "../src/api/types";
+import type { ApiClient } from "../src/index";
 import { handedLine, handedReportsShown, handedRows, nextUpdateLine } from "../src/lib/long-work";
 
 const NOW = new Date("2026-11-15T21:20:00Z");

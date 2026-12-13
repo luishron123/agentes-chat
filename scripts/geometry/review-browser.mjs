@@ -323,9 +323,15 @@ async function menu(page) {
 async function delegation(page, touch) {
   const { channelId, threadId, first, second, delivery } = ids.delegation;
   const line = (id) => page.locator(`.talk-line[data-handoff="${id}"] .talk-line__open`);
-  await page.goto(chat(channelId));
+  // Run this before the scrolling test installs a request interceptor (Playwright disables the
+  // HTTP cache while routing). On desktop use the same throttled connection and switch agents
+  // in the already open app. The phone has no persistent sidebar.
+  const opened = Date.now();
+  if (touch) await page.goto(chat(channelId));
+  else await page.locator(row(ids.ninaId)).first().click();
   const root = page.locator(message(threadId));
   await root.waitFor();
+  report(touch ? "phoneTeamOpenMs" : "teamSwitchMs", Date.now() - opened);
   assert.equal(await line(first).count(), 0);
   assert.equal(await line(second).count(), 0);
   await root.locator(".thread-line").first().click();
@@ -335,6 +341,12 @@ async function delegation(page, touch) {
   assert.equal(await line(second).count(), 1);
   assert.match(await line(first).innerText(), /Nina[\s\S]*Otto/);
   assert.match(await line(second).innerText(), /Otto[\s\S]*Clara/);
+  const text = page
+    .locator(message(delivery))
+    .getByText(/A sala comporta seis/)
+    .first();
+  await text.waitFor();
+  await _frame(page);
   await shot(page, touch ? "team-phone" : "team");
   await line(second).click();
   const dialog = page.locator(".ac-dialog.consult-dialog");
@@ -346,13 +358,18 @@ async function delegation(page, touch) {
     .getByText(/A sala comporta seis/)
     .first()
     .waitFor();
+  await dialog.evaluate((node) =>
+    Promise.allSettled(
+      node
+        .getAnimations({ subtree: true })
+        .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime))
+        .map((animation) => animation.finished),
+    ),
+  );
+  await _frame(page);
   await shot(page, touch ? "helper-phone" : "helper");
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
-  const text = page
-    .locator(message(delivery))
-    .getByText(/A sala comporta seis/)
-    .first();
   await text.waitFor();
   if (!touch) {
     await text.click({ button: "right" });
@@ -364,6 +381,14 @@ async function delegation(page, touch) {
     await text.waitFor();
     await line(second).waitFor();
     assert.equal(new URL(page.url()).searchParams.get("thread"), threadId);
+    // A cold navigation and an in-app switch are separate checks. Retain the link and the two
+    // exchanges after reloading with the network delay still in effect.
+    const reloaded = Date.now();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await text.waitFor();
+    await line(first).waitFor();
+    await line(second).waitFor();
+    report("teamReloadMs", Date.now() - reloaded);
   }
   report(touch ? "threadOnPhone" : "threadAndReview", { levels: 2, exchange: true, delivery: true });
 }
@@ -500,10 +525,10 @@ try {
   await check(desktop.page, "folded", () => folded(desktop.page));
   if (!old) {
     await check(desktop.page, "menu", () => menu(desktop.page));
+    await check(desktop.page, "delegation", () => delegation(desktop.page, false));
     await check(desktop.page, "compare", () => compare(desktop.page));
     await check(desktop.page, "clips", () => compareClips(desktop.page));
     await check(desktop.page, "chrome", () => reading(desktop.page, false, "chromeOffsets"));
-    await check(desktop.page, "delegation", () => delegation(desktop.page, false));
   }
 } finally {
   await desktop.browser.close();
@@ -513,8 +538,8 @@ if (!old) {
     const { page, browser } = await tab(webkit, touch);
     const key = touch ? "touch" : "webkit";
     try {
-      await check(page, key, () => reading(page, touch, `${key}Offsets`));
       if (touch) await check(page, "delegationTouch", () => delegation(page, true));
+      await check(page, key, () => reading(page, touch, `${key}Offsets`));
     } finally {
       await browser.close();
     }

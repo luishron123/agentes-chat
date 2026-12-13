@@ -218,13 +218,15 @@ async function speed(page) {
 }
 
 async function reading(page, touch, name) {
+  await page.goto(chat(ids.longChannelId), { waitUntil: "domcontentloaded" });
+  const list = page.locator(".channel__messages").first();
+  await list.locator(".ac-msg").first().waitFor({ state: "attached" });
+  // Only older history should be delayed. Installing routing before navigation turns off
+  // the browser cache and intercepts startup resources as well.
   await page.route(/\/messages\?.*before=/, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 320));
     await route.continue().catch(() => {});
   });
-  await page.goto(chat(ids.longChannelId));
-  const list = page.locator(".channel__messages").first();
-  await list.locator(".ac-msg").first().waitFor({ state: "attached" });
   await page.waitForTimeout(1300);
   const offsets = [];
   for (let i = 0; i < 10; i++) {
@@ -350,7 +352,11 @@ async function delegation(page, touch) {
   await label.getByRole("button", { name: "Ver conversa" }).waitFor();
   assert.match(await label.innerText(), /Otto/);
   await _frame(page);
-  await shot(page, touch ? "team-phone" : "team");
+  await page.screenshot({
+    path: join(dest, touch ? "team-phone.png" : "team.png"),
+    animations: "disabled",
+    timeout: 6000,
+  });
   await line(second).click();
   const dialog = page.locator(".ac-dialog.consult-dialog");
   await dialog
@@ -361,6 +367,7 @@ async function delegation(page, touch) {
     .getByText(/A sala comporta seis/)
     .first()
     .waitFor();
+  assert.equal(await dialog.getByText(/A sala comporta seis/).count(), 1);
   await dialog.evaluate((node) =>
     Promise.allSettled(
       node
@@ -537,11 +544,18 @@ try {
   await desktop.browser.close();
 }
 if (!old) {
+  // A separate mobile context keeps the open thread's navigation, cache and socket out of
+  // the history test. Both scenarios exercise a fresh WebKit page.
+  const phone = await tab(webkit, true);
+  try {
+    await check(phone.page, "delegationTouch", () => delegation(phone.page, true));
+  } finally {
+    await phone.browser.close();
+  }
   for (const touch of [false, true]) {
     const { page, browser } = await tab(webkit, touch);
     const key = touch ? "touch" : "webkit";
     try {
-      if (touch) await check(page, "delegationTouch", () => delegation(page, true));
       await check(page, key, () => reading(page, touch, `${key}Offsets`));
     } finally {
       await browser.close();

@@ -5980,6 +5980,8 @@ html:not([data-pointer]) .tr-subj__h:focus-visible {
  * keep the person's place though `markDrawn` never marks them (above): reading just above the end on a phone, the last
  * three can fill the screen, and with no anchor on screen whatever grows above would push the conversation down.
  */
+/* On a return, the saved row must anchor before content-visibility has measured its neighbours. */
+.channel__messages .ac-msg[data-reading-anchor],
 .channel__messages .ac-msg:is(:hover, :focus-within, .ac-msg--streaming),
 .channel__messages .ac-msg:has(.ac-msg__actions[data-open="true"], [aria-expanded="true"]),
 .channel__messages > .ac-msg:nth-last-of-type(-n + 3) {

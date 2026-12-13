@@ -34,24 +34,61 @@ export function visiblePoints(list: HTMLElement): ReadingPoint[] {
   return result;
 }
 
+function findRow(rows: NodeListOf<HTMLElement>, id: string) {
+  for (const item of rows) if (item.dataset.messageId === id) return item;
+  return undefined;
+}
+
 /** The browser might have covered all, some or none of the displacement already. Move by the residual only. */
+function alignPoint(list: HTMLElement, row: HTMLElement, point: ReadingPoint) {
+  const residual = row.getBoundingClientRect().top - list.getBoundingClientRect().top - point.offset;
+  if (Math.abs(residual) > 0.5) listMover(list).by(residual);
+}
+
 export function restorePoints(list: HTMLElement, points: readonly ReadingPoint[]): boolean {
   if (!points.length) return false;
   const rows = rowsOf(list);
   for (const point of points) {
-    let row: HTMLElement | undefined;
-    for (const item of rows) {
-      if (item.dataset.messageId === point.id) {
-        row = item;
-        break;
-      }
-    }
+    const row = findRow(rows, point.id);
     if (!row) continue;
-    const residual = row.getBoundingClientRect().top - list.getBoundingClientRect().top - point.offset;
-    if (Math.abs(residual) > 0.5) listMover(list).by(residual);
+    alignPoint(list, row, point);
     return true;
   }
   return false;
+}
+
+/**
+ * A deep return first lays out skipped neighbours at 56px. The first animation callback still sees
+ * those estimates: content-visibility draws the real rows AFTER it. Allow the target to anchor from
+ * the start, check again across a paint, then let the list's existing resize observer report any
+ * further changes. No polling. A gesture or a different destination releases the row immediately.
+ */
+export function landAtPoint(list: HTMLElement, point: ReadingPoint) {
+  let row = findRow(rowsOf(list), point.id);
+  if (!row) return;
+  let released = false;
+  const align = () => {
+    if (released || !list.isConnected) return;
+    if (!row || !list.contains(row)) {
+      if (row) delete row.dataset.readingAnchor;
+      row = findRow(rowsOf(list), point.id);
+    }
+    if (!row) return;
+    if (row.dataset.readingAnchor === undefined) row.dataset.readingAnchor = "";
+    alignPoint(list, row, point);
+  };
+  align();
+  let frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(align);
+  });
+  return {
+    align,
+    release() {
+      released = true;
+      cancelAnimationFrame(frame);
+      if (row) delete row.dataset.readingAnchor;
+    },
+  };
 }
 
 interface HistoryProps {

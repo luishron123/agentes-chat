@@ -283,7 +283,7 @@ import { LinkPreviews } from "@/chat/LinkPreviews";
 import { LongDraftNotice } from "@/chat/LongDraftNotice";
 import { useConversationLook, useConversationWallpaper } from "@/chat/look";
 import { MessageBody } from "@/chat/MessageBody";
-import { HoldHistory, restorePoints, useReadingPlace } from "@/chat/ReadingPlace";
+import { HoldHistory, landAtPoint, useReadingPlace } from "@/chat/ReadingPlace";
 import { readingLanding } from "@/chat/reading";
 import {
   blockRowByRun,
@@ -1801,7 +1801,13 @@ function ChannelView({
   const glideEnd = useRef(0);
   // The last wheel/touch/key/pointer on the list: scroll events without one are layout, not the person.
   const lastGesture = useRef(0);
+  const landing = useRef<ReturnType<typeof landAtPoint>>(undefined);
+  const releaseLanding = () => {
+    landing.current?.release();
+    landing.current = undefined;
+  };
   const markGesture = () => {
+    releaseLanding();
     lastGesture.current = Date.now();
   };
   // The last gesture that can move the list up (wheel up, an up key, a finger, the scrollbar). Only a scroll up
@@ -1809,7 +1815,7 @@ function ChannelView({
   // right after a wheel down or a click on a row (a tools block folding) that read as "the person scrolled up".
   const lastUpGesture = useRef(0);
   const markUpGesture = () => {
-    lastGesture.current = Date.now();
+    markGesture();
     lastUpGesture.current = lastGesture.current;
   };
   // The last wheel or finger: a window without focus is still being read while these come (a click doesn't count).
@@ -1862,6 +1868,7 @@ function ChannelView({
   }, [holdsMore, older.length, channelMessages.data]);
   // Scrolling up always lets go at once: no waiting to leave the "near bottom" band or for a glide to end.
   const letGo = () => {
+    releaseLanding();
     stick.current = false;
     autoScrollUntil.current = 0;
     trimPending.current?.();
@@ -2069,6 +2076,7 @@ function ChannelView({
     const ro = new ResizeObserver((entries) => {
       keep();
       hold(entries);
+      if (!stick.current) landing.current?.align();
       pin();
     });
     for (const child of Array.from(el.children)) ro.observe(child);
@@ -2096,9 +2104,17 @@ function ChannelView({
       if (list && serverRead) place.remember(list, stick.current, lastKey);
     };
   });
-  useLayoutEffect(() => () => remember.current(), []);
+  useLayoutEffect(
+    () => () => {
+      remember.current();
+      landing.current?.release();
+      landing.current = undefined;
+    },
+    [],
+  );
   /** The person asked for the end (the round button, "Fim da resposta", a correction sent). */
   const toBottom = (smooth = false) => {
+    releaseLanding();
     // Away from the latest page: back to it.
     if (gap) dropOlder();
     markRead();
@@ -2416,12 +2432,8 @@ function ChannelView({
       stick.current = false;
       const list = scroller.current;
       if (list && resume && resume.id === focusTarget && !focusMessageId) {
-        restorePoints(list, [resume]);
-        const gesture = lastGesture.current;
-        // Drawing a previously skipped row can change its actual height and that of its neighbours.
-        requestAnimationFrame(() => {
-          if (list.isConnected && gesture === lastGesture.current && !stick.current) restorePoints(list, [resume]);
-        });
+        releaseLanding();
+        landing.current = landAtPoint(list, resume);
       } else highlightMessage(list, focusTarget);
       // Found in a saved copy that the server's page is on its way to replace: its rows stay as the page around the
       // message, or the message would leave with them when that page starts after it.
@@ -2496,6 +2508,7 @@ function ChannelView({
   }, [found, focusDone, focusTarget, serverRead, introPending, around, messages.isFetching]);
   /** A quote was clicked: the original on screen, or paged in like `?m=`. */
   const jumpTo = (messageId: string) => {
+    releaseLanding();
     focusRequest.current++;
     if (highlightMessage(scroller.current, messageId)) {
       jumping.current = false;

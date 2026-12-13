@@ -269,7 +269,7 @@ async function reading(page, touch, name) {
     offsets.every((x) => Math.abs(x) <= 3),
     "History moved the row by more than 3px",
   );
-  if (name === "chromeOffsets") await returnToDraft(page, list);
+  if (!touch) await returnToDraft(page, list, name === "chromeOffsets" ? "resumeDraft" : "resumeWebKit");
 }
 async function folded(page) {
   await page.goto(chat(ids.inbox[10].channelId));
@@ -354,7 +354,7 @@ async function compare(page) {
 }
 
 // Slow remote work: look away from a deep history with a draft, then come back without touching the scrollbar.
-async function returnToDraft(page, list) {
+async function returnToDraft(page, list, key) {
   const input = page.locator(".ac-composer textarea").first();
   const draft = "Anotações antes de alternar";
   await input.fill(draft);
@@ -367,6 +367,7 @@ async function returnToDraft(page, list) {
     return { id: row?.dataset.messageId, offset: row?.getBoundingClientRect().top - top };
   });
   assert.ok(anchor.id);
+  await shot(page, `${key}-before`);
   await page.locator(row(ids.inbox[1].agentId)).evaluate((entry) => entry.click());
   await page.locator(message(ids.inbox[1].messageId)).waitFor();
   assert.notEqual(await input.inputValue(), draft, "A draft followed the user into the wrong chat");
@@ -379,8 +380,22 @@ async function returnToDraft(page, list) {
   const dy = await same.evaluate(
     (el) => el.getBoundingClientRect().top - el.closest(".channel__messages").getBoundingClientRect().top,
   );
-  report("resumeDraft", { offset: Math.round((dy - anchor.offset) * 10) / 10, draft: true });
+  const held = await list.locator("[data-reading-anchor]").count();
+  report(key, { offset: Math.round((dy - anchor.offset) * 10) / 10, draft: true, held });
+  await shot(page, `${key}-after`);
   assert.ok(Math.abs(dy - anchor.offset) <= 3, "The shortcut restored a different reading point");
+  // Once the reader moves, a resize below this row must not take them back to the old position.
+  await list.evaluate((el) => {
+    el.dispatchEvent(new WheelEvent("wheel", { deltaY: 160, bubbles: true }));
+    el.scrollTop += 160;
+    el.style.paddingBottom = "100px";
+  });
+  await page.waitForTimeout(300);
+  const moved = await same.evaluate(
+    (el) => el.getBoundingClientRect().top - el.closest(".channel__messages").getBoundingClientRect().top,
+  );
+  assert.equal(await list.locator("[data-reading-anchor]").count(), 0);
+  assert.ok(Math.abs(dy - moved - 160) <= 3, "The reader's next gesture was undone");
 }
 
 // Play two actual MP4s, including one with its index at the end. We never submit the result.

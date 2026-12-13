@@ -419,7 +419,10 @@ test("Grok Build's models are the ones a signed-in account listed, not the compu
   const executorRun = () => new Promise<never>(() => {});
   const c = control(home, { executors: undefined, executorRun });
   const s = await c.connect();
-  expect(s.of("hello")[0]?.executors).toEqual({ grok: { ...grok, models: [{ id: "grok-4.7" }, { id: "grok-4.6" }] } });
+  // The legacy cache offers no ownership information. The combined list is only for old servers.
+  expect(s.of("hello")[0]?.executors).toEqual({
+    grok: { ...grok, models: [{ id: "grok-4.7" }, { id: "grok-4.6" }], modelIndices: {} },
+  });
 });
 
 test("Antigravity's models are the ones its signed-in accounts listed: the computer's own `agy models` lists none", async () => {
@@ -437,7 +440,9 @@ test("Antigravity's models are the ones its signed-in accounts listed: the compu
   const executorRun = () => new Promise<never>(() => {});
   const c = control(home, { executors: undefined, executorRun });
   const s = await c.connect();
-  expect(s.of("hello")[0]?.executors).toEqual({ antigravity: { ...antigravity, models: listed } });
+  expect(s.of("hello")[0]?.executors).toEqual({
+    antigravity: { ...antigravity, models: listed, modelIndices: { [account]: [0, 1] } },
+  });
 });
 
 test("a new install's hello leaves the CLIs out until the first look, then sends what it found", async () => {

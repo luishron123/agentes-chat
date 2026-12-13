@@ -38,7 +38,7 @@ permissions:
 
 env:
   # The previous app for the full interactive and additive-migration compatibility checks.
-  COMPAT_REVISION: 2436fbe55d073f7dc3b1bda632e49c239cdce772
+  COMPAT_REVISION: cc40a21888fc7a3e7cc98d55149d8d14ffbf76e2
   APP_IMAGE: ghcr.io/agentes-chat/agentes
   BACKUP_IMAGE: ghcr.io/agentes-chat/backup
   SPEECH_IMAGE: ghcr.io/agentes-chat/speech
@@ -812,6 +812,7 @@ jobs:
             if [ -d "$previous/$sub" ]; then mounts+=(-v "$previous/$sub:/app/$sub:ro"); fi
           done
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select is_nullable from information_schema.columns where table_name='usage_records' and column_name='cost_estimated'" | grep -x NO
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready from pg_index where indexrelid=to_regclass('public.agent_works_handed_thread_id_channel_id_index')" | grep -x t
           docker compose stop agentes
           docker compose run --no-deps -d --name previous --service-ports "${mounts[@]}" agentes
           wait_for_app() {
@@ -860,7 +861,9 @@ jobs:
   build:
     name: Image (${{ matrix.slug }})
     needs: [changes, check, test-backend, secrets, compose]
+    # Only the upstream repository owns the image destinations above. Forks still run the Compose boot test.
     if: >-
+      github.repository == 'agentes-chat/agentes-chat' &&
       github.event_name == 'push' && needs.changes.outputs.image == 'true' &&
       (github.ref_type == 'tag' || !github.event.repository.private) &&
       !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')

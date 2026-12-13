@@ -224,3 +224,20 @@ the deeper ones (lead to helper) nowhere, each opening only its own exchange.
   closes its row at once, and the judge decides as for any failure whether the agent above has a step of its own.
 - **The right hand's prompt** says to hand work for an agent that leads others to that agent once and let it bring in
   its team, never to hand work to its helpers itself.
+
+### Concurrent hand-offs and reports (2026-12-13)
+
+The sender's new reply destination and the helper's wake commit together. The channel hears the move after
+commit. A second tool call that started in the main timeline adopts the same destination without announcing
+another move. A new top-level request starts a different subject while a reply in the thread still steers its lead.
+Agents share a private conversation for many requests. Matching the person alone cannot establish that a new
+question belongs to the current request. The sender's channel and thread must match too.
+
+A delivery locks the sending turn first and the recipient second, within that transaction. This also covers two
+calls made at once on separate servers. The same words for two helpers give one work and one heads-up. For one
+recipient, the open work of peers on the same request and other branches of a common lead counts too. Questions
+are still allowed. Checks of audience, allowed contacts, authority and channel access continue to apply.
+
+A thread keeps the hand-offs on its root, including live updates received before the first reply or during a read.
+The copy of a helper's report for the person stays at its message id so a saved review can open it. Opening a
+nested exchange requires access to the conversation that received it and gives access only to that exchange.

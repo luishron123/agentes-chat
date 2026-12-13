@@ -553,7 +553,12 @@ export async function mayJoin(
     .where(and(eq(channels.orgId, message.orgId), eq(channels.id, message.channelId)));
   const agentsDm = !!channel && isAgentOnlyDm(channel);
   const [author] = await tx
-    .select({ type: messages.authorType, userId: messages.authorUserId })
+    .select({
+      type: messages.authorType,
+      userId: messages.authorUserId,
+      runId: messages.agentRunId,
+      consultation: sql<boolean>`${messages.meta} ? 'consultation'`,
+    })
     .from(messages)
     .where(and(eq(messages.orgId, message.orgId), eq(messages.id, message.id)));
   if (!agentsDm && author?.type === "person") {
@@ -568,7 +573,22 @@ export async function mayJoin(
   const root = await messageRoot(tx, message.orgId, message.id);
   if (root.kind === "agent" && !agentsDm) return true;
   const behind = await runAuthorityById(tx, message.orgId, runId);
-  if (root.kind === "person") return behind.personId === root.personId;
+  if (root.kind === "person") {
+    if (behind.personId !== root.personId) return false;
+    if (!agentsDm || !author?.consultation || !author.runId) return true;
+    // A pair of agents shares one DM for every request. Only another part of this same subject
+    // can ride on a helper's run: its questions, work and report all have one destination.
+    const [sameSubject] = rowsOf<{ id: string }>(
+      await tx.execute(sql`
+      select c.id from ${agentConsultations} c
+      join ${agentRuns} prior on prior.id = c.asker_run_id and prior.org_id = c.org_id
+      join ${agentRuns} incoming on incoming.id = ${author.runId}::uuid and incoming.org_id = c.org_id
+      where c.org_id = ${message.orgId}::uuid and c.target_run_id = ${runId}::uuid
+        and prior.channel_id = incoming.channel_id and prior.thread_root_id = incoming.thread_root_id
+      limit 1`),
+    );
+    return !!sameSubject;
+  }
   if (root.kind === "agent") return behind.personId === null;
   // An integration app's message joins only a run that answers that same app (ADR 0251).
   if (root.kind === "app") return behind.kind === "unattended" && behind.appId === root.appId;

@@ -66,7 +66,7 @@ import { noAgentText } from "./team";
 import type { ToolContext, ToolDefinition, ToolOutput, ToolSource } from "./tools/types";
 import { untrustedBlock } from "./untrusted";
 import { USAGE_WAIT_CODES } from "./usage-pause";
-import { handOverWork, moveHandOffTurnToThread } from "./works";
+import { handOverWork, moveHandOffTurnToThread, publishHandOffMove } from "./works";
 import { inWorkspaceWords } from "./workspace-mode";
 
 const {
@@ -318,10 +318,10 @@ export function createAskAgentToolSource(
             askerReadOutside: relays,
           })
           .returning();
-        return row ? { row, trace: await traceHandOff(tx, row) } : null;
+        return row ? { row, trace: await traceHandOff(tx, row), move: await moveHandOffTurnToThread(tx, ctx) } : null;
       });
       if (!created) return refuse(`Could not reach @${handle}. Go on without it.`);
-      if (await moveHandOffTurnToThread({ db, pubsub: deps.pubsub }, ctx)) ctx.replyInThread = true;
+      await publishHandOffMove(deps.pubsub, ctx, created.move);
       if (created.trace && deps.pubsub)
         await publishMessageCreated(deps.pubsub, messageView(created.trace)).catch(() => {});
       await publishChannelEvent(deps.pubsub, {
@@ -411,14 +411,6 @@ function createTellAgentTool(deps: { pubsub?: PubSub; ai?: AiCheck; judge?: Judg
       const reached = await reachableAgent(ctx, input.agent, deps.ai, deps.pubsub);
       if (reached.refused) return reached.refused;
       const { target, handle } = reached;
-      // This run's mention already handed it a note (`settleReach`): that one is the delivery.
-      const mentioned = await mentionNoteOpen(db, ctx, target.id);
-      if (mentioned) {
-        return {
-          content: `@${handle} already has it: your mention of it was handed to it as a note, so nothing was sent again. What comes of it reaches you here. Carry on.`,
-          data: { agentNote: { duplicate: true, agentId: target.id } },
-        };
-      }
       // Answering that agent already (its question or note, in your private conversation): your reply goes back.
       const [here] = await db
         .select({ kind: channels.kind, dmKey: channels.dmKey })
@@ -432,27 +424,36 @@ function createTellAgentTool(deps: { pubsub?: PubSub; ai?: AiCheck; judge?: Judg
       // The person already asked that agent here: no second request on their behalf (ADR 0034 addendum).
       const same = await sameRequestRun(db, ctx, target.id);
       if (same) return same;
-      const lead = await leadAlreadyOn(db, ctx, target.id);
-      if (lead) return throughLead(handle, lead, target.id);
       const atLimit = await refusedAtLimit(db, reached.run, target.id);
       if (atLimit) return atLimit;
       let waitsForRoom = false;
-      // The words this run already handed another agent: one agent does a job, the copies only tell the others.
-      const copy = input.heads_up !== true && (await handedThisRun(db, ctx, body, target.id));
+      // A note that nobody requested directly meets the brakes before it wakes anyone (ADR 0131).
+      const unattended =
+        input.heads_up !== true && (await runAuthorityById(db, ctx.orgId, ctx.runId)).kind !== "person";
+      const { lead, sent, move, copy, mentioned } = await sendCoordinatedNote(
+        db,
+        {
+          orgId: ctx.orgId,
+          agentId: ctx.agentId,
+          runId: ctx.runId,
+          hop: reached.hop,
+          targetAgentId: target.id,
+          body,
+          chain,
+          deferStart: unattended,
+          headsUp: input.heads_up === true,
+        },
+        { turn: ctx },
+      );
       const headsUp = input.heads_up === true || copy;
-      // Nobody asked for it directly: the note meets the brakes on unrequested work before it wakes anyone (ADR 0131).
-      const braked = !headsUp && (await runAuthorityById(db, ctx.orgId, ctx.runId)).kind !== "person";
-      const sent = await sendNote(db, {
-        orgId: ctx.orgId,
-        agentId: ctx.agentId,
-        runId: ctx.runId,
-        hop: reached.hop,
-        targetAgentId: target.id,
-        body,
-        chain,
-        deferStart: braked,
-        headsUp,
-      });
+      const braked = !headsUp && unattended;
+      if (mentioned) {
+        return {
+          content: `@${handle} already has it: your mention of it was handed to it as a note, so nothing was sent again. What comes of it reaches you here. Carry on.`,
+          data: { agentNote: { duplicate: true, agentId: target.id } },
+        };
+      }
+      if (lead) return throughLead(handle, lead, target.id);
       if (!sent) {
         return {
           content: `You already told @${handle} exactly this in the last hour, so it wasn't sent again. Carry on.`,
@@ -469,8 +470,7 @@ function createTellAgentTool(deps: { pubsub?: PubSub; ai?: AiCheck; judge?: Judg
         );
         const outcome = held.get(target.id);
         waitsForRoom = outcome === "later";
-        if (!outcome) await startNoteRun(db, sent.message, target.id);
-        else if (outcome === "linked" || outcome === "loop") {
+        if (outcome === "linked" || outcome === "loop") {
           const [closed] = await db
             .update(agentConsultations)
             .set({ status: "answered", answer: HELD_WORDS[outcome], answeredAt: new Date(), reportedAt: new Date() })
@@ -482,9 +482,15 @@ function createTellAgentTool(deps: { pubsub?: PubSub; ai?: AiCheck; judge?: Judg
             data: { agentNote: { held: outcome, agentId: target.id } },
           };
         }
+        const accepted = await db.transaction(async (tx) => {
+          const moved = await moveHandOffTurnToThread(tx, ctx);
+          if (!outcome) await startDeferredNote(tx, sent.message, target.id);
+          return moved;
+        });
+        await publishHandOffMove(deps.pubsub, ctx, accepted);
+      } else {
+        await publishHandOffMove(deps.pubsub, ctx, move);
       }
-      // Handed on for real (not refused, not news only): the rest of the turn goes on in the thread.
-      if (!headsUp && (await moveHandOffTurnToThread({ db, pubsub: deps.pubsub }, ctx))) ctx.replyInThread = true;
       if (headsUp) {
         return {
           content: copy
@@ -570,21 +576,95 @@ const HELD_WORDS: Record<Exclude<BrakeOutcome, "later" | "digest">, string> = {
  * row to that run.
  */
 export async function startNoteRun(db: Database, message: Message, targetAgentId: string) {
+  return db.transaction((tx) => startDeferredNote(tx, message, targetAgentId));
+}
+
+async function startDeferredNote(tx: Executor, message: Message, targetAgentId: string) {
+  const started = await startOrJoinRun(tx, message, targetAgentId, "dm", { park: 1 });
+  const runId = started ? ("created" in started ? started.created.id : started.joined) : null;
+  if (runId)
+    await tx
+      .update(agentConsultations)
+      .set({ targetRunId: runId })
+      .where(
+        and(
+          eq(agentConsultations.orgId, message.orgId),
+          eq(agentConsultations.messageId, message.id),
+          isNull(agentConsultations.targetRunId),
+        ),
+      );
+  return started;
+}
+
+type NoteInput = {
+  orgId: string;
+  agentId: string;
+  runId: string;
+  hop: number;
+  targetAgentId: string;
+  body: string;
+  chain: string[];
+  /** An @mention (`settleReach`), not a tell_agent call. */
+  fromMention?: boolean;
+  /** Wakes nobody yet: the caller starts it (`startNoteRun`) once the brakes let it through. */
+  deferStart?: boolean;
+  /** News only: no run starts and nothing comes back. */
+  headsUp?: boolean;
+};
+
+/**
+ * Serialize identical requests from a single turn before locking the recipient, always in that order.
+ * Lead selection and delivery are one transaction across replicas.
+ * A concurrent hand-off from a different branch of the same job must see the first one's open row.
+ * A mention has already been posted: it never moves its author's turn.
+ */
+export async function sendCoordinatedNote(
+  db: Database,
+  input: NoteInput,
+  source: { turn: ToolContext } | { mention: Pick<ToolContext, "channelId" | "threadRootId"> },
+) {
   return db.transaction(async (tx) => {
-    const started = await startOrJoinRun(tx, message, targetAgentId, "dm", { park: 1 });
-    const runId = started ? ("created" in started ? started.created.id : started.joined) : null;
-    if (runId)
-      await tx
-        .update(agentConsultations)
-        .set({ targetRunId: runId })
-        .where(
-          and(
-            eq(agentConsultations.orgId, message.orgId),
-            eq(agentConsultations.messageId, message.id),
-            isNull(agentConsultations.targetRunId),
-          ),
+    const { orgId, runId, targetAgentId } = input;
+    const turn = "turn" in source ? source.turn : null;
+    const origin = "turn" in source ? source.turn : source.mention;
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`hand-off-from:${orgId}:${runId}`}))`);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`hand-off-to:${orgId}:${targetAgentId}`}))`);
+    // A mention already handed it a note or the sender used tell_agent while the mention was in flight.
+    const mentioned = turn
+      ? await mentionNoteOpen(tx, input, targetAgentId)
+      : (
+          await tx
+            .select({ id: agentConsultations.id })
+            .from(agentConsultations)
+            .where(
+              and(
+                eq(agentConsultations.orgId, orgId),
+                eq(agentConsultations.askerRunId, runId),
+                eq(agentConsultations.targetAgentId, targetAgentId),
+              ),
+            )
+            .limit(1)
+        )[0];
+    if (mentioned) return { mentioned, sent: null, lead: null, copy: false, move: null };
+    // A simultaneous copy to a different agent is news, so there is only one job for these words.
+    const copy = !!turn && !input.headsUp && (await handedThisRun(tx, input, input.body, targetAgentId));
+    const headsUp = copy || input.headsUp;
+    const lead = headsUp
+      ? null
+      : await leadAlreadyOn(
+          tx,
+          {
+            orgId,
+            runId,
+            agentId: input.agentId,
+            channelId: origin.channelId,
+            threadRootId: origin.threadRootId,
+          },
+          targetAgentId,
         );
-    return started;
+    const sent = lead ? null : await writeNote(tx, { ...input, headsUp, fromMention: !turn });
+    const move = sent && turn && !headsUp && !input.deferStart ? await moveHandOffTurnToThread(tx, turn) : null;
+    return { lead, sent, move, copy, mentioned: null };
   });
 }
 
@@ -594,99 +674,84 @@ export async function startNoteRun(db: Database, message: Message, targetAgentId
  * same person or starting one, tracked as a `note` row whose result comes back to the sending run's conversation
  * (`reportHandOffs`). The caller checked who may be reached. Null: the same note went out within the hour.
  */
-export async function sendNote(
-  db: Database,
-  input: {
-    orgId: string;
-    agentId: string;
-    runId: string;
-    hop: number;
-    targetAgentId: string;
-    body: string;
-    chain: string[];
-    /** An @mention (`settleReach`), not a tell_agent call. */
-    fromMention?: boolean;
-    /** Wakes nobody yet: the caller starts it (`startNoteRun`) once the brakes let it through. */
-    deferStart?: boolean;
-    /** News only: no run starts and nothing comes back; the agent reads it at its next turn for that person. */
-    headsUp?: boolean;
-  },
-) {
+export async function sendNote(db: Database, input: NoteInput) {
+  return db.transaction((tx) => writeNote(tx, input));
+}
+
+async function writeNote(tx: Executor, input: NoteInput) {
   const consultationId = Bun.randomUUIDv7();
-  return db.transaction(async (tx) => {
-    const channel = await openAgentDm(tx, input.orgId, input.agentId, input.targetAgentId);
-    if (await sameNoteSent(tx, input, channel.id, input.body)) return null;
-    const relays = await runReadOutsideById(tx, input.orgId, input.runId);
-    const message = await insertMessage(tx, {
-      orgId: input.orgId,
-      channelId: channel.id,
-      author: { type: "agent", agentId: input.agentId, runId: input.runId, hop: input.hop },
-      body: input.body,
-      // `agentNote`: the run it came from (the same-note check, `peopleRun`); `consultation`: its row.
-      meta: {
-        agentNote: {
-          runId: input.runId,
-          ...(input.fromMention ? { mention: true } : {}),
-          ...(input.headsUp ? { headsUp: true } : {}),
-        },
-        consultation: { id: consultationId },
-        ...(relays ? { readOutside: true } : {}),
+  const channel = await openAgentDm(tx, input.orgId, input.agentId, input.targetAgentId);
+  if (await sameNoteSent(tx, input, channel.id, input.body)) return null;
+  const relays = await runReadOutsideById(tx, input.orgId, input.runId);
+  const message = await insertMessage(tx, {
+    orgId: input.orgId,
+    channelId: channel.id,
+    author: { type: "agent", agentId: input.agentId, runId: input.runId, hop: input.hop },
+    body: input.body,
+    // `agentNote`: the run it came from (the same-note check, `peopleRun`); `consultation`: its row.
+    meta: {
+      agentNote: {
+        runId: input.runId,
+        ...(input.fromMention ? { mention: true } : {}),
+        ...(input.headsUp ? { headsUp: true } : {}),
       },
-    });
-    // A run of the other agent at work in this DM for the same person takes it: the row waits on that run.
-    const started =
-      input.deferStart || input.headsUp
-        ? null
-        : await startOrJoinRun(tx, message, input.targetAgentId, "dm", { park: 1 });
-    // A mention's copy that run already answers an open note of this chain for: no row of its own, so what comes of
-    // both goes back once (ADR 0032 "Calm wakes").
-    if (input.fromMention && started && "joined" in started) {
-      const [open] = await tx
-        .select({ id: agentConsultations.id })
-        .from(agentConsultations)
-        .where(
-          and(
-            eq(agentConsultations.orgId, input.orgId),
-            eq(agentConsultations.targetRunId, started.joined),
-            inArray(agentConsultations.askerAgentId, [...input.chain, input.agentId]),
-            eq(agentConsultations.status, "open"),
-          ),
-        )
-        .limit(1);
-      if (open) return { message, consultationId: open.id };
-    }
-    const [row] = await tx
-      .insert(agentConsultations)
-      .values({
-        id: consultationId,
-        orgId: input.orgId,
-        kind: "note",
-        askerRunId: input.runId,
-        askerAgentId: input.agentId,
-        targetAgentId: input.targetAgentId,
-        channelId: channel.id,
-        messageId: message.id,
-        targetRunId: started ? ("created" in started ? started.created.id : started.joined) : null,
-        // A heads-up is delivered once written: nothing waits on it or reports it.
-        ...(input.headsUp
-          ? {
-              status: "answered" as const,
-              answeredAt: new Date(),
-              reportedAt: new Date(),
-              closeReason: "delivered" satisfies ConsultationCloseReason,
-            }
-          : {}),
-        waitId: `${ASYNC_WAIT}${Bun.randomUUIDv7()}`,
-        question: input.body,
-        chain: input.chain,
-        expiresAt: new Date(Date.now() + CONSULTATION_TTL_MS),
-        forUserId: (await runAuthorityById(tx, input.orgId, input.runId)).personId,
-        askerReadOutside: relays,
-      })
-      .returning();
-    // A heads-up asks nothing: it leaves no trace.
-    return { message, consultationId, trace: row && !input.headsUp ? await traceHandOff(tx, row) : null };
+      consultation: { id: consultationId },
+      ...(relays ? { readOutside: true } : {}),
+    },
   });
+  // A run of the other agent at work in this DM for the same person takes it: the row waits on that run.
+  const started =
+    input.deferStart || input.headsUp
+      ? null
+      : await startOrJoinRun(tx, message, input.targetAgentId, "dm", { park: 1 });
+  // A mention's copy that run already answers an open note of this chain for: no row of its own, so what comes of
+  // both goes back once (ADR 0032 "Calm wakes").
+  if (input.fromMention && started && "joined" in started) {
+    const [open] = await tx
+      .select({ id: agentConsultations.id })
+      .from(agentConsultations)
+      .where(
+        and(
+          eq(agentConsultations.orgId, input.orgId),
+          eq(agentConsultations.targetRunId, started.joined),
+          inArray(agentConsultations.askerAgentId, [...input.chain, input.agentId]),
+          eq(agentConsultations.status, "open"),
+        ),
+      )
+      .limit(1);
+    if (open) return { message, consultationId: open.id };
+  }
+  const [row] = await tx
+    .insert(agentConsultations)
+    .values({
+      id: consultationId,
+      orgId: input.orgId,
+      kind: "note",
+      askerRunId: input.runId,
+      askerAgentId: input.agentId,
+      targetAgentId: input.targetAgentId,
+      channelId: channel.id,
+      messageId: message.id,
+      targetRunId: started ? ("created" in started ? started.created.id : started.joined) : null,
+      // A heads-up is delivered once written: nothing waits on it or reports it.
+      ...(input.headsUp
+        ? {
+            status: "answered" as const,
+            answeredAt: new Date(),
+            reportedAt: new Date(),
+            closeReason: "delivered" satisfies ConsultationCloseReason,
+          }
+        : {}),
+      waitId: `${ASYNC_WAIT}${Bun.randomUUIDv7()}`,
+      question: input.body,
+      chain: input.chain,
+      expiresAt: new Date(Date.now() + CONSULTATION_TTL_MS),
+      forUserId: (await runAuthorityById(tx, input.orgId, input.runId)).personId,
+      askerReadOutside: relays,
+    })
+    .returning();
+  // A heads-up asks nothing: it leaves no trace.
+  return { message, consultationId, trace: row && !input.headsUp ? await traceHandOff(tx, row) : null };
 }
 
 /** Whether this run already handed these words (normalized) to another agent than `targetAgentId`. */
@@ -735,41 +800,47 @@ async function mentionNoteOpen(db: Executor, ctx: Pick<ToolContext, "orgId" | "r
  * One coordinator per job: the agent that already handed `targetAgentId` work in this conversation's job, still open.
  * Either one of the caller's own delegates (at any depth), from any run of the caller's agent in this channel and
  * thread, so a later turn woken by a result counts too; or an agent above the caller in the chain this run answers
- * (`above`: it handed that agent work next to the caller's). Only work counts: questions between helpers of one lead
+ * (`above`), including its other helpers. Only work counts: questions between helpers of one lead
  * make no double work. Null when none.
  */
-export async function leadAlreadyOn(
+async function leadAlreadyOn(
   db: Executor,
   ctx: Pick<ToolContext, "orgId" | "agentId" | "runId" | "channelId" | "threadRootId">,
   targetAgentId: string,
 ): Promise<{ id: string; handle: string; above: boolean } | null> {
   const [row] = rowsOf<{ id: string; handle: string; above: boolean }>(
-    await db.execute(sql`with recursive delegates(run_id, depth) as (
-        select c.target_run_id, 1 from ${agentConsultations} c
-        join ${agentRuns} r on r.id = c.asker_run_id
-        where c.org_id = ${ctx.orgId}::uuid and c.status = 'open' and c.target_run_id is not null
-          and r.org_id = ${ctx.orgId}::uuid and r.agent_id = ${ctx.agentId}::uuid
-          and r.channel_id = ${ctx.channelId}::uuid and r.thread_root_id = ${ctx.threadRootId}::uuid
-        union
-        select c.target_run_id, d.depth + 1 from ${agentConsultations} c
-        join delegates d on c.asker_run_id = d.run_id
-        where c.org_id = ${ctx.orgId}::uuid and c.status = 'open' and c.target_run_id is not null
-          and d.depth < ${MAX_HANDOFF_LINKS}
-      ), above(run_id, depth) as (
+    await db.execute(sql`with recursive above(run_id, depth) as (
         select c.asker_run_id, 1 from ${agentConsultations} c
         where c.org_id = ${ctx.orgId}::uuid and c.target_run_id = ${ctx.runId}::uuid
         union
         select c.asker_run_id, u.depth + 1 from ${agentConsultations} c
         join above u on c.target_run_id = u.run_id
         where c.org_id = ${ctx.orgId}::uuid and u.depth < ${MAX_HANDOFF_LINKS}
+      ), anchors(run_id) as (
+        select run_id from above
+        union
+        select r.id from ${agentRuns} r
+        where r.org_id = ${ctx.orgId}::uuid and r.agent_id = ${ctx.agentId}::uuid
+          and r.channel_id = ${ctx.channelId}::uuid and r.thread_root_id = ${ctx.threadRootId}::uuid
+      ), delegates(run_id, depth) as (
+        -- Peers called by the very same message are working on that request too.
+        select peer.id, 0 from anchors
+        join ${agentRuns} r on r.id = anchors.run_id and r.org_id = ${ctx.orgId}::uuid
+        join ${agentRuns} peer on peer.trigger_message_id = r.trigger_message_id and peer.org_id = r.org_id
+          and peer.channel_id = r.channel_id and peer.thread_root_id = r.thread_root_id
+        union
+        select c.target_run_id, d.depth + 1 from ${agentConsultations} c
+        join delegates d on c.asker_run_id = d.run_id
+        where c.org_id = ${ctx.orgId}::uuid and c.status = 'open' and c.target_run_id is not null
+          and d.depth < ${MAX_HANDOFF_LINKS}
       )
       select c.id, a.handle, c.asker_run_id in (select run_id from above) as above from ${agentConsultations} c
       join ${agents} a on a.id = c.asker_agent_id
       where c.org_id = ${ctx.orgId}::uuid and c.status = 'open' and c.target_agent_id = ${targetAgentId}::uuid
         and c.kind = 'note' and c.asker_agent_id <> ${ctx.agentId}::uuid
-        and (c.asker_run_id in (select run_id from delegates) or c.asker_run_id in (select run_id from above))
+        and c.asker_run_id in (select run_id from delegates)
         and not ${headsUpSql(sql`c`)}
-      limit 1`),
+      order by c.created_at, c.id limit 1`),
   );
   return row ?? null;
 }

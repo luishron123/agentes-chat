@@ -21,6 +21,7 @@ import {
   postWorkUpdate,
   recoverStaleRuns,
   replyPolicyFor,
+  reviewItems,
   type ToolContext,
   tellChannelLead,
   updateIssue,
@@ -31,7 +32,7 @@ import {
 } from "../src";
 import { CHANNEL_WORK_GUIDANCE, HANDED_HOME_AT_WORK, HANDED_HOME_GUIDANCE, noticeText } from "../src/notices";
 import { openRoutineRoom } from "../src/routine-room";
-import { type Fixture, setup } from "./fixtures";
+import { addMember, type Fixture, setup } from "./fixtures";
 
 let f: Fixture;
 afterEach(async () => {
@@ -129,6 +130,32 @@ async function reports(run: AgentRun, body: string) {
 }
 
 describe("work handed to another agent reports where the person asked (F1)", () => {
+  test("Reviews opens the nested helper's exact delivery in the original private thread, only for a reader", async () => {
+    f = await setup({ askAgent: true });
+    await addAgent("Atlas");
+    const mila = await addAgent("Mila");
+    const reader = await addMember(f.db, f.org.id, "member", "reader");
+    const dm = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
+    const dev = await devRun("Plan a small event.", dm.id);
+    await tell(dev, "@atlas", "Organize the event.");
+    const atlas = await runOf((await consultations())[0]?.targetRunId);
+    await tell(atlas, "@mila", "Find a room.");
+    const last = await runOf((await consultations()).find((c) => c.targetAgentId === mila.id)?.targetRunId);
+    await reports(last, "The meeting room fits six.");
+    const messages = await listMessages(f.db, f.owner.id, f.org.id, dm.id, { threadId: dev.triggerMessageId });
+    const report = messages.find((m) => m.body.includes("fits six"));
+    if (!report) throw new Error("Missing nested delivery");
+    expect(report.author.id).toEqual(mila.id);
+    expect((await reviewItems(f.db, f.owner.id, f.org.id, [report.id]))[0]).toMatchObject({
+      sourceId: report.id,
+      messageId: report.id,
+      threadId: dev.triggerMessageId,
+      channelId: dm.id,
+      agentId: mila.id,
+    });
+    expect(await reviewItems(f.db, reader.id, f.org.id, [report.id])).toEqual([]);
+  });
+
   test("tell_agent makes the run it starts a handed work, reporting in the person's conversation", async () => {
     f = await setup({ askAgent: true });
     const atlas = await addAgent("Atlas");

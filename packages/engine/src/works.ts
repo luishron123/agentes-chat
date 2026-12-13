@@ -777,19 +777,25 @@ export async function moveRun(
 /**
  * A turn asked at the top of a person's channel or DM that hands work to other agents (`tell_agent`, `ask_agent`)
  * goes on under the message that asked it (ADR 0095 addendum of 2026-12-11): `reply_in_thread`, so the rest of the
- * turn, and every run of the chain through `consultationOrigin`, lands in that one thread. True when it moved now.
+ * turn, and every run of the chain through `consultationOrigin`, lands in that one thread.
+ * Commit the move with the wake, so even a helper starting immediately sees the right destination.
  */
-export async function moveHandOffTurnToThread(deps: { db: Database; pubsub?: PubSub }, ctx: ToolContext) {
-  if (ctx.background || replyThreadOf(ctx) !== null) return false;
-  const channel = await getChannelCached(deps.db, ctx.orgId, ctx.channelId);
-  if (!channel || (channel.kind !== "channel" && channel.kind !== "dm") || isAgentOnlyDm(channel)) return false;
-  const [run] = await deps.db
+export async function moveHandOffTurnToThread(tx: Executor, ctx: ToolContext) {
+  if (ctx.background || replyThreadOf(ctx) !== null) return null;
+  const [channel] = await tx
+    .select({ kind: channels.kind, dmKey: channels.dmKey })
+    .from(channels)
+    .where(and(eq(channels.id, ctx.channelId), eq(channels.orgId, ctx.orgId)));
+  if (!channel || (channel.kind !== "channel" && channel.kind !== "dm") || isAgentOnlyDm(channel)) return null;
+  const [run] = await tx
     .update(agentRuns)
     .set({ replyInThread: true, updatedAt: new Date() })
     .where(
       and(
         eq(agentRuns.id, ctx.runId),
         eq(agentRuns.orgId, ctx.orgId),
+        eq(agentRuns.channelId, ctx.channelId),
+        eq(agentRuns.threadRootId, ctx.threadRootId),
         eq(agentRuns.replyInThread, false),
         eq(agentRuns.background, false),
         isNull(agentRuns.workId),
@@ -797,15 +803,37 @@ export async function moveHandOffTurnToThread(deps: { db: Database; pubsub?: Pub
       ),
     )
     .returning({ id: agentRuns.id, agentId: agentRuns.agentId, threadRootId: agentRuns.threadRootId });
-  if (!run) return false;
-  localMoves.add(run.id);
-  if (deps.pubsub) {
-    const at = { channelId: ctx.channelId, agentId: run.agentId, runId: run.id };
-    await publishChannelEvent(deps.pubsub, { type: "agent.idle", ...at, threadId: null });
-    await publishChannelEvent(deps.pubsub, { type: "agent.thinking", ...at, threadId: run.threadRootId });
-    await deps.pubsub.publish(workTopic(run.id), { type: "run.moved", runId: run.id }).catch(() => {});
-  }
-  return true;
+  if (run) return "moved" as const;
+  // Two tool calls may have started with the same old context. Only the first announces the move.
+  const [latest] = await tx
+    .select({ threaded: agentRuns.replyInThread })
+    .from(agentRuns)
+    .where(
+      and(
+        eq(agentRuns.id, ctx.runId),
+        eq(agentRuns.orgId, ctx.orgId),
+        eq(agentRuns.channelId, ctx.channelId),
+        eq(agentRuns.threadRootId, ctx.threadRootId),
+      ),
+    );
+  return latest?.threaded ? ("already" as const) : null;
+}
+
+/** Apply the new address locally and tell listeners only after the transaction committed. */
+export async function publishHandOffMove(
+  pubsub: PubSub | undefined,
+  ctx: ToolContext,
+  move: Awaited<ReturnType<typeof moveHandOffTurnToThread>>,
+) {
+  if (!move) return;
+  ctx.replyInThread = true;
+  if (move !== "moved") return;
+  localMoves.add(ctx.runId);
+  if (!pubsub) return;
+  const at = { channelId: ctx.channelId, agentId: ctx.agentId, runId: ctx.runId };
+  await publishChannelEvent(pubsub, { type: "agent.idle", ...at, threadId: null });
+  await publishChannelEvent(pubsub, { type: "agent.thinking", ...at, threadId: ctx.threadRootId });
+  await pubsub.publish(workTopic(ctx.runId), { type: "run.moved", runId: ctx.runId }).catch(() => {});
 }
 
 /**

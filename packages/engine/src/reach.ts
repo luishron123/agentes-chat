@@ -3,7 +3,7 @@ import { and, type Database, desc, eq, gt, inArray, isNull, schema, sql } from "
 import { type AiStatusDeps, agentAiState } from "./ai-status";
 import { canTalkTo, speakerFor, viaAgent } from "./audience";
 import { fedByRoutine, personOfMessage, routinePostRun, runAuthorityById } from "./authority";
-import { chainOfRun, leadAlreadyOn, NOTE_DEDUPE_MS, sendNote } from "./consultations";
+import { chainOfRun, NOTE_DEDUPE_MS, sendCoordinatedNote } from "./consultations";
 import { publishChannelEvent, publishMessageCreated } from "./events";
 import { getMessage, type Message, messageView } from "./messages";
 import { notifyAgentUnreached } from "./notification-producers";
@@ -152,7 +152,7 @@ export async function settleReach(
     for (const a of asked) {
       // A routine reaches only its creator's agents.
       const may = !!runId && !!message.authorAgentId && !chain.includes(a.id) && canTalkTo(a, person, consulted);
-      if (!may) {
+      if (!may || !run) {
         entries.push(blockedOf(a));
         continue;
       }
@@ -164,40 +164,24 @@ export async function settleReach(
         entries.push({ agentId: a.id, handle: a.handle, reason: blockedReason, noAi: true });
         continue;
       }
-      // Already handed to it by this run (its own tell_agent): that note is the delivery.
-      const [handed] = await db
-        .select({ id: agentConsultations.id })
-        .from(agentConsultations)
-        .where(
-          and(
-            eq(agentConsultations.orgId, message.orgId),
-            eq(agentConsultations.askerRunId, runId as string),
-            eq(agentConsultations.targetAgentId, a.id),
-          ),
-        )
-        .limit(1);
-      // Another agent of the job already brought it in (one coordinator per job, as `tell_agent`): that is the delivery.
-      const lead =
-        handed || !run
-          ? null
-          : await leadAlreadyOn(
-              db,
-              { orgId: message.orgId, agentId: message.authorAgentId as string, runId: runId as string, ...run },
-              a.id,
-            );
-      const fresh =
-        handed || lead
-          ? null
-          : await sendNote(db, {
-              orgId: message.orgId,
-              agentId: message.authorAgentId as string,
-              runId: runId as string,
-              hop: message.hop,
-              targetAgentId: a.id,
-              body: `[@${author?.handle ?? "an agent"} mentioned you in ${place} for someone you answer only through other agents, so it reaches you here: answer it, not them]\n\n${message.body}`,
-              chain,
-              fromMention: true,
-            });
+      // An earlier tell or another lead's hand-off is already the delivery.
+      const {
+        lead,
+        sent: fresh,
+        mentioned: handed,
+      } = await sendCoordinatedNote(
+        db,
+        {
+          orgId: message.orgId,
+          agentId: message.authorAgentId as string,
+          runId: runId as string,
+          hop: message.hop,
+          targetAgentId: a.id,
+          body: `[@${author?.handle ?? "an agent"} mentioned you in ${place} for someone you answer only through other agents, so it reaches you here: answer it, not them]\n\n${message.body}`,
+          chain,
+        },
+        { mention: run },
+      );
       // `sendNote` drops the same note sent to it within the hour: that earlier one is the delivery.
       const [earlier] =
         handed || lead || fresh

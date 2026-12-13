@@ -58,6 +58,15 @@ const askedThreadRoot = (r: SQL) =>
   sql`exists (select 1 from messages jt where jt.org_id = ${r}.org_id and jt.id = ${r}.thread_root_id
     and jt.meta ->> 'askThread' = 'true')`;
 
+/** Once work was handed on under a request, a new request in the main timeline starts its own subject
+ * (ADR 0095). A reply inside that thread still steers the lead. Include continuations with a newer trigger. */
+const delegatedThreadRoot = (r: SQL) =>
+  sql`exists (select 1 from agent_runs lead_run
+    join agent_consultations handoff on handoff.org_id=lead_run.org_id and handoff.asker_run_id=lead_run.id
+    where lead_run.org_id=${r}.org_id and lead_run.channel_id=${r}.channel_id
+      and lead_run.trigger_message_id=${r}.thread_root_id and lead_run.reply_in_thread
+      and handoff.close_reason is distinct from 'delivered')`;
+
 /** Where a message reaches an agent's runs from (`joinsRun`). */
 export type Arrival =
   /** In the thread under `thread`: a reply there, or a message a run hands on into it (`placeAfter`). */
@@ -83,7 +92,7 @@ export const joinsRun = (r: SQL, at: Arrival): SQL => {
   const { userId, several, asked = false } = at.main;
   if (asked === true) return sql`false`;
   // A run a "/thread" asked for keeps to its thread: the person's next message in the main timeline starts its own.
-  const mine = sql`(${r}.reply_in_thread and ${askedBy(r, userId)} and not ${askedThreadRoot(r)})`;
+  const mine = sql`(${r}.reply_in_thread and ${askedBy(r, userId)} and not ${askedThreadRoot(r)} and not ${delegatedThreadRoot(r)})`;
   const joins =
     asked === false ? sql`(${inChannelRun(r)} or ${mine})` : sql`(not ${asked} and (${inChannelRun(r)} or ${mine}))`;
   if (several === false) return joins;

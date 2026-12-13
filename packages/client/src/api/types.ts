@@ -5343,6 +5343,8 @@ export interface Routine {
   active: boolean;
   /** Null when paused or event-driven. */
   nextRunAt: string | null;
+  /** The scheduler's actual trigger time, including its per-routine spread, on the list. */
+  nextFireAt?: string;
   createdAt: string;
   access: RoutineAccess;
   report: RoutineReport;

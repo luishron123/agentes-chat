@@ -19,6 +19,7 @@ export interface RoutineException {
   run: RoutineRun | null;
   lastGood: RoutineRun | null;
   incidents: number;
+  changed?: boolean;
   since: string;
 }
 
@@ -48,17 +49,29 @@ export function routineException(r: Routine, now: number): RoutineException | nu
     now - Date.parse(first.at) >= WAIT
   )
     return { ...base, kind: "late" };
-  if (r.active && r.state !== "running" && r.nextRunAt && now - Date.parse(r.nextRunAt) >= GRACE)
-    return { ...base, kind: "late", run: null, since: r.nextRunAt };
-  if (incidents && latest && good(latest) && at(latest) >= now - 7 * DAY)
-    return { ...base, kind: "recovered", run: latest, since: latest.at };
-  // A routine set to report only news already filters quiet runs. For daily reports, compare the two actual
-  // summaries, ignoring delivery times and whitespace. Only the most recent day enters the changes list.
-  if (!r.canSeeDetails || !latest || latest.status !== "reported" || at(latest) < now - DAY) return null;
-  const previous = runs.find((x) => x.status === "reported" && x.id !== latest.id);
-  const words = significant(latest.summary);
-  if (!words || (previous ? words === significant(previous.summary) : r.report !== "when_new")) return null;
-  return { ...base, kind: "changed", run: latest, lastGood: previous ?? null, since: latest.at };
+  // A scheduled slot can be spread by up to ten minutes. The list uses the same expression as the worker.
+  const due = r.nextFireAt ?? r.nextRunAt;
+  if (r.active && r.state !== "running" && due && now - Date.parse(due) >= GRACE)
+    return { ...base, kind: "late", run: null, since: due };
+  if (!latest || !good(latest)) return null;
+  // A recent issue should not mask a changed report for a full week. Keep both signals in one row.
+  const recovered = incidents > 0 && at(latest) >= now - 7 * DAY;
+  if (r.canSeeDetails && latest.status === "reported" && at(latest) >= now - DAY) {
+    const previous = runs.find((x) => x.status === "reported" && x.id !== latest.id);
+    const words = significant(latest.summary);
+    if (words && (previous ? words !== significant(previous.summary) : r.report === "when_new"))
+      return {
+        ...base,
+        kind: recovered ? "recovered" : "changed",
+        changed: true,
+        run: latest,
+        lastGood: previous ?? null,
+        since: latest.at,
+      };
+  }
+  if (!recovered) return null;
+  const previous = runs.find((x) => good(x) && x.id !== latest.id);
+  return { ...base, kind: "recovered", run: latest, lastGood: previous ?? null, since: latest.at };
 }
 
 const order = { trouble: 0, late: 1, changed: 2, recovered: 3 };

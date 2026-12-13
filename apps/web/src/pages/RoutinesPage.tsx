@@ -338,6 +338,7 @@ function ExceptionCard({ item, open }: { item: RoutineException; open: () => voi
             />
             {t(`reviewTools.${kind}`)}
           </strong>
+          {kind === "recovered" && item.changed && <span>{t("reviewTools.changed")}</span>}
           <time dateTime={since}>{whenAt(t, i18n.language, since)}</time>
           {incidents > 0 && <span>{t("reviewTools.incidents", { total: incidents })}</span>}
           {run && run.id !== prior?.id && (
@@ -352,7 +353,7 @@ function ExceptionCard({ item, open }: { item: RoutineException; open: () => voi
         </div>
         {prior && (
           <div>
-            <strong>{t(kind === "changed" ? "reviewTools.previousReport" : "reviewTools.lastGoodRun")}</strong>
+            <strong>{t(item.changed ? "reviewTools.previousReport" : "reviewTools.lastGoodRun")}</strong>
             <time dateTime={prior.at}>{whenAt(t, i18n.language, prior.at)}</time>
             <p>{report(prior)}</p>
             {r.canSeeDetails && <RunChatLink run={prior} />}

@@ -810,6 +810,11 @@ test("the dialog's account shortcut confirms a lost API model, and rejects the w
   expect(writes).toHaveLength(0);
   expect(state.calls.filter((c) => c.method === "agents.update")).toHaveLength(0);
   const apply = within(d).getByRole("button", { name: "Usar essa opção" });
+  // The explanation needs the width above both actions on a phone, even with large text.
+  const actions = apply.closest<HTMLElement>(".ac-acts");
+  if (!actions) throw new Error("Missing account change actions");
+  expect(within(actions).getByRole("button", { name: "Cancelar" })).toBeTruthy();
+  expect(actions.closest(".ac-notice")?.querySelector(".ac-notice__text")?.textContent).toContain("API alternativa");
   await click(apply);
   await settle(6);
   expect(writes).toEqual([

@@ -30,6 +30,7 @@ import {
   Field,
   Icon,
   matchesWords,
+  Notice,
   ProviderLogo,
   planLine,
   SearchSelect,
@@ -535,7 +536,7 @@ export function AiChoiceFields({
         </div>
       )}
       {showModel && !onChange && state.modelList && state.refreshModels && (
-        <div className="aa-list-source">
+        <div className="aa-list-source ac-actline">
           <span title={t("reviewTools.access")}>
             {state.modelList.stale ? t("reviewTools.lastGood") : t(`reviewTools.${state.modelList.source}`)}
             {state.modelList.at && Number.isFinite(Date.parse(state.modelList.at)) && (
@@ -562,15 +563,25 @@ export function AiChoiceFields({
         </div>
       )}
       {proposal && (
-        <div role="status" className="aa-proposal">
-          <span>{proposal.text}</span>
-          <Button size="sm" disabled={locked} onClick={() => setProposal(null)}>
-            {t("common.cancel")}
-          </Button>
-          <Button size="sm" variant="primary" disabled={locked} onClick={() => commit(proposal.choice, proposal.row)}>
-            {t("reviewTools.useChoice")}
-          </Button>
-        </div>
+        <Notice
+          action={
+            <div className="ac-acts">
+              <Button size="sm" disabled={locked} onClick={() => setProposal(null)}>
+                {t("common.cancel")}
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={locked}
+                onClick={() => commit(proposal.choice, proposal.row)}
+              >
+                {t("reviewTools.useChoice")}
+              </Button>
+            </div>
+          }
+        >
+          {proposal.text}
+        </Notice>
       )}
     </div>
   );

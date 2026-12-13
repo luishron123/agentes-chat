@@ -92,6 +92,7 @@ export function useConsultGroups(
   rows: readonly Message[],
   active: ReadonlySet<string>,
   open: string | null = null,
+  rootId?: string,
 ): ConsultGroups {
   const { org } = useOrg();
   const qc = useQueryClient();
@@ -129,9 +130,9 @@ export function useConsultGroups(
       live,
       open,
       helping,
-      ...placeConsults(rows, all, live),
+      ...placeConsults(rows, all, live, "last", rootId),
     };
-  }, [list.data, rows, live, open, helping]);
+  }, [list.data, rows, live, open, helping, rootId]);
 }
 
 /** A question's state in words, in the dialog and in place ("A Iris espera uma aprovação"). */

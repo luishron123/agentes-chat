@@ -5,7 +5,7 @@ setupDom();
 
 import type { Message, RunConsultation, WorkView } from "@agenteschat/client";
 import { clockAt } from "@agenteschat/client/lib/format";
-import { act, cleanup, fireEvent, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import * as ConsultGroup from "@/components/ConsultGroup";
 import { askOf, type PendingAsk } from "@/components/RequestCard";
 import { ADA_ID, ATLAS_ID, createFakeApi, ENG_ID, LODI_ID, ORG_ID, seedState, withRightHand } from "./fake-api";
@@ -292,6 +292,48 @@ describe("the talk line before the reply that asked (ConsultPairRow)", () => {
     expect(meta()).toContain("1 mensagem");
     expect(landed.at(-1)?.nextElementSibling?.textContent).toContain("E o câmbio?");
     expect(within(panel() as HTMLElement).queryByRole("button", { name: "Ver a conversa inteira" })).toBeNull();
+  });
+
+  test("a person's thread shows the two real hand-offs and opens the nested exchange", async () => {
+    const nested = consultation({
+      id: "q2",
+      agentId: ATLAS_ID,
+      runId: "atlas-run",
+      consultedAgentId: "agent-iris",
+      consultedRunId: "iris-run",
+      kind: "note",
+      question: "Qual é a data da feira?",
+    });
+    const state = withTalk(seedState(), nested);
+    const atlas = state.agents.find((agent) => agent.id === ATLAS_ID);
+    if (!atlas) throw new Error("no fixture agent");
+    state.agents.push({ ...atlas, id: "agent-iris", name: "Iris", handle: "iris" });
+    const root = state.messages.find((m) => m.id === "m-1");
+    if (!root) throw new Error("no thread root");
+    root.handedWorks = [
+      { ...handedWork("q1"), channelId: ENG_ID, homeThreadId: root.id },
+      {
+        ...handedWork("q2"),
+        id: "work-q2",
+        agentId: "agent-iris",
+        channelId: ENG_ID,
+        homeThreadId: root.id,
+        runId: "iris-run",
+        askerRunId: "atlas-run",
+        handedBy: { agentId: ATLAS_ID, consultationId: "q2" },
+      },
+    ];
+    await renderApp(`/org/${ORG_ID}/threads/${root.id}`, { api: createFakeApi(state) });
+    const thread = await waitFor(() => screen().getByRole("complementary", { name: "Thread" }));
+    const lines = await waitFor(() => {
+      const found = Array.from(thread.querySelectorAll<HTMLElement>(".talk-line[data-handoff]"));
+      expect(found).toHaveLength(2);
+      return found;
+    });
+    expect(lines.map((l) => l.dataset.handoff)).toEqual(["q1", "q2"]);
+    expect(lines.map((l) => words(l))).toEqual(["Ada ⇄ Atlas", "Atlas ⇄ Iris"]);
+    await act(async () => fireEvent.click(within(lines[1] as HTMLElement).getByRole("button")));
+    await waitFor(() => expect(panelLabel()).toBe("Conversa entre Atlas e Iris"));
   });
 
   test("a question its helper moved to the background is one line, with the work's state", async () => {

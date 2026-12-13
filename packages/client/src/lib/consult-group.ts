@@ -772,7 +772,12 @@ export function placeConsults(
   rootId?: string,
 ): ConsultPlaces {
   const byId = new Map(list.map((c) => [c.id, c] as const));
-  const { relays, relayed, standIns } = relayedAnswers(rootId ? rows.filter((r) => r.id !== rootId) : rows, list);
+  // A report copied home for the reader stays an addressable delivery in this thread. Folding it
+  // into the lead's quote would leave a saved review pointing at a row that never renders.
+  const { relays, relayed, standIns } = relayedAnswers(
+    rootId ? rows.filter((r) => r.id !== rootId && !r.meta?.handedReport) : rows,
+    list,
+  );
   const folds = consultNoticeFolds(
     rows.filter((r) => !relayed.has(r.id)),
     list,
@@ -797,9 +802,13 @@ export function placeConsults(
 
   // Two pages of one conversation may each carry a work, on their own last message of its run: the newer one's.
   const handed = new Map<string, { work: WorkView; home: string }>();
-  for (const r of rows)
-    for (const work of r.handedWorks ?? [])
-      handed.set(work.id, { work, home: (r.agentRunId && lastOf.get(r.agentRunId)) || r.id });
+  for (const r of rows) {
+    for (const work of r.handedWorks ?? []) {
+      // A thread's index of hand-offs stays on the root across pagination and later replies.
+      const onRoot = rootId && (work.homeThreadId === rootId || handed.get(work.id)?.home === rootId);
+      handed.set(work.id, { work, home: onRoot ? rootId : (r.agentRunId && lastOf.get(r.agentRunId)) || r.id });
+    }
+  }
   const elsewhere = new Set(reached);
   for (const { work } of handed.values()) if (work.handedBy) elsewhere.add(work.handedBy.consultationId);
 

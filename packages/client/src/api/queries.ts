@@ -2533,7 +2533,7 @@ export function useAddChannelMember(orgId: string) {
  */
 export function cacheMessage(qc: ReturnType<typeof useQueryClient>, orgId: string, landed: Message) {
   // A run that handed work over before this message of it came: its lines go under it.
-  const handed = landed.agentRunId ? handedByRun.get(`${orgId}:${landed.agentRunId}`) : undefined;
+  const handed = landed.agentRunId && !landed.threadId ? handedByRun.get(`${orgId}:${landed.agentRunId}`) : undefined;
   const message = handed && !landed.handedWorks ? { ...landed, handedWorks: handed } : landed;
   const channelKey = keys.messages(orgId, message.channelId);
   const key = message.threadId ? keys.thread(orgId, message.channelId, message.threadId) : channelKey;
@@ -5539,6 +5539,22 @@ export function cacheMessageActions(
  */
 const handedByRun = new BoundedMap<string, WorkView[]>(500);
 
+// Only during a read. A work event may beat the HTTP response, even on a thread's first opening.
+// The query object scopes these events to one account's cache and one exact conversation.
+const threadWorkDuringRead = new WeakMap<object, Map<string, WorkView>>();
+
+/** A threaded hand-off belongs to the root even if its asker speaks only in a private agent DM. */
+function withThreadWork(list: Message[], work: WorkView): Message[] {
+  const root = list.findIndex((m) => m.id === work.homeThreadId);
+  if (root < 0) return list;
+  return list.map((m, i) => {
+    if (i !== root) return m;
+    const works = [...(m.handedWorks ?? []).filter((w) => w.id !== work.id), work];
+    works.sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
+    return { ...m, handedWorks: works };
+  });
+}
+
 /**
  * A handed work in a cached list: where it already is, else under the last message here of the run that handed it.
  * Unchanged when that run has no message here yet.
@@ -5561,14 +5577,23 @@ export function cacheMessageWork(
   channelId: string,
   work: WorkView,
 ) {
+  if (work.askerRunId && work.homeThreadId) {
+    const key = keys.thread(orgId, channelId, work.homeThreadId);
+    const query = qc.getQueryCache().find({ queryKey: key, exact: true });
+    if (!query) return;
+    threadWorkDuringRead.get(query)?.set(work.id, work);
+    qc.setQueryData<Message[]>(key, (list) => list && withThreadWork(list, work));
+    return;
+  }
   if (work.askerRunId) {
     const key = `${orgId}:${work.askerRunId}`;
     handedByRun.set(key, [...(handedByRun.get(key) ?? []).filter((w) => w.id !== work.id), work]);
+    qc.setQueryData<Message[]>(keys.messages(orgId, channelId), (list) => list && withHandedWork(list, work));
+    return;
   }
   qc.setQueriesData({ queryKey: ["org", orgId, "channel", channelId] }, (data: unknown) => {
     if (!Array.isArray(data)) return data;
     const list = data as Message[];
-    if (work.askerRunId) return withHandedWork(list, work);
     if (!list.some((m) => m && m.id === work.anchorMessageId)) return data;
     return list.map((m) => (m.id === work.anchorMessageId ? { ...m, longWork: work } : m));
   });
@@ -8378,12 +8403,21 @@ export const threadMessagesQuery = (api: ApiClient, orgId: string, channelId: st
     queryKey: keys.thread(orgId, channelId, rootId),
     queryFn: async ({ client, queryKey }) => {
       const start = client.getQueryData<Message[]>(queryKey);
-      const read = await api.chat.messages(orgId, channelId, {
-        threadId: rootId,
-        limit: THREAD_PAGE,
-        onCards: cardsInto(client, orgId),
-      });
-      return withLocalCopies(read, client.getQueryData<Message[]>(queryKey), outbox.has, start);
+      const query = client.getQueryCache().find({ queryKey, exact: true });
+      const updates = new Map<string, WorkView>();
+      if (query) threadWorkDuringRead.set(query, updates);
+      try {
+        const read = await api.chat.messages(orgId, channelId, {
+          threadId: rootId,
+          limit: THREAD_PAGE,
+          onCards: cardsInto(client, orgId),
+        });
+        let list = withLocalCopies(read, client.getQueryData<Message[]>(queryKey), outbox.has, start);
+        for (const work of updates.values()) list = withThreadWork(list, work);
+        return list;
+      } finally {
+        if (query && threadWorkDuringRead.get(query) === updates) threadWorkDuringRead.delete(query);
+      }
     },
     staleTime: 30_000,
   });

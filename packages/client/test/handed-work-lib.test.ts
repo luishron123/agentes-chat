@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { resources } from "@agenteschat/i18n";
+import { QueryClient } from "@tanstack/react-query";
 import i18next, { type TFunction } from "i18next";
-import { withHandedWork } from "../src/api/queries";
+import { keys } from "../src/api/keys";
+import { cacheMessage, cacheMessageWork, threadMessagesQuery, withHandedWork } from "../src/api/queries";
+import type { ApiClient } from "../src/index";
 import type { Message, WorkView } from "../src/api/types";
 import { handedLine, handedReportsShown, handedRows, nextUpdateLine } from "../src/lib/long-work";
 
@@ -85,6 +88,58 @@ describe("a handed work's line under the reply that handed it (F1)", () => {
 describe("the cache puts the line under the run that handed it", () => {
   const message = (id: string, runId: string | null, over: Partial<Message> = {}) =>
     ({ id, agentRunId: runId, ...over }) as Message;
+
+  test("a nested live update belongs on the thread root only, even before the lead speaks", () => {
+    const qc = new QueryClient();
+    const org = "live",
+      channel = "home",
+      root = "request";
+    const thread = keys.thread(org, channel, root),
+      main = keys.messages(org, channel);
+    const another = keys.thread(org, channel, "unrelated");
+    const request = message(root, null, { channelId: channel });
+    qc.setQueryData(main, [request, message("earlier", "run-lodi", { channelId: channel })]);
+    qc.setQueryData(thread, [request]);
+    qc.setQueryData(another, [message("other", "run-lodi")]);
+    const lead = work({ channelId: channel, homeThreadId: root });
+    const nested = work({
+      id: "nested",
+      channelId: channel,
+      homeThreadId: root,
+      askerRunId: "run-atlas",
+      startedAt: ago(1),
+    });
+    cacheMessageWork(qc, org, channel, nested);
+    cacheMessageWork(qc, org, channel, lead);
+    const finished = { ...nested, state: null, status: "done" as const };
+    cacheMessageWork(qc, org, channel, finished);
+    cacheMessage(qc, org, message("reply", "run-lodi", { channelId: channel, threadId: root, createdAt: ago(0) }));
+    const current = qc.getQueryData<Message[]>(thread);
+    expect(current?.find((m) => m.id === root)?.handedWorks).toEqual([lead, finished]);
+    expect(current?.find((m) => m.id === "reply")?.handedWorks).toBeUndefined();
+    for (const key of [main, another])
+      expect(qc.getQueryData<Message[]>(key)?.flatMap((m) => m.handedWorks ?? [])).toEqual([]);
+    qc.clear();
+  });
+
+  test("a slow initial thread read cannot overwrite a newer live hand-off", async () => {
+    const qc = new QueryClient();
+    const org = "slow",
+      channel = "home",
+      root = "request";
+    const stale = work({ channelId: channel, homeThreadId: root });
+    const update = { ...stale, state: "waiting_input" as const };
+    let release!: (rows: Message[]) => void;
+    const read = new Promise<Message[]>((resolve) => {
+      release = resolve;
+    });
+    const api = { chat: { messages: () => read } } as unknown as ApiClient;
+    const pending = qc.fetchQuery(threadMessagesQuery(api, org, channel, root));
+    cacheMessageWork(qc, org, channel, update);
+    release([message(root, null, { channelId: channel, handedWorks: [stale] })]);
+    expect((await pending)[0]?.handedWorks).toEqual([update]);
+    qc.clear();
+  });
 
   test("under the run's last message here, replaced in place when it changes", () => {
     const list = [message("m-1", "run-walter"), message("m-2", "run-lodi"), message("m-3", "run-lodi")];

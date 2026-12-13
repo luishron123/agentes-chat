@@ -695,6 +695,27 @@ describe("one question or hand-off is one row (placeConsults)", () => {
     expect(drawn([row("r", "lodi", "lodi"), notice("n")], list)).toEqual(["r pair q1"]);
   });
 
+  test("a thread keeps both levels on the root and its reader's report at the saved review link", () => {
+    const first = work("q1", { homeThreadId: "root", status: "done", resultMessageId: "end" });
+    const next = work("q2", {
+      homeThreadId: "root",
+      askerRunId: "atlas-run",
+      handedBy: { agentId: "atlas", consultationId: "q2" },
+    });
+    const rows = [
+      row("root", "ana", null, { handedWorks: [first, next] }),
+      ...chat(12),
+      row("end", "atlas", "atlas-run", { meta: { handedReport: { fromMessageId: "private" } } }),
+      row("later", "lodi", "lodi", { handedWorks: [first] }),
+    ];
+    for (const anchor of ["first", "last"] as const) {
+      const result = placeConsults(rows, [ask({ ...answered, kind: "note" })], new Set(), anchor, "root");
+      expect([...result.works]).toEqual([["root", [first, next]]]);
+      expect(result.relayed.has("end")).toBe(false);
+      expect(result.standIns.has("end")).toBe(false);
+    }
+  });
+
   test("handed work that reported far below: its row is where the report landed; a failed one stays", () => {
     const done = (over: Partial<WorkView> = {}) => [
       row("r", "lodi", "lodi", { handedWorks: [work("q1", { status: "done", resultMessageId: "end", ...over })] }),

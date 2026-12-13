@@ -529,39 +529,41 @@ async function compareClips(page) {
   report("clipDraft", true);
 }
 
-// Upload two distinct versions of one file to the test server. Only a decoded, paused frame
-// counts as a cover. Check the card itself before opening the player on the second version.
+// A video is a snapshot (ADR 0019). Two separate uploads must have their own silent,
+// paused frames, duration and byte ranges, even when both fit in one narrow row.
 async function driveCovers(page) {
   const path = `/api/app/organizations/${ids.orgId}/artifacts`;
-  const title = "Ensaio.mp4";
-  const send = async (clip, id) => {
-    const response = await page.context().request.post(`${origin}${path}${id ? `/${id}` : ""}/files`, {
+  const send = async (clip, name) => {
+    const response = await page.context().request.post(`${origin}${path}/files`, {
       headers: { origin },
-      multipart: { file: { name: title, mimeType: "video/mp4", buffer: readFileSync(join(dir, clip)) } },
+      multipart: { file: { name, mimeType: "video/mp4", buffer: readFileSync(join(dir, clip)) } },
     });
-    assert.equal(response.status(), id ? 200 : 201);
-    return response.json();
+    assert.equal(response.status(), 201);
+    const { id, version, versioned } = await response.json();
+    assert.equal(versioned, false);
+    return {
+      card: page.locator(".drive-card").filter({ hasText: name }),
+      file: `${path}/${id}/file?version=${version}`,
+    };
   };
-  const { id } = await send("fast.mp4");
+  const wide = await send("fast.mp4", "Horizontal.mp4");
+  const tall = await send("portrait.mp4", "Vertical.mp4");
+  assert.notEqual(wide.file, tall.file);
   const parts = new Set();
   page.on("response", (response) => {
     const url = new URL(response.url());
-    if (url.pathname === `${path}/${id}/file` && response.status() === 206) parts.add(url.searchParams.get("version"));
+    if (response.status() === 206) parts.add(url.pathname + url.search);
   });
-  const card = page.locator(".drive-card").filter({ hasText: title });
-  const read = async (version, duration, width, moment) => {
-    await page.goto(`${here}/drive`);
+  const read = async ({ card, file }, duration, width, moment) => {
     await card.scrollIntoViewIfNeeded();
     if (old) {
       await card.locator(".drive-pv__glyph").waitFor();
-      await shot(page, `drive-video-v${version}`);
       return;
     }
     const cover = card.locator("video.drive-pv__video[data-drawn]");
     await cover.waitFor({ timeout: 15000 });
     await page.waitForFunction((v) => getComputedStyle(v).opacity === "1", await cover.elementHandle());
     const actual = await cover.evaluate((v) => ({
-      version: new URL(v.src).searchParams.get("version"),
       width: v.videoWidth,
       moment: v.currentTime,
       still: v.readyState >= 2 && !v.seeking && v.paused && v.muted && !v.autoplay,
@@ -583,38 +585,46 @@ async function driveCovers(page) {
       "Video time is clipped",
     );
     assert.equal(actual.duration, duration);
-    assert.equal(actual.version, String(version));
     assert.equal(actual.width, width);
     assert.ok(actual.still && Math.abs(actual.moment - moment) < 0.1);
-    assert.ok(parts.has(actual.version));
-    await shot(page, page.viewportSize().width === 320 ? "drive-dark" : `drive-video-v${version}`);
+    assert.ok(parts.has(file));
     return actual;
   };
-  await page.setViewportSize({ width: 1280, height: 900 });
-  const first = await read(1, "0:12", 960, 2);
-  const next = await send("portrait.mp4", id);
-  assert.equal(next.version, 2);
-  await page.setViewportSize({ width: 390, height: 844 });
-  const second = await read(2, "0:05", 270, 1);
+  const checkGrid = async (width, height) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(`${here}/drive`);
+    const horizontal = await read(wide, "0:12", 960, 2);
+    const vertical = await read(tall, "0:05", 270, 1);
+    await shot(page, `drive-${width}`);
+    return { horizontal, vertical };
+  };
+  const desktop = await checkGrid(1280, 900);
+  const small = await checkGrid(390, 844);
   if (old) return;
-  await card.locator(".drive-card__title").click();
+  await tall.card.locator(".drive-card__title").click();
   await page.locator(".ac-video video").waitFor();
-  await page.setViewportSize({ width: 320, height: 720 });
   await page.emulateMedia({ colorScheme: "dark" });
-  await read(2, "0:05", 270, 1);
+  await checkGrid(320, 720);
   await page.locator('html[data-theme="dark"]').waitFor();
-  // Simulate an unsupported recording. Its type and the button stay usable.
-  await page.route(`**/artifacts/${id}/file?*`, (route) =>
-    route.fulfill({ status: 200, contentType: "video/mp4", body: "unreadable" }),
+  // Simulate an unsupported recording. Its type and button stay usable, as does the other card.
+  let refused = false;
+  await page.route(
+    (url) => url.pathname + url.search === wide.file,
+    (route) => {
+      refused = true;
+      return route.fulfill({ status: 200, contentType: "video/mp4", body: "unreadable" });
+    },
   );
   await page.goto(`${here}/drive`);
-  await card.locator(".drive-pv__glyph").waitFor();
-  await card.locator("video").waitFor({ state: "detached" });
-  assert.equal(await card.locator(".drive-pv__ext").innerText(), "MP4");
-  assert.equal(await card.locator(".drive-pv__tag").count(), 0);
-  assert.ok(await card.locator(".drive-card__title").isEnabled());
+  await wide.card.locator(".drive-pv__glyph").waitFor();
+  await wide.card.locator("video").waitFor({ state: "detached" });
+  assert.ok(refused);
+  assert.equal(await wide.card.locator(".drive-pv__ext").innerText(), "MP4");
+  assert.equal(await wide.card.locator(".drive-pv__tag").count(), 0);
+  assert.ok(await wide.card.locator(".drive-card__title").isEnabled());
+  await read(tall, "0:05", 270, 1);
   await shot(page, "drive-unavailable");
-  report("driveCovers", { first, second, playerOpened: true, fallback: true });
+  report("driveCovers", { desktop, small, playerOpened: true, fallback: true });
 }
 
 const desktop = await tab(chromium);

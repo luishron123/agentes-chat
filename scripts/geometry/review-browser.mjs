@@ -552,6 +552,11 @@ async function driveCovers(page) {
   const read = async (version, duration, width, moment) => {
     await page.goto(`${here}/drive`);
     await card.scrollIntoViewIfNeeded();
+    if (old) {
+      await card.locator(".drive-pv__glyph").waitFor();
+      await shot(page, `drive-video-v${version}`);
+      return;
+    }
     const cover = card.locator("video.drive-pv__video[data-drawn]");
     await cover.waitFor({ timeout: 15000 });
     await page.waitForFunction((v) => getComputedStyle(v).opacity === "1", await cover.elementHandle());
@@ -564,22 +569,52 @@ async function driveCovers(page) {
     const tag = card.locator(".drive-pv__tag");
     await tag.waitFor();
     actual.duration = await tag.innerText();
+    assert.ok(
+      await tag.evaluate((label) => {
+        const frame = label.parentElement.getBoundingClientRect();
+        const badge = label.getBoundingClientRect();
+        return (
+          badge.left >= frame.left &&
+          badge.right <= frame.right &&
+          badge.top >= frame.top &&
+          badge.bottom <= frame.bottom
+        );
+      }),
+      "Video time is clipped",
+    );
     assert.equal(actual.duration, duration);
     assert.equal(actual.version, String(version));
     assert.equal(actual.width, width);
     assert.ok(actual.still && Math.abs(actual.moment - moment) < 0.1);
     assert.ok(parts.has(actual.version));
-    await shot(page, `drive-video-v${version}`);
+    await shot(page, page.viewportSize().width === 320 ? "drive-dark" : `drive-video-v${version}`);
     return actual;
   };
+  await page.setViewportSize({ width: 1280, height: 900 });
   const first = await read(1, "0:12", 960, 2);
   const next = await send("portrait.mp4", id);
   assert.equal(next.version, 2);
   await page.setViewportSize({ width: 390, height: 844 });
   const second = await read(2, "0:05", 270, 1);
+  if (old) return;
   await card.locator(".drive-card__title").click();
   await page.locator(".ac-video video").waitFor();
-  report("driveCovers", { first, second, playerOpened: true });
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await read(2, "0:05", 270, 1);
+  await page.locator('html[data-theme="dark"]').waitFor();
+  // Simulate an unsupported recording. Its type and the button stay usable.
+  await page.route(`**/artifacts/${id}/file?*`, (route) =>
+    route.fulfill({ status: 200, contentType: "video/mp4", body: "unreadable" }),
+  );
+  await page.goto(`${here}/drive`);
+  await card.locator(".drive-pv__glyph").waitFor();
+  await card.locator("video").waitFor({ state: "detached" });
+  assert.equal(await card.locator(".drive-pv__ext").innerText(), "MP4");
+  assert.equal(await card.locator(".drive-pv__tag").count(), 0);
+  assert.ok(await card.locator(".drive-card__title").isEnabled());
+  await shot(page, "drive-unavailable");
+  report("driveCovers", { first, second, playerOpened: true, fallback: true });
 }
 
 const desktop = await tab(chromium);
@@ -596,13 +631,13 @@ try {
 } finally {
   await desktop.browser.close();
 }
+const drive = await tab(chromium);
+try {
+  await check(drive.page, "driveCovers", () => driveCovers(drive.page));
+} finally {
+  await drive.browser.close();
+}
 if (!old) {
-  const drive = await tab(chromium);
-  try {
-    await check(drive.page, "driveCovers", () => driveCovers(drive.page));
-  } finally {
-    await drive.browser.close();
-  }
   // A separate mobile context keeps the open thread's navigation, cache and socket out of
   // the history test. Both scenarios exercise a fresh WebKit page.
   const phone = await tab(webkit, true);

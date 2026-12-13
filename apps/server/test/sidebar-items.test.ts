@@ -255,7 +255,10 @@ test("the tools' order: each person's own, per workspace, every tool once, besid
     "dashboards",
     "code",
     "taskManager",
+    "reviews",
   ];
+  const previous = driveFirst.slice(0, -1);
+  expect(await (await put({ order: previous })).json()).toEqual({ order: driveFirst });
   const saved = await put({ order: driveFirst });
   expect(saved.status).toBe(200);
   expect(await saved.json()).toEqual({ order: driveFirst });

@@ -28,6 +28,7 @@ import { ACTIVE_RUN_STATUSES, queueOnRun } from "./run-inbox";
 import {
   type Arrival,
   askedThreadSql,
+  inChannelRun,
   joinsRun,
   placeAfter,
   repliesInThreadSql,
@@ -558,6 +559,7 @@ export async function mayJoin(
       userId: messages.authorUserId,
       runId: messages.agentRunId,
       consultation: sql<boolean>`${messages.meta} ? 'consultation'`,
+      mention: sql<boolean>`coalesce(${messages.meta} -> 'agentNote' ->> 'mention' = 'true', false)`,
     })
     .from(messages)
     .where(and(eq(messages.orgId, message.orgId), eq(messages.id, message.id)));
@@ -576,15 +578,34 @@ export async function mayJoin(
   if (root.kind === "person") {
     if (behind.personId !== root.personId) return false;
     if (!agentsDm || !author?.consultation || !author.runId) return true;
-    // A pair of agents shares one DM for every request. Only another part of this same subject
-    // can ride on a helper's run: its questions, work and report all have one destination.
+    // A pair of agents shares one DM across subjects. Handed work and questions have a thread
+    // of their own. A copy of an already posted @mention stays where it was (ADR 0032): two
+    // such copies by the same sender in the same main timeline can still share one answer.
+    const priorMain = inChannelRun(sql`prior`);
+    const incomingMain = inChannelRun(sql`incoming`);
+    const sameTimeline = author.mention
+      ? sql`(prior.agent_id = incoming.agent_id and c.kind = 'note' and c.status = 'open'
+        and ${priorMain} and ${incomingMain}
+        and exists (select 1 from ${channels} home where home.org_id = c.org_id
+          and home.id = prior.channel_id and (home.kind = 'channel' or (home.kind = 'dm' and home.dm_key like '%u:%')))
+        and prior.work_id is null and incoming.work_id is null and not prior.background and not incoming.background
+        and exists (select 1 from ${messages} original where original.org_id = c.org_id
+          and original.channel_id = c.channel_id and original.id = c.message_id
+          and original.meta -> 'agentNote' ->> 'mention' = 'true'))`
+      : sql`false`;
+    // A mention already has its final address. A new question or note moves into the thread
+    // in this same transaction, after dispatch, so its current channel flag may still be stale.
+    const sameThread = author.mention
+      ? sql`(prior.thread_root_id = incoming.thread_root_id and ${priorMain} = ${incomingMain})`
+      : sql`prior.thread_root_id = incoming.thread_root_id`;
     const [sameSubject] = rowsOf<{ id: string }>(
       await tx.execute(sql`
       select c.id from ${agentConsultations} c
       join ${agentRuns} prior on prior.id = c.asker_run_id and prior.org_id = c.org_id
       join ${agentRuns} incoming on incoming.id = ${author.runId}::uuid and incoming.org_id = c.org_id
       where c.org_id = ${message.orgId}::uuid and c.target_run_id = ${runId}::uuid
-        and prior.channel_id = incoming.channel_id and prior.thread_root_id = incoming.thread_root_id
+        and prior.channel_id = incoming.channel_id
+        and (${sameThread} or ${sameTimeline})
       limit 1`),
     );
     return !!sameSubject;

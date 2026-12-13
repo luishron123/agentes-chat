@@ -231,7 +231,9 @@ The sender's new reply destination and the helper's wake commit together. The ch
 commit. A second tool call that started in the main timeline adopts the same destination without announcing
 another move. A new top-level request starts a different subject while a reply in the thread still steers its lead.
 Agents share a private conversation for many requests. Matching the person alone cannot establish that a new
-question belongs to the current request. The sender's channel and thread must match too.
+question belongs to the current request. The sender's channel and thread must match too. Two copies of
+already posted mentions by the same agent for the same person can still share one open note on the same
+main timeline (ADR 0032). That exception excludes threaded messages, background runs and delegated work.
 
 A delivery locks the sending turn first and the recipient second, within that transaction. This also covers two
 calls made at once on separate servers. The same words for two helpers give one work and one heads-up. For one

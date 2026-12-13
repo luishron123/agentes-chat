@@ -117,14 +117,27 @@ export function VideoPair({
     }
   }, [side, linked, pause]);
 
+  // A pending play() can reject after the user has already paused, sought or started again.
+  // An intentional pause to let the other decoder catch up can also abort play().
+  const resume = useCallback(
+    (v: HTMLVideoElement, epoch: number) => {
+      void v.play().catch((e: unknown) => {
+        if (turn.current !== epoch || (v.paused && e instanceof DOMException && e.name === "AbortError")) return;
+        pause();
+        setBlocked(true);
+      });
+    },
+    [pause],
+  );
   useEffect(() => {
     if (!play) return;
+    const epoch = turn.current;
     let frame = 0,
       last = 0;
     const update = (now: number) => {
       const lead = elements.current[side],
         mate = elements.current[other(side)];
-      if (!lead || !mate) return;
+      if (turn.current !== epoch || !lead || !mate) return;
       if (lead.currentTime >= max || lead.ended || (linked && mate.ended)) {
         pause();
         move(side, max);
@@ -145,12 +158,7 @@ export function VideoPair({
         if (linked && lead.readyState >= 3 && mate.readyState >= 3) {
           const desired = position(durations, side, lead.currentTime, offset)[other(side)];
           if (!mate.seeking && Math.abs(mate.currentTime - desired) > 0.12) mate.currentTime = desired;
-          for (const v of [lead, mate])
-            if (v.paused && !v.ended)
-              void v.play().catch(() => {
-                pause();
-                setBlocked(true);
-              });
+          for (const v of [lead, mate]) if (v.paused && !v.ended) resume(v, epoch);
         }
         paint();
       }
@@ -158,7 +166,7 @@ export function VideoPair({
     };
     frame = requestAnimationFrame(update);
     return () => cancelAnimationFrame(frame);
-  }, [play, linked, side, durations, offset, max, pause, move, paint]);
+  }, [play, linked, side, durations, offset, max, pause, move, paint, resume]);
   const toggle = () => {
     if (play) {
       pause();
@@ -168,19 +176,13 @@ export function VideoPair({
     const epoch = ++turn.current;
     setBlocked(false);
     if (times[side] >= max - 0.01) move(side, min);
-    const promises = sides.map((s) => {
+    for (const s of sides) {
       const v = elements.current[s];
-      if (!v || (!linked && side !== s)) return undefined;
+      if (!v || (!linked && side !== s)) continue;
       v.muted = s !== sound;
-      return v.play();
-    });
+      resume(v, epoch);
+    }
     setPlay(true);
-    void Promise.all(promises).catch(() => {
-      if (turn.current === epoch) {
-        pause();
-        setBlocked(true);
-      }
-    });
   };
   const sync = (aligned: boolean) => {
     pause();
@@ -261,7 +263,6 @@ export function VideoPair({
       </div>
       <div className="compare-bar">
         <Button
-          size="sm"
           disabled={!ready}
           aria-pressed={linked}
           onClick={() => {
@@ -274,7 +275,7 @@ export function VideoPair({
         >
           {t(linked ? "reviewTools.unlink" : "reviewTools.align")}
         </Button>
-        <Button variant="ghost" size="sm" disabled={!ready} onClick={() => sync(false)}>
+        <Button variant="ghost" disabled={!ready} onClick={() => sync(false)}>
           {t("reviewTools.zero")}
         </Button>
         <span>{t("reviewTools.audio")}</span>

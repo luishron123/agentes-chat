@@ -75,7 +75,6 @@ export function PicturePair({
         />
         <Button
           variant="ghost"
-          size="sm"
           aria-label={t("reviewTools.resetZoom")}
           title={t("reviewTools.resetZoom")}
           onClick={() => {
@@ -86,7 +85,7 @@ export function PicturePair({
           {zoom}×
         </Button>
         {actions.mark && (
-          <Button variant="ghost" size="sm" onClick={() => actions.area(null)}>
+          <Button variant="ghost" onClick={() => actions.area(null)}>
             {t("reviewTools.clearMark")}
           </Button>
         )}

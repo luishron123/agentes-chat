@@ -85,6 +85,20 @@ test("two files from chat and Drive: exact links and edits append to the existin
   expect(composer.value).toEndWith(edited);
   expect(state.calls.some((c) => c.method === "chat.send")).toBe(false);
 });
+test("going back after hand-editing a request keeps the edits unless discarded", async () => {
+  await opening();
+  const field = await draft();
+  await change(field, "Alteração manual");
+  await press("Voltar");
+  await press("Continuar editando");
+  expect(field.value).toBe("Alteração manual");
+  await press("Voltar");
+  await press("Descartar");
+  await press("Montar pedido");
+  expect((screen().getByRole("textbox", { name: "Rascunho do pedido" }) as HTMLTextAreaElement).value).toContain(
+    "Trocar só o título",
+  );
+});
 test("an earlier version of the same file is suggested. New bytes after editing require a new decision", async () => {
   const { api, b, composer } = await opening({ version: true });
   const field = await draft();

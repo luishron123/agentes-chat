@@ -107,6 +107,7 @@ export function CompareDialog({ target, close }: { target: Comparison; close: ()
   const [draft, setDraft] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [review, setReview] = useState(false);
+  const [discard, setDiscard] = useState<"back" | "restart" | null>(null);
   const serial = useRef(0);
   const text = useRef<HTMLTextAreaElement>(null);
   const loaded = useCallback(
@@ -232,6 +233,7 @@ export function CompareDialog({ target, close }: { target: Comparison; close: ()
     }
   };
   const restart = () => {
+    setDiscard(null);
     setPair(null);
     setSource(null);
     setSide("B");
@@ -273,7 +275,7 @@ export function CompareDialog({ target, close }: { target: Comparison; close: ()
             <>
               <div className="compare-bar">
                 {!dirty && (
-                  <Button variant="ghost" size="sm" disabled={busy} onClick={restart}>
+                  <Button variant="ghost" disabled={busy} onClick={restart}>
                     {t("common.back")}
                   </Button>
                 )}
@@ -309,7 +311,6 @@ export function CompareDialog({ target, close }: { target: Comparison; close: ()
                 />
                 {(["keep", "use", "correct"] as const).map((action) => (
                   <Button
-                    size="sm"
                     key={action}
                     disabled={busy || (action === "correct" && !note.trim())}
                     onClick={() => add(action)}
@@ -364,7 +365,7 @@ export function CompareDialog({ target, close }: { target: Comparison; close: ()
                 ref={text}
                 rows={10}
                 value={draft}
-                readOnly={busy}
+                readOnly={busy || !!discard}
                 aria-label={t("reviewTools.draft")}
                 onChange={(e) => {
                   setDraft(e.currentTarget.value);
@@ -387,16 +388,42 @@ export function CompareDialog({ target, close }: { target: Comparison; close: ()
                         ? "reviewTools.notHere"
                         : "reviewTools.manualCopy",
               )}
-              {fault === "stale" && <Button onClick={restart}>{t("reviewTools.restart")}</Button>}
+              {fault === "stale" && !discard && (
+                <Button onClick={() => (dirty ? setDiscard("restart") : restart())}>{t("reviewTools.restart")}</Button>
+              )}
             </div>
           )}
         </div>
       </DialogBody>
       {pair && (
         <DialogFooter>
-          {review ? (
+          {discard ? (
             <>
-              <Button variant="ghost" disabled={busy || fault === "stale"} onClick={() => setReview(false)}>
+              <span role="status">{t("common.discardChanges")}</span>
+              <Button onClick={() => setDiscard(null)}>{t("common.keepEditing")}</Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  if (discard === "restart") return restart();
+                  setDiscard(null);
+                  setDraft(null);
+                  setReview(false);
+                  setCopied(false);
+                }}
+              >
+                {t("common.discard")}
+              </Button>
+            </>
+          ) : review ? (
+            <>
+              <Button
+                variant="ghost"
+                disabled={busy || fault === "stale"}
+                onClick={() => {
+                  if (!copied && draft !== requestText(t, org.id, pair, base, items)) setDiscard("back");
+                  else setReview(false);
+                }}
+              >
                 {t("common.back")}
               </Button>
               <Button

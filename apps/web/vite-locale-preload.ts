@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { Plugin } from "vite";
 
 /** Where index.html's inline script takes each language's file: empty in development, where it preloads nothing. */
@@ -18,6 +19,12 @@ export function preloadLocale(): Plugin {
   return {
     name: "agentes:preload-locale",
     apply: "build",
+    // The JSON plugin has already run. Keep a normal default export with its original file name for the preloader.
+    enforce: "post",
+    transform(_code, id) {
+      if (!id.endsWith(".json") || !localeOfModule(id)) return;
+      return { code: packedLocale(readFileSync(id, "utf8")), map: null };
+    },
     configResolved(config) {
       base = config.base;
     },
@@ -33,4 +40,22 @@ export function preloadLocale(): Plugin {
       },
     },
   };
+}
+
+/**
+ * Repeated English keys compress better together, especially when the text uses another alphabet. Keep each
+ * dictionary in one download. Both stringify and parse visit the string leaves in property order, including
+ * array indexes. A null is unambiguous here because a dictionary has only text leaves.
+ */
+export function packedLocale(raw: string) {
+  const values: string[] = [];
+  const shape = JSON.stringify(JSON.parse(raw), (_key, entry) => {
+    if (typeof entry === "string") {
+      values.push(entry);
+      return null;
+    }
+    if (!entry || typeof entry !== "object") throw new Error("Expected a dictionary with string leaves");
+    return entry;
+  });
+  return `const values=${JSON.stringify(values)};let i=0;export default JSON.parse(${JSON.stringify(shape)},(_,v)=>v===null?values[i++]:v);`;
 }

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
@@ -8,7 +9,7 @@ setupDom();
 import { loadStrings } from "@agenteschat/i18n/load";
 import { type AppLocale, LOCALE_CODES } from "@agenteschat/i18n/locale";
 import { loadI18n, savedLocale } from "../src/i18n";
-import { LOCALE_FILES, localeOfModule, preloadLocale } from "../vite-locale-preload";
+import { LOCALE_FILES, localeOfModule, packedLocale, preloadLocale } from "../vite-locale-preload";
 
 const INDEX = readFileSync(join(import.meta.dir, "../index.html"), "utf8");
 const FILES = Object.fromEntries(LOCALE_CODES.map((code) => [code, `/assets/${code}-x1.js`]));
@@ -107,4 +108,12 @@ describe("the language file loads with the app (#1)", () => {
       Object.assign(loadStrings, real);
     }
   });
+});
+
+test("the build keeps every entry in the largest language, in one smaller download", async () => {
+  const raw = readFileSync(join(import.meta.dir, "../../../packages/i18n/src/locales/ru.json"), "utf8");
+  const source = packedLocale(raw);
+  const unpacked = await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
+  expect(JSON.stringify(unpacked.default) === JSON.stringify(JSON.parse(raw))).toBe(true);
+  expect(gzipSync(source).length).toBeLessThan(gzipSync(JSON.stringify(JSON.parse(raw))).length);
 });

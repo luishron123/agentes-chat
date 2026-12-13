@@ -1,6 +1,8 @@
 {
   "app": {
     "pt-BR": [
+      "reviewTools.original",
+      "reviewTools.base",
       "artifacts.versionShort",
       "surface.approval.branch",
       "surface.approval.pullRequest",
@@ -379,6 +381,9 @@
       "codeSessions.summary.offline"
     ],
     "es": [
+      "reviewTools.original",
+      "reviewTools.audio",
+      "reviewTools.base",
       "artifacts.versionShort",
       "surface.approval.pullRequest",
       "surface.nudge.hours",
@@ -701,6 +706,10 @@
       "settings.kinds.video"
     ],
     "fr": [
+      "reviewTools.exceptions",
+      "reviewTools.original",
+      "reviewTools.audio",
+      "reviewTools.base",
       "aiHub.detail.agents",
       "artifacts.versionShort",
       "surface.approval.pullRequest",
@@ -1270,6 +1279,7 @@
       "codeSessions.tabs.newConversation"
     ],
     "de": [
+      "reviewTools.original",
       "artifacts.versionShort",
       "artifacts.sentIn",
       "surface.approval.text",
@@ -1825,6 +1835,8 @@
       "settings.kinds.video"
     ],
     "it": [
+      "reviewTools.audio",
+      "reviewTools.base",
       "artifacts.versionShort",
       "artifacts.sentIn",
       "surface.approval.branch",
@@ -3578,6 +3590,7 @@
       "plugins.googlePlay.name"
     ],
     "id": [
+      "reviewTools.audio",
       "artifacts.versionShort",
       "surface.approval.branch",
       "surface.approval.pullRequest",

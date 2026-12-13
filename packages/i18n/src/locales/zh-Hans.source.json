@@ -86,6 +86,129 @@
   "reviewTools.open": {
     "value": "Open"
   },
+  "reviewTools.compare": {
+    "value": "Compare with…"
+  },
+  "reviewTools.compareTitle": {
+    "value": "Compare files"
+  },
+  "reviewTools.previous": {
+    "value": "Use v{{version}} as A"
+  },
+  "reviewTools.find": {
+    "value": "Choose file A"
+  },
+  "reviewTools.chat": {
+    "value": "This chat"
+  },
+  "reviewTools.none": {
+    "value": "No matching files"
+  },
+  "reviewTools.more": {
+    "value": "Show more"
+  },
+  "reviewTools.editSide": {
+    "value": "Mark on"
+  },
+  "reviewTools.base": {
+    "value": "Base"
+  },
+  "reviewTools.detail": {
+    "value": "Image tool"
+  },
+  "reviewTools.area": {
+    "value": "Mark area"
+  },
+  "reviewTools.pan": {
+    "value": "Move"
+  },
+  "reviewTools.zoom": {
+    "value": "Zoom both"
+  },
+  "reviewTools.resetZoom": {
+    "value": "Reset zoom"
+  },
+  "reviewTools.clearMark": {
+    "value": "Clear area"
+  },
+  "reviewTools.audio": {
+    "value": "Audio"
+  },
+  "reviewTools.mute": {
+    "value": "Off"
+  },
+  "reviewTools.start": {
+    "value": "Set start"
+  },
+  "reviewTools.from": {
+    "value": "From {{at}}"
+  },
+  "reviewTools.align": {
+    "value": "Sync from here"
+  },
+  "reviewTools.unlink": {
+    "value": "Unlink"
+  },
+  "reviewTools.zero": {
+    "value": "Sync at start"
+  },
+  "reviewTools.badVideo": {
+    "value": "Couldn’t load a video."
+  },
+  "reviewTools.refused": {
+    "value": "Press play to try again."
+  },
+  "reviewTools.note": {
+    "value": "What should change?"
+  },
+  "reviewTools.keep": {
+    "value": "Keep"
+  },
+  "reviewTools.use": {
+    "value": "Use"
+  },
+  "reviewTools.correct": {
+    "value": "Fix"
+  },
+  "reviewTools.removeNote": {
+    "value": "Remove instruction"
+  },
+  "reviewTools.prepare": {
+    "value": "Draft request"
+  },
+  "reviewTools.draft": {
+    "value": "Request draft"
+  },
+  "reviewTools.baseLine": {
+    "value": "Use {{side}} as the base."
+  },
+  "reviewTools.preserve": {
+    "value": "Leave the rest of {{side}} unchanged."
+  },
+  "reviewTools.toChat": {
+    "value": "Add to draft"
+  },
+  "reviewTools.noSend": {
+    "value": "Edit before sending. Nothing is sent automatically."
+  },
+  "reviewTools.otherChat": {
+    "value": "Check who can see both files before pasting into a different chat."
+  },
+  "reviewTools.mismatch": {
+    "value": "Choose two images or two videos that can be previewed."
+  },
+  "reviewTools.stale": {
+    "value": "A file changed. Review the new version before proceeding."
+  },
+  "reviewTools.restart": {
+    "value": "Clear and choose again"
+  },
+  "reviewTools.notHere": {
+    "value": "Reopen the original chat to add the draft."
+  },
+  "reviewTools.manualCopy": {
+    "value": "Select and copy the text manually."
+  },
   "app.name": {
     "value": "agentes"
   },

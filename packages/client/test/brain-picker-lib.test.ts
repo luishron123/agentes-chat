@@ -503,6 +503,14 @@ describe("the model picker: the agent's AI changed in place", () => {
     );
     expect(geminiTiles.find((x) => x.key === "gemini")?.accounts.map((a) => a.id)).toEqual(["acc-gemini"]);
     expect(geminiTiles.find((x) => x.key === "grok")).toBeUndefined();
+    const scoped = { ...geminiAcc, modelOptions: [{ value: "gemini-4-hydrogen-medium", label: "Hydrogen" }] };
+    const pickedView = { ...view, options: [geminiOpt], accounts: [scoped] };
+    const tile = geminiTiles.find((v) => v.key === "gemini");
+    if (!tile) throw new Error("Missing Gemini");
+    expect(modelPickerModels(t, "pt-BR", pickedView, tile, tile.accounts[0], api, "auto").map((v) => v.value)).toEqual([
+      "auto",
+      "gemini-4-hydrogen-medium",
+    ]);
     const brokenGemini = modelPickerTiles(
       t,
       { ...view, brain: "antigravity", account: null, options: [geminiOpt], accounts: [geminiAcc] },

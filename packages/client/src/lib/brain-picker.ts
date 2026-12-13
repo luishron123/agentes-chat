@@ -332,7 +332,9 @@ export function brainPickOptions(
           rows(
             { kind, choice, machineId: a.machineId, accountId: a.id, account: a.label },
             names ? `${name} · ${a.label} · ${a.computer}` : `${name} · ${a.label}`,
-            modelsOn(a.machineId, a.provider),
+            a.modelOptions
+              ? brainModelChoices(undefined, a.modelOptions, a.provider)
+              : modelsOn(a.machineId, a.provider),
           ),
         ),
     ];
@@ -441,8 +443,8 @@ export function modelRows(
 ): ModelRow[] {
   const option = view.options.find((o) => o.kind === view.brain);
   const chosen = brainModelChoice(view.brain, plan, view.effectiveModel ?? option?.defaultModel ?? "");
-  const provider = view.accounts?.find((a) => a.id === view.account)?.provider;
-  const models = brainModelChoices(plan, option?.models ?? [], provider);
+  const account = view.accounts?.find((a) => a.id === view.account);
+  const models = brainModelChoices(plan, account?.modelOptions ?? option?.models ?? [], account?.provider);
   const cursorSays = view.brain === "cursor" && models.some((m) => m.inPlan);
   const rows: Omit<ModelRow, "checked">[] = [
     { value: AUTO, label: t("brain.auto.label"), sub: t("brain.auto.hint") },

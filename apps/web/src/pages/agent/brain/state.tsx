@@ -467,9 +467,17 @@ export function useBrainState(view: AgentBrain, opts: { added: readonly MachineA
     ((row.kind === "account" && row.account?.shared === true && row.act === "use") || row.kind === "own");
 
   // ── the model ──
-  const option = (homeOf(savedCard)?.options ?? view.options).find((o) => o.kind === kind);
+  // The home computer lists all subscriptions. The active plan in the brain view has its own availability.
+  const where = homeOf(savedCard);
+  const option = (
+    (kind === "grok" || kind === "antigravity") && currentAccount ? view.options : (where?.options ?? view.options)
+  ).find((o) => o.kind === kind);
   const plan = isPlanId(savedCard) ? planOf(savedCard) : undefined;
-  const planModels = brainModelChoices(plan, option?.models ?? [], currentAccount?.provider);
+  const planModels = brainModelChoices(
+    plan,
+    currentAccount?.modelOptions ?? option?.models ?? [],
+    currentAccount?.provider,
+  );
   const shownModel = brainModelChoice(kind, plan, view.effectiveModel ?? option?.defaultModel ?? "");
   const keyModels = apiModelOptions(
     t,

@@ -802,7 +802,7 @@ export interface AgentBrainView {
    * The accounts on its computer it may think with, both kinds ([] without a computer): its owner's, every one that
    * serves the whole workspace (ADR 0059 §3), and the one it thinks with; emails only of the caller's own.
    */
-  accounts: MachineAccountView[];
+  accounts: (MachineAccountView & { modelOptions?: BrainModelOption[] })[];
   /**
    * The caller may add an account there for this agent: its owner or who manages it (their own plan, lent to it), on a
    * computer where they add accounts.
@@ -842,7 +842,7 @@ export interface AgentBrainView {
 
 /** The account part of the brain view. */
 interface BrainAccounts {
-  accounts: MachineAccountView[];
+  accounts: (MachineAccountView & { modelOptions?: BrainModelOption[] })[];
   canManageAccounts: boolean;
   accountsSupported: boolean;
   /** The account it thinks with answers only the agent's owner ("Atender todos"), which older apps show as `onlyOwner`. */
@@ -866,7 +866,7 @@ async function brainAccounts(
   userId: string,
   orgId: string,
   agent: Pick<Agent, "ownerUserId" | "ownerRoleId" | "brainAccountId" | "builtin">,
-  machine: Pick<MachineRow, "id" | "protocol" | "pairedByUserId" | "kind"> | null,
+  machine: Pick<MachineRow, "id" | "protocol" | "pairedByUserId" | "kind" | "executors"> | null,
   manages = false,
   roleIds: readonly string[] = [],
 ): Promise<BrainAccounts> {
@@ -891,7 +891,7 @@ async function brainAccounts(
     replyOwnerOnly: current?.replyMode === "owner",
     accounts: accounts
       .filter((a) => serving.has(a.id) || a.id === agent.brainAccountId)
-      .map((a) => ({ ...a, usable: serving.has(a.id) })),
+      .map((a) => ({ ...a, ...accountChoicesFor(machine, a), usable: serving.has(a.id) })),
     canManageAccounts: supported && (manages || ownsAgent(agent, userId, roleIds)) && mayAddAccounts(machine, userId),
     accountsSupported: supported,
   };
@@ -989,6 +989,17 @@ export function accountModelList<
   if (!entry.modelIndices) return entry;
   const indices = new Set(entry.modelIndices[id] ?? []);
   return { ...entry, models: entry.models?.filter((_, i) => indices.has(i)) ?? [] };
+}
+
+/** A model picker can be on a second account before that account is saved. Only send its own choices.
+ * The runner's full map can include people outside this user's scope and must never be serialized here. */
+function accountChoicesFor(machine: Pick<MachineRow, "executors">, account: MachineAccountView) {
+  const kind = account.kind;
+  if (kind !== "grok" && kind !== "antigravity") return {};
+  const cli = machine.executors?.[kind];
+  if (!cli?.modelIndices) return {};
+  const scoped = accountModelList(cli, account.id);
+  return { modelOptions: brainModelOptions(kind, { executors: { ...machine.executors, [kind]: scoped } }) };
 }
 
 function accountMachine(machine: MachineRow | null, agent: Agent) {
@@ -2502,7 +2513,7 @@ export interface OwnSignIn {
 
 export interface AiAccountsView {
   /** The caller's own accounts, on every computer, each with where it is. */
-  accounts: (MachineAccountView & { machineId: string; computer: string })[];
+  accounts: (MachineAccountView & { machineId: string; computer: string; modelOptions?: BrainModelOption[] })[];
   computers: AiComputer[];
 }
 
@@ -2518,7 +2529,7 @@ export async function listAiAccounts(deps: BrainDeps, userId: string, orgId: str
     rows.map(async (m) =>
       (await listMachineAccounts(deps, orgId, m.id, userId))
         .filter((a) => a.mine)
-        .map((a) => ({ ...a, machineId: m.id, computer: m.name })),
+        .map((a) => ({ ...a, ...accountChoicesFor(m, a), machineId: m.id, computer: m.name })),
     ),
   );
   return {

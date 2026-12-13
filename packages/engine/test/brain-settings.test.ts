@@ -23,6 +23,7 @@ import {
   deleteAccount,
   ForbiddenError,
   getAgentBrain,
+  listAiAccounts,
   NO_PERSON,
   newAgentBrainMachines,
   releaseAgents,
@@ -1470,4 +1471,44 @@ test("the picker scopes the machine's list to the selected sign-in", () => {
   expect(accountModelList(cli, "removed").models).toEqual([]);
   expect(accountModelList(cli, "full").models).toEqual(models);
   expect(accountModelList({ models }, "legacy").models).toEqual(models);
+});
+
+test("an account's choices stay on that account before switching, after saving and for new agents", async () => {
+  const { fx, deps, machineId, account } = await world();
+  await account(ANAS, fx.owner.id);
+  await account(BIAS, fx.owner.id);
+  await fx.db
+    .update(schema.machineAccounts)
+    .set({ kind: "grok", shared: true })
+    .where(eq(schema.machineAccounts.machineId, machineId));
+  await fx.db
+    .update(schema.machines)
+    .set({
+      os: "linux",
+      protocol: ANTIGRAVITY_MAC_PROTOCOL,
+      executors: {
+        detectedAt: new Date().toISOString(),
+        grok: {
+          version: "1.0.106",
+          models: [{ id: "grok-4.6" }, { id: "grok-4.7" }],
+          modelIndices: { [ANAS]: [0], [BIAS]: [1] },
+        },
+      },
+    })
+    .where(eq(schema.machines.id, machineId));
+  const before = await listAiAccounts(deps, fx.owner.id, fx.org.id);
+  expect(before.accounts.find((a) => a.id === ANAS)?.modelOptions?.map((o) => o.value)).toEqual(["grok-4.6"]);
+  expect(before.accounts.find((a) => a.id === BIAS)?.modelOptions?.map((o) => o.value)).toEqual(["grok-4.7"]);
+  for (const [id, want] of [
+    [ANAS, "grok-4.6"],
+    [BIAS, "grok-4.7"],
+  ] as const) {
+    const saving = await setAgentBrain(deps, fx.owner.id, fx.org.id, fx.agent.id, { brain: "grok", account: id });
+    const fresh = await getAgentBrain(deps, fx.owner.id, fx.org.id, fx.agent.id);
+    for (const view of [saving, fresh]) {
+      expect(view.options.find((o) => o.kind === "grok")?.models.map((o) => o.value)).toEqual([want]);
+      expect(view.accounts.find((a) => a.id === id)?.modelOptions?.map((o) => o.value)).toEqual([want]);
+      expect(JSON.stringify(view)).not.toContain("modelIndices");
+    }
+  }
 });

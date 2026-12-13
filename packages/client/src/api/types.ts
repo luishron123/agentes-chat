@@ -7553,6 +7553,8 @@ export type MachineAccountKind = "claude_code" | "codex" | "cursor" | "opencode"
 
 /** ADR 0041 §3, ADR 0059: a Claude Code or Codex account signed in on a connected computer (metadata only). */
 export interface MachineAccount {
+  /** An account-only CLI can report different models for each of the computer's signed-in subscriptions. */
+  modelOptions?: BrainModelOption[];
   id: string;
   kind: MachineAccountKind;
   label: string;

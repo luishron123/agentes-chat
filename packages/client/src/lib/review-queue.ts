@@ -29,19 +29,31 @@ export function reviewQueue(input: {
   const rows = new Map<string, ReviewRow>();
   const ties = new Map<string, string>();
   const add = (next: ReviewRow, anchors: (string | null | undefined)[] = []) => {
-    const alias = anchors.find((a) => a && ties.has(a));
-    const id = (alias && ties.get(alias)) || next.id;
-    for (const a of anchors) if (a) ties.set(a, id);
-    const prev = rows.get(id);
-    const best =
-      !prev ||
-      REVIEW_FILTERS.indexOf(next.group) < REVIEW_FILTERS.indexOf(prev.group) ||
-      (next.group === prev.group && next.at > prev.at)
-        ? next
-        : prev;
-    const sources = Array.from(new Set([...(prev?.sources ?? []), ...next.sources]));
-    const original = best.original ?? prev?.original ?? next.original;
-    rows.set(id, { ...best, id, sources, ...(original ? { original } : {}) });
+    // A task can join two entries already present (a decision on its issue and a bookmark on its
+    // original message). Preserve every bookmark and keep all of their ids pointing to the same work.
+    const links = [next.id, ...anchors.filter((a): a is string => !!a)];
+    const matches = new Set(links.flatMap((a) => ties.get(a) ?? []));
+    const id = matches.values().next().value ?? next.id;
+    if (matches.size > 1) {
+      for (const [key, old] of ties) if (matches.has(old)) ties.set(key, id);
+    }
+    for (const a of links) ties.set(a, id);
+    let best = next;
+    const sources = new Set(next.sources);
+    let original = next.original;
+    for (const old of matches) {
+      const prev = rows.get(old);
+      if (!prev) continue;
+      if (
+        REVIEW_FILTERS.indexOf(prev.group) < REVIEW_FILTERS.indexOf(best.group) ||
+        (prev.group === best.group && prev.at >= best.at)
+      )
+        best = prev;
+      for (const source of prev.sources) sources.add(source);
+      original ??= prev.original;
+      if (old !== id) rows.delete(old);
+    }
+    rows.set(id, { ...best, id, sources: [...sources], ...(original ? { original: best.original ?? original } : {}) });
   };
   for (const m of input.missions) {
     if (!m.canAct || m.status === "done" || m.status === "canceled") continue;

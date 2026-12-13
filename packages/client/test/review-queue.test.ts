@@ -82,3 +82,29 @@ test("only reviewable work belonging to this person appears, no completed work o
   expect(result.count).toBe(2);
   expect(result.list.map((row) => row.group)).toEqual(["ready", "ready"]);
 });
+
+test("a later link between two existing entries merges all bookmarks without losing a decision", () => {
+  const waiting = [
+    {
+      id: "pending",
+      kind: "approval",
+      source: { messageId: "needs-review" },
+      question: "Ready?",
+      since: "2026-01-01",
+    } as WaitingItem,
+  ];
+  const first = { ...mark, sourceId: "draft", messageId: "v1", fileId: "f", runId: "a" };
+  const joined = { ...first, sourceId: "needs-review", messageId: "v2", runId: "b" };
+  const last = { ...first, sourceId: "v1", messageId: "v3", runId: "c", fileId: "g" };
+  for (const marked of [
+    [first, joined, last],
+    [last, joined, first],
+    [joined, first, last],
+  ]) {
+    const result = reviewQueue({ ...base, waiting, marked });
+    expect(result.count).toBe(1);
+    expect(result.list).toHaveLength(1);
+    expect(result.list[0]?.to.kind).toBe("notice");
+    expect(result.list[0]?.sources.sort()).toEqual(["draft", "needs-review", "v1"]);
+  }
+});

@@ -696,15 +696,19 @@ describe("one question or hand-off is one row (placeConsults)", () => {
   });
 
   test("a thread keeps both levels on the root and its reader's report at the saved review link", () => {
-    const first = work("q1", { homeThreadId: "root", status: "done", resultMessageId: "end" });
+    const first = work("q1", { homeThreadId: "root", agentId: "atlas", status: "done", resultMessageId: "end" });
     const next = work("q2", {
       homeThreadId: "root",
+      agentId: "iris",
+      status: "done",
+      resultMessageId: "nested",
       askerRunId: "atlas-run",
       handedBy: { agentId: "atlas", consultationId: "q2" },
     });
     const rows = [
       row("root", "ana", null, { handedWorks: [first, next] }),
       ...chat(12),
+      row("nested", "iris", "iris-run", { meta: { handedReport: { fromMessageId: "second" } } }),
       row("end", "atlas", "atlas-run", { meta: { handedReport: { fromMessageId: "private" } } }),
       row("later", "lodi", "lodi", { handedWorks: [first] }),
     ];
@@ -713,6 +717,11 @@ describe("one question or hand-off is one row (placeConsults)", () => {
       expect([...result.works]).toEqual([["root", [first, next]]]);
       expect(result.relayed.has("end")).toBe(false);
       expect(result.standIns.has("end")).toBe(false);
+      expect(result.byReport.get("end")).toEqual({ id: "q1", agentId: "lodi" });
+      expect(result.byReport.get("nested")).toEqual({ id: "q2", agentId: "atlas" });
+      expect(placeConsults(rows, [], new Set(), anchor, "another").byReport.size).toBe(0);
+      const mismatch = rows.map((r) => (r.id === "nested" ? { ...r, author: { type: "agent", id: "other" } } : r));
+      expect(placeConsults(mismatch, [], new Set(), anchor, "root").byReport.has("nested")).toBe(false);
     }
   });
 

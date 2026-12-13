@@ -315,6 +315,9 @@ describe("the talk line before the reply that asked (ConsultPairRow)", () => {
       {
         ...handedWork("q2"),
         id: "work-q2",
+        status: "done",
+        state: null,
+        resultMessageId: "nested-result",
         agentId: "agent-iris",
         channelId: ENG_ID,
         homeThreadId: root.id,
@@ -323,6 +326,17 @@ describe("the talk line before the reply that asked (ConsultPairRow)", () => {
         handedBy: { agentId: ATLAS_ID, consultationId: "q2" },
       },
     ];
+    state.messages.push({
+      id: "nested-result",
+      channelId: ENG_ID,
+      threadId: root.id,
+      author: { type: "agent", id: "agent-iris" },
+      body: "A feira será na segunda-feira.",
+      mentionedAgentIds: [],
+      agentRunId: "iris-run",
+      meta: { handedReport: { fromMessageId: "private-answer" } },
+      createdAt: ago(1),
+    });
     await renderApp(`/org/${ORG_ID}/threads/${root.id}`, { api: createFakeApi(state) });
     const thread = await waitFor(() => screen().getByRole("complementary", { name: "Thread" }));
     const lines = await waitFor(() => {
@@ -332,6 +346,9 @@ describe("the talk line before the reply that asked (ConsultPairRow)", () => {
     });
     expect(lines.map((l) => l.dataset.handoff)).toEqual(["q1", "q2"]);
     expect(lines.map((l) => words(l))).toEqual(["Ada ⇄ Atlas", "Atlas ⇄ Iris"]);
+    expect(thread.textContent).toContain("A feira será na segunda-feira.");
+    expect(thread.querySelector(".msg-talker")?.textContent).toContain("Atlas");
+    expect(within(thread).getByRole("button", { name: "Ver conversa" })).toBeTruthy();
     await act(async () => fireEvent.click(within(lines[1] as HTMLElement).getByRole("button")));
     await waitFor(() => expect(panelLabel()).toBe("Conversa entre Atlas e Iris"));
   });

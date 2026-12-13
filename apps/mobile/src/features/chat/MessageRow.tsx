@@ -285,6 +285,7 @@ interface RowProps {
   /** The works its run handed over whose cards it draws, and its run's questions drawn elsewhere (`placeConsults`). */
   works?: readonly WorkView[] | undefined;
   elsewhere?: string | undefined;
+  reportSource?: Pick<RunConsultation, "id" | "agentId"> | undefined;
 }
 
 function RowBody({
@@ -307,6 +308,7 @@ function RowBody({
   aboveThread = false,
   works,
   elsewhere,
+  reportSource,
 }: RowProps) {
   // The app's words, language and clock, read once for every row (`RowEnv`).
   const { t, language, when } = useRowEnv();
@@ -426,9 +428,10 @@ function RowBody({
   // Posted by a run answering another agent's question from here (its approval, question, secret): whom it helps. Only
   // that question: the row draws again when it changes, not on every reload of the conversation's questions.
   const helpingRun = isAgent && m.agentRunId && !readOnly && !mediaAfter ? m.agentRunId : null;
-  const helping = useRowConsultsPart(m.channelId, (list) =>
+  const direct = useRowConsultsPart(m.channelId, (list) =>
     helpingRun ? list.byConsultedRun.get(helpingRun) : undefined,
   );
+  const helping = isAgent && !readOnly && !mediaAfter ? (reportSource ?? direct) : undefined;
   // No `onLongPress` where the system's menu takes the hold (iOS): the row adds nothing of its own to it.
   const press =
     readOnly || !onLongPress
@@ -1589,7 +1592,13 @@ function SurfaceMark({ tag, color }: { tag: { label: string; hint: string; mark:
 }
 
 /** On a card this agent posted while answering another agent's question: "ajudando o Theo · Ver conversa". */
-function HelpingTag({ consultation: c, channelId }: { consultation: RunConsultation; channelId: string }) {
+function HelpingTag({
+  consultation: c,
+  channelId,
+}: {
+  consultation: Pick<RunConsultation, "id" | "agentId">;
+  channelId: string;
+}) {
   const { t } = useRowEnv();
   const dir = useRowDirectory();
   const from = agentGrammar(dir.agentById.get(c.agentId)?.name ?? t("mobile.chat.someone"));

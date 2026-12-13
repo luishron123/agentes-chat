@@ -237,23 +237,26 @@ export function useChatRows({
   );
   // Each message with the works whose cards it draws and the questions its pair card leaves out.
   const placedRows = useMemo<Row[]>(() => {
-    const { works, elsewhere } = relaysNow;
-    if (works.size === 0 && elsewhere.size === 0) return messageRows;
+    const { works, elsewhere, byReport } = relaysNow;
+    if (works.size === 0 && elsewhere.size === 0 && byReport.size === 0) return messageRows;
     const asked = groupsByRun(consultList);
     return messageRows.map((row) => {
       // A thread's root carries every work handed into the thread, whoever wrote it.
-      if (row.kind !== "message" || (!row.message.agentRunId && !works.has(row.message.id))) return row;
+      if (row.kind !== "message") return row;
+      const reportSource = byReport.get(row.message.id);
+      if (!row.message.agentRunId && !works.has(row.message.id) && !reportSource) return row;
       const { id, agentRunId, meta, handedWorks } = row.message;
       const mine = works.get(id);
       const own = [
         ...((agentRunId && asked.get(agentRunId)) || []).map((c) => c.id),
         ...consultationsOf(meta).map((c) => c.consultationId),
       ].filter((c) => elsewhere.has(c));
-      if (!mine && own.length === 0) return row;
+      if (!mine && own.length === 0 && !reportSource) return row;
       return {
         ...row,
         // The message's own list while it is the same: the row isn't drawn again.
         ...(mine ? { works: sameItems(handedWorks ?? [], mine) } : {}),
+        ...(reportSource ? { reportSource } : {}),
         ...(own.length > 0 ? { elsewhere: own.join(" ") } : {}),
       };
     });

@@ -346,6 +346,9 @@ async function delegation(page, touch) {
     .getByText(/A sala comporta seis/)
     .first();
   await text.waitFor();
+  const label = page.locator(message(delivery)).locator(".msg-talker");
+  await label.getByRole("button", { name: "Ver conversa" }).waitFor();
+  assert.match(await label.innerText(), /Otto/);
   await _frame(page);
   await shot(page, touch ? "team-phone" : "team");
   await line(second).click();

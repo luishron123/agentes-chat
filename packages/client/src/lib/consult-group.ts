@@ -753,6 +753,8 @@ export interface ConsultPlaces {
   folds: ReadonlyMap<string, ConsultNoticeFold>;
   relayed: ReadonlySet<string>;
   standIns: ReadonlyMap<string, RunConsultation>;
+  /** The actual asker of a copied report, including hand-offs made in an agent-only conversation. */
+  byReport: ReadonlyMap<string, Pick<RunConsultation, "id" | "agentId">>;
 }
 
 /**
@@ -787,11 +789,13 @@ export function placeConsults(
   const reached = new Set(rows.flatMap((r) => [...reachHandoffs(r.meta)]));
   /** How many rows people see come before each one: what draws nothing of its own doesn't count. */
   const before = new Map<string, number>();
+  const authors = new Map<string, string>();
   const firstOf = new Map<string, string>();
   const lastOf = new Map<string, string>();
   let count = 0;
   for (const r of rows) {
     before.set(r.id, count);
+    if (rootId && r.meta?.handedReport && r.author.type === "agent" && r.author.id) authors.set(r.id, r.author.id);
     if (!relayed.has(r.id) && !folds.has(r.id)) count++;
     if (!r.agentRunId || isMediaAfterReply(r.meta)) continue;
     if (!firstOf.has(r.agentRunId)) firstOf.set(r.agentRunId, r.id);
@@ -822,10 +826,16 @@ export function placeConsults(
     else landed.add(c.id);
   }
   const works = new Map<string, WorkView[]>();
+  const byReport = new Map<string, Pick<RunConsultation, "id" | "agentId">>();
   for (const { work, home } of handed.values()) {
     const id = work.handedBy?.consultationId;
-    if (id && reached.has(id)) continue;
     const report = work.status === "done" ? work.resultMessageId : null;
+    // The channel's consultations only list direct questions. The thread's own index can identify
+    // the next pair without loading private conversations or attributing a different run's answer.
+    if (rootId && work.homeThreadId === rootId && report && work.handedBy && authors.get(report) === work.agentId) {
+      byReport.set(report, { id: work.handedBy.consultationId, agentId: work.handedBy.agentId });
+    }
+    if (id && reached.has(id)) continue;
     const c = id ? list.find((x) => x.id === id) : undefined;
     const quoted = [...relays.values()].some((x) => x.message.id === report);
     if (c && report && relayed.has(report) && !quoted && far(home, report)) standIns.set(report, c);
@@ -841,5 +851,5 @@ export function placeConsults(
     else landed.add(id);
   }
   for (const id of landed) elsewhere.add(id);
-  return { works, elsewhere, folds, relayed, standIns };
+  return { works, elsewhere, folds, relayed, standIns, byReport };
 }

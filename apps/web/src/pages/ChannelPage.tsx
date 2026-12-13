@@ -4305,7 +4305,12 @@ const Timeline = memo(function Timeline({
           lastOfRun={Boolean(m.agentRunId && lastByRun.get(m.agentRunId) === item.key)}
           dmPersonId={dmPersonId}
           seen={m.id === seenId}
-          helping={m.agentRunId && !isMediaAfterReply(m.meta) ? consultGroups.helping.get(m.agentRunId) : undefined}
+          helping={
+            !isMediaAfterReply(m.meta)
+              ? (consultGroups.byReport.get(m.id) ??
+                (m.agentRunId ? consultGroups.helping.get(m.agentRunId) : undefined))
+              : undefined
+          }
           run={run}
           answer={answers.has(m.id)}
         />
@@ -5179,7 +5184,7 @@ export const TimelineMessage = memo(function TimelineMessage({
   /** My latest message, which they read: their face in that slot. */
   seen?: boolean;
   /** Posted by a run answering another agent's question from here: "ajudando o Theo · Ver conversa". */
-  helping?: RunConsultation;
+  helping?: Pick<RunConsultation, "id" | "agentId">;
   /** Shown where the person can't act on it (a question opened in the panel): no feedback, reactions or menu. */
   readOnly?: boolean;
   /** Its place in its author's run (`runPosition`): on my own rows, which bubble corners square off. */

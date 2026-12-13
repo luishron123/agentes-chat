@@ -12,7 +12,7 @@ afterEach(() => t.close());
 
 type Opened = {
   consultation: { id: string; kind: string; consultedRunId: string | null; status: string; waiting: string | null };
-  messages: { body: string; channelId: string }[];
+  messages: { id: string; body: string; channelId: string }[];
 };
 
 test("an opened question: its part of the agents' DM, to whoever reads the conversation that asked", async () => {
@@ -248,8 +248,21 @@ test("a two-level DM hand-off opens from its home thread only, even with a guess
     expect(opened.status).toBe(200);
     const data = (await opened.json()) as Opened;
     expect(data.consultation.id).toBe(team.second);
-    expect(data.messages.map((m) => m.body)).toContain("A sala comporta seis pessoas.");
+    expect(data.messages.map((m) => m.body)).toEqual([
+      "Confira a capacidade da sala.",
+      "A sala comporta seis pessoas.",
+    ]);
+    expect(data.messages.every((m) => m.channelId !== dm)).toBe(true);
     expect((await member(inbox + talk)).status).toBe(403);
     expect((await owner(`${prefix}/channels/${channelId}${talk}`)).status).toBe(404);
   }
+  // The original the reader's copy points to may fall outside this window. A different post
+  // with the same words does not replace it or grant access to the missing message.
+  await t.db
+    .update(schema.messages)
+    .set({ meta: { handedReport: { fromMessageId: crypto.randomUUID() } } })
+    .where(eq(schema.messages.id, team.delivery));
+  const again = (await (await owner(`${inbox}/consultations/${team.second}`)).json()) as Opened;
+  expect(again.messages.filter((m) => m.body === "A sala comporta seis pessoas.")).toHaveLength(2);
+  expect(again.messages.some((m) => m.id === team.delivery)).toBe(true);
 });

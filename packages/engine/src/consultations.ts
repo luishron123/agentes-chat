@@ -2758,7 +2758,17 @@ async function exchangeMessages(
         .orderBy(desc(messages.createdAt), desc(messages.id))
         .limit(CONVERSATION_LIMIT - 1)
     : [];
-  const list = [...questions, ...said].sort(
+  // A handed report has a copy for the reader (`endWork`). When this exchange may show both,
+  // keep the original in the agents' DM. Don't look up messages outside this authorized window:
+  // the reader may have only the copy. Equal words from two real posts still count twice.
+  const originals = new Map(said.map((m) => [m.id, m] as const));
+  const replies = said.filter((m) => {
+    const from = (m.meta.handedReport as { fromMessageId?: unknown } | undefined)?.fromMessageId;
+    if (m.channelId !== channelId || !m.agentRunId || typeof from !== "string") return true;
+    const original = originals.get(from);
+    return !original || original.channelId === channelId || original.agentRunId !== m.agentRunId;
+  });
+  const list = [...questions, ...replies].sort(
     (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1),
   );
   return { list, hidden };

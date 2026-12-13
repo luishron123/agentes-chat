@@ -5056,6 +5056,21 @@ html:not([data-pointer]) .settings__link:focus-visible {
 .cflow__title:has(> .ac-captop) > :first-child {
   translate: none;
 }
+/* Leave the whole width of a narrow dialog for an account address or a long connection name. */
+@media (max-width: 360px) {
+  .cflow__title {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+  .cflow__title > :first-child {
+    translate: none;
+  }
+  .cflow__title > :last-child {
+    max-width: 100%;
+    font-size: 16px;
+  }
+}
 .cflow__steps {
   display: flex;
   gap: 6px;

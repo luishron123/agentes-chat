@@ -269,6 +269,7 @@ async function reading(page, touch, name) {
     offsets.every((x) => Math.abs(x) <= 3),
     "History moved the row by more than 3px",
   );
+  if (name === "chromeOffsets") await returnToDraft(page, list);
 }
 async function folded(page) {
   await page.goto(chat(ids.inbox[10].channelId));
@@ -352,6 +353,84 @@ async function compare(page) {
   report("requestDraft", true);
 }
 
+// Slow remote work: look away from a deep history with a draft, then come back without touching the scrollbar.
+async function returnToDraft(page, list) {
+  const input = page.locator(".ac-composer textarea").first();
+  const draft = "Anotações antes de alternar";
+  await input.fill(draft);
+  await page.waitForTimeout(320);
+  const anchor = await list.evaluate((el) => {
+    const top = el.getBoundingClientRect().top;
+    const row = [...el.querySelectorAll(".ac-msg[data-message-id]")].find(
+      (m) => m.getBoundingClientRect().bottom > top + 25,
+    );
+    return { id: row?.dataset.messageId, offset: row?.getBoundingClientRect().top - top };
+  });
+  assert.ok(anchor.id);
+  await page.locator(row(ids.inbox[1].agentId)).evaluate((entry) => entry.click());
+  await page.locator(message(ids.inbox[1].messageId)).waitFor();
+  assert.notEqual(await input.inputValue(), draft, "A draft followed the user into the wrong chat");
+  await page.waitForTimeout(350);
+  await page.keyboard.press("Alt+Shift+j");
+  const same = page.locator(message(anchor.id)).first();
+  await same.waitFor({ state: "attached" });
+  await page.waitForTimeout(650);
+  assert.equal(await input.inputValue(), draft);
+  const dy = await same.evaluate(
+    (el) => el.getBoundingClientRect().top - el.closest(".channel__messages").getBoundingClientRect().top,
+  );
+  report("resumeDraft", { offset: Math.round((dy - anchor.offset) * 10) / 10, draft: true });
+  assert.ok(Math.abs(dy - anchor.offset) <= 3, "The shortcut restored a different reading point");
+}
+
+// Play two actual MP4s, including one with its index at the end. We never submit the result.
+async function compareClips(page) {
+  await page.goto(chat(ids.inbox[11].channelId));
+  const article = page.locator(message(ids.lateClip));
+  await article.waitFor();
+  await article.scrollIntoViewIfNeeded();
+  await article.hover();
+  await article
+    .getByRole("button", { name: /Mais ações.*outro/ })
+    .first()
+    .click({ force: true });
+  await page.getByRole("menuitem", { name: "Comparar arquivos" }).click();
+  const modal = page.getByRole("dialog", { name: "Comparar entregas" });
+  await modal
+    .getByRole("button", { name: /edicao-11\.mp4.*v1/ })
+    .first()
+    .click();
+  const play = modal.getByRole("button", { name: "Tocar", exact: true });
+  await play.click();
+  await page.waitForFunction(() => {
+    const vs = [...document.querySelectorAll(".compare-screen video")];
+    return vs.length === 2 && vs.every((v) => !v.paused && v.currentTime > 0.4);
+  });
+  await page.waitForTimeout(300);
+  await modal.getByRole("button", { name: "Pausar", exact: true }).click();
+  const state = await modal
+    .locator(".compare-screen video")
+    .evaluateAll((vs) => vs.map((v) => ({ ms: Math.round(v.currentTime * 1000), muted: v.muted, stopped: v.paused })));
+  report("clipPlayback", state);
+  assert.equal(state.length, 2);
+  assert.equal(state.filter((v) => !v.muted).length, 1);
+  assert.ok(state.every((v) => v.stopped));
+  assert.ok(Math.abs(state[0].ms - state[1].ms) < 250);
+  await shot(page, "videos");
+  await modal.getByRole("button", { name: "Alinhar início", exact: true }).click();
+  await modal.getByRole("button", { name: "Marcar início", exact: true }).click();
+  // A real keyboard seek on the shared timeline changes both clips and no unrelated video.
+  await modal.locator('input[type="range"]').press("End");
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".compare-screen video")].every((v) => v.currentTime > 11),
+  );
+  await modal.getByRole("button", { name: "Manter B", exact: true }).click();
+  await modal.getByRole("button", { name: "Montar pedido", exact: true }).click();
+  const draft = await modal.getByRole("textbox", { name: "Rascunho do pedido" }).inputValue();
+  assert.match(draft, /Manter B · 00:00 – 00:12/);
+  report("clipDraft", true);
+}
+
 const desktop = await tab(chromium);
 try {
   await check(desktop.page, "speed", () => speed(desktop.page));
@@ -359,6 +438,7 @@ try {
   if (!old) {
     await check(desktop.page, "menu", () => menu(desktop.page));
     await check(desktop.page, "compare", () => compare(desktop.page));
+    await check(desktop.page, "clips", () => compareClips(desktop.page));
     await check(desktop.page, "chrome", () => reading(desktop.page, false, "chromeOffsets"));
   }
 } finally {

@@ -5046,15 +5046,15 @@ export function useRemoveCredentialCopies(orgId: string) {
   });
 }
 
-export const useAgentDetail = (orgId: string, agentId: string, enabled = true) => {
-  const api = useApi();
-  return useQuery({
+export const agentDetailQuery = (api: ApiClient, orgId: string, agentId: string) =>
+  queryOptions({
     queryKey: keys.agentDetail(orgId, agentId),
     queryFn: () => api.agents.detail(orgId, agentId),
     staleTime: 15_000,
-    enabled,
   });
-};
+
+export const useAgentDetail = (orgId: string, agentId: string, enabled = true) =>
+  useQuery({ ...agentDetailQuery(useApi(), orgId, agentId), enabled });
 
 /** An agent's runs this month (newest first). */
 export const useRuns = (orgId: string, agentId: string, enabled = true) => {
@@ -7195,15 +7195,15 @@ export function useFeedbackOffer(
 
 /** The agent's tool tree. `retry: false`: a 404 means the backend doesn't have it yet. */
 /** `others`: someone else's personal connection the agent holds comes too, with no scopes (it can only go off). */
-export const useAgentAccess = (orgId: string, agentId: string, enabled = true, { others = false } = {}) => {
-  const api = useApi();
-  return useQuery({
+export const agentAccessQuery = (api: ApiClient, orgId: string, agentId: string, others = false) =>
+  queryOptions({
     queryKey: others ? [...keys.agentAccess(orgId, agentId), "others"] : keys.agentAccess(orgId, agentId),
     queryFn: () => api.access.get(orgId, agentId, { others }),
-    enabled,
     retry: false,
   });
-};
+
+export const useAgentAccess = (orgId: string, agentId: string, enabled = true, { others = false } = {}) =>
+  useQuery({ ...agentAccessQuery(useApi(), orgId, agentId, others), enabled });
 
 // ── Skills ───────────────────────────────────────────────────────────────────
 

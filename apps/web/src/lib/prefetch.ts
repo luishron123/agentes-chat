@@ -1,7 +1,11 @@
 import {
+  type Agent,
   type ApiClient,
+  agentAccessQuery,
+  agentDetailQuery,
   agentGroupsQuery,
   agentsQuery,
+  aiStatusQuery,
   type Channel,
   channelMembersQuery,
   channelsQuery,
@@ -10,12 +14,15 @@ import {
   dmsQuery,
   formerAgentsQuery,
   keys,
+  type Me,
   membersQuery,
   messagesQuery,
   rolesQuery,
   sidebarItemsQuery,
   type ThreadInfo,
 } from "@agenteschat/client";
+import { editsAgent, managesAgent } from "@agenteschat/client/lib/audience";
+import { setupSteps } from "@agenteschat/client/lib/setup-checklist";
 import { opensInConversation } from "@agenteschat/client/lib/threads";
 import type { QueryClient } from "@tanstack/react-query";
 import { startPicture } from "./picture-preview";
@@ -114,6 +121,18 @@ export function prefetchDm(
   const key = dmKey(orgId, kind, id);
   if (qc.getQueryData(key) === undefined) qc.setQueryData(key, { channelId: known.channelId });
   prefetchConversation(qc, api, orgId, known.channelId, opening);
+  // An unused agent's DM waits for its setup checklist before showing the messages. Ask only
+  // what useSetupSettled would need, before optional panes compete for the same connections.
+  if (!opening || opening.aborted || kind !== "agent") return;
+  const agent = qc.getQueryData<Agent[]>(keys.agents(orgId))?.find((a) => a.id === id);
+  const meId = qc.getQueryData<Me | null>(keys.me)?.user.id;
+  if (!agent || !meId) return;
+  const admin = managesAgent(agent);
+  const steps = setupSteps(agent, { meId, admin, edits: editsAgent(agent) });
+  if (!steps.length) return;
+  void qc.prefetchQuery(aiStatusQuery(api, orgId));
+  void qc.prefetchQuery(agentDetailQuery(api, orgId, id));
+  if (admin && steps.includes("apps")) void qc.prefetchQuery(agentAccessQuery(api, orgId, id));
 }
 
 /** A thread's header and state (`useThreadInfo`), read on the link's hover. */

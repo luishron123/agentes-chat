@@ -5,7 +5,7 @@ setupDom();
 
 import { keys } from "@agenteschat/client";
 import { QueryClient } from "@tanstack/react-query";
-import { prefetchConversation } from "@/lib/prefetch";
+import { prefetchConversation, prefetchDm } from "@/lib/prefetch";
 import { Route } from "@/routes/org.$orgId";
 import { createFakeApi, ORG_ID, seedState } from "./fake-api";
 
@@ -84,5 +84,29 @@ test("a click can start one thumbnail during layout, never a hover, a cancelled 
   } finally {
     if (previous) Object.defineProperty(globalThis, "Image", previous);
     else Reflect.deleteProperty(globalThis, "Image");
+  }
+});
+
+test("only a real open of an unused agent asks for setup, and only a manager needs its app access", () => {
+  const state = seedState();
+  const api = createFakeApi(state);
+  const agent = state.agents[0];
+  if (!agent) throw Error("missing agent");
+  for (const [opening, used, manager, owner] of [
+    [false, false, true, true],
+    [true, true, true, true],
+    [true, false, false, false],
+    [true, false, false, true],
+    [true, false, true, true],
+  ] as const) {
+    const qc = new QueryClient();
+    qc.setQueryData(keys.me, { user: { id: owner ? agent.ownerUserId : "another-user" } });
+    qc.setQueryData(keys.dms(ORG_ID), [{ channelId: "a-dm", with: { type: "agent", id: agent.id } }]);
+    qc.setQueryData(keys.agents(ORG_ID), [{ ...agent, canManage: manager, setup: { used, role: null, done: [] } }]);
+    prefetchDm(qc, api, ORG_ID, "agent", agent.id, opening ? new AbortController().signal : undefined);
+    const needed = opening && !used && (manager || owner);
+    expect(!!qc.getQueryState(keys.agentDetail(ORG_ID, agent.id))).toBe(needed);
+    expect(!!qc.getQueryState(keys.agentAccess(ORG_ID, agent.id))).toBe(needed && manager);
+    qc.clear();
   }
 });

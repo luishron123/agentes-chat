@@ -36,20 +36,62 @@ export function lazyDialog<T extends ComponentType<any>>(load: () => Promise<T>)
   return Dialog;
 }
 
-/** How long after the workspace's first page the dialogs' code starts coming, when the browser has no idle signal. */
 const PRELOAD_DELAY_MS = 2_500;
 
 /**
- * Fetches every `lazyDialog` known so far while the browser is idle, a few seconds after the first page, all at once
- * (they're independent files); a failure is left for the dialog's own open.
+ * An idle main thread does not mean an idle connection. A burst of all the optional chunks can
+ * queue a chat's first video behind dozens of responses on a high-latency connection. Leave a
+ * quiet interval after each interaction and allow one background import at a time. A real open
+ * still calls get() immediately, even if its entry hasn't reached the front of this queue.
  */
+export function preloadWhenQuiet(win: Window, imports: Iterable<() => Promise<unknown>>) {
+  const connection = (win.navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } })
+    .connection;
+  if (connection?.saveData || connection?.effectiveType?.endsWith("2g")) return;
+  const events = ["click", "keydown", "pointerdown", "wheel", "popstate", "visibilitychange"];
+  let after = win.performance.now() + PRELOAD_DELAY_MS;
+  let timer = 0;
+  let idle: number | undefined;
+  let closed = false;
+  let queue: (() => Promise<unknown>)[] | undefined;
+  const activity = () => {
+    after = win.performance.now() + PRELOAD_DELAY_MS;
+  };
+  const close = () => {
+    closed = true;
+    win.clearTimeout(timer);
+    if (idle !== undefined) win.cancelIdleCallback?.(idle);
+    for (const type of events) win.removeEventListener(type, activity, true);
+  };
+  function schedule(delay: number) {
+    if (closed) return;
+    timer = win.setTimeout(() => {
+      if (typeof win.requestIdleCallback === "function") idle = win.requestIdleCallback(next);
+      else next();
+    }, delay);
+  }
+  function next() {
+    idle = undefined;
+    if (closed) return;
+    const wait = after - win.performance.now();
+    if (wait > 0) return schedule(wait);
+    if (
+      win.document.hidden ||
+      Array.from(win.document.querySelectorAll<HTMLMediaElement>("video, audio")).some((m) => !m.paused && !m.ended)
+    )
+      return schedule(PRELOAD_DELAY_MS);
+    queue ??= Array.from(imports);
+    const load = queue.shift();
+    if (!load) return close();
+    const proceed = () => (queue?.length ? schedule(200) : close());
+    void load().then(proceed, proceed);
+  }
+  for (const type of events) win.addEventListener(type, activity, { capture: true, passive: true });
+  schedule(PRELOAD_DELAY_MS);
+  return close;
+}
+
 export function preloadDialogs() {
   if (import.meta.env?.MODE === "test") return;
-  const run = () => {
-    for (const load of loaders) void load().catch(() => undefined);
-  };
-  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number })
-    .requestIdleCallback;
-  const timer = window.setTimeout(() => (idle ? idle(run, { timeout: PRELOAD_DELAY_MS }) : run()), PRELOAD_DELAY_MS);
-  return () => window.clearTimeout(timer);
+  return preloadWhenQuiet(window, loaders);
 }

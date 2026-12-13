@@ -763,11 +763,10 @@ export function codexCandidates(
   const dirs = [...pathList.split(delimiter), ...usualDirs()].filter(
     (d) => isAbsolute(d) && d !== sharedBin && !(ownHome && d.startsWith(`${ownHome}/`)),
   );
-  // The runner's own copy (`setCliPick`) too: it is there because the person's is older, so the newest wins it.
-  const copy = cliPicks.get("codex");
-  return [...new Set([...dirs.map((d) => join(d, "codex")), ...(copy ? [copy] : [])])].filter(
-    (f) => isFile(f) && isExecutable(f),
-  );
+  // Probe the same copy a turn will start. An exact pin can deliberately select an older release.
+  const copy = pickedCli("codex");
+  if (copy && isFile(copy)) return [copy];
+  return [...new Set(dirs.map((d) => join(d, "codex")))].filter((f) => isFile(f) && isExecutable(f));
 }
 
 /**
@@ -1068,20 +1067,37 @@ export function cachedExecutors(
   let wait = EXECUTORS_TTL_MS;
   let retry = 0;
   let running: Promise<Executors> | null = null;
-  const strikes: Partial<Record<string, number>> = {};
-  const look = (): Promise<Executors> =>
-    (running ??= Promise.resolve()
-      .then(() => opts.before?.())
-      .catch(() => undefined)
-      .then(() =>
-        detectExecutors(opts.run, value, strikes, opts.gitMissing, undefined, opts.homeOnly, opts.codexSignIn),
-      )
-      .then(async (look) => (opts.reach ? { ...look, found: await opts.reach(look.found) } : look))
-      .then(({ found, unsure }) => {
+  let strikes: Partial<Record<string, number>> = {};
+  let refresh = false;
+  // The first probe can start on PATH before CliCopies selects the verified binaries. A refresh during
+  // that probe must supersede its result (including strikes), not share its old list for the entire TTL.
+  // Coalesce all changes during one pass into a single new pass, never two simultaneous CLI probes.
+  const scan = async (): Promise<Executors> => {
+    try {
+      do {
+        await Promise.resolve()
+          .then(() => opts.before?.())
+          .catch(() => undefined);
+        if (refresh && claudeListed) claudeListed.at = 0;
+        refresh = false;
+        const nextStrikes = { ...strikes };
+        const probe = await detectExecutors(
+          opts.run,
+          value,
+          nextStrikes,
+          opts.gitMissing,
+          undefined,
+          opts.homeOnly,
+          opts.codexSignIn,
+        );
+        if (refresh) continue;
+        const found = opts.reach ? await opts.reach(probe.found) : probe.found;
+        if (refresh) continue;
+        strikes = nextStrikes;
         at = now();
-        retry = unsure ? Math.min(retry ? retry * 2 : EXECUTORS_RETRY_MS, EXECUTORS_TTL_MS) : 0;
+        retry = probe.unsure ? Math.min(retry ? retry * 2 : EXECUTORS_RETRY_MS, EXECUTORS_TTL_MS) : 0;
         wait = retry || EXECUTORS_TTL_MS;
-        if (unsure) setTimeout(() => void look(), wait).unref?.();
+        if (probe.unsure) setTimeout(() => void look(), wait).unref?.();
         const changed = !known || JSON.stringify(found) !== JSON.stringify(value);
         value = found;
         known = true;
@@ -1095,18 +1111,20 @@ export function cachedExecutors(
             opts.onChange?.(found);
           } catch {}
         }
-        return value;
-      })
-      .finally(() => {
-        running = null;
-      }));
+      } while (refresh);
+      return value;
+    } finally {
+      running = null;
+    }
+  };
+  const look = () => (running ??= scan());
   const get = (() => {
     if (now() - at >= wait) void look();
     return value;
   }) as ExecutorsCache;
   get.ready = () => (known ? Promise.resolve(get()) : look());
   get.fresh = () => {
-    if (claudeListed) claudeListed.at = 0;
+    refresh = true;
     return look();
   };
   Object.defineProperty(get, "known", { get: () => known });
@@ -1122,12 +1140,13 @@ export function cachedCodexVersion(
   now: () => number = Date.now,
   codexBins: () => string[] = run === defaultRun ? codexCandidates : () => [],
 ) {
-  let kept: { version?: string; at: number } | undefined;
+  let kept: { version?: string; at: number; copy: string | undefined } | undefined;
   return async (): Promise<string | undefined | null> => {
-    if (kept && now() - kept.at < EXECUTORS_TTL_MS) return kept.version;
+    const copy = pickedCli("codex");
+    if (kept && kept.copy === copy && now() - kept.at < EXECUTORS_TTL_MS) return kept.version;
     const p = await detectCodex(run, codexBins()).catch((): Probe => ({ unsure: true }));
     if (p.unsure) return null;
-    kept = { ...(p.entry ? { version: p.entry.version } : {}), at: now() };
+    kept = { ...(p.entry ? { version: p.entry.version } : {}), at: now(), copy };
     return kept.version;
   };
 }

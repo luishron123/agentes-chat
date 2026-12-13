@@ -90,7 +90,7 @@ const FILLER = [
 ];
 
 /** Signs the person up and fills the workspace. What `shifts.ts` navigates to. */
-export async function seed(t: TestServer, origin: string) {
+export async function seed(t: TestServer, origin: string, clips?: { fast: Uint8Array; tail: Uint8Array }) {
   const b = browser(t, origin);
   await signUp(b, PERSON.email);
   const json = async <T>(res: Response | Promise<Response>) => {
@@ -317,10 +317,10 @@ export async function seed(t: TestServer, origin: string) {
     file("palco.png", 800, 800),
   ]);
   const resume = clock;
-  clock = Date.now() - 12 * 86_400_000;
+  clock = Date.now() - (clips ? 50 : 12) * 86_400_000;
   // A short line of its latest page, which the check opens the channel at (`?m=`).
   let longFocusId = "";
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < (clips ? 1150 : 260); i++) {
     const inLong = { channelId: long.id, minutes: i % 25 === 24 ? 900 : 11 };
     const text = `${FILLER[i % FILLER.length] as string} (${i})`;
     let message: { id: string };
@@ -358,6 +358,85 @@ export async function seed(t: TestServer, origin: string) {
   );
   await agentSays(nina, "Me diz por onde começo.", { channelId: dm.channelId, meta: { artifacts: [ref(dmCard)] } });
 
+  // Optional end-to-end measurements. All identities, images, clips and text are generated fixtures.
+  const inbox: { agentId: string; channelId: string; messageId: string }[] = [];
+  let folded = "",
+    gallery = "",
+    lateClip = "",
+    many = "";
+  if (clips) {
+    await json(api("/me/chat", { method: "PUT", json: { channelStyle: "bubbles", dmStyle: "bubbles" } }));
+    for (let i = 0; i < 13; i++) {
+      const agentId = await agent(`Editor ${i + 1}`, `editor-${i + 1}`);
+      const { channelId: target } = await json<{ channelId: string }>(api("/dms", { json: { agentId } }));
+      const make = (name: string, bytes: Uint8Array, contentType: string) =>
+        createFileArtifact(t.engine.artifacts, { type: "person", userId }, orgId, {
+          title: name,
+          name,
+          bytes,
+          contentType,
+          channelId: target,
+        });
+      const [one, clip] = await Promise.all([
+        make(`capa-${i}.png`, png(960, 540 + i), "image/png"),
+        make(`edicao-${i}.mp4`, clips.fast, "video/mp4"),
+      ]);
+      const attach = (f: typeof one) => ({
+        ...ref(f),
+        ...(f.content.kind === "file"
+          ? {
+              name: f.content.name,
+              size: f.content.size,
+              contentType: f.content.contentType,
+            }
+          : {}),
+      });
+      const message = await agentSays(agentId, `Material para revisão ${i + 1}`, {
+        channelId: target,
+        meta: { artifacts: [attach(one), attach(clip)] },
+      });
+      inbox.push({ agentId, channelId: target, messageId: message.id });
+      if (i === 10) {
+        const other = await make("revisao.png", png(560, 760), "image/png");
+        gallery = (
+          await agentSays(agentId, "Alternativas para a capa", {
+            channelId: target,
+            meta: { artifacts: [attach(one), attach(other)] },
+          })
+        ).id;
+        const chart = JSON.stringify({
+          type: "bar",
+          title: "Inscrições",
+          labels: ["Seg", "Ter", "Qua"],
+          series: [{ name: "Total", values: [6, 3, 9] }],
+        });
+        folded = (
+          await agentSays(
+            agentId,
+            `Resultado parcial da feira\n\n\`\`\`chart\n${chart}\n\`\`\`\n\n${REPORT(1)}\n\n${LONG.repeat(6)} Fim da revisão.`,
+            { channelId: target },
+          )
+        ).id;
+        // Put the files in view when opening the conversation, even with a folded answer.
+        const last = await agentSays(agentId, "Arquivos para conferir", {
+          channelId: target,
+          meta: { artifacts: [attach(one), attach(clip)] },
+        });
+        inbox[i] = { agentId, channelId: target, messageId: last.id };
+      }
+      if (i === 11) {
+        const tail = await make("outro.mp4", clips.tail, "video/mp4");
+        lateClip = (
+          await agentSays(agentId, "Índice no fim", { channelId: target, meta: { artifacts: [attach(tail)] } })
+        ).id;
+      }
+      if (i === 12) {
+        const batch = [];
+        for (let n = 0; n < 10; n++) batch.push(attach(await make(`parte-${n}.mp4`, clips.fast, "video/mp4")));
+        many = (await agentSays(agentId, "Todas as gravações", { channelId: target, meta: { artifacts: batch } })).id;
+      }
+    }
+  }
   // Everything read, and the workspace past its onboarding and first visit (which open the right hand's DM first).
   await json(api("/onboarding", { method: "PATCH", json: { finished: true } }));
   const { dms } = await json<{ dms: { channelId: string }[] }>(api("/dms"));
@@ -372,6 +451,11 @@ export async function seed(t: TestServer, origin: string) {
     ninaId: nina,
     dmChannelId: dm.channelId,
     pictureId: tall.id,
+    inbox,
+    folded,
+    gallery,
+    lateClip,
+    many,
     cookie: b.cookie(),
   };
 }

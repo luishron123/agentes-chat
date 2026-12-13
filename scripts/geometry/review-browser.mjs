@@ -1,0 +1,343 @@
+/** Runs on the manual CI runner. Never takes a production URL or a login from the environment. */
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+
+const [dir, build] = process.argv.slice(2);
+const { chromium, webkit } = createRequire(join(dir, "package.json"))("playwright");
+const { origin, ids } = JSON.parse(readFileSync(0, "utf8"));
+assert.equal(origin, "http://127.0.0.1:3998");
+const here = `${origin}/org/${ids.orgId}`;
+const dest = join("review-checks", build);
+mkdirSync(dest, { recursive: true });
+const old = build === "base";
+const findings = {};
+const failures = [];
+function report(name, value) {
+  findings[name] = value;
+  console.log(name, JSON.stringify(value));
+  writeFileSync(join(dest, "measurements.json"), JSON.stringify(findings, null, 2));
+}
+const shot = (page, name) => page.screenshot({ path: join(dest, `${name}.png`), timeout: 6000 });
+async function check(page, name, fn) {
+  try {
+    await fn();
+  } catch (error) {
+    console.error(name, String(error).slice(0, 900));
+    if (!old) failures.push(name);
+    await shot(page, `${name}-failure`).catch(() => {});
+  }
+}
+async function tab(engine, touch = false) {
+  const browser = await engine.launch(engine === chromium ? { channel: "chrome" } : {});
+  const context = await browser.newContext({
+    locale: "pt-BR",
+    viewport: touch ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    hasTouch: touch,
+    isMobile: touch,
+    colorScheme: "light",
+    reducedMotion: "no-preference",
+  });
+  await context.addInitScript(() => localStorage.setItem("agentes.locale", "pt-BR"));
+  await context.addCookies(
+    ids.cookie
+      .split("; ")
+      .filter(Boolean)
+      .map((pair) => {
+        const i = pair.indexOf("=");
+        return { name: pair.slice(0, i), value: pair.slice(i + 1), url: origin };
+      }),
+  );
+  const page = await context.newPage();
+  page.setDefaultTimeout(9000);
+  page.on("pageerror", (e) => console.log("in page", e.name, e.message.slice(0, 150)));
+  return { page, browser };
+}
+const chat = (id) => `${here}/c/${id}`;
+const message = (id) => `.ac-msg[data-message-id="${id}"]`;
+const row = (id) => `[data-agent-row="${id}"] a`;
+const _frame = (page) =>
+  page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(0)))));
+async function visit(page, item) {
+  // The stopwatch starts on the click. No hover, keyboard focus or prefetch before it.
+  return page.evaluate(
+    ({ who, what, media }) =>
+      new Promise((resolve, reject) => {
+        const start = performance.now();
+        const entry = document.querySelector(who);
+        if (!entry) {
+          reject(Error("Agent not in the sidebar"));
+          return;
+        }
+        entry.click();
+        const times = {};
+        function paint() {
+          const now = Math.round(performance.now() - start);
+          const article = document.querySelector(what);
+          if (article && article.getBoundingClientRect().height > 0 && getComputedStyle(article).opacity !== "0") {
+            times.text ??= now;
+            const image = article.querySelector(".artifact-tile__picture img");
+            const video = article.querySelector("video");
+            if (image?.complete && image.naturalWidth > 0) times.image ??= now;
+            if (video?.readyState >= 2 && video.videoWidth > 0) times.frame ??= now;
+          }
+          if (now > 8000 || (times.text && (!media || (times.frame && times.image)))) resolve(times);
+          else requestAnimationFrame(paint);
+        }
+        requestAnimationFrame(paint);
+      }),
+    item,
+  );
+}
+async function speed(page) {
+  const dev = await page.context().newCDPSession(page);
+  await dev.send("Network.enable");
+  // Throttle only the running app, after its install and login.
+  await page.goto(chat(ids.channelId));
+  await page.locator(row(ids.inbox[0].agentId)).waitFor();
+  await page.waitForTimeout(1300);
+  const rate = 20_000_000 / 8;
+  await dev.send("Network.emulateNetworkConditions", {
+    offline: false,
+    latency: 200,
+    downloadThroughput: rate,
+    uploadThroughput: rate,
+  });
+  const mediaBytes = new Map();
+  const bodies = new Map();
+  const partial = [];
+  dev.on("Network.responseReceived", (ev) => {
+    if (ev.response.url.includes("/artifacts/") && ev.response.mimeType.startsWith("video/")) {
+      bodies.set(ev.requestId, ev.response.url.split("/file?")[0]);
+      partial.push(ev.response.status);
+    }
+  });
+  dev.on("Network.dataReceived", (ev) => {
+    const id = bodies.get(ev.requestId);
+    if (id) mediaBytes.set(id, (mediaBytes.get(id) ?? 0) + ev.dataLength);
+  });
+  const read = (target, media = false) =>
+    visit(page, { who: row(target.agentId), what: message(target.messageId), media });
+  const cold = [];
+  for (const item of ids.inbox.slice(0, 10)) {
+    cold.push(await read(item, true));
+    await page.waitForTimeout(200);
+  }
+  report("first", cold);
+  const warm = [];
+  for (let n = 0; n < 20; n++) {
+    warm.push((await read(ids.inbox[7 + (n % 3)])).text);
+    await page.waitForTimeout(120);
+  }
+  report("return", warm);
+  await page.waitForTimeout(500);
+  const quick = (xs, limit) => ({
+    within: xs.filter((x) => x <= limit).length,
+    of: xs.length,
+    worstMs: xs.every(Number.isFinite) ? Math.max(...xs) : null,
+  });
+  report("targets", {
+    text: quick(
+      cold.map((x) => x.text),
+      1200,
+    ),
+    return: quick(warm, 300),
+    preview: quick(
+      cold.map((x) => x.image),
+      1000,
+    ),
+    frame: quick(
+      cold.map((x) => x.frame),
+      2000,
+    ),
+  });
+  assert.ok(
+    cold.every((x) => x.text && x.image && x.frame) && warm.every(Number.isFinite),
+    "A message or preview never arrived",
+  );
+  assert.ok(partial.includes(206), "Expected a partial video response");
+  report("ranges", {
+    partial: partial.filter((s) => s === 206).length,
+    full: partial.filter((s) => s === 200).length,
+    bytes: [...mediaBytes.values()],
+  });
+  const startedAt = Date.now();
+  const tail = await read({ ...ids.inbox[11], messageId: ids.lateClip });
+  await page.locator(`${message(ids.lateClip)} video`).evaluate(
+    (v) =>
+      new Promise((resolve, reject) => {
+        if (v.readyState >= 2) return resolve(true);
+        v.addEventListener("loadeddata", () => resolve(true), { once: true });
+        setTimeout(() => reject(Error("Tail index video did not load")), 8000);
+      }),
+  );
+  report("tailIndex", { ...tail, frame: Date.now() - startedAt });
+  mediaBytes.clear();
+  await read({ ...ids.inbox[12], messageId: ids.many });
+  await page.waitForTimeout(1800);
+  const probes = await page.locator(`${message(ids.many)} video`).count();
+  report("tenVideos", { probes, requests: mediaBytes.size, bytes: [...mediaBytes.values()] });
+  assert.ok(probes > 0 && probes < 10 && mediaBytes.size < 10);
+  await shot(page, "ten-videos");
+}
+
+async function reading(page, touch, name) {
+  await page.route(/\/messages\?.*before=/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 320));
+    await route.continue().catch(() => {});
+  });
+  await page.goto(chat(ids.longChannelId));
+  const list = page.locator(".channel__messages").first();
+  await list.locator(".ac-msg").first().waitFor({ state: "attached" });
+  await page.waitForTimeout(1300);
+  const offsets = [];
+  for (let i = 0; i < 10; i++) {
+    const before = await list.evaluate((el, touchMode) => {
+      // Jump close to the next page boundary and then continue scrolling while the response is on its way.
+      if (touchMode) el.dispatchEvent(new Event("touchmove", { bubbles: true }));
+      else el.dispatchEvent(new WheelEvent("wheel", { deltaY: -230, bubbles: true }));
+      el.scrollTop = 145;
+      el.dispatchEvent(new Event("scroll"));
+      return el.querySelectorAll(".ac-msg").length;
+    }, touch);
+    await page.waitForTimeout(80);
+    const anchor = await list.evaluate((el, i) => {
+      const delta = i % 2 ? 48 : 145;
+      el.dispatchEvent(new WheelEvent("wheel", { deltaY: -delta, bubbles: true }));
+      el.scrollTop -= delta;
+      const top = el.getBoundingClientRect().top;
+      const row = [...el.querySelectorAll(".ac-msg[data-message-id]")].find(
+        (a) => a.getBoundingClientRect().bottom > top + 95,
+      );
+      return {
+        id: row?.dataset.messageId,
+        y: row?.getBoundingClientRect().top,
+        n: el.querySelectorAll(".ac-msg").length,
+      };
+    }, i);
+    assert.ok(anchor?.id, "Expected a row at eye level");
+    await page.waitForFunction(
+      (n) => document.querySelectorAll(".channel__messages .ac-msg").length > n,
+      Math.max(anchor.n, before),
+      { timeout: 3500 },
+    );
+    await page.waitForTimeout(340);
+    const pos = await page
+      .locator(message(anchor.id))
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().top);
+    offsets.push(Math.round((pos - anchor.y) * 10) / 10);
+    report(name, offsets);
+  }
+  assert.ok(
+    offsets.every((x) => Math.abs(x) <= 3),
+    "History moved the row by more than 3px",
+  );
+}
+async function folded(page) {
+  await page.goto(chat(ids.inbox[10].channelId));
+  const article = page.locator(message(ids.folded));
+  const more = article.locator(".msg-clip__more");
+  await more.waitFor();
+  await more.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  const gap = await more.evaluate((el) => {
+    const bottom = el.getBoundingClientRect().bottom;
+    const row = el.closest(".ac-msg");
+    return {
+      look: row.dataset.look,
+      gap: Math.round(el.closest(".ac-msg__text").getBoundingClientRect().bottom - bottom),
+      row: Math.round(row.getBoundingClientRect().bottom - bottom),
+    };
+  });
+  report("fold", gap);
+  await shot(page, "folded");
+  assert.equal(gap.look, "bubbles");
+  assert.ok(gap.gap < 45 && gap.row < 60);
+  await more.click();
+  await more.waitFor({ state: "detached" });
+  assert.ok((await article.textContent()).includes("Fim da revisão."));
+}
+async function menu(page) {
+  await page.goto(chat(ids.inbox[0].channelId));
+  const article = page.locator(message(ids.inbox[0].messageId));
+  const words = article.locator(".ac-msg__text p").first();
+  await words.waitFor();
+  await words.hover();
+  await shot(page, "toolbar");
+  const thread = page.getByRole("menuitem", { name: "Responder em thread", exact: true });
+  await words.click({ button: "right" });
+  await thread.waitFor();
+  await page.getByRole("menuitem", { name: "Responder", exact: true }).waitFor();
+  await shot(page, "menu");
+  await page.keyboard.press("Escape");
+  await thread.waitFor({ state: "hidden" });
+  await words.dispatchEvent("contextmenu", { button: 0, ctrlKey: true, clientX: 440, clientY: 380 });
+  await thread.waitFor();
+  await page.getByRole("menuitem", { name: "Marcar para revisar" }).click();
+  await page.goto(`${here}/reviews`);
+  await page.getByRole("radio", { name: /Pronto para revisar/ }).click();
+  await page.locator(".reviews__row").first().waitFor();
+  await shot(page, "queue");
+  await page.locator(".reviews__row").first().getByRole("button", { name: "Abrir", exact: true }).click();
+  await article.waitFor();
+  report("menuAndReview", true);
+}
+async function compare(page) {
+  await page.goto(chat(ids.inbox[10].channelId));
+  const gallery = page.locator(message(ids.gallery));
+  const actions = gallery.getByRole("button", { name: /Mais ações.*revisao/ });
+  await gallery.waitFor();
+  await gallery.scrollIntoViewIfNeeded();
+  await gallery.hover();
+  await actions.click({ force: true });
+  await page.getByRole("menuitem", { name: "Comparar com…" }).click();
+  const modal = page.getByRole("dialog", { name: "Comparar entregas" });
+  await modal
+    .getByRole("button", { name: /capa-10\.png.*v1/ })
+    .first()
+    .click();
+  await modal.locator(".compare-picture img").first().waitFor();
+  await page.waitForTimeout(250);
+  await shot(page, "compare");
+  await modal
+    .locator(".compare-picture")
+    .first()
+    .click({ position: { x: 45, y: 35 } });
+  await modal.getByRole("button", { name: "Manter A", exact: true }).click();
+  await modal.getByRole("button", { name: "Montar pedido" }).click();
+  const note = modal.getByRole("textbox", { name: "Rascunho do pedido" });
+  await note.waitFor();
+  assert.match(await note.inputValue(), /Manter A · x/);
+  await shot(page, "draft");
+  await modal.getByRole("button", { name: "Levar ao chat" }).click();
+  await modal.waitFor({ state: "hidden" });
+  assert.match(await page.locator(".ac-composer textarea").first().inputValue(), /Use B como base/);
+  report("requestDraft", true);
+}
+
+const desktop = await tab(chromium);
+try {
+  await check(desktop.page, "speed", () => speed(desktop.page));
+  await check(desktop.page, "folded", () => folded(desktop.page));
+  if (!old) {
+    await check(desktop.page, "menu", () => menu(desktop.page));
+    await check(desktop.page, "compare", () => compare(desktop.page));
+    await check(desktop.page, "chrome", () => reading(desktop.page, false, "chromeOffsets"));
+  }
+} finally {
+  await desktop.browser.close();
+}
+if (!old) {
+  for (const touch of [false, true]) {
+    const { page, browser } = await tab(webkit, touch);
+    const key = touch ? "touch" : "webkit";
+    try {
+      await check(page, key, () => reading(page, touch, `${key}Offsets`));
+    } finally {
+      await browser.close();
+    }
+  }
+}
+if (failures.length) throw Error(`Browser scenarios failed: ${failures.join(", ")}`);

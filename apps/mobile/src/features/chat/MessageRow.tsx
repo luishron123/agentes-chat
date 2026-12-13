@@ -427,11 +427,10 @@ function RowBody({
   const steps = ownWork ? workStepsOf(meta) : null;
   // Posted by a run answering another agent's question from here (its approval, question, secret): whom it helps. Only
   // that question: the row draws again when it changes, not on every reload of the conversation's questions.
-  const helpingRun = isAgent && m.agentRunId && !readOnly && !mediaAfter ? m.agentRunId : null;
-  const direct = useRowConsultsPart(m.channelId, (list) =>
-    helpingRun ? list.byConsultedRun.get(helpingRun) : undefined,
-  );
-  const helping = isAgent && !readOnly && !mediaAfter ? (reportSource ?? direct) : undefined;
+  const helping = useRowConsultsPart(m.channelId, (list) => {
+    if (!isAgent || readOnly || mediaAfter) return undefined;
+    return reportSource ?? (m.agentRunId ? list.byConsultedRun.get(m.agentRunId) : undefined);
+  });
   // No `onLongPress` where the system's menu takes the hold (iOS): the row adds nothing of its own to it.
   const press =
     readOnly || !onLongPress

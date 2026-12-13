@@ -396,10 +396,9 @@ export function CompareDialog({ target, close }: { target: Comparison; close: ()
         </div>
       </DialogBody>
       {pair && (
-        <DialogFooter>
+        <DialogFooter note={discard ? <span role="status">{t("common.discardChanges")}</span> : undefined}>
           {discard ? (
             <>
-              <span role="status">{t("common.discardChanges")}</span>
               <Button onClick={() => setDiscard(null)}>{t("common.keepEditing")}</Button>
               <Button
                 variant="danger"

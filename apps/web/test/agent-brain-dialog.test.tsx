@@ -775,3 +775,96 @@ describe("Quem pensa: the account on the computer and the effort (ADR 0041)", ()
     expect(brainCalls(state)).toEqual([{ brain: "claude_code", account: "acct_full" }]);
   });
 });
+
+test("the dialog's account shortcut confirms a lost API model, and rejects the whole change on a conflict", async () => {
+  const state = seedState();
+  state.credentials.push({
+    id: "cred-b",
+    provider: "openai",
+    label: "API alternativa",
+    keyHint: "abcd",
+    createdAt: new Date().toISOString(),
+    revokedAt: null,
+  });
+  const api = createFakeApi(state);
+  const revision = "a".repeat(64);
+  api.agents.brain = async (_org, id) =>
+    fakeAgentBrain(id, {
+      brain: "model",
+      keyId: "cred-1",
+      apiModel: "claude-sonnet-5-5",
+      model: null,
+      effort: "high",
+      choiceRevision: revision,
+      canEdit: true,
+    });
+  const writes: unknown[] = [];
+  api.agents.setBrain = async (_org, _id, input) => {
+    writes.push(input);
+    throw new ApiError(409, "conflict", "Another tab saved a newer choice");
+  };
+  await open(state, api);
+  const d = await brainDialog();
+  await pickAccount(d, "API alternativa");
+  await settle(5);
+  expect(writes).toHaveLength(0);
+  expect(state.calls.filter((c) => c.method === "agents.update")).toHaveLength(0);
+  const apply = within(d).getByRole("button", { name: "Usar essa opção" });
+  await click(apply);
+  await settle(6);
+  expect(writes).toEqual([
+    { brain: "model", effort: "auto", apiChoice: { revision, credentialId: "cred-b", model: "auto" } },
+  ]);
+  expect(state.calls.filter((c) => c.method === "agents.update")).toHaveLength(0);
+  expect(within(d).getByRole("combobox", { name: "Modelo" }).textContent).toContain("Sonnet 5.5");
+  expect(within(d).getByRole("combobox", { name: "Esforço" }).textContent).toContain("Alto");
+});
+
+test("compatible keys keep a pinned model, Undo restores the default key using the committed revision", async () => {
+  const state = seedState();
+  state.credentials.push({
+    id: "cred-c",
+    provider: "anthropic",
+    label: "Segunda API",
+    keyHint: "ab12",
+    createdAt: new Date().toISOString(),
+    revokedAt: null,
+  });
+  const api = createFakeApi(state);
+  const first = "a".repeat(64),
+    after = "b".repeat(64);
+  let current = fakeAgentBrain(ADA_ID, {
+    brain: "model",
+    keyId: "cred-1",
+    apiModel: "claude-sonnet-5-5",
+    model: null,
+    effort: "high",
+    choiceRevision: first,
+    canEdit: true,
+  });
+  const writes: unknown[] = [];
+  api.agents.brain = async () => current;
+  api.agents.setBrain = async (_org, _id, input) => {
+    writes.push(input);
+    current = { ...current, choiceRevision: after, keyId: input.apiChoice?.credentialId ?? "cred-1" };
+    return current;
+  };
+  await open(state, api);
+  const d = await brainDialog();
+  await pickAccount(d, "Segunda API");
+  await settle(6);
+  expect(writes).toEqual([
+    {
+      brain: "model",
+      effort: "high",
+      apiChoice: { revision: first, credentialId: "cred-c", model: "claude-sonnet-5-5" },
+    },
+  ]);
+  await click(within(d).getByRole("button", { name: "Desfazer" }));
+  expect(writes[1]).toEqual({
+    brain: "model",
+    effort: "high",
+    apiChoice: { revision: after, credentialId: null, model: "claude-sonnet-5-5" },
+  });
+  expect(state.calls.filter((c) => c.method === "agents.update")).toHaveLength(0);
+});

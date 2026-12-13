@@ -502,7 +502,7 @@ describe("the agent's AI", () => {
     ]);
     // One row per account (the one choice), its login for this agent picked when it has one of its own.
     expect(screen).toContain("const login = logins.find((a) => a.usedByIds?.includes(agentId)) ?? logins[0];");
-    expect(screen).toContain("if (login) void choose(login);");
+    expect(screen).toContain("if (login) void choose(login, false, reset);");
     // That account's email goes along as Claude's hint, on Claude's page only, whatever the agent's own login is.
     expect(screen).toContain("...(also && a?.email ? { email: a.email } : {}),");
     expect(sheet).toContain("{...(ask.email ? { email: ask.email } : {})}");
@@ -1013,10 +1013,16 @@ describe("the agent's AI", () => {
     const accountAt = screen.indexOf('<GroupedHeader>{t("agentPage.work.brain.account")}</GroupedHeader>');
     expect(accountAt).toBeGreaterThan(0);
     expect(screen.indexOf('target={{ kind: "agent", agentId }}')).toBeGreaterThan(accountAt);
-    expect(screen).toContain("const input = accountInput(view, a);");
+    expect(screen).toContain(
+      'const input = { ...accountInput(view, a), ...(reset ? { model: "auto", effort: "auto" as const } : {}) };',
+    );
+    expect(screen).toContain("choose(asking, true, resetOnAccept)");
+    expect(screen).toContain("model: before.model, effort: before.effort");
     // Another agent's login, someone else's plan or one at its limit asks first in a line under the list; its button
     // takes it at once, said under the account with Undo, never in an alert.
-    expect(screen).toContain("if (a && !asked && (others.length > 0 || lentTo(a) || full(a))) return setAsking(a);");
+    expect(screen).toMatch(
+      /if \(a && !asked && \(others\.length > 0 \|\| lentTo\(a\) \|\| full\(a\)\)\) \{\s*setResetOnAccept\(reset\);\s*return setAsking\(a\);/,
+    );
     expect(screen).toContain("save(others.length > 0 ? { ...input, moveAccount: true } : input, null)");
     expect(screen).not.toContain("Alert.alert");
     expect(screen).toMatch(/model\?\.needs \? t\(`brain\.modelHow\.\$\{model\.needs\}`\)/);

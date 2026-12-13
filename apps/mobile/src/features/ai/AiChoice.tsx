@@ -3,8 +3,8 @@ import {
   type AiChoice,
   type AiChoiceRow,
   type AiChoiceTarget,
+  accountChange,
   aiChoiceAsks,
-  aiChoiceOf,
   aiChoiceRows,
   giveBackLogin,
   loginHolders,
@@ -59,7 +59,7 @@ export function AiChoiceFields({
   onChange?: (choice: AiChoice) => void;
   extras?: readonly ChoiceExtra[];
   /** Saves a picked account itself (an agent's: a login lent to one agent asks first). */
-  onAccount?: (row: AiChoiceRow) => void;
+  onAccount?: (row: AiChoiceRow, reset: boolean) => void;
   /** A line under the list (an `onAccount` caller's own "asks first"). */
   ask?: ReactNode;
   disabled?: boolean;
@@ -87,7 +87,18 @@ export function AiChoiceFields({
   /** `giveBack`: a login taken from other agents, which Desfazer gives back to them once this one lets go of it. */
   const apply = (choice: AiChoice, giveBack?: () => Promise<void>) => {
     if (controlled) return onChange(choice);
-    const before = state.current;
+    // Only a key switch needs to restore the key. Null selects the workspace default.
+    const previous = state.current;
+    const before =
+      previous?.brain === "model" && choice.key !== undefined
+        ? {
+            ...previous,
+            key:
+              previous.usesKey && !hub?.keys.find((k) => k.id === previous.usesKey)?.isDefault
+                ? previous.usesKey
+                : null,
+          }
+        : previous;
     setAsking(null);
     state.save(choice).then(() => {
       if (!before) return;
@@ -149,10 +160,24 @@ export function AiChoiceFields({
     if (extra) return extra.onPick();
     const row = rows.find((r) => r.key === picked);
     if (!row || row.key === selected?.key) return setAsking(null);
-    if (onAccount && row.type === "plan" && !controlled) return onAccount(row);
+    const change = accountChange(row, current, state.models(row, t));
+    if (change.confirm) {
+      const accepted = await pickOne({
+        title: isAuto(change.confirm)
+          ? t("reviewTools.changeAccount", { account: choiceText(t, row, i18n.language).label })
+          : t("reviewTools.changeEffort", { model: change.confirm, effort: t("agentPage.work.brain.efforts.none") }),
+        options: [
+          { key: "apply", label: t("reviewTools.useChoice") },
+          { key: "cancel", label: t("common.cancel") },
+        ],
+        value: null,
+      });
+      if (accepted !== "apply") return;
+    }
+    if (onAccount && row.type === "plan" && !controlled) return onAccount(row, !!change.confirm);
     if (!controlled && aiChoiceAsks(row, agentId)) return setAsking(row);
     // A choice the caller keeps carries its own model and effort over, not the target's saved one.
-    apply(controlled ? aiChoiceOf(row, current) : state.choose(row));
+    apply(change.choice);
   };
 
   // The computer's own sign-in has its CLI's models too.

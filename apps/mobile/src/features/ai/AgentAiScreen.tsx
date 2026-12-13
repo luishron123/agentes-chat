@@ -112,6 +112,7 @@ interface Had {
   brain: AgentBrain["brain"];
   account: string | null;
   model: string | null;
+  effort: AgentBrain["effort"];
 }
 
 /**
@@ -239,23 +240,28 @@ export function AgentAiScreen({
           return other && other.ownerUserId === agent?.ownerUserId ? [{ id: other.id, name: other.name }] : [];
         })
       : [];
-  const hadNow = (): Had | null => (view ? { brain: view.brain, account: view.account, model: view.model } : null);
+  const hadNow = (): Had | null =>
+    view ? { brain: view.brain, account: view.account, model: view.model, effort: view.effort } : null;
   // Someone else's plan, a login another agent thinks with or one at its limit: it asks first, in a line under the
   // list (as the web's Quem pensa).
   const [asking, setAsking] = useState<MachineAccount | null>(null);
+  const [resetOnAccept, setResetOnAccept] = useState(false);
   const lentTo = (a: MachineAccount) => !a.mine && a.ownerId !== agent?.ownerUserId;
   // At its limit: the agent would wait there until the plan renews (the web's Quem pensa asks it too).
   const full = (a: MachineAccount) => a.usage != null && planState(a.usage, Date.now(), !lentTo(a)).state === "limited";
   // Another account picked (or taken from the ask line): switched at once and said under it with "Undo", no toast.
   // A login made for one agent thinks for one: picking another agent's takes it from that one, and "Undo" gives it
   // back to them.
-  const choose = async (a: MachineAccount | null, asked = false) => {
+  const choose = async (a: MachineAccount | null, asked = false, reset = false) => {
     const before = hadNow();
     if (!view || !before || (a?.id ?? null) === account) return setAsking(null);
     const others = a ? takenFrom(a, name) : [];
-    if (a && !asked && (others.length > 0 || lentTo(a) || full(a))) return setAsking(a);
+    if (a && !asked && (others.length > 0 || lentTo(a) || full(a))) {
+      setResetOnAccept(reset);
+      return setAsking(a);
+    }
     setAsking(null);
-    const input = accountInput(view, a);
+    const input = { ...accountInput(view, a), ...(reset ? { model: "auto", effort: "auto" as const } : {}) };
     const left = current;
     const giveBack =
       a && others.length > 0 ? await giveBackLogin(api.agents, orgId, loginHolders(a, agentId)) : undefined;
@@ -343,7 +349,15 @@ export function AgentAiScreen({
           () => true,
           () => false,
         ));
-      if (ok && was) others.push({ id: a.id, name: a.name, brain: was.brain, account: was.account, model: was.model });
+      if (ok && was)
+        others.push({
+          id: a.id,
+          name: a.name,
+          brain: was.brain,
+          account: was.account,
+          model: was.model,
+          effort: was.effort,
+        });
       else missed.push(a.name);
     }
     refreshAgents();
@@ -365,8 +379,8 @@ export function AgentAiScreen({
     setSwitched(null);
     await save(
       before.brain === "model"
-        ? { brain: "model" }
-        : { brain: before.brain, account: before.account, model: before.model },
+        ? { brain: "model", effort: before.effort }
+        : { brain: before.brain, account: before.account, model: before.model, effort: before.effort },
       t("agentPage.work.brain.v2.undone"),
       undefined,
       undefined,
@@ -374,7 +388,7 @@ export function AgentAiScreen({
     );
     for (const o of others)
       await api.agents
-        .setBrain(orgId, o.id, { brain: o.brain, account: o.account, model: o.model })
+        .setBrain(orgId, o.id, { brain: o.brain, account: o.account, model: o.model, effort: o.effort })
         .catch(() => undefined);
     if (others.length > 0) refreshAgents();
   };
@@ -394,7 +408,7 @@ export function AgentAiScreen({
         : {})}
       action={t("agentPage.work.brain.v2.switchTo", { label: accountInLine(t, asking) })}
       disabled={pending.account !== undefined}
-      onPress={() => void choose(asking, true)}
+      onPress={() => void choose(asking, true, resetOnAccept)}
     />
   ) : null;
 
@@ -469,11 +483,11 @@ export function AgentAiScreen({
               target={{ kind: "agent", agentId }}
               disabled={pending.account !== undefined}
               ask={askLine}
-              onAccount={(r) => {
+              onAccount={(r, reset) => {
                 const id = r.account?.sameAs ?? r.account?.id;
                 const logins = view.accounts.filter((a) => (a.sameAs ?? a.id) === id);
                 const login = logins.find((a) => a.usedByIds?.includes(agentId)) ?? logins[0];
-                if (login) void choose(login);
+                if (login) void choose(login, false, reset);
               }}
               extras={[
                 ...(ownRow && kind

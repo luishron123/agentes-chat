@@ -5,6 +5,7 @@ import type { AccountAudience, AiHub, AiHubAccount, AiHubKey, BrainOption, Model
 import { accountChain } from "../src/lib/ai-accounts";
 import {
   type AiChoiceContext,
+  accountChange,
   aiChoiceBrainInput,
   aiChoiceEfforts,
   aiChoiceModels,
@@ -232,6 +233,7 @@ describe("what a row chooses and saves", () => {
     expect(choices(b)).toEqual(["auto", "grok-4.7"]);
     expect(aiChoiceOf(a, current)).toMatchObject({ model: current.model, effort: "high" });
     expect(aiChoiceOf(b, current)).toMatchObject({ model: "auto", effort: "auto" });
+    expect(accountChange(b, current, []).confirm).toBe("auto");
     expect(aiChoiceOf(b, { ...current, model: "grok-4.7" })).toMatchObject({ model: "grok-4.7", effort: "high" });
   });
 
@@ -298,4 +300,18 @@ test("each API key keeps the explicit model and effort separate from the plan de
     expect(currentOf({ kind: "agent", agentId: "a" }, { brain })).toMatchObject({ model: apiModel, effort: "high" });
     expect(currentOf({ kind: "agent", agentId: "a" }, { brain: { ...brain, brain: "codex" } })?.model).toBeNull();
   }
+});
+
+test("two API keys keep a compatible model and effort, an unlisted model needs a decision", () => {
+  const current = { brain: "model" as const, usesKey: "a", model: "claude-sonnet-5-5", effort: "high" as const };
+  const b = aiChoiceRows(hub([], [key("a"), key("b")]), ctx({ current })).find((r) => r.apiKey?.id === "b");
+  if (!b) throw Error("missing key");
+  const row = { value: current.model, label: "Sonnet", checked: true };
+  expect(accountChange(b, current, [row])).toEqual({
+    choice: { brain: "model", key: "b", model: current.model, effort: "high" },
+  });
+  expect(accountChange(b, current, [{ ...row, unlisted: true }])).toEqual({
+    choice: { brain: "model", key: "b", model: "auto", effort: "auto" },
+    confirm: "auto",
+  });
 });

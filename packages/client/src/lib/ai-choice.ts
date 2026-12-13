@@ -20,7 +20,7 @@ import { type EffortLevel, effortLevelsFor } from "./brain-advanced";
 import { type ModelRow, modelRows } from "./brain-picker";
 import { firstName } from "./format";
 import { isPlanId, planOf } from "./plans";
-import { AUTO, isAuto } from "./providers";
+import { AUTO, isAuto, modelOnKey } from "./providers";
 
 /*
  * The one "account + model + effort" choice (web and phone): which AI a target thinks with, built from "Contas de IA"
@@ -303,6 +303,29 @@ export function aiChoiceOf(row: AiChoiceRow, current: AiChoice | null): AiChoice
       ...(switchedKey && current?.brain === "model" ? { model: AUTO, effort: AUTO } : {}),
     };
   return { brain: row.brain, ...rest };
+}
+
+/** Picking a different key does not mean abandoning a model. Check its own list, never
+ * the previous key's retained (unlisted) row. Both pickers ask before changing a fixed choice. */
+export function accountChange(
+  row: AiChoiceRow,
+  current: AiChoice | null,
+  available: readonly ModelRow[],
+): { choice: AiChoice; confirm?: string } {
+  const choice = aiChoiceOf(row, current);
+  if (!current?.model || isAuto(current.model) || current.brain !== row.brain) return { choice };
+  if (row.type === "plan" && choice.model === AUTO) return { choice, confirm: AUTO };
+  if (row.type !== "key" || !row.apiKey) return { choice };
+  const canKeep = available.some((m) => m.value === current.model && !m.unlisted);
+  if (canKeep) return { choice: { ...choice, model: current.model, effort: current.effort } };
+  if (row.apiKey.endpoint) {
+    const qualified = modelOnKey(row.apiKey, current.model, []).model;
+    const model =
+      available.find((m) => !m.unlisted && m.value === qualified) ??
+      available.find((m) => !m.unlisted && !isAuto(m.value));
+    if (model) return { choice: { ...choice, model: model.value, effort: null }, confirm: model.label };
+  }
+  return { choice: { ...choice, model: AUTO, effort: AUTO }, confirm: AUTO };
 }
 
 /** What an agent's or Lodi's "Quem pensa" saves for a choice (`PUT …/agents/{id}/brain`). */

@@ -6,8 +6,8 @@ import {
   type AiChoiceGroup,
   type AiChoiceRow,
   type AiChoiceTarget,
+  accountChange,
   accountShortName,
-  aiChoiceOf,
   keyChosen,
   reasonText,
 } from "@agenteschat/client/lib/ai-choice";
@@ -255,7 +255,7 @@ export function AiChoiceFields({
   parts?: readonly AiChoicePart[];
   value?: AiChoice | null;
   onChange?: (choice: AiChoice, row: AiChoiceRow) => void;
-  onAccount?: (row: AiChoiceRow) => void;
+  onAccount?: (row: AiChoiceRow, choice: AiChoice) => void;
   /** A change saved (not with `onChange`). */
   onSaved?: (choice: AiChoice) => void;
   /** What the Modelo field's ⓘ says (a mission's: when it can change). */
@@ -291,6 +291,8 @@ export function AiChoiceFields({
 
   const commit = (next: AiChoice, at: AiChoiceRow) => {
     setProposal(null);
+    // The agent dialog owns sign-in and undo, but it still needs the same compatibility checks.
+    if (onAccount && at.key !== row?.key) return onAccount(at, next);
     if (onChange) return onChange(next, at);
     setPending(next);
     state.save(next).then(
@@ -333,29 +335,15 @@ export function AiChoiceFields({
     const next = state.rows.find((r) => r.key === key);
     if (next && onAgain && again(next)) return onAgain(next);
     if (!next || next.key === row?.key) return;
-    if (onAccount) return onAccount(next);
-    const choice = aiChoiceOf(next, shown ?? null);
-    if (
-      next.type === "plan" &&
-      shown?.brain === next.brain &&
-      shown.model &&
-      !isAuto(shown.model) &&
-      choice.model === AUTO
-    )
+    const { choice, confirm } = accountChange(next, shown ?? null, state.models(next, t));
+    if (confirm)
       return setProposal({
         choice,
         row: next,
-        text: t("reviewTools.changeAccount", { account: rowName(t, next) }),
+        text: isAuto(confirm)
+          ? t("reviewTools.changeAccount", { account: rowName(t, next) })
+          : t("reviewTools.changeEffort", { model: confirm, effort: effortName("") }),
       });
-    if (next.type === "key" && shown?.brain === "model" && shown.model && !isAuto(shown.model)) {
-      if (state.models(next, t).some((m) => m.value === shown.model && !m.unlisted))
-        return commit({ ...choice, model: shown.model, effort: shown.effort }, next);
-      return setProposal({
-        choice,
-        row: next,
-        text: t("reviewTools.changeAccount", { account: rowName(t, next) }),
-      });
-    }
     commit(choice, next);
   };
 

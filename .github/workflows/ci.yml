@@ -37,6 +37,8 @@ permissions:
   contents: read
 
 env:
+  # The previous app for the full interactive and additive-migration compatibility checks.
+  COMPAT_REVISION: 2436fbe55d073f7dc3b1bda632e49c239cdce772
   APP_IMAGE: ghcr.io/agentes-chat/agentes
   BACKUP_IMAGE: ghcr.io/agentes-chat/backup
   SPEECH_IMAGE: ghcr.io/agentes-chat/speech
@@ -287,7 +289,7 @@ jobs:
           ffmpeg -loglevel error -f lavfi -i 'testsrc2=size=960x540:rate=24' -t 12 -pix_fmt yuv420p -c:v libx264 -preset ultrafast "$check_dir/tail.mp4"
           ffmpeg -loglevel error -i "$check_dir/tail.mp4" -c copy -movflags +faststart "$check_dir/fast.mp4"
           # When this base is available, measure both UIs against identical server fixtures on the same runner.
-          previous=2436fbe55d073f7dc3b1bda632e49c239cdce772
+          previous="$COMPAT_REVISION"
           if git fetch --no-tags --depth=1 origin "$previous"; then
             mkdir -p "$check_dir/previous"
             git archive "$previous" | tar -x -C "$check_dir/previous"
@@ -763,6 +765,57 @@ jobs:
           docker compose exec -T postgres createdb -U agentes restored
           docker compose exec -T postgres pg_restore -U agentes -d restored --exit-on-error < ci.dump
           docker compose exec -T postgres psql -U agentes -d restored -tAc 'select email from users' | grep -x owner@ci.invalid
+      # Only use the read-only image's public assets. Cookies, the fixture DB and configuration stay on this runner.
+      - name: Collect the exact web app and runner that passed the boot test
+        if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
+        run: |
+          set -euo pipefail
+          dist="$(mktemp -d)"
+          docker cp "$(docker compose ps -q agentes):/app/apps/web/dist/." "$dist/"
+          cmp runner.mjs "$dist/runner/agentes-runner.mjs"
+          tar -C "$dist" -cf web-runner.tar .
+          sha256sum web-runner.tar
+      - name: Start the previous backend on the upgraded database with the same migration journal
+        if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
+        run: |
+          set -euo pipefail
+          if ! git fetch --no-tags --depth=1 origin "$COMPAT_REVISION"; then
+            echo "Previous revision is absent in this repository."
+            exit 0
+          fi
+          previous="$RUNNER_TEMP/previous-code"
+          mkdir -p "$previous"
+          git archive "$COMPAT_REVISION" apps/server/src apps/server/runner packages | tar -x -C "$previous"
+          mounts=()
+          for sub in apps/server/src apps/server/runner packages/*/src; do
+            if [ -d "$previous/$sub" ]; then mounts+=(-v "$previous/$sub:/app/$sub:ro"); fi
+          done
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select is_nullable from information_schema.columns where table_name='usage_records' and column_name='cost_estimated'" | grep -x NO
+          docker compose stop agentes
+          docker compose run --no-deps -d --name previous --service-ports "${mounts[@]}" agentes
+          wait_for_app() {
+            for _ in $(seq 60); do
+              if curl -fs --max-time 5 "$URL/api/health" -o health.json && jq -e '.database == "ok" and .status == "ok"' health.json; then
+                return 0
+              fi
+              sleep 2
+            done
+            return 1
+          }
+          wait_for_app
+          curl -fs -b cookies.txt "$URL/api/app/me" | jq -e '.organizations | length == 1'
+          docker stop previous
+          docker compose start agentes
+          wait_for_app
+          curl -fs -b cookies.txt "$URL/api/app/me" | jq -e '.organizations | length == 1'
+      - name: Keep tested static files for two days
+        if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-web-runner
+          path: web-runner.tar
+          if-no-files-found: error
+          retention-days: 2
       - name: Logs
         if: failure()
         run: docker compose logs --no-color

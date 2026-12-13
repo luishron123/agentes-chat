@@ -87,50 +87,55 @@ describe("uploaded files in the Drive", () => {
   });
 
   test("in a chat card: an image shows its thumbnail (opens the viewer); other files show name, size and Baixar", async () => {
-    const state = seedState();
-    const api = createFakeApi(state);
-    const image = await api.artifacts.upload(ORG_ID, png("contato.jpg"));
-    const zip = await api.artifacts.upload(
-      ORG_ID,
-      new File([new Uint8Array([80, 75, 3, 4])], "carrossel.zip", { type: "application/zip" }),
-    );
-    const base = state.messages[0] as (typeof state.messages)[number];
-    state.messages.push({
-      ...base,
-      id: "m-files",
-      threadId: null,
-      body: "Aqui estão os arquivos.",
-      mentionedAgentIds: [],
-      meta: {
-        artifacts: [
-          { id: image.id, version: 1 },
-          { id: zip.id, version: 1 },
-        ],
-      },
-      createdAt: new Date().toISOString(),
-    });
-    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
-    await settle(10);
-    // Both are tiles of one size side by side in the message: the picture as its cover, the zip its type.
-    const tiles = Array.from(document.querySelectorAll<HTMLElement>(".artifact-cards > .artifact-tile"));
-    expect(tiles).toHaveLength(2);
-    const [thumb, row] = tiles as [HTMLElement, HTMLElement];
-    expect(thumb.querySelector(".artifact-tile__picture img")?.getAttribute("src")).toEndWith(
-      `/artifacts/${image.id}/thumb?version=1&w=480`,
-    );
-    // A picture is only the picture (its name and size are in its tip and the viewer's header, below).
-    expect(thumb.querySelector(".artifact-tile__foot")).toBeNull();
-    expect(row.querySelector(".artifact-tile__title")?.textContent).toBe("carrossel.zip");
-    expect(row.querySelector(".artifact-tile__type")?.textContent).toBe("ZIP");
-    expect(row.querySelector(".artifact-tile__meta")?.textContent).toMatch(/^ZIP · /);
-    await click(within(row).getByRole("button", { name: "Baixar" }));
-    expect(saved.at(-1)).toEqual({
-      url: `/api/app/organizations/${ORG_ID}/artifacts/${zip.id}/file?version=1`,
-      name: "carrossel.zip",
-    });
-    await click(within(thumb).getByRole("button", { name: "Abrir contato.jpg" }));
-    await settle(4);
-    expect(screen().getByRole("dialog", { name: "contato.jpg" })).toBeTruthy();
+    const restoreVisibility = onScreen(".artifact-tile__picture,.artifact-tile");
+    try {
+      const state = seedState();
+      const api = createFakeApi(state);
+      const image = await api.artifacts.upload(ORG_ID, png("contato.jpg"));
+      const zip = await api.artifacts.upload(
+        ORG_ID,
+        new File([new Uint8Array([80, 75, 3, 4])], "carrossel.zip", { type: "application/zip" }),
+      );
+      const base = state.messages[0] as (typeof state.messages)[number];
+      state.messages.push({
+        ...base,
+        id: "m-files",
+        threadId: null,
+        body: "Aqui estão os arquivos.",
+        mentionedAgentIds: [],
+        meta: {
+          artifacts: [
+            { id: image.id, version: 1 },
+            { id: zip.id, version: 1 },
+          ],
+        },
+        createdAt: new Date().toISOString(),
+      });
+      await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+      await settle(10);
+      // Both are tiles of one size side by side in the message: the picture as its cover, the zip its type.
+      const tiles = Array.from(document.querySelectorAll<HTMLElement>(".artifact-cards > .artifact-tile"));
+      expect(tiles).toHaveLength(2);
+      const [thumb, row] = tiles as [HTMLElement, HTMLElement];
+      expect(thumb.querySelector(".artifact-tile__picture img")?.getAttribute("src")).toEndWith(
+        `/artifacts/${image.id}/thumb?version=1&w=480`,
+      );
+      // A picture is only the picture (its name and size are in its tip and the viewer's header, below).
+      expect(thumb.querySelector(".artifact-tile__foot")).toBeNull();
+      expect(row.querySelector(".artifact-tile__title")?.textContent).toBe("carrossel.zip");
+      expect(row.querySelector(".artifact-tile__type")?.textContent).toBe("ZIP");
+      expect(row.querySelector(".artifact-tile__meta")?.textContent).toMatch(/^ZIP · /);
+      await click(within(row).getByRole("button", { name: "Baixar" }));
+      expect(saved.at(-1)).toEqual({
+        url: `/api/app/organizations/${ORG_ID}/artifacts/${zip.id}/file?version=1`,
+        name: "carrossel.zip",
+      });
+      await click(within(thumb).getByRole("button", { name: "Abrir contato.jpg" }));
+      await settle(4);
+      expect(screen().getByRole("dialog", { name: "contato.jpg" })).toBeTruthy();
+    } finally {
+      restoreVisibility();
+    }
   });
 
   test("pictures side by side are only the pictures: each name and size in its tip and in the viewer (#51)", async () => {

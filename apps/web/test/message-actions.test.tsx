@@ -333,6 +333,7 @@ describe("message action bars", () => {
         "Corrigir resposta",
         "Copiar texto",
         "Copiar link da mensagem",
+        "Marcar para revisar",
         "Fixar mensagem",
         "Salvar na wiki",
       ]);

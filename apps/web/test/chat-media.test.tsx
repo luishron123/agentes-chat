@@ -278,48 +278,53 @@ describe("Responder on a media-only message that just arrived", () => {
   ] as const;
   for (const [what, meta, selector] of kinds) {
     test(`${what}: the thread panel shows it as the root`, async () => {
-      const state = seedState();
-      const api = createFakeApi(state);
-      const upload = async (name: string, type: string) =>
-        (await api.artifacts.upload(ORG_ID, new File([new Uint8Array([137, 80, 78, 71])], name, { type }))).id;
-      const realMeta =
-        meta === "image"
-          ? { artifacts: [{ id: await upload("tela.png", "image/png"), version: 1 }] }
-          : meta === "file"
-            ? { artifacts: [{ id: await upload("notas.pdf", "application/pdf"), version: 1 }] }
-            : meta;
-      const r = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
-      await settle(6);
-      const socket = r.sockets.last();
-      await act(async () => socket.open());
-      await settle(2);
-      const message = {
-        id: "m-live",
-        channelId: ENG_ID,
-        threadId: null,
-        author: { type: "person" as const, id: "u-joao" },
-        body: "",
-        mentionedAgentIds: [],
-        agentRunId: null,
-        meta: realMeta,
-        createdAt: new Date().toISOString(),
-      };
-      state.messages.push(message);
-      await act(async () =>
-        socket.push({
-          type: "event",
+      const restoreVisibility = onScreen(".artifact-tile__picture,.artifact-tile");
+      try {
+        const state = seedState();
+        const api = createFakeApi(state);
+        const upload = async (name: string, type: string) =>
+          (await api.artifacts.upload(ORG_ID, new File([new Uint8Array([137, 80, 78, 71])], name, { type }))).id;
+        const realMeta =
+          meta === "image"
+            ? { artifacts: [{ id: await upload("tela.png", "image/png"), version: 1 }] }
+            : meta === "file"
+              ? { artifacts: [{ id: await upload("notas.pdf", "application/pdf"), version: 1 }] }
+              : meta;
+        const r = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+        await settle(6);
+        const socket = r.sockets.last();
+        await act(async () => socket.open());
+        await settle(2);
+        const message = {
+          id: "m-live",
           channelId: ENG_ID,
-          event: { channelId: ENG_ID, type: "message.created", messageId: message.id, message },
-        }),
-      );
-      await settle(4);
-      await act(async () => fireEvent.mouseEnter(row("m-live")));
-      await click(within(within(row("m-live")).getByRole("toolbar")).getByRole("button", { name: "Responder" }));
-      await settle(8);
-      const panel = screen().getByRole("complementary", { name: "Thread" });
-      const root = panel.querySelector('article[data-message-id="m-live"]');
-      expect(root).toBeTruthy();
-      expect(root?.querySelector(selector)).toBeTruthy();
+          threadId: null,
+          author: { type: "person" as const, id: "u-joao" },
+          body: "",
+          mentionedAgentIds: [],
+          agentRunId: null,
+          meta: realMeta,
+          createdAt: new Date().toISOString(),
+        };
+        state.messages.push(message);
+        await act(async () =>
+          socket.push({
+            type: "event",
+            channelId: ENG_ID,
+            event: { channelId: ENG_ID, type: "message.created", messageId: message.id, message },
+          }),
+        );
+        await settle(4);
+        await act(async () => fireEvent.mouseEnter(row("m-live")));
+        await click(within(within(row("m-live")).getByRole("toolbar")).getByRole("button", { name: "Responder" }));
+        await settle(8);
+        const panel = screen().getByRole("complementary", { name: "Thread" });
+        const root = panel.querySelector('article[data-message-id="m-live"]');
+        expect(root).toBeTruthy();
+        expect(root?.querySelector(selector)).toBeTruthy();
+      } finally {
+        restoreVisibility();
+      }
     });
   }
 });
@@ -420,10 +425,13 @@ describe("a message with many files", () => {
       await withFiles(Array.from({ length: 97 }, (_, i) => [`clip-${i + 1}.mp4`, "video/mp4"]));
       const videos = [...row("m-files").querySelectorAll("video")];
       expect(videos).toHaveLength(5);
-      for (const v of videos) {
+      const started = () => videos.filter((v) => v.getAttribute("src"));
+      for (const [i, v] of videos.entries()) {
+        expect(started()).toHaveLength(Math.min(2 + i, videos.length));
         expect(v.getAttribute("src")).toEndWith("#t=0.001");
         expect(v.getAttribute("preload")).toBe("metadata");
         expect(v.autoplay).toBe(false);
+        await act(async () => fireEvent.loadedMetadata(v));
       }
     } finally {
       undo();

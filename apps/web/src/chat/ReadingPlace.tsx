@@ -1,3 +1,4 @@
+import { OPEN_LAYER } from "@agenteschat/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Component, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useOpenConversation } from "@/hooks/useOpenConversation";
@@ -27,7 +28,7 @@ export function visiblePoints(list: HTMLElement): ReadingPoint[] {
     const row = rows[index];
     if (!row?.dataset.messageId) continue;
     const box = row.getBoundingClientRect();
-    if (box.height > 0 && box.bottom > top && box.top < top + list.clientHeight)
+    if (box.height > 0 && box.bottom > top && (box.top <= top || box.top < top + list.clientHeight))
       result.push({ id: row.dataset.messageId, offset: box.top - top });
   }
   return result;
@@ -128,7 +129,7 @@ export function useReadingPlace(input: {
         e.isComposing
       )
         return;
-      if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+      if (document.querySelector(OPEN_LAYER)) return;
       const [active, other] = qc.getQueryData<string[]>(pair) ?? [];
       if (active !== channel || !other) return;
       e.preventDefault();

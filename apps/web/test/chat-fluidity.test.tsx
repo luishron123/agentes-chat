@@ -6,7 +6,7 @@ setupDom();
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { MessageBody } from "@/chat/MessageBody";
 import { ADA_ID, createFakeApi, ENG_ID, ORG_ID, seedState } from "./fake-api";
-import { renderApp, screen, settle } from "./render";
+import { onScreen, renderApp, screen, settle } from "./render";
 
 afterEach(() => cleanup());
 
@@ -409,22 +409,27 @@ describe("a message's attachments", () => {
   });
 
   test("and keeps that box once they do, and once the picture is in: no tile changes shape", async () => {
-    const before = (await withFiles(FILES, true)).map(shape);
-    cleanup();
-    const tiles = await withFiles(FILES);
-    expect(tiles.map(shape)).toEqual(before);
-    expect(document.querySelector(".artifact-tile--loading")).toBeNull();
-    const picture = tiles[1]?.querySelector(".artifact-tile__picture") as HTMLElement;
-    const img = picture.querySelector("img") as HTMLImageElement;
-    // The server's small copy, never the whole file.
-    expect(img.getAttribute("src")).toEndWith("/thumb?version=1&w=480");
-    // No attribute, class or size of its own marks the picture as loading or loaded: the tile's box is its box.
-    const marks = () => [picture.className, picture.getAttribute("style"), img.getAttribute("style"), img.className];
-    const loading = marks();
-    await act(async () => fireEvent.load(img));
-    expect(marks()).toEqual(loading);
-    expect(picture.dataset.loading).toBeUndefined();
-    expect(document.querySelector(".ac-video")?.hasAttribute("data-ready")).toBe(false);
+    const restoreVisibility = onScreen(".artifact-tile__picture,.artifact-tile");
+    try {
+      const before = (await withFiles(FILES, true)).map(shape);
+      cleanup();
+      const tiles = await withFiles(FILES);
+      expect(tiles.map(shape)).toEqual(before);
+      expect(document.querySelector(".artifact-tile--loading")).toBeNull();
+      const picture = tiles[1]?.querySelector(".artifact-tile__picture") as HTMLElement;
+      const img = picture.querySelector("img") as HTMLImageElement;
+      // The server's small copy, never the whole file.
+      expect(img.getAttribute("src")).toEndWith("/thumb?version=1&w=480");
+      // No attribute, class or size of its own marks the picture as loading or loaded: the tile's box is its box.
+      const marks = () => [picture.className, picture.getAttribute("style"), img.getAttribute("style"), img.className];
+      const loading = marks();
+      await act(async () => fireEvent.load(img));
+      expect(marks()).toEqual(loading);
+      expect(picture.dataset.loading).toBeUndefined();
+      expect(document.querySelector(".ac-video")?.hasAttribute("data-ready")).toBe(false);
+    } finally {
+      restoreVisibility();
+    }
   });
 
   test("a file whose name doesn't say what it is keeps a file's box, its name wrapping as it will", async () => {

@@ -150,7 +150,7 @@ export function ReviewsPage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    icon="close"
+                    icon="dash"
                     iconOnly
                     title={t("reviewTools.unmark")}
                     aria-label={t("reviewTools.unmark")}

@@ -5,7 +5,7 @@
   gap: var(--space-3);
 }
 .reviews__filters {
-  overflow-x: auto;
+  min-width: 0;
 }
 .reviews__list {
   margin: 0;

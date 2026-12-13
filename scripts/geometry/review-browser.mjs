@@ -62,7 +62,7 @@ const _frame = (page) =>
 async function visit(page, item) {
   // The stopwatch starts on the click. No hover, keyboard focus or prefetch before it.
   return page.evaluate(
-    ({ who, what, media }) =>
+    ({ who, what, media, name, trace }) =>
       new Promise((resolve, reject) => {
         const start = performance.now();
         const entry = document.querySelector(who);
@@ -70,10 +70,21 @@ async function visit(page, item) {
           reject(Error("Agent not in the sidebar"));
           return;
         }
+        if (trace) performance.clearResourceTimings();
         entry.click();
         const times = {};
         function paint() {
           const now = Math.round(performance.now() - start);
+          const title = document.querySelector(".channel__header .channel__name");
+          const input = document.querySelector(".ac-composer textarea");
+          if (title?.textContent === name && title.getBoundingClientRect().height > 0) times.header ??= now;
+          if (
+            input?.placeholder.endsWith(name) &&
+            !input.disabled &&
+            !input.readOnly &&
+            input.getBoundingClientRect().height > 0
+          )
+            times.composer ??= now;
           const article = document.querySelector(what);
           if (article && article.getBoundingClientRect().height > 0 && getComputedStyle(article).opacity !== "0") {
             times.text ??= now;
@@ -82,8 +93,21 @@ async function visit(page, item) {
             if (image?.complete && image.naturalWidth > 0) times.image ??= now;
             if (video?.readyState >= 2 && video.videoWidth > 0) times.frame ??= now;
           }
-          if (now > 8000 || (times.text && (!media || (times.frame && times.image)))) resolve(times);
-          else requestAnimationFrame(paint);
+          if (now > 8000 || (times.text && (!media || (times.frame && times.image)))) {
+            if (trace) {
+              times.trace = performance
+                .getEntriesByType("resource")
+                .filter((x) => x.startTime >= start && x.name.startsWith(`${location.origin}/`))
+                .map((x) => [
+                  new URL(x.name).pathname.replace(/[0-9a-f-]{32,}/gi, ":id"),
+                  Math.round(x.startTime - start),
+                  Math.round(x.responseStart - start),
+                  Math.round(x.responseEnd - start),
+                  x.transferSize,
+                ]);
+            }
+            resolve(times);
+          } else requestAnimationFrame(paint);
         }
         requestAnimationFrame(paint);
       }),
@@ -118,12 +142,23 @@ async function speed(page) {
     if (id) mediaBytes.set(id, (mediaBytes.get(id) ?? 0) + ev.dataLength);
   });
   const read = (target, media = false) =>
-    visit(page, { who: row(target.agentId), what: message(target.messageId), media });
+    visit(page, {
+      who: row(target.agentId),
+      what: message(target.messageId),
+      media,
+      name: `Editor ${1 + ids.inbox.findIndex((x) => x.agentId === target.agentId)}`,
+      trace: media && ids.inbox.indexOf(target) < 2,
+    });
   const cold = [];
   for (const item of ids.inbox.slice(0, 10)) {
     cold.push(await read(item, true));
     await page.waitForTimeout(200);
   }
+  report(
+    "resourceMs",
+    cold.slice(0, 2).map((x) => x.trace),
+  );
+  for (const x of cold) delete x.trace;
   report("first", cold);
   const warm = [];
   for (let n = 0; n < 20; n++) {

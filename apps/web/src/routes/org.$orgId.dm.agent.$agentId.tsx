@@ -16,8 +16,15 @@ export const Route = createFileRoute("/org/$orgId/dm/agent/$agentId")({
     ...(isPaidReturn(search) ? { paid: true as const } : {}),
   }),
   // A DM already in my list opens with its messages read on the link's hover, and no round trip to find it.
-  loader: ({ context: { queryClient, api }, params: { orgId, agentId } }) =>
-    prefetchDm(queryClient, api, orgId, "agent", agentId),
+  loader: ({ preload, location, abortController, context: { queryClient, api }, params: { orgId, agentId } }) =>
+    prefetchDm(
+      queryClient,
+      api,
+      orgId,
+      "agent",
+      agentId,
+      preload || location?.searchStr ? undefined : abortController?.signal,
+    ),
   component: function AgentDm() {
     const { agentId } = Route.useParams();
     return <DmPage key={agentId} target={{ agentId }} focusMessageId={Route.useSearch().m} />;

@@ -26,6 +26,7 @@ import { FilePanelContext, PageFileBesideContext, useOpenLive } from "@/componen
 import { useOrg } from "@/components/org-context";
 import { canCopyImage, contextMenuHandler, copyImage, type MenuEntry } from "@/lib/context-menu";
 import { Markdown } from "@/lib/markdown";
+import { pictureSources } from "@/lib/picture-preview";
 import { useToast } from "@/lib/toast";
 import { useArtifactDownload, useDeleteArtifact } from "./ArtifactActions";
 import { useCompareActions } from "./compare/CompareHost";
@@ -636,13 +637,10 @@ function PictureCover({
     ) : (
       <TypeCover content={content} />
     );
-  const src = (width: 480 | 960) => api.artifacts.thumbUrl(org.id, artifactId, { version, width });
   return (
     <span className="artifact-tile__picture">
       <img
-        src={src(480)}
-        srcSet={`${src(480)} 480w, ${src(960)} 960w`}
-        sizes={alone ? "400px" : "206px"}
+        {...pictureSources(api, org.id, artifactId, version, alone)}
         alt={t("files.imageAlt", { title })}
         loading="lazy"
         fetchPriority={alone ? "high" : "auto"}

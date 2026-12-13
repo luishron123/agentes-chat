@@ -18,6 +18,7 @@ import {
 } from "@agenteschat/client";
 import { opensInConversation } from "@agenteschat/client/lib/threads";
 import type { QueryClient } from "@tanstack/react-query";
+import { startPicture } from "./picture-preview";
 
 /**
  * Route loaders' reads: they run on a link's hover (`defaultPreload: "intent"`) and on the navigation itself, are never
@@ -41,8 +42,23 @@ export function prefetchShell(qc: QueryClient, api: ApiClient, orgId: string) {
 }
 
 /** What a conversation opens with, all at once instead of one after another. */
-export function prefetchConversation(qc: QueryClient, api: ApiClient, orgId: string, channelId: string) {
-  void qc.prefetchQuery(messagesQuery(api, orgId, channelId));
+export function prefetchConversation(
+  qc: QueryClient,
+  api: ApiClient,
+  orgId: string,
+  channelId: string,
+  opening?: AbortSignal,
+) {
+  const messages = messagesQuery(api, orgId, channelId);
+  const first = opening && !qc.getQueryData(messages.queryKey);
+  const read = qc.prefetchQuery(messages);
+  if (first) {
+    void read.then(() => {
+      const result = qc.getQueryState(messages.queryKey);
+      if (!opening.aborted && result?.status === "success" && result.data)
+        startPicture(qc, api, orgId, channelId, result.data);
+    });
+  }
   void qc.prefetchQuery(channelMembersQuery(api, orgId, channelId));
   void qc.prefetchQuery(channelThreadsQuery(api, orgId, channelId, "all"));
   void qc.prefetchQuery(channelThreadsQuery(api, orgId, channelId, "archived"));
@@ -54,15 +70,22 @@ export function prefetchConversation(qc: QueryClient, api: ApiClient, orgId: str
  * messages are read side by side rather than one after the other: a refused read of a channel I'm not in is
  * harmless (its page doesn't read the messages until I join).
  */
-export function prefetchChannel(qc: QueryClient, api: ApiClient, orgId: string, channelId: string) {
+export function prefetchChannel(
+  qc: QueryClient,
+  api: ApiClient,
+  orgId: string,
+  channelId: string,
+  opening?: AbortSignal,
+) {
   const channels = qc.getQueryData<Channel[]>(keys.channels(orgId));
   if (channels) {
-    if (channels.some((c) => c.id === channelId && c.isMember)) prefetchConversation(qc, api, orgId, channelId);
+    if (channels.some((c) => c.id === channelId && c.isMember))
+      prefetchConversation(qc, api, orgId, channelId, opening);
     void qc.prefetchQuery(channelsQuery(api, orgId));
     return;
   }
   void qc.prefetchQuery(channelsQuery(api, orgId));
-  prefetchConversation(qc, api, orgId, channelId);
+  prefetchConversation(qc, api, orgId, channelId, opening);
 }
 
 /** The DM page's own query (`DmPage`): which conversation a DM with this agent or person is. */
@@ -73,7 +96,14 @@ export const dmKey = (orgId: string, kind: "agent" | "person", id: string) => ["
  * from the list, and its messages are read now. A DM not in the list is opened by its page, as before; a hover never
  * opens one.
  */
-export function prefetchDm(qc: QueryClient, api: ApiClient, orgId: string, kind: "agent" | "person", id: string) {
+export function prefetchDm(
+  qc: QueryClient,
+  api: ApiClient,
+  orgId: string,
+  kind: "agent" | "person",
+  id: string,
+  opening?: AbortSignal,
+) {
   const known = qc
     .getQueryData<DirectMessage[]>(keys.dms(orgId))
     ?.find((d) => d.with.type === kind && d.with.id === id);
@@ -83,7 +113,7 @@ export function prefetchDm(qc: QueryClient, api: ApiClient, orgId: string, kind:
   }
   const key = dmKey(orgId, kind, id);
   if (qc.getQueryData(key) === undefined) qc.setQueryData(key, { channelId: known.channelId });
-  prefetchConversation(qc, api, orgId, known.channelId);
+  prefetchConversation(qc, api, orgId, known.channelId, opening);
 }
 
 /** A thread's header and state (`useThreadInfo`), read on the link's hover. */

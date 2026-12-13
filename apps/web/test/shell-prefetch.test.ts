@@ -5,6 +5,7 @@ setupDom();
 
 import { keys } from "@agenteschat/client";
 import { QueryClient } from "@tanstack/react-query";
+import { prefetchConversation } from "@/lib/prefetch";
 import { Route } from "@/routes/org.$orgId";
 import { createFakeApi, ORG_ID, seedState } from "./fake-api";
 
@@ -27,4 +28,61 @@ test("opening a workspace asks for the shell's lists with the page's own reads, 
     keys.roles(ORG_ID),
   ])
     expect({ key, asked: queryClient.getQueryState(key) !== undefined }).toEqual({ key, asked: true });
+});
+
+test("a click can start one thumbnail during layout, never a hover, a cancelled navigation or an original", async () => {
+  const state = seedState();
+  const sample = state.messages[0];
+  if (!sample) throw Error("missing example");
+  const channel = sample.channelId;
+  const picture = { id: "still", version: 3, contentType: "image/png" };
+  state.messages = [
+    { ...sample, meta: { artifacts: [{ ...picture, id: "old" }] } },
+    { ...sample, id: "last", meta: { artifacts: [{ id: "clip", version: 1, contentType: "video/mp4" }, picture] } },
+  ];
+  const api = createFakeApi(state);
+  api.artifacts.thumbUrl = (org, id, { version, width }) => `/${org}/${id}/thumb?v=${version}&w=${width}`;
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "Image");
+  const asked: string[] = [];
+  class EarlyImage {
+    sizes = "";
+    srcset = "";
+    set src(url: string) {
+      asked.push([this.sizes, this.srcset, url].join(" | "));
+    }
+  }
+  Object.defineProperty(globalThis, "Image", { configurable: true, value: EarlyImage });
+  const run = async (mode: "click" | "hover" | "abort") => {
+    const controller = new AbortController();
+    const qc = new QueryClient();
+    prefetchConversation(qc, api, ORG_ID, channel, mode === "hover" ? undefined : controller.signal);
+    if (mode === "abort") controller.abort();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(qc.getQueryState(keys.messages(ORG_ID, channel))?.status).toBe("success");
+    qc.clear();
+  };
+  try {
+    await run("hover");
+    await run("abort");
+    expect(asked).toEqual([]);
+    await run("click");
+    const image = `/${ORG_ID}/still/thumb?v=3&w=`;
+    expect(asked).toEqual([`206px | ${image}480 480w, ${image}960 960w | ${image}480`]);
+    state.messages = [
+      {
+        ...sample,
+        meta: {
+          artifacts: [
+            { ...picture, deleted: true },
+            { ...picture, id: "svg", contentType: "image/svg+xml" },
+          ],
+        },
+      },
+    ];
+    await run("click");
+    expect(asked).toHaveLength(1);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "Image", previous);
+    else Reflect.deleteProperty(globalThis, "Image");
+  }
 });

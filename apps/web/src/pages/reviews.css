@@ -14,7 +14,7 @@
 }
 .reviews__row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-4);
@@ -29,6 +29,9 @@
   overflow-wrap: anywhere;
   line-height: 1.45;
 }
+.reviews__detail .ac-who {
+  white-space: normal;
+}
 .reviews__detail time {
   font-size: var(--text-xs);
   color: var(--muted);
@@ -42,7 +45,7 @@
 }
 @media (max-width: 760px) {
   .reviews__row {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
   .reviews__actions {
     grid-column: 1 / -1;

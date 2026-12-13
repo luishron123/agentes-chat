@@ -1,12 +1,12 @@
 import { whenAt } from "@agenteschat/client/lib/format";
 import { REVIEW_FILTERS, type ReviewDestination, type ReviewFilter } from "@agenteschat/client/lib/review-queue";
 import { waitingNotification } from "@agenteschat/client/lib/waiting";
-import { Button, EmptyState, Icon, PageHeader, Segmented } from "@agenteschat/ui";
+import { Button, EmptyState, PageHeader, Segmented } from "@agenteschat/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AgentAvatar } from "@/components/AgentAvatar";
+import { AgentWho } from "@/components/AgentAvatar";
 import { ErrorState, LoadingList } from "@/components/Loading";
 import { useNotificationOpener } from "@/components/NotificationOpen";
 import { useOrg } from "@/components/org-context";
@@ -123,10 +123,9 @@ export function ReviewsPage() {
           const agent = row.agentId ? dir.anyAgent(row.agentId) : null;
           return (
             <li className="reviews__row" key={row.id} data-review={row.id}>
-              {agent ? <AgentAvatar size="sm" agentId={agent.id} name={agent.name} /> : <Icon name="stageReview" />}
               <div className="reviews__detail">
                 <div>
-                  <b>{agent?.name ?? t(`reviewTools.${row.group}`)}</b>{" "}
+                  {agent ? <AgentWho agentId={agent.id} name={agent.name} /> : <b>{t(`reviewTools.${row.group}`)}</b>}{" "}
                   <time dateTime={row.at}>{whenAt(t, i18n.language, row.at)}</time>
                 </div>
                 <span>{row.title || t(`reviewTools.${row.group}`)}</span>

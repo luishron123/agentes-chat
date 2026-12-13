@@ -529,6 +529,59 @@ async function compareClips(page) {
   report("clipDraft", true);
 }
 
+// Upload two distinct versions of one file to the test server. Only a decoded, paused frame
+// counts as a cover. Check the card itself before opening the player on the second version.
+async function driveCovers(page) {
+  const path = `/api/app/organizations/${ids.orgId}/artifacts`;
+  const title = "Ensaio.mp4";
+  const send = async (clip, id) => {
+    const response = await page.context().request.post(`${origin}${path}${id ? `/${id}` : ""}/files`, {
+      headers: { origin },
+      multipart: { file: { name: title, mimeType: "video/mp4", buffer: readFileSync(join(dir, clip)) } },
+    });
+    assert.equal(response.status(), id ? 200 : 201);
+    return response.json();
+  };
+  const { id } = await send("fast.mp4");
+  const parts = new Set();
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (url.pathname === `${path}/${id}/file` && response.status() === 206) parts.add(url.searchParams.get("version"));
+  });
+  const card = page.locator(".drive-card").filter({ hasText: title });
+  const read = async (version, duration, width, moment) => {
+    await page.goto(`${here}/drive`);
+    await card.scrollIntoViewIfNeeded();
+    const cover = card.locator("video.drive-pv__video[data-drawn]");
+    await cover.waitFor({ timeout: 15000 });
+    await page.waitForFunction((v) => getComputedStyle(v).opacity === "1", await cover.elementHandle());
+    const actual = await cover.evaluate((v) => ({
+      version: new URL(v.src).searchParams.get("version"),
+      width: v.videoWidth,
+      moment: v.currentTime,
+      still: v.readyState >= 2 && !v.seeking && v.paused && v.muted && !v.autoplay,
+    }));
+    const tag = card.locator(".drive-pv__tag");
+    await tag.waitFor();
+    actual.duration = await tag.innerText();
+    assert.equal(actual.duration, duration);
+    assert.equal(actual.version, String(version));
+    assert.equal(actual.width, width);
+    assert.ok(actual.still && Math.abs(actual.moment - moment) < 0.1);
+    assert.ok(parts.has(actual.version));
+    await shot(page, `drive-video-v${version}`);
+    return actual;
+  };
+  const first = await read(1, "0:12", 960, 2);
+  const next = await send("portrait.mp4", id);
+  assert.equal(next.version, 2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const second = await read(2, "0:05", 270, 1);
+  await card.locator(".drive-card__title").click();
+  await page.locator(".ac-video video").waitFor();
+  report("driveCovers", { first, second, playerOpened: true });
+}
+
 const desktop = await tab(chromium);
 try {
   await check(desktop.page, "speed", () => speed(desktop.page));
@@ -544,6 +597,12 @@ try {
   await desktop.browser.close();
 }
 if (!old) {
+  const drive = await tab(chromium);
+  try {
+    await check(drive.page, "driveCovers", () => driveCovers(drive.page));
+  } finally {
+    await drive.browser.close();
+  }
   // A separate mobile context keeps the open thread's navigation, cache and socket out of
   // the history test. Both scenarios exercise a fresh WebKit page.
   const phone = await tab(webkit, true);

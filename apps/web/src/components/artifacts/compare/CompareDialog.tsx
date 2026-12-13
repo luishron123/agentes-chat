@@ -67,6 +67,7 @@ function Comments({
       {pins.map(({ message, selection, resolved, n }) => (
         <Button
           key={message.id}
+          wrap
           size="sm"
           variant="ghost"
           icon={resolved ? "check" : "comment"}
@@ -324,6 +325,7 @@ export function CompareDialog({ target, close }: { target: Comparison; close: ()
                       <Button
                         size="sm"
                         variant="ghost"
+                        wrap
                         onClick={() =>
                           visit({
                             side: item.side,

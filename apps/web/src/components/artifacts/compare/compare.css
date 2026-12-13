@@ -41,16 +41,13 @@
 .compare-current b,
 .compare-choice span,
 .compare-notes .ac-btn span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  white-space: normal;
   min-width: 0;
 }
 .compare-choice,
 .compare-notes .ac-btn {
   max-width: 100%;
-  justify-content: flex-start;
-  text-align: start;
 }
 .compare-grid {
   display: grid;

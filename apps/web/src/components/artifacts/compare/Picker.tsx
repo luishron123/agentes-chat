@@ -115,6 +115,7 @@ export function Picker({
         <Button
           key={key}
           variant="ghost"
+          wrap
           className="compare-choice"
           icon={kind === "video" ? "play" : "image"}
           disabled={busy}

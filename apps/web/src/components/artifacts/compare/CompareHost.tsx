@@ -38,8 +38,10 @@ export function CompareHost({ children }: { children: ReactNode }) {
   );
 }
 
-type Summary = Pick<Artifact, "id" | "title" | "kind" | "version"> &
-  Partial<Pick<ArtifactDetail, "shownVersion" | "content">>;
+type Summary = Pick<Artifact, "id" | "title" | "kind" | "version"> & {
+  shownVersion?: number;
+  content?: ArtifactDetail["content"];
+};
 export function useCompareActions() {
   const open = useContext(context);
   const { t } = useTranslation();

@@ -36,7 +36,9 @@ export function lazyDialog<T extends ComponentType<any>>(load: () => Promise<T>)
   return Dialog;
 }
 
-const PRELOAD_DELAY_MS = 2_500;
+const PRELOAD_DELAY_MS = 4_000;
+const PRELOAD_BATCH = 4;
+const PRELOAD_PAUSE_MS = 1_500;
 
 /**
  * An idle main thread does not mean an idle connection. A burst of all the optional chunks can
@@ -53,6 +55,7 @@ export function preloadWhenQuiet(win: Window, imports: Iterable<() => Promise<un
   let timer = 0;
   let idle: number | undefined;
   let closed = false;
+  let inBatch = 0;
   let queue: (() => Promise<unknown>)[] | undefined;
   const activity = () => {
     after = win.performance.now() + PRELOAD_DELAY_MS;
@@ -83,7 +86,13 @@ export function preloadWhenQuiet(win: Window, imports: Iterable<() => Promise<un
     queue ??= Array.from(imports);
     const load = queue.shift();
     if (!load) return close();
-    const proceed = () => (queue?.length ? schedule(200) : close());
+    // Even a serial queue can keep the link busy indefinitely. Leave room for
+    // conversation data, images and playback after a small group of imports.
+    const proceed = () => {
+      if (!queue?.length) return close();
+      inBatch = (inBatch + 1) % PRELOAD_BATCH;
+      schedule(inBatch ? 200 : PRELOAD_PAUSE_MS);
+    };
     void load().then(proceed, proceed);
   }
   for (const type of events) win.addEventListener(type, activity, { capture: true, passive: true });

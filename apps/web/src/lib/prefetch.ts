@@ -64,36 +64,46 @@ export function prefetchShell(qc: QueryClient, api: ApiClient, orgId: string) {
   void qc.prefetchQuery(sidebarItemsQuery(api, orgId));
 }
 
-/** What a conversation opens with, all at once instead of one after another. */
+/** Start the critical reads together. Optional panes yield to the first message page and thumbnail. */
 export function prefetchConversation(
   qc: QueryClient,
   api: ApiClient,
   orgId: string,
   channelId: string,
   opening?: AbortSignal,
+  agentId?: string,
 ) {
   hydrateSavedChat(orgId, channelId);
   const messages = messagesQuery(api, orgId, channelId);
   const first = opening && !qc.getQueryData(messages.queryKey);
   const read = qc.prefetchQuery(messages);
-  if (first) {
-    void read.then(() => {
-      const result = qc.getQueryState(messages.queryKey);
-      if (!opening.aborted && result?.status === "success" && result.data)
-        startPicture(qc, api, orgId, channelId, result.data);
-    });
-  }
   void qc.prefetchQuery(channelMembersQuery(api, orgId, channelId));
   void qc.prefetchQuery(channelThreadsQuery(api, orgId, channelId, "all"));
-  void qc.prefetchQuery(channelThreadsQuery(api, orgId, channelId, "archived"));
-  void qc.prefetchQuery(consultationsQuery(api, orgId, channelId));
-  void qc.prefetchQuery(followUpsQuery(api, orgId, channelId));
-  if (api.pins) void qc.prefetchQuery(pinsQuery(api, orgId, channelId));
-  const filesFilter = recentFilesFilters(channelId);
-  void qc.prefetchInfiniteQuery({
-    queryKey: keys.artifactList(orgId, filesFilter),
-    queryFn: ({ pageParam }) => api.artifacts.page(orgId, filesFilter, pageParam || undefined),
-    initialPageParam: "",
+  if (!opening || opening.aborted) return;
+  void read.then(() => {
+    const result = qc.getQueryState(messages.queryKey);
+    if (opening.aborted || result?.status !== "success" || !result.data) return;
+    if (first) startPicture(qc, api, orgId, channelId, result.data);
+    void qc.prefetchQuery(channelThreadsQuery(api, orgId, channelId, "archived"));
+    void qc.prefetchQuery(consultationsQuery(api, orgId, channelId));
+    void qc.prefetchQuery(followUpsQuery(api, orgId, channelId));
+    if (api.pins) void qc.prefetchQuery(pinsQuery(api, orgId, channelId));
+    const filesFilter = recentFilesFilters(channelId);
+    void qc.prefetchInfiniteQuery({
+      queryKey: keys.artifactList(orgId, filesFilter),
+      queryFn: ({ pageParam }) => api.artifacts.page(orgId, filesFilter, pageParam || undefined),
+      initialPageParam: "",
+    });
+    if (!agentId) return;
+    void qc.prefetchQuery(routinesQuery(api, orgId));
+    void qc.prefetchQuery(usageQuery(api, orgId));
+    if (api.desktop?.status) {
+      void qc.prefetchQuery({
+        queryKey: keys.agentDesktop(orgId, agentId),
+        queryFn: () => api.desktop.status(orgId, agentId, undefined, true),
+        retry: false,
+      });
+    }
   });
 }
 
@@ -148,7 +158,7 @@ export function prefetchDm(
   }
   const key = dmKey(orgId, kind, id);
   if (qc.getQueryData(key) === undefined) qc.setQueryData(key, { channelId: known.channelId });
-  prefetchConversation(qc, api, orgId, known.channelId, opening);
+  prefetchConversation(qc, api, orgId, known.channelId, opening, kind === "agent" ? id : undefined);
   // A hover warms the conversation only. On a real open, the sidebar and setup share
   // one detail request. A used agent never needs the setup-specific status or access.
   if (!opening || opening.aborted || kind !== "agent") return;
@@ -161,15 +171,6 @@ export function prefetchDm(
     if (admin && steps.includes("apps")) void qc.prefetchQuery(agentAccessQuery(api, orgId, id));
   }
   void qc.prefetchQuery(agentDetailQuery(api, orgId, id));
-  void qc.prefetchQuery(routinesQuery(api, orgId));
-  void qc.prefetchQuery(usageQuery(api, orgId));
-  if (api.desktop?.status) {
-    void qc.prefetchQuery({
-      queryKey: keys.agentDesktop(orgId, id),
-      queryFn: () => api.desktop.status(orgId, id, undefined, true),
-      retry: false,
-    });
-  }
 }
 
 /**

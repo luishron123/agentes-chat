@@ -86,3 +86,27 @@ test("a failed background import leaves the next available and data saver gets n
   expect(starts).toEqual([2]);
   expect(jobs.size).toBe(0);
 });
+
+test("a long queue leaves a quiet window after each group and yields again to a real interaction", async () => {
+  const { win, next, jobs } = browser();
+  const starts: number[] = [];
+  const close = preloadWhenQuiet(
+    win,
+    Array.from({ length: 9 }, () => async () => {
+      starts.push(win.performance.now());
+    }),
+  );
+  for (let i = 0; i < 5; i++) {
+    next();
+    await Promise.resolve();
+  }
+  expect(starts).toEqual([4000, 4200, 4400, 4600, 6100]);
+  win.dispatchEvent(new Event("pointerdown"));
+  next();
+  expect(starts).toHaveLength(5);
+  next();
+  await Promise.resolve();
+  expect(starts[5]).toBe(10100);
+  close?.();
+  expect(jobs.size).toBe(0);
+});

@@ -87,6 +87,31 @@ test("a click can start one thumbnail during layout, never a hover, a cancelled 
   }
 });
 
+test("a cold DM gives the first page priority and abandons optional requests when another agent is picked", async () => {
+  const state = seedState();
+  const agent = state.agents[0];
+  if (!agent) throw Error("missing agent");
+  for (const cancel of [false, true]) {
+    const qc = new QueryClient();
+    const api = createFakeApi(state);
+    const controller = new AbortController();
+    const gate = Promise.withResolvers<void>();
+    api.chat.messages = async () => {
+      await gate.promise;
+      return [];
+    };
+    qc.setQueryData(keys.dms(ORG_ID), [{ channelId: "a-dm", with: { type: "agent", id: agent.id } }]);
+    prefetchDm(qc, api, ORG_ID, "agent", agent.id, controller.signal);
+    expect(qc.getQueryState(keys.messages(ORG_ID, "a-dm"))?.fetchStatus).toBe("fetching");
+    expect(qc.getQueryState(keys.routines(ORG_ID))).toBeUndefined();
+    if (cancel) controller.abort();
+    gate.resolve();
+    await Bun.sleep(0);
+    expect(!!qc.getQueryState(keys.routines(ORG_ID))).toBe(!cancel);
+    qc.clear();
+  }
+});
+
 test("only a real open of an unused agent asks for setup, and only a manager needs its app access", () => {
   const state = seedState();
   const api = createFakeApi(state);

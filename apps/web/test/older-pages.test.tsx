@@ -5,6 +5,7 @@ setupDom();
 
 import { keys, type Message } from "@agenteschat/client";
 import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { queryVisible } from "../src/lib/activity-dom";
 import { createFakeApi, ENG_ID, GENERAL_ID, ORG_ID, seedState } from "./fake-api";
 import { layOutRows } from "./fake-layout";
 import { renderApp, settle } from "./render";
@@ -160,6 +161,32 @@ describe("older pages above a latest page read whole", () => {
     expect(shown()).toEqual([200, 549]);
   }, 15_000);
 
+  test("a hidden list losing scrollTop on the way out returns to the same row and then releases it", async () => {
+    const c = longChannel(400);
+    const { router } = await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: c.api });
+    await settle(10);
+    const list = layout();
+    await up(list);
+    await act(async () => {
+      fireEvent.wheel(list, { deltaY: -80 });
+      list.scrollTop = 1317;
+      fireEvent.scroll(list);
+    });
+    const before = list.scrollTop;
+    const release = router.subscribe("onBeforeNavigate", () => {
+      // Emulate a browser losing the offset while the old Activity is moved in the DOM.
+      list.scrollTop = 0;
+    });
+    await go(router, ENG_ID);
+    release();
+    await go(router, GENERAL_ID);
+    expect(queryVisible(".channel__messages")).toBe(list);
+    expect(list.scrollTop).toBe(before);
+    expect(list.querySelector("[data-reading-anchor]")).toBeTruthy();
+    await act(async () => fireEvent.wheel(list, { deltaY: 140 }));
+    expect(list.querySelector("[data-reading-anchor]")).toBeNull();
+  }, 15_000);
+
   test("a thread opened at a reply beside them: the latest page read whole leaves the thread as it was", async () => {
     const c = longChannel(400);
     // Two of my replies under far-390, a short thread.
@@ -176,8 +203,8 @@ describe("older pages above a latest page read whole", () => {
     await up(layout());
     expect(shown()).toEqual([250, 399]);
     await go(router, GENERAL_ID, { thread: "far-390", tm: "r-2" });
-    const panel = () => document.querySelector(".thread-panel .channel__messages") as HTMLElement;
-    await waitFor(() => expect(panel()?.querySelector('[data-message-id="r-2"]')).not.toBeNull(), { timeout: 4000 });
+    const panel = () => queryVisible(".thread-panel .channel__messages") as HTMLElement;
+    await waitFor(() => expect(panel()?.querySelector('[data-message-id="r-2"]')).toBeTruthy(), { timeout: 4000 });
     add(c.state, 400, 401);
     await act(() => services.queryClient.invalidateQueries({ queryKey: keys.messages(ORG_ID, GENERAL_ID) }));
     await settle(10);
@@ -185,9 +212,18 @@ describe("older pages above a latest page read whole", () => {
     await down(layout(panel()));
     expect(c.reads).not.toContain("after");
     await go(router, ENG_ID);
+    expect(panel()).toBeNull();
     await act(async () => fireEvent.keyDown(window, { code: "KeyJ", altKey: true, shiftKey: true }));
     await settle(12);
-    await waitFor(() => expect(panel()?.querySelector('[data-message-id="r-2"]')).not.toBeNull(), { timeout: 4000 });
+    await waitFor(() => expect(panel()?.querySelector('[data-message-id="r-2"]')).toBeTruthy(), { timeout: 4000 });
+    expect(router.state.location.search).toMatchObject({ thread: "far-390" });
+    // Closing the restored panel is a new choice, even though the page stays mounted.
+    await go(router, GENERAL_ID);
+    expect(panel()).toBeNull();
+    await go(router, ENG_ID);
+    await go(router, GENERAL_ID);
+    expect(panel()).toBeNull();
+    expect(router.state.location.search).not.toHaveProperty("thread");
   }, 15_000);
 });
 

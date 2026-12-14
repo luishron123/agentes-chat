@@ -1,7 +1,9 @@
 import { OPEN_LAYER } from "@agenteschat/ui";
 import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import { Component, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useOpenConversation } from "@/hooks/useOpenConversation";
+import { queryVisible } from "@/lib/activity-dom";
 import type { AgentPanelPlace, FilePanelPlace, ThreadPanel } from "@/lib/open-param";
 import { listMover } from "./anchor";
 
@@ -141,11 +143,20 @@ export function useReadingPlace(input: {
 }) {
   const { user, org, channel, topic, allowed, directed, dock } = input;
   const qc = useQueryClient();
+  const router = useRouter();
+  const [path] = useState(() => router.state.location.pathname);
   const [key] = useState(() => ["org", org, "reading-place", user, channel, topic ?? ""]);
   const [saved] = useState(() => (allowed && !directed ? qc.getQueryData<Place>(key) : undefined));
+  // An Activity may hide and show this component several times without remounting it.
+  // Keep its last real departure separate from the initial position used to open the page.
+  const latest = useRef(saved);
   const current = useRef({ allowed, directed, dock });
   useLayoutEffect(() => {
+    // Search params change before the old Activity disappears. Do not replace this
+    // conversation's dock with the one from the next URL during that transition.
+    if (allowed && router.state.location.pathname !== path) return;
     current.current = { allowed, directed, dock };
+    if (!allowed || directed) latest.current = undefined;
     if (!allowed) qc.removeQueries({ queryKey: key, exact: true });
   });
   const open = useOpenConversation();
@@ -166,7 +177,7 @@ export function useReadingPlace(input: {
         e.isComposing
       )
         return;
-      if (document.querySelector(OPEN_LAYER)) return;
+      if (queryVisible(OPEN_LAYER)) return;
       const [active, other] = qc.getQueryData<string[]>(pair) ?? [];
       if (active !== channel || !other) return;
       e.preventDefault();
@@ -177,16 +188,22 @@ export function useReadingPlace(input: {
   }, [qc, org, user, channel, topic, allowed, open]);
   return {
     saved,
-    remember(list: HTMLElement, atEnd: boolean, lastKey?: string) {
+    latest,
+    snapshot(list: HTMLElement, atEnd: boolean, lastKey?: string) {
       const now = current.current;
       if (!now.allowed || now.directed || list.clientHeight === 0) return;
       const point = atEnd ? undefined : visiblePoints(list)[0];
       if (!atEnd && !point) return;
-      qc.setQueryData<Place>(key, {
+      const place: Place = {
         ...now.dock,
         thread: now.dock.thread ? { id: now.dock.thread.id, reply: false } : null,
         ...(point ? { point, lastKey } : {}),
-      });
+      };
+      // Publish only after the old view actually leaves. A pending transition may
+      // be interrupted and must never reopen the dock on the next route.
+      return () => {
+        if (current.current.allowed && !current.current.directed) latest.current = qc.setQueryData<Place>(key, place);
+      };
     },
   };
 }

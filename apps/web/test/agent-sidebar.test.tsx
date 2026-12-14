@@ -177,6 +177,29 @@ describe("the toggle", () => {
     expect(toggle()?.getAttribute("aria-pressed")).toBe("true");
   });
 
+  test("opening Details pins the narrower DM before resize notifications, unless the reader scrolled up", async () => {
+    widthIs(DM_SIDE_WIDE_QUERY);
+    await openDm({ state: personalState() });
+    const list = document.querySelector(".channel__messages") as HTMLElement;
+    Object.defineProperties(list, {
+      clientHeight: { configurable: true, value: 500 },
+      scrollHeight: { configurable: true, get: () => (document.querySelector(".dm-side") ? 1200 : 1000) },
+    });
+    list.scrollTop = 500;
+    await act(async () => fireEvent.click(toggle() as HTMLElement));
+    expect(side()).toBeTruthy();
+    expect(list.scrollHeight).toBe(1200);
+    expect(list.scrollTop).toBeGreaterThanOrEqual(700);
+    await act(async () => {
+      fireEvent.wheel(list, { deltaY: -300 });
+      list.scrollTop = 230;
+      fireEvent.scroll(list);
+    });
+    await act(async () => fireEvent.click(toggle() as HTMLElement));
+    expect(side()).toBeNull();
+    expect(list.scrollTop).toBe(230);
+  });
+
   test("in a personal workspace a choice saved before still wins", async () => {
     widthIs(DM_SIDE_WIDE_QUERY);
     localStorage.setItem(KEY, "1");

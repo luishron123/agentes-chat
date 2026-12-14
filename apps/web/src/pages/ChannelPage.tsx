@@ -484,6 +484,7 @@ import { useAgentLines } from "@/hooks/usePresence";
 import { useRightHandLook } from "@/hooks/useRightHandLook";
 import { useHeaderSearch } from "@/hooks/useWorkspaceSearch";
 import { TYPED_VALUES } from "@/i18n";
+import { queryVisible } from "@/lib/activity-dom";
 import { onAgentPanel, takeAgentPanel } from "@/lib/agent-panel-ask";
 import { onChannelDetails, takeChannelDetails } from "@/lib/channel-details";
 import { inTextField, selectingIn } from "@/lib/context-menu";
@@ -1099,7 +1100,7 @@ function ChannelView({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || draft.get().trim()) return;
-      if (document.querySelector(OPEN_LAYER)) return;
+      if (queryVisible(OPEN_LAYER)) return;
       // An Esc in another field (the search, a card's answer) is that field's: the composer stops agents on its own.
       if (typingInField(e.target)) return;
       // An Esc from a panel is that panel's, and one from the conversation beside a thread isn't the thread's.
@@ -1127,7 +1128,7 @@ function ChannelView({
     if (!quote) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (document.querySelector(OPEN_LAYER)) return;
+      if (queryVisible(OPEN_LAYER)) return;
       // The composer's Esc lets go of the reply first; another field's (the search, a card's answer) is that field's.
       if (typingInField(e.target) && !(e.target as Element).closest('[id^="composer-"]')) return;
       e.preventDefault();
@@ -1201,7 +1202,7 @@ function ChannelView({
   }, [setAgentPlace]);
   // The conversation stays in use beside the page: what would take the panel's place asks first over unsaved edits.
   const profileKeeps = useCallback(() => {
-    if (!document.querySelector(".thread-panel [data-dirty]")) return false;
+    if (!queryVisible(".thread-panel [data-dirty]")) return false;
     askProfileClose();
     return true;
   }, [askProfileClose]);
@@ -1812,15 +1813,30 @@ function ChannelView({
   const resume = place.saved?.point;
   const dockOpened = useRef(false);
   useLayoutEffect(() => {
-    if (dockOpened.current || !place.saved || !isMember) return;
+    const saved = place.latest.current;
+    if (dockOpened.current || !isMember || !readable || away) return;
     dockOpened.current = true;
-    if (thread || panel || filePlace || agentPlace || searchOpen || focusMessageId || adjustThreadId) return;
-    const { file, agent, thread: topic } = place.saved;
+    if (
+      !saved ||
+      carried ||
+      thread ||
+      panel ||
+      filePlace ||
+      agentPlace ||
+      searchOpen ||
+      focusMessageId ||
+      adjustThreadId
+    )
+      return;
+    const { file, agent, thread: topic } = saved;
     if (file) setFilePlace(file, { replace: true });
     else if (agent) setAgentPlace(agent, { replace: true });
     else if (topic) setPanel(topic, { replace: true });
   }, [
-    place.saved,
+    place.latest,
+    readable,
+    away,
+    carried,
     isMember,
     thread,
     panel,
@@ -2066,13 +2082,17 @@ function ChannelView({
     const el = scroller.current;
     if (el) {
       if (stick.current) el.scrollTop = el.scrollHeight;
-      else if (savedActivityScroll.current !== null) el.scrollTop = savedActivityScroll.current;
+      else if (savedActivityScroll.current !== null) {
+        el.scrollTop = savedActivityScroll.current;
+        const point = place.latest.current?.point;
+        if (point) landing.current = landAtPoint(el, point);
+      }
     }
     return () => {
-      const node = scroller.current;
-      savedActivityScroll.current = node && !stick.current ? node.scrollTop : null;
+      const node = scroller.current ?? el;
+      savedActivityScroll.current = stick.current ? null : (node?.scrollTop ?? 0);
     };
-  }, []);
+  }, [place.latest]);
   // Listening before the first paint: it draws the rows then on screen.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the list only exists for members; re-attach when it appears
   useLayoutEffect(() => (scroller.current ? markDrawn(scroller.current) : undefined), [isMember]);
@@ -2168,21 +2188,28 @@ function ChannelView({
   }, [isMember]);
   const lastKey = repliesPending || introPending ? undefined : timeline.at(-1)?.key;
   const previousLastKey = useRef(place.saved?.lastKey ?? lastKey);
-  const remember = useRef(() => {});
+  const conversationRouter = useRouter();
+  const snapshot = useRef<() => (() => void) | undefined>(() => undefined);
   useLayoutEffect(() => {
     const list = scroller.current;
-    remember.current = () => {
-      if (list && serverRead) place.remember(list, stick.current, lastKey);
-    };
+    snapshot.current = () => (list && serverRead ? place.snapshot(list, stick.current, lastKey) : undefined);
   });
-  useLayoutEffect(
-    () => () => {
-      remember.current();
+  useLayoutEffect(() => {
+    // Moving an Activity in the DOM can reset its scroll offset before React tears
+    // down layout effects. Capture the visible row before that first mutation.
+    let captured: (() => void) | undefined;
+    const stop = conversationRouter.subscribe("onBeforeNavigate", ({ fromLocation, toLocation }) => {
+      captured = fromLocation && fromLocation.pathname !== toLocation.pathname ? snapshot.current() : undefined;
+    });
+    return () => {
+      stop();
+      const save = captured ?? snapshot.current();
+      save?.();
+      dockOpened.current = false;
       landing.current?.release();
       landing.current = undefined;
-    },
-    [],
-  );
+    };
+  }, [conversationRouter]);
   /** The person asked for the end (the round button, "Fim da resposta", a correction sent). */
   const toBottom = (smooth = false) => {
     releaseLanding();
@@ -2959,7 +2986,8 @@ function ChannelView({
   useLayoutEffect(() => {
     if (activityWasHidden.current) {
       activityWasHidden.current = false;
-      const next = computeReadFromRef.current();
+      // Preserve the row the reader was looking at, even if new messages came while hidden.
+      const next = stick.current ? computeReadFromRef.current() : null;
       atReadDone.current = !next;
       setReadFrom(next);
     }
@@ -3053,7 +3081,7 @@ function ChannelView({
     if (!adjusting) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (document.querySelector(OPEN_LAYER)) return;
+      if (queryVisible(OPEN_LAYER)) return;
       adjust.cancel();
     };
     window.addEventListener("keydown", onKey);
@@ -3268,6 +3296,16 @@ function ChannelView({
   const columnDocked = !filePlace && (dmDocked || membersDocked);
   // The work's sheet the page stands on, where the docked column goes beside it.
   const pages = page?.parentElement?.classList.contains("shell__pages") ? page.parentElement : null;
+  // The details pane changes line wrapping on the commit that attaches it. Settle
+  // before paint, preserving a reading anchor and any smooth scroll already in flight.
+  const hasColumn = columnDocked && page !== null;
+  const previousColumn = useRef(hasColumn);
+  useLayoutEffect(() => {
+    if (previousColumn.current === hasColumn) return;
+    previousColumn.current = hasColumn;
+    if (!stick.current) landing.current?.align();
+    else if (autoScrollUntil.current <= Date.now()) followRef.current();
+  }, [hasColumn]);
   const sideColumn =
     dmDocked && dmAgent ? (
       <AgentSidebar agent={dmAgent} channelId={channel.id} onClose={side?.toggle} />

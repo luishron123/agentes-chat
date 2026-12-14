@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { readValueSync, STORED } from "@/lib/storage";
 import { useOrg } from "@/providers/org";
-import { GroupedFooter, GroupedHeader, GroupedList, GroupedRow } from "@/ui";
+import { GroupedHeader, GroupedList, GroupedRow } from "@/ui";
 import { ReorderList } from "@/ui/ReorderList";
 import {
   DEFAULT_LAYOUT,
@@ -81,11 +81,10 @@ export function HomeLayoutPage() {
           handleLabel={(item) => t("mobile.homeLayout.move", { name: labelOf(item) })}
           renderItem={(item) =>
             item === "recent" ? (
-              <GroupedRow label={labelOf(item)} value={t("mobile.homeLayout.always")} />
+              <GroupedRow label={labelOf(item)} />
             ) : (
               <GroupedRow
                 label={labelOf(item)}
-                {...(item === "widgets" ? { sub: t("mobile.homeLayout.widgetsHint") } : {})}
                 toggle={shows(layout, item)}
                 onPress={() => setHomeLayout(setShown(layout, item, !shows(layout, item)))}
               />
@@ -93,7 +92,6 @@ export function HomeLayoutPage() {
           }
         />
       </GroupedList>
-      <GroupedFooter>{t("mobile.homeLayout.hint")}</GroupedFooter>
       {isDefaultLayout(layout) ? null : (
         <>
           <View style={styles.reset} />

@@ -3,8 +3,6 @@ import { ApiError, useHealth } from "@agenteschat/client";
 import { existingAi, lendsOthersPlan, pickable } from "@agenteschat/client/lib/ai-accounts";
 import { CUSTOM_PROVIDER } from "@agenteschat/client/lib/endpoints";
 import { errorText, keyRefusal } from "@agenteschat/client/lib/errors";
-import { joinNames } from "@agenteschat/client/lib/format";
-import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import {
   type AiChoice,
   dimmedLine,
@@ -13,20 +11,18 @@ import {
   kindOf,
   type PlanChoice,
   planGateWithoutAgent,
-  planMark,
   planOffSystem,
-  planTiers,
   planTitle,
 } from "@agenteschat/client/lib/no-ai";
 import { isPlanId } from "@agenteschat/client/lib/plans";
 import { keyName, keyThinks, providerGuess } from "@agenteschat/client/lib/providers";
 import type { ViewApi, ViewConnectAi } from "@agenteschat/client/lib/surface-view";
-import { Button, Card, ProviderLogo, SettingNote } from "@agenteschat/ui";
+import { Button, Card, SettingNote } from "@agenteschat/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AddAccount } from "@/components/ai/AddAccountFlow";
-import { AiPicker, ExistingList, type KeyDraft, KeyPanel, PanelHead } from "@/components/ai/ConnectAiSteps";
+import { AiPicker, ExistingList, type KeyDraft, KeyPanel } from "@/components/ai/ConnectAiSteps";
 import { EndpointForm } from "@/components/ai/EndpointForm";
 import { type SignInHost, SignInHostContext } from "@/components/ai/sign-in-host";
 import { haveId } from "@/components/arrival/ConnectHave";
@@ -180,9 +176,6 @@ function ConnectAiForm({
     };
   }, [api, orgId, computer?.os, onError]);
 
-  const lead = data.agents.length
-    ? t("surface.view.connectAi.forAgents", { agents: joinNames(data.agents, t), count: data.agents.length })
-    : t("surface.view.connectAi.lead");
   const plan = choice === "key" ? null : choice;
   const gate = plan ? gateOf(plan) : null;
   const dims = (c: PlanChoice) => gateDims(gateOf(c));
@@ -192,9 +185,7 @@ function ConnectAiForm({
     <ExistingList
       rows={rows}
       agentName={one ?? ""}
-      lead={
-        one && data.agents.length === 1 ? t("connectAi.have.pickLine", agentGrammar(one)) : t("connectAi.have.title")
-      }
+      lead={t("connectAi.have.title")}
       dims={dims}
       onPick={pickRow}
       busy={use.isPending}
@@ -239,12 +230,8 @@ function ConnectAiForm({
       endpoint={endpoint}
     />
   ) : (
+    // The provider select above already names the plan with its mark: no head repeating it.
     <Card as="section" className="ai-panel ai-panel--plan" aria-label={planTitle(t, plan)}>
-      <PanelHead
-        lead={<ProviderLogo id={planMark(plan)} size="sm" />}
-        title={planTitle(t, plan)}
-        sub={planTiers(t, plan)}
-      />
       {computer && gate?.state === "ready" ? (
         <AddAccount
           key={plan}
@@ -265,7 +252,7 @@ function ConnectAiForm({
     </Card>
   );
   return (
-    <Said title={t("connectAi.title.any")} lead={lead}>
+    <Said title={t("connectAi.title.any")}>
       <SignInHostContext.Provider value={host}>
         <AiPicker
           choice={choice}

@@ -60,7 +60,7 @@ test("the name typed to confirm, then the channel is gone and its page left", as
   await click(within((await menuOf("eng")) as HTMLElement).getByRole("menuitem", { name: "Apagar canal" }));
   await settle(3);
   const ask = screen().getByRole("dialog", { name: "Apagar o #eng de vez?" });
-  expect(ask.textContent).toContain("arquive o canal");
+  expect(ask.textContent).not.toContain("arquive o canal");
   // A public channel's tasks stay for the whole workspace: only a private one's go.
   expect(ask.textContent).not.toContain("As tarefas dele saem");
   const confirm = within(ask).getByRole("button", { name: "Apagar canal" }) as HTMLButtonElement;

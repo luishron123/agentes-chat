@@ -114,7 +114,7 @@ describe("the agent's computer without screens (a Mac): its browser's page, in t
     const admin = await setup();
     await open(`/org/${ORG_ID}/agents/${ADA_ID}`, admin);
     const row = entry() as HTMLElement;
-    expect(row.textContent).toContain("Disponível · ninguém usando agora");
+    expect(row.textContent).toContain("Disponível");
     // The entry never opens a stream: no picture, no viewer counted.
     expect(row.querySelector("img")).toBeNull();
     expect(within(row).getByRole("button", { name: "Abrir" })).toBeTruthy();

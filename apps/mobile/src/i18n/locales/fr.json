@@ -27,7 +27,6 @@
     },
     "flow": {
       "email": "Quel est votre e-mail ?",
-      "emailLead": "Pour vous connecter ou créer votre compte.",
       "ownerElsewhere": "Vous avez installé ce serveur sur votre ordinateur ? Ouvrez-y agentes.chat, allez dans Votre compte › Ouvrir sur un autre appareil › Téléphone, puis scannez le code.",
       "noPasswordScan": "Sur un appareil où vous êtes connecté, ouvrez Votre compte › Ouvrir sur un autre appareil › Téléphone, puis scannez le code.",
       "emailUp": "Créez votre compte",
@@ -122,7 +121,6 @@
     },
     "ask": {
       "title": "Sachez quand un agent a besoin de vous",
-      "text": "On vous prévient quand un agent a besoin de votre accord, termine ou vous appelle.",
       "on": "Activer les notifications",
       "later": "Plus tard",
       "done": "Notifications activées",

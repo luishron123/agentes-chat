@@ -215,7 +215,6 @@ export const words: EmailWords = {
       { b: org },
       " ist an und eingerichtet, mit einem eigenen Benutzer für jeden Agenten.",
     ],
-    facts: { cpus: "CPUs", memory: "Arbeitsspeicher", disk: "Speicherplatz" },
     next: "Nächste Schritte",
     steps: {
       ai: [
@@ -712,8 +711,7 @@ export const words: EmailWords = {
         { b: display },
         ` auf ${surface} möchte mit dieser Adresse ein agentes.chat-Konto erstellen. Wenn du das bist, gib diesen Code dort im Chat ein.`,
       ],
-      onlyYou: "Das bist nicht du? Gib diesen Code niemandem. Wer ihn eingibt, bekommt ein Konto mit deiner Adresse.",
-      small: "Er gilt 10 Minuten lang. Wenn du das nicht warst, ignoriere diese E-Mail.",
+      small: "Er gilt 10 Minuten lang. Gib ihn niemandem. Wenn du das nicht warst, ignoriere diese E-Mail.",
       why: (surface) =>
         `Du erhältst diese E-Mail, weil jemand auf ${surface} diese Adresse eingegeben hat, um ein agentes.chat-Konto zu erstellen.`,
     },
@@ -721,11 +719,9 @@ export const words: EmailWords = {
       preheader: "Gib ihn im Chat ein, um dein Konto zu verknüpfen. Er gilt 10 Minuten lang.",
       body: (surface, display) => [
         { b: display },
-        ` auf ${surface} möchte in deinem Namen mit deinem Assistenten sprechen. Wenn du das bist, gib diesen Code im Chat dort ein. Dein Workspace wird angelegt und der Chat damit verknüpft.`,
+        ` auf ${surface} möchte in deinem Namen mit deinem Assistenten sprechen. Wenn du das bist, gib diesen Code im Chat dort ein.`,
       ],
-      onlyYou:
-        "Das bist nicht du? Gib diesen Code niemandem. Wer ihn eingibt, spricht in deinem Namen mit deinem Assistenten.",
-      small: "Er gilt 10 Minuten lang. Wenn du das nicht warst, ignoriere diese E-Mail.",
+      small: "Er gilt 10 Minuten lang. Gib ihn niemandem. Wenn du das nicht warst, ignoriere diese E-Mail.",
       why: (surface) =>
         `Du erhältst diese E-Mail, weil jemand auf ${surface} darum gebeten hat, dein agentes.chat-Konto zu verknüpfen.`,
     },

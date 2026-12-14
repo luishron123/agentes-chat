@@ -20,12 +20,7 @@
 }
 /* The agent's bubble, as a request in a message is (`.rq`): the bubbles' fill and cut corner, no hairline. */
 .ag-chg {
-  width: fit-content;
-  max-width: var(--msg-card-w);
-  box-sizing: border-box;
-  padding: var(--space-3) var(--space-4);
-  border-radius: 16px 16px 16px 4px;
-  background: var(--msg-bubble, var(--raised));
+  padding: var(--msg-card-pad);
   font-size: var(--text-base);
   line-height: 22px;
   color: var(--ink);

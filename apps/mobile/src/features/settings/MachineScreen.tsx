@@ -750,7 +750,15 @@ function FoldersSection({ machine: m }: { machine: Machine }) {
       ) : (
         <>
           <GroupedList>
-            <GroupedRow icon="lock" label={t("machines.access.ownFolder")} sub={t("machines.access.ownFolderText")} />
+            {/* A rule that always holds: its words behind the lock's row's ⓘ. */}
+            <GroupedRow
+              icon="lock"
+              label={t("machines.access.ownFolder")}
+              hint={{
+                name: t("common.about", { label: t("machines.access.ownFolder") }),
+                text: t("machines.access.ownFolderText"),
+              }}
+            />
             {shared ? (
               // What it is, behind its ⓘ: the row keeps to its name and its path.
               <GroupedRow
@@ -770,11 +778,15 @@ function FoldersSection({ machine: m }: { machine: Machine }) {
                 label={folderName(f.path)}
                 sub={f.path}
                 media
-                below={
-                  <Text variant="caption" tone="faint" numberOfLines={1}>
-                    {f.agents.length > 0 ? joinNames(f.agents.map(nameOf), t) : t("machines.access.nobody")}
-                  </Text>
-                }
+                {...(f.agents.length > 0
+                  ? {
+                      below: (
+                        <Text variant="caption" tone="faint" numberOfLines={1}>
+                          {joinNames(f.agents.map(nameOf), t)}
+                        </Text>
+                      ),
+                    }
+                  : {})}
                 chevron={reduces}
                 {...(reduces ? { onPress: () => open(f.path) } : {})}
               />
@@ -1265,6 +1277,7 @@ function GrantSection({ machine: m }: { machine: Machine }) {
   // In system mode the runner's settings are root's (ADR 0057): allowing takes the computer's administrator.
   const system = m.mode === "system";
   const app = allowsInApp(m.os);
+  const grant = grantCommand(m, t("machines.access.pathPlaceholder"), t("machines.access.agentPlaceholder"));
   return (
     <>
       <GroupedHeader>{t("machines.access.grantTitle")}</GroupedHeader>
@@ -1295,19 +1308,21 @@ function GrantSection({ machine: m }: { machine: Machine }) {
             }
           />
         </>
-      ) : m.canManage ? (
+      ) : m.canManage && app ? (
+        // The app's path is the way, said in one line; the command folds under it for a computer without the app.
         <>
           <GroupedFooter>
-            {app
-              ? t("machines.access.grantText", { device: t(`machines.thisMac.device.${computerKind(m.os)}`) })
-              : system
-                ? t("machines.access.grantTextAdmin")
-                : t("machines.access.grantTextTerminal")}
+            {t("machines.access.grantText", { device: t(`machines.thisMac.device.${computerKind(m.os)}`) })}
           </GroupedFooter>
-          <TerminalFallback
-            command={grantCommand(m, t("machines.access.pathPlaceholder"), t("machines.access.agentPlaceholder"))}
-            label={t("machines.access.grantTerminalMore")}
-          />
+          <TerminalFallback command={grant} label={t("machines.access.grantTerminalMore")} />
+        </>
+      ) : m.canManage ? (
+        // No app there: the command is the way, shown open.
+        <>
+          <GroupedFooter>
+            {system ? t("machines.access.grantTextAdmin") : t("machines.access.grantTextTerminal")}
+          </GroupedFooter>
+          <CommandBlock command={grant} />
         </>
       ) : (
         <GroupedFooter>

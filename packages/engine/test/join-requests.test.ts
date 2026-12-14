@@ -568,7 +568,7 @@ describe("answering", () => {
     expect(rendered.subject).toBe("Your request to join wasn't approved");
     expect(rendered.html).toContain(
       // Its last two words are longer than half a phone's line: left free, not held.
-      "“Only &lt;b&gt;studio&lt;/b&gt; people”</td>",
+      "“Only &lt;b&gt;studio&lt;/b&gt; people”</p>",
     );
     expect(rendered.html).not.toContain("<b>studio</b>");
     expect((await notices()).every((n) => n.doneAt !== null)).toBe(true);

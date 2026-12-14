@@ -193,10 +193,7 @@ export function EmailSteps({
       t(modeKey(preview, "invite.nameLead")),
     ],
     password: wrong ? [t("auth.flow.wrong")] : [calledYou, t("invite.passwordLead")],
-    social:
-      linked.length > 0
-        ? [calledYou, t("invite.socialLead", { providers: providerNames })]
-        : [calledYou, t("auth.flow.socialLead")],
+    social: linked.length > 0 ? [calledYou, t("invite.socialLead", { providers: providerNames })] : [calledYou],
   };
   const [title, lead] = bubble[step];
   const expression = wrong ? "cross" : wink ? "wink" : secret ? "closed" : undefined;

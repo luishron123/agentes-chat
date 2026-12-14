@@ -173,7 +173,7 @@ describe("the event pill", () => {
     expect(line).not.toContain('" · "');
   });
 
-  test("a decided approval keeps its card: who decided, its date in the time slot, Cancel as an action, the reason under it", () => {
+  test("a decided approval is one line in the stream: who decided and what, its date, Cancel as an action, the reason", () => {
     const cards = src("features/chat/cards.tsx");
     const answer = cards.slice(
       cards.indexOf("function useApprovalAnswer("),
@@ -185,17 +185,16 @@ describe("the event pill", () => {
     expect(answer).toContain("time: endedAt ? when.short(endedAt) : undefined");
     expect(answer).toContain('label={t("approval.ahead.cancel")}');
     expect(answer).toContain('t("approval.reasonLine", { reason: a.reason })');
-    // The same card waiting and decided, alone or with others: no pill takes its place.
-    expect(cards).not.toContain("<AskDone");
+    // No card stays once decided: the pill (`AskDone`), alone or with the others of its card.
+    expect(cards).toContain("<AskDone");
+    expect(cards).toContain('if (a.status !== "pending") return <ApprovalDone approval={a} />;');
     expect(cards).toContain(
       "if (items.length > 1) return <ApprovalGroupAsk items={items} />;\n  return <ApprovalAsk approval={a} />;",
     );
-    // The card says it where its decision was, and stops telling the conversation it waits.
+    // The card stops telling the conversation it waits.
     const asks = src("features/chat/asks.tsx");
     expect(asks).toContain("{pillWords(answer.time ? ");
     expect(asks).toContain("if (!store || !card || ended) return;");
-    // Answered on screen, how it ended fades in where the buttons were; the card's height never animates (the list
-    // sizes its row), and what it holds when it mounts again just shows.
     expect(asks).not.toContain("LinearTransition");
     expect(asks).toContain("<LayoutAnimationConfig skipEntering>");
   });

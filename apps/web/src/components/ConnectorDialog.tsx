@@ -841,7 +841,6 @@ function ToolsPage({ item, editable }: { item: ConnectedItem; editable: boolean 
   const editing = editable && server !== null;
   return (
     <DialogBody className="conn-page conn-tools">
-      {!server && <p className="muted">{t("toolReview.catalogLead", { name: itemName(t, item) })}</p>}
       {server?.toolsError && <Alert>{t("toolReview.unreadable", { reason: server.toolsError })}</Alert>}
       {tools.length > SEARCH_FROM && <ToolSearch value={query} onChange={setQuery} />}
       {tools.length === 0 && !server?.toolsError && <p className="muted">{t("toolReview.noTools")}</p>}

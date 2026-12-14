@@ -442,10 +442,6 @@ html:not([data-pointer]) .brw-key:focus-visible {
 /* ---------- the agent's browser in its card ---------- */
 .brw-ac {
   position: relative;
-  max-width: var(--msg-card-w);
-  border-radius: 18px;
-  background: var(--raised);
-  box-shadow: var(--e1), var(--top);
   overflow: hidden;
   animation: brw-grow-in 0.24s var(--out);
 }
@@ -599,7 +595,8 @@ html:not([data-pointer]) .brw-ac__tt:focus-visible {
 /* Concentric with the card: its 18 less the stage's 10. */
 .brw-ac__page {
   position: relative;
-  border-radius: 8px;
+  /* Concentric with the card (`--msg-card-r`) round the stage's 10px padding. */
+  border-radius: calc(var(--msg-card-r) - 10px);
   overflow: hidden;
   box-shadow: var(--e2);
   background: var(--site-paper);
@@ -1483,9 +1480,10 @@ html:not([data-pointer]) .brw-trail__ext:focus-visible {
 /* The page always in view; the frame's top says where it is and what it does now (its steps on hover);
    Assumir, Parar and full screen show over the page on hover. In control, the frame turns graphite. */
 .brw-ac.brw-mf {
-  max-width: var(--msg-card-w);
   padding: 0 5px 5px;
-  border-radius: 18px 18px 18px 6px;
+  /* The message cards' corners (`.ac-msgcard`), its own colour: the frame's gradient, no hairline. */
+  border-radius: var(--msg-card-r);
+  border-start-start-radius: var(--msg-card-cut);
   overflow: visible;
   box-shadow: none;
   background: linear-gradient(135deg, var(--mf-a), var(--mf-b));
@@ -1569,14 +1567,14 @@ html:not([data-pointer]) .brw-mf__now:focus-visible {
   background: var(--raised);
 }
 .brw-mf > .brw-mf__top + * {
-  border-top-left-radius: 13px;
-  border-top-right-radius: 13px;
+  border-top-left-radius: calc(var(--msg-card-r) - 5px);
+  border-top-right-radius: calc(var(--msg-card-r) - 5px);
   overflow: hidden;
 }
-/* Concentric with the frame (its radius minus the 5px inset): round bottom right, the cut corner bottom left. */
+/* Concentric with the frame (its radius minus the 5px inset), at both bottom corners. */
 .brw-mf > :last-child:not(.brw-mf__top) {
-  border-bottom-left-radius: 2px;
-  border-bottom-right-radius: 13px;
+  border-bottom-left-radius: calc(var(--msg-card-r) - 5px);
+  border-bottom-right-radius: calc(var(--msg-card-r) - 5px);
   overflow: hidden;
 }
 .brw-mf .brw-ac__stage {
@@ -1737,7 +1735,8 @@ html:not([data-pointer]) .brw-mf__now:focus-visible .brw-mf__hist {
 .brw-ac.brw-trail.brw-mf-end,
 .brw-ac.brw-trail.brw-mf-end.is-open {
   max-width: var(--msg-card-w);
-  border-radius: var(--radius-item) var(--radius-item) var(--radius-item) 4px;
+  border-radius: var(--msg-card-r);
+  border-start-start-radius: var(--msg-card-cut);
   background: color-mix(in srgb, var(--mf-a) 14%, var(--raised));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--mf-a) 25%, transparent);
 }
@@ -1793,7 +1792,7 @@ html:not([data-pointer]) .brw-mf-end__row:focus-visible {
 .brw-ac.brw-mf-end .brw-mf-end__log {
   margin: 0 5px 5px;
   border-top: 0;
-  border-radius: calc(var(--radius-item) - 5px) calc(var(--radius-item) - 5px) calc(var(--radius-item) - 5px) 2px;
+  border-radius: var(--radius-xs) var(--radius-xs) calc(var(--msg-card-r) - 5px) calc(var(--msg-card-r) - 5px);
   background: var(--raised);
 }
 

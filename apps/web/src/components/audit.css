@@ -205,11 +205,6 @@ html:not([data-pointer]) .audit-row:focus-visible {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.audit-panel__hint {
-  margin: 8px 0 0;
-  font-size: 13px;
-  color: var(--faint);
-}
 .audit-kv {
   display: flex;
   flex-direction: column;

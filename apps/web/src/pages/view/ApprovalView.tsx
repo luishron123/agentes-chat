@@ -78,7 +78,7 @@ function ApprovalForm({
   const change = approvalChange(approval);
   const busy = decide.isPending;
   return (
-    <Said title={t("surface.view.approval.lead")}>
+    <Said>
       <ApprovalCard
         status="waiting"
         who={

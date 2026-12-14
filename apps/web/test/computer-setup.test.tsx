@@ -347,10 +347,6 @@ describe("Configurações → Computadores: the workspace's own computer", () =>
     expect(screen().queryByRole("region", { name: "Computador da Acme" })).toBeNull();
     const first = document.querySelector(".dv-row") as HTMLElement;
     expect(first.querySelector(".dv-row__name")?.textContent).toBe("Computador da Acme");
-    const words = document.body.textContent ?? "";
-    expect(words).toContain(
-      "Onde seus agentes trabalham: o computador do workspace e os dispositivos que as pessoas conectam.",
-    );
     expect(screen().queryByRole("region", { name: "Qual computador cada agente usa" })).toBeNull();
 
     // Its page: its name, size and agents, Open beside each; no system, folder, Remove or "Para liberar mais".

@@ -801,7 +801,6 @@
       "channel.visibilityPublic",
       "channelMembers.agents",
       "channelRefs.agents",
-      "chat.consultPanel.messages",
       "chat.work.seconds",
       "composer.pc",
       "composer.routine",

@@ -237,9 +237,8 @@ export interface OpenPageCard {
 }
 
 /**
- * What an Open card says, in the turn of the agent that posted it (`by`): first the step the person takes there (its
- * why), else its message's own words (the right hand's note on messages nobody answered), else that the agent suggests
- * it; then its button, which names where it goes. `screen` is the screen's name as the app shows it, an agent's or a
+ * What an Open card says: the step the person takes there (its why), else its message's own words (the right hand's
+ * note on messages nobody answered), else nothing; then its button, which names where it goes. `screen` is the screen's name as the app shows it, an agent's or a
  * channel's (no `#`) for those pages, quoted so it reads in every language whatever its gender or case; `web`: the
  * phone opens it on the website.
  */
@@ -247,14 +246,14 @@ export function openPageWords(
   t: TFunction,
   card: OpenPageCard,
   message: { body: string; meta?: Record<string, unknown> | null },
-  { by, screen, web = false, locale }: { by: string; screen: string; web?: boolean; locale?: string },
+  { screen, web = false, locale }: { screen: string; web?: boolean; locale?: string },
 ): { lead: string; button: string } {
   // The words every offer's message carries for pushes ("Open a screen") say nothing the button doesn't.
   const words =
     message.meta?.bodyCode === "action_open_page"
       ? ""
       : serverBody(t, message.body, message.meta ?? undefined, locale).trim();
-  const lead = card.why.trim() || words || t("rightHand.open.suggests", { agent: by });
+  const lead = card.why.trim() || words;
   const button =
     card.page === "agent"
       ? t("rightHand.open.agent", agentGrammar(screen))
@@ -1157,16 +1156,8 @@ export function packageFan(total: number, active: number) {
   };
 }
 
-/** The same confirmation and schedule on both screens. A schedule is local wall time in the named zone. */
-export function packageWords(t: TFunction, locale: string, card: PackageCard) {
-  const format = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
-  const days = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
-  const schedules = card.schedules.map((r) => {
-    const day = r.weekdays.length
-      ? r.weekdays.map((code) => format.format(new Date(Date.UTC(2024, 0, 1 + days.indexOf(code))))).join(", ")
-      : t("agentPackage.daily");
-    return `${r.name} · @${r.agent} · ${day} ${r.time} (${r.timezone})`;
-  });
+/** The same counts and outcome on both screens. */
+export function packageWords(t: TFunction, card: PackageCard) {
   const { skills, pages, columns, tasks, routines, scripts } = card.totals;
   const counts = [
     { label: t("skills.title"), total: skills },
@@ -1183,12 +1174,8 @@ export function packageWords(t: TFunction, locale: string, card: PackageCard) {
         : card.state === "invalid"
           ? t(`agentPackage.${card.problem ?? "archive"}`)
           : null;
-  const notes = [
-    t("agentPackage.trust"),
-    ...(routines ? [t("agentPackage.scheduled")] : []),
-    ...(scripts ? [t("agentPackage.scripts", { total: scripts })] : []),
-  ];
-  return { counts, schedules, notes, end };
+  const notes = scripts ? [t("agentPackage.scripts", { total: scripts })] : [];
+  return { counts, notes, end };
 }
 
 /** Review text comes from the archive. Both screens render it as plain text, including file and folder names. */
@@ -1223,6 +1210,14 @@ export function packageSections(t: TFunction, locale: string, data: PackageDetai
         text: task.description,
       });
   }
-  for (const r of data.routines) rows.push({ title: `${r.name} · @${r.agent}`, text: r.prompt });
+  // When each routine runs on its own, first: what installing it agrees to. Local wall time in the named zone.
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+  const days = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+  for (const r of data.routines) {
+    const day = r.weekdays.length
+      ? r.weekdays.map((code) => weekday.format(new Date(Date.UTC(2024, 0, 1 + days.indexOf(code))))).join(", ")
+      : t("agentPackage.daily");
+    rows.push({ title: `${r.name} · @${r.agent}`, text: `${day} ${r.time} (${r.timezone})\n\n${r.prompt}` });
+  }
   return rows;
 }

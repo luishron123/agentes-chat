@@ -234,6 +234,8 @@ function ComputerSection({ agent }: { agent: Agent }) {
   }
   const now = new Date(nowMs);
   const state = entryState(f, nowMs);
+  // It uses neither a screen nor a browser: nothing to show, so no section saying so (its page has the details).
+  if (state.kind === "noScreen" || state.kind === "noBrowser") return null;
   const surface = surfaceOf(f);
   const last = view.steps.at(-1);
   const line = entryLine(t, state, {

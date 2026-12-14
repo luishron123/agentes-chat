@@ -261,7 +261,7 @@ export function WorkCard({
             icon={<Icon name={choice === "none" ? "dash" : "computer"} size={16} />}
             label={t("agentPage.work.cell.computer")}
             value={machine ? machine.name : choice ? noComputer.label(choice) : null}
-            sub={waiting ? t(waiting.chipKey) : choice === "none" ? t("computer.target.noneText") : null}
+            sub={waiting ? t(waiting.chipKey) : null}
             open={open === "computer"}
             openLabel={t("agentPage.work.open.computer", g)}
             onOpen={can("machine") ? () => onOpen("computer") : undefined}

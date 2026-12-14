@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import type { AgentStatusLine, WorkView } from "../api/types";
 import { runErrorText } from "./errors";
-import { formatTime, keepWhole, lowerFirst, upperFirst } from "./format";
+import { formatTime, keepWhole, lowerFirst } from "./format";
 import { plainLines } from "./markdown";
 import { usageWhen } from "./plan-usage";
 
@@ -131,27 +131,13 @@ export function workLine(t: TFunction, w: WorkView, c: WorkLineContext): WorkLin
     };
   const wait = w.state ? waits[w.state] : undefined;
   if (wait) return { ...base, tone: "waiting", text: say(wait), result: null };
-  const next = w.nextUpdateAt ? Date.parse(w.nextUpdateAt) - now.getTime() : null;
-  const parts = [say("work.line.working", { duration: workDuration(t, now.getTime() - since) })];
-  if (next !== null)
-    parts.push(
-      next > 60_000 ? say("work.line.next", { minutes: Math.round(next / 60_000) }) : say("work.line.nextSoon"),
-    );
-  return { ...base, tone: "working", text: parts.join(" · "), result: null };
-}
-
-/**
- * When a working agent says more, as a line of its own under its last update ("Próximo update em ~9 min"); null when
- * it promised none.
- */
-export function nextUpdateLine(t: TFunction, w: Pick<WorkView, "nextUpdateAt">, now = new Date(), locale?: string) {
-  if (!w.nextUpdateAt) return null;
-  const say = loose(t);
-  const left = Date.parse(w.nextUpdateAt) - now.getTime();
-  return upperFirst(
-    left > 60_000 ? say("work.line.next", { minutes: Math.round(left / 60_000) }) : say("work.line.nextSoon"),
-    locale,
-  );
+  // How long it has been at it, alone: when it says more next is its own cadence, nothing a person needs at a glance.
+  return {
+    ...base,
+    tone: "working",
+    text: say("work.line.working", { duration: workDuration(t, now.getTime() - since) }),
+    result: null,
+  };
 }
 
 /**

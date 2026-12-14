@@ -320,7 +320,6 @@ function VoiceSetupOffer({ card }: { card: Extract<Card, { kind: "voice_setup" }
 function OpenScreen({ message, card }: { message: Message; card: Extract<Card, { kind: "open_page" }> }) {
   const { t, i18n } = useTranslation();
   const { orgId, org } = useOrg();
-  const dir = useDirectory();
   const agents = useAgents(orgId);
   const channels = useChannels(orgId);
   const page = APP_PAGES[card.page];
@@ -335,7 +334,6 @@ function OpenScreen({ message, card }: { message: Message; card: Extract<Card, {
   const allowed = Boolean(here || web) && (!page.may || can(org, page.may));
   const agentId = message.author.id ?? "";
   const { lead, button } = openPageWords(t, card, message, {
-    by: dir.agentById.get(agentId)?.name ?? t("channel.unknownAgent"),
     screen,
     web: !here,
     locale: i18n.language,

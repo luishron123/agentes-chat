@@ -101,7 +101,7 @@ import { type Dir, Face, Headline, joinerOf, nameOf, SystemFace, sayWords } from
 import { useOrg } from "@/components/org-context";
 import { UsageLimitActions } from "@/components/PeopleUsage";
 import { AllowTalkButton } from "@/components/ReachLines";
-import { RequestCard, RequestChoices, RequestKeys } from "@/components/RequestCard";
+import { RequestCard, RequestChoices } from "@/components/RequestCard";
 import { ChangeRequestCard } from "@/components/RightHandCards";
 import { CardSky, colorOf, prepareBurst } from "@/components/Sky";
 import { TalkRequestActions } from "@/components/TalkAsks";
@@ -990,9 +990,7 @@ function InboxRead({
           </>
         }
         actions={
-          resolving || s.replying ? undefined : suggestions.length > 0 ? (
-            <RequestKeys count={suggestions.length} />
-          ) : (
+          resolving || s.replying || suggestions.length > 0 ? undefined : (
             <Button variant="primary" size="sm" icon="reply" onClick={() => h.onReply(n)}>
               {t("notifications.reply")}
             </Button>

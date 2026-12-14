@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { within } from "storybook/test";
+import { userEvent, waitFor, within } from "storybook/test";
 import { cover } from "./cover";
 import { desktopWindow, press, routeAt, words } from "./window";
 
@@ -28,7 +28,14 @@ export const FromSettings: StoryObj = desktopWindow(
   `window=app&scenario=here&mac=ready&requests=0&${routeAt({ screen: "settings", section: "activity" })}`,
   {
     play: async () => {
-      await press(words().report.button);
+      // Send a report waits in Activity's ⋯, on the dialog's head.
+      const more = await waitFor(() => {
+        const button = document.querySelector<HTMLElement>(".dk-sx__acts button");
+        if (!button) throw new Error("Activity's ⋯ isn't there yet");
+        return button;
+      });
+      await userEvent.click(more);
+      await userEvent.click(await within(document.body).findByRole("menuitem", { name: words().report.button }));
       await within(document.body).findByRole("dialog", { name: words().report.title });
     },
   },

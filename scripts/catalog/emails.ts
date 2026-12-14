@@ -306,7 +306,6 @@ export const EMAILS: Record<string, Sample | ((locale: EmailLocale) => Sample)> 
   computer_ready: {
     kind: "computer_ready",
     orgName: "Acme",
-    specs: { cpus: 4, memoryGb: 8, diskGb: 100 },
     needsAi: true,
     hasAgents: true,
     crew: [THEO, ADA, LIA, ATLAS],
@@ -315,7 +314,6 @@ export const EMAILS: Record<string, Sample | ((locale: EmailLocale) => Sample)> 
   "computer_ready-no-agents": {
     kind: "computer_ready",
     orgName: "Acme",
-    specs: null,
     needsAi: false,
     hasAgents: false,
     url: ORG_URL,

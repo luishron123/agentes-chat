@@ -241,7 +241,7 @@ describe("The room a bubble's last line keeps for its time", () => {
 });
 
 describe("a row with no bubble in a DM", () => {
-  test("a request alone is its bubble: no line over it, its first line the agent and what it asks, no time", async () => {
+  test("a request alone is its bubble: no line over it, its first line what it asks for, no time", async () => {
     const state = seedState();
     const channelId = seedDm(state, { type: "agent", id: ADA_ID }, { body: "x" });
     state.messages = [
@@ -257,16 +257,14 @@ describe("a row with no bubble in a DM", () => {
     expect(card.dataset.look).toBe("bubbles");
     expect(card.dataset.names).toBeUndefined();
     // The card is the bubble (ADR 0273, addendum of 2026-12-03): no line over it, where a time alone beside a face
-    // would read as a broken line. Its first line is what it asks, with no time while it waits, led by the mark of a
-    // request waiting for you: the row already says whose it is, so no face and no sky (addendum of 2026-12-13). The
-    // row's name stays for screen readers.
+    // would read as a broken line. Its first line is what it asks for, with no time while it waits (ADR 0277): the DM
+    // says who asks, the buttons that it asks you, so no face and no sky (addendum of 2026-12-13). The row's name stays
+    // for screen readers.
     expect(card.querySelector(".ac-msg__head")).toBeNull();
     const request = card.querySelector(".rq.rq--alone") as HTMLElement;
-    const head = request.querySelector(".rq__head") as HTMLElement;
-    expect(head.querySelector(".rq__face")).toBeNull();
-    expect(request.querySelector(".ac-approval__sky")).toBeNull();
-    expect(head.firstElementChild?.classList.contains("rq-wait")).toBe(true);
-    expect(head.querySelector(".rq__kind")?.textContent).toBe("Pede sua aprovação");
+    expect(request.querySelector(".rq__head")).toBeNull();
+    expect(request.querySelector(".rq__face, .ac-approval__sky")).toBeNull();
+    expect(request.firstElementChild?.matches(".rq__heading")).toBe(true);
     expect(request.textContent).not.toMatch(/\d{2}:\d{2}/);
     expect(card.querySelector(".ac-visually-hidden .ac-msg__author")?.textContent).toContain("Ada");
   });
@@ -471,19 +469,26 @@ describe("opening at the last read message", () => {
   });
 });
 
-test("in bubbles, the cards under someone else's words are bubbles of that message, a request's corners joined in its turn", () => {
-  // Unlayered, as the cards' own sheets are: in the app's layer (chat/looks.css) their face and corners won.
+test("in bubbles, the cards under someone else's words keep the one frame of a message's cards, a request's corners joined in its turn", () => {
+  // Unlayered, as the cards' own sheets are. No card takes the bubble's fill there: `.ac-msgcard` (the kit) is every
+  // card's frame.
   const looks = readFileSync(new URL("../src/over-pages.css", import.meta.url), "utf8");
-  expect(looks).toMatch(
-    /\.ac-msg\[data-look="bubbles"\]:not\(\.ac-msg--own\)\s*\.ac-msg__body\s*:is\(\.ag-rc, \.ag-rcg, \.rq, \.ag-chg\) \{\s*background: var\(--msg-bubble\);\s*box-shadow: none;\s*border-radius: 18px;/,
-  );
+  expect(looks).not.toMatch(/--msg-bubble/);
   // A request in a conversation draws no sky (ADR 0273, addendum of 2026-12-13), so no rule here places one.
   expect(looks).not.toContain(".rq > .ac-approval__sky");
   expect(looks).toMatch(/\.ac-msg__body > \.ac-msg__text ~ :is\(\.ag-rcs, \.rq, \.ag-chgs\) \{\s*margin-top: 3px;/);
-  // A request joins its turn as a bubble does: squared off toward the words over it and the turn's messages around it.
-  expect(looks).toMatch(/\.ac-msg__body > \.ac-msg__text:has\(~ \.rq\) \{\s*border-bottom-left-radius: 6px;/);
-  expect(looks).toMatch(/"end"\]\):not\(\.ac-msg--own\) \.ac-msg__body > \.rq \{\s*border-top-left-radius: 6px;/);
-  expect(looks).toMatch(/"mid"\]\):not\(\.ac-msg--own\) \.ac-msg__body > \.rq \{\s*border-bottom-left-radius: 6px;/);
+  // A request joins its turn as a bubble does: a bubble's corners, squared off toward the words over it and the turn's
+  // messages around it.
+  expect(looks).toMatch(/:not\(\.ac-msg--own\) \.ac-msg__body > \.rq \{[^}]*border-radius: var\(--bubble-r\);/);
+  expect(looks).toMatch(
+    /\.ac-msg__body > \.ac-msg__text:has\(~ \.rq\) \{\s*border-bottom-left-radius: var\(--bubble-r-joined\);/,
+  );
+  expect(looks).toMatch(
+    /"end"\]\):not\(\.ac-msg--own\) \.ac-msg__body > \.rq \{\s*border-top-left-radius: var\(--bubble-r-joined\);/,
+  );
+  expect(looks).toMatch(
+    /"mid"\]\):not\(\.ac-msg--own\) \.ac-msg__body > \.rq \{\s*border-bottom-left-radius: var\(--bubble-r-joined\);/,
+  );
   expect(looks).not.toContain("rq--alone");
   const base = readFileSync(new URL("../src/chat/looks.css", import.meta.url), "utf8");
   expect(base).not.toContain(".ag-rcg, .rq) {");

@@ -243,10 +243,8 @@
     "mission": "미션",
     "unreadLabel_other": "안 읽음 {{count}}개",
     "newChannel": "새 채널",
-    "newChannelHint": "팀이나 주제별로",
     "channelPlaceholder": "채널 이름, 예: 마케팅",
     "createChannel": "채널 만들기",
-    "newChannelHintPersonal": "한 주제를 여러 에이전트와 함께",
     "channelPlaceholderPersonal": "이름, 예: 여행",
     "createChannelPersonal": "그룹 대화 만들기",
     "waitIn": "{{where}}에서",
@@ -287,13 +285,9 @@
     "to": "받는 사람:",
     "people": "사람",
     "search": "사람 또는 에이전트",
-    "agentHint": "이름과 하는 일",
     "create": "만들기",
-    "taskHint": "담당자와 마감일 포함",
     "routineHint": "에이전트가 일정에 맞춰 알아서 해요",
     "wikiPage": "Wiki 페이지",
-    "wikiHint": "팀과 에이전트가 읽을 수 있도록",
-    "wikiHintPersonal": "내 에이전트가 읽을 수 있도록",
     "inviteHint": "이메일 또는 링크로",
     "agent": {
       "question": "어떤 일을 하나요?"
@@ -1028,9 +1022,6 @@
     "field": "{{name}} 입력란",
     "fieldHint": "제목 바로 아래에서 {{name}}에게 말하기",
     "parts": "표시할 항목",
-    "widgetsHint": "에이전트의 위젯",
-    "always": "항상",
-    "hint": "핸들을 드래그해 순서를 바꾸세요. 이 휴대폰에만 적용돼요.",
     "reset": "기본값으로 되돌리기",
     "move": "{{name}} 이동",
     "hide": "채팅에서 숨기기",
@@ -1156,10 +1147,6 @@
   },
   "delete": {
     "introGrace": "마음을 바꿀 수 있는 시간은 7일이에요.",
-    "goes": {
-      "account": "계정, 접근 권한, 세션이 모두 사라져요.",
-      "phones": "이 휴대폰과 다른 기기에서 더 이상 알림을 받지 않아요."
-    },
     "addPasswordFirst": "먼저 웹사이트에서 계정에 비밀번호를 추가한 다음 여기에 입력하세요.",
     "addPasswordWeb": "웹사이트에서 비밀번호 추가",
     "onThisComputer": "이 서버를 실행하는 컴퓨터의 agentes.chat 앱에서 삭제하세요.",
@@ -1862,12 +1849,6 @@
         "everyone": "워크스페이스의 모든 사람",
         "people": "일부 사람 또는 역할만"
       },
-      "modeText": {
-        "owner": "나, 그리고 나를 위해 일하는 에이전트.",
-        "ownerOf": "{{name}} 님, 그리고 그분을 위해 일하는 에이전트.",
-        "everyone": "워크스페이스에 있는 모든 사람의 에이전트가 사용할 수 있어요.",
-        "people": "에이전트가 이 기기를 사용할 수 있는 사람과 역할을 고르세요."
-      },
       "people": "사람 및 역할",
       "pickSomeone": "사람이나 역할을 하나 이상 고르세요.",
       "narrowOnly": "{{name}} 님의 기기는 사용 범위를 좁힐 수만 있고 넓힐 수는 없어요.",
@@ -1992,7 +1973,6 @@
       "step5Hint": "에이전트가 이 iPhone에서 탭하고 입력할 수 있도록 {{host}}이(가) 설치하는 앱이에요. 설치되면 이 목록에 나타나요.",
       "step5Text": "설정 › 일반 › VPN 및 기기 관리. 개발자 이름을 탭한 다음 신뢰를 탭하세요.",
       "waiting": "{{host}}이(가) 인식하기를 기다리는 중",
-      "footer": "나머지는 Mac이 해요. Mac이 켜져 있는 동안 7일마다 테스트 도우미를 갱신해요.",
       "tooOld": "이 iPhone은 iOS {{version}}을(를) 쓰는데 에이전트에는 iOS 17 이상이 필요해요. 가능하면 업데이트하거나 더 새로운 iPhone을 쓰세요.",
       "xcodeOld": "이 iPhone은 {{host}}의 Xcode가 아는 것보다 새로운 iOS {{version}}을(를) 써요. 그 Mac에 Xcode {{major}}을(를) 설치한 다음 터미널에서 xcrun devicectl manage ddis update를 실행하세요.",
       "teamMissing": "Xcode에 로그인되어 있지만 아직 팀이 표시되지 않아요. Xcode에서 아무 iOS 앱이나 만들고 Signing & Capabilities에서 팀을 고른 다음 이 iPhone에서 한 번 실행하세요.",
@@ -2068,7 +2048,6 @@
     "asks": "{{text}} · 승인을 요청해요",
     "connect": "연결",
     "keyLabel": "{{name}} 키",
-    "keyHelp": "암호화해서 저장해요. 나도 에이전트도 다시 볼 수 없어요.",
     "keyShort": "키가 너무 짧은 것 같아요.",
     "paste": "붙여넣기",
     "addressLabel": "주소",
@@ -2101,26 +2080,8 @@
       "missing": "이 서비스는 더 이상 카탈로그에 없습니다.",
       "connected": "연결됨",
       "open": "연결 열기",
-      "category": "카테고리",
-      "tools": "도구",
-      "toolsAsk_other": "{{count}}개는 승인이 필요",
-      "toolsAskNone": "승인이 필요한 도구 없음",
-      "toolsLater": "연결 후 표시",
-      "who": "연결할 수 있는 사람",
-      "whoAdmins": "{{org}} 관리자",
-      "whoRuns": "워크스페이스 관리자",
-      "whoYou": "나 자신",
-      "signIn": "로그인 방식",
-      "how": {
-        "signIn": "내 계정",
-        "key": "키",
-        "either": "계정 또는 키"
-      },
       "canTitle": "에이전트가 하는 일",
-      "address": "주소",
-      "addressNote": "에이전트는 연결된 계정으로 이 주소를 사용합니다. 각 에이전트는 허용한 것만 받습니다.",
-      "host": "연결 대상",
-      "more": "{{category}}의 다른 서비스"
+      "address": "주소"
     },
     "fromAgent": "앱 연결",
     "githubApp": {
@@ -2150,7 +2111,6 @@
     "ask": {
       "called": "{{name}}님이 {{org}}에 초대했어요.",
       "calledNoName": "{{org}}의 초대예요.",
-      "approves": "{{org}}의 누군가가 참여를 승인해요.",
       "youTitle": "이제 함께하기만 하면 돼요.",
       "emailConfirmed": "이메일 확인됨",
       "haveAccount": "계정이 있어요",
@@ -2211,8 +2171,6 @@
     "shareMessage": "agentes.chat에서 {{org}}에 참여하세요: {{url}}",
     "failed": "저장하지 못했어요. 다시 시도해 주세요.",
     "purposeLead": "{{first}}님, 안녕하세요. 나중에 바꿀 수 있어요.",
-    "nameFrom": "이름은 이메일 주소의 {{domain}}에서 가져왔어요.",
-    "nameSeen": "이름과 로고는 팀 전체가 볼 수 있어요.",
     "logoFailed": "로고를 올리지 못했어요. 설정에서 바꿀 수 있어요.",
     "orPick": "또는 일을 고르세요",
     "askTitle": "{{app}}에게 부탁하기",
@@ -2253,8 +2211,6 @@
     "stepOf": "{{step}}/{{total}}",
     "forAgent": "{{name}}용. 계정은 {{computer}}에 남아요.",
     "forAgent_female": "{{name}}용. 계정은 {{computer}}에 남아요.",
-    "forAgentKey": "{{name}}은(는) 이 키로 생각해요. 사용한 만큼 제공사에 직접 결제해요.",
-    "forAgentKey_female": "{{name}}은(는) 이 키로 생각해요. 사용한 만큼 제공사에 직접 결제해요.",
     "useOn": "{{name}}에 사용",
     "useOn_female": "{{name}}에 사용"
   },
@@ -2269,7 +2225,6 @@
   },
   "settings": {
     "edit": "워크스페이스 편집",
-    "editSub": "이름, 로고, 시간대, 에이전트가 아는 내용",
     "group": {
       "org": "워크스페이스",
       "people": "사람"
@@ -2420,7 +2375,6 @@
     "whoCan": "할 수 있는 사람",
     "someRoles": "일부 역할만",
     "losing": "더 이상 할 수 없는 사람: {{names}}.",
-    "nobodyLoses": "잃는 사람이 없어요.",
     "everyoneGets": "모든 사람이 할 수 있게 돼요.",
     "ownersAlways": "소유자는 항상 할 수 있어요.",
     "noOtherRoles": "아직 다른 역할이 없어요.",
@@ -2446,9 +2400,7 @@
       "noMatch": "“{{q}}”에 맞는 채널이 없어요.",
       "ungrouped": "채널",
       "whoSees": "볼 수 있는 사람",
-      "allSub": "워크스페이스의 누구나 보고 참여할 수 있어요.",
       "invited": "추가된 사람만",
-      "invitedSub": "추가한 사람만 볼 수 있어요. 지금 있는 사람은 그대로예요.",
       "unsee": "지금 있는 사람은 그대로예요. 더 이상 볼 수 없는 사람: {{names}}."
     },
     "agents": {
@@ -2484,14 +2436,10 @@
     "newItem": "새 항목",
     "search": "Vault 검색",
     "noResults": "“{{q}}”에 맞는 결과가 없어요.",
-    "personalText": "나만 볼 수 있어요. 내가 부탁할 때만 에이전트가 사용해요.",
-    "teamText": "팀의 로그인, 키, 연락처예요. 각 항목을 누가 볼지, 어떤 에이전트가 쓸지 내가 정해요.",
-    "teamReadText": "워크스페이스의 키를 관리하는 사람이 나와 공유한 항목이에요.",
     "missing": "사라짐",
     "usedAt": "{{when}} 사용",
     "neverUsed": "아직 사용 안 함",
     "kindTitle": "저장할 항목",
-    "teamAudience": "워크스페이스의 모든 사람이 볼 수 있어요. 저장한 뒤에 범위를 좁힐 수 있어요.",
     "savedToVault": "Vault에 저장했어요",
     "tab": {
       "team": "팀",
@@ -2515,11 +2463,9 @@
       "contact": "에이전트가 양식에 채우는 이름, 회사, 이메일, 전화번호, 주소예요."
     },
     "import": {
-      "title": "컴퓨터에서 가져오기",
-      "text": "브라우저나 비밀번호 관리자에서 웹으로 가져와요."
+      "title": "컴퓨터에서 가져오기"
     },
     "connections": {
-      "text": "비밀번호 관리자를 연결하면 거기에 보관된 로그인을 에이전트가 사용해요. 아무것도 복사되지 않아요. 비밀번호는 쓸 때만 읽어요.",
       "connected": "연결됨",
       "add": "연결",
       "none": "여기서는 연결할 수 있는 비밀번호 관리자가 없어요.",
@@ -2529,13 +2475,9 @@
       "title": "{{name}} 연결",
       "reconnectTitle": "{{name}} 다시 연결",
       "action": "연결",
-      "text": "에이전트는 {{name}}에 보관된 로그인을 비밀번호를 보지 않고 사용해요.",
       "steps": "연결 방법",
       "guide": "{{name}} 안내서 열기",
       "fields": "입력 정보",
-      "private": "이 정보는 암호화되어 보관되고 다시는 표시되지 않아요.",
-      "teamHelp": "워크스페이스의 모든 사람이 항목을 보고, 모든 에이전트가 쓸 수 있어요. 다음에 조정할 수 있어요.",
-      "personalHelp": "항목은 나만 볼 수 있고, 내가 부탁할 때 에이전트가 사용해요.",
       "checking": "{{name}}에서 확인하는 중…",
       "connected": "{{name}} 연결됨",
       "reconnected": "{{name}} 다시 연결됨",
@@ -2552,7 +2494,6 @@
       "syncDone": "동기화했어요",
       "reconnect": "다시 연결",
       "change": "로그인 정보 변경",
-      "readOnly": "{{name}}의 로그인은 {{name}}에서 바꿔요. 여기서는 누가 쓸지 정해요.",
       "disconnect": "연결 해제",
       "disconnectTitle": "{{name}} 연결을 해제할까요?",
       "disconnectText_other": "항목 {{count}}개가 Vault에서 빠지고 에이전트가 더 이상 쓰지 않아요. {{name}}에서는 아무것도 바뀌지 않아요.",
@@ -2565,10 +2506,8 @@
       "unreadable": "이 연락처의 정보를 여기서 읽을 수 없습니다. 관리하는 사람이 다시 입력하고 저장할 수 있습니다.",
       "externalText": "{{name}}에서 가져온 항목이에요. 이름, 주소, 사용자 이름, 비밀번호는 거기서 바꾸세요.",
       "noValue": "아직 저장된 값이 없어요.",
-      "sealedHelp": "보안을 위해 여기에 저장한 내용은 다시 보이지 않아요.",
       "changePassword": "비밀번호 변경",
       "changeValue": "값 변경",
-      "changeHelp": "저장하면 에이전트가 새 값을 써요.",
       "hidden": "숨겨짐",
       "saved": "저장했어요",
       "delete": "삭제",
@@ -2638,8 +2577,6 @@
     "access": {
       "title": "접근 권한이 있는 사람",
       "defaultTitle": "기본 접근 권한",
-      "defaultText": "누군가 항목별로 바꾸기 전까지 항목은 이 설정을 따라요.",
-      "teamText": "누가 볼지, 그 사람들을 위해 어떤 에이전트가 쓸지 고르세요.",
       "people": "사람",
       "persons": "특정 사람",
       "roles": "역할",
@@ -2653,7 +2590,6 @@
       "everyoneOut": "아니요",
       "levelIn": "접근 가능",
       "levelOut": "접근 권한 없음",
-      "everyoneHelp": "역할과 사람을 고르려면 “워크스페이스의 모든 사람”을 누르세요.",
       "managersHelp": "워크스페이스의 키를 관리하는 사람은 팀 항목을 항상 볼 수 있어요.",
       "managersOnly": "키를 관리하는 사람만",
       "inRole": "{{role}} 역할의 사람",
@@ -2684,8 +2620,7 @@
       "routine": "루틴 {{name}}"
     },
     "uses": {
-      "title": "최근 사용",
-      "none": "아직 사용하지 않았어요."
+      "title": "최근 사용"
     },
     "card": {
       "save": "Vault에 저장",

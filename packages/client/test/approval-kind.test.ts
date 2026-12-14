@@ -277,6 +277,15 @@ describe("an approval's title", () => {
     expect(title("send_dm", "Message bea", { person: "bea", text: "oi" })).toBe("Enviar mensagem direta");
     expect(approvalRisk({ tool: "send_dm", scope: "" })).toBe("normal");
     expect(approvalRisk({ tool: "slack_send_dm", scope: "" })).toBe("high");
+    // A connection named for sending makes none of its tools a send: only the tool's own name counts.
+    const broadcast = { tool: "millionsend_create_broadcast", scope: "custom:c1:write", params: {} };
+    expect(approvalRisk({ ...broadcast, connector: "millionsend" })).toBe("normal");
+    expect(approvalTraits({ ...broadcast, connector: "millionsend" })).toEqual([]);
+    expect(approvalRisk({ ...broadcast, connector: "custom", title: "MillionSend: Create broadcast" })).toBe("normal");
+    expect(approvalRisk({ ...broadcast, tool: "millionsend_send_broadcast", connector: "millionsend" })).toBe("high");
+    // A connector id is matched as itself, never as a pattern.
+    expect(approvalRisk({ ...broadcast, tool: "mail.x_send_it", connector: "mail.x" })).toBe("high");
+    expect(approvalRisk({ ...broadcast, tool: "c++_create_it", connector: "c++" })).toBe("normal");
     expect(title("slack_2_list_channels", "Slack (Acme): List channels", {}, "custom")).toBe("Listar canais");
     expect(
       title("crm_COMPOSIO_MULTI_EXECUTE_TOOL", "CRM: GITHUB_CREATE_AN_ISSUE, SLACK_LIST_CHANNELS", {}, "custom"),

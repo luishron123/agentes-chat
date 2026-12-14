@@ -143,11 +143,6 @@
   list-style: none;
 }
 
-/* In the members column: on its heading's words, the heading's own 8 under it (no group gap on top). */
-.call-members .voice-roster {
-  padding-inline-start: var(--space-2);
-}
-
 .voice-roster__row {
   gap: var(--space-2);
   min-height: var(--control-h-sm);
@@ -180,12 +175,6 @@
   gap: var(--space-3);
   max-width: var(--msg-card-w);
   margin-top: var(--space-2);
-}
-
-.call-recap__who {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
 }
 
 .call-recap__sec {

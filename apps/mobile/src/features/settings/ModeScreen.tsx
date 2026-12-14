@@ -7,22 +7,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, TextInput } from "react-native";
 import { useOrg } from "@/providers/org";
-import {
-  Button,
-  fieldText,
-  GROUPED_ROW,
-  GroupedFooter,
-  GroupedHeader,
-  GroupedList,
-  GroupedRow,
-  Text,
-  useToast,
-} from "@/ui";
+import { Button, fieldText, GROUPED_ROW, GroupedHeader, GroupedList, GroupedRow, Text, useToast } from "@/ui";
 import { useColors } from "../shared/hooks";
 import { errorHaptic, goBack, successHaptic } from "../shared/parts";
 import { usePersonalView } from "./hooks";
 import { MODE_LINE_ICON } from "./logic";
-import { Gap, ReadOnlyNote, SettingsPage } from "./parts";
+import { Gap, SettingsPage } from "./parts";
 
 /**
  * Switching the workspace between team and personal (ADR 0159 §4), the web's dialog as a pushed screen: from About
@@ -77,6 +67,7 @@ export function ModeScreen() {
     <SettingsPage
       title={t(`personalMode.${words}.title`)}
       locked={update.isPending}
+      readOnly={!editable}
       // The switch is the page's one action: docked under it, in reach however long the list above it.
       {...(editable
         ? {
@@ -97,18 +88,22 @@ export function ModeScreen() {
       <Text variant="body" tone="ink2" style={styles.intro}>
         {t(`personalMode.${words}.lead`)}
       </Text>
-      <Gap />
-      <GroupedList>
-        {modeSwitchLines(to, others ?? 0).map((line) => (
-          <GroupedRow
-            key={line.key}
-            icon={MODE_LINE_ICON[line.icon]}
-            label={t(line.key, { count: line.count })}
-            labelLines={3}
-          />
-        ))}
-      </GroupedList>
-      <GroupedFooter>{t(`personalMode.${words}.stays`)}</GroupedFooter>
+      {/* What changes is for who can switch: a member reads the lead, the lock in the bar says why. */}
+      {editable ? (
+        <>
+          <Gap />
+          <GroupedList>
+            {modeSwitchLines(to, others ?? 0).map((line) => (
+              <GroupedRow
+                key={line.key}
+                icon={MODE_LINE_ICON[line.icon]}
+                label={t(line.key, { count: line.count })}
+                labelLines={3}
+              />
+            ))}
+          </GroupedList>
+        </>
+      ) : null}
       {team && editable ? (
         <>
           <GroupedHeader>{t("personalMode.toTeam.name")}</GroupedHeader>
@@ -129,7 +124,6 @@ export function ModeScreen() {
           </GroupedList>
         </>
       ) : null}
-      {editable ? null : <ReadOnlyNote />}
     </SettingsPage>
   );
 }

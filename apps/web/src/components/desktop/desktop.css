@@ -12,7 +12,8 @@
   aspect-ratio: 1280 / 900;
   max-height: 560px;
   margin: 0 auto;
-  border-radius: 8px;
+  /* Concentric with the card (`--msg-card-r`) round the stage's 10px padding. */
+  border-radius: calc(var(--msg-card-r) - 10px);
   overflow: hidden;
   background: var(--screen-bg);
   box-shadow: var(--e2);

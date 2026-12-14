@@ -346,12 +346,7 @@ function InviteForm({ family }: { family: boolean }) {
         <>
           <Gap />
           <GroupedList>
-            <GroupedField
-              key="to"
-              stacked
-              label={t("invites.to")}
-              hint={{ name: t("common.about", { label: t("invites.to") }), text: t("members.dialog.pasteHelp") }}
-            >
+            <GroupedField key="to" stacked label={t("invites.to")}>
               {draft.addresses.length > 0 ? (
                 <TokenWrap>
                   {draft.addresses.map((a) => {

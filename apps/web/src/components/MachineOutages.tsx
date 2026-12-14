@@ -217,10 +217,6 @@ export function SwitchComputerDialog({
   // The chosen one can't take the agents anymore (a computer went off, other brains): the first that can.
   const valid = options.some((x) => x.value === target && !x.disabled);
   const value = valid ? target : firstOpen;
-  const names = joinNames(
-    o.agents.map((a) => a.name),
-    t,
-  );
   const nameOf = (agentId: string) => o.agents.find((a) => a.agentId === agentId)?.name ?? agentId;
   const submit = () => {
     const chosen = targets.find((x) => x.machineId === value);
@@ -273,7 +269,6 @@ export function SwitchComputerDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={t("outage.dialog.title")}
-      description={t("outage.dialog.text", { count: o.agents.length, name: o.name, names })}
       closeLabel={t("outage.dialog.close")}
       className="outage-dialog"
     >

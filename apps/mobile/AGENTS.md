@@ -31,7 +31,8 @@ search, widgets), never a component. Each rule names its check. [advisory]: noth
   pull request. [advisory]
 
 - A screen's pictures: a row in `pictures/screens.ts` (and what its data needs in `pictures/worlds.ts`), pictured on an
-  Android emulator on every pull request that touches the app (`.github/workflows/phone.yml`, `tools/catalog/README.md`).
+  Android emulator for main and for a pull request with the label `pictures` (`.github/workflows/phone.yml`,
+  `tools/catalog/README.md`).
   Never change a screen to reach a state for a picture. [advisory]
 - `app/` and `src/` never import `pictures/` or the web tests' fakes: the picture builds swap them in. [step "No made-up
   data in a phone store build" of CI's "Test (new event dialog, phone, desktop)" job reads the store bundle's source map]

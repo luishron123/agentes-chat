@@ -37,6 +37,9 @@
   position: absolute;
   top: calc(var(--window-top) + 18px);
   right: 20px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 .auth__col {
   width: 100%;
@@ -152,19 +155,14 @@
   right: calc((var(--control-h-lg) - var(--control-h-sm)) / 2);
   border-radius: calc(var(--control-r-lg) - (var(--control-h-lg) - var(--control-h-sm)) / 2);
 }
-/* The address whole, however long: it wraps inside the chip, which grows a line for it, its mark and Change on the
-   first line (`ac-iconline`). */
+/* The address whole, however long, as a plain line on the card: it wraps, its mark and Change on the first line
+   (`ac-iconline`). */
 .auth__who {
   display: inline-flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-2);
   align-self: flex-start;
   max-width: 100%;
-  min-height: 32px;
-  padding: var(--space-1) 6px var(--space-1) 12px;
-  border-radius: 10px;
-  background: var(--tray, var(--surface-sunken));
-  box-shadow: inset 0 0 0 1px var(--line);
   font-size: 13.5px;
   line-height: 24px;
   color: var(--ink);

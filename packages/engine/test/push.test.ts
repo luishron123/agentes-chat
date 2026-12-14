@@ -304,6 +304,11 @@ describe("push text", () => {
     // The app's own message to a person of the workspace; a connected chat app's is still a send outside.
     expect(approvalIsHighRisk({ tool: "send_dm", scope: "" })).toBe(false);
     expect(approvalIsHighRisk({ tool: "slack_send_dm", scope: "" })).toBe(true);
+    // Read in the tool's own name: a connection named for sending does not make its draft a send.
+    const broadcast = { tool: "millionsend_create_broadcast", scope: "custom:c1:write" };
+    expect(approvalIsHighRisk(broadcast)).toBe(true);
+    expect(approvalIsHighRisk({ ...broadcast, prefix: "millionsend" })).toBe(false);
+    expect(approvalIsHighRisk({ ...broadcast, tool: "millionsend_send_broadcast", prefix: "millionsend" })).toBe(true);
   });
 });
 

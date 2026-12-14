@@ -1105,11 +1105,9 @@ function RowBody({
   const askAlone = bubbled && askOnly;
   const bubbleHead = askAlone && !compact ? { who: who(true) } : null;
   const nameOrWords = Boolean(inBubble || (nameLine && !askAlone) || pinLine || reportOpened || opener || words);
-  // In bubbles, the cards under these words are bubbles of the same message: its fill (`BubblePartContext`), the one
-  // gap under it (`cardTop`).
-  const bubblePart = bubbled
-    ? { fill: otherFill, face: bubbleFace(otherFill, scheme === "dark"), edge: bubbleEdge }
-    : null;
+  // In bubbles, the cards under these words are parts of the same message (`BubblePartContext`): the one gap under it
+  // (`cardTop`) and its edge over a background, on the cards' own raised face, never the bubble's gray.
+  const bubblePart = bubbled ? { fill: c.raised, edge: bubbleEdge } : null;
   return (
     <>
       {pairRow && m.author.id ? (

@@ -284,12 +284,7 @@ function WhoCan({
               },
             ]}
           />
-          <Lines
-            quiet={[
-              ...(step ? [{ icon: "audienceEveryone" as const, text: step }] : []),
-              { icon: "audienceOwner", text: t("rolesPage.who.owners") },
-            ]}
-          />
+          {step && <Lines quiet={[{ icon: "audienceEveryone", text: step }]} />}
           {save.isError && <Alert>{errorText(t, save.error)}</Alert>}
         </DialogBody>
       </Locked>

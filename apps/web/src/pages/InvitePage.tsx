@@ -682,10 +682,7 @@ function EmailInvitation({
       t(modeKey(preview, "invite.newPasswordLead"), { org }),
     ],
     password: wrong ? [t("auth.flow.wrong")] : [t("auth.flow.password"), t("invite.passwordLead")],
-    social: [
-      calledYou,
-      providers.length > 0 ? t("invite.socialLead", { providers: providerNames }) : t("auth.flow.socialLead"),
-    ],
+    social: providers.length > 0 ? [calledYou, t("invite.socialLead", { providers: providerNames })] : [calledYou],
     forgot: [t("auth.flow.forgot")],
     sent: [t("auth.flow.sent", { email: invited }), t("auth.flow.sentLead")],
   };

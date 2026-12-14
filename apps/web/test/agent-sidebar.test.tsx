@@ -115,6 +115,12 @@ describe("the computer section", () => {
     expect(computer.querySelector(".dm-side__using")?.textContent).toMatch(/^Offline desde /);
   });
 
+  test("an agent that uses neither a screen nor a browser has no computer section", async () => {
+    widthIs(DM_SIDE_WIDE_QUERY);
+    await openDm({ desktop: { available: false, reason: "no_desktop", running: false } });
+    expect(section("Computador")).toBeNull();
+  });
+
   test("a computer with nothing to show: its one line saying why, the way to it, and the computer at rest", async () => {
     widthIs(DM_SIDE_WIDE_QUERY);
     await openDm({ desktop: { available: false, reason: "desktop_unavailable", running: false } });

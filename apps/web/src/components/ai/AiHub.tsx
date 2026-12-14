@@ -42,7 +42,7 @@ import { accountShortName, aiChoiceSetup, hubAccountsInOrder } from "@agentescha
 import { brainLine } from "@agenteschat/client/lib/brain";
 import { computerNameOf } from "@agenteschat/client/lib/computer";
 import { errorText } from "@agenteschat/client/lib/errors";
-import { firstName, formatTokensShort, formatUsd, joinNames, namesText } from "@agenteschat/client/lib/format";
+import { firstName, formatTokensShort, formatUsd, joinNames } from "@agenteschat/client/lib/format";
 import { aiStateOf, connectsPlanFor } from "@agenteschat/client/lib/no-ai";
 import {
   accountName,
@@ -73,7 +73,9 @@ import {
   InfoHint,
   List,
   Locked,
+  MenuItem,
   Meter,
+  MoreMenu,
   OptionList,
   PLAN_ALMOST,
   PlanMeter,
@@ -201,25 +203,25 @@ function UsageState({ usage, signedOut }: { usage: PlanUsage | null; signedOut: 
   );
 }
 
-/** "Lia e Dev pensam com ela": the agents an account thinks for, their faces first. */
+/** At most this many faces on an account's row and its Agentes row, then their count. */
+const AGENT_FACES = 4;
+
+/** The faces of the agents an account thinks for, their names on hover. Nothing when none does. */
 function AccountAgents({ logins }: { logins: readonly AiHubAccount[] }) {
   const { t } = useTranslation();
   const { org } = useOrg();
   const dir = useDirectory(org.id);
   const ids = [...new Set(logins.flatMap((l) => l.usedByIds ?? []))];
   const names = [...new Set(logins.flatMap((l) => l.usedBy))];
-  if (names.length === 0) return <span className="aa-agents">{t("aiHub.thinksNone")}</span>;
+  if (ids.length === 0 || names.length === 0) return null;
+  const who = joinNames(names, t);
   return (
-    <span className="aa-agents">
-      {ids.length > 0 && (
-        <AvatarStack aria-hidden="true">
-          {ids.slice(0, 4).map((id) => (
-            <AgentAvatar key={id} agentId={id} name={dir.agentById.get(id)?.name ?? ""} size="xs" />
-          ))}
-        </AvatarStack>
-      )}
-      <span>{t("aiHub.thinks", { count: names.length, names: namesText(t, names, 2) })}</span>
-    </span>
+    <AvatarStack className="aa-agents" title={who} aria-label={who}>
+      {ids.slice(0, AGENT_FACES).map((id) => (
+        <AgentAvatar key={id} agentId={id} name={dir.agentById.get(id)?.name ?? ""} size="xs" />
+      ))}
+      {ids.length > AGENT_FACES && <span className="ac-avatar-stack__more">+{ids.length - AGENT_FACES}</span>}
+    </AvatarStack>
   );
 }
 
@@ -254,15 +256,11 @@ export function AiAccountsActions() {
     <>
       <SettingsHeadActions>
         {hub.order.length > 0 && (
-          <Button
-            variant="ghost"
-            icon="sortAsc"
-            title={t("aiHub.order.tip")}
-            aria-haspopup="dialog"
-            onClick={() => setOrdering(true)}
-          >
-            {t("aiHub.order.title")}
-          </Button>
+          <MoreMenu plain>
+            <MenuItem icon="sortAsc" onSelect={() => setOrdering(true)}>
+              {t("aiHub.order.title")}
+            </MenuItem>
+          </MoreMenu>
         )}
         {connectAi && mayConnect && !hold && (
           <Button variant="primary" icon="plus" onClick={() => addAccount()}>
@@ -339,9 +337,9 @@ export function AiAccountsTab({ keys }: { keys?: ReactNode }) {
                 <span className="plan-row__owner">{sub}</span>
               </span>
             )}
+            <AccountAgents logins={logins} />
           </span>
           <AccountState a={{ ...a, usage: newestUsage(logins) }} meter />
-          <AccountAgents logins={logins} />
           <Icon name="chevronRight" size={16} className="plan-row__chevron" />
         </button>
       </div>
@@ -488,8 +486,6 @@ const MODES: readonly AccountAudienceMode[] = ["owner", "admins", "roles", "peop
 const PERMISSIONS: readonly Permission[] = ["manage", "use", "reply"];
 /** The detail's pages: its rows open each one in the same dialog, ‹ and Esc going back. */
 type Page = "main" | "agents" | "usage" | Permission;
-/** At most this many faces on the Agentes row, then their count. */
-const AGENT_FACES = 4;
 
 /**
  * An account opened, as a channel's settings (ADR 0059, addendum 2026-12-08): its limits, then a row each for its

@@ -245,7 +245,6 @@ export const ItemDialog: StoryObj = screen(PATH, {
     await opens(/Acme mail/);
     const page = within(document.body);
     await page.findByDisplayValue("walter@example.com", {}, { timeout: 5000 });
-    await page.findByText("No one has used it yet.", {}, { timeout: 5000 });
     await page.findByText("Everyone in the workspace", {}, { timeout: 5000 });
   },
 });
@@ -257,18 +256,22 @@ const fromImport =
   (item: string): StoryObj["play"] =>
   async () => {
     const page = within(document.body);
-    await userEvent.click(await page.findByRole("button", { name: "Import" }, { timeout: 5000 }));
+    await userEvent.click(
+      (await page.findAllByRole("button", { name: "More options" }, { timeout: 5000 }))[0] as HTMLElement,
+    );
     const menu = await page.findByRole("menu", {}, { timeout: 5000 });
     await userEvent.click(within(menu).getByRole("menuitem", { name: item }));
     await expect(await page.findByRole("dialog", {}, { timeout: 5000 })).toBeVisible();
   };
 
-/** The Import menu: a browser's passwords or a .env file. */
+/** The page's ⋯ menu: import a browser's passwords or a .env file. */
 export const ImportMenu: StoryObj = screen(PATH, {
   ...normal,
   play: async () => {
     const page = within(document.body);
-    await userEvent.click(await page.findByRole("button", { name: "Import" }, { timeout: 5000 }));
+    await userEvent.click(
+      (await page.findAllByRole("button", { name: "More options" }, { timeout: 5000 }))[0] as HTMLElement,
+    );
     await page.findByRole("menu", {}, { timeout: 5000 });
   },
 });

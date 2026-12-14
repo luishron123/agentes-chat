@@ -76,7 +76,6 @@ test("drawn as an agent's question: Pergunta, the question at a message's size, 
   // An option's description: a quiet line under its words.
   expect(document.querySelector(".rq__choice .rq__choice-detail")?.textContent).toBe("A de hoje");
   expect(document.querySelector(".rq__choice--other")?.textContent).toBe("Outra resposta");
-  expect(document.querySelector(".rq__keys")?.textContent).toBe("Tecle 1–2 para responder");
   // A number key answers.
   option().focus();
   await key("2");

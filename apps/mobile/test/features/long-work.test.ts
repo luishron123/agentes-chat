@@ -49,7 +49,8 @@ describe("the line under 'Vou cuidar disso' (phone and web share it)", () => {
   test("every state, in pt-BR", async () => {
     const t = await translator("pt-BR");
     const live = workLine(t, work(), ctx);
-    expect(live.text).toBe("Em segundo plano · 12 min · próximo update em ~8 min");
+    // How long it has been at it, never when it says more next.
+    expect(live.text).toBe("Em segundo plano · 12 min");
     expect(live.update).toBe("Esquema lido; migrando as tabelas.");
     // Inside the thread its updates go to, they are the messages under it: the line doesn't repeat the last one.
     const inThread = workLine(t, work(), { ...ctx, inUpdatesThread: true });
@@ -128,7 +129,7 @@ describe("the line under 'Vou cuidar disso' (phone and web share it)", () => {
   test("in English, and a long work's hours", async () => {
     const t = await translator("en");
     expect(workLine(t, work({ startedAt: ago(80) }), { ...ctx, locale: "en" }).text).toBe(
-      "In the background · 1 h 20 min · next update in about 8 min",
+      "In the background · 1 h 20 min",
     );
   });
 

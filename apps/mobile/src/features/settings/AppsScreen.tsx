@@ -6,7 +6,7 @@ import { errorText } from "@agenteschat/client/lib/errors";
 import { useTranslation } from "react-i18next";
 import { serverUrl } from "@/lib/server";
 import { useOrg } from "@/providers/org";
-import { GroupedFooter, GroupedHeader, GroupedList, GroupedRow, ProviderLogo, SkeletonList, useToast } from "@/ui";
+import { GroupedHeader, GroupedList, GroupedRow, ProviderLogo, SkeletonList, useToast } from "@/ui";
 import { openPage } from "../ai/parts";
 import { LoadFailed } from "../shared/FirstUse";
 import { errorHaptic, Loaded, successHaptic } from "../shared/parts";
@@ -71,7 +71,6 @@ export function AppsScreen() {
   return (
     <SettingsPage title={title} frozen={settingsFrozen(org, "apps")}>
       <Loaded>
-        <GroupedFooter>{t("settings.sectionText.apps")}</GroupedFooter>
         <GroupedHeader>{t("apps.server")}</GroupedHeader>
         <CommandBlock command={data.serverUrl} copiedTitle={t("apps.serverCopied")} />
         {/* Connecting is one row whether apps are connected or not: an empty state under the address repeated the
@@ -80,7 +79,6 @@ export function AppsScreen() {
         <GroupedList>
           <GroupedRow icon="plus" label={t("apps.connect")} chevron onPress={connect} />
         </GroupedList>
-        <GroupedFooter>{t("apps.footer")}</GroupedFooter>
         {data.apps.length > 0 ? (
           <>
             <GroupedHeader>{t("apps.connected")}</GroupedHeader>

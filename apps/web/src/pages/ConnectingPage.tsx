@@ -25,7 +25,6 @@ export function ConnectingPage({ kind }: { kind?: MachineAccountKind }) {
             ) : (
               <h1 className="auth__title">{t("connectAi.popup.any")}</h1>
             )}
-            <p className="auth__lead">{t("connectAi.popup.text")}</p>
           </div>
         </header>
         <Button onClick={() => window.close()}>{t("common.close")}</Button>

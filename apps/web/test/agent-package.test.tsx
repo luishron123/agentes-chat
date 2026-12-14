@@ -100,7 +100,8 @@ test("the Lodi package shows its avatars, reviews the contents as plain text, an
   await click(portrait("Anteriores"));
   expect(group().getByText("Direção criativa")).toBeTruthy();
   expect(decisions).toHaveLength(0);
-  expect(group().getByText(/Revisão semanal.*09:00/)).toBeTruthy();
+  // Its routines' schedules are not on the card: they come with the routines once installed.
+  expect(group().queryByText(/09:00/)).toBeNull();
   await click(group().getByRole("button", { name: "Conferir conteúdo" }));
   const review = within(screen().getByRole("dialog", { name: "Estúdio Maré" }));
   expect(review.getByText("<b>conteúdo</b>")).toBeTruthy();
@@ -136,7 +137,8 @@ test("the preview names each MCP, purpose and agent but exposes no sign-in befor
   const { calls } = await show(studioApps);
   const card = within(screen().getByRole("group", { name: "Pacote de agentes" }));
   expect(card.getByText("Read briefs and storyboards.")).toBeTruthy();
-  expect(card.getByText("https://studio.example.com/mcp")).toBeTruthy();
+  // The app's address is no help in deciding: not on the card.
+  expect(card.queryByText("https://studio.example.com/mcp")).toBeNull();
   expect(card.getByText("@luma · @cadu")).toBeTruthy();
   expect(card.queryByRole("button", { name: /Conectar/ })).toBeNull();
   expect(calls()).toHaveLength(0);

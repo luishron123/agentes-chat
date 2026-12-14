@@ -14,7 +14,6 @@ import { heldBack } from "@agenteschat/client/lib/issues";
 import {
   handedLine,
   handedRows,
-  nextUpdateLine,
   type WorkTone,
   workLine,
   workPlanProgress,
@@ -209,10 +208,8 @@ function AnchorLine({ work, threaded, inThread }: { work: WorkView; threaded: bo
   const { i18n } = useTranslation();
   const navigate = useNavigate();
   const actions = useChannelActions();
-  const { view, handed, agent, stop, t, now } = useWorkLine(work, inThread);
+  const { view, handed, agent, stop, t } = useWorkLine(work, inThread);
   const state = handed();
-  const working = state.tone === "working";
-  const next = working ? nextUpdateLine(t, work, now, i18n.language) : null;
   const question = view.question?.text ?? null;
   const ways = [
     view.threadId && (!threaded || workWaitsOnPerson(work)) && actions?.openThread && (
@@ -263,17 +260,12 @@ function AnchorLine({ work, threaded, inThread }: { work: WorkView; threaded: bo
           : null
       }
       detail={
-        question || view.update || next ? (
-          <>
-            {question ? (
-              <p className="work-card__question" title={question}>
-                {question}
-              </p>
-            ) : view.update ? (
-              <p className="work-card__update">{view.update}</p>
-            ) : null}
-            {next && <p className="work-card__next">{next}</p>}
-          </>
+        question ? (
+          <p className="work-card__question" title={question}>
+            {question}
+          </p>
+        ) : view.update ? (
+          <p className="work-card__update">{view.update}</p>
         ) : null
       }
     />
@@ -313,7 +305,7 @@ function WorkCard({
   return (
     <div className="work-slot">
       <div
-        className="work-card"
+        className="work-card ac-msgcard"
         data-tone={tone}
         role="status"
         style={color ? ({ "--work-tone": agentGradient(color)[1] } as CSSProperties) : undefined}

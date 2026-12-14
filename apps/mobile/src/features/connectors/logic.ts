@@ -527,24 +527,6 @@ export function isHttpsUrl(value: string): boolean {
 
 // ── A service's own page ─────────────────────────────────────────────────────────────────────────────────────────
 
-/** Each category's icon on a service's page (its facts' first column). */
-const CATEGORY_ICONS: Record<StoreCategory, string> = {
-  dev: "code",
-  product: "issue",
-  docs: "doc",
-  data: "chart",
-  payments: "wallet",
-  sales: "target",
-  support: "help",
-  marketing: "sparkle",
-  automation: "bolt",
-  social: "members",
-  messaging: "message",
-  appStores: "phone",
-};
-
-export const categoryIcon = (category: StoreCategory): string => CATEGORY_ICONS[category] ?? "plug";
-
 /**
  * What a service's page says of it before it is connected: how many tools it brings and how many always ask for
  * approval (only our own connectors list them; a vendor's server shows its tools once connected: null), how it signs
@@ -571,13 +553,4 @@ export function serviceFacts(def: Pick<ConnectorDef, "kind" | "tools" | "auth" |
     how: connectHow(def as ConnectorDef),
     host,
   };
-}
-
-/** "Mais em <categoria>" on a service's page: the others of its category it could connect, in the catalog's order. */
-export function relatedServices(
-  def: Pick<ConnectorDef, "id" | "category">,
-  offered: readonly ConnectorDef[],
-  max = 6,
-): ConnectorDef[] {
-  return offered.filter((d) => d.category === def.category && d.id !== def.id).slice(0, max);
 }

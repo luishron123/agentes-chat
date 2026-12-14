@@ -147,19 +147,8 @@ export function PhoneLive({ phone: p, host }: { phone: PhoneDevice; host: string
   };
   const live = view === "live" && frame !== null;
   const cover = phoneScreenCover(t, view, p, host);
-  const banner = controller
-    ? t("devices.screen.personControls", { name: person ?? "" })
-    : agent
-      ? person
-        ? t("devices.screen.agentUsesFor", { agent, person })
-        : t("devices.screen.agentUses", { agent })
-      : null;
-  const help =
-    agent && !controller
-      ? mayTake
-        ? t("devices.screen.takeHint", { agent })
-        : t("devices.screen.noTake", { agent })
-      : null;
+  // An agent at it is the page's "In use by" badge already: a line here only for a person in control.
+  const banner = controller ? t("devices.screen.personControls", { name: person ?? "" }) : null;
 
   const screen = (control: boolean) => (
     <View
@@ -229,11 +218,6 @@ export function PhoneLive({ phone: p, host }: { phone: PhoneDevice; host: string
           <Text variant="footnote" tone="ink" style={styles.center}>
             {banner}
           </Text>
-          {help ? (
-            <Text variant="footnote" tone="muted" style={styles.center}>
-              {help}
-            </Text>
-          ) : null}
         </View>
       ) : null}
       <View style={styles.inline}>{mode === "watch" ? screen(false) : null}</View>

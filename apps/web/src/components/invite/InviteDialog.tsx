@@ -345,11 +345,7 @@ function InviteDialog({ request, open, onClose }: { request: InviteRequest; open
             )}
             {mode === "mail" ? (
               <>
-                <Field
-                  label={toLabel}
-                  id="invite-to"
-                  hint={{ name: t("common.about", { label: toLabel }), text: t("members.dialog.pasteHelp") }}
-                >
+                <Field label={toLabel} id="invite-to">
                   <ChipField
                     tokens={tokens}
                     inputRef={emails}

@@ -133,8 +133,7 @@ function connectionWords(t: (key: string) => string, home: Home): { text: string
  * The Overview's "Who uses this computer": one row per workspace the person is signed in to. A paired one pauses and
  * resumes with its switch, and its ⋯ opens it, says who can use this computer there (a dialog) and disconnects it; one
  * this computer doesn't work for yet shows Allow, which pairs it after the system's dialog (filled on the first one
- * when `primary`: nothing above needs the person). Add a workspace closes the card. Who can use it is the server's, as
- * the web sets it.
+ * when `primary`: nothing above needs the person). Who can use it is the server's, as the web sets it.
  */
 export function WhoUses({
   homes,
@@ -225,12 +224,7 @@ export function WhoUses({
               status={
                 <>
                   <span>
-                    {[
-                      place(server),
-                      agents.length
-                        ? t("desktop.prefs.general.agents", { count: agents.length })
-                        : t("desktop.prefs.general.noAgents"),
-                    ]
+                    {[place(server), agents.length ? null : t("desktop.prefs.general.noAgents")]
                       .filter(Boolean)
                       .join(" · ")}
                     {state && (
@@ -241,8 +235,9 @@ export function WhoUses({
                     )}
                   </span>
                   {/* After the words: a face's hat reaches up past its tile, into the title's line, not its tile. */}
+                  {/* How many can use it, on the faces' hover. */}
                   {agents.length > 0 && (
-                    <span className="dk-avs">
+                    <span className="dk-avs" title={t("desktop.prefs.general.agents", { count: agents.length })}>
                       {agents.slice(0, 5).map((a) => (
                         <AgentFace key={a.id} agent={a} size="xs" />
                       ))}
@@ -289,7 +284,7 @@ export function WhoUses({
               lead={<OrgTile logo={o.logo} size="md" />}
               title={o.name}
               hint={hint(o.name)}
-              status={[place(o.server), t("desktop.pair.notUsing")].filter(Boolean).join(" · ")}
+              status={place(o.server)}
             >
               <Button
                 size="sm"
@@ -303,14 +298,6 @@ export function WhoUses({
             </SettingRow>
           );
         })}
-        <SettingRow
-          title={t("desktop.prefs.thisMac.otherWorkspace")}
-          hint={hintFor(t, t("desktop.prefs.thisMac.otherWorkspace"), t("desktop.prefs.thisMac.otherWorkspaceDesc"))}
-        >
-          <Button size="sm" onClick={() => void host.showLayer({ screen: "firstRun", mode: "add" }).catch(() => {})}>
-            {t("desktop.prefs.thisMac.addWorkspace")}
-          </Button>
-        </SettingRow>
       </Section>
 
       {whoHome && whoTarget?.server && whoTarget.orgId && (

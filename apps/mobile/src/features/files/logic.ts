@@ -411,10 +411,12 @@ export function encodeFileList(
 }
 
 /**
- * The version a viewer's page shows: the one the place names (a message's own, which its tile drew), else the one its
- * details show. The tile and the page read the same cache entry and hand-off (`pictureKey`) with it.
+ * The version a viewer's page shows: the one the place names (the Drive's), else an older one its details show, else
+ * none (the newest, as a message's tiles draw it). The tile and the page read the same cache entry and hand-off
+ * (`pictureKey`) with it.
  */
-export const viewerVersion = (ref: FileRef): number | undefined => ref.version ?? ref.detail?.shownVersion;
+export const viewerVersion = (ref: FileRef): number | undefined =>
+  ref.version ?? (ref.detail && ref.detail.shownVersion < ref.detail.version ? ref.detail.shownVersion : undefined);
 
 /** A file's picture or video, by its details or else its name; undefined when neither says. */
 export function mediaViewOf(ref: FileRef): MediaView | undefined {

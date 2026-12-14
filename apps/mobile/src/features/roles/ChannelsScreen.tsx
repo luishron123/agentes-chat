@@ -250,11 +250,10 @@ export function ChannelWhoScreen({ roleId, channelId }: { roleId: string; channe
     !sameList(input.audienceRoleIds ?? [], now.mode === "roles" ? now.roleIds : []);
   const roles: OrgRole[] = sortRoles(data.roles.filter((r) => !isEveryone(r)));
   const memberIds = (members.data ?? []).filter((m) => m.type === "person").map((m) => m.id);
-  const choice = (mode: WhoSees["mode"], label: string, sub?: string) => (
+  const choice = (mode: WhoSees["mode"], label: string) => (
     <GroupedRow
       key={mode}
       label={label}
-      {...(sub ? { sub, subLines: 2 } : {})}
       checked={who.mode === mode}
       onPress={() => {
         tapHaptic();
@@ -289,9 +288,9 @@ export function ChannelWhoScreen({ roleId, channelId }: { roleId: string; channe
       ) : null}
       <GroupedHeader>{`#${channel.name}`}</GroupedHeader>
       <GroupedList>
-        {choice("public", t("rolesPage.everyoneName"), t("mobile.roles.channels.allSub"))}
+        {choice("public", t("rolesPage.everyoneName"))}
         {choice("roles", t("mobile.roles.someRoles"))}
-        {choice("private", t("mobile.roles.channels.invited"), t("mobile.roles.channels.invitedSub"))}
+        {choice("private", t("mobile.roles.channels.invited"))}
       </GroupedList>
       {who.mode === "roles" ? (
         <>

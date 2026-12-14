@@ -243,10 +243,8 @@
     "mission": "专项任务",
     "unreadLabel_other": "{{count}} 条未读",
     "newChannel": "新建频道",
-    "newChannelHint": "用于团队或话题",
     "channelPlaceholder": "频道名称，例如 marketing",
     "createChannel": "创建频道",
-    "newChannelHintPersonal": "围绕一个话题，和多个智能体一起",
     "channelPlaceholderPersonal": "名称，例如 旅行",
     "createChannelPersonal": "创建群组对话",
     "waitIn": "在 {{where}}",
@@ -287,13 +285,9 @@
     "to": "发给：",
     "people": "成员",
     "search": "成员或智能体",
-    "agentHint": "名称和职责",
     "create": "创建",
-    "taskHint": "附负责人和截止日期",
     "routineHint": "智能体按计划自行完成",
     "wikiPage": "Wiki 页面",
-    "wikiHint": "供团队和智能体阅读",
-    "wikiHintPersonal": "供你的智能体阅读",
     "inviteHint": "通过邮箱或链接",
     "agent": {
       "question": "它要做什么？"
@@ -1028,9 +1022,6 @@
     "field": "{{name}} 的输入栏",
     "fieldHint": "在标题下方直接和 {{name}} 对话",
     "parts": "显示的内容",
-    "widgetsHint": "你的智能体的小组件",
-    "always": "始终显示",
-    "hint": "拖动手柄即可调整顺序。仅对这台手机生效。",
     "reset": "恢复默认",
     "move": "移动 {{name}}",
     "hide": "在聊天中隐藏",
@@ -1156,10 +1147,6 @@
   },
   "delete": {
     "introGrace": "你有 7 天时间改变主意。",
-    "goes": {
-      "account": "你的账号、访问权限和会话都将被删除。",
-      "phones": "这台手机和其他手机将不再收到提醒。"
-    },
     "addPasswordFirst": "请先在网站上为你的账号添加密码，然后在这里输入。",
     "addPasswordWeb": "在网站上添加密码",
     "onThisComputer": "请在运行此服务器的电脑上的 agentes.chat 应用中删除。",
@@ -1862,12 +1849,6 @@
         "everyone": "工作区中的所有人",
         "people": "仅限部分成员或角色"
       },
-      "modeText": {
-        "owner": "你，以及为你工作的智能体。",
-        "ownerOf": "{{name}}，以及为他们工作的智能体。",
-        "everyone": "工作区中任何人的智能体都可以使用它。",
-        "people": "选择哪些成员和角色的智能体可以使用它。"
-      },
       "people": "成员和角色",
       "pickSomeone": "至少选择一位成员或一个角色。",
       "narrowOnly": "你只能缩小 {{name}} 的设备的使用范围，不能扩大。",
@@ -1992,7 +1973,6 @@
       "step5Hint": "这是 {{host}} 安装的应用，让智能体可以在这台 iPhone 上点按和输入。安装后它会出现在这个列表中。",
       "step5Text": "设置 › 通用 › VPN 与设备管理。点按开发者的名称，然后点按“信任”。",
       "waiting": "正在等待 {{host}} 发现它",
-      "footer": "其余的交给你的 Mac，它开机时每 7 天续期一次测试助手。",
       "tooOld": "这台 iPhone 运行 iOS {{version}}，而智能体需要 iOS 17 或更新版本。能更新就更新，或者换一台更新的 iPhone。",
       "xcodeOld": "这台 iPhone 运行 iOS {{version}}，比 {{host}} 上的 Xcode 支持的版本更新。请在那台 Mac 上安装 Xcode {{major}}，然后在终端中运行 xcrun devicectl manage ddis update。",
       "teamMissing": "Xcode 已登录，但还没有显示团队。在 Xcode 中新建任意 iOS App，在 Signing & Capabilities 下选择你的团队，然后在这台 iPhone 上运行一次。",
@@ -2068,7 +2048,6 @@
     "asks": "{{text}} · 需要你审批",
     "connect": "连接",
     "keyLabel": "{{name}} 密钥",
-    "keyHelp": "加密存储。你和智能体都无法再次查看。",
     "keyShort": "密钥看起来太短了。",
     "paste": "粘贴",
     "addressLabel": "地址",
@@ -2101,26 +2080,8 @@
       "missing": "此服务已不在目录中。",
       "connected": "已连接",
       "open": "打开连接",
-      "category": "类别",
-      "tools": "工具",
-      "toolsAsk_other": "{{count}} 个需要批准",
-      "toolsAskNone": "没有需要批准的",
-      "toolsLater": "连接后显示",
-      "who": "谁可以连接",
-      "whoAdmins": "{{org}} 的管理员",
-      "whoRuns": "管理工作区的人",
-      "whoYou": "你自己",
-      "signIn": "登录方式",
-      "how": {
-        "signIn": "你的账户",
-        "key": "密钥",
-        "either": "账户或密钥"
-      },
       "canTitle": "智能体能用它做什么",
-      "address": "地址",
-      "addressNote": "智能体会用已连接的账户访问这个地址。每个智能体只能获得你允许的内容。",
-      "host": "连接到",
-      "more": "{{category}} 中的更多"
+      "address": "地址"
     },
     "fromAgent": "连接应用",
     "githubApp": {
@@ -2150,7 +2111,6 @@
     "ask": {
       "called": "{{name}} 叫你加入 {{org}}。",
       "calledNoName": "这是 {{org}} 的邀请。",
-      "approves": "{{org}} 会有人批准你加入。",
       "youTitle": "就差你了。",
       "emailConfirmed": "邮箱已确认",
       "haveAccount": "我已有账号",
@@ -2211,8 +2171,6 @@
     "shareMessage": "在 agentes.chat 上加入 {{org}}：{{url}}",
     "failed": "无法保存，请重试。",
     "purposeLead": "你好，{{first}}。之后可以更改。",
-    "nameFrom": "名称来自你的邮箱域名 {{domain}}。",
-    "nameSeen": "整个团队都能看到名称和标志。",
     "logoFailed": "标志没有上传成功。可以在设置中更改。",
     "orPick": "或者选一项工作",
     "askTitle": "问问 {{app}}",
@@ -2253,8 +2211,6 @@
     "stepOf": "{{step}}/{{total}}",
     "forAgent": "供 {{name}} 使用。账号留在 {{computer}} 上。",
     "forAgent_female": "供 {{name}} 使用。账号留在 {{computer}} 上。",
-    "forAgentKey": "{{name}} 将用它来思考。按用量付费，直接付给提供方。",
-    "forAgentKey_female": "{{name}} 将用它来思考。按用量付费，直接付给提供方。",
     "useOn": "用于 {{name}}",
     "useOn_female": "用于 {{name}}"
   },
@@ -2269,7 +2225,6 @@
   },
   "settings": {
     "edit": "编辑工作区",
-    "editSub": "名称、标志、时区和智能体知道的内容",
     "group": {
       "org": "工作区",
       "people": "人员"
@@ -2420,7 +2375,6 @@
     "whoCan": "谁可以",
     "someRoles": "仅部分角色",
     "losing": "将失去此权限：{{names}}。",
-    "nobodyLoses": "没有人失去。",
     "everyoneGets": "所有人都将获得。",
     "ownersAlways": "所有者始终可以。",
     "noOtherRoles": "还没有其他角色。",
@@ -2446,9 +2400,7 @@
       "noMatch": "没有与“{{q}}”匹配的频道。",
       "ungrouped": "频道",
       "whoSees": "谁能看到",
-      "allSub": "工作区中的任何人都能看到并加入。",
       "invited": "仅被添加的人",
-      "invitedSub": "只有你添加的人能看到。已在其中的人保留。",
       "unsee": "已在其中的人保留。将看不到的人：{{names}}。"
     },
     "agents": {
@@ -2484,14 +2436,10 @@
     "newItem": "新建项目",
     "search": "搜索 Vault",
     "noResults": "没有与“{{q}}”匹配的内容。",
-    "personalText": "只有你能看到这些。你的智能体只在你要求时使用它们。",
-    "teamText": "团队的登录信息、密钥和联系信息。由你决定每一项谁能看到、哪些智能体使用。",
-    "teamReadText": "由管理工作区密钥的人与你共享。",
     "missing": "已丢失",
     "usedAt": "{{when}}使用过",
     "neverUsed": "尚未使用",
     "kindTitle": "要保存什么",
-    "teamAudience": "工作区的所有成员都能看到。保存后可以缩小范围。",
     "savedToVault": "已保存到 Vault",
     "tab": {
       "team": "团队",
@@ -2515,11 +2463,9 @@
       "contact": "智能体在表单中填写的姓名、公司、邮箱、电话和地址。"
     },
     "import": {
-      "title": "从电脑导入",
-      "text": "从浏览器或密码管理器导入，请在网页版中操作。"
+      "title": "从电脑导入"
     },
     "connections": {
-      "text": "连接密码管理器后，你的智能体会使用其中保存的登录信息。不会复制任何内容：密码只在使用时读取。",
       "connected": "已连接",
       "add": "连接",
       "none": "这里无法连接任何密码管理器。",
@@ -2529,13 +2475,9 @@
       "title": "连接 {{name}}",
       "reconnectTitle": "重新连接 {{name}}",
       "action": "连接",
-      "text": "你的智能体会使用 {{name}} 为它们保存的登录信息，但看不到密码。",
       "steps": "如何连接",
       "guide": "打开 {{name}} 指南",
       "fields": "填写信息",
-      "private": "这些信息会加密保存，不会再次显示。",
-      "teamHelp": "工作区所有成员都能看到其中的项目，所有智能体都可以使用。之后可以调整。",
-      "personalHelp": "只有你能看到其中的项目，你提出要求时智能体会使用它们。",
       "checking": "正在向 {{name}} 确认…",
       "connected": "已连接 {{name}}",
       "reconnected": "已重新连接 {{name}}",
@@ -2552,7 +2494,6 @@
       "syncDone": "已同步",
       "reconnect": "重新连接",
       "change": "更改登录信息",
-      "readOnly": "{{name}} 的登录信息要在 {{name}} 中修改。你可以在这里选择谁来使用。",
       "disconnect": "断开连接",
       "disconnectTitle": "要断开 {{name}} 吗？",
       "disconnectText_other": "{{count}} 个项目将离开 Vault，智能体也不再使用它们。{{name}} 中不会有任何变化。",
@@ -2565,10 +2506,8 @@
       "unreadable": "此处无法读取该联系人的信息。管理它的人可以重新输入并保存。",
       "externalText": "它来自 {{name}}。请在那里修改名称、地址、用户名或密码。",
       "noValue": "还没有保存任何值。",
-      "sealedHelp": "为了安全，这里保存的内容不会再显示。",
       "changePassword": "更改密码",
       "changeValue": "更改值",
-      "changeHelp": "保存后，智能体就会使用新的值。",
       "hidden": "已隐藏",
       "saved": "已保存",
       "delete": "删除",
@@ -2638,8 +2577,6 @@
     "access": {
       "title": "谁有权限",
       "defaultTitle": "默认权限",
-      "defaultText": "在有人单独修改某一项之前，其中的项目都遵循此设置。",
-      "teamText": "选择谁能看到，以及哪些智能体为这些人使用它。",
       "people": "成员",
       "persons": "指定成员",
       "roles": "角色",
@@ -2653,7 +2590,6 @@
       "everyoneOut": "否",
       "levelIn": "有权限",
       "levelOut": "无权限",
-      "everyoneHelp": "点按“工作区所有成员”可改为选择角色和成员。",
       "managersHelp": "管理工作区密钥的人始终能看到团队项目。",
       "managersOnly": "仅管理密钥的人",
       "inRole": "{{role}} 角色的成员",
@@ -2684,8 +2620,7 @@
       "routine": "例行工作 {{name}}"
     },
     "uses": {
-      "title": "最近使用",
-      "none": "尚未使用。"
+      "title": "最近使用"
     },
     "card": {
       "save": "保存到 Vault",

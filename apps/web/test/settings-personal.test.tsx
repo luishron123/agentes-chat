@@ -171,7 +171,7 @@ describe("About you", () => {
     await click(screen().getByRole("button", { name: "Mudar para time" }));
     const dialog = screen().getByRole("dialog", { name: "Mudar para um workspace de time" });
     expect(dialog.querySelectorAll(".deletion-lines > li")).toHaveLength(3);
-    expect(dialog.textContent).toContain("Seus agentes, conversas, rotinas e arquivos continuam como estão.");
+    expect(dialog.textContent).not.toContain("continuam como estão");
     const name = within(dialog).getByLabelText("Nome do workspace") as HTMLInputElement;
     expect(name.value).toBe("Acme");
     await type(name, "Oficina");

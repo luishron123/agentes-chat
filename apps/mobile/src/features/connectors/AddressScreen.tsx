@@ -164,7 +164,6 @@ export function AddressScreen({ initialUrl, personal }: { initialUrl: string; pe
           onSubmit={() => void submit()}
         />
       </GroupedList>
-      <GroupedFooter>{t("mobile.connectors.keyHelp")}</GroupedFooter>
     </>
   );
 

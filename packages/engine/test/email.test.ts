@@ -326,7 +326,6 @@ describe("the look", () => {
       '<td class="ink" valign="top" align="right"',
       '<td class="mu wh" valign="top"',
       '<td class="mu" valign="top"',
-      '<td class="tx"',
       '<td valign="top" class="tx"',
     ]);
   });
@@ -547,9 +546,8 @@ describe("the computer ready email's button: its first step", () => {
       "\n1. Create an agent. It works on this computer from the start.\n2. Connect your AI.",
     );
     expect(steps({ hasAgents: false, needsAi: false })).not.toContain("Connect your AI");
-    expect(steps({ locale: "pt-BR", specs: { cpus: 1, memoryGb: 7.8, diskGb: 100 } })).toContain(
-      "CPUs: 1\nMemória: 7,8 GB\nDisco: 100 GB",
-    );
+    // Its size is the computer's page's to say: the email keeps to what to do next.
+    expect(steps({})).not.toContain("CPUs");
     const html = renderEmail(base, art).html;
     expect(html.match(/<td class="num"/g)).toHaveLength(3);
     expect(html).toContain('<h2 class="ink"');
@@ -581,7 +579,7 @@ describe("the picture over the headline", () => {
   const faces = (...colors: string[]) => colors.map((c) => `agent-${c}.png 32×32`);
   const shown = (crew: typeof ready.crew) => scene({ ...ready, crew }).filter((p) => p.startsWith("agent-"));
 
-  test("the computer ready email: its computer in a well, the workspace's agents half on each side, oldest first", () => {
+  test("the computer ready email: its computer on the card, the workspace's agents half on each side, oldest first", () => {
     const [teal, sky, computer, violet] = scene({ ...ready, crew: plain("teal", "sky", "violet") });
     expect([teal, sky, violet]).toEqual(faces("teal", "sky", "violet"));
     expect(computer).toBe("computer.png 62×84 Your agents' computer");
@@ -589,7 +587,7 @@ describe("the picture over the headline", () => {
     const { html } = renderEmail({ ...ready, crew: plain("teal") }, art);
     expect(html).toContain('<td width="50%" align="right" valign="bottom"><table');
     expect(html).toContain('<td width="50%" align="left" valign="bottom"></td>');
-    expect(html.indexOf('class="well"')).toBeLessThan(html.indexOf("<h1 "));
+    expect(html.indexOf("computer.png")).toBeLessThan(html.indexOf("<h1 "));
   });
 
   test("the computer ready email of a workspace with no agent yet: the computer alone, no stand-ins", () => {
@@ -651,16 +649,16 @@ describe("the picture over the headline", () => {
           : (withCrew[id] ?? (id.startsWith("early_access") ? ONBOARDING : []));
       expect({ id, pictures: scene(sample) }).toEqual({ id, pictures: expected });
     }
-    // A row on the card itself; only the computer stands in a well.
+    // On the card itself: only a code stands in a well.
     const top = (id: string) => {
       const { html } = renderEmail(EMAIL_SAMPLES[id] as EmailTemplate, art);
       return html.slice(html.indexOf('<td class="card"'), html.indexOf("<h1 "));
     };
     expect(top("invitation.en")).not.toContain('class="well"');
-    expect(top("computer_ready-ai.en")).toContain('class="well"');
+    expect(top("computer_ready-ai.en")).not.toContain('class="well"');
   });
 
-  test("the surface emails: the assistant beside a phone in a well, its screen on when linked and off when unlinked", () => {
+  test("the surface emails: the assistant beside a phone on the card, its screen on when linked and off when unlinked", () => {
     const linked = EMAIL_SAMPLES["surface_linked.en"] as Extract<EmailTemplate, { kind: "surface_linked" }>;
     const unlinked = EMAIL_SAMPLES["surface_unlinked.en"] as Extract<EmailTemplate, { kind: "surface_unlinked" }>;
     const assistant = "agent-sky-round-headset.png 36×46";
@@ -684,7 +682,7 @@ describe("the picture over the headline", () => {
     expect(scene({ ...unlinked, assistant: { color: "violet", eyes: "wide" } })[1]).toBe("agent-violet.png 32×32");
     for (const t of [linked, unlinked]) {
       const { html, text } = renderEmail(t, art);
-      expect(html.slice(html.indexOf('<td class="card"'), html.indexOf("<h1 "))).toContain('class="well"');
+      expect(html.slice(html.indexOf('<td class="card"'), html.indexOf("<h1 "))).toContain("phone");
       expect(text).not.toContain(".png");
     }
   });

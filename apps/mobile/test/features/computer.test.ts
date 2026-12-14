@@ -341,7 +341,7 @@ describe("the profile's Computador entry on the phone", () => {
       desktop: { available: false, reason: "offline" },
       browser: false,
     });
-    expect(entryLine(t, entryState(asleep, NOW), words)).toBe("Disponível · ninguém usando agora");
+    expect(entryLine(t, entryState(asleep, NOW), words)).toBe("Disponível");
     expect(entryLine(t, entryState({ ...offline, edition: "selfhost" }, NOW), { ...words, edition: "selfhost" })).toBe(
       `Offline desde ${clockAt("pt-BR", ACME.lastSeenAt, new Date(NOW))}`,
     );

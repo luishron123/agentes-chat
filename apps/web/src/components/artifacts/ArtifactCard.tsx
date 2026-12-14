@@ -71,18 +71,14 @@ export function ArtifactCard({ artifact: ref, alone = false }: { artifact: Artif
   const tileRef = useRef<HTMLDivElement>(null);
   // Media refs already contain what the tile needs. Ask for actions and permissions near the viewport only.
   const near = useNearScreen(tileRef, !quick, "160px 0px");
-  const query = useArtifact(org.id, ref.deleted || (!near && quick) ? null : ref.id, ref.version);
+  // Ask for the current file, regardless of the version named by the message. Older versions stay in its menu.
+  const query = useArtifact(org.id, ref.deleted || (!near && quick) ? null : ref.id);
   const full = query.data;
   const a = full ?? quick;
   const openLive = useOpenLive();
   const beside = useContext(FilePanelContext);
   const pageFiles = useContext(PageFileBesideContext);
-  // A live file is the file as it is now (ADR 0196 §7), whichever version the message named: its head's preview.
-  // When the seeded/loaded artifact is already at head (`shownVersion === version`), avoid subscribing to a second
-  // query for the exact same data.
   const live = Boolean(a && isLiveFileKind(a.kind));
-  const needsHead = Boolean(live && ref.version && (!full || full.shownVersion !== full.version));
-  const head = useArtifact(org.id, needsHead ? ref.id : null).data;
   // Deleted (to the trash): a quiet placeholder, never a broken card.
   if (ref.deleted) {
     return (
@@ -104,21 +100,16 @@ export function ArtifactCard({ artifact: ref, alone = false }: { artifact: Artif
   if (a.kind === "block") return <LiveBlockCard id={a.id} version={a.shownVersion} />;
   if (a.kind === "poll") return <PollCard id={a.id} version={a.shownVersion} />;
   if (a.kind === "choices") return <ChoicesCard id={a.id} version={a.shownVersion} />;
-  // A live file opens as it is now (ADR 0196 §9), beside the conversation or on its own page; the rest in the viewer,
-  // at the version they name. An agent's page opens beside the conversation too, at that version; its window stays in
-  // its "…".
-  const shown = full ? (a.shownVersion < a.version ? a.shownVersion : undefined) : a.shownVersion;
-  const openWindow = () => viewer.open(a.id, shown);
-  // So does an HTML file drawn as a page (fork): there it gets "Citar" and "Selecionar bloco" for that conversation.
-  // Not from a side thread: docking it there would close the thread, so it keeps its window.
+  // A live file opens beside the conversation or on its own page (ADR 0196 §9). A page beside the conversation
+  // also supports quoting and selecting blocks. Uploaded HTML in a side thread keeps the viewer so the thread stays open.
+  const openWindow = () => viewer.open(a.id);
   const pageBeside = a.kind === "html" || (pageFiles && opensAsPage(a.content)) ? beside : null;
   const open = () => {
     if (live) openLive(a.id);
-    else if (pageBeside) pageBeside(a.id, shown);
+    else if (pageBeside) pageBeside(a.id);
     else openWindow();
   };
-  // A live file downloads as it is now (its versions are checkpoints behind it, ADR 0196 §7).
-  const save = () => void download.save(a, undefined, live ? undefined : a.shownVersion, a.content);
+  const save = () => void download.save(a, undefined, undefined, a.content);
   const picture = a.content.kind === "file" && previewKind(a.content.contentType) === "image";
   const copyPicture = () =>
     copyImage(
@@ -155,7 +146,7 @@ export function ArtifactCard({ artifact: ref, alone = false }: { artifact: Artif
             id: "copy-link",
             label: t("publicLink.workspace"),
             icon: "link",
-            run: () => share.copyLink(full, full.shownVersion < full.version ? full.shownVersion : undefined),
+            run: () => share.copyLink(full),
           },
         ] as const)
       : []),
@@ -180,7 +171,7 @@ export function ArtifactCard({ artifact: ref, alone = false }: { artifact: Artif
       {share.dialog}
     </>
   );
-  const content = live ? (head?.content ?? a.content) : a.content;
+  const content = a.content;
   if (
     content.kind === "document" ||
     content.kind === "spreadsheet" ||
@@ -189,13 +180,13 @@ export function ArtifactCard({ artifact: ref, alone = false }: { artifact: Artif
   )
     return tile({
       icon: KIND_ICON[a.kind],
-      meta: metaOf(t, content, a.shownVersion),
+      meta: metaOf(t, content),
       cover: <LiveCover content={content} fileId={a.id} size="tile" />,
     });
   if (content.kind !== "file")
     return tile({
       icon: KIND_ICON[a.kind],
-      meta: metaOf(t, content, a.shownVersion),
+      meta: metaOf(t, content),
       cover: <Cover content={content} title={a.title} />,
     });
   const meta = fileMeta(content, formatBytes(i18n.language, content.size));
@@ -334,8 +325,8 @@ function fileMeta(content: ArtifactFileContent, size: string) {
   return ext ? `${ext} · ${size}` : size;
 }
 
-/** Under a tile's name: its kind and how big it is ("Tabela · 15 linhas", "5 arquivos · +58 −31", "Documento · v2"). */
-function metaOf(t: TFunction, content: ArtifactContent, version: number) {
+/** Under a tile's name: its kind and how big it is ("Tabela · 15 linhas", "5 arquivos · +58 −31"). Versions stay in Versões. */
+function metaOf(t: TFunction, content: ArtifactContent) {
   const kind = t(`artifacts.kind.${content.kind}`);
   switch (content.kind) {
     case "table":
@@ -356,12 +347,8 @@ function metaOf(t: TFunction, content: ArtifactContent, version: number) {
         : kind;
     case "slides":
       return `${kind} · ${t("live.kinds.slideCount", { count: content.preview.count })}`;
-    case "canvas":
-    // A document is a live file (ADR 0200): no versions to count on its card.
-    case "document":
-      return kind;
     default:
-      return `${kind} · ${t("artifacts.version", { version })}`;
+      return kind;
   }
 }
 

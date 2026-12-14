@@ -39,7 +39,7 @@ function LinkPreviewCard({ href, messageId }: { href: string; messageId: string 
   const site = preview.siteName || siteName(host);
   const image = preview.image && preview.image !== broken ? preview.image : null;
   return (
-    <a className="link-preview" href={href} target="_blank" rel="noopener noreferrer" title={href}>
+    <a className="link-preview ac-msgcard" href={href} target="_blank" rel="noopener noreferrer" title={href}>
       <span className="link-preview__words">
         <span className="link-preview__site ac-iconline">
           <SiteIcon host={host} />

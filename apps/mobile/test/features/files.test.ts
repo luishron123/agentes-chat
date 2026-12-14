@@ -487,7 +487,7 @@ describe("viewer", () => {
     expect(fileRoute(media[2] ?? { id: "" }, media)).toEqual({
       pathname: "/images",
       // Each says what it is, by its details or its name: its page draws it at once.
-      params: { files: "p1@1~i,p2@3~i,v1@2~v", at: "2" },
+      params: { files: "p1@1~i,p2~i,v1@2~v", at: "2" },
     });
     // Alone (or not among the neighbours given), it opens by itself; a file that isn't one goes to the file screen.
     expect(fileRoute({ id: "x", title: "y.jpg" }, media)).toEqual({
@@ -721,8 +721,8 @@ describe("viewer", () => {
     // One player per version, and a new one only when the tile's handed link gives way to its own.
     expect(viewer).toMatch(/key=\{`\$\{id\}@\$\{version \?\? "latest"\}\$\{fromTile \? "" : ":own"\}`\}/);
     const message = src("features/files/MessageFiles.tsx");
-    expect(message).toContain("useRemoteFile(orgId, file.id, file.version, { once: true })");
-    expect(message).toMatch(/key=\{`\$\{file\.id\}@\$\{file\.version \?\? "latest"\}`\}/);
+    expect(message).toContain("useRemoteFile(orgId, file.id, undefined, { once: true })");
+    expect(message).toContain("key={file.id}");
     // A PDF: a copy in the cache per version, drawn from there (ADR 0208), read once while the screen stays; the same
     // copy its cards' first page is drawn from (`usePdfCopy`).
     expect(src("features/files/PdfPages.tsx")).toContain("const copy = usePdfCopy(detail);");
@@ -754,7 +754,7 @@ describe("viewer", () => {
     expect(player).toContain("const STILLS_AT_ONCE = 2;");
     // Read once per file version, whatever link it came from.
     expect(player).toContain("const stills = new BoundedMap<string, Still>(");
-    expect(src("features/files/MessageFiles.tsx")).toContain("stillKey={pictureKey(file.id, file.version)}");
+    expect(src("features/files/MessageFiles.tsx")).toContain("stillKey={pictureKey(file.id)}");
     for (const part of ["export function VideoPlayer(", "export function VideoFirstFrame("]) {
       const at = player.indexOf(part);
       const body = player.slice(at, player.indexOf("\n}\n", at));

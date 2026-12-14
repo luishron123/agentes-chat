@@ -6,7 +6,7 @@ import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AskAiView, AskListView, AskMarks, MoreAisView } from "@/features/onboarding/AskSheet";
+import { AskAiView, AskListView, MoreAisView } from "@/features/onboarding/AskSheet";
 import { appsLine, stepProgress, zoneLabel } from "@/features/onboarding/logic";
 import {
   AgentScreen,
@@ -155,7 +155,6 @@ export function PreviewOnboardingName() {
     <NameScreen
       progress={stepProgress(t, STEPS, "name")}
       title={t("onboarding.workspace.title")}
-      subtitle={t("mobile.onb.nameSeen")}
       agent={APP_AGENT}
       agentMode="idle"
       name={name}
@@ -167,7 +166,7 @@ export function PreviewOnboardingName() {
       onLogo={() => {}}
       zone={zoneLabel(ZONE, i18n.language)}
       onZone={() => {}}
-      hint={t("mobile.onb.nameFrom", { domain: DOMAIN })}
+      hint={null}
       pending={false}
       // A picture of the step, not of the keyboard over it.
       autoFocus={false}
@@ -186,7 +185,6 @@ export function PreviewOnboardingArea() {
       onArea={() => {}}
       onOther={() => {}}
       busy={false}
-      askMarks={<AskMarks />}
     />
   );
 }

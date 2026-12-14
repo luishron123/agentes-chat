@@ -80,7 +80,7 @@ export function FeedbackOfferRow({ message, offer }: { message: Message; offer: 
   return (
     // biome-ignore lint/a11y/useSemanticElements: a labelled group inside a message, not a fieldset
     <div className="ag-rcs" role="group" aria-label={t("feedback.offer.group")}>
-      <div className="ag-rc ag-fb">
+      <div className="ag-rc ac-msgcard ag-fb">
         <span className="ag-rc__ic" aria-hidden="true">
           <Icon name="flag" size={16} />
         </span>

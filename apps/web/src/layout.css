@@ -1530,8 +1530,9 @@ html:not([data-pointer]) .member-row--add:focus-visible {
 .artifact-card--missing {
   display: block;
   padding: 10px 14px;
-  border-radius: 16px 16px 16px 4px;
-  box-shadow: 0 0 0 1px var(--line2);
+  border-radius: var(--msg-card-r);
+  border-start-start-radius: var(--msg-card-cut);
+  box-shadow: var(--msg-card-edge);
 }
 .artifact-tile {
   /* Three to a row in a message's 640px. */
@@ -1542,9 +1543,11 @@ html:not([data-pointer]) .member-row--add:focus-visible {
   flex-direction: column;
   width: var(--tile-w);
   overflow: hidden;
-  background: var(--raised);
-  border-radius: 16px 16px 16px 4px;
-  box-shadow: 0 0 0 1px var(--line2);
+  /* A tile, three to a row: the cards' corners, face and edge at its own width. */
+  background: var(--msg-card-face);
+  border-radius: var(--msg-card-r);
+  border-start-start-radius: var(--msg-card-cut);
+  box-shadow: var(--msg-card-edge);
   transition: box-shadow 0.2s var(--out);
 }
 .artifact-tile:hover {
@@ -1957,9 +1960,10 @@ html:not([data-pointer]) .artifact-tile__open:focus-visible {
   max-width: 100%;
   aspect-ratio: 1;
   overflow: hidden;
-  border-radius: 16px 16px 16px 4px;
+  border-radius: var(--msg-card-r);
+  border-start-start-radius: var(--msg-card-cut);
   background: var(--bg);
-  box-shadow: 0 0 0 1px var(--line);
+  box-shadow: var(--msg-card-edge);
 }
 @media (prefers-reduced-motion: no-preference) {
   .artifact-tile__picture img[data-fresh] {
@@ -2087,15 +2091,6 @@ html:not([data-pointer]) .artifact-tile__open:focus-visible {
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-}
-.artifact-viewer__old {
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
 }
 /* "Versões" and its ×: the column opens from the name's menu and closes here. */
 .artifact-viewer__vtop {
@@ -4015,9 +4010,6 @@ html:not([data-pointer]) .channel-ref:focus-visible {
   align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
   color: var(--ink);
   text-decoration: none;
 }
@@ -5091,8 +5083,13 @@ html:not([data-pointer]) .settings__link:focus-visible {
   align-self: flex-start;
 }
 /* Pessoal's note under Equipe | Pessoal, in the settings panel's own stack: no browser margins of its own. */
-.connected-note {
-  margin: 0;
+/* A list's tabs at their own width, the personal list's lock beside them. */
+.owner-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
 }
 /* "Pessoal de <name>": one run of words that wraps, the name isolated in its own direction (`bdi`). */
 .owner-of {
@@ -9006,9 +9003,8 @@ html:not([data-pointer]) .machine-page__agent:focus-visible {
 }
 .connect-page__computer {
   padding: var(--space-3);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
-  box-shadow: var(--sunken-edge, none);
 }
 /* The one caution before the buttons, its last word never alone on a line. */
 .connect-page__note {
@@ -11106,10 +11102,6 @@ html:not([data-pointer]) .agp-asks__see:focus-visible {
   background: var(--raised);
   box-shadow: var(--e1), var(--top);
 }
-.agp-attn__sub {
-  color: var(--muted);
-  font-size: 12.5px;
-}
 .agp-list {
   display: flex;
   flex-direction: column;
@@ -11900,11 +11892,6 @@ html:not([data-pointer]) .agp-changes__jump:focus-visible {
 /* After my 👎 on an agent's reply: a private "redo or explain?" under it */
 .correction-ask {
   padding: 10px 12px;
-  border-radius: var(--radius-md);
-  border-bottom-left-radius: var(--radius-cut);
-  background: var(--surface-raised);
-  box-shadow: var(--card-shadow);
-  max-width: var(--msg-card-w);
 }
 .correction-ask__title {
   margin: 0 0 8px;
@@ -13665,19 +13652,6 @@ html:not([data-pointer]) .ac-typing__see:focus-visible {
     margin-block: calc(var(--cap-top) - 0.5lh) calc(var(--cap-top) - 2 * var(--cap-mid) - 0.5lh);
   }
 }
-/* The computer ready, where nothing beside the panel says so: a group of its own over a hairline edge to edge, as the
-   head is, its baseline 16px over it as the next group's capitals are under it. */
-.ai-panel--plan > .ai-panel__ready {
-  margin-inline: calc(-1 * var(--card-pad));
-  margin-bottom: 0;
-  padding: 0 var(--card-pad) calc(16px + var(--cap-top) - 2 * var(--cap-mid) - 9px);
-  border-bottom: 1px solid var(--line);
-}
-@supports (top: 1lh) {
-  .ai-panel--plan > .ai-panel__ready {
-    padding-bottom: calc(16px + var(--cap-top) - 2 * var(--cap-mid) - 0.5lh);
-  }
-}
 /* Who the agents answer ends a plan's panel, as its foot: the icon on the switch's line in the mark's column, the
    words in the panel's type on the text's. */
 .ai-panel__replies {
@@ -14045,12 +14019,8 @@ html:not([data-pointer]) .ac-typing__see:focus-visible {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  max-width: var(--msg-card-w);
   margin-top: var(--space-2);
   padding: var(--space-4);
-  border-radius: var(--radius-lg);
-  background: var(--raised);
-  box-shadow: var(--e1);
   transition:
     opacity 0.3s var(--out),
     transform 0.3s var(--out);
@@ -14365,14 +14335,7 @@ html:not([data-pointer]) .rh-set__face-edit:focus-visible {
 }
 .work-card {
   --tone: var(--work-tone, var(--agent));
-  width: fit-content;
-  min-width: min(100%, 280px);
-  max-width: min(100%, var(--msg-card-w));
-  box-sizing: border-box;
   padding: 12px;
-  border-radius: var(--radius-item) var(--radius-item) var(--radius-item) 4px;
-  background: var(--surface-raised);
-  box-shadow: var(--card-shadow);
   font-size: 13px;
   line-height: 20px;
   color: var(--muted);
@@ -14482,12 +14445,6 @@ html:not([data-pointer]) .rh-set__face-edit:focus-visible {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
-}
-.work-card__next {
-  margin: 0;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--faint);
 }
 
 /*

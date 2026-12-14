@@ -31,7 +31,7 @@ permissions:
 
 env:
   # The previous app for the full interactive and additive-migration compatibility checks.
-  COMPAT_REVISION: 6190672182865dcd159f07e15cbb5527cbf2b7ff
+  COMPAT_REVISION: b73518e7743ce90d4958b0b778637131436a33fc
   APP_IMAGE: ghcr.io/agentes-chat/agentes
   BACKUP_IMAGE: ghcr.io/agentes-chat/backup
   SPEECH_IMAGE: ghcr.io/agentes-chat/speech
@@ -70,6 +70,7 @@ jobs:
       web: ${{ steps.groups.outputs.web }}
       mobile: ${{ steps.groups.outputs.mobile }}
       desktop: ${{ steps.groups.outputs.desktop }}
+      catalog: ${{ steps.groups.outputs.catalog }}
       image: ${{ steps.groups.outputs.image }}
       docker: ${{ steps.groups.outputs.docker }}
     steps:
@@ -108,6 +109,10 @@ jobs:
               - "apps/mobile/**"
             desktop:
               - "apps/desktop/**"
+            catalog:
+              - "tools/catalog/**"
+              - "scripts/catalog/**"
+              - ".github/actions/chrome-for-testing/**"
             docker:
               - "Dockerfile"
               - ".dockerignore"
@@ -122,7 +127,7 @@ jobs:
           CHANGES: ${{ steps.filter.outputs.changes || '[]' }}
         run: |
           changed() { [ "$ALL" = true ] || { [ "$CODE" = true ] && jq -e --arg g "$1" 'any(.[]; . == $g)' <<<"$CHANGES" >/dev/null; }; }
-          for g in code shared backend web mobile desktop docker; do
+          for g in code shared backend web mobile desktop catalog docker; do
             if changed "$g"; then echo "$g=true"; else echo "$g=false"; fi >> "$GITHUB_OUTPUT"
           done
           if changed shared || changed backend || changed web || changed docker; then echo image=true; else echo image=false; fi >> "$GITHUB_OUTPUT"
@@ -134,6 +139,13 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # What the stories show or the picture scripts read changed (catalog.yml and phone.yml picture a pull request
+      # only when it has the label "pictures"): the catalog's own checks run below.
+      CATALOG: >-
+        ${{ needs.changes.outputs.shared == 'true' || needs.changes.outputs.web == 'true' ||
+        needs.changes.outputs.mobile == 'true' || needs.changes.outputs.desktop == 'true' ||
+        needs.changes.outputs.catalog == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # A tag publishes exactly the version /api/health reports; a tag that disagrees with
@@ -285,6 +297,36 @@ jobs:
       - name: Speech server
         if: success() || failure()
         run: python3 -m unittest discover -s deploy/speech
+      # The catalog (tools/catalog) has its own lockfile, and Storybook needs Node 22.12 or newer.
+      - name: Node for the catalog
+        if: (success() || failure()) && env.CATALOG == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Install the catalog
+        id: catalog
+        if: (success() || failure()) && env.CATALOG == 'true'
+        working-directory: tools/catalog
+        run: bun install --frozen-lockfile
+      - name: Type-check the stories and the emails' samples
+        if: (success() || failure()) && steps.catalog.outcome == 'success'
+        working-directory: tools/catalog
+        run: bun run typecheck:stories
+      - name: Build the catalog
+        id: catalog-build
+        if: (success() || failure()) && steps.catalog.outcome == 'success'
+        run: bun run catalog:build
+      - name: Every story file is in the catalog's index
+        if: (success() || failure()) && steps.catalog-build.outcome == 'success'
+        run: scripts/catalog/stories-indexed.sh
+      # The picture jobs' Chrome: the capture tests' timings hold on it, not on the runner's own.
+      - name: Chrome for the picture scripts
+        if: (success() || failure()) && env.CATALOG == 'true'
+        uses: ./.github/actions/chrome-for-testing
+      # Not the fonts' test: it checks the picture jobs' machine, which installs a Chinese, Japanese and Korean font.
+      - name: Picture scripts' own tests
+        if: (success() || failure()) && env.CATALOG == 'true'
+        run: bun test scripts/catalog --path-ignore-patterns=scripts/catalog/fonts.test.ts
       # GitHub's log storage sometimes loses logs; keep the errors as an artifact and in the summary.
       - name: Keep errors
         if: always()

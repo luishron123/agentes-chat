@@ -142,7 +142,6 @@ test("the phone's plan step: the agent asleep and when it wakes, with no price, 
     const who = { name: "Iara", context: "female" };
     const said = [
       t("onboarding.hire.title", { org: "Acme", agent: t("onboarding.hire.the", who) }),
-      t("onboarding.hire.leadAny", who),
       t("mobile.onb.sleepingLine", who),
       t("mobile.onb.wakes", who),
       t("connectAi.billingWeb"),

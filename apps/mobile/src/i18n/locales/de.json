@@ -27,7 +27,6 @@
     },
     "flow": {
       "email": "Wie lautet deine E-Mail?",
-      "emailLead": "Um dich anzumelden oder dein Konto zu erstellen.",
       "ownerElsewhere": "Hast du diesen Server auf deinem Computer eingerichtet? Öffne dort agentes.chat, geh zu Dein Konto › Auf einem anderen Gerät öffnen › Handy und scanne den Code.",
       "noPasswordScan": "Öffne auf einem Gerät, auf dem du angemeldet bist, Dein Konto › Auf einem anderen Gerät öffnen › Handy und scanne den Code.",
       "emailUp": "Erstelle dein Konto",
@@ -122,7 +121,6 @@
     },
     "ask": {
       "title": "Wissen, wann ein Agent dich braucht",
-      "text": "Wir sagen dir Bescheid, wenn ein Agent dein Okay braucht, fertig ist oder dich ruft.",
       "on": "Benachrichtigungen einschalten",
       "later": "Nicht jetzt",
       "done": "Benachrichtigungen an",

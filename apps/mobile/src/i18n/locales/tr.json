@@ -27,7 +27,6 @@
     },
     "flow": {
       "email": "E-postanız nedir?",
-      "emailLead": "Giriş yapmak ya da hesabınızı oluşturmak için.",
       "ownerElsewhere": "Bu sunucuyu kendi bilgisayarınıza mı kurdunuz? Orada agentes.chat'i açın, Hesabınız › Başka bir cihazda aç › Telefon bölümüne gidin ve kodu tarayın.",
       "noPasswordScan": "Oturum açtığınız bir cihazda Hesabınız › Başka bir cihazda aç › Telefon bölümünü açın ve kodu tarayın.",
       "emailUp": "Hesabınızı oluşturun",
@@ -122,7 +121,6 @@
     },
     "ask": {
       "title": "Bir ajanın size ihtiyacı olduğunda haberiniz olsun",
-      "text": "Bir ajan onayınızı istediğinde, işini bitirdiğinde ya da sizi çağırdığında haber veririz.",
       "on": "Bildirimleri aç",
       "later": "Şimdi değil",
       "done": "Bildirimler açık",

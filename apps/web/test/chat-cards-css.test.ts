@@ -34,30 +34,27 @@ test("a message's words use the whole column; a code block or a table scrolls in
 
 test("the cards in a message share one width: the tools, a lone call's line, the receipts and the other cards", () => {
   expect(value(":root", "--msg-card-w")).toBe("640px");
+  // The one frame of a message's cards (a request, an approval, what it changed, the redo-or-explain ask, an issue's
+  // work, a mission, the browser, the tools opened) gives the width: the cards set none of their own.
+  expect(value(".ac-msgcard", "width")).toBe("100%");
+  expect(value(".ac-msgcard", "max-width")).toBe("var(--msg-card-w)");
+  for (const selector of [".ag-chg", ".correction-ask", ".iw-card", ".brw-ac", ".rq", ".mi-card"])
+    expect([selector, value(selector, "max-width")]).toEqual([selector, undefined]);
   for (const selector of [
     ".ac-tools",
-    // What it changed, and a change it made or proposed.
     ".ag-rc",
     ".ag-rcg",
-    ".ag-chg",
-    // A request, a memory change, a question to another agent.
-    ".ac-approval",
     ".consult-pair__detail",
-    // Files, a chart, the redo-or-explain ask, an issue's work card.
+    // Files, a chart.
     ".artifact-cards",
     ".chart-card",
-    ".correction-ask",
-    ".iw-card",
     // A request still waiting as a pill: connect an AI, a stretch, waiting for its computer.
     ".rq-open",
     // A mission's link and its command to approve.
     ".mi-linkcard",
     ".mi-cmd",
-    // Open or not, the browser card; a request or its decided line; a mission's card.
-    ".brw-ac",
-    ".rq",
+    // A decided request's line, and the browser's trail.
     ".rq-done",
-    ".mi-card",
     ".brw-ac.brw-trail.is-open",
     ".brw-ac.brw-trail.brw-mf-end",
   ])
@@ -80,15 +77,14 @@ test("nothing in a message wears the hover plate's own gray: cards a step up, we
   // Light: a well is the plate's tint over the row (darker hovered or not); dark: its own darker ground.
   expect(declarations(css, '[data-theme="light"]')).toContainEqual(["--msg-well", "var(--plate-soft)"]);
   expect(declarations(css, '[data-theme="dark"]')).toContainEqual(["--msg-well", "var(--sunken)"]);
-  // Receipts and "redo or explain?" are cards like the tools: the card face and its hairline, never the sunken gray.
-  for (const selector of [".ag-rc", ".ag-rcg", ".ac-tools", ".correction-ask"]) {
-    expect([selector, value(selector, "background")]).toEqual([selector, "var(--surface-raised)"]);
-    expect([selector, value(selector, "box-shadow")]).toEqual([selector, "var(--card-shadow)"]);
+  // Every card in a message has the one frame's face and hairline (`.ac-msgcard`), never the sunken gray nor the
+  // bubble's: a receipt, "redo or explain?", the tools opened, a request.
+  expect(value(".ac-msgcard", "background")).toBe("var(--msg-card-face)");
+  expect(value(".ac-msgcard", "box-shadow")).toBe("var(--msg-card-edge)");
+  for (const selector of [".ag-rc", ".ag-rcg", ".ac-tools", ".correction-ask", ".rq"]) {
+    expect([selector, value(selector, "background")]).toEqual([selector, undefined]);
+    expect([selector, value(selector, "box-shadow")]).toEqual([selector, undefined]);
   }
-  // A request (an agent's proposal with Review/Decline, an approval, a question) reads as one of the agent's
-  // messages: the bubbles' fill, no hairline (ADR 0277).
-  expect(value(".rq", "background")).toBe("var(--msg-bubble,var(--raised))");
-  expect(value(".rq", "box-shadow")).toBeUndefined();
   // No card in a message sits on the well: the well is the hover plate's tint.
   for (const selector of [".ag-rc", ".ag-rcg", ".ac-tools", ".correction-ask", ".ac-approval", ".rq"])
     expect(`${selector} ${value(selector, "background")}`).not.toMatch(/sunken|msg-well|plate/);

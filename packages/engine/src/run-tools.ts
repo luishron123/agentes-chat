@@ -10,7 +10,7 @@ import { codeSessionContext } from "./code-sessions";
 import { type CodeSuggestion, codeSuggestionOf } from "./code-suggestions";
 import { isConfidential, threadIsConfidential } from "./confidential";
 import { announceConsultationChange, consultationCardThread, consultationOrigin } from "./consultations";
-import { getChannelCached } from "./context";
+import { APPROVAL_PAUSE_NEXT, getChannelCached } from "./context";
 import { NotFoundError } from "./errors";
 import { type MemoryUpdate, publishChannelEvent, publishMessageCreated, takeStepWords } from "./events";
 import { type PendingFeedbackOffer, pendingFeedbackOfferOf } from "./feedback-offers";
@@ -786,6 +786,7 @@ async function locate(db: Database, id: BridgeIdentity): Promise<Located> {
       ...(codeSession ? { codeSession } : {}),
       replyInThread: run.replyInThread,
       ...(id.machineId ? { bridge: { machineId: id.machineId } } : {}),
+      ...(id.askOnly ? { askOnly: true } : {}),
       ...(run.brain ? { thinksWith: run.brain } : {}),
       // Tools on demand (ADR 0043): the same list the run's turns see.
       loadedGroups: loadedGroupsOf(run.state),
@@ -1321,7 +1322,7 @@ export async function suspendRunForTool(
 
   if (gated.type === "approval") {
     return {
-      content: `Waiting for a person to approve: ${gated.approval.title}.${gated.offers ? ` ${gated.offers}` : ""} Stop now and end your turn; you'll be resumed with the decision.`,
+      content: `Asked a person to approve: ${gated.approval.title}.${gated.offers ? ` ${gated.offers}` : ""} ${APPROVAL_PAUSE_NEXT}`,
       pause: { kind: "approval", id: gated.approval.id },
     };
   }

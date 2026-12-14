@@ -711,8 +711,8 @@ function KeysSection({ locale }: { locale: string }) {
       </GroupedList>
       {held ? (
         <PlanHoldNote org={org} keys inset />
-      ) : credentials.isSuccess ? (
-        <GroupedFooter>{live.length === 0 ? t("settings.noKeys") : t("settings.keysSubtitle")}</GroupedFooter>
+      ) : credentials.isSuccess && live.length === 0 ? (
+        <GroupedFooter>{t("settings.noKeys")}</GroupedFooter>
       ) : null}
     </>
   );

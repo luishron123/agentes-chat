@@ -132,7 +132,6 @@ function PasswordlessStep({ social }: { social: boolean }) {
     return (
       <AuthScaffold
         title={t("auth.flow.social", { providers })}
-        subtitle={t("auth.flow.socialLead")}
         agentMode={step.pending ? "run" : "idle"}
         overlay={step.human.view}
       >

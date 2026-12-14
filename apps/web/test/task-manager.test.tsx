@@ -1108,13 +1108,8 @@ describe("an agent's tasks beside its DM", () => {
     const panel = screen().getByRole("complementary", { name: "Tarefas de Ada" });
     expect(panel.classList.contains("thread-panel")).toBe(true);
     expect(metaParts(panel)).toEqual(["3 agora", "1 espera você"]);
-    const wells = [...panel.querySelectorAll(".tm-agentpanel__wells > div")].map((w) => w.textContent);
-    expect(wells).toEqual(["Agora3", "Esperam você1", "Feitas hoje1"]);
-    // A label that wraps on a narrow phone keeps its number on the others' line: each at its well's foot.
-    const css = readFileSync(join(import.meta.dir, "../src/components/tasks/tasks.css"), "utf8");
-    expect(css).toMatch(
-      /\.tm-agentpanel__wells > div \{[^}]*flex-direction: column;[^}]*justify-content: space-between;/,
-    );
+    // The header's line says the counts: no tiles repeating them.
+    expect(panel.querySelector(".tm-agentpanel__wells")).toBeNull();
     // People's tasks first, oldest first, then her routine's; this conversation's is marked.
     const cards = [...panel.querySelectorAll(".tm-taskcard")];
     expect(cards.map((c) => c.querySelector(".tm-taskcard__title b")?.textContent)).toEqual([

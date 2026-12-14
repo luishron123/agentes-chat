@@ -129,7 +129,6 @@ export function ConnectionTools({
       ) : (
         <ToolGroups tools={tools} levelOf={(x) => x.level} />
       )}
-      {target.kind === "catalog" ? <GroupedFooter>{t("toolReview.catalogLead", { name })}</GroupedFooter> : null}
     </>
   );
 }

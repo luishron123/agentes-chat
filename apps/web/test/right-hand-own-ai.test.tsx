@@ -133,8 +133,8 @@ test("a member's Lodi page has nothing of the workspace's: Sua IA is one row tha
   await act(async () => fireEvent.click(mine));
   await settle(4);
   const dialog = screen().getByRole("dialog", { name: "Quem pensa pelo Lodi para você" });
-  // Who it is for: the footer's line.
-  expect(dialog.textContent).toContain("Vale só para a sua conversa com o Lodi.");
+  // Its title says who it is for: no footer line repeating it.
+  expect(dialog.textContent).not.toContain("Vale só para a sua conversa");
   // "Adicionar conta" at the account list's foot: Connect, over which this dialog closes.
   await openSelect(within(dialog).getByRole("combobox", { name: "Conta" }));
   await act(async () => fireEvent.click(screen().getByRole("button", { name: /^Adicionar conta/ })));

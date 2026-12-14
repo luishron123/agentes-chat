@@ -4,23 +4,28 @@ import { useTranslation } from "react-i18next";
 import { ArtifactCard } from "@/components/artifacts/ArtifactCard";
 import { ImageSet, useMaybeArtifactViewer } from "@/components/artifacts/viewer-context";
 import { ChatCommentsLine } from "@/components/live/media/ViewerBits";
+import { useFileTalk } from "@/components/live/talk";
 
 /**
  * A message's files as tiles, the first `MESSAGE_FILES_SHOWN` of them, then a "+ N files" tile that opens the viewer on
  * the next one, to page through them all: each tile loads its own details, so a message with dozens loads only the
  * shown ones. Under them, the comments line of a picture, a video or a PDF people talk about (ADR 0208).
  */
-export function MessageFileCards({ refs }: { refs: ArtifactRef[] }) {
+export function MessageFileCards({ refs: all }: { refs: ArtifactRef[] }) {
   const { t } = useTranslation();
+  // In a file's own comments, never the file again: it is open beside them, at its newest version.
+  const openHere = useFileTalk()?.artifactId;
+  const refs = openHere ? all.filter((r) => r.id !== openHere) : all;
   // The plain viewer: `useArtifactViewer` inside `ImageSet` would swap the whole set for the message's pictures.
   const viewer = useMaybeArtifactViewer();
   const shown = refs.slice(0, filesShown(refs.length));
   const hidden = refs.length - shown.length;
   const openRest = () => {
     const first = refs.slice(shown.length).find((r) => !r.deleted);
-    const set = refs.flatMap((r) => (r.deleted ? [] : [{ id: r.id, version: r.version }]));
-    if (first) viewer?.open(first.id, first.version, set);
+    const set = refs.flatMap((r) => (r.deleted ? [] : [{ id: r.id }]));
+    if (first) viewer?.open(first.id, undefined, set);
   };
+  if (refs.length === 0) return null;
   return (
     <>
       <ImageSet refs={refs}>
@@ -35,9 +40,7 @@ export function MessageFileCards({ refs }: { refs: ArtifactRef[] }) {
           )}
         </div>
       </ImageSet>
-      {shown.map((r) =>
-        r.deleted ? null : <ChatCommentsLine key={`talk:${r.id}`} artifactId={r.id} version={r.version} />,
-      )}
+      {shown.map((r) => (r.deleted ? null : <ChatCommentsLine key={`talk:${r.id}`} artifactId={r.id} />))}
     </>
   );
 }

@@ -179,7 +179,6 @@ function ChannelRolesDialog({
       open
       onOpenChange={(open) => !open && onClose()}
       title={t("newChannel.rolesPick")}
-      description={t("newChannel.rolesDesc")}
       closeLabel={t("common.close")}
       size="sm"
     >

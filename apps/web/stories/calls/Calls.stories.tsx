@@ -17,7 +17,6 @@ const meta = {
         "calls/RecapCard.tsx",
         "calls/VoiceCallsCard.tsx",
         "calls/VoiceRoster.tsx",
-        "calls/InCallMembers.tsx",
         "calls/CallTile.tsx",
         "calls/CallButton.tsx",
       ],

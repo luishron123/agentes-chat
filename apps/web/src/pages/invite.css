@@ -65,15 +65,12 @@
   margin: 0 0 var(--space-4);
 }
 
-/* The address a step is about: its mark muted, green once its code proved it; without Trocar, even padding. */
+/* The address a step is about: its mark muted, green once its code proved it. */
 .invite .auth__who > .ac-icon {
   color: var(--muted);
 }
 .invite .auth__who--ok > .ac-icon {
   color: var(--ok);
-}
-.invite .auth__who:not(:has(.auth__who-change)) {
-  padding-right: 12px;
 }
 
 /* The code's six digits in the big field: the spacing that trails the last digit, matched on the left. */

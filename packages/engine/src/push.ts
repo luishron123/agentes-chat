@@ -23,7 +23,7 @@ import { type PushLocale, type PushTextInput, pushLocale, renderPush } from "./p
 import { accountClosed } from "./standing";
 import { isPersonalWorkspace } from "./workspace-mode";
 
-const { pushDevices, notifications, agents, users, approvals, sessions } = schema;
+const { pushDevices, notifications, agents, users, approvals, sessions, connectorConnections } = schema;
 
 /**
  * Push to the phone app (ADR 0035, ADR 0152, ADR 0178) and to browsers (Web Push, ADR 0071). A
@@ -346,9 +346,14 @@ export function pushGrouping(
   };
 }
 
-/** Same rule as the web's approval card: production, irreversible or external actions are high risk. */
-export function approvalIsHighRisk(approval: { tool: string; scope: string }): boolean {
-  const text = `${approval.tool} ${approval.scope}`.toLowerCase();
+/**
+ * Same rule as the web's approval card: production, irreversible or external actions are high risk. Read in the
+ * tool's own name, without its connection's `prefix`: MillionSend's `create_broadcast` sends nothing.
+ */
+export function approvalIsHighRisk(approval: { tool: string; scope: string; prefix?: string | null }): boolean {
+  const { prefix } = approval;
+  const own = prefix && approval.tool.startsWith(`${prefix}_`) ? approval.tool.slice(prefix.length + 1) : approval.tool;
+  const text = `${own} ${approval.scope}`.toLowerCase();
   if (text.includes("merge")) return false;
   if (text.includes("rollback")) return true;
   if (text.includes("deploy") || text.includes("workflow") || text.includes("actions.run")) return true;
@@ -594,10 +599,18 @@ export async function deliverPush(
   let highRisk = false;
   if (row.kind === "approval" && source.approvalId) {
     const [approval] = await db
-      .select({ tool: approvals.tool, scope: approvals.scope })
+      .select({
+        tool: approvals.tool,
+        scope: approvals.scope,
+        toolPrefix: connectorConnections.toolPrefix,
+        connector: connectorConnections.connector,
+      })
       .from(approvals)
+      .leftJoin(connectorConnections, eq(connectorConnections.id, approvals.connectionId))
       .where(and(eq(approvals.orgId, row.orgId), eq(approvals.id, source.approvalId)));
-    highRisk = approval ? approvalIsHighRisk(approval) : true;
+    // A server connected by address with no stored prefix keeps its whole name: it errs towards high risk.
+    const prefix = approval?.toolPrefix ?? (approval?.connector?.startsWith("custom") ? null : approval?.connector);
+    highRisk = approval ? approvalIsHighRisk({ ...approval, prefix }) : true;
   }
   // What is asked, in each device's language. Not for a title the notification keeps none of (a confidential thread).
   // `approvals.ts` imports this file's callers: imported here at load, modules on that loop run before their imports.

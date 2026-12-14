@@ -52,6 +52,8 @@ export interface ThemeColors {
   onAttention: string;
   attentionSoft: string;
   success: string;
+  /** The face of every card in a message (`--msg-card-face`): raised, never the words' bubble gray. */
+  msgCardFace: string;
 }
 
 export const themes = { light, dark } as const;

@@ -155,11 +155,6 @@ export function RecapCard({ message, card }: { message: Pick<Message, "channelId
         title={card.title ? t("callRecap.title", { title: card.title }) : t("callRecap.titleDm")}
         subtitle={facts}
       />
-      <div className="call-recap__who">
-        {card.participants.map((p) => (
-          <ActorAvatar key={`${p.kind}:${p.id}`} actor={{ type: p.kind, id: p.id }} name={p.name} size="xs" />
-        ))}
-      </div>
       <RecapBody card={card} />
       <div className="ac-acts">
         {card.actionItems.length > 0 && (

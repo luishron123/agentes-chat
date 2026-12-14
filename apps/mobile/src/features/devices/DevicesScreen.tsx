@@ -10,13 +10,22 @@ import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
 import { useTranslation } from "react-i18next";
 import { Platform, StyleSheet, View } from "react-native";
 import { useOrg } from "@/providers/org";
-import { EmptyState, GroupedHeader, GroupedList, GroupedRow, Locked, useToast } from "@/ui";
+import {
+  EmptyState,
+  GroupedHeader,
+  GroupedList,
+  GroupedRow,
+  type HeaderAction,
+  type HeaderMenuItem,
+  Locked,
+  useToast,
+} from "@/ui";
 import { router } from "@/ui/navigation";
 import { openPage } from "../ai/parts";
 import { SetupWait } from "../computer/SetupWait";
 import { RowBones } from "../roles/parts";
 import { AgentComputers, HostComputerOff } from "../settings/ComputersScreen";
-import { Gap, SettingsPage } from "../settings/parts";
+import { chooseAction, Gap, SettingsPage } from "../settings/parts";
 import { LoadFailed } from "../shared/FirstUse";
 import { firstUseCopy } from "../shared/first-use";
 import { Loaded } from "../shared/parts";
@@ -55,9 +64,49 @@ export function DevicesScreen() {
   const help = useDeviceMutation((api, id, on: boolean) => api.devices.setHelp(id, on));
   // A switch moves as it is tapped, and holds until the list is read again.
   const helpOn = (help.isPending ? help.variables : undefined) ?? list.data?.devicesHelp !== false;
+  // Connecting is the bar's "+" (this phone is inside it); the proxy and how computers work, its "…".
+  const more: HeaderMenuItem[] = [
+    ...(admin
+      ? [
+          {
+            label: proxyWord ? `${t("agentProxy.title")} · ${proxyWord}` : t("agentProxy.title"),
+            icon: "wifi" as const,
+            sf: "wifi" as const,
+            onPress: () => openProxy(null),
+          },
+        ]
+      : []),
+    {
+      label: t("computers.how"),
+      icon: "help" as const,
+      sf: "questionmark.circle" as const,
+      onPress: () => openPage(helpUrl("computers", i18n.language)),
+    },
+  ];
+  const actions: HeaderAction[] = [
+    ...(pairs
+      ? [
+          {
+            icon: "plus" as const,
+            sf: "plus" as const,
+            label: t("mobile.devices.connect.title"),
+            disabled: frozen,
+            onPress: () => router.push("/settings/devices/connect"),
+          },
+        ]
+      : []),
+    {
+      icon: "more",
+      sf: "ellipsis",
+      label: t("mobile.devices.title"),
+      onPress: () => chooseAction(t("mobile.devices.title"), more, t("common.cancel")),
+      menu: more,
+    },
+  ];
   return (
     <SettingsPage
       title={t("mobile.devices.title")}
+      actions={actions}
       onRefresh={() => Promise.allSettled([list.refetch(), setup.refetch()])}
     >
       {/* The workspace's own computer on its way: its wait until it is ready, then it is a row like the others. */}
@@ -94,24 +143,21 @@ export function DevicesScreen() {
       ) : (
         <DeviceList devices={list.data?.devices ?? []} browsers={list.data?.browsers ?? []} pairs={pairs} />
       )}
-      <Gap />
       <Locked when={frozen} readable>
-        <GroupedList>
-          {pairs ? (
-            <GroupedRow
-              icon="plus"
-              label={t("mobile.devices.connect.title")}
-              chevron
-              onPress={() => router.push("/settings/devices/connect")}
-            />
-          ) : null}
-          <GroupedRow
-            icon="join"
-            label={Platform.OS === "ios" ? t("mobile.devices.iphone.title") : t("mobile.devices.android.entry")}
-            chevron
-            onPress={() => openThisPhone()}
-          />
-        </GroupedList>
+        {/* Who can't connect a computer still lends this phone: its row, since there is no "+" to find it in. */}
+        {pairs ? null : (
+          <>
+            <Gap />
+            <GroupedList>
+              <GroupedRow
+                icon="join"
+                label={Platform.OS === "ios" ? t("mobile.devices.iphone.title") : t("mobile.devices.android.entry")}
+                chevron
+                onPress={() => openThisPhone()}
+              />
+            </GroupedList>
+          </>
+        )}
         <HostComputerOff />
         <AgentComputers />
         {admin && list.data ? (
@@ -135,29 +181,6 @@ export function DevicesScreen() {
           </>
         ) : null}
       </Locked>
-      {admin ? (
-        <>
-          <Gap />
-          <GroupedList>
-            <GroupedRow
-              icon="wifi"
-              label={t("agentProxy.title")}
-              {...(proxyWord ? { value: proxyWord } : {})}
-              chevron
-              onPress={() => openProxy(null)}
-            />
-          </GroupedList>
-        </>
-      ) : null}
-      <Gap />
-      <GroupedList>
-        <GroupedRow
-          icon="help"
-          label={t("computers.how")}
-          chevron
-          onPress={() => openPage(helpUrl("computers", i18n.language))}
-        />
-      </GroupedList>
     </SettingsPage>
   );
 }

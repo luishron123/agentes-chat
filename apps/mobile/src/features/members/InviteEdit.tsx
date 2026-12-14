@@ -172,19 +172,23 @@ export function EditLinkScreen() {
         <>
           <GroupedHeader>{t("members.link.title")}</GroupedHeader>
           <GroupedList>
-            {/* Broken after its slashes, never at a hyphen ("acme" then "-link"). */}
-            <GroupedRow icon="link" label={breaksAfterSlashes(heldWhole(url))} labelLines={0} />
+            {/* Broken after its slashes, never at a hyphen ("acme" then "-link"); copied from the button at its end. */}
             <GroupedRow
-              icon={copied ? "check" : "copy"}
-              label={copied ? t("common.copied") : t("members.copyLink")}
-              onPress={() =>
-                void copyText(url).then((ok) => {
-                  // A copy the system refused says so, never a row that did nothing.
-                  if (!ok) return toast({ title: t("mobile.app.failed"), icon: "x" });
-                  successHaptic();
-                  setCopied(true);
-                })
-              }
+              label={breaksAfterSlashes(heldWhole(url))}
+              labelLines={0}
+              buttons={[
+                {
+                  icon: copied ? "check" : "copy",
+                  label: copied ? t("common.copied") : t("members.copyLink"),
+                  onPress: () =>
+                    void copyText(url).then((ok) => {
+                      // A copy the system refused says so, never a button that did nothing.
+                      if (!ok) return toast({ title: t("mobile.app.failed"), icon: "x" });
+                      successHaptic();
+                      setCopied(true);
+                    }),
+                },
+              ]}
             />
           </GroupedList>
         </>
@@ -319,7 +323,6 @@ export function EditInvitationScreen() {
       <Locked when={expired} readable>
         <GroupedList>{start.fields}</GroupedList>
       </Locked>
-      <GroupedFooter>{t("members.invitations.roleText")}</GroupedFooter>
       <Lines refused={refused} lines={start.lines} />
     </SettingsPage>
   );

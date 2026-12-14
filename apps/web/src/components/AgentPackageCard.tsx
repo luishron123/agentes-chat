@@ -3,7 +3,7 @@ import { packageFan, packageSections, packageWords } from "@agenteschat/client/l
 import { MCP_ICON } from "@agenteschat/client/lib/connector-use";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { type PackageMcpRow, usePackageMcps } from "@agenteschat/client/lib/package-mcps";
-import { Button, Dialog, DialogBody, Icon, PixelSky } from "@agenteschat/ui";
+import { Button, Dialog, DialogBody, PixelSky } from "@agenteschat/ui";
 import { type CSSProperties, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentAvatar } from "@/components/AgentAvatar";
@@ -120,9 +120,6 @@ function PackageApps({ card }: { card: PackageCard }) {
           <span role="status">{t("agentPackage.progress", { ready, total: rows.length })}</span>
         )}
       </div>
-      <p className="agent-package__note">
-        {t(installed ? (ready === rows.length ? "agentPackage.complete" : "agentPackage.guide") : "agentPackage.later")}
-      </p>
       {error ? (
         <ErrorState error={error} onRetry={() => void retry()} />
       ) : pending ? (
@@ -142,7 +139,6 @@ function PackageApps({ card }: { card: PackageCard }) {
               </div>
               <div className="ac-mediarow__body">
                 <div>{row.request.why}</div>
-                {!row.request.connector && <bdi className="agent-package__note">{row.url}</bdi>}
                 {installed && !row.action && (
                   <span className="agent-package__note">{t("agentPackage.unavailable")}</span>
                 )}
@@ -185,7 +181,7 @@ export function AgentPackageCard({ message, card }: { message: Message; card: Pa
   const mine = card.forUserId === me.user.id;
   const decide = useDecidePackage(org.id, message.id, card.digest);
   const details = usePackageReview(org.id, message.id, mine && open && review);
-  const { schedules, counts, notes, end } = packageWords(t, i18n.language, card);
+  const { counts, notes, end } = packageWords(t, card);
   return (
     <>
       <RequestCard
@@ -213,14 +209,8 @@ export function AgentPackageCard({ message, card }: { message: Message; card: Pa
                 ))}
               </dl>
             )}
-            {schedules.map((schedule) => (
-              <div key={schedule} className="agent-package__note ac-iconline">
-                <Icon name="clock" size={16} />
-                {schedule}
-              </div>
-            ))}
             {!!card.mcps?.length && (open || (mine && card.state === "installed")) && <PackageApps card={card} />}
-            {open && mine && <p className="agent-package__note">{notes.join(" ")}</p>}
+            {open && mine && notes.length > 0 && <p className="agent-package__note">{notes.join(" ")}</p>}
             {mine && card.state === "invalid" && <HelpLink slug="agent-packages">{t("agentPackage.how")}</HelpLink>}
             {open && decide.isError && (
               <p role="alert" className="rq__error">

@@ -49,7 +49,7 @@ describe("the approval card in a conversation", () => {
     const head = between(
       card,
       "<View style={[styles.head, face && !headless ? null : styles.onBaseline]}>",
-      "{lead ? (",
+      "{heading ? (",
     );
     // In a conversation the row says who asks: no face, and while it waits on the person the wait mark leads the line
     // (ADR 0273, addendum of 2026-12-13). Away from one (a screen of its own) the face. Then the message's name in
@@ -62,7 +62,8 @@ describe("the approval card in a conversation", () => {
       head.indexOf("{who ? <View style={styles.who}>{who}</View> : null}"),
     );
     expect(head.indexOf("{who ? <View")).toBeLessThan(head.indexOf("{headless ? null : ("));
-    expect(card).toContain("{headless && !who ? null : (");
+    // An approval in its conversation has no such line: what it asks for leads it, the buttons say it asks you.
+    expect(card).toContain('{(headless || (kind === "approval" && !asker)) && !who ? null : (');
   });
 
   test("a secret's card keeps its kind words: its title is the agent's own label, which needn't say a secret is asked", () => {
@@ -72,11 +73,10 @@ describe("the approval card in a conversation", () => {
     expect(secret).toContain("heading={{ title: label, where: where || null }}");
   });
 
-  test("“Change when it asks” is in the card's ⋯, as on the web's card, never a link of its own on it", () => {
+  test("“Change when it asks” is behind Details, as on the web's card: never a ⋯ or a link of its own on the card", () => {
     const cards = src("chat/cards.tsx");
-    for (const gone of ["WhenAsksLink", "when-asks"]) expect([gone, cards.includes(gone)]).toEqual([gone, false]);
-    // The ⋯ entries come from one hook, for the card of one, each request on a card of several and each run.
-    expect(cards.match(/useApprovalEntries\(/g)?.length).toBe(3);
+    for (const gone of ["WhenAsksLink", "when-asks", "useApprovalEntries(", "more={"])
+      expect([gone, cards.includes(gone)]).toEqual([gone, false]);
     const entries = src("approvals/ApprovalDecision.tsx");
     expect(entries).toContain("const when = useWhenAsks(a);");
     expect(entries).toContain('label: t("approvalsLevel.change"), value: when.value');
@@ -113,11 +113,11 @@ describe("the approval card in a conversation", () => {
     const cards = src("chat/cards.tsx");
     // biome-ignore lint/suspicious/noTemplateCurlyInString: the component's own template, read as source text
     const opens = "onPress: () => router.push(`/approval/${a.id}`)";
-    expect(fn(cards, "ApprovalAsk")).toContain(`see={{ label: t("approval.seeRequest"), ${opens} }}`);
+    expect(fn(cards, "ApprovalAsk")).toContain(`see={{ label: t("common.details"), ${opens} }}`);
     const item = fn(cards, "ApprovalGroupItem");
     // biome-ignore lint/suspicious/noTemplateCurlyInString: the component's own template, read as source text
     expect(item).toContain("onPress={() => router.push(`/approval/${a.id}`)}");
-    expect(item).toContain('accessibilityHint={t("approval.seeRequest")}');
+    expect(item).toContain('accessibilityHint={t("common.details")}');
     // In words a person reads: the label and the value one plain sentence, with the picker's own verb (its choices
     // "Always ask" and "Never ask"), the workspace's choice said after it.
     const pt = await translator("pt-BR");
@@ -173,7 +173,7 @@ describe("the approval card in a conversation", () => {
     // The first line holds no time: the name line over the card keeps the message's, a bubble's is on the pull.
     expect(card).not.toContain("bubbleHead.time");
     expect(
-      between(card, "<View style={[styles.head, face && !headless ? null : styles.onBaseline]}>", "{lead ? ("),
+      between(card, "<View style={[styles.head, face && !headless ? null : styles.onBaseline]}>", "{heading ? ("),
     ).not.toContain(".time");
     // biome-ignore lint/suspicious/noTemplateCurlyInString: the component's own template, read as source text
     expect(fn(src("chat/asks.tsx"), "AskResult")).toContain("`${answer.words} ${when}`");
@@ -190,14 +190,15 @@ describe("the approval card in a conversation", () => {
   test("a card of several: each decided request says how it ended and when, the card itself no time", () => {
     const cards = src("chat/cards.tsx");
     const group = fn(cards, "ApprovalGroupAsk");
-    // Decided once none waits; the card ends with no answer of its own: each item says how it ended.
-    expect(group).toContain("ended={waiting.length === 0}");
+    // Decided once none waits: no card stays, each request one line in the stream with its time.
+    expect(group).toContain("if (waiting.length === 0)");
+    expect(group).toContain("<ApprovalDone key={a.id} approval={a} />");
     expect(group).not.toContain("answer=");
     for (const gone of ["dated", "timed="]) expect([gone, group.includes(gone)]).toEqual([gone, false]);
-    // Each one's line is the card of one request's, with its time: its decision's, or an expired one's deadline.
+    // While others wait, a decided one's line says how it ended, with its time: its decision's, or its deadline.
     const item = fn(cards, "ApprovalGroupItem");
     expect(item).toContain("const answer = useApprovalAnswer(a);");
-    const decided = between(item, "if (answer) {", "{/* Its words across the card's whole width");
+    const decided = between(item, "if (answer) {", "<Pressable");
     expect(decided).toContain(
       '<AskResult answer={notRun ? { ...answer, note: [notRun, answer.note].filter(Boolean).join("\\n") } : answer} />',
     );
@@ -216,8 +217,8 @@ describe("the approval card in a conversation", () => {
     const folded = card.slice(card.indexOf("{answer ? ("), card.indexOf(") : waits && !foot ? ("));
     expect(folded).toContain("<AskResult answer={answer} column={marked || (face && !headless)} />");
     expect(folded).not.toContain("styles.edge");
-    // The sky goes fainter once decided.
-    expect(fn(asks, "CardSky")).toContain("const opacity = SKY_OPACITY[scheme] * (ended ? SKY_ENDED : 1);");
+    // No sky on a request card: its words are the card's.
+    expect(card).not.toContain("<CardSky");
     // One line in its state's color: green when it went through, red when refused, quiet otherwise.
     const result = fn(asks, "AskResult");
     expect(result).toContain("const tone = answer.done ? c.ok : answer.refused ? c.danger : c.muted;");
@@ -231,16 +232,17 @@ describe("the approval card in a conversation", () => {
     expect(card).toContain("<Animated.View exiting={reduced ? undefined : FADE_OUT} style={styles.footSlot}>");
     const cards = src("chat/cards.tsx");
     expect(fn(cards, "useApprovalAnswer")).toContain('refused: a.status === "refused",');
-    // Decided, the card drops the agent's why and keeps what it changed.
+    // A decided approval leaves no card: one line in the stream, how it ended and what it was, Details to its sheet.
     const ask = fn(cards, "ApprovalAsk");
-    expect(ask).toContain('lead={decided ? "" : (approvalWords(a) ?? "")}');
-    expect(ask).toContain("const change = approvalChange(a);");
-    expect(ask).toContain("const preview = change ? (");
+    expect(ask).toContain('if (a.status !== "pending") return <ApprovalDone approval={a} />;');
+    const done = fn(cards, "ApprovalDone");
+    expect(done).toContain("<AskDone");
+    expect(done).toContain('words={[answer.words, title, answer.note].filter(Boolean).join(" · ")}');
   });
 
   test("on a card of several, a decided request folds as the card of one: its title, one result line and its time", () => {
     const item = fn(src("chat/cards.tsx"), "ApprovalGroupItem");
-    const decided = between(item, "if (answer) {", "{/* Its words across the card's whole width");
+    const decided = between(item, "if (answer) {", "<Pressable");
     // The card of one request's answer (who decided, when, in its state's color, what can still be done), with the
     // line saying an approved one never ran under it.
     expect(decided).toContain("<AskResult");
@@ -250,26 +252,23 @@ describe("the approval card in a conversation", () => {
       expect([gone, decided.includes(gone)]).toEqual([gone, false]);
   });
 
-  test("a card of several: each request a block, its own buttons under its words, never in a column beside them", () => {
+  test("a card of several: who asks and how many, one line per request opening its sheet, the decision for all at its foot", () => {
     const cards = src("chat/cards.tsx");
-    // The action line put the buttons beside the words while they fit, and squeezed the words to a letter or two a
-    // line ("Rename PR #131" broken inside its words): no request or run on the card lays out that way.
     expect(cards).not.toContain("ACT_LINE");
+    const group = fn(cards, "ApprovalGroupAsk");
+    expect(group).toContain('heading={{ title: t("approval.groupHead", { count: waiting.length');
+    // No runs folded into one, and no request's own buttons on the card: its sheet holds them.
+    for (const gone of ["approvalRuns", "runKeys", "approval.run."])
+      expect([gone, cards.includes(gone)]).toEqual([gone, false]);
     const item = fn(cards, "ApprovalGroupItem");
-    const live = item.slice(item.indexOf("{/* Its words across the card's whole width"));
-    // Its words, the card's whole width (code drawn as code), then its buttons under them.
-    const words = between(live, "<Pressable", "</Pressable>");
-    expect(words).toContain("style={({ pressed }) => [styles.itemWords, pressed && styles.pressed]}");
-    expect(words).toContain("{title}");
-    expect(words).toContain("<Spans inline={parseInline(own.why)} />");
-    expect(words).not.toContain("numberOfLines");
-    expect(live.indexOf("</Pressable>")).toBeLessThan(live.indexOf("<ApprovalDecision"));
+    const live = item.slice(item.indexOf("<Pressable"));
+    expect(live).toContain("{title}");
+    expect(live).not.toContain("<ApprovalDecision");
+    expect(live).not.toContain("numberOfLines");
     expect(style(cards, "itemWords")).toContain('alignSelf: "stretch"');
-    // A run among others: its head and "See each one" over its buttons too.
-    const run = between(fn(cards, "ApprovalGroupAsk"), "const runBlock = ", "const partial =");
-    const acts = run.indexOf('decide(run, t("approval.run.approve"), true)');
-    expect(run.indexOf("{head(run)}")).toBeLessThan(acts);
-    expect(run.indexOf('t("approval.run.show")')).toBeLessThan(acts);
+    // "Approve all" and "Refuse all" over two or more; the one left alone, its own buttons there.
+    expect(group).toContain("<GroupDecision list={items} busy={all.isPending} onDecide={decideMany} />");
+    expect(group).toContain("<LoneDecision approval={lone} />");
   });
 
   test("a card of several says where each request acts as the card of one does: in words, never its raw values", async () => {
@@ -389,7 +388,7 @@ describe("the approval card in a conversation", () => {
     const top = between(
       card,
       "<View style={[styles.head, face && !headless ? null : styles.onBaseline]}>",
-      "{lead ? (",
+      "{heading ? (",
     );
     // The first line holds the face, the name and the words only.
     expect(top).not.toContain("{waits");

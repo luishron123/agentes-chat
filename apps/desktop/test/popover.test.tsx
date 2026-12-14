@@ -83,11 +83,11 @@ async function withMenu(
   }
 }
 
-/** Each banner on the menu: its title, the line under it (null without one) and its buttons. */
+/** Each banner on the menu: its title, what its ⓘ holds (null without one) and its buttons. */
 const banners = (el: HTMLElement) =>
   [...el.querySelectorAll(".dk-banner")].map((banner) => ({
     title: banner.querySelector(".dk-banner__text b")?.textContent,
-    line: banner.querySelector(".dk-banner__text small")?.textContent ?? null,
+    line: banner.querySelector(".dk-banner__text span[hidden]")?.textContent ?? null,
     actions: [...banner.querySelectorAll(".dk-banner__acts button")].map((b) => b.textContent),
   }));
 /** The first banner's icon, by its shapes, to compare with an icon drawn by name. */
@@ -221,7 +221,7 @@ describe("the menu's banners say only what matters there", () => {
     await withMenu(
       (el) =>
         expect(banners(el)).toEqual([
-          { title: "agentes.chat", line: "Needs a newer version of this app.", actions: ["Check for updates"] },
+          { title: "Needs a newer version of this app.", line: "agentes.chat", actions: ["Check for updates"] },
         ]),
       tooNew,
       (el) => banners(el).length > 0,
@@ -232,43 +232,44 @@ describe("the menu's banners say only what matters there", () => {
     await withMenu(
       (el) =>
         expect(banners(el)).toEqual([
-          { title: "agentes.chat", line: "Needs an update to work with this app.", actions: ["Use another server"] },
+          { title: "Needs an update to work with this app.", line: "agentes.chat", actions: ["Use another server"] },
         ]),
       tooOld,
       (el) => banners(el).length > 0,
     );
   });
 
-  test("agentes.chat not starting here: its row says so, and under it why, Copy details, Help, the logs and Try again", () =>
+  test("agentes.chat not starting here: its row says so with Try again at its end; the logs, details and help in its ···", () =>
     withMenu(
-      (el) => {
+      async (el) => {
         const state = el.querySelector(".dk-trayhere__text small");
         expect(state?.textContent).toBe("Not starting");
         expect(state?.getAttribute("data-tone")).toBe("warn");
         // The head counts it with the folder request: never All set over a server that won't start.
         expect(el.querySelector(".dk-trayhead small")?.textContent).toBe("2 things need you");
-        // No banner says it again, and Start isn't at the row's end too: Try again is under it.
+        // No banner says it again, and no sentence under the row.
         expect(banners(el).some((b) => b.title === "agentes.chat isn't starting on this Mac")).toBe(false);
-        expect([...el.querySelectorAll(".dk-trayhere__row button")].map((b) => b.textContent)).not.toContain(
-          "Start it",
-        );
-        expect(el.querySelector(".dk-trayhere__detail p")?.textContent).toBe(
-          "The details and the logs say why. Copy details · Help",
-        );
-        expect([...el.querySelectorAll(".dk-trayhere__acts button")].map((b) => b.textContent)).toEqual([
+        expect(el.querySelector(".dk-trayhere p")).toBeNull();
+        const row = () => [...el.querySelectorAll(".dk-trayhere__row button")].map((b) => b.textContent);
+        expect(row()).toContain("Try again");
+        expect(row()).not.toContain("Start it");
+        await act(async () => (el.querySelector(".dk-trayhere__morebtn") as HTMLElement).click());
+        expect([...el.querySelectorAll(".dk-trayhere__more > button")].map((b) => b.textContent)).toEqual([
           "Show the logs",
-          "Try again",
+          "Copy details",
+          "Help",
+          "Settings",
         ]);
       },
       createFakeHost("popover", "here", { macReady: true, here: { phase: "failing" } }),
-      (el) => el.querySelector(".dk-req") && el.querySelector(".dk-trayhere__detail"),
+      (el) => el.querySelector(".dk-req") && el.querySelector(".dk-trayhere__text small"),
     ));
 
   test("one filled button: the first thing that needs the person; every other button is bordered", () =>
     withMenu(
       async (el) => {
         const filled = () => [...el.querySelectorAll(".dk-pop .ac-btn--primary")];
-        // A folder request first: its Allow, while Try again under the server here stays bordered.
+        // A folder request first: its Allow, while Try again on the server here's row stays bordered.
         expect(filled().map((b) => b.textContent)).toEqual(["Allow"]);
         expect(filled()[0]?.closest(".dk-req")).toBeTruthy();
         const deny = [...el.querySelectorAll(".dk-req button")].find((b) => b.textContent === "Not now");
@@ -277,11 +278,11 @@ describe("the menu's banners say only what matters there", () => {
         // Answered: the server here's Try again is the one left.
         await until(() => filled().length > 0);
         expect(filled().map((b) => b.textContent)).toEqual(["Try again"]);
-        expect(filled()[0]?.closest(".dk-trayhere__acts")).toBeTruthy();
+        expect(filled()[0]?.closest(".dk-trayhere__row")).toBeTruthy();
       },
       // This Mac's permissions allowed: nothing else in line before the server here.
       createFakeHost("popover", "here", { here: { phase: "failing" }, macReady: true }),
-      (el) => el.querySelector(".dk-req") && el.querySelector(".dk-trayhere__detail"),
+      (el) => el.querySelector(".dk-req") && el.querySelector(".dk-trayhere__text small"),
     ));
 
   test("no internet: what already started keeps going", async () => {
@@ -408,12 +409,11 @@ describe("Quit from the menu while agents work here", () => {
 });
 
 describe("the server here's Stop (ADR 0158)", () => {
-  test("in its ··· menu, with how long and what it cuts off; an hour says when it's back", () =>
+  test("in its ··· menu, with how long; an hour says when it's back", () =>
     withMenu(async (el) => {
-      // Running: its state in a word, in its colour (never a pill).
+      // Running: its name alone, its state in a word only when it isn't up (never a pill).
       const state = () => el.querySelector(".dk-trayhere__text small");
-      expect(state()?.textContent).toBe("Running");
-      expect(state()?.getAttribute("data-tone")).toBe("ok");
+      expect(state()).toBeNull();
       expect([...el.querySelectorAll(".dk-trayhere__row button")].some((b) => b.textContent === "Stop")).toBe(false);
       await act(async () => (el.querySelector(".dk-trayhere__row .dk-trayhere__morebtn") as HTMLElement).click());
       const menu = () => [...el.querySelectorAll(".dk-trayhere__more > button")].map((b) => b.textContent);
@@ -422,9 +422,7 @@ describe("the server here's Stop (ADR 0158)", () => {
       await act(async () => (stop as HTMLElement).click());
       const rows = [...el.querySelectorAll(".dk-trayhere__stop button")].map((b) => b.textContent);
       expect(rows).toEqual(["Stop for 1 hour", "Stop until I start it", "Don't start it with the app"]);
-      expect(el.querySelector(".dk-trayhere__stop .dk-sub__hint")?.textContent).toBe(
-        "Stopping cuts everyone off, the phone included.",
-      );
+      expect(el.querySelector(".dk-trayhere__stop .dk-sub__hint")).toBeNull();
       await act(async () => (el.querySelector(".dk-trayhere__stop button") as HTMLElement).click());
       await until(() => state()?.textContent?.startsWith("Stopped · back at"));
       expect(state()?.getAttribute("data-tone")).toBe("warn");
@@ -450,27 +448,23 @@ describe("several workspaces on this Mac", () => {
     );
   });
 
-  test("Pause the agents: all of them, or one workspace with the same choices", () =>
+  test("Pause the agents: its three choices at once, for every workspace", () =>
     withMenu(
       async (el, store) => {
         await press(el, "Pause the agents");
-        expect(menuRows(el, ".dk-pop__foot .dk-sub > button.dk-mi")).toEqual(["All workspaces", "Acme", "Horizonte"]);
-        await press(el, "Acme");
-        expect(menuRows(el, ".dk-sub .dk-sub > button.dk-mi")).toEqual([
+        expect(menuRows(el, ".dk-pop__foot .dk-sub > button.dk-mi")).toEqual([
           "For 1 hour",
           "Until tomorrow at 9 AM",
           "Until I resume",
         ]);
+        expect(el.querySelector(".dk-pop__foot .dk-sub .dk-sub")).toBeNull();
         await press(el, "Until I resume");
         await until(() => banners(el).some((b) => b.title === "Paused until you resume"));
-        expect(banners(el).find((b) => b.title === "Paused until you resume")?.line).toBe(
-          "On hold: Acme. The other workspaces' agents keep working.",
-        );
         const paused = store
           .getSnapshot()
           .homes.filter((h) => h.status?.paused?.paused)
           .map((h) => h.status?.org?.name);
-        expect(paused).toEqual(["Acme"]);
+        expect(paused).toEqual(["Acme", "Horizonte"]);
       },
       createFakeHost("popover", "selfhost"),
       (el) => el.querySelectorAll(".dk-now__row").length === 3,
@@ -611,29 +605,29 @@ describe("the head, the essentials' banner and the menu (ADR 0265 §7)", () => {
     await act(async () => button?.click());
   };
 
-  test("this Mac's name and how it is, in its colour: what needs the person, then All set once nothing does", async () => {
+  test("this Mac's name, and how many things need the person only when it's more than the one note below", async () => {
     writePref(ESSENTIALS_NOTIFIED_PREF, null);
     const host = createFakeHost("popover", "here", { macReady: true });
     await withMenu(async (el) => {
       expect(el.querySelector(".dk-trayhead .ac-computer")).toBeTruthy();
       expect(el.querySelector(".dk-trayhead b")?.textContent).toBeTruthy();
-      // The folder request waiting: one thing.
-      await until(() => head(el)?.textContent === "1 thing needs you");
-      expect(head(el)?.getAttribute("data-tone")).toBe("warn");
+      // The folder request waiting: its own card says it, the head adds nothing.
+      expect(head(el)).toBeNull();
       await press(el, ".dk-req button", "Allow");
-      await until(() => head(el)?.textContent === "All set");
-      expect(head(el)?.getAttribute("data-tone")).toBe("ok");
+      await until(() => !el.querySelector(".dk-req"));
+      expect(head(el)).toBeNull();
     }, host);
   });
 
-  test("a warning under the head counts there too: never All set above the server here not starting, or a server too old", async () => {
+  test("a warning under the head counts there too: the server here not starting, or a server too old, with a request", async () => {
     writePref(ESSENTIALS_NOTIFIED_PREF, null);
     await withMenu(
       async (el) => {
         await until(() => head(el)?.textContent === "2 things need you");
-        await press(el, ".dk-req button", "Allow");
-        await until(() => head(el)?.textContent === "1 thing needs you");
         expect(head(el)?.getAttribute("data-tone")).toBe("warn");
+        // One left: its own row says it, the head adds nothing.
+        await press(el, ".dk-req button", "Allow");
+        await until(() => head(el) === null);
       },
       createFakeHost("popover", "here", { macReady: true, here: { phase: "failing" } }),
     );
@@ -666,7 +660,7 @@ describe("the head, the essentials' banner and the menu (ADR 0265 §7)", () => {
         host.mac.screen = true;
         await act(async () => host.sayHealth());
         await until(() => !banners(el).some((b) => b.title === "Screen Recording is off"));
-        await until(() => head(el)?.textContent === "1 thing needs you");
+        await until(() => head(el) === null);
       },
       host,
       (el) => banners(el).some((b) => b.title === "Screen Recording is off"),
@@ -825,7 +819,7 @@ describe("the head, the essentials' banner and the menu (ADR 0265 §7)", () => {
     withMenu(
       (el) => {
         expect(el.querySelector(".dk-trayhead b")?.textContent).toBe("agentes.chat");
-        expect(head(el)?.textContent).toBe("Nothing waiting for you");
+        expect(head(el)).toBeNull();
         const rows = [...el.querySelectorAll(".dk-tray__menu button.dk-mi")].map((b) => b.textContent);
         expect(rows).toEqual(["Open agentes.chat⌘O", "This Mac settings⌘,", "Quit agentes.chat⌘Q"]);
         expect(el.querySelector(".dk-now__row, .dk-tray__label")).toBeNull();
@@ -845,7 +839,6 @@ test("a folder asked for from agentes.chat: its card says who asks and for whom,
     const card = () => [...el.querySelectorAll(".dk-req")].find((c) => c.textContent?.includes("asks for a folder"));
     await until(card);
     expect(card()?.querySelector("b")?.textContent).toBe(`Bia Rocha asks for a folder for ${agent?.name}`);
-    expect(card()?.textContent).toContain("Choose which folder to allow on this Mac.");
     const choose = [...(card()?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Choose folder");
     await act(async () => (choose as HTMLElement).click());
     await until(() => !card());

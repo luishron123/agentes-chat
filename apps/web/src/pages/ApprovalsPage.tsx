@@ -252,8 +252,8 @@ export function ExactAction({
 }: {
   approval: Approval;
   max?: number;
-  /** A value shown on its own above (the text a request writes): left out of the rows, kept in the technical details. */
-  without?: string;
+  /** Values shown on their own above (the text a request writes): left out of the rows, kept in the technical details. */
+  without?: string | (string | undefined)[];
   /** Without the connector line and "Só lê" (the review's facts say both). */
   bare?: boolean;
 }) {
@@ -261,7 +261,8 @@ export function ExactAction({
   // An email shows as the email itself (folded in lists, whole in the details).
   if (approval.email) return <EmailLetter email={approval.email} full={!max} />;
   const full = max === undefined;
-  const params = Object.fromEntries(Object.entries(approval.params ?? {}).filter(([key]) => key !== without));
+  const skip = new Set([without].flat());
+  const params = Object.fromEntries(Object.entries(approval.params ?? {}).filter(([key]) => !skip.has(key)));
   const values = approvalValues({ ...approval, params }, full ? { long: true } : { max });
   return (
     <div className="ap-exact">

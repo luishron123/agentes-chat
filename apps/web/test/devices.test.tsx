@@ -989,17 +989,16 @@ describe("Connect a device", () => {
     const dialog = () => screen().getByRole("dialog", { name: "Connect an iPhone" });
     const step = () => dialog().querySelector('.dv-step[data-state="current"], .dv-step[data-state="needs"]');
     const inStep = () => within(step() as HTMLElement);
-    // The button first, saying the password window opens on that Mac; no "Install Xcode".
+    // What is wrong in one line, the button first; no "Install Xcode".
     expect(step()?.querySelector(".dv-step__title")?.textContent).toBe("Xcode is installed but not in use");
-    expect(step()?.textContent).toContain(
-      "The Mac still uses the Command Line Tools. Fixing it asks for the Mac's password, in a window that opens on that Mac.",
-    );
+    expect(step()?.textContent).toContain("The Mac still uses the Command Line Tools.");
     expect(inStep().queryByRole("link", { name: "Get Xcode" })).toBeNull();
     expect(step()?.querySelector(".machine-command")).toBeNull();
     const fixIt = inStep().getByRole("button", { name: "Fix it for me" });
     const terminal = inStep().getByRole("button", { name: "I'd rather use Terminal" });
     expect(fixIt.className).toContain("ac-btn--sm");
-    expect(terminal.className).toContain("ac-btn--sm");
+    // The other way is a quiet link beside the button.
+    expect(terminal.className).toContain("ac-link");
 
     // The Terminal way: one paste for both causes, and the window goes on by itself.
     await click(terminal);

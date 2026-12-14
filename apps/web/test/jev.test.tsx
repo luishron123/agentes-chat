@@ -72,18 +72,6 @@ const STATES: {
     note: null,
     buttons: [["Configurar o Jev", "Set up Jev"]],
     links: [],
-    text: [
-      ["Ajuda os agentes a trabalhar em equipe.", "Helps your agents work as a team."],
-      ["Escolhe quem responde Mesmo sem @menção.", "Picks who answers Even without an @mention."],
-      [
-        "Organiza a memória Percebe repetições ditas de outro jeito.",
-        "Keeps memory tidy Spots repeats said in other words.",
-      ],
-      [
-        "Enxerga a tela Os agentes acham botões pela descrição.",
-        "Sees the screen Agents find buttons from a description.",
-      ],
-    ],
   },
   {
     state: "on",
@@ -165,12 +153,12 @@ describe("Jev's key in Configurações › IA e uso", () => {
   test("its state sits on its name's first line, however many lines its name and line take", async () => {
     await open({ aiStatus: routed("rules"), jev: OFF });
     const head = card().querySelector(".jev__head") as HTMLElement;
-    // A MediaRow: its logo, its name and its state on one line, what it does under them at the row's width.
+    // A MediaRow: its logo, its name and its state on one line, nothing under them.
     expect(head.classList.contains("ac-mediarow")).toBe(true);
     expect(head.querySelector(":scope > .ac-mediarow__face > .ac-brand--sm")).toBeTruthy();
     expect(head.querySelector(":scope > .ac-mediarow__head .jev__title")).toBeTruthy();
     expect(head.querySelector(":scope > .ac-mediarow__end > .ac-chip")).toBeTruthy();
-    expect(head.querySelector(":scope > .ac-mediarow__body")?.textContent).toBeTruthy();
+    expect(head.querySelector(":scope > .ac-mediarow__body")).toBeNull();
     const layout = (await Bun.file(new URL("../src/layout.css", import.meta.url).pathname).text()).replace(
       /\/\*[\s\S]*?\*\//g,
       "",
@@ -180,7 +168,7 @@ describe("Jev's key in Configurações › IA e uso", () => {
     expect(layout).not.toMatch(/\.jev__head[^{]*\{/);
   });
 
-  test("off: why it helps, then its steps in place, each with its link; a short key isn't offered", async () => {
+  test("off: Set up Jev, then its steps in place, each with its link; a short key isn't offered", async () => {
     const { state } = await open({ aiStatus: routed("rules"), jev: OFF });
     // Under who picks now, in the same section.
     const section = screen().getByRole("region", { name: "Quem escolhe os agentes" });
@@ -188,13 +176,9 @@ describe("Jev's key in Configurações › IA e uso", () => {
     expect(section.textContent).toContain("Os agentes respondem a menções, respostas e continuações.");
     expect(card().querySelector(".ac-brand")?.getAttribute("data-mark")).toBe("typesafe");
     expect(card().querySelector(".ac-chip")?.textContent).toBe("Desligado");
-    expect(card().textContent).toContain("Ajuda os agentes a trabalhar em equipe.");
-    for (const why of [
-      "Escolhe quem responde Mesmo sem @menção.",
-      "Organiza a memória Percebe repetições ditas de outro jeito.",
-      "Enxerga a tela Os agentes acham botões pela descrição.",
-    ])
-      expect(card().textContent).toContain(why);
+    expect(card().textContent).not.toContain("Ajuda os agentes a trabalhar em equipe.");
+    // What Jev does is its ⓘ's and its page's: no list of reasons on the card.
+    expect(card().querySelector(".jev-why")).toBeNull();
     expect(within(card()).getByRole("link", { name: "Como o Jev funciona" }).getAttribute("href")).toBe(
       "https://agentes.chat/pt/docs/jev",
     );
@@ -218,9 +202,8 @@ describe("Jev's key in Configurações › IA e uso", () => {
     );
     expect(field().type).toBe("password");
     expect(field().getAttribute("placeholder")).toBe("A sua chave da TypeSafe");
-    expect(document.getElementById(field().getAttribute("aria-describedby") ?? "")?.textContent).toBe(
-      "Cifrada neste servidor. Nunca mais aparece.",
-    );
+    // No reassurance under the field: it describes nothing until it has an error.
+    expect(field().hasAttribute("aria-describedby")).toBe(false);
     const save = () => within(card()).getByRole("button", { name: "Salvar chave" });
     await type(field(), "ts_1234");
     expect(save().hasAttribute("disabled")).toBe(true);
@@ -293,15 +276,12 @@ describe("Jev's key in Configurações › IA e uso", () => {
     expect(field().value).toBe("");
   });
 
-  test("with the router off nothing picks who answers, so no reason says Jev does, for an owner who isn't an admin too", async () => {
+  test("with the router off, who picks now is said to admins only, also for an owner who isn't an admin", async () => {
     const state = seedState({ aiStatus: routed("off"), jev: OFF });
     if (state.me?.organizations[0]) state.me.organizations[0].role = "member";
     await renderApp(`/org/${ORG_ID}/settings/keys`, { api: createFakeApi(state) });
     await settle(5);
-    expect([...card().querySelectorAll(".jev-why b")].map((b) => b.textContent)).toEqual([
-      "Organiza a memória",
-      "Enxerga a tela",
-    ]);
+    expect(card()).toBeTruthy();
     // Who picks now is said to admins only.
     expect(screen().getByRole("region", { name: "Quem escolhe os agentes" }).querySelector(".who-line")).toBeNull();
   });

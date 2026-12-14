@@ -47,7 +47,8 @@ describe("the sign-in's stages", () => {
 
   test("Entrar and Criar conta ask for the e-mail in their own words", () => {
     expect(stageWords("cover", "in")).toEqual({ title: "mobile.auth.cover.title", lead: "mobile.auth.cover.lead" });
-    expect(stageWords("email", "in").title).toBe("mobile.auth.flow.email");
+    // Signing in needs no line under the question: the field says the rest.
+    expect(stageWords("email", "in")).toEqual({ title: "mobile.auth.flow.email", lead: null });
     expect(stageWords("email", "up")).toEqual({
       title: "mobile.auth.flow.emailUp",
       lead: "mobile.auth.flow.emailUpLead",

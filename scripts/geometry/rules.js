@@ -3369,6 +3369,25 @@
       }
     },
     /**
+     * Every card in a message has the message cards' corners (`--msg-card-r`, tokens.css): one in the kit's frame
+     * (`.ac-msgcard`), and anything else under the words with a face of its own and rounded corners. The words' bubble,
+     * media (a GIF too), event lines and buttons are no cards.
+     */
+    msgcard(out) {
+      const NOT_CARD =
+        ".ac-msg__text,.ac-msg__head,.ac-msg-media,.ac-gif,.ac-eventpill,.ac-msg__actions,.ac-btn,.is-full,.is-surface,img,video,canvas,svg";
+      const CORNERS = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"];
+      for (const el of new Set(document.querySelectorAll(".ac-msg__body > *, .ac-msg__body .ac-msgcard"))) {
+        if (!seen(el) || el.matches(NOT_CARD)) continue;
+        const s = style(el);
+        const want = parseFloat(s.getPropertyValue("--msg-card-r"));
+        if (!(want > 0)) continue;
+        const px = Math.max(...CORNERS.map((c) => parseFloat(s[`border${c}Radius`]) || 0));
+        if (!el.matches(".ac-msgcard") && (!hasSurface(s) || !(px > 0))) continue;
+        if (Math.abs(px - want) > 0.5) out.push({ rule: "msgcard", node: el, el: sig(el), px, want });
+      }
+    },
+    /**
      * A size container (`container-type: inline-size`) takes no width from what it holds: in a box that sizes to its
      * content (a flex item that doesn't grow, an inline-block) it shrinks to nothing, and its content spills out of it,
      * a row of buttons one per line. What it holds stays within twice its width. Its own width can be 0, so `seen`

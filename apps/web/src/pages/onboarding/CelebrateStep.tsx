@@ -140,7 +140,6 @@ export function TeamWelcome({
   return (
     <Box
       cover={<Photo cast={[agent]} person={person} say={say} />}
-      eyebrow={eyebrow}
       title={title}
       lead={leadFor(t("onboarding.celebrate.you"))}
       wayOut={

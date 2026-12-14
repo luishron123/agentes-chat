@@ -117,18 +117,11 @@ describe("Esperando sua resposta, in the chat", () => {
 });
 
 describe("when it says more", () => {
-  test("a working agent's promised update is a line of its own under the last one", async () => {
+  test("a promised update is no line of its own: its cadence is nothing a person needs at a glance", async () => {
     const at = new Date(Date.now() + 9 * 60_000 + 20_000).toISOString();
     const busy = await open(work({ state: "working", question: null, nextUpdateAt: at }));
-    expect(busy.querySelector(".work-card__next")?.textContent).toBe("Próximo update em ~9 min");
-    // Not on the state's line any more.
+    expect(busy.textContent).not.toContain("Próximo update");
     expect(busy.querySelector(".work-card__state")?.textContent).not.toContain("update");
-  });
-
-  test("waiting on someone it says none", async () => {
-    const at = new Date(Date.now() + 9 * 60_000).toISOString();
-    const line = await open(work({ nextUpdateAt: at }));
-    expect(line.querySelector(".work-card__next")).toBeNull();
   });
 });
 

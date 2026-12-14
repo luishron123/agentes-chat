@@ -394,7 +394,6 @@ function FlowScreen({
         setKeySaved(true);
         answer();
       }}
-      {...(keyAgent ? { keyForLine: t("connectAi.key.forAgent", { agent: keyAgent.name }) } : {})}
       // Computers live in the app: no site opens for one.
       onComputer={() => router.push("/computer-setup" as never)}
       onPlanDone={(id) => {

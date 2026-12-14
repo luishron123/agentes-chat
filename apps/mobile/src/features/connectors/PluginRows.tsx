@@ -137,11 +137,7 @@ function Installed({ id }: { id: string }) {
     });
   };
   return (
-    <SettingsPage
-      title={words ? words.plugin : t("plugins.settings.title")}
-      {...(words ? { subtitle: t("plugins.flow.title", words) } : {})}
-      locked={remove.isPending}
-    >
+    <SettingsPage title={words ? words.plugin : t("plugins.settings.title")} locked={remove.isPending}>
       {install && recipe && words && said ? (
         <>
           <View style={styles.head}>
@@ -169,7 +165,6 @@ function Installed({ id }: { id: string }) {
                 disabled={remove.isPending}
               />
             </GroupedList>
-            <GroupedFooter>{t("plugins.settings.removeText")}</GroupedFooter>
           </View>
         </>
       ) : loading ? (

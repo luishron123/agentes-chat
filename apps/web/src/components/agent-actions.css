@@ -30,9 +30,6 @@
   align-items: flex-start;
   gap: var(--icon-gap);
   padding: 7px 12px;
-  border-radius: var(--radius-item) var(--radius-item) var(--radius-item) 4px;
-  background: var(--surface-raised);
-  box-shadow: var(--card-shadow);
   font-size: 14px;
   color: var(--muted);
 }
@@ -182,9 +179,6 @@ html:not([data-pointer]) .ag-rc__btn:focus-visible {
 /* B: several changes */
 .ag-rcg {
   margin-top: 8px;
-  border-radius: var(--radius-item) var(--radius-item) var(--radius-item) 4px;
-  background: var(--surface-raised);
-  box-shadow: var(--card-shadow);
   overflow: hidden;
 }
 .ag-rcg__hd {

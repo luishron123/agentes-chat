@@ -76,7 +76,7 @@ function RingDialog() {
       open
       onOpenChange={(o) => !o && calls.decline()}
       title={t("call.ring.title", { name: who })}
-      description={isDm ? t("call.ring.placeDm") : t("call.ring.place", { place: place(ring.channelId) })}
+      description={isDm ? undefined : t("call.ring.place", { place: place(ring.channelId) })}
       size="sm"
     >
       <DialogBody>
@@ -87,6 +87,7 @@ function RingDialog() {
       <DialogFooter>
         <Button onClick={calls.decline}>{t("call.ring.decline")}</Button>
         <Button
+          variant="ghost"
           icon="comment"
           onClick={() => {
             calls.decline();

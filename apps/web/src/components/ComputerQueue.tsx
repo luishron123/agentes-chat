@@ -508,7 +508,7 @@ export function FanOutStrip({ message, otherwise = null }: { message: Message; o
   const fan = fanOutOf(receipt, q.data);
   if (!fanShows(message, fan, receipt)) return otherwise;
   return (
-    <section className="cq-fan" aria-label={fanOutText(t, fan)}>
+    <section className="cq-fan ac-msgcard" aria-label={fanOutText(t, fan)}>
       <p className="cq-fan__head">
         <span>{fanOutText(t, fan)}</span>
         {machineId && <SeeQueue machineId={machineId} />}

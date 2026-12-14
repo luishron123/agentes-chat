@@ -304,28 +304,9 @@
 }
 
 /* A link's facts (who asked, from where, this computer): a label and its value on one line each, no picture. */
-.dk-sh__rows.dk-sh__facts {
-  border-top: 0;
-  border-bottom: 0;
-}
-.dk-sh .dk-sh__rows.dk-sh__facts .dk-crow {
-  grid-template-columns: auto minmax(0, 1fr);
-}
-.dk-sh .dk-sh__rows.dk-sh__facts .dk-crow > .dk-crow__text {
-  grid-area: 1 / 1;
-}
-.dk-sh .dk-sh__rows.dk-sh__facts .dk-crow > .dk-crow__end {
-  grid-area: 1 / 2;
-  min-width: 0;
-  font-size: 14px;
-  line-height: 20px;
-  text-align: right;
+/* Who made a pair link and where from: one line, its words kept whole where they can be. */
+.dk-sh__facts {
   overflow-wrap: anywhere;
-}
-.dk-sh .dk-sh__rows.dk-sh__facts .dk-crow .dk-crow__text .dk-crow__title {
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--muted);
 }
 
 /* A group's caption over its rows, on their edge. */

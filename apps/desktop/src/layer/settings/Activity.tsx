@@ -1,5 +1,5 @@
 import type { ActivityEntry } from "@agenteschat/adapters/runner-control";
-import { Avatar, Button, Icon, PixelSpinner, Refreshing, Segmented } from "@agenteschat/ui";
+import { Avatar, Button, Icon, MenuItem, MoreMenu, PixelSpinner, Refreshing, Segmented } from "@agenteschat/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHost, useSnapshot, useStore } from "../../app";
@@ -125,15 +125,16 @@ export function Activity() {
   return (
     <>
       <PageHead
+        // Rarely needed: behind the head's ⋯.
         action={
-          <>
-            <Button size="sm" onClick={() => void copyDiagnostics()} disabled={scope.length === 0}>
+          <MoreMenu>
+            <MenuItem icon="copy" disabled={scope.length === 0} onSelect={() => void copyDiagnostics()}>
               {t("desktop.prefs.activity.copyDiag")}
-            </Button>
-            <Button size="sm" onClick={() => setReporting(true)} disabled={scope.length === 0}>
+            </MenuItem>
+            <MenuItem icon="flag" disabled={scope.length === 0} onSelect={() => setReporting(true)}>
               {t("desktop.report.button")}
-            </Button>
-          </>
+            </MenuItem>
+          </MoreMenu>
         }
       />
       {homes.length > 1 && (
@@ -219,7 +220,6 @@ function ComputerReport({ homeId, onClose }: { homeId: string; onClose: () => vo
         unmount = mountReportPanel(el, {
           words,
           kitButtons: true,
-          lead: words.computerLead,
           report: computerReport(parts, info, about, [], i18n.language),
           onClose: () => close.current(),
         });
@@ -229,7 +229,6 @@ function ComputerReport({ homeId, onClose }: { homeId: string; onClose: () => vo
           unmount = mountReportPanel(el, {
             words,
             kitButtons: true,
-            lead: words.computerLead,
             report: null,
             notes: [words.oldApp],
             onClose: () => close.current(),
@@ -287,7 +286,8 @@ function ResultMark({ result, faced = false }: { result: ActivityEntry["result"]
   if (result === "running" && faced)
     return <span className="ac-visually-hidden">{t("desktop.prefs.activity.resultRunning")}</span>;
   if (result === "running") return <PixelSpinner size={14} label={t("desktop.prefs.activity.resultRunning")} />;
-  if (result === "ok") return <Icon name="check" size={14} label={t("desktop.prefs.activity.resultOk")} />;
+  // Done is what most lines are: only what failed or was refused gets a mark.
+  if (result === "ok") return <span className="ac-visually-hidden">{t("desktop.prefs.activity.resultOk")}</span>;
   if (result === "failed")
     return <Icon name="close" size={14} className="dk-danger-text" label={t("desktop.prefs.activity.resultFailed")} />;
   if (result === "refused")

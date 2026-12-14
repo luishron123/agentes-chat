@@ -622,7 +622,6 @@ export function ChatLookPage() {
       <GroupedList>
         <GroupedRow
           label={t("settings.account.chat.wallpaper.title")}
-          sub={t("settings.account.chat.wallpaper.rowSub")}
           value={nameOf(wallpaper, null)}
           {...(hasWallpaper(wallpaper) ? { valueLeading: <WallpaperThumb wallpaper={shownWallpaper} /> } : {})}
           chevron

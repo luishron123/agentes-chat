@@ -228,7 +228,6 @@ export const en = {
     /** The picture's alt text: the computer, with the agents around it. */
     computer: "Your agents' computer",
     body: (org: string): Text => [{ b: org }, "'s computer is on and set up, with a user of its own for each agent."],
-    facts: { cpus: "CPUs", memory: "Memory", disk: "Disk" },
     next: "Next steps",
     steps: {
       ai: [
@@ -744,8 +743,7 @@ export const en = {
         { b: display },
         ` on ${surface} asked to create an agentes.chat account with this address. If that's you, type this code in the chat there.`,
       ],
-      onlyYou: "Not you? Give this code to nobody. Whoever types it gets an account with your address.",
-      small: "It works for 10 minutes. If it wasn't you, ignore this email.",
+      small: "It works for 10 minutes. Don't give it to anyone. If it wasn't you, ignore this email.",
       why: (surface: string) =>
         `You got this email because someone on ${surface} typed this address to create an agentes.chat account.`,
     },
@@ -754,10 +752,9 @@ export const en = {
       preheader: "Type it in the chat to link your account. It works for 10 minutes.",
       body: (surface: string, display: string): Text => [
         { b: display },
-        ` on ${surface} asked to talk to your assistant as you. If that's you, type this code in the chat there. Your own workspace is made and the chat is linked to it.`,
+        ` on ${surface} asked to talk to your assistant as you. If that's you, type this code in the chat there.`,
       ],
-      onlyYou: "Not you? Give this code to nobody. Whoever types it talks to your assistant as you.",
-      small: "It works for 10 minutes. If it wasn't you, ignore this email.",
+      small: "It works for 10 minutes. Don't give it to anyone. If it wasn't you, ignore this email.",
       why: (surface: string) =>
         `You got this email because someone on ${surface} asked to link your agentes.chat account.`,
     },

@@ -42,8 +42,8 @@ export function AiChoiceDialog({
   agent: { id: string; name: string };
   target: AiChoiceTarget;
   title: string;
-  /** Who the choice is for ("Vale só para a Ada."). */
-  note: string;
+  /** Who the choice is for ("Vale só para a Ada."), where the title doesn't say it. */
+  note?: string | undefined;
   links?: readonly AiChoiceLink[];
   /** Nothing changes for now (a billing hold). */
   disabled?: boolean;
@@ -94,7 +94,7 @@ function Body({
   agent: { id: string; name: string };
   target: AiChoiceTarget;
   title: string;
-  note: string;
+  note: string | undefined;
   links: readonly AiChoiceLink[];
   disabled: boolean;
   onClose: () => void;
@@ -171,7 +171,7 @@ function Body({
             )}
           </DialogBody>
         </div>
-        <DialogFooter className="bd-foot" note={<FootNote>{note}</FootNote>}>
+        <DialogFooter className="bd-foot" note={note ? <FootNote>{note}</FootNote> : undefined}>
           <Button variant="primary" onClick={onClose}>
             {t("agentPage.work.brain.v2.finish")}
           </Button>

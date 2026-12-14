@@ -881,9 +881,7 @@ describe("the connect flow: straight to the service, one notice with Ajustar, th
     await open(state, api);
     await byAddress();
     const form = screen().getByRole("dialog", { name: /^Conectar pelo endereço/ });
-    expect(form.querySelector(".ac-dialog__desc")?.textContent).toBe(
-      "Se o servidor pedir login, você entra na página dele.",
-    );
+    expect(form.querySelector(".ac-dialog__desc")).toBeNull();
     const address = within(form).getByLabelText("Endereço do servidor MCP");
     // Folded until asked for: the name, for whom, how to sign in and the headers.
     expect(within(form).queryByRole("region", { name: "Configurações avançadas" })).toBeNull();
@@ -1171,9 +1169,7 @@ describe("the connect flow: straight to the service, one notice with Ajustar, th
     await toastAction("Ajustar");
     await openRow("O que podem fazer");
     // A catalog connector's tools: as its scopes class them, nothing to pick.
-    expect(conn().textContent).toContain(
-      "As ferramentas do GitHub que os agentes podem receber. O que é sensível sempre pede aprovação.",
-    );
+    expect(conn().textContent).not.toContain("As ferramentas do GitHub que os agentes podem receber.");
     expect(shownToolGroups().map((g) => g.level)).toEqual([
       "Pedem sua aprovação",
       "Mudam coisas sem perguntar",

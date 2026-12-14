@@ -10,7 +10,7 @@ import { GroupedFooter, GroupedHeader, GroupedList, GroupedRow, rowFace, Skeleto
 import { AgentFace } from "../shared/Face";
 import { LoadFailed } from "../shared/FirstUse";
 import { Loaded } from "../shared/parts";
-import { ReadOnlyNote, SettingsPage } from "./parts";
+import { SettingsPage } from "./parts";
 
 const RATINGS: GifRating[] = ["g", "pg"];
 const LEVELS: AgentMediaLevel[] = ["never", "sometimes", "often"];
@@ -55,9 +55,8 @@ export function MediaSettingsScreen() {
         : null;
 
   return (
-    <SettingsPage title={title} frozen={settingsFrozen(org, "media")}>
+    <SettingsPage title={title} frozen={settingsFrozen(org, "media")} readOnly={!editable}>
       <Loaded>
-        {!editable ? <ReadOnlyNote /> : null}
         <GroupedHeader>{t("settings.media.chatTitle")}</GroupedHeader>
         <GroupedList>
           <GroupedRow

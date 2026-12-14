@@ -590,17 +590,11 @@
   "chats.newChannel": {
     "value": "New channel"
   },
-  "chats.newChannelHint": {
-    "value": "For a team or a topic"
-  },
   "chats.channelPlaceholder": {
     "value": "Channel name, e.g. marketing"
   },
   "chats.createChannel": {
     "value": "Create channel"
-  },
-  "chats.newChannelHintPersonal": {
-    "value": "For one subject, with several agents"
   },
   "chats.channelPlaceholderPersonal": {
     "value": "Name, e.g. travel"
@@ -680,26 +674,14 @@
   "new.search": {
     "value": "Person or agent"
   },
-  "new.agentHint": {
-    "value": "A name and what it does"
-  },
   "new.create": {
     "value": "Create"
-  },
-  "new.taskHint": {
-    "value": "With an assignee and a due date"
   },
   "new.routineHint": {
     "value": "An agent does it on its own, on schedule"
   },
   "new.wikiPage": {
     "value": "Wiki page"
-  },
-  "new.wikiHint": {
-    "value": "For the team and the agents to read"
-  },
-  "new.wikiHintPersonal": {
-    "value": "For your agents to read"
   },
   "new.inviteHint": {
     "value": "By email or link"
@@ -2678,15 +2660,6 @@
   "homeLayout.parts": {
     "value": "What shows"
   },
-  "homeLayout.widgetsHint": {
-    "value": "Your agents' widgets"
-  },
-  "homeLayout.always": {
-    "value": "Always"
-  },
-  "homeLayout.hint": {
-    "value": "Drag a handle to change the order. Applies to this phone."
-  },
   "homeLayout.reset": {
     "value": "Back to default"
   },
@@ -3037,12 +3010,6 @@
   },
   "delete.introGrace": {
     "value": "You have 7 days to change your mind."
-  },
-  "delete.goes.account": {
-    "value": "Your account, your access and your sessions are gone."
-  },
-  "delete.goes.phones": {
-    "value": "This phone and the others stop getting alerts."
   },
   "delete.addPasswordFirst": {
     "value": "Add a password to your account on the website first, then type it here."
@@ -4798,18 +4765,6 @@
   "devices.audience.mode.people": {
     "value": "Only some people or roles"
   },
-  "devices.audience.modeText.owner": {
-    "value": "You, and agents working for you."
-  },
-  "devices.audience.modeText.ownerOf": {
-    "value": "{{name}}, and agents working for them."
-  },
-  "devices.audience.modeText.everyone": {
-    "value": "Anyone's agents in the workspace can use it."
-  },
-  "devices.audience.modeText.people": {
-    "value": "Pick the people and roles whose agents can use it."
-  },
   "devices.audience.people": {
     "value": "People and roles"
   },
@@ -5140,9 +5095,6 @@
   "devices.iphone.waiting": {
     "value": "Waiting for {{host}} to see it"
   },
-  "devices.iphone.footer": {
-    "value": "Your Mac does the rest, and renews the test helper every 7 days while it's on."
-  },
   "devices.iphone.tooOld": {
     "value": "This iPhone runs iOS {{version}}, and agents need iOS 17 or newer. Update it if it can, or use a newer iPhone."
   },
@@ -5329,9 +5281,6 @@
   "connectors.keyLabel": {
     "value": "{{name}} key"
   },
-  "connectors.keyHelp": {
-    "value": "Stored encrypted. Neither you nor the agents see it again."
-  },
   "connectors.keyShort": {
     "value": "The key looks too short."
   },
@@ -5423,62 +5372,11 @@
   "connectors.page.open": {
     "value": "Open the connection"
   },
-  "connectors.page.category": {
-    "value": "Category"
-  },
-  "connectors.page.tools": {
-    "value": "Tools"
-  },
-  "connectors.page.toolsAsk": {
-    "value": {
-      "one": "{{count}} needs approval",
-      "other": "{{count}} need approval"
-    }
-  },
-  "connectors.page.toolsAskNone": {
-    "value": "none needs approval"
-  },
-  "connectors.page.toolsLater": {
-    "value": "Shown once connected"
-  },
-  "connectors.page.who": {
-    "value": "Who connects"
-  },
-  "connectors.page.whoAdmins": {
-    "value": "{{org}} admins"
-  },
-  "connectors.page.whoRuns": {
-    "value": "Who runs the workspace"
-  },
-  "connectors.page.whoYou": {
-    "value": "You, for yourself"
-  },
-  "connectors.page.signIn": {
-    "value": "Signs in with"
-  },
-  "connectors.page.how.signIn": {
-    "value": "Your account"
-  },
-  "connectors.page.how.key": {
-    "value": "A key"
-  },
-  "connectors.page.how.either": {
-    "value": "Account or key"
-  },
   "connectors.page.canTitle": {
     "value": "What agents do with it"
   },
   "connectors.page.address": {
     "value": "Address"
-  },
-  "connectors.page.addressNote": {
-    "value": "Agents use this address with the connected account. Each one gets only what you allow."
-  },
-  "connectors.page.host": {
-    "value": "Connects to"
-  },
-  "connectors.page.more": {
-    "value": "More in {{category}}"
   },
   "connectors.fromAgent": {
     "value": "Connect an app"
@@ -5542,9 +5440,6 @@
   },
   "invite.ask.calledNoName": {
     "value": "This is {{org}}'s invitation."
-  },
-  "invite.ask.approves": {
-    "value": "Someone at {{org}} approves your joining."
   },
   "invite.ask.youTitle": {
     "value": "Only you are missing."
@@ -5672,12 +5567,6 @@
   "onb.purposeLead": {
     "value": "Hi, {{first}}. You can change it later."
   },
-  "onb.nameFrom": {
-    "value": "The name came from your email, {{domain}}."
-  },
-  "onb.nameSeen": {
-    "value": "The whole team sees the name and the logo."
-  },
   "onb.logoFailed": {
     "value": "The logo didn't go through. You can change it in Settings."
   },
@@ -5791,10 +5680,6 @@
     "value": "For {{name}}. The account stays on {{computer}}.",
     "female": "For {{name}}. The account stays on {{computer}}."
   },
-  "ai.forAgentKey": {
-    "value": "{{name}} will think with it. You pay for use, straight to the provider.",
-    "female": "{{name}} will think with it. You pay for use, straight to the provider."
-  },
   "ai.useOn": {
     "value": "Use on {{name}}",
     "female": "Use on {{name}}"
@@ -5816,9 +5701,6 @@
   },
   "settings.edit": {
     "value": "Edit workspace"
-  },
-  "settings.editSub": {
-    "value": "Name, logo, time zone and what the agents know"
   },
   "settings.group.org": {
     "value": "Workspace"
@@ -6207,9 +6089,6 @@
   "roles.losing": {
     "value": "Losing it: {{names}}."
   },
-  "roles.nobodyLoses": {
-    "value": "Nobody loses it."
-  },
   "roles.everyoneGets": {
     "value": "Everyone gets it."
   },
@@ -6285,14 +6164,8 @@
   "roles.channels.whoSees": {
     "value": "Who sees"
   },
-  "roles.channels.allSub": {
-    "value": "Anyone in the workspace sees it and can join."
-  },
   "roles.channels.invited": {
     "value": "Only who is added"
-  },
-  "roles.channels.invitedSub": {
-    "value": "Only people you add see it. Those in it stay."
   },
   "roles.channels.unsee": {
     "value": "Those in it stay. No longer see it: {{names}}."
@@ -6373,15 +6246,6 @@
   "vault.noResults": {
     "value": "Nothing matches “{{q}}”."
   },
-  "vault.personalText": {
-    "value": "Only you see these. Your agents use them only when you ask."
-  },
-  "vault.teamText": {
-    "value": "The team's logins, keys and contacts. You choose who sees each one and which agents use it."
-  },
-  "vault.teamReadText": {
-    "value": "Shared with you by the people who manage the workspace's keys."
-  },
   "vault.missing": {
     "value": "Missing"
   },
@@ -6393,9 +6257,6 @@
   },
   "vault.kindTitle": {
     "value": "What to save"
-  },
-  "vault.teamAudience": {
-    "value": "Everyone in the workspace sees it. You can narrow it after saving."
   },
   "vault.savedToVault": {
     "value": "Saved to the Vault"
@@ -6442,12 +6303,6 @@
   "vault.import.title": {
     "value": "Import from a computer"
   },
-  "vault.import.text": {
-    "value": "From a browser or a password manager, on the web."
-  },
-  "vault.connections.text": {
-    "value": "Connect a password manager and your agents use the logins kept there. Nothing is copied: a password is read only when it's used."
-  },
   "vault.connections.connected": {
     "value": "Connected"
   },
@@ -6469,9 +6324,6 @@
   "vault.connect.action": {
     "value": "Connect"
   },
-  "vault.connect.text": {
-    "value": "Your agents will use the logins {{name}} keeps for them, without seeing the passwords."
-  },
   "vault.connect.steps": {
     "value": "How to connect"
   },
@@ -6480,15 +6332,6 @@
   },
   "vault.connect.fields": {
     "value": "Details"
-  },
-  "vault.connect.private": {
-    "value": "These details are kept encrypted and never shown again."
-  },
-  "vault.connect.teamHelp": {
-    "value": "Everyone in the workspace sees its items and every agent can use them. You can adjust it next."
-  },
-  "vault.connect.personalHelp": {
-    "value": "Only you see its items, and your agents use them when you ask."
   },
   "vault.connect.checking": {
     "value": "Checking with {{name}}…"
@@ -6535,9 +6378,6 @@
   "vault.connection.change": {
     "value": "Change sign-in details"
   },
-  "vault.connection.readOnly": {
-    "value": "Logins from {{name}} change in {{name}}. Here you choose who uses them."
-  },
   "vault.connection.disconnect": {
     "value": "Disconnect"
   },
@@ -6571,17 +6411,11 @@
   "vault.item.noValue": {
     "value": "No value is saved yet."
   },
-  "vault.item.sealedHelp": {
-    "value": "For safety, what's saved here never shows again."
-  },
   "vault.item.changePassword": {
     "value": "Change password"
   },
   "vault.item.changeValue": {
     "value": "Change value"
-  },
-  "vault.item.changeHelp": {
-    "value": "Agents use the new one after you save."
   },
   "vault.item.hidden": {
     "value": "Hidden"
@@ -6748,12 +6582,6 @@
   "vault.access.defaultTitle": {
     "value": "Default access"
   },
-  "vault.access.defaultText": {
-    "value": "Its items follow this until someone changes theirs."
-  },
-  "vault.access.teamText": {
-    "value": "Choose who sees it and which agents use it for them."
-  },
   "vault.access.people": {
     "value": "People"
   },
@@ -6792,9 +6620,6 @@
   },
   "vault.access.levelOut": {
     "value": "No access"
-  },
-  "vault.access.everyoneHelp": {
-    "value": "Tap Everyone in the workspace to choose roles and people instead."
   },
   "vault.access.managersHelp": {
     "value": "People who manage the workspace's keys always see team items."
@@ -6882,9 +6707,6 @@
   },
   "vault.uses.title": {
     "value": "Recent uses"
-  },
-  "vault.uses.none": {
-    "value": "Not used yet."
   },
   "vault.card.save": {
     "value": "Save to the Vault"

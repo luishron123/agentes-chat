@@ -389,7 +389,8 @@ export function ViewerComments({
         {resolved}
       </>
     ) : null;
-  const hint = marking ? t(`files.comments.hint.${media}` as "files.comments.hint.image") : null;
+  // A picture's zoom bar says what a press does (and reads it to a screen reader); elsewhere Marcar's tip does.
+  const hint = marking && media === "image" ? t("files.comments.hint.image") : null;
   const fileUrl = api.artifacts.fileUrl(org.id, fileId, { version });
 
   let stage: ReactNode = null;
@@ -402,7 +403,7 @@ export function ViewerComments({
         draft={draftElement ? { element: draftElement, n: Number(draft.selection.label) || pins.length + 1 } : null}
         onMark={commentOnElement}
         onHandle={onPageHandle}
-        bar={hint || tools ? <StageBar hint={hint} tools={tools} flow /> : null}
+        bar={tools ? <StageBar tools={tools} flow /> : null}
       />
     );
   } else if (content && media === "image") {
@@ -420,7 +421,7 @@ export function ViewerComments({
       />
     );
   } else if (content && media === "video") {
-    const bar = Boolean(hint || tools);
+    const bar = Boolean(tools);
     stage = (
       <div className="file-view file-view--image mf-viewstage">
         <VideoStage
@@ -438,7 +439,7 @@ export function ViewerComments({
             )
           }
         />
-        {bar && <StageBar hint={hint} tools={tools} top />}
+        {bar && <StageBar tools={tools} top />}
       </div>
     );
   } else if (content) {
@@ -460,7 +461,6 @@ export function ViewerComments({
           }
         />
         <StageBar
-          hint={hint}
           tools={
             <>
               {tools}
@@ -718,21 +718,10 @@ function NoComments({
  * The bar over a video's or a PDF's stage, the picture's own (ImageZoom's): what a press does, then its tools. Under a
  * page (`flow`) it stands below the frame, never over what the page draws.
  */
-function StageBar({
-  hint,
-  tools,
-  top = false,
-  flow = false,
-}: {
-  hint: string | null;
-  tools: ReactNode;
-  top?: boolean;
-  flow?: boolean;
-}) {
+function StageBar({ tools, top = false, flow = false }: { tools: ReactNode; top?: boolean; flow?: boolean }) {
   const { t } = useTranslation();
   return (
     <div className={cx("izoom__bar mf-bar", top && "mf-bar--top", flow && "mf-bar--flow")}>
-      {hint && <p className="izoom__hint small muted">{hint}</p>}
       {tools && (
         <div className="izoom__tools ac-acts" role="toolbar" aria-label={t("files.zoom.toolbar")}>
           {tools}

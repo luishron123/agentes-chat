@@ -92,37 +92,40 @@ export function ProxyScreen({ machineId }: { machineId: string | null }) {
           .join(" · "),
       )
     : "";
+  const order = { name: t("common.about", { label: t("agentProxy.title") }), text: t("agentProxy.order") };
+  // With no proxy and nothing tested, the empty field says it: no "Now" group over it to say "No proxy" again.
+  const showNow = Boolean(now || test || !may);
   return (
     <SettingsPage
       title={t("agentProxy.title")}
       {...(may ? { action: { label: t("agentProxy.save"), disabled: busy || !typed, onPress: save } } : {})}
       busy={act.set.isPending}
     >
-      <GroupedHeader hint={{ name: t("common.about", { label: t("agentProxy.title") }), text: t("agentProxy.order") }}>
-        {t("mobile.settings.machine.proxyNow")}
-      </GroupedHeader>
-      <GroupedList>
-        <GroupedRow
-          icon="wifi"
-          label={now ? now.view.label : t("mobile.settings.machine.proxyNoneLabel")}
-          {...(nowLine ? { sub: nowLine } : {})}
-        />
-        {test ? (
-          <GroupedRow
-            icon={test.ok ? "check" : "x"}
-            label={t(test.ok ? "mobile.settings.machine.proxyWorks" : "mobile.settings.machine.proxyFailed")}
-          />
-        ) : null}
-      </GroupedList>
-      {/* The test's own words (where agents come out, or why it failed); with no proxy, the way agents go instead. */}
-      {test ? (
-        <GroupedFooter>{proxyTestLine(t, test, i18n.language)}</GroupedFooter>
-      ) : now ? null : (
-        <GroupedFooter>{t(machineId === null ? "agentProxy.noneWorkspace" : "agentProxy.none")}</GroupedFooter>
-      )}
+      {showNow ? (
+        <>
+          <GroupedHeader hint={order}>{t("mobile.settings.machine.proxyNow")}</GroupedHeader>
+          <GroupedList>
+            <GroupedRow
+              icon="wifi"
+              label={now ? now.view.label : t("mobile.settings.machine.proxyNoneLabel")}
+              {...(nowLine ? { sub: nowLine } : {})}
+            />
+            {test ? (
+              <GroupedRow
+                icon={test.ok ? "check" : "x"}
+                label={t(test.ok ? "mobile.settings.machine.proxyWorks" : "mobile.settings.machine.proxyFailed")}
+              />
+            ) : null}
+          </GroupedList>
+          {/* The test's own words: where agents come out, or why it failed. */}
+          {test ? <GroupedFooter>{proxyTestLine(t, test, i18n.language)}</GroupedFooter> : null}
+        </>
+      ) : null}
       {may ? (
         <>
-          <GroupedHeader>{t(own ? "agentProxy.replace" : "agentProxy.address")}</GroupedHeader>
+          <GroupedHeader {...(showNow ? {} : { hint: order })}>
+            {t(own ? "agentProxy.replace" : "agentProxy.address")}
+          </GroupedHeader>
           <GroupedList>
             <TextInput
               value={url}
@@ -140,7 +143,6 @@ export function ProxyScreen({ machineId }: { machineId: string | null }) {
               style={[styles.field, fieldText("body"), { color: c.ink }]}
             />
           </GroupedList>
-          <GroupedFooter>{t("agentProxy.addressHint")}</GroupedFooter>
           <Gap />
           <GroupedList>
             <GroupedRow

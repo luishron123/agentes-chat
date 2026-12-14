@@ -259,10 +259,8 @@
     "unreadLabel_many": "{{count}} non lus",
     "unreadLabel_other": "{{count}} non lus",
     "newChannel": "Nouveau canal",
-    "newChannelHint": "Pour une équipe ou un sujet",
     "channelPlaceholder": "Nom du canal, par ex. marketing",
     "createChannel": "Créer le canal",
-    "newChannelHintPersonal": "Pour un sujet, avec plusieurs agents",
     "channelPlaceholderPersonal": "Nom, par ex. voyage",
     "createChannelPersonal": "Créer la conversation de groupe",
     "waitIn": "dans {{where}}",
@@ -303,13 +301,9 @@
     "to": "À :",
     "people": "Personnes",
     "search": "Personne ou agent",
-    "agentHint": "Un nom et ce qu'il fait",
     "create": "Créer",
-    "taskHint": "Avec un responsable et une échéance",
     "routineHint": "Un agent s'en charge seul, à l'heure prévue",
     "wikiPage": "Page du wiki",
-    "wikiHint": "À lire pour l'équipe et les agents",
-    "wikiHintPersonal": "À lire pour vos agents",
     "inviteHint": "Par e-mail ou lien",
     "agent": {
       "question": "Que va-t-il faire ?"
@@ -1184,9 +1178,6 @@
     "field": "Champ de {{name}}",
     "fieldHint": "Pour parler à {{name}} sous le titre",
     "parts": "Ce qui s’affiche",
-    "widgetsHint": "Les widgets de vos agents",
-    "always": "Toujours",
-    "hint": "Faites glisser une poignée pour changer l’ordre. S’applique à ce téléphone.",
     "reset": "Rétablir par défaut",
     "move": "Déplacer {{name}}",
     "hide": "Masquer de Discussions",
@@ -1317,10 +1308,6 @@
   },
   "delete": {
     "introGrace": "Vous avez 7 jours pour changer d'avis.",
-    "goes": {
-      "account": "Votre compte, vos accès et vos sessions disparaissent.",
-      "phones": "Ce téléphone et les autres ne reçoivent plus d'alertes."
-    },
     "addPasswordFirst": "Ajoutez d'abord un mot de passe à votre compte sur le site, puis saisissez-le ici.",
     "addPasswordWeb": "Ajouter un mot de passe sur le site",
     "onThisComputer": "Supprimez-le dans l'app agentes.chat sur l'ordinateur où tourne ce serveur.",
@@ -2064,12 +2051,6 @@
         "everyone": "Tout l'espace de travail",
         "people": "Seulement certaines personnes ou certains rôles"
       },
-      "modeText": {
-        "owner": "Vous, et les agents qui travaillent pour vous.",
-        "ownerOf": "{{name}}, et les agents qui travaillent pour cette personne.",
-        "everyone": "Les agents de toutes les personnes de l'espace de travail peuvent l'utiliser.",
-        "people": "Choisissez les personnes et les rôles dont les agents peuvent l'utiliser."
-      },
       "people": "Personnes et rôles",
       "pickSomeone": "Choisissez au moins une personne ou un rôle.",
       "narrowOnly": "Vous pouvez restreindre qui utilise l'appareil de {{name}}, jamais l'élargir.",
@@ -2194,7 +2175,6 @@
       "step5Hint": "L'app que {{host}} installe pour que les agents puissent toucher et écrire sur cet iPhone. Elle apparaît dans cette liste une fois installée.",
       "step5Text": "Réglages › Général › VPN et gestion de l'appareil. Touchez le nom du développeur, puis Se fier.",
       "waiting": "En attente que {{host}} le détecte",
-      "footer": "Votre Mac fait le reste, et renouvelle l'app de test tous les 7 jours tant qu'il est allumé.",
       "tooOld": "Cet iPhone est sous iOS {{version}}, et les agents ont besoin d'iOS 17 ou plus récent. Mettez-le à jour s'il le peut, ou utilisez un iPhone plus récent.",
       "xcodeOld": "Cet iPhone est sous iOS {{version}}, plus récent que ce que connaît Xcode sur {{host}}. Installez-y Xcode {{major}}, puis lancez xcrun devicectl manage ddis update dans Terminal.",
       "teamMissing": "Xcode est connecté mais n'affiche pas encore d'équipe. Dans Xcode, créez n'importe quelle app iOS, choisissez votre équipe dans Signing & Capabilities et lancez-la une fois sur cet iPhone.",
@@ -2270,7 +2250,6 @@
     "asks": "{{text}} · demande votre approbation",
     "connect": "Connecter",
     "keyLabel": "Clé {{name}}",
-    "keyHelp": "Stockée chiffrée. Ni vous ni les agents ne la reverrez.",
     "keyShort": "La clé semble trop courte.",
     "paste": "Coller",
     "addressLabel": "Adresse",
@@ -2305,28 +2284,8 @@
       "missing": "Ce service n'est plus dans le catalogue.",
       "connected": "Connecté",
       "open": "Ouvrir la connexion",
-      "category": "Catégorie",
-      "tools": "Outils",
-      "toolsAsk_one": "{{count}} a besoin d'approbation",
-      "toolsAsk_many": "{{count}} ont besoin d'approbation",
-      "toolsAsk_other": "{{count}} ont besoin d'approbation",
-      "toolsAskNone": "aucun n'a besoin d'approbation",
-      "toolsLater": "Visibles après la connexion",
-      "who": "Qui connecte",
-      "whoAdmins": "Admins de {{org}}",
-      "whoRuns": "Qui gère le workspace",
-      "whoYou": "Vous, pour vous",
-      "signIn": "Connexion avec",
-      "how": {
-        "signIn": "Votre compte",
-        "key": "Une clé",
-        "either": "Compte ou clé"
-      },
       "canTitle": "Ce que les agents en font",
-      "address": "Adresse",
-      "addressNote": "Les agents utilisent cette adresse avec le compte connecté. Chacun n'obtient que ce que vous autorisez.",
-      "host": "Se connecte à",
-      "more": "Plus dans {{category}}"
+      "address": "Adresse"
     },
     "fromAgent": "Connecter une app",
     "githubApp": {
@@ -2356,7 +2315,6 @@
     "ask": {
       "called": "{{name}} vous invite dans {{org}}.",
       "calledNoName": "Voici l'invitation de {{org}}.",
-      "approves": "Quelqu'un chez {{org}} approuve votre arrivée.",
       "youTitle": "Il ne manque plus que vous.",
       "emailConfirmed": "E-mail confirmé",
       "haveAccount": "J'ai déjà un compte",
@@ -2419,8 +2377,6 @@
     "shareMessage": "Rejoignez {{org}} sur agentes.chat : {{url}}",
     "failed": "Impossible d'enregistrer. Réessayez.",
     "purposeLead": "Bonjour {{first}}. Vous pourrez le changer plus tard.",
-    "nameFrom": "Le nom vient de votre e-mail, {{domain}}.",
-    "nameSeen": "Toute l'équipe voit le nom et le logo.",
     "logoFailed": "Le logo n'a pas pu être envoyé. Vous pourrez le changer dans Paramètres.",
     "orPick": "Ou choisissez un rôle",
     "askTitle": "Demandez à {{app}}",
@@ -2465,8 +2421,6 @@
     "stepOf": "{{step}} sur {{total}}",
     "forAgent": "Pour {{name}}. Le compte reste sur {{computer}}.",
     "forAgent_female": "Pour {{name}}. Le compte reste sur {{computer}}.",
-    "forAgentKey": "{{name}} réfléchira avec. Vous payez à l'usage, directement au fournisseur.",
-    "forAgentKey_female": "{{name}} réfléchira avec. Vous payez à l'usage, directement au fournisseur.",
     "useOn": "Utiliser pour {{name}}",
     "useOn_female": "Utiliser pour {{name}}"
   },
@@ -2481,7 +2435,6 @@
   },
   "settings": {
     "edit": "Modifier l'espace de travail",
-    "editSub": "Nom, logo, fuseau horaire et ce que savent les agents",
     "group": {
       "org": "Espace de travail",
       "people": "Personnes"
@@ -2642,7 +2595,6 @@
     "whoCan": "Qui peut",
     "someRoles": "Seulement certains rôles",
     "losing": "Le perdent : {{names}}.",
-    "nobodyLoses": "Personne ne le perd.",
     "everyoneGets": "Tout le monde l'obtient.",
     "ownersAlways": "Les propriétaires peuvent toujours.",
     "noOtherRoles": "Il n'y a pas encore d'autres rôles.",
@@ -2670,9 +2622,7 @@
       "noMatch": "Aucun canal ne correspond à “{{q}}”.",
       "ungrouped": "Canaux",
       "whoSees": "Qui voit",
-      "allSub": "Toute personne de l'espace de travail le voit et peut le rejoindre.",
       "invited": "Seulement qui est ajouté",
-      "invitedSub": "Seules les personnes ajoutées le voient. Qui y est reste.",
       "unsee": "Qui y est reste. Ne le voient plus : {{names}}."
     },
     "agents": {
@@ -2710,14 +2660,10 @@
     "newItem": "Nouvel élément",
     "search": "Chercher dans le Vault",
     "noResults": "Rien ne correspond à “{{q}}”.",
-    "personalText": "Vous seul les voyez. Vos agents les utilisent seulement quand vous le demandez.",
-    "teamText": "Les identifiants, clés et coordonnées de l'équipe. Vous choisissez qui voit chacun et quels agents l'utilisent.",
-    "teamReadText": "Partagés avec vous par les personnes qui gèrent les clés de l'espace de travail.",
     "missing": "Introuvable",
     "usedAt": "utilisé {{when}}",
     "neverUsed": "pas encore utilisé",
     "kindTitle": "Quoi enregistrer",
-    "teamAudience": "Tout l'espace de travail le voit. Vous pourrez restreindre après l'enregistrement.",
     "savedToVault": "Enregistré dans le Vault",
     "tab": {
       "team": "Équipe",
@@ -2741,11 +2687,9 @@
       "contact": "Nom, entreprise, e-mail, téléphone et adresse que les agents remplissent dans les formulaires."
     },
     "import": {
-      "title": "Importer depuis un ordinateur",
-      "text": "Depuis un navigateur ou un gestionnaire de mots de passe, sur le web."
+      "title": "Importer depuis un ordinateur"
     },
     "connections": {
-      "text": "Connectez un gestionnaire de mots de passe et vos agents utilisent les identifiants qui y sont gardés. Rien n'est copié : un mot de passe n'est lu qu'au moment où il sert.",
       "connected": "Connectés",
       "add": "Connecter",
       "none": "Aucun gestionnaire de mots de passe ne peut être connecté ici.",
@@ -2755,13 +2699,9 @@
       "title": "Connecter {{name}}",
       "reconnectTitle": "Reconnecter {{name}}",
       "action": "Connecter",
-      "text": "Vos agents utiliseront les identifiants que {{name}} garde pour eux, sans voir les mots de passe.",
       "steps": "Comment connecter",
       "guide": "Ouvrir le guide de {{name}}",
       "fields": "Informations",
-      "private": "Ces informations sont gardées chiffrées et ne sont plus jamais affichées.",
-      "teamHelp": "Tout l'espace de travail voit ses éléments et tous les agents peuvent les utiliser. Vous pouvez ajuster cela ensuite.",
-      "personalHelp": "Vous seul voyez ses éléments, et vos agents les utilisent quand vous le demandez.",
       "checking": "Vérification avec {{name}}…",
       "connected": "{{name}} connecté",
       "reconnected": "{{name}} reconnecté",
@@ -2779,7 +2719,6 @@
       "syncDone": "Synchronisé",
       "reconnect": "Reconnecter",
       "change": "Changer les informations de connexion",
-      "readOnly": "Les identifiants de {{name}} se modifient dans {{name}}. Ici, vous choisissez qui les utilise.",
       "disconnect": "Déconnecter",
       "disconnectTitle": "Déconnecter {{name}} ?",
       "disconnectText_one": "Son élément quitte le Vault et les agents cessent de l'utiliser. Rien ne change dans {{name}}.",
@@ -2793,10 +2732,8 @@
       "unreadable": "Les coordonnées de ce contact ne peuvent pas être lues ici. La personne qui le gère peut les saisir à nouveau et enregistrer.",
       "externalText": "Il vient de {{name}}. Modifiez son nom, son adresse, son nom d'utilisateur ou son mot de passe là-bas.",
       "noValue": "Aucune valeur n'est encore enregistrée.",
-      "sealedHelp": "Par sécurité, ce qui est enregistré ici ne s'affiche plus.",
       "changePassword": "Changer le mot de passe",
       "changeValue": "Changer la valeur",
-      "changeHelp": "Les agents utilisent le nouveau dès que vous enregistrez.",
       "hidden": "Masqué",
       "saved": "Enregistré",
       "delete": "Supprimer",
@@ -2866,8 +2803,6 @@
     "access": {
       "title": "Qui a accès",
       "defaultTitle": "Accès par défaut",
-      "defaultText": "Ses éléments suivent ce réglage jusqu'à ce que quelqu'un change celui d'un élément.",
-      "teamText": "Choisissez qui le voit et quels agents l'utilisent pour ces personnes.",
       "people": "Personnes",
       "persons": "Personnes précises",
       "roles": "Rôles",
@@ -2881,7 +2816,6 @@
       "everyoneOut": "Non",
       "levelIn": "A accès",
       "levelOut": "Aucun accès",
-      "everyoneHelp": "Touchez Tout l'espace de travail pour choisir plutôt des rôles et des personnes.",
       "managersHelp": "Les personnes qui gèrent les clés de l'espace de travail voient toujours les éléments de l'équipe.",
       "managersOnly": "Seulement qui gère les clés",
       "inRole": "les personnes du rôle {{role}}",
@@ -2916,8 +2850,7 @@
       "routine": "routine {{name}}"
     },
     "uses": {
-      "title": "Utilisations récentes",
-      "none": "Pas encore utilisé."
+      "title": "Utilisations récentes"
     },
     "card": {
       "save": "Enregistrer dans le Vault",

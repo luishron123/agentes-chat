@@ -300,12 +300,14 @@ describe("what an agent changed wraps whole, on a card as wide as its words", ()
 });
 
 describe("a shared approval card with actions approved ahead", () => {
-  test("each waiting item says it approves a future action; an approved one says when and can be canceled", () => {
+  test("each waiting item's sheet says it approves a future action; an approved one says when and can be canceled", () => {
     const cards = source("cards.tsx");
-    // Each item of a shared card is drawn by its own component.
+    // Each item of a shared card is drawn by its own component, and opens its sheet, which says it.
     const start = cards.indexOf("function ApprovalGroupItem(");
     const group = cards.slice(start, cards.indexOf("\nfunction ", start + 1));
-    expect(group).toContain("<ApprovalAheadLine approval={a} />");
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the component's own template, read as source text
+    expect(group).toContain("router.push(`/approval/${a.id}`)");
+    expect(source("../approvals/ApprovalSheet.tsx")).toContain("{pending ? <ApprovalAheadLine approval={a} /> : null}");
     // Decided, it says how it ended as the card of one request does: when it runs, and Cancel while it can be.
     expect(group).toContain("const answer = useApprovalAnswer(a);");
     const answer = cards.slice(
@@ -392,87 +394,53 @@ describe("an approval card's layout", () => {
     return cards.slice(start, cards.indexOf("\nfunction ", start + 1));
   };
 
-  test("one decision everywhere: Refuse, then Approve (held when risky), then the ⋯ with Always approve and when it asks", () => {
+  test("one decision everywhere: Refuse, then Approve (held when risky); on a card no ⋯, Details opens the rest", () => {
     const decision = source("../approvals/ApprovalDecision.tsx");
     const body = decision.slice(
       decision.indexOf("export function ApprovalDecision("),
       decision.indexOf("function RequestDecision("),
     );
-    // One order, Recusar first, then Aprovar or the hold, then the ⋯ beside it, never "Aprovar sempre" as a button.
+    // One order, Recusar first, then Aprovar or the hold, then the ⋯ beside it where a surface passes one.
     expect(ascending(at(body, ["label={refuseLabel}", "<HoldButton", 'variant="primary"', 'icon="more"']))).toBe(true);
     expect(body).toContain("showActionSheet(moreTitle, more)");
     // On a request card in the conversation, the request cards' decision: Approve (or the hold) first in the agent's
-    // color, then Refuse as words, then the ⋯, each at the width of its words.
+    // color, then Refuse as words, each at the width of its words.
     const request = decision.slice(decision.indexOf("function RequestDecision("));
-    const order = ["<HoldButton", 'variant="primary"', "label={refuseLabel}", 'icon="more"'];
+    const order = ["<HoldButton", 'variant="primary"', "label={refuseLabel}"];
     expect(ascending(at(request, order))).toBe(true);
-    // At the cards' size (`ask`) on a card, the sheet's (`md`) on the request's sheet.
     expect(decision).toContain('size={size === "card" ? "ask" : size}');
     expect(request).toContain("<HoldButton size={size} tint={tint}");
     expect(request).toContain('<Button variant="ghost" size={size} muted label={refuseLabel}');
     expect(request).not.toContain(" wide");
-    for (const name of ["ApprovalAsk", "ApprovalGroupItem", "GroupDecision"])
+    for (const name of ["ApprovalAsk", "LoneDecision", "GroupDecision"]) {
       expect([name, fn(name).includes("tint={tint}")]).toEqual([name, true]);
-    // Each part as wide as its words, sharing what is left; past the row Aprovar and its ⋯ go under Recusar.
+      expect([name, fn(name).includes("<ApprovalDecision")]).toEqual([name, true]);
+      expect([name, fn(name).includes("<HoldButton")]).toEqual([name, false]);
+      // No ⋯ on a card: "Always approve" and when it asks are behind Details, on the request's sheet.
+      expect([name, fn(name).includes("more={")]).toEqual([name, false]);
+    }
     expect(decision).toContain(
       'row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, alignSelf: "stretch" }',
     );
     expect(decision).toContain("cell: { flexGrow: 1, flexShrink: 1, minWidth: 0 }");
-    // The ⋯ holds what the web's card's does, with what "Aprovar sempre" covers under its name.
-    const entries = decision.slice(
-      decision.indexOf("export function useApprovalEntries("),
-      decision.indexOf("export function ApprovalDecision("),
-    );
-    expect(
-      ascending(
-        at(entries, [
-          "approveAlwaysLabel(t, a)",
-          "approveAlwaysHint(t, a,",
-          't("approvalsLevel.change")',
-          "when.value",
-        ]),
-      ),
-    ).toBe(true);
-    // Every phone surface that decides a request draws it: the card of one, a card of several, its runs, the request's
-    // screen, a held request, the inbox's per agent rows, the task screen.
-    for (const name of ["ApprovalAsk", "ApprovalGroupItem", "GroupDecision"]) {
-      expect([name, fn(name).includes("<ApprovalDecision")]).toEqual([name, true]);
-      expect([name, fn(name).includes("<HoldButton")]).toEqual([name, false]);
-    }
     for (const file of ["../approvals/ApprovalSheet.tsx", "../approvals/parts.tsx", "../task-manager/TaskScreen.tsx"]) {
       expect([file, source(file).includes("<ApprovalDecision")]).toEqual([file, true]);
       expect([file, source(file).includes("<HoldButton")]).toEqual([file, false]);
     }
-    // One request's card offers "Aprovar sempre" in its ⋯, as the web's card does: a person who wants the agent to stop
-    // asking never has to find it behind the request's screen.
-    expect(fn("ApprovalAsk")).toContain("useApprovalEntries(a, agentName, () => approve(true))");
-    // A grouped request: its words across the card's width, then its decision under them, never beside (beside, its
-    // words were squeezed to a letter or two a line); its words whole and their code drawn as code.
+    expect(fn("ApprovalAsk")).toContain('see={{ label: t("common.details"),');
+    // A grouped request is one line, its words whole: its own decision is on its sheet.
     const item = fn("ApprovalGroupItem");
-    // A decided request returns its folded lines first; the block with buttons is the main return.
-    const live = item.slice(item.indexOf("{/* Its words across the card's whole width"));
-    expect(ascending(at(live, ["<Pressable", "styles.itemWords", "</Pressable>", "<ApprovalDecision"]))).toBe(true);
-    expect(item.slice(0, item.indexOf("<ApprovalDecision"))).not.toContain("numberOfLines");
-    expect(item).toContain("<Spans inline={parseInline(own.why)} />");
-    // A run's head too: its words and "See each one" over its decision.
-    const run = fn("ApprovalGroupAsk");
-    expect(
-      ascending(at(run, ["{head(run)}", 't("approval.run.show")', 'decide(run, t("approval.run.approve"), true)'])),
-    ).toBe(true);
+    expect(item).not.toContain("<ApprovalDecision");
+    expect(item).not.toContain("numberOfLines");
     expect(cards).not.toContain("ACT_LINE");
     expect(cards).not.toContain("flexBasis: 160");
   });
 
-  test("waiting requests of one kind in a row fold into one run: its head, Aprovar todos and Ver cada um", () => {
+  test("several requests on one card: who asks and how many, one line each, no runs folded into one", () => {
     const group = fn("ApprovalGroupAsk");
-    for (const piece of [
-      "approvalRuns(items)",
-      't("approval.run.head"',
-      't("approval.run.approve")',
-      'label: t("approval.run.show")',
-      "approveAlwaysAlso(items, a)",
-    ])
-      expect([piece, group.includes(piece)]).toEqual([piece, true]);
+    expect(group).toContain('t("approval.groupHead", { count: waiting.length');
+    for (const gone of ["approvalRuns(items)", 't("approval.run.head"', 't("approval.run.show")'])
+      expect([gone, group.includes(gone)]).toEqual([gone, false]);
   });
 });
 

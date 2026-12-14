@@ -80,7 +80,7 @@
   "src/features/chat/TeamChecks.tsx": 1,
   "src/features/chat/ToolCalls.tsx": 8,
   "src/features/chat/WorkLine.tsx": 11,
-  "src/features/chat/asks.tsx": 13,
+  "src/features/chat/asks.tsx": 14,
   "src/features/chat/cards.tsx": 9,
   "src/features/chat/issue-work.tsx": 3,
   "src/features/chat/look.ts": 2,

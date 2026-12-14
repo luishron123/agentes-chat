@@ -221,6 +221,7 @@ export function WhoCanScreen({ roleId, row, step }: { roleId: string; row: strin
       return { ...e, ticked: next };
     });
   };
+  const changes = whoCanLines(t, data.roles, people, who, viewer.userId);
   return (
     <SettingsPage
       title={title}
@@ -232,7 +233,10 @@ export function WhoCanScreen({ roleId, row, step }: { roleId: string; row: strin
           <Note icon="x">{errorText(t, error, i18n.language)}</Note>
         </View>
       ) : null}
-      <GroupedHeader>{heading}</GroupedHeader>
+      {/* That owners always hold it, behind the header's ⓘ. */}
+      <GroupedHeader hint={{ name: t("common.about", { label: heading }), text: t("mobile.roles.ownersAlways") }}>
+        {heading}
+      </GroupedHeader>
       <GroupedList>
         <GroupedRow
           label={t("rolesPage.everyoneName")}
@@ -295,8 +299,8 @@ export function WhoCanScreen({ roleId, row, step }: { roleId: string; row: strin
           </>
         )
       ) : null}
-      {/* What the choice changes, as one paragraph. */}
-      <GroupedFooter>{whoCanLines(t, data.roles, people, who, viewer.userId).join(" ")}</GroupedFooter>
+      {/* What the choice changes, as one paragraph; nothing when nobody loses it. */}
+      {changes.length > 0 ? <GroupedFooter>{changes.join(" ")}</GroupedFooter> : null}
     </SettingsPage>
   );
 }

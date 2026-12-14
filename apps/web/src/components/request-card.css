@@ -1,39 +1,29 @@
 /*
- * A request in the conversation (RequestCard), the same for every kind, read as one of the agent's messages: the
- * bubbles' fill, the cut corner, 16 around (`--rq-x` on the sides: what reaches the card's edges reaches by it). In a
- * conversation its first line says what it asks, no time; away from one the agent's sky, light, crosses its top behind
- * that line and the agent's face leads it. The agent's words at a message's size, 8 under it; what it asks for under
- * them, quieter; the decision last, the kit's 32 buttons at their words' width from the left. No big title, no hairline
- * around it.
+ * A request in the conversation (RequestCard), the same for every kind, in the one frame of a message's cards
+ * (`.ac-msgcard`: its corners, face and hairline), 16 around (`--rq-x` on the sides: what reaches the card's edges
+ * reaches by it). Its first line (what it asks, no time; the agent's face leading it away from a conversation) where it
+ * has one; what it asks for; the decision last, the kit's 32 buttons at their words' width from the left.
  */
 .rq {
   --rq-x: var(--space-4);
   position: relative;
   display: block;
-  max-width: var(--msg-card-w);
   padding: var(--space-4) var(--rq-x);
-  box-sizing: border-box;
-  background: var(--msg-bubble, var(--raised));
-  border-radius: 16px 16px 16px 4px;
 }
 /* Its own room outside a message: in one, the conversation's rhythm sets it (`.ac-msg .ac-msg__body > *`). */
 :where(:not(.ac-msg__body)) > .rq {
   margin: 4px 0 8px;
 }
 /*
- * In a message every request is one width, whatever it holds: the card's, or the column's when narrower; in Bolhas a
- * bubble's widest (`--bubble-w`, chat/looks.css), so it ends where the agent's longest words do. Cards in a message
- * share one width (ADR 0273, addendum of 2026-12-13): an approval, a question and a secret in a row end on one edge
- * instead of each at its words'.
+ * In a message every request is one width, whatever it holds: the frame's (`.ac-msgcard`), and in Bolhas a bubble's
+ * widest (`--bubble-w`, chat/looks.css), so it ends where the agent's longest words do (ADR 0273, addendum of
+ * 2026-12-13): an approval, a question and a secret in a row end on one edge instead of each at its words'.
  */
-.ac-msg__body > .rq {
-  width: min(100%, var(--msg-card-w));
-}
 .ac-msg[data-look="bubbles"] .ac-msg__body > .rq {
   width: var(--bubble-w);
   max-width: none;
 }
-.rq > :not(.ac-approval__sky),
+.rq > *,
 .rq > .ac-locked > *,
 .rq__form > .ac-locked > * {
   position: relative;
@@ -41,12 +31,7 @@
 .rq__form {
   display: contents;
 }
-/* The agent's sky across the card's top (`CardSky`, the kit's `--card-sky-*`), behind its first line and fading down
-   from it: light, so the words stay the card's (a step stronger in dark, where the same light reads weaker). Decided,
-   weaker still (`.rq--ended`). Where its field is empty the card's fill shows (`CardSky` `seeThrough`). */
 .rq {
-  --card-sky-h: 44px;
-  --card-sky-opacity: 0.3;
   /* The words beside a mark or a face: one column down the card, from the first line's face to how it ended. */
   --rq-mark: 22px;
   --rq-words: calc(var(--rq-mark) + var(--space-2));
@@ -55,9 +40,6 @@
 }
 .rq:has(> .rq__head > .rq__face, > .rq__well > .rq__logo, .proposal-row) {
   --rq-end: var(--rq-mark);
-}
-[data-theme="dark"] .rq {
-  --card-sky-opacity: 0.4;
 }
 /* The first line: the agent's face away from a conversation (the wait mark in one), then what it asks, quiet. */
 .rq__head {
@@ -164,23 +146,27 @@
 .rq__lead {
   white-space: pre-line;
 }
-/* An approval's or a secret's why (ADR 0273): three lines at most, cut under the third only. A code plate that ends a
-   line reaches into the card's padding, as in a message, instead of losing its end at the words' edge. */
+/* An approval's or a secret's why, under what it asks for: one quiet line, the whole of it in its details. */
 .rq__why {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 1;
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: 18px;
+  color: var(--muted);
   overflow-x: visible;
   overflow-y: clip;
 }
 /*
- * What it asks for, under the agent's words and quieter (an approval's action with its object, a secret's key, ADR
- * 0273): its title, then where it acts; the one warning when there is one, then what will change, edge to edge, and the
- * decision under it.
+ * What it asks for (an approval's action, a secret's key): its title, then on the same line where it acts after the
+ * service's mark, wrapping under it when the line is full.
  */
 .rq__heading {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
   margin-top: var(--space-2);
   min-width: 0;
 }
@@ -280,9 +266,8 @@
   margin-top: 6px;
 }
 
-/* A card with no first line (one of a summary's): what comes first opens it, with no room or hairline over it (after
-   the sky away from a conversation, first in one). */
-.rq > .ac-approval__sky + :is(.rq__lead, .rq__why, .rq__well, .rq__preview, .rq__heading),
+/* A card with no first line (one of a summary's, an approval in its conversation): what comes first opens it, with no
+   room or hairline over it. */
 .rq > :is(.rq__lead, .rq__why, .rq__well, .rq__preview, .rq__heading):first-child {
   margin-top: 0;
   border-top: 0;
@@ -438,15 +423,12 @@ html:not([data-pointer]) .rq__more:focus-visible {
   transform: rotate(90deg);
 }
 /* What "Ver …" opens: the whole action. "Aprovar sempre" and where the request came from live here too. */
-/* On a card it is the card's own surface, edge to edge under a hairline (the pills keep their box below). */
+/* On a card it is the card's own surface, edge to edge under a hairline. */
 .rq > .rq__details,
 .rq__item > .rq__details {
   margin: 0 calc(-1 * var(--rq-x));
   padding: var(--space-3) var(--rq-x);
-  border-radius: 0;
   border-top: 1px solid var(--line);
-  background: none;
-  box-shadow: none;
 }
 .rq__item > .rq__details {
   margin: 10px calc(-1 * var(--rq-x)) 0;
@@ -489,15 +471,12 @@ html:not([data-pointer]) .rq__more:focus-visible {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* On the face of what opened it, never a gray box of its own. */
 .rq__details {
   display: flex;
   flex-direction: column;
   gap: 10px;
   margin-top: 8px;
-  padding: 12px 14px;
-  border-radius: 12px 12px 12px 4px;
-  background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--line);
   font-size: 13px;
   min-width: 0;
 }
@@ -514,7 +493,11 @@ html:not([data-pointer]) .rq__more:focus-visible {
   padding: 10px 0 0;
 }
 .rq__details .email-letter__original {
-  margin: 10px -14px -12px;
+  margin-top: 10px;
+}
+/* On a card, the quoted original runs to the card's edges and foot, as its details do. */
+:is(.rq, .rq__item) > .rq__details .email-letter__original {
+  margin: 10px calc(-1 * var(--rq-x)) calc(-1 * var(--space-3));
 }
 .rq__origin {
   margin: 0;
@@ -551,6 +534,10 @@ html:not([data-pointer]) .rq__more:focus-visible {
   row-gap: 8px;
   margin: 14px 0 0;
 }
+/* A card that is only its buttons (an Open card with no reason): the card's own padding above them, as below. */
+.rq > .ac-approval__sky + .rq__foot {
+  margin-top: 0;
+}
 /* The kit's 32; an agent asking a person keeps the tinted and quiet buttons' own 30 (`ButtonTint`). One that wraps a
    name (`wrap`) grows from the kit's 32 instead. */
 .rq:not(.rq--ask) .rq__foot > .ac-btn:not(.ac-btn--wrap) {
@@ -577,13 +564,17 @@ html:not([data-pointer]) .rq__more:focus-visible {
     inset: calc((var(--control-h-sm) - var(--touch-target)) / 2) 0;
   }
 }
-/* A request's ⋯ (`ApprovalMore`): its trigger alone in the row, as tall as the buttons beside it. */
+/* A request's ⋯ (`ApprovalMore`): its trigger alone in the row, as tall as the buttons beside it. Its quiet buttons
+   after an item's decision are that row's own, each wrapping to the next line on its own. */
 .ap-more {
   display: flex;
 }
-/* Its buttons 8 apart, a ghost too: it keeps its own padding instead of reaching into the gap. */
-.rq__foot,
-.rq__item-acts {
+.rq__item-acts > .ap-more {
+  display: contents;
+}
+/* Its buttons 8 apart, a ghost too: it keeps its own padding instead of reaching into the gap. An item's buttons are
+   a kit `.ac-acts`, spaced by it. */
+.rq__foot {
   column-gap: var(--space-2);
 }
 /*
@@ -634,9 +625,9 @@ html:not([data-pointer]) .rq__more:focus-visible {
   box-sizing: border-box;
   padding: 9px 12px;
   border: 0;
-  border-radius: 12px 12px 12px 4px;
-  /* The kit's plate, a gray see-through step over whatever the card's fill is: a step darker on a light bubble, a
-     step lighter on a dark one (a sunken well read as a hole in dark). */
+  border-radius: var(--control-r-sm);
+  /* The kit's plate, a gray see-through step over whatever the card's face is: a step darker in light, a step
+     lighter in dark (a sunken well read as a hole in dark). */
   background: var(--plate);
   box-shadow: none;
   font: inherit;
@@ -707,16 +698,6 @@ html:not([data-pointer]) .rq__choice:focus-visible {
   background: var(--ink);
   box-shadow: none;
   color: var(--raised);
-}
-/* "Tecle 1–4 para responder": only where there are keys. */
-.rq__keys {
-  font-size: 12.5px;
-  color: var(--faint);
-}
-@media (hover: none) {
-  .rq__keys {
-    display: none;
-  }
 }
 .rq__foot > .ap-refuse {
   flex: 1 1 100%;
@@ -917,7 +898,7 @@ html:not([data-pointer]) .rq__choice:focus-visible {
 @keyframes rq-flash {
   0%,
   30% {
-    background-color: color-mix(in srgb, var(--warn) 12%, var(--msg-bubble, var(--raised)));
+    background-color: color-mix(in srgb, var(--warn) 12%, var(--msg-card-face));
   }
 }
 
@@ -1016,10 +997,6 @@ html:not([data-pointer]) .rq__choice:focus-visible {
   font-size: 12.5px;
   color: var(--muted);
 }
-/* A run's requests, unfolded under its line: each a row of its own, indented on the words' column. */
-.rq__run > .rq__items {
-  margin: 10px calc(-1 * var(--rq-x)) calc(-1 * var(--row-py)) var(--rq-x);
-}
 /* An approval's requests carry no mark beside them (where each acts holds its service's, at the text's size): their
    words, their buttons and the card's decision for all start on the card's edge. */
 .rq[data-ask-kind="approval"] .rq__item > :is(.rq__item-acts, .rq__item-outcome) {
@@ -1047,6 +1024,29 @@ html:not([data-pointer]) .rq__choice:focus-visible {
 }
 .rq__item--done .rq__logo {
   opacity: 0.6;
+}
+/* A decided request on a card still waiting for others: its title, then how it ended in that state's color. */
+.rq__item--done .rq__item-title {
+  color: var(--ink2);
+  font-weight: 500;
+}
+.rq__item--done > .rq__result {
+  margin-top: 0;
+}
+/* What "Detalhes" opens holds the whole why, in ink, and the quiet "Aprovar sempre" and "Mudar quando perguntar". */
+.rq__why-all {
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+.rq__details > .ap-more:not(:empty) {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+/* Decided, every request of a card is one line in the stream. */
+.rq-dones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 /* Replaced by the newer request under it: one quiet line, its title and how it ended. */
 .rq__item--replaced .rq__wt b {
@@ -1106,13 +1106,6 @@ html:not([data-pointer]) .rq__choice:focus-visible {
 /* A card a newer one replaced: still readable, plainly not the one to act on. */
 .rq--muted {
   opacity: 0.6;
-}
-/* A decided request: the same card, its sky weaker. Nothing about it reads as waiting. */
-.rq--ended {
-  --card-sky-opacity: 0.18;
-}
-[data-theme="dark"] .rq--ended {
-  --card-sky-opacity: 0.24;
 }
 /* How it ended fades in where the buttons were (a decided row on a card of several keeps still). */
 @media (prefers-reduced-motion: no-preference) {
@@ -1197,7 +1190,7 @@ html:not([data-pointer]) .rq__choice:focus-visible {
   min-width: 0;
   padding: 8px;
   border: 0;
-  border-radius: 12px 12px 12px 4px;
+  border-radius: var(--radius-md);
   background: var(--card-well);
   box-shadow: var(--card-well-shadow);
   color: var(--ink);

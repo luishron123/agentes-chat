@@ -126,7 +126,7 @@ describe("an invitation link asks to join", () => {
     // The host is the workspace's first agent, as it looks there.
     expect(document.querySelector(".auth__ask .ac-avatar")?.getAttribute("data-accessory")).toBe("beanie");
     expect(heading()).toBe("Oi. Este é o convite da Acme.");
-    expect(lead()).toBe("Qual é o seu e-mail? Um admin aprova cada pessoa nova.");
+    expect(lead()).toBe("Qual é o seu e-mail?");
     expect(steps()).toBe("Passo 1 de 5");
     const signIn = () => screen().getByRole("link", { name: "Já tem conta? Entrar" }).getAttribute("href");
     expect(signIn()).toBe("/login?redirect=%2Finvite%2Flnk");

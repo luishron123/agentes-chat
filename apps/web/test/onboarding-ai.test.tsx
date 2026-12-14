@@ -119,9 +119,7 @@ describe("Connect an AI, after the first agent", () => {
     // Past the count: no step number over it, and no plan (self-hosted) to name.
     expect(eyebrow()).toBeUndefined();
     expect(heading()).toBe(CONNECT);
-    expect(document.querySelector(".onbx__lead")?.textContent).toBe(
-      "A Ada pensa com ela, sem custo a mais aqui. Assim que conectar, ela começa a primeira entrega.",
-    );
+    expect(document.querySelector(".onbx__lead")).toBeNull();
     // The first agent awake on the box's own header.
     expect(document.querySelector(".onbx .onb-pass[data-awake]")).not.toBeNull();
     expect(document.querySelector(".onbx .arrival-opts.ac-optlinks--flat")).not.toBeNull();
@@ -287,7 +285,7 @@ describe("a personal workspace (ADR 0159)", () => {
     await settle(16);
     expect(heading()).toBe(CONNECT);
     const box = () => document.querySelector(".onbx")?.textContent ?? "";
-    expect(box()).toContain("A Ada pensa com ela, sem custo a mais aqui.");
+    expect(box()).not.toContain("sem custo a mais aqui");
     expect(box()).not.toContain("time");
     await allThink(state, services);
     expect(heading()).toBe(CONNECT);

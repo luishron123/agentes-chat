@@ -185,7 +185,6 @@ export function EditInvitationDialog({
           <span className="ac-visually-hidden">{t("invites.invitationTitle", { email: invitation.email })}</span>
         </>
       }
-      description={off ? undefined : t("members.invitations.roleText")}
       closeLabel={t("common.close")}
       unsaved={save.isPending}
       className="invite-edit"

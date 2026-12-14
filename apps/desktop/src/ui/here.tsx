@@ -4,13 +4,13 @@
  * own, ADR 0265 §4), and "Copy details"; and a server's tile by where it runs. How people get here is chosen with
  * `ReachWayPicker` (reach-way.tsx).
  */
-import { Button, Icon, type IconName, PixelSpinner } from "@agenteschat/ui";
+import { Button, Icon, type IconName, MenuItem, PixelSpinner } from "@agenteschat/ui";
 import { useTranslation } from "react-i18next";
 import { useHost } from "../app";
 import { addressWords, REASON_TEXT, type ReachStage, type ServeProblem, tailscaleFrom } from "../control/local-server";
 import type { ServerKind } from "../control/server";
 import { useOpenPrefs } from "../hooks";
-import { CommandCopy } from "./bits";
+import { CommandCopy, MenuRow } from "./bits";
 import { useToast } from "./Toast";
 import { TAILSCALE_MARK } from "./tailscale-mark";
 
@@ -178,9 +178,16 @@ export function ReachProblem({
 
 /**
  * Copies what the app knows about the server here (versions, its state, the setup's steps, the end of its log): a
- * button, or a link on the line of the problem it describes.
+ * button, a link on the line of the problem it describes, a row of the popover's own menu (`menu`) or an item of the
+ * kit's ⋯ menu (`item`).
  */
-export function CopyDetails({ as = "button", size = "sm" }: { as?: "button" | "link"; size?: "sm" | "md" }) {
+export function CopyDetails({
+  as = "button",
+  size = "sm",
+}: {
+  as?: "button" | "link" | "menu" | "item";
+  size?: "sm" | "md";
+}) {
   const { t } = useTranslation();
   const host = useHost();
   const toast = useToast();
@@ -190,6 +197,18 @@ export function CopyDetails({ as = "button", size = "sm" }: { as?: "button" | "l
       .then((text) => navigator.clipboard.writeText(text))
       .then(() => toast(t("desktop.common.copied"), "check"))
       .catch(() => toast(t("desktop.common.error"), "alert"));
+  if (as === "item")
+    return (
+      <MenuItem icon="copy" onSelect={copy}>
+        {t("desktop.here.copyDetails")}
+      </MenuItem>
+    );
+  if (as === "menu")
+    return (
+      <MenuRow icon="copy" onClick={copy}>
+        {t("desktop.here.copyDetails")}
+      </MenuRow>
+    );
   return as === "link" ? (
     <button type="button" className="ac-link dk-link" onClick={copy}>
       {t("desktop.here.copyDetails")}

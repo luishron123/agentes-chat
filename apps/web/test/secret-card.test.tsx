@@ -184,12 +184,11 @@ describe("secret requests (ADR 0027)", () => {
     });
     const card = screen().getByRole("group", { name: "Pedido de segredo de Ada" });
     expect(card.textContent).not.toContain("LIA_GOOGLE_PASSWORD");
-    // The agent's reason in its words, then right under it what is asked, where and with which account (ADR 0273,
-    // ADR 0277: the words first, as a message).
+    // What is asked, where and with which account, then the agent's reason in one quiet line under it.
     const heading = card.querySelector(".rq__heading") as HTMLElement;
     expect(heading.querySelector("b")?.textContent).toBe("Senha da Conta Google");
     expect(heading.textContent).toContain("accounts.google.com · conta lia@agentes.chat");
-    expect(heading.previousElementSibling?.textContent).toBe("Preciso entrar na minha Conta Google.");
+    expect(heading.nextElementSibling?.textContent).toBe("Preciso entrar na minha Conta Google.");
     expect(within(card).getByLabelText("Senha da Conta Google")).not.toBeNull();
     // The Vault line asks nothing more: no username field on the card.
     expect(within(card).queryByLabelText("Usuário")).toBeNull();

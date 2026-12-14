@@ -137,18 +137,24 @@ export function RolesScreen() {
   };
 
   return (
-    <SettingsPage title={title} locked={reorder.isPending}>
-      {manages ? (
-        <GroupedList>
-          <GroupedRow
-            icon="plus"
-            label={t("rolesPage.create")}
-            disabled={full || ordering}
-            onPress={() => router.push(rolesHref.create)}
-          />
-        </GroupedList>
-      ) : null}
-      {full && manages ? <GroupedFooter>{t("mobile.roles.tooMany")}</GroupedFooter> : null}
+    <SettingsPage
+      title={title}
+      locked={reorder.isPending}
+      // Creating lives in the bar, as every list's "+".
+      {...(manages
+        ? {
+            actions: [
+              {
+                icon: "plus" as const,
+                sf: "plus" as const,
+                label: t("rolesPage.create"),
+                disabled: full || ordering,
+                onPress: () => router.push(rolesHref.create),
+              },
+            ],
+          }
+        : {})}
+    >
       {list.length > ROLES_SEARCH_FROM && !ordering ? (
         <View style={styles.search}>
           <SearchField
@@ -206,6 +212,8 @@ export function RolesScreen() {
         ) : null}
         {shown.map(row)}
       </GroupedList>
+      {/* Why the bar's + is off, under the list it counts. */}
+      {full && manages ? <GroupedFooter>{t("mobile.roles.tooMany")}</GroupedFooter> : null}
       {list.length === 0 ? <GroupedFooter>{t("mobile.roles.none")}</GroupedFooter> : null}
       {query.trim() && shown.length === 0 && !showOwner ? (
         <>

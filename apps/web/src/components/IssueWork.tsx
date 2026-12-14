@@ -37,7 +37,7 @@ export function IssueWorkCard({ work, authorId }: { work: IssueWorkRef; authorId
   const asker = authorId && authorId !== me.user.id ? dir.memberById.get(authorId)?.name : null;
   const inPlace = useInPlace();
   return (
-    <section className="iw-card" aria-label={t("chat.issueWork.label")}>
+    <section className="iw-card ac-msgcard" aria-label={t("chat.issueWork.label")}>
       <div className="iw-card__h">
         <span className="iw-card__ic">
           <Icon name="issues" size={16} />

@@ -11,6 +11,7 @@ import {
   type Expression,
   Icon,
   type IconName,
+  InfoHint,
   LogoMark,
   normalizeAppearance,
 } from "@agenteschat/ui";
@@ -205,21 +206,32 @@ export function Banner({
   lead?: ReactNode;
   /** The glyph's colour: `warn` when it needs the person, muted otherwise. */
   tone?: "warn" | "danger" | "ok";
-  title: ReactNode;
+  title: string;
+  /** Why, or what else to know: behind an ⓘ after the title, never a sentence under it. */
   children?: ReactNode;
   actions?: ReactNode;
   shimmer?: boolean;
 }) {
+  const { t } = useTranslation();
+  const words = <b className={shimmer ? "dk-shimmer" : undefined}>{title}</b>;
   return (
-    <div className="dk-banner" data-inline={(!children && !!actions) || undefined}>
+    <div className="dk-banner">
       <span className="dk-banner__lead" data-tone={tone}>
         {lead ?? (icon ? <Icon name={icon} size={16} /> : null)}
       </span>
-      <span className="dk-banner__text">
-        <b className={shimmer ? "dk-shimmer" : undefined}>{title}</b>
-        {children && <small>{children}</small>}
-      </span>
-      {actions && <div className="dk-banner__acts">{actions}</div>}
+      <div className="dk-banner__main">
+        <span className="dk-banner__text">
+          {children ? (
+            <span className="ac-hintline">
+              {words}
+              <InfoHint name={t("common.about", { label: title })}>{children}</InfoHint>
+            </span>
+          ) : (
+            words
+          )}
+        </span>
+        {actions && <div className="dk-banner__acts">{actions}</div>}
+      </div>
     </div>
   );
 }

@@ -112,7 +112,7 @@ function Receipts({ message, list }: { message: Message; list: AgentAction[] }) 
   const first = list.reduce((min, a) => (a.createdAt < min ? a.createdAt : min), list[0]?.createdAt ?? "");
   return (
     // biome-ignore lint/a11y/useSemanticElements: a labelled group inside a message, not a fieldset
-    <div className="ag-rcg" role="group" aria-label={label}>
+    <div className="ag-rcg ac-msgcard" role="group" aria-label={label}>
       <div className="ag-rcg__hd">
         <span>
           <b>{t("agentActions.changes", { count: list.length })}</b> · {relativeTime(t, i18n.language, first)}
@@ -183,7 +183,7 @@ function Receipt({
     </span>
   );
   return (
-    <div className={cx(single ? "ag-rc" : "ag-rcg__it", struck && "is-undone")}>
+    <div className={cx(single ? "ag-rc ac-msgcard" : "ag-rcg__it", struck && "is-undone")}>
       {single ? (
         <span className="ag-rc__ic" aria-hidden="true">
           <Icon name={iconOf(row)} size={16} />

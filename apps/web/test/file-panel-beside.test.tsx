@@ -476,6 +476,23 @@ async function openPage() {
 }
 
 describe("an agent's page beside its conversation", () => {
+  test("a message naming an older version docks the current page and keeps following it", async () => {
+    const state = seedState();
+    const { api, page } = await withPage(state);
+    await api.artifacts.update(ORG_ID, page.id, {
+      baseVersion: 1,
+      title: "Status atualizado",
+      content: { kind: "html", html: "<h1>Publicado</h1>" },
+    });
+    const app = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(12);
+    await click(screen().getByRole("button", { name: "Abrir Status atualizado" }));
+    await waitFor(() => expect(side()?.querySelector("iframe")?.title).toBe("Página: Status atualizado"));
+    expect(app.router.state.location.search).toMatchObject({ file: page.id });
+    expect(app.router.state.location.search).not.toHaveProperty("fileV");
+    expect(screen().queryByRole("dialog")).toBeNull();
+  });
+
   test("its card docks it beside the channel, isolated as everywhere; ↗ opens its window", async () => {
     const state = seedState();
     const { api, page } = await withPage(state);

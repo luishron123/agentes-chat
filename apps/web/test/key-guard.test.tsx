@@ -55,7 +55,7 @@ describe("an API key in a message: nothing goes out until the person chooses", (
     const { state } = await open();
     await send(`@ada minha chave é ${KEY} conecta?`);
     const dialog = guard() as HTMLElement;
-    expect(dialog.textContent).toContain("Tudo o que vai no chat fica visível para as pessoas e os agentes.");
+    expect(dialog.textContent).not.toContain("visível");
     expect(posts(state)).toEqual([]);
     await click(within(dialog).getByRole("button", { name: "Tirar do texto" }));
     expect(guard()).toBeNull();

@@ -716,6 +716,27 @@ describe("Equipe (ADR 0148)", () => {
     ]);
   });
 
+  test("Mapa: while dashed lines show, an ⓘ in the corner says what they mean", async () => {
+    const state = seedState();
+    state.teamConsultations = [
+      {
+        id: "c-1",
+        askerAgentId: ADA_ID,
+        targetAgentId: ATLAS_ID,
+        status: "answered",
+        createdAt: "2026-05-01T12:00:00.000Z",
+      },
+    ];
+    await go("team", state);
+    await view("Mapa");
+    const map = screen().getByRole("region", { name: "Mapa" });
+    expect(map.querySelector('.team-map__lines path[data-kind="ask"]')).toBeTruthy();
+    const about = within(map).getByRole("button", { name: "Sobre Mapa" });
+    expect(document.getElementById(about.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "Linhas tracejadas: agentes que se consultaram no último dia.",
+    );
+  });
+
   test("Mapa: a column per channel; dropping an agent on another channel asks the right hand for a card", async () => {
     const { state } = await go("team");
     await view("Mapa");
@@ -723,6 +744,8 @@ describe("Equipe (ADR 0148)", () => {
     const eng = within(map).getByRole("region", { name: "#eng" });
     expect([...eng.querySelectorAll(".team-map__card b")].map((b) => b.textContent)).toEqual(["Ada", "Atlas"]);
     expect(map.querySelector(".team-map__people")?.textContent).toContain("João");
+    // No dashed line, so nothing to explain.
+    expect(within(map).queryByRole("button", { name: "Sobre Mapa" })).toBeNull();
     const ada = eng.querySelector(".team-map__card") as HTMLElement;
     const general = map.querySelector('[data-map-col="00000000-0000-4000-8000-0000000000c1"]') as HTMLElement;
     const dataTransfer = { setData: () => {}, getData: () => "", effectAllowed: "", dropEffect: "" };

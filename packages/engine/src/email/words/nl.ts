@@ -211,7 +211,6 @@ export const words: EmailWords = {
       { b: org },
       " staat aan en is ingericht, met een eigen gebruiker voor elke agent.",
     ],
-    facts: { cpus: "CPU's", memory: "Geheugen", disk: "Schijf" },
     next: "Volgende stappen",
     steps: {
       ai: [
@@ -692,8 +691,7 @@ export const words: EmailWords = {
         { b: display },
         ` op ${surface} vroeg om een agentes.chat-account te maken met dit adres. Ben jij dat? Typ deze code dan daar in de chat.`,
       ],
-      onlyYou: "Ben jij dit niet? Geef deze code aan niemand. Wie hem typt, krijgt een account met jouw adres.",
-      small: "Hij werkt 10 minuten. Was jij het niet? Negeer deze e-mail.",
+      small: "Hij werkt 10 minuten. Geef hem aan niemand. Was jij het niet? Negeer deze e-mail.",
       why: (surface) =>
         `Je krijgt deze e-mail omdat iemand op ${surface} dit adres heeft ingevuld om een agentes.chat-account te maken.`,
     },
@@ -701,10 +699,9 @@ export const words: EmailWords = {
       preheader: "Typ hem in de chat om je account te koppelen. Hij werkt 10 minuten.",
       body: (surface, display) => [
         { b: display },
-        ` op ${surface} vroeg om namens jou met je assistent te praten. Ben jij dat? Typ deze code dan daar in de chat. Je werkruimte wordt gemaakt en de chat wordt eraan gekoppeld.`,
+        ` op ${surface} vroeg om namens jou met je assistent te praten. Ben jij dat? Typ deze code dan daar in de chat.`,
       ],
-      onlyYou: "Ben jij dit niet? Geef deze code aan niemand. Wie hem typt, praat namens jou met je assistent.",
-      small: "Hij werkt 10 minuten. Was jij het niet? Negeer deze e-mail.",
+      small: "Hij werkt 10 minuten. Geef hem aan niemand. Was jij het niet? Negeer deze e-mail.",
       why: (surface) =>
         `Je krijgt deze e-mail omdat iemand op ${surface} vroeg om je agentes.chat-account te koppelen.`,
     },

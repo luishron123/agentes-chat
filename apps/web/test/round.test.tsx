@@ -533,14 +533,14 @@ describe("agent questions (ask_user)", () => {
     await settle();
     const card = screen().getByRole("group", { name: "Pergunta de Ada" });
     const list = card.querySelector(".rq__choices") as HTMLElement;
-    // Each choice its key and words; "Outra resposta" the list's last line; the footer says the keys.
+    // Each choice its key and words; "Outra resposta" the list's last line.
     expect([...list.querySelectorAll(".rq__choice")].map((b) => b.textContent)).toEqual([
       "1Teste fechado",
       "2Teste aberto",
       "3Produção",
       "Outra resposta",
     ]);
-    expect(card.querySelector(".rq__foot .rq__keys")?.textContent).toBe("Tecle 1–3 para responder");
+    expect(card.querySelector(".rq__keys")).toBeNull();
     within(list).getByRole("button", { name: "Teste fechado" }).focus();
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "2" });
     await settle(4);

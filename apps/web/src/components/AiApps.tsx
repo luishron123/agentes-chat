@@ -693,13 +693,7 @@ export function TokenDialog({ onClose }: { onClose: () => void }) {
   }
   const clean = name.trim();
   return (
-    <Dialog
-      open
-      onOpenChange={(o) => !o && onClose()}
-      title={t("apps.tokens.create")}
-      description={t("apps.tokens.text")}
-      closeLabel={t("common.close")}
-    >
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={t("apps.tokens.create")} closeLabel={t("common.close")}>
       <form
         onSubmit={(e) => {
           e.preventDefault();

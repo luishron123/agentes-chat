@@ -46,20 +46,6 @@ test("what ships keeps dark's chosen press visible, the ready line apart from th
   );
   expect(giving).toEqual([":root,[data-theme=light]", "[data-theme=dark]"]);
 
-  // The computer ready, in a plan's panel: a group of its own over a hairline edge to edge. Its zero margin comes
-  // after every margin a panel's note gets, @supports blocks included, so the account's words keep the group's gap.
-  const ready = ".ai-panel--plan > .ai-panel__ready";
-  expect(last(ready, "border-bottom")).toBe("1px solid var(--line)");
-  expect(last(ready, "margin-inline")).toBe("calc(-1 * var(--card-pad))");
-  expect(last(ready, "margin-bottom")).toBe("0");
-  const at = (pattern: RegExp) => [...css.matchAll(pattern)].map((m) => m.index ?? -1);
-  const noteMargins = at(/\.ai-panel--plan\s*>\s*\.ac-setnote\s*\{[^}]*margin/g);
-  const readyRule = at(/\.ai-panel--plan\s*>\s*\.ai-panel__ready\s*\{[^}]*margin-bottom:\s*0/g);
-  expect(noteMargins.length).toBeGreaterThan(0);
-  expect(readyRule).toHaveLength(1);
-  expect(Math.max(...noteMargins)).toBeLessThan(readyRule[0] ?? -1);
-  expect(css).toMatch(/\.ai-panel--plan\s*>\s*\.ai-panel__ready\s*\{\s*padding-bottom:\s*calc\([^}]*lh\)/);
-
   // Under the key's steps its note's icon sits centred in the 20px numbers', its words the kit's 8px after it.
   expect(last(".ai-panel > .agp-addacct__step ~ .ac-setnote", "gap")).toBeUndefined();
   expect(last(".ai-panel > .agp-addacct__step ~ .ac-setnote > :first-child", "margin-inline-start")).toBe("3px");

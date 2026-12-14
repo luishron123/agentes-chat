@@ -349,10 +349,7 @@ describe("Quem pode: Todos and the cargos in one call", () => {
       ],
     });
     expect(whoCanChanged(roles, who)).toBe(true);
-    expect(whoCanLines(t, roles, people, who, "me")).toEqual([
-      "Deixam de poder: carla, diego e mais 3.",
-      "Donos sempre podem.",
-    ]);
+    expect(whoCanLines(t, roles, people, who, "me")).toEqual(["Deixam de poder: carla, diego e mais 3."]);
     // Todos again: nothing changes, Salvar stays off.
     expect(whoCanChanged(roles, { ...who, mode: "everyone" })).toBe(false);
   });
@@ -364,9 +361,9 @@ describe("Quem pode: Todos and the cargos in one call", () => {
     expect(whoCanChanged(roles, who)).toBe(false);
     expect(whoCanLines(t, roles, [person("rui")], { ...who, mode: "everyone" }, "me")).toEqual([
       "Todo mundo passa a poder.",
-      "Donos sempre podem.",
     ]);
-    expect(whoCanLines(t, roles, [person("rui")], who, "me")[0]).toBe("Ninguém perde.");
+    // Nobody loses it: no line at all.
+    expect(whoCanLines(t, roles, [person("rui")], who, "me")).toEqual([]);
   });
 
   test("you come first in the line; a cargo above the viewer is never sent", async () => {
@@ -578,9 +575,7 @@ describe("Agentes and Quem fala com", () => {
     expect(audienceValid({ mode: "people", userIds: [], roleIds: ["fin"] }, max)).toBe(true);
     const next = { mode: "people" as const, userIds: [], roleIds: ["suporte"] };
     expect(agentLosingLine(t, max, next, people, "me")).toBe("Deixam de falar com Max: rui.");
-    expect(agentLosingLine(t, max, { mode: "everyone", userIds: [], roleIds: [] }, people, "me")).toBe(
-      "Ninguém perde.",
-    );
+    expect(agentLosingLine(t, max, { mode: "everyone", userIds: [], roleIds: [] }, people, "me")).toBeNull();
   });
 
   test("without Conversar com agentes for Todos or the cargo, the tab says so first", () => {

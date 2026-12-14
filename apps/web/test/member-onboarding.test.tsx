@@ -121,8 +121,6 @@ describe("a member's onboarding (ADR 0264)", () => {
       "Tecnologia",
       "Outro",
     ]);
-    // The workspace's name and zone are its owner's.
-    expect(box().querySelector(".onb-place-line")).toBeNull();
     // Ask your AI over the list, led by the AI makers alone and its line saying nothing of an import.
     const ask = button("Pedir à sua IA");
     expect(ask.querySelectorAll(".onb-start__plate")).toHaveLength(3);
@@ -159,9 +157,7 @@ describe("a member's onboarding (ADR 0264)", () => {
     expect(heading()).toBe(AI);
     // Past the count: no step number over it.
     expect(eyebrow()).toBeUndefined();
-    expect(lead()).toBe(
-      "A Gabi pensa com ela, sem custo a mais aqui. Assim que conectar, ela começa a primeira entrega.",
-    );
+    expect(lead()).toBeUndefined();
     expect(box().querySelector(".arrival-opts.ac-optlinks--flat")).not.toBeNull();
     await click(button("Conectar depois"), 6);
     const ask = screen().getByRole("dialog", { name: "Continuar sem uma IA?" });

@@ -637,9 +637,11 @@ export function AuthPage({
     email:
       start === "up"
         ? [t("auth.flow.emailUp")]
-        : [t("auth.flow.email"), purpose ?? t(ownerElsewhere ? "auth.flow.ownerElsewhere" : "auth.flow.emailLead")],
-    password: wrong ? [t("auth.flow.wrong")] : [t("auth.flow.password"), purpose ?? t("auth.flow.passwordLead")],
-    social: [t("auth.flow.social", { providers: providerNames }), t("auth.flow.socialLead")],
+        : purpose || ownerElsewhere
+          ? [t("auth.flow.email"), purpose ?? t("auth.flow.ownerElsewhere")]
+          : [t("auth.flow.email")],
+    password: wrong ? [t("auth.flow.wrong")] : purpose ? [t("auth.flow.password"), purpose] : [t("auth.flow.password")],
+    social: [t("auth.flow.social", { providers: providerNames })],
     noPassword: canReset
       ? [t("auth.flow.noPasswordEmail"), t("auth.flow.noPasswordEmailLead")]
       : [t("auth.flow.noPassword"), local ? t("auth.desktopOwner.text") : t("auth.code.lead")],
@@ -674,9 +676,12 @@ export function AuthPage({
   const fix = step === "email" || step === "forgot" ? emailTypoFix(email) : null;
   const help = passwordHelp(t, password);
   const mail = webmailOf(email);
-  // Only with an address typed: a provider's sign-in has none, and its account is the one picked at the provider.
+  // Only with an address typed: a provider's sign-in has none, and its account is the one picked at the provider. A dead
+  // end (closed, expired) has its own "Use another email", so no Change beside the address.
   const who = email.trim() !== "" &&
     step !== "email" &&
+    step !== "closed" &&
+    step !== "expired" &&
     step !== "forgot" &&
     step !== "sent" &&
     step !== "browser" &&
@@ -697,7 +702,22 @@ export function AuthPage({
   const here = window.location.origin;
   const cloudHere = instance.data?.cloud;
   const changes = !desktop || desktopPicksServer();
-  const serverLine = cloudHere !== undefined && placeKnown && config.data !== undefined && !config.data.host && (
+  const placeShown = cloudHere !== undefined && placeKnown && config.data !== undefined && !config.data.host;
+  // The web's Cloud is where nearly everyone signs in: no line for it, only the cloud beside the language, which opens
+  // the same choice. The app on a computer and a server of one's own keep the line: there, which one is news.
+  const cloudCorner = placeShown && cloudHere && !desktop && !local && (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      iconOnly
+      icon="cloud"
+      title={t("auth.server.change")}
+      aria-label={t("auth.server.change")}
+      onClick={() => setHosting(true)}
+    />
+  );
+  const serverLine = placeShown && !cloudCorner && (
     <p className="auth__place">
       <Icon name={local ? "computer" : cloudHere ? "cloud" : "globe"} size={14} />
       <span className="auth__place-where">
@@ -777,7 +797,7 @@ export function AuthPage({
   };
 
   return (
-    <AuthShell>
+    <AuthShell corner={cloudCorner}>
       <form className="auth__form" onSubmit={submit} noValidate>
         <header className="auth__ask" ref={header} data-burst>
           <AgentAvatar

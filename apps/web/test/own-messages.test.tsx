@@ -131,7 +131,7 @@ describe("my own messages sit on the right", () => {
     const hanging =
       ".ac-msg--own:has(> .ac-msg__body > .ac-msg__text ~ :not(.ac-msg__actions, .ac-msg__own-foot, :empty))";
     expect(css).toContain(`${hanging} .ac-msg__text { border-bottom-right-radius: var(--own-cut); }`);
-    expect(css).toContain(`${hanging} + .ac-msg--own .ac-msg__text { border-top-right-radius: 18px; }`);
+    expect(css).toContain(`${hanging} + .ac-msg--own .ac-msg__text { border-top-right-radius: var(--bubble-r); }`);
   });
 
   test("a code block or a table takes the whole width; plain words stay a bubble", async () => {
@@ -232,7 +232,9 @@ describe("own message styles", () => {
     expect(css).toContain(
       '.ac-msg--own:is([data-run="solo"], [data-run="end"]) .ac-msg__text { border-bottom-right-radius: var(--own-cut); }',
     );
-    expect(r.get('.ac-msg--own[data-run="start"] .ac-msg__text')).toContain("border-bottom-right-radius: 6px");
+    expect(r.get('.ac-msg--own[data-run="start"] .ac-msg__text')).toContain(
+      "border-bottom-right-radius: var(--bubble-r-joined)",
+    );
   });
 
   test("a narrow window keeps room for the bar left of the bubble; a touch screen's bar sits over its top edge", async () => {

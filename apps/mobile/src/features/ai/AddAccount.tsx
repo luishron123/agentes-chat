@@ -497,7 +497,6 @@ function AddAccountFlow({
             ? busyLine
             : pasteRow(t("aiAccounts.add.keyLabel", { plan: plan.label }), plan.placeholder, true, keyOk)}
           {key && !keyOk ? <Note icon="x">{t("aiAccounts.add.keyShape", { plan: plan.label })}</Note> : null}
-          <StepText>{t("aiAccounts.add.keySafe", { computer })}</StepText>
         </Step>
       </>
     );

@@ -4,12 +4,7 @@
  */
 .live-block {
   position: relative;
-  /* The one width every card in a message shares (the request card, the tools, a chart). */
-  max-width: var(--msg-card-w);
   margin: 4px 0 8px;
-  background: var(--raised);
-  box-shadow: 0 0 0 1px var(--line2);
-  border-radius: 16px 16px 16px 4px;
   overflow: hidden;
 }
 .live-block > :not(.ac-approval__sky) {

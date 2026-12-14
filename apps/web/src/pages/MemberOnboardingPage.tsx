@@ -356,7 +356,6 @@ export function MemberOnboardingPage({ orgId, returned = null }: { orgId: string
       <Box
         cover={<Pass day={1} awake cast={face ? [face] : []} computer={false} />}
         title={t("onboarding.flow.ai.title")}
-        lead={t("onboarding.flow.ai.lead", who)}
         acts={
           thinks ? (
             <Button

@@ -22,6 +22,7 @@ import {
 import { type CSSProperties, type ReactNode, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentAvatar } from "@/components/AgentAvatar";
+import { Trail } from "@/components/arrival/TeamScene";
 import { ConnectorIcon } from "@/components/ConnectorIcon";
 import { agentCoverOptions, facePool } from "@/components/Sky";
 import { reachOf } from "@/lib/look";
@@ -42,17 +43,6 @@ export interface ShellFace {
   name: string;
   look: AgentAppearance | undefined;
   asleep?: boolean;
-}
-
-/** The pixels between the team and a mark on the sky: still, walking while it waits, lit once done. */
-function Trail({ from, state }: { from: number; state: "walk" | "done" }) {
-  return (
-    <span className="team-scene__trail" data-state={state}>
-      {[4, 3, 2, 1, 0].map((n) => (
-        <i key={n} style={{ "--n": from + n } as CSSProperties} />
-      ))}
-    </span>
-  );
 }
 
 /**

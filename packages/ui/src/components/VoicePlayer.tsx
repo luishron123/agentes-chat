@@ -255,7 +255,7 @@ export function VoicePlayer({
       data-expired={dead || undefined}
       data-open={open || undefined}
     >
-      <div className="ac-voice__card">
+      <div className="ac-voice__card ac-msgcard">
         <div className="ac-voice__bar">
           {dead ? (
             <span className="ac-voice__play" aria-hidden="true">

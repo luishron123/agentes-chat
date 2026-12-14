@@ -1,5 +1,6 @@
 import type { Message } from "@agenteschat/client";
 import { foldTalk, TALK_LINE_CHARS, talksToAgent } from "@agenteschat/client/lib/agent-talk";
+import { callRecapOf } from "@agenteschat/client/lib/call-card";
 import { mentionsReader } from "@agenteschat/client/lib/everyone";
 import { workAnchorBody } from "@agenteschat/client/lib/long-work";
 import { hasWideBlock } from "@agenteschat/client/lib/markdown";
@@ -24,7 +25,10 @@ import type { Row } from "./screen/rows";
 interface RowWords {
   /** What the server wrote, said in the reader's language, a stopped reply's note dropped. */
   said: string;
-  /** The words the row shows (`said`): none for the right hand's stand-in line, a long work's anchor once it is over. */
+  /**
+   * The words the row shows (`said`): none for the right hand's stand-in line or a call's recap (its card is titled
+   * with the call), a long work's anchor once it is over.
+   */
   body: string;
 }
 
@@ -55,7 +59,7 @@ function keptFor(m: Message, t: TFunction, language: string, names: boolean): Wo
     : reminderBody(splitCanceled(serverBody(t, listedText(m.body, meta), meta, language, names), meta).body, meta);
   // A long work's anchor once it's over: no promise left, and dimmed (its line says how it ended). The right hand's
   // stand-in line is its pill's sentence (`NoAiCard`): no text above it too.
-  const body = isStandInLine(meta) ? "" : m.longWork ? workAnchorBody(said, m.longWork) : said;
+  const body = callRecapOf(meta) || isStandInLine(meta) ? "" : m.longWork ? workAnchorBody(said, m.longWork) : said;
   const made: WordsKept = { t, language, names, words: { said, body } };
   kept.set(m, made);
   return made;

@@ -1,4 +1,4 @@
-import type { Agent, OrgSummary } from "@agenteschat/client";
+import type { Agent } from "@agenteschat/client";
 import { useAiStatus, useCatalog, useComputerSetup, useMachines, useMe } from "@agenteschat/client";
 import { billingHoldOf, paidComputerLine } from "@agenteschat/client/lib/billing";
 import { setupView, workspaceComputerOn } from "@agenteschat/client/lib/computer";
@@ -115,7 +115,7 @@ export function ArrivalAiSheet() {
 /* ---------- the photo ---------- */
 
 export function ArrivalPhotoSheet() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { org, orgId } = useOrg();
   const run = useRun();
   const { lead } = useCast();
@@ -132,7 +132,6 @@ export function ArrivalPhotoSheet() {
   const name = org?.name ?? "";
   const personal = isPersonal(org);
   const first = firstName(me?.name ?? "");
-  const date = sinceDate(org, i18n.language);
   const rows: WelcomeRow[] = [];
   const plan = planText(t, run);
   if (plan) rows.push({ key: "plan", state: "done", text: plan });
@@ -195,11 +194,6 @@ export function ArrivalPhotoSheet() {
         agent={lead ? arrivalAgent(lead) : null}
         person={{ name: me?.name ?? "", photo }}
         say={first ? t("onboarding.celebrate.say", { first }) : t("onboarding.celebrate.sayAny")}
-        eyebrow={
-          personal
-            ? t("onboarding.celebrate.eyebrowPersonal", { date })
-            : t("onboarding.celebrate.eyebrow", { org: name, date })
-        }
         title={personal ? t("onboarding.celebrate.titlePersonal") : t("onboarding.celebrate.title", { org: name })}
         rows={rows}
         onEnter={goBack}
@@ -213,16 +207,6 @@ export function ArrivalPhotoSheet() {
 /** The first run's area, when it is one the words know. */
 const areaOf = (area: string | undefined): FirstArea | undefined =>
   [...TEAM_AREAS, ...PERSONAL_AREAS].find((a) => a === area);
-
-/** Since when the workspace exists, in the person's words ("10 de dezembro de 2026"). */
-export function sinceDate(org: Pick<OrgSummary, "createdAt"> | null | undefined, locale: string): string {
-  const at = org?.createdAt ? new Date(org.createdAt) : new Date();
-  try {
-    return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(at);
-  } catch {
-    return at.toLocaleDateString();
-  }
-}
 
 /* ---------- the system's questions ---------- */
 

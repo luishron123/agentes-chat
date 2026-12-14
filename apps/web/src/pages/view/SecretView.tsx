@@ -149,8 +149,8 @@ function SecretForm({
     send.mutate(value, { onSettled: () => send.reset() });
   };
 
-  // A request leads with the agent's own words, as the app's card does, and says who asked under the form.
-  const lead = draft ? t("surface.view.secret.lead.vault") : request?.purpose || undefined;
+  // A request leads with the agent's own words, as the app's card does.
+  const lead = request?.purpose || undefined;
   const valueLabel = login ? t("vault.field.password") : t("vault.field.value");
   // Which workspace, and where it will be typed: the site, or the file on the agent's computer.
   const where = [
@@ -226,7 +226,6 @@ function SecretForm({
         ) : (
           note && <p className="sv-secret__note">{note}</p>
         )}
-        {request && <p className="sv-secret__note">{t("surface.view.secret.lead.request", { agent })}</p>}
         {savable && (
           <div className="sv-secret__keep">
             <Checkbox id={keepId} checked={keep} disabled={busy} onCheckedChange={setKeep} />

@@ -142,7 +142,8 @@ describe("Pessoal on the phone: one's mailboxes keep their own rule", () => {
     expect(screen).toContain('t("connectors.personal.mailTitle")');
     // Each rule under its own group, in the column of the group's header (never an icon's note over the list).
     expect(screen).toContain('<GroupedFooter>{t("connectors.personal.mailNote")}</GroupedFooter>');
-    expect(screen).toContain('{personal ? <GroupedFooter>{t("connectors.personal.note")}</GroupedFooter> : null}');
+    // The connections' rule behind the Connected header's ⓘ, never a footer over the list's end.
+    expect(screen).toContain('text: t("connectors.personal.note")');
     const group = screen.indexOf('t("connectors.personal.mailNote")');
     const note = screen.indexOf('t("connectors.personal.note")');
     expect(group).toBeGreaterThan(0);

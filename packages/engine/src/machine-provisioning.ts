@@ -558,7 +558,6 @@ async function queueReadyEmail(
         kind: "computer_ready",
         locale: group.locale,
         orgName: draft.org.name,
-        specs: row.specs ?? null,
         needsAi: draft.needsAi,
         hasAgents: draft.crew.length > 0,
         crew: draft.crew,

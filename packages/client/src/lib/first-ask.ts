@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import { APP_CLIENTS, type AppClient } from "./app-clients";
+import { joinSentences } from "./format";
 
 /*
  * Asking the person's own AI for their first agent (ADR 0119, ADR 0264): the assistants to ask, the request pasted into
@@ -54,12 +55,12 @@ export function askPrompt(t: TFunction, variant: AskVariant, org: string, json =
   const open = json
     ? t(`onboarding.ask.prompt.json.${variant}`, { org })
     : t(`onboarding.ask.prompt.${variant}.open`, { org });
-  const design = json
-    ? [t("onboarding.ask.prompt.json.cron"), t("onboarding.ask.prompt.json.limits", FIRST_ASK_LIMITS)].reduce(
-        (a, b) => t("common.joinSentences", { a, b }),
-        t("onboarding.ask.prompt.design"),
-      )
-    : t("onboarding.ask.prompt.design");
+  const design = joinSentences(
+    t,
+    t("onboarding.ask.prompt.design"),
+    json && t("onboarding.ask.prompt.json.cron"),
+    json && t("onboarding.ask.prompt.json.limits", FIRST_ASK_LIMITS),
+  );
   const send = json
     ? `${t("onboarding.ask.prompt.json.send")}\n${t("onboarding.ask.prompt.json.example")}`
     : t(`onboarding.ask.prompt.${variant}.send`, { org });

@@ -96,9 +96,8 @@ describe("an offline computer: the notice", () => {
     await click(within(notice).getByRole("button", { name: "Trocar computador" }));
     await settle(2);
     const dialog = screen().getByRole("dialog", { name: "Trocar o computador" });
-    expect(dialog.textContent).toContain(
-      "O MacBook Air está desconectado. Escolha onde Ada e Atlas passam a trabalhar.",
-    );
+    // The notice under it already says the computer is off: no line repeating it.
+    expect(dialog.textContent).not.toContain("Escolha onde");
     // Each thing said once: what happens to what waits is behind "Quem troca"'s ⓘ, no line under the list or in the
     // footer says it again.
     const about = within(dialog).getByRole("button", { name: "Sobre Quem troca" });

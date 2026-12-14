@@ -14,11 +14,9 @@ const at = (tree: object, path: string): unknown =>
 const PERSONAL = [
   "approval.leaves",
   "approval.trait.external",
-  "chats.newChannelHint",
   "chats.channelPlaceholder",
   "chats.createChannel",
   "new.channelFine",
-  "new.wikiHint",
   "chat.intent.roleIntro",
   "chat.intent.helloRole",
   "agents.teamSection",
@@ -55,9 +53,10 @@ describe("a personal workspace's words on the phone (ADR 0159)", () => {
 
   test("a request that leaves the workspace says the person's, on the card and the screen", () => {
     const parts = src("approvals/parts.tsx");
-    // The card's and the screen's one warning (ADR 0273): what leaves a personal workspace goes to someone else.
+    // The request's one warning (ADR 0273): what leaves a personal workspace goes to someone else. It is on the sheet
+    // its card's Details opens, never on the card's face.
     expect(parts).toContain('const key = found.warning === "leaves" && personal ? "leavesPersonal" : found.warning;');
-    expect(src("chat/cards.tsx")).toContain("notice={<ApprovalWarningLine approval={a} />}");
+    expect(src("chat/cards.tsx")).not.toContain("<ApprovalWarningLine");
     expect(src("approvals/ApprovalSheet.tsx")).toContain("<ApprovalWarningLine approval={a} large />");
     // Only "external" has a sibling: the other traits keep their one key.
     expect(parts).toContain(
@@ -75,8 +74,6 @@ describe("a personal workspace's words on the phone (ADR 0159)", () => {
     expect(form).toContain('label={t(modeKey(org, "mobile.chats.createChannel"))}');
     const create = src("new/NewScreen.tsx");
     expect(create).toContain('label: isPersonal(org) ? t("mobile.new.channelPersonal") : t("missions.new.channel")');
-    expect(create).toContain('sub: t(modeKey(org, "mobile.chats.newChannelHint"))');
-    expect(create).toContain('sub: t(modeKey(org, "mobile.new.wikiHint"))');
     expect(src("chat/ConversationSwitcher.tsx")).toContain(
       'isPersonal(org) ? t("shell.channelsPersonal") : t("mobile.chat.switchChannels")',
     );

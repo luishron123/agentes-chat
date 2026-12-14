@@ -59,7 +59,7 @@ import { chooseAction } from "../settings/parts";
 import { successHaptic } from "../shared/parts";
 import { usePersonPhoto } from "../shared/photo";
 import { SheetHostProvider } from "../shared/SheetHost";
-import { AskMarks, useAskSheet } from "./AskSheet";
+import { useAskSheet } from "./AskSheet";
 import { type AgentApp, useAgentApps, useAppsState, useConnectMailbox } from "./agent-apps";
 import { ConfirmEmailScreen, sendConfirmationLink } from "./ConfirmEmail";
 import {
@@ -720,7 +720,7 @@ function FirstRunStep({ pushed, root }: { pushed: PushedStep | undefined; root: 
         <NameScreen
           progress={progress}
           title={another ? t("mobile.onb.anotherTitle") : t("onboarding.workspace.title")}
-          subtitle={another ? t("mobile.onb.anotherLead", { org: another }) : t("mobile.onb.nameSeen")}
+          {...(another ? { subtitle: t("mobile.onb.anotherLead", { org: another }) } : {})}
           agent={lodiLook}
           agentMode={agentMode}
           name={name}
@@ -735,13 +735,7 @@ function FirstRunStep({ pushed, root }: { pushed: PushedStep | undefined; root: 
           onLogo={() => void pickLogo()}
           zone={zone ? zoneLabel(zone, i18n.language) : null}
           onZone={() => setPickingZone(true)}
-          hint={
-            logoFailed
-              ? t("mobile.onb.logoFailed")
-              : suggested && name === suggested
-                ? t("mobile.onb.nameFrom", { domain: email.split("@")[1] ?? "" })
-                : null
-          }
+          hint={logoFailed ? t("mobile.onb.logoFailed") : null}
           pending={pending}
           footer={footer}
         >
@@ -770,7 +764,6 @@ function FirstRunStep({ pushed, root }: { pushed: PushedStep | undefined; root: 
           onArea={startArea}
           onOther={startCustom}
           busy={pending}
-          askMarks={<AskMarks />}
           footer={footer}
         >
           {barScreen}

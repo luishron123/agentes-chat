@@ -190,10 +190,6 @@
   font-size: 13.5px;
   line-height: 19px;
 }
-.wiz-betaline b {
-  color: var(--ink);
-  font-weight: 600;
-}
 /* Under the list, its hairline where the next row's would be. */
 .wiz-board + .wiz-betaline {
   margin-top: 0;

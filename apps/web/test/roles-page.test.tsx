@@ -459,7 +459,7 @@ describe("a cargo's page (W2, W3, W4)", () => {
     ]);
     expect(box("Suporte").getAttribute("aria-checked")).toBe("false");
     expect(box("Financeiro").getAttribute("aria-checked")).toBe("true");
-    expect(dialog.textContent).toContain("Donos sempre podem.");
+    expect(dialog.textContent).not.toContain("Donos sempre podem.");
     expect(dialog.querySelector(".ac-dialog__foot .roles-line--live")?.textContent).toBe(
       "Deixam de poder: Carla e Diego.",
     );

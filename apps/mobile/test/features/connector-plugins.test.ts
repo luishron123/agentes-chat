@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Agent, ConnectorDef, PluginInstall, PluginRecipe } from "@agenteschat/client";
 import { connectedItems } from "@agenteschat/client/lib/connected";
-import { catalogShelves, categoryIcon, suggestionsOf } from "../../src/features/connectors/logic";
+import { catalogShelves, suggestionsOf } from "../../src/features/connectors/logic";
 import {
   defaultPluginAgent,
   installLine,
@@ -115,8 +115,6 @@ describe("plugins in the store", () => {
       ["messaging", ["plugin:whatsapp"]],
       ["appStores", ["plugin:app-store-connect"]],
     ]);
-    expect(categoryIcon("messaging")).toBe("message");
-    expect(categoryIcon("appStores")).toBe("phone");
   });
 
   test("search over a plugin's id and its words", () => {

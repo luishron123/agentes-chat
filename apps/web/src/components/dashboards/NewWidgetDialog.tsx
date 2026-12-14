@@ -1006,7 +1006,6 @@ function NewWidgetBody({
         value={agent?.id}
         onPick={pickAgent}
         title={t("dashboards.newWidget.who")}
-        description={t("dashboards.newWidget.whoHint")}
       />
     </form>
   );

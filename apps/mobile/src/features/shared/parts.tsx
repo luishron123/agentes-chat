@@ -819,14 +819,14 @@ export function useSurface(elevation: "e1" | "e2" = "e1") {
   return useMemo(
     () =>
       part
-        ? { backgroundColor: part.fill, ...part.edge }
+        ? { backgroundColor: part.fill, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line2, ...part.edge }
         : {
             backgroundColor: colors.raised,
             borderWidth: Platform.OS === "android" ? 1 : StyleSheet.hairlineWidth,
             borderColor: colors.line,
             boxShadow: `${shadows[elevation]}, ${shadows.top}`,
           },
-    [part, colors.raised, colors.line, shadows, elevation],
+    [part, colors.raised, colors.line, colors.line2, shadows, elevation],
   );
 }
 

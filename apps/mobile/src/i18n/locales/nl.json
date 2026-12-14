@@ -27,7 +27,6 @@
     },
     "flow": {
       "email": "Wat is je e-mail?",
-      "emailLead": "Om in te loggen of je account aan te maken.",
       "ownerElsewhere": "Heb je deze server op je computer opgezet? Open daar agentes.chat, ga naar Je account › Op een ander apparaat openen › Telefoon en scan de code.",
       "noPasswordScan": "Open op een apparaat waarop je bent ingelogd Je account › Op een ander apparaat openen › Telefoon en scan de code.",
       "emailUp": "Maak je account aan",
@@ -122,7 +121,6 @@
     },
     "ask": {
       "title": "Weet wanneer een agent je nodig heeft",
-      "text": "We laten het je weten als een agent je akkoord nodig heeft, klaar is of je roept.",
       "on": "Meldingen aanzetten",
       "later": "Niet nu",
       "done": "Meldingen staan aan",

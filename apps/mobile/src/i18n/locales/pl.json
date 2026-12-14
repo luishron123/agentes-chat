@@ -27,7 +27,6 @@
     },
     "flow": {
       "email": "Jaki masz adres e-mail?",
-      "emailLead": "Aby się zalogować albo utworzyć konto.",
       "ownerElsewhere": "Ten serwer działa na Twoim komputerze? Otwórz tam agentes.chat, przejdź do Twoje konto › Otwórz na innym urządzeniu › Telefon i zeskanuj kod.",
       "noPasswordScan": "Na urządzeniu, na którym jesteś zalogowany, otwórz Twoje konto › Otwórz na innym urządzeniu › Telefon i zeskanuj kod.",
       "emailUp": "Załóż konto",
@@ -124,7 +123,6 @@
     },
     "ask": {
       "title": "Wiedz, kiedy agent cię potrzebuje",
-      "text": "Damy ci znać, gdy agent potrzebuje twojej zgody, skończy albo cię zawoła.",
       "on": "Włącz powiadomienia",
       "later": "Nie teraz",
       "done": "Powiadomienia włączone",

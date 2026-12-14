@@ -242,7 +242,6 @@ export function VaultNewScreen({ scope: asked }: { scope: VaultScope }) {
       ) : null}
 
       <ScopeRows scope={scope} onChange={pickScope} canTeam={canTeam} />
-      {scope === "team" ? <GroupedFooter>{t("mobile.vault.teamAudience")}</GroupedFooter> : null}
       <AgentRows scope={scope} access={access} onChange={setTouched} />
     </SettingsPage>
   );

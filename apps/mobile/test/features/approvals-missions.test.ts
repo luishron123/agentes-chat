@@ -6,14 +6,11 @@ import {
   approvalCardItems,
   approvalCards,
   approvalLine,
-  approvalRuns,
   approveAllScope,
   approveAlwaysAlso,
   approveAlwaysOn,
   asOfNow,
   cardDeadline,
-  itemOwnWords,
-  runKeys,
   STALE_HOLD_MS,
 } from "@agenteschat/client/lib/approval-card";
 import { approvalEffects } from "@agenteschat/client/lib/approval-review";
@@ -429,14 +426,6 @@ describe("several requests on one card", () => {
     expect(asOfNow(goal("late", { expiresAt: at(-1) }), now).status).toBe("expired");
     expect(cardDeadline(items)).toBe(at(20));
     expect(cardDeadline([goal("done", { status: "refused" })])).toBeNull();
-    // A request's own why and origin show where they differ from the card's lead.
-    const lead = goal("g1", { why: "Pedido do time" });
-    expect(itemOwnWords(goal("g22", { why: "Pedido do time" }), lead)).toEqual({ why: null, origin: null });
-    expect(itemOwnWords(goal("g22", { why: "Branch velha" }), lead).why).toBe("Branch velha");
-    expect(itemOwnWords(goal("g22", { origin: { kind: "unattended" } }), lead).origin?.key).toBe(
-      "approval.originShort.unattended",
-    );
-    expect(itemOwnWords(lead, lead)).toEqual({ why: null, origin: null });
     // "Aprovar sempre": once per kind, on the first request offering it.
     const kind = { tool: "goal_upsert", actions: [] };
     const other = { tool: "branch_delete", actions: [] };
@@ -501,7 +490,7 @@ describe("several requests on one card", () => {
     expect(approvalLine([mission, r2], undefined, now).get("g22")?.waitsOn).toBeNull();
   });
 
-  test("waiting requests of one kind in a row come together as one run, and Aprovar sempre takes the run's like ones", () => {
+  test("Aprovar sempre on a card takes the like requests waiting beside it, never another connection's", () => {
     const sql = { tool: "supabase_execute_sql", title: "Executar sql" };
     const reads = { tool: "supabase_execute_sql", actions: ["sql-read:project_id=p1"] };
     const items = [
@@ -509,32 +498,7 @@ describe("several requests on one card", () => {
       goal("s22", { ...sql, approveAlways: reads }),
       goal("s333", { ...sql, approveAlways: null }),
       goal("m4444"),
-      goal("s55555", { ...sql, status: "approved" }),
-      goal("s666666", sql),
-      goal("s7777777", { ...sql, agentId: "a2" }),
     ];
-    // A decided one, another tool, another agent or another "Aprovar sempre" kind (the write among reads) ends the run.
-    expect(approvalRuns(items).map((run) => run.map((a) => a.id))).toEqual([
-      ["s1", "s22"],
-      ["s333"],
-      ["m4444"],
-      ["s55555"],
-      ["s666666"],
-      ["s7777777"],
-    ]);
-    expect(approvalRuns([])).toEqual([]);
-    // One tool, but not what the first one's title says: each stands on its own row.
-    const named = (id: string, name: string) =>
-      goal(id, { tool: "sentry_execute_sentry_tool", title: "Sentry", connector: "sentry", params: { name } });
-    const ran = [named("n1", "get_issue"), named("n22", "get_issue"), named("n333", "delete_project")];
-    expect(approvalRuns(ran).map((run) => run.length)).toEqual([2, 1]);
-    // Only one of a run this person may decide: no "Aprovar todos" for one, each stands alone.
-    expect(
-      approvalRuns([goal("s1", sql), goal("s22", { ...sql, canDecide: false })]).map((run) => run.map((a) => a.id)),
-    ).toEqual([["s1"], ["s22"]]);
-    expect(
-      approvalRuns([goal("s1", { ...sql, canDecide: false }), goal("s22", { ...sql, canDecide: false })]),
-    ).toHaveLength(1);
     // The write among the reads keeps asking; so do one this person can't decide and the same server tool on another
     // connection (another agent tool name: the rule is per connection).
     const card = [
@@ -544,14 +508,6 @@ describe("several requests on one card", () => {
     ];
     expect(approveAlwaysAlso(card, card[0] ?? goal("x"))).toEqual(["s22"]);
     expect(approveAlwaysAlso(card, card[2] ?? goal("x"))).toEqual([]);
-    // A run keeps its key while its requests are decided one by one, so it stays unfolded.
-    const three = [goal("t1", sql), goal("t22", sql), goal("t333", sql)];
-    const [kind] = runKeys(approvalRuns(three));
-    expect(kind).not.toBe("t1");
-    expect(runKeys(approvalRuns([goal("t1", { ...sql, status: "approved" }), ...three.slice(1)]))).toEqual([
-      "t1",
-      kind,
-    ]);
   });
 
   test("its words in both languages", async () => {

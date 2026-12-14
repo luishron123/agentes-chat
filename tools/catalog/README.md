@@ -1,7 +1,7 @@
 # The catalog
 
 Every part of the kit, every screen of the web app and every window of the desktop app, in each of its states, as a
-story: one place to see the interface, and the pictures CI compares on every pull request that touches it.
+story: one place to see the interface, and the pictures CI takes of main and of a pull request that asks for them.
 
 It is a Storybook (React and Vite). It is not a workspace of the monorepo: it has its own `bun.lock`, so the app's
 install and build never pay for it.
@@ -34,8 +34,13 @@ bun run catalog:build                              # the static site, into tools
 bun run check:catalog                              # what has no story yet, into catalog-out/coverage.json
 ```
 
-CI builds the catalog and takes the pictures on every pull request that touches the kit, the web app, the phone app,
-the desktop app, the tokens, the translations or a dependency. You never need to build it to open a pull request.
+On every pull request that touches the kit, the web app, the phone app, the desktop app, the tokens, the translations,
+the catalog or a dependency, CI's check job type-checks the stories, builds the catalog, checks that every story file is
+in its index and runs the picture scripts' tests. You never need to build it to open a pull request.
+
+Pictures are taken of every commit on main. A pull request is pictured, web and phone, only while it has the label
+`pictures`: `gh pr edit <number> --add-label pictures` starts both runs, and every push after it pictures again. Remove
+the label when you are done looking. A pull request without it runs neither workflow's jobs.
 
 ## A kit story
 
@@ -397,8 +402,8 @@ skipped and said ("1 more no longer have their list"); one whose list GitHub doe
 
 The phone app's screens are pictured on an Android emulator by `.github/workflows/phone.yml`, a suite of its own: its
 own manifest (`phone-picture-manifest`) and sealed pictures (`phone-pictures-sealed-<part>`); phone stories are titled
-`Phone/<Area>/<Screen>`. As for the web, nothing is written to the pull request and no branch rule requires the check
-`Phone screenshots (Android)`: what changed is in the run's summary.
+`Phone/<Area>/<Screen>`. As for the web, a pull request is pictured only while it has the label `pictures`, nothing is
+written to it and no branch rule requires the check `Phone screenshots (Android)`: what changed is in the run's summary.
 
 How a run goes: the job `Phone app for the screenshots` bundles this commit's JavaScript with `EXPO_PUBLIC_PICTURES=1`,
 which makes Metro swap the app's api, auth and socket modules for the made-up workspace in `apps/mobile/pictures` (the

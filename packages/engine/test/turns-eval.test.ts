@@ -141,10 +141,11 @@ const size = (r: ModelRequest) =>
  * sempre" is and isn't offered adds about 180 (about 54,340 on the Cloud); reading back before building on something
  * not shown above (its line in "# How you work") adds about 200 (about 54,540 on the Cloud); steps in another product
  * read from its current docs and given click by click (its line in "# How you work") adds 185 (54,729 on the Cloud);
- * a memory's `link` on `remember` and `update_memory` (link, don't copy) adds 290 (55,094 on the Cloud); the ceiling
- * leaves a little room above them.
+ * only independent approvals asked together, a dependent one after its decision (`ASK_APPROVALS_TOGETHER`), adds about
+ * 200 (54,937 on the Cloud); a memory's `link` on `remember` and `update_memory` (link, don't copy) adds 290 (55,227
+ * on the Cloud with both); the ceiling leaves a little room above them.
  */
-const OI_CEILING_CHARS = 55_120;
+const OI_CEILING_CHARS = 55_330;
 
 test("a DM 'oi' stays under the size ceiling", async () => {
   const [request] = await play(TURNS.find((t) => t.id === "greet-dm") as ScriptedTurn);

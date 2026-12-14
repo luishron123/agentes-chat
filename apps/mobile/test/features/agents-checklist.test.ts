@@ -48,7 +48,7 @@ describe("one bar, said once", () => {
     const head = parts.slice(parts.indexOf("export function CargoHead("), parts.indexOf("/** Back to the list"));
     expect(head).not.toContain("roleName(");
     expect(head).toContain('t("rolesPage.people", { count: people })');
-    expect(src("roles/RoleScreen.tsx")).toContain("<SettingsPage title={name} locked={busy}>");
+    expect(src("roles/RoleScreen.tsx")).toContain("<SettingsPage title={name} locked={busy} actions={[more]}>");
   });
 
   test("the cargos' code cites what it does, never the screens' working names", () => {

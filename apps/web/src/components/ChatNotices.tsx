@@ -573,7 +573,7 @@ export function RoutineReport({ text }: { text: string }) {
   const { org } = useOrg();
   const dir = useDirectory(org.id);
   return (
-    <div className="cn-report">
+    <div className="cn-report ac-msgcard">
       <MessageBody body={text} resolveMention={dir.mentionName} mentionTone={dir.mentionTone} />
     </div>
   );

@@ -1254,14 +1254,15 @@ html:not([data-pointer]) .arrival-have__link:focus-visible {
   position: relative;
   height: 112px;
 }
-.paid-card__band .team-scene__row {
+/* The team on a card's 112 band, here and on the consent page (`.consent__band`). */
+:is(.paid-card__band, .consent__band) .team-scene__row {
   bottom: var(--space-3);
 }
-.paid-card__band .team-scene__agent .ac-avatar {
+:is(.paid-card__band, .consent__band) .team-scene__agent .ac-avatar {
   width: 36px;
   height: 36px;
 }
-.paid-card__band .team-scene__agent[data-lead] .ac-avatar {
+:is(.paid-card__band, .consent__band) .team-scene__agent[data-lead] .ac-avatar {
   width: 44px;
   height: 44px;
 }

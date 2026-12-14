@@ -39,7 +39,7 @@ function worst(status: "pending" | "approved") {
 }
 
 describe("a request card at its worst", () => {
-  test("its why draws code as code, Ver detalhes under its words, a long value on a row of its own", async () => {
+  test("its why draws code as code, Detalhes at the decision's end, a long value on a row of its own", async () => {
     await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(worst("pending")) });
     await settle(4);
     const card = screen().getByRole("group", { name: "Pedido de aprovação" });
@@ -47,8 +47,8 @@ describe("a request card at its worst", () => {
       "bun test apps/web/test/request-card.test.tsx",
     );
     expect(card.querySelector(".rq__why strong")?.textContent).toBe("aprovação");
-    const more = card.querySelector(":scope > .rq__more") as HTMLElement;
-    expect(more).toBeTruthy();
+    const more = card.querySelector(".rq__foot .rq__end > .rq__more") as HTMLElement;
+    expect(more.textContent).toBe("Detalhes");
     await act(async () => fireEvent.click(more));
     await settle(3);
     // The text it will write stands on its own over the decision (ADR 0273); the other values are rows, a long one
@@ -62,9 +62,9 @@ describe("a request card at its worst", () => {
     await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(worst("approved")) });
     await settle(4);
     const pill = screen().getByRole("group", { name: "Aprovação concluída" });
-    // Folded to its title and how it ended (ADR 0273, addendum of 2026-12-03): when it runs is the note under it.
-    expect(pill.querySelector(".rq__result-note")?.textContent).toMatch(/^Agendado para /);
-    expect(pill.querySelector(".rq__result-line")?.textContent).not.toMatch(/Agendado/);
+    // One line, how it ended and what it was: when it runs is the quiet note under it.
+    expect(pill.querySelector(".rq-done__note")?.textContent).toMatch(/^Agendado para /);
+    expect(pill.querySelector(".ac-eventpill__text")?.textContent).not.toMatch(/Agendado/);
     expect(within(pill).getByRole("button", { name: "Cancelar" })).toBeTruthy();
   });
 
@@ -147,19 +147,19 @@ describe("an email to an address that never breaks on its own", () => {
 });
 
 describe("a request card's footer in long languages", () => {
-  test("two buttons and the ⋯, in German and Japanese: 32 tall, 8 apart, wrapping at their own widths", async () => {
+  test("two buttons and Detalhes, in German and Japanese: 32 tall, 8 apart, wrapping at their own widths", async () => {
     const { services } = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(always()) });
     await settle(4);
     const foot = () => document.querySelector('.rq[data-ask-kind="approval"] .rq__foot');
     const row = () =>
       [...(foot()?.children ?? [])].map((el) =>
-        el.matches(".ap-more") ? "⋯" : el.className.includes("ac-btn") ? "button" : el.className,
+        el.matches(".rq__end") ? "details" : el.className.includes("ac-btn") ? "button" : el.className,
       );
-    expect(row()).toEqual(["button", "button", "⋯"]);
+    expect(row()).toEqual(["button", "button", "details"]);
     await showIn(services, "de");
-    expect(row()).toEqual(["button", "button", "⋯"]);
+    expect(row()).toEqual(["button", "button", "details"]);
     await showIn(services, "ja");
-    expect(row()).toEqual(["button", "button", "⋯"]);
+    expect(row()).toEqual(["button", "button", "details"]);
   });
 });
 

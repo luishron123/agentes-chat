@@ -752,17 +752,16 @@ describe("Approval cards: why, and asked while nobody watched", () => {
     await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(state) });
     await settle(6);
     const group = screen().getByRole("group", { name: "Pedido de aprovação" });
-    // Where it came from is with the rest of the action, behind "Ver detalhes".
-    await act(async () => fireEvent.click(within(group).getByRole("button", { name: "Ver detalhes" })));
+    // Where it came from is with the rest of the action, behind "Detalhes".
+    await act(async () => fireEvent.click(within(group).getByRole("button", { name: "Detalhes do pedido" })));
     const text = group.textContent ?? "";
-    // The agent's why first, as its message, then the action it asks for, then the routine that asked (ADR 0273;
-    // ADR 0277: the words before what they ask for).
-    const why = text.indexOf("O PR #42 corrige o login");
+    // The action it asks for first, then the agent's why, then the routine that asked.
     const action = text.indexOf("Fazer um merge");
-    const origin = text.indexOf("rotina «Revisar PRs»");
-    expect(why).toBeGreaterThan(-1);
-    expect(action).toBeGreaterThan(why);
-    expect(origin).toBeGreaterThan(action);
+    const why = text.indexOf("O PR #42 corrige o login");
+    const origin = text.lastIndexOf("rotina «Revisar PRs»");
+    expect(action).toBeGreaterThan(-1);
+    expect(why).toBeGreaterThan(action);
+    expect(origin).toBeGreaterThan(why);
   });
 });
 

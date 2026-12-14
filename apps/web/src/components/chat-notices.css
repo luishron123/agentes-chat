@@ -64,9 +64,7 @@ html:not([data-pointer]) .cn-line__toggle:focus-visible {
   font-weight: 500;
 }
 .cn-report {
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
-  background: var(--plate);
+  padding: var(--msg-card-pad);
   font-size: 13.5px;
   line-height: 20px;
   color: var(--ink2);

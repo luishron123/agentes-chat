@@ -27,9 +27,7 @@ import {
 } from "@/ui";
 import { AuthField } from "@/ui/auth/AuthField";
 import { CENTER } from "@/ui/auth/AuthScaffold";
-import { useFontScale } from "@/ui/text-scale";
 import { ThemeColorsOverride } from "@/ui/theme";
-import { CHROME_MAX_SCALE } from "@/ui/type-scale";
 import { ConnectorIcon } from "../connectors/ConnectorIcon";
 import { agentLook } from "../shared/logic";
 import { PURPOSES } from "./logic";
@@ -290,18 +288,14 @@ export function AreaView({
   onArea,
   onOther,
   busy,
-  askMarks,
 }: {
   areas: readonly FirstArea[];
   onAsk: () => void;
   onArea: (area: FirstArea) => void;
   onOther: () => void;
   busy: boolean;
-  /** The marks of the AIs it asks, at the end of its row. */
-  askMarks: ReactNode;
 }) {
   const { t } = useTranslation();
-  const large = useFontScale() > CHROME_MAX_SCALE;
   return (
     <Locked when={busy}>
       <OnPage>
@@ -309,12 +303,6 @@ export function AreaView({
           <GroupedRow
             leading={<AgentAvatar agent={APP_AGENT} size={36} framed live={false} />}
             label={t("onboarding.areas.ask")}
-            sub={t("onboarding.areas.askLine")}
-            // The face, the words and the AIs' marks on one line, its line under them at the row's width: beside the
-            // marks it wrapped to a lone "app." on a third line.
-            media
-            subLines={0}
-            valueLeading={large ? null : askMarks}
             chevron
             onPress={onAsk}
           />

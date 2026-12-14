@@ -251,10 +251,8 @@
     "unreadLabel_one": "{{count}} ungelesen",
     "unreadLabel_other": "{{count}} ungelesen",
     "newChannel": "Neuer Kanal",
-    "newChannelHint": "Für ein Team oder ein Thema",
     "channelPlaceholder": "Kanalname, z. B. marketing",
     "createChannel": "Kanal erstellen",
-    "newChannelHintPersonal": "Für ein Thema, mit mehreren Agenten",
     "channelPlaceholderPersonal": "Name, z. B. urlaub",
     "createChannelPersonal": "Gruppenunterhaltung erstellen",
     "waitIn": "in {{where}}",
@@ -295,13 +293,9 @@
     "to": "An:",
     "people": "Personen",
     "search": "Person oder Agent",
-    "agentHint": "Ein Name und was er tut",
     "create": "Erstellen",
-    "taskHint": "Mit verantwortlicher Person und Frist",
     "routineHint": "Ein Agent erledigt es selbst, nach Zeitplan",
     "wikiPage": "Wiki-Seite",
-    "wikiHint": "Zum Lesen für das Team und die Agenten",
-    "wikiHintPersonal": "Zum Lesen für deine Agenten",
     "inviteHint": "Per E-Mail oder Link",
     "agent": {
       "question": "Was soll er machen?"
@@ -1106,9 +1100,6 @@
     "field": "Feld für {{name}}",
     "fieldHint": "Um {{name}} unter dem Titel zu schreiben",
     "parts": "Was angezeigt wird",
-    "widgetsHint": "Die Widgets deiner Agenten",
-    "always": "Immer",
-    "hint": "Zieh an einem Griff, um die Reihenfolge zu ändern. Gilt für dieses Handy.",
     "reset": "Auf Standard zurücksetzen",
     "move": "{{name}} verschieben",
     "hide": "In Chats ausblenden",
@@ -1238,10 +1229,6 @@
   },
   "delete": {
     "introGrace": "Du hast 7 Tage Zeit, es dir anders zu überlegen.",
-    "goes": {
-      "account": "Dein Konto, dein Zugriff und deine Sitzungen sind weg.",
-      "phones": "Dieses Handy und die anderen bekommen keine Hinweise mehr."
-    },
     "addPasswordFirst": "Füge deinem Konto zuerst auf der Website ein Passwort hinzu und gib es dann hier ein.",
     "addPasswordWeb": "Passwort auf der Website hinzufügen",
     "onThisComputer": "Lösche es in der agentes.chat-App auf dem Computer, auf dem dieser Server läuft.",
@@ -1965,12 +1952,6 @@
         "everyone": "Alle im Workspace",
         "people": "Nur bestimmte Personen oder Rollen"
       },
-      "modeText": {
-        "owner": "Du und Agenten, die für dich arbeiten.",
-        "ownerOf": "{{name}} und Agenten, die für diese Person arbeiten.",
-        "everyone": "Die Agenten aller im Workspace können es nutzen.",
-        "people": "Wähle die Personen und Rollen, deren Agenten es nutzen dürfen."
-      },
       "people": "Personen und Rollen",
       "pickSomeone": "Wähle mindestens eine Person oder Rolle.",
       "narrowOnly": "Du kannst einschränken, wer das Gerät von {{name}} nutzt, aber nie erweitern.",
@@ -2095,7 +2076,6 @@
       "step5Hint": "Die App, die {{host}} installiert, damit Agenten auf diesem iPhone tippen und schreiben können. Sie erscheint in dieser Liste, sobald sie installiert ist.",
       "step5Text": "Einstellungen › Allgemein › VPN & Geräteverwaltung. Tippe auf den Namen des Entwicklers und dann auf Vertrauen.",
       "waiting": "Warte, bis {{host}} es erkennt",
-      "footer": "Dein Mac erledigt den Rest und erneuert die Test-App alle 7 Tage, solange er an ist.",
       "tooOld": "Dieses iPhone läuft mit iOS {{version}}, Agenten brauchen iOS 17 oder neuer. Aktualisiere es, wenn das geht, oder nimm ein neueres iPhone.",
       "xcodeOld": "Dieses iPhone läuft mit iOS {{version}}, neuer als Xcode auf {{host}} kennt. Installiere dort Xcode {{major}} und führe dann xcrun devicectl manage ddis update im Terminal aus.",
       "teamMissing": "Xcode ist angemeldet, zeigt aber noch kein Team. Erstelle in Xcode eine beliebige iOS-App, wähle unter Signing & Capabilities dein Team und führe sie einmal auf diesem iPhone aus.",
@@ -2171,7 +2151,6 @@
     "asks": "{{text}} · bittet um deine Freigabe",
     "connect": "Verbinden",
     "keyLabel": "Schlüssel für {{name}}",
-    "keyHelp": "Verschlüsselt gespeichert. Weder du noch die Agenten sehen ihn wieder.",
     "keyShort": "Der Schlüssel scheint zu kurz.",
     "paste": "Einfügen",
     "addressLabel": "Adresse",
@@ -2205,27 +2184,8 @@
       "missing": "Dieser Dienst ist nicht mehr im Katalog.",
       "connected": "Verbunden",
       "open": "Verbindung öffnen",
-      "category": "Kategorie",
-      "tools": "Werkzeuge",
-      "toolsAsk_one": "{{count}} braucht eine Freigabe",
-      "toolsAsk_other": "{{count}} brauchen eine Freigabe",
-      "toolsAskNone": "keines braucht eine Freigabe",
-      "toolsLater": "Nach dem Verbinden sichtbar",
-      "who": "Wer verbindet",
-      "whoAdmins": "Admins von {{org}}",
-      "whoRuns": "Wer den Workspace verwaltet",
-      "whoYou": "Du, für dich",
-      "signIn": "Anmeldung mit",
-      "how": {
-        "signIn": "Deinem Konto",
-        "key": "Einem Schlüssel",
-        "either": "Konto oder Schlüssel"
-      },
       "canTitle": "Was Agenten damit machen",
-      "address": "Adresse",
-      "addressNote": "Agenten nutzen diese Adresse mit dem verbundenen Konto. Jeder bekommt nur, was du freigibst.",
-      "host": "Verbindet mit",
-      "more": "Mehr in {{category}}"
+      "address": "Adresse"
     },
     "fromAgent": "App verbinden",
     "githubApp": {
@@ -2255,7 +2215,6 @@
     "ask": {
       "called": "{{name}} hat dich zu {{org}} eingeladen.",
       "calledNoName": "Das ist die Einladung von {{org}}.",
-      "approves": "Jemand bei {{org}} stimmt deinem Beitritt zu.",
       "youTitle": "Nur du fehlst noch.",
       "emailConfirmed": "E-Mail bestätigt",
       "haveAccount": "Ich habe ein Konto",
@@ -2317,8 +2276,6 @@
     "shareMessage": "Tritt {{org}} auf agentes.chat bei: {{url}}",
     "failed": "Speichern hat nicht geklappt. Versuch es noch einmal.",
     "purposeLead": "Hallo {{first}}. Du kannst das später ändern.",
-    "nameFrom": "Der Name kommt von deiner E-Mail-Domain, {{domain}}.",
-    "nameSeen": "Das ganze Team sieht den Namen und das Logo.",
     "logoFailed": "Das Logo ließ sich nicht hochladen. Du kannst es in den Einstellungen ändern.",
     "orPick": "Oder wähle eine Aufgabe",
     "askTitle": "{{app}} fragen",
@@ -2361,8 +2318,6 @@
     "stepOf": "{{step}} von {{total}}",
     "forAgent": "Für {{name}}. Das Konto bleibt auf {{computer}}.",
     "forAgent_female": "Für {{name}}. Das Konto bleibt auf {{computer}}.",
-    "forAgentKey": "{{name}} denkt damit. Du zahlst nach Nutzung, direkt an den Anbieter.",
-    "forAgentKey_female": "{{name}} denkt damit. Du zahlst nach Nutzung, direkt an den Anbieter.",
     "useOn": "Für {{name}} verwenden",
     "useOn_female": "Für {{name}} verwenden"
   },
@@ -2377,7 +2332,6 @@
   },
   "settings": {
     "edit": "Workspace bearbeiten",
-    "editSub": "Name, Logo, Zeitzone und was die Agenten wissen",
     "group": {
       "org": "Workspace",
       "people": "Personen"
@@ -2533,7 +2487,6 @@
     "whoCan": "Wer darf",
     "someRoles": "Nur manche Rollen",
     "losing": "Verlieren es: {{names}}.",
-    "nobodyLoses": "Niemand verliert etwas.",
     "everyoneGets": "Alle bekommen es.",
     "ownersAlways": "Inhaber dürfen es immer.",
     "noOtherRoles": "Es gibt noch keine anderen Rollen.",
@@ -2560,9 +2513,7 @@
       "noMatch": "Kein Kanal passt zu „{{q}}“.",
       "ungrouped": "Kanäle",
       "whoSees": "Wer sieht",
-      "allSub": "Jede Person im Workspace sieht ihn und kann beitreten.",
       "invited": "Nur wer hinzugefügt wird",
-      "invitedSub": "Nur wen du hinzufügst, sieht ihn. Wer drin ist, bleibt.",
       "unsee": "Wer drin ist, bleibt. Sehen ihn nicht mehr: {{names}}."
     },
     "agents": {
@@ -2599,14 +2550,10 @@
     "newItem": "Neuer Eintrag",
     "search": "Im Vault suchen",
     "noResults": "Nichts passt zu „{{q}}“.",
-    "personalText": "Nur du siehst sie. Deine Agenten verwenden sie nur, wenn du sie darum bittest.",
-    "teamText": "Die Logins, Schlüssel und Kontakte des Teams. Du entscheidest, wer welchen Eintrag sieht und welche Agenten ihn verwenden.",
-    "teamReadText": "Mit dir geteilt von den Personen, die die Schlüssel des Workspace verwalten.",
     "missing": "Fehlt",
     "usedAt": "verwendet {{when}}",
     "neverUsed": "noch nicht verwendet",
     "kindTitle": "Was speichern",
-    "teamAudience": "Alle im Workspace sehen es. Du kannst es nach dem Speichern einschränken.",
     "savedToVault": "Im Vault gespeichert",
     "tab": {
       "team": "Team",
@@ -2630,11 +2577,9 @@
       "contact": "Name, Firma, E-Mail, Telefon und Adresse, die Agenten in Formulare eintragen."
     },
     "import": {
-      "title": "Von einem Computer importieren",
-      "text": "Aus einem Browser oder Passwort-Manager, im Web."
+      "title": "Von einem Computer importieren"
     },
     "connections": {
-      "text": "Verbinde einen Passwort-Manager, und deine Agenten verwenden die Logins, die dort liegen. Nichts wird kopiert: Ein Passwort wird erst gelesen, wenn es gebraucht wird.",
       "connected": "Verbunden",
       "add": "Verbinden",
       "none": "Hier lässt sich kein Passwort-Manager verbinden.",
@@ -2644,13 +2589,9 @@
       "title": "{{name}} verbinden",
       "reconnectTitle": "{{name}} neu verbinden",
       "action": "Verbinden",
-      "text": "Deine Agenten verwenden die Logins, die {{name}} für sie aufbewahrt, ohne die Passwörter zu sehen.",
       "steps": "So verbindest du",
       "guide": "Anleitung von {{name}} öffnen",
       "fields": "Angaben",
-      "private": "Diese Angaben werden verschlüsselt aufbewahrt und nie wieder angezeigt.",
-      "teamHelp": "Alle im Workspace sehen seine Einträge und jeder Agent kann sie verwenden. Du kannst das danach anpassen.",
-      "personalHelp": "Nur du siehst seine Einträge, und deine Agenten verwenden sie, wenn du sie darum bittest.",
       "checking": "Wird mit {{name}} geprüft…",
       "connected": "{{name}} verbunden",
       "reconnected": "{{name}} neu verbunden",
@@ -2668,7 +2609,6 @@
       "syncDone": "Synchronisiert",
       "reconnect": "Neu verbinden",
       "change": "Anmeldedaten ändern",
-      "readOnly": "Logins aus {{name}} änderst du in {{name}}. Hier wählst du, wer sie verwendet.",
       "disconnect": "Trennen",
       "disconnectTitle": "{{name}} trennen?",
       "disconnectText_one": "Sein Eintrag verlässt den Vault und die Agenten verwenden ihn nicht mehr. In {{name}} ändert sich nichts.",
@@ -2682,10 +2622,8 @@
       "unreadable": "Die Angaben dieses Kontakts können hier nicht gelesen werden. Wer ihn verwaltet, kann sie neu eingeben und speichern.",
       "externalText": "Er kommt aus {{name}}. Ändere Namen, Adresse, Benutzernamen oder Passwort dort.",
       "noValue": "Noch kein Wert gespeichert.",
-      "sealedHelp": "Aus Sicherheitsgründen wird das hier Gespeicherte nicht mehr angezeigt.",
       "changePassword": "Passwort ändern",
       "changeValue": "Wert ändern",
-      "changeHelp": "Nach dem Speichern verwenden die Agenten das neue.",
       "hidden": "Verborgen",
       "saved": "Gespeichert",
       "delete": "Löschen",
@@ -2755,8 +2693,6 @@
     "access": {
       "title": "Wer Zugriff hat",
       "defaultTitle": "Standardzugriff",
-      "defaultText": "Seine Einträge folgen dem, bis jemand den Zugriff eines Eintrags ändert.",
-      "teamText": "Wähl, wer es sieht und welche Agenten es für diese Personen verwenden.",
       "people": "Personen",
       "persons": "Bestimmte Personen",
       "roles": "Rollen",
@@ -2770,7 +2706,6 @@
       "everyoneOut": "Nein",
       "levelIn": "Hat Zugriff",
       "levelOut": "Kein Zugriff",
-      "everyoneHelp": "Tippe auf Alle im Workspace, um stattdessen Rollen und Personen zu wählen.",
       "managersHelp": "Wer die Schlüssel des Workspace verwaltet, sieht die Team-Einträge immer.",
       "managersOnly": "Nur wer Schlüssel verwaltet",
       "inRole": "Personen mit {{role}}",
@@ -2805,8 +2740,7 @@
       "routine": "Routine {{name}}"
     },
     "uses": {
-      "title": "Letzte Verwendungen",
-      "none": "Noch nicht verwendet."
+      "title": "Letzte Verwendungen"
     },
     "card": {
       "save": "Im Vault speichern",

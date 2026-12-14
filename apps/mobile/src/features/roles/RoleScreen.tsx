@@ -5,10 +5,20 @@ import { can } from "@agenteschat/client/lib/permissions";
 import { holdsAll, isEveryone, peopleWith, roleLock, roleName } from "@agenteschat/client/lib/roles";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { GroupedFooter, GroupedHeader, GroupedList, GroupedRow, type IconName, rowFace, useToast } from "@/ui";
+import {
+  GroupedFooter,
+  GroupedHeader,
+  GroupedList,
+  GroupedRow,
+  type HeaderAction,
+  type HeaderMenuItem,
+  type IconName,
+  rowFace,
+  useToast,
+} from "@/ui";
 import { router } from "@/ui/navigation";
 import { Note } from "../ai/parts";
-import { confirmAction, Gap, SettingsPage } from "../settings/parts";
+import { chooseAction, confirmAction, Gap, SettingsPage } from "../settings/parts";
 import { Face } from "../shared/Face";
 import { goBack, successHaptic } from "../shared/parts";
 import { OWNER_ROLE, tabValues } from "./logic";
@@ -76,7 +86,6 @@ function CargoPage({ role, people }: { role: OrgRole; people: Person[] }) {
             onPress: tab("people"),
           },
         ]),
-    { key: "l", icon: "pen", label: t("rolesPage.lookTitle"), onPress: tab("look") },
   ];
   const duplicate = () => {
     const copy = t("rolesPage.copyName", { name: role.name }).slice(0, 40);
@@ -108,8 +117,42 @@ function CargoPage({ role, people }: { role: OrgRole; people: Person[] }) {
           onError: fail,
         }),
     });
+  // The role's look, inviting with it, copying and deleting it: secondary, in the bar's "…".
+  const choices: HeaderMenuItem[] = [
+    { label: t("rolesPage.lookTitle"), icon: "pen", sf: "pencil", onPress: tab("look") },
+    ...(invites
+      ? [
+          {
+            label: t("mobile.roles.inviteWith"),
+            icon: "person" as const,
+            sf: "person.badge.plus" as const,
+            onPress: () => router.push({ pathname: "/invite-people", params: { role: role.id } }),
+          },
+        ]
+      : []),
+    ...(mine
+      ? [
+          { label: t("rolesPage.duplicate"), icon: "copy" as const, sf: "doc.on.doc" as const, onPress: duplicate },
+          {
+            label: t("rolesPage.delete"),
+            icon: "trash" as const,
+            sf: "trash" as const,
+            destructive: true,
+            onPress: askDelete,
+          },
+        ]
+      : []),
+  ];
+  const more: HeaderAction = {
+    icon: "more",
+    sf: "ellipsis",
+    label: name,
+    disabled: busy,
+    onPress: () => chooseAction(name, choices, t("common.cancel")),
+    menu: choices,
+  };
   return (
-    <SettingsPage title={name} locked={busy}>
+    <SettingsPage title={name} locked={busy} actions={[more]}>
       <CargoHead role={role} people={holders.length} />
       {locked ? (
         <View style={styles.note}>
@@ -130,30 +173,6 @@ function CargoPage({ role, people }: { role: OrgRole; people: Person[] }) {
           />
         ))}
       </GroupedList>
-      {invites || mine ? (
-        <>
-          <Gap />
-          <GroupedList>
-            {invites ? (
-              <GroupedRow
-                icon="person"
-                label={t("mobile.roles.inviteWith")}
-                onPress={() => router.push({ pathname: "/invite-people", params: { role: role.id } })}
-              />
-            ) : null}
-            {mine ? <GroupedRow icon="copy" label={t("rolesPage.duplicate")} onPress={duplicate} /> : null}
-          </GroupedList>
-        </>
-      ) : null}
-      {/* Deleting stands apart from the rows that only copy or invite, as every destructive action of the settings. */}
-      {mine ? (
-        <>
-          <Gap />
-          <GroupedList>
-            <GroupedRow danger centered label={t("rolesPage.delete")} onPress={askDelete} />
-          </GroupedList>
-        </>
-      ) : null}
     </SettingsPage>
   );
 }

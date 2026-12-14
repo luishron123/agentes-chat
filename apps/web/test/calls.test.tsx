@@ -254,7 +254,7 @@ describe("a call ringing me", () => {
 });
 
 describe("a call ringing me from a DM I don't have yet", () => {
-  test("the ring says a voice call, never a place with no name", async () => {
+  test("the ring says who calls alone, never a place with no name", async () => {
     const state = withCall(seedState());
     const r = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(state) });
     await settle(6);
@@ -269,8 +269,7 @@ describe("a call ringing me from a DM I don't have yet", () => {
     await act(async () => socket.push({ type: "event", scope: "user", event: ring }));
     await settle(6);
     const dialog = screen().getByRole("dialog", { name: "Atlas está ligando" });
-    expect(dialog.textContent).toContain("Chamada de voz");
-    expect(dialog.textContent).not.toContain("Chamada de voz em");
+    expect(dialog.textContent).not.toContain("Chamada de voz");
   });
 });
 

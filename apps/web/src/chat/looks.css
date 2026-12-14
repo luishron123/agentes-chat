@@ -109,7 +109,7 @@
  * takes the face off.
  */
 .ac-msg[data-look="bubbles"] .ac-msg__text {
-  --bubble-w: min(76%, 680px);
+  --bubble-w: min(76%, var(--msg-card-w));
   position: relative;
   display: flow-root;
   box-sizing: border-box;
@@ -125,7 +125,7 @@
   width: fit-content;
   max-width: var(--bubble-w);
   padding: 7px var(--bubble-x) 8px;
-  border-radius: 18px;
+  border-radius: var(--bubble-r);
   background: var(--msg-bubble);
   background-image: linear-gradient(
     135deg,
@@ -136,7 +136,7 @@
 }
 /* A request in a message is as wide as a bubble's widest, every one the same (request-card.css). */
 .ac-msg[data-look="bubbles"] .ac-msg__body > .rq {
-  --bubble-w: min(76%, 680px);
+  --bubble-w: min(76%, var(--msg-card-w));
 }
 /* An address on a bubble reads on it, with no plate: the page's color there made a third tone on the bubble's. */
 .ac-msg[data-look="bubbles"] .ac-msg__text .link-pill {
@@ -160,14 +160,14 @@
 }
 /* A turn reads as one: the corners its rows share square off, on the side they stand. */
 .ac-msg[data-look="bubbles"]:not(.ac-msg--own)[data-run="start"] .ac-msg__text {
-  border-bottom-left-radius: 6px;
+  border-bottom-left-radius: var(--bubble-r-joined);
 }
 .ac-msg[data-look="bubbles"]:not(.ac-msg--own)[data-run="mid"] .ac-msg__text {
-  border-top-left-radius: 6px;
-  border-bottom-left-radius: 6px;
+  border-top-left-radius: var(--bubble-r-joined);
+  border-bottom-left-radius: var(--bubble-r-joined);
 }
 .ac-msg[data-look="bubbles"]:not(.ac-msg--own)[data-run="end"] .ac-msg__text {
-  border-top-left-radius: 6px;
+  border-top-left-radius: var(--bubble-r-joined);
 }
 /* A mention of me: the bubble says it, there is no row behind it to tint. */
 .channel__messages .ac-msg--mentions-me[data-look="bubbles"] {

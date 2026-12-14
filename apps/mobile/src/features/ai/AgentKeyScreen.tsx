@@ -147,7 +147,6 @@ export function AgentKeyScreen({
     <CoverStep
       scene={(y, height) => <AgentScene y={y} height={height} agentId={agentId} mark={<Icon name="key" size={18} />} />}
       title={t("connectAi.key.title")}
-      line={t("mobile.ai.forAgentKey", g)}
       fields
       {...(allowed && !hold && !form.custom
         ? {

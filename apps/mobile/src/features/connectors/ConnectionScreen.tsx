@@ -296,7 +296,7 @@ function Connection({ id }: { id: string }) {
 
 /**
  * Renomear, pushed over a connection's screen: the account's name, which people and agents tell it apart by (its tools
- * keep their names), the field on one line with the line under it saying so; "Salvar" in the bar saves and goes back,
+ * keep their names, said behind the header's ⓘ), the field on one line; "Salvar" in the bar saves and goes back,
  * and back with a new name not saved asks first.
  */
 export function RenameConnectionScreen({ id }: { id: string }) {
@@ -329,13 +329,17 @@ export function RenameConnectionScreen({ id }: { id: string }) {
   return (
     <SettingsPage
       title={t("connectors.rename")}
-      {...(item ? { subtitle: itemName(t, item) } : {})}
       action={{ label: t("common.save"), disabled: !ready, onPress: save }}
       locked={rename.isPending}
     >
       {item ? (
         <>
-          <GroupedHeader>{t("connectFlow.name")}</GroupedHeader>
+          {/* What the name is for, behind the header's ⓘ, as the web's. */}
+          <GroupedHeader
+            hint={{ name: t("common.about", { label: t("connectFlow.name") }), text: t("connectors.renameHelp") }}
+          >
+            {t("connectFlow.name")}
+          </GroupedHeader>
           <TextArea
             value={value}
             onChangeText={(v) => {
@@ -353,9 +357,7 @@ export function RenameConnectionScreen({ id }: { id: string }) {
             <Text variant="footnote" tone="danger" style={styles.error} accessibilityLiveRegion="polite">
               {error}
             </Text>
-          ) : (
-            <GroupedFooter>{t("connectors.renameHelp")}</GroupedFooter>
-          )}
+          ) : null}
         </>
       ) : loading ? (
         <SkeletonList rows={1} />

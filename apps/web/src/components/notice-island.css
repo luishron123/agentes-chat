@@ -366,17 +366,6 @@ html:not([data-pointer]) .ni__choice:focus-visible {
   color: var(--ink);
   text-decoration: underline;
 }
-.ni__hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-/* No keyboard hint on a phone or a touch screen, as the kit's buttons and palette show none there. */
-@media (max-width: 760px), (pointer: coarse) {
-  .ni__hint {
-    display: none;
-  }
-}
 
 @media (max-width: 720px) {
   .ni--open {

@@ -276,18 +276,14 @@ function ConnectStep({
               options={DATABASE_PROVIDERS.map((p) => ({ value: p, label: t(`database.provider.${p}`) }))}
             />
           </Field>
-          <Field
-            label={t("connectFlow.name")}
-            id="db-label"
-            hint={{ name: t("common.about", { label: t("connectFlow.name") }), text: t("database.nameHelp") }}
-          >
+          <Field label={t("connectFlow.name")} id="db-label">
             <Input
               value={label}
               placeholder={t("database.namePlaceholder")}
               onChange={(e) => setLabel(e.target.value)}
             />
           </Field>
-          <Field label={t("database.url")} id="db-url" example={t("database.urlHelp")} error={urlError}>
+          <Field label={t("database.url")} id="db-url" error={urlError}>
             <Input
               autoComplete="off"
               data-1p-ignore
@@ -339,11 +335,7 @@ function ConnectStep({
               <Field label={t("mail.username")} id="db-username">
                 <Input autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />
               </Field>
-              <Field
-                label={t("database.password")}
-                id="db-password"
-                hint={{ name: t("common.about", { label: t("database.password") }), text: t("mail.passwordHelp") }}
-              >
+              <Field label={t("database.password")} id="db-password">
                 <Input
                   type="password"
                   // "new-password": the browser must not fill a saved login into this form (it put the
@@ -372,7 +364,7 @@ function ConnectStep({
           {error && <Alert>{codeAndBold(t(`database.error.${error}`))}</Alert>}
         </DialogBody>
       </Locked>
-      <DialogFooter bar note={t("connectFlow.nothingYet")} busyNote={testing}>
+      <DialogFooter bar busyNote={testing}>
         <Button type="button" onClick={onClose}>
           {t("common.cancel")}
         </Button>
@@ -962,7 +954,6 @@ export function DatabaseReconnectDialog({
             <Field
               label={t("database.password")}
               id="db-reconnect-password"
-              hint={{ name: t("common.about", { label: t("database.password") }), text: t("mail.passwordHelp") }}
               error={touched && !password ? t("database.passwordInvalid") : undefined}
             >
               <Input

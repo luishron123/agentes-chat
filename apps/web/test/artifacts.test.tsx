@@ -176,10 +176,10 @@ describe("artifact cards in the chat", () => {
     const img = within(diagram).getByRole("img", { name: "Diagrama: Organograma do time" });
     expect(img.getAttribute("src")?.startsWith("data:image/svg+xml")).toBe(true);
 
-    expect(meta(diagram)).toBe("Diagrama · v1");
+    expect(meta(diagram)).toBe("Diagrama");
 
     const html = card("Painel de erros da semana");
-    expect(meta(html)).toBe("Página HTML · v1");
+    expect(meta(html)).toBe("Página HTML");
     // A live thumbnail: the same sandbox, a picture with no scrollbar, out of the tab order and hidden from screen readers.
     await settle(3);
     expect(within(html).getByRole("img", { name: "Página interativa. Abra para ver." })).toBeTruthy();
@@ -550,7 +550,7 @@ describe("artifact viewer", () => {
 
 describe("versions and editing", () => {
   test("switch versions, see who changed what and the note", async () => {
-    // A second version of the table after the message named its first: the card opens that first one.
+    // A second version of the table after the message named its first: the card opens the newest all the same.
     await openChannel((api, a) =>
       api.artifacts
         .update(ORG_ID, a.table.id, {
@@ -565,8 +565,8 @@ describe("versions and editing", () => {
         .then(() => undefined),
     );
     const dialog = await openCard("Pedidos mais comuns nos reviews");
-    expect(dialog.textContent).toContain("Vendo a v1. A mais recente é a v2.");
-    expect(dialog.textContent).toContain("Exportar em PDF");
+    expect(within(dialog).queryByRole("button", { name: "Ver a mais recente" })).toBeNull();
+    expect(await menuItems(dialog, "Pedidos mais comuns nos reviews")).toContain("Editar");
     // The versions open from the name's menu, as the right column.
     expect(within(dialog).queryByRole("navigation", { name: "Versões" })).toBeNull();
     await pick(dialog, "Pedidos mais comuns nos reviews", "Ver versões");
@@ -581,14 +581,18 @@ describe("versions and editing", () => {
     expect(items[0]?.textContent).toContain("v2");
     expect(items[0]?.textContent).toContain("Atual");
     expect(items[0]?.textContent).toContain("Acrescentei as menções desta semana.");
+    expect(items[0]?.getAttribute("aria-current")).toBe("true");
     expect(items[1]?.textContent).toContain("Sem nota");
-    expect(items[1]?.getAttribute("aria-current")).toBe("true");
-    // Old versions are read-only.
-    expect(await menuItems(dialog, "Pedidos mais comuns nos reviews")).not.toContain("Editar");
-    await click(within(dialog).getByRole("button", { name: "Ver a mais recente" }));
+    await click(items[1] as HTMLElement);
+    await settle(4);
+    // An old version: its number in the line under the name, the way back beside it, and read-only.
+    const old = screen().getByRole("dialog", { name: "Pedidos mais comuns nos reviews" });
+    expect(old.querySelector(".artifact-sheet__byline")?.textContent).toContain("v1");
+    expect(await menuItems(old, "Pedidos mais comuns nos reviews")).not.toContain("Editar");
+    await click(within(old).getByRole("button", { name: "Ver a mais recente" }));
     await settle(4);
     const latest = screen().getByRole("dialog", { name: "Pedidos mais comuns nos reviews" });
-    expect(latest.textContent).not.toContain("Exportar em PDF");
+    expect(within(latest).queryByRole("button", { name: "Ver a mais recente" })).toBeNull();
     expect(await menuItems(latest, "Pedidos mais comuns nos reviews")).toContain("Editar");
   });
 

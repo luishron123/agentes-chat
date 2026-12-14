@@ -20,6 +20,7 @@ import {
   GroupedList,
   GroupedRow,
   type HeaderAction,
+  IconButton,
   type IconName,
   Locked,
   RefreshControl,
@@ -61,8 +62,18 @@ const ANDROID = Platform.OS === "android";
  * large title instead (`PushedLargeTitle`, as Drive and Connectors), with no word in the bar and no form under it.
  * `onRefresh`: a list read from the server is read again on a pull.
  */
-export function SettingsPage(props: SettingsPageProps) {
-  return props.largeTitle ? <LargeTitlePage {...props} /> : <CompactPage {...props} />;
+export function SettingsPage({ readOnly = false, ...props }: SettingsPageProps) {
+  const lock = useReadOnlyLock();
+  const page = readOnly ? { ...props, actions: [lock, ...(props.actions ?? [])] } : props;
+  return page.largeTitle ? <LargeTitlePage {...page} /> : <CompactPage {...page} />;
+}
+
+/** A member's page only admins change: a lock in the bar, its tap says why (the greyed form already shows it). */
+function useReadOnlyLock(): HeaderAction {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const label = t("settings.readOnly");
+  return { icon: "lock", sf: "lock", label, onPress: () => toast({ title: label, icon: "lock" }) };
 }
 
 interface SettingsPageProps {
@@ -78,6 +89,12 @@ interface SettingsPageProps {
   right?: ReactNode;
   /** The bar's buttons as the system's own (Convites' "+", a "…" menu): `PushedHeader`'s `actions`. */
   actions?: HeaderAction[];
+  /**
+   * A member on a page only admins change, its form shown greyed: a lock in the bar, before `actions`. The bar shows
+   * one of `action`, `actions` and `right`, so a read-only page passes neither `action` nor `right` (a member has no
+   * word to save with). A page that shows a member nothing at all keeps `ReadOnlyNote` as its one line instead.
+   */
+  readOnly?: boolean;
   /**
    * The action's word is saving, the page locked under it: on Android the word's button keeps its place, with its own
    * spinner; on iOS, and on a page with no word, a spinner in the word's place.
@@ -423,7 +440,7 @@ export function TerminalFallback({ command, label }: { command: string | null; l
 }
 
 /**
- * A terminal command (or anything to paste), in mono (it is code), and Copiar under it; `copiedTitle`: the toast
+ * A terminal command (or anything to paste), in mono (it is code), with a copy button at its end; `copiedTitle`: the toast
  * ("Comando copiado. Cole no Terminal…" by default), which `copyText` shows only where the system doesn't confirm a copy
  * itself (Android 13 and later do). `sensitive`: a token or a secret, kept out of Android's preview of the copy and out
  * of the keyboard's clipboard suggestions.
@@ -449,24 +466,25 @@ export function CommandBlock({
   return (
     <GroupedList>
       <View style={styles.command}>
-        <Text selectable style={[styles.mono, { color: c.ink }]}>
+        <Text selectable style={[styles.mono, styles.commandText, { color: c.ink }]}>
           {command}
         </Text>
+        <IconButton
+          small
+          icon={copied ? "check" : "copy"}
+          label={copied ? t("common.copied") : t("common.copy")}
+          onPress={() =>
+            void copyText(command, {
+              sensitive,
+              confirm: () => toast({ title: copiedTitle ?? t("machines.commandCopied"), icon: "copy" }),
+            }).then((ok) => {
+              if (!ok) return;
+              successHaptic();
+              setCopied(true);
+            })
+          }
+        />
       </View>
-      <GroupedRow
-        icon={copied ? "check" : "copy"}
-        label={copied ? t("common.copied") : t("common.copy")}
-        onPress={() =>
-          void copyText(command, {
-            sensitive,
-            confirm: () => toast({ title: copiedTitle ?? t("machines.commandCopied"), icon: "copy" }),
-          }).then((ok) => {
-            if (!ok) return;
-            successHaptic();
-            setCopied(true);
-          })
-        }
-      />
     </GroupedList>
   );
 }
@@ -514,8 +532,9 @@ const styles = StyleSheet.create({
   gap: { height: 14 },
   // The page's line, in the lists' text column (the footers'); what follows brings its own room above it.
   line: { paddingHorizontal: 16, paddingBottom: 8 },
-  // The command's words where the rows' words start (16 in), as the Copy row's under it.
-  command: { paddingHorizontal: 16, paddingVertical: 12 },
+  // The command's words where the rows' words start (16 in), as a grouped row's.
+  command: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 16, paddingRight: 8, paddingVertical: 8 },
+  commandText: { flex: 1, minWidth: 0 },
   mono: { fontFamily: MONO, fontSize: 13, lineHeight: 19 },
   track: { height: 6, borderRadius: 999, overflow: "hidden" },
   done: { height: 6, borderRadius: 999 },

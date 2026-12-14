@@ -1415,19 +1415,6 @@
   gap: 8px;
   margin-top: 12px;
 }
-.dlp__marks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 22px;
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--ink2);
-  font-size: 14px;
-}
-.dlp__marks .ac-icon {
-  color: var(--faint);
-}
 /* A list's heading, 8 over its list. */
 .dlp__guide-head {
   display: flex;

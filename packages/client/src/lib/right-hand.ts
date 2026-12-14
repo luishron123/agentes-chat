@@ -310,12 +310,12 @@ export const leadsWithPlan = (
 ) => agent.builtin === "right_hand" && Boolean(agent.setup) && may.owner && Boolean(may.waitsForPlan) && may.pay;
 
 /**
- * The line under its greeting: on a billing hold with no team yet, how the team comes and that it works with the
- * plan; otherwise what it does (once a team is here, the checklist's plan row, which leads it while the workspace
- * waits for its first plan, and the hold's banner already say the plan; ADR 0162).
+ * The line under its greeting, only on a billing hold with no team yet: how the team comes and that it works with the
+ * plan. Otherwise the greeting says it alone (once a team is here, the checklist's plan row and the hold's banner
+ * already say the plan; ADR 0162).
  */
 export const introLeadKey = (held: boolean, hasTeam: boolean) =>
-  held && !hasTeam ? ("rightHand.intro.heldLead" as const) : ("rightHand.intro.lead" as const);
+  held && !hasTeam ? ("rightHand.intro.heldLead" as const) : null;
 
 /**
  * The right hand's stored greeting of someone who joined the workspace (`meta.bodyCode`, worded by

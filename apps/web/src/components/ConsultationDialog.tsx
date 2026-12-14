@@ -14,7 +14,7 @@ import {
   openableConsultation,
   thoughtWithLine,
 } from "@agenteschat/client/lib/consult-group";
-import { clockAt, dayLabel, firstName, joinNames, namesText } from "@agenteschat/client/lib/format";
+import { dayLabel, firstName, joinNames, namesText } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { buildTimeline } from "@agenteschat/client/lib/timeline";
 import { Button, cx, DayDivider, Dialog, DialogFooter, Icon, Segmented } from "@agenteschat/ui";
@@ -170,13 +170,19 @@ export function ConsultationDialog({
   const said =
     query.data?.messages.some((m) => m.author.id === c?.consultedAgentId && m.channelId !== channelId) ?? false;
 
-  // Read only. The button beside it talks to the agent that asked: the words say so only where there is none.
-  const readOnly = (
+  // Read only. Beside the button that talks to the agent that asked, a lock says it on hover; with no such button, the
+  // words say it and where to steer.
+  const readOnly = asker ? (
+    <span className="consult-dialog__lock" title={t("chat.consultPanel.readOnly")}>
+      <Icon name="lock" size={16} />
+      <span className="ac-visually-hidden">{t("chat.consultPanel.readOnly")}</span>
+    </span>
+  ) : (
     <span className="ac-iconline">
       <Icon name="lock" size={16} />
       <span>
-        <b>{t("chat.consultPanel.readOnly")}</b>
-        {!asker && ` ${t("chat.consultPanel.steer", { name: from.name, context: from.context })}`}
+        <b>{t("chat.consultPanel.readOnly")}</b>{" "}
+        {t("chat.consultPanel.steer", { name: from.name, context: from.context })}
       </span>
     </span>
   );
@@ -251,15 +257,6 @@ export function ConsultationDialog({
           <MetaLine
             where={
               channelName ? t("chat.consultPanel.where", { channel: channelName }) : t("chat.consultPanel.whereDm")
-            }
-            parts={
-              // Its own exchange's, also with the whole conversation around it.
-              c && query.data?.messages.length
-                ? [
-                    t("chat.consultPanel.messages", { count: query.data.messages.length }),
-                    clockAt(i18n.language, c.createdAt),
-                  ]
-                : []
             }
           />
         }

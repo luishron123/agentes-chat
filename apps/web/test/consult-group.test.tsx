@@ -271,7 +271,8 @@ describe("the talk line before the reply that asked (ConsultPairRow)", () => {
     expect(panel()?.querySelector(".consult-title")?.textContent).toBe("AdaAtlas");
     expect(panel()?.textContent).toContain("E o câmbio?");
     expect(panel()?.textContent).not.toContain("Subiu 6 pb.");
-    expect(meta()).toContain("1 mensagem");
+    // The header says where, never a count or a time.
+    expect(meta()).not.toContain("mensage");
     const choices = within(panel() as HTMLElement).getAllByRole("radio");
     expect(choices.map((c) => c.textContent)).toEqual([
       `Pergunta ${clockAt("pt-BR", q1.createdAt)}respondeu`,
@@ -282,7 +283,6 @@ describe("the talk line before the reply that asked (ConsultPairRow)", () => {
     await settle(3);
     expect(panel()?.textContent).toContain("Subiu 6 pb.");
     expect(panel()?.textContent).not.toContain("E o câmbio?");
-    expect(meta()).toContain(`2 mensagens·${clockAt("pt-BR", q1.createdAt)}`);
     await act(async () => fireEvent.click(choices[1] as HTMLElement));
     await settle(3);
     expect(panel()?.textContent).toContain("E o câmbio?");
@@ -297,8 +297,6 @@ describe("the talk line before the reply that asked (ConsultPairRow)", () => {
     await settle(3);
     Element.prototype.scrollIntoView = scrollIntoView;
     expect(panel()?.textContent).toContain("Subiu 6 pb.");
-    // The header stays its own exchange's.
-    expect(meta()).toContain("1 mensagem");
     expect(landed.at(-1)?.nextElementSibling?.textContent).toContain("E o câmbio?");
     expect(within(panel() as HTMLElement).queryByRole("button", { name: "Ver a conversa inteira" })).toBeNull();
   });

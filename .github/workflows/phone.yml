@@ -10,8 +10,12 @@ name: Phone screenshots
 # main pictures whole, and when GitHub does not say which of main's runs to compare with: a run never says that nothing
 # changed without comparing. No branch rule requires it.
 # That a store build holds none of the made-up workspace is checked in ci.yml, whose result is required.
+#
+# A pull request is pictured only while it has the label "pictures" (adding it starts a run), as in catalog.yml. ci.yml's
+# check job runs the picture scripts' tests on every pull request that touches them. Main's runs are as before.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths: &paths
       - "apps/mobile/**"
       - "packages/adapters/**"
@@ -66,9 +70,12 @@ on:
 permissions:
   contents: read
 
-# A newer push supersedes a pull request's running build; every commit on main keeps its own.
+# A newer push supersedes a pull request's running build; every commit on main keeps its own. Another label added to a
+# pull request starts a run that pictures nothing: a group of its own, so it never cancels the running one.
 concurrency:
-  group: phone-${{ github.ref }}-${{ inputs.ios_simulator && 'perf-chat' || github.ref == 'refs/heads/main' && github.sha || 'latest' }}
+  group: >-
+    phone-${{ github.ref }}-${{ inputs.ios_simulator && 'perf-chat' || github.ref == 'refs/heads/main' && github.sha ||
+    github.event.action == 'labeled' && github.event.label.name != 'pictures' && github.run_id || 'latest' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
@@ -216,9 +223,13 @@ jobs:
           path: ${{ runner.temp }}/timing
 
   # The app the parts picture, made once: this commit's JavaScript on the made-up workspace in the native app, which is
-  # built only when its fingerprint or its images change (about 25 minutes) and otherwise taken from the cache.
+  # built only when its fingerprint or its images change (about 25 minutes) and otherwise taken from the cache. A pull
+  # request without the label "pictures", or one given another label, skips it, and with it every job after.
   app:
-    if: ${{ !inputs.ios_simulator }}
+    if: >-
+      ${{ !inputs.ios_simulator && (github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'pictures') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'pictures'))) }}
     name: Phone app for the screenshots
     runs-on: ubuntu-latest
     timeout-minutes: 60

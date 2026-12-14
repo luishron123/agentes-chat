@@ -84,7 +84,7 @@ const meta = {
     label: "Message to #acme-ops",
     sendLabel: "Send",
     sendText: "Send ↵",
-    placeholder: "Message #acme-ops · use @ to call an agent",
+    placeholder: "Message #acme-ops",
   },
   decorators: [
     (Story) => (

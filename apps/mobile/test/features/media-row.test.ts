@@ -50,11 +50,10 @@ describe("MediaRow", () => {
     expect(parts).not.toContain("numberOfLines={3}");
   });
 
-  test("Definir status' preview: what it is over the row, your face and name on one line, your status under them", () => {
+  test("Definir status has no preview of yourself: the line and Aparecer como say it", () => {
     const screen = src("features/status/StatusScreen.tsx");
-    expect(screen).toContain("<WithPresence size={MEDIA_ROW.card.face} presence={shown} ring={c.raised}>");
-    expect(screen).toMatch(/name=\{name\}\s*>\s*<Text variant="small" tone="muted">/);
-    expect(screen).toContain("preview: { gap: 8, paddingHorizontal: 16, paddingVertical: 14 },");
+    expect(screen).not.toContain("WithPresence");
+    expect(screen).not.toContain("presence.howOthersSee");
   });
 
   test("a grouped row with a lead and lines under its label: lead, label and end on one line, the rest under", () => {
@@ -90,8 +89,8 @@ describe("MediaRow", () => {
       // Add to role's people: a name and an email beside a small face, no media row.
       ["features/roles/PeopleScreen.tsx", 2],
       ["features/roles/LookScreen.tsx", 1],
-      ["features/vault/VaultScreen.tsx", 3],
-      ["features/vault/parts.tsx", 3],
+      ["features/vault/VaultScreen.tsx", 2],
+      ["features/vault/parts.tsx", 1],
     ];
     for (const [file, count] of uses)
       expect([file, src(file).match(/^\s*media(: true,)?$/gm)?.length ?? 0]).toEqual([file, count]);

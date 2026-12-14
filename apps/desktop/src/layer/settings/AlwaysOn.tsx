@@ -2,7 +2,8 @@
  * The Overview's "Always ready" (ADR 0265 §7): this computer's essentials, one row each with what it is, a line, and
  * at the end "On" in the ok colour or its one fix. What needs the person comes first. The three macOS permissions are
  * one row ("macOS permissions"): on when all are, else the ones still off and the fix for the first. Asking for Screen
- * Recording or Full Disk Access keeps Settings to open again when macOS reopens the app.
+ * Recording or Full Disk Access keeps Settings to open again when macOS reopens the app. Rows that are on fold into one
+ * row whose ⓘ names them, so what needs the person stands alone at the top.
  */
 import { Icon, type IconName, PixelSpinner, Section, SettingRow } from "@agenteschat/ui";
 import { useEffect, useState } from "react";
@@ -129,15 +130,21 @@ export function AlwaysOn({ essentials, chooseReach }: { essentials: Essentials; 
     i18n.language,
   );
   const reopen = mac && (grants.grants?.screen === "off" || grants.grants?.disk === "off");
+  const reachUnder = reach.reaching || reach.problem;
+  // Rows that are on and carry nothing under them fold into one "Everything (else) ✓ On" row, named behind its ⓘ.
+  const folds = (r: Row) =>
+    r.state === "on" && !(r.id === "permissions" && (reopen || resumed)) && !(r.id === "reach" && reachUnder);
+  const shown = rows.filter((r) => !folds(r));
+  const folded = rows.filter(folds);
 
   return (
     <>
       <Section>
-        {rows.map(({ id, state, essential, optional }) => {
+        {shown.map(({ id, state, essential, optional }) => {
           const off = state === "off";
           const line =
             id !== "permissions"
-              ? essentialLine(t, i18n.language, essential, local)
+              ? essentialLine(t, essential, local)
               : off
                 ? t("desktop.settings.essentials.permissionsOff", { names: offNames })
                 : null;
@@ -153,7 +160,7 @@ export function AlwaysOn({ essentials, chooseReach }: { essentials: Essentials; 
                   <span className="dk-help" aria-live="polite">
                     {reopen ? t("desktop.prepare.reopen") : t("desktop.prepare.tookEffect")}
                   </span>
-                ) : id === "reach" && (reach.reaching || reach.problem) ? (
+                ) : id === "reach" && reachUnder ? (
                   <ReachRows control={reach} port={local.port} />
                 ) : undefined
               }
@@ -170,6 +177,19 @@ export function AlwaysOn({ essentials, chooseReach }: { essentials: Essentials; 
             </SettingRow>
           );
         })}
+        {folded.length > 0 && (
+          <SettingRow
+            title={t(
+              shown.length > 0 ? "desktop.settings.essentials.restOn" : "desktop.settings.essentials.everythingOn",
+            )}
+            hint={listNames(
+              folded.map((r) => t(TITLE[r.id])),
+              i18n.language,
+            )}
+          >
+            <OnText>{t("desktop.settings.essentials.on")}</OnText>
+          </SettingRow>
+        )}
       </Section>
       {reach.dialog}
     </>

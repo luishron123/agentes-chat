@@ -28,7 +28,6 @@ import {
   MoreMenu,
   Segmented,
   Select,
-  SettingNote,
 } from "@agenteschat/ui";
 import type { TFunction } from "i18next";
 import { useState } from "react";
@@ -231,7 +230,6 @@ function ConnectForm({
           {t("common.cancel")}
         </Button>
       </span>
-      <SettingNote icon="lock">{t("vault.connections.sealed")}</SettingNote>
     </form>
   );
 }

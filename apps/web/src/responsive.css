@@ -211,6 +211,13 @@
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent), var(--scroll-strip);
     mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent), var(--scroll-strip);
   }
+  /* As a dialog's (components.css): it ends past a small button's 44 target, the 10 and the 6 that target runs past
+     its 32 plate, or the last message's × (a failed run's) makes it scroll by a sliver. */
+  @media (pointer: coarse) {
+    .channel__messages {
+      padding-bottom: var(--space-4);
+    }
+  }
   .channel__messages .ac-msg:not([data-look="bubbles"], [data-look="compact"]) {
     --msg-lead: calc(var(--name-face) + 10px);
   }
@@ -307,11 +314,9 @@
   .wiki-editor__text {
     font-size: 16px;
   }
-  /* No keyboard hints on a touch screen or at phone width (the kit's own: components.css). A hint whose words only
-     follow its keys goes with them. */
+  /* No keyboard hints on a touch screen or at phone width (the kit's own: components.css). */
   .sidebar__goto-keys,
-  .wiki-suggest .ac-kbd,
-  .newag__hint:has(> .ac-kbd) {
+  .wiki-suggest .ac-kbd {
     display: none;
   }
 }

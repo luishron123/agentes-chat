@@ -69,8 +69,9 @@ describe("on hold: a line on top of the work area", () => {
     const { set } = await open({ state: "hold", reason: "verificação de pagamento" });
     const banner = () => screen().getByRole("region", { name: STATUS });
     expect(banner().textContent).toContain("Este workspace está em espera: verificação de pagamento");
-    // "Em espera" said once, by its line: under it what still works, and that the agents are paused.
-    expect(banner().textContent).toContain("Dá para ler e escrever normalmente. Os agentes estão pausados.");
+    // "Em espera" said once, by its line: under it that the agents are paused.
+    expect(banner().textContent).toContain("Os agentes estão pausados.");
+    expect(banner().textContent).not.toContain("ler e escrever");
     // Where to ask: nobody named on this server, so whoever runs it.
     expect(banner().textContent).toContain("Precisa de ajuda? Fale com quem cuida deste servidor.");
     // People still read and write: the chat is there under it.
@@ -79,8 +80,7 @@ describe("on hold: a line on top of the work area", () => {
     await set({ state: "hold", reason: null });
     expect(banner().textContent).toContain("Os agentes deste workspace estão pausados para uma revisão.");
     expect(banner().textContent).not.toContain("pagamento");
-    // Its line already says the agents are paused: under it, only what still works, never the pause again.
-    expect(banner().textContent).toContain("Dá para ler e escrever normalmente.");
+    // Its line already says the agents are paused: nothing under it says it again.
     expect(banner().textContent).not.toContain("Os agentes estão pausados");
 
     await set({ state: "active", reason: null });

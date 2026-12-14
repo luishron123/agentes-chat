@@ -55,7 +55,6 @@ import { VideoFirstFrame, VideoPlayer } from "./VideoPlayer";
 
 export interface MessageFile {
   id: string;
-  version?: number;
   title: string;
   deleted: boolean;
   /** A picture's size, from its ref on the message (`artifactsOf`). */
@@ -91,13 +90,14 @@ export function MessageFiles({ files: all, align = "start" }: { files: MessageFi
       setWhole(true);
       return;
     }
-    const refs = all.flatMap((f) => (f.deleted ? [] : [{ id: f.id, version: f.version, title: f.title }]));
-    void openOne({ id: first.id, version: first.version, title: first.title }, refs);
+    const refs = all.flatMap((f) => (f.deleted ? [] : [{ id: f.id, title: f.title }]));
+    void openOne({ id: first.id, title: first.title }, refs);
   };
   const live = files.filter((f) => !f.deleted);
+  // A file in a message is the file as it is now, whichever version the message named: older ones open from Versões.
   const queries = useArtifacts(
     orgId,
-    live.map((f) => (f.version !== undefined ? { id: f.id, version: f.version } : { id: f.id })),
+    live.map((f) => ({ id: f.id })),
   );
   // The room the files have, kept across the list's unmounts: a row coming back draws its pictures at their size from
   // its first frame, not at the widest and then narrower (shorter), moving the rows under it.
@@ -158,7 +158,7 @@ export function MessageFiles({ files: all, align = "start" }: { files: MessageFi
   // The message's pictures and videos in the order they show (pictures, then videos; beside other files the videos
   // come first, the pictures among the tiles): whichever is tapped, the viewer pages through them all.
   const media: FileRef[] = (tiles.length > 0 ? [...videos, ...images] : [...pictures, ...videos]).map(
-    ({ file, detail }) => ({ id: file.id, version: file.version, title: file.title, detail }),
+    ({ file, detail }) => ({ id: file.id, title: file.title, detail }),
   );
   // The pictures, videos, PDFs and pages here that have comments (ADR 0208), in the message's order: each gets its
   // line.
@@ -176,19 +176,14 @@ export function MessageFiles({ files: all, align = "start" }: { files: MessageFi
           <FileHold
             file={only.file}
             detail={only.detail}
-            onOpen={() =>
-              openMedia(
-                { id: only.file.id, version: only.file.version, title: only.file.title, detail: only.detail },
-                media,
-              )
-            }
+            onOpen={() => openMedia({ id: only.file.id, title: only.file.title, detail: only.detail }, media)}
           >
             {(onHold) => (
               <InlineImage
                 file={only.file}
                 box={onlyBox}
                 label={only.detail?.title || only.file.title}
-                opens={{ id: only.file.id, version: only.file.version, title: only.file.title, detail: only.detail }}
+                opens={{ id: only.file.id, title: only.file.title, detail: only.detail }}
                 siblings={media}
                 onHold={onHold}
               />
@@ -247,7 +242,7 @@ export function MessageFiles({ files: all, align = "start" }: { files: MessageFi
           media={kind}
           onPress={() =>
             openFile(
-              { id: file.id, version: file.version, title: file.title, detail },
+              { id: file.id, title: file.title, detail },
               // A PDF or a page opens on its own screen; a picture or a video among the message's.
               kind === "pdf" || kind === "page" ? undefined : media,
             )
@@ -290,7 +285,6 @@ function InlineAudio({
       <FileVoice
         id={file.id}
         name={title}
-        version={file.version}
         wave={detail?.content.kind === "file" ? detail.content.wave : undefined}
         fallback={
           <AttachmentTile
@@ -307,7 +301,7 @@ function InlineAudio({
       />
       <PressScale
         haptic={false}
-        onPress={() => openFile({ id: file.id, version: file.version, title: file.title, detail })}
+        onPress={() => openFile({ id: file.id, title: file.title, detail })}
         onLongPress={onHold}
         accessibilityRole="button"
         accessibilityLabel={t("artifacts.open", { title })}
@@ -342,10 +336,10 @@ function InlineImage({
   const { t } = useTranslation();
   const orgId = useOrgId();
   const c = useColors();
-  // The message's own version, from the first frame: switched to the details' once they came, the address and the
-  // cache key changed, and the picture went blank and faded in again. The server's small copy at the box's pixels
+  // The newest version from the first frame, never switched to the details' once they came: the address and the cache
+  // key would change, and the picture go blank and fade in again. The server's small copy at the box's pixels
   // (`useTilePicture`); the lightbox opens on it and draws the whole picture over it.
-  const picture = useTilePicture(orgId, file.id, file.version, {
+  const picture = useTilePicture(orgId, file.id, undefined, {
     points: Math.max(width, height),
     small: makesSmall(opens.detail, file.title),
   });
@@ -399,7 +393,7 @@ function InlineImage({
 /**
  * A video on a message: its first frame; a tap plays it in place, its corner opens it in the viewer among the
  * message's pictures and videos (`siblings`); one this phone can't play becomes the file's card. Its link is read once,
- * at the version the message names, so a link refreshed later never reloads the frame (a flash); it's read again when
+ * at the newest version, so a link refreshed later never reloads the frame (a flash); it's read again when
  * the row comes back, or when it plays here from a link about to run out (`renewLink`).
  */
 function InlineVideo({
@@ -418,7 +412,7 @@ function InlineVideo({
   const cardCorners = useMessageCardCorners();
   const orgId = useOrgId();
   const c = useColors();
-  const link = useRemoteFile(orgId, file.id, file.version, { once: true });
+  const link = useRemoteFile(orgId, file.id, undefined, { once: true });
   const [failed, setFailed] = useState(false);
   // Its own shape from the first frame when the server read its size (its file's details, else its ref).
   const box = videoBox(
@@ -439,19 +433,17 @@ function InlineVideo({
     <View>
       {source ? (
         <VideoPlayer
-          key={`${file.id}@${file.version ?? "latest"}`}
+          key={file.id}
           source={source}
           linkReadAt={link.dataUpdatedAt}
           renewLink={renewLink}
-          stillKey={pictureKey(file.id, file.version)}
+          stillKey={pictureKey(file.id)}
           onLongPress={onHold}
           name={info?.name || file.title}
           width={box.width}
           height={box.height}
           // Its corner opens the same viewer as the pictures: one place where media opens.
-          opens={
-            detail ? { file: { id: file.id, version: file.version, title: file.title, detail }, siblings } : undefined
-          }
+          opens={detail ? { file: { id: file.id, title: file.title, detail }, siblings } : undefined}
           onFailed={() => setFailed(true)}
         />
       ) : (

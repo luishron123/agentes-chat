@@ -974,7 +974,7 @@ export function BrowserCard({
 
   if (profile && handedProfile && !inControl) {
     return (
-      <div className="brw-ac" ref={root}>
+      <div className="brw-ac ac-msgcard" ref={root}>
         <p className="cmp-status is-done ac-iconline">
           <Icon name="check" size={14} />
           <span>
@@ -995,7 +995,7 @@ export function BrowserCard({
     const byName = stopped.by && stopped.by !== me.user.id ? dir.memberById.get(stopped.by)?.name : undefined;
     const time = stopped.at ? formatTime(i18n.language, stopped.at) : "";
     return (
-      <div className="brw-ac" ref={root}>
+      <div className="brw-ac ac-msgcard" ref={root}>
         <div className="brw-ac__head">
           <span className="brw-stile brw-stile--lg" aria-hidden="true">
             <Icon name="stop" size={14} />

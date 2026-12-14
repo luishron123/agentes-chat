@@ -110,23 +110,29 @@ export function ScopeRows({
   const { t } = useTranslation();
   return (
     <>
-      <GroupedHeader>{t("mobile.vault.scope.title")}</GroupedHeader>
+      {/* What each means behind the header's ⓘ: the two names and their marks say it at a glance. */}
+      <GroupedHeader
+        hint={{
+          name: t("common.about", { label: t("mobile.vault.scope.title") }),
+          text: t("common.joinSentences", {
+            a: t("mobile.vault.scope.personalText"),
+            b: t("mobile.vault.scope.teamText"),
+          }),
+        }}
+      >
+        {t("mobile.vault.scope.title")}
+      </GroupedHeader>
       <GroupedList>
         <GroupedRow
           icon="lock"
           label={t("mobile.vault.scope.personal")}
-          sub={t("mobile.vault.scope.personalText")}
-          subLines={2}
-          media
           checked={scope === "personal"}
           onPress={() => onChange("personal")}
         />
         <GroupedRow
           icon="members"
           label={t("mobile.vault.scope.team")}
-          sub={canTeam ? t("mobile.vault.scope.teamText") : t("mobile.vault.scope.teamLocked")}
-          subLines={2}
-          media
+          {...(canTeam ? {} : { sub: t("mobile.vault.scope.teamLocked"), subLines: 2, media: true })}
           checked={scope === "team"}
           disabled={!canTeam}
           faint={!canTeam}

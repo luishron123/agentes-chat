@@ -323,9 +323,6 @@
       "other": "{{count}} waiting for you"
     }
   },
-  "tray.nothingWaiting": {
-    "value": "Nothing waiting for you"
-  },
   "tray.pause": {
     "value": "Pause the agents"
   },
@@ -337,15 +334,6 @@
   },
   "tray.pauseManual": {
     "value": "Until I resume"
-  },
-  "tray.pauseAll": {
-    "value": "All workspaces"
-  },
-  "tray.pauseHint": {
-    "value": "What is already running finishes normally."
-  },
-  "tray.pauseHintServer": {
-    "value": "What is already running finishes normally. The server stays up."
   },
   "tray.resume": {
     "value": "Resume the agents"
@@ -398,8 +386,14 @@
   "tray.pausedBody": {
     "value": "No agent, from any workspace, starts anything new on this {{device}}."
   },
-  "tray.pausedSomeBody": {
-    "value": "On hold: {{orgs}}. The other workspaces' agents keep working."
+  "tray.pausedSomeUntil": {
+    "value": "{{orgs}} paused until {{time}}"
+  },
+  "tray.pausedSomeUntilResume": {
+    "value": "{{orgs}} paused until you resume"
+  },
+  "tray.pausedOthersBody": {
+    "value": "The other workspaces' agents keep working."
   },
   "tray.alsoWorksFor": {
     "value": "Also works for {{orgs}}"
@@ -530,9 +524,6 @@
       "other": "{{count}} things need you"
     }
   },
-  "tray.allSet": {
-    "value": "All set"
-  },
   "tray.thisDevice": {
     "value": "This {{device}}"
   },
@@ -608,9 +599,6 @@
   "first.addTitle": {
     "value": "Add a workspace"
   },
-  "first.addLead": {
-    "value": "The ones you have stay here, each with its own sign-in."
-  },
   "first.addCloud": {
     "value": "Create a workspace on agentes.chat"
   },
@@ -625,9 +613,6 @@
   },
   "first.welcome.title": {
     "value": "Welcome to agentes.chat"
-  },
-  "first.welcome.lead": {
-    "value": "Your team of AI agents, working with you in the chat."
   },
   "first.welcome.google": {
     "value": "Continue with Google"
@@ -644,20 +629,8 @@
   "first.welcome.here": {
     "value": "Run free on this {{device}}"
   },
-  "first.welcome.hereText": {
-    "value": "Your data stays here. No cloud account."
-  },
   "first.welcome.company": {
     "value": "Sign in to a server"
-  },
-  "first.welcome.companyText": {
-    "value": "One you or your team run, by its address."
-  },
-  "first.welcome.install": {
-    "value": "Installing it on a server?"
-  },
-  "first.welcome.installLink": {
-    "value": "See how"
   },
   "first.welcome.foundTailnet": {
     "value": "agentes.chat is on your network"
@@ -674,38 +647,20 @@
   "first.run.ownerTitle": {
     "value": "Who will be the owner?"
   },
-  "first.run.ownerLead": {
-    "value": "You sign in with this email and invite whoever you want later. Everything is kept on this {{device}}."
-  },
   "first.run.usage": {
     "value": "Send anonymous usage statistics"
-  },
-  "first.run.usageText": {
-    "value": "Counts, never messages, files or names."
   },
   "first.run.whereTitle": {
     "value": "Where will you use it?"
   },
-  "first.run.whereLead": {
-    "value": "You can change it anytime."
-  },
   "first.run.everywhere": {
     "value": "On this {{device}}, your phone and your team"
-  },
-  "first.run.everywhereText": {
-    "value": "Through Tailscale or an address of yours."
   },
   "first.run.hereOnly": {
     "value": "Only on this {{device}}"
   },
-  "first.run.hereOnlyText": {
-    "value": "The phone can come later."
-  },
   "first.run.netTitle": {
     "value": "How do the phone and the team get here?"
-  },
-  "first.run.netLead": {
-    "value": "You can change it later in Settings."
   },
   "first.run.later": {
     "value": "Do it later"
@@ -713,8 +668,8 @@
   "first.run.changeAddress": {
     "value": "Change the address"
   },
-  "first.run.ask": {
-    "value": "<b>One click left.</b> On the Tailscale page that opened, click <b>Enable</b> to secure your address."
+  "first.run.askLine": {
+    "value": "On the Tailscale page that opened, click <b>Enable</b>."
   },
   "first.run.askOpen": {
     "value": "Open the page"
@@ -755,14 +710,8 @@
   "reach.tailscale": {
     "value": "Through Tailscale"
   },
-  "reach.tailscaleText": {
-    "value": "Free. A private network between your devices and your team's."
-  },
   "reach.address": {
     "value": "Through an address of mine"
-  },
-  "reach.addressText": {
-    "value": "A tunnel on this {{device}} that already leads here."
   },
   "reach.checking": {
     "value": "Checking Tailscale on this {{device}}…"
@@ -772,9 +721,6 @@
   },
   "reach.download": {
     "value": "Download Tailscale"
-  },
-  "reach.downloadNote": {
-    "value": "From Tailscale's own site."
   },
   "reach.openApp": {
     "value": "Open Tailscale and sign in"
@@ -787,12 +733,6 @@
   },
   "reach.waitNow": {
     "value": "Waiting for Tailscale…"
-  },
-  "reach.waitInstall": {
-    "value": "Install it, open it and sign in. This goes on by itself."
-  },
-  "reach.waitSignIn": {
-    "value": "Sign in there. This goes on by itself."
   },
   "reach.addressLabel": {
     "value": "Your address"
@@ -854,23 +794,14 @@
   "place.goBox": {
     "value": "See how to install"
   },
-  "place.haveOneLink": {
-    "value": "Sign in by its address"
-  },
   "install.title": {
     "value": "Install on a server or VPS"
-  },
-  "install.lead": {
-    "value": "It's done once. Then it keeps running by itself, even with this app closed."
   },
   "install.step1": {
     "value": "On the server, open the Terminal (or connect over SSH) and paste this"
   },
   "install.step2": {
     "value": "At the end a link shows up. Open it here and that's it."
-  },
-  "install.noLink": {
-    "value": "No link?"
   },
   "install.someoneElse": {
     "value": "Someone else will install it?"
@@ -935,9 +866,6 @@
   "connect.tailnetOff": {
     "value": "Tailscale is off on this {{device}}, so servers on your Tailscale network don't show up here."
   },
-  "connect.addressHint": {
-    "value": "An address with https, or its Tailscale one, which ends in .ts.net."
-  },
   "connect.checkUpdates": {
     "value": "Check for updates"
   },
@@ -979,9 +907,6 @@
   },
   "here.again": {
     "value": "It ran here before, and its data is still in {{path}}."
-  },
-  "here.ownerNone": {
-    "value": "No account is left on it. Your name and email make you its new owner."
   },
   "here.name": {
     "value": "Your name"
@@ -1036,9 +961,6 @@
   },
   "here.step.database": {
     "value": "Making room for your data"
-  },
-  "here.step.databaseNote": {
-    "value": "first time only"
   },
   "here.step.start": {
     "value": "Turning agentes.chat on"
@@ -1186,9 +1108,6 @@
   },
   "link.thisServer": {
     "value": "agentes.chat on this {{device}}"
-  },
-  "link.tailnetHelp": {
-    "value": "It's on a Tailscale network: it only opens on devices connected to Tailscale with the same account."
   },
   "servers.title": {
     "value": "Servers"
@@ -1370,9 +1289,6 @@
   "server.stopForget": {
     "value": "Don't start it with the app"
   },
-  "server.stopNote": {
-    "value": "Stopping cuts everyone off, the phone included."
-  },
   "server.stopTitle": {
     "value": "Stop agentes.chat on this {{device}}?"
   },
@@ -1396,9 +1312,6 @@
   },
   "server.reachOffConfirm": {
     "value": "Turn off"
-  },
-  "server.failingWhy": {
-    "value": "The details and the logs say why."
   },
   "server.showLogs": {
     "value": "Show the logs"
@@ -1433,12 +1346,6 @@
   "server.restartedBody": {
     "value": "It comes back by itself. If it keeps happening, open the app to see why."
   },
-  "server.installedVersion": {
-    "value": "Installed package version"
-  },
-  "server.internalVersion": {
-    "value": "Internal server version"
-  },
   "server.updatesWithApp": {
     "value": "Updating the app updates agentes.chat on this {{device}} too."
   },
@@ -1457,12 +1364,6 @@
   "server.nightlyLast": {
     "value": "At {{at}} · last one {{time}}"
   },
-  "server.nightlyNone": {
-    "value": "At {{at}} · no backup yet"
-  },
-  "server.lastBackup": {
-    "value": "Last one {{time}}"
-  },
   "server.noBackup": {
     "value": "No backup yet"
   },
@@ -1474,9 +1375,6 @@
   },
   "server.copyToText": {
     "value": "Each new backup is copied to this folder too, like a USB drive or iCloud Drive. The two newest stay there."
-  },
-  "server.copyToNone": {
-    "value": "Only on this {{device}}"
   },
   "server.copyToStop": {
     "value": "Stop copying"
@@ -1601,20 +1499,11 @@
   "pair.canDo": {
     "value": "What agents can do here"
   },
-  "pair.foldersLater": {
-    "value": "No folders of yours yet. Add them later in Settings › Folders and tools."
-  },
   "pair.linkTitle": {
     "value": "Connect this {{device}} to {{org}}?"
   },
   "pair.connectTitle": {
     "value": "Connect this {{device}}?"
-  },
-  "pair.askedBy": {
-    "value": "Asked by"
-  },
-  "pair.from": {
-    "value": "From"
   },
   "pair.linkBody": {
     "value": "If you didn't ask for this, choose Not now."
@@ -1679,20 +1568,11 @@
   "pair.failedTitle": {
     "value": "Couldn't connect this {{device}}"
   },
-  "pair.notUsing": {
-    "value": "Its agents don't use this {{device}}"
-  },
   "sheets.step": {
     "value": "This {{device}} · {{at}} of {{total}}"
   },
-  "sheets.stepOnly": {
-    "value": "This {{device}}"
-  },
   "sheets.ready.title": {
     "value": "Get this {{device}} ready for {{org}}'s agents?"
-  },
-  "sheets.ready.lead": {
-    "value": "With it, they do more from here, while the {{device}} is on."
   },
   "sheets.ready.browser": {
     "value": "The agents' own browser"
@@ -1727,17 +1607,11 @@
   "sheets.ready.loginDesc": {
     "value": "So agents come back without you having to remember."
   },
-  "sheets.ready.help": {
-    "value": "Change it any time in Settings › This {{device}}."
-  },
   "sheets.ready.allow": {
     "value": "Get it ready"
   },
   "sheets.prepare.title": {
     "value": "macOS asks three things, once"
-  },
-  "sheets.prepare.lead": {
-    "value": "Without them, agents stop in the middle of their work to ask."
   },
   "sheets.prepare.notifications": {
     "value": "Notifications"
@@ -1756,9 +1630,6 @@
   },
   "sheets.prepare.waitNotifications": {
     "value": "In the System Settings that opened, allow notifications for agentes.chat."
-  },
-  "sheets.prepare.help": {
-    "value": "If an update turns one off, we'll tell you right away."
   },
   "sheets.prepare.later": {
     "value": "Do it later"
@@ -2063,9 +1934,6 @@
   "prefs.general.title": {
     "value": "General"
   },
-  "prefs.general.thisMac": {
-    "value": "This {{device}}"
-  },
   "prefs.general.name": {
     "value": "Name"
   },
@@ -2249,12 +2117,6 @@
   "prefs.thisMac.more": {
     "value": "More for {{org}}"
   },
-  "prefs.thisMac.otherWorkspace": {
-    "value": "Another workspace"
-  },
-  "prefs.thisMac.otherWorkspaceDesc": {
-    "value": "Let a workspace on agentes.chat Cloud or on another server use this {{device}} too. Each one keeps its own sign-in."
-  },
   "prefs.thisMac.addWorkspace": {
     "value": "Add a workspace"
   },
@@ -2285,9 +2147,6 @@
   "prefs.folders.noOrgAgents": {
     "value": "No agent of this workspace uses this {{device}} yet."
   },
-  "prefs.folders.removeLabel": {
-    "value": "Remove {{folder}}"
-  },
   "prefs.folders.removeTitle": {
     "value": "Remove {{folder}}?"
   },
@@ -2308,9 +2167,6 @@
   },
   "prefs.tools.lead": {
     "value": "What agents of every workspace can run on this {{device}}."
-  },
-  "prefs.tools.connected": {
-    "value": "Connected"
   },
   "prefs.tools.commandsOn": {
     "value": "Commands are on"
@@ -2354,26 +2210,14 @@
   "prefs.accounts.signInClaude": {
     "value": "Sign in to Claude in your browser"
   },
-  "prefs.accounts.signInClaudeLead": {
-    "value": "Sign in with the account you want to add, then click Authorize."
-  },
   "prefs.accounts.signInCodex": {
     "value": "Sign in to ChatGPT in your browser"
-  },
-  "prefs.accounts.signInCodexLead": {
-    "value": "Sign in with the account you want to add."
   },
   "prefs.accounts.codeHint": {
     "value": "Type this code on the page that opens."
   },
   "prefs.accounts.codeAria": {
     "value": "Code {{code}}"
-  },
-  "prefs.accounts.wrongAccount": {
-    "value": "Signed in to the wrong account by itself? Sign out of {{product}} there and try again."
-  },
-  "prefs.accounts.wrongAccountAbout": {
-    "value": "About the wrong account"
   },
   "prefs.accounts.opening": {
     "value": "Opening your browser…"
@@ -2429,9 +2273,6 @@
   "prefs.updates.required": {
     "value": "Update to keep going"
   },
-  "prefs.updates.lastCheck": {
-    "value": "Last check: {{time}}"
-  },
   "prefs.updates.neverChecked": {
     "value": "Not checked yet"
   },
@@ -2479,9 +2320,6 @@
   },
   "prefs.updates.installerNote": {
     "value": "Open the downloaded file: it installs the new version over the old one."
-  },
-  "prefs.updates.keepNote": {
-    "value": "Your servers and settings stay."
   },
   "prefs.updates.whatsNew": {
     "value": "What's new in {{version}}"
@@ -2723,15 +2561,6 @@
   "settings.overview.allSet": {
     "value": "All set"
   },
-  "settings.overview.used": {
-    "value": "Agents of {{orgs}} use this {{device}}"
-  },
-  "settings.overview.version": {
-    "value": "version {{version}}, up to date"
-  },
-  "settings.overview.versionNewer": {
-    "value": "version {{version}}, {{latest}} is available"
-  },
   "settings.overview.always": {
     "value": "Always ready"
   },
@@ -2743,6 +2572,12 @@
   },
   "settings.essentials.allOn": {
     "value": "All on"
+  },
+  "settings.essentials.restOn": {
+    "value": "Everything else"
+  },
+  "settings.essentials.everythingOn": {
+    "value": "Everything"
   },
   "settings.essentials.turnOn": {
     "value": "Turn on"
@@ -2762,9 +2597,6 @@
   "settings.essentials.reach": {
     "value": "Reach from anywhere"
   },
-  "settings.essentials.reachOff": {
-    "value": "Only on this {{device}}. Your phone and team can't open it."
-  },
   "settings.essentials.reachDown": {
     "value": "Tailscale isn't connected on this {{device}}."
   },
@@ -2780,14 +2612,8 @@
   "settings.essentials.backup": {
     "value": "Backup every night"
   },
-  "settings.essentials.backupOff": {
-    "value": "Switched off"
-  },
   "settings.essentials.autoUpdate": {
     "value": "Updates by itself at night"
-  },
-  "settings.essentials.autoUpdateDesc": {
-    "value": "Goes back by itself if the new version doesn't open"
   },
   "settings.essentials.updateRequired": {
     "value": "This version can't keep working."
@@ -2795,23 +2621,8 @@
   "settings.essentials.awake": {
     "value": "Doesn't sleep while agents work"
   },
-  "settings.essentials.awakeOff": {
-    "value": "Restart agentes.chat here so it stays awake."
-  },
   "settings.essentials.powerRestart": {
     "value": "Starts by itself after a power cut"
-  },
-  "settings.essentials.systemOnly": {
-    "value": "Only macOS's settings turn this on."
-  },
-  "settings.server.anywhere": {
-    "value": "your phone and team can open it"
-  },
-  "settings.server.onlyHere": {
-    "value": "only on this {{device}}"
-  },
-  "settings.server.onlyHereDesc": {
-    "value": "Your phone and team can't open it."
   },
   "settings.server.wayTailscale": {
     "value": "Through Tailscale, with a lock"
@@ -2873,9 +2684,6 @@
   "settings.access.tools": {
     "value": "Tools"
   },
-  "settings.access.commandsDesc": {
-    "value": "Run as you and reach the rest of this {{device}}"
-  },
   "settings.access.notHere": {
     "value": "Not on this {{device}} yet"
   },
@@ -2911,9 +2719,6 @@
   },
   "settings.app.otherServer": {
     "value": "Another server"
-  },
-  "iphone.lead": {
-    "value": "This {{device}} does the setup. You only tap on the iPhone when a step asks."
   },
   "iphone.account": {
     "value": "Apple Account in Xcode"
@@ -3023,9 +2828,6 @@
   "cover.notAppTitle": {
     "value": "{{host}} isn't answering as agentes.chat"
   },
-  "cover.notAppLine": {
-    "value": "Something else answers at this address now."
-  },
   "cover.showAnyway": {
     "value": "Show it anyway"
   },
@@ -3051,16 +2853,16 @@
     "value": "This workspace is on the private network"
   },
   "cover.privateLine": {
-    "value": "Tailscale is off on this {{device}}. Turn it on and the workspace opens by itself."
+    "value": "Tailscale is off on this {{device}}."
   },
   "cover.privateMissing": {
-    "value": "Tailscale isn't on this {{device}} yet. Get it, sign in, and the workspace opens by itself."
+    "value": "Tailscale isn't on this {{device}} yet."
   },
   "cover.privateTray": {
     "value": "Tailscale is off on this {{device}}. Turn it on from its icon in the taskbar."
   },
   "cover.privateElsewhere": {
-    "value": "Tailscale is off on this {{device}}. Turn it on and the workspace opens by itself."
+    "value": "Tailscale is off on this {{device}}. Turn it on."
   },
   "cover.useOther": {
     "value": "Use another workspace"
@@ -3075,13 +2877,10 @@
     "value": "Send a report to agentes.chat"
   },
   "report.noteLabel": {
-    "value": "What happened? (optional)"
-  },
-  "report.notePlaceholder": {
-    "value": "What you were doing when it stopped"
+    "value": "What happened?"
   },
   "report.emailLabel": {
-    "value": "Email for a reply (optional)"
+    "value": "Email for a reply"
   },
   "report.showAll": {
     "value": "See everything that's sent"
@@ -3127,12 +2926,6 @@
   },
   "report.emailInvalid": {
     "value": "That email doesn't look right. Fix it or leave it empty."
-  },
-  "report.coverLead": {
-    "value": "We get this app's version, the server's setup steps and the last log lines. Never names, addresses or keys."
-  },
-  "report.computerLead": {
-    "value": "We get this computer's app version, its state and the last log lines. Never names, addresses or keys."
   },
   "report.oldApp": {
     "value": "This computer's agentes.chat app is too old to add its details. Update it, then try again."

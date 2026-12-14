@@ -219,7 +219,7 @@ export function MissionPlanCard({ plan: meta }: { plan: MissionPlanMeta }) {
       ? () => actions.replyToMission?.(meta.missionId, t("missions.plan.label"))
       : null;
   return (
-    <div className={investigated ? "mi-card mi-plan mi-plan--investigated" : "mi-card mi-plan"}>
+    <div className={investigated ? "mi-card ac-msgcard mi-plan mi-plan--investigated" : "mi-card ac-msgcard mi-plan"}>
       <div className="mi-plan__head">
         <span className="mi-cap">
           <ExecutorMark executor={current} agentId={m?.agentId} agentName={agentName} />
@@ -569,7 +569,7 @@ export function MissionDecisionCard({ message }: { message: Message }) {
   if (!ref) return null;
   if (!d || !mission.data) {
     return decisions.isPending || mission.isPending ? (
-      <div className="mi-card" aria-hidden="true">
+      <div className="mi-card ac-msgcard" aria-hidden="true">
         <Skeleton width="55%" height={18} />
       </div>
     ) : null;
@@ -593,7 +593,7 @@ function DecisionBody({ decision: d, mission: m }: { decision: MissionDecision; 
   const agentName = dir.agentById.get(m.agentId)?.name ?? "";
   if (d.status === "taken") {
     return (
-      <div className="mi-card">
+      <div className="mi-card ac-msgcard">
         <div className="mi-decided">
           <span className="mi-ok">
             <Icon name="check" size={16} />
@@ -645,7 +645,7 @@ function DecisionBody({ decision: d, mission: m }: { decision: MissionDecision; 
     }
   };
   return (
-    <div className="mi-card">
+    <div className="mi-card ac-msgcard">
       <div className="mi-tags">
         {d.blocking ? (
           <Chip icon="lock">{t("missions.decision.blocking")}</Chip>
@@ -764,7 +764,7 @@ export function MissionReviewCard({ message }: { message: Message }) {
   if (!ref) return null;
   if (!r || !m) {
     return reviews.isPending ? (
-      <div className="mi-card" aria-hidden="true">
+      <div className="mi-card ac-msgcard" aria-hidden="true">
         <Skeleton width="55%" height={18} />
       </div>
     ) : null;
@@ -772,7 +772,7 @@ export function MissionReviewCard({ message }: { message: Message }) {
   const who = r.decidedBy ? (dir.memberById.get(r.decidedBy)?.name ?? t("missions.someone")) : "";
   if (r.status !== "pending") {
     return (
-      <div className="mi-card">
+      <div className="mi-card ac-msgcard">
         <div className="mi-decided">
           <span className="mi-ok">
             <Icon name={r.status === "approved" ? "check" : "edit"} size={16} />
@@ -805,7 +805,7 @@ export function MissionReviewCard({ message }: { message: Message }) {
       },
     );
   return (
-    <div className="mi-card">
+    <div className="mi-card ac-msgcard">
       <div className="mi-q">
         <h3>{t("missions.review.ready", { title: r.title })}</h3>
         {r.summary && <FoldedBody body={r.summary} />}
@@ -940,7 +940,7 @@ export function MissionDeliveryCard({ message }: { message: Message }) {
   if (!ref) return null;
   if (!d || !m) {
     return deliveries.isPending ? (
-      <div className="mi-card" aria-hidden="true">
+      <div className="mi-card ac-msgcard" aria-hidden="true">
         <Skeleton width="55%" height={18} />
       </div>
     ) : null;

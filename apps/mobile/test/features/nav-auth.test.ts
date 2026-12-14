@@ -144,7 +144,7 @@ describe("signing in: the e-mail, the password and the name on one screen, each 
   test("a server the app runs on a computer: its owner's way in (that computer's QR) comes before the email", () => {
     const screen = flat(`${AUTH}/SignInScreen.tsx`);
     expect(screen).toContain('const ownerElsewhere = mode === "in" && config.data?.ownerOnItsComputer === true;');
-    expect(screen).toContain('t(ownerElsewhere ? "mobile.auth.flow.ownerElsewhere" : words.lead)');
+    expect(screen).toContain('(ownerElsewhere ? t("mobile.auth.flow.ownerElsewhere") : null)');
     expect(screen).toContain(
       '{ownerElsewhere ? ( <Quiet label={t("mobile.auth.server.scan")} onPress={() => router.push("/scan")} /> ) : null}',
     );
@@ -153,7 +153,7 @@ describe("signing in: the e-mail, the password and the name on one screen, each 
   test("an invitation for an account with no password and no provider: the web's words, never the desktop app's", () => {
     const steps = flat(`${AUTH}/EmailSteps.tsx`);
     expect(steps).not.toContain("auth.flow.noPasswordLead");
-    expect(steps).toContain('[calledYou, t("auth.flow.socialLead")]');
+    expect(steps).toContain(": [calledYou],");
   });
 });
 

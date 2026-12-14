@@ -428,6 +428,42 @@ describe("a picture's comments in the viewer", () => {
   });
 });
 
+describe("the right-click menu over the viewer", () => {
+  test("Copiar link da mensagem on a comment copies it and leaves the viewer open", async () => {
+    const copied: string[] = [];
+    const clipboard = navigator.clipboard;
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (s: string) => void copied.push(s) },
+    });
+    try {
+      const { api, file } = await pictureWithTalk({ comments: THREE });
+      const { dialog } = await openViewer(api, file.id);
+      const talk = await openComments(dialog);
+      const comment = await waitFor(() => {
+        const found = within(talk)
+          .getAllByRole("article")
+          .find((a) => a.textContent?.includes("O título está cortado aqui."));
+        if (!found) throw new Error("no comment yet");
+        return found;
+      });
+      await act(async () => fireEvent.contextMenu(comment, { clientX: 40, clientY: 60 }));
+      await settle(2);
+      const item = within(screen().getByRole("menu", { name: "Ações" })).getByRole("menuitem", {
+        name: "Copiar link da mensagem",
+      });
+      // Radix closes a modal on the press, before the click: the menu is drawn outside the dialog's tree.
+      await act(async () => fireEvent.pointerDown(item, { button: 0, pointerType: "mouse" }));
+      await click(item);
+      await settle(4);
+      expect(copied).toHaveLength(1);
+      expect(screen().getByRole("dialog", { name: "banner.png" })).toBeTruthy();
+    } finally {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: clipboard });
+    }
+  });
+});
+
 describe("Resolver in a picture's comments", () => {
   test("a pinned comment has Resolver; resolved, it says who and when, and Reabrir puts it back", async () => {
     const list: Comment[] = [
@@ -715,11 +751,28 @@ describe("a page's comments in the viewer", () => {
     expect(dialog.querySelector(".mf-pagebox .mf-pin")).toBeNull();
   });
 
+  test("a reply in its comments that carries the page draws no card of it: the page is open beside them", async () => {
+    const { api, state, file } = await pageWithTalk([{ id: "c-version", by: ada, body: "Mudei o preço do Ouro." }]);
+    const reply0 = state.messages.find((m) => m.id === "c-version");
+    if (reply0) reply0.meta = { artifacts: [{ id: file.id, version: 1 }] };
+    const { dialog } = await openPage(api, file.id);
+    const talk = await openComments(dialog);
+    const reply = await waitFor(() => {
+      const found = within(talk)
+        .getAllByRole("article")
+        .find((a) => a.textContent?.includes("Mudei o preço do Ouro."));
+      if (!found) throw new Error("no reply yet");
+      return found;
+    });
+    expect(reply.querySelector(".artifact-cards, .mf-chatline")).toBeNull();
+  });
+
   test("with the comments open a click on the page marks its element, and the message carries it", async () => {
     const { api, state, file } = await pageWithTalk([]);
     const { dialog, frame } = await openPage(api, file.id);
     const talk = await openComments(dialog);
-    expect(dialog.querySelector(".izoom__hint")?.textContent).toBe("Clique num elemento da página para comentar nele");
+    // No standing hint over the page: Marcar's tip says what a click does.
+    expect(dialog.querySelector(".izoom__hint")).toBeNull();
     await fromPage(frame, { agentesHtml: "ready" });
     await fromPage(frame, {
       agentesHtml: "marked",

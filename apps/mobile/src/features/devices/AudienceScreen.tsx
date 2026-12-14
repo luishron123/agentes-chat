@@ -122,10 +122,6 @@ function AudienceForm({
     mode === "owner" && !mine
       ? t("mobile.devices.audience.mode.ownerOf", { name: ownerName })
       : t(`mobile.devices.audience.mode.${mode}`);
-  const modeText = (mode: DeviceAudience["mode"]) =>
-    mode === "owner" && !mine
-      ? t("mobile.devices.audience.modeText.ownerOf", { name: ownerName })
-      : t(`mobile.devices.audience.modeText.${mode}`);
   const warning =
     audience.mode === "everyone"
       ? phone
@@ -147,8 +143,6 @@ function AudienceForm({
           <GroupedRow
             key={mode}
             label={modeLabel(mode)}
-            sub={modeText(mode)}
-            subLines={2}
             checked={audience.mode === mode}
             {...(allowed({ mode, userIds: audience.userIds, roleIds: audience.roleIds })
               ? { onPress: () => pick(mode) }

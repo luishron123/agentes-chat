@@ -609,7 +609,7 @@ export function workStepsOf(meta: Message["meta"]): number | null {
 /** `meta.artifacts`: the files on a message. */
 export function artifactsOf(
   meta: Message["meta"],
-): { id: string; version?: number; title: string; deleted: boolean; width?: number; height?: number }[] {
+): { id: string; title: string; deleted: boolean; width?: number; height?: number }[] {
   const list = meta?.artifacts;
   if (!Array.isArray(list)) return [];
   return list.flatMap((r) => {
@@ -617,8 +617,8 @@ export function artifactsOf(
     if (!o || !str(o.id)) return [];
     return [
       {
+        // No version: a file in a message is the file as it is now (older ones open from Versões).
         id: str(o.id),
-        ...(typeof o.version === "number" ? { version: o.version } : {}),
         title: str(o.title),
         deleted: o.deleted === true,
         // A picture's size (when the server read it): its box has its shape before it loads.

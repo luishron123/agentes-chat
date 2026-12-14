@@ -150,12 +150,7 @@ export function AccountSection() {
               />
             </SettingRow>
           )}
-          <SettingRow
-            id="account-phone"
-            title={t("openOnPhone.title")}
-            status={t("openOnPhone.rowHint")}
-            onOpen={() => setPhone(true)}
-          />
+          <SettingRow id="account-phone" title={t("openOnPhone.title")} onOpen={() => setPhone(true)} />
           <SettingRow
             id="account-password"
             title={t(me.user.hasPassword === false ? "shell.addPassword" : "shell.newPassword")}

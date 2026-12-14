@@ -61,12 +61,12 @@ export function ViewerCommentsButton({
  * Under a picture, a video, a PDF or a page posted in a conversation, once it has comments: who commented, "3 comments on
  * the image" and when, the look of a thread's line; a press opens it in the viewer with its comments open.
  */
-export function ChatCommentsLine({ artifactId, version }: { artifactId: string; version?: number }) {
+export function ChatCommentsLine({ artifactId }: { artifactId: string }) {
   const { t } = useTranslation();
   const { org } = useOrg();
   const viewer = useMaybeArtifactViewer();
-  // The card's own query (the same version): read once for both.
-  const artifact = useArtifact(org.id, artifactId, version).data;
+  // The card's own query: read once for both.
+  const artifact = useArtifact(org.id, artifactId).data;
   const media = mediaKindOfArtifact(artifact);
   const talk = artifact?.conversation;
   if (!media || !talk || talk.count === 0) return null;
@@ -74,7 +74,7 @@ export function ChatCommentsLine({ artifactId, version }: { artifactId: string; 
     <button
       type="button"
       className="thread-line mf-chatline"
-      onClick={() => viewer?.open(artifactId, version, undefined, {})}
+      onClick={() => viewer?.open(artifactId, undefined, undefined, {})}
     >
       <ThreadLineBody
         people={talk.participants}

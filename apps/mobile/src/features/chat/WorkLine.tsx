@@ -17,7 +17,6 @@ import {
   blockedText,
   handedLine,
   handedRows,
-  nextUpdateLine,
   workLine,
   workPlanProgress,
   workWaitsOnPerson,
@@ -218,7 +217,7 @@ function Line({
     // In a message, a second bubble of the turn (the message's fill, joined to it; the conversation's card in the other
     // looks): the agent at work on its face, what the work is ("Passado para o Atlas", or the agent's own long work
     // "Em segundo plano"), its state as a badge with its facts and the way to it ("Trabalhando · 5 min · Ver"); the
-    // agent's own work adds its last update (or the question it waits on) and when the next one comes. Loose words
+    // agent's own work adds its last update (or the question it waits on). Loose words
     // under the bubble read as small print; the bubble says it is part of what the agent said. Stop is the kit's round
     // button with the stop square, asked first; a tap on the card opens the work.
     const state = h ?? line.handed();
@@ -232,9 +231,8 @@ function Line({
     // A hand-off: after its badge, why it failed or its time alone, never a chain of dots (the chevron says Ver).
     const after = h ? (h.why ?? h.facts.at(-1) ?? "") : [...state.facts, go?.label].filter(Boolean).join(" · ");
     const title = h ? t("mobile.chat.handedTo", { name: g.name, context: g.context }) : t("mobile.chat.inBackground");
-    // The agent's own work: what it last said (or asks), and when it says more.
+    // The agent's own work: what it last said (or asks).
     const detail = h ? null : (view.question?.text ?? view.update);
-    const next = h || !working ? null : nextUpdateLine(t, work);
     return (
       <WorkBubble
         agentId={work.agentId}
@@ -246,7 +244,6 @@ function Line({
         go={go}
         halt={halt}
         detail={detail ? { text: detail, asks: Boolean(view.question) } : null}
-        next={next}
       />
     );
   }
@@ -307,7 +304,6 @@ function WorkBubble({
   go,
   halt,
   detail,
-  next,
 }: {
   agentId: string;
   working: boolean;
@@ -318,7 +314,6 @@ function WorkBubble({
   go?: WorkAction;
   halt?: WorkAction;
   detail?: { text: string; asks: boolean } | null;
-  next?: string | null;
 }) {
   const c = useColors();
   const cardTop = useCardTop();
@@ -358,18 +353,11 @@ function WorkBubble({
             <Icon name="right" size={16} color={c.faint} />
           ) : null}
         </View>
-        {detail || next ? (
+        {detail ? (
           <View style={[styles.handedDetail, { borderTopColor: c.line }]}>
-            {detail ? (
-              <Text variant="small" tone={detail.asks ? "ink" : "ink2"} numberOfLines={3}>
-                {detail.text}
-              </Text>
-            ) : null}
-            {next ? (
-              <Text variant="footnote" tone="faint">
-                {next}
-              </Text>
-            ) : null}
+            <Text variant="small" tone={detail.asks ? "ink" : "ink2"} numberOfLines={3}>
+              {detail.text}
+            </Text>
           </View>
         ) : null}
       </Pressable>

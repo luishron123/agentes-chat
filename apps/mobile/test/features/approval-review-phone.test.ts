@@ -64,33 +64,28 @@ describe("the phone's request, read in the order it is decided (ADR 0273)", () =
     expect(row).toContain("approvalDoingLine(t, name, approvalDoing(t, request, i18n.language), i18n.language)");
   });
 
-  test("the card: what it asks in words, why in three lines, what it does, warning, the text it writes, the whole request a push away, no fuse", () => {
+  test("the card: what it asks for, its why in one quiet line, Approve, Refuse and Details; the rest on its sheet, no fuse", () => {
     const cards = read("chat/cards.tsx");
     const ask = fn(cards, "ApprovalAsk");
     expect(cards).not.toContain("ExpiryLine");
-    // Its first line says what it asks ("Asks for your approval"), of whom it's asked or who decided it.
     expect(ask).not.toMatch(/\bheadless\b/);
-    expect(ask).toContain("mine={a.canDecide || (meId !== null && a.decidedByUserId === meId)}");
+    expect(ask).toContain("mine={a.canDecide}");
     // The service's mark at the text's size, on the line of where it acts, and only for a connector.
     expect(ask).toContain("mark: where.marked ? <ApprovalMark approval={a} size={WHERE_MARK} bare /> : null,");
     expect(ask).toContain("where: where.card,");
     expect(ask).toContain("const where = useApprovalWhere(a, title);");
-    expect(ask).toContain('lead={decided ? "" : (approvalWords(a) ?? "")}');
-    expect(ask).toContain("notice={<ApprovalWarningLine approval={a} />}");
-    expect(ask).toContain("<ApprovalChangePreview change={change} />");
-    // "See the whole request" pushes the request's screen: nothing opens inside the conversation.
+    expect(ask).toContain('lead={approvalWords(a) ?? ""}');
+    // The warning, the email or text it writes and "Always approve" wait on its sheet: none on the card's face.
+    for (const gone of ["notice=", "preview=", "ApprovalWarningLine", "ApprovalChangePreview", "kindNote"])
+      expect([gone, ask.includes(gone)]).toEqual([gone, false]);
+    // "Details" pushes the request's sheet: nothing opens inside the conversation.
     // biome-ignore lint/suspicious/noTemplateCurlyInString: the component's own template, read as source text
-    expect(ask).toContain('see={{ label: t("approval.seeRequest"), onPress: () => router.push(`/approval/${a.id}`) }}');
-    expect(ask).not.toContain("approval.seeDetails");
-    expect(ask).not.toContain("kindNote");
+    expect(ask).toContain('see={{ label: t("common.details"), onPress: () => router.push(`/approval/${a.id}`) }}');
     const asks = read("chat/asks.tsx");
     const card = fn(asks, "AskCard");
-    // The agent's words first, as a message, three lines at most with the whole request a push away; what it asks
-    // for under them, quieter.
-    expect(card).toContain("numberOfLines={see ? 3 : undefined}");
-    expect(card).toContain("{see ? (");
-    expect(card.indexOf("{lead ? (")).toBeLessThan(card.indexOf("{heading ? ("));
-    expect(card.indexOf("{notice && !ended ? notice : null}")).toBeLessThan(card.indexOf("{preview && !open ? ("));
+    // What it asks for first, then the agent's why in one quiet line under it.
+    expect(card.indexOf("{heading ? (")).toBeLessThan(card.indexOf("{lead && heading ? ("));
+    expect(card).toContain('<Text variant="footnote" tone="muted" numberOfLines={1} style={styles.why}>');
     expect(card.indexOf("{see ? (")).toBeLessThan(card.indexOf("{answer ? ("));
     // The text is the app's markdown at the card's size, never the conversation's.
     expect(read("approvals/parts.tsx")).toContain("<MessageText body={change.text} card selectable={false} />");

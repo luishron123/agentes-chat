@@ -15,6 +15,7 @@ import {
   GroupedHeader,
   GroupedList,
   GroupedRow,
+  type HeaderMenuItem,
   type IconName,
   IconTile,
   SearchField,
@@ -26,7 +27,7 @@ import {
 import { ROW_TILE } from "@/ui/IconTile";
 import { router } from "@/ui/navigation";
 import { openPage } from "../ai/parts";
-import { Gap, SettingsPage } from "../settings/parts";
+import { chooseAction, Gap, SettingsPage } from "../settings/parts";
 import { FirstUse, LoadFailed, NoResults } from "../shared/FirstUse";
 import { useColors, useNow, useOrgId } from "../shared/hooks";
 import { Loaded, MONO, successHaptic } from "../shared/parts";
@@ -126,6 +127,33 @@ export function VaultScreen() {
     openBulkAccess({ ids: chosen.map((i) => i.id), scope: current, access: first.access });
     setPicked(null);
   };
+  const addChoices: HeaderMenuItem[] =
+    current === "connections"
+      ? []
+      : [
+          ...(adds
+            ? [
+                {
+                  label: t("mobile.vault.newItem"),
+                  icon: "plus",
+                  sf: "plus",
+                  onPress: create,
+                } satisfies HeaderMenuItem,
+                {
+                  label: t("vault.env.open"),
+                  icon: "paste",
+                  sf: "doc.on.clipboard",
+                  onPress: () => router.push(vaultHref.env(current === "team" ? "team" : "personal") as never),
+                } satisfies HeaderMenuItem,
+              ]
+            : []),
+          {
+            label: t("mobile.vault.import.title"),
+            icon: "laptop",
+            sf: "laptopcomputer",
+            onPress: () => openPage(webSettingsUrl(serverUrl(), orgId, "vault")),
+          },
+        ];
   const header = picked
     ? { action: { label: t("common.cancel"), onPress: () => setPicked(null) } }
     : {
@@ -140,8 +168,18 @@ export function VaultScreen() {
                 },
               ]
             : []),
-          ...(adds
-            ? [{ icon: "plus" as const, sf: "plus" as const, label: t("mobile.vault.newItem"), onPress: create }]
+          // Adding is one "+": a new item, keys pasted or read from a file, or a computer's import (on the web, open to
+          // everyone as before). Its choices in the app's sheet too, where a pane's bar calls onPress (pane.tsx).
+          ...(addChoices.length > 0
+            ? [
+                {
+                  icon: "plus" as const,
+                  sf: "plus" as const,
+                  label: t("mobile.vault.newItem"),
+                  onPress: () => chooseAction(t("mobile.vault.newItem"), addChoices, t("common.cancel")),
+                  menu: addChoices,
+                },
+              ]
             : []),
         ],
       };
@@ -233,7 +271,6 @@ function Items({
   picking?: Picking;
 }) {
   const { t } = useTranslation();
-  const orgId = useOrgId();
   const now = useNow(60_000);
   const [kind, setKind] = useState<VaultKindFilter>("all");
   const [q, setQ] = useState("");
@@ -243,15 +280,6 @@ function Items({
   const mayAdd = tab === "personal" || data.canManageTeam;
   return (
     <>
-      {all.length > 0 ? (
-        <GroupedFooter>
-          {tab === "personal"
-            ? t("mobile.vault.personalText")
-            : data.canManageTeam
-              ? t("mobile.vault.teamText")
-              : t("mobile.vault.teamReadText")}
-        </GroupedFooter>
-      ) : null}
       {all.length === 0 ? (
         <FirstUse
           place={tab === "personal" ? "vaultPersonal" : "vaultTeam"}
@@ -272,7 +300,8 @@ function Items({
               />
             </View>
           ) : null}
-          {kinds.length > 1 ? (
+          {/* A short list reads faster than its filters: they come with the search. */}
+          {kinds.length > 1 && all.length > SEARCH_FROM ? (
             <View style={styles.filters}>
               <Filters
                 items={[
@@ -323,31 +352,6 @@ function Items({
               </GroupedList>
             </>
           )}
-        </>
-      )}
-      {picking ? null : (
-        <>
-          <Gap />
-          <GroupedList>
-            {mayAdd ? (
-              <GroupedRow
-                // Pasted or read from a file: not a key of the list's.
-                icon="paste"
-                label={t("vault.env.open")}
-                chevron
-                onPress={() => router.push(vaultHref.env(tab) as never)}
-              />
-            ) : null}
-            <GroupedRow
-              icon="laptop"
-              label={t("mobile.vault.import.title")}
-              sub={t("mobile.vault.import.text")}
-              subLines={2}
-              media
-              chevron
-              onPress={() => openPage(webSettingsUrl(serverUrl(), orgId, "vault"))}
-            />
-          </GroupedList>
         </>
       )}
     </>
@@ -417,7 +421,6 @@ function Connections({ data }: { data: VaultOverview }) {
   const now = useNow(60_000);
   return (
     <>
-      <GroupedFooter>{t("mobile.vault.connections.text")}</GroupedFooter>
       {data.connections.length > 0 ? (
         <>
           <GroupedHeader>{t("mobile.vault.connections.connected")}</GroupedHeader>

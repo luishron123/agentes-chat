@@ -155,13 +155,14 @@ export function DialogShell({
     returnTo.current = document.activeElement as HTMLElement | null;
   }
   wasOpen.current = open;
-  // Toasts float over the dialog: pressing one isn't pressing outside it, which would close it. Read as the press
-  // starts, since a toast's own button can remove the toast before Radix looks, at the click.
-  const onToast = useRef(false);
+  // Toasts and the shell's right-click menu float over the dialog from outside its React tree: pressing one isn't
+  // pressing outside it, which would close it. Read as the press starts, since a toast's own button can remove the
+  // toast before Radix looks, at the click.
+  const onFloating = useRef(false);
   useEffect(() => {
     if (!open) return;
     const pressed = (e: PointerEvent) => {
-      onToast.current = e.target instanceof Element && e.target.closest(".ac-toasts") !== null;
+      onFloating.current = e.target instanceof Element && e.target.closest(".ac-toasts, .ac-menu--at") !== null;
     };
     document.addEventListener("pointerdown", pressed, true);
     return () => document.removeEventListener("pointerdown", pressed, true);
@@ -208,7 +209,7 @@ export function DialogShell({
             last.focus();
           }}
           onPointerDownOutside={(e) => {
-            if (onToast.current || ignoreOutside?.()) e.preventDefault();
+            if (onFloating.current || ignoreOutside?.()) e.preventDefault();
             else if (keep()) {
               e.preventDefault();
               setAsking(true);

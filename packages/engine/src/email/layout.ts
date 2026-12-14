@@ -217,7 +217,7 @@ const DARK = [
   `.fa{color:${D.faint}!important}`,
   // A well keeps its shape by a hairline in dark, where its tone is a shade off the card (the app's notice too).
   `.well{background:${D.well}!important;border:1px solid ${D.wellHair}!important}`,
-  `.wh{border-color:${D.wellHair}!important}`,
+  `.wh{border-color:${D.border}!important}`,
   `.num{background:${D.card}!important;border-color:${D.border}!important;color:${D.muted}!important}`,
   `.btn{background:${D.action}!important;color:${D.onAction}!important;border-color:${D.action}!important}`,
   `.btn span{color:${D.onAction}!important}`,
@@ -421,23 +421,23 @@ function block(b: Block, src: (file: string) => string, last: boolean, pw: strin
     const widest = Math.max(0, ...b.facts.filter(([l, , sub]) => keeps(l, sub)).map(([l]) => widthOf(l)));
     const fits = Math.min(20, FACT_ROW - widest);
     const pieces = (value: Text) => numbered(plain(value)).replaceAll(BREAK, " ").split(" ");
-    return `<table width="100%" class="well" ${T(`background:${L.well};border-radius:12px;margin:0 0 ${gap(20, "box")}px`)}><tr><td style="padding:4px 16px">
-<table width="100%" ${T("")}>${b.facts
+    // On the card itself, rows apart by a hairline: a well is only for what is copied or read whole (a code).
+    return `<table width="100%" ${T(`margin:0 0 ${gap(16)}px`)}>${b.facts
       .map(([label, value, sub], i) => {
-        const hair = i ? `border-top:1px solid ${L.wellHair};` : "";
+        const hair = i ? `border-top:1px solid ${L.border};` : "";
         const kept = keeps(label, sub) ? `${P};white-space:nowrap` : pw;
         const wrap = Math.max(...pieces(value).map(widthOf)) >= fits ? pw : P;
         const note = sub ? `<br><span style="font-size:13px;line-height:19px">${html(sub, ROOM.text)}</span>` : "";
         return `<tr>
-<td class="mu${i ? " wh" : ""}${keeps(label, sub) && widthOf(label) > LABEL_KEPT.short ? " kl" : ""}" valign="top" style="padding:10px 12px 10px 0;${hair}${kept};font-size:14px;line-height:20px;color:${L.muted}">${esc(label)}${note}</td>
-<td class="ink${i ? " wh" : ""}" valign="top" align="right" style="padding:10px 0;${hair}${wrap};font-size:14px;line-height:20px;font-weight:600;color:${L.ink};text-align:right">${html(value, ROOM.fact)}</td>
+<td class="mu${i ? " wh" : ""}${keeps(label, sub) && widthOf(label) > LABEL_KEPT.short ? " kl" : ""}" valign="top" style="padding:${i ? 10 : 0}px 12px ${under(i, b.facts, 10)}px 0;${hair}${kept};font-size:14px;line-height:20px;color:${L.muted}">${esc(label)}${note}</td>
+<td class="ink${i ? " wh" : ""}" valign="top" align="right" style="padding:${i ? 10 : 0}px 0 ${under(i, b.facts, 10)}px;${hair}${wrap};font-size:14px;line-height:20px;font-weight:600;color:${L.ink};text-align:right">${html(value, ROOM.fact)}</td>
 </tr>`;
       })
-      .join("")}</table></td></tr></table>`;
+      .join("")}</table>`;
   }
+  // A line to heed ("Not you? …"), said as a quieter paragraph: no box around it.
   if ("note" in b)
-    return `<table width="100%" class="well" ${T(`background:${L.well};border-radius:12px;margin:0 0 ${gap(16, "box")}px`)}><tr>
-<td class="tx" style="padding:14px 16px;${pw};font-size:15px;line-height:22px;color:${L.text}">${html(b.note, ROOM.text)}</td></tr></table>`;
+    return `<p class="tx" style="margin:0 0 ${gap(16)}px;${pw};font-size:15px;line-height:22px;color:${L.text}">${html(b.note, ROOM.text)}</p>`;
   if ("people" in b)
     // The face starts 5 px down, where the name's capitals start on its 15/20 px line (4.5 to 5.7 px across Source
     // Sans 3 and the system fonts): beside a name with a line under it, as the app's `.ac-captop`. Padding, not a
@@ -484,7 +484,7 @@ ${head}<p class="mu" style="margin:0;${pw};font-size:14px;line-height:20px;color
 }
 
 /**
- * The scene at the card's top. With the computer or a phone, a stage in a well, as the app's onboarding scene: the
+ * The scene at the card's top. With the computer or a phone, a stage on the card, as the app's onboarding scene: the
  * object in the middle whatever the crew's size (two cells split the rest), the faces standing 2 px up so their bodies
  * end where the object's does, above its shadow. Without one, the faces in a row over the headline, the first at the
  * text's edge. With the pictures off, the object's alt says what is missing, set as a caption.
@@ -511,7 +511,7 @@ function scene(s: Scene, src: (file: string) => string): string {
   const half = Math.ceil(s.crew.length / 2);
   const width = (COMPUTER_ART[centre.kind][1] + 2 * COMPUTER.margin) * COMPUTER.cell;
   const height = COMPUTER_ROWS[centre.kind][1] * COMPUTER.cell;
-  return `<table width="100%" class="well" ${T(`background:${L.well};border-radius:14px 14px 14px 3px;margin:0 0 24px`)}><tr><td style="padding:20px 8px 16px">
+  return `<table width="100%" ${T("margin:0 0 24px")}><tr><td style="padding:0 8px">
 <table width="100%" ${T("")}><tr>
 <td width="50%" align="right" valign="bottom">${side(s.crew.slice(0, half))}</td>
 <td valign="bottom" style="padding:0 2px">${img(centre.file, width, height, centre.alt)}</td>

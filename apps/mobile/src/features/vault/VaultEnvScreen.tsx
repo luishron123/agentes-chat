@@ -68,7 +68,6 @@ export function VaultEnvScreen({ scope: asked }: { scope: VaultScope }) {
       title={t("vault.env.title")}
       action={{ label: t("vault.env.review"), onPress: () => review(pasted), disabled: pasted.trim() === "" }}
     >
-      <GroupedFooter>{t("vault.env.text")}</GroupedFooter>
       <Gap />
       <GroupedList>
         <GroupedRow icon="file" label={t("vault.import.choose")} chevron onPress={() => void pick()} />
@@ -222,7 +221,6 @@ function EnvReview({ draft }: { draft: EnvDraft }) {
       ) : (
         <GroupedFooter>{t("vault.import.asPersonal")}</GroupedFooter>
       )}
-      {scope === "team" ? <GroupedFooter>{t("mobile.vault.teamAudience")}</GroupedFooter> : null}
       <AgentRows scope={scope} access={access} onChange={setTouched} disabled={save.isPending} />
     </SettingsPage>
   );

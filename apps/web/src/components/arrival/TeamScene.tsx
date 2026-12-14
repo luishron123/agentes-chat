@@ -30,6 +30,8 @@ export { DAWN_MS, teamSky, useDawn };
 export interface SceneAgent {
   id: string;
   name: string;
+  /** A face drawn from this look alone, with no workspace to look the agent up in (the consent page). */
+  appearance?: unknown;
 }
 
 /**
@@ -77,7 +79,8 @@ export function TeamScene({
               style={{ "--i": i } as CSSProperties}
             >
               <AgentAvatar
-                agentId={a.id}
+                agentId={a.appearance ? undefined : a.id}
+                agent={a.appearance ? { appearance: a.appearance } : undefined}
                 name={a.name}
                 size="lg"
                 framed={false}
@@ -99,7 +102,7 @@ export const isScenePlan = (choice: string | null | undefined): choice is SceneP
   SCENE_PLANS.includes(choice as ScenePlan);
 
 /** Pixels between two things on the sky, `--n` counted from the AI's side so the walk goes toward the team. */
-function Trail({ from, state }: { from: number; state: "walk" | "done" | "failed" | undefined }) {
+export function Trail({ from, state }: { from: number; state: "walk" | "done" | "failed" | undefined }) {
   return (
     <span className="team-scene__trail" data-state={state}>
       {[4, 3, 2, 1, 0].map((n) => (

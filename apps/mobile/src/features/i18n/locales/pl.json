@@ -267,10 +267,8 @@
     "unreadLabel_many": "{{count}} nieprzeczytanych",
     "unreadLabel_other": "{{count}} nieprzeczytanej",
     "newChannel": "Nowy kanał",
-    "newChannelHint": "Dla zespołu albo tematu",
     "channelPlaceholder": "Nazwa kanału, np. marketing",
     "createChannel": "Utwórz kanał",
-    "newChannelHintPersonal": "Na jeden temat, z kilkoma agentami",
     "channelPlaceholderPersonal": "Nazwa, np. podróż",
     "createChannelPersonal": "Utwórz rozmowę grupową",
     "waitIn": "w {{where}}",
@@ -311,13 +309,9 @@
     "to": "Do:",
     "people": "Osoby",
     "search": "Osoba lub agent",
-    "agentHint": "Nazwa i czym się zajmuje",
     "create": "Utwórz",
-    "taskHint": "Z osobą odpowiedzialną i terminem",
     "routineHint": "Agent zrobi to sam, według harmonogramu",
     "wikiPage": "Strona wiki",
-    "wikiHint": "Do czytania dla zespołu i agentów",
-    "wikiHintPersonal": "Do czytania dla twoich agentów",
     "inviteHint": "Przez e-mail lub link",
     "agent": {
       "question": "Czym będzie się zajmować?"
@@ -1262,9 +1256,6 @@
     "field": "Pole rozmowy: {{name}}",
     "fieldHint": "Pisz pod tytułem do: {{name}}",
     "parts": "Co jest widoczne",
-    "widgetsHint": "Widżety twoich agentów",
-    "always": "Zawsze",
-    "hint": "Przeciągnij uchwyt, aby zmienić kolejność. Dotyczy tego telefonu.",
     "reset": "Przywróć domyślne",
     "move": "Przenieś: {{name}}",
     "hide": "Ukryj w Czatach",
@@ -1402,10 +1393,6 @@
   },
   "delete": {
     "introGrace": "Masz 7 dni, żeby zmienić zdanie.",
-    "goes": {
-      "account": "Twoje konto, dostęp i sesje znikną.",
-      "phones": "Ten telefon i pozostałe przestaną dostawać alerty."
-    },
     "addPasswordFirst": "Najpierw dodaj hasło do konta na stronie, a potem wpisz je tutaj.",
     "addPasswordWeb": "Dodaj hasło na stronie",
     "onThisComputer": "Usuń to w aplikacji agentes.chat na komputerze, na którym działa ten serwer.",
@@ -2171,12 +2158,6 @@
         "everyone": "Wszyscy w przestrzeni roboczej",
         "people": "Tylko wybrane osoby lub role"
       },
-      "modeText": {
-        "owner": "Ty i agenci, którzy pracują dla ciebie.",
-        "ownerOf": "{{name}} i agenci, którzy pracują dla tej osoby.",
-        "everyone": "Mogą go używać agenci każdej osoby w przestrzeni roboczej.",
-        "people": "Wybierz osoby i role, których agenci mogą go używać."
-      },
       "people": "Osoby i role",
       "pickSomeone": "Wybierz co najmniej jedną osobę lub rolę.",
       "narrowOnly": "Dla urządzenia, którego właścicielem jest {{name}}, możesz tylko zawęzić dostęp, nigdy go poszerzyć.",
@@ -2301,7 +2282,6 @@
       "step5Hint": "Aplikacja, którą {{host}} instaluje, żeby agenci mogli stukać i pisać na tym iPhonie. Pojawi się na tej liście po instalacji.",
       "step5Text": "Ustawienia › Ogólne › VPN i zarządzanie urządzeniem. Stuknij nazwę dewelopera, a potem Zaufaj.",
       "waiting": "Czekam, aż {{host}} go wykryje",
-      "footer": "Resztę zrobi twój Mac, a gdy jest włączony, odnawia pomocnika testowego co 7 dni.",
       "tooOld": "Ten iPhone ma iOS {{version}}, a agenci potrzebują iOS 17 lub nowszego. Zaktualizuj go, jeśli się da, albo użyj nowszego iPhone'a.",
       "xcodeOld": "Ten iPhone ma iOS {{version}}, nowszy niż zna Xcode na {{host}}. Zainstaluj tam Xcode {{major}}, a potem uruchom xcrun devicectl manage ddis update w Terminalu.",
       "teamMissing": "Xcode jest zalogowany, ale nie pokazuje jeszcze zespołu. W Xcode utwórz dowolną aplikację iOS, wybierz swój zespół w Signing & Capabilities i uruchom ją raz na tym iPhonie.",
@@ -2377,7 +2357,6 @@
     "asks": "{{text}} · prosi o twoje zatwierdzenie",
     "connect": "Połącz",
     "keyLabel": "Klucz {{name}}",
-    "keyHelp": "Przechowywany w formie zaszyfrowanej. Ani ty, ani agenci już go nie zobaczycie.",
     "keyShort": "Klucz wygląda na za krótki.",
     "paste": "Wklej",
     "addressLabel": "Adres",
@@ -2413,29 +2392,8 @@
       "missing": "Tej usługi nie ma już w katalogu.",
       "connected": "Połączono",
       "open": "Otwórz połączenie",
-      "category": "Kategoria",
-      "tools": "Narzędzia",
-      "toolsAsk_one": "{{count}} wymaga zatwierdzenia",
-      "toolsAsk_few": "{{count}} wymagają zatwierdzenia",
-      "toolsAsk_many": "{{count}} wymaga zatwierdzenia",
-      "toolsAsk_other": "{{count}} wymaga zatwierdzenia",
-      "toolsAskNone": "żadne nie wymaga zatwierdzenia",
-      "toolsLater": "Widoczne po połączeniu",
-      "who": "Kto łączy",
-      "whoAdmins": "Administratorzy {{org}}",
-      "whoRuns": "Kto zarządza workspace",
-      "whoYou": "Ty, dla siebie",
-      "signIn": "Logowanie przez",
-      "how": {
-        "signIn": "Twoje konto",
-        "key": "Klucz",
-        "either": "Konto lub klucz"
-      },
       "canTitle": "Co agenci z tym robią",
-      "address": "Adres",
-      "addressNote": "Agenci używają tego adresu z połączonym kontem. Każdy dostaje tylko to, na co pozwolisz.",
-      "host": "Łączy się z",
-      "more": "Więcej w kategorii {{category}}"
+      "address": "Adres"
     },
     "fromAgent": "Połącz aplikację",
     "githubApp": {
@@ -2465,7 +2423,6 @@
     "ask": {
       "called": "{{name}} zaprasza cię do {{org}}.",
       "calledNoName": "To zaproszenie do {{org}}.",
-      "approves": "Ktoś z {{org}} zatwierdzi twoje dołączenie.",
       "youTitle": "Brakuje już tylko ciebie.",
       "emailConfirmed": "E-mail potwierdzony",
       "haveAccount": "Mam konto",
@@ -2529,8 +2486,6 @@
     "shareMessage": "Dołącz do {{org}} w agentes.chat: {{url}}",
     "failed": "Nie udało się zapisać. Spróbuj ponownie.",
     "purposeLead": "Cześć, {{first}}. Możesz to później zmienić.",
-    "nameFrom": "Nazwa pochodzi z twojego adresu e-mail, {{domain}}.",
-    "nameSeen": "Nazwę i logo widzi cały zespół.",
     "logoFailed": "Nie udało się wgrać logo. Możesz je zmienić w Ustawieniach.",
     "orPick": "Albo wybierz zadanie",
     "askTitle": "Zapytaj {{app}}",
@@ -2577,8 +2532,6 @@
     "stepOf": "{{step}} z {{total}}",
     "forAgent": "Dla {{name}}. Konto zostaje na {{computer}}.",
     "forAgent_female": "Dla {{name}}. Konto zostaje na {{computer}}.",
-    "forAgentKey": "{{name}} będzie z niego myśleć. Płacisz za użycie, bezpośrednio dostawcy.",
-    "forAgentKey_female": "{{name}} będzie z niego myśleć. Płacisz za użycie, bezpośrednio dostawcy.",
     "useOn": "Użyj dla {{name}}",
     "useOn_female": "Użyj dla {{name}}"
   },
@@ -2593,7 +2546,6 @@
   },
   "settings": {
     "edit": "Edytuj przestrzeń roboczą",
-    "editSub": "Nazwa, logo, strefa czasowa i to, co wiedzą agenci",
     "group": {
       "org": "Przestrzeń robocza",
       "people": "Osoby"
@@ -2759,7 +2711,6 @@
     "whoCan": "Kto może",
     "someRoles": "Tylko niektóre role",
     "losing": "Tracą to: {{names}}.",
-    "nobodyLoses": "Nikt nic nie traci.",
     "everyoneGets": "Wszyscy to dostają.",
     "ownersAlways": "Właściciele mogą zawsze.",
     "noOtherRoles": "Nie ma jeszcze innych ról.",
@@ -2788,9 +2739,7 @@
       "noMatch": "Żaden kanał nie pasuje do „{{q}}”.",
       "ungrouped": "Kanały",
       "whoSees": "Kto widzi",
-      "allSub": "Każdy w przestrzeni roboczej widzi go i może dołączyć.",
       "invited": "Tylko dodane osoby",
-      "invitedSub": "Widzą go tylko osoby, które dodasz. Kto jest, zostaje.",
       "unsee": "Kto jest, zostaje. Przestają widzieć: {{names}}."
     },
     "agents": {
@@ -2829,14 +2778,10 @@
     "newItem": "Nowy element",
     "search": "Szukaj w Vault",
     "noResults": "Nic nie pasuje do „{{q}}”.",
-    "personalText": "Widzisz je tylko ty. Twoi agenci używają ich tylko wtedy, gdy o to poprosisz.",
-    "teamText": "Loginy, klucze i kontakty zespołu. To ty wybierasz, kto widzi każdy z nich i którzy agenci go używają.",
-    "teamReadText": "Udostępnione ci przez osoby, które zarządzają kluczami przestrzeni roboczej.",
     "missing": "Brak",
     "usedAt": "użyto {{when}}",
     "neverUsed": "jeszcze nieużywany",
     "kindTitle": "Co zapisać",
-    "teamAudience": "Widzą to wszyscy w przestrzeni roboczej. Po zapisaniu możesz to zawęzić.",
     "savedToVault": "Zapisano w Vault",
     "tab": {
       "team": "Zespół",
@@ -2860,11 +2805,9 @@
       "contact": "Imię i nazwisko, firma, e-mail, telefon i adres, które agenci wpisują w formularzach."
     },
     "import": {
-      "title": "Import z komputera",
-      "text": "Z przeglądarki lub menedżera haseł, w wersji webowej."
+      "title": "Import z komputera"
     },
     "connections": {
-      "text": "Połącz menedżer haseł, a twoi agenci będą używać przechowywanych w nim loginów. Nic nie jest kopiowane: hasło jest odczytywane dopiero wtedy, gdy jest potrzebne.",
       "connected": "Połączone",
       "add": "Połącz",
       "none": "Tutaj nie można połączyć żadnego menedżera haseł.",
@@ -2874,13 +2817,9 @@
       "title": "Połącz {{name}}",
       "reconnectTitle": "Połącz ponownie {{name}}",
       "action": "Połącz",
-      "text": "Twoi agenci będą używać loginów, które {{name}} dla nich przechowuje, nie widząc haseł.",
       "steps": "Jak połączyć",
       "guide": "Otwórz przewodnik {{name}}",
       "fields": "Dane",
-      "private": "Te dane są przechowywane w postaci zaszyfrowanej i nigdy nie są ponownie pokazywane.",
-      "teamHelp": "Jego elementy widzą wszyscy w przestrzeni roboczej i każdy agent może ich używać. Możesz to potem zmienić.",
-      "personalHelp": "Tylko ty widzisz jego elementy, a twoi agenci używają ich, gdy o to poprosisz.",
       "checking": "Sprawdzanie w {{name}}…",
       "connected": "Połączono z {{name}}",
       "reconnected": "Ponownie połączono z {{name}}",
@@ -2900,7 +2839,6 @@
       "syncDone": "Zsynchronizowano",
       "reconnect": "Połącz ponownie",
       "change": "Zmień dane logowania",
-      "readOnly": "Loginy z {{name}} zmieniasz w {{name}}. Tutaj wybierasz, kto ich używa.",
       "disconnect": "Rozłącz",
       "disconnectTitle": "Rozłączyć {{name}}?",
       "disconnectText_one": "Jego element zniknie z Vault, a agenci przestaną go używać. W {{name}} nic się nie zmieni.",
@@ -2916,10 +2854,8 @@
       "unreadable": "Nie można tu odczytać danych tego kontaktu. Osoba, która nim zarządza, może wpisać je ponownie i zapisać.",
       "externalText": "Pochodzi z {{name}}. Zmień tam nazwę, adres, nazwę użytkownika lub hasło.",
       "noValue": "Nie zapisano jeszcze żadnej wartości.",
-      "sealedHelp": "Ze względów bezpieczeństwa to, co tu zapisano, nie jest już pokazywane.",
       "changePassword": "Zmień hasło",
       "changeValue": "Zmień wartość",
-      "changeHelp": "Agenci używają nowej wartości, gdy ją zapiszesz.",
       "hidden": "Ukryte",
       "saved": "Zapisano",
       "delete": "Usuń",
@@ -2989,8 +2925,6 @@
     "access": {
       "title": "Kto ma dostęp",
       "defaultTitle": "Dostęp domyślny",
-      "defaultText": "Jego elementy stosują się do tego, dopóki ktoś nie zmieni dostępu któregoś z nich.",
-      "teamText": "Wybierz, kto to widzi i którzy agenci używają tego dla tych osób.",
       "people": "Osoby",
       "persons": "Wybrane osoby",
       "roles": "Role",
@@ -3004,7 +2938,6 @@
       "everyoneOut": "Nie",
       "levelIn": "Ma dostęp",
       "levelOut": "Brak dostępu",
-      "everyoneHelp": "Stuknij Wszyscy w przestrzeni roboczej, aby zamiast tego wybrać role i osoby.",
       "managersHelp": "Osoby, które zarządzają kluczami przestrzeni roboczej, zawsze widzą elementy zespołu.",
       "managersOnly": "Tylko zarządzający kluczami",
       "inRole": "osoby z rolą {{role}}",
@@ -3047,8 +2980,7 @@
       "routine": "rutyna {{name}}"
     },
     "uses": {
-      "title": "Ostatnie użycia",
-      "none": "Jeszcze nieużywany."
+      "title": "Ostatnie użycia"
     },
     "card": {
       "save": "Zapisz w Vault",

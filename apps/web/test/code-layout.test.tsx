@@ -620,6 +620,8 @@ describe("the session panel", () => {
     const line = screen().getByRole("button", { name: new RegExp(services.i18n.t("codeSessions.screenLine.show")) });
     fireEvent.click(line);
     expect(show.mock.calls).toEqual([[]]);
-    expect(line.querySelector(".ac-tools__target")?.textContent).toBe("example.com");
+    // Where it is, in the line's tip: never spelled out on it.
+    expect(line.querySelector(".ac-tools__target")).toBeNull();
+    expect(line.getAttribute("aria-description")).toBe("example.com");
   });
 });

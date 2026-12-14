@@ -116,7 +116,7 @@ export function NameScreen({
 }: Frame &
   ComponentProps<typeof NameView> & {
     title: string;
-    subtitle: string;
+    subtitle?: string;
     agent: AgentLookInput;
     agentMode: AgentMode;
     onContinue: () => void;
@@ -160,7 +160,6 @@ export function AreaScreen({
     <StepScaffold
       progress={progress}
       title={t("onboarding.areas.title")}
-      subtitle={t("onboarding.areas.lead")}
       stepKey="area"
       hero={<AreaCrew areas={area.areas} working={working} />}
       footer={footer}
@@ -254,7 +253,7 @@ export function AgentScreen({
   );
 }
 
-/** What the plan step says: who the team starts with, what it delivers today, and why the agent sleeps meanwhile. */
+/** What the plan step says: who the team starts with, and why the agent sleeps meanwhile. */
 export function planWords(
   t: TFunction,
   f: { area: FirstArea | null; name: string; org: string; personal: boolean; mayPay: boolean },
@@ -266,9 +265,6 @@ export function planWords(
     title: f.personal
       ? t("onboarding.hire.titlePersonal", { agent: the })
       : t("onboarding.hire.title", { org: f.org, agent: the }),
-    subtitle: f.area
-      ? t("onboarding.hire.lead", { ...who, today: t(`onboarding.areas.list.${f.area}.today`, { org: f.org }) })
-      : t("onboarding.hire.leadAny", who),
     agentTitle: f.area ? t(`onboarding.areas.list.${f.area}.heading`, { name: f.name, org: f.org }) : f.name,
     sleepLine: t("mobile.onb.sleepingLine", who),
     note: f.mayPay ? t("common.joinSentences", { a: wakes, b: t("connectAi.billingWeb") }) : wakes,
@@ -304,7 +300,6 @@ export function PlanScreen({
       hero={<NightCrew agent={agent} places={places} />}
       progress={progress}
       title={words.title}
-      subtitle={words.subtitle}
       stepKey="plan"
       footer={
         <>

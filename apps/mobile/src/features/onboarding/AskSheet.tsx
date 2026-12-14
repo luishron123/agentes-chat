@@ -107,19 +107,6 @@ function AppLogo({ card, size = 30 }: { card: (typeof NAMED_APPS)[number]["card"
   );
 }
 
-/** The marks on "Ask your AI"'s row: the AIs it asks most. */
-export function AskMarks() {
-  return (
-    <View style={styles.marks}>
-      {namedAis()
-        .slice(0, 3)
-        .map((c) => (
-          <AiMark key={c.id} client={c} size="xs" />
-        ))}
-    </View>
-  );
-}
-
 /** The sky of the ask's sheets: the app's agent beside the marks of what it joins, dotted between them. */
 function AskSky({ marks }: { marks: readonly AppClient[] }) {
   const { colors: c } = useTheme();
@@ -612,7 +599,6 @@ const styles = StyleSheet.create({
   // Under the sky's faces, whose feet go over its edge: the title starts clear of them.
   title: { marginTop: SHEET_SKY_OVERLAP },
   head: { gap: 8, marginTop: SHEET_SKY_OVERLAP },
-  marks: { flexDirection: "row", gap: 4, alignItems: "center" },
   skyRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   dots: { width: 24, borderTopWidth: 2, borderStyle: "dotted", marginBottom: 16 },
   number: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },

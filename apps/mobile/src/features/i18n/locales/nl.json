@@ -251,10 +251,8 @@
     "unreadLabel_one": "{{count}} ongelezen",
     "unreadLabel_other": "{{count}} ongelezen",
     "newChannel": "Nieuw kanaal",
-    "newChannelHint": "Voor een team of een onderwerp",
     "channelPlaceholder": "Kanaalnaam, bijv. marketing",
     "createChannel": "Kanaal aanmaken",
-    "newChannelHintPersonal": "Voor één onderwerp, met meerdere agents",
     "channelPlaceholderPersonal": "Naam, bijv. reis",
     "createChannelPersonal": "Groepsgesprek aanmaken",
     "waitIn": "in {{where}}",
@@ -295,13 +293,9 @@
     "to": "Aan:",
     "people": "Mensen",
     "search": "Persoon of agent",
-    "agentHint": "Een naam en wat hij doet",
     "create": "Maken",
-    "taskHint": "Met een verantwoordelijke en een deadline",
     "routineHint": "Een agent doet het zelf, volgens schema",
     "wikiPage": "Wikipagina",
-    "wikiHint": "Om te lezen voor het team en de agents",
-    "wikiHintPersonal": "Om te lezen voor je agents",
     "inviteHint": "Via e-mail of link",
     "agent": {
       "question": "Wat gaat hij doen?"
@@ -1106,9 +1100,6 @@
     "field": "Veld voor {{name}}",
     "fieldHint": "Om met {{name}} te praten onder de titel",
     "parts": "Wat er staat",
-    "widgetsHint": "De widgets van je agents",
-    "always": "Altijd",
-    "hint": "Sleep aan een greep om de volgorde te wijzigen. Geldt voor deze telefoon.",
     "reset": "Terug naar standaard",
     "move": "{{name}} verplaatsen",
     "hide": "Verbergen in Gesprekken",
@@ -1238,10 +1229,6 @@
   },
   "delete": {
     "introGrace": "Je hebt 7 dagen om van gedachten te veranderen.",
-    "goes": {
-      "account": "Je account, je toegang en je sessies verdwijnen.",
-      "phones": "Deze telefoon en de andere krijgen geen meldingen meer."
-    },
     "addPasswordFirst": "Voeg eerst op de website een wachtwoord toe aan je account en typ het dan hier.",
     "addPasswordWeb": "Een wachtwoord toevoegen op de website",
     "onThisComputer": "Verwijder het in de agentes.chat-app op de computer waarop deze server draait.",
@@ -1965,12 +1952,6 @@
         "everyone": "Iedereen in de werkruimte",
         "people": "Alleen bepaalde mensen of rollen"
       },
-      "modeText": {
-        "owner": "Jij, en agents die voor jou werken.",
-        "ownerOf": "{{name}}, en agents die voor die persoon werken.",
-        "everyone": "De agents van iedereen in de werkruimte kunnen het gebruiken.",
-        "people": "Kies de mensen en rollen wier agents het mogen gebruiken."
-      },
       "people": "Mensen en rollen",
       "pickSomeone": "Kies minstens één persoon of rol.",
       "narrowOnly": "Je kunt beperken wie het apparaat van {{name}} gebruikt, nooit uitbreiden.",
@@ -2095,7 +2076,6 @@
       "step5Hint": "De app die {{host}} installeert zodat agents op deze iPhone kunnen tikken en typen. Hij verschijnt in deze lijst zodra hij is geïnstalleerd.",
       "step5Text": "Instellingen › Algemeen › VPN en apparaatbeheer. Tik op de naam van de ontwikkelaar en dan op Vertrouw.",
       "waiting": "Wachten tot {{host}} hem ziet",
-      "footer": "Je Mac doet de rest en vernieuwt de testhelper elke 7 dagen zolang hij aan staat.",
       "tooOld": "Deze iPhone draait iOS {{version}}, en agents hebben iOS 17 of nieuwer nodig. Werk hem bij als dat kan, of gebruik een nieuwere iPhone.",
       "xcodeOld": "Deze iPhone draait iOS {{version}}, nieuwer dan Xcode op {{host}} kent. Installeer daar Xcode {{major}} en voer daarna xcrun devicectl manage ddis update uit in Terminal.",
       "teamMissing": "Xcode is ingelogd maar toont nog geen team. Maak in Xcode een willekeurige iOS-app, kies je team bij Signing & Capabilities en voer hem één keer uit op deze iPhone.",
@@ -2171,7 +2151,6 @@
     "asks": "{{text}} · vraagt om je goedkeuring",
     "connect": "Verbinden",
     "keyLabel": "Sleutel van {{name}}",
-    "keyHelp": "Versleuteld bewaard. Jij en de agents zien hem niet meer.",
     "keyShort": "De sleutel lijkt te kort.",
     "paste": "Plakken",
     "addressLabel": "Adres",
@@ -2205,27 +2184,8 @@
       "missing": "Deze dienst staat niet meer in de catalogus.",
       "connected": "Verbonden",
       "open": "Verbinding openen",
-      "category": "Categorie",
-      "tools": "Hulpmiddelen",
-      "toolsAsk_one": "{{count}} heeft goedkeuring nodig",
-      "toolsAsk_other": "{{count}} hebben goedkeuring nodig",
-      "toolsAskNone": "geen enkele heeft goedkeuring nodig",
-      "toolsLater": "Zichtbaar na het verbinden",
-      "who": "Wie verbindt",
-      "whoAdmins": "Beheerders van {{org}}",
-      "whoRuns": "Wie de workspace beheert",
-      "whoYou": "Jij, voor jezelf",
-      "signIn": "Inloggen met",
-      "how": {
-        "signIn": "Je account",
-        "key": "Een sleutel",
-        "either": "Account of sleutel"
-      },
       "canTitle": "Wat agents ermee doen",
-      "address": "Adres",
-      "addressNote": "Agents gebruiken dit adres met het verbonden account. Elk krijgt alleen wat jij toestaat.",
-      "host": "Verbindt met",
-      "more": "Meer in {{category}}"
+      "address": "Adres"
     },
     "fromAgent": "Een app koppelen",
     "githubApp": {
@@ -2255,7 +2215,6 @@
     "ask": {
       "called": "{{name}} nodigt je uit voor {{org}}.",
       "calledNoName": "Dit is de uitnodiging van {{org}}.",
-      "approves": "Iemand van {{org}} keurt je aanvraag goed.",
       "youTitle": "Alleen jij ontbreekt nog.",
       "emailConfirmed": "E-mail bevestigd",
       "haveAccount": "Ik heb een account",
@@ -2317,8 +2276,6 @@
     "shareMessage": "Kom bij {{org}} op agentes.chat: {{url}}",
     "failed": "Opslaan lukte niet. Probeer het opnieuw.",
     "purposeLead": "Hoi {{first}}. Je kunt het later wijzigen.",
-    "nameFrom": "De naam komt van je e-mail, {{domain}}.",
-    "nameSeen": "Het hele team ziet de naam en het logo.",
     "logoFailed": "Het logo kon niet worden geüpload. Je kunt het wijzigen in Instellingen.",
     "orPick": "Of kies een taak",
     "askTitle": "{{app}} vragen",
@@ -2361,8 +2318,6 @@
     "stepOf": "{{step}} van {{total}}",
     "forAgent": "Voor {{name}}. Het account blijft op {{computer}}.",
     "forAgent_female": "Voor {{name}}. Het account blijft op {{computer}}.",
-    "forAgentKey": "{{name}} denkt ermee. Je betaalt per gebruik, rechtstreeks aan de aanbieder.",
-    "forAgentKey_female": "{{name}} denkt ermee. Je betaalt per gebruik, rechtstreeks aan de aanbieder.",
     "useOn": "Gebruiken voor {{name}}",
     "useOn_female": "Gebruiken voor {{name}}"
   },
@@ -2377,7 +2332,6 @@
   },
   "settings": {
     "edit": "Werkruimte bewerken",
-    "editSub": "Naam, logo, tijdzone en wat de agents weten",
     "group": {
       "org": "Werkruimte",
       "people": "Mensen"
@@ -2533,7 +2487,6 @@
     "whoCan": "Wie mag",
     "someRoles": "Alleen sommige rollen",
     "losing": "Verliezen het: {{names}}.",
-    "nobodyLoses": "Niemand verliest iets.",
     "everyoneGets": "Iedereen krijgt het.",
     "ownersAlways": "Eigenaren mogen het altijd.",
     "noOtherRoles": "Er zijn nog geen andere rollen.",
@@ -2560,9 +2513,7 @@
       "noMatch": "Geen kanaal komt overeen met “{{q}}”.",
       "ungrouped": "Kanalen",
       "whoSees": "Wie ziet",
-      "allSub": "Iedereen in de werkruimte ziet het en kan meedoen.",
       "invited": "Alleen wie wordt toegevoegd",
-      "invitedSub": "Alleen wie je toevoegt, ziet het. Wie erin zit, blijft.",
       "unsee": "Wie erin zit, blijft. Zien het niet meer: {{names}}."
     },
     "agents": {
@@ -2599,14 +2550,10 @@
     "newItem": "Nieuw item",
     "search": "Zoeken in de Vault",
     "noResults": "Niets komt overeen met “{{q}}”.",
-    "personalText": "Alleen jij ziet deze. Je agenten gebruiken ze alleen als je erom vraagt.",
-    "teamText": "De logins, sleutels en contacten van het team. Jij kiest wie elk item ziet en welke agenten het gebruiken.",
-    "teamReadText": "Met je gedeeld door de mensen die de sleutels van de werkruimte beheren.",
     "missing": "Ontbreekt",
     "usedAt": "gebruikt {{when}}",
     "neverUsed": "nog niet gebruikt",
     "kindTitle": "Wat opslaan",
-    "teamAudience": "Iedereen in de werkruimte ziet het. Na het opslaan kun je het beperken.",
     "savedToVault": "Opgeslagen in de Vault",
     "tab": {
       "team": "Team",
@@ -2630,11 +2577,9 @@
       "contact": "Naam, bedrijf, e-mail, telefoon en adres die agenten in formulieren invullen."
     },
     "import": {
-      "title": "Importeren vanaf een computer",
-      "text": "Uit een browser of wachtwoordmanager, op het web."
+      "title": "Importeren vanaf een computer"
     },
     "connections": {
-      "text": "Koppel een wachtwoordmanager en je agenten gebruiken de logins die daar staan. Er wordt niets gekopieerd: een wachtwoord wordt pas gelezen als het nodig is.",
       "connected": "Gekoppeld",
       "add": "Koppelen",
       "none": "Hier kan geen wachtwoordmanager koppelen.",
@@ -2644,13 +2589,9 @@
       "title": "{{name}} koppelen",
       "reconnectTitle": "{{name}} opnieuw koppelen",
       "action": "Koppelen",
-      "text": "Je agenten gebruiken de logins die {{name}} voor ze bewaart, zonder de wachtwoorden te zien.",
       "steps": "Zo koppel je",
       "guide": "De handleiding van {{name}} openen",
       "fields": "Gegevens",
-      "private": "Deze gegevens worden versleuteld bewaard en nooit meer getoond.",
-      "teamHelp": "Iedereen in de werkruimte ziet de items en elke agent mag ze gebruiken. Daarna kun je dat aanpassen.",
-      "personalHelp": "Alleen jij ziet de items, en je agenten gebruiken ze als je erom vraagt.",
       "checking": "Controleren bij {{name}}…",
       "connected": "{{name}} gekoppeld",
       "reconnected": "{{name}} opnieuw gekoppeld",
@@ -2668,7 +2609,6 @@
       "syncDone": "Gesynchroniseerd",
       "reconnect": "Opnieuw koppelen",
       "change": "Inloggegevens wijzigen",
-      "readOnly": "Logins uit {{name}} wijzig je in {{name}}. Hier kies je wie ze gebruikt.",
       "disconnect": "Ontkoppelen",
       "disconnectTitle": "{{name}} ontkoppelen?",
       "disconnectText_one": "Het item verdwijnt uit de Vault en agenten gebruiken het niet meer. In {{name}} verandert niets.",
@@ -2682,10 +2622,8 @@
       "unreadable": "De gegevens van dit contact kunnen hier niet worden gelezen. Wie het beheert, kan ze opnieuw invullen en opslaan.",
       "externalText": "Het komt uit {{name}}. Wijzig daar de naam, het adres, de gebruikersnaam of het wachtwoord.",
       "noValue": "Er is nog geen waarde opgeslagen.",
-      "sealedHelp": "Voor de veiligheid wordt wat hier is opgeslagen niet meer getoond.",
       "changePassword": "Wachtwoord wijzigen",
       "changeValue": "Waarde wijzigen",
-      "changeHelp": "Agents gebruiken het nieuwe nadat je hebt opgeslagen.",
       "hidden": "Verborgen",
       "saved": "Opgeslagen",
       "delete": "Verwijderen",
@@ -2755,8 +2693,6 @@
     "access": {
       "title": "Wie toegang heeft",
       "defaultTitle": "Standaardtoegang",
-      "defaultText": "De items volgen dit tot iemand de toegang van een item wijzigt.",
-      "teamText": "Kies wie het ziet en welke agenten het voor die mensen gebruiken.",
       "people": "Mensen",
       "persons": "Bepaalde mensen",
       "roles": "Rollen",
@@ -2770,7 +2706,6 @@
       "everyoneOut": "Nee",
       "levelIn": "Heeft toegang",
       "levelOut": "Geen toegang",
-      "everyoneHelp": "Tik op Iedereen in de werkruimte om in plaats daarvan rollen en mensen te kiezen.",
       "managersHelp": "Wie de sleutels van de werkruimte beheert, ziet de items van het team altijd.",
       "managersOnly": "Alleen wie sleutels beheert",
       "inRole": "mensen met {{role}}",
@@ -2805,8 +2740,7 @@
       "routine": "routine {{name}}"
     },
     "uses": {
-      "title": "Recent gebruik",
-      "none": "Nog niet gebruikt."
+      "title": "Recent gebruik"
     },
     "card": {
       "save": "Opslaan in de Vault",

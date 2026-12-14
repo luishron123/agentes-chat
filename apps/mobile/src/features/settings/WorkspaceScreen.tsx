@@ -160,10 +160,6 @@ export function SectionGroups({
                     // The size of the other rows' tiles, so the workspace's mark lines up with them.
                     leading={<OrgAvatar logo={org?.logo} size={ROW_TILE} />}
                     label={name}
-                    // What it holds, whole, under the mark and the name: never a mark beside three lines.
-                    sub={t("mobile.settings.editSub")}
-                    subLines={0}
-                    media
                     {...lit(s.href)}
                     chevron
                     onPress={() => open(s.href)}

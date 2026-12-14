@@ -432,7 +432,7 @@ function WallpaperPicker({ conversation, onDone }: { conversation?: WallpaperCon
           </div>
         </DialogBody>
       </Locked>
-      <DialogFooter note={conversation ? undefined : t("settings.account.chat.wallpaper.help")}>
+      <DialogFooter>
         <Button variant="primary" onClick={onDone}>
           {t("settings.account.chat.wallpaper.done")}
         </Button>

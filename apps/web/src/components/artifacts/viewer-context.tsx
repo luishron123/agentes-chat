@@ -114,18 +114,15 @@ const ImageSetContext = createContext<((id: string) => ViewerItem[] | undefined)
 
 /**
  * Around a message's attachments: a picture among them opens in the viewer with the message's other pictures, in its
- * order, to move through. Read when one opens, from the queries its cards loaded them with (`useArtifact` at the
- * ref's version).
+ * order, to move through. Read when one opens, from the queries its cards loaded them with (`useArtifact`, newest).
  */
 export function ImageSet({ refs, children }: { refs: ArtifactRef[]; children: ReactNode }) {
   const { org } = useOrg();
   const qc = useQueryClient();
   const setOf = (id: string) => {
     const set = refs.flatMap((r) => {
-      const a = r.deleted ? undefined : qc.getQueryData<ArtifactDetail>(keys.artifact(org.id, r.id, r.version));
-      return a?.content.kind === "file" && isPreviewImage(a.content)
-        ? [{ id: a.id, version: a.shownVersion < a.version ? a.shownVersion : undefined }]
-        : [];
+      const a = r.deleted ? undefined : qc.getQueryData<ArtifactDetail>(keys.artifact(org.id, r.id));
+      return a?.content.kind === "file" && isPreviewImage(a.content) ? [{ id: a.id }] : [];
     });
     return set.length > 1 && set.some((i) => i.id === id) ? set : undefined;
   };

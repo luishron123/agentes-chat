@@ -306,11 +306,14 @@ function HelpLine({ home, help, row }: { home: Home | undefined; help: NotchHelp
   return (
     <div className={row ? "dk-notch__row" : "dk-notch__line"}>
       <AgentFace agent={agent} size="sm" state="waiting" />
-      <span className="dk-notch__text">
+      {/* What it asks; the site it is on, on hover. */}
+      <span className="dk-notch__text" title={help.host || undefined}>
         <b>{t("desktop.notch.needs", { agent: agent.name })}</b>
-        <small>
-          <span>{[help.host, help.request].filter(Boolean).join(" · ")}</span>
-        </small>
+        {help.request && (
+          <small>
+            <span>{help.request}</span>
+          </small>
+        )}
       </span>
       <Button
         size="sm"
@@ -358,12 +361,14 @@ function WorkRow({ home, work, now }: { home: Home | undefined; work: NotchWork;
     <div className="dk-notch__row">
       {/* The face at work in its aura says it works (ADR 0084 §26): no spinner beside it. */}
       {agent ? <AgentFace agent={agent} size="sm" state="writing" /> : <BrandFace size="sm" state="writing" />}
-      <span className="dk-notch__text">
+      {/* Where it works; the command it runs, on hover. */}
+      <span className="dk-notch__text" title={work.command || undefined}>
         <b>{title}</b>
-        <small>
-          {work.where && <span>{work.where}</span>}
-          {work.command && <code className="dk-code-inline">{work.command}</code>}
-        </small>
+        {work.where && (
+          <small>
+            <span>{work.where}</span>
+          </small>
+        )}
       </span>
       {Number.isFinite(started) && <span className="dk-notch__clock">{formatDuration(t, now - started)}</span>}
     </div>

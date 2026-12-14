@@ -276,10 +276,8 @@ export const featureKeysPtBR = {
     unreadLabel_one: "{{count}} não lida",
     unreadLabel_other: "{{count}} não lidas",
     newChannel: "Novo canal",
-    newChannelHint: "Para um time ou assunto",
     channelPlaceholder: "Nome do canal, ex.: marketing",
     createChannel: "Criar canal",
-    newChannelHintPersonal: "Para um assunto, com vários agentes",
     channelPlaceholderPersonal: "Nome, ex.: viagem",
     createChannelPersonal: "Criar conversa em grupo",
     waitIn: "em {{where}}",
@@ -320,12 +318,8 @@ export const featureKeysPtBR = {
     people: "Pessoas",
     search: "Pessoa ou agente",
     create: "Criar",
-    agentHint: "Nome e o que ele faz",
-    taskHint: "Com responsável e prazo",
     routineHint: "Um agente faz sozinho, no horário",
     wikiPage: "Página na wiki",
-    wikiHint: "Para a equipe e os agentes lerem",
-    wikiHintPersonal: "Para os seus agentes lerem",
     inviteHint: "Por e-mail ou link",
     agent: {
       question: "O que esse agente vai fazer?",
@@ -1168,9 +1162,6 @@ export const featureKeysPtBR = {
     field: "Campo do {{name}}",
     fieldHint: "Para falar com {{name}} sob o título",
     parts: "O que aparece",
-    widgetsHint: "Os widgets dos seus agentes",
-    always: "Sempre",
-    hint: "Arraste pela alça para mudar a ordem. Vale para este celular.",
     reset: "Voltar ao padrão",
     /** What VoiceOver says a row's handle does. */
     move: "Mover {{name}}",
@@ -1312,10 +1303,6 @@ export const featureKeysPtBR = {
   },
   delete: {
     introGrace: "Você tem 7 dias para mudar de ideia.",
-    goes: {
-      account: "Sua conta, seus acessos e suas sessões somem.",
-      phones: "Este celular e os outros param de receber avisos.",
-    },
     addPasswordFirst: "Adicione uma senha à sua conta no site antes, e digite ela aqui.",
     addPasswordWeb: "Adicionar senha no site",
     onThisComputer: "Apague pelo app do agentes.chat no computador onde este servidor roda.",
@@ -2055,12 +2042,6 @@ export const featureKeysPtBR = {
         everyone: "Todos no workspace",
         people: "Só algumas pessoas ou cargos",
       },
-      modeText: {
-        owner: "Você e os agentes que trabalham para você.",
-        ownerOf: "{{name}} e os agentes que trabalham para essa pessoa.",
-        everyone: "Os agentes de qualquer pessoa do workspace podem usar.",
-        people: "Escolha as pessoas e os cargos cujos agentes podem usar.",
-      },
       people: "Pessoas e cargos",
       pickSomeone: "Escolha pelo menos uma pessoa ou um cargo.",
       narrowOnly: "Você pode restringir quem usa o dispositivo de {{name}}, nunca ampliar.",
@@ -2188,7 +2169,6 @@ export const featureKeysPtBR = {
       step5Text:
         "Ajustes\u00a0›\u00a0Geral\u00a0›\u00a0VPN e Gerenciamento de Dispositivos. Toque no nome do desenvolvedor e em Confiar.",
       waiting: "Esperando o {{host}} ver o iPhone",
-      footer: "Seu Mac faz o resto e renova o app de testes a cada 7 dias enquanto estiver ligado.",
       tooOld:
         "Este iPhone usa o iOS {{version}}, e os agentes precisam do iOS 17 ou mais novo. Atualize se ele aceitar, ou use um iPhone mais novo.",
       xcodeOld:
@@ -2269,7 +2249,6 @@ export const featureKeysPtBR = {
     asks: "{{text}} · pede sua aprovação",
     connect: "Conectar",
     keyLabel: "Chave do {{name}}",
-    keyHelp: "Fica guardada cifrada. Nem você nem os agentes a veem de novo.",
     keyShort: "A chave parece curta demais.",
     paste: "Colar",
     addressLabel: "Endereço",
@@ -2304,27 +2283,8 @@ export const featureKeysPtBR = {
       missing: "Este serviço não está mais no catálogo.",
       connected: "Conectado",
       open: "Abrir a conexão",
-      category: "Categoria",
-      tools: "Ferramentas",
-      toolsAsk_one: "{{count}} pede aprovação",
-      toolsAsk_other: "{{count}} pedem aprovação",
-      toolsAskNone: "nenhuma pede aprovação",
-      toolsLater: "Aparecem depois de conectar",
-      who: "Quem conecta",
-      whoAdmins: "Admins da {{org}}",
-      whoRuns: "Quem cuida do workspace",
-      whoYou: "Você, para você",
-      signIn: "Entra com",
-      how: {
-        signIn: "Sua conta",
-        key: "Uma chave",
-        either: "Conta ou chave",
-      },
       canTitle: "O que os agentes fazem com ele",
       address: "Endereço",
-      addressNote: "Os agentes usam este endereço com a conta conectada. Cada um recebe só o que você liberar.",
-      host: "Conecta em",
-      more: "Mais em {{category}}",
     },
     fromAgent: "Conectar um app",
     /** O GitHub com o app agentes.chat (ADR 0156): o app primeiro, uma conta como o outro jeito. */
@@ -2362,7 +2322,6 @@ export const featureKeysPtBR = {
     ask: {
       called: "{{name}} chamou você para a {{org}}.",
       calledNoName: "Este é o convite da {{org}}.",
-      approves: "Alguém da {{org}} aprova sua entrada.",
       youTitle: "Só falta você.",
       emailConfirmed: "E-mail confirmado",
       haveAccount: "Já tenho conta",
@@ -2434,8 +2393,6 @@ export const featureKeysPtBR = {
     /** A primeira pergunta no celular (ADR 0159): a pessoa pelo nome, e que dá para trocar. */
     purposeLead: "Oi, {{first}}. Dá para trocar depois.",
     /** No passo do nome: de onde veio o nome sugerido, e quem o vê. */
-    nameFrom: "O nome veio do seu e-mail, {{domain}}.",
-    nameSeen: "O time todo vê o nome e o logo.",
     logoFailed: "O logo não foi. Dá para trocar nas Configurações.",
     /** No passo do trabalho, sobre a lista dos trabalhos (depois de "Pedir à sua IA"). */
     orPick: "Ou escolha um trabalho",
@@ -2486,9 +2443,6 @@ export const featureKeysPtBR = {
     /** Under an agent's own sign-in's title: for whom, and where the account stays. */
     forAgent: "Para o {{name}}. A conta fica no {{computer}}.",
     forAgent_female: "Para a {{name}}. A conta fica no {{computer}}.",
-    /** Under an agent's API key's title. */
-    forAgentKey: "O {{name}} vai pensar com ela. Você paga pelo uso, direto ao provedor.",
-    forAgentKey_female: "A {{name}} vai pensar com ela. Você paga pelo uso, direto ao provedor.",
     /** The key screen's one button: saves the key and puts the agent on it. */
     useOn: "Usar no {{name}}",
     useOn_female: "Usar na {{name}}",
@@ -2504,7 +2458,6 @@ export const featureKeysPtBR = {
   },
   settings: {
     edit: "Editar workspace",
-    editSub: "Nome, logo, fuso e o que os agentes sabem",
     group: {
       org: "Workspace",
       people: "Pessoas",
@@ -2666,7 +2619,6 @@ export const featureKeysPtBR = {
     whoCan: "Quem pode",
     someRoles: "Só alguns cargos",
     losing: "Deixam de poder: {{names}}.",
-    nobodyLoses: "Ninguém perde.",
     everyoneGets: "Todo mundo passa a poder.",
     ownersAlways: "Donos sempre podem.",
     noOtherRoles: "Ainda não há outros cargos.",
@@ -2693,9 +2645,7 @@ export const featureKeysPtBR = {
       noMatch: "Nenhum canal com “{{q}}”.",
       ungrouped: "Canais",
       whoSees: "Quem vê",
-      allSub: "Qualquer pessoa do workspace vê e entra.",
       invited: "Só quem for adicionado",
-      invitedSub: "Só quem você adicionar vê. Quem já está continua.",
       unsee: "Quem já está continua. Deixam de ver: {{names}}.",
     },
     agents: {
@@ -2732,14 +2682,10 @@ export const featureKeysPtBR = {
     newItem: "Novo item",
     search: "Buscar no Cofre",
     noResults: "Nada encontrado para “{{q}}”.",
-    personalText: "Só você vê estes. Seus agentes só usam quando você pede.",
-    teamText: "Logins, chaves e contatos da equipe. Você escolhe quem vê cada um e quais agentes usam.",
-    teamReadText: "Compartilhados com você por quem cuida das chaves do workspace.",
     missing: "Sumiu",
     usedAt: "usado {{when}}",
     neverUsed: "ainda não usado",
     kindTitle: "O que salvar",
-    teamAudience: "Todos do workspace veem. Dá para restringir depois de salvar.",
     savedToVault: "Salvo no Cofre",
     tab: {
       team: "Equipe",
@@ -2764,10 +2710,8 @@ export const featureKeysPtBR = {
     },
     import: {
       title: "Importar de um computador",
-      text: "De um navegador ou de um gerenciador de senhas, pela\u00a0web.",
     },
     connections: {
-      text: "Conecte um gerenciador de senhas e seus agentes usam os logins guardados lá. Nada é copiado: a senha só é lida na hora do uso.",
       connected: "Conectados",
       add: "Conectar",
       none: "Nenhum gerenciador de senhas pode ser conectado aqui.",
@@ -2777,13 +2721,9 @@ export const featureKeysPtBR = {
       title: "Conectar {{name}}",
       reconnectTitle: "Reconectar {{name}}",
       action: "Conectar",
-      text: "Seus agentes vão usar os logins que o {{name}} guarda para eles, sem ver as senhas.",
       steps: "Como conectar",
       guide: "Abrir o guia do {{name}}",
       fields: "Dados",
-      private: "Esses dados ficam guardados com criptografia e não aparecem de novo.",
-      teamHelp: "Todos do workspace veem os itens e todos os agentes podem usar. Você pode ajustar em seguida.",
-      personalHelp: "Só você vê os itens, e seus agentes usam quando você pede.",
       checking: "Conferindo com o {{name}}…",
       connected: "{{name}} conectado",
       reconnected: "{{name}} reconectado",
@@ -2801,7 +2741,6 @@ export const featureKeysPtBR = {
       syncDone: "Sincronizado",
       reconnect: "Reconectar",
       change: "Trocar dados de acesso",
-      readOnly: "Logins do {{name}} mudam no {{name}}. Aqui você escolhe quem usa.",
       disconnect: "Desconectar",
       disconnectTitle: "Desconectar {{name}}?",
       disconnectText_one: "O item sai do Cofre e os agentes param de usar. Nada muda no {{name}}.",
@@ -2816,10 +2755,8 @@ export const featureKeysPtBR = {
         "Os dados deste contato não podem ser lidos aqui. Quem gerencia o contato pode digitá-los de novo e salvar.",
       externalText: "Vem do {{name}}. Mude nome, endereço, usuário ou senha lá.",
       noValue: "Ainda não há valor salvo.",
-      sealedHelp: "Por segurança, o que foi salvo aqui não aparece mais.",
       changePassword: "Trocar senha",
       changeValue: "Trocar valor",
-      changeHelp: "Os agentes passam a usar o novo depois que você salvar.",
       hidden: "Oculto",
       saved: "Salvo",
       delete: "Excluir",
@@ -2889,8 +2826,6 @@ export const featureKeysPtBR = {
     access: {
       title: "Quem tem acesso",
       defaultTitle: "Acesso padrão",
-      defaultText: "Os itens seguem isto até alguém mudar o de um deles.",
-      teamText: "Escolha quem vê e quais agentes usam para essas pessoas.",
       people: "Pessoas",
       persons: "Pessoas específicas",
       roles: "Cargos",
@@ -2904,7 +2839,6 @@ export const featureKeysPtBR = {
       everyoneOut: "Não",
       levelIn: "Tem acesso",
       levelOut: "Sem acesso",
-      everyoneHelp: "Toque em Todos do workspace para escolher cargos e pessoas.",
       managersHelp: "Quem cuida das chaves do workspace sempre vê os itens da equipe.",
       managersOnly: "Só quem cuida das chaves",
       inRole: "pessoas de {{role}}",
@@ -2940,7 +2874,6 @@ export const featureKeysPtBR = {
     },
     uses: {
       title: "Usos recentes",
-      none: "Ainda não foi usado.",
     },
     card: {
       save: "Salvar no Cofre",

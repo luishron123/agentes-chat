@@ -263,7 +263,7 @@ function Form({
     ? t("connectFlow.telegram.steps")
     : gitHost
       ? t(`connectFlow.git.tokenHelp.${gitHost}`)
-      : t("mobile.connectors.keyHelp");
+      : null;
   const connectionId = mode === "reconnect" && item?.custom ? item.id : undefined;
   const label = def ? def.label : item?.label;
   // What it is asked for, said under the title: the server's answer, or X's consent.
@@ -396,7 +396,7 @@ function Form({
         ) : null}
         <KeyField value={key} onChange={setKey} label={keyLabel} onSubmit={() => void submitKey()} />
       </GroupedList>
-      <GroupedFooter>{keyHelp}</GroupedFooter>
+      {keyHelp ? <GroupedFooter>{keyHelp}</GroupedFooter> : null}
     </>
   ) : way === "own" ? (
     <View style={styles.block}>

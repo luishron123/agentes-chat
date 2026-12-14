@@ -43,7 +43,7 @@ export function stageWords(stage: "cover" | "email", mode: SignInMode) {
   if (stage === "cover") return { title: "mobile.auth.cover.title", lead: "mobile.auth.cover.lead" } as const;
   return mode === "up"
     ? ({ title: "mobile.auth.flow.emailUp", lead: "mobile.auth.flow.emailUpLead" } as const)
-    : ({ title: "mobile.auth.flow.email", lead: "mobile.auth.flow.emailLead" } as const);
+    : ({ title: "mobile.auth.flow.email", lead: null } as const);
 }
 
 /**

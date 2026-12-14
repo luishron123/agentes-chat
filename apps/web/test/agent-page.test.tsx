@@ -262,9 +262,8 @@ describe("agent page: its files", () => {
     expect(card.textContent).toContain("Corrige o checkout com carrinho vazio");
     // Another agent's file isn't here.
     expect(card.textContent).not.toContain("Organograma do time");
-    // Which files show is the title's ⓘ, not a second line under the list.
-    expect(hintText(card, "Arquivos da Ada")).toBe("Só aparecem arquivos de conversas que você vê.");
-    expect(card.querySelector(".agp-files__note")).toBeNull();
+    // The title alone: no line under it, no ⓘ.
+    expect(card.querySelector(".ac-hint")).toBeNull();
     expect(within(card).getByRole("radiogroup", { name: "Tipo" })).toBeTruthy();
   });
 

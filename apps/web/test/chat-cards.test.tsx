@@ -50,7 +50,8 @@ describe("one call is its own line, with no 'Usou 1 ferramenta' to open", () => 
     expect(block.textContent).not.toContain("Usou 1 ferramenta");
     const row = block.querySelector(".ac-tools__row") as HTMLElement;
     expect(row.querySelector("b")?.textContent).toBe("Criou uma rotina");
-    expect(row.querySelector(".ac-tools__time")?.textContent).toBe("900 ms");
+    // Its time in the line's tip: the line says what it did and how it ended.
+    expect(row.getAttribute("aria-description")).toBe("900 ms");
     expect(row.querySelector(".ac-pixdone")).not.toBeNull();
     // Still at work: the same line says what it does now.
     await rerender([call("1", "create_routine", { running: true })]);
@@ -92,7 +93,7 @@ describe("one call is its own line, with no 'Usou 1 ferramenta' to open", () => 
     expect(block.querySelector(".ac-tools__head")).toBeNull();
     const row = block.querySelector("button.ac-tools__row") as HTMLElement;
     expect(row.querySelector("b")?.textContent).toBe("Criou uma rotina");
-    expect(row.querySelector(".ac-tools__time")?.textContent).toBe("870 ms");
+    expect(row.getAttribute("aria-description")).toBe("870 ms");
     expect(asked).toEqual([]);
     await click(row);
     expect(asked).toEqual(["r-1"]);
@@ -129,7 +130,7 @@ describe("one call is its own line, with no 'Usou 1 ferramenta' to open", () => 
     expect(failed?.querySelector(".ac-tools__row b")?.textContent).toBe("Deu erro criando uma rotina");
     expect(failed?.querySelector(".ac-pixfail")).not.toBeNull();
     expect(old?.querySelector(".ac-tools__row b")?.textContent).toBe("Criou uma tarefa");
-    expect(old?.querySelector(".ac-tools__time")?.textContent).toBe("4 s");
+    expect(old?.querySelector(".ac-tools__row")?.getAttribute("aria-description")).toBe("4 s");
     expect(two?.querySelector(".ac-tools__head .ac-tools__text")?.textContent).toBe("Usou 2 ferramentas");
   });
 });

@@ -10,7 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useOrg } from "@/providers/org";
-import { GroupedFooter, ProviderLogo, SkeletonList } from "@/ui";
+import { ProviderLogo, SkeletonList } from "@/ui";
 import { router } from "@/ui/navigation";
 import { useDirectory, useMeId } from "../shared/hooks";
 import { changesAgentAi } from "../shared/owner";
@@ -122,29 +122,22 @@ export function AgentSignInScreen({
       ) : !view && !gates.failed ? (
         <SkeletonList rows={3} />
       ) : (
-        <>
-          <PlanSteps
-            choice={plan}
-            gates={gates}
-            agentId={agentId}
-            agentName={name}
-            waited={waited}
-            move={{}}
-            repliesRow={null}
-            {...(plan === "claude" && email ? { email } : {})}
-            {...(again ? { login: { choice: plan, from: again, again, email: againLogin?.email ?? null } } : {})}
-            fresh={!signsAgain && !email}
-            onKey={() => router.push(agentKeyHref(agentId, { from, back: back + 1 }) as never)}
-            // Computers live in the app: no site opens for one.
-            onComputer={() => router.push("/computer-setup" as never)}
-            onDone={finish}
-          />
-          <GroupedFooter>
-            {coding
-              ? t("agentPage.work.brain.add.footKey", { computer })
-              : t("agentPage.work.brain.add.footSignIn", { brand })}
-          </GroupedFooter>
-        </>
+        <PlanSteps
+          choice={plan}
+          gates={gates}
+          agentId={agentId}
+          agentName={name}
+          waited={waited}
+          move={{}}
+          repliesRow={null}
+          {...(plan === "claude" && email ? { email } : {})}
+          {...(again ? { login: { choice: plan, from: again, again, email: againLogin?.email ?? null } } : {})}
+          fresh={!signsAgain && !email}
+          onKey={() => router.push(agentKeyHref(agentId, { from, back: back + 1 }) as never)}
+          // Computers live in the app: no site opens for one.
+          onComputer={() => router.push("/computer-setup" as never)}
+          onDone={finish}
+        />
       )}
     </CoverStep>
   );

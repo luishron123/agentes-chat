@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { AgentAvatar, Button, GroupedList, GroupedRow, Icon, PersonAvatar, PixelOrbit, SheetSky, useTheme } from "@/ui";
-import { type ArrivalAgent, type ArrivalPerson, Bubble, Eyebrow, Head } from "./parts";
+import { type ArrivalAgent, type ArrivalPerson, Bubble, Head } from "./parts";
 
 /** The sky over the words: the bubble, then the agent and the person on its edge. */
 const SKY = 168;
@@ -34,7 +34,6 @@ export function WelcomeView({
   agent,
   person,
   say,
-  eyebrow,
   title,
   rows,
   onEnter,
@@ -44,7 +43,6 @@ export function WelcomeView({
   agent: ArrivalAgent | null;
   person: ArrivalPerson;
   say: string;
-  eyebrow: string;
   title: string;
   rows: readonly WelcomeRow[];
   onEnter: () => void;
@@ -89,7 +87,7 @@ export function WelcomeView({
         </View>
       </SheetSky>
       <Animated.View style={[styles.words, rise]}>
-        <Head line={<Eyebrow text={eyebrow} />} title={title} />
+        <Head title={title} />
         {rows.length > 0 ? (
           <GroupedList>
             {rows.map((row) => (

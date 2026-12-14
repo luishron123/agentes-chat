@@ -56,14 +56,6 @@ export const FirstAgentsWorkLongName: StoryObj = {
   tags: ["long-text"],
 };
 
-export const ChangeNameAndZoneDialog: StoryObj = screen("/onboarding", {
-  state: () => settingUp(),
-  play: async () => {
-    await click("Change");
-    await expect(await page().findByRole("dialog", {}, { timeout: 5000 })).toHaveAccessibleName("Name and time zone");
-  },
-});
-
 export const StartFromWhatYouUseDialog: StoryObj = screen("/onboarding", {
   state: () => settingUp(),
   play: async () => {

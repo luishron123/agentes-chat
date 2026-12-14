@@ -132,7 +132,6 @@ function DeviceCode({ view, onAddPassword }: { view: DeviceTab; onAddPassword?: 
     return (
       <LocalOnlyNote
         text={t(view === "phone" ? "openOnPhone.localOnly" : "openOnPhone.localOnlyComputer")}
-        here={t("openOnPhone.localOnlyHere")}
         how={t("openOnPhone.localOnlyHow")}
       />
     );

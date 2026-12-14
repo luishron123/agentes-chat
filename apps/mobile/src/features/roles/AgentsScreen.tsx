@@ -190,6 +190,13 @@ export function AgentWhoScreen({ roleId, agentId }: { roleId: string; agentId: s
   const next = agentWhoPatch(who, saved);
   const changed = !sameAudience(next, saved);
   const valid = audienceValid(who, agent);
+  const ownerLine = ownerRole
+    ? t("audience.ownerRoleAlways", { role: ownerRole.name })
+    : owner
+      ? t("audience.ownerAlways", { name: owner })
+      : null;
+  // Who stops talking to it, or that someone must be picked; nothing when nobody loses it.
+  const losing = valid ? agentLosingLine(t, agent, next, people, viewer.userId) : t("audience.pickSomeone");
   const roles = sortRoles(data.roles.filter((r) => !isEveryone(r) && r.id !== agent.ownerRoleId));
   const picked = people.filter((p) => who.userIds.includes(p.userId));
   const flipRole = (id: string) => {
@@ -281,7 +288,14 @@ export function AgentWhoScreen({ roleId, agentId }: { roleId: string; agentId: s
               </GroupedList>
             </>
           ) : null}
-          <GroupedHeader>{t("audience.people")}</GroupedHeader>
+          {/* That its owner always talks to it, behind the header's ⓘ. */}
+          <GroupedHeader
+            {...(ownerLine
+              ? { hint: { name: t("common.about", { label: t("audience.people") }), text: ownerLine } }
+              : {})}
+          >
+            {t("audience.people")}
+          </GroupedHeader>
           <GroupedList>
             {picked.map((p) => (
               <GroupedRow
@@ -299,16 +313,9 @@ export function AgentWhoScreen({ roleId, agentId }: { roleId: string; agentId: s
             ))}
             <GroupedRow icon="plus" label={t("mobile.roles.agents.addPerson")} chevron onPress={addPerson} />
           </GroupedList>
-          {ownerRole ? (
-            <GroupedFooter>{t("audience.ownerRoleAlways", { role: ownerRole.name })}</GroupedFooter>
-          ) : owner ? (
-            <GroupedFooter>{t("audience.ownerAlways", { name: owner })}</GroupedFooter>
-          ) : null}
         </>
       ) : null}
-      <GroupedFooter>
-        {valid ? agentLosingLine(t, agent, next, people, viewer.userId) : t("audience.pickSomeone")}
-      </GroupedFooter>
+      {losing ? <GroupedFooter>{losing}</GroupedFooter> : null}
     </SettingsPage>
   );
 }

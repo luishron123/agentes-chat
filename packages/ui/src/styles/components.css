@@ -1433,6 +1433,13 @@ html:not([data-pointer]) .ac-face-edit:focus-visible {
 .ac-avatar-stack > .ac-avatar:has(+ .ac-avatar) > .ac-avatar__initials {
   translate: calc(var(--stack-overlap) / -2) 0;
 }
+/* "+3" after the faces a stack has no room for. */
+.ac-avatar-stack__more {
+  margin-left: var(--space-1);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
 
 /*
  * A conversation's one vertical rhythm: `--msg-part-gap` between what stacks inside one group (a message's parts, the
@@ -1544,6 +1551,31 @@ html:not([data-pointer]) .ac-face-edit:focus-visible {
   --sunken: var(--msg-well);
   --surface-sunken: var(--msg-well);
   --card-well: var(--msg-well);
+}
+/*
+ * The one frame of every card in a message (tokens.css `--msg-card-*`): the column's width up to the cards' one width,
+ * the bubble's corners with the one toward the speaker cut, one face and its hairline in every look. A card keeps its
+ * own padding and insides; it never sets its own corners, face or edge. Over a wallpaper the hairline is the bubbles'
+ * light shadow. A kit card (`Card`) placed straight in a message is one of them too.
+ */
+.ac-msgcard,
+.ac-msg__body > .ac-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--msg-card-w);
+  border-radius: var(--msg-card-r);
+  border-start-start-radius: var(--msg-card-cut);
+  background: var(--msg-card-face);
+  box-shadow: var(--msg-card-edge);
+}
+.ac-msg--own .ac-msgcard,
+.ac-msg--own .ac-msg__body > .ac-card {
+  border-start-start-radius: var(--msg-card-r);
+  border-start-end-radius: var(--msg-card-cut);
+}
+[data-wallpaper] .ac-msgcard,
+[data-wallpaper] .ac-msg__body > .ac-card {
+  box-shadow: var(--e1);
 }
 /* A reply's line above its row: the curve leaves over the face and ends at the quote, in line with the name. */
 .ac-msg:has(> .ac-msg__reply) {
@@ -2048,12 +2080,6 @@ html:not([data-pointer]) .ac-msg__time--details:focus-visible {
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-4);
-  background: var(--surface-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  border-bottom-left-radius: var(--radius-cut);
-  max-width: var(--msg-card-w);
-  box-sizing: border-box;
   position: relative;
 }
 /* The sky backdrop sits under the content: the content is lifted above it. */
@@ -8203,7 +8229,7 @@ html:not([data-pointer]) .ac-msg:focus-within .ac-msg__actions,
 .ac-msg--own .ac-msg__text {
   max-width: 100%;
   padding: 7px 14px;
-  border-radius: 18px;
+  border-radius: var(--bubble-r);
   background: var(--own-bubble);
   transition: filter 0.12s;
   /* A code block or a table in it is cut from the page's own color, as on anyone else's message. */
@@ -8224,14 +8250,14 @@ html:not([data-pointer]) .ac-msg:focus-within .ac-msg__actions,
   margin-bottom: 7px;
 }
 .ac-msg--own[data-run="start"] .ac-msg__text {
-  border-bottom-right-radius: 6px;
+  border-bottom-right-radius: var(--bubble-r-joined);
 }
 .ac-msg--own[data-run="mid"] .ac-msg__text {
-  border-top-right-radius: 6px;
-  border-bottom-right-radius: 6px;
+  border-top-right-radius: var(--bubble-r-joined);
+  border-bottom-right-radius: var(--bubble-r-joined);
 }
 .ac-msg--own[data-run="end"] .ac-msg__text {
-  border-top-right-radius: 6px;
+  border-top-right-radius: var(--bubble-r-joined);
 }
 .ac-msg--own:is([data-run="solo"], [data-run="end"]) .ac-msg__text {
   border-bottom-right-radius: var(--own-cut);
@@ -8380,7 +8406,7 @@ html:not([data-pointer]) .ac-msg:focus-within .ac-msg__actions,
 .ac-msg--own:has(> .ac-msg__body > .ac-msg__text ~ :not(.ac-msg__actions, .ac-msg__own-foot, :empty))
   + .ac-msg--own
   .ac-msg__text {
-  border-top-right-radius: 18px;
+  border-top-right-radius: var(--bubble-r);
 }
 
 /* The mark, the words and the time on one row however long the words: the words wrap in their own column, the mark
@@ -8409,10 +8435,6 @@ html:not([data-pointer]) .ac-msg:focus-within .ac-msg__actions,
   align-items: flex-start;
   margin-top: 10px;
   max-width: var(--msg-card-w);
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--plate-soft);
-  box-shadow: inset 0 0 0 1px var(--line);
   font-size: 13px;
   line-height: 1.45;
   color: var(--muted);
@@ -8531,7 +8553,9 @@ html:not([data-pointer]) .ac-workline__action:focus-visible {
   color: var(--ink2);
   overflow-wrap: anywhere;
 }
-.ac-workplan__step--todo {
+/* Only the step it is on reads in ink: what is done and what is next stay quiet. */
+.ac-workplan__step--todo,
+.ac-workplan__step--done {
   color: var(--muted);
 }
 .ac-workplan__dot {
@@ -9072,9 +9096,6 @@ html:not([data-pointer]) .ac-composer__send:focus-visible {
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
-  border-radius: 16px 16px 16px 4px;
-  background: var(--raised);
-  box-shadow: inset 0 0 0 1px var(--line);
 }
 .ac-voice__bar {
   display: flex;
@@ -10466,15 +10487,21 @@ html:not([data-pointer]) .ac-msg:focus-within .ac-react--add,
 /* No entrance: ⌘K opens it many times a day, from the keyboard; it is there at once. */
 /* Pending: the pixel orbit alone (a square in the round tick would poke out). */
 /*
- * The tools of one reply (ToolBlock): a card in one line while it works (the apps' logos, what it
- * does now, the steps, the orbit), opening into every call. Flat like every card: the hairline and the cut corner.
+ * The tools of one reply (ToolBlock): closed, a quiet line under the words (the apps' logos, what it does now or did,
+ * the steps, the orbit), with no frame; opened into every call, a card in the message's one frame (`.ac-msgcard`).
  */
 .ac-tools {
   max-width: var(--msg-card-w);
-  border-radius: var(--radius-item) var(--radius-item) var(--radius-item) 4px;
-  background: var(--surface-raised);
-  box-shadow: var(--card-shadow);
   overflow: hidden;
+}
+.ac-tools:not(.ac-msgcard) {
+  width: fit-content;
+  max-width: 100%;
+  border-radius: var(--control-r-sm);
+}
+.ac-tools:not(.ac-msgcard) > .ac-tools__head {
+  min-height: var(--control-h-sm);
+  padding-inline: var(--space-2);
 }
 /* Its logos, mark and chevron in the lines' columns: 12 in from the card's edges (a line's 4 and 8), 10 apart. */
 .ac-tools__head {
@@ -10630,12 +10657,12 @@ button.ac-tools__row {
 button.ac-tools__row:hover {
   background: var(--plate-soft);
 }
-html:not([data-pointer]) button.ac-tools__row:focus-visible {
+html:not([data-pointer]) .ac-tools__row:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 /* One call: its line is the card, 2 inside the card's clip, so its ring goes inside. */
-html:not([data-pointer]) .ac-tools--one button.ac-tools__row:focus-visible {
+html:not([data-pointer]) .ac-tools--one .ac-tools__row:focus-visible {
   box-shadow: var(--focus-ring-inset);
 }
 /* One column for the logo on every line, with a logo or without: the words, the why and the open view start on one
@@ -13160,6 +13187,10 @@ html:not([data-pointer]) .ac-optcard > .ac-optrow:focus-visible {
 }
 .ac-optlist--attached .ac-optrow--lead {
   padding-left: 16px;
+}
+/* A chosen row with no settings under it looks as the attached card does: no fill, the ink border alone. */
+.ac-optlist--attached > .ac-optrow[data-state="checked"] {
+  background: var(--raised);
 }
 .ac-optrow__more--card {
   gap: var(--space-4);

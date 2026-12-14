@@ -383,7 +383,7 @@ describe("New widget (ADR 0135 §3)", () => {
     expect(ada.querySelector(".connector-icon")).toBeTruthy();
     expect(atlas.getAttribute("aria-pressed")).toBe("false");
     expect(atlas.textContent).toContain("Ops");
-    expect(atlas.textContent).toContain("Sem apps");
+    expect(atlas.querySelector(".apk-row__conns")).toBeNull();
     // Two agents: no search.
     expect(within(picker).queryByRole("searchbox")).toBeNull();
     // Choosing closes it and the card is Atlas's.

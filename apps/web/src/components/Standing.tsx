@@ -176,16 +176,10 @@ export function HoldBanner() {
         <Icon name="pause" size={20} className="outage__icon" />
         <span className="outage__text">
           <b>{text}</b>
-          {/* With no reason its line already says the agents are paused: the line under it says only what still works. */}
-          <span>
-            {t(
-              billing
-                ? "standing.billing.sub"
-                : org.standing?.reason
-                  ? "standing.bannerSub"
-                  : "standing.bannerSubPaused",
-            )}
-          </span>
+          {/* With no reason its line already says the agents are paused. */}
+          {(billing || org.standing?.reason) && (
+            <span>{t(billing ? "standing.billing.sub" : "standing.bannerSub")}</span>
+          )}
           {billing && !admin ? <span>{t("standing.billing.askAdmin")}</span> : !fix && <SupportLine />}
         </span>
         {fix && (

@@ -111,7 +111,10 @@ export function HomePage() {
 
   const summary =
     waitingCount === 0 && working.length === 0
-      ? t(showSteps ? modeKey(org, "home.summary.ready") : "home.summary.calm")
+      ? // Nothing to say over the cards, which say it themselves.
+        showSteps
+        ? t(modeKey(org, "home.summary.ready"))
+        : null
       : [
           waitingCount > 0 ? t("home.summary.waiting", { count: waitingCount }) : "",
           working.length > 0 ? t("sky.working", { count: working.length }) : "",
@@ -186,9 +189,7 @@ export function HomePage() {
                   agent={lookOf(askable[0] ?? dir.agents[0]) ?? true}
                   mood="deal"
                   title={t("home.calm.title")}
-                >
-                  {t("home.calm.text")}
-                </EmptyState>
+                />
               ) : loaded ? (
                 <p className="wg__empty">
                   <span className="wg__empty-mark" aria-hidden="true">

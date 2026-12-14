@@ -256,7 +256,6 @@ export function RightHandMinePicker({ agent, header = false }: { agent: Agent; h
         agent={agent}
         target={{ kind: "lodi", agentId: agent.id, scope: "mine" }}
         title={t("rightHand.settings.mineTitle", g)}
-        note={t("rightHand.settings.mineOnly", g)}
         // "Adicionar conta", at the account list's foot: Connect, its Back opening this again. On a billing hold nothing
         // connects before the plan, whose one way in is the hold's banner (ADR 0162).
         {...(connectMine && !held ? { onAdd: connectMine } : {})}

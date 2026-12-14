@@ -328,7 +328,7 @@ export function SignInScreen({
         >
           {stage === "cover" && words ? (
             <>
-              <StageWords title={t(words.title)} lead={purpose ?? t(words.lead)} />
+              <StageWords title={t(words.title)} lead={purpose ?? (words.lead && t(words.lead))} />
               <View style={styles.ways}>
                 <ErrorLine error={error} />
                 {unconfirmed ? (
@@ -362,8 +362,8 @@ export function SignInScreen({
                 title={t(words.title)}
                 lead={
                   mode === "in"
-                    ? (purpose ?? t(ownerElsewhere ? "mobile.auth.flow.ownerElsewhere" : words.lead))
-                    : t(words.lead)
+                    ? (purpose ?? (ownerElsewhere ? t("mobile.auth.flow.ownerElsewhere") : null))
+                    : words.lead && t(words.lead)
                 }
               />
               <View style={styles.answer}>

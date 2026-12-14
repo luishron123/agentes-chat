@@ -7,7 +7,7 @@ import { navigateAway } from "@/lib/navigate";
 
 /**
  * A plain line in the sign-in screen's calm look: opening, ended, or a load that failed. `mark`: the official mark of
- * the app the page is about, before its title.
+ * the app the page is about, before its title. With no title, only `children`: a card that says it all itself.
  */
 export function Said({
   title,
@@ -16,7 +16,7 @@ export function Said({
   mark,
   children,
 }: {
-  title: string;
+  title?: string;
   lead?: string;
   busy?: boolean;
   mark?: ReactNode;
@@ -25,16 +25,18 @@ export function Said({
   return (
     <AuthFrame languages={false}>
       <div className="auth__form">
-        <header className="auth__ask">
-          <AgentAvatar name="agentes.chat" size="lg" state={busy ? "writing" : undefined} />
-          <div className="auth__bubble" key={title} aria-live="polite">
-            <h1 className={mark ? "auth__title ac-iconline" : "auth__title"}>
-              {mark}
-              {title}
-            </h1>
-            {lead && <p className="auth__lead">{lead}</p>}
-          </div>
-        </header>
+        {title && (
+          <header className="auth__ask">
+            <AgentAvatar name="agentes.chat" size="lg" state={busy ? "writing" : undefined} />
+            <div className="auth__bubble" key={title} aria-live="polite">
+              <h1 className={mark ? "auth__title ac-iconline" : "auth__title"}>
+                {mark}
+                {title}
+              </h1>
+              {lead && <p className="auth__lead">{lead}</p>}
+            </div>
+          </header>
+        )}
         {children && <div className="auth__step">{children}</div>}
       </div>
     </AuthFrame>

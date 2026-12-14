@@ -112,10 +112,10 @@ export function DmPage({ target, focusMessageId }: { target: DmTarget; focusMess
   const role = agent ? agent.role || `@${agent.handle}` : "";
   // My roles don't write to agents in DMs (ADR 0085 addendum of 2026-12-02): the history stays, the composer gives way.
   const noDm = Boolean(agent) && !writesDm(org, agent);
-  // The right hand (ADR 0137) says what it is and whose permissions it acts with in place of an owner.
+  // The right hand (ADR 0137) says what it is in place of an owner.
   const agentLine = agent
     ? rightHand
-      ? `${t("rightHand.label")} · ${t("rightHand.actsAsYou")}`
+      ? t("rightHand.label")
       : owner
         ? t("dm.subtitle", { role, owner })
         : t("dm.subtitleNoOwner", { role })
@@ -123,7 +123,8 @@ export function DmPage({ target, focusMessageId }: { target: DmTarget; focusMess
   // A phone's line says only what it is, as the phone app's bar does (`.channel__topic-tail` goes there): whose stays
   // in the tip and on its page. Every language starts the line with what it is; one that doesn't shows it whole.
   const lineHead = rightHand ? t("rightHand.label") : role;
-  const lineTail = agentLine?.startsWith(lineHead) ? agentLine.slice(lineHead.length) : undefined;
+  const lineTail =
+    agentLine?.startsWith(lineHead) && agentLine !== lineHead ? agentLine.slice(lineHead.length) : undefined;
   const header = ({
     onSearch,
     side,

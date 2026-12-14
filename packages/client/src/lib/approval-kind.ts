@@ -1,4 +1,6 @@
 import type { Approval, ApprovalEmail } from "../api/types";
+import { serviceKey } from "./activity";
+import { escapeRegExp } from "./format";
 import type { Words } from "./routine-view";
 
 /**
@@ -45,6 +47,28 @@ const DRIVE_TRASH = new Set(["delete_files", "restore_files"]);
 export const driveTrash = (a: Partial<Pick<Approval, "tool" | "scope" | "connector">>) =>
   !a.connector && a.scope === "drive:write" && DRIVE_TRASH.has(a.tool ?? "");
 
+/** What a connection's name starts its tools with; mirrors engine `connectors/connections.ts` `toolPrefixOf`. */
+const prefixOf = (label: string) =>
+  label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "")
+    .slice(0, 24);
+
+/**
+ * The tool's own name, without what its connection adds: `slack_2_SLACK_SEND_MESSAGE` → `SEND_MESSAGE`. A connection's
+ * tools start with its id, or for a server connected by address (`custom:…`) its name in a word: "Supabase (read-only)"
+ * → `supabase_read_only`, "Slack (Acme)" (a later account) → `slack`, `slack_2`.
+ */
+export function ownToolName(approval: Pick<Approval, "tool"> & Partial<Pick<Approval, "title" | "connector">>) {
+  const label = approval.title?.split(": ")[0] ?? "";
+  const prefix =
+    approval.connector && !approval.connector.startsWith("custom")
+      ? escapeRegExp(approval.connector)
+      : [prefixOf(label), prefixOf(serviceKey(label))].filter(Boolean).join("|");
+  return prefix ? approval.tool.replace(new RegExp(`^(?:(?:${prefix})(?:_\\d+)?_)+`, "i"), "") : approval.tool;
+}
+
 /** The actions a call of Composio's executor runs (its `tools`' slugs); none for any other call. */
 function executorSlugs(a: CalledTool): string[] {
   const tools = a.params?.tools;
@@ -56,15 +80,18 @@ function executorSlugs(a: CalledTool): string[] {
  * The verb of the action, from the tool and scope the agent asked for and the tool a run-by-name call runs. Of the
  * actions Composio's executor runs at once, the riskiest one's.
  */
-export function approvalAction(a: Pick<Approval, "tool" | "scope"> & CalledTool): ApprovalAction {
+export function approvalAction(
+  a: Pick<Approval, "tool" | "scope"> & CalledTool & Partial<Pick<Approval, "title">>,
+): ApprovalAction {
   const mail = MAIL_ACTION[a.scope];
   if (mail) return mail;
   const ran = executorSlugs(a).map((tool) => approvalAction({ tool, scope: "" }));
   const one = ran.find((x) => HIGH_RISK.has(x)) ?? ran.find((x) => x !== "other");
   if (one) return one;
+  // Read in the tool's own name: a connection named for sending (MillionSend, Resend) makes none of its tools a send.
   // A merge request is a thing (GitLab's pull request): creating, commenting on or deleting one merges nothing,
   // accepting it does.
-  const text = `${a.tool} ${innerTool(a) ?? ""} ${a.scope}`
+  const text = `${ownToolName(a)} ${innerTool(a) ?? ""} ${a.scope}`
     .toLowerCase()
     .replace(/(accept[_-]?)?merge[_-]?requests?/g, (words, accepts) => (accepts ? words : ""));
   if (text.includes("merge")) return "merge";
@@ -72,7 +99,7 @@ export function approvalAction(a: Pick<Approval, "tool" | "scope"> & CalledTool)
   if (text.includes("deploy") || text.includes("workflow") || text.includes("actions.run")) return "deploy";
   if (/delete|remove|destroy|drop|purge/.test(text)) return "delete";
   // The app's own message to a channel or to a person of the workspace leaves nothing.
-  if (/send|email|mail\b|sms/.test(text) && !text.includes("post_message") && !text.startsWith("send_dm ")) {
+  if (/send|email|mail\b|sms/.test(text) && !text.includes("post_message") && a.tool !== "send_dm") {
     return "send";
   }
   if (text.includes("share") || text.includes("publish")) return "publish";
@@ -80,7 +107,9 @@ export function approvalAction(a: Pick<Approval, "tool" | "scope"> & CalledTool)
 }
 
 /** Production, can't be undone, or leaves the company: approving takes a hold. A draft stays in the mailbox. */
-export function approvalRisk(a: Pick<Approval, "tool" | "scope"> & CalledTool): "high" | "normal" {
+export function approvalRisk(
+  a: Pick<Approval, "tool" | "scope"> & CalledTool & Partial<Pick<Approval, "title">>,
+): "high" | "normal" {
   return HIGH_RISK.has(approvalAction(a)) && !driveTrash(a) ? "high" : "normal";
 }
 

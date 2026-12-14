@@ -9,7 +9,5 @@ import { LocalOnlyNote } from "@/components/ThisMac";
 export function LocalOnlyInvites() {
   const { t } = useTranslation();
   if (!useAuthConfig().data?.localOnly) return null;
-  return (
-    <LocalOnlyNote text={t("invites.localOnly")} here={t("invites.localOnlyHere")} how={t("invites.localOnlyHow")} />
-  );
+  return <LocalOnlyNote text={t("invites.localOnly")} how={t("invites.localOnlyHow")} />;
 }

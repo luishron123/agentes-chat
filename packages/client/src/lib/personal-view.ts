@@ -119,8 +119,7 @@ export interface ModeSwitchLine {
 
 /**
  * What switching a workspace `to` a mode says (ADR 0159 §4): what comes into sight going to a team's; what changes
- * going to personal, and with `others` other members, that they see it too. What stays is its own line
- * (`personalMode.<to>.stays`).
+ * going to personal, and with `others` other members, that they see it too.
  */
 export function modeSwitchLines(to: WorkspaceMode, others: number): ModeSwitchLine[] {
   if (to === "team")

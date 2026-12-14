@@ -205,7 +205,7 @@ describe("Aplicativos: Equipe | Pessoal", () => {
     });
     await openConnectors(api);
     await click(within(ownerTabs()).getByRole("radio", { name: /Pessoal/ }));
-    expect(document.body.textContent).toContain("Só você abre estas conexões.");
+    expect(screen().getByRole("img", { name: /^Só você abre estas conexões\./ })).toBeTruthy();
     // Its page's ⋯ holds Move to team.
     await click(within(await rowMenu("Sentry")).getByRole("menuitem", { name: "Passar para a equipe" }));
     await click(
@@ -241,7 +241,7 @@ describe("Aplicativos: the split covers the band and the list", () => {
     await personalServer(state, api, "u-walter", "https://notes.example.com/mcp", "Minhas notas");
     await openConnectors(api);
     expect(within(ownerTabs()).getByRole("radio", { name: /Pessoal/ }).textContent).toContain("1");
-    expect(document.body.textContent).toContain("Só você abre estas conexões.");
+    expect(screen().getByRole("img", { name: /^Só você abre estas conexões\./ })).toBeTruthy();
     expect(section().textContent).not.toContain("Conecte suas próprias contas");
     // The tabs sit over the list they split.
     expect(
@@ -297,15 +297,13 @@ describe("Aplicativos: the split covers the band and the list", () => {
     // Not in the connections' list: nothing but a mailbox, so there's none.
     expect(connectedList()).toBeNull();
     // Nothing but a mailbox: the connections' note has nothing under it, so it isn't there.
-    expect(document.body.textContent).not.toContain("Só você abre estas conexões.");
+    const lock = () => screen().queryByRole("img", { name: /^Só você abre estas conexões\./ });
+    expect(lock()).toBeNull();
     cleanup();
     await personalServer(state, api, state.me?.user.id ?? "", "https://notes.example.com/mcp", "Minhas notas");
     await openConnectors(api);
-    expect(document.body.textContent).toContain("Só você abre estas conexões.");
-    const note = document.querySelector(".connected-note");
-    const mailCard = screen().getByRole("region", { name: "Suas caixas de email" });
-    // The note comes after the mailboxes, right over the connections.
-    expect(note && mailCard.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The note is a lock beside the tabs, its words on hover.
+    expect(lock()?.closest(".owner-tabs")).toBeTruthy();
   });
 });
 

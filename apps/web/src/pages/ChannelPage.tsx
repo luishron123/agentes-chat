@@ -3296,9 +3296,9 @@ function ChannelView({
   const columnDocked = !filePlace && (dmDocked || membersDocked);
   // The work's sheet the page stands on, where the docked column goes beside it.
   const pages = page?.parentElement?.classList.contains("shell__pages") ? page.parentElement : null;
-  // The details pane changes line wrapping on the commit that attaches it. Settle
-  // before paint, preserving a reading anchor and any smooth scroll already in flight.
-  const hasColumn = columnDocked && page !== null;
+  // The column attaches after mount once the page exists. Settle wrapping before paint, preserving
+  // a reading anchor and any smooth scroll already in flight.
+  const hasColumn = columnDocked && Boolean(page);
   const previousColumn = useRef(hasColumn);
   useLayoutEffect(() => {
     if (previousColumn.current === hasColumn) return;
@@ -3810,12 +3810,11 @@ function ChannelView({
                                     : t("channel.composerLabel", { channel: channel.name }))
                                 }
                                 placeholder={
-                                  // DMs and a personal workspace's group conversations name who or what ("Mensagem para
-                                  // Theo"); channels keep "#nome".
+                                  // Who or where, alone: the @ menu teaches itself when the person types @.
                                   chrome?.composerLabel ??
                                   (composerTarget
                                     ? t("channel.composerDm", { name: composerTarget })
-                                    : t("channel.composerPlaceholder", { channel: channel.name }))
+                                    : t("channel.composerLabel", { channel: channel.name }))
                                 }
                                 sendLabel={t("channel.send")}
                                 sendText={t("channel.send")}
@@ -3929,7 +3928,6 @@ function ChannelView({
                       agentId={tasksAgentId}
                       channelId={channel.id}
                       tasks={agentTasks}
-                      ended={taskView.data?.ended ?? []}
                       hidden={hiddenCount(taskView.data?.hidden, tasksAgentId)}
                       onClose={() => setTasksOpen(false)}
                     />
@@ -5589,6 +5587,8 @@ export const TimelineMessage = memo(function TimelineMessage({
     : !missionCard &&
       // A request says its action itself ("Pedido de aprovação: …" would repeat it).
       !approvalId &&
+      // A call's recap card is titled with the call: "Call recap: Standup" above it would say it twice.
+      !callRecap &&
       // A secret request's card names the key itself: its fallback text ("Theo asked for a key") is for pushes.
       !secretRequest &&
       !issueWork &&

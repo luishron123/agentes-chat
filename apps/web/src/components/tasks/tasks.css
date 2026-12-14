@@ -345,11 +345,11 @@
   gap: 8px;
   margin: 0;
 }
-.tm-panel__facts:not(.tm-agentpanel__wells) > div:last-child:nth-child(odd) {
+.tm-panel__facts > div:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
 @media (max-width: 480px) {
-  .tm-panel__facts:not(.tm-agentpanel__wells) {
+  .tm-panel__facts {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -408,20 +408,7 @@
   color: var(--ink-muted);
 }
 
-/* An agent's tasks beside its DM (the thread's panel): three wells, then a card per task. A label that wraps on a
-   narrow phone keeps its number on the others' line: each number at its well's foot. */
-.tm-agentpanel__wells {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.tm-agentpanel__wells > div {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-.tm-agentpanel__wells dd {
-  font-size: 17px;
-  font-weight: 650;
-}
+/* An agent's tasks beside its DM (the thread's panel): a card per task, its counts in the header's line. */
 .tm-agentpanel__list {
   display: flex;
   flex-direction: column;

@@ -571,7 +571,6 @@ export function OpenPageCardView({ message, card }: { message: Message; card: Op
   const go = allowed && path ? () => void navigate({ href: `/org/${org.id}${path}` }) : undefined;
   const agent = dir.anyAgent(message.author.id ?? "");
   const { lead, button } = openPageWords(t, card, message, {
-    by: agent?.name ?? t("channel.unknownAgent"),
     screen,
     locale: i18n.language,
   });

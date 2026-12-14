@@ -36,7 +36,7 @@ import { openService, useGallery } from "./ConnectorsScreen";
 import { KindTag } from "./KindTag";
 import { noticeIcon, PluginSheet } from "./PluginFlow";
 import { defaultPluginAgent, type PluginTile, pluginAgents } from "./plugins";
-import { Fact, MARK_SHADOW } from "./ServicePage";
+import { MARK_SHADOW } from "./ServicePage";
 
 /** The page's brand art, behind the bar and the mark, going into the page under it (a service page's). */
 const SKY = 300;
@@ -48,8 +48,7 @@ const MARK = 100;
  * its brand's art, its name with "Plugin" beside it, what it does; then the agent it goes on ("On ● <agent> ›", one
  * without it first, picked on the agents' own screen) and "Install on <agent>", which opens the install's sheet. Under
  * them what to know first (it isn't the service's own app; the person's account pays) with the store's other way to
- * the service, the facts side by side (how it connects, who has it, what asks), what the agent could do, and
- * what it needs. Who manages connectors installs plugins; anyone else reads who does.
+ * the service, what the agent could do, and what it needs. Who manages connectors installs plugins; anyone else reads who does.
  */
 export function PluginPage({ id }: { id: string }) {
   return (
@@ -183,13 +182,6 @@ function Page({ plugin, g }: { plugin: PluginTile; g: ReturnType<typeof useGalle
           </View>
         </View>
 
-        {/* The facts, sharing the page's width: how it connects, who has it (the agent picked alone), what asks. */}
-        <View style={[styles.facts, { borderColor: c.separator }]}>
-          <Fact label={t("connectors.store.howLabel")} icon="plug" sub={t(`plugins.${words}.how`)} />
-          <Fact label={t("connectors.who")} icon="agent" sub={t("plugins.whoOne")} divider />
-          <Fact label={t("connectors.store.asksLabel")} icon="shield" sub={t(`plugins.${words}.asks`)} divider />
-        </View>
-
         <View style={styles.groups}>
           {/* What to know first, as a row of its own; the store's other way to the service under it. */}
           {notice ? (
@@ -220,12 +212,7 @@ function Page({ plugin, g }: { plugin: PluginTile; g: ReturnType<typeof useGalle
               </GroupedHeader>
               <GroupedList>
                 {caps.map((l) => (
-                  <GroupedRow
-                    key={l.text}
-                    leading={l.asks ? <IconTile icon="shield" tint="orange" /> : <IconTile icon="sparkle" />}
-                    label={l.text}
-                    labelLines={0}
-                  />
+                  <GroupedRow key={l.text} label={l.text} labelLines={0} />
                 ))}
               </GroupedList>
             </>
@@ -259,13 +246,6 @@ const styles = StyleSheet.create({
   },
   button: { alignSelf: "stretch", marginTop: 8 },
   bold: { fontWeight: "600", flexShrink: 1 },
-  facts: {
-    flexDirection: "row",
-    marginHorizontal: 16,
-    paddingVertical: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  // The grouped lists at the screen's sides, under the strip.
+  // The grouped lists at the screen's sides, under the hero.
   groups: { paddingHorizontal: 16, paddingTop: 8 },
 });

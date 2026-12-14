@@ -3,7 +3,6 @@ import { ApiError, useAuthConfig, useConfirmDevice, useDenyDevice, useMachineDev
 import { workspaceLabel, workspaceNotes } from "@agenteschat/client/lib/deletion";
 import { joinLends, lendsInternet, shareInternetHint } from "@agenteschat/client/lib/devices";
 import { errorText } from "@agenteschat/client/lib/errors";
-import { relativeTime } from "@agenteschat/client/lib/format";
 import { computerKind, formatUserCode, locationText } from "@agenteschat/client/lib/machines";
 import { can } from "@agenteschat/client/lib/permissions";
 import {
@@ -278,11 +277,6 @@ export function ConnectPage({ code }: { code: string }) {
                     text: `${t(`machines.os.${osOf(request.os)}`)} · ${request.hostname}`,
                   },
                   ...(place ? [{ key: "place", icon: "pin", text: t("connect.near", { place }) }] : []),
-                  {
-                    key: "asked",
-                    icon: "clock",
-                    text: t("connect.asked", { when: relativeTime(t, i18n.language, request.createdAt) }),
-                  },
                 ]}
               />
             </span>
@@ -295,22 +289,17 @@ export function ConnectPage({ code }: { code: string }) {
           )}
           {!reconnect && (
             <Locked when={busy}>
-              <Field
-                label={t("connect.org")}
-                id="connect-org"
-                hint={{ name: t("common.about", { label: t("connect.org") }), text: t("connect.orgHelp") }}
-              >
-                <Select
-                  value={orgId}
-                  onValueChange={setOrgId}
-                  options={orgs.map((o) => ({ value: o.id, label: workspaceLabel(o.name, notes.get(o.id)) }))}
-                />
-              </Field>
-              <Field
-                label={t("machines.name")}
-                id="connect-name"
-                hint={{ name: t("common.about", { label: t("machines.name") }), text: t("machines.nameHelp") }}
-              >
+              {/* One workspace is no choice: the title already names where it goes. */}
+              {orgs.length > 1 && (
+                <Field label={t("connect.org")} id="connect-org">
+                  <Select
+                    value={orgId}
+                    onValueChange={setOrgId}
+                    options={orgs.map((o) => ({ value: o.id, label: workspaceLabel(o.name, notes.get(o.id)) }))}
+                  />
+                </Field>
+              )}
+              <Field label={t("machines.name")} id="connect-name">
                 <Input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
               </Field>
               <SettingRow id="connect-spill" title={t("devices.spillOwn")} hint={t("devices.spillOwnHint")}>

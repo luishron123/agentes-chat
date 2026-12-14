@@ -473,8 +473,12 @@ export const DESKTOP_TURN_ON = "agentes-runner tools enable desktop && agentes-r
 export const storageKey = (kind: "agentes" | "s3", edition: "cloud" | "selfhost") =>
   kind === "s3" ? "storage.s3" : edition === "cloud" ? "storage.agentes" : "storage.server";
 
-/** Where this server keeps files, in words: the folder by its path when the server says it. */
-export function platformText(t: TFunction, platform: StoragePlatform): string {
+/**
+ * Where this server keeps files, in words: the folder by its path when the server says it. A disk with no path said
+ * gives nothing: "This server" already says where.
+ */
+export function platformText(t: TFunction, platform: StoragePlatform): string | null {
+  if (platform.kind === "disk" && !platform.folder) return null;
   if (platform.kind !== "disk" || !platform.folder) return t(`storage.serverText.${platform.kind}`);
   return t("storage.serverText.folder").replace("<folder/>", platform.folder);
 }

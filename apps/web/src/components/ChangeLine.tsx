@@ -138,7 +138,7 @@ function ChangeBubble({ rows }: { rows: Proposal[] }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a labelled group inside a message, not a fieldset
     <div
-      className={cx("ag-chg", states.every((s) => s === "undone") && "is-undone")}
+      className={cx("ag-chg ac-msgcard", states.every((s) => s === "undone") && "is-undone")}
       role="group"
       aria-label={runs.map((r) => r.text).join("")}
     >

@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Platform } from "react-native";
 import { appHeaders, readCookie } from "@/lib/auth";
 import { useOrg } from "@/providers/org";
-import { GroupedFooter, GroupedHeader, GroupedList, GroupedRow, useToast } from "@/ui";
+import { GroupedHeader, GroupedList, GroupedRow, useToast } from "@/ui";
 import { router } from "@/ui/navigation";
 import { IMPORT_AGENTS_HREF } from "../agents/import";
 import { openPage } from "../ai/parts";
@@ -60,17 +60,21 @@ export function ImportScreen() {
 
   return (
     <SettingsPage title={t("settings.section.import")}>
-      {/* Export and Import over their rows say what the page does: the line only for who can't use them. */}
       {!allowed ? (
-        <>
-          <GroupedFooter>{t("settings.sectionText.import")}</GroupedFooter>
-          <ReadOnlyNote />
-        </>
+        <ReadOnlyNote />
       ) : (
         <>
           {mayExport ? (
             <>
-              <GroupedHeader>{t("settings.import.exportTitle")}</GroupedHeader>
+              {/* What the export never holds, behind the header's ⓘ, as the web's line under it. */}
+              <GroupedHeader
+                hint={{
+                  name: t("common.about", { label: t("settings.import.exportTitle") }),
+                  text: t("settings.import.neverLine"),
+                }}
+              >
+                {t("settings.import.exportTitle")}
+              </GroupedHeader>
               <GroupedList>
                 <GroupedRow
                   icon="down"
@@ -85,7 +89,6 @@ export function ImportScreen() {
                   onPress={() => openPage(helpUrl("import", i18n.language, "export"))}
                 />
               </GroupedList>
-              <GroupedFooter>{t("settings.import.neverLine")}</GroupedFooter>
             </>
           ) : null}
           {makesAgents(org) ? (

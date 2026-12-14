@@ -5,7 +5,7 @@ setupDom();
 
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { ADA_ID, ATLAS_ID, createFakeApi, ENG_ID, ORG_ID, seedDm, seedState } from "./fake-api";
-import { moreItems, openChannelSettings, pickMore, renderApp, screen, settle } from "./render";
+import { openChannelSettings, renderApp, screen, settle } from "./render";
 
 afterEach(() => cleanup());
 
@@ -114,7 +114,7 @@ describe("Canal", () => {
   test("the composer posts with Enter and the message appears once (HTTP + event)", async () => {
     const { socket, state } = await open();
     const box = screen().getByRole("combobox", { name: "Mensagem para #eng" });
-    expect(box.getAttribute("placeholder")).toBe("Mensagem para #eng · use @ para chamar um agente");
+    expect(box.getAttribute("placeholder")).toBe("Mensagem para #eng");
     await act(async () => fireEvent.change(box, { target: { value: "@atlas acompanha o deploy?" } }));
     await act(async () => fireEvent.keyDown(box, { key: "Enter" }));
     await settle(4);
@@ -230,9 +230,9 @@ describe("Canal", () => {
     });
     await open(state);
     const card = screen().getByRole("group", { name: "Pedido de aprovação" });
-    // Its values in words are a step away, under "Ver detalhes" (ADR 0273); the raw call never shows as `key=value`.
+    // Its values in words are a step away, under "Detalhes" (ADR 0273); the raw call never shows as `key=value`.
     expect(card.textContent).not.toContain("2026-10");
-    await act(async () => fireEvent.click(within(card).getByRole("button", { name: "Ver detalhes" })));
+    await act(async () => fireEvent.click(within(card).getByRole("button", { name: "Detalhes do pedido" })));
     await settle(2);
     expect(card.textContent).toContain("2026-10");
     expect(card.textContent).not.toContain("role=seller");
@@ -246,7 +246,7 @@ describe("Canal", () => {
     expect(done.textContent).toContain("Aprovado por você");
   });
 
-  test("several requests of one kind on one card: one run, 'Aprovar todos' for exactly those listed, a new one joining live", async () => {
+  test("several requests on one card: who asks and how many, one line each, 'Aprovar tudo' for exactly those listed, a new one joining live", async () => {
     const state = seedState();
     const [merge] = state.approvals;
     if (!merge) throw new Error("no approval");
@@ -266,31 +266,28 @@ describe("Canal", () => {
     const { socket } = await open(state);
     const card = screen().getByRole("group", { name: "Pedido de aprovação" });
     expect(screen().getAllByRole("group", { name: "Pedido de aprovação" })).toHaveLength(1);
-    // Folded: the run said as one, its buttons in the footer.
-    const head = card.querySelector(".rq__well b")?.textContent ?? "";
-    expect(head).toMatch(/^3 pedidos de Ada para /);
-    expect(card.querySelectorAll(".rq__item")).toHaveLength(0);
-    const runFoot = card.querySelector(".rq__foot") as HTMLElement;
-    expect([...runFoot.querySelectorAll(":scope > button")].map((b) => b.textContent)).toEqual([
-      "Aprovar todos",
-      "Recusar todos",
-    ]);
-    // Its ⋯ ends the same row.
-    expect(runFoot.lastElementChild?.matches(".ap-more")).toBe(true);
-    expect((await moreItems(runFoot)).map((e) => e.name)).toEqual(["Mudar quando perguntar"]);
-    await act(async () => fireEvent.click(within(card).getByRole("button", { name: "Ver cada um" })));
-    const items = () => [...card.querySelectorAll(".rq__item")] as HTMLElement[];
+    expect(card.querySelector(".rq__heading b")?.textContent).toBe("Ada pede 3 aprovações");
+    const items = () => [...card.querySelectorAll(".rq__items > .rq__item")] as HTMLElement[];
     expect(items()).toHaveLength(3);
     // Each says where it acts in words (here its service, beside its mark), never the values it runs with
-    // ("Month: 2026-12"): its own details show them.
+    // ("Month: 2026-12"): its own details show them, with its own decision.
     expect(items().map((li) => li.querySelector(".rq__wt small")?.textContent)).toEqual(["panel", "panel", "panel"]);
     expect(card.textContent).not.toContain("Month");
+    expect(card.querySelectorAll(".rq__items [data-approve]")).toHaveLength(0);
+    const foot = card.querySelector(".rq__foot") as HTMLElement;
+    expect([...foot.querySelectorAll(":scope > button")].map((b) => b.textContent)).toEqual([
+      "Aprovar tudo",
+      "Recusar todos",
+    ]);
     const details = async (li: HTMLElement | undefined) => {
       if (!li) throw new Error("no request");
-      await act(async () => fireEvent.click(within(li).getByRole("button", { name: "Ver detalhes" })));
+      await act(async () => fireEvent.click(within(li).getByRole("button", { name: "Detalhes do pedido" })));
+      await settle(2);
       return li.querySelector(".ap-exact__rows")?.textContent ?? "";
     };
-    expect(await details(items()[1])).toContain("2026-12");
+    const second = items()[1];
+    expect(await details(second)).toContain("2026-12");
+    expect(second?.querySelector('[data-approve="ap-g2"]')).not.toBeNull();
     // A fourth joins the open card over realtime, not a card of its own.
     const fourth = { ...goal("ap-g4", "2027-02", 0), canDecide: false };
     state.approvals.push(fourth);
@@ -303,72 +300,28 @@ describe("Canal", () => {
     );
     await settle();
     expect(items()).toHaveLength(4);
-    expect(card.querySelector(".rq__well b")?.textContent).toMatch(/^4 pedidos de Ada para /);
+    expect(card.querySelector(".rq__heading b")?.textContent).toBe("Ada pede 4 aprovações");
     expect(await details(items()[3])).toContain("2027-02");
     // Ana may decide three of the four (only an admin decides the new one): it says so.
     expect(card.textContent).toContain("Você pode decidir 3 de 4");
-    await act(async () => fireEvent.click(within(card).getByRole("button", { name: "Aprovar todos" })));
+    await act(async () => fireEvent.click(within(foot).getByRole("button", { name: "Aprovar tudo" })));
     await settle(4);
     expect(state.calls.find((c) => c.method === "approvals.decideMany")?.args).toEqual([
       ORG_ID,
       ["ap-g1", "ap-g2", "ap-g3"],
       "approve",
     ]);
-    // Decided ones fold into the card with how they ended; the one still waiting keeps it open.
+    // Decided ones stay quiet lines on the card with how they ended; the one still waiting keeps it open.
     const after = screen().getByRole("group", { name: "Pedido de aprovação" });
     expect(after.querySelectorAll(".rq__item--done")).toHaveLength(3);
     expect(after.textContent).toContain("Aprovado por você");
   });
 
-  test("a mixed card: each item's buttons in a row under its values, a run among them with its own", async () => {
+  test("a card's quiet choices: 'Aprovar sempre' in a request's details approves the like ones waiting beside it", async () => {
     const state = seedState();
     const [merge] = state.approvals;
     if (!merge) throw new Error("no approval");
     const goal = (id: string, month: string, minutes: number) => ({
-      ...merge,
-      id,
-      tool: "goal_upsert",
-      title: "Painel: Goal upsert",
-      detail: `panel.goal_upsert · month=${month}`,
-      connector: "panel",
-      params: { month },
-      createdAt: new Date(Date.now() - minutes * 60_000).toISOString(),
-    });
-    const close = { ...goal("ap-c1", "2026-10", 1), tool: "ticket_close", title: "Painel: Ticket close" };
-    state.approvals.splice(0, 1, goal("ap-g1", "2026-11", 4), goal("ap-g2", "2026-12", 3), close);
-    const cardMessage = state.messages.find((m) => m.id === "msg-card");
-    if (cardMessage) cardMessage.meta = { ...cardMessage.meta, approvalId: "ap-g1" };
-    await open(state);
-    const card = screen().getByRole("group", { name: "Pedido de aprovação" });
-    const [run, single] = [...card.querySelectorAll(".rq__items > .rq__item")] as HTMLElement[];
-    if (!run || !single) throw new Error("no items");
-    expect(run.classList.contains("rq__run")).toBe(true);
-    expect(run.querySelector(".rq__well b")?.textContent).toMatch(/^2 pedidos de Ada para /);
-    // The buttons sit under the values, never squeezed beside them in the well.
-    for (const item of [run, single]) {
-      expect(item.querySelector(".rq__well button:not(.rq__more)")).toBeNull();
-      expect(item.querySelector(":scope > .rq__well + .rq__item-acts")).not.toBeNull();
-    }
-    const labels = (el: Element | null) =>
-      [...(el?.querySelectorAll(":scope > button") ?? [])].map((b) => b.textContent);
-    expect(labels(run.querySelector(".rq__item-acts"))).toEqual(["Aprovar todos", "Recusar todos"]);
-    expect(labels(single.querySelector(".rq__item-acts")).at(-1)).toBe("Recusar");
-    // The card's own footer decides all three.
-    expect(labels(card.querySelector(".rq__foot"))).toEqual(["Aprovar tudo", "Recusar todos"]);
-    await act(async () => fireEvent.click(within(run).getByRole("button", { name: "Aprovar todos" })));
-    await settle(4);
-    expect(state.calls.find((c) => c.method === "approvals.decideMany")?.args).toEqual([
-      ORG_ID,
-      ["ap-g1", "ap-g2"],
-      "approve",
-    ]);
-  });
-
-  test("a run that offers 'Aprovar sempre': once, in its footer, approving the run's like ones with it", async () => {
-    const state = seedState();
-    const [merge] = state.approvals;
-    if (!merge) throw new Error("no approval");
-    const goal = (id: string, month: string, why: string, minutes: number) => ({
       ...merge,
       id,
       tool: "goal_upsert",
@@ -377,40 +330,26 @@ describe("Canal", () => {
       detail: `panel.goal_upsert · month=${month}`,
       connector: "panel",
       params: { month },
-      why,
+      why: "Pedido do time de vendas.",
       approveAlways: { tool: "goal_upsert", actions: [] },
       createdAt: new Date(Date.now() - minutes * 60_000).toISOString(),
     });
-    state.approvals.splice(
-      0,
-      1,
-      goal("ap-g1", "2026-11", "Pedido do time de vendas.", 4),
-      goal("ap-g2", "2026-12", "Pedido do time de vendas.", 3),
-      goal("ap-g3", "2027-01", "Branch velha, já mergeada.", 2),
-    );
+    state.approvals.splice(0, 1, goal("ap-g1", "2026-11", 4), goal("ap-g2", "2026-12", 3), goal("ap-g3", "2027-01", 2));
     const cardMessage = state.messages.find((m) => m.id === "msg-card");
     if (cardMessage) cardMessage.meta = { ...cardMessage.meta, approvalId: "ap-g1" };
     await open(state);
     const card = screen().getByRole("group", { name: "Pedido de aprovação" });
+    // Only the decision for all on the card's foot: no ⋯ there.
     const foot = card.querySelector(".rq__foot") as HTMLElement;
-    expect([...foot.querySelectorAll(":scope > button")].map((b) => b.textContent)).toEqual([
-      "Aprovar todos",
-      "Recusar todos",
-    ]);
-    // Only buttons and the ⋯ after them: what it covers is said under its name there.
-    expect([...foot.children].every((el) => el.matches("button, .rq__end, .ap-more"))).toBe(true);
-    const [always, when] = await moreItems(foot);
-    expect(always?.name).toBe("Aprovar sempre");
-    expect(always?.description).toContain("de agora em diante");
-    expect(when?.name).toBe("Mudar quando perguntar");
-    await act(async () => fireEvent.click(within(card).getByRole("button", { name: "Ver cada um" })));
-    const items = [...card.querySelectorAll(".rq__item")] as HTMLElement[];
-    expect(items).toHaveLength(3);
-    // The lead's why is the card's; the one asked for another reason says its own on its line.
-    expect(items[1]?.querySelector(".rq__item-why")).toBeNull();
-    expect(items[2]?.querySelector(".rq__item-why")?.textContent).toBe("Branch velha, já mergeada.");
-    for (const item of items) expect((await moreItems(item)).map((e) => e.name)).toEqual(["Mudar quando perguntar"]);
-    await pickMore(foot, "Aprovar sempre");
+    expect(foot.querySelector(".ap-more")).toBeNull();
+    const [first] = [...card.querySelectorAll(".rq__items > .rq__item")] as HTMLElement[];
+    if (!first) throw new Error("no request");
+    await act(async () => fireEvent.click(within(first).getByRole("button", { name: "Detalhes do pedido" })));
+    await settle(2);
+    const always = within(first).getByRole("button", { name: "Aprovar sempre" });
+    expect(always.getAttribute("aria-description")).toContain("de agora em diante");
+    expect(within(first).getByRole("button", { name: "Mudar quando perguntar" })).toBeTruthy();
+    await act(async () => fireEvent.click(always));
     await settle(4);
     expect(state.calls.find((c) => c.method === "approvals.approve")?.args).toEqual([ORG_ID, "ap-g1", undefined, true]);
     expect(state.calls.find((c) => c.method === "approvals.decideMany")?.args).toEqual([
@@ -449,14 +388,10 @@ describe("Canal", () => {
     expect(state.calls.some((c) => c.method === "approvals.list" && JSON.stringify(c.args).includes("msg-card"))).toBe(
       true,
     );
-    // Both its requests, each folded to its title and how it ended (ADR 0273, addendum of 2026-12-03).
-    const items = [...document.querySelectorAll(".rq__item")] as HTMLElement[];
-    expect(items.map((li) => li.dataset.status)).toEqual(["approved", "approved"]);
-    for (const li of items) {
-      expect(li.querySelector(".rq__result[data-tone='ok'] .rq__result-line")?.textContent).toContain(
-        "Aprovado por você",
-      );
-    }
+    // Both its requests, decided: no card, one line each in the stream with how it ended.
+    const lines = [...document.querySelectorAll(".rq-dones > .rq-done")] as HTMLElement[];
+    expect(lines).toHaveLength(2);
+    for (const line of lines) expect(line.textContent).toContain("Aprovado por você");
   });
 
   test("a request in the conversation: approve calls the API, the card stays and says who approved; events update it", async () => {
@@ -473,20 +408,17 @@ describe("Canal", () => {
     await act(async () => fireEvent.click(within(card).getByRole("button", { name: "Aprovar merge" })));
     await settle(4);
     expect(state.calls.find((c) => c.method === "approvals.approve")?.args).toEqual([ORG_ID, "ap-merge", undefined]);
-    // The same card (ADR 0273, addendum of 2026-12-03): its title, then who approved and when, in green, the card's one
-    // time, where the buttons were.
+    // No card stays: one line in the stream, who approved and what, and when.
     const done = screen().getByRole("group", { name: "Aprovação concluída" });
-    expect(done.classList.contains("rq")).toBe(true);
-    expect(done.classList.contains("rq--ended")).toBe(true);
-    expect(done.classList.contains("rq--folded")).toBe(true);
-    expect(done.querySelector(".rq__heading b")?.textContent).toBe("Fazer um merge");
-    const answer = done.querySelector(".rq__result[data-tone='ok']") as HTMLElement;
-    expect(answer.querySelector(".rq__result-line")?.textContent).toMatch(/^Aprovado por você · (\d{2}:\d{2}|agora)$/);
-    expect(answer.querySelector(".rq__result-mark[data-done]")).not.toBeNull();
-    // Nothing left to decide: only "Ver detalhes" stays, so what was approved can still be read, and the bar never
+    expect(done.classList.contains("ac-eventpill")).toBe(true);
+    expect(done.classList.contains("rq")).toBe(false);
+    expect(done.querySelector(".ac-eventpill__text")?.textContent).toBe("Aprovado por você · Fazer um merge");
+    expect(done.querySelector(".ac-eventpill__time")?.textContent).toMatch(/^(\d{2}:\d{2}|agora)$/);
+    expect(done.querySelector(".rq-done__mark[data-done]")).not.toBeNull();
+    // Nothing left to decide: only "Detalhes" stays, so what was approved can still be read, and the bar never
     // brings it back.
     const buttons = within(done).queryAllByRole("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(["Ver detalhes"]);
+    expect(buttons.map((b) => b.textContent)).toEqual(["Detalhes"]);
     expect(done.hasAttribute("data-ask-id")).toBe(false);
     expect(done.hasAttribute("data-ask-mine")).toBe(false);
     // Someone else refuses another approval: the event updates the card live.
@@ -588,15 +520,13 @@ describe("Canal", () => {
     await open(state);
     await settle(2);
     const line = screen().getByRole("group", { name: "Pedido recusado" });
-    expect(line.querySelector(".rq__heading b")?.textContent).toBe("Fazer um merge");
-    const result = line.querySelector(".rq__result[data-tone='danger']") as HTMLElement;
-    expect(result.querySelector(".rq__result-line")?.textContent).toMatch(/^Recusado por você · (\d{2}:\d{2}|agora)$/);
-    expect(result.querySelector(".rq__result-mark[data-done]")).toBeNull();
-    expect(result.querySelector(".rq__result-note")?.textContent).toBe("Motivo: Falta a revisão.");
+    expect(line.querySelector(".ac-eventpill__text")?.textContent).toBe("Recusado por você · Fazer um merge");
+    expect(line.querySelector(".rq-done__mark[data-done]")).toBeNull();
+    expect(line.querySelector(".rq-done__note")?.textContent).toBe("Motivo: Falta a revisão.");
     // Nothing to decide; what was refused still opens. Compared by their words: a failing match prints the elements,
     // which in this DOM runs the test out of memory.
     const buttons = within(line).queryAllByRole("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(["Ver detalhes"]);
+    expect(buttons.map((b) => b.textContent)).toEqual(["Detalhes"]);
   });
 
   test("a request whose run stopped reads as canceled, not as refused by no one", async () => {
@@ -606,11 +536,9 @@ describe("Canal", () => {
     await open(state);
     await settle(2);
     const line = screen().getByRole("group", { name: "Pedido cancelado" });
-    expect(line.querySelector(".rq__heading b")?.textContent).toBe("Fazer um merge");
-    // Quiet: no color of its own.
-    const result = line.querySelector(".rq__result:not([data-tone])") as HTMLElement;
-    expect(result.querySelector(".rq__result-line")?.textContent).toMatch(/^Cancelado · (\d{2}:\d{2}|agora)$/);
-    expect(result.querySelector(".rq__result-mark[data-done]")).toBeNull();
+    // Quiet: one line, how it ended and what it was.
+    expect(line.querySelector(".ac-eventpill__text")?.textContent).toBe("Cancelado · Fazer um merge");
+    expect(line.querySelector(".rq-done__mark[data-done]")).toBeNull();
   });
 
   test("not a member of a public channel: join instead of the composer", async () => {

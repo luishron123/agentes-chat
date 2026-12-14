@@ -1,4 +1,4 @@
-import type { EndedTask, ManagedTask } from "@agenteschat/client";
+import type { ManagedTask } from "@agenteschat/client";
 import { TASK_MANAGER_POLL_MS, useTaskSteps } from "@agenteschat/client";
 import { keepWhole } from "@agenteschat/client/lib/format";
 import {
@@ -100,7 +100,6 @@ export function AgentTasksPanel({
   agentId,
   channelId,
   tasks,
-  ended,
   hidden = 0,
   onClose,
 }: {
@@ -109,8 +108,6 @@ export function AgentTasksPanel({
   channelId: string;
   /** The agent's tasks (`tasksOf`). */
   tasks: ManagedTask[];
-  /** What ended today (the task manager's), for "Feitas hoje". */
-  ended: EndedTask[];
   /** Its tasks the viewer may not see: it isn't free. */
   hidden?: number;
   onClose: () => void;
@@ -126,16 +123,10 @@ export function AgentTasksPanel({
   const name = dir.anyAgent(agentId)?.name ?? t("channel.unknownAgent");
   const title = t("taskManager.agentTasks", { name });
   const { waiting } = agentSummary(tasks);
-  const done = ended.filter((e) => e.agentId === agentId && e.status === "done").length;
   const stoppable = tasks.filter((task) => task.canStop && !stopping.has(task.runId)).map((task) => task.runId);
   // The page, with this agent's card chosen.
   const openManager = () =>
     void navigate({ to: "/org/$orgId/task-manager", params: { orgId: org.id }, search: { agent: agentId } });
-  const wells: [string, number][] = [
-    [t("taskManager.agentPanel.wells.now"), tasks.length],
-    [t("taskManager.agentPanel.wells.waiting"), waiting],
-    [t("taskManager.agentPanel.wells.done"), done],
-  ];
 
   return (
     <SidePanel className="tm-agentpanel" label={title} onClose={onClose}>
@@ -160,14 +151,6 @@ export function AgentTasksPanel({
       </header>
 
       <div className="thread-panel__page tm-panel__body">
-        <dl className="tm-panel__facts tm-agentpanel__wells">
-          {wells.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd className="ac-num">{value}</dd>
-            </div>
-          ))}
-        </dl>
         {tasks.length === 0 ? (
           <EmptyState size="panel" agent={lookOf(dir.agentById.get(agentId)) ?? true} mood="deal">
             {hidden > 0 ? agentCardLine(t, 0, hidden) : t("taskManager.agentPanel.none", { name })}

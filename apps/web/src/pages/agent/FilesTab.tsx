@@ -71,8 +71,6 @@ export function FilesTab() {
         id="agent-files"
         icon="drive"
         title={t("agentPage.files.title", g)}
-        subtitle={t("agentPage.files.subtitle", g)}
-        hint={{ name: t("common.about", { label: t("agentPage.files.title", g) }), text: t("agentPage.files.note") }}
         action={
           <Link className="agp-more" to="/org/$orgId/drive" params={{ orgId: org.id }}>
             {t("agentPage.files.drive")}

@@ -15,7 +15,7 @@ const meta = {
   title: "Kit/Chat/WorkLine",
   component: WorkLine,
   subcomponents: { WorkLineAction, WorkPlan },
-  args: { tone: "working", text: "In the background · 12 min · next update in ~8 min" },
+  args: { tone: "working", text: "In the background · 12 min" },
   decorators: [
     (Story) => (
       <div style={{ maxWidth: 480 }}>

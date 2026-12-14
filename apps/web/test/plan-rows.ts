@@ -30,10 +30,19 @@ export async function accountsTab() {
   await settle(4);
 }
 
-/** "Ordem de uso" from the header of Contas de IA's page: its dialog. */
+/** "Ordem de uso" from the ⋯ in the header of Contas de IA's page: its dialog. */
 export async function openOrder() {
   const head = document.querySelector(".settings__head-acts") as HTMLElement;
-  await act(async () => fireEvent.click(within(head).getByRole("button", { name: "Ordem de uso" })));
+  const more = within(head).getByRole("button", { name: "Mais opções" });
+  more.focus();
+  await act(async () => {
+    fireEvent.keyDown(more, { key: "Enter" });
+    fireEvent.keyUp(more, { key: "Enter" });
+  });
+  await settle(2);
+  await act(async () =>
+    fireEvent.click(within(screen().getByRole("menu")).getByRole("menuitem", { name: "Ordem de uso" })),
+  );
   await settle(4);
   return screen().getByRole("dialog", { name: "Ordem de uso" });
 }

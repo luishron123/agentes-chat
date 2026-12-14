@@ -187,14 +187,13 @@ export function DeleteAccountScreen() {
         <Text variant="body" tone="muted">
           {t("deleteAccount.intro")} {t("mobile.delete.introGrace")}
         </Text>
-        <Card>
-          <View style={styles.list}>
-            {line("account", "x", t("mobile.delete.goes.account"))}
-            {lines.map((l) => line(`${l.kind}:${l.text}`, LINE_ICON[l.kind], l.text, l.links))}
-            {/* The alerts' own mark: the × already says what is gone. */}
-            {line("phones", "bell", t("mobile.delete.goes.phones"))}
-          </View>
-        </Card>
+        {lines.length > 0 ? (
+          <Card>
+            <View style={styles.list}>
+              {lines.map((l) => line(`${l.kind}:${l.text}`, LINE_ICON[l.kind], l.text, l.links))}
+            </View>
+          </Card>
+        ) : null}
         {own.length > 0 && blockers.length === 0 ? (
           <Card>
             <View style={styles.list}>
@@ -259,19 +258,15 @@ export function DeleteAccountScreen() {
           </Card>
         ) : (
           <>
+            {/* One step at a time: the code goes first, the hold comes once there is a code to type. */}
             {proof === "code" && !sent ? (
-              <View style={styles.proof}>
-                <Text variant="body" tone="ink2">
-                  {t("proof.willSend", { email: me?.user.email ?? "" })}
-                </Text>
-                <Button
-                  variant="secondary"
-                  wide
-                  label={t("proof.send")}
-                  loading={sending}
-                  onPress={() => void sendCode()}
-                />
-              </View>
+              <Button
+                variant="primary"
+                wide
+                label={t("proof.send")}
+                loading={sending}
+                onPress={() => void sendCode()}
+              />
             ) : null}
             {proof === "code" && sent ? (
               <View style={styles.proof}>
@@ -337,7 +332,9 @@ export function DeleteAccountScreen() {
                 </View>
               )
             ) : null}
-            <HoldButton label={t("mobile.delete.hold")} disabled={!ready || busy} onConfirm={() => void confirm()} />
+            {proof === "code" && !sent ? null : (
+              <HoldButton label={t("mobile.delete.hold")} disabled={!ready || busy} onConfirm={() => void confirm()} />
+            )}
           </>
         )}
       </KeyboardAwareScrollView>

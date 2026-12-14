@@ -32,7 +32,7 @@ import { lookOf } from "@/lib/look";
 import { inlineWords } from "@/lib/markdown";
 import { softBreaks } from "@/lib/soft-breaks";
 import { AgentAvatar } from "./AgentAvatar";
-import { CardSky, colorOf } from "./Sky";
+import { colorOf } from "./Sky";
 import "./request-card.css";
 
 /**
@@ -231,14 +231,13 @@ export function AnswerWords({ text }: { text: string }) {
  * agent's own words at a message's size; then what it asks for, quieter (its title and one muted line: `heading`, or
  * `object` with "See …" under its words opening it whole); what will happen drawn edge to edge (its preview, as an
  * attachment's cover); anything to fill in; and the decision under them on the left. Someone else decides: who, in the
- * decision's place. One surface, the bubbles' fill: nothing inside has a background of its own. Never a big title: what
- * it asks reads as the agent's words.
+ * decision's place. One surface, the message cards' frame (`.ac-msgcard`): nothing inside has a background of its own.
+ * Never a big title: what it asks reads as the agent's words.
  *
  * In a conversation (`MessageLookContext`) it is one more of the agent's messages there (ADR 0273, addendum of
- * 2026-12-13): no sky and no face of its own, as the row or the conversation's header already says who asks; while it
- * waits for the viewer the first line starts with the pulsing mark the bar and the divider show (`WaitMark`). Away from
- * a conversation (the inbox, a choices file opened from the Drive) the agent's sky, light, crosses its top and its face
- * leads the first line.
+ * 2026-12-13): no face of its own, as the row or the conversation's header already says who asks; while it waits for
+ * the viewer the first line starts with the pulsing mark the bar and the divider show (`WaitMark`). Away from a
+ * conversation (the inbox, a choices file opened from the Drive) the agent's face leads the first line.
  *
  * Decided (`answer`), it is the same card: its first line says it in the past ("Asked for your approval"), what was
  * asked stays to read, and one line of how it ended, who did it and when, in that state's color, takes the buttons'
@@ -424,10 +423,17 @@ export function RequestCard({
     : asker && mine
       ? t("chat.request.asksYou", { name: asker })
       : askKindWords(t, kind, mine);
-  const topLine = !headless || waitsOnTop;
+  // An approval in its conversation says what it is in its own first line (the action and its service): the row shows
+  // who asks, and the buttons that it asks the viewer. Away from it (who, where) or as a message's only part (the name
+  // in bubbles), the line stays.
+  const bare = kind === "approval" && !who && !source && !close && !head?.who;
+  const topLine = (!headless && !bare) || waitsOnTop;
+  const why =
+    !folded && lead != null && lead !== "" ? (
+      <p className={heading ? "rq__why" : "rq__lead"}>{inlineWords(lead, "rq")}</p>
+    ) : null;
   const inner = (
     <>
-      {!inChat && <CardSky color={colorOf(agent)} seeThrough />}
       {topLine && (
         // What it asks, in one quiet line: the agent's face first away from a conversation (in one, the pulsing mark
         // while it waits for the viewer), the message's name first in bubbles, who asks and where it was asked around
@@ -468,9 +474,7 @@ export function RequestCard({
           {close && <span className="rq__close ac-acts">{close}</span>}
         </div>
       )}
-      {!folded && lead != null && lead !== "" && (
-        <p className={heading ? "rq__why" : "rq__lead"}>{inlineWords(lead, "rq")}</p>
-      )}
+      {!heading && why}
       {heading && (
         <div className="rq__heading">
           <b>{heading.title}</b>
@@ -483,6 +487,7 @@ export function RequestCard({
           )}
         </div>
       )}
+      {heading && why}
       {!folded && warning && (
         <p className="rq__warning ac-iconline" data-tone={warning.tone}>
           <Icon name={warning.icon} size={14} />
@@ -537,7 +542,7 @@ export function RequestCard({
     <div
       ref={root}
       className={cx(
-        "rq",
+        "rq ac-msgcard",
         // An agent asking a person: in a message, one of its bubbles.
         ASKS.has(kind) && "rq--ask",
         muted && "rq--muted",
@@ -560,10 +565,23 @@ export function RequestCard({
   );
 }
 
-/** "Ver …": opens what a request holds back; its arrow turns while it is open. */
-export function RequestMore({ open, onClick, children }: { open: boolean; onClick: () => void; children: ReactNode }) {
+/**
+ * "Ver …": opens what a request holds back; its arrow turns while it is open. `name`: what a screen reader calls it
+ * when its words alone ("Detalhes") would read like another button of the page.
+ */
+export function RequestMore({
+  open,
+  onClick,
+  name,
+  children,
+}: {
+  open: boolean;
+  onClick: () => void;
+  name?: string;
+  children: ReactNode;
+}) {
   return (
-    <button type="button" className="rq__more" aria-expanded={open} onClick={onClick}>
+    <button type="button" className="rq__more" aria-expanded={open} aria-label={name} onClick={onClick}>
       {children}
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
         <path d="m4.5 2.5 3.5 3.5-3.5 3.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
@@ -633,8 +651,8 @@ export function RequestDone({
   done: boolean;
   /** The group's accessible name. */
   label: string;
-  /** What the pill leaves out, and the action that opens it. */
-  more?: { label: string; content: ReactNode };
+  /** What the pill leaves out, and the action that opens it (`name`: what a screen reader calls it, if not its words). */
+  more?: { label: string; content: ReactNode; name?: string };
   /** Its own actions (Desfazer, Cancelar): `EventPillAction`s. */
   action?: ReactNode;
   /** When it was decided. */
@@ -652,7 +670,7 @@ export function RequestDone({
       <>
         {action}
         {more && (
-          <EventPillMore open={open} onClick={() => setOpen((v) => !v)}>
+          <EventPillMore open={open} onClick={() => setOpen((v) => !v)} aria-label={more.name}>
             {more.label}
           </EventPillMore>
         )}
@@ -765,7 +783,6 @@ export function RequestOpen({
  * words leading it (`lead`), one sentence, and the footer's buttons, the main one first.
  */
 export function RequestNote({
-  agent,
   title,
   lead,
   label = title,
@@ -788,12 +805,9 @@ export function RequestNote({
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
-  // In a conversation, one more of the agent's messages there, as a request is: no sky of its own.
-  const inChat = useContext(MessageLookContext) !== null;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a labelled group inside a message, not a fieldset
-    <div className="rq rq--note" role="group" aria-label={label}>
-      {!inChat && <CardSky color={colorOf(agent)} seeThrough />}
+    <div className="rq rq--note ac-msgcard" role="group" aria-label={label}>
       {title && (
         <p className="rq__title">
           <span className="ac-hintline">
@@ -914,13 +928,6 @@ export function RequestChoices({
       )}
     </ul>
   );
-}
-
-/** The footer's "Tecle 1–3 para responder" under a list of two or more answers. */
-export function RequestKeys({ count }: { count: number }) {
-  const { t } = useTranslation();
-  if (count < 2) return null;
-  return <span className="rq__keys">{t("question.keysHint", { count: Math.min(count, CHOICE_KEYS) })}</span>;
 }
 
 /**

@@ -12,8 +12,13 @@ name: Screenshots
 # runs also send them, with the built catalog, to the picture site when the variable PICTURES_URL is set.
 #
 # Nothing here writes to a pull request: what changed is in the run's summary.
+#
+# A pull request is pictured only while it has the label "pictures" (adding it starts a run): picturing every push took
+# about a third of all Actions minutes and held the runners the other checks queued for. ci.yml's check job runs the
+# catalog's type-check, build, index and script tests on every pull request that touches them. Main's runs are as before.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths: &paths
       - "packages/ui/**"
       - "apps/web/**"
@@ -42,6 +47,7 @@ on:
       - "packages/providers/src/catalog.ts"
       - "scripts/catalog/**"
       - ".github/workflows/catalog.yml"
+      - ".github/actions/chrome-for-testing/**"
       # A dependency bump changes pictures; capture.ts starts Chrome with scripts/geometry/check.ts.
       - "bun.lock"
       - "package.json"
@@ -60,14 +66,15 @@ on:
 permissions:
   contents: read
 
-# A newer push supersedes a pull request's running build; every commit on main keeps its own.
+# A newer push supersedes a pull request's running build; every commit on main keeps its own. Another label added to a
+# pull request starts a run that pictures nothing: a group of its own, so it never cancels the running one.
 concurrency:
-  group: catalog-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
+  group: >-
+    catalog-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha ||
+    github.event.action == 'labeled' && github.event.label.name != 'pictures' && github.run_id || 'latest' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
-  # A fixed Chrome for Testing: a runner image update must not change every picture.
-  CHROME_VERSION: "158.0.8127.107"
   # Noto Sans CJK's release, for the scripts the runner has no font for.
   NOTO_CJK: "Sans2.004"
 
@@ -81,8 +88,13 @@ jobs:
   # whose allowance this repository's workflows share, a few times: main's lists are cached between runs (a finished
   # run's never changes), and only main's own runs save that cache. When GitHub does not answer, it fails with one
   # sentence and no picture is taken: a run never says that nothing changed without comparing.
+  #
+  # A pull request without the label "pictures", or one given another label, skips it, and with it every job after.
   base:
     name: Screenshots of main to compare with
+    if: >-
+      github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'pictures') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'pictures'))
     runs-on: ubuntu-latest
     # A pull request may wait for main's run still picturing (20 minutes at most), and any run for GitHub's limit (10).
     timeout-minutes: 35
@@ -193,38 +205,9 @@ jobs:
           echo "Catalog built in $((SECONDS - start)) s" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Every story file is in the index
         if: matrix.shard == 1
-        run: |
-          index=tools/catalog/dist/index.json
-          test -s "$index"
-          files=$(git ls-files 'packages/ui/stories/*.stories.tsx' 'apps/web/stories/*.stories.tsx' 'apps/desktop/stories/*.stories.tsx')
-          test -n "$files"
-          jq -c '[.entries[] | select(.type == "story")][0]' "$index"
-          missing=0
-          for f in $files; do
-            if ! jq -e --arg f "$f" 'any(.entries[]; .type == "story" and (.importPath | endswith($f)))' "$index" >/dev/null; then
-              echo "::error file=$f::no story of this file is in the catalog's index"
-              missing=1
-            fi
-          done
-          stories=$(jq '[.entries[] | select(.type == "story")] | length' "$index")
-          echo "$stories stories from $(wc -l <<<"$files") files" | tee -a "$GITHUB_STEP_SUMMARY"
-          exit "$missing"
+        run: scripts/catalog/stories-indexed.sh
 
-      - name: Cache Chrome for Testing
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/chrome-for-testing
-          key: chrome-for-testing-${{ env.CHROME_VERSION }}-${{ runner.os }}-${{ runner.arch }}
-      - name: Chrome for Testing
-        run: |
-          dir="$HOME/chrome-for-testing"
-          if [ ! -x "$dir/chrome-linux64/chrome" ]; then
-            curl -fsSL --retry 3 -o "$RUNNER_TEMP/chrome.zip" \
-              "https://storage.googleapis.com/chrome-for-testing-public/${CHROME_VERSION}/linux64/chrome-linux64.zip"
-            unzip -q "$RUNNER_TEMP/chrome.zip" -d "$dir"
-          fi
-          "$dir/chrome-linux64/chrome" --version
-          echo "CHROME_BIN=$dir/chrome-linux64/chrome" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/chrome-for-testing
       # The app draws Chinese, Japanese and Korean in the system's own face (apps/web/src/styles.css), and the runner
       # has none: their names in the language menu were pictured as empty boxes. scripts/catalog/fonts.test.ts fails
       # when a language's name has no font again. The fonts are part of every picture's environment (capture.ts hashes

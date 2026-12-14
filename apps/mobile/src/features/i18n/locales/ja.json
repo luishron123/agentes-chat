@@ -243,10 +243,8 @@
     "mission": "ミッション",
     "unreadLabel_other": "未読{{count}}件",
     "newChannel": "新しいチャンネル",
-    "newChannelHint": "チームやトピック用",
     "channelPlaceholder": "チャンネル名（例: マーケティング）",
     "createChannel": "チャンネルを作成",
-    "newChannelHintPersonal": "ひとつの話題を複数のエージェントと",
     "channelPlaceholderPersonal": "名前（例: 旅行）",
     "createChannelPersonal": "グループ会話を作成",
     "waitIn": "{{where}}で",
@@ -287,13 +285,9 @@
     "to": "宛先:",
     "people": "人",
     "search": "人またはエージェント",
-    "agentHint": "名前と役割",
     "create": "作成",
-    "taskHint": "担当者と期限つき",
     "routineHint": "エージェントが予定どおり自動で実行",
     "wikiPage": "Wikiページ",
-    "wikiHint": "チームとエージェントが読むためのページ",
-    "wikiHintPersonal": "あなたのエージェントが読むためのページ",
     "inviteHint": "メールまたはリンクで",
     "agent": {
       "question": "何をしますか？"
@@ -1028,9 +1022,6 @@
     "field": "{{name}}の入力欄",
     "fieldHint": "タイトルのすぐ下で{{name}}と話せます",
     "parts": "表示する項目",
-    "widgetsHint": "エージェントのウィジェット",
-    "always": "常に表示",
-    "hint": "ハンドルをドラッグすると順序を変えられます。この端末にだけ適用されます。",
     "reset": "デフォルトに戻す",
     "move": "{{name}}を移動",
     "hide": "チャットで非表示",
@@ -1156,10 +1147,6 @@
   },
   "delete": {
     "introGrace": "考え直せる期間は7日間です。",
-    "goes": {
-      "account": "あなたのアカウント、アクセス権、セッションが削除されます。",
-      "phones": "このスマートフォンとほかのデバイスにアラートが届かなくなります。"
-    },
     "addPasswordFirst": "まずウェブサイトでアカウントにパスワードを追加してから、ここに入力してください。",
     "addPasswordWeb": "ウェブサイトでパスワードを追加",
     "onThisComputer": "このサーバーを動かしているコンピューターの agentes.chat アプリで削除してください。",
@@ -1862,12 +1849,6 @@
         "everyone": "ワークスペースの全員",
         "people": "一部の人またはロールのみ"
       },
-      "modeText": {
-        "owner": "あなたと、あなたのために働くエージェント。",
-        "ownerOf": "{{name}}と、その人のために働くエージェント。",
-        "everyone": "ワークスペースの誰のエージェントでも使えます。",
-        "people": "エージェントに使わせる人とロールを選んでください。"
-      },
       "people": "人とロール",
       "pickSomeone": "人かロールを1つ以上選んでください。",
       "narrowOnly": "{{name}}のデバイスを使える範囲は狭められますが、広げることはできません。",
@@ -1992,7 +1973,6 @@
       "step5Hint": "エージェントがこのiPhoneでタップや入力をできるように、{{host}}がインストールするアプリです。インストールされるとこのリストに表示されます。",
       "step5Text": "設定 › 一般 › VPNとデバイス管理。デベロッパ名をタップしてから「信頼」をタップします。",
       "waiting": "{{host}}が検出するのを待っています",
-      "footer": "残りはMacが行います。Macの電源が入っている間は、7日ごとにテストヘルパーを更新します。",
       "tooOld": "このiPhoneはiOS {{version}}です。エージェントにはiOS 17以降が必要です。可能ならアップデートするか、新しいiPhoneを使ってください。",
       "xcodeOld": "このiPhoneはiOS {{version}}で、{{host}}のXcodeより新しいバージョンです。そちらにXcode {{major}}をインストールしてから、ターミナルでxcrun devicectl manage ddis updateを実行してください。",
       "teamMissing": "Xcodeはサインイン済みですが、まだチームが表示されていません。Xcodeで任意のiOSアプリを作成し、Signing & Capabilitiesでチームを選んで、このiPhoneで一度実行してください。",
@@ -2068,7 +2048,6 @@
     "asks": "{{text}} · あなたの承認が必要",
     "connect": "接続",
     "keyLabel": "{{name}}のキー",
-    "keyHelp": "暗号化して保存されます。あなたもエージェントも、二度と見ることはできません。",
     "keyShort": "キーが短すぎるようです。",
     "paste": "貼り付け",
     "addressLabel": "アドレス",
@@ -2101,26 +2080,8 @@
       "missing": "このサービスはカタログにありません。",
       "connected": "接続済み",
       "open": "接続を開く",
-      "category": "カテゴリ",
-      "tools": "ツール",
-      "toolsAsk_other": "{{count}}件は承認が必要",
-      "toolsAskNone": "承認が必要なものはありません",
-      "toolsLater": "接続後に表示",
-      "who": "接続できる人",
-      "whoAdmins": "{{org}}の管理者",
-      "whoRuns": "ワークスペースの管理者",
-      "whoYou": "あなた自身",
-      "signIn": "サインイン方法",
-      "how": {
-        "signIn": "あなたのアカウント",
-        "key": "キー",
-        "either": "アカウントまたはキー"
-      },
       "canTitle": "エージェントができること",
-      "address": "アドレス",
-      "addressNote": "エージェントは接続したアカウントでこのアドレスを使います。各エージェントが使えるのは、あなたが許可した範囲だけです。",
-      "host": "接続先",
-      "more": "{{category}}のその他"
+      "address": "アドレス"
     },
     "fromAgent": "アプリを接続",
     "githubApp": {
@@ -2150,7 +2111,6 @@
     "ask": {
       "called": "{{name}}さんから{{org}}に誘われました。",
       "calledNoName": "{{org}}からの招待です。",
-      "approves": "{{org}}の誰かがあなたの参加を承認します。",
       "youTitle": "あとはあなただけです。",
       "emailConfirmed": "メールアドレスを確認しました",
       "haveAccount": "アカウントがあります",
@@ -2211,8 +2171,6 @@
     "shareMessage": "agentes.chatで{{org}}に参加しましょう: {{url}}",
     "failed": "保存できませんでした。もう一度お試しください。",
     "purposeLead": "{{first}}さん、こんにちは。あとから変更できます。",
-    "nameFrom": "名前はメールアドレスのドメイン {{domain}} から付けました。",
-    "nameSeen": "名前とロゴはチーム全員に表示されます。",
     "logoFailed": "ロゴをアップロードできませんでした。設定で変更できます。",
     "orPick": "または仕事を選ぶ",
     "askTitle": "{{app}}に頼む",
@@ -2253,8 +2211,6 @@
     "stepOf": "{{step}}/{{total}}",
     "forAgent": "{{name}}用。アカウントは{{computer}}に残ります。",
     "forAgent_female": "{{name}}用。アカウントは{{computer}}に残ります。",
-    "forAgentKey": "{{name}}はこのキーで考えます。使った分だけ、提供元に直接支払います。",
-    "forAgentKey_female": "{{name}}はこのキーで考えます。使った分だけ、提供元に直接支払います。",
     "useOn": "{{name}}で使う",
     "useOn_female": "{{name}}で使う"
   },
@@ -2269,7 +2225,6 @@
   },
   "settings": {
     "edit": "ワークスペースを編集",
-    "editSub": "名前、ロゴ、タイムゾーン、エージェントが知っていること",
     "group": {
       "org": "ワークスペース",
       "people": "人"
@@ -2420,7 +2375,6 @@
     "whoCan": "できる人",
     "someRoles": "一部のロールのみ",
     "losing": "できなくなる人：{{names}}。",
-    "nobodyLoses": "失う人はいません。",
     "everyoneGets": "全員ができるようになります。",
     "ownersAlways": "オーナーはいつでもできます。",
     "noOtherRoles": "ほかのロールはまだありません。",
@@ -2446,9 +2400,7 @@
       "noMatch": "「{{q}}」に一致するチャンネルはありません。",
       "ungrouped": "チャンネル",
       "whoSees": "見られる人",
-      "allSub": "ワークスペースの誰でも見られて、参加できます。",
       "invited": "追加された人のみ",
-      "invitedSub": "追加した人だけが見られます。今いる人はそのままです。",
       "unsee": "今いる人はそのままです。見られなくなる人：{{names}}。"
     },
     "agents": {
@@ -2484,14 +2436,10 @@
     "newItem": "新しい項目",
     "search": "Vaultを検索",
     "noResults": "「{{q}}」に一致するものはありません。",
-    "personalText": "これらはあなただけに表示されます。エージェントは、あなたが頼んだときだけ使います。",
-    "teamText": "チームのログイン、キー、連絡先です。それぞれを誰が見られるか、どのエージェントが使うかを選べます。",
-    "teamReadText": "ワークスペースのキーを管理する人から共有されたものです。",
     "missing": "見つかりません",
     "usedAt": "{{when}}に使用",
     "neverUsed": "未使用",
     "kindTitle": "保存するもの",
-    "teamAudience": "ワークスペースの全員が見られます。保存後に絞り込めます。",
     "savedToVault": "Vaultに保存しました",
     "tab": {
       "team": "チーム",
@@ -2515,11 +2463,9 @@
       "contact": "エージェントがフォームに入力する名前、会社、メール、電話番号、住所です。"
     },
     "import": {
-      "title": "コンピューターからインポート",
-      "text": "ブラウザーやパスワードマネージャーから、Webで取り込めます。"
+      "title": "コンピューターからインポート"
     },
     "connections": {
-      "text": "パスワードマネージャーを接続すると、そこに保存されたログインをエージェントが使います。何もコピーされません。パスワードは使うときにだけ読み取られます。",
       "connected": "接続済み",
       "add": "接続",
       "none": "ここではパスワードマネージャーを接続できません。",
@@ -2529,13 +2475,9 @@
       "title": "{{name}}を接続",
       "reconnectTitle": "{{name}}を再接続",
       "action": "接続",
-      "text": "エージェントは、{{name}}が保管しているログインを、パスワードを見ずに使います。",
       "steps": "接続の手順",
       "guide": "{{name}}のガイドを開く",
       "fields": "入力情報",
-      "private": "この情報は暗号化して保管され、二度と表示されません。",
-      "teamHelp": "ワークスペースの全員が項目を見られ、すべてのエージェントが使えます。あとで調整できます。",
-      "personalHelp": "項目はあなただけに表示され、あなたが頼んだときにエージェントが使います。",
       "checking": "{{name}}で確認しています…",
       "connected": "{{name}}を接続しました",
       "reconnected": "{{name}}を再接続しました",
@@ -2552,7 +2494,6 @@
       "syncDone": "同期しました",
       "reconnect": "再接続",
       "change": "ログイン情報を変更",
-      "readOnly": "{{name}}のログインは{{name}}で変更します。ここでは誰が使うかを選べます。",
       "disconnect": "切断",
       "disconnectTitle": "{{name}}を切断しますか？",
       "disconnectText_other": "{{count}}件の項目がVaultから外れ、エージェントは使わなくなります。{{name}}側は何も変わりません。",
@@ -2565,10 +2506,8 @@
       "unreadable": "この連絡先の情報はここでは読み取れません。管理している人がもう一度入力して保存できます。",
       "externalText": "{{name}}から来ています。名前、アドレス、ユーザー名、パスワードはそちらで変更してください。",
       "noValue": "まだ値が保存されていません。",
-      "sealedHelp": "安全のため、ここに保存した内容は二度と表示されません。",
       "changePassword": "パスワードを変更",
       "changeValue": "値を変更",
-      "changeHelp": "保存すると、エージェントは新しいものを使います。",
       "hidden": "非表示",
       "saved": "保存しました",
       "delete": "削除",
@@ -2638,8 +2577,6 @@
     "access": {
       "title": "アクセスできる人",
       "defaultTitle": "デフォルトのアクセス",
-      "defaultText": "項目ごとに誰かが変更するまでは、この設定に従います。",
-      "teamText": "誰が見られるか、その人のためにどのエージェントが使うかを選んでください。",
       "people": "人",
       "persons": "特定の人",
       "roles": "ロール",
@@ -2653,7 +2590,6 @@
       "everyoneOut": "いいえ",
       "levelIn": "アクセスあり",
       "levelOut": "アクセスなし",
-      "everyoneHelp": "ロールや人を選ぶには、「ワークスペースの全員」をタップしてください。",
       "managersHelp": "ワークスペースのキーを管理する人は、チームの項目を常に見られます。",
       "managersOnly": "キーを管理する人だけ",
       "inRole": "{{role}}の人",
@@ -2684,8 +2620,7 @@
       "routine": "ルーティン{{name}}"
     },
     "uses": {
-      "title": "最近の使用",
-      "none": "まだ使われていません。"
+      "title": "最近の使用"
     },
     "card": {
       "save": "Vaultに保存",

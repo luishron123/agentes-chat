@@ -326,16 +326,6 @@ export function ArtifactViewer({
       data-moved={moved ?? undefined}
     >
       <div className="artifact-viewer__main">
-        {old && (
-          <div className="row artifact-viewer__old" role="status">
-            <span className="small">
-              {t("artifacts.viewing", { version: shown.shownVersion, latest: shown.version })}
-            </span>
-            <Button size="sm" onClick={() => onVersion(undefined)}>
-              {t("artifacts.backToLatest")}
-            </Button>
-          </div>
-        )}
         {prev && (
           <Button
             ref={prevRef}
@@ -434,12 +424,21 @@ export function ArtifactViewer({
               {/* Each "·" ends its line, never starts one. */}
               {[
                 relativeTime(t, i18n.language, a.updatedAt),
-                versioned && a.version > 1 ? t("artifacts.versionShort", { version: a.shownVersion }) : null,
+                // Its number only on an old version, with the way back to the newest beside it.
+                versioned && old ? t("artifacts.versionShort", { version: a.shownVersion }) : null,
                 a.content.kind === "file" ? formatBytes(i18n.language, a.content.size) : null,
               ]
                 .filter(Boolean)
                 .map((fact) => `\u00a0· ${keepWhole(fact as string)}`)
                 .join("")}
+              {versioned && old && (
+                <>
+                  {"\u00a0· "}
+                  <Button variant="link" wrap className="ac-link--muted" onClick={() => onVersion(undefined)}>
+                    {t("artifacts.backToLatest")}
+                  </Button>
+                </>
+              )}
               {/* A private file: who sees it, which opens Compartilhar, where that changes. */}
               {who && (
                 <>

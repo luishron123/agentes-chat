@@ -25,7 +25,6 @@ import {
 } from "@agenteschat/ui";
 import { type KeyboardEvent, type TouchEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { InCallMembers } from "@/calls/InCallMembers";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { AgentWorkLine } from "@/components/AgentWorkLine";
 import { ChannelPinsButton } from "@/components/ChannelPins";
@@ -256,7 +255,6 @@ function MembersList({ channelId, people, agents, onAdd, pending }: Lists) {
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: arrow keys between the row buttons
     <div ref={list} className="members-side__groups" data-pending={waiting || undefined} onKeyDown={onKey}>
-      <InCallMembers channelId={channelId} />
       {groups.map((g) => {
         const label = g.role?.name ?? name(g.key);
         // ponytail: every row is in the DOM (offline capped at 100); virtualize if a channel reaches thousands.

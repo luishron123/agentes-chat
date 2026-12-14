@@ -26,8 +26,8 @@ const click = async (el: Element) => {
   await settle(3);
 };
 
-describe("an approval's preview: what will happen, drawn as an attachment's cover", () => {
-  test("an email as it will go out: the subject, to whom, its words; its line doesn't say them again", async () => {
+describe("an approval's preview: what will happen, in what Detalhes opens", () => {
+  test("an email as it will go out: not on the card's face; Detalhes opens it whole", async () => {
     const card = await openCard((a) => {
       a.email = {
         verb: "send",
@@ -42,22 +42,15 @@ describe("an approval's preview: what will happen, drawn as an attachment's cove
         original: null,
       };
     });
-    const preview = card.querySelector(".rq__preview") as HTMLElement;
-    expect(preview.querySelector(".rq-mail__subject")?.textContent).toBe("Seu reembolso foi aprovado");
-    expect(preview.querySelector(".rq-mail__to")?.textContent).toBe("cliente@exemplo.com");
-    expect(preview.querySelector(".rq-mail__body")?.textContent).toBe(
-      "Olá! O reembolso do pedido 4821 foi aprovado hoje.",
-    );
-    // No label beside a value, and the action's line under it says only what it is.
-    expect(preview.querySelector("dt")).toBeNull();
-    expect(card.querySelector(".rq__well small")).toBeNull();
-    // "Ver o e-mail" shows it whole in the preview's place.
-    await click(within(card).getByRole("button", { name: "Ver o e-mail" }));
+    // The face says what it does; the email waits behind Detalhes, once.
     expect(card.querySelector(".rq__preview")).toBeNull();
-    expect(card.querySelector(".rq__details .email-letter")).not.toBeNull();
+    expect(card.textContent).not.toContain("Olá! O reembolso");
+    await click(within(card).getByRole("button", { name: "Detalhes do pedido" }));
+    expect(card.querySelectorAll(".rq__details .email-letter")).toHaveLength(1);
+    expect(card.querySelector(".rq__details")?.textContent).toContain("Seu reembolso foi aprovado");
   });
 
-  test("decided, the email stays: what was approved is still there to read, how it ended where the buttons were", async () => {
+  test("decided, one line in the stream: how it ended and what it was, the email still in its details", async () => {
     const state = seedState();
     const first = state.approvals[0];
     if (!first) throw new Error("no approval");
@@ -80,18 +73,14 @@ describe("an approval's preview: what will happen, drawn as an attachment's cove
     });
     await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(state) });
     await settle(4);
-    const card = screen().getByRole("group", { name: "Aprovação concluída" });
-    const preview = card.querySelector(".rq__preview") as HTMLElement;
-    expect(preview.querySelector(".rq-mail__subject")?.textContent).toBe("Seu reembolso foi aprovado");
-    expect(preview.querySelector(".rq-mail__to")?.textContent).toBe("cliente@exemplo.com");
-    // How it ended comes after what it did, where the buttons stood.
-    const result = card.querySelector(".rq__result[data-tone='ok']") as HTMLElement;
-    expect(result.textContent).toContain("Aprovado por você");
-    expect(preview.compareDocumentPosition(result) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // The whole email still opens; nothing to decide.
-    expect(within(card).queryByRole("button", { name: /^Aprovar/ })).toBeNull();
-    await click(within(card).getByRole("button", { name: "Ver o e-mail" }));
-    expect(card.querySelector(".rq__details .email-letter")).not.toBeNull();
+    const line = screen().getByRole("group", { name: "Aprovação concluída" });
+    // No card stays: the kit's event line.
+    expect(line.classList.contains("ac-eventpill")).toBe(true);
+    expect(line.querySelector(".rq")).toBeNull();
+    expect(line.textContent).toContain("Aprovado por você");
+    expect(within(line).queryByRole("button", { name: /^Aprovar/ })).toBeNull();
+    await click(within(line).getByRole("button", { name: "Detalhes do pedido" }));
+    expect(line.querySelector(".rq__details .email-letter")).not.toBeNull();
   });
 
   test("an action's values stay on its line: no preview (their names are the tool's own)", async () => {

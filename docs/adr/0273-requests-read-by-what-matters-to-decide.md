@@ -132,6 +132,12 @@ conversation a request now reads as one more of the agent's messages, on the web
 This amends ADR 0277's consequence on the cards' shared look: the sky and the face lead a request away from a
 conversation only.
 
+Every card in a message now sits in one frame (`.ac-msgcard`, the kit's `--msg-card-*`): a request's face, edge and
+width are the frame's, never the bubble's gray, and the card draws no sky of its own anywhere (the inbox's open item
+keeps the one its page draws over it); away from a conversation the face still leads its first line. In the bubbles look its corners are the bubbles' tokens
+(`--bubble-r`, joined `--bubble-r-joined`), and an approval in its own conversation opens on what it asks for, with no
+first line.
+
 Code: web `components/RequestCard.tsx`, `request-card.css`, `over-pages.css`, `chat/looks.css`,
 `code/CodeSuggestionCard.tsx`; phone `features/chat/asks.tsx` (`AskCard`, `AskWell`'s `mark`),
 `features/coding/SuggestionCard.tsx`; tests `apps/web/test/request-card.test.tsx`, `code-suggestion.test.tsx`.

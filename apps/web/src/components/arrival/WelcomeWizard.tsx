@@ -92,13 +92,8 @@ export function WelcomeWizard({ onDone }: { onDone: (handOff: boolean) => void }
     : board.ownNoAi && own
       ? t("arrival.welcome.ready.noAi", agentGrammar(own.name))
       : left === 0
-        ? t(modeKey(org, "arrival.welcome.ready.none"))
-        : lead
-          ? t("common.joinSentences", {
-              a: t("arrival.welcome.ready.left", { count: left }),
-              b: t("arrival.welcome.ready.later", agentGrammar(lead.name)),
-            })
-          : t("arrival.welcome.ready.left", { count: left });
+        ? ""
+        : t("arrival.welcome.ready.left", { count: left });
   const words: Record<WelcomeStep, { title: string; text: string }> = {
     hello: {
       title: first
@@ -155,19 +150,10 @@ export function WelcomeWizard({ onDone }: { onDone: (handOff: boolean) => void }
           {last && (
             <>
               {board.ready && (board.rows.length > 0 || delivery) && <Board rows={board.rows} delivery={delivery} />}
-              <p className="wiz-betaline ac-iconline">
-                <Icon name="bolt" size={16} tone="ink" />
-                <span>
-                  <b>{t("arrival.welcome.ready.beta")}</b>{" "}
-                  {/* Asking for feedback only where there is a form to send it. */}
-                  {feedback
-                    ? t("common.joinSentences", {
-                        a: t("arrival.welcome.ready.betaText"),
-                        b: t("arrival.welcome.ready.feedback", { where: t("feedback.open") }),
-                      })
-                    : t("arrival.welcome.ready.betaText")}
-                </span>
-              </p>
+              {/* Asking for feedback only where there is a form to send it. */}
+              {feedback && (
+                <p className="wiz-betaline">{t("arrival.welcome.ready.feedback", { where: t("feedback.open") })}</p>
+              )}
             </>
           )}
         </div>

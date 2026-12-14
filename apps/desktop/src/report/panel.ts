@@ -1,7 +1,7 @@
 /**
- * The app's "Send a report" panel, plain DOM so the cover (no React there) and Preferences share it: the lead, notes
- * for what's missing, the note and reply address, everything that's sent behind a disclosure, then Cancel, Copy report
- * and Send. Sent, it shows the report's code.
+ * The app's "Send a report" panel, plain DOM so the cover (no React there) and Preferences share it: notes for what's
+ * missing, the note and reply address, everything that's sent behind a disclosure (Copy report in it), then Cancel and
+ * Send. With sending off, Copy report is the main button. Sent, it shows the report's code.
  */
 import { redactCommon } from "@agenteschat/adapters/redact";
 import { replyAddressOk } from "@agenteschat/client/lib/problem-report";
@@ -15,7 +15,6 @@ const NOTE_MAX = 2000;
 
 export interface PanelOptions {
   words: DesktopTranslations["report"];
-  lead: string;
   /** The report, or why it couldn't be made (shown, with Copy and Send off). */
   report: DesktopReport | null;
   notes?: string[];
@@ -34,7 +33,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 /** Builds the panel into `host` (emptied first). Returns a function that removes it. */
 export function mountReportPanel(
   host: HTMLElement,
-  { words, lead, report, notes = [], kitButtons = false, onClose }: PanelOptions,
+  { words, report, notes = [], kitButtons = false, onClose }: PanelOptions,
 ) {
   const button = (text: string, primary: boolean) => {
     const node = el(
@@ -92,7 +91,6 @@ export function mountReportPanel(
 
   function draw() {
     const title = el("h2", "dk-report__title", words.title);
-    const leadLine = el("p", "dk-report__lead", lead);
     const list = el("ul", "dk-report__notes");
     for (const n of [...notes, ...(on ? [] : [words.offApp])]) list.append(el("li", "", n));
 
@@ -101,7 +99,6 @@ export function mountReportPanel(
     noteBox.id = "dk-report-note";
     noteLabel.htmlFor = noteBox.id;
     noteBox.rows = 3;
-    noteBox.placeholder = words.notePlaceholder;
     noteBox.value = note;
     noteBox.disabled = busy;
 
@@ -127,6 +124,7 @@ export function mountReportPanel(
     const cancel = button(words.cancel, false);
     cancel.disabled = busy;
     cancel.addEventListener("click", onClose);
+    // Sending on: Copy report sits with what it copies. Off: it is the way to share it.
     const copyButton = button(words.copy, !on);
     copyButton.disabled = busy || !report;
     copyButton.addEventListener(
@@ -177,10 +175,10 @@ export function mountReportPanel(
           draw();
         });
     });
-    acts.append(cancel, copyButton, ...(on ? [send] : []));
+    if (on) all.append(copyButton);
+    acts.append(cancel, ...(on ? [send] : [copyButton]));
     panel.replaceChildren(
       title,
-      leadLine,
       ...(list.childElementCount ? [list] : []),
       noteLabel,
       noteBox,

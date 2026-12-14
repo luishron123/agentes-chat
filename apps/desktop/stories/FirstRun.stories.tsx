@@ -76,7 +76,7 @@ export const ConnectLink: StoryObj = desktopWindow(`window=app&scenario=link&${r
   covers: ["layer/link"],
 });
 
-/** Tailscale waits for HTTPS to be allowed on its page: "One click left". */
+/** Tailscale waits for HTTPS to be allowed on its page: the one click left there. */
 export const OneClickLeft: StoryObj = first("setup", "&approve=1", stepped);
 
 /** Types `text` in the field labelled `label` (the app's words) and presses Return, then waits for what follows. */

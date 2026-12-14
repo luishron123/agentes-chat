@@ -675,8 +675,7 @@ export function AskCard({
             what comes later fades in. */}
         <LayoutAnimationConfig skipEntering>
           <View style={[styles.clip, cardCorners]}>
-            {inRow ? null : <CardSky agentId={agentId} fill={fill} ended={ended} />}
-            {headless && !who ? null : (
+            {(headless || (kind === "approval" && !asker)) && !who ? null : (
               // Who asks and what, in one line: the agent's face (where the row has none beside the card), the
               // message's name in bubbles, then what it asks in words. No time: the card reads as a message. When they
               // don't fit one line, the words go under the name, never cut.
@@ -697,7 +696,18 @@ export function AskCard({
                 )}
               </View>
             )}
-            {lead ? (
+            {heading ? (
+              <View style={styles.heading}>
+                <Text variant="cardTitle">{heading.title}</Text>
+                {heading.where ? <WhereLine where={heading.where} mark={heading.mark} /> : null}
+              </View>
+            ) : null}
+            {lead && heading ? (
+              // Under what it asks for, the agent's why in one quiet line: the whole of it on its screen.
+              <Text variant="footnote" tone="muted" numberOfLines={1} style={styles.why}>
+                <Spans inline={parseInline(lead)} />
+              </Text>
+            ) : lead ? (
               // The agent's words as a message: the conversation's size, regular, in ink. With "See the whole
               // request" below, three lines at most: the rest is on its screen.
               <Text
@@ -709,12 +719,6 @@ export function AskCard({
               >
                 <Spans inline={parseInline(lead)} />
               </Text>
-            ) : null}
-            {heading ? (
-              <View style={styles.heading}>
-                <Text variant="cardTitle">{heading.title}</Text>
-                {heading.where ? <WhereLine where={heading.where} mark={heading.mark} /> : null}
-              </View>
             ) : null}
             {notice && !ended ? notice : null}
             {/* With a preview, "See …" opens the whole in its place; without one, under what it asks for. */}
@@ -882,11 +886,10 @@ export function AskResult({ answer, column = false }: { answer: AskAnswer; colum
 
 /**
  * A card that says one thing and offers its way out, with no request behind it (the web's `RequestNote`): the request
- * card's surface under the agent's sky, a title with its detail behind the ⓘ beside it or the agent's own words leading
+ * card's surface, a title with its detail behind the ⓘ beside it or the agent's own words leading
  * it (`lead`), one sentence, and its buttons (`AskFoot`).
  */
 export function AskNote({
-  agentId,
   title,
   lead,
   hint,
@@ -906,9 +909,7 @@ export function AskNote({
 }) {
   const ownTop = useCardTop(12);
   const { t } = useTranslation();
-  const c = useColors();
   const frame = useMessageCardFrame();
-  const part = useBubblePart();
   const cardCorners = useMessageCardCorners();
   const entering = useEntrance(CARD_IN);
   // In a conversation, the person's text size for the agent's words, as its bubbles; elsewhere the body's.
@@ -918,8 +919,6 @@ export function AskNote({
     <View style={ownTop}>
       <Animated.View entering={entering} style={[styles.card, frame.style]}>
         <View style={[styles.clip, cardCorners]}>
-          {/* The request cards' sky, in a bubble too. */}
-          <CardSky agentId={agentId} fill={part?.fill ?? c.raised} ended={false} />
           {heading && hint ? (
             <InfoHint name={t("common.about", { label: title })} text={hint} variant="body">
               {heading}
@@ -1380,6 +1379,8 @@ const styles = StyleSheet.create({
   said: { lineHeight: 24 },
   // What it asks for: the action, then where it acts right under it, one block.
   heading: { gap: 2 },
+  // The why right under what it asks for, one line: closer than the card's gap between parts.
+  why: { marginTop: -6 },
   // The service's mark beside where it acts, on the words' first line.
   where: { flexDirection: "row", alignItems: "flex-start", gap: 6 },
   // "See the whole request ›": its words and the chevron, as wide as they are.

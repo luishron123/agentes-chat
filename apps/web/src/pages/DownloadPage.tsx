@@ -32,6 +32,7 @@ export function DownloadPage({ initial, initialArm }: { initial?: InstallSystem;
   const target = buildTarget({ system, arm });
   const build = useDesktopLatest(target.target, target.arch);
   const release = build.data ?? null;
+  const steps = Boolean(release) || build.isPending;
   const name = buildName({ target: target.target, arm });
   const hero = useRef<HTMLElement>(null);
   const bar = useRef<HTMLElement>(null);
@@ -107,26 +108,16 @@ export function DownloadPage({ initial, initialArm }: { initial?: InstallSystem;
           <section className="dlp__why" aria-labelledby="dlp-why">
             <h2 id="dlp-why">{t("install.page.whyTitle")}</h2>
             <p>{t(system === "mac" ? "install.page.whyMac" : "install.page.whyWindows")}</p>
-            <ul className="dlp__marks">
-              <li className="ac-iconline">
-                <Icon name="check" size={16} />
-                {t("install.page.openSource")}
-              </li>
-              <li className="ac-iconline">
-                <Icon name="check" size={16} />
-                {t("install.page.onlyHere")}
-              </li>
-              <li className="ac-iconline">
-                <Icon name="check" size={16} />
-                {t("install.page.signedUpdates")}
-              </li>
-            </ul>
           </section>
         )}
 
-        <section aria-labelledby="dlp-steps">
+        {/* No build for this system: the hero says so, nothing to install, only the tabs to pick another system. */}
+        <section
+          aria-labelledby={steps ? "dlp-steps" : undefined}
+          aria-label={steps ? undefined : t("install.page.system")}
+        >
           <div className="dlp__guide-head">
-            <h2 id="dlp-steps">{t("install.page.installOn", { system: name })}</h2>
+            {steps && <h2 id="dlp-steps">{t("install.page.installOn", { system: name })}</h2>}
             <Segmented
               size="sm"
               label={t("install.page.system")}
@@ -141,7 +132,7 @@ export function DownloadPage({ initial, initialArm }: { initial?: InstallSystem;
               }))}
             />
           </div>
-          <InstallSteps key={`${system}-${arm}`} build={{ system, arm }} release={release} />
+          {steps && <InstallSteps key={`${system}-${arm}`} build={{ system, arm }} release={release} />}
         </section>
 
         <section className="dlp__why dlp__phone" aria-labelledby="dlp-phone">

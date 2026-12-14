@@ -27,7 +27,6 @@
     },
     "flow": {
       "email": "Apa alamat emailmu?",
-      "emailLead": "Untuk masuk atau membuat akunmu.",
       "ownerElsewhere": "Kamu memasang server ini di komputermu? Buka agentes.chat di sana, masuk ke Akunmu › Buka di perangkat lain › Ponsel, lalu pindai kodenya.",
       "noPasswordScan": "Di perangkat tempat kamu sudah masuk, buka Akunmu › Buka di perangkat lain › Ponsel, lalu pindai kodenya.",
       "emailUp": "Buat akunmu",
@@ -121,7 +120,6 @@
     },
     "ask": {
       "title": "Ketahui saat agen membutuhkanmu",
-      "text": "Kami akan memberi tahu saat agen butuh persetujuanmu, selesai, atau memanggilmu.",
       "on": "Aktifkan notifikasi",
       "later": "Nanti saja",
       "done": "Notifikasi aktif",

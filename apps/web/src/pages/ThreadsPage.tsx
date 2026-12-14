@@ -678,9 +678,7 @@ function ThreadsEmpty({
             </Button>
           )
         }
-      >
-        {t("threads.empty.all")}
-      </EmptyState>
+      />
     );
   }
   return (

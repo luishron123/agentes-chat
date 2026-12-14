@@ -219,7 +219,7 @@ describe("the invite dialog, one screen", () => {
     expect(invite.querySelector(".auth__ask")).toBeNull();
     const how = within(invite).getByRole("radiogroup", { name: "Como convidar" });
     expect(within(how).getByRole("radio", { name: "E-mail" }).getAttribute("aria-checked")).toBe("true");
-    // Every field the app's way: its label (and ⓘ) first, the control under it at the form's width.
+    // Every field the app's way: its label first, no ⓘ, the control under it at the form's width.
     const fields = [...invite.querySelectorAll(".ac-field")] as HTMLElement[];
     expect(fields.map((f) => f.querySelector(".ac-field__label")?.textContent)).toEqual([
       "Para",
@@ -227,18 +227,7 @@ describe("the invite dialog, one screen", () => {
       "Canais",
       "Agentes",
     ]);
-    for (const f of fields) {
-      expect(f.firstElementChild?.classList.contains("ac-hintline")).toBe(true);
-      expect(f.firstElementChild?.querySelector(".ac-hint")).toBeTruthy();
-    }
-    expect(hintOf("Para", invite).text).toBe("Cole uma lista, se quiser: vírgula, espaço ou uma por linha.");
-    expect(hintOf("Cargo", invite).text).toBe(
-      "O que a pessoa pode fazer. Cargos somam ao que Todos podem. Vale só para pessoas.",
-    );
-    expect(hintOf("Canais", invite).text).toBe("Onde a pessoa já entra. Os canais do cargo vêm marcados.");
-    expect(hintOf("Agentes", invite).text).toBe(
-      "Com quem a pessoa trabalha. Ficam no topo da lista dela. Um agente restrito passa a responder a ela.",
-    );
+    for (const f of fields) expect(f.querySelector(".ac-hint")).toBeNull();
     // Todos' "Membro" with no cargo; #general and Lodi stay, each saying why.
     expect(within(invite).getByRole("button", { name: /^Cargo/ }).textContent).toBe("Membro");
     expect(tokensOf("invite-channels")).toEqual(["general"]);
@@ -735,7 +724,7 @@ describe("People › Convites", () => {
     await click(screen().getByRole("menuitem", { name: "Editar" }));
     await settle(4);
     const edit = screen().getByRole("dialog", { name: "Convite de rafael@acme.com" });
-    expect(edit.textContent).toContain("Muda o que a pessoa recebe ao entrar. O link continua o mesmo.");
+    expect(edit.querySelector(".ac-dialog__desc")).toBeNull();
     // Exactly what it gives: Max, the cargo's agent it left out, stays out.
     expect([...edit.querySelectorAll("#edit-invitation-agents")].length).toBe(1);
     expect(

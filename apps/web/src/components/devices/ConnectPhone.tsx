@@ -810,7 +810,7 @@ function XcodeFixActs({
   return (
     <span className="dv-step__acts">
       {fixButton(t(stage === "offer" ? "devices.iphone.xcodeFix.fix" : "common.retry"))}
-      <Button size="sm" onClick={onTerminal}>
+      <Button size="sm" variant="link" onClick={onTerminal}>
         {t("devices.iphone.xcodeFix.terminal")}
       </Button>
     </span>

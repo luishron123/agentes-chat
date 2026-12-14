@@ -98,10 +98,9 @@ describe("Criar agente: steps", () => {
     expect(railStep("Identidade").disabled).toBe(true);
     expect(screen().getByRole("link", { name: "Sair sem criar" }).getAttribute("href")).toBe(`/org/${ORG_ID}`);
     expect(screen().getByRole("link", { name: "Cancelar" }).getAttribute("href")).toBe(`/org/${ORG_ID}`);
-    // One short lead under the title.
-    expect(document.querySelector(".onb__lead")?.textContent).toBe(
-      "Escolha um ponto de partida. O resto a gente preenche.",
-    );
+    // The title alone: no lead restating it, no hint in the foot.
+    expect(document.querySelector(".onb__lead")).toBeNull();
+    expect(document.querySelector(".newag__hint")).toBeNull();
   });
 
   test("opened from a channel, × and Cancelar go back to that channel, as it was", async () => {
@@ -160,10 +159,8 @@ describe("Criar agente: steps", () => {
     );
     expect(document.querySelector(".newag__note")).toBeNull();
     await proceed();
-    expect(document.querySelector(".onb__lead")?.textContent).toBe("Escolha até onde a Iris vai em cada app.");
-    expect(document.querySelector(".newag__note")?.textContent).toBe(
-      "Merge, deploy e rollback pedem aprovação no chat, a não ser que o agente nunca pergunte. Quem aprova é Walter.",
-    );
+    expect(document.querySelector(".onb__lead")).toBeNull();
+    expect(document.querySelector(".newag__note")).toBeNull();
     await proceed(2);
     expect(title()).toBe("Modelo e orçamento");
     expect(hint("Sobre Orçamento mensal")).toBe("Ao atingir o limite, a Iris para e avisa. Avisamos Walter aos 80%.");
@@ -492,17 +489,13 @@ describe("Criar agente: steps", () => {
     expect(title()).toBe("Qual vai ser a função?");
   });
 
-  test("on a touch screen or at phone width, the instructions' ⌘↵ hint goes with its keys", async () => {
+  test("the instructions' Continuar shows its own keys, ⌘↵ or Ctrl↵, as no line in the foot says them", async () => {
     await open();
     await startAs("PM");
+    expect(screen().getByRole("button", { name: "Continuar" }).querySelectorAll(".ac-btn__kbd kbd")).toHaveLength(1);
     await proceed();
     expect(title()).toBe("O que o Theo faz");
-    const hint = document.querySelector(".newag__hint");
-    expect(hint?.querySelectorAll(":scope > kbd.ac-kbd")).toHaveLength(2);
-    expect(hint?.textContent).toContain("continua daqui");
-    const css = await Bun.file(new URL("../src/responsive.css", import.meta.url).pathname).text();
-    const touch = css.split("\n@media (max-width: 760px), (pointer: coarse) {")[1]?.split("\n}")[0] ?? "";
-    expect(touch).toMatch(/\.newag__hint:has\(> \.ac-kbd\) \{\s*display: none;/);
+    expect(screen().getByRole("button", { name: "Continuar" }).querySelectorAll(".ac-btn__kbd kbd")).toHaveLength(2);
   });
 
   test("Revisar e criar: each section has Editar, which goes to its step", async () => {

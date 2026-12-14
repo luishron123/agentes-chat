@@ -358,15 +358,8 @@ describe("Configurações do workspace", () => {
   test("a key that isn't the chosen provider's: it asks whose it is (any sk- key could be several) and saves it there", async () => {
     const { state } = await go(seedState(), "settings/keys");
     const keys = screen().getByRole("region", { name: "Chaves de API" });
-    // Where the keys are kept is the title's ⓘ, not a line under it.
-    expect(hintOf("Chaves de API", keys).text).toBe(
-      "Ficam cifradas no servidor e nunca aparecem de novo. Os agentes usam a chave que você escolher.",
-    );
-    expect(
-      within(keys)
-        .getAllByText(/^Ficam cifradas/)
-        .map((el) => el.hidden),
-    ).toEqual([true]);
+    // No reassurance under or beside the title.
+    expect(keys.textContent).not.toMatch(/cifrad/);
     await click(within(keys).getByRole("button", { name: "Adicionar chave" }));
     const add = screen().getByRole("dialog", { name: "Adicionar chave de API" });
     // Claude: the key's line says where to create it; the workspace ID is explained by its ⓘ, and its empty field

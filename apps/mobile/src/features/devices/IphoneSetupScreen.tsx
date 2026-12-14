@@ -141,105 +141,103 @@ export function IphoneSetupScreen({ machineId }: { machineId?: string }) {
         </View>
       ) : null}
       {host && !tooOld ? (
-        <>
-          <View style={styles.steps}>
-            <StepsCard>
-              <Step n={1} title={t("mobile.devices.iphone.step1", { host: hostName })} state={state(0)}>
-                {step === 0 && phone && reason ? (
-                  <Note icon="info">{reasonText(t, reason)}</Note>
-                ) : step === 0 ? (
-                  <>
-                    {waiting}
-                    {stall("plug")}
-                    {!stalled && !plugged ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        wide
-                        label={t("mobile.devices.iphone.pluggedIn")}
-                        onPress={() => setPlugged(true)}
+        <View style={styles.steps}>
+          <StepsCard>
+            <Step n={1} title={t("mobile.devices.iphone.step1", { host: hostName })} state={state(0)}>
+              {step === 0 && phone && reason ? (
+                <Note icon="info">{reasonText(t, reason)}</Note>
+              ) : step === 0 ? (
+                <>
+                  {waiting}
+                  {stall("plug")}
+                  {!stalled && !plugged ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      wide
+                      label={t("mobile.devices.iphone.pluggedIn")}
+                      onPress={() => setPlugged(true)}
+                    />
+                  ) : null}
+                  <WifiOffer host={host} hostName={hostName} />
+                </>
+              ) : null}
+            </Step>
+            <Step n={2} divider title={t("mobile.devices.iphone.step2")} state={state(1)}>
+              {step === 1 ? (
+                <>
+                  {reason === "wifi_untrusted" ? <Note icon="info">{reasonText(t, reason)}</Note> : null}
+                  <StepText>{t("mobile.devices.iphone.step2Text")}</StepText>
+                </>
+              ) : null}
+            </Step>
+            <Step
+              n={3}
+              divider
+              title={t("mobile.devices.iphone.step3")}
+              hint={t("mobile.devices.iphone.step3Hint")}
+              state={state(2)}
+            >
+              {step === 2 && restart === "restarting" ? (
+                <Note icon={<InkOrbit size={15} />} live>
+                  {t("mobile.devices.iphone.devMode.restarting", { host: hostName })}
+                </Note>
+              ) : step === 2 ? (
+                <>
+                  {restart === "back" ? (
+                    <StepText>{t("mobile.devices.iphone.devMode.back")}</StepText>
+                  ) : (
+                    <>
+                      <SettingsPath
+                        label={t("mobile.devices.iphone.pathA11y")}
+                        steps={[
+                          t("mobile.devices.iphone.path.settings"),
+                          t("mobile.devices.iphone.path.privacy"),
+                          t("mobile.devices.iphone.path.devMode"),
+                        ]}
                       />
-                    ) : null}
-                    <WifiOffer host={host} hostName={hostName} />
-                  </>
-                ) : null}
-              </Step>
-              <Step n={2} divider title={t("mobile.devices.iphone.step2")} state={state(1)}>
-                {step === 1 ? (
-                  <>
-                    {reason === "wifi_untrusted" ? <Note icon="info">{reasonText(t, reason)}</Note> : null}
-                    <StepText>{t("mobile.devices.iphone.step2Text")}</StepText>
-                  </>
-                ) : null}
-              </Step>
-              <Step
-                n={3}
-                divider
-                title={t("mobile.devices.iphone.step3")}
-                hint={t("mobile.devices.iphone.step3Hint")}
-                state={state(2)}
-              >
-                {step === 2 && restart === "restarting" ? (
-                  <Note icon={<InkOrbit size={15} />} live>
-                    {t("mobile.devices.iphone.devMode.restarting", { host: hostName })}
-                  </Note>
-                ) : step === 2 ? (
-                  <>
-                    {restart === "back" ? (
-                      <StepText>{t("mobile.devices.iphone.devMode.back")}</StepText>
-                    ) : (
-                      <>
-                        <SettingsPath
-                          label={t("mobile.devices.iphone.pathA11y")}
-                          steps={[
-                            t("mobile.devices.iphone.path.settings"),
-                            t("mobile.devices.iphone.path.privacy"),
-                            t("mobile.devices.iphone.path.devMode"),
-                          ]}
-                        />
-                        <DevModeSwitch />
-                        <StepText>{t("mobile.devices.iphone.step3Text")}</StepText>
-                      </>
-                    )}
-                    {reason && !IPHONE_STEP_REASONS.has(reason) ? (
-                      <Note icon="info">{note(reason)}</Note>
-                    ) : (
-                      <>
-                        {waiting}
-                        <DevModeHelp host={host} hostName={hostName} open={stalled} />
-                      </>
-                    )}
-                  </>
-                ) : null}
-              </Step>
-              <Step n={4} divider title={t("mobile.devices.iphone.step4")} state={state(3)}>
-                {step === 3 && phone && (reason === "ui_not_authorized" || reason === "ui_automation_off") ? (
-                  <UiAutomationHelp
-                    host={host}
-                    hostName={hostName}
-                    phone={phone}
-                    refused={reason === "ui_not_authorized"}
-                  />
-                ) : step <= 3 ? (
-                  <StepText>{t("mobile.devices.iphone.step4Text")}</StepText>
-                ) : null}
-              </Step>
-              <Step
-                n={5}
-                divider
-                title={t("mobile.devices.iphone.step5")}
-                hint={t("mobile.devices.iphone.step5Hint", { host: hostName })}
-                state={state(4)}
-              >
-                <StepText>{t("mobile.devices.iphone.step5Text")}</StepText>
-                {step === 4 && reason && !IPHONE_STEP_REASONS.has(reason) ? (
-                  <Note icon="info">{note(reason)}</Note>
-                ) : null}
-              </Step>
-            </StepsCard>
-          </View>
-          <GroupedFooter>{t("mobile.devices.iphone.footer")}</GroupedFooter>
-        </>
+                      <DevModeSwitch />
+                      <StepText>{t("mobile.devices.iphone.step3Text")}</StepText>
+                    </>
+                  )}
+                  {reason && !IPHONE_STEP_REASONS.has(reason) ? (
+                    <Note icon="info">{note(reason)}</Note>
+                  ) : (
+                    <>
+                      {waiting}
+                      <DevModeHelp host={host} hostName={hostName} open={stalled} />
+                    </>
+                  )}
+                </>
+              ) : null}
+            </Step>
+            <Step n={4} divider title={t("mobile.devices.iphone.step4")} state={state(3)}>
+              {step === 3 && phone && (reason === "ui_not_authorized" || reason === "ui_automation_off") ? (
+                <UiAutomationHelp
+                  host={host}
+                  hostName={hostName}
+                  phone={phone}
+                  refused={reason === "ui_not_authorized"}
+                />
+              ) : step === 3 ? (
+                <StepText>{t("mobile.devices.iphone.step4Text")}</StepText>
+              ) : null}
+            </Step>
+            <Step
+              n={5}
+              divider
+              title={t("mobile.devices.iphone.step5")}
+              hint={t("mobile.devices.iphone.step5Hint", { host: hostName })}
+              state={state(4)}
+            >
+              {/* Only the step in hand says how: the others keep to their titles. */}
+              {step === 4 ? <StepText>{t("mobile.devices.iphone.step5Text")}</StepText> : null}
+              {step === 4 && reason && !IPHONE_STEP_REASONS.has(reason) ? (
+                <Note icon="info">{note(reason)}</Note>
+              ) : null}
+            </Step>
+          </StepsCard>
+        </View>
       ) : null}
     </SettingsPage>
   );

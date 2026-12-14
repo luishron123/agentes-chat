@@ -109,7 +109,6 @@ export function LinkSteps({
             ? t("mobile.invite.ask.called", { name: by, org })
             : t("mobile.invite.ask.calledNoName", { org })
       }
-      subtitle={isPersonal(preview) ? t("invite.ask.leadNoName") : t("mobile.invite.ask.approves", { org })}
       progress={progress}
       // One sky for the three steps, the lower one the "you" step's fields need: a sky that changed height between
       // them jumped from one screen to the next.

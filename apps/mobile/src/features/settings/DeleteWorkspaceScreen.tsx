@@ -110,34 +110,22 @@ export function DeleteWorkspaceScreen({ reset = false }: { reset?: boolean }) {
       <Gap />
       {reset ? (
         <GroupedList>
-          {/* What is erased beside what is kept, as the web's lines: the trash, then the check. */}
-          <GroupedRow key="goes" icon="trash" label={t("resetOrg.goes")} labelLines={3} />
-          <GroupedRow key="stays" icon="check" label={t("resetOrg.stays")} labelLines={3} />
-          <GroupedRow key="fresh" icon="undo" label={t("resetOrg.fresh")} labelLines={3} />
+          {/* What is erased beside what is kept, plain: a tile per fact said nothing the words don't. */}
+          <GroupedRow key="goes" label={t("resetOrg.goes")} labelLines={3} />
+          <GroupedRow key="stays" label={t("resetOrg.stays")} labelLines={3} />
         </GroupedList>
       ) : (
         <GroupedList>
-          <GroupedRow key="content" icon="archive" label={t("deleteOrg.goes.content")} labelLines={3} />
-          <GroupedRow key="connectors" icon="join" label={t("deleteOrg.goes.connectors")} labelLines={3} />
+          <GroupedRow key="content" label={t("deleteOrg.goes.content")} labelLines={3} />
+          <GroupedRow key="connectors" label={t("deleteOrg.goes.connectors")} labelLines={3} />
         </GroupedList>
       )}
       {reset ? null : <PlanMoveSection plan={plan} />}
 
       <View style={styles.proof}>
+        {/* One step at a time: the code goes first, the hold comes once there is a code to type. */}
         {proof === "code" && !sent ? (
-          <>
-            <Text variant="body" tone="ink2" style={styles.words}>
-              {t("proof.willSend", { email: me?.user.email ?? "" })}
-            </Text>
-            {/* As wide as the hold under it: two stacked actions of two widths read as unrelated. */}
-            <Button
-              variant="secondary"
-              wide
-              label={t("proof.send")}
-              loading={sending}
-              onPress={() => void sendCode()}
-            />
-          </>
+          <Button variant="primary" wide label={t("proof.send")} loading={sending} onPress={() => void sendCode()} />
         ) : null}
         {proof === "code" && sent ? (
           <>
@@ -200,11 +188,13 @@ export function DeleteWorkspaceScreen({ reset = false }: { reset?: boolean }) {
             {refused}
           </Text>
         ) : null}
-        <HoldButton
-          label={t(reset ? "mobile.settings.holdReset" : "mobile.settings.holdDelete")}
-          disabled={!toSend.ready || busy}
-          onConfirm={confirm}
-        />
+        {proof === "code" && !sent ? null : (
+          <HoldButton
+            label={t(reset ? "mobile.settings.holdReset" : "mobile.settings.holdDelete")}
+            disabled={!toSend.ready || busy}
+            onConfirm={confirm}
+          />
+        )}
       </View>
     </SettingsPage>
   );

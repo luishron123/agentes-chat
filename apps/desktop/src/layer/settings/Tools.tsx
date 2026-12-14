@@ -129,17 +129,16 @@ export function Tools() {
       }
     });
 
-  /** A program's state in words, in the waiting colour when it needs someone. */
+  /**
+   * A program's state in words, in the waiting colour, only when it needs someone: working says nothing, and one not
+   * here sits under its fold's own "Not on this computer yet".
+   */
   const exec = (info: RunnerExecutorInfo | undefined, broken: boolean): ReactNode =>
     broken ? (
       <span className="dk-state-waiting">{t("desktop.tools.cantStartChip")}</span>
-    ) : !info ? (
-      t("desktop.settings.access.notHere")
-    ) : info.loggedIn === false ? (
+    ) : info?.loggedIn === false ? (
       <span className="dk-state-waiting">{t("desktop.tools.loggedOut")}</span>
-    ) : (
-      t("desktop.prefs.tools.connected")
-    );
+    ) : null;
 
   /** What a program's row says and offers, whether its program is here or not. */
   const cliFacts = ({ tool: cli }: (typeof CLIS)[number]) => {
@@ -276,7 +275,6 @@ export function Tools() {
           htmlFor="tool-commands"
           title={t("desktop.tools.commandsName")}
           hint={hintFor(t, t("desktop.tools.commandsName"), t("desktop.tools.commandsAbout"))}
-          status={t("desktop.settings.access.commandsDesc")}
           under={
             !only && (
               <div className="dk-under-rows">

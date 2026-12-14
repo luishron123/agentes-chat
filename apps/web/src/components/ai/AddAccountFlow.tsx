@@ -880,12 +880,7 @@ function AddAccountFlow({
           />
         </Step>
         <Step n={2} side={reads.includes("reconnecting") ? waiting : undefined}>
-          <StepTitle
-            title={t("aiAccounts.add.keyTitle")}
-            hint={t("aiAccounts.add.keySafe", { computer })}
-            htmlFor={codeId}
-            hintId={keyHintId}
-          />
+          <StepTitle title={t("aiAccounts.add.keyTitle")} htmlFor={codeId} />
           {busy
             ? busyLine
             : pasteRow(t("aiAccounts.add.keyLabel", { plan: plan.label }), plan.placeholder, true, keyOk)}

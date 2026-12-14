@@ -605,6 +605,8 @@ describe("Armazenamento", () => {
       "Os arquivos ficam em /var/lib/agentes.",
     );
     expect(platformText(t, { kind: "database", folder: null })).toBe("Os arquivos ficam no banco de dados dele.");
+    // A disk with no path: "Este servidor" already says it.
+    expect(platformText(t, { kind: "disk", folder: null })).toBeNull();
   });
 
   test("the option in use says what its files take, and on this server's disk what is free", async () => {
@@ -701,7 +703,10 @@ test("Sobre o agentes.chat in Você: on every self-hosted server, old ones too; 
 
 test("Auditoria's row screen: the call's title in words, and what the tool said only in the technical group", () => {
   const src = readFileSync(join(import.meta.dir, "..", "..", "src", "features", "settings", "AuditScreen.tsx"), "utf8");
-  expect(src).toContain("title={auditHint(t, row) ?? auditPhrase(t, row, i18n.language)}");
+  expect(src).toContain("const hint = auditHint(t, row);");
+  expect(src).toContain("title={hint ?? auditPhrase(t, row, i18n.language)}");
+  // The sentence under the title only where the title is the call's own: otherwise it says the same.
+  expect(src).toContain("{hint ? (");
   const tech = src.slice(src.indexOf('t("audit.panel.tech")'));
   expect(tech).toContain('label={t("audit.panel.techSaid")} sub={said}');
 });

@@ -69,6 +69,7 @@ export function StorageScreen() {
   const cloud = edition === "cloud";
   const place = t(cloud ? "storage.place.agentes" : "storage.place.server");
   const usage = config ? storageUsageLine(t, i18n.language, config) : null;
+  const where = cloud ? t("storage.agentesText") : config ? platformText(t, config.platform) : null;
   // Android says the value under the label: "In use" and what the files take on one line there, not three.
   const inUse = ANDROID
     ? { value: t("storage.current"), valueNote: usage ?? undefined }
@@ -87,7 +88,7 @@ export function StorageScreen() {
           <GroupedList>
             <GroupedRow
               label={t(storageKey("agentes", edition))}
-              sub={cloud ? t("storage.agentesText") : platformText(t, config.platform)}
+              {...(where ? { sub: where } : {})}
               subLines={3}
               {...(config.kind === "agentes" ? inUse : {})}
               checked={choice === "agentes"}

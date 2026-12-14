@@ -93,9 +93,7 @@ export function ImageStack({
   // Opening the pictures is plain navigation: no haptic (a swipe through the stack has its own).
   const open = (at: number) => {
     if (!openable) return;
-    const deck = images.map(
-      ({ file, detail }): FileRef => ({ id: file.id, version: file.version, title: file.title, detail }),
-    );
+    const deck = images.map(({ file, detail }): FileRef => ({ id: file.id, title: file.title, detail }));
     const tapped = deck[at];
     if (tapped) openMedia(tapped, siblings ?? deck, bringOnTop);
   };
@@ -247,10 +245,9 @@ function StackCard({
   const orgId = useOrgId();
   const c = useColors();
   const { shadows } = useTheme();
-  // The message's own version, from the first frame (see `MessageFiles`' `InlineImage`), at the card's pixels: the
+  // The newest version, from the first frame (see `MessageFiles`' `InlineImage`), at the card's pixels: the
   // server's small copy, read only for the cards in sight or next to come into it.
-  const version = file.version;
-  const picture = useTilePicture(orgId, near ? file.id : null, version, {
+  const picture = useTilePicture(orgId, near ? file.id : null, undefined, {
     points: size,
     small: makesSmall(detail, file.title),
   });
@@ -259,8 +256,8 @@ function StackCard({
   const [aspect, setAspect] = useState<number | null>(null);
   const source = failed ? null : picture.source;
   // The card the lightbox opens from (`Lightbox`): the picture grows out of it and lands back on top of the deck.
-  // Under the key the deck opens it with (`open`): the same file, version and details.
-  const tileRef = useLightboxTile(lightboxKey({ id: file.id, version, title: file.title, detail }), {
+  // Under the key the deck opens it with (`open`): the same file and details.
+  const tileRef = useLightboxTile(lightboxKey({ id: file.id, title: file.title, detail }), {
     image: source,
     aspect,
     radius: 20,

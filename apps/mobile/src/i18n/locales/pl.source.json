@@ -59,9 +59,6 @@
   "auth.flow.email": {
     "value": "What's your email?"
   },
-  "auth.flow.emailLead": {
-    "value": "To sign in or create your account."
-  },
   "auth.flow.ownerElsewhere": {
     "value": "Set up this server on your computer? Open agentes.chat there, go to Your account › Open on another device › Phone, and scan the code."
   },
@@ -277,9 +274,6 @@
   },
   "push.ask.title": {
     "value": "Know when an agent needs you"
-  },
-  "push.ask.text": {
-    "value": "We'll tell you when an agent needs your ok, finishes or calls you."
   },
   "push.ask.on": {
     "value": "Turn on notifications"

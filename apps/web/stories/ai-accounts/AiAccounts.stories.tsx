@@ -158,7 +158,13 @@ export const Disconnect: StoryObj = list({ play: fromMenu("Disconnect") });
 /** Which account agents use first, and the switch to go on with the API key at a limit. */
 export const OrderOfUse: StoryObj = list({
   play: async () => {
-    await openDialog("Order of use");
+    const page = within(document.body);
+    await userEvent.click(
+      (await page.findAllByRole("button", { name: "More options" }, { timeout: 5000 }))[0] as HTMLElement,
+    );
+    const menu = await page.findByRole("menu", {}, { timeout: 5000 });
+    await userEvent.click(within(menu).getByRole("menuitem", { name: "Order of use" }));
+    await page.findByRole("dialog", {}, { timeout: 5000 });
   },
 });
 

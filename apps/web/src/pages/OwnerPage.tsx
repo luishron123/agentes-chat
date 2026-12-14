@@ -58,7 +58,7 @@ export function OwnerPage({ claim }: { claim: string | null }) {
 
   const [title, lead] = problem
     ? [t(`auth.owner.${problem}`), t(`auth.owner.${problem}Lead`)]
-    : [t("auth.owner.title"), t("auth.owner.lead")];
+    : [t("auth.owner.title"), null];
 
   return (
     <AuthShell>
@@ -67,7 +67,7 @@ export function OwnerPage({ claim }: { claim: string | null }) {
           <AgentAvatar name="agentes.chat" size="lg" state={pending ? "writing" : undefined} />
           <div className="auth__bubble" key={problem ?? "form"} aria-live="polite">
             <h1 className="auth__title">{title}</h1>
-            <p className="auth__lead">{lead}</p>
+            {lead && <p className="auth__lead">{lead}</p>}
           </div>
         </header>
         <div className="auth__step">

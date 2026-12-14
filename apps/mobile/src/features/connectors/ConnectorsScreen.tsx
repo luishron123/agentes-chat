@@ -321,8 +321,8 @@ function Apps() {
             wide
             size="page"
             items={[
-              { key: "team", label: t(modeKey(org, "vault.tab.team")), count: tabs.team },
-              { key: "personal", label: t("vault.tab.personal"), count: tabs.mine },
+              { key: "team", label: t(modeKey(org, "vault.tab.team")) },
+              { key: "personal", label: t("vault.tab.personal") },
             ]}
             value={tabs.tab}
             onChange={(k) => setPicked(k as ConnectionTab)}
@@ -368,7 +368,19 @@ function Apps() {
           ) : null}
           {connectedCount > 0 ? (
             <View style={styles.group}>
-              <GroupedHeader>{`${t("mobile.connectors.connected")} · ${connectedCount}`}</GroupedHeader>
+              {/* Personal's rule behind the header's ⓘ: the list itself is what the person came for. */}
+              <GroupedHeader
+                {...(personal
+                  ? {
+                      hint: {
+                        name: t("common.about", { label: t("mobile.connectors.connected") }),
+                        text: t("connectors.personal.note"),
+                      },
+                    }
+                  : {})}
+              >
+                {`${t("mobile.connectors.connected")} · ${connectedCount}`}
+              </GroupedHeader>
               <GroupedList>
                 {/* Mailboxes first, as on the web, by their name ("Suporte"). */}
                 {rowMail.map(mailRow)}
@@ -377,8 +389,6 @@ function Apps() {
                   <ConnectedRow key={item.id} item={item} onPress={() => openItem(item)} />
                 ))}
               </GroupedList>
-              {/* Personal's rule under its connections, as the mailboxes' is under theirs. */}
-              {personal ? <GroupedFooter>{t("connectors.personal.note")}</GroupedFooter> : null}
             </View>
           ) : installed.length > 0 ? null : (
             // Nothing connected yet: what connecting gives, as every empty place says it, its words starting where the

@@ -521,11 +521,23 @@ describe("a routine's own files", () => {
     await world(undefined, true);
     const routine = await channelRoutine(f, { target: { type: "dm" } });
     const first = ctxOf(await agentRunRow(f, (await fire(f, routine.id, new Date())).agentRunId));
-    const id = ((await save(first)).data as { artifact: { id: string } }).artifact.id;
+    const diagram = ((await save(first)).data as { artifact: { id: string } }).artifact.id;
+    // This fork accepts a table in create_artifact and converts it into a live spreadsheet.
+    const made = await call(first, "create_artifact", {
+      title: "Planilha",
+      kind: "table",
+      columns: ["oi"],
+      rows: [["1"]],
+    });
+    expect(made.isError).toBeFalsy();
+    const id = (made.data as { artifact: { id: string } }).artifact.id;
     await f.db.update(schema.routineRuns).set({ status: "reported", finishedAt: new Date() });
     await f.db.update(schema.agentRuns).set({ status: "done" });
     const next = ctxOf(await agentRunRow(f, (await fire(f, routine.id, new Date(Date.now() + 86_400_000))).agentRunId));
-    expect((await call(next, "list_artifacts", {})).content).toContain(id);
+    const files = (await call(next, "list_artifacts", {})).content;
+    expect(files).toContain(diagram);
+    expect(files).toContain(id);
+    expect((await call(next, "read_artifact", { artifact_id: diagram })).content).toContain("oi");
     expect((await call(next, "read_artifact", { artifact_id: id })).content).toContain("read_spreadsheet");
     const cells = async () => {
       const csv = await exportLive(
@@ -546,12 +558,20 @@ describe("a routine's own files", () => {
     expect(
       (
         await call(next, "update_artifact", {
-          artifact_id: id,
+          artifact_id: diagram,
           note: "semana",
           mermaid: "flowchart LR\n  novo --> fim",
         })
       ).isError,
     ).toBeFalsy();
+    expect((await call(next, "read_artifact", { artifact_id: diagram })).content).toContain("novo");
+    const edited = await call(next, "update_artifact", {
+      artifact_id: id,
+      note: "semana",
+      columns: ["novo"],
+      rows: [["2"]],
+    });
+    expect(edited.isError).toBeFalsy();
     expect(await cells()).toBe("novo\r\n2\r\n");
     expect((await call(next, "update_artifact", { artifact_id: id, note: "x", shared_drive: true })).content).toContain(
       "the workspace's shared Drive",

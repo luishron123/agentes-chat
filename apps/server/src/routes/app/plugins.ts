@@ -44,7 +44,7 @@ const fromApp = (c: { req: { header: (name: string) => string | undefined } }) =
 const INSTALLS = { limit: 20, windowMs: 10 * 60_000 };
 
 const PluginId = z.enum(PLUGIN_IDS);
-const Step = z.enum(["keys", "file", "token", "program", "configure", "scan", "signIn", "ask", "check"]);
+const Step = z.enum(["keys", "file", "token", "program", "configure", "scan", "signIn", "device", "ask", "check"]);
 
 const Field = z
   .object({
@@ -58,7 +58,7 @@ const Field = z
 const Recipe = z
   .object({
     id: PluginId,
-    category: z.enum(["messaging", "social", "appStores"]),
+    category: z.enum(["messaging", "social", "appStores", "marketing"]),
     brand: z.string(),
     brandColor: z.string().nullable(),
     program: z.object({ name: z.string(), version: z.string(), source: z.string(), license: z.string() }).nullable(),
@@ -88,7 +88,7 @@ const Install = z
     machine: z.object({ id: z.uuid(), name: z.string() }).nullable(),
     detail: z.record(z.string(), z.unknown()).openapi({
       description:
-        "What its step shows: `qr` (a code to scan), `code` (one to type on the phone), `url` (the sign-in page), `callbackUrl` (the address the person's X app allows), `linked`, `phase`, `email` (the address to invite), `need` (`invite` or `api`), `apiLink`, `said` (the program's last words on a failure), `expired`, `link` (the bot's), `phone`.",
+        "What its step shows: `qr` (a code to scan), `code` (one to type on the phone, or at `device` on the service's page), `url` (the sign-in page, or at `device` the page to type the code on), `callbackUrl` (the address the person's X app allows), `linked`, `phase`, `email` (the address to invite), `need` (`invite` or `api`), `apiLink`, `said` (the program's last words on a failure), `expired`, `link` (the bot's), `phone`.",
     }),
     installedByUserId: z.string().nullable(),
     readyAt: z.string().nullable(),

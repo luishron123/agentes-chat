@@ -17,7 +17,7 @@ The browser needs to reach the app over HTTPS or on this computer via HTTP on `l
 3. Open `chrome://extensions` in Chrome or Chromium, `brave://extensions` in Brave or `edge://extensions`
    in Edge. Enable **Developer mode**, select **Load unpacked** and choose the folder containing `manifest.json`.
 4. Go back to the app and select **I’ve installed it**. Open **agentes.chat** from the extensions menu.
-   Check the workspace and address, choose **Connect** and approve access to the app in the browser prompt.
+   Check the workspace and address and choose **Connect**.
 5. In the app, choose the agents allowed on this device and save. Every agent starts with access off.
 
 The toolbar shortcut is **Ctrl+Shift+Y** (**Command+Shift+Y** on macOS) when the browser has it available.
@@ -33,9 +33,9 @@ Open your direct conversation or choose **Ask in the app** from the extension. Y
 sharing any tabs. For example, ask the agent to open two project lists in separate tabs and add a task
 to the second list. Include the addresses if the agent does not know them.
 
-The first request for a site can require confirmation in the extension and in the browser. The same agent
-can open another tab on that origin while the site grant is active. Sharing a tab from the toolbar alone
-does not grant access to new tabs.
+The agent opens sites and moves between them on its own, within the sites its settings allow. Nobody
+confirms each site. If you limit the extension's site access in the browser, a site outside it asks in the
+extension and in the browser first.
 
 ## Share an existing tab
 
@@ -70,16 +70,19 @@ during installation or an update. Group names and colors follow the browser's ow
   needs access to `personal_browser` through its browser scope or a specific grant. Its site rules still apply.
   A group conversation or another workspace member cannot use the owner's browser.
 - A shared tab allows reading, scrolling, filling fields, clicking, pressing keys, selecting options, focusing,
-  navigating within the same origin, capturing the visible area and closing the tab. The usual agent approval
-  settings and workspace restrictions still apply. New site access can require a browser prompt, including
-  when the agent needs a new tab that the current toolbar permission cannot cover.
+  navigating, capturing the visible area and closing the tab. When the agent's own click takes the tab to
+  another site its settings allow, the tab stays shared. When you go to another site, sharing ends. The usual
+  agent approval settings and workspace restrictions still apply.
+- The extension can read and change every site from installation, so the browser shows that access. It acts
+  only on the tabs an agent opened or you shared. To keep it out of some sites, open the extension's details in
+  the browser and choose **On specific sites** or **On click**. A site outside your choice then asks first. The
+  browser keeps a site you allow there, and you can remove it in the same details.
 - The extension checks for financial commitments, account access changes, irreversible loss and disclosure
   of private information. It inspects controls, links and forms locally. The model can flag a critical
-  consequence even on a generic button. The extension asks before following links or submitting forms to
-  another origin. These checks cannot infer every site's behavior. Only share pages the agent may act on.
+  consequence even on a generic button. These checks cannot infer every site's behavior. Only share pages the
+  agent may act on.
 - A screenshot brings the tab forward. It can be sent without a separate preview. A visible private field,
-  an embedded frame or a detected tab switch during capture blocks the image. Screenshots may need the
-  toolbar gesture on that tab. The extension does not request access to every site at installation.
+  an embedded frame or a detected tab switch during capture blocks the image.
 - The extension stores a device credential locally. Site sessions stay in the browser. Shared text, tool
   results and images can reach the workspace server and its configured model provider.
   Private-field checks are best effort. Keep sensitive pages unshared and handle passwords, verification
@@ -108,8 +111,8 @@ download and writes `apps/browser-extension/.data/agentes-chat-chromium.zip`. Yo
 ## Run the end-to-end check
 
 Use Linux, a separate X11 display, `xvfb-run`, `xdotool`, `scrot` and a Chromium binary that permits loading
-unpacked extensions at startup. Build the web app as above. The test drives the browser's own permission
-dialogs with keyboard input, so keep it off your working display.
+unpacked extensions at startup. Build the web app as above. The test answers the browser's own permission
+dialog with keyboard input and changes the extension's site access, so keep it off your working display.
 
 ```sh
 bun run --cwd apps/browser-extension typecheck:e2e
@@ -122,9 +125,10 @@ The test unpacks the local ZIP into a temporary folder, loads it on launch and c
 real Devices dialog against the same bytes before and during pairing. It runs the app, server, a local test
 site and PGlite with a deterministic model. The model uses the live tab handles and control references
 returned through the tool gateway. It starts with no shared tabs, opens two pages from the conversation,
-checks their native group and confirms the edit on the requested page only. It also checks pinned tabs,
-personal groups, moving an unshared tab into a group, background actions, decision counts, delayed responses,
-the device request limit, denial, stale forms, interrupted capture and takeover.
+checks their native group and confirms the edit on the requested page only, all with no site question. It also
+checks a click to another site, pinned tabs, personal groups, moving an unshared tab into a group, background
+actions, decision counts, delayed responses, the device request limit, denial, stale forms, interrupted capture,
+takeover and sites limited in the browser's settings.
 No API key is required. Set `EXTENSION_DARK=1` for dark mode, `EXTENSION_MANUAL=1` for the code path or
 `EXTENSION_TEST_PORT` to change the default loopback port of 49783. Omit `EXTENSION_SHOTS` to skip captures.
 Manual-pairing screenshots can contain a one-time code and should stay private.

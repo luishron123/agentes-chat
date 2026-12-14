@@ -808,7 +808,6 @@
     "thinksWith": "{{label}} ile düşünür"
   },
   "team": {
-    "entry": "Organizasyon şeması ve kanallar",
     "sectorLead": "{{name}} yönetiyor",
     "sectorBackup": "{{name}} yedekte"
   },
@@ -1368,7 +1367,6 @@
       "description": "Açıklama (isteğe bağlı)",
       "who": "Kim yapacak",
       "agentStarts": "Görevi oluşturduğunuz anda ajan başlar.",
-      "details": "Ayrıntılar",
       "due": "Son tarih",
       "dueChoice": {
         "none": "Yok",
@@ -1419,16 +1417,11 @@
     "title": "Bellek",
     "search": "Bellekte ara",
     "all": "Tümü",
-    "sky": "Takımyıldız",
     "recent": "Yeni öğrenilenler",
     "mostUsed": "En çok kullanılanlar",
     "noMatch": "Bununla ilgili bellek kaydı yok.",
     "gone": "Bu bellek kaydı artık yok.",
     "of": "{{name}} adlı ajanın bellek kaydı",
-    "line_one": "{{name}} · {{count}} kez kullanıldı",
-    "line_other": "{{name}} · {{count}} kez kullanıldı",
-    "agentLine_one": "{{count}} bellek kaydı",
-    "agentLine_other": "{{count}} bellek kaydı",
     "uses_one": "{{count}} kez kullanıldı",
     "uses_other": "{{count}} kez kullanıldı",
     "confirmed": "Bir kişi tarafından onaylandı",
@@ -1454,7 +1447,6 @@
     "undoneByYou": "Sizin tarafınızdan geri alındı"
   },
   "wiki": {
-    "map": "Sayfa haritası",
     "graph": "Bağlantılar",
     "links_one": "{{count}} bağlantı",
     "links_other": "{{count}} bağlantı",
@@ -1714,10 +1706,6 @@
         "setup": "Çalışma alanı kurulumu",
         "desktop": "Bilgisayar ekranı"
       },
-      "asksYou": "Birleştirme ve yayınlama, ajan hiç sormayacak şekilde ayarlanmadıkça onayınızı ister.",
-      "asksOwner": "Birleştirme ve yayınlama, ajan hiç sormayacak şekilde ayarlanmadıkça {{name}} kişisinin onayını ister.",
-      "asksOwnerRole": "Ajan hiç sormayacak şekilde ayarlanmadıysa birleştirme ve yayınlama, {{role}} rolüne sahip birinin onayını ister.",
-      "asksAdmins": "Birleştirme ve yayınlama, ajan hiç sormayacak şekilde ayarlanmadıkça bir yöneticinin onayını ister.",
       "empty": "Şimdilik yalnızca sohbet."
     }
   },
@@ -1727,8 +1715,6 @@
     "back": "{{computer}} geri geldi",
     "whoOne": "{{name}} onu bekliyor",
     "whoMany": "{{names}} onu bekliyor",
-    "tasks_one": "{{count}} görev",
-    "tasks_other": "{{count}} görev",
     "switch": "Bilgisayarı değiştir",
     "dismiss": "Uyarıyı kapat",
     "rowWaiting": "{{computer}} bekleniyor",
@@ -1744,8 +1730,6 @@
     },
     "sheet": {
       "title": "Bilgisayarı değiştirin",
-      "descOne": "{{names}} bundan sonra nerede çalışsın, seçin.",
-      "descMany": "{{names}} bundan sonra nerede çalışsın, seçin.",
       "where": "Nereye",
       "who": "Kimler geçsin",
       "hint": "{{computer}} üzerinde dosya değiştirmiş görevler onu bekler.",
@@ -1882,7 +1866,6 @@
   },
   "computer": {
     "pick": "Bilgisayar seç",
-    "pickHelp": "Açık bilgisayarlardan birini seçin.",
     "noScreenHelp": "Ekranına veya tarayıcısına Erişim'den izin verin.",
     "openAccess": "Erişim'i aç"
   },
@@ -2316,8 +2299,6 @@
     "keyRow": "Bir anahtar",
     "keyRowSub": "Kullandıkça doğrudan sağlayıcıya ödersiniz",
     "stepOf": "{{step}} / {{total}}",
-    "forAgent": "{{name}} için. Hesap {{computer}} üzerinde kalır.",
-    "forAgent_female": "{{name}} için. Hesap {{computer}} üzerinde kalır.",
     "useOn": "{{name}} için kullan",
     "useOn_female": "{{name}} için kullan"
   },
@@ -2761,14 +2742,12 @@
     "bySelfUntil": "Yazan: {{name}} · {{when}}"
   },
   "dashboards": {
-    "homeRow": "Yalnızca siz",
     "create": "Oluştur",
     "routineTarget": "widget'ı",
     "pin": {
       "which": "Hangi grafik"
     },
     "organize": {
-      "hint": "Sürüklemek için bir widget'a basılı tutun ya da okları kullanın. Bitti sırayı kaydeder.",
       "holdHint": "Taşımak için basılı tutup sürükleyin.",
       "up": "Yukarı taşı",
       "down": "Aşağı taşı",
@@ -2781,13 +2760,11 @@
     "pinned": "En üste sabitlendi",
     "unpinned": "Sabitleme kaldırıldı",
     "widget": {
-      "caresFor": "Onunla {{name}} ilgileniyor",
       "refreshing": "{{name}} onu güncelliyor.",
       "scheduleSaved": "Artık {{schedule}} güncelleniyor",
       "alertSaved": "Uyarı kaydedildi",
       "removed": "Widget kaldırıldı. Rutini durdu.",
       "routine": "Rutini",
-      "onBoard": "Bulunduğu yer",
       "title": "Başlık",
       "titlePlaceholder": "Widget için kısa bir ad",
       "titleSaved": "Başlık kaydedildi"

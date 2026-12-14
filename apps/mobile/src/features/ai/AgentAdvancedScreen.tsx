@@ -28,7 +28,7 @@ import { useOrg } from "@/providers/org";
 import { GroupedHeader, GroupedList, GroupedRow, SkeletonList } from "@/ui";
 import { router } from "@/ui/navigation";
 import { useWidenAsk } from "../chat/ReachLines";
-import { Gap } from "../settings/parts";
+import { Gap, moreAction } from "../settings/parts";
 import { LoadFailed } from "../shared/FirstUse";
 import { useColors, useDirectory } from "../shared/hooks";
 import { PushedHeader } from "../shared/parts";
@@ -143,10 +143,42 @@ export function AgentAdvancedScreen({ agentId }: { agentId: string }) {
     if (!view || !now) return;
     void save(advancedResetInput(view, now, autoModel));
   };
+  // The workspace's AI accounts and Back to defaults are secondary: the bar's "…".
+  const more = moreAction(
+    t("agentPage.work.brain.v2.more"),
+    [
+      ...(view && !hold
+        ? [
+            {
+              icon: "brain" as const,
+              sf: "gearshape" as const,
+              label: t("aiHub.choice.manage"),
+              onPress: () => router.push("/ai-accounts" as never),
+            },
+          ]
+        : []),
+      ...(view && shown && may && !isAdvancedDefault(view.brain, shown)
+        ? [
+            {
+              icon: "undo" as const,
+              sf: "arrow.uturn.backward" as const,
+              label: t("agentPage.work.brain.advanced.defaults"),
+              onPress: putBack,
+            },
+          ]
+        : []),
+    ],
+    { label: t("common.more"), cancel: t("common.cancel") },
+  );
 
   return (
     <View style={[styles.screen, { backgroundColor: c.grouped }]}>
-      <PushedHeader title={t("agentPage.work.brain.v2.more")} solid={false} grouped />
+      <PushedHeader
+        title={t("agentPage.work.brain.v2.more")}
+        solid={false}
+        grouped
+        {...(more ? { actions: [more] } : {})}
+      />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[styles.in, { paddingBottom: insets.bottom + 24 }]}
@@ -209,7 +241,21 @@ export function AgentAdvancedScreen({ agentId }: { agentId: string }) {
                 </GroupedList>
               </>
             ) : null}
-            <GroupedHeader>{t("agentPage.work.brain.context")}</GroupedHeader>
+            {/* What each size costs and keeps, behind the ⓘ: the rows name the sizes alone. */}
+            <GroupedHeader
+              {...(options.length > 0
+                ? {
+                    hint: {
+                      name: t("common.about", { label: t("agentPage.work.brain.context") }),
+                      text: options
+                        .map((n) => `${contextSize(n)}: ${t(`agentPage.work.brain.contextText.${n}`)}`)
+                        .join("\n"),
+                    },
+                  }
+                : {})}
+            >
+              {t("agentPage.work.brain.context")}
+            </GroupedHeader>
             <GroupedList>
               <GroupedRow
                 label={t("brain.auto.label")}
@@ -223,8 +269,6 @@ export function AgentAdvancedScreen({ agentId }: { agentId: string }) {
                 <GroupedRow
                   key={n}
                   label={contextSize(n)}
-                  sub={t(`agentPage.work.brain.contextText.${n}`)}
-                  subLines={2}
                   checked={shown.contextTokens === n}
                   disabled={!may}
                   onPress={() => n !== shown.contextTokens && void save({ contextTokens: n })}
@@ -280,39 +324,20 @@ export function AgentAdvancedScreen({ agentId }: { agentId: string }) {
                 </GroupedList>
               </>
             ) : null}
-            {copies || !hold ? (
+            {copies ? (
               <>
                 <Gap />
                 <GroupedList>
-                  {copies ? (
-                    <GroupedRow
-                      label={t("agentPage.work.brain.copy.row")}
-                      sub={t("agentPage.work.brain.copy.rowLine")}
-                      chevron
-                      // `openAgentSetup`'s address: its screen reads this one's `advancedOf`, so no import back.
-                      onPress={() => router.push(`/agent-setup/${agentId}` as never)}
-                    />
-                  ) : null}
-                  {/* The workspace's AI accounts, as "Manage accounts" at the foot of the web's list. */}
-                  {!hold ? (
-                    <GroupedRow
-                      label={t("aiHub.choice.manage")}
-                      chevron
-                      onPress={() => router.push("/ai-accounts" as never)}
-                    />
-                  ) : null}
+                  <GroupedRow
+                    label={t("agentPage.work.brain.copy.row")}
+                    sub={t("agentPage.work.brain.copy.rowLine")}
+                    chevron
+                    // `openAgentSetup`'s address: its screen reads this one's `advancedOf`, so no import back.
+                    onPress={() => router.push(`/agent-setup/${agentId}` as never)}
+                  />
                 </GroupedList>
               </>
             ) : null}
-            <Gap />
-            <GroupedList>
-              <GroupedRow
-                icon="undo"
-                label={t("agentPage.work.brain.advanced.defaults")}
-                disabled={!may || isAdvancedDefault(view.brain, shown)}
-                onPress={putBack}
-              />
-            </GroupedList>
           </>
         )}
       </ScrollView>

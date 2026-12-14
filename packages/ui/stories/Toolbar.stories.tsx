@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 import { Button } from "../src/components/Button";
 import { Kbd } from "../src/components/Kbd";
+import { Select } from "../src/components/Select";
 import { FilterToggle, SearchField, Toolbar } from "../src/components/Toolbar";
 
 const meta = {
@@ -92,6 +93,39 @@ export const LongSearchAndLabels: Story = {
       </div>
     ),
   ],
+};
+
+// A select whose chosen value is long (an account's name) stays a filter's width beside the next one, its value ending
+// in "…": never taking the row nor running past a phone's screen.
+export const LongChoice: Story = {
+  name: "Selects with a long choice",
+  args: {
+    size: "sm",
+    children: (
+      <>
+        <Select
+          size="sm"
+          aria-label="Account"
+          value="backup"
+          onValueChange={fn()}
+          options={[
+            { value: "all", label: "All accounts" },
+            { value: "backup", label: "Backup account for weekends, long holidays and delivery emergencies at Acme" },
+          ]}
+        />
+        <Select
+          size="sm"
+          aria-label="Period"
+          value="month"
+          onValueChange={fn()}
+          options={[
+            { value: "month", label: "This month" },
+            { value: "last30", label: "Last 30 days" },
+          ]}
+        />
+      </>
+    ),
+  },
 };
 
 const FIELD_BOX = { width: 320 };

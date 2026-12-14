@@ -20,6 +20,9 @@ export interface InfoHintProps {
   align?: "start" | "center" | "end";
   /** The mark in place of the ⓘ, for a fact rather than an explanation: `lock` for who can see something. */
   icon?: IconName;
+  /** In a flex row that centres its items (a card's meta line): it takes the row's middle, no nudge onto a line. */
+  centred?: boolean;
+  className?: string;
 }
 
 /**
@@ -28,7 +31,16 @@ export interface InfoHintProps {
  * press elsewhere closes it. Its text is always in the page, hidden, so the ⓘ (and the control, through `id`) is
  * described by it while the bubble is closed. Put the label and the ⓘ in one `.ac-hintline`.
  */
-export function InfoHint({ name, children, id, side = "top", align = "center", icon = "info" }: InfoHintProps) {
+export function InfoHint({
+  name,
+  children,
+  id,
+  side = "top",
+  align = "center",
+  icon = "info",
+  centred = false,
+  className,
+}: InfoHintProps) {
   const generated = useId();
   const hintId = id ?? `hint${generated.replace(/[^\w-]/g, "")}`;
   // Open for a resting pointer (`hover`), a press that pinned it (`press`), or keyboard focus.
@@ -54,7 +66,7 @@ export function InfoHint({ name, children, id, side = "top", align = "center", i
         <button
           ref={anchor}
           type="button"
-          className="ac-hint"
+          className={cx("ac-hint", centred && "ac-hint--centred", className)}
           aria-label={name}
           aria-describedby={hintId}
           data-state={open ? "open" : "closed"}

@@ -3,6 +3,8 @@
 - Status: Proposed
 - Date: 2026-12-12
 - Builds on ADR 0025 (connected computers), ADR 0040 (the agent's browser), ADR 0110 (shared profiles) and ADR 0250 (who wrote a message)
+- Amended by: ADR 0304, addendum of 2026-12-14 (§5: every site is the installation's own, and local origin approval
+  only asks for a site the person keeps from the extension in the browser)
 
 ## Context
 

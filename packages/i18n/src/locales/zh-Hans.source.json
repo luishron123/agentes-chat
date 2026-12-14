@@ -6507,12 +6507,6 @@
   "surface.view.plan.paidNoSession": {
     "value": "Payment received. You can go back to the chat."
   },
-  "surface.view.secret.lead.vault": {
-    "value": "It goes straight into the Vault, never through the chat. Agents use it without seeing it."
-  },
-  "surface.view.secret.lead.request": {
-    "value": "{{agent}} asked for it. It goes straight to its computer, never through the chat."
-  },
   "surface.view.secret.usedBy": {
     "value": "Used by {{agents}}"
   },
@@ -6551,12 +6545,6 @@
   },
   "surface.view.connected.lead": {
     "value": "You can go back to the chat now."
-  },
-  "surface.view.connect.lead.personal": {
-    "value": "Your own connection. Your agents use it when you ask them."
-  },
-  "surface.view.connect.lead.team": {
-    "value": "For the whole team. Agents use it within their permissions."
   },
   "surface.view.connect.signIn": {
     "value": "Sign in to {{name}}"
@@ -7274,6 +7262,12 @@
   },
   "sky.welcome.dismiss": {
     "value": "Close summary"
+  },
+  "sky.welcome.read": {
+    "value": "Read"
+  },
+  "sky.welcome.see": {
+    "value": "See"
   },
   "sky.boot": {
     "value": "Opening your workspace"
@@ -10461,9 +10455,6 @@
   "approvalsLevel.title": {
     "value": "Approvals"
   },
-  "approvalsLevel.lead": {
-    "value": "When {{name}} asks a person before acting."
-  },
   "approvalsLevel.always.title": {
     "value": "Always ask"
   },
@@ -10520,9 +10511,6 @@
   },
   "approvalsLevel.edit": {
     "value": "Change"
-  },
-  "approvalsLevel.workspaceLead": {
-    "value": "When agents ask a person before acting."
   },
   "approvalsLevel.workspaceHelp": {
     "value": "Each agent follows this choice until someone changes its own on the agent's page."
@@ -16453,9 +16441,6 @@
   },
   "agentPage.work.brain.copy.title": {
     "value": "Use on other agents"
-  },
-  "agentPage.work.brain.copy.sub": {
-    "value": "They'll think with {{setup}}."
   },
   "agentPage.work.brain.copy.all": {
     "value": "All"
@@ -22534,9 +22519,6 @@
   "issues.edit.hint": {
     "value": "Saves when you leave the field or press Esc."
   },
-  "issues.askTitle": {
-    "value": "Ask {{name}} to do this task"
-  },
   "issues.after.label": {
     "value": "After a task"
   },
@@ -22560,10 +22542,6 @@
   },
   "issues.after.startNow": {
     "value": "Start now"
-  },
-  "issues.askText": {
-    "value": "{{name}} reads what he needs, comments the plan here and does it.",
-    "female": "{{name}} reads what she needs, comments the plan here and does it."
   },
   "issues.askFirst": {
     "value": "Help me create the team's first tasks."
@@ -24188,9 +24166,6 @@
       "other": "{{count}} didn't work"
     }
   },
-  "routines.health.none": {
-    "value": "No runs this week"
-  },
   "routines.usage.runs": {
     "value": {
       "one": "{{count}} run",
@@ -25705,9 +25680,6 @@
   "missions.new.title": {
     "value": "New mission"
   },
-  "missions.new.text": {
-    "value": "A long project for an agent. It proposes a plan, works on its computer and asks for decisions and reviews in the thread."
-  },
   "missions.new.goal": {
     "value": "Goal"
   },
@@ -25744,9 +25716,6 @@
   },
   "missions.new.offline": {
     "value": "{{name}} is offline. The plan starts when it's back."
-  },
-  "missions.new.approvals": {
-    "value": "By default, merge, deploy and rollback ask for approval"
   },
   "missions.new.start": {
     "value": "Start mission"
@@ -27399,9 +27368,6 @@
   "calendar.form.participantsEmpty": {
     "value": "Nobody by that name."
   },
-  "calendar.form.participantsHelp": {
-    "value": "Agents taking part get the agenda and can prepare a summary beforehand."
-  },
   "calendar.form.location": {
     "value": "Location or link"
   },
@@ -28200,9 +28166,6 @@
   },
   "skills.one.askSend": {
     "value": "Ask"
-  },
-  "skills.one.askHelp": {
-    "value": "Nothing changes until you apply it."
   },
   "skills.one.proposal": {
     "value": "{{name}} suggests a change"
@@ -30340,12 +30303,6 @@
   "codeSessions.beta.added.beside": {
     "value": "Edit the files and open a terminal beside the conversation"
   },
-  "codeSessions.beta.removed.paste": {
-    "value": "Copying and pasting code between the chat and the editor"
-  },
-  "codeSessions.beta.removed.watch": {
-    "value": "Watching the terminal until the agent is done"
-  },
   "codeSessions.title": {
     "value": "Code"
   },
@@ -31842,9 +31799,6 @@
   "wiki.rename": {
     "value": "Rename"
   },
-  "wiki.renameHelp": {
-    "value": "Links to it follow the new name."
-  },
   "wiki.renamed": {
     "value": "Page renamed."
   },
@@ -31916,9 +31870,6 @@
   },
   "wiki.form.folder": {
     "value": "Folder (optional)"
-  },
-  "wiki.form.folderHelp": {
-    "value": "Use / for subfolders: Processes/Sales."
   },
   "wiki.form.required": {
     "value": "Give the page a title."
@@ -32400,9 +32351,6 @@
   "wiki.deleted": {
     "value": "{{title}} moved to the trash."
   },
-  "wiki.noBacklinksHint": {
-    "value": "No page links here yet."
-  },
   "wiki.allVersions": {
     "value": "See all {{count}} versions"
   },
@@ -32438,9 +32386,6 @@
   },
   "wiki.uses.lastIn": {
     "value": "{{name}} used it {{when}}, answering in #{{channel}}"
-  },
-  "wiki.uses.none": {
-    "value": "No agent has used it yet."
   },
   "wiki.editedWhen": {
     "value": "edited {{when}}"
@@ -34379,9 +34324,6 @@
   },
   "drive.title": {
     "value": "Drive"
-  },
-  "drive.subtitle": {
-    "value": "Everything people and agents made or uploaded."
   },
   "drive.search": {
     "value": "Search files"
@@ -44632,7 +44574,7 @@
     "value": "Use a code"
   },
   "devices.browser.private": {
-    "value": "You choose which tabs the agent can work in."
+    "value": "The agent works only in the tabs it opens or you share."
   },
   "devices.browser.generate": {
     "value": "Generate code"
@@ -44653,7 +44595,7 @@
     "value": "Allowed agents"
   },
   "devices.browser.access": {
-    "value": "Share a tab in the extension and ask the agent in a direct message. You can take over at any time."
+    "value": "Ask in a direct message. The agent opens the sites it needs and you can take over at any time."
   },
   "devices.browser.none": {
     "value": "No agents allowed"
@@ -48391,7 +48333,7 @@
     "value": "My messages in DMs"
   },
   "settings.account.chat.toneDmsHelp": {
-    "value": "In the color of the agent you're talking to"
+    "value": "Neutral or in the agent’s color"
   },
   "settings.account.chat.toneChannels": {
     "value": "My messages in channels"
@@ -48400,7 +48342,10 @@
     "value": "My messages in groups"
   },
   "settings.account.chat.toneChannelsHelp": {
-    "value": "In blue"
+    "value": "Neutral or blue"
+  },
+  "settings.account.chat.toneInk": {
+    "value": "Neutral"
   },
   "settings.account.chat.toneLight": {
     "value": "Light"
@@ -49188,6 +49133,27 @@
   "usageOverview.situation": {
     "value": "Where things stand"
   },
+  "usageOverview.pick.label": {
+    "value": "Account"
+  },
+  "usageOverview.pick.all": {
+    "value": "All accounts"
+  },
+  "usageOverview.details": {
+    "value": "See details"
+  },
+  "usageOverview.limits": {
+    "value": "Limits now"
+  },
+  "usageOverview.removedNote": {
+    "value": "This account is no longer on any computer. Its usage still counts here."
+  },
+  "usageOverview.oldNote": {
+    "value": "Usage from before accounts were recorded, so which account it went through is not known."
+  },
+  "usageOverview.apiNone": {
+    "value": "No agent thinks through the API now."
+  },
   "usageOverview.state.short": {
     "value": "Will run out"
   },
@@ -49368,6 +49334,9 @@
   "usageOverview.days.label": {
     "value": "Tokens by day and model"
   },
+  "usageOverview.days.byAccount": {
+    "value": "Tokens by day and account"
+  },
   "usageOverview.days.average": {
     "value": "weekday average · {{value}}"
   },
@@ -49386,10 +49355,22 @@
   "usageOverview.byAgent": {
     "value": "By agent"
   },
+  "usageOverview.byAccount": {
+    "value": "By account"
+  },
+  "usageOverview.notUsed": {
+    "value": "Not used in this period"
+  },
   "usageOverview.otherModels": {
     "value": {
       "one": "Another model",
       "other": "{{count}} other models"
+    }
+  },
+  "usageOverview.otherAccounts": {
+    "value": {
+      "one": "Another account",
+      "other": "{{count}} other accounts"
     }
   },
   "usageOverview.kinds.label": {
@@ -50810,8 +50791,8 @@
   },
   "chat.notice.joinedBy": {
     "value": {
-      "one": "{{who}} joined the channel · added by {{by}}",
-      "other": "{{who}} joined the channel · added by {{by}}"
+      "one": "{{by}} added {{who}} to the channel",
+      "other": "{{by}} added {{who}} to the channel"
     }
   },
   "chat.notice.left": {
@@ -55864,12 +55845,6 @@
   "taskManager.wait.computerOfflineNext": {
     "value": "Back when it's on"
   },
-  "taskManager.wait.okNext": {
-    "value": "Goes on once someone approves"
-  },
-  "taskManager.wait.answerNext": {
-    "value": "Goes on once someone answers"
-  },
   "taskManager.wait.back": {
     "value": "Back {{when}}"
   },
@@ -56676,9 +56651,6 @@
   },
   "dashboards.title": {
     "value": "Dashboards"
-  },
-  "dashboards.subtitle": {
-    "value": "Numbers and charts the agents keep up to date."
   },
   "dashboards.new": {
     "value": "New dashboard"
@@ -57765,12 +57737,6 @@
   },
   "share.remove": {
     "value": "Remove {{name}}"
-  },
-  "share.admins": {
-    "value": "Administrators always see it."
-  },
-  "share.adminsPersonal": {
-    "value": "The people who run this space see it too."
   },
   "share.copyLink": {
     "value": "Copy link"
@@ -63095,6 +63061,36 @@
   "plugins.googlePlay.done": {
     "value": "{{name}} sees your apps: {{account}}. Every release asks you."
   },
+  "plugins.heygen.name": {
+    "value": "HeyGen"
+  },
+  "plugins.heygen.text": {
+    "value": "An agent makes AI avatar videos in your HeyGen account, from a script or a short brief."
+  },
+  "plugins.heygen.how": {
+    "value": "Signing in with a code, in a minute"
+  },
+  "plugins.heygen.asks": {
+    "value": "Every video asks you"
+  },
+  "plugins.heygen.can.1": {
+    "value": "Make avatar videos from a script or a short brief"
+  },
+  "plugins.heygen.can.2": {
+    "value": "Use your avatars, voices, styles and templates"
+  },
+  "plugins.heygen.can.3": {
+    "value": "Find your videos and download them to share"
+  },
+  "plugins.heygen.can.ask": {
+    "value": "Making, changing or deleting anything in HeyGen always asks for your approval"
+  },
+  "plugins.heygen.needs": {
+    "value": "A HeyGen account. You sign in once, typing a code on HeyGen's site."
+  },
+  "plugins.heygen.done": {
+    "value": "{{name}} now makes videos on HeyGen as {{account}}."
+  },
   "plugins.flow.title": {
     "value": "{{plugin}} on {{name}}"
   },
@@ -63119,6 +63115,9 @@
   "plugins.flow.step.ask": {
     "value": "Waiting for access"
   },
+  "plugins.flow.step.device": {
+    "value": "Signing in with a code"
+  },
   "plugins.flow.step.check": {
     "value": "Checking the account"
   },
@@ -63142,6 +63141,9 @@
   },
   "plugins.flow.whenApiOn": {
     "value": "It goes on by itself once the API is on."
+  },
+  "plugins.flow.whenTyped": {
+    "value": "It goes on by itself once you type the code."
   },
   "plugins.flow.continue": {
     "value": "Continue"
@@ -63310,6 +63312,21 @@
   },
   "plugins.playFlow.openApi": {
     "value": "Open in Google Cloud"
+  },
+  "plugins.deviceFlow.text": {
+    "value": "Open {{plugin}}, sign in to the account {{name}} will use and type this code."
+  },
+  "plugins.deviceFlow.code": {
+    "value": "Code to type on {{plugin}}"
+  },
+  "plugins.deviceFlow.open": {
+    "value": "Open {{plugin}}"
+  },
+  "plugins.deviceFlow.expired": {
+    "value": "The code ran out."
+  },
+  "plugins.deviceFlow.newCode": {
+    "value": "Get another code"
   },
   "plugins.state.ready": {
     "value": "Up to date"

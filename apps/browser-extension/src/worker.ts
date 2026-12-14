@@ -24,15 +24,6 @@ let current: Session | undefined;
 let notice: Issue | undefined;
 let pairing = false;
 
-/** The native grant is wider than a tab. Drop it when the last tab or pending navigation on that host ends. */
-async function releaseUnusedHosts() {
-  const { origins = [] } = await chrome.permissions.getAll();
-  if (pairing) return;
-  const keep = new Set(current?.hosts ?? []);
-  const unused = origins.filter((origin) => !keep.has(origin));
-  if (unused.length) await chrome.permissions.remove({ origins: unused });
-}
-
 function view(): View {
   return {
     server: current?.credential.server,
@@ -73,11 +64,6 @@ class Session {
   get workingTab() {
     return this.job?.handle;
   }
-  get hosts() {
-    const sites = [this.credential.server, ...this.tabs.shared.map((g) => g.origin)];
-    if (this.job?.destination) sites.push(this.job.destination);
-    return sites.map(permissionPattern);
-  }
   private polling = false;
   private updatingPause = false;
   private retry?: ReturnType<typeof setTimeout>;
@@ -87,14 +73,9 @@ class Session {
     private localPause = false,
   ) {
     this.api = deviceApi(credential, this.lifetime.signal);
-    this.tabs = new Tabs(
-      credential.server,
-      indicators,
-      () => {
-        if (this === current) publish();
-      },
-      releaseUnusedHosts,
-    );
+    this.tabs = new Tabs(credential.server, indicators, () => {
+      if (this === current) publish();
+    });
   }
   private cancel() {
     this.job = undefined;
@@ -130,8 +111,9 @@ class Session {
       while (this === current) {
         const { offer } = await this.api.poll();
         if (this !== current) break;
-        // A change to the profile wakes the poll. The server separately checks every offer and begin.
-        if (!offer || this.profile?.paused || !this.profile?.agents.some((a) => a.id === offer.agentId))
+        // A change to the profile wakes the poll. The server separately checks every offer and begin. A poll that
+        // answered while the worker counted itself offline, as after a change to site access, proves it is back.
+        if (!offer || !this.online || this.profile?.paused || !this.profile?.agents.some((a) => a.id === offer.agentId))
           await this.sync();
         if (offer && this === current) void this.perform(offer).catch(() => {});
       }
@@ -210,14 +192,15 @@ class Session {
         this.question?.answer(false);
       }
       if (this === current) publish();
-      if (job.destination) await releaseUnusedHosts();
     }
   }
 
-  async removed(origins: string[]) {
-    const lost = (url: string) =>
-      origins.includes(permissionPattern(url)) || origins.some((o) => o.includes("*://") || o === "<all_urls>");
-    if (lost(this.credential.server)) {
+  /**
+   * The person limited the extension's site access in the browser. Every site goes at once, even when the app and the
+   * sites of their own choice stay, so ask the browser what the extension still reaches.
+   */
+  async removed() {
+    if (!(await permits(this.credential.server))) {
       this.online = false;
       notice = "access";
       this.cancel();
@@ -226,7 +209,7 @@ class Session {
       return;
     }
     for (const g of this.tabs.shared) {
-      if (lost(g.origin)) await this.handle({ type: "unshare", handle: g.handle });
+      if (!(await permits(g.origin))) await this.handle({ type: "unshare", handle: g.handle });
     }
   }
 
@@ -273,8 +256,6 @@ class Session {
           notice = "disconnected";
         }
       }
-      const { origins } = await chrome.permissions.getAll();
-      if (origins?.length) await chrome.permissions.remove({ origins });
     } finally {
       pairing = false;
       publish();
@@ -347,7 +328,6 @@ async function restore() {
     current = new Session(credential, paused === true);
     void current.listen();
   }
-  await releaseUnusedHosts();
   publish();
   if (!(await chrome.alarms.get("reconnect"))) await chrome.alarms.create("reconnect", { periodInMinutes: 1 });
 }
@@ -376,7 +356,6 @@ async function receive(message: Message) {
       void current.listen();
     } finally {
       pairing = false;
-      void releaseUnusedHosts();
     }
     return view();
   }
@@ -386,7 +365,6 @@ async function receive(message: Message) {
     return await session.handle(message);
   } catch (error) {
     if (issue(error) === "revoked") await session.forget("revoked");
-    if (message.type === "decide") void releaseUnusedHosts();
     throw error;
   }
 }
@@ -418,7 +396,11 @@ chrome.tabs.onUpdated.addListener((id, change, tab) => {
   void current?.tabs.changedTab(id, change, tab);
 });
 chrome.permissions.onRemoved.addListener(({ origins }) => {
-  if (origins?.length) void current?.removed(origins);
+  if (origins?.length) void current?.removed();
+});
+// The person allowed the app's site again in the browser: reconnect now rather than at the next retry.
+chrome.permissions.onAdded.addListener(({ origins }) => {
+  if (origins?.length && notice === "access") void current?.handle({ type: "refresh" }).catch(() => {});
 });
 
 let windowId: number | undefined;

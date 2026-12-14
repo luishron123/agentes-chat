@@ -76,7 +76,6 @@ describe("the event pill", () => {
   test("centred, no frame, no fill and no hairlines, as the web's; what opens text is an action", () => {
     const pill = src("ui/EventPill.tsx");
     expect(pill).toContain('pill: { alignSelf: "stretch", alignItems: "center", gap: 4 },');
-    expect(pill).toContain('words: { flexShrink: 1, minWidth: 0, textAlign: "center" },');
     expect(pill).not.toMatch(/frame: \{[^}]*(backgroundColor|borderWidth)/);
     expect(pill).not.toContain("styles.rule");
     expect(pill).toContain('<Icon name="right" size={12} color={c.faint} />');
@@ -112,7 +111,6 @@ describe("the event pill", () => {
     expect(pill).toMatch(/main: \{\s*flexDirection: "row",\s*alignItems: "flex-start",/);
     // The words are the small variant with no size of their own, so they grow with the person's text size.
     expect(pill).toContain('color={markColor ?? c.faint} variant="small" />');
-    expect(pill).toContain("time: { lineHeight: WORDS_LINE,");
     expect(pill).not.toContain("fontSize");
   });
 

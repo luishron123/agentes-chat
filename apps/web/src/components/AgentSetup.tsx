@@ -237,6 +237,7 @@ export function AgentSetupIntro({ agent }: { agent: Agent }) {
   return (
     <Message
       agent
+      className="dm-intro"
       avatar={<AgentAvatar agentId={agent.id} name={agent.name} />}
       author={agent.name}
       time={<time dateTime={agent.createdAt}>{formatTime(i18n.language, agent.createdAt)}</time>}

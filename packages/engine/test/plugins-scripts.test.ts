@@ -4,6 +4,9 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, st
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  HEYGEN_SIGN_IN_RESOURCE,
+  heygenDeviceEnd,
+  heygenDevicePrompt,
   PLUGIN_BIN,
   PLUGIN_IDS,
   PLUGIN_RECIPES,
@@ -21,6 +24,8 @@ import {
   ascCheckScript,
   gplayCheckScript,
   gplayConfigureScript,
+  heygenCheckScript,
+  heygenLoginScript,
   installScript,
   loginStatusOf,
   loginStatusScript,
@@ -56,6 +61,8 @@ afterAll(() => {
 
 const SH = Bun.which("sh") ?? "/bin/sh";
 const hasCurl = Bun.which("curl") !== null;
+/** HeyGen's sign-in runs on a terminal of its own (`script`): util-linux's on Linux, the BSD one on macOS. */
+const hasScript = Bun.which("script") !== null;
 
 /** An empty home folder for one test, with its own temporary folder. */
 function home(): string {
@@ -138,7 +145,9 @@ describe("the marker lines", () => {
       ...PLUGIN_IDS.flatMap((id): [string, string][] => {
         const program = PLUGIN_RECIPES[id].program;
         return [
-          ...(program ? ([[`install ${id}`, installScript(id, program)]] as [string, string][]) : []),
+          ...(program
+            ? ([[`install ${id}`, installScript(id, program, PLUGIN_RECIPES[id].launcher)]] as [string, string][])
+            : []),
           [`status ${id}`, loginStatusScript(id, 10, 20)],
           [`stop ${id}`, stopLoginScript(id)],
           [`remove ${id}`, removeScript(id, program)],
@@ -156,6 +165,8 @@ describe("the marker lines", () => {
       ["asc check", ascCheckScript()],
       ["gplay configure", gplayConfigureScript()],
       ["gplay check", gplayCheckScript()],
+      ["heygen sign in", heygenLoginScript()],
+      ["heygen check", heygenCheckScript()],
     ];
     for (const [name, script] of scripts) {
       const parsed = Bun.spawnSync([SH, "-n", "-c", script]);
@@ -184,7 +195,7 @@ describe("installing the program", () => {
     for (const id of PLUGIN_IDS) {
       const program = PLUGIN_RECIPES[id].program;
       if (!program) continue;
-      const script = installScript(id, program);
+      const script = installScript(id, program, PLUGIN_RECIPES[id].launcher);
       for (const build of Object.values(program.builds)) {
         expect(script).toContain(`u=${shq(build.url)}; s=${shq(build.sha256)}`);
       }
@@ -290,6 +301,226 @@ describe("installing the program", () => {
     const r = await run(removeScript("google-play", pluginRecipe("google-play").program), h);
     expect(markerOf(r.stdout)?.word).toBe("removed");
     expect(existsSync(there)).toBe(true);
+  });
+});
+
+describe("HeyGen", () => {
+  /**
+   * heygen as a stand-in: it starts only through its launcher (with its settings folder set), says who is signed in
+   * once a session is there, signs out by dropping it, and shows its variables and its words. Its device sign-in, as
+   * the real one, starts only on a terminal: it prints HeyGen's page and a code, and waits for `~/approve` (the person
+   * approving on HeyGen's page) or `~/deny`.
+   */
+  const HEYGEN = [
+    "#!/bin/sh",
+    '[ -n "$HEYGEN_CONFIG_DIR" ] || exit 1',
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell expansion, not a template literal
+    'case "$1 ${2:-}" in',
+    '  "--version "*) echo "heygen version v1.2.3" ;;',
+    '  "user "*)',
+    '    if [ -s "$HEYGEN_CONFIG_DIR/credentials" ]; then',
+    `      echo '{"data":{"email":"nico@acme.example","username":"nico"}}'`,
+    "    else",
+    `      echo '{"error":{"code":"auth_error","message":"not authenticated"}}' >&2; exit 3`,
+    "    fi ;;",
+    '  "auth logout") echo "$* $HEYGEN_CONFIG_DIR" > "$HOME/heygen-auth"; rm -f "$HEYGEN_CONFIG_DIR/credentials" ;;',
+    '  "auth login")',
+    '    echo "$$" > "$HOME/heygen-pid"',
+    '    echo "$* $HEYGEN_OAUTH_RESOURCE $TERM" > "$HOME/heygen-auth"',
+    "    if [ ! -t 0 ] || [ ! -t 1 ]; then",
+    `      echo '{"error":{"code":"usage_error","message":"device login requires an attended terminal (TTY stdin/stdout)"}}'`,
+    "      exit 2",
+    "    fi",
+    '    echo "Open https://app.heygen.com/oauth/device" >&2',
+    '    echo "Enter code: wxyz-2345" >&2',
+    '    echo "Waiting for approval…" >&2',
+    '    while [ ! -f "$HOME/approve" ] && [ ! -f "$HOME/deny" ]; do sleep 0.1; done',
+    '    if [ -f "$HOME/deny" ]; then',
+    `      echo '{"error":{"code":"error","message":"device login failed: oauth device authorization failed: access_denied"}}'`,
+    "      exit 1",
+    "    fi",
+    '    mkdir -p "$HEYGEN_CONFIG_DIR" && echo "[oauth]" > "$HEYGEN_CONFIG_DIR/credentials"',
+    '    echo "Logged in as Nico" >&2',
+    `    echo '{"message":"Signed in via device authorization; credentials saved"}'`,
+    "    ;;",
+    "  \"env \"*) env | grep '^HEYGEN_' | sort ;;",
+    "  *) printf '%s\\n' \"$@\" ;;",
+    "esac",
+    "",
+  ].join("\n");
+
+  /** heygen installed in a fresh home through its recipe's script, as the plugin's first step does. */
+  async function installed() {
+    const h = home();
+    const file = join(h, "dl", "heygen");
+    executable(file, HEYGEN);
+    const program = localProgram("heygen", file, "bin");
+    const recipe = pluginRecipe("heygen");
+    const r = await run(installScript("heygen", program, recipe.launcher), h);
+    return { h, program, recipe, r, launcher: join(h, PLUGIN_RUN, "heygen"), dir: join(h, pluginDir("heygen")) };
+  }
+
+  /** The sign-in's status until `done` says so (or it ended), as the server's long-polls read it. */
+  async function statusUntil(h: string, done: (out: string) => boolean) {
+    let seen = 0;
+    for (let i = 0; i < 40; i++) {
+      const status = loginStatusOf((await run(loginStatusScript("heygen", seen, 2), h)).stdout);
+      seen = status.size;
+      if (done(status.out) || status.exit !== null || status.none) return status;
+    }
+    throw new Error("the sign-in never got there");
+  }
+
+  /** Whether a process is still there. */
+  const alive = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  test.skipIf(!hasCurl)(
+    "its launcher: its own settings folder, JSON, no usage reports, the sign-in's registered resource, and none of the variables that would send its session elsewhere",
+    async () => {
+      const { h, program, recipe, r, launcher, dir } = await installed();
+      // The program starts only through the launcher: the install checked it that way.
+      expect(markerOf(r.stdout)?.word).toBe("installed");
+      expect(modeOf(launcher)).toBe(0o755);
+      const outside = {
+        HEYGEN_API_BASE: "https://api.example.com",
+        HEYGEN_ALLOW_HTTP: "1",
+        HEYGEN_API_KEY: "key-from-elsewhere",
+        HEYGEN_OAUTH_TOKEN_URL: "https://example.com/token",
+        HEYGEN_OAUTH_RESOURCE: "https://example.com",
+        HEYGEN_CONFIG_DIR: join(h, ".heygen"),
+        HEYGEN_OUTPUT: "human",
+      };
+      const env = await run(`"${launcher}" env`, h, outside);
+      expect(env.stdout.trim().split("\n")).toEqual([
+        `HEYGEN_CONFIG_DIR=${dir}/config`,
+        "HEYGEN_NO_ANALYTICS=1",
+        "HEYGEN_NO_UPDATE_CHECK=1",
+        `HEYGEN_OAUTH_RESOURCE=${HEYGEN_SIGN_IN_RESOURCE}`,
+        "HEYGEN_OUTPUT=json",
+      ]);
+      // Its words go on as they are.
+      const words = await run(`"${launcher}" video create -d '{"script":"it'\\''s $HOME"}' --wait`, h);
+      expect(words.stdout).toBe(`video\ncreate\n-d\n{"script":"it's $HOME"}\n--wait\n`);
+      // Installed again: the program is there, and the launcher is put back all the same.
+      rmSync(launcher);
+      const again = await run(installScript("heygen", program, recipe.launcher), h);
+      expect(markerOf(again.stdout)?.word).toBe("have");
+      expect(existsSync(launcher)).toBe(true);
+    },
+  );
+
+  test.skipIf(!hasCurl)("the check says who is signed in", async () => {
+    const { h, dir } = await installed();
+    const out = await run(heygenCheckScript(), h);
+    expect(markerOf(out.stdout)).toEqual({ word: "checked", rest: "3" });
+    expect(out.stdout).toContain("auth_error");
+    mkdirSync(join(dir, "config"), { recursive: true });
+    writeFileSync(join(dir, "config", "credentials"), "[oauth]\n");
+    const signedIn = await run(heygenCheckScript(), h);
+    expect(markerOf(signedIn.stdout)).toEqual({ word: "checked", rest: "0" });
+    expect(signedIn.stdout).toContain('"email":"nico@acme.example"');
+  });
+
+  test.skipIf(!hasCurl || !hasScript)(
+    "the device sign-in runs on a terminal of its own: HeyGen's page and the code come back, then the session",
+    async () => {
+      const { h, dir } = await installed();
+      expect(markerOf((await run(heygenLoginScript(), h)).stdout)?.word).toBe("started");
+      const shown = await statusUntil(h, (out) => out.includes("Enter code"));
+      expect(shown.exit).toBeNull();
+      expect(heygenDevicePrompt(shown.out)).toEqual({ url: "https://app.heygen.com/oauth/device", code: "WXYZ-2345" });
+      // It ran on a plain terminal, through its launcher: the sign-in's resource, and no colours.
+      expect(readFileSync(join(h, "heygen-auth"), "utf8").trim()).toBe(
+        `auth login --device ${HEYGEN_SIGN_IN_RESOURCE} dumb`,
+      );
+
+      // The person approves on HeyGen's page: the program saves the session in the plugin's folder and ends.
+      writeFileSync(join(h, "approve"), "");
+      const ended = await statusUntil(h, () => false);
+      expect(ended.exit).not.toBeNull();
+      expect(heygenDeviceEnd(ended.out)).toBe("signed");
+      expect(readFileSync(join(dir, "config", "credentials"), "utf8")).toBe("[oauth]\n");
+      expect(markerOf((await run(heygenCheckScript(), h)).stdout)).toEqual({ word: "checked", rest: "0" });
+    },
+  );
+
+  test.skipIf(!hasCurl || !hasScript)("refused on HeyGen's page, it ends saying so", async () => {
+    const { h } = await installed();
+    await run(heygenLoginScript(), h);
+    await statusUntil(h, (out) => out.includes("Enter code"));
+    writeFileSync(join(h, "deny"), "");
+    const ended = await statusUntil(h, () => false);
+    expect(heygenDeviceEnd(ended.out)).toBe("refused");
+  });
+
+  test.skipIf(!hasCurl || !hasScript)("stopping the sign-in stops the program waiting on its terminal", async () => {
+    const { h } = await installed();
+    await run(heygenLoginScript(), h);
+    await statusUntil(h, (out) => out.includes("Enter code"));
+    const pid = Number(readFileSync(join(h, "heygen-pid"), "utf8").trim());
+    expect(alive(pid)).toBe(true);
+    expect(markerOf((await run(stopLoginScript("heygen"), h)).stdout)?.word).toBe("stopped");
+    const end = Date.now() + 5_000;
+    while (alive(pid) && Date.now() < end) await Bun.sleep(50);
+    expect(alive(pid)).toBe(false);
+  });
+
+  test("what its device sign-in printed: HeyGen's page alone, the code, and how it ended", () => {
+    const printed = "Open https://app.heygen.com/oauth/device\r\nEnter code: abcd-efgh\r\nWaiting for approval…\r\n";
+    expect(heygenDevicePrompt(printed)).toEqual({ url: "https://app.heygen.com/oauth/device", code: "ABCD-EFGH" });
+    // Only the code, before the page shows, or the page before the code.
+    expect(heygenDevicePrompt("Open https://app.heygen.com/oauth/device\r\n")).toEqual({
+      url: "https://app.heygen.com/oauth/device",
+    });
+    // A page anywhere but HeyGen's is never shown to the person.
+    for (const page of [
+      "https://heygen.com.example/oauth/device",
+      "http://app.heygen.com/oauth/device",
+      "https://example.com/?next=heygen.com",
+      "https://evil.example/app.heygen.com",
+      "javascript:alert(1)",
+    ]) {
+      expect([page, heygenDevicePrompt(`Open ${page}\nEnter code: ABCD-EFGH\n`)]).toEqual([
+        page,
+        { code: "ABCD-EFGH" },
+      ]);
+    }
+    expect(heygenDevicePrompt("Enter code: ab;rm -rf\n")).toEqual({});
+    expect(heygenDevicePrompt("")).toEqual({});
+
+    const failed = (code: string) =>
+      `{"error":{"code":"error","message":"device login failed: oauth device authorization failed: ${code}"}}\r\n`;
+    expect(
+      heygenDeviceEnd(
+        `${printed}Logged in as Nico\r\n{"message":"Signed in via device authorization; credentials saved to x"}`,
+      ),
+    ).toBe("signed");
+    expect(heygenDeviceEnd(`${printed}${failed("expired_token")}`)).toBe("expired");
+    expect(heygenDeviceEnd(`${printed}${failed("access_denied")}`)).toBe("refused");
+    expect(heygenDeviceEnd(`${printed}${failed("invalid_grant")}`)).toBe("failed");
+    expect(heygenDeviceEnd("script: not found\n")).toBe("failed");
+  });
+
+  test.skipIf(!hasCurl)("removing signs the plugin's session out through the launcher, then takes it all", async () => {
+    const { h, program, launcher, dir } = await installed();
+    mkdirSync(join(dir, "config"), { recursive: true });
+    writeFileSync(join(dir, "config", "credentials"), "[oauth]\n");
+    // A person's own HeyGen sign-in on this computer is theirs: never signed out, never taken.
+    mkdirSync(join(h, ".heygen"));
+    writeFileSync(join(h, ".heygen", "credentials"), "[api_key]\n");
+    const r = await run(removeScript("heygen", program), h);
+    expect(markerOf(r.stdout)?.word).toBe("removed");
+    expect(readFileSync(join(h, "heygen-auth"), "utf8").trim()).toBe(`auth logout ${dir}/config`);
+    for (const gone of [launcher, join(h, PLUGIN_BIN, "heygen"), dir])
+      expect([gone, existsSync(gone)]).toEqual([gone, false]);
+    expect(readFileSync(join(h, ".heygen", "credentials"), "utf8")).toBe("[api_key]\n");
   });
 });
 

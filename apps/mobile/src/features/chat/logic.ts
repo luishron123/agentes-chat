@@ -15,7 +15,8 @@ import type {
 import { actionCardOf, agentProposalOf, costlyProposalOf, stretchCardOf } from "@agenteschat/client/lib/action-cards";
 import { type ActivityEntry, barEntries, type barWords, markedPieces, markInk } from "@agenteschat/client/lib/activity";
 import { splitChannelRefs } from "@agenteschat/client/lib/channel-refs";
-import type { ChatStyle, ChatTextSize } from "@agenteschat/client/lib/chat-look";
+import type { RunPosition } from "@agenteschat/client/lib/chat";
+import type { ChatStyle, ChatTextSize, ChatTone } from "@agenteschat/client/lib/chat-look";
 import type { ConsultPairItem } from "@agenteschat/client/lib/consult-group";
 import { agentsByAnyHandle } from "@agenteschat/client/lib/directory";
 import { loneIdRef, splitIdRefs } from "@agenteschat/client/lib/id-refs";
@@ -41,10 +42,13 @@ import { secretRequestOf } from "@agenteschat/client/lib/secret-requests";
 import type { TableColumnKind } from "@agenteschat/client/lib/table";
 import type { TalkNotice } from "@agenteschat/client/lib/talk-line";
 import { usagePauseCardOf } from "@agenteschat/client/lib/usage-pause";
-import { askedBy } from "@agenteschat/client/lib/via";
+import { sameByline } from "@agenteschat/client/lib/via";
 import { voiceOf } from "@agenteschat/client/lib/voice";
+import { space } from "@agenteschat/tokens";
 import { type AgentColorName, gradientOf, mentionTone, mixHex } from "@agenteschat/ui/agent/engine";
+import { WALLPAPER_LIFT } from "@agenteschat/ui/sky/wallpaper";
 import type { TFunction } from "i18next";
+import type { AppColors, Scheme } from "@/ui/palette";
 import { agentLook, previewOf } from "../shared/logic";
 import { continuesReply } from "./media";
 
@@ -62,13 +66,15 @@ export const MSG_AVATAR = 34;
 export const MSG_GAP = 12;
 /** Where a message's words start: event lines, receipts and what hangs under a message line up there. */
 export const MSG_TEXT = MSG_INSET + MSG_AVATAR + MSG_GAP;
-/** A `bubbles` row's own padding at its start (`lookRows.bubblesRow`), where its face stands. */
-export const BUBBLES_INSET = 10;
-/**
- * A bubble with no face beside it (a DM) stands as far from the screen's edge as mine do on the other side
- * (`lookRows.bubblesBare`, MessageRow's `styles.me`).
- */
+/** A group leaves the same space beside every incoming bubble, even before its turn ends. */
 export const BUBBLES_EDGE = 16;
+export const BUBBLE_FACE_SIZE = 28;
+export const BUBBLE_LEAD = BUBBLE_FACE_SIZE + space[2];
+/** Use the speaker's turn, not the joined corners: a reaction can break the join without changing speakers. */
+export function bubbleFaceAt(run: RunPosition, hasBubble: boolean) {
+  if (!hasBubble && run === "solo") return "heading";
+  return run === "solo" || run === "end" ? "base" : "space";
+}
 /**
  * Where someone else's bubbles stop at the right: air beside them, and room for the times a pull shows. 40, not 60: at
  * 60 a long reply read in a column of about 40 letters, its text 32 from the left edge and 76 from the right (ADR 0259).
@@ -86,7 +92,7 @@ export const COMPACT_GAP = 6;
 export const ROW_BODY_INSET: Record<ChatStyle, { left: number; right: number }> = {
   left: { left: MSG_TEXT, right: 16 },
   comfortable: { left: MSG_TEXT, right: 16 },
-  bubbles: { left: 48, right: BUBBLES_END },
+  bubbles: { left: BUBBLES_EDGE + BUBBLE_LEAD, right: BUBBLES_END },
   compact: { left: MSG_INSET + COMPACT_FACE + COMPACT_GAP, right: 12 },
 };
 
@@ -106,7 +112,8 @@ export function rowBodyInset({ style, faces }: InsetLook) {
  * Where a quiet row starts (an event pill, a receipt's line, a stopped task, the browser's card): on the messages'
  * words, or where the rows show no face, at their bodies' start, as the web's `--thread-indent`.
  */
-export const quietInset = (look: InsetLook) => (look.faces ? MSG_TEXT : rowBodyInset(look).left);
+export const quietInset = (look: InsetLook) =>
+  look.faces && look.style !== "bubbles" ? MSG_TEXT : rowBodyInset(look).left;
 
 /**
  * A message's words per Tamanho do texto (`textSize`, packages/client/src/lib/chat-look.ts), in points, both systems
@@ -348,14 +355,14 @@ export function groupsWith(prev: Pick<Message, "author" | "createdAt" | "meta"> 
   return groupsAcross(prev, m, Date.parse(m.createdAt) - Date.parse(prev.createdAt));
 }
 
-/** A message sent for someone else ("on behalf of") keeps its header, where that lives, as do the agent's own words after one. */
+/** The same speaker can keep the byline while the app or person behind the message stays the same. */
 function groupsAcross(prev: Pick<Message, "author" | "meta">, m: Message, gap: number) {
   return (
     prev.author.type === m.author.type &&
     prev.author.id === m.author.id &&
     gap >= 0 &&
     gap < GROUP_WINDOW_MS &&
-    askedBy(prev.meta) === askedBy(m.meta)
+    sameByline(prev.meta, m.meta)
   );
 }
 
@@ -876,29 +883,30 @@ export function reactionPills(reactions: ReactionCount[] | undefined, meId: stri
     .filter((p) => p.people > 0 || p.agentIds.length > 0);
 }
 
-/** My bubble: a tint of the deep end of the color on the page (stronger on a dark page), or the color a step darker. */
-export function bubbleFill(color: AgentColorName, tone: "light" | "strong", page: string, dark: boolean) {
+/** The theme's ink by default. The two color choices follow the DM's agent or the workspace's sky. */
+export function bubbleFill(
+  color: AgentColorName,
+  tone: ChatTone,
+  colors: Pick<AppColors, "action" | "bg">,
+  dark: boolean,
+) {
+  if (tone === "ink") return colors.action;
   const deep = gradientOf(color)[1];
-  return tone === "strong" ? mixHex(deep, "#000000", 0.18) : mixHex(page, deep, dark ? 0.3 : 0.2);
+  return tone === "strong" ? mixHex(deep, "#000000", 0.18) : mixHex(colors.bg, deep, dark ? 0.3 : 0.2);
 }
 
-const BUBBLE_FACE_CACHE = new Map<string, string>();
+/** A neutral bubble flips with the theme. A deep color always needs light words. */
+export const bubbleInk = (tone: ChatTone, colors: Pick<AppColors, "onAction">) =>
+  tone === "ink" ? colors.onAction : tone === "strong" ? "#ffffff" : undefined;
+
+/** A DM names the person or agent in the header. A second agent helping there needs its own byline. */
+export const showBubbleAuthor = (names: boolean, helping: boolean) => names || helping;
+
+/** A flat, opaque surface, including over wallpaper and behind clipped words. */
+export const incomingFill = (colors: Pick<AppColors, "raised2" | "sunken">, scheme: Scheme, wallpaper?: boolean) =>
+  wallpaper ? WALLPAPER_LIFT[scheme] : scheme === "dark" ? colors.raised2 : colors.sunken;
+
 const NAME_INK_CACHE = new Map<string, string>();
-
-/**
- * A bubble's face over its fill (ADR 0259): the same color a step lighter at the top left and a step darker at the
- * bottom right, a light falling on it. Never as far as white, which read as a white bubble; a solid bubble (light
- * words on it) and the dark page move less, so the words keep their contrast. As a `backgroundImage` over the fill.
- */
-export function bubbleFace(fill: string, dark: boolean, solid = false): string {
-  const key = `${fill}|${dark ? 1 : 0}|${solid ? 1 : 0}`;
-  const hit = BUBBLE_FACE_CACHE.get(key);
-  if (hit !== undefined) return hit;
-  const [up, down] = solid ? [0.08, 0.06] : dark ? [0.05, 0.08] : [0.35, 0.025];
-  const value = `linear-gradient(135deg, ${mixHex(fill, "#ffffff", up)}, ${mixHex(fill, "#000000", down)})`;
-  if (BUBBLE_FACE_CACHE.size < 128) BUBBLE_FACE_CACHE.set(key, value);
-  return value;
-}
 
 /**
  * A name's color in the bubbles: the deep end on a light page, the bright end on a dark one, each a step toward the

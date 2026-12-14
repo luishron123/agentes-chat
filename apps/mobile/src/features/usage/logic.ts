@@ -1,4 +1,4 @@
-import type { PeopleUsage, PersonUsage, UsageOutlook } from "@agenteschat/client";
+import type { PeopleUsage, PersonUsage, UsageOutlook, UsageOverview } from "@agenteschat/client";
 import {
   capitalize,
   formatMonth,
@@ -15,6 +15,29 @@ import { type AgentColor, isSafeId } from "../shared/logic";
 
 /** Give figures their own line when the chart's period picker also needs a line of its own. */
 export const compactUsage = (width: number, fontScale: number) => width < 360 * fontScale;
+
+/**
+ * What Uso shows (ADR 0296, addendum of 2026-12-14): every account, one account's own view (the one the numbers on
+ * screen are for, the last view's while the next loads), or, from a server that lists no sources yet, the overview as
+ * it was: the answer's chart, the other accounts, the use by model.
+ */
+export function overviewShown<S extends { key: string }>(
+  view: Pick<UsageOverview, "account" | "sources">,
+  sources: readonly S[],
+): { mode: "legacy" } | { mode: "all" } | { mode: "account"; source: S } {
+  if (view.sources === undefined) return { mode: "legacy" };
+  const source = view.account ? sources.find((s) => s.key === view.account) : undefined;
+  return source ? { mode: "account", source } : { mode: "all" };
+}
+
+/** "Todas as contas" in the account picker: a key no source has (the web's select says it with "" too). */
+export const ALL_ACCOUNTS = "";
+
+/**
+ * Where a pushed page rests at its top, so a pick down the page brings the account's view from its start: iOS insets
+ * the page by its bar (it rests at minus the bar's height); Android, and a pane's own bar (ADR 0212), lay it out below.
+ */
+export const restOffset = (ios: boolean, pane: boolean, bar: number) => (ios && !pane ? -bar : 0);
 
 /** Before the first request, keep a month's live work, spend or configured limits visible. */
 export const hasPeopleUsage = (

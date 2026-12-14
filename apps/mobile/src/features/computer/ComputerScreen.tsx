@@ -326,7 +326,6 @@ function ComputerView({ agentId, onLeave }: { agentId: string; onLeave: (held: B
       <Cover
         art={<AgentFace agentId={agentId} size={44} framed={false} live={false} mode="rest" />}
         text={t("agentComputer.state.noComputer", g)}
-        {...(pickComputer ? { help: t("mobile.computer.pickHelp") } : {})}
         action={pickComputer ? <DockText label={t("mobile.computer.pick")} onPress={pickComputer} /> : null}
       />
     );

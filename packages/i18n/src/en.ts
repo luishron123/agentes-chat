@@ -3339,6 +3339,10 @@ export const en = {
       approvals_one: "{{count}} approval is waiting for you.",
       approvals_other: "{{count}} approvals are waiting for you.",
       dismiss: "Close summary",
+      /** Goes to the first message the agents left here since the last visit. */
+      read: "Read",
+      /** Opens the requests waiting for me in the inbox. */
+      see: "See",
     },
     boot: "Opening your workspace",
     busy: { thinking: "working", writing: "writing" },
@@ -4876,7 +4880,6 @@ export const en = {
   /** How much an agent asks before acting (ADR 0173): the row on its page and the three choices behind it. */
   approvalsLevel: {
     title: "Approvals",
-    lead: "When {{name}} asks a person before acting.",
     always: {
       title: "Always ask",
       text: "Asks before changing anything, here, on its computer or in an app.",
@@ -4917,8 +4920,6 @@ export const en = {
     follows: "{{level}} · from the workspace",
     /** Settings → Approvals: the button that opens the three choices. */
     edit: "Change",
-    /** Settings → Approvals: the workspace's level. */
-    workspaceLead: "When agents ask a person before acting.",
     workspaceHelp: "Each agent follows this choice until someone changes its own on the agent's page.",
     ownAgents_one: "{{count}} agent has its own choice and won't change.",
     ownAgents_other: "{{count}} agents have their own choice and won't change.",
@@ -7510,7 +7511,6 @@ export const en = {
           row: "Use on other agents",
           rowLine: "The same AI, model, effort and autonomy",
           title: "Use on other agents",
-          sub: "They'll think with {{setup}}.",
           all: "All",
           allLine_one: "{{count}} agent can take it",
           allLine_other: "{{count}} agents can take it",
@@ -10257,7 +10257,6 @@ export const en = {
       criterionShort: "Edit the criterion",
       hint: "Saves when you leave the field or press Esc.",
     },
-    askTitle: "Ask {{name}} to do this task",
     /** "Depois de": the task this one waits on; its first agent starts on its own when that one is done. */
     after: {
       label: "After a task",
@@ -10269,8 +10268,6 @@ export const en = {
       waits: "{{name}} starts when #{{number}} is done",
       startNow: "Start now",
     },
-    askText: "{{name}} reads what he needs, comments the plan here and does it.",
-    askText_female: "{{name}} reads what she needs, comments the plan here and does it.",
     askFirst: "Help me create the team's first tasks.",
     askButton: "Ask {{name}}",
     askSection: "Ask an agent",
@@ -10968,7 +10965,6 @@ export const en = {
       skipped_other: "{{count}} skipped",
       failed_one: "{{count}} didn't work",
       failed_other: "{{count}} didn't work",
-      none: "No runs this week",
     },
     usage: {
       runs_one: "{{count}} run",
@@ -11565,7 +11561,6 @@ export const en = {
       agentOn: "On {{computer}} · {{state}}",
       open: "New mission",
       title: "New mission",
-      text: "A long project for an agent. It proposes a plan, works on its computer and asks for decisions and reviews in the thread.",
       goal: "Goal",
       goalPlaceholder: "E.g. build the agentes.chat mobile app in Expo, based on the current web app.",
       agent: "Agent",
@@ -11579,7 +11574,6 @@ export const en = {
       homeHint: "The mission gets a thread: that's where {{name}} talks, asks for decisions and shows his work.",
       homeHint_female: "The mission gets a thread: that's where {{name}} talks, asks for decisions and shows her work.",
       offline: "{{name}} is offline. The plan starts when it's back.",
-      approvals: "By default, merge, deploy and rollback ask for approval",
       start: "Start mission",
       created: "Mission created: {{name}} is putting the plan together.",
       who: "Who programs",
@@ -12199,7 +12193,6 @@ export const en = {
       participants: "Participants",
       participantsSearch: "Search people and agents",
       participantsEmpty: "Nobody by that name.",
-      participantsHelp: "Agents taking part get the agenda and can prepare a summary beforehand.",
       location: "Location or link",
       locationPlaceholder: "Room, address or call link",
       description: "Description",
@@ -12510,7 +12503,6 @@ export const en = {
       askLodi: "Ask {{name}}",
       askPlaceholder: "Say what to change. E.g.: add the sales by seller",
       askSend: "Ask",
-      askHelp: "Nothing changes until you apply it.",
       proposal: "{{name}} suggests a change",
       proposalAsked: "You asked: “{{words}}”",
       proposalSame: "The text would stay the same. Try asking another way.",
@@ -13519,10 +13511,6 @@ export const en = {
         anyAi: "Any AI: Claude Code, Codex, OpenCode, or a model by its key",
         beside: "Edit the files and open a terminal beside the conversation",
       },
-      removed: {
-        paste: "Copying and pasting code between the chat and the editor",
-        watch: "Watching the terminal until the agent is done",
-      },
     },
     title: "Code",
     state: {
@@ -14212,7 +14200,6 @@ export const en = {
     edit: "Edit",
     editorLabel: "Text of {{title}}",
     rename: "Rename",
-    renameHelp: "Links to it follow the new name.",
     renamed: "Page renamed.",
     aside: "About the page",
     outline: "On this page",
@@ -14238,7 +14225,6 @@ export const en = {
       folderPlaceholder: "Processes",
       title: "Title",
       folder: "Folder (optional)",
-      folderHelp: "Use / for subfolders: Processes/Sales.",
       required: "Give the page a title.",
     },
     editor: {
@@ -14413,7 +14399,6 @@ export const en = {
     deleteText:
       "It goes to the wiki's trash for 30 days, and you can restore it from there. Meanwhile, links to it become “page to create”.",
     deleted: "{{title}} moved to the trash.",
-    noBacklinksHint: "No page links here yet.",
     allVersions: "See all {{count}} versions",
     historyText: "Every save is a version, with who made it and who asked for it.",
     pickVersion: "Pick a version to see what changed.",
@@ -14427,7 +14412,6 @@ export const en = {
       week_other: "{{count}} uses this week",
       last: "{{name}} used it {{when}}",
       lastIn: "{{name}} used it {{when}}, answering in #{{channel}}",
-      none: "No agent has used it yet.",
     },
     editedWhen: "edited {{when}}",
     access: {
@@ -15260,7 +15244,6 @@ export const en = {
   },
   drive: {
     title: "Drive",
-    subtitle: "Everything people and agents made or uploaded.",
     search: "Search files",
     /** The next page of files, under them. */
     loadMore: "Load more",
@@ -19426,14 +19409,14 @@ export const en = {
       confirm: "Open agentes.chat",
       toolbar: "In the browser’s extensions menu, select agentes.chat and click Connect.",
       useCode: "Use a code",
-      private: "You choose which tabs the agent can work in.",
+      private: "The agent works only in the tabs it opens or you share.",
       generate: "Generate code",
       setup: "Open the agentes.chat extension in the browser profile you want to connect.",
       paste: "Paste this code into the extension within 5 minutes. It works once. Keep it private.",
       expired: "This code expired. Generate another one.",
       choose: "Choose your agents",
       agents: "Allowed agents",
-      access: "Share a tab in the extension and ask the agent in a direct message. You can take over at any time.",
+      access: "Ask in a direct message. The agent opens the sites it needs and you can take over at any time.",
       none: "No agents allowed",
       empty: "Give an agent browser access in its settings to see it here.",
       remove: "Agents will lose access to this browser. Generate a new code to reconnect.",
@@ -21106,10 +21089,11 @@ export const en = {
         bubbles: "Bubbles",
         compact: "Compact",
         toneDms: "My messages in DMs",
-        toneDmsHelp: "In the color of the agent you're talking to",
+        toneDmsHelp: "Neutral or in the agent’s color",
         toneChannels: "My messages in channels",
         toneChannelsPersonal: "My messages in groups",
-        toneChannelsHelp: "In blue",
+        toneChannelsHelp: "Neutral or blue",
+        toneInk: "Neutral",
         toneLight: "Light",
         toneStrong: "Strong",
         openAt: "When I open a conversation, take me to",
@@ -21438,6 +21422,15 @@ export const en = {
   usageOverview: {
     title: "How much was used",
     situation: "Where things stand",
+    /** The account picker at the top of Uso: every account, or one (ADR 0296, addendum of 2026-12-14). */
+    pick: { label: "Account", all: "All accounts" },
+    /** Under the answer in the view of every account: opens the view of the account it speaks of. */
+    details: "See details",
+    /** The view of one account: its windows now, under its chart. */
+    limits: "Limits now",
+    removedNote: "This account is no longer on any computer. Its usage still counts here.",
+    oldNote: "Usage from before accounts were recorded, so which account it went through is not known.",
+    apiNone: "No agent thinks through the API now.",
     state: { short: "Will run out", at: "At the limit", ok: "All good" },
     verdict: {
       planShort: "{{name}} reaches its limit {{day}}, around {{time}}.",
@@ -21514,6 +21507,7 @@ export const en = {
     },
     days: {
       label: "Tokens by day and model",
+      byAccount: "Tokens by day and account",
       average: "weekday average · {{value}}",
       ahead: "the days left, at today's pace",
       today: "today",
@@ -21521,8 +21515,13 @@ export const en = {
     },
     byModel: "By model",
     byAgent: "By agent",
+    byAccount: "By account",
+    /** The heading over the accounts the period didn't use, in the list by account. */
+    notUsed: "Not used in this period",
     otherModels_one: "Another model",
     otherModels_other: "{{count}} other models",
+    otherAccounts_one: "Another account",
+    otherAccounts_other: "{{count}} other accounts",
     kinds: {
       label: "Tokens by kind",
       input: "Input",
@@ -22218,8 +22217,8 @@ export const en = {
       /** Who joined the channel (`who`: their names as one list), and who added them. */
       joined_one: "{{who}} joined the channel",
       joined_other: "{{who}} joined the channel",
-      joinedBy_one: "{{who}} joined the channel · added by {{by}}",
-      joinedBy_other: "{{who}} joined the channel · added by {{by}}",
+      joinedBy_one: "{{by}} added {{who}} to the channel",
+      joinedBy_other: "{{by}} added {{who}} to the channel",
       /** Who left the channel, or was taken out of it. */
       left: "{{who}} left the channel",
       wakeSkipped: "{{name}}'s mention didn't reach {{agents}}",
@@ -24722,8 +24721,6 @@ export const en = {
       computerWait: "Waiting for the computer",
       computerWaitNext: "Back when it's ready",
       computerOfflineNext: "Back when it's on",
-      okNext: "Goes on once someone approves",
-      answerNext: "Goes on once someone answers",
       back: "Back {{when}}",
       whenRenews: "when it renews",
       whenSoon: "in a moment",
@@ -25087,7 +25084,6 @@ export const en = {
   // Dashboards (ADR 0135): the boards' page, a board, its dialogs. The web and the phone add their own keys here.
   dashboards: {
     title: "Dashboards",
-    subtitle: "Numbers and charts the agents keep up to date.",
     new: "New dashboard",
     back: "Dashboards",
     home: "My Home",
@@ -25533,8 +25529,6 @@ export const en = {
     agent: "Agent",
     role: "Role",
     remove: "Remove {{name}}",
-    admins: "Administrators always see it.",
-    adminsPersonal: "The people who run this space see it too.",
     copyLink: "Copy link",
     copied: "Link copied.",
     /** Beside Copiar link while only a private conversation sees the file. */
@@ -27893,6 +27887,20 @@ export const en = {
         "A Google Cloud service account with its JSON key, invited in Play Console. The next screens show the address to invite.",
       done: "{{name}} sees your apps: {{account}}. Every release asks you.",
     },
+    heygen: {
+      name: "HeyGen",
+      text: "An agent makes AI avatar videos in your HeyGen account, from a script or a short brief.",
+      how: "Signing in with a code, in a minute",
+      asks: "Every video asks you",
+      can: {
+        "1": "Make avatar videos from a script or a short brief",
+        "2": "Use your avatars, voices, styles and templates",
+        "3": "Find your videos and download them to share",
+        ask: "Making, changing or deleting anything in HeyGen always asks for your approval",
+      },
+      needs: "A HeyGen account. You sign in once, typing a code on HeyGen's site.",
+      done: "{{name}} now makes videos on HeyGen as {{account}}.",
+    },
     flow: {
       title: "{{plugin}} on {{name}}",
       doneTitle: "{{plugin}} connected",
@@ -27903,6 +27911,7 @@ export const en = {
         scan: "Making the code",
         signIn: "Signing in",
         ask: "Waiting for access",
+        device: "Signing in with a code",
         check: "Checking the account",
       },
       goesOn: "It goes on by itself. You can close this window.",
@@ -27912,6 +27921,7 @@ export const en = {
       whenAllowed: "It goes on by itself once you allow it on the service's page.",
       whenInvited: "It goes on by itself once the invitation arrives.",
       whenApiOn: "It goes on by itself once the API is on.",
+      whenTyped: "It goes on by itself once you type the code.",
       continue: "Continue",
       connect: "Connect",
       tryAgain: "Try again",
@@ -27982,6 +27992,14 @@ export const en = {
       waitingApi: "Waiting for the API. {{name}} checks by itself.",
       apiText: "One more step: turn on the Google Play Developer Reporting API in the service account's project.",
       openApi: "Open in Google Cloud",
+    },
+    /** A sign-in with a code typed on the service's own page (HeyGen's): `{{plugin}}` is the service, `{{name}}` the agent. */
+    deviceFlow: {
+      text: "Open {{plugin}}, sign in to the account {{name}} will use and type this code.",
+      code: "Code to type on {{plugin}}",
+      open: "Open {{plugin}}",
+      expired: "The code ran out.",
+      newCode: "Get another code",
     },
     state: {
       ready: "Up to date",

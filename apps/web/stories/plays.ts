@@ -18,7 +18,7 @@ export async function openMenu(name: string | RegExp) {
  * one taken on a slower machine did not.
  */
 export async function plateGone() {
-  await waitFor(() => expect(document.querySelector(".ac-msg--focus")).toBeNull(), { timeout: 5000 });
+  await waitFor(() => expect(document.querySelector("[data-message-focus]")).toBeNull(), { timeout: 5000 });
 }
 
 /**

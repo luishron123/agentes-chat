@@ -784,7 +784,6 @@
     "thinksWith": "{{label}}で考えます"
   },
   "team": {
-    "entry": "組織図とチャンネル",
     "sectorLead": "{{name}}が担当",
     "sectorBackup": "{{name}}が代理"
   },
@@ -1285,7 +1284,6 @@
       "description": "説明（任意）",
       "who": "担当者",
       "agentStarts": "タスクを作成するとすぐに、エージェントが作業を始めます。",
-      "details": "詳細",
       "due": "期限",
       "dueChoice": {
         "none": "なし",
@@ -1336,14 +1334,11 @@
     "title": "メモリ",
     "search": "メモリを検索",
     "all": "すべて",
-    "sky": "星座",
     "recent": "最近覚えたこと",
     "mostUsed": "よく使われる",
     "noMatch": "一致するメモリはありません。",
     "gone": "このメモリはもう存在しません。",
     "of": "{{name}}のメモリ",
-    "line_other": "{{name}} · {{count}}回使用",
-    "agentLine_other": "{{count}}件のメモリ",
     "uses_other": "{{count}}回使用",
     "confirmed": "人が確認済み",
     "details": "技術的な詳細",
@@ -1368,7 +1363,6 @@
     "undoneByYou": "あなたが元に戻しました"
   },
   "wiki": {
-    "map": "ページマップ",
     "graph": "つながり",
     "links_other": "{{count}}件のリンク",
     "linksOut": "リンク先",
@@ -1620,10 +1614,6 @@
         "setup": "ワークスペースの設定",
         "desktop": "コンピューターの画面"
       },
-      "asksYou": "マージと公開は、エージェントが「確認しない」に設定されている場合を除き、あなたの承認を求めます。",
-      "asksOwner": "マージと公開は、エージェントが「確認しない」に設定されている場合を除き、{{name}}の承認を求めます。",
-      "asksOwnerRole": "エージェントが確認しない設定でない限り、マージと公開には{{role}}ロールを持つ人の承認が必要です。",
-      "asksAdmins": "マージと公開は、エージェントが「確認しない」に設定されている場合を除き、管理者の承認を求めます。",
       "empty": "今は会話だけです。"
     }
   },
@@ -1633,7 +1623,6 @@
     "back": "{{computer}}が復帰しました",
     "whoOne": "{{name}}が復帰を待っています",
     "whoMany": "{{names}}が復帰を待っています",
-    "tasks_other": "{{count}}件のタスク",
     "switch": "コンピューターを切り替え",
     "dismiss": "お知らせを閉じる",
     "rowWaiting": "{{computer}}を待っています",
@@ -1646,8 +1635,6 @@
     },
     "sheet": {
       "title": "コンピューターを切り替え",
-      "descOne": "今後{{names}}が作業する場所を選んでください。",
-      "descMany": "今後{{names}}が作業する場所を選んでください。",
       "where": "切り替え先",
       "who": "切り替えるエージェント",
       "hint": "{{computer}}上ですでにファイルを変更したタスクは、そのコンピューターを待ちます。",
@@ -1779,7 +1766,6 @@
   },
   "computer": {
     "pick": "コンピューターを選ぶ",
-    "pickHelp": "オンになっているコンピューターから選んでください。",
     "noScreenHelp": "画面かブラウザを「アクセス」で許可してください。",
     "openAccess": "アクセスを開く"
   },
@@ -2209,8 +2195,6 @@
     "keyRow": "キー",
     "keyRowSub": "使った分だけ、提供元に直接支払います",
     "stepOf": "{{step}}/{{total}}",
-    "forAgent": "{{name}}用。アカウントは{{computer}}に残ります。",
-    "forAgent_female": "{{name}}用。アカウントは{{computer}}に残ります。",
     "useOn": "{{name}}で使う",
     "useOn_female": "{{name}}で使う"
   },
@@ -2641,14 +2625,12 @@
     "bySelfUntil": "{{name}}が設定 · {{when}}"
   },
   "dashboards": {
-    "homeRow": "あなただけ",
     "create": "作成",
     "routineTarget": "そのウィジェット",
     "pin": {
       "which": "どのグラフ"
     },
     "organize": {
-      "hint": "ウィジェットを長押ししてドラッグするか、矢印を使います。「完了」で順番を保存します。",
       "holdHint": "長押ししてドラッグすると移動できます。",
       "up": "上へ移動",
       "down": "下へ移動",
@@ -2661,13 +2643,11 @@
     "pinned": "上部に固定しました",
     "unpinned": "固定を解除しました",
     "widget": {
-      "caresFor": "{{name}}が担当しています",
       "refreshing": "{{name}}が更新しています。",
       "scheduleSaved": "{{schedule}}更新するようにしました",
       "alertSaved": "アラートを保存しました",
       "removed": "ウィジェットを削除しました。ルーティンは停止しました。",
       "routine": "ルーティン",
-      "onBoard": "配置場所",
       "title": "タイトル",
       "titlePlaceholder": "ウィジェットの短い名前",
       "titleSaved": "タイトルを保存しました"

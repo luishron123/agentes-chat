@@ -35,6 +35,7 @@ describe("the setup checklist in a new agent's DM", () => {
     await openDm(state);
     const c = card();
     expect(c).toBeTruthy();
+    expect(c?.closest(".channel__messages > .dm-intro")).toBeTruthy();
     expect(document.body.textContent).toContain("Pra eu começar, me ajuda com estas coisas rápidas:");
     // In its chat (ADR 0164): its AI, apps and channels, and who it talks to as a line that only informs; how it
     // works stays on its page.

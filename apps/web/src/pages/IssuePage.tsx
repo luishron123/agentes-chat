@@ -372,23 +372,26 @@ export function IssueDetails({
           {i.backgroundWork?.how !== "handed" && <IssueWorkBlock issue={i} />}
           {!i.assignees.some((a) => a.type === "agent") && isOpen(i) && <AskAgent issue={i} />}
           <WaitingBox issue={i} />
-          <DetailsSection title={t("issues.description")}>
-            <IssueDescription issue={i} hasFiles={createdFiles.length > 0} onSaved={flashSaved} />
-            {createdFiles.length > 0 && (
-              <div className="artifact-cards issue-description__files">
-                {createdFiles.map((f) => (
-                  <ArtifactCard key={f.id} artifact={{ id: f.id }} />
-                ))}
-              </div>
-            )}
-            {pending.length > 0 && (
-              <div className="issue-files__grid issue-description__pending">
-                {pending.map((f) => (
-                  <PendingTile key={f.key} file={f} onRemove={() => adding.remove(f.key)} />
-                ))}
-              </div>
-            )}
-          </DetailsSection>
+          {/* A closed task with no description and no files: no empty section on a record. */}
+          {(isOpen(i) || i.description || createdFiles.length > 0 || pending.length > 0) && (
+            <DetailsSection title={t("issues.description")}>
+              <IssueDescription issue={i} hasFiles={createdFiles.length > 0} onSaved={flashSaved} />
+              {createdFiles.length > 0 && (
+                <div className="artifact-cards issue-description__files">
+                  {createdFiles.map((f) => (
+                    <ArtifactCard key={f.id} artifact={{ id: f.id }} />
+                  ))}
+                </div>
+              )}
+              {pending.length > 0 && (
+                <div className="issue-files__grid issue-description__pending">
+                  {pending.map((f) => (
+                    <PendingTile key={f.key} file={f} onRemove={() => adding.remove(f.key)} />
+                  ))}
+                </div>
+              )}
+            </DetailsSection>
+          )}
           <IssueCriteria issue={i} onSaved={flashSaved} />
           <IssueSubIssues issue={i} />
           <DetailsSection title={t("issues.conversation.button")}>
@@ -523,6 +526,8 @@ function IssueCriteria({ issue: i, onSaved }: { issue: Issue; onSaved: () => voi
         return { id: c.id ?? `new-${k}`, text: c.text, done: kept?.done ?? false, doneBy: kept?.doneBy ?? null };
       })
     : i.criteria;
+  // A closed task with none: no empty section on a record.
+  if (!isOpen(i) && shown.length === 0) return null;
   const done = shown.filter((c) => c.done).length;
   const saveList = (list: { id?: string; text: string }[]) => {
     sent.send(list);
@@ -838,15 +843,9 @@ function AskAgent({ issue }: { issue: Issue }) {
     );
   };
   const g = agentGrammar(agent.name);
+  // The buttons say it all: no box, no sentence about how an agent works.
   return (
     <section aria-label={t("issues.askSection")} className="issue-ask">
-      <div className="issue-ask__row ac-mediarow ac-mediarow--row">
-        <span className="ac-mediarow__face">{avatar({ type: "agent", id: agent.id }, "sm")}</span>
-        <span className="ac-mediarow__head">
-          <b>{t("issues.askTitle", { context: g.context, name: agent.name })}</b>
-        </span>
-        <span className="ac-mediarow__body small muted">{t("issues.askText", g)}</span>
-      </div>
       <div className="issue-ask__actions">
         <Locked when={action.isPending}>
           <Button variant="agent" icon="agent" size="sm" loading={action.isPending} onClick={() => ask(agent)}>

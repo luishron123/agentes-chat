@@ -67,9 +67,6 @@ describe("a pull to the left shows the times", () => {
     expect(row).toContain('move={bubbled ? "giveWay" : compact ? "slide" : null}');
     expect(row).toContain("on={inBubble}");
     expect(row).toContain("bodyStyle={[styles.body, { gap: rhythm.part }]}");
-    expect(row).toMatch(
-      /style: \[styles\.avslot, bubbled && lookRows\.bubblesSlot, compact && lookRows\.compactSlot\]/,
-    );
     const lanes = src("features/chat/swipe-time.tsx");
     expect(lanes).toContain("const moved = on ? giveWay.style : undefined;");
     expect(lanes).toContain("<Animated.View style={[bodyStyle, moved]}>{children(giveWay)}</Animated.View>");

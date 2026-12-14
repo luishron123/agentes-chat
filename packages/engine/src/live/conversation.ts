@@ -1,12 +1,13 @@
-import { and, type Database, type Executor, eq, rowsOf, schema, sql } from "@agenteschat/db";
+import { and, type Database, type Executor, eq, isNull, rowsOf, schema, sql } from "@agenteschat/db";
 import { type ArtifactDeps, fileRefOf, type LiveArtifactKind, liveFileAccess } from "../artifacts";
 import { caches } from "../cache";
 import { NotFoundError, ValidationError } from "../errors";
 import { clockOf } from "../format";
 import { quietNoticeSql } from "../notices";
 import { fileConversationReaderSql } from "../task-access";
+import { ASK_THREAD_META } from "../thread-ask";
 import { neutralizeUntrusted, untrustedBlock } from "../untrusted";
-import { isMediaKind, type MediaKind, mediaOfFile, talkKindOf } from "./media";
+import { isMediaKind, type MediaKind, mediaOfFile, oneFileOf, talkKindOf } from "./media";
 
 const { artifacts, channels, channelMembers, messages, users, agents } = schema;
 
@@ -411,6 +412,44 @@ async function liveAgent(tx: Executor, agentId: string) {
   if (!/^[0-9a-f-]{36}$/i.test(agentId)) return null;
   const [a] = await tx.select({ id: agents.id }).from(agents).where(eq(agents.id, agentId));
   return a?.id ?? null;
+}
+
+/**
+ * The file whose comments take a reply to `rootId`, a message of the main timeline (ADR 0199, addendum of 2026-12-14):
+ * the one picture, video, PDF or page it carries, when it carries only that, `userId` reads it, and no thread has
+ * started under it yet. Null: the reply goes in the message's own thread, as before (an older thread goes on there).
+ */
+export async function talkFileOfRoot(
+  db: Database,
+  userId: string,
+  orgId: string,
+  channelId: string,
+  rootId: string,
+): Promise<string | null> {
+  const [root] = await db
+    .select({ meta: messages.meta, author: messages.authorType })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.orgId, orgId),
+        eq(messages.channelId, channelId),
+        eq(messages.id, rootId),
+        isNull(messages.threadId),
+        isNull(messages.deletedAt),
+      ),
+    );
+  // The sender explicitly opened a thread. Keep even its first reply there while the agent is still working.
+  if (root?.author === "person" && root.meta?.[ASK_THREAD_META] === true) return null;
+  const id = oneFileOf(root?.meta);
+  if (!id) return null;
+  const [replied] = await db
+    .select({ id: messages.id })
+    .from(messages)
+    .where(and(eq(messages.orgId, orgId), eq(messages.channelId, channelId), eq(messages.threadId, rootId)))
+    .limit(1);
+  if (replied) return null;
+  const file = await fileRefOf(db, userId, orgId, id);
+  return file && mediaOfFile(file.artifactKind, file.contentType) ? file.id : null;
 }
 
 /**

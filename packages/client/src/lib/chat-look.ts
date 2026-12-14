@@ -9,8 +9,8 @@ import type { Wallpaper } from "./wallpaper";
  */
 export const CHAT_STYLES = ["comfortable", "left", "bubbles", "compact"] as const;
 export type ChatStyle = (typeof CHAT_STYLES)[number];
-/** My bubbles in `bubbles`: a light tint of the color, or the solid color. */
-export const CHAT_TONES = ["light", "strong"] as const;
+/** My bubbles: the theme’s ink or a light or strong shade of the conversation’s color. */
+export const CHAT_TONES = ["ink", "light", "strong"] as const;
 export type ChatTone = (typeof CHAT_TONES)[number];
 export const CHAT_OPEN_AT = ["latest", "read"] as const;
 export type ChatOpenAt = (typeof CHAT_OPEN_AT)[number];
@@ -56,10 +56,10 @@ export interface ChatPrefs {
   wallpapers?: Record<string, Wallpaper>;
 }
 
-/** Owner's decision: a channel reads as one log, and in a DM right and left already say who spoke. */
-export const DEFAULT_CHANNEL_STYLE: ChatStyle = "left";
+/** Grouped bubbles on every device, unless the person chose a different look. */
+export const DEFAULT_CHANNEL_STYLE: ChatStyle = "bubbles";
 export const DEFAULT_DM_STYLE: ChatStyle = "bubbles";
-export const DEFAULT_CHAT_TONE: ChatTone = "light";
+export const DEFAULT_CHAT_TONE: ChatTone = "ink";
 /** Owner's decision: smaller words than before the setting existed, which `lg` comes close to. */
 export const DEFAULT_TEXT_SIZE: ChatTextSize = "md";
 /**
@@ -87,44 +87,16 @@ export const openAtOf = (prefs: ChatPrefs | undefined): ChatOpenAt => prefs?.ope
 export const CHAT_RHYTHM: Record<ChatStyle, { part: number; turn: number; card: number; block: number }> = {
   left: { part: 8, turn: 20, card: 8, block: 4 },
   comfortable: { part: 8, turn: 20, card: 8, block: 4 },
-  bubbles: { part: 8, turn: 20, card: 8, block: 1 },
+  bubbles: { part: 4, turn: 16, card: 8, block: 1 },
   compact: { part: 4, turn: 8, card: 8, block: 1 },
 };
 
-/**
- * A channel's look by default in a personal workspace (ADR 0159): a group conversation of one person and their agents
- * reads like a chat app's, as a DM already does.
- */
-export const PERSONAL_CHANNEL_STYLE: ChatStyle = "bubbles";
-
-/**
- * Owner's decision: on the phone a channel opens in bubbles too, as a chat app's conversations do; the web keeps the
- * one log (`DEFAULT_CHANNEL_STYLE`). A look the person picks is theirs on every device.
- */
-export const PHONE_CHANNEL_STYLE: ChatStyle = "bubbles";
-
-/** Where a conversation is drawn: the phone's channels have their own default (`PHONE_CHANNEL_STYLE`). */
-export type ChatSurface = "web" | "phone";
-
-/** A channel's look for whoever hasn't chosen, by the workspace's mode and where it is drawn. */
-export const defaultChannelStyle = (personal = false, surface: ChatSurface = "web"): ChatStyle =>
-  personal ? PERSONAL_CHANNEL_STYLE : surface === "phone" ? PHONE_CHANNEL_STYLE : DEFAULT_CHANNEL_STYLE;
-
-/**
- * What a conversation shows. A DM has two speakers; anything with more, or with no one person across, is a channel.
- * `personal`: the workspace is personal (ADR 0159), where a channel opens in bubbles too; `surface`: the phone's
- * channels open in bubbles as well. The person's choice wins.
- */
-export function chatLookOf(
-  prefs: ChatPrefs | undefined,
-  dm: boolean,
-  personal = false,
-  surface: ChatSurface = "web",
-): { style: ChatStyle; tone: ChatTone } {
+/** Only a conversation with one other person or agent uses the DM settings. Groups use the channel settings. */
+export function chatLookOf(prefs: ChatPrefs | undefined, dm: boolean): { style: ChatStyle; tone: ChatTone } {
   return dm
     ? { style: prefs?.dmStyle ?? DEFAULT_DM_STYLE, tone: prefs?.dmTone ?? DEFAULT_CHAT_TONE }
     : {
-        style: prefs?.channelStyle ?? defaultChannelStyle(personal, surface),
+        style: prefs?.channelStyle ?? DEFAULT_CHANNEL_STYLE,
         tone: prefs?.channelTone ?? DEFAULT_CHAT_TONE,
       };
 }

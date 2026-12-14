@@ -430,13 +430,20 @@ function windowStart(w: PlanWindow, now: number): number | null {
   return (w.resetsAt ? Date.parse(w.resetsAt) : now) - minutes * 60_000;
 }
 
+/**
+ * An account's key, or one seat's logins' keys: a plan's windows are the seat's, so they count what every login of it
+ * spent (`PlanAccountInfo.seat`).
+ */
+export type AccountKeys = string | ReadonlySet<string>;
+const hasKey = (keys: AccountKeys, key: string) => (typeof keys === "string" ? keys === key : keys.has(key));
+
 /** The account's rows by hour since a window started (`only` its model's); null for a window of unknown length. */
-function windowRows(w: PlanWindow, key: string, hourly: UsageRow[], now: number): UsageRow[] | null {
+function windowRows(w: PlanWindow, key: AccountKeys, hourly: UsageRow[], now: number): UsageRow[] | null {
   const start = windowStart(w, now);
   if (start === null) return null;
   const from = new Date(start).toISOString().slice(0, 13);
   const only = WINDOW_MODEL[w.kind];
-  return hourly.filter((r) => r.key === key && r.bucket >= from && (!only || r.model?.includes(only)));
+  return hourly.filter((r) => hasKey(key, r.key) && r.bucket >= from && (!only || r.model?.includes(only)));
 }
 
 /**
@@ -445,7 +452,7 @@ function windowRows(w: PlanWindow, key: string, hourly: UsageRow[], now: number)
  */
 function partsOf(
   w: PlanWindow,
-  key: string,
+  key: AccountKeys,
   hourly: UsageRow[],
   now: number,
   by: (r: UsageRow) => string,
@@ -493,7 +500,7 @@ async function hourlySince(db: Database, orgId: string, usages: (PlanUsage | nul
  */
 function usageForView(
   ctx: Context,
-  key: string,
+  key: AccountKeys,
   usage: PlanUsage,
   hourly: UsageRow[],
   now: Date,
@@ -598,9 +605,10 @@ function accountUsage(
   };
 }
 
-export type { Context as UsageContext, UsageRow };
+export type { Context as UsageContext, FoundAccount as UsageAccount, UsageRow };
 /** What the usage overview (`usage-overview.ts`, ADR 0296) reads the same way as these views. */
 export {
+  API_SOURCE as API_USAGE_KEY,
   accountOf as usageAccountOf,
   currentKey as currentAccountKey,
   hourlySince as hourlyPlanRows,

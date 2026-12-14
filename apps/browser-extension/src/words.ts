@@ -53,7 +53,11 @@ const words = {
   deny: ["Deny", "Negar"],
   siteAccess: ["Allow access to this site?", "Permitir acesso a este site?"],
   useSite: ["Allow access", "Permitir acesso"],
-  newSite: ["I’ll be able to read and act on the new page.", "Vou poder ler e agir na nova página."],
+  // Only a site the person kept from the extension in the browser asks (ADR 0304, addendum of 2026-12-14).
+  allSites: [
+    "To stop this question, allow the extension on all sites in its details.",
+    "Para não perguntar mais, permita a extensão em todos os sites nos detalhes dela.",
+  ],
   payment: ["Confirm a payment?", "Confirmar uma transação?"],
   accessChange: ["Allow a change to account access?", "Permitir alteração de acesso?"],
   destruction: ["Allow a permanent change?", "Permitir uma alteração irreversível?"],

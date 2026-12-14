@@ -31,11 +31,6 @@ import { useFontScale } from "./text-scale";
 import { useTheme } from "./theme";
 import { CHROME_MAX_SCALE } from "./type-scale";
 
-/**
- * The sentence is the `small` variant (15/20): a hair under the messages' words (17), so the event reads as the
- * conversation's, not a voice, and it grows with the person's text size as they do. Its line, for the time beside it.
- */
-const WORDS_LINE = 20;
 /** Under the sentence (it took more than a line, or the phone is too narrow): the actions are words on its column. */
 const UnderContext = createContext(false);
 /** Inside a message: its event lines start where the message's words start (`EventPill`'s `start`). */
@@ -131,17 +126,15 @@ export function EventPill({
       <View style={[styles.frame, stacked ? styles.frameStacked : null, stacked && start ? styles.start : null]}>
         <View ref={main} style={[styles.main, stacked ? null : styles.mainBeside, start ? styles.mainStart : null]}>
           {markNode}
-          <Text
-            variant="small"
-            tone={waiting ? "ink" : "ink2"}
-            style={[styles.words, start ? styles.wordsStart : null]}
-          >
+          <Text variant="small" tone={waiting ? "ink" : "ink2"} style={styles.words}>
             {children}
           </Text>
           {time ? (
-            <Text variant="caption" tone="faint" maxFontSizeMultiplier={CHROME_MAX_SCALE} style={styles.time}>
-              {time}
-            </Text>
+            <View style={[styles.clock, { height: line }]}>
+              <Text variant="caption" tone="faint" maxFontSizeMultiplier={CHROME_MAX_SCALE} style={styles.time}>
+                {time}
+              </Text>
+            </View>
           ) : null}
         </View>
         {list.length > 0 ? (
@@ -293,9 +286,11 @@ const styles = StyleSheet.create({
   mainBeside: { flexShrink: 1, minWidth: 0 },
   // From the words' edge: the mark where the message's words start.
   mainStart: { paddingLeft: 0 },
-  words: { flexShrink: 1, minWidth: 0, textAlign: "center" },
-  wordsStart: { textAlign: "auto" },
-  time: { lineHeight: WORDS_LINE, fontVariant: ["tabular-nums"] },
+  // Centre the whole event. When the sentence wraps, all its lines start beside the mark, as on the web.
+  words: { flexShrink: 1, minWidth: 0 },
+  // The caption stops growing before the sentence does. Keep it on the first line at every text size.
+  clock: { justifyContent: "center" },
+  time: { fontVariant: ["tabular-nums"] },
   beside: { flexShrink: 0, flexDirection: "row" },
   // Under the sentence: centred under it, as the sentence is.
   under: { alignItems: "center", paddingBottom: 1, marginTop: -2 },

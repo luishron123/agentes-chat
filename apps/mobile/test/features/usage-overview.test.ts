@@ -8,7 +8,9 @@ import {
   dayReading,
   monthDays,
   outlookReading,
+  overviewShown,
   personValue,
+  restOffset,
   stepReading,
   visiblePerson,
 } from "../../src/features/usage/logic";
@@ -102,6 +104,27 @@ describe("reading a usage chart on the phone", () => {
     expect(offsets.get(today)).toBe(84);
     expect(offsets.get(last)).toBe(172);
     expect(axisOffsets([first], { "1 de outubro": 80 }, 50).size).toBe(0);
+  });
+});
+
+describe("every account, or one", () => {
+  test("every account, the one the numbers on screen are for, or the overview as it was for an older server", () => {
+    const sources = [{ key: "m1:claude_code:a1" }, { key: "api" }];
+    expect(overviewShown({ account: null }, sources)).toEqual({ mode: "legacy" });
+    expect(overviewShown({ account: null, sources: [] }, sources)).toEqual({ mode: "all" });
+    expect(overviewShown({ account: "api", sources: [] }, sources)).toEqual({
+      mode: "account",
+      source: { key: "api" },
+    });
+    // One the server no longer lists: every account, until the screen picks every account again.
+    expect(overviewShown({ account: "m9:codex:a9", sources: [] }, sources)).toEqual({ mode: "all" });
+  });
+
+  test("a row down the page brings the account's view from where the page rests: under iOS's bar, else at 0", () => {
+    expect(restOffset(true, false, 96)).toBe(-96);
+    // A pane's bar stands above the page (ADR 0212); Android lays the page out under its bar.
+    expect(restOffset(true, true, 52)).toBe(0);
+    expect(restOffset(false, false, 64)).toBe(0);
   });
 });
 

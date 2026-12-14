@@ -79,6 +79,20 @@ describe("Apps de IA on the phone (ADR 0119)", () => {
     expect(appVia(null)).toBeNull();
   });
 
+  test("a connected app gets one label per turn and never claims the person's next typed message", () => {
+    const author = { type: "person", id: "u1" } as const;
+    const rows = buildRows(
+      ["Claude", "Claude", "Cursor", null, null].map((name, i) =>
+        message({ id: String(i), author, meta: name ? { via: { kind: "app", name } } : {} }),
+      ),
+    );
+    expect(rows.flatMap((row) => (row.kind === "message" && !row.grouped ? [row.message.id] : []))).toEqual([
+      "0",
+      "2",
+      "3",
+    ]);
+  });
+
   test("an agent's message sent for someone: who asked, beside its name, in both languages", async () => {
     expect(askedBy({ agentDm: { fromChannelId: "c", byUserId: "u-1" } })).toBe("u-1");
     expect(askedBy({ postedFrom: { fromChannelId: "c" } })).toBeNull();

@@ -5,7 +5,6 @@ import { CodeHomeSky } from "./CodeSky";
 
 const SEEN_KEY = "code:betaSeen";
 const ADDED = ["worktree", "anyAi", "beside"] as const;
-const REMOVED = ["paste", "watch"] as const;
 
 function seen() {
   try {
@@ -18,7 +17,7 @@ function seen() {
 
 /**
  * The Code page's beta notice (ADR 0215), once per browser, the first time a person opens the page: the title's block
- * drops on the sky, and what the mode is reads as a diff, the lines it adds and the ones it takes away. Every way out
+ * drops on the sky, and what the mode brings reads as a diff's added lines. Every way out
  * goes on: there is nothing to refuse.
  */
 export function CodeBetaDialog() {
@@ -75,21 +74,9 @@ export function CodeBetaDialog() {
               {t(`codeSessions.beta.added.${key}`)}
             </li>
           ))}
-          {REMOVED.map((key, n) => (
-            <li key={key} data-kind="del" style={step(2 + ADDED.length + n)}>
-              <span aria-hidden="true">−</span>
-              {t(`codeSessions.beta.removed.${key}`)}
-            </li>
-          ))}
         </ul>
       </DialogBody>
-      <DialogFooter
-        note={
-          <span className="code-beta__count tabular" aria-hidden="true">
-            <b data-kind="add">+{ADDED.length}</b> <b data-kind="del">−{REMOVED.length}</b>
-          </span>
-        }
-      >
+      <DialogFooter>
         <Button ref={go} variant="primary" kbd={["↵"]} onClick={close}>
           {t("codeSessions.beta.go")}
         </Button>

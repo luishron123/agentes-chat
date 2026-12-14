@@ -103,7 +103,7 @@ import { goBack, router } from "@/ui/navigation";
 import { SetupWait } from "../computer/SetupWait";
 import { closeAgentPick, openAgentPick } from "../dashboards/agent-pick";
 import { ToolOffWayOut } from "../devices/ToolOneClick";
-import { CommandBlock } from "../settings/parts";
+import { CommandBlock, Gap } from "../settings/parts";
 import { AgentFace } from "../shared/Face";
 import { useMeId } from "../shared/hooks";
 import { PickList } from "../shared/PickList";
@@ -1713,7 +1713,8 @@ function KeyPage({
   const site = maker ? new URL(`https://${maker.site}`) : null;
   return (
     <View>
-      <GroupedHeader>{t("mobile.ai.whose")}</GroupedHeader>
+      {/* The provider's own row, its logo and name, is the way to another provider's key: no heading over it. */}
+      <Gap />
       <Locked when={form.saving}>
         <GroupedList>
           <GroupedRow

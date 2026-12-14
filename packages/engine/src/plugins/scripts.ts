@@ -13,11 +13,14 @@ import { type PluginId, type PluginPlatform, type PluginProgram, type PluginReci
 
 /** Where plugins' programs go: not secret (the agent runs them), never on top of a program it didn't install. */
 export const PLUGIN_BIN = ".local/share/agentes-plugins/bin";
-/** The launchers of programs that ask the server for short-lived tokens (`serverToken`), under the program's name. */
+/**
+ * The launchers, under the program's name: of programs that ask the server for short-lived tokens (`serverToken`) and
+ * of programs that run with variables of their own (`launcher`).
+ */
 export const PLUGIN_RUN = ".local/share/agentes-plugins/run";
 /** What the agent runs: its launcher when the recipe has one, else the program; empty for a plugin with none. */
-export const pluginCommand = (recipe: Pick<PluginRecipe, "program" | "serverToken">) =>
-  recipe.program ? `~/${recipe.serverToken ? PLUGIN_RUN : PLUGIN_BIN}/${recipe.program.name}` : "";
+export const pluginCommand = (recipe: Pick<PluginRecipe, "program" | "serverToken" | "launcher">) =>
+  recipe.program ? `~/${recipe.serverToken || recipe.launcher ? PLUGIN_RUN : PLUGIN_BIN}/${recipe.program.name}` : "";
 /** Where the computer asks for a short-lived token (`plugins/tokens.ts`). */
 export const pluginTokenUrl = (publicUrl: string) => `${publicUrl.replace(/\/$/, "")}/api/plugins/token`;
 
@@ -57,19 +60,61 @@ const PLATFORM_CASE = [
 ].join("\n");
 
 /**
- * Downloads the pinned release for this computer, checks its SHA-256, and puts the program in place (atomically, so a
- * running one keeps going). Ends `installed` or `have` (that version is already there), else `unsupported`,
- * `no_downloader`, `download`, `checksum`, `unpack` or `runs` (it doesn't start here: a missing library).
+ * A variable's name, and a value a launcher sets as it is (`{dir}` aside, an address's `:` too): nothing the shell
+ * would read in it.
  */
-export function installScript(plugin: PluginId, program: PluginProgram): string {
+const VARIABLE = /^[A-Z_][A-Z0-9_]*$/;
+const PLAIN_VALUE = /^[\w./{}:-]*$/;
+
+/**
+ * A recipe's launcher (`launcher`), the program's own words passed on as they are: the variables the program never
+ * takes from a command cleared, its own set (`{dir}`: the plugin's folder), then the program in its place.
+ */
+export function launcherText(
+  plugin: PluginId,
+  program: PluginProgram,
+  launcher: NonNullable<PluginRecipe["launcher"]>,
+): string {
+  const names = [...launcher.clear, ...Object.keys(launcher.set)];
+  const values = Object.values(launcher.set);
+  if (!names.every((n) => VARIABLE.test(n)) || !values.every((v) => PLAIN_VALUE.test(v))) {
+    throw new Error(`${plugin}'s launcher sets something the shell would read`);
+  }
+  return [
+    "#!/bin/sh",
+    ...(launcher.clear.length > 0 ? [`unset ${launcher.clear.join(" ")}`] : []),
+    ...Object.entries(launcher.set).map(
+      ([name, value]) => `${name}="${value.replaceAll("{dir}", `$HOME/${pluginDir(plugin)}`)}"; export ${name}`,
+    ),
+    `exec "$HOME/${PLUGIN_BIN}/${program.name}" "$@"`,
+  ].join("\n");
+}
+
+/**
+ * Downloads the pinned release for this computer, checks its SHA-256, and puts the program in place (atomically, so a
+ * running one keeps going), with its launcher when the recipe has one (`launcher`). Ends `installed` or `have` (that
+ * version is already there), else `unsupported`, `no_downloader`, `download`, `checksum`, `unpack` or `runs` (it
+ * doesn't start here: a missing library).
+ */
+export function installScript(plugin: PluginId, program: PluginProgram, launcher?: PluginRecipe["launcher"]): string {
   const builds = Object.entries(program.builds) as [PluginPlatform, PluginProgram["builds"][PluginPlatform]][];
   const name = program.name;
+  // A program with a launcher is checked through it, with its own variables: it starts as the agent will run it.
+  const runs = launcher ? `"$HOME/${PLUGIN_RUN}/${name}"` : `"$B/${name}"`;
   return [
     prelude(plugin),
     PLATFORM_CASE,
     'case "$k" in',
     ...builds.map(([k, b]) => `  ${k}) u=${shq(b.url)}; s=${shq(b.sha256)}; a=${shq(b.archive)} ;;`),
     "esac",
+    // The launcher first: a program already in place gets it too.
+    ...(launcher
+      ? [
+          `R="$HOME/${PLUGIN_RUN}"`,
+          'mkdir -p "$R" || exit 2',
+          `printf '%s\\n' ${shq(launcherText(plugin, program, launcher))} > "$R/.${name}.new" && chmod 755 "$R/.${name}.new" && mv -f "$R/.${name}.new" "$R/${name}" || { echo "${MARK} unpack"; exit 8; }`,
+        ]
+      : []),
     `if [ -x "$B/${name}" ] && [ "$(cat "$P/version" 2>/dev/null)" = ${shq(program.version)} ]; then echo "${MARK} have"; exit 0; fi`,
     't="$(mktemp -d "${TMPDIR:-/tmp}/agentes-plugin.XXXXXX")" || exit 4',
     `trap 'rm -rf "$t"' EXIT`,
@@ -89,22 +134,26 @@ export function installScript(plugin: PluginId, program: PluginProgram): string 
     `chmod 755 "$f" && cp "$f" "$B/.${name}.new" && chmod 755 "$B/.${name}.new" && mv -f "$B/.${name}.new" "$B/${name}" || { echo "${MARK} unpack"; exit 8; }`,
     `if [ "$(uname -s)" = Darwin ]; then xattr -d com.apple.quarantine "$B/${name}" 2>/dev/null; fi`,
     // A program built against a C library this computer hasn't (wacli on Alpine) fails here, not at its first use.
-    `"$B/${name}" --version >/dev/null 2>&1 || "$B/${name}" version >/dev/null 2>&1 || "$B/${name}" --help >/dev/null 2>&1 || { echo "${MARK} runs"; exit 9; }`,
+    `${runs} --version >/dev/null 2>&1 || ${runs} version >/dev/null 2>&1 || ${runs} --help >/dev/null 2>&1 || { echo "${MARK} runs"; exit 9; }`,
     `printf '%s' ${shq(program.version)} > "$P/version"`,
     `echo "${MARK} installed"`,
   ].join("\n");
 }
 
+/** Stops what a sign-in in the background runs (`login/pid`, and `login/child`, a program it waits on). */
+const STOP_LOGIN = 'for f in child pid; do if [ -f "$L/$f" ]; then kill "$(cat "$L/$f")" 2>/dev/null; fi; done';
+
 /**
  * Starts a sign-in that waits for a person, in the background: its output in `login/out`, its exit code in
  * `login/exit` once it ends, its pid in `login/pid` (a sign-in started again stops the one before). `body` runs with
- * `$L` (that folder) and `$B` set; it must not read the command's own input.
+ * `$L` (that folder) and `$B` set; it must not read the command's own input. A body that waits on a program of its
+ * own writes that program's pid to `login/child`, so stopping the sign-in stops it too.
  */
 function backgroundLogin(plugin: PluginId, body: string): string {
   return [
     prelude(plugin),
     'L="$P/login"',
-    'if [ -f "$L/pid" ]; then kill "$(cat "$L/pid")" 2>/dev/null; fi',
+    STOP_LOGIN,
     'rm -rf "$L" && mkdir -p "$L" || exit 2',
     `cat > "$L/run.sh" <<'AGENTES_PLUGIN_RUN'`,
     'L="$1"; B="$2"',
@@ -151,13 +200,7 @@ export function loginStatusOf(stdout: string): { size: number; exit: number | nu
 
 /** Stops a sign-in in the background (closing the flow, or a new one). */
 export function stopLoginScript(plugin: PluginId): string {
-  return [
-    prelude(plugin),
-    'L="$P/login"',
-    'if [ -f "$L/pid" ]; then kill "$(cat "$L/pid")" 2>/dev/null; fi',
-    'rm -rf "$L"',
-    `echo "${MARK} stopped"`,
-  ].join("\n");
+  return [prelude(plugin), 'L="$P/login"', STOP_LOGIN, 'rm -rf "$L"', `echo "${MARK} stopped"`].join("\n");
 }
 
 // ── WhatsApp (wacli) ─────────────────────────────────────────────
@@ -298,6 +341,37 @@ export const gplayCheckScript = () =>
     `echo "${MARK} checked $?"`,
   ].join("\n");
 
+// ── HeyGen (heygen) ──────────────────────────────────────────────
+
+/**
+ * HeyGen's device sign-in in the background (`heygen auth login --device`, through its launcher, so the session goes
+ * to the plugin's folder): it prints HeyGen's page and a code, then waits until the person types the code there and
+ * approves, or the code runs out (10 minutes). The program starts it only on a terminal, so it runs on one of its own
+ * that nobody sees: `script` (util-linux's or BusyBox's, the BSD one on macOS), its screen in `login/out`, read by
+ * the server like any sign-in's (`loginStatusScript`). A plain one (`TERM=dumb`): no colours, and no questions to a
+ * terminal nobody answers. The program is the terminal's own process (`exec`), so stopping `script` stops it.
+ */
+export function heygenLoginScript(): string {
+  return backgroundLogin(
+    "heygen",
+    [
+      `cd "$HOME/${PLUGIN_RUN}" || exit 2`,
+      'command -v script >/dev/null 2>&1 || { echo "script: not found" > "$L/out"; exit 127; }',
+      "TERM=dumb; export TERM",
+      'case "$(uname -s)" in',
+      '  Darwin) script -q /dev/null ./heygen auth login --device > "$L/out" 2>&1 & ;;',
+      '  *) SHELL=/bin/sh script -qfc "exec ./heygen auth login --device" /dev/null > "$L/out" 2>&1 & ;;',
+      "esac",
+      'echo "$!" > "$L/child"',
+      'wait "$!"',
+    ].join("\n"),
+  );
+}
+
+/** The account heygen is signed in to: `heygen user me get`, through its launcher. Ends `checked <exit code>`. */
+export const heygenCheckScript = () =>
+  [prelude("heygen"), `"$HOME/${PLUGIN_RUN}/heygen" user me get 2>&1`, `echo "${MARK} checked $?"`].join("\n");
+
 // ── Removing ─────────────────────────────────────────────────────
 
 /**
@@ -305,12 +379,21 @@ export const gplayCheckScript = () =>
  * installed), and the sign-in it made. A person's own config of the same program (another asc profile) stays.
  */
 export function removeScript(plugin: PluginId, program: PluginProgram | null): string {
-  const out: string[] = [
-    prelude(plugin),
-    'if [ -f "$P/login/pid" ]; then kill "$(cat "$P/login/pid")" 2>/dev/null; fi',
-  ];
+  const out: string[] = [prelude(plugin), 'L="$P/login"', STOP_LOGIN];
   if (plugin === "whatsapp") out.push('[ -x "$B/wacli" ] && "$B/wacli" auth logout >/dev/null 2>&1');
   if (plugin === "x-api") out.push(`[ -x "$B/xurl" ] && "$B/xurl" auth apps remove ${X_APP} >/dev/null 2>&1`);
+  // Through its launcher, so the session signed out (and revoked at HeyGen) is the plugin's, never a person's own. It
+  // asks HeyGen over the network: given 15 seconds, so the folder still goes when HeyGen doesn't answer.
+  if (plugin === "heygen") {
+    out.push(
+      `if [ -x "$HOME/${PLUGIN_RUN}/heygen" ]; then`,
+      `  "$HOME/${PLUGIN_RUN}/heygen" auth logout >/dev/null 2>&1 &`,
+      "  l=$!; n=0",
+      '  while kill -0 "$l" 2>/dev/null && [ "$n" -lt 15 ]; do sleep 1; n=$((n+1)); done',
+      '  kill "$l" 2>/dev/null',
+      "fi",
+    );
+  }
   if (program) {
     out.push(
       `if [ -f "$P/version" ]; then rm -f "$B/${program.name}"; fi`,

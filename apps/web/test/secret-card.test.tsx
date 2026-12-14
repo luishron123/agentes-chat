@@ -107,7 +107,12 @@ describe("secret requests (ADR 0027)", () => {
     expect(done.querySelector(".rq__result-mark[data-done]")).not.toBeNull();
     expect(done.querySelector(".rq__heading b")?.textContent).toBe(KEY_LABEL);
     expect(done.querySelector(".rq__result-line")?.textContent).toContain("Entregue por você");
-    expect(within(done).queryByRole("button")).toBeNull();
+    // The channel byline still opens the profile. No request actions remain.
+    expect(
+      within(done)
+        .queryAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Ada"]);
     expect(done.textContent).not.toContain("NPM_TOKEN");
     expect(within(done).queryByLabelText(KEY_LABEL)).toBeNull();
     expect(done.hasAttribute("data-ask-id")).toBe(false);

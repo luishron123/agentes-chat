@@ -679,7 +679,7 @@ export function SkillPage({ id }: { id: string }) {
                   {t("skills.one.askSend")}
                 </Button>
               </span>
-              {askError ? <Alert>{askError}</Alert> : <small className="muted">{t("skills.one.askHelp")}</small>}
+              {askError && <Alert>{askError}</Alert>}
             </form>
           )}
         </div>

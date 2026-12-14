@@ -170,6 +170,11 @@ export interface ModelRequest {
    */
   cacheTtl?: "1h";
   /**
+   * `false`: no prompt-cache breakpoint at all, for a one-shot call whose prefix is seldom sent again (a summary): a
+   * cache write costs more than plain input and almost nothing reads it.
+   */
+  promptCache?: false;
+  /**
    * What changes from run to run, read after the history (token-trim B8): `text` follows the text of message `at` (the
    * trigger's), whose own text then carries a cache point when history comes before it; the system blocks marked
    * `after` are left out of the system. Absent: the system as it is.

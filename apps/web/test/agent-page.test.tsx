@@ -267,17 +267,18 @@ describe("agent page: its files", () => {
     expect(within(card).getByRole("radiogroup", { name: "Tipo" })).toBeTruthy();
   });
 
-  test("a private file says who sees it, as the Drive does, in place of where it lives", async () => {
+  test("a private file shows a lock, as the Drive does, in place of where it lives", async () => {
     const state = seedState();
     const eng = state.channels.find((c) => c.id === ENG_ID);
     if (!eng) throw new Error("#eng expected");
     eng.visibility = "private";
     await go("?tab=files", state);
     const card = screen().getByRole("region", { name: "Arquivos da Ada" });
-    const line = card.querySelector(".agp-file .small.muted")?.textContent;
-    // Each fact whole: a narrow row breaks the line between facts, never inside who sees it.
-    expect(line).toContain("Membros\u00a0de\u00a0#eng");
-    expect(line).not.toContain("· #eng");
+    const line = card.querySelector(".agp-file .small.muted") as HTMLElement;
+    // Who sees it is the lock's hint, never words on the line; the channel isn't named in its place either.
+    const lock = within(line).getByRole("button", { name: "Quem vê" });
+    expect(document.getElementById(lock.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Membros de #eng");
+    expect(line.textContent).not.toContain("· #eng");
   });
 });
 

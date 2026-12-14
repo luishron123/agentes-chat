@@ -19,8 +19,6 @@ export type Row =
   | (ChatRow & {
       /** A quiet line right under another: they stack as one group. */
       afterLine?: boolean;
-      /** The next row of a turn under anything but a row of it: it takes a turn's gap. */
-      newTurn?: boolean;
     })
   | { kind: "marker"; key: string; text: string }
   /** A file's conversation (ADR 0199, 0208): where the file was made or sent from, at its top. */
@@ -162,6 +160,19 @@ export function withLiveRows(messageRows: Row[], liveRows: Row[]): Row[] {
 export const isQuietLine = (r: Row | undefined) =>
   r?.kind === "message" &&
   (r.standIn !== undefined || isEventLine(r.message.meta) || issueTakenOf(r.message.meta) !== null);
+
+/** Group only neighbours that survived in the list. A divider or a notice breaks both sides of a run. */
+export function visibleTurn(row: Row, index: number, rows: readonly Row[]): Row {
+  if (row.kind !== "message") return row;
+  const above = rows[index - 1];
+  if (isQuietLine(row)) return isQuietLine(above) ? { ...row, afterLine: true } : row;
+  const below = rows[index + 1];
+  const starts = row.grouped && (above?.kind !== "message" || isQuietLine(above));
+  const ends = row.continued && (below?.kind !== "message" || !below.grouped || isQuietLine(below));
+  if (!starts && !ends) return row;
+  return { ...row, ...(starts && { grouped: false, above: undefined }), ...(ends && { continued: false }) };
+}
+
 /**
  * A row's type for the list, which keeps sizes per type: messages by how long they are and whether they carry a card,
  * so a row not measured yet is guessed close to its size and older pages land without a jump. Worked out once per

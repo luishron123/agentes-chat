@@ -169,20 +169,8 @@ export function NewMissionDialog({
       },
     );
   };
-  const approvalsNote = (
-    <span className="ac-iconline">
-      <Icon name="shield" size={14} />
-      <span>{t("missions.new.approvals")}</span>
-    </span>
-  );
   return (
-    <Dialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={t("missions.new.title")}
-      description={t("missions.new.text")}
-      closeLabel={t("common.close")}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange} title={t("missions.new.title")} closeLabel={t("common.close")}>
       <Locked when={create.isPending}>
         <DialogBody>
           <div className="ac-field">
@@ -362,7 +350,7 @@ export function NewMissionDialog({
           )}
         </DialogBody>
       </Locked>
-      <DialogFooter note={approvalsNote}>
+      <DialogFooter>
         <Button onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
         <Button
           variant="primary"

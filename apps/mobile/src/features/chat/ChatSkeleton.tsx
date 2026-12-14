@@ -4,7 +4,9 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { usePulse, useReducedMotion, useTheme } from "@/ui";
-import { MSG_AVATAR, MSG_GAP, MSG_INSET, rowBodyInset } from "./logic";
+import { BUBBLE_RADIUS } from "../shared/bubble-part";
+import { BUBBLE_PAD_V } from "./bubble-cap";
+import { BUBBLES_EDGE, MSG_AVATAR, MSG_GAP, MSG_INSET, rowBodyInset } from "./logic";
 import type { RowLook } from "./look";
 
 /** A conversation that is ready sooner than this never shows its skeleton (no flash on one already loaded). */
@@ -60,9 +62,9 @@ function Bones({ look, top, bottom, sliding }: SkeletonProps) {
                 style={[
                   styles.bubble,
                   bone,
-                  { width: `${b.width}%`, height: b.lines * LINE + (b.mine ? 20 : 14) },
+                  { width: `${b.width}%`, height: b.lines * (look.text?.lineHeight ?? LINE) + 2 * BUBBLE_PAD_V },
                   b.mine
-                    ? { alignSelf: "flex-end", marginRight: 16, borderRadius: 20 }
+                    ? { alignSelf: "flex-end", marginRight: BUBBLES_EDGE }
                     : { alignSelf: "flex-start", marginLeft: inset.left },
                 ]}
               />
@@ -108,7 +110,7 @@ const TURNS: { name: number; lines: number[] }[] = [
 const styles = StyleSheet.create({
   // At the end, as the messages sit; what doesn't fit is cut at the top, under the bar.
   frame: { justifyContent: "flex-end", overflow: "hidden" },
-  bubble: { borderRadius: 18 },
+  bubble: { borderRadius: BUBBLE_RADIUS },
   turn: { flexDirection: "row", gap: MSG_GAP, paddingRight: 16 },
   face: { width: MSG_AVATAR, height: MSG_AVATAR, borderRadius: Math.round(MSG_AVATAR * 0.3) },
   body: { flex: 1, minWidth: 0, gap: 10, paddingTop: 3 },

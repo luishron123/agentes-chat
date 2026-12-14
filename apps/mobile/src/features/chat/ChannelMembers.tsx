@@ -213,6 +213,9 @@ export function ChannelMembersScreen({ channelId }: { channelId: string }) {
     people: t("channelMembers.people"),
     offline: t("presence.offline"),
   };
+  // A person's email only where two people share a name: it tells them apart, else it is one more line.
+  const nameCount = new Map<string, number>();
+  for (const w of all) if (w.kind === "person") nameCount.set(w.name, (nameCount.get(w.name) ?? 0) + 1);
   /** An off agent's line as the web's column (`agentMemberLine`); null for one that is on. */
   const offLine = (agentId: string) => {
     const a = presence.agent(agentId);
@@ -221,12 +224,16 @@ export function ChannelMembersScreen({ channelId }: { channelId: string }) {
     const own = liveLine(a.noAi ? null : a.status?.status, now);
     return { why, under: agentMemberLine(workText(agentId), own && agentStatusShort(t, own, i18n.language), why) };
   };
-  /** An off agent's line as the web's column (`agentMemberLine`), else its work and how it answers here. */
+  /**
+   * An off agent's line as the web's column, else its work and how it answers here, only when that is the exception
+   * (it waits for its @, or it is the channel's responsible one).
+   */
   const subtitleOf = (w: Who) => {
-    if (w.kind === "person") return lineOf(t, w, routing);
+    if (w.kind === "person") return (nameCount.get(w.name) ?? 0) > 1 ? lineOf(t, w, routing) : "";
     const offNow = offLine(w.id);
-    if (!offNow)
-      return [workText(w.id), lineOf(t, w, routing, w.id === channel?.leadAgentId)].filter(Boolean).join("\n");
+    const lead = w.id === channel?.leadAgentId;
+    const usual = w.autoReply && picksForMe(routing) && !lead;
+    if (!offNow) return [workText(w.id), usual ? null : lineOf(t, w, routing, lead)].filter(Boolean).join("\n");
     const { under, why } = offNow;
     return under?.work ?? (under?.line ? under.line.text : t(`presence.agentWhy.${why}`));
   };
@@ -278,7 +285,6 @@ export function ChannelMembersScreen({ channelId }: { channelId: string }) {
               />
             </View>
           ) : null}
-          <GroupedFooter>{t("channelMembers.caption")}</GroupedFooter>
           <Gap />
           {editable && !needle ? (
             <GroupedList>
@@ -541,7 +547,7 @@ export function ChannelAgentScreen({ channelId, agentId }: { channelId: string; 
   };
 
   return (
-    <SettingsPage title={name} {...(channel ? { subtitle: `#${channelName}` } : {})} locked={removal.pending}>
+    <SettingsPage title={name} locked={removal.pending}>
       {roster.isPending ? (
         <SkeletonList rows={3} />
       ) : roster.isError ? (
@@ -566,18 +572,18 @@ export function ChannelAgentScreen({ channelId, agentId }: { channelId: string; 
             <>
               <GroupedHeader>{t("channelMembers.replyHeading", g)}</GroupedHeader>
               <GroupedList>
+                {/* The usual case needs no sentence: only "for now it answers only when mentioned" is said. */}
                 <GroupedRow
                   label={t("channelMembers.replyAlone", g)}
-                  sub={t(replyAloneKey(routing), g)}
-                  subLines={0}
+                  {...(routing?.mine === "off" && !picksForMe(routing)
+                    ? { sub: t("channelMembers.replyAloneOff", g), subLines: 0 }
+                    : {})}
                   checked={replies}
                   disabled={reply.isPending}
                   onPress={() => !replies && reply.mutate(true)}
                 />
                 <GroupedRow
                   label={t("channelMembers.replyMention")}
-                  sub={t("channelMembers.replyMentionHelp", { handle: who.handle })}
-                  subLines={0}
                   checked={!replies}
                   disabled={reply.isPending}
                   onPress={() => replies && reply.mutate(false)}
@@ -592,8 +598,10 @@ export function ChannelAgentScreen({ channelId, agentId }: { channelId: string; 
                 <GroupedRow
                   label={t("channelMembers.lead")}
                   labelLines={2}
-                  sub={t("channelMembers.leadHelp")}
-                  subLines={0}
+                  hint={{
+                    name: t("common.about", { label: t("channelMembers.lead") }),
+                    text: t("channelMembers.leadHelp"),
+                  }}
                   toggle={isLead}
                   disabled={update.isPending}
                   onPress={() => setLead(!isLead)}

@@ -1732,21 +1732,8 @@ html:not([data-pointer]) .code-tree__row:focus-visible {
 .code-beta__diff li[data-kind="add"] {
   background: color-mix(in srgb, var(--ok) 12%, transparent);
 }
-.code-beta__diff li[data-kind="del"] {
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
-}
-.code-beta__diff li[data-kind="add"] > span,
-.code-beta__count b[data-kind="add"] {
+.code-beta__diff li[data-kind="add"] > span {
   color: var(--ok);
-}
-.code-beta__diff li[data-kind="del"] > span,
-.code-beta__count b[data-kind="del"] {
-  color: var(--danger);
-}
-.code-beta__count {
-  font-family: var(--font-mono);
-  font-variant-ligatures: none;
-  font-size: var(--text-sm);
 }
 @media (prefers-reduced-motion: no-preference) {
   .code-beta__hero .code-block--add {

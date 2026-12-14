@@ -36,7 +36,7 @@ import {
 import { router } from "@/ui/navigation";
 import { MemoryFix } from "../agents/AgentProfileScreen";
 import { WorkspaceApprovalsRow } from "../agents/ApprovalsLevelRow";
-import { useMemoryOriginText } from "../agents/useMemoryOriginText";
+import { useMemoryOriginText, useMemoryRowOrigin } from "../agents/useMemoryOriginText";
 import { ZoneList } from "../me/AccountPage";
 import { PHOTO_MAX_BASE64, photoContentType } from "../me/logic";
 import { useProblemReports } from "../report/ReportProblemButton";
@@ -479,6 +479,7 @@ function TeamMemoryList() {
   const sheet = useSheet();
   const list = useTeamMemories(orgId);
   const originText = useMemoryOriginText();
+  const rowOrigin = useMemoryRowOrigin();
   const reviews = can(org, "review_memory");
   if (!list.data) return null;
   const fix = (m: Memory) =>
@@ -507,7 +508,7 @@ function TeamMemoryList() {
               key={m.id}
               label={m.summary ?? memoryLine(t, m)}
               labelLines={6}
-              sub={originText(m)}
+              sub={rowOrigin(m)}
               subLines={2}
               {...(reviews ? { chevron: true, onPress: () => fix(m) } : {})}
             />

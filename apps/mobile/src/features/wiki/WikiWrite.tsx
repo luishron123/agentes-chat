@@ -535,7 +535,6 @@ export function WikiNewSheet({
           <View style={styles.sees}>
             <WhoSeesRows draft={sees} />
           </View>
-          <GroupedFooter>{t("whoSees.admins")}</GroupedFooter>
         </View>
       )}
       <Button

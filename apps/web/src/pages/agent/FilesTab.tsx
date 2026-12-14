@@ -8,7 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { useDeferredValue, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AskAgentButton } from "@/components/AskAgentButton";
-import { useArtifactViewer, useAuthorName, useWhoSees } from "@/components/artifacts/viewer-context";
+import { FileLock, useArtifactViewer, useAuthorName, useWhoSees } from "@/components/artifacts/viewer-context";
 import { DrivePreview } from "@/components/drive/DrivePreview";
 import { ErrorState, LoadingLine } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
@@ -57,8 +57,8 @@ export function FilesTab() {
       a.createdBy.type === "agent" && a.createdBy.id === agent.id
         ? null
         : t("agentPage.files.changedOther", { ...g, owner: authorName(a.createdBy) }),
-      // A private file says who sees it, as in the Drive: a DM has no channel to name.
-      whoSees(a) ?? channelName(a.channelId),
+      // A private file: its lock after the line says who sees it, as in the Drive (a DM has no channel to name).
+      whoSees(a) ? null : channelName(a.channelId),
       relativeTime(t, i18n.language, a.updatedAt),
     ]
       .filter((fact): fact is string => Boolean(fact))
@@ -156,7 +156,10 @@ export function FilesTab() {
                   <button type="button" className="agp-file__title" onClick={() => viewer.open(a.id)}>
                     {a.title}
                   </button>
-                  <span className="small muted">{sub(a)}</span>
+                  <span className="small muted">
+                    {sub(a)}
+                    <FileLock artifact={a} className="artifact-sheet__lock" />
+                  </span>
                 </span>
                 {/* A row of actions (the kit's): its ghost's words on the row's edge, where it is placed. */}
                 <span className="ac-acts agp-file__open">

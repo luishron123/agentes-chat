@@ -1,15 +1,32 @@
 /*
- * Configurações › IA e uso › Uso (ADR 0296): the answer on top with its window's chart, the other accounts, then how
- * much was used. Sections grouped by space; the charts' own lines are the only lines.
+ * Configurações › IA e uso › Uso (ADR 0296): the account and the period in a toolbar, then the answer (one account's
+ * with its window's chart and its limits), then how much was used. Sections grouped by space; the charts' own lines
+ * are the only lines.
  */
 .uso {
   --uso-ground: var(--bg);
   display: flex;
   flex-direction: column;
+  gap: var(--space-4);
   min-width: 0;
 }
-/* Over the kit's space between two sections: these are the page's parts. */
-.uso .uso-sec {
+/* The kit's Refreshing takes its parent's gap: under the toolbar the parts keep their own space instead. */
+.uso > .uso-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+/*
+ * The page's parts: the answer or an account's note, its limits, how much was used, what bills per use. The first
+ * starts at the toolbar's 16, a note as the answer does (the kit's 12 over a note is for one under a list), each next
+ * one a part's space below the one before, over the kit's space between two sections. Only a part before it makes that
+ * space, so the kit's loading bar, laid over the top as the first child, moves nothing.
+ */
+.uso .uso-body > :is(.uso-note, .uso-sec, .uso-more) {
+  margin-top: 0;
+}
+.uso .uso-body > :is(.uso-top, .uso-note, .uso-sec) ~ :is(.uso-sec, .uso-more) {
   margin-top: var(--space-8);
 }
 
@@ -51,9 +68,10 @@
   color: var(--muted);
   text-wrap: pretty;
 }
+/* "Conectar outra conta" and "Ver detalhes" (`ac-acts`), the second under the first on a narrow phone. */
 .uso-act {
-  display: flex;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
   margin-top: var(--space-4);
 }
 .uso-top .uso-burn {
@@ -266,79 +284,45 @@
   color: var(--muted);
 }
 
-/* ---- the other accounts ---- */
-.uso-lines {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+/* ---- every account by its share of the period ---- */
+.uso-accounts {
+  margin-top: var(--space-6);
 }
-/*
- * A row: the logo on the name's line, the name and the meter's first line on one baseline, so a row reads from the top
- * however tall its meter grows (the state at the limit, who used it).
- */
-.uso-line {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 240px) minmax(0, 1fr);
-  grid-template-areas: "face name meter";
-  align-items: baseline;
-  column-gap: var(--space-3);
-}
-.uso-line__face {
-  grid-area: face;
-  align-self: start;
-  display: flex;
+/* The chart's tone and the account's logo, on the name's line, as the lists below lead theirs. */
+.uso-acc__lead {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  height: 20px;
-  color: var(--muted);
-}
-.uso-line__name {
-  grid-area: name;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.uso-line__name b {
-  font-size: var(--text-md);
-  line-height: 20px;
-  font-weight: 600;
-}
-.uso-line__name small {
-  font-size: var(--text-sm);
-  line-height: 18px;
-  color: var(--muted);
-}
-.uso-line__meter {
-  grid-area: meter;
-  display: flex;
-  flex-direction: column;
   gap: var(--space-2);
-  min-width: 0;
+  color: var(--muted);
 }
-/* As a compact plan meter: its words, its bar, its state. */
-.uso-line__api {
+.uso-acc__lead i {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-cut);
+}
+/* Where it stands now, in its bar's colours: amber near the limit, red at it. A block of its own, so its last line
+   never holds one word alone ("min", "mês") on a phone. */
+.uso-acc__state {
+  display: block;
+  text-wrap: pretty;
+}
+.uso-acc__state[data-level="almost"] {
+  color: var(--warn);
+}
+.uso-acc__state:is([data-level="critical"], [data-level="limited"]) {
+  color: var(--danger);
+}
+.uso-acc__use {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  min-width: 0;
 }
-.uso-line__words,
-.uso-line__none {
-  font-size: var(--text-xs);
-  line-height: 16px;
+.uso-acc__use small {
+  font-size: var(--text-sm);
+  line-height: 18px;
   color: var(--muted);
-}
-.uso-line__warn {
-  font-size: var(--text-xs);
-  line-height: 16px;
-  font-weight: 600;
-  color: var(--danger);
-}
-/* The accounts no agent thinks with now, under their heading. */
-.uso-idle {
-  margin-top: var(--space-6);
+  text-wrap: pretty;
 }
 
 /* ---- how much was used ---- */
@@ -507,7 +491,7 @@
   display: inline-block;
   width: 9px;
   height: 9px;
-  border-radius: 2px;
+  border-radius: var(--radius-cut);
 }
 .uso-days__axis {
   padding-top: var(--space-2);
@@ -540,7 +524,7 @@
 .uso-tip i {
   width: 8px;
   height: 8px;
-  border-radius: 2px;
+  border-radius: var(--radius-cut);
 }
 /* Under the point's reading, what its day (or week) added and by whom. */
 .uso-tip > .uso-tip__added {
@@ -617,7 +601,7 @@
 .uso-parts__lead i {
   width: 10px;
   height: 10px;
-  border-radius: 2px;
+  border-radius: var(--radius-cut);
 }
 /*
  * The name can use all the room up to the token count, however wide the cost on the next line. As an action line does,
@@ -706,19 +690,11 @@
   .uso-days__ghost {
     width: 80%;
   }
-  .uso-line {
-    grid-template-columns: 20px minmax(0, 1fr);
-    grid-template-areas:
-      "face name"
-      ". meter";
-    row-gap: var(--space-2);
-  }
 }
 
 /* What bills per use (the API per agent, the default budget) and Composio's calls, under the overview. */
 /* The API's cards under the overview, spaced as the tab's panel spaces its own (`.ac-tabpanel`). */
 .uso-more {
-  margin-top: var(--space-8);
   display: flex;
   flex-direction: column;
   gap: var(--form-gap);

@@ -4,9 +4,9 @@ import { join } from "node:path";
 import {
   BUBBLE_PART_CORNERS,
   BUBBLE_RADIUS,
+  bubbleCorners,
   MESSAGE_CARD_CORNERS,
   MY_BUBBLE_CORNERS,
-  THEIR_BUBBLE_CORNERS,
 } from "../../src/features/shared/bubble-part";
 import { corners, insetCorners, RADIUS } from "../../src/ui/radius";
 
@@ -21,7 +21,7 @@ test("the phone's corner scale is the design system's", () => {
 test("a shape names its four corners: a corner named earlier never wins over it", () => {
   // React Native draws a corner's own radius over `borderRadius`: a card whose base named its corners (14) kept them
   // under a later `borderRadius: 18`, and stood under the bubble with smaller corners than it.
-  for (const shape of [MESSAGE_CARD_CORNERS, BUBBLE_PART_CORNERS, THEIR_BUBBLE_CORNERS, MY_BUBBLE_CORNERS]) {
+  for (const shape of [MESSAGE_CARD_CORNERS, BUBBLE_PART_CORNERS, bubbleCorners("mid", false), MY_BUBBLE_CORNERS]) {
     expect(Object.keys(shape).sort()).toEqual([
       "borderBottomLeftRadius",
       "borderBottomRightRadius",
@@ -30,21 +30,23 @@ test("a shape names its four corners: a corner named earlier never wins over it"
     ]);
     expect("borderRadius" in shape).toBe(false);
   }
-  // One shape for every bubble and card: 24 with the top left cut (6); my bubbles mirror it (top right). No corner of a
-  // run squares off to join the next one.
-  expect(BUBBLE_RADIUS).toBe(24);
   expect(MESSAGE_CARD_CORNERS).toEqual(corners(6, 24, 24, 24));
-  expect(BUBBLE_PART_CORNERS).toEqual(MESSAGE_CARD_CORNERS);
-  expect(THEIR_BUBBLE_CORNERS).toEqual(MESSAGE_CARD_CORNERS);
   expect(MY_BUBBLE_CORNERS).toEqual(corners(24, 6, 24, 24));
-  // The bubble itself reads the same radius, and every bubble takes its shape whatever its place in a run.
-  expect(src("features/chat/look.ts")).toMatch(/bubble: \{[^}]*borderRadius: BUBBLE_RADIUS,/);
-  const row = src("features/chat/MessageRow.tsx");
-  expect(row).toContain("MY_BUBBLE_CORNERS,");
-  expect(row).toContain("THEIR_BUBBLE_CORNERS,");
-  expect(row).not.toMatch(/(BUBBLE|OTHER)_RUN\[/);
-  // What sits inside one, concentric, never quite square.
-  expect(insetCorners(BUBBLE_PART_CORNERS, 5)).toEqual(corners(1, 19, 19, 19));
+  expect(BUBBLE_PART_CORNERS).toEqual(bubbleCorners("solo", false));
+  expect(insetCorners(BUBBLE_PART_CORNERS, 5)).toEqual(corners(13, 13, 13, 13));
+});
+
+test("only adjacent corners on the speaker's side tighten", () => {
+  const big = RADIUS.xl;
+  const small = RADIUS.sm;
+  expect(BUBBLE_RADIUS).toBe(big);
+  for (const mine of [false, true]) expect(bubbleCorners("solo", mine)).toEqual(corners(big, big, big, big));
+  expect(bubbleCorners("start", false)).toEqual(corners(big, big, big, small));
+  expect(bubbleCorners("mid", false)).toEqual(corners(small, big, big, small));
+  expect(bubbleCorners("end", false)).toEqual(corners(small, big, big, big));
+  expect(bubbleCorners("start", true)).toEqual(corners(big, big, small, big));
+  expect(bubbleCorners("mid", true)).toEqual(corners(big, small, small, big));
+  expect(bubbleCorners("end", true)).toEqual(corners(big, small, big, big));
 });
 
 test("every card in a message takes the message card's corners, last over its own", () => {

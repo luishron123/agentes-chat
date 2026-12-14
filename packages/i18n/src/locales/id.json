@@ -2838,7 +2838,9 @@
       "activityMany_other": "{{names}} meninggalkan {{count}} pesan di kanal ini.",
       "quiet": "Belum ada agen yang menulis di sini sejak itu.",
       "approvals_other": "{{count}} persetujuan menunggumu.",
-      "dismiss": "Tutup ringkasan"
+      "dismiss": "Tutup ringkasan",
+      "read": "Baca",
+      "see": "Lihat"
     },
     "boot": "Membuka ruang kerjamu",
     "busy": {
@@ -4107,7 +4109,6 @@
   },
   "approvalsLevel": {
     "title": "Persetujuan",
-    "lead": "Kapan {{name}} bertanya kepada seseorang sebelum bertindak.",
     "always": {
       "title": "Selalu tanya",
       "text": "Bertanya sebelum mengubah apa pun, di sini, di komputernya, atau di aplikasi.",
@@ -4133,7 +4134,6 @@
     "everyAgent": "Untuk semua agen di workspace",
     "follows": "{{level}} · dari workspace",
     "edit": "Ubah",
-    "workspaceLead": "Kapan agen bertanya kepada seseorang sebelum bertindak.",
     "workspaceHelp": "Setiap agen mengikuti pilihan ini sampai seseorang mengubah pilihannya di halaman agen.",
     "ownAgents_other": "{{count}} agen punya pilihan sendiri dan tidak berubah."
   },
@@ -6448,7 +6448,6 @@
           "row": "Pakai di agen lain",
           "rowLine": "AI, model, upaya, dan otonomi yang sama",
           "title": "Pakai di agen lain",
-          "sub": "Mereka akan berpikir dengan {{setup}}.",
           "all": "Semua",
           "allLine_other": "{{count}} agen bisa memakainya",
           "none": "Tidak ada agen lain yang bisa memakainya sekarang.",
@@ -8993,8 +8992,6 @@
       "criterionShort": "Edit kriteria",
       "hint": "Tersimpan saat kamu keluar dari kolom atau menekan Esc."
     },
-    "askTitle": "Minta {{name}} mengerjakan tugas ini",
-    "askTitle_female": "Minta {{name}} mengerjakan tugas ini",
     "after": {
       "label": "Setelah tugas lain",
       "value": "Setelah #{{number}}",
@@ -9005,8 +9002,6 @@
       "waits": "{{name}} mulai saat #{{number}} selesai",
       "startNow": "Mulai sekarang"
     },
-    "askText": "{{name}} membaca apa yang dibutuhkannya, menulis rencananya di sini, lalu mengerjakannya.",
-    "askText_female": "{{name}} membaca apa yang dibutuhkannya, menulis rencananya di sini, lalu mengerjakannya.",
     "askFirst": "Bantu aku membuat tugas pertama tim.",
     "askButton": "Minta {{name}}",
     "askButton_female": "Minta {{name}}",
@@ -9685,8 +9680,7 @@
     "health": {
       "ok": "{{ok}} dari {{total}} berhasil minggu ini",
       "skipped_other": "{{count}} dilewati",
-      "failed_other": "{{count}} gagal",
-      "none": "Tidak ada yang jalan minggu ini"
+      "failed_other": "{{count}} gagal"
     },
     "usage": {
       "runs_other": "{{count}} proses",
@@ -10241,7 +10235,6 @@
       "agentOn": "Di {{computer}} · {{state}}",
       "open": "Misi baru",
       "title": "Misi baru",
-      "text": "Proyek panjang untuk agen. Agen mengusulkan rencana, bekerja di komputernya, dan meminta keputusan serta tinjauan di utas.",
       "goal": "Tujuan",
       "goalPlaceholder": "Misalnya, bangun aplikasi seluler agentes.chat dengan Expo, berdasarkan aplikasi web saat ini.",
       "agent": "Agen",
@@ -10255,7 +10248,6 @@
       "homeHint": "Misi mendapat utas: di sanalah {{name}} berbicara, meminta keputusan, dan menunjukkan hasil kerjanya.",
       "homeHint_female": "Misi mendapat utas: di sanalah {{name}} berbicara, meminta keputusan, dan menunjukkan hasil kerjanya.",
       "offline": "{{name}} sedang offline. Rencana dimulai saat ia kembali.",
-      "approvals": "Secara default, merge, deploy, dan rollback meminta persetujuan",
       "start": "Mulai misi",
       "created": "Misi dibuat: {{name}} sedang menyusun rencananya.",
       "who": "Siapa yang menulis kode"
@@ -10892,7 +10884,6 @@
       "participants": "Peserta",
       "participantsSearch": "Cari orang dan agen",
       "participantsEmpty": "Tidak ada yang bernama itu.",
-      "participantsHelp": "Agen yang ikut serta mendapat agendanya dan bisa menyiapkan ringkasan sebelumnya.",
       "location": "Lokasi atau tautan",
       "locationPlaceholder": "Ruangan, alamat, atau tautan panggilan",
       "description": "Deskripsi",
@@ -11186,7 +11177,6 @@
       "askLodi": "Minta ke {{name}}",
       "askPlaceholder": "Sebutkan apa yang perlu diubah. Misalnya: tambahkan penjualan per penjual",
       "askSend": "Minta",
-      "askHelp": "Tidak ada yang berubah sampai Anda menerapkannya.",
       "proposal": "{{name}} mengusulkan perubahan",
       "proposalAsked": "Anda meminta: “{{words}}”",
       "proposalSame": "Teksnya akan tetap sama. Coba minta dengan cara lain.",
@@ -12069,10 +12059,6 @@
         "worktree": "Setiap permintaan di worktree-nya sendiri, dengan Git, File, Layar, dan Terminal",
         "anyAi": "AI apa pun: Claude Code, Codex, OpenCode, atau model lewat kuncinya",
         "beside": "Edit file dan buka terminal di samping percakapan"
-      },
-      "removed": {
-        "paste": "Salin-tempel kode antara chat dan editor",
-        "watch": "Menunggui terminal sampai agen selesai"
       }
     },
     "title": "Kode",
@@ -12670,7 +12656,6 @@
     "edit": "Ubah",
     "editorLabel": "Teks {{title}}",
     "rename": "Ganti nama",
-    "renameHelp": "Tautan ke halaman ini mengikuti nama baru.",
     "renamed": "Nama halaman diganti.",
     "aside": "Tentang halaman ini",
     "outline": "Di halaman ini",
@@ -12696,7 +12681,6 @@
       "folderPlaceholder": "Proses",
       "title": "Judul",
       "folder": "Folder (opsional)",
-      "folderHelp": "Pakai / untuk subfolder: Proses/Penjualan.",
       "required": "Beri judul halaman ini."
     },
     "editor": {
@@ -12855,7 +12839,6 @@
     "deleteTitle": "Pindahkan {{title}} ke sampah?",
     "deleteText": "Halaman masuk ke sampah wiki selama 30 hari, dan bisa dipulihkan dari sana. Sementara itu, tautan ke halaman ini menjadi “halaman untuk dibuat”.",
     "deleted": "{{title}} dipindahkan ke sampah.",
-    "noBacklinksHint": "Belum ada halaman yang menautkan ke sini.",
     "allVersions": "Lihat semua {{count}} versi",
     "historyText": "Setiap simpanan adalah versi, lengkap dengan siapa yang membuatnya dan siapa yang memintanya.",
     "pickVersion": "Pilih versi untuk melihat apa yang berubah.",
@@ -12866,8 +12849,7 @@
       "count_other": "kali dipakai dalam 7 hari terakhir",
       "week_other": "{{count}} kali dirujuk minggu ini",
       "last": "{{name}} memakainya {{when}}",
-      "lastIn": "{{name}} memakainya {{when}}, saat menjawab di #{{channel}}",
-      "none": "Belum ada agen yang memakainya."
+      "lastIn": "{{name}} memakainya {{when}}, saat menjawab di #{{channel}}"
     },
     "editedWhen": "mengedit {{when}}",
     "access": {
@@ -13614,7 +13596,6 @@
   },
   "drive": {
     "title": "Drive",
-    "subtitle": "Semua yang dibuat atau diunggah orang dan agen.",
     "search": "Cari file",
     "loadMore": "Muat lebih banyak",
     "kind": "Jenis",
@@ -17704,14 +17685,14 @@
       "confirm": "Buka ekstensi agentes.chat",
       "toolbar": "Di menu ekstensi browser, pilih agentes.chat lalu klik Hubungkan.",
       "useCode": "Gunakan kode",
-      "private": "Kamu memilih tab tempat agen dapat bekerja.",
+      "private": "Agen hanya bekerja di tab yang dibukanya atau yang kamu bagikan.",
       "generate": "Buat kode",
       "setup": "Buka ekstensi agentes.chat di profil browser yang ingin Anda hubungkan.",
       "paste": "Tempel kode ini di ekstensi dalam 5 menit. Kode hanya berlaku sekali. Jangan bagikan kepada siapa pun.",
       "expired": "Kode telah kedaluwarsa. Buat yang baru.",
       "choose": "Pilih agen Anda",
       "agents": "Agen yang diizinkan",
-      "access": "Bagikan tab lewat ekstensi dan sampaikan permintaanmu lewat pesan langsung ke agen. Kamu bisa mengambil alih kapan saja.",
+      "access": "Sampaikan permintaanmu lewat pesan langsung. Agen membuka situs yang dibutuhkannya dan kamu bisa mengambil alih kapan saja.",
       "none": "Belum ada agen yang diizinkan",
       "empty": "Izinkan agen menggunakan browser di pengaturannya agar muncul di sini.",
       "remove": "Agen akan kehilangan akses ke peramban ini. Buat kode baru untuk menghubungkannya lagi."
@@ -19169,10 +19150,11 @@
         "bubbles": "Gelembung",
         "compact": "Ringkas",
         "toneDms": "Pesanku di pesan langsung",
-        "toneDmsHelp": "Dengan warna agen yang kamu ajak bicara",
+        "toneDmsHelp": "Netral atau sesuai warna agen",
         "toneChannels": "Pesanku di kanal",
         "toneChannelsPersonal": "Pesanku di grup",
-        "toneChannelsHelp": "Berwarna biru",
+        "toneChannelsHelp": "Netral atau biru",
+        "toneInk": "Netral",
         "toneLight": "Terang",
         "toneStrong": "Kuat",
         "openAt": "Saat membuka percakapan, bawa aku ke",
@@ -19478,6 +19460,15 @@
   "usageOverview": {
     "title": "Seberapa banyak yang terpakai",
     "situation": "Kondisi saat ini",
+    "pick": {
+      "label": "Akun",
+      "all": "Semua akun"
+    },
+    "details": "Lihat detail",
+    "limits": "Batas saat ini",
+    "removedNote": "Akun ini sudah tidak ada di komputer mana pun. Penggunaannya tetap dihitung di sini.",
+    "oldNote": "Penggunaan dari sebelum akun dicatat, jadi tidak diketahui lewat akun mana.",
+    "apiNone": "Tidak ada agen yang berpikir lewat API sekarang.",
     "state": {
       "short": "Akan habis",
       "at": "Sudah di batas",
@@ -19554,6 +19545,7 @@
     },
     "days": {
       "label": "Token per hari dan per model",
+      "byAccount": "Token per hari dan per akun",
       "average": "rata-rata hari kerja · {{value}}",
       "ahead": "sisa hari, dengan laju hari ini",
       "today": "hari ini",
@@ -19561,7 +19553,10 @@
     },
     "byModel": "Per model",
     "byAgent": "Per agen",
+    "byAccount": "Per akun",
+    "notUsed": "Tidak dipakai di periode ini",
     "otherModels_other": "{{count}} model lain",
+    "otherAccounts_other": "{{count}} akun lain",
     "kinds": {
       "label": "Token per jenis",
       "input": "Masukan",
@@ -20144,7 +20139,7 @@
       "waitResult": "Yang ditunggu {{name}} sudah masuk",
       "other": "Pemberitahuan untuk {{name}}",
       "joined_other": "{{who}} bergabung ke kanal",
-      "joinedBy_other": "{{who}} bergabung ke kanal · ditambahkan oleh {{by}}",
+      "joinedBy_other": "{{by}} menambahkan {{who}} ke kanal",
       "left": "{{who}} keluar dari kanal",
       "wakeSkipped": "Sebutan dari {{name}} tidak sampai ke {{agents}}",
       "wakeSkippedAnon": "Sebutan dari {{name}} tidak sampai ke agen lain",
@@ -22313,8 +22308,6 @@
       "computerWait": "Menunggu komputer",
       "computerWaitNext": "Lanjut saat komputer siap",
       "computerOfflineNext": "Lanjut saat komputer menyala",
-      "okNext": "Lanjut saat ada yang menyetujui",
-      "answerNext": "Lanjut saat ada yang menjawab",
       "back": "Lanjut {{when}}",
       "whenRenews": "saat diperbarui",
       "whenSoon": "sebentar lagi"
@@ -22658,7 +22651,6 @@
   },
   "dashboards": {
     "title": "Dasbor",
-    "subtitle": "Angka dan grafik yang dijaga tetap terbaru oleh agen.",
     "new": "Dasbor baru",
     "back": "Dasbor",
     "home": "Berandaku",
@@ -23071,8 +23063,6 @@
     "agent": "Agen",
     "role": "Peran",
     "remove": "Keluarkan {{name}}",
-    "admins": "Administrator selalu bisa melihat.",
-    "adminsPersonal": "Orang yang mengelola ruang ini juga bisa melihatnya.",
     "copyLink": "Salin tautan",
     "copied": "Tautan disalin.",
     "onlyHere": "Orang di luar percakapan ini tidak akan bisa membuka tautannya.",
@@ -25251,6 +25241,20 @@
       "needs": "Akun layanan Google Cloud dengan kunci JSON-nya, yang diundang di Play Console. Layar berikutnya menunjukkan alamat yang perlu diundang.",
       "done": "{{name}} bisa melihat aplikasimu: {{account}}. Setiap rilis menanyakan kamu."
     },
+    "heygen": {
+      "name": "HeyGen",
+      "text": "Agen membuat video avatar AI di akun HeyGen-mu, dari naskah atau ide singkat.",
+      "how": "Masuk dengan kode, dalam satu menit",
+      "asks": "Setiap video menanyakan kamu",
+      "can": {
+        "1": "Membuat video avatar dari naskah atau ide singkat",
+        "2": "Memakai avatar, suara, gaya, dan templatmu",
+        "3": "Menemukan videomu dan mengunduhnya untuk dibagikan",
+        "ask": "Membuat, mengubah, atau menghapus apa pun di HeyGen selalu meminta persetujuanmu"
+      },
+      "needs": "Akun HeyGen. Kamu masuk sekali, dengan mengetik kode di situs HeyGen.",
+      "done": "{{name}} sekarang membuat video di HeyGen sebagai {{account}}."
+    },
     "flow": {
       "title": "{{plugin}} di {{name}}",
       "doneTitle": "{{plugin}} terhubung",
@@ -25261,6 +25265,7 @@
         "scan": "Membuat kode",
         "signIn": "Masuk ke akun",
         "ask": "Menunggu akses",
+        "device": "Masuk dengan kode",
         "check": "Memeriksa akun"
       },
       "goesOn": "Prosesnya berlanjut sendiri. Kamu bisa menutup jendela ini.",
@@ -25270,6 +25275,7 @@
       "whenAllowed": "Prosesnya berlanjut sendiri setelah kamu mengizinkannya di halaman layanan.",
       "whenInvited": "Prosesnya berlanjut sendiri setelah undangan diterima.",
       "whenApiOn": "Prosesnya berlanjut sendiri setelah API diaktifkan.",
+      "whenTyped": "Prosesnya berlanjut sendiri setelah kamu mengetik kodenya.",
       "continue": "Lanjutkan",
       "connect": "Hubungkan",
       "tryAgain": "Coba lagi",
@@ -25337,6 +25343,13 @@
       "waitingApi": "Menunggu API. {{name}} memeriksanya sendiri.",
       "apiText": "Satu langkah lagi: aktifkan Google Play Developer Reporting API di proyek akun layanan.",
       "openApi": "Buka di Google Cloud"
+    },
+    "deviceFlow": {
+      "text": "Buka {{plugin}}, masuk ke akun yang akan dipakai {{name}}, lalu ketik kode ini.",
+      "code": "Kode untuk diketik di {{plugin}}",
+      "open": "Buka {{plugin}}",
+      "expired": "Kode sudah kedaluwarsa.",
+      "newCode": "Dapatkan kode lain"
     },
     "state": {
       "ready": "Sudah terbaru",

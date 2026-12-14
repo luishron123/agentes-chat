@@ -122,7 +122,10 @@ export type SettingRowProps = SettingRowHelp & {
   under?: ReactNode;
   /** The whole row is a button that opens something, a chevron at its end. It takes no ⓘ (a button can't hold one). */
   onOpen?: () => void;
-  /** A setting that only applies while the row above is on: in from that row's words, no hairline between them. */
+  /**
+   * A setting that only applies while the row above is on: on that row's edge, its title in the body's weight; in
+   * `SettingRows` the two are one group, a step of room apart from the rows around them.
+   */
   nested?: boolean;
   className?: string;
   /** The control (a switch, a select) or the row's actions, at its end; several wrap rather than squeeze. */

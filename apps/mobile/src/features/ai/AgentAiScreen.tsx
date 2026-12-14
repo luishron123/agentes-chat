@@ -674,7 +674,14 @@ function AgentAiPage({ agentId, from, adding: addingNow = false }: AgentAiProps)
           <LoadFailed onRetry={() => void brain.refetch()} />
         ) : (
           <>
-            <GroupedHeader>{t("agentPage.work.brain.account")}</GroupedHeader>
+            {/* Where it goes at its limit is read on a tap: the rows say what it thinks with now. */}
+            <GroupedHeader
+              {...(limitLine
+                ? { hint: { name: t("common.about", { label: t("agentPage.work.brain.account") }), text: limitLine } }
+                : {})}
+            >
+              {t("agentPage.work.brain.account")}
+            </GroupedHeader>
             {choice.loading && rows.length === 0 ? (
               <SkeletonList rows={2} />
             ) : (
@@ -773,9 +780,7 @@ function AgentAiPage({ agentId, from, adding: addingNow = false }: AgentAiProps)
                 {t("connectAi.accountsLocked", { name: pairer?.name.split(" ")[0] ?? "", computer })}
               </Note>
             ) : null}
-            {accountNote || limitLine ? (
-              <GroupedFooter>{[accountNote, limitLine].filter(Boolean).join("\n")}</GroupedFooter>
-            ) : null}
+            {accountNote ? <GroupedFooter>{accountNote}</GroupedFooter> : null}
             {kind && (ownFirst || addsOne) ? (
               <>
                 <Gap />

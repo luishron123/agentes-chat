@@ -83,6 +83,7 @@ export function ChatDock({
   wallSize,
   backdrop,
   keyboardAt,
+  greeting,
   banner,
   org,
   notices,
@@ -206,6 +207,8 @@ export function ChatDock({
     bottomPad: number;
     wallSize: { width: number; height: number } | null;
     keyboardAt: ReturnType<typeof useReanimatedKeyboardAnimation>;
+    /** The day's greeting (`ChannelWelcome` on the composer): over the box, the way to the end over it. */
+    greeting?: ReactNode;
     banner: ReturnType<typeof noAiBanner>;
     awayAsk: ReturnType<typeof useAwayAsk>;
     meId: string | null;
@@ -242,6 +245,9 @@ export function ChatDock({
           </Animated.View>
         </FarGate>
       ) : null}
+      {/* The day's greeting stands on the box, under the way to the end. The "@" picker, when open, comes between
+          it and the box. */}
+      {greeting}
       {/* The "@" picker, right above the box and outside it: the box's height insets the list, and the picker
           comes and goes with each key typed. */}
       {/* Its rest padding moves on the UI thread with the keyboard; the fold's room is added around it. */}

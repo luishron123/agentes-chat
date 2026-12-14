@@ -79,12 +79,11 @@ export function useDirectoryData(orgId: string, enabled: boolean) {
       const agent = agentByHandle.get(handle.toLowerCase());
       return agent ? (lookOf(agent)?.color ?? "sky") : undefined;
     };
-    /** A name's color in the bubbles, on a light and a dark surface: an agent's own, a person's role's; none: the ink. */
+    /** Only a person's role colors the byline. The agent's face already carries its color. */
     const nameColorOf = (author: Message["author"]) => {
-      const color =
-        author.type === "agent"
-          ? (lookOf(anyAgent(author.id ?? ""))?.color ?? "sky")
-          : memberRoleColor(memberById.get(author.id ?? "") ?? { role: "member" }, roles.data?.roles ?? []);
+      if (author.type !== "person" || !author.id) return undefined;
+      const member = memberById.get(author.id);
+      const color = member && memberRoleColor(member, roleList);
       if (!color) return undefined;
       const [top, deep] = agentGradient(color as AgentColor);
       return [deep, top] as const;

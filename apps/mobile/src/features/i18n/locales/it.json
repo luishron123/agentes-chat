@@ -832,7 +832,6 @@
     "thinksWith": "Pensa con {{label}}"
   },
   "team": {
-    "entry": "Organigramma e canali",
     "sectorLead": "Responsabile: {{name}}",
     "sectorBackup": "Sostituto: {{name}}"
   },
@@ -1448,7 +1447,6 @@
       "description": "Descrizione (facoltativa)",
       "who": "Chi la fa",
       "agentStarts": "L'agente inizia appena crei l'attività.",
-      "details": "Dettagli",
       "due": "Scadenza",
       "dueChoice": {
         "none": "Nessuna",
@@ -1499,18 +1497,11 @@
     "title": "Memoria",
     "search": "Cerca nei ricordi",
     "all": "Tutti",
-    "sky": "Costellazione",
     "recent": "Appena imparati",
     "mostUsed": "Più usati",
     "noMatch": "Nessun ricordo con questo.",
     "gone": "Questo ricordo non esiste più.",
     "of": "La memoria di {{name}}",
-    "line_one": "{{name}} · usato {{count}} volta",
-    "line_many": "{{name}} · usato {{count}} volte",
-    "line_other": "{{name}} · usato {{count}} volte",
-    "agentLine_one": "{{count}} ricordo",
-    "agentLine_many": "{{count}} ricordi",
-    "agentLine_other": "{{count}} ricordi",
     "uses_one": "Usato {{count}} volta",
     "uses_many": "Usato {{count}} volte",
     "uses_other": "Usato {{count}} volte",
@@ -1537,7 +1528,6 @@
     "undoneByYou": "Annullato da te"
   },
   "wiki": {
-    "map": "Mappa delle pagine",
     "graph": "Collegamenti",
     "links_one": "{{count}} collegamento",
     "links_other": "{{count}} collegamenti",
@@ -1804,10 +1794,6 @@
         "setup": "Configurazione dello spazio di lavoro",
         "desktop": "Schermo del computer"
       },
-      "asksYou": "Merge e pubblicazione chiedono la tua approvazione, a meno che l'agente non chieda mai.",
-      "asksOwner": "Merge e pubblicazione chiedono l'approvazione di {{name}}, a meno che l'agente non chieda mai.",
-      "asksOwnerRole": "Il merge e la pubblicazione chiedono l'approvazione di chi ha il ruolo {{role}}, a meno che l'agente non chieda mai.",
-      "asksAdmins": "Merge e pubblicazione chiedono l'approvazione di un admin, a meno che l'agente non chieda mai.",
       "empty": "Per ora, solo conversazione."
     }
   },
@@ -1817,9 +1803,6 @@
     "back": "{{computer}} è tornato",
     "whoOne": "{{name}} lo sta aspettando",
     "whoMany": "{{names}} lo stanno aspettando",
-    "tasks_one": "{{count}} attività",
-    "tasks_many": "{{count}} attività",
-    "tasks_other": "{{count}} attività",
     "switch": "Cambia computer",
     "dismiss": "Chiudi avviso",
     "rowWaiting": "In attesa di {{computer}}",
@@ -1838,8 +1821,6 @@
     },
     "sheet": {
       "title": "Cambia il computer",
-      "descOne": "Scegli dove lavora {{names}} da ora in poi.",
-      "descMany": "Scegli dove lavorano {{names}} da ora in poi.",
       "where": "Dove",
       "who": "Chi cambia",
       "hint": "Le attività che hanno già modificato file su {{computer}} lo aspettano.",
@@ -1981,7 +1962,6 @@
   },
   "computer": {
     "pick": "Scegli un computer",
-    "pickHelp": "Scegli uno dei computer accesi.",
     "noScreenHelp": "Consenti schermo o browser in Accesso.",
     "openAccess": "Apri Accesso"
   },
@@ -2419,8 +2399,6 @@
     "keyRow": "Una chiave",
     "keyRowSub": "Paghi a consumo, direttamente al fornitore",
     "stepOf": "{{step}} di {{total}}",
-    "forAgent": "Per {{name}}. L'account resta su {{computer}}.",
-    "forAgent_female": "Per {{name}}. L'account resta su {{computer}}.",
     "useOn": "Usa per {{name}}",
     "useOn_female": "Usa per {{name}}"
   },
@@ -2871,14 +2849,12 @@
     "bySelfUntil": "Scritto da {{name}} · {{when}}"
   },
   "dashboards": {
-    "homeRow": "Solo tu",
     "create": "Crea",
     "routineTarget": "il suo widget",
     "pin": {
       "which": "Quale grafico"
     },
     "organize": {
-      "hint": "Tieni premuto un widget per trascinarlo, o usa le frecce. Fatto salva l'ordine.",
       "holdHint": "Tieni premuto e trascina per spostarlo.",
       "up": "Sposta su",
       "down": "Sposta giù",
@@ -2891,13 +2867,11 @@
     "pinned": "Fissata in alto",
     "unpinned": "Rimossa dai fissati",
     "widget": {
-      "caresFor": "{{name}} se ne occupa",
       "refreshing": "{{name}} lo sta aggiornando.",
       "scheduleSaved": "Ora si aggiorna {{schedule}}",
       "alertSaved": "Avviso salvato",
       "removed": "Widget rimosso. La sua routine si è fermata.",
       "routine": "La sua routine",
-      "onBoard": "Dove si trova",
       "title": "Titolo",
       "titlePlaceholder": "Un nome breve per il widget",
       "titleSaved": "Titolo salvato"

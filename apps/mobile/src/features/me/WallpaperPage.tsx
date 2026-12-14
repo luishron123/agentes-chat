@@ -12,7 +12,6 @@ import {
   type WallpaperHue,
   wallpaperHueOf,
 } from "@agenteschat/client/lib/wallpaper";
-import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
 import type { AgentColorName } from "@agenteschat/ui/agent/engine";
 import { WALLPAPER_LIFT, WALLPAPER_PAGE } from "@agenteschat/ui/sky/wallpaper";
 import { useState } from "react";
@@ -148,8 +147,8 @@ export function WallpaperPage({ target }: { target: WallpaperTarget }) {
   const ownHue: WallpaperHue | null = !dm ? null : agent ? wallpaperHueOf(color) : sampleHue;
   // For every conversation "auto" follows each one: its tile shows a band of a few agents' colors.
   const autoBands = !one;
-  const { style, tone } = chatLookOf(prefs, dm, isPersonal(org), "phone");
-  const mine = bubbleFill(dm ? color : "sky", tone, colors.bg, scheme === "dark");
+  const { style, tone } = chatLookOf(prefs, dm);
+  const mine = bubbleFill(dm ? color : "sky", tone, colors, scheme === "dark");
   const others = defaultWallpaperOf(prefs);
   const own = one ? conversationWallpaperOf(prefs, one) : undefined;
   // What is checked: this conversation's own choice (none: "Same as other conversations"), or the one for all.

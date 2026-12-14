@@ -58,11 +58,12 @@ describe("a channel's members", () => {
     return file.slice(at, next < 0 ? undefined : next);
   };
 
-  test("the list is a pushed list under the large title, read again on a pull, the search first under the title", () => {
+  test("the list is a pushed list under the large title, read again on a pull, the search first, no caption", () => {
     const list = screen("ChannelMembersScreen");
     expect(list).toMatch(/<PushedLargeTitle\s+title=\{t\("shell\.members"\)\}\s+grouped\s+keyboard\s+refreshControl=/);
     expect(list).toContain("const pull = usePullRefresh(roster.refetch);");
-    expect(list.indexOf("<SearchField")).toBeLessThan(list.indexOf('t("channelMembers.caption")'));
+    expect(list.indexOf("<SearchField")).toBeGreaterThan(-1);
+    expect(list).not.toContain('t("channelMembers.caption")');
     expect(list).toContain("<Locked when={removal.pending}");
   });
 

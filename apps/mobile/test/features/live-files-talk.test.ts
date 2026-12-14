@@ -449,6 +449,29 @@ describe("a picture's, a video's and a PDF's conversation (ADR 0208)", () => {
   });
 });
 
+describe("a message whose talk is its file's comments (ADR 0199, addendum of 2026-12-14)", () => {
+  test("one picture, video, PDF or page: only its comments line, and Responder opens them", () => {
+    const row = src("features/chat/MessageRow.tsx");
+    // Its thread's link and "is replying in the thread" give way to the comments line its files draw.
+    expect(row).toContain("const talkFile = talkFileOf(artifactRefs(meta), () => oneFile, m);");
+    expect(row).toContain("const thread = talkFile ? undefined : threadIn;");
+    expect(row).toContain("const replying = talkFile ? undefined : replyingIn;");
+    // Responder in the conversation pushes the comments; in a thread it quotes as before.
+    const screen = src("features/chat/ChatScreen.tsx");
+    expect(screen).toContain("const file = isThread ? null : messageTalkFile(qc, orgId, m);");
+    expect(screen).toContain("if (!file) return quoteReply(m);");
+    expect(screen).toContain("openFileTalkOf(api, qc, orgId, file)");
+    // No "Responder em thread" on it: its comments are where its talk goes. A thread it started earlier keeps
+    // "Abrir thread", the phone's only way back to it.
+    expect(src("features/chat/sheets.tsx")).toContain(
+      "!inThread && !m.local && (thread || !messageTalkFile(qc, orgId, m))",
+    );
+    const hooks = src("features/live-files/talk/hooks.ts");
+    expect(hooks).toContain("if (m.threadId || m.local) return null;");
+    expect(hooks).toContain("router.push(chatHref(at.channelId, at.rootId));");
+  });
+});
+
 describe("the conversation pushed over the file (ADR 0208)", () => {
   test("every file pushes its conversation, its back coming back to the file; no sheet over it", () => {
     const hooks = src("features/live-files/talk/hooks.ts");

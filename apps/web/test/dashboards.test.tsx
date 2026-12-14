@@ -102,7 +102,7 @@ describe("Dashboards: in the sidebar's More, and the list (ADR 0135 §14)", () =
     const home = within(section("Meu Início")).getByRole("link", { name: /Meu Início/ });
     expect(home.getAttribute("href")).toBe(`/org/${ORG_ID}/home`);
     const workspace = section("Do workspace");
-    // Its heading is its name and count: who sees it is the group's name already.
+    // Its heading is its name: who sees it is the group's name already.
     expect(workspace.textContent).not.toContain("todo mundo vê");
     expect(within(workspace).getByRole("link", { name: "Acme hoje" }).textContent).toContain("Criado por você");
     const roles = section("Dos seus cargos");

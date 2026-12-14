@@ -25,7 +25,8 @@ const meets = (a: MarkBox, b: MarkBox) =>
  * The boxes of the chart's words. `now` goes up and to the left of its point (to the right of it near the plot's
  * left edge, under it where the limit's tag is), clear of the dashed line going on to the right. The end goes over
  * its point (`end`), else under it, else nowhere: the point stays, and its words are in the chart's tip and label.
- * At the limit there is no dashed line (`renew`): when it renews goes low in the red stretch, at its end.
+ * At the limit there is no dashed line (`renew`): when it renews goes low in the red stretch, at its end, over the
+ * bars it would sit on (today's, where the limit was reached).
  */
 export function burnMarks({
   width,
@@ -37,6 +38,7 @@ export function burnMarks({
   endWidth,
   renew,
   tag,
+  bars = [],
 }: {
   width: number;
   height: number;
@@ -51,6 +53,8 @@ export function burnMarks({
   renew: boolean;
   /** The limit's tag, at the plot's left over the limit's line. */
   tag: MarkBox | null;
+  /** The bars as drawn: when it renews keeps off them. */
+  bars?: readonly MarkBox[];
 }): { now: MarkBox | null; end: MarkBox | null } {
   const inside = (b: MarkBox) => b.left >= 0 && b.left + b.width <= width && b.top >= 0 && b.top + b.height <= height;
   const clear = (b: MarkBox, ...others: (MarkBox | null)[]) => inside(b) && others.every((o) => !o || !meets(b, o));
@@ -64,7 +68,9 @@ export function burnMarks({
   }
   if (renew) {
     const low = { left: width - endWidth, top: height - line - OFF, width: endWidth, height: line };
-    return { now: nowBox, end: clear(low, nowBox, tag) ? low : null };
+    const below = bars.filter((b) => meets({ ...low, top: 0, height }, b));
+    const lifted = { ...low, top: Math.min(low.top, ...below.map((b) => b.top - GAP - line)) };
+    return { now: nowBox, end: clear(lifted, nowBox, tag) ? lifted : null };
   }
   if (!end) return { now: nowBox, end: null };
   const [x, y] = end;

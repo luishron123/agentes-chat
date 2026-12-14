@@ -808,7 +808,6 @@
     "thinksWith": "Denkt mit {{label}}"
   },
   "team": {
-    "entry": "Organigramm und Kanäle",
     "sectorLead": "{{name}} leitet",
     "sectorBackup": "{{name}} vertritt"
   },
@@ -1368,7 +1367,6 @@
       "description": "Beschreibung (optional)",
       "who": "Wer sie erledigt",
       "agentStarts": "Der Agent startet, sobald du die Aufgabe erstellst.",
-      "details": "Details",
       "due": "Fällig",
       "dueChoice": {
         "none": "Keins",
@@ -1419,16 +1417,11 @@
     "title": "Gedächtnis",
     "search": "Erinnerungen durchsuchen",
     "all": "Alle",
-    "sky": "Sternbild",
     "recent": "Gerade gelernt",
     "mostUsed": "Am meisten genutzt",
     "noMatch": "Keine Erinnerung dazu.",
     "gone": "Diese Erinnerung gibt es nicht mehr.",
     "of": "Gedächtnis von {{name}}",
-    "line_one": "{{name}} · {{count}}-mal genutzt",
-    "line_other": "{{name}} · {{count}}-mal genutzt",
-    "agentLine_one": "{{count}} Erinnerung",
-    "agentLine_other": "{{count}} Erinnerungen",
     "uses_one": "{{count}}-mal genutzt",
     "uses_other": "{{count}}-mal genutzt",
     "confirmed": "Von einer Person bestätigt",
@@ -1454,7 +1447,6 @@
     "undoneByYou": "Von dir rückgängig gemacht"
   },
   "wiki": {
-    "map": "Seitenkarte",
     "graph": "Verknüpfungen",
     "links_one": "{{count}} Verknüpfung",
     "links_other": "{{count}} Verknüpfungen",
@@ -1714,10 +1706,6 @@
         "setup": "Workspace-Einrichtung",
         "desktop": "Computerbildschirm"
       },
-      "asksYou": "Mergen und Veröffentlichen fragen nach deiner Freigabe, außer der Agent fragt nie.",
-      "asksOwner": "Mergen und Veröffentlichen fragen nach der Freigabe von {{name}}, außer der Agent fragt nie.",
-      "asksOwnerRole": "Mergen und Veröffentlichen brauchen die Freigabe einer Person mit der Rolle {{role}}, außer der Agent fragt nie.",
-      "asksAdmins": "Mergen und Veröffentlichen fragen nach der Freigabe eines Admins, außer der Agent fragt nie.",
       "empty": "Vorerst nur Unterhaltung."
     }
   },
@@ -1727,8 +1715,6 @@
     "back": "{{computer}} ist wieder da",
     "whoOne": "{{name}} wartet darauf",
     "whoMany": "{{names}} warten darauf",
-    "tasks_one": "{{count}} Aufgabe",
-    "tasks_other": "{{count}} Aufgaben",
     "switch": "Computer wechseln",
     "dismiss": "Hinweis schließen",
     "rowWaiting": "Wartet auf {{computer}}",
@@ -1744,8 +1730,6 @@
     },
     "sheet": {
       "title": "Computer wechseln",
-      "descOne": "Wähle, wo {{names}} ab jetzt arbeitet.",
-      "descMany": "Wähle, wo {{names}} ab jetzt arbeiten.",
       "where": "Wohin",
       "who": "Wer wechselt",
       "hint": "Aufgaben, die schon Dateien auf {{computer}} geändert haben, warten auf ihn.",
@@ -1882,7 +1866,6 @@
   },
   "computer": {
     "pick": "Computer wählen",
-    "pickHelp": "Wähle einen der eingeschalteten Computer.",
     "noScreenHelp": "Erlaube Bildschirm oder Browser unter Zugriff.",
     "openAccess": "Zugriff öffnen"
   },
@@ -2316,8 +2299,6 @@
     "keyRow": "Ein Schlüssel",
     "keyRowSub": "Du zahlst nach Nutzung, direkt an den Anbieter",
     "stepOf": "{{step}} von {{total}}",
-    "forAgent": "Für {{name}}. Das Konto bleibt auf {{computer}}.",
-    "forAgent_female": "Für {{name}}. Das Konto bleibt auf {{computer}}.",
     "useOn": "Für {{name}} verwenden",
     "useOn_female": "Für {{name}} verwenden"
   },
@@ -2761,14 +2742,12 @@
     "bySelfUntil": "Geschrieben von {{name}} · {{when}}"
   },
   "dashboards": {
-    "homeRow": "Nur du",
     "create": "Erstellen",
     "routineTarget": "sein Widget",
     "pin": {
       "which": "Welches Diagramm"
     },
     "organize": {
-      "hint": "Halte ein Widget gedrückt, um es zu ziehen, oder nutze die Pfeile. Fertig speichert die Reihenfolge.",
       "holdHint": "Gedrückt halten und ziehen, um es zu verschieben.",
       "up": "Nach oben",
       "down": "Nach unten",
@@ -2781,13 +2760,11 @@
     "pinned": "Oben angeheftet",
     "unpinned": "Gelöst",
     "widget": {
-      "caresFor": "{{name}} kümmert sich darum",
       "refreshing": "{{name}} aktualisiert es.",
       "scheduleSaved": "Es aktualisiert sich jetzt {{schedule}}",
       "alertSaved": "Alarm gespeichert",
       "removed": "Widget entfernt. Seine Routine wurde gestoppt.",
       "routine": "Seine Routine",
-      "onBoard": "Wo es ist",
       "title": "Titel",
       "titlePlaceholder": "Ein kurzer Name für das Widget",
       "titleSaved": "Titel gespeichert"

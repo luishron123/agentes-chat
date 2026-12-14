@@ -260,6 +260,8 @@ describe("by how each stands (direction A)", () => {
     expect(page).toContain('<AgentFace agentId={agentId} size={WHO_FACE} mode={working ? "run" : "idle"} />');
     expect(page).toContain("const WHO_FACE = 36;");
     expect(page).toContain('<GroupedField label={t("taskManager.now")} stacked>');
+    // "Now" only before the first step: after it, the live step says it.
+    expect(page).toContain("now={working && task.steps === 0 ? taskNowWords(t, i18n.language, task) : null}");
     // What it asks: the server's own request and its actions, no new endpoint.
     expect(page).toContain("useApproveNow(a)");
     expect(page).toContain("useRefuseApproval(a)");

@@ -106,12 +106,10 @@ export function taskWaitWords(
   switch (reason) {
     case "ok":
       // "Esperando você" only when the ok was asked of you; someone else's says whose turn it is without naming them.
-      return {
-        state: s(waitsOnYou(task) ? waitKey(reason) : "taskManager.state.okOther"),
-        next: s("taskManager.wait.okNext"),
-      };
+      // What comes after an ok or an answer goes without saying.
+      return { state: s(waitsOnYou(task) ? waitKey(reason) : "taskManager.state.okOther"), next: null };
     case "answer":
-      return { state: s(waitKey(reason)), next: s("taskManager.wait.answerNext") };
+      return { state: s(waitKey(reason)), next: null };
     // One state whatever holds the turn (its computer's room or its plan sign-in's): it waits its turn in line.
     case "computer_busy":
       return { state: s(waitKey(reason)), next: null };

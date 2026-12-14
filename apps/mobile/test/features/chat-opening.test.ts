@@ -21,7 +21,9 @@ describe("a conversation opening", () => {
   test("what its first frame doesn't show waits for it: the read mark, the channel's greeting, the peeking face", () => {
     const chat = chatScreenSource();
     expect(chat).toMatch(/\{settled \? \(\s*<ReadMark/);
-    expect(chat).toContain("{channel && !dm && !isThread && member && showList && settled ? (");
+    expect(chat).toContain(
+      "const greets = channel && !dm && !isThread && member && showList && settled ? channel : null;",
+    );
     expect(chat).toContain("{peekAgentId && showList && settled ? <ChatPeek");
     expect(chat).toContain("const pull = usePullPastEnd(listScroll, peekAgentId !== null && settled);");
   });

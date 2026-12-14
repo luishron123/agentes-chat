@@ -1,4 +1,5 @@
 import { type SQL, sql } from "@agenteschat/db";
+import { isMediaFileSql, oneFileOf } from "./live/media";
 import type { AgentRun } from "./runs";
 
 /**
@@ -17,10 +18,19 @@ export const inChannelRun = (r: SQL) =>
  * while the channel replies in threads, or by a message that asked for it (`asked`: "/thread", `threadAsk`), in a
  * regular channel or a DM. Read once, when the run is created.
  */
-export const repliesInThreadSql = (channelId: string, threadId: string | null, asked: boolean | SQL = false) =>
-  sql<boolean>`(${threadId}::uuid is null and exists (select 1 from channels rc where rc.id = ${channelId}::uuid
-    and ((rc.kind = 'channel' and rc.reply_in_threads)
-      or (rc.kind in ('channel', 'dm') and ${asked === true ? sql`true` : asked === false ? sql`false` : asked}))))`;
+export const repliesInThreadSql = (
+  channelId: string,
+  threadId: string | null,
+  meta: Record<string, unknown> | null | undefined,
+  asked: boolean | SQL = false,
+) => {
+  // One media file defaults to comments (ADR 0199). An explicit /thread still owns its conversation, even in a DM.
+  const file = threadId ? null : oneFileOf(meta);
+  const explicit = asked === true ? sql`true` : asked === false ? sql`false` : asked;
+  return sql<boolean>`(${threadId}::uuid is null and exists (select 1 from channels rc where rc.id = ${channelId}::uuid
+    and ((rc.kind = 'channel' and rc.reply_in_threads${file ? sql` and not ${isMediaFileSql(file)}` : sql``})
+      or (rc.kind in ('channel', 'dm') and ${explicit}))))`;
+};
 
 /**
  * SQL: the message `messageId`, a person's, asked for its answer in the thread under it ("/thread", `threadAsk`).

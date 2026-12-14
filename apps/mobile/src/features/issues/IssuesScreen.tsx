@@ -399,7 +399,6 @@ function Column({
   unread: ReadonlyMap<string, UnreadTask>;
 }) {
   const { t } = useTranslation();
-  const c = useColors();
   const columnLabel = useColumnLabel();
   // A task that moves to another stage while the person watches leaves this column and fades into its new one;
   // the rest slide into place. The cards there when the board loads don't each fade.
@@ -413,7 +412,7 @@ function Column({
     });
   let card = 0;
   return (
-    <View style={[styles.column, { width, backgroundColor: c.sunken }]}>
+    <View style={[styles.column, { width }]}>
       <LayoutAnimationConfig skipEntering>
         {b.groups.length === 0 ? (
           <Animated.View {...fade}>

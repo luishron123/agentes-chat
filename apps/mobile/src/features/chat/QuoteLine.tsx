@@ -63,7 +63,12 @@ export function QuoteLine({
 
 /** Where each style's face and words stand in a row (`styles.msg`, `lookRows`): the curve runs from one to the other. */
 const FACE_MIDDLE = { comfortable: 31, left: 31, bubbles: 25, compact: MSG_INSET + COMPACT_FACE / 2 };
-const WORDS_START = { comfortable: 59, left: 59, bubbles: 48, compact: ROW_BODY_INSET.compact.left };
+const WORDS_START = {
+  comfortable: 59,
+  left: 59,
+  bubbles: ROW_BODY_INSET.bubbles.left,
+  compact: ROW_BODY_INSET.compact.left,
+};
 
 /** Where a line above a row starts: at the row's words. */
 export const aboveInset = (look: RowLook) => (look.faces ? WORDS_START[look.style] : rowBodyInset(look).left);
@@ -86,7 +91,7 @@ export function QuoteAbove({
   const start = aboveInset(look);
   return (
     <View style={[styles.above, { paddingLeft: start, marginTop: gap }]}>
-      {look.faces ? (
+      {look.faces && look.style !== "bubbles" ? (
         <View style={[styles.curve, { left: middle - 1, width: start - middle - 4, borderColor: c.line2 }]} />
       ) : null}
       <QuoteLine reply={reply} onJump={onJump} />

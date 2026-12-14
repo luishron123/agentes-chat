@@ -272,7 +272,8 @@ describe("Responder on a media-only message that just arrived", () => {
   const kinds = [
     ["a GIF", { media: GIF_MEDIA }, ".ac-gif"],
     ["a sticker", { media: { kind: "sticker", agentId: ADA_ID, mood: "love" } }, "canvas[role=img]"],
-    ["an image", "image", ".artifact-tile[data-media] img"],
+    // One picture or one PDF alone opens its comments instead (file-comments.test.tsx): two pictures, a zip.
+    ["two images", "image", ".artifact-tile[data-media] img"],
     ["a file", "file", ".artifact-tile[data-kind='file']"],
     ["a voice message", { voice: { clipId: "clip-1", durationMs: 4000, peaks: [0.2, 0.6, 0.4] } }, ".ac-voice"],
   ] as const;
@@ -286,9 +287,14 @@ describe("Responder on a media-only message that just arrived", () => {
           (await api.artifacts.upload(ORG_ID, new File([new Uint8Array([137, 80, 78, 71])], name, { type }))).id;
         const realMeta =
           meta === "image"
-            ? { artifacts: [{ id: await upload("tela.png", "image/png"), version: 1 }] }
+            ? {
+                artifacts: [
+                  { id: await upload("tela.png", "image/png"), version: 1 },
+                  { id: await upload("tela-2.png", "image/png"), version: 1 },
+                ],
+              }
             : meta === "file"
-              ? { artifacts: [{ id: await upload("notas.pdf", "application/pdf"), version: 1 }] }
+              ? { artifacts: [{ id: await upload("notas.zip", "application/zip"), version: 1 }] }
               : meta;
         const r = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
         await settle(6);

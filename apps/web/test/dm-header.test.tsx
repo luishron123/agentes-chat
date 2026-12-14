@@ -13,6 +13,7 @@ import {
   ORG_ID,
   seedDm,
   seedState,
+  withChatPrefs,
   withRightHand,
 } from "./fake-api";
 import { headerSearchBox, renderApp, screen, settle } from "./render";
@@ -138,7 +139,7 @@ describe("the DM's search is the channel's, held to the DM", () => {
     await click(within(panel).getByRole("button", { name: "Ir para a mensagem de Ada" }));
     expect(screen().queryByRole("complementary", { name: "Resultados da busca" })).toBeNull();
     const row = document.querySelector(`article[data-message-id="m-${dm}"]`);
-    expect(row?.classList.contains("ac-msg--focus")).toBe(true);
+    expect(row?.hasAttribute("data-message-focus")).toBe(true);
   });
 
   test("a DM opened for the first time, after the DM list loaded, holds its search to it too", async () => {
@@ -164,7 +165,7 @@ describe("where Lodi's name comes from", () => {
   const story = "O nome vem de lodestar, a estrela que guia os navegantes.";
   const cardOf = async (state: FakeState) => {
     seedDm(state, { type: "agent", id: LODI_ID });
-    await go(state, `dm/agent/${LODI_ID}`);
+    await go(withChatPrefs(state, { dmStyle: "comfortable" }), `dm/agent/${LODI_ID}`);
     await click(document.querySelector("article .profile-trigger--name") as HTMLElement);
     return screen().getByRole("dialog", { name: "Perfil" });
   };

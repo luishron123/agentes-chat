@@ -499,28 +499,19 @@ function AgentsList() {
  */
 function ManagerRow({ working, waiting, onPress }: { working: number; waiting: number; onPress: () => void }) {
   const { t } = useTranslation();
-  const c = useColors();
-  // Its tasks as a whole, what waits on you among them: "Nothing in progress" beside work that waits on you misread.
+  // How many are at work; what waits on you is its own section right under, with its count, so not said here too.
+  // "Quiet" only when nothing is at work and nothing waits: beside a waiting section it would be wrong.
   const line =
-    [
-      working > 0 ? t("taskManager.working", { count: working }) : null,
-      waiting > 0 ? t("taskManager.waiting", { count: waiting }) : null,
-    ]
-      .filter(Boolean)
-      .join(" · ") || t("mobile.agents.managerQuiet");
+    working > 0 ? t("taskManager.working", { count: working }) : waiting > 0 ? "" : t("mobile.agents.managerQuiet");
   return (
     <ListRow
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={[t("mobile.taskManager.title"), line].join(", ")}
+      accessibilityLabel={[t("mobile.taskManager.title"), line].filter(Boolean).join(", ")}
       leading={<Tile icon="list" size={LIST_AVATAR} />}
       title={t("mobile.taskManager.title")}
       titleLines={0}
-      sub={
-        <Text variant="small" style={[LIST_PREVIEW, { color: waiting > 0 ? c.amber : c.muted }]}>
-          {line}
-        </Text>
-      }
+      {...(line ? { sub: line } : {})}
       chevron
     />
   );

@@ -3,7 +3,7 @@
  * the server keeps it in the Vault, shared with that agent only, then drives the rest on the agent's computer, one
  * `exec` at a time as the agent, approved by the person's click: the program (`program`), its keys (`configure`, the
  * values sealed to the computer as the Vault's keys are, ADR 0144), a sign-in a person finishes (`scan`, `signIn`,
- * `ask`) and a last look at the account (`check`).
+ * `device`, `ask`) and a last look at the account (`check`).
  *
  * Nothing waits on a socket: a replica takes a lease on the install (`leaseUntil`) and drives it while it has work
  * there, and whoever looks at it next (the flow's polling, the worker's sweep) picks it up where it stopped, on any
@@ -52,6 +52,8 @@ import {
   ascCheckScript,
   gplayCheckScript,
   gplayConfigureScript,
+  heygenCheckScript,
+  heygenLoginScript,
   installScript,
   loginStatusOf,
   loginStatusScript,
@@ -114,9 +116,13 @@ const driven = (recipe: PluginRecipe) => recipe.steps.filter((s) => !INPUT_STEPS
 
 /** A lease on an install, renewed at each step: longer than the longest step (the program's download). */
 const LEASE_MS = 6 * 60_000;
-/** How long a code to scan or a sign-in page stays up before the person asks for a new one. */
+/**
+ * How long a code to scan, a sign-in page or a code to type on the service's page (HeyGen's lasts 10 minutes) stays
+ * up before the person asks for a new one.
+ */
 const SCAN_FOR_MS = 5 * 60_000;
 const SIGN_IN_FOR_MS = 15 * 60_000;
+const DEVICE_FOR_MS = 10 * 60_000;
 /** How long the flow keeps checking an invitation in Play Console itself, and how often; the sweep goes on after. */
 const ASK_FOR_MS = 15 * 60_000;
 const ASK_EVERY_MS = 20_000;
@@ -726,7 +732,8 @@ async function runStep(
   switch (step) {
     case "program": {
       if (!recipe.program) return goOn(deps, recipe, row, step);
-      const r = await exec(deps, row, installScript(recipe.id, recipe.program), { label: "install", seconds: 300 });
+      const script = installScript(recipe.id, recipe.program, recipe.launcher);
+      const r = await exec(deps, row, script, { label: "install", seconds: 300 });
       const mark = markerOf(r.stdout);
       if (mark?.word === "installed" || mark?.word === "have") {
         return goOn(deps, recipe, row, step, { version: recipe.program.version });
@@ -752,6 +759,7 @@ async function runStep(
     }
     case "scan":
     case "signIn":
+    case "device":
       return signInStep(deps, recipe, row, step);
     case "ask":
       return askStep(deps, recipe, row);
@@ -789,19 +797,26 @@ const keepDetail = (detail: Record<string, unknown>) => ({
 
 /**
  * A sign-in a person finishes: started in the background on the computer once, then read until it ends. WhatsApp's
- * codes to scan change every few seconds; X's page shows once. Past its time it stops, and the person starts a new one.
+ * codes to scan change every few seconds; X's page and HeyGen's code show once. Past its time it stops, and the person
+ * starts a new one.
  */
 async function signInStep(
   deps: PluginDeps,
   recipe: PluginRecipe,
   row: Row,
-  step: "scan" | "signIn",
+  step: "scan" | "signIn" | "device",
 ): Promise<{ next: Next; row: Row }> {
   const now = nowOf(deps);
   const startedAt = typeof row.detail.loginStartedAt === "string" ? Date.parse(row.detail.loginStartedAt) : null;
   if (startedAt === null) {
     const phone = typeof row.detail.phone === "string" ? row.detail.phone : null;
-    const script = step === "scan" ? whatsappLoginScript(phone) : xLoginScript(xCallbackUrl(deps.publicUrl));
+    // HeyGen's is the one device sign-in.
+    const script =
+      step === "scan"
+        ? whatsappLoginScript(phone)
+        : step === "device"
+          ? heygenLoginScript()
+          : xLoginScript(xCallbackUrl(deps.publicUrl));
     const r = await exec(deps, row, script, { label: "sign in", seconds: 30 });
     if (markerOf(r.stdout)?.word !== "started") {
       return { next: "stop", row: await fail(deps, row, "signin_failed", tail(r)) };
@@ -814,7 +829,7 @@ async function signInStep(
     };
     return { next: "go", row: await save(deps, row, { status: "waiting", step, detail }) };
   }
-  const limit = step === "scan" ? SCAN_FOR_MS : SIGN_IN_FOR_MS;
+  const limit = step === "scan" ? SCAN_FOR_MS : step === "device" ? DEVICE_FOR_MS : SIGN_IN_FOR_MS;
   if (now.getTime() - startedAt > limit && !row.detail.linked) {
     await exec(deps, row, stopLoginScript(recipe.id), { label: "sign in", seconds: 30 }).catch(() => undefined);
     const detail = { ...stripLogin(row.detail), expired: true };
@@ -826,7 +841,22 @@ async function signInStep(
   if (status.none) return { next: "stop", row: await fail(deps, row, "signin_failed") };
   const detail: Record<string, unknown> = { ...row.detail, seen: status.size };
   if (step === "scan") Object.assign(detail, whatsappEvents(status.out));
+  else if (step === "device") Object.assign(detail, heygenDevicePrompt(status.out));
   else Object.assign(detail, xSignInPage(status.out));
+  if (status.exit !== null && step === "device") {
+    // Its terminal's exit code says nothing (util-linux's `script` ends 0 either way): what the program printed does.
+    const end = heygenDeviceEnd(status.out);
+    if (end === "signed") return goOn(deps, recipe, row, step, { detail: stripLogin(detail) });
+    if (end === "expired") {
+      const expired = { ...stripLogin(detail), expired: true };
+      return {
+        next: "stop",
+        row: await save(deps, row, { status: "waiting", step, detail: expired, leaseUntil: null }),
+      };
+    }
+    const said = status.out.replaceAll("\r", "").slice(-600);
+    return { next: "stop", row: await fail(deps, row, end === "refused" ? "signin_refused" : "signin_failed", said) };
+  }
   if (status.exit !== null) {
     if (status.exit === 0 || detail.linked === true)
       return goOn(deps, recipe, row, step, { detail: stripLogin(detail) });
@@ -876,6 +906,31 @@ export function xSignInPage(out: string): Record<string, unknown> {
   return { url, ...(state ? { state } : {}) };
 }
 
+/** HeyGen's own pages: the only address its device sign-in may send a person to. */
+const HEYGEN_PAGE = /^https:\/\/(?:[a-z0-9-]+\.)*heygen\.com(?:\/\S*)?$/i;
+
+/**
+ * What heygen's device sign-in printed on its terminal (`Open <page>`, `Enter code: <code>`): the page, when it is
+ * HeyGen's, and the code to type there.
+ */
+export function heygenDevicePrompt(out: string): Record<string, unknown> {
+  const text = out.replaceAll("\r", "");
+  const url = /^Open (\S+)$/m.exec(text)?.[1];
+  const code = /^Enter code: ([A-Za-z0-9-]{4,24})$/m.exec(text)?.[1];
+  return { ...(url && HEYGEN_PAGE.test(url) ? { url } : {}), ...(code ? { code: code.toUpperCase() } : {}) };
+}
+
+/**
+ * How heygen's device sign-in ended, by what it printed: signed in (its session saved), the code ran out, the person
+ * refused it on HeyGen's page, or anything else.
+ */
+export function heygenDeviceEnd(out: string): "signed" | "expired" | "refused" | "failed" {
+  if (/Signed in via device authorization/.test(out)) return "signed";
+  if (/device authorization failed: expired_token/.test(out)) return "expired";
+  if (/device authorization failed: access_denied/.test(out)) return "refused";
+  return "failed";
+}
+
 /**
  * Google Play's invitation: the service account reaches no app until a person adds it in Play Console (Users and
  * permissions). Checked here while the flow is open, then by the sweep.
@@ -913,6 +968,16 @@ type Checked =
 async function checkAccount(deps: PluginDeps, row: Row): Promise<Checked> {
   const plugin = row.plugin as PluginId;
   if (plugin === "telegram") return { ok: true, account: row.account };
+  if (plugin === "heygen") {
+    const r = await exec(deps, row, heygenCheckScript(), { label: "check", seconds: 60 });
+    const me = firstJson<{ data?: { email?: string; username?: string; first_name?: string; last_name?: string } }>(
+      r.stdout,
+    );
+    const data = me?.data;
+    if (markerOf(r.stdout)?.rest !== "0" || !data) return { ok: false, said: tail(r) };
+    const name = [data.first_name, data.last_name].filter(Boolean).join(" ");
+    return { ok: true, account: data.email || data.username || name || null };
+  }
   if (plugin === "whatsapp") {
     const r = await exec(deps, row, whatsappCheckScript(), { label: "check", seconds: 60 });
     const status = firstJson<{ authenticated?: boolean; phone?: string; linked_jid?: string }>(r.stdout);
@@ -1086,7 +1151,8 @@ export async function restartPluginSignIn(
   await requirePermission(deps.db, actorId, orgId, "read");
   const row = await rowOf(deps.db, orgId, id);
   if (row.installedByUserId !== actorId) throw new NotFoundError("Plugin not found", "plugin.not_found");
-  if (row.status !== "waiting" || (row.step !== "scan" && row.step !== "signIn" && row.step !== "ask")) {
+  const step = row.step;
+  if (row.status !== "waiting" || (step !== "scan" && step !== "signIn" && step !== "device" && step !== "ask")) {
     throw new ConflictError("It isn't waiting for a sign-in", "plugin.not_waiting");
   }
   const phone = input.phone?.replace(/\D/g, "") ?? "";

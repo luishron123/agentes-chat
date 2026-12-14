@@ -784,7 +784,6 @@
     "thinksWith": "使用 {{label}} 思考"
   },
   "team": {
-    "entry": "组织架构图和频道",
     "sectorLead": "{{name}} 负责",
     "sectorBackup": "{{name}} 替补"
   },
@@ -1285,7 +1284,6 @@
       "description": "描述（可选）",
       "who": "负责人",
       "agentStarts": "创建任务后，智能体会立即开始。",
-      "details": "详情",
       "due": "截止日期",
       "dueChoice": {
         "none": "无",
@@ -1336,14 +1334,11 @@
     "title": "记忆",
     "search": "搜索记忆",
     "all": "全部",
-    "sky": "星座",
     "recent": "刚学到的",
     "mostUsed": "最常用",
     "noMatch": "没有相关的记忆。",
     "gone": "这条记忆已不存在。",
     "of": "{{name}} 的记忆",
-    "line_other": "{{name}} · 已使用 {{count}} 次",
-    "agentLine_other": "{{count}} 条记忆",
     "uses_other": "已使用 {{count}} 次",
     "confirmed": "已由成员确认",
     "details": "技术细节",
@@ -1368,7 +1363,6 @@
     "undoneByYou": "已由你撤销"
   },
   "wiki": {
-    "map": "页面地图",
     "graph": "关联",
     "links_other": "{{count}} 个链接",
     "linksOut": "链接到",
@@ -1620,10 +1614,6 @@
         "setup": "工作区设置",
         "desktop": "电脑屏幕"
       },
-      "asksYou": "合并和发布会请你审批，除非智能体设为“从不询问”。",
-      "asksOwner": "合并和发布会请 {{name}} 审批，除非智能体设为“从不询问”。",
-      "asksOwnerRole": "合并和发布需要拥有 {{role}} 角色的人审批，除非该智能体从不询问。",
-      "asksAdmins": "合并和发布会请管理员审批，除非智能体设为“从不询问”。",
       "empty": "目前只能对话。"
     }
   },
@@ -1633,7 +1623,6 @@
     "back": "{{computer}} 已恢复",
     "whoOne": "{{name}} 正在等它",
     "whoMany": "{{names}} 正在等它",
-    "tasks_other": "{{count}} 个任务",
     "switch": "切换电脑",
     "dismiss": "关闭提示",
     "rowWaiting": "正在等待 {{computer}}",
@@ -1646,8 +1635,6 @@
     },
     "sheet": {
       "title": "切换电脑",
-      "descOne": "选择 {{names}} 今后在哪里工作。",
-      "descMany": "选择 {{names}} 今后在哪里工作。",
       "where": "切换到",
       "who": "切换哪些智能体",
       "hint": "已在 {{computer}} 上更改过文件的任务会等它恢复。",
@@ -1779,7 +1766,6 @@
   },
   "computer": {
     "pick": "选择电脑",
-    "pickHelp": "从开机的电脑中选择一台。",
     "noScreenHelp": "请在“权限”中允许屏幕或浏览器。",
     "openAccess": "打开权限"
   },
@@ -2209,8 +2195,6 @@
     "keyRow": "密钥",
     "keyRowSub": "按用量付费，直接付给提供方",
     "stepOf": "{{step}}/{{total}}",
-    "forAgent": "供 {{name}} 使用。账号留在 {{computer}} 上。",
-    "forAgent_female": "供 {{name}} 使用。账号留在 {{computer}} 上。",
     "useOn": "用于 {{name}}",
     "useOn_female": "用于 {{name}}"
   },
@@ -2641,14 +2625,12 @@
     "bySelfUntil": "由 {{name}} 填写 · {{when}}"
   },
   "dashboards": {
-    "homeRow": "仅你自己",
     "create": "创建",
     "routineTarget": "它的小组件",
     "pin": {
       "which": "哪个图表"
     },
     "organize": {
-      "hint": "按住小组件即可拖动，或使用箭头。点“完成”保存顺序。",
       "holdHint": "按住并拖动即可移动。",
       "up": "上移",
       "down": "下移",
@@ -2661,13 +2643,11 @@
     "pinned": "已置顶",
     "unpinned": "已取消置顶",
     "widget": {
-      "caresFor": "{{name}} 负责",
       "refreshing": "{{name}} 正在更新。",
       "scheduleSaved": "现在{{schedule}}更新",
       "alertSaved": "提醒已保存",
       "removed": "小组件已移除。它的例行工作已停止。",
       "routine": "它的例行工作",
-      "onBoard": "所在位置",
       "title": "标题",
       "titlePlaceholder": "小组件的简短名称",
       "titleSaved": "标题已保存"

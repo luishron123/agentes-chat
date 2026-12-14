@@ -124,14 +124,7 @@ describe("my own messages sit on the right", () => {
           (e) => e.matches(".ac-msg__actions") || e.childNodes.length === 0,
         ),
       ).toBe(true);
-    const css = (await Bun.file(`${ROOT}packages/ui/src/styles/components.css`).text())
-      .replace(/\s+/g, " ")
-      .replace(/\( /g, "(")
-      .replace(/ \)/g, ")");
-    const hanging =
-      ".ac-msg--own:has(> .ac-msg__body > .ac-msg__text ~ :not(.ac-msg__actions, .ac-msg__own-foot, :empty))";
-    expect(css).toContain(`${hanging} .ac-msg__text { border-bottom-right-radius: var(--own-cut); }`);
-    expect(css).toContain(`${hanging} + .ac-msg--own .ac-msg__text { border-top-right-radius: var(--bubble-r); }`);
+    expect(["w1", "w2", "w3"].map((id) => row(id).dataset.run)).toEqual(["start", "mid", "end"]);
   });
 
   test("a code block or a table takes the whole width; plain words stay a bubble", async () => {
@@ -224,17 +217,6 @@ describe("own message styles", () => {
     // The left-of-bubble block is the touch block's exact complement, so no pointer setup gets neither.
     expect(reversing.map((b) => b.split(" {")[0])).toEqual(["not ((hover: none) or (pointer: coarse))"]);
     expect(blocks.some((b) => b.startsWith("(hover: none), (pointer: coarse) {\n  .ac-msg--own"))).toBe(true);
-  });
-
-  test("a turn's bubble ends on the cut corner, on the side it stands", async () => {
-    const r = await rules();
-    const css = (await Bun.file(`${ROOT}packages/ui/src/styles/components.css`).text()).replace(/\s+/g, " ");
-    expect(css).toContain(
-      '.ac-msg--own:is([data-run="solo"], [data-run="end"]) .ac-msg__text { border-bottom-right-radius: var(--own-cut); }',
-    );
-    expect(r.get('.ac-msg--own[data-run="start"] .ac-msg__text')).toContain(
-      "border-bottom-right-radius: var(--bubble-r-joined)",
-    );
   });
 
   test("a narrow window keeps room for the bar left of the bubble; a touch screen's bar sits over its top edge", async () => {

@@ -39,15 +39,16 @@ import { useSheet } from "../shared/SheetHost";
 import { ConnectorIcon } from "./ConnectorIcon";
 import { doneFinishing, markFinishing, stateOf } from "./logic";
 import { Problem } from "./Problem";
-import { pluginMarkOf, X_RETURN_URL, xReturnSearch } from "./plugins";
+import { deviceStage, pluginMarkOf, X_RETURN_URL, xReturnSearch } from "./plugins";
 
 /**
  * A plugin's install on the phone (ADR 0280), in a sheet over its page or Conectores, as the web's flow: what the
  * person gives first (keys, a key file, a bot's token; WhatsApp's number, since the phone that reads a code is this
  * one) as a form; then the server's steps on the agent's computer as the agent at work with the service's mark and the
  * steps as dashes; and the person's own part where it comes (a code to type in WhatsApp, X's sign-in page, an
- * invitation in Play Console). The sheet follows the install as the server moves it on, in place: closing it leaves
- * the install going (Conectores shows it). `installId`: the install it picks up again; none, it starts from the form.
+ * invitation in Play Console, a code to type on the service's own page). The sheet follows the install as the server
+ * moves it on, in place: closing it leaves the install going (Conectores shows it). `installId`: the install it picks
+ * up again; none, it starts from the form, or at once for a plugin with nothing to ask (HeyGen).
  */
 export function PluginSheet({
   plugin,
@@ -101,10 +102,22 @@ function Flow({
         onError: () => errorHaptic(),
       },
     );
+  // Nothing to ask first (HeyGen; WhatsApp asks for its number here): it starts on the press that opened this, once
+  // per try.
+  const asksFirst = recipe.fields.length > 0 || pluginWords(recipe.id) === "whatsapp";
+  const [attempt, setAttempt] = useState(0);
+  const started = useRef(-1);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per try, never again for a new `send`
+  useEffect(() => {
+    if (asksFirst || installId || started.current === attempt) return;
+    started.current = attempt;
+    send({});
+  }, [attempt, asksFirst, installId]);
   const retry = () => {
     install.reset();
     setInstallId(null);
     setSent(false);
+    setAttempt((n) => n + 1);
   };
   const cancel = () => {
     if (row && row.status !== "ready") remove.mutate(row.id);
@@ -122,7 +135,18 @@ function Flow({
   }, [done]);
 
   let body: ReactNode;
-  if (!installId) {
+  if (!installId && !asksFirst) {
+    // On its way to the server, or refused before there was an install.
+    body = sentError ? (
+      <>
+        <Problem key={sentError} text={sentError} />
+        <Button variant="primary" wide label={t("plugins.flow.tryAgain")} onPress={retry} />
+        <Button variant="secondary" wide label={t("common.cancel")} onPress={sheet.close} />
+      </>
+    ) : (
+      <Waiting recipe={recipe} agentId={agentId} step={drivenSteps(recipe)[0] ?? "program"} />
+    );
+  } else if (!installId) {
     body = (
       <PluginForm
         recipe={recipe}
@@ -296,6 +320,8 @@ function Underway({
     return <SignIn recipe={recipe} row={row} agentId={agentId} sent={sent} onOpened={onOpened} onCancel={onCancel} />;
   if (waiting && step === "ask")
     return <Invite recipe={recipe} row={row} agentId={agentId} agentName={agentName} onCancel={onCancel} />;
+  if (waiting && step === "device")
+    return <DeviceSignIn recipe={recipe} row={row} agentId={agentId} agentName={agentName} onCancel={onCancel} />;
   // A code comes after the program: where to type it shows already, to open WhatsApp meanwhile.
   const beforeCode = recipe.steps.includes("scan") && step === "program";
   const linked = step === "scan" && row.detail.linked === true;
@@ -375,7 +401,7 @@ function PhoneCode({ row, onCancel }: { row: PluginInstall; onCancel: () => void
   }
   return (
     <>
-      <CodeShown code={code} />
+      <CodeShown code={code} label={t("plugins.whatsappFlow.codeLabel")} />
       <NumberedSteps lines={[t("plugins.whatsappFlow.codeStep1"), t("plugins.whatsappFlow.codeStep2")]} />
       <Button variant="secondary" wide label={t("common.cancel")} onPress={onCancel} />
       <After text={t("plugins.flow.whenAccepted")} />
@@ -420,8 +446,11 @@ function PhoneForm({ busy, error, onSend }: { busy: boolean; error: string | nul
   );
 }
 
-/** The code to type in WhatsApp, in two halves as WhatsApp shows its boxes, and Copy. */
-function CodeShown({ code }: { code: string }) {
+/**
+ * A code to type, in two halves as it's read (WhatsApp's boxes, HeyGen's page), and Copy. `copy`: the code as its
+ * service wrote it, when that isn't the code shown (HeyGen's, with its dash).
+ */
+function CodeShown({ code, label, copy = code }: { code: string; label: string; copy?: string }) {
   const { t } = useTranslation();
   const c = useColors();
   const toast = useToast();
@@ -430,7 +459,7 @@ function CodeShown({ code }: { code: string }) {
       <Text
         variant="title"
         style={styles.codeText}
-        accessibilityLabel={`${t("plugins.whatsappFlow.codeLabel")}: ${code.split("").join(" ")}`}
+        accessibilityLabel={`${label}: ${code.split("").join(" ")}`}
         selectable
       >
         {`${code.slice(0, 4)} – ${code.slice(4)}`}
@@ -439,7 +468,7 @@ function CodeShown({ code }: { code: string }) {
         variant="secondary"
         size="sm"
         label={t("common.copy")}
-        onPress={() => void copyText(code, { confirm: () => toast({ title: t("common.copied"), icon: "copy" }) })}
+        onPress={() => void copyText(copy, { confirm: () => toast({ title: t("common.copied"), icon: "copy" }) })}
       />
     </View>
   );
@@ -585,6 +614,81 @@ function Invite({
       <LockLine recipe={recipe} agentName={agentName} />
       <Button variant="secondary" wide label={t("common.cancel")} onPress={onCancel} />
       <After text={t(api ? "plugins.flow.whenApiOn" : "plugins.flow.whenInvited")} />
+    </>
+  );
+}
+
+/**
+ * A sign-in with a code typed on the service's own page (HeyGen's), as the web's: its program on the agent's computer
+ * asks for the code and waits, and the person opens the page, signs in to the account the agent will use and types the
+ * code there. The page covers the app, so opening it copies the code too, to paste there. Until the code comes, the
+ * agent at work; once it runs out, a new one.
+ */
+function DeviceSignIn({
+  recipe,
+  row,
+  agentId,
+  agentName,
+  onCancel,
+}: {
+  recipe: PluginRecipe;
+  row: PluginInstall;
+  agentId: string;
+  agentName: string;
+  onCancel: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const orgId = useOrgId();
+  const restart = useRestartPlugin(orgId);
+  const error = restart.error ? errorText(t, restart.error, i18n.language) : null;
+  const plugin = pluginName(t, recipe.id);
+  const stage = deviceStage(row.detail);
+  if (stage === "expired") {
+    return (
+      <>
+        <Text variant="body">{t("plugins.deviceFlow.expired")}</Text>
+        <Button
+          variant="primary"
+          wide
+          label={t("plugins.deviceFlow.newCode")}
+          loading={restart.isPending}
+          onPress={() => restart.mutate({ id: row.id }, { onError: () => errorHaptic() })}
+        />
+        <Button variant="text" size="sm" label={t("common.cancel")} onPress={onCancel} />
+        {error ? <Problem key={error} text={error} /> : null}
+      </>
+    );
+  }
+  if (stage === "waiting") {
+    return (
+      <>
+        <Waiting recipe={recipe} agentId={agentId} step="device" />
+        <Button variant="secondary" wide label={t("common.cancel")} onPress={onCancel} />
+        <After text={t("plugins.flow.codeSoon")} />
+      </>
+    );
+  }
+  const written = row.detail.code ?? "";
+  const url = row.detail.url;
+  return (
+    <>
+      <Text variant="small" tone="muted">
+        {t("plugins.deviceFlow.text", { ...agentGrammar(agentName), plugin })}
+      </Text>
+      <CodeShown code={pairingCode(written)} copy={written} label={t("plugins.deviceFlow.code", { plugin })} />
+      {url ? (
+        <Button
+          variant="primary"
+          wide
+          label={t("plugins.deviceFlow.open", { plugin })}
+          onPress={() => {
+            void copyText(written);
+            void WebBrowser.openBrowserAsync(url);
+          }}
+        />
+      ) : null}
+      <Button variant="secondary" wide label={t("common.cancel")} onPress={onCancel} />
+      <After text={t("plugins.flow.whenTyped")} />
     </>
   );
 }

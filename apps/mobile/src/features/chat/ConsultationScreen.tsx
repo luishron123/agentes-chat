@@ -317,17 +317,19 @@ function Consultation({
         ]}
         onLayout={(e) => setFootHeight(e.nativeEvent.layout.height)}
       >
-        {/* A plain line in both themes: on a plate it read as a second, disabled button over the one under it. */}
-        <View style={styles.line}>
-          <LineIcon variant="footnote" name="lock" size={16} color={c.muted} />
-          <Text variant="footnote" tone="muted" style={styles.grow}>
-            <Text variant="footnote" tone="ink2" style={styles.bold}>
-              {t("chat.consultPanel.readOnly")}
+        {/* With an agent to talk to, its button alone says the way to change course (there is no composer here);
+            with none, a plain line says it is read only. */}
+        {asker ? null : (
+          <View style={styles.line}>
+            <LineIcon variant="footnote" name="lock" size={16} color={c.muted} />
+            <Text variant="footnote" tone="muted" style={styles.grow}>
+              <Text variant="footnote" tone="ink2" style={styles.bold}>
+                {t("chat.consultPanel.readOnly")}
+              </Text>
+              {` ${t("chat.consultPanel.steer", { name: from.name, context: from.context })}`}
             </Text>
-            {/* The button under it talks to the agent that asked: the words say so only where there is none. */}
-            {asker ? null : ` ${t("chat.consultPanel.steer", { name: from.name, context: from.context })}`}
-          </Text>
-        </View>
+          </View>
+        )}
         {asker ? (
           <Button
             variant="secondary"

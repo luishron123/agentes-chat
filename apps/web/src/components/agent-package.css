@@ -10,6 +10,7 @@
   margin: 0;
 }
 .agent-package__team {
+  container: agent-package / inline-size;
   display: grid;
   gap: var(--space-1);
   min-width: 0;
@@ -102,6 +103,18 @@
 .agent-package__bio strong {
   color: var(--ink);
   font-size: var(--text-md);
+}
+/* In a narrow message the two arrows would leave less than one line for the role and handle. */
+@container agent-package (max-width: 260px) {
+  .agent-package__caption {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: var(--space-1);
+  }
+  .agent-package__bio {
+    order: -1;
+    flex-basis: 100%;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .agent-package__card {

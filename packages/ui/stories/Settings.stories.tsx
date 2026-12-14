@@ -3,6 +3,7 @@ import { fn } from "storybook/test";
 import { Avatar } from "../src/components/Avatar";
 import { Button } from "../src/components/Button";
 import { Switch } from "../src/components/Checkbox";
+import { ProviderLogo } from "../src/components/ProviderLogo";
 import { Section, SettingNote, SettingRow, SettingRows } from "../src/components/Settings";
 import { Card } from "../src/components/Surfaces";
 
@@ -71,15 +72,22 @@ export const Under: Story = {
     children: <Switch checked onCheckedChange={fn()} aria-label="Email notifications" />,
   },
 };
+/** A row's nested setting on its edge, the two a group apart from the rows before and after them. */
 export const Nested: Story = {
   render: () => (
     <Card>
       <SettingRows>
+        <SettingRow title="Email">
+          <Switch checked onCheckedChange={fn()} aria-label="Email" />
+        </SettingRow>
         <SettingRow title="Digest">
           <Switch checked onCheckedChange={fn()} aria-label="Digest" />
         </SettingRow>
-        <SettingRow title="Include drafts" nested>
+        <SettingRow title="Include drafts" hint="Drafts Atlas started and never sent." nested>
           <Switch checked={false} onCheckedChange={fn()} aria-label="Include drafts" />
+        </SettingRow>
+        <SettingRow title="Phone push" value="Walter's phone">
+          <Button size="sm">Manage</Button>
         </SettingRow>
       </SettingRows>
     </Card>
@@ -95,6 +103,21 @@ export const LongText: Story = {
     >
       <Button size="sm">Change</Button>
     </SettingRow>
+  ),
+};
+// An account's address as the title, on a phone's width: it breaks where it must instead of running under the value.
+export const AddressTitle: Story = {
+  name: "An address as the title",
+  render: () => (
+    <div style={{ width: 288 }}>
+      <SettingRow
+        title="finance.operations@acme-studio.example.com"
+        lead={<ProviderLogo id="codex" size="xs" />}
+        sub="Plus"
+        value="2.9M"
+        onOpen={fn()}
+      />
+    </div>
   ),
 };
 export const InACard: Story = {

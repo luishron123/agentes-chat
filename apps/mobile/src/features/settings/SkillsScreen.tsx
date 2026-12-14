@@ -722,9 +722,7 @@ function AskLodi({
         <View style={styles.error}>
           <Note icon="x">{error}</Note>
         </View>
-      ) : (
-        <GroupedFooter>{t("skills.one.askHelp")}</GroupedFooter>
-      )}
+      ) : null}
     </>
   );
 }

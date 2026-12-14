@@ -1,8 +1,9 @@
-import { isMediaKind, useAiStatus, useApi, useCodeSession } from "@agenteschat/client";
+import { isMediaKind, type Message, useAiStatus, useApi, useCodeSession } from "@agenteschat/client";
 import { workIsOver } from "@agenteschat/client/lib/long-work";
 import { pinsIn } from "@agenteschat/client/lib/pins";
 import { CodeConversation } from "@agenteschat/client/lib/work-context";
 import type { LegendListRef } from "@legendapp/list/react-native";
+import { useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import {
@@ -35,6 +36,7 @@ import { AgentSetupIntro } from "../agents/setup/SetupCard";
 import { OpenHandoffProvider } from "../browser/open";
 import { useCallStrip } from "../calls/entry";
 import { CodePlanCard } from "../coding/PlanCard";
+import { messageTalkFile, openFileTalkOf } from "../live-files/talk/hooks";
 import { MissionCardView } from "../missions/cards";
 import { isOpenMission } from "../missions/logic";
 import { RightHandIntro } from "../right-hand/Intro";
@@ -378,7 +380,7 @@ function Chat({
     longFromField,
     mentionCard,
     onRecording,
-    onReply,
+    onReply: quoteReply,
     onResend,
     onRetry,
     onDiscard,
@@ -416,6 +418,16 @@ function Chat({
     leavePlace,
     data,
   });
+  // "Responder" on a message whose talk is its file's comments opens them, never a quote beside them (ADR 0199).
+  const qc = useQueryClient();
+  const onReply = useCallback(
+    (m: Message) => {
+      const file = isThread ? null : messageTalkFile(qc, orgId, m);
+      if (!file) return quoteReply(m);
+      openFileTalkOf(api, qc, orgId, file).catch(() => toast({ title: t("mobile.app.failed"), icon: "x" }));
+    },
+    [isThread, qc, orgId, api, quoteReply, toast, t],
+  );
   // A call on in this DM or voice channel (ADR 0297): over the composer, who is in it and Join.
   const callStrip = useCallStrip(
     channelId,
@@ -487,6 +499,14 @@ function Chat({
     data,
   });
   if (PERF_BENCH) markChatOpening("actions");
+  // "Ler" on the day's greeting: the first message the agents left since the last visit, gone to as a pin's is.
+  const readFrom = useCallback(
+    (messageId: string) => {
+      setAround(null);
+      setSeek(messageId);
+    },
+    [setAround, setSeek],
+  );
 
   const placeholder = isThread
     ? rootTask
@@ -809,6 +829,8 @@ function Chat({
   // messages (the pinned bar's own hairline is the edge). On Android the bar is opaque instead: its own band, exactly
   // its height, over a background too, and no edge under it.
   const underBar = hasPin ? null : OPAQUE_BAR ? barBand : edgeInList ? null : topEdge;
+  // A channel greets its members once the list stands: a newcomer under the bar, the first of a day on the composer.
+  const greets = channel && !dm && !isThread && member && showList && settled ? channel : null;
 
   if (PERF_BENCH) markChatOpening("hooks");
 
@@ -1059,14 +1081,14 @@ function Chat({
               </DockRoom>
             ) : null}
             {underBar}
-            {channel && !dm && !isThread && member && showList && settled ? (
-              // The channel greets you under the bar, as the web's: a newcomer's #general, or the first channel of a day.
-              // It drops in, over the list, after the push.
+            {greets ? (
+              // A newcomer's #general greets them under the bar, as the web's: it drops in, over the list, after the
+              // push. The first channel of a day greets on the composer (`greeting`, in the dock).
               <ChannelGreeting
+                place="bar"
                 channelId={channelId}
-                channelName={channel.name}
+                channelName={greets.name}
                 messages={top.data}
-                agentIds={channelAgents}
                 top={headerHeight + 8}
                 touched={touched}
               />
@@ -1097,6 +1119,18 @@ function Chat({
                 wallSize={wallSize}
                 backdrop={backdrop}
                 keyboardAt={keyboardAt}
+                greeting={
+                  greets ? (
+                    <ChannelGreeting
+                      place="dock"
+                      channelId={channelId}
+                      channelName={greets.name}
+                      messages={top.data}
+                      touched={touched}
+                      onRead={readFrom}
+                    />
+                  ) : null
+                }
                 banner={banner}
                 org={org}
                 notices={notices}

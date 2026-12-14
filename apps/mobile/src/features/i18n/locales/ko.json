@@ -784,7 +784,6 @@
     "thinksWith": "{{label}}(으)로 생각해요"
   },
   "team": {
-    "entry": "조직도와 채널",
     "sectorLead": "담당자: {{name}}",
     "sectorBackup": "대리: {{name}}"
   },
@@ -1285,7 +1284,6 @@
       "description": "설명 (선택 사항)",
       "who": "담당자",
       "agentStarts": "작업을 만들면 에이전트가 바로 시작해요.",
-      "details": "세부 정보",
       "due": "마감일",
       "dueChoice": {
         "none": "없음",
@@ -1336,14 +1334,11 @@
     "title": "메모리",
     "search": "메모리 검색",
     "all": "전체",
-    "sky": "별자리",
     "recent": "방금 배운 것",
     "mostUsed": "가장 많이 쓴 것",
     "noMatch": "그런 메모리가 없어요.",
     "gone": "이 메모리는 더 이상 없어요.",
     "of": "{{name}}의 메모리",
-    "line_other": "{{name}} · {{count}}번 사용됨",
-    "agentLine_other": "메모리 {{count}}개",
     "uses_other": "{{count}}번 사용됨",
     "confirmed": "사람이 확인함",
     "details": "기술 세부 정보",
@@ -1368,7 +1363,6 @@
     "undoneByYou": "내가 되돌림"
   },
   "wiki": {
-    "map": "페이지 맵",
     "graph": "연결",
     "links_other": "링크 {{count}}개",
     "linksOut": "링크한 페이지",
@@ -1620,10 +1614,6 @@
         "setup": "워크스페이스 설정",
         "desktop": "컴퓨터 화면"
       },
-      "asksYou": "머지와 게시는 에이전트가 묻지 않기로 설정되어 있지 않다면 내 승인을 받아요.",
-      "asksOwner": "머지와 게시는 에이전트가 묻지 않기로 설정되어 있지 않다면 {{name}}의 승인을 받아요.",
-      "asksOwnerRole": "에이전트가 묻지 않도록 설정하지 않았다면, 병합과 게시에는 {{role}} 역할이 있는 사람의 승인이 필요해요.",
-      "asksAdmins": "머지와 게시는 에이전트가 묻지 않기로 설정되어 있지 않다면 관리자의 승인을 받아요.",
       "empty": "지금은 대화만 할 수 있어요."
     }
   },
@@ -1633,7 +1623,6 @@
     "back": "{{computer}}이(가) 다시 연결됐어요",
     "whoOne": "{{name}}이(가) 기다리고 있어요",
     "whoMany": "{{names}}이(가) 기다리고 있어요",
-    "tasks_other": "작업 {{count}}개",
     "switch": "컴퓨터 전환",
     "dismiss": "알림 닫기",
     "rowWaiting": "{{computer}} 대기 중",
@@ -1646,8 +1635,6 @@
     },
     "sheet": {
       "title": "컴퓨터 전환",
-      "descOne": "이제부터 {{names}}이(가) 일할 곳을 고르세요.",
-      "descMany": "이제부터 {{names}}이(가) 일할 곳을 고르세요.",
       "where": "옮길 곳",
       "who": "옮길 에이전트",
       "hint": "{{computer}}에서 이미 파일을 바꾼 작업은 그 컴퓨터를 기다려요.",
@@ -1779,7 +1766,6 @@
   },
   "computer": {
     "pick": "컴퓨터 선택",
-    "pickHelp": "켜져 있는 컴퓨터 중 하나를 고르세요.",
     "noScreenHelp": "접근 권한에서 화면이나 브라우저를 허용하세요.",
     "openAccess": "접근 권한 열기"
   },
@@ -2209,8 +2195,6 @@
     "keyRow": "키",
     "keyRowSub": "사용한 만큼 제공사에 직접 결제해요",
     "stepOf": "{{step}}/{{total}}",
-    "forAgent": "{{name}}용. 계정은 {{computer}}에 남아요.",
-    "forAgent_female": "{{name}}용. 계정은 {{computer}}에 남아요.",
     "useOn": "{{name}}에 사용",
     "useOn_female": "{{name}}에 사용"
   },
@@ -2641,14 +2625,12 @@
     "bySelfUntil": "{{name}} 작성 · {{when}}"
   },
   "dashboards": {
-    "homeRow": "나만",
     "create": "만들기",
     "routineTarget": "해당 위젯",
     "pin": {
       "which": "어떤 차트"
     },
     "organize": {
-      "hint": "위젯을 길게 눌러 끌거나 화살표를 사용하세요. 완료를 누르면 순서가 저장돼요.",
       "holdHint": "길게 눌러 끌면 옮길 수 있어요.",
       "up": "위로 이동",
       "down": "아래로 이동",
@@ -2661,13 +2643,11 @@
     "pinned": "맨 위에 고정했어요",
     "unpinned": "고정을 해제했어요",
     "widget": {
-      "caresFor": "{{name}}이(가) 맡고 있어요",
       "refreshing": "{{name}}이(가) 업데이트하고 있어요.",
       "scheduleSaved": "이제 {{schedule}} 업데이트해요",
       "alertSaved": "알림을 저장했어요",
       "removed": "위젯을 제거했어요. 루틴이 멈췄어요.",
       "routine": "루틴",
-      "onBoard": "위치",
       "title": "제목",
       "titlePlaceholder": "위젯의 짧은 이름",
       "titleSaved": "제목을 저장했어요"

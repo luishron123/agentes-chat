@@ -114,6 +114,8 @@ describe("the workspace's settings on the phone: who opens what (the web's sub-n
       "advanced:audit",
     ]);
     expect(SETTINGS_GROUPS).toEqual(["org", "people", "ai", "connectors", "vault", "advanced"]);
+    // Apps wears the app store's icon, as the web's list and You › Work's row to the store (ADR 0016 addendum).
+    expect(SETTINGS_SECTIONS.find((s) => s.id === "connectors")?.icon).toBe("apps");
     // A group goes by the words the web's list shows for that entry.
     expect(GROUP_LABEL).toEqual({
       org: "mobile.settings.group.org",

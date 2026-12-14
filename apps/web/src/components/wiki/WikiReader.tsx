@@ -17,6 +17,7 @@ import {
   diffLines,
   EmptyState,
   Icon,
+  InfoHint,
   Locked,
   MoreMenu,
   modKey,
@@ -255,7 +256,7 @@ function UsesRows({ page }: { page: WikiPageData }) {
   const max = reads?.agents[0]?.count ?? 1;
   const last = reads?.last;
   const lastAgent = last ? dir.agentById.get(last.agentId) : undefined;
-  if (!reads || reads.total === 0) return <p className="wiki-about__empty">{t("wiki.uses.none")}</p>;
+  if (!reads || reads.total === 0) return null;
   return (
     <>
       {reads.agents.slice(0, 5).map((r) => (
@@ -314,12 +315,7 @@ function PageMeta({
       : access.limited
         ? t("wiki.restrictedHint")
         : t("wiki.access.everyoneHint");
-  const accessInner = (
-    <>
-      <Icon name={access.limited ? "eye" : "audienceEveryone"} size={14} />
-      {access.label}
-    </>
-  );
+  const accessIcon = access.limited ? "lock" : "audienceEveryone";
   return (
     <div className="wiki-meta">
       <AuthorLine a={page.updatedBy} />
@@ -331,21 +327,23 @@ function PageMeta({
       >
         {t("wiki.editedWhen", { when: relativeTime(t, i18n.language, page.updatedAt) })}
       </button>
+      {/* Who sees it: an icon, the words in its tip; whoever may change it opens Quem vê from it. */}
       {chooseAudience ? (
-        <button
-          type="button"
-          className="wiki-chip wiki-chip--line"
-          data-limited={access.limited || undefined}
-          title={accessTitle}
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          icon={accessIcon}
+          className="wiki-meta__access"
+          title={`${access.label}. ${accessTitle}`}
           aria-label={t("wiki.access.label", { who: access.label })}
           onClick={onAudience}
-        >
-          {accessInner}
-        </button>
+        />
       ) : (
-        <span className="wiki-chip wiki-chip--line" data-limited={access.limited || undefined} title={accessTitle}>
-          {accessInner}
-        </span>
+        <InfoHint icon={accessIcon} name={t("wiki.access.label", { who: access.label })}>
+          <span className="wiki-meta__hintline">{access.label}</span>
+          <span className="wiki-meta__hintline">{accessTitle}</span>
+        </InfoHint>
       )}
       {reads && reads.total > 0 && (
         <Popover
@@ -417,8 +415,7 @@ function Backlinks({ page }: { page: WikiPageData }) {
   const { t } = useTranslation();
   const { org } = useOrg();
   const dir = useDirectory(org.id);
-  if (page.backlinks.length === 0)
-    return <p className="wiki-about__empty">{t("wiki.noBacklinksHint", { title: page.title })}</p>;
+  if (page.backlinks.length === 0) return null;
   return (
     <div className="wiki-refs">
       {page.backlinks.map((b) => {
@@ -481,66 +478,32 @@ function Backlinks({ page }: { page: WikiPageData }) {
   );
 }
 
-function ShortHistory({ page, onOpen }: { page: WikiPageData; onOpen: () => void }) {
-  const { t, i18n } = useTranslation();
-  const { org } = useOrg();
-  const history = useWikiHistory(org.id, page.slug, true);
-  const names = useNames();
-  const note = useNoteText();
-  const versions = (history.data ?? []).slice(0, 3);
-  return (
-    <>
-      {history.isLoading && <LoadingList count={2} />}
-      <div className="wiki-hist">
-        {versions.map((v) => {
-          const { name, behalf } = names(v.author);
-          return (
-            <button key={v.version} type="button" className="wiki-hist__item" onClick={onOpen}>
-              <AuthorAvatar a={v.author} />
-              <span>
-                <b>{name}</b>
-                {behalf ? ` ${t("wiki.atRequestOf")} ${behalf}` : ""}
-                {note(v) ? ` · ${note(v)}` : ""}
-                <small>
-                  v{v.version} · {relativeTime(t, i18n.language, v.at)}
-                </small>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      {page.version > 3 && (
-        <Button variant="link" className="wiki-about__more" onClick={onOpen}>
-          {t("wiki.allVersions", { count: page.version })}
-        </Button>
-      )}
-    </>
-  );
-}
-
-/** "Sobre a página", after the text: the agents that use it, where it is mentioned, its history and authors. */
-function PageAbout({ page, onHistory }: { page: WikiPageData; onHistory: () => void }) {
+/**
+ * "Sobre a página", after the text: the agents that use it and where it is mentioned, each only when there is some.
+ * Its history opens from "editou" under the title and from the page's menu.
+ */
+function PageAbout({ page }: { page: WikiPageData }) {
   const { t } = useTranslation();
-  const authorLabel = useAuthorLabel();
+  const used = (page.reads?.total ?? 0) > 0;
+  const mentioned = page.backlinks.length > 0;
+  if (!used && !mentioned) return null;
   return (
     <section className="wiki-about" aria-label={t("wiki.aside")}>
-      <section className="wiki-about__block" aria-label={t("wiki.uses.title")}>
-        <span className="wiki-label">{t("wiki.uses.title")}</span>
-        <UsesRows page={page} />
-      </section>
-      <section className="wiki-about__block" aria-label={t("wiki.backlinks")}>
-        <span className="wiki-label">
-          {t("wiki.backlinks")}
-          {page.backlinks.length > 0 && <span className="wiki-label__n ac-num"> {page.backlinks.length}</span>}
-        </span>
-        <Backlinks page={page} />
-      </section>
-      <section className="wiki-about__block" aria-label={t("wiki.history")}>
-        <span className="wiki-label">{t("wiki.history")}</span>
-        <ShortHistory page={page} onOpen={onHistory} />
-        {/* Its last three versions already name who made them: the authors only when there are more versions. */}
-        {page.version > 3 && <p className="wiki-about__note">{page.authors.map((a) => authorLabel(a)).join(" · ")}</p>}
-      </section>
+      {used && (
+        <section className="wiki-about__block" aria-label={t("wiki.uses.title")}>
+          <span className="wiki-label">{t("wiki.uses.title")}</span>
+          <UsesRows page={page} />
+        </section>
+      )}
+      {mentioned && (
+        <section className="wiki-about__block" aria-label={t("wiki.backlinks")}>
+          <span className="wiki-label">
+            {t("wiki.backlinks")}
+            <span className="wiki-label__n ac-num"> {page.backlinks.length}</span>
+          </span>
+          <Backlinks page={page} />
+        </section>
+      )}
     </section>
   );
 }
@@ -974,7 +937,7 @@ export function WikiReader({
     actions = (
       <>
         {writes && (
-          <Button icon="edit" kbd={["E"]} onClick={startEdit}>
+          <Button icon="edit" onClick={startEdit}>
             {t("wiki.edit")}
           </Button>
         )}
@@ -1075,7 +1038,7 @@ export function WikiReader({
                   <p className="muted">{t("wiki.emptyPage")}</p>
                 )}
               </div>
-              <PageAbout page={p} onHistory={() => setHistoryOpen(true)} />
+              <PageAbout page={p} />
             </>
           )
         )}

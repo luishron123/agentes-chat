@@ -10,19 +10,7 @@ import { Image } from "expo-image";
 import { memo, type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Platform, Text as RNText, StyleSheet, View } from "react-native";
-import {
-  CHROME_MAX_SCALE,
-  Icon,
-  type IconName,
-  LineIcon,
-  PressScale,
-  SCREEN_X,
-  systemText,
-  Text,
-  useFontScale,
-  useTheme,
-  weights,
-} from "@/ui";
+import { PressScale, SCREEN_X, systemText, Text, useFontScale, useInfoHint, useTheme, weights } from "@/ui";
 import { cropLine } from "@/ui/crop";
 import { useContentWidth } from "@/ui/pane";
 import { readableSide } from "@/ui/readable";
@@ -55,17 +43,6 @@ export function useDriveGrid() {
   return { columns, points: columns === 1 ? width : (width - GRID_GAP) / 2 };
 }
 
-const KIND_ICON: Record<ReturnType<typeof kindKey>, IconName> = {
-  document: "doc",
-  table: "list",
-  diff: "code",
-  image: "image",
-  spreadsheet: "spreadsheet",
-  slides: "slides",
-  canvas: "canvas",
-  file: "file",
-};
-
 /** A Drive item as it's opened: at its version, its kind and name saying what it is before its details load. */
 export const driveRef = (a: Pick<Artifact, "id" | "kind" | "title" | "version">): FileRef => ({
   id: a.id,
@@ -77,11 +54,11 @@ export const driveRef = (a: Pick<Artifact, "id" | "kind" | "title" | "version">)
 /**
  * A Drive card: the real preview at the item's version (a document's first lines under its title, a table's first
  * rows, a diff's first changed lines, the picture itself, a PDF's first page, a file's type tile, a live file's grid,
- * first slide or canvas map) with a strip for the kind, then the name, who made it, when, and the faces of who is
- * in a live file now (`present`, asked for the whole grid at once); a private one, who sees it after a lock, on lines of
- * its own so it stays whole, as the web card's. A tap opens it as every file opens
- * (`openFile`): a picture or a video in the picture viewer, among the grid's (`siblings`, in the grid's order), a
- * live file on its own screen.
+ * first slide or canvas map), then the name, who made it, when, and the faces of who is in a live file now (`present`,
+ * asked for the whole grid at once); a private one, a lock beside who made it whose tap says who sees it (also in the
+ * card's accessibility label), as the web card's. The kind is only in that label: the preview shows it. A tap opens it
+ * as every file opens (`openFile`): a picture or a video in the picture viewer, among the grid's (`siblings`, in the
+ * grid's order), a live file on its own screen.
  */
 export const DriveCard = memo(function DriveCard({
   artifact: a,
@@ -107,6 +84,7 @@ export const DriveCard = memo(function DriveCard({
   const kind = kindKey(a);
   const author = dir.nameOf(a.createdBy);
   const who = whoSees(t, a, dir.nameOf, useMeId() ?? "");
+  const lock = useInfoHint({ name: who ?? "", text: who ?? "", icon: "lock", size: 12, variant: "footnote" });
   const open = useOpenFile();
   return (
     // Opening it is navigation, as every file's: the card gives under the finger, no tap.
@@ -134,19 +112,6 @@ export const DriveCard = memo(function DriveCard({
         <View style={styles.crop}>
           <Preview artifact={a} />
         </View>
-        {/* Keep the label clear of the last row of code or cells. A plain file already shows its type. */}
-        {kind === "file" ? null : (
-          <View style={[styles.kind, { backgroundColor: c.sunken, borderColor: c.line }]}>
-            <Icon name={KIND_ICON[kind]} size={14} color={c.ink2} />
-            <RNText
-              numberOfLines={1}
-              maxFontSizeMultiplier={CHROME_MAX_SCALE}
-              style={[styles.kindText, { color: c.ink2 }]}
-            >
-              {t(`mobile.drive.kind.${kind}`)}
-            </RNText>
-          </View>
-        )}
       </View>
       <Text variant="subhead" numberOfLines={wide ? 3 : 2} style={styles.name}>
         {a.title}
@@ -156,18 +121,10 @@ export const DriveCard = memo(function DriveCard({
         <Text variant="footnote" tone="faint" numberOfLines={wide ? 2 : 1} style={styles.grow}>
           {author ? t("mobile.drive.by", { name: author, when: when.short(a.updatedAt) }) : when.short(a.updatedAt)}
         </Text>
+        {who ? lock.button : null}
         <PresentFaces present={present} ring={c.bg} />
       </View>
-      {who ? (
-        <View style={styles.who}>
-          <View style={styles.lock}>
-            <LineIcon name="lock" size={12} color={c.faint} variant="footnote" />
-          </View>
-          <Text variant="footnote" tone="faint" style={styles.grow}>
-            {who}
-          </Text>
-        </View>
-      ) : null}
+      {who ? lock.text : null}
     </PressScale>
   );
 });
@@ -452,21 +409,8 @@ const styles = StyleSheet.create({
   fileWrap: { flex: 1, alignItems: "center", justifyContent: "center", paddingBottom: 16 },
   fileTile: { width: 52, height: 62, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   fileExt: { ...systemText("caption", weights.bold) },
-  kind: {
-    minHeight: 28,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  kindText: { ...systemText("caption", weights.medium), flexShrink: 1 },
   name: { fontWeight: "600", marginTop: 8 },
   by: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
-  // The lock in the face's column, its words under the maker's: 14 + 8 = the face's 16 + 6.
-  who: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginTop: 4 },
-  lock: { width: 14, alignItems: "center" },
   grow: { flex: 1, minWidth: 0 },
   waiting: { alignItems: "center", justifyContent: "center" },
   sending: { marginTop: 4 },

@@ -329,12 +329,15 @@ function Head({ issue: i }: { issue: Issue }) {
         </Text>
       ) : null}
       <View style={styles.chips}>
-        <PropChip
-          label={t("issues.projects.label")}
-          value={i.project?.name ?? t("issues.projects.none")}
-          leading={<ProjectDot color={i.project?.color} />}
-          onPress={pickers.pickProject}
-        />
+        {/* A default (no project, normal priority, no due date, everyone sees it) is no chip: the "…" sets it. */}
+        {i.project ? (
+          <PropChip
+            label={t("issues.projects.label")}
+            value={i.project.name}
+            leading={<ProjectDot color={i.project.color} />}
+            onPress={pickers.pickProject}
+          />
+        ) : null}
         <PropChip
           label={t("issues.column")}
           value={pickers.column ? pickers.columnLabel(pickers.column) : t(`issues.status.${i.status}`)}
@@ -351,24 +354,25 @@ function Head({ issue: i }: { issue: Issue }) {
               : { icon: "person" as const })}
           onPress={pickers.pickAssignee}
         />
-        <PropChip
-          label={t("issues.form.priority")}
-          value={t(`issues.priority.${i.priority}`)}
-          icon="flag"
-          onPress={pickers.pickPriority}
-        />
-        <PropChip
-          label={t("issues.due")}
-          value={i.dueDate ? dueLabel(t, i18n.language, i.dueDate) : t("issues.noDue")}
-          icon="clock"
-          onPress={pickers.pickDue}
-        />
-        <PropChip
-          label={t("whoSees.label")}
-          value={whoSees(audience)}
-          icon={audience.mode === "people" ? "lock" : "globe"}
-          onPress={pickers.pickWhoSees}
-        />
+        {i.priority === "normal" ? null : (
+          <PropChip
+            label={t("issues.form.priority")}
+            value={t(`issues.priority.${i.priority}`)}
+            icon="flag"
+            onPress={pickers.pickPriority}
+          />
+        )}
+        {i.dueDate ? (
+          <PropChip
+            label={t("issues.due")}
+            value={dueLabel(t, i18n.language, i.dueDate)}
+            icon="clock"
+            onPress={pickers.pickDue}
+          />
+        ) : null}
+        {audience.mode === "people" ? (
+          <PropChip label={t("whoSees.label")} value={whoSees(audience)} icon="lock" onPress={pickers.pickWhoSees} />
+        ) : null}
         {i.after ? (
           <PropChip
             label={t("issues.after.label")}
@@ -665,6 +669,8 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 function Description({ issue: i }: { issue: Issue }) {
   const { t } = useTranslation();
+  // A closed task with none: no empty section on a record, as the web's.
+  if (!isOpen(i) && !i.description.trim()) return null;
   return (
     <Group title={t("issues.description")}>
       <View style={styles.desc}>
@@ -1115,6 +1121,8 @@ function useIssueMenu(i: Issue): HeaderMenuItem[] {
       onPress: pickers.pickColumn,
     },
     { label: t("mobile.issues.actions.priority"), icon: "flag", sf: "flag", onPress: pickers.pickPriority },
+    { label: t("issues.projects.label"), icon: "drive", sf: "folder", onPress: pickers.pickProject },
+    { label: t("issues.due"), icon: "calendar", sf: "calendar", onPress: pickers.pickDue },
     {
       label: t("mobile.issues.actions.assignee"),
       icon: "agent",

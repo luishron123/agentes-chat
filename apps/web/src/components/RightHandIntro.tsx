@@ -84,6 +84,7 @@ export function RightHandIntro({ agent, channelId }: { agent: Agent; channelId: 
   return (
     <Message
       agent
+      className="dm-intro"
       avatar={
         <ProfileTrigger {...profile} decorative>
           <AgentAvatar agentId={agent.id} name={agent.name} presence />

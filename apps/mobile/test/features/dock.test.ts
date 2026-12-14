@@ -39,6 +39,7 @@ import { landsOnRoot } from "../../src/features/links/landing";
 import { ALONG_LINE, ALONG_OVER_TOOLBAR, TOOLBAR_RISE } from "../../src/features/work-along/logic";
 import { mobileEn } from "../../src/i18n/keys.en";
 import { mobilePtBR } from "../../src/i18n/keys.pt-BR";
+import { SF_SYMBOLS } from "../../src/ui/icons.sf";
 import { TOOLBAR_SPACING, TOOLBAR_TOP } from "../../src/ui/toolbar-glass";
 
 const APP = join(import.meta.dir, "../..");
@@ -280,8 +281,10 @@ describe("the iPhone's bar: the system's bottom toolbar at each tab root's foot"
     expect(bar).toContain("onPress={() => open(to)}");
     expect(bar).toContain("<Stack.Toolbar.Menu inline>");
     expect(bar).toContain('<Stack.Toolbar.MenuAction icon="person.2" onPress={() => open("members")}>');
-    // The app store right after Inbox, as on the web's sidebar; Apps itself is Settings' (and You's through the store).
-    expect(bar).toContain('<Stack.Toolbar.MenuAction icon="powerplug" onPress={() => open("store")}>');
+    // The app store right after Inbox, as on the web's sidebar and with its icon, never the plug; Apps itself is
+    // Settings' (and You's through the store).
+    expect(bar).toContain('<Stack.Toolbar.MenuAction icon="square.grid.2x2" onPress={() => open("store")}>');
+    expect(SF_SYMBOLS.apps?.sf).toBe("square.grid.2x2");
     expect(bar.indexOf("{MENU_SECTIONS.map(")).toBeLessThan(bar.indexOf('open("store")'));
     expect(bar.indexOf('open("store")')).toBeLessThan(bar.indexOf('open("members")'));
     expect(bar).not.toContain('open("connectors")');

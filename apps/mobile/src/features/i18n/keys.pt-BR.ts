@@ -852,7 +852,6 @@ export const featureKeysPtBR = {
     thinksWith: "Pensa com {{label}}",
   },
   team: {
-    entry: "Organograma e canais",
     /** A department's row: who leads it and who stands in. */
     sectorLead: "{{name}} cuida",
     sectorBackup: "{{name}} substitui",
@@ -1443,7 +1442,6 @@ export const featureKeysPtBR = {
       description: "Descrição (opcional)",
       who: "Quem faz",
       agentStarts: "O agente começa assim que você criar a tarefa.",
-      details: "Detalhes",
       due: "Prazo",
       dueChoice: { none: "Nenhum", today: "Hoje", tomorrow: "Amanhã", friday: "Sexta", nextWeek: "Em uma semana" },
       created: "Tarefa #{{number}} criada",
@@ -1486,16 +1484,11 @@ export const featureKeysPtBR = {
     title: "Memória",
     search: "Buscar nas lembranças",
     all: "Tudo",
-    sky: "Constelação",
     recent: "Aprenderam agora há pouco",
     mostUsed: "Mais usadas",
     noMatch: "Nenhuma lembrança com isso.",
     gone: "Esta lembrança não existe mais.",
     of: "Lembrança de {{name}}",
-    line_one: "{{name}} · usada {{count}} vez",
-    line_other: "{{name}} · usada {{count}} vezes",
-    agentLine_one: "{{count}} lembrança",
-    agentLine_other: "{{count}} lembranças",
     uses_one: "Usada {{count}} vez",
     uses_other: "Usada {{count}} vezes",
     confirmed: "Confirmada por uma pessoa",
@@ -1521,7 +1514,6 @@ export const featureKeysPtBR = {
     undoneByYou: "Desfeito por você",
   },
   wiki: {
-    map: "Mapa das páginas",
     graph: "Conexões",
     links_one: "{{count}} conexão",
     links_other: "{{count}} conexões",
@@ -1808,10 +1800,6 @@ export const featureKeysPtBR = {
         setup: "Configurar o workspace",
         desktop: "Tela do computador",
       },
-      asksYou: "Merge e publicar pedem sua aprovação, a não ser que o agente nunca pergunte.",
-      asksOwner: "Merge e publicar pedem a aprovação de {{name}}, a não ser que o agente nunca pergunte.",
-      asksOwnerRole: "Merge e publicar pedem a aprovação de quem tem {{role}}, a não ser que o agente nunca pergunte.",
-      asksAdmins: "Merge e publicar pedem a aprovação de quem administra, a não ser que o agente nunca pergunte.",
       empty: "Por enquanto, só conversa.",
     },
   },
@@ -1821,8 +1809,6 @@ export const featureKeysPtBR = {
     back: "O {{computer}} voltou",
     whoOne: "{{name}} espera por ele",
     whoMany: "{{names}} esperam por ele",
-    tasks_one: "{{count}} tarefa",
-    tasks_other: "{{count}} tarefas",
     switch: "Trocar computador",
     dismiss: "Fechar aviso",
     rowWaiting: "Esperando o {{computer}}",
@@ -1838,8 +1824,6 @@ export const featureKeysPtBR = {
     },
     sheet: {
       title: "Trocar o computador",
-      descOne: "Escolha onde {{names}} passa a trabalhar.",
-      descMany: "Escolha onde {{names}} passam a trabalhar.",
       where: "Para onde",
       who: "Quem troca",
       hint: "Tarefas que já mexeram em arquivos no {{computer}} esperam por ele.",
@@ -1977,7 +1961,6 @@ export const featureKeysPtBR = {
   },
   computer: {
     pick: "Escolher computador",
-    pickHelp: "Escolha um dos computadores ligados.",
     /** An agent with no screen, for who manages it: where its screen or browser is allowed, and the way there. */
     noScreenHelp: "Libere a tela ou o navegador em Acesso.",
     openAccess: "Abrir Acesso",
@@ -2440,9 +2423,6 @@ export const featureKeysPtBR = {
     keyRow: "Uma chave",
     keyRowSub: "Você paga pelo uso, direto ao provedor",
     stepOf: "{{step}} de {{total}}",
-    /** Under an agent's own sign-in's title: for whom, and where the account stays. */
-    forAgent: "Para o {{name}}. A conta fica no {{computer}}.",
-    forAgent_female: "Para a {{name}}. A conta fica no {{computer}}.",
     /** The key screen's one button: saves the key and puts the agent on it. */
     useOn: "Usar no {{name}}",
     useOn_female: "Usar na {{name}}",
@@ -2895,14 +2875,12 @@ export const featureKeysPtBR = {
   },
   // Dashboards on the phone (ADR 0135); the rest of their words are the web's, `dashboards.*` and `widgets.*`.
   dashboards: {
-    homeRow: "Só você",
     create: "Criar",
     routineTarget: "o widget dela",
     pin: {
       which: "Qual gráfico",
     },
     organize: {
-      hint: "Segure um widget para arrastar, ou use as setas. Pronto salva a ordem.",
       holdHint: "Segure e arraste para mudar de lugar.",
       up: "Subir",
       down: "Descer",
@@ -2915,13 +2893,11 @@ export const featureKeysPtBR = {
     pinned: "Fixado no topo",
     unpinned: "Desafixado",
     widget: {
-      caresFor: "{{name}} cuida",
       refreshing: "{{name}} está atualizando.",
       scheduleSaved: "Agora atualiza {{schedule}}",
       alertSaved: "Aviso salvo",
       removed: "Widget tirado. A rotina parou.",
       routine: "A rotina dele",
-      onBoard: "Onde está",
       title: "Título",
       titlePlaceholder: "Um nome curto para o widget",
       titleSaved: "Título salvo",

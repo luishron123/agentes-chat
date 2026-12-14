@@ -164,7 +164,6 @@ export function SectorScreen({ id }: { id: string }) {
   return (
     <SettingsPage
       title={group.name}
-      subtitle={t("team.agents", { count: agents.length })}
       // A change on its way: the bar's spinner where Save was, the page locked under it.
       busy={action.isPending}
       locked={remove.pending}
@@ -172,7 +171,7 @@ export function SectorScreen({ id }: { id: string }) {
         ? { action: { label: t("common.save"), onPress: rename } }
         : {})}
     >
-      <GroupedHeader>{t("agentGroups.group")}</GroupedHeader>
+      <Gap />
       <GroupedList>
         {manages ? (
           <GroupedField label={t("agentGroups.nameLabel")}>

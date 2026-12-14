@@ -725,7 +725,7 @@ describe("Configurações → Dispositivos (self-host)", () => {
     await settle(6);
     const r = row("Escritório");
     expect(r.querySelector(".dv-status")?.textContent).toBe("Pronto");
-    expect(r.querySelector(".dv-row__owner")?.textContent).toContain("Walter");
+    expect(r.querySelector(".dv-row__people [hidden]")?.textContent).toContain("Walter");
     await click(within(r).getByRole("link", { name: "Escritório" }));
     await settle(6);
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/settings/devices/${m.id}`);

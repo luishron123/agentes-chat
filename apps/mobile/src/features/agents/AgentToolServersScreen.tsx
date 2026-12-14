@@ -106,7 +106,11 @@ export function AgentToolServersScreen({ agentId, server }: { agentId: string; s
   const used = servers.filter((s) => s.on);
   const addable = ownMcpAddable(value);
   const note = ownMcpNote(t, value, machine);
-  const hint = [t("agentPage.toolServers.hint", { machine, name: agent.name }), ownMcpPlanNote(t, value)]
+  const hint = [
+    t("agentPage.toolServers.hint", { machine, name: agent.name }),
+    t("access.ownMcp.note"),
+    ownMcpPlanNote(t, value),
+  ]
     .filter(Boolean)
     .join(" ");
   return (

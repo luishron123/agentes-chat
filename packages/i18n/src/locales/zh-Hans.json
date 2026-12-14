@@ -2838,7 +2838,9 @@
       "activityMany_other": "{{names}} 在这个频道留下了 {{count}} 条消息。",
       "quiet": "从那以后，没有智能体在这里发过消息。",
       "approvals_other": "有 {{count}} 个审批在等你处理。",
-      "dismiss": "关闭摘要"
+      "dismiss": "关闭摘要",
+      "read": "阅读",
+      "see": "查看"
     },
     "boot": "正在打开你的工作区",
     "busy": {
@@ -4092,7 +4094,6 @@
   },
   "approvalsLevel": {
     "title": "审批",
-    "lead": "{{name}} 在行动前何时询问人。",
     "always": {
       "title": "始终询问",
       "text": "在这里、电脑上或应用中更改任何内容前先询问。",
@@ -4118,7 +4119,6 @@
     "everyAgent": "应用到工作区的所有智能体",
     "follows": "{{level}} · 工作区设置",
     "edit": "更改",
-    "workspaceLead": "智能体在行动前何时询问人。",
     "workspaceHelp": "每个智能体都跟随此选择，直到有人在智能体页面上更改它自己的设置。",
     "ownAgents_other": "{{count}} 个智能体有自己的选择，不会改变。"
   },
@@ -6447,7 +6447,6 @@
           "row": "用于其他智能体",
           "rowLine": "相同的 AI、模型、投入程度和自主权限",
           "title": "用于其他智能体",
-          "sub": "它们将使用 {{setup}} 思考。",
           "all": "全部",
           "allLine_other": "{{count}} 个智能体可以使用",
           "none": "目前没有其他智能体可以使用。",
@@ -8996,8 +8995,6 @@
       "criterionShort": "编辑标准",
       "hint": "离开输入框或按 Esc 时保存。"
     },
-    "askTitle": "请 {{name}} 完成这个任务",
-    "askTitle_female": "请 {{name}} 完成这个任务",
     "after": {
       "label": "在某个任务之后",
       "value": "在 #{{number}} 之后",
@@ -9008,8 +9005,6 @@
       "waits": "#{{number}} 完成后，{{name}} 会开始",
       "startNow": "现在开始"
     },
-    "askText": "{{name}} 会阅读所需内容，在这里评论计划并完成它。",
-    "askText_female": "{{name}} 会阅读所需内容，在这里评论计划并完成它。",
     "askFirst": "帮我创建团队的第一批任务。",
     "askButton": "请 {{name}} 处理",
     "askButton_female": "请 {{name}} 处理",
@@ -9686,8 +9681,7 @@
     "health": {
       "ok": "本周 {{total}} 次中 {{ok}} 次正常",
       "skipped_other": "{{count}} 次跳过",
-      "failed_other": "{{count}} 次失败",
-      "none": "本周没有运行"
+      "failed_other": "{{count}} 次失败"
     },
     "usage": {
       "runs_other": "{{count}} 次运行",
@@ -10235,7 +10229,6 @@
       "agentOn": "在 {{computer}} 上 · {{state}}",
       "open": "新建专项任务",
       "title": "新建专项任务",
-      "text": "交给智能体的长期项目。它会提出计划，在自己的电脑上工作，并在话题中请你做决定和审核。",
       "goal": "目标",
       "goalPlaceholder": "例如：基于现有的网页版，用 Expo 开发 agentes.chat 移动应用。",
       "agent": "智能体",
@@ -10249,7 +10242,6 @@
       "homeHint": "专项任务会有一个话题：{{name}} 在那里沟通、请你做决定并展示他的工作。",
       "homeHint_female": "专项任务会有一个话题：{{name}} 在那里沟通、请你做决定并展示她的工作。",
       "offline": "{{name}} 处于离线状态。它恢复在线后计划就会开始。",
-      "approvals": "默认情况下，合并、部署和回滚需要审批",
       "start": "开始专项任务",
       "created": "专项任务已创建：{{name}} 正在制定计划。",
       "who": "由谁编程"
@@ -10881,7 +10873,6 @@
       "participants": "参与者",
       "participantsSearch": "搜索成员和智能体",
       "participantsEmpty": "没有这个名字的人。",
-      "participantsHelp": "参与的智能体会收到议程，并可以提前准备摘要。",
       "location": "地点或链接",
       "locationPlaceholder": "会议室、地址或通话链接",
       "description": "描述",
@@ -11175,7 +11166,6 @@
       "askLodi": "请 {{name}} 修改",
       "askPlaceholder": "说说要改什么。例如：加上按销售员统计的销售额",
       "askSend": "提交",
-      "askHelp": "应用之前不会有任何改动。",
       "proposal": "{{name}} 建议了一处修改",
       "proposalAsked": "你的要求：“{{words}}”",
       "proposalSame": "文本不会有变化。换个说法再试试。",
@@ -12084,10 +12074,6 @@
         "worktree": "每个请求都有自己的 worktree，带 Git、文件、屏幕和终端",
         "anyAi": "任何 AI：Claude Code、Codex、OpenCode，或用密钥的模型",
         "beside": "在对话旁边编辑文件、打开终端"
-      },
-      "removed": {
-        "paste": "在聊天和编辑器之间复制粘贴代码",
-        "watch": "盯着终端等智能体做完"
       }
     },
     "title": "代码",
@@ -12685,7 +12671,6 @@
     "edit": "编辑",
     "editorLabel": "{{title}} 的正文",
     "rename": "重命名",
-    "renameHelp": "指向它的链接会跟随新名称。",
     "renamed": "页面已重命名。",
     "aside": "关于此页面",
     "outline": "本页内容",
@@ -12711,7 +12696,6 @@
       "folderPlaceholder": "流程",
       "title": "标题",
       "folder": "文件夹（可选）",
-      "folderHelp": "用 / 表示子文件夹：流程/销售。",
       "required": "请给页面起个标题。"
     },
     "editor": {
@@ -12870,7 +12854,6 @@
     "deleteTitle": "将 {{title}} 移到回收站？",
     "deleteText": "它会进入 Wiki 的回收站保留 30 天，可以从那里恢复。在此期间，指向它的链接会变成“待创建页面”。",
     "deleted": "{{title}} 已移到回收站。",
-    "noBacklinksHint": "还没有页面链接到这里。",
     "allVersions": "查看全部 {{count}} 个版本",
     "historyText": "每次保存都是一个版本，记录了是谁修改的、应谁的要求。",
     "pickVersion": "选择一个版本查看改动。",
@@ -12881,8 +12864,7 @@
       "count_other": "次使用（近 7 天）",
       "week_other": "本周被参考 {{count}} 次",
       "last": "{{name}} 在{{when}}使用过",
-      "lastIn": "{{name}} 在{{when}}使用过，在 #{{channel}} 中回答时",
-      "none": "还没有智能体使用过。"
+      "lastIn": "{{name}} 在{{when}}使用过，在 #{{channel}} 中回答时"
     },
     "editedWhen": "{{when}}编辑",
     "access": {
@@ -13629,7 +13611,6 @@
   },
   "drive": {
     "title": "Drive",
-    "subtitle": "成员和智能体创建或上传的所有内容。",
     "search": "搜索文件",
     "loadMore": "加载更多",
     "kind": "类型",
@@ -17715,14 +17696,14 @@
       "confirm": "打开 agentes.chat 扩展程序",
       "toolbar": "在浏览器的扩展程序菜单中选择 agentes.chat，然后点击“连接”。",
       "useCode": "使用连接码",
-      "private": "由你选择智能体可以操作哪些标签页。",
+      "private": "智能体只会在它自己打开或你共享的标签页中操作。",
       "generate": "生成代码",
       "setup": "在要连接的浏览器个人资料中打开 agentes.chat 扩展程序。",
       "paste": "请在 5 分钟内将此代码粘贴到扩展程序中。代码只能使用一次，请勿告诉他人。",
       "expired": "代码已过期，请重新生成。",
       "choose": "选择智能体",
       "agents": "已授权的智能体",
-      "access": "在扩展程序中共享标签页，然后通过私信向智能体提出请求。你可以随时接管操作。",
+      "access": "通过私信提出请求。智能体会打开所需的网站，你可以随时接管操作。",
       "none": "尚未授权任何智能体",
       "empty": "在智能体设置中允许使用浏览器后，该智能体就会显示在这里。",
       "remove": "智能体将失去此浏览器的访问权限。要重新连接，请生成新代码。"
@@ -19180,10 +19161,11 @@
         "bubbles": "气泡",
         "compact": "紧凑",
         "toneDms": "私信中我的消息",
-        "toneDmsHelp": "使用与你对话的智能体的颜色",
+        "toneDmsHelp": "中性色或智能体的颜色",
         "toneChannels": "频道中我的消息",
         "toneChannelsPersonal": "群组中我的消息",
-        "toneChannelsHelp": "蓝色",
+        "toneChannelsHelp": "中性色或蓝色",
+        "toneInk": "中性色",
         "toneLight": "浅色",
         "toneStrong": "强烈",
         "openAt": "打开对话时带我到",
@@ -19489,6 +19471,15 @@
   "usageOverview": {
     "title": "用了多少",
     "situation": "目前情况",
+    "pick": {
+      "label": "账号",
+      "all": "所有账号"
+    },
+    "details": "查看详情",
+    "limits": "当前限额",
+    "removedNote": "这个账号已不在任何电脑上。它的用量仍计入这里。",
+    "oldNote": "这是开始记录账号之前的用量，所以不知道走的是哪个账号。",
+    "apiNone": "目前没有智能体通过 API 思考。",
     "state": {
       "short": "会不够用",
       "at": "已达上限",
@@ -19565,6 +19556,7 @@
     },
     "days": {
       "label": "按日期和模型的 Token",
+      "byAccount": "按日期和账号的 Token",
       "average": "工作日平均 · {{value}}",
       "ahead": "剩下的天数，按今天的速度",
       "today": "今天",
@@ -19572,7 +19564,10 @@
     },
     "byModel": "按模型",
     "byAgent": "按智能体",
+    "byAccount": "按账号",
+    "notUsed": "这段时间未使用",
     "otherModels_other": "其他{{count}}个模型",
+    "otherAccounts_other": "其他{{count}}个账号",
     "kinds": {
       "label": "按类型的 Token",
       "input": "输入",
@@ -20163,7 +20158,7 @@
       "waitResult": "{{name}} 等待的结果到了",
       "other": "给 {{name}} 的通知",
       "joined_other": "{{who}} 加入了频道",
-      "joinedBy_other": "{{who}} 加入了频道 · 由 {{by}} 添加",
+      "joinedBy_other": "{{by}} 将 {{who}} 添加到了频道",
       "left": "{{who}} 离开了频道",
       "wakeSkipped": "{{name}} 的提及没有传达给 {{agents}}",
       "wakeSkippedAnon": "{{name}} 的提及没有叫到其他智能体",
@@ -22393,8 +22388,6 @@
       "computerWait": "等待电脑",
       "computerWaitNext": "准备好后继续",
       "computerOfflineNext": "开机后继续",
-      "okNext": "有人审批后继续",
-      "answerNext": "有人回答后继续",
       "back": "{{when}}继续",
       "whenRenews": "重置后",
       "whenSoon": "马上"
@@ -22738,7 +22731,6 @@
   },
   "dashboards": {
     "title": "仪表盘",
-    "subtitle": "智能体保持更新的数字和图表。",
     "new": "新建仪表盘",
     "back": "仪表盘",
     "home": "我的首页",
@@ -23151,8 +23143,6 @@
     "agent": "智能体",
     "role": "角色",
     "remove": "移除 {{name}}",
-    "admins": "管理员始终可以看到。",
-    "adminsPersonal": "管理这里的人也能看到。",
     "copyLink": "复制链接",
     "copied": "链接已复制。",
     "onlyHere": "不在这个对话里的人打不开这个链接。",
@@ -25331,6 +25321,20 @@
       "needs": "一个带 JSON 密钥的 Google Cloud 服务账号，并已在 Play Console 中邀请。接下来的页面会显示要邀请的地址。",
       "done": "{{name}} 已能查看你的应用：{{account}}。每次发布都会先问你。"
     },
+    "heygen": {
+      "name": "HeyGen",
+      "text": "智能体根据脚本或简短的想法，在你的 HeyGen 账号中制作 AI 数字人视频。",
+      "how": "输入一个代码，一分钟搞定",
+      "asks": "每个视频都会先问你",
+      "can": {
+        "1": "根据脚本或简短的想法制作数字人视频",
+        "2": "使用你的数字人、声音、风格和模板",
+        "3": "查找你的视频并下载以便分享",
+        "ask": "在 HeyGen 中创建、更改或删除任何内容，一定会请你审批"
+      },
+      "needs": "一个 HeyGen 账号。在 HeyGen 网站上输入一个代码，登录一次即可。",
+      "done": "{{name}} 现在以 {{account}} 的身份在 HeyGen 上制作视频。"
+    },
     "flow": {
       "title": "{{name}} 的 {{plugin}}",
       "doneTitle": "{{plugin}} 已连接",
@@ -25341,6 +25345,7 @@
         "scan": "正在生成代码",
         "signIn": "正在登录",
         "ask": "正在等待授权",
+        "device": "正在用代码登录",
         "check": "正在检查账号"
       },
       "goesOn": "会自动继续。你可以关闭此窗口。",
@@ -25350,6 +25355,7 @@
       "whenAllowed": "你在服务页面上允许后会自动继续。",
       "whenInvited": "收到邀请后会自动继续。",
       "whenApiOn": "API 开启后会自动继续。",
+      "whenTyped": "你输入代码后会自动继续。",
       "continue": "继续",
       "connect": "连接",
       "tryAgain": "重试",
@@ -25417,6 +25423,13 @@
       "waitingApi": "正在等待 API。{{name}} 会自动检查。",
       "apiText": "还差一步：在服务账号所在的项目中启用 Google Play Developer Reporting API。",
       "openApi": "在 Google Cloud 中打开"
+    },
+    "deviceFlow": {
+      "text": "打开 {{plugin}}，登录 {{name}} 要用的账号，然后输入这个代码。",
+      "code": "要在 {{plugin}} 上输入的代码",
+      "open": "打开 {{plugin}}",
+      "expired": "代码已过期。",
+      "newCode": "获取新代码"
     },
     "state": {
       "ready": "已是最新",

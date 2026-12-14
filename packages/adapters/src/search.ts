@@ -183,8 +183,46 @@ const ITERATIVE_SCAN = sql`select set_config('hnsw.iterative_scan', 'relaxed_ord
 
 const t = schema.searchDocuments;
 
-/** A document's words, accents folded: the exact expression `search_documents_fold_idx` indexes (migration 0421). */
+/**
+ * A document's words, accents folded: the exact expression `search_documents_fold_idx` indexes (migration 0421) and
+ * the trigger stores in `fold_tsv` (0443). Computed only for rows the backfill has yet to reach.
+ */
 export const foldedTsv = sql`to_tsvector('simple', search_fold(coalesce(${t.title}, '') || ' ' || coalesce(${t.body}, '')))`;
+
+/** What a hit is made of: not the vectors, nor the stored words, which can be far bigger than the text. */
+const hitColumns = {
+  id: t.id,
+  kind: t.kind,
+  sourceId: t.sourceId,
+  channelIds: t.channelIds,
+  title: t.title,
+  body: t.body,
+  sourceCreatedAt: t.sourceCreatedAt,
+};
+type HitRow = { [K in keyof typeof hitColumns]: (typeof t.$inferSelect)[K] };
+
+/**
+ * Fills `fold_tsv` on rows from before migration 0443, a batch at a time (the trigger computes it on any write of
+ * `title`). Rows written meanwhile already have it and are skipped. Returns how many it filled.
+ *
+ * Each row update re-inserts the row into every index, the HNSW vector one included (about 2 ms a row with an
+ * embedding), so it rests at least as long as each batch took: half a database core at most, and a built-in database
+ * (PGlite, one query at a time) keeps answering between batches. `order by id` keeps the pick on the partial index.
+ */
+export async function backfillFoldedSearch(db: Database, batch = 500, minPauseMs = 250): Promise<number> {
+  let filled = 0;
+  for (;;) {
+    const started = Date.now();
+    const rows = rowsOf(
+      await db.execute(sql`update ${t} set title = title where ${t.id} in (
+        select ${t.id} from ${t} where ${t.foldTsv} is null order by ${t.id} limit ${batch})
+        and ${t.foldTsv} is null returning 1`),
+    );
+    if (rows.length === 0) return filled;
+    filled += rows.length;
+    await Bun.sleep(Math.max(minPauseMs, Date.now() - started));
+  }
+}
 
 /** Words of 4+ letters also match as prefixes ("anúncio" finds "anúncios"); shorter ones would match too much. */
 const PREFIX_MIN = 4;
@@ -225,9 +263,16 @@ export function createPostgresSearchResolver(db: Database): SearchIndexResolver 
     from pg_extension where extname = 'vector'`);
   // Optional (migration 0421): without it, no typo fallback.
   const trigrams = once(sql`select true as ok from pg_extension where extname = 'pg_trgm'`);
+  // Asked again until the backfill is done: until then, rows without stored words are matched on their text.
+  let allFolded = false;
+  const folded = async () =>
+    (allFolded ||=
+      rowsOf<{ ok: boolean }>(
+        await db.execute(sql`select not exists (select 1 from ${t} where ${t.foldTsv} is null) as ok`),
+      )[0]?.ok === true);
   const rowsByIds = async (ids: string[]) => {
     if (ids.length === 0) return [];
-    const byId = new Map((await db.select().from(t).where(inArray(t.id, ids))).map((r) => [r.id, r]));
+    const byId = new Map((await db.select(hitColumns).from(t).where(inArray(t.id, ids))).map((r) => [r.id, r]));
     return ids.flatMap((id) => byId.get(id) ?? []);
   };
   return {
@@ -302,6 +347,11 @@ export function createPostgresSearchResolver(db: Database): SearchIndexResolver 
                   where ${pins.channelId} = any(${uuids(q.visibleChannelIds)}) and ${pins.orgId} = ${orgId})`
               : undefined,
           );
+          const backfilled = text ? await folded() : true;
+          const matches = (query: SQL) =>
+            backfilled
+              ? sql`${t.foldTsv} @@ ${query}`
+              : sql`(${t.foldTsv} @@ ${query} or (${t.foldTsv} is null and ${foldedTsv} @@ ${query}))`;
           const anyWords = contentWords(text);
           const useAny = q.match === "any" && anyWords.length > 0;
           const allWords = [...new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])];
@@ -315,7 +365,7 @@ export function createPostgresSearchResolver(db: Database): SearchIndexResolver 
             : allWords.length > 0 && !/"|(?:^|\s)-\S/.test(text)
               ? sql`(${exact} || ${wordsQuery(allWords, "&", true)})`
               : exact;
-          // Ranks read `hit` (the text query below): a document's words, computed once.
+          // Ranks read `hit` (the text query below): a document's stored words.
           const words = sql.raw("hit.fts");
           // A word found as typed counts twice (in `exact` and `loose`): it ranks above one found by its prefix.
           const allRank = sql`(ts_rank_cd(${words}, ${loose}) + ts_rank_cd(${words}, ${exact}))`;
@@ -337,7 +387,7 @@ export function createPostgresSearchResolver(db: Database): SearchIndexResolver 
                   sql` + `,
                 )}) >= 2))`
               : undefined;
-          const toHit = (row: typeof t.$inferSelect, score: number): SearchHit => ({
+          const toHit = (row: HitRow, score: number): SearchHit => ({
             kind: row.kind as SearchKind,
             sourceId: row.sourceId,
             channelIds: row.channelIds,
@@ -350,16 +400,16 @@ export function createPostgresSearchResolver(db: Database): SearchIndexResolver 
           if ((!text && !q.embedding) || (q.sort && q.sort !== "relevance")) {
             if (text && q.match === "any" && !useAny) return [];
             const rows = await db
-              .select()
+              .select(hitColumns)
               .from(t)
-              .where(and(scope, text ? sql`${foldedTsv} @@ ${loose}` : undefined))
+              .where(and(scope, text ? matches(loose) : undefined))
               .orderBy(q.sort === "oldest" ? asc(t.sourceCreatedAt) : desc(t.sourceCreatedAt))
               .limit(limit);
             return rows.map((row) => toHit(row, 0));
           }
 
-          const ranks = new Map<string, { score: number; row: typeof t.$inferSelect }>();
-          const add = (rows: (typeof t.$inferSelect)[]) => {
+          const ranks = new Map<string, { score: number; row: HitRow }>();
+          const add = (rows: HitRow[]) => {
             rows.forEach((row, i) => {
               const hit = ranks.get(row.id) ?? { score: 0, row };
               hit.score += 1 / (RRF_K + i + 1);
@@ -372,8 +422,9 @@ export function createPostgresSearchResolver(db: Database): SearchIndexResolver 
             text && (q.match !== "any" || useAny)
               ? db
                   .execute(sql`select hit.id from (
-                      select ${t.id} as id, ${t.title} as title, ${t.sourceCreatedAt} as at, ${foldedTsv} as fts
-                      from ${t} where ${scope} and ${foldedTsv} @@ ${loose} offset 0
+                      select ${t.id} as id, ${t.title} as title, ${t.sourceCreatedAt} as at,
+                        coalesce(${t.foldTsv}, ${foldedTsv}) as fts
+                      from ${t} where ${scope} and ${matches(loose)} offset 0
                     ) hit ${relevant ? sql`where ${relevant}` : sql``}
                     order by ${useAny ? anyRank : allRank} desc, hit.at desc limit 50`)
                   .then((r) => rowsByIds(rowsOf<{ id: string }>(r).map((row) => row.id)))

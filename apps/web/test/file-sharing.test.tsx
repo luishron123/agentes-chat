@@ -135,7 +135,7 @@ describe("Compartilhar (ADR 0157, 0202)", () => {
     api.artifacts.inspectLink = async () => {
       throw new ApiError(400, "drive.too_many_files", "Share a smaller folder", { limit: 5000 });
     };
-    await click(screen().getByRole("button", { name: "Compartilhar" }));
+    await pick(document.querySelector(".ac-pagehead") as HTMLElement, "Mais opções", "Compartilhar");
     await settle(4);
     const dialog = within(shareDialog("Drive"));
     const alert = dialog.getByRole("alert");

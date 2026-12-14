@@ -2,13 +2,13 @@ import type { Artifact } from "@agenteschat/client";
 import { isLiveFileKind } from "@agenteschat/client";
 import type { DriveDrag } from "@agenteschat/client/lib/drive";
 import { keepWhole, relativeTime } from "@agenteschat/client/lib/format";
-import { Button, Checkbox, cx, Icon } from "@agenteschat/ui";
+import { Checkbox, cx, Icon } from "@agenteschat/ui";
 import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ActorAvatar } from "@/components/AgentAvatar";
 import { ArtifactMoreMenu, useArtifactEntries } from "@/components/artifacts/ArtifactActions";
 import { itemIcon } from "@/components/artifacts/kind-mark";
-import { useAuthorName, useWhoSees } from "@/components/artifacts/viewer-context";
+import { FileLock, useAuthorName, useWhoSees } from "@/components/artifacts/viewer-context";
 import type { MenuEntry } from "@/lib/context-menu";
 import { entityMenu } from "@/lib/entity-menu";
 import { dragOut } from "./DriveFolders";
@@ -41,15 +41,12 @@ export interface ItemProps {
 }
 
 /**
- * A grid card: the real preview, the kind (and version, but for a live file, whose versions are checkpoints behind it:
- * ADR 0196 §7) on glass, the title,
- * who made it, where and when; a private file, who sees it under them. The title's button stretches over the card;
- * the checkbox and who sees it sit above it.
+ * A grid card: the real preview (it shows the kind), the title, who made it and when; a private file, a lock whose
+ * hint says who sees it. The title's button stretches over the card; the checkbox and the lock sit above it.
  */
 export function DriveCard({
   artifact: a,
   selected,
-  channelName,
   onPick,
   onToggle,
   onOpen,
@@ -62,7 +59,6 @@ export function DriveCard({
   const { t, i18n } = useTranslation();
   const authorName = useAuthorName();
   const name = authorName(a.createdBy);
-  const who = useWhoSees()(a);
   const menu = useItemMenu(a, { onOpen, onDelete, onRename, onMove }, selectionMenu);
   return (
     <>
@@ -73,13 +69,6 @@ export function DriveCard({
         {...(dragging ? dragOut(() => dragging(a)) : {})}
       >
         <DrivePreview artifact={a} player />
-        <span className="drive-card__kind">
-          <Icon name={itemIcon(a)} size={14} />
-          <span>
-            {t(`artifacts.kind.${a.kind}`)}
-            {a.version > 1 && !isLiveFileKind(a.kind) && ` · ${t("artifacts.version", { version: a.version })}`}
-          </span>
-        </span>
         <div className="drive-card__body">
           <button
             type="button"
@@ -91,15 +80,12 @@ export function DriveCard({
             {a.title}
           </button>
           <span className="drive-card__meta">
-            <ActorAvatar size="xs" actor={a.createdBy} name={name} />
             <span className="drive-card__name">{name}</span>
-            {!who && <span className="drive-card__where">{channelName(a)}</span>}
+            <FileLock artifact={a} centred className="drive-who" />
             <time className="drive-card__when tabular" dateTime={a.updatedAt}>
               {relativeTime(t, i18n.language, a.updatedAt)}
             </time>
           </span>
-          {/* A private file: who sees it, on a line of its own so it stays whole, in its where's place. */}
-          {who && <WhoSees who={who} className="drive-card__who" onShare={menu.share} />}
         </div>
         <Checkbox
           className="drive-check"
@@ -131,25 +117,7 @@ function useItemMenu(
         ...entries(a, { ...menuOptions(a, handlers), download: true }),
       ],
   );
-  return { props, dialog: entries.dialog, share: () => entries.share(a) };
-}
-
-/** Who sees a private file, after a lock (`whoSees`): a press opens Compartilhar, where that changes. */
-function WhoSees({ who, className, onShare }: { who: string; className: string; onShare: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <Button
-      variant="link"
-      icon="lock"
-      wrap
-      className={cx("ac-link--muted ac-iconline drive-who", className)}
-      aria-haspopup="dialog"
-      title={t("share.button")}
-      onClick={onShare}
-    >
-      <span className="drive-who__words">{who}</span>
-    </Button>
-  );
+  return { props, dialog: entries.dialog };
 }
 
 /** The item's handlers as the file menu takes them. */
@@ -217,16 +185,15 @@ export function DriveRow({
                 {a.version > 1 &&
                   !isLiveFileKind(a.kind) &&
                   ` · ${keepWhole(t("artifacts.version", { version: a.version }))}`}
-                {/* Where the Where column folds away, who sees a private file stays on this line. */}
+                <span className="drive-row__mobile">
+                  {[name, when].map((fact) => ` · ${keepWhole(fact)}`).join("")}
+                </span>
+                {/* Where the Where column folds away, the lock stays on this line. */}
                 {who && (
                   <span className="drive-row__seen">
-                    {" · "}
-                    <span>{who}</span>
+                    <FileLock artifact={a} className="drive-who" />
                   </span>
                 )}
-                <span className="drive-row__mobile">
-                  {(who ? [when] : [name, when]).map((fact) => ` · ${keepWhole(fact)}`).join("")}
-                </span>
               </span>
             </span>
           </span>
@@ -235,15 +202,15 @@ export function DriveRow({
           <ActorAvatar size="xs" actor={a.createdBy} name={name} />
           <span>{name}</span>
         </span>
-        {who ? (
-          <WhoSees who={who} className="drive-row__where" onShare={menu.share} />
-        ) : (
-          <span className="drive-row__where">
+        <span className="drive-row__where">
+          {who ? (
+            <FileLock artifact={a} className="drive-who" />
+          ) : (
             <span className="drive-row__clamp" title={channelName(a)}>
               {channelName(a)}
             </span>
-          </span>
-        )}
+          )}
+        </span>
         <time className="drive-row__when tabular" dateTime={a.updatedAt}>
           {when}
         </time>

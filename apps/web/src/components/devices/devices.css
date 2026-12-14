@@ -61,12 +61,12 @@ html:not([data-pointer]) .dv-status-tip:focus-visible {
 }
 
 /* ---------- Device row (on .ac-list__row) -------------------------------------------
-   portrait · name over kind · status pill over its detail · owner over who can use it · ⋯
+   portrait · name over kind · status pill over its detail · who can use it (an icon, whose it is in its hint) · ⋯
    Every column's first line is one 22 box, so the second lines share a baseline. The columns start where two lines
    centre on the portrait, and a column that wraps grows down: its pill never rises above the portrait's top. */
 .ac-list__row.dv-row {
   --dv-col-status: 148px;
-  --dv-col-people: 172px;
+  --dv-col-people: 24px;
   --dv-lines: calc(22px + 2px + 18px);
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) var(--dv-col-status) var(--dv-col-people) var(--control-h-sm);
@@ -94,8 +94,7 @@ html:not([data-pointer]) .dv-status-tip:focus-visible {
   overflow-wrap: anywhere;
 }
 .dv-row__kind,
-.dv-row__detail,
-.dv-row__who {
+.dv-row__detail {
   font-size: var(--text-sm);
   line-height: 18px;
   color: var(--ink-muted);
@@ -108,30 +107,15 @@ a.dv-row__detail {
   font-size: var(--text-sm);
   line-height: 18px;
 }
-.dv-row__owner {
-  display: inline-flex;
+/* The access icon on the name's first line: a 22 row it centres in, on the capitals (the hint's `centred`). */
+.dv-row__people {
+  flex-direction: row;
   align-items: center;
-  gap: var(--space-2);
+  justify-content: center;
   min-height: 22px;
-  font-size: var(--text-sm);
-  line-height: 18px;
-  color: var(--ink2);
 }
-.dv-row__owner > :first-child {
-  flex: none;
-}
-.dv-row__who {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-/* The access icon sits in an 18 box, so its words start where the owner's name does. */
-.dv-row__who > .ac-icon {
-  width: 14px;
-  height: 14px;
-  margin-inline: 2px;
-  flex: none;
-  color: var(--faint);
+.dv-access__line {
+  display: block;
 }
 /* A phone drawing and a browser globe both fit a narrow column beside the name. */
 .dv-row:is(.dv-row--phone, .dv-row--browser) {

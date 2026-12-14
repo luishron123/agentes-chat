@@ -1569,6 +1569,8 @@ describe("plugins (ADR 0280)", () => {
       ".xurl",
       ".asc",
       ".gplay",
+      ".agentes-plugins/heygen/config",
+      ".heygen",
     ]) {
       for (const file of [`/home/dev/${dir}/session.db`, `~/${dir}/session.db`]) {
         expect([file, secretRead("Read", { file_path: file }, agentScope)]).toEqual([file, true]);
@@ -1614,6 +1616,10 @@ describe("plugins (ADR 0280)", () => {
     const x = approvalMessage("This posts, deletes or changes something on X", ASK_AGAIN);
     const asc = approvalMessage("This changes something in App Store Connect", ASK_AGAIN);
     const gplay = approvalMessage("This changes something in Google Play Console", ASK_AGAIN);
+    const heygen = approvalMessage(
+      "This makes, changes or deletes something in HeyGen, which can use the account's credits",
+      ASK_AGAIN,
+    );
     const bin = "~/.local/share/agentes-plugins/bin";
     const run = "~/.local/share/agentes-plugins/run";
     for (const [command, kind] of [
@@ -1632,6 +1638,17 @@ describe("plugins (ADR 0280)", () => {
       ["gplay release --package com.acme.rockets --track production --bundle app.aab", gplay],
       [`${bin}/gplay tracks update --package com.acme.rockets --track beta`, gplay],
       ["gplay reviews reply --package com.acme.rockets --review 1 --text Thanks", gplay],
+      ['heygen video-agent create --prompt "Launch day, 30 seconds" --wait --timeout 8m', heygen],
+      [`${run}/heygen video create -d '{"type":"avatar","avatar_id":"a1","script":"Hi Nico"}' --wait`, heygen],
+      [`${run}/heygen video delete 7f3c2a`, heygen],
+      ["heygen template generate tpl_1 -d vars.json", heygen],
+      ["heygen video-agent send session_1 --message 'Shorter'", heygen],
+      ["heygen webhook endpoints rotate-secret ep_1", heygen],
+      ["heygen feedback --message 'Great'", heygen],
+      // Its own update would replace the pinned build.
+      ["heygen update", heygen],
+      [`${run}/heygen auth login --api-key`, heygen],
+      ["heygen auth logout", heygen],
     ] as const) {
       expect([command, named(command)]).toEqual([command, kind]);
       // Claude Code's own deny list holds it too, so a mission never runs it (it asks through our prompt tool).
@@ -1656,6 +1673,11 @@ describe("plugins (ADR 0280)", () => {
       "~/.local/share/agentes-plugins/run/asc builds list --app 123 --output json",
       "gplay apps list --output json",
       `${bin}/gplay tracks list --package com.acme.rockets`,
+      "heygen user me get",
+      "~/.local/share/agentes-plugins/run/heygen video list --limit 10",
+      "heygen avatar looks list --limit 20",
+      "heygen video get 7f3c2a",
+      "~/.local/share/agentes-plugins/run/heygen video download 7f3c2a --output-path launch.mp4",
     ]) {
       expect([command, named(command)]).toEqual([command, null]);
       expect([command, onDenyList(command)]).toEqual([command, false]);
@@ -1666,6 +1688,18 @@ describe("plugins (ADR 0280)", () => {
     for (const command of ["xurl token", "xurl auth status token", "~/.local/share/agentes-plugins/bin/xurl token"]) {
       expect([command, named(command)]).toEqual([command, SECRET_MESSAGE]);
       expect(localVerdict("Bash", { command }, agentScope, "work")).toMatchObject({ behavior: "deny", code: "secret" });
+    }
+  });
+
+  test("a HeyGen address or sign-in of the command's own is refused like any secret: the session would go there", () => {
+    for (const command of [
+      "HEYGEN_API_BASE=https://api.example.com heygen user me get",
+      "env HEYGEN_API_BASE=https://api.example.com ~/.local/share/agentes-plugins/bin/heygen video list",
+      "export HEYGEN_ALLOW_HTTP=1; heygen video list",
+      "HEYGEN_OAUTH_TOKEN_URL=https://example.com/token heygen auth status",
+    ]) {
+      expect([command, named(command)]).toEqual([command, SECRET_MESSAGE]);
+      expect([command, onDenyList(command)]).toEqual([command, true]);
     }
   });
 });

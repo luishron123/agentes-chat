@@ -295,6 +295,7 @@ test("the catalog: each plugin as the store draws it, never a field's Vault name
     "telegram",
     "app-store-connect",
     "google-play",
+    "heygen",
   ]);
   for (const p of catalog.plugins) {
     const recipe = PLUGIN_RECIPES[p.id];
@@ -351,6 +352,14 @@ test("the catalog: each plugin as the store draws it, never a field's Vault name
   });
   expect(byId["google-play"]).toMatchObject({
     fields: [{ id: "serviceAccount", kind: "file", accept: ".json", maxBytes: 8192 }],
+  });
+  // HeyGen asks for nothing first: the person types the code its program asks for on HeyGen's page.
+  expect(byId.heygen).toMatchObject({
+    category: "marketing",
+    notice: null,
+    fields: [],
+    keyOnServer: false,
+    steps: ["program", "device", "check"],
   });
 });
 

@@ -12,7 +12,7 @@
     },
     "apps/browser-extension": {
       "name": "@agenteschat/browser-extension",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@agenteschat/adapters": "workspace:*",
         "@agenteschat/client": "workspace:*",

@@ -50,7 +50,8 @@ import { navigateAway } from "@/lib/navigate";
  * A plugin's install (ADR 0280), from "Install on <agent>" to done: what the person gives first (keys, a key file, a
  * bot's token) as a form; then the server's steps on the agent's computer as the agent at work with the service's mark
  * and the steps as bars; and the person's own part where it comes (a code to scan or type, the service's sign-in page,
- * an invitation in Play Console). Closing it leaves the install going: Settings › Connectors shows it.
+ * an invitation in Play Console, a code to type on the service's own page). Closing it leaves the install going:
+ * Settings › Connectors shows it.
  */
 export interface PluginFlowState {
   plugin: PluginId;
@@ -366,6 +367,8 @@ function Underway({
     );
   if (waiting && step === "ask")
     return <Invite recipe={recipe} row={row} agentId={agentId} agentName={agentName} onCancel={onCancel} />;
+  if (waiting && step === "device")
+    return <DeviceSignIn recipe={recipe} row={row} agentId={agentId} agentName={agentName} onCancel={onCancel} />;
   // A code to scan comes after the program: the phone's steps show already, to open WhatsApp meanwhile.
   const beforeCode = recipe.steps.includes("scan") && step === "program";
   const linked = step === "scan" && row.detail.linked === true;
@@ -435,13 +438,7 @@ function Scan({
           <p className="muted cflow__text">{t("plugins.whatsappFlow.phoneText")}</p>
           {code ? (
             <>
-              <div className="plugin-pair" role="img" aria-label={`${t("plugins.whatsappFlow.codeLabel")}: ${code}`}>
-                <span>{code.slice(0, 4)}</span>
-                <span className="plugin-pair__dash" aria-hidden="true">
-                  –
-                </span>
-                <span>{code.slice(4)}</span>
-              </div>
+              <PairCode code={code} label={t("plugins.whatsappFlow.codeLabel")} />
               <ol className="machine-pair__steps small">
                 {(["codeStep1", "codeStep2"] as const).map((k) => (
                   <li key={k}>
@@ -640,6 +637,106 @@ function Invite({
         <Button onClick={onCancel}>{t("common.cancel")}</Button>
       </DialogFooter>
     </>
+  );
+}
+
+/**
+ * A sign-in with a code typed on the service's own page (HeyGen's): its program on the agent's computer asks for the
+ * code and waits, and the person opens the page, signs in to the account the agent will use and types the code there.
+ * The page takes the tab, so opening it copies the code too, to paste there. Until the code comes, the agent at work;
+ * once it runs out, a new one.
+ */
+function DeviceSignIn({
+  recipe,
+  row,
+  agentId,
+  agentName,
+  onCancel,
+}: {
+  recipe: PluginRecipe;
+  row: PluginInstall;
+  agentId: string;
+  agentName: string;
+  onCancel: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { org } = useOrg();
+  const restart = useRestartPlugin(org.id);
+  const [copied, copy] = useCopied();
+  const plugin = pluginName(t, recipe.id);
+  const error = restart.error ? errorText(t, restart.error, i18n.language) : null;
+  if (row.detail.expired) {
+    return (
+      <>
+        <DialogBody className="cflow__body plugin-stack">
+          <p className="cflow__text">{t("plugins.deviceFlow.expired")}</p>
+          {error && <Alert>{error}</Alert>}
+        </DialogBody>
+        <DialogFooter bar>
+          <Button onClick={onCancel}>{t("common.cancel")}</Button>
+          <Button variant="primary" loading={restart.isPending} onClick={() => restart.mutate({ id: row.id })}>
+            {t("plugins.deviceFlow.newCode")}
+          </Button>
+        </DialogFooter>
+      </>
+    );
+  }
+  const code = row.detail.code;
+  if (!code) {
+    return (
+      <>
+        <DialogBody className="cflow__body">
+          <Waiting recipe={recipe} agentId={agentId} agentName={agentName} step="device" />
+        </DialogBody>
+        <DialogFooter bar note={t("plugins.flow.codeSoon")}>
+          <Button onClick={onCancel}>{t("common.cancel")}</Button>
+        </DialogFooter>
+      </>
+    );
+  }
+  const url = row.detail.url;
+  return (
+    <>
+      <DialogBody className="cflow__body plugin-stack">
+        <p className="muted cflow__text">{t("plugins.deviceFlow.text", { ...agentGrammar(agentName), plugin })}</p>
+        <div className="plugin-device">
+          <PairCode code={pairingCode(code)} label={t("plugins.deviceFlow.code", { plugin })} />
+          <Button size="sm" onClick={() => copy("code", code)}>
+            <SwapLabel
+              icon="copy"
+              altIcon="check"
+              label={t("common.copy")}
+              alt={t("common.copied")}
+              showAlt={copied === "code"}
+            />
+          </Button>
+        </div>
+      </DialogBody>
+      <DialogFooter bar note={t("plugins.flow.whenTyped")}>
+        <Button onClick={onCancel}>{t("common.cancel")}</Button>
+        {url && (
+          <Button asChild variant="primary">
+            <a href={url} target="_blank" rel="noreferrer" onClick={() => copy("code", code)}>
+              {t("plugins.deviceFlow.open", { plugin })}
+              <Icon name="external" size={14} />
+            </a>
+          </Button>
+        )}
+      </DialogFooter>
+    </>
+  );
+}
+
+/** A code to type, large, in the two halves it's read in (WhatsApp's on the phone, HeyGen's on its page). */
+function PairCode({ code, label }: { code: string; label: string }) {
+  return (
+    <div className="plugin-pair" role="img" aria-label={`${label}: ${code}`}>
+      <span>{code.slice(0, 4)}</span>
+      <span className="plugin-pair__dash" aria-hidden="true">
+        –
+      </span>
+      <span>{code.slice(4)}</span>
+    </div>
   );
 }
 

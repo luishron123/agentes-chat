@@ -7,6 +7,11 @@ import { Icon } from "../src/icons/Icon";
 
 const walter = <Avatar name="Walter" />;
 const ada = <Avatar kind="agent" name="Ada" appearance={{ color: "violet", eyes: "happy" }} />;
+const readMark = (
+  <span className="ac-receipt__check" role="img" aria-label="Read">
+    <Icon name="checks" />
+  </span>
+);
 
 const look = (style: MessageLook["style"], extra: Partial<MessageLook> = {}): MessageLook => ({
   style,
@@ -83,19 +88,7 @@ export const OwnRun: Story = {
       <Message {...args} own grouped run="mid" time="9:44 AM">
         <MessageText>Second thing.</MessageText>
       </Message>
-      <Message
-        {...args}
-        own
-        grouped
-        run="end"
-        time="9:45 AM"
-        aside={
-          // What the app puts here: the receipt's mark, never words.
-          <span className="ac-receipt__check" role="img" aria-label="Read">
-            <Icon name="checks" size={14} />
-          </span>
-        }
-      >
+      <Message {...args} own grouped run="end" time="9:45 AM" aside={readMark}>
         <MessageText>And the last one.</MessageText>
       </Message>
     </>
@@ -198,11 +191,43 @@ export const LookBubbles: Story = {
   render: (args) => (
     <>
       <Message {...args} />
-      <Message {...args} agent avatar={ada} author="Ada" nameColor={["#5b3fd0", "#b9a8ff"]}>
+      <Message {...args} agent avatar={ada} author="Ada">
         <MessageText>Renewal is at 94%.</MessageText>
       </Message>
       <Message {...args} own time="9:45 AM">
         <MessageText>Thanks, Ada.</MessageText>
+      </Message>
+    </>
+  ),
+};
+export const GroupedBubbles: Story = {
+  name: "Look: grouped bubbles in a channel",
+  decorators: [inLook(look("bubbles", { tone: "ink" }))],
+  render: (args) => (
+    <>
+      <Message {...args} run="start">
+        <MessageText>How did the invitation turn out?</MessageText>
+      </Message>
+      <Message {...args} grouped run="end">
+        <MessageText>I’d love to see the blue version.</MessageText>
+      </Message>
+      <Message {...args} own run="start" aside={readMark}>
+        <MessageText>It’s ready!</MessageText>
+      </Message>
+      <Message {...args} own grouped run="mid" aside={readMark}>
+        <MessageText>I just sent the file.</MessageText>
+      </Message>
+      <Message {...args} own grouped run="end" aside={readMark}>
+        <MessageText>Ada, can you share it here?</MessageText>
+      </Message>
+      <Message {...args} agent avatar={ada} author="Ada" time="9:45 AM" run="start">
+        <MessageText>I made the date bigger and kept the title on one line.</MessageText>
+      </Message>
+      <Message {...args} agent avatar={ada} author="Ada" time="9:45 AM" grouped run="end">
+        <MessageText>Here’s the new version.</MessageText>
+      </Message>
+      <Message {...args} own time="9:46 AM" aside={readMark}>
+        <MessageText>That’s the one!</MessageText>
       </Message>
     </>
   ),

@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { Button, EmptyState, GroupedHeader, GroupedList, GroupedRow, Text, useToast } from "@/ui";
+import { Button, EmptyState, GroupedFooter, GroupedHeader, GroupedList, Text, useToast } from "@/ui";
 import { router } from "@/ui/navigation";
 import { SettingsPage } from "../settings/parts";
 import { useDirectory, useOrgId } from "../shared/hooks";
@@ -55,12 +55,8 @@ export function DeleteAgentScreen({ id }: { id: string }) {
 
   return (
     <SettingsPage title={t("agentPage.delete.title", g)} locked={purge.isPending}>
-      {/* What goes and what stays, each sentence at the row's full width: a tile beside them squeezed both into three
-          lines. */}
-      <GroupedList>
-        <GroupedRow label={t("agentPage.delete.goes")} labelLines={0} />
-        <GroupedRow label={t("agentPage.delete.stays")} labelLines={0} />
-      </GroupedList>
+      {/* What it means, in one line: its messages stay. */}
+      <GroupedFooter>{t("agentPage.delete.help")}</GroupedFooter>
       {/* What to type stays in sight over the field (a placeholder went as the first letter came), the name in it. */}
       <GroupedHeader>{t("agentPage.delete.typeName", g)}</GroupedHeader>
       {/* A field row of the page, the list its surface, as every field of the agent's pages. */}

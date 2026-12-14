@@ -17,10 +17,11 @@ import { apiBudgetShare, budgetLevel } from "@agenteschat/client/lib/plan-usage"
 import { parseAmount } from "@agenteschat/client/lib/text";
 import { gradientOf } from "@agenteschat/ui/agent/engine";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { HeaderHeightContext } from "expo-router/react-navigation";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Keyboard, StyleSheet, TextInput, View } from "react-native";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { Keyboard, Platform, StyleSheet, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOrg } from "@/providers/org";
 import {
@@ -46,14 +47,14 @@ import { LoadFailed } from "../shared/FirstUse";
 import { useColors, useDirectory, useErrorToast, useMeId, usePullRefresh } from "../shared/hooks";
 import { agentLook } from "../shared/logic";
 import { PushedHeader } from "../shared/parts";
-import { compactUsage } from "./logic";
+import { compactUsage, restOffset } from "./logic";
 import { UsageOverviewCards } from "./overview";
 import { Meter, openAgentUsage, UsageCard, useUsageLink } from "./parts";
 import { MyUsageCard, PeopleList } from "./people";
 
 /*
- * Uso, as the web's Configurações › IA e uso › Uso (ADR 0063, 0296): whether the agents' AI lasts until it renews and
- * how much was used (`UsageOverviewCards`), then what bills per use (the API per agent, its spend by kind, the default
+ * Uso, as the web's Configurações › IA e uso › Uso (ADR 0063, 0296): every account or one, whether the agents' AI
+ * lasts until it renews and how much was used (`UsageOverviewCards`), then what bills per use (the API per agent, its spend by kind, the default
  * budget), only once the workspace uses the API (`workspaceUsesApi`), and Composio's calls; then each person's month.
  * Money only where the server sent it. The plan accounts, each with its agents' parts of its windows
  * (`UsageAccountScreen`), are on the AI accounts screen.
@@ -83,9 +84,22 @@ export function UsageScreen({ initialView = "summary" }: { initialView?: "summar
   }, [api, orgId]);
   // Uso › Pessoas (ADR 0141): each person's month for who sees money, else one's own.
   const [view, setView] = useState<"summary" | "people">(initialView);
-  // Uso opens on the overview (ADR 0296), its period picked on its card.
+  // Uso opens on the overview (ADR 0296): every account, this month; one account picked at its top or from its row.
   const [period, setPeriod] = useState<UsageOverviewPeriod>("month");
-  const overview = useUsageOverview(orgId, period);
+  const [account, setAccount] = useState<string | null>(null);
+  const overview = useUsageOverview(orgId, period, account);
+  const scroll = useRef<KeyboardAwareScrollViewRef>(null);
+  const pane = usePane() !== null;
+  // Where the page rests at its top: picked from its row down the page, an account's view shows from its start.
+  const rest = restOffset(Platform.OS === "ios", pane, useContext(HeaderHeightContext) ?? 0);
+  const { reducedMotion } = useTheme();
+  const pickAccount = useCallback(
+    (key: string | null, top?: boolean) => {
+      setAccount(key);
+      if (top) scroll.current?.scrollTo({ y: rest, animated: !reducedMotion });
+    },
+    [rest, reducedMotion],
+  );
   // Refresh the visible tab. Only the accounts screen needs the viewer's own logins.
   const pull = usePullRefresh(() => {
     if (view === "people") {
@@ -110,6 +124,7 @@ export function UsageScreen({ initialView = "summary" }: { initialView?: "summar
       {/* The default budget's field: Salvar takes the first tap, and the field scrolls clear of the keyboard and its
           bar on both systems (with the keyboard library's provider on, Android no longer resizes the window). */}
       <KeyboardAwareScrollView
+        ref={scroll}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         // A drag down the page takes the number pad with it, as every page with a field (as the drag starts on
@@ -141,7 +156,14 @@ export function UsageScreen({ initialView = "summary" }: { initialView?: "summar
             <MyUsageCard />
           )
         ) : overview.data ? (
-          <UsageOverviewCards view={overview.data} period={period} onPeriod={setPeriod} />
+          <UsageOverviewCards
+            view={overview.data}
+            busy={overview.isPlaceholderData}
+            period={period}
+            onPeriod={setPeriod}
+            account={account}
+            onAccount={pickAccount}
+          />
         ) : overview.isLoading ? (
           <SkeletonList rows={3} />
         ) : (

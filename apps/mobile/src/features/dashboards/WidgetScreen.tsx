@@ -171,9 +171,10 @@ function Detail({ widget: w, refetch }: { widget: WidgetDetail; refetch: () => P
       ? t("widgets.alert.line", { condition: w.alert.condition })
       : t("widgets.alert.lineAny")
     : t("widgets.alert.none");
+  // Only a coming update is said: "Only when you ask" needs no second line saying it doesn't update by itself.
   const next = w.nextRunAt
     ? t("widgets.panel.next", { name: look.name, when: upcomingAt(t, i18n.language, w.nextRunAt) })
-    : t("widgets.panel.noRoutine");
+    : undefined;
   const history = w.history.slice(0, HISTORY_SHOWN);
   // A failed update says why (the agent's own words when it reported them), as the web's panel does: the card's
   // balloon says only that it couldn't update (ADR 0135 §22).
@@ -221,10 +222,6 @@ function Detail({ widget: w, refetch }: { widget: WidgetDetail; refetch: () => P
           contentContainerStyle={{ paddingBottom: insets.bottom + (w.canEdit ? 96 : 28) }}
         >
           <View style={styles.in}>
-            {/* Who looks after it, first under the bar (as a board's line), not as a subtitle in the bar. */}
-            <Text variant="footnote" tone="muted" style={styles.cares}>
-              {t("mobile.dashboards.widget.caresFor", { name: look.name })}
-            </Text>
             <WidgetCard
               big
               // Its name is the bar's: the card under it draws the data alone.
@@ -348,7 +345,6 @@ function Detail({ widget: w, refetch }: { widget: WidgetDetail; refetch: () => P
               <GroupedRow
                 icon="chart"
                 label={home ? t("dashboards.home") : w.dashboard.title}
-                sub={t("mobile.dashboards.widget.onBoard")}
                 chevron
                 onPress={() => router.push(boardHref(home ? HOME : w.dashboard.id))}
               />
@@ -521,8 +517,7 @@ function AskChange({ widget: w, name }: { widget: WidgetDetail; name: string }) 
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  in: { paddingHorizontal: 16 },
-  cares: { paddingHorizontal: 4, paddingTop: 8, marginBottom: 10 },
+  in: { paddingHorizontal: 16, paddingTop: 8 },
   grow: { flex: 1, minWidth: 0 },
   // Under the card, start-aligned: a failure's or a wait's way out (its button), or who can give it an AI.
   failure: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4, paddingTop: 10 },

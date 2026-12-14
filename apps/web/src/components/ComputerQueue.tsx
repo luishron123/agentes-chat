@@ -474,6 +474,7 @@ function QueueWaitTurn({ wait: { agentId, runId }, channelId }: { wait: Conversa
     <MessageRow
       agent
       stacked
+      bare
       className="cq-turn"
       avatar={<AgentAvatar agentId={agentId} name={name} state="idle" />}
       author={name}

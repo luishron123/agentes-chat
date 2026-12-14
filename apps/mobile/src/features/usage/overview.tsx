@@ -3,8 +3,10 @@ import { formatPercent, formatTokensShort } from "@agenteschat/client/lib/format
 import { can } from "@agenteschat/client/lib/permissions";
 import { USAGE_PERIODS } from "@agenteschat/client/lib/person-usage";
 import { accountName, notSharedText, splitUsage } from "@agenteschat/client/lib/plan-usage";
+import { breaksAfterAt } from "@agenteschat/client/lib/text";
 import {
   accountLine,
+  accountLost,
   accountSubline,
   apiPace,
   barParts,
@@ -17,18 +19,28 @@ import {
   OTHER_MODELS,
   type OverviewList,
   type OverviewPart,
+  type OverviewSource,
+  outlookSource,
   outlookWords,
   overviewAccounts,
   overviewDays,
   overviewLists,
   overviewMatches,
+  overviewSources,
   partLine,
+  sourceLine,
+  sourceNote,
+  sourcePickLine,
+  sourceSeries,
+  sourceState,
+  sourceSubline,
   totalLine,
   totalUnit,
   usdText,
   whoElse,
   whoUsed,
 } from "@agenteschat/client/lib/usage-overview";
+import { PLAN_TONE } from "@agenteschat/ui/plan-state";
 import {
   areaCells,
   areaClip,
@@ -52,7 +64,7 @@ import {
   Skia,
   vec,
 } from "@shopify/react-native-skia";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
@@ -62,9 +74,11 @@ import {
   ChartAxis,
   Disclosure,
   EmptyState,
+  GroupedList,
+  GroupedRow,
   Icon,
   LineIcon,
-  PressScale,
+  Notice,
   ProviderLogo,
   Refreshing,
   RowPressable,
@@ -86,14 +100,16 @@ import { useColors, useDirectory } from "../shared/hooks";
 import { agentLook } from "../shared/logic";
 import { pickOne } from "../shared/PickerSheet";
 import { useChartCursor } from "./charts";
-import { agentTones, compactUsage, outlookReading } from "./logic";
+import { ALL_ACCOUNTS, agentTones, compactUsage, outlookReading, overviewShown } from "./logic";
 import { Meter, openAgentUsage, PlanMeter, Swatch, UsageCard } from "./parts";
 import { UsageDays } from "./UsageDays";
 
 /*
- * Uso's overview on the phone (ADR 0296), as the web's `UsageOverview`: whether the agents' AI lasts until it renews,
- * with its window so far and at this pace; the other accounts in use; then how much was used in a period (picked from
- * the app's picker), by day and model, by model and agent, and by kind of token. The words are the shared
+ * Uso's overview on the phone (ADR 0296), as the web's `UsageOverview`: every account or one, and a period, picked at
+ * its top. Every account: whether the agents' AI lasts until it renews, then how much was used, by day and account,
+ * each account with its share and where it stands now (a tap opens its own view), by model, by agent and by kind of
+ * token. One account (addendum of 2026-12-14): its window so far and at this pace, its limits now, and its own use. A
+ * server that lists no sources yet gets the overview as it was. The words are the shared
  * `@agenteschat/client/lib/usage-overview`.
  */
 
@@ -127,33 +143,186 @@ function useAgentTones(ids: readonly string[]) {
   }, [key, dir, scheme]);
 }
 
-/** The answer and its chart, the other accounts, how much was used: one card each. */
+/**
+ * The choices (every account or one, and the period), then the view they make: every account's, one account's own,
+ * or, from a server that lists no sources yet, the overview as it was. One card each.
+ */
 export function UsageOverviewCards({
   view,
+  busy,
   period,
   onPeriod,
+  account,
+  onAccount,
 }: {
   view: UsageOverview;
+  /** The last view's numbers stand in while the next period's or account's load. */
+  busy: boolean;
   period: UsageOverviewPeriod;
   onPeriod: (p: UsageOverviewPeriod) => void;
+  account: string | null;
+  /** Every account (null) or one; `top`: picked down the page, whose view then starts at the page's top. */
+  onAccount: (key: string | null, top?: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const sources = useMemo(() => overviewSources(t, view.sources ?? []), [t, view.sources]);
+  // An account that is gone (removed since it was picked) shows every account again.
+  const lost = accountLost(account, view, busy, sources);
+  useEffect(() => {
+    if (lost) onAccount(null);
+  }, [lost, onAccount]);
+  const shown = overviewShown(view, sources);
+  const note = shown.mode === "account" && !view.outlook ? sourceNote(t, shown.source) : null;
+  const limits = shown.mode === "account" && shown.source.account ? shown.source.usage : null;
+  // The day chart's cursor and the models' focus start over with another period or account.
+  const used = `${view.period}:${view.from}:${view.account ?? ""}`;
+  const open = (key: string) => onAccount(key, true);
   return (
     <>
-      {view.outlook ? <OutlookCard view={view} outlook={view.outlook} /> : null}
-      {view.accounts.length > 0 || view.api ? <OtherAccounts view={view} /> : null}
-      <Refreshing busy={period !== view.period} label={t("common.loading")}>
-        <UsedCard key={`${view.period}:${view.from}`} view={view} period={period} onPeriod={onPeriod} />
+      <Choices sources={sources} account={account} onAccount={onAccount} period={period} onPeriod={onPeriod} />
+      <Refreshing busy={busy} label={t("common.loading")}>
+        <View style={styles.body}>
+          {shown.mode === "account" ? (
+            <>
+              {view.outlook ? <OutlookCard outlook={view.outlook} plans={1} chart /> : null}
+              {note ? (
+                <Notice icon="info">
+                  <Text variant="small" tone="ink2">
+                    {note}
+                  </Text>
+                </Notice>
+              ) : null}
+              {limits ? (
+                <UsageCard icon="clock" title={t("usageOverview.limits")}>
+                  <PlanMeter usage={limits} />
+                </UsageCard>
+              ) : null}
+              <UsedCard key={used} view={view} />
+            </>
+          ) : shown.mode === "all" ? (
+            <>
+              {view.outlook ? (
+                <OutlookCard
+                  outlook={view.outlook}
+                  plans={1 + view.accounts.length}
+                  onDetails={((key) => (key ? () => open(key) : undefined))(outlookSource(view))}
+                />
+              ) : null}
+              <UsedCard key={used} view={view} sources={sources} onPick={open} />
+            </>
+          ) : (
+            <>
+              {view.outlook ? <OutlookCard outlook={view.outlook} plans={1 + view.accounts.length} chart /> : null}
+              {view.accounts.length > 0 || view.api ? <OtherAccounts view={view} /> : null}
+              <UsedCard key={used} view={view} />
+            </>
+          )}
+        </View>
       </Refreshing>
     </>
   );
 }
 
-function OutlookCard({ view, outlook }: { view: UsageOverview; outlook: UsageOutlook }) {
+/**
+ * The web's toolbar as a phone's list: every account or one (its logo by its name), and the period, each picked in the
+ * app's picker. Every account only once the server lists them.
+ */
+function Choices({
+  sources,
+  account,
+  onAccount,
+  period,
+  onPeriod,
+}: {
+  sources: OverviewSource[];
+  account: string | null;
+  onAccount: (key: string | null) => void;
+  period: UsageOverviewPeriod;
+  onPeriod: (p: UsageOverviewPeriod) => void;
+}) {
+  const { t } = useTranslation();
+  const picked = account === null ? null : (sources.find((s) => s.key === account) ?? null);
+  const pickAccount = () =>
+    void pickOne({
+      title: t("usageOverview.pick.label"),
+      value: account ?? ALL_ACCOUNTS,
+      options: [
+        { key: ALL_ACCOUNTS, label: t("usageOverview.pick.all"), leading: { kind: "icon", name: "apps" } },
+        ...sources.map((s) => ({
+          key: s.key,
+          label: s.name,
+          sub: sourcePickLine(s) ?? undefined,
+          leading:
+            s.type === "api"
+              ? ({ kind: "icon", name: "key" } as const)
+              : ({ kind: "node", node: <SourceLogo source={s} size="row" /> } as const),
+        })),
+      ],
+    }).then((key) => {
+      if (key !== null) onAccount(key === ALL_ACCOUNTS ? null : key);
+    });
+  const pickPeriod = () =>
+    void pickOne({
+      title: t("peopleUsage.periodLabel"),
+      value: period,
+      options: USAGE_PERIODS.map((p) => ({ key: p, label: t(`peopleUsage.period.${p}`) })),
+    }).then((key) => {
+      if (key) onPeriod(key as UsageOverviewPeriod);
+    });
+  return (
+    <GroupedList>
+      {sources.length > 0 ? (
+        <GroupedRow
+          label={t("usageOverview.pick.label")}
+          value={picked?.name ?? t("usageOverview.pick.all")}
+          {...(picked ? { valueLeading: <SourceLogo source={picked} size="xs" /> } : {})}
+          menu
+          onPress={pickAccount}
+        />
+      ) : null}
+      <GroupedRow
+        label={t("peopleUsage.periodLabel")}
+        value={t(`peopleUsage.period.${period}`)}
+        menu
+        onPress={pickPeriod}
+      />
+    </GroupedList>
+  );
+}
+
+/** A source's mark: its maker's logo (off once removed or signed out), or the key for the API. */
+function SourceLogo({ source: s, size }: { source: OverviewSource; size: "xs" | "row" }) {
+  const c = useColors();
+  if (s.type === "api") return <Icon name="key" size={16} color={c.muted} />;
+  return (
+    <ProviderLogo
+      id={s.account?.provider ?? s.account?.kind ?? s.kind ?? "claude_code"}
+      size={size}
+      off={s.removed || Boolean(s.account?.signedOut)}
+    />
+  );
+}
+
+/**
+ * The answer: where the AI stands and why. With `chart` (one account's view), its window drawn so far and at this
+ * pace; else `onDetails` opens the view of the account it speaks of.
+ */
+function OutlookCard({
+  outlook,
+  plans,
+  chart = false,
+  onDetails,
+}: {
+  outlook: UsageOutlook;
+  /** How many plan accounts the agents think with now ("Os planos aguentam" for more than one). */
+  plans: number;
+  chart?: boolean;
+  onDetails?: (() => void) | undefined;
+}) {
   const { t, i18n } = useTranslation();
   const { org } = useOrg();
   const c = useColors();
-  const words = outlookWords(t, i18n.language, outlook, 1 + view.accounts.length);
+  const words = outlookWords(t, i18n.language, outlook, plans);
   const connects =
     words.short && outlook.kind === "plan" && (can(org, "manage_credentials") || can(org, "create_agents"));
   return (
@@ -170,19 +339,25 @@ function OutlookCard({ view, outlook }: { view: UsageOverview; outlook: UsageOut
             {words.why.join(" ")}
           </Text>
         ) : null}
-        {connects ? (
-          <View style={styles.start}>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="plus"
-              label={t("usageOverview.connect")}
-              onPress={() => openConnectAi()}
-            />
+        {/* Ver detalhes under the words, as every toggle like it; beside Conectar while both fit. */}
+        {connects || onDetails ? (
+          <View style={styles.acts}>
+            {connects ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="plus"
+                label={t("usageOverview.connect")}
+                onPress={() => openConnectAi()}
+              />
+            ) : null}
+            {onDetails ? (
+              <Button variant="text" size="sm" label={t("usageOverview.details")} onPress={onDetails} />
+            ) : null}
           </View>
         ) : null}
       </View>
-      <BurnChart key={outlook.start} outlook={outlook} />
+      {chart ? <BurnChart key={outlook.start} outlook={outlook} /> : null}
     </UsageCard>
   );
 }
@@ -465,7 +640,7 @@ function AccountHead({ mark, name, sub }: { mark: ReactNode; name: string; sub: 
       </LineIcon>
       <View style={styles.grow}>
         <Text variant="subhead" tone="ink" style={styles.bold}>
-          {name}
+          {breaksAfterAt(name)}
         </Text>
         {sub ? (
           <Text variant="footnote" tone="muted">
@@ -553,6 +728,118 @@ function ApiRow({ api }: { api: NonNullable<UsageOverview["api"]> }) {
 }
 
 /**
+ * Every account by its share of the period, in the chart's tones, with where it stands now; the ones the period didn't
+ * use after them, under their own heading (the web's list by account). Each opens its own view.
+ */
+function SourceList({
+  sources,
+  total,
+  tones,
+  onPick,
+}: {
+  sources: OverviewSource[];
+  total: number;
+  tones: Map<string, string>;
+  onPick: (key: string) => void;
+}) {
+  const { t } = useTranslation();
+  const used = sources.filter((s) => s.tokens > 0);
+  const idle = sources.filter((s) => s.tokens === 0);
+  return (
+    <View style={styles.list}>
+      <Text variant="footnote" tone="muted" style={styles.bold} accessibilityRole="header">
+        {t("usageOverview.byAccount")}
+      </Text>
+      {used.map((s) => (
+        <SourceRow
+          key={s.key}
+          source={s}
+          total={total}
+          tone={tones.get(s.key) ?? tones.get(OTHER_MODELS)}
+          onPick={onPick}
+        />
+      ))}
+      {idle.length > 0 && used.length > 0 ? (
+        <Text variant="footnote" tone="muted" style={styles.bold} accessibilityRole="header">
+          {`${t("usageOverview.notUsed")} · ${idle.length}`}
+        </Text>
+      ) : null}
+      {idle.map((s) => (
+        <SourceRow key={s.key} source={s} total={total} onPick={onPick} />
+      ))}
+    </View>
+  );
+}
+
+/**
+ * An account's row: its tone and logo on its name's line with its tokens, then what it is, where it stands now (in its
+ * level's colour) and its share of the period's bar, full width under them (a lead never owns a column).
+ */
+function SourceRow({
+  source: s,
+  total,
+  tone,
+  onPick,
+}: {
+  source: OverviewSource;
+  total: number;
+  /** The account's tone in the chart; none for an account the period didn't use. */
+  tone?: string | undefined;
+  onPick: (key: string) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const c = useColors();
+  const locale = i18n.language;
+  const state = sourceState(t, locale, s);
+  const sub = sourceSubline(t, s);
+  const line = tone ? sourceLine(t, locale, s, total) : null;
+  const tokens = tone ? formatTokensShort(t, locale, s.tokens) : null;
+  const stateColor = !state || state.level === "ok" ? c.muted : c[PLAN_TONE[state.level]];
+  return (
+    <RowPressable
+      accessibilityRole="button"
+      accessibilityLabel={[s.name, tokens, sub, state?.text, line].filter(Boolean).join(", ")}
+      onPress={() => onPick(s.key)}
+      style={styles.source}
+    >
+      <View style={styles.partHead}>
+        <View style={styles.lead}>
+          {tone ? <Swatch color={tone} /> : null}
+          <SourceLogo source={s} size="xs" />
+        </View>
+        <Text variant="subhead" tone="ink" style={styles.grow}>
+          {breaksAfterAt(s.name)}
+        </Text>
+        {tokens ? (
+          <Text variant="subhead" tone="ink" style={[styles.bold, styles.tabular]}>
+            {tokens}
+          </Text>
+        ) : null}
+        <Disclosure />
+      </View>
+      {sub ? (
+        <Text variant="footnote" tone="muted">
+          {sub}
+        </Text>
+      ) : null}
+      {state ? (
+        <Text variant="footnote" style={[styles.tabular, state.level !== "ok" && styles.bold, { color: stateColor }]}>
+          {state.text}
+        </Text>
+      ) : null}
+      {tone && line ? (
+        <View style={styles.sourceUse}>
+          <Meter value={(s.tokens / Math.max(total, s.tokens, 1)) * 100} label={`${s.name}: ${line}`} color={tone} />
+          <Text variant="footnote" tone="muted" style={styles.tabular}>
+            {line}
+          </Text>
+        </View>
+      ) : null}
+    </RowPressable>
+  );
+}
+
+/**
  * A model's or an agent's row in Uso's lists, as the web draws it (ADR 0296): the lead, the name and the tokens on one
  * line, then its share's bar in its colour and the share in words; rows apart by space.
  */
@@ -622,7 +909,8 @@ function Breakdown({
 }: {
   list: OverviewList;
   view: UsageOverview;
-  tones: Map<string, string>;
+  /** Each row's tone (the chart's, or the agent's); none: models drawn in ink, no swatch (the chart is by account). */
+  tones?: Map<string, string> | undefined;
   focus?: string | null;
   onFocus?: (key: string | null) => void;
 }) {
@@ -644,7 +932,7 @@ function Breakdown({
   const row = (part: OverviewPart, inSheet: boolean) => {
     const model = "key" in part;
     const key = model ? part.key : part.agentId;
-    const tone = tones.get(key) ?? tones.get(OTHER_MODELS) ?? colors.ink;
+    const tone = tones ? (tones.get(key) ?? tones.get(OTHER_MODELS) ?? colors.ink) : null;
     // Only the legend maps one-to-one to chart series. The sheet names every model within "Other".
     const select = model && !inSheet ? onFocus : undefined;
     return (
@@ -654,10 +942,12 @@ function Breakdown({
         onPress={select ? () => select(focus === key ? null : key) : model ? undefined : () => pickAgent(key, inSheet)}
         lead={
           model ? (
-            <View style={styles.lead}>
-              <Swatch color={tone} />
-              {part.provider ? <ProviderLogo id={part.provider} size="xs" /> : null}
-            </View>
+            tone || part.provider ? (
+              <View style={styles.lead}>
+                {tone ? <Swatch color={tone} /> : null}
+                {part.provider ? <ProviderLogo id={part.provider} size="xs" /> : null}
+              </View>
+            ) : null
           ) : (
             <AgentFace agentId={key} size={24} live={false} />
           )
@@ -666,7 +956,7 @@ function Breakdown({
         tokens={tokens(part.tokens)}
         share={(part.tokens / view.tokens) * 100}
         line={partLine(i18n.language, part, view.tokens)}
-        color={select && focus && focus !== key ? colors.lineStrong : tone}
+        color={select && focus && focus !== key ? colors.lineStrong : (tone ?? colors.ink)}
       />
     );
   };
@@ -734,14 +1024,18 @@ function Breakdown({
   );
 }
 
+/**
+ * How much the period used. With `sources` (every account's view) the chart is by account and each account follows
+ * it, its share and where it stands, a tap opening its own view; else the chart is by model, as its list.
+ */
 function UsedCard({
   view,
-  period,
-  onPeriod,
+  sources,
+  onPick,
 }: {
   view: UsageOverview;
-  period: UsageOverviewPeriod;
-  onPeriod: (p: UsageOverviewPeriod) => void;
+  sources?: OverviewSource[];
+  onPick?: (key: string) => void;
 }) {
   const { t, i18n } = useTranslation();
   const { scheme } = useTheme();
@@ -754,18 +1048,21 @@ function UsedCard({
   const [focus, setFocus] = useState<string | null>(null);
   const series = useMemo(() => {
     const slices = chartSlices("sky", scheme === "dark");
-    return models.rows.map((m, i) => ({ ...m, color: slices[i % slices.length] ?? c.ink }));
-  }, [models, scheme, c.ink]);
+    const shown = sources ? sourceSeries(t, sources) : models.rows.map((m) => ({ key: m.key, name: m.name }));
+    return shown.map((s, i) => ({ ...s, color: slices[i % slices.length] ?? c.ink }));
+  }, [t, sources, models, scheme, c.ink]);
   const { days, average } = useMemo(
     () =>
       overviewDays(
         view,
-        models.rows.map((m) => m.key).filter((k) => k !== OTHER_MODELS),
+        series.map((s) => s.key).filter((k) => k !== OTHER_MODELS),
+        sources ? "sources" : "models",
       ),
-    [view, models],
+    [view, series, sources],
   );
-  const modelColors = new Map(series.map((s) => [s.key, s.color]));
-  const active = focus && modelColors.has(focus) ? focus : null;
+  const toneOf = new Map(series.map((s) => [s.key, s.color]));
+  // The models' legend lights its series only while the chart is by model.
+  const active = !sources && focus && toneOf.has(focus) ? focus : null;
   // Assign shades before searching, so each agent keeps the same bar in the summary and the full list.
   const shades = agentTones(
     agents.all.map((a) => agentLook(dir.anyAgent(a.agentId)).color),
@@ -774,30 +1071,10 @@ function UsedCard({
   const agentColors = new Map(agents.all.map((a, i) => [a.agentId, shades[i] ?? c.ink]));
   const cost = costLine(t, locale, view);
   const cache = cacheShare(view.kinds);
-  const pick = () =>
-    void pickOne({
-      title: t("peopleUsage.periodLabel"),
-      value: period,
-      options: USAGE_PERIODS.map((p) => ({ key: p, label: t(`peopleUsage.period.${p}`) })),
-    }).then((key) => {
-      if (key) onPeriod(key as UsageOverviewPeriod);
-    });
-  const picker = (
-    <PressScale
-      fill={false}
-      onPress={pick}
-      accessibilityRole="button"
-      accessibilityLabel={`${t("peopleUsage.periodLabel")}: ${t(`peopleUsage.period.${period}`)}`}
-      hitSlop={12}
-      style={styles.picker}
-      contentStyle={styles.period}
-    >
-      <Text variant="footnote" tone="ink2" style={styles.shrink}>
-        {t(`peopleUsage.period.${period}`)}
-      </Text>
-      <LineIcon variant="footnote" name="updown" size={14} color={c.muted} />
-    </PressScale>
-  );
+  const list =
+    sources && sources.length > 0 && onPick ? (
+      <SourceList sources={sources} total={view.tokens} tones={toneOf} onPick={onPick} />
+    ) : null;
   const kinds = [
     { key: "input", value: view.kinds.input, hint: t("usageOverview.kinds.inputHint") },
     {
@@ -809,10 +1086,12 @@ function UsedCard({
     { key: "output", value: view.kinds.output, hint: t("usageOverview.kinds.outputHint") },
   ] as const;
   return (
-    <UsageCard icon="chart" title={t("usageOverview.title")} aside={compact ? null : picker}>
-      {compact ? picker : null}
+    <UsageCard icon="chart" title={t("usageOverview.title")}>
       {view.tokens === 0 ? (
-        <EmptyState size="inline" title={t("usageOverview.empty")} />
+        <>
+          <EmptyState size="inline" title={t("usageOverview.empty")} />
+          {list}
+        </>
       ) : (
         <>
           <View>
@@ -837,7 +1116,7 @@ function UsedCard({
             <UsageDays
               days={days}
               series={series}
-              label={t("usageOverview.days.label")}
+              label={sources ? t("usageOverview.days.byAccount") : t("usageOverview.days.label")}
               amount={tokens}
               average={average}
               focus={active}
@@ -848,7 +1127,12 @@ function UsedCard({
               </Text>
             ) : null}
           </View>
-          <Breakdown list={models} view={view} tones={modelColors} focus={active} onFocus={setFocus} />
+          {list}
+          {sources ? (
+            <Breakdown list={models} view={view} />
+          ) : (
+            <Breakdown list={models} view={view} tones={toneOf} focus={active} onFocus={setFocus} />
+          )}
           {agents.rows.length > 0 ? <Breakdown list={agents} view={view} tones={agentColors} /> : null}
           <View style={styles.kinds} accessibilityLabel={t("usageOverview.kinds.label")}>
             {kinds.map((k) => (
@@ -878,8 +1162,10 @@ const styles = StyleSheet.create({
   bold: { fontWeight: "600" },
   shrink: { flexShrink: 1 },
   tabular: { fontVariant: ["tabular-nums"] },
+  body: { gap: 16 },
   answer: { gap: 4 },
-  start: { alignSelf: "flex-start", marginTop: 8 },
+  // Ver detalhes under the answer's words, 16 from Conectar's plate; under it when both don't fit.
+  acts: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16, rowGap: 8, marginTop: 8 },
   tag: { position: "absolute", left: 4 },
   key: {
     flexDirection: "row",
@@ -897,14 +1183,14 @@ const styles = StyleSheet.create({
   apiMeter: { gap: 4 },
   who: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 },
   whoItem: { flexDirection: "row", alignItems: "center", gap: 4 },
-  picker: { alignSelf: "flex-start", maxWidth: "100%" },
-  period: { flexDirection: "row", alignItems: "center", gap: 4 },
   total: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", columnGap: 8 },
   chart: { gap: 8 },
   note: { alignSelf: "flex-end" },
   list: { gap: 16 },
   sheetIntro: { paddingHorizontal: SHEET_X, gap: 12, paddingBottom: 8 },
   part: { gap: 4, minHeight: TOUCH, justifyContent: "center" },
+  source: { gap: 4, minHeight: TOUCH, justifyContent: "center" },
+  sourceUse: { gap: 4, marginTop: 4 },
   partHead: { flexDirection: "row", alignItems: "center", gap: 12 },
   partFoot: { flexDirection: "row", alignItems: "center", gap: 12 },
   lead: { flexDirection: "row", alignItems: "center", gap: 8 },

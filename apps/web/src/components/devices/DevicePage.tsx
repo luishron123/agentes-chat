@@ -700,13 +700,6 @@ function ComputerPage({ machineId }: { machineId: string }) {
       )}
       {machine && <MachineAccessCards machine={machine} />}
       {machine && <AgentProxyCard machineId={machine.id} canChange={d.mayManage} />}
-      {d.mayManage && (
-        <div>
-          <Button size="sm" variant="danger" icon={host ? "block" : "trash"} onClick={() => setRemoving(target)}>
-            {removeWords}
-          </Button>
-        </div>
-      )}
       <DeviceRenameDialog target={renaming} onClose={() => setRenaming(null)} />
       <DeviceRemoveDialog
         target={removing}
@@ -878,13 +871,6 @@ function PhonePage({ phoneId }: { phoneId: string }) {
           )}
         </SettingRows>
       </Card>
-      {p.mayManage && (
-        <div>
-          <Button size="sm" variant="danger" icon="trash" onClick={() => setRemoving(target)}>
-            {forgetWords}
-          </Button>
-        </div>
-      )}
       <DeviceRenameDialog target={renaming} onClose={() => setRenaming(null)} />
       <DeviceRemoveDialog target={removing} onClose={() => setRemoving(null)} onRemoved={back} />
       <ConnectDialog start={connect} onClose={() => setConnect(null)} />

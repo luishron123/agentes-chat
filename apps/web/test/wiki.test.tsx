@@ -187,12 +187,9 @@ describe("the wiki", () => {
     // One column: what is around the page comes after its text, no side column.
     expect(screen().queryByRole("complementary", { name: "Sobre a página" })).toBeNull();
     const aside = screen().getByRole("region", { name: "Sobre a página" });
-    // Its one version names who made it and for whom: no second "por Ada" line under it.
-    expect(aside.textContent).toContain("Ada a pedido de Walter");
-    expect(aside.textContent).not.toContain("por Ada, a pedido de Walter");
-    expect(within(aside).getByRole("region", { name: "Agentes que usam esta página" }).textContent).toContain(
-      "Nenhum agente consultou ainda",
-    );
+    // Only what it holds: no agent used it yet, so no empty column says so; its history opens from "editou".
+    expect(within(aside).queryByRole("region", { name: "Agentes que usam esta página" })).toBeNull();
+    expect(within(aside).queryByRole("region", { name: "Histórico" })).toBeNull();
     // Search filters the tree.
     await type(screen().getByRole("searchbox", { name: "Buscar páginas" }), "glos");
     expect(within(tree).queryByRole("link", { name: "Onboarding" })).toBeNull();
@@ -853,8 +850,16 @@ describe("Obsidian vaults", () => {
         name: "Mais ações: Wiki",
       }),
     ).toBeTruthy();
-    const [open] = screen().getAllByRole("button", { name: /^Importar$/ });
-    await click(open as HTMLElement);
+    const more = within(document.querySelector(".ac-pagehead") as HTMLElement).getByRole("button", {
+      name: "Mais opções",
+    });
+    more.focus();
+    await act(async () => {
+      fireEvent.keyDown(more, { key: "Enter" });
+      fireEvent.keyUp(more, { key: "Enter" });
+    });
+    await settle(2);
+    await click(within(screen().getByRole("menu")).getByRole("menuitem", { name: "Importar" }));
     const dialog = screen().getByRole("dialog", { name: "Importar para a wiki" });
     await click(within(dialog).getByRole("button", { name: "Obsidian" }));
     const input = within(dialog).getByLabelText("Escolher .zip ou .md") as HTMLInputElement;
@@ -893,16 +898,21 @@ describe("Obsidian vaults", () => {
 });
 
 describe("the wiki's header", () => {
-  test("one subtitle line, then one link to how the wiki works", async () => {
+  test("one subtitle line; importing and how the wiki works in its more menu", async () => {
     await go("wiki");
     const head = document.querySelector(".ac-pagehead") as HTMLElement;
-    expect(head.querySelector(".ac-pagehead__meta")?.textContent).toBe(
-      "O que a empresa sabe, em páginas ligadas. Como a wiki funciona",
-    );
-    const how = within(head).getByRole("link", { name: "Como a wiki funciona" });
-    expect(how.getAttribute("href")).toBe("https://agentes.chat/pt/docs/wiki");
-    expect(how.getAttribute("target")).toBe("_blank");
-    expect(how.getAttribute("rel")).toBe("noopener noreferrer");
-    expect(how.className).toBe("ac-link ac-link--muted");
+    expect(head.querySelector(".ac-pagehead__meta")?.textContent).toBe("O que a empresa sabe, em páginas ligadas.");
+    expect(within(head).queryByRole("link", { name: "Como a wiki funciona" })).toBeNull();
+    const more = within(head).getByRole("button", { name: "Mais opções" });
+    more.focus();
+    await act(async () => {
+      fireEvent.keyDown(more, { key: "Enter" });
+      fireEvent.keyUp(more, { key: "Enter" });
+    });
+    await settle(2);
+    const items = within(screen().getByRole("menu"))
+      .getAllByRole("menuitem")
+      .map((i) => i.textContent);
+    expect(items).toEqual(["Importar", "Como a wiki funciona"]);
   });
 });

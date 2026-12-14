@@ -895,11 +895,6 @@ html:not([data-pointer]) .arrival-have__link:focus-visible {
 .arrival-chat .ai-panel > .ac-card__foot {
   padding-block: 12px 0;
 }
-/* With no card's padding round it, a note keeps its own line: trimmed to its capitals (layout.css) it would stand past
-   the panel, and the dialog's body would scroll by that much. */
-.arrival-chat .ai-panel--plan > .ac-setnote {
-  margin-block: 0;
-}
 .arrival-chat .ai-panel .setup-line.ac-iconline > .ac-icon:first-child {
   display: none;
 }

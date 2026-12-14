@@ -115,31 +115,9 @@ html:not([data-pointer]) .db-card:focus-visible {
 .db-crumb:hover {
   color: var(--ink);
 }
-.db-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--muted);
-}
-.db-vis {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px 3px 8px;
-  border-radius: 999px;
-  background: var(--plate);
-  font-weight: 600;
-  color: var(--ink2);
-}
-.db-vis__role {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.db-vis__role + .db-vis__role {
-  margin-left: 4px;
+/* Who sees the board, an icon after its title: its hint holds that and the board's facts, a line each. */
+.db-meta__line {
+  display: block;
 }
 
 /* An agent's request to publish the board (ADR 0135 §11): a line in its tone above the grid. */

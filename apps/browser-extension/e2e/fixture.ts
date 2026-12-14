@@ -144,6 +144,8 @@ export async function fixture() {
     model,
     traffic,
     site: `http://localhost:${site.port}`,
+    /** The same pages on another origin, for a link that leaves the site. */
+    other: `http://127.0.0.1:${site.port}`,
     async close() {
       clearInterval(timer);
       await Promise.all([server.stop(true), site.stop(true)]);

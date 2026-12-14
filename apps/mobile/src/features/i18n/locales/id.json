@@ -784,7 +784,6 @@
     "thinksWith": "Berpikir dengan {{label}}"
   },
   "team": {
-    "entry": "Bagan organisasi dan kanal",
     "sectorLead": "{{name}} memimpin",
     "sectorBackup": "{{name}} jadi pengganti"
   },
@@ -1285,7 +1284,6 @@
       "description": "Deskripsi (opsional)",
       "who": "Siapa yang mengerjakan",
       "agentStarts": "Agen mulai begitu kamu membuat tugasnya.",
-      "details": "Detail",
       "due": "Tenggat",
       "dueChoice": {
         "none": "Tidak ada",
@@ -1336,14 +1334,11 @@
     "title": "Memori",
     "search": "Cari memori",
     "all": "Semua",
-    "sky": "Konstelasi",
     "recent": "Baru dipelajari",
     "mostUsed": "Paling sering dipakai",
     "noMatch": "Tidak ada memori yang cocok.",
     "gone": "Memori ini sudah tidak ada.",
     "of": "Memori {{name}}",
-    "line_other": "{{name}} · dipakai {{count}} kali",
-    "agentLine_other": "{{count}} memori",
     "uses_other": "Dipakai {{count}} kali",
     "confirmed": "Dikonfirmasi oleh seseorang",
     "details": "Detail teknis",
@@ -1368,7 +1363,6 @@
     "undoneByYou": "Diurungkan olehmu"
   },
   "wiki": {
-    "map": "Peta halaman",
     "graph": "Koneksi",
     "links_other": "{{count}} tautan",
     "linksOut": "Menautkan ke",
@@ -1620,10 +1614,6 @@
         "setup": "Pengaturan ruang kerja",
         "desktop": "Layar komputer"
       },
-      "asksYou": "Merge dan publikasi meminta persetujuanmu, kecuali agen diatur untuk tidak pernah bertanya.",
-      "asksOwner": "Merge dan publikasi meminta persetujuan {{name}}, kecuali agen diatur untuk tidak pernah bertanya.",
-      "asksOwnerRole": "Merge dan publikasi meminta persetujuan dari yang punya peran {{role}}, kecuali agen tidak pernah bertanya.",
-      "asksAdmins": "Merge dan publikasi meminta persetujuan admin, kecuali agen diatur untuk tidak pernah bertanya.",
       "empty": "Untuk sekarang, hanya percakapan."
     }
   },
@@ -1633,7 +1623,6 @@
     "back": "{{computer}} sudah kembali",
     "whoOne": "{{name}} sedang menunggunya",
     "whoMany": "{{names}} sedang menunggunya",
-    "tasks_other": "{{count}} tugas",
     "switch": "Ganti komputer",
     "dismiss": "Tutup pemberitahuan",
     "rowWaiting": "Menunggu {{computer}}",
@@ -1646,8 +1635,6 @@
     },
     "sheet": {
       "title": "Ganti komputer",
-      "descOne": "Pilih tempat {{names}} bekerja mulai sekarang.",
-      "descMany": "Pilih tempat {{names}} bekerja mulai sekarang.",
       "where": "Ke mana",
       "who": "Siapa yang pindah",
       "hint": "Tugas yang sudah mengubah file di {{computer}} akan menunggunya.",
@@ -1779,7 +1766,6 @@
   },
   "computer": {
     "pick": "Pilih komputer",
-    "pickHelp": "Pilih salah satu komputer yang menyala.",
     "noScreenHelp": "Izinkan layar atau browsernya di Akses.",
     "openAccess": "Buka Akses"
   },
@@ -2209,8 +2195,6 @@
     "keyRow": "Kunci API",
     "keyRowSub": "Kamu bayar per pemakaian, langsung ke penyedia",
     "stepOf": "{{step}} dari {{total}}",
-    "forAgent": "Untuk {{name}}. Akunnya tetap di {{computer}}.",
-    "forAgent_female": "Untuk {{name}}. Akunnya tetap di {{computer}}.",
     "useOn": "Pakai di {{name}}",
     "useOn_female": "Pakai di {{name}}"
   },
@@ -2641,14 +2625,12 @@
     "bySelfUntil": "Ditulis oleh {{name}} · {{when}}"
   },
   "dashboards": {
-    "homeRow": "Hanya kamu",
     "create": "Buat",
     "routineTarget": "widget-nya",
     "pin": {
       "which": "Grafik yang mana"
     },
     "organize": {
-      "hint": "Tahan widget untuk menyeretnya, atau pakai tanda panah. Selesai menyimpan urutannya.",
       "holdHint": "Tahan dan seret untuk memindahkannya.",
       "up": "Pindah ke atas",
       "down": "Pindah ke bawah",
@@ -2661,13 +2643,11 @@
     "pinned": "Disematkan di atas",
     "unpinned": "Sematan dilepas",
     "widget": {
-      "caresFor": "{{name}} mengurusnya",
       "refreshing": "{{name}} sedang memperbaruinya.",
       "scheduleSaved": "Sekarang diperbarui {{schedule}}",
       "alertSaved": "Peringatan disimpan",
       "removed": "Widget dihapus. Rutinitasnya berhenti.",
       "routine": "Rutinitasnya",
-      "onBoard": "Lokasinya",
       "title": "Judul",
       "titlePlaceholder": "Nama singkat untuk widget",
       "titleSaved": "Judul disimpan"

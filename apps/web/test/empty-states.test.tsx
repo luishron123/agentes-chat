@@ -283,8 +283,7 @@ describe("the right words for the right empty", () => {
     expect(empty().textContent).toContain("Nada aqui por enquanto.");
   });
 
-  test("the task's own Ask line kept its words, the first ask has its own", () => {
-    expect(ptBR.issues.askText).toContain("comenta o plano aqui");
+  test("the first ask has its own words", () => {
     expect(ptBR.issues.askFirst).toBe("Me ajuda a criar as primeiras tarefas do time.");
   });
 

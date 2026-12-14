@@ -219,7 +219,7 @@ function Form({
           {/* No "Who sees it" over the rows: the bar's title asks it already ("Who sees this task"). */}
           <View>
             <WhoSeesRows draft={draft} />
-            <GroupedFooter>{note ? `${note} ${t("whoSees.admins")}` : t("whoSees.admins")}</GroupedFooter>
+            {note ? <GroupedFooter>{note}</GroupedFooter> : null}
           </View>
           {onMore ? (
             <GroupedList>

@@ -16,7 +16,6 @@ import {
   wallpaperHueOf,
   wallpaperName,
 } from "@agenteschat/client/lib/wallpaper";
-import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
 import {
   type AgentColor,
   agentGradient,
@@ -187,7 +186,7 @@ function WallpaperPicker({ conversation, onDone }: { conversation?: WallpaperCon
   // For every conversation, the tiles show "auto" as every agent's color; the preview, as the samples' agent's.
   const bands = conversation ? undefined : AUTO_BANDS;
   const tileOf = (w: Wallpaper) => (bands ? w : resolveWallpaper(w, hue));
-  const { style, tone } = chatLookOf(prefs, dm, isPersonal(org));
+  const { style, tone } = chatLookOf(prefs, dm);
   const page = WALLPAPER_PAGE[dark ? "dark" : "light"];
   /** My bubble on a tile: the tile's own color, else the conversation's (as `bubbles` mixes it). */
   const mineOn = (w: Wallpaper) => {

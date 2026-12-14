@@ -35,7 +35,7 @@ import { inDesktopApp } from "@/lib/desktop";
 import { isLoopbackOrigin } from "@/lib/public-origin";
 import { useToast } from "@/lib/toast";
 import type { FlowProps } from "./flow";
-import { OwnerLine, StatusPill } from "./parts";
+import { AccessHint, StatusPill, useOwner } from "./parts";
 import { useDevices, usePairBrowser, useRemoveBrowser, useUpdateBrowser } from "./queries";
 import { Step } from "./Step";
 
@@ -221,6 +221,7 @@ export function BrowserFlow({ onClose, setTitle }: FlowProps) {
 export function BrowserRow({ browser, list }: Details) {
   const { t } = useTranslation();
   const { me } = useOrg();
+  const owner = useOwner(me.user.id);
   const [open, setOpen] = useState(false);
   const agents = browserAccess(list, browser);
   return (
@@ -240,8 +241,11 @@ export function BrowserRow({ browser, list }: Details) {
           <StatusPill status={browserStatus(browser)} />
         </span>
         <span className="dv-row__people">
-          <OwnerLine device={{ ownerUserId: me.user.id }} />
-          <span className="dv-row__who">{agents.map((a) => a.name).join(", ") || t("devices.browser.none")}</span>
+          <AccessHint
+            icon="audienceOwner"
+            owner={owner?.name ?? me.user.name}
+            who={agents.map((a) => a.name).join(", ") || t("devices.browser.none")}
+          />
         </span>
         <span className="dv-row__end">
           <Button

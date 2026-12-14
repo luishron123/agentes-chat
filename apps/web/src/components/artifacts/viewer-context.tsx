@@ -3,6 +3,7 @@ import { keys } from "@agenteschat/client";
 import { whoSees } from "@agenteschat/client/lib/drive";
 import { isPreviewImage } from "@agenteschat/client/lib/files";
 import { filePath } from "@agenteschat/client/lib/message-links";
+import { InfoHint } from "@agenteschat/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import {
@@ -162,4 +163,28 @@ export function useWhoSees() {
   const { me } = useOrg();
   const authorName = useAuthorName();
   return (a: Pick<Artifact, "audience" | "sharing" | "createdBy">) => whoSees(t, a, authorName, me.user.id);
+}
+
+/**
+ * A private file's lock, wherever the file shows: its hint says who sees it ("Só você e Atlas"), so no line of the
+ * card spells it out. Nothing for a file the whole workspace sees. Compartilhar, in the file's menu, changes it.
+ */
+export function FileLock({
+  artifact,
+  centred = false,
+  className,
+}: {
+  artifact: Pick<Artifact, "audience" | "sharing" | "createdBy">;
+  /** In a flex row that centres its items (a card's meta line). */
+  centred?: boolean;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const who = useWhoSees()(artifact);
+  if (!who) return null;
+  return (
+    <InfoHint icon="lock" name={t("whoSees.label")} centred={centred} {...(className ? { className } : {})}>
+      {who}
+    </InfoHint>
+  );
 }

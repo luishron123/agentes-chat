@@ -563,19 +563,47 @@ describe("a live file a comment points to", () => {
 });
 
 describe("a picture posted in a chat", () => {
-  async function postedIn(list: Comment[], count = list.length) {
+  async function postedIn(
+    list: Comment[],
+    count = list.length,
+    options: { by?: Actor; also?: boolean; thread?: boolean; askThread?: boolean } = {},
+  ) {
     const made = await pictureWithTalk({ comments: list, count });
+    const other = options.also
+      ? await made.api.artifacts.upload(ORG_ID, new File(["x"], "notas.zip", { type: "application/zip" }), {
+          channelId: ENG_ID,
+        })
+      : null;
+    const by = options.by ?? { type: "agent", id: ATLAS_ID };
     made.state.messages.push({
       id: "m-picture",
       channelId: ENG_ID,
       threadId: null,
-      author: { type: "agent", id: ATLAS_ID },
+      author: by,
       body: "A arte nova do banner.",
       mentionedAgentIds: [],
-      agentRunId: "r-picture",
-      meta: { artifacts: [{ id: made.file.id, version: 1 }] },
-      createdAt: new Date().toISOString(),
+      agentRunId: by.type === "agent" ? "r-picture" : null,
+      meta: {
+        ...(options.askThread ? { askThread: true } : {}),
+        artifacts: [{ id: made.file.id, version: 1 }, ...(other ? [{ id: other.id, version: 1 }] : [])],
+      },
+      createdAt: new Date(Date.now() - 120_000).toISOString(),
     });
+    if (options.thread) {
+      // An older thread under it, opened with "Responder" before its talk moved to the comments.
+      made.state.messages.push({
+        id: "m-picture-reply",
+        channelId: ENG_ID,
+        threadId: "m-picture",
+        author: joao,
+        body: "Ficou ótimo.",
+        mentionedAgentIds: [],
+        agentRunId: null,
+        meta: {},
+        createdAt: new Date(Date.now() - 60_000).toISOString(),
+      } as Message);
+      await made.state.openThread?.(ORG_ID, "m-picture", new Date(Date.now() - 60_000).toISOString());
+    }
     const app = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: made.api });
     await settle(10);
     return { ...made, app };
@@ -593,6 +621,48 @@ describe("a picture posted in a chat", () => {
     expect(app.router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
     expect(screen().getByRole("dialog", { name: "banner.png" })).toBeTruthy();
     await waitFor(() => expect(panel()).toBeTruthy());
+  });
+
+  test("its comments are its one talk: the line of a thread under it doesn't show", async () => {
+    await postedIn(THREE, 3, { thread: true });
+    await waitFor(() => expect(row().querySelector(".mf-chatline")).toBeTruthy());
+    expect(row().querySelectorAll(".thread-line")).toHaveLength(1);
+    cleanup();
+    // With another file beside it the message has its own thread, and its line.
+    await postedIn(THREE, 3, { thread: true, also: true });
+    await waitFor(() => expect(row().querySelector(".thread-line:not(.mf-chatline)")).toBeTruthy());
+  });
+
+  test("the menu of an agent's picture distinguishes a reply here from the file's comments", async () => {
+    await postedIn([]);
+    await act(async () => fireEvent.contextMenu(row(), { button: 2, clientX: 40, clientY: 60 }));
+    await settle(2);
+    const menu = within(screen().getByRole("menu", { name: "Ações" }));
+    expect(menu.getByRole("menuitem", { name: "Responder" })).toBeTruthy();
+    expect(menu.queryByRole("menuitem", { name: "Responder em thread" })).toBeNull();
+    await click(menu.getByRole("menuitem", { name: "Comentários" }));
+    await waitFor(() => expect(panel()).toBeTruthy());
+    expect(screen().getByRole("dialog", { name: "banner.png" })).toBeTruthy();
+  });
+
+  test("Responder on a picture sent with /thread opens the requested thread", async () => {
+    await postedIn([], 0, { by: joao, askThread: true });
+    await act(async () => fireEvent.mouseEnter(row()));
+    await click(within(within(row()).getByRole("toolbar")).getByRole("button", { name: "Responder" }));
+    await waitFor(() => expect(screen().getByRole("complementary", { name: "Thread" })).toBeTruthy());
+    expect(screen().queryByRole("dialog", { name: "banner.png" })).toBeNull();
+  });
+
+  test("Responder opens the picture with its comments, not a thread", async () => {
+    const { app, state } = await postedIn([], 0, { by: joao });
+    await act(async () => fireEvent.mouseEnter(row()));
+    await click(within(within(row()).getByRole("toolbar")).getByRole("button", { name: "Responder" }));
+    await settle(8);
+    expect(app.router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
+    expect(screen().getByRole("dialog", { name: "banner.png" })).toBeTruthy();
+    await waitFor(() => expect(panel()).toBeTruthy());
+    expect(screen().queryByRole("complementary", { name: "Thread" })).toBeNull();
+    expect(state.messages.some((m) => m.threadId === "m-picture")).toBe(false);
   });
 
   test("the viewer closes when the page changes under it", async () => {

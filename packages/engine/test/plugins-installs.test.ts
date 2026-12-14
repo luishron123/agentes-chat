@@ -94,8 +94,18 @@ async function p8Pair() {
   return { pem, publicKey: pair.publicKey };
 }
 
+/** heygen's `user me get`, signed in and signed out. */
+const HEYGEN_ME = `${JSON.stringify({ data: { email: "nico@acme.example", username: "nico" } })}\nAGENTES_PLUGIN checked 0\n`;
+const HEYGEN_OUT = `${JSON.stringify({ error: { code: "auth_error", message: "No stored credentials" } })}\nAGENTES_PLUGIN checked 3\n`;
+/** What heygen's device sign-in prints on its terminal: HeyGen's page and the code, then how it ended. */
+const HEYGEN_PROMPT = "Open https://app.heygen.com/oauth/device\r\nEnter code: wxyz-2345\r\nWaiting for approval…\r\n";
+const HEYGEN_SIGNED = `Logged in as Nico\r\n${JSON.stringify({ message: "Signed in via device authorization; credentials saved" })}\r\n`;
+const heygenFailed = (code: string) =>
+  `${JSON.stringify({ error: { code: "error", message: `device login failed: oauth device authorization failed: ${code}` } })}\r\n`;
+
 /** What each check script answers by default: signed in. */
 function checked(req: Exec): string {
+  if (req.command.includes('/heygen" user me get')) return HEYGEN_ME;
   if (req.command.includes('"$B/wacli" --json auth status'))
     return `${JSON.stringify({ success: true, data: { authenticated: true, phone: "5511999990000" } })}\nAGENTES_PLUGIN checked\n`;
   if (req.command.includes('"$B/xurl" /2/users/me'))
@@ -564,6 +574,137 @@ describe("installing", () => {
     p.computer.answers.checked = (req) => checked(req);
     await drivePlugin(p.deps, view.id);
     expect(await p.rowOf(view.id)).toMatchObject({ status: "ready", account: "com.acme.rockets" });
+  });
+});
+
+describe("HeyGen: a code from its program, typed on HeyGen's page", () => {
+  /**
+   * HeyGen installed up to its code: the sign-in's status shows HeyGen's page and the code, then waits until the
+   * person `answers` on HeyGen's page, and says what the program printed then (by default, signed in).
+   */
+  async function heygenUpToCode(p: Setup, after = statusOut(`${HEYGEN_PROMPT}${HEYGEN_SIGNED}`, 0)) {
+    const person = gate();
+    let polls = 0;
+    p.computer.answers.status = async () => {
+      polls++;
+      if (polls === 1) return statusOut(HEYGEN_PROMPT, null);
+      await person.opened;
+      return after;
+    };
+    const view = await p.install("heygen");
+    const waiting = await p.until(
+      view.id,
+      (r) => r.status === "waiting" && r.step === "device" && r.detail.code !== undefined,
+      "the code",
+    );
+    return { view, waiting, answers: person.open };
+  }
+
+  test("the program with its launcher, HeyGen's page and the code shown, the person approves: ready", async () => {
+    const p = await pluginsSetup();
+    const { view, waiting, answers } = await heygenUpToCode(p);
+    // The launcher went with the program: its session in the plugin's folder, nothing that would send it elsewhere,
+    // and the resource HeyGen registered its sign-in for.
+    const install = p.computer.calls.find((c): c is Exec => c.op === "exec" && c.label === "Plugin heygen: install");
+    expect(install?.command).toContain("HEYGEN_CONFIG_DIR=");
+    expect(install?.command).toContain("unset HEYGEN_API_KEY HEYGEN_API_BASE");
+    expect(install?.command).toContain('HEYGEN_OAUTH_RESOURCE="https://api2.heygen.com"');
+    // The sign-in runs on a terminal of its own on the computer, through the launcher; nobody is shown that terminal.
+    const signIn = p.computer.calls.find(
+      (c): c is Exec => c.op === "exec" && c.command.includes("auth login --device"),
+    );
+    expect(signIn).toMatchObject({ label: "Plugin heygen: sign in", approved: true });
+    expect(signIn?.command).toContain("script -qfc");
+    // What the flow shows: HeyGen's page and the code, nothing else; no key was asked for or kept.
+    expect(waiting.vaultItemIds).toEqual([]);
+    const shown = await getPlugin(p.deps, f.owner.id, f.org.id, view.id);
+    expect(shown).toMatchObject({ status: "waiting", step: "device" });
+    expect(shown.detail).toEqual({ url: "https://app.heygen.com/oauth/device", code: "WXYZ-2345" });
+
+    answers();
+    const ready = await p.settled(view.id);
+    expect(ready).toMatchObject({ status: "ready", step: null, account: "nico@acme.example", error: null });
+    expect((await getPlugin(p.deps, f.owner.id, f.org.id, view.id)).detail).toEqual({});
+    expect(p.computer.ran()).toEqual([
+      "Plugin heygen: install",
+      "Plugin heygen: sign in",
+      "Plugin heygen: sign in",
+      "Plugin heygen: sign in",
+      "Plugin heygen: check",
+    ]);
+
+    await removePlugin(p.deps, f.owner.id, f.org.id, view.id);
+    expect(p.computer.ran().at(-1)).toBe("Plugin heygen: remove");
+    const removal = p.computer.calls.at(-1) as Exec;
+    expect(removal.command).toContain('"$HOME/.local/share/agentes-plugins/run/heygen" auth logout');
+  });
+
+  test("a code that runs out waits for a new one, by the program's own end or past 10 minutes", async () => {
+    const p = await pluginsSetup();
+    const { view, answers } = await heygenUpToCode(p, statusOut(`${HEYGEN_PROMPT}${heygenFailed("expired_token")}`, 0));
+    answers();
+    const expired = await p.settled(view.id);
+    expect(expired).toMatchObject({ status: "waiting", step: "device" });
+    expect((await getPlugin(p.deps, f.owner.id, f.org.id, view.id)).detail).toEqual({ expired: true });
+
+    // A new code is a click: the sign-in starts again and shows it.
+    const later = gate();
+    let polls = 0;
+    p.computer.answers.status = async () => {
+      polls++;
+      if (polls === 1) return statusOut(HEYGEN_PROMPT, null);
+      await later.opened;
+      return statusOut(HEYGEN_PROMPT, null);
+    };
+    await restartPluginSignIn(p.deps, f.owner.id, f.org.id, view.id);
+    await p.until(view.id, (r) => r.detail.code === "WXYZ-2345" && !r.detail.expired, "the new code");
+    // Nobody types it for 10 minutes: the sign-in on the computer stops, and the code is gone.
+    p.clock.skewMs = 11 * 60_000;
+    later.open();
+    expect(await p.settled(view.id)).toMatchObject({ status: "waiting", step: "device" });
+    expect((await getPlugin(p.deps, f.owner.id, f.org.id, view.id)).detail).toEqual({ expired: true });
+    expect(p.computer.calls.some((c) => c.op === "exec" && c.command.includes("AGENTES_PLUGIN stopped"))).toBe(true);
+  });
+
+  test("refused on HeyGen's page, the install stops saying so", async () => {
+    const p = await pluginsSetup();
+    const { view, answers } = await heygenUpToCode(p, statusOut(`${HEYGEN_PROMPT}${heygenFailed("access_denied")}`, 0));
+    answers();
+    const refused = await p.settled(view.id);
+    expect(refused).toMatchObject({ status: "failed", error: "signin_refused" });
+    expect(refused.detail.said).toContain("access_denied");
+    expect(refused.detail.said).not.toContain("\r");
+  });
+
+  test("any other end is a failed sign-in, with what it printed", async () => {
+    const p = await pluginsSetup();
+    const { view, answers } = await heygenUpToCode(p, statusOut("script: not found\n", 127));
+    answers();
+    const failed = await p.settled(view.id);
+    expect(failed).toMatchObject({ status: "failed", error: "signin_failed" });
+    expect(failed.detail.said).toContain("script: not found");
+  });
+
+  test("a page that isn't HeyGen's is never shown", async () => {
+    const p = await pluginsSetup();
+    p.computer.answers.status = () =>
+      statusOut("Open https://heygen.com.example/oauth/device\r\nEnter code: WXYZ-2345\r\n", null);
+    const view = await p.install("heygen");
+    await p.until(view.id, (r) => r.detail.code === "WXYZ-2345", "the code");
+    expect((await getPlugin(p.deps, f.owner.id, f.org.id, view.id)).detail).toEqual({ code: "WXYZ-2345" });
+    await removePlugin(p.deps, f.owner.id, f.org.id, view.id);
+  });
+
+  test("a ready HeyGen signed out elsewhere is broken at the next look", async () => {
+    const p = await pluginsSetup();
+    const { view, answers } = await heygenUpToCode(p);
+    answers();
+    expect(await p.settled(view.id)).toMatchObject({ status: "ready", account: "nico@acme.example" });
+
+    p.clock.skewMs = 7 * 60 * 60_000;
+    p.computer.answers.checked = (req) => (req.command.includes('/heygen" user me get') ? HEYGEN_OUT : checked(req));
+    expect(await sweepPlugins(p.deps)).toBe(1);
+    expect(await p.rowOf(view.id)).toMatchObject({ status: "broken", error: "signed_out" });
   });
 });
 

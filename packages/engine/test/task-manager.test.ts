@@ -339,6 +339,30 @@ describe("why a task waits", () => {
     });
   });
 
+  test("a wait for its computer says what we do to it, though we said it after the wait began", async () => {
+    f = await setup();
+    await ask("@dev resume a semana");
+    const [run] = await runs();
+    const eta = new Date(Date.now() + 2 * 60_000).toISOString();
+    const [machine] = await f.db
+      .insert(schema.machines)
+      .values({
+        orgId: f.org.id,
+        name: "Workspace computer",
+        kind: "managed",
+        movingAt: new Date(),
+        maintenance: { kind: "updating", since: new Date().toISOString(), eta, detail: null },
+      })
+      .returning();
+    await f.db.update(schema.agents).set({ machineId: machine?.id }).where(eq(schema.agents.id, f.agent.id));
+    await park(run?.id ?? "", { code: "machine_offline", waitId: "w1" });
+    expect((await taskManager(f.db, f.owner.id, f.org.id)).tasks[0]?.wait).toMatchObject({
+      code: "machine_offline",
+      moving: true,
+      maintenance: { kind: "updating", eta, away: true },
+    });
+  });
+
   test("the agent's line of work keeps its own code; a run at work has no wait", async () => {
     f = await setup();
     await ask("@dev resume a semana");

@@ -51,11 +51,13 @@ import { type EveryoneAnswer, everyoneShape, type Judge, personMentionAddressees
 import { PLATFORM_CAP } from "./limits";
 import {
   admitFileAgents,
+  ensureFileConversation,
   fileOfConversation,
   type LiveAskSelection,
   type LiveRef,
   liveRefFor,
   liveRefOf,
+  talkFileOfRoot,
 } from "./live/conversation";
 import { wakeForRuns } from "./machine-wake";
 import { isMediaAfterReply, isStickerMood, type MessageMedia, mediaOf, mediaSettings, type StickerMood } from "./media";
@@ -1340,7 +1342,7 @@ export async function insertMessageWithRuns(
           stretch_id, reply_in_thread)
         select gen_random_uuid(), ${input.orgId}::uuid, an.agent_id, ${input.channelId}::uuid,
           coalesce(${threadId}::uuid, ${id}::uuid), ${id}::uuid, an.trig::agent_run_trigger, ${hop} + 1, ${id}::uuid,
-          ${repliesInThreadSql(input.channelId, threadId, askedThread)}
+          ${repliesInThreadSql(input.channelId, threadId, input.meta, askedThread)}
         from (select agent_id, trig from answering
           union select agent_id, 'mention' from held where agent_id not in (select agent_id from answering)) an
         where exists (select 1 from m)
@@ -1581,6 +1583,20 @@ export async function postPersonMessage(
   if (closed) throw closed;
   if (!can(membership, "post")) throw postRefusal(workspace);
   await requireDmWriter(deps.db, orgId, membership, channel);
+  // A reply that would start a thread under a message of one picture, video, PDF or page goes to the file's comments
+  // instead, so its talk lives in one place, and the agents it wakes answer there (ADR 0199, addendum of 2026-12-14).
+  if (input.threadId && (channel.kind === "channel" || channel.kind === "dm")) {
+    const fileId = await talkFileOfRoot(deps.db, userId, orgId, channelId, input.threadId);
+    if (fileId) {
+      const at = await ensureFileConversation(deps.db, fileId);
+      return postPersonMessage(deps, userId, orgId, at.channelId, {
+        ...input,
+        threadId: at.rootId,
+        replyTo: null,
+        openThread: false,
+      });
+    }
+  }
   // A task's conversation (ADR 0145): an agent mentioned there that sees the task joins it, so the mention wakes it,
   // and so does the task's agent, which answers what names nobody there (`taskAgentSql`).
   if (channel.kind === "task") {

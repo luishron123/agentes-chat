@@ -382,8 +382,11 @@ export const AGENT_BROWSER_PROFILE = ".agentes/browser";
 /** Whether a path (either separator) is an agent browser's profile or inside one, whoever's folder it is in. */
 export const inBrowserProfile = (p: string) => /(^|[\\/])\.agentes[\\/]browser([\\/]|$)/i.test(p);
 
-/** Plugins (ADR 0280): their sessions and keys, and the programs' own stores (WhatsApp's link, X's tokens). */
-const PLUGIN_DIRS = [".agentes-plugins", ".local/state/wacli", ".wacli", ".xurl", ".asc", ".gplay"] as const;
+/**
+ * Plugins (ADR 0280): their sessions and keys, and the programs' own stores (WhatsApp's link, X's tokens, a person's
+ * own HeyGen sign-in).
+ */
+const PLUGIN_DIRS = [".agentes-plugins", ".local/state/wacli", ".wacli", ".xurl", ".asc", ".gplay", ".heygen"] as const;
 /**
  * Folders that hold keys and tokens, anywhere (the runner's own home and its agents' workers' too): nothing
  * under them is read. One list for the server's checks (`SECRET_PATH`) and Claude Code's own rules
@@ -1244,14 +1247,32 @@ const SENSITIVE_KINDS: ReadonlyArray<{ what: string; rules: readonly string[] }>
       "auth logout*",
     ]),
   },
+  {
+    // `update` is also heygen's own update, which would replace the pinned build; `feedback` writes to HeyGen.
+    what: "This makes, changes or deletes something in HeyGen, which can use the account's credits",
+    rules: pluginRules("heygen", [
+      ...["create", "update", "delete", "generate", "send", "stop", "rotate-secret", "feedback"].flatMap((verb) => [
+        `${verb}*`,
+        `* ${verb}*`,
+      ]),
+      "auth login*",
+      "auth logout*",
+    ]),
+  },
 ];
 
-/** The person's GitHub token, printed: refused like any secret, never asked. So is a plugin's X token (ADR 0280). */
+/**
+ * The person's GitHub token, printed: refused like any secret, never asked. So is a plugin's X token, and a HeyGen
+ * address or sign-in of the command's own, which would send the account's session there (ADR 0280).
+ */
 const TOKEN_RULES: readonly string[] = [
   "Bash(gh auth token*)",
   "Bash(gh auth status *--show-token*)",
   "Bash(gh auth status *-t*)",
   ...pluginRules("xurl", ["token*", "* token*"]),
+  "Bash(*HEYGEN_API_BASE*)",
+  "Bash(*HEYGEN_ALLOW_HTTP*)",
+  "Bash(*HEYGEN_OAUTH_*)",
 ];
 
 /** The deny list as Claude Code reads it (`--settings`): every kind above and the token rules. */

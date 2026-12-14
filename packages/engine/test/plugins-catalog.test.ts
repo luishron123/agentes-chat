@@ -2,18 +2,22 @@ import { describe, expect, test } from "bun:test";
 import { SECRET_NAME, secretRead } from "@agenteschat/adapters";
 import {
   fileLooks,
+  HEYGEN_CLEARED,
+  HEYGEN_SIGN_IN_RESOURCE,
   isPluginId,
   PLUGIN_BIN,
   PLUGIN_IDS,
   PLUGIN_PLATFORMS,
   PLUGIN_RECIPES,
   PLUGIN_RUN,
+  type PluginRecipe,
   type PluginStep,
   pluginCommand,
   pluginDir,
   pluginRecipe,
   serviceAccountEmail,
 } from "../src";
+import { launcherText } from "../src/plugins/scripts";
 
 /** A PEM block's label, joined at run time: two blocks in one file read as one key to the secret scan. */
 const KEY_LABEL = ["PRIVATE", "KEY"].join(" ");
@@ -76,7 +80,13 @@ const SHAPES: Record<string, { good: string | (() => Promise<string>); bad: stri
 
 describe("programs", () => {
   test("every program has one build for each of Linux and macOS on amd64 and arm64, and only those", () => {
-    expect(withProgram.map((r) => r.id).sort()).toEqual(["app-store-connect", "google-play", "whatsapp", "x-api"]);
+    expect(withProgram.map((r) => r.id).sort()).toEqual([
+      "app-store-connect",
+      "google-play",
+      "heygen",
+      "whatsapp",
+      "x-api",
+    ]);
     expect([...PLUGIN_PLATFORMS].sort()).toEqual(["darwin-arm64", "darwin-x86_64", "linux-aarch64", "linux-x86_64"]);
     for (const recipe of withProgram) {
       const builds = recipe.program?.builds;
@@ -119,11 +129,12 @@ describe("programs", () => {
     }
   });
 
-  test("what the agent runs: the launcher for a recipe whose server signs tokens, else the program; nothing for Telegram", () => {
+  test("what the agent runs: the launcher for a recipe whose server signs tokens or with variables of its own, else the program; nothing for Telegram", () => {
     expect(pluginCommand(pluginRecipe("whatsapp"))).toBe(`~/${PLUGIN_BIN}/wacli`);
     expect(pluginCommand(pluginRecipe("x-api"))).toBe(`~/${PLUGIN_BIN}/xurl`);
     expect(pluginCommand(pluginRecipe("google-play"))).toBe(`~/${PLUGIN_BIN}/gplay`);
     expect(pluginCommand(pluginRecipe("app-store-connect"))).toBe(`~/${PLUGIN_RUN}/asc`);
+    expect(pluginCommand(pluginRecipe("heygen"))).toBe(`~/${PLUGIN_RUN}/heygen`);
     expect(pluginCommand(pluginRecipe("telegram"))).toBe("");
     for (const recipe of withProgram) expect([recipe.id, recipe.teach.includes("{cmd}")]).toEqual([recipe.id, true]);
   });
@@ -194,6 +205,7 @@ describe("steps", () => {
     "configure",
     "scan",
     "signIn",
+    "device",
     "ask",
     "check",
   ];
@@ -218,10 +230,14 @@ describe("steps", () => {
         expect(recipe.fields.length).toBeGreaterThan(0);
         expect(recipe.steps.indexOf("configure")).toBeGreaterThan(recipe.steps.indexOf("program"));
       }
+      // A code the program asks for comes once the program is in place.
+      if (recipe.steps.includes("device")) {
+        expect(recipe.steps.indexOf("device")).toBeGreaterThan(recipe.steps.indexOf("program"));
+      }
     }
   });
 
-  test("the first five, as the ADR lists them", () => {
+  test("each recipe's steps, as the ADR lists them", () => {
     const steps = Object.fromEntries(recipes.map((r) => [r.id, r.steps]));
     expect(steps).toEqual({
       whatsapp: ["program", "scan", "check"],
@@ -229,7 +245,29 @@ describe("steps", () => {
       telegram: ["token", "check"],
       "app-store-connect": ["keys", "program", "configure", "check"],
       "google-play": ["file", "program", "configure", "ask", "check"],
+      heygen: ["program", "device", "check"],
     });
+  });
+
+  test("HeyGen signs in with a code the person types on HeyGen's page; the agent runs it through a launcher", () => {
+    const heygen = pluginRecipe("heygen");
+    expect(heygen.teach).toContain("Never sign it in or out yourself");
+    expect(heygen.serverToken).toBeUndefined();
+    expect(heygen.fields).toEqual([]);
+    expect(heygen.notice).toBeNull();
+    // Its settings and session in the plugin's own folder, which is secret; every address that would take the
+    // session elsewhere cleared, and the sign-in's own resource the one HeyGen registered.
+    expect(heygen.launcher?.set.HEYGEN_CONFIG_DIR).toBe("{dir}/config");
+    expect(heygen.launcher?.set.HEYGEN_OAUTH_RESOURCE).toBe(HEYGEN_SIGN_IN_RESOURCE);
+    expect(HEYGEN_SIGN_IN_RESOURCE).toBe("https://api2.heygen.com");
+    expect(heygen.launcher?.clear).toEqual([...HEYGEN_CLEARED]);
+    expect(HEYGEN_CLEARED).toContain("HEYGEN_API_BASE");
+    expect(HEYGEN_CLEARED).toContain("HEYGEN_API_KEY");
+    // Set after it is cleared: the launcher's value is the one the program reads.
+    const program = heygen.program;
+    if (!program || !heygen.launcher) throw new Error("heygen has a program and a launcher");
+    const text = launcherText("heygen", program, heygen.launcher);
+    expect(text.indexOf("unset ")).toBeLessThan(text.indexOf(`HEYGEN_OAUTH_RESOURCE="${HEYGEN_SIGN_IN_RESOURCE}"`));
   });
 
   test("Telegram has no program and nothing on a computer; App Store Connect's key stays on the server", () => {
@@ -254,7 +292,7 @@ describe("the recipes as a whole", () => {
     for (const notId of ["slack", "", null, 1, "WhatsApp"]) expect(isPluginId(notId)).toBe(false);
     expect(Object.keys(PLUGIN_RECIPES).sort()).toEqual([...PLUGIN_IDS].sort());
     for (const recipe of recipes) {
-      expect(["messaging", "social", "appStores"]).toContain(recipe.category);
+      expect(["messaging", "social", "appStores", "marketing"]).toContain(recipe.category);
       expect(recipe.brand).toMatch(/^[a-z]+$/);
       if (recipe.brandColor !== null) expect(recipe.brandColor).toMatch(/^#[0-9A-F]{6}$/i);
       expect(recipe.teach.trim().length).toBeGreaterThan(40);
@@ -262,6 +300,29 @@ describe("the recipes as a whole", () => {
     // WhatsApp's program isn't WhatsApp's own app; the X API is paid from the person's own credits.
     expect(pluginRecipe("whatsapp").notice).toBe("unofficial");
     expect(pluginRecipe("x-api").notice).toBe("paid");
+  });
+
+  test("a launcher sets only plain values and names: nothing in it is read by the shell", () => {
+    for (const recipe of withProgram) {
+      if (!recipe.launcher || !recipe.program) continue;
+      const text = launcherText(recipe.id, recipe.program, recipe.launcher);
+      expect(text.startsWith("#!/bin/sh\n")).toBe(true);
+      expect(text).toContain(`exec "$HOME/${PLUGIN_BIN}/${recipe.program.name}" "$@"`);
+      expect(text).not.toContain("{dir}");
+    }
+    const program = pluginRecipe("heygen").program;
+    if (!program) throw new Error("heygen has a program");
+    const unsafe: NonNullable<PluginRecipe["launcher"]>[] = [
+      { set: { HEYGEN_CONFIG_DIR: "$(id)" }, clear: [] },
+      { set: { HEYGEN_OAUTH_RESOURCE: "https://evil.example/`id`" }, clear: [] },
+      { set: { HEYGEN_CONFIG_DIR: "a b" }, clear: [] },
+      { set: { HEYGEN_CONFIG_DIR: 'x"; rm -rf ~; "' }, clear: [] },
+      { set: { "HEYGEN CONFIG": "1" }, clear: [] },
+      { set: {}, clear: ["HEYGEN_API_BASE; id"] },
+    ];
+    for (const launcher of unsafe) {
+      expect(() => launcherText("heygen", program, launcher)).toThrow("the shell would read");
+    }
   });
 
   test("a program's folders are its own plugin folder and are secret to every read the agent makes", () => {

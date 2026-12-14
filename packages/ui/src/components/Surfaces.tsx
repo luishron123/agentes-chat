@@ -301,7 +301,7 @@ export function Meter({
   segments?: readonly MeterSegment[];
   /** The whole bar in colours of its own (one agent's, beside its face): `deep` on the light theme, `light` on the dark. */
   fill?: { light: string; deep: string };
-  /** `sm`: as thin as a compact plan meter's, for a row of them (Uso's other accounts and the API beside them). */
+  /** `sm`: as thin as a compact plan meter's, for a row of them (Uso's list by account, under each one's words). */
   size?: "sm" | "md";
 }) {
   const exact = max > 0 ? Math.min(100, (value / max) * 100) : 0;

@@ -16,6 +16,7 @@ import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { setNavigateAway } from "@/lib/navigate";
 import { openService, openStore, service } from "./catalog";
 import { ADA_ID, ATLAS_ID, CATALOG, createFakeApi, ORG_ID, seedState } from "./fake-api";
+import { fakeSockets } from "./fake-socket";
 import { renderApp, screen, settle } from "./render";
 
 /** A PEM block's label, joined at run time: two blocks in one file read as one key to the secret scan. */
@@ -107,6 +108,17 @@ const RECIPES: PluginRecipe[] = [
     notice: null,
     keyOnServer: false,
   },
+  {
+    id: "heygen",
+    category: "marketing",
+    brand: "heygen",
+    brandColor: null,
+    program: program("heygen", "0.13.0"),
+    steps: ["program", "device", "check"],
+    fields: [],
+    notice: null,
+    keyOnServer: false,
+  },
 ];
 
 const X_CALLBACK = "https://chat.example.com/api/app/plugins/x-api/callback";
@@ -116,6 +128,8 @@ const PLAY_EMAIL = "agentes@acme-play.iam.gserviceaccount.com";
 const PLAY_API =
   "https://console.cloud.google.com/apis/library/playdeveloperreporting.googleapis.com?project=acme-play";
 const MAC = { id: "machine-mac", name: "mac-mini" };
+/** Where HeyGen's program asks for its code to be typed, as the server sends it. */
+const HEYGEN_PAGE = "https://app.heygen.com/oauth/device";
 const AT = "2026-12-01T12:00:00.000Z";
 
 /** An install as the server lists it. */
@@ -915,5 +929,109 @@ describe("the app store: plugins (ADR 0280)", () => {
     );
     expect(done.textContent).toContain("O link do bot");
     expect(done.querySelector<HTMLInputElement>(".plugin-copy input")?.value).toBe("https://t.me/acme_bot");
+  });
+
+  test("HeyGen: the program, then a code to type on HeyGen's own page, never a terminal; a new code once it runs out; done in one line", async () => {
+    const native = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    let clip = "";
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          clip = text;
+        },
+      },
+    });
+    try {
+      const sockets = fakeSockets();
+      const { api, fake } = withPlugins();
+      const { services } = await renderApp(`/org/${ORG_ID}/connectors?service=${encodeURIComponent("plugin:heygen")}`, {
+        api,
+        createSocket: sockets.factory,
+      });
+      await settle(8);
+      const page = service("HeyGen");
+      // Nothing to warn about first: HeyGen is the person's own account.
+      expect(page.querySelector(".plugin-notice")).toBeNull();
+      expect(stripOf(page)).toEqual([
+        ["Como conecta", "Entrando com um código, em um minuto"],
+        ["Quem usa", "Só o agente escolhido"],
+        ["Aprovação", "Todo vídeo pede você"],
+      ]);
+      expect(page.textContent).toContain(
+        "Uma conta do HeyGen. Você entra uma vez, digitando um código no site do HeyGen.",
+      );
+      expect(
+        [...page.querySelectorAll(".store-caps li")].map((li) => [li.textContent, li.hasAttribute("data-asks")]),
+      ).toEqual([
+        ["Criar vídeos com avatar a partir de um roteiro ou de uma ideia", false],
+        ["Usar os seus avatares, vozes, estilos e modelos", false],
+        ["Achar os seus vídeos e baixar para compartilhar", false],
+        ["Criar, mudar ou apagar qualquer coisa no HeyGen sempre pede sua aprovação", true],
+      ]);
+
+      // Nothing to fill in: Install starts it.
+      await click(button(page, "Instalar na Ada"));
+      await settle(6);
+      expect(installsCalled(fake)).toEqual([{ plugin: "heygen", agentId: ADA_ID }]);
+      const id = fake.installs.at(-1)?.id as string;
+      let flow = dialogNamed("HeyGen na Ada");
+      expect(stepsOf(flow)).toBe("Passo 1 de 3 · Instalando no computador");
+
+      // The program asks HeyGen for a code: the agent at work until it comes.
+      await advance(services, fake, id, { status: "waiting", step: "device", detail: {} });
+      flow = dialogNamed("HeyGen na Ada");
+      expect(stepsOf(flow)).toBe("Passo 2 de 3 · Entrando com um código");
+      expect(noteOf(flow)).toBe("O código aparece aqui em alguns segundos.");
+
+      // The code, large, to type on HeyGen's page, which opens in a tab of its own.
+      await advance(services, fake, id, { detail: { url: HEYGEN_PAGE, code: "WXYZ-2345" } });
+      flow = dialogNamed("HeyGen na Ada");
+      expect(flow.textContent).toContain("Abra o HeyGen, entre na conta que a Ada vai usar e digite este código.");
+      const pair = within(flow).getByRole("img", { name: "Código para digitar no HeyGen: WXYZ2345" });
+      expect([...pair.querySelectorAll("span:not([aria-hidden])")].map((s) => s.textContent)).toEqual(["WXYZ", "2345"]);
+      const open = within(flow).getByRole("link", { name: "Abrir o HeyGen" });
+      expect([open.getAttribute("href"), open.getAttribute("target")]).toEqual([HEYGEN_PAGE, "_blank"]);
+      expect(noteOf(flow)).toBe("Segue sozinho quando você digitar o código.");
+      // Copy takes the code as HeyGen wrote it, and opening the page copies it too, to paste there.
+      await click(button(flow, "Copiar"));
+      await settle(2);
+      expect(clip).toBe("WXYZ-2345");
+      expect(button(flow, "Copiado")).toBeTruthy();
+      clip = "";
+      await click(open);
+      await settle(2);
+      expect(clip).toBe("WXYZ-2345");
+
+      // It ran out: another on a press.
+      await advance(services, fake, id, { detail: { expired: true } });
+      flow = dialogNamed("HeyGen na Ada");
+      expect(flow.textContent).toContain("O código venceu.");
+      await click(button(flow, "Gerar outro código"));
+      await settle(4);
+      expect(fake.calls.at(-1)).toEqual(["restart", id, {}]);
+
+      // Signed in: done, in one line, as whom.
+      await advance(services, fake, id, {
+        status: "ready",
+        step: null,
+        account: "ada@example.com",
+        version: "0.13.0",
+        detail: {},
+      });
+      const done = dialogNamed("HeyGen conectado");
+      expect(done.querySelector(".cflow__text")?.textContent).toBe(
+        "Ada já cria vídeos no HeyGen na conta ada@example.com.",
+      );
+      expect(done.querySelector(".plugin-lock")).toBeNull();
+      await click(button(done, "Pronto"));
+      expect(noDialog()).toBe(true);
+      expect(fake.calls.some((c) => c[0] === "remove")).toBe(false);
+      // No terminal at any point.
+      expect(sockets.sockets.some((s) => s.url.includes("/api/terminal"))).toBe(false);
+    } finally {
+      if (native) Object.defineProperty(navigator, "clipboard", native);
+      else Reflect.deleteProperty(navigator, "clipboard");
+    }
   });
 });

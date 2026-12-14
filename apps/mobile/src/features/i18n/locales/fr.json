@@ -832,7 +832,6 @@
     "thinksWith": "Réfléchit avec {{label}}"
   },
   "team": {
-    "entry": "Organigramme et canaux",
     "sectorLead": "{{name}} dirige",
     "sectorBackup": "{{name}} supplée"
   },
@@ -1448,7 +1447,6 @@
       "description": "Description (facultative)",
       "who": "Qui s'en charge",
       "agentStarts": "L'agent commence dès que vous créez la tâche.",
-      "details": "Détails",
       "due": "Échéance",
       "dueChoice": {
         "none": "Aucune",
@@ -1499,18 +1497,11 @@
     "title": "Mémoire",
     "search": "Rechercher dans les souvenirs",
     "all": "Tout",
-    "sky": "Constellation",
     "recent": "Tout juste appris",
     "mostUsed": "Les plus utilisés",
     "noMatch": "Aucun souvenir avec ça.",
     "gone": "Ce souvenir n'existe plus.",
     "of": "Mémoire de {{name}}",
-    "line_one": "{{name}} · utilisé {{count}} fois",
-    "line_many": "{{name}} · utilisé {{count}} fois",
-    "line_other": "{{name}} · utilisé {{count}} fois",
-    "agentLine_one": "{{count}} souvenir",
-    "agentLine_many": "{{count}} souvenirs",
-    "agentLine_other": "{{count}} souvenirs",
     "uses_one": "Utilisé {{count}} fois",
     "uses_many": "Utilisé {{count}} fois",
     "uses_other": "Utilisé {{count}} fois",
@@ -1537,7 +1528,6 @@
     "undoneByYou": "Annulé par vous"
   },
   "wiki": {
-    "map": "Carte des pages",
     "graph": "Connexions",
     "links_one": "{{count}} lien",
     "links_other": "{{count}} liens",
@@ -1804,10 +1794,6 @@
         "setup": "Configuration de l'espace de travail",
         "desktop": "Écran de l'ordinateur"
       },
-      "asksYou": "Fusionner et publier demandent votre approbation, sauf si l'agent ne demande jamais.",
-      "asksOwner": "Fusionner et publier demandent l'approbation de {{name}}, sauf si l'agent ne demande jamais.",
-      "asksOwnerRole": "Fusionner et publier demandent l'approbation d'une personne ayant le rôle {{role}}, sauf si l'agent ne demande jamais.",
-      "asksAdmins": "Fusionner et publier demandent l'approbation d'un admin, sauf si l'agent ne demande jamais.",
       "empty": "Pour l'instant, seulement la conversation."
     }
   },
@@ -1817,9 +1803,6 @@
     "back": "{{computer}} est de retour",
     "whoOne": "{{name}} l'attend",
     "whoMany": "{{names}} l'attendent",
-    "tasks_one": "{{count}} tâche",
-    "tasks_many": "{{count}} tâches",
-    "tasks_other": "{{count}} tâches",
     "switch": "Changer d'ordinateur",
     "dismiss": "Fermer l'avis",
     "rowWaiting": "En attente de {{computer}}",
@@ -1838,8 +1821,6 @@
     },
     "sheet": {
       "title": "Changer d'ordinateur",
-      "descOne": "Choisissez où {{names}} travaille désormais.",
-      "descMany": "Choisissez où {{names}} travaillent désormais.",
       "where": "Vers où",
       "who": "Qui change",
       "hint": "Les tâches qui ont déjà modifié des fichiers sur {{computer}} l'attendent.",
@@ -1981,7 +1962,6 @@
   },
   "computer": {
     "pick": "Choisir un ordinateur",
-    "pickHelp": "Choisissez un des ordinateurs allumés.",
     "noScreenHelp": "Autorisez son écran ou son navigateur dans Accès.",
     "openAccess": "Ouvrir Accès"
   },
@@ -2419,8 +2399,6 @@
     "keyRow": "Une clé",
     "keyRowSub": "Vous payez à l'usage, directement au fournisseur",
     "stepOf": "{{step}} sur {{total}}",
-    "forAgent": "Pour {{name}}. Le compte reste sur {{computer}}.",
-    "forAgent_female": "Pour {{name}}. Le compte reste sur {{computer}}.",
     "useOn": "Utiliser pour {{name}}",
     "useOn_female": "Utiliser pour {{name}}"
   },
@@ -2871,14 +2849,12 @@
     "bySelfUntil": "Écrit par {{name}} · {{when}}"
   },
   "dashboards": {
-    "homeRow": "Vous seul",
     "create": "Créer",
     "routineTarget": "son widget",
     "pin": {
       "which": "Quel graphique"
     },
     "organize": {
-      "hint": "Maintenez un widget appuyé pour le faire glisser, ou utilisez les flèches. Terminé enregistre l'ordre.",
       "holdHint": "Maintenez appuyé et faites glisser pour le déplacer.",
       "up": "Monter",
       "down": "Descendre",
@@ -2891,13 +2867,11 @@
     "pinned": "Épinglé en haut",
     "unpinned": "Désépinglé",
     "widget": {
-      "caresFor": "{{name}} s'en occupe",
       "refreshing": "{{name}} le met à jour.",
       "scheduleSaved": "Il se met maintenant à jour {{schedule}}",
       "alertSaved": "Alerte enregistrée",
       "removed": "Widget retiré. Sa routine s'est arrêtée.",
       "routine": "Sa routine",
-      "onBoard": "Où il se trouve",
       "title": "Titre",
       "titlePlaceholder": "Un nom court pour le widget",
       "titleSaved": "Titre enregistré"

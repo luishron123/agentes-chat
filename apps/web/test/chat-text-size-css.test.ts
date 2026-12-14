@@ -78,7 +78,6 @@ test("the name, its time and the clocks beside the words follow the step too", (
   expect(last(".ac-msg__time", "font-size")).toContain("var(--msg-text)");
   for (const p of ["font-size", "line-height"]) {
     expect(last(".ac-msg__bubble-head", p)).toContain("var(--msg-");
-    expect(last('.ac-msg[data-look="bubbles"] .ac-msg__head', p)).toContain("var(--msg-");
     expect(last('.ac-msg[data-look="compact"] .ac-msg__head', p)).toContain("var(--msg-");
   }
   // A grouped row's time and check, my bubble's bar and Compacta's clock and face sit on the words' first line.

@@ -269,7 +269,8 @@ const RoutineRow = memo(function RoutineRow({
   // Something needs a look (a reason it paused, failures, waiting for a computer or a person): it says so in place of
   // when it runs.
   const needsLook = !done && state.tone === "waiting";
-  const next = nextText(r, new Date(now));
+  // Two lines a row: its name and when it runs. The next run's own line only while it is at work (the routine says it).
+  const next = isRunning(r) ? nextText(r, new Date(now)) : "";
   // The chart has a fixed width. Give it its own line before a larger title starts wrapping mid-word.
   const stacked = useFontScale() > CHROME_MAX_SCALE;
   const runs = <RoutineRunBars routine={r} running={isRunning(r)} toRoutine slots={ROW_SLOTS} />;

@@ -387,7 +387,7 @@ describe("conversations load fast", () => {
     // The highlight lasts a couple of seconds: seen at any point, not only at the end (a slow CI).
     let highlighted = false;
     const watch = new MutationObserver(() => {
-      if (document.querySelector('[data-message-id="h-10"].ac-msg--focus')) highlighted = true;
+      if (document.querySelector('[data-message-id="h-10"][data-message-focus]')) highlighted = true;
     });
     watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
     try {

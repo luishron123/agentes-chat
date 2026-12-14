@@ -2,7 +2,7 @@
  * A grid of real previews (or a list), quick filters, groups, a details panel
  * beside it (a sheet on phones), multi-select with a glass bar, drop to upload.
  * In layout.css: `.drive` itself (`.page` overrides it on phones), the previews
- * (`.drive-pv`, also on the agent's page), the kind tag and the selection bar (Threads). */
+ * (`.drive-pv`, also on the agent's page) and the selection bar (Threads). */
 .drive__main {
   min-width: 0;
   display: flex;
@@ -114,35 +114,21 @@ html:not([data-pointer]) .drive-table .drive-row:has(.drive-hit:focus-visible) {
   font-size: 12.5px;
   color: var(--muted);
 }
-.drive-card__name,
-.drive-card__where {
+.drive-card__name {
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.drive-card__name {
-  flex: none;
-  max-width: 45%;
-}
-.drive-card__where::before {
-  content: "·";
-  margin-right: 6px;
-  color: var(--faint);
-}
-/*
- * Who sees a private file, after a lock: the kit's quiet link that wraps (`wrap`), above the item's own button (it
- * opens Compartilhar). A card gives it a line of its own, the list its Where column. The lock stays on the first
- * line's capitals (`.ac-iconline`).
- */
+/* A private file's lock (its hint says who sees it), above the card's or row's whole-item link. Positioned, or the
+ * z-index is ignored inside the row's inline spans. */
 .drive-who {
+  position: relative;
   z-index: var(--z-lifted);
 }
-/* On a card, a line of its own under who made it, where the meta's line would cut it. */
-.drive-who.drive-card__who {
-  margin-top: var(--space-1);
-  font-size: var(--text-xs);
-  line-height: 18px;
+/* After who made it, the lock's target keeps the kit's smallest gap from the name (its glyph sits 5px inside it). */
+.drive-card__meta > .drive-who {
+  margin-inline-start: calc(var(--space-1) - 6px);
 }
 .drive-card__when {
   margin-left: auto;
@@ -153,10 +139,9 @@ html:not([data-pointer]) .drive-table .drive-row:has(.drive-hit:focus-visible) {
 .drive-check {
   position: relative;
   z-index: var(--z-lifted);
-  /* On its own, not beside a label: no nudge onto a text line, so it centres in its row or on the kind tag. */
+  /* On its own, not beside a label: no nudge onto a text line, so it centres in its row. */
   margin: 0;
 }
-/* Its middle on the kind tag's (top 15px, 24px tall): the 18px box 3px lower. */
 .drive-card .drive-check {
   position: absolute;
   top: 18px;
@@ -285,10 +270,6 @@ html:not([data-pointer]) .drive-table .drive-row:has(.drive-hit:focus-visible) {
 .drive-row__seen {
   display: none;
 }
-/* Who sees it stays whole on one line when it fits there, else wraps by words on lines of its own. */
-.drive-row__seen > span {
-  display: inline-block;
-}
 .drive-row__who {
   display: flex;
   align-items: center;
@@ -303,16 +284,12 @@ html:not([data-pointer]) .drive-table .drive-row:has(.drive-hit:focus-visible) {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Where it is, or who sees a private file: it wraps (a long channel's name breaks where it must) on two lines at most,
+/* Where it is (a private file: its lock): it wraps (a long channel's name breaks where it must) on two lines at most,
    so the row keeps its neighbours' height; a cut past them ends in "…". */
 .drive-row__where {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.drive-who__words {
-  min-width: 0;
-}
-.drive-row__where > .drive-who__words,
 .drive-row__where > .drive-row__clamp {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -573,9 +550,6 @@ html:not([data-pointer]) .drive-table .drive-row:has(.drive-hit:focus-visible) {
     top: 14px;
     left: 11px;
   }
-  .drive-card__where {
-    display: none;
-  }
   .drive-table__head {
     display: none;
   }
@@ -712,26 +686,13 @@ html:not([data-pointer]) .drive-folder:has(.drive-hit:focus-visible) {
   overflow-wrap: anywhere;
 }
 
-/* The way into the trash: a ghost the header doesn't stretch across a phone's row, which it starts on the page's edge
-   by reaching out by its plate. */
-@media (max-width: 760px) {
-  .drive .ac-pagehead__actions > .drive-trashbtn {
-    flex: none;
-    margin-inline-start: calc(-1 * var(--ghost-plate));
-    padding-inline: var(--ghost-plate);
-  }
-}
-
-/* A touch screen shows a card's checkbox at rest: it and the kind tag stand in a band of their own over the picture,
-   never on what the picture shows, the 24 tag 8 from the card's edge and from the picture. */
+/* A touch screen shows a card's checkbox at rest: it stands in a band of its own over the picture, never on what the
+   picture shows. */
 @media (hover: none) {
   .drive-card {
     padding-top: calc(var(--space-6) + 2 * var(--space-2));
   }
   .drive-card .drive-check {
     top: calc(var(--space-2) + 3px);
-  }
-  .drive-card > .drive-card__kind {
-    top: var(--space-2);
   }
 }

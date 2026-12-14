@@ -47,6 +47,12 @@ test("how conversations look: only what the person chose, each person's own, mer
   expect((await prefsOf(owner))?.textSize).toBe("xl");
   expect(await prefsOf(member)).toEqual({});
 
+  // I can return to neutral bubbles in channels without losing my DM color or text size.
+  expect((await put(owner, { channelTone: "ink", dmTone: "light" })).status).toBe(200);
+  expect(await prefsOf(owner)).toMatchObject({ channelTone: "ink", dmTone: "light", textSize: "xl" });
+  expect((await put(owner, { channelTone: "other" })).status).toBe(400);
+  expect((await prefsOf(owner))?.channelTone).toBe("ink");
+
   // Full messages is a boolean, saved per person and merged with the other choices.
   expect((await put(owner, { fullMessages: "true" })).status).toBe(400);
   expect((await put(owner, { fullMessages: true })).status).toBe(200);

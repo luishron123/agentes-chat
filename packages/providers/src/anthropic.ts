@@ -109,12 +109,13 @@ export function createAnthropicProvider(
     id,
     async stream(input, { apiKey, workspaceId, onDelta, onNote }): Promise<ModelResult> {
       const request = laidOut(input);
+      const caching = request.promptCache !== false;
       const info = MODEL_CATALOG[request.model];
       const fallback = !compat && info?.serverSideFallback === true;
       const format = compat ? undefined : request.outputSchema;
       const answerSchema = compat ? request.outputSchema : undefined;
       const tools = [
-        ...toTools(request.tools ?? [], !compat, compat ? undefined : cacheControl(request)),
+        ...toTools(request.tools ?? [], !compat, compat || !caching ? undefined : cacheControl(request)),
         ...(answerSchema
           ? [
               {
@@ -164,9 +165,9 @@ export function createAnthropicProvider(
             id,
             withThinking,
             // Anthropic behind a compatible endpoint refuses a 1-hour breakpoint after the system's 5-minute ones.
-            compat ? undefined : cacheControl(request),
+            !caching ? null : compat ? undefined : cacheControl(request),
           ),
-          ...(compat ? {} : { cache_control: { type: "ephemeral" as const } }),
+          ...(compat || !caching ? {} : { cache_control: { type: "ephemeral" as const } }),
           ...(tools.length > 0 ? { tools } : {}),
           ...(forced && thinkingOff ? { tool_choice: { type: "any" as const } } : {}),
           ...(thinkingOff
@@ -356,9 +357,9 @@ const room = (request: ModelRequest) => ({
  * within the 4 allowed). Without `breakpoints` (another company's endpoint) they stay plain 5-minute ones.
  */
 function toSystem(request: ModelRequest, breakpoints?: { control: CacheControl; max: number }): BetaTextBlockParam[] {
-  const control = breakpoints?.control ?? { type: "ephemeral" as const };
+  const control = request.promptCache === false ? null : (breakpoints?.control ?? { type: "ephemeral" as const });
   if (typeof request.system === "string") {
-    return [{ type: "text", text: request.system, cache_control: control }];
+    return [{ type: "text", text: request.system, ...(control ? { cache_control: control } : {}) }];
   }
   const blocks = request.system.filter((b) => b.text.length > 0);
   const marked = blocks.filter((b) => b.cache);
@@ -366,7 +367,7 @@ function toSystem(request: ModelRequest, breakpoints?: { control: CacheControl; 
   return blocks.map((b) => ({
     type: "text" as const,
     text: b.text,
-    ...(kept.has(b) ? { cache_control: control } : {}),
+    ...(control && kept.has(b) ? { cache_control: control } : {}),
   }));
 }
 
@@ -396,7 +397,7 @@ function toMessageParams(
   messages: ModelMessage[],
   provider: string,
   withThinking = true,
-  control: CacheControl = { type: "ephemeral" },
+  control: CacheControl | null = { type: "ephemeral" },
 ): BetaMessageParam[] {
   let from = 0;
   messages.forEach((m, i) => {
@@ -411,7 +412,7 @@ function toMessageParam(
   message: ModelMessage,
   provider: string,
   thinking: boolean,
-  control: CacheControl,
+  control: CacheControl | null,
 ): BetaMessageParam {
   if (typeof message.content === "string") return { role: message.role, content: message.content };
   return { role: message.role, content: message.content.flatMap((b) => toBlockParam(b, provider, thinking, control)) };
@@ -421,12 +422,12 @@ function toBlockParam(
   block: ContentBlock,
   provider: string,
   thinking: boolean,
-  control: CacheControl,
+  control: CacheControl | null,
 ): BetaContentBlockParam[] {
   switch (block.type) {
     case "text":
       // The history's end keeps the prompt's TTL: a message after a pause still reads the conversation (token-trim B8).
-      return [{ type: "text", text: block.text, ...(block.cache ? { cache_control: control } : {}) }];
+      return [{ type: "text", text: block.text, ...(control && block.cache ? { cache_control: control } : {}) }];
     case "tool_use":
       return [{ type: "tool_use", id: block.id, name: block.name, input: block.input }];
     case "tool_result":

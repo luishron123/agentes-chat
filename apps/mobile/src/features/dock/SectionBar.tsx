@@ -216,8 +216,9 @@ function Docked({ section, children }: { section: DockPlace; children: ReactNode
               {t(DOCK_LABEL[to])}
             </Stack.Toolbar.MenuAction>
           ))}
-          {/* The app store right after Inbox, as on the web's sidebar (ADR 0016 addendum of 2026-12-13). */}
-          <Stack.Toolbar.MenuAction icon="powerplug" onPress={() => open("store")}>
+          {/* The app store right after Inbox, as on the web's sidebar, with its icon: the kit's `apps` on iOS (ADR 0016
+              addendum of 2026-12-13). */}
+          <Stack.Toolbar.MenuAction icon="square.grid.2x2" onPress={() => open("store")}>
             {t(SECTION_TITLE.store)}
           </Stack.Toolbar.MenuAction>
           {personal ? null : (

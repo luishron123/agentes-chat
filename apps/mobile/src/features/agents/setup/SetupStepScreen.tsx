@@ -239,8 +239,6 @@ function FirstRunAppsStep() {
   );
   return (
     <SettingsPage title={t(modeKey(org, "agentSetup.firstRun.apps.title"))}>
-      <GroupedFooter>{t(modeKey(org, "agentSetup.firstRun.apps.desc"))}</GroupedFooter>
-      {/* The lead stands apart from the list it introduces, as a header does. */}
       <Gap />
       {catalog.isPending || connections.isPending ? <Bones /> : null}
       {list.length > 0 ? (
@@ -347,7 +345,7 @@ function AppsStep({ agent }: { agent: Agent }) {
         disabled: !access.isSuccess,
       }}
     >
-      <GroupedFooter>{t("agentSetup.apps.desc")}</GroupedFooter>
+      {/* No lead sentence: a row that asks first says so on its level ("Read and write · asks for approval"). */}
       <Gap />
       {access.isPending ? <Bones /> : null}
       {access.isSuccess && ordered.length === 0 ? (
@@ -570,9 +568,8 @@ function WhoStep({ agent }: { agent: Agent }) {
           <GroupedRow
             key={mode}
             label={modeLabel(mode)}
-            sub={modeText(mode)}
-            // Its whole sentence: cut at two lines, "only the owner" lost how its messages arrive.
-            subLines={0}
+            // Only "only the owner" says something its name doesn't (how its messages arrive).
+            {...(mode === "owner" ? { sub: modeText(mode), subLines: 0 } : {})}
             checked={audience.mode === mode}
             onPress={() => {
               tapHaptic();

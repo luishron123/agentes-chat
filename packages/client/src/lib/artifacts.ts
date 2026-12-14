@@ -1,5 +1,6 @@
-import type { ArtifactContent, ArtifactKind, ArtifactRef } from "../api/types";
+import type { ArtifactContent, ArtifactKind, ArtifactRef, Message } from "../api/types";
 import { isLiveFileKind } from "../live/types";
+import { mediaKindOfArtifact, mediaKindOfType } from "./files";
 
 /**
  * What the Drive filters by, in its order (the server's `sort: "kind"` mirrors it): a block or a poll lives in its
@@ -78,6 +79,23 @@ export function artifactRefs(meta: Record<string, unknown> | undefined): Artifac
     if (!seen || (typeof r.version === "number" && r.version >= (seen.version ?? 0))) byId.set(r.id, r as ArtifactRef);
   }
   return [...byId.values()];
+}
+
+/**
+ * The file whose comments are a message's talk (ADR 0199, addendum of 2026-12-14): the one picture, video, PDF or page
+ * it carries, when it carries only that. Such a message shows the file's comments line and no thread line, and
+ * "Responder" opens the comments. `artifactOf` reads a file as the app holds it: a page is told only by it.
+ */
+export function talkFileOf(
+  refs: ArtifactRef[],
+  artifactOf: (id: string) => Parameters<typeof mediaKindOfArtifact>[0],
+  message?: Pick<Message, "author" | "meta">,
+): string | null {
+  // Explicit /thread keeps its own replies, even before an agent has posted the first one.
+  if (message?.author.type === "person" && message.meta?.askThread === true) return null;
+  const [one, ...rest] = refs;
+  if (!one || rest.length > 0 || one.deleted) return null;
+  return (mediaKindOfType(one.contentType) ?? mediaKindOfArtifact(artifactOf(one.id))) ? one.id : null;
 }
 
 // ── Diffs ────────────────────────────────────────────────────────────────────

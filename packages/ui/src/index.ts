@@ -593,6 +593,7 @@ export {
   HEADER_AREA,
   headerField,
   isDarkSurface,
+  type SkyArea,
   type SkyHour,
   skyHourOf,
   starAt,

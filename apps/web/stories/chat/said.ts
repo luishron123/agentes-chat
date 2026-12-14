@@ -1,5 +1,5 @@
 import type { Message } from "@agenteschat/client";
-import { ENG_ID, NOW } from "../app";
+import { ENG_ID, NOW } from "../../test/fake-api";
 
 /** A message in #eng (or `channelId`), `minutes` before the fake clock's now. */
 export function said(

@@ -306,7 +306,7 @@ const HEAD_IN: EntryExitAnimationFunction = () => {
 
 /**
  * A block someone was just led to ("Ver" on an answer's line) wears the plate this long, the web's message focus
- * (`ac-msg--focus`): held, then fading. With reduced motion it stays the whole time and goes at once.
+ * (`data-message-focus`): held, then fading. With reduced motion it stays the whole time and goes at once.
  */
 const FLASH_MS = 2400;
 const FLASH_HOLD_MS = 960;

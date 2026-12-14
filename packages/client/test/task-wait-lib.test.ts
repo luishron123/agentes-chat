@@ -60,7 +60,7 @@ test("someone else's ok isn't yours: it waits for approval, and no count says it
   const asked = task(null, null, { runId: "r3", status: "waiting_input", work: work("answer") });
   expect(words(yours)?.state).toBe("taskManager.state.ok");
   expect(words(theirs)?.state).toBe("taskManager.state.okOther");
-  expect(words(theirs)?.next).toBe("taskManager.wait.okNext");
+  expect(words(theirs)?.next).toBeNull();
   expect([yours, theirs, asked].map(waitsOnYou)).toEqual([true, false, false]);
   expect(agentSummary([yours, theirs, asked])).toEqual({ tasks: 3, working: 0, waiting: 1 });
   // An older server sends no `work`: its wait on a person reads as before.
@@ -110,8 +110,9 @@ test("a wait on no limit: the agent's line of work, a computer gone, one not rea
   expect(on("machine_dropped")?.next).toBe("taskManager.wait.computerOfflineNext");
   expect(on("not_logged_in")?.state).toBe("taskManager.wait.computerWait");
   expect(on("no_computer")?.state).toBe("taskManager.wait.computerWait");
-  expect(words(task(null, null))?.next).toBe("taskManager.wait.answerNext");
-  expect(words(task(null, null, { status: "waiting_approval" }))?.next).toBe("taskManager.wait.okNext");
+  // What comes after an ok or an answer goes without saying.
+  expect(words(task(null, null))?.next).toBeNull();
+  expect(words(task(null, null, { status: "waiting_approval" }))?.next).toBeNull();
 });
 
 test("Tempo: a clock at work or in the queue; waiting, how long since it paused, else since it started", () => {

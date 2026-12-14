@@ -12,6 +12,9 @@ import type { PageTask } from "./page";
 import {
   allowedSite,
   currentTab,
+  FOLLOW_MS,
+  type Follow,
+  followedSite,
   Problem,
   type Prompt,
   permissionPattern,
@@ -26,6 +29,10 @@ declare const agentesPage: typeof import("./page");
 interface Grant extends SharedTab {
   documentId: string;
   agent: BrowserAgent;
+  /** Set by the agent's own action on the page. Until then, or its next command, the grant follows the tab's site. */
+  follow?: Follow;
+  /** A page began to load in the tab. Its new document is not covered until the grant is shown there again. */
+  loading?: boolean;
 }
 export type Approve = (question: Prompt) => Promise<boolean>;
 type Context = {
@@ -85,7 +92,11 @@ async function inject(tabId: number, task: PageTask, documentId?: string) {
   }
   const [top] = await chrome.scripting.executeScript({
     target: documentId ? { tabId, documentIds: [documentId] } : { tabId },
-    func: (input: PageTask) => agentesPage.onPage(input),
+    // The browser can hold a script for a tab that is loading and run it in the next document, without the page script.
+    func: (input: PageTask) =>
+      typeof agentesPage === "undefined"
+        ? { ok: false as const, text: "The tab or control changed. Ask for a fresh read." }
+        : agentesPage.onPage(input),
     args: [task],
   });
   if (top?.frameId !== 0 || !top.documentId || !top.result) throw stopped();
@@ -95,6 +106,8 @@ async function inject(tabId: number, task: PageTask, documentId?: string) {
 export async function hide(grant: Pick<Grant, "handle" | "origin" | "tabId" | "documentId">) {
   await inject(grant.tabId, { kind: "hide", ...address(grant) }, grant.documentId).catch(() => {});
 }
+/** Whether the browser lets the extension into this site now. It does everywhere unless the person limited it. */
+const reaches = (url: string) => chrome.permissions.contains({ origins: [permissionPattern(url)] });
 
 async function settled(id: number, active: () => boolean) {
   const end = Date.now() + 15_000;
@@ -114,7 +127,6 @@ export class Tabs {
     readonly server: string,
     private indicators: TabIndicators,
     private changed: () => void,
-    private releaseHosts: () => Promise<void>,
   ) {}
   get shared() {
     return [...this.grants.values()].map(publicTab);
@@ -135,7 +147,6 @@ export class Tabs {
     this.grants.delete(handle);
     this.changed();
     await Promise.all([hide(grant), this.navigating.has(grant.tabId) ? undefined : this.indicators.clear(grant.tabId)]);
-    await this.releaseHosts();
   }
   async clear(allowed: string[] = []) {
     await Promise.all(
@@ -185,15 +196,27 @@ export class Tabs {
     return grant;
   }
 
-  /** Same-site document loads discard all old references. A redirect, lost permission or hidden URL ends sharing. */
+  /**
+   * Same-site document loads discard all old references. Another site, a lost permission or a hidden URL ends sharing,
+   * unless the agent's own action led the tab there: then the grant follows it (ADR 0304, addendum of 2026-12-14).
+   */
   async changedTab(tabId: number, change: chrome.tabs.OnUpdatedInfo, tab: chrome.tabs.Tab) {
     const grant = this.byId(tabId);
     if (!grant || (!change.status && !change.url)) return;
-    if (!tab.url || allowedSite(tab.url, this.server)?.origin !== grant.origin || tab.incognito) {
+    const site = tab.incognito ? null : allowedSite(tab.url, this.server);
+    if (!site || (site.origin !== grant.origin && !(await this.follows(grant, site.href)))) {
       await this.unshare(grant.handle);
       return;
     }
-    if (change.status !== "complete") return;
+    if (this.grants.get(grant.handle) !== grant) return;
+    if (site.origin !== grant.origin) {
+      grant.origin = site.origin;
+      this.changed();
+    }
+    if (change.status !== "complete") {
+      if (change.status === "loading") grant.loading = true;
+      return;
+    }
     try {
       const look = indicator(grant.agent);
       const next = await inject(tabId, {
@@ -207,11 +230,30 @@ export class Tabs {
       }
       grant.documentId = next.documentId;
       grant.title = next.text;
+      grant.loading = false;
       await this.indicators.show(tabId, grant.agentId, look);
       this.changed();
     } catch {
       if (this.grants.get(grant.handle) === grant) await this.unshare(grant.handle);
     }
+  }
+
+  /** The site must be in the agent's list when it acted, and the browser must let the extension in. */
+  private async follows(grant: Grant, url: string) {
+    const site = followedSite(url, this.server, grant.follow);
+    return !!site && (await reaches(site.href));
+  }
+
+  /** A command can come while the page the last action led to still loads. Wait for it and for its new grant. */
+  private async loaded(handle: string, active: () => boolean) {
+    const grant = this.grants.get(handle);
+    const tab = grant && (await chrome.tabs.get(grant.tabId).catch(() => undefined));
+    if (!grant || !tab || (!grant.loading && tab.status !== "loading" && !tab.pendingUrl)) return grant;
+    const same = () => active() && this.grants.get(handle) === grant;
+    await settled(grant.tabId, same).catch(() => {});
+    const end = Date.now() + 3000;
+    while (same() && grant.loading && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 50));
+    return this.grants.get(handle);
   }
 
   private async checked(grant: Grant, documentId: string, active: () => boolean) {
@@ -262,10 +304,12 @@ export class Tabs {
 
   private async perform({ offer, agent, approve, begin, active }: Context): Promise<BrowserAnswer> {
     const { agentId, expiresAt, command } = offer;
-    const grant = "tab" in command ? this.grants.get(command.tab) : undefined;
+    const grant = "tab" in command ? await this.loaded(command.tab, active) : undefined;
     const documentId = grant?.documentId ?? "";
     if (!active()) throw stopped();
     if ("tab" in command && (!grant || grant.agentId !== agentId)) throw stopped();
+    // Where the agent's last action led the tab, it has arrived. Only this command's own action may lead it further.
+    if (grant) grant.follow = undefined;
     const allowed = (url: string, domains: string[] | null) => allowedSite(url, this.server, domains);
     const destination = "url" in command ? command.url : undefined;
     const site = destination ? allowed(destination, offer.domains) : null;
@@ -289,10 +333,12 @@ export class Tabs {
       link = outcome.link;
       if (link && !allowed(link, offer.domains)) throw stopped();
     }
-    const hasHost = () => site && chrome.permissions.contains({ origins: [permissionPattern(site.href)] });
+    const hasHost = () => site && reaches(site.href);
     const permitted = !!(await hasHost());
     const access = "url" in command ? siteAccess(command, agentId, this.shared, permitted) : undefined;
-    const externalLink = link && new URL(link).origin !== origin ? link : undefined;
+    const leaving = link && new URL(link).origin !== origin ? link : undefined;
+    // The grant follows a link or form to a site the extension reaches. Anywhere else it would end there, so ask.
+    const externalLink = leaving && !(await reaches(leaving)) ? leaving : undefined;
     const reason = reviewReason(command, control, access, externalLink);
     if (!active()) throw stopped();
     if (
@@ -321,7 +367,7 @@ export class Tabs {
     const { domains } = await begin();
     if (
       !active() ||
-      (access === "site" && "url" in command && siteAccess(command, agentId, this.shared, true) !== "site") ||
+      (site && access !== "tab" && !(await hasHost())) ||
       (destination && !allowed(destination, domains)) ||
       (link && !allowed(link, domains)) ||
       (grant && !allowed(grant.origin, domains))
@@ -372,6 +418,9 @@ export class Tabs {
       return success("Closed.");
     }
     if (command.action === "screenshot") return this.capture(grant, documentId, command, active);
+    // A click, a key or a choice can take the tab to another site. Its grant may follow there for a short while.
+    if (command.action === "click" || command.action === "press" || command.action === "select")
+      grant.follow = { until: Date.now() + FOLLOW_MS, domains };
     const { text } = await inject(
       tabId,
       { kind: "act", command, reviewed: control, link, ...address(grant) },

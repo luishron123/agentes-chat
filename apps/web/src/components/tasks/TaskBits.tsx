@@ -695,7 +695,7 @@ export function taskSub(t: TFunction, task: Pick<ManagedTask, "plan">, where: st
 export const rowTip = (title: string, lines: string[]) => (
   <>
     <b>{title}</b>
-    {lines.map((line) => (
+    {lines.filter(Boolean).map((line) => (
       <span key={line}>{line}</span>
     ))}
   </>

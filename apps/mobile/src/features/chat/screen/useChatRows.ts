@@ -27,7 +27,7 @@ import { buildRows, inTimeOrder, keepSameRows, sameItems } from "../logic";
 import { timesOnPull } from "../look";
 import type { Unseen } from "../scroll";
 import { movedOnKey, stoppedRunsKey, stoppedRunsOf } from "../stopped-runs";
-import { DIVIDER_KEY, isQuietLine, type Row, withLiveRows } from "./rows";
+import { DIVIDER_KEY, type Row, visibleTurn, withLiveRows } from "./rows";
 import type { ChatData } from "./useChatData";
 
 /** No questions to other agents here (yet): the same list each time, so the memos over it keep. */
@@ -358,12 +358,7 @@ export function useShownRows({
   const shownRows = useMemo(() => {
     const at = dividerKey ? rows.findIndex((r) => r.key === dividerKey) : -1;
     const all: Row[] = at >= 0 ? [...rows.slice(0, at), { kind: "unseen", key: DIVIDER_KEY }, ...rows.slice(at)] : rows;
-    const next = all.map((r, i): Row => {
-      if (r.kind !== "message") return r;
-      const above = all[i - 1];
-      if (isQuietLine(r)) return isQuietLine(above) ? { ...r, afterLine: true } : r;
-      return r.grouped && (above?.kind !== "message" || isQuietLine(above)) ? { ...r, newTurn: true } : r;
-    });
+    const next = all.map(visibleTurn);
     shownRef.current = keepSameRows(shownRef.current, next);
     return shownRef.current;
   }, [rows, dividerKey]);

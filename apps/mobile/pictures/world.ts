@@ -75,7 +75,7 @@ export function current(): Built {
   // gestures, scripted walks and the catalog's screenshots independent.
   const interactive = measuring && !tour;
   if (interactive || tour === DM_ADA_ID) timingDm(state);
-  if (state.me) state.me.user = { ...state.me.user, locale: "en", localeAuto: false };
+  if (state.me) state.me.user = { ...state.me.user, locale: world.locale ?? "en", localeAuto: false };
   if (!world.signedIn) state.me = null;
   const api = createFakeApi(state, { seed: world.samples ?? true });
   englishAnswers(api);

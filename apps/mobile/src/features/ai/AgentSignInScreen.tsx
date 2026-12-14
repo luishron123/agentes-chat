@@ -1,11 +1,10 @@
 import { keys, useApi, useMachines } from "@agenteschat/client";
 import { accountInLine } from "@agenteschat/client/lib/ai-accounts";
-import { computerNameOf, WORKSPACE_COMPUTER_KIND } from "@agenteschat/client/lib/computer";
+import { WORKSPACE_COMPUTER_KIND } from "@agenteschat/client/lib/computer";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { computerKind, computerState } from "@agenteschat/client/lib/machines";
 import { kindOf, type PlanChoice, planLabel, planMark } from "@agenteschat/client/lib/no-ai";
 import { isPlanId } from "@agenteschat/client/lib/plans";
-import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -71,7 +70,6 @@ export function AgentSignInScreen({
   const view = gates.view;
   const cloud = gates.edition === "cloud";
   const machine = useMachines(orgId, !cloud).data?.find((m) => m.id === view?.computer?.machineId);
-  const computer = computerNameOf(t, org?.name ?? "", view?.computer?.name ?? "", isPersonal(org));
   // The login signed in again: the one asked for, else the agent's own when it is signed out.
   const againLogin = view?.accounts.find((a) => a.id === (again ?? view.account) && a.status === "signed_out");
   const signsAgain = again !== undefined || againLogin !== undefined;
@@ -82,9 +80,10 @@ export function AgentSignInScreen({
     : coding
       ? t("agentPage.work.brain.add.titlePlan", { plan: brand })
       : t(`agentPage.work.brain.add.title.${kindOf(plan)}`);
+  // Signing in again names the account to use; a first sign-in needs no line under its title.
   const line = againLogin
     ? t("agentPage.work.brain.add.againNote", { ...g, account: accountInLine(t, againLogin) })
-    : t("mobile.ai.forAgent", { ...g, computer });
+    : null;
   // Done: the agent thinks with it now. Back on "Thinks with", which says so with "Undo"; a notice's message is
   // answered once (the list under it answers it too, `answerOnce` keeps it to one).
   const finish = () => {

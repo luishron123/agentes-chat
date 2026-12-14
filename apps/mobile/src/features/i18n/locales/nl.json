@@ -808,7 +808,6 @@
     "thinksWith": "Denkt met {{label}}"
   },
   "team": {
-    "entry": "Organogram en kanalen",
     "sectorLead": "{{name}} leidt",
     "sectorBackup": "{{name}} valt in"
   },
@@ -1368,7 +1367,6 @@
       "description": "Beschrijving (optioneel)",
       "who": "Wie doet het",
       "agentStarts": "De agent begint zodra je de taak aanmaakt.",
-      "details": "Details",
       "due": "Deadline",
       "dueChoice": {
         "none": "Geen",
@@ -1419,16 +1417,11 @@
     "title": "Geheugen",
     "search": "Herinneringen doorzoeken",
     "all": "Alles",
-    "sky": "Sterrenbeeld",
     "recent": "Net geleerd",
     "mostUsed": "Meest gebruikt",
     "noMatch": "Geen herinnering daarmee.",
     "gone": "Deze herinnering bestaat niet meer.",
     "of": "Herinnering van {{name}}",
-    "line_one": "{{name}} · {{count}} keer gebruikt",
-    "line_other": "{{name}} · {{count}} keer gebruikt",
-    "agentLine_one": "{{count}} herinnering",
-    "agentLine_other": "{{count}} herinneringen",
     "uses_one": "{{count}} keer gebruikt",
     "uses_other": "{{count}} keer gebruikt",
     "confirmed": "Bevestigd door een persoon",
@@ -1454,7 +1447,6 @@
     "undoneByYou": "Door jou ongedaan gemaakt"
   },
   "wiki": {
-    "map": "Paginakaart",
     "graph": "Verbindingen",
     "links_one": "{{count}} link",
     "links_other": "{{count}} links",
@@ -1714,10 +1706,6 @@
         "setup": "Werkruimte instellen",
         "desktop": "Scherm van de computer"
       },
-      "asksYou": "Mergen en publiceren vragen om jouw goedkeuring, tenzij de agent nooit vraagt.",
-      "asksOwner": "Mergen en publiceren vragen om goedkeuring van {{name}}, tenzij de agent nooit vraagt.",
-      "asksOwnerRole": "Mergen en publiceren vragen goedkeuring van iemand met de rol {{role}}, tenzij de agent nooit vraagt.",
-      "asksAdmins": "Mergen en publiceren vragen om goedkeuring van een beheerder, tenzij de agent nooit vraagt.",
       "empty": "Voorlopig alleen gesprekken."
     }
   },
@@ -1727,8 +1715,6 @@
     "back": "{{computer}} is terug",
     "whoOne": "{{name}} wacht erop",
     "whoMany": "{{names}} wachten erop",
-    "tasks_one": "{{count}} taak",
-    "tasks_other": "{{count}} taken",
     "switch": "Andere computer",
     "dismiss": "Melding sluiten",
     "rowWaiting": "Wacht op {{computer}}",
@@ -1744,8 +1730,6 @@
     },
     "sheet": {
       "title": "Van computer wisselen",
-      "descOne": "Kies waar {{names}} vanaf nu werkt.",
-      "descMany": "Kies waar {{names}} vanaf nu werken.",
       "where": "Waarheen",
       "who": "Wie wisselt",
       "hint": "Taken die al bestanden op {{computer}} hebben gewijzigd, wachten erop.",
@@ -1882,7 +1866,6 @@
   },
   "computer": {
     "pick": "Computer kiezen",
-    "pickHelp": "Kies een van de computers die aan staan.",
     "noScreenHelp": "Sta het scherm of de browser toe bij Toegang.",
     "openAccess": "Toegang openen"
   },
@@ -2316,8 +2299,6 @@
     "keyRow": "Een sleutel",
     "keyRowSub": "Je betaalt per gebruik, rechtstreeks aan de aanbieder",
     "stepOf": "{{step}} van {{total}}",
-    "forAgent": "Voor {{name}}. Het account blijft op {{computer}}.",
-    "forAgent_female": "Voor {{name}}. Het account blijft op {{computer}}.",
     "useOn": "Gebruiken voor {{name}}",
     "useOn_female": "Gebruiken voor {{name}}"
   },
@@ -2761,14 +2742,12 @@
     "bySelfUntil": "Geschreven door {{name}} · {{when}}"
   },
   "dashboards": {
-    "homeRow": "Alleen jij",
     "create": "Maken",
     "routineTarget": "zijn widget",
     "pin": {
       "which": "Welke grafiek"
     },
     "organize": {
-      "hint": "Houd een widget vast om hem te slepen, of gebruik de pijltjes. Klaar bewaart de volgorde.",
       "holdHint": "Vasthouden en slepen om hem te verplaatsen.",
       "up": "Omhoog",
       "down": "Omlaag",
@@ -2781,13 +2760,11 @@
     "pinned": "Bovenaan vastgezet",
     "unpinned": "Losgemaakt",
     "widget": {
-      "caresFor": "{{name}} zorgt ervoor",
       "refreshing": "{{name}} werkt hem bij.",
       "scheduleSaved": "Hij werkt nu {{schedule}} bij",
       "alertSaved": "Melding opgeslagen",
       "removed": "Widget verwijderd. Zijn routine is gestopt.",
       "routine": "Zijn routine",
-      "onBoard": "Waar hij staat",
       "title": "Titel",
       "titlePlaceholder": "Een korte naam voor de widget",
       "titleSaved": "Titel opgeslagen"

@@ -217,6 +217,8 @@ test("a drawing's uniforms hold while its tones and extras say the same: a paren
   expect(dither).toContain(
     'const { pal, last } = useMemo(() => paletteUniform(tonesKey ? tonesKey.split("|") : []), [tonesKey]);',
   );
-  expect(dither).toContain("[size.width, size.height, pixel, last, fade, fadeTop, clear, pal, extraUniforms],");
+  expect(dither).toContain(
+    "[size.width, size.height, pixel, last, fade, fadeTop, leftFrom, leftTo, clear, pal, extraUniforms],",
+  );
   expect(dither).not.toContain("paletteUniform(tones)");
 });

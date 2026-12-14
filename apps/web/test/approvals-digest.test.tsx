@@ -162,7 +162,7 @@ test("one agent's routine group has Mudar quando perguntar, which saves that age
   await go(withDigest(state, ["ap-a", "ap-b"]));
   const group = within(card()).getByRole("group", { name: "2 pedidos de rotina" });
   await pickMore(group, "Mudar quando perguntar");
-  const dialog = screen().getByRole("dialog", { name: "Aprovações" });
+  const dialog = screen().getByRole("dialog", { name: /^Aprovações/ });
   await click(within(dialog).getByRole("radio", { name: /Nunca perguntar/ }));
   expect(state.calls.find((c) => c.method === "agents.update")?.args).toEqual([
     ORG_ID,

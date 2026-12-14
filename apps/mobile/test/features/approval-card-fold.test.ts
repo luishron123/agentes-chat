@@ -181,10 +181,6 @@ describe("the approval card in a conversation", () => {
     const answer = fn(src("chat/cards.tsx"), "useApprovalAnswer");
     expect(answer).toContain("const endedAt = approvalEndedAt(a);");
     expect(answer).toContain("time: endedAt ? when.short(endedAt) : undefined,");
-    // A message that is only a request keeps its time on its name line, as every message.
-    const row = src("chat/MessageRow.tsx");
-    expect(row).toContain("const bubbleHead = askAlone && !compact ? { who: who(true) } : null;");
-    expect(row).toContain("{inBubble || compact ? null : (");
   });
 
   test("a card of several: each decided request says how it ended and when, the card itself no time", () => {

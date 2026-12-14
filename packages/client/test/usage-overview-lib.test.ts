@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { resources } from "@agenteschat/i18n";
 import i18next from "i18next";
-import type { PlanAccountInfo, UsageOutlook, UsageOverview } from "../src/api/types";
+import type { PlanAccountInfo, UsageOutlook, UsageOverview, UsageOverviewSource } from "../src/api/types";
 import { formatTokensShort } from "../src/lib/format";
 import {
   accountLine,
+  accountLost,
   accountSubline,
   apiPace,
   barParts,
@@ -19,13 +20,20 @@ import {
   modelName,
   niceStep,
   OTHER_MODELS,
+  outlookSource,
   outlookWords,
   overviewAccounts,
   overviewDays,
   overviewLists,
   overviewMatches,
   overviewModels,
+  overviewSources,
   partLine,
+  sourceLine,
+  sourceNote,
+  sourceSeries,
+  sourceState,
+  sourceSubline,
   totalLine,
   totalUnit,
   whoElse,
@@ -546,5 +554,166 @@ describe("the other accounts", () => {
     });
     // An older server says neither.
     expect(apiPace(pt, "pt-BR", {}, now)).toBeNull();
+  });
+});
+
+describe("every account, or one", () => {
+  const source = (over: Partial<UsageOverviewSource>): UsageOverviewSource => ({
+    key: account.key,
+    type: "plan",
+    kind: "claude_code",
+    account,
+    removed: false,
+    logins: 1,
+    agents: [],
+    usage: null,
+    budget: null,
+    tokens: 0,
+    responses: 0,
+    ...over,
+  });
+  const api = (over: Partial<UsageOverviewSource> = {}) =>
+    source({ key: "api", type: "api", kind: null, account: null, ...over });
+  const on = (key: string, over: Partial<PlanAccountInfo> = {}) => ({ key, account: { ...account, key, ...over } });
+
+  test("each source by name, the API, a removed account and a plan's old use; two of one name told apart", () => {
+    const rows = overviewSources(pt, [
+      source({ ...on("m1:claude_code:a1"), tokens: 600, logins: 2, agents: [{ agentId: "ada", name: "Ada" }] }),
+      api({ tokens: 300, agents: [{ agentId: "bia", name: "Bia" }] }),
+      source({ ...on("m2:claude_code:a3", { machineId: "m2", machineName: "Mac mini" }), tokens: 50 }),
+      source({ key: "m9:codex:a9", kind: "codex", account: null, removed: true, tokens: 40 }),
+      source({ key: "plan:claude_code", account: null, tokens: 10 }),
+    ]);
+    expect(rows.map((r) => [r.name, r.where])).toEqual([
+      ["Claude do time", "no MacBook"],
+      ["Chave de API", null],
+      ["Claude do time", "no Mac mini"],
+      ["Conta removida", null],
+      ["Claude Code, de antes das contas", null],
+    ]);
+    expect(rows.map((r) => sourceSubline(pt, r))).toEqual([
+      "Max · no MacBook · usada por Ada · 2 logins",
+      "usada por Bia",
+      "Max · no Mac mini",
+      "Não está mais em nenhum computador",
+      "Uso de antes de registrarmos a conta",
+    ]);
+  });
+
+  test("the chart by account: past five, the biggest four and the rest as one; only the accounts the period used", () => {
+    const rows = overviewSources(
+      pt,
+      Array.from({ length: 7 }, (_, i) =>
+        source({ ...on(`m${i}:claude_code:a`, { label: `Conta ${i}` }), tokens: i < 6 ? 100 - i : 0 }),
+      ),
+    );
+    expect(sourceSeries(pt, rows).map((s) => s.name)).toEqual([
+      "Conta 0",
+      "Conta 1",
+      "Conta 2",
+      "Conta 3",
+      "Outras 2 contas",
+    ]);
+    expect(sourceSeries(pt, rows.slice(0, 5)).map((s) => s.key)).toEqual(rows.slice(0, 5).map((s) => s.key));
+    // Each day by account, the accounts past the shown ones as one; an older server's days have none.
+    const day = { date: "2026-12-11", tokens: { m: 10 }, sources: { "m0:claude_code:a": 6, "m5:claude_code:a": 4 } };
+    const shown = ["m0:claude_code:a"];
+    expect(
+      overviewDays(view({ period: "last7", to: "2026-12-11", days: [day] }), shown, "sources").days[0]?.parts,
+    ).toEqual({ "m0:claude_code:a": 6, other: 4 });
+    const older = { date: "2026-12-11", tokens: { m: 10 } };
+    expect(
+      overviewDays(view({ period: "last7", to: "2026-12-11", days: [older] }), shown, "sources").days[0],
+    ).toMatchObject({ parts: {}, total: 0 });
+  });
+
+  test("a source's line: its share of the period, what it cost and its answers", () => {
+    expect(plain(sourceLine(pt, "pt-BR", source({ tokens: 250, responses: 3, usd: 12.5, estimate: true }), 1000))).toBe(
+      "25% · ≈ US$ 12,50 · 3 respostas",
+    );
+    expect(sourceLine(en, "en", source({ tokens: 1000, responses: 1 }), 1000)).toBe("100% · 1 response");
+  });
+
+  test("where a source stands now: a plan's windows and alert, the API's month and pace, why none shows", () => {
+    const now = new Date("2026-12-11T15:00:00Z");
+    const usage = (usedPercent: number) => ({
+      at: "2026-12-11T14:58:00.000Z",
+      source: "turn" as const,
+      windows: [{ kind: "seven_day" as const, usedPercent, resetsAt: "2026-12-14T19:00:00.000Z", agents: [] }],
+    });
+    expect(sourceState(pt, "pt-BR", source({ usage: usage(40) }), now)).toEqual({ text: "semana 40%", level: "ok" });
+    const full = sourceState(pt, "pt-BR", source({ usage: usage(100) }), now);
+    expect(full?.level).toBe("limited");
+    expect(full?.text.startsWith("semana 100% · No limite até ")).toBe(true);
+    expect(sourceState(pt, "pt-BR", api({ budget: { percent: 20, ends: 62, full: null } }), now)).toEqual({
+      text: "20% do orçamento · ~62% no fim do mês",
+      level: "ok",
+    });
+    const short = api({
+      budget: { percent: 70, ends: 130, full: "2026-12-12T20:00:00Z", spentUsd: 7, budgetUsd: 10 },
+    });
+    const shortState = sourceState(pt, "pt-BR", short, now);
+    expect([plain(shortState?.text ?? null), shortState?.level]).toEqual([
+      "US$ 7,00 de US$ 10,00 · passa do orçamento amanhã",
+      "almost",
+    ]);
+    expect(sourceState(pt, "pt-BR", api({ budget: { percent: 104, ends: 130, full: null } }), now)?.level).toBe(
+      "limited",
+    );
+    // A Gemini account never tells; one in use not read yet waits for its next use; one nobody uses says nothing.
+    const gemini = source({ kind: "antigravity", account: { ...account, kind: "antigravity" } });
+    expect(sourceState(pt, "pt-BR", gemini, now)?.text).toBe(pt("aiAccounts.usage.geminiNotShared"));
+    expect(sourceState(pt, "pt-BR", source({ agents: [{ agentId: "ada", name: "Ada" }] }), now)?.text).toBe(
+      "O limite aparece depois do próximo uso desta conta.",
+    );
+    expect(sourceState(pt, "pt-BR", source({}), now)).toBeNull();
+    expect(sourceState(pt, "pt-BR", source({ account: null, removed: true }), now)).toBeNull();
+    expect(sourceState(pt, "pt-BR", api(), now)).toBeNull();
+  });
+
+  test("the source the answer speaks of: its account's seat under its first login, or the API", () => {
+    const sources = [
+      source({ ...on("m1:claude_code:a0", { seat: "s1" }) }),
+      source({ ...on("m2:codex:a2", { kind: "codex", seat: null }) }),
+      api(),
+    ];
+    const outlook = { kind: "plan", account: { ...account, key: "m1:claude_code:a1", seat: "s1" } } as UsageOutlook;
+    expect(outlookSource({ outlook, sources })).toBe("m1:claude_code:a0");
+    expect(outlookSource({ outlook: { ...outlook, account: { ...account, key: "m2:codex:a2" } }, sources })).toBe(
+      "m2:codex:a2",
+    );
+    expect(outlookSource({ outlook: { ...outlook, kind: "api", account: null }, sources })).toBe("api");
+    expect(outlookSource({ outlook: null, sources })).toBeNull();
+    // An older server lists no sources.
+    expect(outlookSource({ outlook })).toBeNull();
+  });
+
+  test("why one account's view has no answer: the API with no agent, a plan not read, one removed, the old use", () => {
+    const ada = [{ agentId: "ada", name: "Ada" }];
+    expect(sourceNote(pt, api())).toBe("Nenhum agente pensa pela API agora.");
+    expect(sourceNote(pt, api({ agents: ada }))).toBeNull();
+    expect(sourceNote(pt, source({ agents: ada }))).toBe("O limite aparece depois do próximo uso desta conta.");
+    expect(sourceNote(pt, source({}))).toBe(pt("usageViews.unused"));
+    const gemini = source({ kind: "antigravity", account: { ...account, kind: "antigravity" } });
+    expect(sourceNote(pt, gemini)).toBe(pt("aiAccounts.usage.geminiNotShared"));
+    const read = { at: "2026-12-11T14:58:00.000Z", source: "turn" as const, windows: [] };
+    expect(sourceNote(pt, source({ usage: read }))).toBeNull();
+    expect(sourceNote(pt, source({ account: null, removed: true }))).toBe(
+      "Esta conta não está mais em nenhum computador. O uso dela continua contado aqui.",
+    );
+    expect(sourceNote(pt, source({ key: "plan:claude_code", account: null }))).toBe(
+      "Uso de antes de registrarmos as contas, então não dá para saber por qual conta foi.",
+    );
+  });
+
+  test("an account picked that is gone shows every account again, never while the last view stands in", () => {
+    const sources = [{ key: "m1:claude_code:a1" }, { key: "api" }];
+    expect(accountLost("m9:codex:a9", { account: "m9:codex:a9" }, false, sources)).toBe(true);
+    // The last view's numbers while the account's load, the server's answer for another, one it lists, none picked.
+    expect(accountLost("m9:codex:a9", { account: null }, true, sources)).toBe(false);
+    expect(accountLost("m9:codex:a9", { account: "api" }, false, sources)).toBe(false);
+    expect(accountLost("api", { account: "api" }, false, sources)).toBe(false);
+    expect(accountLost(null, { account: null }, false, sources)).toBe(false);
+    expect(accountLost("api", undefined, false, sources)).toBe(false);
   });
 });

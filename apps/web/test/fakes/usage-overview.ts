@@ -1,5 +1,5 @@
 import type { PlanAccountInfo, UsageOutlook, UsageOverview } from "@agenteschat/client";
-import { type FakeState, fakeSteps, fakeUsageOverview } from "../fake-api";
+import { type FakeState, fakeSteps, fakeUsageOverview, withSources } from "../fake-api";
 
 /** Both usage lists run past the chart's legend. Shares add up to the period's total in each list. */
 export function manyUsageRows(state: FakeState) {
@@ -42,9 +42,9 @@ export function manyUsageRows(state: FakeState) {
     return {
       ...view,
       models: models.map(([key, label, provider, percent]) => ({ key, label, provider, ...part(percent) })),
-      days: view.days.map(({ date, tokens }) => {
+      days: view.days.map(({ date, tokens, sources }) => {
         const total = Object.values(tokens).reduce((sum, n) => sum + n, 0);
-        return { date, tokens: Object.fromEntries(models.map(([key, , , p]) => [key, (total * p) / 100])) };
+        return { date, sources, tokens: Object.fromEntries(models.map(([key, , , p]) => [key, (total * p) / 100])) };
       }),
       agents: state.agents.map(({ id, name }, i) => ({ agentId: id, name, ...part(team[i]?.[2] ?? 0) })),
     };
@@ -105,6 +105,10 @@ export function apiBudgets(state: FakeState) {
 }
 
 let machines = 0;
+/** Every read of a fixture's overview numbers its accounts from the start, so an account keeps its key between reads. */
+const freshKeys = () => {
+  machines = 0;
+};
 /** A plan account as the overview lists it: someone else's unless said, on its own computer unless said. */
 function info(over: Partial<PlanAccountInfo> & Pick<PlanAccountInfo, "kind">): PlanAccountInfo {
   machines += 1;
@@ -167,6 +171,7 @@ export function usageAtTheLimit(state: FakeState) {
   ]);
   const agent = (name: string) => ids[name] ?? { agentId: name, name };
   state.usageOverview = (money, period) => {
+    freshKeys();
     const view = fakeUsageOverview(money, period);
     const now = Date.now();
     const start = now - 5 * 24 * HOUR;
@@ -216,9 +221,11 @@ export function usageAtTheLimit(state: FakeState) {
       },
       agents: [],
     });
+    const ana = info({ kind: "claude_code", label: "Claude (ana@example.com)", plan: "max", machineName: "Mac mini" });
+    const doras = [dora("Servidor", 18), dora("Mac mini", 25), dora("MacBook", 16)];
     const accounts: UsageOverview["accounts"] = [
       {
-        account: info({ kind: "claude_code", label: "Claude (ana@example.com)", plan: "max", machineName: "Mac mini" }),
+        account: ana,
         usage: {
           source: "turn",
           at: fresh,
@@ -241,7 +248,7 @@ export function usageAtTheLimit(state: FakeState) {
         usage: null,
         agents: [agent("Iris")],
       },
-      dora("Servidor", 18),
+      doras[0] as UsageOverview["accounts"][number],
       {
         account: info({ kind: "codex", label: "ChatGPT", named: true, plan: "plus" }),
         usage: {
@@ -251,8 +258,8 @@ export function usageAtTheLimit(state: FakeState) {
         },
         agents: [],
       },
-      dora("Mac mini", 25),
-      dora("MacBook", 16),
+      doras[1] as UsageOverview["accounts"][number],
+      doras[2] as UsageOverview["accounts"][number],
       {
         account: info({ kind: "opencode", label: "OpenCode Go", named: true, provider: "opencode-go" }),
         usage: {
@@ -267,15 +274,48 @@ export function usageAtTheLimit(state: FakeState) {
       },
       { account: info({ kind: "antigravity", label: "gemino", named: true }), usage: null, agents: [] },
     ];
+    const api = {
+      percent: 2.74,
+      ends: 6.6,
+      full: null,
+      ...(money ? { spentUsd: 2.74, budgetUsd: 100 } : {}),
+    };
+    // As the server lists them: the period's biggest first, one seat's logins as one (the newest reading), the rest.
+    const listed = (a: UsageOverview["accounts"][number] | undefined, share: number, logins = 1) => ({
+      account: a?.account,
+      usage: a?.usage ?? null,
+      agents: a?.agents ?? [],
+      share,
+      logins,
+    });
+    const newest = doras.reduce((a, b) => (Date.parse(b.usage?.at ?? "") > Date.parse(a.usage?.at ?? "") ? b : a));
+    const sources = withSources({ ...view, outlook }, [
+      {
+        account: team,
+        share: 0.7,
+        agents: outlook.agents,
+        usage: {
+          source: "turn",
+          at: fresh,
+          windows: [
+            { kind: "five_hour", usedPercent: 35, resetsAt: at(3), agents: [] },
+            { kind: "seven_day", usedPercent: 100, resetsAt: at(44), agents: outlook.parts ?? [] },
+          ],
+        },
+      },
+      listed(accounts[0], 0.18),
+      { api: true, share: 0.08, agents: [agent("Bento"), agent("Iris")], budget: api },
+      listed(accounts[1], 0.04),
+      listed(newest, 0, 3),
+      listed(accounts[3], 0),
+      listed(accounts[6], 0),
+      listed(accounts[7], 0),
+    ]);
     return {
-      ...view,
-      outlook,
+      ...sources,
       accounts,
       api: {
-        percent: 2.74,
-        ends: 6.6,
-        full: null,
-        ...(money ? { spentUsd: 2.74, budgetUsd: 100 } : {}),
+        ...api,
         agents: [agent("Bento"), agent("Iris")],
         parts: [
           { ...agent("Bento"), percent: 2.1 },
@@ -297,6 +337,7 @@ export function usageRunsOut(state: FakeState) {
     ["Atlas", "sky"],
   ]);
   state.usageOverview = (money, period) => {
+    freshKeys();
     const view = fakeUsageOverview(money, period);
     const now = Date.now();
     const start = now - 4.2 * 24 * HOUR;
@@ -326,7 +367,26 @@ export function usageRunsOut(state: FakeState) {
       parts: Object.values(ids).map((a, i) => ({ ...a, percent: i === 0 ? 37 : 12 })),
     };
     outlook.steps = fakeSteps(outlook.points, outlook.parts ?? []);
-    return { ...view, outlook };
+    return withSources({ ...view, outlook }, [
+      {
+        account,
+        share: 0.96,
+        agents: outlook.agents,
+        usage: {
+          source: "turn",
+          at: new Date(now).toISOString(),
+          windows: [
+            {
+              kind: "seven_day",
+              usedPercent: used,
+              resetsAt: outlook.end,
+              agents: outlook.parts ?? [],
+            },
+          ],
+        },
+      },
+      { api: true, share: 0.04 },
+    ]);
   };
   return state;
 }

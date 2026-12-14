@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { Avatar } from "../src/components/Avatar";
 import { Field } from "../src/components/Field";
+import { ProviderLogo } from "../src/components/ProviderLogo";
 import { ChosenValue, Select } from "../src/components/Select";
 import { Icon } from "../src/icons/Icon";
 
@@ -52,6 +53,25 @@ export const LeadingAndGroups: Story = {
       { value: "atlas", label: "Atlas", group: "Agents", leading: <Avatar kind="agent" name="Atlas" size="sm" /> },
       { value: "walter", label: "Walter", group: "People", leading: <Avatar name="Walter" size="sm" /> },
       { value: "new", label: "New category", action: true, leading: <Icon name="plus" size={16} /> },
+    ],
+  },
+  play: Open.play,
+};
+/** Marks before every option, a line under some names: one without takes their room, its mark beside its name. */
+export const MarksAndDescriptions: Story = {
+  name: "Marks, a line under some names",
+  args: {
+    value: "",
+    options: [
+      { value: "", label: "All accounts", leading: <Icon name="layers" size={16} /> },
+      {
+        value: "team",
+        label: "Team Claude",
+        description: "Team · on the MacBook",
+        leading: <ProviderLogo id="claude_code" size="xs" />,
+      },
+      { value: "chatgpt", label: "ChatGPT", description: "Plus", leading: <ProviderLogo id="codex" size="xs" /> },
+      { value: "api", label: "API key", leading: <Icon name="key" size={16} /> },
     ],
   },
   play: Open.play,

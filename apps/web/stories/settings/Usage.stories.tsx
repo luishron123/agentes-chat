@@ -37,9 +37,49 @@ export const Summaries = breakdown();
 export const AllModels = breakdown("model");
 export const AllAgents = breakdown("agent");
 
-/** The answer's account at its limit until it renews, and every kind of row the other accounts can have. */
+/** The answer's account at its limit until it renews, and every kind of account the list by account can have. */
 export const AtTheLimit: StoryObj = {
   ...settingsScreen(`/org/${ORG_ID}/settings/usage`, { state: usageAtTheLimit }),
+  tags: ["long-text"],
+};
+
+/**
+ * Every account's list, by its share of the period: the tone it has in the chart, where each stands now (amber near a
+ * limit, red at it), and the accounts the period didn't use under their own heading.
+ */
+export const ByAccount: StoryObj = {
+  ...settingsScreen(`/org/${ORG_ID}/settings/usage`, {
+    state: usageAtTheLimit,
+    play: async () => {
+      (await onPage('[aria-labelledby="uso-by-account"]')).scrollIntoView({ block: "center" });
+    },
+  }),
+  tags: ["long-text", "mid-width"],
+};
+
+/** The account picker open: every account, then each one with its logo, its plan and what tells two apart. */
+export const PickAccount: StoryObj = settingsScreen(`/org/${ORG_ID}/settings/usage`, {
+  state: usageAtTheLimit,
+  play: async () => {
+    const [select] = await within(document.body).findAllByRole("combobox", { name: "Account" }, { timeout: 5000 });
+    await userEvent.click(select as HTMLElement);
+    await within(document.body).findByRole("listbox", {}, { timeout: 5000 });
+  },
+});
+
+/**
+ * The answer's account opened from its See details: its week at the limit drawn, its limits now and its own use. The
+ * button and the account's chart are found by where they are, not by their words: the long-text stories play in German
+ * too.
+ */
+export const AccountAtTheLimit: StoryObj = {
+  ...settingsScreen(`/org/${ORG_ID}/settings/usage`, {
+    state: usageAtTheLimit,
+    play: async () => {
+      await userEvent.click(await onPage(".uso-top .uso-act > button:last-child"));
+      await onPage(".uso-top .uso-burn");
+    },
+  }),
   tags: ["long-text"],
 };
 

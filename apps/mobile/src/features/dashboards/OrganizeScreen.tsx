@@ -24,18 +24,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
-import {
-  Button,
-  EmptyState,
-  GroupedFooter,
-  haptics,
-  IconButton,
-  Locked,
-  Text,
-  useReducedMotion,
-  useTheme,
-  useToast,
-} from "@/ui";
+import { Button, EmptyState, haptics, IconButton, Locked, Text, useReducedMotion, useTheme, useToast } from "@/ui";
 import { useFailed } from "../routines/hooks";
 import { useUnsavedGuard } from "../settings/parts";
 import { AgentFace } from "../shared/Face";
@@ -205,7 +194,6 @@ function Arrange({ board }: { board: Dashboard }) {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[styles.in, { paddingBottom: 24 + insets.bottom }]}
       >
-        <GroupedFooter>{t("mobile.dashboards.organize.hint")}</GroupedFooter>
         {widgets.length === 0 ? <EmptyState size="inline" title={t("dashboards.empty.text")} /> : null}
         <Locked when={save.isPending}>
           <View style={{ height: widgets.length ? widgets.length * (rowH + GAP) - GAP : 0 }}>

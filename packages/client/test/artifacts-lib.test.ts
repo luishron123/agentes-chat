@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { artifactRefs, documentStart, parseDelimited } from "../src/lib/artifacts";
+import { artifactRefs, documentStart, parseDelimited, talkFileOf } from "../src/lib/artifacts";
 
 describe("a message's files (`meta.artifacts`)", () => {
   test("a file listed twice shows once, at its newest version", () => {
@@ -22,6 +22,32 @@ describe("a message's files (`meta.artifacts`)", () => {
       { id: "x", deleted: true, title: "x.png" },
     ]);
     expect(artifactRefs(undefined)).toEqual([]);
+  });
+});
+
+describe("talkFileOf (a message whose talk is its file's comments)", () => {
+  const none = () => undefined;
+  test("only a person can ask for a thread on a single file", () => {
+    const refs = [{ id: "film", version: 1, contentType: "video/mp4" }];
+    const meta = { askThread: true };
+    expect(talkFileOf(refs, none, { author: { type: "person", id: "a" }, meta })).toBeNull();
+    expect(talkFileOf(refs, none, { author: { type: "agent", id: "b" }, meta })).toBe("film");
+  });
+  test("one picture, video, PDF or page: its comments", () => {
+    expect(talkFileOf([{ id: "p", version: 1, contentType: "image/png" }], none)).toBe("p");
+    expect(talkFileOf([{ id: "d", version: 1, contentType: "application/pdf" }], none)).toBe("d");
+    // An agent's page is told by the file the app holds.
+    expect(talkFileOf([{ id: "h", version: 3 }], () => ({ kind: "html" }))).toBe("h");
+  });
+
+  test("two files, another kind, a removed file or nothing known: the message's own thread", () => {
+    const png = { id: "p", version: 1, contentType: "image/png" };
+    expect(talkFileOf([png, { ...png, id: "q" }], none)).toBeNull();
+    expect(talkFileOf([{ id: "z", version: 1, contentType: "application/zip" }], none)).toBeNull();
+    expect(talkFileOf([{ id: "x", deleted: true, contentType: "image/png" }], none)).toBeNull();
+    expect(talkFileOf([{ id: "h", version: 1 }], none)).toBeNull();
+    expect(talkFileOf([{ id: "s", version: 1 }], () => ({ kind: "spreadsheet" }))).toBeNull();
+    expect(talkFileOf([], none)).toBeNull();
   });
 });
 

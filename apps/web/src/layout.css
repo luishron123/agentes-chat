@@ -1052,10 +1052,27 @@ html:not([data-pointer]) .sidebar__user:focus-visible {
   background: var(--bg);
 }
 .channel__composer {
+  /* Its sides, which the greeting standing on it keeps too (`.sky-welcome-dock`). */
+  --composer-side: var(--space-6);
   position: relative;
-  padding: 8px 24px 20px;
+  padding: 8px var(--composer-side) 20px;
   /* The 24px above the composer (same as its sides) is the list's own bottom padding, where messages fade out. */
   padding-top: 0;
+}
+/* What floats over the composer's top edge, stacked up from it and taking no room in the conversation: the day's
+   greeting standing on it, the ways down to the latest messages over that. Only what it holds takes the pointer. */
+.channel__floor {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+.channel__floor > .channel__pill {
+  pointer-events: auto;
 }
 /* The activity bar takes room only while someone works here or comes back here (a return, `data-rest`): no empty band
    above the composer. Its room opens and closes in a short glide, so the messages above (kept at the bottom) move with
@@ -2006,6 +2023,12 @@ html:not([data-pointer]) .artifact-tile__open:focus-visible {
    take it a word a line (a table's cover keeps two columns, the rest wouldn't read); alone, the whole width up to its
    size. */
 @media (max-width: 640px) {
+  /* My row fits its contents. Give a group of percentage-sized tiles a width before any picture decodes,
+     capped by the space the message actually has. A lone tile keeps its own dimensions. */
+  .artifact-cards:has(> .artifact-tile:not(:only-child)) {
+    width: var(--msg-card-w);
+    max-width: 100%;
+  }
   .artifact-tile {
     --tile-w: calc(50% - 5px);
     --tile-cover: 120px;
@@ -3159,7 +3182,7 @@ html:not([data-pointer]) .table-card__more:focus-visible {
   --code-function: #79b8ff;
 }
 
-/* ── Drive: pages/drive.css. The previews (the agent's Arquivos tab), the kind tag and the selection bar
+/* ── Drive: pages/drive.css. The previews (the agent's Arquivos tab) and the selection bar
  * (Threads too) stay here. ── */
 .drive {
   max-width: none;
@@ -3168,33 +3191,6 @@ html:not([data-pointer]) .table-card__more:focus-visible {
   align-items: start;
   gap: 0 20px;
   padding-bottom: 96px;
-}
-.drive-card__kind {
-  position: absolute;
-  top: 15px;
-  right: 15px;
-  z-index: var(--z-lifted);
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 24px;
-  max-width: calc(100% - 64px);
-  padding: 0 9px 0 7px;
-  border-radius: var(--radius-full);
-  /* Solid, not glass: one per card, and a blur on each would cost on every scroll frame. */
-  background: var(--glass-solid);
-  box-shadow:
-    0 0 0 1px var(--line),
-    0 2px 6px -2px rgba(0, 0, 0, 0.15);
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--ink2);
-  pointer-events: none;
-}
-.drive-card__kind > span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 /* Previews: scale with their box (container units). */
 .drive-pv {
@@ -3550,14 +3546,6 @@ html:not([data-pointer]) .table-card__more:focus-visible {
   .drive {
     padding-left: 16px;
     padding-right: 16px;
-  }
-  .drive-card__kind {
-    top: 11px;
-    right: 11px;
-    padding: 0 6px;
-  }
-  .drive-card__kind > span {
-    display: none;
   }
 }
 .actor-label {
@@ -6066,7 +6054,7 @@ html:not([data-pointer]) .tr-subj__h:focus-visible {
  * message the person is taken to (`highlightMessage`) keeps the place though never drawn: the list lands there before
  * any row around it is drawn, and with no row on screen to hold it, those drawn above would push it away for a frame.
  */
-:where(.channel__messages[data-anchor-drawn]) .ac-msg:not([data-sized], .ac-msg--focus) {
+:where(.channel__messages[data-anchor-drawn]) [data-message-id]:not([data-sized], [data-message-focus]) {
   overflow-anchor: none;
 }
 /* A shift held back while a touch scroll runs (`listMover`, chat/anchor.ts): writing scrollTop would stop it. */
@@ -6074,6 +6062,8 @@ html:not([data-pointer]) .tr-subj__h:focus-visible {
   translate: 0 var(--anchor-held);
 }
 /*
+ * Measure a DM's greeting and its cards on the first layout. At the placeholder height the conversation can
+ * appear to fit without scrolling, then jump to the end when the cards are drawn.
  * The newest rows are never skipped either (the last three): a row that just came in starts skipped, at the 56px
  * placeholder, until the next frame finds it on screen. The glide down to a message I sent reads the list's end in
  * that state, stops short of the row's real height (a bubble and its time: ~72px), and the end is caught up with a
@@ -6085,6 +6075,7 @@ html:not([data-pointer]) .tr-subj__h:focus-visible {
 .channel__messages .ac-msg[data-reading-anchor],
 .channel__messages .ac-msg:is(:hover, :focus-within, .ac-msg--streaming),
 .channel__messages .ac-msg:has(.ac-msg__actions[data-open="true"], [aria-expanded="true"]),
+.channel__messages > .dm-intro,
 .channel__messages > .ac-msg:nth-last-of-type(-n + 3) {
   content-visibility: visible;
   overflow-anchor: auto;
@@ -6236,11 +6227,6 @@ html:not([data-pointer]) .tr-subj__h:focus-visible {
 .msg-head .msg-head__tile {
   border-radius: 30%;
 }
-/* Under a bubble's name it stands 6 off it, as on the phone: its tile starts at its top, with none of the room a line
-   of text keeps over its letters. */
-.ac-msg__bubble-head + .msg-head {
-  margin-top: 6px;
-}
 .msg-head__words {
   flex: 1;
   min-width: 0;
@@ -6274,10 +6260,10 @@ html:not([data-pointer]) .msg-head__open:focus-visible::after {
   font-weight: 600;
   color: var(--ink);
 }
-/* Its words end in "…", a clip that keeps the report button's ring its room above and below (the margin gives it back). */
+/* Keep the report button's focus ring inside the clip, even when its label fills the line. */
 .msg-head__kind {
-  margin-block: calc(-1 * var(--ring-room));
-  padding-block: var(--ring-room);
+  margin: calc(-1 * var(--ring-room));
+  padding: var(--ring-room);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -7075,12 +7061,12 @@ html:not([data-pointer]) .msg-quote:focus-visible {
 }
 /* `?m=`: the linked message gets a soft plate that fades into the row's own color. */
 @media (prefers-reduced-motion: reduce) {
-  .channel__messages .ac-msg--focus {
+  .channel__messages [data-message-focus] {
     background: var(--plate);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .channel__messages .ac-msg--focus {
+  .channel__messages [data-message-focus] {
     animation: msg-focus 2.4s var(--out) forwards;
   }
 }
@@ -7245,7 +7231,8 @@ html:not([data-pointer]) .run-continue:focus-visible {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  padding: var(--msg-block) var(--space-4);
+  /* Leave room for the code panel and its toggle's focus ring even in the tightest look. */
+  padding: var(--ring-room) var(--space-4);
   /* The auras reach past the faces: as the conversation's end, the row would scroll the list by them. Clipped, with
      room for them to show. */
   overflow: clip;
@@ -7776,6 +7763,10 @@ html:not([data-pointer]) .run-continue:focus-visible {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* A private file's lock after the line's last fact: its glyph 4 from the words (its target reaches 5 past it). */
+.artifact-sheet__lock {
+  margin-inline-start: -1px;
+}
 .artifact-card--removed {
   display: inline-flex;
   align-items: center;
@@ -7800,94 +7791,121 @@ html:not([data-pointer]) .run-continue:focus-visible {
   color: var(--sky-ink);
 }
 
-/* Channel: the greeting of a new day */
+/* Channel: the greeting of a new day (`ChannelWelcome`). It stands on the composer, in the floor over its top edge
+   (`.channel__floor`) and as wide as it: the app's card (raised, the overlay's shadow, its 20 corner) with a sky in its
+   head fading into the card. It rises from behind the composer's edge, where its dock cuts it off, and sinks back
+   behind it as the dock folds down (`ChannelWelcome`'s close). */
+.sky-welcome-dock {
+  flex: none;
+  padding: 0 var(--composer-side) var(--space-2);
+}
+/* While the card rises it is cut at the composer's edge alone (its shadow still spreads above it and to its sides);
+   as it settles the cut opens downward, and its shadow falls on the composer as an overlay's does. */
+@keyframes sky-welcome-dock {
+  from,
+  70% {
+    clip-path: inset(-64px -64px 0);
+  }
+  to {
+    clip-path: inset(-64px);
+  }
+}
 .sky-welcome {
   position: relative;
-  flex: none;
-  height: 196px;
-  margin: 12px 16px 0;
-  border-radius: 20px;
+  /* As wide as the composer, up to a card's measure: wider, it starts where the composer does. */
+  max-width: 600px;
+  border-radius: var(--radius-section);
   overflow: hidden;
-  background: #2b74e6;
-  color: var(--sky-ink);
+  isolation: isolate;
+  background: var(--raised);
+  box-shadow: var(--e3);
+  color: var(--ink);
+  pointer-events: auto;
 }
-.sky-welcome__text {
+/* From behind the composer's edge, its whole height and the gap under it. */
+@keyframes sky-welcome-rise {
+  from {
+    translate: 0 calc(100% + var(--space-2));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sky-welcome-dock {
+    animation: sky-welcome-dock 0.44s linear backwards;
+  }
+  .sky-welcome {
+    animation: sky-welcome-rise 0.44s cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+}
+/* With reduced motion it only fades in, and out (`ChannelWelcome`'s close). */
+@media (prefers-reduced-motion: reduce) {
+  .sky-welcome {
+    animation: ac-fade-in 120ms ease-out;
+  }
+}
+/* The greeting on its sky, the close beside its first line. */
+.sky-welcome__head {
   position: relative;
   display: flex;
-  flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
-  width: fit-content;
-  max-width: min(52ch, calc(100% - 220px));
-  padding: 22px 26px;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) var(--space-2);
 }
-.sky-welcome__when {
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--sky-ink2);
+.sky-welcome__sky {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-under);
+}
+.sky-welcome__titles {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
 }
 .sky-welcome__title {
   margin: 0;
-  font-size: clamp(24px, 3vw, 34px);
-  line-height: 1.04;
-  font-weight: 780;
-  letter-spacing: -0.035em;
+  font-size: var(--text-h2);
+  line-height: 26px;
+  font-weight: 700;
+  letter-spacing: var(--track-tight);
   text-wrap: balance;
 }
-.sky-welcome__lead {
+.sky-welcome__when {
   margin: 0;
-  color: var(--sky-ink2);
-  font-weight: 500;
-  text-wrap: pretty;
+  font-size: var(--text-sm);
+  line-height: 18px;
+  color: var(--muted);
 }
-.sky-welcome__crew {
-  position: absolute;
-  right: 28px;
-  bottom: -8px;
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-}
-.sky-welcome__crew .ac-avatar:nth-child(2) {
-  width: 68px;
-  height: 68px;
-}
+/* Its × on the title's line (26 tall), never centred beside two lines. */
 .sky-welcome__close {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  width: var(--control-h-sm);
-  height: var(--control-h-sm);
+  flex: none;
+  translate: 0 calc(13px - var(--control-h-sm) / 2);
+}
+/* Each fact a row with its way there: the words, then "Ler" or "Ver" beside them while they fit on one line. */
+.sky-welcome__facts {
+  margin: 0;
+  padding: 0 var(--space-2) var(--space-2);
+  list-style: none;
+}
+/* A line as tall as the 24 faces beside it, so the face, the words' first line and "Ler" share one middle and the row
+   is the kit's 40. */
+.sky-welcome__fact {
+  padding: var(--row-py) var(--space-2);
+  font-size: var(--text-md);
+  line-height: 24px;
+}
+/* The words and their way there, beside the faces or the glyph. */
+.sky-welcome__line {
+  flex: 1 1 auto;
+}
+.sky-welcome__glyph {
+  width: 24px;
+  height: 24px;
   display: grid;
   place-items: center;
-  border: 0;
-  border-radius: var(--control-r-sm);
-  background: var(--sky-glass);
-  color: var(--sky-ink);
-  cursor: pointer;
-  box-shadow: 0 0 0 1px var(--sky-line);
-}
-/* The sky's own ink on its light sky, in both themes. */
-html:not([data-pointer]) .sky-welcome__close:focus-visible {
-  outline: none;
-  box-shadow:
-    0 0 0 2px #fff,
-    0 0 0 4px var(--sky-ink);
-}
-@media (max-width: 640px) {
-  .sky-welcome {
-    height: auto;
-    min-height: 170px;
-  }
-  .sky-welcome__text {
-    max-width: 100%;
-    padding-right: 48px;
-  }
-  .sky-welcome__crew {
-    display: none;
-  }
+  border-radius: 50%;
+  background: var(--plate);
+  color: var(--muted);
 }
 
 /* The workspace opening */
@@ -13553,6 +13571,11 @@ html:not([data-pointer]) .ac-typing__see:focus-visible {
   box-shadow: none;
   border-radius: 0;
 }
+/* With no card's padding round it, a plan's note keeps its own line: trimmed to its capitals (below) the last one
+   would stand past the panel, and the dialog's body would scroll by that much. */
+.ac-dialog .ai-panel--plan > .ac-setnote {
+  margin-block: 0;
+}
 /* Under the key's steps a note's icon sits centred in the numbers' 20px, its words the kit's gap after it. */
 .ai-panel > .agp-addacct__step ~ .ac-setnote > :first-child {
   margin-inline-start: calc((20px - 14px) / 2);
@@ -13651,6 +13674,11 @@ html:not([data-pointer]) .ac-typing__see:focus-visible {
   .ai-panel--plan > .ac-setnote {
     margin-block: calc(var(--cap-top) - 0.5lh) calc(var(--cap-top) - 2 * var(--cap-mid) - 0.5lh);
   }
+}
+/* In a dialog no card's padding is round the panel, so a note keeps its own line there: trimmed to its capitals, a note
+   that ends the panel would stand past it, and the dialog's body would scroll by that much. */
+.ac-dialog .ai-panel--plan > .ac-setnote {
+  margin-block: 0;
 }
 /* Who the agents answer ends a plan's panel, as its foot: the icon on the switch's line in the mark's column, the
    words in the panel's type on the text's. */

@@ -20,6 +20,7 @@ import {
   ForbiddenError,
   fileConversationOf,
   fileConversationSummaries,
+  insertMessageWithRuns,
   isMediaConversation,
   isPinned,
   type LiveAskSelection,
@@ -45,6 +46,7 @@ import {
   type ToolOutput,
   type ToolSource,
   unreadFileConversations,
+  updateChannel,
   ValidationError,
   withPersonFacts,
 } from "../src";
@@ -580,6 +582,111 @@ describe("comments on a picture, a video or a PDF (ADR 0208)", () => {
     );
     expect(resolvedOf(await metaOf(pinned.id))).toBeNull();
     expect(typesOf(events, "message.resolved")).toHaveLength(2);
+  });
+});
+
+describe("a message of one picture, video, PDF or page talks in its comments (ADR 0199, addendum of 2026-12-14)", () => {
+  test("a reply that would start a thread under it goes to the file's comments, and the agent answers there", async () => {
+    f = await setup({ reply: () => ({ chunks: ["Aumentei o logo."] }) });
+    const deps = { db: f.db, pubsub: f.pubsub };
+    const logo = await upload("logo.png", PNG, { title: "Logo" });
+    const posted = await postPersonMessage(deps, f.owner.id, f.org.id, f.general.id, {
+      body: "O logo novo.",
+      attachments: [logo.id],
+    });
+
+    const reply = await postPersonMessage(deps, f.owner.id, f.org.id, f.general.id, {
+      body: "@dev deixa maior?",
+      threadId: posted.id,
+      replyTo: posted.id,
+      openThread: true,
+    });
+    const at = await openFileConversation(f.artifactDeps, f.owner.id, f.org.id, logo.id);
+    expect([reply.channelId, reply.threadId]).toEqual([at.channelId, at.rootId]);
+    expect(await repliesIn(f.general.id)).toEqual([]);
+    await drainOutbox(f.db, f.handlers);
+    expect((await repliesIn(at.channelId)).map((m) => [m.authorType, m.body])).toEqual([
+      ["person", "@dev deixa maior?"],
+      ["agent", "Aumentei o logo."],
+    ]);
+    expect((await runsIn(f.general.id)).length).toBe(0);
+  });
+
+  test("/thread with a picture keeps the first reply and the agent in the requested thread", async () => {
+    f = await setup({ reply: () => ({ chunks: ["Pronto."] }) });
+    const deps = { db: f.db, pubsub: f.pubsub };
+    const picture = await upload("capa.png", PNG);
+    const ask = await postPersonMessage(deps, f.owner.id, f.org.id, f.general.id, {
+      body: "/thread @dev revise a capa",
+      attachments: [picture.id],
+    });
+    expect(await metaOf(ask.id)).toMatchObject({ askThread: true });
+    expect((await runsIn(f.general.id))[0]).toMatchObject({ replyInThread: true, threadRootId: ask.id });
+    const first = await postPersonMessage(deps, f.owner.id, f.org.id, f.general.id, {
+      body: "Mantenha a cor.",
+      threadId: ask.id,
+    });
+    expect([first.channelId, first.threadId]).toEqual([f.general.id, ask.id]);
+    await drainOutbox(f.db, f.handlers);
+    const agent = (await repliesIn(f.general.id)).filter((m) => m.authorType === "agent");
+    expect(agent.map((m) => m.threadId)).toEqual([ask.id]);
+  });
+
+  test("two files, another kind of file, or a thread already under it: the reply stays in the message's thread", async () => {
+    f = await setup();
+    const deps = { db: f.db, pubsub: f.pubsub };
+    const say = (body: string, threadId: string) =>
+      postPersonMessage(deps, f.owner.id, f.org.id, f.general.id, { body, threadId });
+    const logo = await upload("logo.png", PNG);
+    const notes = await upload("notas.txt", new TextEncoder().encode("lista"));
+    const both = await postPersonMessage(deps, f.owner.id, f.org.id, f.general.id, {
+      body: "Os dois.",
+      attachments: [logo.id, notes.id],
+    });
+    const text = await postPersonMessage(deps, f.owner.id, f.org.id, f.general.id, {
+      body: "As notas.",
+      attachments: [notes.id],
+    });
+    expect((await say("Vi.", both.id)).channelId).toBe(f.general.id);
+    expect((await say("Vi.", text.id)).channelId).toBe(f.general.id);
+    // A picture whose thread started before its talk moved to the comments: that thread goes on.
+    const older = await postPersonMessage(deps, f.owner.id, f.org.id, f.general.id, {
+      body: "O logo.",
+      attachments: [logo.id],
+    });
+    await insertMessageWithRuns(
+      f.db,
+      {
+        orgId: f.org.id,
+        channelId: f.general.id,
+        threadId: older.id,
+        author: { type: "person", userId: f.owner.id },
+        body: "Ficou bom.",
+      },
+      { startRuns: false },
+    );
+    const next = await say("Concordo.", older.id);
+    expect([next.channelId, next.threadId]).toEqual([f.general.id, older.id]);
+  });
+
+  test("in a channel that replies in threads, an agent asked by it answers in the channel, never in a thread under it", async () => {
+    f = await setup({ reply: () => ({ chunks: ["Está ótimo."] }) });
+    const deps = { db: f.db, pubsub: f.pubsub };
+    await updateChannel(f.db, f.owner.id, f.org.id, f.general.id, { replyInThreads: true });
+    const page = await upload("planos.html", HTML, { title: "Planos" });
+    const asked = await postPersonMessage(deps, f.owner.id, f.org.id, f.general.id, {
+      body: "@dev o que acha?",
+      attachments: [page.id],
+    });
+    await drainOutbox(f.db, f.handlers);
+    const words = await postPersonMessage(deps, f.owner.id, f.org.id, f.general.id, { body: "@dev e isto?" });
+    const runs = await runsIn(f.general.id);
+    const runOf = (id: string) => runs.find((r) => r.triggerMessageId === id);
+    expect(runOf(asked.id)?.replyInThread).toBe(false);
+    // Words alone go on answering under their message.
+    expect(runOf(words.id)?.replyInThread).toBe(true);
+    // Its answer is in the channel, with no thread under the page.
+    expect((await repliesIn(f.general.id)).filter((m) => m.threadId === asked.id)).toEqual([]);
   });
 });
 

@@ -116,7 +116,6 @@ export const ChatMessage = memo(function ChatMessage({
     <MessageRow
       message={m}
       grouped={item.grouped}
-      newTurn={item.newTurn}
       run={runPosition(item.grouped, item.continued ?? false)}
       above={item.above}
       aboveThread={aboveThread}

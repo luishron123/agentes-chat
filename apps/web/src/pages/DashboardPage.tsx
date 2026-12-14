@@ -30,7 +30,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NewWidgetDialog } from "@/components/dashboards/NewWidgetDialog";
 import { ProposalBanner } from "@/components/dashboards/ProposalBanner";
-import { BoardFacts, VisibilityChip } from "@/components/dashboards/parts";
+import { BoardInfo } from "@/components/dashboards/parts";
 import { ShareDashboardDialog } from "@/components/dashboards/ShareDialog";
 import { ErrorState, LoadingCards } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
@@ -150,7 +150,8 @@ function Board({
         <BackCrumb />
         <PageHeader
           title={title}
-          meta={board.about || t("dashboards.subtitle")}
+          count={<BoardInfo board={board} widgets={count} />}
+          {...(board.about ? { meta: board.about } : {})}
           actions={
             <>
               {board.canManage && !isHome && (
@@ -195,12 +196,7 @@ function Board({
               </MoreMenu>
             </>
           }
-        >
-          <div className="db-meta">
-            <VisibilityChip board={board} />
-            <BoardFacts owner={board.owner} mine={board.mine} widgets={count} updatedAt={board.updatedAt} />
-          </div>
-        </PageHeader>
+        />
       </div>
       <ProposalBanner board={board} />
       {empty ? (

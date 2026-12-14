@@ -66,7 +66,7 @@
 }
 
 .ac-msg.ac-msg[data-look="bubbles"]:not(.ac-msg--own) .ac-msg__body > .ac-msg__text ~ :is(.ag-rcs, .rq, .ag-chgs) {
-  margin-top: 3px;
+  margin-top: var(--msg-card-gap);
 }
 /*
  * In bubbles a request is one more of the agent's messages in its turn (ADR 0273, addendum of 2026-12-13), in the

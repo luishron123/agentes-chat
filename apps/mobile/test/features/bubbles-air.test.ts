@@ -1,14 +1,21 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { runPosition } from "@agenteschat/client/lib/chat";
+import { CHAT_RHYTHM } from "@agenteschat/client/lib/chat-look";
+import { BUBBLE_PAD_V } from "../../src/features/chat/bubble-cap";
 import {
+  BUBBLE_LEAD,
   BUBBLES_EDGE,
   BUBBLES_END,
+  bubbleFaceAt,
   buildRows,
+  CHAT_TEXT,
   type ChatRow,
   PAUSE_MS,
   ROW_BODY_INSET,
 } from "../../src/features/chat/logic";
+import { type Row, visibleTurn } from "../../src/features/chat/screen/rows";
 import { chatScreenSource } from "./chat-screen-source";
 import { message } from "./fixtures";
 
@@ -18,17 +25,60 @@ const at = (hh: number, mm: number, day = 18) => new Date(2026, 10, day, hh, mm)
 const shape = (rows: ChatRow[]) => rows.map((r) => (r.kind === "day" ? (r.at ? "time" : "day") : r.message.id));
 
 describe("a conversation of bubbles breathes", () => {
-  test("bubbles stand 16 from both edges; someone else's stop 40 from the right", () => {
+  test("group bubbles reserve a face column and keep their trailing edge", () => {
     expect(BUBBLES_EDGE).toBe(16);
     expect(BUBBLES_END).toBe(40);
     expect(ROW_BODY_INSET.bubbles.right).toBe(BUBBLES_END);
-    const look = src("features/chat/look.ts");
-    expect(look).toContain("bubblesRow: { paddingLeft: BUBBLES_INSET, paddingRight: BUBBLES_END, gap: 8 },");
-    // One line is 47 tall: 23 and 12 above and under, 12 at the sides, a capsule at the bubble's 24 corners.
-    expect(src("features/chat/bubble-cap.ts")).toContain("export const BUBBLE_PAD_V = 12;");
-    expect(look).toMatch(
-      /bubble: \{\s+alignSelf: "flex-start",\s+maxWidth: "100%",\s+paddingVertical: BUBBLE_PAD_V,\s+paddingHorizontal: 12,/,
+    expect(ROW_BODY_INSET.bubbles.left).toBe(BUBBLES_EDGE + BUBBLE_LEAD);
+    expect(CHAT_TEXT.md.lineHeight + 2 * BUBBLE_PAD_V).toBe(39);
+    expect(CHAT_RHYTHM.bubbles.part).toBe(4);
+    expect(CHAT_RHYTHM.bubbles.turn).toBe(16);
+  });
+
+  test("the avatar moves to the last bubble, independently of the corner shape or reactions", () => {
+    expect(bubbleFaceAt("solo", true)).toBe("base");
+    expect(bubbleFaceAt("solo", false)).toBe("heading");
+    const messages = [
+      message({ id: "one" }),
+      message({ id: "two", reactions: [{ reaction: "👍", userIds: ["reader"], count: 1 }] }),
+      message({ id: "three" }),
+    ];
+    const turns = buildRows(messages).filter((row) => row.kind === "message");
+    expect(turns.map((row) => bubbleFaceAt(runPosition(row.grouped, Boolean(row.continued)), true))).toEqual([
+      "space",
+      "space",
+      "base",
+    ]);
+  });
+
+  test("an unread marker breaks both facing corners and brings back the speaker on the next row", () => {
+    const [first, second, third] = buildRows([
+      message({ id: "one" }),
+      message({ id: "two" }),
+      message({ id: "three" }),
+    ]).filter((row) => row.kind === "message");
+    if (!first || !second || !third) throw new Error("missing message");
+    const split: Row[] = [first, { kind: "unseen", key: "new" }, second, third];
+    const rows = split.map(visibleTurn);
+    expect(rows[0]).toMatchObject({ grouped: false, continued: false });
+    expect(rows[2]).toMatchObject({ grouped: false, above: undefined, continued: true });
+    expect(rows[3]).toBe(third);
+    expect(first.continued).toBe(true);
+    expect(second.grouped).toBe(true);
+  });
+
+  test("a group gives each speaker one byline, including an agent after a teammate", () => {
+    const people = ["one", "two", "two", "one"].map((id, i) =>
+      message({ id: String(i), author: { type: "person", id } }),
     );
+    const agent = message({ id: "4", author: { type: "agent", id: "bot" } });
+    const rows = buildRows([...people, agent, { ...agent, id: "5" }]).map(visibleTurn);
+    expect(rows.flatMap((row) => (row.kind === "message" && !row.grouped ? [row.message.id] : []))).toEqual([
+      "0",
+      "1",
+      "3",
+      "4",
+    ]);
   });
 
   test("a time line says when it picks up again: each day's first message and each after a pause", () => {

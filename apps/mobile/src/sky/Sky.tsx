@@ -76,12 +76,15 @@ export function useWorkspaceTones(host?: string): { hour: SkyHour; top: number; 
 export function WorkspaceSky({
   fade = 0.55,
   fadeTop = 0,
+  fadeLeft,
   host,
   style,
 }: {
   fade?: number;
   /** Comes in from nothing down to this height share (a band mid-screen, never a hard top line); 0 = none. */
   fadeTop?: number;
+  /** Comes in from nothing from the first width share to the second (words on the left stand on bare ground). */
+  fadeLeft?: readonly [number, number];
   /** Another server's sky (where a connection leads, a workspace elsewhere: ADR 0154); the current server's by default. */
   host?: string;
   style?: StyleProp<ViewStyle>;
@@ -94,6 +97,7 @@ export function WorkspaceSky({
       pixel={4}
       fade={fade}
       fadeTop={fadeTop}
+      fadeLeft={fadeLeft}
       extra={{ hour: sky.hour === "day" ? 0 : 1, top: sky.top }}
       style={style}
     />

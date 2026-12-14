@@ -856,7 +856,6 @@
     "thinksWith": "Myśli za pomocą {{label}}"
   },
   "team": {
-    "entry": "Schemat organizacyjny i kanały",
     "sectorLead": "{{name}} prowadzi",
     "sectorBackup": "{{name}} zastępuje"
   },
@@ -1534,7 +1533,6 @@
       "description": "Opis (opcjonalnie)",
       "who": "Kto to robi",
       "agentStarts": "Agent zacznie, gdy tylko utworzysz zadanie.",
-      "details": "Szczegóły",
       "due": "Termin",
       "dueChoice": {
         "none": "Brak",
@@ -1585,20 +1583,11 @@
     "title": "Pamięć",
     "search": "Szukaj wspomnień",
     "all": "Wszystko",
-    "sky": "Konstelacja",
     "recent": "Świeżo nauczone",
     "mostUsed": "Najczęściej używane",
     "noMatch": "Brak wspomnień z tą frazą.",
     "gone": "To wspomnienie już nie istnieje.",
     "of": "Pamięć: {{name}}",
-    "line_one": "{{name}} · użyte {{count}} raz",
-    "line_few": "{{name}} · użyte {{count}} razy",
-    "line_many": "{{name}} · użyte {{count}} razy",
-    "line_other": "{{name}} · użyte {{count}} razy",
-    "agentLine_one": "{{count}} wspomnienie",
-    "agentLine_few": "{{count}} wspomnienia",
-    "agentLine_many": "{{count}} wspomnień",
-    "agentLine_other": "{{count}} wspomnienia",
     "uses_one": "Użyte {{count}} raz",
     "uses_few": "Użyte {{count}} razy",
     "uses_many": "Użyte {{count}} razy",
@@ -1626,7 +1615,6 @@
     "undoneByYou": "Cofnięte przez ciebie"
   },
   "wiki": {
-    "map": "Mapa stron",
     "graph": "Powiązania",
     "links_one": "{{count}} powiązanie",
     "links_few": "{{count}} powiązania",
@@ -1902,10 +1890,6 @@
         "setup": "Konfiguracja przestrzeni roboczej",
         "desktop": "Ekran komputera"
       },
-      "asksYou": "Merge i publikacja wymagają twojego zatwierdzenia, chyba że agent nigdy nie pyta.",
-      "asksOwner": "Merge i publikacja wymagają zatwierdzenia, które daje {{name}}, chyba że agent nigdy nie pyta.",
-      "asksOwnerRole": "Merge i publikacja wymagają zatwierdzenia przez osobę z rolą {{role}}, chyba że agent nigdy nie pyta.",
-      "asksAdmins": "Merge i publikacja wymagają zatwierdzenia przez administratora, chyba że agent nigdy nie pyta.",
       "empty": "Na razie tylko rozmowa."
     }
   },
@@ -1915,10 +1899,6 @@
     "back": "{{computer}} znowu działa",
     "whoOne": "{{name}} na niego czeka",
     "whoMany": "{{names}} na niego czekają",
-    "tasks_one": "{{count}} zadanie",
-    "tasks_few": "{{count}} zadania",
-    "tasks_many": "{{count}} zadań",
-    "tasks_other": "{{count}} zadania",
     "switch": "Zmień komputer",
     "dismiss": "Zamknij powiadomienie",
     "rowWaiting": "Czeka na {{computer}}",
@@ -1940,8 +1920,6 @@
     },
     "sheet": {
       "title": "Zmień komputer",
-      "descOne": "Wybierz, gdzie od teraz pracuje {{names}}.",
-      "descMany": "Wybierz, gdzie od teraz pracują {{names}}.",
       "where": "Dokąd",
       "who": "Kto się przenosi",
       "hint": "Zadania, które już zmieniły pliki na {{computer}}, czekają na niego.",
@@ -2088,7 +2066,6 @@
   },
   "computer": {
     "pick": "Wybierz komputer",
-    "pickHelp": "Wybierz jeden z włączonych komputerów.",
     "noScreenHelp": "Zezwól na ekran lub przeglądarkę w Dostępie.",
     "openAccess": "Otwórz Dostęp"
   },
@@ -2530,8 +2507,6 @@
     "keyRow": "Klucz",
     "keyRowSub": "Płacisz za użycie, bezpośrednio dostawcy",
     "stepOf": "{{step}} z {{total}}",
-    "forAgent": "Dla {{name}}. Konto zostaje na {{computer}}.",
-    "forAgent_female": "Dla {{name}}. Konto zostaje na {{computer}}.",
     "useOn": "Użyj dla {{name}}",
     "useOn_female": "Użyj dla {{name}}"
   },
@@ -3001,14 +2976,12 @@
     "bySelfUntil": "Ustawione przez: {{name}} · {{when}}"
   },
   "dashboards": {
-    "homeRow": "Tylko ty",
     "create": "Utwórz",
     "routineTarget": "jego widżet",
     "pin": {
       "which": "Który wykres"
     },
     "organize": {
-      "hint": "Przytrzymaj widżet, by go przeciągnąć, albo użyj strzałek. Gotowe zapisuje kolejność.",
       "holdHint": "Przytrzymaj i przeciągnij, żeby go przenieść.",
       "up": "Przenieś wyżej",
       "down": "Przenieś niżej",
@@ -3021,13 +2994,11 @@
     "pinned": "Przypięto na górze",
     "unpinned": "Odpięto",
     "widget": {
-      "caresFor": "{{name}} się nim zajmuje",
       "refreshing": "{{name}} go aktualizuje.",
       "scheduleSaved": "Teraz aktualizuje się {{schedule}}",
       "alertSaved": "Zapisano alert",
       "removed": "Usunięto widżet. Jego rutyna się zatrzymała.",
       "routine": "Jego rutyna",
-      "onBoard": "Gdzie jest",
       "title": "Tytuł",
       "titlePlaceholder": "Krótka nazwa widżetu",
       "titleSaved": "Zapisano tytuł"

@@ -12,7 +12,8 @@ import { renderApp, screen, settle } from "./render";
 
 /*
  * Configurações › IA e uso › Uso (ADR 0296): the first tab answers whether the agents' AI lasts until it renews, then
- * how much was used in a period (the one choice on it), by model and agent; what bills per use stays under it.
+ * how much was used in a period, by account, model and agent; what bills per use stays under it. An account picked
+ * there (addendum of 2026-12-14) narrows it all to that account: its window's chart, its limits, its own use.
  */
 
 afterEach(() => cleanup());
@@ -20,34 +21,159 @@ afterEach(() => cleanup());
 /** Text with Intl's no-break spaces as plain ones ("US$ 77,00"). */
 const text = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s/g, " ");
 
-test("Uso comes first: the answer, the window's chart, how much was used by model and agent", async () => {
+/** Picks `name` in the select called `label`, as a person does with the keys. */
+async function pick(label: string, name: string | RegExp) {
+  const select = screen().getByRole("combobox", { name: label });
+  select.focus();
+  await act(async () => fireEvent.keyDown(select, { key: "Enter" }));
+  await act(async () => fireEvent.click(screen().getByRole("option", { name })));
+  await settle(6);
+}
+
+/** The rows of the list by account: each row's name, and the heading of the ones the period didn't use. */
+const accountRows = (list: HTMLElement) =>
+  [...list.querySelectorAll(".ac-setrow__title, .ac-grouphead")].map((el) =>
+    el.matches(".ac-grouphead")
+      ? `# ${el.querySelector(".ac-grouphead__title")?.firstChild?.textContent} ${el.querySelector(".ac-grouphead__count")?.textContent}`
+      : el.textContent,
+  );
+
+test("Uso comes first: the answer, then how much was used by account, model and agent", async () => {
   await renderApp(`/org/${ORG_ID}/settings/usage`, { api: createFakeApi(seedState()) });
   await settle(6);
   const tabs = within(screen().getByRole("tablist", { name: "IA e uso" })).getAllByRole("tab");
   expect(tabs.map((t) => t.textContent)).toEqual(["Uso", "Contas de IA", "Pessoas"]);
   expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
+  // Every account and this month, until one is picked.
+  expect(screen().getByRole("combobox", { name: "Conta" }).textContent).toBe("Todas as contas");
+  expect(screen().getByRole("combobox", { name: "Período" }).textContent).toBe("Este mês");
 
   const answer = screen().getByRole("region", { name: "Situação" });
   expect(text(answer)).toContain("Tudo certo");
   expect(within(answer).getByRole("heading", { level: 2 }).textContent).toMatch(/aguenta até renovar\.$/);
-  expect(within(answer).getByRole("img", { name: /até agora e no ritmo de hoje$/ })).toBeTruthy();
-  // Who used the week so far, under its chart.
-  const who = within(answer).getByRole("list", { name: "Quem usou até agora" });
-  expect(within(who).getAllByRole("listitem").map(text)).toEqual(["Ada 30%", "Atlas 11%"]);
+  // Its window's chart is the account's own view, a click away.
+  expect(within(answer).queryByRole("img")).toBeNull();
+  expect(within(answer).getByRole("button", { name: "Ver detalhes" })).toBeTruthy();
   // Nothing runs out: no way to connect another account here.
   expect(within(answer).queryByRole("button", { name: "Conectar outra conta" })).toBeNull();
 
   const used = screen().getByRole("region", { name: "Quanto foi usado" });
   expect(text(used)).toMatch(/tokens em \S+/);
   expect(text(used)).toContain("≈ US$ 77,00 pelo preço da API: US$ 1,00 pagos pela chave, o resto já vem nos planos.");
-  const lists = within(used).getAllByRole("list");
+  expect(within(used).getByRole("img", { name: "Tokens por dia e por conta" })).toBeTruthy();
+  // Every account by its share, in the chart's tones, with where it stands now; the one the period didn't use after.
+  const accounts = within(used).getByRole("region", { name: "Por conta" });
+  expect(accountRows(accounts)).toEqual([
+    "A conta que os seus agentes dividem",
+    "Chave de API",
+    "# Sem uso nesse período 1",
+    "ChatGPT",
+  ]);
+  const shared = within(accounts).getByRole("button", { name: /^A conta que os seus agentes dividem/ });
+  expect(text(shared)).toContain("Max · usada por Ada e Atlas");
+  expect(text(shared)).toContain("5h 62% · semana 41%");
+  expect(text(shared)).toMatch(/96% · ≈ US\$ 76,00 · \d+ respostas/);
+  expect(shared.querySelector(".uso-acc__lead i")).toBeTruthy();
+  const chatgpt = within(accounts).getByRole("button", { name: /^ChatGPT/ });
+  expect(text(chatgpt)).toContain("5h 12%");
+  expect(chatgpt.querySelector(".uso-acc__lead i, [role=meter]")).toBeNull();
+  // The models' list has no tone of its own here: the chart is by account.
+  const lists = within(used)
+    .getAllByRole("list")
+    .filter((l) => l.matches(".uso-parts"));
   expect(lists.map((l) => [...l.querySelectorAll(".uso-parts__name")].map((n) => n.textContent))).toEqual([
     ["Opus 5.5", "Sonnet 5.5"],
     ["Ada", "Atlas"],
   ]);
-  expect(within(used).getByRole("img", { name: "Tokens por dia e por modelo" })).toBeTruthy();
+  expect(lists[0]?.querySelector(".uso-parts__lead i")).toBeNull();
   expect(within(used).queryByRole("button", { name: /Ver mais/ })).toBeNull();
   expect(text(used)).toContain("Lido do cache");
+});
+
+test("one account's view: its window's chart and who used it, its limits now, its own use by model", async () => {
+  const asked: (string | null)[] = [];
+  const api = createFakeApi(seedState());
+  const overview = api.orgs.usageOverview;
+  api.orgs.usageOverview = async (orgId, period, account) => {
+    asked.push(account ?? null);
+    return overview(orgId, period, account);
+  };
+  await renderApp(`/org/${ORG_ID}/settings/usage`, { api });
+  await settle(6);
+  const all = Number(
+    text(screen().getByRole("region", { name: "Quanto foi usado" }).querySelector(".uso-total__value"))
+      .match(/[\d,]+/)?.[0]
+      ?.replace(",", "."),
+  );
+  await act(async () => fireEvent.click(screen().getByRole("button", { name: "Ver detalhes" })));
+  await settle(6);
+  expect(screen().getByRole("combobox", { name: "Conta" }).textContent).toBe("A conta que os seus agentes dividem");
+  const answer = screen().getByRole("region", { name: "Situação" });
+  expect(within(answer).getByRole("heading", { level: 2 }).textContent).toMatch(/aguenta até renovar\.$/);
+  expect(within(answer).getByRole("img", { name: /até agora e no ritmo de hoje$/ })).toBeTruthy();
+  const who = within(answer).getByRole("list", { name: "Quem usou até agora" });
+  expect(within(who).getAllByRole("listitem").map(text)).toEqual(["Ada 30%", "Atlas 11%"]);
+  expect(within(answer).queryByRole("button", { name: "Ver detalhes" })).toBeNull();
+  // Every window it has now, the five hours too.
+  const limits = screen().getByRole("region", { name: "Limites agora" });
+  expect(text(limits)).toContain("62%");
+  expect(text(limits)).toContain("41%");
+  // Its own use: by day and model, its models, no list by account.
+  const used = screen().getByRole("region", { name: "Quanto foi usado" });
+  expect(within(used).getByRole("img", { name: "Tokens por dia e por modelo" })).toBeTruthy();
+  expect(within(used).queryByRole("region", { name: "Por conta" })).toBeNull();
+  const mine = Number(
+    text(used.querySelector(".uso-total__value"))
+      .match(/[\d,]+/)?.[0]
+      ?.replace(",", "."),
+  );
+  expect(mine).toBeLessThan(all);
+  expect(used.querySelector(".uso-parts__lead i")).toBeTruthy();
+  // Back to every account.
+  await pick("Conta", "Todas as contas");
+  expect(screen().getByRole("region", { name: "Por conta" })).toBeTruthy();
+  expect(asked).toEqual([null, `00000000-0000-4000-8000-0000000000d1:claude_code:computer`, null]);
+});
+
+test("a row of the list by account opens its view; the API's and one never read say why there is no answer", async () => {
+  await renderApp(`/org/${ORG_ID}/settings/usage`, { api: createFakeApi(seedState()) });
+  await settle(6);
+  const accounts = () => screen().getByRole("region", { name: "Por conta" });
+  await act(async () => fireEvent.click(within(accounts()).getByRole("button", { name: /^Chave de API/ })));
+  await settle(6);
+  expect(screen().getByRole("combobox", { name: "Conta" }).textContent).toBe("Chave de API");
+  expect(screen().queryByRole("region", { name: "Situação" })).toBeNull();
+  expect(screen().getByText("Nenhum agente pensa pela API agora.")).toBeTruthy();
+  expect(screen().queryByRole("region", { name: "Limites agora" })).toBeNull();
+  expect(text(screen().getByRole("region", { name: "Quanto foi usado" }))).toContain(
+    "US$ 1,00 cobrados pela chave de API.",
+  );
+
+  // An account the period didn't use: its limits now, and no use to show.
+  await pick("Conta", /^ChatGPT/);
+  expect(screen().getByRole("combobox", { name: "Conta" }).textContent).toBe("ChatGPT");
+  expect(text(screen().getByRole("region", { name: "Limites agora" }))).toContain("12%");
+  expect(text(screen().getByRole("region", { name: "Quanto foi usado" }))).toContain("Nenhum uso de IA nesse período.");
+});
+
+test("an account that is gone shows every account again", async () => {
+  const state = seedState();
+  // The account was removed between the list and the pick: the server knows nothing of it.
+  state.usageOverviewOf = (money, period, account) => {
+    const view = fakeUsageOverview(money, period);
+    return {
+      ...view,
+      account,
+      tokens: 0,
+      outlook: null,
+      sources: view.sources?.filter((s) => s.key !== account),
+    };
+  };
+  await renderApp(`/org/${ORG_ID}/settings/usage`, { api: createFakeApi(state) });
+  await settle(6);
+  await pick("Conta", /^ChatGPT/);
+  expect(screen().getByRole("combobox", { name: "Conta" }).textContent).toBe("Todas as contas");
+  expect(screen().getByRole("region", { name: "Por conta" })).toBeTruthy();
 });
 
 test("each summary stops at five rows and opens its own list, with the chart's other models separated", async () => {
@@ -170,25 +296,19 @@ test("a plan that runs out says when, and offers another account", async () => {
   expect(text(used)).toContain("≈ US$ 77,00 pelo preço da API, que os planos já cobrem.");
 });
 
-test("the period is the one choice: another one asks for its own numbers", async () => {
+test("another period asks for its own numbers, for the account picked too", async () => {
   const state = manyUsageRows(seedState());
-  const asked: UsageOverviewPeriod[] = [];
+  const asked: [UsageOverviewPeriod, string | null][] = [];
   const api = createFakeApi(state);
   const overview = api.orgs.usageOverview;
-  api.orgs.usageOverview = async (orgId, period) => {
-    asked.push(period ?? "month");
-    return overview(orgId, period);
+  api.orgs.usageOverview = async (orgId, period, account) => {
+    asked.push([period ?? "month", account ?? null]);
+    return overview(orgId, period, account);
   };
   await renderApp(`/org/${ORG_ID}/settings/usage`, { api });
   await settle(6);
-  const used = screen().getByRole("region", { name: "Quanto foi usado" });
-  expect(within(used).queryAllByRole("radiogroup")).toHaveLength(0);
-  const period = within(used).getByRole("combobox", { name: "Período" });
-  expect(period.textContent).toBe("Este mês");
-  period.focus();
-  await act(async () => fireEvent.keyDown(period, { key: "Enter" }));
-  await act(async () => fireEvent.click(screen().getByRole("option", { name: "Últimos 7 dias" })));
-  await settle(6);
+  expect(screen().queryAllByRole("radiogroup")).toHaveLength(0);
+  await pick("Período", "Últimos 7 dias");
   const week = screen().getByRole("region", { name: "Quanto foi usado" });
   expect(text(week)).toContain("tokens nos últimos 7 dias");
   expect(week.querySelectorAll(".uso-days__col")).toHaveLength(7);
@@ -196,54 +316,60 @@ test("the period is the one choice: another one asks for its own numbers", async
   await act(async () => fireEvent.click(screen().getByRole("button", { name: /Ver mais.*Por modelo/ })));
   await settle();
   expect(text(screen().getByRole("dialog", { name: "Por modelo" }))).toContain("tokens nos últimos 7 dias");
-  expect(asked).toEqual(["month", "last7"]);
+  await act(async () => fireEvent.keyDown(screen().getByRole("dialog"), { key: "Escape" }));
+  await settle();
+  await pick("Conta", /^ChatGPT/);
+  expect(asked).toEqual([
+    ["month", null],
+    ["last7", null],
+    ["last7", `00000000-0000-4000-8000-0000000000d2:codex:00000000-0000-4000-8000-0000000000e1`],
+  ]);
 });
 
-test("at the limit: who used it, and the other accounts by whether an agent thinks with them now", async () => {
+test("at the limit: every account says where it stands, one seat's logins as one, makers that don't tell say so", async () => {
   await renderApp(`/org/${ORG_ID}/settings/usage`, { api: createFakeApi(usageAtTheLimit(seedState())) });
   await settle(6);
   const answer = screen().getByRole("region", { name: "Situação" });
   expect(text(answer)).toContain("No limite");
   expect(text(answer)).not.toContain("Vai faltar");
   expect(within(answer).getByRole("heading", { level: 2 }).textContent).toMatch(/está no limite até renovar, /);
-  expect(within(answer).getAllByRole("listitem").map(text)).toEqual(["Mila 62%", "Sol 30%", "Didi 8%"]);
 
-  const others = screen().getByRole("region", { name: "Outras contas" });
-  const [inUse, idle] = within(others)
-    .getAllByRole("list", { name: undefined })
-    .filter((l) => l.matches(".uso-lines"));
-  const names = (list: HTMLElement | undefined) =>
-    [...(list?.querySelectorAll(":scope > li .uso-line__name b") ?? [])].map((b) => b.textContent);
-  expect(names(inUse)).toEqual(["Claude (ana@example.com)", "Conta sem nome", "Chave de API"]);
-  // Who used the week of the account its agents share, under its bar.
-  const ana = within(inUse as HTMLElement)
-    .getByText("Claude (ana@example.com)")
-    .closest("li");
-  expect(within(ana as HTMLElement).getByRole("list", { name: "Quem usou até agora" }).textContent).toContain("Alf");
-  // A maker that doesn't tell its usage says so, never an empty row.
-  expect(text(inUse)).toContain("não mostra o uso por aqui");
+  const accounts = screen().getByRole("region", { name: "Por conta" });
+  expect(accountRows(accounts)).toEqual([
+    "lena@example.com",
+    "Claude (ana@example.com)",
+    "Chave de API",
+    "Conta sem nome",
+    "# Sem uso nesse período 4",
+    "Claude (dora@example.com)",
+    "ChatGPT",
+    "OpenCode Go",
+    "gemino",
+  ]);
+  const row = (name: RegExp) => within(accounts).getByRole("button", { name });
+  // At its limit, in red.
+  const lena = row(/^lena@/);
+  expect(text(lena)).toContain("semana 100% · 5h 35% · No limite até");
+  expect(lena.querySelector(".uso-acc__state")?.getAttribute("data-level")).toBe("limited");
   // The API's month at this pace, after what it spent.
-  expect(text(inUse)).toContain("US$ 2,74 de US$ 100 · ~US$ 6,60 no fim do mês");
-  // The same seat's logins on three computers keep their name, each told apart by its computer under it, under the
-  // heading of the ones no agent uses.
-  expect(text(others)).toContain("Sem agentes agora");
-  const doras = [...(idle?.querySelectorAll(":scope > li") ?? [])].filter((li) =>
-    li.querySelector(".uso-line__name b")?.textContent?.startsWith("Claude (dora@"),
-  );
-  expect(doras.map((li) => li.querySelector(".uso-line__name b")?.textContent)).toEqual([
-    "Claude (dora@example.com)",
-    "Claude (dora@example.com)",
-    "Claude (dora@example.com)",
-  ]);
-  expect(doras.map((li) => li.querySelector(".uso-line__name small")?.textContent)).toEqual([
-    "Team · no Servidor",
-    "Team · no Mac mini",
-    "Team · no MacBook",
-  ]);
-  expect(text(idle)).toContain("O Google não mostra o uso por aqui.");
+  expect(text(row(/^Chave de API/))).toContain("US$ 2,74 de US$ 100 · ~US$ 6,60 no fim do mês");
+  // A maker that doesn't tell its usage says so, never an empty row.
+  expect(text(row(/^Conta sem nome/))).toContain("não mostra o uso por aqui");
+  expect(text(row(/^gemino/))).toContain("O Google não mostra o uso por aqui.");
+  // The same seat's three logins on three computers are one row, its newest reading the one it shows.
+  const dora = row(/^Claude \(dora@/);
+  expect(text(dora)).toContain("Team · 3 logins");
+  expect(text(dora)).toContain("números antigos");
+
+  // Its view: the week at its limit, who used it.
+  await act(async () => fireEvent.click(within(answer).getByRole("button", { name: "Ver detalhes" })));
+  await settle(6);
+  const own = screen().getByRole("region", { name: "Situação" });
+  expect(within(own).getAllByRole("listitem").map(text)).toEqual(["Mila 62%", "Sol 30%", "Didi 8%"]);
+  expect(text(screen().getByRole("region", { name: "Limites agora" }))).toContain("No limite");
 });
 
-test("under the line, a bar a day split by agent; the legend's pointer keeps one agent's pieces; the bars of the accounts too", async () => {
+test("under the line, a bar a day split by agent; the legend's pointer keeps one agent's pieces", async () => {
   // The test page lays nothing out: the plot gets the width a screen would give it.
   const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
   Object.defineProperty(HTMLElement.prototype, "clientWidth", {
@@ -254,6 +380,8 @@ test("under the line, a bar a day split by agent; the legend's pointer keeps one
   });
   try {
     await renderApp(`/org/${ORG_ID}/settings/usage`, { api: createFakeApi(usageAtTheLimit(seedState())) });
+    await settle(6);
+    await act(async () => fireEvent.click(screen().getByRole("button", { name: "Ver detalhes" })));
     await settle(6);
     const answer = screen().getByRole("region", { name: "Situação" });
     const plot = answer.querySelector(".uso-burn__plot") as HTMLElement;
@@ -276,12 +404,6 @@ test("under the line, a bar a day split by agent; the legend's pointer keeps one
     expect(pieces(day).map((i) => i.dataset.dim)).toEqual([undefined, "true", "true"]);
     await act(async () => fireEvent.pointerLeave(who));
     expect(pieces(day).every((i) => i.dataset.dim === undefined)).toBe(true);
-    // The account its agents share and the API: each bar split by who used it.
-    const others = screen().getByRole("region", { name: "Outras contas" });
-    const ana = within(others).getByText("Claude (ana@example.com)").closest("li") as HTMLElement;
-    expect(ana.querySelectorAll(".ac-meter__seg").length).toBeGreaterThan(1);
-    const key = within(others).getByText("Chave de API").closest("li") as HTMLElement;
-    expect(within(key).getByRole("meter", { name: "Chave de API" }).querySelectorAll(".ac-meter__seg").length).toBe(2);
   } finally {
     if (width) Object.defineProperty(HTMLElement.prototype, "clientWidth", width);
     else delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
@@ -304,4 +426,12 @@ test("the chart's words never land on each other: the end goes under its point, 
   const renew = burnMarks({ ...base, now: [300, 40], end: null, renew: true });
   expect(renew.end).toMatchObject({ left: 530, top: 196 });
   expect(burnMarks({ ...base, now: [590, 210], end: null, renew: true }).end).toBeNull();
+  // Over today's bar, where the limit was reached, it goes just above the bar; a bar off to the side changes nothing.
+  const today = { left: 540, top: 150, width: 30, height: 70 };
+  const aside = { left: 400, top: 60, width: 30, height: 160 };
+  expect(burnMarks({ ...base, now: [520, 40], end: null, renew: true, bars: [aside, today] }).end).toMatchObject({
+    left: 530,
+    top: 130,
+  });
+  expect(burnMarks({ ...base, now: [300, 40], end: null, renew: true, bars: [aside] }).end?.top).toBe(196);
 });

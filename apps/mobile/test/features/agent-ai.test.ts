@@ -1018,7 +1018,7 @@ describe("the agent's AI", () => {
     // The screens are components the tests can't render: what they wire in, as text.
     const screen = await Bun.file(new URL("../../src/features/ai/AgentAiScreen.tsx", import.meta.url).pathname).text();
     // Conta, Modelo and Esforço as the one choice every picker shares.
-    const accountAt = screen.indexOf('<GroupedHeader>{t("agentPage.work.brain.account")}</GroupedHeader>');
+    const accountAt = screen.indexOf('{t("agentPage.work.brain.account")}\n            </GroupedHeader>');
     expect(accountAt).toBeGreaterThan(0);
     expect(screen.indexOf('target={{ kind: "agent", agentId }}')).toBeGreaterThan(accountAt);
     // An account of another maker switches what thinks too.
@@ -1188,10 +1188,10 @@ describe("the agent's AI", () => {
       "Não pergunta, como neste agente. Desligado, cada um fica com a sua.",
     );
     const screen = await Bun.file(new URL("../../src/features/ai/AgentAiScreen.tsx", import.meta.url).pathname).text();
-    // In "More options", as on the web, with the accounts' own screen.
+    // In "More options", as on the web; the accounts' own screen is in its bar's "…".
     expect(advanced).toContain("onPress={() => router.push(`/agent-setup/${agentId}` as never)}");
     expect(advanced).toContain('label={t("agentPage.work.brain.copy.row")}');
-    expect(advanced).toContain('label={t("aiHub.choice.manage")}');
+    expect(advanced).toContain('label: t("aiHub.choice.manage"),');
     // Read for whether the plan's paid usage is its to spend, never a switch.
     expect(screen.match(/extraUsage/g)).toEqual(["extraUsage"]);
     const route = await Bun.file(
@@ -1703,7 +1703,9 @@ describe("the order of use at a limit (ADR 0041 §6)", () => {
     expect(ai).not.toContain("offers.map(");
     expect(ai).toContain("const offers = waits && kind && view ?");
     expect(ai).toContain('t("agentPage.work.brain.limit.now", { account: accountInLine(t, chain.goesOnWith) })');
-    expect(ai).toContain("{[accountNote, limitLine]");
+    // Where it goes at its limit is behind the Account header's ⓘ, not a line under the list.
+    expect(ai).toContain("text: limitLine } }");
+    expect(ai).not.toContain("{[accountNote, limitLine]");
     // One more account: at the limit for this agent now, on its own sign-in as "Add account"'s, before it next in its
     // order on the agent's computer (the web's two ways in). Its computer's own sign-in first comes before it where
     // that thinks for it.

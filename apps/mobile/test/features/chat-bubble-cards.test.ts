@@ -36,13 +36,8 @@ test("in bubbles, the cards under someone else's words are parts of that message
   expect(src("features/chat/WorkLine.tsx")).toContain(
     "<View style={[styles.handedDetail, { borderTopColor: c.line }]}>",
   );
-  expect(src("features/shared/bubble-part.ts")).toContain("export const BUBBLE_PART_CORNERS = MESSAGE_CARD_CORNERS;");
   // A voice message in bubbles is said in its bubble: the name over its player, the bubble its only frame.
   const voiceRow = src("features/chat/MessageRow.tsx");
-  // Its played part in the name's color, as who said it.
-  expect(voiceRow).toMatch(
-    /\{voiced \? \(?\s*<VoiceMessage message=\{m\} bare \{\.\.\.\(nameColor \? \{ tone: nameColor \} : \{\}\)\} \/>\s*\)? : null\}/,
-  );
   expect(voiceRow).toContain("{voiceOf(meta) && !voiced ? <VoiceMessage message={m} /> : null}");
 });
 
@@ -159,8 +154,6 @@ test("a message that is only a request is a bubble of its own: its name leads th
   const row = src("features/chat/MessageRow.tsx");
   expect(row).toContain("[approvalId, question, secret].filter(Boolean).length === 1;");
   expect(row).toContain("const askAlone = bubbled && askOnly;");
-  expect(row).toContain("const bubbleHead = askAlone && !compact ? { who: who(true) } : null;");
-  expect(row).toContain("{nameLine && !askAlone ? who(false) : null}");
   const asks = src("features/chat/asks.tsx");
   // One line: the name, then what it asks in words. No time on the card: it reads as a message.
   expect(asks).toContain("{who ? <View style={styles.who}>{who}</View> : null}");

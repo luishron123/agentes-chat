@@ -63,6 +63,7 @@ import {
   workingEntries,
   workStepsOf,
 } from "../../src/features/chat/logic";
+import { type Row, visibleTurn } from "../../src/features/chat/screen/rows";
 import {
   outputTail,
   recentTurn,
@@ -182,12 +183,25 @@ describe("timeline", () => {
     expect(readMessageAsOne({ ...plain, body: "See https://example.com" }, false, false)).toBe(false);
   });
 
-  test("my row takes its place in the run: one bubble shape, the time under the run's last", async () => {
-    expect(chatScreenSource()).toContain("run={runPosition(item.grouped, item.continued ?? false)}");
-    const row = await source("features/chat/MessageRow.tsx");
-    expect(row).toContain("MY_BUBBLE_CORNERS,");
-    expect(row).toContain("THEIR_BUBBLE_CORNERS,");
-    expect(row).toContain('(run === "end" || run === "solo")');
+  test("in a group each speaker starts a new byline and a divider breaks both neighbouring joins", () => {
+    const rows = buildRows(
+      ["lia", "lia", "lia", "me", "me", "ada", "lia"].map((id, i) =>
+        message({
+          id: String(i),
+          createdAt: new Date(1_800_000_000_000 + i * 1000).toISOString(),
+          author: id === "ada" ? { type: "agent", id } : { type: "person", id },
+        }),
+      ),
+    );
+    const positions = (all: Row[]) =>
+      all
+        .map(visibleTurn)
+        .flatMap((row) => (row.kind === "message" ? [runPosition(row.grouped, row.continued ?? false)] : []));
+    expect(positions(rows)).toEqual(["start", "mid", "end", "start", "end", "solo", "solo"]);
+    // The day divider and the first two messages are followed by the unread boundary.
+    const split: Row[] = [...rows.slice(0, 3), { kind: "unseen", key: "new" }, ...rows.slice(3)];
+    expect(positions(split)).toEqual(["start", "end", "solo", "start", "end", "solo", "solo"]);
+    expect(split.map(visibleTurn)[4]).toMatchObject({ grouped: false, above: undefined });
   });
 
   test("reading marks read up to the message posted last, wherever its place, and counts a reply placed above as new", async () => {

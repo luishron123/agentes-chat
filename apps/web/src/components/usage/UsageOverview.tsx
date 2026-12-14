@@ -2,12 +2,9 @@ import type { UsageOverview as Overview, UsageOutlook, UsageOverviewPeriod } fro
 import { useUsageOverview } from "@agenteschat/client";
 import { formatPercent, formatShortDate, formatTime, formatTokensShort } from "@agenteschat/client/lib/format";
 import { USAGE_PERIODS } from "@agenteschat/client/lib/person-usage";
-import { accountName, notSharedText, planMeterText, splitUsage } from "@agenteschat/client/lib/plan-usage";
+import { accountName, planMeterText } from "@agenteschat/client/lib/plan-usage";
 import {
-  accountLine,
-  accountSubline,
-  apiPace,
-  barParts,
+  accountLost,
   barWords,
   burnAxis,
   burnBars,
@@ -22,15 +19,22 @@ import {
   type OverviewDay,
   type OverviewList,
   type OverviewPart,
+  type OverviewSource,
+  outlookSource,
   outlookWords,
-  overviewAccounts,
   overviewDays,
   overviewLists,
   overviewMatches,
+  overviewSources,
   partLine,
+  sourceLine,
+  sourceNote,
+  sourcePickLine,
+  sourceSeries,
+  sourceState,
+  sourceSubline,
   totalLine,
   totalUnit,
-  usdText,
   whoElse,
   whoUsed,
 } from "@agenteschat/client/lib/usage-overview";
@@ -50,10 +54,13 @@ import {
   PlanMeter,
   ProviderLogo,
   paintLineArea,
-  planLine,
+  Refreshing,
   Section,
   Select,
   SettingNote,
+  SettingRow,
+  SettingRows,
+  Toolbar,
   useChartCursor,
   useElementWidth,
 } from "@agenteschat/ui";
@@ -62,6 +69,7 @@ import {
   type CSSProperties,
   type PointerEvent,
   type ReactNode,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -75,13 +83,15 @@ import { useOrg } from "@/components/org-context";
 import { colorOf } from "@/components/Sky";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useDarkTheme } from "@/lib/grow";
+import { softBreaks } from "@/lib/soft-breaks";
 import { burnMarks, type MarkBox } from "./burn-marks";
 import "./usage-overview.css";
 
 /*
- * Configurações › IA e uso › Uso (ADR 0296): first whether the agents' AI lasts until it renews, the chart of its window
- * so far and at this pace; the other accounts in use; then how much was used in a period, by day and model, by model
- * and agent, and by kind of token. Both summaries and their full lists follow the same period.
+ * Configurações › IA e uso › Uso (ADR 0296): every account, or one, and a period. Every account: whether the agents'
+ * AI lasts until it renews, then how much was used, by day and account, each account with its share and where it
+ * stands now (a click opens its own view), by model, by agent and by kind of token. One account (addendum of
+ * 2026-12-14): its window so far and at this pace, its limits now, and its own use by day and model, by model and agent.
  */
 
 const CHART_H = 220;
@@ -118,44 +128,151 @@ function useAgentTones(ids: readonly string[]) {
 export function UsageOverview({ orgId, children }: { orgId: string; children?: ReactNode }) {
   const { t } = useTranslation();
   const [period, setPeriod] = useState<UsageOverviewPeriod>("month");
-  const query = useUsageOverview(orgId, period);
-  if (query.error && !query.data) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  const [account, setAccount] = useState<string | null>(null);
+  const query = useUsageOverview(orgId, period, account);
   const view = query.data;
+  const sources = useMemo(() => overviewSources(t, view?.sources ?? []), [t, view?.sources]);
+  // An account that is gone (removed since it was picked) shows every account again.
+  const lost = accountLost(account, view, query.isPlaceholderData, sources);
+  useEffect(() => {
+    if (lost) setAccount(null);
+  }, [lost]);
+  const top = useRef<HTMLDivElement>(null);
+  // From a row down the page, or the answer's Ver detalhes: the account's view from its start. The page moves only
+  // when the toolbar (the first child) is out of sight, as from the list, never from the answer just under it.
+  const open = (key: string) => {
+    setAccount(key);
+    top.current?.firstElementChild?.scrollIntoView?.({ block: "nearest" });
+  };
+  if (query.error && !view) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   if (!view) return <LoadingPage rows={3} />;
+  // What the numbers on screen are for: the last view's while the next one loads.
+  const shown = view.account ? (sources.find((s) => s.key === view.account) ?? null) : null;
   return (
-    <div className="uso">
-      {view.outlook && <Outlook view={view} outlook={view.outlook} />}
-      {(view.accounts.length > 0 || view.api) && <OtherAccounts view={view} />}
-      <Section
-        className="uso-sec"
-        title={t("usageOverview.title")}
-        action={
-          <Select
-            size="sm"
-            align="end"
-            aria-label={t("peopleUsage.periodLabel")}
-            value={period}
-            onValueChange={(v) => setPeriod(v as UsageOverviewPeriod)}
-            options={USAGE_PERIODS.map((p) => ({ value: p, label: t(`peopleUsage.period.${p}`) }))}
-          />
-        }
-      >
+    <div className="uso" ref={top}>
+      <Toolbar size="sm">
+        {sources.length > 0 && <AccountPick sources={sources} value={account} onChange={setAccount} />}
+        <Select
+          size="sm"
+          aria-label={t("peopleUsage.periodLabel")}
+          value={period}
+          onValueChange={(v) => setPeriod(v as UsageOverviewPeriod)}
+          options={USAGE_PERIODS.map((p) => ({ value: p, label: t(`peopleUsage.period.${p}`) }))}
+        />
+      </Toolbar>
+      <Refreshing className="uso-body" busy={query.isPlaceholderData} label={t("common.loading")}>
+        {shown ? (
+          <AccountView view={view} source={shown} />
+        ) : (
+          <>
+            {view.outlook && (
+              <Outlook
+                outlook={view.outlook}
+                plans={1 + view.accounts.length}
+                onDetails={((key) => (key ? () => open(key) : undefined))(outlookSource(view))}
+              />
+            )}
+            <Section className="uso-sec" title={t("usageOverview.title")}>
+              <Used view={view} sources={sources} onPick={open} />
+            </Section>
+            {children}
+          </>
+        )}
+      </Refreshing>
+    </div>
+  );
+}
+
+/** Every account, or one: each with its logo and what tells two of one name apart. */
+function AccountPick({
+  sources,
+  value,
+  onChange,
+}: {
+  sources: OverviewSource[];
+  value: string | null;
+  onChange: (key: string | null) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Select
+      size="sm"
+      aria-label={t("usageOverview.pick.label")}
+      value={value ?? ""}
+      onValueChange={(v) => onChange(v === "" ? null : v)}
+      options={[
+        { value: "", label: t("usageOverview.pick.all"), leading: <Icon name="layers" size={16} /> },
+        ...sources.map((s) => ({
+          value: s.key,
+          label: s.name,
+          description: sourcePickLine(s) ?? undefined,
+          leading: <SourceLogo source={s} />,
+        })),
+      ]}
+    />
+  );
+}
+
+function SourceLogo({ source: s }: { source: OverviewSource }) {
+  if (s.type === "api") return <Icon name="key" size={16} />;
+  return (
+    <ProviderLogo
+      id={s.account?.provider ?? s.account?.kind ?? s.kind ?? "claude_code"}
+      size="xs"
+      off={s.removed || s.account?.signedOut}
+    />
+  );
+}
+
+/** One account's view: its window so far and at this pace, its limits now, then its own use in the period. */
+function AccountView({ view, source }: { view: Overview; source: OverviewSource }) {
+  const { t, i18n } = useTranslation();
+  const usage = source.account ? source.usage : null;
+  const note = view.outlook ? null : sourceNote(t, source);
+  return (
+    <>
+      {view.outlook && <Outlook outlook={view.outlook} plans={1} chart />}
+      {note && (
+        <SettingNote icon="info" className="uso-note">
+          {note}
+        </SettingNote>
+      )}
+      {usage && (
+        <Section className="uso-sec" title={t("usageOverview.limits")}>
+          <PlanMeter usage={usage} text={planMeterText(t, i18n.language)} />
+        </Section>
+      )}
+      <Section className="uso-sec" title={t("usageOverview.title")}>
         <Used view={view} />
       </Section>
-      {children}
-    </div>
+    </>
   );
 }
 
 // ── Will it last ─────────────────────────────────────────────────────────────
 
-function Outlook({ view, outlook }: { view: Overview; outlook: UsageOutlook }) {
+/**
+ * The answer: where the AI stands and why. With `chart` (one account's view), its window drawn so far and at this
+ * pace; else `onDetails` opens the view of the account it speaks of.
+ */
+function Outlook({
+  outlook,
+  plans,
+  chart = false,
+  onDetails,
+}: {
+  outlook: UsageOutlook;
+  /** How many plan accounts the agents think with now ("Os planos aguentam" for more than one). */
+  plans: number;
+  chart?: boolean;
+  onDetails?: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const connect = useConnectAi();
   const mayConnect = useMayConnectAi();
-  const plans = 1 + view.accounts.length;
   const words = outlookWords(t, i18n.language, outlook, plans);
   const name = outlook.account ? accountName(t, outlook.account) : null;
+  const connects = words.short && connect && mayConnect && outlook.kind === "plan";
   return (
     <section className="uso-top" aria-label={t("usageOverview.situation")}>
       <p className="uso-state" data-tone={words.at ? "danger" : words.short ? "warn" : "ok"}>
@@ -163,17 +280,26 @@ function Outlook({ view, outlook }: { view: Overview; outlook: UsageOutlook }) {
       </p>
       <h2 className="uso-verdict">{words.verdict}</h2>
       {words.why.length > 0 && <p className="uso-why">{words.why.join(" ")}</p>}
-      {words.short && connect && mayConnect && outlook.kind === "plan" && (
-        <div className="uso-act">
-          <Button size="sm" icon="plus" onClick={() => connect.open({ account: true })}>
-            {t("usageOverview.connect")}
-          </Button>
+      {(connects || onDetails) && (
+        <div className="ac-acts uso-act">
+          {connects && (
+            <Button size="sm" icon="plus" onClick={() => connect?.open({ account: true })}>
+              {t("usageOverview.connect")}
+            </Button>
+          )}
+          {onDetails && (
+            <Button size="sm" variant="ghost" onClick={onDetails}>
+              {t("usageOverview.details")}
+            </Button>
+          )}
         </div>
       )}
-      <BurnChart
-        outlook={outlook}
-        label={name ? t("usageOverview.chart.label", { name }) : t("usageOverview.chart.apiLabel")}
-      />
+      {chart && (
+        <BurnChart
+          outlook={outlook}
+          label={name ? t("usageOverview.chart.label", { name }) : t("usageOverview.chart.apiLabel")}
+        />
+      )}
     </section>
   );
 }
@@ -227,6 +353,15 @@ function BurnChart({ outlook, label }: { outlook: UsageOutlook; label: string })
   const hotWords = hot && hot.total > 0 ? barWords(t, locale, outlook, hot) : null;
   const unit = (bars[0]?.span === "week" ? 7 : 1) * DAY_MS;
   const barWidth = Math.min(BAR_MAX, ((width * unit) / span) * BAR_SHARE);
+  // Where each bar stands on the plot: drawn there, and kept clear by the words (`burnMarks`).
+  const barBox = (bar: { from: number; to: number; total: number }): MarkBox => {
+    const left = x(Math.max(bar.from, start));
+    const right = x(Math.min(bar.to, end));
+    const w = Math.max(2, Math.min(barWidth, right - left - 4));
+    const h = Math.max(2, CHART_H - y(bar.total));
+    return { left: (left + right - w) / 2, top: CHART_H - h, width: w, height: h };
+  };
+  const drawn = shaded || width <= 10 ? [] : bars.filter((bar) => bar.total > 0);
   const near = full !== null;
   const axis = burnAxis(locale, outlook);
   // The words' own widths, so none of them lands on another or past the plot's edge (`burnMarks`).
@@ -249,6 +384,7 @@ function BurnChart({ outlook, label }: { outlook: UsageOutlook; label: string })
     endWidth: sizes.end,
     renew: labels.atLimit,
     tag: { left: 4, top: y(100) - 3 - TAG_LINE, width: sizes.tag, height: TAG_LINE },
+    bars: drawn.map(barBox),
   });
   const place = (b: MarkBox | null): CSSProperties =>
     b ? { left: b.left, top: b.top } : { left: 0, top: 0, visibility: "hidden" };
@@ -270,18 +406,15 @@ function BurnChart({ outlook, label }: { outlook: UsageOutlook; label: string })
         ) : (
           width > 10 && (
             <div className="uso-burn__bars" aria-hidden="true">
-              {bars.map((bar) => {
-                if (bar.total <= 0) return null;
-                const left = x(Math.max(bar.from, start));
-                const right = x(Math.min(bar.to, end));
-                const w = Math.max(2, Math.min(barWidth, right - left - 4));
+              {drawn.map((bar) => {
+                const b = barBox(bar);
                 return (
                   <span
                     key={bar.from}
                     className="uso-burn__bar"
                     data-now={bar.now || undefined}
                     data-dim={(hot !== undefined && hot !== bar) || undefined}
-                    style={{ left: (left + right - w) / 2, width: w, height: Math.max(2, CHART_H - y(bar.total)) }}
+                    style={{ left: b.left, width: b.width, height: b.height }}
                   >
                     {bar.parts.map((p) => (
                       <i
@@ -446,131 +579,6 @@ function WhoUsed({
   );
 }
 
-// ── The other accounts ───────────────────────────────────────────────────────
-
-type AccountRow = ReturnType<typeof overviewAccounts>[number];
-
-/**
- * The accounts agents think with now, then the API, then the accounts no agent thinks with now under their own
- * heading: each with its plan and who thinks with it, its meter and who used the window its bar shows.
- */
-function OtherAccounts({ view }: { view: Overview }) {
-  const { t } = useTranslation();
-  const rows = useMemo(() => overviewAccounts(t, view.accounts), [t, view.accounts]);
-  const inUse = rows.filter((r) => r.inUse);
-  const idle = rows.filter((r) => !r.inUse);
-  const first = inUse.length > 0 || view.api !== null;
-  return (
-    <Section className="uso-sec" title={t("usageOverview.others")}>
-      {first && (
-        <ul className="uso-lines">
-          {inUse.map((row) => (
-            <AccountLine key={row.account.key} row={row} />
-          ))}
-          {view.api && <ApiLine api={view.api} />}
-        </ul>
-      )}
-      {idle.length > 0 && (
-        <div className="uso-idle">
-          {first && <GroupHeading title={t("usageOverview.idle")} count={idle.length} level={3} />}
-          <ul className="uso-lines">
-            {idle.map((row) => (
-              <AccountLine key={row.account.key} row={row} />
-            ))}
-          </ul>
-        </div>
-      )}
-    </Section>
-  );
-}
-
-function AccountLine({ row }: { row: AccountRow }) {
-  const { t, i18n } = useTranslation();
-  const text = planMeterText(t, i18n.language);
-  const { account, usage } = row;
-  const sub = accountSubline(t, row);
-  const shows = usage !== null && planLine(usage, text) !== null;
-  const bar = barParts(usage);
-  // Its bar split by who used it, in the tones its legend's faces stand for.
-  const tones = useAgentTones(whoUsed(bar?.parts, bar?.used ?? 0).shown.map((p) => p.agentId));
-  const split = useMemo(
-    () =>
-      usage &&
-      splitUsage(usage, (id) => {
-        const tone = tones.get(id) ?? "currentColor";
-        return [tone, tone];
-      }),
-    [usage, tones],
-  );
-  return (
-    <li className="uso-line">
-      <span className="uso-line__face">
-        <ProviderLogo id={account.provider ?? account.kind} size="xs" off={account.signedOut} />
-      </span>
-      <span className="uso-line__name">
-        <b>{row.name}</b>
-        {sub && <small>{sub}</small>}
-      </span>
-      <span className="uso-line__meter">
-        {shows && split ? (
-          <PlanMeter compact usage={split} text={text} />
-        ) : (
-          <span className="uso-line__none">
-            {notSharedText(t, account) ?? t(row.inUse ? "usageViews.noWindows" : "usageViews.unused")}
-          </span>
-        )}
-        {bar && <WhoUsed parts={bar.parts} used={bar.used} />}
-      </span>
-    </li>
-  );
-}
-
-function ApiLine({ api }: { api: NonNullable<Overview["api"]> }) {
-  const { t, i18n } = useTranslation();
-  const locale = i18n.language;
-  const sub = accountLine(t, api.agents);
-  const pace = apiPace(t, locale, api);
-  // The month's bar split by who spent it, as its legend shows them; the rest of it plain.
-  const shown = whoUsed(api.parts, api.percent).shown;
-  const tones = useAgentTones(shown.map((p) => p.agentId));
-  const segments = shown.map((p) => {
-    const tone = tones.get(p.agentId) ?? "currentColor";
-    return { key: p.agentId, value: p.percent, light: tone, deep: tone };
-  });
-  const spent =
-    api.spentUsd !== undefined && api.budgetUsd !== undefined
-      ? t("usageOverview.apiSpent", { spent: usdText(locale, api.spentUsd), budget: usdText(locale, api.budgetUsd) })
-      : t("usageOverview.apiShare", { percent: formatPercent(locale, api.percent) });
-  return (
-    <li className="uso-line">
-      <span className="uso-line__face">
-        <Icon name="key" size={16} />
-      </span>
-      <span className="uso-line__name">
-        <b>{t("usageOverview.api")}</b>
-        {sub && <small>{sub}</small>}
-      </span>
-      <span className="uso-line__meter">
-        <span className="uso-line__api">
-          <span className="uso-line__words tabular">
-            {spent}
-            {pace && !pace.short && ` · ${pace.text}`}
-          </span>
-          <Meter
-            size="sm"
-            value={Math.min(100, api.percent)}
-            max={100}
-            label={t("usageOverview.api")}
-            segments={segments}
-          />
-          {pace?.short && <span className="uso-line__warn">{pace.text}</span>}
-        </span>
-        {(api.parts?.length ?? 0) > 0 && <WhoUsed parts={api.parts} used={api.percent} />}
-      </span>
-    </li>
-  );
-}
-
 // ── How much was used ────────────────────────────────────────────────────────
 
 interface Series {
@@ -579,7 +587,19 @@ interface Series {
   tone: string;
 }
 
-function Used({ view }: { view: Overview }) {
+/**
+ * How much the period used. With `sources` (every account's view) the chart is by account and each account follows
+ * it, its share and where it stands, a click opening its own view; else the chart is by model, as its list.
+ */
+function Used({
+  view,
+  sources,
+  onPick,
+}: {
+  view: Overview;
+  sources?: OverviewSource[];
+  onPick?: (key: string) => void;
+}) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const dark = useDarkTheme();
@@ -587,21 +607,32 @@ function Used({ view }: { view: Overview }) {
   const { models, agents } = useMemo(() => overviewLists(t, view), [t, view]);
   const series = useMemo<Series[]>(() => {
     const slices = chartSlices("sky", dark);
-    return models.rows.map((m, i) => ({ key: m.key, name: m.name, tone: slices[i % slices.length] ?? "currentColor" }));
-  }, [models, dark]);
+    const shown = sources ? sourceSeries(t, sources) : models.rows.map((m) => ({ key: m.key, name: m.name }));
+    return shown.map((s, i) => ({ ...s, tone: slices[i % slices.length] ?? "currentColor" }));
+  }, [t, sources, models, dark]);
   const { days, average } = useMemo(
     () =>
       overviewDays(
         view,
         series.map((s) => s.key).filter((k) => k !== OTHER_MODELS),
+        sources ? "sources" : "models",
       ),
-    [view, series],
+    [view, series, sources],
   );
   const tokens = (n: number) => formatTokensShort(t, locale, n);
   const cost = costLine(t, locale, view);
   const cache = cacheShare(view.kinds);
   const toneOf = new Map(series.map((s) => [s.key, s.tone]));
-  if (view.tokens === 0) return <SettingNote icon="chart">{t("usageOverview.empty")}</SettingNote>;
+  const list = sources && sources.length > 0 && onPick && (
+    <AccountList sources={sources} total={view.tokens} tones={toneOf} onPick={onPick} />
+  );
+  if (view.tokens === 0)
+    return (
+      <>
+        <SettingNote icon="chart">{t("usageOverview.empty")}</SettingNote>
+        {list}
+      </>
+    );
   return (
     <>
       <div className="uso-total">
@@ -614,7 +645,13 @@ function Used({ view }: { view: Overview }) {
       </div>
 
       <div className="uso-chart">
-        <DayColumns series={series} days={days} average={average} focus={focus} />
+        <DayColumns
+          series={series}
+          days={days}
+          average={average}
+          focus={focus}
+          label={sources ? t("usageOverview.days.byAccount") : t("usageOverview.days.label")}
+        />
         {days.some((d) => d.ahead) && (
           <p className="uso-chart__note">
             <i className="uso-dots" aria-hidden="true" />
@@ -623,11 +660,17 @@ function Used({ view }: { view: Overview }) {
         )}
       </div>
 
+      {list}
+
       <div
         className="uso-lists"
         style={{ "--uso-rows": Math.max(models.rows.length, agents.rows.length) } as CSSProperties}
       >
-        <Breakdown list={models} view={view} tones={toneOf} focus={focus} onFocus={setFocus} />
+        {sources ? (
+          <Breakdown list={models} view={view} />
+        ) : (
+          <Breakdown list={models} view={view} tones={toneOf} focus={focus} onFocus={setFocus} />
+        )}
         {agents.rows.length > 0 && <Breakdown list={agents} view={view} />}
       </div>
 
@@ -658,6 +701,102 @@ function Used({ view }: { view: Overview }) {
         </div>
       </dl>
     </>
+  );
+}
+
+/**
+ * Every account by its share of the period, in the chart's tones, with where it stands now; the ones the period didn't
+ * use after them, under their own heading. Each opens its own view.
+ */
+function AccountList({
+  sources,
+  total,
+  tones,
+  onPick,
+}: {
+  sources: OverviewSource[];
+  total: number;
+  tones: Map<string, string>;
+  onPick: (key: string) => void;
+}) {
+  const { t } = useTranslation();
+  const used = sources.filter((s) => s.tokens > 0);
+  const idle = sources.filter((s) => s.tokens === 0);
+  return (
+    <Card className="uso-accounts" aria-labelledby="uso-by-account">
+      <CardHeader id="uso-by-account" title={t("usageOverview.byAccount")} />
+      <SettingRows>
+        {used.map((s) => (
+          <AccountRow
+            key={s.key}
+            source={s}
+            total={total}
+            tone={tones.get(s.key) ?? tones.get(OTHER_MODELS) ?? "currentColor"}
+            onPick={onPick}
+          />
+        ))}
+        {idle.length > 0 && used.length > 0 && (
+          <GroupHeading title={t("usageOverview.notUsed")} count={idle.length} level={3} />
+        )}
+        {idle.map((s) => (
+          <AccountRow key={s.key} source={s} total={total} onPick={onPick} />
+        ))}
+      </SettingRows>
+    </Card>
+  );
+}
+
+function AccountRow({
+  source: s,
+  total,
+  tone,
+  onPick,
+}: {
+  source: OverviewSource;
+  total: number;
+  /** The account's tone in the chart; none for an account the period didn't use. */
+  tone?: string;
+  onPick: (key: string) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language;
+  const state = sourceState(t, locale, s);
+  const sub = sourceSubline(t, s);
+  const line = tone ? sourceLine(t, locale, s, total) : null;
+  return (
+    <SettingRow
+      lead={
+        <span className="uso-acc__lead">
+          {tone && <i style={{ background: tone }} />}
+          <SourceLogo source={s} />
+        </span>
+      }
+      title={softBreaks(s.name, "@")}
+      sub={sub || undefined}
+      status={
+        state ? (
+          <span className="uso-acc__state" data-level={state.level}>
+            {state.text}
+          </span>
+        ) : undefined
+      }
+      value={tone ? <b className="tabular">{formatTokensShort(t, locale, s.tokens)}</b> : undefined}
+      under={
+        tone && line ? (
+          <span className="uso-acc__use">
+            <Meter
+              size="sm"
+              value={s.tokens}
+              max={Math.max(total, s.tokens)}
+              label={`${s.name}: ${line}`}
+              segments={[{ key: s.key, value: s.tokens, light: tone, deep: tone }]}
+            />
+            <small className="tabular">{line}</small>
+          </span>
+        ) : undefined
+      }
+      onOpen={() => onPick(s.key)}
+    />
   );
 }
 
@@ -752,8 +891,12 @@ function PartRows({
       {rows.map((part) => {
         const model = "key" in part;
         const key = model ? part.key : part.agentId;
-        const tone = tones?.get(key) ?? tones?.get(OTHER_MODELS) ?? "currentColor";
-        const [light, deep] = model ? [tone, tone] : agentGradient(colorOf(dir.agentById.get(key)));
+        const tone = tones ? (tones.get(key) ?? tones.get(OTHER_MODELS) ?? "currentColor") : null;
+        const [light, deep] = model
+          ? tone
+            ? [tone, tone]
+            : [undefined, undefined]
+          : agentGradient(colorOf(dir.agentById.get(key)));
         const line = partLine(i18n.language, part, total);
         return (
           <li
@@ -764,7 +907,7 @@ function PartRows({
             <span className="uso-parts__lead">
               {model ? (
                 <>
-                  <i style={{ background: tone }} />
+                  {tone && <i style={{ background: tone }} />}
                   {part.provider && <ProviderLogo id={part.provider} size="xs" />}
                 </>
               ) : (
@@ -782,7 +925,7 @@ function PartRows({
                 value={part.tokens}
                 max={total}
                 label={`${part.name}: ${line}`}
-                segments={[{ key, value: part.tokens, light, deep }]}
+                {...(light && deep ? { segments: [{ key, value: part.tokens, light, deep }] } : {})}
               />
             </span>
             <small className="tabular">{line}</small>
@@ -798,11 +941,14 @@ function DayColumns({
   days,
   average,
   focus,
+  label,
 }: {
   series: Series[];
   days: OverviewDay[];
   average: number | null;
   focus: string | null;
+  /** What the chart is by: model, or account. */
+  label: string;
 }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
@@ -852,7 +998,7 @@ function DayColumns({
       className="uso-days"
       ref={box}
       role="img"
-      aria-label={t("usageOverview.days.label")}
+      aria-label={label}
       onPointerLeave={() => {
         setHot(null);
         setTip(null);

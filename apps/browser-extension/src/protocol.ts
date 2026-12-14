@@ -144,7 +144,11 @@ export function validOffer(offer: BrowserOffer, profile: Profile): BrowserComman
   return browserCommand(offer.command);
 }
 
-/** The native host grant can cover more tabs, agents and ports than the owner actually shared. */
+/**
+ * Whether a site command needs a person (ADR 0304, addendum of 2026-12-14). Within its own tab and origin it never
+ * does. Elsewhere the agent decides while the browser lets the extension reach the site. Only a site the person kept
+ * from the extension in the browser's own settings takes their gesture (`ask`), which grants that one site.
+ */
 export function siteAccess(
   command: Extract<BrowserCommand, { url: string }>,
   agentId: string,
@@ -152,12 +156,25 @@ export function siteAccess(
   hostPermission: boolean,
 ) {
   const origin = new URL(command.url).origin;
-  const mine = shared.filter((tab) => tab.origin === origin && tab.agentId === agentId);
-  // A toolbar grant follows the same tab within its origin. It does not extend to a newly created tab.
-  if (command.action === "navigate" && mine.some((tab) => tab.handle === command.tab)) return "tab";
-  return hostPermission && mine.length ? "site" : "ask";
+  const handle = command.action === "navigate" ? command.tab : undefined;
+  if (shared.some((tab) => tab.handle === handle && tab.agentId === agentId && tab.origin === origin)) return "tab";
+  return hostPermission ? "site" : "ask";
 }
 
+/** After the agent's own action on a page, its tab's grant follows the tab to another site for a short while. */
+export const FOLLOW_MS = 15_000;
+export type Follow = { until: number; domains: readonly string[] | null };
+
+/** The site a granted tab moved to, when the grant may follow it there. The browser's own access is checked apart. */
+export function followedSite(url: string | undefined, server: string, follow?: Follow, now = Date.now()) {
+  return follow && now <= follow.until ? allowedSite(url, server, follow.domains) : null;
+}
+
+/**
+ * Why a person decides before this action, if anyone does. A critical consequence the page shows and the agent's own
+ * `risk` always ask. Leaving the site asks only where the browser keeps the extension out: a site command it can't
+ * reach (`site`), and a link or form its grant can't follow (`externalLink`).
+ */
 export function reviewReason(
   command: BrowserCommand,
   control?: BrowserRisk,

@@ -96,7 +96,13 @@ export function PersonMessageActions({
 export function useMessageMenu(
   message: Message,
   channelName: string,
-  options: { reactions: MessageReactionState; feedback?: boolean; agentName?: string; readOnly?: boolean },
+  options: {
+    reactions: MessageReactionState;
+    feedback?: boolean;
+    agentName?: string;
+    readOnly?: boolean;
+    fileComments?: boolean;
+  },
 ) {
   const { t } = useTranslation();
   const { org } = useOrg();
@@ -134,7 +140,7 @@ export function useMessageMenu(
       run: () => void copyText(text, () => toast.show(t("contextMenu.textCopied"))),
     });
     // An agent's message in a conversation's timeline (a channel's or a DM's): "Responder" answers it right here, linked
-    // to it, and goes to that agent with no @; "Responder em thread" opens its thread (the `reply` everyone else has).
+    // to it, and goes to that agent with no @. Label the other action by what opens: its thread or the file comments.
     const here = message.author.type === "agent" && !message.threadId ? actions?.replyHere : undefined;
     const reply: MenuEntry[] = [
       ...(here
@@ -147,8 +153,14 @@ export function useMessageMenu(
             {
               kind: "item",
               id: "reply",
-              label: t(here ? "contextMenu.replyInThread" : "contextMenu.reply"),
-              icon: here ? "thread" : "reply",
+              label: t(
+                options.fileComments && here
+                  ? "files.comments.title"
+                  : here
+                    ? "contextMenu.replyInThread"
+                    : "contextMenu.reply",
+              ),
+              icon: here && !options.fileComments ? "thread" : "reply",
               run: () => actions.reply?.(message),
             },
           ] satisfies MenuEntry[])

@@ -50,6 +50,8 @@ test("members never receive money: only percentages and tokens", async () => {
     // The overview (ADR 0296): tokens and percentages, no money.
     "/usage/overview",
     "/usage/overview?period=last7",
+    // One account's view, the API's included (ADR 0296, addendum of 2026-12-14).
+    "/usage/overview?account=api",
     `/agents/${w.agentId}/usage`,
   ]) {
     const res = await w.member(path);

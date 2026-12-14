@@ -4,7 +4,7 @@ import { type Database, rowsOf, schema, sql } from "@agenteschat/db";
 import { createTestDatabase } from "@agenteschat/db/testing";
 import { PGlite } from "@electric-sql/pglite";
 import { createPostgresSearchResolver, type SearchIndex } from "../src";
-import { foldedTsv } from "../src/search";
+import { backfillFoldedSearch, foldedTsv } from "../src/search";
 
 let db: Database;
 let close: () => Promise<void>;
@@ -72,13 +72,54 @@ test("without pg_trgm there is no typo fallback, and the rest works", async () =
   expect(await find("anuncio")).toHaveLength(2);
 });
 
-test("full-text search reads the folded index", async () => {
+test("full-text search reads the stored folded words and their index", async () => {
   const t = schema.searchDocuments;
-  const plan = await db.transaction(async (tx) => {
-    await tx.execute(sql`set local enable_seqscan = off`);
-    return tx.execute(sql`explain select ${t.id} from ${t} where ${foldedTsv} @@ to_tsquery('simple', 'anuncio:*')`);
-  });
-  expect(JSON.stringify(rowsOf(plan))).toContain("search_documents_fold_idx");
+  const explain = (where: ReturnType<typeof sql>) =>
+    db.transaction(async (tx) => {
+      await tx.execute(sql`set local enable_seqscan = off`);
+      return JSON.stringify(rowsOf(await tx.execute(sql`explain select ${t.id} from ${t} where ${where}`)));
+    });
+  expect(await explain(sql`${t.foldTsv} @@ to_tsquery('simple', 'anuncio:*')`)).toContain(
+    "search_documents_fold_tsv_idx",
+  );
+  // Rows the backfill has yet to reach are still matched on their text, through its index.
+  expect(await explain(sql`${t.foldTsv} is null and ${foldedTsv} @@ to_tsquery('simple', 'anuncio:*')`)).toMatch(
+    /search_documents_fold_(idx|pending_idx)/,
+  );
+  // The trigger stores what folding the text gives, on insert and on update.
+  await db.execute(sql`update ${t} set body = 'Anúncio NOVO' where body = 'novos anúncios de março'`);
+  // Writes that leave the text alone keep the stored words.
+  await db.execute(sql`update ${t} set channel_ids = channel_ids`);
+  expect(rowsOf(await db.execute(sql`select bool_and(${t.foldTsv} = ${foldedTsv}) as same from ${t}`))).toEqual([
+    { same: true },
+  ]);
+});
+
+test("rows from before the stored words are found the same, before and after the backfill", async () => {
+  const t = schema.searchDocuments;
+  const queries: [string, { match?: "all" | "any"; minTextRank?: number }][] = [
+    ["anúncio", {}],
+    ["anuncio", { match: "any" }],
+    ["anúncio março", {}],
+    ["anúncio -março", {}],
+    ["REUNIAO", {}],
+    ["campanha aprovado", { match: "any", minTextRank: 0.01 }],
+  ];
+  const all = () => Promise.all(queries.map(([text, extra]) => find(text, extra)));
+  const stored = await all();
+  expect(stored.flat().length).toBeGreaterThan(6);
+  await db.execute(sql`update ${t} set fold_tsv = null`);
+  const [org] = await db.select().from(schema.organizations);
+  if (!org) throw new Error("no org");
+  index = await createPostgresSearchResolver(db).forOrg(org.id);
+  expect(await all()).toEqual(stored);
+  expect(await backfillFoldedSearch(db, 2, 0)).toBe(3);
+  expect(rowsOf(await db.execute(sql`select bool_and(${t.foldTsv} = ${foldedTsv}) as same from ${t}`))).toEqual([
+    { same: true },
+  ]);
+  expect(await backfillFoldedSearch(db)).toBe(0);
+  index = await createPostgresSearchResolver(db).forOrg(org.id);
+  expect(await all()).toEqual(stored);
 });
 
 test("without unaccent the migration still folds Latin accents", async () => {

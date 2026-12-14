@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { BrowserContext, Worker } from "playwright-core";
 import type { fixture } from "./fixture";
-import { allowHost, picture, type sidePanel, toolbar, until } from "./panel";
+import { picture, type sidePanel, toolbar, until } from "./panel";
 
 type Panel = Awaited<ReturnType<typeof sidePanel>>;
 type Group = { id: number; title: string; color: string; tabs: number[] };
@@ -24,7 +24,10 @@ export async function agentGroup(sw: Worker, count: number) {
   return group;
 }
 
-/** Start in the DM with no shared tab. The agent opens two real pages, then uses the second one's live controls. */
+/**
+ * Start in the DM with no shared tab. The agent opens two real pages on its own, with no site question, then uses the
+ * second one's live controls (ADR 0304, addendum of 2026-12-14).
+ */
 export async function openFromChat(ctx: BrowserContext, panel: Panel, t: Awaited<ReturnType<typeof fixture>>) {
   const { site, agentId, orgId, origin, model } = t;
   const { sw, click, has, evaluate } = panel;
@@ -55,12 +58,8 @@ export async function openFromChat(ctx: BrowserContext, panel: Panel, t: Awaited
     "No meu navegador, abra Hoje e Amanhã do Estúdio Aurora em duas abas. Adicione “Revisar o roteiro” para amanhã.";
   await composer.fill(request);
   await picture("10-pedido");
-  await composer.press("Enter");
-  await has("Permitir acesso a este site?");
-  await picture("11-acesso");
   const first = ctx.waitForEvent("page", { timeout: 10000 });
-  await click("Permitir acesso");
-  await allowHost();
+  await composer.press("Enter");
   const today = await first;
   await today.waitForURL(`${site}/hoje`);
   const one = await agentGroup(sw, 1);
@@ -81,7 +80,7 @@ export async function openFromChat(ctx: BrowserContext, panel: Panel, t: Awaited
   if (model.error) throw model.error;
   assert.equal(model.results.length, 9);
   assert(model.results.at(-1)?.content.includes(task));
-  assert.equal(await evaluate<number>("window.reviews.size"), 1);
+  assert.equal(await evaluate<number>("window.reviews.size"), 0);
   await has("2 abas compartilhadas");
   await picture("15-resposta");
 
@@ -92,15 +91,13 @@ export async function openFromChat(ctx: BrowserContext, panel: Panel, t: Awaited
   await click("Parar de compartilhar");
   await until(async () => (await groups(sw)).length === 0, "remove the final group without closing its tabs");
   assert(!today.isClosed() && !tomorrow.isClosed());
-  await until(
-    async () => !(await sw.evaluate<boolean>("chrome.permissions.contains({origins:['http://localhost/*']})")),
-    "release the site after both tabs",
-  );
+  // Every site stays the installation's own grant: the extension keeps it after the last tab.
+  assert(await sw.evaluate<boolean>("chrome.permissions.contains({origins:['<all_urls>']})"));
   await tomorrow.close();
   await today.close();
   await dm.close();
   await evaluate("window.reviews.clear()");
-  console.log("Opened both tabs from the DM with one site decision, grouped them and changed only tomorrow");
+  console.log("Opened both tabs from the DM with no site question, grouped them and changed only tomorrow");
 }
 
 const activeId = (sw: Worker) =>

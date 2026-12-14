@@ -653,13 +653,12 @@ describe("Perfil: the page's order and rhythm", () => {
     expect(screen).not.toContain("styles.setup");
   });
 
-  test("what it can use: each built-in area's level in the web's words behind an ⓘ, unless its line already speaks", async () => {
+  test("what it can use: each built-in area is its name and its level, a line only where it speaks (no ⓘ per row)", async () => {
     const screen = await read("agents/AgentProfileScreen.tsx");
-    expect(screen).toContain("areaLevelText(t, area, level, agentGrammar(name))");
-    expect(screen).toContain('hint: { name: t("common.about", { label: areaName(area) }), text }');
+    expect(screen).not.toContain("areaLevelText(");
     expect(screen).toContain("{...areaHelp(u.label.area, u.level)}");
-    // A level set tool by tool has no one sentence: no ⓘ.
-    expect(screen).toContain('level === "some" ? ""');
+    // The lines that do speak stay: code on its computer, a browser with no Chrome.
+    expect(screen).toContain("const note = runCodeNote(t, area, agent?.brain?.kind, level);");
   });
 
   test("its computer is always there for whoever may watch it: its shape while it loads, the computer until a picture", async () => {

@@ -10,7 +10,7 @@ import { useEffect, useRef } from "react";
 import { Keyboard, Platform, Settings } from "react-native";
 import { useLaunched } from "@/features/launch/launched";
 import { STORED, writeValueSync } from "@/lib/storage";
-import { NOW } from "../../web/test/fake-api";
+import { NOW, ORG_ID } from "../../web/test/fake-api";
 import { openForms } from "./forms";
 import { timingReport } from "./timing";
 import { busy, current, shotOf, showing } from "./world";
@@ -94,6 +94,9 @@ for (const key of [
   STORED.stopSendTaught,
 ])
   writeValueSync(key, "1");
+// A world's last visit to the workspace, kept where the app keeps it: on a new day the first channel opened greets.
+if (world.world.lastVisit !== undefined)
+  writeValueSync(STORED.channelVisits, JSON.stringify({ [ORG_ID]: world.world.lastVisit }));
 
 let errors = 0;
 let firstError: string | null = null;

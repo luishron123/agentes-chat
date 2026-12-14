@@ -146,7 +146,7 @@ function systemColors(scheme: Scheme): AppColors {
   return {
     ...base,
     grouped: "#f2f2f7",
-    // The web's own bubble on white (the ink at 6%), no tint. Its face (`bubbleFace`) runs #f6f6f5 to #ebebea (ADR 0259).
+    // My gray bubble in the comfortable look.
     bubble: "#f1f1f0",
     // 4.5:1 on the white page and on the grouped gray, as small words need (#b26a00 came to 4.2 on white).
     amber: "#a05f00",

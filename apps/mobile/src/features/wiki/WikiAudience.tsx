@@ -173,11 +173,10 @@ function Form({
       onChange: (next) => setDraft((d) => ({ ...d, [group]: { ...d[group], [key]: next } })),
     };
   };
-  const base = (key: "people" | "agents", label: string, hint: string, icon: "person"): AccessListRow<WikiLevel> => ({
+  const base = (key: "people" | "agents", label: string, icon: "person"): AccessListRow<WikiLevel> => ({
     key,
     icon,
     label,
-    hint,
     level: draft[key],
     levels: [...wikiBaseLevels(cap[key])].reverse(),
     onChange: (next) => setDraft((d) => ({ ...d, [key]: next })),
@@ -194,9 +193,10 @@ function Form({
       action={{ label: t("common.save"), onPress: save, disabled: pending }}
       busy={pending}
     >
-      <GroupedFooter>
-        {folder ? t("wiki.audienceFolderText") : folder === "" ? t("wiki.audienceRootText") : t("wiki.audienceText")}
-      </GroupedFooter>
+      {/* A folder's reach is said (it covers the pages under it); a page's screen needs no words over its lists. */}
+      {folder !== undefined ? (
+        <GroupedFooter>{folder ? t("wiki.audienceFolderText") : t("wiki.audienceRootText")}</GroupedFooter>
+      ) : null}
       {above ? (
         <GroupedFooter>
           {above.folder ? t("wiki.audienceInFolder", { folder: above.folder }) : t("wiki.audienceInRoot")}
@@ -208,8 +208,8 @@ function Form({
         <AccessList
           levelName={levelName}
           rows={[
-            base("people", t("wiki.audienceEveryone"), t("wiki.audienceEveryoneText"), "person"),
-            base("agents", t("wiki.audienceAgentsAll"), t("wiki.audienceAgentsAllText"), "person"),
+            base("people", t("wiki.audienceEveryone"), "person"),
+            base("agents", t("wiki.audienceAgentsAll"), "person"),
           ]}
         />
         <AccessList

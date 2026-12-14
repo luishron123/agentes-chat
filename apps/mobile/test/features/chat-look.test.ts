@@ -9,8 +9,8 @@ import {
 } from "@agenteschat/client/lib/chat-look";
 import { AGENT_GRADIENTS, type AgentColorName, contrastOf, gradientOf, mixHex } from "@agenteschat/ui/agent/engine";
 import {
+  BUBBLE_LEAD,
   BUBBLES_EDGE,
-  BUBBLES_INSET,
   bubbleFill,
   CHAT_TEXT,
   CHAT_TEXT_MAX_SCALE,
@@ -24,6 +24,7 @@ import {
   quietInset,
   ROW_BODY_INSET,
   rowBodyInset,
+  showBubbleAuthor,
 } from "../../src/features/chat/logic";
 import { appColors } from "../../src/ui/palette";
 import { typeScale } from "../../src/ui/type-scale";
@@ -34,16 +35,16 @@ const read = (rel: string) => Bun.file(new URL(`../../src/features/${rel}`, impo
 describe("the bubbles' colors", () => {
   test("light is a tint of the agent's deep color on the page, stronger on a dark page; strong is the color darkened", () => {
     const deep = gradientOf("green")[1];
-    expect(bubbleFill("green", "light", "#ffffff", false)).toBe(mixHex("#ffffff", deep, 0.2));
-    expect(bubbleFill("green", "light", "#111110", true)).toBe(mixHex("#111110", deep, 0.3));
-    expect(bubbleFill("green", "strong", "#ffffff", false)).toBe(mixHex(deep, "#000000", 0.18));
+    expect(bubbleFill("green", "light", appColors("light"), false)).toBe(mixHex("#ffffff", deep, 0.2));
+    expect(bubbleFill("green", "light", appColors("dark"), true)).toBe(mixHex(appColors("dark").bg, deep, 0.3));
+    expect(bubbleFill("green", "strong", appColors("light"), false)).toBe(mixHex(deep, "#000000", 0.18));
   });
 
   const colors = [...Object.keys(AGENT_GRADIENTS), "#ffff00", "#00ffff", "#ffffff"] as AgentColorName[];
 
   test("every color: white on the strong bubble is AA", () => {
     for (const color of colors) {
-      expect(contrastOf("#ffffff", bubbleFill(color, "strong", "#ffffff", false))).toBeGreaterThanOrEqual(4.5);
+      expect(contrastOf("#ffffff", bubbleFill(color, "strong", appColors("light"), false))).toBeGreaterThanOrEqual(4.5);
     }
   });
 
@@ -56,11 +57,15 @@ describe("the bubbles' colors", () => {
 });
 
 describe("the rows follow the same choice as the web", () => {
-  test("defaults: on the web channels on the left, on the phone in bubbles as DMs; the person's choice wins", () => {
-    expect(chatLookOf(undefined, false).style).toBe("left");
-    expect(chatLookOf(undefined, true).style).toBe("bubbles");
-    expect(chatLookOf(undefined, false, false, "phone").style).toBe("bubbles");
-    expect(chatLookOf({ channelStyle: "compact" }, false, false, "phone").style).toBe("compact");
+  test("the same bubbles in a DM and a group, with the name and face only in the group", () => {
+    for (const dm of [true, false]) {
+      const { style, tone } = chatLookOf(undefined, dm);
+      expect(style).toBe("bubbles");
+      expect(tone).toBe("ink");
+      expect(mineOnRight(style)).toBe(true);
+      expect(facesShown(style, dm)).toBe(!dm);
+    }
+    expect(chatLookOf({ channelStyle: "compact" }, false).style).toBe("compact");
     expect(mineOnRight("left")).toBe(false);
   });
 
@@ -76,14 +81,8 @@ describe("the rows follow the same choice as the web", () => {
     expect(await read("me/ChatLookPage.tsx")).not.toContain("compactClock");
   });
 
-  test("a personal workspace opens every conversation in bubbles; the person's choice wins (ADR 0159)", async () => {
-    expect(chatLookOf(undefined, false, true).style).toBe("bubbles");
-    expect(chatLookOf(undefined, true, true).style).toBe("bubbles");
-    expect(chatLookOf({ channelStyle: "compact" }, false, true).style).toBe("compact");
-    // Every conversation and the preview read the workspace's mode.
-    expect(await read("chat/look.ts")).toContain('chatLookOf(org?.chatPrefs, dm, isPersonal(org), "phone")');
+  test("a personal workspace calls its channels group conversations", async () => {
     const page = await read("me/ChatLookPage.tsx");
-    expect(page).toContain('chatLookOf(prefs, dm, isPersonal(org), "phone")');
     // Its channels are its group conversations: the tab and the tone's header say so.
     expect(page).toContain('label: t(modeKey(org, "settings.account.chat.channels"))');
     expect(page).toContain('modeKey(org, "settings.account.chat.toneChannels")');
@@ -98,11 +97,10 @@ describe("the rows follow the same choice as the web", () => {
     expect(chat).toContain('Boolean(dm) || thread.data?.channelKind === "dm"');
   });
 
-  test("a DM drops the name only where a bubble stands: a card alone keeps it ahead of its time", async () => {
-    const row = await read("chat/MessageRow.tsx");
-    // Another agent helping in an agent's DM keeps its name: the DM names only its own agent.
-    expect(row).toContain("{!inBubble || look.names || helping ? (");
-    expect(row).not.toContain("{!bubbled || look.names ? (");
+  test("in a DM only a second agent helping needs a name, a group identifies each new speaker", () => {
+    expect(showBubbleAuthor(false, false)).toBe(false);
+    expect(showBubbleAuthor(false, true)).toBe(true);
+    expect(showBubbleAuthor(true, false)).toBe(true);
   });
 
   test("opening at the last read message goes to the line, once, with no glide", async () => {
@@ -143,24 +141,20 @@ describe("the rows follow the same choice as the web", () => {
     expect(rowBodyInset(dm("bubbles"))).toEqual({ left: BUBBLES_EDGE, right: ROW_BODY_INSET.bubbles.right });
     expect(rowBodyInset(dm("comfortable"))).toEqual({ left: MSG_INSET, right: ROW_BODY_INSET.comfortable.right });
     expect(quietInset(dm("bubbles"))).toBe(BUBBLES_EDGE);
-    // With faces (a channel) the face keeps its own inset; with none the bubble stands where mine end on the other side.
-    expect(BUBBLES_INSET).toBeLessThan(BUBBLES_EDGE);
+    expect(rowBodyInset({ style: "bubbles", faces: true }).left).toBe(BUBBLES_EDGE + BUBBLE_LEAD);
     expect(quietInset(dm("comfortable"))).toBe(MSG_INSET);
     // A channel, and a DM in a look with everyone on the left, keep the face and the words' column.
     for (const style of ["comfortable", "bubbles", "left", "compact"] as const) {
       expect(rowBodyInset({ style, faces: facesShown(style, false) })).toEqual(ROW_BODY_INSET[style]);
-      expect(quietInset({ style, faces: facesShown(style, false) })).toBe(MSG_TEXT);
+      expect(quietInset({ style, faces: facesShown(style, false) })).toBe(
+        style === "bubbles" ? BUBBLES_EDGE + BUBBLE_LEAD : MSG_TEXT,
+      );
     }
     expect(quietInset({ style: "left", faces: facesShown("left", true) })).toBe(MSG_TEXT);
   });
 
   test("the look says it, and every row with a face column and every quiet row reads it", async () => {
     expect(await read("chat/look.ts")).toContain("faces: facesShown(style, dm)");
-    expect(await read("chat/look.ts")).toContain("paddingLeft: BUBBLES_INSET");
-    expect(await read("chat/look.ts")).toContain("bubblesBare: { paddingLeft: BUBBLES_EDGE },");
-    expect(await read("chat/MessageRow.tsx")).toContain("bubbled && !look.faces && lookRows.bubblesBare,");
-    // The face's slot only where the look has faces (`RowLanes` draws it).
-    expect(await read("chat/MessageRow.tsx")).toMatch(/slot=\{\s*look\.faces\s*\?/);
     const queue = await read("queue/parts.tsx");
     expect(queue).toContain("{faces ? (");
     expect(await read("chat/QuoteLine.tsx")).toContain(

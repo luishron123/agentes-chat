@@ -15,7 +15,7 @@ import { ActorWho, withAgentFace, withAgentFaces } from "@/components/AgentAvata
 import { SidebarHorizon } from "@/components/Sky";
 import { boldNames } from "@/components/WorkingLine";
 import { atRule, declarations, topLevel } from "./built-css";
-import { ADA_ID, createFakeApi, ENG_ID, ORG_ID, seedState } from "./fake-api";
+import { ADA_ID, createFakeApi, ENG_ID, ORG_ID, seedState, withChatPrefs } from "./fake-api";
 import { renderApp, renderPage, screen, settle } from "./render";
 
 afterEach(() => cleanup());
@@ -93,7 +93,7 @@ describe("a message that mentions me", () => {
   });
 
   test("only a mention of me tints a row: my own, one row like anyone's, gets no plate even under the pointer", async () => {
-    const state = seedState();
+    const state = withChatPrefs(seedState(), { channelStyle: "left" });
     state.messages.push({
       id: "m-mine",
       channelId: ENG_ID,
@@ -113,12 +113,11 @@ describe("a message that mentions me", () => {
     expect(value(css, ".ac-msg[data-own]:hover", "background")).toBe("none");
     expect(value(css, '.ac-msg[data-own][data-menu-open="true"]', "background")).toBe("none");
     // In bubbles the bubble carries it, past the plain bubble's own color (as specific, and later in the file).
-    const looks = await sheet("apps/web/src/chat/looks.css");
-    expect(value(looks, '.ac-msg[data-look="bubbles"]:not(.ac-msg--own) .ac-msg__text', "background")).toBe(
+    expect(value(css, '.ac-msg[data-look="bubbles"]:not(.ac-msg--own) .ac-msg__text', "background")).toBe(
       "var(--msg-bubble)",
     );
     expect(
-      value(looks, '.ac-msg--mentions-me[data-look="bubbles"]:not(.ac-msg--own) .ac-msg__text', "background"),
+      value(css, '.ac-msg--mentions-me[data-look="bubbles"]:not(.ac-msg--own) .ac-msg__text', "background"),
     ).toContain("--attention");
     // The just-landed plate is gone; a linked message still fades.
     const layout = await Bun.file(join(ROOT, "apps/web/src/layout.css")).text();
@@ -458,7 +457,7 @@ describe("the pinned bar under the channel header", () => {
 
     await act(async () => fireEvent.click(rows[1]?.querySelector(".thread-pop__row") as HTMLElement));
     await settle(2);
-    expect(row("m-1").classList.contains("ac-msg--focus")).toBe(true);
+    expect(row("m-1").hasAttribute("data-message-focus")).toBe(true);
 
     await act(async () => fireEvent.click(button()));
     await settle(2);
@@ -621,11 +620,10 @@ describe("ghost buttons on a dark or agent-colored surface", () => {
 });
 
 describe("a routine's head", () => {
-  test("no chevron; its tile on the name's line, 6 under a bubble's name as on the phone", async () => {
+  test("its tile stays on the name's line, without a chevron", async () => {
     const css = await sheet("apps/web/src/layout.css");
     expect(css).not.toContain("msg-head__chevron");
     expect(value(css, ".msg-head", "gap")).toBe("8px");
     expect(value(css, ".msg-head .msg-head__tile", "margin-top")).toBeUndefined();
-    expect(value(css, ".ac-msg__bubble-head + .msg-head", "margin-top")).toBe("6px");
   });
 });

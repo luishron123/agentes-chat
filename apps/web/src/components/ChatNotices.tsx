@@ -511,7 +511,9 @@ export function AppAuthorTags({ name, sender }: { name: string; sender: string |
   const { t } = useTranslation();
   return (
     <>
-      <span title={t("integrations.appTip", { name })}>{name}</span>
+      <span className="ac-msg__name" title={t("integrations.appTip", { name })}>
+        {name}
+      </span>
       <span className="msg-reminder">{t("integrations.badge")}</span>
       {sender && (
         <span className="msg-reminder" title={t("integrations.senderTip", { sender, name })}>

@@ -41,11 +41,14 @@ export function InboxImprovements({
   return (
     <View style={styles.list}>
       {proposals.isError ? <RetryLine onRetry={() => void proposals.refetch()} /> : null}
-      {history.slice(0, shown).map((p) => {
+      {history.slice(0, shown).map((p, i, list) => {
         const why = proposalWhy(t, p);
+        // A reason shared by cards in a row is said once, over the first.
+        const prev = i > 0 ? list[i - 1] : undefined;
+        const said = prev !== undefined && proposalWhy(t, prev) === why;
         return (
           <View key={p.id} style={styles.item}>
-            {why ? (
+            {why && !said ? (
               <Text variant="subhead" tone="muted">
                 {why}
               </Text>

@@ -1,3 +1,4 @@
+import type { RunPosition } from "@agenteschat/client/lib/chat";
 import { createContext, type ReactNode, useContext } from "react";
 import type { ViewStyle } from "react-native";
 import { corners, RADIUS } from "@/ui/radius";
@@ -16,29 +17,19 @@ export interface BubblePart {
 export const BubblePartContext = createContext<BubblePart | null>(null);
 export const useBubblePart = () => useContext(BubblePartContext);
 
-/**
- * A bubble's round corners: past half a one-line bubble's height (the words' 23-point line and 12 over and under), so
- * a message of one line reads as a capsule and a longer one as a soft card. Rounder than the app's cards (`RADIUS`), as
- * the system's own message bubbles are.
- */
-export const BUBBLE_RADIUS = 24;
+export const BUBBLE_RADIUS = RADIUS.xl;
 
-/**
- * A conversation's one shape, for every bubble and every card in a message (its tools, what it changed, a request, a
- * file, its work, a proposal): the bubbles' 24 on three corners and the top left cut (6), on the side the words come
- * from (my bubbles mirror it, top right). The same wherever it stands in a run: no corner squares off to join the
- * next one.
- */
-export const MESSAGE_CARD_CORNERS = corners(RADIUS.sm, BUBBLE_RADIUS, BUBBLE_RADIUS, BUBBLE_RADIUS);
+/** Only the two corners facing another bubble in the same run tighten, on the speaker's side. */
+export function bubbleCorners(run: RunPosition, mine: boolean) {
+  const top = run === "mid" || run === "end" ? RADIUS.sm : BUBBLE_RADIUS;
+  const bottom = run === "mid" || run === "start" ? RADIUS.sm : BUBBLE_RADIUS;
+  return mine ? corners(BUBBLE_RADIUS, top, bottom, BUBBLE_RADIUS) : corners(top, BUBBLE_RADIUS, BUBBLE_RADIUS, bottom);
+}
 
-/** A card in a bubble group: the conversation's one shape, as the bubbles above it. */
-export const BUBBLE_PART_CORNERS = MESSAGE_CARD_CORNERS;
-
-/** Someone else's bubble: the conversation's one shape. */
-export const THEIR_BUBBLE_CORNERS = MESSAGE_CARD_CORNERS;
-
-/** My bubble, on the right: the same shape mirrored, its top right cut. */
-export const MY_BUBBLE_CORNERS = corners(BUBBLE_RADIUS, RADIUS.sm, BUBBLE_RADIUS, BUBBLE_RADIUS);
+/** An attachment is a separate piece, with air on every side. Keep the cut corner for the other looks. */
+export const BUBBLE_PART_CORNERS = bubbleCorners("solo", false);
+export const MESSAGE_CARD_CORNERS = corners(RADIUS.sm, 24, 24, 24);
+export const MY_BUBBLE_CORNERS = corners(24, RADIUS.sm, 24, 24);
 
 /**
  * A message in bubbles with no words whose one card is a request (an approval, a question, a secret): its name (`who`)

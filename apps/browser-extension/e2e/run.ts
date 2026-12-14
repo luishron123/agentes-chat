@@ -21,7 +21,7 @@ assert(await Bun.file(resolve(dist, "manifest.json")).exists());
 const manual = process.env.EXTENSION_MANUAL === "1";
 const dark = process.env.EXTENSION_DARK === "1";
 const t = await fixture();
-const { origin, orgId, model, site } = t;
+const { origin, orgId, model, site, other } = t;
 const ctx = await chromium.launchPersistentContext("", {
   executablePath: process.env.CHROME_BIN,
   channel: "chromium",
@@ -39,14 +39,14 @@ const ctx = await chromium.launchPersistentContext("", {
   ],
 });
 const log: string[] = [];
-ctx.on("weberror", (err) => log.push(err.error().message));
+ctx.on("weberror", (err) => log.push(`${err.page()?.url() ?? "worker"} ${err.error().message}`));
 const page = ctx.pages()[0] ?? (await ctx.newPage());
 page.setDefaultTimeout(9_000);
 let panel: Awaited<ReturnType<typeof sidePanel>> | undefined;
 try {
   // Keep the demo isolated, including the app's optional update check.
   await ctx.route(/^https?:\/\//, (route) =>
-    [origin, site].includes(new URL(route.request().url()).origin) ? route.continue() : route.abort(),
+    [origin, site, other].includes(new URL(route.request().url()).origin) ? route.continue() : route.abort(),
   );
   await ctx.addCookies(
     t.owner
@@ -133,7 +133,6 @@ try {
   } else assert(!(await evaluate<boolean>("!!document.querySelector('input')")));
   console.log(manual ? "Manual pairing" : "No-copy pairing from the owner’s Devices dialog");
   await click("Conectar");
-  await allowHost();
   await has("Navegador conectado");
   const agent = page.getByRole("switch", { name: "Dev", exact: true });
   await agent.waitFor();
@@ -322,8 +321,38 @@ try {
   assert.equal(model.results.length, 3);
   assert(!model.results.some((r) => r.isError));
   assert.equal(await reviews(), 0);
-  assert(!(await sw.evaluate<boolean>("chrome.permissions.contains({origins:['http://localhost/*']})")));
   console.log("Same-origin navigation stayed in the original toolbar grant");
+
+  // The agent's own click leads the tab to another site: the grant follows it there, with no question.
+  const partner = `${other}/parceiro`;
+  await work.evaluate(
+    `document.querySelector("main").insertAdjacentHTML("beforeend",'<p><a href="${partner}">Ver parceiro</a></p>')`,
+  );
+  const followed = "Abri a página do parceiro na mesma aba.";
+  model.plan(
+    [{ action: "tabs" }, { action: "read" }, { action: "click", label: "Ver parceiro" }, { action: "read" }],
+    followed,
+  );
+  await tell("Abra a página do parceiro.", true);
+  await answer(followed);
+  assert.equal(work.url(), partner);
+  assert(!model.results.some((r) => r.isError));
+  assert(model.results.at(-1)?.content.includes(`"site":"${other}"`));
+  assert.equal(await reviews(), 0);
+  await agentGroup(sw, 1);
+  await has(new URL(other).host);
+  await picture("06-outro-site");
+  console.log("The grant followed the agent's link to another site without a question");
+
+  // The person's own navigation to another site still ends the sharing. Share the tab again for what follows.
+  await work.goto(`${site}/agenda`);
+  await work.locator("html > div").waitFor({ state: "detached" });
+  await until(async () => (await groups(sw)).length === 0, "end the sharing on the person's own navigation");
+  toolbar();
+  await click("Compartilhar esta aba");
+  await work.locator("html > div").waitFor();
+  await agentGroup(sw, 1);
+  console.log("The person's own navigation to another site ended the sharing");
 
   const addCritical = () =>
     work.evaluate(`(()=>{
@@ -451,31 +480,25 @@ try {
     ],
     selected,
   );
-  await tell("Abra outra aba da lista e selecione Equipe.");
-  await has("Permitir acesso a este site?");
   const opened = ctx.waitForEvent("page", { timeout: 9000 });
-  await click("Permitir acesso");
-  if (!(await sw.evaluate<boolean>("chrome.permissions.contains({origins:['http://localhost/*']})"))) await allowHost();
-  const other = await opened;
+  await tell("Abra outra aba da lista e selecione Equipe.");
+  const newTab = await opened;
   await until(async () => model.results.length === 8 || !!model.results.at(-1)?.isError, "autonomous tab actions");
   assert(!model.results.some((result) => result.isError));
-  assert.equal(await other.locator("select").inputValue(), "Equipe");
+  assert.equal(await newTab.locator("select").inputValue(), "Equipe");
   assert(model.results[3]?.content.includes("Scrolled to 100."));
-  assert(await other.evaluate("document.activeElement===document.querySelector('select')"));
+  assert(await newTab.evaluate("document.activeElement===document.querySelector('select')"));
   await answer(selected);
   await agentGroup(sw, 1);
   const closed = "Fechei a aba que abri.";
   model.plan([{ action: "tabs" }, { action: "close" }], closed);
   await tell("Feche só a aba nova.");
   await answer(closed);
-  assert(other.isClosed() && !work.isClosed());
+  assert(newTab.isClosed() && !work.isClosed());
   assert.deepEqual(await groups(sw), []);
-  assert.equal(await reviews(), beforeSite + 1);
-  await until(
-    async () => !(await sw.evaluate<boolean>("chrome.permissions.contains({origins:['http://localhost/*']})")),
-    "drop permission for the closed site",
-  );
-  console.log("One site grant covered open, navigate, focus, scroll, select, press and close");
+  assert.equal(await reviews(), beforeSite);
+  assert(await sw.evaluate<boolean>("chrome.permissions.contains({origins:['<all_urls>']})"));
+  console.log("Opened, navigated, focused, scrolled, selected, pressed and closed a new tab with no question");
 
   await click("Configurações do navegador");
   await has("Atividade recente");
@@ -486,6 +509,53 @@ try {
   await geometry();
   await click("Voltar");
   console.log("Recent activity expanded to the last five actions with timestamps");
+
+  // The person keeps the extension to the app and a site of their own in the browser's settings. Only a site outside
+  // asks, with how to stop the question. The browser keeps the site allowed there, like the person's own: the
+  // extension cannot take back a site its manifest asks for.
+  const extensionId = new URL(sw.url()).host;
+  const app = `${new URL(origin).protocol}//${new URL(origin).hostname}/*`;
+  const theirs = "https://mine.example.com/*";
+  const granted = async () => (await sw.evaluate<string[]>("chrome.permissions.getAll().then(p => p.origins)")).sort();
+  const extensions = await ctx.newPage();
+  await extensions.goto(`chrome://extensions/?id=${extensionId}`);
+  const siteAccess = (script: string) =>
+    extensions.evaluate(`(async (id) => { const api = chrome.developerPrivate; ${script} })("${extensionId}")`);
+  await siteAccess(`await api.updateExtensionConfiguration({ extensionId: id, hostAccess: "ON_SPECIFIC_SITES" });
+    await api.addHostPermission(id, "${app}");
+    await api.addHostPermission(id, "${theirs}");`);
+  await until(
+    async () => JSON.stringify(await granted()) === JSON.stringify([app, theirs].sort()),
+    "the person's sites",
+  );
+  await picture("11-sites-da-pessoa");
+  await work.bringToFront();
+  const limited = "Abri a agenda com o acesso que você deu.";
+  model.plan([{ action: "open", url: `${site}/agenda` }], limited);
+  const beforeLimited = await reviews();
+  const agenda = ctx.waitForEvent("page", { timeout: 20000 });
+  await tell("Abra a agenda numa aba nova.");
+  await has("Permitir acesso a este site?");
+  await has("Para não perguntar mais, permita a extensão em todos os sites nos detalhes dela.");
+  assert(!(await panel.text()).includes("Acesso negado"));
+  await geometry();
+  await picture("11-site-fora");
+  await click("Permitir acesso");
+  await allowHost();
+  await agenda;
+  await answer(limited);
+  assert.equal(await reviews(), beforeLimited + 1);
+  const lent = `${new URL(site).protocol}//${new URL(site).hostname}/*`;
+  assert((await granted()).includes(lent));
+  const closedLimited = "Fechei a agenda.";
+  model.plan([{ action: "tabs" }, { action: "close" }], closedLimited);
+  await tell("Feche a agenda.");
+  await answer(closedLimited);
+  assert.deepEqual(await granted(), [app, lent, theirs].sort());
+  console.log("With sites limited in the browser, only a site outside asked, and the person's own sites stayed");
+  await siteAccess(`await api.updateExtensionConfiguration({ extensionId: id, hostAccess: "ON_ALL_SITES" });`);
+  await until(async () => (await granted()).includes("<all_urls>"), "every site again");
+  await extensions.close();
 
   await work.bringToFront();
   toolbar();
@@ -515,10 +585,8 @@ try {
   await picture("09-desconectado");
   const local = await sw.evaluate<{ credential?: unknown }>("chrome.storage.local.get('credential')");
   assert(!local.credential);
-  await until(
-    async () => !(await sw.evaluate<string[]>("chrome.permissions.getAll().then(p => p.origins)")).length,
-    "release site permissions",
-  );
+  // Every site stays with the installation, which acts on nothing without a credential.
+  assert(await sw.evaluate<boolean>("chrome.permissions.contains({origins:['<all_urls>']})"));
   console.log("Device requests", JSON.stringify(t.traffic));
   assert.equal(t.traffic.limited, 0, "The real device rate limit must cover the full sequence");
   assert.deepEqual(log, []);

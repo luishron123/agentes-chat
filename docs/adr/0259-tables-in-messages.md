@@ -44,3 +44,25 @@ from the right. A table inside it sat on a second gray (the sunken plate) and it
 - In a conversation of bubbles a table or code card on the phone is a sheet in the page's color with a hairline
   (`useWordsCard`), as the web's already was; an address's pill has no plate there (on the web too), but on a solid
   bubble of mine on the phone, whose dark words a pill keeps on its plate.
+
+## Amendment (2026-12-13) on grouped messages
+
+A group needs to identify each speaker while leaving enough width for a reply. Web and phone now use the
+same grouped bubbles by default in channels and direct messages. A saved choice of layout or tone still wins
+independently for each kind of conversation. Existing memberships need no update.
+
+- In a group, the speaker's name lines up with the first bubble's text. The avatar sits beside the bottom of
+  the last bubble, above any reactions. The rows keep the same left edge as the turn grows. Long names truncate
+  on one line and keep their full accessible label. In direct messages the sides identify the speakers.
+  A swipe on the phone or focus or hover on the web reveals each message's time.
+- Only the latest outgoing text bubble keeps its delivery or read check visible. A reply leaves it in place.
+  Sending another message retires it. The check sits inside the rounded corner, with extra padding on that side
+  only when the check is present. On the web, hovering or focusing an older message reveals its receipt without
+  moving its text. A tap or click opens the receipt details.
+- Flat fills replace the gradient described above. My words use the theme’s action colors by default. The light
+  and strong tones are still available. A table or code block keeps its own reading surface.
+- Consecutive bubbles stand 4 points apart. Only adjoining corners on the speaker’s side tighten from 18 to 6.
+  A new turn has 16 points of space. A divider starts a new turn, and a reaction or attachment interrupts the
+  join without repeating the speaker.
+- A standalone event is centered as a unit. Wrapped lines start under the first word. Its mark and time remain
+  on the first line. A join that names the inviter uses one sentence, such as “Lia added Ada to the channel”.

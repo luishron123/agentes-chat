@@ -1779,6 +1779,7 @@ export function createModelGateway(deps: ModelGatewayDeps) {
         ...(call.tools ? { tools: call.tools } : {}),
         outputSchema: call.outputSchema,
         effort: call.effort,
+        ...(call.kind === "summary" ? { promptCache: false as const } : {}),
         signal: call.signal,
       };
       const base = {

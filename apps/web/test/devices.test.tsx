@@ -268,17 +268,20 @@ describe("Settings › Devices", () => {
       "Ana's iMac",
       "Ana's iPhone 15",
     ]);
+    // Whose it is and who can use it: one icon, its hint's words.
+    const access = (r: Element | undefined) => r?.querySelector(".dv-row__people [hidden]")?.textContent;
+    expect(rows[2]?.querySelector(".dv-row__people button")?.getAttribute("aria-label")).toBe("Who can use it");
     const pixel = rows[2] as HTMLElement;
     expect(pixel.classList.contains("dv-row--child")).toBe(true);
     expect(pixel.querySelector(".dv-status")?.textContent).toBe("In use by Lia");
     expect(pixel.querySelector(".dv-row__detail")?.textContent).toMatch(/^for Rui since /);
-    expect(pixel.querySelector(".dv-row__who")?.textContent).toBe("Everyone, phone only");
+    expect(access(pixel)).toEndWith("Everyone, phone only");
     const iphone = rows[3] as HTMLElement;
     expect(iphone.querySelector(".dv-status")?.getAttribute("data-status")).toBe("needs");
     expect(iphone.querySelector(".dv-row__detail")?.textContent).toBe("Turn on Developer Mode");
-    expect(iphone.querySelector(".dv-row__who")?.textContent).toBe("Same as its Mac");
+    expect(access(iphone)).toEndWith("Same as its Mac");
     expect(rows[4]?.querySelector(".dv-status")?.textContent).toBe("Busy 1/1");
-    expect(rows[4]?.querySelector(".dv-row__owner")?.textContent).toBe("Workspace");
+    expect(access(rows[4])).toStartWith("Workspace");
     expect(rows[6]?.querySelector(".dv-row__detail")?.textContent).toMatch(/^last seen /);
     expect(rows[7]?.querySelector(".dv-row__detail")?.textContent).toBe("with Ana's iMac");
     // The workspace computer has no menu.
@@ -1324,7 +1327,9 @@ describe("iPhones over Wi-Fi", () => {
       devices.set(wifiIphoneAs({ kind: "ready" })),
     );
     expect(document.querySelector(".dv-facts")?.textContent).toContain("ConnectionWi-Fi");
-    await click(screen().getByRole("button", { name: "Stop using over Wi-Fi" }));
+    // Letting it go is in the page's ⋯, not a red button under it.
+    const menu = await openMenu(screen().getByRole("button", { name: "Sam's iPhone 16 actions" }));
+    await click(within(menu).getByRole("menuitem", { name: "Stop using over Wi-Fi" }));
     const dialog = screen().getByRole("dialog", { name: "Stop using Sam's iPhone 16 over Wi-Fi?" });
     expect(dialog.textContent).toContain("Agents can't reach it any more. Pick it again on its Mac to use it.");
     await click(within(dialog).getByRole("button", { name: "Stop using over Wi-Fi" }));

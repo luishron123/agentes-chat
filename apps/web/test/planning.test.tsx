@@ -705,8 +705,8 @@ describe("Issue detail", () => {
   test("Pedir à Ada: assigns the agent, moves to Em andamento and logs it", async () => {
     await go("issues/131");
     const ask = screen().getByRole("region", { name: "Pedir a um agente" });
-    expect(ask.textContent).toContain("Pedir à Ada para fazer esta tarefa");
-    expect(ask.textContent).toContain("A Ada lê o que precisa, comenta o plano aqui e faz.");
+    // Its buttons alone: no title over them, no sentence about how the agent works.
+    expect(ask.textContent).not.toContain("comenta o plano aqui");
     await click(within(ask).getByRole("button", { name: "Pedir à Ada" }));
     await settle(6);
     expect(screen().queryByRole("region", { name: "Pedir a um agente" })).toBeNull();
@@ -862,7 +862,8 @@ describe("Rotinas", () => {
     // Two lines: its name, then when it runs and the next run. Where it delivers and its runs are in its details.
     expect(weekly.textContent).not.toContain("entrega em #eng");
     expect(weekly.textContent).toContain("Toda semana, seg, às 09:00");
-    expect(weekly.textContent).toMatch(/Próxima/);
+    // When it runs next: "Roda agora" in the minute it is due (Mondays at 12:00 UTC), else its time.
+    expect(weekly.textContent).toMatch(/Próxima|Roda agora/);
     // No money on the rows.
     expect(weekly.textContent).not.toContain("US$");
     expect(within(weekly).queryByRole("img", { name: /^(Últimas execuções|Nenhuma execução)/ })).toBeNull();

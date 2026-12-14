@@ -144,26 +144,34 @@ export function BoardThumb({ thumbs }: { thumbs: DashboardSummary["thumbs"] }) {
   );
 }
 
-/**
- * "Created by Theo · 4 widgets", "Created by you · 1 widget"; with `count` false only who made it (a board's bar,
- * where its meta line already counts the widgets).
- */
-export function useBoardByline() {
+/** Who sees a board and who made it, in words: what a tap on the bar's globe or lock says to someone who can't share it. */
+export function useBoardAudience() {
   const { t } = useTranslation();
-  return (board: Pick<DashboardSummary, "owner" | "mine" | "widgetCount">, count = true) => {
-    const by = board.owner
-      ? board.owner.kind === "person" && board.mine
-        ? t("dashboards.meta.byYou")
-        : t("dashboards.meta.by", { name: board.owner.name })
-      : null;
-    const widgets = count ? t("dashboards.meta.widgets", { count: board.widgetCount }) : null;
-    return [by, widgets].filter(Boolean).join(" · ");
+  const roles = useCustomRoles();
+  return (board: Pick<Dashboard, "audience" | "roleIds" | "owner" | "mine">) => {
+    const who =
+      board.audience === "workspace"
+        ? t("dashboards.audience.workspace")
+        : board.audience === "roles"
+          ? roles
+              .filter((r) => board.roleIds.includes(r.id))
+              .map((r) => r.name)
+              .join(", ") || t("dashboards.audience.roles")
+          : t("dashboards.audience.private");
+    // A board only you see leaves out who made it, as the web's.
+    const by =
+      board.owner && board.audience !== "private"
+        ? board.owner.kind === "person" && board.mine
+          ? t("dashboards.meta.byYou")
+          : t("dashboards.meta.by", { name: board.owner.name })
+        : undefined;
+    return { title: who, ...(by ? { subtitle: by } : {}) };
   };
 }
 
 /**
- * A board in the Dashboards list: its thumbnail, its name, who made it, and the chevron (who sees it is its group's
- * header), on a grouped row's measures (`GROUPED_ROW`). Its own row because the thumbnail is wider than a row's
+ * A board in the Dashboards list: its thumbnail, its name (a line under it only for the one on Home), and the
+ * chevron (who sees it is its group's header), on a grouped row's measures (`GROUPED_ROW`). Its own row because the thumbnail is wider than a row's
  * leading column; it lights a beat after the finger lands, as the grouped rows do. On iOS, as a grouped row of two
  * lines, nothing stands on the middle of the name and who made it: the thumbnail's top is with the name's line and the
  * chevron on it. Android centres them on the two lines, as Material's list item.
@@ -176,7 +184,7 @@ export function BoardRow({
 }: {
   board: Pick<DashboardSummary, "thumbs">;
   title: string;
-  sub: string;
+  sub?: string | undefined;
   onPress: () => void;
 }) {
   const titleLine = textLineOf("body", useFontScale());
@@ -185,7 +193,7 @@ export function BoardRow({
       hold
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={[title, sub].join(", ")}
+      accessibilityLabel={[title, sub].filter(Boolean).join(", ")}
       style={[styles.boardRow, IOS ? styles.boardRowTop : null]}
     >
       <BoardThumb thumbs={board.thumbs} />
@@ -193,9 +201,11 @@ export function BoardRow({
         <Text variant="body" numberOfLines={1} style={styles.semibold}>
           {title}
         </Text>
-        <Text variant="footnote" tone="faint" numberOfLines={1}>
-          {sub}
-        </Text>
+        {sub ? (
+          <Text variant="footnote" tone="faint" numberOfLines={1}>
+            {sub}
+          </Text>
+        ) : null}
       </View>
       {/* iOS's chevron (Android marks none, and an empty box would still take the row's gap). */}
       {IOS ? (
@@ -208,38 +218,6 @@ export function BoardRow({
 }
 
 const IOS = Platform.OS === "ios";
-
-/** Who sees a board, as its meta line says it: the whole workspace, its roles (each with its mark), or only you. */
-export function AudienceLine({ board, after }: { board: Pick<Dashboard, "audience" | "roleIds">; after?: string }) {
-  const { t } = useTranslation();
-  const { colors: c } = useTheme();
-  const roles = useCustomRoles();
-  const picked = roles.filter((r) => board.roleIds.includes(r.id));
-  return (
-    <View style={styles.audience}>
-      <Icon name={board.audience === "workspace" ? "globe" : "lock"} size={13} color={c.muted} />
-      {board.audience === "roles" ? (
-        picked.map((r) => (
-          <View key={r.id} style={styles.role}>
-            <RoleMark color={r.color} icon={r.icon} size={14} />
-            <Text variant="footnote" tone="muted" style={styles.semibold}>
-              {r.name}
-            </Text>
-          </View>
-        ))
-      ) : (
-        <Text variant="footnote" tone="muted" style={styles.semibold}>
-          {board.audience === "workspace" ? t("dashboards.audience.workspace") : t("dashboards.audience.private")}
-        </Text>
-      )}
-      {after ? (
-        <Text variant="footnote" tone="faint">
-          {`· ${after}`}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
 
 /**
  * An agent asks to show this board to more people (ADR 0135 §11): only the person it asked decides, here or in
@@ -478,12 +456,9 @@ export function SizeFootprint({ size }: { size: WidgetSize }) {
 export function AudienceFields({
   draft,
   onChange,
-  members,
 }: {
   draft: AudienceDraft;
   onChange: (draft: AudienceDraft) => void;
-  /** People in the workspace now (the workspace option's hint). */
-  members: number;
 }) {
   const { t } = useTranslation();
   const roles = useCustomRoles();
@@ -538,13 +513,16 @@ export function AudienceFields({
   const seers = roleNamesOf(draft.roleIds, roles);
   return (
     <>
-      <GroupedHeader>{t("dashboards.audience.label")}</GroupedHeader>
+      {/* What showing it exposes, behind the header's ⓘ: only who asks needs it. */}
+      <GroupedHeader
+        hint={{ name: t("common.about", { label: t("dashboards.audience.label") }), text: t("widgets.exposure") }}
+      >
+        {t("dashboards.audience.label")}
+      </GroupedHeader>
       <GroupedList>
         <GroupedRow
           icon="globe"
           label={t("dashboards.audience.workspace")}
-          sub={t("dashboards.audience.workspaceHint", { count: members })}
-          subLines={2}
           checked={draft.audience === "workspace"}
           onPress={() => pick("workspace")}
         />
@@ -582,13 +560,6 @@ export function AudienceFields({
           </>
         )
       ) : null}
-      {/* What showing it exposes, under who sees it (under who edits it read as about editing). A footer like the
-          others, from the section's edge: an icon before it set it in from them. */}
-      <GroupedFooter
-        hint={{ name: t("common.about", { label: t("dashboards.audience.label") }), text: t("widgets.exposure") }}
-      >
-        {t("widgets.exposureShort")}
-      </GroupedFooter>
       {draft.audience === "private" ? null : (
         <>
           <GroupedHeader>{t("dashboards.edit.label")}</GroupedHeader>
@@ -624,8 +595,6 @@ const styles = StyleSheet.create({
   },
   // iOS: the thumbnail, the words and the chevron from the name's line down, the row's room unchanged.
   boardRowTop: { alignItems: "flex-start" },
-  audience: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 },
-  role: { flexDirection: "row", alignItems: "center", gap: 4 },
   proposal: {
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,

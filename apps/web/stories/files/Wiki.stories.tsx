@@ -167,7 +167,10 @@ export const DeleteSelected: StoryObj = screen(wiki, {
 /** Import: Obsidian vaults and GitHub notes. */
 export const Import: StoryObj = screen(wiki, {
   play: async () => {
-    await press(/Import/);
+    // Import is in the home's more menu.
+    const head = document.querySelector(".ac-pagehead") as HTMLElement;
+    await userEvent.click(await within(head).findByRole("button", { name: "More options" }, { timeout: 5000 }));
+    await press(/Import/, "menuitem");
     await dialogOpen();
   },
 });

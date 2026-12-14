@@ -213,17 +213,15 @@ html:not([data-pointer]) .issues-stalled__title:focus-visible {
   gap: 12px;
   align-items: flex-start;
 }
+/* No fill or outline: the head names the column and its cards sit on the page. The padding stays, for the drop
+   outline and the cards' shadows. */
 .issues-col {
   flex: 1 1 0;
   min-width: var(--cw);
   min-height: 180px;
   padding: 8px;
   border-radius: var(--radius-section);
-  background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--line);
-  transition:
-    background 0.15s,
-    box-shadow 0.15s;
+  transition: box-shadow 0.15s;
 }
 /* Folded: a strip with its mark, count and name down it, the whole strip the button that opens it. A card dropped on
    it goes in; one moved in with the keyboard opens the column around itself. */
@@ -1475,20 +1473,18 @@ html:not([data-pointer]) .issues-dest:focus-visible {
 }
 
 /* The agent's work: live steps, or stalled. */
+/* "Ada is working on it" on the page itself, as the sections are. Stalled, it is outlined: it waits on someone. */
 .issue-work {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px;
-  border-radius: 16px;
-  background: var(--sunken);
-  box-shadow: var(--sunken-edge, none);
-  overflow: hidden;
 }
 .issue-work.is-stalled {
-  background: transparent;
+  padding: 12px;
+  border-radius: 16px;
   box-shadow: inset 0 0 0 1.5px var(--line2);
+  overflow: hidden;
 }
 /* The face and Stop on the title's first line (`.ac-iconline`), when the title wraps too. */
 .issue-work__head {
@@ -1581,16 +1577,12 @@ html:not([data-pointer]) .issues-dest:focus-visible {
   max-width: none;
 }
 
-/* "Pedir a um agente". */
+/* "Pedir a um agente": its buttons on a line, no box. */
 .issue-ask {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 14px;
-  border-radius: 16px;
-  box-shadow: inset 0 0 0 1.5px var(--line2);
 }
-/* A MediaRow: the face and the ask on one line, what it does under them; the two read as one. */
 .issue-ask__row {
   row-gap: 4px;
 }

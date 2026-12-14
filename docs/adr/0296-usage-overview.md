@@ -101,3 +101,38 @@ account, through `plan-usage.ts`'s `planWindowParts` and `planUsageForView`) and
    hours says when it was read ("week: last read Sep 28"); those no agent thinks with now under their own heading.
    The API's line takes a meter as thin as a plan's compact one (the kit's `Meter size="sm"`) and where its month
    ends at this pace ("~US$ 6.60 by the end of the month", or the day it passes the budgets).
+
+## Addendum (2026-12-14): every account, or one
+
+Code: `orgUsageOverview` takes an account (`GET …/usage/overview?period=&account=`) and lists where the period's
+tokens went in every view (`sources`, each with its key, kind, account, agents, windows or the API's budget, tokens,
+answers and cost) and each day's tokens by source (`days[].sources`); the apps' words in
+`packages/client/src/lib/usage-overview.ts` (`overviewSources`, `sourceSeries`, `sourceState`, `sourceLine`,
+`sourceSubline`, `sourcePickLine`, `sourceNote`, `outlookSource`, `accountLost`); web `UsageOverview.tsx`
+(`AccountPick`, `AccountView`, `AccountList`), phone `overview.tsx` (`Choices`, `SourceList`) and `logic.ts`
+(`overviewShown`). Tests: the ones above and the phone's `apps/mobile/test/features/usage-overview.test.ts`.
+
+1. **Why.** Uso answered for the account that runs out first and gave the others a line each: someone with several
+   accounts could not see how much each one used, nor one account's own window unless it was the answer. A usage
+   dashboard opens on everything and narrows to one source, and Uso now does too.
+2. **Every account or one**, picked beside the period (the web's toolbar, a list at the top on the phone): "All
+   accounts", then each account by its logo and name, with its plan and what tells two of one name apart. The server
+   narrows every number to the account picked and still lists them all, so the picker never empties.
+3. **Every account's view**: the answer (its chart moves into the account's own view, which "See details" opens), then
+   how much was used, by day and account (the four biggest, the rest as one), the list by account, by model and agent,
+   and by kind of token. The list by account takes the place of the other accounts' lines: each account by its share
+   of the period (its tone in the chart, tokens, share, cost and answers), where it stands now in its level's colour
+   (a plan's tightest windows and alert, the API's month and pace, or why no numbers show), what it is (its plan,
+   where it is, who thinks with it, its logins), and the accounts the period didn't use under their own heading. A row
+   opens that account's view from its start.
+4. **One account's view**: its own window so far and at this pace (the fullest of its week and month, whether agents
+   think with it now or not, or the API's month against its budgets), else one line on why there is none (no agent on
+   the API, a maker that doesn't tell, no reading yet, an account removed, use from before accounts were recorded).
+   Then its limits now, every window as AI accounts shows them, and its own use in the period by day and model, by
+   model and agent, and by kind.
+5. **What a source is.** A plan account, one seat's logins as one (keyed by its first login: any login of the seat
+   narrows to it), the API, an account removed since (its use stays counted), and a plan's use from before accounts
+   were recorded (`plan:<kind>`). An account the server no longer knows narrows to nothing, and the apps go back to
+   every account.
+6. **Older apps.** Every account's view still sends `outlook`, `accounts` and `api` as before, and one account's view
+   sends neither list. A phone app reading a server that lists no `sources` shows the overview as it was.

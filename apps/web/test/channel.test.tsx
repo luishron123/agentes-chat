@@ -60,7 +60,11 @@ describe("Canal", () => {
     expect(ask?.querySelector(".ac-mention")?.textContent).toBe("@Ada");
     // Ada was asked in the channel, so her reply is in the channel.
     const reply = articles.find((a) => a.textContent?.includes("Achei a causa"));
-    expect(reply?.querySelector(".ac-avatar--agent")).not.toBeNull();
+    // Ada's approval request closes the same turn. Her name leads it and her avatar sits beside the request.
+    expect(reply?.querySelector(".ac-msg__author")?.textContent).toContain("Ada");
+    expect(reply?.querySelector(".ac-msg__bubble-face")).toBeNull();
+    const request = articles.find((a) => a.dataset.messageId === "msg-card");
+    expect(request?.querySelectorAll(".ac-msg__bubble-face .ac-avatar--agent")).toHaveLength(1);
     expect(reply?.querySelector("code")?.textContent).toBe("expires_at");
     // No standing footer under the composer: the hint only shows while an agent works (or the channel is locked).
     expect(document.querySelector(".ac-composer__hint")).toBeNull();

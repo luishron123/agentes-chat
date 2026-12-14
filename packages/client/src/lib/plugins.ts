@@ -13,6 +13,7 @@ const WORDS = {
   telegram: "telegram",
   "app-store-connect": "appStoreConnect",
   "google-play": "googlePlay",
+  heygen: "heygen",
 } as const satisfies Record<PluginId, string>;
 
 export type PluginWords = (typeof WORDS)[PluginId];

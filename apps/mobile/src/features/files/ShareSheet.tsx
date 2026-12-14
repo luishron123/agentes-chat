@@ -294,7 +294,6 @@ function Form({
             )}
           />
         </View>
-        <GroupedFooter>{t(modeKey(org, "share.admins"))}</GroupedFooter>
         {readOnly ? null : <Button variant="primary" wide label={t("common.save")} onPress={keep} />}
         <Button variant="secondary" wide icon="link" label={t("publicLink.workspace")} onPress={() => void copy()} />
         {!readOnly || (publicChannel && a.myAccess === "edit") ? <PublicLink target={{ artifactId: a.id }} /> : null}

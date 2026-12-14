@@ -584,17 +584,16 @@ describe("a message sent through an AI app", () => {
         createdAt: new Date(Date.now() - 60_000).toISOString(),
         meta: via ? { via } : {},
       }) as Message;
+    const claude = { kind: "app", grantId: "g", name: "Claude", brand: "claude", host: "claude.ai" };
     state.messages = [
-      message(
-        "m1",
-        { kind: "app", grantId: "g", name: "Claude", brand: "claude", host: "claude.ai" },
-        { type: "person", id: me },
-      ),
+      message("m1", claude, { type: "person", id: me }),
+      message("m1b", claude, { type: "person", id: me }),
       message(
         "m2",
         { kind: "app", grantId: "g2", name: "Script do Blender", brand: null, host: null },
         { type: "person", id: me },
       ),
+      message("m2b", null, { type: "person", id: me }),
       // Only people's messages: an agent's meta never draws it.
       message(
         "m3",
@@ -606,6 +605,10 @@ describe("a message sent through an AI app", () => {
     await settle(8);
     const tags = [...document.querySelectorAll(".msg-via")] as HTMLElement[];
     expect(tags.map((tag) => tag.textContent)).toEqual(["via Claude", "via Script do Blender"]);
+    expect(tags.map((tag) => tag.closest("article")?.dataset.messageId)).toEqual(["m1", "m2"]);
+    for (const tag of tags) expect(tag.closest(".ac-visually-hidden")).toBeNull();
+    expect(document.querySelector('[data-message-id="m1b"]')?.getAttribute("data-run")).toBe("end");
+    expect(document.querySelector('[data-message-id="m2b"]')?.getAttribute("data-run")).toBe("solo");
     expect(tags[0]?.querySelector(".ac-brand")?.getAttribute("data-mark")).toBe("claude");
     expect(tags[0]?.getAttribute("title")).toBe("Enviada por Walter pelo Claude, um app conectado");
     expect(tags[1]?.querySelector(".ac-brand")).toBeNull();

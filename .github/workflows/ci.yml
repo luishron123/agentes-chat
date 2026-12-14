@@ -31,7 +31,7 @@ permissions:
 
 env:
   # The previous app for the full interactive and additive-migration compatibility checks.
-  COMPAT_REVISION: b73518e7743ce90d4958b0b778637131436a33fc
+  COMPAT_REVISION: d16a517a7879bd6d97862eab4a3a076fe88f7f8f
   APP_IMAGE: ghcr.io/agentes-chat/agentes
   BACKUP_IMAGE: ghcr.io/agentes-chat/backup
   SPEECH_IMAGE: ghcr.io/agentes-chat/speech
@@ -351,7 +351,7 @@ jobs:
     name: Conversations and reviews (Chrome and WebKit)
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
     runs-on: ${{ vars.CI_REVIEW_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 18
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - *setup-bun
@@ -392,6 +392,18 @@ jobs:
           path: review-checks
           if-no-files-found: ignore
           retention-days: 3
+
+      # A separate profile and X11 display. The fixture serves its own pages and simulated model.
+      - uses: ./.github/actions/chrome-for-testing
+      - name: Browser extension on isolated test sites
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth xdotool scrot locales
+          sudo locale-gen pt_BR.UTF-8
+          bun run --cwd apps/browser-extension typecheck:e2e
+          LANG=pt_BR.UTF-8 LANGUAGE=pt_BR:pt xvfb-run -a -s '-screen 0 1440x970x24 -nolisten tcp' bun run --cwd apps/browser-extension e2e
 
   # The backend suite (PGlite, servers) on five runners at once. One file after another, a third of it took
   # 13 to 20 minutes on a runner whose other cores sat idle (2026-11-10), so each runner now spreads its files
@@ -795,6 +807,8 @@ jobs:
           # Separate commands: bash -e ignores a failure on the left of &&.
           curl -fs "$URL/" -o index.html
           grep -q 'id="root"' index.html
+          curl -fs "$URL/downloads/agentes-chat-chromium.zip" -o browser.zip
+          unzip -p browser.zip manifest.json | jq -e --arg version "$(jq -r .version apps/browser-extension/package.json)" '.version == $version'
           curl -fs "$URL/runner/agentes-runner.mjs" -o runner.mjs
           test "$(head -1 runner.mjs)" = '#!/usr/bin/env node'
           curl -fs "$URL/install" | cmp - install.sh
@@ -846,6 +860,8 @@ jobs:
           done
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select is_nullable from information_schema.columns where table_name='usage_records' and column_name='cost_estimated'" | grep -x NO
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready from pg_index where indexrelid=to_regclass('public.agent_works_handed_thread_id_channel_id_index')" | grep -x t
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from pg_index where indexrelid in (to_regclass('public.search_documents_fold_tsv_idx'), to_regclass('public.search_documents_fold_pending_idx')) and indisvalid and indisready" | grep -x 2
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select tgenabled from pg_trigger where tgrelid='search_documents'::regclass and tgname='search_documents_fold_tsv'" | grep -x O
           docker compose stop agentes
           docker compose run --no-deps -d --name previous --service-ports "${mounts[@]}" agentes
           wait_for_app() {

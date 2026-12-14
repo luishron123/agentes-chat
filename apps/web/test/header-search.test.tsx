@@ -191,7 +191,7 @@ describe("the header search (Discord's)", () => {
     await act(async () => fireEvent.click(within(group).getByRole("button", { name: "Ir para a mensagem de Ada" })));
     await settle(4);
     expect(results()).toBeNull();
-    expect(row("m-2").classList.contains("ac-msg--focus")).toBe(true);
+    expect(row("m-2").hasAttribute("data-message-focus")).toBe(true);
     expect((document.querySelector(".channel__col") as HTMLElement).inert).toBe(false);
     // The words stay in the field: Enter brings the results back.
     expect(box().value).toBe("achei");
@@ -233,7 +233,7 @@ describe("the header search (Discord's)", () => {
     await act(async () => fireEvent.click(jump));
     expect((jump as HTMLButtonElement).disabled).toBe(true);
     release();
-    await waitFor(() => expect(row("h-3")?.classList.contains("ac-msg--focus")).toBe(true), { timeout: 10_000 });
+    await waitFor(() => expect(row("h-3")?.hasAttribute("data-message-focus")).toBe(true), { timeout: 10_000 });
     expect(pages.mock.calls.at(-1)?.[2]).toMatchObject({ around: "h-3", limit: 200 });
     expect(results()).toBeNull();
   }, 15_000);
@@ -273,7 +273,7 @@ describe("the header search (Discord's)", () => {
       await settle(6);
     };
     await goToReply();
-    expect(row("m-reply").classList.contains("ac-msg--focus")).toBe(true);
+    expect(row("m-reply").hasAttribute("data-message-focus")).toBe(true);
     expect(within(thread() as HTMLElement).getByRole("heading", { level: 1 })).toBeTruthy();
     expect(router.state.location.search).toEqual({ thread: "m-1", tm: "m-reply" });
 
@@ -347,7 +347,7 @@ describe("the header search (Discord's)", () => {
     await settle(8);
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${GENERAL_ID}`);
     expect(router.state.location.search).toEqual({ m: "m-general" });
-    expect(row("m-general").classList.contains("ac-msg--focus")).toBe(true);
+    expect(row("m-general").hasAttribute("data-message-focus")).toBe(true);
     expect(results()).toBeNull();
     expect(box().value).toBe("zebra");
 
@@ -358,7 +358,7 @@ describe("the header search (Discord's)", () => {
     await settle(8);
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
     expect(router.state.location.search).toEqual({ thread: "m-1", tm: "m-reply" });
-    expect(row("m-reply").classList.contains("ac-msg--focus")).toBe(true);
+    expect(row("m-reply").hasAttribute("data-message-focus")).toBe(true);
     await act(async () => fireEvent.click(screen().getByRole("button", { name: "Voltar aos resultados" })));
     await settle(2);
     expect(results()).toBeTruthy();
@@ -405,7 +405,7 @@ describe("the header search (Discord's)", () => {
     await act(() => new Promise((r) => setTimeout(r, 200)));
     await settle(6);
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${GENERAL_ID}`);
-    expect(row("m-new").classList.contains("ac-msg--focus")).toBe(true);
+    expect(row("m-new").hasAttribute("data-message-focus")).toBe(true);
     expect(document.body.textContent).not.toContain("Essa mensagem não está disponível.");
   });
 
@@ -450,7 +450,7 @@ describe("the header search (Discord's)", () => {
     await settle(4);
     expect(screen().queryByRole("complementary", { name: "Thread" })).toBeNull();
     expect(results()).toBeNull();
-    expect(row("m-1").classList.contains("ac-msg--focus")).toBe(true);
+    expect(row("m-1").hasAttribute("data-message-focus")).toBe(true);
   });
 
   test("a DM's hit: there with the results closed, the words kept; Enter brings them back, the × closes them", async () => {
@@ -466,7 +466,7 @@ describe("the header search (Discord's)", () => {
     await act(async () => fireEvent.click(within(inDm).getByRole("button", { name: "Ir para a mensagem de Ada" })));
     await settle(8);
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/dm/agent/${ADA_ID}`);
-    expect(row(`m-${dm}`).classList.contains("ac-msg--focus")).toBe(true);
+    expect(row(`m-${dm}`).hasAttribute("data-message-focus")).toBe(true);
     expect(results()).toBeNull();
     expect(box().value).toBe("zebra");
     await enter();

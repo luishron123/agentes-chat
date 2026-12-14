@@ -107,3 +107,36 @@ goes on one agent, runs on that agent's computer, and asks only for what the per
 - WhatsApp messages starting an agent's run (they are read when the agent looks).
 - Windows computers.
 - A routine offered when an install is done, other than Telegram's.
+
+## Addendum of 2026-12-14: HeyGen, signed in with a code typed on its page
+
+HeyGen makes AI avatar videos. Its MCP server signs in only with OAuth, for the clients HeyGen lists, and this server
+isn't one of them. Composio connects HeyGen only with a key the person pastes, which ADR 0107 keeps out of the store.
+So HeyGen is a plugin around HeyGen's own program, `heygen` (heygen-com/heygen-cli, Apache-2.0, 0.13.0 pinned), signed
+in to the person's own account.
+
+1. **A new step, `device`.** HeyGen's program signs in with OAuth's device flow (`heygen auth login --device`): it asks
+   HeyGen for a code, prints HeyGen's page and the code, and waits for a person to type the code there. The server runs
+   it as a background sign-in (§5) and shows the page and the code in the store's flow, as WhatsApp's code to type
+   (§6). The person opens HeyGen's page from there (which also copies the code), signs in to the account the agent
+   will use and types the code. Nobody sees a terminal. The program asks for a terminal before it signs in, so the
+   script gives it one: `script` (util-linux's `script -qfc "exec …"` on Linux, `script -q /dev/null …` on macOS), with
+   `TERM=dumb` so it asks the terminal nothing. Stopping the sign-in ends the program too (`STOP_LOGIN`).
+2. **What the server reads.** The page only when it's a `heygen.com` address, the code (4 to 24 letters, digits and
+   dashes) upper-cased (`heygenDevicePrompt`), and how the program ended (`heygenDeviceEnd`): signed in goes on to
+   `check`, a code that ran out (`expired_token`) waits for the person to ask for another, a refusal (`access_denied`)
+   is `signin_refused`, anything else `signin_failed` with the program's last words. The step lasts 10 minutes, as
+   HeyGen's code does. `check` reads the account's email from `heygen user me get`.
+3. **Its launcher.** `heygen` runs with its settings and session in the plugin's folder (`HEYGEN_CONFIG_DIR`), no
+   update check, no analytics and JSON output. The variables that would point it at another address or another sign-in,
+   and so send the account's token there, are cleared (`HEYGEN_CLEARED`), and the agent may not set any of them
+   (`command-policy.ts`). 0.13.0 names the API's address as its sign-in's `resource`, which HeyGen refuses for the
+   program's client ("Requested resource does not match this client's registered resource"). HeyGen registered that
+   client for `https://api2.heygen.com`, so the launcher names it (`HEYGEN_OAUTH_RESOURCE`, `HEYGEN_SIGN_IN_RESOURCE`).
+   The program sends it only in that one request, and the line goes when a build fixes it.
+4. **What asks.** Every `heygen` command that makes, changes or deletes something in HeyGen (`create`, `update`,
+   `delete`, `generate`, `send`, `stop`, `rotate-secret`, `feedback`) asks a person, and so does signing in or out.
+   The agent is told never to sign it in or out itself.
+5. **In the store.** HeyGen sits in Marketing, with no notice. Done says in one line who the agent makes videos as.
+
+Not in this version: HeyGen's MCP server, until HeyGen lists this server's sign-in. An API key. Windows computers.

@@ -22,7 +22,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOrg } from "@/providers/org";
 import {
   Button,
-  Chip,
   EmptyState,
   Filters,
   GroupedList,
@@ -42,11 +41,9 @@ import { router } from "@/ui/navigation";
 import { MemoryFix } from "../agents/AgentProfileScreen";
 import { canEditMemories } from "../agents/logic";
 import { useMemoryOriginText } from "../agents/useMemoryOriginText";
-import { StarCard, StarStrip } from "../constellation/Constellation";
-import { aroundStar, memoryMap } from "../constellation/logic";
 import { useOpenDm } from "../new/useOpenDm";
 import { useFailed } from "../routines/hooks";
-import { confirmAction, Gap } from "../settings/parts";
+import { confirmAction, Gap, moreAction } from "../settings/parts";
 import { Face } from "../shared/Face";
 import { FirstUse, LoadFailed, NoResults } from "../shared/FirstUse";
 import { useColors, useDirectory, useMeId, useOrgId, usePullRefresh } from "../shared/hooks";
@@ -59,8 +56,7 @@ import { agentFilters, inAgent, justLearned, mostUsed, searchMemories } from "./
 const openMemory = (id: string) => router.push(`/memory/${id}`);
 
 /**
- * Memória, pushed from Você: what the agents learned as a sky (each agent with its memories; pages live in the wiki's
- * own map), the search, a filter per agent, what they learned last and what they use most.
+ * Memória, pushed from Você: the search, a filter per agent, what they learned last and what they use most.
  */
 export function MemoryScreen({ agent: initialAgent }: { agent?: string } = {}) {
   const { t, i18n } = useTranslation();
@@ -74,12 +70,9 @@ export function MemoryScreen({ agent: initialAgent }: { agent?: string } = {}) {
   const lodi = rightHandOf(dir.agents);
   const [q, setQ] = useState("");
   const [agent, setAgent] = useState(initialAgent || "all");
-  const [picked, setPicked] = useState<string | null>(null);
   const search = useDeferredValue(q.trim());
   const shown = useMemo(() => inAgent(memories.data ?? [], agent), [memories.data, agent]);
-  const map = useMemo(() => memoryMap(shown, dir.agents), [shown, dir.agents]);
-  const selected = map.stars.find((s) => s.id === picked) ?? map.stars.find((s) => s.kind === "memory") ?? null;
-  // The sky and the search's results cross-fade as a search starts and ends, and fade in when they load.
+  // The lists and the search's results cross-fade as a search starts and ends, and fade in when they load.
   const reduced = useReducedMotion();
   const fade = reduced ? {} : { entering: FadeIn.duration(160), exiting: FadeOut.duration(120) };
   const when = (iso: string) => relativeTime(t, i18n.language, iso);
@@ -102,14 +95,6 @@ export function MemoryScreen({ agent: initialAgent }: { agent?: string } = {}) {
   const found = useMemo(() => (search ? searchMemories(shown, search) : []), [shown, search]);
   const recent = useMemo(() => justLearned(shown), [shown]);
   const used = useMemo(() => mostUsed(shown), [shown]);
-  const subtitle = !selected
-    ? ""
-    : selected.kind === "agent"
-      ? t("mobile.memory.agentLine", { count: shown.filter((m) => m.agentId === selected.id).length })
-      : t("mobile.memory.line", {
-          name: dir.nameOf({ type: "agent", id: selected.agentId ?? null }),
-          count: selected.weight,
-        });
   return (
     <PushedLargeTitle
       title={t("mobile.memory.title")}
@@ -150,10 +135,7 @@ export function MemoryScreen({ agent: initialAgent }: { agent?: string } = {}) {
         <Filters
           items={agentFilters(memories.data ?? [], dir.agents, t("mobile.memory.all"))}
           value={agent}
-          onChange={(k) => {
-            setAgent(k);
-            setPicked(null);
-          }}
+          onChange={setAgent}
         />
       ) : null}
       {search ? (
@@ -164,18 +146,8 @@ export function MemoryScreen({ agent: initialAgent }: { agent?: string } = {}) {
             found.map(row)
           )}
         </Animated.View>
-      ) : selected ? (
-        <Animated.View key="sky" {...fade}>
-          <StarCard
-            label={t("mobile.memory.sky")}
-            count={shown.length}
-            map={map}
-            selected={selected.id}
-            onSelect={setPicked}
-            title={selected.title}
-            subtitle={subtitle}
-            onOpen={() => (selected.kind === "agent" ? router.push(`/agent/${selected.id}`) : openMemory(selected.id))}
-          />
+      ) : shown.length > 0 ? (
+        <Animated.View key="lists" {...fade}>
           {lodi && agent === lodi.id ? (
             // The right hand's, as its Memory tab groups them: what is the viewer's alone, then each channel's.
             memoryAudienceGroups(justLearned(shown, shown.length)).map((group) => (
@@ -310,10 +282,6 @@ function MemoryDetail({ id }: { id: string }) {
   const name = dir.nameOf({ type: "agent", id: agentId });
   const editable = canEditMemories(agent, { id: meId, org });
   const [details, setDetails] = useState(false);
-  const around = useMemo(
-    () => aroundStar(memoryMap(memories.data ?? [], dir.agents), agentId),
-    [memories.data, dir.agents, agentId],
-  );
   if (!m) {
     // Still loading: the rows' shape; a list that didn't load is not a memory that's gone.
     return (
@@ -377,15 +345,36 @@ function MemoryDetail({ id }: { id: string }) {
         onDone={sheet.close}
       />,
     );
+  // What can be done with it lives in the bar's "…": the page is the sentence it keeps.
+  const more = moreAction(
+    t("mobile.memory.title"),
+    [
+      ...(teams
+        ? [{ icon: "members" as const, sf: "person.2" as const, label: t("teamMemory.make"), onPress: makeTeam }]
+        : []),
+      ...(editable
+        ? [
+            { icon: "pen" as const, sf: "pencil" as const, label: t("mobile.memory.fix"), onPress: fix },
+            {
+              icon: "trash" as const,
+              sf: "trash" as const,
+              label: t("mobile.intentAgents.fix.forget"),
+              destructive: true,
+              onPress: forget,
+            },
+          ]
+        : []),
+    ].map((i) => ({ ...i, disabled: action.isPending })),
+    { label: t("common.more"), cancel: t("common.cancel") },
+  );
   return (
     <View style={[styles.fill, { backgroundColor: c.bg }]}>
       {/* Named as the list it opens from, never a bar with only its back. */}
-      <PushedHeader title={t("mobile.memory.title")} solid={false} />
+      <PushedHeader title={t("mobile.memory.title")} solid={false} {...(more ? { actions: [more] } : {})} />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
       >
-        <StarStrip map={around} selected={m.id} />
         <View style={styles.body}>
           <View style={styles.who}>
             <Face who={{ type: "agent", id: agentId }} size={20} />
@@ -416,13 +405,15 @@ function MemoryDetail({ id }: { id: string }) {
               ) : null}
             </Pressable>
           ) : null}
-          <View style={styles.chips}>
-            {/* Only the state that says something: nobody is asked to confirm what an agent saved (ADR 0219). */}
-            {m.verified ? <Chip icon="check" label={t("mobile.memory.confirmed")} /> : null}
-            <Chip icon="clock" label={t("mobile.memory.uses", { count: m.uses })} />
-          </View>
+          {/* Its facts on one faint line: confirmed only when a person did (ADR 0219), how often used, where from. */}
           <Text variant="subhead" tone="muted">
-            {originText(m)}
+            {[
+              m.verified ? t("mobile.memory.confirmed") : null,
+              t("mobile.memory.uses", { count: m.uses }),
+              originText(m),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </Text>
           {m.supersedes ? (
             <View style={[styles.before, { backgroundColor: c.sunken }]}>
@@ -432,34 +423,6 @@ function MemoryDetail({ id }: { id: string }) {
             </View>
           ) : null}
         </View>
-        {editable || teams ? (
-          <View style={styles.actions}>
-            {teams ? (
-              <Button
-                variant="secondary"
-                wide
-                icon="members"
-                label={t("teamMemory.make")}
-                disabled={action.isPending}
-                onPress={makeTeam}
-              />
-            ) : null}
-            {editable ? (
-              <>
-                <Button variant="secondary" wide icon="pen" label={t("mobile.memory.fix")} onPress={fix} />
-                {/* Forgetting is the one that takes something away: said in the danger color. */}
-                <Button
-                  variant="ghost"
-                  wide
-                  danger
-                  label={t("mobile.intentAgents.fix.forget")}
-                  disabled={action.isPending}
-                  onPress={forget}
-                />
-              </>
-            ) : null}
-          </View>
-        ) : null}
       </ScrollView>
     </View>
   );
@@ -472,9 +435,7 @@ const styles = StyleSheet.create({
   search: { paddingHorizontal: SCREEN_X, paddingTop: 12, paddingBottom: 10 },
   body: { paddingHorizontal: SCREEN_X, paddingTop: 14, gap: 10 },
   who: { flexDirection: "row", alignItems: "center", gap: 6 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   before: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
-  actions: { paddingHorizontal: SCREEN_X, paddingTop: 20, gap: 8 },
   details: { gap: 6 },
   pressed: { opacity: 0.6 },
   bold: { fontWeight: "600" },

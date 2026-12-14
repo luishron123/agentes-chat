@@ -3177,7 +3177,9 @@
       "approvals_few": "{{count}} zatwierdzenia czekają na ciebie.",
       "approvals_many": "{{count}} zatwierdzeń czeka na ciebie.",
       "approvals_other": "{{count}} zatwierdzenia czekają na ciebie.",
-      "dismiss": "Zamknij podsumowanie"
+      "dismiss": "Zamknij podsumowanie",
+      "read": "Czytaj",
+      "see": "Zobacz"
     },
     "boot": "Otwieram twoją przestrzeń roboczą",
     "busy": {
@@ -4591,7 +4593,6 @@
   },
   "approvalsLevel": {
     "title": "Zatwierdzenia",
-    "lead": "Kiedy {{name}} pyta człowieka przed działaniem.",
     "always": {
       "title": "Zawsze pytaj",
       "text": "Pyta przed każdą zmianą, tutaj, na swoim komputerze i w aplikacji.",
@@ -4617,7 +4618,6 @@
     "everyAgent": "Dla wszystkich agentów w workspace",
     "follows": "{{level}} · z workspace",
     "edit": "Zmień",
-    "workspaceLead": "Kiedy agenci pytają człowieka przed działaniem.",
     "workspaceHelp": "Każdy agent stosuje ten wybór, dopóki ktoś nie zmieni jego własnego na stronie agenta.",
     "ownAgents_one": "{{count}} agent ma własny wybór i się nie zmieni.",
     "ownAgents_few": "{{count}} agenci mają własny wybór i się nie zmienią.",
@@ -7188,7 +7188,6 @@
           "row": "Użyj u innych agentów",
           "rowLine": "To samo AI, model, wysiłek i autonomia",
           "title": "Użyj u innych agentów",
-          "sub": "Będą myśleć z {{setup}}.",
           "all": "Wszyscy",
           "allLine_one": "Może to przyjąć {{count}} agent",
           "allLine_few": "Mogą to przyjąć {{count}} agenci",
@@ -9936,7 +9935,6 @@
       "criterionShort": "Edytuj kryterium",
       "hint": "Zapisuje się, gdy opuścisz pole albo naciśniesz Esc."
     },
-    "askTitle": "Poproś o wykonanie tego zadania: {{name}}",
     "after": {
       "label": "Po innym zadaniu",
       "value": "Po #{{number}}",
@@ -9947,8 +9945,6 @@
       "waits": "{{name}} zacznie, gdy #{{number}} będzie gotowe",
       "startNow": "Zacznij teraz"
     },
-    "askText": "{{name}} przeczyta, co potrzebne, opisze tu plan w komentarzu i go wykona.",
-    "askText_female": "{{name}} przeczyta, co potrzebne, opisze tu plan w komentarzu i go wykona.",
     "askFirst": "Pomóż mi utworzyć pierwsze zadania zespołu.",
     "askButton": "Poproś: {{name}}",
     "askSection": "Poproś agenta",
@@ -10657,8 +10653,7 @@
       "failed_one": "{{count}} nie zadziałało",
       "failed_few": "{{count}} nie zadziałały",
       "failed_many": "{{count}} nie zadziałało",
-      "failed_other": "{{count}} nie zadziałały",
-      "none": "Brak uruchomień w tym tygodniu"
+      "failed_other": "{{count}} nie zadziałały"
     },
     "usage": {
       "runs_one": "{{count}} uruchomienie",
@@ -11353,7 +11348,6 @@
       "agentOn": "Na {{computer}} · {{state}}",
       "open": "Nowa misja",
       "title": "Nowa misja",
-      "text": "Długi projekt dla agenta. Proponuje plan, pracuje na swoim komputerze i prosi w wątku o decyzje i przeglądy.",
       "goal": "Cel",
       "goalPlaceholder": "Np. zbuduj aplikację mobilną agentes.chat w Expo, na bazie obecnej aplikacji webowej.",
       "agent": "Agent",
@@ -11367,7 +11361,6 @@
       "homeHint": "Misja dostaje wątek: tam {{name}} rozmawia, prosi o decyzje i pokazuje swoją pracę.",
       "homeHint_female": "Misja dostaje wątek: tam {{name}} rozmawia, prosi o decyzje i pokazuje swoją pracę.",
       "offline": "{{name}} jest offline. Plan ruszy, gdy wróci.",
-      "approvals": "Domyślnie merge, wdrożenie i rollback wymagają zatwierdzenia",
       "start": "Rozpocznij misję",
       "created": "Utworzono misję: {{name}} przygotowuje plan.",
       "who": "Kto programuje"
@@ -12113,7 +12106,6 @@
       "participants": "Uczestnicy",
       "participantsSearch": "Szukaj osób i agentów",
       "participantsEmpty": "Nikt o tej nazwie.",
-      "participantsHelp": "Agenci biorący udział dostają agendę i mogą wcześniej przygotować podsumowanie.",
       "location": "Miejsce lub link",
       "locationPlaceholder": "Sala, adres lub link do rozmowy",
       "description": "Opis",
@@ -12446,7 +12438,6 @@
       "askLodi": "Poproś: {{name}}",
       "askPlaceholder": "Napisz, co zmienić. Np.: dodaj sprzedaż według sprzedawcy",
       "askSend": "Poproś",
-      "askHelp": "Nic się nie zmieni, dopóki tego nie zastosujesz.",
       "proposal": "{{name}} proponuje zmianę",
       "proposalAsked": "Twoja prośba: „{{words}}”",
       "proposalSame": "Tekst zostałby taki sam. Spróbuj poprosić inaczej.",
@@ -13398,10 +13389,6 @@
         "worktree": "Każda prośba we własnym worktree, z Gitem, Plikami, Ekranem i Terminalem",
         "anyAi": "Dowolna AI: Claude Code, Codex, OpenCode lub model przez klucz",
         "beside": "Edytuj pliki i otwórz terminal obok rozmowy"
-      },
-      "removed": {
-        "paste": "Kopiowanie i wklejanie kodu między czatem a edytorem",
-        "watch": "Wpatrywanie się w terminal, aż agent skończy"
       }
     },
     "title": "Kod",
@@ -14038,7 +14025,6 @@
     "edit": "Edytuj",
     "editorLabel": "Tekst: {{title}}",
     "rename": "Zmień nazwę",
-    "renameHelp": "Linki do niej przejdą na nową nazwę.",
     "renamed": "Nazwa strony zmieniona.",
     "aside": "O stronie",
     "outline": "Na tej stronie",
@@ -14064,7 +14050,6 @@
       "folderPlaceholder": "Procesy",
       "title": "Tytuł",
       "folder": "Folder (opcjonalnie)",
-      "folderHelp": "Użyj / dla podfolderów: Procesy/Sprzedaż.",
       "required": "Nadaj stronie tytuł."
     },
     "editor": {
@@ -14274,7 +14259,6 @@
     "deleteTitle": "Przenieść {{title}} do kosza?",
     "deleteText": "Trafia do kosza wiki na 30 dni i można ją stamtąd przywrócić. W tym czasie linki do niej stają się „stroną do utworzenia”.",
     "deleted": "{{title}} przeniesiono do kosza.",
-    "noBacklinksHint": "Żadna strona jeszcze tu nie linkuje.",
     "allVersions": "Zobacz wszystkie wersje ({{count}})",
     "historyText": "Każde zapisanie to wersja, z informacją, kto ją zrobił i kto o nią prosił.",
     "pickVersion": "Wybierz wersję, aby zobaczyć, co się zmieniło.",
@@ -14291,8 +14275,7 @@
       "week_many": "{{count}} odczytów w tym tygodniu",
       "week_other": "{{count}} odczytu w tym tygodniu",
       "last": "{{name}}: użycie {{when}}",
-      "lastIn": "{{name}}: użycie {{when}}, przy odpowiedzi na #{{channel}}",
-      "none": "Żaden agent jeszcze z niej nie korzystał."
+      "lastIn": "{{name}}: użycie {{when}}, przy odpowiedzi na #{{channel}}"
     },
     "editedWhen": "edytowano {{when}}",
     "access": {
@@ -15176,7 +15159,6 @@
   },
   "drive": {
     "title": "Drive",
-    "subtitle": "Wszystko, co stworzyli lub przesłali ludzie i agenci.",
     "search": "Szukaj plików",
     "loadMore": "Wczytaj więcej",
     "kind": "Typ",
@@ -19466,14 +19448,14 @@
       "confirm": "Otwórz rozszerzenie agentes.chat",
       "toolbar": "W menu rozszerzeń przeglądarki wybierz agentes.chat i kliknij Połącz.",
       "useCode": "Użyj kodu",
-      "private": "Wybierasz, na których kartach agent może działać.",
+      "private": "Agent działa tylko na kartach, które sam otworzy lub które udostępnisz.",
       "generate": "Wygeneruj kod",
       "setup": "Otwórz rozszerzenie agentes.chat w profilu przeglądarki, który chcesz połączyć.",
       "paste": "Wklej kod do rozszerzenia w ciągu 5 minut. Jest jednorazowy. Nikomu go nie udostępniaj.",
       "expired": "Kod wygasł. Wygeneruj nowy.",
       "choose": "Wybierz agentów",
       "agents": "Uprawnieni agenci",
-      "access": "Udostępnij kartę w rozszerzeniu i wyślij agentowi prośbę w wiadomości prywatnej. W każdej chwili możesz przejąć kontrolę.",
+      "access": "Poproś w wiadomości prywatnej. Agent sam otworzy potrzebne strony, a kontrolę możesz przejąć w każdej chwili.",
       "none": "Brak uprawnionych agentów",
       "empty": "Zezwól agentowi na korzystanie z przeglądarki w jego ustawieniach, aby się tu pojawił.",
       "remove": "Agenci stracą dostęp do tej przeglądarki. Aby połączyć ją ponownie, wygeneruj nowy kod."
@@ -21007,10 +20989,11 @@
         "bubbles": "Dymki",
         "compact": "Kompaktowa",
         "toneDms": "Moje wiadomości w wiadomościach bezpośrednich",
-        "toneDmsHelp": "W kolorze agenta, z którym rozmawiasz",
+        "toneDmsHelp": "Neutralna lub w kolorze agenta",
         "toneChannels": "Moje wiadomości na kanałach",
         "toneChannelsPersonal": "Moje wiadomości w grupach",
-        "toneChannelsHelp": "Na niebiesko",
+        "toneChannelsHelp": "Neutralna lub niebieska",
+        "toneInk": "Neutralna",
         "toneLight": "Jasna",
         "toneStrong": "Mocna",
         "openAt": "Po otwarciu rozmowy przenieś mnie do",
@@ -21337,6 +21320,15 @@
   "usageOverview": {
     "title": "Ile zużyto",
     "situation": "Sytuacja",
+    "pick": {
+      "label": "Konto",
+      "all": "Wszystkie konta"
+    },
+    "details": "Zobacz szczegóły",
+    "limits": "Limity teraz",
+    "removedNote": "Tego konta nie ma już na żadnym komputerze. Jego użycie nadal się tu liczy.",
+    "oldNote": "Użycie sprzed zapisywania kont, więc nie wiadomo, przez które konto przeszło.",
+    "apiNone": "Żaden agent nie myśli teraz przez API.",
     "state": {
       "short": "Zabraknie",
       "at": "Limit wyczerpany",
@@ -21422,6 +21414,7 @@
     },
     "days": {
       "label": "Tokeny według dnia i modelu",
+      "byAccount": "Tokeny według dnia i konta",
       "average": "średnio w dzień roboczy · {{value}}",
       "ahead": "pozostałe dni, w dzisiejszym tempie",
       "today": "dziś",
@@ -21429,10 +21422,16 @@
     },
     "byModel": "Według modelu",
     "byAgent": "Według agenta",
+    "byAccount": "Według konta",
+    "notUsed": "Nieużywane w tym okresie",
     "otherModels_one": "Inny model",
     "otherModels_few": "{{count}} inne modele",
     "otherModels_many": "{{count}} innych modeli",
     "otherModels_other": "{{count}} innych modeli",
+    "otherAccounts_one": "Inne konto",
+    "otherAccounts_few": "{{count}} inne konta",
+    "otherAccounts_many": "{{count}} innych kont",
+    "otherAccounts_other": "{{count}} innych kont",
     "kinds": {
       "label": "Tokeny według rodzaju",
       "input": "Wejście",
@@ -22063,10 +22062,10 @@
       "joined_few": "{{who}} dołączyli do kanału",
       "joined_many": "{{who}} dołączyli do kanału",
       "joined_other": "{{who}} dołączyli do kanału",
-      "joinedBy_one": "{{who}} dołączył(a) do kanału · dodane przez {{by}}",
-      "joinedBy_few": "{{who}} dołączyli do kanału · dodane przez {{by}}",
-      "joinedBy_many": "{{who}} dołączyli do kanału · dodane przez {{by}}",
-      "joinedBy_other": "{{who}} dołączyli do kanału · dodane przez {{by}}",
+      "joinedBy_one": "{{by}} dodaje do kanału {{who}}",
+      "joinedBy_few": "{{by}} dodaje do kanału {{who}}",
+      "joinedBy_many": "{{by}} dodaje do kanału {{who}}",
+      "joinedBy_other": "{{by}} dodaje do kanału {{who}}",
       "left": "{{who}} opuścił(a) kanał",
       "wakeSkipped": "Wzmianka od {{name}} nie dotarła do: {{agents}}",
       "wakeSkippedAnon": "Wzmianka {{name}} nie dotarła do innego agenta",
@@ -24351,8 +24350,6 @@
       "computerWait": "Czeka na komputer",
       "computerWaitNext": "Wznowi, gdy będzie gotowy",
       "computerOfflineNext": "Wznowi, gdy się włączy",
-      "okNext": "Wznowi, gdy ktoś zatwierdzi",
-      "answerNext": "Wznowi, gdy ktoś odpowie",
       "back": "Wznowi {{when}}",
       "whenRenews": "po odnowieniu",
       "whenSoon": "za chwilę"
@@ -24729,7 +24726,6 @@
   },
   "dashboards": {
     "title": "Dashboardy",
-    "subtitle": "Liczby i wykresy, które agenci utrzymują w aktualności.",
     "new": "Nowy dashboard",
     "back": "Dashboardy",
     "home": "Mój Start",
@@ -25166,8 +25162,6 @@
     "agent": "Agent",
     "role": "Rola",
     "remove": "Usuń: {{name}}",
-    "admins": "Administratorzy zawsze to widzą.",
-    "adminsPersonal": "Osoby, które zarządzają tą przestrzenią, też to widzą.",
     "copyLink": "Kopiuj link",
     "copied": "Skopiowano link.",
     "onlyHere": "Osoby spoza tej rozmowy nie otworzą linku.",
@@ -27442,6 +27436,20 @@
       "needs": "Konto usługi Google Cloud z kluczem JSON, zaproszone w Play Console. Następne ekrany pokażą adres do zaproszenia.",
       "done": "{{name}} widzi twoje aplikacje: {{account}}. Każda wersja pyta ciebie."
     },
+    "heygen": {
+      "name": "HeyGen",
+      "text": "Agent tworzy filmy z awatarami AI na twoim koncie HeyGen, ze scenariusza albo krótkiego pomysłu.",
+      "how": "Logowanie kodem, w minutę",
+      "asks": "Każdy film pyta ciebie",
+      "can": {
+        "1": "Tworzyć filmy z awatarem ze scenariusza albo krótkiego pomysłu",
+        "2": "Używać twoich awatarów, głosów, stylów i szablonów",
+        "3": "Znajdować twoje filmy i pobierać je do udostępnienia",
+        "ask": "Tworzenie, zmienianie lub usuwanie czegokolwiek w HeyGen zawsze wymaga twojego zatwierdzenia"
+      },
+      "needs": "Konto HeyGen. Logujesz się raz, wpisując kod na stronie HeyGen.",
+      "done": "{{name}} tworzy już filmy w HeyGen jako {{account}}."
+    },
     "flow": {
       "title": "{{plugin}} dla agenta {{name}}",
       "title_female": "{{plugin}} dla agentki {{name}}",
@@ -27453,6 +27461,7 @@
         "scan": "Generowanie kodu",
         "signIn": "Logowanie",
         "ask": "Czekanie na dostęp",
+        "device": "Logowanie kodem",
         "check": "Sprawdzanie konta"
       },
       "goesOn": "Dalej pójdzie samo. Możesz zamknąć to okno.",
@@ -27462,6 +27471,7 @@
       "whenAllowed": "Pójdzie dalej samo, gdy zezwolisz na to na stronie usługi.",
       "whenInvited": "Pójdzie dalej samo, gdy przyjdzie zaproszenie.",
       "whenApiOn": "Pójdzie dalej samo, gdy API zostanie włączone.",
+      "whenTyped": "Pójdzie dalej samo, gdy wpiszesz kod.",
       "continue": "Kontynuuj",
       "connect": "Połącz",
       "tryAgain": "Spróbuj ponownie",
@@ -27530,6 +27540,13 @@
       "waitingApi": "Czekamy na API. {{name}} sprawdza to samodzielnie.",
       "apiText": "Jeszcze jeden krok: włącz Google Play Developer Reporting API w projekcie konta usługi.",
       "openApi": "Otwórz w Google Cloud"
+    },
+    "deviceFlow": {
+      "text": "Otwórz {{plugin}}, zaloguj się na konto, którego będzie używać {{name}}, i wpisz ten kod.",
+      "code": "Kod do wpisania w {{plugin}}",
+      "open": "Otwórz {{plugin}}",
+      "expired": "Kod wygasł.",
+      "newCode": "Wygeneruj nowy kod"
     },
     "state": {
       "ready": "Aktualne",

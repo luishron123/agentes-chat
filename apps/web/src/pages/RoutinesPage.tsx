@@ -1847,14 +1847,16 @@ const WEEK_CELLS = 4;
 
 /**
  * This week in a well: how many runs went right ("12 de 14 OK esta semana") and what else happened, beside the last
- * seven days in pixels, one cell per run in its color (a few at most a day), today last.
+ * seven days in pixels, one cell per run in its color (a few at most a day), today last. Nothing before a first run.
  */
 function RoutineWeek({ routine: r, runs, now }: { routine: Routine; runs: RoutineRun[]; now: Date }) {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const say = useSay();
   const words = useRunWords();
   const { color } = useLook()(r.agentId);
   const [first, ...rest] = healthWords(r.health) ?? [];
+  // Never ran: no box of empty days saying so.
+  const ran = Boolean(first) || runs.length > 0 || isRunning(r) || r.recentRuns.length > 0 || Boolean(r.lastRun);
   const days = Array.from({ length: 7 }, (_, k) => {
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + k);
     const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1);
@@ -1869,10 +1871,11 @@ function RoutineWeek({ routine: r, runs, now }: { routine: Routine; runs: Routin
       cells: cells.slice(0, WEEK_CELLS),
     };
   });
+  if (!ran) return null;
   return (
     <div className="routine-week">
       <span className="routine-week__text">
-        <b>{first ? say(first) : t("routines.health.none")}</b>
+        {first && <b>{say(first)}</b>}
         {/* The last run's line ("Parada há 5 min") lives here, out of the list's rows. */}
         <span className="small muted">{[words.caption(r, now), ...rest.map(say)].filter(Boolean).join(" · ")}</span>
       </span>

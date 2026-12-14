@@ -1209,38 +1209,36 @@
         }
       }
     },
-    /**
-     * A bubble's time (`.ac-msg__stamp`, with what the row is doing and its stop button) inside its bubble: one wider
-     * than the words widens the bubble, it never hangs past the bubble's edge.
-     */
+    /** A bubble's status fits its body. Its hover clock fits the row even before it fades in. */
     stampout(out) {
-      for (const stamp of document.querySelectorAll(".ac-msg__text > .ac-msg__stamp")) {
-        const bubble = stamp.parentElement;
-        if (!seen(stamp) || !painted(style(bubble).backgroundColor)) continue;
+      for (const stamp of document.querySelectorAll(".ac-msg__stamp, .ac-msg__bubble-time")) {
         const s = stamp.getBoundingClientRect();
-        const b = bubble.getBoundingClientRect();
+        if (!s.width || !s.height) continue;
+        const b = stamp.parentElement.getBoundingClientRect();
         const px = Math.max(b.left - s.left, s.right - b.right);
         if (px > 0.5)
           out.push({
             rule: "stampout",
             node: stamp,
             el: sig(stamp),
-            box: sig(bubble),
+            box: sig(stamp.parentElement),
             px: +px.toFixed(1),
             text: words(stamp),
           });
       }
     },
-    /**
-     * A bubble's time in its corner never covers the bubble's words: the last line keeps the room of the time as it
-     * is written (a 12-hour "11:43 PM" is half again as wide as "23:43") and of the mark after it.
-     */
+    /** Even when revealed on hover, the clock in the opposite margin must clear the words. */
     stampover(out) {
-      for (const stamp of document.querySelectorAll(".ac-msg__text > .ac-msg__stamp")) {
-        if (!seen(stamp) || style(stamp).position !== "absolute") continue;
+      for (const stamp of document.querySelectorAll(".ac-msg__stamp, .ac-msg__bubble-time")) {
+        if (style(stamp).position !== "absolute") continue;
         const s = stamp.getBoundingClientRect();
+        if (!s.width || !s.height) continue;
+        const bubble = stamp.classList.contains("ac-msg__bubble-time")
+          ? stamp.parentElement.querySelector(":scope > .ac-msg__body > .ac-msg__text")
+          : stamp.parentElement;
+        if (!bubble) continue;
         let px = 0;
-        const walker = document.createTreeWalker(stamp.parentElement, NodeFilter.SHOW_TEXT);
+        const walker = document.createTreeWalker(bubble, NodeFilter.SHOW_TEXT);
         for (let n = walker.nextNode(); n; n = walker.nextNode()) {
           if (!n.textContent.trim() || stamp.contains(n) || !seen(n.parentElement)) continue;
           for (const t of textRects(n))

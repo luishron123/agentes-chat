@@ -312,6 +312,8 @@ describe("a runner that dies mid-request (brain turns never stay working)", () =
     expect(shownMoving(dropped, after(30_000))).toBe(false);
     expect(shownReconnecting(dropped, after(TASK_OFFLINE_GRACE_MS))).toBeNull();
     expect(shownReconnecting(row(RUNNER_STOPPED_CLOSE), after(30_000))).toBeNull();
+    // A workspace's own computer's runner stops only for our restarts (an update): it reconnects, never quit.
+    expect(shownReconnecting(row(RUNNER_STOPPED_CLOSE, { kind: "managed" }), after(30_000))?.kind).toBe("reconnecting");
     expect(shownReconnecting(row(1006, { movedToMachineId: "m2" }), after(30_000))).toBeNull();
     expect(shownReconnecting(row(1006, { deletedAt: seen }), after(30_000))).toBeNull();
     expect(shownReconnecting(row(1006, { kind: "managed", standbyAt: seen }), after(30_000))).toBeNull();

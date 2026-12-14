@@ -19,6 +19,8 @@ const openMenu = async (trigger: HTMLElement) => {
 };
 /** An item's name without its count chip, shortcut or description. */
 const itemName = (el: Element) => el.querySelector(".ac-mo__name")?.firstChild?.textContent ?? "";
+/** The drawing of an element's first icon. */
+const drawing = (el: Element | null | undefined) => el?.querySelector("svg")?.innerHTML;
 const go = async (path: string, state = seedState()) => {
   const r = await renderApp(`/org/${ORG_ID}/${path}`, { api: createFakeApi(state) });
   await settle(6);
@@ -37,11 +39,19 @@ describe("finding the settings", () => {
       "Skills",
       "Configurações do workspace",
     ]);
-    await click(within(menu).getByRole("menuitem", { name: /^Aplicativos/ }));
+    // Apps wears the app store's icon, as the sidebar's store tile draws it, never the plug (ADR 0016 addendum).
+    const store = drawing(document.querySelector(".sidebar__store"));
+    expect(store).toBeTruthy();
+    const apps = within(menu).getByRole("menuitem", { name: /^Aplicativos/ });
+    expect(drawing(apps)).toBe(store);
+    await click(apps);
     await settle(6);
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/settings/connectors`);
     // The entry's title, first in the page, its tabs under it.
     expect(document.querySelector(".settings__body .ac-pagehead h2")?.textContent).toBe("Aplicativos");
+    // Settings' list draws the same icon for it.
+    const sections = screen().getByRole("navigation", { name: "Seções das configurações" });
+    expect(drawing(within(sections).getByRole("link", { name: /^Aplicativos/ }))).toBe(store);
   });
 
   test("the workspace menu lists my workspaces (this one marked) and a digit opens an option", async () => {

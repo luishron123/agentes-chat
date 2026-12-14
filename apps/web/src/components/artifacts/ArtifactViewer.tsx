@@ -48,7 +48,7 @@ import { type DownloadFormat, useArtifactDownload, useArtifactEntries, useDelete
 import { fileSaver } from "./fileSaver";
 import { markColor } from "./kind-mark";
 import { useDriveUpload, useFilePicker } from "./Upload";
-import { useAuthorName, useWhoSees, type ViewerCommentsAt, type ViewerItem } from "./viewer-context";
+import { FileLock, useAuthorName, type ViewerCommentsAt, type ViewerItem } from "./viewer-context";
 import { ArtifactContentView, TableEditor } from "./views";
 
 export {
@@ -94,14 +94,12 @@ export function ArtifactViewer({
   const { org } = useOrg();
   const toast = useToast();
   const authorName = useAuthorName();
-  const whoSees = useWhoSees();
   const channels = useChannels(org.id);
   const query = useArtifact(org.id, id, version);
   const [editing, setEditing] = useState(false);
   const remover = useDeleteArtifact(onClose);
   const fileEntries = useArtifactEntries();
   const a = query.data;
-  const who = a ? whoSees(a) : null;
   const navigate = useNavigate();
   const search = useRouterState({ select: (s) => s.location.search }) as Record<string, unknown>;
   const searchArtifact = search.artifact;
@@ -439,21 +437,8 @@ export function ArtifactViewer({
                   </Button>
                 </>
               )}
-              {/* A private file: who sees it, which opens Compartilhar, where that changes. */}
-              {who && (
-                <>
-                  {"\u00a0· "}
-                  <Button
-                    variant="link"
-                    wrap
-                    className="ac-link--muted"
-                    aria-haspopup="dialog"
-                    onClick={() => fileEntries.share(a)}
-                  >
-                    {who}
-                  </Button>
-                </>
-              )}
+              {/* A private file: a lock, its hint who sees it. */}
+              <FileLock artifact={a} className="artifact-sheet__lock" />
             </span>
           </span>
         ) : undefined

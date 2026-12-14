@@ -26,7 +26,7 @@ import {
   useTakeConnectionOffAgent,
   useUsage,
 } from "@agenteschat/client";
-import { areaLevelText, levelWord } from "@agenteschat/client/lib/access-levels";
+import { levelWord } from "@agenteschat/client/lib/access-levels";
 import { hidesAgentPage, seesFactsOnly } from "@agenteschat/client/lib/agent-facts";
 import { approvalRuleServer, approvalRuleWords, approvalTitle } from "@agenteschat/client/lib/approval-words";
 import {
@@ -184,7 +184,7 @@ import { MergeReposSection } from "./MergeReposSection";
 import { MonthPixels } from "./MonthPixels";
 import { openAgentMore } from "./more-link";
 import { PerformanceSection } from "./PerformanceSection";
-import { useMemoryOriginText } from "./useMemoryOriginText";
+import { useMemoryRowOrigin } from "./useMemoryOriginText";
 import { agoShort, workTitle, workWhere } from "./work";
 
 const MEMORY_LIMIT = { max: FIELD_LIMITS.memory };
@@ -365,8 +365,8 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
     if (area === "browser" && noChromeOn) {
       return { sub: t("browser.chrome.notFound", { computer: noChromeOn }), subLines: 2 };
     }
-    const text = level === "some" ? "" : areaLevelText(t, area, level, agentGrammar(name));
-    return text ? { hint: { name: t("common.about", { label: areaName(area) }), text } } : {};
+    // What each level means is the area's own screen's to say: the row is its name and its level.
+    return {};
   };
   const connected = useConnectedById();
   // Other people's personal connections it holds: who manages connectors or agents and its owner may only turn them off.
@@ -413,7 +413,7 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
     () => new Intl.DateTimeFormat(when.locale, { month: "long", timeZone: "UTC" }),
     [when.locale],
   );
-  const originText = useMemoryOriginText();
+  const rowOrigin = useMemoryRowOrigin();
   // Forgetting is the list's swipe (as the system's lists delete), confirmed by a system alert that says what stays.
   const memoryAct = useMemoryAction(orgId, id);
   const forgetAsk = (m: Memory) =>
@@ -479,7 +479,7 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
       <GroupedRow
         label={m.summary ?? memoryLine(t, m)}
         labelLines={4}
-        sub={originText(m)}
+        sub={rowOrigin(m)}
         // The same screen Memória opens for it (one place to read, fix or forget a memory).
         chevron
         onPress={() => router.push(`/memory/${m.id}`)}
@@ -711,18 +711,8 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
     </TabPage>
   );
 
-  // The approval rule under what it can use: in one sentence, naming whoever decides for it.
-  const asksNote = () => {
-    if (decides) return t("mobile.intentAgents.uses.asksYou");
-    if (ownerRole) return t("mobile.intentAgents.uses.asksOwnerRole", { role: ownerRole.name });
-    return owner ? t("mobile.intentAgents.uses.asksOwner", { name: owner }) : t("mobile.intentAgents.uses.asksAdmins");
-  };
-  const usesNote =
-    uses.lines.length === 0 && mailboxes.length === 0
-      ? t("mobile.intentAgents.uses.empty")
-      : uses.asks
-        ? asksNote()
-        : null;
+  // Who approves is the Approvals row's and the owner's line below: only an empty list gets a line.
+  const usesNote = uses.lines.length === 0 && mailboxes.length === 0 ? t("mobile.intentAgents.uses.empty") : null;
   // The right hand's AI is each person's, on its settings ("Sua IA"): its access shows only what it may use.
   const accessView = (
     <TabPage loading={access.isLoading} bones={2}>
@@ -846,10 +836,6 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
                 icon="plug"
                 label={t("agentPage.toolServers.title", { machine: ownMcpMachine })}
                 labelLines={2}
-                hint={{
-                  name: t("common.about", { label: t("agentPage.toolServers.title", { machine: ownMcpMachine }) }),
-                  text: t("access.ownMcp.note"),
-                }}
                 status={ownMcpSummary(t, ownMcp)}
                 subLines={2}
                 chevron

@@ -117,7 +117,8 @@ export const keys = {
   /** The usage views; an agent's sits under it, so one invalidation refreshes both. */
   planUsage: (orgId: string) => ["org", orgId, "plan-usage"] as const,
   agentPlanUsage: (orgId: string, agentId: string) => ["org", orgId, "plan-usage", "agent", agentId] as const,
-  usageOverview: (orgId: string, period: string) => ["org", orgId, "plan-usage", "overview", period] as const,
+  usageOverview: (orgId: string, period: string, account: string | null = null) =>
+    ["org", orgId, "plan-usage", "overview", period, account ?? ""] as const,
   agentPerformance: (orgId: string, agentId: string) => ["org", orgId, "agent-performance", agentId] as const,
   /** Uso › Pessoas and a person's month (ADR 0141); one invalidation refreshes both. */
   peopleUsage: (orgId: string, period: object = {}) => ["org", orgId, "people-usage", period] as const,

@@ -23,6 +23,7 @@ import {
   HintLine,
   Icon,
   type IconName,
+  InfoHint,
   type LineFact,
   Menu,
   MenuCheckboxItem,
@@ -71,35 +72,44 @@ export function roleNames(roles: readonly OrgRole[], ids: readonly string[]): st
     .join(", ");
 }
 
-/** "Whole workspace", "Only you" or the roles (each with its mark): a board's audience in its meta line. */
-export function VisibilityChip({ board }: { board: Pick<DashboardSummary, "audience" | "roleIds"> }) {
-  const { t } = useTranslation();
+/**
+ * Who sees a board, as one icon beside its title (a globe for the whole workspace, a lock for you alone, people for
+ * roles): its hint names them, then who made it, how many widgets it holds and when it changed.
+ */
+export function BoardInfo({
+  board,
+  widgets,
+}: {
+  board: Pick<DashboardSummary, "audience" | "roleIds" | "owner" | "mine" | "updatedAt">;
+  widgets: number;
+}) {
+  const { t, i18n } = useTranslation();
   const { org } = useOrg();
+  const now = useNow(60_000);
   const roles = useCustomRoles(org.id).filter((r) => board.roleIds.includes(r.id));
-  if (board.audience === "workspace")
-    return (
-      <span className="db-vis">
-        <Icon name="globe" size={14} />
-        {t("dashboards.audience.workspace")}
-      </span>
-    );
   // A `roles` board whose roles are all gone is its owner's alone until shared again (ADR 0135 §8).
-  if (board.audience === "private" || roles.length === 0)
-    return (
-      <span className="db-vis">
-        <Icon name="lock" size={14} />
-        {t("dashboards.audience.private")}
-      </span>
-    );
+  const audience: DashboardAudience =
+    board.audience === "workspace" ? "workspace" : board.audience === "roles" && roles.length > 0 ? "roles" : "private";
+  const owner = board.owner;
+  const lines = [
+    audience === "roles" ? roles.map((r) => r.name).join(", ") : t(`dashboards.audience.${audience}`),
+    owner
+      ? board.mine && owner.kind === "person"
+        ? t("dashboards.meta.byYou")
+        : t("dashboards.meta.by", { name: owner.name })
+      : null,
+    t("dashboards.meta.widgets", { count: widgets }),
+    t("dashboards.meta.updated", { when: relativeTime(t, i18n.language, board.updatedAt, new Date(now)) }),
+  ].filter((l): l is string => Boolean(l));
   return (
-    <span className="db-vis">
-      <Icon name="lock" size={14} />
-      {roles.map((r) => (
-        <span key={r.id} className="db-vis__role">
-          <RoleMark color={r.color} icon={r.icon} size={14} />
-          {r.name}
-        </span>
-      ))}
+    <span className="db-meta">
+      <InfoHint icon={AUDIENCE_ICON[audience]} name={t("dashboards.audience.label")} align="start">
+        {lines.map((l) => (
+          <span key={l} className="db-meta__line">
+            {l}
+          </span>
+        ))}
+      </InfoHint>
     </span>
   );
 }

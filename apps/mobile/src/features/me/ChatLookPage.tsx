@@ -21,9 +21,9 @@ import {
   type Wallpaper,
   type WallpaperHue,
 } from "@agenteschat/client/lib/wallpaper";
-import { isPersonal, modeKey } from "@agenteschat/client/lib/workspace-mode";
+import { modeKey } from "@agenteschat/client/lib/workspace-mode";
 import type { AgentColorName } from "@agenteschat/ui/agent/engine";
-import { WALLPAPER_LIFT, wallpaperStrength } from "@agenteschat/ui/sky/wallpaper";
+import { wallpaperStrength } from "@agenteschat/ui/sky/wallpaper";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
@@ -47,20 +47,22 @@ import {
 import { router } from "@/ui/navigation";
 import { ChatWallpaper, useWallpaperName, WallpaperThumb } from "../chat/ChatWallpaper";
 import {
-  bubbleFace,
+  BUBBLE_FACE_SIZE,
   bubbleFill,
+  bubbleInk,
   CHAT_TEXT,
   CHAT_TEXT_MAX_SCALE,
   chatNameOf,
   chatTimeOf,
+  incomingFill,
   MSG_AVATAR,
   MSG_GAP,
   MSG_INSET,
-  nameInk,
 } from "../chat/logic";
 import { liftedEdge, lookRows, RowLookContext, useRowLook } from "../chat/look";
 import { MessageText } from "../chat/MessageText";
 import { wallpaperHrefs, wallpaperKey } from "../chat/wallpaper-logic";
+import { bubbleCorners } from "../shared/bubble-part";
 import { Face } from "../shared/Face";
 import { useColors, useDirectory, useMeId } from "../shared/hooks";
 import { Page } from "./parts";
@@ -71,10 +73,9 @@ const SAMPLE_COLOR: AgentColorName = SAMPLE_HUE;
 const SAMPLE_NAME = "Ada";
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
-/** My words on a strong bubble. */
-const ON_SOLID = "#ffffff";
 
 interface Line {
+  run?: "start" | "end";
   mine: boolean;
   text: string;
   time: string;
@@ -103,33 +104,22 @@ function PreviewRow({ line, first, dm, color }: { line: Line; first: boolean; dm
   const right = line.mine && mineOnRight(style);
   // As the conversation draws it: a DM whose sides say who spoke has no face.
   const faced = !right && facesShown(style, dm);
-  const top = first ? 0 : rhythm.turn;
-  const solid = bubbled && tone === "strong" && line.mine ? ON_SOLID : undefined;
+  const top = first ? 0 : line.run === "end" ? rhythm.part : rhythm.turn;
+  const solid = bubbled && line.mine ? bubbleInk(tone, c) : undefined;
   const words = <MessageText body={line.text} selectable={false} {...(solid ? { ink: solid } : {})} />;
   const nameSize = chatNameOf(text);
   const timeSize = chatTimeOf(text);
-  const stampTime = (
-    <Text variant="caption" tone="muted" style={solid ? { color: solid } : null}>
-      {line.time}
-    </Text>
-  );
   if (right)
     return (
-      <View style={[styles.me, { marginTop: top }]}>
+      <View style={[styles.me, bubbled && lookRows.myBubbles, { marginTop: top }]}>
         <View
           style={[
-            bubbled ? lookRows.bubble : styles.bubble,
+            bubbled ? [lookRows.bubble, styles.bubbleEnd, bubbleCorners(line.run ?? "solo", true)] : styles.bubble,
             { backgroundColor: (bubbled && look.fill) || c.bubble },
-            bubbled
-              ? { backgroundImage: bubbleFace(look.fill || c.bubble, scheme === "dark", tone === "strong") }
-              : null,
             bubbleShadow,
           ]}
         >
-          <View style={bubbled ? styles.bubbleLine : undefined}>
-            {words}
-            {bubbled ? <View style={styles.stamp}>{stampTime}</View> : null}
-          </View>
+          {words}
         </View>
         {bubbled ? null : (
           <View style={[styles.meTime, { marginTop: rhythm.part / 2 }]}>
@@ -140,7 +130,7 @@ function PreviewRow({ line, first, dm, color }: { line: Line; first: boolean; dm
         )}
       </View>
     );
-  const faceSize = compact ? 18 : bubbled ? 30 : MSG_AVATAR;
+  const faceSize = compact ? 18 : bubbled ? BUBBLE_FACE_SIZE : MSG_AVATAR;
   const face = line.mine ? (
     <Face who={{ type: "person", id: meId }} size={faceSize} live={false} />
   ) : (
@@ -149,38 +139,29 @@ function PreviewRow({ line, first, dm, color }: { line: Line; first: boolean; dm
   const nameText = (
     <Text
       variant="footnote"
-      tone="ink2"
-      style={[styles.name, nameSize, bubbled && !line.mine ? { color: nameInk(color, scheme === "dark") } : null]}
+      tone={bubbled ? "muted" : "ink2"}
+      style={[styles.name, nameSize, bubbled && lookRows.bubbleName]}
       maxFontSizeMultiplier={CHAT_TEXT_MAX_SCALE}
       numberOfLines={1}
     >
       {name}
     </Text>
   );
+  if (bubbled)
+    return (
+      <View style={[lookRows.bubblesRow, faced && lookRows.bubbleTurn, { marginTop: top, gap: rhythm.part }]}>
+        {faced ? <View style={[lookRows.bubbleHead, lookRows.bubbleLabel]}>{nameText}</View> : null}
+        <View style={[lookRows.bubble, { backgroundColor: incomingFill(c, scheme, lifted) }, bubbleShadow]}>
+          {faced ? <View style={lookRows.bubbleFace}>{face}</View> : null}
+          {words}
+        </View>
+      </View>
+    );
   return (
-    <View style={[styles.row, bubbled && lookRows.bubblesRow, compact && lookRows.compactRow, { marginTop: top }]}>
-      {faced ? (
-        <View style={[styles.slot, bubbled && lookRows.bubblesSlot, compact && lookRows.compactSlot]}>{face}</View>
-      ) : null}
+    <View style={[styles.row, compact && lookRows.compactRow, { marginTop: top }]}>
+      {faced ? <View style={[styles.slot, compact && lookRows.compactSlot]}>{face}</View> : null}
       <View style={styles.body}>
-        {bubbled ? (
-          <View
-            style={[
-              lookRows.bubble,
-              {
-                backgroundColor: lifted ? WALLPAPER_LIFT[scheme] : c.bubble,
-                backgroundImage: bubbleFace(lifted ? WALLPAPER_LIFT[scheme] : c.bubble, scheme === "dark"),
-              },
-              bubbleShadow,
-            ]}
-          >
-            {dm ? null : nameText}
-            <View style={styles.bubbleLine}>
-              {words}
-              <View style={styles.stamp}>{stampTime}</View>
-            </View>
-          </View>
-        ) : compact ? (
+        {compact ? (
           <View style={styles.compactLine}>
             {nameText}
             {words}
@@ -229,15 +210,22 @@ export function ChatPreview({
   const { t } = useTranslation();
   const c = useColors();
   const { colors, scheme, reducedMotion } = useTheme();
-  const fill = bubbleFill(dm ? color : "sky", tone, colors.bg, scheme === "dark");
+  const fill = bubbleFill(dm ? color : "sky", tone, colors, scheme === "dark");
   const walled = bare || hasWallpaper(wallpaper);
   const faces = facesShown(style, dm);
   const look = { style, tone, fill, names: !dm, faces, text: CHAT_TEXT[size], wallpaper: walled };
   const lines: Line[] = [
     { mine: true, text: t("settings.account.chat.sample.ask"), time: "14:30" },
     { mine: false, text: t("settings.account.chat.sample.answer"), time: "14:31" },
-    { mine: true, text: t("settings.account.chat.sample.go"), time: "14:32" },
+    {
+      mine: true,
+      text: t("settings.account.chat.sample.go"),
+      time: "14:32",
+      ...(style === "bubbles" && { run: "start" as const }),
+    },
   ];
+  if (style === "bubbles")
+    lines.push({ mine: true, text: t("settings.account.chat.sample.send"), time: "14:33", run: "end" });
   const shown = useSharedValue(1);
   const key = `${style}-${tone}-${size}-${dm}-${color}-${wallpaper ? wallpaperKey(wallpaper) : "none"}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the look's key is what changed
@@ -315,12 +303,9 @@ function StyleGlyph({ style }: { style: ChatStyle }) {
   if (style === "bubbles")
     return (
       <View style={glyph.box}>
-        <View style={glyph.end}>{pill("46%", c.chip)}</View>
-        <View style={glyph.row}>
-          {dot()}
-          {pill("56%", soft)}
-        </View>
-        <View style={glyph.end}>{pill("34%", c.chip)}</View>
+        {pill("56%", soft)}
+        <View style={glyph.end}>{pill("46%", c.action)}</View>
+        <View style={glyph.end}>{pill("34%", c.action)}</View>
       </View>
     );
   return (
@@ -556,8 +541,7 @@ export function ChatLookPage() {
   const [kind, setKind] = useState<"channels" | "dms">("channels");
   const dm = kind === "dms";
   const prefs = org?.chatPrefs;
-  // A personal workspace's channels are its group conversations, in bubbles until the person picks (ADR 0159).
-  const { style, tone } = chatLookOf(prefs, dm, isPersonal(org), "phone");
+  const { style, tone } = chatLookOf(prefs, dm);
   const textSize = textSizeOf(prefs);
   // While the slider moves the preview follows it; the size is saved when the thumb lands.
   const [sizeDraft, setSizeDraft] = useState<ChatTextSize | null>(null);
@@ -650,6 +634,7 @@ export function ChatLookPage() {
           <Segmented
             wide
             items={[
+              { key: "ink", label: t("settings.account.chat.toneInk") },
               { key: "light", label: t("settings.account.chat.toneLight") },
               { key: "strong", label: t("settings.account.chat.toneStrong") },
             ]}
@@ -730,14 +715,7 @@ const styles = StyleSheet.create({
   compactLine: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 6 },
   me: { paddingLeft: 64, paddingRight: 16, alignItems: "flex-end" },
   bubble: { maxWidth: "100%", paddingVertical: 10, paddingHorizontal: 14, borderRadius: 20 },
-  bubbleLine: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "flex-end",
-    alignItems: "flex-end",
-    columnGap: 8,
-  },
-  stamp: { flexDirection: "row", alignItems: "center", minHeight: 16, marginLeft: "auto" },
+  bubbleEnd: { alignSelf: "flex-end" },
   meTime: { flexDirection: "row", justifyContent: "flex-end", minHeight: 16 },
   // A grouped card, as `GroupedList`'s.
   card: { borderRadius: 14, overflow: "hidden" },

@@ -245,7 +245,8 @@
     margin-right: calc(var(--space-1) - 10px);
   }
   .channel__composer {
-    padding: 0 10px calc(env(safe-area-inset-bottom, 0px) + 10px);
+    --composer-side: var(--space-2h);
+    padding: 0 var(--composer-side) calc(env(safe-area-inset-bottom, 0px) + 10px);
   }
   /* The keyboard covers the home bar: no gap above it. */
   :root[data-keyboard] .channel__composer {

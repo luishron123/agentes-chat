@@ -46,6 +46,10 @@
    document.querySelector("li:last-child").firstChild.textContent="Preparar a apresentação";
  }
  if(location.pathname==="/next") document.body.style.minHeight="180vh";
+ if(location.pathname==="/parceiro"){
+   document.title="Parceiro · Estúdio Aurora";
+   document.querySelector("h1").textContent="Parceiro";
+ }
  const form=document.querySelector("form");
  form.addEventListener("submit",e=>{
    e.preventDefault();

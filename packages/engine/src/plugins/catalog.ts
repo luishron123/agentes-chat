@@ -7,7 +7,7 @@
  * server talks to the bot (ADR 0170).
  */
 
-export const PLUGIN_IDS = ["whatsapp", "x-api", "telegram", "app-store-connect", "google-play"] as const;
+export const PLUGIN_IDS = ["whatsapp", "x-api", "telegram", "app-store-connect", "google-play", "heygen"] as const;
 export type PluginId = (typeof PLUGIN_IDS)[number];
 export const isPluginId = (v: unknown): v is PluginId => PLUGIN_IDS.some((id) => id === v);
 
@@ -35,9 +35,20 @@ export interface PluginProgram {
 /**
  * A step of the flow. The server does `program` (install), `configure` (gives the program its keys) and `check`;
  * a person does `keys` and `file` (a form), `token` (Telegram's), `scan` (a code to scan or type on the phone),
- * `signIn` (the service's own sign-in page) and `ask` (something to do in the service, checked until it works).
+ * `signIn` (the service's own sign-in page), `device` (a code to type on the service's own page, which the program
+ * asked for) and `ask` (something to do in the service, checked until it works).
  */
-export type PluginStep = "keys" | "file" | "token" | "program" | "configure" | "scan" | "signIn" | "ask" | "check";
+export type PluginStep =
+  | "keys"
+  | "file"
+  | "token"
+  | "program"
+  | "configure"
+  | "scan"
+  | "signIn"
+  | "device"
+  | "ask"
+  | "check";
 
 /** What a person fills in at `keys`, `file` or `token`. */
 export interface PluginField {
@@ -57,7 +68,7 @@ export interface PluginField {
 export interface PluginRecipe {
   id: PluginId;
   /** The store's category it sits in. */
-  category: "messaging" | "social" | "appStores";
+  category: "messaging" | "social" | "appStores" | "marketing";
   /** Its mark in the apps: `/connectors/<brand>.svg`, drawn in `brandColor` (the ink when null). */
   brand: string;
   brandColor: string | null;
@@ -72,6 +83,12 @@ export interface PluginRecipe {
    * (`plugins/tokens.ts`); the agent then runs the program through a launcher that sets it (`pluginCommand`).
    */
   serverToken?: { env: string };
+  /**
+   * A launcher the agent runs instead of the program, under its name in `PLUGIN_RUN`, put there with the program: the
+   * variables the program always runs with (`{dir}` is the plugin's own folder) and those it never takes from a
+   * command (an address that would send the account's token elsewhere).
+   */
+  launcher?: { set: Record<string, string>; clear: string[] };
   /** Folders under the agent's home where the program keeps its session and keys: secret to every read. */
   private: string[];
   /** The agent's context while it is ready (ADR 0017): how to use it, in the model's language; `{cmd}` is its program's path. */
@@ -196,6 +213,53 @@ const GPLAY: PluginProgram = {
   },
 };
 
+const HEYGEN: PluginProgram = {
+  name: "heygen",
+  version: "0.13.0",
+  source: `${GH}/heygen-com/heygen-cli`,
+  license: "Apache-2.0",
+  builds: {
+    "linux-x86_64": {
+      url: `${GH}/heygen-com/heygen-cli/releases/download/v0.13.0/heygen_v0.13.0_linux_amd64.tar.gz`,
+      sha256: "38b8e74f514dca2633f5c45cc180e42483a6105216d7abbe4cdf3e15a76b1016",
+      archive: "tar.gz",
+    },
+    "linux-aarch64": {
+      url: `${GH}/heygen-com/heygen-cli/releases/download/v0.13.0/heygen_v0.13.0_linux_arm64.tar.gz`,
+      sha256: "9388d9ea28e1257935ae472a5914e16502145f84c1a70776b223af76bd5e5799",
+      archive: "tar.gz",
+    },
+    "darwin-x86_64": {
+      url: `${GH}/heygen-com/heygen-cli/releases/download/v0.13.0/heygen_v0.13.0_darwin_amd64.tar.gz`,
+      sha256: "3fd1f2c0fd49fd04d496d0ae149cbdd8c7d0996aafb75e6918a7f33d84ba718d",
+      archive: "tar.gz",
+    },
+    "darwin-arm64": {
+      url: `${GH}/heygen-com/heygen-cli/releases/download/v0.13.0/heygen_v0.13.0_darwin_arm64.tar.gz`,
+      sha256: "8b5d068f1edbda62c2d0e3ab0ae69ae516d17fe6c5e1e5c02022db13f9cb756c",
+      archive: "tar.gz",
+    },
+  },
+};
+
+/**
+ * The variables that would point heygen at another address or another sign-in, and so send the account's token there,
+ * or swap the account for a key's: cleared by its launcher, refused in a command (`command-policy.ts`).
+ */
+export const HEYGEN_CLEARED = [
+  "HEYGEN_API_KEY",
+  "HEYGEN_API_BASE",
+  "HEYGEN_ALLOW_HTTP",
+  "HEYGEN_OAUTH_CLIENT_ID",
+  "HEYGEN_OAUTH_TOKEN_URL",
+  "HEYGEN_OAUTH_DEVICE_URL",
+  "HEYGEN_OAUTH_REVOKE_URL",
+  "HEYGEN_OAUTH_RESOURCE",
+] as const;
+
+/** What HeyGen registered the program's sign-in for, which its launcher names in place of the API's address. */
+export const HEYGEN_SIGN_IN_RESOURCE = "https://api2.heygen.com";
+
 /** The folder each plugin keeps its own files in, under the agent's home (`~/.agentes-plugins/<id>`). */
 export const PLUGIN_HOME = ".agentes-plugins";
 export const pluginDir = (id: PluginId) => `${PLUGIN_HOME}/${id}`;
@@ -298,6 +362,41 @@ export const PLUGIN_RECIPES: Record<PluginId, PluginRecipe> = {
       "Google Play Console, through `gplay` (run it as `{cmd}`; below it's written `gplay`), with the team's service account. Its output is JSON.",
       "- Read: `gplay apps list`, `gplay tracks list --package <id>`, `gplay reviews list --package <id>`, `gplay vitals crashes --package <id>`.",
       "- Every write (a release to any track, a rollout, a promotion, a review reply, a listing) asks a person first. Run it with `--dry-run` first to show what would change.",
+    ].join("\n"),
+  },
+  heygen: {
+    id: "heygen",
+    category: "marketing",
+    brand: "heygen",
+    brandColor: null,
+    program: HEYGEN,
+    // The person signs in with HeyGen's own device sign-in (`auth login --device`): the code it asks for shows in the
+    // app, and they type it on HeyGen's page with their account (`signInStep` in `installs.ts`).
+    steps: ["program", "device", "check"],
+    fields: [],
+    notice: null,
+    // Its settings and session in the plugin's folder, never a person's own `~/.heygen`; the build is pinned; no usage
+    // reports, which a sign-in ties to the person's account; JSON whatever its settings say, which the check reads.
+    // HeyGen registered the program's sign-in for its API at `api2`, but 0.13.0 names the API's own address there and
+    // is refused ("Requested resource does not match"): the launcher names the registered one (only that sign-in reads
+    // it).
+    launcher: {
+      set: {
+        HEYGEN_CONFIG_DIR: "{dir}/config",
+        HEYGEN_NO_UPDATE_CHECK: "1",
+        HEYGEN_NO_ANALYTICS: "1",
+        HEYGEN_OUTPUT: "json",
+        HEYGEN_OAUTH_RESOURCE: HEYGEN_SIGN_IN_RESOURCE,
+      },
+      clear: [...HEYGEN_CLEARED],
+    },
+    private: [".heygen", pluginDir("heygen")],
+    teach: [
+      "HeyGen, through `heygen` (run it as `{cmd}`; below it's written `heygen`), signed in to the person's HeyGen account. Every video it makes uses that account's credits: make what was asked, never drafts of your own. Its output is JSON.",
+      "- Read: `heygen user me get` (the account and its credits), `heygen avatar list`, `heygen avatar looks list`, `heygen model audio voices list`, `heygen video-agent styles list`, `heygen template list`, `heygen video list --limit 10`, `heygen video get <video id>` (its `status`, `video_url` and `video_page_url`).",
+      '- Make: `heygen video-agent create --prompt "<what the video says and shows>" --wait --timeout 8m` (HeyGen\'s agent picks the avatar, voice and scenes; `--avatar-id`, `--voice-id`, `--style-id` and `--orientation` pin them), or `heygen video create -d \'{"type":"avatar","avatar_id":"…","voice_id":"…","script":"…"}\' --wait --timeout 8m` for a given avatar, voice and script. Most videos take 1 to 5 minutes; past the timeout it prints where the video is, and `heygen video get <video id>` follows it. Every command that makes, changes or deletes something asks a person first.',
+      "- Deliver: `heygen video download <video id> --output-path <file>`, then share the file or the `video_page_url`.",
+      "- Never sign it in or out yourself (the person does that from the plugin), never run `heygen update`, and never set a `HEYGEN_` variable.",
     ].join("\n"),
   },
 };

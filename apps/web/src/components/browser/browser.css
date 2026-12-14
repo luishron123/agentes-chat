@@ -1732,8 +1732,7 @@ html:not([data-pointer]) .brw-mf__now:focus-visible .brw-mf__hist {
 
 /* After the run: the frame closed into its top, a light band of the agent's color that opens to the steps. */
 /* The same size as the tools block under it ("Ver o que ele fez": .ac-tools), so the two bars line up. */
-.brw-ac.brw-trail.brw-mf-end,
-.brw-ac.brw-trail.brw-mf-end.is-open {
+.brw-ac.brw-trail.brw-mf-end {
   max-width: var(--msg-card-w);
   border-radius: var(--msg-card-r);
   border-start-start-radius: var(--msg-card-cut);

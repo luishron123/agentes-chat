@@ -804,6 +804,9 @@ html:not([data-pointer]) .wiki-minigraph:focus-visible {
   color: var(--muted);
   font-size: 13px;
 }
+.wiki-meta__hintline {
+  display: block;
+}
 /* "editou ontem": opens the history. */
 .wiki-meta__when {
   padding: 0;
@@ -1095,10 +1098,10 @@ a.wiki-embed:hover {
   height: 100%;
   image-rendering: pixelated;
 }
-/* "Sobre a página", after the text: three columns on a hairline, no cards. */
+/* "Sobre a página", after the text: a column each for what it holds, on a hairline, no cards. */
 .wiki-about {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 28px;
   margin-top: 44px;
   padding-top: 22px;
@@ -1110,20 +1113,11 @@ a.wiki-embed:hover {
   flex-direction: column;
   min-width: 0;
 }
-.wiki-about__empty,
 .wiki-about__note {
   margin: 6px 0 0;
   color: var(--faint);
   font-size: 12.5px;
   line-height: 1.45;
-}
-.wiki-about__empty {
-  margin: 0;
-  color: var(--muted);
-}
-.wiki-about__more {
-  align-self: flex-start;
-  margin-top: 4px;
 }
 /* An agent that used the page: its share of the week's reads. */
 .wiki-use {
@@ -1164,8 +1158,7 @@ a.wiki-embed:hover {
   margin: var(--space-1) var(--space-1) var(--space-2);
 }
 .wiki-uses-pop .wiki-use,
-.wiki-uses-pop .wiki-about__note,
-.wiki-uses-pop .wiki-about__empty {
+.wiki-uses-pop .wiki-about__note {
   padding-inline: 4px;
 }
 /* Where the page is mentioned: one row each (a conversation shows who it is with). */
@@ -1238,40 +1231,6 @@ html:not([data-pointer]) .wiki-outline__item:focus-visible {
   border-radius: 4px;
   box-shadow: var(--focus-ring);
 }
-.wiki-hist {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.wiki-hist__item {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 12.5px;
-  line-height: 1.4;
-  text-align: left;
-  cursor: pointer;
-}
-.wiki-hist__item:hover {
-  background: var(--plate);
-}
-.wiki-hist__item b {
-  color: var(--ink2);
-  font-weight: 600;
-}
-.wiki-hist__item small {
-  display: block;
-  color: var(--faint);
-  font-size: 12px;
-}
-
-/* History dialog: versions on the left, the diff on the right. */
 .wiki-history {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);

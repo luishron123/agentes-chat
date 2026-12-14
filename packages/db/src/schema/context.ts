@@ -46,6 +46,12 @@ export const searchDocuments = pgTable(
     title: text().notNull().default(""),
     body: text().notNull(),
     tsv: tsvector().generatedAlwaysAs(sql`to_tsvector('simple', coalesce(title, '') || ' ' || coalesce(body, ''))`),
+    /**
+     * The words search matches and ranks on, accents folded (`search_fold`), stored so a search reads them instead of
+     * folding every matching document's text again. Kept by a trigger (migration 0443) rather than generated: adding a
+     * generated column rewrites the table. Null only on rows from before it, until the boot backfill reaches them.
+     */
+    foldTsv: tsvector(),
     embedding: vector({ dimensions: 1024 }),
     embeddingModel: text(),
     /** When the source was created (recency ranking). */
@@ -58,12 +64,14 @@ export const searchDocuments = pgTable(
     // Searches listed by date (ADR 0123): a filter with no words, or newest/oldest first.
     index().on(t.orgId, t.kind, t.sourceCreatedAt),
     index("search_documents_tsv_idx").using("gin", t.tsv),
-    // What search matches on: accent-folded (`search_fold`, migration 0421). An expression index rather than a new
-    // stored column, which would rewrite the table and rebuild its vector index. `foldedTsv` in the adapters'
-    // search.ts must stay this exact expression, or the index goes unused.
+    // Accent-folded words (`search_fold`, migration 0421), matched here only for rows whose `fold_tsv` the backfill has
+    // yet to fill. `foldedTsv` in the adapters' search.ts must stay this exact expression, or the index goes unused.
     index("search_documents_fold_idx")
       .using("gin", sql`to_tsvector('simple', search_fold(coalesce(title, '') || ' ' || coalesce(body, '')))`)
       .concurrently(),
+    index("search_documents_fold_tsv_idx").using("gin", t.foldTsv).concurrently(),
+    // The rows the backfill has yet to reach: empty once it is done, which is how search knows it is.
+    index("search_documents_fold_pending_idx").on(t.id).where(sql`fold_tsv is null`).concurrently(),
     index("search_documents_embedding_idx").using("hnsw", t.embedding.op("vector_cosine_ops")),
   ],
 );

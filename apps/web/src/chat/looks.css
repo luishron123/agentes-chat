@@ -91,6 +91,10 @@
   .ac-eventpill__action:hover:not(:disabled) {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
+/* At narrow widths Continue can take a line of its own. Keep the mark at the start and the action at the end. */
+.ac-msg[data-look="bubbles"] .ac-msg__text + .run-canceled .ac-eventpill__actions {
+  margin-inline-start: auto;
+}
 /* A tab holding the viewer's next step (the kit's small button): the button `--action-clear` from every side, the
    tab's corner the button's plus that room. */
 .ac-msg[data-look="bubbles"]

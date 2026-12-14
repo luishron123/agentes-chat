@@ -186,6 +186,11 @@ test("an event pill is a part: the body sets its top, and a bubble's tab stands 
   ).toBe("2px");
 });
 
+test("Continue stays at the trailing edge when it wraps under a stopped bubble", () => {
+  const actions = '.ac-msg[data-look="bubbles"] .ac-msg__text + .run-canceled .ac-eventpill__actions';
+  expect(last(actions, "margin-inline-start")).toBe("auto");
+});
+
 /** A length the sheet wrote (`32px`, `0`, `calc((var(--msg-line) - 32px)/2)`), in px, at the tokens' values. */
 const px = (value: string | undefined): number => {
   const text = (value ?? "").replace(/var\((--[\w-]+)\)/g, (_m, token: string) => last(":root", token) ?? "").trim();

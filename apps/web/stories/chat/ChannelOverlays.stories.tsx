@@ -249,7 +249,10 @@ export const CallAnAgent: StoryObj = screen(ENG, {
   }),
   play: async () => {
     const [check] = await page().findAllByRole("button", { name: /No agent will answer/ }, { timeout: 5000 });
-    await userEvent.click(check as HTMLElement);
+    if (!check) throw new Error("Missing the message's receipt");
+    // A bubble reveals its receipt on focus, including on screens without hover.
+    check.focus();
+    await userEvent.click(check);
     const seen = await dialogOpen();
     await userEvent.click(within(seen).getByRole("button", { name: "Call an agent" }));
     await page().findByRole("menu", {}, { timeout: 5000 });

@@ -386,6 +386,7 @@ describe("the agent page's cards and the chat's", () => {
     ).toBe("calc(var(--action-clear) - var(--agp-card-py)) calc(-1 * var(--space-1))");
     // The foot reaches the card's bottom edge (12px), not past it (--card-pad is 16px).
     expect(value(css, ".agp-card>.ac-card__foot", "margin-bottom")).toBe("-12px");
+    expect(value(css, ".agp-card>.ac-setrows:last-child", "margin-bottom")).toBe("calc(-1 * var(--agp-card-py))");
   });
 
   test("the cards beside them use the same 12px", async () => {

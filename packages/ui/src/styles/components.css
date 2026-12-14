@@ -14364,6 +14364,13 @@ html:not([data-pointer]) .ac-setrow--open:focus-visible {
   .ac-setrow:not(.ac-setrow--toggle, .ac-setrow--open, .ac-setrow--lead) > .ac-setrow__text {
     flex-basis: content;
   }
+  /* A logo before the title and a value before the chevron (an account in Uso): the logo takes its room from the 160px
+     of words, and the end is no longer small. So the words and the end share the line only while both fit, as above:
+     a short name keeps its value beside it, and a longer one sends the value under it. Squeezed beside the value, an
+     account's name in German ran to three lines at 320. */
+  .ac-setrow.ac-setrow--lead.ac-setrow--open:has(> .ac-setrow__end > .ac-setrow__value) > .ac-setrow__text {
+    flex-basis: content;
+  }
 }
 /*
  * `SettingRows`: rows in a card, grouped by space (no hairlines), each the card's width so its hover reaches the card's

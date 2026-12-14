@@ -12,6 +12,8 @@ const origin = "http://127.0.0.1:3998";
 const t = await createTestServer({ webDir: web, signedBlobs: false, env: { PUBLIC_URL: origin } });
 const server = Bun.serve({
   port: 3998,
+  // Keep the fixture alive across deliberately delayed media reads on shared CI hosts.
+  idleTimeout: 60,
   hostname: "127.0.0.1",
   fetch: (req, srv) => t.realtime.fetch(req, srv, (r) => t.app.fetch(r)),
   websocket: t.realtime.websocket,

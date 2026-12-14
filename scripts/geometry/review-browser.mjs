@@ -308,6 +308,7 @@ async function quoteInThread(page, name) {
   await page.goto(`${chat(ids.channelId)}?thread=${threadId}`);
   const panel = page.locator(".thread-panel:visible");
   const paragraph = panel.locator(message(first)).locator(".ac-msg__text p").last();
+  await paragraph.waitFor();
   await paragraph.scrollIntoViewIfNeeded();
   const following = panel.locator(message(next));
   await following.locator(".ac-msg__text p").waitFor();
@@ -319,7 +320,7 @@ async function quoteInThread(page, name) {
   const editor = panel.locator(".ac-composer textarea:visible");
   const main = page.locator(".ac-composer textarea:not(.thread-panel *):visible");
   const before = await main.inputValue();
-  await paragraph.click({ clickCount: 3 });
+  await paragraph.click({ clickCount: 3, position: { x: 12, y: 10 } });
   const button = page.locator(".quote-pick button");
   await button.click();
   await _frame(page);
@@ -663,7 +664,6 @@ try {
     await check(desktop.page, "compare", () => compare(desktop.page));
     await check(desktop.page, "clips", () => compareClips(desktop.page));
     await check(desktop.page, "chrome", () => reading(desktop.page, false, "chromeOffsets"));
-    await check(desktop.page, "quoteChrome", () => quoteInThread(desktop.page, "quoteChrome"));
   }
 } finally {
   await desktop.browser.close();
@@ -675,6 +675,19 @@ try {
   await drive.browser.close();
 }
 if (!old) {
+  // The history check intercepts requests (disabling the HTTP cache) and the speed check throttles the tab.
+  // A clean context keeps both out of the independent paragraph selection and composer checks.
+  for (const [engine, name] of [
+    [chromium, "quoteChrome"],
+    [webkit, "quoteWebKit"],
+  ]) {
+    const { page, browser } = await tab(engine);
+    try {
+      await check(page, name, () => quoteInThread(page, name));
+    } finally {
+      await browser.close();
+    }
+  }
   // A separate mobile context keeps the open thread's navigation, cache and socket out of
   // the history test. Both scenarios exercise a fresh WebKit page.
   const phone = await tab(webkit, true);
@@ -688,7 +701,6 @@ if (!old) {
     const key = touch ? "touch" : "webkit";
     try {
       await check(page, key, () => reading(page, touch, `${key}Offsets`));
-      if (!touch) await check(page, "quoteWebKit", () => quoteInThread(page, "quoteWebKit"));
     } finally {
       await browser.close();
     }

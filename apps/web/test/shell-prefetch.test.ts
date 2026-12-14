@@ -44,17 +44,21 @@ test("a click can start one thumbnail during layout, never a hover, a cancelled 
   api.artifacts.thumbUrl = (org, id, { version, width }) => `/${org}/${id}/thumb?v=${version}&w=${width}`;
   const previous = Object.getOwnPropertyDescriptor(globalThis, "Image");
   const asked: string[] = [];
+  const beforeExtraReads: boolean[] = [];
+  let current: QueryClient;
   class EarlyImage {
     sizes = "";
     srcset = "";
     set src(url: string) {
       asked.push([this.sizes, this.srcset, url].join(" | "));
+      queueMicrotask(() => beforeExtraReads.push(!current.getQueryState(keys.routines(ORG_ID))));
     }
   }
   Object.defineProperty(globalThis, "Image", { configurable: true, value: EarlyImage });
   const run = async (mode: "click" | "hover" | "abort") => {
     const controller = new AbortController();
     const qc = new QueryClient();
+    current = qc;
     prefetchConversation(qc, api, ORG_ID, channel, mode === "hover" ? undefined : controller.signal);
     if (mode === "abort") controller.abort();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -68,6 +72,7 @@ test("a click can start one thumbnail during layout, never a hover, a cancelled 
     await run("click");
     const image = `/${ORG_ID}/still/thumb?v=3&w=`;
     expect(asked).toEqual([`206px | ${image}480 480w, ${image}960 960w | ${image}480`]);
+    expect(beforeExtraReads).toEqual([true]);
     state.messages = [
       {
         ...sample,

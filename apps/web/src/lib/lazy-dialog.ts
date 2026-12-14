@@ -37,7 +37,7 @@ export function lazyDialog<T extends ComponentType<any>>(load: () => Promise<T>)
 }
 
 const PRELOAD_DELAY_MS = 4_000;
-const PRELOAD_BATCH = 4;
+const PRELOAD_BATCH = 2;
 const PRELOAD_PAUSE_MS = 1_500;
 
 /**
@@ -46,12 +46,16 @@ const PRELOAD_PAUSE_MS = 1_500;
  * quiet interval after each interaction and allow one background import at a time. A real open
  * still calls get() immediately, even if its entry hasn't reached the front of this queue.
  */
-export function preloadWhenQuiet(win: Window, imports: Iterable<() => Promise<unknown>>) {
+export function preloadWhenQuiet(
+  win: Window,
+  imports: Iterable<() => Promise<unknown>>,
+  initialDelay = PRELOAD_DELAY_MS,
+) {
   const connection = (win.navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } })
     .connection;
   if (connection?.saveData || connection?.effectiveType?.endsWith("2g")) return;
   const events = ["click", "keydown", "pointerdown", "wheel", "popstate", "visibilitychange"];
-  let after = win.performance.now() + PRELOAD_DELAY_MS;
+  let after = win.performance.now() + initialDelay;
   let timer = 0;
   let idle: number | undefined;
   let closed = false;
@@ -96,7 +100,7 @@ export function preloadWhenQuiet(win: Window, imports: Iterable<() => Promise<un
     void load().then(proceed, proceed);
   }
   for (const type of events) win.addEventListener(type, activity, { capture: true, passive: true });
-  schedule(PRELOAD_DELAY_MS);
+  schedule(initialDelay);
   return close;
 }
 

@@ -1,5 +1,6 @@
 import { Outlet, useRouterState } from "@tanstack/react-router";
-import { Activity, type ComponentType, lazy, Suspense, useState } from "react";
+import { Activity, type ComponentType, lazy, Suspense, useEffect, useState } from "react";
+import { preloadWhenQuiet } from "@/lib/lazy-dialog";
 import type { ChannelPage as ChannelPageFn } from "@/pages/ChannelPage";
 import type { DmPage as DmPageFn } from "@/pages/DmPage";
 
@@ -18,7 +19,14 @@ const LazyChannelPage = lazy(loadChannel);
 
 let dmPromise: Promise<{ default: ComponentType<DmProps> }> | null = null;
 const loadDm = () => {
-  dmPromise ??= import("@/pages/DmPage").then((m) => ({ default: m.DmPage }));
+  dmPromise ??= import("@/pages/DmPage").then(
+    (m) => ({ default: m.DmPage }),
+    (err) => {
+      // A failed speculative import must not leave a rejected promise for the first real click.
+      dmPromise = null;
+      throw err;
+    },
+  );
   return dmPromise;
 };
 const LazyDmPage = lazy(loadDm);
@@ -37,10 +45,20 @@ function ConversationLoadingShell() {
   );
 }
 
+/** Inside Suspense: only once a channel has painted. Load the DM interface without opening a DM or reading its data. */
+function WarmDmCode() {
+  useEffect(() => {
+    if (dmPromise || import.meta.env?.MODE === "test") return;
+    return preloadWhenQuiet(window, [loadDm], 650);
+  }, []);
+  return null;
+}
+
 function PooledChannel({ channelId }: { channelId: string }) {
   return (
     <Suspense fallback={<ConversationLoadingShell />}>
       <LazyChannelPage channelId={channelId} />
+      <WarmDmCode />
     </Suspense>
   );
 }

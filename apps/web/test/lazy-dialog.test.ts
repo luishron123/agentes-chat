@@ -87,6 +87,26 @@ test("a failed background import leaves the next available and data saver gets n
   expect(jobs.size).toBe(0);
 });
 
+test("the DM code may start sooner on an idle channel, but a click or leaving cancels that early slot", async () => {
+  for (const action of ["idle", "click", "leave"]) {
+    const { win, next, jobs } = browser();
+    const starts: number[] = [];
+    const close = preloadWhenQuiet(win, [async () => starts.push(win.performance.now())], 650);
+    if (action === "leave") close?.();
+    else {
+      if (action === "click") win.dispatchEvent(new Event("pointerdown"));
+      next();
+      if (action === "click") {
+        expect(starts).toEqual([]);
+        next();
+      }
+    }
+    await Promise.resolve();
+    expect(starts).toEqual(action === "leave" ? [] : [action === "click" ? 4000 : 650]);
+    expect(jobs.size).toBe(0);
+  }
+});
+
 test("a long queue leaves a quiet window after each group and yields again to a real interaction", async () => {
   const { win, next, jobs } = browser();
   const starts: number[] = [];
@@ -100,13 +120,13 @@ test("a long queue leaves a quiet window after each group and yields again to a 
     next();
     await Promise.resolve();
   }
-  expect(starts).toEqual([4000, 4200, 4400, 4600, 6100]);
+  expect(starts).toEqual([4000, 4200, 5700, 5900, 7400]);
   win.dispatchEvent(new Event("pointerdown"));
   next();
   expect(starts).toHaveLength(5);
   next();
   await Promise.resolve();
-  expect(starts[5]).toBe(10100);
+  expect(starts[5]).toBe(11400);
   close?.();
   expect(jobs.size).toBe(0);
 });

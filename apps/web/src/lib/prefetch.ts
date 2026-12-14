@@ -80,10 +80,16 @@ export function prefetchConversation(
   void qc.prefetchQuery(channelMembersQuery(api, orgId, channelId));
   void qc.prefetchQuery(channelThreadsQuery(api, orgId, channelId, "all"));
   if (!opening || opening.aborted) return;
-  void read.then(() => {
+  void read.then(async () => {
     const result = qc.getQueryState(messages.queryKey);
     if (opening.aborted || result?.status !== "success" || !result.data) return;
-    if (first) startPicture(qc, api, orgId, channelId, result.data);
+    if (first) {
+      startPicture(qc, api, orgId, channelId, result.data);
+      // A responsive image picks its srcset candidate at the next microtask checkpoint.
+      // Give it that turn before queueing the optional requests on the same connection.
+      await Promise.resolve();
+      if (opening.aborted || !qc.getQueryData(messages.queryKey)) return;
+    }
     void qc.prefetchQuery(channelThreadsQuery(api, orgId, channelId, "archived"));
     void qc.prefetchQuery(consultationsQuery(api, orgId, channelId));
     void qc.prefetchQuery(followUpsQuery(api, orgId, channelId));
@@ -148,17 +154,18 @@ export function prefetchDm(
   id: string,
   opening?: AbortSignal,
 ) {
-  preloadConversationChunk("dm");
   const known = qc
     .getQueryData<DirectMessage[]>(keys.dms(orgId))
     ?.find((d) => d.with.type === kind && d.with.id === id);
   if (!known) {
     void qc.prefetchQuery(dmsQuery(api, orgId));
+    preloadConversationChunk("dm");
     return;
   }
   const key = dmKey(orgId, kind, id);
   if (qc.getQueryData(key) === undefined) qc.setQueryData(key, { channelId: known.channelId });
   prefetchConversation(qc, api, orgId, known.channelId, opening, kind === "agent" ? id : undefined);
+  preloadConversationChunk("dm");
   // A hover warms the conversation only. On a real open, the sidebar and setup share
   // one detail request. A used agent never needs the setup-specific status or access.
   if (!opening || opening.aborted || kind !== "agent") return;

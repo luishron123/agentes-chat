@@ -55,14 +55,14 @@ describe("headers are the system's own", () => {
 
 describe("states: the rows' shape while loading, LoadFailed when it failed", () => {
   test.each([
-    ["chats/ArchivedChannelsScreen.tsx", "<LoadFailed onRetry={() => void list.refetch()} />"],
-    ["chats/ThreadsScreen.tsx", "<LoadFailed onRetry={() => void list.refetch()} />"],
-    ["activity/ActivityScreen.tsx", "<LoadFailed onRetry={() => void list.refetch()} />"],
-    ["wiki/WikiScreen.tsx", "<LoadFailed onRetry={() => void tree.refetch()} />"],
+    ["chats/ArchivedChannelsScreen.tsx", '<LoadFailed onRetry={() => void list.refetch()} size="page" />'],
+    ["chats/ThreadsScreen.tsx", '<LoadFailed onRetry={() => void list.refetch()} size="page" />'],
+    ["activity/ActivityScreen.tsx", '<LoadFailed onRetry={() => void list.refetch()} size="page" />'],
+    ["wiki/WikiScreen.tsx", '<LoadFailed onRetry={() => void tree.refetch()} size="page" />'],
     ["wiki/WikiScreen.tsx", "<LoadFailed onRetry={() => void page.refetch()} />"],
     ["wiki/WikiScreen.tsx", "<LoadFailed onRetry={() => void history.refetch()} />"],
     ["wiki/WikiBulk.tsx", "<LoadFailed onRetry={() => void trash.refetch()} />"],
-    ["memory/MemoryScreen.tsx", "<LoadFailed onRetry={() => void memories.refetch()} />"],
+    ["memory/MemoryScreen.tsx", '<LoadFailed onRetry={() => void memories.refetch()} size="page" />'],
     ["search/SearchFilters.tsx", "<LoadFailed onRetry={() => void hits.refetch()} />"],
   ])("%s says it failed", (file, failed) => {
     expect(src(file)).toContain(failed);

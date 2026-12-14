@@ -11,7 +11,6 @@ import { LEVELS, type Level } from "@agenteschat/client/lib/access-levels";
 import { canTalk, managesAgent } from "@agenteschat/client/lib/audience";
 import { connectRoutineAgents } from "@agenteschat/client/lib/connect-routines";
 import { errorText, knownErrorText } from "@agenteschat/client/lib/errors";
-import { relativeTime } from "@agenteschat/client/lib/format";
 import {
   CUSTOM_PRESET,
   choiceOf,
@@ -37,7 +36,6 @@ import {
 import {
   Alert,
   Button,
-  Chip,
   Dialog,
   DialogBody,
   DialogFooter,
@@ -58,7 +56,6 @@ import { useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
 import { AddressList } from "@/components/AddressList";
 import { AgentAvatar } from "@/components/AgentAvatar";
-import { ConnectedRow } from "@/components/ConnectedRow";
 import { ConnectorIcon } from "@/components/ConnectorIcon";
 import { offerTaken, RoutineOfferRow, useRoutineOffer, useStartRoutine } from "@/components/ConnectRoutine";
 import { useConnectHere } from "@/components/connect-here";
@@ -67,11 +64,13 @@ import { LoadingList, useStepText } from "@/components/Loading";
 import { MailRulesPanel } from "@/components/MailRules";
 import { ForWhom } from "@/components/OwnerScope";
 import { useOrg } from "@/components/org-context";
+import { SocialMark } from "@/components/SocialButtons";
 import { ToolLevelsView, ToolReview, type ToolReviewState } from "@/components/ToolReview";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useEdited } from "@/hooks/useEdited";
 import { takesConnectorReturn } from "@/lib/desktop";
 import { navigateAway } from "@/lib/navigate";
+import { softBreaks } from "@/lib/soft-breaks";
 import { useToast } from "@/lib/toast";
 
 /**
@@ -95,8 +94,9 @@ export function mailChoices(providers: MailProviders | undefined): MailChoice[] 
   ];
 }
 
-export function MailIcon({ choice, size = "md" }: { choice: MailChoice; size?: "md" | "lg" }) {
+export function MailIcon({ choice, size = "md" }: { choice: MailChoice; size?: "md" | "lg" | "line" }) {
   const { t } = useTranslation();
+  if (choice === "other" && size === "line") return <Icon name="mail" size={14} />;
   if (choice === "other") {
     return (
       <span
@@ -148,7 +148,8 @@ export function MailConnectFlow({
     <Dialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={<FlowTitle tile={<MailIcon choice={choice} size="lg" />}>{title}</FlowTitle>}
+      // A mailbox's address in the title breaks after its "@" and dots, never inside a word.
+      title={<FlowTitle tile={<MailIcon choice={choice} size="lg" />}>{softBreaks(title, "@.")}</FlowTitle>}
       closeLabel={t("common.close")}
       className="cflow"
     >
@@ -222,6 +223,7 @@ function OAuthStep({ provider, onClose }: { provider: "gmail" | "outlook"; onClo
         <Button onClick={onClose}>{t("common.cancel")}</Button>
         <Button
           variant="primary"
+          className="mail-continue"
           disabled={connectComposio.isPending}
           loading={connectComposio.isPending}
           onClick={() =>
@@ -231,7 +233,9 @@ function OAuthStep({ provider, onClose }: { provider: "gmail" | "outlook"; onClo
             )
           }
         >
-          {t("mail.continueWith", { company })}
+          {/* Google's own mark leads a sign-in with Google, as on the sign-in page. */}
+          {provider === "gmail" && <SocialMark provider="google" />}
+          <span className="ac-btn__label">{t("mail.continueWith", { company })}</span>
         </Button>
       </DialogFooter>
     </>
@@ -422,10 +426,6 @@ export function ImapStep({
             />
           </Field>
           <AppPasswordHelp url={current?.appPasswordUrl ?? null} name={current?.label ?? mailChoiceName(t, choice)} />
-          <p className="small muted mail-hint">
-            <Icon name="info" size={14} />
-            <span>{t("mail.dedicated")}</span>
-          </p>
           {choice === "other" && (
             <Disclosure
               summary={t("mail.advanced")}
@@ -771,7 +771,7 @@ function WhoStep({
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: keys.mail(org.id) });
       toast.show(t("connectFlow.saved", { count: granted.length, name: account.address }));
-      if (offerTaken(offer)) startRoutine(offer, account.address);
+      if (offerTaken(offer)) void startRoutine(offer, account.address);
       // The rules are only for who connected the mailbox to set (anyone else's are ignored).
       if (granted.length > 0 && account.ownerUserId === me.user.id) onRules(granted.map((a) => a.id));
       else onClose();
@@ -970,83 +970,6 @@ function AgentRules({
       </span>
       <MailRulesPanel account={account} policy={shown} onChange={onChange} />
     </div>
-  );
-}
-
-/** One connected mailbox in "Conectados": the same row as the other connectors. */
-export function MailRow({
-  account,
-  agents,
-  admin,
-  onTools,
-  onWho,
-  onAddresses,
-  onReconnect,
-  onDisconnect,
-}: {
-  account: MailAccount;
-  agents: Agent[];
-  admin: boolean;
-  onTools: () => void;
-  onWho: () => void;
-  onAddresses: () => void;
-  onReconnect: () => void;
-  onDisconnect: () => void;
-}) {
-  const { t, i18n } = useTranslation();
-  const choice = choiceOf(account);
-  const using = agents.filter((a) => account.agents.some((x) => x.agentId === a.id));
-  const name = account.address;
-  const meta = [
-    t("connectors.connectedAs", { account: account.address }),
-    relativeTime(t, i18n.language, account.createdAt),
-  ];
-  return (
-    <ConnectedRow
-      icon={<MailIcon choice={choice} />}
-      name={mailChoiceName(t, choice)}
-      chips={
-        account.status === "needs_reconnect" ? (
-          <Chip icon="alert" tone="waiting">
-            {t("mail.status.needs_reconnect")}
-          </Chip>
-        ) : account.status === "pending" ? (
-          <Chip icon="waiting" tone="waiting">
-            {t("mail.status.pending")}
-          </Chip>
-        ) : (
-          <Chip icon="check" tone="done">
-            {t("mail.status.active")}
-          </Chip>
-        )
-      }
-      using={using}
-      total={agents.length}
-      details={[meta.join(" · ")]}
-      actions={
-        admin && (
-          <>
-            {account.status === "needs_reconnect" && (
-              <Button size="sm" variant="primary" aria-label={t("mail.reconnectName", { name })} onClick={onReconnect}>
-                {t("mail.reconnect")}
-              </Button>
-            )}
-            <Button variant="link" aria-label={t("connectors.whoName", { name })} onClick={onWho}>
-              {t("connectors.who")}
-            </Button>
-            <Button variant="link" aria-label={t("connectors.toolsName", { name })} onClick={onTools}>
-              {t("connectors.tools")}
-            </Button>
-            <Button variant="link" aria-label={t("mail.addresses.buttonName", { name })} onClick={onAddresses}>
-              {t("mail.addresses.button")}
-            </Button>
-            <Button variant="link" aria-label={t("connectors.disconnectName", { name })} onClick={onDisconnect}>
-              {t("connectors.disconnect")}
-            </Button>
-          </>
-        )
-      }
-    />
   );
 }
 

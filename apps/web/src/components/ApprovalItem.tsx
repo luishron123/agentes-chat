@@ -15,7 +15,7 @@ import {
   approveAlwaysLabel,
   decisionOutcome,
 } from "@agenteschat/client/lib/approval-words";
-import { nextLabel, whenAt } from "@agenteschat/client/lib/format";
+import { formatTime, nextLabel, whenAt } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { Button, cx, Icon, MenuItem, MoreMenu } from "@agenteschat/ui";
 import { useNavigate } from "@tanstack/react-router";
@@ -38,18 +38,21 @@ export {
 } from "@agenteschat/client/lib/approval-words";
 export { type ApprovalAction, approvalAction, approvalRisk, approvalTraits };
 
-/** "Aprovado por você · agora" / "Recusado por João · ontem 18:02" / "Expirou · ontem". */
+/**
+ * "Aprovado por você · agora" / "Recusado por João · ontem 18:02" / "Expirou · ontem". `clock`: under a day's heading
+ * ("Ontem"), the time alone.
+ */
 export function decisionLabel(
   t: TFunction,
   locale: string,
   approval: Approval,
   meId: string,
   members: Map<string, Member>,
-  now = new Date(),
+  { clock = false, now = new Date() } = {},
 ) {
   // Expired at its deadline (one approved ahead, at its time), not when someone decided it.
   const at = approvalEndedAt(approval);
-  const when = at ? whenAt(t, locale, at, now) : t("common.now");
+  const when = !at ? t("common.now") : clock ? formatTime(locale, at) : whenAt(t, locale, at, now);
   if (approval.status === "expired") return t("approval.expiredChip", { when });
   if (approval.status === "canceled") return t("approval.canceledChip", { when });
   // Decided by someone covering (ADR 0139) or through an AI app: "Aprovado por Bruno, cobrindo Ana · agora".

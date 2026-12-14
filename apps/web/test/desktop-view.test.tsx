@@ -1743,6 +1743,7 @@ describe("the dialog's size (computer.css)", () => {
     expect(rule(kit, ".ac-actline:has(> .ac-dialog__acts) + .ac-dialog__close > .ac-btn--glyph")).toContain(
       "--glyph-air: 0px",
     );
+    // Its actions end in a portal's `display: contents` row whose last button, full screen, is a ghost: the default.
     expect(rule(kit, ".ac-actline:has(> .ac-dialog__acts) + .ac-dialog__close")).toContain(
       "margin-inline-start: calc(var(--space-2) + 2 * var(--ghost-plate) - var(--space-3))",
     );

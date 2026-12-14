@@ -715,6 +715,12 @@ export const Agent = z
       description:
         "Responde a (ADR 0148 addendum): the agent it reports to. It says where news goes by default and grants nothing; null = its owner, else its setor's lead.",
     }),
+    voiceId: z.string().nullable().optional().openapi({
+      description: "Its voice in calls (ADR 0298), an id of `GET /voices`; null: picked when it first joins a call.",
+    }),
+    callLook: z.enum(["calm", "natural", "expressive"]).optional().openapi({
+      description: "How lively its face is in calls: how often it nods and glances.",
+    }),
     brakes: AgentBrakes,
     setup: AgentSetupChecklist.nullable().openapi({
       description:
@@ -794,6 +800,9 @@ export const Channel = z
     leadAgentId: z.uuid().nullable().optional().openapi({
       description:
         "The agent responsible for the channel, one of its member agents; null or absent: none. Regular channels only.",
+    }),
+    voice: z.boolean().optional().openapi({
+      description: "A voice channel (ADR 0298): its page is a call people and agents drop into.",
     }),
     unreadCount: z.number().int().optional().openapi({
       description:
@@ -1001,9 +1010,9 @@ const MessageBase = z.object({
             description:
               "`waiting_input` because its AI isn't answering (its provider down, or its computer refusing while online): it retries by itself.",
           }),
-          computer: z.enum(["queued", "away", "line"]).optional().openapi({
+          computer: z.enum(["queued", "away", "line", "offline", "reconnecting"]).optional().openapi({
             description:
-              "`waiting_input` for its computer: in line for room (`queued`) or for it to come back (`away`); long work in the agent's line of work (`line`).",
+              "`waiting_input` for its computer: in line for room (`queued`) or for it to come back (`away`); long work in the agent's line of work (`line`); for its computer's internet (`offline`, or `reconnecting` while our side reconnects it).",
           }),
           usage: z.enum(["plan", "budget"]).optional().openapi({
             description: "`waiting_input` on its plan's limit or its budget: it answers when that renews.",
@@ -1038,13 +1047,13 @@ const MessageBase = z.object({
           z.object({ step: z.literal("plan"), brand: z.enum(["claude", "chatgpt"]), ownerId: z.string() }),
           z.object({
             step: z.literal("rule"),
-            rule: z.enum(["reply", "only_agent", "follow_up", "coordinator", "default", "alone"]),
+            rule: z.enum(["reply", "only_agent", "follow_up", "default", "alone"]),
           }),
         ])
         .optional()
         .openapi({
           description:
-            "Who picked the agents for a message nobody mentioned (ADR 0074): Jev, a small model, the author's own plan (`ownerId`), or a rule (`coordinator` only on decisions from before ADR 0137 retired the team's coordinator). Absent before the chain.",
+            "Who picked the agents for a message nobody mentioned (ADR 0074): Jev, a small model, the author's own plan (`ownerId`), or a rule. Absent before the chain.",
         }),
       reason: z
         .literal("mention_needed")

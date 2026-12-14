@@ -25,7 +25,6 @@ import {
 import {
   appFacts,
   appMark,
-  appName,
   appsSettingsUrl,
   consentErrorOf,
   consentErrorParam,
@@ -164,12 +163,6 @@ describe("apps in words", () => {
     expect(appMark({ brand: "evil", displayKind: "https", name: "" })).toEqual({ kind: "initial", letter: "?" });
   });
 
-  test("a long name is cut at 40 characters with the whole of it kept; a short one stays whole", () => {
-    expect(appName("Claude")).toEqual({ short: "Claude", full: null });
-    const long = "A".repeat(50);
-    expect(appName(long)).toEqual({ short: `${"A".repeat(40)}…`, full: long });
-  });
-
   test("invisible characters in an address are written out", () => {
     expect(visibleText("claude.ai\u202e")).toBe("claude.ai\\u{202e}");
     expect(visibleText("loc\u200balhost:3000")).toBe("loc\\u{200b}alhost:3000");
@@ -297,7 +290,7 @@ describe("Configurações › Apps de IA (ADR 0119)", () => {
     const cards = dialog()
       .getAllByRole("button")
       .filter((b) => b.classList.contains("apps-client"));
-    expect(cards.at(-1)?.textContent).toBe("Outro appQualquer app com MCP");
+    expect(cards.at(-1)?.textContent).toBe("Outro app Qualquer app com MCP");
 
     await click(dialog().getByRole("button", { name: /^Claude Code/ }));
     expect(dialog().getByRole("heading", { name: "Claude Code" })).toBeTruthy();

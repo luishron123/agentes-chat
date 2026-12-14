@@ -129,7 +129,7 @@ export function AuditSection({ agent }: { agent?: string }) {
           <ErrorState error={audit.error} onRetry={() => void audit.refetch()} />
         ) : rows.length === 0 ? (
           show === "all" && agentId === ANY ? (
-            <EmptyState size="page" agent={look} mood="deal" title={t("audit.emptyTitle")}>
+            <EmptyState size="panel" agent={look} mood="deal" title={t("audit.emptyTitle")}>
               {t("audit.empty")}
             </EmptyState>
           ) : (

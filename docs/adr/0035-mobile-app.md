@@ -12,7 +12,7 @@ We want a phone app with the same identity and behavior as the web. Today all cl
 
 **1. Expo + React Native in `apps/mobile`. Logic is shared, UI is not.**
 - Screens and components are native (Expo Router, `View`/`Text`) and follow the same design system. No react-native-web or universal UI kit.
-- Verification runs in CI (lint, typecheck, unit tests on pure logic). Builds and device installs go through EAS (`.github/workflows/mobile.yml`, needs the `EXPO_TOKEN` secret).
+- Verification runs in CI (lint, typecheck, unit tests on pure logic). Builds and device installs go through the Android and iOS build workflows (`.github/workflows/android.yml`, `ios.yml`).
 
 **2. Shared packages.** The web imports them too and must not change behavior.
 - `@agenteschat/client` (`packages/client`): API types, `ApiError`, the HTTP client, query keys, query options and the React Query hooks, realtime (`RealtimeConnection`, frames, streams, consultations), and the DOM-free helpers from `apps/web/src/lib`. React is allowed (hooks run on both platforms). DOM, `react-dom`, `window`, `document`, `localStorage` and `@agenteschat/ui` are not, and a guard test enforces this. Platform effects come in as options (for example `onAgentReaction` instead of calling `playAgentReaction`).
@@ -55,7 +55,7 @@ We want a phone app with the same identity and behavior as the web. Today all cl
 - One place for API contracts, translations and tokens, so web and app cannot drift.
 - The CSRF change widens `/api/app` to non-browser clients carrying a valid session. Sessions from the app show up in the session list and can be revoked.
 - The app has two drawing paths for the sky (Canvas on the web, a shader in the app), held together by a test.
-- `apps/mobile` brings React Native into the workspace install. CI installs it but tests only its pure logic. Builds run on EAS.
+- `apps/mobile` brings React Native into the workspace install. CI installs it but tests only its pure logic. Builds run in the Android and iOS build workflows.
 
 ## Addendum (2026-11-11): a browser sign-in is tied to the app that started it
 
@@ -66,6 +66,7 @@ Adds to decision 3. The browser that runs a provider's page is not the app: it s
 - The callback of a sign-in that goes back to the app sets no cookie in the browser: a session the app asked for is the app's alone.
 - With a challenge, the link back carries a one-time code (5 minutes) in place of the session, in the `cookie` parameter the Expo client already reads, so the app keeps it and sends it with its next request. `POST /api/auth/phone/redeem { verifier }` trades the code and the verifier for the session the callback made. The code is spent on its first try. The code alone (what another app that takes the link sees) signs in nobody, and neither does the verifier alone (what someone holds who started a sign-in and sent another person its link).
 - The app asks for the trade after every browser sign-in. A server from before this answers 404 and has already sent the session in the link, so a new app signs in on an old server as before.
+- A refusal comes back the same way (2026-12-10): its code (what the web's sign-in page gets as `?error=`) is kept under a one-time code of its own, and the trade answers `{ signedIn: false, refused }`, so the app says why in the web's words. With no code to trade the answer is `refused: null`: nothing came back because the browser was closed. The app shows nothing for that cancel, nor for a no at the provider (`access_denied`). An answer with no `refused`, from a server before this, still reads "didn't finish".
 
 **Apps from before the challenge.** They send none and expect the session in the link, so the server still sends it there while `LEGACY_PHONE_SIGN_IN` (same file) is `true`. Their browser gets no session either. What stays as it was for them: the link back carries the session, so another app on the same phone that takes the `agenteschat://` scheme could read it. Setting the constant to `false` retires them: the proxy refuses a sign-in without a challenge and no link carries a session; a person on an old build then updates the app or signs in another way. Apple's native sign-in on iOS never goes through the browser and is unchanged.
 
@@ -318,6 +319,11 @@ it in Stack v4, so our react-native-screens patch handles it:
   screen leaves such a view out of its transition while its move isn't mounted: a move to another parent until the
   view is that parent's child, a move within one parent for a second. Only that view can leave the exit animation
   early, and only in that race. No screen has to keep its views from moving around a back.
+- **Finish each transition on the parent that started it.** Fabric can remove a child while its screen slides out.
+  Walking the children still present when the animation ends misses the removed views. Android then keeps them in
+  the old parent's transition list. The screen records each parent and child it actually transitions, including
+  toolbar children, and releases them in reverse order. This releases descendants before their parents and leaves
+  the moves excluded by `PendingMoves` alone.
 - **The tabs wait for the FragmentManager.** Coming back to the foreground, a tab's fragment sends an event from
   `onStart`, Reanimated mounts at once and the tabs' selection would commit while the FragmentManager is still
   running that start ("FragmentManager is already executing transactions", react-native-screens#4199). The tabs'
@@ -352,3 +358,10 @@ screen, and a message carried boxes of its own.
   words with the chevron right after them. A link to a message or a file the reader can't open is a quiet, regular
   line after a lock, with no plate (`UnreachableRef`; the web's `.message-ref--none`), so it never reads as a pill to
   tap; a link that opens keeps its pill. Web and phone alike.
+
+## Addendum (2026-12-13) on iPhone thread headers
+
+A thread puts both its title and its context in the navigation bar. Starting the fade at the status bar let scrolling
+messages show through both lines. Keep the page color or wallpaper solid to the measured bottom of the thread bar,
+then fade across the eight points before the first row. This works with Reduce Transparency enabled. Conversations
+with portraits keep their longer blur through the name below the bar.

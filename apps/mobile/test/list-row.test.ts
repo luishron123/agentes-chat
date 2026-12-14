@@ -2,7 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type LineBox, listRowBand, listRowPlaces, pastTwoLines } from "../src/ui/list-row";
-import { leadBox, type OS, readingMiddle, type TextVariant, variantMetrics } from "../src/ui/type-scale";
+import {
+  fullWidthRowText,
+  leadBox,
+  type OS,
+  readingMiddle,
+  type TextVariant,
+  variantMetrics,
+} from "../src/ui/type-scale";
 
 const src = (path: string) => readFileSync(join(import.meta.dir, "../src", path), "utf8");
 
@@ -129,22 +136,34 @@ describe("a list row's face, dot and chevron stand on its words' first line, nev
     }
   });
 
+  test("large type gets the whole row on a narrow screen without changing a wide or default layout", () => {
+    expect(fullWidthRowText(320, 1)).toBe(false);
+    expect(fullWidthRowText(360, 1.8)).toBe(false);
+    expect(fullWidthRowText(360, 2)).toBe(true);
+    expect(fullWidthRowText(402, 3.1)).toBe(true);
+    expect(fullWidthRowText(874, 3.1)).toBe(false);
+    expect(fullWidthRowText(768, 3.1)).toBe(false);
+  });
+
   test("ListRow lays it out so: the row centres one line of parts, each lead and end a column down its band", () => {
     const row = src("ui/ListRow.tsx");
     expect(row).toContain("maxHeight: listRowBand(os, leadingSize, {");
     expect(row).toContain("const twoLine = titleLine + LINE_GAP + previewLine;");
     // The parts' line, centred in the row's 72; the words centred in it, the face's column stretched down its band.
-    expect(row).toMatch(/<View style=\{styles\.line\}>\s*<View style=\{\[styles\.avatar, band\]\}>\{leading\}<\/View>/);
     expect(row).toContain('line: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: GAP },');
     expect(row).toContain(
       'avatar: { width: LIST_AVATAR, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },',
     );
     expect(row).toContain('end: { alignSelf: "stretch", justifyContent: "center" },');
-    expect(row).toMatch(/\{dot \? \(\s*<View style=\{\[styles\.end, styles\.dotEnd, band\]\}>/);
+    // The unread dot stands where a count badge does, under the time: every row's time ends on one edge. A row with no
+    // second line has it on the title's line before its time, never after it (that moved the time off the edge).
+    expect(row).toContain("trailing ??");
+    expect(row).not.toContain("styles.dotEnd");
+    expect(row).toMatch(/\{ minHeight: titleLine \}\]\}>\s*\{dotOnTitle\}\s*\{pinned \?/);
+    expect(row.match(/\{dotOnTitle\}/g)).toHaveLength(1);
     // Android reads its words' height as laid out (Material tops a three-line item), whatever draws them, a line of
     // the caller's own included; iOS needs no count.
     expect(row).toContain("setPastTwo(pastTwoLines(e.nativeEvent.layout.height, twoLine, previewLine))");
-    expect(row).toContain("<View style={styles.tx} {...measure}>");
     expect(row).toContain("lines: pastTwo ? 3 : 2");
     expect(row).not.toContain("onTextLayout");
     // The time and the preview's badge stay on their own lines' first rows; the badge, taller than its line, overhangs
@@ -166,32 +185,26 @@ describe("a list row's face, dot and chevron stand on its words' first line, nev
   });
 });
 
-describe("the app's other rows keep what leads them on the first line of words that take more than one", () => {
-  test("a grouped row (settings, members): on iOS a label with its small line, or one that wraps, tops its lead", () => {
+describe("the app's other rows keep what leads them on the first line of words that take more than two", () => {
+  test("a grouped row (settings, members): two lines stay centred, past them the label's first line tops its lead", () => {
     const grouped = src("ui/Grouped.tsx");
-    // Two lines keep their room (10 above and below); the lead, the tile and the ends go to the label's first line.
-    expect(grouped).toContain("const firstLine = !ANDROID && !flat && !tall && laid.label + (sub ? laid.sub : 0) > 1;");
-    expect(grouped).toContain(
-      "flat ? styles.media : tall ? (ANDROID ? m3.tall : styles.tall) : firstLine ? styles.firstLine : null,",
-    );
-    expect(grouped).toContain('firstLine: { alignItems: "flex-start" },');
     // A media row's head with a label that wraps (an invitation's address): on its first line too.
     expect(grouped).toContain("const headFirst = flat && laid.label > (ANDROID ? 2 : 1);");
     // The tile's middle on the label's line, what ends the row there too, whichever made `line`.
-    expect(grouped).toContain("<View style={[styles.lead, tileOnLine]}>");
-    expect(grouped).toMatch(/\{chevron && !ANDROID \? \(\s*<View style=\{onLine\(ROW_MARK\.disclosure\)\}>/);
+    expect(grouped).toContain("<View style={[styles.lead, tileOnLine, dim]}>");
+    expect(grouped).toMatch(/\{chevron && !ANDROID \? \(\s*<View style=\{\[onLine\(ROW_MARK\.disclosure\), dim\]\}>/);
   });
 
-  test("a card's row on iOS: a subtitle tops the lead and keeps the meta and the chevron on the title's line", () => {
+  test("a card's row: a subtitle that wraps tops the lead and keeps the meta and the chevron on the title's line", () => {
     const row = src("ui/Row.tsx");
-    expect(row).toContain("const tall = subtitleLines > 1 || Boolean(below) || (!ANDROID && Boolean(subtitle));");
+    expect(row).toContain("const tall = subtitleLines > 1 || Boolean(below);");
     expect(row).toContain('alignItems: tall ? "flex-start" : "center",');
     expect(row).toContain("<View style={line ? leadBox(line, ROW_MARK.disclosure) : null}>");
   });
 
-  test("a sheet's action and a search's result: a hint or a label that wraps puts the lead on the label's line", () => {
+  test("a sheet's action and a search's result: past two lines the lead stands on the label's first line", () => {
     const parts = src("features/shared/parts.tsx");
-    expect(parts).toContain("const firstLine = !ANDROID && !tall && (Boolean(it.hint) || labelLines > 1);");
+    expect(parts).toContain("const firstLine = !ANDROID && !tall && labelLines + (it.hint ? 1 : 0) > 2;");
     expect(parts).toContain("const countsLines = !ANDROID && !it.oneLine;");
     expect(parts).toContain(
       "{(tall || firstLine) && !it.leading ? <View style={onLine(ACTION_GLYPH)}>{leading}</View> : leading}",

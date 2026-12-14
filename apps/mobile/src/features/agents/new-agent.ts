@@ -8,11 +8,12 @@ import {
   ROLE_DEFAULTS,
   type RoleId,
 } from "@agenteschat/client/lib/new-agent";
+import type { TFunction } from "i18next";
 
 /**
- * "Criar agente" on the phone, the pure part: the web's one card (ADR 0164) on two pushed screens, where it starts (the
- * list) and the card itself, and what the card derives from what was typed (the @, the name ideas, whether Create is
- * ready).
+ * "Criar agente" on the phone, the pure part: the web's three steps (ADR 0164, addendum of 2026-12-13) on pushed
+ * screens, where it starts (the list), its AI and apps, then its card, and what the card derives from what was typed
+ * (the @, the name ideas, whether Create is ready).
  */
 
 export type TeamRole = Exclude<RoleId, "custom">;
@@ -27,8 +28,23 @@ export const starterOf = (pick: NewAgentPick) => PERSONAL_STARTERS.find((s) => s
 export const roleOf = (pick: NewAgentPick): TeamRole | null =>
   pick === "zero" || pick === "proposal" || isStarter(pick) || !(pick in ROLE_DEFAULTS) ? null : pick;
 
-/** The card, pushed over the list (`/new-agent`); opened by its address (`?what=`, `?proposal=`), it comes first. */
+/** Its AI and apps, pushed over the list (`/new-agent`) when a starting point is picked; an example's comes first. */
+export const NEW_AGENT_SETUP_HREF = "/new-agent/setup";
+/** The card, pushed over its AI and apps; a proposal's (`?proposal=`) comes first and holds all of it. */
 export const NEW_AGENT_CARD_HREF = "/new-agent/card";
+
+/** The flow's steps, the web dialog's: how it starts, its AI and apps, then its card. */
+export const NEW_AGENT_STEPS = ["start", "setup", "card"] as const;
+export type NewAgentStep = (typeof NEW_AGENT_STEPS)[number];
+
+/** Where the flow stands, the first line of its page ("Passo 2 de 3 · IA e apps"): the system's bar has no line under it. */
+export function newAgentStepLine(t: TFunction, step: NewAgentStep): string {
+  return t("newAgentCard.stepOf", {
+    n: NEW_AGENT_STEPS.indexOf(step) + 1,
+    total: NEW_AGENT_STEPS.length,
+    step: t(`newAgentCard.steps.${step}`),
+  });
+}
 
 /**
  * Its @ in the chat: from the name, the next free one when that is taken (the card says so). A proposal keeps the @
@@ -61,6 +77,15 @@ export function cardReady(card: {
     (card.pick !== "zero" || card.what.trim() !== "") &&
     !tooLongToSend(card.instructions, INSTRUCTIONS_LIMIT.max)
   );
+}
+
+/**
+ * How it works on the card's step (ADR 0164, addendum of 2026-12-13): a button that brings its field in, since what it
+ * does (the bubble's sentence) already says the job. Its field shows once asked for, on a proposal's one card, and
+ * while its words are past the limit, so what holds Create back is in sight.
+ */
+export function howShown(card: { part: "setup" | "card" | "all"; asked: boolean; instructions: string }): boolean {
+  return card.part !== "card" || card.asked || tooLongToSend(card.instructions, INSTRUCTIONS_LIMIT.max);
 }
 
 /** Name ideas for an agent from scratch, by what it will do (`newAgentCard.names.{theme}` and its `…Words`). */

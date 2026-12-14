@@ -67,7 +67,7 @@ const workOf = (work: string | undefined): RowTab["work"] => (work === "working"
 
 /**
  * A conversation's name (ADR 0215 §16): its thread's title (a person's, or the one the thread's assessment wrote), else
- * its first message from a person, else its number. An older server gives neither: its number.
+ * its first message from a person, else its number.
  */
 export function conversationName(t: TFunction, c: CodeConversation) {
   const named = c.title?.trim() || c.firstLine?.trim();
@@ -97,7 +97,7 @@ export function SessionTabs({
 }: {
   session: CodeSession;
   tabs: CodeSessionTabs;
-  /** "+ Conversation"; none from an older server, which has a single conversation. */
+  /** "+ Conversation". */
   onNewConversation?: () => void;
 }) {
   const { t } = useTranslation();
@@ -145,7 +145,6 @@ export function SessionTabs({
       closable: false,
       ...(main ? { rootId: main.rootId } : {}),
       dirty: false,
-      // An older server says nothing of its conversations: the session's own work is its only one's.
       work: workOf(main?.work ?? session.work),
     },
   ];

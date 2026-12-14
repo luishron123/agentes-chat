@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { ADA_ID, type FakeState, withRightHand } from "../../test/fake-api";
 import { ATLAS_ID, ORG_ID, screen } from "../app";
+import { stillFor } from "../chat/still";
 
 const meta = {
   title: "Web/Agents/Team",
@@ -132,13 +133,25 @@ export const LongNames: StoryObj = {
   tags: ["long-text"],
 };
 
-/** The row's own options menu. */
+/** The row's own options menu, opened as a person does: on a phone the table slides until its ⋯ shows. */
 export const RowMenu: StoryObj = screen(TEAM, {
   state: (s) => withSectors(s),
   play: async () => {
     const [options] = await body().findAllByRole("button", { name: "Ada options" }, { timeout: 5000 });
+    // Slide only the table's own scroller (scrollIntoView would also move the page, which the picture puts back) to
+    // its end, held there until its width stops changing; then picture the menu once it stops moving.
+    const scroller = (options as HTMLElement).closest("table")?.parentElement;
+    if (scroller)
+      await stillFor(() => {
+        scroller.scrollLeft = scroller.scrollWidth;
+        return `${scroller.scrollLeft}:${scroller.scrollWidth}`;
+      });
     await userEvent.click(options as HTMLElement);
-    await body().findByRole("menu", {}, { timeout: 5000 });
+    const menu = await body().findByRole("menu", {}, { timeout: 5000 });
+    await stillFor(() => {
+      const r = menu.getBoundingClientRect();
+      return `${r.x}:${r.y}:${r.width}:${r.height}:${scroller?.scrollLeft}`;
+    });
   },
 });
 

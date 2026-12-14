@@ -14,7 +14,7 @@ import { Button, CloseButton, codeAndBold, overLimit, Spinner, Textarea } from "
 import { type KeyboardEvent, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useOrg } from "@/components/org-context";
-import { type RequestAnswer, RequestCard, RequestChoices, RequestKeys } from "@/components/RequestCard";
+import { AnswerWords, type RequestAnswer, RequestCard, RequestChoices, RequestKeys } from "@/components/RequestCard";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useTextLimit } from "@/hooks/useTextLimit";
 import { TYPED_VALUES } from "@/i18n";
@@ -76,14 +76,14 @@ export function ChoicesCard({ id, version }: { id: string; version?: number }) {
           <Trans
             i18nKey="question.answered"
             values={{ name: by, answer: only.label }}
-            components={{ b: <b /> }}
+            components={{ b: <AnswerWords text={only.label} /> }}
             {...TYPED_VALUES}
           />
         ) : (
           <Trans
             i18nKey="question.answeredByYou"
             values={{ answer: only.label }}
-            components={{ b: <b /> }}
+            components={{ b: <AnswerWords text={only.label} /> }}
             {...TYPED_VALUES}
           />
         )

@@ -383,7 +383,6 @@ describe("dashboards API", () => {
     await api.dashboards.refreshWidget("o1", "w1");
     await api.dashboards.askWidgetChange("o1", "w1", "split by channel");
     await api.dashboards.removeWidget("o1", "w1");
-    await api.dashboards.widgetCost("o1", "a1", "hour");
     expect(await api.dashboards.pinnableBlocks("o1", 5)).toEqual([]);
     expect(calls.map((c) => `${c.method} ${c.url.replace(org, "")}`)).toEqual([
       "GET /dashboards",
@@ -395,7 +394,6 @@ describe("dashboards API", () => {
       "POST /widgets/w1/refresh",
       "POST /widgets/w1/change",
       "DELETE /widgets/w1",
-      "GET /widget-cost?agentId=a1&schedule=hour",
       "GET /widget-pinnable?limit=5",
     ]);
     expect(calls[4]?.body).toBe('{"decision":"publish"}');

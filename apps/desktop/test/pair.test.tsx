@@ -169,9 +169,9 @@ describe("pairing from the app", () => {
       expect(el.querySelector('.dk-shf[data-mode="sheet"] [role="dialog"] [data-screen="ready"]')).toBeTruthy();
       // A Mac with permissions still off: the first of two steps.
       await until(() => el.querySelector(".dk-sh__step")?.textContent === "This Mac · 1 of 2");
-      // A server this Mac only opens: lending it is optional.
+      // A server this Mac only opens: lending it is optional. The workspace's name never breaks across lines.
       expect(el.querySelector(".dk-sh__lead")?.textContent).toBe(
-        "Only if you want this Mac to do agents' work too. With Not now you still use Estúdio Norte here as usual.",
+        "Only if you want this Mac to do agents' work too. With Not now you still use Estúdio\u00a0Norte here as usual.",
       );
       // The four lines, the coding tools found here by name.
       await until(() => el.textContent?.includes("Claude Code and Codex, already here."));
@@ -318,7 +318,7 @@ describe("pairing from the app", () => {
       await act(async () => button(rowOf(el, "Screen Recording"), "Allow")?.click());
       await until(() => waits("Screen Recording") !== null);
       expect(waits("Screen Recording")).toBe(
-        "In the System Settings that opened, turn on agentes.chat in the list. We'll notice by ourselves." +
+        "In the System Settings that opened, turn on agentes.chat in the list." +
           "When macOS asks to Quit & Reopen, choose it. agentes.chat opens again right here.",
       );
       expect(host.mac.panes).toEqual([]);
@@ -363,7 +363,7 @@ describe("pairing from the app", () => {
         expect(host.mac.notifyAsks).toBe(0);
         await until(() => rowOf(el, "Notifications")?.querySelector(".dk-sh__wait"));
         expect(rowOf(el, "Notifications")?.querySelector(".dk-sh__wait")?.textContent).toBe(
-          "In the System Settings that opened, allow notifications for agentes.chat. We'll notice by ourselves.",
+          "In the System Settings that opened, allow notifications for agentes.chat.",
         );
         // Turned on there: read back live.
         host.mac.notifications = "granted";
@@ -433,7 +433,7 @@ describe("pairing from the app", () => {
         expect(el.querySelector('[role="dialog"] [data-screen="pairLink"]')).toBeTruthy();
         expect(rowOf(el, "Asked by")?.textContent).toContain("Sam Rivera");
         expect(rowOf(el, "From")?.textContent).toContain("agentes.tail1234.ts.net");
-        expect(rowOf(el, "This Mac")?.textContent).toContain("Sam's MacBook Pro");
+        expect(rowOf(el, "This Mac")?.textContent).toContain("Ana's MacBook");
         expect(el.querySelector(".dk-sh__lead")?.textContent).toBe("If you didn't ask for this, choose Not now.");
         // Where this setup is, as Get this Mac ready says it: every permission is on here, so it's the only step.
         await until(() => el.querySelector(".dk-sh__step")?.textContent === "This Mac");

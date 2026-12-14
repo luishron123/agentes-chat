@@ -75,7 +75,7 @@ export class ModelBrain implements Brain {
     const { agent } = this.options;
     const conversation = this.options.conversation();
     const { system, notesAt } = conversation;
-    const messages = sentToolSteps(conversation.messages, turn.tools, agent.model);
+    const messages = sentToolSteps(conversation.messages, turn.tools, agent.model, agent.contextTokens);
     const effort = turnEffort(agent.model, turn.effort);
     const laid = turnNotes(system, notesAt, messages);
     const specs: ToolSpec[] = turn.tools.map((t) => ({

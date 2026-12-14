@@ -1,7 +1,8 @@
-import type { ComputerDevice } from "@agenteschat/client";
+import type { ComputerDevice, PersonalBrowser } from "@agenteschat/client";
 import { useComputerSetup, useMachines } from "@agenteschat/client";
 import { computerName, setupPending, setupView } from "@agenteschat/client/lib/computer";
 import { settingsFrozen } from "@agenteschat/client/lib/deletion";
+import { browserStatus } from "@agenteschat/client/lib/devices";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { can } from "@agenteschat/client/lib/permissions";
 import { helpUrl } from "@agenteschat/client/lib/server";
@@ -43,7 +44,7 @@ export function DevicesScreen() {
   const pairs = can(org, "pair_computers");
   // Being deleted, what would change the workspace is greyed out, as on the web; each device still opens its page.
   const frozen = settingsFrozen(org, "devices");
-  const list = useDevices();
+  const list = useDevices("browsers");
   const setup = useComputerSetup(orgId);
   const view = setupView(setup.data, setup.dataUpdatedAt);
   const managed = useMachines(orgId).data?.find((m) => m.kind === "managed");
@@ -91,7 +92,7 @@ export function DevicesScreen() {
         // A list that didn't load is not an empty one: what happened, and the way to ask again.
         <LoadFailed onRetry={() => void list.refetch()} />
       ) : (
-        <DeviceList devices={list.data?.devices ?? []} pairs={pairs} />
+        <DeviceList devices={list.data?.devices ?? []} browsers={list.data?.browsers ?? []} pairs={pairs} />
       )}
       <Gap />
       <Locked when={frozen} readable>
@@ -120,7 +121,7 @@ export function DevicesScreen() {
               <GroupedRow
                 icon="bolt"
                 label={t("devices.helpWorkspace")}
-                labelLines={2}
+                labelLines={0}
                 hint={{
                   name: t("common.about", { label: t("devices.helpWorkspace") }),
                   text: t("devices.helpWorkspaceHint"),
@@ -162,7 +163,15 @@ export function DevicesScreen() {
 }
 
 /** Every computer and, under each, the phones it reaches; each row opens its page. */
-function DeviceList({ devices, pairs }: { devices: ComputerDevice[]; pairs: boolean }) {
+function DeviceList({
+  devices,
+  browsers,
+  pairs,
+}: {
+  devices: ComputerDevice[];
+  browsers: PersonalBrowser[];
+  pairs: boolean;
+}) {
   const { t } = useTranslation();
   const { org } = useOrg();
   // Who can't connect one reads who does instead.
@@ -170,9 +179,24 @@ function DeviceList({ devices, pairs }: { devices: ComputerDevice[]; pairs: bool
     ? ({ title: "mobile.devices.empty.title", text: "mobile.devices.empty.text" } as const)
     : firstUseCopy("computers", pairs);
   // Nothing yet: what this place gives, in the words of an empty place; the rows under it are the way in.
-  if (devices.length === 0) return <EmptyState size="inline" title={t(copy.title)} subtitle={t(copy.text)} />;
+  if (devices.length === 0 && !browsers.length)
+    return <EmptyState size="inline" title={t(copy.title)} subtitle={t(copy.text)} />;
   return (
     <GroupedList>
+      {browsers.map((b) => (
+        <GroupedRow
+          key={b.id}
+          icon="globe"
+          label={b.name}
+          labelLines={2}
+          sub={t("devices.browser.title")}
+          below={<StatusLine status={browserStatus(b)} />}
+          chevron
+          onPress={() =>
+            router.push({ pathname: "/settings/devices/connect", params: { kind: "browser", profile: b.id } })
+          }
+        />
+      ))}
       {devices.flatMap((d) => {
         const name = computerName(t, org?.name ?? "", { kind: d.machineKind, name: d.name }, isPersonal(org));
         return [

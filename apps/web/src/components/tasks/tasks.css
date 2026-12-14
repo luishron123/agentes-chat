@@ -88,6 +88,17 @@
 .tm-state__text small {
   font-size: 12px;
 }
+/* A wait that opens what it waits on: its words as they are, underlined under the pointer, above a row's own press
+   (`.tm-hit`, which reaches every edge of the row). */
+.tm-lead {
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+}
+.tm-lead:hover :is(b, .tm-lead__words) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 
 /* Over rows waiting on the same limit: why, once, and Continuar agora for who may press it. */
 .tm-waitline {
@@ -272,33 +283,24 @@
   }
 }
 
-/* "Dizer por quê": the reason's field and Mandar, side by side (the chat's stopped line, the task's panel). */
-.tm-saywhy {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.tm-saywhy .tm-why {
-  flex: 1;
-  min-width: 0;
-}
-.tm-saywhy > .ac-btn {
-  flex: none;
-}
-
 /* A task's panel ("Ver passos"): the thread's panel (.thread-panel in threads.css), narrower; its body and foot. */
 @media (min-width: 861px) {
   .tm-panel.thread-panel {
     width: min(480px, calc(100vw - 16px));
   }
 }
+/* On the panel header's edge (`.thread-head--panel`): 24 in, 12 on a phone. */
 .tm-panel__body {
-  --pane-x: 18px;
+  --pane-x: var(--space-6);
   display: flex;
   flex-direction: column;
   gap: 14px;
   padding: 14px var(--pane-x) 18px;
+}
+@media (max-width: 760px) {
+  .tm-panel__body {
+    --pane-x: var(--space-3);
+  }
 }
 /* What it does now, and on what: one sentence that wraps whole (the agent's face over it wears its aura). */
 .tm-panel__now {
@@ -379,14 +381,21 @@
   font-size: 13px;
   color: var(--faint);
 }
+/* On the panel's edge, as its body and header: a ghost that leads it reaches out by its plate (`.ac-acts`), so its icon
+   stands there. */
 .tm-panel__foot {
   display: flex;
   flex: none;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 12px 18px;
+  padding: 12px var(--space-6);
   border-top: 1px solid var(--line);
+}
+@media (max-width: 760px) {
+  .tm-panel__foot {
+    padding-inline: var(--space-3);
+  }
 }
 .tm-panel__foot > .tm-panel__stop {
   margin-left: auto;
@@ -399,9 +408,15 @@
   color: var(--ink-muted);
 }
 
-/* An agent's tasks beside its DM (the thread's panel): three wells, then a card per task. */
+/* An agent's tasks beside its DM (the thread's panel): three wells, then a card per task. A label that wraps on a
+   narrow phone keeps its number on the others' line: each number at its well's foot. */
 .tm-agentpanel__wells {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tm-agentpanel__wells > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 .tm-agentpanel__wells dd {
   font-size: 17px;
@@ -420,13 +435,14 @@
   gap: 0;
   overflow: hidden;
 }
-/* Everything on the title's first line (19px): the mark (14) under it by 2, the buttons (28) up by 4. */
+/* Everything on the title's first line (19px): the mark (14) under it by 2, the buttons (28) up by 4. The sides are
+   the kit's 16: a ghost at the end reaches out by its plate (`.ac-acts`), which keeps `--action-clear` from the edge. */
 .tm-taskcard__row {
   display: flex;
   align-items: flex-start;
   gap: 10px;
   min-height: 56px;
-  padding: 10px 10px 10px 14px;
+  padding: 10px var(--space-4);
 }
 .tm-taskcard__row > .tm-mark {
   margin-top: 2px;
@@ -463,7 +479,7 @@
   color: var(--faint);
 }
 .tm-taskcard__steps {
-  padding: 8px 10px 10px;
+  padding: 8px var(--space-4) 10px;
   border-top: 1px solid var(--line);
 }
 .tm-panel__foot > .tm-cfm {

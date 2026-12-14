@@ -1,5 +1,6 @@
 import type { EndedTask, ManagedTask } from "@agenteschat/client";
 import { TASK_MANAGER_POLL_MS, useTaskSteps } from "@agenteschat/client";
+import { keepWhole } from "@agenteschat/client/lib/format";
 import {
   agentCardLine,
   agentSummary,
@@ -259,7 +260,7 @@ function TaskCard({
       ? [wait.state, wait.next, where].filter(Boolean).join(" · ")
       : taskState(task) === "queued"
         ? [t("taskManager.state.queued"), where].filter(Boolean).join(" · ")
-        : [where, program, formatDuration(t, taskAge(task, now))].filter(Boolean).join(" · ");
+        : [where, program, keepWhole(formatDuration(t, taskAge(task, now)))].filter(Boolean).join(" · ");
   const name = dir.anyAgent(task.agentId)?.name ?? t("channel.unknownAgent");
   const hasSteps = steps.data?.steps.some((s) => s.kind === "tool_call") ?? false;
   return (

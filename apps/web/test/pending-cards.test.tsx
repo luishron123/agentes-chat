@@ -20,7 +20,6 @@ const off = (el: Element) => (el as HTMLButtonElement).disabled || el.closest("f
 describe("a form whose action is on its way", () => {
   test("what the CSS reached as a child it still reaches through the lock's fieldset", async () => {
     const read = (path: string) => Bun.file(new URL(path, import.meta.url).pathname).text();
-    expect(await read("../src/components/tasks/tasks.css")).toMatch(/\.tm-saywhy \.tm-why \{\s*flex: 1;/);
     expect(await read("../src/layout.css")).toContain(".rq > .ac-locked > .waitcard__lines {");
   });
 

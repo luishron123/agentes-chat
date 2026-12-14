@@ -135,13 +135,6 @@ export function blobsAt(blobs: readonly SkyBlob[], x: number, y: number, w: numb
   return f;
 }
 
-/** The pointer light at (x, y): `strength` at its center (lx, ly), fading over `radius` sky pixels. */
-export function lightAt(x: number, y: number, lx: number, ly: number, strength: number, radius: number): number {
-  const dx = x - lx;
-  const dy = y - ly;
-  return strength * Math.exp(-(dx * dx + dy * dy) * (1 / (radius * radius)));
-}
-
 /**
  * The pointer light's center `dt` seconds on, from `from` toward the pointer at `to` (shares of the sky, held within
  * 0.3 past its edges): 5% of the way each 60th of a second, so at the same pace whatever the frame rate.

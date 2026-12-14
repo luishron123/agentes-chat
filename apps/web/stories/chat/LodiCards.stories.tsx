@@ -1,16 +1,22 @@
-import type { Message, TeamProposalCard } from "@agenteschat/client";
+import type { AgentProposalCard, Message, TeamProposalCard } from "@agenteschat/client";
 import type { TeamWeekCard } from "@agenteschat/client/lib/team-week";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type FakeState, LODI_ID, seedDm, withRightHand } from "../../test/fake-api";
-import { ADA_ID, GENERAL_ID, NOW, ORG_ID, screen } from "../app";
+import { ADA_ID, ENG_ID, GENERAL_ID, NOW, ORG_ID, screen } from "../app";
 import { dialogOpen, press } from "../plays";
+import { bundle, installedStudio, packageStory, studioApps } from "./agent-package";
 
 const meta = {
   title: "Web/Chat/Lodi cards",
   parameters: {
     covers: {
       route: "/org/$orgId/dm/agent/$agentId",
-      files: ["components/TeamPlan.tsx", "components/TeamWeekCard.tsx"],
+      files: [
+        "components/TeamPlan.tsx",
+        "components/TeamWeekCard.tsx",
+        "components/ActionCard.tsx",
+        "components/AgentPackageCard.tsx",
+      ],
     },
   },
 } satisfies Meta;
@@ -71,6 +77,32 @@ const TEAM: TeamProposalCard = {
   expiresAt: new Date(NOW.getTime() + 3_600_000).toISOString(),
 };
 
+/** One new agent, as `propose_agent` posts it for the person who asked: a first task to try it on. */
+const AGENT: AgentProposalCard = {
+  kind: "agent_proposal",
+  forUserId: "u-walter",
+  params: {
+    draft: {
+      name: "Nora",
+      handle: "nora",
+      role: "Bug triage",
+      instructions: "Sorts new bug reports.",
+      appearance: { color: "amber", eyes: "happy", accessory: "bow" },
+      channelIds: [ENG_ID, GENERAL_ID],
+      access: [{ connectionId: "conn-gh", level: "read" }],
+      ai: { kind: "model" },
+      routine: { ...routine("Morning triage"), prompt: "Read the new issues, flag duplicates and list missing steps." },
+    },
+    why: "New bug reports wait unread until Walter sorts them on Fridays.",
+    firstTask: "Sort this week's new issues",
+  },
+  state: "pending",
+  agentId: null,
+  decidedByUserId: null,
+  decidedAt: null,
+  expiresAt: new Date(NOW.getTime() + 3_600_000).toISOString(),
+};
+
 const WEEK: TeamWeekCard = {
   kind: "team_week",
   forUserId: "u-walter",
@@ -109,7 +141,12 @@ const WEEK: TeamWeekCard = {
 
 /** Lodi's DM with one card from it: the team it proposes, or the team's week. */
 const lodiWith =
-  (bodyCode: string, body: string, card: TeamProposalCard | TeamWeekCard, bodyParams: Record<string, string>) =>
+  (
+    bodyCode: string,
+    body: string,
+    card: TeamProposalCard | TeamWeekCard | AgentProposalCard,
+    bodyParams: Record<string, string>,
+  ) =>
   (s: FakeState) => {
     withRightHand(s);
     const channelId = seedDm(s, { type: "agent", id: LODI_ID }, { ago: 10, body: "Hi" });
@@ -122,13 +159,25 @@ const lodiWith =
       mentionedAgentIds: [],
       agentRunId: null,
       createdAt: new Date(NOW.getTime() - 60_000).toISOString(),
-      meta: { bodyCode, bodyParams, actionCard: structuredClone(card) },
+      meta: { ...(bodyCode ? { bodyCode, bodyParams } : {}), actionCard: structuredClone(card) },
     } as Message);
     return s;
   };
 
 const proposal = lodiWith("team_proposal", "Proposed a team: Iris, Max.", TEAM, { names: "Iris, Max" });
 const week = lodiWith("team_week", "Your team's week is ready", WEEK, { from: WEEK.from, to: WEEK.to });
+const agent = lodiWith("agent_proposal", "Proposed a new agent, Nora.", AGENT, { name: "Nora" });
+
+/** Lodi proposes one agent: its why, the agent and its role, Create and test. What it gets stays folded. */
+export const AgentProposal: StoryObj = screen(DM, { state: agent });
+
+/** The same, unfolded: the AI it would think with, its channels, apps and routine, a line each. */
+export const AgentProposalOpen: StoryObj = screen(DM, {
+  state: agent,
+  play: async () => {
+    await press("What Nora gets");
+  },
+});
 
 /** Lodi's team card: the agents, their channels and routines, Create the team. */
 export const TeamProposal: StoryObj = screen(DM, { state: proposal });
@@ -162,3 +211,48 @@ export const TeamWeekSchedule: StoryObj = screen(DM, {
     await dialogOpen("When it comes");
   },
 });
+
+export const AgentPackage: StoryObj = screen(DM, packageStory(bundle));
+export const PackageWithApps: StoryObj = screen(DM, packageStory(studioApps));
+export const PackageAuthorize: StoryObj = screen(DM, packageStory(installedStudio));
+export const PackageSignIn: StoryObj = screen(DM, {
+  ...packageStory(installedStudio),
+  play: async () => {
+    await press("Connect · Notion");
+    await dialogOpen("Connect Notion");
+  },
+});
+export const SoloPackage: StoryObj = screen(DM, packageStory({ ...bundle, agents: bundle.agents.slice(0, 1) }));
+export const LargerPackage: StoryObj = screen(
+  DM,
+  packageStory({
+    ...bundle,
+    agents: [
+      ...bundle.agents,
+      { name: "Sol", handle: "sol", role: "Sound", appearance: { color: "rose", accessory: "headphones" }, skills: [] },
+      { name: "Rui", handle: "rui", role: "Production", appearance: { color: "amber", accessory: "cap" }, skills: [] },
+      { name: "Bia", handle: "bia", role: "Copywriting", appearance: { color: "indigo", eyes: "happy" }, skills: [] },
+    ],
+  }),
+);
+export const PackageReview: StoryObj = screen(DM, {
+  ...packageStory(bundle),
+  play: async () => {
+    await press("Review contents");
+    await dialogOpen(bundle.name);
+  },
+});
+export const PackageInstalled: StoryObj = screen(DM, packageStory({ ...bundle, state: "installed" }));
+export const InvalidPackage: StoryObj = screen(
+  DM,
+  packageStory({
+    ...bundle,
+    name: "studio.agentes",
+    description: "",
+    agents: [],
+    schedules: [],
+    totals: { columns: 0, pages: 0, routines: 0, skills: 0, tasks: 0, scripts: 0 },
+    state: "invalid",
+    problem: "manifest",
+  }),
+);

@@ -2471,7 +2471,7 @@ export class AccountManager {
     if (!plan || !key || key.length > MAX_KEY_CHARS || !planKeyFits(plan, key)) {
       throw new RunnerError(
         "bad_request",
-        `That doesn't look like a ${plan?.label ?? "plan"} key. Copy the whole key.`,
+        `That doesn't look like a key for ${plan?.label ?? "this plan"}. Copy the whole key.`,
       );
     }
     writeJson(path.join(login.dir, PROVIDER_FILE), { provider, key });

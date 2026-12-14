@@ -69,6 +69,9 @@ test("a failed run's one fix: a key for a missing, revoked or wrong one, another
   expect(filesTextOnlyOf({})).toBeNull();
   expect(failedRunFix("run.account_missing", everyone)).toBe("changeAccount");
   expect(failedRunFix("run.account_missing", nobody)).toBeNull();
+  // An account that doesn't answer who asked: another account for the agent.
+  expect(failedRunFix("run.plan_not_shared", { ...nobody, owner: true })).toBe("changeAccount");
+  expect(failedRunFix("run.plan_not_shared", nobody)).toBeNull();
 });
 
 describe("a failed run as one line (runFailureLine)", () => {
@@ -155,6 +158,11 @@ describe("a failed run on the line under its message (runFailureParts)", () => {
     expect(
       runFailureParts(real, "Ada", { code: "run.provider_no_credit", params: { provider: "OpenRouter" } }),
     ).toEqual({ lead: "Ada não conseguiu responder:", why: "sem crédito no OpenRouter" });
+    // Never the computer's fault when the account leaves out who asked.
+    expect(runFailureParts(real, "Ada", { code: "run.plan_not_shared" }, "pt-BR")).toEqual({
+      lead: "Ada não conseguiu responder:",
+      why: "a conta de IA dele não atende quem pediu",
+    });
   });
 
   test("any other reason as the run's words; a restriction as not answering; no words, only who", () => {

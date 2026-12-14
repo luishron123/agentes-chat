@@ -1,25 +1,34 @@
 import { describe, expect, test } from "bun:test";
-import { EDGE_STRIPS, edgeWash, STRIP_OVERLAP } from "../../src/ui/edge-blur";
+import { edgeStrengths, edgeWash } from "../../src/ui/edge-blur";
 
 describe("the conversation's soft edge under the bar and the field", () => {
-  test("the strips cover the band from the edge to its far end, each a hair into the next: no gap left sharp", () => {
-    expect(EDGE_STRIPS[0]?.near).toBe(0);
-    expect(EDGE_STRIPS.at(-1)?.far).toBe(1);
-    for (let i = 1; i < EDGE_STRIPS.length; i++) {
-      const before = EDGE_STRIPS[i - 1];
-      const strip = EDGE_STRIPS[i];
-      expect(before?.far).toBeCloseTo((strip?.near ?? 0) + STRIP_OVERLAP);
+  test("the mask stays strong behind the status bar and fades through the name without a step at the bar", () => {
+    // iPhone with a 59pt status bar, 54pt navigation bar, name down to 139pt, 8pt gap and 44pt fade.
+    const band = 191;
+    const mask = edgeStrengths("top", 59 / band);
+    const at = (y: number) => mask[Math.round((y / band) * (mask.length - 1))] ?? -1;
+    expect(at(0)).toBe(1);
+    expect(at(59)).toBe(1);
+    expect(at(85)).toBeGreaterThan(0.95);
+    expect(at(113)).toBeGreaterThan(0.5);
+    expect(at(139)).toBeLessThan(0.3);
+    expect(at(170)).toBeLessThan(1 / 255);
+    expect(at(band)).toBe(0);
+    for (let i = 1; i < mask.length; i++) {
+      const drop = (mask[i - 1] ?? 0) - (mask[i] ?? 0);
+      expect(drop).toBeGreaterThanOrEqual(0);
+      expect(drop).toBeLessThan(0.11);
     }
   });
 
-  test("the blur grows toward the edge in steps too small to see, the faintest at the far end", () => {
-    const blur = EDGE_STRIPS.map((s) => s.intensity);
-    for (let i = 1; i < blur.length; i++) {
-      expect(blur[i]).toBeLessThan(blur[i - 1] ?? 0);
-      expect((blur[i - 1] ?? 0) / (blur[i] ?? 1)).toBeLessThan(1.6);
+  test("a rotated screen and the field over wallpaper fade to clear on the reading side", () => {
+    for (const hold of [-1, 0, 0.2, 0.4, 2]) {
+      const top = edgeStrengths("top", hold);
+      const bottom = edgeStrengths("bottom", hold);
+      expect([top[0], top.at(-1)]).toEqual([1, 0]);
+      expect([bottom[0], bottom.at(-1)]).toEqual([0, 1]);
+      expect([...top, ...bottom].every((alpha) => alpha >= 0 && alpha <= 1)).toBe(true);
     }
-    expect(blur.at(-1)).toBeLessThan(0.6);
-    expect(blur[0]).toBeLessThanOrEqual(24);
   });
 
   test("the wash is strongest on the edge, still strong where it holds and gone at the band's far end", () => {

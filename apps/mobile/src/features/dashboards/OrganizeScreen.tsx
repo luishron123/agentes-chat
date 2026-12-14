@@ -329,7 +329,6 @@ function OrganizeRow({
       >
         <View style={[styles.row, surface]}>
           <View style={styles.top}>
-            <SizeFootprint size={size} />
             <AgentFace agentId={item.widget.agentId} size={26} live={false} />
             <View style={styles.grow}>
               <Text variant="body" numberOfLines={1} style={styles.semibold}>
@@ -363,6 +362,8 @@ function OrganizeRow({
               hint={widgetSizeHint(t, size)}
               onPress={() => pickSize(size, onSize)}
             />
+            {/* The room it takes on the board, beside its size (at the row's start it read as a broken grip). */}
+            <SizeFootprint size={size} />
             <View style={styles.grow} />
             <IconButton icon="trash" label={t("widgets.organize.remove")} onPress={onRemove} />
           </View>

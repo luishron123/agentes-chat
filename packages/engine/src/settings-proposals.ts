@@ -261,7 +261,7 @@ async function seatOf(db: Executor, agentId: string, channelId: string) {
 }
 
 /** Sets one setting to `value` as `actorId`, through the editor the agent's page uses (it checks their right to). */
-async function setValue(
+export async function setValue(
   deps: { db: Database; pubsub?: PubSub },
   actorId: string,
   orgId: string,

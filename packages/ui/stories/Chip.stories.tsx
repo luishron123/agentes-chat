@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
-import { AttentionNote, Chip, ChipButton, CountBadge, CountChip } from "../src/components/Chip";
+import { Chip, ChipButton, CountBadge, CountChip } from "../src/components/Chip";
 
 const meta = {
   title: "Kit/Status/Chip",
   component: Chip,
-  subcomponents: { ChipButton, CountChip, CountBadge, AttentionNote },
+  subcomponents: { ChipButton, CountChip, CountBadge },
   parameters: { layout: "centered" },
   args: { children: "Draft" },
 } satisfies Meta<typeof Chip>;
@@ -48,12 +48,31 @@ export const Counts: Story = {
     </div>
   ),
 };
-export const Attention: Story = { render: () => <AttentionNote>Needs approval</AttentionNote> };
 export const LongText: Story = {
   name: "Long text",
   render: () => (
     <div style={{ width: 160 }}>
       <Chip tone="waiting">Waiting for João Pedro Albuquerque de Oliveira</Chip>
+    </div>
+  ),
+};
+/** On a row's hover or chosen plate, a neutral chip and a count still stand a step darker than the plate. */
+export const OnAHighlightedRow: Story = {
+  name: "On a highlighted row",
+  render: () => (
+    <div
+      style={{
+        display: "flex",
+        gap: 8,
+        alignItems: "center",
+        padding: "8px 12px",
+        borderRadius: 10,
+        background: "var(--chosen-bg)",
+      }}
+    >
+      <span>Ship the onboarding copy</span>
+      <Chip icon="check">Lesson</Chip>
+      <CountChip>3</CountChip>
     </div>
   ),
 };

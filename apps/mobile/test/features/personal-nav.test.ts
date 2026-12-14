@@ -49,7 +49,7 @@ describe("You in a personal workspace", () => {
   test("no workspace name after the handle, and its own words under the workspace", () => {
     expect(me).toContain("personal ? null : org.org?.name]");
     expect(me).toContain("t(modeKey(org.org, `mobile.me.role.");
-    expect(me).toContain("<WorkspaceMark org={org.org} size={36} />");
+    expect(me).toContain("<WorkspaceMark org={org.org} size={ROW_TILE} />");
   });
 
   test("Work leads with Routines and ends with Team, then the archived channels; a team's leads with Threads", () => {
@@ -66,8 +66,7 @@ describe("You in a personal workspace", () => {
       "issues",
       "code",
       "threads",
-      "proposals",
-      "connectors",
+      "store",
       "skills",
       "wiki",
       "dashboards",
@@ -78,11 +77,10 @@ describe("You in a personal workspace", () => {
     expect(list("TEAM_WORK")).toEqual([
       "threads",
       "issues",
-      "proposals",
       "routines",
       "calendar",
       "members",
-      "connectors",
+      "store",
       "skills",
       "code",
       "wiki",
@@ -93,10 +91,10 @@ describe("You in a personal workspace", () => {
     // The Drive is a tab: no row of its own in You.
     expect(me).not.toContain('open("/drive")');
     expect(me).toContain('onPress={() => open("/team")}');
-    // Members (a team's: Android has no places menu to list them), Connectors and Skills in the work too, the screens
-    // Settings opens (Skills for who may read the workspace).
+    // Members (a team's: Android has no places menu to list them), the app store and Skills in the work too, the
+    // screens Settings opens (Skills for who may read the workspace). The store leads to Apps, what is connected.
     expect(me).toContain('onPress={() => open("/me/members")}');
-    expect(me).toContain('onPress={() => open("/connectors")}');
+    expect(me).toContain('onPress={() => open("/connectors/store")}');
     expect(me).toContain('skills: can(org.org, "read") ? (');
     expect(me).toContain('onPress={() => open("/settings/skills")}');
     // Código (ADR 0215): the sessions, pushed as their own screen.

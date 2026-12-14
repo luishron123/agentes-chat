@@ -73,32 +73,41 @@
 
 /*
  * In bubbles, the cards under someone else's words are bubbles of the same message (as on the phone): the bubble's fill
- * instead of the raised face and its hairline, and the bubble's own 18px on every corner, with no corner joined to the
- * bubble above or cut under it, 3px under the bubble. A request card keeps its sky and its own width, as wide as its
- * words (request-card.css). A request that stands as a line (`.rq-open`, `.rq-done`) keeps its line. Here, unlayered:
- * the cards' own sheets are, so in the app's layer their face and corners won.
+ * and face instead of the raised face and its hairline, the bubble's own 18px corners, 3px under the bubble. A request
+ * is one more of the agent's messages in its turn (ADR 0273, addendum of 2026-12-13): its words start where a bubble's
+ * do (`--bubble-x`), 12 above and under them, and the corners it shares with the words over it and with its turn's
+ * messages around it square off as a turn's bubbles do (chat/looks.css). A request that stands as a line (`.rq-open`,
+ * `.rq-done`) keeps its line. Here, unlayered: the cards' own sheets are, so in the app's layer their face and corners
+ * won.
  */
 .ac-msg[data-look="bubbles"]:not(.ac-msg--own) .ac-msg__body :is(.ag-rc, .ag-rcg, .rq, .ag-chg) {
   background: var(--msg-bubble);
   box-shadow: none;
   border-radius: 18px;
+  /* The bubble's face (chat/looks.css), so the card lies in the same light as the words above it. */
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--msg-bubble), #fff var(--face-up)),
+    color-mix(in srgb, var(--msg-bubble), #000 var(--face-down))
+  );
+}
+.ac-msg[data-look="bubbles"]:not(.ac-msg--own) .ac-msg__body > .rq {
+  --rq-x: var(--bubble-x);
+  padding-block: var(--space-3);
 }
 .ac-msg.ac-msg[data-look="bubbles"]:not(.ac-msg--own) .ac-msg__body > .ac-msg__text ~ :is(.ag-rcs, .rq, .ag-chgs) {
   margin-top: 3px;
 }
-/* A request that is its message's only part (`rq--alone`) is the message's bubble: a bubble's corners in its run. */
-.ac-msg[data-look="bubbles"]:not(.ac-msg--own) .ac-msg__body .rq.rq--alone {
-  border-radius: 18px;
-}
-.ac-msg[data-look="bubbles"][data-run="start"]:not(.ac-msg--own) .ac-msg__body .rq.rq--alone {
+/* Joined in its turn: to the words over it in its message, and to the turn's messages before and after it. */
+.ac-msg[data-look="bubbles"]:not(.ac-msg--own) .ac-msg__body > .ac-msg__text:has(~ .rq) {
   border-bottom-left-radius: 6px;
 }
-.ac-msg[data-look="bubbles"][data-run="mid"]:not(.ac-msg--own) .ac-msg__body .rq.rq--alone {
+.ac-msg[data-look="bubbles"]:not(.ac-msg--own) .ac-msg__body > .ac-msg__text ~ .rq,
+.ac-msg[data-look="bubbles"]:is([data-run="mid"], [data-run="end"]):not(.ac-msg--own) .ac-msg__body > .rq {
   border-top-left-radius: 6px;
-  border-bottom-left-radius: 6px;
 }
-.ac-msg[data-look="bubbles"][data-run="end"]:not(.ac-msg--own) .ac-msg__body .rq.rq--alone {
-  border-top-left-radius: 6px;
+.ac-msg[data-look="bubbles"]:is([data-run="start"], [data-run="mid"]):not(.ac-msg--own) .ac-msg__body > .rq {
+  border-bottom-left-radius: 6px;
 }
 /* Over a background, the bubbles' light shadow (chat-wallpaper.css). */
 .channel__messages[data-wallpaper]

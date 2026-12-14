@@ -1,4 +1,5 @@
 import { useAnalyticsSwitch, useAuthConfig } from "@agenteschat/client";
+import { Button } from "@agenteschat/ui";
 import { useTranslation } from "react-i18next";
 
 /**
@@ -16,17 +17,25 @@ export function UsageNote({ as = "line" }: { as?: "line" | "note" }) {
     </button>
   );
   const words = usage.ask ? (
-    <span>
-      {t("onboarding.flow.usage.ask")}{" "}
-      {privacyUrl ? (
-        // Beside the onboarding, which keeps its answers.
-        <a className="ac-link" href={privacyUrl} target="_blank" rel="noreferrer">
-          {t("auth.privacy")}
-        </a>
-      ) : null}
-      {/* Both answers on one line of their own. */}
-      <br />
-      {choice(true, t("onboarding.flow.usage.allow"))} · {choice(false, t("onboarding.flow.usage.deny"))}
+    <span className="onb-usage__ask">
+      <span>
+        {t("onboarding.flow.usage.ask")}{" "}
+        {privacyUrl ? (
+          // Beside the onboarding, which keeps its answers.
+          <a className="ac-link onb-usage__privacy" href={privacyUrl} target="_blank" rel="noreferrer">
+            {t("auth.privacy")}
+          </a>
+        ) : null}
+      </span>
+      {/* A question waiting for its answer: both as buttons of one weight, no as easy as yes. */}
+      <span className="ac-acts">
+        <Button size="sm" disabled={usage.saving} onClick={() => usage.set(true)}>
+          {t("onboarding.flow.usage.allow")}
+        </Button>
+        <Button size="sm" disabled={usage.saving} onClick={() => usage.set(false)}>
+          {t("onboarding.flow.usage.deny")}
+        </Button>
+      </span>
     </span>
   ) : (
     <span>

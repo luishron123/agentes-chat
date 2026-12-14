@@ -109,7 +109,7 @@ async function openUsage(account: PlanAccountUsage, lang?: "en", open = true) {
     ],
     computers: [],
   });
-  const { services } = await renderApp(`/org/${ORG_ID}/settings/usage`, { api });
+  const { services } = await renderApp(`/org/${ORG_ID}/settings/usage?tab=accounts`, { api });
   await settle(6);
   if (lang) await showIn(services, lang);
   await act(async () => fireEvent.click(document.querySelector(".aa-list .plan-row__head") as Element));

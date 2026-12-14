@@ -559,7 +559,8 @@ export function createFakeHost(
         by: "Sam Rivera",
         kind: "computer",
         expiresAt: new Date(Date.now() + 600_000).toISOString(),
-        computer: "Sam's MacBook Pro",
+        // This computer's own name, as the app fills it in (`computer_name`), never the link maker's.
+        computer: "Ana's MacBook",
       };
     },
     askToPair: async () => true,
@@ -598,6 +599,7 @@ export function createFakeHost(
       return () => layerListeners.delete(cb);
     },
     layerPainted: async () => {},
+    windowButton: async (button) => console.info("[fake] the window's button", button),
     siteGo: async (path) => {
       sitePaths.push(path);
       console.info("[fake] the site moves to", path);

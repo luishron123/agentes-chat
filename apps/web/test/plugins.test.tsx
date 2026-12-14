@@ -206,7 +206,11 @@ async function advance(services: Services, fake: Fake, id: string, patch: Partia
 
 const installsCalled = (fake: Fake) => fake.calls.filter((c) => c[0] === "install").map((c) => c[1]);
 const dialogNamed = (name: string) => screen().getByRole("dialog", { name });
-const noDialog = () => screen().queryByRole("dialog") === null;
+/** No dialog over the page but the app store itself, when the flow started there. */
+const noDialog = () =>
+  screen()
+    .queryAllByRole("dialog")
+    .every((d) => d.classList.contains("app-store"));
 /** "Step 2 of 3 · …" under the agent at work. */
 const stepsOf = (box: HTMLElement) => box.querySelector(".plugin-steps .ac-eyebrow")?.textContent ?? null;
 /** The words beside a flow's buttons. */
@@ -446,7 +450,7 @@ describe("Settings › Connectors: the Plugins group (ADR 0280)", () => {
   });
 });
 
-describe("the connectors store: plugins (ADR 0280)", () => {
+describe("the app store: plugins (ADR 0280)", () => {
   test("each plugin is an entry with its kind beside its name, in its own category; X API leads the features", async () => {
     const { api } = withPlugins([
       installOf({
@@ -463,7 +467,7 @@ describe("the connectors store: plugins (ADR 0280)", () => {
     const hero = page.querySelector(".store-hero") as HTMLElement;
     expect(hero.querySelector(".store-open")?.textContent).toBe("X API");
     expect(hero.querySelector(".store-kind__text")?.textContent).toBe("Plugin");
-    // A plugin isn't "Suggested" by the server: the kicker is the catalog's.
+    // No eyebrow on a featured card: the tab says they are featured.
     expect(hero.querySelector(".store-kicker")).toBeNull();
     const tabs = within(within(page).getByRole("navigation", { name: "Categorias" }));
     const rows = () =>
@@ -472,7 +476,7 @@ describe("the connectors store: plugins (ADR 0280)", () => {
         li.querySelector(".store-kind__text")?.textContent,
         li.querySelector(".store-state")?.textContent ?? null,
       ]);
-    await click(tabs.getByRole("button", { name: "Lojas de apps" }));
+    await click(tabs.getByRole("button", { name: "Publicar apps" }));
     expect(rows()).toEqual([
       ["App Store Connect", "Plugin", null],
       ["Google Play Console", "Plugin", null],
@@ -656,7 +660,7 @@ describe("the connectors store: plugins (ADR 0280)", () => {
     let page = service("X API");
     expect(page.querySelector(".plugin-notice b")?.textContent).toBe("Usa os créditos da sua conta no X");
     // The store's other way to X: its connector, with the use included.
-    await click(button(page, "Ver o conector X, com uso incluído"));
+    await click(button(page, "Ver o X por MCP, com uso incluído"));
     await settle(4);
     expect(service("X")).toBeTruthy();
     await act(() =>

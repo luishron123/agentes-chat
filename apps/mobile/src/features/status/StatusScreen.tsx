@@ -268,7 +268,7 @@ function StatusEditor() {
               }
               label={t(`presence.${p}`)}
               sub={t(`presence.help.${a}`)}
-              subLines={2}
+              subLines={3}
               checked={d.availability === a}
               onPress={() => edit({ availability: a })}
             />

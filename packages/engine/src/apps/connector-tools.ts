@@ -239,7 +239,7 @@ export function registerConnectorTools(deps: AppsToolDeps, p: AppPrincipal, tool
       scope: "manage",
       title: "Connect apps and MCP servers",
       description:
-        "Connections as Settings makes them. api_key: connector, api_key; custom_mcp: url; preset: preset; oauth_start: connector; mailbox_start: provider (these three give open_url for the person); refresh: server_id; rename, move_to_team, disconnect: connection_id; oauth_client_set: url, client_id; oauth_client_remove: issuer; mailbox_imap: preset, address, password; mailbox_*: account_id; profile_create: machine_id, name; profile_*: profile_id; profile_request: agent; integration_create: name; integration_*: app_id. agents gives a new connection to them too. Secrets sent are write-only; a token made here is shown once. disconnect, mailbox_disconnect, integration_token, integration_secret, integration_revoke_token and *_delete need confirm: true.",
+        "Connections as Settings makes them. api_key: connector, api_key; custom_mcp: url; preset: preset; oauth_start: connector; mailbox_start: provider (these three give open_url for the person; with via: computer, open it on a computer where the agentes.chat desktop app runs); refresh: server_id; rename, move_to_team, disconnect: connection_id; oauth_client_set: url, client_id; oauth_client_remove: issuer; mailbox_imap: preset, address, password; mailbox_*: account_id; profile_create: machine_id, name; profile_*: profile_id; profile_request: agent; integration_create: name; integration_*: app_id. agents gives a new connection to them too. Secrets sent are write-only; a token made here is shown once. disconnect, mailbox_disconnect, integration_token, integration_secret, integration_revoke_token and *_delete need confirm: true.",
       input: z
         .object({
           action: z.enum(CONNECT),
@@ -311,7 +311,10 @@ export function registerConnectorTools(deps: AppsToolDeps, p: AppPrincipal, tool
       };
       /** A custom server's start: connected (then the agents get it), or a sign-in to open. */
       const started = async (s: Awaited<ReturnType<typeof connectCustomServer>>, ids: string[]) => {
-        if (s.status === "oauth") return { id: null, out: { status: "oauth", open_url: s.authorizeUrl } };
+        // `via: "computer"` (ADR 0299): open it on a computer where the agentes.chat desktop app runs, which catches it.
+        if (s.status === "oauth") {
+          return { id: null, out: { status: "oauth", open_url: s.authorizeUrl, ...(s.via ? { via: s.via } : {}) } };
+        }
         if (s.status !== "connected")
           return { id: null, out: { status: s.status, reason: s.reason ? hidden(s.reason) : null } };
         return {
@@ -385,7 +388,7 @@ export function registerConnectorTools(deps: AppsToolDeps, p: AppPrincipal, tool
             const r = await startOAuth(custom, p.userId, p.orgId, need(a, "connector", args.connector), {
               personal: args.personal,
             });
-            return { id: null, out: { open_url: r.authorizeUrl } };
+            return { id: null, out: { open_url: r.authorizeUrl, ...(r.via ? { via: r.via } : {}) } };
           }
           case "refresh": {
             const s = await refreshCustomServer(custom, p.userId, p.orgId, need(a, "server_id", args.server_id));

@@ -28,6 +28,7 @@ import { routeTree } from "@/routeTree.gen";
 import { fakeLiveOf } from "./fake-api";
 import { createFakeAuth } from "./fake-auth";
 import { fakeSockets } from "./fake-socket";
+import { fakeCallMedia } from "./fakes/calls";
 
 // Screen tests check end states: with reduced motion, streamed text shows whole at once and scrolls
 // jump instead of gliding. The reveal pace itself is unit-tested in `chat-motion.test.ts`.
@@ -48,7 +49,7 @@ export function makeServices(
   });
   // A query that retries by itself (an invitation that got no answer) does so at once.
   queryClient.setDefaultOptions({ queries: { retry: false, retryDelay: 0, refetchOnWindowFocus: false } });
-  return { api, auth, queryClient, i18n, toasts, createSocket };
+  return { api, auth, queryClient, i18n, toasts, createSocket, connectCall: fakeCallMedia(api) };
 }
 
 /** Lets pending promises and React updates settle. */

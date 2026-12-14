@@ -230,6 +230,8 @@ export const RIGHT_HAND_EDITABLE: ReadonlySet<string> = new Set([
   "credentialId",
   "monthlyBudgetNanoUsd",
   "approvalsLevel",
+  "voiceId",
+  "callLook",
 ]);
 
 /** Whether `agentId` is the workspace's right hand, for a caller that holds only its id. */
@@ -536,6 +538,8 @@ export async function servingPlans(
  * What thinks for the right hand while its own plan can't (ADR 0137 §7, amended 2026-11-15), in this order: another
  * plan that serves the person on a computer online now (`servingPlans`), else the workspace's API key. `via` names
  * what answered and `plan` the plan that couldn't, for the line under the reply (`postStandInLine`); `code` is why.
+ * `viaKind`: another plan or the key (billed by use); `sameMaker`: another plan of the failing plan's own maker, a
+ * failover that costs nothing extra and gets no line.
  * `keyOnly`: mid-turn, where only the key can take over the same transcript. Null: nothing can, and the run fails
  * `no_ai` with its card, whose way out is the workspace's (payment on a hold, else Connect).
  */
@@ -547,6 +551,8 @@ export interface RightHandStandIn {
   via: string;
   plan: string;
   code: string;
+  viaKind: "plan" | "key";
+  sameMaker: boolean;
 }
 
 export async function rightHandStandIn(
@@ -594,12 +600,14 @@ export async function rightHandStandIn(
         via: other.label,
         plan,
         code,
+        viaKind: "plan",
+        sameMaker: other.kind === (failing?.kind ?? agent.brain ?? "claude_code"),
       };
   }
   if (!deps.gateway || (agent.brain ?? "model") === "model") return null;
   const { modelReady } = await import("./ai-status");
   if (!(await modelReady({ db, gateway: deps.gateway }, { ...agent, brain: "model" } as never))) return null;
-  return { brain: "model", via: await keyLabel(db, agent), plan, code };
+  return { brain: "model", via: await keyLabel(db, agent), plan, code, viaKind: "key", sameMaker: false };
 }
 
 /** The key the API answers with, by its name ("Acme OpenAI"), else its maker's ("Claude"). */

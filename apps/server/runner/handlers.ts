@@ -1,5 +1,5 @@
 import type { Dirent } from "node:fs";
-import { lstat, mkdir, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, realpath, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { ASK_AGAIN, inBrowserProfile } from "@agenteschat/adapters/command-policy";
@@ -23,6 +23,7 @@ import {
   type RunnerFrame,
   type RunnerPause,
   type RunnerTools,
+  SEARCH_LIMITS,
   STEER_LIMITS,
   TASK_LIMIT_BOUNDS,
 } from "@agenteschat/adapters/machine-protocol";
@@ -47,19 +48,31 @@ import { allowedMerge, commandApproval, mergeOf, ownBranches } from "./command-g
 import type { DesktopManager } from "./desktop";
 import { type DesktopSessions, freeMemoryNow, MIN_FREE_BYTES } from "./desktop-session";
 import type { EgressShare } from "./egress-share";
-import { RunnerError, toMachineError } from "./errors";
+import { errnoCode, RunnerError, toMachineError } from "./errors";
 import { MAX_OUTPUT_BYTES, runCommand } from "./exec";
 import { type CacheFill, type CloneSlots, gitSync } from "./git";
 import { isGitInternalPath, touchesGitInternals } from "./git-guard";
 import { type McpTaskInfo, redactDeep } from "./mcp";
 import { missionWorktree } from "./mission-worktree";
 import { permissionOfOutput, screenRefused } from "./os-permissions";
-import { agentWorkspace, hiddenIn, isInside, resolveForAgent } from "./paths";
+import {
+  agentWorkspace,
+  closedToRead,
+  hiddenIn,
+  hiddenPart,
+  isAbsoluteRequest,
+  isInside,
+  openReal,
+  type Resolved,
+  resolveForAgent,
+  resolveInWorkspace,
+} from "./paths";
 import type { PhoneManager, PhoneRequest } from "./phones";
 import { pullFile } from "./pull";
 import { type FetchLike, pushPath } from "./push";
 import { openDesktopStream } from "./rfb";
 import type { Spawn } from "./scope-gate";
+import { searchFiles } from "./search";
 import { agentSecrets, handleSecret, holdsSecretFile } from "./secrets";
 import type { DataSockets } from "./streams";
 import type { TaskManager } from "./tasks";
@@ -167,6 +180,7 @@ export const NEW_WORK_OPS: ReadonlySet<string> = new Set([
   "read",
   "write",
   "list",
+  "search",
   "push",
   "pull",
   "task.start",
@@ -212,6 +226,7 @@ export const OP_ROUTES: Readonly<Record<MachineOp, "machine" | "agent">> = {
   read: "agent",
   write: "agent",
   list: "agent",
+  search: "agent",
   push: "agent",
   pull: "agent",
   // Keys and staged boxes stay in the root supervisor until DB-committed activation.
@@ -625,11 +640,35 @@ async function doExec(
  */
 async function refuseSecretFile(ctx: HandlerContext, secrets: Secrets, requested: string) {
   const target = await resolveToRead(ctx, requested);
+  if (target.exists) refuseSecretName(ctx, target, requested);
   if (inBrowserProfile(target.abs)) {
     throw new RunnerError("bad_request", `${requested} holds your browser's logins. It stays on this computer.`);
   }
   if (secrets && (await holdsSecretFile(ctx.workspaceReal, secrets.files, target.abs))) {
     throw new RunnerError("bad_request", `${requested} holds a secret. It stays on this computer.`);
+  }
+}
+
+/**
+ * A path the file tools keep closed (`closedToRead`: named like a key, a token or an env file, a repository's `.git`,
+ * an account's folder) inside the folder it was found in, as asked or through its links: left out in every folder, as
+ * run_code's commands and Claude Code's own Read refuse it, not only in the agent's home (`hiddenIn`).
+ */
+function refuseSecretName(ctx: HandlerContext, target: Resolved, requested: string) {
+  const root = target.root ?? ctx.workspaceReal;
+  const inRoot = (abs: string) => path.relative(root, abs).split(path.sep).join("/");
+  const typed = requested.trim();
+  const tilde = /^~([/\\]|$)/.test(typed);
+  const asked = !(tilde || isAbsoluteRequest(requested))
+    ? typed.replace(/\\/g, "/")
+    : isInside(root, path.resolve(typed))
+      ? inRoot(path.resolve(typed))
+      : path.basename(typed);
+  if (closedToRead(inRoot(target.abs)) || closedToRead(asked)) {
+    throw new RunnerError(
+      "bad_request",
+      `${requested} is where keys, tokens or sign-ins are kept (a key's or an env file's name, a repository's .git, an account's folder), so the file tools leave it out. It stays on this computer.`,
+    );
   }
 }
 
@@ -640,16 +679,27 @@ async function doRead(
 ): Promise<MachineReplies["read"]> {
   const target = await resolveToRead(ctx, requireString(req.path, "path"));
   if (!target.exists) return { base64: null, size: 0 };
-  const st = await stat(target.abs);
-  if (st.isDirectory()) throw new RunnerError("bad_request", `${req.path} is a folder`);
-  if (!st.isFile()) throw new RunnerError("bad_request", `${req.path} is not a regular file`);
-  const limit = Math.min(
-    clampInt(req.maxBytes, 0, MAX_INLINE_FILE_BYTES, MAX_INLINE_FILE_BYTES),
-    MAX_INLINE_FILE_BYTES,
-  );
-  if (st.size > limit) throw new RunnerError("too_large", `The file has ${st.size} bytes (max ${limit})`);
-  const data = await readFile(target.abs);
-  if (data.byteLength > limit) throw new RunnerError("too_large", `The file is larger than ${limit} bytes`);
+  // Checked again right before reading: a part of the path swapped for a link since it was resolved is refused.
+  const file = await openReal(target.abs).catch((err: unknown) => {
+    // Windows opens no folder to read.
+    if (errnoCode(err) === "EISDIR") throw new RunnerError("bad_request", `${req.path} is a folder`);
+    throw err;
+  });
+  let data: Buffer;
+  try {
+    const st = await file.stat();
+    if (st.isDirectory()) throw new RunnerError("bad_request", `${req.path} is a folder`);
+    if (!st.isFile()) throw new RunnerError("bad_request", `${req.path} is not a regular file`);
+    const limit = Math.min(
+      clampInt(req.maxBytes, 0, MAX_INLINE_FILE_BYTES, MAX_INLINE_FILE_BYTES),
+      MAX_INLINE_FILE_BYTES,
+    );
+    if (st.size > limit) throw new RunnerError("too_large", `The file has ${st.size} bytes (max ${limit})`);
+    data = await file.readFile();
+    if (data.byteLength > limit) throw new RunnerError("too_large", `The file is larger than ${limit} bytes`);
+  } finally {
+    await file.close();
+  }
   // A file a command wrote a value into (`env > dump.txt`) goes back to the model like command output: redacted.
   if (secrets) {
     const text = data.toString("utf8");
@@ -700,8 +750,10 @@ async function doList(
   ctx: HandlerContext,
   req: Extract<MachineRequest, { op: "list" }>,
 ): Promise<MachineReplies["list"]> {
-  const target = await resolveToRead(ctx, typeof req.path === "string" ? req.path : "");
+  const requested = typeof req.path === "string" ? req.path : "";
+  const target = await resolveToRead(ctx, requested);
   if (!target.exists) return { entries: [] };
+  refuseSecretName(ctx, target, requested);
   const root = target.root ?? ctx.workspaceReal;
   const st = await stat(target.abs);
   if (!st.isDirectory()) return { entries: [{ path: target.rel, isDir: false, size: st.size }] };
@@ -744,6 +796,42 @@ async function doList(
   };
   await walk(target.abs, target.rel, 1);
   return { entries };
+}
+
+async function doSearch(
+  ctx: HandlerContext,
+  req: Extract<MachineRequest, { op: "search" }>,
+  secrets: Secrets,
+): Promise<MachineReplies["search"]> {
+  const pattern = requireString(req.pattern, "pattern");
+  const requested = typeof req.path === "string" ? req.path : "";
+  const target = await resolveToRead(ctx, requested);
+  if (!target.exists) throw new RunnerError("not_found", `${requested || "Your folder"} doesn't exist`);
+  refuseSecretName(ctx, target, requested);
+  if (hiddenPart(path.relative(target.root ?? ctx.workspaceReal, target.abs))) {
+    throw new RunnerError(
+      "bad_request",
+      `${requested} is hidden, and search_files leaves hidden files and folders out. Read a file there with read_file.`,
+    );
+  }
+  // Files that hold the agent's saved secrets, found once: the walk leaves them out.
+  const held = new Set<string>();
+  for (const file of secrets?.files ?? []) {
+    const found = await resolveInWorkspace(ctx.workspaceReal, file).catch(() => null);
+    if (found?.exists) held.add(found.abs);
+  }
+  return searchFiles({
+    root: target.root ?? ctx.workspaceReal,
+    start: target,
+    pattern,
+    regex: req.regex === true,
+    ...(typeof req.glob === "string" ? { glob: req.glob } : {}),
+    caseInsensitive: req.caseInsensitive === true,
+    maxResults: clampInt(req.maxResults, 1, SEARCH_LIMITS.maxResults, SEARCH_LIMITS.maxResults),
+    contextLines: clampInt(req.contextLines, 0, SEARCH_LIMITS.contextLines, 0),
+    skip: (abs) => inBrowserProfile(abs) || held.has(abs),
+    ...(secrets ? { redact: secrets.redact } : {}),
+  });
 }
 
 export const PAUSED = "The owner paused this computer. Nothing new starts here until it's resumed.";
@@ -1051,6 +1139,8 @@ async function routeRequest(ctx: HandlerContext, req: MachineRequest, scope: Req
       return doWrite(ctx, req);
     case "list":
       return doList(ctx, req);
+    case "search":
+      return doSearch(ctx, req, secrets);
     case "push":
       await refuseSecretFile(ctx, secrets, requireString(req.path, "path"));
       return pushPath({
@@ -1731,7 +1821,8 @@ async function doCodexTurn(
     });
   }
   // A Codex turn's timings on its final event, as Claude Code turns give them: its first event, and whether a process
-  // already open took it (`warm`, an app-server's). Only Codex says `warm`: another CLI's would read as a cold start.
+  // already open took it (`warm`, an app-server's). Only Codex says `warm` here: another CLI's would read as a cold
+  // start (Antigravity times its own turns).
   const timedHere = !cursor && !opencode && !grok && !agy && !devin;
   const startedAt = Date.now();
   let firstEventMs: number | undefined;
@@ -1918,6 +2009,7 @@ function describeOp(req: MachineRequest): string {
     case "read":
     case "write":
     case "list":
+    case "search":
     case "push":
     case "pull":
       return `${req.op} ${String(req.path ?? "") || "."}`;

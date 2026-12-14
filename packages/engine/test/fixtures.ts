@@ -219,6 +219,7 @@ export async function setup(
     handOff?: boolean;
     /** Add the Drive tools (create_artifact…). Storage is always wired (memory platform store, fake S3). */
     artifactTools?: boolean;
+    /** Live files' documents for the Drive and sandbox tools (`f.live`, the test's to stop): a table sent to a spreadsheet. */
     live?: boolean;
     /** Add `show_block` and `start_poll` (ADR 0113). */
     blockTools?: boolean;
@@ -437,6 +438,7 @@ export async function setup(
             artifacts: artifactDeps,
             skills: { blobs: artifactDeps.blobs },
             pubsub,
+            live,
           }),
         ]
       : []),

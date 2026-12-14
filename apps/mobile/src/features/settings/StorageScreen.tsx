@@ -18,7 +18,7 @@ import { rightHandOf } from "@agenteschat/client/lib/right-hand";
 import { storageUsageLine } from "@agenteschat/client/lib/storage";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, TextInput, View } from "react-native";
+import { Platform, StyleSheet, TextInput, View } from "react-native";
 import { useOrg } from "@/providers/org";
 import {
   Button,
@@ -35,15 +35,16 @@ import {
   useTheme,
   useToast,
 } from "@/ui";
-import { Note } from "../ai/parts";
 import { useOpenDm } from "../new/useOpenDm";
 import { LoadFailed } from "../shared/FirstUse";
 import { useColors, useDirectory, useEdition } from "../shared/hooks";
 import { successHaptic } from "../shared/parts";
 import { platformText, type S3Form, s3FormOf, s3Missing, storageKey, toS3Input } from "./logic";
-import { confirmAction, Gap, Meter, NEXT_FIELD, SettingsPage, useUnsavedGuard } from "./parts";
+import { confirmAction, Gap, Meter, NEXT_FIELD, ReadOnlyNote, SettingsPage, useUnsavedGuard } from "./parts";
 
 type Choice = "agentes" | "s3";
+
+const ANDROID = Platform.OS === "android";
 
 const STEP_ICON: Record<"ok" | "failed" | "skipped", IconName> = { ok: "check", failed: "x", skipped: "info" };
 
@@ -68,17 +69,18 @@ export function StorageScreen() {
   const cloud = edition === "cloud";
   const place = t(cloud ? "storage.place.agentes" : "storage.place.server");
   const usage = config ? storageUsageLine(t, i18n.language, config) : null;
-  const inUse = { value: t("storage.current"), belowText: usage ?? undefined };
+  // Android says the value under the label: "In use" and what the files take on one line there, not three.
+  const inUse = ANDROID
+    ? { value: t("storage.current"), valueNote: usage ?? undefined }
+    : { value: t("storage.current"), belowText: usage ?? undefined };
   // With the bucket's six fields open, the bar over the keyboard walks them.
   return (
     <SettingsPage title={t("storage.title")} frozen={settingsFrozen(org, "storage")} toolbar={choice === "s3"}>
-      {!admin ? (
-        <View style={styles.note}>
-          <Note icon="lock">{t("settings.readOnly")}</Note>
-        </View>
-      ) : null}
+      {!admin ? <ReadOnlyNote /> : null}
       {admin && (storage.isLoading || (storage.data && !edition)) ? <SkeletonList rows={2} /> : null}
-      {admin && storage.isError && !storage.data ? <LoadFailed onRetry={() => void storage.refetch()} /> : null}
+      {admin && storage.isError && !storage.data ? (
+        <LoadFailed onRetry={() => void storage.refetch()} size="page" />
+      ) : null}
       {config && edition ? (
         <>
           <GroupedHeader>{t("storage.options")}</GroupedHeader>
@@ -441,7 +443,6 @@ function TestSteps({ result }: { result: StorageTestResult }) {
 }
 
 const styles = StyleSheet.create({
-  note: { paddingHorizontal: 4, paddingTop: 10 },
   input: { flex: 1, paddingVertical: 12, paddingHorizontal: 0 },
   progress: { gap: 8, paddingHorizontal: 14, paddingVertical: 14 },
   swatch: { width: 10, height: 10, borderRadius: 2 },

@@ -220,6 +220,51 @@ describe("its commands' output, live (the overview's Commands)", () => {
   });
 });
 
+describe("its own calls outside a code session", () => {
+  test("its calls of work are kept as steps without their output, never its reads, searches or plan", async () => {
+    f = await setup();
+    await computerAgent();
+    const { brain } = scriptedBrain(() => [
+      { type: "tool_call", id: "r1", name: "Read", input: { file_path: "notes.md" }, executed: { content: "x" } },
+      { type: "tool_call", id: "g1", name: "Grep", input: { pattern: "audience" }, executed: { content: "a.md" } },
+      PLAN_CALL,
+      {
+        type: "tool_call",
+        id: "s1",
+        name: "Bash",
+        input: { command: "ads upload audience.csv" },
+        executed: { content: "uploaded 1200 rows" },
+      },
+      {
+        type: "tool_call",
+        id: "e1",
+        name: "Edit",
+        input: { file_path: "list.csv", old_string: "a", new_string: "b" },
+        executed: { content: "ok" },
+      },
+      { type: "done", text: "Uploaded." },
+    ]);
+    const asked = await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+      body: "@dev upload the audience list",
+    });
+    await drainOutbox(f.db, handlersWith(brain));
+    const run = await runOf(asked.id);
+    const steps = await f.db
+      .select()
+      .from(schema.agentRunSteps)
+      .where(and(eq(schema.agentRunSteps.runId, run.id), eq(schema.agentRunSteps.kind, "context")));
+    const kept = steps.flatMap((s) => {
+      const cli = (s.data as { cliTool?: { name: string; target?: string; output?: string } }).cliTool;
+      return cli ? [cli] : [];
+    });
+    expect(kept.map((c) => [c.name, c.target])).toEqual([
+      ["Bash", "ads upload audience.csv"],
+      ["Edit", "list.csv"],
+    ]);
+    expect(kept.some((c) => c.output !== undefined)).toBe(false);
+  });
+});
+
 describe("where the work was left off, through the executor", () => {
   const PLAN = {
     items: [

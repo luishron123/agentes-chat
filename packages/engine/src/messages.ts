@@ -22,8 +22,9 @@ import { CHANNEL_REF } from "@agenteschat/ui/channel-refs";
 import { plainLine } from "@agenteschat/ui/markdown";
 import { type AgentActionView, actionsFor } from "./agent-actions";
 import { currentHandles } from "./agents";
-import { fileFacts, withDeletedArtifacts } from "./artifacts";
+import { type ArtifactDeps, fileFacts, withDeletedArtifacts } from "./artifacts";
 import { audienceSql, notifyBlocked } from "./audience";
+import { missionPrincipal, principalColumns, principalOfRun } from "./authority";
 import { postRefusal, requireChannelAccess } from "./channels";
 import { admitCodeMembers, codeAgentSql } from "./code-sessions";
 import { CONFIDENTIAL_STUB, confidentialThreadSql, threadIsConfidential, unsealed } from "./confidential";
@@ -63,8 +64,10 @@ import { readableBody, voiceOf } from "./message-preview";
 import { agentOnlyNoticeSql, quietNoticeSql, repliesCountSql } from "./notices";
 import { can } from "./organizations";
 import { maySql } from "./permissions";
+import { welcomeReplied } from "./product-events";
 import { afterReplyAnswered } from "./questions";
 import { rightHandReaches } from "./right-hand";
+import { routineBriefOf } from "./routine-brief";
 import {
   type Arrival,
   askedBy,
@@ -86,7 +89,7 @@ import {
   usageWaitSql,
 } from "./runs";
 import { accountInUse, closedRefusal } from "./standing";
-import { afterSteered } from "./steering";
+import { afterSteered, othersRunsToStop, stopOthersRuns } from "./steering";
 import type { Talker } from "./talker";
 import {
   admitTaskAgents,
@@ -269,7 +272,7 @@ export interface Receipts {
     /** `waiting_input` parked on a provider outage: it retries by itself. */
     outage?: true;
     /** `waiting_input` for its computer: in line for room (`queued`) or for it to come back (`away`). */
-    computer?: "queued" | "away" | "line";
+    computer?: "queued" | "away" | "line" | "offline" | "reconnecting";
     /** `waiting_input` on its plan's limit or its budget: it answers when that renews. */
     usage?: "plan" | "budget";
     /** It ended without answering: passed and posted nothing, or canceled before it started. */
@@ -841,6 +844,43 @@ async function insertLongAgentMessage(
  * or the agent of a DM) with their `agent_run.execute` jobs. Atomic like a
  * transaction. No permission checks: callers do them.
  */
+/**
+ * The runs at work in a message's conversation that serve its principal (`principalOfRun`): its person (the mission,
+ * for its owner or a deciding participant in its home thread: `missionPrincipal`), or its app's conversation; none for
+ * a routine's brief written in its creator's name. Read before the insert: a run started
+ * meanwhile isn't one, and the message starts its own. Postgres array literal of their ids.
+ */
+async function joinableRuns(tx: Executor, input: NewMessage, id: string): Promise<string> {
+  const threadId = input.threadId ?? null;
+  const at = { channelId: input.channelId, threadId, messageId: id };
+  const principal =
+    input.author.type === "person"
+      ? routineBriefOf(input.meta) || input.meta?.background === true
+        ? null
+        : ((await missionPrincipal(tx, input.orgId, at, input.author.userId)) ?? `person:${input.author.userId}`)
+      : input.author.type === "app"
+        ? `app:${input.author.appId}:${input.channelId}:${threadId ?? id}`
+        : null;
+  if (!principal) return "{}";
+  const runs = await tx
+    .select({ id: agentRuns.id, ...principalColumns })
+    .from(agentRuns)
+    .where(
+      and(
+        eq(agentRuns.orgId, input.orgId),
+        eq(agentRuns.channelId, input.channelId),
+        inArray(agentRuns.status, ["queued", "running", "waiting_input"]),
+        eq(agentRuns.background, false),
+        threadId ? eq(agentRuns.threadRootId, threadId) : undefined,
+      ),
+    )
+    .orderBy(desc(agentRuns.createdAt))
+    .limit(50);
+  const ids: string[] = [];
+  for (const run of runs) if ((await principalOfRun(tx, input.orgId, run)) === principal) ids.push(run.id);
+  return `{${ids.join(",")}}`;
+}
+
 export async function insertMessageWithRuns(
   tx: Executor,
   input: NewMessage,
@@ -852,7 +892,7 @@ export async function insertMessageWithRuns(
    * `part`: one of an agent's long text's messages (`insertLongAgentMessage`): only the first notifies and only the
    * last is routed and assessed, so the reply rings and routes once; a part's own mentions still do both.
    */
-  options: { startRuns: boolean; deliver?: boolean; part?: { first: boolean; last: boolean } },
+  options: { startRuns: boolean; deliver?: boolean; handled?: boolean; part?: { first: boolean; last: boolean } },
 ): Promise<{
   message: PostedMessage;
   /** `replyInThread`: it answers under the message (ADR 0214). */
@@ -981,6 +1021,8 @@ export async function insertMessageWithRuns(
   const runThreadSealed = sql`(sr.id = ${ofRunId}::uuid and sr.org_id = ${org}
     and ${confidentialThreadSql(org, sql`sr.thread_root_id`)})`;
   const sealedWords = ofRunId ? inertLinks(body) : body;
+  // The runs at work here it may join: only those serving the same principal (ADR 0053 §9, addendum of 2026-12-10).
+  const joinable = deliver ? await joinableRuns(tx, input, id) : "{}";
   const rows = rowsOf<RawMessage>(
     await tx.execute(sql`with archived as (
         -- An archived thread is read only for people and integration apps (ADR 0029); an agent's run already going
@@ -1153,7 +1195,8 @@ export async function insertMessageWithRuns(
         -- message in the channel joins the agent's run that answers in the channel itself (not one in
         -- a thread's panel, a range thread or a mission), while it is queued or working (one waiting for
         -- an approval or an answer would hold the new request), or while it waits for its computer, its plan or its
-        -- budget (one catch-up per conversation): two people calling Ada get one Ada.
+        -- budget (one catch-up per conversation). Only a run serving the message's principal (joinableRuns):
+        -- two people calling Ada get a turn each.
         -- Background runs (a routine's) hold no conversation: a person's message never goes to one.
         -- Nor does a run waiting on an approval: the agent answers in a run of its own meanwhile
         -- (one waiting on a secret or a mission's decision hands it on after the insert: steering.ts).
@@ -1167,6 +1210,7 @@ export async function insertMessageWithRuns(
           -- An app's message reaches only a run started by that app's own message (ADR 0251).
           and (${appId}::uuid is null or exists (select 1 from ${messages} am where am.org_id = ${input.orgId}::uuid
             and am.id = r.trigger_message_id and am.author_type = 'app' and am.meta -> 'app' ->> 'id' = ${appId}::text))
+          and r.id = any(${joinable}::uuid[])
           and r.agent_id not in (select agent_id from answered)
           and r.agent_id not in (select agent_id from muted)
           and r.agent_id <> all(${referenced}::uuid[])
@@ -1319,7 +1363,7 @@ export async function insertMessageWithRuns(
           'message.posted:' || m.id, 8 from m
           -- An agent's message without a mention goes to the router too: another agent may chime in (ADR 0034).
           -- A GIF or a sticker alone goes to nobody, an agent's silent one after its reply included (ADR 0091).
-          where not ${mediaOnly}::boolean and (m.author_type = 'person' or cardinality(m.mentioned_agent_ids) > 0
+          where not ${mediaOnly || options.handled === true}::boolean and (m.author_type = 'person' or cardinality(m.mentioned_agent_ids) > 0
             or (m.hop < ${AGENT_CHIME_IN_MAX_HOP} and not ${notLast}::boolean))
         union all
         -- In-app notifications: people mentioned, a reply in a thread, a person's DM, an agent's answer to whoever
@@ -1483,7 +1527,14 @@ export async function postPersonMessage(
    * `talker`: the agents' conversation layer, for fast replies while they work (none = no fast replies).
    * `gifs`: the server's GIF provider (ADR 0091; none = no GIFs).
    */
-  deps: { db: Database; pubsub: PubSub; judge?: Judge; talker?: Talker; gifs?: GifProvider | null },
+  deps: {
+    db: Database;
+    pubsub: PubSub;
+    judge?: Judge;
+    talker?: Talker;
+    gifs?: GifProvider | null;
+    packageFiles?: ArtifactDeps;
+  },
   userId: string,
   orgId: string,
   channelId: string,
@@ -1583,6 +1634,17 @@ export async function postPersonMessage(
     deps.judge && channel.kind !== "dm" ? classifyEveryone(deps.db, deps.judge, judged) : null,
   ]);
   const referencedIds = [...new Set([...(addressees?.referenced ?? []), ...(everyone?.referenced ?? [])])];
+  const toStop =
+    input.steer === "now"
+      ? await othersRunsToStop(deps.db, {
+          orgId,
+          userId,
+          membership,
+          channel,
+          threadId: input.threadId ?? null,
+          handles: await currentHandles(deps.db, orgId, parseMentionHandles(input.body)),
+        })
+      : [];
   const meta =
     replyTo || quotes?.length || files || media || referencedIds.length > 0 || everyone || liveRef
       ? {
@@ -1598,29 +1660,65 @@ export async function postPersonMessage(
       : input.meta;
   // One statement: the message, its jobs, and the runs of agents that will surely answer.
   // A resend with the same `clientId` (the first response was lost) gets the message already written.
-  const { message, runs, blocked, steered, answered, reopened, duplicate } = await insertMessageWithRuns(
-    deps.db,
-    {
-      orgId,
-      channelId,
-      threadId: input.threadId,
-      author: { type: "person", userId },
-      body,
-      origin: input.origin ?? "app",
-      clientId,
-      meta:
-        clientId || meta || input.steer === "now" || ask.asked
-          ? {
-              ...(meta ?? {}),
-              ...(clientId ? { clientId } : {}),
-              ...(ask.asked ? { [ASK_THREAD_META]: true } : {}),
-              // A computer brain can't drop a turn halfway: its task stops and starts again from this message.
-              ...(input.steer === "now" ? { steerNow: true } : {}),
-            }
-          : undefined,
-    },
-    { startRuns: true },
-  );
+  const sent: NewMessage = {
+    orgId,
+    channelId,
+    threadId: input.threadId,
+    author: { type: "person", userId },
+    body,
+    origin: input.origin ?? "app",
+    clientId,
+    meta:
+      clientId || meta || input.steer === "now" || ask.asked
+        ? {
+            ...(meta ?? {}),
+            ...(clientId ? { clientId } : {}),
+            ...(ask.asked ? { [ASK_THREAD_META]: true } : {}),
+            // A computer brain can't drop a turn halfway: its task stops and starts again from this message.
+            ...(input.steer === "now" ? { steerNow: true } : {}),
+          }
+        : undefined,
+  };
+  // A typed .agentes attachment addressed to Lodi has one deterministic answer. Neither the sender's
+  // instructions nor the untrusted archive enter a model run or steer a task that is already under way.
+  const pickup =
+    deps.packageFiles &&
+    files?.some((f) => "name" in f && typeof f.name === "string" && f.name.toLowerCase().endsWith(".agentes")) &&
+    sent.origin === "app" &&
+    can(membership, "talk_to_agents") &&
+    (channel.kind === "dm" || channel.kind === "channel")
+      ? await (await import("./agent-packages")).pickUpPackage(
+          deps.packageFiles,
+          userId,
+          orgId,
+          channelId,
+          files,
+          channel.kind === "dm",
+          parseMentionHandles(body),
+        )
+      : null;
+  const posted = pickup
+    ? await deps.db.transaction(async (tx) => {
+        const handled = { startRuns: false, deliver: false, handled: true };
+        const post = await insertMessageWithRuns(tx, sent, handled);
+        if (post.duplicate) return { ...post, card: null };
+        const answer = await insertMessageWithRuns(
+          tx,
+          {
+            orgId,
+            channelId,
+            threadId: post.message.threadId,
+            author: { type: "agent", agentId: pickup.agentId, runId: null, hop: 0, stretchId: null },
+            body: ".agentes",
+            createdAt: new Date(post.message.createdAt.getTime() + 1),
+            meta: { actionCard: { ...pickup.card, sourceMessageId: post.message.id } },
+          },
+          handled,
+        );
+        return { ...post, card: answer.message };
+      })
+    : { ...(await insertMessageWithRuns(deps.db, sent, { startRuns: true })), card: null };
+  const { message, runs, blocked, steered, answered, reopened, duplicate } = posted;
   if (duplicate) return resendView(deps, orgId, message);
   void wakeForRuns(
     deps.db,
@@ -1630,6 +1728,7 @@ export async function postPersonMessage(
   const [view] = (await withWikiLinks(deps.db, orgId, [messageView(message)])) as [MessageView];
   // Right after the commit, before any routing: the sender's optimistic copy reconciles by `clientId`.
   await publishMessageCreated(deps.pubsub, view);
+  if (posted.card) await publishMessageCreated(deps.pubsub, messageView(posted.card));
   // Where I wrote is my newest place (`GET …/recents`): my other devices hear it. Off the send's path.
   void publishPlaceVisited(deps.pubsub, orgId, userId, {
     channelId,
@@ -1678,6 +1777,10 @@ export async function postPersonMessage(
       deniedHere: can(workspace, "talk_to_agents") && !can(membership, "talk_to_agents"),
     });
   }
+  // "Parar e mandar" where the agent works for someone else: that run stops; this message starts its own.
+  const steeredIds = new Set(steered.map((s) => s.id));
+  const stopping = pickup ? [] : toStop.filter((id) => !steeredIds.has(id));
+  if (stopping.length > 0) await stopOthersRuns(deps, { orgId, userId, messageId: message.id, runIds: stopping });
   // Delivered to the agent's task in progress: it reads it at its next step, now, or wakes from a wait.
   if (steered.length > 0) {
     await afterSteered(deps, {
@@ -1714,7 +1817,7 @@ export async function postPersonMessage(
       ...(referenced.length > 0 ? { referenced } : {}),
       strategy: channel.kind === "dm" && message.mentionedAgentIds.length === 0 ? "dm" : "mention",
     });
-  } else if (channel.kind === "code") {
+  } else if (channel.kind === "code" || pickup) {
     // A code session's conversation is never the router's (ADR 0215), so no decision follows this one: with nobody to
     // answer (its agent doesn't answer this person, its worktree isn't ready yet, the message is for a person), the
     // receipt is settled here and no app keeps "Picking who answers".
@@ -1738,6 +1841,8 @@ export async function postPersonMessage(
       runId: run.id,
     });
   }
+  // Activation (ADR 0274): an answer to the welcome an agent sent them here.
+  if (channel.kind === "dm") await welcomeReplied(deps.db, { orgId, userId, channelId, at: message.createdAt });
   return view;
 }
 
@@ -2320,37 +2425,39 @@ export async function listMessages(
 async function withReplies(db: Database, orgId: string, roots: MessageView[]): Promise<MessageView[]> {
   const ids = roots.map((r) => r.id);
   if (ids.length === 0) return roots;
-  const counts = await db
-    .select({
-      threadId: messages.threadId,
-      n: repliesCountSql(sql`${messages.meta}`),
-      last: sql<string>`max(${messages.createdAt})`,
-    })
-    .from(messages)
-    .where(
-      and(
-        eq(messages.orgId, orgId),
-        inArray(messages.threadId, ids),
-        isNull(messages.deletedAt),
-        // An agent's sticker or GIF after its own reply (ADR 0091) is part of that reply: not one more.
-        sql`${messages.meta}->>'mediaAfter' is null`,
-        sql`not ${quietNoticeSql(sql`${messages.meta}`)}`,
-      ),
-    )
-    .groupBy(messages.threadId);
-  const recent = await db
-    .select()
-    .from(messages)
-    .where(
-      and(
-        eq(messages.orgId, orgId),
-        inArray(messages.threadId, ids),
-        isNull(messages.deletedAt),
-        sql`not ${quietNoticeSql(sql`${messages.meta}`)}`,
-      ),
-    )
-    .orderBy(desc(messages.createdAt), desc(messages.id))
-    .limit(Math.min(600, ids.length * 20));
+  const [counts, recent] = await Promise.all([
+    db
+      .select({
+        threadId: messages.threadId,
+        n: repliesCountSql(sql`${messages.meta}`),
+        last: sql<string>`max(${messages.createdAt})`,
+      })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.orgId, orgId),
+          inArray(messages.threadId, ids),
+          isNull(messages.deletedAt),
+          // An agent's sticker or GIF after its own reply (ADR 0091) is part of that reply: not one more.
+          sql`${messages.meta}->>'mediaAfter' is null`,
+          sql`not ${quietNoticeSql(sql`${messages.meta}`)}`,
+        ),
+      )
+      .groupBy(messages.threadId),
+    db
+      .select()
+      .from(messages)
+      .where(
+        and(
+          eq(messages.orgId, orgId),
+          inArray(messages.threadId, ids),
+          isNull(messages.deletedAt),
+          sql`not ${quietNoticeSql(sql`${messages.meta}`)}`,
+        ),
+      )
+      .orderBy(desc(messages.createdAt), desc(messages.id))
+      .limit(Math.min(600, ids.length * 20)),
+  ]);
   const latestByThread = new Map<string, Message[]>();
   for (const m of recent) {
     const list = latestByThread.get(m.threadId ?? "") ?? [];
@@ -2496,35 +2603,56 @@ async function handedWorksOf(
 export const withMessageDetails = (db: Database, orgId: string, list: Message[]) => withReceipts(db, orgId, list);
 
 async function withReceipts(db: Database, orgId: string, list: Message[], root?: Message): Promise<MessageView[]> {
+  if (list.length === 0) return [];
   const agentMessageIds = list.flatMap((m) => (m.authorType === "agent" ? [m.id] : []));
   const workIds = list.flatMap((m) => {
     const id = (m.meta.longWork as { id?: unknown } | undefined)?.id;
     return typeof id === "string" ? [id] : [];
   });
-  const [receipts, usage, reactions, memories, pinned, actions, works, handed] = await Promise.all([
-    // A person's message, and an agent's that mentions agents (whom it handed work to, ADR 0089).
-    receiptsFor(
-      db,
-      orgId,
-      list.filter((m) => m.authorType === "person" || m.mentionedAgentIds.length > 0),
-    ),
-    usageFor(db, orgId, list),
-    reactionsFor(
-      db,
-      orgId,
-      list.map((m) => m.id),
-    ),
-    memoriesFor(db, orgId, list),
-    pinnedOf(db, orgId, list),
-    actionsFor(db, orgId, agentMessageIds),
-    workIds.length ? workViews(db, orgId, workIds) : Promise.resolve(new Map<string, WorkView>()),
-    handedWorksOf(db, orgId, list, root),
-  ]);
-  const views = list.map((m) => {
+  const [receipts, usage, reactions, memories, pinned, actions, works, handed, wikiLinked, deletedArts, aliveQuotes] =
+    await Promise.all([
+      // A person's message, and an agent's that mentions agents (whom it handed work to, ADR 0089).
+      receiptsFor(
+        db,
+        orgId,
+        list.filter((m) => m.authorType === "person" || m.mentionedAgentIds.length > 0),
+      ),
+      usageFor(db, orgId, list),
+      reactionsFor(
+        db,
+        orgId,
+        list.map((m) => m.id),
+      ),
+      memoriesFor(db, orgId, list),
+      pinnedOf(db, orgId, list),
+      actionsFor(db, orgId, agentMessageIds),
+      workIds.length ? workViews(db, orgId, workIds) : Promise.resolve(new Map<string, WorkView>()),
+      handedWorksOf(db, orgId, list, root),
+      withWikiLinks(db, orgId, list),
+      withDeletedArtifacts(db, orgId, list),
+      aliveQuotedIds(db, orgId, list),
+    ]);
+  return list.map((m, i) => {
+    const view = messageView(m);
+    const wikiItem = wikiLinked[i];
+    const artItem = deletedArts[i];
+    const quote = view.meta.replyTo as ReplyRef | undefined;
+    const goneQuote = quote && aliveQuotes !== null && !aliveQuotes.has(quote.messageId);
+    let meta = view.meta;
+    if ((wikiItem && wikiItem !== m) || (artItem && artItem !== m) || goneQuote) {
+      meta = { ...meta };
+      if (wikiItem && wikiItem !== m) meta.wikiLinks = wikiItem.meta.wikiLinks;
+      if (artItem && artItem !== m) meta.artifacts = artItem.meta.artifacts;
+      if (goneQuote && quote) {
+        const { mediaKind: _gone, ...kept } = quote;
+        meta.replyTo = { ...kept, authorName: "", excerpt: "", deleted: true };
+      }
+    }
     const runUsage = m.agentRunId ? usage.get(m.agentRunId) : undefined;
     const reacted = reactions.get(m.id);
     return {
-      ...messageView(m),
+      ...view,
+      ...(meta !== view.meta ? { meta } : {}),
       ...(receipts.has(m.id) ? { receipts: receipts.get(m.id) } : {}),
       ...(runUsage ? { usage: runUsage } : {}),
       ...(reacted ? { reactions: reacted } : {}),
@@ -2535,23 +2663,15 @@ async function withReceipts(db: Database, orgId: string, list: Message[], root?:
       ...(handed.has(m.id) ? { handedWorks: handed.get(m.id) } : {}),
     };
   });
-  return withGoneQuotes(db, orgId, await withDeletedArtifacts(db, orgId, await withWikiLinks(db, orgId, views)));
 }
 
-/** A quote of a message deleted since keeps only that: the words saved with it go when the original does. */
-async function withGoneQuotes(db: Database, orgId: string, views: MessageView[]): Promise<MessageView[]> {
-  const quoteOf = (v: MessageView) => v.meta.replyTo as ReplyRef | undefined;
-  const ids = [...new Set(views.flatMap((v) => quoteOf(v)?.messageId ?? []))];
-  if (ids.length === 0) return views;
+/** Ids of quoted messages that still exist (not deleted); null when none of `list` quotes a message. */
+async function aliveQuotedIds(db: Database, orgId: string, list: Message[]): Promise<Set<string> | null> {
+  const ids = [...new Set(list.flatMap((m) => (m.meta.replyTo as ReplyRef | undefined)?.messageId ?? []))];
+  if (ids.length === 0) return null;
   const live = await db
     .select({ id: messages.id })
     .from(messages)
     .where(and(eq(messages.orgId, orgId), inArray(messages.id, ids), isNull(messages.deletedAt)));
-  const alive = new Set(live.map((m) => m.id));
-  return views.map((v) => {
-    const quote = quoteOf(v);
-    if (!quote || alive.has(quote.messageId)) return v;
-    const { mediaKind: _gone, ...kept } = quote;
-    return { ...v, meta: { ...v.meta, replyTo: { ...kept, authorName: "", excerpt: "", deleted: true } } };
-  });
+  return new Set(live.map((m) => m.id));
 }

@@ -345,7 +345,10 @@ function needsText(r: RoutineView) {
 function runText(run: RoutineRunView, zone: string) {
   const at = localDateTimeOf(new Date(run.at), zone).replace("T", " ");
   const by = run.codeParams?.by ? ` by ${run.codeParams.by}` : "";
-  return `${at} ${run.status}${run.code ? ` (${run.code}${by})` : ""}`;
+  const status = run.refused
+    ? "reported, but text from outside the team started it and a call of it was refused: not everything ran"
+    : run.status;
+  return `${at} ${status}${run.code ? ` (${run.code}${by})` : ""}`;
 }
 
 /** How many of a routine's last runs `list_routines` shows. */
@@ -401,7 +404,7 @@ async function readableChannels(ctx: ToolContext, channelIds: string[]) {
 }
 
 /** Where a person connects a mailbox (agents can't). */
-const CONNECT_HOW = `a person who manages connectors does it, on the web or the desktop app: ${place("connectors_browse")}, under Email, then the mailbox (Gmail, Outlook, iCloud or another), where they also pick you as one who reads it. Tell the person exactly this.`;
+const CONNECT_HOW = `a person who manages connectors does it, on the web or the desktop app: ${place("app_store")}, under Email, then the mailbox (Gmail, Outlook, iCloud or another), where they also pick you as one who reads it. Tell the person exactly this.`;
 /** Where a person lets an agent read a mailbox that is connected. */
 const GIVE_HOW = `a person who manages agents must let you, on the mailbox's row in ${place("connectors_who")}. Tell the person exactly this.`;
 
@@ -612,6 +615,11 @@ function routineOwnActions(input: Record<string, unknown>, current: readonly str
 async function ownActionsText(ctx: ToolContext, r: RoutineView) {
   const level = await approvalsLevelOf(ctx.db, ctx.orgId, r.agentId);
   if (level === "never") {
+    // A plain webhook's caller writes what feeds each run (`outsideWrite`): the level lifts asking, not that.
+    if (r.trigger.type === "webhook" && !r.trigger.trusted) {
+      const own = r.ownActions.filter((a) => !vaultKeyOf(a));
+      return ` Its agent is set to never ask, but anyone holding this routine's webhook address writes what feeds its runs: ${own.length > 0 ? `they do ${own.join(", ")} with no approval, and ` : ""}code or commands on its computer and ${own.length > 0 ? "other " : ""}changes in connected apps are refused, not run. If only the team's own systems call it (an alert, a deploy), its creator can turn on "Vem de um sistema nosso" in its webhook's settings: every run then does what its instructions say with no approval. Tell the person exactly this.`;
+    }
     return " Its agent is set to never ask: every run does what its instructions say, in connected apps too, with no approval. Tell the person exactly this.";
   }
   if (level === "always") return " Its agent is set to always ask: every change a run makes asks a person first.";

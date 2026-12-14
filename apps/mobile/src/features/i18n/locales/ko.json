@@ -122,14 +122,10 @@
   "approval": {
     "cancelAheadTitle": "이 예약된 작업을 취소할까요?",
     "cancelAheadText": "예정된 시간에 실행되지 않아요. 나중에 하려면 에이전트가 요청할 때 다시 승인하세요.",
-    "asksIn": "승인을 요청해요 · #{{channel}}",
     "asksYou": "승인을 요청해요",
     "refuse": "거절",
     "approve": "승인",
     "hold": "길게 눌러 승인",
-    "holdNote": "위험도 높음: 버튼을 1초 동안 누르고 있어 주세요.",
-    "tapNote": "승인하면 바로 실행돼요.",
-    "tapNoteAhead": "지금 승인하면 {{when}}에 실행돼요.",
     "refuseTitle": "요청 거절",
     "refuseAsk": "요청을 거절할까요?",
     "leaves": "회사 밖으로 나가요",
@@ -141,7 +137,6 @@
       "request": "요청 내용",
       "why": "이유",
       "service": "서비스",
-      "nextTime": "다음부터",
       "asks": "{{name}}이(가) 승인을 요청해요",
       "asksOther": "{{name}}이(가) 승인을 요청해요",
       "asked": "{{name}}이(가) 승인을 요청했어요",
@@ -171,8 +166,6 @@
     "alwaysUndoF": "되돌리려면 프로필의 항상 승인됨에서 해제하세요.",
     "alwaysUndoM": "되돌리려면 프로필의 항상 승인됨에서 해제하세요.",
     "via": "경유",
-    "why": "{{name}}이(가) 전에 한 말: “{{text}}”",
-    "saidText": "“{{text}}”",
     "answers": "“{{subject}}”에 답장",
     "answersFrom": "{{from}}의 “{{subject}}”에 답장",
     "forwards": "“{{subject}}” 전달",
@@ -243,12 +236,10 @@
       "proposed": "제안됨"
     },
     "sayHi": "{{name}}에게 인사해 보세요.",
-    "channelEmpty": "아직 메시지가 없어요. 대화를 시작해 보세요.",
+    "channelEmpty": "아직 메시지가 없어요",
     "closed": "닫힘",
     "working": "작업 중…",
     "missionProgress": "{{total}}개 중 {{done}}개 항목",
-    "missionIn": "{{where}}의 미션",
-    "missionWith": "{{who}}와(과) 함께하는 미션",
     "mission": "미션",
     "unreadLabel_other": "안 읽음 {{count}}개",
     "newChannel": "새 채널",
@@ -259,9 +250,6 @@
     "channelPlaceholderPersonal": "이름, 예: 여행",
     "createChannelPersonal": "그룹 대화 만들기",
     "waitIn": "{{where}}에서",
-    "workingNowLine_other": "지금 에이전트 {{count}}명이 작업 중",
-    "nobodyWorking": "지금 작업 중인 에이전트가 없어요",
-    "workingOne": "{{name}}이(가) 작업 중이에요",
     "swipe": {
       "mute": "알림 끄기",
       "unmute": "알림 켜기"
@@ -269,7 +257,6 @@
     "first": {
       "title": "첫 에이전트부터 시작해 보세요",
       "subtitle": "이름을 지어 주고 무슨 일을 할지 알려 주세요. 여기에 채팅으로 나타나요.",
-      "examples": "이런 일을 할 수 있어요",
       "example": {
         "support": {
           "title": "고객 응대",
@@ -302,8 +289,6 @@
     "search": "사람 또는 에이전트",
     "agentHint": "이름과 하는 일",
     "create": "만들기",
-    "chatShort": "대화",
-    "chatHint": "사람 또는 에이전트",
     "taskHint": "담당자와 마감일 포함",
     "routineHint": "에이전트가 일정에 맞춰 알아서 해요",
     "wikiPage": "Wiki 페이지",
@@ -353,7 +338,6 @@
     "handedTo": "{{name}}에게 넘김",
     "handedTo_female": "{{name}}에게 넘김",
     "inBackground": "백그라운드에서",
-    "pairAsked": "{{from}}의 질문",
     "messageTo": "{{name}}에게 메시지 보내기",
     "messageIn": "{{channel}}에 메시지 보내기",
     "reply": "답장",
@@ -365,8 +349,6 @@
     "threadWith": "{{name}}와(과)의 스레드",
     "closedThreadWith": "{{name}}와(과)의 닫힌 스레드",
     "missionWith": "{{name}}와(과) 함께하는 미션",
-    "startedIn": "#{{channel}}에서 시작됨",
-    "startedWith": "{{name}}와(과)의 대화에서 시작됨",
     "replies_other": "답장 {{count}}개",
     "repliesWord_other": "답장",
     "dayAt": "{{day}} {{time}}",
@@ -407,7 +389,6 @@
       "resolved": "{{name}}이(가) 도움 요청을 닫았어요"
     },
     "stopped": {
-      "byYou": "여기서 멈춤",
       "by": "{{name}}이(가) 여기서 멈춤",
       "plain": "여기서 멈춤",
       "limit": "단계 한도에 도달함",
@@ -423,12 +404,8 @@
     },
     "longPressHint": "길게 눌러 반응하고 더 많은 작업 보기",
     "file": "파일",
-    "fileOpen": "탭해서 열기",
     "fileDeleted": "파일이 삭제됨",
-    "fileFailed": "파일을 열 수 없어요.",
     "question": {
-      "fromF": "{{name}}의 질문",
-      "fromM": "{{name}}의 질문",
       "own": "직접 답하기",
       "placeholder": "내 답변",
       "answered": "{{name}}의 답: {{answer}}",
@@ -470,7 +447,6 @@
       "preparing": "파일을 준비하는 중…",
       "tooMany": "메시지 하나에 파일은 최대 {{count}}개까지예요."
     },
-    "swipeReply": "오른쪽으로 밀어서 답장",
     "intent": {
       "arrived": "{{name}}이(가) 팀에 합류했어요",
       "meet": "{{name}}와(과)의 첫 대화",
@@ -649,8 +625,7 @@
     "empty": "아직 여기에 고정된 항목이 없어요. 메시지를 길게 누르고 고정을 탭하세요.",
     "bar_other": "고정된 메시지({{count}})",
     "unpinOf": "{{name}}의 메시지 고정 해제",
-    "peek": "고정됨",
-    "peekHint": "아래로 당겨서 고정된 메시지 보기"
+    "peek": "고정됨"
   },
   "thread": {
     "threadIn": "#{{channel}}의 스레드",
@@ -697,7 +672,6 @@
   },
   "mission": {
     "kind": "미션",
-    "in": "#{{channel}}의 미션",
     "working": "{{name}} 작업 중",
     "ofTotal": "/ {{total}}",
     "waitingYou_other": "{{count}}건이 나를 기다려요",
@@ -799,19 +773,14 @@
     "free": "대기 중",
     "workingLabel": "{{name}}, 작업 중",
     "new": "새 에이전트",
-    "namePlaceholder": "이름, 예: Nina",
-    "whatPlaceholder": "예: 이메일로 고객에게 답하고 급한 일이 있으면 알려 줘",
     "create": "에이전트 만들기",
     "created": "{{name}}이(가) 팀에 합류했어요",
-    "createFailed": "에이전트를 만들지 못했어요. 이미 있는 이름일 수 있어요.",
-    "freeSection": "대기 중",
     "noGroupSection": "부서 없음",
     "workingSection": "작업 중",
     "teamSection": "팀",
     "teamSectionPersonal": "내 에이전트",
     "managerQuiet": "진행 중인 작업이 없어요",
     "state": {
-      "waitsYou": "내 확인 대기",
       "noAi": "연결된 AI 없음",
       "connect": "연결",
       "archived": "보관됨",
@@ -823,8 +792,7 @@
   "team": {
     "entry": "조직도와 채널",
     "sectorLead": "담당자: {{name}}",
-    "sectorBackup": "대리: {{name}}",
-    "mapHint": "에이전트를 다른 채널로 옮기려면 웹의 지도를 쓰거나 {{name}}과(와) 대화하세요."
+    "sectorBackup": "대리: {{name}}"
   },
   "agentEdit": {
     "missing": "이 에이전트는 더 이상 없어요.",
@@ -866,19 +834,12 @@
     "owner": "소유자: {{name}}",
     "cantTalk": "이 에이전트는 나와 함께 일하지 않아요.",
     "now": "지금",
-    "freeHint": "필요할 때 불러 주세요",
     "does": "하는 일",
     "canUse": "사용할 수 있는 것",
     "month": "이번 달",
-    "ofBudget": "/ 월 {{budget}}",
     "ofMonthBudget": "/ 이번 달 예산",
     "exhaustedF": "{{name}}이(가) 이번 달 예산을 모두 썼어요.",
     "exhaustedM": "{{name}}이(가) 이번 달 예산을 모두 썼어요.",
-    "taskForF": "{{name}}에게 맡길 작업",
-    "taskForM": "{{name}}에게 맡길 작업",
-    "taskPlaceholder": "무엇을 해야 하나요?",
-    "sendTask": "작업 보내기",
-    "taskSent": "작업을 보냈어요",
     "brakes": {
       "forgetTitle": "이 답변들을 잊을까요?",
       "forgetText": "{{name}}이(가) 이런 작업 전에 다시 물어봐요."
@@ -1023,7 +984,7 @@
   "settingsSearch": {
     "open": "설정 검색",
     "title": "검색",
-    "placeholder": "나와 설정에서 검색",
+    "placeholder": "설정에서 검색",
     "workspace": "워크스페이스 설정",
     "words": {
       "status": "자리 비움, 바쁨, 상태, 온라인",
@@ -1049,8 +1010,8 @@
       "members": "사람, 팀",
       "invites": "초대, 초대장, 링크",
       "roles": "권한, 역할",
-      "usage": "비용, 지출, 요금제, 토큰, 예산",
-      "connectors": "연동, MCP, 서비스",
+      "usage": "비용, 지출, 요금제, 토큰, 예산, AI 사용량 차트, 소비량, 모델",
+      "connectors": "연동, MCP, 서비스, 커넥터, 앱 스토어",
       "skills": "스킬",
       "vault": "비밀번호, 키, 로그인, 비밀, vault, cofre, password, login, key, senha",
       "access": "권한, 에이전트 접근",
@@ -1069,7 +1030,7 @@
     "parts": "표시할 항목",
     "widgetsHint": "에이전트의 위젯",
     "always": "항상",
-    "hint": "핸들을 길게 누른 채 드래그해 순서를 바꾸세요. 채팅 목록은 항상 표시돼요. 이 휴대폰에만 적용돼요.",
+    "hint": "핸들을 드래그해 순서를 바꾸세요. 이 휴대폰에만 적용돼요.",
     "reset": "기본값으로 되돌리기",
     "move": "{{name}} 이동",
     "hide": "채팅에서 숨기기",
@@ -1093,17 +1054,14 @@
     "startHome": "대화",
     "startLast": "마지막으로 보던 곳",
     "startChannels": "채널",
-    "startHint": "이 워크스페이스에 적용돼요. 여기와 컴퓨터 모두에서요. 컴퓨터에서는 홈이 첫 페이지예요.",
+    "startHint": "이 워크스페이스에 적용돼요. 휴대폰과 컴퓨터 모두에서요.",
     "startFailed": "저장하지 못했어요. 다시 시도해 주세요.",
     "activity": "에이전트 답변",
     "activityShow": "답변마다 에이전트가 한 일 보기",
     "activityHint": "사용한 도구와 걸린 시간이에요. 이 워크스페이스에서 여기와 컴퓨터 모두에 적용돼요. 작업하는 동안에는 무엇을 하는지 계속 보여요.",
     "activityFailed": "저장하지 못했어요. 다시 시도해 주세요.",
     "sounds": "소리",
-    "soundsOn": "앱 소리",
     "soundsOff": "끔",
-    "soundsHint": "앱이 열려 있을 때 조용하게 들려요. 무음 모드에서는 아무 소리도 나지 않아요.",
-    "soundStyle": "스타일",
     "soundTactile": "촉감",
     "soundSky": "하늘",
     "soundPixel": "픽셀",
@@ -1111,21 +1069,14 @@
     "signOutConfirm": "이 계정에서 로그아웃할까요?",
     "signOutConfirmText": "다시 오려면 이메일로 다시 로그인하세요.",
     "deleteAccount": "계정 삭제",
-    "deleteAccountHint": "나만의 모든 것과 함께 영구 삭제",
     "accountSub": "@{{handle}} · 사진, 이름, 계정",
-    "workspaceSub_other": "{{role}} · 워크스페이스 {{count}}개",
-    "switchOrg": "전환",
-    "fromWorkspace": "워크스페이스에서",
     "issues": "작업",
     "issuesWithMe_other": "나와 관련된 작업 {{count}}개",
-    "connectors": "커넥터와 MCP",
+    "connectors": "앱",
     "preferences": "환경설정",
-    "editProfile": "프로필 편집",
-    "switchWorkspace": "워크스페이스 전환",
     "yourAgents": "내 에이전트",
     "newAgent": "새로 만들기",
     "thinksWith": "사용하는 AI",
-    "ownOn": "{{computer}}에서 로그인됨",
     "on": "켜짐",
     "off": "꺼짐",
     "notificationsPhone": "이 휴대폰의 알림",
@@ -1147,22 +1098,15 @@
     "dashboards": "대시보드",
     "agentStyle": "에이전트가 말하는 방식",
     "workspaces": "워크스페이스",
-    "workspacesIn": "참여 중",
     "workspacesFoot": "각 워크스페이스에 로그인한 상태로 모든 알림을 받습니다.",
     "workspacesUnreachable": "지금은 응답이 없어요",
     "addWorkspace": "워크스페이스 추가",
     "addWorkspaceCreate": "새 워크스페이스 만들기",
     "addWorkspaceCreateSub": "agentes.chat에서",
-    "addWorkspaceTeam": "팀 서버에 들어가기",
-    "addWorkspaceTeamSub": "주소나 컴퓨터에 표시되는 QR 코드로",
-    "teamServer": "팀 서버",
-    "teamServerLead": "팀의 agentes.chat 주소예요. 브라우저에 보이는 것과 같아요.",
-    "teamServerFoot": "어떤 워크스페이스에서도 나가지 않아요. 팀 서버가 목록에 추가되고, 그곳의 계정으로 들어가요.",
     "workspacesHoldHint": "길게 눌러 워크스페이스 전환",
-    "workspacesSheetFoot": "모든 워크스페이스에 로그인된 상태가 유지돼요. 각 워크스페이스의 알림이 여기로 와요.",
     "addWorkspaceTeamShort": "서버에 로그인",
     "addWorkspaceTeamSubShort": "주소 또는 컴퓨터의 QR 코드",
-    "addWorkspaceFoot": "어떤 워크스페이스에서도 나가지 않아요.",
+    "addWorkspaceFoot": "모든 워크스페이스에 로그인된 상태가 유지돼요.",
     "addAccount": "다른 계정 추가",
     "addAccountSub": "{{host}}에서 다른 사람의 로그인, 내 로그인과 함께",
     "accountNoWorkspace": "아직 워크스페이스가 없습니다",
@@ -1171,7 +1115,7 @@
     "computerSignIn": {
       "title": "컴퓨터에서 로그인",
       "stepOpen": "컴퓨터에서 {{server}}을(를) 여세요.",
-      "stepCode": "로그인 페이지에서 {{ask}}을(를) 선택하고 이 코드를 입력하세요.",
+      "stepCode": "로그인 페이지에서 «{{ask}}»을(를) 선택하고 이 코드를 입력하세요.",
       "stepLink": "이 링크를 나에게 보내고 컴퓨터에서 여세요.",
       "share": "링크 공유"
     },
@@ -1211,15 +1155,11 @@
     }
   },
   "delete": {
-    "intro": "되돌릴 수 없어요.",
     "introGrace": "마음을 바꿀 수 있는 시간은 7일이에요.",
     "goes": {
       "account": "계정, 접근 권한, 세션이 모두 사라져요.",
-      "orgs": "내가 유일한 멤버인 워크스페이스는 삭제돼요.",
       "phones": "이 휴대폰과 다른 기기에서 더 이상 알림을 받지 않아요."
     },
-    "stays": "내가 쓴 메시지는 이름 없이 채팅에 남아요.",
-    "blocked": "{{names}}의 유일한 소유자예요. 웹사이트의 사람 메뉴에서 다른 사람을 소유자로 지정한 다음 다시 오세요.",
     "addPasswordFirst": "먼저 웹사이트에서 계정에 비밀번호를 추가한 다음 여기에 입력하세요.",
     "addPasswordWeb": "웹사이트에서 비밀번호 추가",
     "onThisComputer": "이 서버를 실행하는 컴퓨터의 agentes.chat 앱에서 삭제하세요.",
@@ -1307,7 +1247,6 @@
       "canceled": "취소됨"
     },
     "columnEmpty": "지금은 아무것도 없어요.",
-    "commentHere": "댓글",
     "state": {
       "running": "작업 중",
       "waiting": "내 확인 대기",
@@ -1320,7 +1259,6 @@
       "canceled": "취소됨"
     },
     "until": "마감 {{date}}",
-    "loadFailed": "작업을 불러오지 못했어요.",
     "createdBy": "{{name}}이(가) 만듦",
     "fromMessage": "메시지에서",
     "fromAgent": "에이전트 요청에서",
@@ -1409,7 +1347,6 @@
   },
   "memory": {
     "title": "메모리",
-    "subtitle": "에이전트가 팀에게서 배운 것들이에요.",
     "search": "메모리 검색",
     "all": "전체",
     "sky": "별자리",
@@ -1431,7 +1368,7 @@
   "proposals": {
     "title": "에이전트 개선",
     "emptyTitle": "아직 바뀐 것이 없어요",
-    "empty": "에이전트가 자신이나 동료의 지침을 개선하면 그 변경이 여기에 되돌리기와 함께 표시돼요.",
+    "empty": "에이전트가 지침을 바꾸면 여기에 되돌리기와 함께 표시돼요.",
     "more": "더 보기",
     "reviewing": "검토 중…",
     "appliedBy": "{{name}}이(가) 적용함",
@@ -1450,7 +1387,6 @@
     "linksOut": "링크한 페이지",
     "continue": "이어서 읽기",
     "more": "더 많은 옵션",
-    "mapAgent": "이번 주에 페이지를 읽은 에이전트",
     "usedBy": "사용하는 에이전트",
     "readsWeek_other": "이번 주 {{count}}회 읽음",
     "blank": "빈 페이지예요.",
@@ -1500,7 +1436,7 @@
     "timeRange": "{{from}}~{{to}}",
     "dayRange": "{{from}}~{{to}}",
     "noAnswer": "아직 응답 없음",
-    "agentPrepares": "미리 요약을 준비해요",
+    "agentPrepares": "시작하기 전에 요약을 준비해요",
     "task": "작업",
     "conversation": "대화",
     "deleteEvent": "일정 삭제",
@@ -1511,21 +1447,21 @@
     "addPeople": "사람 또는 에이전트 추가"
   },
   "coding": {
+    "noAgentTitle": "아직 코딩하는 에이전트가 없어요",
+    "noAgentText": "에이전트 설정에서 컴퓨터와 코딩 앱을 지정하거나, 그 컴퓨터에서 코드를 실행할 수 있게 해 주세요.",
     "removeTitle": "{{name}}을(를) 세션에서 내보낼까요?",
     "removeText": "세션과 대화를 더 이상 볼 수 없어요. 다시 부르려면 대화에 @와 이름을 입력하세요.",
     "removeConfirm": "세션에서 내보내기",
     "leaveTitle": "세션에서 나갈까요?",
     "leaveText": "목록에서 사라져요. 돌아오려면 세션의 누군가가 불러야 해요.",
     "pill": "{{who}}. 코드 보기",
-    "seeChanges": "변경 사항 보기",
     "project": "프로젝트",
     "whereSearch": "검색하거나 이름 입력",
     "listed": "에이전트의 목록",
     "commit": "커밋 {{short}}",
     "waiting": "내 확인 대기",
     "next": {
-      "pr": "브랜치 푸시됨, 아직 풀 리퀘스트 없음",
-      "mergeLocal": "{{base}}에 머지할 준비가 됐어요"
+      "pr": "브랜치 푸시됨, 아직 풀 리퀘스트 없음"
     },
     "terminal": {
       "keys": "터미널 키",
@@ -1538,8 +1474,8 @@
     }
   },
   "taskManager": {
-    "loadFailed": "작업을 불러오지 못했어요.",
     "gone": "이 작업은 더 이상 없어요.",
+    "goneWhy": "작업 관리자는 오늘의 작업을 보관해요.",
     "title": "진행 중",
     "sections": {
       "you": "나를 기다리는 중",
@@ -1562,12 +1498,6 @@
   },
   "homeNow": {
     "working_other": "{{count}}명 작업 중",
-    "finished": {
-      "run": "“{{what}}”을(를) 마쳤어요",
-      "mission": "미션 “{{what}}”을(를) 마쳤어요",
-      "routine": "루틴 “{{what}}”을(를) 마쳤어요",
-      "plain": "작업을 마쳤어요"
-    },
     "rowWait": {
       "approval": "내 확인 대기",
       "question": "답변을 기다려요",
@@ -1607,12 +1537,10 @@
   },
   "intentAgents": {
     "waitingSection": "내 확인 대기",
-    "waitingLine": "{{title}} · 내 확인 대기",
     "waitingMore_other": "{{title}} · 외 {{count}}건이 나를 기다려요",
     "waitingLabel": "{{name}}, 내 확인 대기",
     "owner": "소유자: {{name}}",
     "ownerYou": "소유자: 나",
-    "nowWaiting": "내 확인 대기: {{title}}",
     "did": {
       "title": "나를 위해 한 일",
       "title_female": "나를 위해 한 일",
@@ -1650,8 +1578,6 @@
     "knows": {
       "title": "나에 대해 아는 것",
       "title_female": "나에 대해 아는 것",
-      "footF": "탭해서 수정하거나 잊게 하세요.",
-      "footM": "탭해서 수정하거나 잊게 하세요.",
       "footSwipe": "탭해서 수정하세요. 밀어서 잊게 하세요.",
       "forgetTitle": "이 내용을 잊게 할까요?",
       "forgetBody": "{{name}}이(가) 이 메모리를 더 이상 쓰지 않아요. 메시지는 그대로 남아요.",
@@ -1790,8 +1716,7 @@
       "stopAskF": "{{name}}의 브라우저를 닫을까요?",
       "stopAskM": "{{name}}의 브라우저를 닫을까요?",
       "open": "열기",
-      "stop": "중지",
-      "giveUp": "포기"
+      "stop": "중지"
     },
     "live": {
       "inControl": "내가 제어 중",
@@ -1867,7 +1792,9 @@
   },
   "computer": {
     "pick": "컴퓨터 선택",
-    "pickHelp": "켜져 있는 컴퓨터 중 하나를 고르세요."
+    "pickHelp": "켜져 있는 컴퓨터 중 하나를 고르세요.",
+    "noScreenHelp": "접근 권한에서 화면이나 브라우저를 허용하세요.",
+    "openAccess": "접근 권한 열기"
   },
   "devices": {
     "title": "기기",
@@ -1923,8 +1850,6 @@
       "ios": "iOS {{version}}"
     },
     "onHost": "{{host}}에 연결됨",
-    "cpus_other": "CPU {{count}}개",
-    "memory": "{{gb}}GB",
     "audience": {
       "label": "사용할 수 있는 사람",
       "me": "나만",
@@ -2131,31 +2056,21 @@
     }
   },
   "connectors": {
-    "title": "커넥터",
+    "title": "앱",
+    "nonePicked": "아직 선택하지 않음",
     "search": "검색하거나 주소 붙여넣기",
-    "mcps": "MCP",
-    "mcpsNone": "주소로 연결한 MCP 서버가 여기에 표시돼요.",
-    "addMcp": "MCP 추가",
-    "connectedState": "연결됨",
     "connected": "연결됨",
     "seeAll": "모두 보기",
-    "noResults": "그런 이름의 서비스가 없어요. 주소로 시도해 보세요.",
+    "noResults": "그런 이름의 앱이 없어요. 주소로 시도해 보세요.",
     "soon": "곧 지원",
-    "loadFailed": "커넥터를 불러오지 못했어요.",
-    "adminsOnly": "{{org}}의 관리자만 서비스를 연결할 수 있어요. 관리자에게 요청하세요.",
+    "adminsOnly": "{{org}}의 관리자만 앱을 연결할 수 있어요. 관리자에게 요청하세요.",
     "adminsOnlyPersonal": "이 워크스페이스를 관리하는 사람만 앱을 연결할 수 있어요. 그 사람에게 요청하세요.",
-    "canTitle": "에이전트가 할 수 있는 일",
     "asks": "{{text}} · 승인을 요청해요",
     "connect": "연결",
-    "signIn": "{{name}}에 로그인",
-    "useKey": "키 사용",
-    "useSignIn": "브라우저에서 로그인",
     "keyLabel": "{{name}} 키",
     "keyHelp": "암호화해서 저장해요. 나도 에이전트도 다시 볼 수 없어요.",
     "keyShort": "키가 너무 짧은 것 같아요.",
     "paste": "붙여넣기",
-    "addressTitle": "주소로 연결",
-    "addressHelp": "서비스의 MCP 서버 주소예요(https://로 시작).",
     "addressLabel": "주소",
     "addressInvalid": "https:// 주소를 사용하세요.",
     "needsKey": "이 서버는 키가 필요해요.",
@@ -2163,14 +2078,12 @@
     "failed": "연결하지 못했어요. 다시 시도해 주세요.",
     "refused": "{{name}}이(가) 승인하지 않았어요. 아무것도 연결되지 않았어요.",
     "connectedTitle": "{{name}} 연결됨",
-    "connectedDone": "서비스가 연결됐어요.",
+    "connectedDone": "앱이 연결됐어요.",
     "levelFailed": "{{name}}의 접근 권한을 바꾸지 못했어요. 다시 시도해 주세요.",
     "everyoneFailed": "모두의 접근 권한을 바꾸지 못했어요. 다시 시도해 주세요.",
     "disconnectFailed": "{{name}} 연결을 해제하지 못했어요. 다시 시도해 주세요.",
-    "needsReconnect": "{{name}} 계정이 작동하지 않아요. 누군가 다시 연결할 때까지 에이전트가 쓸 수 없어요.",
     "noTools": "{{name}}의 도구를 읽지 못했어요. 다시 읽을 때까지 에이전트가 쓸 수 없어요.",
     "readAgain": "다시 읽기",
-    "accountTitle": "계정",
     "renameFailed": "이름을 바꾸지 못했어요. 다시 시도해 주세요.",
     "whoTitle": "누가 쓰는지",
     "level": {
@@ -2181,7 +2094,6 @@
     },
     "safe": "삭제와 게시는 항상 먼저 나에게 물어봐요.",
     "done": "완료",
-    "step": "{{total}}단계 중 {{n}}단계: {{label}}",
     "disconnect": "연결 해제",
     "disconnected": "{{name}} 연결을 해제했어요.",
     "usedBy_other": "{{names}}이(가) 사용 중",
@@ -2210,14 +2122,11 @@
       "host": "연결 대상",
       "more": "{{category}}의 다른 서비스"
     },
-    "fromAgent": "서비스 연결",
+    "fromAgent": "앱 연결",
     "githubApp": {
-      "useApp": "agentes.chat 앱 사용",
-      "useAccount": "GitHub 계정 사용",
       "createInBrowser": "브라우저에서 만들기"
     },
     "review": {
-      "stepAbout": "할 수 있는 일",
       "saveFailed": "{{name}}의 도구를 저장하지 못했어요. 다시 시도해 주세요.",
       "refreshing": "찾는 중…",
       "refreshFailed": "도구를 다시 찾지 못했어요. 다시 시도해 주세요.",
@@ -2244,21 +2153,12 @@
       "approves": "{{org}}의 누군가가 참여를 승인해요.",
       "youTitle": "이제 함께하기만 하면 돼요.",
       "emailConfirmed": "이메일 확인됨",
-      "stepOf": "{{n}}/{{total}} · {{name}}",
-      "step": {
-        "email": "이메일",
-        "code": "코드",
-        "you": "내 정보"
-      },
       "haveAccount": "계정이 있어요",
-      "notePlaceholder": "승인하는 사람에게 할 말이 있나요? 선택 사항"
+      "notePlaceholder": "승인하는 사람에게 남길 메모(선택 사항)"
     },
     "join": {
       "skip": "건너뛰기",
-      "sharedBy": "{{name}}님이 이 링크를 공유했어요",
-      "waitLead": "관리자가 승인하면 바로 참여돼요. 앱을 닫아도 돼요. 이메일로 알려 드릴게요.",
-      "waitLeadOpen": "앱이 열려 있으면 승인되는 즉시 자동으로 들어가요. 닫혀 있으면 이메일로 알려 드릴게요.",
-      "passwordLead": "비밀번호만 입력하면 바로 참여돼요."
+      "waitLeadOpen": "앱이 열려 있으면 승인되는 즉시 자동으로 들어가요. 닫혀 있으면 이메일로 알려 드릴게요."
     }
   },
   "joinRequests": {
@@ -2284,7 +2184,7 @@
     "title": "새 비밀번호 설정",
     "save": "저장하고 로그인",
     "done": "비밀번호를 바꿨어요.",
-    "expired": "만료된 링크예요",
+    "expiredLead": "새 링크는 로그인한 뒤 ‘{{forgot}}’를 눌러 받을 수 있어요.",
     "toSignIn": "로그인하러 가기"
   },
   "entering": {
@@ -2299,8 +2199,6 @@
   },
   "onb": {
     "logo": "로고",
-    "logoHelp": "선택 사항이에요.",
-    "logoPick": "선택",
     "zone": "시간대: {{zone}}",
     "zoneChange": "변경",
     "zoneTitle": "시간대",
@@ -2311,14 +2209,26 @@
     "create": "만들기",
     "enter": "워크스페이스로 가기",
     "shareMessage": "agentes.chat에서 {{org}}에 참여하세요: {{url}}",
-    "failed": "저장하지 못했어요. 다시 시도해 주세요."
+    "failed": "저장하지 못했어요. 다시 시도해 주세요.",
+    "purposeLead": "{{first}}님, 안녕하세요. 나중에 바꿀 수 있어요.",
+    "nameFrom": "이름은 이메일 주소의 {{domain}}에서 가져왔어요.",
+    "nameSeen": "이름과 로고는 팀 전체가 볼 수 있어요.",
+    "logoFailed": "로고를 올리지 못했어요. 설정에서 바꿀 수 있어요.",
+    "orPick": "또는 일을 고르세요",
+    "askTitle": "{{app}}에게 부탁하기",
+    "askOpen": "{{app}} 열기",
+    "guideOpen": "열기",
+    "appsOn_other": "{{apps}} 연결됨",
+    "appsLater": "앱은 나중에 연결해도 돼요",
+    "sleeping": "요금제가 생길 때까지 잠자는 중",
+    "sleepingLine": "agentes.chat 요금제만 있으면 바로 시작할 수 있어요.",
+    "sleepingLine_female": "agentes.chat 요금제만 있으면 바로 시작할 수 있어요.",
+    "wakes": "요금제가 켜지면 {{name}}이(가) 깨어나요. 여기서 알려 드릴게요.",
+    "wakes_female": "요금제가 켜지면 {{name}}이(가) 깨어나요. 여기서 알려 드릴게요."
   },
   "ai": {
     "dontRunTitle": "이 요청을 실행하지 않을까요?",
     "dontRunText": "취소되며 한도가 돌아와도 실행되지 않아요.",
-    "yourPlan": "내 AI 요금제",
-    "plansSub": "Claude, ChatGPT, Gemini, GLM 등",
-    "plansFoot": "에이전트가 내 요금제로 생각해요. API 키는 필요 없어요. 에이전트의 컴퓨터에서 로그인해요.",
     "change": "변경",
     "how": "연결 방법",
     "whose": "누구의 키인가요",
@@ -2327,8 +2237,6 @@
     "save": "키 저장",
     "saving": "저장하는 중…",
     "row": "AI 계정",
-    "rowNone": "없음",
-    "rowPlans_other": "요금제 {{count}}개",
     "rowKeys_other": "키 {{count}}개",
     "taskNoAi": "{{name}}에게 아직 AI가 없어요. AI가 연결될 때까지 작업이 기다려요.",
     "connect": "AI 연결",
@@ -2338,12 +2246,17 @@
     "another": "다른 AI",
     "question": "{{name}}은(는) 어떤 AI로 생각할까요?",
     "questionAny": "에이전트는 어떤 AI로 생각할까요?",
-    "questionLead": "나중에 프로필에서 바꿀 수 있어요.",
     "planRow": "내 AI 요금제",
     "planRowSub": "키 없이 에이전트의 컴퓨터에서 로그인해요",
     "keyRow": "키",
     "keyRowSub": "사용한 만큼 제공사에 직접 결제해요",
-    "stepOf": "{{step}}/{{total}}"
+    "stepOf": "{{step}}/{{total}}",
+    "forAgent": "{{name}}용. 계정은 {{computer}}에 남아요.",
+    "forAgent_female": "{{name}}용. 계정은 {{computer}}에 남아요.",
+    "forAgentKey": "{{name}}은(는) 이 키로 생각해요. 사용한 만큼 제공사에 직접 결제해요.",
+    "forAgentKey_female": "{{name}}은(는) 이 키로 생각해요. 사용한 만큼 제공사에 직접 결제해요.",
+    "useOn": "{{name}}에 사용",
+    "useOn_female": "{{name}}에 사용"
   },
   "crash": {
     "text": "다시 시도해 계속하세요.",
@@ -2365,9 +2278,11 @@
       "members": "멤버",
       "roles": "역할",
       "access": "에이전트 접근 권한",
-      "connectors": "커넥터"
+      "connectors": "앱"
     },
-    "ofOnline": "{{count}}대 중 {{online}}대",
+    "mediaAgents": "보내는 에이전트",
+    "ofOnline": "{{count}}대 중 {{online}}대 온라인",
+    "usedShare": "{{share}} 사용",
     "deleteName": "{{name}} 삭제",
     "deleteFoot": "마음을 바꿀 수 있는 시간은 7일이에요.",
     "deleteAlert": "모두가 지금부터 읽기만 할 수 있어요. 7일 동안은 복원할 수 있어요.",
@@ -2503,7 +2418,6 @@
       "everyoneNone": "모든 사람이 에이전트의 컴퓨터를 더 이상 쓰지 않게 돼요."
     },
     "whoCan": "할 수 있는 사람",
-    "everyoneSub": "워크스페이스의 모든 사람",
     "someRoles": "일부 역할만",
     "losing": "더 이상 할 수 없는 사람: {{names}}.",
     "nobodyLoses": "잃는 사람이 없어요.",
@@ -2534,7 +2448,7 @@
       "whoSees": "볼 수 있는 사람",
       "allSub": "워크스페이스의 누구나 보고 참여할 수 있어요.",
       "invited": "추가된 사람만",
-      "invitedSub": "새로운 사람은 볼 수 없어요. 지금 있는 사람은 그대로예요.",
+      "invitedSub": "추가한 사람만 볼 수 있어요. 지금 있는 사람은 그대로예요.",
       "unsee": "지금 있는 사람은 그대로예요. 더 이상 볼 수 없는 사람: {{names}}."
     },
     "agents": {
@@ -2602,7 +2516,7 @@
     },
     "import": {
       "title": "컴퓨터에서 가져오기",
-      "text": "브라우저나 비밀번호 관리자에서 비밀번호를 가져오려면 웹에서 가져오세요."
+      "text": "브라우저나 비밀번호 관리자에서 웹으로 가져와요."
     },
     "connections": {
       "text": "비밀번호 관리자를 연결하면 거기에 보관된 로그인을 에이전트가 사용해요. 아무것도 복사되지 않아요. 비밀번호는 쓸 때만 읽어요.",
@@ -2651,7 +2565,7 @@
       "unreadable": "이 연락처의 정보를 여기서 읽을 수 없습니다. 관리하는 사람이 다시 입력하고 저장할 수 있습니다.",
       "externalText": "{{name}}에서 가져온 항목이에요. 이름, 주소, 사용자 이름, 비밀번호는 거기서 바꾸세요.",
       "noValue": "아직 저장된 값이 없어요.",
-      "sealedHelp": "보안을 위해 여기에 저장한 내용은 다시 보이지 않아요. 바꾸려면 다시 입력하세요.",
+      "sealedHelp": "보안을 위해 여기에 저장한 내용은 다시 보이지 않아요.",
       "changePassword": "비밀번호 변경",
       "changeValue": "값 변경",
       "changeHelp": "저장하면 에이전트가 새 값을 써요.",
@@ -2776,14 +2690,11 @@
     "card": {
       "save": "Vault에 저장",
       "saveText": "다음부터는 에이전트가 나에게 묻지 않고 사용해요.",
-      "personalOnly": "개인 항목으로 저장했어요. 나만 볼 수 있어요.",
       "choose": "고르기",
-      "agentsText": "요청한 에이전트가 이미 선택되어 있어요.",
       "as": "{{username}}(으)로 로그인해요.",
       "saved": "Vault에 저장했어요",
       "notSaved": "보냈지만 Vault에는 저장하지 않았어요",
-      "codeIncomplete": "코드의 모든 숫자를 입력하세요.",
-      "codeNote": "암호화되어 컴퓨터로 바로 전송돼요. 코드는 저장되지 않아요."
+      "codeIncomplete": "코드의 모든 숫자를 입력하세요."
     }
   },
   "status": {
@@ -2802,7 +2713,7 @@
       "which": "어떤 차트"
     },
     "organize": {
-      "hint": "위젯을 길게 눌러 새 위치로 끌거나 화살표를 사용하고, 각각의 크기를 고르세요. 완료를 누르면 순서가 저장돼요.",
+      "hint": "위젯을 길게 눌러 끌거나 화살표를 사용하세요. 완료를 누르면 순서가 저장돼요.",
       "holdHint": "길게 눌러 끌면 옮길 수 있어요.",
       "up": "위로 이동",
       "down": "아래로 이동",
@@ -2999,10 +2910,10 @@
     },
     "access": {
       "title": "각 에이전트가 쓸 수 있는 것을 정하세요",
-      "text": "서비스를 연결하고 각 에이전트의 접근 권한을 여기서 정하세요.",
+      "text": "앱을 연결하고 각 에이전트의 접근 권한을 여기서 정하세요.",
       "viewerTitle": "각 에이전트의 접근 권한이 여기에 나타나요",
-      "viewerText": "커넥터를 관리하는 사람이 첫 서비스를 연결해요.",
-      "action": "서비스 연결"
+      "viewerText": "앱을 관리하는 사람이 첫 앱을 연결해요.",
+      "action": "앱 연결"
     },
     "board": {
       "title": "중요한 것을 대시보드 하나로 보세요",
@@ -3018,9 +2929,9 @@
     },
     "connectors": {
       "title": "에이전트에게 도구를 주세요",
-      "text": "서비스를 연결하면 그 안에서 읽고 움직일 수 있어요.",
+      "text": "앱을 연결하면 그 안에서 읽고 움직일 수 있어요.",
       "viewerTitle": "에이전트의 도구가 여기에 나타나요",
-      "viewerText": "커넥터를 관리하는 사람이 아래 서비스를 연결해요."
+      "viewerText": "앱 관리자가 앱을 연결하면 여기에 표시돼요."
     },
     "audit": {
       "title": "확인할 것이 없어요",
@@ -3062,8 +2973,7 @@
       "editingShapes_other": "항목 {{count}}개 편집 중",
       "followingName": "{{name}} 따라가는 중",
       "stop": "중지",
-      "alone": "지금은 나만 여기 있어요",
-      "aloneHint": "이 파일을 여는 사람이 하고 있는 일과 함께 여기에 표시돼요."
+      "aloneHint": "이 파일을 여는 사람이 여기에 표시돼요."
     },
     "card": {
       "sheets_other": "시트 {{count}}개",
@@ -3293,5 +3203,162 @@
     "codeText": "그곳에서 열리는 메시지를 보낸 다음 여기로 돌아오세요.",
     "openFailed": "이 휴대폰에서 {{surface}}을(를) 열 수 없어요. 대신 아래 코드를 보내세요.",
     "orType": "또는 이 코드를 보내세요"
+  },
+  "arrival": {
+    "ai": {
+      "more": "더 많은 옵션",
+      "moreLine": "Cursor, 코딩 요금제 또는 API 키"
+    },
+    "perm": {
+      "why": "휴대폰에서 앱이 잘 작동하도록",
+      "whyCount": "{{n}}/{{total}} · 휴대폰에서 앱이 잘 작동하도록",
+      "footIos": "iPhone 설정에서 언제든지 바꿀 수 있어요.",
+      "footAndroid": "Android 설정에서 언제든지 바꿀 수 있어요.",
+      "mic": {
+        "title": "팀과 대화하기",
+        "text": "에이전트와 사람들에게 음성 메시지를 보내세요. 마이크는 버튼을 누르고 있는 동안에만 녹음해요.",
+        "row": "음성 메시지",
+        "rowLine": "대화와 에이전트에게 보내는 답장에서"
+      },
+      "photos": {
+        "title": "설명 대신 보여 주세요",
+        "text": "스크린샷과 사진을 보관함에서 바로 대화로 보낼 수 있어요.",
+        "row": "사진과 스크린샷 보내기",
+        "rowLine": "보낼 사진은 하나씩 직접 골라요"
+      },
+      "location": {
+        "title": "에이전트가 내 위치를 알아야 할 때",
+        "text": "에이전트가 대화에서 요청하고, 공유를 탭할 때만 위치가 전송돼요.",
+        "row": "공유할 때만",
+        "rowLine": "백그라운드에서는 사용하지 않아요"
+      }
+    },
+    "tour": {
+      "computerText": "사이트를 열고, 앱을 쓰고, 코드를 실행해요. 혼자서요. iPhone에서는 Dynamic Island와 잠금 화면에서 진행 상황을 보고, 실시간으로 지켜보거나 직접 조작할 수 있어요.",
+      "computerTextAndroid": "사이트를 열고, 앱을 쓰고, 코드를 실행해요. 혼자서요. 휴대폰에서는 알림으로 진행 상황을 보고, 실시간으로 지켜보거나 직접 조작할 수 있어요.",
+      "doing": "고객에게 답장하는 중",
+      "live": "실시간",
+      "lines": {
+        "a": "새 제안서 본 사람 있어요?",
+        "c": "이번 달 요약이 준비됐어요.",
+        "d": "새 사이트는 금요일에 공개돼요."
+      },
+      "linesPersonal": {
+        "a": "청소는 목요일로 옮겼어요.",
+        "c": "항공권 가격이 내려갔어요.",
+        "d": "화요일로 진료 예약했어요."
+      },
+      "wrote": "{{name}}이(가) 오늘 작성: “배송이 늦어지면 무료 배송을 제안하세요.”",
+      "wrotePersonal": "{{name}}이(가) 오늘 작성: “전기 요금 납부일은 10일이에요.”",
+      "savedToday": "{{name}}이(가) 오늘 저장했어요",
+      "savedYesterday": "{{name}}이(가) 어제 저장했어요",
+      "savedMonday": "{{name}}이(가) 월요일에 저장했어요",
+      "now": "지금"
+    }
+  },
+  "phoneCall": {
+    "call": "통화",
+    "joinCall": "통화 참여",
+    "returnToCall": "통화로 돌아가기",
+    "returnToCallIn": "{{place}} 통화로 돌아가기",
+    "liveHere_other": "여기서 {{count}}명이 통화 중입니다",
+    "minimize": "통화 최소화",
+    "openChat": "채팅 열기",
+    "mute": "음소거",
+    "unmute": "음소거 해제",
+    "cameraOn": "카메라",
+    "cameraOff": "카메라 끄기",
+    "speaker": "스피커",
+    "more": "더 보기",
+    "leave": "나가기",
+    "captionsOn": "자막 표시",
+    "captionsOff": "자막 숨기기",
+    "inviteAgent": "에이전트 초대",
+    "inviteTitle": "통화에 에이전트 초대",
+    "you": "나",
+    "speaking": "{{name}} 님이 말하는 중",
+    "chip": {
+      "listening": "듣는 중",
+      "thinking": "생각하는 중",
+      "speaking": "말하는 중",
+      "ringing": "연결 중",
+      "joining": "{{name}} 님이 곧 참여합니다"
+    },
+    "connecting": "연결하는 중",
+    "reconnecting": "다시 연결하는 중",
+    "micBlocked": "마이크가 차단되어 아무도 내 말을 듣지 못합니다. 설정에서 허용하세요.",
+    "openSettings": "설정 열기",
+    "cameraBlocked": "카메라가 차단되어 있습니다. 켜려면 설정에서 허용하세요.",
+    "stillHereTitle": "아직 계신가요?",
+    "stillHereText": "아무 일도 없으면 1분 후 통화가 끝납니다.",
+    "stay": "계속하기",
+    "capMark": "이번 달에는 {{name}}의 음성이 꺼져 있습니다",
+    "capTitle": "{{name}}이(가) 듣고 있습니다",
+    "capTip": "이번 달 음성 시간을 모두 사용했습니다. {{name}}은(는) 계속 듣고, 메모하고, 채팅으로 답합니다. 음성은 {{date}}에 돌아옵니다.",
+    "ringing": "전화가 왔습니다",
+    "ringingIn": "{{place}}의 통화",
+    "decline": "거절",
+    "reply": "메시지",
+    "answer": "받기",
+    "endedTitle": "통화 종료",
+    "endedIdle": "한동안 조용해서 통화가 끝났습니다.",
+    "endedLength": "통화 시간은 {{time}}였습니다.",
+    "endedOther": "모두 통화에서 나갔습니다.",
+    "failedTitle": "통화가 연결되지 않았습니다",
+    "failedText": "연결을 확인한 다음 다시 전화하세요.",
+    "close": "닫기",
+    "ongoing": "통화 중",
+    "voiceNoteWaits": "음성 메시지는 통화가 끝날 때까지 기다립니다",
+    "channel": "통화",
+    "channelDescription": "나에게 걸려 온 전화",
+    "recap": {
+      "title": "통화 요약",
+      "meta_other": "{{count}}분 · 통화 참여 {{people}}명",
+      "minutes_other": "{{count}}분",
+      "actionItems": "다음 할 일",
+      "decisions": "결정 사항",
+      "summary": "요약",
+      "noOwner": "담당자 없음",
+      "due": "기한 {{date}}",
+      "task": "작업 #{{number}}",
+      "more_other": "요약에 {{count}}개 더",
+      "makeTasks": "작업 만들기",
+      "open": "요약 열기",
+      "tabRecap": "요약",
+      "tabTranscript": "대화 기록",
+      "noTranscript": "이 통화에는 대화 기록이 없습니다",
+      "missing": "채팅의 메시지에서 요약을 여세요"
+    },
+    "voice": {
+      "title": "음성과 통화",
+      "voice": "음성",
+      "notYet": "첫 통화에서 정해집니다",
+      "reacts": "카메라 반응",
+      "look": {
+        "calm": "차분하게",
+        "natural": "자연스럽게",
+        "expressive": "풍부하게"
+      },
+      "note": "통화에서 {{name}}의 목소리와 움직임입니다.",
+      "pickTitle": "{{name}}의 목소리",
+      "play": "재생",
+      "stop": "정지",
+      "playSaid": "{{voice}} 샘플 재생",
+      "none": "아직 고를 수 있는 목소리가 없습니다"
+    },
+    "voiceWords": {
+      "clear": "맑은",
+      "warm": "따뜻한",
+      "bright": "밝은",
+      "soft": "부드러운",
+      "steady": "안정된",
+      "calm": "차분한",
+      "crisp": "또렷한",
+      "deep": "깊은",
+      "light": "가벼운",
+      "lively": "활기찬",
+      "gentle": "다정한",
+      "bold": "힘찬"
+    }
   }
 }

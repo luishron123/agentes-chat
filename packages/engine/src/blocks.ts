@@ -17,6 +17,7 @@ import {
   createConversationArtifact,
   dropUnshownPictures,
   getArtifact,
+  getArtifactsBatch,
   updateArtifact,
 } from "./artifacts";
 import { runAuthorityById, UUID } from "./authority";
@@ -807,21 +808,26 @@ export async function messageCards(
   const refs = [...shown.values()];
   const cards = refs.filter((r) => CARD_KINDS.includes(kinds.get(r.id) as (typeof CARD_KINDS)[number]));
   const files = refs.filter((r) => kinds.get(r.id) === "file").slice(0, MAX_PAGE_FILES);
-  const [approvalViews] = await Promise.all([
+  const batchRefs = [...cards.slice(0, MAX_PAGE_CARDS), ...files];
+  const [approvalViews, loadedArtifacts] = await Promise.all([
     approvalsRead,
-    ...[...cards.slice(0, MAX_PAGE_CARDS), ...files].map(async ({ id, version }) => {
-      try {
-        const a = await getArtifact(deps, { type: "person", userId }, orgId, id, version);
-        if (a.kind === "poll") out.polls.push(await getPoll(deps, userId, orgId, id));
-        if (a.kind === "choices") out.choices.push(await getChoices(deps, userId, orgId, id));
-        if (a.kind === "block") out.blocks.push(await getBlockState(deps, userId, orgId, id, a.shownVersion));
-        out.artifacts.push(a);
-      } catch (err) {
-        // Not readable by this person, or gone: its card loads on its own and says so.
-        if (!(err instanceof NotFoundError || err instanceof ForbiddenError)) throw err;
-      }
-    }),
+    getArtifactsBatch(deps, userId, orgId, batchRefs),
   ]);
+  out.artifacts = loadedArtifacts;
   out.approvals = approvalViews;
+  const interactive = loadedArtifacts.filter((a) => a.kind === "poll" || a.kind === "choices" || a.kind === "block");
+  if (interactive.length > 0) {
+    await Promise.all(
+      interactive.map(async (a) => {
+        try {
+          if (a.kind === "poll") out.polls.push(await getPoll(deps, userId, orgId, a.id));
+          else if (a.kind === "choices") out.choices.push(await getChoices(deps, userId, orgId, a.id));
+          else if (a.kind === "block") out.blocks.push(await getBlockState(deps, userId, orgId, a.id, a.shownVersion));
+        } catch (err) {
+          if (!(err instanceof NotFoundError || err instanceof ForbiddenError)) throw err;
+        }
+      }),
+    );
+  }
   return out;
 }

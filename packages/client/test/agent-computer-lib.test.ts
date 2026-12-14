@@ -339,6 +339,8 @@ describe("the entry's status line, first match wins", () => {
     expect(entryState(facts({ machine: null, desktop: { available: false, reason: "no_computer" } }), NOW)).toEqual({
       kind: "noComputer",
     });
+    // No computer at all: that, never "doesn't use a screen or a browser" beside the row that picks one.
+    expect(entryState(facts({ ...neither, machine: null }), NOW)).toEqual({ kind: "noComputer" });
     expect(entryState(facts(), NOW)).toEqual({ kind: "available" });
   });
 

@@ -22,6 +22,7 @@ import {
   type LiveImages,
   liveFilesLine,
   liveImageJobHandlers,
+  openDm,
   openFileConversation,
   postPersonMessage,
   type ToolContext,
@@ -444,7 +445,9 @@ describe("who may read and change what", () => {
   test("a file the agent reads but doesn't reach: read, never changed; another kind says which tool", async () => {
     const hidden = await createChannel(f.db, f.owner.id, f.org.id, { name: "board-room", visibility: "private" });
     const file = await makeLiveFile(f, "spreadsheet", { title: "Salaries", channelId: hidden.id });
-    const run = await runFor();
+    // In their DM with it: in #general everyone would read what it says of the file, so it doesn't open there.
+    expect((await call(await runFor(), "read_spreadsheet", { file: file.id })).content).toContain("is private");
+    const run = await runFor((await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id })).id);
     const read = await ok(run, "read_spreadsheet", { file: file.id });
     expect(read.content).toContain("Salaries");
     const edit = await call(run, "edit_spreadsheet", {

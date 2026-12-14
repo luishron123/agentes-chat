@@ -50,8 +50,9 @@
     box-shadow: none;
     border-bottom: 1px solid var(--line);
   }
-  /* Chat pages hide the bar: the notice keeps clear of the notch itself. */
-  .shell:has(.channel__header) .outages {
+  /* Chat pages hide the bar: the notice keeps clear of the notch itself.
+     Ignore `.channel__header` inside hidden `<Activity mode="hidden">` panes (`display: none` on the pane root). */
+  .shell:has(.shell__pages > :not([style*="display: none"]):not([style*="display:none"]) .channel__header) .outages {
     padding-top: env(safe-area-inset-top, 0px);
   }
 
@@ -66,7 +67,7 @@
     border-bottom: 1px solid var(--line);
     background: var(--surface);
   }
-  .shell:has(.channel__header) .shell__bar {
+  .shell:has(.shell__pages > :not([style*="display: none"]):not([style*="display:none"]) .channel__header) .shell__bar {
     display: none;
   }
   .shell__bar-org {
@@ -136,7 +137,9 @@
   .shell .sidebar[data-open="true"] {
     transform: none;
     visibility: visible;
-    transition: transform 0.24s var(--out);
+    transition:
+      transform 0.24s var(--out),
+      filter 0.5s var(--out);
   }
   .shell__scrim {
     display: block;
@@ -181,7 +184,8 @@
   .channel__header > .ac-acts {
     flex: none;
   }
-  /* A header's name and its line wrap whole, never cut: the header's glyphs go under them instead (`.channel__line`). */
+  /* A header's name and its line wrap whole, never cut: a DM's glyphs go under them instead (`.channel__line`), a
+     channel's stay on its first row (channel-header.css). */
   .channel__title {
     display: block;
     min-width: 0;
@@ -214,8 +218,9 @@
     --msg-inline: 12px;
     column-gap: 10px;
   }
-  /* A mention of me: its plate stands 6 off the screen's edges, as on the phone; its words stay 12 in. */
-  .channel__messages > .ac-msg--mentions-me:not([data-look="bubbles"]) {
+  /* A mention of me, and the row a long press opened its menu for: the plate stands 6 off the screen's edges, as on the
+     phone, its corners whole; its words stay 12 in. */
+  .channel__messages > .ac-msg:is(.ac-msg--mentions-me, [data-menu-open="true"]):not([data-look="bubbles"]) {
     margin-inline: 6px;
     --msg-inline: 6px;
   }
@@ -339,11 +344,12 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
   }
+  /* A strip that clips: its items' rings keep their room above them, the margin giving it back. */
   .agp-subnav {
     position: static;
     flex-direction: row;
-    margin: 0 calc(-1 * var(--agp-gutter));
-    padding: 2px var(--agp-gutter) 4px;
+    margin: calc(2px - var(--ring-room)) calc(-1 * var(--agp-gutter)) 0;
+    padding: var(--ring-room) var(--agp-gutter);
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
@@ -370,6 +376,10 @@
     flex-direction: column;
     align-items: flex-start;
     gap: var(--space-2);
+  }
+  .agp-ident {
+    align-self: stretch;
+    padding-top: 0;
   }
   .agp-cell + .agp-cell::before {
     top: -1px;
@@ -442,11 +452,12 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;
   }
+  /* A strip that clips: its items' rings keep their room above them, the margin giving it back. */
   .agp-subnav {
     position: static;
     flex-direction: row;
-    margin: 0 calc(-1 * var(--agp-gutter));
-    padding: 2px var(--agp-gutter) 4px;
+    margin: calc(2px - var(--ring-room)) calc(-1 * var(--agp-gutter)) 0;
+    padding: var(--ring-room) var(--agp-gutter);
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
@@ -467,6 +478,10 @@
     flex-direction: column;
     align-items: flex-start;
     gap: var(--space-2);
+  }
+  .agp-ident {
+    align-self: stretch;
+    padding-top: 0;
   }
   .agp-cell + .agp-cell::before {
     top: -1px;
@@ -529,14 +544,15 @@
   }
 }
 
-/* ── The notices on phones: the lead and the × on the title's line, the buttons under the words ── */
+/* ── The notices on phones: the lead and the × on the title's line, the buttons under the words. The lead, the main
+   button and the ×'s strokes on the page's 16 side margin, as the page's own words are. ── */
 @media (max-width: 640px) {
   .outage {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: start;
     gap: 2px 10px;
-    padding: 11px 12px;
+    padding: 11px var(--space-4);
   }
   /* The lead's middle on the first line's capitals' middle, however many lines the words take. */
   .outage > :first-child {

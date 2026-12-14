@@ -233,6 +233,8 @@ export interface SecretRequestSaved {
   id: string;
   title: string;
   username: string | null;
+  /** On a card for several items: the one it answers. */
+  index?: number;
 }
 
 /** "Save to the Vault" on a secret request's card, sent after the box was delivered. */

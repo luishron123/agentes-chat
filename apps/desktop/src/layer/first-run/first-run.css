@@ -9,8 +9,9 @@
  * gap, so the words start at 32 (the first screen's rows and buttons carry it 16 in, their words at 48).
  */
 
-/* The Mac's title bar floats over the first run: the sky reaches the window's top edge, as the site's own pages do, and
-   the bar still drags the window (the window's buttons sit on the sky). */
+/* The window's title bar (a Mac's, Windows' where the system's is gone) floats over the first run: the sky reaches the
+   window's top edge, as the site's own pages do, and the bar still drags the window (the window's buttons sit on the
+   sky). */
 .dk-layer[data-mode="full"]:has(> .dk-layer__page > .dk-first) {
   position: relative;
 }
@@ -131,13 +132,13 @@
 .dk-first__h1:focus {
   outline: none;
 }
-/* One or two lines: balanced, as older Mac web views ignore `pretty` (no word left alone on the last line). */
+/* The card's full width: balanced, two lines would end at half of it. */
 .dk-first__lead {
   margin: var(--space-2) 0 0;
   color: var(--muted);
   font-size: 14.5px;
   line-height: 21px;
-  text-wrap: balance;
+  text-wrap: pretty;
 }
 .dk-first__hint,
 .dk-first__foot {
@@ -159,6 +160,8 @@
 }
 .dk-first__problem {
   margin: 0;
+  /* No word alone on its last line. */
+  text-wrap: pretty;
 }
 /* Waiting on something, its spinner in the icon column. */
 .dk-first__looking {
@@ -431,11 +434,6 @@ label.dk-first__pick {
   color: #1e1e1f;
   box-shadow: inset 0 0 0 1px var(--line);
 }
-.dk-first__qr svg[role="img"] {
-  display: block;
-  width: 100%;
-  height: auto;
-}
 .dk-first__addr {
   display: flex;
   align-items: center;
@@ -469,6 +467,9 @@ label.dk-first__pick {
   grid-template-columns: 20px minmax(0, 1fr);
   column-gap: var(--space-3);
   row-gap: var(--space-1);
+  /* The title's type, which a title's ⓘ line takes too, so the ⓘ sits on its capitals. */
+  font-size: 14px;
+  line-height: 20px;
 }
 .dk-first__numbered li::before {
   content: counter(dk-first-step);
@@ -485,12 +486,14 @@ label.dk-first__pick {
   color: var(--muted);
   box-shadow: inset 0 0 0 1px var(--line2);
 }
+/* A step that is its title alone: the number beside that one line, no empty second row under it. */
+.dk-first__numbered li:not(:has(> :nth-child(2)))::before {
+  grid-row: auto;
+}
 .dk-first__numbered li > * {
   grid-column: 2;
 }
 .dk-first__numbered b {
-  font-size: 14px;
-  line-height: 20px;
   font-weight: 600;
 }
 .dk-first__numbered small {
@@ -498,12 +501,11 @@ label.dk-first__pick {
   line-height: 18px;
   color: var(--muted);
 }
-/* A command to copy: drawn as a field (a control, so it stands on the card), its words in the mono's 12. */
+/* A command to copy: drawn as a field (a control, so it stands on the card), its words in the mono's 12. Its Copy
+   keeps the base box's 8 from the edges: 48 tall around the 32 button. */
 .dk-first .dk-fr__cmd:not(.dk-fr__cmd--inline) {
   gap: var(--space-2);
-  min-height: 40px;
-  padding: 3px var(--space-1) 3px var(--space-3);
-  border-radius: var(--control-r-md);
+  min-height: var(--control-h-lg);
   background: var(--field-bg);
   box-shadow: inset 0 0 0 1px var(--field-line);
 }

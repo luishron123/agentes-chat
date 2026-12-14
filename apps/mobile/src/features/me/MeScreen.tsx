@@ -30,6 +30,7 @@ import {
   WithPresence,
 } from "@/ui";
 import { CoverBarBackdrop, CoverParallax, useCoverScroll } from "@/ui/cover";
+import { ROW_TILE } from "@/ui/IconTile";
 import { router } from "@/ui/navigation";
 import { useReadableSide } from "@/ui/pane";
 import { openPage } from "../ai/parts";
@@ -66,11 +67,10 @@ import { useWorkspacesAcross, WorkspaceMark } from "./WorkspacesPages";
 /** The rows of Você's Work group. */
 type WorkRow =
   | "issues"
-  | "proposals"
   | "routines"
   | "calendar"
   | "members"
-  | "connectors"
+  | "store"
   | "skills"
   | "code"
   | "wiki"
@@ -81,19 +81,18 @@ type WorkRow =
   | "archived";
 /**
  * A team's workspace: Threads first, with the count the tab bar's badge had (the Drive took its tab: ADR 0035,
- * addendum of 2026-11-29); the Drive is a tab and Team a row of Agents. Members, Connectors and Skills sit with the
- * work too, as the web's workspace menu and sidebar keep them a click away (Settings still lists them; on the iPhone's
- * bottom toolbar the places menu has Members and Connectors as well, Android has no such menu). Archived channels
- * last, only while there are some (no longer a link at the end of Conversas).
+ * addendum of 2026-11-29); the Drive is a tab and Team a row of Agents. Members, the app store and Skills sit with the
+ * work too, as the web's workspace menu and sidebar keep them a click away (Settings still lists Members, Skills and
+ * Apps; on the iPhone's bottom toolbar the places menu has Members and the app store as well, Android has no such
+ * menu). Archived channels last, only while there are some (no longer a link at the end of Conversas).
  */
 const TEAM_WORK: WorkRow[] = [
   "threads",
   "issues",
-  "proposals",
   "routines",
   "calendar",
   "members",
-  "connectors",
+  "store",
   "skills",
   "code",
   "wiki",
@@ -111,8 +110,7 @@ const PERSONAL_WORK: WorkRow[] = [
   "issues",
   "code",
   "threads",
-  "proposals",
-  "connectors",
+  "store",
   "skills",
   "wiki",
   "dashboards",
@@ -291,16 +289,6 @@ function MePage() {
         onPress={() => open("/issues")}
       />
     ),
-    // What agents changed on their own (ADR 0219): a history, nothing waiting, so no count.
-    proposals: (
-      <GroupedRow
-        key="proposals"
-        icon="flag"
-        label={t("mobile.proposals.title")}
-        chevron
-        onPress={() => open("/proposals")}
-      />
-    ),
     routines: (
       <GroupedRow key="routines" icon="clock" label={t("routines.title")} chevron onPress={() => open("/routines")} />
     ),
@@ -318,13 +306,15 @@ function MePage() {
     members: (
       <GroupedRow key="members" icon="members" label={t("members.title")} chevron onPress={() => open("/me/members")} />
     ),
-    connectors: (
+    // The app store (ADR 0016 addendum of 2026-12-13), as the web's sidebar row under the inbox: Apps, what is
+    // connected, is in Settings and one tap inside the store.
+    store: (
       <GroupedRow
-        key="connectors"
-        icon="join"
-        label={t("mobile.connectors.title")}
+        key="store"
+        icon="apps"
+        label={t("appStore.title")}
         chevron
-        onPress={() => open("/connectors")}
+        onPress={() => open("/connectors/store")}
       />
     ),
     skills: can(org.org, "read") ? (
@@ -500,7 +490,8 @@ function MePage() {
             {org.org ? (
               <GroupedRow
                 key="workspace"
-                leading={<WorkspaceMark org={org.org} size={36} />}
+                // The size of the other rows' tiles, so the workspace's mark lines up with them.
+                leading={<WorkspaceMark org={org.org} size={ROW_TILE} />}
                 label={org.org.name}
                 sub={workspaceSub}
                 // What's unread in the other workspaces (ADR 0154).
@@ -564,8 +555,7 @@ function MePage() {
                 onPress={() => open("/me/approvals")}
               />
             )}
-            {/* A server from before the choice sends none and can't keep one (`PUT …/me/start` answers 404). */}
-            {org.org?.start !== undefined ? (
+            {org.org ? (
               <GroupedRow
                 key="start"
                 icon="home"
@@ -576,8 +566,7 @@ function MePage() {
                 onPress={() => open("/me/start")}
               />
             ) : null}
-            {/* Likewise: a server from before the choice sends no `showActivity`. */}
-            {org.org?.showActivity !== undefined ? (
+            {org.org ? (
               <GroupedRow
                 key="activity"
                 icon="eye"

@@ -23,7 +23,7 @@ const meta = {
 } satisfies Meta;
 export default meta;
 
-const PATH = `/org/${ORG_ID}/settings/usage`;
+const PATH = `/org/${ORG_ID}/settings/usage?tab=accounts`;
 const accounts = [WORK, CHATGPT, KEY];
 
 const list = (over: Parameters<typeof screen>[1] = {}): StoryObj =>

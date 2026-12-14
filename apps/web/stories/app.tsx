@@ -5,15 +5,19 @@ import { isAppLocale } from "@agenteschat/i18n/locale";
 import { redrawSkies, SKY_FRAME_MS, seededRandom, trackInput } from "@agenteschat/ui";
 import type { StoryContext, StoryObj } from "@storybook/react-vite";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
+import { createPortal } from "react-dom";
 import { AppProviders, type AppServices } from "@/app/providers";
 import { createQueryClient } from "@/app/query-client";
+import { DesktopWindowButtons } from "@/components/DesktopWindowButtons";
 import { type LocaleCode, loadI18n, rememberLocale } from "@/i18n";
+import { desktopWindowButtons } from "@/lib/desktop";
 import { STORAGE_KEYS, storage } from "@/lib/storage";
 import { createToastStore } from "@/lib/toast";
 import { routeTree } from "@/routeTree.gen";
 import { createFakeApi, type FakeState, fakeLiveOf, NOW, seedState } from "../test/fake-api";
 import { createFakeAuth } from "../test/fake-auth";
 import { FakeSocket, fakeSockets } from "../test/fake-socket";
+import { fakeCallMedia } from "../test/fakes/calls";
 import { withAgentScreen } from "./agent-screen";
 import { type DesktopApp, openInDesktopApp } from "./desktop";
 import { englishAnswers, inEnglish } from "./english";
@@ -124,16 +128,29 @@ async function startApp(path: string, options: ScreenOptions, globals: StoryCont
     i18n,
     toasts,
     createSocket: options.agentScreen ? withAgentScreen(opened) : opened,
+    connectCall: fakeCallMedia(api),
   };
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [path] }),
     context: { queryClient, api },
   });
-  return { services, router };
+  return { services, router, sockets };
 }
 
 type App = Awaited<ReturnType<typeof startApp>>;
+
+/** The server sends this tab an event for me or the workspace (a call ringing me), as its socket would. */
+export function serverSays(context: { loaded: Record<string, unknown> }, scope: "user" | "org", event: unknown) {
+  const { sockets } = context.loaded.app as App;
+  for (const socket of sockets.sockets)
+    if (socket.url.includes("/api/ws")) socket.push({ type: "event", scope, event });
+}
+
+/** Goes to another page of the app, as the sidebar would where it is open (a phone's is closed). */
+export async function goTo(context: { loaded: Record<string, unknown> }, path: string) {
+  await (context.loaded.app as App).router.navigate({ to: path });
+}
 
 const frame = () => new Promise((ok) => requestAnimationFrame(ok));
 // Taken before any story runs: a story may stop `performance.now` to hold its skies still.
@@ -243,6 +260,9 @@ export function screen(path: string, options: ScreenOptions = {}): StoryObj {
         <div data-whole-window="" style={{ position: "fixed", inset: 0, overflow: "hidden" }}>
           <AppProviders services={services}>
             <RouterProvider router={router} />
+            {/* On Windows the window's buttons, beside the app's root as `mountWindowButtons` puts them: over its
+                dialogs, which open in the page's body too. */}
+            {desktopWindowButtons() && createPortal(<DesktopWindowButtons />, document.body)}
           </AppProviders>
         </div>
       );

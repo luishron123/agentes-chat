@@ -58,7 +58,7 @@ export function DownloadPage({ initial, initialArm }: { initial?: InstallSystem;
         <section className="dlp__hero" ref={hero}>
           <img className="dlp__icon" src="/icon-512.png" alt="" />
           <div>
-            <h1>
+            <h1 className="dlp__title">
               {t("install.page.title")}
               <span className="dlp__beta">
                 <Icon name="bolt" size={14} />
@@ -102,27 +102,27 @@ export function DownloadPage({ initial, initialArm }: { initial?: InstallSystem;
           </div>
         </section>
 
-        <section className="dlp__why" aria-labelledby="dlp-why">
-          <Icon name="shield" size={20} />
-          <div>
+        {/* What Mac and Windows ask the first time, said for the system picked: Linux asks nothing of the kind. */}
+        {system !== "linux" && (
+          <section className="dlp__why" aria-labelledby="dlp-why">
             <h2 id="dlp-why">{t("install.page.whyTitle")}</h2>
-            <p>{t("install.page.whyText")}</p>
+            <p>{t(system === "mac" ? "install.page.whyMac" : "install.page.whyWindows")}</p>
             <ul className="dlp__marks">
-              <li>
+              <li className="ac-iconline">
                 <Icon name="check" size={16} />
                 {t("install.page.openSource")}
               </li>
-              <li>
+              <li className="ac-iconline">
                 <Icon name="check" size={16} />
                 {t("install.page.onlyHere")}
               </li>
-              <li>
+              <li className="ac-iconline">
                 <Icon name="check" size={16} />
                 {t("install.page.signedUpdates")}
               </li>
             </ul>
-          </div>
-        </section>
+          </section>
+        )}
 
         <section aria-labelledby="dlp-steps">
           <div className="dlp__guide-head">
@@ -145,20 +145,17 @@ export function DownloadPage({ initial, initialArm }: { initial?: InstallSystem;
         </section>
 
         <section className="dlp__why dlp__phone" aria-labelledby="dlp-phone">
-          <Icon name="phone" size={20} />
-          <div>
-            <h2 id="dlp-phone">{t("appsDownload.phone")}</h2>
-            <p>{t("appsDownload.phoneText")}</p>
-            <div className="dlp__stores">
-              {stores.map((s) => (
-                <Button key={s.id} asChild size="sm">
-                  <a href={s.href} target="_blank" rel="noopener noreferrer">
-                    <ProviderLogo id={s.mark} size="xs" />
-                    {t(`appsDownload.${s.id}`)}
-                  </a>
-                </Button>
-              ))}
-            </div>
+          <h2 id="dlp-phone">{t("appsDownload.phone")}</h2>
+          <p>{t("appsDownload.phoneText")}</p>
+          <div className="dlp__stores">
+            {stores.map((s) => (
+              <Button key={s.id} asChild size="sm">
+                <a href={s.href} target="_blank" rel="noopener noreferrer">
+                  <ProviderLogo id={s.mark} size="xs" />
+                  {t(`appsDownload.${s.id}`)}
+                </a>
+              </Button>
+            ))}
           </div>
         </section>
       </main>

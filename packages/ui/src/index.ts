@@ -47,7 +47,6 @@ export {
   type AgentReaction,
   addLiveAgent,
   agentReactionOf,
-  getGaze,
   playAgentReaction,
   REACTION_SECONDS,
   reactionPose,
@@ -116,6 +115,12 @@ export {
 } from "./components/Brain";
 export { BulkBar, type BulkBarProps, useSelection } from "./components/BulkBar";
 export { Button, type ButtonProps, ButtonTint, type ButtonVariant, SwapLabel } from "./components/Button";
+export {
+  CallControls,
+  type CallControlsProps,
+  type CallControlsWords,
+} from "./components/CallControls";
+export { CallTile, type CallTileProps, type CallTileState } from "./components/CallTile";
 export { CardHorizon, horizonCrest, horizonHeight, horizonTones } from "./components/CardHorizon";
 export { type CardCut, CardMore, useCardCut } from "./components/CardMore";
 export { Carousel, type CarouselProps } from "./components/Carousel";
@@ -129,15 +134,7 @@ export {
   RadioGroup,
   Switch,
 } from "./components/Checkbox";
-export {
-  AttentionNote,
-  Chip,
-  ChipButton,
-  type ChipProps,
-  type ChipTone,
-  CountBadge,
-  CountChip,
-} from "./components/Chip";
+export { Chip, ChipButton, type ChipProps, type ChipTone, CountBadge, CountChip } from "./components/Chip";
 export { ChipField, type ChipFieldOption, type ChipFieldProps, type ChipFieldToken } from "./components/ChipField";
 export { CloseButton, type CloseButtonProps } from "./components/CloseButton";
 export { CodeInput, type CodeInputProps } from "./components/CodeInput";
@@ -189,7 +186,6 @@ export {
 } from "./components/Dialog";
 export { Diff, type DiffBlock, type DiffKind, type DiffLine, diffBlocks, diffLines } from "./components/Diff";
 export { Disclosure } from "./components/Disclosure";
-export { drawEffort, EffortPixels, type EffortStep } from "./components/EffortPixels";
 export {
   EMOJI_COLUMNS,
   EmojiPicker,
@@ -354,7 +350,6 @@ export {
   CriteriaPixels,
   type MonthDay,
   MonthRuns,
-  PageSilhouette,
   PlanStrip,
   type PlanStripCell,
   planCellPixel,
@@ -372,7 +367,7 @@ export { SavedNote } from "./components/SavedNote";
 export { ScrollArea, type ScrollAreaProps } from "./components/ScrollArea";
 export { AgentSearching } from "./components/SearchPixels";
 export { SearchSelect, type SearchSelectLabels, type SearchSelectProps } from "./components/SearchSelect";
-export { Segmented, type SegmentedOption, SplitButton } from "./components/Segmented";
+export { Segmented, type SegmentedOption } from "./components/Segmented";
 export { ChosenValue, Select, type SelectOption, type SelectProps } from "./components/Select";
 export {
   Section,
@@ -414,7 +409,6 @@ export {
   Notice,
   OptionCard,
   Steps,
-  settleOnNextFrame,
 } from "./components/Surfaces";
 export { type TabItem, TabPanel, Tabs, type TabsMore } from "./components/Tabs";
 export { normalizeTime, TimeSelect, type TimeSelectProps, timeOptions } from "./components/TimeSelect";
@@ -459,7 +453,8 @@ export {
   type VoiceTake,
   voiceRecordingSupported,
 } from "./components/voice-recorder";
-export { Reaction, Reactions, type WorkStep, WorkSummary } from "./components/Work";
+export { WindowButtons, type WindowButtonsProps, type WindowButtonsWords } from "./components/WindowButtons";
+export { Reaction, Reactions } from "./components/Work";
 export { WorkLine, WorkLineAction, type WorkLineTone, WorkPlan } from "./components/WorkLine";
 export { COMPUTER_GRID, COMPUTER_KINDS, COMPUTER_STATES, drawComputer, PHONE_KINDS } from "./computer/portrait.js";
 export { cx } from "./cx";
@@ -563,7 +558,7 @@ export {
   watchSight,
 } from "./sight";
 export { workspaceSky } from "./sky/accent";
-export { pixelBurst, pixelConfetti, pixelVeil } from "./sky/burst";
+export { pixelBurst, pixelVeil } from "./sky/burst";
 export { ditherCells, ditherSvg, ditherTones, ditherUrl } from "./sky/dither";
 export {
   bootSky,
@@ -580,7 +575,6 @@ export {
   startSky,
 } from "./sky/engine";
 export { FORMING_LOOP_S, formingField } from "./sky/forming";
-export { selectionSkyUrl } from "./sky/selection";
 export { teamGround, teamSky } from "./sky/team";
 export {
   agentTones,
@@ -618,7 +612,6 @@ export {
   cityOf,
   FALLBACK_ZONES,
   filterZones,
-  isEuropeanTimeZone,
   offsetLabel,
   offsetMinutes,
   parseOffsetQuery,
@@ -653,3 +646,4 @@ export {
   type WidgetOrganize,
 } from "./widgets/WidgetCard";
 export { WidgetGlyph, WidgetSizeGlyph } from "./widgets/WidgetGlyph";
+export { useWindowLook, type WindowLook } from "./window-look";

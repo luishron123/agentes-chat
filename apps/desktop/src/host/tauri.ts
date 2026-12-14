@@ -80,6 +80,7 @@ export function createTauriHost(): Host {
     layerState: () => invoke<LayerState>("layer_state"),
     onLayer: (cb) => subscribe<LayerState>("layer://state", cb),
     layerPainted: (seq) => invoke<void>("layer_painted", { seq }),
+    windowButton: (button) => invoke<void>("window_button", { button }),
     siteGo: (path) => invoke<void>("layer_site_go", { path }),
     firstRunSignIn: (method) => invoke<void>("first_run_sign_in", { method }),
     publishHealth: (health) => invoke<void>("health_publish", health),

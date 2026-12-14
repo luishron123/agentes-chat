@@ -5,6 +5,7 @@ import { ApiError, type SurfaceLink, type SurfaceLinks } from "@agenteschat/clie
 import { errorText } from "@agenteschat/client/lib/errors";
 import { RENEW_BEFORE_MS, surfaceRowOf, surfaceWorkspaceChoice } from "@agenteschat/client/lib/surface-links";
 import {
+  askExpiredShown,
   codeIsStale,
   codeLeftText,
   linkAssistant,
@@ -192,7 +193,7 @@ describe("the sheet", () => {
   test("a link confirmed on another device while the sheet is open ends it as linked", () => {
     const src = readFileSync(join(import.meta.dir, "../../src/features/me/SurfaceLink.tsx"), "utf8");
     expect(src).toContain("const done = linked ?? (before && newlyLinked(data, before));");
-    expect(src).toContain("<LinkSteps row={row} linked={done}");
+    expect(src).toMatch(/<LinkSteps\s+row=\{row\}\s+linked=\{done\}/);
   });
 
   test("Not me drops the refused sender from the cache before the fresh code, so it never flashes back", () => {
@@ -226,6 +227,15 @@ describe("the sheet", () => {
     expect(src).toContain('setError(t("errors.surface.linkGone"))');
     const t = await translator("en");
     expect(t("errors.surface.linkGone")).toContain("Make a new code");
+  });
+
+  test("the request's email after it ran out: the code step says so, until the person starts again or reopens", async () => {
+    expect(askExpiredShown(true, null)).toBe(true);
+    // Not from the email, or the error already says why (it ran out while the sheet was open, a refused confirm).
+    expect(askExpiredShown(false, null)).toBe(false);
+    expect(askExpiredShown(true, "That request ran out.")).toBe(false);
+    const t = await translator("en");
+    expect(t("surface.link.askExpired", { surface: SURFACE })).toContain("Example Chat");
   });
 
   test("failures say the cause and a way out", async () => {

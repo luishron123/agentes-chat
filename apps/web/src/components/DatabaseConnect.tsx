@@ -5,7 +5,7 @@ import type {
   DatabasePolicy,
   DatabaseProvider,
 } from "@agenteschat/client";
-import { keys, useAgentDatabases, useAgents, useDatabaseAction, useServerDatabases } from "@agenteschat/client";
+import { keys, useAgentDatabases, useAgents, useDatabaseAction } from "@agenteschat/client";
 import type { Level } from "@agenteschat/client/lib/access-levels";
 import {
   activeGrantCount,
@@ -21,12 +21,10 @@ import {
   readOnlyRoleSql,
   widensDatabaseScope,
 } from "@agenteschat/client/lib/databases";
-import { relativeTime } from "@agenteschat/client/lib/format";
 import {
   Alert,
   Button,
   CheckboxPill,
-  Chip,
   codeAndBold,
   Dialog,
   DialogBody,
@@ -45,7 +43,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
 import { AgentAvatar } from "@/components/AgentAvatar";
-import { ConnectedRow } from "@/components/ConnectedRow";
 import { DatabaseRulesPanel } from "@/components/DatabaseRules";
 import { FlowTitle } from "@/components/FlowTitle";
 import { LoadingList, useStepText } from "@/components/Loading";
@@ -148,7 +145,10 @@ export function DatabaseConnectFlow({
   );
 }
 
-/** "Como criar um usuário só de leitura?": where the address is, three steps, the SQL to paste and the provider's page. */
+/**
+ * "Como criar um usuário só de leitura?", folded under its question: why, three steps, the SQL to paste, the provider's
+ * page and a replica's tip. Open, it fills the form's width; closed, the form reads in one screen.
+ */
 export function ReadOnlyUserHelp({
   provider,
   database,
@@ -161,23 +161,25 @@ export function ReadOnlyUserHelp({
   const { t } = useTranslation();
   const url = DATABASE_PROVIDER_URLS[provider];
   return (
-    <div className="mail-howto">
-      <b>{t("database.howTitle")}</b>
-      <span className="small muted">{t("database.howText")}</span>
-      <ol className="mail-howto__steps small">
-        {(["1", "2", "3"] as const).map((n) => (
-          <li key={n}>{codeAndBold(t(`database.how.${provider}.${n}`))}</li>
-        ))}
-      </ol>
-      <CommandBlock command={readOnlyRoleSql(database || "postgres", { wholeServer })} />
-      {wholeServer && <span className="small muted">{t("database.howAll")}</span>}
-      {url && (
-        <a className="ac-link small mail-howto__link" href={url} target="_blank" rel="noreferrer noopener">
-          <Icon name="external" size={14} />
-          {t("database.openPage", { name: t(`database.provider.${provider}`) })}
-        </a>
-      )}
-    </div>
+    <Disclosure summary={t("database.howTitle")} className="cflow__more">
+      <div className="mail-howto">
+        <span className="small muted">{t("database.howText")}</span>
+        <ol className="mail-howto__steps small">
+          {(["1", "2", "3"] as const).map((n) => (
+            <li key={n}>{codeAndBold(t(`database.how.${provider}.${n}`))}</li>
+          ))}
+        </ol>
+        <CommandBlock command={readOnlyRoleSql(database || "postgres", { wholeServer })} />
+        {wholeServer && <span className="small muted">{t("database.howAll")}</span>}
+        {url && (
+          <a className="ac-link small mail-howto__link" href={url} target="_blank" rel="noreferrer noopener">
+            <Icon name="external" size={14} />
+            {t("database.openPage", { name: t(`database.provider.${provider}`) })}
+          </a>
+        )}
+        <span className="small muted">{t("database.dedicated")}</span>
+      </div>
+    </Disclosure>
   );
 }
 
@@ -309,10 +311,6 @@ function ConnectStep({
             onPrefix={setPrefix}
           />
           <ReadOnlyUserHelp provider={provider} database={dbName} wholeServer={whole} />
-          <p className="small muted mail-hint">
-            <Icon name="info" size={14} />
-            <span>{t("database.dedicated")}</span>
-          </p>
           <Disclosure summary={t("mail.advanced")} className="cflow__more" open={advanced} onOpenChange={setAdvanced}>
             <div className="cflow__key">
               <p className="small muted">{t("database.advancedText")}</p>
@@ -785,102 +783,6 @@ function AgentRules({
         </div>
       )}
     </div>
-  );
-}
-
-/** One connected database in "Conectados": the same row as the other connectors. */
-export function DatabaseRow({
-  connection,
-  agents,
-  admin,
-  onTools,
-  onWho,
-  onReconnect,
-  onScope,
-  onDisconnect,
-}: {
-  connection: DatabaseConnection;
-  agents: Agent[];
-  admin: boolean;
-  onTools: () => void;
-  onWho: () => void;
-  onReconnect: () => void;
-  onScope: () => void;
-  onDisconnect: () => void;
-}) {
-  const { t, i18n } = useTranslation();
-  const { org } = useOrg();
-  const servers = useServerDatabases(org.id, connection.id, connection.wholeServer);
-  const using = agents.filter((a) => connection.agents.some((x) => x.agentId === a.id));
-  const name = connection.label;
-  const count = servers.data?.length ?? connection.databaseCount;
-  const meta = connection.wholeServer
-    ? [
-        t("connectors.connectedAs", { account: `${connection.username}@${connection.host}` }),
-        ...(count !== null ? [t("database.count", { count })] : []),
-        ...(connection.databasePrefix ? [t("database.prefixRow", { prefix: connection.databasePrefix })] : []),
-        relativeTime(t, i18n.language, connection.createdAt),
-      ]
-    : [
-        t("connectors.connectedAs", { account: `${connection.username}@${connection.host}/${connection.database}` }),
-        relativeTime(t, i18n.language, connection.createdAt),
-      ];
-  return (
-    <ConnectedRow
-      icon={<DatabaseIcon />}
-      name={name}
-      chips={
-        <>
-          {connection.status === "needs_reconnect" ? (
-            <Chip icon="alert" tone="waiting">
-              {t("mail.status.needs_reconnect")}
-            </Chip>
-          ) : (
-            <Chip icon="check" tone="done">
-              {t("mail.status.active")}
-            </Chip>
-          )}
-          <Chip icon="eyeOff">{t("database.readOnlyChip")}</Chip>
-        </>
-      }
-      using={using}
-      total={agents.length}
-      details={[meta.join(" · ")]}
-      actions={
-        admin && (
-          <>
-            {connection.status === "needs_reconnect" && (
-              <Button size="sm" variant="primary" aria-label={t("mail.reconnectName", { name })} onClick={onReconnect}>
-                {t("mail.reconnect")}
-              </Button>
-            )}
-            <Button variant="link" aria-label={t("connectors.whoName", { name })} onClick={onWho}>
-              {t("connectors.who")}
-            </Button>
-            <Button variant="link" aria-label={t("connectors.toolsName", { name })} onClick={onTools}>
-              {t("connectors.tools")}
-            </Button>
-            <Button variant="link" aria-label={t("database.scopeEditName", { name })} onClick={onScope}>
-              {t("database.scopeEdit")}
-            </Button>
-            {connection.wholeServer && (
-              <Button
-                variant="link"
-                aria-label={t("database.refreshName", { name })}
-                disabled={servers.refresh.isPending}
-                loading={servers.refresh.isPending}
-                onClick={() => servers.refresh.mutate()}
-              >
-                {t("database.refresh")}
-              </Button>
-            )}
-            <Button variant="link" aria-label={t("connectors.disconnectName", { name })} onClick={onDisconnect}>
-              {t("connectors.disconnect")}
-            </Button>
-          </>
-        )
-      }
-    />
   );
 }
 

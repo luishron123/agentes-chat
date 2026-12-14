@@ -166,6 +166,18 @@ export function ThemeColorsOverride({ colors, children }: { colors: AppColors; c
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
+/** A fixed backdrop needs matching ink, elevations and native glass, even when the phone uses the other scheme. */
+export function ThemeSchemeOverride({ scheme, children }: { scheme: Scheme; children: ReactNode }) {
+  const theme = useTheme();
+  const accent = skyAccent();
+  const value = useMemo(() => {
+    if (scheme === theme.scheme) return theme;
+    const surface = makeTheme(scheme, theme.reducedMotion);
+    return { ...theme, ...surface, colors: withAccent(surface.colors, scheme, accent) };
+  }, [theme, scheme, accent]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
 /**
  * The active workspace's accent (ADR 0193) on the agent colors of everything under it, and as the engine's `sky`: the
  * color of every agent with none of its own and of the sky art. None: the theme's own.

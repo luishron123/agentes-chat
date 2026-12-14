@@ -3,12 +3,17 @@ import { resources } from "@agenteschat/i18n";
 import i18next, { type TFunction } from "i18next";
 import { ApiError } from "../src/api/http";
 import type { ComputerDevice, DeviceAudience, PhoneDevice } from "../src/api/types";
+import { browserExtensionUrl } from "../src/lib/browser-extension";
 import {
   ANDROID_USB_DRIVERS,
   androidNotShowing,
   androidStage,
   androidSteps,
   audienceWords,
+  browserAccess,
+  browserPairingText,
+  browserRows,
+  browserStatus,
   controlRefusalText,
   deviceCounts,
   deviceNoticeOf,
@@ -299,7 +304,38 @@ describe("the list", () => {
       ["p1", false],
       ["p2", false],
     ]);
-    expect(deviceCounts(list)).toEqual({ all: 5, computers: 3, phones: 2 });
+    expect(deviceCounts(list)).toEqual({ all: 5, computers: 3, phones: 2, browsers: 0 });
+    expect(deviceCounts(list, 2)).toEqual({ all: 7, computers: 3, phones: 2, browsers: 2 });
+    expect(deviceRows(list, "browsers")).toEqual([]);
+  });
+
+  test("a personal profile is searchable by name or allowed agent and reports a pause even while offline", () => {
+    const b = { id: "b", name: "Trabalho", online: true, paused: false, agentIds: ["dev"], lastSeenAt: null };
+    const data = {
+      devices: [],
+      requests: [],
+      browsers: [b],
+      browserAgents: [
+        { id: "dev", name: "Café" },
+        { id: "other", name: "Extra" },
+      ],
+    };
+    expect(browserRows(data, "all", "CAFE")).toEqual([b]);
+    expect(browserRows(data, "browsers", "traba")).toEqual([b]);
+    expect(browserRows(data, "computers")).toEqual([]);
+    expect(browserRows(data, "all", "extra")).toEqual([]);
+    expect(browserAccess(data, b)).toEqual([{ id: "dev", name: "Café" }]);
+    expect(browserStatus(b)).toEqual({ kind: "ready" });
+    expect(browserStatus({ ...b, online: false, paused: true })).toEqual({ kind: "paused", until: null });
+    expect(browserStatus({ ...b, online: false })).toEqual({ kind: "offline", lastSeenAt: null });
+    expect(browserPairingText({ id: "b", server: "https://example.com", code: "sample", expiresAt: "" })).toBe(
+      "https://example.com sample",
+    );
+  });
+  test("the installer link keeps the server and port, without any account or pairing data", () => {
+    expect(browserExtensionUrl("https://guest@example.com:8443/org/team?code=private#session")).toBe(
+      "https://example.com:8443/downloads/agentes-chat-chromium.zip",
+    );
   });
   test("a search keeps a matching phone under its host", () => {
     expect(deviceRows(list, "all", "iphone").map((r) => r.device.id)).toEqual(["m", "p2"]);

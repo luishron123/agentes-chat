@@ -100,25 +100,30 @@ function VaultRow({ item, onOpen, picked }: { item: VaultItem; onOpen: () => voi
       <VaultTile kind={item.kind} website={item.website} />
       <span className="vlt-row__text">
         <span className="vlt-row__name">
-          <span className="vlt-row__title">{item.title}</span>
+          <span className="vlt-row__title" title={item.title}>
+            {item.title}
+          </span>
           <ItemChips item={item} />
         </span>
         <Subtitle item={item} />
       </span>
-      <span className="vlt-row__who">
-        {agents ? (
-          <>
-            <AgentFaces access={item.access} />
-            <span>{agents}</span>
-          </>
-        ) : (
-          <span className="vlt-row__none">{t("vault.access.noAgents")}</span>
-        )}
-      </span>
-      <span className="vlt-row__used">
-        {item.lastUsedAt
-          ? t("vault.row.used", { when: relativeTime(t, i18n.language, item.lastUsedAt) })
-          : t("vault.row.never")}
+      {/* Who may use it and when it was last used: two columns of the list, or one line under the name when narrow. */}
+      <span className="vlt-row__meta">
+        <span className="vlt-row__who">
+          {agents ? (
+            <>
+              <AgentFaces access={item.access} />
+              <span>{agents}</span>
+            </>
+          ) : (
+            <span className="vlt-row__none">{t("vault.access.noAgents")}</span>
+          )}
+        </span>
+        <span className="vlt-row__used">
+          {item.lastUsedAt
+            ? t("vault.row.used", { when: relativeTime(t, i18n.language, item.lastUsedAt) })
+            : t("vault.row.never")}
+        </span>
       </span>
     </>
   );
@@ -251,7 +256,7 @@ export function VaultSection() {
   };
 
   return (
-    <div className="vlt">
+    <div className="vlt ac-bulkbar-room">
       <SettingsHeadActions>
         {/* Two things come from a file: a passwords export (logins) and a .env (keys). */}
         <Menu

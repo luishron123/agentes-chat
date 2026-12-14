@@ -432,6 +432,10 @@ export function accountRoutes(deps: AppDeps) {
               description: "No account yet, and only the owner link (`OWNER_CLAIM_SHA256`) creates the first one.",
             }),
             passwordReset: z.boolean().openapi({ description: 'Offer "forgot password" (e-mail is configured).' }),
+            ownerOnItsComputer: z.boolean().openapi({
+              description:
+                "The server's owner signs in on the computer that runs it, with no password (`OWNER_KEY_SHA256`): elsewhere the sign-in offers the code from Open on another device.",
+            }),
             termsUrl: z
               .string()
               .nullable()
@@ -504,6 +508,9 @@ export function accountRoutes(deps: AppDeps) {
                   description:
                     "The law asks first where this request came from (the EEA, the UK, Switzerland, or a place this server can't tell): with nobody signed in, the apps don't track.",
                 }),
+                scriptUrl: z.string().nullable().openapi({
+                  description: "The web app's extra analytics script (`ANALYTICS_WEB_SCRIPT_URL`). Null: none.",
+                }),
               })
               .nullable()
               .openapi({
@@ -557,6 +564,7 @@ export function accountRoutes(deps: AppDeps) {
           firstRun: users === 0 && !ownerWaits,
           ownerClaim: users === 0 && Boolean(config.OWNER_CLAIM_SHA256),
           passwordReset: deps.adapters.email.delivers === true,
+          ownerOnItsComputer: Boolean(config.OWNER_KEY_SHA256),
           workspaceComputer: config.MACHINE_PROVISIONING === "external",
           billingUrl: config.BILLING_URL ?? null,
           referralsUrl: config.REFERRALS_URL ?? null,
@@ -571,6 +579,7 @@ export function accountRoutes(deps: AppDeps) {
             cookiePrefix: analytics.cookiePrefix,
             cookieDomain: analytics.cookieDomain,
             asks: asksFirst(c.req.raw.headers),
+            scriptUrl: analytics.webScriptUrl,
           },
           surface: surfaceOn() !== null,
           localOnly: localOnly(config),

@@ -155,6 +155,7 @@ export function IphoneSetupScreen({ machineId }: { machineId?: string }) {
                       <Button
                         size="sm"
                         variant="secondary"
+                        wide
                         label={t("mobile.devices.iphone.pluggedIn")}
                         onPress={() => setPlugged(true)}
                       />
@@ -263,6 +264,7 @@ function DevModeHelp({ host, hostName, open }: { host: ComputerDevice; hostName:
       <Button
         size="sm"
         variant="secondary"
+        wide
         label={t("mobile.devices.iphone.devMode.check")}
         loading={look.isPending}
         disabled={look.isPending}
@@ -354,6 +356,7 @@ function UiAutomationHelp({
       <Button
         size="sm"
         variant="secondary"
+        wide
         label={t("devices.iphone.uiCheck")}
         loading={look.isPending}
         disabled={pending}
@@ -411,6 +414,7 @@ function WifiOffer({ host, hostName }: { host: ComputerDevice; hostName: string 
           <Button
             size="sm"
             variant="secondary"
+            wide
             label={t("mobile.devices.iphone.wifi.use")}
             loading={pick.isPending && pick.variables === p.serial}
             disabled={pick.isPending}

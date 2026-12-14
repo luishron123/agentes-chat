@@ -20,10 +20,32 @@
   gap: var(--space-4);
 }
 
-/* ── Stalled tasks, above the board ──────────────────────────────────────── */
-.issues-now {
-  display: flex;
-  flex-direction: column;
+/* ── Stalled tasks: a count among the page's counts ──────────────────────── */
+/* In the count line's own muted words, its words underlined as a link's, which it is (it opens the stalled ones). */
+.issues-stalledcount {
+  white-space: nowrap;
+}
+.issues-stalledcount > span {
+  text-decoration: underline;
+  text-decoration-color: var(--line2);
+  text-underline-offset: 3px;
+}
+.issues-stalledcount:hover {
+  color: var(--ink);
+}
+.issues-stalledcount:hover > span {
+  text-decoration-color: currentColor;
+}
+/* A finger's target past the line's own height, as the kit's link actions have. */
+@media (pointer: coarse) {
+  .issues-stalledcount {
+    position: relative;
+  }
+  .issues-stalledcount::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--space-3)) 0;
+  }
 }
 
 /* The stalled tasks' dialog: grouped by agent, each task its title, then when it stopped and its last step. */
@@ -97,6 +119,12 @@ html:not([data-pointer]) .issues-stalled__title:focus-visible {
 }
 .issues-stalled__meta > .ac-icon {
   color: var(--warn);
+}
+/* When it stopped, then its last step: each moves whole to the next line, no dot left at a line's end. */
+.issues-stalled__facts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
 }
 .issues-stalled__task.is-sent .issues-stalled__meta {
   color: var(--agent);
@@ -503,6 +531,11 @@ html:not([data-pointer]) .issue-card:focus-visible {
 .issue-card__state[data-tone="agent"] {
   color: var(--agent);
 }
+/* Stopped: nobody at work and nothing asked of the person, so it says so in the card's quiet words. */
+.issue-card__state[data-tone="rest"] {
+  font-weight: 400;
+  color: var(--muted);
+}
 
 /* ── List ───────────────────────────────────────────────────────────────── */
 /*
@@ -611,14 +644,35 @@ html:not([data-pointer]) .issue-list__row:focus-visible {
     padding: 0 var(--page-x);
     scroll-padding-inline: var(--page-x);
   }
+  /* Wider than the page, it fades at the side with more to see (flags from `useScrollEdges`), as the kit's sliding
+     rows do: a column cut at the edge read as the table's end. The scrollbars keep their strips: the gutter is kept
+     too, so the strip at the end holds the scrollbar or nothing, never a sliver of the faded column. */
+  .issue-tablewrap:is([data-fade-start="true"], [data-fade-end="true"]) {
+    scrollbar-gutter: stable;
+    --issue-fade: linear-gradient(
+      to right,
+      transparent,
+      black var(--issue-fade-start, 0px),
+      black calc(100% - var(--issue-fade-end, 0px)),
+      transparent
+    );
+    -webkit-mask-image: var(--issue-fade), var(--scroll-strip), var(--scroll-strip-x);
+    mask-image: var(--issue-fade), var(--scroll-strip), var(--scroll-strip-x);
+  }
+  .issue-tablewrap[data-fade-start="true"] {
+    --issue-fade-start: 40px;
+  }
+  .issue-tablewrap[data-fade-end="true"] {
+    --issue-fade-end: 40px;
+  }
   .issue-table {
     position: relative;
     isolation: isolate;
     display: grid;
     grid-template-columns:
-      [num] minmax(52px, auto) [title] var(--col-title) [project] var(--col-project) [label] var(--col-label)
-      [priority] var(--col-priority) [due] var(--col-due) [criteria] var(--col-criteria)
-      [pullRequest] var(--col-pullRequest) [assignee] var(--col-assignee) [fill] var(--col-fill) [end];
+      [num] minmax(52px, auto) [title] var(--col-title) [assignee] var(--col-assignee) [project] var(--col-project)
+      [label] var(--col-label) [priority] var(--col-priority) [due] var(--col-due) [criteria] var(--col-criteria)
+      [pullRequest] var(--col-pullRequest) [fill] var(--col-fill) [end];
     gap: 0;
     /* As wide as its columns, the title at its least, or as the page when that is wider. */
     width: max-content;
@@ -1042,6 +1096,7 @@ body.issues-dragging
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--sunken);
+  box-shadow: var(--sunken-edge, none);
 }
 .issue-critprev ul {
   list-style: none;
@@ -1085,6 +1140,7 @@ body.issues-dragging
   padding: 10px 12px;
   border-radius: var(--control-r-md);
   background: var(--sunken);
+  box-shadow: var(--sunken-edge, none);
   font-size: 13px;
   line-height: 1.45;
   color: var(--ink2);
@@ -1317,7 +1373,7 @@ html:not([data-pointer]) .issues-dest:focus-visible {
   }
 }
 .issue-criterion--edit {
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
 }
 /*
  * The task's fields as one strip at its top (`.ac-props`): Coluna, Responsável, Prioridade, Prazo and Quem vê, each its
@@ -1398,7 +1454,7 @@ html:not([data-pointer]) .issues-dest:focus-visible {
   text-decoration: none;
 }
 .issue-github__chip:hover {
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
 }
 /* "GitHub": pasting the link, a field and its button in the popover. The menu's room, the field further in, Salvar on
    the room in its corner: the room also holds Salvar's grown touch target, so nothing scrolls by a sliver. */
@@ -1427,6 +1483,7 @@ html:not([data-pointer]) .issues-dest:focus-visible {
   padding: 12px;
   border-radius: 16px;
   background: var(--sunken);
+  box-shadow: var(--sunken-edge, none);
   overflow: hidden;
 }
 .issue-work.is-stalled {
@@ -1838,7 +1895,7 @@ html:not([data-pointer]) .issue-ask__other:focus-visible {
 }
 .issue-new__criterion:hover,
 .issue-new__criterion:focus-within {
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
 }
 .issue-new__criterion input {
   flex: 1;

@@ -29,6 +29,7 @@ import {
   surfaceWorkspacesOf,
 } from "@agenteschat/client/lib/surface-links";
 import { useQueryClient } from "@tanstack/react-query";
+import { useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Linking, StyleSheet, TextInput, View } from "react-native";
@@ -42,6 +43,7 @@ import { useColors, useNow } from "../shared/hooks";
 import { pickOne } from "../shared/PickerSheet";
 import { MONO } from "../shared/parts";
 import {
+  askExpiredShown,
   codeIsStale,
   codeLeftText,
   linkAssistant,
@@ -56,7 +58,8 @@ import {
 /**
  * The outside chat surface's row in Notificações (ADR 0187), only where this account may link it: none opens the
  * sheet, pending opens it at the confirm, active shows the sender with Unlink, then the workspace that answers there
- * (for someone in several).
+ * (for someone in several). Opened from a link with `?link` (the request's email has `asked`), the sheet starts open.
+ * `asked` lasts only until the person closes the sheet, opens it from the row, or starts again inside it.
  */
 export function SurfaceLinkRow() {
   const { t } = useTranslation();
@@ -65,7 +68,9 @@ export function SurfaceLinkRow() {
   const links = useSurfaceLinks();
   const agents = useAgents(orgId);
   const remove = useRemoveSurfaceLink();
-  const [open, setOpen] = useState(false);
+  const { link } = useLocalSearchParams<{ link?: string }>();
+  const [open, setOpen] = useState(link !== undefined);
+  const [asked, setAsked] = useState(link === "asked");
   // The server sends no event when a pending link runs out, so the clock drops it, quickly while the sheet is open.
   const now = useNow(open ? 5_000 : 60_000);
   const row = surfaceRowOf(links.data, now);
@@ -101,14 +106,29 @@ export function SurfaceLinkRow() {
           disabled={remove.isPending}
           {...(row.kind === "active"
             ? { remove: { label: t("surface.row.unlink"), onPress: () => unlink(row.link) } }
-            : { chevron: true, onPress: () => setOpen(true) })}
+            : {
+                chevron: true,
+                onPress: () => {
+                  setAsked(false);
+                  setOpen(true);
+                },
+              })}
         />
         {row.kind === "active" && surfaceWorkspaceChoice(row.link, workspaces) ? (
           <WorkspaceRow link={row.link} surface={row.surface} workspaces={workspaces} />
         ) : null}
         {row.kind === "active" && <NudgeRows link={row.link} surface={row.surface} assistant={assistant} />}
       </GroupedList>
-      <SurfaceLinkSheet open={open} onClose={() => setOpen(false)} row={row} />
+      <SurfaceLinkSheet
+        open={open}
+        asked={asked}
+        onStartAgain={() => setAsked(false)}
+        onClose={() => {
+          setOpen(false);
+          setAsked(false);
+        }}
+        row={row}
+      />
     </>
   );
 }
@@ -224,14 +244,19 @@ function NudgeRows({ link, surface, assistant }: { link: SurfaceLink; surface: s
  * the surface to bring it back; then the sender to confirm, with the consent line right over Confirm. The live event
  * moves it on, and so do a read every few seconds while it waits and one when the app comes back to the front. A
  * sender who asked from the surface instead opens straight on the confirm, which then takes the two digits the chat
- * there shows.
+ * there shows. `asked`: opened from that request's email, so a code step says the request ran out, until
+ * `onStartAgain` (Not me, or a refused confirm) drops it.
  */
 function SurfaceLinkSheet({
   open,
+  asked,
+  onStartAgain,
   onClose,
   row,
 }: {
   open: boolean;
+  asked: boolean;
+  onStartAgain: () => void;
   onClose: () => void;
   row: Exclude<SurfaceRow, { kind: "hidden" }>;
 }) {
@@ -253,18 +278,29 @@ function SurfaceLinkSheet({
         setBefore(null);
       }}
     >
-      <LinkSteps row={row} linked={done} onLinked={setLinked} onClose={onClose} />
+      <LinkSteps
+        row={row}
+        linked={done}
+        asked={asked}
+        onStartAgain={onStartAgain}
+        onLinked={setLinked}
+        onClose={onClose}
+      />
     </Sheet>
   );
 }
 
 function LinkSteps({
   row,
+  asked,
+  onStartAgain,
   linked,
   onLinked,
   onClose,
 }: {
   row: Exclude<SurfaceRow, { kind: "hidden" }>;
+  asked: boolean;
+  onStartAgain: () => void;
   linked: SurfaceLink | null;
   onLinked: (link: SurfaceLink) => void;
   onClose: () => void;
@@ -314,19 +350,22 @@ function LinkSteps({
         assistant={assistant}
         error={error}
         setError={setError}
+        onStartAgain={onStartAgain}
         onLinked={onLinked}
       />
     );
-  return <CodeStep surface={row.surface} assistant={assistant} error={error} setError={setError} />;
+  return <CodeStep surface={row.surface} asked={asked} assistant={assistant} error={error} setError={setError} />;
 }
 
 function CodeStep({
   surface,
+  asked,
   assistant,
   error,
   setError,
 }: {
   surface: string;
+  asked: boolean;
   assistant: string | null | undefined;
   error: string | null;
   setError: (error: string | null) => void;
@@ -359,6 +398,7 @@ function CodeStep({
   return (
     <View style={styles.col}>
       <Text variant="title">{rightHandSays(t, "surface.link.title", assistant ?? null, { surface })}</Text>
+      {askExpiredShown(asked, error) ? <Text variant="body">{t("surface.link.askExpired", { surface })}</Text> : null}
       <Text variant="body" tone="muted">
         {t("mobile.surface.codeText")}
       </Text>
@@ -422,6 +462,7 @@ function ConfirmStep({
   assistant,
   error,
   setError,
+  onStartAgain,
   onLinked,
 }: {
   surface: string;
@@ -429,6 +470,7 @@ function ConfirmStep({
   assistant: string | null | undefined;
   error: string | null;
   setError: (error: string | null) => void;
+  onStartAgain: () => void;
   onLinked: (link: SurfaceLink) => void;
 }) {
   const { t } = useTranslation();
@@ -445,6 +487,7 @@ function ConfirmStep({
       },
       onError: (e) => {
         haptics.warning();
+        onStartAgain();
         setError(errorText(t, e));
       },
     });
@@ -459,6 +502,7 @@ function ConfirmStep({
         (d) => d && { ...d, links: d.links.filter((l) => l.id !== link.id) },
       );
       setError(null);
+      onStartAgain();
     };
     remove.mutate(link.id, {
       onSuccess: fresh,

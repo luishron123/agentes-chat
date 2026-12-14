@@ -19,6 +19,7 @@ import { PermissionAskSheet } from "./sheets/PermissionAskSheet";
 import { PrepareSheet } from "./sheets/PrepareSheet";
 import { ReadySheet } from "./sheets/ReadySheet";
 import { SheetFrame } from "./sheets/SheetFrame";
+import { LayerWindowButtons, useWindowBar } from "./window-bar";
 import "./layer.css";
 
 /** How long after a route renders the layer says it painted it (a frame). */
@@ -48,11 +49,14 @@ export function AppLayer() {
   const mode: LayerMode = route ? (state?.mode ?? "hidden") : "hidden";
   const fullScreen = state?.fullScreen === true;
   const mac = host.platform === "mac";
+  // The window's top bar is the layer's (a Mac's, Windows' without the system's title bar): `--window-top` keeps it.
+  const bar = useWindowBar();
   useEffect(() => {
     document.body.dataset.mode = mode;
     document.body.toggleAttribute("data-mac", mac);
+    document.body.toggleAttribute("data-bar", bar);
     document.documentElement.toggleAttribute("data-fullscreen", fullScreen);
-  }, [mode, fullScreen, mac]);
+  }, [mode, fullScreen, mac, bar]);
 
   // Painted: the app shows the layer now (Rust waits a moment for this, then shows it anyway).
   const seq = state?.seq;
@@ -86,27 +90,34 @@ export function AppLayer() {
 
   if (!route || !state) return <div className="dk-layer" data-mode="hidden" />;
   const shown = <RouteScreen key={routeKey(route)} route={route} seq={state.seq} onClose={hide} />;
-  // This computer's settings: the kit's dialog, its own scrim over the site (or over the app's background without it).
-  if (route.screen === "settings") return shown;
-  // A sheet: a card over the site (a Mac with the site there), else the same card on the app's background. Every card
-  // is as large as what it holds, a connect link from the first run too.
-  if (isSheet(route))
-    return (
-      <SheetFrame mode={mode === "sheet" ? "sheet" : "full"} mac={mac}>
-        {shown}
-      </SheetFrame>
-    );
-  return <LayerFrame mac={mac}>{shown}</LayerFrame>;
+  return (
+    <>
+      {/* This computer's settings: the kit's dialog, its own scrim over the site (or over the app's background without
+          it). A sheet: a card over the site (a Mac with the site there), else the same card on the app's background.
+          Every card is as large as what it holds, a connect link from the first run too. */}
+      {route.screen === "settings" ? (
+        shown
+      ) : isSheet(route) ? (
+        <SheetFrame mode={mode === "sheet" ? "sheet" : "full"} bar={bar}>
+          {shown}
+        </SheetFrame>
+      ) : (
+        <LayerFrame bar={bar}>{shown}</LayerFrame>
+      )}
+      {mode !== "hidden" && <LayerWindowButtons onSky={route.screen === "firstRun"} />}
+    </>
+  );
 }
 
 /**
- * The layer's frame for a screen of the whole window, with the Mac's 48pt bar on top (it drags the window and keeps
- * the room for its buttons, as the site's own title bar does). Sheets have theirs (`SheetFrame`).
+ * The layer's frame for a screen of the whole window, with the window's 48pt bar on top where the layer covers it (it
+ * drags the window and keeps the room for its buttons, as the site's own title bar does). Sheets have theirs
+ * (`SheetFrame`).
  */
-function LayerFrame({ mac, children }: { mac: boolean; children: ReactNode }) {
+function LayerFrame({ bar, children }: { bar: boolean; children: ReactNode }) {
   return (
     <div className="dk-layer" data-mode="full">
-      {mac && <div className="dk-layer__bar" data-tauri-drag-region />}
+      {bar && <div className="dk-layer__bar" data-tauri-drag-region />}
       <div className="dk-layer__page">{children}</div>
     </div>
   );

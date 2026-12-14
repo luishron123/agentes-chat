@@ -22,6 +22,7 @@ import {
   threadWorkState,
   threadWorkWord,
   workDetail,
+  workForConversation,
   workLine,
   workTime,
 } from "../src/lib/agent-work";
@@ -175,6 +176,19 @@ describe("a thread's chip", () => {
 });
 
 describe("a return (ADR 0037 addendum of 2026-11-13)", () => {
+  test("only a return in this conversation's main timeline belongs in its preview", () => {
+    const later = work({ state: "later", threadId: null });
+    expect(workForConversation(later, later.channelId)).toBe(later);
+    expect(workForConversation(later, "dm")).toBeNull();
+    expect(workForConversation({ ...later, threadId: "t" }, later.channelId)).toBeNull();
+    expect(workForConversation({ ...later, channelId: null }, null)).toBeNull();
+    expect(workForConversation(later, undefined)).toBeNull();
+    for (const state of ["working", "you", "approval"] as const) {
+      const busy = work({ state });
+      expect(workForConversation(busy, "dm")).toBe(busy);
+    }
+  });
+
   const at = (min: number) => new Date(NOW + min * 60_000).toISOString();
   const soon = at(33);
   const late = at(23 * 60);

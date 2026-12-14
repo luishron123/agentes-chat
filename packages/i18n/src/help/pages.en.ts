@@ -1,4 +1,5 @@
 import type { HelpSlug } from "./index";
+import { packageGuide } from "./package-guide";
 import type { HelpDocument } from "./types";
 
 export const helpEn: Record<HelpSlug, HelpDocument> = {
@@ -249,7 +250,7 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
         heading: "When agents wait in line",
         blocks: [
           "Each piece of an agent's work uses the computer's memory. When free memory runs short, the next one waits in line until another ends. People go first. The number of CPUs doesn't change this.",
-          "A computer with 4 GB of memory runs two or three at once, one with 8 GB about nine. A Mac or a PC runs up to eight. Browsers and desktops the agents keep open use memory too. For a shorter line, use a computer with more memory, or connect another and split the agents between them in **Settings\u00a0›\u00a0Devices**. Workspaces that share a computer share its memory.",
+          "A computer with 4 GB of memory runs two or three at once, one with 8 GB about nine, 16 GB about 22 and 32 GB about 48. A Mac or a PC runs up to eight. Browsers and desktops the agents keep open use memory too. For a shorter line, use a computer with more memory, or connect another and split the agents between them in **Settings\u00a0›\u00a0Devices**. Workspaces that share a computer share its memory.",
         ],
       },
       {
@@ -278,6 +279,42 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
       },
     ],
   },
+  "agent-packages": packageGuide({
+    title: "Create an .agentes file",
+    summary:
+      "Build a team from a single file. Lodi shows what will be added to the workspace and which apps need your permission.",
+    skill: "Teach an agent to build a package",
+    install:
+      "Copy the block below into a file named `SKILL.md`. Zip that file alone as `create-agent-package.zip`. In **Skills › Teach something new › .zip file** on the web or **Skills › Install skill › Upload .zip** on your phone, choose the ZIP, install the skill and select the agent that will use it.",
+    ask: "Try asking “Create an .agentes package for a two-person video team. Include an editing board, a wiki guide and a Notion connection for the scriptwriter only.”",
+    description:
+      "Use when creating, reviewing or fixing a .agentes package of agents, skills, wiki pages, a board, routines and MCP requests for Lodi.",
+    plan: "Agree on the role and output of each agent. Confirm the time zone for routines and who needs each app. Use only files supplied or created for this team.",
+    optional:
+      "The skill example shows the optional fields. Omit anything the person did not request. Include up to 40 skills, 100 wiki pages, 40 columns, 100 tasks and 20 routines. Use todo, in_progress, in_review, done or canceled for stage. Use HH:mm and an IANA time zone. Omit weekdays to run daily.",
+    files:
+      "List each skill in skills and on the agents that use it. The name in skills/brief/SKILL.md must be brief. Store its supporting files alongside it. Write the page in wiki/studio.md. The folder field sets its location in the wiki.",
+    validate:
+      "Check unique names, task columns, agent references and every file path. Exclude hidden files, symlinks and undeclared files. Keep to 3,000 files and 256 MiB both before and after compression.",
+    deliver:
+      "Use run_code or an available archiver to create a ZIP with manifest.json at the root. Give it the .agentes suffix, reopen it, test its integrity and check the JSON. Deliver it with upload_file or attach it. If file tools are unavailable, provide the contents and packing steps. Tell the person to confirm in Lodi and authorize each app separately.",
+    manifest: "Start with manifest.json",
+    minimal:
+      "Create an empty folder named team and save manifest.json in UTF-8. Use version 1, a name and 1 to 20 agents with name, handle and instructions. Each handle must be unique, use 2 to 32 lowercase ASCII letters, digits, hyphens or underscores and start with a letter or digit.",
+    instructions: "Read the brief and write a shot list for the video.",
+    resources: "Add skills, wiki pages, a board and routines",
+    connections: "Request MCP connections",
+    purpose: "Read approved briefs before writing the script.",
+    safety:
+      "Request up to 10 connections in mcps. Give the handles in agents and the reason in why. Use connector for a catalog ID or url for a public HTTPS address without parameters. Never include keys, tokens, passwords, headers or commands.",
+    signIn:
+      "After installation, choose **Connect** on Lodi’s card and sign in to the service. Enter a key only in the connection form if requested. A new personal account gives the named agents read and write access. For an existing account, choose **Review access**. You can return to the card later.",
+    send: "Package the files and send them to Lodi",
+    archive:
+      "Zip the contents of team with manifest.json at the top. Save it as `team.agentes`. You can also run this code with Python 3 in the folder containing team.",
+    review:
+      "Attach one file per message in your chat with Lodi or mention @lodi in a channel. Choose **Review contents** and check instructions, scripts, connections and schedules. Only the sender can choose **Install package**. Routines become active. If a name is taken, nothing is installed. Fix the package and send it again.",
+  }),
   import: {
     title: "Bring your agents",
     summary:
@@ -305,6 +342,7 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
         blocks: [
           "Keys, passwords, logins and chat history never come along: the agents think with the workspace's AI. Some things have no equivalent here yet, or should never travel in a file. You can recreate them later.",
           "Files and folders are read in your browser. A GitHub link goes through the workspace's server. Key and login files are never opened, and nothing changes until you confirm.",
+          "To create a team in one file, learn [how to build an .agentes package with a skill](/help/agent-packages#skill).",
         ],
       },
       {
@@ -411,7 +449,7 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
         id: "proposals",
         heading: "Proposed changes",
         blocks: [
-          "When a lesson repeats, the agent may propose changing its own instructions or the workspace's context. The agent's review applies it if it makes sense, written as one short rule, or leaves it out and says why. Every change shows in Agent improvements, where you can undo it. An undone change is kept as a lesson, so the agent doesn't make it again.",
+          "When a lesson repeats, the agent may propose changing its own instructions or the workspace's context. The agent reviews the proposal and explains why it applied the change or left it out. In **Inbox**, choose the **Agent improvements** filter to see the history and undo changes you have permission to edit. The agent keeps an undone change as a lesson to avoid repeating it.",
         ],
       },
     ],
@@ -424,7 +462,7 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
         id: "what",
         heading: "What asks first",
         blocks: [
-          "When an agent wants to merge, deploy, roll back, send something outside or delete data, it asks first. That is **Only what is risky**, the level every agent starts at. On the agent's page, under **Approvals**, **Always ask** makes it ask before changing anything, and **Never ask** makes it ask for nothing, merge, deploy, payments and routines included. The request shows up in **Approvals** and in the conversation, with the exact action and why.",
+          "When an agent wants to merge, deploy, roll back, send something outside or delete data, it asks first. That is **Only what is risky**, the level every agent starts at. On the agent's page, under **Approvals**, **Always ask** makes it ask before changing anything, and **Never ask** makes it ask for nothing, merge, deploy and payments included. The one exception is what comes from outside: in a run started by a call to a routine's webhook or by an integration app's message, the agent doesn't run commands on its computer or change connected apps beyond the routine's own actions. If only your team's systems call that webhook, the routine's creator can turn on **Comes from one of our systems** in the webhook's settings, and its runs then work like any routine's. The request shows up in **Approvals** and in the conversation, with the exact action and why.",
         ],
       },
       {
@@ -432,14 +470,14 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
         heading: "Once, or always",
         blocks: [
           "Approving covers one exact action, with its values. If the agent changes anything, it asks again.",
-          "**Always approve** lets the agent do that kind of action from now on, with any values, without asking. On a routine's request, **Always in this routine** does the same for that routine only. **Always approve** is there for any kind of action, merge and deploy too, while the agent is at **Only what is risky**. **Always in this routine** is not offered for merge, deploy, roll back and the like. To undo it, go to **Tools and access** on the agent's page, or to the routine's settings.",
+          "**Always approve** lets the agent do that kind of action from now on, with any values, without asking. On a routine's request, **Always in this routine** does the same for that routine only. **Always approve** is in the request's **⋯** menu, not on the card itself. It is there only while the agent is at **Only what is risky**, for merge and deploy too, but never for a mailbox's sends (its owner decides those), for requests the agent chose to make of someone, or when something from outside started the run, like a routine's webhook. **Always in this routine** is not offered for merge, deploy, roll back and the like. To undo it, go to **Tools and access** on the agent's page, or to the routine's settings.",
         ],
       },
       {
         id: "tool-levels",
         heading: "Each tool of a connected app",
         blocks: [
-          "Each tool of an app connected by its address has its own level, chosen in **Settings\u00a0›\u00a0Connectors and MCPs**, on that connection's tools. On the agent's page, **Tools and access** shows which apps and tools it may use.",
+          "Each tool of an app connected by its address has its own level, chosen in **Settings\u00a0›\u00a0Apps**, on that connection's tools. On the agent's page, **Tools and access** shows which apps and tools it may use.",
           {
             list: [
               "**Only looks**: reads and changes nothing. It never asks.",
@@ -448,7 +486,7 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
               "**Off**: agents don't get it.",
             ],
           },
-          "**Never ask** on the agent's page comes before all of these: an agent at that level asks for nothing, a tool at **Asks your approval** included. When a level changes while requests wait, the ones that would no longer ask are canceled, and the agent does them again without a card.",
+          "**Never ask** on the agent's page comes before all of these: an agent at that level asks for nothing, a tool at **Asks your approval** included. When a level changes while requests wait, the ones that would no longer ask are canceled, and the agent does them again without a card. What comes from outside, as above, is refused instead.",
         ],
       },
       {
@@ -906,7 +944,7 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
         blocks: [
           {
             list: [
-              "In **Settings › Connectors and MCPs › Integrations**, click **Connect an app**, name it and pick its channels.",
+              "In **Settings › Apps › Integrations**, click **Connect an app**, name it and pick its channels.",
               "Optionally add a webhook address: each agent reply in its channels is sent there, signed with [Standard Webhooks](https://www.standardwebhooks.com).",
               "Copy the token and the webhook secret. They're shown once.",
               "Post an outside conversation's first message without `thread_id`, and the rest with its `id` as `thread_id`. Send the replies in that thread back to the person.",
@@ -1003,10 +1041,9 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
           "The sidebar holds the channels, the agents and your direct messages, with the tools you keep in sight on top and the rest under **More**. **Go to…** (⌘K, or Ctrl+K) opens any of them by name.",
           {
             list: [
-              "**Inbox**: Everything waiting for your answer",
+              "**Inbox**: Everything waiting for your answer. Use the **Agent improvements** filter to see what changed and why.",
               "**Home**: Your day: what waits for you and what your agents are doing",
               "**Approvals**: What agents ask you to allow",
-              "**Agent improvements**: What agents changed, and why",
               "**Threads**: Conversations that branch off, and missions",
               "**Tasks**: The team's work, for people and agents",
               "**Wiki**: What the team knows, written for everyone",
@@ -1047,7 +1084,7 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
               "**Settings\u00a0›\u00a0Roles**: Each role adds permissions, channels and agents.",
               "**Settings\u00a0›\u00a0Vault**: Your agents' passwords, keys and contacts. They never see a password.",
               "**Settings\u00a0›\u00a0Agents and access**: What each agent can use: one level per connector.",
-              "**Settings\u00a0›\u00a0Connectors and MCPs**: Services and MCP servers, connected for the team or just for you.",
+              "**Settings\u00a0›\u00a0Apps**: Services and MCP servers, connected for the team or just for you.",
               "**Settings\u00a0›\u00a0Skills**: Markdown instructions agents open when they need them.",
               "**Settings\u00a0›\u00a0Storage**: Where the workspace's files live.",
               "**Settings\u00a0›\u00a0Devices**: Computers, servers and phones the agents work on.",
@@ -1072,7 +1109,7 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
             list: [
               "Invite someone: **Invite people** in the workspace menu, or **Settings\u00a0›\u00a0Invitations**.",
               "Give the agents an AI: **Settings\u00a0›\u00a0AI and usage**, with a plan you already pay for or an API key ([AI plans and accounts](/help/ai-plans)).",
-              "Connect an app such as email, a calendar or GitHub: **Settings\u00a0›\u00a0Connectors and MCPs**, then choose which agents use it in **Settings\u00a0›\u00a0Agents and access**.",
+              "Connect an app such as email, a calendar or GitHub: **Settings\u00a0›\u00a0Apps**, then choose which agents use it in **Settings\u00a0›\u00a0Agents and access**.",
               'Have something done on a schedule: ask an agent ("every Monday at 9, …") and it makes a routine. **Routines** lists them all.',
               "Give an agent a computer to work on: **Settings\u00a0›\u00a0Devices** ([your computers and phones](/help/computers)).",
               "Use the workspace on your computer or your phone: **Settings\u00a0›\u00a0agentes.chat apps**.",

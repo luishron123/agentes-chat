@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { cx } from "../cx";
 import { movesByKeys, trackInput } from "../device";
 import { EDGE_ROOM } from "../floating";
+import { usePullToFit } from "../hooks/usePullToFit";
 import { Icon } from "../icons/Icon";
 import { useFieldControl } from "./Field";
 
@@ -186,6 +187,8 @@ export function Select<V extends string = string>({
 }: SelectProps<V>) {
   const wiring = useFieldControl({ id });
   const chosen = options.find((o) => o.value === value);
+  // Its options whole where the window holds them, as `Menu`'s: on the other side, else over the trigger.
+  const fit = usePullToFit("--radix-select-content-available-height", { scroller: "[data-radix-select-viewport]" });
   return (
     <div className={cx("ac-select", size === "sm" && "ac-select--sm", className)}>
       <RSelect.Root
@@ -219,9 +222,11 @@ export function Select<V extends string = string>({
         </RSelect.Trigger>
         <RSelect.Portal>
           <RSelect.Content
+            ref={fit.ref}
             className="ac-menu ac-menu--select"
             position="popper"
-            sideOffset={4}
+            side={fit.side}
+            sideOffset={4 - fit.pull}
             collisionPadding={EDGE_ROOM}
             align={align}
             aria-label={listLabel ?? rest["aria-label"]}

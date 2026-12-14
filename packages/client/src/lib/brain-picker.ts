@@ -478,15 +478,6 @@ export function modelInput(
   return { model: value === defaultModel ? null : value };
 }
 
-/** Those rows as a select's options: what each is under its name, grouped by maker where a plan has several. */
-export const modelRowOptions = (rows: readonly ModelRow[]) =>
-  rows.map((r) => ({
-    value: r.value,
-    label: r.label,
-    ...(r.sub ? { description: r.sub } : {}),
-    ...(r.maker ? { group: providerLabel(r.maker) } : {}),
-  }));
-
 /** A model of a coding plan's key, as "Usar em todos os agentes" lists it. */
 export interface KeyModel {
   /** What an agent stores (`planModelValue`). */

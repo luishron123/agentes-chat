@@ -10,7 +10,7 @@
  */
 [data-look="bubbles"] {
   --msg-part-gap: 8px;
-  --msg-turn-gap: 16px;
+  --msg-turn-gap: 20px;
   --msg-block: 1px;
   --msg-lead: 40px;
   --msg-line: var(--msg-line-tight);
@@ -29,10 +29,15 @@
   --msg-bubble: var(--own-bubble);
   /* How much of its color my light bubble takes. */
   --msg-mine-mix: 20%;
+  /* How far a bubble's face goes toward white at its top left and toward black at its bottom right (ADR 0259). */
+  --face-up: 35%;
+  --face-down: 2.5%;
 }
 [data-theme="dark"] {
   --msg-bubble: var(--own-bubble);
   --msg-mine-mix: 30%;
+  --face-up: 5%;
+  --face-down: 8%;
 }
 /* Quiet rows (an event pill, a thread's line) on the text's column: the messages' side padding, the face and gap. */
 .channel__messages {
@@ -51,13 +56,20 @@
 }
 .ac-msg[data-look="bubbles"] {
   --msg-inline: 8px;
+  /* A bubble's sides: its words start this far in, and a request's words with them (over-pages.css). */
+  --bubble-x: 14px;
   --own-bubble: color-mix(in srgb, var(--msg-mine) var(--msg-mine-mix), var(--bg));
+  /* The color a bubble's face is made from: someone else's bubble here, mine below. */
+  --face-base: var(--msg-bubble);
   /* The room the last line keeps before the time's own words (`.ac-msg__stamp`, `--stamp-text`). */
   --stamp-room: 20px;
   gap: 8px;
 }
 .ac-msg[data-look="bubbles"][data-tone="strong"] {
   --own-bubble: color-mix(in oklab, var(--msg-mine) 82%, black);
+  /* A solid bubble's face moves less, so its light words keep their contrast. */
+  --face-up: 8%;
+  --face-down: 6%;
   --stamp-ink: var(--on-dark);
 }
 /* With the receipt's mark too, from the first paint (a row of mine gets its slot once sent): the mark arriving later
@@ -90,7 +102,12 @@
 .ac-msg[data-look="bubbles"] .ac-msg__gutter-time {
   display: none;
 }
-/* Everyone's words in a bubble, as wide as what they say, up to 76% of the column; cards stay out, on its left edge. */
+/*
+ * Everyone's words in a bubble, as wide as what they say, up to 76% of the column; cards stay out, on its left edge.
+ * Its face (ADR 0259): the bubble's color a step lighter at the top left and a step darker at the bottom right, a light
+ * falling on it, never as far as white (the phone's `bubbleFace`). A mention's amber stays flat: its `background` below
+ * takes the face off.
+ */
 .ac-msg[data-look="bubbles"] .ac-msg__text {
   --bubble-w: min(76%, 680px);
   position: relative;
@@ -98,14 +115,32 @@
   box-sizing: border-box;
   --surface-sunken: var(--bg);
   --sunken: var(--bg);
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--face-base), #fff var(--face-up)),
+    color-mix(in srgb, var(--face-base), #000 var(--face-down))
+  );
 }
 .ac-msg[data-look="bubbles"]:not(.ac-msg--own) .ac-msg__text {
   width: fit-content;
   max-width: var(--bubble-w);
-  padding: 7px 14px 8px;
+  padding: 7px var(--bubble-x) 8px;
   border-radius: 18px;
   background: var(--msg-bubble);
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--face-base), #fff var(--face-up)),
+    color-mix(in srgb, var(--face-base), #000 var(--face-down))
+  );
   transition: filter 0.12s;
+}
+/* A request in a message is as wide as a bubble's widest, every one the same (request-card.css). */
+.ac-msg[data-look="bubbles"] .ac-msg__body > .rq {
+  --bubble-w: min(76%, 680px);
+}
+/* An address on a bubble reads on it, with no plate: the page's color there made a third tone on the bubble's. */
+.ac-msg[data-look="bubbles"] .ac-msg__text .link-pill {
+  background: none;
 }
 /* A table or code takes the whole bubble; a wider one scrolls inside it. */
 .ac-msg[data-look="bubbles"]:not(.ac-msg--own) .ac-msg__text:has(.md__table, .code-card) {
@@ -146,6 +181,7 @@
 /* Mine: on the right in the tint or the solid color, its width the same as anyone's. */
 .ac-msg--own[data-look="bubbles"] {
   padding-inline: var(--msg-inline);
+  --face-base: var(--own-bubble);
 }
 .ac-msg--own[data-look="bubbles"] > .ac-msg__body,
 .ac-msg--own.ac-msg--wide[data-look="bubbles"] > .ac-msg__body {
@@ -385,20 +421,27 @@
   .ac-eventpill__action:hover:not(:disabled) {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
-/* Tinted at rest, its plate is what keeps the room from the end: its words a step further in. */
+/* A tab holding the viewer's next step (the kit's small button): the button `--action-clear` from every side, the
+   tab's corner the button's plus that room. */
 .ac-msg[data-look="bubbles"]
   :is(.ac-msg__text + .ac-eventpill, :is(.ac-visually-hidden, .ac-msg__head) + .rq-open)
-  .ac-eventpill__action--primary {
-  padding-inline: var(--space-2);
-  margin-inline: 0;
-  background: color-mix(in srgb, var(--attention) 12%, transparent);
+  > .ac-eventpill__frame:has(.ac-btn) {
+  --tab-r: calc(var(--control-r-sm) + var(--action-clear));
+  padding-block: var(--action-clear);
+  row-gap: var(--action-clear);
+}
+.ac-msg[data-look="bubbles"]
+  :is(.ac-msg__text + .ac-eventpill, :is(.ac-visually-hidden, .ac-msg__head) + .rq-open)
+  > .ac-eventpill__frame:has(.ac-btn)
+  > .ac-eventpill__main {
+  padding-block: 0;
 }
 /* An offer that is its own message, under the words of the message before it: the same tab, standing alone, so every
    corner rounds. */
 .ac-msg[data-look="bubbles"] :is(.ac-visually-hidden, .ac-msg__head) + .rq-open > .ac-eventpill__frame {
   border-radius: var(--tab-r);
 }
-/* A narrow window: any bubble may take the row, an ask or an offer that is one of them too (request-card.css). */
+/* A narrow window: any bubble may take the row, and every request with it (request-card.css). */
 @media (max-width: 600px) {
   .ac-msg[data-look="bubbles"] .ac-msg__text,
   .ac-msg[data-look="bubbles"] .ac-msg__body > .rq {
@@ -588,59 +631,39 @@
   gap: 10px;
   margin-left: 10px;
   vertical-align: top;
+  font-size: calc(var(--msg-text) - 1.5px);
+  line-height: var(--msg-line);
 }
 .channel__messages[data-look="compact"] .ac-eventpill__action {
   padding: 0;
   border: 0;
   border-radius: 0;
   background: none;
-  font-size: calc(var(--msg-text) - 1.5px);
-  line-height: var(--msg-line);
+  font-size: inherit;
+  line-height: inherit;
   color: var(--ink2);
 }
-.channel__messages[data-look="compact"] .ac-eventpill__action:hover:not(:disabled) {
+/* One line per row here: the next step stays words, in ink, as every action of this look. */
+.channel__messages[data-look="compact"] .ac-eventpill__action--primary.ac-btn {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: inherit;
+  line-height: inherit;
+  color: var(--ink);
+}
+.channel__messages[data-look="compact"] .ac-eventpill__actions > :hover:not(:disabled) {
   background: none;
   color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.channel__messages[data-look="compact"] .ac-eventpill__action--primary {
-  color: var(--ink);
-}
 
-/* ── Sua conta › Conversa: each choice is its picture, the conversation's own rows scaled down. ── */
-.chat-look__cards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-/* Four in a row only where each keeps a readable sample; else two rows of two (or one column on a phone), by the
-   column's own width, not the window's. */
-.chat-look__cards--styles {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-}
-.ac-option.chat-look__card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-2);
-  padding: var(--space-2);
-}
-.chat-look__foot {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding-inline: var(--space-1);
-}
-.chat-look__foot .ac-radio {
-  margin: 0;
-}
-.chat-look__foot .ac-option__title {
-  font-size: 13.5px;
-  line-height: 18px;
-  font-weight: 600;
-}
+/* ── Aparência › Conversa: channels and DMs as they look now, the conversation's own rows scaled down. ── */
 .chat-look__mini {
   position: relative;
   display: block;
@@ -671,104 +694,54 @@
 .chat-look__mini .ac-avatar__badge:not(.ac-avatar__badge--count) {
   display: none;
 }
-/*
- * Lista de conversas and Agentes na lista: the sidebar's own rows and part titles (`ListSample`), scaled down, sized
- * as `.sidebar[data-list]` sizes them (the sidebar's rules hang on the sidebar itself).
- */
-.chat-look__list-rows {
+/* Side by side while each keeps a readable sample, else one over the other, by the card's own width. */
+.chat-look__previews {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+}
+.chat-look__preview {
   display: flex;
   flex-direction: column;
-  padding: 8px 6px;
-  background: var(--side);
-  zoom: 0.7;
-}
-.chat-look__list {
-  height: 148px;
-  background: var(--side);
-}
-.chat-look__list .sidebar__section + .sidebar__section {
-  margin-top: 8px;
-}
-.chat-look__list .sidebar__item {
-  gap: 12px;
-  padding-block: 8px;
-}
-.chat-look__list [data-list="detailed"] .sidebar__item {
-  align-items: flex-start;
-  height: 48px;
-}
-.chat-look__list [data-list="detailed"] .sidebar__item > .ac-avatar {
-  width: 32px;
-  height: 32px;
-  font-size: 13px;
-}
-.chat-look__list [data-list="compact"] .sidebar__item {
   gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
 }
-.chat-look__list [data-list="compact"] .sidebar__item > .ac-avatar {
-  width: 24px;
-  height: 24px;
-  font-size: 11px;
+.chat-look__caption {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--muted);
 }
-.chat-look__mini--read {
-  -webkit-mask-image: linear-gradient(#000 76%, transparent);
-  mask-image: linear-gradient(#000 76%, transparent);
+/* The rows at the chosen size, the latest at the bottom as a conversation opens, over its background. */
+.chat-look__stage {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 168px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--wallpaper-page);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.chat-look__stage .chat-look__mini {
+  height: auto;
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.chat-look__stage .chat-look__mini .channel__messages {
+  height: auto;
+  padding: var(--space-3) var(--space-2);
+  zoom: 0.85;
+  --own-cut: calc(5px / 0.85);
 }
 /* Tamanho do texto's steps: an A in each step's own size (its `data-text-size`), so five fit a phone's width. */
 .chat-look__a {
   font-size: var(--msg-text);
   line-height: 1;
   font-weight: 600;
-}
-/* Tamanho do texto's preview: the rows at their real size, as tall as they are. */
-.chat-look__mini--real {
-  height: auto;
-}
-.chat-look__mini--real .channel__messages {
-  height: auto;
-  padding-block: 10px;
-  zoom: 1;
-  --own-cut: inherit;
-}
-.chat-look__mini--end .channel__messages {
-  position: absolute;
-  inset: auto 0 0;
-  height: auto;
-  padding-bottom: 58px;
-}
-.chat-look__mini--end::before {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  inset: 0 0 auto;
-  height: 30px;
-  background: linear-gradient(var(--bg), transparent);
-}
-.chat-look__composer,
-.chat-look__pill {
-  position: absolute;
-  bottom: 40px;
-  font-size: 10px;
-  pointer-events: none;
-}
-.chat-look__composer {
-  right: 18px;
-  left: 18px;
-  box-sizing: border-box;
-  height: 20px;
-  padding-inline: 10px;
-  border-radius: 7px;
-  line-height: 20px;
-  color: var(--faint);
-  background: var(--raised);
-  box-shadow: 0 0 0 1px var(--line2);
-}
-.chat-look__pill {
-  right: 18px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-weight: 600;
-  color: var(--ink);
-  background: var(--raised);
-  box-shadow: var(--e1);
 }

@@ -173,7 +173,7 @@ describe("through Tailscale", () => {
     picker(
       async ({ el, press, opened, part }) => {
         expect(el.querySelector(".dk-way__wait")).toBeNull();
-        expect(part()?.textContent).toContain("Free, from Tailscale's own site.");
+        expect(part()?.textContent).toContain("From Tailscale's own site.");
         // Bordered: the screen's one filled button is its own way forward.
         expect(part()?.querySelector(".ac-btn--primary")).toBeNull();
         await press("Download Tailscale");
@@ -183,7 +183,7 @@ describe("through Tailscale", () => {
         expect(el.querySelector(".dk-way__now")?.textContent).toBe("Waiting for Tailscale…");
         expect(el.querySelector(".dk-way__now .ac-pixspin")).not.toBeNull();
         expect(el.querySelector(".dk-way__how")?.textContent).toBe(
-          "Install it, open it and sign in. This goes on by itself, no rush.",
+          "Install it, open it and sign in. This goes on by itself.",
         );
       },
       { tailnet: { state: "missing" } },
@@ -193,7 +193,7 @@ describe("through Tailscale", () => {
     picker(
       async ({ el, press, opened }) => {
         expect(el.querySelector(".dk-way__now")?.textContent).toBe("Waiting for Tailscale…");
-        expect(el.querySelector(".dk-way__how")?.textContent).toBe("Sign in there. This goes on by itself, no rush.");
+        expect(el.querySelector(".dk-way__how")?.textContent).toBe("Sign in there. This goes on by itself.");
         await press("Open Tailscale and sign in");
         expect(opened).toEqual(["app"]);
       },
@@ -225,7 +225,7 @@ describe("through Tailscale", () => {
       async ({ el }) => {
         expect(el.querySelector(".dk-way__line .dk-shimmer")?.textContent).toBe("Checking Tailscale on this Mac…");
         await until(() => el.querySelector(".dk-way__now"));
-        expect(el.querySelector(".dk-way__how")?.textContent).toBe("Sign in there. This goes on by itself, no rush.");
+        expect(el.querySelector(".dk-way__how")?.textContent).toBe("Sign in there. This goes on by itself.");
       },
       {
         tailnet: null,
@@ -336,7 +336,7 @@ describe("through an address of the person's own", () => {
         { why: "unreachable" },
         "We couldn't open it. Check that your tunnel is on and points to http://127.0.0.1:4310.",
       ],
-      [{ why: "otherServer" }, "It opens another server, not this Mac's."],
+      [{ why: "otherServer" }, "That address leads to another server, not this Mac."],
       [{ why: "error", status: 502 }, "It answered with an error (502)."],
     ];
     for (const [problem, words] of cases)

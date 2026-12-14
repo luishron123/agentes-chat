@@ -47,7 +47,6 @@ export function DashboardsScreen() {
       board={board}
       title={board.title}
       sub={board.id === onHome ? [t("dashboards.onHome"), byline(board)].filter(Boolean).join(" · ") : byline(board)}
-      locked={board.audience !== "workspace"}
       onPress={() => router.push(boardHref(board.id))}
     />
   );
@@ -71,7 +70,6 @@ export function DashboardsScreen() {
             board={{ thumbs: list.data?.home?.thumbs ?? [] }}
             title={t("dashboards.home")}
             sub={t("mobile.dashboards.homeRow")}
-            locked={false}
             onPress={() => router.push(boardHref(HOME))}
           />
         </GroupedList>

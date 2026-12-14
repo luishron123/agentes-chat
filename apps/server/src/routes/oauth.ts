@@ -7,6 +7,8 @@ import {
   appsUrls,
   authenticateAppBearer,
   authenticateIntegrationApp,
+  CONNECTOR_CLIENT_PATH,
+  connectorClientDocument,
   consumeIntegrationCall,
   createAppsMcpHandler,
   exchangeCode,
@@ -138,6 +140,12 @@ export function registerAppsRoot(app: OpenAPIHono, deps: AppDeps, options: AppsR
     const body = path.includes("protected-resource") ? protectedResource : authorizationServer;
     app.get(path, (c) => c.json(body, 200, cached));
   }
+
+  // Our client ID metadata document as a client of other MCP servers (CIMD, ADR 0297): not our authorization server's.
+  // Its URL is its `client_id`, so it answers here, never through a redirect.
+  const connectorClient = connectorClientDocument(deps.config.PUBLIC_URL);
+  app.use(CONNECTOR_CLIENT_PATH, publicCors);
+  app.get(CONNECTOR_CLIENT_PATH, (c) => c.json(connectorClient, 200, cached));
 
   const challenge = `Bearer resource_metadata="${urls.resourceMetadata}", scope="${APP_SCOPES.join(" ")}"`;
   const serve = mcpHandler(deps, options.version);
@@ -301,7 +309,7 @@ function mcpHandler(deps: AppDeps, version: string) {
 function appsServices(deps: AppDeps): AppsServices {
   const { db, config, adapters, extras } = deps;
   const pubsub = adapters.pubsub;
-  const keyWrappers = [adapters.keyWrapper, ...adapters.legacyKeyWrappers];
+  const keyWrappers = [adapters.keyWrapper];
   const hub = extras?.sandbox?.machines?.hub ?? null;
   const needs = <T>(value: T | undefined | null, what: string): T => {
     if (!value) throw new Error(`${what} is not configured on this server`);

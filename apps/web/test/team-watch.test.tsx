@@ -87,10 +87,10 @@ test("what the right hand found: the problem itself as the headline, in the read
   // only where it is fixed.
   expect(headline("n-apps")).toBe("Slack, Notion, Linear e mais 1 precisam ser reconectados.");
   expect(headline("n-apps")).not.toContain("Ada");
-  expect(row("n-apps").querySelector(".ib-row__sub")?.textContent).toBe("Conectores e MCPs");
+  expect(row("n-apps").querySelector(".ib-row__sub")?.textContent).toBe("Aplicativos");
   // Open: who found it is named once, on the line over the headline, and no words repeat it under.
   const apps = await open("n-apps");
-  expect(apps.querySelector(".ib-read__who")?.textContent).toMatch(/^Ada · Conectores e MCPs · /);
+  expect(apps.querySelector(".ib-read__who")?.textContent).toMatch(/^Ada · Aplicativos · /);
   expect(apps.querySelector("h2.ib-read__title")?.textContent).toBe(
     "Slack, Notion, Linear e mais 1 precisam ser reconectados.",
   );

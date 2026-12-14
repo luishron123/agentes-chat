@@ -541,7 +541,7 @@ test("a link asked for from the surface: the bridge answers the same whatever th
   const sent = await requestEmails();
   expect(sent.map((p) => p.to)).toEqual([["iris@example.com"]]);
   expect(sent[0]?.template.url).toBe(
-    `${t.config.PUBLIC_URL.replace(/\/$/, "")}/org/${org}/settings/notifications?link=1`,
+    `${t.config.PUBLIC_URL.replace(/\/$/, "")}/org/${org}/settings/notifications?link=asked`,
   );
 
   // The calls' rows hold whom a recorded request touched, the sender as a hash, and never the address. Asking again

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   BUBBLE_PART_CORNERS,
+  BUBBLE_RADIUS,
   MESSAGE_CARD_CORNERS,
   MY_BUBBLE_CORNERS,
   THEIR_BUBBLE_CORNERS,
@@ -29,20 +30,21 @@ test("a shape names its four corners: a corner named earlier never wins over it"
     ]);
     expect("borderRadius" in shape).toBe(false);
   }
-  // One shape for every bubble and card: 18 with the top left cut (6); my bubbles mirror it (top right). No corner of a
+  // One shape for every bubble and card: 24 with the top left cut (6); my bubbles mirror it (top right). No corner of a
   // run squares off to join the next one.
-  expect(MESSAGE_CARD_CORNERS).toEqual(corners(6, 18, 18, 18));
+  expect(BUBBLE_RADIUS).toBe(24);
+  expect(MESSAGE_CARD_CORNERS).toEqual(corners(6, 24, 24, 24));
   expect(BUBBLE_PART_CORNERS).toEqual(MESSAGE_CARD_CORNERS);
   expect(THEIR_BUBBLE_CORNERS).toEqual(MESSAGE_CARD_CORNERS);
-  expect(MY_BUBBLE_CORNERS).toEqual(corners(18, 6, 18, 18));
-  // The bubble itself reads the same scale, and every bubble takes its shape whatever its place in a run.
-  expect(src("features/chat/look.ts")).toMatch(/bubble: \{[^}]*borderRadius: RADIUS\.xl,/);
+  expect(MY_BUBBLE_CORNERS).toEqual(corners(24, 6, 24, 24));
+  // The bubble itself reads the same radius, and every bubble takes its shape whatever its place in a run.
+  expect(src("features/chat/look.ts")).toMatch(/bubble: \{[^}]*borderRadius: BUBBLE_RADIUS,/);
   const row = src("features/chat/MessageRow.tsx");
   expect(row).toContain("MY_BUBBLE_CORNERS,");
   expect(row).toContain("THEIR_BUBBLE_CORNERS,");
   expect(row).not.toMatch(/(BUBBLE|OTHER)_RUN\[/);
   // What sits inside one, concentric, never quite square.
-  expect(insetCorners(BUBBLE_PART_CORNERS, 5)).toEqual(corners(1, 13, 13, 13));
+  expect(insetCorners(BUBBLE_PART_CORNERS, 5)).toEqual(corners(1, 19, 19, 19));
 });
 
 test("every card in a message takes the message card's corners, last over its own", () => {

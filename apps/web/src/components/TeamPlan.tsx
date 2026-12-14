@@ -57,7 +57,7 @@ import { useConnectAi } from "@/components/connect-ai-context";
 import { useInviteDialog } from "@/components/invite/InviteDialog";
 import { arrivals, useArrivalsBusy } from "@/components/lodi-cursor/arrivals";
 import { useOrg } from "@/components/org-context";
-import { type RequestAnswer, RequestCard } from "@/components/RequestCard";
+import { type RequestAnswer, RequestCard, RequestMore } from "@/components/RequestCard";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useEdited } from "@/hooks/useEdited";
 import { lookOf } from "@/lib/look";
@@ -158,7 +158,8 @@ export function ReplyChips({ message }: { message: Message }) {
 /**
  * The team on a card or a template: a row per agent, the routines, the skills and what waits for approval. `reviewer`:
  * the right hand's name, whose weekly check is one of the routines. `personal` (ADR 0159): each agent is someone to
- * talk to, not a place, so its channel shows only in a team's workspace and when it has one.
+ * talk to, not a place, so its channel shows only in a team's workspace and when it has one. `folded` (the card): the
+ * agents at a glance, the routines, the skills and what waits under "Ver detalhes".
  */
 export function TeamPlanBody({
   plan,
@@ -166,16 +167,21 @@ export function TeamPlanBody({
   personal = false,
   onAdjust,
   locked,
+  folded = false,
 }: {
   plan: TeamPlan;
   reviewer: string;
   personal?: boolean;
   onAdjust?: (agent: TeamAgentDraft) => void;
   locked?: boolean;
+  folded?: boolean;
 }) {
   const { t, i18n } = useTranslation();
+  const [open, setOpen] = useState(false);
   const routines = teamRoutines(plan);
   const channelOf = (a: TeamAgentDraft) => (personal ? "" : a.channel);
+  const more = routines.length > 0 || plan.skills.length > 0 || Boolean(plan.approvals);
+  const shown = !folded || open;
   return (
     <div className="tp-body">
       <ul className="tp-agents">
@@ -213,7 +219,12 @@ export function TeamPlanBody({
           </li>
         ))}
       </ul>
-      {routines.length > 0 && (
+      {folded && more && (
+        <RequestMore open={open} onClick={() => setOpen(!open)}>
+          {t("approval.seeDetails")}
+        </RequestMore>
+      )}
+      {shown && routines.length > 0 && (
         <section className="tp-section" aria-label={t("teamPlan.card.routines")}>
           <h4 className="tp-section__title">{t("teamPlan.card.routines")}</h4>
           <ul>
@@ -231,7 +242,7 @@ export function TeamPlanBody({
           </ul>
         </section>
       )}
-      {plan.skills.length > 0 && (
+      {shown && plan.skills.length > 0 && (
         <section className="tp-section" aria-label={t("teamPlan.card.skills")}>
           <h4 className="tp-section__title">{t("teamPlan.card.skills")}</h4>
           <ul>
@@ -246,7 +257,7 @@ export function TeamPlanBody({
           </ul>
         </section>
       )}
-      {plan.approvals && (
+      {shown && plan.approvals && (
         <p className="tp-note ac-iconline">
           <Icon name="shield" size={16} />
           <span>{plan.approvals}</span>
@@ -256,7 +267,7 @@ export function TeamPlanBody({
   );
 }
 
-/** "3 agents · 2 new channels · 3 routines"; a personal workspace counts no channels (ADR 0159). */
+/** "3 agents · 2 new channels · 3 routines" (a template's summary); a personal workspace counts no channels (ADR 0159). */
 const countsText = (t: TFunction, plan: TeamPlan, personal: boolean) => {
   const n = teamCounts(plan);
   return [
@@ -399,6 +410,7 @@ export function TeamPlanCardView({ message, card }: { message: Message; card: Te
               personal={personal}
               onAdjust={decides ? setAdjusting : undefined}
               locked={busy}
+              folded
             />
             {open && card.error && (
               <p className="rq__error" role="alert">
@@ -454,7 +466,6 @@ export function TeamPlanCardView({ message, card }: { message: Message; card: Te
             </>
           )
         }
-        end={open && <span className="small muted">{countsText(t, plan, personal)}</span>}
         what={names}
       />
       {status === "created" && (

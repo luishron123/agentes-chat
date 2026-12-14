@@ -111,7 +111,8 @@ export function TimeGrid({
     const el = scroller.current;
     if (!el || loading || scrolledFor.current === daysKey) return;
     scrolledFor.current = daysKey;
-    el.scrollTop = (initialScrollMinutes(items, days) / 60) * HOUR_PX;
+    // 8 above the hour's line: its label stands half over the line, so the first one in sight shows whole.
+    el.scrollTop = (initialScrollMinutes(items, days) / 60) * HOUR_PX - 8;
   }, [daysKey, loading]);
 
   // How tall each block and reminder is drawn: a name that wraps reaches past its slot, and what starts under it

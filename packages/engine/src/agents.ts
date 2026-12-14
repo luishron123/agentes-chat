@@ -134,6 +134,10 @@ export interface AgentInput {
   autonomyBrakes?: Partial<AutonomySettings>;
   /** How much it asks before acting (ADR 0173): its own choice; null follows the workspace's. */
   approvalsLevel?: ApprovalsLevel | null;
+  /** Its voice in calls (ADR 0298), one of the voice service's; null: the service picks one when it first joins. */
+  voiceId?: string | null;
+  /** How lively its face is in calls (ADR 0298). */
+  callLook?: "calm" | "natural" | "expressive";
 }
 
 /**
@@ -341,7 +345,7 @@ export async function createAgent(
    * `via`: the agent whose card it was created from (the audit's "via"). `asksAlways`: it asks a person before every
    * tool call, whoever creates it: asking more is never wider, so this needs no `manage_agents` (an import's own level).
    */
-  options: { remember?: boolean; via?: string; pubsub?: PubSub; asksAlways?: boolean } = {},
+  options: { remember?: boolean; via?: string; pubsub?: PubSub; asksAlways?: boolean; fromPackage?: boolean } = {},
 ): Promise<Agent> {
   const membership = await requirePermission(db, actorId, orgId, "create_agents");
   const { autonomy, audienceMode, audience, editors, appearance, setup, approvalsLevel, ...fields } = input;
@@ -398,7 +402,7 @@ export async function createAgent(
   // A personal workspace's agent starts with broad access (ADR 0159 §3a): every app connected there and its
   // calendar. Only from someone who may give access, so a family member's own agent starts as a team's does.
   // Sensitive tools still ask a person on every call; mail, databases and the computer keep their own switches.
-  const broad = personal && can(membership, "manage_agents");
+  const broad = !options.fromPackage && personal && can(membership, "manage_agents");
   let agent: Agent;
   try {
     // One transaction: a value refused on the way (a role of its audience that isn't the workspace's) makes no agent.
@@ -449,7 +453,12 @@ export async function createAgent(
         tx,
         orgId,
         made.id,
-        DEFAULT_AGENT_SCOPES.map((scope) => ({ connectionId: null, scope })),
+        // Imported instructions start with workspace tools only. The owner can grant computer and other access later.
+        DEFAULT_AGENT_SCOPES.filter(
+          (scope) =>
+            !options.fromPackage ||
+            ["context", "memory", "issues", "drive", "skills", "wiki"].includes(scope.split(":")[0] ?? ""),
+        ).map((scope) => ({ connectionId: null, scope })),
       );
       if (broad) {
         const apps = await tx
@@ -474,7 +483,7 @@ export async function createAgent(
         );
       }
       // Its owner's personal connections go on for it, as for their other agents (ADR 0099 addendum).
-      if (made.ownerUserId) {
+      if (made.ownerUserId && !options.fromPackage) {
         const own = await tx
           .select({ id: connectorConnections.id })
           .from(connectorConnections)
@@ -608,7 +617,7 @@ function refuseRightHandFields(agent: Pick<Agent, "builtin">, patch: Partial<Age
 const OWNER_MODEL_FIELDS: ReadonlySet<string> = new Set(["model", "credentialId"]);
 
 /** What whoever edits an agent changes (`editsAgent`, ADR 0085 addendum of 2026-11-17): how it works, not its reach. */
-const EDITOR_FIELDS: ReadonlySet<string> = new Set(["instructions", "role"]);
+const EDITOR_FIELDS: ReadonlySet<string> = new Set(["instructions", "role", "voiceId", "callLook"]);
 
 /**
  * Who may make this change of an agent's fields: who manages it anything (`managesAgent`); who edits it its
@@ -1059,6 +1068,10 @@ export const agentView = (a: Agent) => ({
   approvalsLevel: a.approvalsLevel,
   /** Whether that level is its own choice; false: it follows the workspace's. */
   approvalsLevelOwn: a.approvalsLevelOwn,
+  /** Its voice in calls (ADR 0298); null: none chosen yet. */
+  voiceId: a.voiceId ?? null,
+  /** How lively its face is in calls. */
+  callLook: a.callLook,
   createdAt: a.createdAt,
 });
 

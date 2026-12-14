@@ -25,6 +25,7 @@
     "catalog:capture": "bun scripts/catalog/capture.ts",
     "catalog:compare": "bun scripts/catalog/compare.ts",
     "sync:unavailable": "bun scripts/unavailable-page.ts",
+    "sync:start-page": "bun apps/server/scripts/start-page.ts",
     "ci:local": "bash scripts/ci-local.sh",
     "db:generate": "cd packages/db && bunx drizzle-kit generate --name",
     "docs:env": "bun run --filter '@agenteschat/config' docs",
@@ -63,6 +64,7 @@
     "react-native-screens@4.30.0": "patches/react-native-screens@4.30.0.patch",
     "@legendapp/list@3.9.2": "patches/@legendapp%2Flist@3.9.2.patch",
     "react-native-pdf-light@3.2.1": "patches/react-native-pdf-light@3.2.1.patch",
+    "expo-notifications@58.1.5": "patches/expo-notifications@58.1.5.patch",
     "expo-router@58.0.23": "patches/expo-router@58.0.23.patch",
     "expo-widgets@58.0.29": "patches/expo-widgets@58.0.29.patch"
   },

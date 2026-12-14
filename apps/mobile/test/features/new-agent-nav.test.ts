@@ -3,7 +3,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AgentProposal } from "@agenteschat/client";
 import { IMPORT_AGENTS_HREF, IMPORT_PREVIEW_HREF } from "../../src/features/agents/import";
-import { flowDepth, NEW_AGENT_CARD_HREF } from "../../src/features/agents/new-agent";
+import {
+  flowDepth,
+  NEW_AGENT_CARD_HREF,
+  NEW_AGENT_SETUP_HREF,
+  NEW_AGENT_STEPS,
+  newAgentStepLine,
+} from "../../src/features/agents/new-agent";
 import {
   draftDirty,
   editNewAgent,
@@ -32,13 +38,22 @@ const START: NewAgentStart = {
   mail: {},
 };
 
-describe("Criar agente is real navigation: the list, its card pushed over it", () => {
-  test("the list, the card and the import are routes of their own, pushed with the stack's bar and back", () => {
-    for (const name of ["new-agent/index", "new-agent/card", "new-agent/import", "new-agent/import-preview"])
+describe("Criar agente is real navigation: the list, its AI and apps, its card, each pushed over the one before", () => {
+  test("the steps and the import are routes of their own, pushed with the stack's bar and back", () => {
+    for (const name of [
+      "new-agent/index",
+      "new-agent/setup",
+      "new-agent/card",
+      "new-agent/import",
+      "new-agent/import-preview",
+    ])
       expect({ name, pushed: pushedByDefault(name) }).toEqual({ name, pushed: true });
+    expect(NEW_AGENT_SETUP_HREF).toBe("/new-agent/setup");
     expect(NEW_AGENT_CARD_HREF).toBe("/new-agent/card");
+    expect(route("new-agent/setup")).toContain("<NewAgentSetupScreen />");
     expect(route("new-agent/card")).toContain("<NewAgentCardScreen />");
-    // The four steps are gone: the card holds what they asked, one screen after the list.
+    // The web dialog's three steps (ADR 0164): the old four screens stay gone.
+    expect(NEW_AGENT_STEPS).toEqual(["start", "setup", "card"]);
     for (const step of ["role", "identity", "instructions", "review"])
       expect(existsSync(join(MAIN, `new-agent/${step}.tsx`))).toBe(false);
     expect(IMPORT_AGENTS_HREF).toBe("/new-agent/import");
@@ -48,6 +63,7 @@ describe("Criar agente is real navigation: the list, its card pushed over it", (
   });
 
   test("finishing leaves the flow's screens at once, down to its first one, never a flow under it", () => {
+    expect(flowDepth(["(tabs)", "chat/[channelId]", "new-agent/index", "new-agent/setup", "new-agent/card"])).toBe(3);
     expect(flowDepth(["(tabs)", "chat/[channelId]", "new-agent/index", "new-agent/card"])).toBe(2);
     // A card opened by its address is the flow's first screen.
     expect(flowDepth(["(tabs)", "chat/[channelId]", "new-agent/index"])).toBe(1);
@@ -58,10 +74,31 @@ describe("Criar agente is real navigation: the list, its card pushed over it", (
   });
 });
 
+describe("where the flow stands", () => {
+  test("each step's line says its place and its name, in each language", async () => {
+    const pt = await translator("pt-BR");
+    expect(NEW_AGENT_STEPS.map((step) => newAgentStepLine(pt, step))).toEqual([
+      "Passo 1 de 3 · Como começar",
+      "Passo 2 de 3 · IA e apps",
+      "Passo 3 de 3 · Personalizar",
+    ]);
+    const en = await translator("en");
+    expect(newAgentStepLine(en, "card")).toBe("Step 3 of 3 · Make it yours");
+  });
+});
+
 describe("the draft the list and the card share", () => {
   test("starts on the list from scratch, on a card with an example, or on a proposal's card", () => {
     const fresh = startNewAgent({ ...START, channelId: "c1" });
-    expect(fresh).toMatchObject({ pick: "zero", name: "", what: "", instructions: "", asked: ["c1"], apps: null });
+    expect(fresh).toMatchObject({
+      pick: "zero",
+      name: "",
+      what: "",
+      role: null,
+      instructions: "",
+      asked: ["c1"],
+      apps: null,
+    });
     expect(fresh.channelIds).toBeNull();
     expect(draftDirty(fresh)).toBe(false);
     const example = startNewAgent({ ...START, what: "Answers the support inbox" });
@@ -109,14 +146,15 @@ describe("the draft the list and the card share", () => {
     });
     const picked = newAgentNow();
     expect(picked && draftDirty(picked)).toBe(false);
-    // Typed on the card, then back to the list and the same row: what was typed stays.
-    editNewAgent({ name: "Clarinha", touched: true });
+    // Typed on the card, then back to the list and the same row: what was typed stays, its role too.
+    editNewAgent({ name: "Clarinha", role: "Secretária da casa", touched: true });
     pickNewAgent("clara", pickWords(t, "clara"));
-    expect(newAgentNow()?.name).toBe("Clarinha");
+    expect(newAgentNow()).toMatchObject({ name: "Clarinha", role: "Secretária da casa" });
     // Another row starts over from its own words; a team's role brings its agent and its instructions.
     pickNewAgent("dev", pickWords(t, "dev"));
     expect(newAgentNow()).toMatchObject({
       pick: "dev",
+      role: null,
       name: "Ada",
       what: t("newAgent.hello.dev"),
       instructions: t("newAgent.roles.dev.instructions"),
@@ -166,7 +204,9 @@ describe("no fake back anywhere in the flow", () => {
     expect(screen).not.toContain("setImporting");
     expect(screen).not.toContain("closeImport");
     expect(screen).not.toContain("newAgent.backToChat");
-    // A row opens its card, pushed; no step count under the bar's title, no import row on the list.
+    // A row opens its AI and apps, pushed, whose Continuar pushes the card; where the flow stands is a line of the
+    // page, never under the bar's title; no import row on the list.
+    expect(screen).toContain("router.push(NEW_AGENT_SETUP_HREF);");
     expect(screen).toContain("router.push(NEW_AGENT_CARD_HREF);");
     expect(screen).not.toContain("subtitle=");
     expect(screen).not.toContain("IMPORT_AGENTS_HREF");

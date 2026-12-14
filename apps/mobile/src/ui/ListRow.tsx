@@ -1,12 +1,12 @@
 import { type ReactNode, useState } from "react";
 import { type LayoutChangeEvent, Platform, type PressableProps, StyleSheet, type TextStyle, View } from "react-native";
 import { Icon } from "./Icon";
-import { listRowBand, pastTwoLines } from "./list-row";
+import { listRowAccessories, listRowBand, pastTwoLines } from "./list-row";
 import { Disclosure } from "./RowMarks";
 import { RowPressable } from "./RowPressable";
 import { rippleOf } from "./ripple";
 import { os, Text, textLineOf } from "./Text";
-import { useFontScale } from "./text-scale";
+import { useRowType } from "./text-scale";
 import { useTheme } from "./theme";
 import { weights } from "./type-scale";
 
@@ -20,8 +20,6 @@ export const LIST_AVATAR = 40;
 const SIDE = 16;
 /** The gap between the avatar and the text. */
 const GAP = 12;
-/** The unread dot sits nearer the text than the row's gap. */
-const DOT_GAP = 10;
 /** The gap between the title's line and what is under it (`tx`). */
 const LINE_GAP = 2;
 /** Where the hairline between rows starts: the text column (16 + 40 + 12 = 68). */
@@ -76,7 +74,10 @@ export interface ListRowProps extends Omit<PressableProps, "style" | "children">
   trailing?: ReactNode;
   /** A hairline above, inset to the text column (every row but the first; none on Android, whose lists have none). */
   divider?: boolean;
-  /** A red dot on the right, beside the face (unread), as messaging apps do. */
+  /**
+   * A red dot on the right (unread), as messaging apps do: under the time, where a count badge stands (`trailing`), so
+   * every row's time ends on one edge.
+   */
   dot?: boolean;
   /** Something new in it: the name bold, the time and the preview darker. */
   unread?: boolean;
@@ -126,7 +127,8 @@ export function ListRow({
   ...press
 }: ListRowProps) {
   const { colors: c } = useTheme();
-  const fontScale = useFontScale();
+  const { fontScale, fullWidth } = useRowType();
+  const { separate, showDivider, showChevron } = listRowAccessories(os, { fullWidth, titleLines, chevron, divider });
   // The badge or state stays on the preview's first line: centred on a two-line preview it sat between lines. It takes
   // that line's height, no more: as tall as itself it made an unread row's words 2 taller than a read one's.
   const previewLine = textLineOf("small", fontScale, LIST_PREVIEW).height;
@@ -144,6 +146,13 @@ export function ListRow({
       }
     : {};
   const band = { maxHeight: listRowBand(os, leadingSize, { title: titleBox, twoLine, lines: pastTwo ? 3 : 2 }) };
+  const dotMark = dot ? (
+    <View style={[styles.dot, ANDROID ? m3.dot : null, { backgroundColor: ANDROID ? c.danger : c.badge }]} />
+  ) : null;
+  const end = trailing ?? (sub ? dotMark : null);
+  // A row with no second line has the dot on its title's line instead, before the time (a line of its own for it made
+  // the row taller; after the time it moved that time off the list's right edge).
+  const dotOnTitle = end === null ? dotMark : null;
   return (
     <RowPressable
       android_ripple={rippleOf(c.ripple)}
@@ -151,11 +160,20 @@ export function ListRow({
       hold={opens && !ANDROID}
       style={[styles.row, background ? { backgroundColor: background } : null]}
     >
-      {divider && !ANDROID ? <View style={[styles.divider, { backgroundColor: c.separator }]} /> : null}
+      {showDivider ? (
+        <View style={[styles.divider, separate && styles.fullDivider, { backgroundColor: c.separator }]} />
+      ) : null}
       {/* The row's parts on one line, as tall as the taller of the face and the words, centred in the row's 72. */}
-      <View style={styles.line}>
-        <View style={[styles.avatar, band]}>{leading}</View>
-        <View style={styles.tx} {...measure}>
+      <View style={separate ? styles.column : styles.line}>
+        {separate ? (
+          <View style={styles.marks}>
+            {leading}
+            {showChevron ? <Disclosure /> : null}
+          </View>
+        ) : (
+          <View style={[styles.avatar, band]}>{leading}</View>
+        )}
+        <View style={separate ? styles.wideText : styles.tx} {...measure}>
           <View style={styles.l1}>
             {typeof title === "string" && titleAside ? (
               <View style={[styles.shrink, styles.titleRow, { height: titleLine }]}>
@@ -179,22 +197,25 @@ export function ListRow({
             ) : (
               <View style={styles.shrink}>{title}</View>
             )}
-            {time || pinned ? (
+            {time || pinned || dotOnTitle ? (
               <View style={[styles.time, styles.timeRow, { minHeight: titleLine }]}>
+                {dotOnTitle}
                 {pinned ? <Icon name="pin" size={12} color={c.faint} /> : null}
-                <Text
-                  variant={TIME_VARIANT}
-                  // The secondary ink on Android, as Material's trailing text; darker when unread on both.
-                  tone={unread ? "ink2" : ANDROID ? "muted" : "faint"}
-                  style={[LIST_TIME, ANDROID ? ANDROID_TIME : null, unread && styles.unreadTime]}
-                >
-                  {time}
-                </Text>
+                {time ? (
+                  <Text
+                    variant={TIME_VARIANT}
+                    // The secondary ink on Android, as Material's trailing text; darker when unread on both.
+                    tone={unread ? "ink2" : ANDROID ? "muted" : "faint"}
+                    style={[LIST_TIME, ANDROID ? ANDROID_TIME : null, unread && styles.unreadTime]}
+                  >
+                    {time}
+                  </Text>
+                ) : null}
               </View>
             ) : null}
           </View>
           {over}
-          {sub || trailing ? (
+          {sub || end ? (
             <View style={styles.l2}>
               <View style={styles.grow}>
                 {typeof sub === "string" ? (
@@ -205,17 +226,12 @@ export function ListRow({
                   sub
                 )}
               </View>
-              {trailing ? <View style={[styles.trailing, { height: previewLine }]}>{trailing}</View> : null}
+              {end ? <View style={[styles.trailing, { height: previewLine }]}>{end}</View> : null}
             </View>
           ) : null}
         </View>
-        {/* The dot and the chevron stand beside the face, on the same band of the words' first lines. */}
-        {dot ? (
-          <View style={[styles.end, styles.dotEnd, band]}>
-            <View style={[styles.dot, ANDROID ? m3.dot : null, { backgroundColor: ANDROID ? c.danger : c.badge }]} />
-          </View>
-        ) : null}
-        {chevron && !ANDROID ? (
+        {/* The chevron stands beside the face, on the same band of the words' first lines. */}
+        {showChevron && !separate ? (
           <View style={[styles.end, band]}>
             <Disclosure />
           </View>
@@ -236,9 +252,12 @@ const styles = StyleSheet.create({
   // The face, the words and what ends the row, as tall as the taller of the face and the words; the words centred in
   // it, so a line shorter than the face sits on the face's middle.
   line: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: GAP },
+  column: { flex: 1, minWidth: 0, gap: 8 },
+  marks: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  wideText: { gap: LINE_GAP },
+  fullDivider: { left: SIDE },
   divider: { position: "absolute", top: 0, left: LIST_INSET, right: 0, height: StyleSheet.hairlineWidth },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  dotEnd: { marginLeft: DOT_GAP - GAP },
   // The face's column, down the words as far as its band (`listRowBand`), the face in the band's middle: the words'
   // first line, never their middle.
   avatar: { width: LIST_AVATAR, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },

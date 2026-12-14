@@ -407,7 +407,7 @@ describe("uploaded files in the Drive", () => {
     expect(screen().getByRole("dialog", { name: "vendas.png" })).toBeTruthy();
   });
 
-  test("over 50 MB: a translated message and nothing is sent", async () => {
+  test("over 256 MB: a translated message and nothing is sent", async () => {
     const state = seedState();
     const api = createFakeApi(state);
     await renderApp(`/org/${ORG_ID}/drive`, { api });
@@ -416,7 +416,7 @@ describe("uploaded files in the Drive", () => {
     Object.defineProperty(big, "size", { value: MAX_UPLOAD_BYTES + 1 });
     await choose(document.querySelector("input[data-upload-input]") as HTMLInputElement, [big]);
     await settle(4);
-    expect(screen().getByRole("alert").textContent).toContain("“video.png” passa de 50 MB, o limite por arquivo.");
+    expect(screen().getByRole("alert").textContent).toContain("“video.png” passa de 256 MB, o limite por arquivo.");
     expect(state.calls.some((c) => c.method === "artifacts.upload")).toBe(false);
   });
 
@@ -476,9 +476,9 @@ test("a picture (an agent's screenshot): a big viewer, its details in the header
   // The name, its kind's mark and who sent it on the bar with the buttons, the size among the details.
   const bar = dialog.querySelector(".ac-details__bar") as HTMLElement;
   expect(bar.querySelector(".ac-details__title")?.textContent).toBe("tela.png");
-  // Each fact whole (no-break spaces inside one): a narrow head breaks the line between facts.
+  // Each fact whole (no-break spaces inside one): a narrow head breaks the line between facts, each "·" at a line's end.
   expect(bar.querySelector(".ac-details__subtitle .artifact-sheet__byline")?.textContent).toBe(
-    "Walter · agora · 7\u00a0bytes",
+    "Walter\u00a0· agora\u00a0· 7\u00a0bytes",
   );
   expect(within(bar).getByRole("button", { name: "Baixar" })).toBeTruthy();
   expect(dialog.querySelector(".file-view__head, .file-summary")).toBeNull();
@@ -517,7 +517,7 @@ describe("Configurações → Dispositivos (self-host)", () => {
     expect(links).not.toContain("Sandbox");
     const body = document.querySelector(".settings__body") as HTMLElement;
     expect(body.textContent).toContain(
-      "Onde seus agentes trabalham: os computadores e celulares que as pessoas conectam.",
+      "Seus agentes podem trabalhar nos computadores, celulares e navegadores conectados.",
     );
     expect(body.textContent).not.toMatch(/Na nuvem|No seu computador|Computador na nuvem/);
     expect(screen().getByRole("button", { name: "Conectar um dispositivo" })).toBeTruthy();
@@ -996,7 +996,7 @@ describe("the computer page: pause, folders and tools (ADR 0036)", () => {
     menu = await openMenu(within(folderRow(DOCS)).getByRole("button", { name: "Ações de Documents" }));
     await click(within(menu).getByRole("menuitem", { name: "Remover para todos" }));
     dialog = screen().getByRole("dialog", { name: "Remover Documents?" });
-    expect(dialog.textContent).toContain("só no próprio computador");
+    expect(dialog.textContent).toContain("Só o próprio computador pode liberar de novo.");
     await click(within(dialog).getByRole("button", { name: "Remover" }));
     await settle(4);
     expect(reduceCalls(state)[1]).toEqual([ORG_ID, m.id, { removeFolder: { path: DOCS } }]);
@@ -1045,7 +1045,9 @@ describe("the computer page: pause, folders and tools (ADR 0036)", () => {
     const tools = screen().getByRole("region", { name: "Ferramentas" });
     const claude = tools.querySelector('[data-tool="claude"]') as HTMLElement;
     const codex = tools.querySelector('[data-tool="codex"]') as HTMLElement;
-    expect(claude.textContent).toContain("Ligado");
+    // An owner's on tool says its state with its button ("Desligar"): no "Ligado" chip beside it.
+    expect(within(claude).getByRole("button", { name: /^Desligar/ })).toBeTruthy();
+    expect(claude.textContent).not.toContain("Ligado");
     expect(codex.textContent).toContain("Desligado");
     expect(within(codex).queryByRole("button", { name: /^Desligar/ })).toBeNull();
     // Each tool is its name and its ⓘ; that Commands reach past the allowed folders stays in view while it's on.
@@ -1338,7 +1340,7 @@ describe("agent page: which computer", () => {
     const i18n = createI18n("pt-BR");
     const t = i18n.t.bind(i18n);
     expect(errorText(t, new ApiError(413, "artifact.file_too_large", "too large"))).toBe(
-      "O arquivo passa de 50 MB, o limite por arquivo.",
+      "O arquivo passa de 256 MB, o limite por arquivo.",
     );
     expect(errorText(t, new ApiError(500, "boom", "Server exploded"))).toBe(
       "Algo deu errado do nosso lado. Tente de novo daqui a pouco.",

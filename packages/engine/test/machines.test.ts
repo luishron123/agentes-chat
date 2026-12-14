@@ -58,6 +58,7 @@ import {
   setAgentCoAuthor,
   setAgentComputerTarget,
   setMyLocale,
+  setOrgAccent,
   setServerStartedAt,
   shownMaintenance,
   shownMoving,
@@ -629,9 +630,14 @@ describe("a runner that dies mid-request (brain turns never stay working)", () =
     expect((await row())?.browserTraffic).toMatchObject(more);
   });
 
-  test("a disk past 85% tells the admins once each time it crosses; the page shows the disk and the shared folder", async () => {
-    f = await setup({ machines: true });
-    const hub = f.machineHub as MachineHub;
+  test("a disk past 85%, then 95%, tells who connected it once a line each time it crosses, by email for the Cloud's own; the page shows the disk", async () => {
+    f = await setup();
+    const hub = createMachineHub({
+      db: f.db,
+      pubsub: f.pubsub,
+      readyEmail: { publicUrl: "https://chat.example.com", gateway: f.gateway },
+    });
+    hubs.push(hub);
     const paired = await pair();
     const runner = fakeRunner(hub);
     await runner.hello(paired.token);
@@ -677,10 +683,32 @@ describe("a runner that dies mid-request (brain turns never stay working)", () =
     await runner.frame({ type: "pong", at: 7, load: { ...base, diskFreeGb: 9, diskUse: 0.86 } });
     expect(await warnings()).toHaveLength(1);
 
-    // Back under 80%, then over the line again: a new notice.
-    await runner.frame({ type: "pong", at: 8, load: { ...base, diskFreeGb: 30, diskUse: 0.7 } });
-    await runner.frame({ type: "pong", at: 9, load: { ...base, diskFreeGb: 5, diskUse: 0.95 } });
+    // A paired computer is its owner's: no email. The workspace's own Cloud computer emails its admins.
+    const emails = async () =>
+      (await f.db.select().from(schema.outbox))
+        .filter((j) => j.kind === "email.send")
+        .map((j) => (j.payload as { template: { level: string; url: string } }).template);
+    expect(await emails()).toEqual([]);
+    await f.db.update(schema.machines).set({ kind: "managed" }).where(eq(schema.machines.id, paired.machineId));
+
+    // The second line is heard once, however long it stays past it.
+    await runner.frame({ type: "pong", at: 8, load: { ...base, diskFreeGb: 4, diskUse: 0.96 } });
+    await runner.frame({ type: "pong", at: 9, load: { ...base, diskFreeGb: 3, diskUse: 0.97 } });
+    await runner.frame({ type: "pong", at: 10, load: { ...base, diskFreeGb: 12, diskUse: 0.88 } });
     expect(await warnings()).toHaveLength(2);
+    expect(await emails()).toEqual([
+      expect.objectContaining({
+        level: "last",
+        usedGb: 96,
+        sizeGb: 100,
+        url: `https://chat.example.com/org/${f.org.id}/settings/storage`,
+      }),
+    ]);
+
+    // Back under 80%, then past both lines at once: one notice.
+    await runner.frame({ type: "pong", at: 11, load: { ...base, diskFreeGb: 30, diskUse: 0.7 } });
+    await runner.frame({ type: "pong", at: 12, load: { ...base, diskFreeGb: 5, diskUse: 0.95 } });
+    expect(await warnings()).toHaveLength(3);
   });
 
   test("a computer without Google Chrome tells who connected it once each time it goes missing; the Cloud's is reported", async () => {
@@ -2651,6 +2679,27 @@ test("the start-page language follows the responsible person and changes reach t
   expect((await machineAgents(f.db, f.org.id, paired.machineId)).find((a) => a.id === agent.id)?.locale).toBe("ja");
   await setMyLocale(f.db, f.owner.id, "en", false, f.pubsub);
   expect((await machineAgents(f.db, f.org.id, paired.machineId)).find((a) => a.id === agent.id)?.locale).toBe("en");
+});
+
+test("the workspace's accent goes with its agents, and a new one reaches the runner", async () => {
+  f = await setup({ machines: true });
+  const paired = await pair();
+  const agent = await createAgent(
+    f.db,
+    f.owner.id,
+    f.org.id,
+    { name: "Ada", handle: "ada-accent" },
+    { model: "claude-sonnet-5-5" },
+  );
+  await setAgentComputerTarget(deps(), f.owner.id, f.org.id, agent.id, paired.machineId);
+  const accent = async () =>
+    (await machineAgents(f.db, f.org.id, paired.machineId)).find((a) => a.id === agent.id)?.accent;
+  expect(await accent()).toBeUndefined();
+  const signals: unknown[] = [];
+  f.pubsub.subscribe(MACHINE_CONTROL_TOPIC, (e) => signals.push(e));
+  await setOrgAccent(f, f.owner.id, f.org.id, "#F97316");
+  expect(await accent()).toBe("#f97316");
+  expect(signals).toContainEqual({ type: "machine.agents", orgId: f.org.id });
 });
 
 test("an agent whose brain's shell runs in its CLI's own sandbox has no containers service (ADR 0169)", async () => {

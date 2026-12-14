@@ -16,9 +16,6 @@ export const STUCK_STEPS_MS = [12_000, 24_000, 36_000] as const;
 
 export type StuckAction = "reload" | "fresh" | "say";
 
-/** How long the sky takes to fill from a showing: from then on it is drawn full. */
-export const SKY_FILL_MS = 1800;
-
 /**
  * What the cover does now, `waited` ms into a showing with `taken` steps already done; null: nothing new. One step
  * per check, in order: a check that comes late (the window was hidden) still loads again before it says anything.

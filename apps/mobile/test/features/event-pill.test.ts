@@ -84,6 +84,19 @@ describe("the event pill", () => {
     expect(src("ui/index.ts")).toContain('} from "./EventPill";');
   });
 
+  test("inside a message it starts where the words start, its actions under it from the same edge, as the web's", () => {
+    const pill = src("ui/EventPill.tsx");
+    expect(pill).toContain("const start = startProp ?? inMessage;");
+    expect(pill).toContain('start: { alignItems: "flex-start" },');
+    expect(pill).toContain("mainStart: { paddingLeft: 0 },");
+    expect(pill).toContain('underStart: { alignItems: "flex-start", marginLeft: -UNDER_SLOP_X },');
+    expect(pill).toContain('wrapStart: { justifyContent: "flex-start" },');
+    // Every part of a message row, never a line standing alone in the conversation (`EventLine`).
+    const row = src("features/chat/MessageRow.tsx");
+    expect(row).toContain("<EventPillStart.Provider value>");
+    expect(src("features/chat/EventLine.tsx")).not.toContain("EventPillStart");
+  });
+
   test("actions under the sentence keep the room the sentence has over it: 7 from the frame's edge (#8)", () => {
     const pill = src("ui/EventPill.tsx");
     expect(pill).toContain("const MAIN_Y = 6;");
@@ -122,7 +135,9 @@ describe("the event pill", () => {
     expect(decide).toContain("main.current?.offsetHeight");
     expect(pill).not.toContain("onTextLayout");
     expect(pill).not.toContain("setActionsWidth");
-    expect(pill).toContain("<View ref={main} style={[styles.main, stacked ? null : styles.mainBeside]}>");
+    expect(pill).toContain(
+      "<View ref={main} style={[styles.main, stacked ? null : styles.mainBeside, start ? styles.mainStart : null]}>",
+    );
   });
 
   test("an action is a finger's 44 beside the sentence and under it, and lights only once the press holds", () => {
@@ -187,13 +202,14 @@ describe("the event pill", () => {
 });
 
 describe("a request still waiting, as a pill", () => {
-  test("waiting: the words in ink, no border of any colour; primary: a soft attention tint", () => {
+  test("waiting: the words in ink, no border of any colour; primary: the kit's small button, as on the web", () => {
     const pill = src("ui/EventPill.tsx");
     expect(pill).toContain('tone={waiting ? "ink" : "ink2"}');
     expect(pill).not.toContain("borderColor");
-    expect(pill).toContain("withAlpha(c.amber, pressed ? 0.18 : 0.1)");
-    expect(pill).toContain('tone={primary ? "ink" : "ink2"}');
-    // Beside the sentence the tint is a rounded plate, never a square block.
+    // One look for the viewer's next step: no amber tint of its own, the kit's button (AgentReceipts' look too).
+    expect(pill).not.toContain("c.amber");
+    expect(pill).toMatch(/<Button\s+variant="secondary"\s+size="sm"/);
+    // A press beside the sentence is a rounded plate, never a square block.
     expect(pill).toContain("borderRadius: Math.round(ACTION_H * 0.3),");
   });
 

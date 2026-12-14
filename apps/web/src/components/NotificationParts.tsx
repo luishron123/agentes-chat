@@ -172,6 +172,8 @@ type WhatKey =
   | "answered"
   | "answeredIn"
   | "dm"
+  | "callIncoming"
+  | "callMissed"
   | "question"
   | "issueAssigned"
   | "issueComment"
@@ -300,6 +302,10 @@ export function Headline({
       return label ? k("replied", { names, label, count }) : k("repliedThread", { names, count });
     case "dm":
       return k("dm", { name });
+    case "call_incoming":
+      return k("callIncoming", { name });
+    case "call_missed":
+      return k("callMissed", { name });
     case "agent_reply":
       return label ? k("answeredIn", { name, label }) : k("answered", { name });
     case "agent_question":

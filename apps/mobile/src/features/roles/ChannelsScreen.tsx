@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { GroupedFooter, GroupedHeader, GroupedList, GroupedRow, SearchField, useToast } from "@/ui";
+import { GroupedFooter, GroupedHeader, GroupedList, GroupedRow, rowFace, SearchField, useToast } from "@/ui";
 import { router } from "@/ui/navigation";
 import { Note } from "../ai/parts";
 import { SettingsPage } from "../settings/parts";
@@ -167,7 +167,10 @@ export function RoleChannelsScreen({ roleId }: { roleId: string }) {
         <>
           {groups.map((g) => (
             <View key={g.id ?? "none"}>
-              <GroupedHeader>{g.name ?? t("mobile.roles.channels.ungrouped")}</GroupedHeader>
+              {/* Channels in no category, alone: the page's header above already names the list. */}
+              {groups.length === 1 && !g.id ? null : (
+                <GroupedHeader>{g.name ?? t("mobile.roles.channels.ungrouped")}</GroupedHeader>
+              )}
               <GroupedList>
                 {g.channels.map((c) => {
                   const fixed = isGeneral(c) || !managesChannel(c, viewer.userId, org);
@@ -177,10 +180,12 @@ export function RoleChannelsScreen({ roleId }: { roleId: string }) {
                       icon={c.visibility === "public" ? "hash" : "lock"}
                       label={`#${c.name}`}
                       labelLines={0}
-                      sub={channelAudienceLine(t, c, data.roles)}
+                      // #general can't be taken off: its line says why, where the others say who sees them.
+                      sub={isGeneral(c) ? t("mobile.roles.channels.general") : channelAudienceLine(t, c, data.roles)}
                       subLines={2}
                       media
                       checked={channelTicked(role, c)}
+                      many
                       faint={fixed}
                       disabled={locked || (save.isPending && save.variables?.channelId === c.id)}
                       onPress={() => void tap(c)}
@@ -297,12 +302,13 @@ export function ChannelWhoScreen({ roleId, channelId }: { roleId: string; channe
               return (
                 <GroupedRow
                   key={r.id}
-                  leading={<CargoMark role={r} size={30} />}
+                  leading={<CargoMark role={r} size={rowFace(30)} />}
                   label={r.name}
                   labelLines={0}
                   sub={count ? t("rolesPage.people", { count }) : t("mobile.roles.nobody")}
                   media
                   checked={who.roleIds.has(r.id)}
+                  many
                   onPress={() => {
                     tapHaptic();
                     setEdit((e) => {

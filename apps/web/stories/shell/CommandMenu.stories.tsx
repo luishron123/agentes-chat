@@ -34,13 +34,16 @@ export const Open: StoryObj = screen(path, {
 });
 
 /** A query that narrows the list to an agent and the ways to ask her. */
-export const Results: StoryObj = screen(path, {
-  play: async () => {
-    await userEvent.type(await openPalette(), "ada");
-    const [ada] = await page().findAllByRole("option", { name: /Ada/ }, { timeout: 5000 });
-    await expect(ada).toBeVisible();
-  },
-});
+export const Results: StoryObj = {
+  ...screen(path, {
+    play: async () => {
+      await userEvent.type(await openPalette(), "ada");
+      const [ada] = await page().findAllByRole("option", { name: /Ada/ }, { timeout: 5000 });
+      await expect(ada).toBeVisible();
+    },
+  }),
+  tags: ["narrow"],
+};
 
 /** A query nothing answers to: the list offers to ask an agent. */
 export const NoResults: StoryObj = screen(path, {
@@ -67,14 +70,17 @@ export const HeaderSearchIdle: StoryObj = screen(path, {
 HeaderSearchIdle.name = "Header search idle";
 
 /** The header's search with a query typed and the results panel open. A phone sorts them from a menu, opened here. */
-export const HeaderSearchResults: StoryObj = screen(path, {
-  play: async () => {
-    await userEvent.type(await openHeaderSearch(), "login{Enter}");
-    const [sort] = await page().findAllByLabelText("Sort", {}, { timeout: 5000 });
-    await expect(sort).toBeVisible();
-    if (!window.matchMedia(COMPACT_QUERY).matches) return;
-    await userEvent.click(page().getByRole("button", { name: "Sort" }));
-    await expect(await page().findByRole("menu", {}, { timeout: 5000 })).toBeVisible();
-  },
-});
+export const HeaderSearchResults: StoryObj = {
+  ...screen(path, {
+    play: async () => {
+      await userEvent.type(await openHeaderSearch(), "login{Enter}");
+      const [sort] = await page().findAllByLabelText("Sort", {}, { timeout: 5000 });
+      await expect(sort).toBeVisible();
+      if (!window.matchMedia(COMPACT_QUERY).matches) return;
+      await userEvent.click(page().getByRole("button", { name: "Sort" }));
+      await expect(await page().findByRole("menu", {}, { timeout: 5000 })).toBeVisible();
+    },
+  }),
+  tags: ["narrow"],
+};
 HeaderSearchResults.name = "Header search results";

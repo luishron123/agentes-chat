@@ -44,6 +44,7 @@ const COMMANDS: &[&str] = &[
     "cover_hold",
     "cover_server",
     "cover_details",
+    "window_button",
     "this_mac_listening",
     "local_server_status",
     "local_server_install",

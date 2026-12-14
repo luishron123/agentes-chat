@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ActivityIndicator, Text as RNText, StyleSheet, type TextStyle, View } from "react-native";
 import type { IconName } from "./Icon";
 import { PressScale } from "./PressScale";
-import { type AppColors, withAlpha } from "./palette";
+import { disabledButton, withAlpha } from "./palette";
 import { controlRadius } from "./radius";
 import { TOUCH } from "./rhythm";
 import { os, systemText } from "./Text";
@@ -164,14 +164,6 @@ export function primaryLook(theme: Pick<Theme, "colors">) {
   };
 }
 
-/**
- * A disabled button on Android, Material 3's: its fill the ink at 10% (DisabledContainerOpacity) and its words the ink
- * at 38% (DisabledLabelTextOpacity), whatever its variant. iOS dims the whole button instead.
- */
-export function disabledLook(colors: Pick<AppColors, "ink">) {
-  return { fill: withAlpha(colors.ink, 0.1), text: withAlpha(colors.ink, 0.38) };
-}
-
 /** The words on a tinted primary (`tint`): white, as on the agent's colored faces. */
 export const TINT_TEXT = "#ffffff";
 
@@ -189,8 +181,7 @@ const TEXT_PAD = 12;
  * haptic. Primary is the ink, solid (or a color of its own, `tint`, under white words); secondary a tonal fill
  * (`tonal`); ghost and text the ink's words (or the muted color's, `muted`) with no fill. A request's decision in the
  * conversation is its own size (`ask`): a capsule. On Android it is Material 3's (`BUTTON_SIZES`): it keeps its size
- * and ripples in its words' color, with no haptic, and disabled it takes Material's colors (`disabledLook`) rather than
- * fading.
+ * and ripples in its words' color, with no haptic.
  */
 export function Button({
   variant,
@@ -212,9 +203,11 @@ export function Button({
   const s = BUTTON_SIZES[size];
   const primary = variant === "primary";
   const look = primaryLook(theme);
-  const off = ANDROID && disabled ? disabledLook(colors) : null;
+  const off = disabledButton(colors, disabled, loading);
   const textColor = off
-    ? off.text
+    ? primary || variant === "secondary"
+      ? off.text
+      : colors.faint
     : primary
       ? tint
         ? TINT_TEXT
@@ -245,7 +238,6 @@ export function Button({
         {
           borderRadius: s.radius,
           alignSelf: wide ? "stretch" : "flex-start",
-          opacity: disabled && !ANDROID ? 0.5 : 1,
         },
         pullBack ? { marginHorizontal: -TEXT_PAD } : null,
       ]}

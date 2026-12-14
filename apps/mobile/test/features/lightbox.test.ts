@@ -118,7 +118,16 @@ describe("lightbox geometry", () => {
     expect(rubberBand(-50, 200, 0.8)).toBeCloseTo(-rubberBand(50, 200, 0.8));
   });
 
-  test("let go fast, the direction decides; slow, the distance", () => {
+  test("cancelling a pull or starting a pinch always restores the picture", () => {
+    expect(pullCloses(350, 1800, true)).toBe(false);
+    expect(pullCloses(-200, -650, true)).toBe(false);
+    expect(pullCloses(0, 3000)).toBe(false);
+    expect(pullCloses(-8, -1100)).toBe(false);
+    expect(pullCloses(20, 250)).toBe(false);
+    expect(pullCloses(-20, -250)).toBe(false);
+  });
+
+  test("let go fast, the flick carries the picture; slow, the distance decides", () => {
     expect(pullCloses(30, 900)).toBe(true);
     expect(pullCloses(-30, -900)).toBe(true);
     // A flick back the other way keeps it open.
@@ -225,7 +234,9 @@ describe("lightbox on the UI thread", () => {
       expect({ name, guarded: body.includes("try {") && body.includes("catch") }).toEqual({ name, guarded: true });
     }
     // The opening's spring never starts once a close was asked for.
-    expect(lightbox).toContain("if (closing.value) return;\n      progress.value = box ? withSpring(1, SPRING)");
+    expect(lightbox).toMatch(
+      /requestAnimationFrame\(\(\) => \{\s*if \(closing\.value\) return;\s*const box = animated \? measureIn/,
+    );
   });
 
   test("the app's worklets hand the JS thread only functions made there, never one made on the UI thread", () => {

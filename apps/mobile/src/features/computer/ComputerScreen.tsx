@@ -32,6 +32,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ComputerPortrait } from "@/computer/ComputerPortrait";
 import { useOrg } from "@/providers/org";
 import { type IconName, LineIcon, Text, useToast } from "@/ui";
+import { openAgentView } from "../agents/AgentProfileScreen";
 import { BrowserCard } from "../browser/BrowserCard";
 import { HeaderPill, LEAD_AURA, LEAD_RADIUS } from "../chat/HeaderPill";
 import { useDevices } from "../devices/queries";
@@ -320,8 +321,7 @@ function ComputerView({ agentId, onLeave }: { agentId: string; onLeave: (held: B
     // The workspace's computer is ready and this agent gets it at its first hello, or it wakes: a moment more.
     body = <Cover sky spinner color={agentLook(agent).color} text={t("agentComputer.state.opening", g)} />;
   } else if (stage === "noComputer") {
-    sub = t("agentComputer.status.noComputer");
-    // Who may choose one does it here, on the screen's own capsule, never sent to the website.
+    // The cover says it (no sub-line saying it again). Who may choose one does it here, on the screen's own capsule, never sent to the website.
     body = (
       <Cover
         art={<AgentFace agentId={agentId} size={44} framed={false} live={false} mode="rest" />}
@@ -335,7 +335,13 @@ function ComputerView({ agentId, onLeave }: { agentId: string; onLeave: (held: B
       <Cover
         icon="eyeoff"
         text={t("agentComputer.state.noScreen", g)}
-        help={manages ? t("agentComputer.state.noScreenHelp") : undefined}
+        // Who manages it allows its screen on its Access page: said, with the way there.
+        help={manages ? t("mobile.computer.noScreenHelp") : undefined}
+        action={
+          manages ? (
+            <DockText label={t("mobile.computer.openAccess")} onPress={() => openAgentView(agentId, "access")} />
+          ) : null
+        }
       />
     );
   } else {

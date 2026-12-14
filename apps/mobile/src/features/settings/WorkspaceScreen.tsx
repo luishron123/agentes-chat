@@ -17,6 +17,7 @@ import { Fragment, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useOrg } from "@/providers/org";
 import { GroupedFooter, GroupedHeader, GroupedList, GroupedRow, haptics } from "@/ui";
+import { ROW_TILE } from "@/ui/IconTile";
 import { router } from "@/ui/navigation";
 import { OrgAvatar } from "../shared/OrgAvatar";
 import { useLitPage, useOpenPage } from "../shared/SplitPanes";
@@ -24,6 +25,7 @@ import { usePersonalView } from "./hooks";
 import {
   areaValues,
   groupLabel,
+  loneGroup,
   PERSONAL_ICON,
   personalSections,
   SECTION_SHORT,
@@ -93,7 +95,7 @@ function PersonalSettingsList({ others }: { others: number | undefined }) {
             key={s.id}
             icon={PERSONAL_ICON[s.id] ?? s.icon}
             label={t(settingsSectionNameKey(org, s.id))}
-            {...(values[s.id] ? { value: values[s.id] } : {})}
+            {...(values[s.id] ? { value: values[s.id], figure: FIGURE(s.id) } : {})}
             {...lit(s.href)}
             chevron
             onPress={() => open(s.href)}
@@ -145,17 +147,23 @@ export function SectionGroups({
         const more = extra?.[group];
         if (rows.length === 0 && !more) return null;
         const title = group === untitled ? null : groupLabel(group);
+        const label = (s: SettingsEntry) => t(SECTION_SHORT[s.id] ?? `settings.section.${s.id}`);
+        const lone = loneGroup(title && t(title), rows.map(label), Boolean(more));
         return (
           <Fragment key={group}>
-            {title ? <GroupedHeader>{t(title)}</GroupedHeader> : <Gap />}
+            {title && !lone ? <GroupedHeader>{t(title)}</GroupedHeader> : <Gap />}
             <GroupedList>
               {rows.map((s) =>
                 s.id === "general" ? (
                   <GroupedRow
                     key={s.id}
-                    leading={<OrgAvatar logo={org?.logo} size={36} />}
+                    // The size of the other rows' tiles, so the workspace's mark lines up with them.
+                    leading={<OrgAvatar logo={org?.logo} size={ROW_TILE} />}
                     label={name}
+                    // What it holds, whole, under the mark and the name: never a mark beside three lines.
                     sub={t("mobile.settings.editSub")}
+                    subLines={0}
+                    media
                     {...lit(s.href)}
                     chevron
                     onPress={() => open(s.href)}
@@ -164,8 +172,8 @@ export function SectionGroups({
                   <GroupedRow
                     key={s.id}
                     icon={s.icon}
-                    label={t(SECTION_SHORT[s.id] ?? `settings.section.${s.id}`)}
-                    {...(values[s.id] ? { value: values[s.id] } : {})}
+                    label={label(s)}
+                    {...(values[s.id] ? { value: values[s.id], figure: FIGURE(s.id) } : {})}
                     {...lit(s.href)}
                     chevron
                     onPress={() => open(s.href)}
@@ -242,6 +250,9 @@ export function DeleteWorkspaceRow() {
     </>
   );
 }
+
+/** Every area's value is a figure (a count, a share used) but the computers', which says how many are online. */
+const FIGURE = (id: string) => id !== "computers";
 
 /** Each area's value, as the web's tiles count (`areaValues`): asked only for the areas shown. */
 function useAreaValues(areas: readonly SettingsEntry[]) {

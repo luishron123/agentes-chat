@@ -269,8 +269,14 @@ function ViewBar({ view }: { view: SurfaceView }) {
   );
 }
 
+/** An ended page says what to do next: the way on is in the chat, where a new link comes from. */
 function Ended({ end, surface }: { end: ViewEnd; surface: string }) {
   const { t } = useTranslation();
   const key = end === "closed" && surface ? "closed" : end === "done" ? "done" : "gone";
-  return <Said title={t(`surface.view.${key}.title`)} />;
+  return (
+    <Said
+      title={t(`surface.view.${key}.title`)}
+      lead={t(key === "done" ? "surface.view.connected.lead" : "surface.view.gone.lead")}
+    />
+  );
 }

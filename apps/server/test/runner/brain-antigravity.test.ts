@@ -462,7 +462,13 @@ test.skipIf(!posix)(
     const log = path.join(root, "agy.log");
     process.env.FAKE_AGY_LOG = log;
     const events = await run(ctx, turn());
-    expect(events.at(-1)).toEqual({ type: "done", text: "Let me check. All good.", session: { id: SESSION } });
+    const done = events.at(-1);
+    expect(done).toMatchObject({ type: "done", text: "Let me check. All good.", session: { id: SESSION } });
+    // A new process each turn: until its `init`, then to its first step, as `cli_init` and `cli_first_byte`.
+    const timings = done?.type === "done" ? done.timings : undefined;
+    expect(timings?.warm).toBe(false);
+    expect(timings?.initMs).toBeGreaterThanOrEqual(0);
+    expect(timings?.firstEventMs).toBeGreaterThanOrEqual(timings?.initMs ?? 0);
     expect(
       events
         .filter((e) => e.type === "text_delta")

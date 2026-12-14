@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 import { Chip } from "../src/components/Chip";
+import { Field, Input } from "../src/components/Field";
 import { OptionLinks, OptionList, type OptionListItem } from "../src/components/OptionList";
 import { Icon } from "../src/icons/Icon";
 
@@ -19,7 +20,11 @@ const options: OptionListItem<string>[] = [
     leading: <Icon name="check" size={20} />,
     side: "Runs on Acme Cloud",
     foot: <Chip>Acme Cloud</Chip>,
-    children: <p style={{ margin: 0 }}>Plans are shown in the channel where you asked.</p>,
+    children: (
+      <Field label="Where plans show">
+        <Input defaultValue="#eng" />
+      </Field>
+    ),
   },
   {
     value: "free",
@@ -38,7 +43,7 @@ const meta = {
   args: { value: "plan", onValueChange: fn(), options, "aria-label": "Autonomy" },
   decorators: [
     (Story) => (
-      <div style={{ width: 560 }}>
+      <div style={{ width: 560, maxWidth: "100%" }}>
         <Story />
       </div>
     ),
@@ -48,8 +53,23 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** Titles alone: each row as tall as a main control, the chosen one in its attached card too. */
+const titles: OptionListItem<string>[] = [
+  { value: "read", title: "Read only" },
+  {
+    value: "write",
+    title: "Read and send tasks",
+    children: <p style={{ margin: 0 }}>Messages go out marked with the app's name.</p>,
+  },
+  { value: "manage", title: "Everything you can do" },
+];
+
 export const Rows: Story = {};
 export const RowsAttached: Story = { name: "Rows, attached", args: { attached: true } };
+export const RowsAttachedTitles: Story = {
+  name: "Rows, attached, titles only",
+  args: { attached: true, options: titles, value: "write" },
+};
 export const Cards: Story = { args: { layout: "cards" } };
 export const Tiles: Story = { args: { layout: "tiles" } };
 export const FirstChosen: Story = { name: "First chosen", args: { value: "ask" } };

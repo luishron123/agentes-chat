@@ -287,8 +287,9 @@ describe("a voice note with typed text and files", () => {
     const composer = src("ui/Composer.tsx");
     expect(composer).not.toContain("styles.hidden");
     expect(composer).not.toContain("voice.leading");
-    // The take's row comes before the row of the "+" and the field.
-    expect(composer.indexOf("{voice.bar}")).toBeLessThan(composer.indexOf("<View style={styles.row}>"));
+    // The take's row comes before the field, whose "+" sits inside it at its start.
+    expect(composer.indexOf("{voice.bar}")).toBeLessThan(composer.indexOf("styles.field,"));
+    expect(composer.indexOf("styles.field,")).toBeLessThan(composer.indexOf("{stacked ? null : plus}"));
     // A take may start while files wait; with words typed the send button holds the slot.
     expect(composer).toContain("const mic = voice && !typed ? voice.mic : null;");
     // The field's send hands its words to the take; a take that didn't go gives them back.

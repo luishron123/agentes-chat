@@ -102,7 +102,9 @@ test("Canais arquivados, in Canais' +: the archived channels this person may bri
   await click(within(screen().getByRole("menu")).getByRole("menuitem", { name: "Canais arquivados" }));
   await settle(4);
   const dialog = screen().getByRole("dialog", { name: "Canais arquivados" });
-  expect(dialog.textContent).toContain("#lancamento");
+  // The row's mark is the "#": the name after it, never a second one.
+  expect(dialog.textContent).toContain("lancamento");
+  expect(dialog.textContent).not.toContain("#lancamento");
   await click(within(dialog).getByRole("button", { name: "Restaurar #lancamento" }));
   await settle(6);
   expect(state.calls.find((c) => c.method === "chat.unarchive")?.args).toEqual([ORG_ID, "ch-old"]);

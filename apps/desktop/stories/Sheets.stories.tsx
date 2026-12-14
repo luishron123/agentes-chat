@@ -38,8 +38,16 @@ export const PairLinkExpired: StoryObj = sheet({ screen: "pairLink", server: SER
 
 export const Iphone: StoryObj = sheet({ screen: "iphone" }, "&mac=ready", { covers: ["layer/iphone"] });
 
-/** An agent's work waits on Full Disk Access. */
-export const PermissionAsk: StoryObj = sheet({ screen: "permissionAsk" }, "&mac=ready&ask=disk", {
+/** On a PC: the card on the app's background, under the window's bar and its buttons (ADR 0306). */
+export const IphoneOnWindows: StoryObj = desktopWindow(
+  `window=app&scenario=windows&requests=0&${routeAt({ screen: "iphone" })}`,
+);
+
+/**
+ * An agent's work waits on Full Disk Access, still off on this Mac: one already on ends the wait as the sheet opens,
+ * sooner or later depending on how fast the page draws.
+ */
+export const PermissionAsk: StoryObj = sheet({ screen: "permissionAsk" }, "&mac=notifications,screen&ask=disk", {
   covers: ["layer/permissionAsk"],
 });
 

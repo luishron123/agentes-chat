@@ -67,7 +67,6 @@ function withInvites(s: FakeState): FakeState {
       email: "ana@example.com",
       note: "The new designer on the site team",
       verified: true,
-      confirmed: true,
       createdAt: days(-0.1),
       expiresAt: days(12),
     },
@@ -88,7 +87,6 @@ const REQUEST: JoinRequest = {
   email: "sam@example.com",
   note: "Hi! I joined the support team this week.",
   verified: true,
-  confirmed: true,
   link: { id: "link-1", createdBy: "Walter", roleIds: [], channelIds: [ENG_ID], agentIds: [ADA_ID], full: false },
   createdAt: at(-3),
   expiresAt: at(12 * 24),
@@ -210,4 +208,16 @@ export const LinkRoleMenu: StoryObj = withLinks(async () => {
 /** The roles a request to join comes in with, picked before letting the person in. */
 export const RequestRoles: StoryObj = withLinks(async () => {
   await openMenu("Roles for Ana Souza");
+});
+
+/** A server that sends no email: approving hands over the link to send, its address over Copy on a phone. */
+export const SendTheLink: StoryObj = settingsScreen(invites, {
+  state: (s) => {
+    withInvites(s).approval = { outcome: "invited", url: "https://chat.example.com/invite/tok-r1", emailed: false };
+    return s;
+  },
+  play: async () => {
+    await press("Approve");
+    await dialogOpen("Send Ana Souza this link");
+  },
 });

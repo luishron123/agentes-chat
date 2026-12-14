@@ -852,5 +852,3 @@ export function useGridDrag<T extends GridItem>(options: GridDragOptions<T>) {
     }),
   };
 }
-
-export type GridDrag<T extends GridItem> = ReturnType<typeof useGridDrag<T>>;

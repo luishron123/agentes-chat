@@ -823,7 +823,7 @@ function Form({ routine }: { routine: Routine | undefined }) {
               size="sm"
               icon="bolt"
               label={t("mail.routine.openConnectors")}
-              onPress={() => router.push("/connectors")}
+              onPress={() => router.push("/connectors/store")}
             />
           </View>
         ) : (

@@ -57,26 +57,12 @@ test("the column's add row: a row as a member's, its 32px plus tile where a face
       .filter(([p]) => p === property)
       .at(-1)?.[1];
   expect(last(".members-side__add", "font-size")).toBe("14px");
-  expect(last(".members-side__add", "padding")).toBe("var(--space-1) var(--space-2)");
+  expect(last(".members-side__add", "padding")).toBe("var(--space-2)");
   expect(last(".members-side__add", "gap")).toBe("var(--space-3)");
   expect(last(".members-side__add .member-row__plus", "width")).toBeUndefined();
   expect(last(".members-side__add .member-row__plus", "border")).toBe("1px solid var(--line)");
   // The dialogs' tile, 32px as the faces beside it.
   expect(last(".member-row__plus", "width")).toBe("32px");
-});
-
-test("a DM's sidebar: the row that opens its AI is a plate like the panel's other rows, its icon 8 inside it", async () => {
-  const css = await Bun.file(new URL("../src/components/agents/agent-sidebar.css", import.meta.url).pathname).text();
-  const rule = (selector: string) => css.split(`\n${selector} {`)[1]?.split("}")[0] ?? "";
-  const row = rule(".dm-side .side-sec .ac-setrow--open");
-  // The plate reaches 8 past the section's sides and pads 8, so the icon starts on the heading's edge.
-  expect(row).toContain("margin: 0 calc(-1 * var(--space-2))");
-  expect(row).toContain("padding: var(--space-2)");
-  expect(row).toContain("width: calc(100% + 2 * var(--space-2))");
-  expect(row).toContain("border-top: 0");
-  expect(rule(".dm-side .side-sec .ac-setrow--open:hover")).toContain("background: var(--side-hover)");
-  // Only there: Settings' rows keep their layout.
-  expect(css.match(/^[^\n]*ac-setrow[^\n]*\{$/gm)?.every((line) => /^\.dm-side \.side-sec /.test(line))).toBe(true);
 });
 
 test("a DM's floating sidebar: 360px over the chat, and where panels take the whole screen it does too", async () => {

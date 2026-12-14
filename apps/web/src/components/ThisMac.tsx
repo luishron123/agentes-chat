@@ -258,7 +258,10 @@ export function LocalOnlyNote({ text, here, how }: { text: string; here: string;
   const { t } = useTranslation();
   return (
     <div className="stack-4" style={{ gap: 12 }}>
-      <Alert>{text}</Alert>
+      {/* An expected state of a server on this computer, not a failure: the neutral notice. */}
+      <Alert tone="neutral" icon="computer">
+        {text}
+      </Alert>
       {inDesktopApp() ? (
         <div className="ac-actline">
           <span className="small muted">{here}</span>

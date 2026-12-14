@@ -200,8 +200,9 @@ describe("Settings › This computer: its sections", () => {
       async (el, host) => {
         expect(navItems(el)).toEqual(["Overview", "Folders and tools", "Activity", "App settings"]);
         expect(el.querySelector(".dk-sx .ac-dialog__title")?.textContent).toBe("This Mac");
-        // Nothing would be under it: no ×.
+        // Nothing would be under it: no ×, and nothing kept in its place.
         expect(el.querySelector(".dk-sx--stay")).not.toBeNull();
+        expect(el.querySelector(".dk-sx .ac-dialog__close")).toBeNull();
         // A row like the others: what is missing, Try again at its end, what still works behind its ⓘ.
         expect(row(el, "No connection with Acme.")).toEqual({
           title: "No connection with Acme.",
@@ -1044,9 +1045,8 @@ describe("App settings › Updates", () => {
       async (el, host) => {
         const version = rowEl(el, "Version 0.6.0") as HTMLElement;
         expect(row(el, "Version 0.6.0")?.line).toBe("Version 9.9.9 is available · Not checked yet");
-        expect(version.querySelector(".ac-setrow__text > small .dk-sx__warn")?.textContent).toBe(
-          "Version 9.9.9 is available",
-        );
+        // Good news in the line's own ink, never the waiting colour: its button is the call.
+        expect(version.querySelector(".ac-setrow__text > small .dk-sx__warn")).toBeNull();
         expect(el.querySelector(".ac-chip")).toBeNull();
         // Update and reopen alone at the row's end, the screen's one filled button.
         const end = version.querySelector(".ac-setrow__end") as HTMLElement;
@@ -1314,7 +1314,7 @@ describe("App settings: Compatibility mode (Linux)", () => {
         await until(() => document.querySelector('[role="dialog"]:not(.dk-sx)'));
         const dialog = document.querySelector('[role="dialog"]:not(.dk-sx)')?.textContent;
         expect(dialog).toContain("Reopen agentes.chat?");
-        expect(dialog).toContain("agentes.chat stops on this computer: nobody can use it");
+        expect(dialog).toContain("agentes.chat stops on this computer for everyone");
         expect(reopened).toBe(0);
       },
       {

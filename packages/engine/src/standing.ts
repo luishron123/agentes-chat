@@ -1,5 +1,5 @@
 import type { PubSub } from "@agenteschat/adapters";
-import { and, type Database, type Executor, eq, isNotNull, ne, schema, sql } from "@agenteschat/db";
+import { and, type Database, type Executor, eq, isNotNull, ne, type SQL, schema, sql } from "@agenteschat/db";
 import { en } from "@agenteschat/i18n/en";
 import { enqueueAccountContact } from "./account-contacts";
 import { recordAudit } from "./audit";
@@ -401,6 +401,8 @@ export async function setBillingHold(
   deps: StandingDeps,
   orgId: string,
   hold: BillingHold | null,
+  /** `payer`: the account that paid, when the billing service knows it (product analytics' `plan_started`). */
+  opts: { payer?: string | null } = {},
 ): Promise<{ applied: boolean; standing: OrgStanding } | null> {
   const done = await deps.db.transaction(async (tx) => {
     const [before] = await lockStanding(tx, orgId);
@@ -434,14 +436,19 @@ export async function setBillingHold(
   // A first plan is a start, not a return: the person paying just saw it, and nobody else is in yet to tell.
   const firstPlan = hold === null && done.before.reason === "payment";
   await standingWritten(deps, orgId, done.written, { notify: !firstPlan });
-  // Product analytics: the workspace's first plan, under the owner who made it (the billing service is who lifts it).
+  // Product analytics: the workspace's first plan, under the member who paid for it when the billing service (who lifts
+  // it) says who, else its first owner.
   if (firstPlan && productEventsOn()) {
-    const [owner] = await deps.db
-      .select({ userId: schema.organizationMembers.userId })
-      .from(schema.organizationMembers)
-      .where(and(eq(schema.organizationMembers.orgId, orgId), eq(schema.organizationMembers.role, "owner")))
-      .orderBy(schema.organizationMembers.createdAt)
-      .limit(1);
+    const m = schema.organizationMembers;
+    const memberOf = (who: SQL) =>
+      deps.db
+        .select({ userId: m.userId })
+        .from(m)
+        .where(and(eq(m.orgId, orgId), who))
+        .orderBy(m.createdAt)
+        .limit(1);
+    const [buyer] = opts.payer ? await memberOf(eq(m.userId, opts.payer)) : [];
+    const [owner] = buyer ? [buyer] : await memberOf(eq(m.role, "owner"));
     await productEvent(deps.db, { orgId, userId: owner?.userId, event: "plan_started", once: orgId });
   }
   return { applied: true, standing: done.written.after };

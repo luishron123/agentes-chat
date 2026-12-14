@@ -41,9 +41,9 @@ export type ThisMacRequest =
   | { kind: "localNetwork" };
 
 export type PrefsTab = "folders" | "tools" | "updates" | "servers";
-/** The microphone (a voice message), the Local Network list (Wi-Fi pairing of a phone). */
-type PrivacyPane = "microphone" | "network";
-const PRIVACY_PANES: readonly string[] = ["microphone", "network"] satisfies PrivacyPane[];
+/** The microphone (a call or a voice message), the camera (a call), the Local Network list (Wi-Fi pairing of a phone). */
+type PrivacyPane = "microphone" | "camera" | "network";
+const PRIVACY_PANES: readonly string[] = ["microphone", "camera", "network"] satisfies PrivacyPane[];
 
 export interface ThisMacStatus {
   orgs: { orgId: string; machineId: string | null; connection: string }[];

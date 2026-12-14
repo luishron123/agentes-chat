@@ -1,10 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { userEvent, within } from "storybook/test";
+import { apiBudgets, manyUsageRows, usageAtTheLimit, usageRunsOut } from "../../test/fakes/usage-overview";
 import { ORG_ID } from "../app";
+import { dialogOpen, onPage } from "../plays";
 import { asMember, settingsScreen } from "./page";
 
 const meta = {
   title: "Web/Settings/Usage",
-  parameters: { covers: { route: "/org/$orgId/settings/$section" } },
+  parameters: { covers: { route: "/org/$orgId/settings/$section", files: ["components/usage/UsageOverview.tsx"] } },
 } satisfies Meta;
 export default meta;
 
@@ -13,3 +16,40 @@ export const Usage: StoryObj = { ...settingsScreen(`/org/${ORG_ID}/settings/usag
 
 /** The same section for a member with no extra permissions. */
 export const Member: StoryObj = settingsScreen(`/org/${ORG_ID}/settings/usage`, { state: asMember });
+
+/** The two summaries, or the full list opened from one of them. */
+const breakdown = (open?: "model" | "agent"): StoryObj => ({
+  ...settingsScreen(`/org/${ORG_ID}/settings/usage`, {
+    state: manyUsageRows,
+    play: async () => {
+      const card = await onPage(`[aria-labelledby="uso-by-${open ?? "model"}"]`);
+      card.scrollIntoView({ block: "center" });
+      if (open) {
+        await userEvent.click(within(card).getByRole("button"));
+        await dialogOpen();
+      }
+    },
+  }),
+  tags: ["long-text", "mid-width"],
+});
+
+export const Summaries = breakdown();
+export const AllModels = breakdown("model");
+export const AllAgents = breakdown("agent");
+
+/** The answer's account at its limit until it renews, and every kind of row the other accounts can have. */
+export const AtTheLimit: StoryObj = {
+  ...settingsScreen(`/org/${ORG_ID}/settings/usage`, { state: usageAtTheLimit }),
+  tags: ["long-text"],
+};
+
+/** A climb after quiet days that, at this pace, reaches the limit before it renews. */
+export const RunsOut: StoryObj = settingsScreen(`/org/${ORG_ID}/settings/usage`, { state: usageRunsOut });
+
+/** The workspace's API card: one agent past its budget, one near it, two well under, each bar in its agent's colour. */
+export const ApiBudgets: StoryObj = settingsScreen(`/org/${ORG_ID}/settings/usage`, {
+  state: apiBudgets,
+  play: async () => {
+    (await onPage('[aria-labelledby="sec-usage-api"]')).scrollIntoView({ block: "center" });
+  },
+});

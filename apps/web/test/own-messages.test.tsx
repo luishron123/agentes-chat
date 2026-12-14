@@ -378,20 +378,21 @@ describe("a message I send keeps its size when the server has it", () => {
     ) as HTMLElement;
 
   test("sending and sent: the same row, the same parts, the time in the sending state's box; nothing scrolls", async () => {
-    let release = () => {};
     const state = comfortable(seedState({ messages: [said("j1", "u-joao", "Bom dia!", 10)] }));
-    state.holdPosts = new Promise<void>((r) => {
-      release = r;
-    });
     const api = createFakeApi(state);
-    // The server writes them in the order they came, a moment apart.
+    // Release each write explicitly. Two timers can fire in the same millisecond on a busy runner,
+    // leaving the fake's random client ids to decide the order instead of the server's write times.
+    const writeFirst = Promise.withResolvers<void>();
+    const writeSecond = Promise.withResolvers<void>();
     const post = api.chat.post;
+    const postedAt = Date.now();
     let sent = 0;
     api.chat.post = async (...args: Parameters<typeof post>) => {
-      const later = sent++ * 5;
-      await state.holdPosts;
-      await new Promise((r) => setTimeout(r, later));
-      return post(...args);
+      const index = sent++;
+      await (index === 0 ? writeFirst : writeSecond).promise;
+      const message = await post(...args);
+      message.createdAt = new Date(postedAt + index).toISOString();
+      return message;
     };
     await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
     await settle(10);
@@ -403,6 +404,7 @@ describe("a message I send keeps its size when the server has it", () => {
     }
     await settle(2);
     const [first, last] = [rowWith("primeira"), rowWith("segunda")];
+    expect(sent).toBe(2);
     expect(last.classList.contains("ac-msg--pending")).toBe(true);
     const before = [shape(first), shape(last)];
     expect(before.map((s) => s.run)).toEqual(["start", "end"]);
@@ -416,9 +418,16 @@ describe("a message I send keeps its size when the server has it", () => {
     const scrolled: unknown[] = [];
     list.scrollTo = ((opts: ScrollToOptions) => scrolled.push(opts)) as typeof list.scrollTo;
     const top = list.scrollTop;
-    await act(async () => release());
-    await act(() => new Promise((r) => setTimeout(r, 20)));
+    await act(async () => writeFirst.resolve());
     await settle(4);
+    expect(rowWith("primeira")).toBe(first);
+    expect(rowWith("segunda")).toBe(last);
+    expect(first.classList.contains("ac-msg--pending")).toBe(false);
+    expect(last.classList.contains("ac-msg--pending")).toBe(true);
+    expect([shape(first), shape(last)]).toEqual(before);
+    await act(async () => writeSecond.resolve());
+    await settle(4);
+    expect(rowWith("primeira")).toBe(first);
     expect(rowWith("segunda")).toBe(last);
     expect(last.classList.contains("ac-msg--pending")).toBe(false);
     expect([shape(first), shape(last)]).toEqual(before);

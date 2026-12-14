@@ -109,7 +109,7 @@ test("decided: how it ended, with the way to the session it opened", async () =>
 test("someone else's request: who it waits for, and nothing to press", async () => {
   const state = withSuggestion({ askerId: "u-joao" });
   const { card } = await open(state);
-  expect(card.textContent).toContain("esperando João");
+  expect(card.textContent).toContain("Esperando João");
   expect(within(card).queryByRole("button", { name: "Abrir sessão" })).toBeNull();
   expect(within(card).queryByRole("button", { name: "Fazer aqui" })).toBeNull();
 });

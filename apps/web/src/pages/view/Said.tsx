@@ -5,16 +5,21 @@ import { AgentAvatar } from "@/components/AgentAvatar";
 import { AuthFrame } from "@/components/AuthLayout";
 import { navigateAway } from "@/lib/navigate";
 
-/** A plain line in the sign-in screen's calm look: opening, ended, or a load that failed. */
+/**
+ * A plain line in the sign-in screen's calm look: opening, ended, or a load that failed. `mark`: the official mark of
+ * the app the page is about, before its title.
+ */
 export function Said({
   title,
   lead,
   busy,
+  mark,
   children,
 }: {
   title: string;
   lead?: string;
   busy?: boolean;
+  mark?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -23,7 +28,10 @@ export function Said({
         <header className="auth__ask">
           <AgentAvatar name="agentes.chat" size="lg" state={busy ? "writing" : undefined} />
           <div className="auth__bubble" key={title} aria-live="polite">
-            <h1 className="auth__title">{title}</h1>
+            <h1 className={mark ? "auth__title ac-iconline" : "auth__title"}>
+              {mark}
+              {title}
+            </h1>
             {lead && <p className="auth__lead">{lead}</p>}
           </div>
         </header>

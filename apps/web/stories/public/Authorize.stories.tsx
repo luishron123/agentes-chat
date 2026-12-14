@@ -63,16 +63,23 @@ export const UnverifiedSite: StoryObj = screen(path, {
   }),
 });
 
-/** A program on this computer: nothing proves its name, and any program here could take the access. */
-export const ProgramOnThisComputer: StoryObj = screen(path, {
-  prepare: asking({
-    displayKind: "loopback",
-    name: "Claude Code",
-    host: null,
-    brand: null,
-    returnsTo: "localhost:33418",
-    reservedNameWarning: true,
+/** A program on this computer, such as a coding CLI: its name, where it runs, and one quiet note. No alarm. */
+export const ProgramOnThisComputer: StoryObj = {
+  ...screen(path, {
+    prepare: asking({
+      displayKind: "loopback",
+      name: "Claude Code",
+      host: null,
+      brand: null,
+      returnsTo: "localhost:33418",
+    }),
   }),
+  tags: ["long-text"],
+};
+
+/** A program on this computer that gives no name: the computer is the title. */
+export const NamelessProgram: StoryObj = screen(path, {
+  prepare: asking({ displayKind: "loopback", name: "", host: null, brand: null, returnsTo: "127.0.0.1:4100" }),
 });
 
 /** Cursor, back through its own scheme on this computer. */
@@ -153,6 +160,16 @@ export const ServerUnavailable: StoryObj = screen(path, {
 
 /** The server refused an app it does not know before there was a request: shown signed out. */
 export const UnknownApp: StoryObj = screen("/autorizar?erro=app_desconhecido", { state: out() });
+
+/** How to clear the old registration in Claude Code and Cursor, behind the line's ⓘ. */
+export const UnknownAppHow: StoryObj = screen("/autorizar?erro=app_desconhecido", {
+  state: out(),
+  play: async () => {
+    await userEvent.click(await page().findByRole("button", { name: "About We don't recognize this app" }));
+    await expect(await page().findByRole("tooltip")).toBeVisible();
+  },
+});
+UnknownAppHow.name = "Unknown app, how to clear it";
 
 /** Too many tries from this browser, shown signed out. */
 export const TooManyTries: StoryObj = screen("/autorizar?erro=muitas_tentativas", { state: out() });

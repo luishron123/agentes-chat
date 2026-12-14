@@ -55,3 +55,14 @@ export function appAuthor(meta: Record<string, unknown> | null | undefined): App
     sender: typeof sender === "string" && sender.trim() ? sender.trim() : null,
   };
 }
+
+/**
+ * Who asked the agent to send its message here from another conversation (`meta.agentDm` of `send_dm`,
+ * `meta.postedFrom` of `post_message`, server-made), or null; read-only, the server writes it.
+ */
+export function askedBy(meta: Record<string, unknown> | null | undefined): string | null {
+  const origin = meta?.agentDm ?? meta?.postedFrom;
+  if (!origin || typeof origin !== "object") return null;
+  const { byUserId } = origin as Record<string, unknown>;
+  return typeof byUserId === "string" && byUserId ? byUserId : null;
+}

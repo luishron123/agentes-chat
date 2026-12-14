@@ -119,6 +119,8 @@ export interface CatalogEntry {
   again: "add" | "reconnect";
   /** Starts this service's connect flow. */
   pick: () => void;
+  /** Its connect form, for what connecting assumes (for whom, how to sign in); none when there is nothing to choose. */
+  advanced?: () => void;
   plugin?: PluginEntry;
 }
 
@@ -187,6 +189,8 @@ export function useCatalogEntries({
   connectors,
   connected,
   onPick,
+  onAdvanced,
+  hasChoices,
   mail,
   database,
   plugins,
@@ -196,6 +200,9 @@ export function useCatalogEntries({
   connected: Set<string>;
   /** Starts a service's connect flow; none where the list only shows the store's services (Settings' band). */
   onPick?: (def: ConnectorDef) => void;
+  /** Its connect form instead, where `hasChoices` says there is something to choose. */
+  onAdvanced?: (def: ConnectorDef) => void;
+  hasChoices?: (def: ConnectorDef) => boolean;
   mail?: { choices: MailChoice[]; connected: Set<MailChoice>; onPick?: (choice: MailChoice) => void };
   /** It can be connected more than once. */
   database?: { connected: boolean; onPick?: () => void };
@@ -280,6 +287,7 @@ export function useCatalogEntries({
           everyone: !connected.has(d.id) && !d.needsApp,
           again: d.kind === "remote_mcp" ? "add" : "reconnect",
           pick: () => onPick?.(d),
+          ...(onAdvanced && !connected.has(d.id) && hasChoices?.(d) ? { advanced: () => onAdvanced(d) } : {}),
         }),
       ),
     ...(plugins?.recipes ?? []).map((recipe): CatalogEntry => {
@@ -334,16 +342,15 @@ export function matchEntries(t: TFunction, entries: CatalogEntry[], query: strin
 
 /**
  * A suggestion beside or under the large one: its mark on its brand's pixel sky, its name and what it does, and an
- * arrow. The whole card opens the service's dialog (its name is the control).
+ * arrow (the tab says they are featured: no eyebrow on each). The whole card opens the service's dialog (its name is
+ * the control).
  */
 function FeatureCard({ entry, onOpen }: { entry: CatalogEntry; onOpen: (entry: CatalogEntry) => void }) {
-  const { t } = useTranslation();
   return (
     <article className="store-role">
       <BrandArt look={entry.look} template="glow" surface="--card-well" />
       <span className="store-role__mark">{entry.icon("lg")}</span>
       <span className="store-role__text">
-        {!entry.plugin && <span className="store-kicker">{t("connectors.store.suggested")}</span>}
         <span className="store-namerow">
           <button type="button" className="store-open store-role__name" onClick={() => onOpen(entry)}>
             {entry.name}
@@ -387,7 +394,6 @@ export function StoreFeatured({
             <article className="store-hero">
               <BrandArt look={hero.look} template="glow" surface="--card-well" />
               <span className="store-hero__mark">{hero.icon("lg")}</span>
-              {!hero.plugin && <span className="store-kicker">{t("connectors.store.suggested")}</span>}
               <h3 className="store-hero__name store-namerow">
                 <button type="button" className="store-open" onClick={() => onOpen(hero)}>
                   {hero.name}
@@ -449,19 +455,16 @@ export function StoreFeatured({
 
 /**
  * Settings › Connectors' way to the store: a few services' marks (the suggestions first), how many this server
- * connects and "Browse connectors", on one line between hairlines.
+ * connects and "Browse connectors", on one line between hairlines. The marks say which: no line of their names.
  */
 export function StoreBand({ entries, onOpen }: { entries: CatalogEntry[]; onOpen: () => void }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const ready = entries.filter((e) => e.available && !e.connected);
   if (ready.length === 0) return null;
   const shown = [
     ...SUGGESTED.map((k) => ready.find((e) => e.key === k)).filter((e): e is CatalogEntry => !!e),
     ...ready.filter((e) => !SUGGESTED.includes(e.key)),
   ].slice(0, 5);
-  const names = new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(
-    shown.slice(0, 4).map((e) => e.name),
-  );
   return (
     <div className="store-band">
       <span className="store-band__marks" aria-hidden="true">
@@ -471,7 +474,6 @@ export function StoreBand({ entries, onOpen }: { entries: CatalogEntry[]; onOpen
       </span>
       <span className="store-band__text">
         <b>{t("connectors.store.bandTitle", { count: ready.length })}</b>
-        <small>{t("connectors.store.bandText", { names })}</small>
       </span>
       <Button variant="primary" size="sm" onClick={onOpen}>
         {t("connectors.store.browse")}
@@ -653,9 +655,10 @@ export function StoreBack({ onBack }: { onBack: () => void }) {
 
 /**
  * A service's dialog in the store: its brand's art on top, its mark on the art's edge, its name with what it is and
- * what it does; a strip saying how it connects, who uses it and whether something asks a person; what agents could do
- * and what connecting changes; how it connects beside its one button. Connecting closes it and opens the connect flow.
- * A plugin's (ADR 0280) opens with what to know first, says what it needs, and installs on the agent its footer picks.
+ * what it does; a strip saying how it connects and who uses it; what agents could do (what asks a person marked) and
+ * what connecting changes; its one button, beside Advanced settings for whoever may change them. Each fact once.
+ * Connecting closes it and opens the connect flow. A plugin's (ADR 0280) opens with what to know first, says what it
+ * needs, and installs on the agent its footer picks.
  */
 export function ServiceDialog({
   entry,
@@ -674,7 +677,6 @@ export function ServiceDialog({
   if (entry.plugin) {
     return <PluginDialog entry={entry} plugin={entry.plugin} open={open} onClose={onClose} onOpenKey={onOpenKey} />;
   }
-  const asks = entry.can.some((c) => c.asks);
   const how = entry.how ?? "oneClick";
   const label = t(
     !entry.connected
@@ -704,12 +706,6 @@ export function ServiceDialog({
             <dt>{t("connectors.who")}</dt>
             <dd>{t(entry.everyone ? "connectors.store.whoAll" : "connectors.store.whoChoose")}</dd>
           </div>
-          {asks && (
-            <div>
-              <dt>{t("connectors.store.asksLabel")}</dt>
-              <dd>{t("connectors.store.asksSensitive")}</dd>
-            </div>
-          )}
         </dl>
         <EntryCan entry={entry} title={t("connectors.detail.can")} />
         {entry.after && (
@@ -719,7 +715,24 @@ export function ServiceDialog({
           </section>
         )}
       </DialogBody>
-      <DialogFooter note={t(`connectors.how.${how}`)}>
+      <DialogFooter
+        note={
+          entry.advanced &&
+          entry.available && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon="settings"
+              onClick={() => {
+                onClose();
+                entry.advanced?.();
+              }}
+            >
+              {t("connectorUse.advanced")}
+            </Button>
+          )
+        }
+      >
         {entry.available ? (
           <Button
             variant="primary"

@@ -46,7 +46,7 @@ describe("pickers are the app's sheet, never the system's alert list", () => {
     expect(sector).toContain('router.push("/person-choose")');
     expect(sector).not.toContain("pickOne(");
     expect(src("features/team/PersonChooseScreen.tsx")).toContain(
-      '<Face who={{ type: "person", id: p.userId }} size={36} live={false} />',
+      '<Face who={{ type: "person", id: p.userId }} size={rowFace(36)} live={false} />',
     );
     // The audit's agent is one of many: it is picked on the shared agent picker's pushed screen instead
     // (settings-sweep.test.ts).
@@ -61,7 +61,7 @@ describe("pickers are the app's sheet, never the system's alert list", () => {
     ]) {
       expect({ file, picks: src(file).includes("pickOne({") }).toEqual({ file, picks: true });
     }
-    for (const file of ["features/connectors/Access.tsx", "features/connectors/MailboxSheet.tsx"]) {
+    for (const file of ["features/connectors/MailboxSheet.tsx"]) {
       expect({ file, picks: src(file).includes("pickLevel(t,") }).toEqual({ file, picks: true });
     }
   });

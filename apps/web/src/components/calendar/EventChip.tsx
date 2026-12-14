@@ -7,7 +7,7 @@ import { Link } from "@tanstack/react-router";
 import type { CSSProperties, ReactNode, PointerEvent as ReactPointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ActorWho } from "@/components/AgentAvatar";
-import { useActors } from "@/components/actors";
+import { actorKey, useActors } from "@/components/actors";
 import { useOrg } from "@/components/org-context";
 import { lookOf } from "@/lib/look";
 
@@ -100,7 +100,7 @@ export function EventChip({
   );
   const range = (
     <span className="cal-chip__time tabular">
-      {variant === "block" && item.kind === "event" ? (
+      {(variant === "block" || variant === "line") && item.kind === "event" ? (
         <>
           {at(item.start)}
           <span className="cal-chip__end">{`–${at(item.end)}`}</span>
@@ -193,6 +193,8 @@ export function ItemDetails({
   };
   const owner = item.owner;
   const role = owner?.type === "agent" ? actors.dir.agentById.get(owner.id)?.role : undefined;
+  // Who made it is named in the head: the list is everyone else.
+  const people = item.people.filter((p) => actorKey(p) !== actorKey(owner));
   return (
     <section className="cal-details" aria-label={item.title}>
       {/* Whose it is, first: the agent of a reminder, who made an event, who has a task. */}
@@ -241,9 +243,9 @@ export function ItemDetails({
         </span>
       )}
       {item.description && <span className="small">{item.description}</span>}
-      {item.people.length > 0 && (
+      {people.length > 0 && (
         <ul className="cal-details__people">
-          {item.people.map((p) => {
+          {people.map((p) => {
             const answer = p.type === "person" ? rsvp?.answers.get(p.id) : undefined;
             return (
               <li key={`${p.type}:${p.id}`} className="actor-label">

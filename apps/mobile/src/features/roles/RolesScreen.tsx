@@ -7,7 +7,7 @@ import { matchesWords } from "@agenteschat/ui/search";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { Button, GroupedFooter, GroupedHeader, GroupedList, GroupedRow, SearchField, useToast } from "@/ui";
+import { Button, GroupedFooter, GroupedHeader, GroupedList, GroupedRow, rowFace, SearchField, useToast } from "@/ui";
 import { router } from "@/ui/navigation";
 import { SettingsPage } from "../settings/parts";
 import { successHaptic } from "../shared/parts";
@@ -100,7 +100,7 @@ export function RolesScreen() {
     return (
       <GroupedRow
         key={role.id}
-        leading={<CargoMark role={role} size={30} />}
+        leading={<CargoMark role={role} size={rowFace(30)} />}
         label={name}
         labelLines={0}
         sub={reachLine(t, role, everyone, data.areas)}
@@ -127,6 +127,8 @@ export function RolesScreen() {
             }
           : {
               value: formatInt(i18n.language, peopleWith(role, people).length),
+              // How many hold it, at the row's end: a bare number on its own line read as a broken one.
+              figure: true,
               chevron: true,
               onPress: () => router.push(rolesHref.role(role.id)),
             })}
@@ -167,12 +169,13 @@ export function RolesScreen() {
           </GroupedHeader>
           <GroupedList>
             <GroupedRow
-              leading={<CargoMark role={everyone} size={30} />}
+              leading={<CargoMark role={everyone} size={rowFace(30)} />}
               label={roleName(t, everyone)}
               sub={reachLine(t, everyone, everyone, data.areas)}
               subLines={2}
               media
               value={formatInt(i18n.language, people.length)}
+              figure
               chevron={!ordering}
               disabled={ordering}
               onPress={() => router.push(rolesHref.role(everyone.id))}
@@ -189,12 +192,13 @@ export function RolesScreen() {
       <GroupedList>
         {showOwner ? (
           <GroupedRow
-            leading={<CargoMark role={OWNER_ROLE} size={30} />}
+            leading={<CargoMark role={OWNER_ROLE} size={rowFace(30)} />}
             label={ownerName}
             sub={t("mobile.roles.reach.owner")}
             subLines={2}
             media
             value={formatInt(i18n.language, owners.length)}
+            figure
             chevron={!ordering}
             disabled={ordering}
             onPress={() => router.push(rolesHref.role(OWNER_ROLE))}

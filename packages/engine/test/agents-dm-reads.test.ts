@@ -329,7 +329,7 @@ describe("the agents' DM: routines of different people read apart", () => {
 });
 
 describe("read_artifact allows what list_artifacts offers", () => {
-  test("a file made in the person's DM with the agent reads from #general for that person only", async () => {
+  test("a file made in the person's DM with the agent: from #general it is listed private for that person, never opened", async () => {
     f = await setup();
     const bob = await addMember(f.db, f.org.id, "member", "bob");
     const dm = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
@@ -353,8 +353,12 @@ describe("read_artifact allows what list_artifacts offers", () => {
       return toolsOf(createArtifactToolSource(f.artifactDeps), await runOn(f.agent.id, f.general.id, m.id));
     };
     const ana = await inGeneral(f.owner.id);
-    expect((await ana("list_artifacts", {})).content).toContain("My report");
-    expect((await ana("read_artifact", { artifact_id: id })).content).toContain("private numbers");
+    expect((await ana("list_artifacts", {})).content).toContain('"My report"');
+    expect((await ana("list_artifacts", {})).content).toContain("; private: not everyone here sees it");
+    const refused = await ana("read_artifact", { artifact_id: id });
+    expect(refused).toMatchObject({ isError: true });
+    expect(refused.content).toContain('"My report" (from: DM with ana and @dev) is private');
+    expect(refused.content).not.toContain("private numbers");
     const other = await inGeneral(bob.id);
     expect((await other("list_artifacts", {})).content).not.toContain("My report");
     expect(await other("read_artifact", { artifact_id: id })).toMatchObject({ isError: true });

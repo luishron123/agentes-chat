@@ -94,7 +94,7 @@ import { caches } from "./cache";
 import { fetchesCli } from "./cli-fetch";
 import { defaultCredentials, modelInfoFor, providerKeyOf } from "./credentials";
 import { sha256 } from "./crypto";
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors";
+import { ConflictError, ForbiddenError, isForeignKeyViolation, NotFoundError, ValidationError } from "./errors";
 import {
   accountDisplayName,
   accountNameColumns,
@@ -1062,15 +1062,6 @@ function view(
   };
 }
 
-/** Postgres `foreign_key_violation`, as the driver raises it or wrapped by Drizzle (`cause`). */
-function isForeignKeyViolation(error: unknown): boolean {
-  for (let e: unknown = error, depth = 0; e && typeof e === "object" && depth < 3; depth++) {
-    if ((e as { code?: unknown }).code === "23503") return true;
-    e = (e as { cause?: unknown }).cause;
-  }
-  return false;
-}
-
 /**
  * The team's right hand as the caller's own AI makes it (ADR 0137 §11): their row's plan, else no plan (the API brain,
  * which reads as "thinks with the workspace's"). Its plans are the caller's own, plus every one that serves the whole
@@ -2002,9 +1993,6 @@ async function nextBrainAccount(
   }
   return { id: row.id, lent, ...(other ? { from: { accountId: row.id, agentId: other.id } } : {}) };
 }
-
-/** The outbox job telling a plan's owner that someone else gave it to an agent (`queuePlanLent`). */
-export const PLAN_LENT_JOB = "agent.plan_lent";
 
 async function accountOwnerOf(db: Executor, orgId: string, accountId: string): Promise<string | null> {
   const [row] = await db

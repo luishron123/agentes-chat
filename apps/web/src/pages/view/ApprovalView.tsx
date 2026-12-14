@@ -90,7 +90,7 @@ function ApprovalForm({
           />
         }
         title={title}
-        detail={approvalDetail(approval, { title }) || undefined}
+        detail={approvalDetail(approval, { t, title }) || undefined}
         action={change ? <p className="sv-approval__change">{change.text}</p> : undefined}
         why={approval.why || undefined}
         actions={

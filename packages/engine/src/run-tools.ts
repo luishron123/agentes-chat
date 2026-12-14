@@ -646,6 +646,8 @@ export async function invokeWithChip(
   const connector = def?.connectorLabel;
   // A short label for the UI (skill, issue, file); built-in tools only, never connector inputs.
   const builtIn = scope.turnTools !== null && !(connector || def?.connectionId);
+  // Taken before anything awaits: of reads started side by side, the first one called carries the words.
+  const words = takeStepWords(where.runId);
   // The agent's browser, desktop and phones are ours on every brain (a computer brain's open names its site too, its
   // phone call the phone), and so is the computer's permission check, which only exists on the bridge: its line says
   // the command it checked.
@@ -663,7 +665,6 @@ export async function invokeWithChip(
   const command = toolCommand(use.name, input);
   // The agent's line follows what it does now (ADR 0084 §10), beside the call, never in its way.
   if (def) void followWork(deps, ctx, def).catch(() => {});
-  const words = takeStepWords(where.runId);
   // What it wrote before staying quiet was never meant for people: shown, it would vanish with the pass. Before its line
   // on the way (`say_now`) it is that line again, which the chat already shows.
   const said = use.name === PASS_TOOL || isSayNow(use.name) ? undefined : words;
@@ -1320,13 +1321,14 @@ export async function suspendRunForTool(
 
   if (gated.type === "approval") {
     return {
-      content: `Waiting for a person to approve: ${gated.approval.title}. Stop now and end your turn; you'll be resumed with the decision.`,
+      content: `Waiting for a person to approve: ${gated.approval.title}.${gated.offers ? ` ${gated.offers}` : ""} Stop now and end your turn; you'll be resumed with the decision.`,
       pause: { kind: "approval", id: gated.approval.id },
     };
   }
   if (gated.type === "secret") {
     return {
-      content: "Waiting for a person to provide the secret. Stop now and end your turn; you'll be resumed.",
+      content:
+        "Waiting for a person to provide the secret: its card shows under your reply. Stop now and end your turn; you'll be resumed.",
       pause: { kind: "input", id: gated.requestId },
     };
   }

@@ -1,9 +1,9 @@
 {
   "ios": {
     "NSPhotoLibraryUsageDescription": "Sohbetlerinizde resim göndermek için.",
-    "NSCameraUsageDescription": "Sohbetleriniz için fotoğraf çekmek ve QR kodlarını taramak için.",
+    "NSCameraUsageDescription": "Sohbetleriniz için fotoğraf çekmek, QR kodlarını taramak ve aramalarda sizi kamerada göstermek için.",
     "NSPhotoLibraryAddUsageDescription": "Sohbetlerinizdeki resimleri Fotoğraflar'a kaydetmek için.",
-    "NSMicrophoneUsageDescription": "Sohbetlerinizde sesli mesaj kaydetmek için.",
+    "NSMicrophoneUsageDescription": "Sesli mesaj kaydetmek ve aramalarda konuşmak için.",
     "NSLocationWhenInUseUsageDescription": "Konumunuzu bir ajanla paylaşmak için, yalnızca isteğinde Paylaş'a dokunduğunuzda."
   }
 }

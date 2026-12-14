@@ -55,13 +55,16 @@
   --side-chosen: color-mix(in srgb, var(--ink) 14%, var(--side));
   --glass: rgba(30, 30, 28, 0.86);
   --glass-solid: #1e1e1c;
-  --line: rgba(255, 255, 255, 0.1);
-  --line2: rgba(255, 255, 255, 0.15);
-  --line-strong: #71716c;
+  /* Edges carry the shapes here, where shadows don't read: a hairline about 1.5:1 on every surface, a strong separator
+     2:1, a control's edge and the focus ring 3:1 even on a chosen row or a hover plate. The two grays for words keep
+     4.5:1 on a hover plate inside a dialog, with a visible step between them. */
+  --line: rgba(255, 255, 255, 0.14);
+  --line2: rgba(255, 255, 255, 0.22);
+  --line-strong: #7a7a74;
   --ink: #efefec;
   --ink2: #d6d6d2;
-  --muted: #a3a39e;
-  --faint: #8f8f89;
+  --muted: #aaaaa5;
+  --faint: #999993;
   --agent: #5aa8ff;
   --agent2: #8cc3ff;
   --agent-soft: #11253f;
@@ -79,8 +82,8 @@
   --e3: 0 28px 64px -16px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--line2);
   --top: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --scrim: rgba(0, 0, 0, 0.5);
-  /* A black press shows only on a face it can darken: dark's chosen face sits lighter than a card, as light as the
-     faint words on it allow (4.5:1), under light's shadow made deeper. */
+  /* A black press shows only on a face it can darken: dark's chosen face sits lighter than a card, the faint words on
+     it still 4.5:1, under light's shadow made deeper. */
   --chosen-bg: #282827;
   --chosen-press: inset 0 2px 5px rgba(0, 0, 0, 0.9), inset 0 1px 1.5px rgba(0, 0, 0, 0.7);
 }
@@ -142,11 +145,13 @@
   /* A row whose own box is its hover plate (an option row, a section's head): its words this far in from the plate's
      edge, so the plate never runs past the row. */
   --plate-px: var(--space-3);
-  /* Dialogs: one inset for every edge, and one width per kind (a confirm, a form or list, a wide editor). */
+  /* Dialogs: one inset for every edge, and one width per kind (a confirm, a form or list, a wide editor, a store of
+     many things beside its sections). */
   --dialog-pad: var(--space-6);
   --dialog-sm: 440px;
   --dialog-md: 600px;
   --dialog-lg: 960px;
+  --dialog-xl: 1200px;
   /* Every card under a message (a receipt, the tools, an approval, a file, a voice message): one width. */
   --msg-card-w: 640px;
   /* The least a button with a plate stands from the edges of its row or card. */
@@ -224,6 +229,17 @@
   --on-dark-faint: rgba(255, 255, 255, 0.45);
   --on-dark-plate: rgba(255, 255, 255, 0.16);
   --on-dark-plate-strong: rgba(255, 255, 255, 0.26);
+  /* A muted mark on a call tile's dark label. */
+  --on-dark-danger: #ff9a90;
+  /* A call tile's labels over a face, a sky or a camera: dark glass, the same in both themes. */
+  --call-label: rgba(11, 13, 17, 0.62);
+  /* Leave the call: filled red with white words (5.3:1), the same in both themes. */
+  --call-end: #c62f25;
+  --call-end-hover: #a8261d;
+  /* The window's close button under the pointer, where the app draws the window's buttons (Windows): the call's red,
+     as Windows fills its own close button red, its mark white (`--on-dark`); held down, the red's darker step. */
+  --window-close: var(--call-end);
+  --window-close-press: var(--call-end-hover);
   /* The pixel sky is the agents' world, the same blue in both themes: ink, glass and lines on it are the deep sky's. */
   --sky-ink: #04203f;
   --sky-ink2: rgba(4, 32, 63, 0.78);

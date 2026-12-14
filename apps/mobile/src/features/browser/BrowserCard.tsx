@@ -20,7 +20,7 @@ import {
 } from "@agenteschat/client";
 import { browserCardLine, hostAndPath, titleKind } from "@agenteschat/client/lib/browser-card";
 import { computerName } from "@agenteschat/client/lib/computer";
-import { LEGACY_MOVE, maintenanceNamed, maintenanceOf } from "@agenteschat/client/lib/computer-maintenance";
+import { maintenanceNamed } from "@agenteschat/client/lib/computer-maintenance";
 import { lowerFirst } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { browserNoAnswerMessage, browserOffMessage, profileRefusalLine } from "@agenteschat/client/lib/machines";
@@ -149,10 +149,12 @@ export const BrowserCard = memo(function BrowserCard({
   const meId = useRowMeId();
   const dir = useRowDirectory();
   const c = useColors();
-  const { shadows } = useTheme();
+  const { shadows, scheme } = useTheme();
   const reduced = useReducedMotion();
   const toast = useToast();
   const raised = useSurface("e2");
+  // A note over the card's own sky: in dark a shadow doesn't show, so it stands out by the lighter raised fill.
+  const lifted = scheme === "dark" ? { ...raised, backgroundColor: c.raised2 } : raised;
   const when = useWhen();
   const seat = useSeat(agentId);
   // The Cloud's computer is always on: when it doesn't answer, it says so.
@@ -370,8 +372,8 @@ export const BrowserCard = memo(function BrowserCard({
       : note.say === "hidden"
         ? // The card's top (or the full view's head) says who is in control; the page only why it hides.
           t("browser.inCard.hiddenHelp", grammar)
-        : note.say === "offline" && moving?.moving
-          ? maintenanceNamed(t, maintenanceOf(moving) ?? LEGACY_MOVE, moving.name)
+        : note.say === "offline" && moving?.maintenance
+          ? maintenanceNamed(t, moving.maintenance, moving.name)
           : note.say === "closed" || note.say === "ended"
             ? ""
             : t(pageGapKey(note.say, g, cloud), { name });
@@ -383,7 +385,7 @@ export const BrowserCard = memo(function BrowserCard({
         : null;
   const cover = (over: boolean, onSky: boolean) => (
     <View style={[styles.center, over ? styles.overlay : null]}>
-      <View style={onSky ? [styles.onSky, raised] : styles.lines}>
+      <View style={onSky ? [styles.onSky, lifted] : styles.lines}>
         {note.spin ? (
           <PixelOrbit color={color} size={16} />
         ) : note.say === "hidden" ? (
@@ -418,7 +420,7 @@ export const BrowserCard = memo(function BrowserCard({
   // A page the agent shows at a phone's (or another) size says so, and the person in control can end it.
   const emulated = (frame: BrowserFrame | null) =>
     frame?.metadata.emulated ? (
-      <View style={[styles.emu, raised]}>
+      <View style={[styles.emu, lifted]}>
         <Text variant="caption" tone="ink" style={styles.semibold}>
           {t(`browser.live.emulated.${frame.metadata.emulated}`, {
             size: `${frame.metadata.deviceWidth}×${frame.metadata.deviceHeight}`,

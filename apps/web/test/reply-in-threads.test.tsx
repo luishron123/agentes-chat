@@ -134,6 +134,7 @@ const reloaded = (replyInThread: boolean) => {
 test("a reload in a channel that answers in the channel itself: no line says the agent replies in a thread", async () => {
   await open(reloaded(false));
   await settle(4);
+  expect(document.querySelector(".working-tail__face .ac-aura")).toBeTruthy();
   expect(
     screen()
       .queryAllByRole("button", { name: /respondendo na thread/ })
@@ -144,6 +145,7 @@ test("a reload in a channel that answers in the channel itself: no line says the
 test("a reload while a run answers in the thread under its message: the line is still there", async () => {
   await open(reloaded(true));
   await settle(4);
+  expect(document.querySelector(".working-tail__face .ac-aura")).toBeNull();
   expect(
     within(rowOf("o login está devolvendo 401") as HTMLElement).getByRole("button", {
       name: /Ada está respondendo na thread/,

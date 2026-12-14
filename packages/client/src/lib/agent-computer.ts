@@ -155,11 +155,12 @@ export function entryState(f: AgentComputerFacts, nowMs = Date.now()): EntryStat
   if (!shown && !neither && !asleep && (f.machine || f.edition === "cloud")) {
     return { kind: "unavailable", cause: cantShow(f) };
   }
+  // With no computer there is no screen or browser to leave off: it says what it lacks, as the phone's stage does.
+  if (!f.machine && f.edition === "selfhost") return { kind: "noComputer" };
   if (neither) {
     const screens = f.edition === "cloud" || f.machine?.desktopUse?.available !== false;
     return { kind: screens ? "noScreen" : "noBrowser" };
   }
-  if (!f.machine && f.edition === "selfhost") return { kind: "noComputer" };
   return { kind: "available" };
 }
 

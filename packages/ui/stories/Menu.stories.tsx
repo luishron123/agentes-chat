@@ -125,7 +125,7 @@ export const Account: Story = {
         <MenuItem leading={<Avatar size="xs" name="Acme" />}>Acme</MenuItem>
         <MenuItem leading={<Avatar size="xs" name="Atlas Labs" />}>Atlas Labs</MenuItem>
       </MenuSub>
-      <MenuItem icon="link" onSelect={fn()}>
+      <MenuItem icon="arrowRight" danger onSelect={fn()}>
         Sign out
       </MenuItem>
     </Menu>
@@ -178,6 +178,42 @@ export const AtPoint: Story = {
       <MenuItem icon="trash" danger onSelect={fn()}>
         Delete
       </MenuItem>
+    </MenuAt>
+  ),
+  play: openMenu,
+};
+
+const CHANNEL_ACTIONS = [
+  "Mark as unread",
+  "Mute channel",
+  "Edit channel",
+  "Duplicate channel",
+  "Add to favorites",
+  "Marketing",
+  "Product",
+  "Engineering",
+  "Support",
+  "New section",
+  "Copy link",
+  "Leave channel",
+  "Archive channel",
+  "Report a problem here",
+];
+
+/**
+ * A right click halfway down the window, the menu taller than the room above or under the point: it moves over the
+ * point by what it lacks and shows whole, as the system's menus do. It scrolls only past the window's own height.
+ */
+export const AtPointTall: Story = {
+  name: "At a point, taller than the room on either side",
+  render: () => (
+    <MenuAt at={{ x: 120, y: Math.round(window.innerHeight / 2) }} onClose={fn()} label="Channel actions">
+      <MenuHeading>#launch</MenuHeading>
+      {CHANNEL_ACTIONS.map((label) => (
+        <MenuItem key={label} icon="channel" onSelect={fn()} danger={label === "Archive channel"}>
+          {label}
+        </MenuItem>
+      ))}
     </MenuAt>
   ),
   play: openMenu,

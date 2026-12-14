@@ -18,7 +18,7 @@ import { mayConnectAi, noAiReceiptLine, plansNotYoursOf } from "@agenteschat/cli
 import { can } from "@agenteschat/client/lib/permissions";
 import { retryAnswer } from "@agenteschat/client/lib/retry-answer";
 import { deciderOf, everyoneLineOf } from "@agenteschat/client/lib/routing";
-import { AvatarStack, HintLine, Icon, type IconName, PixelSpinner, Popover } from "@agenteschat/ui";
+import { AvatarStack, Button, HintLine, Icon, type IconName, PixelSpinner, Popover } from "@agenteschat/ui";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActorAvatar, AgentAvatar } from "@/components/AgentAvatar";
@@ -47,7 +47,7 @@ export function receiptIcon(view: ReceiptView, receipt: MessageReceipt | undefin
 }
 
 /** A rule's line leads with what it follows: the reply, the one person with the agent, the talk. */
-const RULE_ICON: Record<Exclude<Extract<DecidedBy, { step: "rule" }>["rule"], "coordinator" | "alone">, IconName> = {
+const RULE_ICON: Record<Exclude<Extract<DecidedBy, { step: "rule" }>["rule"], "alone">, IconName> = {
   reply: "reply",
   only_agent: "person",
   follow_up: "thread",
@@ -73,9 +73,9 @@ function ReceiptPlanAction() {
   const open = useOpenBilling(org.id, "hold");
   return (
     <ReceiptAction>
-      <button type="button" className="ac-receipt__action" disabled={open.isPending} onClick={() => open.mutate()}>
+      <Button variant="bare" className="ac-receipt__action" disabled={open.isPending} onClick={() => open.mutate()}>
         {t("standing.billing.cta.payment")}
-      </button>
+      </Button>
     </ReceiptAction>
   );
 }
@@ -105,9 +105,9 @@ function KeptAnswer({ message, kept, children }: { message: Message; kept: boole
       {answer === "pending" || answer === "answering" ? (
         <span>{t("receipts.picking")}</span>
       ) : (
-        <button type="button" className="ac-receipt__action" onClick={() => void connect?.answer(message.id)}>
+        <Button variant="bare" className="ac-receipt__action" onClick={() => void connect?.answer(message.id)}>
           {t("noAi.card.answerNow")}
-        </button>
+        </Button>
       )}
     </span>
   );
@@ -155,6 +155,8 @@ export function MessageReceipts({ message, part }: { message: Message; part: "ch
     status?.kind === "outage" ||
     status?.kind === "queued" ||
     status?.kind === "away" ||
+    status?.kind === "offline" ||
+    status?.kind === "reconnecting" ||
     status?.kind === "plan" ||
     status?.kind === "budget" ||
     status?.kind === "no_ai" ||
@@ -263,8 +265,8 @@ function NoAiReceipt({ agents, ...props }: ShownProps & { agents: string[] }) {
             <span>{noAiText}</span>
             {connect && mayConnect && !notYours && (noAiLine?.connect ?? true) && (
               <ReceiptAction>
-                <button
-                  type="button"
+                <Button
+                  variant="bare"
                   className="ac-receipt__action"
                   onClick={
                     brainOf(only, brainLinkFor(receipt?.noAi?.intent, receipt?.noAi?.provider), message.id) ??
@@ -278,7 +280,7 @@ function NoAiReceipt({ agents, ...props }: ShownProps & { agents: string[] }) {
                   }
                 >
                   {t("noAi.action")}
-                </button>
+                </Button>
               </ReceiptAction>
             )}
           </span>
@@ -383,6 +385,8 @@ function ShownReceipt({
       {status?.kind !== "failed" && check}
       {(status?.kind === "outage" ||
         status?.kind === "away" ||
+        status?.kind === "offline" ||
+        status?.kind === "reconnecting" ||
         status?.kind === "queued" ||
         status?.kind === "plan" ||
         status?.kind === "budget") && (
@@ -532,8 +536,8 @@ function FailureWords({
       {/* Only who asked: anyone else's click would be refused (`run.answer_forbidden`). */}
       {message.author.id === me.user.id && (
         <ReceiptAction>
-          <button
-            type="button"
+          <Button
+            variant="bare"
             className="ac-receipt__action"
             disabled={retrying}
             aria-busy={retrying || undefined}
@@ -546,7 +550,7 @@ function FailureWords({
           >
             {retrying && <PixelSpinner size={14} />}
             {t(retrying ? "receipts.retrying" : "receipts.retry")}
-          </button>
+          </Button>
         </ReceiptAction>
       )}
       {failedRun && reports && (

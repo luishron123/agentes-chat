@@ -14,7 +14,7 @@ import { useWorkspaces } from "../../hooks";
 import { MacPortrait } from "../../ui/bits";
 import { useToast } from "../../ui/Toast";
 import { listNames } from "../../ui/time";
-import { AlwaysOn, rowsNeedingYou } from "./AlwaysOn";
+import { AlwaysOn } from "./AlwaysOn";
 import type { SettingsContext } from "./Settings";
 import { WhoUses } from "./ThisMac";
 
@@ -60,7 +60,7 @@ export function Overview({ ctx }: { ctx: SettingsContext }) {
     }
   };
 
-  const needs = rowsNeedingYou(essentials.list);
+  const needs = essentials.needs;
   const orgs = [...new Set(homes.map(orgName).filter(Boolean))];
   const { latest, available } = update.state;
   const version = update.version

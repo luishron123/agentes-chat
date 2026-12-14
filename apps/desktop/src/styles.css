@@ -159,7 +159,7 @@ p {
   color: var(--ink2);
 }
 .dk-logo--soft {
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .dk-logo--lg {
@@ -326,8 +326,9 @@ body[data-window="popover"] {
 .dk-pop-shell {
   width: 100%;
 }
-/* The window follows the card's height (Popover.tsx), so this caps both, lower on a short screen
-   (--pop-room). Past it, the middle scrolls and the actions below it (the way to the app, Preferences,
+/* The window follows the card's height (Popover.tsx), so this caps both: the room the screen has under the menu
+   bar (--pop-room), as a menu does, never a fixed height that would cut what is open (a notice, the server's menu)
+   from the list under it. Past it, the middle scrolls and the actions below it (the way to the app, Preferences,
    Quit) stay in view. */
 .dk-pop {
   /* One grid for every row (ADR 0265 §7): rows sit 12 in from the card's 6, a 24 px lead column then 10 to the
@@ -339,7 +340,7 @@ body[data-window="popover"] {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-height: min(660px, var(--pop-room, 660px));
+  max-height: var(--pop-room, 660px);
   border-radius: 18px;
   padding: 6px;
   background: var(--glass-solid);
@@ -684,8 +685,9 @@ body[data-window="popover"] {
   color: var(--muted);
 }
 /* Quit's question in the popover's place: on the same edges as its rows, no rule above its buttons. */
+/* The title's line leads its capitals down a few px: 8 above it reads as the 12 under the buttons. */
 .dk-confirm {
-  padding: var(--space-3) var(--pop-px);
+  padding: var(--space-2) var(--pop-px) var(--space-3);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -693,8 +695,8 @@ body[data-window="popover"] {
 .dk-confirm h2 {
   font-family: var(--font-display);
   font-weight: var(--font-display-weight, 300);
-  font-size: 22px;
-  line-height: 28px;
+  font-size: 18px;
+  line-height: 24px;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
@@ -861,12 +863,13 @@ body[data-window="popover"] {
   color: var(--muted);
   font-size: 12.5px;
 }
+/* Its Copy 8 from the box's edges (`--action-clear`), the box's corner the button's plus that room. */
 .dk-fr__cmd {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 6px 6px var(--space-3);
-  border-radius: 12px;
+  padding: var(--action-clear) var(--action-clear) var(--action-clear) var(--space-3);
+  border-radius: calc(var(--control-r-sm) + var(--action-clear));
   background: var(--raised);
   box-shadow: inset 0 0 0 1px var(--line2);
 }
@@ -1042,7 +1045,6 @@ body[data-window="popover"] {
   gap: var(--space-2);
 }
 /* Pairing this computer (Pair.tsx): its facts and choices in a card as wide as the words around it. */
-.dk-pair .dk-card,
 .dk-pair__group {
   width: 100%;
   max-width: 60ch;
@@ -1161,11 +1163,12 @@ body[data-window="popover"] {
 .dk-fr__steps li[data-state="warn"] .dk-fr__stepmark {
   color: var(--warn);
 }
+/* A step still to come: a square ring in its row's faint ink, so it reads as a mark and not a speck. */
 .dk-fr__stepdot {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
   border-radius: 3px;
-  box-shadow: inset 0 0 0 1.5px var(--line2);
+  box-shadow: inset 0 0 0 1.5px currentColor;
 }
 .dk-fr__steptext {
   flex: 1;
@@ -1245,9 +1248,6 @@ body[data-window="popover"] {
   gap: var(--space-4);
 }
 .dk-ip__qr svg {
-  display: block;
-  width: 100%;
-  height: auto;
   border-radius: var(--radius-sm);
 }
 .dk-ip__qr p {
@@ -1347,11 +1347,13 @@ body[data-window="popover"] {
 }
 
 /* A progress bar (setting it up, an update's download), placed by its context. */
+/* Its track a tint of ink, as the kit's meter (`.ac-meter`), edged in the stronger hairline: what is still to come
+   reads on a light sheet and on a dark one. The sunken tone was a white sheet's own gray, and a hole in a dark one. */
 .dk-bar {
   height: 6px;
   border-radius: 3px;
-  background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--line);
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line2);
   overflow: hidden;
 }
 .dk-bar span {
@@ -1459,20 +1461,6 @@ body[data-window="popover"] {
   align-items: center;
   gap: 6px;
   font: inherit;
-}
-.dk-card {
-  background: var(--raised);
-  border-radius: 18px;
-  box-shadow: var(--e1), var(--top);
-  padding: var(--space-1) var(--space-4);
-  min-width: 0;
-}
-.dk-card[data-padded] {
-  padding: 14px var(--space-4);
-}
-/* Two cards in a row (no title between them) keep a gap. */
-.dk-card + .dk-card {
-  margin-top: var(--space-3);
 }
 .dk-crow {
   display: flex;
@@ -1603,7 +1591,7 @@ body[data-window="popover"] {
   gap: 2px;
   padding: 3px;
   border-radius: 12px;
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 .dk-stepper button {
@@ -1905,12 +1893,13 @@ body[data-window="notch"] {
   color: #e9b04f;
 }
 .dk-notch__muted {
-  color: #a3a39e;
+  color: #aaaaa5;
 }
+/* As wide as the dropped island from the start: its words wrap once, not again as the island springs open. */
 .dk-notch__peek {
   position: absolute;
   left: 0;
-  right: 0;
+  width: var(--dk-notch-peek);
   top: var(--dk-notch-top);
   padding: 6px var(--space-4) 14px;
 }
@@ -1964,22 +1953,21 @@ body[data-window="notch"] {
   flex-direction: column;
   line-height: 1.3;
 }
+/* Words wrap: the island grows with them (Notch.tsx measures it), so an ask is never cut at the button. */
 .dk-notch__text b {
   font-size: 13.5px;
   font-weight: 650;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .dk-notch__text small {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 0 6px;
   font-size: 12px;
-  color: #a3a39e;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: #aaaaa5;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .dk-notch__foot {
   display: flex;
@@ -1992,7 +1980,7 @@ body[data-window="notch"] {
   cursor: pointer;
   font-size: 12.5px;
   font-weight: 600;
-  color: #a3a39e;
+  color: #aaaaa5;
 }
 .dk-notch__link:hover {
   color: #f2f2ef;

@@ -126,20 +126,13 @@ describe("one dialog frame", () => {
     expect(body().getByRole("button", { name: "Fechar dois" }).className).toContain("ac-close");
   });
 
-  test("a size names its width; the old number still works until every caller moves", () => {
+  test("a size names its width", () => {
     render(
       <Dialog open onOpenChange={() => {}} title="Confirmar" size="sm">
         <p>a</p>
       </Dialog>,
     );
     expect(body().getByRole("dialog", { name: "Confirmar" }).classList.contains("ac-dialog--sm")).toBe(true);
-    cleanup();
-    render(
-      <Dialog open onOpenChange={() => {}} title="Antigo" width={480}>
-        <p>b</p>
-      </Dialog>,
-    );
-    expect(body().getByRole("dialog", { name: "Antigo" }).getAttribute("style")).toContain("--ac-dialog-width: 480px");
   });
 
   test("a list keeps its floor only under a search: a short list with none ends at its last row", () => {

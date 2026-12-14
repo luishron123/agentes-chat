@@ -23,6 +23,7 @@ import {
   seedState,
   withChatPrefs,
 } from "./fake-api";
+import { pick } from "./new-agent-flow";
 import { renderApp, screen, settle } from "./render";
 
 afterEach(() => cleanup());
@@ -256,12 +257,15 @@ describe("a row with no bubble in a DM", () => {
     expect(card.dataset.look).toBe("bubbles");
     expect(card.dataset.names).toBeUndefined();
     // The card is the bubble (ADR 0273, addendum of 2026-12-03): no line over it, where a time alone beside a face
-    // would read as a broken line. Its first line is the agent's face and what it asks, with no time while it waits
-    // (ADR 0277). The row's name stays for screen readers.
+    // would read as a broken line. Its first line is what it asks, with no time while it waits, led by the mark of a
+    // request waiting for you: the row already says whose it is, so no face and no sky (addendum of 2026-12-13). The
+    // row's name stays for screen readers.
     expect(card.querySelector(".ac-msg__head")).toBeNull();
     const request = card.querySelector(".rq.rq--alone") as HTMLElement;
     const head = request.querySelector(".rq__head") as HTMLElement;
-    expect(head.querySelector(".rq__face")).not.toBeNull();
+    expect(head.querySelector(".rq__face")).toBeNull();
+    expect(request.querySelector(".ac-approval__sky")).toBeNull();
+    expect(head.firstElementChild?.classList.contains("rq-wait")).toBe(true);
     expect(head.querySelector(".rq__kind")?.textContent).toBe("Pede sua aprovação");
     expect(request.textContent).not.toMatch(/\d{2}:\d{2}/);
     expect(card.querySelector(".ac-visually-hidden .ac-msg__author")?.textContent).toContain("Ada");
@@ -293,15 +297,33 @@ describe("a reply being written in Bolhas", () => {
   });
 });
 
-describe("Sua conta › Conversa", () => {
+describe("Aparência › Conversa", () => {
   const openSettings = async (state: FakeState) => {
-    await renderApp(`/org/${ORG_ID}/settings/account`, { api: createFakeApi(state) });
+    await renderApp(`/org/${ORG_ID}/settings/appearance`, { api: createFakeApi(state) });
     await settle(8);
   };
   const click = async (el: Element) => {
     await act(async () => fireEvent.click(el));
     await settle(4);
   };
+  const combo = (name: string) => screen().getByRole("combobox", { name });
+  /** The two previews, channels then DMs: each one's caption and its rows' look. */
+  const previews = () =>
+    [...document.querySelectorAll<HTMLElement>(".chat-look__preview")].map((p) => ({
+      caption: p.querySelector("figcaption")?.textContent,
+      look: p.querySelector(".channel__messages")?.getAttribute("data-look"),
+      size: p.querySelector<HTMLElement>(".chat-look__mini")?.dataset.textSize,
+    }));
+
+  test("one control per choice and one live preview per kind, never a picture per option", async () => {
+    await openSettings(withChatPrefs(seedState()));
+    expect(document.querySelectorAll(".chat-look__card, .chat-look__cards")).toHaveLength(0);
+    expect(screen().queryByRole("radiogroup", { name: "Densidade da conversa" })).toBeNull();
+    expect(previews()).toEqual([
+      { caption: "Canais", look: "left", size: "md" },
+      { caption: "DMs", look: "bubbles", size: "md" },
+    ]);
+  });
 
   test("full messages can be switched on and off without changing other chat choices", async () => {
     const state = withChatPrefs(seedState(), { textSize: "xl" });
@@ -318,40 +340,37 @@ describe("Sua conta › Conversa", () => {
   test("channels and DMs each save their own style; Clara and Forte show only with Bolhas", async () => {
     const state = withChatPrefs(seedState());
     await openSettings(state);
-    const styles = () => screen().getByRole("radiogroup", { name: "Densidade da conversa" });
-    expect(within(styles()).getByRole("radio", { name: "Tudo à esquerda" }).getAttribute("aria-checked")).toBe("true");
+    expect(combo("Estilo nos canais").textContent).toContain("Tudo à esquerda");
+    expect(combo("Estilo nas DMs").textContent).toContain("Bolhas");
     expect(screen().queryByRole("radiogroup", { name: "Minhas mensagens nos canais" })).toBeNull();
 
-    await click(within(styles()).getByRole("radio", { name: "Compacta" }));
+    await pick(combo("Estilo nos canais"), "Compacta");
     expect(state.calls).toContainEqual({ method: "orgs.setChatPrefs", args: [ORG_ID, { channelStyle: "compact" }] });
+    expect(previews()[0]?.look).toBe("compact");
 
-    await click(screen().getByRole("radio", { name: "DMs" }));
-    expect(within(styles()).getByRole("radio", { name: "Bolhas" }).getAttribute("aria-checked")).toBe("true");
     const tones = screen().getByRole("radiogroup", { name: "Minhas mensagens nas DMs" });
     await click(within(tones).getByRole("radio", { name: "Forte" }));
     expect(state.calls).toContainEqual({ method: "orgs.setChatPrefs", args: [ORG_ID, { dmTone: "strong" }] });
     expect(state.me?.organizations[0]?.chatPrefs).toEqual({ channelStyle: "compact", dmTone: "strong" });
+
+    await pick(combo("Estilo nos canais"), "Bolhas");
+    expect(screen().getByRole("radiogroup", { name: "Minhas mensagens nos canais" })).toBeTruthy();
   });
 
   test("where a conversation opens: the last read message until the person picks", async () => {
     const state = withChatPrefs(seedState());
     await openSettings(state);
-    const open = screen().getByRole("radiogroup", { name: "Ao abrir uma conversa, me leve para" });
-    const checked = (name: string) => within(open).getByRole("radio", { name }).getAttribute("aria-checked");
-    expect(checked("Última mensagem lida")).toBe("true");
-    expect(checked("Mensagem mais recente")).toBe("false");
-    await click(within(open).getByRole("radio", { name: "Mensagem mais recente" }));
+    const open = () => combo("Ao abrir uma conversa, me leve para");
+    expect(open().textContent).toContain("Última mensagem lida");
+    await pick(open(), "Mensagem mais recente");
     expect(state.calls).toContainEqual({ method: "orgs.setChatPrefs", args: [ORG_ID, { openAt: "latest" }] });
     expect(state.me?.organizations[0]?.chatPrefs).toEqual({ openAt: "latest" });
-    expect(checked("Mensagem mais recente")).toBe("true");
+    expect(open().textContent).toContain("Mensagem mais recente");
   });
 
   test("whoever picked the newest message keeps it", async () => {
     await openSettings(withChatPrefs(seedState(), { openAt: "latest" }));
-    const open = screen().getByRole("radiogroup", { name: "Ao abrir uma conversa, me leve para" });
-    expect(within(open).getByRole("radio", { name: "Mensagem mais recente" }).getAttribute("aria-checked")).toBe(
-      "true",
-    );
+    expect(combo("Ao abrir uma conversa, me leve para").textContent).toContain("Mensagem mais recente");
   });
 
   test("Tamanho do texto: five steps, Padrão until the person picks, and a pick shows at once on the page", async () => {
@@ -371,29 +390,16 @@ describe("Sua conta › Conversa", () => {
     expect(sizes.querySelectorAll(".ac-visually-hidden")).toHaveLength(4);
     expect(within(sizes).getByRole("radio", { name: "Padrão" }).getAttribute("aria-checked")).toBe("true");
     expect(document.documentElement.dataset.textSize).toBe("md");
-    // The preview: two of the conversation's own rows at the step's real size, in the look of the switch's choice.
-    const preview = () => document.querySelector<HTMLElement>(".chat-look__mini--real");
-    expect(preview()?.dataset.textSize).toBe("md");
-    expect(preview()?.querySelectorAll("article.ac-msg")).toHaveLength(2);
-    expect(preview()?.querySelector(".channel__messages")?.getAttribute("data-look")).toBe("left");
 
     await click(within(sizes).getByRole("radio", { name: "Maior" }));
     expect(state.calls).toContainEqual({ method: "orgs.setChatPrefs", args: [ORG_ID, { textSize: "xl" }] });
     expect(within(sizes).getByRole("radio", { name: "Maior" }).getAttribute("aria-checked")).toBe("true");
     expect(document.documentElement.dataset.textSize).toBe("xl");
-    expect(preview()?.dataset.textSize).toBe("xl");
-    // The looks' small pictures stay at the default size, so a big step never crowds them.
-    const pictures = [
-      ...document.querySelectorAll<HTMLElement>(".chat-look__mini:not(.chat-look__mini--real, .chat-look__list)"),
-    ];
-    expect(pictures).toHaveLength(6);
-    expect(new Set(pictures.map((m) => m.dataset.textSize))).toEqual(new Set(["md"]));
+    // Both previews show the size picked, three of the conversation's own rows each.
+    expect(previews().map((p) => p.size)).toEqual(["xl", "xl"]);
+    for (const p of document.querySelectorAll(".chat-look__preview"))
+      expect(p.querySelectorAll("article.ac-msg")).toHaveLength(3);
     expect(state.me?.organizations[0]?.chatPrefs).toEqual({ textSize: "xl" });
-  });
-
-  test("a server from before the choice shows no card", async () => {
-    await openSettings(seedState());
-    expect(screen().queryByRole("radiogroup", { name: "Densidade da conversa" })).toBeNull();
   });
 });
 
@@ -465,28 +471,29 @@ describe("opening at the last read message", () => {
   });
 });
 
-test("in bubbles, the cards under someone else's words are bubbles of that message, its 18px on every corner", () => {
+test("in bubbles, the cards under someone else's words are bubbles of that message, a request's corners joined in its turn", () => {
   // Unlayered, as the cards' own sheets are: in the app's layer (chat/looks.css) their face and corners won.
   const looks = readFileSync(new URL("../src/over-pages.css", import.meta.url), "utf8");
   expect(looks).toMatch(
     /\.ac-msg\[data-look="bubbles"\]:not\(\.ac-msg--own\)\s*\.ac-msg__body\s*:is\(\.ag-rc, \.ag-rcg, \.rq, \.ag-chg\) \{\s*background: var\(--msg-bubble\);\s*box-shadow: none;\s*border-radius: 18px;/,
   );
-  // A request card keeps the agent's sky there too, as wide as its words (ADR 0277).
+  // A request in a conversation draws no sky (ADR 0273, addendum of 2026-12-13), so no rule here places one.
   expect(looks).not.toContain(".rq > .ac-approval__sky");
   expect(looks).toMatch(/\.ac-msg__body > \.ac-msg__text ~ :is\(\.ag-rcs, \.rq, \.ag-chgs\) \{\s*margin-top: 3px;/);
-  // A request alone is its message's bubble: a bubble's corners in its run.
-  expect(looks).toMatch(/:not\(\.ac-msg--own\) \.ac-msg__body \.rq\.rq--alone \{\s*border-radius: 18px;/);
+  // A request joins its turn as a bubble does: squared off toward the words over it and the turn's messages around it.
+  expect(looks).toMatch(/\.ac-msg__body > \.ac-msg__text:has\(~ \.rq\) \{\s*border-bottom-left-radius: 6px;/);
+  expect(looks).toMatch(/"end"\]\):not\(\.ac-msg--own\) \.ac-msg__body > \.rq \{\s*border-top-left-radius: 6px;/);
+  expect(looks).toMatch(/"mid"\]\):not\(\.ac-msg--own\) \.ac-msg__body > \.rq \{\s*border-bottom-left-radius: 6px;/);
+  expect(looks).not.toContain("rq--alone");
   const base = readFileSync(new URL("../src/chat/looks.css", import.meta.url), "utf8");
   expect(base).not.toContain(".ag-rcg, .rq) {");
   // A handed work's line is no card: a quiet line on the bubble's text, so it never runs past the bubble's edge.
   expect(base).not.toContain(".ac-workline.handed-line");
 });
 
-test("the style picker: two rows when four don't fit, by the column's width; its samples wrap, never cut", () => {
+test("the previews' rows wrap, never cut, and the picture cards are gone", () => {
   const looks = readFileSync(new URL("../src/chat/looks.css", import.meta.url), "utf8");
-  expect(looks).toContain("grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));");
-  const mini = [...looks.matchAll(/\.chat-look__mini[^{]*\{([^}]*)\}/g)].map((m) => m[1]).join("\n");
+  const mini = [...looks.matchAll(/\.chat-look__(mini|stage)[^{]*\{([^}]*)\}/g)].map((m) => m[2]).join("\n");
   expect(mini).not.toContain("nowrap");
-  // No window-width query decides the columns.
-  expect(looks).not.toMatch(/@media \(max-width: 760px\) \{\s*\.chat-look__cards--styles/);
+  expect(looks).not.toContain(".chat-look__cards");
 });

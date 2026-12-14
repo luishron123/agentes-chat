@@ -44,9 +44,9 @@ const said = (id: string, agentId: string, body: string, channelId: string, at: 
   }) as Message;
 
 /** Ada's reply after asking Atlas, and what the two said for it (the dialog's conversation). */
-async function openTalk() {
+async function openTalk(over: Partial<RunConsultation> = {}) {
   const state = seedState();
-  const c = question();
+  const c = question(over);
   state.messages.push(said("msg-asked", ADA_ID, "Pedi os números ao Atlas.", ENG_ID, ago(45)));
   state.consultations = { [ENG_ID]: [c] };
   state.consultationConversations = {
@@ -69,4 +69,20 @@ test("the two agents' dialog names them as their line does: each face right befo
   expect(title.querySelector(":scope > .ac-who + .ac-icon + .ac-who")).not.toBeNull();
   expect(dialog.querySelector(".ac-dialog__lead")).toBeNull();
   expect(dialog.querySelectorAll(".ac-avatar-stack")).toHaveLength(0);
+});
+
+test("the right hand asked: one quiet line says whom it worked for and whose AI it took, and a guard's stop its real cause", async () => {
+  const dialog = await openTalk({
+    status: "failed",
+    closeReason: "run_failed",
+    failure: { errorCode: "run.no_ai", errorParams: { why: "plan_tools" } },
+    thoughtWith: { personId: "u-walter", plan: "Grok", planOwnerId: "u-walter" },
+  });
+  // Walter's own plan: his name once.
+  expect(dialog.textContent).toContain("por Walter · Grok");
+  expect(dialog.textContent).not.toContain("Grok de Walter");
+  expect(dialog.textContent).toContain(
+    "A IA do plano tentou usar uma ferramenta fora do agentes.chat. Para tentar de novo, fale com Ada.",
+  );
+  expect(dialog.textContent).not.toContain("sem uma IA disponível");
 });

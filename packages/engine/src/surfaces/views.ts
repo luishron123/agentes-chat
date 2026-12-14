@@ -4,6 +4,7 @@ import type { AppLocale } from "@agenteschat/i18n/locale";
 import { agentsByHandle } from "../agents";
 import { approvalTitleIn } from "../approval-wording";
 import { type ApprovalView, getApproval } from "../approvals";
+import { connectorMark } from "../connectors/listing";
 import { randomToken, sha256 } from "../crypto";
 import { requireDesktopAccess } from "../desktop";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
@@ -265,7 +266,8 @@ async function secretSubject(
     .select()
     .from(secretRequests)
     .where(and(eq(secretRequests.orgId, grant.orgId), eq(secretRequests.id, grant.targetId)));
-  if (!row || row.requestedForUserId !== grant.userId || secretRequestView(row).status !== "pending")
+  // A card for several items is answered in the app: this page takes one value.
+  if (!row || row.items || row.requestedForUserId !== grant.userId || secretRequestView(row).status !== "pending")
     throw new NotFoundError();
   return { kind: "secret", title: secretLabelOf(row), requestId: row.id };
 }
@@ -1122,6 +1124,9 @@ export async function viewConnectAiPage(db: Database, session: SurfaceViewSessio
 export interface SurfaceViewConnect {
   connector: string;
   label: string;
+  /** Its mark, as the connectors store shows it (`connectorMark`): null for a monogram. */
+  iconUrl: string | null;
+  brandColor: string | null;
   personal: boolean;
   /** `oauth`: the app's own sign-in; `database`: a connection string typed on the page. */
   way: "oauth" | "database";
@@ -1135,6 +1140,7 @@ export function viewConnectPage(session: SurfaceViewSession): SurfaceViewConnect
   return {
     connector: app.connector,
     label: app.label,
+    ...connectorMark(app.connector),
     personal: app.personal,
     way: app.connector === "database" ? "database" : "oauth",
     ...backTo(),

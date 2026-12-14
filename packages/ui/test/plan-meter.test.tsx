@@ -36,6 +36,7 @@ const text: PlanMeterText = {
   updated: (iso) => `Atualizado ${iso.slice(11, 16)}`,
   ago: (iso) => `atualizado ${iso.slice(11, 16)}`,
   stale: (iso) => `números antigos, de ${iso.slice(11, 16)}`,
+  lastRead: (windows, iso) => `${windows}: última leitura ${iso.slice(11, 16)}`,
 };
 
 const rows = (el: HTMLElement) =>
@@ -252,8 +253,8 @@ test("compact says how old its numbers are from 10 minutes, and out of date past
   expect(old.dataset.stale).toBeUndefined();
   cleanup();
   const stale = read(7 * HOUR);
-  // Past 6 hours a number is no longer one to trust: only how old it is, and no bar.
-  expect(stale.querySelector(".ac-planmeter__line")?.textContent).toBe("5h atualizado 05:00");
+  // Past 6 hours a number is no longer one to trust: only when it was last read, and no bar.
+  expect(stale.querySelector(".ac-planmeter__line")?.textContent).toBe("5h: última leitura 05:00");
   expect(stale.dataset.stale).toBe("true");
   expect(stale.querySelector("[role=meter]")).toBeNull();
   expect(planLine({ windows: [{ kind: "five_hour", usedPercent: 30 }], at: at(-6 * HOUR) }, text, NOW)).toMatchObject({
@@ -481,9 +482,9 @@ test("a window whose own reading is out of date shows only its age, after the kn
     ["seven_day", true],
   ]);
   const line = planLine(usage, text, NOW);
-  expect(line).toMatchObject({ line: "5h 12% · semana atualizado 05:00", stale: true, age: null, state: "ok" });
+  expect(line).toMatchObject({ line: "5h 12% · semana: última leitura 05:00", stale: true, age: null, state: "ok" });
   expect(line?.top?.kind).toBe("five_hour");
-  expect(line?.title).toBe("5 horas 12% · renova 14:00\nSemana atualizado 05:00 · renova 12:00");
+  expect(line?.title).toBe("5 horas 12% · renova 14:00\nSemana: última leitura 05:00");
   // The full meter: its age in place of the percentage, no bar, no reset it may no longer have.
   const { container } = render(<PlanMeter usage={usage} text={text} now={NOW} />);
   expect(rows(container)).toEqual([

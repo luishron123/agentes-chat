@@ -75,8 +75,11 @@ async function visit(page, item) {
         const times = {};
         function paint() {
           const now = Math.round(performance.now() - start);
-          const title = document.querySelector(".channel__header .channel__name");
-          const input = document.querySelector(".ac-composer textarea");
+          // ConversationPool keeps the other chats mounted but hides them with React Activity.
+          const visible = (selector) =>
+            [...document.querySelectorAll(selector)].find((el) => el.getClientRects().length);
+          const title = visible(".channel__header .channel__name");
+          const input = visible(".ac-composer textarea");
           if (title?.textContent === name && title.getBoundingClientRect().height > 0) times.header ??= now;
           if (
             input?.placeholder.endsWith(name) &&
@@ -85,7 +88,7 @@ async function visit(page, item) {
             input.getBoundingClientRect().height > 0
           )
             times.composer ??= now;
-          const article = document.querySelector(what);
+          const article = visible(what);
           if (article && article.getBoundingClientRect().height > 0 && getComputedStyle(article).opacity !== "0") {
             times.text ??= now;
             const image = article.querySelector(".artifact-tile__picture img");
@@ -219,7 +222,7 @@ async function speed(page) {
 
 async function reading(page, touch, name) {
   await page.goto(chat(ids.longChannelId), { waitUntil: "domcontentloaded" });
-  const list = page.locator(".channel__messages").first();
+  const list = page.locator(".channel__messages:visible").first();
   await list.locator(".ac-msg").first().waitFor({ state: "attached" });
   // Only older history should be delayed. Installing routing before navigation turns off
   // the browser cache and intercepts startup resources as well.
@@ -255,7 +258,10 @@ async function reading(page, touch, name) {
     }, i);
     assert.ok(anchor?.id, "Expected a row at eye level");
     await page.waitForFunction(
-      (n) => document.querySelectorAll(".channel__messages .ac-msg").length > n,
+      (n) =>
+        [...document.querySelectorAll(".channel__messages")].some(
+          (list) => list.getClientRects().length && list.querySelectorAll(".ac-msg").length > n,
+        ),
       Math.max(anchor.n, before),
       { timeout: 3500 },
     );
@@ -432,13 +438,13 @@ async function compare(page) {
   await shot(page, "draft");
   await modal.getByRole("button", { name: "Levar ao chat" }).click();
   await modal.waitFor({ state: "hidden" });
-  assert.match(await page.locator(".ac-composer textarea").first().inputValue(), /Use B como base/);
+  assert.match(await page.locator(".ac-composer textarea:visible").first().inputValue(), /Use B como base/);
   report("requestDraft", true);
 }
 
 // Slow remote work: look away from a deep history with a draft, then come back without touching the scrollbar.
 async function returnToDraft(page, list, key) {
-  const input = page.locator(".ac-composer textarea").first();
+  const input = page.locator(".ac-composer textarea:visible").first();
   const draft = "Anotações antes de alternar";
   await input.fill(draft);
   await page.waitForTimeout(320);
@@ -456,7 +462,7 @@ async function returnToDraft(page, list, key) {
   assert.notEqual(await input.inputValue(), draft, "A draft followed the user into the wrong chat");
   await page.waitForTimeout(350);
   await page.keyboard.press("Alt+Shift+j");
-  const same = page.locator(message(anchor.id)).first();
+  const same = page.locator(message(anchor.id)).filter({ visible: true }).first();
   await same.waitFor({ state: "attached" });
   await page.waitForTimeout(650);
   assert.equal(await input.inputValue(), draft);
@@ -556,10 +562,6 @@ async function driveCovers(page) {
   });
   const read = async ({ card, file }, duration, width, moment) => {
     await card.scrollIntoViewIfNeeded();
-    if (old) {
-      await card.locator(".drive-pv__glyph").waitFor();
-      return;
-    }
     const cover = card.locator("video.drive-pv__video[data-drawn]");
     await cover.waitFor({ timeout: 15000 });
     await page.waitForFunction((v) => getComputedStyle(v).opacity === "1", await cover.elementHandle());
@@ -600,7 +602,6 @@ async function driveCovers(page) {
   };
   const desktop = await checkGrid(1280, 900);
   const small = await checkGrid(390, 844);
-  if (old) return;
   await tall.card.locator(".drive-card__title").click();
   await page.locator(".ac-video video").waitFor();
   await page.emulateMedia({ colorScheme: "dark" });

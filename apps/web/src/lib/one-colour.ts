@@ -19,15 +19,21 @@ export function oneColour(pixels: ArrayLike<number>): boolean {
   return true;
 }
 
+let sampleCanvas: HTMLCanvasElement | null = null;
+let sampleCtx: CanvasRenderingContext2D | null = null;
+
 /**
  * Whether a loaded picture shows one colour only, as a screen that draws nothing yet, or went dark, does. False where
- * it can't be read (no canvas).
+ * it can't be read (no canvas). Reuses one tiny 16×10 canvas instead of allocating a fresh canvas per screenshot.
  */
 export function isOneColour(img: HTMLImageElement): boolean {
-  const canvas = document.createElement("canvas");
-  canvas.width = CELLS.width;
-  canvas.height = CELLS.height;
-  const g = canvas.getContext("2d", { willReadFrequently: true });
+  if (!sampleCanvas) {
+    sampleCanvas = document.createElement("canvas");
+    sampleCanvas.width = CELLS.width;
+    sampleCanvas.height = CELLS.height;
+    sampleCtx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+  }
+  const g = sampleCtx;
   if (!g || typeof g.getImageData !== "function") return false;
   try {
     g.drawImage(img, 0, 0, CELLS.width, CELLS.height);

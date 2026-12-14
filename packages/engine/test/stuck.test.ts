@@ -11,6 +11,7 @@ import {
   drainOutbox,
   noteStep,
   postPersonMessage,
+  progressing,
   STUCK_END_REPLY_NOTE,
   STUCK_NOTE,
   type StuckState,
@@ -367,5 +368,40 @@ describe("what counts as repetition", () => {
   test("after a verdict, only new steps count", () => {
     const same = page("Page one");
     expect(signs([same, same, same, same, same, same], 3)).toEqual([null, null, "same_call", null, null, "same_call"]);
+  });
+});
+
+describe("what counts as still getting somewhere, at the limit of steps", () => {
+  type Call = { name: string; input: unknown; content: string; isError?: boolean };
+  const after = (steps: (Call | Call[])[]) =>
+    steps.reduce<StuckState | undefined>(
+      (state, step, i) =>
+        noteStep(
+          state,
+          i + 1,
+          [step].flat().map((c) => ({ ...c, isError: c.isError === true })),
+        ).state,
+      undefined,
+    );
+  const open = (url: string, isError = false): Call => ({
+    name: "open",
+    input: { url },
+    content: `Page ${url}`,
+    isError,
+  });
+  const pages = (urls: string) => [...urls].map((u) => open(u));
+
+  test("a full window whose latest steps brought something new", () => {
+    expect(progressing(after(pages("abcdefgh")))).toBe(true);
+    // One new page among the latest three is enough: going back to a page is normal.
+    expect(progressing(after(pages("abcdefaf")))).toBe(true);
+  });
+
+  test("not with fewer steps than a full window, nor when the latest three only repeat or fail", () => {
+    expect(progressing(after(pages("abcdefg")))).toBe(false);
+    expect(progressing(after(pages("abcdeaba")))).toBe(false);
+    expect(progressing(after([...pages("abcde"), open("x", true), open("y", true), open("z", true)]))).toBe(false);
+    // What is new came only from calls that failed, beside a page read before.
+    expect(progressing(after([...pages("abcde"), ...[..."xyz"].map((u) => [open("a"), open(u, true)])]))).toBe(false);
   });
 });

@@ -256,8 +256,11 @@ export interface MachineLoadRecord {
   diskParts?: { projects: number; apps: number; agents: number; caches: number; system: number };
   /** What the agents' temporary folders held in memory, GB (`MachineLoad.agentTmpRamGb`). */
   agentTmpRamGb?: number;
-  /** The server's own mark: its admins heard of this disk passing the line, and won't again until it drops under 80%. */
-  diskWarned?: boolean;
+  /**
+   * The server's own mark: the highest line (0.85, 0.95) its admins heard of this disk passing, so they hear each once
+   * until it drops under 80%. `true`, from before the second line: the first.
+   */
+  diskWarned?: boolean | number;
   at: string;
 }
 
@@ -408,8 +411,6 @@ export const machines = pgTable(
      * their own computer. Only whoever connected it turns it on.
      */
     spillFirst: boolean().notNull().default(false),
-    /** Retired by ADR 0233 (one switch, `spill_own`): nothing reads it. */
-    spillOthers: boolean().notNull().default(false),
     /**
      * ADR 0237, a person's computer (`connected`): its owner lets the workspace's own computer's web traffic go out
      * through this computer's internet. On for every computer: the owners of those paired before the choice was shown
@@ -435,6 +436,12 @@ export const machines = pgTable(
      * a minute per server process). Its page says "In use now" while that is recent.
      */
     egressLentAt: timestamp({ withTimezone: true }),
+    /**
+     * A lending computer (`connected`) online whose lent connections fail (`createEgressRelay`): since when. Borrowers
+     * pass it over and go their usual way, or have no internet where it is lent "only". Cleared by its next carried
+     * connection.
+     */
+    egressStalledAt: timestamp({ withTimezone: true }),
     /** Last known; trust it only with a recent `last_seen_at` (a replica may have died). */
     online: boolean().notNull().default(false),
     /** The server process holding its socket. */

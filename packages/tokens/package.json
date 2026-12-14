@@ -10,9 +10,11 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./agent-package": "./src/agent-package.ts",
     "./accent": "./src/accent.ts",
     "./channel-refs": "./src/channel-refs.ts",
     "./data": "./src/data.ts",
+    "./files": "./src/files.ts",
     "./look": "./src/look.ts",
     "./message-links": "./src/message-links.ts",
     "./names": "./src/names.ts",

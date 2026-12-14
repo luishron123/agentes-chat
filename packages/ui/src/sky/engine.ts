@@ -76,8 +76,20 @@ export interface SkyOptions {
   /** Field value inside calm zones (default 6/7) and the fade around them, in sky pixels. */
   calmV?: number;
   calmPad?: number;
+  /**
+   * Words over the sky's top part: down to their last line the field keeps its value at the top, and it makes its whole
+   * rise under them. A sky deep at its top stays deep behind them, with no shape of its own around them.
+   */
+  under?: () => Element | null | undefined;
+  /**
+   * Words on the open sky the agents pass behind, the field left as it is: as `clear`, no pixel agent is drawn within
+   * `CLEAR_PX` of them (none stands there), but they rise on any column. Never one cut, never one behind a letter.
+   */
+  behind?: () => (Element | null | undefined)[];
   /** The first tone paints nothing: what's behind shows, whatever the surface (a card's gradient, a tile). */
   seeThrough?: boolean;
+  /** Draws one frame (and again on resize/theme/options change) with no 30fps loop in between. */
+  still?: boolean;
   /** Draws over the field (e.g. one sprite of its own) before the frame is shown. */
   after?: (frame: SkyFrame) => void;
 }
@@ -85,6 +97,10 @@ export interface SkyOptions {
 /** The desktop cover and the site's loading screen meet on the same sky. */
 export const SKY_FILL_MS = 1800;
 
+/**
+ * The loading sky: deep at the top, it fills toward its light tones in its first moments. White words stand on it: its
+ * callers name them (`under`, and `behind` where its agents fly), so they read on its deep tones, never on a light one.
+ */
 export function bootSky(elapsedMs: number, dimmed = false): SkyOptions {
   // Sample the fill once per frame. The field runs once per pixel.
   const fill = Math.min(1, elapsedMs / SKY_FILL_MS) * (dimmed ? 0.55 : 1);
@@ -178,6 +194,9 @@ interface Sky {
   step(dt: number): void;
 }
 const live = new Set<Sky>();
+const skyByCanvas = new WeakMap<HTMLCanvasElement, Sky>();
+/** How often moving skies re-measure DOM geometry (host/clear/calm rects) instead of forcing layout every 32ms frame. */
+const BOX_CACHE_MS = 400;
 let raf = 0;
 let last = 0;
 const hasRaf = () => typeof requestAnimationFrame === "function";
@@ -242,10 +261,22 @@ export function startSky(canvas: HTMLCanvasElement, get: () => SkyOptions): () =
   // With reduced motion, the sky has no room for one more at this size: a redraw adds no one until a new size.
   let full = false;
   const light = { x: 0.5, y: 0.5 };
+  // Where the field's rise starts (`under`): it follows the words as the light follows the pointer, so words that come
+  // or go never turn a band of the sky at once. Still, it is where they end.
+  let deep: number | null = null;
   let surfaceAt = -1;
   let surface = "";
   let toneKey = "";
   let tones: number[] = [];
+  let cachedHostRect: DOMRect | null = null;
+  let cachedZones: CalmZone[] = [];
+  let cachedClear: CalmZone[] = [];
+  let cachedBehind: CalmZone[] = [];
+  let cachedShown = true;
+  let boxesAt = -1;
+  const invalidateBoxes = () => {
+    boxesAt = -1;
+  };
 
   /**
    * A new pixel agent. With `avoid`: standing where `placeSprite` finds room clear of those boxes, drawn exactly there
@@ -277,6 +308,8 @@ export function startSky(canvas: HTMLCanvasElement, get: () => SkyOptions): () =
   };
   const resize = () => {
     const r = host.getBoundingClientRect();
+    cachedHostRect = r;
+    invalidateBoxes();
     const o = get();
     const P = o.pixel ?? 4;
     const nw = Math.max(4, Math.ceil(r.width / P));
@@ -308,6 +341,7 @@ export function startSky(canvas: HTMLCanvasElement, get: () => SkyOptions): () =
   function draw(dt: number) {
     if (!img) return;
     const o = get();
+    const still = reduced || Boolean(o.still);
     if ((o.pixel ?? 4) !== px) resize();
     t += dt * (o.speed ?? 1);
     // Tones: the surface is read from the tokens once per theme.
@@ -327,7 +361,19 @@ export function startSky(canvas: HTMLCanvasElement, get: () => SkyOptions): () =
       tones = list.map((tone, i) => (o.seeThrough && i === 0 ? 0 : pixelOf(tone)));
     }
     const levels = tones.length - 1;
-    const r = host.getBoundingClientRect();
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const refreshBoxes = boxesAt < 0 || sky.dirty || now - boxesAt >= BOX_CACHE_MS;
+    if (refreshBoxes || !cachedHostRect) {
+      cachedHostRect = host.getBoundingClientRect();
+      cachedZones = boxesOf(o.calm?.() ?? [], cachedHostRect);
+      cachedClear = boxesOf(
+        (o.clear?.() ?? []).flatMap((el) => (el ? [el, ...el.querySelectorAll(".ac-avatar__canvas")] : [])),
+        cachedHostRect,
+      );
+      cachedBehind = o.behind ? [...cachedClear, ...boxesOf(o.behind(), cachedHostRect)] : cachedClear;
+      boxesAt = now;
+    }
+    const r = cachedHostRect;
     const tx = (pointer.x - r.left) / (r.width || 1);
     const ty = (pointer.y - r.top) / (r.height || 1);
     // Paced by time: still with reduced motion, whose frames take no time.
@@ -341,12 +387,16 @@ export function startSky(canvas: HTMLCanvasElement, get: () => SkyOptions): () =
     const ly = light.y * h;
     const lr = (o.lightR ?? 0.32) * h;
     const lr2 = 1 / (lr * lr);
-    const zones = boxesOf(o.calm?.() ?? [], r);
+    const zones = cachedZones;
     const PAD = o.calmPad ?? 22;
     const calmV = o.calmV ?? 6 / 7;
+    const words = o.under?.()?.getBoundingClientRect();
+    const end = words ? Math.min(0.9, Math.max(0, (words.bottom - r.top) / (r.height || 1))) : 0;
+    deep = still || deep === null ? end : lightToward(deep, end, dt);
+    const from = deep;
     // Per pixel: the base field, the blobs, the pointer light, the calm zones; then the dither (./math).
     for (let y = 0; y < h; y++) {
-      const v = y * inv;
+      const v = from ? Math.max(0, (y * inv - from) / (1 - from)) : y * inv;
       const row = y * w;
       for (let x = 0; x < w; x++) {
         let f = o.base(x / w, v, t);
@@ -364,17 +414,15 @@ export function startSky(canvas: HTMLCanvasElement, get: () => SkyOptions): () =
       }
     }
     // Pixel agents drifting up, with a little parallax (none with reduced motion) and an occasional blink.
-    const mx = reduced ? 0 : Math.min(0.8, Math.max(-0.8, tx - 0.5));
+    const mx = still ? 0 : Math.min(0.8, Math.max(-0.8, tx - 0.5));
     const at = (p: Sprite): CalmZone => {
       const x = Math.round(p.x + Math.sin(p.ph) * 2 * p.k - mx * 10 * p.k);
       const y = Math.round(p.y);
       return [x, y, x + 9 * p.k, y + 9 * p.k];
     };
     const pad = Math.ceil(CLEAR_PX / px);
-    const clear = boxesOf(
-      (o.clear?.() ?? []).flatMap((el) => (el ? [el, ...el.querySelectorAll(".ac-avatar__canvas")] : [])),
-      r,
-    );
+    const clear = cachedClear;
+    const behind = cachedBehind;
     const top = o.ceil ? h * o.ceil : 0;
     if (refit) {
       refit = false;
@@ -389,12 +437,13 @@ export function startSky(canvas: HTMLCanvasElement, get: () => SkyOptions): () =
     const want = wanted(o);
     if (flock.length > want) flock.length = want;
     if (flock.length < want && !full) {
-      // Standing: off the faces, apart from each other, and out of the text's calm (where they'd show cut).
+      // Standing: off the faces and the words they pass behind, apart from each other, and out of the text's calm
+      // (where they'd show cut).
       const fade = Math.ceil(PAD * 0.6);
       const avoid =
-        first || reduced
+        first || still
           ? [
-              ...clear,
+              ...behind,
               ...zones.map((z): CalmZone => [z[0] - fade, z[1] - fade, z[2] + fade, z[3] + fade]),
               ...flock.map(at),
             ]
@@ -402,7 +451,7 @@ export function startSky(canvas: HTMLCanvasElement, get: () => SkyOptions): () =
       while (flock.length < want) {
         const p = spawn(o, avoid, clear, pad, mx);
         // Nothing rises with reduced motion: one with no room to stand is left out.
-        if (reduced && p.y > h) {
+        if (still && p.y > h) {
           full = true;
           break;
         }
@@ -427,26 +476,33 @@ export function startSky(canvas: HTMLCanvasElement, get: () => SkyOptions): () =
         continue;
       }
       const [ox, oy] = at(p);
-      // Never on a face or a pill: one passing by shows again once it is clear.
-      if (spriteNear(clear, ox, oy, p.k, pad)) continue;
+      // Never on a face, a pill or words it passes behind: one passing by shows again once it is clear.
+      if (spriteNear(behind, ox, oy, p.k, pad)) continue;
       drawSprite({ buf, w, h }, ox, oy, p.k, p.ghost ? ghostBody : body, WHITE, p.blink < 0, skip);
     }
-    o.after?.({ buf, w, h, t, tones, still: reduced });
+    o.after?.({ buf, w, h, t, tones, still });
     ctx?.putImageData(img, 0, 0);
   }
 
+  const isStill = () => reduced || Boolean(get().still);
   const sky: Sky = {
     dirty: true,
-    wanted: () => visible && (!reduced || sky.dirty),
+    wanted: () => visible && (!isStill() || sky.dirty),
     step(dt) {
-      if (!visible || !canvas.isConnected || canvas.offsetParent === null) return;
+      if (!visible || !canvas.isConnected) return;
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+      if (boxesAt < 0 || sky.dirty || now - boxesAt >= BOX_CACHE_MS) {
+        cachedShown = canvas.offsetParent !== null;
+      }
+      if (!cachedShown) return;
       // Behind a full-screen menu (MenuOverlay) the app is blurred: hold still there. Asked to draw again (a theme, a
       // new size, `redrawSkies`), it still draws that once: else it keeps a frame from before the menu opened.
       const covered = document.documentElement.dataset.menuOverlay !== undefined && !canvas.closest(".ac-mo");
       if (covered && !sky.dirty) return;
       if (!img) resize();
-      if (reduced && !sky.dirty) return;
-      draw(reduced ? 0 : dt);
+      const still = isStill();
+      if (still && !sky.dirty) return;
+      draw(still ? 0 : dt);
       sky.dirty = false;
     },
   };
@@ -483,15 +539,26 @@ export function startSky(canvas: HTMLCanvasElement, get: () => SkyOptions): () =
     observers.push(io);
   }
   live.add(sky);
+  skyByCanvas.set(canvas, sky);
   wake();
   sky.step(0);
   return () => {
     live.delete(sky);
+    skyByCanvas.delete(canvas);
     untrack();
     motion?.removeEventListener?.("change", onMotion);
     onHold.delete(onMotion);
     for (const o of observers) o.disconnect();
   };
+}
+
+/** Marks one sky for a redraw (without waking every other sky in the window). */
+export function redrawSky(canvas: HTMLCanvasElement | null) {
+  if (!canvas) return;
+  const s = skyByCanvas.get(canvas);
+  if (!s) return;
+  s.dirty = true;
+  wake();
 }
 
 /** Marks every sky for a redraw (reduced motion draws only on demand). */

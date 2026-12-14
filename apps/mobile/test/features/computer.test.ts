@@ -30,6 +30,7 @@ import { bannedIn, CLOUD_BANNED } from "../../../../packages/i18n/test/edition-w
 import { offersKeyNow, pollsPlan } from "../../src/features/ai/logic";
 import { pageGapKey, stepText } from "../../src/features/browser/logic";
 import {
+  coverFrame,
   offersSwitch,
   phoneEntryButton,
   phoneStage,
@@ -274,6 +275,12 @@ describe("the agent's computer full screen on the phone: what its stage shows", 
     expect(phoneStage(facts({ desktop: { available: false, reason: "runner_outdated" }, browser: false }))).toBe(
       "unavailable",
     );
+  });
+
+  test("the offline screen keeps its proportions as a minimum and lets larger text take more height", () => {
+    expect(coverFrame(0)).toEqual({ aspectRatio: 1280 / 900 });
+    expect(coverFrame(320)).toEqual({ minHeight: 225 });
+    expect(coverFrame(640)).toEqual({ minHeight: 450 });
   });
 
   test("the screen's steps in its words", async () => {

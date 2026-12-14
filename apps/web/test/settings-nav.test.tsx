@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { domWindow, setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
@@ -32,16 +32,16 @@ describe("finding the settings", () => {
     expect(within(menu).getAllByRole("menuitem").map(itemName)).toEqual([
       "Convidar pessoas",
       "Membros",
-      "Conectores e MCPs",
+      "Aplicativos",
       "Agentes e acesso",
       "Skills",
       "Configurações do workspace",
     ]);
-    await click(within(menu).getByRole("menuitem", { name: /^Conectores/ }));
+    await click(within(menu).getByRole("menuitem", { name: /^Aplicativos/ }));
     await settle(6);
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/settings/connectors`);
     // The entry's title, first in the page, its tabs under it.
-    expect(document.querySelector(".settings__body .ac-pagehead h2")?.textContent).toBe("Conectores");
+    expect(document.querySelector(".settings__body .ac-pagehead h2")?.textContent).toBe("Aplicativos");
   });
 
   test("the workspace menu lists my workspaces (this one marked) and a digit opens an option", async () => {
@@ -83,7 +83,7 @@ describe("finding the settings", () => {
     const menu = await openMenu(screen().getByRole("button", { name: "Menu do workspace Acme" }));
     expect(within(menu).getAllByRole("menuitem").map(itemName)).toEqual([
       "Membros",
-      "Conectores e MCPs",
+      "Aplicativos",
       "Skills",
       "Configurações do workspace",
     ]);
@@ -106,8 +106,8 @@ describe("finding the settings", () => {
       ["general", "Workspace", "general"],
       ["members", "Pessoas", "members"],
       ["invites", "Pessoas", "members"],
-      ["access", "Conectores", "connectors"],
-      ["connectors", "Conectores", "connectors"],
+      ["access", "Aplicativos", "connectors"],
+      ["connectors", "Aplicativos", "connectors"],
       ["storage", "Armazenamento", "storage"],
       ["devices", "Dispositivos", "devices"],
       ["usage", "IA e uso", "usage"],
@@ -138,6 +138,26 @@ describe("finding the settings", () => {
     expect(head.closest("nav")?.getAttribute("aria-label")).toBe("Seções das configurações");
     expect(head.querySelector("h1.ac-pagehead__title")?.textContent).toBe("Configurações");
     expect(org.parentElement?.className).toBe("ac-pagehead__meta");
+  });
+
+  test("on a phone the top bar names the workspace: the settings' header doesn't say it again", async () => {
+    const media = spyOn(window, "matchMedia").mockImplementation(
+      (query: string) =>
+        ({
+          matches: query === "(max-width: 760px)",
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    try {
+      await go("settings/general");
+      expect(document.querySelector(".shell__bar-name")?.textContent).toBe("Acme");
+      expect(document.querySelector(".settings__org")).toBeNull();
+      expect(document.querySelector(".settings__head h1")?.textContent).toBe("Configurações");
+    } finally {
+      media.mockRestore();
+    }
   });
 
   test("Sobre o agentes.chat: for a member too, with the license's attribution, the version and the source", async () => {

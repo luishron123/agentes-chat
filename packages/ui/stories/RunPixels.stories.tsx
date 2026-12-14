@@ -6,7 +6,6 @@ import {
   BrowserStrip,
   CriteriaPixels,
   MonthRuns,
-  PageSilhouette,
   PlanStrip,
   type PlanStripCell,
   RunKey,
@@ -48,7 +47,6 @@ const meta = {
     CriteriaPixels,
     PlanStrip,
     SkyStrip,
-    PageSilhouette,
   },
   parameters: { layout: "centered" },
   args: { runs: MIXED },
@@ -82,7 +80,7 @@ export const StripWithBars: Story = {
 };
 export const Lane: Story = {
   render: () => (
-    <div style={{ width: 420 }}>
+    <div style={{ width: "min(420px, 100vw - 32px)" }}>
       <RunLane
         from={at(-24)}
         to={at(24)}
@@ -101,7 +99,7 @@ export const Lane: Story = {
 export const LaneRunning: Story = {
   name: "Lane: running",
   render: () => (
-    <div style={{ width: 420 }}>
+    <div style={{ width: "min(420px, 100vw - 32px)" }}>
       <RunLane
         from={at(-24)}
         to={at(24)}
@@ -118,7 +116,7 @@ export const LaneRunning: Story = {
 export const LaneNothingNext: Story = {
   name: "Lane: nothing next",
   render: () => (
-    <div style={{ width: 420 }}>
+    <div style={{ width: "min(420px, 100vw - 32px)" }}>
       <RunLane from={at(-24)} to={at(24)} now={NOW} past={[]} future={[]} />
     </div>
   ),
@@ -141,7 +139,7 @@ export const MarksAndKeys: Story = {
 };
 export const Month: Story = {
   render: () => (
-    <div style={{ width: 420 }}>
+    <div style={{ width: "min(420px, 100vw - 32px)" }}>
       <MonthRuns
         days={31}
         today={14}
@@ -160,7 +158,7 @@ export const Month: Story = {
 export const MonthQuiet: Story = {
   name: "Month: no runs",
   render: () => (
-    <div style={{ width: 420 }}>
+    <div style={{ width: "min(420px, 100vw - 32px)" }}>
       <MonthRuns days={30} today={10} perDay={[]} />
     </div>
   ),
@@ -209,23 +207,10 @@ export const Plan: Story = {
 export const SkyStrips: Story = {
   name: "Sky strip",
   render: () => (
-    <div style={{ display: "grid", gap: 12, width: 360 }}>
+    <div style={{ display: "grid", gap: 12, width: "min(360px, 100vw - 32px)" }}>
       <SkyStrip moving={false} />
       <SkyStrip color="violet" moving={false} />
       <SkyStrip color="violet" muted moving={false} />
-    </div>
-  ),
-};
-export const PageSilhouettes: Story = {
-  name: "Page silhouette",
-  render: () => (
-    <div style={row}>
-      <div style={{ width: 264, height: 136 }}>
-        <PageSilhouette />
-      </div>
-      <div style={{ width: 264, height: 136 }}>
-        <PageSilhouette color="violet" />
-      </div>
     </div>
   ),
 };

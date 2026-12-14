@@ -10,6 +10,7 @@ import type {
   MachineTask,
   MemoryUpdate,
   Message,
+  RelayEvent,
   SecretRequest,
   ThreadInfo,
   VoiceDroppedEvent,
@@ -17,6 +18,7 @@ import type {
 import {
   ApiError,
   applyBrowserHandoff,
+  applyCallEvent,
   applyChannelEvent,
   applyCodeSessionEvent,
   applyComputerEvent,
@@ -56,6 +58,7 @@ import {
   cacheResolved,
   cacheTask,
   cacheTeamCard,
+  callRecapUpdateOf,
   catchUpChannel,
   consultSeeds,
   createBrowserLiveConnection,
@@ -108,16 +111,27 @@ import { formatPercent } from "@agenteschat/client/lib/format";
 import { type CopySlot, nextCopy } from "@agenteschat/client/lib/next-copy";
 import { isReturnLine } from "@agenteschat/client/lib/notices";
 import { nextMonthIso, usageWhen } from "@agenteschat/client/lib/plan-usage";
+import { hearRelay } from "@agenteschat/client/lib/relay";
 import { useSeat } from "@agenteschat/client/lib/seat-context";
 import { playSound, soundForEvent } from "@agenteschat/client/lib/sounds";
 import { playAgentReaction } from "@agenteschat/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
 import { checkAppVersion } from "@/lib/app-version";
-import { desktopNotice, inDesktopApp, thisMac } from "@/lib/desktop";
+import { desktopNotice, desktopRelays, inDesktopApp, thisMac } from "@/lib/desktop";
 import { feedIsland, island } from "@/lib/island";
 import { notificationAudience } from "@/lib/sounds";
 import { useToast } from "@/lib/toast";
@@ -322,7 +336,7 @@ export function createStreamsStore(
         receipts = seedReceipt(receipts, m, before !== undefined && receipts[m.id] === before[m.id]);
         memory = dropMemoryCards(memory, m.channelId, m);
       }
-      set({ ...state, receipts, memory });
+      set({ ...state, receipts, memory }, true);
     },
     /** Right after sending: provisional "pensando…" rows and receipts for the agents we mentioned. */
     expect: (channelId: string, messageId: string, agentIds: string[], threadId = messageId) => {
@@ -501,6 +515,28 @@ export function RealtimeProvider({
     });
     // Approvals I can decide arrive here even when I'm not in that channel (sidebar badge, Aprovações).
     const offUser = conn.onUserEvent((event) => {
+      // Who answered a sign-in through the computer, for the dialog that waits on it (ADR 0299).
+      hearRelay(event);
+      // In the desktop app: a sign-in through the computer I started anywhere (ADR 0299). The app listens for its
+      // return and says so, with this computer's name, to the screen that waits; "Open on" opens its page here.
+      if (desktopRelays() && event.type.startsWith("connector.relay.")) {
+        const relay = event as RelayEvent;
+        if (relay.type === "connector.relay.arm") {
+          void thisMac
+            .relayArm(relay.stateHash)
+            .then((here) => api.connectors.relayReady({ pendingId: relay.pendingId, ...here }))
+            .catch(() => {});
+        }
+        if (relay.type === "connector.relay.open") {
+          // Only the app it names answers (others get nothing back): opened, or its port taken (nothing opened).
+          void thisMac
+            .relayOpen(relay.stateHash, relay.authorizeUrl, relay.deviceId)
+            .then((here) =>
+              here?.deviceId ? api.connectors.relayReady({ pendingId: relay.pendingId, ...here }) : undefined,
+            )
+            .catch(() => {});
+        }
+      }
       if ((event.type === "approval.created" || event.type === "approval.decided") && "approval" in event) {
         cacheApproval(qc, orgId, event.approval);
         void qc.invalidateQueries({ queryKey: keys.approvals(orgId) });
@@ -815,28 +851,38 @@ export const RESYNC_AFTER_HIDDEN_MS = 10_000;
  */
 const handledEvents = new WeakSet<ChannelEvent>();
 
+/** How many latest messages a subscription catch-up reads first before falling back to a full page. */
+const CATCH_UP_RECENT = 20;
+
 /** Subscribes to a channel while mounted: live runs + message cache updates. */
 export function useChannelRealtime(orgId: string, channelId: string, enabled: boolean) {
   const { connection, streams } = useRealtime();
   const qc = useQueryClient();
   const api = useApi();
+  // Messages heard live since the last `subscribed` confirmation: no proof of what came before them.
+  const heard = useRef(new Set<string>());
   // On load: drop live rows the server no longer runs. The channel's events reach us only once the server confirms
   // its subscription (the first, and again after every reconnect): then the live rows are checked again, and what
   // happened before, after the page read the channel (an answer posted while the socket opened, right after a page
   // change), is read and added.
   useEffect(() => {
     if (!connection || !enabled) return;
+    let subscribedOnce = false;
     void reconcileChannelRuns(api, streams, orgId, channelId).then((dropped) => {
       if (dropped) void qc.invalidateQueries({ queryKey: keys.messages(orgId, channelId) });
     });
-    const resync = () => {
+    const resync = (reconnect: boolean) => {
       void reconcileChannelRuns(api, streams, orgId, channelId);
-      catchUpLists(api, qc, streams, orgId, channelId);
-      // The lines of its computers too: a `computer.queue` it missed leaves a wait's place unsaid.
-      void qc.invalidateQueries({ queryKey: [...keys.machines(orgId), "queue"] });
+      heard.current = new Set();
+      catchUpLists(api, qc, streams, orgId, channelId, { recent: CATCH_UP_RECENT, heard: heard.current });
+      // On reconnect or return after being hidden, refresh computer queues too (a missed `computer.queue` event).
+      if (reconnect) void qc.invalidateQueries({ queryKey: [...keys.machines(orgId), "queue"] });
     };
     const offSubscribed = connection.onSubscribed((id) => {
-      if (id === channelId) resync();
+      if (id !== channelId) return;
+      const isReconnect = subscribedOnce;
+      subscribedOnce = true;
+      resync(isReconnect);
     });
     // Back to the tab after a while: read it again at once. The socket may have died in the meantime (its check takes
     // seconds), or stayed up while events never reached it (a sleeping tab, the server's pub/sub reconnecting).
@@ -849,8 +895,8 @@ export function useChannelRealtime(orgId: string, channelId: string, enabled: bo
       const away = hiddenAt === null ? 0 : Date.now() - hiddenAt;
       hiddenAt = null;
       if (away < RESYNC_AFTER_HIDDEN_MS) return;
-      resync();
-      void qc.invalidateQueries({ queryKey: keys.threads(orgId) });
+      resync(true);
+      void qc.invalidateQueries({ queryKey: ["org", orgId, "threads", "channel", channelId] });
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
@@ -873,6 +919,10 @@ export function useChannelRealtime(orgId: string, channelId: string, enabled: bo
       applyConversationEvent(qc, orgId, event, api);
       // Who is in one of the conversation's live files changed (ADR 0196 §5): its cards ask again.
       applyLiveEvent(qc, orgId, event);
+      // The conversation's call started, changed or ended (ADR 0297): the call lists ask again.
+      applyCallEvent(qc, orgId, event);
+      const recap = callRecapUpdateOf(event);
+      if (recap) cacheMessageMeta(qc, orgId, recap.channelId, recap.messageId, () => ({ callRecap: recap.recap }));
       if (event.type === "poll.updated") qc.setQueryData(keys.poll(orgId, event.poll.id), event.poll);
       if (event.type === "block.state") {
         const { block } = event;
@@ -944,7 +994,10 @@ export function useChannelRealtime(orgId: string, channelId: string, enabled: bo
           void qc.invalidateQueries({ queryKey: keys.channels(orgId) });
       }
       if (event.type === "message.created") {
-        if (event.message) cacheMessage(qc, orgId, event.message);
+        if (event.message) {
+          heard.current.add(event.message.id);
+          cacheMessage(qc, orgId, event.message);
+        }
         // A return set, canceled or come: the bar's list reads again.
         if (event.message && isReturnLine(event.message.meta))
           void qc.invalidateQueries({ queryKey: keys.followUps(orgId, channelId) });
@@ -978,9 +1031,10 @@ function catchUpLists(
   streams: StreamsStore,
   orgId: string,
   channelId: string,
+  options?: { recent?: number; heard?: ReadonlySet<string> },
 ) {
   const before = streams.get().receipts;
-  void catchUpChannel(api, qc, orgId, channelId).then((read) => {
+  void catchUpChannel(api, qc, orgId, channelId, options).then((read) => {
     streams.seed(read, before);
     cacheReceipts(qc, orgId, channelId, read);
   });
@@ -1025,31 +1079,19 @@ export function useLive<T>(select: (state: LiveState) => T, isEqual: (a: T, b: T
   const store = useContext(RealtimeContext)?.streams ?? quietStore();
   const selectRef = useRef(select);
   selectRef.current = select;
-  const [value, setValue] = useState(() => select(store.get()));
-  const valueRef = useRef(value);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the selector and isEqual are read through refs
-  useEffect(() => {
-    const check = () => {
-      const next = selectRef.current(store.get());
-      if (!isEqual(valueRef.current, next)) {
-        valueRef.current = next;
-        setValue(() => next);
-      }
-    };
-    check();
-    return store.subscribe(check);
-  }, [store]);
-  // The selector may read the component's own state (which runs a channel shows): a render checks again.
-  // A selector that builds a new list or object each call (`runsInChannel`) would set it on every render
-  // and never stop: one with the same items counts as unchanged here.
-  useEffect(() => {
+  const isEqualRef = useRef(isEqual);
+  isEqualRef.current = isEqual;
+  const cacheRef = useRef<{ has: boolean; value: T }>({ has: false, value: undefined as T });
+  const getSnapshot = useCallback(() => {
     const next = selectRef.current(store.get());
-    if (!isEqual(valueRef.current, next) && !shallowEqual(valueRef.current, next)) {
-      valueRef.current = next;
-      setValue(() => next);
+    if (cacheRef.current.has) {
+      const prev = cacheRef.current.value;
+      if (isEqualRef.current(prev, next) || shallowEqual(prev, next)) return prev;
     }
-  });
-  return value;
+    cacheRef.current = { has: true, value: next };
+    return next;
+  }, [store]);
+  return useSyncExternalStore(store.subscribe, getSnapshot, getSnapshot);
 }
 
 export function useStreams<T>(select: (state: StreamsState) => T, isEqual?: (a: T, b: T) => boolean): T {

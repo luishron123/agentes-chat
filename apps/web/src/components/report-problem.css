@@ -26,6 +26,7 @@
   list-style: none;
   border-radius: var(--radius-md);
   background: var(--sunken);
+  box-shadow: var(--sunken-edge, none);
   color: var(--muted);
 }
 .report-problem__error {

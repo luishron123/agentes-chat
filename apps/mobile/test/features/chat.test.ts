@@ -22,6 +22,7 @@ import {
   aboutFits,
   artifactsOf,
   awayRun,
+  blocksOf,
   buildRows,
   consultationsOf,
   eventLineOf,
@@ -49,6 +50,7 @@ import {
   reactionName,
   reactionPills,
   readMark,
+  readMessageAsOne,
   standsAlone,
   stoppableInLine,
   TABLE_COL_MAX,
@@ -169,6 +171,15 @@ describe("timeline", () => {
       hangsUnder(plain, false, [{ reaction: "+1", count: 1, userIds: ["joao"] }] as Message["reactions"], "me"),
     ]).toEqual([false, true, true, true]);
     expect(runAround("mid", true, true)).toBe("solo");
+  });
+
+  test("VoiceOver groups plain words and leaves a row's actions individually reachable", () => {
+    const plain = message({ id: "m", meta: {} });
+    expect(readMessageAsOne(plain, false, false)).toBe(true);
+    expect(readMessageAsOne(plain, true, false)).toBe(false);
+    expect(readMessageAsOne(plain, false, true)).toBe(false);
+    expect(readMessageAsOne({ ...plain, meta: { approvalId: "a" } }, false, false)).toBe(false);
+    expect(readMessageAsOne({ ...plain, body: "See https://example.com" }, false, false)).toBe(false);
   });
 
   test("my row takes its place in the run: one bubble shape, the time under the run's last", async () => {
@@ -639,7 +650,7 @@ describe("working line", () => {
     expect(line).not.toContain("seeable");
     expect(line).toContain("const stopHere = stop?.runs ?? [];");
     expect(line).toContain(
-      '<LineStop runs={stopHere} onStop={stop.onStop} place="word" variant={talk ? "small" : "caption"} />',
+      '<LineStop runs={stopHere} onStop={stop.onStop} place="word" variant={talk ? "small" : LINE_VARIANT} />',
     );
     const screen = chatScreenSource();
     expect(screen).toContain("const busy = busyRuns.length > 0;");
@@ -839,6 +850,10 @@ describe("markdown", () => {
     expect(blocks[1]).toEqual({ kind: "paragraph", inline: [{ kind: "text", text: "Linha um\nlinha dois" }] });
     expect(blocks[3]).toMatchObject({ kind: "bullet", ordinal: "2" });
     expect(blocks[5]).toEqual({ kind: "code", lang: "ts", text: "const a = 1;" });
+  });
+  test("blocks: consecutive quote lines are one quote, a bare > a paragraph break inside it", () => {
+    expect(blocksOf("> a\n>\n> b")).toEqual([{ kind: "quote", inline: [{ kind: "text", text: "a\n\nb" }] }]);
+    expect(blocksOf(">\n> só\n>\nDepois.").map((b) => b.kind)).toEqual(["quote", "paragraph"]);
   });
   test("blocks: <details> is one collapsed block whose body stays Markdown; a fenced one is code (ADR 0147)", () => {
     const blocks = parseBlocks(

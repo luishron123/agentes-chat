@@ -1,0 +1,199 @@
+import { useAgents, useChannelCall, useInviteAgentToCall } from "@agenteschat/client";
+import { callIdentity, parseCallIdentity, voiceBackDate } from "@agenteschat/client/lib/call-card";
+import type { CallMember } from "@agenteschat/client/lib/call-store";
+import { errorText } from "@agenteschat/client/lib/errors";
+import { dateFormat } from "@agenteschat/client/lib/format";
+import { Button, Dialog, DialogBody, CallControls as KitCallControls, Locked } from "@agenteschat/ui";
+import { type ReactNode, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { AgentAvatar } from "@/components/AgentAvatar";
+import { useOrg } from "@/components/org-context";
+import { useToast } from "@/lib/toast";
+import { useCallState, useCalls } from "./CallProvider";
+import { CallTile, useCallName } from "./CallTile";
+import { screenShareSupported } from "./media";
+
+/** "January 1": when voice comes back, in the reader's language. */
+export function useVoiceBackOn(): string {
+  const { i18n } = useTranslation();
+  return useMemo(
+    () =>
+      dateFormat(i18n.language, { month: "long", day: "numeric", timeZone: "UTC" }).format(voiceBackDate(new Date())),
+    [i18n.language],
+  );
+}
+
+/** Who shows on the stage: the room's people and agents, then agents still waiting for a voice. */
+export function useStageMembers(channelId: string): { members: CallMember[]; joining: CallMember[] } {
+  const { org } = useOrg();
+  const members = useCallState((s) => s.members);
+  const call = useChannelCall(org.id, channelId);
+  return useMemo(() => {
+    const inRoom = new Set(members.map((m) => m.identity));
+    const joining = (call?.participants ?? [])
+      .filter((p) => p.kind === "agent" && p.state === "joining" && !inRoom.has(callIdentity("agent", p.id)))
+      .map<CallMember>((p) => ({
+        identity: callIdentity("agent", p.id),
+        kind: "agent",
+        id: p.id,
+        speaking: false,
+        micOn: false,
+        cameraOn: false,
+        screenOn: false,
+        activity: null,
+        voice: p.voice,
+      }));
+    return { members, joining };
+  }, [members, call]);
+}
+
+/** The newest captions over the stage: who speaks, then what they say. */
+export function CallCaptions() {
+  const { t } = useTranslation();
+  const name = useCallName();
+  const captions = useCallState((s) => s.captions);
+  const on = useCallState((s) => s.captionsOn);
+  const me = useOrg().me.user.id;
+  if (!on || captions.length === 0) return null;
+  return (
+    <section className="call-captions" aria-label={t("call.captions")} aria-live="polite">
+      {captions.map((c) => {
+        const who = parseCallIdentity(c.speaker);
+        if (!who) return null;
+        return (
+          <p key={c.id} className="call-captions__line" data-final={c.final || undefined}>
+            <b>{who.kind === "person" && who.id === me ? t("call.you") : name(who.kind, who.id)}</b> {c.text}
+          </p>
+        );
+      })}
+    </section>
+  );
+}
+
+/** Invite an agent: agents of the workspace not in the call yet; the server checks who may call which. */
+function InviteAgentDialog({
+  callId,
+  present,
+  open,
+  onOpenChange,
+}: {
+  callId: string;
+  present: Set<string>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const { org } = useOrg();
+  const toast = useToast();
+  const agents = useAgents(org.id);
+  const invite = useInviteAgentToCall(org.id, callId);
+  const choices = (agents.data ?? []).filter((a) => a.listed !== false && !present.has(a.id));
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} title={t("call.invite")} size="sm">
+      <DialogBody>
+        {choices.length === 0 ? (
+          <p>{t("call.inviteNone")}</p>
+        ) : (
+          <Locked when={invite.isPending}>
+            <div className="call-invite">
+              {choices.map((a) => (
+                <Button
+                  key={a.id}
+                  variant="ghost"
+                  block
+                  loading={invite.isPending && invite.variables === a.id}
+                  onClick={() =>
+                    invite.mutate(a.id, {
+                      onSuccess: () => onOpenChange(false),
+                      onError: (error) => toast.show(errorText(t, error)),
+                    })
+                  }
+                >
+                  <AgentAvatar agentId={a.id} name={a.name} size="sm" />
+                  {a.name}
+                </Button>
+              ))}
+            </div>
+          </Locked>
+        )}
+      </DialogBody>
+    </Dialog>
+  );
+}
+
+/** The kit's call bar on this tab's call: mic, camera, screen, captions (with an agent in it), invite, leave. */
+export function CallControls({
+  compact = false,
+  start,
+  end,
+}: {
+  compact?: boolean;
+  start?: ReactNode;
+  end?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const calls = useCalls();
+  const s = useCallState((x) => x);
+  const [inviting, setInviting] = useState(false);
+  if (!calls || !s.callId) return null;
+  const hasAgent = s.members.some((m) => m.kind === "agent");
+  const present = new Set(s.members.filter((m) => m.kind === "agent").map((m) => m.id));
+  return (
+    <>
+      <KitCallControls
+        size={compact ? "sm" : "md"}
+        start={start}
+        end={end}
+        words={{
+          mute: t("call.mute"),
+          cameraOff: t("call.cameraOff"),
+          share: t("call.shareOn"),
+          captions: t("call.captions"),
+          invite: t("call.invite"),
+          leave: t("call.leave"),
+        }}
+        muted={!s.micOn}
+        onMute={calls.toggleMic}
+        cameraOff={compact ? undefined : !s.cameraOn}
+        onCamera={compact ? undefined : calls.toggleCamera}
+        sharing={compact ? undefined : s.screenOn}
+        onShare={compact || !screenShareSupported() ? undefined : calls.toggleScreen}
+        captions={hasAgent ? s.captionsOn : undefined}
+        onCaptions={hasAgent ? calls.toggleCaptions : undefined}
+        onInvite={compact ? undefined : () => setInviting(true)}
+        onLeave={() => calls.leave()}
+        leaving={s.status === "connecting"}
+      />
+      {inviting && <InviteAgentDialog callId={s.callId} present={present} open={inviting} onOpenChange={setInviting} />}
+    </>
+  );
+}
+
+/** The call open in its conversation: every tile, captions over them, the controls under them. */
+export function CallStage({ channelId }: { channelId: string }) {
+  const { t } = useTranslation();
+  const { members, joining } = useStageMembers(channelId);
+  const status = useCallState((s) => s.status);
+  const me = useOrg().me.user.id;
+  const back = useVoiceBackOn();
+  const count = members.length + joining.length;
+  return (
+    <section className="call-stage" aria-label={t("call.stage")} data-count={Math.min(count, 9)}>
+      {status !== "connected" && (
+        <p className="call-stage__status" role="status">
+          {status === "reconnecting" ? t("call.reconnecting") : t("call.connecting")}
+        </p>
+      )}
+      <div className="call-stage__tiles" data-call-tiles>
+        {members.map((m) => (
+          <CallTile key={m.identity} member={m} me={m.kind === "person" && m.id === me} voiceBackOn={back} />
+        ))}
+        {joining.map((m) => (
+          <CallTile key={m.identity} member={m} joining voiceBackOn={back} />
+        ))}
+      </div>
+      <CallCaptions />
+      <CallControls />
+    </section>
+  );
+}

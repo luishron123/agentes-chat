@@ -5,7 +5,16 @@ const item = (label: string) => (
   <button
     key={label}
     type="button"
-    style={{ flex: "none", width: 88, height: 64, borderRadius: 12, border: "1px solid var(--border, #8884)" }}
+    style={{
+      flex: "none",
+      width: 88,
+      height: 64,
+      borderRadius: 12,
+      border: "1px solid var(--line2)",
+      background: "var(--raised)",
+      color: "var(--ink)",
+      font: "inherit",
+    }}
   >
     {label}
   </button>
@@ -19,7 +28,7 @@ const meta = {
   args: { label: "Eyes", previousLabel: "Previous", nextLabel: "Next", children: names.map(item) },
   decorators: [
     (Story) => (
-      <div style={{ width: 360 }}>
+      <div style={{ width: 360, maxWidth: "100%" }}>
         <Story />
       </div>
     ),

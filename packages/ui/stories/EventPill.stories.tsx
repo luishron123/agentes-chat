@@ -29,7 +29,7 @@ export const WithActions: Story = {
     actions: (
       <>
         <EventPillAction onClick={fn()}>Continue</EventPillAction>
-        <EventPillAction onClick={fn()}>Add a reason</EventPillAction>
+        <EventPillAction onClick={fn()}>Open</EventPillAction>
       </>
     ),
   },
@@ -37,6 +37,7 @@ export const WithActions: Story = {
 export const Waiting: Story = {
   args: {
     waiting: true,
+    mark: <Icon name="waiting" size={14} />,
     children: "Ada asks to connect Acme's calendar",
     actions: (
       <>
@@ -50,6 +51,7 @@ export const Waiting: Story = {
 };
 export const Failed: Story = {
   args: {
+    mark: <Icon name="alert" size={14} />,
     children: "Lodi could not reach the server",
     actions: <EventPillAction onClick={fn()}>Try again</EventPillAction>,
   },
@@ -84,13 +86,13 @@ export const LongText: Story = {
   args: {
     waiting: true,
     children:
-      "Routine «Weekly Acme report for the whole leadership team» delivered a report that Ada and Atlas wrote together with João's notes",
+      "Routine “Weekly Acme report for the whole leadership team” delivered a report that Ada and Atlas wrote together with João's notes",
     actions: (
       <>
         <EventPillAction primary onClick={fn()}>
           Continue now
         </EventPillAction>
-        <EventPillAction onClick={fn()}>Add a reason</EventPillAction>
+        <EventPillAction onClick={fn()}>Open</EventPillAction>
         <EventPillMore open={false} onClick={fn()}>
           See details
         </EventPillMore>

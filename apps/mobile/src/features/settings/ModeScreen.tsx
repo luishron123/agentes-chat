@@ -5,7 +5,7 @@ import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, TextInput, View } from "react-native";
+import { StyleSheet, TextInput } from "react-native";
 import { useOrg } from "@/providers/org";
 import {
   Button,
@@ -18,12 +18,11 @@ import {
   Text,
   useToast,
 } from "@/ui";
-import { Note } from "../ai/parts";
 import { useColors } from "../shared/hooks";
 import { errorHaptic, goBack, successHaptic } from "../shared/parts";
 import { usePersonalView } from "./hooks";
 import { MODE_LINE_ICON } from "./logic";
-import { Gap, SettingsPage } from "./parts";
+import { Gap, ReadOnlyNote, SettingsPage } from "./parts";
 
 /**
  * Switching the workspace between team and personal (ADR 0159 §4), the web's dialog as a pushed screen: from About
@@ -130,11 +129,7 @@ export function ModeScreen() {
           </GroupedList>
         </>
       ) : null}
-      {editable ? null : (
-        <View style={styles.action}>
-          <Note icon="lock">{t("settings.readOnly")}</Note>
-        </View>
-      )}
+      {editable ? null : <ReadOnlyNote />}
     </SettingsPage>
   );
 }
@@ -146,5 +141,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: GROUPED_ROW.padX,
     paddingVertical: GROUPED_ROW.tallPadY,
   },
-  action: { paddingTop: 24 },
 });

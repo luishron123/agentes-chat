@@ -9,10 +9,10 @@ import { type NewAgentPick, roleOf, starterOf } from "./new-agent";
 import { pickStore } from "./pick-store";
 
 /**
- * "Criar agente" as screens on the stack, the list and the card pushed over it: the agent being made lives here while
- * they show, as a picker's choice does (`pick-store.ts`), since a route can't carry it. The flow's first screen starts
- * it and ends it when it goes away (made, or left); the card reads and writes the same draft, so the system's back to
- * the list and a tap on the same row again keep what was typed.
+ * "Criar agente" as screens on the stack, the list, its AI and apps, and the card pushed over them: the agent being made
+ * lives here while they show, as a picker's choice does (`pick-store.ts`), since a route can't carry it. The flow's
+ * first screen starts it and ends it when it goes away (made, or left); every step reads and writes the same draft, so
+ * the system's back to the list and a tap on the same row again keep what was typed.
  */
 export interface NewAgentDraft {
   /** One per flow: a first screen only ends its own. */
@@ -29,6 +29,8 @@ export interface NewAgentDraft {
   /** What it does, in its own voice: its bubble on the card, its first message, its setup's `hello` (ADR 0164). */
   what: string;
   look: FullLook;
+  /** Its role, the line under its name (Função); null: its starting point's, or its proposal's. */
+  role: string | null;
   instructions: string;
   /**
    * The connected apps it gets at once, at their levels (connection ids). Null: its starting point's, worked out from
@@ -99,6 +101,7 @@ export function newAgentDraft(start: NewAgentStart, id: number): NewAgentDraft {
     // A proposal from before proposals said how the agent introduces itself: its role.
     what: proposed ? (proposed.hello ?? proposed.role) : start.what,
     look: fullLook(proposed?.appearance ?? BLANK_LOOK),
+    role: null,
     instructions: proposed?.instructions ?? "",
     apps: proposed ? start.levels : null,
     channelIds: proposed ? new Set(proposed.channelIds) : null,
@@ -143,6 +146,7 @@ export function pickNewAgent(pick: NewAgentPick, words: ReturnType<typeof pickWo
       : {
           pick,
           ...words,
+          role: null,
           apps: null,
           channelIds: null,
           touched: false,

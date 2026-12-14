@@ -192,15 +192,18 @@ describe("the invite dialog, one screen", () => {
     const state = withSupport();
     state.authConfig = { ...state.authConfig, localOnly: true };
     await members(state);
-    expect(screen().getByRole("alert").textContent).toBe(NOTE);
+    // An expected state, not a failure: the neutral notice (a status), never the red alert.
+    const note = (root: HTMLElement) => within(root).getByText(NOTE).closest(".ac-alert");
+    expect(note(document.body)?.getAttribute("role")).toBe("status");
+    expect(document.body.querySelector('[role="alert"]')).toBeNull();
     const invite = await openInvite();
-    expect(within(invite).getByRole("alert").textContent).toBe(NOTE);
+    expect(note(invite)?.classList.contains("ac-alert--neutral")).toBe(true);
     expect(invite.textContent).toContain(
       "ligue Acessar pelo celular e pela equipe em Configurações\u00a0›\u00a0Servidor neste Mac",
     );
     cleanup();
     await members(state, "invites");
-    expect(screen().getByRole("alert").textContent).toBe(NOTE);
+    expect(note(document.body)?.getAttribute("role")).toBe("status");
     cleanup();
     // Any other server: not a word of it.
     await members(withSupport());
@@ -592,7 +595,6 @@ describe("People › Convites", () => {
           email: "ana@estudio.com",
           note: null,
           verified: true,
-          confirmed: true,
           createdAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
           expiresAt: new Date(Date.now() + 12 * 86_400_000).toISOString(),
         },
@@ -613,7 +615,7 @@ describe("People › Convites", () => {
     if (member.me?.organizations[0]) member.me.organizations[0].role = "member";
     await members(member);
     expect(screen().queryByRole("tablist")).toBeNull();
-    expect(screen().getByRole("region", { name: "Quer trazer alguém para a Acme?" })).toBeTruthy();
+    expect(screen().getByRole("button", { name: "Sugerir pessoa" }).closest(".settings__head-acts")).not.toBeNull();
   });
 
   test("links: their cargos, what they give and their state; Editar keeps the address, Desativar asks", async () => {
@@ -1006,15 +1008,15 @@ describe("Members › a member who may not invite", () => {
     return state;
   };
 
-  test("suggests someone: the card, the dialog, its refusals in our words; then theirs, waiting, to take back", async () => {
+  test("suggests someone: on the page's header, the dialog, its refusals in our words; then theirs, waiting, to take back", async () => {
     const { state } = await members(asMember());
     expect(screen().queryByRole("button", { name: "Convidar pessoas" })).toBeNull();
     expect(screen().queryByRole("region", { name: "Convites por e-mail" })).toBeNull();
-    const card = screen().getByRole("region", { name: "Quer trazer alguém para a Acme?" });
-    expect(card.textContent).toContain(
-      "Quem convida aqui é João. Sugira a pessoa: a sugestão chega e é aprovada com um clique.",
-    );
-    await click(within(card).getByRole("button", { name: "Sugerir pessoa" }));
+    // Where Invite people stands for someone who invites; no card over the list.
+    const suggestButton = screen().getByRole("button", { name: "Sugerir pessoa" });
+    expect(suggestButton.closest(".settings__head-acts")).not.toBeNull();
+    expect(document.querySelector(".members-page .ac-card")).toBeNull();
+    await click(suggestButton);
     await settle(2);
     const suggest = () => screen().getByRole("dialog", { name: "Sugerir alguém para a Acme" });
     const email = within(suggest()).getByLabelText("E-mail");

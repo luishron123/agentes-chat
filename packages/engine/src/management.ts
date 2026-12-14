@@ -393,51 +393,53 @@ export async function agentDetail(db: Database, actorId: string, orgId: string, 
   const agent = await getAgent(db, orgId, agentId);
   if (!agent) throw new NotFoundError("Agent not found");
   const since = monthStartUtc(now);
-  const [usage] = await db
-    .select({
-      tokens: sql<string>`coalesce(sum(${usageRecords.inputTokens} + ${usageRecords.outputTokens} + ${usageRecords.cacheReadTokens} + ${usageRecords.cacheWriteTokens}), 0)`,
-    })
-    .from(usageRecords)
-    .where(and(eq(usageRecords.orgId, orgId), eq(usageRecords.agentId, agentId), gte(usageRecords.createdAt, since)));
-  // Runs and failures per day of the month (UTC, like the month itself): the Atividade tab draws them.
-  const byDay = await db
-    .select({
-      day: sql<number>`extract(day from ${agentRuns.createdAt} at time zone 'UTC')::int`,
-      runs: sql<number>`count(*)::int`,
-      failed: sql<number>`(count(*) filter (where ${agentRuns.status} = 'failed'))::int`,
-    })
-    .from(agentRuns)
-    .where(and(eq(agentRuns.orgId, orgId), eq(agentRuns.agentId, agentId), gte(agentRuns.createdAt, since)))
-    .groupBy(sql`1`)
-    .orderBy(sql`1`);
-  const [last] = await db
-    .select({ at: sql<Date | null>`max(${agentRuns.createdAt})` })
-    .from(agentRuns)
-    .where(and(eq(agentRuns.orgId, orgId), eq(agentRuns.agentId, agentId)));
-  // Who made it: the person its `agent.created` audit row names. That row is written with the agent, so the minute
-  // around its creation keeps the read on the log's (org, time) index.
-  const [made] = await db
-    .select({ userId: auditLog.actorId })
-    .from(auditLog)
-    .where(
-      and(
-        eq(auditLog.orgId, orgId),
-        gte(auditLog.createdAt, new Date(agent.createdAt.getTime() - 60_000)),
-        lt(auditLog.createdAt, new Date(agent.createdAt.getTime() + 60_000)),
-        eq(auditLog.action, "agent.created"),
-        eq(auditLog.actorType, "person"),
-        eq(auditLog.targetId, agentId),
-      ),
-    )
-    .limit(1);
-  const [pending] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(approvals)
-    .where(and(eq(approvals.agentId, agentId), eq(approvals.status, "pending")));
-  const channelsOf = await listAgentChannels(db, actorId, orgId, agentId);
-  // What its budget paid (its own calls and pictures): the gateway's counter, as `agentBudgetsThisMonth` reads it.
-  const budget = await agentBudgetState(db, orgId, agentId, now);
-  const budgetNanoUsd = await effectiveAgentBudget(db, agent);
+  const [[usage], byDay, [last], [made], [pending], channelsOf, budget, budgetNanoUsd] = await Promise.all([
+    db
+      .select({
+        tokens: sql<string>`coalesce(sum(${usageRecords.inputTokens} + ${usageRecords.outputTokens} + ${usageRecords.cacheReadTokens} + ${usageRecords.cacheWriteTokens}), 0)`,
+      })
+      .from(usageRecords)
+      .where(and(eq(usageRecords.orgId, orgId), eq(usageRecords.agentId, agentId), gte(usageRecords.createdAt, since))),
+    // Runs and failures per day of the month (UTC, like the month itself): the Atividade tab draws them.
+    db
+      .select({
+        day: sql<number>`extract(day from ${agentRuns.createdAt} at time zone 'UTC')::int`,
+        runs: sql<number>`count(*)::int`,
+        failed: sql<number>`(count(*) filter (where ${agentRuns.status} = 'failed'))::int`,
+      })
+      .from(agentRuns)
+      .where(and(eq(agentRuns.orgId, orgId), eq(agentRuns.agentId, agentId), gte(agentRuns.createdAt, since)))
+      .groupBy(sql`1`)
+      .orderBy(sql`1`),
+    db
+      .select({ at: sql<Date | null>`max(${agentRuns.createdAt})` })
+      .from(agentRuns)
+      .where(and(eq(agentRuns.orgId, orgId), eq(agentRuns.agentId, agentId))),
+    // Who made it: the person its `agent.created` audit row names. That row is written with the agent, so the minute
+    // around its creation keeps the read on the log's (org, time) index.
+    db
+      .select({ userId: auditLog.actorId })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.orgId, orgId),
+          gte(auditLog.createdAt, new Date(agent.createdAt.getTime() - 60_000)),
+          lt(auditLog.createdAt, new Date(agent.createdAt.getTime() + 60_000)),
+          eq(auditLog.action, "agent.created"),
+          eq(auditLog.actorType, "person"),
+          eq(auditLog.targetId, agentId),
+        ),
+      )
+      .limit(1),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(approvals)
+      .where(and(eq(approvals.orgId, orgId), eq(approvals.agentId, agentId), eq(approvals.status, "pending"))),
+    listAgentChannels(db, actorId, orgId, agentId),
+    // What its budget paid (its own calls and pictures): the gateway's counter, as `agentBudgetsThisMonth` reads it.
+    agentBudgetState(db, orgId, agentId, now),
+    effectiveAgentBudget(db, agent),
+  ]);
   const spentNanoUsd = budget.spentNanoUsd;
   return {
     agent,

@@ -33,7 +33,7 @@ export const EmailChangeAsk: StoryObj = screen("/email-undo?token=tok-1", { stat
 export const EmailChangeUndone: StoryObj = screen("/email-undo?token=tok-1", {
   state: mailed(),
   play: async () => {
-    await press("This wasn't me");
+    await press("Bring it back");
     await heading("Your email is back");
   },
 });
@@ -44,7 +44,7 @@ export const EmailTakenMeanwhile: StoryObj = screen("/email-undo?token=tok-1", {
     undoError: new ApiError(409, "email.undo_taken", "Taken", { email: "walter.new@example.com" }),
   }),
   play: async () => {
-    await press("This wasn't me");
+    await press("Bring it back");
     await heading("Another account has this email");
   },
 });

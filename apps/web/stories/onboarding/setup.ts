@@ -82,9 +82,8 @@ export const newcomer = (cloud = false) => {
   return state;
 };
 
-/** `newcomer` on a server that collects product analytics; `ask`: where the law asks first. */
-export const usageNoted = (ask: boolean) => {
-  const state = newcomer();
+/** `state` on a server that collects product analytics (`newcomer` by default); `ask`: where the law asks first. */
+export const usageNoted = (ask: boolean, state: FakeState = newcomer()) => {
   state.authConfig = {
     analytics: { cookiePrefix: "pa_", cookieDomain: null, asks: ask },
     privacyUrl: "https://example.com/privacy",

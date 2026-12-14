@@ -59,8 +59,7 @@ export function FeedbackOfferRow({ message, offer }: { message: Message; offer: 
           ),
         }}
         action={
-          // A server from before the choice can't keep it.
-          !always && org.chatPrefs !== undefined ? (
+          !always ? (
             <EventPillAction disabled={prefs.isPending} onClick={() => prefs.mutate({ feedbackAuto: true })}>
               {t("feedback.offer.always")}
             </EventPillAction>

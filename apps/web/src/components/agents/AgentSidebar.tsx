@@ -1,11 +1,10 @@
 import type { Agent, Routine } from "@agenteschat/client";
 import {
+  agentStateIn,
   browserSiteUrl,
   useAgentDetail,
   useBrowserHandoffMutations,
-  useComputerSetup,
   useDesktopPicture,
-  useModels,
   useRoutines,
   useUsage,
 } from "@agenteschat/client";
@@ -23,30 +22,36 @@ import { computerName, WORKSPACE_COMPUTER_KIND } from "@agenteschat/client/lib/c
 import { ErrorBoundary } from "@agenteschat/client/lib/error-boundary";
 import { formatPercent, formatUsd, relativeTime } from "@agenteschat/client/lib/format";
 import { usageShown } from "@agenteschat/client/lib/plan-usage";
+import { agentFaceWord, agentStatusShort, isOutOfOffice } from "@agenteschat/client/lib/presence";
 import { isRightHand } from "@agenteschat/client/lib/right-hand";
+import { hasFired } from "@agenteschat/client/lib/routine-view";
 import { siteHost } from "@agenteschat/client/lib/secret-requests";
 import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
 import { Button, type ComputerKind, ComputerPortrait, cx, Meter, Switch } from "@agenteschat/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { usd } from "@/components/AgentFields";
 import { stepText } from "@/components/browser/BrowserCard";
 import { useAgentComputer } from "@/components/computer/facts";
 import { useOpenComputer } from "@/components/computer/open";
+import { OpensAgent } from "@/components/OpensAgent";
 import { useOrg } from "@/components/org-context";
-import { RightHandMineRow, useRightHandMineHint, useRightHandNoComputer } from "@/components/RightHandSettings";
+import { StatusLine } from "@/components/Presence";
+import { useRightHandNoComputer } from "@/components/RightHandSettings";
 import { RecentFiles, SideSection as Section, SideHead, useRecentFiles } from "@/components/SideColumn";
 import { SidePanel } from "@/components/SidePanel";
-import { ComputerSky, colorOf } from "@/components/Sky";
+import { AgentCover, ComputerSky, colorOf } from "@/components/Sky";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useEscClose } from "@/hooks/useEscClose";
 import { useNow } from "@/hooks/useNow";
+import { agentLine, useAgentPresence } from "@/hooks/usePresence";
 import { useWindowActive } from "@/hooks/useWindowActive";
 import { isOneColour } from "@/lib/one-colour";
 import { useToast } from "@/lib/toast";
-import { hasFired, isDoneOnce, routineTitle, useRoutineControls, useWhen } from "@/pages/RoutinesPage";
+import { isDoneOnce, routineTitle, useRoutineControls, useWhen } from "@/pages/RoutinesPage";
+import { useStreams } from "@/realtime/context";
 import "./agent-sidebar.css";
 
 /** While the sidebar shows, whether its screen started or stopped is asked again this often. */
@@ -54,11 +59,11 @@ const STATUS_POLL_MS = 30_000;
 const ROWS = 3;
 
 /**
- * The right side of a DM with an agent, where a channel's members sit: its computer, its routines, the conversation's
- * recent files and its month's usage, in one scroll. Who it is, whose it is and how it thinks are in the header above,
- * so they aren't said again here (the right hand's AI is each person's own, so its Como pensa stays). What the viewer
- * may not see isn't drawn: without the details (`seesDetails`), only the files. `floating`: it floats over the chat, as
- * the app's panels do. `onClose`: its header's ×. `channelId`: the DM's conversation, whose files it lists.
+ * The right side of a DM with an agent, where a channel's members sit: who it is (its face and name on its sky, as its
+ * page opens), then its computer, its routines, the conversation's recent files and its month's usage, in one scroll.
+ * The DM header holds the model picker, including the right hand's personal choice. Without access to details
+ * (`seesDetails`), the viewer sees only who it is and the files. `floating`: it floats over the chat.
+ * `onClose`: its header's ×. `channelId`: the DM's conversation, whose files it lists.
  */
 export function AgentSidebar({
   agent,
@@ -70,11 +75,11 @@ export function AgentSidebar({
   | { floating: true; onClose: () => void }
 )) {
   const { t } = useTranslation();
-  const mineHint = useRightHandMineHint(agent);
   const details = seesDetails(agent);
   const files = useRecentFiles(channelId);
   const body = (
     <ErrorBoundary resetKey={agent} fallback={() => null}>
+      <AgentHead agent={agent} />
       <Sections agent={agent} filesPending={files.pending}>
         {details && (
           <>
@@ -82,13 +87,7 @@ export function AgentSidebar({
             <RoutinesSection agent={agent} />
           </>
         )}
-        {isRightHand(agent) && (
-          // Each person's DM with the right hand thinks with their own AI (ADR 0137 §11): the header has no model.
-          <Section id="thinks" title={t("agentSide.thinks")} hint={mineHint}>
-            <RightHandMineRow agent={agent} />
-          </Section>
-        )}
-        <RecentFiles channelId={channelId} files={files} alone={!details && !isRightHand(agent)} />
+        <RecentFiles channelId={channelId} files={files} alone={!details} />
         {details && !isRightHand(agent) && <UsageSection agent={agent} />}
       </Sections>
     </ErrorBoundary>
@@ -102,6 +101,53 @@ export function AgentSidebar({
     );
   }
   return <FloatingSide onClose={onClose}>{body}</FloatingSide>;
+}
+
+/**
+ * Who the agent is, at the column's top, as its page's head says it in small: its sky, its face on the sky's foot (its
+ * aura while it works, else its badge), its name and one line under it. A press on the face opens its page beside the
+ * conversation.
+ */
+function AgentHead({ agent }: { agent: Agent }) {
+  const { t, i18n } = useTranslation();
+  const shown = useAgentPresence(agent.id);
+  const busy = useStreams((s) => agentStateIn(s, agent.id) !== "idle");
+  const working = busy || shown?.presence === "working";
+  const face = useRef<HTMLSpanElement>(null);
+  // The right hand's one role name, as the sidebar and its DM's header say it.
+  const role = isRightHand(agent) ? t("rightHand.labelCapitalized") : agent.role || `@${agent.handle}`;
+  // Under the name, as in the members column: its own line (a status, a wait on its plan) cut to one, whole on hover,
+  // else its role.
+  const line = shown?.line ? agentStatusShort(t, shown.line, i18n.language) : null;
+  return (
+    <header className="dm-side__head">
+      <div className="agp-cover dm-side__sky">
+        <AgentCover color={colorOf(agent)} busy={busy} clear={() => [face.current]} />
+      </div>
+      <div className="dm-side__who">
+        <span className="dm-side__portrait" ref={face}>
+          <OpensAgent agentId={agent.id}>
+            <AgentAvatar
+              agentId={agent.id}
+              name={agent.name}
+              size="lg"
+              running={working}
+              presence={working ? null : (shown?.presence ?? null)}
+              presenceLabel={shown ? agentFaceWord(t, shown.presence) : undefined}
+              asleep={isOutOfOffice(shown?.line)}
+            />
+          </OpensAgent>
+        </span>
+        <div
+          className="dm-side__ident"
+          title={line ? agentLine(t, shown?.line ?? null, i18n.language)?.text : undefined}
+        >
+          <h3 className="dm-side__name">{agent.name}</h3>
+          {line ? <StatusLine {...line} className="dm-side__role" /> : <p className="dm-side__role">{role}</p>}
+        </div>
+      </div>
+    </header>
+  );
 }
 
 /**
@@ -119,11 +165,10 @@ function Sections({
   children: ReactNode;
 }) {
   const { org } = useOrg();
-  const computer = useAgentComputer(agent);
-  const setup = useComputerSetup(org.id);
-  const reads = [useRoutines(org.id), useAgentDetail(org.id, agent.id), useUsage(org.id), useModels()];
-  const computerKnown = computer.ready || computer.desktopQ.isError || setup.isError;
-  const pending = filesPending || (seesDetails(agent) && (!computerKnown || reads.some((q) => q.isPending)));
+  // ComputerSection already reserves its fixed-height placeholder while its remote runner RPC runs, so the faster
+  // sections (routines, files, usage) never have to stay invisible waiting for `desktop?peek=1`.
+  const reads = [useRoutines(org.id), useAgentDetail(org.id, agent.id), useUsage(org.id)];
+  const pending = filesPending || (seesDetails(agent) && reads.some((q) => q.isPending));
   return (
     <div className="dm-side__secs" data-pending={pending || undefined}>
       {children}
@@ -364,8 +409,14 @@ function ScreenPicture({ data }: { data: string }) {
       className="dm-side__shot"
       src={`data:image/jpeg;base64,${data}`}
       alt=""
+      decoding="async"
       data-blank={blank || undefined}
-      onLoad={(e) => setBlank(isOneColour(e.currentTarget))}
+      onLoad={(e) => {
+        const img = e.currentTarget;
+        const check = () => setBlank(isOneColour(img));
+        if (typeof requestAnimationFrame === "function") requestAnimationFrame(check);
+        else check();
+      }}
     />
   );
 }

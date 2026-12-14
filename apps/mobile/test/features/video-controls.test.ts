@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { initialViewerControls, viewerControls } from "../../src/features/files/logic";
 import {
   BAR_REST_MS,
   barParts,
@@ -202,9 +203,13 @@ describe("our video player in the app", () => {
     // Nothing brings them by itself but a screen reader: paused or ended, they stay only if a tap had brought them.
     expect(player).toContain("if (reader) setShowing(true);");
     expect(player).not.toContain('if (phase !== "playing" || reader) setShowing(true);');
-    expect(src("features/files/ImageViewer.tsx")).toContain(
-      'const [chrome, setChrome] = useState(() => files[first]?.view !== "video");',
-    );
+  });
+
+  test("only a known video starts without bars, and a tap brings them back", () => {
+    const playing = initialViewerControls("video");
+    expect(playing).toEqual({ chrome: false, zoomed: false, restore: false });
+    expect(viewerControls(playing, "tap")).toEqual(initialViewerControls("image"));
+    expect(initialViewerControls(undefined).chrome).toBe(true);
   });
 
   test("the controls sit on a shade that comes and goes with them", () => {

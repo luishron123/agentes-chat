@@ -332,7 +332,7 @@ export function GalleryPage() {
           sendLabel="Enviar"
           attachLabel="Anexar arquivo"
           onFiles={() => {}}
-          add={{ button: "Adicionar", tip: "Anexar", attachText: "Do computador, ou arraste para cá" }}
+          add={{ button: "Adicionar", tip: "Anexar" }}
         />
       </Section>
 

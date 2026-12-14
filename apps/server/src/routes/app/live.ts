@@ -758,10 +758,11 @@ export function liveRoutes(deps: AppDeps) {
       path: "/organizations/{orgId}/artifacts/{artifactId}/open-as",
       tags,
       security,
-      summary: "Edit an uploaded Office file as a live file (ADR 0198): a new spreadsheet, presentation or document",
+      summary:
+        "Edit an uploaded Office file or an old table as a live file (ADR 0198): a new spreadsheet, presentation or document",
       description:
-        "Made beside the upload (same conversation, same sharing) with a note saying where it came from; the upload " +
-        "stays as it was.",
+        "Made beside the original (same conversation, same sharing) with a note saying where it came from; the " +
+        "original stays as it was.",
       request: { params: ArtifactParams, body: body(z.object({}).passthrough()) },
       responses: { 201: json(Artifact, "Created"), ...errors },
     }),

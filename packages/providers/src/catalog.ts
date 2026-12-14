@@ -9,6 +9,12 @@ import type { ModelRequest, ModelUsage } from "./types";
  * 1-hour writes cost `LONG_CACHE_WRITE` × input.
  * Update this table when prices change: usage records store the computed cost,
  * so history is never repriced.
+ * New models: the `model-catalog` workflow (`scripts/model-catalog.ts`) reads
+ * OpenRouter's public model list daily and opens one draft pull request,
+ * "Catalog: new models", adding a row for each model a provider here gained,
+ * with the list's prices and window and no tier or `recommended`. A person
+ * checks each row on the provider's own pages before merging; a model not to
+ * carry goes in the script's `IGNORED`.
  */
 export interface TokenPrices {
   input: number;
@@ -1081,7 +1087,8 @@ function infoOf(model: string): ModelInfo {
 /** What a 1-hour cache write costs, in times the input price (Anthropic's extended TTL; only Claude is asked for one). */
 export const LONG_CACHE_WRITE = 2;
 
-const tokensCost = (p: TokenPrices, u: ModelUsage) =>
+/** Cost in nano-USD of `u` at prices `p`, with no catalog row (`costNanoUsd` for a model's). */
+export const tokensCost = (p: TokenPrices, u: ModelUsage) =>
   u.inputTokens * p.input +
   u.outputTokens * p.output +
   u.cacheReadTokens * p.cacheRead +

@@ -29,7 +29,7 @@ import {
 import { accountDisplayName, accountNameColumns } from "./ai-accounts/name";
 import { type AiStatusDeps, agentAiState } from "./ai-status";
 import { type AgentAppearance, setAgentAppearance, validateAppearance } from "./appearance";
-import { reachesAgent } from "./audience";
+import { type AudienceInput, reachesAgent } from "./audience";
 import { setAgentBrain } from "./brain-settings";
 import { namesChannel, requireChannelAccess, typedChannelName } from "./channels";
 import { CONNECTOR_CATALOG } from "./connectors/catalog";
@@ -56,7 +56,9 @@ import { checkFrequency, createRoutine, routineTimezone } from "./routines";
 import type { ScheduleRule } from "./rrule";
 import { deliverNoticeToRun } from "./run-resume";
 import { parseSchedule } from "./schedule";
+import { setValue, type WantedLine } from "./settings-proposals";
 import { SETUP_HELLO_MAX } from "./setup-checklist";
+import type { ApprovalsLevel } from "./tools/run-policy";
 import { isPersonalWorkspace } from "./workspace-mode";
 
 const {
@@ -121,6 +123,13 @@ export interface AgentDraft {
    * created, and its chat's checklist asks to connect them.
    */
   later?: string[];
+  /**
+   * Its other settings from the start, as a settings card's lines name them (who talks to it, its owner, skills…):
+   * who talks to it is set as it is made, so it is never open to more people for a moment; the rest right after.
+   */
+  settings?: WantedLine[];
+  /** When it asks a person before acting; absent: the workspace's. */
+  approvals?: ApprovalsLevel;
   ai: SuggestedAi;
 }
 
@@ -156,7 +165,13 @@ export interface ProposalApplied {
   channelIds: string[];
   connectionIds: string[];
   mailAccountIds: string[];
+  /** The draft's settings it got, by `settingKey`, and "approvals" when its approvals were set. */
+  settings?: string[];
 }
+
+/** One settings line of a draft, told apart from the others of its field (a channel's, a skill's). */
+export const settingKey = (l: Pick<WantedLine, "field" | "channelId" | "skillId">) =>
+  `${l.field}:${l.channelId ?? l.skillId ?? ""}`;
 
 /** `superseded`: a newer card of the same agent, for the same handle in the same conversation, took its place. */
 export type AgentProposalState = "pending" | "creating" | "created" | "denied" | "superseded";
@@ -868,20 +883,33 @@ export async function createAgentFromProposal(
   userId: string,
   orgId: string,
   messageId: string,
-  create: () => Promise<Agent>,
+  create: (audience: AudienceInput | undefined) => Promise<Agent>,
 ): Promise<Agent> {
   const found = await claim(deps, userId, orgId, messageId, "creating");
+  const { draft } = found.card.params;
   let agent: Agent;
   try {
-    agent = await create();
+    // Who talks to it is the card's, whatever the app sent (an older one sends everyone): it is never open to more.
+    agent = await create(draftAudience(draft));
   } catch (error) {
     await setCard(deps.db, found.message, found.before, "creating");
     throw error;
   }
+  // The review sets its AI and owner itself: the draft's other settings come as in one click.
+  const settings = await giveSettings(deps, userId, orgId, agent.id, {
+    ...draft,
+    settings: draft.settings?.filter((l) => !REVIEW_FIELDS.has(l.field)),
+  });
   const card: AgentProposalCard = { ...found.card, state: "created", agentId: agent.id };
   await setCard(deps.db, found.message, card, "creating");
-  await settle(deps, { ...found, card }, userId, agent);
-  return agent;
+  const got = [
+    settings.got.length ? `It got ${settings.got.join(", ")}.` : "",
+    settings.waits.length ? `Not given yet: ${settings.waits.join(", ")}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  await settle(deps, { ...found, card }, userId, agent, got || undefined);
+  return (await getAgent(deps.db, orgId, agent.id)) ?? agent;
 }
 
 /** What creating a proposed agent in one click needs: its routine is published, its AI suggested. */
@@ -914,6 +942,9 @@ export async function createProposedAgent(
   const found = await claim(deps, userId, orgId, messageId, "creating");
   const { draft } = found.card.params;
   const { delegated } = options;
+  const audience = draftAudience(draft);
+  // How much it asks is for who manages agents: anyone else's click leaves it for one (`giveLines` says so).
+  const approvals = draft.approvals && can(found.membership, "manage_agents") ? draft.approvals : null;
   let agent: Agent;
   try {
     agent = await createAgent(
@@ -926,6 +957,9 @@ export async function createProposedAgent(
         role: draft.role,
         instructions: draft.instructions,
         ...(delegated ? { monthlyBudgetNanoUsd: delegated.budgetNanoUsd } : {}),
+        // Who talks to it is set in the same insert: it never answers more people than proposed, not for a moment.
+        ...(audience ? { audience } : {}),
+        ...(approvals ? { approvalsLevel: approvals } : {}),
         // Its chat says back how it introduced itself and asks to connect the apps it still needs (ADR 0164).
         setup: { role: null, hello: draft.hello ?? null, apps: laterApps(draft) },
       },
@@ -937,7 +971,10 @@ export async function createProposedAgent(
     await setCard(deps.db, found.message, found.before, "creating");
     throw error;
   }
-  const given = await giveLines(deps, userId, found.message, agent, draft, !!delegated);
+  const given = await giveLines(deps, userId, found.message, agent, draft, {
+    apiOnly: !!delegated,
+    made: [...(audience ? [settingKey({ field: "audience" })] : []), ...(approvals ? ["approvals"] : [])],
+  });
   const card: AgentProposalCard = {
     ...found.card,
     state: "created",
@@ -1046,7 +1083,7 @@ async function makeRoutine(
 /**
  * The new agent's apps at their levels, in one save through the access API's own rule (giving access: an admin). An
  * app the lines don't name starts at "Ler e escrever", as every agent got it when it was connected
- * (`grantToEveryAgent`); a custom server's account starts with none, as on the new-agent page (`presetLevels`).
+ * (`grantInitialAccess`); a custom server's account starts with none, as on the new-agent page (`presetLevels`).
  */
 export async function giveApps(
   db: Database,
@@ -1085,10 +1122,72 @@ export async function giveApps(
   return { given, opened: opened.map((c) => c.label) };
 }
 
+/** The fields the review form sets itself (its AI, its owner, who talks to it). */
+const REVIEW_FIELDS: ReadonlySet<string> = new Set([
+  "model",
+  "effort",
+  "ai_account",
+  "owner",
+  "owner_role",
+  "audience",
+]);
+
+const draftAudience = (draft: AgentDraft) =>
+  draft.settings?.find((l) => l.field === "audience")?.to as AudienceInput | undefined;
+
+/** Who answers for it goes last: once the agent is someone else's, the clicker may no longer change the rest. */
+const OWNER_FIELDS: ReadonlySet<string> = new Set(["owner", "owner_role"]);
+
+/**
+ * The draft's settings that `userId` may give the new agent, one by one through its page's own editor (`setValue`);
+ * `made`: the keys it was created with. What it got and what waits, in words for the agent that proposed it.
+ */
+async function giveSettings(
+  deps: { db: Database; pubsub?: PubSub },
+  userId: string,
+  orgId: string,
+  agentId: string,
+  draft: AgentDraft,
+  made: string[] = [],
+) {
+  const given = [...made];
+  const lines = [...(draft.settings ?? [])].sort(
+    (a, b) => Number(OWNER_FIELDS.has(a.field)) - Number(OWNER_FIELDS.has(b.field)),
+  );
+  for (const l of lines) {
+    if (given.includes(settingKey(l))) continue;
+    try {
+      await setValue(deps, userId, orgId, agentId, l, l.to);
+      given.push(settingKey(l));
+    } catch {}
+  }
+  if (draft.approvals && !given.includes("approvals")) {
+    try {
+      await updateAgent(deps.db, userId, orgId, agentId, { approvalsLevel: draft.approvals }, { pubsub: deps.pubsub });
+      given.push("approvals");
+    } catch {}
+  }
+  const words = (l: WantedLine) =>
+    `${l.field === "audience" ? "who may talk to it" : l.field.replace("_", " ")}: ${l.label?.to ?? (typeof l.to === "object" ? JSON.stringify(l.to) : String(l.to))}`;
+  const told = (got: boolean) => [
+    // A plan is given by its owner alone (`setAgentBrain`); every other line by an admin.
+    ...lines
+      .filter((l) => given.includes(settingKey(l)) === got)
+      .map((l) =>
+        got ? words(l) : `${words(l)} (${l.field === "ai_account" ? "only its owner gives it" : "an admin"})`,
+      ),
+    ...(draft.approvals && given.includes("approvals") === got
+      ? [`approvals: ${draft.approvals}${got ? "" : " (an admin)"}`]
+      : []),
+  ];
+  return { given, got: told(true), waits: told(false) };
+}
+
 /**
  * Gives the new agent each line of its draft that `userId` may give, one by one (one refused leaves the others), and
  * says to the agent that proposed it what it got and what waits for whom. `apiOnly`: it thinks with the workspace's
- * key, never a plan of theirs (the right hand creating it for them, ADR 0139).
+ * key, never a plan of theirs (the right hand creating it for them, ADR 0139). `made`: the settings it was created
+ * with (`settingKey`).
  */
 async function giveLines(
   deps: ProposedAgentDeps,
@@ -1096,7 +1195,7 @@ async function giveLines(
   message: Message,
   agent: Agent,
   draft: AgentDraft,
-  apiOnly = false,
+  { apiOnly = false, made = [] as string[] } = {},
 ) {
   const { db } = deps;
   const orgId = message.orgId;
@@ -1145,6 +1244,7 @@ async function giveLines(
   const routine = draft.routine
     ? await attempt(() => makeRoutine(deps, userId, message, agent.id, draft.routine as ProposedRoutine))
     : null;
+  const settings = await giveSettings(deps, userId, orgId, agent.id, draft, made);
 
   // In words, for the agent that proposed it.
   const mail = draft.mail ?? [];
@@ -1194,6 +1294,7 @@ async function giveLines(
       .filter((m) => mailAccountIds.includes(m.accountId))
       .map((m) => `${reads(m.level)} the mailbox ${m.address}`),
     ...(routine?.ok ? [`has its routine «${draft.routine?.name}» (${draft.routine?.description})`] : []),
+    ...settings.got,
   ];
   const waits = [
     ...draft.channelIds.filter((id) => !channelIds.includes(id)).map((id) => `${channelName(id)} (an admin)`),
@@ -1208,6 +1309,7 @@ async function giveLines(
           ? `the mailbox ${m.address} (only ${owner} gives it, once it answers ${owner}: it thinks with its owner's plan, so its owner lets ${owner} talk to it first)`
           : `the mailbox ${m.address} (only ${owner} gives it)`;
       }),
+    ...settings.waits,
   ];
   const said = [
     got.length > 0 ? `It ${got.join(", ")}.` : "",
@@ -1217,7 +1319,12 @@ async function giveLines(
     .filter(Boolean)
     .join(" ");
   return {
-    applied: { channelIds, connectionIds, mailAccountIds },
+    applied: {
+      channelIds,
+      connectionIds,
+      mailAccountIds,
+      ...(settings.given.length ? { settings: settings.given } : {}),
+    },
     routineId: routine?.ok ? routine.value.id : null,
     said,
     ai: thinks,

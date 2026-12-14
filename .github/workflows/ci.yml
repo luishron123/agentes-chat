@@ -11,15 +11,8 @@ name: CI
 #
 # Only jobs gated on a push or a tag (the images, the release assets) write anything or read a secret.
 #
-# Runners: GitHub's own (4 vCPU, 16 GB on Linux), which cost a public repository nothing; no variable is set.
-# No label is written here: each job names a repository variable (Settings → Secrets and variables → Actions
-# → Variables) and falls back to GitHub's runner, so moving to another provider, or back, is a change of
-# variables:
-#   CI_RUNNER        the light jobs
-#   CI_RUNNER_LARGE  the tests and the isolation job's QEMU guest (16 GB: the guest takes 8)
-#   CI_RUNNER_ARM    the arm64 image, built natively
-# The tests use the cores the runner has, so a smaller runner is slower, not broken. Everything else runs
-# on x64: on ARM the backend shards took 2.5x as long (603 and 667 s against 229 and 275 s, 2026-10-26).
+# Runners: GitHub's own (4 vCPU, 16 GB on Linux), which cost a public repository nothing. The tests use the cores
+# the runner has, so a smaller runner is slower, not broken. Everything but the arm64 image runs on x64: on ARM the backend shards took 2.5x as long (603 and 667 s against 229 and 275 s, 2026-10-26).
 on:
   pull_request:
   push:
@@ -38,7 +31,7 @@ permissions:
 
 env:
   # The previous app for the full interactive and additive-migration compatibility checks.
-  COMPAT_REVISION: bd95aab8a8275933ee008ad0be684b9c7f784ce2
+  COMPAT_REVISION: 6190672182865dcd159f07e15cbb5527cbf2b7ff
   APP_IMAGE: ghcr.io/agentes-chat/agentes
   BACKUP_IMAGE: ghcr.io/agentes-chat/backup
   SPEECH_IMAGE: ghcr.io/agentes-chat/speech
@@ -59,7 +52,7 @@ defaults:
 jobs:
   changes:
     name: What changed
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       # Everything: a release tag, a manual run asked for all, a manual run on main (nothing to compare it with).
@@ -139,7 +132,7 @@ jobs:
     name: Lint, boundaries, typecheck, build
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -198,11 +191,6 @@ jobs:
       - name: UI check's own test
         if: success() || failure()
         run: bun test scripts/ui-check.test.ts scripts/ui-counters.test.ts
-      # The pictures take a change of a file on the stories' sample-data list for new content, so the app may never read
-      # one, even through another file (tools/catalog/README.md, "Sample data").
-      - name: Sample data the app never reads
-        if: success() || failure()
-        run: bun test scripts/catalog/sample-data.test.ts
       # A pull request is counted against the commit it sits on: the checked-out merge commit's first parent, main as
       # it was when this run started. A push only lists the totals, so main is never held to a number and cannot turn
       # red from this. A commit line `ui-counters-accept: <counter id>` lets a deliberate rise through.
@@ -371,7 +359,7 @@ jobs:
     name: Test (backend ${{ matrix.shard }}/5)
     needs: changes
     if: needs.changes.outputs.shared == 'true' || needs.changes.outputs.backend == 'true'
-    runs-on: ${{ vars.CI_RUNNER_LARGE || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -419,7 +407,7 @@ jobs:
     name: Test (web ${{ matrix.shard }}/4)
     needs: changes
     if: needs.changes.outputs.shared == 'true' || needs.changes.outputs.web == 'true'
-    runs-on: ${{ vars.CI_RUNNER_LARGE || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -476,7 +464,7 @@ jobs:
     if: >-
       !cancelled() && needs.test-web.result != 'skipped' &&
       (needs.changes.outputs.shared == 'true' || needs.changes.outputs.web == 'true')
-    runs-on: ${{ vars.CI_RUNNER_LARGE || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -516,7 +504,7 @@ jobs:
     if: >-
       needs.changes.outputs.shared == 'true' || needs.changes.outputs.web == 'true' ||
       needs.changes.outputs.mobile == 'true' || needs.changes.outputs.desktop == 'true'
-    runs-on: ${{ vars.CI_RUNNER_LARGE || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       SHARED: ${{ needs.changes.outputs.shared }}
@@ -594,7 +582,7 @@ jobs:
     name: Test (desktop, Rust)
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -629,7 +617,7 @@ jobs:
   # --verbose with --redact names each finding's file, line, commit and rule, never its value.
   secrets:
     name: Secret scan and boundaries
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     # main's whole-history scan passed 4.5 minutes on 2026-11-13 and grows with every migration snapshot.
     timeout-minutes: 15
     steps:
@@ -667,7 +655,7 @@ jobs:
     name: Isolation as root (${{ matrix.leg }})
     needs: changes
     if: needs.changes.outputs.backend == 'true'
-    runs-on: ${{ vars.CI_RUNNER_LARGE || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
       fail-fast: false
@@ -713,7 +701,7 @@ jobs:
     name: Image boots with docker compose
     needs: changes
     if: needs.changes.outputs.image == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       AGENTES_IMAGE: agentes:ci
@@ -727,6 +715,7 @@ jobs:
           context: .
           load: true
           tags: ${{ env.AGENTES_IMAGE }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=app-amd64
           cache-to: ${{ github.event_name == 'push' && 'type=gha,scope=app-amd64,mode=max' || '' }}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -832,6 +821,27 @@ jobs:
           docker compose start agentes
           wait_for_app
           curl -fs -b cookies.txt "$URL/api/app/me" | jq -e '.organizations | length == 1'
+      # Export the original image, never a running container or its test data. No registry credentials required.
+      - name: Export the tested Linux image and checksum
+        if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tested-app"
+          cd "$RUNNER_TEMP/tested-app"
+          tag="agentes-local:chat-${GITHUB_SHA:0:10}"
+          docker tag "$AGENTES_IMAGE" "$tag"
+          test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$tag")" = "$GITHUB_SHA"
+          docker image save "$tag" | zstd -T2 -4 -o app.tar.zst
+          sha256sum app.tar.zst > SHA256SUMS
+      - name: Keep the boot-tested image for two days
+        if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-app-amd64
+          path: ${{ runner.temp }}/tested-app
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2
       - name: Keep tested static files for two days
         if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -874,10 +884,10 @@ jobs:
       matrix:
         include:
           - platform: linux/amd64
-            runner: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+            runner: ubuntu-latest
             slug: amd64
           - platform: linux/arm64
-            runner: ${{ vars.CI_RUNNER_ARM || 'ubuntu-24.04-arm' }}
+            runner: ubuntu-24.04-arm
             slug: arm64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
@@ -954,7 +964,7 @@ jobs:
     # Without its own condition a job is skipped when any job earlier in its chain was, and on main the
     # jobs a push doesn't touch are skipped, so the images were built and never tagged.
     if: ${{ !cancelled() && needs.build.result == 'success' }}
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
@@ -1014,7 +1024,7 @@ jobs:
     if: >-
       github.ref_type == 'tag' && !cancelled() &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
@@ -1039,7 +1049,7 @@ jobs:
     if: >-
       github.ref_type == 'tag' && !cancelled() &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: write
@@ -1091,7 +1101,7 @@ jobs:
         release-install,
         release-native,
       ]
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')

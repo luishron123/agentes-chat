@@ -15,11 +15,18 @@ const page = () => within(document.body);
 /** Scheduled, event-driven and paused routines in one list. */
 export const List: StoryObj = screen(path);
 
-/** A member whose roles give no extra rights: no New routine. */
+/**
+ * A member whose roles give no extra rights, on routines others made: no New routine, and each row read only (no
+ * switch, no Run now), as the server says with `canManage`.
+ */
 export const MemberWithoutExtraRights: StoryObj = screen(path, {
   state: (s) => {
     meWithRole(s, []);
     return s;
+  },
+  prepare: (api) => {
+    const list = api.routines.list;
+    api.routines.list = async (orgId) => (await list(orgId)).map((r) => ({ ...r, canManage: false }));
   },
 });
 

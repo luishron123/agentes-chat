@@ -63,12 +63,12 @@ import {
   agentGradient,
   Button,
   Card,
-  CardHeader,
   Checkbox,
   Dialog,
   DialogFooter,
   DialogSearchList,
   EmptyState,
+  GroupHeading,
   Icon,
   InfoHint,
   List,
@@ -95,6 +95,7 @@ import { ErrorState, LoadingList } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
 import { PlanModels } from "@/components/PlanModels";
 import { AgentShares, HandoffNudge, KindShares, RemoveGrokLogins } from "@/components/PlanUsage";
+import { SettingsHeadActions } from "@/components/SettingsHead";
 import { colorOf } from "@/components/Sky";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useRightHandLook } from "@/hooks/useRightHandLook";
@@ -223,8 +224,60 @@ function AccountAgents({ logins }: { logins: readonly AiHubAccount[] }) {
 }
 
 /**
- * "Contas de IA": the accounts card, in groups (the viewer's, the team's, the API keys: `keys`, drawn by Settings),
- * opening each account and the order of use.
+ * Add account and Order of use on the page's header, drawn by the section outside its tabs: on every tab of AI and
+ * usage, so moving between tabs moves nothing. None while there is no account yet: the empty state is the way in.
+ */
+export function AiAccountsActions() {
+  const { t } = useTranslation();
+  const { org } = useOrg();
+  const me = useMe();
+  const { hub } = useAiHub(org.id);
+  const status = useAiStatus(org.id);
+  const dir = useDirectory(org.id);
+  const connectAi = useConnectAi();
+  const mayConnect = useMayConnectAi();
+  const hold = usePlanHold();
+  const planUsage = usePlanUsage(org.id);
+  const [ordering, setOrdering] = useState(false);
+  if (!hub) return null;
+  const blocks = hubAccountsInOrder(hub.accounts, me.data?.user.id ?? "");
+  // A computer's own sign-in counts too, as the accounts' lists show it.
+  if (blocks.length === 0 && !(planUsage.data?.accounts ?? []).some((u) => u.accountId === null)) return null;
+  // The first AI, no agent yet, or agents of theirs that can't think yet: Connect an AI, which gives it to them (and
+  // whose end offers another account of that maker). Once they all think, one more account, for nobody in particular
+  // (the order of use).
+  const theirs = dir.agents.filter((x) => connectsPlanFor(x, me.data?.user.id));
+  const asleep = theirs.some((x) => (aiStateOf(status.data, x.id) ?? "no_ai") === "no_ai");
+  const addAccount = () =>
+    connectAi?.open(blocks.length === 0 || theirs.length === 0 || asleep || status.isPending ? {} : { account: true });
+  return (
+    <>
+      <SettingsHeadActions>
+        {hub.order.length > 0 && (
+          <Button
+            variant="ghost"
+            icon="sortAsc"
+            title={t("aiHub.order.tip")}
+            aria-haspopup="dialog"
+            onClick={() => setOrdering(true)}
+          >
+            {t("aiHub.order.title")}
+          </Button>
+        )}
+        {connectAi && mayConnect && !hold && (
+          <Button variant="primary" icon="plus" onClick={() => addAccount()}>
+            {t("aiHub.choice.add")}
+          </Button>
+        )}
+      </SettingsHeadActions>
+      {ordering && <OrderDialog hub={hub} onClose={() => setOrdering(false)} />}
+    </>
+  );
+}
+
+/**
+ * "Contas de IA": the accounts, in groups (the viewer's, the team's, the API keys: `keys`, drawn by Settings), opening
+ * each account. Its actions are `AiAccountsActions`.
  */
 export function AiAccountsTab({ keys }: { keys?: ReactNode }) {
   const { t } = useTranslation();
@@ -233,8 +286,6 @@ export function AiAccountsTab({ keys }: { keys?: ReactNode }) {
   const me = useMe();
   const { hub, loading, error, refetch } = useAiHub(org.id);
   const ai = useAiAccounts(org.id);
-  const status = useAiStatus(org.id);
-  const dir = useDirectory(org.id);
   const look = useRightHandLook();
   const connectAi = useConnectAi();
   const mayConnect = useMayConnectAi();
@@ -242,7 +293,6 @@ export function AiAccountsTab({ keys }: { keys?: ReactNode }) {
   const planUsage = usePlanUsage(org.id);
   const [open, setOpen] = useState<string | null>(null);
   const [ownOpen, setOwnOpen] = useState<string | null>(null);
-  const [ordering, setOrdering] = useState(false);
   // Looking at the plans: their usage is looked up again (it comes back as `machine.updated`).
   useEffect(() => {
     void api.machines.refreshAccountUsage(org.id).catch(() => undefined);
@@ -262,23 +312,11 @@ export function AiAccountsTab({ keys }: { keys?: ReactNode }) {
   const blocks = hubAccountsInOrder(hub.accounts, me.data?.user.id ?? "");
   const grokLogins = removableLogins(ai.data?.accounts ?? [], "grok");
   const shown = blocks.find((b) => b.some((l) => l.id === open));
-  const connect = connectAi && mayConnect && !hold && (
-    <Button size="sm" icon="plus" onClick={() => addAccount()}>
-      {t("aiHub.choice.add")}
-    </Button>
-  );
   // A computer's own sign-in ("Conta deste computador") is no account of the hub's: a line of its own, its use alone.
   const own = (planUsage.data?.accounts ?? []).filter((u) => u.accountId === null);
   const ownShown = own.find((u) => u.key === ownOpen);
   // No plan yet: the empty state invites one (over the keys, if any), its button the way in.
   const nothing = blocks.length === 0 && own.length === 0;
-  // The first AI, no agent yet, or agents of theirs that can't think yet: Connect an AI, which gives it to them (and
-  // whose end offers another account of that maker). Once they all think, one more account, for nobody in particular
-  // (the order of use).
-  const theirs = dir.agents.filter((x) => connectsPlanFor(x, me.data?.user.id));
-  const asleep = theirs.some((x) => (aiStateOf(status.data, x.id) ?? "no_ai") === "no_ai");
-  const addAccount = () =>
-    connectAi?.open(blocks.length === 0 || theirs.length === 0 || asleep || status.isPending ? {} : { account: true });
   const row = (logins: AiHubAccount[]) => {
     const a = lead(logins);
     const title = accountShortName(t, a);
@@ -341,32 +379,10 @@ export function AiAccountsTab({ keys }: { keys?: ReactNode }) {
     { key: "yours", blocks: blocks.filter((b) => lead(b).mine), own: own.filter((u) => u.mine) },
     { key: "others", blocks: blocks.filter((b) => !lead(b).mine), own: own.filter((u) => !u.mine) },
   ] as const;
+  // The accounts' lists stand on the page as People's do, their actions on the page's header: no card around lists
+  // that have a box of their own.
   return (
-    <Card aria-labelledby="sec-ai-accounts">
-      <CardHeader
-        id="sec-ai-accounts"
-        title={t("aiHub.accounts")}
-        hint={{ name: t("common.about", { label: t("aiHub.accounts") }), text: t("aiHub.accountsHint") }}
-        action={
-          !nothing && (
-            <span className="aa-acts">
-              {hub.order.length > 0 && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon="sortAsc"
-                  title={t("aiHub.order.tip")}
-                  aria-haspopup="dialog"
-                  onClick={() => setOrdering(true)}
-                >
-                  {t("aiHub.order.title")}
-                </Button>
-              )}
-              {connect}
-            </span>
-          )
-        }
-      />
+    <section className="ac-groups" aria-label={t("aiHub.accounts")}>
       {hold && <PlanHold hold={hold} />}
       {nothing && !hold && (
         <EmptyState
@@ -376,7 +392,8 @@ export function AiAccountsTab({ keys }: { keys?: ReactNode }) {
           actions={
             connectAi &&
             mayConnect && (
-              <Button variant="primary" icon="plus" onClick={() => addAccount()}>
+              // No account yet: Connect an AI from its start.
+              <Button variant="primary" icon="plus" onClick={() => connectAi.open({})}>
                 {t("aiHub.choice.add")}
               </Button>
             )
@@ -388,8 +405,8 @@ export function AiAccountsTab({ keys }: { keys?: ReactNode }) {
       {groups.map(
         (group) =>
           group.blocks.length + group.own.length > 0 && (
-            <section key={group.key} className="aa-group" aria-label={t(`aiHub.choice.groups.${group.key}`)}>
-              <p className="aa-group__label">{t(`aiHub.choice.groups.${group.key}`)}</p>
+            <section key={group.key} aria-label={t(`aiHub.choice.groups.${group.key}`)}>
+              <GroupHeading level={3} title={t(`aiHub.choice.groups.${group.key}`)} />
               <List className="plan-rows aa-list">
                 {group.blocks.map(row)}
                 {group.own.map(ownRow)}
@@ -405,8 +422,7 @@ export function AiAccountsTab({ keys }: { keys?: ReactNode }) {
       {ownShown && (
         <OwnSignInDialog used={ownShown} money={planUsage.data?.money ?? false} onClose={() => setOwnOpen(null)} />
       )}
-      {ordering && <OrderDialog hub={hub} onClose={() => setOrdering(false)} />}
-    </Card>
+    </section>
   );
 }
 
@@ -1142,8 +1158,10 @@ function OrderGroup({ group, computer }: { group: AccountOrderGroup; computer: b
   const rows = [...blocks.filter((_, i) => places[i] !== null), ...blocks.filter((_, i) => places[i] === null)].map(
     (b) => b[0] as (typeof b)[number],
   );
-  // Alone in its order, an account has nothing to move past: its number, no grip.
+  // Alone in its order, an account has nothing to move past: its number, no grip. With nothing placed (every account
+  // skipped), no place at all: no empty column before the names.
   const alone = places.filter((n) => n !== null).length < 2;
+  const unplaced = places.every((n) => n === null);
   const maker = t(`aiAccounts.connect.${group.kind}`);
   const name = computer
     ? t("aiHub.order.group", {
@@ -1186,7 +1204,7 @@ function OrderGroup({ group, computer }: { group: AccountOrderGroup; computer: b
           .join(" · ");
         return (
           <div key={a.id} className="plan-row plan-row--placed" data-skipped={skipped || undefined} {...drop(a.id)}>
-            {alone ? (
+            {unplaced ? null : alone ? (
               <span className="plan-row__place" aria-hidden={skipped || undefined}>
                 {skipped ? "" : 1}
               </span>

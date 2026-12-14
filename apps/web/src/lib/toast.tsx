@@ -258,14 +258,14 @@ function ToastWords({ toast }: { toast: Toast }) {
  * A word said in a toast's place, for as long as a toast would stay: a window that fills the page says it in a line
  * of its own, where a toast would land on its corner. `at` makes the same words said again new.
  */
-export function useSaid() {
-  const [said, setSaid] = useState<{ text: string; error: boolean; at: number } | null>(null);
+export function useSaid<T extends string = string>() {
+  const [said, setSaid] = useState<{ text: T; error: boolean; at: number } | null>(null);
   useEffect(() => {
     if (!said) return;
     const id = setTimeout(() => setSaid(null), TOAST_MS);
     return () => clearTimeout(id);
   }, [said]);
-  const say = useCallback((text: string, error = false) => setSaid({ text, error, at: Date.now() }), []);
+  const say = useCallback((text: T, error = false) => setSaid({ text, error, at: Date.now() }), []);
   const unsay = useCallback(() => setSaid(null), []);
   return { said, say, unsay };
 }

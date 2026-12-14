@@ -11,6 +11,7 @@ import {
   type IconName,
   InfoHint,
   Locked,
+  MessageLookContext,
   Spinner,
   useMorph,
 } from "@agenteschat/ui";
@@ -29,6 +30,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { lookOf } from "@/lib/look";
 import { inlineWords } from "@/lib/markdown";
+import { softBreaks } from "@/lib/soft-breaks";
 import { AgentAvatar } from "./AgentAvatar";
 import { CardSky, colorOf } from "./Sky";
 import "./request-card.css";
@@ -52,9 +54,9 @@ export type RequestKind =
   | "code";
 
 /**
- * The kinds where an agent asks a person for something: in a message such a card is one of its bubbles, as wide as its
- * words (request-card.css `.rq--ask`). The others (a proposal, a team, a code session) hold wider things and keep the
- * card's width.
+ * The kinds where an agent asks a person for something (`.rq--ask`): the decision's main action is a capsule in the
+ * agent's deep tone and the others are their words alone (`ButtonTint`). The others (a proposal, a new agent, a team, a
+ * first task) offer changes with the kit's own buttons. Every request in a message takes one width (request-card.css).
  */
 const ASKS: ReadonlySet<RequestKind> = new Set<RequestKind>([
   "approval",
@@ -63,6 +65,7 @@ const ASKS: ReadonlySet<RequestKind> = new Set<RequestKind>([
   "location",
   "browser",
   "desktop",
+  "code",
 ]);
 
 /**
@@ -215,14 +218,27 @@ export type RequestAnswer = {
 };
 
 /**
+ * A person's answer in its line ("question.answered"'s `<b>`): `Trans` hands it the interpolated words, it draws its
+ * own, so an address in it wraps after its slashes, never inside a name.
+ */
+export function AnswerWords({ text }: { text: string }) {
+  return <b className="rq__answer">{softBreaks(text)}</b>;
+}
+
+/**
  * One card for every request an agent makes in the conversation, read as one of its messages, so each reads the same
- * way and its decision sits in the same place: the agent's sky, light, across its top; a first line with its face and
- * what it asks in words ("Asks for your approval"; the face only where the row shows none beside the card); the agent's
- * own words at a message's size; then what it asks for, quieter (its title and one muted line: `heading`, or `object`
- * with "See …" under its words opening it whole); what will happen drawn edge to edge (its preview, as an attachment's
- * cover); anything to fill in; and the decision under them on the left. Someone else decides: who, in the decision's
- * place. One surface, the bubbles' fill: nothing inside has a background of its own. Never a big title: what it asks
- * reads as the agent's words.
+ * way and its decision sits in the same place: a first line saying what it asks in words ("Asks for your approval"); the
+ * agent's own words at a message's size; then what it asks for, quieter (its title and one muted line: `heading`, or
+ * `object` with "See …" under its words opening it whole); what will happen drawn edge to edge (its preview, as an
+ * attachment's cover); anything to fill in; and the decision under them on the left. Someone else decides: who, in the
+ * decision's place. One surface, the bubbles' fill: nothing inside has a background of its own. Never a big title: what
+ * it asks reads as the agent's words.
+ *
+ * In a conversation (`MessageLookContext`) it is one more of the agent's messages there (ADR 0273, addendum of
+ * 2026-12-13): no sky and no face of its own, as the row or the conversation's header already says who asks; while it
+ * waits for the viewer the first line starts with the pulsing mark the bar and the divider show (`WaitMark`). Away from
+ * a conversation (the inbox, a choices file opened from the Drive) the agent's sky, light, crosses its top and its face
+ * leads the first line.
  *
  * Decided (`answer`), it is the same card: its first line says it in the past ("Asked for your approval"), what was
  * asked stays to read, and one line of how it ended, who did it and when, in that state's color, takes the buttons'
@@ -341,6 +357,8 @@ export function RequestCard({
   const { t, i18n } = useTranslation();
   const registry = useContext(AskRegistryContext);
   const head = useContext(RequestHeadContext);
+  // One of the agent's messages: the row or the conversation's header says who asks, so no sky or face of its own.
+  const inChat = useContext(MessageLookContext) !== null;
   const root = useRef<HTMLDivElement>(null);
   const agentId = agent?.id ?? "";
   const ended = Boolean(over) || Boolean(answer);
@@ -382,7 +400,7 @@ export function RequestCard({
       <div className="rq__foot ac-tailrow">
         {/* An agent asking a person: its main action in the agent's deep tone, the others their words alone. */}
         <ButtonTint color={ASKS.has(kind) ? actionTone(colorOf(agent)) : null}>
-          {actions ?? waits}
+          {actions || waits}
           {end && <span className="rq__end ac-tail">{end}</span>}
         </ButtonTint>
       </div>
@@ -409,21 +427,24 @@ export function RequestCard({
   const topLine = !headless || waitsOnTop;
   const inner = (
     <>
-      <CardSky color={colorOf(agent)} seeThrough />
+      {!inChat && <CardSky color={colorOf(agent)} seeThrough />}
       {topLine && (
-        // The agent's face and what it asks, in one quiet line (the face hidden where the row shows it beside the
-        // card): the message's name first in bubbles, who asks and where it was asked around the kind away from its
-        // conversation, then at its end who else decides (on a card with no heading). No time.
+        // What it asks, in one quiet line: the agent's face first away from a conversation (in one, the pulsing mark
+        // while it waits for the viewer), the message's name first in bubbles, who asks and where it was asked around
+        // the kind away from its conversation, then at its end who else decides (on a card with no heading). No time.
         <div className="rq__head">
-          {!headless && (
-            <AgentAvatar
-              appearance={lookOf(agent)}
-              name={agent?.name ?? ""}
-              size="sm"
-              className="rq__face"
-              state={mine ? "waiting" : undefined}
-            />
-          )}
+          {!headless &&
+            (inChat ? (
+              mine && <WaitMark />
+            ) : (
+              <AgentAvatar
+                appearance={lookOf(agent)}
+                name={agent?.name ?? ""}
+                size="sm"
+                className="rq__face"
+                state={mine ? "waiting" : undefined}
+              />
+            ))}
           {head?.who && <span className="rq__name">{head.who}</span>}
           {!headless && (
             <span className="rq__kind">
@@ -566,8 +587,8 @@ function RequestResult({ answer }: { answer: RequestAnswer }) {
           <span className="rq__result-text">{answer.text}</span>
           {answer.time && (
             <>
-              {" · "}
-              <span className="rq__result-time">{answer.time}</span>
+              {" "}
+              <span className="rq__result-time">· {answer.time}</span>
             </>
           )}
         </span>
@@ -767,10 +788,12 @@ export function RequestNote({
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
+  // In a conversation, one more of the agent's messages there, as a request is: no sky of its own.
+  const inChat = useContext(MessageLookContext) !== null;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a labelled group inside a message, not a fieldset
     <div className="rq rq--note" role="group" aria-label={label}>
-      <CardSky color={colorOf(agent)} seeThrough />
+      {!inChat && <CardSky color={colorOf(agent)} seeThrough />}
       {title && (
         <p className="rq__title">
           <span className="ac-hintline">

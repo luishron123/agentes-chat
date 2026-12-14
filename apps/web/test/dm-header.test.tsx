@@ -54,6 +54,18 @@ describe("who the DM is with, one button", () => {
     expect(line.textContent).toContain("observabilidade de tudo · de");
   });
 
+  test("on a phone the line says only what it is, as the phone app's bar: whose goes, and stays in the tip", async () => {
+    // The tail is what a phone's CSS hides (`.channel__topic-tail`, at the width the AI's pill turns into its mark).
+    const head = (h: HTMLElement) => h.querySelector(".dm-who .channel__topic--line")?.firstChild?.textContent;
+    const tail = (h: HTMLElement) => h.querySelector(".dm-who .channel__topic-tail")?.textContent;
+    const tip = (h: HTMLElement) => h.querySelector(".dm-who__hit")?.getAttribute("title");
+    let header = await go(seedState(), `dm/agent/${ADA_ID}`);
+    expect([head(header), tail(header), tip(header)]).toEqual(["Dev", " · de João", "Dev · de João"]);
+    cleanup();
+    header = await go(withRightHand(seedState()), `dm/agent/${LODI_ID}`);
+    expect([head(header), tail(header)]).toEqual(["seu braço direito", " · age com as suas permissões"]);
+  });
+
   test("a person's opens their profile card, as their name in a message does", async () => {
     const header = await go(seedState(), "dm/person/u-joao");
     await click(within(header).getByRole("button", { name: "Perfil de João" }));

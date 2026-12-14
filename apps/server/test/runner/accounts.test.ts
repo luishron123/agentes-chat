@@ -672,7 +672,10 @@ test.if(posix)(
     // OpenCode Go's keys start with oc_sk_.
     const oc = await m.begin("claude_code", LOGIN(44), false, undefined, "opencode");
     const notOc = await sealed(oc.publicKey as string, LOGIN(44), GLM_KEY);
-    expect(await errorCode(() => m.code(LOGIN(44), notOc.aad, notOc.box))).toBe("bad_request");
+    await expect(m.code(LOGIN(44), notOc.aad, notOc.box)).rejects.toMatchObject({
+      code: "bad_request",
+      message: "That doesn't look like a key for OpenCode Go. Copy the whole key.",
+    });
   },
 );
 

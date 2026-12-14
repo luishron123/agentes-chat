@@ -25,6 +25,7 @@ const meta = {
         "components/ThisMac.tsx#OpenThisMacButton",
         "components/ThisMac.tsx#ThisMacButton",
         "components/devices/ConnectDialog.tsx#Chooser",
+        "components/devices/BrowserDevice.tsx#BrowserFlow",
         "components/AgentComputer.tsx#MachineTargetView",
         "components/devices/ToolOneClick.tsx#ToolOffWayOut",
         "pages/agent/Work.tsx#BrowserSteps",
@@ -92,6 +93,23 @@ export const ConnectThisMac: StoryObj = screen(`/org/${ORG_ID}/settings/devices`
   },
 });
 ConnectThisMac.name = "Connect a device with this Mac first";
+
+/** The desktop app gives the person a code to paste into the browser where they installed the extension. */
+export const ConnectBrowser: StoryObj = screen(`/org/${ORG_ID}/settings/devices`, {
+  state: () => acmeState(),
+  prepare: (api) => {
+    fakeDevicesOf.get(api)?.set(acmeDevices(NOW));
+  },
+  desktop: {},
+  play: async () => {
+    await press("Connect a device");
+    await press(/^Browser/);
+    await expect(await within(document.body).findByRole("link", { name: "Download extension" })).toBeVisible();
+    await press("I’ve installed it");
+    await expect(await within(document.body).findByText(/acbp_/)).toBeVisible();
+  },
+});
+ConnectBrowser.name = "Pair a separate browser with a code";
 
 /** Ada may browse, and the browser's switch on this Mac is off: it is turned on in This Mac's settings. */
 export const AgentOnThisMac: StoryObj = screen(agent, {

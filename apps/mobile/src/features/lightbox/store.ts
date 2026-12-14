@@ -175,6 +175,3 @@ export function clearLightbox(id: number) {
 
 /** The open lightbox, or null. */
 export const useLightbox = () => useSyncExternalStore(subscribe, () => open);
-
-/** Whether one is open, outside React. */
-export const lightboxOpen = () => open !== null;

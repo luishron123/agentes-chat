@@ -10,6 +10,7 @@
  */
 export type DitherKind =
   | "sky"
+  | "team"
   | "computer"
   | "fuse"
   | "bar"
@@ -19,7 +20,8 @@ export type DitherKind =
   | "horizon"
   | "workspace"
   | "forming"
-  | "card";
+  | "card"
+  | "ask";
 
 const PRELUDE = `
 uniform float2 size;
@@ -180,12 +182,35 @@ float field(float u, float v, float x, float y) {
   return f;
 }
 `,
+  // The sign-in's sky (`teamField`): the same glow and stars, the glow's middle at `glow` (a share of the height, where
+  // the team stands) and as tall in points whatever the drawing's height, so it stays behind the team as the keyboard
+  // moves it; the stars only well above it.
+  team: `
+uniform float glow;
+float field(float u, float v, float x, float y) {
+  float dx = (u - 0.5) * 1.5;
+  float dy = (v - glow) * size.y / 380.0 * 1.8;
+  float f = 0.62 * exp(-(dx * dx + dy * dy) / 0.26);
+  f *= 1.0 + 0.06 * sin(t * 0.6 + u * 5.0);
+  float hh = hash2(x, y);
+  if (f < 0.12 && hh > 0.988 && v < glow - 0.2) f = 0.45 + 0.4 * sin(t * 1.6 + hh * 90.0);
+  return f;
+}
+`,
   // A service's own sky on its page: its color from the top down into the surface by `reach` of the height, a
   // slow wave on its horizon; still (a page, not a scene).
   card: `
 uniform float reach;
 float field(float u, float v, float x, float y) {
   return 1.0 - v / max(0.05, reach) + 0.05 * sin(u * 6.2832 + 0.8);
+}
+`,
+  // A request card's top (the web's `CardSky`, the same field): its agent's color from the top, deeper to the right,
+  // with no stars (in a card's short band they read as stray specks).
+  ask: `
+float field(float u, float v, float x, float y) {
+  float k = max(0.0, 1.0 - v);
+  return k * k * (0.18 + 0.32 * u * u + 0.06 * sin(u * 7.0 + t * 0.5));
 }
 `,
   // Behind an agent's computer while its screen opens: the web's `ComputerSky`, the same field.

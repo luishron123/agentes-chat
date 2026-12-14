@@ -198,13 +198,17 @@ function ComputerReport({ homeId, onClose }: { homeId: string; onClose: () => vo
   const app = useHost();
   const info = useAppInfo();
   const { i18n } = useTranslation();
-  const host = useRef<HTMLDivElement>(null);
+  const anchor = useRef<HTMLSpanElement>(null);
   // Live activity redraws the page: the panel stays as it is (with what was typed) until it closes.
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
-    const el = host.current;
-    if (!el || !info) return;
+    // In the dialog itself, beside its page, not in it: the page's scroll fade would clip the scrim and the panel.
+    const dialog = anchor.current?.closest(".ac-dialog");
+    if (!dialog || !info) return;
+    const el = document.createElement("div");
+    el.className = "dk-report-scrim";
+    dialog.append(el);
     const words = desktopStrings(systemLocale()).report;
     let unmount = () => {};
     let live = true;
@@ -214,6 +218,7 @@ function ComputerReport({ homeId, onClose }: { homeId: string; onClose: () => vo
         if (!live) return;
         unmount = mountReportPanel(el, {
           words,
+          kitButtons: true,
           lead: words.computerLead,
           report: computerReport(parts, info, about, [], i18n.language),
           onClose: () => close.current(),
@@ -223,6 +228,7 @@ function ComputerReport({ homeId, onClose }: { homeId: string; onClose: () => vo
         if (live)
           unmount = mountReportPanel(el, {
             words,
+            kitButtons: true,
             lead: words.computerLead,
             report: null,
             notes: [words.oldApp],
@@ -233,9 +239,10 @@ function ComputerReport({ homeId, onClose }: { homeId: string; onClose: () => vo
     return () => {
       live = false;
       unmount();
+      el.remove();
     };
   }, [store, app, homeId, info, i18n.language]);
-  return <div className="dk-report-scrim" ref={host} />;
+  return <span ref={anchor} hidden />;
 }
 
 function EntryRow({ entry, showOrg }: { entry: HomeEntry; showOrg: boolean }) {

@@ -12,6 +12,7 @@ import {
   fakeAgentBrain,
   fakeMachinesOf,
   LODI_ID,
+  meWithRole,
   ORG_ID,
   seedState,
   withRightHand,
@@ -274,6 +275,69 @@ describe("Quem pensa: the one picker", () => {
     expect(within(mxc).queryByRole("button", { name: "Sobre Conta" })).toBeNull();
   });
 
+  test("Lodi's DM header shows and changes a member's own model, even when the workspace uses another plan", async () => {
+    const state = withRightHand(seedState(), {
+      ownerUserId: "u-joao",
+      brain: { kind: "claude_code", provider: "zai", model: "GLM-5.3" },
+    });
+    meWithRole(state, ["talk_to_agents", "dm_agents"]);
+    const api = createFakeApi(state);
+    fakeMachinesOf.get(api)?.setAiAccounts({ accounts: [WORK], computers: [MAC] });
+    const brain = api.agents.brain;
+    api.agents.brain = async (...args) => ({
+      ...(await brain(...args)),
+      workspaceAi: { brain: "claude_code", ownerId: "u-joao", servesYou: true },
+    });
+    await renderApp(`/org/${ORG_ID}/dm/agent/${LODI_ID}`, { api });
+    await settle(8);
+    const header = within(document.querySelector(".channel__header") as HTMLElement);
+    const picker = header.getByRole("button", { name: "Mudar o modelo de Lodi" });
+    const mark = () => picker.querySelector<HTMLElement>("[data-mark]")?.dataset.mark;
+    expect(picker.textContent).toBe("GLM-5.3");
+    expect(mark()).toBe("zai");
+    await click(picker);
+    const dialog = screen().getByRole("dialog", { name: "Quem pensa pelo Lodi para você" });
+    expect(within(dialog).queryByRole("combobox", { name: "Modelo" })).toBeNull();
+    const accounts = await options(within(dialog).getByRole("combobox", { name: "Conta" }));
+    await click(accounts.find((o) => name(o) === WORK.label) as Element);
+    await settle(6);
+    expect(picker.textContent).toBe("Sonnet 5.5");
+    expect(mark()).toBe("claude");
+    const rows = await options(within(dialog).getByRole("combobox", { name: "Modelo" }));
+    await click(rows.find((o) => /^Opus/.test(o.textContent ?? "")) as Element);
+    await settle(6);
+    expect(state.calls.filter((c) => c.method === "agents.setBrain").at(-1)?.args).toMatchObject([
+      ORG_ID,
+      LODI_ID,
+      { scope: "mine", brain: "claude_code", account: WORK.id, model: "opus" },
+    ]);
+    expect(state.calls.some((c) => c.method === "agents.update")).toBe(false);
+    expect(picker.textContent).toBe("Opus 5.5");
+  });
+
+  test("Lodi's DM names the workspace key's model when its private plan doesn't serve the viewer", async () => {
+    const state = withRightHand(seedState(), {
+      model: "claude-sonnet-5-5",
+      brain: { kind: "codex", model: "GPT-6 Sol" },
+    });
+    const api = createFakeApi(state);
+    api.agents.brain = async (_org, id) =>
+      fakeAgentBrain(id, {
+        scope: "mine",
+        workspaceAi: {
+          brain: "model",
+          ownerId: null,
+          servesYou: true,
+          key: { provider: "anthropic", label: "Chave do time" },
+        },
+      });
+    await renderApp(`/org/${ORG_ID}/dm/agent/${LODI_ID}`, { api });
+    await settle(8);
+    const picker = screen().getByRole("button", { name: "Mudar o modelo de Lodi" });
+    expect(picker.textContent).toBe("Claude Sonnet 5.5");
+    expect(picker.querySelector<HTMLElement>("[data-mark]")?.dataset.mark).toBe("claude");
+  });
+
   test("Lodi on a ChatGPT plan of that computer: no ⓘ by Conta, since its turns run no commands", async () => {
     const gpt = account("acct_gpt", "ChatGPT do trabalho", { kind: "codex", plan: "plus", provider: "openai" });
     const state = withRightHand(seedState());
@@ -327,7 +391,7 @@ describe("Contas de IA: an account's permissions and the order's switch", () => 
     const state = seedState();
     const api = createFakeApi(state);
     fakeMachinesOf.get(api)?.setAiAccounts({ accounts, computers: [MAC] });
-    await renderApp(`/org/${ORG_ID}/settings/usage`, { api });
+    await renderApp(`/org/${ORG_ID}/settings/usage?tab=accounts`, { api });
     await settle(6);
     return { state, api };
   }

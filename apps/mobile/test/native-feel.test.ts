@@ -47,7 +47,8 @@ describe("the system's symbols", () => {
     expect(bar).toContain(
       'const barIcon = ({ sf }: { sf: SFSymbolName }) => ({ type: "sfSymbol" as const, name: sf });',
     );
-    expect(bar.match(/icon: barIcon\(a\),/g)).toHaveLength(3);
+    // Each bar item with its symbol; a text action (the first run's "Sign out") is its words alone.
+    expect(bar.match(/\.\.\.\(a\.text \? \{\} : \{ icon: barIcon\(a\) \}\),/g)).toHaveLength(3);
     expect(bar).toContain('icon: { type: "sfSymbol" as const, name: m.sf },');
     const tabs = src("src/features/tabs/SystemTabBar.tsx");
     // The inbox's tab (ADR 0218): the system's tray, filled when chosen.
@@ -87,7 +88,7 @@ describe("the system's lists", () => {
     expect(grouped).toContain("<View style={[styles.list, { backgroundColor: c.raised }, cardEdge(scheme)]}>");
     expect(cardEdge("dark")).toEqual({
       outlineWidth: 1,
-      outlineColor: "rgba(255, 255, 255, 0.1)",
+      outlineColor: "rgba(255, 255, 255, 0.14)",
       outlineStyle: "solid",
     });
     expect(cardEdge("light")).toEqual({
@@ -100,7 +101,7 @@ describe("the system's lists", () => {
     expect(grouped).toContain(
       'header: { paddingTop: 20, paddingBottom: 8, paddingHorizontal: 16, fontWeight: "600" },',
     );
-    expect(grouped.match(/\{headerWords\(children\)\}/g)?.length).toBe(2);
+    expect(grouped.match(/\{headerCase\(children\)\}/g)?.length).toBe(2);
     expect(grouped).toContain("backgroundColor: c.separator,");
     expect(grouped).toContain("<IconTile icon={icon} danger={danger} mark={mark ?? null} />");
     // A value in the system's secondary color, or its tone (an answer "vai" in green).

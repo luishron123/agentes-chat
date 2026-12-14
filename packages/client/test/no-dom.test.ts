@@ -30,10 +30,10 @@ const FORBIDDEN: [RegExp, string][] = [
   [/\bimport\.meta\.env\b/, "import.meta.env (Vite)"],
   [/\b(HTMLElement|HTMLCanvasElement|HTMLInputElement|FileList|MutationObserver|IntersectionObserver)\b/, "DOM type"],
   [/from\s+["']react-dom(\/[^"']*)?["']/, "react-dom"],
-  // `@agenteschat/ui/markdown`, `/agent-talk`, `/bounded-map`, `/chart-block` and `/widgets/spec` are plain TypeScript
-  // the engine reads too (held below).
+  // `@agenteschat/ui/markdown`, `/agent-talk`, `/bounded-map`, `/chart-block`, `/plan-state`, `/presence/status-icons`
+  // and `/widgets/spec` are plain TypeScript the engine reads too (held below).
   [
-    /from\s+["']@agenteschat\/ui(?!\/(?:markdown|agent-talk|bounded-map|chart-block|widgets\/spec)["'])(\/[^"']*)?["']/,
+    /from\s+["']@agenteschat\/ui(?!\/(?:markdown|agent-talk|bounded-map|chart-block|plan-state|presence\/status-icons|widgets\/spec)["'])(\/[^"']*)?["']/,
     "@agenteschat/ui",
   ],
   [/from\s+["']@tanstack\/react-router["']/, "@tanstack/react-router (web routing)"],
@@ -64,6 +64,8 @@ describe("@agenteschat/client stays platform-neutral", () => {
     ["widgets/spec.ts", []],
     ["bounded-map.ts", []],
     ["chart-block.ts", []],
+    ["plan-state.ts", []],
+    ["presence/status-icons.ts", []],
   ])("@agenteschat/ui's %s, shared with it, holds to the same rules", (file, imports) => {
     const source = code(readFileSync(join(SRC, "..", "..", "ui", "src", file), "utf8"));
     expect(FORBIDDEN.filter(([re]) => re.test(source)).map(([, what]) => what)).toEqual([]);

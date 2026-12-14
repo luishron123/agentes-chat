@@ -3,7 +3,6 @@ import type { SidebarItem, SidebarItems, SidebarPlace, SidebarSection } from "..
 /** The tools at the top of the sidebar, in their order (mirrors `SIDEBAR_ITEMS`, packages/engine/src/sidebar-items.ts). */
 export const SIDEBAR_ITEMS: readonly SidebarItem[] = [
   "waiting",
-  "proposals",
   "threads",
   "issues",
   "wiki",
@@ -22,8 +21,6 @@ export const SIDEBAR_ITEMS: readonly SidebarItem[] = [
 export const SIDEBAR_DEFAULTS: Record<SidebarItem, SidebarPlace> = {
   // The inbox is always in sight: the one place for what waits on the person and what is new.
   waiting: "always",
-  // Proposals waiting on the person are in the inbox, one by one: the page of all of them is in More.
-  proposals: "more",
   threads: "always",
   issues: "always",
   wiki: "more",
@@ -47,8 +44,6 @@ export const SIDEBAR_DEFAULTS: Record<SidebarItem, SidebarPlace> = {
 export const PERSONAL_SIDEBAR_DEFAULTS: Record<SidebarItem, SidebarPlace> = {
   // The inbox is always in sight: the one place for what waits on the person and what is new.
   waiting: "always",
-  // Proposals waiting on the person are in the inbox, one by one: the page of all of them is in More.
-  proposals: "more",
   threads: "more",
   issues: "more",
   wiki: "more",
@@ -73,7 +68,6 @@ export const sidebarDefaults = (personal = false) => (personal ? PERSONAL_SIDEBA
  */
 export const PERSONAL_SIDEBAR_ITEMS: readonly SidebarItem[] = [
   "waiting",
-  "proposals",
   "routines",
   "drive",
   "reviews",

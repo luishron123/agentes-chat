@@ -115,6 +115,33 @@
 .team-scene__trail[data-state="done"] i {
   background: #fff;
 }
+/* A key its provider refused: the trail broken in the middle, red on the night, and the mark ringed in it, shaken once. */
+.team-scene__trail[data-state="failed"] i {
+  background: var(--on-dark-danger);
+}
+.team-scene__trail[data-state="failed"] i:nth-child(3) {
+  visibility: hidden;
+}
+.team-scene__mark[data-state="failed"] {
+  box-shadow:
+    0 0 0 2px var(--on-dark-danger),
+    0 6px 18px -6px #00000059;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .team-scene__mark[data-state="failed"] {
+    animation: team-refused 0.42s var(--out) both;
+  }
+}
+@keyframes team-refused {
+  20%,
+  60% {
+    transform: translateX(-3px);
+  }
+  40%,
+  80% {
+    transform: translateX(3px);
+  }
+}
 @keyframes team-walk {
   0% {
     background: #fff;
@@ -217,10 +244,10 @@
 }
 
 /* ---------- Connect an AI, with the team on its stage ---------- */
+/* As tall as its column of choices: the stage beside it takes that height. */
 .ac-dialog.arrival-connect {
   display: grid;
   grid-template-columns: 320px minmax(0, 1fr);
-  min-height: 548px;
 }
 .arrival-stage {
   position: relative;
@@ -886,7 +913,6 @@ html:not([data-pointer]) .arrival-have__link:focus-visible {
   .ac-dialog.arrival-connect {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 150px minmax(0, 1fr);
-    min-height: 0;
   }
   .arrival-stage__cap {
     display: none;
@@ -951,7 +977,6 @@ html:not([data-pointer]) .arrival-have__link:focus-visible {
 }
 .arrival-feedback__text {
   min-height: 112px;
-  resize: vertical;
 }
 
 /* What the feedback is about: its name, then its words behind a rule, as a quote. No box inside the dialog. */

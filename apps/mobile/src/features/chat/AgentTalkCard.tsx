@@ -11,6 +11,7 @@ import { weightOn, weights } from "@/ui/type-scale";
 import { BubblePartContext } from "../shared/bubble-part";
 import { AgentFace } from "../shared/Face";
 import { agentLook } from "../shared/logic";
+import { bubbleFace } from "./logic";
 import { liftedEdge, plateInset, RowPartContext, useMessageCardFrame, useQuietInset, useRowLook } from "./look";
 import { useRowDirectory } from "./row-data";
 
@@ -63,16 +64,11 @@ export function AgentTalkCard({
   const bubbled = look.style === "bubbles";
   const lifted = look.wallpaper === true;
   // In bubbles, a bubble of the agents' side (lifted off a background as theirs are); elsewhere a card in a message.
-  const part = useMemo(
-    () =>
-      bubbled
-        ? {
-            fill: lifted ? WALLPAPER_LIFT[scheme === "dark" ? "dark" : "light"] : c.bubble,
-            edge: lifted ? liftedEdge(scheme) : null,
-          }
-        : null,
-    [bubbled, lifted, scheme, c.bubble],
-  );
+  const part = useMemo(() => {
+    if (!bubbled) return null;
+    const fill = lifted ? WALLPAPER_LIFT[scheme === "dark" ? "dark" : "light"] : c.bubble;
+    return { fill, face: bubbleFace(fill, scheme === "dark"), edge: lifted ? liftedEdge(scheme) : null };
+  }, [bubbled, lifted, scheme, c.bubble]);
   return (
     <View style={[inBody ? null : plateInset(look, quiet), styles.column]}>
       <BubblePartContext.Provider value={part}>

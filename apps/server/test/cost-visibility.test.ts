@@ -47,6 +47,9 @@ test("members never receive money: only percentages and tokens", async () => {
     "/routines",
     // The usage views: everyone, without money (ADR 0063).
     "/usage/plans",
+    // The overview (ADR 0296): tokens and percentages, no money.
+    "/usage/overview",
+    "/usage/overview?period=last7",
     `/agents/${w.agentId}/usage`,
   ]) {
     const res = await w.member(path);
@@ -61,6 +64,14 @@ test("members never receive money: only percentages and tokens", async () => {
   const admins = (await (await w.owner("/usage/plans")).json()) as Plans;
   expect(admins.money).toBe(true);
   expect(admins.api[0]?.costUsd).toBeGreaterThan(0);
+  type Overview = { money: boolean; tokens: number; usd?: number; agents: { agentId: string }[] };
+  const seen = (await (await w.member("/usage/overview")).json()) as Overview;
+  expect(seen.money).toBe(false);
+  expect(seen.tokens).toBeGreaterThan(0);
+  const told = (await (await w.owner("/usage/overview")).json()) as Overview;
+  expect(told.money).toBe(true);
+  expect(told.usd).toBeGreaterThan(0);
+  expect((await w.member("/usage/overview?period=lastYear")).status).toBe(400);
   const dev = (await (await w.member(`/agents/${w.agentId}/usage`)).json()) as { sources: { type: string }[] };
   expect(dev.sources.map((s) => s.type)).toEqual(["api"]);
   const overview = (await (await w.member("/overview")).json()) as { budgetUsedPercent: number };

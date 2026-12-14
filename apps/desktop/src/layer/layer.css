@@ -10,8 +10,9 @@
 html[data-fullscreen] {
   --layer-lights: 12px;
 }
-/* A Mac: the kit's dialogs keep clear of the window's top bar, as on the site. */
-body[data-window="app"][data-mac] {
+/* The window's top bar is the layer's (a Mac's, Windows' without the system's title bar, AppLayer.tsx): the kit's
+   dialogs keep clear of it, as on the site. */
+body[data-window="app"][data-bar] {
   --window-top: var(--layer-bar);
 }
 

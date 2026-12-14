@@ -147,6 +147,47 @@ describe("a message link in a message is a pill", () => {
   });
 });
 
+describe("a link to another page of the app", () => {
+  const vault = `/org/${ORG_ID}/settings/vault`;
+  const words = () => `abra [Configurações › Cofre](${at(vault)}) ou [a doc](https://docs.example.com/vault)`;
+
+  test("opens in this tab, through the app; a link out still opens a new tab", async () => {
+    const { router } = await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(withLinks(words())) });
+    await settle(6);
+    const own = screen().getByRole("link", { name: "Configurações › Cofre" });
+    expect(own.getAttribute("href")).toBe(vault);
+    expect(own.getAttribute("target")).toBeNull();
+    const out = screen().getByRole("link", { name: "a doc" });
+    expect(out.getAttribute("target")).toBe("_blank");
+    const open = spyOn(window, "open");
+    await act(async () => fireEvent.click(own));
+    await settle(6);
+    expect(router.state.location.pathname).toBe(vault);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  test("⌘-click or the middle button leaves it to the browser: a new tab, this one stays", async () => {
+    const { router } = await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(withLinks(words())) });
+    await settle(6);
+    const own = screen().getByRole("link", { name: "Configurações › Cofre" });
+    const meta = new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true });
+    await act(async () => void own.dispatchEvent(meta));
+    const middle = new MouseEvent("click", { bubbles: true, cancelable: true, button: 1 });
+    await act(async () => void own.dispatchEvent(middle));
+    expect(meta.defaultPrevented).toBe(false);
+    expect(middle.defaultPrevented).toBe(false);
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${GENERAL_ID}`);
+  });
+
+  test("a path of this server the app has no page for stays a link out", async () => {
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, {
+      api: createFakeApi(withLinks(`[o arquivo](${at("/no-such-page/report.pdf")})`)),
+    });
+    await settle(6);
+    expect(screen().getByRole("link", { name: "o arquivo" }).getAttribute("target")).toBe("_blank");
+  });
+});
+
 describe("one permalink for every message", () => {
   test("a thread's reply links to its thread; a DM's link opens the DM at the message", async () => {
     expect(messageLink("https://x", ORG_ID, { id: REPLY, channelId: ENG_ID, threadId: TARGET })).toBe(

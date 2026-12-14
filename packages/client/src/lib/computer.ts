@@ -156,7 +156,7 @@ export interface SetupView {
     | `computerSetup.status.${SetupStatus}`;
   /** The short word for a chip. */
   chipKey: `computerSetup.chip.${SetupStatus}`;
-  /** `computerSetup.specs`'s values ("4 CPUs · 8 GB…"), once the provisioner said. */
+  /** `computerSetup.specs`'s values ("8 CPUs · 16 GB…"), once the provisioner said. */
   specs: ComputerSetup["specs"];
   /** The computer itself, once made (its page). */
   machineId: string | null;

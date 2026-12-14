@@ -111,7 +111,7 @@ function SessionPage({ session: s }: { session: CodeSession }) {
     withResolver: true,
   });
 
-  // Its conversations (ADR 0215 §16): the main one, then the others by number. An older server has only the main one.
+  // Its conversations (ADR 0215 §16): the main one, then the others by number.
   const others = (s.conversations ?? []).filter((c) => c.n > 1 && !c.closed).sort((a, b) => a.n - b.n);
   const conversations = [
     { key: TALK_TAB, rootId: s.rootId, n: 1 },
@@ -551,9 +551,7 @@ function CodeHeader({
     });
   return (
     <header className="code-head">
-      <h1 className="code-head__t" title={session.title}>
-        {session.title}
-      </h1>
+      <h1 className="code-head__t">{session.title}</h1>
       <div className="code-head__r">
         <SessionPeople session={session} />
         <MoreMenu label={t("codeSessions.view.more")}>

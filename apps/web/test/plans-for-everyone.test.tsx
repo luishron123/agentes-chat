@@ -68,7 +68,7 @@ describe("IA e uso › Contas de IA: who may use each account", () => {
       ],
       computers: [MAC],
     });
-    await renderApp(`/org/${ORG_ID}/settings/usage`, { api });
+    await renderApp(`/org/${ORG_ID}/settings/usage?tab=accounts`, { api });
     await settle(6);
     const plans = screen().getByRole("region", { name: "Contas" });
     const rows = [...plans.querySelectorAll(".plan-row")] as HTMLElement[];
@@ -110,7 +110,7 @@ describe("IA e uso › Contas de IA: who may use each account", () => {
       accounts: [plan("acct_mine", { label: "Claude Team", usedBy: ["Ada"], usedByIds: [ADA_ID] })],
       computers: [MAC],
     });
-    await renderApp(`/org/${ORG_ID}/settings/usage`, { api });
+    await renderApp(`/org/${ORG_ID}/settings/usage?tab=accounts`, { api });
     await settle(6);
     const plans = screen().getByRole("region", { name: "Contas" });
     await click(plans.querySelector(".plan-row__head") as HTMLElement);
@@ -301,9 +301,14 @@ describe("“Não fui eu”: the page the old address's notice opens", () => {
   test("only its button acts: the address comes back, and the way on is to sign in", async () => {
     const state = seedState({ me: null });
     await renderApp("/email-undo?token=tok-undo-1", { api: createFakeApi(state) });
-    expect(screen().getByRole("heading", { name: "Trazer seu e-mail de volta" })).toBeTruthy();
+    expect(screen().getByRole("heading", { name: "Trazer seu e-mail de volta?" })).toBeTruthy();
+    // One sentence on the page, the rest of what the undo does behind its ⓘ.
+    const lead = document.querySelector(".auth__lead") as HTMLElement;
+    expect(lead.textContent).toContain("Todas as sessões são encerradas e a senha é apagada.");
+    expect(within(lead).getByRole("button", { name: "O que mais muda" }).getAttribute("aria-describedby")).toBeTruthy();
+    expect(lead.textContent).toContain("Os apps de IA são desconectados");
     expect(state.calls.filter((c) => c.method === "account.undoEmailChange")).toEqual([]);
-    await click(screen().getByRole("button", { name: /Não fui eu/ }));
+    await click(screen().getByRole("button", { name: /Trazer de volta/ }));
     expect(state.calls.filter((c) => c.method === "account.undoEmailChange").map((c) => c.args)).toEqual([
       ["tok-undo-1"],
     ]);
@@ -318,13 +323,13 @@ describe("“Não fui eu”: the page the old address's notice opens", () => {
     const state = seedState({ me: null });
     state.undoError = new ApiError(404, "email.undo_gone", "This link expired or was already used");
     await renderApp("/email-undo?token=tok-old", { api: createFakeApi(state) });
-    await click(screen().getByRole("button", { name: /Não fui eu/ }));
+    await click(screen().getByRole("button", { name: /Trazer de volta/ }));
     expect(screen().getByRole("heading", { name: "Este link não vale mais" })).toBeTruthy();
     expect(screen().getByRole("link", { name: "Entrar" })).toBeTruthy();
     cleanup();
     await renderApp("/email-undo", { api: createFakeApi(seedState({ me: null })) });
     expect(screen().getByRole("heading", { name: "Este link não vale mais" })).toBeTruthy();
-    expect(screen().queryByRole("button", { name: /Não fui eu/ })).toBeNull();
+    expect(screen().queryByRole("button", { name: /Trazer de volta/ })).toBeNull();
   });
 
   test("worst case: a long address with nothing to break at, in German, back and taken", async () => {
@@ -334,15 +339,16 @@ describe("“Não fui eu”: the page the old address's notice opens", () => {
     done.undoBack = back;
     const first = await renderApp("/email-undo?token=tok-worst", { api: createFakeApi(done) });
     await showIn(first.services, "de");
-    await click(screen().getByRole("button", { name: /Das war ich nicht/ }));
+    await click(screen().getByRole("button", { name: /Zurückholen/ }));
     expect(document.body.textContent).toContain(`${back} ist wieder die E-Mail-Adresse deines Kontos`);
-    expect(document.body.textContent).toContain("Anmeldewege, die seit der Änderung hinzugekommen sind");
+    // The way on, once: what the undo removed was said on the page before.
+    expect(document.body.textContent).toContain("Leg zum Anmelden mit „Passwort vergessen“ ein neues Passwort fest.");
     cleanup();
     const state = seedState({ me: null });
     state.undoError = new ApiError(409, "email.undo_taken", "Another account has this address now", { email: back });
     const { services } = await renderApp("/email-undo?token=tok-worst-2", { api: createFakeApi(state) });
     await showIn(services, "de");
-    await click(screen().getByRole("button", { name: /Das war ich nicht/ }));
+    await click(screen().getByRole("button", { name: /Zurückholen/ }));
     expect(document.body.textContent).toContain(back);
   });
 });

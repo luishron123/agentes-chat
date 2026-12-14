@@ -81,6 +81,10 @@ export function useApprovalGlance(approval: Approval) {
   const { org } = useOrg();
   const via = useApprovalVia(approval);
   const title = approvalTitle(t, approval);
+  if (approval.tool === "request_public_link") {
+    const where = approvalDetail(approval, { t, title });
+    return { title, where, card: { card: where, marked: false }, warning: undefined, change: null };
+  }
   // The read draws the service's mark before these words, and a mark alone says nothing: the tool is named beside a
   // place, and a connector even alone; the app's own tool with no place gives no words, so the read draws no line.
   const place = approvalPlace(approval);
@@ -584,7 +588,7 @@ function GroupItem({
   const [open, setOpen] = useState(false);
   const email = approval.email;
   const title = approvalTitle(t, approval);
-  const detail = approvalDetail(approval, { title, service: via.name }) || undefined;
+  const detail = approvalDetail(approval, { t, title, service: via.name }) || undefined;
   // A connector's mark at the text's size before where it acts, when it has one of its own (else its name says it).
   const marked = via.kind === "connector" && hasOwnMark(via.def, via.image) && Boolean(detail);
   const pending = approval.status === "pending";
@@ -621,8 +625,8 @@ function GroupItem({
               </span>
               {ended && (
                 <>
-                  {" · "}
-                  <span className="rq__result-time">{endedWords(t, i18n.language, approval, ended)}</span>
+                  {" "}
+                  <span className="rq__result-time">· {endedWords(t, i18n.language, approval, ended)}</span>
                 </>
               )}
               {!replaced && !place?.waitsOn && approval.result?.notRunAfter ? ` · ${t("approval.line.notRun")}` : null}

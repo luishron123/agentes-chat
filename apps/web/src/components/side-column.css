@@ -57,9 +57,9 @@
   background: color-mix(in srgb, var(--line) 80%, transparent);
 }
 /* Its header, 36 tall on one line, as the sidebar's parts (layout.css `.sidebar__section--part`): its title and count
-   from the margin, quiet (13, gray, the title 600), the chevron right after them (or after the ⓘ), its action alone at
+   from the margin, quiet (13, gray, the title 600), the chevron right after them, its action alone at
    the row's end on the margin. A long title wraps and the rest keeps to its first line. The toggle's hit area is the
-   whole row, under the ⓘ and the action, inset 8 and 4 as a row's plate: hovering it brightens the words and the
+   whole row, under the action, inset 8 and 4 as a row's plate: hovering it brightens the words and the
    chevron, never a plate. */
 .side-sec__head {
   position: sticky;
@@ -117,11 +117,6 @@ html:not([data-pointer]) .side-sec__toggle:focus-visible {
 }
 html:not([data-pointer]) .side-sec__toggle:focus-visible::before {
   box-shadow: var(--focus-ring);
-}
-/* The kit's ⓘ is placed from its line's top, as here: 5 after the title's last letter (its own air, the head's gap
-   taken back). */
-.side-sec__head > .ac-hint {
-  margin-inline-start: calc(-1 * var(--space-1));
 }
 .side-sec__chev {
   flex: none;
@@ -291,21 +286,29 @@ html:not([data-pointer]) .side-row--press:focus-visible {
  * chat.
  */
 @media (min-width: 761px) {
-  .shell__work > .shell__pages:has(> .members-side) {
+  /* Ignore `.members-side` hidden inside pooled `<Activity mode="hidden">` conversations. */
+  .shell__work > .shell__pages:has(> .members-side:not([style*="display: none"]):not([style*="display:none"])) {
     position: relative;
     overflow: visible;
     background: none;
     box-shadow: none;
   }
-  .shell__work > .shell__pages:has(> .members-side) > .shell__main,
+  .shell__work
+    > .shell__pages:has(> .members-side:not([style*="display: none"]):not([style*="display:none"]))
+    > .shell__main,
   .shell__work > .shell__pages > .members-side {
     border-radius: var(--radius-section) var(--radius-section) var(--radius-section) 4px;
     box-shadow: 0 0 0 1px var(--line);
   }
-  .shell__work > .shell__pages:has(> .members-side) > .shell__main {
+  .shell__work
+    > .shell__pages:has(> .members-side:not([style*="display: none"]):not([style*="display:none"]))
+    > .shell__main {
     border-radius: var(--radius-section) var(--radius-section) 4px var(--radius-section);
   }
-  [data-theme="light"] .shell__work > .shell__pages:has(> .members-side) > .shell__main,
+  [data-theme="light"]
+    .shell__work
+    > .shell__pages:has(> .members-side:not([style*="display: none"]):not([style*="display:none"]))
+    > .shell__main,
   [data-theme="light"] .shell__work > .shell__pages > .members-side {
     box-shadow:
       0 0 0 1px var(--line),
@@ -362,7 +365,8 @@ html:not([data-pointer]) .side-row--press:focus-visible {
   right: var(--side-col-w, 300px);
   width: var(--space-2);
 }
-.shell__pages:has(> .members-side[data-entering]) > .side-col-grip {
+.shell__pages:has(> .members-side[data-entering]:not([style*="display: none"]):not([style*="display:none"]))
+  > .side-col-grip {
   visibility: hidden;
 }
 @media (hover: none) {

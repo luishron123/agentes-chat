@@ -42,12 +42,10 @@ export function AppearancePage() {
             onPress={push("/me/app-icon")}
           />
         ) : null}
-        {/* A server from before the choice sends no `chatPrefs`. */}
-        {org.org?.chatPrefs !== undefined ? (
+        {org.org ? (
           <GroupedRow icon="text" label={t("settings.account.chat.title")} chevron onPress={push("/me/chat-look")} />
         ) : null}
-        {/* Likewise: no `agentStyle` (ADR 0147). */}
-        {org.org?.agentStyle !== undefined ? (
+        {org.org ? (
           <GroupedRow
             icon="agent"
             label={t("mobile.me.agentStyle")}

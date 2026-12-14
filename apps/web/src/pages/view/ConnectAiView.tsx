@@ -3,6 +3,7 @@ import { ApiError, useHealth } from "@agenteschat/client";
 import { existingAi, lendsOthersPlan, pickable } from "@agenteschat/client/lib/ai-accounts";
 import { CUSTOM_PROVIDER } from "@agenteschat/client/lib/endpoints";
 import { errorText, keyRefusal } from "@agenteschat/client/lib/errors";
+import { joinNames } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import {
   type AiChoice,
@@ -180,7 +181,7 @@ function ConnectAiForm({
   }, [api, orgId, computer?.os, onError]);
 
   const lead = data.agents.length
-    ? t("surface.view.connectAi.forAgents", { agents: data.agents.join(", ") })
+    ? t("surface.view.connectAi.forAgents", { agents: joinNames(data.agents, t), count: data.agents.length })
     : t("surface.view.connectAi.lead");
   const plan = choice === "key" ? null : choice;
   const gate = plan ? gateOf(plan) : null;

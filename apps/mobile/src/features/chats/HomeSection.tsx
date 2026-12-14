@@ -285,12 +285,6 @@ export function CollapsibleSection({
   );
 }
 
-/** The hairline between a sector's agents and its channels (ADR 0240), from one side of the screen's margins to the other. */
-export function SectorLine() {
-  const c = useColors();
-  return <View style={[styles.sectorLine, { backgroundColor: c.separator }]} />;
-}
-
 /**
  * "Ver todas as conversas" under a section's first rows, aligned with the text column (`.more`). A full-width row: it
  * lights a beat after the finger lands, as the list's rows do, so a scroll starting on it never flashes it.

@@ -44,11 +44,7 @@ const EMOJI = {
 const ADD: ComposerAddLabels = {
   button: "Add",
   tip: "Attach, emoji, agent or command",
-  attachText: "From your computer, or drag it here",
-  emojiText: "Or type : and a name",
   mention: "Call an agent",
-  mentionText: "Or type @ and a name",
-  commandsText: "Or type / at the start",
 };
 const PEOPLE = [
   { key: "agent:ada", insert: "ada", label: "Ada", description: "@ada · Agent · Research", group: "In this channel" },
@@ -92,7 +88,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div style={{ width: 560, minHeight: 360 }}>
+      <div style={{ width: 560, maxWidth: "100%", minHeight: 360 }}>
         <Story />
       </div>
     ),
@@ -226,7 +222,7 @@ export const Narrow: Story = {
   },
   decorators: [
     (Story) => (
-      <div style={{ width: 340 }}>
+      <div style={{ width: 340, maxWidth: "100%" }}>
         <Story />
       </div>
     ),

@@ -144,32 +144,11 @@ export const useSaveCodeFile = (orgId: string, sessionId: string) => {
   });
 };
 
-export const useCodeGit = (orgId: string, sessionId: string, enabled: boolean) => {
-  const api = useApi();
-  return useQuery({
-    queryKey: codeKeys.git(orgId, sessionId),
-    queryFn: () => api.code.git(orgId, sessionId),
-    enabled,
-    refetchInterval: 15_000,
-    retry: false,
-    meta: { quiet: true },
-  });
-};
-
 export const useCreateCodeSession = (orgId: string) => {
   const api = useApi();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateCodeSessionInput) => api.code.create(orgId, input),
-    onSuccess: (session) => cacheCodeSession(qc, orgId, session),
-  });
-};
-
-export const useRenameCodeSession = (orgId: string, sessionId: string) => {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (title: string) => api.code.rename(orgId, sessionId, title),
     onSuccess: (session) => cacheCodeSession(qc, orgId, session),
   });
 };

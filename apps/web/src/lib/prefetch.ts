@@ -10,42 +10,58 @@ import {
   channelMembersQuery,
   channelsQuery,
   channelThreadsQuery,
+  consultationsQuery,
   type DirectMessage,
   dmsQuery,
+  followUpsQuery,
   formerAgentsQuery,
   keys,
   type Me,
   membersQuery,
   messagesQuery,
+  pinsQuery,
+  readBoot,
   rolesQuery,
+  routinesQuery,
   sidebarItemsQuery,
   type ThreadInfo,
+  usageQuery,
 } from "@agenteschat/client";
 import { editsAgent, managesAgent } from "@agenteschat/client/lib/audience";
 import { setupSteps } from "@agenteschat/client/lib/setup-checklist";
 import { opensInConversation } from "@agenteschat/client/lib/threads";
 import type { QueryClient } from "@tanstack/react-query";
+import { preloadConversationChunk } from "@/components/ConversationPool";
+import { hydrateSavedChat } from "@/lib/snapshot-store";
 import { startPicture } from "./picture-preview";
 
+/** Filter passed to `useArtifacts` for a conversation's recent-files sidebar section (skips expensive Drive counts). */
+export const recentFilesFilters = (channelId: string) => ({ channelId, limit: 5, counts: false as const });
+
 /**
- * Route loaders' reads: they run on a link's hover (`defaultPreload: "intent"`) and on the navigation itself, are never
- * awaited (the page shows at once and fills in), and ask only for what isn't fresh in the cache already.
+ * Route loaders' reads: they run on a link's hover (`defaultPreload: "intent"`), pointerdown, and on the navigation
+ * itself, are never awaited (the page shows at once and fills in), and ask only for what isn't fresh in the cache
+ * already.
  */
 
 /**
  * What the workspace's shell draws from before anything in it shows (the sidebar's lists, and the people and agents
- * every row names), asked for with the page's own reads rather than once the shell's code has loaded and drawn.
+ * every row names), asked for in one boot request (ADR 0268) alongside the few lists outside boot.
  */
 export function prefetchShell(qc: QueryClient, api: ApiClient, orgId: string) {
-  void qc.prefetchQuery(channelsQuery(api, orgId));
-  void qc.prefetchQuery(dmsQuery(api, orgId));
+  if (api.orgs.boot) {
+    void readBoot(qc, api, orgId);
+  } else {
+    void qc.prefetchQuery(channelsQuery(api, orgId));
+    void qc.prefetchQuery(dmsQuery(api, orgId));
+    void qc.prefetchQuery(membersQuery(api, orgId));
+    void qc.prefetchQuery(agentsQuery(api, orgId));
+    void qc.prefetchQuery(formerAgentsQuery(api, orgId));
+    void qc.prefetchQuery(rolesQuery(api, orgId));
+  }
   // A channel in a sector (ADR 0240) would show under Canais until the sectors are in.
   void qc.prefetchQuery(agentGroupsQuery(api, orgId));
   void qc.prefetchQuery(sidebarItemsQuery(api, orgId));
-  void qc.prefetchQuery(membersQuery(api, orgId));
-  void qc.prefetchQuery(agentsQuery(api, orgId));
-  void qc.prefetchQuery(formerAgentsQuery(api, orgId));
-  void qc.prefetchQuery(rolesQuery(api, orgId));
 }
 
 /** What a conversation opens with, all at once instead of one after another. */
@@ -56,6 +72,7 @@ export function prefetchConversation(
   channelId: string,
   opening?: AbortSignal,
 ) {
+  hydrateSavedChat(orgId, channelId);
   const messages = messagesQuery(api, orgId, channelId);
   const first = opening && !qc.getQueryData(messages.queryKey);
   const read = qc.prefetchQuery(messages);
@@ -69,6 +86,15 @@ export function prefetchConversation(
   void qc.prefetchQuery(channelMembersQuery(api, orgId, channelId));
   void qc.prefetchQuery(channelThreadsQuery(api, orgId, channelId, "all"));
   void qc.prefetchQuery(channelThreadsQuery(api, orgId, channelId, "archived"));
+  void qc.prefetchQuery(consultationsQuery(api, orgId, channelId));
+  void qc.prefetchQuery(followUpsQuery(api, orgId, channelId));
+  if (api.pins) void qc.prefetchQuery(pinsQuery(api, orgId, channelId));
+  const filesFilter = recentFilesFilters(channelId);
+  void qc.prefetchInfiniteQuery({
+    queryKey: keys.artifactList(orgId, filesFilter),
+    queryFn: ({ pageParam }) => api.artifacts.page(orgId, filesFilter, pageParam || undefined),
+    initialPageParam: "",
+  });
 }
 
 /**
@@ -84,6 +110,7 @@ export function prefetchChannel(
   channelId: string,
   opening?: AbortSignal,
 ) {
+  preloadConversationChunk("channel");
   const channels = qc.getQueryData<Channel[]>(keys.channels(orgId));
   if (channels) {
     if (channels.some((c) => c.id === channelId && c.isMember))
@@ -100,8 +127,8 @@ export const dmKey = (orgId: string, kind: "agent" | "person", id: string) => ["
 
 /**
  * A DM already in my list needs no `POST /dms` (which opens one) to know its conversation: the page's query gets it
- * from the list, and its messages are read now. A DM not in the list is opened by its page, as before; a hover never
- * opens one.
+ * from the list, and its messages (plus an agent DM's right sidebar reads) are read now. A DM not in the list is
+ * opened by its page, as before; a hover never opens one.
  */
 export function prefetchDm(
   qc: QueryClient,
@@ -111,6 +138,7 @@ export function prefetchDm(
   id: string,
   opening?: AbortSignal,
 ) {
+  preloadConversationChunk("dm");
   const known = qc
     .getQueryData<DirectMessage[]>(keys.dms(orgId))
     ?.find((d) => d.with.type === kind && d.with.id === id);
@@ -121,27 +149,27 @@ export function prefetchDm(
   const key = dmKey(orgId, kind, id);
   if (qc.getQueryData(key) === undefined) qc.setQueryData(key, { channelId: known.channelId });
   prefetchConversation(qc, api, orgId, known.channelId, opening);
-  // An unused agent's DM waits for its setup checklist before showing the messages. Ask only
-  // what useSetupSettled would need, before optional panes compete for the same connections.
+  // A hover warms the conversation only. On a real open, the sidebar and setup share
+  // one detail request. A used agent never needs the setup-specific status or access.
   if (!opening || opening.aborted || kind !== "agent") return;
   const agent = qc.getQueryData<Agent[]>(keys.agents(orgId))?.find((a) => a.id === id);
   const meId = qc.getQueryData<Me | null>(keys.me)?.user.id;
-  if (!agent || !meId) return;
-  const admin = managesAgent(agent);
-  const steps = setupSteps(agent, { meId, admin, edits: editsAgent(agent) });
-  if (!steps.length) return;
-  void qc.prefetchQuery(aiStatusQuery(api, orgId));
+  if (agent && meId) {
+    const admin = managesAgent(agent);
+    const steps = setupSteps(agent, { meId, admin, edits: editsAgent(agent) });
+    if (steps.length) void qc.prefetchQuery(aiStatusQuery(api, orgId));
+    if (admin && steps.includes("apps")) void qc.prefetchQuery(agentAccessQuery(api, orgId, id));
+  }
   void qc.prefetchQuery(agentDetailQuery(api, orgId, id));
-  if (admin && steps.includes("apps")) void qc.prefetchQuery(agentAccessQuery(api, orgId, id));
-}
-
-/** A thread's header and state (`useThreadInfo`), read on the link's hover. */
-export function prefetchThread(qc: QueryClient, api: ApiClient, orgId: string, threadId: string) {
-  void qc.prefetchQuery({
-    queryKey: keys.threadInfo(orgId, threadId),
-    queryFn: () => api.threads.get(orgId, threadId),
-    staleTime: 15_000,
-  });
+  void qc.prefetchQuery(routinesQuery(api, orgId));
+  void qc.prefetchQuery(usageQuery(api, orgId));
+  if (api.desktop?.status) {
+    void qc.prefetchQuery({
+      queryKey: keys.agentDesktop(orgId, id),
+      queryFn: () => api.desktop.status(orgId, id, undefined, true),
+      retry: false,
+    });
+  }
 }
 
 /**

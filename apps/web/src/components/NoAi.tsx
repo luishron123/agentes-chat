@@ -156,7 +156,7 @@ export function NoAiCard({ message }: { message: Message }) {
   const card = noAiCardOf(message.meta);
   useAnswerOnceConnected(message.id, card?.agentId);
   if (!card) return null;
-  if (card.standIn) return <StandInLine agentId={card.agentId} standIn={card.standIn} />;
+  if (card.standIn) return <StandInLine standIn={card.standIn} />;
   // Any card on a billing hold is the wall: a Connect or a key from before it leads nowhere until the plan.
   if (card.held || hold) return <KeptCard message={message} card={card} hold={hold} />;
   if (card.planLine)
@@ -165,6 +165,7 @@ export function NoAiCard({ message }: { message: Message }) {
         message={message}
         agentId={card.agentId}
         line={card.planLine}
+        forUserId={card.forUserId}
         model={card.model}
         why={card.why}
         owner={card.owner}
@@ -374,11 +375,10 @@ function KeptCard({ message, card, hold }: { message: Message; card: NoAiCardMet
 }
 
 /**
- * The right hand answered with another AI than its plan (ADR 0137 §7, amended 2026-11-15): a quiet pill under its
- * reply saying with what and why, and "Change", which opens its page where each person sets their own AI and admins
- * the workspace's.
+ * The right hand answered with another maker's plan or the workspace's key (ADR 0137 §7, amended 2026-11-15): a quiet
+ * pill under its reply saying which and why, and "See accounts", the workspace's AI accounts with their meters.
  */
-function StandInLine({ agentId, standIn }: { agentId: string; standIn: StandIn }) {
+function StandInLine({ standIn }: { standIn: StandIn }) {
   const { t } = useTranslation();
   const { org } = useOrg();
   const navigate = useNavigate();
@@ -389,31 +389,28 @@ function StandInLine({ agentId, standIn }: { agentId: string; standIn: StandIn }
       actions={
         <EventPillAction
           onClick={() =>
-            void navigate({
-              to: "/org/$orgId/agents/$agentId",
-              params: { orgId: org.id, agentId },
-              search: { tab: "settings" },
-            })
+            void navigate({ to: "/org/$orgId/settings/$section", params: { orgId: org.id, section: "usage" } })
           }
         >
-          {t("chat.standIn.change")}
+          {t("chat.standIn.accounts")}
         </EventPillAction>
       }
     >
-      {t(standInKey(standIn.why), { via: standIn.via, plan: standIn.plan })}
+      {t(standInKey(standIn), { via: standIn.via, plan: standIn.plan })}
     </EventPill>
   );
 }
 
 /**
- * The team's right hand on a plan that can't think now (ADR 0137 §7): one waiting pill saying why, with the way to an
- * API key (on a billing hold the wall stands in its place, `KeptCard`). Once it can think again, a decided pill with
- * "Answer now".
+ * The team's right hand on a plan that can't think now (ADR 0137 §7): one waiting pill saying why, with its way out
+ * (`planLineFix`: an API key, the person's own plan, or trying again; on a billing hold the wall stands in its place,
+ * `KeptCard`). Once it can think again, a decided pill with "Answer now".
  */
 function PlanLineCard({
   message,
   agentId,
   line,
+  forUserId,
   model,
   why,
   owner,
@@ -422,6 +419,7 @@ function PlanLineCard({
   message: Message;
   agentId: string;
   line: RightHandPlanLine;
+  forUserId: string | null;
   model?: string;
   why?: string;
   owner?: string;
@@ -451,15 +449,30 @@ function PlanLineCard({
         {t("noAi.card.connected", { name })}
       </RequestDone>
     );
-  const sentence = t(planLineKey(line, why), { name, model, why, owner, plan });
-  const mine = connect !== null && (fix === "connectMine" || fix === "useKey");
+  const answer = connect?.answered[message.id];
+  // The same people as the card's "Answer now": who asked, the agent's owner or who manages it.
+  const retry =
+    fix === "retry" &&
+    connect !== null &&
+    (forUserId === me.user.id ||
+      (!!agent && ownsAgentAs(agent, me.user.id, dir.rolesOf(me.user.id))) ||
+      managesAgent(agent));
+  const sentence =
+    answer === "answering"
+      ? t("noAi.card.answering", { name })
+      : t(planLineKey(line, why), { name, model, why, owner, plan });
+  const mine = connect !== null && (fix === "connectMine" || fix === "useKey" || retry);
   return (
     <RequestOpen
       mine={mine}
       icon="plug"
       label={sentence}
       action={
-        // The workspace's plan serves only its owner: the person's own plan answers them (ADR 0137 §11).
+        retry && connect && answer !== "answering" ? (
+          <EventPillAction primary disabled={answer === "pending"} onClick={() => connect.answer(message.id)}>
+            {t("common.retry")}
+          </EventPillAction>
+        ) : // The workspace's plan serves only its owner: the person's own plan answers them (ADR 0137 §11).
         connect && fix === "connectMine" ? (
           <EventPillAction primary onClick={() => connect.open({ agentId, from: message.id })}>
             {t("rightHand.settings.connectMine")}
@@ -470,7 +483,11 @@ function PlanLineCard({
           </EventPillAction>
         ) : undefined
       }
-      below={connect && fix !== "connectMine" && fix !== "useKey" ? <span>{t("noAi.lockedAdmins")}</span> : undefined}
+      below={
+        connect && fix !== "connectMine" && fix !== "useKey" && fix !== "retry" ? (
+          <span>{t("noAi.lockedAdmins")}</span>
+        ) : undefined
+      }
     >
       {sentence}
     </RequestOpen>

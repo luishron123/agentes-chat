@@ -28,6 +28,8 @@ export const TOOL_GROUPS_TIMEOUT_MS = 1000;
 /** Tool names per group shown to the judge. */
 const NAMES_PER_GROUP = 20;
 
+export const TOOL_GROUP_SOURCES = ["judge", "timeout", "error", "none"] as const;
+
 /** Why a run loaded what it did, for its `context` step. */
 export interface ToolGroupChoice {
   groups: string[];
@@ -38,7 +40,7 @@ export interface ToolGroupChoice {
    * tools and `keep` ("none", and "error" on a server with no Jev key); to every group ("error" otherwise: the judge
    * refused or failed).
    */
-  source: "judge" | "timeout" | "error" | "none";
+  source: (typeof TOOL_GROUP_SOURCES)[number];
   /** Groups loaded without asking (`keptToolGroups`). */
   kept: string[];
   /** "error": what the judge said (`platform_cap`: the workspace's platform AI for the month is used up). */
@@ -261,7 +263,7 @@ export interface PreviousRun {
   /** The groups it listed (`Transcript.toolGroups`). */
   toolGroups: string[] | null;
   /** Its "Automático" choice (`Transcript.autoModel`). */
-  autoModel: { tier?: unknown; effort?: unknown } | null;
+  autoModel: { tier?: unknown; effort?: unknown; source?: unknown; chosenAt?: unknown } | null;
   /** The tools it called (at most 200 names). */
   calledTools: string[];
 }

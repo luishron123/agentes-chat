@@ -344,7 +344,7 @@ export function noticeText(
       if (n.refs?.wake)
         return `[Your follow-up for ${at} is due: you set it earlier in this conversation to come back now]: ${n.text}${
           current
-            ? "\nDo what you came back for now with your tools, then tell the people here what you found, briefly. Not ready: say so in a line, and set another follow_up only if it makes sense. Nothing left to do or tell: pass."
+            ? "\nDo what you came back for now with your tools, then tell the people here what you found, briefly. Not ready yet: set another follow_up only while what you wait on is still under way. Nothing left to do or tell: pass."
             : ""
         }`;
       const state = n.refs?.state === "canceled" ? "canceled" : n.refs?.state === "done" ? "came" : "still to come";

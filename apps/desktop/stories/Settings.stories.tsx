@@ -33,6 +33,14 @@ export const OverviewTwoWorkspaces: StoryObj = desktopWindow(
   `window=app&scenario=selfhost&mac=ready&requests=0&${routeAt({ screen: "settings", section: "overview" })}`,
 );
 
+/**
+ * On a PC: the window has no title bar of the system's (ADR 0306), so the dialog starts under the window's bar, which
+ * drags it, with the window's buttons in its corner.
+ */
+export const OverviewOnWindows: StoryObj = desktopWindow(
+  `window=app&scenario=windows&requests=0&${routeAt({ screen: "settings", section: "overview" })}`,
+);
+
 /** The site isn't there (offline): This computer's sections alone, with the line that says so. */
 export const OverviewWithoutTheSite: StoryObj = settings("overview", "&site=0");
 

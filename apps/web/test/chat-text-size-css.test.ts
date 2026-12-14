@@ -114,8 +114,9 @@ test("Compacta's event rows read like its lines at every step: sentence, time, m
   expect(at("frame", "font-size")).toBe("calc(var(--msg-text)-1px)");
   expect(at("frame", "line-height")).toBe("var(--msg-line)");
   expect(at("frame", "min-height")).toBe("var(--msg-line)");
-  expect(at("action", "font-size")).toBe("calc(var(--msg-text)-1.5px)");
-  expect(at("action", "line-height")).toBe("var(--msg-line)");
+  // The actions' row sets the step; each action, the kit's main one too, takes it.
+  expect(at("actions", "font-size")).toBe("calc(var(--msg-text)-1.5px)");
+  expect(at("actions", "line-height")).toBe("var(--msg-line)");
   // Its time is the rows' clock, in the clock's size, and the mark stands where the small face does.
   expect(at("time", "font-size")).toBe(last(".ac-msg__clock", "font-size")?.replace(/\s+/g, ""));
   expect(at("time", "top")).toBe("calc(var(--msg-line)/2-8px)");

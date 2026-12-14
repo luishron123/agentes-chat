@@ -255,6 +255,16 @@ html:not([data-pointer]) .channel__icon.ac-btn:focus-visible {
   .channel__line {
     column-gap: var(--space-2);
   }
+  /* A channel's glyphs stay on the name's first row, as a phone's title bar keeps its buttons: a long name wraps in the
+     room they leave, never sending them to a row of their own under it. On the toggle's middle, as the name's first
+     line is. A DM keeps the action line: its face and name beside its glyphs would be left a letter a line. */
+  .channel__line:has(> .channel__head-text) {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+  .channel__line > .channel__head-text + .channel__acts {
+    margin-top: calc((var(--control-h-md) - var(--control-h-sm)) / 2);
+  }
   /* The name alone, as Discord's app has it. */
   .channel__head-text .channel__topic {
     display: none;

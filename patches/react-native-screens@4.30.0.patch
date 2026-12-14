@@ -112,10 +112,73 @@ index 0000000..033d0fe
 +    }
 +}
 diff --git a/android/src/main/java/com/swmansion/rnscreens/Screen.kt b/android/src/main/java/com/swmansion/rnscreens/Screen.kt
-index 2f2133b..01b1051 100644
+index 2f2133b..35a0751 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/Screen.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/Screen.kt
-@@ -499,8 +499,10 @@ class Screen(
+@@ -77,8 +77,9 @@ class Screen(
+     var isBeingRemoved = false
+         private set
+
+-    // Keeps `startTransitionRecursive` / `endTransitionRecursive` calls paired. Should be used on UI thread only.
+-    private var isRemovalTransitionStarted = false
++    // agentes: Fabric removes children during the exit animation. By the time it finishes,
++    // walking the current hierarchy misses the removed views and leaves their transitions open.
++    private var removalTransitions: ArrayList<Pair<ViewGroup, View>>? = null
+
+     // Props for controlling modal presentation
+     var isSheetGrabberVisible: Boolean = false
+@@ -456,35 +457,28 @@ class Screen(
+
+     fun startRemovalTransition() {
+         isBeingRemoved = true
+-        if (!isRemovalTransitionStarted) {
+-            isRemovalTransitionStarted = true
+-            startTransitionRecursive(this)
++        if (removalTransitions == null) {
++            val transitions = ArrayList<Pair<ViewGroup, View>>()
++            removalTransitions = transitions
++            startTransitionRecursive(this, transitions)
+         }
+     }
+
+     fun endRemovalTransition() {
+-        if (isRemovalTransitionStarted) {
+-            isRemovalTransitionStarted = false
+-            isBeingRemoved = false
+-            endTransitionRecursive(this)
++        val transitions = removalTransitions ?: return
++        removalTransitions = null
++        isBeingRemoved = false
++        // End only transitions we started, descendants first, before detaching their parents.
++        for (index in transitions.indices.reversed()) {
++            val (parent, child) = transitions[index]
++            parent.endViewTransition(child)
+         }
+     }
+
+-    private fun endTransitionRecursive(parent: ViewGroup) {
+-        parent.children.forEach { childView ->
+-            parent.endViewTransition(childView)
+-
+-            if (childView is ScreenStackHeaderConfig) {
+-                endTransitionRecursive(childView.toolbar)
+-            }
+-
+-            if (childView is ViewGroup) {
+-                endTransitionRecursive(childView)
+-            }
+-        }
+-    }
+-
+-    private fun startTransitionRecursive(parent: ViewGroup?) {
++    private fun startTransitionRecursive(
++        parent: ViewGroup?,
++        transitions: ArrayList<Pair<ViewGroup, View>>,
++    ) {
+         parent?.let {
+             for (i in 0 until it.childCount) {
+                 val child = it.getChildAt(i)
+@@ -499,18 +493,21 @@ class Screen(
                      // index `onMeasure` caches for it, which then outlives the child it points at.
                      // TODO: find a better way to handle this scenario
                      it.addView(View(context))
@@ -125,9 +188,22 @@ index 2f2133b..01b1051 100644
 +                    // agentes: a view that a transaction not yet mounted moves stays out: held here, it would keep
 +                    // this parent and the move's insert would throw (see PendingMoves).
 +                    it.startViewTransition(child)
++                    transitions.add(it to child)
                  }
- 
+
                  if (child is ScreenStackHeaderConfig) {
+                     // we want to start transition on children of the toolbar too,
+                     // which is not a child of ScreenStackHeaderConfig
+-                    startTransitionRecursive(child.toolbar)
++                    startTransitionRecursive(child.toolbar, transitions)
+                 }
+
+                 if (child is ViewGroup) {
+-                    startTransitionRecursive(child)
++                    startTransitionRecursive(child, transitions)
+                 }
+             }
+         }
 diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt b/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt
 index 68b8d85..e587ad3 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt
@@ -151,6 +227,23 @@ index 68b8d85..e587ad3 100644
  
      val preferredContentInsetStartWithNavigation
          get() =
+diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderSubview.kt b/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderSubview.kt
+index d217bf0..0b77b00 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderSubview.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderSubview.kt
+@@ -11,6 +11,12 @@ class ScreenStackHeaderSubview(
+     private var reactWidth = 0
+     private var reactHeight = 0
+ 
++    init {
++        // agentes: what a slot draws past its box (a leading button pulled out to Material 3's navigation icon place)
++        // takes touches there too: React Native's touch search drops a touch outside a group that clips its children.
++        clipChildren = false
++    }
++
+     /**
+      * Semantics: true iff we **believe** that SurfaceMountingManager has measured this view during mount item
+      * execution. We recognize this case by checking measure mode in `onMeasure`. If Androidx
 diff --git a/android/src/main/java/com/swmansion/rnscreens/bottomsheet/DimmingViewManager.kt b/android/src/main/java/com/swmansion/rnscreens/bottomsheet/DimmingViewManager.kt
 index 885c2b0..edbf92f 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/bottomsheet/DimmingViewManager.kt

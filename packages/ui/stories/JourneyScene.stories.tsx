@@ -7,7 +7,7 @@ const meta = {
   parameters: { layout: "padded" },
   decorators: [
     (Story) => (
-      <div style={{ width: 440 }}>
+      <div style={{ width: 440, maxWidth: "100%" }}>
         <Story />
       </div>
     ),

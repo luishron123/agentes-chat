@@ -29,6 +29,7 @@ import { icons, isApple } from "@agenteschat/ui";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { useState } from "react";
 import { BrowserCard, titleKind } from "@/components/browser/BrowserCard";
+import { BrowserHandoffCard } from "@/components/browser/BrowserHandoffCard";
 import { HandBackFoot } from "@/components/computer/control";
 import { ADA_ID, createFakeApi, ENG_ID, fakeBrowserOf, ORG_ID, seedState } from "./fake-api";
 import { fakeSockets } from "./fake-socket";
@@ -1243,5 +1244,26 @@ describe("its browser on the agent's screen: the card shows the whole screen (AD
     expect(screens).toEqual([]);
     expect(document.querySelector(".dsk--card")).toBeNull();
     expect(state.calls.some((c) => c.method === "desktop.status")).toBe(false);
+  });
+});
+
+describe("a helper this screen doesn't know (gone from the workspace)", () => {
+  test("is Alguém while helping, and the request over says Feito às: never a blank where the name goes", async () => {
+    const { state, handoff } = seedRequest();
+    const gone: BrowserHandoff = { ...handoff, controllerUserId: "u-gone" };
+    await renderPage(<BrowserHandoffCard handoff={{ ...gone, status: "active" }} />, {
+      api: createFakeApi(state),
+      org: true,
+    });
+    await settle(6);
+    expect(document.querySelector(".rq")?.textContent).toContain("Alguém está ajudando");
+    cleanup();
+
+    await renderPage(
+      <BrowserHandoffCard handoff={{ ...gone, status: "done", resolvedAt: new Date().toISOString() }} />,
+      { api: createFakeApi(state), org: true },
+    );
+    await settle(6);
+    expect(document.querySelector(".rq__result")?.textContent).toStartWith("Feito às ");
   });
 });

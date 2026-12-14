@@ -668,8 +668,11 @@ export function barValueText(value: number, locale: string, slot: number): strin
   const full = formatWidgetNumber(value, locale);
   // About 7 points per character at the caption size, weight 700.
   if (full.length * 7 <= slot) return full;
-  return numberFormat(locale, 1, true).format(value);
+  return shortNumber(value, locale);
 }
+
+/** A number in its short form, one decimal at most ("18K", "9,7 mil"). */
+export const shortNumber = (value: number, locale: string) => numberFormat(locale, 1, true).format(value);
 
 // ── New widget: the card is the form ─────────────────────────────────────────
 

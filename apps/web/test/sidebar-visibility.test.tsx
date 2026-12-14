@@ -187,7 +187,7 @@ describe("what a member's sidebar lists", () => {
     const ada = within(nav()).getByRole("link", { name: /^Ada/ });
     expect(ada.querySelector(".ac-icon")).toBeNull();
     expect(ada.querySelector(".sidebar__kind")?.textContent).toBe("de João");
-    expect(ada.getAttribute("title")).toStartWith("Ada · de João");
+    expect(ada.querySelector(".sidebar__who")?.getAttribute("data-tip-whole")).toBe("Ada · de João");
   });
 });
 
@@ -261,7 +261,7 @@ describe("bringing agents from another app, where agents are made", () => {
 });
 
 describe("an agent's row", () => {
-  test("compact, one line: its name and its role after it, the role in its title, nothing at the row's end", async () => {
+  test("compact, one line: its name and its role after it, the two said in its tip when cut, nothing at the row's end", async () => {
     const state = withChatPrefs(acme("owner"), { listStyle: "compact" });
     const ada = state.agents.find((a) => a.id === ADA_ID);
     if (ada) Object.assign(ada, { role: "Assistente de e-mails e agenda da diretoria", ownerUserId: "u-walter" });
@@ -278,7 +278,9 @@ describe("an agent's row", () => {
       "Assistente de e-mails e agenda da diretoria",
     );
     expect(row?.querySelector(".sidebar__item-role")).toBeNull();
-    expect(row?.getAttribute("title")).toContain("Assistente de e-mails e agenda da diretoria");
+    expect(row?.querySelector(".sidebar__who")?.getAttribute("data-tip-whole")).toBe(
+      "Ada · Assistente de e-mails e agenda da diretoria",
+    );
     // Nothing at the row's end shares the name's line with the role: no lock.
     expect(row?.lastElementChild?.classList.contains("sidebar__who")).toBe(true);
     expect(row?.querySelector(".ac-icon")).toBeNull();

@@ -2,8 +2,7 @@ import { useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { Glass, PressScale, Text, useTheme, useToast } from "@/ui";
-import { useFieldGlass } from "@/ui/Composer";
+import { PressScale, Text, useTheme, useToast } from "@/ui";
 import { os } from "@/ui/Text";
 import { variantMetrics } from "@/ui/type-scale";
 import { useColors } from "../shared/hooks";
@@ -68,7 +67,6 @@ export function SelectingBar({
   const { t } = useTranslation();
   const toast = useToast();
   const { colors, shadows, reducedMotion } = useTheme();
-  const glass = useFieldGlass();
   if (!now) return null;
   const { id, picked } = now;
   const copy = () => {
@@ -81,15 +79,6 @@ export function SelectingBar({
     onQuote(picked, id);
     store.end();
   };
-  const items = (
-    <>
-      <BarItem label={t("contextMenu.copy")} onPress={copy} disabled={!picked} />
-      <View style={[styles.sep, { backgroundColor: colors.separator }]} />
-      <BarItem label={t("contextMenu.quote")} onPress={quote} disabled={!picked} />
-      <View style={[styles.sep, { backgroundColor: colors.separator }]} />
-      <BarItem label={t("channel.selectDone")} onPress={() => store.end()} strong />
-    </>
-  );
   return (
     <Animated.View
       entering={reducedMotion ? undefined : FadeIn.duration(160)}
@@ -97,15 +86,14 @@ export function SelectingBar({
       pointerEvents="box-none"
       style={styles.at}
     >
-      {glass ? (
-        <Glass liquid interactive={false} style={styles.bar}>
-          {items}
-        </Glass>
-      ) : (
-        <View style={[styles.bar, { backgroundColor: colors.raised, boxShadow: `${shadows.e2}, ${shadows.top}` }]}>
-          {items}
-        </View>
-      )}
+      {/* Raised over the conversation, as the field under it. */}
+      <View style={[styles.bar, { backgroundColor: colors.raised, boxShadow: `${shadows.e2}, ${shadows.top}` }]}>
+        <BarItem label={t("contextMenu.copy")} onPress={copy} disabled={!picked} />
+        <View style={[styles.sep, { backgroundColor: colors.separator }]} />
+        <BarItem label={t("contextMenu.quote")} onPress={quote} disabled={!picked} />
+        <View style={[styles.sep, { backgroundColor: colors.separator }]} />
+        <BarItem label={t("channel.selectDone")} onPress={() => store.end()} strong />
+      </View>
     </Animated.View>
   );
 }

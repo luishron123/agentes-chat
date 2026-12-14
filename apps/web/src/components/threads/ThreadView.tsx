@@ -23,13 +23,13 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActorAvatar } from "@/components/AgentAvatar";
-import { useActors } from "@/components/actors";
+import { actorKey, useActors } from "@/components/actors";
 import { NavToggle } from "@/components/NavDrawer";
 import { useOrg } from "@/components/org-context";
 import { useDirectory } from "@/hooks/useDirectory";
 import { publicOrigin } from "@/lib/public-origin";
 import { useToast } from "@/lib/toast";
-import { useThreadControls, useThreadFlows } from "./ThreadBits";
+import { useThreadControls, useThreadFlows, useThreadWork } from "./ThreadBits";
 import "./threads.css";
 
 /**
@@ -97,7 +97,12 @@ function ThreadTitle({ thread }: { thread: ThreadInfo }) {
       />
     );
   }
-  if (!canEdit) return <span className="thread-title__text">{shown}</span>;
+  if (!canEdit)
+    return (
+      <span className="thread-title__text" title={shown}>
+        {shown}
+      </span>
+    );
   return (
     <button
       type="button"
@@ -112,8 +117,8 @@ function ThreadTitle({ thread }: { thread: ThreadInfo }) {
 
 /**
  * The thread's header, in two rows. On top, one line: back to the channel, who is in it (their faces, not a generic
- * icon), where it lives, its state when it isn't open, and ⋯. Under it the title at the header's width, two lines at
- * most: nothing stands beside it, so nothing floats beside a title that wraps. The replies and the last activity are
+ * icon), where it lives, its state when it isn't open, and ⋯. Under it the title at the header's width, one line: its
+ * whole words are the thread's first message, right below. The replies and the last activity are
  * the conversation's own, right below. In the panel over a channel (`onClose`): no way back (the channel is right
  * there), close, and "Open full screen" for a mission's thread only (any other opens in this panel wherever its link is
  * followed); "See in #channel" there (`onSeeInChannel`) closes the panel and jumps to the thread's message in the
@@ -139,6 +144,7 @@ export function ThreadHeader({
   const navigate = useNavigate();
   const channelParams = { orgId: org.id, channelId: thread.channelId };
   const where = useThreadWhere(thread);
+  const work = useThreadWork(thread);
   const archived = thread.state === "archived";
   const people = thread.participants.flatMap((p) => (p.id && p.type !== "app" ? [{ type: p.type, id: p.id }] : []));
   const more = t("threads.view.more");
@@ -172,7 +178,17 @@ export function ThreadHeader({
         )}
         <span className="thread-head__who" aria-hidden="true">
           {people.length > 0 ? (
-            <AvatarStack>{people.slice(0, 3).map((p) => actors.avatar(p, "sm"))}</AvatarStack>
+            <AvatarStack>
+              {people.slice(0, 3).map((p) => (
+                <ActorAvatar
+                  key={actorKey(p)}
+                  actor={p}
+                  name={actors.name(p)}
+                  size="sm"
+                  running={p.id === work?.agentId}
+                />
+              ))}
+            </AvatarStack>
           ) : (
             <Icon name="thread" size={18} />
           )}
@@ -226,11 +242,7 @@ export function ThreadHeader({
                       {t("threads.actions.reopen")}
                     </MenuItem>
                   ) : (
-                    <MenuItem
-                      icon="check"
-                      description={t("threads.actions.closeHint")}
-                      onSelect={() => controls.request([thread], "close")}
-                    >
+                    <MenuItem icon="check" onSelect={() => controls.request([thread], "close")}>
                       {t("threads.actions.close")}
                     </MenuItem>
                   )}

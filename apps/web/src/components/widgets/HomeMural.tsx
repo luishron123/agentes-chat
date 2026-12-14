@@ -71,7 +71,8 @@ export function HomeMuralActions({ orgId, mural }: { orgId: string; mural: HomeM
           onAdd={!mural.chosen || mural.chosen.canEdit ? () => mural.setAdding(true) : undefined}
         />
       )}
-      <Button asChild size="sm" variant="ghost">
+      {/* Plated as Organize and "+ Widget" beside it: one row of the same buttons. */}
+      <Button asChild size="sm">
         <Link to="/org/$orgId/dashboards" params={{ orgId }}>
           {t("dashboards.title")}
         </Link>

@@ -41,8 +41,9 @@ test("rows of one agent asked by others in a row fold the same way the web folds
     { id: "a", meta: handOff("theo", "c1") },
     { id: "b", meta: handOff("iris", "c2") },
   ]);
-  expect([...folded]).toEqual(["b"]);
-  expect(talkSides(groups.get("a") ?? [])).toEqual({ askers: ["theo", "iris"], asked: ["atlas"] });
+  // The line is in the newest row's place.
+  expect([...folded]).toEqual(["a"]);
+  expect(talkSides(groups.get("b") ?? [])).toEqual({ askers: ["theo", "iris"], asked: ["atlas"] });
   expect(src("chat/screen/useChatRows.ts")).toContain("talkFolds(");
 });
 

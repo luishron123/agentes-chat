@@ -921,7 +921,6 @@ test("a widget's routine shows in Routines with its widget; notifications carry 
       userIds: [s.ownerId],
       kind: "widget_alert",
       groupKey: `widget-alert:${widget.id}`,
-      waiting: true,
       actor: { type: "agent", id: s.agentId },
       source: { dashboardId: sales.id, widgetId: widget.id, agentId: s.agentId, label: "Sales today" },
       latest: { text: "Sales dropped 20% below yesterday" },

@@ -17,9 +17,9 @@ import { type UpdateCheck, useLocalServer, useUpdateCheck } from "../../hooks";
 import type { LayerSection, LayerState } from "../../host/types";
 import { type Essentials, useEssentials } from "../../ui/essentials";
 import { HeadActions, hintFor } from "../../ui/settings";
+import { useWindowBar } from "../window-bar";
 import { Access } from "./Access";
 import { Activity } from "./Activity";
-import { rowsNeedingYou } from "./AlwaysOn";
 import { AppSettings } from "./AppSettings";
 import { Overview } from "./Overview";
 import { ServerHere } from "./Server";
@@ -92,10 +92,11 @@ export function Settings({ section, focus, shownAt }: { section?: LayerSection; 
   const local = useLocalServer();
   const update = useUpdateCheck(false);
   const site = useLayerSite();
+  const bar = useWindowBar();
   const [current, readCurrent] = useCurrentServer();
   const homes = pairedHomes(snap);
   const essentials = useEssentials(update.state, homes);
-  const needs = rowsNeedingYou(essentials.list);
+  const needs = essentials.needs;
   const shown = sectionsOf({
     works: homes.length > 0,
     server: local.run || (local.installed === "app" && local.owner),
@@ -213,7 +214,7 @@ export function Settings({ section, focus, shownAt }: { section?: LayerSection; 
 
   return (
     <>
-      {host.platform === "mac" && <WindowDrag />}
+      {bar && <WindowDrag />}
       <Dialog
         open
         // With the site behind it a press outside, Esc and × step it aside; without it there is nothing under it, so it
@@ -221,6 +222,7 @@ export function Settings({ section, focus, shownAt }: { section?: LayerSection; 
         onOpenChange={(next) => !next && site.there && void host.hideLayer().catch(() => {})}
         title={t("desktop.settings.nav.thisDevice")}
         size="lg"
+        closable={site.there}
         className={site.there ? "dk-sx" : "dk-sx dk-sx--stay"}
         onEscapeKeyDown={(e) => {
           if (e.target instanceof Element && e.target.closest("[data-own-escape]")) e.preventDefault();
@@ -241,7 +243,8 @@ export function Settings({ section, focus, shownAt }: { section?: LayerSection; 
             <div className="dk-page" ref={pageRef}>
               {!site.there && awayName && (
                 <SettingRow
-                  title={t("desktop.settings.away.title", { name: awayName })}
+                  // In the waiting colour: this Mac's "All set" under it is about the Mac, this is what is wrong.
+                  title={<span className="dk-sx__warn">{t("desktop.settings.away.title", { name: awayName })}</span>}
                   hint={hintFor(
                     t,
                     t("desktop.settings.away.title", { name: awayName }),
@@ -279,8 +282,8 @@ function TopOnChange({ value }: { value: string }) {
 }
 
 /**
- * A Mac: the window's top 48pt still drags it while the dialog is up, as the site's own title bar does. Over the scrim,
- * and its press never reaches the dialog as a press outside.
+ * The window's top 48pt still drag it while the dialog is up, as the site's own title bar does (a Mac, Windows without
+ * the system's title bar). Over the scrim, and its press never reaches the dialog as a press outside.
  */
 function WindowDrag() {
   const strip = useRef<HTMLDivElement>(null);

@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { PHONE_QUERY } from "@/components/NavDrawer";
-import type { FakeState } from "../../test/fake-api";
-import { ADA_ID, ENG_ID, ORG_ID, screen } from "../app";
+import { type FakeState, seedDm } from "../../test/fake-api";
+import { ADA_ID, ATLAS_ID, ENG_ID, NOW, ORG_ID, screen } from "../app";
 import { plateGone } from "../plays";
 import { said } from "./said";
+import { listStill } from "./still";
 
 const meta = {
   title: "Web/Chat/Threads",
@@ -14,6 +15,7 @@ const meta = {
       files: [
         "pages/ThreadsPage.tsx",
         "pages/ThreadPage.tsx",
+        "components/ChannelSideSections.tsx",
         "components/threads/ThreadView.tsx",
         "components/threads/ThreadBits.tsx",
         "components/threads/ThreadLines.tsx",
@@ -36,6 +38,69 @@ const replied = (s: FakeState) => {
 
 /** The threads page of a workspace with none. */
 export const ListEmpty: StoryObj = screen(`/org/${ORG_ID}/threads`);
+
+/** Ada works in #eng, outside the three threads she started. Atlas will return here, so its DM keeps its last message. */
+export const WorkingInChannel: StoryObj = {
+  ...screen(`/org/${ORG_ID}/c/${ENG_ID}`, {
+    state: (s) => {
+      const ada = { type: "agent", id: ADA_ID } as const;
+      s.messages = [
+        said("rollout", ada, "The rollout is complete.", 90),
+        said("login", ada, "The refresh token now expires after fifteen minutes on all devices.", 60),
+        said("reports", ada, "The weekly reports are ready.", 30),
+        said("request", { type: "person", id: "u-joao" }, "@ada Can you check the latest sign-in logs?", 1, {
+          mentionedAgentIds: [ADA_ID],
+        }),
+      ];
+      seedDm(s, { type: "agent", id: ATLAS_ID }, { ago: 12, body: "The backup is complete." });
+      const at = new Date(NOW.getTime() + 24 * 60 * 60_000).toISOString();
+      s.agentStatuses = [
+        {
+          agentId: ATLAS_ID,
+          presence: "online",
+          status: null,
+          activeAt: null,
+          work: {
+            state: "later",
+            at,
+            since: at,
+            ask: null,
+            runId: "follow-up",
+            channelId: ENG_ID,
+            channelKind: "channel",
+            channelName: "eng",
+            threadId: null,
+            messageId: null,
+            forAgentId: null,
+            routine: false,
+            count: 0,
+          },
+        },
+      ];
+      s.activeRuns = {
+        [ENG_ID]: [
+          {
+            runId: "logs",
+            agentId: ADA_ID,
+            channelId: ENG_ID,
+            status: "running",
+            threadId: "request",
+            triggerMessageId: "request",
+            replyInThread: false,
+          },
+        ],
+      };
+      return s;
+    },
+    prepare: async (api) => {
+      for (const threadId of ["rollout", "login", "reports"]) {
+        await api.chat.post(ORG_ID, ENG_ID, { threadId, body: "Thanks!", openThread: true });
+      }
+    },
+    play: listStill,
+  }),
+  tags: ["narrow"],
+};
 
 /** João's first message with its replies, in the panel beside #eng. */
 export const ThreadPanel: StoryObj = screen(`/org/${ORG_ID}/c/${ENG_ID}?thread=m-1`, {

@@ -164,6 +164,19 @@ export function webmailOf(
 /** The text ended as a sentence: a full stop added unless it already ends with one, "!", "?" or "…". */
 export const endSentence = (text: string) => (/[.!?…]$/.test(text) ? text : `${text}.`);
 
+/**
+ * A path in a line of text that wraps after its separators, never inside a folder's or a file's name unless it must: a
+ * zero-width space after each slash or backslash but a leading one, for text with no `<wbr>` (the phone's; the web's
+ * `softBreaks`).
+ */
+export const breaksAfterSlashes = (text: string) => text.replace(/(?<=.[\\/])(?=.)/g, "\u200B");
+
+/**
+ * An address that wraps after its "@", never inside its domain unless it must: a zero-width space after the "@", for
+ * text with no `<wbr>` (the phone's; the web's `softBreaks(email, "@")`).
+ */
+export const breaksAfterAt = (email: string) => email.replace(/@(?=.)/, "@\u200B");
+
 /** `text` around the last `part` in it (a value put into a sentence): what comes before and after, or null. */
 export function around(text: string, part: string): [before: string, after: string] | null {
   const at = part ? text.lastIndexOf(part) : -1;

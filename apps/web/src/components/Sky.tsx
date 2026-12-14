@@ -218,12 +218,18 @@ export function facePool(
   clear: Clear | undefined,
   at = 0.1,
 ): () => [number, number] {
+  let cached: [number, number] | null = null;
+  let cachedAt = -1;
   return () => {
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (cached && now - cachedAt < 400) return cached;
     const face = clear?.()[0];
     const box = host.current?.getBoundingClientRect();
     if (!face || !box?.width || !box.height) return [at, 0.83];
     const f = face.getBoundingClientRect();
-    return [(f.left + f.width / 2 - box.left) / box.width, (f.top + f.height / 4 - box.top) / box.height];
+    cached = [(f.left + f.width / 2 - box.left) / box.width, (f.top + f.height / 4 - box.top) / box.height];
+    cachedAt = now;
+    return cached;
   };
 }
 
@@ -250,10 +256,21 @@ export const agentCoverGround = (color: AgentColor) => (agentLightGround(color) 
  * last tone is that color and it ends with no seam. On a dark surface it is the window's surface rising into its
  * color, as the app's other skies are there (`softTones`): the color near the top and as a glow behind the face, the
  * rest melting into the dark below. The light theme's sky is the same as before.
+ *
+ * `stage`: a sky taller than wide with the agent in its middle ("Criar agente", ADR 0164): level from side to side,
+ * its color at the top fading to the surface at the bottom, and a pool of light the agent's size around its face, not
+ * one that washes most of a tall sky out.
  */
 export function agentCoverOptions(
   color: AgentColor,
-  o: { busy?: boolean; clear?: Clear; pool: () => [number, number]; night?: () => number; surface?: string },
+  o: {
+    busy?: boolean;
+    clear?: Clear;
+    pool: () => [number, number];
+    night?: () => number;
+    surface?: string;
+    stage?: boolean;
+  },
 ): SkyOptions {
   const busy = o.busy ?? false;
   // Read with the tones on each frame (the theme can change), before the field is drawn.
@@ -283,12 +300,16 @@ export function agentCoverOptions(
     // Light: lighter toward the bottom and the right, where the page's text starts. Dark: the color at the top, the
     // surface at the bottom (the pool lifts the face's glow back toward the color).
     base: (u, v, tt) =>
-      dark
-        ? 0.86 - 0.16 * u - 0.82 * v + 0.05 * S(u * 4 + tt * 0.5)
-        : 0.28 + 0.3 * u + 0.62 * v * v + 0.05 * S(u * 4 + tt * 0.5),
+      o.stage
+        ? dark
+          ? 0.92 - 0.9 * v + 0.05 * S(u * 4 + tt * 0.5)
+          : 0.1 + 0.82 * v ** 1.4 + 0.05 * S(u * 4 + tt * 0.5)
+        : dark
+          ? 0.86 - 0.16 * u - 0.82 * v + 0.05 * S(u * 4 + tt * 0.5)
+          : 0.28 + 0.3 * u + 0.62 * v * v + 0.05 * S(u * 4 + tt * 0.5),
     blobs: () => {
       const [x, y] = o.pool();
-      return [[x, y, 0.3, dark ? 0.55 : 0.75]];
+      return [[x, y, o.stage ? 0.05 : 0.3, dark ? 0.55 : o.stage ? 0.6 : 0.75]];
     },
   };
 }
@@ -334,7 +355,8 @@ export function ComputerSky({ color, clear, still = false }: { color: AgentColor
           surface: "--raised",
           palette: (bg) => (isDarkSurface(bg) ? softTones(color, bg) : agentTones(color)),
           body: spriteTone(color),
-          // `still`: no agents passing, where the sky is too small to hold one whole (a DM column's cover).
+          // `still`: no agents passing, and draw once without a 30fps loop (a DM column's cover).
+          still,
           sprites: still ? 0 : { area: 1400, max: 12 },
           clear,
           light: 0,
@@ -462,12 +484,19 @@ export function BootSplash() {
   const { t } = useTranslation();
   const [start] = useState(() => (typeof performance === "undefined" ? 0 : performance.now()));
   const mark = useRef<HTMLDivElement>(null);
+  const words = useRef<HTMLSpanElement>(null);
   return (
     <div className="sky-boot" role="status" aria-live="polite">
-      <PixelSky options={() => ({ ...bootSky(performance.now() - start), clear: () => [mark.current] })} />
+      <PixelSky
+        options={() => ({
+          ...bootSky(performance.now() - start),
+          clear: () => [mark.current],
+          under: () => words.current,
+        })}
+      />
       <div className="sky-boot__in" ref={mark}>
         <Logo size={40} />
-        <span>{t("sky.boot")}</span>
+        <span ref={words}>{t("sky.boot")}</span>
       </div>
     </div>
   );

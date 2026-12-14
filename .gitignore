@@ -1,6 +1,7 @@
 node_modules
 dist/
 .data/
+apps/web/public/downloads/agentes-chat-chromium.zip
 .env
 .env.*
 !.env.example

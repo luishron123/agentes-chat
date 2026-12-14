@@ -36,15 +36,18 @@ export const NewChannel: StoryObj = screen(HOME, {
 });
 
 /** New channel open to some roles only: the roles to pick. */
-export const NewChannelRoles: StoryObj = screen(HOME, {
-  play: async () => {
-    await newChannel();
-    const dialog = within(await dialogOpen("Create channel"));
-    await userEvent.click(await dialog.findByRole("combobox", { name: /^Who can join/ }, { timeout: 5000 }));
-    await userEvent.click(await page().findByRole("option", { name: /^Only some roles/ }, { timeout: 5000 }));
-    await dialogOpen("Roles that see the channel");
-  },
-});
+export const NewChannelRoles: StoryObj = {
+  ...screen(HOME, {
+    play: async () => {
+      await newChannel();
+      const dialog = within(await dialogOpen("Create channel"));
+      await userEvent.click(await dialog.findByRole("combobox", { name: /^Who can join/ }, { timeout: 5000 }));
+      await userEvent.click(await page().findByRole("option", { name: /^Only some roles/ }, { timeout: 5000 }));
+      await dialogOpen("Roles that see the channel");
+    },
+  }),
+  tags: ["narrow"],
+};
 
 /** The MacBook Ada and Atlas think on went offline, a Linux box online to move them to. */
 const outage = (api: ApiClient) =>
@@ -85,13 +88,19 @@ const outage = (api: ApiClient) =>
   });
 
 /** A computer agents think on is offline: the notice on top of the work area. */
-export const ComputerOffline: StoryObj = screen(HOME, { prepare: outage });
+export const ComputerOffline: StoryObj = {
+  ...screen(HOME, { prepare: outage }),
+  tags: ["long-text", "narrow"],
+};
 
 /** Switch computer, from that notice: where the waiting agents go now. */
-export const SwitchComputer: StoryObj = screen(HOME, {
-  prepare: outage,
-  play: async () => {
-    await press("Switch computer");
-    await dialogOpen("Switch the computer");
-  },
-});
+export const SwitchComputer: StoryObj = {
+  ...screen(HOME, {
+    prepare: outage,
+    play: async () => {
+      await press("Switch computer");
+      await dialogOpen("Switch the computer");
+    },
+  }),
+  tags: ["narrow"],
+};

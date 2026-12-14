@@ -1,6 +1,6 @@
 # 0015. Tool Gateway, scopes and approvals; runs as resumable tool loops
 
-- Status: Accepted. Amended 2026-10-30: approvals a call asks for by saying why (`whyAsks`). Addenda 2026-10-31: the step limit ends with Continuar; the cap becomes a backstop and runs that go in circles stop; approved ahead (`schedule_action`)
+- Status: Accepted. Amended 2026-10-30: approvals a call asks for by saying why (`whyAsks`). Addenda 2026-10-31: the step limit ends with Continuar; the cap becomes a backstop and runs that go in circles stop; approved ahead (`schedule_action`). Addendum 2026-12-11: a run still getting somewhere goes on by itself at the cap, twice
 - Date: 2026-10-14
 - Extends 0008.
 
@@ -81,6 +81,15 @@ Amended by ADR 0107. A tool of a service through Composio runs one explicit acti
 - **Stuck once: a note** (`STUCK_NOTE`: try a different approach, or say plainly what blocks it), appended the way the wrap-up note is. **Stuck again in the same run: it ends the step-limit way.** A conversation run reads `STUCK_END_REPLY_NOTE` (reply with what it did, what it tried and what is left) and has two more calls; that answer, or else the line "I got stuck and stopped before finishing." (`bodyCode` `stuck`), carries `meta.stepLimit.stuck`, and the apps show "Parou porque travou · Continuar" instead of "No limite de passos". A routine's run reads `STUCK_END_NOTE` (hand off what it has, then end with its record) and fails with `stuck` either way, which its ledger shows, with its record as the detail when it ended as told. A hand-off it made keeps the routine run `reported` (people heard it); otherwise a routine stuck on every firing counts failures, its creator hears of the first, and it is paused like any failing routine (ADR 0053 §6). Each verdict is a `context` step (`stuckCheck`: the sign, the verdict, who decided, what followed).
 - **A person starts it over.** Reading a person's message to the agent, or resuming on what a person decided for it (an answer to its question, an approval, a secret), drops what was found, unless the run is already ending. Continuar starts a run with nothing found, and carries what the person asked (`Transcript.request`): the new run's trigger is its own stopped reply, so the stuck and follow-through judges read that request instead.
 - **Costs stay bounded.** The Model Gateway checks the budget before every call and the stretch limits (ADR 0089) are unchanged; a stuck check is a fraction of the model call it follows.
+
+## Addendum (2026-12-11): a run still getting somewhere goes on by itself at the cap
+
+A long task should finish without anyone pressing Continuar, yet a run that reached the backstop while still doing new work stopped there and waited for that press.
+
+- **Twice, each with a fresh count.** Where a model-brain run would be told to wrap up (two calls before its cap), it goes on instead when its last steps still bring something new (`progressing`): a full window of steps in `Transcript.stuck` since it started or a person last spoke, and one of the latest three (`STUCK.progress`) got back what no remembered step had, from a call that worked. A cycle, a poll the judge let go on and a string of failures don't. Its cap grows by `AGENT_MAX_TOOL_TURNS` (`Transcript.autoContinued`, read again at every claim), at most `AUTO_CONTINUES` (2) times per run; the third time it wraps up and ends with Continuar as before. Continuar starts a run with its own count and its own two.
+- **Quiet.** Nothing is posted: the run just goes on working. Each time is a `context` step (`autoContinued: { count, turns }`), so they can be counted.
+- **Never past what holds it.** Not where long work would pause (`longWorkPause` read as long work whatever this claim's size: the plan or the budget at its pause line, unless Continuar agora or a grant in the chat lets it go on), not while an approval, a question or a secret waits on a person (`pauseOpen`), never for a routine's run (it still fails at the cap), and never once found stuck twice (that ending comes first). A person's stop ends the run at the loop's top before any of this is read.
+- **Computer brains are unchanged.** Their count is of whole turns on the computer, they get no wrap-up note, and their own calls are not kept in `Transcript.stuck`, so nothing here tells their progress.
 
 ## Addendum (2026-10-31): approved ahead
 

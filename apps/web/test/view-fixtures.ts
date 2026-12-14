@@ -266,6 +266,8 @@ export const CONNECT_AI: ViewConnectAi = {
 export const CONNECT_LINEAR: ViewConnect = {
   connector: "linear",
   label: "Linear",
+  iconUrl: "/connectors/linear.svg",
+  brandColor: "#5E6AD2",
   personal: false,
   way: "oauth",
   ...BACK,
@@ -275,6 +277,8 @@ export const CONNECT_LINEAR: ViewConnect = {
 export const CONNECT_DATABASE: ViewConnect = {
   connector: "database",
   label: "Postgres",
+  iconUrl: null,
+  brandColor: null,
   personal: false,
   way: "database",
   ...BACK,

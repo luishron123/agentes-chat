@@ -105,17 +105,14 @@ describe("the compact list", () => {
     expect(ada.querySelector(".ac-icon")).toBeNull();
   });
 
-  test("the chat settings switch it, saved with the other chat choices", async () => {
+  test("Aparência › Barra lateral switches it, saved with the other chat choices", async () => {
     const state = team();
-    await renderApp(`/org/${ORG_ID}/settings/account`, { api: createFakeApi(state) });
+    await renderApp(`/org/${ORG_ID}/settings/appearance`, { api: createFakeApi(state) });
     await settle(8);
     const list = screen().getByRole("radiogroup", { name: "Lista de conversas" });
     expect(within(list).getByRole("radio", { name: "Detalhada" }).getAttribute("aria-checked")).toBe("true");
-    // Each choice is its picture, as the conversation's looks are: the list's own rows, with or without the last message.
-    const pictures = [...list.querySelectorAll(".chat-look__list-rows")] as HTMLElement[];
-    expect(pictures.map((p) => p.dataset.list)).toEqual(["detailed", "compact"]);
-    expect(pictures[0]?.querySelectorAll(".sidebar__preview")).toHaveLength(3);
-    expect(pictures[1]?.querySelector(".sidebar__preview")).toBeNull();
+    // One control, no picture per choice: the sidebar beside it is the preview.
+    expect(document.querySelector(".chat-look__list-rows")).toBeNull();
     await click(within(list).getByRole("radio", { name: "Compacta" }));
     expect(state.calls).toContainEqual({ method: "orgs.setChatPrefs", args: [ORG_ID, { listStyle: "compact" }] });
     expect(nav().dataset.list).toBe("compact");
@@ -156,18 +153,13 @@ describe("where the agents are listed", () => {
     expect(within(people).queryByRole("menuitemcheckbox")).toBeNull();
   });
 
-  test("the chat settings switch it, saved with the other chat choices", async () => {
+  test("Aparência › Barra lateral switches it, saved with the other chat choices", async () => {
     const state = team();
-    await renderApp(`/org/${ORG_ID}/settings/account`, { api: createFakeApi(state) });
+    await renderApp(`/org/${ORG_ID}/settings/appearance`, { api: createFakeApi(state) });
     await settle(8);
     expect(nav().querySelector('[data-section="agents"]')).toBeNull();
     const agents = screen().getByRole("radiogroup", { name: "Agentes na lista" });
     expect(within(agents).getByRole("radio", { name: "Com as pessoas" }).getAttribute("aria-checked")).toBe("true");
-    // Its pictures: one Mensagens diretas part with everyone, or Agentes over Mensagens diretas.
-    const parts = [...agents.querySelectorAll(".chat-look__list-rows")].map((p) =>
-      [...p.querySelectorAll(".sidebar__label")].map((l) => l.textContent),
-    );
-    expect(parts).toEqual([["Mensagens diretas"], ["Agentes", "Mensagens diretas"]]);
     await click(within(agents).getByRole("radio", { name: "Separados" }));
     expect(state.calls).toContainEqual({ method: "orgs.setChatPrefs", args: [ORG_ID, { agentList: "sections" }] });
     expect(nav().querySelector('[data-section="agents"]')).not.toBeNull();

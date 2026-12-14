@@ -300,7 +300,6 @@ function RepoPicker({
             )}
           </div>
         )}
-        <p className="code-repopop__note">{t("codeSessions.home.repoNote")}</p>
       </Popover>
     </div>
   );

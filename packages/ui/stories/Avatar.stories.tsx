@@ -118,6 +118,19 @@ export const Presence: Story = {
   ),
 };
 export const Badge: Story = { args: { badge: "12" } };
+/** In a call, while its voice is heard: the ring follows the face's shape. */
+export const Speaking: Story = {
+  render: () => (
+    <div style={row}>
+      {(["xs", "sm", "md"] as const).map((size) => (
+        <Avatar key={size} size={size} name="Walter" speaking />
+      ))}
+      {(["xs", "sm", "md"] as const).map((size) => (
+        <Avatar key={size} kind="agent" size={size} name="Ada" speaking />
+      ))}
+    </div>
+  ),
+};
 export const Stack: Story = {
   render: () => (
     <AvatarStack>

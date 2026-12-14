@@ -460,14 +460,10 @@ function JevCard({ routing }: { routing?: AiRouting["by"] }) {
       {label}
     </Button>
   );
-  // What the owner can do: only the console where the key comes from `.env`.
+  // What the owner can do: only the console where the key comes from `.env`. A refused key has a working one's
+  // actions, its chip says why: Replace's steps open the keys page.
   const actions: ReactNode = env ? (
     site
-  ) : view.state === "invalid" ? (
-    <>
-      {site}
-      {ghost(t("settings.rotate"), () => open("replace"), { ref: opener })}
-    </>
   ) : view.state === "no_credit" ? (
     <>
       {site}
@@ -483,8 +479,8 @@ function JevCard({ routing }: { routing?: AiRouting["by"] }) {
     ? view.state === "invalid"
       ? t(openRouter ? "jev.openRouter.line.envInvalid" : "jev.line.envInvalid")
       : t("jev.line.env")
-    : view.state === "invalid" || view.state === "no_credit"
-      ? t(openRouter ? `jev.openRouter.line.${view.state}` : `jev.line.${view.state}`)
+    : view.state === "no_credit"
+      ? t(openRouter ? "jev.openRouter.line.no_credit" : "jev.line.no_credit")
       : null;
   const facts = [
     view.hint && t("settings.keyEndsIn", { hint: view.hint }),

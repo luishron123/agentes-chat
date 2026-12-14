@@ -84,10 +84,11 @@ people than asked.
    budget (admins), another model for a model's own limit (its owner and admins), or its computer opened. A refresh
    is never long work, whatever its size, so it never pauses near the limit (ADR 0118, addendum of 2026-11-23). Each
    update or failure is kept with what it showed (`dashboard_widget_updates`, the latest 20), shown in the widget's
-   panel. When the alert is on and the agent says its condition was met, the person who set the alert hears it in
-   "Waiting on you" (`widget_alert`, waiting, one row per widget merging while open); never in the chat. A widget that
-   stops updating tells its creator once per failure streak (`widget_failed`, inbox only), resolved by its next good
-   update.
+   panel. When the alert is on and the agent says its condition was met, the person who set the alert hears it as an
+   unread notice in the inbox, pushed to their devices with routines (`widget_alert`, one row per widget merging while
+   unread); never in "Waiting on you", which holds only what the person must decide or answer, and never in the
+   chat (amended 2026-12-11: alerts were waiting before). A widget that stops updating tells its creator once per
+   failure streak (`widget_failed`, inbox only), resolved by its next good update.
 7. **Schedules, the floor, the cap and the cost.** Every 30 minutes (`half`), every hour, every day at 08:00, every
    Monday at 08:00 (in the time zone of whoever set it up), or only when asked (`manual`): never more often than every
    30 minutes, so the 15-minute floor of routines never binds. A workspace keeps at most 60 widgets updating on a

@@ -2,6 +2,7 @@ import type { ErrorReporter, KeyWrapper, PlatformCredentials, PubSub, SearchKind
 import { and, type Database, desc, type Executor, eq, gt, isNull, lt, rowsOf, schema, sql } from "@agenteschat/db";
 import {
   costNanoUsd,
+  customModelId,
   customModelOf,
   customModelsOf,
   type EmbeddingProvider,
@@ -52,7 +53,9 @@ import {
   parseCustomModel,
   promptChars,
   type SystemPrompt,
+  type TokenPrices,
   type ToolSpec,
+  tokensCost,
   VIDEO_CATALOG,
   VIDEO_MODEL_IDS,
   type VideoCheck,
@@ -185,7 +188,8 @@ export interface GatewayCall {
  */
 export interface OrgCall {
   orgId: string;
-  kind: "router" | "summary";
+  /** `voice`: an agent's spoken answer in a call (ADR 0298), recorded with the agent and never held to its budget. */
+  kind: "router" | "summary" | "voice";
   model: string;
   system: SystemPrompt;
   messages: ModelMessage[];
@@ -198,7 +202,26 @@ export interface OrgCall {
   agentId?: string | null;
   runId?: string;
   signal?: AbortSignal;
+  /** The text as it streams (a call's spoken answer starts speaking before it ends). */
+  onDelta?: (text: string) => void;
+  /** Call this server's own endpoint instead of `model` (calls' model calls, ADR 0298). */
+  server?: ServerModel;
 }
+
+/**
+ * A model on an endpoint this server is configured with (`VOICE_REPLY_*`), not a workspace's: only callers handed one
+ * reach it, at its own prices, its key never stored or shown.
+ */
+export interface ServerModel {
+  endpoint: Endpoint;
+  apiKey: string;
+  /** The endpoint's own model id. */
+  model: string;
+  prices: TokenPrices;
+}
+
+/** The credential part of a server model's `custom:` id: no workspace's key has it. */
+const SERVER_CREDENTIAL = "00000000-0000-0000-0000-000000000000";
 
 export interface GatewayResult extends ModelResult {
   usageRecordId: string;
@@ -666,7 +689,7 @@ export function createModelGateway(deps: ModelGatewayDeps) {
     input: {
       orgId: string;
       agentId: string | null;
-      kind: "agent" | "router" | "summary" | "image" | "video";
+      kind: "agent" | "router" | "summary" | "image" | "video" | "voice";
       runId?: string | null;
       personId?: string | null;
       credentialId: string | null;
@@ -1736,16 +1759,23 @@ export function createModelGateway(deps: ModelGatewayDeps) {
     /** A call for the organization (router, summaries). Not streamed to anyone; no agent budget. */
     async complete(call: OrgCall): Promise<GatewayResult> {
       await assertCanWork(db, call.orgId);
-      const providerId = await providerOf(call.orgId, call.model);
-      if (!providerId) throw unknownModel(call.model);
+      const { server } = call;
+      const model = server ? customModelId(SERVER_CREDENTIAL, server.model) : call.model;
+      const providerId = server ? "custom" : await providerOf(call.orgId, model);
+      if (!providerId) throw unknownModel(model);
       const provider = providerFor(providerId);
-      const key = await orgKey(call.orgId, providerId, call.model);
-      const info = await infoFor(call.orgId, call.model, key);
+      const key: Key = server
+        ? { apiKey: server.apiKey, endpoint: server.endpoint, credentialId: null }
+        : await orgKey(call.orgId, providerId, model);
+      const priced = (usage: ModelUsage) => (server ? tokensCost(server.prices, usage) : undefined);
       const request: ModelRequest = {
-        model: call.model,
+        model,
         system: call.system,
         messages: call.messages,
-        maxTokens: await capOf(call.maxTokens, info, provider, call.model, key),
+        // The server's endpoint takes the call's cap as is: reading its model list first would hold a spoken answer.
+        maxTokens: server
+          ? call.maxTokens
+          : await capOf(call.maxTokens, await infoFor(call.orgId, model, key), provider, model, key),
         ...(call.tools ? { tools: call.tools } : {}),
         outputSchema: call.outputSchema,
         effort: call.effort,
@@ -1758,26 +1788,31 @@ export function createModelGateway(deps: ModelGatewayDeps) {
         runId: call.runId,
         credentialId: key.credentialId,
         provider: providerId,
-        requestedModel: call.model,
+        requestedModel: model,
       };
       let result: ModelResult;
       try {
         result = await streamWithinCap(
           provider,
           request,
-          { apiKey: key.apiKey, workspaceId: key.workspaceId, endpoint: key.endpoint, onDelta: () => {} },
+          {
+            apiKey: key.apiKey,
+            workspaceId: key.workspaceId,
+            endpoint: key.endpoint,
+            onDelta: call.onDelta ?? (() => {}),
+          },
           key,
         );
       } catch (error) {
         const usage = error instanceof ProviderError ? await partialUsage(error, provider, request, key) : null;
-        if (usage) await recordUsage(db, { ...base, model: call.model, usage, partial: true });
+        if (usage) await recordUsage(db, { ...base, model, usage, reportedCost: priced(usage), partial: true });
         throw masked(error, label(providerId), key);
       }
       const record = await recordUsage(db, {
         ...base,
         model: result.model,
         usage: result.usage,
-        reportedCost: result.costNanoUsd,
+        reportedCost: priced(result.usage) ?? result.costNanoUsd,
         partial: false,
       });
       return { ...result, usageRecordId: record.id, costNanoUsd: record.cost, maxTokens: request.maxTokens };

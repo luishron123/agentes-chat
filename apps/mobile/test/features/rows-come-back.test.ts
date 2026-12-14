@@ -69,10 +69,6 @@ describe("a row comes back as the person left it", () => {
         [/useState\(\(\) => keptOpen\(`report:\$\{m\.id\}`\)\)/, /keepOpen\(`report:\$\{m\.id\}`, !reportOpen\);/],
       ],
       [
-        "features/chat/ChartCard.tsx",
-        [/useState\(\(\) => keptOpen\(`chart-table:\$\{key\}`\)\)/, /keepOpen\(`chart-table:\$\{key\}`, !table\);/],
-      ],
-      [
         "features/browser/TrailCard.tsx",
         [
           /const keep = `trail:\$\{screen\}:\$\{runId \?\? agentId\}:\$\{steps\.at\(-1\)\?\.at \?\? ""\}`;/,

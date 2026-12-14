@@ -89,19 +89,23 @@
 .wiki-nav__empty {
   padding: 4px 8px;
 }
+/* A row of the tree: its title wraps, and what stands beside it (icons, a box, a count) stays on its first line's
+   capitals, as `.ac-iconline` puts a lead. */
 .wiki-row {
+  --wiki-row-h: var(--control-h-sm);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   width: 100%;
-  min-height: 32px;
-  padding: 0 8px;
+  min-height: var(--wiki-row-h);
+  padding: calc((var(--wiki-row-h) - 20px) / 2) 8px;
   border: 0;
   border-radius: 9px;
   background: transparent;
   color: var(--ink2);
   font: inherit;
   font-size: 13.5px;
+  line-height: 20px;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -120,19 +124,21 @@ html:not([data-pointer]) .wiki-row:focus-visible {
   color: var(--ink);
   font-weight: 600;
 }
-.wiki-row .ac-icon {
+.wiki-row > :not(.wiki-row__t) {
   flex: none;
+  translate: 0 calc(10px - var(--cap-mid) - 50%);
+}
+.wiki-row .ac-icon {
   color: var(--faint);
 }
 .wiki-row[aria-current="page"] .ac-icon {
   color: var(--ink2);
 }
+/* A long title wraps in its row, never "…": the row grows by a line. */
 .wiki-row__t {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .wiki-row__n {
   font-size: 12px;
@@ -274,12 +280,14 @@ button.wiki-folder-row__act:hover {
 .wiki-bulk-agents__row[data-off] {
   color: var(--muted);
 }
+/* As tall with nothing picked as with Restore and Delete for good in it: the list never jumps under the pointer. */
 .wiki-trash__bar {
   --tail-gap: 10px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--tail-gap);
+  min-height: calc(var(--control-h-sm) + 2 * 10px);
   padding: 10px 14px;
   border-radius: 12px;
   background: var(--plate);
@@ -328,7 +336,7 @@ button.wiki-folder-row__act:hover {
   height: 18px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   color: var(--muted);
   font-size: 10.5px;
   font-weight: 650;
@@ -348,13 +356,17 @@ button.wiki-folder-row__act:hover {
   gap: 5px;
   padding: 0 4px;
 }
+/* A tag longer than the sidebar wraps inside its pill, which grows with it: never words spilling over the next row. */
 .wiki-tag {
   display: inline-flex;
   align-items: center;
-  height: 24px;
-  padding: 0 9px;
+  min-height: 24px;
+  max-width: 100%;
+  padding: var(--space-half) 9px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
+  text-align: start;
+  overflow-wrap: anywhere;
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--line2);
   color: var(--muted);
@@ -413,6 +425,12 @@ html:not([data-pointer]) .wiki-tag:focus-visible {
     box-shadow 0.2s var(--out),
     transform 0.25s var(--spring);
 }
+/* One column on a phone: no row of neighbours to match, so a card is as tall as what it says. */
+@media (max-width: 640px) {
+  .wiki-card {
+    min-height: 0;
+  }
+}
 .wiki-card:hover {
   box-shadow: var(--e2), var(--top);
 }
@@ -447,7 +465,7 @@ html:not([data-pointer]) .wiki-card:focus-visible {
   height: 22px;
   padding: 0 8px;
   border-radius: 999px;
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   color: var(--muted);
   font-size: 11.5px;
   font-weight: 600;
@@ -542,7 +560,7 @@ html:not([data-pointer]) .wiki-read:focus-visible {
   width: 84px;
   height: 6px;
   border-radius: 99px;
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   overflow: hidden;
 }
 .wiki-read__bar i {
@@ -570,6 +588,7 @@ html:not([data-pointer]) .wiki-read:focus-visible {
   padding: 12px;
   border-radius: 14px;
   background: var(--sunken);
+  box-shadow: var(--sunken-edge, none);
 }
 .wiki-folder__icon {
   flex: none;
@@ -688,19 +707,25 @@ html:not([data-pointer]) .wiki-minigraph:focus-visible {
   min-height: 40px;
   padding: 0 0 10px;
 }
-/* Its face, under its controls, from the scroll area's top to its own bottom: no plate of its own on the bar. */
+/* Its face, under its controls, from the scroll area's top to its own bottom: no plate of its own on the bar. It also
+   reaches under the crumbs' room before them: a stuck bar draws its words sharp only over a face that covers all of
+   its boxes. */
 .wiki-top::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: calc(-1 * var(--page-top)) 0 0;
+  inset: calc(-1 * var(--page-top)) 0 0 calc(-2 * var(--ring-room));
   background: var(--bg);
 }
+/* One line, clipped: its links reach out by their plates (4) and their rings past those, so the clip keeps that much
+   room above, below and before them, its margin giving it back. Its end stays where it was: the page it ends on is
+   words, not a link, and what runs past is cut there as before. */
 .wiki-top .wiki-crumbs {
   flex: 1;
   min-width: 0;
   flex-wrap: nowrap;
-  margin: 0;
+  margin: calc(-1 * var(--ring-room)) 0 calc(-1 * var(--ring-room)) calc(-2 * var(--ring-room));
+  padding: var(--ring-room) 0 var(--ring-room) calc(2 * var(--ring-room));
   overflow: hidden;
   white-space: nowrap;
 }
@@ -842,7 +867,7 @@ html:not([data-pointer]) .wiki-meta__when:focus-visible {
   padding: 0 9px;
   border: 0;
   border-radius: 999px;
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   color: var(--muted);
   font: inherit;
   font-size: 12px;
@@ -962,7 +987,7 @@ html:not([data-pointer]) button.wiki-chip:focus-visible {
   display: grid;
   place-items: center;
   border-radius: 9px;
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   color: var(--ink2);
   font-size: 12px;
   font-weight: 700;
@@ -974,7 +999,7 @@ html:not([data-pointer]) button.wiki-chip:focus-visible {
 }
 .md__callout[data-kind="tip"]::before {
   content: "✓";
-  background: var(--ok-soft, var(--sunken));
+  background: var(--ok-soft, var(--tray, var(--sunken)));
   color: var(--ok, var(--ink2));
 }
 .md__callout-title {
@@ -1012,7 +1037,7 @@ a.wiki-embed:hover {
   align-items: center;
   justify-content: center;
   border-radius: 10px;
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   color: var(--muted);
   overflow: hidden;
 }
@@ -1117,7 +1142,7 @@ a.wiki-embed:hover {
   min-width: 30px;
   height: 5px;
   border-radius: 99px;
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   overflow: hidden;
 }
 .wiki-use__bar i {
@@ -1282,6 +1307,11 @@ html:not([data-pointer]) .wiki-outline__item:focus-visible {
   text-align: left;
   cursor: pointer;
 }
+/* The list scrolls flush with its rows: their ring is drawn inside. */
+html:not([data-pointer]) .wiki-history__item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring-inset);
+}
 .wiki-history__item small {
   display: block;
   color: var(--faint);
@@ -1289,7 +1319,7 @@ html:not([data-pointer]) .wiki-outline__item:focus-visible {
 }
 .wiki-history__item:hover,
 .wiki-history__item[aria-pressed="true"] {
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
 }
 .wiki-history__diff {
   min-width: 0;
@@ -1320,7 +1350,7 @@ html:not([data-pointer]) .wiki-outline__item:focus-visible {
   height: var(--control-h-sm);
   padding: 0 4px 0 10px;
   border-radius: var(--control-r-sm);
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   color: var(--ink2);
   font-size: var(--control-fs-sm);
   font-weight: 600;
@@ -1355,23 +1385,25 @@ html:not([data-pointer]) .wiki-outline__item:focus-visible {
 .wiki-folders-pop__list {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-height: 0;
   margin-top: 6px;
   overflow-y: auto;
 }
+/* A menu's row: a long name wraps under its first line, its icon staying on that line. */
 .wiki-folders-pop__row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 9px;
-  min-height: 36px;
-  padding: 0 10px;
+  min-height: var(--menu-item-h);
+  padding: calc((var(--menu-item-h) - 20px) / 2) 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--ink2);
   font: inherit;
   font-size: 14px;
+  line-height: 20px;
   text-align: left;
   cursor: pointer;
 }
@@ -1389,6 +1421,11 @@ html:not([data-pointer]) .wiki-outline__item:focus-visible {
   box-shadow: var(--chosen-shadow);
   color: var(--ink);
   font-weight: 600;
+}
+/* The list scrolls with its rows at its edges: the ring goes inside, where the list can't clip it. */
+html:not([data-pointer]) .wiki-folders-pop__row:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring-inset);
 }
 .wiki-folders-pop__row .ac-icon {
   flex: none;
@@ -1455,7 +1492,7 @@ html:not([data-pointer]) .wiki-outline__item:focus-visible {
   gap: 6px;
   padding: 2px 8px;
   border-radius: 8px;
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   color: var(--muted);
   font-size: 0.9em;
   user-select: all;
@@ -1486,6 +1523,12 @@ p.wiki-rich__raw {
 .wiki-hintline {
   margin: 22px 0 0;
 }
+/* Keys for a keyboard: a phone has none to press. */
+@media (pointer: coarse) {
+  .wiki-hintline {
+    display: none;
+  }
+}
 /* "Pedir a um agente": the words it is about. */
 .wiki-ask {
   display: flex;
@@ -1499,6 +1542,7 @@ p.wiki-rich__raw {
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--sunken);
+  box-shadow: var(--sunken-edge, none);
   color: var(--muted);
   font-size: 13px;
   line-height: 1.5;
@@ -1683,8 +1727,21 @@ html:not([data-pointer]) .wiki-graph__node:focus-visible {
   .wiki__navbtn {
     display: inline-flex;
   }
+  /* A ghost on the page's edge reaches out by its plate, as the kit's do at a row's edge: its icon stands where the
+     title under it starts. */
   .wiki__center > .wiki__navbtn {
-    margin-bottom: 10px;
+    margin-bottom: var(--space-2);
+    margin-inline-start: calc(-1 * var(--ghost-plate));
+    padding-inline: var(--ghost-plate);
+  }
+}
+/* The header's buttons take a row of their own on a phone, which it stretches them across: not this one, which only
+   opens the pages and starts the row on the page's edge. */
+@media (max-width: 760px) {
+  .wiki .ac-pagehead__actions > .wiki__navbtn {
+    flex: none;
+    margin-inline-start: calc(-1 * var(--ghost-plate));
+    padding-inline: var(--ghost-plate);
   }
 }
 @media (max-width: 720px) {
@@ -1713,7 +1770,7 @@ html:not([data-pointer]) .wiki-graph__node:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
   .wiki-row {
-    min-height: 40px;
+    --wiki-row-h: var(--control-h-md);
   }
 }
 @media (prefers-reduced-motion: reduce) {

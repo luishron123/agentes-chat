@@ -86,7 +86,7 @@ export function AiRow({
   const { t } = useTranslation();
   return (
     <GroupedRow
-      leading={<ProviderLogo id={row.mark} size="sm" off={row.off} />}
+      leading={<ProviderLogo id={row.mark} size="row" off={row.off} />}
       label={row.label}
       faint={row.unnamed === true}
       {...(row.sub ? { sub: row.sub } : {})}
@@ -309,22 +309,25 @@ export function alertKeyRefused(t: TFunction, refusal: NonNullable<ReturnType<ty
   ]);
 }
 
-/** The web's `OpenPage`: a small button with the external mark. */
+/** The web's `OpenPage`: a small button with the external mark. `wide`: a step's action, the card's whole width. */
 export function OpenPage({
   href,
   label,
   primary = false,
+  wide = false,
   onOpened,
 }: {
   href: string;
   label: string;
   primary?: boolean;
+  wide?: boolean;
   onOpened?: () => void;
 }) {
   return (
     <Button
       size="sm"
       variant={primary ? "primary" : "secondary"}
+      wide={wide}
       icon="out"
       label={label}
       onPress={() => {
@@ -449,7 +452,8 @@ const styles = StyleSheet.create({
   nText: { fontWeight: "700", lineHeight: 14 },
   text: { flex: 1, minWidth: 0, gap: 4 },
   bold: { fontWeight: "600" },
-  side: { marginTop: 6, flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  // A column, so a `wide` button takes the words' whole width, as a step's button does on the web's phone layout.
+  side: { marginTop: 6, gap: 8 },
   pressed: { opacity: 0.6 },
   wait: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
   inset: {

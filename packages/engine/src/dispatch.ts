@@ -16,7 +16,7 @@ import {
   tryXactLock,
 } from "@agenteschat/db";
 import { audienceSql } from "./audience";
-import { feedingBrief, messageRoot, personOfMessage, routinePostRun, runAuthorityById } from "./authority";
+import { personOfMessage, routinePostRun, runAuthorityById, samePrincipal } from "./authority";
 import { agentLineRank, frontOfLine } from "./computer-queue";
 import { dmAgents, isAgentOnlyDm } from "./dms";
 import { getMessage, type Message } from "./messages";
@@ -100,7 +100,7 @@ export async function createAgentRuns(
 export interface StartRunOptions {
   /**
    * A person's new message in the channel (the router picked the agent): it also joins the agent's
-   * run that answers in the channel itself (ADR 0029), so two people calling one agent get one answer.
+   * run that answers in the channel itself (ADR 0029) when that run serves the same person (`mayJoin`).
    * Routines, agents' messages and consultations keep one run per message.
    */
   joinChannelRun?: boolean;
@@ -535,24 +535,39 @@ const byPerson = async (tx: Executor, message: Pick<Message, "id" | "orgId">) =>
 };
 
 /**
- * Whether a message may join a run active in its conversation (ADR 0053 §4, §9). A person's own words
- * steer the agent's run there (and put them behind an unattended one), except in the agents' DM, where a
- * run works for one person, and background work, which only its asker's join (ADR 0121). Another agent's message for a person, and work coming back to a person's run (a
- * note's reply, a task that ended, a folder decision), joins only a run working for that same person. A
- * routine's report joins only a run news of that same routine woke: never one working for a person, the agent's own
- * work (a mission's), nor another routine's (each works within its own routine's brief and access); it starts a run
- * of its own. What nobody is behind still goes to whatever run works there.
+ * Whether a message may join a run active in its conversation (ADR 0053 §4, §9, addendum of 2026-12-10): only a run
+ * that serves the same principal (`samePrincipal`): the same person, the same routine and webhook group, the same
+ * app's conversation, or the agent's own work. Anything else (another person, another routine or group, a chain that
+ * can't be read) starts a run of its own, so the agent works on both at once and neither reads the other's. Background
+ * work also takes only its asker's own words (ADR 0121, `steerWork`), and a routine's own run takes nothing. In the
+ * agents' DM, where one consulted run answers every question it read, a person's question joins only a run for a
+ * question from the same conversation (`origin`): what a private channel's run asked never answers a public one's.
  */
 export async function mayJoin(
   tx: Executor,
   message: Pick<Message, "id" | "orgId" | "channelId">,
   runId: string,
 ): Promise<boolean> {
+  const [run] = await tx
+    .select({ background: agentRuns.background, asker: agentWorks.requestedByUserId, workId: agentRuns.workId })
+    .from(agentRuns)
+    .leftJoin(agentWorks, eq(agentWorks.id, agentRuns.workId))
+    .where(and(eq(agentRuns.orgId, message.orgId), eq(agentRuns.id, runId)));
+  if (!run || run.background) return false;
+  if (run.workId) {
+    const [author] = await tx
+      .select({ type: messages.authorType, userId: messages.authorUserId })
+      .from(messages)
+      .where(and(eq(messages.orgId, message.orgId), eq(messages.id, message.id)));
+    if (author?.type === "person" && author.userId !== run.asker) return false;
+  }
   const [channel] = await tx
     .select({ kind: channels.kind, dmKey: channels.dmKey })
     .from(channels)
     .where(and(eq(channels.orgId, message.orgId), eq(channels.id, message.channelId)));
   const agentsDm = !!channel && isAgentOnlyDm(channel);
+  if (!(await samePrincipal(tx, message.orgId, message.id, runId, { origin: agentsDm }))) return false;
+  if (!agentsDm) return true;
   const [author] = await tx
     .select({
       type: messages.authorType,
@@ -563,28 +578,14 @@ export async function mayJoin(
     })
     .from(messages)
     .where(and(eq(messages.orgId, message.orgId), eq(messages.id, message.id)));
-  if (!agentsDm && author?.type === "person") {
-    // Background work acts on its asker's access: another person's own words never join it (`steerWork`).
-    const [work] = await tx
-      .select({ asker: agentWorks.requestedByUserId })
-      .from(agentRuns)
-      .innerJoin(agentWorks, eq(agentWorks.id, agentRuns.workId))
-      .where(eq(agentRuns.id, runId));
-    return !work || work.asker === author.userId;
-  }
-  const root = await messageRoot(tx, message.orgId, message.id);
-  if (root.kind === "agent" && !agentsDm) return true;
-  const behind = await runAuthorityById(tx, message.orgId, runId);
-  if (root.kind === "person") {
-    if (behind.personId !== root.personId) return false;
-    if (!agentsDm || !author?.consultation || !author.runId) return true;
-    // A pair of agents shares one DM across subjects. Handed work and questions have a thread
-    // of their own. A copy of an already posted @mention stays where it was (ADR 0032): two
-    // such copies by the same sender in the same main timeline can still share one answer.
-    const priorMain = inChannelRun(sql`prior`);
-    const incomingMain = inChannelRun(sql`incoming`);
-    const sameTimeline = author.mention
-      ? sql`(prior.agent_id = incoming.agent_id and c.kind = 'note' and c.status = 'open'
+  if (!author?.consultation || !author.runId) return true;
+  // A pair of agents shares one DM across subjects. Handed work and questions have a thread
+  // of their own. A copy of an already posted @mention stays where it was (ADR 0032): two
+  // such copies by the same sender in the same main timeline can still share one answer.
+  const priorMain = inChannelRun(sql`prior`);
+  const incomingMain = inChannelRun(sql`incoming`);
+  const sameTimeline = author.mention
+    ? sql`(prior.agent_id = incoming.agent_id and c.kind = 'note' and c.status = 'open'
         and ${priorMain} and ${incomingMain}
         and exists (select 1 from ${channels} home where home.org_id = c.org_id
           and home.id = prior.channel_id and (home.kind = 'channel' or (home.kind = 'dm' and home.dm_key like '%u:%')))
@@ -592,14 +593,14 @@ export async function mayJoin(
         and exists (select 1 from ${messages} original where original.org_id = c.org_id
           and original.channel_id = c.channel_id and original.id = c.message_id
           and original.meta -> 'agentNote' ->> 'mention' = 'true'))`
-      : sql`false`;
-    // A mention already has its final address. A new question or note moves into the thread
-    // in this same transaction, after dispatch, so its current channel flag may still be stale.
-    const sameThread = author.mention
-      ? sql`(prior.thread_root_id = incoming.thread_root_id and ${priorMain} = ${incomingMain})`
-      : sql`prior.thread_root_id = incoming.thread_root_id`;
-    const [sameSubject] = rowsOf<{ id: string }>(
-      await tx.execute(sql`
+    : sql`false`;
+  // A mention already has its final address. A new question or note moves into the thread
+  // in this same transaction, after dispatch, so its current channel flag may still be stale.
+  const sameThread = author.mention
+    ? sql`(prior.thread_root_id = incoming.thread_root_id and ${priorMain} = ${incomingMain})`
+    : sql`prior.thread_root_id = incoming.thread_root_id`;
+  const [sameSubject] = rowsOf<{ id: string }>(
+    await tx.execute(sql`
       select c.id from ${agentConsultations} c
       join ${agentRuns} prior on prior.id = c.asker_run_id and prior.org_id = c.org_id
       join ${agentRuns} incoming on incoming.id = ${author.runId}::uuid and incoming.org_id = c.org_id
@@ -607,15 +608,8 @@ export async function mayJoin(
         and prior.channel_id = incoming.channel_id
         and (${sameThread} or ${sameTimeline})
       limit 1`),
-    );
-    return !!sameSubject;
-  }
-  if (root.kind === "agent") return behind.personId === null;
-  // An integration app's message joins only a run that answers that same app (ADR 0251).
-  if (root.kind === "app") return behind.kind === "unattended" && behind.appId === root.appId;
-  if (behind.kind !== "unattended" || behind.reason === "agent" || behind.reason === "app") return false;
-  const brief = await feedingBrief(tx, message.orgId, root);
-  return !brief || !behind.brief || brief.routineId === behind.brief.routineId;
+  );
+  return !!sameSubject;
 }
 
 /** Active agents among `agentIds` that are members of the channel, or the right hand there (re-checked at dispatch time). */

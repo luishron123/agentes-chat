@@ -1,4 +1,5 @@
 import type { HelpSlug } from "./index";
+import { packageGuide } from "./package-guide";
 import type { HelpDocument } from "./types";
 
 /** The help pages in es: a page not here shows in English. */
@@ -252,7 +253,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Cuando los agentes esperan en la fila",
         blocks: [
           "Cada trabajo de un agente usa la memoria de la computadora. Cuando queda poca memoria libre, el siguiente espera en la fila hasta que otro termine. Las personas van primero. El número de CPU no cambia esto.",
-          "Una computadora con 4 GB de memoria ejecuta dos o tres trabajos a la vez, una con 8 GB unos nueve. Un Mac o un PC, hasta ocho. Los navegadores y escritorios que los agentes dejan abiertos también usan memoria. Para una fila más corta, usa una computadora con más memoria, o conecta otra y reparte los agentes entre ellas. Los workspaces que comparten una computadora comparten su memoria.",
+          "Una computadora con 4 GB de memoria ejecuta dos o tres trabajos a la vez, una con 8 GB unos nueve, con 16 GB unos 22 y con 32 GB unos 48. Un Mac o un PC, hasta ocho. Los navegadores y escritorios que los agentes dejan abiertos también usan memoria. Para una fila más corta, usa una computadora con más memoria, o conecta otra y reparte los agentes entre ellas. Los workspaces que comparten una computadora comparten su memoria.",
         ],
       },
       {
@@ -281,6 +282,42 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
       },
     ],
   },
+  "agent-packages": packageGuide({
+    title: "Crea un archivo .agentes",
+    summary:
+      "Prepara un equipo en un solo archivo. Lodi muestra qué se añadirá al espacio de trabajo y qué apps necesitan tu permiso.",
+    skill: "Enseña a un agente a preparar el paquete",
+    install:
+      "Copia el bloque en `SKILL.md`. Comprime solo ese archivo como `create-agent-package.zip`. En **Habilidades › Enseñar algo nuevo › Archivo .zip** en la web o **Habilidades › Instalar habilidad › Subir .zip** en el móvil, elige el ZIP, instala la skill y selecciona el agente que la usará.",
+    ask: "Prueba a pedirle «Crea un .agentes para dos agentes de vídeo con un tablero de edición, una guía en la wiki y acceso a Notion solo para el guionista».",
+    description:
+      "Usa esta skill para crear, revisar o corregir paquetes .agentes con agentes, skills, wiki, tablero, rutinas y solicitudes MCP para Lodi.",
+    plan: "Define con la persona el papel y las entregas de cada agente, la zona horaria y quién necesita cada app. Usa solo archivos de este equipo.",
+    optional:
+      "El ejemplo de la skill muestra campos opcionales. Omite lo que no se pidió. Admite hasta 40 skills, 100 páginas, 40 columnas, 100 tareas y 20 rutinas. Para stage usa todo, in_progress, in_review, done o canceled. Usa HH:mm y una zona IANA. Omite weekdays para ejecuciones diarias.",
+    files:
+      "Declara cada skill en skills y en los agentes que la usan. El nombre en skills/brief/SKILL.md debe ser brief. Guarda los adjuntos a su lado. Escribe la página en wiki/studio.md. El campo folder fija su ubicación en la wiki.",
+    validate:
+      "Comprueba nombres únicos, columnas, agentes y rutas. Excluye archivos ocultos, enlaces simbólicos y archivos sin declarar. Máximo de 3.000 archivos y 256 MiB antes y después de comprimir.",
+    deliver:
+      "Con run_code o un compresor, crea un ZIP con manifest.json en la raíz y extensión .agentes. Vuelve a abrirlo, comprueba el ZIP y el JSON y adjúntalo con upload_file o su equivalente. Sin herramientas de archivos, entrega el contenido y las instrucciones. Indica que se confirma en Lodi y se autoriza cada app por separado.",
+    manifest: "Empieza por manifest.json",
+    minimal:
+      "Crea una carpeta vacía llamada team y guarda manifest.json en UTF-8. Incluye version 1, name y entre 1 y 20 agentes con name, handle e instructions. Cada handle debe ser único y tener entre 2 y 32 letras minúsculas sin acento, dígitos, guiones o guiones bajos. Empieza por letra o dígito.",
+    instructions: "Lee la propuesta y prepara una lista de escenas para el vídeo.",
+    resources: "Añade skills, wiki, tablero y rutinas",
+    connections: "Solicita conexiones MCP",
+    purpose: "Consultar las propuestas aprobadas antes de escribir el guion.",
+    safety:
+      "En mcps solicita hasta 10 conexiones. Indica los identificadores en agents y el motivo en why. Usa connector con el ID del catálogo o url con una dirección HTTPS pública sin parámetros. No incluyas claves, tokens, contraseñas, cabeceras ni comandos.",
+    signIn:
+      "Tras instalar, pulsa **Conectar** en la tarjeta de Lodi e inicia sesión. Introduce la clave solo en el formulario si se solicita. Una cuenta personal nueva da lectura y escritura a los agentes indicados. Para una cuenta existente, usa **Revisar acceso**. Puedes volver después.",
+    send: "Comprime y envía a Lodi",
+    archive:
+      "Comprime el contenido de team con manifest.json en la raíz y guarda `team.agentes`. También puedes ejecutar este código con Python 3 desde la carpeta que contiene team.",
+    review:
+      "Adjunta un archivo por mensaje a Lodi o menciona a @lodi en un canal. Pulsa **Revisar contenido** y comprueba instrucciones, scripts, conexiones y horarios. Solo quien lo envía puede elegir **Instalar paquete**. Las rutinas se activan. Si un nombre ya existe, no se instala nada. Corrige el paquete y vuelve a enviarlo.",
+  }),
   import: {
     title: "Trae a tus agentes",
     summary:
@@ -308,6 +345,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         blocks: [
           "Las claves, las contraseñas, los inicios de sesión y el historial de chat nunca se traen: los agentes piensan con la IA del espacio de trabajo. Algunas cosas todavía no tienen equivalente aquí, o nunca deberían viajar en un archivo. Puedes volver a crearlas después.",
           "Los archivos y las carpetas se leen en tu navegador. Un enlace de GitHub pasa por el servidor del espacio de trabajo. Los archivos de claves e inicios de sesión nunca se abren, y no cambia nada hasta que confirmes.",
+          "Consulta [cómo crear un archivo .agentes con una skill](/help/agent-packages#skill).",
         ],
       },
       {
@@ -418,7 +456,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "proposals",
         heading: "Cambios propuestos",
         blocks: [
-          "Cuando una lección se repite, el agente puede proponer cambiar sus propias instrucciones o el contexto del espacio de trabajo. No cambia nada hasta que alguien acepte, y antes se puede ajustar el texto. La versión anterior queda en el historial. Una propuesta rechazada se guarda como lección, para que no se vuelva a proponer.",
+          "Cuando una lección se repite, el agente puede proponer cambiar sus propias instrucciones o el contexto del espacio de trabajo. El agente revisa la propuesta y explica por qué aplicó el cambio o lo descartó. En la **Bandeja de entrada**, elige el filtro **Mejoras de los agentes** para ver el historial y deshacer los cambios que puedes editar. El agente guarda cada cambio deshecho como lección para no repetirlo.",
         ],
       },
     ],
@@ -431,7 +469,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "what",
         heading: "Qué pide permiso antes",
         blocks: [
-          "Cuando un agente quiere hacer un merge, un deploy, revertir algo, enviar algo hacia afuera o borrar datos, primero pregunta. Ese es el nivel **Solo lo arriesgado**, con el que empieza todo agente. En la página del agente, en **Aprobaciones**, **Preguntar siempre** hace que pregunte antes de cambiar cualquier cosa, y **No preguntar nunca** hace que no pregunte nada, tampoco en merge, deploy, pagos y rutinas. La solicitud aparece en **Aprobaciones** y en la conversación, con la acción exacta y el motivo.",
+          "Cuando un agente quiere hacer un merge, un deploy, revertir algo, enviar algo hacia afuera o borrar datos, primero pregunta. Ese es el nivel **Solo lo arriesgado**, con el que empieza todo agente. En la página del agente, en **Aprobaciones**, **Preguntar siempre** hace que pregunte antes de cambiar cualquier cosa, y **No preguntar nunca** hace que no pregunte nada, tampoco en merge, deploy y pagos. La única excepción es lo que llega de fuera: en una ejecución iniciada por el webhook de una rutina o por el mensaje de una app integrada, el agente no ejecuta comandos en su computadora ni cambia apps conectadas más allá de las acciones propias de la rutina. Si solo sistemas de tu equipo llaman a ese webhook, quien creó la rutina puede activar **Viene de un sistema nuestro** en los ajustes del webhook, y sus ejecuciones funcionan como las de cualquier rutina. La solicitud aparece en **Aprobaciones** y en la conversación, con la acción exacta y el motivo.",
         ],
       },
       {
@@ -439,14 +477,14 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Una vez, o siempre",
         blocks: [
           "Aprobar cubre una acción exacta, con sus valores. Si el agente cambia algo, vuelve a preguntar.",
-          "**Aprobar siempre** deja que el agente haga ese tipo de acción de ahora en adelante, con cualquier valor, sin preguntar. En la solicitud de una rutina, **Siempre en esta rutina** hace lo mismo solo para esa rutina. **Aprobar siempre** aparece para cualquier tipo de acción, también merge y deploy, mientras el agente esté en **Solo lo arriesgado**. **Siempre en esta rutina** no aparece para merge, deploy, rollback y similares. Para deshacerlo, ve a **Herramientas y acceso** en la página del agente, o a los ajustes de la rutina.",
+          "**Aprobar siempre** deja que el agente haga ese tipo de acción de ahora en adelante, con cualquier valor, sin preguntar. En la solicitud de una rutina, **Siempre en esta rutina** hace lo mismo solo para esa rutina. **Aprobar siempre** está en el menú **⋯** de la solicitud, no en la tarjeta misma. Aparece solo mientras el agente esté en **Solo lo arriesgado**, también para merge y deploy, pero nunca en envíos de un buzón de correo (los decide su dueño), en solicitudes que el agente eligió hacerle a alguien, ni cuando algo de fuera inició la ejecución, como el webhook de una rutina. **Siempre en esta rutina** no aparece para merge, deploy, rollback y similares. Para deshacerlo, ve a **Herramientas y acceso** en la página del agente, o a los ajustes de la rutina.",
         ],
       },
       {
         id: "tool-levels",
         heading: "Cada herramienta de una app conectada",
         blocks: [
-          "Cada herramienta de una app conectada por su dirección tiene su propio nivel, que eliges en **Configuración\u00a0›\u00a0Conectores y MCP**, en las herramientas de esa conexión. En la página del agente, **Herramientas y acceso** muestra qué apps y herramientas puede usar.",
+          "Cada herramienta de una app conectada por su dirección tiene su propio nivel, que eliges en **Configuración\u00a0›\u00a0Aplicaciones**, en las herramientas de esa conexión. En la página del agente, **Herramientas y acceso** muestra qué apps y herramientas puede usar.",
           {
             list: [
               "**Solo mira**: lee y no cambia nada. Nunca pregunta.",
@@ -455,7 +493,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Desactivada**: los agentes no la reciben.",
             ],
           },
-          "**No preguntar nunca**, en la página del agente, va antes que todo esto: un agente en ese nivel no pide nada, tampoco con una herramienta en **Pide tu aprobación**. Si un nivel cambia mientras hay pedidos esperando, los que ya no preguntarían se cancelan, y el agente los vuelve a hacer sin tarjeta.",
+          "**No preguntar nunca**, en la página del agente, va antes que todo esto: un agente en ese nivel no pide nada, tampoco con una herramienta en **Pide tu aprobación**. Si un nivel cambia mientras hay pedidos esperando, los que ya no preguntarían se cancelan, y el agente los vuelve a hacer sin tarjeta. Lo que llega de fuera, como se explica arriba, se rechaza en su lugar.",
         ],
       },
       {
@@ -918,7 +956,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         blocks: [
           {
             list: [
-              "En **Configuración › Conectores y MCP › Integraciones**, haz clic en **Conectar una app**, ponle un nombre y elige sus canales.",
+              "En **Configuración › Aplicaciones › Integraciones**, haz clic en **Conectar una app**, ponle un nombre y elige sus canales.",
               "Si quieres, añade una dirección de webhook: cada respuesta de un agente en sus canales se envía allí, firmada con [Standard Webhooks](https://www.standardwebhooks.com).",
               "Copia el token y el secreto del webhook. Se muestran una sola vez.",
               "Publica el primer mensaje de cada conversación de fuera sin `thread_id`, y el resto con su `id` como `thread_id`. Envía las respuestas de ese hilo a la persona.",
@@ -1015,10 +1053,9 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
           "La barra lateral tiene los canales, los agentes y tus mensajes directos, con las herramientas que dejas a la vista arriba y el resto en **Más**. **Ir a…** (⌘K, o Ctrl+K) abre cualquiera por su nombre.",
           {
             list: [
-              "**Bandeja de entrada**: Todo lo que espera tu respuesta",
+              "**Bandeja de entrada**: Todo lo que espera tu respuesta. Usa el filtro **Mejoras de los agentes** para ver qué cambió y por qué.",
               "**Inicio**: Tu día: lo que te espera y lo que hacen tus agentes",
               "**Aprobaciones**: Lo que los agentes te piden permitir",
-              "**Mejoras de los agentes**: Lo que cambiaron los agentes, y por qué",
               "**Hilos**: Conversaciones que se ramifican, y misiones",
               "**Tareas**: El trabajo del equipo, para personas y agentes",
               "**Wiki**: Lo que sabe el equipo, escrito para todos",
@@ -1059,7 +1096,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Configuración\u00a0›\u00a0Roles**: Cada rol suma permisos, canales y agentes.",
               "**Configuración\u00a0›\u00a0Vault**: Contraseñas, claves y contactos de tus agentes. Nunca ven una contraseña.",
               "**Configuración\u00a0›\u00a0Agentes y accesos**: Lo que puede usar cada agente: un nivel por conector.",
-              "**Configuración\u00a0›\u00a0Conectores y MCP**: Servicios y servidores MCP, conectados para el equipo o solo para ti.",
+              "**Configuración\u00a0›\u00a0Aplicaciones**: Servicios y servidores MCP, conectados para el equipo o solo para ti.",
               "**Configuración\u00a0›\u00a0Habilidades**: Instrucciones en Markdown que los agentes abren cuando las necesitan.",
               "**Configuración\u00a0›\u00a0Almacenamiento**: Dónde viven los archivos del espacio de trabajo.",
               "**Configuración\u00a0›\u00a0Dispositivos**: Computadoras, servidores y teléfonos en los que trabajan los agentes.",
@@ -1084,7 +1121,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
             list: [
               "Invitar a alguien: **Invitar personas** en el menú del espacio de trabajo, o **Configuración\u00a0›\u00a0Invitaciones**.",
               "Darles una IA a los agentes: **Configuración\u00a0›\u00a0IA y uso**, con un plan que ya pagas o una clave de API ([planes y cuentas de IA](/help/ai-plans)).",
-              "Conectar una app como el correo, un calendario o GitHub: **Configuración\u00a0›\u00a0Conectores y MCP**, y luego elige qué agentes la usan en **Configuración\u00a0›\u00a0Agentes y accesos**.",
+              "Conectar una app como el correo, un calendario o GitHub: **Configuración\u00a0›\u00a0Aplicaciones**, y luego elige qué agentes la usan en **Configuración\u00a0›\u00a0Agentes y accesos**.",
               'Hacer algo a una hora fija: pídeselo a un agente ("cada lunes a las 9, …") y crea una rutina. **Rutinas** las muestra todas.',
               "Darle a un agente una computadora para trabajar: **Configuración\u00a0›\u00a0Dispositivos** ([tus computadoras y teléfonos](/help/computers)).",
               "Usar el espacio de trabajo en tu computadora o tu teléfono: **Configuración\u00a0›\u00a0Apps de agentes.chat**.",

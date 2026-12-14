@@ -157,8 +157,8 @@ export function PinScreen() {
 
               <View style={styles.gap} />
               <GroupedList>
+                {/* Size, this and where it goes alike: no tiles, as New widget's rows. */}
                 <GroupedRow
-                  icon="clock"
                   label={t("dashboards.newWidget.keepUpdated")}
                   sub={keep ? t("dashboards.newWidget.steps.redoesHint") : t("dashboards.newWidget.onlyPin")}
                   toggle={keep}
@@ -184,7 +184,6 @@ export function PinScreen() {
               <GroupedList>
                 {/* With My Home alone, nothing to pick: the row says where it goes. */}
                 <GroupedRow
-                  icon={destination?.home ? "home" : "chart"}
                   label={t("dashboards.newWidget.destination")}
                   value={where}
                   {...(destinations.length > 1 ? { chevron: true, onPress: openDestinations } : {})}

@@ -85,7 +85,7 @@ function RequestDetails({ approval: a }: { approval: Approval }) {
   const pending = a.status === "pending" && new Date(a.expiresAt).getTime() > now;
   // Through which service, then the values it runs with, whole; a built-in tool's action in words.
   const facts = approvalTable(a, Number.POSITIVE_INFINITY, nameOf, true);
-  const detail = !a.connector && !a.email ? approvalDetail(a) : null;
+  const detail = !a.connector && !a.email ? approvalDetail(a, { t }) : null;
   const call = sentLine(`${a.tool}(${Object.keys(a.params ?? {}).join(", ")})`);
   // Who may decide: the people it names, else the owner it was asked under or its agent's (a person, or a role: ADR
   // 0085, addendum of 2026-11-21), and who administers.

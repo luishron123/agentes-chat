@@ -25,7 +25,7 @@ describe("no screen or sheet of the conversation opens with the keyboard up", ()
     const search = src("features/search/ConversationSearch.tsx");
     expect(search).not.toContain("autoFocus");
     // Picking an operator still puts the caret back in the field: that is an answer to a tap in the sheet.
-    expect(search).toContain("field.current?.focus();");
+    expect(search).toContain("focusSearchField(field.current);");
   });
 });
 

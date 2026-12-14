@@ -52,6 +52,29 @@ export function listRowBand(os: OS, lead: number, words: ListRowWords): number {
   return os === "android" && words.lines < 3 ? Math.max(first, words.twoLine) : first;
 }
 
+/** A full-title link can give all its width to the words. Keep conversation faces next to their previews. */
+export function listRowAccessories(
+  os: OS,
+  {
+    fullWidth,
+    titleLines,
+    chevron,
+    divider,
+  }: { fullWidth: boolean; titleLines: number; chevron: boolean; divider: boolean },
+) {
+  const separate = fullWidth && titleLines === 0 && chevron;
+  return {
+    separate,
+    showDivider: os === "ios" && divider,
+    showChevron: os === "ios" && chevron,
+  };
+}
+
+/** The first line can align an iOS row's icon or switch only when the two share a line. */
+export function alignToLabel(os: OS, multiline: boolean, separate: boolean) {
+  return os === "ios" && multiline && !separate;
+}
+
 /**
  * Where a lead `lead` tall stands in a row whose words are `text` tall, from the top of the taller of the two (the row
  * is centred on its 72 points at least, around that): what `ListRow`'s columns do with the band, for the tests and for

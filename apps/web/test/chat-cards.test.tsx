@@ -444,6 +444,30 @@ describe("a question for one person", () => {
   });
 });
 
+test("an answer holding an address wraps after its slashes, its words whole", async () => {
+  const said = "Send it to https://example.com/reports/2026/q3.pdf";
+  await openChannel(() => {
+    const m = answer("q-done", []);
+    const question = {
+      id: "q-1",
+      agentId: ADA_ID,
+      channelId: ENG_ID,
+      threadId: null,
+      messageId: m.id,
+      text: "Where should the report go?",
+      choices: null,
+      status: "answered",
+      answer: said,
+      answeredByUserId: "u-joao",
+      answeredAt: at(5),
+    };
+    return [{ ...m, meta: { ...m.meta, question } } as Message];
+  });
+  const words = document.querySelector(".rq__answer") as HTMLElement;
+  expect(words.textContent).toBe(said);
+  expect(words.querySelectorAll("wbr")).toHaveLength(5);
+});
+
 describe("a receipt's words stay whole", () => {
   test("a receipt is its sentence alone: no Desfazer, no time, no room kept for one", async () => {
     await openChannel((id) => [answer(id, [{ undoableUntil: inMs(200_000) }])]);

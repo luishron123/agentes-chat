@@ -113,7 +113,7 @@ svg.dk-way__mark {
   width: 48px;
   height: 48px;
   border-radius: 14px 14px 14px 4px;
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .dk-way__trail {

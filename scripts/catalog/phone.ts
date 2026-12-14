@@ -2,7 +2,11 @@
  * Pictures of the phone app's screens on an Android emulator, on the made-up workspace (apps/mobile/pictures), with
  * nobody at the screen. Run inside the emulator step of .github/workflows/phone.yml, with `adb` on the PATH.
  *
- *   bun scripts/catalog/phone.ts --apk <file> --out <dir> [--base-dir <dir>] [--only <glob>] [--plain]
+ *   bun scripts/catalog/phone.ts --apk <file> --out <dir> [--base-dir <dir>] [--only <glob>] [--shard <k>/<n>] [--plain]
+ *   bun scripts/catalog/phone.ts --join <part's out>... --out <dir>
+ *
+ * `--shard k/n` pictures the kth of n parts of the list (`shardOf`), on a device of its own: phone.yml runs the parts
+ * side by side and `--join` puts their outputs together, the pictures aside (they leave a part's runner sealed).
  *
  * Each shot of `apps/mobile/pictures/screens.ts` is a link into the app: the first of a world starts the app cold
  * (its storage cleared), the next ones of the same world reach the running app. The app logs
@@ -37,7 +41,10 @@ const FIRST_SETTLE_MS = 60_000;
 /** Cold starts in a row with no picture after which the app is taken not to start. */
 const DEAD_AFTER = 3;
 export const NOT_STARTED = "not pictured: the app did not start";
-/** Past this many changed pictures a change sweeps, and a second take (about 25 s each) would cost more than it tells. */
+/**
+ * Past this many changed pictures in one part a change sweeps, and a second take (about 25 s each) would cost more than
+ * it tells. Per part, so that a screen whose few states all fall in one part still gets them.
+ */
 const AGAIN_MAX = 16;
 
 /** Storybook's style: lower case, runs of anything else as one dash. */
@@ -86,11 +93,99 @@ export function shotsOf(rows: Row[], only?: string) {
 }
 
 /**
- * The shots in order, each from a cold start (`fresh`) when `cold`, for a sheet, after a broken shot, or in another
- * world. After `DEAD_AFTER` cold starts in a row with no picture (`life.dead`, kept from one walk to the next), the rest
- * is not pictured: an app that does not start would wait out the limit on every shot.
+ * The `k`th of `n` parts of the list (from 1), each in the list's order and about as long to picture as the others: a
+ * shot that starts the app cold (a sheet, one marked cold, the one after a sheet, another world) takes about two and a
+ * half links into the running app.
  */
-export async function walkShots<S extends { id: string; world: string; sheet?: true }>(
+export function shardOf<S extends { world: string; sheet?: true; cold?: true }>(list: S[], k: number, n: number) {
+  const weight = list.map((s, i) => {
+    const before = list[i - 1];
+    return s.sheet || s.cold || before?.sheet || before?.world !== s.world ? 5 : 2;
+  });
+  const total = weight.reduce((a, b) => a + b, 0);
+  let at = 0;
+  return list.filter((_, i) => {
+    const w = weight[i] as number;
+    const middle = at + w / 2;
+    at += w;
+    return Math.min(n, Math.floor((middle / total) * n) + 1) === k;
+  });
+}
+
+/** `k/n` (1 ≤ k ≤ n), or null. */
+export function parseShard(text: string | undefined) {
+  const found = text ? /^(\d+)\/(\d+)$/.exec(text) : null;
+  const [k, n] = found ? [Number(found[1]), Number(found[2])] : [0, 0];
+  return k >= 1 && k <= n ? { k, n } : null;
+}
+
+/**
+ * The outputs of a run's parts (`--shard`), each folder as `--out` writes it but its pictures (they stay sealed), as
+ * one run's: the stories together in id order, the logs and broken lists one after the other, the notes under each
+ * part's name. Parts pictured on two different devices are said in the notes.
+ */
+export function joinShards(dirs: string[], out: string) {
+  const read = (file: string) => JSON.parse(readFileSync(file, "utf8")) as Manifest;
+  const text = (file: string) => (existsSync(file) ? readFileSync(file, "utf8") : "");
+  const parts = dirs.map((dir) => ({ dir, head: read(join(dir, "manifest.json")) }));
+  const first = parts[0]?.head;
+  if (!first) throw new Error("No part to join");
+  const merged = (list: Manifest[]): Manifest => ({
+    ...first,
+    stories: list.flatMap((m) => m.stories).sort((a, b) => a.id.localeCompare(b.id)),
+  });
+  mkdirSync(join(out, "again"), { recursive: true });
+  writeFileSync(join(out, "manifest.json"), `${JSON.stringify(merged(parts.map((p) => p.head)), null, 2)}\n`);
+  const again = parts.flatMap((p) => {
+    const file = join(p.dir, "again", "manifest.json");
+    return existsSync(file) ? [read(file)] : [];
+  });
+  writeFileSync(join(out, "again", "manifest.json"), `${JSON.stringify(merged(again), null, 2)}\n`);
+  writeFileSync(join(out, "log.txt"), parts.map((p) => text(join(p.dir, "log.txt"))).join(""));
+  writeFileSync(join(out, "broken.txt"), parts.map((p) => text(join(p.dir, "broken.txt"))).join(""));
+  const other = parts.filter((p) => JSON.stringify(p.head.environment) !== JSON.stringify(first.environment));
+  const notes = parts.map((p, i) => `**Part ${i + 1} of ${parts.length}.** ${text(join(p.dir, "notes.md")).trim()}`);
+  if (other.length) notes.push(`${other.length} parts were pictured on another device than the first's.`);
+  const same = samePictures(merged(parts.map((p) => p.head)).stories);
+  if (same.length)
+    notes.push(
+      [
+        "Two states of one screen with the same picture (one does not show its state):",
+        ...same.map((s) => `- ${s}`),
+      ].join("\n"),
+    );
+  writeFileSync(join(out, "notes.md"), `${notes.join("\n\n")}\n`);
+}
+
+/** Shots of one route file whose pictures are the same in a look, said once a pair with the looks they share. */
+export function samePictures(stories: Manifest["stories"]): string[] {
+  const first = new Map<string, string>();
+  const pairs = new Map<string, string[]>();
+  for (const s of stories)
+    for (const [mode, shot] of Object.entries(s.shots ?? {})) {
+      if (!("hash" in shot)) continue;
+      const key = `${s.file}\n${mode}\n${shot.hash}`;
+      const title = `${s.title}/${s.name}`;
+      const before = first.get(key);
+      if (!before) first.set(key, title);
+      else pairs.set(`${before} and ${title}`, [...(pairs.get(`${before} and ${title}`) ?? []), mode]);
+    }
+  return [...pairs].map(([pair, modes]) => `${pair} (${modes.join(", ")})`);
+}
+
+/**
+ * A broken shot whose app still came up: its screen broke while drawing (`N errors`), or the app went somewhere else
+ * (`stuck: path …`, `stuck: not found`) or kept asking (`stuck: N calls in flight`).
+ */
+export const appStarted = (error: string) => /^(\d+ errors|stuck: (path |not found|\d+ calls))/.test(error);
+
+/**
+ * The shots in order, each from a cold start (`fresh`) when `cold`, for a sheet or a shot marked `cold`, after a
+ * broken shot, or in another world. After `DEAD_AFTER` cold starts in a row where the app never came up (`life.dead`,
+ * kept from one walk to the next), the rest is not pictured: an app that does not start would wait out the limit on
+ * every shot.
+ */
+export async function walkShots<S extends { id: string; world: string; sheet?: true; cold?: true }>(
   list: S[],
   cold: boolean,
   life: { dead: number },
@@ -103,11 +198,11 @@ export async function walkShots<S extends { id: string; world: string; sheet?: t
       results.set(shot.id, { error: NOT_STARTED });
       continue;
     }
-    const fresh = cold || shot.sheet === true || running !== shot.world;
+    const fresh = cold || shot.sheet === true || shot.cold === true || running !== shot.world;
     const result = await shoot(shot, fresh);
     results.set(shot.id, result);
     const ok = !("error" in result);
-    if (ok) life.dead = 0;
+    if (ok || ("error" in result && appStarted(result.error))) life.dead = 0;
     else if (fresh) life.dead++;
     // A sheet opens over the app's first screen, never over the previous shot.
     running = ok && !shot.sheet ? shot.world : null;
@@ -192,18 +287,29 @@ const appLines = () =>
     .split("\n")
     .flatMap((l) => (l.includes("[pictures] ") ? [l.slice(l.indexOf("[pictures] "))] : []));
 
+const USAGE =
+  "Usage: phone.ts --apk <file> --out <dir> [--base-dir <dir>] [--only <glob>] [--shard <k>/<n>] [--plain], or phone.ts --join <dir>... --out <dir>";
+
 if (import.meta.main) {
-  const { values } = parseArgs({
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
     options: {
       apk: { type: "string" },
       out: { type: "string" },
       only: { type: "string" },
+      shard: { type: "string" },
+      join: { type: "boolean", default: false },
       "base-dir": { type: "string" },
       plain: { type: "boolean", default: false },
     },
   });
-  if (!values.apk || !values.out)
-    throw new Error("Usage: phone.ts --apk <file> --out <dir> [--base-dir <dir>] [--only <glob>] [--plain]");
+  if (values.join) {
+    if (!values.out || positionals.length === 0) throw new Error(USAGE);
+    joinShards(positionals, values.out);
+    process.exit(0);
+  }
+  const shard = values.shard === undefined ? { k: 1, n: 1 } : parseShard(values.shard);
+  if (!values.apk || !values.out || !shard) throw new Error(USAGE);
   const out = values.out;
   const started = Date.now();
   mkdirSync(join(out, "pictures"), { recursive: true });
@@ -276,7 +382,7 @@ if (import.meta.main) {
       shots,
     });
   } else {
-    const shots = shotsOf(SHOTS, values.only);
+    const shots = shardOf(shotsOf(SHOTS, values.only), shard.k, shard.n);
     type Listed = (typeof shots)[number];
     const title = (s: Listed) => `Phone/${s.area}/${s.screen}/${s.state}`;
 
@@ -329,7 +435,7 @@ if (import.meta.main) {
         ended?.kind === "settled"
           ? `${ended.errors} errors: ${firstError ?? "see log.txt"}`
           : ended?.kind === "stuck"
-            ? `stuck: ${ended.text}`
+            ? `stuck: ${ended.text}${firstError ? `: ${firstError}` : ""}`
             : shell(`pidof ${PACKAGE}`)
               ? `did not settle in ${Math.round(limit / 1000)} s`
               : "the app closed";
@@ -391,7 +497,7 @@ if (import.meta.main) {
       const base = existsSync(baseFile) ? read(baseFile) : null;
       const seen = [...new Bun.Glob("seen/*/manifest.json").scanSync(baseDir)].map((f) => read(join(baseDir, f)));
       const head: Manifest = { version: 1, commit: "", environment: env, modes, stories };
-      const changed = compare(head, base, null, false, undefined, seen).changed;
+      const changed = compare(head, base, undefined, seen).changed;
       const again = new Map<string, Record<string, Shot>>();
       if (changed.length > AGAIN_MAX) {
         later.push(

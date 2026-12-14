@@ -39,6 +39,8 @@ export interface PushTextInput {
   suggestedBy?: string | null;
   /** Snippet of what was said. */
   text?: string | null;
+  /** `dm`: the person an agent's message was sent for (`latest.onBehalfOf`), leading its body. */
+  onBehalfOf?: string | null;
   /** No words of its own (`pushStandIn`): a reply cut before it wrote any (`cut`), work moved on its own (`moved`). */
   standIn?: "cut" | "moved" | null;
   /** A body the server wrote, in English: the snippet on an English device, where `text` is null. */
@@ -109,8 +111,15 @@ function renderOne(locale: PushLocale, input: PushTextInput): { title: string; b
       return out(s.questionTitle(actor), text || s.questionBody);
     case "mention":
       return out(s.mentionTitle(actor), text || s.openBody);
-    case "dm":
-      return out(actor, text || s.openBody);
+    case "dm": {
+      const body = text || s.openBody;
+      const by = input.onBehalfOf?.trim();
+      return out(actor, by ? `${s.onBehalfOf(by)}: ${body}` : body);
+    }
+    case "call_incoming":
+      return out(s.callIncomingTitle(actor), s.callIncomingBody);
+    case "call_missed":
+      return out(s.callMissedTitle(actor), s.callMissedBody);
     case "agent_reply":
       // What it answered, from its first words: the person asked and closed the tab.
       return out(s.replyTitle(actor), text || s.openBody);
@@ -152,6 +161,19 @@ function renderOne(locale: PushLocale, input: PushTextInput): { title: string; b
       );
     case "computer_ready":
       return out(input.personal ? s.computerReadyTitlePersonal : s.computerReadyTitle, s.computerReadyBody);
+    case "agents_no_internet": {
+      // `title`: the computer cut off; `reason`: why (`agentsReach`'s cause).
+      const c = what || s.someone;
+      const body =
+        input.reason === "lent_offline"
+          ? s.noInternetLentOffline(c)
+          : input.reason === "lent_stalled"
+            ? s.noInternetLentStalled(c)
+            : s.noInternetOwn(c);
+      return out(s.noInternetTitle, body);
+    }
+    case "computer_disk_full":
+      return out(s.diskFullTitle(what || s.someone), s.diskFullBody);
     case "browser_handoff":
       // What the agent asked for, in its words ("Entrar no Stripe com a conta de teste"). A desktop doesn't
       // open on the phone: its body says where it does.

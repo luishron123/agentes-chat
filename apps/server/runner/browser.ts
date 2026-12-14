@@ -5009,7 +5009,7 @@ export class BrowserManager {
     const run = (async () => {
       const command = this.presentCommand();
       if (command) {
-        // The daemons let go first (and any Chrome an older runner had `agent-browser` launch closes).
+        // The daemons let go first.
         await this.spawn(command, ["--namespace", this.namespace, "--json", "close", "--all"], {
           timeoutMs: QUICK_TIMEOUT_MS,
           cwd: this.opts.home,

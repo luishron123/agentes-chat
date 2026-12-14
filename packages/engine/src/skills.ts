@@ -8,7 +8,14 @@ import { recordAudit } from "./audit";
 import { mapInBatches } from "./batches";
 import { activeConnections, type ConnectorDeps } from "./connectors/connections";
 import { teamGitHub } from "./connectors/own-github";
-import { type ErrorParams, ForbiddenError, NotFoundError, TooManyError, ValidationError } from "./errors";
+import {
+  ConflictError,
+  type ErrorParams,
+  ForbiddenError,
+  NotFoundError,
+  TooManyError,
+  ValidationError,
+} from "./errors";
 import { publishAgentsChanged } from "./events";
 import { formatBytes } from "./format";
 import { connectionToken } from "./git/branches";
@@ -615,6 +622,8 @@ export async function saveSkill(
   orgId: string,
   input: ParsedSkill & {
     source: "upload" | "url" | "manual";
+    /** A package adds new skills only, including where the old one is in the trash. */
+    createOnly?: boolean;
     sourceUrl?: string | null;
     sourceVia?: SkillVia | null;
     /** Its link was read folder by folder (`skills.sourceByFolder`). */
@@ -638,6 +647,8 @@ export async function saveSkill(
     .where(and(eq(skills.orgId, orgId), eq(skills.slug, input.name), skillsOf(owner)));
   let row: SkillRow;
   if (existing) {
+    if (input.createOnly)
+      throw new ConflictError("A skill already has this name", "agent_package.skill", { name: input.name });
     // Same name: a new version of that skill. A deleted one comes back with its agents' assignments, except from a link
     // (a pick of one too): it may hold anything under that name, so it comes back on for none of its old agents.
     const [updated] = await deps.db

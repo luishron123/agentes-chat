@@ -12,6 +12,7 @@ import type { TFunction } from "i18next";
 
 export type SettingsSection =
   | "account"
+  | "appearance"
   | "notifications"
   | "download"
   | "approvals"
@@ -46,6 +47,9 @@ export const SETTINGS_SECTIONS: {
 }[] = [
   // Mine, not the workspace's: my profile here and what this device keeps (the nav shows my face for it).
   { id: "account", icon: "person", allowed: () => true },
+  // Mine too: how the app and conversations look to me, every choice of it in one place (ADR 0159 addendum of
+  // 2026-12-13), as the phone's Você › Aparência.
+  { id: "appearance", icon: "eye", allowed: () => true },
   // What reaches my devices as a notification here (ADR 0071 §8).
   { id: "notifications", icon: "bell", allowed: () => true },
   // The desktop app for this computer and the phone apps, for everyone: a tab of Your account.
@@ -187,10 +191,12 @@ export const settingsSearch = (
   agent?: string;
   /** Uso › Pessoas: the person whose month opens (ADR 0141). */
   person?: string;
+  /** IA e uso, on Contas de IA: a link about the accounts themselves (Uso opens first, ADR 0296). */
+  tab?: "accounts";
   /** Cargos, with Criar cargo open (⌘K). */
   create?: 1;
-  /** Notificações, with the outside chat app's link dialog open (ADR 0187). */
-  link?: 1;
+  /** Notificações, with the outside chat app's link dialog open (ADR 0187); `asked` from the request's email. */
+  link?: 1 | "asked";
   /** Conectores: the service whose page is open (a store entry's key, or a connection's). */
   service?: string;
 } => ({
@@ -206,7 +212,8 @@ export const settingsSearch = (
   skill: typeof search.skill === "string" ? search.skill : undefined,
   agent: typeof search.agent === "string" ? search.agent : undefined,
   person: typeof search.person === "string" ? search.person : undefined,
+  tab: search.tab === "accounts" ? "accounts" : undefined,
   create: search.create === undefined ? undefined : 1,
-  link: search.link === undefined ? undefined : 1,
+  link: search.link === "asked" ? "asked" : search.link === undefined ? undefined : 1,
   service: typeof search.service === "string" ? search.service : undefined,
 });

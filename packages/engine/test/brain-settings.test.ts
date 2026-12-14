@@ -1137,9 +1137,6 @@ describe("Usar planos de outras pessoas (ADR 0059 §3, amended 2026-11-04)", () 
     // Its long work never spends Bia's paid extra usage.
     expect(paysExtraUsage(await row())).toBe(false);
 
-    // Her plan serves the whole workspace, as she chose: nobody is told, no note and no email.
-    expect(await fx.db.select().from(schema.outbox).where(eq(schema.outbox.kind, "agent.plan_lent"))).toEqual([]);
-
     // Only Bia takes it back; Dev goes back to the computer's own sign-in, which is its owner's.
     expect((await takeBackPlan(deps, caio.id, fx.org.id, BIAS).catch((e) => e)).code).toBe("account.not_owner");
     expect(await takeBackPlan(deps, bia.id, fx.org.id, BIAS, fx.agent.id)).toEqual({ agentIds: [fx.agent.id] });

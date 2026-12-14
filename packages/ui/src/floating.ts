@@ -61,6 +61,26 @@ export function pullToFit(box: {
 }
 
 /**
+ * The side a layer the room on its `side` cuts opens on instead: the other side of its trigger, when the room there
+ * holds it whole. Radix never flips one its height cap (the room Radix reports) makes fit where it is. Null: it stays,
+ * and `pullToFit` moves it over its trigger if it must, never covering a trigger it could have left in sight.
+ */
+export function flipToFit(
+  box: { scroll: number; client: number; height: number; room: number },
+  side: string | null,
+  trigger: { top: number; bottom: number },
+  windowHeight: number,
+): "top" | "bottom" | null {
+  if (box.scroll <= box.client || !(box.height >= box.room - 1)) return null;
+  const natural = box.scroll + box.height - box.client;
+  // The other side's room: this side's, less the window past the trigger here, plus the window past it there.
+  const gain = trigger.top + trigger.bottom - windowHeight;
+  if (side === "bottom" && natural <= box.room + gain) return "top";
+  if (side === "top" && natural <= box.room - gain) return "bottom";
+  return null;
+}
+
+/**
  * Where a list opened by typing goes when nothing places it for it (the wiki editor's "[[" and "/" lists): `gap` under
  * the caret, or over it when its content doesn't fit under and over has more room. As tall as that side's room lets it
  * (`EDGE_ROOM` from the window's edge), so it scrolls only past what the window holds. Its start on the caret's, moved

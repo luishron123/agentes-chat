@@ -67,6 +67,25 @@ export const Overview: StoryObj = screen(page(), {
 
 export const Instructions: StoryObj = screen(page("?tab=instructions"));
 export const ToolsAndAccess: StoryObj = screen(page("?tab=access"));
+/** Drive at Read and write: its ⓘ says what that gives her, deleting files included. */
+export const ToolsAndAccessDrive: StoryObj = screen(page("?tab=access"), {
+  prepare: (api) =>
+    api.access.set(ORG_ID, ADA_ID, {
+      all: false,
+      connectors: {},
+      scopes: ["context:read", "memory:write", "skills:read", "drive:write"].map((scope) => ({
+        connectionId: null,
+        scope,
+      })),
+      tools: { allow: [], deny: [] },
+    }),
+  play: async () => {
+    await click("About Drive");
+    await expect(await body().findByRole("tooltip", undefined, { timeout: 5000 })).toHaveTextContent(
+      "Reads, creates, edits, organizes and deletes Drive files.",
+    );
+  },
+});
 export const Skills: StoryObj = screen(page("?tab=skills"));
 export const Memory: StoryObj = screen(page("?tab=memory"));
 export const Activity: StoryObj = screen(page("?tab=activity"));
@@ -211,10 +230,12 @@ export const NothingSetUp: StoryObj = screen(page(), {
   },
 });
 
-/** The bar's More menu, with the tabs that do not fit the bar. */
+/** The bar's More menu, with the tabs that do not fit the bar; on a phone the bar slides until More shows. */
 export const MoreTabsMenu: StoryObj = screen(page(), {
   play: async () => {
-    await click("More");
+    const more = (await body().findAllByRole("button", { name: "More" }, { timeout: 5000 })).at(-1) as HTMLElement;
+    more.scrollIntoView({ block: "nearest", inline: "nearest" });
+    await userEvent.click(more);
     await body().findByRole("menu", {}, { timeout: 5000 });
   },
 });

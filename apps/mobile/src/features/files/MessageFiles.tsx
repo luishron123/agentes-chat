@@ -7,7 +7,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Text as RNText, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
-import { Button, CHROME_MAX_SCALE, Icon, MESSAGE_CARD_X, PressScale, RADIUS, Text } from "@/ui";
+import { Button, CHROME_MAX_SCALE, Icon, MESSAGE_CARD_X, PressScale, Text } from "@/ui";
 import { ChoicesCard } from "../blocks/ChoicesCard";
 import { LiveBlockCard } from "../blocks/LiveBlock";
 import { PollCard } from "../blocks/PollCard";
@@ -17,8 +17,10 @@ import { lightboxKey, openMedia } from "../lightbox/open";
 import { useLightboxTile } from "../lightbox/store";
 import { LiveFileCard } from "../live-files/LiveFileCard";
 import { opensLive } from "../live-files/routes";
+import { BUBBLE_RADIUS } from "../shared/bubble-part";
 import { useColors, useOrgId } from "../shared/hooks";
 import { AttachmentTile } from "./AttachmentTile";
+import { FileHold } from "./FileHold";
 import { FileVoice } from "./FileVoice";
 import { ImageStack, type StackImage } from "./ImageStack";
 import { isLocalMedia, type LocalFile, localRatio } from "./local-files";
@@ -171,20 +173,38 @@ export function MessageFiles({ files: all, align = "start" }: { files: MessageFi
       {pictures.length > 1 ? <ImageStack images={pictures} width={blockWidth} siblings={media} /> : null}
       {only && onlyBox && pictures.length === 1 ? (
         <View style={{ width: onlyBox.width }}>
-          <InlineImage
+          <FileHold
             file={only.file}
-            box={onlyBox}
-            label={only.detail?.title || only.file.title}
-            opens={{ id: only.file.id, version: only.file.version, title: only.file.title, detail: only.detail }}
-            siblings={media}
-          />
+            detail={only.detail}
+            onOpen={() =>
+              openMedia(
+                { id: only.file.id, version: only.file.version, title: only.file.title, detail: only.detail },
+                media,
+              )
+            }
+          >
+            {(onHold) => (
+              <InlineImage
+                file={only.file}
+                box={onlyBox}
+                label={only.detail?.title || only.file.title}
+                opens={{ id: only.file.id, version: only.file.version, title: only.file.title, detail: only.detail }}
+                siblings={media}
+                onHold={onHold}
+              />
+            )}
+          </FileHold>
         </View>
       ) : null}
       {videos.map(({ file, detail }) => (
-        <InlineVideo key={file.id} file={file} detail={detail} width={blockWidth} siblings={media} />
+        <FileHold key={file.id} file={file} detail={detail} onOpen={() => openMedia({ ...file, detail }, media)}>
+          {(onHold) => <InlineVideo file={file} detail={detail} width={blockWidth} siblings={media} onHold={onHold} />}
+        </FileHold>
       ))}
       {sounds.map(({ file, detail }) => (
-        <InlineAudio key={file.id} file={file} detail={detail} width={blockWidth} />
+        <FileHold key={file.id} file={file} detail={detail}>
+          {(onHold) => <InlineAudio file={file} detail={detail} width={blockWidth} onHold={onHold} />}
+        </FileHold>
       ))}
       {blocks.map((b) =>
         b.kind === "poll" ? (
@@ -196,21 +216,27 @@ export function MessageFiles({ files: all, align = "start" }: { files: MessageFi
         ),
       )}
       {liveFiles.map((d) => (
-        <LiveFileCard key={d.id} detail={d} width={blockWidth} />
+        <FileHold key={d.id} file={d} detail={d}>
+          {(onHold) => <LiveFileCard detail={d} width={blockWidth} onHold={onHold} />}
+        </FileHold>
       ))}
       {tiles.length > 0 ? (
         <View style={[styles.grid, { width: blockWidth }, align === "end" && styles.gridEnd]}>
           {tiles.map(({ file, detail, failed, picture }) => (
-            <AttachmentTile
-              key={file.id}
-              file={file}
-              detail={detail}
-              failed={failed}
-              picture={picture}
-              width={picture ? halfWidth : blockWidth}
-              single={tiles.length === 1}
-              siblings={media}
-            />
+            <FileHold key={file.id} file={file} detail={detail} onOpen={() => openFile({ ...file, detail }, media)}>
+              {(onHold) => (
+                <AttachmentTile
+                  file={file}
+                  detail={detail}
+                  failed={failed}
+                  picture={picture}
+                  width={picture ? halfWidth : blockWidth}
+                  single={tiles.length === 1}
+                  siblings={media}
+                  onHold={onHold}
+                />
+              )}
+            </FileHold>
           ))}
         </View>
       ) : null}
@@ -248,10 +274,12 @@ function InlineAudio({
   file,
   detail,
   width,
+  onHold,
 }: {
   file: MessageFile;
   detail: ArtifactDetail | undefined;
   width: number;
+  onHold: (() => void) | undefined;
 }) {
   const { t } = useTranslation();
   const title = detail?.title || file.title;
@@ -273,12 +301,14 @@ function InlineAudio({
             width={width}
             single
             siblings={[]}
+            onHold={onHold}
           />
         }
       />
       <PressScale
         haptic={false}
         onPress={() => openFile({ id: file.id, version: file.version, title: file.title, detail })}
+        onLongPress={onHold}
         accessibilityRole="button"
         accessibilityLabel={t("artifacts.open", { title })}
         style={styles.audioName}
@@ -297,6 +327,7 @@ function InlineImage({
   label,
   opens,
   siblings,
+  onHold,
 }: {
   file: MessageFile;
   box: { width: number; height: number };
@@ -304,6 +335,8 @@ function InlineImage({
   /** What it opens in the viewer, among the message's pictures and videos. */
   opens: FileRef;
   siblings: readonly FileRef[];
+  /** Holding it: the file's own actions where the system has no menu on it (`FileHold`). */
+  onHold?: (() => void) | undefined;
 }) {
   const cardCorners = useMessageCardCorners();
   const { t } = useTranslation();
@@ -323,13 +356,14 @@ function InlineImage({
   const tileRef = useLightboxTile(lightboxKey(opens), {
     image: source && !failed ? source : null,
     aspect: drawn ?? (height > 0 ? width / height : null),
-    radius: RADIUS.xl,
+    radius: BUBBLE_RADIUS,
     contain: true,
   });
   return (
     <PressScale
       haptic={false}
       onPress={() => openMedia(opens, siblings)}
+      onLongPress={onHold}
       accessibilityRole="imagebutton"
       accessibilityLabel={label || t("mobile.files.openImage")}
       accessibilityHint={t("mobile.files.openImage")}
@@ -373,11 +407,13 @@ function InlineVideo({
   detail,
   width,
   siblings,
+  onHold,
 }: {
   file: MessageFile;
   detail: ArtifactDetail | undefined;
   width: number;
   siblings: readonly FileRef[];
+  onHold: (() => void) | undefined;
 }) {
   const cardCorners = useMessageCardCorners();
   const orgId = useOrgId();
@@ -397,7 +433,7 @@ function InlineVideo({
   }, [refetch]);
   // A link that couldn't be read at all; a new one that failed keeps the one it has (a tap tries again).
   if (failed || (link.isError && !link.data))
-    return <AttachmentTile file={file} detail={detail} width={width} single siblings={siblings} />;
+    return <AttachmentTile file={file} detail={detail} width={width} single siblings={siblings} onHold={onHold} />;
   const info = detail ? fileInfo(detail) : null;
   return (
     <View>
@@ -408,6 +444,7 @@ function InlineVideo({
           linkReadAt={link.dataUpdatedAt}
           renewLink={renewLink}
           stillKey={pictureKey(file.id, file.version)}
+          onLongPress={onHold}
           name={info?.name || file.title}
           width={box.width}
           height={box.height}
@@ -440,6 +477,7 @@ export function LocalFiles({
   sending: boolean;
 }) {
   const c = useColors();
+  const orgId = useOrgId();
   // The same room as the sent ones' (`MessageFiles`), kept the same way.
   const [width, onWidth] = useKeptWidth(`files:${align}`);
   const blockWidth = Math.min(width || MAX_WIDTH, MAX_WIDTH);
@@ -454,7 +492,7 @@ export function LocalFiles({
     () =>
       pictures.map((f): StackImage => {
         const id = `local-${hashUri(f.uri)}`;
-        rememberLocalCopy(id, f.uri);
+        rememberLocalCopy(orgId, id, f.uri);
         return {
           file: {
             id,
@@ -465,7 +503,7 @@ export function LocalFiles({
           detail: undefined,
         };
       }),
-    [pictures],
+    [orgId, pictures],
   );
   return (
     <View onLayout={onWidth} style={[styles.wrap, align === "end" && styles.end]}>
@@ -604,14 +642,13 @@ export function useFileLine() {
 
 /**
  * The file type's tile: the extension in capitals on a folded page (or the file icon without one), on the quiet sunken
- * fill; `clear`, on none of its own (a file waiting in the field on iOS 26's glass, its card's translucent fill under
- * it: `AttachmentStrip`).
+ * fill.
  */
-export function FileTile({ ext, clear = false }: { ext: string; clear?: boolean }) {
+export function FileTile({ ext }: { ext: string }) {
   const c = useColors();
   return (
     <View
-      style={[styles.tile, { backgroundColor: clear ? "transparent" : c.sunken }]}
+      style={[styles.tile, { backgroundColor: c.sunken }]}
       accessible={false}
       importantForAccessibility="no-hide-descendants"
     >

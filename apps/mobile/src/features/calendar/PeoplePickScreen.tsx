@@ -3,15 +3,15 @@ import { matchesWords } from "@agenteschat/ui/search";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, StyleSheet, View } from "react-native";
-import { GroupedFooter, GroupedHeader, GroupedList, GroupedRow, SearchField } from "@/ui";
+import { GROUPED_ROW, GroupedFooter, GroupedHeader, GroupedList, GroupedRow, SearchField } from "@/ui";
 import { goBack } from "@/ui/navigation";
 import { Gap, SettingsPage } from "../settings/parts";
 import { Face } from "../shared/Face";
 import { useDirectory, useMeId } from "../shared/hooks";
 import { sameActor, setPicked, usePeoplePick } from "./people-pick";
 
-/** A face in the rows' 36 pt leading column, as the other pickers'. */
-const FACE = 36;
+/** A face filling the rows' leading column (36 on iOS, Android's 40), as the other pickers'. */
+const FACE = GROUPED_ROW.lead;
 /** From this many people and agents together, a search over the list. */
 const SEARCH_FROM = 8;
 
@@ -50,6 +50,7 @@ export function PeoplePickScreen() {
       label={label}
       {...(sub ? { sub } : {})}
       checked={picked.some((p) => sameActor(p, who))}
+      many
       onPress={() => toggle(who)}
     />
   );

@@ -12,7 +12,7 @@ import {
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
 import { ADA_ID, fakeLiveOf, ORG_ID } from "../../test/fake-api";
-import { dialogOpen, openMenu, press } from "../plays";
+import { dialogOpen, keyFocus, openMenu, openMenuInView, press } from "../plays";
 import { filesScreen as screen } from "./page";
 
 const meta = {
@@ -197,15 +197,22 @@ export const WhosHere: StoryObj = openedFile(
   },
 );
 
-/** The shapes a slide takes. */
+/** The shapes a slide takes. Its button in sight first, as a person taps it: on a phone the toolbar slides it away. */
 export const SlidesShapes: StoryObj = opened("slides", async () => {
-  await openMenu("Shape");
+  await openMenuInView("Shape", "nearest");
 });
 
 /** A new chart for a slide: its type and its data. */
 export const SlidesChart: StoryObj = opened("slides", async () => {
   await press("Chart");
   await dialogOpen("New chart");
+});
+
+/** The chart's first label from the keys: its data scrolls sideways, and the field's ring shows whole at its edge. */
+export const SlidesChartLabelFocused: StoryObj = opened("slides", async () => {
+  await press("Chart");
+  const dialog = await dialogOpen("New chart");
+  await keyFocus(within(dialog).getByRole("textbox", { name: "Label 1" }));
 });
 
 /** A slide's ⋯ in the rail. */

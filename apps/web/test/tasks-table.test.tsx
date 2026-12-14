@@ -69,7 +69,7 @@ describe("Tarefas' list as a table", () => {
       assignees: [],
     });
     await go(listView(), bare);
-    expect(columns()).toEqual(["title", "project", "label", "priority", "due", "criteria", "pullRequest", "assignee"]);
+    expect(columns()).toEqual(["title", "assignee", "project", "label", "priority", "due", "criteria", "pullRequest"]);
     // Each at its own width, the title taking the room left over; a hairline starts each column after the title.
     expect(track("title")).toBe(`minmax(${title.base}px, 1fr)`);
     expect(track("fill")).toBe("0px");
@@ -82,7 +82,7 @@ describe("Tarefas' list as a table", () => {
 
     const fields = { ...ISSUES_VIEW_DEFAULT.fields, due: false, pullRequest: false };
     await go(listView({ fields }));
-    expect(columns()).toEqual(["title", "project", "label", "priority", "criteria", "assignee"]);
+    expect(columns()).toEqual(["title", "assignee", "project", "label", "priority", "criteria"]);
     expect(track("due")).toBe("0px");
     expect(track("pullRequest")).toBe("0px");
     expect(screen().queryByRole("separator", { name: "Redimensionar a coluna Prazo" })).toBeNull();
@@ -252,6 +252,27 @@ describe("Tarefas' list as a table", () => {
     await settle(3);
     expect(state.issuesView).toEqual(ISSUES_VIEW_DEFAULT);
   });
+
+  test("wider than its box, the table fades at the side with more to see: a column cut at the edge reads as more", async () => {
+    await go();
+    const wrap = document.querySelector<HTMLElement>(".issue-tablewrap") as HTMLElement;
+    expect([wrap.dataset.fadeStart, wrap.dataset.fadeEnd]).toEqual(["false", "false"]);
+    // 1200 wide in a 900 box: at its start the end fades, at its end the start does.
+    const box = (scrollLeft: number) =>
+      Object.defineProperties(wrap, {
+        scrollWidth: { configurable: true, value: 1200 },
+        clientWidth: { configurable: true, value: 900 },
+        scrollLeft: { configurable: true, value: scrollLeft },
+      });
+    for (const [at, flags] of [
+      [0, ["false", "true"]],
+      [300, ["true", "false"]],
+    ] as const) {
+      box(at);
+      await act(async () => wrap.dispatchEvent(new Event("scroll")));
+      expect([wrap.dataset.fadeStart, wrap.dataset.fadeEnd]).toEqual([...flags]);
+    }
+  });
 });
 
 describe("the table's CSS", () => {
@@ -334,7 +355,7 @@ describe("the table's CSS", () => {
     expect(last(declarations(kitTop, ".ac-resize"), "touch-action")).toBe("none");
     expect(last(declarations(kitTop, ".ac-resize--x"), "cursor")).toBe("col-resize");
     expect(last(declarations(kitTop, "html:not([data-pointer]) .ac-resize:focus-visible"), "box-shadow")).toBe(
-      "var(--focus-ring)",
+      "var(--focus-ring-inset)",
     );
     // Wider where there is no hover to find it by (the kit's bar shows there, faint).
     expect(last(declarations(atRule(css, "@media (hover: none)"), ".issue-table__grip"), "width")).toBe("20px");

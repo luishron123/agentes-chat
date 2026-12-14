@@ -720,6 +720,18 @@ Code: engine `code-session-readers.ts`, `task-access.ts` (`everyReaderSql`), `ch
 `onlyReaderOf`), `context.ts`, `context/tools.ts`, `context/items.ts`, `search.ts`, `message-links.ts`; server
 `routes/app/memory.ts`; web `MemoryPage.tsx`.
 
+### 20. No session suggested in the chat (addendum 2026-12-13)
+
+§11's suggestion broke the conversation more than it helped: an agent asked for a fix answered with a card to open a
+session instead of the fix, and people had to stop and choose before anything happened. Agents no longer suggest one.
+`suggest_code_session` is no longer listed for any run, and "How you work" no longer speaks of it
+(`CODE_SESSION_LINE` is gone): asked to change code in a conversation, an agent that programs does it there, as any
+other agent, and a person who wants a session opens one from Code. The cards already in conversations keep working:
+"Abrir sessão" and "Fazer aqui" answer them as before, and the apps still draw them. The tool's name stays known to
+what reads old transcripts (`SUGGEST_CODE_SESSION_TOOL`, `CODE_SESSION_HIDDEN_TOOLS`, the run's tool lists).
+
+Code: engine `code-suggestions.ts` (only the person's answer), `context.ts`, `executor.ts`; server `engine.ts`.
+
 ## Consequences
 
 - The worktree and the diff reuse `mission.worktree` and `exec`. The terminal's folder needs a newer runner (protocol

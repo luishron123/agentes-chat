@@ -3,14 +3,12 @@ import { createHash } from "node:crypto";
 import {
   chmodSync,
   existsSync,
-  linkSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
   statSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
@@ -46,7 +44,6 @@ import { agentSecrets, secretValue } from "../../runner/secrets";
 import { RelayCount } from "../../runner/streams";
 import {
   BROWSER_LEASE_MS,
-  retireLegacyPending,
   Supervisor,
   type SupervisorOptions,
   WORKER_TASKS_FILE,
@@ -3558,58 +3555,6 @@ test.if(posix)("system mode: a Vault key is made in the agent's worker, and its 
   )) as { stdout: string };
   expect(ran.stdout).toBe("ok [secret:STRIPE_KEY]\n");
 });
-
-test.if(posix && process.platform === "linux" && process.getuid?.() === 0)(
-  "upgrade retires old pending keys and boxes without following agent symlinks or losing active values",
-  async () => {
-    const base = path.join(tempDir("legacy-worker-homes-"), "agents");
-    dirs.push(path.dirname(base));
-    const me: AgentUser = { id: ANA.id, user: "ag-a1b2c3d4", uid: 0 };
-    const home = workerHome(base, me);
-    const own = path.join(home, "secrets", "a1b2c3d4");
-    mkdirSync(path.join(own, "keys"), { recursive: true });
-    mkdirSync(path.join(own, "staged"), { recursive: true });
-    writeFileSync(path.join(own, "keys", "legacy-0001"), "old-private-key");
-    writeFileSync(path.join(own, "staged", "legacy-0001"), "old-sealed-box");
-    writeFileSync(path.join(own, "store.json"), '{"secrets":[]}');
-    const outside = path.join(base, "sentinel");
-    mkdirSync(outside);
-    writeFileSync(path.join(outside, "keep"), "untouched");
-    linkSync(path.join(outside, "keep"), path.join(own, "keys", "linked"));
-    retireLegacyPending(base, home, me);
-    expect(existsSync(path.join(own, "keys"))).toBe(false);
-    expect(existsSync(path.join(own, "staged"))).toBe(false);
-    expect(readFileSync(path.join(own, "store.json"), "utf8")).toBe('{"secrets":[]}');
-    expect(readFileSync(path.join(outside, "keep"), "utf8")).toBe("untouched");
-    const broker = setup();
-    expect(
-      await errorCode(() =>
-        broker.sup.secret(
-          {
-            op: "secret",
-            agent: ANA,
-            action: "activate",
-            requestId: "legacy-0001",
-            order: "2026-10-29T00:00:00.000Z|legacy-0001",
-          },
-          scope().scope,
-        ),
-      ),
-    ).toBe("not_found");
-    symlinkSync(outside, path.join(own, "keys"));
-    expect(() => retireLegacyPending(base, home, me)).toThrow();
-    expect(readFileSync(path.join(outside, "keep"), "utf8")).toBe("untouched");
-    mkdirSync(path.join(own, "keys"));
-    writeFileSync(path.join(own, "keys", "replanted"), "old-key");
-    expect(() =>
-      retireLegacyPending(base, home, me, (name) => {
-        if (name !== "keys") return;
-        mkdirSync(path.join(own, "keys"));
-        writeFileSync(path.join(own, "keys", "replanted"), "old-key");
-      }),
-    ).toThrow("recreated");
-  },
-);
 
 test("lines: split across chunks, UTF-8 kept whole, and a line too long is skipped without being held", async () => {
   const stream = new PassThrough();

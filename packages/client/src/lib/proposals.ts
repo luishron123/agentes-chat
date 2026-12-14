@@ -287,15 +287,6 @@ const CHANGED_KEY = {
   skill: "agentActions.skill.updated",
 } as const;
 
-/** "Changed the instructions of <b>Ada</b>": a made change in the words of the agent's other receipts. */
-export function changedSentence(t: TFunction, p: Pick<Proposal, "target">, agentName: (id: string) => string): string {
-  const name = p.target.type === "skill" ? p.target.name : "";
-  return (t as unknown as (key: string, values: Record<string, string>) => string)(CHANGED_KEY[p.target.type], {
-    agentName: p.target.type === "org_context" ? "" : agentName(p.target.agentId),
-    name,
-  });
-}
-
 /**
  * Where one change in a conversation stands (ADR 0219): made or put back; still weighed by the agent's review, or
  * waiting for an admin; left out; waiting for the viewer's click (`applicable`); or overtaken by a newer text.

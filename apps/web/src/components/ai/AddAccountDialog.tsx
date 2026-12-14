@@ -14,13 +14,7 @@ import {
 } from "@agenteschat/client/lib/no-ai";
 import { can } from "@agenteschat/client/lib/permissions";
 import { keyThinks, providerGuess, providerLabel } from "@agenteschat/client/lib/providers";
-import {
-  isRightHand,
-  type SavedKey,
-  savedKeyLine,
-  sceneTeam,
-  settleSavedKey,
-} from "@agenteschat/client/lib/right-hand";
+import { isRightHand, keyResult, type SavedKey, sceneTeam, settleSavedKey } from "@agenteschat/client/lib/right-hand";
 import { Button, DialogFooter, SettingNote } from "@agenteschat/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -41,6 +35,7 @@ import { ProviderKeySelect } from "@/components/ProviderKey";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useToast } from "@/lib/toast";
 import { BandDialog } from "./BandDialog";
+import { ConnectResult, RefusedKey } from "./ConnectResult";
 
 /**
  * "Add account" (Settings › AI accounts): one more AI account in three screens, in the same narrow dialog under the sky
@@ -80,7 +75,13 @@ export function AddAccountDialog({
   const [choice, setChoice] = useState<PlanChoice | null>(start && start !== "key" ? start : null);
   // "API key": its own screen here, never Connect's dialog.
   const [keyOn, setKeyOn] = useState(start === "key");
-  const [keyDone, setKeyDone] = useState<Credential | null>(null);
+  const key = useKeyStep(provider);
+  const keyDone = key.saved?.key ?? null;
+  // What saving it came to, as Connect's screens of their own (ADR 0160, addendum of 2026-12-13): who thinks with it
+  // now, or why its provider refused it. An endpoint none of whose models passed a test yet stays on its step.
+  const thought = keyOn && key.saved && keyThinks(key.saved.key) ? key.saved : undefined;
+  const result = thought && keyResult(t, thought.outcome, thought.key);
+  const failed = keyOn ? key.refused : null;
   // Each "Add another" is a new sign-in from its first step.
   const [round, setRound] = useState(0);
   const [added, setAdded] = useState<MachineAccount | null>(null);
@@ -102,10 +103,13 @@ export function AddAccountDialog({
     setChoice(null);
     setKeyOn(true);
   };
-  // A saved key stays on its screen, the field giving way to what it came to, as in Connect.
-  const screen = keyOn ? "steps" : added ? "done" : choice ? "steps" : "pick";
+  const screen = keyOn ? (thought ? "done" : failed ? "failed" : "steps") : added ? "done" : choice ? "steps" : "pick";
   const title = keyOn
-    ? t("connectAi.title.api_key")
+    ? result
+      ? result.title
+      : failed
+        ? t("connectAi.result.refused")
+        : t("connectAi.title.api_key")
     : added
       ? t("aiAccounts.addFlow.done", { label: accountTitle(t, added) })
       : choice
@@ -117,7 +121,7 @@ export function AddAccountDialog({
   );
   const awake = added !== null || keyDone !== null || (mine.length > 0 && mine.every((a) => !asleep(a.id)));
   const back = keyOn
-    ? keyDone
+    ? keyDone || failed
       ? undefined
       : () => setKeyOn(false)
     : choice && !added && start === undefined
@@ -137,37 +141,64 @@ export function AddAccountDialog({
         day,
         more: mine.length - cast.length,
         ...(keyOn
-          ? { mark: "key" as const, trail: keyDone ? ("done" as const) : ("walk" as const) }
+          ? {
+              mark: "key" as const,
+              trail: failed ? ("failed" as const) : keyDone ? ("done" as const) : ("walk" as const),
+            }
           : choice
             ? { mark: choice, trail: added ? ("done" as const) : ("walk" as const) }
             : {}),
       }}
       actsRef={screen === "steps" && !keyOn ? setFootAt : undefined}
       footer={
-        keyOn
-          ? keyDone && (
+        keyOn ? (
+          failed ? (
+            <DialogFooter>
+              <Button variant="primary" onClick={key.retry}>
+                {t("common.retry")}
+              </Button>
+            </DialogFooter>
+          ) : (
+            keyDone && (
               <DialogFooter>
                 <Button variant="primary" onClick={onClose}>
                   {t("connectAi.done")}
                 </Button>
               </DialogFooter>
             )
-          : added && (
-              <DialogFooter>
-                <Button onClick={another}>
-                  {t("aiAccounts.addFlow.another", { brand: planLabel(t, choice ?? "claude") })}
-                </Button>
-                <Button variant="primary" onClick={onClose}>
-                  {t("connectAi.done")}
-                </Button>
-              </DialogFooter>
-            )
+          )
+        ) : (
+          added && (
+            <DialogFooter>
+              <Button onClick={another}>
+                {t("aiAccounts.addFlow.another", { brand: planLabel(t, choice ?? "claude") })}
+              </Button>
+              <Button variant="primary" onClick={onClose}>
+                {t("connectAi.done")}
+              </Button>
+            </DialogFooter>
+          )
+        )
       }
     >
       {hold ? (
         <PlanHold hold={hold} />
+      ) : keyOn && failed ? (
+        <RefusedKey refusal={failed} />
+      ) : keyOn && thought && result ? (
+        <ConnectResult lines={result.lines}>
+          {thought.outcome?.kind === "other" && (
+            <Button
+              loading={key.makingDefault}
+              disabled={key.makingDefault}
+              onClick={() => void key.forAll(thought.key)}
+            >
+              {t("connectAi.key.useForAll")}
+            </Button>
+          )}
+        </ConnectResult>
       ) : keyOn ? (
-        <KeyStep provider={provider} onSaved={setKeyDone} />
+        <KeyStep step={key} />
       ) : added ? (
         <SettingNote icon="check" live>
           {t("aiHub.order.sub")}
@@ -197,11 +228,12 @@ export function AddAccountDialog({
 }
 
 /**
- * The API key's screen: the maker, its steps and the key, saved here. With no one agent to put it on, it thinks for the
- * agents without an AI of their own, or becomes the workspace's default where the default can't think (`settleSavedKey`,
- * as in Connect); otherwise the line says who still thinks with the other one and offers to use this one for all.
+ * The API key's save, kept by the dialog so its title, its sky and its footer follow what it came to. With no one agent
+ * to put it on, it thinks for the agents without an AI of their own, or becomes the workspace's default where the
+ * default can't think (`settleSavedKey`, as in Connect); otherwise the result says who still thinks with the other one
+ * and offers to use this one for all. A refused key keeps nothing: `retry` empties the field, the maker stays.
  */
-function KeyStep({ provider, onSaved }: { provider?: string; onSaved: (key: Credential) => void }) {
+function useKeyStep(provider: string | undefined) {
   const { t } = useTranslation();
   const { org } = useOrg();
   const api = useApi();
@@ -211,7 +243,8 @@ function KeyStep({ provider, onSaved }: { provider?: string; onSaved: (key: Cred
   const add = useAddCredential(org.id, true);
   const [draft, setDraft] = useState<KeyDraft>(() => ({ provider: providerGuess(undefined, provider), apiKey: "" }));
   const [refused, setRefused] = useState<ReturnType<typeof keyRefusal>>(null);
-  const [saved, setSaved] = useState<{ key: Credential; outcome: SavedKey }>();
+  // Null where settling it failed, which said why.
+  const [saved, setSaved] = useState<{ key: Credential; outcome: SavedKey | null }>();
   const [makingDefault, setMakingDefault] = useState(false);
   const settle = async (key: Credential) => {
     try {
@@ -219,10 +252,10 @@ function KeyStep({ provider, onSaved }: { provider?: string; onSaved: (key: Cred
       setSaved({ key, outcome });
       if (outcome.kind === "made") void qc.invalidateQueries({ queryKey: keys.settings(org.id) });
     } catch (error) {
+      setSaved({ key, outcome: null });
       toast.show(errorText(t, error), "error");
     }
     void qc.invalidateQueries({ queryKey: keys.aiStatus(org.id) });
-    onSaved(key);
   };
   const forAll = async (key: Credential) => {
     setMakingDefault(true);
@@ -252,34 +285,35 @@ function KeyStep({ provider, onSaved }: { provider?: string; onSaved: (key: Cred
       },
     );
   };
-  const savedNote = saved ? (
-    keyThinks(saved.key) ? (
-      <SettingNote
-        icon="check"
-        live
-        action={
-          saved.outcome.kind === "other" && (
-            <Button loading={makingDefault} disabled={makingDefault} onClick={() => void forAll(saved.key)}>
-              {t("connectAi.key.useForAll")}
-            </Button>
-          )
-        }
-      >
-        {saved.key.reused && `${t("settings.keyResaved")} `}
-        {saved.key.check === "unchecked"
-          ? t("connectAi.key.savedUnchecked", { provider: saved.key.label })
-          : savedKeyLine(t, saved.outcome, saved.key)}
-      </SettingNote>
-    ) : (
-      <KeyUntested cred={saved.key} onTested={(key) => setSaved({ ...saved, key })} />
-    )
-  ) : undefined;
+  const retry = () => {
+    setRefused(null);
+    setDraft((d) => ({ ...d, apiKey: "" }));
+  };
+  return {
+    draft,
+    setDraft,
+    saving: add.isPending,
+    refused,
+    saved,
+    setSaved,
+    makingDefault,
+    settle,
+    forAll,
+    save,
+    retry,
+  };
+}
+
+/** The API key's step: the maker, its steps and the key, saved here (`useKeyStep`). */
+function KeyStep({ step }: { step: ReturnType<typeof useKeyStep> }) {
+  const { org } = useOrg();
+  const { draft, setDraft, saved } = step;
   return (
     <div className="arrival-main__steps">
       {!saved && (
         <ProviderKeySelect
           value={draft.provider}
-          disabled={add.isPending}
+          disabled={step.saving}
           onChange={(provider) => setDraft((d) => ({ ...d, provider }))}
         />
       )}
@@ -287,11 +321,14 @@ function KeyStep({ provider, onSaved }: { provider?: string; onSaved: (key: Cred
         draft={draft}
         onDraft={setDraft}
         saved={saved !== undefined}
-        savedNote={savedNote}
-        refused={refused}
-        saving={add.isPending}
-        onSave={save}
-        endpoint={<EndpointForm orgId={org.id} onDone={(key) => void settle(key)} />}
+        savedNote={
+          saved && !keyThinks(saved.key) ? (
+            <KeyUntested cred={saved.key} onTested={(key) => step.setSaved({ ...saved, key })} />
+          ) : undefined
+        }
+        saving={step.saving}
+        onSave={step.save}
+        endpoint={<EndpointForm orgId={org.id} onDone={(key) => void step.settle(key)} />}
       />
     </div>
   );

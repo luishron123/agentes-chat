@@ -12,6 +12,7 @@ import {
   shownCauses,
   taskWaitGroups,
   taskWaitGroupText,
+  waitLeadOf,
 } from "@agenteschat/client/lib/task-manager";
 import {
   agentTasksHref,
@@ -19,6 +20,7 @@ import {
   busyComputers,
   doneTodayOf,
   groupLine,
+  heldRow,
   isHere,
   requestWords,
   rowState,
@@ -291,7 +293,7 @@ describe("by how each stands (direction A)", () => {
 
   test("a list that didn't load says so and offers to try again; a task's screen loads in its rows' shape", () => {
     expect(read("TaskManagerScreen.tsx")).toContain("<LoadFailed onRetry={() => void tasks.refetch()} />");
-    expect(read("AgentTasksScreen.tsx")).toContain("<LoadFailed onRetry={() => void query.refetch()} />");
+    expect(read("AgentTasksScreen.tsx")).toContain('<LoadFailed onRetry={() => void query.refetch()} size="page" />');
     const page = read("TaskScreen.tsx");
     expect(page).toContain("<SkeletonList rows={3} />");
     expect(page).not.toContain("ActivityIndicator");
@@ -437,6 +439,29 @@ describe("a computer's line (ADR 0128)", () => {
       one,
     );
     expect(words(task({ runId: "r2" })).state).toBe("Trabalhando");
+  });
+
+  test("a task's screen has a row to what holds it with nobody to answer: its plan or budget, its computer away", async () => {
+    const t = await translator("pt-BR");
+    const mac = { id: "m1", name: "Mac" };
+    const row = (x: ManagedTask, stopping = NONE) => heldRow(t, x, rowState(x, stopping));
+    const usage = { icon: "chart", label: "Ver uso", href: "/usage" };
+    expect(row(task({ runId: "p", status: "waiting_input", held: "plan", machine: mac }))).toEqual(usage);
+    expect(row(task({ runId: "b", status: "waiting_input", held: "budget" }))).toEqual(usage);
+    expect(row(task({ runId: "o", status: "waiting_input", held: "computer_offline", machine: mac }))).toEqual({
+      icon: "laptop",
+      label: "Abrir o computador",
+      href: "/computer/dev",
+    });
+    // In line: its line's own row (`QueueSheet`), as the web's wait opens it, not a second one.
+    const inLine = task({ runId: "q", status: "waiting_input", held: "computer_busy", machine: mac, line: full });
+    expect(waitLeadOf(inLine)).toEqual({ to: "queue", machineId: "m1" });
+    expect(row(inLine)).toBeNull();
+    // Waiting on a person, working, or asked to stop: nothing holds it but them.
+    expect(row(task({ runId: "a", status: "waiting_input" }))).toBeNull();
+    expect(row(task({ runId: "w" }))).toBeNull();
+    const plan = task({ runId: "s", status: "waiting_input", held: "plan" });
+    expect(row(plan, new Set(["s"]))).toBeNull();
   });
 
   test("a computer on the task manager: how many wait, or room, and how many run", async () => {

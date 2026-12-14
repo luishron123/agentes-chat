@@ -444,7 +444,7 @@ export async function requestLink(
             locale: emailLocale(user.locale),
             surface: surface.name,
             display: shownAs(link),
-            url: `${mailFrom.replace(/\/$/, "")}/org/${home.orgId}/settings/notifications?link=1`,
+            url: `${mailFrom.replace(/\/$/, "")}/org/${home.orgId}/settings/notifications?link=asked`,
           },
         });
       }

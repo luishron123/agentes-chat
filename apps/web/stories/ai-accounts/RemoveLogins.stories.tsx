@@ -16,7 +16,7 @@ const grok = (id: string, label: string) =>
   account(id, { kind: "grok", label, email: "walter@example.com", plan: null, usedBy: [label] });
 
 /** Remove all Grok logins: one confirmation takes every one of the viewer's, on every computer. */
-export const RemoveAllGrok: StoryObj = screen(`/org/${ORG_ID}/settings/usage`, {
+export const RemoveAllGrok: StoryObj = screen(`/org/${ORG_ID}/settings/usage?tab=accounts`, {
   state: thinking,
   prepare: withAccounts([WORK, grok("grok-ada", "Ada"), grok("grok-atlas", "Atlas"), grok("grok-lodi", "Lodi")]),
   play: async () => {

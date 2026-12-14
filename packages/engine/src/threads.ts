@@ -31,6 +31,7 @@ import { quietNoticeSql, repliesCountSql } from "./notices";
 import { readConversationNotifications, resolveNotifications } from "./notifications";
 import { can, type Membership, requirePermission } from "./organizations";
 import { maySql } from "./permissions";
+import { inChannelRun } from "./run-scope";
 import { fileConversationReaderSql, taskReaderSql } from "./task-access";
 
 const { threads, messages, channels, channelMembers } = schema;
@@ -1092,6 +1093,9 @@ export interface ThreadWorkRun {
   waited: string;
 }
 
+/** A person may open a thread under a channel request while its agent is still answering in the channel. */
+const inThread = (run: SQL, root: SQL) => sql`${run}.thread_root_id = ${root} and not ${inChannelRun(run)}`;
+
 /**
  * The runs still on for the listed thread `l`, as JSON (`ThreadWorkRun[]`): its own, and those its runs handed work to
  * in two agents' DM (one hop: the open `agent_consultations` of a run here). Read only for the page's rows.
@@ -1104,7 +1108,7 @@ const threadWorkRunsSql = (orgId: string) => sql`(select coalesce(json_agg(json_
       coalesce(ar.state, ar.transcript)->'waitingForBrain'->>'code' as code, coalesce(ar.started_at, ar.created_at) as started,
       ${waitSinceIn("ar")} as waited
     from ${schema.agentRuns} ar
-    where ar.org_id = ${orgId}::uuid and ar.thread_root_id = l.id and ar.status in ${ACTIVE_RUN}
+    where ar.org_id = ${orgId}::uuid and ${inThread(sql`ar`, sql`l.id`)} and ar.status in ${ACTIVE_RUN}
     union all
     select hr.agent_id, hr.status, hr.waiting_machine_id is not null, ${outageIn("hr")},
       coalesce(hr.state, hr.transcript)->'waitingForBrain'->>'code',
@@ -1112,7 +1116,7 @@ const threadWorkRunsSql = (orgId: string) => sql`(select coalesce(json_agg(json_
     from ${schema.agentRuns} ar
     join ${schema.agentConsultations} hc on hc.org_id = ${orgId}::uuid and hc.asker_run_id = ar.id and hc.status = 'open'
     join ${schema.agentRuns} hr on hr.id = hc.target_run_id and hr.status in ${ACTIVE_RUN}
-    where ar.org_id = ${orgId}::uuid and ar.thread_root_id = l.id
+    where ar.org_id = ${orgId}::uuid and ${inThread(sql`ar`, sql`l.id`)}
   ) x)`;
 
 const WAIT_OF: Partial<Record<NonNullable<ReturnType<typeof workStateOf>>, ThreadWait>> = {
@@ -1203,7 +1207,7 @@ async function queryThreads(
         or exists (select 1 from ${messages} am where am.org_id = ${orgId}::uuid and am.thread_id = l.id
           and am.author_agent_id = ${input.agentId}::uuid)
         or exists (select 1 from ${schema.agentRuns} ar2 where ar2.org_id = ${orgId}::uuid
-          and ar2.thread_root_id = l.id and ar2.agent_id = ${input.agentId}::uuid))`
+          and ${inThread(sql`ar2`, sql`l.id`)} and ar2.agent_id = ${input.agentId}::uuid))`
     : sql``;
   // One channel's list: an administrator reads it without being in it (ADR 0151). The Threads page stays their own.
   const inList = input.channelId
@@ -1247,7 +1251,7 @@ async function queryThreads(
               and not (cx.id = any(t.context_excluded_message_ids))
           ) end as context_count,
           exists (select 1 from ${schema.agentRuns} ar where ar.org_id = ${orgId}::uuid
-            and ar.thread_root_id = root.id and (ar.status in ('queued', 'running')
+            and ${inThread(sql`ar`, sql`root.id`)} and (ar.status in ('queued', 'running')
               or exists (select 1 from ${schema.agentConsultations} hc
                 join ${schema.agentRuns} hr on hr.id = hc.target_run_id and hr.status in ('queued', 'running')
                 where hc.org_id = ${orgId}::uuid and hc.asker_run_id = ar.id and hc.status = 'open'))) as working,

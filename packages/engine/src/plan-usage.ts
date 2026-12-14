@@ -5,7 +5,7 @@ import {
   type PlanWindow,
   type PlanWindowKind,
 } from "@agenteschat/adapters";
-import { and, type Database, eq, gte, inArray, isNull, or, schema, sql } from "@agenteschat/db";
+import { and, type Database, eq, gte, inArray, isNull, lt, or, schema, sql } from "@agenteschat/db";
 import { nanoUsdToUsd, pricedModelOf, summedCostNanoUsd } from "@agenteschat/providers";
 import { modelLimitOf } from "@agenteschat/providers/plans";
 import { agentIdsWithDetails, canTalkTo, speakerFor } from "./audience";
@@ -175,7 +175,7 @@ async function readUsage(
   db: Database,
   orgId: string,
   since: Date,
-  opts: { agentId?: string; hourly?: boolean; planOnly?: boolean } = {},
+  opts: { agentId?: string; hourly?: boolean; planOnly?: boolean; until?: Date } = {},
 ): Promise<UsageRow[]> {
   // A literal, never a parameter: Postgres must see the same expression in the select and the group by.
   const fmt = sql.raw(opts.hourly ? `'YYYY-MM-DD"T"HH24'` : `'YYYY-MM-DD'`);
@@ -208,6 +208,7 @@ async function readUsage(
       and(
         eq(usageRecords.orgId, orgId),
         gte(usageRecords.createdAt, since),
+        ...(opts.until ? [lt(usageRecords.createdAt, opts.until)] : []),
         sql`${usageRecords.agentId} is not null`,
         // A plan's rows, the router's too (they spend its limits), and the agent's own calls: Jev's and the router's
         // on a key are recorded with its id but are no API use of its own (`agentBudgetsThisMonth`).
@@ -596,6 +597,20 @@ function accountUsage(
     ...(money ? { equivalentUsd: equivalent === null ? null : nanoUsdToUsd(equivalent) } : {}),
   };
 }
+
+export type { Context as UsageContext, UsageRow };
+/** What the usage overview (`usage-overview.ts`, ADR 0296) reads the same way as these views. */
+export {
+  accountOf as usageAccountOf,
+  currentKey as currentAccountKey,
+  hourlySince as hourlyPlanRows,
+  loadContext as loadUsageContext,
+  partsOf as planWindowParts,
+  readUsage as readUsageRows,
+  usageForView as planUsageForView,
+  windowRows as planWindowRows,
+  windowStart as planWindowStart,
+};
 
 // ── Configurações › Uso ──────────────────────────────────────────────────────
 

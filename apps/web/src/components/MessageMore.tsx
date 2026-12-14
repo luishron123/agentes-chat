@@ -111,9 +111,14 @@ export function useMessageMenu(
   const marks = useReviewMarks();
   const marked = marks.ids.includes(message.id);
   // An agent's chart can go on a board as a widget (ADR 0135): the first one the message has that reads as one.
+  // Fast guard: skip markdown fence scanning on the ~99% of messages that contain no fenced code block.
   const chart = useMemo(
     () =>
-      message.author.type === "agent" && message.author.id && !message.local && !options.readOnly
+      message.author.type === "agent" &&
+      message.author.id &&
+      !message.local &&
+      !options.readOnly &&
+      message.body.includes("```")
         ? (chartBlocksOf(message.body).find((b) => chartBlockToWidgetSpec(b) !== null) ?? null)
         : null,
     [message.author.type, message.author.id, message.local, message.body, options.readOnly],

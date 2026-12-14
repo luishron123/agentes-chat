@@ -6,7 +6,7 @@
  * how the phone is left for later. An owner with no password is offered one (in the window, signed in): the phone
  * needs none, but other computers do, or a code from a device signed in.
  */
-import { Button, Icon, PixelSpinner, QrCode } from "@agenteschat/ui";
+import { Button, Icon, InfoHint, PixelSpinner, QrCode } from "@agenteschat/ui";
 import { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useHost } from "../../app";
@@ -112,20 +112,23 @@ export function Phone({ onDone }: { onDone: () => void }) {
             <PixelSpinner size={16} color="sky" />
           )}
         </span>
+        {/* Titles only: why Tailscale too waits behind its ⓘ. */}
         <ol className="dk-first__numbered">
           <li>
             <b>{t("desktop.first.run.phone1")}</b>
-            <small>{t("desktop.first.run.phone1Text")}</small>
           </li>
           {way === "tailscale" && (
             <li>
-              <b>{t("desktop.first.run.phone2")}</b>
-              <small>{t("desktop.first.run.phone2Text")}</small>
+              <span className="ac-hintline">
+                <b>{t("desktop.first.run.phone2")}</b>
+                <InfoHint name={t("common.about", { label: t("desktop.first.run.phone2") })}>
+                  {t("desktop.first.run.phone2Text")}
+                </InfoHint>
+              </span>
             </li>
           )}
           <li>
             <b>{t("desktop.first.run.phone3")}</b>
-            <small>{t("desktop.first.run.phone3Text")}</small>
           </li>
         </ol>
       </div>

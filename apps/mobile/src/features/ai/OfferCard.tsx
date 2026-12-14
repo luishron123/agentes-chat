@@ -46,6 +46,7 @@ import { openWebPath } from "../links/open-web";
 import { openedFromCard } from "../settings/install-from-card";
 import { useDirectory, useMeId } from "../shared/hooks";
 import { PersonLimitNote } from "../usage/people";
+import { AgentPackageCard } from "./AgentPackageCard";
 import { OfferApprovals } from "./OfferApprovals";
 import { OfferPeople } from "./OfferPeople";
 import { OfferShell } from "./OfferShell";
@@ -61,6 +62,7 @@ import { OfferShell } from "./OfferShell";
 export function OfferCard({ message: m }: { message: Message }) {
   const card = actionCardOf(m.meta);
   if (m.author.type !== "agent" || !card) return null;
+  if (card.kind === "agent_package") return <AgentPackageCard message={m} card={card} />;
   if (card.kind === "connect_app") return <ConnectApp card={card} messageId={m.id} />;
   if (card.kind === "invite_people") return <Invite card={card} />;
   if (card.kind === "proxy_setup") return <ProxyOffer card={card} messageId={m.id} />;
@@ -344,20 +346,21 @@ function OpenScreen({ message, card }: { message: Message; card: Extract<Card, {
       lead={lead}
       foot={
         <AskFoot>
-          <AskButtons
-            primary={
-              <Button
-                variant="primary"
-                size="card"
-                wide
-                wrap
-                label={button}
-                disabled={!allowed}
-                onPress={() => (here ? router.push(here as never) : openWebPath(`/org/${orgId}${web ?? ""}`))}
-              />
-            }
-          />
-          {allowed ? null : (
+          {/* Who may not open it reads why, with no dead button over the line that says it. */}
+          {allowed ? (
+            <AskButtons
+              primary={
+                <Button
+                  variant="primary"
+                  size="card"
+                  wide
+                  wrap
+                  label={button}
+                  onPress={() => (here ? router.push(here as never) : openWebPath(`/org/${orgId}${web ?? ""}`))}
+                />
+              }
+            />
+          ) : (
             <Text variant="footnote" tone="muted">
               {t("rightHand.open.notAllowed")}
             </Text>

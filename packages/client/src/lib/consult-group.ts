@@ -2,8 +2,9 @@ import type { TFunction } from "i18next";
 import type { ConsultationCloseReason, MessageConsultation, RunConsultation, WorkView } from "../api/types";
 import { consultationsOf } from "./consultations";
 import { runErrorText } from "./errors";
+import { clockAt } from "./format";
 import { isMediaAfterReply } from "./media";
-import { noticeOf } from "./notices";
+import { consultationOfNotice, noticeOf } from "./notices";
 import { reachHandoffs } from "./reach";
 
 /**
@@ -16,7 +17,8 @@ import { reachHandoffs } from "./reach";
 
 /**
  * Where one question is. `waiting`: the consulted agent waits on a person; `offline`: for its computer or its AI
- * provider to come back (still out, paused, on no one); `handedOn`: its part done, it waits on agents it handed
+ * provider to come back, or its plan or budget to renew (still out, paused, on no one); `handedOn`: its part done, it
+ * waits on agents it handed
  * some to; `queued`: its run waits for a worker. Closed: `answered`; `delivered`, a heads-up that needed no answer;
  * `noReply`, its run ended without replying; `stopped`, by a person; `neverStarted`, no run of it got going; `failed`
  * or `expired` otherwise.
@@ -72,7 +74,8 @@ export function consultLineState(
   if (c.status === "failed" || c.status === "expired") return endedState(c.closeReason) ?? c.status;
   // Past its deadline the worker closes it within a minute: show it as it will be.
   if (Date.parse(c.expiresAt) < now) return "expired";
-  if (c.waiting === "computer" || c.waiting === "outage") return "offline";
+  if (c.waiting === "computer" || c.waiting === "outage" || c.waiting === "plan" || c.waiting === "budget")
+    return "offline";
   if (c.waiting === "agents") return "handedOn";
   if (c.waiting === "queued") return "queued";
   return c.waiting ? "waiting" : "working";
@@ -92,7 +95,11 @@ export function consultLineKey(state: ConsultLineState, c: Pick<RunConsultation,
     case "offline":
       return c.waiting === "outage"
         ? ("chat.consultGroup.waitingProvider" as const)
-        : ("chat.consultGroup.waitingComputer" as const);
+        : c.waiting === "plan"
+          ? ("chat.consultGroup.waitingPlan" as const)
+          : c.waiting === "budget"
+            ? ("chat.consultGroup.waitingBudget" as const)
+            : ("chat.consultGroup.waitingComputer" as const);
     case "handedOn":
       return "chat.consultGroup.waitingAgents" as const;
     case "queued":
@@ -118,26 +125,37 @@ export function consultLineKey(state: ConsultLineState, c: Pick<RunConsultation,
 export const consultAskedKey = (c: Pick<RunConsultation, "kind">) =>
   isNote(c) ? ("chat.consultation.wrote" as const) : ("chat.consultation.asked" as const);
 
+type PairKey = Pick<ConsultPairItem, "agentId" | "consultedAgentId" | "status">;
+
 /**
- * A run's questions as their rows: several agents asked at once share one row, and a second question to the same agent
- * is a row of its own, so a row opens one exchange with each agent it names.
+ * An earlier exchange a later one between the same two may stand for: answered. One still out, or one that failed or
+ * got no answer, keeps its own line, so a failure is never hidden behind a later exchange's state.
  */
-export function consultRows<T extends Pick<ConsultPairItem, "agentId" | "consultedAgentId">>(
-  items: readonly T[],
-): T[][] {
+export const foldsAway = (c: Pick<ConsultPairItem, "status">) => c.status === "answered";
+
+/**
+ * A run's questions as their rows: several agents asked at once share one row. A second question to the same agent
+ * joins the row only once the earlier one was answered (`foldsAway`: the row says the newest, its dialog offers each
+ * exchange); otherwise it is a row of its own.
+ */
+export function consultRows<T extends PairKey>(items: readonly T[]): T[][] {
   const rows: T[][] = [];
   for (const c of items) {
-    const row = rows.find((r) => !r.some((x) => samePair(x, c)));
+    const row = rows.find((r) => !r.some((x) => !foldsAway(x) && samePair(x, c)));
     if (row) row.push(c);
     else rows.push([c]);
   }
   return rows;
 }
 
-const samePair = (
+export const samePair = (
   a: Pick<ConsultPairItem, "agentId" | "consultedAgentId">,
   b: Pick<ConsultPairItem, "agentId" | "consultedAgentId">,
 ) => a.consultedAgentId === b.consultedAgentId && (!a.agentId || !b.agentId || a.agentId === b.agentId);
+
+/** A row's items less the answered ones a later exchange between the same two stands for: what its line says. */
+export const newestPerPair = <T extends PairKey>(items: readonly T[]): T[] =>
+  items.filter((c, i) => !foldsAway(c) || !items.slice(i + 1).some((x) => samePair(x, c)));
 
 /** The conversation's questions by the run that asked them, each run's oldest first. */
 export function groupsByRun(list: readonly RunConsultation[]): Map<string, RunConsultation[]> {
@@ -216,6 +234,24 @@ export const pairItemOf = (c: MessageConsultation): ConsultPairItem => ({
   answeredAt: null,
 });
 
+/** A handed work as its dialog's choice, until the conversation's list has its question whole. Null: an older server. */
+export function workPairItem(w: WorkView): ConsultPairItem | null {
+  if (!w.handedBy) return null;
+  return {
+    id: w.handedBy.consultationId,
+    kind: "note",
+    agentId: w.handedBy.agentId,
+    consultedAgentId: w.agentId,
+    status: w.status === "done" ? "answered" : w.status === "queued" || w.status === "live" ? "open" : "failed",
+    waiting: null,
+    question: w.title,
+    answer: null,
+    expiresAt: "9999-12-31T00:00:00Z",
+    createdAt: w.startedAt,
+    answeredAt: w.finishedAt,
+  };
+}
+
 const CLOSED_STATUSES: ReadonlySet<string> = new Set(["answered", "expired", "failed"]);
 
 /**
@@ -260,7 +296,11 @@ function pairOpenKey(state: ConsultLineState, c: ConsultPairItem) {
     case "offline":
       return c.waiting === "outage"
         ? ("chat.consultPair.waitingProvider" as const)
-        : ("chat.consultPair.waitingComputer" as const);
+        : c.waiting === "plan"
+          ? ("chat.consultPair.waitingPlan" as const)
+          : c.waiting === "budget"
+            ? ("chat.consultPair.waitingBudget" as const)
+            : ("chat.consultPair.waitingComputer" as const);
     case "handedOn":
       return "chat.consultPair.handedOn" as const;
     case "queued":
@@ -278,13 +318,12 @@ export interface ConsultPair {
   faces: { agentId: string; off: boolean }[];
   /** The question a click opens: the first still out, else the first. */
   opens: string;
-  /** What the slot after the names says, if anything: "perguntando", "1 de 3", "não respondeu". */
+  /** What the slot after the names says, if anything: "perguntando", "1 de 3 responderam", "não respondeu". */
   word: {
     key:
       | ReturnType<typeof pairOpenKey>
       | "chat.consultPair.waitingYourApproval"
       | "chat.consultPair.waitingYourAnswer"
-      | "chat.consultGroup.progress"
       | ReturnType<typeof endedPairKey>
       | "chat.consultPair.someAnswered";
     values?: { done: number; total: number };
@@ -343,7 +382,7 @@ export function consultPair(
         ? { key: you === "approval" ? "chat.consultPair.waitingYourApproval" : "chat.consultPair.waitingYourAnswer" }
         : one
           ? { key: pairOpenKey(state, first) }
-          : { key: "chat.consultGroup.progress", values: { done: summary.closed, total: summary.total } },
+          : { key: "chat.consultPair.someAnswered", values: { done: summary.answered, total: summary.total } },
       tone: you ? "you" : waits ? "wait" : "live",
       seconds: Number.isNaN(from) ? null : Math.max(1, Math.round((now - from) / 1000)),
     };
@@ -402,6 +441,14 @@ export interface ConsultChoice {
  * exchange. `askerId`: the row's asker; in an exchange the other agent may have asked too.
  */
 export function consultChoices(group: readonly ConsultPairItem[], now: number, askerId?: string): ConsultChoice[] {
+  // The same two talked more than once: one choice per exchange ("Pergunta 17:17", "Tarefa 19:31").
+  if (byExchange(group))
+    return group.map((c) => ({
+      agentId: askerId && c.agentId && c.consultedAgentId === askerId ? c.agentId : c.consultedAgentId,
+      opens: c.id,
+      state: consultLineState(c, now),
+      item: c,
+    }));
   const out = new Map<string, ConsultChoice>();
   // The asker's own questions come first, so the exchange opens on one it asked and its dialog keeps naming it.
   const rank = (c: ConsultPairItem, s: ConsultLineState) =>
@@ -428,11 +475,48 @@ export function consultPivot(
   return items.every((i) => i.consultedAgentId === first.consultedAgentId) ? first.consultedAgentId : first.agentId;
 }
 
-/** The choice a question of the group belongs to: the agent it was asked of, or that asked it back. */
+/** A group that holds two or more exchanges between the same two agents: its dialog offers each exchange. */
+export const byExchange = (group: readonly PairKey[]) => newestPerPair(group).length < group.length;
+
+/** An exchange's choice in a dialog `byExchange`: "Pergunta 17:17", "Tarefa 19:31". */
+export const consultExchangeKey = (c: Pick<ConsultPairItem, "kind">) =>
+  isNote(c) ? ("chat.consultPair.exchangeNote" as const) : ("chat.consultPair.exchangeQuestion" as const);
+
+/**
+ * A dialog choice's words: the agent's name; with several exchanges between the same two, the exchange ("Pergunta
+ * 17:17"), named too when the row mixes agents ("Theo · Pergunta 17:17"), so no two choices read the same.
+ */
+export function consultChoiceLabel(
+  t: TFunction,
+  locale: string,
+  ch: ConsultChoice,
+  choices: readonly ConsultChoice[],
+  nameOf: (agentId: string) => string,
+): string {
+  if (!byExchange(choices.map((x) => x.item))) return nameOf(ch.agentId);
+  const time = ch.item.createdAt ? clockAt(locale, ch.item.createdAt) : "";
+  const exchange = t(consultExchangeKey(ch.item), { time }).trim();
+  return new Set(choices.map((x) => x.agentId)).size > 1
+    ? t("chat.consultPair.exchangeOf", { name: nameOf(ch.agentId), exchange })
+    : exchange;
+}
+
+/**
+ * A line's exchanges for its dialog, in the line's order: as the conversation's list has them now, else as the line
+ * had them (`own`: one past the list's end, or while the list loads), so every exchange it stands for has its choice.
+ */
+export const lineItems = (
+  ids: readonly string[],
+  listed: readonly ConsultPairItem[] | undefined,
+  own: (id: string) => ConsultPairItem | undefined,
+): ConsultPairItem[] => ids.flatMap((id) => listed?.find((c) => c.id === id) ?? own(id) ?? []);
+
+/** The choice a question of the group belongs to: its own, else the agent it was asked of, or that asked it back. */
 export function consultChoiceOf(choices: readonly ConsultChoice[], group: readonly ConsultPairItem[], id: string) {
   const c = group.find((x) => x.id === id);
-  return choices.find(
-    (ch) => ch.opens === id || (c !== undefined && (c.consultedAgentId === ch.agentId || c.agentId === ch.agentId)),
+  return (
+    choices.find((ch) => ch.opens === id) ??
+    choices.find((ch) => c !== undefined && (c.consultedAgentId === ch.agentId || c.agentId === ch.agentId))
   );
 }
 
@@ -486,6 +570,34 @@ export function consultReasonText(
           ? say(WAITED_KEYS[reason as keyof typeof WAITED_KEYS])
           : say("chat.consultReason.neverStarted");
   return say("chat.consultReason.again", { why, name: asker });
+}
+
+/**
+ * Whom the team's right hand worked for when another agent asked it, and whose AI it took (`thoughtWith`), as one
+ * quiet line: "for Walter · Ada's Grok". `nameOf`: a person's first name as the viewer's directory has it; a name it
+ * lacks is left out, never guessed. Null when the server said nothing.
+ */
+export function thoughtWithLine(
+  t: TFunction,
+  took: RunConsultation["thoughtWith"],
+  nameOf: (userId: string) => string | undefined,
+): string | null {
+  if (!took) return null;
+  const say = t as unknown as (key: string, options?: Record<string, unknown>) => string;
+  const person = took.personId ? nameOf(took.personId) : undefined;
+  const who = took.personId
+    ? person
+      ? say("chat.consultWho.for", { name: person })
+      : null
+    : say("chat.consultWho.nobody");
+  // Their own plan: "for Walter · Grok", the name said once.
+  const owner = took.planOwnerId && took.planOwnerId !== took.personId ? nameOf(took.planOwnerId) : undefined;
+  const ai = took.plan
+    ? owner
+      ? say("chat.consultWho.planOf", { plan: took.plan, owner })
+      : took.plan
+    : say("chat.consultWho.key");
+  return [who, ai].filter(Boolean).join(" · ");
 }
 
 /**
@@ -755,6 +867,8 @@ export interface ConsultPlaces {
   standIns: ReadonlyMap<string, RunConsultation>;
   /** The actual asker of a copied report, including hand-offs made in an agent-only conversation. */
   byReport: ReadonlyMap<string, Pick<RunConsultation, "id" | "agentId">>;
+  /** By the id of the first work a message's lines draw: the exchanges right above that its line stands for. */
+  earlier: ReadonlyMap<string, readonly ConsultPairItem[]>;
 }
 
 /**
@@ -851,5 +965,90 @@ export function placeConsults(
     else landed.add(id);
   }
   for (const id of landed) elsewhere.add(id);
-  return { works, elsewhere, folds, relayed, standIns, byReport };
+  const places = { works, elsewhere, folds, relayed, standIns, byReport };
+  const anchorOf = anchor === "first" ? firstOf : lastOf;
+  return { ...places, earlier: foldIntoHandOffs(rows, list, live, anchorOf, places) };
+}
+
+/**
+ * A hand-off line stands for the answered exchanges between the same two agents right above it: their own lines draw
+ * nothing, its dialog offers each (`earlier`, by the work's id, oldest first). Right above: nothing drawn between
+ * them but the asking agent's own messages (the one that handed it over, the one that asked) and those exchanges'
+ * own notices. A person's or another agent's message, any other line, or an exchange that didn't end answered
+ * (`foldsAway`: a failure keeps its line) keeps the lines above it apart. A failed hand-off never takes others in.
+ */
+function foldIntoHandOffs(
+  rows: readonly PlacedRow[],
+  list: readonly RunConsultation[],
+  live: ReadonlySet<string>,
+  anchorOf: ReadonlyMap<string, string>,
+  places: {
+    works: Map<string, WorkView[]>;
+    elsewhere: Set<string>;
+    folds: Map<string, ConsultNoticeFold>;
+    relayed: ReadonlySet<string>;
+    standIns: Map<string, RunConsultation>;
+  },
+): Map<string, ConsultPairItem[]> {
+  const { works, elsewhere, folds, relayed, standIns } = places;
+  const earlier = new Map<string, ConsultPairItem[]>();
+  if (works.size === 0) return earlier;
+  const byId = new Map(list.map((c) => [c.id, c] as const));
+  const byRun = groupsByRun(list);
+  const at = new Map(rows.map((r, i) => [r.id, i] as const));
+  // Newest first: the newest line takes in every one above it, earlier hand-off lines included.
+  const homes = [...works.keys()].sort((a, b) => (at.get(b) ?? 0) - (at.get(a) ?? 0));
+  for (const home of homes) {
+    const w = works.get(home)?.[0];
+    const asker = w?.handedBy?.agentId;
+    const from = at.get(home);
+    if (!w || !asker || w.status === "failed" || from === undefined) continue;
+    const theirs = (c: Pick<ConsultPairItem, "agentId" | "consultedAgentId" | "status">) =>
+      c.agentId === asker && c.consultedAgentId === w.agentId && foldsAway(c);
+    const askers = (r: PlacedRow) => r.author.type === "agent" && r.author.id === asker;
+    const taken: ConsultPairItem[] = [];
+    const take: (() => void)[] = [];
+    for (let i = from; i >= 0; i--) {
+      const r = rows[i] as PlacedRow;
+      if (i < from) {
+        const under = works.get(r.id);
+        if (under) {
+          if (!under.every((x) => x.handedBy?.agentId === asker && x.agentId === w.agentId && x.status === "done"))
+            break;
+          taken.unshift(
+            ...under.flatMap((x) => (x.handedBy && byId.get(x.handedBy.consultationId)) || workPairItem(x) || []),
+          );
+          take.push(() => works.delete(r.id));
+        }
+        const fold = folds.get(r.id);
+        const stand = standIns.get(r.id);
+        if (stand) {
+          if (!theirs(stand)) break;
+          taken.unshift(stand);
+          take.push(() => standIns.delete(r.id));
+        } else if (fold?.fold === "line" || fold?.fold === "card") {
+          const notice = consultationOfNotice(r.meta);
+          const item =
+            fold.fold === "line"
+              ? fold.consultation
+              : notice && { ...pairItemOf(notice.consultation), agentId: notice.askerId };
+          if (!item || !theirs(item)) break;
+          taken.unshift(item);
+          take.push(() => folds.set(r.id, { fold: "hide" }));
+        } else if (!relayed.has(r.id) && !fold && !askers(r)) break;
+      } else if (!askers(r)) break;
+      // Its run's pair row, right above it.
+      const runId = r.agentRunId;
+      if (!runId || anchorOf.get(runId) !== r.id || live.has(runId)) continue;
+      if (consultationsOf(r.meta).some((c) => !byId.has(c.consultationId))) break;
+      const own = (byRun.get(runId) ?? []).filter((c) => !elsewhere.has(c.id));
+      if (!own.every(theirs)) break;
+      taken.unshift(...own);
+      for (const c of own) take.push(() => elsewhere.add(c.id));
+    }
+    if (taken.length === 0) continue;
+    for (const done of take) done();
+    earlier.set(w.id, taken);
+  }
+  return earlier;
 }

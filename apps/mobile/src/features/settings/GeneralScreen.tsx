@@ -18,7 +18,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { AccessibilityInfo, StyleSheet, TextInput, type TextInputInstance, View } from "react-native";
+import { AccessibilityInfo, ScrollView, StyleSheet, TextInput, type TextInputInstance, View } from "react-native";
 import { useOrg } from "@/providers/org";
 import {
   Button,
@@ -37,7 +37,6 @@ import { router } from "@/ui/navigation";
 import { MemoryFix } from "../agents/AgentProfileScreen";
 import { WorkspaceApprovalsRow } from "../agents/ApprovalsLevelRow";
 import { useMemoryOriginText } from "../agents/useMemoryOriginText";
-import { Note } from "../ai/parts";
 import { ZoneList } from "../me/AccountPage";
 import { PHOTO_MAX_BASE64, photoContentType } from "../me/logic";
 import { useProblemReports } from "../report/ReportProblemButton";
@@ -50,7 +49,7 @@ import { SheetHostProvider, useSheet } from "../shared/SheetHost";
 import { overLimit, TextArea } from "../shared/TextArea";
 import { AccentRow } from "./AccentRow";
 import { missingIdeas, nameOnLeave, withIdea, zoneLabel } from "./logic";
-import { chooseAction, Gap, SettingsPage, Uploading } from "./parts";
+import { chooseAction, Gap, ReadOnlyNote, SettingsPage, Uploading } from "./parts";
 
 /** The workspace's logo at the top of Geral (`OrgAvatar`'s corners: one cut, the other three round). */
 const LOGO = 84;
@@ -318,9 +317,7 @@ export function GeneralScreen() {
       hint={{ name: t("common.about", { label: t("settings.timezone") }), text: t("settings.timezoneHelp") }}
       {...(editable ? { onPress: () => router.push("/settings/zone") } : {})}
     >
-      <Text variant="callout" numberOfLines={1}>
-        {zoneLabel(timezone || "UTC", i18n.language)}
-      </Text>
+      <Text variant="callout">{zoneLabel(timezone || "UTC", i18n.language)}</Text>
     </GroupedField>
   );
   const actionCheck = t(modeKey(org, "settings.actionCheck"));
@@ -378,7 +375,8 @@ export function GeneralScreen() {
         onChangeText={changeContext}
         onBlur={flushContext}
         editable={editable}
-        placeholder={t(modeKey(org, "settings.contextPlaceholder"))}
+        // An example to whoever writes it; to a member who can't, it read as what the agents know.
+        {...(editable ? { placeholder: t(modeKey(org, "settings.contextPlaceholder")) } : {})}
         accessibilityLabel={t(modeKey(org, "settings.context"))}
         minHeight={168}
       />
@@ -415,11 +413,7 @@ export function GeneralScreen() {
       }
       frozen={settingsFrozen(org, "general")}
     >
-      {!editable ? (
-        <View style={styles.note}>
-          <Note icon="lock">{t("settings.readOnly")}</Note>
-        </View>
-      ) : null}
+      {!editable ? <ReadOnlyNote /> : null}
       {/* The form fills from the settings: until they come, the rows' shape (typing into an empty form would be lost). */}
       {!settings.data ? (
         settings.isError ? (
@@ -598,11 +592,12 @@ export function TelemetryScreen() {
       <Gap />
       {report ? (
         <GroupedList>
-          <View style={styles.code}>
+          {/* Its lines whole, sliding sideways where one is wider than the card: a wrapped value lost its indent. */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.code}>
             <Text selectable style={[styles.mono, { color: c.ink }]}>
               {JSON.stringify(report, null, 2)}
             </Text>
-          </View>
+          </ScrollView>
         </GroupedList>
       ) : telemetry.isError ? (
         <LoadFailed onRetry={() => void refetch()} />
@@ -631,7 +626,6 @@ export function OrgZonePage() {
 }
 
 const styles = StyleSheet.create({
-  note: { paddingHorizontal: 4, paddingTop: 10 },
   logo: { alignItems: "center", gap: 8, paddingTop: 14, paddingBottom: 14 },
   logoBusy: {
     width: LOGO,
@@ -646,6 +640,6 @@ const styles = StyleSheet.create({
   ideas: { gap: 8, paddingTop: 10 },
   ideasLead: { paddingHorizontal: 16 },
   ideaRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  code: { paddingHorizontal: 14, paddingVertical: 12 },
+  code: { padding: 16 },
   mono: { fontFamily: MONO, fontSize: 12, lineHeight: 17 },
 });

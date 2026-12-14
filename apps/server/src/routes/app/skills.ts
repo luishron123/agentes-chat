@@ -286,7 +286,7 @@ export function skillDepsOf(deps: AppDeps): SkillDeps {
     github: {
       connectors: {
         db,
-        keyWrappers: [deps.adapters.keyWrapper, ...deps.adapters.legacyKeyWrappers],
+        keyWrappers: [deps.adapters.keyWrapper],
         oauthApps: connectorOAuthApps(deps.config),
         publicUrl: deps.config.PUBLIC_URL,
         http: deps.extras?.http,

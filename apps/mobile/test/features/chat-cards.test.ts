@@ -19,15 +19,15 @@ describe("a reply's tools sit last", () => {
     expect(
       ascending(
         at(row, [
-          "{openerPart}\n                        {words}\n                      </>\n                    )}",
+          "{openerPart}\n                          {words}\n                        </>\n                      )}",
           "<Receipts message={m} onTap={onTap} onLongPress={press} />",
-          "{cards}\n                {/* Its tools after",
+          "{cards}\n                  {/* Its tools after",
           "<TurnTools",
           "<SavedTools",
           "<NoAiCard message={m} />",
           // The foot is the reply's last part: only the double tap's one-time hint follows it in the body (the time a
           // pull shows and the 👍 over the row are outside it).
-          "{foot}\n              </RowParts>\n              {hintNode}\n            </>\n          )}\n        </RowLanes>\n",
+          "{foot}\n                </RowParts>\n              </EventPillStart.Provider>\n              {hintNode}\n            </>\n          )}\n        </RowLanes>\n",
         ]),
       ),
     ).toBe(true);
@@ -45,7 +45,7 @@ describe("a reply's tools sit last", () => {
     const row = source("MessageRow.tsx");
     const [toolsAt, footAt] = at(row, [
       "<SavedTools\n",
-      "{foot}\n              </RowParts>\n              {hintNode}\n            </>\n          )}\n        </RowLanes>\n",
+      "{foot}\n                </RowParts>\n              </EventPillStart.Provider>\n              {hintNode}\n            </>\n          )}\n        </RowLanes>\n",
     ]);
     const last = row.slice(toolsAt, footAt);
     for (const card of [
@@ -180,8 +180,8 @@ describe("a question between two agents", () => {
     );
     expect(source("MessageRow.tsx")).toContain("const helping = useRowConsultsPart(m.channelId, (list) =>");
     expect(source("ConsultGroup.tsx")).not.toContain("useRowConsults(");
-    expect(source("ConsultGroup.tsx")).toContain("consultPair(items, now, several ? undefined : askerId,");
-    // A second question to the same agent is a card of its own.
+    expect(source("ConsultGroup.tsx")).toContain("consultPair(shown, now, several ? undefined : askerId,");
+    // A second question to the same agent is a card of its own while the first is out, else it folds into it.
     expect(source("ConsultGroup.tsx")).toContain("consultRows(items).map(");
     expect(source("ConsultationScreen.tsx")).toContain("useExchangeConversation(");
     expect(source("ConsultationScreen.tsx")).toContain('label={t("chat.consultPanel.whole")}');
@@ -362,10 +362,17 @@ describe("a plan account on the phone (IA e uso): its own usage screen, opened f
     expect(detail).not.toContain("usageViews.moreAgents");
     expect(detail).toContain("shareCells(t, i18n.language, window, a)");
     expect(detail).toMatch(/onPress=\{\(\) => router\.push\(`\/agent-usage\/\$\{a\.agentId\}`/);
-    // Without an account's list inside, each window says when it renews under its bar; the age only once it matters.
+    // Without an account's list inside, each window says when it renews under its bar (with its part, on one caption
+    // line); the age only once it matters.
     const parts = source("../usage/parts.tsx");
     expect(
-      ascending(at(parts, ["!children ? (", "{children}\n      {children && renews ?", "planAgeShown(usage, now)"])),
+      ascending(
+        at(parts, [
+          "!children ? text.resets(w.resetsAt)",
+          "{children}\n      {children && renews ?",
+          "planAgeShown(usage, now)",
+        ]),
+      ),
     ).toBe(true);
   });
 

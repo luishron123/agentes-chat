@@ -81,7 +81,10 @@ export function ApprovalRead({
     <div className="rqp">
       <p className="ib-read__who">
         <Trans
-          i18nKey={approval.canDecide ? "approval.asksYou" : "approval.asksAny"}
+          // Decided or run out, it asked: the inbox row's own words.
+          i18nKey={
+            !pending ? "notifications.what.approval" : approval.canDecide ? "approval.asksYou" : "approval.asksAny"
+          }
           values={{ name }}
           components={{ b: <b /> }}
           {...TYPED_VALUES}

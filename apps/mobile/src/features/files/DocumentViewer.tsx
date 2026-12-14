@@ -1,6 +1,8 @@
 import { type ArtifactDetail, isLiveFileKind, useApi, useArtifact } from "@agenteschat/client";
 import { formatJson, highlightCode } from "@agenteschat/client/lib/code";
+import { whoSees } from "@agenteschat/client/lib/drive";
 import { isJsonFile, mediaKindOfArtifact } from "@agenteschat/client/lib/files";
+import { keepWhole } from "@agenteschat/client/lib/format";
 import { isolatedPage } from "@agenteschat/client/lib/isolated-page";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
@@ -19,7 +21,7 @@ import { useTalkFocus } from "../live-files/talk/hooks";
 import { FileTalkLine } from "../live-files/talk/TalkLine";
 import { chooseAction } from "../settings/parts";
 import { LoadFailed } from "../shared/FirstUse";
-import { useColors, useDirectory, useOrgId } from "../shared/hooks";
+import { useColors, useDirectory, useMeId, useOrgId } from "../shared/hooks";
 import { copyText, PushedHeader, successHaptic } from "../shared/parts";
 import { useFileActions } from "./actions";
 import { FileVoice } from "./FileVoice";
@@ -33,7 +35,7 @@ import { fileText } from "./source";
 /**
  * A file opened from a message, the Drive or a link: a screen pushed with the platform's push. Its bar is the native
  * one: back, the file's name with its line under it ("Documento · 4 KB · Theo"), and two buttons: Enviar cópia (the
- * system's share sheet with the file) and the "…" with Compartilhar (who sees it and its link, ADR 0157), Copiar texto
+ * system's share sheet with the file) and the "…" with Baixar, Compartilhar (who sees it and its link, ADR 0157), Copiar texto
  * and Ver no Drive (the system's own menu on iOS, the app's list of the same choices on Android). Under it the file
  * itself, the screen's whole width: Markdown and text drawn by the app, a page in a web view, a PDF page by page by
  * the system's own renderer (`PdfPages`), an Office file as the server read it (ADR 0198: a workbook in the
@@ -60,6 +62,7 @@ export function DocumentViewer({
   const { t } = useTranslation();
   const orgId = useOrgId();
   const dir = useDirectory();
+  const meId = useMeId() ?? "";
   const line = useFileLine();
   const toast = useToast();
   const query = useArtifact(orgId, id, version);
@@ -103,6 +106,7 @@ export function DocumentViewer({
   // A block or a vote lives in its conversation, not in the Drive (ADR 0113): nothing to share or find there.
   const inDrive = detail?.inDrive !== false;
   const choices: HeaderMenuItem[] = [
+    { icon: "down", sf: "arrow.down.to.line", label: t("artifacts.download"), onPress: () => void actions.download() },
     ...(inDrive
       ? [
           {
@@ -148,27 +152,30 @@ export function DocumentViewer({
           disabled: actions.busy !== null,
           onPress: () => void actions.share(),
         },
-        ...(choices.length > 0
-          ? [
-              {
-                icon: "more" as const,
-                sf: "ellipsis" as const,
-                label: t("mobile.files.more"),
-                menu: choices,
-                // Android: the same choices in the app's list (iOS opens the menu from the button itself).
-                onPress: () => chooseAction(info?.name ?? "", choices, t("mobile.common.cancel")),
-              },
-            ]
-          : []),
+        {
+          icon: "more",
+          sf: "ellipsis",
+          label: t("mobile.files.more"),
+          disabled: actions.busy !== null,
+          menu: choices,
+          onPress: () => chooseAction(info?.name ?? "", choices, t("mobile.common.cancel")),
+        },
       ]
     : [];
 
   return (
     <>
-      {/* The file's name as the bar's title; what it is and who sent it, the line under it. */}
+      {/* The file's name as the bar's title; the line under it, who sees a private one first (a narrow bar cuts the
+          line's end), then what it is and who sent it. */}
       <PushedHeader
         title={info?.name ?? ""}
-        subtitle={info && detail ? line(info, [dir.nameOf(detail.createdBy)]) : undefined}
+        subtitle={
+          info && detail
+            ? [keepWhole(whoSees(t, detail, dir.nameOf, meId) ?? ""), line(info, [dir.nameOf(detail.createdBy)])]
+                .filter(Boolean)
+                .join(" · ")
+            : undefined
+        }
         actions={bar}
       />
       {query.isError && !detail ? (

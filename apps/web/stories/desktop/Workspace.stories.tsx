@@ -1,11 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
+import { island } from "@/lib/island";
+import { fakeMachinesOf } from "../../test/fake-api";
+import { notification } from "../../test/fakes/notifications";
 import { ADA_ID, ENG_ID, ORG_ID, screen } from "../app";
 import { dialogOpen, press, rightClick } from "../plays";
 import { edited, openNav } from "../shell/shell";
 
 // The workspace in the desktop app's main window: the page draws the window's title bar (desktop.css), with room for
-// a Mac's window buttons, which the system draws over its left end and no picture shows.
+// a Mac's window buttons, which the system draws over its left end and no picture shows. On Windows the page draws the
+// window's minimize, maximize and close too, at the bar's right end (ADR 0306).
 const meta = {
   title: "Desktop/Web app/Workspace",
   tags: ["fixed-size"],
@@ -14,6 +18,8 @@ const meta = {
       route: "/org/$orgId/c/$channelId",
       desktop: [
         "routes/org.$orgId.tsx#OrgLayout",
+        "components/DesktopTitleBar.tsx#DesktopTitleBar",
+        "components/DesktopWindowButtons.tsx#DesktopWindowButtons",
         "pages/ChannelPage.tsx#ChannelView",
         "components/WebPush.tsx#PushAskInline",
         "components/Sidebar.tsx#SettingsEntry",
@@ -21,7 +27,9 @@ const meta = {
         "components/Sidebar.tsx#WorkspaceMenuOptions",
         "components/Sidebar.tsx#MenuWorkspaces",
         "css/:root",
-        "css/html[data-desktop=mac]:not([data-fullscreen], :fullscreen)",
+        "css/html[data-desktop=mac]:not([data-fullscreen], :fullscreen), html[data-window-buttons]:not([data-system-bar], [data-fullscreen], :fullscreen)",
+        "css/html[data-window-buttons]:not([data-system-bar], [data-fullscreen], :fullscreen)",
+        "css/html[data-window-buttons]:not([data-system-bar], [data-fullscreen]) .ni-wrap",
         "css/html[data-desktop]",
         "css/.titlebar",
         "css/(min-width: 761px) html[data-desktop] .titlebar",
@@ -65,11 +73,23 @@ export const PersonalWorkspace: StoryObj = screen(path, { state: personal, deskt
 PersonalWorkspace.name = "Title bar over a personal workspace";
 
 /**
- * Windows keeps the system's own title bar above the page: no room for window buttons in the page's. A Mac's window in
- * full screen draws the same, its buttons hidden.
+ * On Windows the page's bar is the window's only one: the sidebar toggle at its start, the window's minimize, maximize
+ * and close at its end, which the page draws (ADR 0306). A Mac's window in full screen starts the bar the same, its
+ * buttons hidden.
  */
 export const Windows: StoryObj = screen(path, { desktop: { platform: "windows" } });
 Windows.name = "Title bar on Windows";
+
+/** The window maximized: the middle button restores it. */
+export const WindowsMaximized: StoryObj = screen(path, { desktop: { platform: "windows", maximized: true } });
+WindowsMaximized.name = "Title bar on Windows, maximized";
+
+/**
+ * The system's own title bar back above the page (a page shown before it said it draws the window's buttons): the page
+ * draws none, and what reaches the window's top starts there again.
+ */
+export const WindowsSystemBar: StoryObj = screen(path, { desktop: { platform: "windows", systemBar: true } });
+WindowsSystemBar.name = "Title bar on Windows under the system's own";
 
 /** Linux painting in software: glass turns solid (a menu over the messages, no blur) and the skies stand still. */
 export const Linux: StoryObj = screen(path, {
@@ -154,9 +174,51 @@ export const WorkspaceMenu: StoryObj = screen(path, {
 });
 WorkspaceMenu.name = "Workspace menu with other servers";
 
+/** On Windows the menu over the whole window keeps its × under the window's buttons, out of their corner. */
+export const WorkspaceMenuOnWindows: StoryObj = screen(path, {
+  desktop: { platform: "windows" },
+  play: async () => {
+    await openNav();
+    const [button] = await page().findAllByRole("button", { name: "Acme workspace menu" }, { timeout: 5000 });
+    await userEvent.click(button as HTMLElement);
+    // The menu's own ×: the window's close has the same name, outside the menu.
+    const menu = await page().findByRole("dialog", {}, { timeout: 5000 });
+    await expect(await within(menu).findByRole("button", { name: "Close" })).toBeVisible();
+  },
+});
+WorkspaceMenuOnWindows.name = "Workspace menu on Windows";
+
+/**
+ * A notice arrives on a page with no conversation header: on Windows, as on a Mac, the island stays in the bar's middle,
+ * clear of the window's buttons. Held still: notices leave after a few seconds.
+ */
+export const IslandOnWindows: StoryObj = screen(`/org/${ORG_ID}/home`, {
+  desktop: { platform: "windows" },
+  play: async () => {
+    island.pause("story", true);
+    island.arrive(
+      notification({
+        id: "n-reply",
+        kind: "agent_reply",
+        actors: [{ type: "agent", id: ADA_ID }],
+        source: { channelId: ENG_ID, messageId: "m-1" },
+        latest: { text: "The release notes are ready for a look." },
+        updatedAt: "2026-10-14T13:43:00Z",
+      }),
+    );
+    await waitFor(() => expect(document.querySelector(".ni__pill")).not.toBeNull(), { timeout: 5000 });
+  },
+});
+IslandOnWindows.name = "Notice island on Windows";
+
 /** The agent's computer: its window centres in the room under the title bar, not in the whole window. */
 export const ComputerWindow: StoryObj = screen(`/org/${ORG_ID}/agents/${ADA_ID}`, {
   desktop: {},
+  // On a self-hosted server an agent with no computer has nothing to open: Ada gets one.
+  prepare: async (api) => {
+    const machine = fakeMachinesOf.get(api)?.pair({ id: "m-mini", name: "Mac mini", os: "darwin" });
+    if (machine) await api.sandbox.setTarget(ORG_ID, ADA_ID, machine.id);
+  },
   play: async () => {
     await press("Open");
     await dialogOpen();

@@ -47,6 +47,7 @@ import {
 import { router } from "@/ui/navigation";
 import { ChatWallpaper, useWallpaperName, WallpaperThumb } from "../chat/ChatWallpaper";
 import {
+  bubbleFace,
   bubbleFill,
   CHAT_TEXT,
   CHAT_TEXT_MAX_SCALE,
@@ -119,6 +120,9 @@ function PreviewRow({ line, first, dm, color }: { line: Line; first: boolean; dm
           style={[
             bubbled ? lookRows.bubble : styles.bubble,
             { backgroundColor: (bubbled && look.fill) || c.bubble },
+            bubbled
+              ? { backgroundImage: bubbleFace(look.fill || c.bubble, scheme === "dark", tone === "strong") }
+              : null,
             bubbleShadow,
           ]}
         >
@@ -161,7 +165,14 @@ function PreviewRow({ line, first, dm, color }: { line: Line; first: boolean; dm
       <View style={styles.body}>
         {bubbled ? (
           <View
-            style={[lookRows.bubble, { backgroundColor: lifted ? WALLPAPER_LIFT[scheme] : c.bubble }, bubbleShadow]}
+            style={[
+              lookRows.bubble,
+              {
+                backgroundColor: lifted ? WALLPAPER_LIFT[scheme] : c.bubble,
+                backgroundImage: bubbleFace(lifted ? WALLPAPER_LIFT[scheme] : c.bubble, scheme === "dark"),
+              },
+              bubbleShadow,
+            ]}
           >
             {dm ? null : nameText}
             <View style={styles.bubbleLine}>
@@ -727,8 +738,8 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     columnGap: 8,
   },
-  stamp: { flexDirection: "row", alignItems: "center", height: 16, marginLeft: "auto" },
-  meTime: { flexDirection: "row", justifyContent: "flex-end", height: 16 },
+  stamp: { flexDirection: "row", alignItems: "center", minHeight: 16, marginLeft: "auto" },
+  meTime: { flexDirection: "row", justifyContent: "flex-end", minHeight: 16 },
   // A grouped card, as `GroupedList`'s.
   card: { borderRadius: 14, overflow: "hidden" },
   choices: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 4 },

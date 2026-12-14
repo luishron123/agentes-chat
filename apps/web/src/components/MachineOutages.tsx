@@ -28,7 +28,7 @@ import {
   DialogBody,
   DialogFooter,
   EventPillAction,
-  Icon,
+  HintLine,
   Locked,
   OptionList,
   type OptionListItem,
@@ -141,19 +141,6 @@ function OutageNotice({
                 : t("outage.title", { name: o.name, ago: timeAgo(t, o.offlineSince, now) })}
         </b>
         <span>{sub}</span>
-      </span>
-      <span className="outage__crew">
-        {o.agents.map((a) => (
-          <AgentAvatar
-            key={a.agentId}
-            agentId={a.agentId}
-            name={t("outage.asleep", { name: a.name })}
-            size="sm"
-            state="idle"
-            expression="closed"
-            labelled
-          />
-        ))}
       </span>
       <span className="outage__acts">
         <Button asChild variant="ghost" size="sm">
@@ -302,35 +289,40 @@ export function SwitchComputerDialog({
             />
           )}
           {!firstOpen && <p className="small muted outage-dialog__none">{t("outage.dialog.none")}</p>}
-          <p className="outage-dialog__h outage-dialog__h--gap">{t("outage.dialog.who")}</p>
+          <p className="outage-dialog__h outage-dialog__h--gap">
+            <HintLine
+              name={t("common.about", { label: t("outage.dialog.who") })}
+              hint={t("outage.dialog.hint", { name: o.name })}
+            >
+              {t("outage.dialog.who")}
+            </HintLine>
+          </p>
           <div className="outage-dialog__who">
             {o.agents.map((a) => {
               const check = `${id}-${a.agentId}`;
               const waiting = waitingText(t, a.waiting);
               return (
                 <label key={a.agentId} htmlFor={check} className="outage-dialog__agent">
-                  <Checkbox
-                    id={check}
-                    aria-label={a.name}
-                    checked={picked.includes(a.agentId)}
-                    onCheckedChange={(on) =>
-                      setPicked((p) => (on ? [...p, a.agentId] : p.filter((x) => x !== a.agentId)))
-                    }
-                  />
-                  <AgentAvatar agentId={a.agentId} name={a.name} size="sm" state="idle" expression="closed" />
-                  <span className="outage-dialog__name">{a.name}</span>
+                  <span className="outage-dialog__line">
+                    <Checkbox
+                      id={check}
+                      aria-label={a.name}
+                      checked={picked.includes(a.agentId)}
+                      onCheckedChange={(on) =>
+                        setPicked((p) => (on ? [...p, a.agentId] : p.filter((x) => x !== a.agentId)))
+                      }
+                    />
+                    <AgentAvatar agentId={a.agentId} name={a.name} size="sm" state="idle" expression="closed" />
+                    <span className="outage-dialog__name">{a.name}</span>
+                  </span>
                   {waiting && <small>{waiting}</small>}
                 </label>
               );
             })}
           </div>
-          <p className="outage-dialog__hint ac-iconline">
-            <Icon name="info" size={16} />
-            <span>{t("outage.dialog.hint", { name: o.name })}</span>
-          </p>
         </DialogBody>
       </Locked>
-      <DialogFooter bar note={t("outage.dialog.note", { name: o.name })}>
+      <DialogFooter bar>
         <Button onClick={() => onOpenChange(false)}>{t("outage.dialog.cancel")}</Button>
         <Button variant="primary" disabled={picked.length === 0 || !value} loading={move.isPending} onClick={submit}>
           {t("outage.dialog.submit", { count: picked.length })}

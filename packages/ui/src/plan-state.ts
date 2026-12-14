@@ -76,6 +76,11 @@ export interface PlanMeterText {
   /** The same past `PLAN_STALE_MS`: "desatualizado, de há 7 h". */
   stale(iso: string): string;
   /**
+   * Windows read too long ago (`windowStale`), by name, in place of their number: "semana: última leitura há 22 h".
+   * Never a bare "semana atualizado há 22 h", which reads as a number gone missing.
+   */
+  lastRead(windows: string, iso: string): string;
+  /**
    * The full meter's heading over a model group's quotas (`modelQuota`): "Só Claude and GPT"; null, over the
    * account's own, "Todos os modelos". Absent: the windows stay one list, each by its own name.
    */
@@ -293,7 +298,7 @@ export function planLine(usage: PlanMeterUsage, text: PlanMeterText, now = Date.
   const at = planCheckedAt(usage) ?? usage.at;
   const old = now - Date.parse(at);
   const shown = rows.slice(0, LINE_WINDOWS);
-  // Windows read too long ago say only that, once, after the known ones: "5h 12% · semana atualizado há 2 d".
+  // Windows read too long ago say only that, once, after the known ones: "5h 12% · semana: última leitura há 2 d".
   const unsure = shown.filter((w) => w.stale);
   const oldest = unsure.map((w) => windowReadAt(usage, w) ?? at).sort()[0];
   const stale = old > PLAN_STALE_MS || unsure.length > 0;
@@ -313,10 +318,14 @@ export function planLine(usage: PlanMeterUsage, text: PlanMeterText, now = Date.
     age,
     line: join([
       ...shown.filter((w) => !w.stale).map((w) => `${text.short(w)} ${w.used}%`),
-      oldest ? `${unsure.map((w) => text.short(w)).join(", ")} ${text.ago(oldest)}` : null,
+      oldest ? text.lastRead(unsure.map((w) => text.short(w)).join(", "), oldest) : null,
     ]),
     title: [
-      ...rows.map((w) => join([`${text.window(w)} ${windowAmount(usage, w, text)}`, reset(w)])),
+      ...rows.map((w) =>
+        w.stale
+          ? text.lastRead(text.window(w), windowReadAt(usage, w) ?? at)
+          : join([`${text.window(w)} ${windowAmount(usage, w, text)}`, reset(w)]),
+      ),
       ...(credits ? [`${credits.name} ${credits.amount}`] : []),
     ].join("\n"),
     alert:

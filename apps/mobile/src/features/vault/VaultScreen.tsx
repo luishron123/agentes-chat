@@ -10,7 +10,6 @@ import { serverUrl } from "@/lib/server";
 import {
   Button,
   Chip,
-  EmptyState,
   Filters,
   GroupedFooter,
   GroupedHeader,
@@ -28,7 +27,7 @@ import { ROW_TILE } from "@/ui/IconTile";
 import { router } from "@/ui/navigation";
 import { openPage } from "../ai/parts";
 import { Gap, SettingsPage } from "../settings/parts";
-import { FirstUse, LoadFailed } from "../shared/FirstUse";
+import { FirstUse, LoadFailed, NoResults } from "../shared/FirstUse";
 import { useColors, useNow, useOrgId } from "../shared/hooks";
 import { Loaded, MONO, successHaptic } from "../shared/parts";
 import { SiteIcon } from "../shared/SiteIcon";
@@ -73,7 +72,7 @@ export function VaultScreen() {
   if (!data) {
     return (
       <SettingsPage title={title}>
-        {vault.isError ? <LoadFailed onRetry={() => void vault.refetch()} /> : <SkeletonList rows={4} />}
+        {vault.isError ? <LoadFailed onRetry={() => void vault.refetch()} size="page" /> : <SkeletonList rows={4} />}
       </SettingsPage>
     );
   }
@@ -179,9 +178,11 @@ export function VaultScreen() {
         : {})}
     >
       <Loaded>
-        <GroupedFooter>{t("settings.sectionText.vault")}</GroupedFooter>
+        {/* Each tab says what it holds under it: no line for the whole page over the tabs. */}
         <View style={styles.tabs}>
           <Segmented
+            wide="fit"
+            size="page"
             items={[
               { key: "team", label: t("mobile.vault.tab.team"), count: counts.team },
               { key: "personal", label: t("mobile.vault.tab.personal"), count: counts.personal },
@@ -286,20 +287,14 @@ function Items({
             <Gap />
           )}
           {shown.length === 0 ? (
-            <EmptyState
-              size="inline"
-              title={t("mobile.vault.noResults", { q: q.trim() })}
-              action={
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  label={t("filters.clearAll")}
-                  onPress={() => {
-                    setQ("");
-                    setKind("all");
-                  }}
-                />
-              }
+            <NoResults
+              icon="filter"
+              title={q.trim() ? t("mobile.vault.noResults", { q: q.trim() }) : t("vault.list.noMatch")}
+              label={t("filters.clearAll")}
+              onPress={() => {
+                setQ("");
+                setKind("all");
+              }}
             />
           ) : (
             <>
@@ -336,7 +331,8 @@ function Items({
           <GroupedList>
             {mayAdd ? (
               <GroupedRow
-                icon="key"
+                // Pasted or read from a file: not a key of the list's.
+                icon="paste"
                 label={t("vault.env.open")}
                 chevron
                 onPress={() => router.push(vaultHref.env(tab) as never)}
@@ -346,7 +342,7 @@ function Items({
               icon="laptop"
               label={t("mobile.vault.import.title")}
               sub={t("mobile.vault.import.text")}
-              subLines={4}
+              subLines={2}
               media
               chevron
               onPress={() => openPage(webSettingsUrl(serverUrl(), orgId, "vault"))}
@@ -498,7 +494,8 @@ function ConnectionRow({ icon, conn, now }: { icon: IconName; conn: VaultConnect
 const styles = StyleSheet.create({
   bulk: { flexDirection: "row", gap: 10 },
   grow: { flex: 1, minWidth: 0 },
-  tabs: { paddingTop: 20, paddingBottom: 4, paddingHorizontal: 4 },
+  // On the page's edge, where the cards under them start.
+  tabs: { paddingTop: 8, paddingBottom: 4 },
   search: { paddingTop: 12, paddingBottom: 4 },
   // The pills scroll to the screen's edges; their row has its own inset.
   filters: { marginHorizontal: -16, paddingTop: 10, paddingBottom: 10 },

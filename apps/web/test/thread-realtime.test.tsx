@@ -528,7 +528,10 @@ describe("other conversations shown as a thread", () => {
   });
 
   test("a board: a reply in a task's conversation moves its card's count, the conversation closed", async () => {
-    const api = createFakeApi(seedState());
+    const state = seedState();
+    const api = createFakeApi(state);
+    // Replies I haven't read: the card says how many messages (a conversation all read is no news on a card).
+    state.unreadTasks = [{ issueId: (await api.issues.get(ORG_ID, 131)).id, unread: 1, mentions: 0 }];
     const conversation = {
       channelId: "tc",
       rootId: "root_r",

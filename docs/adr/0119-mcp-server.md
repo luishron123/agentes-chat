@@ -180,8 +180,9 @@ Vault's reads), C (everything else, and a test that keeps parity).
    task text, comments, page and file bodies, a webhook call's body) comes back as `untrusted_text`; a confidential
    message is its stub (`stubOf`).
 
-7. **The size of `tools/list`.** With every scope it stays under the test's 60,000 characters: 35,000 after A,
-   49,000 after B, 58,600 after C. Lengths, counts and ids are checked by refinements `tools/list` doesn't print
+7. **The size of `tools/list`.** With every scope it stays under the test's 60,027 characters: 35,000 after A,
+   49,000 after B, 58,600 after C (60,000 until chat_actions' mark_unread added 27). Lengths, counts and ids are
+   checked by refinements `tools/list` doesn't print
    (`text`, `int`, `list`, `ID` in `writes.ts`), a field has a description only where its name doesn't say it, and a
    tool's description says in one line what each action needs. C's tools take their fields in one `fields` object,
    listed by the `describe_actions` read tool.
@@ -192,3 +193,34 @@ Vault's reads), C (everything else, and a test that keeps parity).
    (the MCP answers the billing link, payment stays on Stripe's page); delivering a sealed secret (it is sealed in the
    person's browser). C's parity test lists each of these routes with its reason, and fails on any app route that is in
    neither its covered list nor this one.
+
+## Addendum (2026-12-09): a program on this computer, shown calmly
+
+The consent page showed every program on the computer (Claude Code, VS Code, Gemini CLI) with a red alert saying its
+name wasn't confirmed, plus a notice that any program there could take the access: the most common sign-in looked
+like an attack, which no other app's consent screen does for a program on the person's own computer.
+
+1. **Its name in the title, where it runs under it.** A `loopback` request reads "**Claude Code** wants to access your
+   account", "A program on this computer" under it, with the computer's mark (never a brand). One with no name keeps
+   "A program **on this computer**", and the lines that would name it leave the name out ("Send messages as you", "You
+   can go back to the program"). Nothing can confirm a local program's name: any program on the computer can start a
+   sign-in with a known app's `client_id` and a port of its own. So the name is shown as the program's own, never with
+   a brand's mark, and the note before the buttons (3) names it.
+2. **No reserved-name flag for a program on this computer** (`appIdentity`): it has no address to check the name
+   against. The flag, and its red alert, stay for a site whose unverified name borrows a known one.
+3. **One quiet note, the spec's warning for a program on this computer.** The MCP authorization spec (2025-11-25,
+   Client ID Metadata Document Security, "Localhost Redirect URI Risks") says an authorization server SHOULD display
+   additional warnings for `localhost`-only redirect URIs and MUST clearly display the redirect URI's hostname. A
+   program on this computer gets its own line in place of the general one, naming the program the person should have
+   just used, "Continue only if you just started this in Claude Code", with "Returns to localhost:PORT" under it: a
+   muted line, no box, no red. Any other app reads "Continue only if you started this connection just now", with where
+   the browser returns when the page hasn't already said it (a verified app's host is the address it returns to). The
+   access options carry their titles only, since the "can" list under them says what the chosen one gives, and the
+   line about disconnecting in Settings went: the "App connected" email links to the list.
+
+## Addendum (2026-12-13): a `manage` connection's messages are the person's words (changes §7)
+
+`send_to_agent` and `send_message` through a connection holding `manage` no longer carry `meta.readOutside`: they are
+the person's own words, as if typed in the app (ADR 0250, amendment of 2026-12-13), so an agent may set a routine, a
+rule or a memory from them as from the app. A `write`-only connection's messages stay outside content as §7 says.
+`meta.via` and the "sent through" line are unchanged. `add_memory` (addendum of 2026-11-02 §5) is unchanged.

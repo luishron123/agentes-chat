@@ -87,6 +87,40 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       throw new ConfigError([`SURFACE_BRIDGE_TOKEN must differ from ${other}`]);
     }
   }
+  const voiceSet = [config.VOICE_SERVICE_URL, config.VOICE_SERVICE_TOKEN, config.VOICE_BRIDGE_TOKEN].filter(Boolean);
+  if (voiceSet.length > 0 && voiceSet.length < 3) {
+    throw new ConfigError([
+      "VOICE_SERVICE_URL, VOICE_SERVICE_TOKEN and VOICE_BRIDGE_TOKEN go together: set all three or none",
+    ]);
+  }
+  const replySet = [
+    config.VOICE_REPLY_URL,
+    config.VOICE_REPLY_API_KEY,
+    config.VOICE_REPLY_MODEL,
+    config.VOICE_REPLY_PRICES,
+  ].filter(Boolean);
+  if (replySet.length > 0 && replySet.length < 4) {
+    throw new ConfigError([
+      "VOICE_REPLY_URL, VOICE_REPLY_API_KEY, VOICE_REPLY_MODEL and VOICE_REPLY_PRICES go together: set all four or none",
+    ]);
+  }
+  if (config.VOICE_REPLY_STYLE && replySet.length === 0) {
+    throw new ConfigError([
+      "VOICE_REPLY_STYLE needs VOICE_REPLY_URL, VOICE_REPLY_API_KEY, VOICE_REPLY_MODEL and VOICE_REPLY_PRICES",
+    ]);
+  }
+  // Each token opens one door: equal to another, the voice service could walk through that one too.
+  for (const other of [
+    "OPERATOR_API_TOKEN",
+    "OPERATOR_API_READ_TOKEN",
+    "OPERATOR_API_REVEAL_TOKEN",
+    "SURFACE_BRIDGE_TOKEN",
+    "VOICE_SERVICE_TOKEN",
+  ] as const) {
+    if (config.VOICE_BRIDGE_TOKEN && config.VOICE_BRIDGE_TOKEN === config[other]) {
+      throw new ConfigError([`VOICE_BRIDGE_TOKEN must differ from ${other}`]);
+    }
+  }
   if (config.MACHINE_PROVISIONING === "external" && config.HOST_COMPUTER_TOKEN) {
     throw new ConfigError([
       "HOST_COMPUTER_TOKEN can't be set with MACHINE_PROVISIONING=external: every workspace gets its own computer, and no other computer joins it",
@@ -125,10 +159,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       "SERVER_ROLE=worker needs a PostgreSQL DATABASE_URL: the built-in database serves one process",
     ]);
   }
-  // Product analytics: a key or a cookie domain alone means it was meant on.
-  if (!config.ANALYTICS_API_URL && (config.ANALYTICS_API_KEY || config.ANALYTICS_COOKIE_DOMAIN)) {
-    throw new ConfigError(["ANALYTICS_API_KEY and ANALYTICS_COOKIE_DOMAIN need ANALYTICS_API_URL"]);
-  }
   // Half a pair means the bot check was meant to be on: it never runs quietly off.
   if (Boolean(config.TURNSTILE_SITE_KEY) !== Boolean(config.TURNSTILE_SECRET_KEY)) {
     throw new ConfigError(["TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY go together: set both, or neither"]);
@@ -158,12 +188,16 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
 
 /**
  * Product analytics as this server runs it (`ANALYTICS_*`): the collector's address, its key (this server's alone,
- * never sent to an app), and the names and domain of the web tracker's cookies. Null: none.
+ * never sent to an app), the names and domain of the web tracker's cookies, and the web app's extra script. Null: none.
  */
 export function productAnalyticsOf(
   config: Pick<
     Config,
-    "ANALYTICS_API_URL" | "ANALYTICS_API_KEY" | "ANALYTICS_COOKIE_PREFIX" | "ANALYTICS_COOKIE_DOMAIN"
+    | "ANALYTICS_API_URL"
+    | "ANALYTICS_API_KEY"
+    | "ANALYTICS_COOKIE_PREFIX"
+    | "ANALYTICS_COOKIE_DOMAIN"
+    | "ANALYTICS_WEB_SCRIPT_URL"
   >,
 ): ProductAnalyticsSetup | null {
   if (!config.ANALYTICS_API_URL) return null;
@@ -172,7 +206,27 @@ export function productAnalyticsOf(
     key: config.ANALYTICS_API_KEY ?? null,
     cookiePrefix: config.ANALYTICS_COOKIE_PREFIX,
     cookieDomain: config.ANALYTICS_COOKIE_DOMAIN ?? null,
+    webScriptUrl: config.ANALYTICS_WEB_SCRIPT_URL ?? null,
   };
+}
+
+const ANALYTICS_SETTINGS = [
+  "ANALYTICS_API_URL",
+  "ANALYTICS_API_KEY",
+  "ANALYTICS_COOKIE_PREFIX",
+  "ANALYTICS_COOKIE_DOMAIN",
+  "ANALYTICS_WEB_SCRIPT_URL",
+] as const;
+
+/**
+ * The `ANALYTICS_*` set in `env` that this server leaves unused: not valid (the schema reads them as unset), or with
+ * no collector (`ANALYTICS_API_URL`). Product analytics is optional, so none of them stops the server: it warns.
+ */
+export function unusedAnalyticsSettings(
+  env: Record<string, string | undefined>,
+  config: Pick<Config, (typeof ANALYTICS_SETTINGS)[number]>,
+): string[] {
+  return ANALYTICS_SETTINGS.filter((name) => env[name] && (!config.ANALYTICS_API_URL || config[name] !== env[name]));
 }
 
 export interface ProductAnalyticsSetup {
@@ -180,6 +234,8 @@ export interface ProductAnalyticsSetup {
   key: string | null;
   cookiePrefix: string;
   cookieDomain: string | null;
+  /** `ANALYTICS_WEB_SCRIPT_URL`. */
+  webScriptUrl: string | null;
 }
 
 /** The support chat (`SUPPORT_CHAT_*`): its origin and tokens, or null unless all three are set. */

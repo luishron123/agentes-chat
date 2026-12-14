@@ -87,7 +87,7 @@ export const openAtOf = (prefs: ChatPrefs | undefined): ChatOpenAt => prefs?.ope
 export const CHAT_RHYTHM: Record<ChatStyle, { part: number; turn: number; card: number; block: number }> = {
   left: { part: 8, turn: 20, card: 8, block: 4 },
   comfortable: { part: 8, turn: 20, card: 8, block: 4 },
-  bubbles: { part: 8, turn: 16, card: 8, block: 1 },
+  bubbles: { part: 8, turn: 20, card: 8, block: 1 },
   compact: { part: 4, turn: 8, card: 8, block: 1 },
 };
 

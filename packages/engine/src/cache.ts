@@ -145,6 +145,12 @@ export const caches = {
    */
   membership: new TtlCache<unknown>(5_000),
   /**
+   * Channel read authorization (`requireChannelAccess`, `orgId:userId:channelId`) for normal channels and DMs.
+   * Opening a conversation fires 6–7 channel-scoped reads in parallel; caching for 5s (invalidated immediately on
+   * any channel, channel-member, membership or standing change) collapses 7 heavy joins into 1.
+   */
+  channelAccess: new TtlCache<unknown>(5_000, 20_000),
+  /**
    * A signed-in request's session and person, by its signed session cookie (the server's `sessionOf`): a tab's polls
    * and lists read them once every few seconds instead of a session and a user row each. A session that ends or
    * changes is forgotten here and in every process at once: by its token (`${token}.`) from Better Auth's hooks, all
@@ -202,6 +208,12 @@ caches.channels.followers.push(followOrgReads);
 caches.channelMembers.followers.push((op, key) =>
   caches.rangeVisible.apply(op === "clear" ? "clear" : "deletePrefix", key.slice(0, key.indexOf(":") + 1)),
 );
+const followChannelAccess = (op: CacheOp, key: string) =>
+  caches.channelAccess.apply(op === "clear" ? "clear" : "deletePrefix", key.slice(0, key.indexOf(":") + 1));
+caches.channels.followers.push(followChannelAccess);
+caches.channelMembers.followers.push(followChannelAccess);
+caches.membership.followers.push(followChannelAccess);
+caches.standing.followers.push(followChannelAccess);
 
 /**
  * Forgets an org's reads (`caches.orgReads`) here at once, and in every process through `pubsub` ahead of what is

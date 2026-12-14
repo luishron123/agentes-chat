@@ -220,7 +220,7 @@ export function SetupWaitLines({ view, reader }: { view: SetupView; reader: Wait
   );
 }
 
-/** "4 CPUs · 8 GB de memória · 100 GB de disco", once the provisioner said. */
+/** "8 CPUs · 16 GB de memória · 200 GB de disco", once the provisioner said. */
 export function SetupFacts({ view }: { view: SetupView }) {
   const { t } = useTranslation();
   if (!view.specs) return null;

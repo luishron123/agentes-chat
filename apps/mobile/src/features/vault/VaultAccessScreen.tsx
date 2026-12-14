@@ -195,8 +195,8 @@ function AccessForm({
               {
                 key: "everyone",
                 icon: "members",
+                // Its name says who: no line under it to say it again.
                 label: t("mobile.vault.access.everyone"),
-                hint: t("mobile.vault.access.everyoneText"),
                 level: draft.everyone ? "in" : "out",
                 levels: ["in", "out"],
                 onChange: (next) => setDraft((d) => ({ ...d, everyone: next === "in" })),

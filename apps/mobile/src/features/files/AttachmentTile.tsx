@@ -65,6 +65,7 @@ export function AttachmentTile({
   width,
   single = false,
   siblings,
+  onHold,
 }: {
   file: TileFile;
   detail: ArtifactDetail | undefined;
@@ -76,6 +77,8 @@ export function AttachmentTile({
   single?: boolean;
   /** The message's pictures and videos in the order they show: a picture's tap pages through them in the viewer. */
   siblings?: readonly FileRef[];
+  /** Holding it: the file's own actions where the system has no menu on it (`FileHold`). */
+  onHold?: (() => void) | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const c = useColors();
@@ -92,9 +95,7 @@ export function AttachmentTile({
     : metaOf(t, detail, i18n.language || "en");
   const icon: IconName =
     !content || content.kind === "file" ? (picture ? "image" : fileIconOf(info?.type)) : KIND_ICON[content.kind];
-  const open = () => {
-    if (detail) openFile({ id: file.id, version: file.version, title: file.title, detail }, siblings);
-  };
+  const open = () => openFile({ ...file, detail }, siblings);
   const coverHeight = single ? 150 : 104;
   // A picture draws its small copy from the first frame, at the message's version, never waiting for its details (the
   // same version they load at, so nothing draws again when they come); by its details once they're here.
@@ -105,7 +106,7 @@ export function AttachmentTile({
     <PressScale
       haptic={false}
       onPress={open}
-      disabled={!detail}
+      onLongPress={onHold}
       accessibilityRole={picture ? "imagebutton" : "button"}
       accessibilityLabel={`${name}, ${meta}`}
       style={[styles.tile, { width, backgroundColor: c.raised, borderColor: picture ? c.line : c.line2 }, cardCorners]}

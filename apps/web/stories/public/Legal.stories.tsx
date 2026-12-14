@@ -26,12 +26,6 @@ export const LanguageSwitch: StoryObj = screen("/terms", {
 
 export const TermsSelfHosted: StoryObj = screen("/terms", { state: selfHosted });
 
-/** The Portuguese address of the Terms goes to the same page. */
-export const TermsFromThePortugueseAddress: StoryObj = {
-  ...screen("/termos", { state: out() }),
-  parameters: { covers: { route: "/termos" } },
-};
-
 export const Privacy: StoryObj = {
   ...screen("/privacy", { state: out() }),
   parameters: { covers: { route: "/privacy" } },
@@ -41,9 +35,4 @@ export const PrivacySelfHosted: StoryObj = {
   ...screen("/privacy", { state: selfHosted }),
   parameters: { covers: { route: "/privacy" } },
   tags: ["long-text"],
-};
-
-export const PrivacyFromThePortugueseAddress: StoryObj = {
-  ...screen("/privacidade", { state: out() }),
-  parameters: { covers: { route: "/privacidade" } },
 };

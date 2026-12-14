@@ -155,11 +155,45 @@ describe("Add account: one more account, then another", () => {
     await click(within(dialog).getByRole("button", { name: "Salvar chave" }));
     await settle(6);
     expect(calls(state, "agents.addCredential")).toHaveLength(1);
-    // Saved: whom it thinks for, and Done closes; nobody's AI moved without being asked.
-    expect(shownText(dialog)).toContain("Salva.");
+    // Saved: its own screen says whom it thinks for (the workspace's key is another one, with the way to switch), and
+    // Done closes; nobody's AI moved without being asked.
+    expect(within(dialog).getByRole("heading", { name: "Chave Claude salva" })).toBeTruthy();
+    expect(within(dialog).getByRole("status").textContent).toContain("Seus agentes ainda pensam com Claude da Acme.");
+    expect(within(dialog).getByRole("button", { name: "Usar esta chave para todos" })).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Voltar" })).toBeNull();
     expect(calls(state, "agents.setBrain")).toHaveLength(0);
     await click(within(dialog).getByRole("button", { name: "Pronto" }));
     expect(screen().queryAllByRole("dialog")).toHaveLength(0);
+  });
+
+  test("a key its provider refuses: a screen that says why and where to fix it, then Try again on an empty field", async () => {
+    const { state, dialog } = await addAccount();
+    state.keyRefusal = "provider_key_no_credit";
+    state.keyRefusalParams = { provider: "Claude", said: "credit balance is too low" };
+    const before = state.credentials.length;
+    await click(within(dialog).getByRole("button", { name: "Chave de API" }));
+    await act(async () =>
+      fireEvent.change(within(dialog).getByPlaceholderText(/^sk-ant-/), {
+        target: { value: `sk-ant-api03-${"x".repeat(40)}` },
+      }),
+    );
+    await click(within(dialog).getByRole("button", { name: "Salvar chave" }));
+    await settle(6);
+    expect(within(dialog).getByRole("heading", { name: "A chave não funcionou" })).toBeTruthy();
+    const why = within(dialog).getByRole("alert");
+    expect(why.textContent).toContain("Claude diz que esta chave está sem crédito.");
+    expect(why.textContent).toContain("Claude disse: credit balance is too low");
+    expect(within(why).getByRole("link", { name: "Abrir platform.claude.com" }).getAttribute("href")).toBe(
+      "https://platform.claude.com/settings/billing",
+    );
+    // The night stays, its trail broken: nothing was kept, and no way back past it but trying again.
+    expect(dialog.querySelector('.team-scene__trail[data-state="failed"]')).not.toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Voltar" })).toBeNull();
+    expect(state.credentials).toHaveLength(before);
+    await click(within(dialog).getByRole("button", { name: "Tentar de novo" }));
+    expect(within(dialog).getByRole("heading", { name: "Adicionar uma chave de API" })).toBeTruthy();
+    expect((within(dialog).getByPlaceholderText(/^sk-ant-/) as HTMLInputElement).value).toBe("");
+    expect(within(dialog).getByRole("combobox", { name: "Provedor" }).textContent).toBe("Claude");
   });
 
   test("from Connect an AI: once the team woke, its end offers another account of that maker, straight to its sign-in", async () => {

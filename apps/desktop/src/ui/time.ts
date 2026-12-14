@@ -1,4 +1,5 @@
 import { clockHour } from "@agenteschat/client/lib/format";
+import { formatDuration } from "@agenteschat/client/lib/work";
 import type { TFunction } from "i18next";
 
 /** "agora", "2 min", "3 h" since a time. */
@@ -32,6 +33,14 @@ export function elapsedClock(ms: number): string {
   const m = Math.floor((total % 3600) / 60);
   const s = String(total % 60).padStart(2, "0");
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
+/**
+ * How long, in the few characters beside the hardware notch: "40 s", "12 min", then whole hours ("2 h"). Hours with
+ * minutes ("1 Std. 15 Min.") would run under the notch.
+ */
+export function wingDuration(t: TFunction, ms: number): string {
+  return ms < 3_600_000 ? formatDuration(t, ms) : t("work.duration.hours", { count: Math.floor(ms / 3_600_000) });
 }
 
 /** The last part of a path, for showing a folder by its name. */

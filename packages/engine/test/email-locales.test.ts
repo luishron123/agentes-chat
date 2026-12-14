@@ -57,14 +57,17 @@ describe("every email in every language (ADR 0122)", () => {
       "answers.resolved",
       "answers.handed_over",
       "from",
-      "ai",
       "reply",
       "why",
     ]);
     const said = (locale: (typeof LOCALE_CODES)[number]) => {
       const c = wordsFor(locale).supportReply;
-      const texts = [c.subject, c.preheader, c.headline, ...Object.values(c.answers), c.ai, c.why];
-      const built = [c.from(null), c.from("chat.example.com"), c.reply("help@example.com")];
+      const texts = [c.subject, c.preheader, c.headline, ...Object.values(c.answers), c.why];
+      const hosts = [null, "chat.example.com"];
+      const built = [
+        ...hosts.flatMap((host) => [c.from(host, false), c.from(host, true)]),
+        c.reply("help@example.com"),
+      ];
       return [...texts, ...built.map((text) => JSON.stringify(text))];
     };
     for (const locale of LOCALE_CODES) {
@@ -96,7 +99,6 @@ describe("every email in every language (ADR 0122)", () => {
         later.subject(0),
         later.body("Ada", true, 2, "Acme"),
         later.body("Caio", false, 0, "Acme"),
-        later.start("Ada", true),
         later.personal.body("Ada", true, 2, "Acme"),
         later.personal.body("Ada", true, 0, "Acme"),
       ];

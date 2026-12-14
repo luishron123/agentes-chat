@@ -115,7 +115,9 @@ export function BoardThumb({ thumbs }: { thumbs: DashboardSummary["thumbs"] }) {
   const dir = useDirectory();
   const rects = thumbRects(thumbs, THUMB_W, THUMB_H);
   return (
-    <View style={[styles.thumb, { backgroundColor: c.sunken }]}>
+    // On the plate's tone, a step off the row in both looks (the sunken gray was a hole in dark); empty, a chart's mark.
+    <View style={[styles.thumb, styles.thumbEmpty, { backgroundColor: c.plate }]}>
+      {rects.length === 0 ? <Icon name="chart" size={20} color={c.faint} /> : null}
       {rects.length > 0 ? (
         <Canvas style={StyleSheet.absoluteFill}>
           {rects.map((r, i) => {
@@ -160,8 +162,8 @@ export function useBoardByline() {
 }
 
 /**
- * A board in the Dashboards list: its thumbnail, its name (a lock when not the whole workspace's), who made it, and the
- * chevron, on a grouped row's measures (`GROUPED_ROW`). Its own row because the thumbnail is wider than a row's
+ * A board in the Dashboards list: its thumbnail, its name, who made it, and the chevron (who sees it is its group's
+ * header), on a grouped row's measures (`GROUPED_ROW`). Its own row because the thumbnail is wider than a row's
  * leading column; it lights a beat after the finger lands, as the grouped rows do. On iOS, as a grouped row of two
  * lines, nothing stands on the middle of the name and who made it: the thumbnail's top is with the name's line and the
  * chevron on it. Android centres them on the two lines, as Material's list item.
@@ -171,15 +173,12 @@ export function BoardRow({
   title,
   sub,
   onPress,
-  locked,
 }: {
   board: Pick<DashboardSummary, "thumbs">;
   title: string;
   sub: string;
   onPress: () => void;
-  locked: boolean;
 }) {
-  const { colors: c } = useTheme();
   const titleLine = textLineOf("body", useFontScale());
   return (
     <RowPressable
@@ -191,12 +190,9 @@ export function BoardRow({
     >
       <BoardThumb thumbs={board.thumbs} />
       <View style={styles.grow}>
-        <View style={styles.titleLine}>
-          <Text variant="body" numberOfLines={1} style={[styles.semibold, styles.shrink]}>
-            {title}
-          </Text>
-          {locked ? <Icon name="lock" size={17} color={c.faint} /> : null}
-        </View>
+        <Text variant="body" numberOfLines={1} style={styles.semibold}>
+          {title}
+        </Text>
         <Text variant="footnote" tone="faint" numberOfLines={1}>
           {sub}
         </Text>
@@ -586,6 +582,13 @@ export function AudienceFields({
           </>
         )
       ) : null}
+      {/* What showing it exposes, under who sees it (under who edits it read as about editing). A footer like the
+          others, from the section's edge: an icon before it set it in from them. */}
+      <GroupedFooter
+        hint={{ name: t("common.about", { label: t("dashboards.audience.label") }), text: t("widgets.exposure") }}
+      >
+        {t("widgets.exposureShort")}
+      </GroupedFooter>
       {draft.audience === "private" ? null : (
         <>
           <GroupedHeader>{t("dashboards.edit.label")}</GroupedHeader>
@@ -599,12 +602,6 @@ export function AudienceFields({
           </GroupedList>
         </>
       )}
-      {/* A footer like the others, from the section's edge: an icon before it set it in from them. */}
-      <GroupedFooter
-        hint={{ name: t("common.about", { label: t("dashboards.audience.label") }), text: t("widgets.exposure") }}
-      >
-        {t("widgets.exposureShort")}
-      </GroupedFooter>
     </>
   );
 }
@@ -616,6 +613,7 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   semibold: { fontWeight: "600" },
   thumb: { width: THUMB_W, height: THUMB_H, borderRadius: 10, overflow: "hidden" },
+  thumbEmpty: { alignItems: "center", justifyContent: "center" },
   boardRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -626,7 +624,6 @@ const styles = StyleSheet.create({
   },
   // iOS: the thumbnail, the words and the chevron from the name's line down, the row's room unchanged.
   boardRowTop: { alignItems: "flex-start" },
-  titleLine: { flexDirection: "row", alignItems: "center", gap: 6 },
   audience: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 },
   role: { flexDirection: "row", alignItems: "center", gap: 4 },
   proposal: {

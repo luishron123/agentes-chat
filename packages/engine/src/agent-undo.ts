@@ -58,6 +58,7 @@ export function issueSnapshot(i: IssueView): Record<string, unknown> {
     title: i.title,
     description: i.description,
     status: i.status,
+    column: i.columnId,
     priority: i.priority,
     assignees: i.assignees.map((a) => ({ type: a.type, id: a.id })),
     labels: i.labels,
@@ -100,6 +101,7 @@ async function applyIssueFields(
   if ("title" in values) patch.title = String(values.title ?? "");
   if ("description" in values) patch.description = String(values.description ?? "");
   if ("status" in values) patch.status = values.status as IssueView["status"];
+  if (typeof values.column === "string") patch.columnId = values.column;
   if ("priority" in values) patch.priority = values.priority as IssueView["priority"];
   if ("assignees" in values) patch.assignees = (values.assignees as WorkActor[] | null) ?? [];
   if ("labels" in values) patch.labels = (values.labels as string[]) ?? [];
@@ -306,11 +308,12 @@ const handlers: Record<string, Handler> = {
         throw changedSince();
       }
       await updateIssue(deps, actor, a.orgId, issue.id, { status: "canceled" });
-      return { statusBefore: issue.status };
+      return { statusBefore: issue.status, columnBefore: issue.columnId };
     }
     if (issue.status !== "canceled") throw changedSince();
     await updateIssue(deps, actor, a.orgId, issue.id, {
       status: (state.statusBefore as IssueView["status"]) ?? "todo",
+      ...(typeof state.columnBefore === "string" ? { columnId: state.columnBefore } : {}),
     });
     return undefined;
   },

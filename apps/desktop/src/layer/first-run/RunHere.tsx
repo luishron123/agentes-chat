@@ -245,8 +245,9 @@ export function RunHere({
     void runSetup("everywhere", { name: name || "Ana Souza", email: email || "ana@example.com" });
   }, [view, start, runSetup, name, email]);
 
-  // The last step counts while it may still show (the system's Tailscale not read yet included).
-  const flow = hereSteps(ask, step === "net" || needsPrivateNetwork(place, system ?? tailnet));
+  // The last step counts while it may still show, whatever is chosen on Where, so the total never grows on the way
+  // (the system's Tailscale not read yet included).
+  const flow = hereSteps(ask, step === "net" || needsPrivateNetwork("everywhere", system ?? tailnet));
   const at: HereStep = step === "owner" && !ask ? "where" : step;
   // "Run on this Mac · 1 of 3"; a single step has no count.
   const stepLabel = (s: HereStep) =>
@@ -506,6 +507,8 @@ export function RunHere({
   // How the phone and the team get here: Tailscale (on, it goes on by itself) or an address of the person's own.
   const now = system ?? tailnet;
   const waitsForTailscale = way.kind === "tailscale" && now?.state !== "on";
+  // Off until there is an address to check, as Sign in is on the company step.
+  const noAddress = way.kind === "address" && !way.url.trim();
   const netNext = () => {
     if (way.kind === "tailscale") {
       if (!waitsForTailscale) goOn({ kind: "tailscale" });
@@ -530,7 +533,7 @@ export function RunHere({
         </Button>
       }
       action={
-        <Button variant="primary" disabled={waitsForTailscale} onClick={netNext}>
+        <Button variant="primary" disabled={waitsForTailscale || noAddress} onClick={netNext}>
           {t("desktop.common.continue")}
         </Button>
       }

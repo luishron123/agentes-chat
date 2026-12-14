@@ -359,3 +359,10 @@ html:not([data-pointer]) .sv-card:focus-visible {
   line-height: 1.4;
   color: var(--ink2);
 }
+/* The app's official mark before a page's title (`Said`'s `mark`), the size of a provider's chip beside it. */
+.sv-mark > .connector-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+}

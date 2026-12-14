@@ -30,6 +30,7 @@ import { useNotificationOpener } from "@/components/NotificationOpen";
 import { type Dir, Face, Headline, SystemFace } from "@/components/NotificationParts";
 import { useOrg } from "@/components/org-context";
 import { useDirectory } from "@/hooks/useDirectory";
+import { isVisibleInActivity } from "@/lib/activity-dom";
 import { island } from "@/lib/island";
 import "./notice-island.css";
 
@@ -91,7 +92,8 @@ export function NoticeIsland() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: another page brings other headers to measure
   useLayoutEffect(() => {
     if (!showing) return;
-    const heads = () => [...document.querySelectorAll(".channel__header")];
+    const heads = () =>
+      [...document.querySelectorAll<HTMLElement>(".channel__header")].filter((el) => isVisibleInActivity(el));
     const measure = () => {
       const bottoms = heads().map((h) => h.getBoundingClientRect().bottom);
       setHeadBottom(bottoms.length ? Math.max(...bottoms) : null);

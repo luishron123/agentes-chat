@@ -22,26 +22,34 @@ const viewPath = (fullPath: string) => fullPath.replace(/\/+$/, "") || "/";
  */
 export function useAnalytics() {
   const api = useApi();
-  const cookies = useAuthConfig().data?.analytics ?? null;
+  const setup = useAuthConfig().data?.analytics ?? null;
   // Nothing is decided until `me` answered: calls made meanwhile wait (`createAnalytics`).
   const { personId, allows, unasked } = useAnalyticsPerson();
-  const prefix = cookies?.cookiePrefix;
-  const domain = cookies?.cookieDomain ?? null;
-  const asks = cookies?.asks === true;
+  const prefix = setup?.cookiePrefix;
+  const domain = setup?.cookieDomain ?? null;
+  const asks = setup?.asks === true;
+  const scriptUrl = setup?.scriptUrl ?? null;
+  const template = useRouterState({ select: (s) => s.matches.at(-1)?.fullPath });
+  // The extra script starts only on a workspace's pages (`./page-script`).
+  const inWorkspace = template?.startsWith("/org/$orgId") === true;
   useEffect(() => {
     if (!prefix || personId === undefined) return;
     let gone = false;
     void load().then(({ settleAnalytics }) => {
       if (gone) return;
       const person = personId ? { id: personId, allows, unasked } : null;
-      settleAnalytics({ collects: true, asks, person }, api, { cookiePrefix: prefix, cookieDomain: domain });
+      settleAnalytics(
+        { collects: true, asks, person },
+        api,
+        { cookiePrefix: prefix, cookieDomain: domain, scriptUrl },
+        inWorkspace,
+      );
     });
     return () => {
       gone = true;
     };
-  }, [prefix, domain, asks, personId, allows, unasked, api]);
+  }, [prefix, domain, asks, personId, allows, unasked, scriptUrl, inWorkspace, api]);
 
-  const template = useRouterState({ select: (s) => s.matches.at(-1)?.fullPath });
   useEffect(() => {
     if (!prefix || !template) return;
     const path = viewPath(template);

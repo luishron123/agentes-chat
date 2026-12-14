@@ -5,14 +5,12 @@ import { settingsFrozen } from "@agenteschat/client/lib/deletion";
 import { shownMediaSettings } from "@agenteschat/client/lib/media";
 import { can } from "@agenteschat/client/lib/permissions";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, View } from "react-native";
 import { useOrg } from "@/providers/org";
-import { GroupedFooter, GroupedHeader, GroupedList, GroupedRow, SkeletonList, useToast } from "@/ui";
-import { Note } from "../ai/parts";
+import { GroupedFooter, GroupedHeader, GroupedList, GroupedRow, rowFace, SkeletonList, useToast } from "@/ui";
 import { AgentFace } from "../shared/Face";
 import { LoadFailed } from "../shared/FirstUse";
 import { Loaded } from "../shared/parts";
-import { SettingsPage } from "./parts";
+import { ReadOnlyNote, SettingsPage } from "./parts";
 
 const RATINGS: GifRating[] = ["g", "pg"];
 const LEVELS: AgentMediaLevel[] = ["never", "sometimes", "often"];
@@ -59,11 +57,7 @@ export function MediaSettingsScreen() {
   return (
     <SettingsPage title={title} frozen={settingsFrozen(org, "media")}>
       <Loaded>
-        {!editable ? (
-          <View style={styles.note}>
-            <Note icon="lock">{t("settings.readOnly")}</Note>
-          </View>
-        ) : null}
+        {!editable ? <ReadOnlyNote /> : null}
         <GroupedHeader>{t("settings.media.chatTitle")}</GroupedHeader>
         <GroupedList>
           <GroupedRow
@@ -136,7 +130,8 @@ export function MediaSettingsScreen() {
           ))}
         </GroupedList>
         {shown.agentMediaAvailable ? null : <GroupedFooter>{t("settings.media.levelUnavailable")}</GroupedFooter>}
-        <GroupedHeader>{t("settings.media.agentsTitle")}</GroupedHeader>
+        {/* The header says what each switch does, so each row is the agent alone. */}
+        <GroupedHeader>{t("mobile.settings.mediaAgents")}</GroupedHeader>
         <GroupedList>
           {team.map((agent) => (
             <AgentMediaRow key={agent.id} agent={agent} />
@@ -161,8 +156,8 @@ function AgentMediaRow({ agent }: { agent: Agent }) {
   const on = (update.isPending ? update.variables?.mediaReplies : undefined) ?? saved;
   return (
     <GroupedRow
-      leading={<AgentFace agentId={agent.id} size={32} live={false} />}
-      label={t("settings.media.agentOn", { name: agent.name })}
+      leading={<AgentFace agentId={agent.id} size={rowFace(32)} live={false} />}
+      label={agent.name}
       labelLines={2}
       {...(agent.role ? { sub: agent.role } : {})}
       toggle={on}
@@ -173,7 +168,3 @@ function AgentMediaRow({ agent }: { agent: Agent }) {
     />
   );
 }
-
-const styles = StyleSheet.create({
-  note: { paddingHorizontal: 4, paddingTop: 10 },
-});

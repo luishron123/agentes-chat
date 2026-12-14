@@ -324,12 +324,23 @@ describe("⌘K palette", () => {
     await settle(6);
     await press();
     const input = screen().getByRole("combobox", { name: "Ir para, ou pedir a um agente" });
-    await type(input, "conectores");
+    await type(input, "aplicativos");
     const list = screen().getByRole("listbox", { name: "Resultados" });
-    expect(within(list).getAllByRole("option")[0]?.textContent).toContain("Conectores");
+    expect(within(list).getAllByRole("option")[0]?.textContent).toContain("Aplicativos");
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
     await settle(6);
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/settings/connectors`);
+  });
+
+  test("the inbox is a destination and Agent improvements is only one of its filters", async () => {
+    await renderApp(`/org/${ORG_ID}/issues`, { api: createFakeApi(seedState()) });
+    await settle(6);
+    await press();
+    const input = screen().getByRole("combobox", { name: "Ir para, ou pedir a um agente" });
+    await type(input, "caixa de entrada");
+    expect(screen().getByRole("option", { name: /Caixa de entrada.*página/ })).toBeTruthy();
+    await type(input, "melhorias");
+    expect(screen().queryByRole("option", { name: /Melhorias dos agentes.*página/ })).toBeNull();
   });
 
   test("ask an agent: opens its DM with the text in the composer", async () => {

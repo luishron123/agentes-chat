@@ -2,6 +2,7 @@ import type { Agent, Channel, Member } from "@agenteschat/client";
 import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
 import { Button, Icon } from "@agenteschat/ui";
 import { useTranslation } from "react-i18next";
+import { CallButton } from "@/calls/CallButton";
 import { QueueButton } from "@/components/ComputerQueue";
 import {
   ConversationMoreMenu,
@@ -90,6 +91,7 @@ export function ChannelHeader({
         )}
         <div className="channel__acts">
           <QueueButton machineId={queueMachine} />
+          {isMember && <CallButton channelId={channel.id} />}
           {isMember && <HeaderSearch channelId={channel.id} onOpen={onSearch} searching={searching} />}
           {personal && <ConversationMoreMenu build={entries} />}
           <Button

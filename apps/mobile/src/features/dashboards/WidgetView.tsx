@@ -32,7 +32,7 @@ import { phoneSpan } from "@agenteschat/ui/widgets/spec";
 import { Canvas, DashPathEffect, Group, Path, Rect, Skia, Line as SkiaLine } from "@shopify/react-native-skia";
 import { type ComponentRef, memo, type ReactNode, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type LayoutChangeEvent, PixelRatio, Pressable, StyleSheet, View } from "react-native";
+import { type LayoutChangeEvent, PixelRatio, Platform, Pressable, StyleSheet, View } from "react-native";
 import Animated, { Easing, FadeIn, useAnimatedStyle } from "react-native-reanimated";
 import { useLivePaused } from "@/agent/live";
 import { useDrawingClock } from "@/sky/clock";
@@ -90,6 +90,13 @@ const BALLOON_TOP = 6;
 const TREND_TOP = 12;
 const TREND_BOTTOM = 6;
 const REST_TOP = 6;
+
+/**
+ * Android measures a balloon's words with their letter spacing a hair narrower than its line breaking needs them, so
+ * words that may wrap broke a short note in two ("vs." over "yesterday"). A trailing hair space adds that hair to the
+ * measure, and a line's end leaves it out of the fit.
+ */
+const WRAP_SLACK = Platform.OS === "android" ? "\u200A" : "";
 /** On the strip a trend takes the room the card's fixed height leaves, at least this tall. */
 const COMPACT_TREND_LEAST = 24;
 
@@ -1389,7 +1396,7 @@ function SayBalloon({
         <AgentFace agentId={agentId} size={16} live={false} framed aura={working} />
       </LineIcon>
       <Text variant={variant} tone="ink2" numberOfLines={whole ? undefined : 1} style={styles.shrink}>
-        {text}
+        {whole ? `${text}${WRAP_SLACK}` : text}
       </Text>
     </View>
   );

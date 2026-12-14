@@ -100,7 +100,7 @@ const ConnectionParams = OrgParams.extend({ connectionId: z.uuid() });
 /** What connecting and reading a database takes on this server. */
 export const databaseDepsOf = (deps: AppDeps): DatabaseDeps => ({
   db: deps.db,
-  keyWrappers: [deps.adapters.keyWrapper, ...deps.adapters.legacyKeyWrappers],
+  keyWrappers: [deps.adapters.keyWrapper],
   databases: deps.adapters.databases,
   resolveHost: deps.extras?.resolveHost,
 });

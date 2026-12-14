@@ -24,7 +24,7 @@
   width: 30px;
   height: 30px;
   border-radius: 10px;
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   display: flex;
   align-items: center;
   justify-content: center;

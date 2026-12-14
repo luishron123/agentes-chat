@@ -1,7 +1,7 @@
 import { ApiError, useUndoGitHubLink, useUndoSurfaceLink } from "@agenteschat/client";
 import { errorCode, errorText } from "@agenteschat/client/lib/errors";
 import { formatPhone } from "@agenteschat/i18n/format";
-import { Button, Icon, Locked } from "@agenteschat/ui";
+import { Button, Icon, InfoHint, Locked } from "@agenteschat/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { FormEvent } from "react";
@@ -54,7 +54,15 @@ export function EmailUndoPage({ token }: { token?: string }) {
           />
           <div className="auth__bubble" key={title} aria-live="polite">
             <h1 className="auth__title">{title}</h1>
-            <p className="auth__lead">{lead}</p>
+            <p className="auth__lead">
+              {lead}
+              {!ended && (
+                <>
+                  {" "}
+                  <InfoHint name={t("emailUndo.moreAbout")}>{t("emailUndo.more")}</InfoHint>
+                </>
+              )}
+            </p>
           </div>
         </header>
         <div className="auth__step">

@@ -224,6 +224,7 @@ function BrainsLine({ brains, text }: { brains: TargetOption["brains"]; text: st
 const styles = StyleSheet.create({
   // The marks stay on the first of its two lines.
   descLine: { flexDirection: "row", alignItems: "flex-start", gap: 6, minWidth: 0 },
-  acts: { gap: 8, marginTop: 4 },
+  // A form's step from the note above to its buttons: 4 jammed the note against the main one.
+  acts: { gap: 8, marginTop: 16 },
   shrink: { flexShrink: 1 },
 });

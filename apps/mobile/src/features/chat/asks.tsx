@@ -438,6 +438,11 @@ export interface AskWell {
   title: string;
   detail?: string | null;
   /**
+   * With no tile, a mark before the detail at the text's size, as a heading's where line (`WhereLine`): a code session's
+   * code mark before its project.
+   */
+  mark?: ReactNode;
+  /**
    * "Ver o e-mail" / "Ver detalhes" / "Ver a mudança" / "Ver a tela" and what it opens; `open` and `onToggle` when its
    * owner keeps that state (a run of approvals, open still once its card reshapes).
    */
@@ -619,7 +624,11 @@ export function AskCard({
           {well.title}
         </Text>
       </View>
-      {well.detail ? (
+      {well.detail && well.mark && !well.tile ? (
+        <View style={[styles.lineDetail, untiled]}>
+          <WhereLine where={well.detail} mark={well.mark} />
+        </View>
+      ) : well.detail ? (
         <Text variant="footnote" tone="muted" style={[styles.lineDetail, untiled]}>
           <Spans inline={parseInline(well.detail)} />
         </Text>
@@ -649,8 +658,11 @@ export function AskCard({
   const mine = forMe ?? waitsFor === "you";
   const words =
     asker && waitsFor === "you" && !ended ? t("chat.request.asksYou", { name: asker }) : askWords(t, kind, mine, ended);
-  // The face where the row doesn't draw it beside the card: a DM's bubbles, a card on a screen of its own.
-  const face = !inRow || !look.faces;
+  // In a conversation the card is one more of the agent's messages there (ADR 0273, addendum of 2026-12-13): the row or
+  // the conversation's header says who asks, so no face and no sky of its own; while it waits on the person, the
+  // breathing square the bar and the divider show leads its first line. Away from one (a mission's screen) the face.
+  const face = !inRow;
+  const waiting = inRow && !ended && waitsFor === "you";
   const who = bubbleHead?.who ?? null;
   const waits = waitsFor && waitsFor !== "you" && !ended ? waitsFor : null;
   // In a conversation, the person's text size for the words, as its bubbles; elsewhere the body's.
@@ -663,16 +675,23 @@ export function AskCard({
             what comes later fades in. */}
         <LayoutAnimationConfig skipEntering>
           <View style={[styles.clip, cardCorners]}>
-            <CardSky agentId={agentId} fill={fill} ended={ended} />
+            {inRow ? null : <CardSky agentId={agentId} fill={fill} ended={ended} />}
             {headless && !who ? null : (
               // Who asks and what, in one line: the agent's face (where the row has none beside the card), the
               // message's name in bubbles, then what it asks in words. No time: the card reads as a message. When they
               // don't fit one line, the words go under the name, never cut.
-              <View style={styles.head}>
+              <View style={[styles.head, face && !headless ? null : styles.onBaseline]}>
                 {face && !headless ? <AgentFace agentId={agentId} size={ASK_FACE} live={false} /> : null}
+                {waiting && !headless ? (
+                  <View style={styles.headMark}>
+                    <WaitMark />
+                  </View>
+                ) : null}
                 {who ? <View style={styles.who}>{who}</View> : null}
                 {headless ? null : (
-                  <Text variant="cardKind" tone="ink2" style={styles.shrink}>
+                  // After the message's name (a bubble's), what it asks is a tag on the name's line, as "Automatic"
+                  // is; with the face alone, the card's own kind.
+                  <Text variant={who ? "footnote" : "cardKind"} tone={who ? "faint" : "ink2"} style={styles.shrink}>
                     {kindNote ? `${words} · ${kindNote}` : words}
                   </Text>
                 )}
@@ -727,11 +746,12 @@ export function AskCard({
               <Pressable
                 onPress={see.onPress}
                 accessibilityRole="button"
+                accessibilityLabel={see.label}
                 // An 18-point line: the slop gives it the 44 a finger needs.
                 hitSlop={SEE_SLOP}
                 style={({ pressed }) => [styles.seeLine, pressed && styles.pressed]}
               >
-                <Text variant="footnote" tone="muted" style={styles.semibold} numberOfLines={1}>
+                <Text variant="footnote" tone="muted" style={[styles.semibold, styles.shrink]}>
                   {see.label}
                 </Text>
                 <Icon name="right" size={13} color={c.faint} />
@@ -785,7 +805,7 @@ export function CardSky({
   const opacity = SKY_OPACITY[scheme] * (ended ? SKY_ENDED : 1);
   return (
     <Dither
-      kind="sky"
+      kind="ask"
       tones={fromSurface(fill, SKY_DEPTH, color)}
       pixel={4}
       fade={SKY_FADE}
@@ -834,6 +854,8 @@ export function AskResult({ answer, column = false }: { answer: AskAnswer; colum
   const c = useColors();
   const tone = answer.done ? c.ok : answer.refused ? c.danger : c.muted;
   const under = column ? styles.resultColumn : styles.resultUnder;
+  // When, with its dot, is one fact: "· 14 Oct" never splits across lines.
+  const when = answer.time && `·\u00a0${answer.time.replace(/ /g, "\u00a0")}`;
   return (
     <View style={styles.result}>
       <View style={[styles.resultLine, column && styles.resultMarked]}>
@@ -845,7 +867,7 @@ export function AskResult({ answer, column = false }: { answer: AskAnswer; colum
           <LineIcon variant="footnote" name={answer.done ? "check" : "x"} size={RESULT_MARK} color={tone} />
         )}
         <Text variant="footnote" style={[styles.shrink, styles.medium, { color: tone }]}>
-          {pillWords(answer.time ? `${answer.words} · ${answer.time}` : answer.words, tone)}
+          {pillWords(answer.time ? `${answer.words} ${when}` : answer.words, tone)}
         </Text>
       </View>
       {answer.note ? (
@@ -1350,6 +1372,8 @@ const styles = StyleSheet.create({
     rowGap: 4,
     minHeight: ASK_FACE,
   },
+  // Words alone (no face in the line): the name and what it asks share one baseline, though their sizes differ.
+  onBaseline: { alignItems: "baseline" },
   // Only a name wider than the whole line ends in "…" (its own `numberOfLines`).
   who: { flexShrink: 1, minWidth: 0 },
   // The agent's words outside a conversation: the body's size on a message's line.
@@ -1413,6 +1437,8 @@ const styles = StyleSheet.create({
   done: { alignSelf: "stretch" },
   // The breathing square centered in the pill's 14-point mark.
   waitMark: { width: 14, height: 14, alignItems: "center", justifyContent: "center" },
+  // On a card's first line, the square centered on the words' line, the line's gap from them.
+  headMark: { alignSelf: "center" },
   // The bar: the working line's shape and width (WorkingLine, the composer's edges), bare as it is, so one replaces
   // the other without moving.
   dock: { paddingBottom: 6 },

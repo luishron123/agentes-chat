@@ -72,8 +72,8 @@ export const TaskDetailsMenu: StoryObj = {
   parameters: { layout: "fullscreen", covers: { route: "/org/$orgId/issues/", files: ["pages/IssuePage.tsx"] } },
 };
 
-/** Ada's and Atlas's work stopped: the line over the board, how many and whose, with See stalled and Continue all. */
-export const Stalled: StoryObj = screen(path, {
+/** Ada's and Atlas's work stopped. */
+const stalledWork: Parameters<typeof screen>[1] = {
   prepare: (api) => {
     const list = api.issues.list;
     const since = new Date(NOW.getTime() - 40 * 60_000).toISOString();
@@ -86,7 +86,21 @@ export const Stalled: StoryObj = screen(path, {
             : i,
       );
   },
+};
+
+/** Stopped work is a quiet count among the page's counts, never a strip over the board; each card says it quietly. */
+export const Stalled: StoryObj = screen(path, {
+  ...stalledWork,
   play: async () => {
-    await expect(await onPage(".issues-stalled")).toBeVisible();
+    await expect(await onPage(".issues-stalledcount")).toBeVisible();
+  },
+});
+
+/** The count opened: each stopped task, when it stopped and its own Continue, one Continue all at the foot. */
+export const StalledOpen: StoryObj = screen(path, {
+  ...stalledWork,
+  play: async () => {
+    await userEvent.click(await onPage(".issues-stalledcount"));
+    await expect(await page().findByRole("dialog", {}, { timeout: 5000 })).toBeVisible();
   },
 });

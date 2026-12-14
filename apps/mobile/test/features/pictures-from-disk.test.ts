@@ -1,6 +1,29 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { makesSmall, tileKey, tileWidthFor } from "../../src/features/files/logic";
+import { sentMedia } from "../../src/features/files/sent-media";
+
+test("the local original is only for the uploading account, workspace and version", () => {
+  let place = "one";
+  const sent = sentMedia(() => place, 2);
+  sent.remember("team", "file", "first", 1);
+  expect(sent.get("team", "file", 1)).toBe("first");
+  expect(sent.get("team", "file")).toBeUndefined();
+  expect(sent.get("team", "file", 2)).toBeUndefined();
+  expect(sent.get("other", "file", 1)).toBeUndefined();
+  place = "two";
+  expect(sent.get("team", "file", 1)).toBeUndefined();
+  place = "one";
+  sent.remember("team", "file", "replacement", 1);
+  sent.forget("team", "file", "first", 1);
+  expect(sent.get("team", "file", 1)).toBe("replacement");
+  sent.remember("team", "local-photo", "draft");
+  expect(sent.get("team", "local-photo")).toBe("draft");
+  sent.remember("team", "next", "next", 1);
+  expect(sent.get("team", "file", 1)).toBeUndefined();
+  sent.forget("team", "next", "next", 1);
+  expect(sent.get("team", "next", 1)).toBeUndefined();
+});
 
 const src = (f: string) => readFileSync(new URL(`../../src/${f}`, import.meta.url), "utf8").replace(/\s+/g, " ");
 
@@ -10,9 +33,7 @@ test("a picture already in the phone's image cache is drawn from there, with no 
   expect(source).toContain("const link = useRemoteFile(orgId, askServer ? id : null, version);");
   expect(source).toContain("await Image.getCachePathAsync(key)");
   // A copy the system removed meanwhile: the link, as before (true: the viewer waits for it instead of failing).
-  expect(source).toContain(
-    "onError: () => { if (cached) { setFromServer(true); return true; } setFailed(true); return false; },",
-  );
+  expect(source).toContain("if (cached) { setFromServer(true); return true; } setFailed(true); return false; },");
 });
 
 test("every picture tile reads the server's small copy at its pixels, the whole file only when there is none", () => {
@@ -37,7 +58,7 @@ test("every picture tile reads the server's small copy at its pixels, the whole 
   expect(source).toContain("cacheKey: tileKey(id, version, width),");
   // The whole file for one just sent from this phone, one the server doesn't make small, or whose small copy failed.
   expect(source).toContain(
-    "const thumb = id !== null && version !== undefined && tile.small && !whole && !localCopies.has(id);",
+    "const thumb = id !== null && version !== undefined && tile.small && !whole && !localCopies.get(orgId, id, version);",
   );
   expect(source).toContain("const picture = usePicture(orgId, thumb ? null : id, version);");
   expect(source).toContain("onError: () => { setWhole(true); return true; },");

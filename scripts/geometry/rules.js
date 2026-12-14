@@ -316,6 +316,8 @@
     (s.display.includes("grid") && s.gridTemplateColumns.split(" ").length > 1);
   /** What a row can lead with besides a glyph: a face, a tile, a picture. */
   const FACE = ".ac-avatar,.ac-rolemark,img,canvas,video,picture";
+  /** The kit's choice box that leads its words: a checkbox pill's. */
+  const BOXES = ".ac-pill > .ac-check";
   /** A menu item that is a face and nothing else (`MenuFace`, on a menu's top): no row, so no row's room or height. */
   const FACE_ITEM = ".ac-face-edit";
   /** The box that lays `node` out: its parent, or past a `display: contents` one. */
@@ -443,6 +445,26 @@
             return { x, y, blur, spread, color };
           })
           .filter((l) => painted(l.color));
+  /**
+   * How far a box's rings reach past each of its sides: its outline, and each shadow drawn outside it with a spread or
+   * a blur of 2px at most. A soft drop shadow fades out on its own, so a box that cuts it cuts no line.
+   */
+  const ringReach = (s) => {
+    const reach = { top: 0, bottom: 0, left: 0, right: 0 };
+    for (const l of outerShadows(s.boxShadow)) {
+      if (!(l.spread > 0 || l.blur <= 2)) continue;
+      const grow = l.spread + l.blur;
+      reach.top = Math.max(reach.top, grow - l.y);
+      reach.bottom = Math.max(reach.bottom, grow + l.y);
+      reach.left = Math.max(reach.left, grow - l.x);
+      reach.right = Math.max(reach.right, grow + l.x);
+    }
+    if (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) {
+      const o = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
+      for (const side of Object.keys(reach)) reach[side] = Math.max(reach[side], o);
+    }
+    return reach;
+  };
   /** A length a token holds, as laid out: a custom property keeps its `calc()` unevaluated. */
   const lengthOf = (token) => {
     const p = document.createElement("geo-probe");
@@ -511,6 +533,128 @@
   };
   /** A label drawn as a pill beside a name: a chip, a tag, a badge. */
   const PILL_LABEL = ".ac-chip,.agp-tag,[class*='pill'],[class*='badge']";
+  /** What takes the focus from a key or a script: controls, links, a fold's line, a roving item. */
+  const FOCUSABLE = "a[href],button,input,select,textarea,summary,[tabindex],[contenteditable]";
+  /** The rings a box draws, as one string: what focusing a control changes on it or on a box around it. */
+  const ringLook = (s) => `${s.outlineStyle} ${s.outlineWidth} ${s.outlineOffset} ${s.boxShadow}`;
+  /**
+   * Whether a box is the containing block of an absolutely positioned box inside it (`fixed`: of a fixed one): what
+   * clips such a box is its containing block and the boxes around that, never a box it escapes on the way.
+   */
+  const holds = (s, fixed) =>
+    (!fixed && s.position !== "static") ||
+    [s.transform, s.translate, s.rotate, s.scale, s.filter, s.backdropFilter, s.perspective].some(
+      (v) => v !== "none",
+    ) ||
+    /\b(paint|layout|strict|content)\b/.test(s.contain) ||
+    /size/.test(s.containerType) ||
+    /\b(transform|translate|rotate|scale|filter|perspective)\b/.test(s.willChange);
+  /** The edges of the padding box: where a box's overflow clips what it holds. */
+  const paddingEdges = (box, s) => {
+    const r = box.getBoundingClientRect();
+    return {
+      top: r.top + parseFloat(s.borderTopWidth),
+      bottom: r.bottom - parseFloat(s.borderBottomWidth),
+      left: r.left + parseFloat(s.borderLeftWidth),
+      right: r.right - parseFloat(s.borderRightWidth),
+    };
+  };
+  /**
+   * The edges of an open fold's content box (`::details-content`, the box under its line that grows as it opens): from
+   * the line's foot, as wide as the fold's content box less its own margins, as tall as its height and padding.
+   */
+  const foldEdges = (details, d) => {
+    const s = style(details);
+    const r = details.getBoundingClientRect();
+    const line = details.querySelector(":scope > summary");
+    const top =
+      (line
+        ? line.getBoundingClientRect().bottom + parseFloat(style(line).marginBottom)
+        : r.top + parseFloat(s.borderTopWidth) + parseFloat(s.paddingTop)) + parseFloat(d.marginTop);
+    const pad = d.boxSizing === "border-box" ? 0 : parseFloat(d.paddingTop) + parseFloat(d.paddingBottom);
+    return {
+      top,
+      bottom: top + parseFloat(d.height) + pad,
+      left: r.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft) + parseFloat(d.marginLeft),
+      right: r.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight) - parseFloat(d.marginRight),
+    };
+  };
+  /**
+   * The boxes that clip what `n` paints, nearest first: each box up its containing blocks whose overflow isn't visible
+   * or that contains its paint, and an open fold's content for what isn't the fold's line. With the edges of each clip,
+   * the axes it clips, and on which sides it has more to scroll to.
+   */
+  const clipsOf = (n) => {
+    const found = [];
+    const clipOf = (box, s, edges, scroller) => {
+      const paint = /\b(paint|strict|content)\b/.test(s.contain);
+      const x = s.overflowX !== "visible" || paint;
+      const y = s.overflowY !== "visible" || paint;
+      if (!x && !y) return;
+      const scrolls = (overflow) => scroller && (overflow === "auto" || overflow === "scroll");
+      const more = {
+        top: scrolls(s.overflowY) && box.scrollTop > 0.5,
+        bottom: scrolls(s.overflowY) && box.scrollHeight - box.clientHeight - box.scrollTop > 0.5,
+        left: scrolls(s.overflowX) && box.scrollLeft > 0.5,
+        right: scrolls(s.overflowX) && box.scrollWidth - box.clientWidth - box.scrollLeft > 0.5,
+      };
+      found.push({ box, edges, x, y, more });
+    };
+    let position = style(n).position;
+    const escapes = (s) => (position === "absolute" && !holds(s, false)) || (position === "fixed" && !holds(s, true));
+    for (let child = n, p = n.parentElement; p && p !== document.documentElement; child = p, p = p.parentElement) {
+      if (p.tagName === "DETAILS" && p.open && child !== p.querySelector(":scope > summary")) {
+        const d = getComputedStyle(p, "::details-content");
+        if (!escapes(d)) {
+          clipOf(p, d, foldEdges(p, d), false);
+          position = d.position;
+        }
+      }
+      const s = style(p);
+      if (escapes(s)) continue;
+      clipOf(p, s, paddingEdges(p, s), true);
+      position = s.position;
+    }
+    return found;
+  };
+  /**
+   * The pointer, read from the sheets: a page can't hover or press a box itself. Each rule that holds `:hover` or
+   * `:active` is copied once, right after itself, with a class in its place (a class weighs what a pseudo-class does),
+   * so a box given the class, with the boxes around it, looks as under the pointer or held down.
+   * ponytail: a `:not(:hover)` rule keeps matching while the class is on; force the real states over DevTools
+   * (`CSS.forcePseudoState`) if a rule ever needs one.
+   */
+  const HOVER = "geometry-hover";
+  const ACTIVE = "geometry-active";
+  const pointed = new WeakSet();
+  const pointerSheets = () => {
+    const walk = (parent) => {
+      let list;
+      try {
+        list = parent.cssRules;
+      } catch {
+        return;
+      }
+      for (let i = list.length - 1; i >= 0; i--) {
+        const r = list[i];
+        if (r.styleSheet) visit(r.styleSheet);
+        else if (!(r instanceof CSSStyleRule)) {
+          if (r.cssRules) walk(r);
+        } else if (/:(hover|active)\b/.test(r.selectorText)) {
+          const selector = r.selectorText.replace(/:hover\b/g, `.${HOVER}`).replace(/:active\b/g, `.${ACTIVE}`);
+          try {
+            parent.insertRule(`${selector}{${r.style.cssText}}`, i + 1);
+          } catch {}
+        }
+      }
+    };
+    const visit = (sheet) => {
+      if (pointed.has(sheet)) return;
+      pointed.add(sheet);
+      walk(sheet);
+    };
+    for (const sheet of document.styleSheets) visit(sheet);
+  };
 
   const rules = {
     edge(out) {
@@ -645,9 +789,10 @@
     square(out) {
       // A select's trigger and a segmented control's part are sized by the control they belong to, and so is a canvas
       // bar's picker, which shows its value and ▾ like a select, and the ▾ half of a slides toolbar's pair ("New
-      // slide" | ▾ for its layout), one control split in two (ADR 0196).
+      // slide" | ▾ for its layout), one control split in two (ADR 0196). The window's own buttons where the app draws
+      // them (`.ac-winbtn`, Windows) are Windows' size, 46 wide and as tall as the bar (ADR 0306).
       const parts =
-        "[role=combobox],[aria-haspopup=listbox],.ac-select__trigger,.ac-seg__item,[role=tab],[role=radio],.cnv-bar__pick,.sl-tools__pair > .sl-tools__open";
+        "[role=combobox],[aria-haspopup=listbox],.ac-select__trigger,.ac-seg__item,[role=tab],[role=radio],.cnv-bar__pick,.sl-tools__pair > .sl-tools__open,.ac-winbtn";
       for (const el of document.querySelectorAll("button,a.ac-btn,[role=button]")) {
         if (!seen(el) || el.matches(parts) || hasWords(el)) continue;
         // One glyph: two side by side (a face and a +) are a pill of their own.
@@ -904,6 +1049,18 @@
     },
     stack(out) {
       const q = ".ac-dialog__body,.ac-form,.ac-tabpanel,form";
+      // A box with no surface that keeps its controls' rings room (padding its margin gives back, `--ring-room`)
+      // stands where its content does.
+      const edges = (box) => {
+        const r = box.getBoundingClientRect();
+        const s = style(box);
+        const room = (margin, padding) =>
+          hasSurface(s) ? 0 : Math.max(0, Math.min(-parseFloat(margin), parseFloat(padding)));
+        return {
+          top: r.top + room(s.marginTop, s.paddingTop),
+          bottom: r.bottom - room(s.marginBottom, s.paddingBottom),
+        };
+      };
       for (const el of document.querySelectorAll(q)) {
         if (!seen(el)) continue;
         const s = style(el);
@@ -912,7 +1069,7 @@
         if (!(want > 0)) continue;
         const kids = flow(el);
         for (let i = 1; i < kids.length; i++) {
-          const gap = kids[i].getBoundingClientRect().top - kids[i - 1].getBoundingClientRect().bottom;
+          const gap = edges(kids[i]).top - edges(kids[i - 1]).bottom;
           // Sections stand 24 apart wherever they are (the kit's `Section`), more than the parts of a form.
           const sections =
             kids[i].matches(".ac-section:not(.ac-section--divider)") && kids[i - 1].matches(".ac-section");
@@ -1121,6 +1278,51 @@
       }
     },
     /**
+     * A message that mentions me paints a plate past its words (its `--msg-block`, paid back by the list): the plate
+     * never reaches into the message above or under it, whose words would then sit on its edge.
+     */
+    plateover(out) {
+      for (const row of document.querySelectorAll(".ac-msg--mentions-me")) {
+        if (!seen(row)) continue;
+        const r = row.getBoundingClientRect();
+        for (const near of [row.previousElementSibling, row.nextElementSibling]) {
+          if (!near?.matches(".ac-msg") || !seen(near)) continue;
+          const n = near.getBoundingClientRect();
+          const ox = Math.min(r.right, n.right) - Math.max(r.left, n.left);
+          const oy = Math.min(r.bottom, n.bottom) - Math.max(r.top, n.top);
+          if (ox > 0.5 && oy > 0.5)
+            out.push({ rule: "plateover", node: row, el: sig(row), box: sig(near), px: +oy.toFixed(1) });
+        }
+      }
+    },
+    /**
+     * A line inside a message (a stopped reply, a stand-in, a request) starts where the message's words start, and so
+     * do its actions when they wrap under its sentence: only a line standing alone in the conversation is centred. A
+     * line set to the end (an own bubble's tab) is its look's choice.
+     */
+    pillstart(out) {
+      for (const pill of document.querySelectorAll(".ac-msg__body > .ac-eventpill")) {
+        const frame = pill.querySelector(":scope > .ac-eventpill__frame");
+        if (!frame || !seen(frame)) continue;
+        const main = frame.querySelector(":scope > .ac-eventpill__main");
+        const actions = frame.querySelector(":scope > .ac-eventpill__actions");
+        const pairs = [[frame, pill]];
+        if (main && actions && seen(actions))
+          if (actions.getBoundingClientRect().top >= main.getBoundingClientRect().bottom - 0.5)
+            pairs.push([actions, frame]);
+        for (const [el, box] of pairs) {
+          const b = box.getBoundingClientRect();
+          const s = style(box);
+          const left = b.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft);
+          const right = b.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight);
+          const r = el.getBoundingClientRect();
+          const px = r.left - left;
+          if (px > 0.5 && Math.abs(px - (right - r.right)) < 1)
+            out.push({ rule: "pillstart", node: el, el: sig(el), box: sig(box), px: +px.toFixed(1) });
+        }
+      }
+    },
+    /**
      * A box that scrolls for a few px: margins, a border or rounding past its edge show a scrollbar (and let the wheel
      * nudge it) over content that, to the eye, fits. The check keeps one only if it stays in a taller window
      * (`lasting` in check.ts). A box with no class of its own is named by the nearest one with a class around it, so
@@ -1293,7 +1495,8 @@
      * lead (a glyph, or a face no taller than 1.25 lines) on its first line, and a glyph inside or after words (an svg, or
      * a wordless box around one: a hint's ⓘ, a mark) on those words, in a line of text or in a row, and a face that is a
      * word of its line (`.ac-who`) on that line. The kit's marks that draw no svg (`MARKS`: the working orbit, the done,
-     * failed and stop squares, the wait) are glyphs here too. A person's initials sit within 0.5px of their tile's middle.
+     * failed and stop squares, the wait) are glyphs here too, and so is the box that leads a checkbox pill (`BOXES`). A
+     * person's initials sit within 0.5px of their tile's middle.
      */
     iconmid(out) {
       const push = (node, part, px, row) =>
@@ -1311,7 +1514,7 @@
         const nodes = flowNodes(row);
         const lead = nodes[0];
         if (lead?.nodeType !== 1) continue;
-        const mark = glyphOf(lead) ?? markOf(lead) ?? (lead.matches(FACE) ? lead : null);
+        const mark = glyphOf(lead) ?? markOf(lead) ?? (lead.matches(`${FACE},${BOXES}`) ? lead : null);
         if (!mark) continue;
         const text = nodes.slice(1).map(wordsOf).find(Boolean);
         if (!text) continue;
@@ -1584,20 +1787,7 @@
         // Inside a row `content-visibility` skips (a conversation's rows before their first frame), the row keeps its
         // placeholder height while its content is measured whole, spilling over the rows below: nothing a person sees.
         if (!seen(el) || el.closest("svg") || !el.checkVisibility({ contentVisibilityAuto: true })) continue;
-        const s = style(el);
-        const reach = { top: 0, bottom: 0, left: 0, right: 0 };
-        for (const l of outerShadows(s.boxShadow)) {
-          if (!(l.spread > 0 || l.blur <= 2)) continue;
-          const grow = l.spread + l.blur;
-          reach.top = Math.max(reach.top, grow - l.y);
-          reach.bottom = Math.max(reach.bottom, grow + l.y);
-          reach.left = Math.max(reach.left, grow - l.x);
-          reach.right = Math.max(reach.right, grow + l.x);
-        }
-        if (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) {
-          const o = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
-          for (const side of Object.keys(reach)) reach[side] = Math.max(reach[side], o);
-        }
+        const reach = ringReach(style(el));
         if (!Object.values(reach).some((v) => v > 0.5)) continue;
         const clip = clipperOf(el);
         if (!clip) continue;
@@ -1660,7 +1850,8 @@
     /**
      * A page's first line (its head, a way back, Settings' heading) starts `--page-top` under its page's top and
      * `--page-x` in from its side, within 0.5px: every page, Settings, the wiki and the calendar included. Side by side,
-     * Settings' section starts where its nav does. The agent page's sky is that page's own top.
+     * Settings' section starts where its nav does. The agent page's sky is that page's own top. A ghost may reach out
+     * by its plate, as the kit puts one at a row's edge: its icon and words then stand on the side.
      */
     pagetop(out) {
       const want = { Top: lengthOf("--page-top"), Left: lengthOf("--page-x") };
@@ -1684,9 +1875,10 @@
           Top: a.top - b.top - parseFloat(s.borderTopWidth),
           Left: a.left - b.left - parseFloat(s.borderLeftWidth),
         };
+        const reach = line.matches(".ac-btn--ghost") ? parseFloat(style(line).paddingLeft) : 0;
         for (const side of sides) {
           const px = at[side] - want[side];
-          if (Math.abs(px) > 0.5)
+          if (Math.abs(px) > 0.5 && !(side === "Left" && Math.abs(px + reach) <= 0.5))
             out.push({ rule: "pagetop", node: line, el: sig(line), box: sig(root), side, px: +px.toFixed(1) });
         }
       }
@@ -1763,7 +1955,8 @@
     },
     /**
      * Menu rows are their kind's height, within 0.5px: a line 32, a name over its description 50, a list with faces 36
-     * (40, 58 and 44 on touch), a wrapped name or description by its extra lines. They stand 2 apart, the first
+     * (40, 58 and 44 on touch), a wrapped name or description by its extra lines. In a select's list where some options
+     * have a description, one without takes theirs. They stand 2 apart, the first
      * `--menu-pad` under the menu's top. Headings, separators, the reactions' row and a face that changes the photo on
      * top (`MenuFace`, no row) keep their own.
      */
@@ -1772,6 +1965,9 @@
       const MENU = ".ac-menu,[role=menu],[role=listbox]";
       const ITEM = "[role^=menuitem],[role=option],.ac-menu__item";
       const OWN = `.ac-menu__reactions,.ac-menu__heading,.ac-menu__separator,[role=separator],${FACE_ITEM}`;
+      // Mirrors components.css: every option of one list is one height.
+      const EVEN =
+        ":is(.ac-menu--select, .ac-tz__list):has(.ac-menu__desc):not(:has(.ac-menu__leading > :is(.ac-avatar, .ac-rolemark))) :is(.ac-menu__item, .ac-tz__option)";
       const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
       for (const menu of document.querySelectorAll(MENU)) {
         if (!seen(menu) || menu.parentElement?.closest(MENU)) continue;
@@ -1795,14 +1991,23 @@
         };
         for (const [i, el] of items.entries()) {
           const desc = [...el.querySelectorAll(".ac-menu__desc")].some(seen);
+          // A value at the end of a one-line row wraps beside the name (`.ac-menu__hint`): the taller sets the row. The
+          // workspace menu's name and value share a line that puts the value under the name: it counts both.
           const extra = desc
             ? grown(el.querySelector(".ac-menu__label > :first-child:not(.ac-menu__desc)")) +
               grown(el.querySelector(".ac-menu__desc"))
-            : grown(el.querySelector(".ac-menu__label, .ac-filter__label"));
+            : Math.max(
+                grown(el.querySelector(".ac-mo__line") ?? el.querySelector(".ac-menu__label, .ac-filter__label")),
+                grown(el.querySelector(":scope > .ac-menu__hint")),
+              );
           // A glyph-led action among faces lays its description under its name, as a menu without faces does.
           const label = desc && el.querySelector(".ac-menu__label");
           const option = faces && !(label && style(label).flexDirection === "column");
-          const want = (option ? (roomy ? 44 : 36) : desc ? (roomy ? 58 : 50) : roomy ? 40 : 32) + extra;
+          const described = roomy ? 58 : 50;
+          const natural = (option ? (roomy ? 44 : 36) : desc ? described : roomy ? 40 : 32) + extra;
+          // A select's list where some options say more under their name: one with nothing under it takes their room
+          // (the kit's min-height, so its own wrapped lines still count).
+          const want = !option && !desc && el.matches(EVEN) ? Math.max(described, natural) : natural;
           const r = el.getBoundingClientRect();
           const base = { rule: "menuitem", node: el, el: sig(el), box: sig(menu) };
           if (Math.abs(r.height - want) > 0.5) out.push({ ...base, side: "height", px: +r.height.toFixed(1), want });
@@ -2009,13 +2214,15 @@
     /**
      * A picture taller than 1.25 lines leading two lines or more (an `.ac-faceline`, a face, a tile, a logo): the first
      * line's capitals start at its top within 1px. A pill on that line (or ending the row on it, `.ac-captail`) doesn't
-     * rise: it never starts above the picture's top, and the name centres on it instead.
+     * rise: it never starts above the picture's top, and the name centres on it instead (measured in a MediaRow
+     * `--beside`, whose face box holds the picture).
      */
     captop(out) {
       for (const row of document.body.querySelectorAll("*")) {
         if (!seen(row) || row.closest("svg") || !isRow(style(row))) continue;
         const nodes = flowNodes(row);
-        const pic = nodes[0];
+        const wordsBeside = row.matches(".ac-mediarow--beside");
+        const pic = wordsBeside && nodes[0]?.nodeType === 1 ? nodes[0].firstElementChild : nodes[0];
         // A check's or a radio's look, in a row that is itself the button, leads as that control does: no picture.
         if (pic?.nodeType !== 1 || pic.matches(`${CONTROL},a,.ac-check,.ac-radio`)) continue;
         const tile =
@@ -2038,7 +2245,8 @@
           for (let n = walker.nextNode(); n; n = walker.nextNode())
             if (n.textContent.trim() && seen(n.parentElement)) beside.push(...textRects(n));
         }
-        if (lineCount(beside.filter((t) => t.left >= p.right - 1)) < 2) continue;
+        // Beside it is right of it and level with it: a line under it at the row's width (a MediaRow's facts) is not.
+        if (lineCount(beside.filter((t) => t.left >= p.right - 1 && t.top < p.bottom - 1)) < 2) continue;
         const line = textRects(text)[0];
         const tail = [...row.querySelectorAll(":scope > .ac-captail")];
         const pills = nodes
@@ -2054,6 +2262,12 @@
             const px = x.getBoundingClientRect().top - p.top;
             if (px < -0.5) out.push({ ...base, node: x, el: sig(x), part: "pill", px: +px.toFixed(1) });
           }
+          // ponytail: the name's centring on its pill is measured in `--beside` rows only; every pill row once their
+          // offenders are counted.
+          const pill = pills[0].getBoundingClientRect();
+          const name = wordsBeside ? capsAt(text) : null;
+          const off = name ? pill.top + pill.height / 2 - name.mid : 0;
+          if (Math.abs(off) > 1) out.push({ ...base, part: "pillmid", px: +off.toFixed(1) });
           continue;
         }
         const caps = capsAt(text);
@@ -2061,9 +2275,12 @@
           out.push({ ...base, part: "caps", px: +(caps.top - p.top).toFixed(1) });
       }
     },
-    /** A list's times (each row's `time`, `__time` or `.nt-tm` at its end) end on one right edge, within 0.5px. */
+    /**
+     * A list's times (each row's `time`, `__time` or `.nt-tm` at its end) end on one right edge, within 0.5px: a popover's
+     * list of rows (`.thread-pop__list`) too, where a row with a × beside its time and one without share the list.
+     */
     timeedge(out) {
-      const LIST = "ul,ol,.list-card,[role=list],[role=feed]";
+      const LIST = "ul,ol,.list-card,[role=list],[role=feed],.thread-pop__list";
       const isTime = (el) => el.matches("time,.nt-tm") || /(^|\s)[\w-]+__time(\s|$)/.test(el.className);
       for (const list of document.querySelectorAll(LIST)) {
         if (!seen(list)) continue;
@@ -2084,6 +2301,38 @@
         for (const [t, right] of ends)
           if (edge - right > 0.5)
             out.push({ rule: "timeedge", node: t, el: sig(t), box: sig(list), px: +(edge - right).toFixed(1) });
+      }
+    },
+    /**
+     * A control a row's own press covers: a link or a button that reaches the row's edges with a pseudo-element
+     * (`.tm-hit`, a card's stretched link: `::after` absolute over the nearest positioned box) is the topmost thing at
+     * the middle of another control in that box, so a pointer never gets to the control. The control goes above the
+     * press: `position: relative` and `z-index: 1` (`.tm-lead`, `.opens-agent`). Only what the window shows: the browser
+     * says what is on top at a point of the window alone (a list's rows further down share the first rows' rules).
+     */
+    covered(out) {
+      const PRESS = "a[href],button,[role=button]";
+      for (const press of document.querySelectorAll(PRESS)) {
+        if (style(press).position !== "static" || !seen(press)) continue;
+        const stretched = ["::before", "::after"].some((part) => {
+          const s = getComputedStyle(press, part);
+          return s.position === "absolute" && s.content !== "none" && s.content !== "normal";
+        });
+        if (!stretched) continue;
+        let box = press.parentElement;
+        while (box && box !== document.body && style(box).position === "static") box = box.parentElement;
+        if (!box || box === document.body) continue;
+        for (const control of box.querySelectorAll(`${PRESS},input,select,textarea`)) {
+          if (control === press || press.contains(control) || control.contains(press) || !seen(control)) continue;
+          // Out of reach on purpose until the row is hovered (a row's ⋯): then it shows, above the press.
+          if (style(control).pointerEvents === "none") continue;
+          const r = control.getBoundingClientRect();
+          const x = r.left + r.width / 2;
+          const y = r.top + r.height / 2;
+          if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+          const hit = document.elementFromPoint(x, y);
+          if (hit && press.contains(hit)) out.push({ rule: "covered", node: control, el: sig(control), box: sig(box) });
+        }
       }
     },
     /**
@@ -2194,7 +2443,8 @@
     /**
      * On a phone, a lone main button fills what holds it (rule 23): the only button in a card, a request's foot, a
      * notice, a dialog's foot, an empty state or a MediaRow's end that went under the row, and a primary, at 90% or
-     * more of that box's width inside its padding. One beside a ghost (Cancelar, Ver) is a pair, not lone. Phone
+     * more of that box's width inside its padding. One beside a ghost (Cancelar, Ver) is a pair, not lone, except in a
+     * dialog's foot, whose buttons the kit stacks at the sheet's width: its main one fills it beside others too. Phone
      * widths only (`PHONE_ONLY` in check.ts).
      */
     loneprimary(out) {
@@ -2205,8 +2455,12 @@
         const buttons = [...box.querySelectorAll(".ac-btn")].filter(
           (b) => seen(b) && b.parentElement.closest(HOLDS) === box,
         );
-        const [only] = buttons;
-        if (buttons.length !== 1 || !only.matches(".ac-btn--primary")) continue;
+        const only = box.matches(".ac-dialog .ac-dialog__foot")
+          ? buttons.find((b) => b.matches(".ac-btn--primary"))
+          : buttons.length === 1
+            ? buttons[0]
+            : undefined;
+        if (!only?.matches(".ac-btn--primary")) continue;
         // An agent's request keeps its capsule in the agent's tone at its words' width on every screen, as the phone app
         // does (ADR 0277).
         if (only.matches(".ac-btn--tint")) continue;
@@ -2262,7 +2516,8 @@
     /**
      * Buttons side by side stand 8 apart (rule 8): two plated ones, or two icon buttons' plates (each its whole box, a
      * glyph's too: `.ac-btn--glyph`), in a row of actions (`.ac-acts`) too. A ghost with words reads by its words
-     * (`.ac-acts`), and the parts of one
+     * (`.ac-acts`), unless it is a toggle there (`aria-pressed`), whose plate stays while on. After a head's own actions
+     * (`.ac-dialog__acts`, `.ac-details__actions`) its close is one more button, 8 from the last. The parts of one
      * control (a split button, a segmented control, a token's ×, an event pill's actions, a message's bar) are drawn
      * as one, and so are the strips of format toggles (the composer's and the wiki editor's) and the composer's own
      * tools, 4 apart.
@@ -2271,7 +2526,7 @@
       const kind = (el) => {
         if (!el.matches(".ac-btn")) return null;
         if (!el.matches(".ac-btn--ghost")) return "plate";
-        return el.matches(".ac-btn--icon,.ac-btn--glyph") ? "icon" : null;
+        return el.matches(".ac-btn--icon,.ac-btn--glyph,.ac-acts > [aria-pressed]") ? "icon" : null;
       };
       const plateOf = (el) => {
         const r = el.getBoundingClientRect();
@@ -2304,6 +2559,30 @@
               text: words(b),
             });
         }
+      }
+      // The head's last action and the first of its close group sit in two boxes: the pairs above never meet them.
+      for (const acts of document.querySelectorAll(".ac-dialog__acts,.ac-details__actions")) {
+        const close = acts.parentElement?.nextElementSibling;
+        if (
+          !seen(acts) ||
+          !close?.matches(".ac-dialog__close,.ac-details__close") ||
+          acts.closest(":has(> .ac-dialog__cover)")
+        )
+          continue;
+        const [a, b] = [flow(acts).at(-1), flow(close)[0]];
+        if (!a?.matches(".ac-btn") || !b?.matches(".ac-btn")) continue;
+        const [ra, rb] = [plateOf(a), plateOf(b)];
+        if (!sameLine(ra, rb)) continue;
+        const gap = rb.left - ra.right;
+        if (Math.abs(gap - 8) > 0.5)
+          out.push({
+            rule: "btngap",
+            node: b,
+            el: `${sig(a)} + ${sig(b)}`,
+            box: sig(acts.parentElement.parentElement),
+            px: +gap.toFixed(1),
+            text: words(b),
+          });
       }
     },
     /**
@@ -2586,6 +2865,72 @@
       }
     },
     /**
+     * No empty band in a column: a box in a flex column is as tall as what it holds. A flex basis in a column is a
+     * height, so a row's `flex: 1 1 200px` (`.list-col`) reused under an app's mark made a 200px box under a two-line
+     * title, a band of empty card before what came next; a row that turns into a column on a phone does the same to
+     * each of its items. A box that fills its column's free room (as tall with no basis), one with a surface of its own
+     * (a banner, a well) and one that scrolls are its layout's choice.
+     */
+    band(out) {
+      const BAND_MIN = 16;
+      for (const el of document.body.querySelectorAll("*")) {
+        const parent = layoutParent(el);
+        if (!parent || !seen(el)) continue;
+        const ps = style(parent);
+        if (!ps.display.includes("flex") || ps.flexDirection !== "column") continue;
+        const s = style(el);
+        if (!/px$/.test(s.flexBasis) || !(parseFloat(s.flexBasis) > BAND_MIN)) continue;
+        if (hasSurface(s) || /auto|scroll/.test(s.overflowY) || ["absolute", "fixed"].includes(s.position)) continue;
+        if (el.matches("img,canvas,video,svg,iframe,picture,input,textarea,select,button")) continue;
+        // Its height with the basis left to its content: what the basis added is the band.
+        const tall = el.getBoundingClientRect().height;
+        const kept = [el.style.getPropertyValue("flex-basis"), el.style.getPropertyPriority("flex-basis")];
+        el.style.setProperty("flex-basis", "auto", "important");
+        const natural = el.getBoundingClientRect().height;
+        if (kept[0]) el.style.setProperty("flex-basis", kept[0], kept[1]);
+        else el.style.removeProperty("flex-basis");
+        const px = tall - natural;
+        if (px >= BAND_MIN)
+          out.push({ rule: "band", node: el, el: sig(el), box: sig(parent), px: +px.toFixed(1), text: words(el) });
+      }
+    },
+    /**
+     * One height for the rows of one option list (`OptionList`, `OptionLinks`): a row of one line of title, with no
+     * description, side words, tree guide or foot, is as tall as every other such row of its list, the chosen one in
+     * its attached card (`.ac-optcard`) too. A list-wide height that misses a row, or that beats a layout's own, shows
+     * as one row a step off the rest. Tiles, cards and flat links size to what they hold.
+     */
+    optheight(out) {
+      for (const list of document.querySelectorAll(".ac-optlist")) {
+        if (!seen(list) || list.matches(".ac-optlist--tiles,.ac-optlist--cards,.ac-optlinks--flat")) continue;
+        const rows = [...list.querySelectorAll(":scope > .ac-optrow, :scope > .ac-optcard > .ac-optrow")].filter(
+          (row) => {
+            if (!seen(row)) return false;
+            if (row.querySelector(".ac-optrow__desc,.ac-optrow__side,.ac-optrow__guide,.ac-optrow__foot")) return false;
+            const title = row.querySelector(".ac-optrow__title");
+            return Boolean(title && seen(title) && lineCount(textRects(title)) === 1);
+          },
+        );
+        if (rows.length < 2) continue;
+        const heights = rows.map((row) => row.getBoundingClientRect().height);
+        // The height most of them have (the shorter on a tie): the rows off it are the findings.
+        const count = new Map();
+        for (const h of heights) count.set(Math.round(h), (count.get(Math.round(h)) ?? 0) + 1);
+        const [want] = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+        for (const [i, row] of rows.entries())
+          if (Math.abs(heights[i] - want) > 1)
+            out.push({
+              rule: "optheight",
+              node: row,
+              el: sig(row),
+              box: sig(list),
+              px: +heights[i].toFixed(1),
+              want,
+              text: words(row),
+            });
+      }
+    },
+    /**
      * A picture whose box waits for the picture: an `<img>` with no width and height, no aspect-ratio and no size from
      * its CSS is 0 tall until it loads, then pushes everything under it down. Seen on a screen where pictures don't
      * load: such a box has no height.
@@ -2711,14 +3056,76 @@
       }
     },
     /**
+     * A ghost at an end of a row of actions (`.ac-acts`) reaches out by its plate, so its icon or words sit on the
+     * row's padding line: its plate, shown on hover, still stands `EDGE_MIN` from the sides of the row or card around
+     * it. A padding thinner than the plate and those 8 puts the plate on the edge. Where something hovers (a pointer's
+     * widths): a phone's touch shows no plate. Not a glyph (a close's ×): its box reaches out by its air too, on
+     * purpose, its ink on the padding line (`closebtn`).
+     */
+    ghostedge(out) {
+      // The nearest box whose sides show: a ground, a shadow's hairline or a side border (a named row's own edges are
+      // its top and bottom, `rowOf`).
+      const sidesOf = (el) => {
+        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+          if (
+            p.matches(
+              "main,[role=dialog],[role=alertdialog],.ac-dialog__foot,.ac-dialog__head,.ac-details,.ac-composer",
+            )
+          )
+            return null;
+          const s = style(p);
+          const sides =
+            painted(s.backgroundColor) || s.boxShadow !== "none"
+              ? ["Left", "Right"]
+              : ["Left", "Right"].filter(
+                  (d) => parseFloat(s[`border${d}Width`]) > 0 && s[`border${d}Style`] !== "none",
+                );
+          if (sides.length) return { box: p, sides };
+        }
+        return null;
+      };
+      if (innerWidth < 640) return;
+      for (const el of document.querySelectorAll(".ac-acts > .ac-btn--ghost:not(.ac-btn--glyph)")) {
+        if (!seen(el)) continue;
+        const row = sidesOf(el);
+        if (!row || !seen(row.box)) continue;
+        const a = el.getBoundingClientRect();
+        const b = row.box.getBoundingClientRect();
+        const s = style(row.box);
+        const inset = {
+          Left: a.left - b.left - parseFloat(s.borderLeftWidth),
+          Right: b.right - a.right - parseFloat(s.borderRightWidth),
+        };
+        for (const side of ["Left", "Right"]) {
+          if (row.sides.includes(side) && inset[side] < EDGE_MIN - 0.25)
+            out.push({
+              rule: "ghostedge",
+              node: el,
+              el: sig(el),
+              box: sig(row.box),
+              side,
+              px: +inset[side].toFixed(1),
+            });
+        }
+      }
+    },
+    /**
      * One close: an icon button named Close is the kit's `.ac-close`, and in a dialog's head its × ink ends on the
-     * dialog's padding line (the glyph's 5.2 of 20 units of air reach past it).
+     * dialog's padding line (the glyph's 5.2 of 20 units of air reach past it). Not the window's own close where the app
+     * draws it (`.ac-winbtn`, Windows): it closes the window, drawn as Windows draws its own (ADR 0306).
      */
     closebtn(out) {
       const NAMED = /^(close|fechar|cerrar|fermer|schließen|chiudi)\b/i;
       for (const btn of document.querySelectorAll("button,[role=button]")) {
         // A toggle ("Fechar barra lateral" on the sidebar's button) opens as well as closes: not a close.
-        if (!seen(btn) || ownText(btn) || words(btn) || !btn.querySelector("svg") || btn.hasAttribute("aria-expanded"))
+        if (
+          !seen(btn) ||
+          ownText(btn) ||
+          words(btn) ||
+          !btn.querySelector("svg") ||
+          btn.hasAttribute("aria-expanded") ||
+          btn.matches(".ac-winbtn")
+        )
           continue;
         const name = btn.getAttribute("aria-label") ?? btn.getAttribute("title") ?? "";
         if (!NAMED.test(name.trim())) continue;
@@ -2736,7 +3143,7 @@
           !head ||
           !icon ||
           dialog.matches(":has(> .ac-dialog__cover)") ||
-          head.querySelector(".ac-dialog__acts")
+          head.querySelector(".ac-dialog__acts,.ac-details__actions:not(:empty)")
         )
           continue;
         const pad = parseFloat(
@@ -2747,6 +3154,95 @@
         const line = dialog.getBoundingClientRect().right - parseFloat(style(dialog).borderRightWidth) - pad;
         if (Math.abs(ink - line) > 1)
           out.push({ ...base, box: sig(dialog), side: "ink", px: +(ink - line).toFixed(1) });
+      }
+    },
+    /**
+     * Rule 8: an icon button in a header (a `header`, the sidebar's top, a dialog's or a details' head) shows its plate
+     * under the pointer and held down, and a toggle (`aria-pressed`) keeps it while on: each looked at off and on,
+     * whichever the screen caught. A plate is a painted box, or a painted `::before` or `::after` over the whole box (a
+     * glyph's), never only the icon's colour. A channel header's button keeps its plate while what it opens is open
+     * (`aria-expanded`) too: only there, as the kit's ⋯ in a dialog's head shows none. Not looked at: a bar that is no
+     * `header`. A hover plate kept under `@media (hover: hover)` reads as missing where the page has no hover (a phone's
+     * width): keep a header's out of it.
+     */
+    headplate(out) {
+      pointerSheets();
+      // A status dot or a faded plate is no plate.
+      const plated = (el) =>
+        [null, "::before", "::after"].some((at) => {
+          const s = getComputedStyle(el, at);
+          const whole =
+            !at ||
+            (s.content !== "none" &&
+              +s.opacity > 0 &&
+              s.visibility !== "hidden" &&
+              parseFloat(s.width) >= el.clientWidth - 1 &&
+              parseFloat(s.height) >= el.clientHeight - 1);
+          return whole && (painted(s.backgroundColor) || s.backgroundImage !== "none");
+        });
+      const buttons = ":is(.ac-btn--icon,.ac-btn--glyph):not(:disabled,[aria-disabled=true])";
+      for (const btn of document.querySelectorAll(buttons)) {
+        const head = btn.closest("header,.sidebar__top,.ac-dialog__head,.ac-details__head");
+        if (!head || !seen(btn)) continue;
+        // The pointer is over the button and every box around it. Each one's class comes back as it was.
+        const chain = [];
+        for (let p = btn; p; p = p.parentElement) chain.push([p, p.getAttribute("class")]);
+        const missed = [];
+        const point = (state) => {
+          for (const [cls, how] of [
+            [HOVER, "hover"],
+            [ACTIVE, "press"],
+          ]) {
+            for (const [p] of chain) p.classList.add(cls);
+            if (!plated(btn)) missed.push(state ? `${state}+${how}` : how);
+          }
+          for (const [p, cls] of chain) {
+            if (cls === null) p.removeAttribute("class");
+            else p.setAttribute("class", cls);
+          }
+        };
+        const toggles = [
+          ["aria-pressed", "on"],
+          ["aria-expanded", "open"],
+        ].filter(([attr]) => btn.hasAttribute(attr) && (attr === "aria-pressed" || btn.matches(".channel__icon")));
+        const was = toggles.map(([attr]) => [attr, btn.getAttribute(attr)]);
+        for (const [attr] of toggles) btn.setAttribute(attr, "false");
+        point("");
+        for (const [attr, state] of toggles) {
+          btn.setAttribute(attr, "true");
+          if (!plated(btn)) missed.push(state);
+          point(state);
+          btn.setAttribute(attr, "false");
+        }
+        for (const [attr, value] of was) btn.setAttribute(attr, value);
+        if (missed.length)
+          out.push({ rule: "headplate", node: btn, el: sig(btn), box: sig(head), side: missed.join(" ") });
+      }
+    },
+    /**
+     * Rule 8: a conversation header's glyph (a control among its glyphs, `.channel__acts`, that shows no words) is the
+     * 32 box every glyph there is. A mark with a chevron and an outline of its own, beside four glyphs on a phone, left
+     * the line under the name "Your r…".
+     */
+    headglyph(out) {
+      const side = parseFloat(style(document.documentElement).getPropertyValue("--control-h-sm")) || 32;
+      for (const el of document.querySelectorAll(".channel__acts > :is(button, a, [role=button])")) {
+        if (!seen(el)) continue;
+        let shows = false;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n && !shows; n = walker.nextNode())
+          shows = Boolean(n.textContent.trim()) && seen(n.parentElement);
+        if (shows) continue;
+        const r = el.getBoundingClientRect();
+        if (Math.abs(r.width - side) > 0.5 || Math.abs(r.height - side) > 0.5)
+          out.push({
+            rule: "headglyph",
+            node: el,
+            el: sig(el),
+            box: placeOf(el),
+            w: +r.width.toFixed(1),
+            h: +r.height.toFixed(1),
+          });
       }
     },
     /**
@@ -2789,6 +3285,15 @@
       for (const d of document.querySelectorAll("[role=dialog][aria-modal=true],[role=alertdialog]")) {
         if (!seen(d) || d.matches(".ac-dialog,.ac-details")) continue;
         out.push({ rule: "dialogshell", node: d, el: sig(d) });
+      }
+    },
+    /**
+     * A page's own empty state stands in the page's room (`EmptyState size="page"`): the dashed box is for a notice in a
+     * frame, and for an error (`ErrorState`, `.error-state`).
+     */
+    pagebox(out) {
+      for (const empty of document.querySelectorAll(".page > .ac-empty:not([class*='ac-empty--'], .error-state)")) {
+        if (seen(empty)) out.push({ rule: "pagebox", node: empty, el: sig(empty), box: sig(empty.parentElement) });
       }
     },
     /** A layout piece (`Stack`, `Row`) holds its children: none runs past its box. A row with no room wraps (`wrap`). */
@@ -2864,6 +3369,23 @@
       }
     },
     /**
+     * A size container (`container-type: inline-size`) takes no width from what it holds: in a box that sizes to its
+     * content (a flex item that doesn't grow, an inline-block) it shrinks to nothing, and its content spills out of it,
+     * a row of buttons one per line. What it holds stays within twice its width. Its own width can be 0, so `seen`
+     * (wider than a pixel) can't pick it.
+     */
+    collapse(out) {
+      for (const el of document.body.querySelectorAll("*")) {
+        const s = style(el);
+        if (!s.containerType.includes("size") || s.overflowX !== "visible" || s.display === "none") continue;
+        if (s.visibility === "hidden" || el.closest("[hidden],[inert]") || el.getBoundingClientRect().height <= 1)
+          continue;
+        const spill = el.scrollWidth - el.clientWidth;
+        if (spill > 1 && spill > el.clientWidth)
+          out.push({ rule: "collapse", node: el, el: sig(el), px: +el.clientWidth.toFixed(1), text: words(el) });
+      }
+    },
+    /**
      * A strip of tabs or sections (a tab list, a nav) wider than its box shows that it goes on where it cuts a word: it
      * fades on that side. A word cut at its edge with no fade, or under something pinned to its end (which the strip's
      * fade never reaches), reads as broken. A captured screen ran no script, so a strip whose script keeps its fade from
@@ -2925,6 +3447,96 @@
           if (el && (pinned[side] || !faded))
             out.push({ rule: "stripcut", node: el, el: sig(el), box: sig(strip), side, text: words(el) });
         }
+      }
+    },
+    /**
+     * Rule 15: a control's focus ring shows whole. Each control takes the focus in turn as from a key (the pointer's
+     * mark off), and every ring the focus draws, on the control, on its `::before` or `::after`, or on a box around it
+     * (`:focus-within`), stays inside each box that clips it, an open fold's content included. A side on the window's
+     * edge, or with more to scroll to, cuts nothing for good. Last: it moves the focus, and leaves none.
+     */
+    focusring(out) {
+      const root = document.documentElement;
+      const pointer = root.hasAttribute("data-pointer");
+      root.removeAttribute("data-pointer");
+      document.activeElement?.blur?.();
+      const PSEUDO = ["::before", "::after"];
+      // What a person can't reach is out: a box hidden from assistive tech (a decoration, the page behind a modal).
+      const controls = [...document.body.querySelectorAll(FOCUSABLE)].filter(
+        (el) =>
+          seen(el) && !el.closest("svg, [aria-hidden='true']") && el.checkVisibility({ contentVisibilityAuto: true }),
+      );
+      // Each box's rings at rest, with nothing focused: a ring the focus draws is one that differs from it.
+      const rest = new Map();
+      for (const el of controls)
+        for (let p = el; p && p !== document.body && !rest.has(p); p = p.parentElement) rest.set(p, ringLook(style(p)));
+      const pseudoRest = new Map(
+        controls.map((el) => [
+          el,
+          PSEUDO.map((m) => {
+            const s = getComputedStyle(el, m);
+            return s.content === "none" ? null : ringLook(s);
+          }),
+        ]),
+      );
+      try {
+        for (const el of controls) {
+          el.focus({ preventScroll: true });
+          if (document.activeElement !== el) continue;
+          // Each box the focus drew a ring on, with how far its rings reach: the control's `::before` counts as itself.
+          const rings = new Map();
+          const add = (n, s) => {
+            const reach = ringReach(s);
+            const had = rings.get(n);
+            if (had) for (const side of Object.keys(reach)) reach[side] = Math.max(reach[side], had[side]);
+            rings.set(n, reach);
+          };
+          for (let p = el; p && p !== document.body; p = p.parentElement)
+            if (ringLook(style(p)) !== rest.get(p)) add(p, style(p));
+          for (const [i, at] of pseudoRest.get(el).entries()) {
+            if (at === null) continue;
+            const s = getComputedStyle(el, PSEUDO[i]);
+            if (ringLook(s) !== at) add(el, s);
+          }
+          for (const [n, reach] of rings) {
+            if (!Object.values(reach).some((v) => v > 0.5)) continue;
+            const a = n.getBoundingClientRect();
+            // A scroller with more to scroll to on a side moves the control off that edge, so no box around it cuts
+            // the ring there for good either (a page's column inside the window's).
+            const scrolls = { top: false, bottom: false, left: false, right: false };
+            for (const { box, edges: e, x, y, more } of clipsOf(n)) {
+              for (const side of Object.keys(scrolls)) scrolls[side] ||= more[side];
+              const cuts = [
+                ["top", y && e.top > 0.5 && !scrolls.top && a.top >= e.top - 0.5, e.top - a.top + reach.top],
+                [
+                  "bottom",
+                  y && e.bottom < innerHeight - 0.5 && !scrolls.bottom && a.bottom <= e.bottom + 0.5,
+                  a.bottom + reach.bottom - e.bottom,
+                ],
+                ["left", x && e.left > 0.5 && !scrolls.left && a.left >= e.left - 0.5, e.left - a.left + reach.left],
+                [
+                  "right",
+                  x && e.right < innerWidth - 0.5 && !scrolls.right && a.right <= e.right + 0.5,
+                  a.right + reach.right - e.right,
+                ],
+              ].filter(([, on, px]) => on && px > 0.5);
+              if (!cuts.length) continue;
+              out.push({
+                rule: "focusring",
+                node: n,
+                el: sig(n),
+                box: sig(box),
+                side: cuts.map(([side]) => side).join(" "),
+                px: +Math.max(...cuts.map(([, , px]) => px)).toFixed(1),
+                text: words(el),
+              });
+              break;
+            }
+          }
+        }
+      } finally {
+        document.activeElement?.blur?.();
+        if (pointer) root.setAttribute("data-pointer", "");
       }
     },
   };

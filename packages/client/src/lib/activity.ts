@@ -199,13 +199,18 @@ const BUILTIN: Record<string, ActivityKind> = {
   create_issue: "creatingIssue",
   update_issue: "updatingIssue",
   comment_issue: "updatingIssue",
+  list_issue_columns: "readingIssues",
   list_issues: "readingIssues",
   get_issue: "readingIssues",
   read_artifact: "readingDrive",
   list_artifacts: "readingDrive",
+  request_public_link: "requestingApproval",
   create_artifact: "writingDrive",
   update_artifact: "writingDrive",
   move_files: "writingDrive",
+  organize_folder: "writingDrive",
+  delete_files: "writingDrive",
+  restore_files: "writingDrive",
   // Live files (ADR 0196 §6): the file's own page shows where the agent works; the bar says it is in the Drive.
   read_spreadsheet: "readingDrive",
   read_presentation: "readingDrive",
@@ -248,6 +253,7 @@ const BUILTIN: Record<string, ActivityKind> = {
   read_file: "pcFiles",
   review_media: "pcFiles",
   list_files: "pcFiles",
+  search_files: "pcFiles",
   export_file: "exportingFile",
   upload_file: "exportingFile",
   import_file: "importingFile",
@@ -285,6 +291,7 @@ const BUILTIN: Record<string, ActivityKind> = {
   wait_for_device: "waitingForDevice",
   create_wiki_page: "writingWiki",
   update_wiki_page: "writingWiki",
+  list_wiki_pages: "readingWiki",
   read_wiki_page: "readingWiki",
   search_wiki: "readingWiki",
   link_to_wiki: "linkingWiki",
@@ -330,6 +337,7 @@ const BUILTIN: Record<string, ActivityKind> = {
   // A picture from the web brought onto the reply (ADR 0217).
   show_image: "fetchingFile",
   read_conversation: "readingConversation",
+  read_call_transcript: "readingConversation",
   // A card of ours in the conversation: the card itself says what it holds.
   show_block: "preparingCard",
   offer_approvals: "preparingCard",
@@ -503,8 +511,8 @@ function activityOf(tool: string | null | undefined, connector?: string | null, 
   if (builtin) return { kind: builtin };
   // The tools on demand: looking one up (a big connector's own directory too) is ours, not an app.
   if (name === "find_tools" || name.endsWith("_find_tools")) return { kind: "findingTools" };
-  // The agent's own browser (ADR 0040) and screen (ADR 0062): not apps called "browser" and "desktop".
-  if (name.startsWith("browser_")) return { kind: "browsing" };
+  // Personal tabs share the activity label. Only the agent's own browser has a runner live view.
+  if (name === "personal_browser" || name.startsWith("browser_")) return { kind: "browsing" };
   if (name.startsWith("desktop_")) return { kind: "usingScreen" };
   if (name.startsWith("phone_")) return { kind: "testingOnPhone" };
   const label = connector?.trim();
@@ -843,6 +851,8 @@ const WAIT_PHRASE = {
   input: "chat.consultGroup.waitingInput",
   computer: "chat.consultGroup.waitingComputer",
   outage: "chat.consultGroup.waitingProvider",
+  plan: "chat.consultGroup.waitingPlan",
+  budget: "chat.consultGroup.waitingBudget",
   agents: "chat.consultGroup.waitingAgents",
   queued: "chat.consultGroup.queued",
 } as const satisfies Record<ConsultationWait, string>;
@@ -906,6 +916,8 @@ const LINE_WAIT = {
   input: "chat.consultLine.waitingInput",
   computer: "chat.consultLine.waitingComputer",
   outage: "chat.consultLine.waitingProvider",
+  plan: "chat.consultLine.waitingPlan",
+  budget: "chat.consultLine.waitingBudget",
   agents: "chat.consultLine.waitingAgents",
   queued: "chat.consultLine.queued",
 } as const satisfies Record<ConsultationWait, string>;

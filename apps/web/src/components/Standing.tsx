@@ -176,7 +176,16 @@ export function HoldBanner() {
         <Icon name="pause" size={20} className="outage__icon" />
         <span className="outage__text">
           <b>{text}</b>
-          <span>{t(billing ? "standing.billing.sub" : "standing.bannerSub")}</span>
+          {/* With no reason its line already says the agents are paused: the line under it says only what still works. */}
+          <span>
+            {t(
+              billing
+                ? "standing.billing.sub"
+                : org.standing?.reason
+                  ? "standing.bannerSub"
+                  : "standing.bannerSubPaused",
+            )}
+          </span>
           {billing && !admin ? <span>{t("standing.billing.askAdmin")}</span> : !fix && <SupportLine />}
         </span>
         {fix && (
@@ -396,7 +405,8 @@ function WholeAccount({ me, disabled }: { me: Me; disabled?: boolean }) {
     <section className="auth__apart" aria-labelledby="closed-account">
       <h2 id="closed-account">{t("deleteAccount.whole")}</h2>
       <p>{t("deleteAccount.card.text")}</p>
-      <Button size="sm" variant="danger" disabled={disabled} onClick={() => setAccount("delete")}>
+      {/* Quiet here: the screen's way on is Sair, and the deletion's own dialog is where its red belongs. */}
+      <Button variant="link" disabled={disabled} onClick={() => setAccount("delete")}>
         {t("deleteAccount.card.button")}
       </Button>
       <Suspense fallback={null}>

@@ -1,7 +1,7 @@
 import { seededRandom } from "@agenteschat/ui";
+import { SKY_FILL_MS } from "@agenteschat/ui/sky/engine";
 import type { StoryContext, StoryObj } from "@storybook/react-vite";
 import page from "../cover.html?raw";
-import { SKY_FILL_MS } from "../src/cover/stuck";
 import {
   freshStorage,
   holdStill,
@@ -20,8 +20,11 @@ const markup = /<main[\s\S]*<\/main>/.exec(page)?.[0] ?? "";
 /** The cover's script runs once a page: a second cover story in the same page starts it again from a fresh one. */
 let started = false;
 
-/** The main window's default size (main_window.rs): the cover fills it. */
-const MAIN_WINDOW = { width: 1240, height: 800 };
+/**
+ * The main window's default height (main_window.rs). Its width is the picture's: a cover at the window's default 1240 in
+ * a 1280 picture would show a strip of the catalog's page beside it.
+ */
+const MAIN_WINDOW = { width: "100%", height: 800 };
 
 export type CoverOptions = WindowOptions & {
   /**

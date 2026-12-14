@@ -33,11 +33,7 @@ const EMOJI = {
 const ADD = {
   button: "Adicionar",
   tip: "Anexar, emoji, agente ou comando",
-  attachText: "Do computador, ou arraste para cá",
-  emojiText: "Ou digite : e o nome",
   mention: "Chamar um agente",
-  mentionText: "Ou digite @ e o nome",
-  commandsText: "Ou digite / no começo",
 };
 
 function Box({ start = "", ...rest }: { start?: string } & Partial<ComposerProps>) {
@@ -98,27 +94,20 @@ describe("the composer's +", () => {
     expect(body().queryByRole("button", { name: "Emoji" })).toBeNull();
   });
 
-  test("each item named and told in a line; commands only while the box is empty", async () => {
+  test("each item one line, the key that does the same in the text after it; commands only while the box is empty", async () => {
     render(<Box />);
     const menu = await openAdd();
-    expect(items(menu)).toEqual([
-      "Anexar arquivoDo computador, ou arraste para cá",
-      "EmojiOu digite : e o nome",
-      "Chamar um agenteOu digite @ e o nome",
-      "ComandosOu digite / no começo",
-    ]);
+    expect(items(menu)).toEqual(["Anexar arquivo", "Emoji:", "Chamar um agente@", "Comandos/"]);
+    expect(menu.querySelector(".ac-menu__desc")).toBeNull();
+    expect([...menu.querySelectorAll(".ac-menu__hint > kbd")].map((k) => k.textContent)).toEqual([":", "@", "/"]);
     cleanup();
     render(<Box start="oi" />);
-    expect(items(await openAdd())).toEqual([
-      "Anexar arquivoDo computador, ou arraste para cá",
-      "EmojiOu digite : e o nome",
-      "Chamar um agenteOu digite @ e o nome",
-    ]);
+    expect(items(await openAdd())).toEqual(["Anexar arquivo", "Emoji:", "Chamar um agente@"]);
   });
 
   test("an item shows only where the box does it; with none, no +", async () => {
     render(<Box onFiles={undefined} mentions={undefined} commands={undefined} />);
-    expect(items(await openAdd())).toEqual(["EmojiOu digite : e o nome"]);
+    expect(items(await openAdd())).toEqual(["Emoji:"]);
     cleanup();
     render(<Box onFiles={undefined} mentions={undefined} commands={undefined} emoji={undefined} />);
     expect(body().queryByRole("button", { name: "Adicionar" })).toBeNull();

@@ -21,7 +21,7 @@ import { lookOf } from "@/lib/look";
 import { useToast } from "@/lib/toast";
 import { useWhen } from "@/pages/RoutinesPage";
 import { useSetReportsTo } from "./ReportsTo";
-import { ChannelName, useTeamLookups } from "./shared";
+import { ChannelName, PersonRole, useTeamLookups } from "./shared";
 
 /** "What it does" on a card: its instructions' first line, in whole sentences while they fit. */
 const SUMMARY_MAX = 120;
@@ -325,7 +325,7 @@ export function TeamMap({ team }: { team: Team }) {
                   <PersonAvatar id={id} name={m?.name ?? ""} size="sm" presence />
                   <span className="team-node__text">
                     <b className="ac-captop">{m?.name}</b>
-                    <span className="muted">{m ? t(`roles.${m.role}`) : ""}</span>
+                    {m && <PersonRole member={m} />}
                   </span>
                 </span>
               );
@@ -504,8 +504,9 @@ function MapCard({
           {routines.slice(0, CARD_ROUTINES).map((r) => (
             <li key={r.id} className="ac-iconline">
               <Icon name="routines" size={14} />
+              {/* Its name, then when it runs, as a department's card says them. */}
               <span>
-                {when(r)} · {r.name}
+                {r.name} · {when(r)}
               </span>
             </li>
           ))}

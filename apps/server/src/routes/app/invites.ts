@@ -139,10 +139,6 @@ const JoinRequest = z.object({
       "A code proved the address, or a confirmed account with it asked. False only on a server without email, " +
       "or for a request typed before codes.",
   }),
-  confirmed: z.boolean().openapi({
-    deprecated: true,
-    description: "Approving lets an account in at once. Read `verified` instead.",
-  }),
   suggestedBy: z.string().nullable().openapi({
     description: "The member who suggested this person (their name, ADR 0090): no link, no proof.",
   }),

@@ -1,11 +1,4 @@
-import type {
-  Agent,
-  AppNotification,
-  Approval,
-  Member,
-  NotificationActor,
-  NotificationFilter,
-} from "@agenteschat/client";
+import type { Agent, AppNotification, Member, NotificationActor, NotificationFilter } from "@agenteschat/client";
 import {
   dropNotification,
   keys,
@@ -19,6 +12,7 @@ import {
   useNotificationCount,
   useNotificationReply,
   useNotifications,
+  useProposals,
   useTaskConversation,
   useThreadMessages,
 } from "@agenteschat/client";
@@ -40,9 +34,13 @@ import {
   channelOf,
   groupByDay,
   headlineNames,
+  INBOX_FILTERS,
+  type InboxFilter,
+  inboxFilterKey,
+  inboxListFilter,
   isExpandable,
+  isHistoryFilter,
   MENTION_RE,
-  NOTIFICATION_FILTERS,
   opensConnectAi,
   replyTarget,
   restrictionOf,
@@ -56,6 +54,7 @@ import {
   workspaceHeadline,
 } from "@agenteschat/client/lib/notifications";
 import { usageLimitLine } from "@agenteschat/client/lib/person-usage";
+import { proposerOf } from "@agenteschat/client/lib/proposals";
 import { routineNotificationWords } from "@agenteschat/client/lib/routine-view";
 import { secretNoticeLine } from "@agenteschat/client/lib/secret-requests";
 import { teamWatchLine } from "@agenteschat/client/lib/team-watch";
@@ -81,10 +80,13 @@ import {
   prefersReducedMotion,
   Refreshing,
   Spinner,
+  TOUCH,
+  useAutoGrow,
+  useMatchMedia,
 } from "@agenteschat/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminAskActions } from "@/components/AdminAsk";
 import { AgentAvatar } from "@/components/AgentAvatar";
@@ -93,6 +95,7 @@ import { ApprovalRead } from "@/components/ApprovalRead";
 import { useConnectAi } from "@/components/connect-ai-context";
 import { DeviceNoticeActions, deviceNoticeLine } from "@/components/devices/DeviceNotice";
 import { ErrorState, LoadingCards, LoadingList } from "@/components/Loading";
+import { NoInternetNoticeActions } from "@/components/NoInternet";
 import { useNotificationHref, useNotificationOpener } from "@/components/NotificationOpen";
 import { type Dir, Face, Headline, joinerOf, nameOf, SystemFace, sayWords } from "@/components/NotificationParts";
 import { useOrg } from "@/components/org-context";
@@ -115,6 +118,7 @@ import {
   approvalDecidedAt,
   decidedGroups,
 } from "@/pages/ApprovalsPage";
+import { ImprovementRead, ImprovementRows } from "@/pages/InboxImprovements";
 import { useLiveStore } from "@/realtime/context";
 import "./notifications.css";
 
@@ -199,7 +203,7 @@ function sourceOf(t: TFunction, n: AppNotification, channelName: (id: string) =>
   else if (n.kind === "composio_limit") [icon, label] = ["wallet", t("notifications.source.usage")];
   else if (n.kind === "skill_update") [icon, label] = ["book", t("skills.title")];
   // What agents applied themselves (ADR 0219): their history is Agent improvements.
-  else if (n.kind === "proposal_applied") [icon, label] = ["bulb", t("shell.proposals")];
+  else if (n.kind === "proposal_applied") [icon, label] = ["bulb", t("proposals.title")];
   else if (
     n.kind === "machine_connected" ||
     n.kind === "computer_ready" ||
@@ -301,14 +305,7 @@ function Composer({
     ta.focus();
     ta.setSelectionRange(ta.value.length, ta.value.length);
   }, []);
-  // Grows with the text up to 180px.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: measure when the text changes
-  useLayoutEffect(() => {
-    const ta = ref.current;
-    if (!ta) return;
-    ta.style.height = "auto";
-    ta.style.height = `${Math.min(180, ta.scrollHeight)}px`;
-  }, [draft]);
+  useAutoGrow(ref, draft);
   if (deleting)
     return (
       // biome-ignore lint/a11y/noStaticElementInteractions: clicks inside the composer stay out of the row
@@ -678,7 +675,8 @@ function ItemFace({
 
 /**
  * One item in the inbox's list: who, what they want in one line, what it is about under it, and when it came (never
- * the time left to decide, ADR 0273). No buttons: a click opens it beside the list, where it is answered.
+ * the time left to decide, ADR 0273). No buttons: a click opens it beside the list, where it is answered. `clock`:
+ * its group's heading says its day ("Yesterday"), so the time alone.
  */
 function InboxRow({
   n,
@@ -686,12 +684,14 @@ function InboxRow({
   h,
   dir,
   channelName,
+  clock = false,
 }: {
   n: AppNotification;
   s: RowState;
   h: RowHandlers;
   dir: Dir;
   channelName: (id: string) => string;
+  clock?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const unread = n.readAt === null;
@@ -749,7 +749,9 @@ function InboxRow({
         {sub && <span className="ib-row__sub">{plainLine(sub)}</span>}
       </span>
       {/* When it came, never the time left on a request (ADR 0273). */}
-      <span className="ib-row__end">{whenText(t, i18n.language, n.updatedAt)}</span>
+      <span className="ib-row__end">
+        {clock ? formatTime(i18n.language, n.updatedAt) : whenText(t, i18n.language, n.updatedAt)}
+      </span>
     </button>
   );
 }
@@ -1040,6 +1042,7 @@ function InboxRead({
         {n.kind === "change_request" && <ChangeRequestCard n={n} />}
         {n.kind === "usage_limit" && <UsageLimitActions n={n} />}
         <DeviceNoticeActions n={n} />
+        <NoInternetNoticeActions n={n} />
         <AdminAskActions n={n} />
         <TalkRequestActions n={n} />
         {n.kind === "agent_unreached" && n.source.agentId && n.source.userId && (
@@ -1141,10 +1144,20 @@ function InboxRead({
   );
 }
 
-/** A decided request, open beside the list: the same card, saying who decided and when. */
-function RequestRead({ approval, dir, onBack }: { approval: Approval; dir: Dir; onBack: () => void }) {
+/** Both histories open beside the list, with the agent and the same way back on narrow screens. */
+function HistoryRead({
+  agentId,
+  dir,
+  onBack,
+  children,
+}: {
+  agentId: string;
+  dir: Dir;
+  onBack: () => void;
+  children: ReactNode;
+}) {
   const { t } = useTranslation();
-  const agent = dir.anyAgent(approval.agentId);
+  const agent = dir.anyAgent(agentId);
   const name = agent?.name ?? t("channel.unknownAgent");
   return (
     <section className="ib-read" data-scroll-restoration-id="inbox-item" aria-label={name}>
@@ -1161,10 +1174,10 @@ function RequestRead({ approval, dir, onBack }: { approval: Approval; dir: Dir; 
             onClick={onBack}
           />
           <span className="ib-read__face">
-            <AgentAvatar agentId={approval.agentId} name={name} size="lg" framed={false} />
+            <AgentAvatar agentId={agentId} name={name} size="lg" framed={false} />
           </span>
         </header>
-        <ApprovalRead approval={approval} agent={agent} members={dir.memberById} />
+        {children}
       </div>
     </section>
   );
@@ -1222,12 +1235,6 @@ function useArrivals(items: AppNotification[], filter: NotificationFilter, ready
   return { fresh, pulse };
 }
 
-/** The inbox's filters: the notifications' own, and the requests already decided (the approvals' history). */
-export type InboxFilter = NotificationFilter | "requests";
-const INBOX_FILTERS: readonly InboxFilter[] = [...NOTIFICATION_FILTERS, "requests", "done"];
-export const isInboxFilter = (value: unknown): value is InboxFilter =>
-  typeof value === "string" && (INBOX_FILTERS as readonly string[]).includes(value);
-
 /**
  * The inbox: one list of everything that involves me (what waits on me on top, the rest by day) and the open item
  * beside it, where it is answered: an approval decided, a question answered, a mention replied to. `filter`: the
@@ -1236,9 +1243,13 @@ export const isInboxFilter = (value: unknown): value is InboxFilter =>
 export function NotificationsPage({
   filter: startFilter = "all",
   approvalId,
+  agentId,
+  onFilterChange,
 }: {
   filter?: InboxFilter;
   approvalId?: string;
+  agentId?: string;
+  onFilterChange: (filter: InboxFilter) => void;
 }) {
   const { t } = useTranslation();
   const { org, me } = useOrg();
@@ -1247,21 +1258,34 @@ export function NotificationsPage({
   const toast = useToast();
   const qc = useQueryClient();
   const live = useLiveStore();
-  const [filter, setFilter] = useState<InboxFilter>(startFilter);
-  // The decided requests are the approvals' own list: the notifications behind them stay as they are.
-  const requestsView = filter === "requests";
-  const listFilter: NotificationFilter = requestsView ? "all" : filter;
+  // A link to a request only tells us which list to open once we know how the request stands.
+  const [decidedLink, setDecidedLink] = useState(false);
+  const filter = decidedLink ? "requests" : startFilter;
+  const historyView = isHistoryFilter(filter);
+  const listFilter = inboxListFilter(filter);
   const list = useNotifications(org.id, listFilter);
   const approvals = useApprovals(org.id);
-  const [req, setReq] = useState<string | null>(null);
+  const proposals = useProposals(org.id, filter === "proposals");
+  const [historyId, setHistoryId] = useState<string | null>(null);
   // A request a link asked for that still waits but has no notice in the list (done, snoozed, or not this person's to
   // decide): it reads beside the list as it is, instead of another item taking its place. Never among the decided.
   const [linked, setLinked] = useState<string | null>(null);
-  const decided = requestsView
-    ? (approvals.data ?? [])
-        .filter((a) => a.status !== "pending")
-        .sort((a, b) => approvalDecidedAt(b).localeCompare(approvalDecidedAt(a)))
-    : [];
+  const decided =
+    filter === "requests"
+      ? (approvals.data ?? [])
+          .filter((a) => a.status !== "pending")
+          .sort((a, b) => approvalDecidedAt(b).localeCompare(approvalDecidedAt(a)))
+      : [];
+  // A stale improvement changed nothing. Keep it while open so the person can see what happened.
+  const improvements = useMemo(
+    () =>
+      filter === "proposals"
+        ? (proposals.data ?? [])
+            .filter((p) => !p.stale || p.id === historyId)
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        : [],
+    [filter, proposals.data, historyId],
+  );
   const title = t("notifications.title");
   const badge = useNotificationCount(org.id);
   const action = useNotificationAction(org.id);
@@ -1289,7 +1313,7 @@ export function NotificationsPage({
   const days = groupByDay(rest, undefined, doneView ? (n) => n.doneAt ?? n.updatedAt : undefined);
   const unreadTotal = counts?.unread ?? badge.data?.unread ?? 0;
   const waitingTotal = useInboxWaiting(org.id, counts?.waiting);
-  const nothing = list.isSuccess && (counts?.all ?? 0) === 0 && items.length === 0;
+  const nothing = filter === "all" && !linked && list.isSuccess && (counts?.all ?? 0) === 0 && items.length === 0;
 
   // The tab says how many are unread.
   useEffect(() => {
@@ -1305,19 +1329,25 @@ export function NotificationsPage({
   const firstId = waiting[0]?.id ?? days[0]?.[1][0]?.id ?? null;
   const curShown = cur !== null && items.some((x) => x.id === cur);
   useEffect(() => {
-    if (requestsView || linked || curShown || !firstId || matchesNow(NARROW)) return;
+    if (historyView || linked || curShown || !firstId || matchesNow(NARROW)) return;
     setCur(firstId);
-  }, [requestsView, linked, curShown, firstId]);
+  }, [historyView, linked, curShown, firstId]);
   // Any item picked puts the linked request away: once that item is done, the next item opens, not the request again.
   useEffect(() => {
     if (cur) setLinked(null);
   }, [cur]);
-  const firstRequest = decided[0]?.id ?? null;
-  const reqShown = req !== null && decided.some((a) => a.id === req);
+  const curImprovement = improvements.find((p) => p.id === historyId);
+  const selectedRequest = decided.find((a) => a.id === historyId);
+  const historyShown = Boolean(curImprovement || selectedRequest);
+  const firstHistoryId = improvements[0]?.id ?? decided[0]?.id;
+  const askedAgent = useRef(agentId);
   useEffect(() => {
-    if (!requestsView || reqShown || !firstRequest || matchesNow(NARROW)) return;
-    setReq(firstRequest);
-  }, [requestsView, reqShown, firstRequest]);
+    if (historyShown || !firstHistoryId) return;
+    const fromAgent = askedAgent.current && improvements.find((p) => p.agentId === askedAgent.current);
+    askedAgent.current = undefined;
+    if (fromAgent) setHistoryId(fromAgent.id);
+    else if (!matchesNow(NARROW)) setHistoryId(firstHistoryId);
+  }, [historyShown, firstHistoryId, improvements]);
 
   // A request asked for by its id (a link, a push): its item among what waits, else, still waiting, on its own beside
   // the list, else among the decided ones.
@@ -1335,8 +1365,8 @@ export function NotificationsPage({
       setLinked(id);
       return;
     }
-    setFilter("requests");
-    setReq(id);
+    setDecidedLink(true);
+    setHistoryId(id);
   }, [items, list.isSuccess, approvals.isSuccess, approvals.data]);
 
   const markRead = (n: AppNotification) => {
@@ -1497,6 +1527,7 @@ export function NotificationsPage({
     );
   };
 
+  const keys = !useMatchMedia(TOUCH);
   const readAll = () => {
     const count = counts?.unread ?? 0;
     if (!count) return;
@@ -1645,14 +1676,10 @@ export function NotificationsPage({
 
   const calmLook = lookOf(dir.agents[0]) ?? true;
   // What the keys act on: the open item.
-  const curItem = requestsView ? undefined : items.find((x) => x.id === cur);
-  const curRequest = requestsView
-    ? decided.find((a) => a.id === req)
-    : !curItem && linked
-      ? approvals.data?.find((a) => a.id === linked)
-      : undefined;
-  const filterWords = (f: InboxFilter) =>
-    f === "requests" ? t("notifications.filter.requests") : t(`notifications.filter.${f}`);
+  const curItem = historyView ? undefined : items.find((x) => x.id === cur);
+  const curRequest =
+    !historyView && !curItem && linked ? approvals.data?.find((a) => a.id === linked) : selectedRequest;
+  const filterWords = (f: InboxFilter) => t(inboxFilterKey(f));
   const summary = [
     waitingTotal ? t("notifications.summaryWaiting", { count: waitingTotal }) : "",
     unreadTotal ? t("notifications.summaryUnread", { count: unreadTotal }) : "",
@@ -1663,35 +1690,34 @@ export function NotificationsPage({
   // The filter ends this line: with no words it would stand alone under the title. Until the counts come, the line
   // keeps its room empty rather than saying nothing is new.
   const countsKnown = counts !== undefined || badge.data !== undefined;
-  const meta = summary || (countsKnown ? t("notifications.summaryNothing") : false);
+  // Improvements have their own history, even with nothing new in the inbox.
+  const meta =
+    filter === "proposals"
+      ? proposals.data && t("agentActions.changes", { count: improvements.length })
+      : summary || (countsKnown ? t("notifications.summaryNothing") : false);
   const back = () => {
     setReplying(null);
     setCur(null);
-    setReq(null);
+    setHistoryId(null);
     setLinked(null);
   };
-
-  // Nothing at all: one calm screen, no list and nothing to open.
-  if (nothing && filter === "all")
-    return (
-      <div className="page page--list nt ib-calm">
-        <EmptyState size="page" agent={calmLook} mood="deal" title={t("notifications.calmTitle")}>
-          {t("notifications.calmText")}
-        </EmptyState>
-      </div>
-    );
+  const chooseFilter = (next: InboxFilter) => {
+    back();
+    setDecidedLink(false);
+    onFilterChange(next);
+  };
 
   return (
-    <div className={cx("nt ib", (curItem || curRequest) && "ib--open")}>
+    <div className={cx("nt ib", (curItem || curRequest || curImprovement) && "ib--open", nothing && "ib-calm")}>
       <aside className="ib-list" data-scroll-restoration-id="inbox-list" aria-label={title}>
         {/* The page's own header, as every page's; it stays while the list scrolls under it. */}
         <PageHeader
           className="ib-head"
           title={title}
           meta={meta}
-          // In sight while something is unread: the menu keeps it too, with the other whole-list actions.
+          // Mark all as read lives here alone, in sight while something is unread (the filter menu has no copy).
           actions={
-            !requestsView &&
+            !historyView &&
             !doneView &&
             Boolean(counts?.unread) && (
               <Button
@@ -1727,16 +1753,11 @@ export function NotificationsPage({
               <MenuRadioGroup
                 label={t("notifications.filters")}
                 value={filter}
-                onValueChange={(f) => {
-                  setFilter(f as InboxFilter);
-                  setCur(null);
-                  setReq(null);
-                  setLinked(null);
-                }}
+                onValueChange={(f) => chooseFilter(f as InboxFilter)}
                 options={INBOX_FILTERS.map((f) => ({
                   value: f,
                   label:
-                    f !== "requests" && f !== "done" && counts?.[f] ? (
+                    !isHistoryFilter(f) && f !== "done" && counts?.[f] ? (
                       <span className="ib-menu__opt">
                         {filterWords(f)}
                         <span className="ib-menu__n">{counts[f]}</span>
@@ -1746,16 +1767,10 @@ export function NotificationsPage({
                     ),
                 }))}
               />
-              {!requestsView && (
+              {/* Mark all as read is the header's own button, in sight while something is unread. */}
+              {!historyView && (
                 <>
                   <MenuSeparator />
-                  <MenuItem
-                    icon="check"
-                    disabled={doneView || !counts?.unread || action.isPending || bulk}
-                    onSelect={readAll}
-                  >
-                    {t("notifications.readAll")}
-                  </MenuItem>
                   <MenuItem
                     icon="archive"
                     disabled={!canClearAll(listFilter, counts, items) || action.isPending || bulk}
@@ -1763,6 +1778,11 @@ export function NotificationsPage({
                   >
                     {t("notifications.doneAll")}
                   </MenuItem>
+                </>
+              )}
+              {/* The keys, where there is a keyboard: a finger has none to learn. */}
+              {!historyView && keys && (
+                <>
                   <MenuSeparator />
                   <MenuHeading>{t("notifications.keys.title")}</MenuHeading>
                   <MenuItem hint="J · K" disabled={items.length === 0} onSelect={() => menuPress("j")}>
@@ -1783,7 +1803,30 @@ export function NotificationsPage({
           }
         />
 
-        {requestsView ? (
+        {nothing ? (
+          <EmptyState size="page" agent={calmLook} mood="deal" title={t("notifications.calmTitle")}>
+            {t("notifications.calmText")}
+          </EmptyState>
+        ) : filter === "proposals" ? (
+          <>
+            {proposals.isPending && <LoadingList count={3} />}
+            {proposals.isError && <ErrorState error={proposals.error} onRetry={() => void proposals.refetch()} />}
+            {proposals.isSuccess && improvements.length === 0 && (
+              <EmptyState size="panel" title={t("proposals.emptyTitle")}>
+                {t("proposals.empty")}
+              </EmptyState>
+            )}
+            {improvements.length > 0 && (
+              <ImprovementRows
+                list={improvements}
+                dir={dir}
+                agentId={agentId}
+                selected={historyId}
+                onSelect={setHistoryId}
+              />
+            )}
+          </>
+        ) : filter === "requests" ? (
           <>
             {approvals.isPending && <LoadingList count={3} />}
             {approvals.isSuccess && decided.length === 0 && (
@@ -1795,7 +1838,13 @@ export function NotificationsPage({
                   <GroupHeading title={t(`approvals.groups.${day}`)} />
                   <div className="ap-list__rows">
                     {rows.map((a) => (
-                      <ApprovalRow key={a.id} approval={a} selected={req === a.id} onOpen={() => setReq(a.id)} />
+                      <ApprovalRow
+                        key={a.id}
+                        approval={a}
+                        selected={historyId === a.id}
+                        onOpen={() => setHistoryId(a.id)}
+                        clock={day !== "earlier"}
+                      />
                     ))}
                   </div>
                 </section>
@@ -1814,15 +1863,7 @@ export function NotificationsPage({
                 mood="deal"
                 actions={
                   filter !== "waiting" && filter !== "unread" && !doneView ? (
-                    <Button
-                      onClick={() => {
-                        setFilter("all");
-                        setCur(null);
-                        setLinked(null);
-                      }}
-                    >
-                      {t("notifications.filter.all")}
-                    </Button>
+                    <Button onClick={() => chooseFilter("all")}>{t("notifications.filter.all")}</Button>
                   ) : undefined
                 }
               >
@@ -1837,7 +1878,8 @@ export function NotificationsPage({
             )}
             {waiting.length > 0 && (
               <section className="ib-group nt-wait" aria-label={t("notifications.wait.title")}>
-                <GroupHeading title={t("notifications.wait.title")} count={waiting.length} />
+                {/* Its filter on, the header and the filter's own name say it already. */}
+                {filter !== "waiting" && <GroupHeading title={t("notifications.wait.title")} count={waiting.length} />}
                 <ApproveAllByAgent list={approvals.data ?? []} />
                 {waiting.map((n) => (
                   <InboxRow key={n.id} n={n} s={stateOf(n)} h={handlers} dir={dir} channelName={channelName} />
@@ -1853,7 +1895,15 @@ export function NotificationsPage({
                     count={unread ? t("notifications.dayUnread", { count: unread }) : undefined}
                   />
                   {rows.map((n) => (
-                    <InboxRow key={n.id} n={n} s={stateOf(n)} h={handlers} dir={dir} channelName={channelName} />
+                    <InboxRow
+                      key={n.id}
+                      n={n}
+                      s={stateOf(n)}
+                      h={handlers}
+                      dir={dir}
+                      channelName={channelName}
+                      clock={day === "yesterday"}
+                    />
                   ))}
                 </section>
               );
@@ -1887,10 +1937,16 @@ export function NotificationsPage({
           onBack={back}
         />
       ) : curRequest ? (
-        <RequestRead key={curRequest.id} approval={curRequest} dir={dir} onBack={back} />
-      ) : (
+        <HistoryRead key={curRequest.id} agentId={curRequest.agentId} dir={dir} onBack={back}>
+          <ApprovalRead approval={curRequest} agent={dir.anyAgent(curRequest.agentId)} members={dir.memberById} />
+        </HistoryRead>
+      ) : curImprovement ? (
+        <HistoryRead key={curImprovement.id} agentId={proposerOf(curImprovement)} dir={dir} onBack={back}>
+          <ImprovementRead p={curImprovement} dir={dir} />
+        </HistoryRead>
+      ) : !nothing ? (
         <div className="ib-read ib-read--none" aria-hidden="true" />
-      )}
+      ) : null}
     </div>
   );
 }

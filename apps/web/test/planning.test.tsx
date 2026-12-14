@@ -82,7 +82,7 @@ describe("Issues (board and list)", () => {
     expect(timeout.querySelector('[title="1 de 2 critérios de aceite"]')?.textContent).toBe("1/2");
   });
 
-  test("ten agents on tasks: the ones at work stay on the board, the stalled one is the line above it, and the board still ends its page", async () => {
+  test("ten agents on tasks: the ones at work stay on the board, the stalled one is a count among the page's, and the board still ends its page", async () => {
     const state = seedState();
     const [ada] = state.agents;
     if (!ada) throw new Error("no agent");
@@ -119,10 +119,10 @@ describe("Issues (board and list)", () => {
     await go("issues", api);
     // Nobody at work gets a card above the board: their own cards on it already say so.
     expect(screen().queryByRole("region", { name: "Agentes trabalhando agora" })).toBeNull();
-    const line = screen().getByRole("region", { name: "Tarefas paradas" });
-    expect(line.querySelector(".issues-stalled")).toBeTruthy();
-    expect(line.textContent).toContain("Juno");
-    expect(line.textContent).not.toContain("Bento");
+    // No strip over the board: one quiet count beside the page's others.
+    expect(screen().queryByRole("region", { name: "Tarefas paradas" })).toBeNull();
+    const stalled = screen().getByRole("button", { name: "1 parada" });
+    expect(stalled.closest(".ac-pagehead__count")).toBeTruthy();
     // Nothing comes after the board's split, up to the work area: when what is above squeezes it, it keeps a window's
     // height and the page scrolls down to it (over-pages.css), with nothing for its columns to run over.
     let el: Element | null = document.querySelector(".issues-boardframe.page-split");
@@ -255,13 +255,13 @@ describe("Issues (board and list)", () => {
     const list = rows[0]?.closest(".issue-table") as HTMLElement;
     expect([...list.querySelectorAll(".issue-table__head > [data-column]")].map((c) => c.textContent)).toEqual([
       "Tarefa",
+      "Responsável",
       "Projeto",
       "Rótulo",
       "Prioridade",
       "Prazo",
       "Critérios",
       "GitHub",
-      "Responsável",
     ]);
     expect(state.issuesView?.layout).toBe("list");
   });
@@ -758,8 +758,11 @@ describe("Issue detail", () => {
     expect(dialog.className).not.toContain("ac-details--side");
   });
 
-  test("a card with a conversation counts its messages among its facts; a turn live in it is the card's one state", async () => {
-    const api = createFakeApi(seedState());
+  test("a card with new replies counts its messages among its facts; a turn live in it is the card's one state", async () => {
+    const state = seedState();
+    const api = createFakeApi(state);
+    // Something new in it for me: a conversation all read is no news on a card.
+    state.unreadTasks = [{ issueId: (await api.issues.get(ORG_ID, 131)).id, unread: 1, mentions: 0 }];
     const list = api.issues.list;
     const conversation = {
       channelId: "task_c",
@@ -798,9 +801,12 @@ describe("Issue detail", () => {
     expect(screen().getByText("Olhem isto")).toBeTruthy();
   });
 
-  test("a missing issue says so", async () => {
+  test("a missing issue says so on a quiet page, the way back above it", async () => {
     await go("issues/999");
+    expect(screen().getByText("Tarefa não encontrada")).toBeTruthy();
     expect(screen().getByText("Esta tarefa não existe ou você não tem acesso.")).toBeTruthy();
+    // Not an error's red strip: nothing broke.
+    expect(document.querySelector(".ac-alert")).toBeNull();
   });
 
   test("the agent's work: the same step in a row once with how many; a refused command says so", async () => {
@@ -826,6 +832,27 @@ describe("Issue detail", () => {
       "Recusado: rm /etc/agentes",
     ]);
   });
+
+  test("the agent's work never names the task's own number; another task's stays", async () => {
+    const api = createFakeApi(seedState());
+    const get = api.issues.get;
+    const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    api.issues.get = async (orgId, number) => {
+      const issue = await get(orgId, number);
+      if (!issue.work) return issue;
+      const steps = [
+        { tool: "update_issue", detail: "#7", at: at(2) },
+        { tool: "update_issue", detail: `#${number}`, at: at(1) },
+      ];
+      return { ...issue, work: { ...issue.work, steps } };
+    };
+    await go("issues/129", api);
+    const lines = [...document.querySelectorAll(".issue-work__steps li")];
+    expect(lines.map((li) => li.children[1]?.textContent)).toEqual([
+      "Atualizou uma tarefa · #7",
+      "Atualizou uma tarefa",
+    ]);
+  });
 });
 
 describe("Rotinas", () => {
@@ -843,7 +870,7 @@ describe("Rotinas", () => {
     expect(pr.textContent).toContain("PR aberto no GitHub");
     expect(pr.textContent).toMatch(/Espera/);
     // Its zone (São Paulo, the profile's too) is named only on a device elsewhere, which draws the next run in its own.
-    expect(weekly.textContent?.includes("(horário\u00a0de\u00a0Brasília) ·")).toBe(
+    expect(weekly.textContent?.includes("(horário\u00a0de\u00a0Brasília)")).toBe(
       browserTimezone() !== "America/Sao_Paulo",
     );
     expect(within(weekly).getByRole("switch", { name: "Ativa: Resumo da semana" }).getAttribute("aria-checked")).toBe(
@@ -1007,10 +1034,16 @@ describe("Rotinas", () => {
     await pick(within(dialog).getByRole("combobox", { name: "Começar de um modelo" }), /Vigiar erros novos/);
     expect(dialog.textContent).toContain("Precisa deste app: Sentry");
     expect(dialog.textContent).toContain("A cada hora");
-    // The fake workspace has Sentry on neither list, so its page is one click away.
-    expect(within(dialog).getByRole("link", { name: "Abrir Conectores" }).getAttribute("href")).toBe(
-      `/org/${ORG_ID}/settings/connectors`,
+    // The fake workspace has Sentry on neither list, so its page in the app store is one click away, over this page.
+    const toStore = new URL(
+      within(dialog).getByRole("link", { name: "Abrir a loja de apps" }).getAttribute("href") ?? "",
+      "https://chat.example.com",
     );
+    expect([toStore.pathname, toStore.searchParams.get("apps"), toStore.searchParams.get("app")]).toEqual([
+      `/org/${ORG_ID}/routines`,
+      "store",
+      "sentry",
+    ]);
     await pick(within(dialog).getByRole("combobox", { name: "Começar de um modelo" }), /Resumo diário de um canal/);
     expect(dialog.textContent).not.toContain("Precisa deste app");
     expect(dialog.textContent).toContain("De segunda a sexta, às 09:00");
@@ -1020,7 +1053,7 @@ describe("Rotinas", () => {
     // A mailbox is the email trigger's own: the workspace has none, so its note and its link say what to do.
     await pick(within(dialog).getByRole("combobox", { name: "Começar de um modelo" }), /Preparar respostas de email/);
     expect(within(dialog).getByRole("radio", { name: "Email" }).getAttribute("aria-checked")).toBe("true");
-    expect(dialog.textContent).toContain("Conecte uma caixa de email em Conectores primeiro.");
+    expect(dialog.textContent).toContain("Conecte uma caixa de email primeiro.");
     expect(within(dialog).getByRole("button", { name: "Criar rotina" }).hasAttribute("disabled")).toBe(true);
   });
 
@@ -1126,7 +1159,7 @@ describe("Rotinas", () => {
     // Where events come from: the Event field's ⓘ, which also describes the select.
     const about = within(dialog).getByRole("button", { name: "Sobre Evento" });
     expect(document.getElementById(about.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
-      "Vem pelos conectores da Acme. O agente recebe o evento como contexto.",
+      "Vem pelos apps da Acme. O agente recebe o evento como contexto.",
     );
     await pick(within(dialog).getByRole("combobox", { name: "Evento" }), "Deploy concluído");
     await type(within(dialog).getByLabelText("O que fazer"), "Confira os erros depois do deploy.");

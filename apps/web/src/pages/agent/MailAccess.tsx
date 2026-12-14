@@ -100,7 +100,7 @@ export function MailAccessCard() {
   );
 }
 
-/** What a mailbox's state means for the agent, and the way to Conectores, where it is fixed. */
+/** What a mailbox's state means for the agent, and the way to Settings › Apps, where it is fixed. */
 function SeeInConnectors({ text }: { text: string }) {
   const { t } = useTranslation();
   const { org } = useOrg();
@@ -112,7 +112,7 @@ function SeeInConnectors({ text }: { text: string }) {
         to="/org/$orgId/settings/$section"
         params={{ orgId: org.id, section: "connectors" }}
       >
-        {t("mail.routine.openConnectors")}
+        {t("access.openConnectors")}
       </Link>
     </span>
   );

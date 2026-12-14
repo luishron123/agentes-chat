@@ -5,8 +5,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start --dev-client",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "build:preview": "eas build --profile preview --platform all --non-interactive --no-wait"
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "license": "AGPL-3.0-only",
   "dependencies": {
@@ -21,6 +20,9 @@
     "@expo/metro-runtime": "~58.0.14",
     "@expo/ui": "~58.0.29",
     "@legendapp/list": "3.9.2",
+    "@livekit/react-native": "3.2.0",
+    "@livekit/react-native-expo-plugin": "1.2.0",
+    "@livekit/react-native-webrtc": "150.2.0",
     "@lodev09/react-native-true-sheet": "4.1.0",
     "@noble/ciphers": "^2.4.0",
     "@noble/curves": "^2.4.0",
@@ -66,6 +68,7 @@
     "expo-widgets": "~58.0.29",
     "i18next": "^26.4.2",
     "lib0": "0.2.120",
+    "livekit-client": "2.26.3",
     "react": "19.3.0",
     "react-i18next": "^17.0.15",
     "react-native": "0.88.0",

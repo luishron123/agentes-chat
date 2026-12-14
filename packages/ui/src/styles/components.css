@@ -69,6 +69,20 @@ html[data-pointer] :focus-visible {
   outline: 2px solid var(--focus-color);
   outline-offset: 1px;
 }
+/*
+ * How far a control's ring reaches past its box: a field's (`--field-ring`, 4px) is the widest, a button's and this
+ * outline take 3. A box that clips or scrolls what it holds keeps this much room around it (as padding, its margin
+ * giving it back when nothing may move), or the ring is cut flat at its edge (rule 15, the geometry check's
+ * `focusring`). Where no room can exist, the control draws its ring inside (`--focus-ring-inset`).
+ */
+:root {
+  --ring-room: var(--space-1);
+}
+/* A bar that clips its controls and is only as tall as their line (an editor's toolbar that scrolls sideways) has no
+   room to keep: its controls' rings are drawn inside. */
+html:not([data-pointer]) .ac-rings-inside :is(.ac-btn, .ac-select__trigger):focus-visible {
+  box-shadow: var(--focus-ring-inset);
+}
 
 /*
  * Scrollbars, ours wherever something scrolls under a mouse or a trackpad. A touch screen keeps the platform's
@@ -335,6 +349,7 @@ html[data-pointer] :focus-visible {
    pill fills that line, so its top meets the picture's top on the row's padding and the name centres on it. */
 .ac-captop:has(.ac-chip),
 :is(.ac-list__row, .ac-faceline):has(> .ac-captail > .ac-chip) .ac-captop,
+.ac-mediarow--beside:has(> .ac-mediarow__end > .ac-chip) > .ac-captop,
 .ac-captail.ac-captop:has(> .ac-chip) {
   margin-block-start: 0;
 }
@@ -397,13 +412,18 @@ html[data-pointer] :focus-visible {
 }
 /*
  * Buttons side by side never touch (rule 8): two plated ones stand 8 apart, as in a dialog's foot, the row's gap being
- * a ghost's; two icon buttons' plates stand 8 apart too, on touch and with a pointer alike. By the first's end, so the
- * one that wraps to a line of its own starts on the row's edge.
+ * a ghost's; two icon buttons' plates stand 8 apart too, on touch and with a pointer alike. A ghost toggle with words
+ * (`aria-pressed`) keeps its plate while on, so it counts as an icon button's. By the first's end, so the one that
+ * wraps to a line of its own starts on the row's edge.
  */
 .ac-acts > .ac-btn:not(.ac-btn--ghost):has(+ .ac-btn:not(.ac-btn--ghost)) {
   margin-inline-end: calc(var(--space-2) - 2 * var(--ghost-plate));
 }
 .ac-acts > :is(.ac-btn--ghost.ac-btn--icon, .ac-btn--glyph):has(+ :is(.ac-btn--ghost.ac-btn--icon, .ac-btn--glyph)) {
+  margin-inline-end: calc(var(--space-2) - var(--ghost-plate));
+}
+.ac-acts > .ac-btn--ghost[aria-pressed]:has(+ :is(.ac-btn--ghost:is(.ac-btn--icon, [aria-pressed]), .ac-btn--glyph)),
+.ac-acts > :is(.ac-btn--ghost.ac-btn--icon, .ac-btn--glyph):has(+ .ac-btn--ghost[aria-pressed]) {
   margin-inline-end: calc(var(--space-2) - var(--ghost-plate));
 }
 /*
@@ -441,7 +461,7 @@ html:not([data-pointer]) .ac-btn--ghost.ac-btn--glyph:focus-visible {
   background: var(--plate);
 }
 html:not([data-pointer]) .ac-btn--ghost.ac-btn--glyph:focus-visible::before {
-  box-shadow: var(--focus-ring);
+  box-shadow: var(--focus-ring-inset);
 }
 
 /* Button */
@@ -505,7 +525,7 @@ html:not([data-pointer]) .ac-btn:focus-visible {
   background: transparent;
 }
 .ac-btn--ghost:hover {
-  background: var(--surface-sunken);
+  background: var(--tray, var(--surface-sunken));
 }
 .ac-btn--ghost.ac-btn--danger {
   border-color: transparent;
@@ -551,6 +571,16 @@ html:not([data-pointer]) .ac-btn:focus-visible {
   font: inherit;
   text-align: start;
 }
+/* `Button variant="bare"`: the caller's words and look, pressable. Before the caller's classes, so they set the rest. */
+:where(button).ac-bare {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
 /* `Locked`: a fieldset for what it turns off, with no box of its own, so a row or a grid around it lays out as before. */
 .ac-locked {
   display: contents;
@@ -594,12 +624,26 @@ html:not([data-pointer]) .ac-btn:focus-visible {
   width: 16px;
   height: 16px;
 }
+/* `wrap`: a name someone set, of any length (a channel's, a person's), wraps by words within its line's width instead
+   of running past it, its icon on the first line. */
+.ac-link--action.ac-link--wrap {
+  flex: 0 1 auto;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ac-link--wrap > .ac-btn__label {
+  min-width: 0;
+}
 .ac-link--action.ac-link--danger {
   color: var(--danger);
 }
 /* Two of them side by side read as one phrase when only a small gap parts them: at least a step more, and in a row of
-   actions the row's own 16. */
-:not(.ac-acts) > .ac-link--action + .ac-link--action {
+   actions the row's own 16. A name that wraps (`wrap`) stands among words, which part it from a link before it already:
+   the rule's `+` would see past them. */
+:not(.ac-acts) > .ac-link--action + .ac-link--action:not(.ac-link--wrap) {
   margin-inline-start: var(--space-2);
 }
 /* Busy: the words keep their room unseen and the spinner takes their middle, as a loading button does, so nothing
@@ -670,11 +714,14 @@ html:not([data-pointer]) .ac-link:focus-visible {
   font-weight: 600;
   color: var(--ink);
 }
+/* What sits beside the label (a link, a "resend") takes the label's size: it never outshouts the label it serves. */
 .ac-field__label-row {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: var(--space-2);
+  font-size: 13px;
+  line-height: 18px;
 }
 .ac-field__example {
   font-size: 13px;
@@ -712,15 +759,21 @@ html:not([data-pointer]) .ac-link:focus-visible {
 :root,
 [data-theme] {
   --field-bg: color-mix(in srgb, var(--sunken) 40%, var(--raised));
-  --field-line: var(--line2);
-  --field-ring: 0 0 0 4px color-mix(in srgb, var(--ink) 10%, transparent);
-  --field-ring-danger: 0 0 0 4px color-mix(in srgb, var(--danger) 14%, transparent);
+  /* Dark's (light sets its own below): no shadow reads on the near-black page, so the edge alone marks the field, 3:1
+     on any surface it sits on, a hovered one a clear step brighter, and a focused field's ring is twice light's ink. */
+  --field-line: rgba(255, 255, 255, 0.38);
+  --field-line-hover: color-mix(in srgb, var(--ink) 60%, transparent);
+  --field-ring: 0 0 0 4px color-mix(in srgb, var(--ink) 20%, transparent);
+  --field-ring-danger: 0 0 0 4px color-mix(in srgb, var(--danger) 28%, transparent);
 }
 /* Light: fields are white with a hairline; gray stays for tracks and chosen states. */
 :root:not([data-theme="dark"]),
 [data-theme="light"] {
   --field-bg: #ffffff;
   --field-line: rgba(23, 23, 22, 0.13);
+  --field-line-hover: var(--line-strong);
+  --field-ring: 0 0 0 4px color-mix(in srgb, var(--ink) 10%, transparent);
+  --field-ring-danger: 0 0 0 4px color-mix(in srgb, var(--danger) 14%, transparent);
 }
 .ac-input {
   box-sizing: border-box;
@@ -742,8 +795,12 @@ html:not([data-pointer]) .ac-link:focus-visible {
 .ac-input::placeholder {
   color: var(--faint);
 }
+/* A value longer than its one-line field ends in "…" at rest instead of a letter cut in half; focused, it scrolls. */
+:is(.ac-input, .ac-input-affix input, .ac-searchfield__input) {
+  text-overflow: ellipsis;
+}
 .ac-input:hover {
-  border-color: var(--line-strong);
+  border-color: var(--field-line-hover);
 }
 .ac-input:focus {
   outline: none;
@@ -783,11 +840,12 @@ html:not([data-pointer]) .ac-link:focus-visible {
   font-weight: 600;
   letter-spacing: 0.3em;
 }
+/* No grabber in the corner: a box that must hold more grows with its text (`autoGrow`), the rest scroll. */
 textarea.ac-input {
   height: auto;
   padding: 10px var(--control-px-md);
   line-height: 22px;
-  resize: vertical;
+  resize: none;
 }
 /* Grows with its text up to here, then scrolls inside: a long paste never pushes the field's buttons out of view. */
 textarea.ac-input--grow {
@@ -827,7 +885,7 @@ textarea.ac-input:not(:hover, :focus-visible) {
     box-shadow 0.18s var(--out);
 }
 .ac-input-affix:hover {
-  border-color: var(--line-strong);
+  border-color: var(--field-line-hover);
 }
 .ac-input-affix:has(input[aria-invalid="true"]) {
   border-color: var(--danger);
@@ -837,14 +895,17 @@ textarea.ac-input:not(:hover, :focus-visible) {
   border-color: var(--field-line);
   box-shadow: var(--e2), var(--field-ring);
 }
+/* The prefix starts where a plain field's words do, and runs into the value with no gap: "agentes.chat/acme" reads as
+   one address. */
 .ac-input-affix__prefix {
-  padding: 0 2px 0 var(--space-3);
+  padding-inline-start: var(--control-px-md);
   color: var(--ink-muted);
 }
 .ac-input-affix input {
   flex: 1;
   min-width: 0;
   height: 100%;
+  padding: 0;
   border: 0;
   outline: none;
   font: inherit;
@@ -853,6 +914,12 @@ textarea.ac-input:not(:hover, :focus-visible) {
 }
 .ac-input-affix input:first-child {
   padding-inline-start: var(--control-px-md);
+}
+.ac-input-affix input:last-child {
+  padding-inline-end: var(--control-px-md);
+}
+.ac-input-affix input:not(:last-child) {
+  padding-inline-end: var(--space-1);
 }
 .ac-input-affix input::placeholder {
   color: var(--faint);
@@ -870,6 +937,10 @@ textarea.ac-input:not(:hover, :focus-visible) {
   display: flex;
   gap: var(--space-2);
   min-width: 0;
+}
+/* Focused, its character is chosen so a key replaces it: the box's ring marks it, not the browser's blue. */
+.ac-code__box.ac-input::selection {
+  background: transparent;
 }
 .ac-code__box.ac-input {
   flex: 1 1 0;
@@ -1012,7 +1083,7 @@ textarea.ac-input:not(:hover, :focus-visible) {
 }
 .ac-brand--xs:has(.ac-brand__initial) {
   border-radius: 4px;
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
 }
 /* As a face's initials (`.ac-avatar__initials`): its box trimmed to its capital, so the tile centres the letter. */
 .ac-brand__initial {
@@ -1254,6 +1325,12 @@ textarea.ac-input:not(:hover, :focus-visible) {
 .ac-avatar__badge--count > * {
   box-shadow: 0 0 0 2px var(--presence-ring, var(--raised));
 }
+/* The small pill (the sidebar's 16): a 20px one reaches a face's initials. */
+.ac-avatar__badge--count > .ac-count {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 var(--space-1);
+}
 /*
  * A face pressed to change it (`MenuFace`): hover and focus lay a scrim with the photo glyph over the tile's hairline,
  * under the presence badge. The white glyph stays 3:1 over a white photo. Initials give way to it: a letter behind the
@@ -1266,6 +1343,12 @@ textarea.ac-input:not(:hover, :focus-visible) {
   border-radius: 30%;
   cursor: pointer;
   outline: none;
+}
+/* Straight in a menu, with no head around it: a row's room from the menu's edges, and its own width, so the photo
+   badge sits on its corner, not the menu's. */
+.ac-menu > .ac-face-edit {
+  align-self: flex-start;
+  margin: var(--space-1);
 }
 .ac-face-edit__glyph {
   position: absolute;
@@ -1829,12 +1912,17 @@ html:not([data-pointer]) .ac-msg__time--details:focus-visible {
   margin-block-start: var(--space-2);
   margin-inline-start: calc(16px + 6px);
 }
+/* A name too long for its line breaks inside the pill, each line's piece a whole pill, instead of running out of the
+   message. */
 .ac-mention {
   color: var(--ink);
-  background: var(--surface-sunken);
+  background: var(--tray, var(--surface-sunken));
   font-weight: 600;
   padding: 0 4px;
   border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 /* A face before a name in a line of text: text-sized by default (`--who-face` sets another size, `--who-gap` the room after it), centred on the
    capitals. `font-size: inherit` keeps `em` on the line's size, not the avatar's own 9px. A word's space plus 0.2em
@@ -2129,12 +2217,13 @@ html:not([data-pointer]) .ac-msg__time--details:focus-visible {
 .ac-bulkbar__acts > .ac-btn {
   max-width: 100%;
 }
-/* While it shows: the room a list keeps under its last row, and toasts above it. */
+/* While it shows: the room a list keeps under its last row, and toasts above it. The room outranks a page's own bottom
+   padding (`.page`, a lone class in the same layer, later); with no bar the list keeps its own. */
 :root:has(.ac-bulkbar) {
   --bulkbar-room: calc(var(--space-6) + var(--control-h-sm) + 2 * var(--action-clear) + var(--space-4));
 }
-.ac-bulkbar-room {
-  padding-bottom: var(--bulkbar-room, 0px);
+:root:has(.ac-bulkbar) .ac-bulkbar-room {
+  padding-bottom: var(--bulkbar-room);
 }
 :root:has(.ac-bulkbar) .ac-toasts {
   bottom: var(--bulkbar-room);
@@ -2146,8 +2235,19 @@ html:not([data-pointer]) .ac-msg__time--details:focus-visible {
     width: auto;
     max-width: none;
   }
+  /* The count takes the line's room and wraps in it, so Clear stays on its line. */
   .ac-bulkbar__count {
-    margin-inline-end: auto;
+    flex: 1 1 0;
+    white-space: normal;
+  }
+  /* Actions in words alone (no icon to fold to) take the line under the count, and Clear stays at the count's end,
+     never alone on a last line. */
+  .ac-bulkbar:has(> .ac-bulkbar__acts > .ac-btn > .ac-btn__label:first-child) > .ac-bulkbar__clear {
+    order: 1;
+  }
+  .ac-bulkbar:has(> .ac-bulkbar__acts > .ac-btn > .ac-btn__label:first-child) > .ac-bulkbar__acts {
+    order: 2;
+    flex-basis: 100%;
   }
   /* On a phone an action with an icon is its icon in a small square, its words for screen readers only, so the bar
      keeps to one line where it can. */
@@ -2182,6 +2282,15 @@ html:not([data-pointer]) .ac-msg__time--details:focus-visible {
   gap: var(--space-1);
   min-width: 0;
 }
+/* Inside a message (a stopped reply, a stand-in, a request), it starts where the message's words start, its actions
+   under it from the same edge: only a line standing alone in the conversation is centred. */
+.ac-msg__body > .ac-eventpill {
+  align-items: flex-start;
+}
+.ac-msg__body > .ac-eventpill > .ac-eventpill__frame,
+.ac-msg__body > .ac-eventpill .ac-eventpill__actions {
+  justify-content: flex-start;
+}
 /* The sentence and its actions on one line while they fit, the actions under it when they don't. */
 .ac-eventpill__frame {
   display: inline-flex;
@@ -2189,6 +2298,7 @@ html:not([data-pointer]) .ac-msg__time--details:focus-visible {
   justify-content: center;
   align-items: center;
   column-gap: var(--space-3);
+  row-gap: var(--space-1);
   max-width: 100%;
   min-height: var(--control-h-sm);
   font-size: 13.5px;
@@ -2271,12 +2381,9 @@ html:not([data-pointer]) .ac-msg__time--details:focus-visible {
   background: var(--plate);
   color: var(--ink);
 }
-/* A request waiting for someone: its words in ink, what it asks for in the attention color. */
+/* A request waiting for someone: its words in ink, what it asks for the kit's small button. */
 .ac-eventpill--waiting .ac-eventpill__text {
   color: var(--ink);
-}
-.ac-eventpill__action--primary {
-  color: var(--warn);
 }
 .ac-eventpill__action:disabled {
   cursor: progress;
@@ -2306,7 +2413,7 @@ html:not([data-pointer]) .ac-eventpill__action:focus-visible {
   font-weight: 600;
   white-space: nowrap;
   border-radius: var(--radius-full);
-  background: var(--surface-sunken);
+  background: var(--chip-fill);
   color: var(--ink);
 }
 .ac-chip--waiting {
@@ -2384,7 +2491,7 @@ html:not([data-pointer]) .ac-eventpill__action:focus-visible {
   color: var(--muted);
 }
 .ac-chip--button:hover {
-  background: color-mix(in srgb, var(--ink) 10%, var(--surface-sunken));
+  background: var(--tray-hover, color-mix(in srgb, var(--ink) 10%, var(--surface-sunken)));
   color: var(--ink);
 }
 html:not([data-pointer]) .ac-chip--button:focus-visible {
@@ -2408,20 +2515,7 @@ html:not([data-pointer]) .ac-chip--button:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Small attention note: icon + text, no background */
-.ac-note-attention {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--attention);
-  white-space: nowrap;
-}
-.ac-note-attention .ac-icon {
-  width: 14px;
-  height: 14px;
-}
+
 /* Counter badge */
 .ac-count {
   min-width: 20px;
@@ -2429,7 +2523,7 @@ html:not([data-pointer]) .ac-chip--button:focus-visible {
   padding: 0 6px;
   box-sizing: border-box;
   border-radius: var(--radius-full);
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   color: var(--ink2);
   font-size: 12px;
 }
@@ -2563,7 +2657,7 @@ html:not([data-pointer]) .ac-chip--button:focus-visible {
     box-shadow 0.18s var(--out);
 }
 .ac-select__trigger:hover {
-  border-color: var(--line-strong);
+  border-color: var(--field-line-hover);
 }
 html:not([data-pointer]) .ac-select__trigger:focus-visible,
 .ac-select__trigger[aria-expanded="true"] {
@@ -2625,8 +2719,9 @@ html:not([data-pointer]) .ac-select__trigger:focus-visible,
 .ac-select__trigger:has(.ac-select__lead > .ac-avatar) {
   padding-inline-start: var(--space-2);
 }
+/* A placeholder in every field's one tone (`.ac-input::placeholder`): lighter than a value, never an off field's. */
 .ac-select__trigger[data-placeholder] .ac-select__value {
-  color: var(--ink-muted);
+  color: var(--faint);
 }
 .ac-select__chev {
   width: 16px;
@@ -2640,7 +2735,8 @@ html:not([data-pointer]) .ac-select__trigger:focus-visible,
   stroke-linejoin: round;
   transition: transform 0.15s ease;
 }
-.ac-select__trigger[aria-expanded="true"] .ac-select__chev {
+/* A date's calendar is no chevron: it stays as it is. */
+.ac-select__trigger[aria-expanded="true"]:not(.ac-date__trigger) .ac-select__chev {
   transform: rotate(180deg);
 }
 .ac-select--sm .ac-select__trigger,
@@ -2701,6 +2797,7 @@ html:not([data-pointer]) .ac-select__trigger:focus-visible,
 /* A group of options or items under its heading keeps the list's rhythm (a select's, a dropdown's radio group, the
    composer's suggestions' listbox and its groups, the palette's list). */
 :is(.ac-menu--select, .ac-menu--dropdown) [role="group"]:not(.ac-menu__reactions),
+.ac-time__list > [role="listbox"],
 .ac-suggest > [role="listbox"],
 .ac-suggest > [role="listbox"] > [role="presentation"],
 .ac-palette__list,
@@ -2710,8 +2807,9 @@ html:not([data-pointer]) .ac-select__trigger:focus-visible,
   flex-direction: column;
   gap: 2px;
 }
+/* As wide as its widest row, from a floor that keeps a menu of one short item ("Stop") a menu, not a chip. */
 .ac-menu--dropdown {
-  min-width: 200px;
+  min-width: 160px;
   max-height: var(--radix-dropdown-menu-content-available-height);
 }
 /* An item that explains itself (a switch with its sentence under it) wraps its sentence at a menu's width, never
@@ -2748,7 +2846,7 @@ html:not([data-pointer]) .ac-select__trigger:focus-visible,
   user-select: none;
 }
 .ac-menu__reaction[data-highlighted] {
-  background: var(--surface-sunken);
+  background: var(--tray, var(--surface-sunken));
 }
 /* Every emoji: the add-reaction pill's two icons and colors (`.ac-react--add`). */
 .ac-menu__reaction--more {
@@ -2768,7 +2866,7 @@ html:not([data-pointer]) .ac-select__trigger:focus-visible,
 .ac-menu__note {
   margin: 0;
   max-width: 260px;
-  padding: 2px 10px 6px;
+  padding: 2px var(--menu-item-px) 6px;
   font-size: 12px;
   line-height: 1.4;
   color: var(--faint);
@@ -2800,7 +2898,7 @@ html:not([data-pointer]) .ac-select__trigger:focus-visible,
 .ac-menu__item:hover,
 html:not([data-pointer]) .ac-menu__item:focus-visible,
 .ac-menu__item[data-highlighted] {
-  background: var(--surface-sunken);
+  background: var(--tray, var(--surface-sunken));
   outline: none;
 }
 .ac-menu__item[data-disabled] {
@@ -2834,11 +2932,13 @@ html:not([data-pointer]) .ac-menu__item:focus-visible,
   margin-left: auto;
   color: var(--faint);
 }
-.ac-menu__item[aria-selected="true"],
-.ac-menu__item[data-state="checked"] {
+/* The chosen option (a radio's, a select's, the time list's). A checkbox row's box already says it, and a list whose
+   `aria-selected` follows the arrows (the palette, the composer's suggestions) shows it by its highlight: they keep one
+   weight, so no row changes width as the arrows move. */
+.ac-menu__item[data-state="checked"]:not(:has(> .ac-menu__box)),
+.ac-time__option[aria-selected="true"] {
   font-weight: 600;
 }
-.ac-menu__item[aria-selected="true"] .ac-menu__check,
 .ac-menu__item[data-state="checked"] .ac-menu__check {
   visibility: visible;
 }
@@ -2861,6 +2961,19 @@ html:not([data-pointer]) .ac-menu__item:focus-visible,
 }
 .ac-menu__leading .ac-icon {
   margin-top: 0;
+}
+/* Every name of a menu starts on one edge: a lead narrower than an icon (a dot, a badge) sits in the middle of the
+   icons' 16px column, and a row with no lead (a checkbox's, a radio's) keeps that column empty when another row of the
+   menu leads with one. A list with faces lines its rows up by the face instead (OptionRow, below). */
+:is(.ac-menu--dropdown, .ac-popover):not(:has(.ac-menu__leading > .ac-avatar)) .ac-menu__leading {
+  min-width: 16px;
+  justify-content: center;
+}
+:is(.ac-menu--dropdown, .ac-popover):has(.ac-menu__item > :is(.ac-icon:first-child, .ac-menu__leading)):not(
+    :has(.ac-menu__leading > .ac-avatar)
+  )
+  .ac-menu__item:not(:has(> :is(.ac-icon:first-child, .ac-menu__leading))) {
+  padding-inline-start: calc(var(--menu-item-px) + 16px + var(--space-2));
 }
 /* An emoji suggested for a ":name" in the icons' 16px column, its name starting where theirs do. */
 .ac-suggest__emoji {
@@ -2916,6 +3029,12 @@ html:not([data-pointer]) .ac-menu__item:focus-visible,
   font-weight: 400;
   color: var(--ink-muted);
   white-space: normal;
+}
+/* Every option of one list is one height: in a list where some say more under their name, one with nothing under it
+   takes their room, its name in the middle. A list of people keeps its one-line rows. */
+:is(.ac-menu--select, .ac-tz__list):has(.ac-menu__desc):not(:has(.ac-menu__leading > :is(.ac-avatar, .ac-rolemark)))
+:is(.ac-menu__item, .ac-tz__option) {
+  min-height: calc(var(--menu-item-h) + 18px);
 }
 /*
  * OptionRow: a list with people or agents in it (a select's, a menu's, the mentions', search's, the palette's). The
@@ -2997,7 +3116,10 @@ html:not([data-pointer]) .ac-menu__item:focus-visible,
   > .ac-icon:first-child {
   margin-top: 2px;
 }
+/* Its items set the menu's width, never its heading: a long name over them (a channel's, 80 characters) wraps there. */
 .ac-menu__heading {
+  contain: inline-size;
+  overflow-wrap: anywhere;
   padding: 6px var(--menu-item-px) 2px;
   font-size: 12px;
   line-height: 16px;
@@ -3130,10 +3252,11 @@ html:not([data-pointer]) .ac-radio:focus-visible {
   background: var(--chosen-bg);
   box-shadow: var(--pressed);
 }
+/* The check sits on the first line's capitals (the card's room, then half its line), as an icon beside words does. */
 .ac-option[aria-pressed="true"]::after {
   content: "";
   position: absolute;
-  top: 10px;
+  top: calc(var(--space-3) + 11px - 9px - var(--cap-mid));
   right: 10px;
   width: 18px;
   height: 18px;
@@ -3142,6 +3265,11 @@ html:not([data-pointer]) .ac-radio:focus-visible {
     var(--ink)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4L18 8.5'/%3E%3C/svg%3E")
     center / 12px no-repeat;
+}
+@supports (top: 1lh) {
+  .ac-option[aria-pressed="true"]::after {
+    top: calc(var(--space-3) + 0.5lh - 9px - var(--cap-mid));
+  }
 }
 /* Nothing runs under the check: the title, and whatever sits on the right (a chip like "Em uso"). */
 .ac-option[aria-pressed="true"] .ac-option__title {
@@ -3164,11 +3292,13 @@ html:not([data-pointer]) .ac-option[data-state="checked"]:has(:focus-visible),
 html:not([data-pointer]) .ac-option[aria-pressed="true"]:focus-visible {
   box-shadow: var(--pressed), var(--field-ring);
 }
+/* A word longer than the card (an address, an account's id) breaks inside it instead of running out of the card. */
 .ac-option__text {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 /* A radio card's chip ("Em uso", "Em breve") rides on its title's first line, at the card's end: the description
    under them takes the card's whole width. Where the title's longest word and the chip can't share a line (a
@@ -3182,10 +3312,15 @@ html:not([data-pointer]) .ac-option[aria-pressed="true"]:focus-visible {
   align-items: flex-start;
   column-gap: var(--space-3);
 }
-/* A zero basis: the line breaks only when the longest word can't sit beside the chip, and the title takes the rest
-   of the line, so the chip ends it. */
+/* Half the line at least: the line breaks when the chip leaves the title less than half of it or less than its
+   longest word (beside a long chip, a translated "Recommended", a title wraps word by word), and the title takes the
+   rest of the line, so the chip ends it. A word wider than the card counts whole (`break-word`, as wide as the card at
+   most), so the chip goes under it instead of squeezing it to a few letters a line (`anywhere` counts one). */
 .ac-option__head > .ac-option__title {
-  flex: 1 1 0;
+  flex: 1 1 50%;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 .ac-option__title {
   font-weight: 600;
@@ -3208,15 +3343,17 @@ html:not([data-pointer]) .ac-option[aria-pressed="true"]:focus-visible {
 .ac-option:is([data-disabled], :disabled, :has(> .ac-radio:disabled)) :is(.ac-option__title, .ac-option__desc) {
   opacity: 0.55;
 }
+/* One line sits in its 40's middle; a label that wraps keeps its box on its first line, as every leading mark. */
 .ac-pill {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   min-height: var(--control-h-md);
   box-sizing: border-box;
-  padding: 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--control-r-md);
   font-size: 14px;
+  line-height: 24px;
   cursor: pointer;
   color: var(--ink);
   border: 0;
@@ -3232,8 +3369,16 @@ html:not([data-pointer]) .ac-option[aria-pressed="true"]:focus-visible {
   cursor: not-allowed;
   color: var(--muted);
 }
+/* The pill's font, so its `lh` and `ex` are the pill's line, not a button's own small default. */
 .ac-pill .ac-check {
   margin: 0;
+  font: inherit;
+  translate: 0 3px;
+}
+@supports (top: 1lh) {
+  .ac-pill .ac-check {
+    translate: 0 calc(0.5lh - var(--cap-mid) - 50%);
+  }
 }
 html:not([data-pointer]) .ac-pill:has(:focus-visible) {
   box-shadow: var(--focus-ring);
@@ -3282,6 +3427,10 @@ html:not([data-pointer]) .ac-pill:has(:focus-visible) .ac-check {
 }
 .ac-tabpanel[hidden] {
   display: none;
+}
+/* The panel itself takes the focus (Tab from its tabs): its ring is drawn inside, where no box around it can cut it. */
+html:not([data-pointer]) .ac-tabpanel:focus-visible {
+  outline-offset: -2px;
 }
 /* Inside the strip, which clips at its hairline: the tab ends on it (a pixel less under its words keeps the strip's
    height), its underline above it and its focus ring drawn inside. */
@@ -3349,19 +3498,15 @@ html:not([data-pointer]) .ac-tab:focus-visible {
 .ac-dialog--lg {
   --ac-dialog-width: var(--dialog-lg);
 }
+.ac-dialog--xl {
+  --ac-dialog-width: var(--dialog-xl);
+}
 .ac-dialog--full {
   --ac-dialog-width: 100vw;
   width: calc(100% - 48px);
   height: calc(100vh - 48px - var(--window-top));
   /* biome-ignore lint/suspicious/noDuplicateProperties: dvh with a vh fallback for older browsers */
   height: calc(100dvh - 48px - var(--window-top));
-}
-/* Dark: the face is barely lighter than the page under the scrim, so its edge lifts it (e3 with a brighter line). */
-[data-theme="dark"] :is(.ac-dialog, .ac-details) {
-  box-shadow:
-    0 28px 64px -16px rgba(0, 0, 0, 0.8),
-    0 0 0 1px rgba(255, 255, 255, 0.22),
-    var(--top);
 }
 .ac-dialog:focus {
   outline: none;
@@ -3382,8 +3527,10 @@ html:not([data-pointer]) .ac-tab:focus-visible {
  * dialog (the onboarding's sheet) spaces them the same.
  */
 :root {
-  --dialog-ring: var(--space-1);
+  --dialog-ring: var(--ring-room);
   --dialog-part-end: calc(var(--form-gap) - var(--dialog-ring));
+  /* Above and below a title's 24px line, so it is as tall as the small buttons beside it. */
+  --dialog-title-pad: calc((var(--control-h-sm) - 24px) / 2);
 }
 .ac-dialog__head {
   display: flex;
@@ -3397,7 +3544,7 @@ html:not([data-pointer]) .ac-tab:focus-visible {
 /* A title alone is as tall as the small buttons beside it, its 24px line in their middle: under it, actions that went
    to a row of their own stand clear of its words. */
 .ac-actline > .ac-dialog__title {
-  padding-block: calc((var(--control-h-sm) - 24px) / 2);
+  padding-block: var(--dialog-title-pad);
 }
 .ac-dialog__lead {
   display: flex;
@@ -3439,7 +3586,8 @@ html:not([data-pointer]) .ac-tab:focus-visible {
   --glyph-air: calc(var(--control-icon-sm) * 5.2 / 20);
 }
 /* A cover over the head (a service's brand art), edge to edge under the dialog's top corners: the close sits on it, on
-   a round glass of its own so it reads over any art. */
+   a round glass of its own so it reads over any art, 16px in from the top and the side so the corner's curve keeps
+   clear of it. */
 .ac-dialog__cover {
   position: relative;
   flex: none;
@@ -3449,27 +3597,80 @@ html:not([data-pointer]) .ac-tab:focus-visible {
   border-start-start-radius: inherit;
   border-start-end-radius: inherit;
 }
-.ac-dialog:has(> .ac-dialog__cover) .ac-dialog__close {
+.ac-dialog:has(> .ac-dialog__cover) > .ac-dialog__head > .ac-actline + .ac-dialog__close {
   position: absolute;
   z-index: var(--z-raised);
-  top: 12px;
-  inset-inline-end: 12px;
+  top: 16px;
+  inset-inline-end: 16px;
+  height: auto;
+  margin: 0;
+  translate: none;
 }
-/* Over art (a cover, a scene, a brand band), a close sits on a round glass of its own (`CloseButton glass`). */
-:is(.ac-dialog:has(> .ac-dialog__cover) .ac-dialog__close > .ac-btn--glyph, .ac-btn--glyph.ac-close--glass) {
+/* Its glass is its plate, so it doesn't reach out by one as a close among the head's actions does. */
+.ac-dialog:has(> .ac-dialog__cover) .ac-dialog__close > .ac-btn--glyph {
+  margin-inline: 0;
+}
+/* A way back as the lead (a page opened inside the dialog) sits on the cover too, as far in on the other side. */
+.ac-dialog:has(> .ac-dialog__cover) .ac-dialog__lead {
+  position: absolute;
+  z-index: var(--z-raised);
+  top: 16px;
+  inset-inline-start: 16px;
+  translate: none;
+}
+.ac-dialog:has(> .ac-dialog__cover) .ac-dialog__lead > .ac-btn--icon:only-child {
+  margin-inline-start: 0;
+}
+/* Under a cover the title may open with a mark that rises into the art (a service's): the head's actions end the
+   title's last line, not its first, which sits on the art. That line is the title's 24px, or the app's
+   (`--title-line`) for a title of its own, above the title's own padding; a button taller than it centres on it (one
+   row of actions: `align-content`). */
+.ac-dialog:has(> .ac-dialog__cover) .ac-dialog__title + .ac-dialog__acts {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  align-content: center;
+  height: var(--title-line, 24px);
+  margin-bottom: var(--dialog-title-pad);
+  translate: none;
+}
+/* Over art (a cover, a scene, a brand band), a close sits on a round glass of its own (`CloseButton glass`), and so
+   does a way back on a cover. */
+:is(
+  .ac-dialog:has(> .ac-dialog__cover) .ac-dialog__close > .ac-btn--glyph,
+  .ac-dialog:has(> .ac-dialog__cover) .ac-dialog__lead > .ac-btn--icon,
+  .ac-btn--glyph.ac-close--glass
+) {
   --glyph-air: 0px;
+  border-radius: 999px;
   color: #fff;
   background: rgb(0 0 0 / 0.32);
   backdrop-filter: blur(6px);
 }
-:is(.ac-dialog:has(> .ac-dialog__cover) .ac-dialog__close > .ac-btn--glyph, .ac-btn--glyph.ac-close--glass):hover {
+:is(
+  .ac-dialog:has(> .ac-dialog__cover) .ac-dialog__close > .ac-btn--glyph,
+  .ac-dialog:has(> .ac-dialog__cover) .ac-dialog__lead > .ac-btn--icon,
+  .ac-btn--glyph.ac-close--glass
+):hover {
   color: #fff;
   background: rgb(0 0 0 / 0.48);
 }
-/* After the head's own actions the close is one more of them: a whole plate, 8 from the plate before it, as two icon
-   buttons stand in a row. */
+/* Off, the glass and its × fade together: its white would otherwise hide that it can't be pressed. */
+:is(.ac-dialog:has(> .ac-dialog__cover) .ac-dialog__close > .ac-btn--glyph, .ac-btn--glyph.ac-close--glass):disabled {
+  opacity: 0.45;
+}
+/* After the head's own actions the close is one more of them: a whole plate, 8 from the plate before it, as two buttons
+   stand in a row. A ghost's plate reaches one `--ghost-plate` past the line's edge, the ×'s one more the other way; a
+   plated last action ends on the edge, inside a `display: contents` row of actions (`.ac-acts`, a portal's) too. */
 .ac-actline:has(> .ac-dialog__acts) + .ac-dialog__close {
   margin-inline-start: calc(var(--space-2) + 2 * var(--ghost-plate) - var(--space-3));
+}
+.ac-actline:has(
+    > .ac-dialog__acts > .ac-btn:not(.ac-btn--ghost):last-child,
+    > .ac-dialog__acts > .ac-acts:last-child > .ac-btn:not(.ac-btn--ghost):last-child
+  )
+  + .ac-dialog__close {
+  margin-inline-start: calc(var(--space-2) + var(--ghost-plate) - var(--space-3));
 }
 .ac-actline:has(> .ac-dialog__acts) + .ac-dialog__close > .ac-btn--glyph {
   --glyph-air: 0px;
@@ -3509,6 +3710,13 @@ html:not([data-pointer]) .ac-tab:focus-visible {
   line-height: 20px;
   /* A question about several people puts each on its own line. */
   white-space: pre-line;
+  text-wrap: pretty;
+}
+/* With no head (`bare`), the first part starts at the dialog's own inset, as a head would. */
+.ac-dialog
+  > .ac-visually-hidden:first-child
+  + :is(.ac-dialog__desc, .ac-dialog__tools, .ac-dialog__body, .ac-dialog__list) {
+  padding-top: var(--dialog-pad);
 }
 .ac-dialog__tools {
   padding: var(--dialog-ring) var(--dialog-pad) var(--dialog-part-end);
@@ -3552,6 +3760,14 @@ html:not([data-pointer]) .ac-tab:focus-visible {
   /* As the body's: room for the first and last rows' focus rings, which the scroll area would clip. */
   padding: var(--dialog-ring) var(--dialog-pad);
 }
+/* A read-only list takes focus itself. Its ring stands 8 inside the list's box, off the dialog's edges and its head
+   (on them it reads as a box jammed into the frame), with room under it before the first row. */
+.ac-dialog__list[tabindex="0"] {
+  margin-top: calc(-1 * var(--dialog-ring));
+  padding-top: calc(3 * var(--dialog-ring));
+  border-radius: var(--radius-section);
+  outline-offset: calc(-2 * var(--dialog-ring));
+}
 /* Under a search, a floor: narrowing the list never shrinks the dialog under the field. A short list with no search
    ends at its last row. */
 .ac-dialog__list--search {
@@ -3582,26 +3798,35 @@ html:not([data-pointer]) .ac-tab:focus-visible {
   padding-bottom: var(--form-gap);
 }
 /*
- * A press outside or Esc on a dialog holding unsaved writing: one line at its foot asks before anything is lost, the
- * way back first. Laid over the footer, on the dialog's own face, so nothing under it moves.
+ * A press outside or Esc on a dialog holding unsaved writing: one line in its footer's place asks before anything is
+ * lost, the way back first. The footer goes while it asks, so its buttons never peek out over the question, and the
+ * body keeps its last lines above it. Its line stands as far under the body as over its words.
  */
 .ac-discard {
+  flex: none;
+  margin-top: calc(var(--dialog-part-end) - var(--dialog-ring));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--dialog-part-end) var(--details-pad, var(--dialog-pad)) var(--details-pad, var(--dialog-pad));
+  border-top: 1px solid var(--line);
+  font-size: var(--control-fs-md);
+  font-weight: 600;
+}
+:is(.ac-dialog, .ac-details):has(> .ac-discard) :is(.ac-dialog__foot, .ac-details__foot) {
+  display: none;
+}
+/* Beside a side column the details are a row: the question lies over their foot instead. */
+.ac-details--side > .ac-discard {
   position: absolute;
   z-index: var(--z-raised);
   inset-inline: 0;
   bottom: 0;
   border-end-start-radius: inherit;
   border-end-end-radius: inherit;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  padding: var(--space-3) var(--details-pad, var(--dialog-pad));
-  border-top: 1px solid var(--line);
   background: var(--surface-raised);
-  font-size: var(--control-fs-md);
-  font-weight: 600;
 }
 .ac-discard__acts {
   display: flex;
@@ -3627,17 +3852,19 @@ html:not([data-pointer]) .ac-tab:focus-visible {
   padding-block: var(--dialog-ring) var(--dialog-pad);
   overflow-y: auto;
 }
+/* A long name wraps inside its plate, its lines 8 from the plate's edges, as a one-line name stands in its 40. */
 .ac-dialog__navitem {
   display: flex;
   align-items: center;
   gap: var(--icon-gap);
   min-height: var(--control-h-md);
-  padding: 0 var(--plate-px);
+  padding: var(--space-2) var(--plate-px);
   border: 0;
   border-radius: var(--control-r-md);
   background: none;
   font: inherit;
   font-size: var(--control-fs-md);
+  line-height: 20px;
   text-align: start;
   color: var(--muted);
   cursor: pointer;
@@ -3655,8 +3882,11 @@ html:not([data-pointer]) .ac-dialog__navitem:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring-inset);
 }
+/* Beside the list the grid's gap is its room, so it starts flush: it scrolls and clips, so it keeps the rings' room at
+   that start, its margin giving it back. */
 .ac-dialog__sections > .ac-dialog__page {
-  padding-inline-start: 0;
+  margin-inline-start: calc(-1 * var(--ring-room));
+  padding-inline-start: var(--ring-room);
   padding-bottom: var(--dialog-pad);
 }
 @media (max-width: 640px) {
@@ -3679,6 +3909,7 @@ html:not([data-pointer]) .ac-dialog__navitem:focus-visible {
     flex: none;
   }
   .ac-dialog__sections > .ac-dialog__page {
+    margin-inline-start: 0;
     padding-inline-start: var(--dialog-pad);
   }
 }
@@ -3759,19 +3990,32 @@ html:not([data-pointer]) .ac-dialog__navitem:focus-visible {
 /* Meter */
 .ac-meter {
   position: relative;
+  isolation: isolate;
   height: 8px;
   border-radius: var(--radius-full);
   /* A tint of ink, not a surface: the track shows on raised and on sunken cards alike. */
   background: color-mix(in srgb, var(--ink) 10%, transparent);
   overflow: hidden;
 }
+/* A bar in colours of its own (`fill`): its deep tone on the light theme, its light one on the dark. */
+.ac-meter[data-fill]:not([data-over]) {
+  --meter-fill: var(--meter-deep);
+}
+[data-theme="dark"] .ac-meter[data-fill]:not([data-over]) {
+  --meter-fill: var(--meter-light);
+}
+.ac-meter[data-over] {
+  --meter-fill: var(--danger);
+}
+/* A mark is a tick in the track, under the fill: a bar past its mark goes on whole instead of looking cut. */
 .ac-meter__mark {
   position: absolute;
+  z-index: var(--z-under);
   top: 0;
   bottom: 0;
   width: 2px;
   margin-left: -1px;
-  background: var(--surface-raised);
+  background: color-mix(in srgb, var(--ink) 35%, transparent);
 }
 .ac-meter__bar {
   height: 100%;
@@ -3890,7 +4134,8 @@ html:not([data-pointer]) .ac-dialog__navitem:focus-visible {
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
-.ac-planmeter--compact .ac-meter {
+.ac-planmeter--compact .ac-meter,
+.ac-meter--sm {
   height: 4px;
 }
 .ac-planmeter--compact .ac-planmeter__state {
@@ -3963,9 +4208,15 @@ html:not([data-pointer]) .ac-dialog__navitem:focus-visible {
   min-width: 0;
 }
 .ac-card--padded {
-  --card-pad: 32px;
+  --card-pad: var(--space-8);
   border-radius: var(--radius-lg);
   gap: 20px;
+}
+/* On a phone the page's own margin is the room around the card: inside, the words keep the width. */
+@media (max-width: 640px) {
+  .ac-card--padded {
+    --card-pad: var(--space-6);
+  }
 }
 .ac-card__title {
   margin: 0;
@@ -4033,20 +4284,30 @@ html:not([data-pointer]) a.ac-list__row:focus-visible {
   text-align: left;
   cursor: pointer;
 }
-.ac-row:hover {
+.ac-row:hover:not(:disabled) {
   background: var(--plate-soft);
+}
+/* Off: its words step back (still 4.5:1) and nothing lifts under the pointer. */
+.ac-row:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
 }
 html:not([data-pointer]) .ac-row:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
+/* A 20px column for a glyph; a bigger face widens it rather than spilling past the row's edge. */
 .ac-row__lead {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 20px;
+  min-width: 20px;
   color: var(--muted);
+}
+/* What ends the row (a status chip) keeps its whole word: the title wraps instead. */
+.ac-row__text ~ * {
+  flex: none;
 }
 .ac-row__text {
   display: flex;
@@ -4071,7 +4332,8 @@ html:not([data-pointer]) .ac-row:focus-visible {
   padding: 40px 24px;
   text-align: center;
   color: var(--ink-muted);
-  border: 1px dashed var(--line);
+  /* Dashes of a hairline's tone leave most of their length blank: the stronger line keeps the box in sight. */
+  border: 1px dashed var(--line2);
   border-radius: var(--radius-md);
 }
 .ac-empty__icon {
@@ -4081,7 +4343,7 @@ html:not([data-pointer]) .ac-row:focus-visible {
   height: 40px;
   margin-bottom: var(--space-3);
   border-radius: var(--radius-md);
-  background: var(--surface-sunken);
+  background: var(--tray, var(--surface-sunken));
   color: var(--ink-muted);
 }
 .ac-empty__title {
@@ -4090,6 +4352,8 @@ html:not([data-pointer]) .ac-row:focus-visible {
   font-size: 15px;
   line-height: 22px;
   font-weight: 600;
+  /* A title that wraps breaks into even lines, never one word alone under a long line. */
+  text-wrap: balance;
 }
 .ac-empty__text {
   margin: 0 auto;
@@ -4157,6 +4421,26 @@ html:not([data-pointer]) .ac-row:focus-visible {
   line-height: 18px;
   color: var(--ink-muted);
 }
+/* Its plated buttons a step of ink over its own ground: the default plate, ink over white, is about the gray a notice
+   is made of. Dark plates are already lighter than its notices. */
+.ac-notice:not([data-theme="dark"] *) {
+  --b2-ground: color-mix(in srgb, var(--ink) 8%, var(--notice-ground));
+  --b2-face: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ink) 4.5%, var(--notice-ground)) 0%,
+    var(--b2-ground) 100%
+  );
+  --b2-face-hover: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ink) 8.5%, var(--notice-ground)) 0%,
+    color-mix(in srgb, var(--ink) 12%, var(--notice-ground)) 100%
+  );
+  --b2-face-press: color-mix(in srgb, var(--ink) 15.5%, var(--notice-ground));
+}
+/* Dark's sunken tone is a shade off the page: a hairline keeps the notice's shape, and its buttons stay lighter than it. */
+:where([data-theme="dark"]) .ac-notice {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
 .ac-notice.ac-actline {
   align-items: center;
 }
@@ -4212,10 +4496,18 @@ html:not([data-pointer]) .ac-row:focus-visible {
   .ac-notice.ac-actline:has(> .ac-iconline) > :not(:first-child) {
     margin-inline-start: 0;
   }
+  /* Two plated ways out share the line, or take one each once they wrap: never two widths under each other. Grown,
+     they stand 8 apart by the gap alone (the row's pull of 8 into its 16 would push the first past the edge). */
   .ac-notice.ac-actline > .ac-btn:not(.ac-btn--ghost),
-  .ac-notice.ac-actline > .ac-acts:has(> .ac-btn:only-child:not(.ac-btn--ghost)),
-  .ac-notice.ac-actline > .ac-acts > .ac-btn:only-child:not(.ac-btn--ghost) {
+  .ac-notice.ac-actline > .ac-acts:has(> .ac-btn:not(.ac-btn--ghost)),
+  .ac-notice.ac-actline > .ac-acts > .ac-btn:not(.ac-btn--ghost) {
     flex-grow: 1;
+  }
+  .ac-notice.ac-actline > .ac-acts:has(> .ac-btn:not(.ac-btn--ghost) ~ .ac-btn:not(.ac-btn--ghost)) {
+    column-gap: var(--space-2);
+  }
+  .ac-notice.ac-actline > .ac-acts > .ac-btn:not(.ac-btn--ghost) {
+    margin-inline-end: 0;
   }
 }
 
@@ -4346,6 +4638,11 @@ html:not([data-pointer]) .ac-back:focus-visible {
   border-radius: var(--radius-sm);
   overflow: hidden;
 }
+/* Dark: the tinted rows are lighter than the ground, so the unchanged rows between them read as holes. A soft plate
+   lifts the whole box a step off whatever it sits on. */
+:where([data-theme="dark"]) .ac-diff {
+  background: var(--plate-soft);
+}
 /* The rows on its rounded corners take its radius less its border, so a row's tint follows the corner. */
 .ac-diff > :first-child {
   border-top-left-radius: calc(var(--radius-sm) - 1px);
@@ -4407,7 +4704,7 @@ html:not([data-pointer]) .ac-back:focus-visible {
   font-size: 12.5px;
   line-height: 18px;
   color: var(--ink-muted);
-  background: var(--surface-sunken);
+  background: var(--tray, var(--surface-sunken));
 }
 
 .ac-diff--code .ac-diff__line {
@@ -4423,7 +4720,7 @@ html:not([data-pointer]) .ac-back:focus-visible {
 }
 .ac-diff__line--gap {
   color: var(--ink-muted);
-  background: var(--surface-sunken);
+  background: var(--tray, var(--surface-sunken));
 }
 
 /* Details dialog (DetailsDialog): an item's details, centered, at a reading
@@ -4461,10 +4758,10 @@ html:not([data-pointer]) .ac-back:focus-visible {
 .ac-details--xl {
   width: min(1440px, calc(100% - 96px));
 }
-/* "✓ Salvo" after a field saves on its own (SavedNote). */
+/* "✓ Salvo" after a field saves on its own (SavedNote): its check on the first line's middle (`.ac-iconline`), however
+   many lines the words take. */
 .ac-saved {
   display: inline-flex;
-  align-items: center;
   gap: 4px;
   font-size: 12px;
   font-weight: 600;
@@ -4524,6 +4821,10 @@ html:not([data-pointer]) .ac-back:focus-visible {
   gap: 4px;
   padding: var(--details-pad) var(--details-pad) 0;
 }
+/* Plated buttons on the bar reach past its 28px line: the title under it keeps clear of their plates. */
+.ac-details__head:has(> .ac-details__bar .ac-details__actions > .ac-btn:not(.ac-btn--ghost)) {
+  gap: var(--space-3);
+}
 /*
  * The bar: the words (the title, or the eyebrow over it) and the head's buttons in an action line (`.ac-details__lead`),
  * then the close and the ⋯ beside it (`.ac-details__close`). Buttons that don't fit beside the words go under them,
@@ -4559,6 +4860,20 @@ html:not([data-pointer]) .ac-back:focus-visible {
   flex: none;
   height: 28px;
 }
+/* After the head's own actions the close is one more of them, 8 from the plate before it, as in a dialog's head. */
+.ac-details__lead:has(> .ac-details__actions:not(:empty)) + .ac-details__close {
+  margin-inline-start: calc(var(--space-2) + 2 * var(--ghost-plate) - var(--space-4));
+}
+.ac-details__lead:has(
+    > .ac-details__actions > .ac-btn:not(.ac-btn--ghost):last-child,
+    > .ac-details__actions > .ac-acts:last-child > .ac-btn:not(.ac-btn--ghost):last-child
+  )
+  + .ac-details__close {
+  margin-inline-start: calc(var(--space-2) + var(--ghost-plate) - var(--space-4));
+}
+.ac-details__lead:has(> .ac-details__actions:not(:empty)) + .ac-details__close > .ac-btn--glyph {
+  --glyph-air: 0px;
+}
 .ac-details__heading {
   display: flex;
   align-items: flex-start;
@@ -4589,7 +4904,7 @@ html:not([data-pointer]) .ac-back:focus-visible {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
+  background: var(--tray, var(--surface-sunken));
 }
 /* An avatar or a kind's mark is its own shape: no box behind it. */
 .ac-details__icon:has(.ac-avatar, .ac-kindmark) {
@@ -4664,6 +4979,13 @@ html:not([data-pointer]) .ac-details__name:focus-visible {
 .ac-details__body > * {
   flex: none;
 }
+/* Nothing in it (the head says it all): no body, and the head keeps the dialog's inset under it. */
+.ac-details__body:empty {
+  display: none;
+}
+.ac-details__head:has(+ .ac-details__body:empty) {
+  padding-bottom: var(--details-pad);
+}
 .ac-details__section {
   display: flex;
   flex-direction: column;
@@ -4684,11 +5006,13 @@ html:not([data-pointer]) .ac-details__name:focus-visible {
   text-transform: uppercase;
   color: var(--ink-muted);
 }
+/* As tall as the title's line, its buttons centred on it: a section with an action starts and ends as one without. */
 .ac-details__section-actions {
   margin-left: auto;
   display: flex;
   align-items: center;
   gap: 4px;
+  height: 20px;
   text-transform: none;
   letter-spacing: 0;
 }
@@ -4942,10 +5266,14 @@ html:not([data-pointer]) .ac-receipt__action:focus-visible {
   cursor: crosshair;
   touch-action: none;
 }
+/* Its middle travels from a half thumb in at one edge to a half thumb in at the other: whole inside the area. */
 .ac-color__thumb {
   position: absolute;
-  width: 14px;
-  height: 14px;
+  left: calc(var(--thumb) / 2 + var(--x) * (100% - var(--thumb)));
+  top: calc(var(--thumb) / 2 + var(--y) * (100% - var(--thumb)));
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: var(--thumb);
   border-radius: 50%;
   border: 2px solid #fff;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
@@ -5253,16 +5581,32 @@ html:not([data-pointer]) .ac-receipt__check:focus-visible {
 .ac-msg__foot:empty {
   display: none;
 }
+/* The line under the words (a receipt with words, "Edited") is a caption, whatever it holds: never the words' type. */
+.ac-msg__foot {
+  font-size: var(--text-xs);
+  line-height: 16px;
+  color: var(--ink-muted);
+}
+/* A reply's quote above the row is the caption of what it answers, quieter than the answer under it. */
+.ac-msg__reply {
+  font-size: var(--text-sm);
+  line-height: 18px;
+}
+.ac-msg > .ac-msg__reply {
+  color: var(--ink-muted);
+}
 
 /* Date picker (our month grid in a popover; never the native input) */
 .ac-date__trigger .ac-icon {
   color: var(--ink-muted);
 }
 .ac-date__placeholder {
-  color: var(--ink-muted);
+  color: var(--faint);
 }
+/* Two actions too long for one line take one each, the clear still at the end: never cut at the box's edge. */
 .ac-date__foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
@@ -5328,7 +5672,7 @@ html:not([data-pointer]) .ac-receipt__check:focus-visible {
   cursor: pointer;
 }
 .ac-date__day:hover {
-  background: var(--surface-sunken);
+  background: var(--tray, var(--surface-sunken));
 }
 .ac-date__day[data-outside] {
   color: var(--ink-muted);
@@ -5354,13 +5698,13 @@ html:not([data-pointer]) .ac-date__day:focus-visible {
 .ac-time {
   font-variant-numeric: tabular-nums;
 }
+/* Seven whole rows (and its borders): opened with the value in its middle, no row shows cut in half. */
 .ac-time__list {
   min-width: var(--radix-popover-trigger-width, 120px);
-  max-height: 240px;
+  max-height: calc(7 * var(--menu-item-h) + 6 * 2px + 2 * var(--menu-pad) + 2px);
 }
-.ac-time__option[data-active],
-.ac-time__option:hover {
-  background: var(--surface-sunken);
+.ac-time__option[data-active] {
+  background: var(--tray, var(--surface-sunken));
 }
 
 /* Picked items with a remove button (participants, members) */
@@ -5380,7 +5724,7 @@ html:not([data-pointer]) .ac-date__day:focus-visible {
   padding: 0 var(--token-px);
   border: 1px solid var(--line);
   border-radius: var(--radius-full);
-  background: var(--surface-sunken);
+  background: var(--tray, var(--surface-sunken));
   font-size: 13px;
   color: var(--ink);
   --token-px: 10px;
@@ -5427,6 +5771,15 @@ html:not([data-pointer]) .ac-date__day:focus-visible {
   color: var(--ink);
   background: var(--surface-raised);
 }
+/* A finger's target past the drawn 20: the token's whole height, short of the words. */
+.ac-token__remove {
+  position: relative;
+}
+.ac-token__remove::after {
+  content: "";
+  position: absolute;
+  inset: -4px -2px;
+}
 html:not([data-pointer]) .ac-token__remove:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
@@ -5456,6 +5809,24 @@ html:not([data-pointer]) .ac-token__remove:focus-visible {
 }
 .ac-token[data-state="invalid"] {
   border-color: var(--danger);
+}
+/* What makes it invalid may be anywhere in it (a typo at an address's end): it shows whole, over more lines if it must,
+   never cut. One line keeps the pill, 28 tall (its 18 line and ✕, 4 above and below, its border): half its height is
+   its full round. */
+.ac-token[data-state="invalid"]:not(.ac-token--sm) {
+  height: auto;
+  min-height: 28px;
+  padding-block: var(--space-1);
+  line-height: 18px;
+  border-radius: 14px;
+}
+.ac-token[data-state="invalid"]:not(.ac-token--sm) .ac-token__remove {
+  width: 18px;
+  height: 18px;
+}
+.ac-token[data-state="invalid"]:not(.ac-token--sm) .ac-token__label {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .ac-token[data-state="invalid"] .ac-token__note {
   color: var(--danger);
@@ -5557,7 +5928,7 @@ html:not([data-pointer]) .ac-token__choice .ac-select__trigger:focus-visible {
     box-shadow 0.18s var(--out);
 }
 .ac-chipfield:hover {
-  border-color: var(--line-strong);
+  border-color: var(--field-line-hover);
 }
 .ac-chipfield[data-focus] {
   background: var(--raised);
@@ -5611,7 +5982,7 @@ html:not([data-pointer]) .ac-token__choice .ac-select__trigger:focus-visible {
   align-items: center;
 }
 .ac-suggest__item[data-active] {
-  background: var(--surface-sunken);
+  background: var(--tray, var(--surface-sunken));
 }
 .ac-suggest__note {
   margin-left: auto;
@@ -5628,32 +5999,36 @@ html:not([data-pointer]) .ac-token__choice .ac-select__trigger:focus-visible {
   width: 36px;
   height: 20px;
   border-radius: var(--radius-full);
-  background: var(--line-strong);
+  /* Off: a light track in a 3:1 outline, its thumb gray. A filled gray track read as unavailable, or as an error, on a
+     page of settings that are mostly off. */
+  background: var(--tray, var(--surface-sunken));
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
   position: relative;
   cursor: pointer;
 }
 .ac-switch[data-state="checked"] {
   background: var(--action);
+  box-shadow: none;
 }
 html:not([data-pointer]) .ac-switch:focus-visible {
   box-shadow: var(--focus-ring);
 }
+html:not([data-pointer]) .ac-switch:not([data-state="checked"]):focus-visible {
+  box-shadow:
+    inset 0 0 0 1.5px var(--line-strong),
+    var(--focus-ring);
+}
+/* Unavailable: the same switch faded, on or off; on stays dark enough never to read as off. */
 .ac-switch:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
-/* On and unavailable: dark enough that it never reads as a switch that is off. */
 .ac-switch:disabled[data-state="checked"] {
   opacity: 0.7;
 }
-/* Off and unavailable: an outline, not a filled track, so it never reads as a switch that is just off (in dark
-   mode dimming alone barely shows). */
-.ac-switch:disabled:not([data-state="checked"]) {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--line-strong);
-}
-.ac-switch:disabled:not([data-state="checked"]) .ac-switch__thumb {
+.ac-switch:not([data-state="checked"]) .ac-switch__thumb {
   background: var(--line-strong);
+  transform: scale(0.75);
 }
 .ac-switch__thumb {
   display: block;
@@ -5679,8 +6054,10 @@ html:not([data-pointer]) .ac-switch:focus-visible {
  */
 :root,
 [data-theme="light"] {
-  --skeleton: var(--surface-sunken);
-  --skeleton-shine: color-mix(in srgb, var(--surface-sunken) 45%, var(--surface-raised));
+  /* A tint of ink over whatever it sits on (the page, a card, a well), as a segmented track: the sunken surface is
+     all but the page's own colour. */
+  --skeleton: color-mix(in srgb, var(--ink) 8%, transparent);
+  --skeleton-shine: color-mix(in srgb, var(--ink) 3%, transparent);
 }
 /* Resolved again on the skeleton itself, so inside a card or dialog (the elevation context) it is a step above it. */
 [data-theme="dark"],
@@ -5732,15 +6109,18 @@ html:not([data-pointer]) .ac-switch:focus-visible {
 .ac-skeleton-conversation {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
   padding: var(--space-4) var(--space-6);
 }
 .ac-skeleton-msg {
   display: flex;
   gap: var(--space-3);
 }
-.ac-skeleton-msg--grouped {
-  margin-top: calc(var(--space-2) * -1);
+/* The messages space themselves, in a conversation or any group: a follow-up sits closer, as in the chat. */
+.ac-skeleton-msg + .ac-skeleton-msg {
+  margin-top: var(--space-4);
+}
+.ac-skeleton-msg + .ac-skeleton-msg--grouped {
+  margin-top: var(--space-2);
 }
 .ac-skeleton-msg__gutter {
   flex: none;
@@ -6236,6 +6616,9 @@ html:not([data-pointer]) .ac-switch:focus-visible {
  * ========================================================================== */
 :root,
 [data-theme="light"] {
+  /* A neutral chip's or count's fill (`.ac-chip`, `.ac-countchip`): the sunken tone on a plain surface, and a step
+     darker than a row's hover or chosen plate it sits on, so it never melts into it. */
+  --chip-fill: color-mix(in srgb, var(--ink) 6%, transparent);
   --agent-eye: #ffffff;
   --person-a: #e9e9e5;
   --person-b: #d9d9d4;
@@ -6291,6 +6674,16 @@ html:not([data-pointer]) .ac-switch:focus-visible {
   --msg-well: var(--plate-soft);
 }
 [data-theme="dark"] {
+  --chip-fill: color-mix(in srgb, var(--ink) 10%, transparent);
+  /* A small neutral fill that isn't a chip (a count, a token, an icon's tile, a track, a pill in the composer) is the
+     sunken tone, and light leaves it so (`var(--tray, var(--sunken))`). Dark's sunken is darker than its page, where
+     such a fill reads as a hole: there it is the chip's tint. */
+  --tray: var(--chip-fill);
+  /* A hover over a tray takes one more step of ink: the surface's own hover plate is darker than the tray here. */
+  --tray-hover: color-mix(in srgb, var(--ink) 19%, transparent);
+  /* A box of words left on the sunken tone (a note, a banner, a quote) keeps its shape here by a hairline, as a notice
+     does; light's needs none (`box-shadow: var(--sunken-edge, none)`). */
+  --sunken-edge: inset 0 0 0 1px var(--line);
   --person-a: #3a3a37;
   --person-b: #2a2a28;
   --person-ink: #efefec;
@@ -6323,13 +6716,14 @@ html:not([data-pointer]) .ac-switch:focus-visible {
     color-mix(in srgb, var(--danger) 14%, var(--raised)) 100%
   );
   --card-face-top: var(--surface-raised);
-  --card-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
-  --card-shadow-hover: 0 0 0 1px rgba(255, 255, 255, 0.18);
+  --card-shadow: 0 0 0 1px var(--line);
+  --card-shadow-hover: 0 0 0 1px var(--line2);
   --card-key-bottom: var(--surface-raised);
   --card-key: none;
   --card-well: #121211;
+  /* Its rim is the hairline: the dark press alone leaves a well's edge a shade off the card. */
   --card-well-shadow:
-    inset 0 1px 3px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.04), 0 1px 0 rgba(255, 255, 255, 0.05);
+    inset 0 1px 3px rgba(0, 0, 0, 0.6), inset 0 0 0 1px var(--line), 0 1px 0 rgba(255, 255, 255, 0.05);
   /* Darker than the row and than its hover plate as it is. */
   --msg-well: var(--sunken);
 }
@@ -6396,6 +6790,11 @@ html:not([data-pointer]) .ac-btn:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
+/* A ghost reaches out by its plate to its row's or card's edge (`--ghost-plate`), inside what clips: its ring is drawn
+   inside, on the plate's edge. */
+html:not([data-pointer]) .ac-btn--ghost:focus-visible {
+  box-shadow: var(--focus-ring-inset);
+}
 .ac-btn--primary {
   color: var(--bg);
   background: var(--b1-face) var(--b1-ground);
@@ -6441,6 +6840,25 @@ html:not([data-pointer]) .ac-btn--primary:focus-visible {
 }
 .ac-btn--ghost:disabled {
   background: transparent;
+}
+/* Off, a main or a danger action keeps its own face, faded: it still reads as what it is beside the gray plates.
+   Busy keeps it whole (`.ac-btn--loading`). In dark, half lets the page-colored words sink into the light-gray face
+   (4.3:1), so a main one fades less there and keeps 4.5:1. */
+.ac-btn--primary:disabled:not(.ac-btn--loading, .ac-btn--tint),
+.ac-btn--primary[aria-disabled="true"]:not(.ac-btn--tint) {
+  color: var(--bg);
+  background: var(--b1-face) var(--b1-ground);
+  opacity: 0.5;
+}
+[data-theme="dark"] .ac-btn--primary:disabled:not(.ac-btn--loading, .ac-btn--tint),
+[data-theme="dark"] .ac-btn--primary[aria-disabled="true"]:not(.ac-btn--tint) {
+  opacity: 0.6;
+}
+.ac-btn--danger:disabled:not(.ac-btn--ghost, .ac-btn--loading),
+.ac-btn--danger[aria-disabled="true"]:not(.ac-btn--ghost) {
+  color: var(--danger);
+  background: var(--danger-face) var(--danger-ground);
+  opacity: 0.5;
 }
 /*
  * A ghost button on a dark or agent-colored surface (`.ac-on-dark`: an agent's frame, a graphite bar): its own white
@@ -6515,11 +6933,13 @@ html:not([data-pointer]) .ac-btn--primary:focus-visible {
 /*
  * A label that carries a name someone set (`wrap`: an agent's, a channel's) wraps inside the button instead of running
  * out of it, never cut: the button grows down from its size's height, its lines centred and balanced, a word broken
- * only when it can't fit a line of its own.
+ * only when it can't fit a line of its own. Above its first line and below its last, the air of a one-line button of
+ * its size.
  */
 .ac-btn--wrap {
+  --wrap-h: var(--control-h-md);
   height: auto;
-  min-height: var(--control-h-md);
+  min-height: var(--wrap-h);
   max-width: 100%;
   padding-block: var(--space-2);
   white-space: normal;
@@ -6528,11 +6948,17 @@ html:not([data-pointer]) .ac-btn--primary:focus-visible {
   overflow-wrap: anywhere;
 }
 .ac-btn--wrap.ac-btn--sm {
-  min-height: var(--control-h-sm);
+  --wrap-h: var(--control-h-sm);
   padding-block: var(--space-1);
 }
 .ac-btn--wrap.ac-btn--lg {
-  min-height: var(--control-h-lg);
+  --wrap-h: var(--control-h-lg);
+}
+@supports (top: 1lh) {
+  .ac-btn--wrap,
+  .ac-btn--wrap.ac-btn--sm {
+    padding-block: calc((var(--wrap-h) - 1lh) / 2);
+  }
 }
 /*
  * A leading icon by its ink. A button that says how much air its icon's drawing leaves before it (`--lead-air`) and
@@ -6571,6 +6997,8 @@ html:not([data-pointer]) .ac-btn--primary:focus-visible {
   padding: var(--space-1) var(--control-px-md);
   border-radius: 15px;
   font-size: var(--control-fs-md);
+  /* Keep the same line box when a label uses a taller fallback font, including Japanese. */
+  line-height: 1.5;
   white-space: normal;
   background: var(--btn-tint);
   color: var(--on-dark);
@@ -6619,7 +7047,6 @@ html:not([data-pointer]) .ac-btn--primary:focus-visible {
 .ac-btn__kbd {
   display: inline-flex;
   gap: 3px;
-  margin-left: 2px;
 }
 /*
  * Loading: the label's text keeps its width but never shows under the spinner, whatever color a variant, a surface
@@ -6657,62 +7084,29 @@ html:not([data-pointer]) .ac-btn--primary:focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(127, 127, 127, 0.14);
-  color: inherit;
-  opacity: 0.75;
-  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.12);
-}
-
-/* Split button */
-.ac-split {
-  --split-r: var(--control-r-md);
-  display: inline-flex;
-  border-radius: var(--split-r);
-  background: var(--b2-face) var(--b2-ground);
-}
-.ac-split .ac-btn {
-  box-shadow: none;
-  background: transparent;
-  border-radius: 0;
-}
-.ac-split > .ac-btn:first-child {
-  border-radius: var(--split-r) 0 0 var(--split-r);
-}
-.ac-split > :last-child,
-.ac-split > :last-child .ac-btn {
-  border-radius: 0 var(--split-r) var(--split-r) 0;
-}
-.ac-toolbar .ac-split {
-  --split-r: var(--tool-r);
-}
-.ac-split > :last-child {
-  border-left: 1px solid var(--line);
-}
-.ac-split .ac-btn:hover {
-  background: var(--plate-soft);
+  /* From the words around it, so it holds on a light plate and on the dark main action alike. */
+  color: color-mix(in srgb, currentColor 80%, transparent);
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, currentColor 14%, transparent);
 }
 
 /*
- * Segmented control with the sliding pill. The track is a control of the ruler (40, or 32 small); items sit
- * 4px inside (3px small) with concentric corners (outer radius − inset).
+ * Segmented control with the sliding plate. The track is a control of the ruler (40, or 32 small); items sit
+ * 4px inside (3px small) with concentric corners (outer radius − inset). The chosen one is a loose plate on the track:
+ * no edge on either, the plate lifted by a short shadow (below).
  */
 .ac-seg {
   --seg-h: var(--control-h-md);
   --seg-r: var(--control-r-md);
   --seg-in: 4px;
-  /* The chosen plate's edge, 3:1 against the track in both themes: the choice shows without reading the words. */
-  --seg-plate-ring: 0 0 0 1px color-mix(in srgb, var(--ink) 50%, transparent);
   position: relative;
   display: inline-flex;
   box-sizing: border-box;
   height: var(--seg-h);
   padding: var(--seg-in);
   border-radius: var(--seg-r);
-  /* Stands off any surface (the page's own tone included): a darker track with a hairline. */
-  background: color-mix(in srgb, var(--ink) 8%, var(--bg));
-  box-shadow:
-    inset 0 0 0 1px var(--line),
-    inset 0 1px 2px rgba(0, 0, 0, 0.06);
+  /* A tint of ink over whatever it sits on (the page, a card, a dialog), so it stands off each of them the same. */
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
   /* Its choices' own width, also in a column that stretches its children (a dialog's body, a page): only a form's
      choice fills its column, below. Never wider than its place: a long list scrolls sideways (the pill with it). */
   width: fit-content;
@@ -6758,7 +7152,6 @@ html:not([data-pointer]) .ac-btn--primary:focus-visible {
    start edge of every row, scrolling or not. With reduced motion the row keeps its plain edge, as such a browser's. */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: scroll()) {
-    .ac-toolbar__filters,
     .ac-toolbar__filters > .ac-filterbar,
     .level-matrix {
       --ac-fade: linear-gradient(
@@ -6774,11 +7167,11 @@ html:not([data-pointer]) .ac-btn--primary:focus-visible {
   }
 }
 /*
- * Tabs, segmented choices and a dialog's pages on a phone fade the same way from flags their component keeps as the row
- * scrolls (`useScrollEdges`), with no animation, so the fade is there with reduced motion too: without it a cut label
- * was the only sign that the row slides.
+ * Tabs, segmented choices, a toolbar's filters and a dialog's pages on a phone fade the same way from flags their
+ * component keeps as the row scrolls (`useScrollEdges`), with no animation, so the fade is there with reduced motion
+ * too: without it a cut label was the only sign that the row slides.
  */
-:is(.ac-seg, .ac-tabs, .ac-dialog__nav):is([data-fade-start="true"], [data-fade-end="true"]) {
+:is(.ac-seg, .ac-tabs, .ac-dialog__nav, .ac-toolbar__filters):is([data-fade-start="true"], [data-fade-end="true"]) {
   --ac-row-fade: linear-gradient(
     to right,
     transparent,
@@ -6789,10 +7182,10 @@ html:not([data-pointer]) .ac-btn--primary:focus-visible {
   -webkit-mask-image: var(--ac-row-fade);
   mask-image: var(--ac-row-fade);
 }
-:is(.ac-seg, .ac-tabs, .ac-dialog__nav)[data-fade-start="true"] {
+:is(.ac-seg, .ac-tabs, .ac-dialog__nav, .ac-toolbar__filters)[data-fade-start="true"] {
   --ac-row-fade-start: 40px;
 }
-:is(.ac-seg, .ac-tabs, .ac-dialog__nav)[data-fade-end="true"] {
+:is(.ac-seg, .ac-tabs, .ac-dialog__nav, .ac-toolbar__filters)[data-fade-end="true"] {
   --ac-row-fade-end: 40px;
 }
 .ac-seg::-webkit-scrollbar {
@@ -6893,7 +7286,6 @@ html:not([data-pointer]) .ac-btn--primary:focus-visible {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
 }
-/* A count inside a segment ("Missões 1"): neutral chip, the segment grows to fit. */
 /* The count chip (CountChip): one look for every neutral count. */
 .ac-countchip {
   --count-h: 18px;
@@ -6904,7 +7296,7 @@ html:not([data-pointer]) .ac-btn--primary:focus-visible {
   min-width: var(--count-h);
   padding: 0 5px;
   border-radius: var(--radius-full);
-  background: var(--sunken);
+  background: var(--chip-fill);
   color: var(--muted);
   font-size: 11.5px;
 }
@@ -6917,14 +7309,14 @@ html:not([data-pointer]) .ac-btn--primary:focus-visible {
   background: var(--ink);
   color: var(--bg);
 }
-/* On the track the chip needs its own tone; on the raised pill the usual sunken one. */
-.ac-seg__item .ac-countchip {
-  background: color-mix(in srgb, var(--ink) 9%, transparent);
-  color: var(--ink2);
+/* A count inside a segment (Missions 1, a segmented tab's too): a quiet number after the words, no chip; a step darker
+   on the chosen one. */
+.ac-seg__count,
+.ac-seg__item .ac-tab__count {
+  color: var(--faint);
 }
-.ac-seg__item[data-on] .ac-countchip {
-  background: var(--sunken);
-  color: var(--ink2);
+.ac-seg__item[data-on] :is(.ac-seg__count, .ac-tab__count) {
+  color: var(--muted);
 }
 .ac-seg--sm {
   --seg-h: var(--control-h-sm);
@@ -6937,12 +7329,6 @@ html:not([data-pointer]) .ac-btn--primary:focus-visible {
 }
 .ac-seg__item[data-on] {
   color: var(--ink);
-}
-.ac-seg__hint {
-  margin-left: 6px;
-  font-weight: 500;
-  font-size: 12px;
-  color: var(--muted);
 }
 html:not([data-pointer]) .ac-seg__item:focus-visible {
   outline: none;
@@ -6966,26 +7352,32 @@ html:not([data-pointer]) .ac-seg__item:focus-visible {
   transform: translateX(var(--x));
   border-radius: calc(var(--seg-r) - var(--seg-in));
   background: var(--raised);
-  /* A ring and a drop of its own: on a white card the raised tone alone is too close to the track's. */
+  /* Lifted, not outlined: a half-pixel edge of shadow and a short drop, so the plate reads off the track on its own. */
   box-shadow:
-    var(--seg-plate-ring),
-    0 1px 2px rgba(23, 23, 22, 0.12),
-    var(--top);
+    0 0 0 0.5px rgba(23, 23, 22, 0.14),
+    0 1px 2px rgba(23, 23, 22, 0.1),
+    0 3px 8px -3px rgba(23, 23, 22, 0.12);
+}
+/* A new choice slides the plate over (the first place is taken at once: the plate appears there). */
+@media (prefers-reduced-motion: no-preference) {
+  .ac-seg__pill {
+    transition:
+      transform 0.34s var(--spring),
+      width 0.34s var(--spring);
+  }
 }
 /*
- * Dark: the raised tone and the track were the same near-black, so the chosen segment vanished. The track
- * sinks below the page and the pill lifts above it.
+ * Dark: the track is a lighter tint of ink over the surface and the plate a step lighter again, with a line of light
+ * on its top edge: a shadow alone doesn't show on near-black.
  */
 [data-theme="dark"] .ac-seg {
-  background: color-mix(in srgb, #000 35%, var(--bg));
-  box-shadow: inset 0 0 0 1px var(--line);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
 [data-theme="dark"] .ac-seg__pill {
-  background: color-mix(in srgb, var(--ink) 13%, var(--raised));
+  background: color-mix(in srgb, var(--ink) 20%, var(--raised));
   box-shadow:
-    var(--seg-plate-ring),
-    0 1px 2px rgba(0, 0, 0, 0.5),
-    var(--top);
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 /* Tool review pixels: swatch, subject strip, proportion bar, marks. */
@@ -7212,7 +7604,8 @@ html:not([data-pointer]) .ac-seg__item:focus-visible {
 .ac-card__key {
   display: grid;
   flex: none;
-  place-items: center;
+  /* The icon on the card's edge, where the words under the head start. */
+  place-items: center start;
   width: 22px;
   height: 22px;
   color: var(--muted);
@@ -7650,6 +8043,10 @@ html:not([data-pointer]) .ac-hint:focus-visible {
     inset 0 0 0 1px var(--line),
     inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
+/* Speaking in a call: on the face itself, so the ring takes its shape (round, a tile, an agent's cut corner). */
+.ac-avatar[data-speaking] {
+  box-shadow: 0 0 0 2px var(--ok);
+}
 .ac-avatar--framed .ac-avatar__canvas {
   left: 0;
   top: 0;
@@ -7998,89 +8395,8 @@ html:not([data-pointer]) .ac-msg:focus-within .ac-msg__actions,
   border-top-right-radius: 18px;
 }
 
-/* Work under an agent message: a quiet 32px button ("Ver o que ela fez · 7 passos · 38 s");
-   the steps open in a hairline card below it. */
-.ac-work {
-  margin-top: 16px;
-  max-width: var(--msg-card-w);
-}
-.ac-work__head {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-  height: 32px;
-  padding: 0 12px 0 10px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--line);
-  font: inherit;
-  font-size: 13px;
-  color: var(--muted);
-  cursor: pointer;
-  text-align: left;
-  white-space: nowrap;
-  transition:
-    background-color 0.12s,
-    color 0.12s;
-}
-.ac-work__head > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ac-work__head:hover {
-  background: var(--plate-soft);
-  color: var(--ink);
-}
-html:not([data-pointer]) .ac-work__head:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-.ac-work__head strong {
-  color: inherit;
-  font-weight: 550;
-}
-.ac-work__meta {
-  color: var(--faint);
-  font-weight: 400;
-}
-.ac-work__chev {
-  flex: none;
-  transition: transform 0.25s var(--out);
-}
-.ac-work__head[aria-expanded="true"] .ac-work__chev {
-  transform: rotate(90deg);
-}
-.ac-work__steps {
-  margin: 8px 0 0;
-  padding: 6px 0;
-  list-style: none;
-  border-radius: 14px;
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.ac-work__step {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 14px 7px 16px;
-  font-size: 13px;
-  color: var(--ink2);
-}
-.ac-work__step--note {
-  color: var(--muted);
-}
-.ac-work__gap {
-  width: 18px;
-  flex: none;
-}
-.ac-work__time {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--faint);
-}
+/* The mark, the words and the time on one row however long the words: the words wrap in their own column, the mark
+   on their first line, the time at the row's end; what it ran opens under the words, on their edge. */
 .ac-tick {
   width: 18px;
   height: 18px;
@@ -8092,17 +8408,7 @@ html:not([data-pointer]) .ac-work__head:focus-visible {
   background: color-mix(in srgb, var(--ok) 14%, transparent);
   color: var(--ok);
 }
-.ac-tick--failed {
-  background: color-mix(in srgb, var(--danger) 14%, transparent);
-  color: var(--danger);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .ac-work__step {
-    animation: ac-rise 0.25s var(--out) both;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .ac-work__chev,
   .ac-msg {
     transition: none;
   }
@@ -8304,6 +8610,8 @@ html:not([data-pointer]) .ac-react:focus-visible {
   /* One line of text, and the send circle: the row's buttons centre on it. */
   --composer-row: var(--composer-btn);
   --composer-r: calc(var(--composer-btn) / 2 + var(--space-2));
+  /* Where words start in the card: the "+"'s glyph, `--space-2` in and centred in its circle. */
+  --composer-words: calc(var(--space-2) + (var(--composer-btn) - var(--composer-icon)) / 2);
   /* Its files' tiles, `--space-2` in from the corner, and their icons 6 in from theirs. */
   --composer-file-r: calc(var(--composer-r) - var(--space-2));
   --composer-file-icon-r: calc(var(--composer-file-r) - 6px);
@@ -8334,9 +8642,10 @@ html:not([data-pointer]) .ac-react:focus-visible {
     var(--top);
   transition: box-shadow 0.2s var(--out);
 }
+/* Dark: its shadow doesn't read on the near-black page, so it keeps a field's edge. */
 [data-theme="dark"] .ac-composer {
-  --composer-edge: rgba(255, 255, 255, 0.1);
-  --composer-edge-focus: rgba(255, 255, 255, 0.17);
+  --composer-edge: var(--field-line);
+  --composer-edge-focus: var(--field-line-hover);
   --composer-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -16px rgba(0, 0, 0, 0.7);
   --composer-shadow-focus: 0 1px 2px rgba(0, 0, 0, 0.45), 0 16px 40px -18px rgba(0, 0, 0, 0.85);
   --composer-face: rgba(255, 255, 255, 0.07);
@@ -8468,7 +8777,7 @@ html:not([data-pointer]) .ac-react:focus-visible {
   font-size: 12.5px;
   font-weight: 600;
   line-height: normal;
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   color: var(--ink2);
   border: 0;
   white-space: nowrap;
@@ -8565,6 +8874,7 @@ html:not([data-pointer]) .ac-react:focus-visible {
   background: var(--composer-rest);
   color: var(--composer-rest-ink);
   box-shadow: none;
+  opacity: 1;
 }
 /* The kit's primary hover keeps the key's face (only lighter). */
 .ac-composer__send.ac-btn:hover:not(:disabled) {
@@ -8627,15 +8937,24 @@ html:not([data-pointer]) .ac-composer__send:focus-visible {
   max-width: calc(100vw - 32px);
 }
 
-/* Composer: header (reply), files, formatting toolbar, drop target */
+/* Composer: header (reply), files, formatting toolbar, drop target. The header's and the notice's words start where the
+   "+"'s glyph does and the text does once it takes the card's width (`data-wide`): one left edge down the card. */
 .ac-composer__header {
-  padding: 10px 12px 0;
+  padding: 10px var(--composer-words) 0;
+  text-wrap: pretty;
 }
 .ac-composer__attachments {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-2) 0;
+}
+/* Too narrow for two files side by side (200 each, 8 apart), each takes the row: one column of one width. */
+@container (max-width: 407px) {
+  .ac-composer__attachments > .ac-composer__file:not(.ac-composer__file--image) {
+    width: 100%;
+  }
 }
 /* Why the text can't go yet, and the way out: its words wrap, the action follows them or drops under them. */
 .ac-composer__notice {
@@ -8643,9 +8962,10 @@ html:not([data-pointer]) .ac-composer__send:focus-visible {
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-1) var(--space-3);
-  padding: var(--space-3) var(--space-3) 0;
+  padding: var(--space-3) var(--composer-words) 0;
   font-size: var(--text-sm);
   color: var(--danger);
+  text-wrap: pretty;
 }
 .ac-composer__text {
   position: relative;
@@ -8775,7 +9095,9 @@ html:not([data-pointer]) .ac-composer__send:focus-visible {
 }
 /* One line of the words, under the wave: the rest opens right there. */
 .ac-voice__preview {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   width: 100%;
   padding: 0 0 2px calc(var(--control-h-sm) + var(--space-2));
   border: 0;
@@ -8785,10 +9107,25 @@ html:not([data-pointer]) .ac-composer__send:focus-visible {
   line-height: 1.4;
   text-align: left;
   color: var(--muted);
+  cursor: pointer;
+}
+/* The first line, and the chevron that says the rest opens. */
+.ac-voice__preview > span {
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  cursor: pointer;
+}
+/* On the line's capitals, as `.ac-iconline` sets an icon (without the lh unit, its 13.5 × 1.4 line). */
+.ac-voice__preview > .ac-icon {
+  flex: none;
+  align-self: flex-start;
+  translate: 0 calc(9.45px - var(--cap-mid) - 50%);
+}
+@supports (top: 1lh) {
+  .ac-voice__preview > .ac-icon {
+    translate: 0 calc(0.5lh - var(--cap-mid) - 50%);
+  }
 }
 .ac-voice__preview:hover {
   color: var(--ink);
@@ -8800,11 +9137,6 @@ html:not([data-pointer]) .ac-composer__send:focus-visible {
   background: none;
   font: inherit;
   font-size: 12.5px;
-  color: var(--faint);
-  cursor: pointer;
-}
-.ac-voice__words-close:hover {
-  color: var(--ink);
 }
 .ac-voice__play {
   flex: none;
@@ -9423,7 +9755,7 @@ html:not([data-pointer]) .ac-video__rail:focus-visible .ac-video__knob {
     transform 0.18s var(--spring);
 }
 .ac-formatbar__btn:hover {
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   color: var(--ink);
 }
 .ac-formatbar__btn:active {
@@ -9440,8 +9772,11 @@ html:not([data-pointer]) .ac-formatbar__btn:focus-visible {
   align-items: center;
   gap: 8px;
   height: 52px;
-  width: 200px;
+  /* As wide as its name, from 200 up to the card's width: a name is cut only where the card runs out. */
+  width: max-content;
+  min-width: min(200px, 100%);
   max-width: 100%;
+  box-sizing: border-box;
   padding: 0 4px 0 6px;
   /* In a composer, concentric with the card's corner; elsewhere (a task's files) the kit's. */
   border-radius: var(--composer-file-r, var(--radius-md));
@@ -9460,13 +9795,16 @@ html:not([data-pointer]) .ac-formatbar__btn:focus-visible {
   width: 40px;
   height: 40px;
   border-radius: var(--composer-file-icon-r, var(--radius-sm));
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
 }
+/* Beside its tile, as tall as it: the name's capitals on the tile's top (`.ac-captop`, the two lines centred on the
+   tile with it), the size under the name, its last letters on the tile's foot. */
 .ac-composer__file-text {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: var(--space-1);
 }
 .ac-composer__file-detail {
   color: var(--muted);
@@ -9488,9 +9826,10 @@ html:not([data-pointer]) .ac-formatbar__btn:focus-visible {
 }
 .ac-composer__file--image {
   width: 52px;
+  min-width: 0;
   padding: 0;
   overflow: hidden;
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
 }
 .ac-composer__file--image img {
   display: block;
@@ -9760,19 +10099,27 @@ html:not([data-pointer]) .ac-picker__panel:focus-visible {
 .ac-media__chips {
   flex: none;
 }
+/* It clips its cells: their rings keep their room around them, its margin giving it back but at its foot, so a row it
+   cuts there stays cut where it was (the room at the foot is under the last row). */
 .ac-media__scroll {
   flex: 1 1 auto;
   min-height: 0;
+  margin: calc(-1 * var(--ring-room)) calc(-1 * var(--ring-room)) 0;
+  padding: var(--ring-room);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* Nothing found, or a failure: in the middle of the room the grid has. */
 .ac-media__empty {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  min-height: 100%;
   margin: 0;
-  padding: 32px 12px;
+  padding: var(--space-6) var(--space-3);
   text-align: center;
   font-size: 13px;
   color: var(--muted);
@@ -9784,24 +10131,29 @@ html:not([data-pointer]) .ac-picker__panel:focus-visible {
   padding: 6px 0 2px;
   color: var(--faint);
 }
+/* Its hairline runs to the panel's edges, its words start on the search's and the grid's edge. */
 .ac-media__foot {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0 -8px -8px;
-  padding: 7px 12px;
+  padding: var(--space-2);
   border-top: 1px solid var(--line);
   font-size: 12px;
   color: var(--faint);
 }
 .ac-media__foot b {
+  min-width: 0;
   color: var(--muted);
   font-weight: 700;
   letter-spacing: 0.02em;
 }
+/* The hint keeps its line: a long credit wraps beside it instead. */
 .ac-media__foot span:last-child:not(:first-child) {
+  flex: none;
   margin-left: auto;
+  white-space: nowrap;
 }
 /* GIFs in two columns of their own proportions: each holds its place before its file loads. */
 .ac-gifs__grid {
@@ -9826,7 +10178,7 @@ html:not([data-pointer]) .ac-picker__panel:focus-visible {
   border: 0;
   overflow: hidden;
   border-radius: var(--radius-item) var(--radius-item) var(--radius-item) var(--radius-cut);
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   cursor: pointer;
   line-height: 0;
 }
@@ -9915,7 +10267,7 @@ html:not([data-pointer]) .ac-stickers__cell:focus-visible {
   margin-top: 6px;
   overflow: hidden;
   border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 4px;
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   box-shadow: 0 0 0 1px var(--line);
   line-height: 0;
 }
@@ -10070,58 +10422,66 @@ html:not([data-pointer]) .ac-msg:focus-within .ac-react--add,
   max-height: min(420px, 60vh);
   overflow-y: auto;
 }
-/* An option row's height (OptionRow) whatever the query finds, faces or none: the rows keep one height as it's typed. */
+/* Nothing to list and nothing typed: the search alone, no empty strip under a line. */
+.ac-palette__list:empty {
+  display: none;
+}
+.ac-palette__q:has(+ .ac-palette__list:empty) {
+  border-bottom-color: transparent;
+}
+/* An option row (OptionRow) whatever the query finds, faces or none: the rows keep one height, and their names one edge,
+   as it's typed. */
 .ac-palette__item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-height: var(--option-h);
-  padding: 0 10px;
+  padding: 0 var(--menu-item-px);
   border-radius: calc(var(--radius-section) - var(--palette-pad));
   cursor: pointer;
   font-size: 14px;
 }
 .ac-palette__mark {
-  width: 22px;
+  width: var(--option-face);
   display: inline-flex;
   justify-content: center;
   color: var(--faint);
   flex: none;
 }
-.ac-palette__label {
+/* With no row leading with a mark, no empty column for one. */
+.ac-palette__list:not(:has(.ac-palette__mark:not(:empty))) .ac-palette__mark {
+  display: none;
+}
+/* The name, then what or where it is, on one line: the place gives way first ("…"), the name only past the row's width,
+   as an option row's. */
+.ac-palette__text {
+  flex: 1 1 0%;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .ac-palette__sub {
-  /* A long place gives way ("…") with the label, instead of pushing the row past the palette's edge. */
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  margin-left: var(--space-2);
   color: var(--faint);
   font-size: 12.5px;
-  white-space: nowrap;
 }
 .ac-palette__enter {
   flex: none;
-  margin-left: auto;
 }
-/* When a place was: on the row's right edge, after ↵ on the active row, so every row's time ends on one edge. */
+/* When a place was: on the row's right edge (the words before it take the rest), after ↵ on the active row, so every
+   row's time ends on one edge, with the keys' hints hidden too. */
 .ac-palette__trail {
   flex: none;
-  margin-left: auto;
   color: var(--faint);
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.ac-palette__enter + .ac-palette__trail {
-  margin-left: 0;
-}
+/* On the headings' edge. */
 .ac-palette__empty {
   margin: 0;
-  padding: 18px 12px;
+  padding: var(--space-4) var(--menu-item-px);
   color: var(--muted);
   font-size: 14px;
 }
@@ -10138,13 +10498,14 @@ html:not([data-pointer]) .ac-msg:focus-within .ac-react--add,
   box-shadow: var(--card-shadow);
   overflow: hidden;
 }
+/* Its logos, mark and chevron in the lines' columns: 12 in from the card's edges (a line's 4 and 8), 10 apart. */
 .ac-tools__head {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   width: 100%;
   min-height: 40px;
-  padding: 0 10px 0 12px;
+  padding: 0 var(--space-3);
   border: 0;
   background: transparent;
   font: inherit;
@@ -10157,10 +10518,17 @@ html:not([data-pointer]) .ac-msg:focus-within .ac-react--add,
 .ac-tools__head:hover {
   background: var(--plate-soft);
 }
-/* Inside the card's clip: the ring goes inward. */
+/* Inside the card's clip: the ring goes inward, along the card's corners (its foot square while the lines show). */
 html:not([data-pointer]) .ac-tools__head:focus-visible {
   outline: 2px solid var(--focus-color);
   outline-offset: -2px;
+}
+.ac-tools__head {
+  border-radius: inherit;
+}
+.ac-tools__head[aria-expanded="true"] {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
 }
 .ac-tools__logos {
   display: inline-flex;
@@ -10206,6 +10574,8 @@ html:not([data-pointer]) .ac-tools__head:focus-visible {
   width: 16px;
   height: 16px;
   flex: none;
+  /* The stop square's grey, the same in the head and in a line. */
+  color: var(--muted);
 }
 .ac-tools__chev,
 .ac-tools__linechev {
@@ -10286,21 +10656,37 @@ html:not([data-pointer]) button.ac-tools__row:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
+/* One call: its line is the card, 2 inside the card's clip, so its ring goes inside. */
+html:not([data-pointer]) .ac-tools--one button.ac-tools__row:focus-visible {
+  box-shadow: var(--focus-ring-inset);
+}
+/* One column for the logo on every line, with a logo or without: the words, the why and the open view start on one
+   edge (`.ac-tools__why`, `.ac-tools__detail` and `.ac-tools__note` sit 38 in: the row's 8, this 20 and the gap). */
 .ac-tools__logo {
   display: inline-grid;
   place-items: center;
   flex: none;
+  min-width: 20px;
   min-height: 20px;
   line-height: 0;
 }
+/* A line's words wrap as text around what the call came to and its time, which end the first line as on the phone
+   (every time on the edge before the mark): under them the words take the whole width, never a column beside them. */
 .ac-tools__label {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 7px;
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+  /* Its own spaces, between the words and what they name: a space never starts a line, as a margin would. */
+  word-spacing: var(--space-1);
+}
+.ac-tools__label > * {
+  word-spacing: normal;
+}
+.ac-tools__meta {
+  float: right;
+  display: flex;
+  gap: var(--space-2);
+  margin-left: var(--space-2);
 }
 .ac-tools__label b {
   font-weight: 500;
@@ -10308,8 +10694,9 @@ html:not([data-pointer]) button.ac-tools__row:focus-visible {
 /* What a computer's CLI worked on (a file, a pattern, a command): mono, one line, cut at its end; the whole of it on
    hover. */
 .ac-tools__target {
-  min-width: 0;
+  display: inline-block;
   max-width: 100%;
+  vertical-align: top;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -10320,10 +10707,12 @@ html:not([data-pointer]) button.ac-tools__row:focus-visible {
 /* The grey words after it (a tool's name, the start of another agent's answer) never grow the line: two lines at
    most, as on the phone; the whole answer reads where the line opens. */
 .ac-tools__label small {
-  display: -webkit-box;
+  display: -webkit-inline-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+  max-width: 100%;
+  vertical-align: top;
   overflow: hidden;
   font-size: 12px;
   color: var(--faint);
@@ -10334,7 +10723,8 @@ html:not([data-pointer]) button.ac-tools__row:focus-visible {
 .ac-tools__why {
   margin: -4px 0 0;
   padding: 0 8px 8px 38px;
-  font-size: 12px;
+  font-size: var(--text-xs);
+  line-height: 16px;
   color: var(--danger);
 }
 .ac-tools__detail {
@@ -10370,6 +10760,7 @@ html:not([data-pointer]) button.ac-tools__row:focus-visible {
 .ac-tools__note {
   margin: 2px 8px 4px 38px;
   font-size: 12.5px;
+  line-height: 18px;
   color: var(--muted);
   /* A server's or a Vault key's name is one long word ("Left out: …"). */
   overflow-wrap: anywhere;
@@ -10432,11 +10823,6 @@ html:not([data-pointer]) button.ac-tools__row:focus-visible {
 .ac-tick--pending {
   background: transparent;
   color: var(--muted);
-}
-.ac-work__detail {
-  flex: 1 0 100%;
-  padding: 6px 0 4px 28px;
-  min-width: 0;
 }
 
 /*
@@ -10535,12 +10921,13 @@ html:not([data-pointer]) button.ac-tools__row:focus-visible {
   height: 112px;
   font-size: 36px;
 }
-/* Recurrence picker: the sentence, the frequency tabs, then days, times, period and zone */
+/* Recurrence picker: the sentence, the frequency tabs, then days, times, period and zone, a form's rhythm: its parts a
+   form's gap apart, each label a field's, as near its control. */
 .ac-recur {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px;
+  gap: var(--form-gap);
+  padding: var(--space-4);
   border-radius: var(--radius-lg);
   background: var(--raised);
   box-shadow: var(--e1), var(--top);
@@ -10577,6 +10964,11 @@ html:not([data-pointer]) button.ac-tools__row:focus-visible {
 .ac-recur__n {
   width: 56px;
   text-align: center;
+}
+/* In a row of small controls (the day chips, a small select or tab strip), the number is as tall as they are. */
+.ac-recur__row .ac-recur__n.ac-input {
+  height: var(--control-h-sm);
+  border-radius: var(--control-r-sm);
 }
 .ac-recur__days {
   display: inline-flex;
@@ -10618,12 +11010,7 @@ html:not([data-pointer]) .ac-recur__day:focus-visible {
 .ac-recur__group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-.ac-recur__label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
+  gap: var(--field-gap);
 }
 .ac-recur__times {
   display: flex;
@@ -10645,7 +11032,7 @@ html:not([data-pointer]) .ac-recur__day:focus-visible {
   color: var(--ink2);
 }
 .ac-recur__upcoming ol {
-  margin: 4px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
   display: flex;
@@ -10662,7 +11049,11 @@ html:not([data-pointer]) .ac-recur__day:focus-visible {
 
 /* Time zone selector: a search over every zone, suggestions first, offsets live */
 .ac-tz__offset {
+  flex: none;
   color: var(--muted);
+}
+.ac-tz .ac-select__value > span {
+  gap: var(--space-1);
 }
 /* Its search row and list hold the menu's room themselves (`--menu-pad`), so the corner stays concentric with theirs. */
 .ac-tz__menu.ac-menu {
@@ -10796,18 +11187,14 @@ html:not([data-pointer]) .ac-recur__day:focus-visible {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: 10px 12px;
+  gap: var(--form-gap) var(--space-3);
 }
 .ac-recur__cell {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
+  gap: var(--field-gap);
   min-width: 0;
-}
-.ac-recur__sublabel {
-  font-size: 12px;
-  color: var(--ink2);
 }
 /* Every control in the period row is one default step of the ruler. */
 .ac-recur__period .ac-select__trigger,
@@ -10892,7 +11279,8 @@ html:not([data-pointer]) .ac-recur__day:focus-visible {
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-/* Its words never widen the header: only the title decides when the buttons go under it. */
+/* Its words never widen the header: only the title decides when the buttons go under it. A line that wraps never
+   leaves its last word alone under it. */
 .ac-pagehead__meta {
   contain: inline-size;
   min-height: 20px;
@@ -10900,6 +11288,7 @@ html:not([data-pointer]) .ac-recur__day:focus-visible {
   font-size: 14px;
   line-height: 20px;
   color: var(--muted);
+  text-wrap: pretty;
 }
 /* The page's count on the title's row: on the title's baseline, 12 after it; under it only when the row has no room. */
 .ac-pagehead__titleline:has(> .ac-pagehead__count) {
@@ -11005,14 +11394,22 @@ html:not([data-pointer]) .ac-recur__day:focus-visible {
 }
 .ac-grouphead__title {
   display: inline-flex;
-  gap: 8px;
+  /* A title too long for the line takes it whole and its count and note go under it, never a column beside it; an
+     address breaks inside the line. */
+  flex-wrap: wrap;
+  column-gap: 8px;
   min-width: 0;
   margin: 0;
   font: inherit;
   color: inherit;
+  overflow-wrap: anywhere;
+}
+/* With a lead, the words stay beside it and wrap there. */
+.ac-grouphead__title:has(> :is(.ac-icon, .ac-avatar, .ac-rolemark):first-child) {
+  flex-wrap: nowrap;
 }
 /* A lead before the words (a stage's icon, a channel's mark, a face): on their capitals' middle, as `.ac-iconline`'s. */
-.ac-grouphead__title > :is(.ac-icon, .ac-avatar):first-child {
+.ac-grouphead__title > :is(.ac-icon, .ac-avatar, .ac-rolemark):first-child {
   flex: none;
   translate: 0 calc(10px - var(--cap-mid) - 50%);
 }
@@ -11034,6 +11431,8 @@ html:not([data-pointer]) .ac-recur__day:focus-visible {
   background: none;
   font: inherit;
   color: inherit;
+  /* A long name wraps from its start, as the rows' titles do. */
+  text-align: start;
   cursor: pointer;
 }
 .ac-grouphead__title > button:hover {
@@ -11276,8 +11675,9 @@ html:not([data-pointer]) .ac-grouphead__title > button:focus-visible {
 /*
  * Stacked, no control sits alone on a row beside an empty stretch. A lone small filter (Tarefas' Filtro) shares a row:
  * with actions it goes under the search with them, the search filling its own row, and without them it stays beside
- * the search. It doesn't scroll, so it keeps no scroller's room. A lone segmented control fills its row instead,
- * scrolling sideways in its own track when its choices are wider.
+ * the search. It doesn't scroll, so it keeps no scroller's room, and never runs past its row: a longer label ends in "…"
+ * as the filter's own rule says. A lone segmented control fills its row instead, scrolling sideways in its own track
+ * when its choices are wider.
  */
 .ac-toolbar[data-stack]:has(
   > .ac-toolbar__filters > :only-child:not(.ac-filterbar, .ac-seg),
@@ -11297,8 +11697,9 @@ html:not([data-pointer]) .ac-grouphead__title > button:focus-visible {
     > .ac-toolbar__filters > .ac-filterbar:only-child > :only-child
   )
   > .ac-toolbar__filters {
-  flex: none;
-  max-width: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
   margin: 0;
   padding: 0;
   overflow: visible;
@@ -11330,8 +11731,9 @@ html:not([data-pointer]) .ac-grouphead__title > button:focus-visible {
       > .ac-toolbar__filters > .ac-filterbar:only-child > :only-child
     )
     > .ac-toolbar__filters {
-    flex: none;
-    max-width: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
     margin: 0;
     padding: 0;
     overflow: visible;
@@ -11365,6 +11767,9 @@ html:not([data-pointer]) .ac-grouphead__title > button:focus-visible {
   background: var(--field-bg);
   box-shadow: inset 0 0 0 1px var(--field-line);
   color: var(--ink);
+  /* The × (`.ac-searchfield__clear`): as far from the field's end as from its top and bottom. */
+  --clear-size: 22px;
+  --clear-in: calc((var(--tool-h, var(--control-h-md)) - var(--clear-size)) / 2);
   transition:
     background-color 0.15s var(--out),
     box-shadow 0.15s var(--out);
@@ -11421,6 +11826,10 @@ html:not([data-pointer]) .ac-grouphead__title > button:focus-visible {
   font-size: var(--control-fs-md);
   line-height: normal;
 }
+/* With the ×: the words end a step before its plate. */
+.ac-searchfield:has(> .ac-searchfield__clear) .ac-searchfield__input {
+  padding-inline-end: calc(var(--clear-in) + var(--clear-size) + var(--space-2));
+}
 .ac-searchfield--sm .ac-searchfield__input,
 .ac-toolbar .ac-searchfield__input {
   padding-left: 34px;
@@ -11472,33 +11881,40 @@ html:not([data-pointer]) .ac-grouphead__title > button:focus-visible {
     display: none;
   }
 }
-/* As far from the field's end as from its top and bottom, its corner the field's less that room. */
+/* Its corner the field's less its room. A finger's target past the drawn 22: the field's height, as wide. */
 .ac-searchfield__clear {
-  --in: calc((var(--tool-h, var(--control-h-md)) - 22px) / 2);
   position: absolute;
-  right: var(--in);
+  right: var(--clear-in);
   top: 50%;
   transform: translateY(-50%);
   display: inline-grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: var(--clear-size);
+  height: var(--clear-size);
   border: 0;
-  border-radius: calc(var(--tool-r, var(--control-r-md)) - var(--in));
-  background: var(--sunken);
+  border-radius: calc(var(--tool-r, var(--control-r-md)) - var(--clear-in));
+  background: var(--tray, var(--sunken));
   color: var(--ink2);
   cursor: pointer;
 }
+.ac-searchfield__clear::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--clear-in));
+  left: calc(-1 * var(--space-1));
+}
 .ac-searchfield__clear:hover {
-  background: var(--plate);
+  background: var(--tray-hover, var(--plate));
 }
 html:not([data-pointer]) .ac-searchfield__clear:focus-visible {
   outline: none;
   box-shadow: var(--field-ring);
 }
 
+/* Never wider than its row: a longer label ends in "…" (`.ac-filter__text`), said whole by the title tip. */
 .ac-filtertoggle {
   flex: none;
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -11538,7 +11954,12 @@ html:not([data-pointer]) .ac-filtertoggle:focus-visible {
 .ac-filtertoggle[aria-pressed="true"] {
   background: var(--ink);
   color: var(--bg);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  box-shadow: none;
+}
+/* Off: its look, faded, so it can't pass for an unpressed one. */
+.ac-filtertoggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 .ac-filtertoggle[aria-pressed="true"] .ac-icon {
   color: inherit;
@@ -11556,9 +11977,11 @@ html:not([data-pointer]) .ac-filtertoggle:focus-visible {
   align-items: center;
   gap: 8px;
 }
+/* Never wider than its row either, as `.ac-filtertoggle`: a long value ends in "…", said whole by the title tip. */
 .ac-filter {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   height: var(--tool-h, var(--control-h-sm));
   border-radius: var(--tool-r, var(--control-r-sm));
   background: var(--field-bg);
@@ -11574,7 +11997,7 @@ html:not([data-pointer]) .ac-filtertoggle:focus-visible {
 .ac-filter--active {
   background: var(--ink);
   color: var(--bg);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  box-shadow: none;
 }
 .ac-filter--active:hover {
   background: color-mix(in srgb, var(--ink) 88%, var(--bg));
@@ -11612,12 +12035,14 @@ html:not([data-pointer]) .ac-filter__clear:focus-visible {
   outline: none;
   box-shadow: var(--field-ring);
 }
-.ac-filter__text {
+.ac-filter__text,
+.ac-filtertoggle__text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .ac-filter__chev {
+  flex: none;
   width: 14px;
   height: 14px;
   fill: none;
@@ -11647,7 +12072,8 @@ html:not([data-pointer]) .ac-filter__clear:focus-visible {
   background: var(--plate);
 }
 .ac-filter__menu.ac-menu {
-  --menu-pad: 6px;
+  /* 8, so the search's focus halo (4) stays whole inside the menu's edge. */
+  --menu-pad: var(--space-2);
   min-width: 240px;
   max-width: min(340px, 92vw);
   max-height: var(--radix-popover-content-available-height);
@@ -11732,6 +12158,12 @@ html:not([data-pointer]) .ac-filter__option:focus-visible {
   }
 }
 
+/* QR code (`QrCode`): as wide as its box, square, a block so no line's descender room sits under it. */
+.ac-qr {
+  display: block;
+  width: 100%;
+  height: auto;
+}
 /* Pixel sky (the agents' world): a canvas filling its parent, blocky when scaled. */
 .ac-sky {
   position: absolute;
@@ -11748,8 +12180,18 @@ html:not([data-pointer]) .ac-filter__option:focus-visible {
   overflow: hidden;
   width: 100%;
   height: 100%;
+  container-type: inline-size;
   /* Before the first frame: the night's own blue. */
   background: #0b1330;
+}
+/* A band on a phone's sheet: a shorter trail and closer neighbours, so the team and the computer stay whole. */
+@container (width < 360px) {
+  .ac-hosting--band .ac-hosting__row {
+    gap: var(--space-2);
+  }
+  .ac-hosting--band .ac-hosting__trail i:nth-child(n + 4) {
+    display: none;
+  }
 }
 .ac-hosting__row {
   position: absolute;
@@ -11915,10 +12357,15 @@ html:not([data-pointer]) .ac-filter__option:focus-visible {
 .ac-dialog .ac-empty {
   --empty-surface: var(--surface-raised);
 }
+/* The boxed one as a card's content: the card is its frame, no dashed box in it. */
+.ac-card > .ac-empty:not([class*="ac-empty--"]) {
+  border: 0;
+  padding: var(--space-4) var(--space-2);
+}
 .ac-empty__sky {
   width: min(320px, 100%);
   height: 140px;
-  margin: 0 auto var(--space-2);
+  margin: 0 auto var(--space-4);
 }
 /* A pixel picture stands in for the icon: no dashed box either. */
 .ac-empty--art {
@@ -11974,11 +12421,9 @@ html:not([data-pointer]) .ac-filter__option:focus-visible {
   font-size: 22px;
   line-height: 30px;
   letter-spacing: -0.02em;
-  text-wrap: balance;
 }
 .ac-empty--page .ac-empty__text,
 .ac-empty--panel .ac-empty__text {
-  max-width: 68ch;
   font-size: var(--text-md);
 }
 .ac-empty--page .ac-empty__actions {
@@ -11987,18 +12432,34 @@ html:not([data-pointer]) .ac-filter__option:focus-visible {
 /*
  * On a phone a lone button takes the width of what holds it, at its own height (rule 23): a card's line of buttons and
  * a MediaRow's end under its row (a plated one), a dialog's foot and an empty state's actions (their one button, on a
- * line of its own under the foot's note).
+ * line of its own under the foot's note). In a dialog every button does: the main one (the last) on top and the others
+ * under it, as the phone app's sheets stack them, with what isn't a button (a hint, a select) over them. The question
+ * asked before writing is lost too.
  */
 @media (max-width: 640px) {
   .ac-card > .ac-acts > .ac-btn:only-child:not(.ac-btn--ghost) {
     flex: 1 1 auto;
   }
-  :is(.ac-dialog__foot, .ac-empty__actions):not(:has(> .ac-btn ~ .ac-btn)) > .ac-btn {
+  :is(.ac-dialog__foot, .ac-dialog__foot-acts, .ac-details__foot, .ac-empty__actions):not(:has(> .ac-btn ~ .ac-btn))
+    > .ac-btn,
+  .ac-dialog__foot-acts:not(:has(> .ac-btn ~ .ac-btn)),
+  :is(.ac-dialog, .ac-details) :is(.ac-dialog__foot-acts, .ac-discard__acts) {
     flex: 1 1 100%;
   }
-  .ac-dialog__foot-acts:not(:has(> .ac-btn ~ .ac-btn)),
-  .ac-dialog__foot-acts:not(:has(> .ac-btn ~ .ac-btn)) > .ac-btn {
-    flex: 1 1 100%;
+  :is(.ac-dialog, .ac-details)
+    :is(.ac-dialog__foot, .ac-dialog__foot-acts, .ac-details__foot, .ac-discard__acts):has(> .ac-btn ~ .ac-btn) {
+    flex-direction: column-reverse;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+  :is(.ac-dialog, .ac-details)
+    :is(.ac-dialog__foot, .ac-dialog__foot-acts, .ac-details__foot, .ac-discard__acts):has(> .ac-btn ~ .ac-btn)
+    > * {
+    margin-inline: 0;
+    max-width: none;
+  }
+  :is(.ac-dialog, .ac-details) :is(.ac-dialog__foot, .ac-details__foot):has(> .ac-btn ~ .ac-btn) > :not(.ac-btn) {
+    order: 1;
   }
 }
 /* A phone's page head takes half the screen: the button stays in reach. */
@@ -12006,6 +12467,10 @@ html:not([data-pointer]) .ac-filter__option:focus-visible {
   .ac-empty--page {
     min-height: 0;
     padding-block: var(--space-4);
+  }
+  /* Only a lone main action fills the width (rule 23): Clear or Try again under one line stays its own size. */
+  .ac-empty__actions:not(:has(> .ac-btn ~ .ac-btn)) > .ac-btn:not(.ac-btn--primary) {
+    flex: 0 1 auto;
   }
   .ac-empty__agent {
     margin-bottom: var(--space-4);
@@ -12034,6 +12499,7 @@ html:not([data-pointer]) .ac-filter__option:focus-visible {
  */
 @media (max-width: 760px), (pointer: coarse) {
   .ac-input,
+  .ac-input-affix,
   .ac-input-affix input,
   .ac-composer textarea,
   .ac-emoji__search input,
@@ -12179,7 +12645,7 @@ html:not([data-pointer]) .ac-filter__option:focus-visible {
   max-width: min(calc(100vw - 24px), var(--radix-popover-content-available-width, 100vw));
 }
 .ac-menu--dropdown:where([data-side="left"], [data-side="right"]) {
-  min-width: min(200px, var(--radix-dropdown-menu-content-available-width, 100vw));
+  min-width: min(160px, var(--radix-dropdown-menu-content-available-width, 100vw));
   max-width: min(calc(100vw - 24px), var(--radix-dropdown-menu-content-available-width, 100vw));
 }
 /* And a name wider than that wraps in its row, never cut at the menu's edge. A row with a face keeps its one line. */
@@ -12393,20 +12859,23 @@ html:not([data-pointer]) .ac-run-bars__bar:focus-visible {
 .ac-sky-strip.is-muted {
   filter: saturate(0.35) brightness(1.05);
 }
-.ac-page-silhouette {
-  display: block;
-  width: 100%;
-  height: 100%;
-  image-rendering: pixelated;
-}
 /* ---------- Menu item hint: the current value of what it opens ---------- */
+/* A value longer than the room left wraps at the row's end: the name beside it keeps its share of the width and never
+   wraps word by word. */
 .ac-menu__hint {
   margin-left: auto;
   padding-left: 10px;
   align-self: center;
   font-size: 12.5px;
   color: var(--faint);
-  white-space: nowrap;
+  text-align: end;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* A shortcut's key there reads in the muted ink, whole: its own fade of the hint's faint ink left it under 3:1 on its
+   plate. */
+.ac-menu__hint > .ac-kbd {
+  color: var(--muted);
 }
 .ac-menu__hint + .ac-menu__check {
   margin-left: 0;
@@ -12507,6 +12976,11 @@ html:not([data-pointer]) .ac-run-bars__bar:focus-visible {
 .ac-optrow--lead {
   padding-left: 12px;
 }
+/* A list of titles alone: each row as tall as a main control, not as a row of two lines, the chosen one inside its
+   attached card too. Only the plain rows' height: `:where` leaves the tiles', the list's and the flat links' own. */
+:where(.ac-optlist:not(:has(.ac-optrow__desc, .ac-optrow__lead))) .ac-optrow {
+  min-height: var(--control-h-lg);
+}
 .ac-optrow:hover {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 35%, transparent);
 }
@@ -12543,14 +13017,18 @@ html:not([data-pointer]) .ac-optrow[data-state="checked"]:focus-visible {
 .ac-optrow--lead[data-state="unchecked"]:hover .ac-optrow__lead {
   opacity: 0.8;
 }
+/* A word longer than the row (an address, an id) breaks inside it instead of running out of the row. */
 .ac-optrow__text {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
+/* A tag or chip that has no room beside the title goes under it, whole. */
 .ac-optrow__title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-1) var(--space-2);
   font-size: 14px;
   font-weight: 650;
   letter-spacing: -0.01em;
@@ -12558,14 +13036,11 @@ html:not([data-pointer]) .ac-optrow[data-state="checked"]:focus-visible {
 .ac-optrow__title .ac-icon {
   color: var(--muted);
 }
+/* Set apart by its size and tone alone: a "·" would start its line when it goes under the title. */
 .ac-optrow__tag {
   font-size: 12px;
   font-weight: 600;
   color: var(--faint);
-}
-.ac-optrow__tag::before {
-  content: "·";
-  margin-right: 8px;
 }
 .ac-optrow__desc {
   display: block;
@@ -12616,7 +13091,7 @@ html:not([data-pointer]) .ac-optrow[data-state="checked"]:focus-visible {
   box-shadow: none;
 }
 .ac-optlist--list .ac-optrow:hover {
-  background: color-mix(in srgb, var(--sunken) 70%, transparent);
+  background: color-mix(in srgb, var(--tray, var(--sunken)) 70%, transparent);
   box-shadow: none;
 }
 .ac-optlist--list .ac-optrow:active {
@@ -12719,71 +13194,6 @@ html:not([data-pointer]) .ac-optcard > .ac-optrow:focus-visible {
   border-top: 1px solid var(--line);
 }
 
-/* Effort (EffortPixels.tsx): label and meaning on one line, the pixel ramp, the names. */
-.ac-effort {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  outline: none;
-}
-.ac-effort__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--faint);
-}
-.ac-effort__hint {
-  font-weight: 400;
-  color: var(--muted);
-  text-align: right;
-}
-.ac-effort__ramp {
-  display: block;
-  width: 100%;
-  height: 30px;
-  cursor: grab;
-  touch-action: none;
-}
-.ac-effort__ramp:active {
-  cursor: grabbing;
-}
-html:not([data-pointer]) .ac-effort:focus-visible .ac-effort__ramp {
-  border-radius: 4px;
-  box-shadow: var(--field-ring);
-}
-.ac-effort__names {
-  display: grid;
-  margin-top: -4px;
-}
-.ac-effort__names button {
-  padding: 2px 0;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--faint);
-  text-align: center;
-  cursor: pointer;
-  transition: color 0.15s;
-}
-.ac-effort__names button:hover {
-  color: var(--ink2);
-}
-.ac-effort__names button[data-on] {
-  color: var(--ink);
-}
-.ac-effort--off {
-  opacity: 0.5;
-}
-.ac-effort--off .ac-effort__ramp,
-.ac-effort--off .ac-effort__names button {
-  cursor: default;
-}
 /* Tiles (layout="tiles"): two per row, the icon on the title's line. */
 .ac-optlist--tiles {
   display: grid;
@@ -12809,14 +13219,16 @@ html:not([data-pointer]) .ac-effort:focus-visible .ac-effort__ramp {
   line-height: 20px;
   font-weight: 600;
 }
+/* Whole, over more lines if it must: the tiles of a row keep one height by the grid's row. */
 .ac-optlist--tiles .ac-optrow__desc {
   font-size: 12.5px;
   line-height: 18px;
   margin-top: 2px;
-  /* One line each, so the tiles keep one height. */
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+/* The chosen tile's settings go under all of them, across the grid, never into a tile's cell. */
+.ac-optlist--tiles > .ac-optrow__more {
+  grid-column: 1 / -1;
+  order: 1;
 }
 @media (max-width: 440px) {
   .ac-optlist--tiles {
@@ -12847,15 +13259,17 @@ html:not([data-pointer]) .ac-effort:focus-visible .ac-effort__ramp {
   margin-top: auto;
   max-width: 100%;
 }
-/* Rows: where the choice runs, quiet, at the row's end. */
+/* Rows: where the choice runs, quiet, at the row's end; long, it wraps in up to 40% of the row, so the description
+   keeps the rest. */
 .ac-optrow__side {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex: none;
+  flex: 0 1 auto;
+  max-width: 40%;
   font-size: 13px;
   color: var(--muted);
-  white-space: nowrap;
+  text-align: end;
 }
 @media (max-width: 640px) {
   .ac-optrow__side {
@@ -12905,10 +13319,6 @@ html:not([data-pointer]) .ac-optrow--link:has(.ac-optrow__hit:focus-visible) {
     inset 0 0 0 1px var(--line2),
     var(--field-ring);
 }
-.ac-optrow--link .ac-optrow__title {
-  flex-wrap: wrap;
-  row-gap: 4px;
-}
 .ac-optrow--link .ac-optrow__desc :is(a, button) {
   position: relative;
   z-index: var(--z-raised);
@@ -12941,10 +13351,6 @@ html:not([data-pointer]) .ac-optrow--link:has(.ac-optrow__hit:focus-visible) {
 /* A row's quiet end words stay on a phone too: they are part of the choice ("Um login por agente"). */
 .ac-optrow__side--link {
   display: inline-flex;
-  flex: 0 1 auto;
-  max-width: 40%;
-  white-space: normal;
-  text-align: end;
 }
 @media (prefers-reduced-motion: reduce) {
   .ac-optrow--link:hover .ac-optrow__go {
@@ -13249,6 +13655,11 @@ html:not([data-pointer])
 .ac-setnote .ac-icon {
   color: var(--faint);
 }
+/* A way out among the note's words (`Button variant="link"`) wraps as they do: on one line it would run past the note's
+   edge where its words are longer than the line (Russian or French at 320). */
+.ac-setnote .ac-link--action {
+  white-space: normal;
+}
 .ac-setnote--quiet {
   color: var(--faint);
 }
@@ -13422,6 +13833,8 @@ label.ac-setrow__title {
   color: var(--muted);
   font-size: 13px;
   line-height: 20px;
+  /* An address or a key with no space breaks inside the row, never past its edge. */
+  overflow-wrap: anywhere;
 }
 .ac-setrow__value b {
   color: var(--ink);
@@ -13434,6 +13847,7 @@ label.ac-setrow__title {
 /* A row that opens something is a button: no button look of its own. */
 button.ac-setrow--open {
   width: 100%;
+  padding: 0;
   border: 0;
   background: transparent;
   color: inherit;
@@ -13462,16 +13876,31 @@ html:not([data-pointer]) .ac-setrow--open:focus-visible {
 .ac-setrow--toggle:has(.ac-switch:disabled) .ac-setrow__hit {
   cursor: default;
 }
+/* A row whose own switch or box is off-limits: its title steps back with it (its status line says why). */
+.ac-setrow:has(> :is(.ac-setrow__text, .ac-setrow__end) :is(.ac-switch, .ac-check):disabled)
+  > .ac-setrow__text
+  .ac-setrow__title {
+  color: var(--ink-muted);
+}
 /* A setting that only applies while the row above is on: in from that row's words. */
 .ac-setrow--nested {
   padding-inline-start: var(--space-6);
 }
+/* On a phone what ends a row of several lines sits on its first line's top. A title alone, a switch or a chevron stays
+   centred on the words: a one-line title stood 10px over its button's middle. */
 @media (max-width: 760px) {
   .ac-setrow {
     align-items: flex-start;
   }
-  .ac-setrow:is(.ac-setrow--toggle, .ac-setrow--open) {
+  .ac-setrow:is(.ac-setrow--toggle, .ac-setrow--open),
+  .ac-setrow:not(:has(> .ac-setrow__text > :is(.ac-setrow__sub, .ac-setrow__status))) {
     align-items: center;
+  }
+  /* The words and a wide end share the line while both fit, as wide as the words say: only a longer title, or a longer
+     line under it, sends the end under them. A 220 basis for any words sends a short title's value and button under it,
+     and kept a long state line beside a button, squeezed to three lines and more (a full workspace's, in a 390 sheet). */
+  .ac-setrow:not(.ac-setrow--toggle, .ac-setrow--open, .ac-setrow--lead) > .ac-setrow__text {
+    flex-basis: content;
   }
 }
 /*
@@ -13656,7 +14085,7 @@ html:not([data-pointer]) .ac-msg__note:focus-visible {
   inset: 0;
   z-index: var(--z-dialog);
   overflow: auto;
-  padding: 88px 24px 56px;
+  padding: calc(88px + var(--window-corner)) 24px 56px;
   outline: none;
   font-family: var(--font-sans);
   color: var(--ink);
@@ -13681,7 +14110,7 @@ html:not([data-pointer]) .ac-msg__note:focus-visible {
 }
 .ac-mo__close {
   position: fixed;
-  top: 20px;
+  top: calc(20px + var(--window-corner));
   right: 24px;
   z-index: var(--z-lifted);
 }
@@ -13695,7 +14124,7 @@ html:not([data-pointer]) .ac-msg__note:focus-visible {
 }
 .ac-mo__head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-4);
 }
 /* As tall as the name and the line under it (52 + 6 + 24). */
@@ -13715,12 +14144,15 @@ html:not([data-pointer]) .ac-msg__note:focus-visible {
 .ac-mo__mark > .ac-avatar {
   font-size: 30px;
 }
+/* In the mark's middle while shorter than it; a name that wraps runs down from the mark's top. */
 .ac-mo__titles {
+  align-self: center;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
+/* A long name wraps whole, never cut: it is what the menu is about. */
 .ac-mo__title {
   margin: 0;
   font-family: var(--font-display, var(--font-sans));
@@ -13728,9 +14160,8 @@ html:not([data-pointer]) .ac-msg__note:focus-visible {
   font-size: 48px;
   line-height: 52px;
   letter-spacing: -0.03em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .ac-mo__meta {
   display: flex;
@@ -13739,6 +14170,7 @@ html:not([data-pointer]) .ac-msg__note:focus-visible {
   font-size: 14px;
   line-height: 24px;
   color: var(--ink-muted);
+  overflow-wrap: anywhere;
 }
 .ac-mo__group {
   --menu-pad: var(--space-2);
@@ -13752,7 +14184,11 @@ html:not([data-pointer]) .ac-msg__note:focus-visible {
 .ac-mo__group > .ac-menu__heading {
   padding: 6px 14px 4px;
 }
-/* The touch row (40) under any pointer: a menu that fills the screen in 15px type. */
+/*
+ * The touch row (40) under any pointer: a menu that fills the screen in 15px type. The lead sits in the middle of the
+ * words (a mark) or on the name's line (an icon), and the line under the name takes the row's width, under the value
+ * too.
+ */
 .ac-mo__item {
   align-items: center;
   gap: var(--space-3);
@@ -13760,6 +14196,10 @@ html:not([data-pointer]) .ac-msg__note:focus-visible {
   border-radius: calc(var(--radius-section) - var(--space-2));
   font-size: 15px;
   line-height: 20px;
+  white-space: normal;
+}
+.ac-mo__item .ac-menu__label {
+  flex: 1;
 }
 @keyframes ac-mo-in {
   from {
@@ -13777,15 +14217,16 @@ html:not([data-pointer]) .ac-msg__note:focus-visible {
   margin: 0;
   color: var(--ink-muted);
 }
-/* An item with a line under its name (Adicionar workspace, Convidar pessoas): its icon on the name's line, as a menu
-   option's lead is, not in the middle of both lines. The item keeps its own room, a touch menu's described row (58). */
-.ac-mo__item:has(> .ac-menu__label > .ac-menu__desc) > .ac-icon:first-child {
+/* An icon on the name's first line, as a menu option's lead is, however many lines the name, its value or the line
+   under it (Adicionar workspace, Convidar pessoas) take: never in the middle of them. A described item keeps its own
+   room, a touch menu's described row (58). */
+.ac-mo__item > .ac-icon:first-child {
   align-self: flex-start;
   /* Browsers without the lh unit: the item's 20px line. */
   translate: 0 calc(10px - var(--cap-mid) - 50%);
 }
 @supports (top: 1lh) {
-  .ac-mo__item:has(> .ac-menu__label > .ac-menu__desc) > .ac-icon:first-child {
+  .ac-mo__item > .ac-icon:first-child {
     translate: 0 calc(0.5lh - var(--cap-mid) - 50%);
   }
 }
@@ -13796,21 +14237,40 @@ html:not([data-pointer]) .ac-msg__note:focus-visible {
 .ac-mo__item.ac-menu__item--danger > .ac-icon {
   color: currentColor;
 }
-.ac-mo__item .ac-menu__label {
-  flex: 1;
+/* The value ends the name's first line while the name keeps 8em beside it (about sixteen letters); past that it goes
+   under the name, on its edge, and the name takes the whole line. A long name wraps inside the card, its count after its
+   last word, on the capitals' middle (the chip's figures on the name's baseline). */
+.ac-mo__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: var(--space-3);
 }
 .ac-mo__name {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  flex: 1 1 8em;
+  overflow-wrap: anywhere;
 }
+.ac-mo__name > .ac-countchip {
+  margin-left: var(--space-2);
+}
+/* One line tall, so a count alone in it (an unread workspace's) sits in that line's middle. Browsers without the lh
+   unit: the row's 20px line. */
 .ac-mo__item .ac-menu__hint {
-  margin-left: auto;
+  align-self: flex-start;
+  min-height: 20px;
+  margin-left: 0;
+  padding-left: 0;
   display: flex;
   align-items: center;
   gap: var(--space-2);
   font-size: 13px;
   color: var(--ink-muted);
+  text-align: start;
+}
+@supports (top: 1lh) {
+  .ac-mo__item .ac-menu__hint {
+    min-height: 1lh;
+  }
 }
 .ac-mo__kbd {
   visibility: hidden;
@@ -13887,8 +14347,19 @@ html:not([data-pointer]) .ac-msg__note:focus-visible {
     width: 70px;
     height: 70px;
   }
+  /* A name that can't stand beside the mark on one line goes under it, on the phone's whole width: beside it a long
+     word would break inside itself. Only the name decides: the line under it wraps wherever the name is. */
+  .ac-mo__head {
+    flex-wrap: wrap;
+  }
+  .ac-mo__titles {
+    flex: 1 1 auto;
+  }
+  .ac-mo__meta {
+    contain: inline-size;
+  }
 }
-.ac-mo__group > hr.ac-menu__separator {
+hr.ac-menu__separator {
   border: 0;
 }
 
@@ -13901,13 +14372,16 @@ html:not([data-pointer]) .ac-msg__note:focus-visible {
   min-width: 0;
 }
 /* Its padding is the room its cards' ring and shadow keep inside the scroller, and a card snaps to that room, not to
-   the scroller's edge, where the ring would be cut. */
+   the scroller's edge, where the ring would be cut. The margin gives back what the room takes past the 2 the cards
+   stood in, so nothing moves, and the fades below start that much further in. */
 .ac-carousel__track {
+  --carousel-room: calc(var(--ring-room) - 2px);
   display: flex;
   gap: 6px;
   min-width: 0;
-  padding: 2px;
-  scroll-padding-inline: 2px;
+  margin: calc(-1 * var(--carousel-room));
+  padding: var(--ring-room);
+  scroll-padding-inline: var(--ring-room);
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
@@ -13921,13 +14395,23 @@ html:not([data-pointer]) .ac-msg__note:focus-visible {
   scroll-snap-align: start;
 }
 .ac-carousel[data-more="end"] .ac-carousel__track {
-  mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - 56px - var(--carousel-room)),
+    transparent calc(100% - var(--carousel-room))
+  );
 }
 .ac-carousel[data-more="start"] .ac-carousel__track {
-  mask-image: linear-gradient(to right, transparent, #000 56px);
+  mask-image: linear-gradient(to right, transparent var(--carousel-room), #000 calc(56px + var(--carousel-room)));
 }
 .ac-carousel[data-more="both"] .ac-carousel__track {
-  mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(
+    to right,
+    transparent var(--carousel-room),
+    #000 calc(56px + var(--carousel-room)),
+    #000 calc(100% - 56px - var(--carousel-room)),
+    transparent calc(100% - var(--carousel-room))
+  );
 }
 .ac-carousel__arrow {
   position: absolute;
@@ -13982,12 +14466,17 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
   font-size: 14px;
   line-height: 20px;
 }
+/* Its face, its level and its × centred on the name and the line under it (or on the small controls' 32 with no line
+   under it), however many lines long words wrap to: never in the middle of a tall row. */
 .ac-access__row {
+  --access-axis: var(--control-h-sm);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
-  min-height: 48px;
-  padding: 6px 0;
+  padding: var(--space-2) 0;
+}
+.ac-access__row:has(.ac-access__detail) {
+  --access-axis: 40px;
 }
 .ac-access__row + .ac-access__row {
   border-top: 1px solid var(--line);
@@ -14000,12 +14489,21 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
   width: 32px;
   margin-right: 4px;
 }
+.ac-access__lead,
+.ac-access__remove,
+.ac-access__level {
+  align-items: center;
+  height: var(--access-axis);
+}
 .ac-access__who {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   line-height: 20px;
+}
+.ac-access__row:not(:has(.ac-access__detail)) > .ac-access__who {
+  padding-top: calc((var(--control-h-sm) - 20px) / 2);
 }
 .ac-access__name {
   font-weight: 600;
@@ -14018,6 +14516,18 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
 .ac-access__row .ac-select {
   flex: none;
   width: 132px;
+  margin-top: calc((var(--access-axis) - var(--control-h-sm)) / 2);
+}
+/* Only to look at: the level in words, at the row's end on the name's lines, never wrapped away onto a line of its own
+   (the words beside it wrap instead). */
+.ac-access__row:has(> .ac-access__level) {
+  flex-wrap: nowrap;
+}
+.ac-access__level {
+  flex: none;
+  display: flex;
+  color: var(--ink-muted);
+  font-size: var(--control-fs-sm);
 }
 .ac-access__remove {
   flex: none;
@@ -14099,11 +14609,13 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
   border-left: 1px solid var(--line);
 }
 /* The icon in a pixel frame as tall as label and value: a 16×16 grid of 2px cells, one cell thick, the corners
-   stepped in by one cell. The frame is a mask over the line color, so it takes the item's tone. */
+   stepped in by one cell. The frame is a mask over the icon's own colour at 45%, so a neutral fact's frame shows as
+   plainly as a toned one's (a hairline's grey all but vanishes beside them). */
 .ac-facts__icon {
-  --fact-frame: var(--line2);
   position: relative;
   grid-row: 1 / span 2;
+  /* At the label's top: a value that wraps grows down from it, the frame stays beside label and first line. */
+  align-self: start;
   display: grid;
   place-items: center;
   width: 32px;
@@ -14114,7 +14626,7 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--fact-frame);
+  background: color-mix(in srgb, currentColor 45%, transparent);
   -webkit-mask: var(--fact-frame-mask) center / 32px 32px no-repeat;
   mask: var(--fact-frame-mask) center / 32px 32px no-repeat;
   --fact-frame-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath d='M2 0h12v1H2zM2 15h12v1H2zM0 2h1v12H0zM15 2h1v12h-1zM1 1h1v1H1zM14 1h1v1h-1zM1 14h1v1H1zM14 14h1v1h-1z'/%3E%3C/svg%3E");
@@ -14142,12 +14654,6 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
 }
 .ac-facts__item--done :is(.ac-facts__icon, .ac-facts__value) {
   color: var(--success);
-}
-.ac-facts__item--waiting .ac-facts__icon {
-  --fact-frame: color-mix(in srgb, var(--attention) 45%, transparent);
-}
-.ac-facts__item--done .ac-facts__icon {
-  --fact-frame: color-mix(in srgb, var(--success) 45%, transparent);
 }
 
 /*
@@ -14197,7 +14703,6 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
   font-weight: 700;
 }
 .ac-factline__fact[data-tone="label"] {
-  display: inline-block;
   max-width: 100%;
   padding: 0 7px;
   border-radius: 10px;
@@ -14334,27 +14839,24 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr));
+  display: flex;
 }
 .ac-track__step {
-  position: relative;
   min-width: 0;
   height: var(--control-h-md);
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
 }
-/* A lone step starts where the line under it does. */
-.ac-track__step:only-child {
-  justify-items: start;
+/* Every step after the first is the line that joins it, then its node: the first node starts where the line under the
+   track does, the last ends at the track's end, at any width. */
+.ac-track__step + .ac-track__step {
+  flex: 1 1 0;
 }
 .ac-track__step + .ac-track__step::before {
   content: "";
-  position: absolute;
-  top: calc(var(--control-h-md) / 2 - 1px);
-  left: calc(-50% + 18px);
-  right: calc(50% + 18px);
+  flex: 1 1 auto;
   height: 2px;
+  margin-inline: var(--space-1);
   border-radius: 2px;
   background: var(--line2);
 }
@@ -14376,17 +14878,24 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
   font-size: 11.5px;
   font-weight: 650;
   color: var(--ink2);
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   cursor: pointer;
   transition: box-shadow var(--dur-fast) ease;
   /* The keys' ring sits outside the told node's own. */
   outline-offset: 3px;
 }
-/* A finger gets the cell's height, not only the dot. */
+/* A finger gets the cell's height, not only the dot. At the track's two ends it stops at the track's edge: the end
+   nodes sit on it, and a hit area past it ran past the box the track is in. */
 .ac-track__node::after {
   content: "";
   position: absolute;
   inset: -6px -2px;
+}
+.ac-track__step:first-child .ac-track__node::after {
+  left: 0;
+}
+.ac-track__step:last-child .ac-track__node::after {
+  right: 0;
 }
 .ac-track__node svg {
   width: 14px;
@@ -14555,6 +15064,12 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
 .ac-tailrow > .ac-tail ~ * {
   order: 3;
 }
+/* Nothing in it is wider than the row: what comes before the tail and is wider (a name longer than a narrow popover's
+   line) sits alone on its line, and the spring after it then wraps to the next one, pushing the tail to that line's
+   end. No weight, so a part's own max-width wins. */
+:where(.ac-tailrow > :not(.ac-tail)) {
+  max-width: 100%;
+}
 
 /*
  * MediaRow: the face (32, or 24 in a list row with `--row`), then the name and the role on its line, everything else
@@ -14592,6 +15107,11 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
 }
 .ac-mediarow:has(> .ac-mediarow__end .ac-btn:not(.ac-btn--sm, .ac-btn--ghost)) {
   --mediarow-axis: max(var(--mediarow-face), var(--control-h-md));
+}
+/* `--control`: a small ghost button with words (a level's menu) ending the line: its axis too, so that button keeps the
+   row's room above and below as a plated one does. */
+.ac-mediarow--control {
+  --mediarow-axis: max(var(--mediarow-face), var(--control-h-sm));
 }
 /* As wide and tall as a face at least, so a glyph in a face's place (a check, an icon) keeps the names in line. */
 .ac-mediarow__face {
@@ -14655,6 +15175,31 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
 .ac-mediarow__body:empty {
   display: none;
 }
+/* `--beside`: a list's row whose words are a name and a line or two under it (a popover's threads, pins and returns), as
+   the sidebar's and the members column's rows: the words stand beside the face, the name with what ends its line, and
+   under the name what it says. The name's capitals start at the face's top: the head and the end take `.ac-captop`,
+   on the name's line. A pill ending that line (a thread's state) doesn't rise, as `.ac-captop`'s rule for pills says:
+   its top on the face's, the name's line as tall as the pill and centred on it. A card keeps its text under the face,
+   at its full width. */
+.ac-mediarow--beside {
+  row-gap: 0;
+}
+.ac-mediarow--beside > .ac-mediarow__face {
+  grid-row: 1 / span 2;
+  margin-block-start: 0;
+}
+.ac-mediarow--beside > :is(.ac-mediarow__head, .ac-mediarow__end) {
+  height: auto;
+  padding-block-start: 0;
+  line-height: 20px;
+}
+.ac-mediarow--beside > .ac-mediarow__body {
+  grid-column: 2 / -1;
+}
+.ac-mediarow--beside:has(> .ac-mediarow__end > .ac-chip) > :is(.ac-mediarow__head, .ac-mediarow__end) {
+  /* The chip's height (`.ac-chip`). */
+  line-height: 22px;
+}
 @container (max-width: 479px) {
   .ac-mediarow__end--wrap {
     grid-area: auto / 1 / auto / -1;
@@ -14683,9 +15228,11 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
  * summary over the row's whole width (the row's padding is the line's, so its hover and its ring reach the list's
  * edges), a MediaRow with a fourth column for the chevron, which stays on the name's line when what ends that line goes
  * under it. Under it what it holds: the details, then the row's actions (`.ac-acts`). A row that opens a dialog borrows
- * the line alone (`.ac-foldrow__head` on its button).
+ * the line alone (`.ac-foldrow__head` on its button). The row is the box its line measures: under 480 what ends the line
+ * goes under it in any list, not only one that is a container (a row alone squeezes its name beside its state).
  */
 .ac-list__row.ac-disclosure--row {
+  container-type: inline-size;
   display: block;
   padding: 0;
 }
@@ -14728,16 +15275,20 @@ html:not([data-pointer]) .ac-foldrow__head:focus-visible {
   margin-block-start: calc((var(--mediarow-axis) - var(--glyph)) / 2);
 }
 /* A pill on the line says what needs the person: where the list is too narrow for it, its words wrap inside the
-   name's column. They never run under the chevron and never end in "…". */
+   name's column. They never run under the chevron and never end in "…". A link row's chip ("Recommended for most
+   teams") wraps the same way in its narrow column of words. */
 .ac-foldrow__head > .ac-mediarow__head > * {
   min-width: 0;
   max-width: 100%;
 }
-.ac-foldrow__head .ac-chip {
+.ac-foldrow__head .ac-chip,
+.ac-optrow__chip {
   align-items: flex-start;
   height: auto;
   min-height: 22px;
   padding-block: 1px;
+  /* A pill on one line, a rounded box over two: a full radius turns two or three lines into a blob. */
+  border-radius: var(--radius-md);
   white-space: normal;
 }
 /* Its icon stays on the first line's capitals, as an `.ac-iconline` lead does. Without the lh unit: the name's
@@ -14759,7 +15310,8 @@ html:not([data-pointer]) .ac-foldrow__head:focus-visible {
     }
   }
 }
-.ac-foldrow__head .ac-chip__text {
+.ac-foldrow__head .ac-chip__text,
+.ac-optrow__chip > .ac-chip__text {
   overflow: visible;
 }
 /* In a narrow list what ends the line goes under it: the chevron takes its column, so no empty one (and its gap)
@@ -14815,7 +15367,7 @@ html:not([data-pointer]) .ac-foldrow__head:focus-visible {
 .ac-disclosure__reset {
   display: flex;
 }
-html:not([data-pointer]) .ac-disclosure__summary:focus-visible {
+html:not([data-pointer]) .ac-disclosure__summary:not(.ac-foldrow__head):focus-visible {
   outline: none;
   border-radius: var(--radius-sm);
   box-shadow: var(--focus-ring);
@@ -14845,15 +15397,23 @@ html:not([data-pointer]) .ac-disclosure__summary:focus-visible {
   .ac-disclosure:not([open]) > .ac-disclosure__body {
     transition: visibility 0s var(--dur-panel);
   }
+  /* The growing box clips what it holds only while it moves: open, it clips nothing once it has grown, so a field's
+     ring at its edge shows whole (the fold flush with what it holds has no room for one); closing, it clips at once. */
   .ac-disclosure::details-content {
     block-size: 0;
     overflow: clip;
     transition:
       block-size var(--dur-panel) ease,
-      content-visibility var(--dur-panel) allow-discrete;
+      content-visibility var(--dur-panel) allow-discrete,
+      overflow 0s allow-discrete;
   }
   .ac-disclosure[open]::details-content {
     block-size: auto;
+    overflow: visible;
+    transition:
+      block-size var(--dur-panel) ease,
+      content-visibility var(--dur-panel) allow-discrete,
+      overflow 0s var(--dur-panel) allow-discrete;
   }
   .ac-disclosure__chevron {
     transition: rotate var(--dur-base) ease;
@@ -14891,7 +15451,8 @@ html:not([data-pointer]) .ac-disclosure__summary:focus-visible {
   padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
   background: var(--raised);
-  box-shadow: inset 0 0 0 1px var(--line);
+  /* Its only edge on a white card: the hairline's tone left it nearly unseen. */
+  box-shadow: inset 0 0 0 1px var(--line2);
   color: var(--ink2);
   font-weight: 600;
 }
@@ -14959,10 +15520,11 @@ html:not([data-pointer]) .ac-disclosure__summary:focus-visible {
 .ac-resize[data-active]::after {
   background: var(--ink);
 }
+/* A handle stands on a pane's edge or runs the panes' whole height, inside what clips them: its ring goes inside. */
 html:not([data-pointer]) .ac-resize:focus-visible {
   outline: none;
   border-radius: var(--radius-sm);
-  box-shadow: var(--focus-ring);
+  box-shadow: var(--focus-ring-inset);
 }
 html:not([data-pointer]) .ac-resize:focus-visible::after {
   background: var(--ink);
@@ -14998,4 +15560,296 @@ html:not([data-pointer]) .ac-resize:focus-visible::after {
   .ac-resize--gutter:where(.ac-resize--y)::before {
     inset-block: calc(-1 * var(--space-2));
   }
+}
+
+/*
+ * A call's tile (CallTile): its size is its grid's; the face in the middle, a camera over everything, the name and the
+ * agent's chip on dark glass at the foot. Speaking: a ring in the speaker's tones round the inside edge.
+ */
+.ac-call-tile {
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  border-radius: var(--radius-section);
+  background: var(--sunken);
+}
+.ac-call-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-lifted);
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: box-shadow 0.15s ease-out;
+}
+.ac-call-tile[data-speaking]::after {
+  box-shadow: inset 0 0 0 3px var(--call-ring-l);
+}
+[data-theme="dark"] .ac-call-tile[data-speaking]::after {
+  box-shadow: inset 0 0 0 3px var(--call-ring-d);
+}
+.ac-call-tile__backdrop,
+.ac-call-tile__video {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-under);
+  display: grid;
+}
+.ac-call-tile__video {
+  z-index: var(--z-raised);
+  background: var(--screen-bg);
+}
+.ac-call-tile__backdrop > *,
+.ac-call-tile__video > * {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ac-call-tile__face {
+  display: grid;
+  height: 52%;
+  max-height: calc(var(--space-8) * 4);
+  aspect-ratio: 1;
+  transition: opacity 0.2s ease-out;
+}
+.ac-call-tile__face > .ac-avatar {
+  width: 100%;
+  height: 100%;
+}
+.ac-call-tile[data-state="joining"] .ac-call-tile__face {
+  opacity: 0.55;
+}
+.ac-call-tile__foot {
+  position: absolute;
+  inset: auto var(--space-2) var(--space-2);
+  z-index: var(--z-lifted);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ac-call-tile__name,
+.ac-call-tile__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--space-6);
+  padding: 0 var(--space-2);
+  border-radius: var(--control-r-sm);
+  background: var(--call-label);
+  backdrop-filter: blur(8px);
+  color: var(--on-dark);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ac-call-tile__chip {
+  color: var(--on-dark-soft);
+  font-weight: 500;
+}
+.ac-call-tile[data-state="thinking"] .ac-call-tile__chip::before {
+  content: "";
+  width: var(--space-1);
+  height: var(--space-1);
+  border-radius: 50%;
+  background: currentColor;
+}
+/* A long name takes two lines at most, the rest in its tip: a third covers the face. */
+.ac-call-tile__who {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.ac-call-tile__muted {
+  display: inline-grid;
+  color: var(--on-dark-danger);
+  border-radius: var(--radius-xs);
+}
+html:not([data-pointer]) .ac-call-tile__muted:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+/* A narrow tile (the phone-sized grid, a mini window) keeps the name: the chip's words would cover the face. The
+   joining face still shows it waiting. */
+@container (max-width: 279px) {
+  .ac-call-tile__chip {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-call-tile::after,
+  .ac-call-tile__face {
+    transition: none;
+  }
+}
+
+/* The call's bar (CallControls): its start (the time), the toggles in the middle, leave at the end. Narrow, invite and
+   leave keep only their icons, and under 400 the time goes. */
+.ac-call-controls {
+  container: call-controls / inline-size;
+}
+/* A bar's controls (sm) are no size container: one takes no width from what it holds, so in a parent that sizes to its
+   content (a strip's actions) it shrinks to nothing and stacks its buttons one per line. They are icons only, one row. */
+.ac-call-controls--sm {
+  container-type: normal;
+}
+.ac-call-controls--sm .ac-call-controls__row,
+.ac-call-controls--sm .ac-call-controls__main {
+  flex-wrap: nowrap;
+}
+.ac-call-controls--sm .ac-call-controls__start {
+  min-width: 0;
+}
+.ac-call-controls__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.ac-call-controls__start,
+.ac-call-controls__end {
+  flex: 1 1 0;
+  min-width: max-content;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.ac-call-controls__end {
+  justify-content: flex-end;
+}
+.ac-call-controls__main {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.ac-call-controls .ac-btn[data-off] {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, var(--raised));
+}
+.ac-call-controls .ac-call-controls__leave:is(:not(:disabled), .ac-btn--loading) {
+  color: var(--on-dark);
+  background: var(--call-end);
+}
+/* Leaving, its spinner in the words' colour: the kit's busy spinner is ink, unreadable on the red. */
+.ac-call-controls .ac-call-controls__leave .ac-btn__spinner {
+  color: var(--on-dark);
+}
+@container call-controls (max-width: 559px) {
+  .ac-call-controls__start,
+  .ac-call-controls__end {
+    flex: 0 0 auto;
+  }
+  .ac-call-controls__icon-narrow {
+    width: var(--control-h-md);
+    padding: 0;
+  }
+  .ac-call-controls__icon-narrow .ac-btn__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@container call-controls (max-width: 399px) {
+  .ac-call-controls__start {
+    display: none;
+  }
+}
+.ac-call-controls .ac-call-controls__leave:not(:disabled):hover {
+  background: var(--call-end-hover);
+}
+
+/*
+ * The window's buttons where the app draws them (`WindowButtons`: the desktop app on Windows, ADR 0306): Windows' tall
+ * caption buttons, 46 by 48, flush with the window's top right corner and over everything the page lays out. The
+ * app's zoom (`--app-zoom`, Ctrl+ and Ctrl−) leaves them their size, as it leaves the title bar its 48: the app's Snap
+ * Layouts zone over the middle one is laid out in the window's own points. At rest their marks are the bar's quiet
+ * ink; under the pointer a plate fills the whole button, the close button's red with a white mark.
+ */
+.ac-winbtns {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: var(--z-window);
+  display: flex;
+  /* A modal dialog turns the pointer off for the page under it: never for the window's buttons. */
+  pointer-events: auto;
+}
+.ac-winbtn {
+  display: grid;
+  place-items: center;
+  width: calc(46px / var(--app-zoom, 1));
+  height: calc(48px / var(--app-zoom, 1));
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: default;
+  transition:
+    background-color var(--dur-fast),
+    color var(--dur-fast);
+}
+.ac-winbtn > .ac-icon {
+  width: calc(16px / var(--app-zoom, 1));
+  height: calc(16px / var(--app-zoom, 1));
+}
+/* Another window has the focus: the marks rest, as Windows' own do. The pointer still lights them (the rules below). */
+.ac-winbtns--inactive .ac-winbtn {
+  color: var(--faint);
+}
+/* The app's Snap Layouts zone lies over the middle button and takes its pointer: the app says it is there
+   (`data-snap`, `hover` or `press`), and the button lights as under the page's own pointer. */
+.ac-winbtn:hover,
+html[data-snap] .ac-winbtn--max {
+  background: var(--plate);
+  color: var(--ink);
+}
+.ac-winbtn:active,
+html[data-snap="press"] .ac-winbtn--max {
+  background: var(--plate-soft);
+}
+.ac-winbtn--close:hover {
+  background: var(--window-close);
+  color: var(--on-dark);
+}
+.ac-winbtn--close:active {
+  background: var(--window-close-press);
+}
+/* Over a deep ground of the page's own (a sky): white marks on light plates, in both themes; the close stays red. */
+.ac-winbtns--on-dark .ac-winbtn {
+  color: var(--on-dark);
+}
+.ac-winbtns--on-dark.ac-winbtns--inactive .ac-winbtn {
+  color: var(--on-dark-faint);
+}
+.ac-winbtns--on-dark .ac-winbtn:not(.ac-winbtn--close):hover,
+html[data-snap] .ac-winbtns--on-dark .ac-winbtn--max {
+  background: var(--on-dark-plate);
+  color: var(--on-dark);
+}
+.ac-winbtns--on-dark .ac-winbtn:not(.ac-winbtn--close):active,
+html[data-snap="press"] .ac-winbtns--on-dark .ac-winbtn--max {
+  background: var(--on-dark-plate-strong);
 }

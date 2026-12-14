@@ -149,7 +149,11 @@ function Body({
                 : {})}
               onManage={() => {
                 onClose();
-                void navigate({ to: "/org/$orgId/settings/$section", params: { orgId: org.id, section: "usage" } });
+                void navigate({
+                  to: "/org/$orgId/settings/$section",
+                  params: { orgId: org.id, section: "usage" },
+                  search: { tab: "accounts" },
+                });
               }}
             />
             {links.length > 0 && (

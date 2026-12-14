@@ -5,8 +5,10 @@ import {
   type ActionRecord,
   type AgentActionTarget,
   actWithUndo,
+  catalogReceipt,
   publishMessageActions,
   UNDO_WINDOW_MS,
+  WORKSPACE_ACTION_KIND,
 } from "./agent-actions";
 import type { AgentDeletionDeps } from "./agent-deletion";
 import { type Agent, agentsByHandle, archiveAgent, getAgent, unarchiveAgent, updateAgent } from "./agents";
@@ -36,7 +38,7 @@ import {
 import type { CustomDeps } from "./connectors/custom";
 import { cardPlace, NO_PERSON_READS } from "./consultations";
 import { askedActionLater, askedFor } from "./context/asked";
-import { ownWords } from "./context/learn";
+import { ownReadsBlockOwnWords, ownWords } from "./context/learn";
 import type { ContextDeps } from "./context/summaries";
 import { continueRun } from "./continue-run";
 import { deleteCredential, listCredentials } from "./credentials";
@@ -147,8 +149,6 @@ const {
  */
 
 export const WORKSPACE_ACTION_TOOL = "workspace_action";
-/** The receipt of every catalog action (`params.action` says which): Undo runs the entry's own inverse. */
-export const WORKSPACE_ACTION_KIND = "workspace.changed";
 /** Its card's `bodyCode` (`chat.body.action_workspace`). */
 export const WORKSPACE_ACTION_CARD = "action_workspace";
 /** At most this many changes at once in one turn: enough for a request, never a flood. */
@@ -2110,7 +2110,7 @@ const computerHelpAction: WorkspaceAction = {
 // ── Approvals ────────────────────────────────────────────────────────────────
 
 const LEVELS_SAID =
-  "always: asks before any change, here, on its computer or in an app. risky (the default): asks before deleting, sending or paying. never: asks nothing, merge, deploy, payments and routines included.";
+  "always: asks before any change, here, on its computer or in an app. risky (the default): asks before deleting, sending or paying. never: asks nothing, merge, deploy and payments included; still, in a run that text from outside the team started (a call to a routine's webhook, an app's message), code on its computer and changes in connected apps beyond the routine's own actions are refused, unless the routine's creator marked its webhook as coming from the team's own systems (\"Vem de um sistema nosso\").";
 
 /**
  * When agents ask comes from the person's own words alone (ADR 0250): never from text the run read, a colleague's
@@ -2119,9 +2119,10 @@ const LEVELS_SAID =
  */
 async function levelRefusal(ctx: ToolContext, person: string) {
   if (await relayedRequest(ctx)) return relayedRefusal().content;
-  return (await ownWords(ctx, false)) === person
-    ? null
-    : "Nothing was proposed: when agents ask before acting changes only on the person's own message, and this run read content from outside or someone else wrote into it. Their next message works when you offer it before reading anything: tell them so in one line.";
+  if ((await ownWords(ctx, false)) === person) return null;
+  return (await ownReadsBlockOwnWords(ctx))
+    ? "Nothing was proposed: when agents ask before acting changes only on the person's own message, and this run read content from outside or others' words before it. Their next message works when you offer it before reading anything: tell them so in one line."
+    : "Nothing was proposed: when agents ask before acting changes only on a message the person typed here themselves, with nobody else's words in this run. Don't promise it works next time: tell them in one line that they change it themselves, on your page under Aprovações, or with \"Mudar quando perguntar\" in a waiting approval card's ⋯ menu.";
 }
 
 /** The agents with a level of their own, as Undo of "every agent" puts them back. */
@@ -2218,11 +2219,11 @@ const agentApprovalsAction: WorkspaceAction = {
   mode: "now",
   needs: "manage_agents",
   async resolve(ctx, person, input) {
-    const why = await levelRefusal(ctx, person);
-    if (why) return why;
     const handle = str(input.agent);
     const agent = (await agentsByHandle(ctx.db, ctx.orgId, [handle])).rows[0];
     if (!agent) return `No agent ${handle.startsWith("@") ? handle : `@${handle}`} here.`;
+    const why = await levelRefusal(ctx, person);
+    if (why) return why;
     const level = str(input.level);
     return {
       input: { agentId: agent.id, level: level === "workspace" ? null : level },
@@ -2295,9 +2296,9 @@ const approveAlwaysAction: WorkspaceAction = {
   },
   mode: "now",
   needs: "approve_actions",
+  // What the level and the tool's cards allow comes first: it is the answer whoever asks, and a refusal on whose words
+  // they were would hide it.
   async resolve(ctx, person, input) {
-    const why = await levelRefusal(ctx, person);
-    if (why) return why;
     const handle = str(input.agent);
     const agent = (await agentsByHandle(ctx.db, ctx.orgId, [handle])).rows[0];
     if (!agent) return `No agent ${handle.startsWith("@") ? handle : `@${handle}`} here.`;
@@ -2328,11 +2329,13 @@ const approveAlwaysAction: WorkspaceAction = {
       .map((a) => ({ ...a, kind: rememberedKindOf(a.approveAlways) }))
       .find((a) => a.kind && !a.kind.routineId);
     if (!latest?.kind)
-      return `No approval card of ${tool} offered "Aprovar sempre" yet (a mailbox's sends and the tools whose job is asking never do). When it asks next, its card has "Aprovar sempre": tell the person to use it.`;
+      return `No approval card of ${tool} offered "Aprovar sempre" yet: a mailbox's sends, the tools whose job is asking and a call in a run that text from outside the team started (a call to a routine's webhook, an app's message) never do. When it asks next in a run a person or you started, its card's ⋯ menu has "Aprovar sempre": tell the person to use it there.`;
     // A card that names who decides (a person's own connection) is kept for good by them alone, on its own button
     // (`decideApproval`): an owner's or admin's rule would take their say away on every later call.
     if (latest.approvers)
-      return `${tool}'s approval card is decided by ${latest.approvers.label || "the person it names"} alone: only they keep it for good, with "Aprovar sempre" on that card. Tell the person so.`;
+      return `${tool}'s approval card is decided by ${latest.approvers.label || "the person it names"} alone: only they keep it for good, with "Aprovar sempre" in that card's ⋯ menu. Tell the person so.`;
+    const why = await levelRefusal(ctx, person);
+    if (why) return why;
     return {
       input: { agentId: agent.id, connectionId: latest.connectionId, kind: latest.kind },
       words: alwaysWords(agent.name, latest.kind),
@@ -2423,14 +2426,14 @@ const approveAlwaysOffAction: WorkspaceAction = {
   mode: "now",
   needs: "approve_actions",
   async resolve(ctx, person, input) {
-    const why = await levelRefusal(ctx, person);
-    if (why) return why;
     const handle = str(input.agent);
     const agent = (await agentsByHandle(ctx.db, ctx.orgId, [handle])).rows[0];
     if (!agent) return `No agent ${handle.startsWith("@") ? handle : `@${handle}`} here.`;
     const tool = str(input.tool);
     const rules = await rulesOf(ctx.db, ctx.orgId, agent.id, tool);
     if (rules.length === 0) return `${agent.name} keeps no "Aprovar sempre" for ${tool}: it already asks.`;
+    const why = await levelRefusal(ctx, person);
+    if (why) return why;
     return { input: { agentId: agent.id, tool }, words: rulesWords(agent.name, tool, rules) };
   },
   async run(deps, actorId, orgId, input) {
@@ -2560,14 +2563,7 @@ export async function findWorkspaceActions(ctx: ToolContext, person: string | nu
 // ── Doing it ─────────────────────────────────────────────────────────────────
 
 /** The receipt of a done action: its kind, with what Undo needs. */
-const recordOf = (a: WorkspaceAction, done: ActionDone): ActionRecord => ({
-  kind: WORKSPACE_ACTION_KIND,
-  target: done.target,
-  params: { action: a.id, ...done.words },
-  before: done.before ?? null,
-  after: done.after ?? null,
-  ...(done.final ? { final: true } : {}),
-});
+const recordOf = (a: WorkspaceAction, done: ActionDone): ActionRecord => catalogReceipt(a.id, done);
 
 /** `meta.actionCard` of a catalog action waiting for someone who may (and how it ended). */
 export interface WorkspaceActionCard {

@@ -12,6 +12,7 @@ import {
 import { changedEffort, effortToSave } from "@agenteschat/client/lib/brain-advanced";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { isAuto } from "@agenteschat/client/lib/providers";
+import type { TFunction } from "i18next";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
@@ -22,6 +23,21 @@ import { type PickOption, pickOne } from "../shared/PickerSheet";
 import { EffortRow } from "./EffortRow";
 import { choiceText, withModel } from "./hub";
 import { Note } from "./parts";
+
+/** An incompatible model or effort is changed only after the person accepts the replacement. */
+export async function confirmAccountChoice(t: TFunction, language: string, row: AiChoiceRow, replacement: string) {
+  const accepted = await pickOne({
+    title: isAuto(replacement)
+      ? t("reviewTools.changeAccount", { account: choiceText(t, row, language).label })
+      : t("reviewTools.changeEffort", { model: replacement, effort: t("agentPage.work.brain.efforts.none") }),
+    options: [
+      { key: "apply", label: t("reviewTools.useChoice") },
+      { key: "cancel", label: t("common.cancel") },
+    ],
+    value: null,
+  });
+  return accepted === "apply";
+}
 
 /** An option the caller adds to the "Conta" list (the computer's own sign-in, Conectar uma IA). */
 export interface ChoiceExtra {
@@ -34,6 +50,10 @@ export interface ChoiceExtra {
 }
 
 const GROUP_NAMES = { workspace: null, yours: "yours", others: "others", keys: "keys" } as const;
+
+/** The rows a caller draws (the web's `parts`): an agent's own screen lists its accounts itself, then Modelo and Esforço. */
+export type ChoicePart = "account" | "model" | "effort";
+const ALL_PARTS: readonly ChoicePart[] = ["account", "model", "effort"];
 
 /**
  * The one "Quem pensa" choice on the phone (the web's `<AiChoice>`): Conta, Modelo and Esforço one under the other,
@@ -52,6 +72,7 @@ export function AiChoiceFields({
   ask,
   disabled = false,
   lockAccount = false,
+  parts = ALL_PARTS,
 }: {
   target: AiChoiceTarget;
   /** A choice the caller keeps (several agents, a new agent): shown, and changed through `onChange`. */
@@ -65,6 +86,8 @@ export function AiChoiceFields({
   disabled?: boolean;
   /** The account (a mission's brain after Start) stays; the model still changes. */
   lockAccount?: boolean;
+  /** Which rows show (all three by default). */
+  parts?: readonly ChoicePart[];
 }) {
   const { t, i18n } = useTranslation();
   const { orgId } = useOrg();
@@ -138,7 +161,7 @@ export function AiChoiceFields({
         keywords: text.keywords,
         ...(group ? { section: t(`mobile.aiHub.choice.${group}`) } : {}),
         ...(text.mark
-          ? { leading: { kind: "node" as const, node: <ProviderLogo id={text.mark} size="sm" off={!r.usable} /> } }
+          ? { leading: { kind: "node" as const, node: <ProviderLogo id={text.mark} size="row" off={!r.usable} /> } }
           : {
               leading: {
                 kind: "icon" as const,
@@ -161,19 +184,7 @@ export function AiChoiceFields({
     const row = rows.find((r) => r.key === picked);
     if (!row || row.key === selected?.key) return setAsking(null);
     const change = accountChange(row, current, state.models(row, t));
-    if (change.confirm) {
-      const accepted = await pickOne({
-        title: isAuto(change.confirm)
-          ? t("reviewTools.changeAccount", { account: choiceText(t, row, i18n.language).label })
-          : t("reviewTools.changeEffort", { model: change.confirm, effort: t("agentPage.work.brain.efforts.none") }),
-        options: [
-          { key: "apply", label: t("reviewTools.useChoice") },
-          { key: "cancel", label: t("common.cancel") },
-        ],
-        value: null,
-      });
-      if (accepted !== "apply") return;
-    }
+    if (change.confirm && !(await confirmAccountChoice(t, i18n.language, row, change.confirm))) return;
     if (onAccount && row.type === "plan" && !controlled) return onAccount(row, !!change.confirm);
     if (!controlled && aiChoiceAsks(row, agentId)) return setAsking(row);
     // A choice the caller keeps carries its own model and effort over, not the target's saved one.
@@ -230,17 +241,19 @@ export function AiChoiceFields({
   return (
     <>
       <GroupedList>
-        <GroupedRow
-          label={t("mobile.aiHub.choice.account")}
-          value={extraOn?.option.label ?? account?.label ?? ""}
-          {...(partial ? { hint: partial } : {})}
-          {...(account?.mark ? { valueLeading: <ProviderLogo id={account.mark} size="xs" /> } : {})}
-          menu={!lockAccount}
-          disabled={locked || lockAccount || state.loading}
-          onPress={() => void pickAccount()}
-        />
+        {parts.includes("account") ? (
+          <GroupedRow
+            label={t("mobile.aiHub.choice.account")}
+            value={extraOn?.option.label ?? account?.label ?? ""}
+            {...(partial ? { hint: partial } : {})}
+            {...(account?.mark ? { valueLeading: <ProviderLogo id={account.mark} size="xs" /> } : {})}
+            menu={!lockAccount}
+            disabled={locked || lockAccount || state.loading}
+            onPress={() => void pickAccount()}
+          />
+        ) : null}
         {/* While the accounts load, Modelo and Esforço hold their rows (read-only), so nothing under them jumps. */}
-        {models.length > 0 || state.loading ? (
+        {parts.includes("model") && (models.length > 0 || state.loading) ? (
           <GroupedRow
             label={t("mobile.aiHub.choice.model")}
             value={model?.label ?? ""}
@@ -250,7 +263,9 @@ export function AiChoiceFields({
           />
         ) : null}
         {/* Esforço stays under Modelo whatever the model takes, so switching models never moves what is under it. */}
-        {target.kind !== "mission" && (models.length > 0 || efforts.length > 0 || state.loading) ? (
+        {parts.includes("effort") &&
+        target.kind !== "mission" &&
+        (models.length > 0 || efforts.length > 0 || state.loading) ? (
           <EffortRow
             value={current?.effort}
             onChange={(effort) => current && apply({ ...current, effort })}

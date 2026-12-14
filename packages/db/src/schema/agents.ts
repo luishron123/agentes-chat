@@ -370,6 +370,10 @@ export const agents = pgTable(
     statusKind: text(),
     statusSubject: text(),
     statusAt: timestamp({ withTimezone: true }),
+    /** Its voice in calls (ADR 0298), chosen by the voice service when it first joins one. Null: none yet. */
+    voiceId: text(),
+    /** How lively its face is in calls (ADR 0298): it scales how often it nods and glances. */
+    callLook: text().$type<"calm" | "natural" | "expressive">().notNull().default("calm"),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     archivedAt: timestamp({ withTimezone: true }),
@@ -385,6 +389,7 @@ export const agents = pgTable(
     unique().on(t.orgId, t.id),
     uniqueIndex("agents_one_right_hand").on(t.orgId).where(sql`${t.builtin} = 'right_hand'`),
     check("agents_one_owner", sql`${t.ownerUserId} is null or ${t.ownerRoleId} is null`),
+    check("agents_call_look", sql`${t.callLook} in ('calm', 'natural', 'expressive')`),
     // Machines are only soft-deleted (and `deleteMachine` clears this column first).
     foreignKey({ columns: [t.orgId, t.machineId], foreignColumns: [machines.orgId, machines.id] }),
     // No action (a composite SET NULL would null `org_id` too): code clears it before an account row goes.

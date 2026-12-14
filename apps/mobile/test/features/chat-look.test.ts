@@ -69,7 +69,7 @@ describe("the rows follow the same choice as the web", () => {
     expect(row).not.toContain("compactClock");
     expect(row).toContain("{inBubble || compact ? (");
     expect(row).toContain('move={bubbled ? "giveWay" : compact ? "slide" : null}');
-    expect(await read("chat/swipe-time.tsx")).toContain("const slide = useSwipeSlide(true);");
+    expect(await read("chat/swipe-time.tsx")).toContain("const slide = useContext(PullStyles)?.slide;");
     expect(await read("chat/look.ts")).toContain(
       "compactRow: { paddingLeft: MSG_INSET, paddingRight: 12, gap: COMPACT_GAP },",
     );
@@ -209,27 +209,27 @@ describe("the rows follow the same choice as the web", () => {
 
 describe("Tamanho do texto on the phone", () => {
   /** Points, before the system's own text size: the words and their line. */
-  const STEPS = { xs: [13, 18], sm: [15, 21], md: [17, 24], lg: [19, 27], xl: [21, 29] } as const;
+  const STEPS = { xs: [12, 17], sm: [14, 20], md: [16, 23], lg: [18, 25], xl: [20, 28] } as const;
 
   for (const step of CHAT_TEXT_SIZES)
-    test(`${step}: the words and their line follow the step, the name a step under them`, () => {
+    test(`${step}: the words and their line follow the step, the name two points under them`, () => {
       const [fontSize, lineHeight] = STEPS[step];
       expect(CHAT_TEXT[step]).toEqual({ fontSize, lineHeight });
-      expect(chatNameOf(CHAT_TEXT[step])).toEqual({ fontSize: fontSize - 1, lineHeight: lineHeight - 2 });
+      expect(chatNameOf(CHAT_TEXT[step])).toEqual({ fontSize: Math.max(12, fontSize - 2), lineHeight: lineHeight - 3 });
       expect(lineHeight / fontSize).toBeGreaterThanOrEqual(1.35);
       expect(lineHeight / fontSize).toBeLessThanOrEqual(1.45);
       // The time on the name's line, never bigger than the name; code two points under the words, inline or fenced.
       const time = chatTimeOf(CHAT_TEXT[step]);
-      expect(time).toEqual({ fontSize: Math.max(11, fontSize - 2), lineHeight: lineHeight - 2 });
+      expect(time).toEqual({ fontSize: Math.max(11, fontSize - 3), lineHeight: lineHeight - 3 });
       expect(time.fontSize).toBeLessThan(chatNameOf(CHAT_TEXT[step]).fontSize);
       expect(chatCodeOf(CHAT_TEXT[step])).toEqual({ fontSize: fontSize - 2, lineHeight: lineHeight - 1 });
     });
 
-  test("the default is md: iOS's body on its line, the name a step under it", () => {
+  test("the default is md: 16 on 23, a point under the system's body, the name two under it", () => {
     expect(textSizeOf(undefined)).toBe("md");
     const md = CHAT_TEXT.md;
-    expect(md).toEqual({ fontSize: typeScale("ios").body.fontSize, lineHeight: 24 });
-    expect(chatNameOf(md)).toEqual({ fontSize: 16, lineHeight: 22 });
+    expect(md).toEqual({ fontSize: typeScale("ios").body.fontSize - 1, lineHeight: 23 });
+    expect(chatNameOf(md)).toEqual({ fontSize: 14, lineHeight: 20 });
     const sizes = CHAT_TEXT_SIZES.map((s) => CHAT_TEXT[s].fontSize);
     expect([...sizes].sort((a, b) => a - b)).toEqual(sizes);
   });
@@ -270,9 +270,9 @@ describe("Tamanho do texto on the phone", () => {
   });
 
   test("the time beside the name and code follow the step, capped as the words", async () => {
-    // At the default (iOS's body, 17 on 24): the time and code two points under the words.
-    expect(chatTimeOf(CHAT_TEXT.md).fontSize).toBe(15);
-    expect(chatCodeOf(CHAT_TEXT.md)).toEqual({ fontSize: 15, lineHeight: 23 });
+    // At the default (16 on 23): the time three points under the words, the tags' 13; code two under them.
+    expect(chatTimeOf(CHAT_TEXT.md).fontSize).toBe(13);
+    expect(chatCodeOf(CHAT_TEXT.md)).toEqual({ fontSize: 14, lineHeight: 22 });
     // Capped as the name is: an uncapped time grows past the name and the words at the system's largest sizes.
     const row = await read("chat/MessageRow.tsx");
     expect(row).toContain("const timeSize = look.text ? chatTimeOf(look.text) : undefined;");

@@ -29,7 +29,7 @@ import { useDirectory } from "@/hooks/useDirectory";
 import { usePersonalView } from "@/hooks/usePersonalView";
 import type { Field } from "@/lib/agent-edit";
 import { planMeterText, usageShown } from "@/lib/plan-usage";
-import { isDoneOnce, useRoutineControls } from "@/pages/RoutinesPage";
+import { isDoneOnce, useRoutineControls, useWhen } from "@/pages/RoutinesPage";
 import { AgentAsksLine, agentConnectorTools } from "./AgentTools";
 import { ComputerNow } from "./ComputerNow";
 import { useAgentEdit } from "./context";
@@ -243,7 +243,10 @@ export function Ficha() {
               sub={
                 next
                   ? t("agentPage.overview.nextRun", { when: upcomingAt(t, locale, next.at, undefined, next.zone) })
-                  : t("agentPage.overview.paused")
+                  : // One that waits for an event (a PR, an email) has no next time and isn't paused.
+                    mine.some((r) => r.active)
+                    ? null
+                    : t("agentPage.overview.paused")
               }
               open={shownOpen === "routines"}
               openLabel={t("agentPage.overview.routines")}
@@ -538,6 +541,7 @@ function RoutineLine({ routine: r, onGo }: { routine: Routine; onGo: () => void 
   const { t, i18n } = useTranslation();
   const { org } = useOrg();
   const controls = useRoutineControls(r);
+  const when = useWhen();
   return (
     <li className="agp-li ac-faceline">
       <span className="agp-ib">
@@ -558,7 +562,10 @@ function RoutineLine({ routine: r, onGo }: { routine: Routine; onGo: () => void 
             ? t("agentPage.overview.nextRun", {
                 when: upcomingAt(t, i18n.language, r.nextRunAt, undefined, zoneOf(r)),
               })
-            : t("agentPage.overview.paused")}
+            : // On and waiting for its event (a PR, an email): what starts it, never "paused".
+              r.active
+              ? when(r)
+              : t("agentPage.overview.paused")}
         </span>
       </span>
       {r.canManage && (

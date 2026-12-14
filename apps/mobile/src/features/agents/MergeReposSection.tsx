@@ -98,7 +98,8 @@ export function MergeReposScreen({ agentId }: { agentId: string }) {
   const failed = (merge.isError && !merge.data) || (reach.isError && !reach.data);
   const loading = !merge.data || !reach.data || listing.isPending;
   return (
-    <SettingsPage title={t("repos.merge.dialogTitle", g)}>
+    // The bar's title short enough to stay whole, the agent it is about on the page's line under it.
+    <SettingsPage title={t("repos.merge.label")} subtitle={name}>
       {failed ? (
         // What didn't load is never an empty list: what happened, and the way to ask again.
         <LoadFailed

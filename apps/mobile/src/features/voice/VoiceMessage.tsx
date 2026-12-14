@@ -9,10 +9,11 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from "react-native-gesture-handler";
 import { useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { inCall } from "@/lib/audio-mode";
 import { appHeaders, authedFetch, lastCookie } from "@/lib/auth";
 import { reportError } from "@/lib/error-reports";
 import { serverUrl } from "@/lib/server";
-import { Icon, PressScale, Text, TOUCH } from "@/ui";
+import { Icon, PressScale, Text, TOUCH, useToast } from "@/ui";
 import { useRowDirectory } from "../chat/row-data";
 import { withOpacity } from "../chat/turn";
 import { useColors, useOrgId } from "../shared/hooks";
@@ -155,6 +156,7 @@ export function VoiceClip({
   tone?: string;
 }) {
   const { t, i18n } = useTranslation();
+  const toast = useToast();
   const c = useColors();
   const learnt = useSyncExternalStore(subscribePlayback, () => lengthOf(clipId));
   const durationMs = givenMs > 0 ? givenMs : learnt;
@@ -215,6 +217,11 @@ export function VoiceClip({
     // Playing, or still starting: a tap stops it.
     if (playing || starting) {
       stopPlayback();
+      return;
+    }
+    // A call holds the speaker: the message plays once it ends.
+    if (inCall()) {
+      toast({ title: t("mobile.phoneCall.voiceNoteWaits"), icon: "x" });
       return;
     }
     setBroken(false);

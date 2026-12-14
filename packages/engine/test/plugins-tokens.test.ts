@@ -253,7 +253,7 @@ describe("who gets none", () => {
       await f.db.update(schema.agentPlugins).set({ status }).where(eq(schema.agentPlugins.id, a.id));
       expect([status, await a.sign()]).toEqual([
         status,
-        { ok: false, status: 403, reason: "This plugin stopped. Connect it again from Settings › Connectors." },
+        { ok: false, status: 403, reason: "This plugin stopped. Connect it again from Settings › Apps." },
       ]);
     }
     // Mid-way (its own configure and check ask) and broken (the sweep's check asks) still get one.

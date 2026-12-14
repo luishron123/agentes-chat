@@ -127,7 +127,7 @@ describe("Criar canal", () => {
       const app = await sheet("../src/layout.css");
       expect(rule(ui, ".ac-dialog__body")).toContain("overflow-y: auto;");
       expect(rule(ui, ".ac-dialog__body")).toContain("flex-direction: column;");
-      expect(rule(app, ".people-picker__results")).toMatch(/max-height: \d+px;[\s\S]*overflow-y: auto;/);
+      expect(rule(app, ".people-picker__results")).toMatch(/max-height: [^;]+;[\s\S]*overflow-y: auto;/);
       expect(ui).toMatch(/\.ac-dialog__foot \{\n {2}flex: none;/);
       // The list ends the body, right over the footer's line: it drops its own, so one line shows there, not two.
       expect(body?.lastElementChild?.classList.contains("people-picker")).toBe(true);

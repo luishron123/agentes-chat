@@ -44,9 +44,11 @@ test("search results and floating panels", async () => {
     "src/components/threads/threads.css",
   );
   const shipped = topLevel(css);
-  // "Ir para" has a column of its own, beside the row, so no text runs under it at any width.
-  expect(last(shipped, ".search-result", "display")).toBe("grid");
-  expect(last(shipped, ".search-result__jump.ac-btn", "position")).toBeUndefined();
+  // "Ir para" ends the name's line (the message's aside), never a column beside the words nor over them: under it the
+  // words take the card's whole width.
+  expect(last(shipped, ".search-result", "display")).toBeUndefined();
+  expect(last(shipped, ".search-result .ac-msg__head>.ac-msg__aside", "margin-inline-start")).toBe("auto");
+  expect(last(shipped, ".search-result__jump", "position")).toBeUndefined();
   // A floating panel's scrim dims the whole window, the sidebar too.
   expect(last(shipped, ".thread-panel__scrim", "position")).toBe("fixed");
   // It hangs from <body> (SidePanel's portal), so no page's entrance can hold it inside the page: no rule on `main`.

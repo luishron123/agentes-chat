@@ -3,6 +3,7 @@ import {
   threadWorkTone,
   threadWorkWord,
   type WorkTone,
+  workForConversation,
   workLine,
   workTime,
 } from "@agenteschat/client/lib/agent-work";
@@ -117,15 +118,18 @@ export function rowFacts(r: ConversationRow, agent: AgentRowState | undefined, c
       ? workLine(
           t,
           locale,
-          agentShown?.work ?? null,
+          workForConversation(agentShown?.work, r.channelId),
           { agentName: (id) => dir.agentById.get(id)?.name, channelName: ctx.channelName, here: null },
           now,
         )
       : null;
   // Waiting for its offline computer: dozing, no working orbit (its run only waits).
   const away = agentState?.kind === "computer";
+  const threadState = r.kind === "thread" && !r.closed ? threadWorkState(r) : null;
   const working =
-    r.kind === "channel" || away ? false : r.working || agentState?.kind === "working" || work?.tone === "working";
+    r.kind === "thread"
+      ? threadState === "working"
+      : r.kind !== "channel" && !away && (r.working || agentState?.kind === "working" || work?.tone === "working");
   // Who works in a thread (its longest worker) or a channel (each agent at work in it), by their faces.
   let atWork: readonly string[] = r.kind === "channel" ? (ctx.workingIn?.(r.channelId) ?? []) : [];
   const lines = r.kind === "thread" || r.kind === "mission" ? threadRowLines(r, dir.nameOf) : null;
@@ -159,7 +163,6 @@ export function rowFacts(r: ConversationRow, agent: AgentRowState | undefined, c
   };
 
   // A thread's work, as the chip under its root says it: one state, and how long (ADR 0084 addendum).
-  const threadState = r.kind === "thread" && !r.closed ? threadWorkState(r) : null;
   let line: RowLine;
   let label: string;
   if (r.kind === "thread" && threadState) {
@@ -229,7 +232,6 @@ export function rowFacts(r: ConversationRow, agent: AgentRowState | undefined, c
     line = { kind: "doing", text: agentLine.text };
   } else if (working && r.kind !== "mission") {
     const doing = agentState?.kind === "working" ? workTitle(t, agentState.work) : "";
-    if (r.kind === "thread" && r.worker) atWork = [r.worker];
     label = doing ? t("mobile.homeNow.doingLabel", { what: doing }) : t("mobile.chats.working");
     line = { kind: "doing", text: doing || t("mobile.chats.working") };
   } else {
@@ -275,6 +277,27 @@ export function faceMark(line: RowLine): RowMark {
   if (line.kind === "away") return "clock";
   if (line.kind === "state") return line.amber ? "wait" : line.mark;
   return null;
+}
+
+/**
+ * A screen can ask for the same conversation twice (pinned and recent), or redraw when a section folds.
+ * Reuse the preview, time and accessibility words while the row, its agent and the screen's inputs hold.
+ * A new clock tick, directory, language or presence gets a new reader. Only retain the token, never the
+ * old directory. Entries can disappear with the row, including old search results.
+ */
+export function createRowReader() {
+  const kept = new WeakMap<ConversationRow, { token: symbol; agent: AgentRowState | undefined; facts: RowFacts }>();
+  return (ctx: RowContext) => {
+    const token = Symbol();
+    return (row: ConversationRow, agent?: AgentRowState) => {
+      const old = kept.get(row);
+      if (old?.token === token && old.agent === agent) return old.facts;
+      const next = rowFacts(row, agent, ctx);
+      const facts = old && samePlain(old.facts, next) ? old.facts : next;
+      kept.set(row, { token, agent, facts });
+      return facts;
+    };
+  };
 }
 
 /** Two plain values (what the rows and their facts hold) equal all the way down. */

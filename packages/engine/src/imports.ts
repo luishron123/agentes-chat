@@ -1018,7 +1018,7 @@ function driveTitle(folder: string, path: string) {
  * agent (its page lists it; the audit names the importer). A path the agent already has a file at (outside the
  * trash, whatever its folder is named now) stays as it was: `exists`, so importing again never overwrites. Never a credential store, by its name (`isSecretFile`) or
  * by what it holds, whatever its type (`holdsSecret`: a private key, or a key or a password in its text, as for
- * memory). The Drive's limits apply: 50 MB a file, the workspace's storage and daily uploads (409 `storage.full`,
+ * memory). The Drive's limits apply: 256 MB a file, the workspace's storage and daily uploads (409 `storage.full`,
  * `storage.daily_full`). Who may import, into an agent their own import brought (or one they manage).
  */
 export async function copyImportedFile(

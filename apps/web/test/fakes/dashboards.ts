@@ -80,8 +80,6 @@ const titleOf = (prompt: string) => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
-const RUNS: Record<string, number> = { half: 48, hour: 24, day: 1, week: 1 / 7, manual: 0 };
-
 export function createFakeDashboards(
   log: (method: string, ...args: unknown[]) => void,
   now: () => Date,
@@ -324,26 +322,6 @@ export function createFakeDashboards(
         d.proposal = null;
         return touch(d);
       },
-      createWidget: async (orgId, dashboardId, input) => {
-        log("dashboards.createWidget", orgId, dashboardId, input);
-        const d = board(dashboardId);
-        const w = newWidget(d, {
-          agentId: input.agentId,
-          title: input.title ?? "",
-          prompt: input.prompt,
-          format: input.format,
-          kind: input.format === "auto" ? null : input.format,
-          schedule: input.schedule,
-          alert: input.alert ?? { enabled: false, condition: "" },
-          layout: {
-            position: d.widgets.length,
-            ...sizeToLayout(input.size ?? defaultSize(input.format === "auto" ? null : input.format)),
-          },
-        });
-        d.widgets.push(w);
-        touch(d);
-        return clone(w);
-      },
       testWidget: async (orgId, dashboardId, input) => {
         log("dashboards.testWidget", orgId, dashboardId, input);
         const d = board(dashboardId);
@@ -485,20 +463,6 @@ export function createFakeDashboards(
         const { w } = find(widgetId);
         w.status = w.spec ? "updating" : "building";
         return clone(w);
-      },
-      widgetCost: async (_orgId, agentId, schedule) => {
-        const runsPerDay = RUNS[schedule] ?? 0;
-        const perDayUsd = runsPerDay ? fake.perRunUsd * runsPerDay : null;
-        return {
-          agentId,
-          schedule,
-          runsPerDay,
-          perRunUsd: fake.perRunUsd,
-          perDayUsd,
-          perWeekUsd: perDayUsd === null ? null : perDayUsd * 7,
-          basis: "history",
-          billedTo: "api",
-        };
       },
       widgetSuggestions: async (_orgId, agentId) =>
         clone(fake.suggestions.get(agentId) ?? { agentId, sources: [], suggestions: [] }),

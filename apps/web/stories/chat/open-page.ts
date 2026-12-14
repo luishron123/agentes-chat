@@ -43,10 +43,17 @@ export const openPageOffer = (
   meta: Record<string, unknown> = { bodyCode: "action_open_page" },
   extra: Partial<Message> = {},
 ) =>
-  lineOf(id, channelId, { type: "agent", id: LODI_ID }, `Open ${params.page}: ${params.why ?? ""}`, 1, {
-    meta: { ...meta, actionCard: { kind: "open_page", forUserId: "u-walter", params: { why: "", ...params } } },
-    ...extra,
-  });
+  lineOf(
+    id,
+    channelId,
+    { type: "agent", id: LODI_ID },
+    params.why ? `Open ${params.page}: ${params.why}` : `Open ${params.page}`,
+    1,
+    {
+      meta: { ...meta, actionCard: { kind: "open_page", forUserId: "u-walter", params: { why: "", ...params } } },
+      ...extra,
+    },
+  );
 
 /** Lodi's DM: Walter's ask, Lodi's answer, then its offer to open a screen. */
 export function lodiOffers(state: FakeState, params: Record<string, string>, meta?: Record<string, unknown>) {

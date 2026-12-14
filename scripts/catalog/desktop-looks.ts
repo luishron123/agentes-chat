@@ -44,12 +44,14 @@ export const UNSEEN: Record<string, string> = {
   "css/html[data-sight=away]": "the frame rate of a light over words while another window has the focus",
   "css/:fullscreen": "an element in the browser engine's own full screen, which a story can't enter",
   "css/.titlebar-strip": "an empty strip that drags the window: nothing is drawn",
-  "css/html:is([data-fullscreen], [data-desktop=windows], [data-desktop=linux]) .titlebar-strip":
+  "css/html:is([data-fullscreen], [data-desktop=linux], [data-system-bar]) .titlebar-strip, html[data-desktop=windows]:not([data-window-buttons]) .titlebar-strip":
     "the empty strip taken away: nothing is drawn either way",
   "css/(max-width: 760px) html[data-desktop=mac]:not([data-fullscreen]) .shell .sidebar":
     "a window narrower than 761 CSS px: the app's is 960 wide or more, so only zoomed in past 1.26, and the catalog pictures the app at 1280",
-  "css/html[data-desktop=mac]:not([data-fullscreen], :fullscreen) .ac-dialog.cmp-dialog.is-full":
+  "css/html[data-desktop=mac]:not([data-fullscreen], :fullscreen) .cmp-dialog.is-full, html[data-window-buttons]:not([data-system-bar], [data-fullscreen], :fullscreen) .cmp-dialog.is-full":
     "the agent's computer at full size, which only a live screen offers and no story streams",
+  "css/html[data-window-buttons]:not([data-system-bar], [data-fullscreen]) .reconnect-pill":
+    "the live connection lost for two minutes before the pill shows: no story waits that long",
 };
 
 /** Properties that change nothing a picture shows: the pointer, selecting, dragging, scrolling past the end. */

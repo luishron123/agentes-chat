@@ -602,6 +602,25 @@ function ToolsCard({ machine: m, onReduce }: { machine: Machine; onReduce: (r: R
           // Commands, on, has a line under its name: the name rises to its tile's top and its state stays on the
           // name's line. A name alone centres on the tile, its state with it.
           const warn = tool === "commands" && on;
+          // Its button says the state too ("Turn off" is on): the chip only where there's nothing to press.
+          const action =
+            !on && oneClick?.kind === "allow" ? (
+              <MachineToolButton
+                machine={m}
+                tool={tool}
+                variant="default"
+                label={t("machines.access.enable")}
+                ariaLabel={t("machines.access.enableLabel", { tool: name })}
+              />
+            ) : on && canReduceAccess(m) ? (
+              <Button
+                size="sm"
+                aria-label={t("machines.access.disableLabel", { tool: name })}
+                onClick={() => onReduce({ kind: "tool", tool })}
+              >
+                {t("machines.access.disable")}
+              </Button>
+            ) : null;
           return (
             <div key={tool} className="ac-list__row machine-tool ac-mediarow ac-mediarow--row" data-tool={tool}>
               <span className="ac-mediarow__face">
@@ -623,24 +642,8 @@ function ToolsCard({ machine: m, onReduce }: { machine: Machine; onReduce: (r: R
               </span>
               {warn && <span className="ac-mediarow__body small muted">{t("machines.access.commandsWarn")}</span>}
               <span className="machine-tool__tail ac-mediarow__end ac-mediarow__end--wrap">
-                <Chip icon={on ? "check" : "dash"}>{on ? t("machines.access.on") : t("machines.access.off")}</Chip>
-                {!on && oneClick?.kind === "allow" && (
-                  <MachineToolButton
-                    machine={m}
-                    tool={tool}
-                    variant="default"
-                    label={t("machines.access.enable")}
-                    ariaLabel={t("machines.access.enableLabel", { tool: name })}
-                  />
-                )}
-                {on && canReduceAccess(m) && (
-                  <Button
-                    size="sm"
-                    aria-label={t("machines.access.disableLabel", { tool: name })}
-                    onClick={() => onReduce({ kind: "tool", tool })}
-                  >
-                    {t("machines.access.disable")}
-                  </Button>
+                {action ?? (
+                  <Chip icon={on ? "check" : "dash"}>{on ? t("machines.access.on") : t("machines.access.off")}</Chip>
                 )}
               </span>
             </div>
@@ -928,6 +931,8 @@ export function MachinePage({ machineId }: { machineId: string }) {
   const title = machineTitle(m, t("machines.host.label"));
   // What most people never need, behind "Detalhes": the host's description, the version, the way out to the internet,
   // where agents work and who connected it.
+  // The workspace computer's agents have no internet now (lent "only" and that computer carries nothing, or ours).
+  const cutOff = Boolean(managed && (m.egressOffline || (m.online && m.egressWaiting) || m.noInternet === "ours"));
   const details = [
     m.kind === "host" && (
       <span key="host" className="small">
@@ -939,9 +944,9 @@ export function MachinePage({ machineId }: { machineId: string }) {
         {t("machines.versionShort", { version: m.runnerVersion })}
       </span>
     ),
-    // Egress draws nothing without an observation, a wait or a move: only then does it count as a detail.
-    ((m.online && m.egressVia) ||
-      (managed && (m.egressOffline || m.networkTransition || (m.online && (m.egressWaiting || m.egress?.ip))))) && (
+    // Egress draws nothing without an observation, a wait or a move: only then does it count as a detail. Its agents
+    // with no internet is never a detail: it shows under the status (`cutOff`).
+    !cutOff && ((m.online && m.egressVia) || (managed && (m.networkTransition || (m.online && m.egress?.ip)))) && (
       <Egress key="egress" machine={m} />
     ),
     // System mode: each agent works in its own home, never in the folder the computer was connected from.
@@ -1002,6 +1007,7 @@ export function MachinePage({ machineId }: { machineId: string }) {
             </span>
           )}
           {paused && <span className="small muted">{t("machines.pausedHint")}</span>}
+          {cutOff && <Egress machine={m} />}
         </div>
         {details.length > 0 && (
           <Disclosure summary={t("common.details")} className="machine-page__more">

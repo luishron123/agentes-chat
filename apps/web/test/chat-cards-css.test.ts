@@ -40,10 +40,9 @@ test("the cards in a message share one width: the tools, a lone call's line, the
     ".ag-rc",
     ".ag-rcg",
     ".ag-chg",
-    // A request, a memory change, a question to another agent, the older work line.
+    // A request, a memory change, a question to another agent.
     ".ac-approval",
     ".consult-pair__detail",
-    ".ac-work",
     // Files, a chart, the redo-or-explain ask, an issue's work card.
     ".artifact-cards",
     ".chart-card",
@@ -110,7 +109,10 @@ test("a row's sentence and a tool's line wrap, whole; what an agent changed too,
     expect(value(selector, "white-space")).toBeUndefined();
   }
   for (const selector of [".ag-rc__sentence", ".ag-rc__by"]) expect(value(selector, "overflow-wrap")).toBe("anywhere");
-  expect(value(".ac-tools__label", "flex-wrap")).toBe("wrap");
+  // A tool's words wrap as text around its time, which ends their first line: no wrapping row strands it on a line alone.
+  expect(value(".ac-tools__label", "display")).toBeUndefined();
+  expect(value(".ac-tools__label", "overflow-wrap")).toBe("anywhere");
+  expect(value(".ac-tools__meta", "float")).toBe("right");
   // Nothing cuts a change's words with "…" any more.
   expect(css).not.toContain(".ag-rc__line");
   // A receipt is the width of every other card in a message (its tools, a request), never past the column.

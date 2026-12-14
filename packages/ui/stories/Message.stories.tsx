@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Avatar } from "../src/components/Avatar";
 import { Mention } from "../src/components/Mention";
 import { DayDivider, Message, type MessageLook, MessageLookContext, MessageText } from "../src/components/Message";
+import { Icon } from "../src/icons/Icon";
 
 const walter = <Avatar name="Walter" />;
 const ada = <Avatar kind="agent" name="Ada" appearance={{ color: "violet", eyes: "happy" }} />;
@@ -82,7 +83,19 @@ export const OwnRun: Story = {
       <Message {...args} own grouped run="mid" time="9:44 AM">
         <MessageText>Second thing.</MessageText>
       </Message>
-      <Message {...args} own grouped run="end" time="9:45 AM" aside="Read">
+      <Message
+        {...args}
+        own
+        grouped
+        run="end"
+        time="9:45 AM"
+        aside={
+          // What the app puts here: the receipt's mark, never words.
+          <span className="ac-receipt__check" role="img" aria-label="Read">
+            <Icon name="checks" size={14} />
+          </span>
+        }
+      >
         <MessageText>And the last one.</MessageText>
       </Message>
     </>

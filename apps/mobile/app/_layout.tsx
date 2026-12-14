@@ -13,7 +13,7 @@ import {
 } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Animated from "react-native-reanimated";
 import { Entering } from "@/features/auth/Entering";
 import { forgetInvite, loadPendingInvite, waitingAsk } from "@/features/auth/invite";
@@ -241,6 +241,11 @@ function Gate() {
     }),
     [pushed, colors.bg, side],
   );
+  // The first run's connect form: a plain pushed screen (no art under its bar), its sides as the steps'.
+  const firstRunFormOptions = useMemo(
+    (): NativeStackNavigationOptions => ({ ...pushed, contentStyle: { backgroundColor: colors.bg, ...side } }),
+    [pushed, colors.bg, side],
+  );
   // A link's own screens (an invitation and the steps pushed over it, a new password's, a connect link's), over
   // whatever the phone shows: clear over their sky, the system's back when there is a screen under them.
   const linkOptions = useCallback(
@@ -250,6 +255,31 @@ function Gate() {
       contentStyle: { backgroundColor: colors.bg, ...side },
     }),
     [pushed, colors.bg, side],
+  );
+  // The gate follows every path for invitations, account screens and analytics. Opening a conversation needn't
+  // rebuild the root navigator's screens or their options. Session, language, insets and theme still update them.
+  const rootStack = useMemo(
+    () => (
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+        <Stack.Protected guard={inApp} redirectTo="/sign-in">
+          <Stack.Screen name="(app)" />
+          <Stack.Screen name="onboarding/index" options={firstRunOptions} />
+          <Stack.Screen name="onboarding/[step]" options={firstRunOptions} />
+          <Stack.Screen name="onboarding/connect" options={firstRunFormOptions} />
+        </Stack.Protected>
+        <Stack.Protected guard={!inApp} redirectTo="/">
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+        <Stack.Screen name="invite/[token]/index" options={linkOptions} />
+        <Stack.Screen name="invite/[token]/new-password" options={linkOptions} />
+        <Stack.Screen name="invite/[token]/forgot" options={linkOptions} />
+        <Stack.Screen name="invite/[token]/code" options={linkOptions} />
+        <Stack.Screen name="invite/[token]/you" options={linkOptions} />
+        <Stack.Screen name="reset-password" options={linkOptions} />
+        <Stack.Screen name="connect" options={linkOptions} />
+      </Stack>
+    ),
+    [colors.bg, inApp, firstRunOptions, firstRunFormOptions, linkOptions],
   );
   const suspendedShown = suspended !== null && !deletingAccount;
   const covered = suspendedShown || down !== null || !!accountDeletion;
@@ -265,23 +295,7 @@ function Gate() {
         accessibilityElementsHidden={covered}
         importantForAccessibility={covered ? "no-hide-descendants" : "auto"}
       >
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-          <Stack.Protected guard={inApp} redirectTo="/sign-in">
-            <Stack.Screen name="(app)" />
-            <Stack.Screen name="onboarding/index" options={firstRunOptions} />
-            <Stack.Screen name="onboarding/[step]" options={firstRunOptions} />
-          </Stack.Protected>
-          <Stack.Protected guard={!inApp} redirectTo="/">
-            <Stack.Screen name="(auth)" />
-          </Stack.Protected>
-          <Stack.Screen name="invite/[token]/index" options={linkOptions} />
-          <Stack.Screen name="invite/[token]/new-password" options={linkOptions} />
-          <Stack.Screen name="invite/[token]/forgot" options={linkOptions} />
-          <Stack.Screen name="invite/[token]/code" options={linkOptions} />
-          <Stack.Screen name="invite/[token]/you" options={linkOptions} />
-          <Stack.Screen name="reset-password" options={linkOptions} />
-          <Stack.Screen name="connect" options={linkOptions} />
-        </Stack>
+        {rootStack}
       </Animated.View>
       {entering ? <Entering org={org.state?.org?.name ?? null} /> : null}
       {org.state && suspended && suspendedShown ? <SuspendedWorkspace state={org.state} suspended={suspended} /> : null}

@@ -198,9 +198,10 @@ const ActionRow = memo(function ActionRow({ item: it }: { item: ActionItem; lead
   // How many lines the label took as laid out, where it may wrap (iOS): beside more than one line nothing is centred.
   const [labelLines, setLabelLines] = useState(1);
   const countsLines = !ANDROID && !it.oneLine;
-  // iOS, more than one line that keeps the row's room (a label and its one-line hint, a label that wraps): the icon
-  // and what is on the right on the label's first line too, a face's top with that line's.
-  const firstLine = !ANDROID && !tall && (Boolean(it.hint) || labelLines > 1);
+  // iOS, past two lines that keep the row's room (a label that wraps twice, or wraps over its one-line hint): the icon
+  // and what is on the right on the label's first line too, a face's top with that line's. Two lines stay centred, as
+  // a two-line row is on both systems.
+  const firstLine = !ANDROID && !tall && labelLines + (it.hint ? 1 : 0) > 2;
   const onLine = (size: number) => (tall || firstLine ? leadBox(line, size) : null);
   const press = it.onPress;
   return (
@@ -466,7 +467,7 @@ function NativeHeader({
                 type: "button" as const,
                 label: word,
                 accessibilityLabel: word,
-                variant: wordVariant(wordOpens),
+                variant: wordVariant(wordOpens, wordOff),
                 disabled: wordOff,
                 onPress: () => press.current?.(),
               },
@@ -543,8 +544,9 @@ const titleSide = (word: string | null, buttons: number) => {
 };
 
 /** The system's bar button for a word: plain when it opens a screen, filled (prominent on iOS 26) when it saves. */
-const wordVariant = (opens: boolean) =>
-  opens ? ("plain" as const) : liquidGlass ? ("prominent" as const) : ("done" as const);
+// A disabled prominent button darkens the word and its background together on glass.
+const wordVariant = (opens: boolean, disabled: boolean) =>
+  opens || (disabled && liquidGlass) ? ("plain" as const) : liquidGlass ? ("prominent" as const) : ("done" as const);
 
 /**
  * A word and buttons together on a bar (a task's "Mark done" beside its "…"): on iOS the word at the bar's end, the
@@ -570,7 +572,7 @@ function withWord(
           type: "button" as const,
           label: word,
           accessibilityLabel: word,
-          variant: wordVariant(opens),
+          variant: wordVariant(opens, disabled),
           disabled,
           onPress,
         },
@@ -759,7 +761,10 @@ export function BottomBar({
       onLayout={IOS ? undefined : (e) => setHeight(Math.round(e.nativeEvent.layout.height))}
       style={[
         styles.bar,
-        IOS ? { backgroundColor: c.grouped, borderTopColor: c.line2 } : { backgroundColor: c.chrome },
+        // The page's own gray in both themes: the bars' tone (Android) stood out as a band in dark only, being the
+        // page's own in light.
+        { backgroundColor: c.grouped },
+        IOS ? { borderTopColor: c.line2 } : null,
         { paddingHorizontal: 16 + side, paddingBottom: bottom + BAR_ROOM },
       ]}
     >
@@ -802,9 +807,11 @@ const styles = StyleSheet.create({
 });
 
 /**
- * A raised, neutral surface (the cards inside messages): raised background, the e1 shadow (e2 for what
- * asks for you: an approval) and lit top edge. Under someone else's words in a conversation of bubbles, the bubble's
- * own fill and no shadow (`BubblePartContext`): the card is a bubble of that message.
+ * A raised, neutral surface (the cards inside messages): raised background, its edge's line, the e1 shadow (e2 for
+ * what asks for you: an approval) and lit top edge. The line keeps a white card's edge on the white page, where the
+ * shadow alone left it to faint gray (a 1dp outline on Android, as its containers'). Under someone else's words in a
+ * conversation of bubbles, the bubble's own fill and no shadow (`BubblePartContext`): the card is a bubble of that
+ * message.
  */
 export function useSurface(elevation: "e1" | "e2" = "e1") {
   const { colors, shadows } = useTheme();
@@ -813,8 +820,13 @@ export function useSurface(elevation: "e1" | "e2" = "e1") {
     () =>
       part
         ? { backgroundColor: part.fill, ...part.edge }
-        : { backgroundColor: colors.raised, boxShadow: `${shadows[elevation]}, ${shadows.top}` },
-    [part, colors.raised, shadows, elevation],
+        : {
+            backgroundColor: colors.raised,
+            borderWidth: Platform.OS === "android" ? 1 : StyleSheet.hairlineWidth,
+            borderColor: colors.line,
+            boxShadow: `${shadows[elevation]}, ${shadows.top}`,
+          },
+    [part, colors.raised, colors.line, shadows, elevation],
   );
 }
 

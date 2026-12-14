@@ -15,7 +15,7 @@ import type {
 import { type AccessResource, resourcesOf } from "@agenteschat/client/lib/access-levels";
 import { ownsAgentAs } from "@agenteschat/client/lib/agent-owner";
 import { type NoComputer, noComputerChoice, type SetupView, setupPending } from "@agenteschat/client/lib/computer";
-import { clockAt, formatInt, formatPercent, relativeTime } from "@agenteschat/client/lib/format";
+import { clockAt, formatInt, formatPercent, relativeTime, upperFirst } from "@agenteschat/client/lib/format";
 import { folderName, hostDescKey, isPaused } from "@agenteschat/client/lib/machines";
 import { can } from "@agenteschat/client/lib/permissions";
 import { type ModeSwitchLine, personalSettingsHost, personalSettingsNav } from "@agenteschat/client/lib/personal-view";
@@ -67,6 +67,14 @@ export const GROUP_LABEL = {
 } as const satisfies Record<Exclude<SettingsGroup, "vault">, string>;
 
 export const groupLabel = (group: SettingsGroup) => (group === "vault" ? null : GROUP_LABEL[group]);
+
+/**
+ * A group whose one row says its name ("AI and usage" over "AI and usage"): no header to say it twice, only the gap of
+ * a group without one (the Vault's). `title` and `labels` as read; `more`: rows of the screen's own end the group too,
+ * so the header names them.
+ */
+export const loneGroup = (title: string | null, labels: readonly string[], more: boolean) =>
+  Boolean(title) && !more && labels.length === 1 && labels[0] === title;
 
 export interface SettingsEntry {
   id: SettingsSection;
@@ -216,7 +224,8 @@ export function areaValues(t: TFunction, locale: string, f: TileFacts): Partial<
   if (f.overview) {
     out.members = String(f.overview.people);
     out.access = String(f.overview.agents);
-    if (f.usesApi) out.usage = formatPercent(locale, f.overview.budgetUsedPercent);
+    if (f.usesApi)
+      out.usage = t("mobile.settings.usedShare", { share: formatPercent(locale, f.overview.budgetUsedPercent) });
   }
   if (f.waiting) out.invites = formatInt(locale, f.waiting);
   if (f.connectors && f.connectors.length > 0) out.connectors = String(f.connectors.length);
@@ -291,25 +300,28 @@ export function searchSkills<S extends Pick<Skill, "name" | "description">>(skil
 /** A link to a skill's folder on GitHub (the only link the import reads). */
 export const isGithubSkillLink = (url: string) => /^https:\/\/github\.com\/[^/\s]+\/[^/\s]+/.test(url.trim());
 
-/** "GitHub · Em agentes novos · v3 · 2 agentes usam": a skill's facts in the list. */
+/**
+ * "GitHub · Em agentes novos · 2 agentes usam": a skill's facts in the list, those that change what it does. A link it
+ * updates from is named; made here or uploaded, and its version, are its page's.
+ */
 export function skillLine(
   t: TFunction,
-  s: Pick<Skill, "source" | "sourceUrl" | "version" | "defaultForNewAgents" | "autoUpdate" | "pendingUpdate">,
+  s: Pick<Skill, "source" | "sourceUrl" | "defaultForNewAgents" | "autoUpdate" | "pendingUpdate">,
   users: number | null,
 ): string {
-  return [
-    t(`skills.source.${skillSourceKey(s)}`),
+  const line = [
+    s.source === "url" ? t(`skills.source.${skillSourceKey(s)}`) : null,
     s.defaultForNewAgents ? t("skills.defaultChip") : null,
     s.pendingUpdate && !s.pendingUpdate.dismissed
       ? t(skillWaitingChip(s.pendingUpdate))
       : s.autoUpdate
         ? t("skills.autoChip")
         : null,
-    t("skills.version", { version: s.version }),
     users !== null ? t("skills.usedBy", { count: users }) : null,
   ]
     .filter(Boolean)
     .join(" · ");
+  return upperFirst(line);
 }
 
 /** How often a long action's line moves on ("Baixando a skill…" → "Lendo os arquivos…"). */

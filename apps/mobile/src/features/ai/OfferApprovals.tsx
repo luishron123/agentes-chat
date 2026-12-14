@@ -48,7 +48,7 @@ export function OfferApprovals({ card }: { card: ApprovalsCard }) {
     const group = digestRows(
       routine,
       (a) => approvalTitleText(t, a),
-      (a) => approvalDetail(a, { title: approvalTitleText(t, a), service: sourceOf(a).name }),
+      (a) => approvalDetail(a, { t, title: approvalTitleText(t, a), service: sourceOf(a).name }),
       all,
     );
     // When to ask is one agent's choice ("Ask before acting: Only what is risky", as on the request's screen): several

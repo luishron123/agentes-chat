@@ -56,7 +56,7 @@ export {
   markWords,
   openFileConversation,
 } from "./conversation";
-export { createLiveFile } from "./create";
+export { createLiveFile, createTableSpreadsheet } from "./create";
 export {
   createLiveDocs,
   INLINE_BYTES,

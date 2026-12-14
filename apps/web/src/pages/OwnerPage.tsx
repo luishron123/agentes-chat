@@ -72,7 +72,8 @@ export function OwnerPage({ claim }: { claim: string | null }) {
         </header>
         <div className="auth__step">
           <Locked when={pending}>
-            {problem === "taken" && (
+            {/* No link, another server's, or an owner already: whoever has an account here goes on by signing in. */}
+            {problem && (
               <Button asChild variant="primary" size="lg" block>
                 <Link to="/login">{t("auth.signIn")}</Link>
               </Button>

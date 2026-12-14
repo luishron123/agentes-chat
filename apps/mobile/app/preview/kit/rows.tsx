@@ -481,14 +481,12 @@ function PeopleRows() {
           }}
           title="Vendas da semana"
           sub="Criado por você · 4 widgets"
-          locked={false}
           onPress={() => {}}
         />
         <BoardRow
           board={{ thumbs: [{ agentId: "preview-agent-nina", w: 4 }] }}
           title="Metas do time"
           sub="Criado por Atlas · 2 widgets"
-          locked
           onPress={() => {}}
         />
       </GroupedList>

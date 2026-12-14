@@ -14,11 +14,11 @@
   `setup-tools.ts`, `team-week.ts`, `team-map.ts`, `sidebar-items.ts`; server `routes/app/memory.ts`
   (`POST …/proposals/{id}/undo`, the view's `decidedByAgent`, `review`, `reviewed`, `undoable`, `undoneBy`); client
   `api/queries.ts` (`useUndoProposal`), `lib/notifications.ts`, `lib/errors.ts`; web `components/ChatCards.tsx`
-  (`proposalOutcome`, `ProposalUndo`), `RightHandCards.tsx`, `TeamWeekCard.tsx`, `pages/ProposalsPage.tsx`,
+  (`proposalOutcome`, `ProposalAction`), `RightHandCards.tsx`, `TeamWeekCard.tsx`, `pages/InboxImprovements.tsx`,
   `NotificationsPage.tsx`, `NotificationParts.tsx`, `pages/agent/MemoryTab.tsx`, `pages/MemoryPage.tsx`; phone
-  `features/agents/logic.ts` (`proposalOutcome`), `InstructionProposalCard.tsx` (`UndoProposal`), `ProposalsScreen.tsx`,
-  `features/right-hand/SettingsCard.tsx`, `TeamWeekCard.tsx`, `features/activity/noticeTitle.ts`,
-  `features/memory/MemoryScreen.tsx`
+  `features/agents/logic.ts` (`proposalOutcome`), `InstructionProposalCard.tsx` (`UndoProposal`),
+  `features/activity/InboxImprovements.tsx`, `features/right-hand/SettingsCard.tsx`, `TeamWeekCard.tsx`,
+  `features/activity/noticeTitle.ts`, `features/memory/MemoryScreen.tsx`
 
 ## Context
 

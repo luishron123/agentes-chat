@@ -9,7 +9,7 @@ import { confirmAction, Gap, SettingsPage } from "../settings/parts";
 import { LoadFailed } from "../shared/FirstUse";
 import { useNow, useOrgId } from "../shared/hooks";
 import { goBack, successHaptic } from "../shared/parts";
-import { accessSentence, agentsSummary, connectionLine, connectionState, peopleSummary, vaultHref } from "./logic";
+import { agentsSummary, connectionLine, connectionState, peopleSummary, vaultHref } from "./logic";
 import { useVaultNames } from "./parts";
 
 /**
@@ -129,18 +129,17 @@ export function VaultConnectionScreen({ id }: { id: string }) {
           {...(editable ? { onPress: openAccess } : {})}
         />
       </GroupedList>
-      <GroupedFooter>
-        {`${accessSentence(t, conn.scope, conn.access, names)} ${t("mobile.vault.access.defaultText")}`}
-      </GroupedFooter>
+      {/* The rows say who; under them only what they set. */}
+      <GroupedFooter>{t("mobile.vault.access.defaultText")}</GroupedFooter>
 
       {editable ? (
         <>
           <Gap />
           <GroupedList>
             <GroupedRow
-              icon="trash"
               label={t("mobile.vault.connection.disconnect")}
               danger
+              centered
               disabled={remove.isPending}
               onPress={askDisconnect}
             />

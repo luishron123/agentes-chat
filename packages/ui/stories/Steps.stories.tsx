@@ -7,7 +7,7 @@ const meta = {
   args: { current: 2, total: 4, label: "Step 2 of 4 · Context" },
   decorators: [
     (Story) => (
-      <div style={{ width: 360 }}>
+      <div style={{ width: 360, maxWidth: "100%" }}>
         <Story />
       </div>
     ),

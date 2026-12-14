@@ -68,7 +68,9 @@ to be known there by their e-mail too.
    under it), the browser's own storage, for this site alone.
 5. **Off unless the operator names a collector.** `ANALYTICS_API_URL` unset: every call is dropped (`204`), nothing is
    queued, `auth-config`'s `analytics` is null, and the apps neither track nor show the switch. The key is the
-   server's alone; the apps learn only the cookies' names. Independent of `TELEMETRY`.
+   server's alone; the apps learn only the cookies' names. Independent of `TELEMETRY`. Optional, so no `ANALYTICS_*`
+   value ever stops the server: one that isn't valid, or set without `ANALYTICS_API_URL`, is left unused and named in
+   a warning at start (`unusedAnalyticsSettings`).
 6. **On by default for each person, said once, turned off in two places.** `users.product_analytics` is the person's
    choice, null until they make one. The onboarding's first step (the workspace's and the member's on the web, the first run's on the phone)
    says it in one line, with Turn off; Settings › Your account (the phone's Account) keeps the switch. Nowhere else: not on the
@@ -115,6 +117,11 @@ to be known there by their e-mail too.
    }
    ```
 
+11. **An extra script, only for people who allow it.** `ANALYTICS_WEB_SCRIPT_URL` (with `ANALYTICS_API_URL`) names a
+    script the web app adds to its page (`apps/web/src/lib/analytics/page-script.ts`), for a signed-in person with
+    analytics on, once they open a workspace's page. When that changes, the page fires `productanalytics` on `window`
+    (`detail.on`). Unset, or not an https address: nothing.
+
 ## Consequences
 
 - An installation picks its collector with env vars alone, with no collector's code in the repository or the apps; a
@@ -127,3 +134,25 @@ to be known there by their e-mail too.
 - The desktop app loads the site (ADR 0036), so it tracks as the web does.
 - A call is an HTTP request to this server: lighter than a vendor's script, but one more write per view; the route's
   limit and the views' delays keep it small.
+
+## Addendum 2026-12-08: activation after the onboarding, and the plan under who paid
+
+A workspace's funnel goes on past its first agent: did the agent's welcome go out, did the person answer it, and did an
+agent get something done for them with a connected app. Three events, each once per person and workspace (`once`), sent
+from where the server already knows it happened, never from an app:
+
+- `welcome_sent`, when the run woken by the person's first delivery (ADR 0264 addendum) posts its reply, in the post's
+  transaction; under the person whose delivery it was.
+- `welcome_replied`, when that person posts in a DM holding that run's reply, after it and at most 7 days after the
+  delivery fired (`WELCOME_REPLY_DAYS`).
+- `connector_tool_used`, when the Tool Gateway runs a connected app's tool (a `connector` on its definition: never one of
+  the product's own) without an error, in a run a person is behind (`RunAuthority` kind `person`; a routine's or an
+  unattended run sends nothing). Its `connector` is the key its usage counts under (ADR 0103), or `custom` for a server
+  a workspace named itself, whose host may name a customer.
+
+Each carries the workspace and the agent's id; nothing anyone wrote. A process remembers the runs and people it looked at
+(at most 10,000 of each), so a busy run's calls and a person's messages read the database once, not per call.
+
+`plan_started` went under the workspace's first owner, while an admin can buy the plan too: the billing service now says
+who paid (`payer` on `PUT /orgs/{orgId}/billing-hold`), and the event goes under them when they are a member, else under
+the first owner as before.

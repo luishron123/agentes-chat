@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Platform, type ScrollViewInstance, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Platform, type ScrollViewInstance, StyleSheet, View, type ViewStyle } from "react-native";
 import {
   GestureDetector,
   type PanGesture,
@@ -14,6 +14,7 @@ import {
   useTapGesture,
 } from "react-native-gesture-handler";
 import Animated, {
+  type AnimatedStyle,
   cancelAnimation,
   type SharedValue,
   useAnimatedReaction,
@@ -50,6 +51,8 @@ export interface ZoomPictureProps {
   screen: Size;
   /** The viewer's pull to close: first in line for a touch, and only offered at 1×. */
   pull: PanGesture;
+  /** Hide just the pixels during the tile's lift. A transparent gesture target can't receive a pull on iOS. */
+  pictureStyle?: AnimatedStyle<ViewStyle>;
   /** Off while the pages slide: a touch then is the pager's. */
   enabled: boolean;
   /** The page in sight: zoomed in, it shows the picture's own pixels; the pages beside it a copy the screen's size. */
@@ -92,6 +95,7 @@ export function ZoomPicture({
   cacheKey,
   screen,
   pull,
+  pictureStyle,
   enabled,
   active,
   onTap,
@@ -164,6 +168,7 @@ export function ZoomPicture({
   );
   const zoom = {
     picture,
+    pictureStyle,
     screen,
     max,
     pull,
@@ -236,6 +241,7 @@ export function PageWait({
 interface ZoomProps {
   /** The picture's box at 1×, centered on the screen. */
   picture: Size;
+  pictureStyle: ZoomPictureProps["pictureStyle"];
   screen: Size;
   max: number;
   pull: PanGesture;
@@ -256,6 +262,7 @@ const noTap = (_at: PictureTap) => {};
 /** iOS: the scroll view zooms, pans and bounces; ours are only the taps and the pull before them. */
 function SystemZoom({
   picture,
+  pictureStyle,
   screen,
   max,
   pull,
@@ -361,10 +368,10 @@ function SystemZoom({
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustContentInsets={false}
       >
-        <View style={picture}>
+        <Animated.View style={[picture, pictureStyle]}>
           {children}
           {overlay?.(scale)}
-        </View>
+        </Animated.View>
       </Animated.ScrollView>
     </GestureDetector>
   );
@@ -376,6 +383,7 @@ function SystemZoom({
  */
 function OwnZoom({
   picture,
+  pictureStyle,
   screen,
   max,
   pull,
@@ -540,7 +548,7 @@ function OwnZoom({
   return (
     <GestureDetector gesture={gesture}>
       <View style={[screen, styles.center]} collapsable={false}>
-        <Animated.View style={[picture, moved]}>
+        <Animated.View style={[picture, moved, pictureStyle]}>
           {children}
           {overlay?.(scale)}
         </Animated.View>

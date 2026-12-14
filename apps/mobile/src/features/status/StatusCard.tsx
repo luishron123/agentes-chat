@@ -1,22 +1,22 @@
-import { type LIMIT_ICON, statusEndNote } from "@agenteschat/client/lib/presence";
+import { type AgentStatusIcon, statusEndNote } from "@agenteschat/client/lib/presence";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { Icon, Text, useTheme } from "@/ui";
 import { usePresenceOf } from "./hooks";
 
 /**
- * A status in full (ADR 0084), on a profile: its emoji, the line, and under it who wrote it or when it clears. A
+ * A status in full (ADR 0084), on a profile: a person's emoji or an agent's icon (ours, never an emoji), the line, and under it who wrote it or when it clears. A
  * raised card with one corner cut, like a word said.
  */
 export function StatusCard({
-  emoji,
+  emoji = null,
   icon,
   text,
   note,
 }: {
-  emoji: string | null;
-  /** In place of the emoji: a limit the app draws (`agentStatusText`). */
-  icon?: typeof LIMIT_ICON | undefined;
+  emoji?: string | null | undefined;
+  /** In place of the emoji: an agent's line leads with our icon (`agentStatusText`). */
+  icon?: AgentStatusIcon | null | undefined;
   text: string;
   note?: string | undefined;
 }) {
@@ -29,7 +29,7 @@ export function StatusCard({
     >
       {icon ? (
         <View style={styles.icon}>
-          <Icon name={icon} size={20} color={c.ink2} />
+          <Icon name={icon} size={20} color={c.ink2} own />
         </View>
       ) : emoji ? (
         <Text style={styles.emoji}>{emoji}</Text>

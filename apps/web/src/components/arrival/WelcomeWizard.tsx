@@ -15,6 +15,7 @@ import type { TFunction } from "i18next";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentAvatar } from "@/components/AgentAvatar";
+import { useAppStore } from "@/components/app-store-context";
 import { BillingLinkButton } from "@/components/BillingLinkButton";
 import { useConnectAi } from "@/components/connect-ai-context";
 import { useFirstRun } from "@/components/FirstRun";
@@ -227,7 +228,6 @@ interface BoardRow {
 function useBoard(lead: Agent | undefined, own: Agent | undefined, leave: (then: () => void) => void) {
   const { t, i18n } = useTranslation();
   const { org } = useOrg();
-  const navigate = useNavigate();
   const powers = useFirstRunPowers();
   const run = useFirstRun(lead);
   const thinks = useAgentThinks(lead);
@@ -238,6 +238,7 @@ function useBoard(lead: Agent | undefined, own: Agent | undefined, leave: (then:
   const named = usePlanOffer(i18n.language, { key: bought?.plan, enabled: Boolean(bought?.plan) });
   const connect = useConnectAi();
   const invite = useInviteDialog();
+  const appStore = useAppStore();
   const rows: BoardRow[] = [];
   if (!lead) return { ready: run.ready, rows, ownNoAi: false };
   const state = (s: "ai" | "people" | "apps") => firstRunRowState(s, { done: run.done, held: run.held });
@@ -352,13 +353,7 @@ function useBoard(lead: Agent | undefined, own: Agent | undefined, leave: (then:
           : apps.length > 0
             ? t("arrival.welcome.ready.rows.apps", { apps: joinNames(apps, t), count: apps.length })
             : t("arrival.welcome.ready.rows.appsNone"),
-      action:
-        s === "open"
-          ? button(
-              t("arrival.welcome.ready.rows.appsAction"),
-              () => void navigate({ to: "/org/$orgId/connectors", params: { orgId: org.id } }),
-            )
-          : null,
+      action: s === "open" ? button(t("arrival.welcome.ready.rows.appsAction"), () => appStore?.()) : null,
     });
   }
   return {

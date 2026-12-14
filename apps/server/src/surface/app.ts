@@ -1,7 +1,6 @@
 import { retryInSeconds } from "@agenteschat/adapters";
 import { schema } from "@agenteschat/db";
 import {
-  ARTIFACT_LIMITS,
   activeLink,
   answerSurfaceQuestion,
   attachmentDisposition,
@@ -226,6 +225,8 @@ const WorkspaceCount = z.number().int().openapi({
 });
 
 /** The whole multipart body of `POST /messages`. */
+// The bridge has its own 100 MiB envelope, separate from a Drive upload.
+const MESSAGE_FILE_BYTES = 50 * 1024 * 1024;
 const MESSAGE_MAX_BYTES = 100 * 1024 * 1024;
 
 const Binary = z.any().openapi({ type: "string", format: "binary" });
@@ -889,7 +890,7 @@ export function createSurfaceApp(deps: AppDeps, token: string, version: string) 
       if (voice && files.length > 0) return bad("A voice note goes alone, without files");
       if (voice && form.voiceDurationMs === undefined) return bad("voiceDurationMs is required with voice");
       if (!form.text && files.length === 0 && !voice) return bad("Send text, files or a voice note");
-      if (files.some((f) => f.size > ARTIFACT_LIMITS.fileBytes)) {
+      if (files.some((f) => f.size > MESSAGE_FILE_BYTES)) {
         return apiError(c, 413, "surface.too_large", "A file is over 50 MB");
       }
       const link = await activeLink(deps.db, form.externalId);

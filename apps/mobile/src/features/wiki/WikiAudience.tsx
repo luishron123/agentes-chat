@@ -26,6 +26,7 @@ import { router } from "@/ui/navigation";
 import { useFailed } from "../routines/hooks";
 import { Gap, SettingsPage } from "../settings/parts";
 import { AccessList, type AccessListRow } from "../shared/AccessList";
+import { Face } from "../shared/Face";
 import { LoadFailed } from "../shared/FirstUse";
 import { useDirectory, useOrgId } from "../shared/hooks";
 import { successHaptic } from "../shared/parts";
@@ -222,16 +223,19 @@ function Form({
         <AccessList
           title={t("wiki.audiencePeople")}
           levelName={levelName}
-          rows={[...dir.memberById.values()].map((m) =>
-            row("users", draft.people, "edit", m.userId, "person", m.name, m.email),
-          )}
+          // Each with its face, as the file's Share: the same person glyph on every row named no one.
+          rows={[...dir.memberById.values()].map((m) => ({
+            ...row("users", draft.people, "edit", m.userId, "person", m.name, m.email),
+            leading: <Face who={{ type: "person", id: m.userId }} size={26} live={false} />,
+          }))}
         />
         <AccessList
           title={t("wiki.audienceAgents")}
           levelName={levelName}
-          rows={agents.map((a) =>
-            row("agentRows", draft.agents, wikiRowCap(cap.agents, cap.agentRows[a.id]), a.id, "person", a.name),
-          )}
+          rows={agents.map((a) => ({
+            ...row("agentRows", draft.agents, wikiRowCap(cap.agents, cap.agentRows[a.id]), a.id, "person", a.name),
+            leading: <Face who={{ type: "agent", id: a.id }} size={26} live={false} />,
+          }))}
         />
       </View>
       <GroupedFooter>{t("wiki.audienceEditNote")}</GroupedFooter>

@@ -1,6 +1,8 @@
+import { type ApiClient, ApiError } from "@agenteschat/client";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { ENG_ID, ORG_ID } from "../../test/fake-api";
+import { STORAGE_KEYS, storage } from "@/lib/storage";
+import { ATLAS_ID, ENG_ID, type FakeState, NOW, ORG_ID } from "../../test/fake-api";
 import { dialogOpen, openMenu, press } from "../plays";
 import { filesScreen as screen } from "./page";
 
@@ -18,6 +20,9 @@ const meta = {
         "components/artifacts/ArtifactActions.tsx",
         "components/artifacts/ArtifactCard.tsx",
         "components/drive/DriveFolders.tsx",
+        "components/drive/DriveItems.tsx",
+        "components/artifacts/PublicLink.tsx",
+        "components/artifacts/ShareDialog.tsx",
       ],
     },
   },
@@ -97,6 +102,66 @@ export const NewFolderDialog: StoryObj = screen(drive, {
     await dialogOpen();
   },
 });
+
+/** One file from a DM with an agent, one from a private channel with a long name. */
+const privateFiles = {
+  state: (s: FakeState) => {
+    s.dms.push({ channelId: "dm-atlas", with: { type: "agent", id: ATLAS_ID, name: "Atlas", handle: "atlas" } });
+    s.channels.push({
+      id: "c-planning",
+      name: "quarterly-financial-planning-for-the-leadership-team",
+      topic: "",
+      visibility: "private",
+      isMember: true,
+      createdAt: NOW.toISOString(),
+    });
+    return s;
+  },
+  prepare: async (api: ApiClient) => {
+    const content = { kind: "table" as const, columns: ["Idea", "Colour"], rows: [["Wave", "Blue"]] };
+    await api.artifacts.create(ORG_ID, { title: "Campaign logo ideas", channelId: "dm-atlas", content });
+    await api.artifacts.create(ORG_ID, { title: "Quarter budget", channelId: "c-planning", content });
+  },
+  // Any language: the long-text stories take German pictures too.
+  play: async () => {
+    await waitFor(() => expect(document.querySelector(".drive-who")).not.toBeNull(), { timeout: 5000 });
+    [...document.querySelectorAll(".drive-group")].at(-1)?.scrollIntoView({ block: "start" });
+  },
+};
+
+/**
+ * Files only some people see, in Private: what it means behind its ⓘ, and who sees each file after a lock, which opens
+ * Share.
+ */
+export const PrivateFiles: StoryObj = { ...screen(drive, privateFiles), tags: ["long-text"] };
+
+/** The same in the list: who sees each in Where, and on the line under its name where Where folds away. */
+export const PrivateFilesList: StoryObj = {
+  ...screen(drive, {
+    ...privateFiles,
+    prepare: async (api) => {
+      storage.set(STORAGE_KEYS.driveView, "list");
+      await privateFiles.prepare(api);
+    },
+  }),
+  tags: ["long-text"],
+};
+
+/** A private file in the viewer: where it was sent and who sees it, both a long channel's name, wrap in its head. */
+export const PrivateFileViewer: StoryObj = {
+  ...screen(drive, {
+    ...privateFiles,
+    play: async () => {
+      await privateFiles.play();
+      await press("Quarter budget");
+      const viewer = await dialogOpen();
+      await waitFor(() => expect(viewer.querySelector(".artifact-sheet__byline .ac-link--wrap")).not.toBeNull(), {
+        timeout: 5000,
+      });
+    },
+  }),
+  tags: ["long-text"],
+};
 
 /** A search that finds nothing. */
 export const NoResults: StoryObj = screen(drive, {
@@ -220,5 +285,65 @@ export const FileCardMenu: StoryObj = screen(`/org/${ORG_ID}/c/${ENG_ID}`, {
   },
   play: async () => {
     await openMenu(/^More actions: /);
+  },
+});
+
+const showSharing = async () => {
+  await press("Share");
+  return within(await dialogOpen("Share “Drive”"));
+};
+
+export const ShareDrive: StoryObj = screen(drive, {
+  play: async () => {
+    const sheet = await showSharing();
+    await sheet.findByRole("button", { name: "Create link for 24 hours" });
+  },
+});
+
+export const TooManyFilesForLink: StoryObj = screen(drive, {
+  prepare: (api) => {
+    api.artifacts.inspectLink = async () => {
+      throw new ApiError(400, "drive.too_many_files", "Share a smaller folder", { limit: 5000 });
+    };
+  },
+  play: async () => {
+    const sheet = await showSharing();
+    await sheet.findByRole("alert");
+  },
+});
+
+const published = (expiresAt: string | null) => (api: ApiClient) => {
+  api.artifacts.inspectLink = async (_, target) => ({
+    title: target.artifactId ? "Most asked for in reviews" : "Drive",
+    count: target.artifactId ? 1 : 3,
+    snapshot: "reviewed",
+    link: {
+      id: "drive",
+      url: "https://example.com/s/JDPd72S0FEKc24oiE9Rf4w",
+      viewUrl: "https://example.com/api/public-drive/JDPd72S0FEKc24oiE9Rf4w/view",
+      expiresAt,
+    },
+  });
+};
+
+export const ActivePublicLink: StoryObj = screen(drive, {
+  prepare: published("2027-04-05T15:00:00.000Z"),
+  play: async () => {
+    const sheet = await showSharing();
+    await sheet.findByRole("button", { name: "Renew for 24 hours" });
+  },
+});
+
+export const PublicFileUntilRevoked: StoryObj = screen(drive, {
+  prepare: published(null),
+  play: async () => {
+    const name = "Most asked for in reviews";
+    await press(name);
+    const viewer = await dialogOpen(name);
+    await userEvent.click(await within(viewer).findByRole("button", { name }));
+    await press("Share", "menuitem");
+    const sheet = within(await dialogOpen(`Share “${name}”`));
+    await sheet.findByRole("switch", { name: "No expiration", checked: true });
+    await sheet.findByRole("button", { name: "Revoke link" });
   },
 });

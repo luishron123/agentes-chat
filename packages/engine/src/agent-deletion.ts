@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNull, like, ne, or, schema, sql } from "@agenteschat/db";
 import { deletedHandle, requireAgentManager } from "./agents";
 import { recordAudit } from "./audit";
+import { notifyBrowser, revokeAgentBrowsers } from "./browser/devices";
 import { invalidateOrg } from "./cache";
 import { stopOrgWork } from "./cancel";
 import { NotFoundError } from "./errors";
@@ -97,7 +98,7 @@ export async function eraseAgent(deps: AgentDeletionDeps, actorId: string, orgId
   );
 
   const now = new Date();
-  const { released, dms } = await db.transaction(async (tx) => {
+  const { released, dms, browsers } = await db.transaction(async (tx) => {
     const released = await releaseAgentLogin(tx, orgId, agentId);
     // Only its name, role and look stay: every other setting goes back to its default.
     const [gone] = await tx
@@ -200,9 +201,11 @@ export async function eraseAgent(deps: AgentDeletionDeps, actorId: string, orgId
       details: { name: agent.name, handle: agent.handle },
     });
     await recordOperatorEvent(tx, { type: "agent.deleted", orgId, userId: actorId, data: { agentId } });
-    return { released, dms };
+    const browsers = await revokeAgentBrowsers(tx, orgId, agentId);
+    return { released, dms, browsers };
   });
   invalidateOrg(orgId);
+  await Promise.all(browsers.map((browser) => notifyBrowser(deps, browser)));
   // What it waited on people for (approvals, questions, handoffs, secrets) leaves their inboxes, as a closed source
   // does.
   const waiting = await db

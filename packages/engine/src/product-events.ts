@@ -41,7 +41,10 @@ export type ProductEvent =
   | "first_invitation_sent"
   | "member_joined"
   | "first_member_joined"
-  | "plan_started";
+  | "plan_started"
+  | "welcome_sent"
+  | "welcome_replied"
+  | "connector_tool_used";
 
 /** An event's properties: ids, counts and choices only. */
 export type ProductEventProps = Record<string, string | number | boolean>;
@@ -111,6 +114,135 @@ export async function productEvent(db: Executor, input: ProductEventInput): Prom
       const jobs = [job(input.event, input.once ?? null)];
       if (input.first && input.orgId && (await input.first.is(tx))) jobs.push(job(input.first.event, input.orgId));
       await enqueueBatch(tx, jobs);
+    });
+  } catch {
+    // Analytics never fails what it describes.
+  }
+}
+
+/*
+ * Activation after the onboarding (ADR 0274 addendum of 2026-12-08), once per person and workspace each: the welcome
+ * went out (`welcome_sent`: the first reply of the run their first delivery woke, ADR 0264 addendum), they answered it
+ * (`welcome_replied`), and an agent did something they asked with a connected app's tool (`connector_tool_used`). Ids
+ * and a connector's key only, never what anyone wrote.
+ */
+
+/** An answer in the welcome's conversation counts as one this long after the welcome went out. */
+export const WELCOME_REPLY_DAYS = 7;
+/** How many people (and runs) this process remembers having looked at for these: a repeat skips the database. */
+const SEEN_MAX = 10_000;
+const welcomedSeen = new Set<string>();
+const repliedSeen = new Set<string>();
+const usedSeen = new Set<string>();
+const runsSeen = new Set<string>();
+
+/** Whether `key` was in `set`; it is from now on, the oldest going past `SEEN_MAX`. */
+function seenBefore(set: Set<string>, key: string) {
+  if (set.has(key)) return true;
+  set.add(key);
+  if (set.size > SEEN_MAX) {
+    const oldest = set.values().next().value;
+    if (oldest !== undefined) set.delete(oldest);
+  }
+  return false;
+}
+
+/** Forgets who was looked at (a test starts afresh). */
+export function forgetActivationSeen() {
+  for (const set of [welcomedSeen, repliedSeen, usedSeen, runsSeen]) set.clear();
+}
+
+/**
+ * `welcome_sent`, from where a run's reply is posted: the run is the one a person's first delivery woke, under that
+ * person. Inside the post's transaction, so the event commits with the message.
+ */
+export async function welcomeSent(db: Executor, input: { orgId: string; runId: string; agentId: string }) {
+  if (!enabled || seenBefore(welcomedSeen, input.runId)) return;
+  try {
+    // A savepoint, as in `productEvent`: a failed read leaves the post's transaction as it was.
+    const userId = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ userId: schema.firstDeliveries.userId })
+        .from(schema.firstDeliveries)
+        .where(and(eq(schema.firstDeliveries.orgId, input.orgId), eq(schema.firstDeliveries.runId, input.runId)));
+      return row?.userId ?? null;
+    });
+    await productEvent(db, {
+      orgId: input.orgId,
+      userId,
+      event: "welcome_sent",
+      props: { agent: input.agentId },
+      once: `${input.orgId}:${userId}`,
+    });
+  } catch {
+    // Analytics never fails what it describes.
+  }
+}
+
+/**
+ * `welcome_replied`, from a person's message in a DM: the conversation holds their welcome (a reply its first
+ * delivery's run posted there), sent before this message and at most `WELCOME_REPLY_DAYS` before it.
+ */
+export async function welcomeReplied(
+  db: Executor,
+  input: { orgId: string; userId: string; channelId: string; at: Date },
+) {
+  const { orgId, userId, channelId, at } = input;
+  if (!enabled || repliedSeen.has(`${orgId}:${userId}`)) return;
+  const fd = schema.firstDeliveries;
+  const m = schema.messages;
+  try {
+    const [row] = await db
+      .select({ agentId: fd.agentId })
+      .from(fd)
+      .where(
+        and(
+          eq(fd.orgId, orgId),
+          eq(fd.userId, userId),
+          sql`${fd.firedAt} > ${new Date(at.getTime() - WELCOME_REPLY_DAYS * 86_400_000).toISOString()}::timestamptz`,
+          sql`exists (select 1 from ${m} where ${m.orgId} = ${orgId} and ${m.channelId} = ${channelId}
+            and ${m.agentRunId} = ${fd.runId} and ${m.createdAt} < ${at.toISOString()}::timestamptz)`,
+        ),
+      );
+    if (!row) return;
+    seenBefore(repliedSeen, `${orgId}:${userId}`);
+    await productEvent(db, {
+      orgId,
+      userId,
+      event: "welcome_replied",
+      props: { agent: row.agentId },
+      once: `${orgId}:${userId}`,
+    });
+  } catch {
+    // Analytics never fails what it describes.
+  }
+}
+
+/**
+ * `connector_tool_used`, from the Tool Gateway: a connected app's tool answered without an error in a run a person of
+ * the workspace is behind (`person`, read by `authority` once per run). `connector` is the key its usage counts under,
+ * or `custom` for a server a workspace named itself (its hostname may name a customer).
+ */
+export async function connectorToolUsed(
+  db: Executor,
+  input: {
+    orgId: string;
+    runId: string;
+    agentId: string;
+    connector: string;
+    person: () => Promise<string | null>;
+  },
+) {
+  if (!enabled || seenBefore(runsSeen, input.runId)) return;
+  try {
+    const userId = await input.person();
+    if (!userId || seenBefore(usedSeen, `${input.orgId}:${userId}`)) return;
+    await productEvent(db, {
+      orgId: input.orgId,
+      userId,
+      event: "connector_tool_used",
+      props: { agent: input.agentId, connector: input.connector },
+      once: `${input.orgId}:${userId}`,
     });
   } catch {
     // Analytics never fails what it describes.

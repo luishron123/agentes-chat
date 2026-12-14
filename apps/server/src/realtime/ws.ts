@@ -9,6 +9,7 @@ import {
   orgTopic,
   type Presence,
   type PubSub,
+  personTopic,
   type RateLimiter,
   STREAM_LIMITS,
   type Unsubscribe,
@@ -997,6 +998,10 @@ export function createRealtime(deps: RealtimeDeps) {
             }
           }),
           deps.pubsub.subscribe(userTopic(orgId, user.id), (event) => {
+            if (ws.readyState === 1) sendEvent(ws, event, { scope: "user" });
+          }),
+          // The person's own, whichever workspace this socket is for (a connector sign-in's relay, ADR 0299).
+          deps.pubsub.subscribe(personTopic(user.id), (event) => {
             if (ws.readyState === 1) sendEvent(ws, event, { scope: "user" });
           }),
         );

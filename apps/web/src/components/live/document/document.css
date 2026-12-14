@@ -170,7 +170,7 @@
 .lf-doc__body :not(pre) > code {
   padding: 1px 5px;
   border-radius: var(--radius-xs, 4px);
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   color: var(--ink);
   font-size: 0.88em;
 }

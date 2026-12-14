@@ -32,8 +32,10 @@ import {
   compactToolResults,
   cutOldToolSteps,
   cutResultIds,
+  estimateRequestTokens,
   fitContextWindow,
   KEEP_TOOL_STEPS,
+  sentToolSteps,
 } from "../src/context-budget";
 import { addMember, type Fixture, setup } from "./fixtures";
 import { pairMachine } from "./machine-fixtures";
@@ -197,7 +199,7 @@ test("B8: a cut history starts at an anchor that stays while the window slides",
   for (const [k, id] of starts.entries()) expect(ids.indexOf(id as string) - k).toBeLessThan(12);
 });
 
-test("B9: long messages before the last eight read cut, with the id expand reopens them by", async () => {
+test("B9: long messages before the last eight read cut, with the id expand reopens them by; a person's stay whole up to a bound", async () => {
   const at = Date.now() - 60_000;
   const long = "relatório ".repeat(400);
   const history = Array.from(
@@ -205,26 +207,32 @@ test("B9: long messages before the last eight read cut, with the id expand reope
     (_, i) =>
       ({
         id: `00000000-0000-7000-8000-0000000000${String(i).padStart(2, "0")}`,
-        authorType: "person",
-        authorUserId: "u1",
-        authorAgentId: null,
-        body: i === 1 || i === 10 ? long : `m${i}`,
+        ...(i === 1
+          ? { authorType: "agent", authorUserId: null, authorAgentId: "a2" }
+          : { authorType: "person", authorUserId: "u1", authorAgentId: null }),
+        body: i === 1 || i === 2 || i === 10 ? long : i === 3 ? long.repeat(3) : `m${i}`,
         meta: {},
         createdAt: new Date(at + i * 1000),
       }) as unknown as Message,
   );
-  const names = new Map([["u1", "Ana"]]);
+  const names = new Map([
+    ["u1", "Ana"],
+    ["a2", "Bia"],
+  ]);
   const text = JSON.stringify(toTurns(history, "agent", names, history.at(-1)?.id, { cutOld: true }));
   expect(text).toContain(`more characters; expand ${history[1]?.id} reopens it`);
-  // In the last eight: whole.
+  // A person's own message, however old, and any in the last eight: whole.
+  expect(text).not.toContain(`expand ${history[2]?.id}`);
   expect(text).not.toContain(`expand ${history[10]?.id}`);
-  expect(text.split(long).length - 1).toBe(1);
+  expect(text.split(long).length - 1).toBe(2);
+  // Except a pasted log or document past LONG_OLD_PERSON_MESSAGE: it would ride whole in every later run.
+  expect(text).toContain(`more characters; expand ${history[3]?.id} reopens it`);
   // The cut moves at anchors, a few messages at a time: the cached history changes on few runs, not on every one.
   const reports = Array.from(
     { length: 40 },
     (_, i) =>
       ({
-        ...history[0],
+        ...history[1],
         id: `00000000-0000-7000-8000-${i.toString(16).padStart(12, "0")}`,
         body: long,
         createdAt: new Date(at + i * 1000),
@@ -332,6 +340,15 @@ test("B12: old tool calls and results read cut, reopened by expand; the last ste
   expect(size(cut)).toBeLessThan(size(run) * 0.8);
 });
 
+test("B12: another provider's run reads every tool result whole until it passes a quarter of its window", () => {
+  const run = toolRun(14);
+  expect(sentToolSteps(run, withExpand, "gpt-6-sol")).toBe(run);
+  // The agent's smaller limit is the window it reads.
+  const tight = 2 * estimateRequestTokens({ system: [], messages: run });
+  expect(sentToolSteps(run, withExpand, "gpt-6-sol", tight)).toEqual(cutOldToolSteps(run, withExpand));
+  expect(sentToolSteps(run, withExpand, "claude-sonnet-5-5", tight)).toBe(run);
+});
+
 test("B12: a compaction that removes old results keeps every cut one's text whole for expand", async () => {
   const run = toolRun(14);
   // A screenshot on a cut result: the only part of it a compaction may still take.
@@ -359,7 +376,13 @@ test("B12: a compaction that removes old results keeps every cut one's text whol
   for (const id of cut) expect(results.get(id)?.content, id).toBe(`linha ${id.slice(6)} `.repeat(400));
   expect(results.get("toolu_0")?.images).toBeUndefined();
   // A result the view shows whole may still go, with the placeholder.
-  expect([...(fitted?.removed ?? [])].some((id) => results.get(id)?.content.startsWith("[Result removed"))).toBe(true);
+  const placeholder = [...(fitted?.removed ?? [])]
+    .map((id) => results.get(id)?.content ?? "")
+    .find((c) => c.includes("[Removed to save space"));
+  // Its start and end, the call's name, and that only a new call brings the middle back.
+  expect(placeholder).toMatch(
+    /^.{500}\n\[…\]\n.{100}\n\[Removed to save space: \d+ of this \w+ result's \d+ characters, in the middle\. They can't be reopened: call the tool again only if you need them\.\]$/s,
+  );
 });
 
 /** Fixture @dev thinking with an OpenAI model (`f.openaiProvider` answers). */
@@ -375,7 +398,7 @@ async function devOnOpenAi(fx: Fixture) {
     .where(eq(schema.agents.id, fx.agent.id));
 }
 
-const logPage = (i: number) => `log ${i}: ${"erro de conexão ".repeat(300)}`;
+const logPage = (i: number) => `log ${i}: ${"erro de conexão ".repeat(1300)}`;
 
 /** An agent with a tool that reads long deploy log pages. */
 const logReads = () => ({
@@ -430,8 +453,9 @@ test("B12: an agent that needs a cut tool result calls expand and reads it whole
           ? { chunks: [], toolUses: [{ id: "toolu_expand", name: "expand", input: { item_id: "toolu_read_1" } }] }
           : { chunks: ["ok"] },
   });
-  // Claude's own API never cuts (above): another provider's does.
+  // Claude's own API never cuts (above): another provider's does, once the run passes a quarter of its window.
   await devOnOpenAi(f);
+  await f.db.update(schema.agents).set({ contextTokens: 200_000 }).where(eq(schema.agents.id, f.agent.id));
   await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
     body: "@dev lê os logs",
   });

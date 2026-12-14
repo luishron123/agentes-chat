@@ -64,7 +64,7 @@ describe("an account's lines", () => {
   test("the state line: signed out, at the limit, close to it, only its owner; nothing while fine", async () => {
     const t = await translator("pt-BR");
     expect(hubState(t, "pt-BR", account({ status: "signed_out" }), NOW)).toEqual({
-      text: "Saiu da conta",
+      text: "Desconectado",
       tone: "amber",
     });
     // Claude put it on hold: said before its usage, which no turn can change now.

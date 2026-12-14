@@ -221,6 +221,10 @@ describe("push text", () => {
     );
     expect(renderPush("en", { ...worded, titleIn }).body).toBe("Deploy the api");
     expect(renderPush("en", { kind: "dm", waiting: false, actorType: "user", text: "hi" }).title).toBe("Someone");
+    // An agent's DM sent for someone else says for whom, so it never reads as the agent's own.
+    expect(
+      renderPush("pt-BR", { kind: "dm", waiting: false, actorName: "Lodi", onBehalfOf: "Ana", text: "oi" }),
+    ).toEqual({ title: "Lodi", body: "Em nome de Ana: oi" });
     expect(renderPush("pt-BR", { kind: "routine_waiting_plan", waiting: false, title: "Deploys" })).toEqual({
       title: "Uma rotina está esperando o plano renovar",
       body: "Deploys · Ela roda quando ele renovar.",
@@ -232,7 +236,7 @@ describe("push text", () => {
   test("widgets and dashboards: the alert in the agent's words, why a widget didn't update, a board to publish", () => {
     const alert = renderPush("pt-BR", {
       kind: "widget_alert",
-      waiting: true,
+      waiting: false,
       actorName: "Theo",
       actorType: "agent",
       label: "Vendas hoje",

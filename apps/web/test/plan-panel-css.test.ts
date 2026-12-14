@@ -97,14 +97,15 @@ test("what ships rests a chosen control's neighbours on its pressed face, and a 
   expect(sunken.length).toBeGreaterThan(0);
   expect(sunken.filter((s) => chosen.some((base) => s === base || s.startsWith(`${base}[`)))).toEqual([]);
 
-  // A tile resting sunken on an option card is the chosen card's pressed face, as light's sunken is.
+  // A tile resting sunken on an option card (the tray in dark, where the sunken tone is a hole) is the chosen card's
+  // pressed face, as light's sunken is.
   const background = (selector: string) =>
     declarations(css, selector)
       .filter(([p]) => p === "background")
       .at(-1)?.[1];
   for (const tile of [".audience-card__icon", ".agp-wdlg__key"])
     expect([background(tile), background(`.ac-optrow[data-state="checked"] ${tile}`)]).toEqual([
-      "var(--surface-sunken)",
+      "var(--tray,var(--surface-sunken))",
       "var(--chosen-bg)",
     ]);
 });

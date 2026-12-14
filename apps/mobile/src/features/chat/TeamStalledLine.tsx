@@ -2,7 +2,6 @@ import { useAgentStatuses } from "@agenteschat/client";
 import { can } from "@agenteschat/client/lib/permissions";
 import { budgetPausedIds, budgetStalledText } from "@agenteschat/client/lib/team-watch";
 import { useTranslation } from "react-i18next";
-import { StyleSheet } from "react-native";
 import { useOrg } from "@/providers/org";
 import { Notice, Text } from "@/ui";
 import { router } from "@/ui/navigation";
@@ -28,9 +27,6 @@ export function TeamStalledLine() {
       }
     >
       <Text variant="small" tone="ink2">
-        <Text variant="small" tone="ink2" style={styles.strong}>
-          {t("channel.teamStalled")}
-        </Text>{" "}
         {budgetStalledText(
           t,
           paused.map((a) => a.name),
@@ -39,7 +35,3 @@ export function TeamStalledLine() {
     </Notice>
   );
 }
-
-const styles = StyleSheet.create({
-  strong: { fontWeight: "600" },
-});

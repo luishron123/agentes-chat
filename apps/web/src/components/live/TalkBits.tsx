@@ -14,11 +14,11 @@ import { artifactPlace } from "@agenteschat/client/lib/drive";
 import { joinNames } from "@agenteschat/client/lib/format";
 import type { OpenTarget } from "@agenteschat/client/lib/notifications";
 import { Icon } from "@agenteschat/ui";
-import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useMaybeArtifactViewer } from "@/components/artifacts/viewer-context";
 import { useOrg } from "@/components/org-context";
+import { PlaceLink } from "@/components/PlaceLink";
 import { useDirectory } from "@/hooks/useDirectory";
 import { TYPED_VALUES } from "@/i18n";
 import { useOpenLive } from "./open";
@@ -171,21 +171,6 @@ export function useMadeFrom(artifact: Artifact | null | undefined): MadeFrom | n
     } else place = t("live.shell.meta.inConversation");
   }
   return { by, name, place, link: place ? artifactPlace(artifact) : null, imported: importedFrom(artifact) };
-}
-
-/** A link to a conversation (`OpenTarget`), in the house link style; its words come from `Trans`. */
-function PlaceLink({ target, children }: { target: OpenTarget; children?: ReactNode }) {
-  const { org } = useOrg();
-  return (
-    <Link
-      to={target.to as never}
-      params={{ orgId: org.id, ...("params" in target ? target.params : {}) } as never}
-      search={(("search" in target && target.search) || {}) as never}
-      className="ac-link"
-    >
-      {children}
-    </Link>
-  );
 }
 
 /**

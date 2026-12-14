@@ -418,8 +418,8 @@ describe("Run on this Mac, in three steps", () => {
         await press("Run free on this Mac");
         await until(() => step() === "owner");
         expect(el.querySelector(".dk-first__card .dk-first__art .ac-place")?.getAttribute("data-place")).toBe("here");
-        // Only on this Mac at first (Tailscale isn't on): two steps until the phone and the team are chosen.
-        expect(counter()).toBe("Run on this Mac · 1 of 2");
+        // Tailscale isn't on: how the phone and the team get here may still come, so it counts from the start.
+        expect(counter()).toBe("Run on this Mac · 1 of 3");
         expect(title()).toBe("Who will be the owner?");
         expect(lead()).toBe(
           "You sign in with this email and invite whoever you want later. Everything is kept on this Mac.",
@@ -449,7 +449,7 @@ describe("Run on this Mac, in three steps", () => {
       async (screen) => {
         const { el, counter, title, lead } = screen;
         await toWhere(screen);
-        expect(counter()).toBe("Run on this Mac · 2 of 2");
+        expect(counter()).toBe("Run on this Mac · 2 of 3");
         expect(title()).toBe("Where will you use it?");
         expect(lead()).toBe("You can change it anytime.");
         const rows = [...el.querySelectorAll(".dk-first__picks > .dk-first__pick")];
@@ -467,7 +467,7 @@ describe("Run on this Mac, in three steps", () => {
         ]);
         // No cards and no tags: the rows are the list.
         expect(el.querySelector(".dk-first__picks .dk-card, .dk-first__picks .ac-chip")).toBeNull();
-        // The phone and the team chosen: a third step counts.
+        // The count holds whichever row is chosen.
         await act(async () => (el.querySelector("#where-everywhere") as HTMLElement).click());
         expect(counter()).toBe("Run on this Mac · 2 of 3");
       },
@@ -856,7 +856,7 @@ describe("Setting everything up", () => {
         const reach = stepOf(el, "Turning on access from anywhere") as HTMLElement;
         expect(reach.dataset.state).toBe("active");
         expect(reach.querySelector(".dk-first__ask")?.textContent).toStartWith(
-          "One click left. On the Tailscale page that opened, click Enable.",
+          "One click left. On the Tailscale page that opened, click Enable to secure your address.",
         );
         expect([...reach.querySelectorAll(".dk-first__ask b")].map((b) => b.textContent)).toEqual([
           "One click left.",
@@ -964,11 +964,16 @@ describe("Done, take it to your phone", () => {
           expect(el.querySelector('.dk-first__qr svg[role="img"]')?.getAttribute("aria-label")).toBe(
             "QR code to sign in on your phone",
           );
-          expect([...el.querySelectorAll(".dk-first__numbered > li > b")].map((b) => b.textContent)).toEqual([
+          // Titles only: why Tailscale too is behind its ⓘ.
+          expect([...el.querySelectorAll(".dk-first__numbered > li b")].map((b) => b.textContent)).toEqual([
             "Install the agentes.chat app",
             "Install Tailscale and sign in with the same account",
             "Point the camera at the code",
           ]);
+          expect(el.querySelector(".dk-first__numbered small")).toBeNull();
+          expect(el.querySelector(".dk-first__numbered .ac-hint")?.getAttribute("aria-label")).toBe(
+            "About Install Tailscale and sign in with the same account",
+          );
           expect(el.querySelector(".dk-first__addr")?.textContent).toBe("Your address: ana-mac.tail1234.ts.netCopy");
           expect(el.querySelector(".dk-first__addr b")?.textContent).toBe("ana-mac.tail1234.ts.net");
           await press("Copy");

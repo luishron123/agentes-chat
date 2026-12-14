@@ -6,13 +6,11 @@ import {
   codeSessionContext,
   codeSessionFile,
   codeStartOptions,
-  createCodeSuggestionToolSource,
   drainOutbox,
   insertMessage,
   orgOverview,
   postPersonMessage,
   resolveBrain,
-  SUGGEST_CODE_SESSION_TOOL,
   saveCodeSessionFile,
   type ToolContext,
   updateSandboxSettings,
@@ -205,21 +203,11 @@ describe("who can have a session", () => {
     expect(await worksInSessions(f.db, { ...agent, brain: "model", machineId: mac })).toBe(false);
   });
 
-  test("an API agent with Run code on a computer: Code offers it, it starts sessions and suggests them", async () => {
+  test("an API agent with Run code on a computer: Code offers it and it starts sessions", async () => {
     f = await setup({ machines: true, reply: () => ({ chunks: ["ok"] }) });
     await connectedComputer(f);
-    const ctx = {
-      db: f.db,
-      orgId: f.org.id,
-      agentId: f.agent.id,
-      runId: "r",
-      channelId: f.general.id,
-      threadRootId: "",
-      background: false,
-    } as ToolContext;
     expect((await orgOverview(f.db, f.owner.id, f.org.id)).code).toBe(true);
     expect((await codeStartOptions(f.db, f.owner.id, f.org.id)).agents.map((a) => a.agentId)).toEqual([f.agent.id]);
-    expect((await createCodeSuggestionToolSource().tools(ctx)).map((t) => t.name)).toEqual([SUGGEST_CODE_SESSION_TOOL]);
 
     // Run code denied: no session.
     await f.db.insert(schema.agentScopes).values({
@@ -229,7 +217,6 @@ describe("who can have a session", () => {
       scope: "deny:run_code",
     });
     expect((await codeStartOptions(f.db, f.owner.id, f.org.id)).agents).toEqual([]);
-    expect((await createCodeSuggestionToolSource().tools(ctx)).map((t) => t.name)).toEqual([]);
   });
 
   test("the workspace's code environment off: no session for an API agent", async () => {

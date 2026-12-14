@@ -31,7 +31,7 @@ import { FirstRunCard, useFirstRun } from "@/components/FirstRun";
 import { useOrg } from "@/components/org-context";
 import { AuthorStatus } from "@/components/Presence";
 import { ProfileTrigger } from "@/components/ProfileCard";
-import { RequestCard, RequestChoices, RequestKeys, RequestNote } from "@/components/RequestCard";
+import { AnswerWords, RequestCard, RequestChoices, RequestKeys, RequestNote } from "@/components/RequestCard";
 import { TextAction } from "@/components/UsagePauseCard";
 import { useDirectory } from "@/hooks/useDirectory";
 import { lookOf } from "@/lib/look";
@@ -173,6 +173,7 @@ function StyleCard({
   const toast = useToast();
   const save = useSetAgentStyle(org.id);
   const question = t("rightHand.intro.style.question");
+  const answer = picked ? t(`rightHand.intro.style.${picked}`) : "";
   const pick = (style: AgentStyle) =>
     save.mutate(style, {
       onSuccess: () => onPicked(style),
@@ -195,8 +196,8 @@ function StyleCard({
               text: (
                 <Trans
                   i18nKey="question.answeredByYou"
-                  values={{ answer: t(`rightHand.intro.style.${picked}`) }}
-                  components={{ b: <b /> }}
+                  values={{ answer }}
+                  components={{ b: <AnswerWords text={answer} /> }}
                 />
               ),
             }

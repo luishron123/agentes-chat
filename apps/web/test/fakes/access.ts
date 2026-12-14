@@ -197,7 +197,7 @@ export function createFakeAccess(
   /** Who is asking: someone else's personal connection shows (bare) only with `others` and while the agent holds it. */
   meId: () => string | null = () => null,
 ): ApiClient["access"] & {
-  /** A new connection, as the backend gives it (`grantToEveryAgent`): every agent's, whole. */
+  /** A new connection, as the backend gives it (`grantInitialAccess`): every agent's, whole. */
   connected: (connectionId: string, agentIds: string[]) => void;
   /** The agents that hold a connection (someone else's personal row says only this). */
   holders: (connectionId: string) => string[];

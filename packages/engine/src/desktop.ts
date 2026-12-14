@@ -30,7 +30,7 @@ import {
 } from "./browser/handoff";
 import { HANDOFF_KEEPALIVE_MS } from "./browser/live";
 import { agentPicture } from "./browser/pictures";
-import { TtlCache } from "./cache";
+import { cachesEnabled, TtlCache } from "./cache";
 import { auditPhoneStream, authorizePhoneStream, recheckPhoneStream } from "./devices";
 import { ForbiddenError, NotFoundError } from "./errors";
 import { agentHolds, type HoldView, holdView, liveHold, releaseHold } from "./machine-holds";
@@ -311,6 +311,11 @@ export interface DesktopDeps {
   streams?: Pick<StreamBroker, "count">;
 }
 
+/** Short-TTL cache for sidebar peek status RPCs so switching between Agent DMs doesn't block on repeated runner calls. */
+const PEEK_STATUS_TTL_MS = 5_000;
+const PEEK_STATUS_TIMEOUT_MS = 1_500;
+const peekSessionStatusCache = new Map<string, { running: boolean; startedAt: string | null; expires: number }>();
+
 /** The REST reaches a computer through whichever server holds its socket (`hub.call`), unlike a stream. */
 const ANYWHERE = { isLocal: () => true };
 const NO_SCREEN = ["no_agent", "no_desktop", "no_computer", "no_home", "not_allowed"];
@@ -400,16 +405,34 @@ export async function desktopStatus(
   let startedAt: string | null = null;
   // A seat not made yet has no screen running: nothing is asked of the computer for it.
   if ("machineId" in desktop && desktop.agent && deps.hub) {
-    try {
-      const reply = await deps.hub.call<"desktop.session.status">(
-        desktop.machineId,
-        { op: "desktop.session.status", agent: desktop.agent },
-        { timeoutMs: 5_000 },
-      );
-      running = reply.running;
-      startedAt = reply.startedAt ?? null;
-    } catch {
-      // Not known now: a stream finds out (and starts it).
+    const cacheKey = `${desktop.machineId}:${desktop.agent.id}`;
+    const hit = peek && cachesEnabled() ? peekSessionStatusCache.get(cacheKey) : undefined;
+    if (hit && hit.expires > Date.now()) {
+      running = hit.running;
+      startedAt = hit.startedAt;
+    } else {
+      try {
+        const reply = await deps.hub.call<"desktop.session.status">(
+          desktop.machineId,
+          { op: "desktop.session.status", agent: desktop.agent },
+          { timeoutMs: peek ? PEEK_STATUS_TIMEOUT_MS : 5_000 },
+        );
+        running = reply.running;
+        startedAt = reply.startedAt ?? null;
+        if (peek && cachesEnabled()) {
+          if (peekSessionStatusCache.size >= 2_000) {
+            const oldest = peekSessionStatusCache.keys().next().value;
+            if (oldest !== undefined) peekSessionStatusCache.delete(oldest);
+          }
+          peekSessionStatusCache.set(cacheKey, {
+            running,
+            startedAt,
+            expires: Date.now() + PEEK_STATUS_TTL_MS,
+          });
+        }
+      } catch {
+        // Not known now: a stream finds out (and starts it).
+      }
     }
   }
   const reasonOf = (t: StreamTarget) => ("refused" in t ? t.reason : null);

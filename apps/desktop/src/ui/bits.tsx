@@ -1,11 +1,10 @@
-import type { ControlAgent, ControlStatus } from "@agenteschat/adapters/runner-control";
+import type { ControlAgent } from "@agenteschat/adapters/runner-control";
 import { helpUrl } from "@agenteschat/client/lib/server";
 import type { HelpSlug } from "@agenteschat/i18n/help";
 import {
   type AgentState,
   Avatar,
   Button,
-  Chip,
   ComputerPortrait,
   type ComputerState,
   CountChip,
@@ -265,38 +264,3 @@ export function MenuRow({
 
 /** A quiet count in Doto ("Agora 3"). */
 export const Count = ({ n }: { n: number }) => (n > 0 ? <CountChip size="sm">{n}</CountChip> : null);
-
-/** How an organization's connection reads, as a chip with an icon (never a colored dot). */
-export function ConnectionChip({ status, running }: { status: ControlStatus | null; running: boolean }) {
-  const { t } = useTranslation();
-  if (!running || !status) return <Chip icon="spinner">{t("desktop.status.starting")}</Chip>;
-  if (status.paused.paused) return <Chip icon="pause">{t("desktop.status.paused")}</Chip>;
-  switch (status.connection) {
-    case "online":
-      return (
-        <Chip icon="check" tone="done">
-          {t("desktop.status.connected")}
-        </Chip>
-      );
-    case "connecting":
-      return <Chip icon="spinner">{t("desktop.status.connecting")}</Chip>;
-    case "refused":
-      return (
-        <Chip icon="alert" tone="waiting">
-          {t("desktop.status.refused")}
-        </Chip>
-      );
-    case "outdated":
-      return (
-        <Chip icon="download" tone="waiting">
-          {t("desktop.status.outdated")}
-        </Chip>
-      );
-    default:
-      return (
-        <Chip icon="cloud" tone="waiting">
-          {t("desktop.status.offline")}
-        </Chip>
-      );
-  }
-}

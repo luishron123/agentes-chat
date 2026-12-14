@@ -10,7 +10,7 @@ import { ChartCard } from "./ChartCard";
 import { CodeCard } from "./CodeCard";
 import { keepOpen, keptOpen } from "./kept-sizes";
 import { blockGap, blocksOf, CHAT_TEXT_MAX_SCALE, type ChatText, type Inline } from "./logic";
-import { useRowLook } from "./look";
+import { useRowLook, WordsSurfaceContext } from "./look";
 import { Spans } from "./MessageSpans";
 import { TableCard } from "./TableCard";
 
@@ -63,7 +63,9 @@ export const MessageText = memo(function MessageText({
   const line = card ? styles.lineCard : small ? undefined : (sized ?? styles.line);
   const fit = sized ? { maxFontSizeMultiplier: CHAT_TEXT_MAX_SCALE } : {};
   const spans = (inline: Inline[]) => <Spans inline={inline} channelRefs={channelRefs} everyone={everyone} ink={ink} />;
-  const tone = muted ? "muted" : "ink";
+  // A conversation's words in the near-black ink: the pure one read harsh on a bubble's gray, and left the name no
+  // darker than what it heads.
+  const tone = muted ? "muted" : sized ? "ink2" : "ink";
   // A list's marker stands in the middle of its first line.
   const lineHeight = sized?.lineHeight ?? (card ? CARD_LINE : small ? SMALL_LINE : styles.line.lineHeight);
   const headed = [
@@ -88,8 +90,15 @@ export const MessageText = memo(function MessageText({
           case "table":
             return (
               // biome-ignore lint/suspicious/noArrayIndexKey: the blocks of one text, in order
-              <View key={i} style={[above, ink ? [styles.cut, { backgroundColor: c.bg }] : null]}>
-                <TableCard header={b.header} rows={b.rows} align={b.align} />
+              <View key={i} style={[above, ink ? [styles.cut, styles.cutRoom, { backgroundColor: c.bg }] : null]}>
+                {ink ? (
+                  // On the page's color here, not the bubble's: the table paints that under what passes it.
+                  <WordsSurfaceContext.Provider value={c.bg}>
+                    <TableCard header={b.header} rows={b.rows} align={b.align} />
+                  </WordsSurfaceContext.Provider>
+                ) : (
+                  <TableCard header={b.header} rows={b.rows} align={b.align} />
+                )}
               </View>
             );
           case "heading":

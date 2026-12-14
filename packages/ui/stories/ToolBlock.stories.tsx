@@ -44,7 +44,7 @@ const lines: ToolBlockItem[] = [
       time: "0.4 s",
     },
   },
-  { kind: "line", line: { key: "d", state: "stop", logo, label: "Deployed to Acme", time: "—" } },
+  { kind: "line", line: { key: "d", state: "stop", logo, label: "Deployed to Acme" } },
   { kind: "line", line: { key: "e", state: "run", logo, label: "Checking the logs…" } },
 ];
 
@@ -62,7 +62,8 @@ const meta = {
   ],
   args: {
     logos: [logo],
-    head: { text: "Used 6 tools", count: "6 steps", time: "14 s", state: "done" },
+    // Done, as the app sends it: the words and the time, no mark (a mark says it still works, or how it stopped).
+    head: { text: "Used 6 tools", time: "14 s" },
     items: lines,
     label: "What Atlas did",
     color: "violet",
@@ -98,7 +99,7 @@ export const WorkingOpen: Story = {
 };
 export const Failed: Story = {
   args: {
-    head: { text: "Used 2 tools", state: "fail", time: "3 s" },
+    head: { text: "Used 2 tools", time: "3 s" },
     defaultOpen: true,
     items: [lines[0], lines[3]] as ToolBlockItem[],
   },
@@ -143,9 +144,7 @@ export const LongText: Story = {
     defaultOpen: true,
     head: {
       text: "Used a great many tools to read every file of the Acme monorepo and all of its pull requests",
-      count: "128 steps",
       time: "1 h 2 min",
-      state: "done",
     },
     items: [
       {
@@ -165,6 +164,18 @@ export const LongText: Story = {
       },
     ],
   },
+};
+/** In a narrow card (a phone, a thread beside the conversation) what a call came to drops under its words. */
+export const LongTextNarrow: Story = {
+  ...LongText,
+  name: "Long text, narrow",
+  decorators: [
+    (Story) => (
+      <div style={{ width: 340, maxWidth: "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
 };
 export const Link: Story = {
   render: () => (

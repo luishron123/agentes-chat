@@ -182,8 +182,40 @@ test("a chat turn's guard: init with only the meta-tools and our server; a tool 
     message: { content: [{ type: "tool_use", name, input }] },
   });
   expect(grokChatBreach(call("use_tool", { tool_name: `${CODEX_MCP_SERVER}__post_message` }), true)).toBeNull();
-  expect(grokChatBreach(call("use_tool", { tool_name: "linear__save_issue" }), true)).toContain("isn't ours");
+  expect(grokChatBreach(call("use_tool", { tool_name: `mcp__${CODEX_MCP_SERVER}__run_code` }), true)).toBeNull();
+  // A bare name or our directory's own input shape: only our bridge serves MCP tools here (the `init` check).
+  expect(grokChatBreach(call("use_tool", { tool_name: "run_code" }), true)).toBeNull();
+  expect(grokChatBreach(call("use_tool", { name: "run_code", input: { code: "1" } }), true)).toBeNull();
+  expect(grokChatBreach(call("use_tool", { tool_name: "linear__save_issue" }), true)).toContain(
+    "isn't ours (linear__save_issue)",
+  );
+  expect(grokChatBreach(call("use_tool", { tool_name: "mcp__linear__save_issue" }), true)).toContain("isn't ours");
   expect(grokChatBreach(call("use_tool", { arguments: {} }), true)).toContain("isn't ours");
+  // Grok's own built-ins, another server's tool in any spelling, or no usable name: stopped.
+  for (const input of [
+    { tool_name: "run_terminal_command" },
+    { tool_name: "read_file" },
+    { tool_name: "web_fetch" },
+    { tool_name: "use_tool" },
+    { server: "linear", tool: "save_issue" },
+    { server_name: "linear", tool_name: "save_issue" },
+    { tool_name: "linear.save_issue" },
+    { tool_name: "linear/save_issue" },
+    { tool_name: "MCPTool(linear__x)" },
+    { tool_name: "" },
+    { arguments: "{}" },
+    { tool_name: "run_code", other: "linear__save_issue" },
+  ])
+    expect(grokChatBreach(call("use_tool", input), true)).toContain("isn't ours");
+  // Our directory's own `use_tool` (the name clashes with Grok's): fine only when what it runs is ours.
+  expect(grokChatBreach(call("use_tool", { tool_name: "use_tool", arguments: { tool: "run_code" } }), true)).toBeNull();
+  for (const inner of [{ tool: "read_file" }, { tool: "linear__save_issue" }, {}, "{}"])
+    expect(grokChatBreach(call("use_tool", { tool_name: "use_tool", arguments: inner }), true)).toContain("isn't ours");
+  // The reason names the tool, never an argument's value.
+  expect(grokChatBreach(call("use_tool", { tool_name: "web_fetch", url: "secret_value" }), true)).not.toContain(
+    "secret_value",
+  );
+  expect(grokChatBreach(call("use_tool", { server: CODEX_MCP_SERVER, tool_name: "post_message" }), true)).toBeNull();
   expect(grokChatBreach(call("run_terminal_command", { command: "cat auth.json" }), true)).toContain(
     "run_terminal_command",
   );

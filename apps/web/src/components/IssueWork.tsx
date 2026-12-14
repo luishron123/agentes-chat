@@ -19,6 +19,7 @@ import { useInPlace } from "@/components/InPlace";
 import { useOrg } from "@/components/org-context";
 import { useDirectory } from "@/hooks/useDirectory";
 import { inPlaceClick } from "@/lib/navigate";
+import { softBreaks } from "@/lib/soft-breaks";
 import "./issue-work.css";
 
 /**
@@ -203,7 +204,7 @@ function TaskViewChip({ id, number }: { id: string; number: number }) {
     >
       <Icon name="issues" size={14} />
       <span className="iw-chip__t iw-chip__t--wrap">
-        <span className="tabular">#{number}</span> {issue.data?.title}
+        <span className="tabular">#{number}</span> {softBreaks(issue.data.title)}
       </span>
     </Link>
   );

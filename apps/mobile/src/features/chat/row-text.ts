@@ -9,7 +9,8 @@ import { reminderBody } from "@agenteschat/client/lib/routines";
 import { listedText } from "@agenteschat/client/lib/voice";
 import { splitCanceled } from "@agenteschat/client/lib/work";
 import type { TFunction } from "i18next";
-import { agentsByHandleIn, blocksOf, hidesBody } from "./logic";
+import { agentsByHandleIn, BLOCKS_KEPT_CHARS, blocksOf, hidesBody } from "./logic";
+import type { Row } from "./screen/rows";
 
 /**
  * A message's words as its row shows them, worked out once per message and kept with it (by the message itself: a
@@ -112,36 +113,90 @@ export interface RowReads {
 }
 
 /** How long one idle slice of `prepareRows` works before it gives the thread back (ms). */
-const SLICE_MS = 6;
+const SLICE_MS = 3;
+/** A few screens in either direction. Warming the whole history evicts the very blocks a scroll reaches first. */
+const REACH = 36;
 
 /**
- * Works out the words of `messages` ahead (`rowWordsOf`, `rowWideOf`, whether they mention me, their text's blocks), a
- * few at a time from `whenIdle` slices, newest first (the rows a scroll up reaches first). Returns what stops it.
+ * Start at the first visible row, alternating above and below it. At either end use the rest of the budget on the
+ * other side. Read the position only once the list is idle, after it has placed any newly loaded history.
  */
 export function prepareRows(
-  messages: readonly Message[],
+  rows: readonly Row[],
+  reads: RowReads,
+  whenIdle: (run: () => void) => () => void,
+  firstVisible: () => number | undefined = () => undefined,
+): () => void {
+  return prepareMessages(
+    rows.length,
+    (i) => {
+      const row = rows[i];
+      return row?.kind === "message" ? row.message : undefined;
+    },
+    reads,
+    whenIdle,
+    firstVisible,
+  );
+}
+
+/** A short tail from each recent conversation already on the phone. Never load a page to prepare it.
+ * Each page is in reading order. The newest visible words take priority over older thread replies. */
+export function prepareOpenings(
+  pages: readonly (readonly Message[])[],
   reads: RowReads,
   whenIdle: (run: () => void) => () => void,
 ): () => void {
+  const latest: Message[] = [];
+  for (const page of pages) {
+    for (let i = page.length - 1, left = 12; i >= 0 && left > 0; i--, left--) {
+      const message = page[i];
+      if (message && !message.threadId) latest.push(message);
+    }
+    if (latest.length >= REACH * 2) break;
+  }
+  return prepareMessages(
+    latest.length,
+    (i) => latest[latest.length - i - 1],
+    reads,
+    whenIdle,
+    () => undefined,
+  );
+}
+
+function prepareMessages(
+  count: number,
+  messageAt: (i: number) => Message | undefined,
+  reads: RowReads,
+  whenIdle: (run: () => void) => () => void,
+  firstVisible: () => number | undefined,
+): () => void {
   const now = () => (globalThis.performance as unknown as { now(): number }).now();
-  let at = messages.length - 1;
+  let above: number | undefined;
+  let below = count;
+  let left = Math.min(count, REACH * 2);
   let cancel: (() => void) | null = null;
   const slice = () => {
+    if (above === undefined) {
+      above = Math.max(0, Math.min(firstVisible() ?? count - 1, count - 1));
+      below = above + 1;
+    }
     const until = now() + SLICE_MS;
-    while (at >= 0 && now() < until) {
-      const m = messages[at--];
-      if (!m) continue;
+    while (left > 0 && now() < until) {
+      const up = below >= count || (above >= 0 && left % 2 === 0);
+      const m = messageAt(up ? above-- : below++);
+      left--;
+      if (!m || m.body.length > BLOCKS_KEPT_CHARS) continue;
       try {
         const { body } = rowWordsOf(m, reads.t, reads.language, reads.names);
         rowWideOf(m, reads.t, reads.language, reads.names);
         rowMentionsMe(m, reads.t, reads.language, reads.names, reads.myHandle);
-        if (body) blocksOf(body);
+        if (body && body.length <= BLOCKS_KEPT_CHARS) blocksOf(body);
       } catch {
         // Ahead of time only: the row works it out itself when it draws.
       }
     }
-    cancel = at >= 0 ? whenIdle(slice) : null;
+    cancel = left > 0 ? whenIdle(slice) : null;
   };
-  cancel = whenIdle(slice);
+  if (left > 0) cancel = whenIdle(slice);
   return () => cancel?.();
 }

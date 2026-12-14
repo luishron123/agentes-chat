@@ -67,15 +67,3 @@ export const talkIcon = (kind: TalkKind): IconName =>
         : kind === "page"
           ? "globe"
           : LIVE_ICON[kind];
-
-/** The editors' tools, as line icons with their SF Symbols (the slides and canvas screens' bars and menus). */
-export const LIVE_TOOL_SF = {
-  frame: "rectangle.dashed",
-  note: "note.text",
-  shape: "square.on.circle",
-  textTool: "textformat",
-  follow: "location.north.line",
-  present: "play.rectangle",
-  redo: "arrow.uturn.forward",
-  paste: "doc.on.clipboard",
-} as const satisfies Partial<Record<IconName, SFSymbolName>>;

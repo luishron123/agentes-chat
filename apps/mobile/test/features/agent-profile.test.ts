@@ -487,10 +487,11 @@ describe("Perfil: agora, cada coisa uma vez", () => {
     expect(screen).toContain('onPress={() => openAgentView(id, "memory")}');
     expect(screen).toContain('onPress={() => openAgentView(id, "did")}');
     expect(screen).toContain('router.push({ pathname: "/agent-view/[id]", params: { id, v: view } })');
-    // Who may talk to it and who answers for it, as the web's card; then the message field at the foot.
+    // Who may talk to it and who answers for it, as the web's card; no message field at the foot (a conversation with
+    // it opens from the conversations).
     expect(screen).toContain("{agent ? <AudienceGroup agent={agent} /> : null}");
     expect(screen).toContain('label={t("mobile.agent.responsible")}');
-    expect(screen).toContain('label={t("home.ask.label", agentGrammar(name))}');
+    expect(screen).not.toContain("MessageDock");
     // The request waiting on you as the conversation's card has it: no kind line (no shield, no "Asks your approval"),
     // its title first; a screen reader still hears what it is.
     const waiting = screen.slice(screen.indexOf("<WaitingCard"), screen.indexOf("/>", screen.indexOf("<WaitingCard")));
@@ -505,7 +506,9 @@ describe("Perfil: agora, cada coisa uma vez", () => {
     expect(screen).toContain('!(waitingNow && l.href?.kind === "approval" && l.href.id === waitingNow.id)');
     expect(screen).toContain("statusCardShown(statusLine, { working: busy, asking: asking.length > 0 })");
     // What it works on now: each row led by its face in its aura, never a spinner beside it (ADR 0084 §26).
-    expect(screen).toContain('leading={<Face who={{ type: "agent", id }} size={36} mode="run" live={false} />}');
+    expect(screen).toContain(
+      'leading={<Face who={{ type: "agent", id }} size={GROUPED_ROW.lead} mode="run" live={false} />}',
+    );
     expect(screen).not.toContain("PixelOrbit");
     // One surface level: grouped lists on the gray, no pills, sections or cards of its own.
     expect(screen).not.toContain("NowPill");
@@ -560,20 +563,15 @@ describe("an agent that doesn't answer me", () => {
   const admin = { permissions: ["manage_agents", "talk_to_agents"] } as unknown as OrgSummary;
   const member = { permissions: ["talk_to_agents"] } as unknown as OrgSummary;
 
-  test("the message field on its page opens the locked conversation for who manages it, not for a member outside", async () => {
-    // What the server's `openDm` takes, as text (the screen is a component the tests can't render): whom it answers or
-    // who manages it (its `canManage`) starts one, one already there opens for anyone; editing it alone talks to nobody.
+  test("its page says when a role can't write to it or its plan answers only its owner; the list names it for who manages it", async () => {
+    // As text (the screen is a component the tests can't render).
     const screen = await Bun.file(
       new URL("../../src/features/agents/AgentProfileScreen.tsx", import.meta.url).pathname,
     ).text();
-    expect(screen).toMatch(
-      /const talkable =\s*canTalk\(agent\) \|\|\s*managesAgent\(agent\) \|\|\s*Boolean\(dms\.data\?\.some\(\(d\) => d\.with\.type === "agent" && d\.with\.id === id\)\);/,
-    );
-    // A role that doesn't write to agents in DMs gets the way to its channel instead of the field (ADR 0085 addendum
-    // of 2026-12-02).
+    // A role that doesn't write to agents in DMs gets the way to its channel (ADR 0085 addendum of 2026-12-02).
     expect(screen).toContain("const noDm = Boolean(agent) && canTalk(agent) && !writesDm(org, agent);");
-    // Its plan answering only its owner says so in place of the field too.
-    expect(screen).toContain("const docked = talksHere && talkable && !noDm && !planOnly;");
+    // Its plan answering only its owner says so too.
+    expect(screen).toContain("const planOnly = Boolean(planKeepsOut(agent));");
     // The Agents list still names it for who manages it (the server's `canManage`), its lock saying whom it answers, and
     // for who edits it; "Edit agents" alone doesn't reach someone's private agent (ADR 0085 addendum of 2026-11-17).
     expect(listsAgent(admin, { ...kept, canManage: true })).toBe(true);
@@ -653,6 +651,15 @@ describe("Perfil: the page's order and rhythm", () => {
     // A new agent's checklist is its DM's (ADR 0155 §2): never on its page.
     expect(screen).not.toContain("AgentSetupCard");
     expect(screen).not.toContain("styles.setup");
+  });
+
+  test("what it can use: each built-in area's level in the web's words behind an ⓘ, unless its line already speaks", async () => {
+    const screen = await read("agents/AgentProfileScreen.tsx");
+    expect(screen).toContain("areaLevelText(t, area, level, agentGrammar(name))");
+    expect(screen).toContain('hint: { name: t("common.about", { label: areaName(area) }), text }');
+    expect(screen).toContain("{...areaHelp(u.label.area, u.level)}");
+    // A level set tool by tool has no one sentence: no ⓘ.
+    expect(screen).toContain('level === "some" ? ""');
   });
 
   test("its computer is always there for whoever may watch it: its shape while it loads, the computer until a picture", async () => {

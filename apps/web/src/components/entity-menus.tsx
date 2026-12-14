@@ -1,12 +1,15 @@
 import type { Agent, Channel } from "@agenteschat/client";
 import {
+  useArchiveAgent,
   useArchiveChannel,
   useDms,
   useDuplicateChannel,
   useMarkChannelRead,
+  useMarkChannelUnread,
   useMuteChannel,
   usePeople,
   useRoles,
+  useUnarchiveAgent,
   useUnarchiveChannel,
 } from "@agenteschat/client";
 import { hidesAgentPage } from "@agenteschat/client/lib/agent-facts";
@@ -17,6 +20,7 @@ import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { leavesChannel, managesChannel } from "@agenteschat/client/lib/permissions";
 import { isRightHand } from "@agenteschat/client/lib/right-hand";
 import { leaves, removes } from "@agenteschat/client/lib/roles";
+import { othersWroteLast } from "@agenteschat/client/lib/unread";
 import { isPersonal, modeKey } from "@agenteschat/client/lib/workspace-mode";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -30,6 +34,7 @@ import { useToast } from "@/lib/toast";
 import { useLiveStore } from "@/realtime/context";
 import { useOpenAgentPanel } from "./agent-panel-context";
 import { useChannelActions } from "./channel-actions";
+import { useDeleteAgentDialog } from "./DeleteAgentDialog";
 import { useLeaveChannelWithUndo } from "./LeaveChannelDialog";
 import { useOrg } from "./org-context";
 import { useRemoveMemberDialog } from "./RemoveMember";
@@ -92,23 +97,72 @@ export function useArchiveChannelWithUndo() {
   return { run, pending: archive.isPending };
 }
 
+/**
+ * "Arquivar agente" with "Desfazer" in its toast, from an agent's right click: out of the lists at once, its
+ * conversation or page closed when one was open. Desfazer brings it back where it was.
+ */
+export function useArchiveAgentWithUndo() {
+  const { t } = useTranslation();
+  const { org } = useOrg();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const router = useRouter();
+  const archive = useArchiveAgent(org.id);
+  const unarchive = useUnarchiveAgent(org.id);
+  const run = (agent: Pick<Agent, "id" | "name">) => {
+    const path = router.state.location.pathname;
+    const open = path.includes(`/dm/agent/${agent.id}`) || path.includes(`/agents/${agent.id}`) ? path : null;
+    if (open) void navigate({ to: "/org/$orgId", params: { orgId: org.id } });
+    // The call's own promise, not a mutation callback: Desfazer runs after the menu that archived it closed. A refusal
+    // puts the agent back and says so once, from the app's own handler.
+    void archive.mutateAsync(agent.id).then(
+      () =>
+        toast.show(t("agentPage.archive.done", agentGrammar(agent.name)), "info", {
+          label: t("agentPage.undo"),
+          run: () =>
+            void unarchive.mutateAsync(agent.id).then(
+              () => open && void router.history.push(open),
+              () => undefined,
+            ),
+        }),
+      () => undefined,
+    );
+  };
+  return { run, pending: archive.isPending };
+}
+
 /** "Marcar como lida" for a channel or DM with unread messages (nothing otherwise). */
 function useMarkRead() {
   const { t } = useTranslation();
   const { org } = useOrg();
+  const toast = useToast();
   const mark = useMarkChannelRead(org.id);
-  return (channelId: string | undefined, unread: number): MenuEntry[] =>
-    channelId && unread > 0
-      ? [
-          {
-            kind: "item",
-            id: "mark-read",
-            label: t("contextMenu.markRead"),
-            icon: "check",
-            run: () => mark.mutate(channelId),
-          },
-        ]
-      : [];
+  const unmark = useMarkChannelUnread(org.id);
+  /** `othersWrote`: its newest message is someone else's, so there is something to mark unread. */
+  return (channelId: string | undefined, unread: number, othersWrote: boolean): MenuEntry[] =>
+    !channelId
+      ? []
+      : unread > 0
+        ? [
+            {
+              kind: "item",
+              id: "mark-read",
+              label: t("contextMenu.markRead"),
+              icon: "check",
+              run: () => mark.mutate(channelId),
+            },
+          ]
+        : othersWrote
+          ? [
+              {
+                kind: "item",
+                id: "mark-unread",
+                label: t("contextMenu.markUnread"),
+                icon: "unreads",
+                run: () => unmark.mutate(channelId, { onError: (e) => toast.show(errorText(t, e), "error") }),
+              },
+            ]
+          : [];
 }
 
 /** "Copiar @handle". */
@@ -122,7 +176,7 @@ function useCopyHandle() {
             kind: "item",
             id: "copy-handle",
             label: t("contextMenu.copyHandle", { handle }),
-            icon: "copy",
+            icon: "at",
             run: () => void copyText(`@${handle}`, () => toast.show(t("contextMenu.handleCopied"))),
           },
         ]
@@ -183,7 +237,7 @@ export function useChannelMenu() {
     return [
       // A personal workspace's group conversation goes by its name as written (ADR 0159).
       { kind: "header", label: isPersonal(org) ? c.name : `#${c.name}` },
-      ...markRead(c.id, c.unreadCount ?? 0),
+      ...markRead(c.id, c.unreadCount ?? 0, c.isMember && !c.muted && othersWroteLast(c.lastMessage, me.user.id)),
       // Muted, it never looks unread to me (a mention of me still counts).
       ...(c.isMember
         ? [
@@ -266,7 +320,8 @@ export function useChannelMenu() {
 /**
  * An agent (sidebar row, its face or name in a message, its card's ⋯): talk (where its DM opens for me, `startsDm`), its
  * profile, its computer (`openComputer`, where the caller knows this person may open it), mention, copy @, mark its DM
- * read, edit (who edits it), its link, stop while it works, its id.
+ * read, edit (who edits it), its link, stop while it works, archive and delete (who manages it, never the right hand),
+ * its id.
  */
 export function useAgentMenu() {
   const { t } = useTranslation();
@@ -284,6 +339,8 @@ export function useAgentMenu() {
   const favorites = useSidebarFavorites();
   const myRoleIds = useMyRoleIds();
   const dir = useDirectory(org.id);
+  const archive = useArchiveAgentWithUndo();
+  const deleteDialog = useDeleteAgentDialog();
   /** `extra`: the sidebar row's own items (Mudar de grupo), after Fixar no topo. */
   return (
     a: Pick<
@@ -351,7 +408,7 @@ export function useAgentMenu() {
       ...(isRightHand(a) ? [] : [favorites.entry("agent", a.id)]),
       ...mention(a.handle),
       ...copyHandle(a.handle),
-      ...markRead(dm?.channelId, dm?.unread ?? 0),
+      ...markRead(dm?.channelId, dm?.unread ?? 0, othersWroteLast(dm?.lastMessage, me.user.id)),
       ...extra,
       { kind: "separator" },
       ...(edits
@@ -386,6 +443,31 @@ export function useAgentMenu() {
                 for (const r of working) runs.stop(r);
               },
             },
+          ] satisfies MenuEntry[])
+        : []),
+      // Out of the team, as its page's Arquivar and Apagar: who manages it (`requireAgentManager`); the right hand stays.
+      ...(managesAgent(a) && !isRightHand(a)
+        ? ([
+            { kind: "separator" },
+            {
+              kind: "item",
+              id: "archive",
+              label: t("contextMenu.archiveAgent"),
+              icon: "archive",
+              run: () => archive.run(a),
+            },
+            ...(deleteDialog
+              ? ([
+                  {
+                    kind: "item",
+                    id: "delete",
+                    label: t("contextMenu.deleteAgent"),
+                    icon: "trash",
+                    danger: true,
+                    run: () => deleteDialog({ id: a.id, name: a.name }),
+                  },
+                ] satisfies MenuEntry[])
+              : []),
           ] satisfies MenuEntry[])
         : []),
       ...copyId(a.id),
@@ -439,7 +521,7 @@ export function usePersonMenu() {
       ...(mine ? [] : [favorites.entry("person", p.userId)]),
       ...mention(handle),
       ...copyHandle(handle),
-      ...markRead(dm?.channelId, dm?.unread ?? 0),
+      ...markRead(dm?.channelId, dm?.unread ?? 0, othersWroteLast(dm?.lastMessage, me.user.id)),
       ...(out
         ? ([
             { kind: "separator" },

@@ -647,13 +647,8 @@ function ItemDialog({
           </div>
           {/* The fields on the left; who has access and its recent uses beside them (ADR 0144 §7). */}
           <aside className="vlt-aside">
+            {/* Personal or Team is the head's line: here the people and agents it reaches, then moving it. */}
             <DetailsSection title={t("vault.access.title")}>
-              <ScopeLine scope={item.scope} />
-              {movable && (
-                <Button size="sm" className="vlt-move" disabled={actions.moving} onClick={() => setMoving(true)}>
-                  {moveLabel}
-                </Button>
-              )}
               <AccessBlock
                 scope={item.scope}
                 access={item.access}
@@ -674,6 +669,11 @@ function ItemDialog({
                   </div>
                 )}
               </AccessBlock>
+              {movable && (
+                <Button size="sm" className="vlt-move" disabled={actions.moving} onClick={() => setMoving(true)}>
+                  {moveLabel}
+                </Button>
+              )}
             </DetailsSection>
             <DetailsSection title={t("vault.use.title")} count={uses?.length || undefined}>
               {usesLoading && !uses ? (

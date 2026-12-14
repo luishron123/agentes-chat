@@ -10,7 +10,7 @@ const meta = {
   // A title's font and line height, which the field takes from what it renames.
   decorators: [
     (Story) => (
-      <div style={{ width: 360, fontSize: 20, lineHeight: "28px", fontWeight: 600 }}>
+      <div style={{ width: 360, maxWidth: "100%", fontSize: 20, lineHeight: "28px", fontWeight: 600 }}>
         <Story />
       </div>
     ),

@@ -36,20 +36,26 @@ export const HoldWithReason: StoryObj = screen(path, {
 HoldWithReason.name = "Hold with a reason";
 
 /** On hold with no reason given. */
-export const Hold: StoryObj = screen(path, {
-  state: edited((s) => {
-    const org = s.me?.organizations[0];
-    if (org) org.standing = { state: "hold", reason: null };
+export const Hold: StoryObj = {
+  ...screen(path, {
+    state: edited((s) => {
+      const org = s.me?.organizations[0];
+      if (org) org.standing = { state: "hold", reason: null };
+    }),
   }),
-});
+  tags: ["long-text", "narrow"],
+};
 
 /** The workspace is suspended: the whole screen says so. */
-export const Suspended: StoryObj = screen(path, {
-  state: edited((s) => {
-    const org = s.me?.organizations[0];
-    if (org) org.standing = { state: "suspended", reason: null };
+export const Suspended: StoryObj = {
+  ...screen(path, {
+    state: edited((s) => {
+      const org = s.me?.organizations[0];
+      if (org) org.standing = { state: "suspended", reason: null };
+    }),
   }),
-});
+  tags: ["long-text", "narrow"],
+};
 
 /** The workspace's deletion is scheduled; its owner can restore it. */
 export const DeletionPending: StoryObj = screen(path, {
@@ -61,12 +67,15 @@ export const DeletionPending: StoryObj = screen(path, {
 DeletionPending.name = "Deletion pending";
 
 /** The person's address was never confirmed: a reminder with a way to resend or change it. */
-export const ConfirmEmail: StoryObj = screen(path, {
-  state: edited((s) => {
-    if (s.me)
-      s.me.user = { ...s.me.user, email: "walter@example.com", emailVerified: false, emailConfirmation: "reminder" };
+export const ConfirmEmail: StoryObj = {
+  ...screen(path, {
+    state: edited((s) => {
+      if (s.me)
+        s.me.user = { ...s.me.user, email: "walter@example.com", emailVerified: false, emailConfirmation: "reminder" };
+    }),
   }),
-});
+  tags: ["long-text", "narrow"],
+};
 ConfirmEmail.name = "Confirm your email";
 
 const reply = notification({
@@ -110,13 +119,16 @@ export const IslandClosed: StoryObj = screen(path, {
 IslandClosed.name = "Notice island closed";
 
 /** The island opened: the notice with its quick reply. */
-export const IslandOpen: StoryObj = screen(path, {
-  play: async () => {
-    arrive(reply);
-    await openIsland();
-    await expect(await page().findByRole("region", { name: "New notifications" }, { timeout: 5000 })).toBeVisible();
-  },
-});
+export const IslandOpen: StoryObj = {
+  ...screen(path, {
+    play: async () => {
+      arrive(reply);
+      await openIsland();
+      await expect(await page().findByRole("region", { name: "New notifications" }, { timeout: 5000 })).toBeVisible();
+    },
+  }),
+  tags: ["narrow"],
+};
 IslandOpen.name = "Notice island open";
 
 /** Several notices stacked, one of them long. */

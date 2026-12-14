@@ -30,6 +30,7 @@ import {
   createRelayPushSender,
   createS3BlobStore,
   createSmtpEmailSender,
+  createVoiceService,
   createWebPushSender,
   type EmailSender,
   type ErrorReporter,
@@ -48,6 +49,7 @@ import {
   loadConfig,
   productAnalyticsOf,
   redactConfig,
+  unusedAnalyticsSettings,
 } from "@agenteschat/config";
 import {
   createDatabase,
@@ -104,7 +106,6 @@ import {
   setMessageLinkBase,
   setPlacesUrl,
   setRestrictionNotices,
-  setScreenJudgments,
   setServerLending,
   setServerStartedAt,
   setSurface,
@@ -119,6 +120,7 @@ import {
 } from "@agenteschat/engine";
 import { type AgentesModule, type Edition, type ModuleContext, resolveAdapters } from "@agenteschat/modules";
 import { createModelProviders, enableOpenRouterModels } from "@agenteschat/providers";
+import { DRIVE_FILE_BYTES } from "@agenteschat/tokens/files";
 import { createApp } from "./app";
 import { approvalWording } from "./approval-words";
 import { createAuth } from "./auth";
@@ -178,7 +180,7 @@ export interface StartOptions {
  * The engine's process-wide switches this config sets, every one of them here: `startServer` sets them at boot, and a
  * test that boots like a given setup (the Cloud) sets them the same way.
  */
-export function applyBootSwitches(config: Config, log?: Logger) {
+export function applyBootSwitches(config: Config) {
   // On agentes.chat Cloud a restriction names its kind and how to contest it, elsewhere it reads as before.
   setRestrictionNotices(config.PUBLIC_URL);
   setPlacesUrl(config.PUBLIC_URL, isAgentesCloud(config.PUBLIC_URL));
@@ -192,7 +194,6 @@ export function applyBootSwitches(config: Config, log?: Logger) {
   // Where each workspace gets its own computer, the computers people bring are targets, never agents' homes.
   setWorkspaceComputers(config.MACHINE_PROVISIONING === "external");
   setWakeAtRunStart(config.WAKE_AT_RUN_START);
-  setScreenJudgments(config.SCREEN_JUDGMENTS, config.SCREEN_JUDGMENTS_ORGS, log);
 }
 
 /**
@@ -290,7 +291,7 @@ async function boot(
   const localKeyWrapper = createLocalKeyWrapper(config.AGENTES_SECRET);
   let resolved: Adapters | null = null;
   // The push relay's credentials are sealed the same way (ADR 0152).
-  const keyWrappers = () => [resolved?.keyWrapper ?? localKeyWrapper, ...(resolved?.legacyKeyWrappers ?? [])];
+  const keyWrappers = () => [resolved?.keyWrapper ?? localKeyWrapper];
   // Pushes straight to Firebase and to Apple, and the push relay this server may run, share one sender each: one
   // access token, one connection to APNs (ADR 0152, ADR 0178).
   const direct = directPushSenders(config);
@@ -335,7 +336,6 @@ async function boot(
     presence: database.client ? createPostgresPresence(database.db) : createMemoryPresence(),
     rateLimiter: database.client ? createPostgresRateLimiter(database.db) : createMemoryRateLimiter(),
     keyWrapper: localKeyWrapper,
-    legacyKeyWrappers: [],
     email: emailSender(config, log),
     platformCredentials: envPlatformCredentials({
       anthropic: { apiKey: config.PLATFORM_ANTHROPIC_API_KEY, workspaceId: config.PLATFORM_ANTHROPIC_WORKSPACE_ID },
@@ -371,7 +371,16 @@ async function boot(
     ),
     // Product analytics' collector (ADR 0274): the apps' events and the workspaces' own, only with `ANALYTICS_API_URL`.
     productAnalytics: createProductAnalyticsSender(productAnalyticsOf(config)),
+    // Calls with agents (ADR 0298), only with `VOICE_SERVICE_URL` and its token.
+    voice: createVoiceService({ url: config.VOICE_SERVICE_URL, token: config.VOICE_SERVICE_TOKEN }),
   };
+  // Product analytics is optional (ADR 0274 §5): a value it can't use is named here, never a refusal to start.
+  const unusedAnalytics = unusedAnalyticsSettings(process.env, config);
+  if (unusedAnalytics.length > 0) {
+    log.warn("product analytics settings left unused: not valid, or without ANALYTICS_API_URL", {
+      vars: unusedAnalytics,
+    });
+  }
   log.info("platform file storage", { kind: defaults.platformBlobs.kind });
   log.info("transactional email", { sender: defaults.email.id });
   log.info("mail for agents", {
@@ -436,7 +445,7 @@ async function boot(
     gifKey = createGifKey({
       db: database.db,
       keyWrapper: adapters.keyWrapper,
-      keyWrappers: [adapters.keyWrapper, ...adapters.legacyKeyWrappers],
+      keyWrappers: [adapters.keyWrapper],
       envKey: config.GIPHY_API_KEY,
     });
     await gifKey.ready();
@@ -473,8 +482,8 @@ async function boot(
   // OpenRouter's public model list (ADR 0087): read only while a workspace has an OpenRouter key.
   enableOpenRouterModels(fetch);
   // Each workspace key's own model list (openai, anthropic, gemini, deepseek, moonshot), read at most hourly per key.
-  enableModelListing({ keyWrappers: () => [adapters.keyWrapper, ...adapters.legacyKeyWrappers], fetch });
-  applyBootSwitches(config, log);
+  enableModelListing({ keyWrappers: () => [adapters.keyWrapper], fetch });
+  applyBootSwitches(config);
   enableAccountContacts(config.PUBLIC_URL, adapters.email);
   // Product analytics: queued only with a collector to send it to.
   enableProductEvents(Boolean(adapters.productAnalytics));
@@ -535,7 +544,7 @@ async function boot(
   }
   // Off the boot path, in the process that does the database's sweeps (`BootTask`).
   const bootTasks: BootTask[] = [
-    // MillionSend is called once per mailbox left from the withdrawn path (ADR 0102); a delete that failed goes again.
+    // MillionSend is called once per mailbox left from the withdrawn MillionSend-inbox path; a delete that failed goes again.
     {
       name: "millionsend-mailboxes",
       run: async () => {
@@ -672,6 +681,7 @@ async function boot(
     artifacts: engine.artifacts,
     feedbackFiles: { db: database.db, blobs: adapters.platformBlobs },
     voice: engine.voice,
+    calls: engine.calls,
     siteIcons,
     approvalDigest: { publicUrl: config.PUBLIC_URL, afterHours: config.APPROVAL_REMINDER_HOURS },
     mail: { deps: engine.mail, pollSeconds: config.MAIL_POLL_SECONDS },
@@ -753,6 +763,7 @@ async function boot(
       speech: engine.speech,
       speechLocal: engine.speechLocal,
       voice: engine.voice,
+      calls: engine.calls,
       gitProxy: engine.gitProxy,
       pushRelaySender: relayServeSender(direct),
       live: engine.live,
@@ -825,6 +836,8 @@ async function boot(
         // Bun's default (10 s) cuts a request still waiting on its answer: opening a site in an agent's
         // browser waits for the page, and a closed browser starts first (up to 90 s on the computer).
         idleTimeout: 120,
+        // The largest file plus framing. Each route still applies its own narrower limit.
+        maxRequestBodySize: DRIVE_FILE_BYTES + 1024 * 1024,
         fetch: (req, srv) => {
           trustPeer(req.headers, srv.requestIP(req)?.address, config.TRUSTED_PROXIES);
           return ownHostAnswer(req) ?? serveHere(req, srv);
@@ -880,6 +893,7 @@ async function boot(
         rateLimiter: adapters.rateLimiter,
         sessions: engine.sessions,
         surface: services,
+        calls: engine.calls,
       });
   if (operator && config.OPERATOR_API_TOKEN) {
     log.info("operator API listening", { url: `http://${config.HOST}:${operator.port}${OPERATOR_API_PREFIX}` });

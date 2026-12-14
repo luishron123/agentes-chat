@@ -15,6 +15,7 @@ import {
   fileRoute,
   isMediaFile,
   mediaViewOf,
+  pagerLabelRoom,
   pageStep,
   resolveDownloadUrl,
   safeFileName,
@@ -26,6 +27,7 @@ import {
   videoBox,
   videoClock,
   videoHeight,
+  viewerControls,
   whereKnown,
   withExtension,
 } from "../../src/features/files/logic";
@@ -55,6 +57,7 @@ import {
   zoomInAt,
   zoomInRect,
 } from "../../src/features/files/zoom";
+import { cropLine } from "../../src/ui/crop";
 import { ICONS } from "../../src/ui/icons.data";
 import { ownOptionsOf } from "../main-stack";
 import { chatScreenSource } from "./chat-screen-source";
@@ -66,6 +69,26 @@ const upload = (name: string, contentType: string, size = 1000, text?: string): 
   kind: "file",
   title: name,
   content: { kind: "file", name, contentType, size, sha256: "x", ...(text !== undefined ? { text } : {}) },
+});
+
+test("a preview's line is cut at its box's edge, never at a whole word or with an ellipsis", () => {
+  // Far wider than a card or a cell, on the side its alignment says: one line with Android's "clip" dropped the words
+  // that didn't fit ("if (!" for "if (!cart.items.length)").
+  expect(cropLine()).toEqual({ width: 4000, alignSelf: "flex-start", textAlign: "left" });
+  expect(cropLine("c")).toEqual({ width: 4000, alignSelf: "center", textAlign: "center" });
+  expect(cropLine("r")).toEqual({ width: 4000, alignSelf: "flex-end", textAlign: "right" });
+  for (const file of [
+    "features/drive/DriveCard.tsx",
+    "features/live-files/shared/LiveCover.tsx",
+    "features/live-files/spreadsheet/SheetGrid.tsx",
+  ]) {
+    const s = src(file);
+    expect({ file, clip: s.includes('ellipsizeMode="clip"'), crop: s.includes("cropLine(") }).toEqual({
+      file,
+      clip: false,
+      crop: true,
+    });
+  }
 });
 
 describe("videos", () => {
@@ -310,6 +333,27 @@ describe("viewer", () => {
     expect(src("features/chat/ConsultationScreen.tsx")).toContain("<Lightbox />");
   });
 
+  test("fitting a picture restores controls hidden by zoom, even after repeated pinch notifications", () => {
+    const shown = { chrome: true, zoomed: false, restore: false };
+    const zoom = viewerControls(shown, "zoom");
+    expect(zoom).toEqual({ zoomed: true, chrome: false, restore: true });
+    expect(viewerControls(zoom, "zoom")).toBe(zoom);
+    expect(viewerControls(zoom, "fit")).toEqual(shown);
+    expect(viewerControls(shown, "fit")).toBe(shown);
+  });
+
+  test("an explicit choice before or during zoom survives going back to fit", () => {
+    const hidden = { chrome: false, zoomed: false, restore: false };
+    const full = viewerControls(hidden, "zoom");
+    expect(viewerControls(full, "fit")).toEqual(hidden);
+    const tapped = viewerControls(full, "tap");
+    expect(viewerControls(tapped, "fit").chrome).toBe(true);
+    const temporary = viewerControls(viewerControls(hidden, "show"), "zoom");
+    expect(viewerControls(viewerControls(temporary, "hide"), "fit")).toEqual(hidden);
+    const twice = viewerControls(viewerControls(temporary, "tap"), "tap");
+    expect(viewerControls(twice, "fit")).toEqual(hidden);
+  });
+
   test("‹ › go one picture at a time and never round past the first or the last", () => {
     expect(pageStep(1, 1, 4)).toBe(2);
     expect(pageStep(1, -1, 4)).toBe(0);
@@ -318,10 +362,19 @@ describe("viewer", () => {
     expect(pageStep(0, 1, 1)).toBeNull();
   });
 
-  test("several pictures: 2 de 4 in the head, ‹ › on the sides (gone while zoomed) slide the pager as a swipe", () => {
+  test("the page count moves back to the title before a control would drop below its touch target", () => {
+    expect(pagerLabelRoom(358, 1, "2 de 4", 4)).toBe(48);
+    expect(pagerLabelRoom(320, 1, "2 de 4", 4)).toBe(48);
+    expect(pagerLabelRoom(319, 1, "2 de 4", 4)).toBe(0);
+    expect(pagerLabelRoom(288, 1, "2 de 4", 3)).toBe(48);
+    expect(pagerLabelRoom(358, 2, "12 of 100", 4)).toBe(0);
+    expect(pagerLabelRoom(358, 1, "", 4)).toBe(0);
+  });
+
+  test("several pictures: one count and two arrows, hidden while zoomed, that page like the swipe", () => {
     const viewer = src("features/files/ImageViewer.tsx");
     expect(viewer).toContain('count > 1 ? t("mobile.files.place", { index: index + 1, count }) : ""');
-    expect(viewer).toContain("[place, author, savedWhen(savedAt(detail))].filter(Boolean)");
+    expect(viewer).toContain("[place, who, author, savedWhen(savedAt(detail))].filter(Boolean)");
     expect(viewer).toContain(
       '<Round icon="left" label={t("mobile.files.previous")} plate={SCRIM} onPress={() => onTurn(prev)} />',
     );
@@ -368,7 +421,7 @@ describe("viewer", () => {
     expect(strip).not.toMatch(/rgba\(2\d\d, ?\d{1,2}, ?\d{1,2}/);
     // Inside the field, on a row of its own across it.
     expect(src("ui/Composer.tsx")).toContain(
-      "{attachments ? <Animated.View style={[styles.attachRow, veil.style]}>{attachments}</Animated.View> : null}",
+      "{attachments ? <View style={styles.attachRow}>{attachments}</View> : null}",
     );
   });
 
@@ -778,7 +831,10 @@ describe("a document's head", () => {
     const viewer = src("features/files/DocumentViewer.tsx");
     expect(viewer).toContain("<PushedHeader");
     expect(viewer).toContain('title={info?.name ?? ""}');
-    expect(viewer).toContain("subtitle={info && detail ? line(info, [dir.nameOf(detail.createdBy)]) : undefined}");
+    // Who sees a private one first, where a narrow bar's ellipsis can't take it, then what it is and who sent it.
+    expect(viewer).toContain(
+      '[keepWhole(whoSees(t, detail, dir.nameOf, meId) ?? ""), line(info, [dir.nameOf(detail.createdBy)])]',
+    );
     expect(viewer).toContain("actions={bar}");
     // The system's share sheet says what it does; the ⋯ is the system's menu on iOS and the app's list on Android.
     expect(viewer).toContain('label: t("mobile.files.sendCopy")');
@@ -808,19 +864,18 @@ describe("a document's head", () => {
     expect(copy).toContain('else toast({ title: t("mobile.app.failed"), icon: "x" });');
   });
 
-  test("a picture's head: × on the left, the name and its line centred beside it, a space as wide on the right", () => {
+  test("a picture's name and its line are centered between Close and Download", () => {
     const viewer = readFileSync(join(import.meta.dir, "../../src/features/files/ImageViewer.tsx"), "utf8");
-    const bar = viewer.slice(
-      viewer.indexOf("[styles.top, { paddingTop: insets.top + 8 }]"),
-      viewer.indexOf("</Chrome>"),
-    );
+    const bar = viewer.slice(viewer.indexOf("paddingTop: insets.top + 8"), viewer.indexOf("</Chrome>"));
     // iOS's head (Android's is Material's app bar, below).
     const top = bar.slice(bar.indexOf(") : ("));
     expect(top.indexOf('icon="x"')).toBeGreaterThan(-1);
     expect(top.indexOf('icon="x"')).toBeLessThan(top.indexOf("{info?.name"));
     // One line each, a long name shortened in its middle so the kind of file stays.
     expect(top).toContain('numberOfLines={1} ellipsizeMode="middle"');
-    expect(top.indexOf("{info?.name")).toBeLessThan(top.indexOf('<View pointerEvents="none" style={styles.round} />'));
+    expect(top.indexOf("{info?.name")).toBeLessThan(top.indexOf("{download}"));
+    expect(viewer).toContain('label={t("artifacts.download")}');
+    expect(viewer).toContain("onPress={() => void actions.download()}");
     expect(viewer).toContain('title: { flex: 1, minWidth: 0, alignItems: "center" },');
     expect(viewer).not.toContain('flexBasis: "100%"');
   });
@@ -893,7 +948,12 @@ describe("a document's head", () => {
       /\]\s*\.map\(keepWhole\)\s*\.join\(" · "\)/,
     );
     const image = readFileSync(join(import.meta.dir, "../../src/features/files/ImageViewer.tsx"), "utf8");
-    expect(image).toContain('[place, author, savedWhen(savedAt(detail))].filter(Boolean).map(keepWhole).join(" · ")');
+    expect(image).toContain(
+      '[place, who, author, savedWhen(savedAt(detail))].filter(Boolean).map(keepWhole).join(" · ")',
+    );
+    // Who sees a private file comes early on the one line, before what an ellipsis may cut (the document viewer's: its
+    // head's test).
+    expect(image).toContain('const who = (detail && whoSees(t, detail, dir.nameOf, meId)) ?? "";');
   });
 
   test("a chart opened whole: × alone on the bar, its title on a row of its own under it, never cut", () => {

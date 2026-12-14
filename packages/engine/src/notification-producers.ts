@@ -277,6 +277,12 @@ export async function notifyMessage(deps: NotificationDeps, orgId: string, messa
       .from(channelMembers)
       .where(and(eq(channelMembers.channelId, message.channelId), isNotNull(channelMembers.userId)));
     const to = others.flatMap((o) => (o.userId && o.userId !== authorUser ? [o.userId] : []));
+    // Sent for someone else: the inbox and the push name them, as the chat does, so it never reads as the agent's own.
+    const byUserId = (meta.agentDm as { byUserId?: unknown } | undefined)?.byUserId;
+    const [by] =
+      message.authorType === "agent" && typeof byUserId === "string" && byUserId
+        ? await db.select({ name: schema.users.name }).from(schema.users).where(eq(schema.users.id, byUserId))
+        : [];
     await notify(deps, {
       orgId,
       userIds: to,
@@ -284,7 +290,7 @@ export async function notifyMessage(deps: NotificationDeps, orgId: string, messa
       groupKey: unasked ? `${unaskedGroup(message.channelId)}${message.id}` : `dm:${message.id}`,
       actor,
       source: where,
-      latest,
+      latest: by?.name ? { ...latest, onBehalfOf: by.name } : latest,
     });
     return;
   }
@@ -1306,7 +1312,8 @@ export const dashboardProposalGroup = (dashboardId: string, at?: string) =>
 
 /**
  * A widget's alert condition was met (ADR 0135 §6): `userIds` (whoever set the alert, while they see the board) hear
- * the agent's words in "Waiting on you", one row per widget merging while open. Never in the chat.
+ * the agent's words as an unread notice (pushed with routines), one row per widget merging while unread. Nothing is
+ * asked of them, so never in "Waiting on you", and never in the chat.
  */
 export async function notifyWidgetAlert(
   deps: NotificationDeps,
@@ -1325,7 +1332,6 @@ export async function notifyWidgetAlert(
     userIds: input.userIds,
     kind: "widget_alert",
     groupKey: widgetAlertGroup(input.widgetId),
-    waiting: true,
     actor: agent(input.agentId),
     source: { dashboardId: input.dashboardId, widgetId: input.widgetId, agentId: input.agentId, label: input.title },
     latest: { title: input.title, text: notificationSnippet(input.text) },
@@ -1496,22 +1502,41 @@ export const resolveDeviceJoinRequest = (deps: NotificationDeps, orgId: string, 
 
 /** The share of a computer's workspace disk in use past which its admins hear it (ADR 0115). */
 export const DISK_WARN_USE = 0.85;
+/** The second line: almost nothing left before agents can't save anything. */
+export const DISK_LAST_USE = 0.95;
 /** Under this share the warning is armed again, so a disk hovering at the line doesn't notify on every report. */
 export const DISK_REARM_USE = 0.8;
 
 /**
- * A computer's disk passed `DISK_WARN_USE` (ADR 0115): who configures the workspace hears it, once each time it
- * crosses (the caller compares with the last report), since agents filling the shared folder fail together.
+ * The highest line (`DISK_WARN_USE`, `DISK_LAST_USE`) a disk crossed since it was last under `DISK_REARM_USE`, else 0,
+ * from the stored mark and the share in use now (none: the mark stays). A mark stored as `true` is the first line.
+ */
+export function diskWarnLevel(stored: boolean | number | undefined, use: number | undefined): number {
+  const was = stored === true ? DISK_WARN_USE : typeof stored === "number" ? stored : 0;
+  if (use === undefined) return was;
+  if (use < DISK_REARM_USE) return 0;
+  return Math.max(was, use >= DISK_LAST_USE ? DISK_LAST_USE : use >= DISK_WARN_USE ? DISK_WARN_USE : 0);
+}
+
+/**
+ * A computer's disk passed `DISK_WARN_USE` or `DISK_LAST_USE` (ADR 0115), once each time it crosses a line (the caller
+ * compares with the last report), since agents filling the shared folder fail together. Who connected a paired
+ * computer hears it, since it is theirs to clear, else who configures the workspace. The workspace's own Cloud computer
+ * (`managed`) opens Settings › Storage, where its disk shows.
  */
 export async function notifyComputerDiskFull(
   deps: NotificationDeps,
-  machine: { id: string; orgId: string; name: string },
+  machine: { id: string; orgId: string; name: string; kind: string; pairedByUserId: string | null },
   disk: { diskUse: number; diskFreeGb?: number },
   at: Date,
 ) {
+  const userIds =
+    machine.kind !== "managed" && machine.pairedByUserId
+      ? [machine.pairedByUserId]
+      : await adminsOf(deps, machine.orgId, "configure");
   await notify(deps, {
     orgId: machine.orgId,
-    userIds: await adminsOf(deps, machine.orgId, "configure"),
+    userIds,
     kind: "computer_disk_full",
     groupKey: `computer_disk_full:${machine.id}:${at.getTime()}`,
     source: { machineId: machine.id, label: machine.name },
@@ -1519,8 +1544,10 @@ export async function notifyComputerDiskFull(
       title: machine.name,
       diskUse: disk.diskUse,
       ...(disk.diskFreeGb === undefined ? {} : { diskFreeGb: disk.diskFreeGb }),
+      ...(machine.kind === "managed" ? { storage: true } : {}),
     },
   });
+  return userIds;
 }
 
 /**
@@ -1567,30 +1594,6 @@ export async function notifyDesktopTaken(
 
 /** The inbox note of one plan lent to one agent (`plan_lent`), done when it is taken back; no agent: all of them. */
 export const planLentGroup = (accountId: string, agentId = "") => `plan_lent:${accountId}:${agentId}`;
-
-/** Someone gave an agent this person's plan (`plan_lent`): the plan's owner, in the inbox, with "Tirar de volta". */
-export async function notifyPlanLent(
-  deps: NotificationDeps,
-  input: {
-    orgId: string;
-    agentId: string;
-    agentName: string;
-    accountId: string;
-    ownerUserId: string;
-    actorId: string;
-    plan: string;
-  },
-) {
-  await notify(deps, {
-    orgId: input.orgId,
-    userIds: [input.ownerUserId],
-    kind: "plan_lent",
-    groupKey: planLentGroup(input.accountId, input.agentId),
-    actor: { type: "user", id: input.actorId },
-    source: { agentId: input.agentId, accountId: input.accountId, label: input.agentName },
-    latest: { plan: input.plan },
-  });
-}
 
 /**
  * The workspace's own computer is ready (ADR 0056 §10): its owners hear it, since preparing it may take

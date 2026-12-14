@@ -58,7 +58,7 @@ describe("Settings at the tool column's foot (ADR 0260, ADR 0265 §6)", () => {
     const menu = await openMenu();
     const workspace = within(menu).getByRole("link", { name: /^Configurações de Acme/ });
     expect(workspace.getAttribute("href")).toBe(`/org/${ORG_ID}/settings`);
-    expect(workspace.textContent).toContain("Pessoas, agentes, conectores e o plano.");
+    expect(workspace.textContent).toContain("Pessoas, agentes, aplicativos e o plano.");
     const mac = within(menu).getByRole("button", { name: /^Este Mac/ });
     expect(mac.textContent).toContain("Pastas, ferramentas e o app.");
     await act(async () => fireEvent.click(mac));
@@ -147,7 +147,7 @@ describe("A personal workspace's search and settings (ADR 0159)", () => {
     await settle(4);
     const menu = screen().getByRole("dialog", { name: "Configurações" });
     const settings = within(menu).getByRole("link", { name: /^Configurações/ });
-    expect(settings.textContent).toContain("Sua conta, agentes, conectores e o plano.");
+    expect(settings.textContent).toContain("Sua conta, agentes, aplicativos e o plano.");
     await act(async () => fireEvent.click(within(menu).getByRole("button", { name: /^Este Mac/ })));
     await settle(4);
     expect(asked).toContainEqual({ kind: "settings" });

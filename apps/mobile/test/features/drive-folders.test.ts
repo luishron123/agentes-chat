@@ -39,6 +39,14 @@ describe("the phone's Drive folders", () => {
     expect(screen).toContain("useDriveUpload(list.refetch, folderId)");
   });
 
+  test("sharing stays beside the create menu at the root and in a loaded folder", () => {
+    const screen = read("src/features/drive/DriveScreen.tsx");
+    expect(screen).toContain('can(org, "administrator") && (!folderId || here)');
+    expect(screen).toContain("<ShareDriveSheet folder={here} onClose={sheet.close} />");
+    expect(screen).toContain("actions={add ? [...share, add] : share}");
+    expect(screen).toContain("actions={add ? [...share, add] : [...share, ...header.actions]}");
+  });
+
   test("a long press on a file or a folder opens its actions, as the web's right click", () => {
     const screen = read("src/features/drive/DriveScreen.tsx");
     expect(screen).toContain("onPress: () => arrange.newFolder(folderId)");
@@ -46,9 +54,23 @@ describe("the phone's Drive folders", () => {
     expect(screen).toContain("onLongPress={fileMenu}");
     const folders = read("src/features/drive/folders.tsx");
     expect(folders).toContain("onLongPress={() => onMenu(f)}");
-    for (const label of ["artifacts.openFile", "mobile.files.sendCopy", "drive.rename", "drive.moveToMenu"]) {
+    for (const label of [
+      "artifacts.openFile",
+      "share.button",
+      "mobile.files.sendCopy",
+      "drive.rename",
+      "drive.moveToMenu",
+    ]) {
       expect(folders).toContain(`label: t("${label}")`);
     }
+    // Compartilhar opens who sees it, as the web's right click does.
+    expect(folders).toContain('onPress: () => router.push({ pathname: "/file-share", params: { id: a.id } })');
+    // A private card says who sees it after a lock, on lines of its own under who made it and when, never cut.
+    const card = read("src/features/drive/DriveCard.tsx");
+    expect(card).toContain('const who = whoSees(t, a, dir.nameOf, useMeId() ?? "");');
+    expect(card).toContain('<LineIcon name="lock" size={12} color={c.faint} variant="footnote" />');
+    expect(card).toContain('t("mobile.drive.by", { name: author, when: when.short(a.updatedAt) })');
+    expect(card).not.toMatch(/numberOfLines=\{\d\}[^>]*>\s*\{who\}/);
     expect(folders).toContain('label: t("artifacts.delete")');
     expect(folders).toContain('label: t("drive.openFolder")');
     expect(folders).toContain("folderAndInside(all, movingFolder)");
@@ -62,11 +84,11 @@ describe("the phone's Drive folders", () => {
     // Each level's guide under its row's lead: on Android after the choice's radio, in the lead's own column.
     expect(grouped).toContain("left: guideX + i * NEST");
     expect(grouped).toMatch(
-      /const guideX = ANDROID\s*\? M3_ROW\.padX \+ \(radio \? M3_ROW\.icon \+ M3_ROW\.gap : 0\) \+ \(plainIcon \? M3_ROW\.icon : LEAD_COLUMN\) \/ 2\s*: TREE_X;/,
+      /const guideX = ANDROID\s*\? M3_ROW\.padX \+ \(leadingChoice \? M3_ROW\.icon \+ M3_ROW\.gap : 0\) \+ \(plainIcon \? M3_ROW\.icon : LEAD_COLUMN\) \/ 2\s*: TREE_X;/,
     );
     // A long name wraps, its tile on the first line at every depth.
     expect(read("src/features/shared/PickerSheet.tsx")).toContain("{ depth: o.depth, labelLines: 0 }");
-    expect(grouped).toContain("<View style={[styles.lead, tileOnLine]}>");
+    expect(grouped).toContain("<View style={[styles.lead, tileOnLine, dim]}>");
   });
 });
 
@@ -108,13 +130,6 @@ describe("the Drive is a tab (ADR 0035, addendum of 2026-11-29)", () => {
   test("the top level is the tab's root; a folder is pushed over the tabs, and /drive is only ever the tab", () => {
     const screen = read("src/features/drive/DriveScreen.tsx");
     expect(screen).toMatch(/if \(folderId\)\s*return \(\s*<PushedLargeTitle/);
-    expect(screen).toMatch(
-      /<LargeTitleScreen\s+title=\{t\("mobile\.drive\.title"\)\}\s+left=\{header\.left\}\s+actions=\{add && !FAB_HERE \? \[add\] : header\.actions\}\s+pull=\{pull\}/,
-    );
-    // Android's top level creates from its FAB (the Drive's own choices, else the tabs' "Novo"), the bar has no "+".
-    expect(screen).toContain('<Fab icon="plus" label={add.label} disabled={add.disabled} onPress={add.onPress} />');
-    expect(screen).toContain('<Fab icon="plus" label={t("mobile.new.title")} onPress={openNew} />');
-    expect(screen).toContain("bottomInset: FAB_ROOM,");
     const folders = read("src/features/drive/folders.tsx");
     expect(folders).toContain('router.push({ pathname: "/folder/[id]", params: { id } })');
     expect(folders).toContain(

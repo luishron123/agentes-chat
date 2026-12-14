@@ -27,7 +27,9 @@ export type KeyPurpose =
   | "github-app-manifest"
   | "github-account-link"
   | "operator-input-digest"
+  | "browser-device-calls"
   | "connector-media"
+  | "drive-public-link"
   | "surface-sign-up";
 
 function deriveKey(masterSecret: string, purpose: KeyPurpose): Buffer {
@@ -135,6 +137,15 @@ export async function openSecret(wrappers: KeyWrapper[], sealed: SealedSecret, a
  */
 export function inviteLinkToken(masterSecret: string, linkId: string): string {
   return createHmac("sha256", deriveKey(masterSecret, "invite-links")).update(linkId).digest("base64url");
+}
+
+/** A revocable Drive link: the database holds only its hash, and its managers can copy it again. */
+export function driveLinkToken(masterSecret: string, linkId: string): string {
+  return createHmac("sha256", deriveKey(masterSecret, "drive-public-link"))
+    .update(linkId)
+    .digest()
+    .subarray(0, 16)
+    .toString("base64url");
 }
 
 /** The signature of a link a vendor fetches a Drive file from for an hour (ADR 0170: Threads' and TikTok's media). */

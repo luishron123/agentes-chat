@@ -38,6 +38,7 @@ import {
   GroupedHeader,
   GroupedList,
   GroupedRow,
+  rowFace,
   SkeletonList,
   useToast,
 } from "@/ui";
@@ -235,8 +236,11 @@ export function AgentSetupScreen({
           />
         ) : (
           <>
-            {/* What goes, said once over the lists, on their headers' edge; another AI picked here instead. */}
-            <GroupedFooter>{t("agentPage.work.brain.copy.sub", { setup: setupText })}</GroupedFooter>
+            {/* What goes, said once over the lists, on their headers' edge and 8 over them, as a header stands;
+                another AI picked here instead. */}
+            <View style={styles.lead}>
+              <GroupedFooter>{t("agentPage.work.brain.copy.sub", { setup: setupText })}</GroupedFooter>
+            </View>
             <AiChoiceFields
               target={target}
               value={
@@ -280,7 +284,9 @@ export function AgentSetupScreen({
                       return a ? (
                         <GroupedRow
                           key={a.id}
-                          leading={<AgentAvatar agent={{ ...agentLook(a), id: a.id }} size={32} live={false} />}
+                          leading={
+                            <AgentAvatar agent={{ ...agentLook(a), id: a.id }} size={rowFace(32)} live={false} />
+                          }
                           label={a.name}
                           sub={setupResultLine(t, r, nowOf(a))}
                           subLines={2}
@@ -303,6 +309,7 @@ export function AgentSetupScreen({
                         : t("agentPage.work.brain.copy.allLine", { count: can.length })
                     }
                     checked={can.length > 0 && chosen.length === can.length}
+                    many
                     disabled={busy || can.length === 0}
                     onPress={() => setPicked(new Set(chosen.length === can.length ? [] : can))}
                   />
@@ -315,10 +322,11 @@ export function AgentSetupScreen({
                     return (
                       <GroupedRow
                         key={a.id}
-                        leading={<AgentAvatar agent={{ ...agentLook(a), id: a.id }} size={32} live={false} />}
+                        leading={<AgentAvatar agent={{ ...agentLook(a), id: a.id }} size={rowFace(32)} live={false} />}
                         label={a.name}
                         sub={setupResultLine(t, r, nowOf(a))}
                         checked={changes(r) && chosenSet.has(a.id)}
+                        many
                         disabled={busy || !changes(r)}
                         onPress={() => toggle(a.id)}
                       />
@@ -355,4 +363,5 @@ export function AgentSetupScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   in: { paddingHorizontal: 16, paddingTop: 8 },
+  lead: { paddingBottom: 8 },
 });

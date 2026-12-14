@@ -1,8 +1,9 @@
+import { DRIVE_FILE_BYTES } from "@agenteschat/tokens/files";
 import { SKILL_ASSET_BYTES, SKILL_TEXT_BYTES, SKILL_ZIP_BYTES } from "@agenteschat/tokens/skills";
 import { numberFormat } from "./format";
 
-/** Same limit as the server (`ARTIFACT_LIMITS.fileBytes`): 50 MB per file version. */
-export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+/** Same limit as the server (`ARTIFACT_LIMITS.fileBytes`), per file version. */
+export const MAX_UPLOAD_BYTES = DRIVE_FILE_BYTES;
 export const MAX_UPLOAD_MB = MAX_UPLOAD_BYTES / 1024 / 1024;
 /** The text and scripts, and the images and other files, a skill keeps, in MB. */
 export const SKILL_TEXT_MB = SKILL_TEXT_BYTES / 1024 / 1024;

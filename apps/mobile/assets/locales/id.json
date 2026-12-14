@@ -1,9 +1,9 @@
 {
   "ios": {
     "NSPhotoLibraryUsageDescription": "Untuk mengirim gambar di percakapan Anda.",
-    "NSCameraUsageDescription": "Untuk mengambil foto bagi percakapan Anda dan memindai kode QR.",
+    "NSCameraUsageDescription": "Untuk mengambil foto bagi percakapan Anda, memindai kode QR, dan menampilkan Anda di kamera saat panggilan.",
     "NSPhotoLibraryAddUsageDescription": "Untuk menyimpan gambar dari percakapan Anda ke Foto.",
-    "NSMicrophoneUsageDescription": "Untuk merekam pesan suara di percakapan Anda.",
+    "NSMicrophoneUsageDescription": "Untuk merekam pesan suara dan berbicara saat panggilan.",
     "NSLocationWhenInUseUsageDescription": "Untuk membagikan lokasi Anda dengan agen, hanya saat Anda mengetuk Bagikan pada permintaannya."
   }
 }

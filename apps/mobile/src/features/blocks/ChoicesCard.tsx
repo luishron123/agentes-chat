@@ -11,6 +11,7 @@ import {
 } from "@agenteschat/client/lib/choices";
 import { whenAt } from "@agenteschat/client/lib/format";
 import { MAX_MESSAGE_LENGTH, tooLongRefusal } from "@agenteschat/client/lib/message-length";
+import { breaksAfterSlashes } from "@agenteschat/client/lib/text";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
@@ -68,9 +69,11 @@ export function ChoicesCard({ id, version }: { id: string; version?: number }) {
       answered.userId === meId ? null : (dir.memberById.get(answered.userId)?.name ?? t("mobile.blocks.someone"));
     // What was picked (or written instead), question by question, in their order.
     const said = markName(
-      choiceSummary(questions, answered.picks, answered.others)
-        .map((s) => s.label)
-        .join(" · "),
+      breaksAfterSlashes(
+        choiceSummary(questions, answered.picks, answered.others)
+          .map((s) => s.label)
+          .join(" · "),
+      ),
     );
     return (
       <AskCard

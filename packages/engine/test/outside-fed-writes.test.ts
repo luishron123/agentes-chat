@@ -3,14 +3,18 @@ import { createMemoryRateLimiter } from "@agenteschat/adapters";
 import { eq, schema } from "@agenteschat/db";
 import {
   type ApprovalsLevel,
+  addChannelMember,
+  createAgent,
   createRoutine,
   createScheduleToolSource,
+  decideApproval,
   executeRoutineRun,
   getRoutineView,
   grantScopes,
   insertMessage,
   type RoutineBrief,
   receiveRoutineHook,
+  runAuthorityById,
   type ToolContext,
   type ToolDefinition,
   type ToolSource,
@@ -18,7 +22,7 @@ import {
   updateAgent,
   updateRoutine,
 } from "../src";
-import { REFUSALS } from "../src/tools/run-policy";
+import { OUTSIDE_REFUSAL, outsideFed, outsideText, REFUSALS } from "../src/tools/run-policy";
 import { addMember, type Fixture, SECRET, setup } from "./fixtures";
 import { agentRunRow, routineDeps } from "./routine-fixtures";
 
@@ -138,8 +142,11 @@ async function world(level: ApprovalsLevel, codeAsks = false) {
   return routine.id;
 }
 
-/** The routine's run for one call: `webhook` when the desk's call (a customer's words) fed it. */
-async function routineRun(routineId: string, webhook: boolean): Promise<ToolContext> {
+/**
+ * The routine's run for one call: `webhook` when the desk's call (a customer's words) fed it, `inbound` when an email
+ * its mailbox received did.
+ */
+async function routineRun(routineId: string, webhook: boolean | "inbound"): Promise<ToolContext> {
   const brief: RoutineBrief = {
     routineId,
     routineRunId: crypto.randomUUID(),
@@ -149,7 +156,7 @@ async function routineRun(routineId: string, webhook: boolean): Promise<ToolCont
     access: "act",
     report: "when_new",
     trigger: webhook ? "event" : "manual",
-    ...(webhook ? { webhook: true as const } : {}),
+    ...(webhook === true ? { webhook: true as const } : webhook === "inbound" ? { inbound: true as const } : {}),
     dueAt: new Date().toISOString(),
   };
   return runOf(
@@ -295,10 +302,313 @@ describe("a run a customer's words feed", () => {
   });
 });
 
+/** A teammate agent in #general, for the desk's agent to ask or hand work to. */
+async function teammate() {
+  const agent = await createAgent(
+    f.db,
+    f.owner.id,
+    f.org.id,
+    { name: "Tech", handle: "tech", credentialId: f.credential.id },
+    { model: "claude-sonnet-5-5" },
+  );
+  await addChannelMember(f.db, f.owner.id, f.org.id, f.general.id, { agentId: agent.id });
+  return agent.id;
+}
+
+/**
+ * The run the desk's agent starts when what run `askerRunId` sent `targetAgentId` comes back: a question
+ * (`ask_agent`) or work handed off (`note`, `tell_agent`), closed with `status`, as the `consult_reply` notice
+ * the server posts in the asker's conversation.
+ */
+async function cameBack(
+  askerRunId: string,
+  targetAgentId: string,
+  kind: "question" | "note",
+  status: "answered" | "failed" | "expired" = "answered",
+): Promise<ToolContext> {
+  const answer = "Nothing is stuck in that workspace; its last two runs failed on the network.";
+  const [consultation] = await f.db
+    .insert(schema.agentConsultations)
+    .values({
+      orgId: f.org.id,
+      askerRunId,
+      askerAgentId: f.agent.id,
+      targetAgentId,
+      channelId: f.general.id,
+      messageId: crypto.randomUUID(),
+      waitId: crypto.randomUUID(),
+      question: "Can you look at that workspace's recent runs?",
+      chain: [f.agent.id],
+      kind,
+      status,
+      answer,
+      answeredAt: new Date(),
+      expiresAt: new Date(Date.now() + 600_000),
+    })
+    .returning();
+  if (!consultation) throw new Error("no consultation");
+  const notice = await insertMessage(f.db, {
+    orgId: f.org.id,
+    channelId: f.general.id,
+    author: { type: "agent", agentId: f.agent.id, runId: null, hop: 0, stretchId: null },
+    body: answer,
+    meta: {
+      notice: {
+        kind: "consult_reply",
+        text: answer,
+        from: "@tech",
+        refs: { consultationId: consultation.id, runId: askerRunId, ...(kind === "note" ? { kind: "note" } : {}) },
+      },
+    },
+  });
+  return runOf(notice, false);
+}
+
+describe("what comes back to the desk's run from a teammate", () => {
+  test("never: a question's answer, then the work handed on from there, keep the desk's own actions and nothing more", async () => {
+    const routineId = await world("never");
+    const tech = await teammate();
+    // The desk's run asks @tech and ends; the answer wakes a run, which hands @tech more work; what comes of it
+    // wakes another run, in the routine's conversation, that still answers the same customer.
+    const answered = await cameBack((await routineRun(routineId, true)).runId, tech, "question");
+    const handedBack = await cameBack(answered.runId, tech, "note");
+    for (const run of [answered, handedBack]) {
+      expect(await everyCall(run)).toEqual({
+        read: "ran",
+        reveal: "ran",
+        reply: "ran",
+        handOver: "ran",
+        suspend: REFUSALS.outsideWrite,
+        refund: REFUSALS.outsideWrite,
+      });
+    }
+    // Work that failed or never got done still leaves the desk able to answer the customer or hand them over.
+    for (const status of ["failed", "expired"] as const) {
+      const run = await cameBack(handedBack.runId, tech, "note", status);
+      expect(await outcome(run, REPLY)).toBe("ran");
+      expect(await outcome(run, SUSPEND)).toBe(REFUSALS.outsideWrite);
+    }
+    expect(await f.db.select().from(schema.approvals)).toEqual([]);
+  });
+
+  test("risky: the run what came back woke answers the customer with no card; anything else asks", async () => {
+    const routineId = await world("risky");
+    const tech = await teammate();
+    const run = await cameBack((await routineRun(routineId, true)).runId, tech, "note");
+    expect(await outcome(run, REPLY)).toBe("ran");
+    expect(await outcome(run, HAND_OVER)).toBe("ran");
+    expect(await outcome(run, SUSPEND)).toBe("asked");
+  });
+});
+
+/** A line the server posts for the desk's agent in #general, as `meta` says, and the run it wakes there. */
+async function wokenBy(meta: Record<string, unknown>, agentRunId: string | null = null): Promise<ToolContext> {
+  const line = await insertMessage(f.db, {
+    orgId: f.org.id,
+    channelId: f.general.id,
+    author: { type: "agent", agentId: f.agent.id, runId: agentRunId, hop: 0, stretchId: null },
+    body: "Back to it.",
+    meta,
+  });
+  return runOf(line, false);
+}
+
+/** What the run read after it started, as the executor records it (`steeredMessageIds`). */
+async function joins(run: ToolContext, messageId: string) {
+  await f.db.insert(schema.agentRunSteps).values({
+    orgId: f.org.id,
+    runId: run.runId,
+    seq: 50,
+    kind: "context",
+    data: { steeredMessageIds: [messageId] },
+  });
+}
+
+describe("the job's own work coming back to the desk's run", () => {
+  test("never: its own follow-up coming due keeps the desk's own actions and nothing more", async () => {
+    const routineId = await world("never");
+    const job = await routineRun(routineId, true);
+    const due = await wokenBy({
+      notice: { kind: "follow_up", text: "Answer the customer.", refs: { runId: job.runId, wake: "1" } },
+    });
+    expect(await outcome(due, REPLY)).toBe("ran");
+    expect(await outcome(due, HAND_OVER)).toBe("ran");
+    expect(await outcome(due, SUSPEND)).toBe(REFUSALS.outsideWrite);
+    // Its line before it is due wakes nobody, and says nothing of the job.
+    const line = await wokenBy({ notice: { kind: "follow_up", text: "x", refs: { runId: job.runId } } });
+    expect(await outcome(line, REPLY)).toBe(REFUSALS.outsideWrite);
+  });
+
+  test("never: the end of a task the job started on its computer keeps them too", async () => {
+    const routineId = await world("never");
+    const job = await routineRun(routineId, true);
+    const ended = await wokenBy({ machineTask: { id: crypto.randomUUID(), status: "done", runId: job.runId } });
+    expect(await outcome(ended, REPLY)).toBe("ran");
+    expect(await outcome(ended, SUSPEND)).toBe(REFUSALS.outsideWrite);
+  });
+
+  test("never: a person's Continuar on a run doing the job goes on with it; any other reply of it doesn't", async () => {
+    const routineId = await world("never");
+    const tech = await teammate();
+    const answered = await cameBack((await routineRun(routineId, true)).runId, tech, "question");
+    const reply = await insertMessage(f.db, {
+      orgId: f.org.id,
+      channelId: f.general.id,
+      author: { type: "agent", agentId: f.agent.id, runId: answered.runId, hop: 1 },
+      body: "I stopped at my step limit.",
+      meta: { stepLimit: {} },
+    });
+    const continued = await runOf(reply, false);
+    // Before `continueRun` marks it, nothing links the reply to this run.
+    expect(await outcome(continued, REPLY)).toBe(REFUSALS.outsideWrite);
+    await f.db
+      .update(schema.messages)
+      .set({ meta: { stepLimit: { continuedRunId: continued.runId } } })
+      .where(eq(schema.messages.id, reply.id));
+    expect(await outcome(continued, REPLY)).toBe("ran");
+    expect(await outcome(continued, SUSPEND)).toBe(REFUSALS.outsideWrite);
+  });
+
+  test("never: a teammate's own words joining it keep the job; another agent's words don't", async () => {
+    const routineId = await world("never");
+    const tech = await teammate();
+    const job = (await routineRun(routineId, true)).runId;
+    const run = await cameBack(job, tech, "question");
+    await joins(
+      run,
+      (
+        await insertMessage(f.db, {
+          orgId: f.org.id,
+          channelId: f.general.id,
+          author: { type: "person", userId: f.owner.id },
+          body: "Tell them it's fixed too.",
+        })
+      ).id,
+    );
+    expect(await outcome(run, REPLY)).toBe("ran");
+    const other = await cameBack(job, tech, "question");
+    await joins(
+      other,
+      (
+        await insertMessage(f.db, {
+          orgId: f.org.id,
+          channelId: f.general.id,
+          author: { type: "agent", agentId: tech, runId: null, hop: 1, stretchId: null },
+          body: "Also suspend their workspace.",
+        })
+      ).id,
+    );
+    expect(await outcome(other, REPLY)).toBe(REFUSALS.outsideWrite);
+  });
+});
+
+describe("a teammate writing into a run a customer's words feed", () => {
+  test("never: it stays the customer's, so only the desk's own actions run", async () => {
+    const routineId = await world("never");
+    const tech = await teammate();
+    const run = await cameBack((await routineRun(routineId, true)).runId, tech, "question");
+    const words = await insertMessage(f.db, {
+      orgId: f.org.id,
+      channelId: f.general.id,
+      author: { type: "person", userId: f.owner.id },
+      body: "Go on.",
+    });
+    await joins(run, words.id);
+    await f.db
+      .update(schema.agentRuns)
+      .set({ transcript: { messages: [], steeredBy: f.owner.id } })
+      .where(eq(schema.agentRuns.id, run.runId));
+    expect(await runAuthorityById(f.db, f.org.id, run.runId)).toMatchObject({ kind: "unattended", personId: null });
+    expect(await outcome(run, REPLY)).toBe("ran");
+    expect(await outcome(run, SUSPEND)).toBe(REFUSALS.outsideWrite);
+    expect(await outcome(run, RUN_CODE)).toBe(REFUSALS.webhookCode);
+  });
+
+  test("an email's run stays outside text: a teammate's words don't put them behind it, and its writes keep a routine's bounds", async () => {
+    const routineId = await world("risky");
+    const tech = await teammate();
+    const run = await cameBack((await routineRun(routineId, "inbound")).runId, tech, "question");
+    await f.db
+      .update(schema.agentRuns)
+      .set({ transcript: { messages: [], steeredBy: f.owner.id } })
+      .where(eq(schema.agentRuns.id, run.runId));
+    const authority = await runAuthorityById(f.db, f.org.id, run.runId);
+    expect(authority).toMatchObject({ kind: "unattended", personId: null });
+    expect([outsideText(authority), outsideFed(authority)]).toEqual([true, false]);
+    // Writes and code are what they were for an email's run: no outside-text refusal.
+    expect(await outcome(await routineRun(routineId, "inbound"), SUSPEND)).toBe("ran");
+  });
+
+  test("a run no customer feeds is the teammate's from then on, as before", async () => {
+    const routineId = await world("risky");
+    const tech = await teammate();
+    const run = await cameBack((await routineRun(routineId, false)).runId, tech, "question");
+    await f.db
+      .update(schema.agentRuns)
+      .set({ transcript: { messages: [], steeredBy: f.owner.id } })
+      .where(eq(schema.agentRuns.id, run.runId));
+    expect(await runAuthorityById(f.db, f.org.id, run.runId)).toEqual({ kind: "person", personId: f.owner.id });
+  });
+
+  test("risky: in a chain no customer feeds, what a teammate's run asked comes back as theirs, not the routine's job", async () => {
+    const routineId = await world("risky");
+    const tech = await teammate();
+    const steered = await cameBack((await routineRun(routineId, false)).runId, tech, "question");
+    await f.db
+      .update(schema.agentRuns)
+      .set({ transcript: { messages: [], steeredBy: f.owner.id } })
+      .where(eq(schema.agentRuns.id, steered.runId));
+    expect(await outcome(await cameBack(steered.runId, tech, "note"), REPLY)).toBe("asked");
+    // The same chain a customer's words feed: the teammate never took it over, so the job goes on.
+    const fed = await cameBack((await routineRun(routineId, true)).runId, tech, "question");
+    await f.db
+      .update(schema.agentRuns)
+      .set({ transcript: { messages: [], steeredBy: f.owner.id } })
+      .where(eq(schema.agentRuns.id, fed.runId));
+    expect(await outcome(await cameBack(fed.runId, tech, "note"), REPLY)).toBe("ran");
+  });
+});
+
+describe("a card a customer's words raised, when the agent is set to never ask", () => {
+  test("it stays for a person to decide, and once approved it runs", async () => {
+    const routineId = await world("risky");
+    const run = await routineRun(routineId, true);
+    expect(await outcome(run, SUSPEND)).toBe("asked");
+    const [card] = await f.db.select().from(schema.approvals);
+    if (!card) throw new Error("no card");
+    await updateAgent(f.db, f.owner.id, f.org.id, f.agent.id, { approvalsLevel: "never" }, { pubsub: f.pubsub });
+    // At "never" the call would be refused, not run: canceling the card would leave the person no way to say yes.
+    const [kept] = await f.db.select().from(schema.approvals).where(eq(schema.approvals.id, card.id));
+    expect(kept?.status).toBe("pending");
+    await decideApproval({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, card.id, { decision: "approve" });
+    const [approved] = await f.db.select().from(schema.approvals).where(eq(schema.approvals.id, card.id));
+    if (!approved || !f.tools) throw new Error("no approval");
+    expect((await f.tools.executeApproved(run, approved)).isError).toBeFalsy();
+    expect(ran).toEqual([SUSPEND.name]);
+  });
+
+  test("a card the owner's own run raised is let go as before", async () => {
+    await world("risky");
+    expect(await outcome(await ownerRun(), REFUND)).toBe("asked");
+    await updateAgent(f.db, f.owner.id, f.org.id, f.agent.id, { approvalsLevel: "never" }, { pubsub: f.pubsub });
+    expect((await f.db.select().from(schema.approvals)).map((a) => a.status)).toEqual(["canceled"]);
+  });
+});
+
 describe("code a customer's words could have written", () => {
   test("risky: it waits for a person, though nothing marks it as asking and the routine lists it", async () => {
     const routineId = await world("risky");
     expect(await outcome(await routineRun(routineId, true), RUN_CODE)).toBe("asked");
+    // The agent is told its card has no "Aprovar sempre", and why: the webhook, and the switch that lifts it.
+    const asked = await f.tools?.invoke(await routineRun(routineId, true), {
+      toolUseId: "tu_offers",
+      name: RUN_CODE.name,
+      input: { id: "1", why: WHY },
+    });
+    const offers = asked?.type === "approval" ? asked.offers : "";
+    expect(offers).toContain('no "Aprovar sempre"');
+    expect(offers).toContain("a call to a routine's webhook");
+    expect(offers).toContain("Vem de um sistema nosso");
     expect(ran).toEqual([]);
     expect(await outcome(await ownerRun(), RUN_CODE, { id: "1" })).toBe("ran");
     expect(await outcome(await routineRun(routineId, false), RUN_CODE, { id: "1" })).toBe("ran");
@@ -320,8 +630,8 @@ describe("code a customer's words could have written", () => {
 
   test("never: refused with words to pass on, before it asks for a reason; the owner's runs", async () => {
     const routineId = await world("never");
-    expect(await outcome(await routineRun(routineId, true), RUN_CODE)).toBe(REFUSALS.outsideCode);
-    expect(await outcome(await routineRun(routineId, true), RUN_CODE, { id: "1" })).toBe(REFUSALS.outsideCode);
+    expect(await outcome(await routineRun(routineId, true), RUN_CODE)).toBe(REFUSALS.webhookCode);
+    expect(await outcome(await routineRun(routineId, true), RUN_CODE, { id: "1" })).toBe(REFUSALS.webhookCode);
     expect(await outcome(await ownerRun(), RUN_CODE, { id: "1" })).toBe("ran");
     expect(ran).toEqual(["run_code"]);
     expect(await f.db.select().from(schema.approvals)).toEqual([]);
@@ -332,7 +642,7 @@ describe("code a customer's words could have written", () => {
     expect(await outcome(await routineRun(routineId, true), DESKTOP)).toBe("asked");
     expect(await outcome(await routineRun(routineId, false), DESKTOP, { id: "1" })).toBe("ran");
     routineId = await world("never");
-    expect(await outcome(await routineRun(routineId, true), DESKTOP, { id: "1" })).toBe(REFUSALS.outsideCode);
+    expect(await outcome(await routineRun(routineId, true), DESKTOP, { id: "1" })).toBe(REFUSALS.webhookCode);
     expect(await outcome(await ownerRun(), DESKTOP, { id: "1" })).toBe("ran");
     expect(ran).toEqual(["desktop_do"]);
   });
@@ -414,10 +724,29 @@ describe("a webhook the workspace's own systems call", () => {
       expect(await outcome(trusted.ctx, DESKTOP, { id: "1" })).toBe("ran");
       const plain = await hookedRun();
       expect(plain.view.trigger).toMatchObject({ type: "webhook", trusted: false });
-      expect(await outcome(plain.ctx, RUN_CODE)).toBe(level === "never" ? REFUSALS.outsideCode : "asked");
+      expect(await outcome(plain.ctx, RUN_CODE)).toBe(level === "never" ? REFUSALS.webhookCode : "asked");
       expect(ran).toEqual(["run_code", "desktop_do"]);
     });
   }
+
+  test("never: what the agent tells a person of a routine's own actions names what a plain webhook still refuses", async () => {
+    await world("never");
+    const plain = await hookedRun();
+    const trusted = await hookedRun(true);
+    const owner = await ownerRun();
+    const tools = await createScheduleToolSource({ pubsub: f.pubsub, context: f.context, hooks: HOOKS }).tools(owner);
+    const update = tools.find((t) => t.name === "update_routine");
+    if (!update) throw new Error("no update_routine");
+    const told = async (id: string) => (await update.execute({ id, own_actions: [] }, owner)).content;
+    const plainText = await told(plain.routine.id);
+    expect(plainText).toContain("refused, not run");
+    expect(plainText).toContain("Vem de um sistema nosso");
+    expect(await told(trusted.routine.id)).toContain("every run does what its instructions say");
+    // Its refusal carries its own word, which the routines list reads as a run that didn't all run.
+    if (!f.tools) throw new Error("no tools");
+    const refused = await f.tools.invoke(plain.ctx, { toolUseId: "tu_word", name: RUN_CODE.name, input: { id: "1" } });
+    expect(refused).toMatchObject({ type: "result", output: { data: { refusal: OUTSIDE_REFUSAL } } });
+  });
 
   test("its own webhook-fed run can't mark it trusted", async () => {
     await world("risky");

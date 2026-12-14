@@ -1,5 +1,5 @@
 import type { ApiClient } from "../api/client";
-import type { Message, ThreadInfo, ThreadStartMeta } from "../api/types";
+import type { ActiveRun, Message, ThreadInfo, ThreadStartMeta } from "../api/types";
 import { clockHour } from "./format";
 import { namedMentions, plainLine } from "./markdown";
 
@@ -289,9 +289,16 @@ export function threadAnchor(t: Pick<ThreadInfo, "id" | "channelId" | "state" | 
  */
 export const hasThreadWork = (t: Pick<ThreadInfo, "working" | "wait">) => t.working || Boolean(t.wait);
 
+/**
+ * The active-run list carries the root even for a channel reply (ADR 0214). Only an ask at the root can
+ * answer in the channel. An ask inside an existing thread stays there regardless of the channel setting.
+ */
+export const activeRunThreadId = (run: ActiveRun) =>
+  run.replyInThread === false && run.threadId === run.triggerMessageId ? null : run.threadId;
+
 /** Stops the agent runs still on in these threads (the chat's "Parar"), before "Parar e fechar" closes them. */
 export async function stopThreadWork(
-  api: Pick<ApiClient, "agents">,
+  api: { agents: Pick<ApiClient["agents"], "activeRuns" | "cancelRun"> },
   orgId: string,
   threads: Pick<ThreadInfo, "id" | "channelId" | "working" | "wait">[],
 ) {
@@ -299,7 +306,7 @@ export async function stopThreadWork(
     const runs = (await api.agents.activeRuns(orgId, thread.channelId).catch(() => null)) ?? [];
     await Promise.all(
       runs
-        .filter((r) => r.threadId === thread.id)
+        .filter((r) => activeRunThreadId(r) === thread.id)
         .map((r) => api.agents.cancelRun(orgId, r.runId).catch(() => undefined)),
     );
   }

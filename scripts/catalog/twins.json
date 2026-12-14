@@ -46,9 +46,9 @@
       "phone": ["apps/mobile/src/features/memory/MemoryScreen.tsx"]
     },
     {
-      "name": "Proposals",
-      "web": ["apps/web/src/pages/ProposalsPage.tsx"],
-      "phone": ["apps/mobile/src/features/agents/ProposalsScreen.tsx"]
+      "name": "Inbox improvements",
+      "web": ["apps/web/src/pages/InboxImprovements.tsx"],
+      "phone": ["apps/mobile/src/features/activity/InboxImprovements.tsx"]
     },
     {
       "name": "Routines",

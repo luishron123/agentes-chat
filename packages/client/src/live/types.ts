@@ -208,20 +208,6 @@ export function resolvedOf(meta: Record<string, unknown> | null | undefined): Re
   return { by: { type: by.type, id: by.id }, at: o.at };
 }
 
-/** "Perguntar a um agente" from inside a file (ADR 0196 §6). */
-export interface AskAgentInput {
-  agentId: string;
-  text: string;
-  selection?: LiveSelection;
-}
-
-/** The message that went: in the file's conversation, or a DM with the agent when the file lives in the Drive. */
-export interface AskAgentResult {
-  id: string;
-  channelId: string;
-  threadId: string | null;
-}
-
 /**
  * `message.liveRef` (from `meta.liveRef`, ADR 0199): the file a message is about and what its writer had selected in
  * it. The server fills `kind` and `title`; a message sends only `LiveRefInput`.

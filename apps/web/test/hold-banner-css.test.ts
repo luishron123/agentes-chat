@@ -46,7 +46,8 @@ test("what ships wraps a hold from its top, its lead and its button on the first
   // On phones every notice reads from the top: the lead and the × on the title's line, whatever wraps under it.
   expect(last(phone, ".outage", "display")).toBe("grid");
   expect(last(phone, ".outage", "align-items")).toBe("start");
-  expect(last(phone, ".outage", "padding")).toBe("11px 12px");
+  // The lead, the main button and the ×'s strokes on the page's 16 side margin.
+  expect(last(phone, ".outage", "padding")).toBe("11px var(--space-4)");
   expect(declarations(phone, ".outage>:first-child").map(([, value]) => value)).toEqual([
     "0 calc(11px - var(--cap-mid) - 50%)",
     "0 calc(.5lh - var(--cap-mid) - 50%)",

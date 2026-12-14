@@ -1,4 +1,4 @@
-import { and, type Executor, eq, inArray, rowsOf, type SQL, schema, sql } from "@agenteschat/db";
+import { and, type Executor, eq, inArray, or, rowsOf, type SQL, schema, sql } from "@agenteschat/db";
 import { TtlCache } from "./cache";
 import { enqueue } from "./outbox";
 
@@ -199,7 +199,8 @@ export async function markThreadConfidential(
   );
   await sealMessages(tx, sql`ct.org_id = ${thread.orgId}::uuid and ct.root_message_id = ${thread.rootId}::uuid`);
   // What was copied out of the thread before its mark goes with it: a notification's snippet of one of its messages,
-  // and a summary of the thread (archived, which takes it out of the index and of what agents are handed).
+  // and a summary of the thread or of its channel's week (archived, which takes it out of the index and of what agents
+  // are handed; the nightly sweep writes the week's again without the thread).
   await tx
     .update(notifications)
     .set({ latest: sql`${notifications.latest} - 'text' - 'title' - 'quote' - 'suggestions' - 'meta'` })
@@ -215,10 +216,15 @@ export async function markThreadConfidential(
     .where(
       and(
         eq(contextItems.orgId, thread.orgId),
-        eq(contextItems.kind, "thread_summary"),
-        eq(contextItems.scopeType, "thread"),
-        eq(contextItems.scopeId, thread.rootId),
         eq(contextItems.status, "active"),
+        or(
+          and(
+            eq(contextItems.kind, "thread_summary"),
+            eq(contextItems.scopeType, "thread"),
+            eq(contextItems.scopeId, thread.rootId),
+          ),
+          and(eq(contextItems.kind, "period_summary"), eq(contextItems.scopeId, thread.channelId)),
+        ),
       ),
     )
     .returning({ id: contextItems.id });

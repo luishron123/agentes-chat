@@ -25,9 +25,10 @@ export const BUDGET = {
    * Any one script of the app, a page's or a library's (not the diagram frame's own files; 230: the legal pages' text in
    * every language, loaded by `/terms` and `/privacy` alone, with the Privacy Policy's product analytics, ADR 0274; 233:
    * and its websites' icons, ADR 0278 §9; 237: and a consumer's right to withdraw, with what the refund page uses;
-   * 247: and the Privacy Policy's WhatsApp lines, what the WhatsApp number receives and keeps, ADR 0187).
+   * 247: and the Privacy Policy's WhatsApp lines, what the WhatsApp number receives and keeps, ADR 0187; 248: and
+   * their contents folded on a phone, each number in a column of its own, and a server's missing page with its way back).
    */
-  chunk: 247,
+  chunk: 248,
   /**
    * One language's words (loaded with the app, the person's language only; 365: the widgets' six kinds, ADR 0135; 366:
    * an AI account its provider put on hold, a state of its own, and product analytics' note and switch, ADR 0274; 367:
@@ -37,9 +38,13 @@ export const BUDGET = {
    * store entries, each one's steps and Settings' group, ADR 0280; 376: paying for a workspace from an outside chat, its
    * plan page and plan-hold lines, ADR 0187 §11; 378: what a code session's agent runs, live, and its conversations'
    * names and closing, ADR 0215 §4 and §16; 380: the card and the receipt of each change the right hand makes in the
-   * workspace as the person, about 80 of them, ADR 0137).
+   * workspace as the person, about 80 of them, ADR 0137; 381: what "Nunca perguntar" still holds back in a run a
+   * webhook or an app's message started, and that refusal's reason; 383: an agent with no internet, its line, receipt,
+   * inbox item and the computer's way back to its usual connection, ADR 0237; 385: voice calls, their ring, small
+   * window, recap and settings card, ADR 0298; 389: 32 more one-click MCP servers with their asks, and the sign-in
+   * through the computer, ADR 0299).
    */
-  locale: 380,
+  locale: 389,
 } as const;
 
 const kib = (bytes: number) => Math.round(bytes / 1024);

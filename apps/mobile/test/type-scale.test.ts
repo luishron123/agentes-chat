@@ -8,10 +8,13 @@ import {
   countBadge,
   countStyle,
   initialText,
+  inlineFigure,
   leadBox,
+  listTextLayout,
   ownTracking,
   readingMiddle,
   scaleMetrics,
+  stackSegmentCounts,
   type TextVariant,
   type TypeStyle,
   typeScale,
@@ -291,7 +294,7 @@ test("a row's switch beside words that may wrap sits level with the label's line
   expect(src("ui/Grouped.tsx")).toContain(
     "{ marginTop: line.middle - SWITCH_H / 2, marginBottom: line.height - line.middle - SWITCH_H / 2 }",
   );
-  expect(src("ui/Grouped.tsx")).toContain("<View style={switchOnLine}>");
+  expect(src("ui/Grouped.tsx")).toContain("<View style={[switchOnLine, dim]}>");
   expect(src("features/shared/parts.tsx")).not.toContain("<View style={onLine(28)}>");
 });
 
@@ -330,7 +333,7 @@ test("a mark beside words (an orbit, the waiting mark) centres on the capitals, 
     "features/chat/ConsultationScreen.tsx",
     "features/chat/WorkLine.tsx",
     "features/auth/AskWaiting.tsx",
-    "features/auth/AuthFlow.tsx",
+    "features/auth/SignInScreen.tsx",
     "features/issues/IssueScreen.tsx",
     "features/task-manager/parts.tsx",
     "features/missions/MissionScreen.tsx",
@@ -421,4 +424,43 @@ describe("the person's text size, for the whole app", () => {
     expect(text).toContain("Math.max(1, cap / k)");
     expect(src("providers/AppProviders.tsx")).toContain("<TextScaleProvider size={textSizeOf(org?.chatPrefs)}>");
   });
+});
+
+describe("grouped text at accessibility sizes", () => {
+  test("usage fits under the setting when the trailing column only has room for a count", () => {
+    expect(inlineFigure(false, "14% usado")).toBe(true);
+    expect(inlineFigure(true, "14% usado")).toBe(false);
+    expect(inlineFigure(true, "100%")).toBe(true);
+    expect(inlineFigure(true, "2")).toBe(true);
+  });
+
+  test("keeps fields inline on iOS until labels would be squeezed, Android always stacks", () => {
+    expect(listTextLayout("ios", 1).stacked).toBe(false);
+    expect(listTextLayout("ios", CHROME_MAX_SCALE).stacked).toBe(false);
+    expect(listTextLayout("ios", 1.4).stacked).toBe(true);
+    expect(listTextLayout("android", 1).stacked).toBe(true);
+  });
+
+  test("allows room for names and summaries, preserving unlimited lines and longer requested limits", () => {
+    expect(listTextLayout("android", 1)).toMatchObject({ labelLines: 1, subLines: 1, summaryLines: 2 });
+    for (const system of ["android", "ios"] as const) {
+      expect(listTextLayout(system, 2)).toMatchObject({ labelLines: 3, subLines: 3, summaryLines: 3, stacked: true });
+      expect(listTextLayout(system, 3, 0, 5)).toMatchObject({ labelLines: 0, subLines: 5 });
+    }
+  });
+
+  test("a switch keeps its full description at accessibility sizes, whether on or off", () => {
+    for (const system of ["android", "ios"] as const) {
+      expect(listTextLayout(system, 1, 2, 1, true).labelLines).toBe(2);
+      expect(listTextLayout(system, 2, 2, 1, true)).toMatchObject({ labelLines: 0, subLines: 3 });
+    }
+  });
+});
+
+test("larger text leaves the full segment width for the words when three or more counters compete", () => {
+  const counted = [{ count: 2 }, { count: 123 }, { count: 0 }];
+  expect(stackSegmentCounts(1, counted)).toBe(false);
+  expect(stackSegmentCounts(1.15, counted)).toBe(true);
+  expect(stackSegmentCounts(2, counted.slice(0, 2))).toBe(false);
+  expect(stackSegmentCounts(2, [{}, {}, {}])).toBe(false);
 });

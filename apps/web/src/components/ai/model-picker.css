@@ -55,6 +55,10 @@
   flex: none;
   color: var(--muted);
 }
+/* No AI to think with: the plug in the waiting tone, as the "No AI" chip has it. */
+.mp-trigger__none {
+  color: var(--attention);
+}
 
 .mp__body {
   display: flex;
@@ -168,9 +172,40 @@
   color: var(--muted);
 }
 
-/* A phone's header: the mark alone (its words are the button's name), so the header's glyphs keep their line. */
+/* A phone's header: the AI's mark alone, as one of the header's glyphs (their 32 box, the plate under the pointer or
+   while open), so the line under the name keeps its room. The button's words are its name (`aria-label`); the
+   read-only label has none, so its words stay for screen readers, clipped rather than removed. */
 @media (max-width: 560px) {
-  .channel__acts .mp-trigger .mp-label__text {
+  .channel__acts :is(.mp-trigger, .mp-label) {
+    align-items: center;
+    justify-content: center;
+    width: var(--control-h-sm);
+    min-height: var(--control-h-sm);
+    padding: 0;
+    border-radius: var(--control-r-sm);
+    background: none;
+    box-shadow: none;
+  }
+  .channel__acts :is(.mp-trigger, .mp-label) > * {
+    translate: none;
+  }
+  .channel__acts .mp-trigger > :is(.mp-label__text, .mp-trigger__chevron) {
+    display: none;
+  }
+  .channel__acts .mp-label > .mp-label__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .channel__acts .mp-trigger:is(:hover, :active, [aria-expanded="true"]) {
+    background: var(--plate);
+    box-shadow: none;
+  }
+  /* The DM's line under the name (DmPage) keeps only what the agent is, at the width its pill gives way. */
+  .channel__topic-tail {
     display: none;
   }
 }

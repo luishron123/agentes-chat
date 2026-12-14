@@ -31,7 +31,7 @@ const between = (source: string, from: string, to: string) => {
 };
 
 describe("the approval card in a conversation", () => {
-  test("the first line: the agent's face where the row has none beside the card, then what it asks in words, no icon", () => {
+  test("the first line: the wait mark in a conversation, the agent's face away from one, then what it asks in words, no icon", () => {
     const cards = src("chat/cards.tsx");
     // The card of one request and the card of several say it ("Asks for your approval"), in the past once decided:
     // "your" for whom it's asked, or who decided it.
@@ -46,12 +46,19 @@ describe("the approval card in a conversation", () => {
     expect(asks).not.toContain("ASK_ICON");
     expect(fn(asks, "askWords")).toContain("if (!ended) return askKindWords(t, kind, mine);");
     const card = fn(asks, "AskCard");
-    const head = between(card, "<View style={styles.head}>", "{lead ? (");
-    // The face where the row doesn't draw it beside the card (a DM's bubbles, a screen of its own), the message's name
-    // in bubbles, then the words.
-    expect(card).toContain("const face = !inRow || !look.faces;");
+    const head = between(
+      card,
+      "<View style={[styles.head, face && !headless ? null : styles.onBaseline]}>",
+      "{lead ? (",
+    );
+    // In a conversation the row says who asks: no face, and while it waits on the person the wait mark leads the line
+    // (ADR 0273, addendum of 2026-12-13). Away from one (a screen of its own) the face. Then the message's name in
+    // bubbles, then the words.
+    expect(card).toContain("const face = !inRow;");
+    expect(card).toContain('const waiting = inRow && !ended && waitsFor === "you";');
     expect(head).toContain("{face && !headless ? <AgentFace agentId={agentId} size={ASK_FACE} live={false} /> : null}");
-    expect(head.indexOf("<AgentFace")).toBeLessThan(
+    expect(head.indexOf("<AgentFace")).toBeLessThan(head.indexOf("<WaitMark />"));
+    expect(head.indexOf("<WaitMark />")).toBeLessThan(
       head.indexOf("{who ? <View style={styles.who}>{who}</View> : null}"),
     );
     expect(head.indexOf("{who ? <View")).toBeLessThan(head.indexOf("{headless ? null : ("));
@@ -165,9 +172,11 @@ describe("the approval card in a conversation", () => {
     const card = fn(src("chat/asks.tsx"), "AskCard");
     // The first line holds no time: the name line over the card keeps the message's, a bubble's is on the pull.
     expect(card).not.toContain("bubbleHead.time");
-    expect(between(card, "<View style={styles.head}>", "{lead ? (")).not.toContain(".time");
+    expect(
+      between(card, "<View style={[styles.head, face && !headless ? null : styles.onBaseline]}>", "{lead ? ("),
+    ).not.toContain(".time");
     // biome-ignore lint/suspicious/noTemplateCurlyInString: the component's own template, read as source text
-    expect(fn(src("chat/asks.tsx"), "AskResult")).toContain("`${answer.words} · ${answer.time}`");
+    expect(fn(src("chat/asks.tsx"), "AskResult")).toContain("`${answer.words} ${when}`");
     // A decision's own time, or an expired one's deadline (expiring records no decision), as the web dates it.
     const answer = fn(src("chat/cards.tsx"), "useApprovalAnswer");
     expect(answer).toContain("const endedAt = approvalEndedAt(a);");
@@ -304,9 +313,42 @@ describe("the approval card in a conversation", () => {
       expect([a.id, line]).toEqual([a.id, whereOnCard(approvalPlace(a), title, github).card]);
       expect([a.id, /: |=/.test(line)]).toEqual([a.id, false]);
     }
-    // The one-line list of values is gone, and only these lists read a request's line: a task's screen draws a
-    // connector's where as the conversation's card does (its mark, the place in words), the right hand's digest names
-    // where each acts, and the request's details screen reads it for the app's own tools only, over all its values.
+    // The Drive permission notice also appears in the conversation. It names the public audience and duration
+    // without exposing the identifiers or approval snapshot that the server needs to run the request.
+    const permission = approvalDetail(
+      {
+        tool: "request_public_link",
+        detail: "internal description",
+        params: {
+          file_id: "private-id",
+          minutes: 90,
+          snapshot: { title: "Reel.mp4", count: 1, digest: "private-hash" },
+        },
+      },
+      { t: pt },
+    );
+    expect(permission).toContain("Reel.mp4");
+    expect(permission).toContain("sem login");
+    expect(permission).toContain("90 min");
+    expect(permission).not.toMatch(/private-|internal description/);
+    for (const [snapshot, duration] of [
+      [{ title: "Reel.mp4" }, "60 min"], // already pending under the old default
+      [{ name: "Reel.mp4", minutes: 1440 }, "24 horas"],
+      [{ name: "Reel.mp4", minutes: "never" }, "Sem expiração"],
+    ] as const) {
+      const line = approvalDetail(
+        {
+          tool: "request_public_link",
+          detail: "internal description",
+          params: { snapshot: { ...snapshot, count: 1, digest: "private-hash", replaces: true } },
+        },
+        { t: pt },
+      );
+      expect(line).toContain(duration);
+      expect(line).toContain("sem login");
+      expect(line).toContain("substitui");
+      expect(line).not.toMatch(/private-|internal description/);
+    }
     const root = join(import.meta.dir, "../../src");
     const sources = (readdirSync(root, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f));
     const read = (f: string) => readFileSync(join(root, f), "utf8");
@@ -314,15 +356,16 @@ describe("the approval card in a conversation", () => {
     expect(sources.filter((f) => read(f).includes("approvalDetail(")).sort()).toEqual([
       "features/ai/OfferApprovals.tsx",
       "features/approvals/RequestScreens.tsx",
+      "features/approvals/parts.tsx",
       "features/task-manager/TaskScreen.tsx",
     ]);
     const ask = fn(src("task-manager/TaskScreen.tsx"), "AskOk");
     expect(ask).toContain("const where = useApprovalWhere(a, title);");
-    expect(ask).toContain("const detail = a.connector ? null : approvalDetail(a);");
+    expect(ask).toContain("const detail = a.connector ? null : approvalDetail(a, { t });");
     expect(ask).toContain("mark={where.marked ? <ApprovalMark approval={a} size={WHERE_MARK} bare /> : null}");
     expect(ask.indexOf("<WhereLine")).toBeLessThan(ask.indexOf("{detail}"));
     const details = src("approvals/RequestScreens.tsx");
-    expect(details).toContain("const detail = !a.connector && !a.email ? approvalDetail(a) : null;");
+    expect(details).toContain("const detail = !a.connector && !a.email ? approvalDetail(a, { t }) : null;");
     expect(details).toContain("const facts = approvalTable(a, Number.POSITIVE_INFINITY, nameOf, true);");
   });
 
@@ -332,14 +375,22 @@ describe("the approval card in a conversation", () => {
     expect(style(asks, "head")).toContain('flexWrap: "wrap"');
     expect(style(asks, "who")).toContain("flexShrink: 1");
     // The words are never cut (they wrap at a large text size).
-    const words = between(card, '<Text variant="cardKind" tone="ink2" style={styles.shrink}>', "</Text>");
+    const words = between(
+      card,
+      '<Text variant={who ? "footnote" : "cardKind"} tone={who ? "faint" : "ink2"} style={styles.shrink}>',
+      "</Text>",
+    );
     expect(words).not.toContain("numberOfLines");
     for (const gone of ["headRest", "headEnd"]) expect([gone, asks.includes(gone)]).toEqual([gone, false]);
   });
 
   test("who else decides is said where the buttons would be, never on the top line beside a long name", () => {
     const card = fn(src("chat/asks.tsx"), "AskCard");
-    const top = between(card, "<View style={styles.head}>", "{lead ? (");
+    const top = between(
+      card,
+      "<View style={[styles.head, face && !headless ? null : styles.onBaseline]}>",
+      "{lead ? (",
+    );
     // The first line holds the face, the name and the words only.
     expect(top).not.toContain("{waits");
     // In the buttons' place, at the card's left, the first letter up ("Esperando Rui").

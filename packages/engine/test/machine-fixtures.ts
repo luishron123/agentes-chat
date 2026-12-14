@@ -246,6 +246,16 @@ export function fakeRunner(hub: MachineHub, options: FakeRunnerOptions = {}) {
       }
       case "list":
         return ok({ entries: [...files.entries()].map(([path, d]) => ({ path, isDir: false, size: d.byteLength })) });
+      case "search": {
+        const under = [...files.entries()].filter(([p]) => !req.path || p === req.path || p.startsWith(`${req.path}/`));
+        const hits = under.flatMap(([p, d]) =>
+          Buffer.from(d)
+            .toString("utf8")
+            .split("\n")
+            .flatMap((text, i) => (text.includes(req.pattern) ? [{ path: p, line: i + 1, text }] : [])),
+        );
+        return ok({ hits: hits.slice(0, req.maxResults), truncated: hits.length > req.maxResults });
+      }
       case "push": {
         const data = files.get(req.path);
         if (!data) return fail("not_found", `no ${req.path}`);

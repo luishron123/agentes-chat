@@ -51,6 +51,14 @@ export const formatBudgetUsd = (locale: string, n: number) =>
     maximumFractionDigits: 2,
   }).format(n);
 
+/** "$" or "US$": the dollar's sign as the language writes it, for an amount field's prefix beside amounts in it. */
+export function usdSign(locale: string) {
+  const dollars = numberFormat(locale, { style: "currency", currency: "USD" });
+  const sign = dollars.formatToParts?.(0).find((p) => p.type === "currency")?.value;
+  // Some phones have NumberFormat without formatToParts. Whole budgets have no decimal separator.
+  return sign || formatBudgetUsd(locale, 0).replace(/[\p{Nd}\p{Cf}\s]/gu, "") || "US$";
+}
+
 /** Budget use: "37,5%", "12%", "<1%" (members never see money, only this). */
 export function formatPercent(locale: string, value: number) {
   const fmt = (v: number, digits: number) =>
@@ -69,6 +77,7 @@ export const formatDecimal = (locale: string, value: number) =>
 /** "3,1 mi" / "12 mil" / "940" */
 export function formatTokensShort(t: TFunction, locale: string, value: number) {
   const fmt = (v: number) => numberFormat(locale, { maximumFractionDigits: 1 }).format(v);
+  if (value >= 1_000_000_000) return t("format.tokensBillions", { value: fmt(value / 1_000_000_000) });
   if (value >= 1_000_000) return t("format.tokensMillions", { value: fmt(value / 1_000_000) });
   if (value >= 10_000) return t("format.tokensThousands", { value: fmt(value / 1_000) });
   return formatInt(locale, value);
@@ -197,13 +206,28 @@ export const newName = (typed: string, current: string | null | undefined) => {
 /** Words written with `<code>` tags, as plain text where the tags can't be drawn. */
 export const stripCodeTags = (words: string) => words.replace(/<\/?code>/g, "");
 
+/** A sentence's rest standing on its own line: "não conseguiu atualizar…" → "Não conseguiu atualizar…". */
+export const upperFirst = (s: string, locale?: string) => (s ? s.charAt(0).toLocaleUpperCase(locale) + s.slice(1) : s);
+
+/** Whether a word has a capital after its first letter, as a name like "iPhone" or "macOS" does. */
+const mixedCase = (word: string) => [...word.slice(1)].some((ch) => ch !== ch.toLocaleLowerCase());
+
+/** Whether a word is a path or a file's name ("src/auth", "acme/shop", "refresh.ts"): written as it is, never retold. */
+const pathLike = (word: string) => word.includes("/") || /\.\w+$/.test(word);
+
+/**
+ * A header's words as a title: a first letter in lower case becomes a capital (a long date over its day's rows, which
+ * some languages write in lower case), unless the first word already mixes cases or is a path.
+ */
+export const headerCase = (words: string) => {
+  const first = words.split(/\s/, 1)[0] ?? "";
+  return mixedCase(first) || pathLike(first) ? words : upperFirst(words);
+};
+
 /**
  * A sentence's first letter in lower case, to follow a "·" ("Trabalhando · preencheu um campo"). German keeps it: its
  * nouns are capitalized, so only a translator knows a lowercase form there. A name ("GitHub", "PDF") stays as it is.
  */
-/** A sentence's rest standing on its own line: "não conseguiu atualizar…" → "Não conseguiu atualizar…". */
-export const upperFirst = (s: string, locale?: string) => (s ? s.charAt(0).toLocaleUpperCase(locale) + s.slice(1) : s);
-
 export const lowerFirst = (s: string, locale?: string) =>
   !s || locale?.startsWith("de") || /^\p{Lu}\p{L}*\p{Lu}/u.test(s)
     ? s
@@ -262,6 +286,12 @@ export function ordinalForm(locale: string, n: number): Intl.LDMLPluralRule {
   if (code === "fr") return n === 1 ? "one" : "other";
   if (code !== "en" || (n % 100 >= 11 && n % 100 <= 13)) return "other";
   return (["other", "one", "two", "few"] as const)[n % 10] ?? "other";
+}
+
+/** "1st", "4º", "4." from a key holding the language's ordinal forms (`one`, `two`, `few`, `other`). */
+export function ordinalText(t: TFunction, locale: string, key: "queue.nth" | "recurrence.nth", n: number) {
+  const form = ordinalForm(locale, n);
+  return t(`${key}.${form === "one" || form === "two" || form === "few" ? form : "other"}`, { n });
 }
 
 /** "terça-feira, 14 de outubro de 2026 às 21:10" (tooltip on a message's time). */

@@ -45,6 +45,7 @@ import {
 import { joinNames, nextLabel, whenAt } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { MAX_MESSAGE_LENGTH } from "@agenteschat/client/lib/message-length";
+import { breaksAfterSlashes } from "@agenteschat/client/lib/text";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -737,7 +738,7 @@ export function QuestionCard({ question, asker }: { question: AgentQuestion; ask
   // the choices were.
   if (q.status === "answered") {
     const who = q.answeredByUserId && q.answeredByUserId !== meId ? dir.memberById.get(q.answeredByUserId)?.name : null;
-    const said = markName(q.answer ?? "");
+    const said = markName(breaksAfterSlashes(q.answer ?? ""));
     return (
       <AskCard
         id={q.id}

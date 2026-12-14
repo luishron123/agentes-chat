@@ -57,10 +57,10 @@ describe("a table fits its box before it scrolls", () => {
     expect(spans).toContain("const fitted = fitTableColumns(widths, kinds, frame, fontScale);");
   });
 
-  test("a message's table is the code card's frame, with copy, full screen and its first rows", () => {
+  test("a message's table lies flat on its words, with copy, full screen and its first rows", () => {
     const card = src("features/chat/TableCard.tsx");
-    expect(card).toContain('<CopyButton text={tsv} label={t("mobile.table.copy")} />');
-    expect(card).toContain("<FullScreenButton onPress={open} />");
+    expect(card).toContain('<CopyButton text={tsv} label={t("mobile.table.copy")} plate />');
+    expect(card).toContain("<FullScreenButton onPress={open} plate />");
     expect(card).toContain("rows.slice(0, TABLE_PREVIEW_ROWS)");
     expect(src("features/chat/MessageText.tsx")).toContain(
       "<TableCard header={b.header} rows={b.rows} align={b.align} />",
@@ -100,6 +100,6 @@ describe("a message's text has room by what each block follows", () => {
     expect(src("features/chat/row-text.ts")).toContain(
       "entry.wide ??= Boolean(entry.words.body) && hasWideBlock(entry.words.body);",
     );
-    expect(row).toContain('wideBubble: { alignSelf: "stretch", marginRight: -(BUBBLES_END - BUBBLES_EDGE) },');
+    expect(row).toContain('wideBubble: { alignSelf: "stretch" },');
   });
 });

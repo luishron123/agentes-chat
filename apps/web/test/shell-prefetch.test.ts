@@ -105,7 +105,8 @@ test("only a real open of an unused agent asks for setup, and only a manager nee
     qc.setQueryData(keys.agents(ORG_ID), [{ ...agent, canManage: manager, setup: { used, role: null, done: [] } }]);
     prefetchDm(qc, api, ORG_ID, "agent", agent.id, opening ? new AbortController().signal : undefined);
     const needed = opening && !used && (manager || owner);
-    expect(!!qc.getQueryState(keys.agentDetail(ORG_ID, agent.id))).toBe(needed);
+    expect(!!qc.getQueryState(keys.agentDetail(ORG_ID, agent.id))).toBe(opening);
+    expect(!!qc.getQueryState(keys.aiStatus(ORG_ID))).toBe(needed);
     expect(!!qc.getQueryState(keys.agentAccess(ORG_ID, agent.id))).toBe(needed && manager);
     qc.clear();
   }

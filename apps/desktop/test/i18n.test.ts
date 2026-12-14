@@ -82,8 +82,8 @@ describe("desktop strings", () => {
 
   test("translates with plurals in both languages", () => {
     const pt = createDesktopI18n("pt-BR");
-    expect(pt.t("desktop.orgCount", { count: 1 })).toBe("1 workspace");
-    expect(pt.t("desktop.orgCount", { count: 2 })).toBe("2 workspaces");
+    expect(pt.t("desktop.tray.otherWorkspaces", { count: 1 })).toBe("1 outro workspace");
+    expect(pt.t("desktop.tray.otherWorkspaces", { count: 2 })).toBe("2 outros workspaces");
     const en = createDesktopI18n("en");
     expect(en.t("desktop.tray.now")).toBe("Now");
   });
@@ -100,7 +100,7 @@ describe("desktop strings", () => {
     const tauri = join(import.meta.dir, "../src-tauri");
     const plist = await Bun.file(join(tauri, "Info.plist")).text();
     const prompts = [...plist.matchAll(/<key>(NS\w+UsageDescription)<\/key>/g)].map((m) => m[1]).sort();
-    expect(prompts.length).toBe(5);
+    expect(prompts.length).toBe(6);
     const config = await Bun.file(join(tauri, "tauri.macos.conf.json")).json();
     const files: Record<string, string> = config.bundle.macOS.files;
     for (const { code } of LOCALES.filter((l) => l.ready && l.code !== "en")) {

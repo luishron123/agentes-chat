@@ -510,7 +510,8 @@ describe("an invitation link asks to join", () => {
     expect(state.calls.find((c) => c.method === "invites.ask")?.args).toEqual(["lnk", {}]);
     expect(heading()).toBe("Pedido enviado");
     expect(lead()).toBe("Você entra assim que um admin aprovar.");
-    expect(text()).toContain("Esperando um admin da Acme");
+    // Said once: no card under it saying the request waits.
+    expect(text()).not.toContain("Esperando um admin da Acme");
 
     // Approved: the next check finds them in.
     state.previews = {
@@ -636,19 +637,6 @@ describe("an invitation link asks to join", () => {
     expect(mark()).toBeNull();
     expect(pixels()).not.toBeNull();
   });
-
-  test("at phone width the step bars take the column; wider, they start where the bubble does", async () => {
-    const css = (await Bun.file(new URL("../src/pages/invite.css", import.meta.url).pathname).text()).replace(
-      /\/\*[\s\S]*?\*\//g,
-      "",
-    );
-    const phone = css.split("\n@media (max-width: 560px) {")[1]?.split("\n}")[0] ?? "";
-    const rule = (selector: string, sheet = css) =>
-      new RegExp(`\\n *${selector.replace(/[.>]/g, "\\$&")} \\{([^}]*)\\}`).exec(sheet)?.[1] ?? "";
-    // The host's 56px and the 14px beside it.
-    expect(rule(".invite__steps")).toContain("margin: 0 0 18px 70px");
-    expect(rule(".invite__steps", phone)).toContain("margin-left: 0");
-  });
 });
 
 /** Mid-day: a request made 2 h ago is still today, so it reads "há 2 h" and never "ontem". */
@@ -661,7 +649,6 @@ const requests = (): JoinRequest[] => [
     email: "ana@estudio.com",
     note: "Designer nova da Paula",
     verified: true,
-    confirmed: true,
     createdAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
     expiresAt: new Date(Date.now() + 12 * 86_400_000).toISOString(),
   },
@@ -671,7 +658,6 @@ const requests = (): JoinRequest[] => [
     email: "bruno@lima.dev",
     note: null,
     verified: false,
-    confirmed: false,
     createdAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
     expiresAt: new Date(Date.now() + 13 * 86_400_000).toISOString(),
   },
@@ -694,7 +680,6 @@ const suggestion = (): JoinRequest => ({
   email: "carla.dias@estudio.com",
   note: "Freelancer de design, vai ajudar no site novo.",
   verified: false,
-  confirmed: false,
   suggestedBy: "João",
   createdAt: new Date(Date.now() - 30 * 60_000).toISOString(),
   expiresAt: new Date(Date.now() + 14 * 86_400_000).toISOString(),

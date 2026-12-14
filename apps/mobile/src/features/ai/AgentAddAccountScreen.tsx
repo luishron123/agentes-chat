@@ -61,7 +61,7 @@ export function AgentAddAccountScreen({ agentId, from }: { agentId: string; from
     return (
       <GroupedRow
         key={c}
-        leading={<ProviderLogo id={planMark(c)} size="sm" />}
+        leading={<ProviderLogo id={planMark(c)} size="row" />}
         label={planLabel(t, c)}
         {...(n > 0 ? { value: t("agentPage.work.brain.add.have", { count: n }) } : {})}
         chevron

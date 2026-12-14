@@ -1,9 +1,9 @@
 {
   "ios": {
     "NSPhotoLibraryUsageDescription": "会話で画像を送信するために使用します。",
-    "NSCameraUsageDescription": "会話用の写真の撮影とQRコードの読み取りに使用します。",
+    "NSCameraUsageDescription": "会話用の写真の撮影、QRコードの読み取り、通話でのカメラ表示に使用します。",
     "NSPhotoLibraryAddUsageDescription": "会話の画像を写真に保存するために使用します。",
-    "NSMicrophoneUsageDescription": "会話でボイスメッセージを録音するために使用します。",
+    "NSMicrophoneUsageDescription": "ボイスメッセージの録音と通話での会話に使用します。",
     "NSLocationWhenInUseUsageDescription": "エージェントのリクエストで「共有」をタップしたときだけ、位置情報をそのエージェントと共有するために使用します。"
   }
 }

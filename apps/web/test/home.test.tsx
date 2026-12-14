@@ -138,7 +138,15 @@ function busy() {
       {
         agentId: ADA_ID,
         presence: "busy",
-        status: { by: "self", text: "Revisando o PR #12", kind: null, subject: null, emoji: "🔎", until: null },
+        status: {
+          by: "self",
+          text: "Revisando o PR #12",
+          kind: null,
+          subject: null,
+          emoji: null,
+          icon: "gitPull",
+          until: null,
+        },
         activeAt: ago(0),
       },
       { agentId: ATLAS_ID, presence: "online", status: null, activeAt: ago(3) },
@@ -250,7 +258,9 @@ describe("Início", () => {
     const working = rows("Trabalhando agora");
     expect(working).toHaveLength(1);
     expect(working[0]?.textContent).toContain("Ada");
-    expect(working[0]?.textContent).toContain("🔎 Revisando o PR #12");
+    // Its line after our icon, never an emoji (ADR 0084, addendum of 2026-12-13).
+    expect(working[0]?.textContent).toContain("Revisando o PR #12");
+    expect(working[0]?.querySelector(".home-row__sub .home-row__sub-icon")).not.toBeNull();
     expect(working[0]?.textContent).toContain("#eng · há 3 min");
     expect(
       within(working[0] as HTMLElement)

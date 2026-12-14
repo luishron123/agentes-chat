@@ -19,11 +19,10 @@ import {
   approvalPhase,
   approveAllByAgent,
   approveAllScope,
-  byAsked,
   type LinePlace,
   PHASE_STATUS,
 } from "@agenteschat/client/lib/approval-card";
-import { aheadPhase } from "@agenteschat/client/lib/approval-kind";
+import { aheadPhase, approvalEndedAt } from "@agenteschat/client/lib/approval-kind";
 import { approvalWords } from "@agenteschat/client/lib/approval-origin";
 import {
   type ApprovalEffect,
@@ -58,7 +57,6 @@ import {
   FactStrip,
   Icon,
   type IconName,
-  Kbd,
   LimitLine,
   Locked,
   limitShown,
@@ -123,12 +121,8 @@ const titleOnCard = (t: TFunction, b: Approval, place: Pick<LinePlace, "position
     : approvalTitle(t, b);
 const usePhase = (a: Approval) => approvalPhase(a, Date.now(), useLinePlace(a));
 
-/** In the order the agents asked (each card's requests together at its first, `approvalCards`). */
-export function sortOpen(list: Approval[]) {
-  return [...list].sort(byAsked);
-}
-
-const decidedAt = (a: Approval) => a.decidedAt ?? (a.status === "expired" ? a.expiresAt : a.createdAt);
+/** When it ended, the instant its row says: its order and its day's heading follow it. */
+const decidedAt = (a: Approval) => approvalEndedAt(a) ?? a.createdAt;
 
 /** A GitHub PR the action points at, when its values say so. */
 export function prLink(a: Approval) {
@@ -666,7 +660,18 @@ export function RefuseBox({ approval, agent, onCancel }: { approval: Approval; a
  * Where a list row of a request goes: its agent, what it wants in one line, where and when it was asked, and who it
  * waits for when that isn't the viewer. Nothing counts down on it (ADR 0273).
  */
-function ReqRow({ approval: a, selected, onOpen }: { approval: Approval; selected: boolean; onOpen: () => void }) {
+/** `clock`: under a day's heading ("Ontem"), a decided one says its time alone. */
+function ReqRow({
+  approval: a,
+  selected,
+  onOpen,
+  clock = false,
+}: {
+  approval: Approval;
+  selected: boolean;
+  onOpen: () => void;
+  clock?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const { org, me } = useOrg();
   const dir = useDirectory(org.id);
@@ -733,7 +738,7 @@ function ReqRow({ approval: a, selected, onOpen }: { approval: Approval; selecte
             {place && place.count > 1 && `${t("approvals.position", { n: place.position, total: place.count })} · `}
             {live
               ? relativeTime(t, i18n.language, a.createdAt)
-              : decisionLabel(t, i18n.language, a, me.user.id, dir.memberById)}
+              : decisionLabel(t, i18n.language, a, me.user.id, dir.memberById, { clock })}
           </span>
         </span>
       </span>
@@ -1094,9 +1099,8 @@ function DecisionBar({
       <div className="ap-bar__acts ac-tail">
         <Locked when={deciding}>
           <ApprovalMore approval={a} agent={agent} also={also} />
-          <Button size="sm" onClick={onRefuse}>
+          <Button size="sm" kbd={["R"]} onClick={onRefuse}>
             {t("approval.refuse")}
-            <Kbd>R</Kbd>
           </Button>
           <ApproveButton approval={a} tip={note} />
         </Locked>

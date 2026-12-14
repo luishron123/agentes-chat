@@ -7,8 +7,9 @@
  * as with reduced motion: its blinks and turns cost a frame each for every
  * avatar on screen, with nothing to say. Out of sight (`sight`, ADR 0228)
  * none moves; after a while with no input, or with another window in front,
- * only one at work or making a face does, and with nothing moving the loop
- * stops. A page can set a gaze point
+ * only one at work, in a call or making a face does, and with nothing moving the loop
+ * stops. In a call an agent turns toward its own gaze (the speaker's tile) and
+ * moves with its voice's level. A page can set a gaze point
  * (the landing's pointer): avatars inside an element marked `data-gaze` turn
  * their heads toward it.
  */
@@ -18,11 +19,14 @@ import { PAINT_ATTRS } from "../theme";
 import {
   ACCESSORY_REACH,
   bodyTones,
+  type CallGesture,
+  callPose,
   type DrawAgentOptions,
   drawAccessory,
   drawAgent,
   drawSleep,
   EYE_COLOR,
+  GESTURE_SECONDS,
   idlePose,
   type Pose,
   sleepCells,
@@ -47,14 +51,20 @@ export interface LiveAgent {
     framed?: boolean;
     /** Unframed, what it stands on when that is not the page (`Avatar`'s `ground`). */
     ground?: "light" | "dark";
+    /** In a call: where it looks, [x, y] in -1..1 ([0, 0] at the viewer); null lets it look around. */
+    gaze?: readonly [number, number] | null;
+    /** In a call: its voice's level (0..1), read each frame. While set, the agent counts as busy. */
+    level?: { current: number };
   };
 }
 
-/** A person's 👍 (`up`) or 👎 (`down`) on what this agent wrote. */
-export type AgentReaction = "up" | "down";
-/** How long the face lasts before the agent goes back to idle. */
+/** A person's 👍 (`up`) or 👎 (`down`) on what this agent wrote, or a call's gesture (`nod`, `shake`, `wave`, `inhale`). */
+export type AgentReaction = "up" | "down" | CallGesture;
+/** How long a 👍 or 👎 face lasts before the agent goes back to idle (a gesture lasts its `GESTURE_SECONDS`). */
 export const REACTION_SECONDS = 1.6;
-const reactions = new Map<string, { kind: AgentReaction; t0: number }>();
+const reactions = new Map<string, { kind: AgentReaction; t0: number; amp?: number }>();
+const isGesture = (kind: AgentReaction): kind is CallGesture => kind !== "up" && kind !== "down";
+const secondsOf = (kind: AgentReaction) => (isGesture(kind) ? GESTURE_SECONDS[kind] : REACTION_SECONDS);
 const clock = () => (typeof performance === "object" ? performance.now() : Date.now());
 
 /**
@@ -63,7 +73,7 @@ const clock = () => (typeof performance === "object" ? performance.now() : Date.
  * thoughtful look up and aside. With reduced motion only the expression
  * changes (no hop, no turn). `hop` is a fraction of the body's size.
  */
-export function reactionPose(kind: AgentReaction, e: number, still: boolean): { pose: Pose; hop: number } {
+export function reactionPose(kind: "up" | "down", e: number, still: boolean): { pose: Pose; hop: number } {
   if (kind === "up") {
     const expression = e < 0.65 ? "happy" : "heart";
     if (still) return { pose: { expression, blink: false, turn: [0, 0], squash: 0 }, hop: 0 };
@@ -89,31 +99,33 @@ export function reactionPose(kind: AgentReaction, e: number, still: boolean): { 
 }
 
 /** The reaction playing for `key` and how far in it is (seconds), or null. */
-export function agentReactionOf(key: string | undefined): { kind: AgentReaction; elapsed: number } | null {
+export function agentReactionOf(
+  key: string | undefined,
+): { kind: AgentReaction; elapsed: number; amp?: number } | null {
   if (!key) return null;
   const r = reactions.get(key);
   if (!r) return null;
   const elapsed = (clock() - r.t0) / 1000;
-  if (elapsed > REACTION_SECONDS) {
+  if (elapsed > secondsOf(r.kind)) {
     reactions.delete(key);
     return null;
   }
-  return { kind: r.kind, elapsed };
+  return { kind: r.kind, elapsed, amp: r.amp };
 }
 
 /**
  * Every avatar drawn with `reactionKey === key` makes the reaction's face for
- * ~1.6 s, then goes back to idle. With reduced motion the loop stands still,
- * so the faces are drawn at each change.
+ * ~1.6 s, or plays the gesture (`amp`: a nod's size, 0.12..0.18), then goes back to idle. With reduced motion the loop
+ * stands still, so the faces are drawn at each change, and a gesture only shows its eyes.
  */
-export function playAgentReaction(key: string, kind: AgentReaction) {
-  reactions.set(key, { kind, t0: clock() });
+export function playAgentReaction(key: string, kind: AgentReaction, amp?: number) {
+  reactions.set(key, { kind, t0: clock(), amp });
   const redraw = () => {
     for (const a of agents) if (a.look().reactionKey === key) drawLive(a, clock() / 1000);
   };
   redraw();
   if (reduced()) {
-    for (const ms of [600, 700, (REACTION_SECONDS + 0.05) * 1000]) setTimeout(redraw, ms);
+    for (const ms of [600, 700, (secondsOf(kind) + 0.05) * 1000]) setTimeout(redraw, ms);
   } else wakeLiveAgents();
 }
 
@@ -138,6 +150,10 @@ let wanted = false;
 let last = 0;
 let lastRest = 0;
 let gaze: { x: number; y: number } | null = null;
+/** Each agent's gaze as drawn: it eases toward its `gaze`, so a new speaker turns the head instead of snapping it. */
+const eased = new WeakMap<LiveAgent, { x: number; y: number; t: number }>();
+/** Seconds for the head to cover most of the way to a new gaze. */
+const GAZE_EASE = 0.15;
 let observer: IntersectionObserver | null = null;
 /** Frame gaps (ms): an agent at work, and one at rest. */
 const ACTIVE_MS = 40;
@@ -170,11 +186,6 @@ const sizeOf = (box: HTMLElement) =>
 /** How many agents the loop is drawing (tests). */
 export function liveAgentCount() {
   return agents.size;
-}
-
-/** The current gaze point (client coordinates), if a page set one. */
-export function getGaze() {
-  return gaze;
 }
 
 /** Where avatars inside `[data-gaze]` look (client coordinates), or null to let them wander. */
@@ -262,15 +273,43 @@ export function drawLive(agent: LiveAgent, t: number) {
   });
 }
 
-/** The pose for this frame, with a playing reaction's face and hop (a fraction of the body). */
+/** The pose for this frame, with a playing reaction's face and hop (a fraction of the body), and the call's. */
 function livePose(agent: LiveAgent, t: number, still: boolean): { pose: Pose; hop: number } {
   const look = agent.look();
   const gazing = !!gaze && !!agent.box.closest("[data-gaze]");
   const pose = poseFor(look, still ? 0 : t, agent.box, gazing, still);
   const playing = agentReactionOf(look.reactionKey);
-  if (!playing) return { pose, hop: 0 };
-  const face = reactionPose(playing.kind, playing.elapsed, still);
-  return { pose: { ...pose, ...face.pose }, hop: face.hop };
+  if (playing && !isGesture(playing.kind)) {
+    const face = reactionPose(playing.kind, playing.elapsed, still);
+    return { pose: { ...pose, ...face.pose }, hop: face.hop };
+  }
+  // Only a listening agent follows the call's gaze: thinking it looks around, at work or asleep it keeps its own pose.
+  const target = look.state === "idle" ? look.gaze : null;
+  if (!target) eased.delete(agent);
+  return callPose(pose, {
+    gaze: target ? easeGaze(agent, target, t, still) : null,
+    level: look.level?.current,
+    gesture:
+      playing && isGesture(playing.kind) ? { kind: playing.kind, elapsed: playing.elapsed, amp: playing.amp } : null,
+    still,
+  });
+}
+
+/** Moves the agent's drawn gaze toward `target` for the frame at `t` (at once when still or the first time). */
+function easeGaze(agent: LiveAgent, target: readonly [number, number], t: number, still: boolean): [number, number] {
+  const prev = eased.get(agent);
+  const k = !prev || still ? 1 : 1 - Math.exp(-Math.max(0, t - prev.t) / GAZE_EASE);
+  const x = prev ? prev.x + (target[0] - prev.x) * k : target[0];
+  const y = prev ? prev.y + (target[1] - prev.y) * k : target[1];
+  eased.set(agent, { x, y, t });
+  return [x, y];
+}
+
+/** Still turning toward its gaze: it moves until it gets there. */
+function turning(agent: LiveAgent, target: ReturnType<LiveAgent["look"]>["gaze"]): boolean {
+  const at = eased.get(agent);
+  if (!target || !at) return false;
+  return Math.abs(target[0] - at.x) + Math.abs(target[1] - at.y) > 0.01;
 }
 
 /**
@@ -362,15 +401,25 @@ export type AgentMotion = "full" | "rest" | "still";
  * How an agent moves now. Busy (at work, waiting on someone, making a face, following the gaze): the full rate; at
  * rest or asleep under the pointer: rest's rate; else still. With no input for a while (`idle`), or with another window
  * in front (`away`, at rest's rate: nobody follows it closely there), only an agent at work moves: one waiting on
- * someone who isn't there would move for hours. A face being made always plays to its end, or it would stay on. Never
- * with reduced motion, nor out of sight.
+ * someone who isn't there would move for hours. A face being made always plays to its end, or it would stay on. An
+ * agent in a call (`live`) moves even with nobody touching the app: people listen to a call without a key or a click.
+ * Never with reduced motion, nor out of sight.
  */
 export function agentMotion(
   state: ReturnType<LiveAgent["look"]>["state"],
-  on: { sight: Sight; reduced: boolean; reacting: boolean; gazing: boolean; hovered: boolean },
+  on: {
+    sight: Sight;
+    reduced: boolean;
+    reacting: boolean;
+    gazing: boolean;
+    hovered: boolean;
+    /** In a call (a voice level read each frame, or turning to a new gaze): moves even with nobody touching the app. */
+    live?: boolean;
+  },
 ): AgentMotion {
   if (on.reduced || on.sight === "hidden") return "still";
   if (on.reacting) return "full";
+  if (on.live) return on.sight === "away" ? "rest" : "full";
   if (on.sight !== "present") {
     if (state !== "thinking" && state !== "writing") return "still";
     return on.sight === "away" ? "rest" : "full";
@@ -387,6 +436,7 @@ const motionOf = (a: LiveAgent): AgentMotion => {
     reacting: Boolean(look.reactionKey && reactions.has(look.reactionKey)),
     gazing: Boolean(gaze && a.box.closest("[data-gaze]")),
     hovered: hovered.has(a.box),
+    live: Boolean(look.level) || turning(a, look.gaze),
   });
 };
 
@@ -500,7 +550,8 @@ export function addLiveAgent(agent: LiveAgent): () => void {
         const box = entry.target as HTMLElement;
         const group = boxes.get(box);
         if (!group) continue;
-        group.size = box.clientWidth;
+        const w = entry.contentRect?.width;
+        group.size = typeof w === "number" && w > 0 ? Math.round(w) : box.clientWidth;
         resized.push(group);
       }
       for (const group of resized) for (const a of group.agents) drawLive(a, t);

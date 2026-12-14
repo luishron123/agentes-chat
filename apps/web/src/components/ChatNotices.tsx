@@ -1,5 +1,5 @@
 import type { Agent, Message } from "@agenteschat/client";
-import { keys, useSurfaceLinks } from "@agenteschat/client";
+import { useSurfaceLinks } from "@agenteschat/client";
 import { APP_BRANDS } from "@agenteschat/client/lib/apps";
 import { seesDetails } from "@agenteschat/client/lib/audience";
 import { errorText } from "@agenteschat/client/lib/errors";
@@ -32,7 +32,6 @@ import {
   RoleMark,
   WAVE_SECONDS,
 } from "@agenteschat/ui";
-import { useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
@@ -43,7 +42,6 @@ import { ConsultPairRow } from "@/components/ConsultGroup";
 import { DetailsLink } from "@/components/details-link";
 import { useOrg } from "@/components/org-context";
 import { SurfaceMark } from "@/components/SurfaceLink";
-import { SayWhy } from "@/components/tasks/TaskBits";
 import { useDirectory } from "@/hooks/useDirectory";
 import { lookOf } from "@/lib/look";
 import { useToast } from "@/lib/toast";
@@ -143,8 +141,8 @@ export function NoticeLine({ message }: { message: Message }) {
   const notice = noticeOf(message.meta);
   if (!notice) return null;
   if (notice.kind === "joined" || notice.kind === "left") return <JoinLine message={message} />;
-  // A person stopped one of the agent's tasks (ADR 0128): its pill, with "Add a reason" for who stopped it. The
-  // conversation hides it while the stopped reply is here: the reply's own pill says it (`Timeline`).
+  // A person stopped one of the agent's tasks (ADR 0128): its pill. The conversation hides it while the stopped reply is
+  // here: the reply's own pill says it (`Timeline`).
   const stopped = stoppedNoticeOf(message.meta);
   if (stopped) return <StoppedLine message={message} notice={stopped} />;
   // Another agent's request in this agent's DM, or another agent's answer with its question, its reply not here: the
@@ -260,7 +258,7 @@ export function SpilledLine({ text }: { text: string }) {
 
 /** Who stopped a task, as its pill says it: the notice when there is one, else what the stopped reply knows. */
 export interface StopWho {
-  /** The notice the agent got (ADR 0128): who, their name, the reason, and "Dizer o motivo" for who stopped it. */
+  /** The notice the agent got (ADR 0128): who, their name and the reason given with the stop. */
   notice?: StoppedNotice | null;
   /** When the notice came. */
   at?: string;
@@ -272,75 +270,41 @@ export interface StopWho {
 
 /**
  * A stopped task as one pill: "You stopped Ada" only for who stopped it, "Ana stopped Ada" for anyone else, "Lodi
- * stopped Ada" when the right hand did at someone's word (with the reason once said), its time, and its actions:
- * Continuar (`cont`, where the task can pick up again) and, for who stopped it (or asked for it) while it has no
- * reason, "Add a reason" opening a field under it; the agent reads the reason on its next turn. `fallback`: its words
- * when no person stopped it (the step limit, stuck, its cause). Under the stopped reply when it is here
- * (`run-canceled`), else in the notice's place.
+ * stopped Ada" when the right hand did at someone's word (with the reason given with the stop), its time, and
+ * Continuar (`cont`, where the task can pick up again). `fallback`: its words when no person stopped it (the step
+ * limit, stuck, its cause). Under the stopped reply when it is here (`run-canceled`), else in the notice's place.
  */
 export function StopPill({
   agent,
   who,
   fallback,
   cont,
-  channelId,
   className,
 }: {
   agent: string;
   who: StopWho;
   fallback?: string | null;
   cont?: ReactNode;
-  channelId: string;
   className?: string;
 }) {
   const { t, i18n } = useTranslation();
   const { org, me } = useOrg();
   const dir = useDirectory(org.id);
-  const qc = useQueryClient();
-  const [asking, setAsking] = useState(false);
-  // Shown at once; the notice's own copy follows when the conversation hears of it.
-  const [sent, setSent] = useState<string | null>(null);
   const notice = who.notice ?? null;
   const byUserId = notice?.byUserId || who.byUserId || null;
   const stopper = stopperOf({ byUserId, byAgentId: notice?.byAgentId || who.byAgentId }, me.user.id);
-  const reason = notice?.reason ?? sent;
+  const reason = notice?.reason;
   const sentence =
     stopLine(t, agent, stopper, {
       agent: (id) => notice?.byAgentName || dir.anyAgent(id)?.name,
       person: (id) => notice?.byName || dir.memberById.get(id)?.name,
     }) ?? (byUserId || !fallback ? t("run.stopped") : fallback);
-  // The person it was stopped for says why, also when the right hand did it at their word.
-  const sayWhy = Boolean(notice) && byUserId === me.user.id && !reason && !asking;
   return (
     <EventPill
       className={cx("cn-pill", className)}
       mark={<PixelStop size={12} dim />}
       time={who.at ? formatTime(i18n.language, who.at) : undefined}
-      actions={
-        cont || sayWhy ? (
-          <>
-            {cont}
-            {sayWhy && (
-              <EventPillAction onClick={() => setAsking(true)}>{t("taskManager.stopped.sayWhy")}</EventPillAction>
-            )}
-          </>
-        ) : undefined
-      }
-      below={
-        notice && asking && !reason ? (
-          <SayWhy
-            runId={notice.runId}
-            className="cn-stopped__why"
-            autoFocus
-            onCancel={() => setAsking(false)}
-            onSent={(why) => {
-              setSent(why);
-              setAsking(false);
-              void qc.invalidateQueries({ queryKey: keys.messages(org.id, channelId) });
-            }}
-          />
-        ) : undefined
-      }
+      actions={cont}
     >
       {sentence}
       {reason && ` · ${t("taskManager.stopped.reason", { reason })}`}
@@ -409,12 +373,7 @@ function StoppedLine({ message, notice }: { message: Message; notice: StoppedNot
     message.author.type === "agent" ? dir.authorName(message.author, message.meta) : t("channel.unknownAgent");
   return (
     <div data-message-id={message.id}>
-      <StopPill
-        agent={agent}
-        who={{ notice, at: message.createdAt }}
-        channelId={message.channelId}
-        className="cn-stopped"
-      />
+      <StopPill agent={agent} who={{ notice, at: message.createdAt }} className="cn-stopped" />
     </div>
   );
 }
@@ -571,6 +530,20 @@ export function AppViaTag({ via, person }: { via: AppVia; person: string }) {
     <span className="msg-reminder msg-via" title={t("apps.viaTip", { person, name: via.name })}>
       {mark ? <ProviderLogo id={mark} size="xs" /> : <Icon name="link" size={14} />}
       {t("apps.via", { name: via.name })}
+    </span>
+  );
+}
+
+/**
+ * An agent's message sent here for a person from another conversation: "on behalf of Ana", so the reader never takes
+ * it for the agent's own words to them.
+ */
+export function AskedByTag({ person, agent, mine }: { person: string; agent: string; mine: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <span className="msg-reminder msg-via" title={t("chat.notice.askedByTip", { person, agent })}>
+      <Icon name="person" size={14} />
+      {mine ? t("chat.notice.askedByYou") : t("chat.notice.askedBy", { person })}
     </span>
   );
 }

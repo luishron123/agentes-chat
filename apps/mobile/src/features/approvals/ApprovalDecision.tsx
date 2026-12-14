@@ -1,7 +1,7 @@
 import type { Approval } from "@agenteschat/client";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { Button, HoldButton, IconButton } from "@/ui";
+import { Button, HoldButton, IconButton, TOUCH } from "@/ui";
 import type { ButtonSize } from "@/ui/Button";
 import { showActionSheet } from "../shared/PickerSheet";
 import { approveAlwaysHint, approveAlwaysLabel, approveAlwaysOffered } from "./logic";
@@ -139,7 +139,8 @@ export function ApprovalDecision({
 /**
  * The decision on a request card in the conversation (`ApprovalDecision`'s `tint`), as `AskButtons`' `request` lays
  * one out: Approve first, a capsule in its agent's color (held when the risk is high), then Refuse as its words alone,
- * then the ⋯, each at the width of its words from the card's edge, 8 apart, wrapping past the card's width.
+ * then the ⋯. Refuse and ⋯ move to the next line together at large text sizes. Each row centres the
+ * shorter buttons against the menu's full touch target, including on Android.
  */
 function RequestDecision({
   tint,
@@ -169,30 +170,36 @@ function RequestDecision({
   const { t } = useTranslation();
   return (
     <View style={styles.request}>
-      {high ? (
-        <HoldButton size={size} tint={tint} label={label} disabled={disabled} onConfirm={onApprove} />
-      ) : (
-        <Button
-          variant="primary"
-          size={size}
-          tint={tint}
-          label={label}
-          // Working on it: the spinner says so, without the dimmed look.
-          disabled={disabled && !loading}
-          loading={loading}
-          onPress={onApprove}
-        />
-      )}
-      <Button variant="ghost" size={size} muted label={refuseLabel} disabled={disabled} onPress={onRefuse} />
-      {more.length > 0 ? (
-        <IconButton
-          icon="more"
-          small
-          label={t("common.more")}
-          disabled={disabled}
-          onPress={() => showActionSheet(moreTitle, more)}
-        />
-      ) : null}
+      <View style={styles.target}>
+        {high ? (
+          <HoldButton size={size} tint={tint} label={label} disabled={disabled} onConfirm={onApprove} />
+        ) : (
+          <Button
+            variant="primary"
+            size={size}
+            tint={tint}
+            label={label}
+            // Working on it: the spinner says so, without the dimmed look.
+            disabled={disabled && !loading}
+            loading={loading}
+            onPress={onApprove}
+          />
+        )}
+      </View>
+      <View style={styles.request}>
+        <View style={styles.target}>
+          <Button variant="ghost" size={size} muted label={refuseLabel} disabled={disabled} onPress={onRefuse} />
+        </View>
+        {more.length > 0 ? (
+          <IconButton
+            icon="more"
+            small
+            label={t("common.more")}
+            disabled={disabled}
+            onPress={() => showActionSheet(moreTitle, more)}
+          />
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -204,5 +211,7 @@ const styles = StyleSheet.create({
   approve: { flexDirection: "row", alignItems: "center", gap: 8 },
   // A request card's: each at the width of its words, from the card's edge.
   request: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  // A button's extra tap area cannot extend past its parent.
+  target: { minHeight: TOUCH, justifyContent: "center", maxWidth: "100%" },
   grow: { flexGrow: 1, flexShrink: 1 },
 });

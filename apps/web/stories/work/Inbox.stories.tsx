@@ -1,12 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
+import type { FakeState } from "../../test/fake-api";
 import { notification } from "../../test/fakes/notifications";
 import { ADA_ID, ATLAS_ID, ENG_ID, NOW, ORG_ID, screen } from "../app";
 
 const meta = {
   title: "Web/Work/Inbox",
   parameters: {
-    covers: { route: "/org/$orgId/notifications", files: ["pages/NotificationsPage.tsx", "pages/ApprovalsPage.tsx"] },
+    covers: {
+      route: "/org/$orgId/notifications",
+      files: ["pages/NotificationsPage.tsx", "pages/ApprovalsPage.tsx", "pages/InboxImprovements.tsx"],
+    },
   },
 } satisfies Meta;
 export default meta;
@@ -72,6 +76,100 @@ export const ApprovalOpen: StoryObj = screen(`${path}?approval=ap-deploy`, { sta
 
 /** Already decided: the card shows the outcome. */
 export const ApprovalDecided: StoryObj = screen(`${path}?approval=ap-old`, { state: { notifications: items() } });
+
+/** Both outcomes of the agent's review, even on a day with no inbox notifications. */
+function improvements(state: FakeState): FakeState {
+  state.notifications = [];
+  state.proposals = state.proposals.map((p) => {
+    const applied = p.agentId === ADA_ID;
+    return {
+      ...p,
+      status: applied ? "accepted" : "refused",
+      canDecide: false,
+      why: applied ? p.why : "Atlas suggested saving the deployment window for the whole team.",
+      evidence: applied
+        ? p.evidence
+        : [{ where: "#eng", what: "This week, deploy Monday through Thursday after 6 PM." }],
+      reviewed: true,
+      decidedAt: ago(applied ? 55 : 25 * 60),
+      decidedByAgent: applied ? { agentId: ADA_ID, name: "Ada" } : { agentId: ATLAS_ID, name: "Atlas" },
+      review: applied
+        ? "The team has asked for smaller changes several times."
+        : "The team only mentioned this schedule once.",
+      reviewLocale: "en",
+      undoable: applied,
+      applicable: !applied,
+    };
+  });
+  return state;
+}
+
+export const AgentImprovements: StoryObj = {
+  ...screen(`${path}?filter=proposals`, { state: improvements }),
+  tags: ["narrow", "mid-width", "long-text"],
+};
+
+export const NoImprovements: StoryObj = screen(`${path}?filter=proposals`, { state: { proposals: [] } });
+
+export const ImprovementsFailed: StoryObj = screen(`${path}?filter=proposals`, {
+  prepare: (api) => {
+    api.proposals.list = async () => {
+      throw new Error("offline");
+    };
+  },
+});
+
+/** An old link picks the matching agent's change even when it isn't first, with its action on a narrow screen. */
+export const FromOldImprovementsAddress: StoryObj = {
+  ...screen(`/org/${ORG_ID}/proposals?agent=${ATLAS_ID}`, { state: improvements }),
+  parameters: { layout: "fullscreen", covers: { route: "/org/$orgId/proposals" } },
+  tags: ["narrow", "long-text"],
+};
+
+/**
+ * An agent that always asks, moving two files and a folder to the Drive's trash: the title says what goes, nothing
+ * warns it can't be undone (the trash keeps them 30 days), one click approves, and the details name the files.
+ */
+export const ApprovalDriveTrash: StoryObj = screen(`${path}?approval=ap-trash`, {
+  state: (s) => {
+    const deploy = s.approvals.find((a) => a.id === "ap-deploy");
+    if (!deploy) return s;
+    s.approvals.push({
+      ...deploy,
+      id: "ap-trash",
+      agentId: ADA_ID,
+      tool: "delete_files",
+      scope: "drive:write",
+      connector: null,
+      connectorAccount: null,
+      title: "Move 2 files and the folder Old drafts to the Drive's trash",
+      detail: "Q3 draft, Kickoff notes",
+      params: {
+        artifact_ids: ["0c7d9f4e-1111-4a5b-9c3d-000000000001", "0c7d9f4e-1111-4a5b-9c3d-000000000002"],
+        folders: ["Old drafts"],
+      },
+      why: "João asked to clear out the old drafts.",
+    });
+    s.notifications = [
+      notification({
+        id: "n-trash",
+        kind: "approval",
+        waiting: true,
+        actors: [{ type: "agent", id: ADA_ID }],
+        source: { approvalId: "ap-trash", channelId: ENG_ID },
+        latest: { title: "Move 2 files and the folder Old drafts to the Drive's trash" },
+        createdAt: ago(3),
+        updatedAt: ago(3),
+      }),
+      ...items(),
+    ];
+    return s;
+  },
+  play: async () => {
+    await userEvent.click(await page().findByRole("button", { name: "Request details" }, { timeout: 5000 }));
+    await expect(await page().findByText("Q3 draft, Kickoff notes", undefined, { timeout: 5000 })).toBeVisible();
+  },
+});
 
 export const FilterMenuOpen: StoryObj = screen(path, {
   state: { notifications: items() },

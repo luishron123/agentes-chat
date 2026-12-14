@@ -198,8 +198,14 @@ export function handedLine(t: TFunction, w: WorkView, c: WorkLineContext): Hande
 const handedWhy = (t: TFunction, w: Pick<WorkView, "errorCode">) =>
   w.errorCode === "run.no_ai" ? loose(t)("work.handed.noAi") : errorWords(t, w.errorCode);
 
-/** A reply's hand-off lines: one per work, but two or more that failed for one reason are one line, where the first was. */
-export type HandedRow = { kind: "one"; work: WorkView } | { kind: "failed"; works: WorkView[]; text: string };
+/**
+ * A reply's hand-off lines: one per work, but two or more that failed for one reason are one line, where the first
+ * was. A work right after done ones handed to the same agent is their line (`earlier`, oldest first): it says the
+ * newest, its dialog offers each. One that failed or was stopped keeps its own line.
+ */
+export type HandedRow =
+  | { kind: "one"; work: WorkView; earlier?: WorkView[] }
+  | { kind: "failed"; works: WorkView[]; text: string };
 
 export function handedRows(t: TFunction, works: readonly WorkView[]): HandedRow[] {
   const failed = new Map<string, WorkView[]>();
@@ -214,8 +220,17 @@ export function handedRows(t: TFunction, works: readonly WorkView[]): HandedRow[
   const out: HandedRow[] = [];
   for (const w of works) {
     const same = w.status === "failed" ? failed.get(w.errorCode ?? "") : undefined;
-    if (!same || same.length < 2 || !same.includes(w)) out.push({ kind: "one", work: w });
-    else if (same[0] === w) {
+    if (!same || same.length < 2 || !same.includes(w)) {
+      const prev = out.at(-1);
+      if (
+        prev?.kind === "one" &&
+        prev.work.status === "done" &&
+        prev.work.agentId === w.agentId &&
+        prev.work.handedBy?.agentId === w.handedBy?.agentId
+      )
+        out[out.length - 1] = { kind: "one", work: w, earlier: [...(prev.earlier ?? []), prev.work] };
+      else out.push({ kind: "one", work: w });
+    } else if (same[0] === w) {
       const why = handedWhy(t, w);
       const count = same.length;
       const text = loose(t)(why ? "work.handed.failedGroupWhy" : "work.handed.failedGroup", { count, why });

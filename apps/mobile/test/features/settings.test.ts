@@ -22,6 +22,7 @@ import {
   GROUP_LABEL,
   grantCommand,
   isGithubSkillLink,
+  loneGroup,
   MODE_LINE_ICON,
   machineFacts,
   missingIdeas,
@@ -301,7 +302,7 @@ describe("the workspace's page: one short value per row", () => {
         skills: 0,
         computers: { count: 2, online: 1 },
       }),
-    ).toEqual({ members: "5", access: "4", usage: "40%", connectors: "2", computers: "1 de 2" });
+    ).toEqual({ members: "5", access: "4", usage: "40% usado", connectors: "2", computers: "1 de 2 online" });
     // On plans alone the budget says nothing; nothing connected, no computer: no value at all.
     expect(
       areaValues(t, "pt-BR", {
@@ -311,6 +312,16 @@ describe("the workspace's page: one short value per row", () => {
         computers: { count: 0, online: 0 },
       }),
     ).toEqual({ members: "1", access: "0" });
+  });
+
+  test("a group whose one row says its name takes the gap of a group without a header, never its name twice", () => {
+    expect(loneGroup("AI and usage", ["AI and usage"], false)).toBe(true);
+    // Two rows, another name, rows of the screen's own after it, or no header at all: as it is.
+    expect(loneGroup("People", ["Members", "Roles"], false)).toBe(false);
+    expect(loneGroup("Connectors", ["Connectors", "Skills"], false)).toBe(false);
+    expect(loneGroup("People", ["Members"], false)).toBe(false);
+    expect(loneGroup("People", ["People"], true)).toBe(false);
+    expect(loneGroup(null, ["Vault"], false)).toBe(false);
   });
 });
 
@@ -356,15 +367,17 @@ describe("Skills", () => {
   test("its facts in the list", async () => {
     const t = await translator("pt-BR");
     const s = { source: "url" as const, sourceUrl: "https://github.com/acme/s", version: 3, defaultForNewAgents: true };
-    expect(skillLine(t, s, 2)).toBe("GitHub · Em agentes novos · v3 · 2 agentes usam");
-    expect(skillLine(t, { ...s, source: "manual", defaultForNewAgents: false }, null)).toBe("Criada aqui · v3");
-    expect(skillLine(t, { ...s, autoUpdate: true }, null)).toBe("GitHub · Em agentes novos · Atualiza sozinha · v3");
+    expect(skillLine(t, s, 2)).toBe("GitHub · Em agentes novos · 2 agentes usam");
+    // Made here, its version: its page says them.
+    expect(skillLine(t, { ...s, source: "manual", defaultForNewAgents: false }, 0)).toBe("Nenhum agente usa");
+    expect(skillLine(t, { ...s, source: "manual", defaultForNewAgents: false }, null)).toBe("");
+    expect(skillLine(t, { ...s, autoUpdate: true }, null)).toBe("GitHub · Em agentes novos · Atualiza sozinha");
     const waiting = { scripts: ["run.sh"], at: "2026-11-03T10:00:00Z", dismissed: false };
     expect(skillLine(t, { ...s, autoUpdate: true, pendingUpdate: waiting }, null)).toBe(
-      "GitHub · Em agentes novos · Atualização esperando · v3",
+      "GitHub · Em agentes novos · Atualização esperando",
     );
     expect(skillLine(t, { ...s, pendingUpdate: { ...waiting, edited: true } }, null)).toBe(
-      "GitHub · Em agentes novos · Link e agentes mudaram · v3",
+      "GitHub · Em agentes novos · Link e agentes mudaram",
     );
   });
 
@@ -539,7 +552,7 @@ describe("Computadores", () => {
     const t = await translator("pt-BR");
     expect(reduceTexts(t, { kind: "folder", path: "/Users/dev/Projects/loja/" })).toEqual({
       title: "Remover loja?",
-      text: "Nenhum agente usa mais esta pasta neste computador. Para liberar de novo, só no próprio computador.",
+      text: "Nenhum agente daqui pode mais usar esta pasta. Só o próprio computador pode liberar de novo.",
       action: "Remover",
       done: "loja foi removida.",
       input: { removeFolder: { path: "/Users/dev/Projects/loja/" } },
@@ -611,14 +624,14 @@ describe("Armazenamento", () => {
     // In this server's database or bucket, or on the Cloud: what the workspace keeps there.
     const held = (platformBytes: number) => ({ platformBytes, ownBucketBytes: 0, disk: null });
     expect(line(en, "en", { usage: held(300 * 1024 ** 2) })).toBe("300 MB of files");
-    expect(line(pt, "pt-BR", { usage: held(0) })).toBe("Nenhum arquivo");
+    expect(line(pt, "pt-BR", { usage: held(0) })).toBe("Nenhum arquivo ainda");
     expect(line(en, "en", { usage: { ...held(0), disk: { sizeBytes: 4096 * GB, freeBytes: 1536 * GB } } })).toBe(
-      "No files · 1.5 TB free on disk",
+      "No files yet · 1.5 TB free on disk",
     );
     // The Cloud keeps files on its own disk too, which every workspace there shares: its server sends no disk.
     const cloud = { platform: { kind: "disk" as const, folder: null } };
     expect(line(pt, "pt-BR", { ...cloud, usage: held(3.2 * GB) })).toBe("3,2 GB de arquivos");
-    expect(line(en, "en", { ...cloud, usage: held(0) })).toBe("No files");
+    expect(line(en, "en", { ...cloud, usage: held(0) })).toBe("No files yet");
     // A first short document: bytes, plural in both languages.
     expect(line(en, "en", { usage: held(7) })).toBe("7 bytes of files");
     expect(line(pt, "pt-BR", { usage: held(820) })).toBe("820 bytes de arquivos");
@@ -793,7 +806,7 @@ test("Auditoria says an operator's disclosure of a safety review as the web does
   ]);
   expect(auditDetailEntries(many.details, many.action)).toEqual([]);
   const src = readFileSync(join(import.meta.dir, "..", "..", "src", "features", "settings", "AuditScreen.tsx"), "utf8");
-  expect(src).toContain("{...(sub ? { sub } : {})}");
+  expect(src).toContain("{...(sub ? { sub, subLines: 2 } : {})}");
   expect(src).toMatch(/\{reasonLabel \? `[^`]+` : reason\}/);
   expect(src).toContain("const changeDetails = isCall ? [] : auditDetailEntries(row.details, row.action);");
 });

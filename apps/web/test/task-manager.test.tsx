@@ -552,6 +552,9 @@ describe("the task manager page", () => {
     expect(facts).toEqual(["Estado", "Tempo", "Usando agora"]);
     expect(panel.textContent).toContain("Trabalhando");
     expect(panel.textContent).toContain("Claude Code");
+    // The line says what it does now: Usando agora names the program running it, never that page again.
+    expect(panel.querySelector(".tm-panel__now")?.textContent).toContain("página de cancelar");
+    expect(panel.querySelector(".tm-panel__facts")?.textContent).not.toContain("página de cancelar");
     expect(panel.textContent).not.toContain("MacBook");
     expect(panel.textContent).not.toContain("Onde roda");
     expect(panel.textContent).not.toMatch(/US\$|R\$|\$/);
@@ -587,7 +590,7 @@ describe("the task manager page", () => {
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/dm/agent/${ADA_ID}`);
   });
 
-  test("the panel's Parar tarefa: the stopped state, then Add a reason; Esc closes it", async () => {
+  test("the panel's Parar tarefa: the stopped state, with no reason to add after it; Esc closes it", async () => {
     const state = seedState({ taskManager: busy() });
     await open(state, "task-manager");
     // Each row opens its own panel too.
@@ -596,19 +599,16 @@ describe("the task manager page", () => {
     await settle(4);
     const panel = () => screen().getByRole("complementary", { name: "Investigar a lentidão da API" });
     expect(panel().textContent).toContain("Nenhum passo ainda.");
+    // A tool it calls itself, no program running it: the line says it, so no Usando agora.
+    expect([...panel().querySelectorAll(".tm-panel__facts dt")].map((d) => d.textContent)).toEqual(["Estado", "Tempo"]);
+    expect(panel().querySelector(".tm-panel__now")?.textContent).toContain("consultas lentas");
     await click(within(panel()).getByRole("button", { name: "Parar tarefa" }));
     await settle(4);
     expect(stopCalls(state)).toEqual([["r-api"]]);
-    // Still open once it stopped: who stopped it, the agent told, and the reason's field for me.
+    // Still open once it stopped: who stopped it, and no field to add a reason afterwards.
     expect(panel().textContent).toContain("Parada");
     expect(panel().textContent).toContain("Você parou o Atlas");
     expect(within(panel()).queryByRole("button", { name: "Parar tarefa" })).toBeNull();
-    const why = "Mudou a prioridade";
-    await type(within(panel()).getByRole("textbox", { name: "Quer dizer por quê? (opcional)" }), why);
-    await click(within(panel()).getByRole("button", { name: "Mandar" }));
-    await settle(4);
-    expect(state.calls.find((c) => c.method === "agents.stopReason")?.args).toEqual([ORG_ID, "r-api", why]);
-    expect(panel().textContent).toContain(`Motivo: «${why}»`);
     expect(within(panel()).queryByRole("textbox")).toBeNull();
 
     await act(async () => fireEvent.keyDown(window, { key: "Escape" }));
@@ -748,8 +748,8 @@ describe("the task manager page", () => {
     await settle(4);
     const panel = screen().getByRole("complementary", { name: "Fechar o mês" });
     expect(panel.textContent).toContain("Lodi parou o Atlas");
-    // Stopped at my word: I still say why.
-    expect(within(panel).getByPlaceholderText("Quer dizer por quê? (opcional)")).toBeTruthy();
+    // Stopped at my word: no reason to add after the stop.
+    expect(within(panel).queryByRole("textbox")).toBeNull();
   });
 
   test("a finished row opens its panel like one still on: how it ended, how long as people say it, its message", async () => {
@@ -1110,6 +1110,11 @@ describe("an agent's tasks beside its DM", () => {
     expect(metaParts(panel)).toEqual(["3 agora", "1 espera você"]);
     const wells = [...panel.querySelectorAll(".tm-agentpanel__wells > div")].map((w) => w.textContent);
     expect(wells).toEqual(["Agora3", "Esperam você1", "Feitas hoje1"]);
+    // A label that wraps on a narrow phone keeps its number on the others' line: each at its well's foot.
+    const css = readFileSync(join(import.meta.dir, "../src/components/tasks/tasks.css"), "utf8");
+    expect(css).toMatch(
+      /\.tm-agentpanel__wells > div \{[^}]*flex-direction: column;[^}]*justify-content: space-between;/,
+    );
     // People's tasks first, oldest first, then her routine's; this conversation's is marked.
     const cards = [...panel.querySelectorAll(".tm-taskcard")];
     expect(cards.map((c) => c.querySelector(".tm-taskcard__title b")?.textContent)).toEqual([
@@ -1125,6 +1130,8 @@ describe("an agent's tasks beside its DM", () => {
     // This conversation's says so on its line, with no chip beside the title.
     expect(cards[1]?.querySelector(".tm-here")).toBeNull();
     expect(sub(1)).toMatch(/^Nesta conversa · Claude Code · /);
+    // How long, kept whole: a narrow line breaks between its facts, never between a number and its unit.
+    expect(sub(1)).toMatch(/ · \d+ \S+$/);
     expect(sub(2)).toMatch(/^Rotina «Backups» · /);
     // Parar is the square alone, named for screen readers.
     expect(within(cards[0] as HTMLElement).getByRole("button", { name: "Parar: Revisar o PR #231" }).textContent).toBe(
@@ -1259,6 +1266,28 @@ describe("a computer's line", () => {
         name: "Ver fila: MacBook",
       }),
     ).toBeTruthy();
+  });
+
+  test("a task in line on its computer: its wait opens that computer's line, as Ver fila does", async () => {
+    const { view, queue } = withLine();
+    await open(seedState({ taskManager: view }), "task-manager", queue);
+    await openAgent("Ada");
+    const wait = rowOf("Ajustar o texto do checkout").querySelector(".tm-lead");
+    expect(wait?.getAttribute("title")).toBe("Ver fila");
+    await click(wait as HTMLElement);
+    await settle(4);
+    expect(screen().getByRole("dialog", { name: "Fila de MacBook" })).toBeTruthy();
+  });
+
+  test("an agent whose one task waits on you: its row's count opens that task, as the task's own wait does", async () => {
+    const view = busy();
+    view.tasks = view.tasks.filter((x) => x.agentId !== ADA_ID || x.runId === "r-pr");
+    const r = await open(seedState({ taskManager: view }), "task-manager");
+    const count = agentRowOf("Ada").querySelector(".tm-cell--state .tm-lead");
+    expect(count?.textContent).toBe("1 espera você");
+    await click(count as HTMLElement);
+    await settle(4);
+    expect(r.router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
   });
 
   test("in her DM's panel a task in line says the one line; Ver fila opens the line over the tasks", async () => {
@@ -1507,6 +1536,17 @@ describe("what holds the waiting work", () => {
     expect(screen().queryByRole("region", { name: "Computadores" })).toBeNull();
     // The plan's official mark, never a generic icon.
     expect(strip()?.querySelector(".tm-cause .ac-brand")).not.toBeNull();
+  });
+
+  test("a task's wait opens what holds it: its plan, the usage page", async () => {
+    const r = await openStrip(full());
+    await openAgent("Atlas");
+    const wait = rowOf("Roteiro do vídeo 1").querySelector(".tm-lead");
+    expect(wait?.tagName).toBe("BUTTON");
+    expect(wait?.getAttribute("title")).toBe("Ver uso");
+    await act(async () => fireEvent.click(wait as Element));
+    await settle(4);
+    expect(r.router.state.location.pathname).toBe(`/org/${ORG_ID}/settings/usage`);
   });
 
   test("a plan's return is its wait's, when the work goes on, even where my usage meter reads another time", async () => {
@@ -1834,36 +1874,23 @@ describe("the stopped notice in the conversation", () => {
     createdAt: ago(2),
   });
 
-  test("one calm line; who stopped it can still say why, and Ada reads it", async () => {
+  test("one calm line, with no reason to add after the stop", async () => {
     const state = withDm();
     state.messages.push(notice({ byUserId: "u-walter", byName: "Walter" }));
     await open(state, `dm/agent/${ADA_ID}`);
     const line = document.querySelector(".cn-stopped") as HTMLElement;
     expect(line.textContent).toContain("Você parou a Ada");
     expect(line.textContent).not.toContain("Motivo");
-    await click(within(line).getByRole("button", { name: "Dizer o motivo" }));
-    const field = within(line).getByRole("textbox", { name: "Quer dizer por quê? (opcional)" });
-    expect((within(line).getByRole("button", { name: "Mandar" }) as HTMLButtonElement).disabled).toBe(true);
-    await type(field, "Já resolvi por outro caminho");
-    await click(within(line).getByRole("button", { name: "Mandar" }));
-    await settle(4);
-    expect(state.calls.find((c) => c.method === "agents.stopReason")?.args).toEqual([
-      ORG_ID,
-      "r-old",
-      "Já resolvi por outro caminho",
-    ]);
-    const after = document.querySelector(".cn-stopped") as HTMLElement;
-    expect(after.textContent).toContain("Motivo: «Já resolvi por outro caminho»");
-    expect(within(after).queryByRole("button", { name: "Dizer o motivo" })).toBeNull();
+    expect(within(line).queryByRole("button")).toBeNull();
+    expect(within(line).queryByRole("textbox")).toBeNull();
   });
 
-  test("someone else stopped it: their name, the reason they gave, and no Add a reason for me", async () => {
+  test("someone else stopped it: their name and the reason they gave with the stop", async () => {
     const state = withDm();
     state.messages.push(notice({ byUserId: "u-joao", byName: "João", reason: "Mudou o plano" }));
     await open(state, `dm/agent/${ADA_ID}`);
     const line = document.querySelector(".cn-stopped") as HTMLElement;
     expect(line.textContent).toContain("João parou a Ada");
     expect(line.textContent).toContain("Motivo: «Mudou o plano»");
-    expect(within(line).queryByRole("button", { name: "Dizer o motivo" })).toBeNull();
   });
 });

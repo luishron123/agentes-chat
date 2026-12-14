@@ -52,7 +52,7 @@ export const hookConfig = (config: Config): RoutineHookConfig => ({
 export const routineHookDeps = (deps: AppDeps): RoutineHookDeps => ({
   db: deps.db,
   hooks: hookConfig(deps.config),
-  keyWrappers: [deps.adapters.keyWrapper, ...deps.adapters.legacyKeyWrappers],
+  keyWrappers: [deps.adapters.keyWrapper],
   rateLimiter: deps.adapters.rateLimiter,
   pubsub: deps.adapters.pubsub,
 });
@@ -62,7 +62,7 @@ export const routineConnectorDeps = (deps: AppDeps): ConnectorTriggerDeps => {
   const composio = composioConnectorsOf(deps.adapters.mail);
   return {
     db: deps.db,
-    keyWrappers: [deps.adapters.keyWrapper, ...deps.adapters.legacyKeyWrappers],
+    keyWrappers: [deps.adapters.keyWrapper],
     oauthApps: connectorOAuthApps(deps.config),
     publicUrl: deps.config.PUBLIC_URL,
     http: deps.extras?.http,
@@ -125,6 +125,14 @@ export function allowedOrigins(config: Config): Set<string> {
  */
 export const APP_CLIENT_HEADER = "x-agentes-client";
 export const MOBILE_CLIENT = "mobile";
+/** The phone app's version, on each of its requests (`appVersionOf`). */
+export const APP_VERSION_HEADER = "x-agentes-app-version";
+
+/** The phone app's version from its header, or null when absent or not shaped like one (`0.1.30`, `1.2.0-rc.1`). */
+export function appVersionOf(headers: Headers): string | null {
+  const version = headers.get(APP_VERSION_HEADER);
+  return version && /^[0-9A-Za-z.+-]{1,32}$/.test(version) ? version : null;
+}
 
 /**
  * CSRF rule for state-changing requests and WebSocket upgrades: with an

@@ -1,9 +1,16 @@
 import type { ArtifactDetail } from "@agenteschat/client";
 import { Image } from "expo-image";
-import { useCallback, useState } from "react";
+import { type ReactElement, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type AccessibilityActionEvent, StyleSheet, View } from "react-native";
-import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from "react-native-gesture-handler";
+import {
+  GestureDetector,
+  useCompetingGestures,
+  useExclusiveGestures,
+  useLongPressGesture,
+  usePanGesture,
+  useTapGesture,
+} from "react-native-gesture-handler";
 import Animated, {
   cancelAnimation,
   type SharedValue,
@@ -19,6 +26,7 @@ import { lightboxKey, openMedia } from "../lightbox/open";
 import { useLightboxTile } from "../lightbox/store";
 import { useColors, useOrgId } from "../shared/hooks";
 import { DECK_DRAG, DECK_RISE, deckCard, deckIndex, deckTarget, wrapPlace } from "./deck";
+import { FileHold } from "./FileHold";
 import { type FileRef, makesSmall } from "./logic";
 import type { MessageFile } from "./MessageFiles";
 import { pictureFade, useTilePicture } from "./source";
@@ -142,33 +150,49 @@ export function ImageStack({
   };
 
   const label = t("mobile.files.imageOf", { index: active + 1, count });
+  const top = images[active];
+  const stage = (
+    <Animated.View
+      style={[styles.stage, { width, height: size + DECK_RISE }]}
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel={images[active]?.detail?.title || images[active]?.file.title || label}
+      accessibilityValue={{ text: label }}
+      accessibilityHint={t("mobile.files.openImage")}
+      accessibilityActions={[{ name: "increment" }, { name: "decrement" }, { name: "activate" }]}
+      onAccessibilityAction={onAction}
+    >
+      {images.map((item, i) => (
+        <StackCard
+          key={item.file.id}
+          item={item}
+          index={i}
+          count={count}
+          size={size}
+          place={place}
+          // The pictures in sight, or the next to come into it.
+          near={wrapPlace(i - active, count) <= 3 || wrapPlace(active - i, count) <= 1}
+        />
+      ))}
+    </Animated.View>
+  );
   return (
     <View style={[styles.block, { width }]}>
-      <GestureDetector gesture={gesture}>
-        <Animated.View
-          style={[styles.stage, { width, height: size + DECK_RISE }]}
-          accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel={images[active]?.detail?.title || images[active]?.file.title || label}
-          accessibilityValue={{ text: label }}
-          accessibilityHint={t("mobile.files.openImage")}
-          accessibilityActions={[{ name: "increment" }, { name: "decrement" }, { name: "activate" }]}
-          onAccessibilityAction={onAction}
-        >
-          {images.map((item, i) => (
-            <StackCard
-              key={item.file.id}
-              item={item}
-              index={i}
-              count={count}
-              size={size}
-              place={place}
-              // The pictures in sight, or the next to come into it.
-              near={wrapPlace(i - active, count) <= 3 || wrapPlace(active - i, count) <= 1}
-            />
-          ))}
-        </Animated.View>
-      </GestureDetector>
+      {openable && top ? (
+        <FileHold file={top.file} detail={top.detail} onOpen={() => open(active)}>
+          {(onHold) =>
+            onHold ? (
+              <HoldDeck gesture={gesture} onHold={onHold}>
+                {stage}
+              </HoldDeck>
+            ) : (
+              <GestureDetector gesture={gesture}>{stage}</GestureDetector>
+            )
+          }
+        </FileHold>
+      ) : (
+        <GestureDetector gesture={gesture}>{stage}</GestureDetector>
+      )}
       <View style={styles.dots} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         {count > MAX_DOTS ? (
           <Text variant="caption" tone="muted" style={styles.count}>
@@ -180,6 +204,28 @@ export function ImageStack({
       </View>
     </View>
   );
+}
+
+/** The deck uses native gestures for its taps and swipes. On Android the hold competes with both. */
+function HoldDeck({
+  gesture,
+  onHold,
+  children,
+}: {
+  gesture: ReturnType<typeof useExclusiveGestures>;
+  onHold: () => void;
+  children: ReactElement;
+}) {
+  const hold = useLongPressGesture({
+    minDuration: 400,
+    onActivate: () => {
+      "worklet";
+      scheduleOnRN(haptics.medium);
+      scheduleOnRN(onHold);
+    },
+  });
+  const combined = useCompetingGestures(hold, gesture);
+  return <GestureDetector gesture={combined}>{children}</GestureDetector>;
 }
 
 function StackCard({

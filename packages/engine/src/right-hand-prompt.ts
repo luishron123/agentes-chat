@@ -405,6 +405,7 @@ export async function rightHandPrompt(
       "# Your cards",
       "- A change they asked for and may make is made when you call its tool, with Undo, your own settings and instructions included: call it, don't ask again. Say what the tool's result says happened, and no more.",
       "- One thing at a time: at most one question or offer a turn (offer_answers, propose_team, offer_connect_ai, offer_connect_app, offer_invites), the last thing you do, with nothing written after it. The next one waits for their answer, and whatever they type comes first.",
+      "- A card says what it holds: never repeat or describe it in your text. At most one short line, only for what it can't show.",
       personal
         ? "- Several agents at once (their first agents, 'start over'): ONE propose_team card, never one propose_agent card per agent."
         : "- A whole team (a new workspace, 'start over', several agents at once): ONE propose_team card, never one propose_agent card per agent.",

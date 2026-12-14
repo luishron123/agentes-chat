@@ -35,14 +35,19 @@ export function buildTarget({ system, arm }: InstallBuild) {
   return { target: system, arch: arm ? "aarch64" : "x86_64" } as const;
 }
 
-/** The file a release's link downloads (`agentes_<v>_arm64-setup.exe`…), or the name a build's file would have. */
-export function fileOf({ system, arm }: InstallBuild, release: DesktopRelease | null): string {
+/**
+ * The file a release's link downloads (`agentes_<v>_arm64-setup.exe`…), or the name a build's file would have. With no
+ * release (none yet, or still loading) `version` stands in for its version: none in a drawing, a shell's `*` in a
+ * terminal's command, which takes the file once it's there.
+ */
+export function fileOf({ system, arm }: InstallBuild, release: DesktopRelease | null, version = ""): string {
   const named = release?.url.split("?")[0]?.split("/").pop();
   if (named) return decodeURIComponent(named);
-  const v = release?.version ?? "<version>";
-  if (system === "windows") return `agentes_${v}_${arm ? "arm64" : "x64"}-setup.exe`;
-  if (system === "linux") return `agentes_${v}_${arm ? "arm64" : "amd64"}.deb`;
-  return `agentes_${v}_universal.dmg`;
+  const v = release?.version ?? version;
+  const at = v ? `_${v}` : "";
+  if (system === "windows") return `agentes${at}_${arm ? "arm64" : "x64"}-setup.exe`;
+  if (system === "linux") return `agentes${at}_${arm ? "arm64" : "amd64"}.deb`;
+  return `agentes${at}_universal.dmg`;
 }
 
 /** What makes a downloaded AppImage run: it comes without the right to, and has no installer. */
@@ -273,13 +278,7 @@ export function InstallFrames({ build, release }: { build: InstallBuild; release
  * "Download for …" and, under it, the frames of the build picked (this computer's, or the one chosen in Other
  * systems). Nothing under it while that build has no release.
  */
-export function DownloadWithGuide({
-  primary = false,
-  onLine,
-}: {
-  primary?: boolean;
-  onLine?: (shell: "unix" | "windows") => void;
-}) {
+export function DownloadWithGuide({ primary = false }: { primary?: boolean }) {
   const { latest, mine } = useDesktopDownloads();
   const [picked, setPicked] = useState<DesktopDownload | null>(null);
   const build = picked ?? mine ?? null;
@@ -287,7 +286,7 @@ export function DownloadWithGuide({
   return (
     <>
       <span className="dv-step__acts">
-        <DownloadButtons primary={primary} onLine={onLine} onPick={setPicked} />
+        <DownloadButtons primary={primary} onPick={setPicked} />
       </span>
       {build && release && (
         <InstallFrames key={build.id} build={{ system: build.platform, arm: build.arm }} release={release} />
@@ -301,7 +300,8 @@ export function InstallSteps({ build, release }: { build: InstallBuild; release:
   const { t } = useTranslation();
   const { system } = build;
   const version = release?.version ?? "";
-  const file = fileOf(build, release);
+  // Linux types the name in a terminal, its drawing as its command; the other systems only show it in a drawing.
+  const file = fileOf(build, release, system === "linux" ? "*" : "");
   const { steps } = useSteps(system, file);
   const onMac = typeof navigator !== "undefined" && platformOf(navigator.userAgent) === "mac";
   return (

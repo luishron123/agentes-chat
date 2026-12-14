@@ -238,6 +238,7 @@ export function GifKeyCard({ jevMissing }: { jevMissing: boolean }) {
             className="ac-link"
             to="/org/$orgId/settings/$section"
             params={{ orgId: org.id, section: "usage" }}
+            search={{ tab: "accounts" }}
             hash="jev"
           >
             {t("settings.media.giphy.jevLink")}

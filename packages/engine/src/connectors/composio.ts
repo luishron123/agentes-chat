@@ -190,7 +190,14 @@ export async function beginComposioConnect(
   deps: ConnectorDeps,
   actorId: string,
   orgId: string,
-  input: { serverUrl: string; label?: string; returnTo?: string; connectionId?: string; personal?: boolean },
+  input: {
+    serverUrl: string;
+    label?: string;
+    returnTo?: string;
+    connectionId?: string;
+    personal?: boolean;
+    initialAgentIds?: string[];
+  },
 ): Promise<{ status: "oauth"; authorizeUrl: string }> {
   const owner = input.personal ? actorId : null;
   const service = composioServiceOf(input.serverUrl);
@@ -220,6 +227,7 @@ export async function beginComposioConnect(
     connectionId: input.connectionId ?? null,
     composioAccountId: link.connectedAccountId,
     personal: owner !== null,
+    initialAgentIds: input.initialAgentIds,
     expiresAt: new Date((deps.now?.() ?? new Date()).getTime() + OAUTH_STATE_TTL_MS),
   });
   // The phone app recognizes its return by the state on the link it opened.
@@ -275,6 +283,7 @@ export async function completeComposioOAuth(
       authType: "oauth",
       secret: null,
       connectionId: row.connectionId,
+      initialAgentIds: row.initialAgentIds,
       composio: { accountId: code, name: remote.displayName ?? null },
       owner,
     });

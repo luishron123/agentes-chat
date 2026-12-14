@@ -160,3 +160,29 @@ In the web's members column a person who wrote no line had an empty space under 
     repeated the Online heading over the rows), else the presence word ("Ausente", "Ocupado", "Fora do escritório",
     "Offline", "Oculto" to yourself). The same word sits under your name in the sidebar and in "Definir status"'s
     preview of how others see you. The badge's label and the "Aparecer como" choices still name the state ("Online").
+
+## Addendum (2026-12-13) — Work in conversation lists
+
+31. **A thread shows its own work.** The face of an author or participant wears the aura only when that agent is
+    working in that open thread. The same agent can start several threads and answer in the channel. A run's root
+    alone cannot distinguish those cases. The thread list, live rows after a reconnect and “Parar e fechar” use
+    where the run answers (ADR 0214). A pin shows who wrote the message.
+32. **A return has a destination.** In DM previews and channel member lists, a scheduled return (ADR 0037) appears
+    only for that conversation's main timeline. A thread shows its own return on its chip. The agent's availability
+    and waits still apply across the workspace, and the task manager still lists all returns the viewer can read.
+
+## Addendum (2026-12-13): an agent's line leads with our icon, never an emoji
+
+33. **Our icons, not emoji.** An agent's line on every surface (the header pill, the name under the bar, the members
+    column and sheet, the profile card, Home, a message's author) leads with an icon from the product's own set, in
+    the line's colour: an emoji drew in each system's own style and read as the agent's own words. The kinds of §8 each
+    have one (`AGENT_KIND_ICON` in `packages/client/src/lib/presence.ts`: a task `issue`, a routine `replay`, a channel
+    `comment`, code `code`, long work `bolt`, a wait `clock`, a limit `pause`…). Each must read at 14 px: a branch
+    alone (`pullRequest`) read as a chair, so it is off the list and a pull request is `gitPull`. The phone draws our
+    line icon in place of the system's symbol there (`InlineIcon`, `own`), as the web draws its kit's.
+34. **`set_status` picks an icon by name.** Its `emoji` became `icon`, one of a closed list both apps draw
+    (`AGENT_STATUS_ICONS` in `@agenteschat/ui/presence/status-icons`, held by `apps/mobile/test/status-icons.test.ts`).
+    It is kept in `agents.status_emoji`, the column that predates it; a name off the list, such as an emoji written
+    before, reads as none and the line takes its kind's icon. The API sends it as the line's `icon` and `emoji` as
+    null, so an older app shows its own fallback and never a name as text. A person's status keeps the emoji they
+    picked.

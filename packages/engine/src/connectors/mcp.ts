@@ -7,7 +7,7 @@ import type { FetchLike, Transport } from "@modelcontextprotocol/sdk/shared/tran
 import type { jsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/types.js";
 import { ARTIFACT_LIMITS, type ArtifactDeps, createFileArtifact, fileBytesOf, fileReach } from "../artifacts";
 import { recordAudit } from "../audit";
-import { fedByWebhook, fromApp, runAuthorityById, UUID } from "../authority";
+import { appConversationOfRun, fedByInbound, fedByWebhook, fromApp, runAuthorityById, UUID } from "../authority";
 import { MODEL_IMAGE_BYTES, sniffModelImage } from "../avatars";
 import { CONFIDENTIAL_META_KEY } from "../confidential";
 import { connectorKeyOf } from "../connector-usage";
@@ -484,7 +484,8 @@ export function createConnectorToolSource(
           eq(schema.connectorToolPins.orgId, connection.orgId),
           eq(schema.connectorToolPins.connectionId, connection.id),
         ),
-      );
+      )
+      .orderBy(schema.connectorToolPins.toolName);
     const tools = rows.filter((r) => pinned(r.name));
     return tools.length > 0 ? { tools, instructions: connection.instructions ?? null } : null;
   }
@@ -570,9 +571,10 @@ export function createConnectorToolSource(
   /**
    * What a tool call to a listed host carries in `params._meta` (ADR 0181): a JWT signed with that host's secret that
    * says which workspace, agent, run and connection is calling, the person the run acts for, what thinks for the run
-   * and the conversation it answers in, and `fed` (`webhook` or `app`) when text from outside the team feeds the run,
-   * with `group`, the routine's "Group calls by" value its webhook calls share, when they have one. Nothing for any other
-   * host, nor over http, where anyone on the way could read it and send it again within its life.
+   * and the conversation it answers in, and `fed` (`webhook`, `app` or `event`: an email or a connector's event) when
+   * text from outside the team feeds the run; `routine`, the id of the routine a run comes from (fed or not), and
+   * `group`, the "Group calls by" value its calls share, when they have one, or an app's run's outside conversation. Nothing for any other host, nor over http, where anyone on the way could read it and
+   * send it again within its life.
    */
   async function callerStatement(connection: ConnectorConnection, ctx: ToolContext) {
     const secret = listedSecret(connection);
@@ -581,18 +583,28 @@ export function createConnectorToolSource(
     // Who the audit log's `tool.call` row says is behind the run; a call with no run has nobody.
     const authority = ctx.runId ? await runAuthorityById(ctx.db, ctx.orgId, ctx.runId) : null;
     const user = authority?.personId ?? null;
-    // Outside text feeds the run (`outsideFed`): the server may hold such a call to less than its key allows.
-    const fed = fromApp(authority) ? "app" : fedByWebhook(authority) ? "webhook" : null;
-    // The group its calls share (a chat desk's conversation): a server can keep such a run to that one thing, so what
-    // one customer writes never reaches another's.
-    const brief = fed === "webhook" && authority?.kind !== "person" ? authority?.brief : null;
+    // Outside text feeds the run (`outsideText`): the server may hold such a call to less than its key allows.
+    const fed = fromApp(authority)
+      ? "app"
+      : fedByWebhook(authority)
+        ? "webhook"
+        : fedByInbound(authority)
+          ? "event"
+          : null;
+    // The routine every routine-rooted run comes from, fed or not (a hook marked as the team's own drops `fed`, and a
+    // server that knows the routine as a desk's still holds it), and the group its calls share (a chat desk's
+    // conversation): a server can keep such a run to that one thing, so what one customer writes never reaches
+    // another's. An app's run: the one outside conversation it relays.
+    const brief = authority && authority.kind !== "person" ? (authority.brief ?? null) : null;
     const [grouped] =
       brief && UUID.test(brief.routineRunId)
         ? await ctx.db
             .select({ line: sql<string | null>`${schema.routineRuns.event}->>'line'` })
             .from(schema.routineRuns)
             .where(and(eq(schema.routineRuns.orgId, ctx.orgId), eq(schema.routineRuns.id, brief.routineRunId)))
-        : [];
+        : fed === "app" && ctx.runId
+          ? [{ line: await appConversationOfRun(ctx.db, ctx.orgId, ctx.runId) }]
+          : [];
     const iat = Math.floor((deps.now?.() ?? new Date()).getTime() / 1000);
     // `model:<provider>`, or the kind of a program on a computer (`ToolContext.thinksWith`).
     const [brain, provider] = (ctx.thinksWith ?? "").split(":");
@@ -605,6 +617,7 @@ export function createConnectorToolSource(
       conn: connection.id,
       ...(user ? { user } : {}),
       ...(fed ? { fed } : {}),
+      ...(brief?.routineId ? { routine: brief.routineId } : {}),
       ...(grouped?.line ? { group: grouped.line } : {}),
       ...(brain ? { brain } : {}),
       ...(provider ? { provider } : {}),

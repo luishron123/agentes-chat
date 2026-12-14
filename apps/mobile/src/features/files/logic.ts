@@ -363,6 +363,37 @@ export function pageStep(index: number, by: -1 | 1, count: number): number | nul
   return to >= 0 && to < count ? to : null;
 }
 
+interface ViewerControls {
+  zoomed: boolean;
+  chrome: boolean;
+  restore: boolean;
+}
+
+/** Start video playback without a flash of controls. A photo or an unresolved link opens with its actions. */
+export function initialViewerControls(media: MediaView | undefined): ViewerControls {
+  return { zoomed: false, chrome: media !== "video", restore: false };
+}
+
+/** Zoom hides the bars temporarily. A tap or the video's own controls make an explicit choice instead. */
+export function viewerControls(
+  state: ViewerControls,
+  action: "zoom" | "fit" | "tap" | "show" | "hide",
+): ViewerControls {
+  if (action === "zoom") return state.zoomed ? state : { zoomed: true, chrome: false, restore: state.chrome };
+  if (action === "fit")
+    return state.zoomed ? { zoomed: false, chrome: state.restore || state.chrome, restore: false } : state;
+  const chrome = action === "tap" ? !state.chrome : action === "show";
+  return state.chrome === chrome && !state.restore ? state : { zoomed: state.zoomed, chrome, restore: false };
+}
+
+/** The iOS viewer keeps the page count between the arrows if the translated text fits. Otherwise
+ * show it in the subtitle. Keep 44 points for every button, including both ends of the gallery. */
+export function pagerLabelRoom(width: number, scale: number, label: string, actions: number): number {
+  const space = width - 8 - (actions + 2) * 44;
+  const wanted = Math.ceil(Math.max(44, label.length * 8 * scale));
+  return label && space >= wanted ? wanted : 0;
+}
+
 /** `id@version` pairs for the picture viewer's route (`?files=a@2,b@1`), and back. */
 /** A picture or a video, when the place a viewer opened from knew which (`mediaViewOf`). */
 export type MediaView = "image" | "video";
@@ -564,4 +595,22 @@ export function localPdfPath(uri: string): string {
   } catch {
     return path;
   }
+}
+
+/** What holding a file offers, in order. */
+export type FileHoldKey = "open" | "download" | "copy" | "photos" | "share" | "drive";
+
+/**
+ * Open and Download can start from a message's file reference while its details load. The other actions depend on
+ * the file's type and whether it lives in the Drive (ADR 0113).
+ */
+export function fileHoldKeys(view: string | null, inDrive: boolean): FileHoldKey[] {
+  if (view === null) return ["open", "download"];
+  return [
+    "open",
+    "download",
+    ...(view === "image" || view === "video" ? (["photos"] as const) : []),
+    "copy",
+    ...(inDrive ? (["share", "drive"] as const) : []),
+  ];
 }

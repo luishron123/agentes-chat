@@ -26,7 +26,7 @@ import {
   useTakeConnectionOffAgent,
   useUsage,
 } from "@agenteschat/client";
-import { levelWord } from "@agenteschat/client/lib/access-levels";
+import { areaLevelText, levelWord } from "@agenteschat/client/lib/access-levels";
 import { hidesAgentPage, seesFactsOnly } from "@agenteschat/client/lib/agent-facts";
 import { approvalRuleServer, approvalRuleWords, approvalTitle } from "@agenteschat/client/lib/approval-words";
 import {
@@ -113,15 +113,15 @@ import {
   WithPresence,
 } from "@/ui";
 import { CoverBarBackdrop, CoverParallax, useCoverScroll, useScrollFade } from "@/ui/cover";
+import { ROW_TILE } from "@/ui/IconTile";
 import { router } from "@/ui/navigation";
 import { useReadableSide } from "@/ui/pane";
-import { rippleOf } from "@/ui/ripple";
-import { ToastAnchorInView } from "@/ui/Toast";
 import { openAgentAi } from "../ai/AgentAiScreen";
 import { BRAIN_LIST, opensAgentBrain } from "../ai/brain-flow";
 import { openAgentBrain, openConnectAi } from "../ai/NoAiCard";
 import { usePlanHold } from "../ai/parts";
 import { SignedOutRows } from "../ai/SignedOutRows";
+import { VoiceSection } from "../calls/VoiceSection";
 import { AgentPlanOwnerOnly } from "../chat/PlanOwnerOnly";
 import { AgentNoDm, LetMeTalkButton } from "../chat/ReachLines";
 import { LandRow } from "../chats/HomeSection";
@@ -159,7 +159,7 @@ import { overLimit, TextArea } from "../shared/TextArea";
 import { WaitingCard } from "../shared/WaitingCard";
 import { useAgentProfileStatus, usePresenceOf } from "../status/hooks";
 import { StatusCard } from "../status/StatusCard";
-import { openAgentUsage } from "../usage/UsageScreen";
+import { openAgentUsage } from "../usage/parts";
 import { openAgentEdit } from "./AgentEditScreen";
 import { AgentFacts } from "./AgentFacts";
 import { useAgentMailboxes } from "./AgentMailSection";
@@ -177,6 +177,7 @@ import {
   plainRole,
   spendOf,
   statusCardShown,
+  type UseLine,
   usesOf,
 } from "./logic";
 import { MergeReposSection } from "./MergeReposSection";
@@ -355,10 +356,17 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
   const pc = useComputer(orgId, id, decides && details);
   const ownMcp = pc.data?.target.kind === "machine" ? pc.data.ownMcp : null;
   const ownMcpMachine = pc.data?.target.kind === "machine" ? pc.data.target.name : "";
-  // Its CLI's own shell and files go with "Run code", its files alone with "Files only", as the web's row says.
-  const shellSub = (area: string, level: string) => {
+  const areaName = (area: string) => t(`mobile.intentAgents.uses.area.${area}`, { defaultValue: area });
+  // A built-in area's line: what its CLI's own shell and files do with "Run code" or "Files only", a browser with no
+  // Chrome on its computer, else what its level gives behind an ⓘ, as the web's row says them.
+  const areaHelp = (area: string, level: UseLine["level"]) => {
     const note = runCodeNote(t, area, agent?.brain?.kind, level);
-    return note ? { sub: note, subLines: 3 } : {};
+    if (note) return { sub: note, subLines: 3 };
+    if (area === "browser" && noChromeOn) {
+      return { sub: t("browser.chrome.notFound", { computer: noChromeOn }), subLines: 2 };
+    }
+    const text = level === "some" ? "" : areaLevelText(t, area, level, agentGrammar(name));
+    return text ? { hint: { name: t("common.about", { label: areaName(area) }), text } } : {};
   };
   const connected = useConnectedById();
   // Other people's personal connections it holds: who manages connectors or agents and its owner may only turn them off.
@@ -466,10 +474,11 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
 
   const memoryRow = (m: Memory) => {
     const row = (
+      // What it knows at the row's full width, up to four lines (the memory's own page holds it whole): the same brain
+      // beside every row said nothing and squeezed the words into three lines and a cut.
       <GroupedRow
-        icon="brain"
         label={m.summary ?? memoryLine(t, m)}
-        labelLines={2}
+        labelLines={4}
         sub={originText(m)}
         // The same screen Memória opens for it (one place to read, fix or forget a memory).
         chevron
@@ -602,12 +611,7 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
       ) : null}
       {showsStatus && status?.card ? (
         <View style={styles.block}>
-          <StatusCard
-            emoji={status.card.emoji}
-            icon={status.card.icon}
-            text={status.card.text}
-            note={status.card.note}
-          />
+          <StatusCard icon={status.card.icon} text={status.card.text} note={status.card.note} />
         </View>
       ) : null}
       {status?.waiting ? (
@@ -631,7 +635,7 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
             {work.map((w) => (
               <GroupedRow
                 key={w.key}
-                leading={<Face who={{ type: "agent", id }} size={36} mode="run" live={false} />}
+                leading={<Face who={{ type: "agent", id }} size={GROUPED_ROW.lead} mode="run" live={false} />}
                 label={workTitle(t, w)}
                 sub={[w.what ? workWhere(t, w) : null, agoShort(t, agoOf(w.since, now))].filter(Boolean).join(" · ")}
                 chevron
@@ -652,7 +656,7 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
   const monthRow = (
     <GroupedRow
       key="thinks"
-      {...(monthMark ? { leading: <ProviderLogo id={monthMark} size="sm" /> } : { icon: "key" as const })}
+      {...(monthMark ? { leading: <ProviderLogo id={monthMark} size="row" /> } : { icon: "key" as const })}
       label={t("mobile.intentAgents.thinks")}
       value={monthLabel}
       {...(monthUnder ? { sub: monthUnder, subLines: 2 } : {})}
@@ -675,6 +679,13 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
               month: monthFormat.format(new Date()),
             })}
           />
+          {/* What the strip is, in sight under it (a strip of pixels alone read as a picture that failed). */}
+          <Text variant="footnote" tone="muted" style={styles.pixelsCaption}>
+            {t("agentPage.activity.chartLabel", {
+              count: detail.data.runsThisMonth,
+              month: monthFormat.format(new Date()),
+            })}
+          </Text>
         </View>
       ) : null}
       {forYou.data ? (
@@ -722,7 +733,7 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
             {/* Its owner and admins change its AI and model on its AI page, pushed from this row (the only way in: the
                 conversation's bar has no button for it). Anyone else reads it. */}
             <GroupedRow
-              leading={thinks.mark ? <ProviderLogo id={thinks.mark} size="sm" /> : undefined}
+              leading={thinks.mark ? <ProviderLogo id={thinks.mark} size="row" /> : undefined}
               label={thinksPlan ?? thinks.text}
               {...(thinksUnder ? { sub: thinksUnder, subLines: 2 } : {})}
               {...(decides && agent ? { chevron: true, onPress: () => openAgentAi(agent.id) } : {})}
@@ -739,11 +750,8 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
                 <GroupedRow
                   key={u.key}
                   icon={AREA_ICON[u.label.area] ?? "doc"}
-                  label={t(`mobile.intentAgents.uses.area.${u.label.area}`, { defaultValue: u.label.area })}
-                  {...shellSub(u.label.area, u.level)}
-                  {...(u.label.area === "browser" && noChromeOn
-                    ? { sub: t("browser.chrome.notFound", { computer: noChromeOn }), subLines: 2 }
-                    : {})}
+                  label={areaName(u.label.area)}
+                  {...areaHelp(u.label.area, u.level)}
                   value={
                     u.level === "read" && levelWord(u.label.area, "read") === "files"
                       ? t("access.level.files")
@@ -758,7 +766,7 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
                       def={(u.connectionId ? connected.get(u.connectionId)?.def : null) ?? null}
                       image={u.connectionId ? connected.get(u.connectionId)?.image : null}
                       label={u.label.text}
-                      size={30}
+                      size={ROW_TILE}
                     />
                   }
                   label={u.label.text}
@@ -784,7 +792,7 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
                       <ConnectorIcon
                         def={catalog.data?.connectors.find((d) => d.id === c.connector) ?? null}
                         label={c.label}
-                        size={30}
+                        size={ROW_TILE}
                       />
                     }
                     label={c.label}
@@ -849,13 +857,13 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
               />
             ) : null}
             {decides ? (
-              // A new service for this agent starts in Conectores (who uses it is chosen there).
+              // A new app for this agent starts in the app store (who uses it is chosen as it connects).
               <GroupedRow
                 key="connect"
                 icon="plus"
                 label={t("mobile.connectors.fromAgent")}
                 chevron
-                onPress={() => router.push("/connectors")}
+                onPress={() => router.push("/connectors/store")}
               />
             ) : null}
           </GroupedList>
@@ -867,6 +875,8 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
           <ApprovalsLevelRow agent={agent} />
         </View>
       ) : null}
+      {/* Its voice and how it reacts on camera, where the workspace has calls (ADR 0297). */}
+      {agent ? <VoiceSection agent={agent} /> : null}
       {personal ? (
         // A personal workspace keeps its rules, repositories and the rest in Advanced (ADR 0159 §3).
         rightHand ? null : (
@@ -964,19 +974,13 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
     );
   }
 
-  // Whom it answers or who manages it starts a conversation; one already there opens for anyone (the server's `openDm`).
-  // Editing it alone talks to nobody (ADR 0085 addendum of 2026-11-17).
-  const talkable =
-    canTalk(agent) ||
-    managesAgent(agent) ||
-    Boolean(dms.data?.some((d) => d.with.type === "agent" && d.with.id === id));
-  // The message field at the foot (the web card's), where the conversation opens; asking for access stays a button.
+  // The page has no message field at its foot: a conversation with it opens from the conversations and its face in
+  // them. Asking for access stays a button.
   const talksHere = details || !ownerId;
   // My roles don't write to agents in DMs (ADR 0085 addendum of 2026-12-02): the way to its channel instead of the field.
   const noDm = Boolean(agent) && canTalk(agent) && !writesDm(org, agent);
   // Its audience takes me, but its plan answers only its owner: said in place of the field, with the way out.
   const planOnly = Boolean(planKeepsOut(agent));
-  const docked = talksHere && talkable && !noDm && !planOnly;
   // Its person changes its look; who edits it, its role and instructions; who manages it, everything ("Editar", as the
   // web's Configurações). The right hand's settings open for everyone: each person has their own there.
   const edit = rightHand
@@ -993,7 +997,7 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
         // The browser card's own text field: its buttons and the page take a tap with the keyboard up.
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
-        contentContainerStyle={{ paddingBottom: insets.bottom + (docked ? DOCK_ROOM : 40) }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
       >
         <View style={styles.cover}>
           <LivePause paused={!arrived}>
@@ -1041,7 +1045,8 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
             </View>
           ) : null}
           {agent?.canTalk === false && !facts ? (
-            <Text variant="small" tone="muted" style={styles.center}>
+            // 16 to the button under it ("Let me talk to"), as far as the card under that.
+            <Text variant="small" tone="muted" style={[styles.center, styles.beforeAct]}>
               {details ? t("mobile.agent.cantTalk") : t("profile.detailsHidden", agentGrammar(name))}
             </Text>
           ) : null}
@@ -1068,12 +1073,20 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
                   onPress={() => openAgentEdit(id)}
                 />
               ) : null}
-              <GroupedRow icon="shield" label={t("rightHand.profile.permissions")} labelLines={2} />
+              <GroupedRow
+                icon="shield"
+                label={t("rightHand.profile.permissions")}
+                labelLines={2}
+                hint={{
+                  name: t("common.about", { label: t("rightHand.profile.permissions") }),
+                  text: t("rightHand.profile.apps"),
+                }}
+              />
               <GroupedRow icon="lock" label={t("rightHand.profile.private")} labelLines={2} />
               <GroupedRow icon="hash" label={t("rightHand.profile.channels")} labelLines={2} />
               <GroupedRow
                 {...(agent.brain?.maker
-                  ? { leading: <ProviderLogo id={agent.brain.maker} size="sm" /> }
+                  ? { leading: <ProviderLogo id={agent.brain.maker} size="row" /> }
                   : { icon: "brain" as const })}
                 label={t("rightHand.profile.model")}
                 {...modelRow(
@@ -1083,6 +1096,7 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
                 )}
               />
             </GroupedList>
+            <GroupedFooter>{t("rightHand.profile.shared")}</GroupedFooter>
             {details ? accessView : null}
             {/* What it keeps for the viewer and the rules they gave it: theirs to see and take back. */}
             {memoryView}
@@ -1151,15 +1165,6 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
           <View style={[styles.page, sides]}>{nowBlock}</View>
         )}
       </Animated.ScrollView>
-      {docked ? (
-        <MessageDock
-          side={side}
-          label={t("home.ask.label", agentGrammar(name))}
-          busy={opening}
-          bottom={insets.bottom}
-          onPress={() => openDm()}
-        />
-      ) : null}
       {/* What the clear bar becomes behind the name once the cover is under it (the system draws it on iOS 26). */}
       <CoverBarBackdrop y={y} from={underBar - 30} to={underBar + 70} height={barBottom} />
       <PushedHeader
@@ -1733,70 +1738,9 @@ function AudienceGroup({ agent }: { agent: Agent }) {
   );
 }
 
-/**
- * The web card's message field at the screen's foot: a tap opens the conversation, where it is written and sent. On
- * Android the snackbar keeps over it while the profile is in view.
- */
-function MessageDock({
-  side,
-  label,
-  busy,
-  bottom,
-  onPress,
-}: {
-  /** The readable column's margin on a large screen, as the page's. */
-  side: number;
-  label: string;
-  busy: boolean;
-  bottom: number;
-  onPress: () => void;
-}) {
-  const c = useColors();
-  // Android: the bar's height as last laid out, which the snackbar keeps over.
-  const [height, setHeight] = useState(0);
-  return (
-    <View
-      onLayout={ANDROID ? (e) => setHeight(Math.round(e.nativeEvent.layout.height)) : undefined}
-      style={[
-        styles.dock,
-        // Android: Material 3's docked bar, 12 over and under its field, in the bars' tone with no line over it.
-        ANDROID
-          ? { paddingTop: DOCK_PAD, paddingBottom: bottom + DOCK_PAD, backgroundColor: c.chrome }
-          : { paddingBottom: bottom + 8, backgroundColor: c.grouped },
-        side > 0 ? { paddingHorizontal: SCREEN_X + side } : null,
-      ]}
-    >
-      <Pressable
-        onPress={onPress}
-        disabled={busy}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ busy }}
-        // Android presses with Material's ripple, kept to the field's round ends.
-        android_ripple={rippleOf(c.ripple)}
-        style={({ pressed }) => [
-          styles.dockField,
-          { backgroundColor: c.raised, borderColor: c.line2 },
-          ANDROID ? styles.clip : pressed && styles.pressed,
-        ]}
-      >
-        <Text variant="body" tone="faint" numberOfLines={1} style={styles.grow}>
-          {label}
-        </Text>
-        <Icon name="chat" size={18} color={c.faint} />
-      </Pressable>
-      {ANDROID ? <ToastAnchorInView height={height} /> : null}
-    </View>
-  );
-}
-
-/** Room under the page for the message field at its foot (its 48, 8 above it and 8 over the home indicator's room). */
-const DOCK_ROOM = 96;
 const ANDROID = Platform.OS === "android";
 /** A bar's word that opens a screen ("Editar", "Configurar") is Material's edit icon button on Android. */
 const EDIT_ICON = ANDROID;
-/** Android's docked bar (Material 3's bottom app bar): 12 over and under what it holds. */
-const DOCK_PAD = 12;
 
 /** How long the face holds its smile when the profile opens, and after a touch. */
 const HELLO_MS = 900;
@@ -1839,25 +1783,15 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   bold: { fontWeight: "600" },
   pressed: { opacity: 0.6 },
-  clip: { overflow: "hidden" },
   // The head, the computer, the views and the lists 24 apart: the same step between each block of the page.
   computer: { marginTop: 24 },
   page: { paddingHorizontal: SCREEN_X },
   // One part on its own screen: its first block a step under the large title.
   viewPage: { paddingTop: 8 },
-  dock: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: SCREEN_X, paddingTop: 8 },
-  dockField: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    minHeight: 48,
-    // Its words where a row's start.
-    paddingHorizontal: GROUPED_ROW.padX,
-    borderRadius: 24,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
   block: { marginTop: 16 },
   pixels: { marginBottom: 12 },
+  pixelsCaption: { marginTop: 8 },
+  beforeAct: { marginBottom: 8 },
   apart: { marginTop: 24 },
   src: { flexDirection: "row", alignItems: "center", gap: 6 },
   shrink: { flexShrink: 1 },

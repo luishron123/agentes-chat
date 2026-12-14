@@ -24,6 +24,7 @@ import {
   cx,
   EmptyState,
   GroupHeading,
+  HintLine,
   Icon,
   Kbd,
   PageHeader,
@@ -38,6 +39,7 @@ import { type MouseEvent, useDeferredValue, useEffect, useMemo, useRef, useState
 import { useTranslation } from "react-i18next";
 import { ActorAvatar } from "@/components/AgentAvatar";
 import { useArtifactDownload, useDeleteArtifact } from "@/components/artifacts/ArtifactActions";
+import { ShareDriveDialog } from "@/components/artifacts/PublicLink";
 import { useFileShare } from "@/components/artifacts/ShareDialog";
 import { UploadButton, useDriveUpload, useFilePicker } from "@/components/artifacts/Upload";
 import { artifactLink, useArtifactViewer, useAuthorName } from "@/components/artifacts/viewer-context";
@@ -61,7 +63,7 @@ import { COMPACT_QUERY } from "@/components/NavDrawer";
 import { useOrg } from "@/components/org-context";
 import { useFileDrop } from "@/hooks/useFileDrop";
 import { useRightHandLook } from "@/hooks/useRightHandLook";
-import type { MenuEntry } from "@/lib/context-menu";
+import { copyText, type MenuEntry } from "@/lib/context-menu";
 import { entityMenu } from "@/lib/entity-menu";
 import { publicOrigin } from "@/lib/public-origin";
 import { STORAGE_KEYS, storage } from "@/lib/storage";
@@ -106,6 +108,7 @@ export function DrivePage({
   const toast = useToast();
   const downloads = useArtifactDownload();
   const share = useFileShare();
+  const [sharingDrive, setSharingDrive] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const phone = useMatchMedia(COMPACT_QUERY);
   const qc = useQueryClient();
@@ -247,10 +250,8 @@ export function DrivePage({
   const sections = driveSections(rows, group);
   const shown = sections.flatMap((s) => s.items);
   const counts = new Map(Object.entries(list.counts ?? {}) as [ArtifactKind, number][]);
-  // All the files these filters find, beyond the pages loaded (an older server sends no counts).
-  const total = list.counts
-    ? [...counts].reduce((n, [k, c]) => (kinds.length === 0 || kinds.includes(k) ? n + c : n), 0)
-    : rows.length;
+  // All the files these filters find, beyond the pages loaded.
+  const total = [...counts].reduce((n, [k, c]) => (kinds.length === 0 || kinds.includes(k) ? n + c : n), 0);
 
   const clearFilters = () => {
     setKinds([]);
@@ -346,13 +347,15 @@ export function DrivePage({
     // A live file as it is now: its versions are checkpoints behind it (ADR 0196 §7).
     for (const a of picked) await downloads.save(a, undefined, isLiveFileKind(a.kind) ? undefined : a.version);
   };
-  const copyLinks = async () => {
-    await navigator.clipboard?.writeText(picked.map((a) => artifactLink(publicOrigin(), org.id, a.id)).join("\n"));
-    // The share dialog's rule, for many at once: say which links only their conversation opens, with the way to share.
-    const closed = picked.find(onlyItsConversation);
-    if (closed) {
-      toast.show(t("share.someOnlyHere"), "info", { label: t("share.button"), run: () => share.open(closed) });
-    } else toast.show(t("drive.linksCopied", { count: picked.length }));
+  const copyLinks = () => {
+    const links = picked.map((a) => artifactLink(publicOrigin(), org.id, a.id)).join("\n");
+    return copyText(links, () => {
+      // The share dialog's rule, for many at once: say which links only their conversation opens, with the way to share.
+      const closed = picked.find(onlyItsConversation);
+      if (closed) {
+        toast.show(t("share.someOnlyHere"), "info", { label: t("share.button"), run: () => share.open(closed) });
+      } else toast.show(t("drive.linksCopied", { count: picked.length }));
+    });
   };
   const deletable = picked.filter((a) => a.canDelete);
   // Folders go only for who arranges the Drive; their own files the server sorts (trash, or up a level).
@@ -456,11 +459,12 @@ export function DrivePage({
           title={
             <>
               <Icon name="lock" size={16} />
-              {sectionTitle(s)}
+              <HintLine name={t("common.about", { label: t("drive.private") })} hint={t("drive.privateHint")}>
+                {sectionTitle(s)}
+              </HintLine>
             </>
           }
           count={s.items.length}
-          aside={<span className="drive-group__hint">{t("drive.privateHint")}</span>}
         />
       );
     }
@@ -502,10 +506,22 @@ export function DrivePage({
     <div className={cx("page drive drive-drop", drop.over && "drive-drop--over")} {...drop.props} {...pageMenu}>
       {drop.over && <DropOverlay />}
       {filePicker.input}
-      <div className="drive__main">
+      <div className="drive__main ac-bulkbar-room">
         <PageHeader
           title={trashOpen ? t("artifacts.trashTitle") : (here?.name ?? t("drive.title"))}
-          meta={trashOpen ? t("artifacts.trashHint") : here ? undefined : t("drive.subtitle")}
+          meta={
+            trashOpen ? (
+              // Who may restore a file, and its storage, behind the ⓘ: the 30 days are the line's own.
+              <HintLine
+                name={t("common.about", { label: t("artifacts.trashTitle") })}
+                hint={t("common.joinSentences", { a: t("drive.trashNote"), b: t("drive.trashStorage") })}
+              >
+                {t("artifacts.trashHint")}
+              </HintLine>
+            ) : here ? undefined : (
+              t("drive.subtitle")
+            )
+          }
           lead={
             trashOpen ? (
               <Button
@@ -532,9 +548,22 @@ export function DrivePage({
           actions={
             !trashOpen && (
               <>
+                {can(org, "administrator") && (!folder || here) && (
+                  <Button
+                    variant="ghost"
+                    icon="globe"
+                    iconOnly={phone}
+                    aria-label={t("share.button")}
+                    title={t("share.button")}
+                    onClick={() => setSharingDrive(true)}
+                  >
+                    {t("share.button")}
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   icon="trash"
+                  className="drive-trashbtn"
                   onClick={() => {
                     setTrashOpen(true);
                     clearSelection();
@@ -566,6 +595,9 @@ export function DrivePage({
         {trashOpen && <DriveTrash />}
         {remover.dialog}
         {share.dialog}
+        {sharingDrive && (!folder || here) && (
+          <ShareDriveDialog folder={here ?? null} onClose={() => setSharingDrive(false)} />
+        )}
         {arrange.dialogs}
 
         {!trashOpen && (

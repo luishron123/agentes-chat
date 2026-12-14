@@ -7,8 +7,9 @@ import { LoadingLine } from "@/components/Loading";
 import { OpenOnPhoneDialog } from "@/components/OpenOnPhone";
 import { useOrg } from "@/components/org-context";
 import { SurfacePrefRow } from "@/components/SurfaceLink";
+import { OpenThisMacButton } from "@/components/ThisMac";
 import { useBrowserNotices } from "@/components/WebPush";
-import { inDesktopApp } from "@/lib/desktop";
+import { desktopHasSettingsLayer, inDesktopApp } from "@/lib/desktop";
 import { useToast } from "@/lib/toast";
 
 /** Kinds whose name says it all: no ⓘ beside them. */
@@ -66,13 +67,20 @@ export function NoticePrefsSection() {
               ))}
           </SettingRow>
           <SettingRow id="notice-mac" title={t("noticePrefs.mac")} hint={t("noticePrefs.macHelp")}>
-            {!inDesktopApp() && (
+            {!inDesktopApp() ? (
               <Button asChild size="sm">
                 <Link to="/org/$orgId/settings/$section" params={{ orgId: org.id, section: "download" }}>
                   <Icon name="download" />
                   {t("noticePrefs.macGet")}
                 </Link>
               </Button>
+            ) : (
+              // In the app its notifications are the app's own choice, made in its settings.
+              desktopHasSettingsLayer() && (
+                <OpenThisMacButton section="app" focus="notifications">
+                  {t("settings.thisDevice.section.app")}
+                </OpenThisMacButton>
+              )
             )}
           </SettingRow>
           <SurfacePrefRow />

@@ -48,7 +48,7 @@ import { useOpenDm } from "../new/useOpenDm";
 import { useFailed } from "../routines/hooks";
 import { confirmAction, Gap } from "../settings/parts";
 import { Face } from "../shared/Face";
-import { FirstUse, LoadFailed } from "../shared/FirstUse";
+import { FirstUse, LoadFailed, NoResults } from "../shared/FirstUse";
 import { useColors, useDirectory, useMeId, useOrgId, usePullRefresh } from "../shared/hooks";
 import { genderOf } from "../shared/logic";
 import { PushedLargeTitle } from "../shared/PushedLargeTitle";
@@ -115,21 +115,21 @@ export function MemoryScreen({ agent: initialAgent }: { agent?: string } = {}) {
       title={t("mobile.memory.title")}
       refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
     >
-      <Text variant="subhead" tone="muted" style={styles.lead}>
-        {t("mobile.memory.subtitle")}
-      </Text>
-      <View style={styles.search}>
-        <SearchField
-          value={q}
-          onChangeText={setQ}
-          placeholder={t("mobile.memory.search")}
-          accessibilityLabel={t("mobile.memory.search")}
-          returnKeyType="search"
-        />
-      </View>
+      {/* A search over memories there are: none over a list that failed or has nothing yet. */}
+      {(memories.data ?? []).length > 0 ? (
+        <View style={styles.search}>
+          <SearchField
+            value={q}
+            onChangeText={setQ}
+            placeholder={t("mobile.memory.search")}
+            accessibilityLabel={t("mobile.memory.search")}
+            returnKeyType="search"
+          />
+        </View>
+      ) : null}
       {/* Loading: the rows' own shape; failed: what happened and the way to ask again. */}
       {memories.isLoading ? <SkeletonList rows={4} /> : null}
-      {memories.isError && !memories.data ? <LoadFailed onRetry={() => void memories.refetch()} /> : null}
+      {memories.isError && !memories.data ? <LoadFailed onRetry={() => void memories.refetch()} size="page" /> : null}
       {memories.isSuccess && (memories.data ?? []).length === 0 ? (
         <FirstUse
           place="memory"
@@ -159,13 +159,7 @@ export function MemoryScreen({ agent: initialAgent }: { agent?: string } = {}) {
       {search ? (
         <Animated.View key="found" {...fade}>
           {found.length === 0 ? (
-            <EmptyState
-              size="inline"
-              title={t("mobile.memory.noMatch")}
-              action={
-                <Button variant="secondary" size="sm" label={t("filters.clearSearch")} onPress={() => setQ("")} />
-              }
-            />
+            <NoResults title={t("mobile.memory.noMatch")} label={t("filters.clearSearch")} onPress={() => setQ("")} />
           ) : (
             found.map(row)
           )}
@@ -324,12 +318,12 @@ function MemoryDetail({ id }: { id: string }) {
     // Still loading: the rows' shape; a list that didn't load is not a memory that's gone.
     return (
       <View style={[styles.fill, { backgroundColor: c.bg }]}>
-        <PushedHeader solid={false} />
+        <PushedHeader title={t("mobile.memory.title")} solid={false} />
         <ScrollView contentInsetAdjustmentBehavior="automatic">
           {memories.isLoading ? (
             <SkeletonList rows={3} />
           ) : memories.isError && !memories.data ? (
-            <LoadFailed onRetry={() => void memories.refetch()} />
+            <LoadFailed onRetry={() => void memories.refetch()} size="page" />
           ) : (
             <EmptyState size="page" icon="brain" title={t("mobile.memory.gone")} />
           )}
@@ -385,7 +379,8 @@ function MemoryDetail({ id }: { id: string }) {
     );
   return (
     <View style={[styles.fill, { backgroundColor: c.bg }]}>
-      <PushedHeader solid={false} />
+      {/* Named as the list it opens from, never a bar with only its back. */}
+      <PushedHeader title={t("mobile.memory.title")} solid={false} />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
@@ -452,9 +447,11 @@ function MemoryDetail({ id }: { id: string }) {
             {editable ? (
               <>
                 <Button variant="secondary" wide icon="pen" label={t("mobile.memory.fix")} onPress={fix} />
+                {/* Forgetting is the one that takes something away: said in the danger color. */}
                 <Button
                   variant="ghost"
                   wide
+                  danger
                   label={t("mobile.intentAgents.fix.forget")}
                   disabled={action.isPending}
                   onPress={forget}
@@ -471,7 +468,6 @@ function MemoryDetail({ id }: { id: string }) {
 const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   fill: { flex: 1 },
-  lead: { paddingHorizontal: SCREEN_X, marginTop: -4 },
   // 10 between the field and the agents' chips under it, as Drive and Routines: with 4 they touched the field.
   search: { paddingHorizontal: SCREEN_X, paddingTop: 12, paddingBottom: 10 },
   body: { paddingHorizontal: SCREEN_X, paddingTop: 14, gap: 10 },

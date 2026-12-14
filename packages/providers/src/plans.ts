@@ -494,6 +494,18 @@ export function autoPlanModel(
 export const planModelById = (id: string): PlanModel | undefined =>
   PLAN_IDS.flatMap((p) => planOf(p)?.claudeCode.models ?? []).find((m) => m.id === id);
 
+/**
+ * Who makes a coding plan's model, for its logo (`markOf` ids): its own maker on a plan that sells several, else the
+ * plan's id. A usage row's provider is the account's kind (`claude_code` for MiniMax M3 through Claude Code), never it.
+ */
+export function planModelMaker(id: string): string | undefined {
+  for (const plan of PLAN_IDS) {
+    const model = planOf(plan)?.claudeCode.models.find((m) => m.id === id);
+    if (model) return model.maker ?? plan;
+  }
+  return undefined;
+}
+
 /** Every coding plan's model ids: what an agent on Claude Code may store besides Claude's own. */
 export const isPlanModelId = (v: string) => planModelById(v) !== undefined;
 
@@ -605,6 +617,13 @@ export const accountOnlyBrain = (kind: string) => (ACCOUNT_ONLY_BRAINS as readon
  * Antigravity: Google forbids automating account rotation (ADR 0143). Not Grok, Cursor or OpenCode.
  */
 export const NEXT_ACCOUNT_KINDS: readonly string[] = ["claude_code", "codex"];
+
+/**
+ * The computer's own sign-in where a run's accounts and sign-ins go by id (a move's `from`, the accounts it tried, a
+ * switch's `from`, a sign-in's slot and wait keys): it has no account row, so it is never compared with an account's id
+ * in SQL. A run moves onto it only back, where it started (`nextAccountPlan`'s `own`).
+ */
+export const OWN_SIGN_IN = "own";
 
 /** What an account's place in the order of use is read from (`compareInOrder`). */
 export interface OrderKey {

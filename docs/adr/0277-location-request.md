@@ -1,6 +1,7 @@
 # 0277. The location request: a person shares where they are, once
 
-- Status: Proposed
+- Status: Proposed. Amended 2026-12-13 by ADR 0273's addendum of that date: in a conversation a request has no sky or
+  face
 - Date: 2026-12-06
 - Code: `packages/engine/src/location-request.ts` (`ask_location`, `shareLocation`), `questions.ts` (the kind, what
   the card and the agent read), `run-tools.ts` (`postPauseCards`), `packages/db/migrations/0402_ask_location.sql`,
@@ -40,7 +41,8 @@ browser, so finding places is already in reach; what it lacks is the point to se
   under them, then the decision. The decision's main action is a capsule in the agent's deep tone and the others are
   their words alone: the kit's `Button` (`tint`, the `quiet` variant), which the card's footer gives every button in
   it through `ButtonTint`, so no app sheet restyles the kit's buttons. A choice card (ADR 0124) is drawn as a
-  question.
+  question. In a conversation the sky and the face give way to the message's own row (ADR 0273, addendum of
+  2026-12-13).
 
 ## Addendum (2026-12-06): on the phone, a request opens as its card in the system's sheet
 

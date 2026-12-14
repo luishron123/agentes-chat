@@ -1,5 +1,5 @@
 import type { ThreadAction, ThreadInfo } from "@agenteschat/client";
-import { keys, useThreadMutation } from "@agenteschat/client";
+import { keys, liveThreadWorker, useThreadMutation } from "@agenteschat/client";
 import { type ThreadWorkState, threadWorkState, threadWorkWord } from "@agenteschat/client/lib/agent-work";
 import { errorText } from "@agenteschat/client/lib/errors";
 import {
@@ -19,12 +19,30 @@ import { WorkingFace } from "@/components/AgentAvatar";
 import { useOrg } from "@/components/org-context";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useToast } from "@/lib/toast";
+import { useStreams } from "@/realtime/context";
 
 /**
  * Pieces every thread screen shares: the
  * state chip, and closing / archiving with a toast and "Desfazer" (plus the
  * question when an agent is still working there).
  */
+
+/** A thread's own work, including a run heard before its list refreshes. The same worker lights every view of it. */
+export function useThreadWork(thread?: ThreadInfo) {
+  const live = useStreams((s) => (thread?.state === "open" ? liveThreadWorker(s, thread.channelId, thread.id) : null));
+  if (thread?.state !== "open") return null;
+  const state = threadWorkState(thread, Boolean(live));
+  if (!state) return null;
+  // While the list still shows a wait, its worker and time belong to that wait.
+  const listed = thread.working && !thread.wait;
+  const worker = (listed ? thread.worker : null) ?? live ?? thread.mission?.agentId ?? null;
+  return {
+    state,
+    agentId: state === "working" ? worker : null,
+    since: state === "later" || (state === "working" && !listed) ? null : (thread.since ?? null),
+    laterAt: thread.laterAt ?? null,
+  };
+}
 
 /** At work, no icon: its agent's face says it (ADR 0084 §26), beside the chip or leading it (`face`). */
 const STATUS_ICON: Record<Exclude<ThreadStatus, "working">, IconName> = {

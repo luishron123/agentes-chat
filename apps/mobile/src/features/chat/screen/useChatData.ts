@@ -298,11 +298,11 @@ export function useChatData({
   // The runs by their ids: an agent's step (a new `runs` many times a second) asks nothing new.
   const runIdsKey = runs.map((r) => r.runId).join(" ");
   const heldAsk = useMemo(() => {
-    const since = Date.now() - HELD_RECENT_MS;
+    const sinceIso = new Date(Date.now() - HELD_RECENT_MS).toISOString();
     const runIds = new Set<string>(runIdsKey ? runIdsKey.split(" ") : []);
     const agentIds = new Set<string>();
     for (const m of list) {
-      if (m.author.type !== "agent" || !m.author.id || !m.agentRunId || Date.parse(m.createdAt) < since) continue;
+      if (m.author.type !== "agent" || !m.author.id || !m.agentRunId || m.createdAt < sinceIso) continue;
       runIds.add(m.agentRunId);
       agentIds.add(m.author.id);
     }

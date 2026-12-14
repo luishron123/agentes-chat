@@ -49,16 +49,6 @@ export function ChipButton({
   );
 }
 
-/** Small attention text with an icon (e.g. "pede aprovação"); no background. */
-export function AttentionNote({ children, className, ...rest }: HTMLAttributes<HTMLSpanElement>) {
-  return (
-    <span className={cx("ac-note-attention", className)} {...rest}>
-      <Icon name="waiting" />
-      {children}
-    </span>
-  );
-}
-
 /**
  * The one neutral count chip ("Missões 1", the sidebar's Threads, the
  * channel's "Threads 4", filter chips): a fixed-height pill, the number

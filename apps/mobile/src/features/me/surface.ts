@@ -43,6 +43,12 @@ export const linkAssistant = (agents: {
 export const linkRanOut = (link: Pick<SurfaceLink, "expiresAt">, now: number) =>
   link.expiresAt !== null && Date.parse(link.expiresAt) <= now;
 
+/**
+ * Whether the code step says the emailed request ran out: the sheet still holds `asked` (opened from that email, and
+ * nothing since started again) and no error says why instead, as one that ran out while the sheet was open does.
+ */
+export const askExpiredShown = (asked: boolean, error: string | null) => asked && !error;
+
 /** The sender the confirm step names: the number formatted, and the surface's profile name. */
 export const surfaceSenderText = (link: Pick<SurfaceLink, "display" | "profileName">) => ({
   display: link.display ? formatPhone(link.display) : null,

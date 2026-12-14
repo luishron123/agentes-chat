@@ -78,18 +78,6 @@ export function reachLine(t: TFunction, role: OrgRole, everyone: OrgRole | undef
   return base ? t("mobile.roles.reach.baseNone") : t("mobile.roles.reach.none");
 }
 
-/** The glance under a cargo's name: its people, then what it adds ("3 pessoas · +3 permissões · +2 canais"). */
-export function glanceLine(
-  t: TFunction,
-  role: OrgRole,
-  everyone: OrgRole | undefined,
-  areas: OrgRoles["areas"],
-  people: number,
-) {
-  const who = people > 0 ? t("rolesPage.people", { count: people }) : t("mobile.roles.nobody");
-  return `${who}${SEP}${reachLine(t, role, everyone, areas)}`;
-}
-
 /** The values beside Permissões, Canais and Agentes on a cargo's page: "+3" (Todos': "7"), nothing at zero. */
 export function tabValues(t: TFunction, role: OrgRole, everyone: OrgRole | undefined, areas: OrgRoles["areas"]) {
   const r = reachOf(role, everyone, areas);

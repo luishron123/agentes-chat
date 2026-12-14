@@ -46,7 +46,7 @@ export interface VoiceSend {
   accepted?: boolean;
 }
 
-export type VoiceRefusal = "limit" | "plan" | "refused";
+export type VoiceRefusal = "limit" | "plan" | "refused" | "call";
 /** The server refused a recording for good: why, and what it carried. The take stays on its row, file and all. */
 export type OnVoiceRefused = (reason: VoiceRefusal, item: VoiceSend) => void;
 

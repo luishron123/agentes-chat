@@ -91,7 +91,6 @@ import {
   setMyStatus,
   setShowActivity,
   setStartPage,
-  setStopReason,
   setWorkspaceApprovalsLevel,
   sidebarPlaceAllowed,
   speakerOf,
@@ -146,11 +145,11 @@ const ModelId = z.string().max(100);
 const SidebarItems = z
   .partialRecord(z.enum(SIDEBAR_ITEMS), z.enum(SIDEBAR_PLACES))
   .refine((items) => Object.entries(items).every(([item, place]) => sidebarPlaceAllowed(item as SidebarItem, place)), {
-    message: "Only approvals and threads have a count, so only they can be `auto`",
+    message: "Only the inbox and threads have a count, so only they can be `auto`",
   })
   .openapi("SidebarItems", {
     description:
-      "Where each tool at the top of the sidebar goes: `always` in the list, `more` only in the More menu, `auto` in the list while its count is above zero (approvals, proposals and threads). A tool left out keeps the app's default.",
+      "Where each tool at the top of the sidebar goes: `always` in the list, `more` only in the More menu, `auto` in the list while its count is above zero (inbox and threads). A tool left out keeps the app's default.",
   });
 
 /** What a card shows besides its number and title (`ISSUE_CARD_FIELDS`). */
@@ -426,6 +425,12 @@ const AgentDetail = z
       description:
         "It may send a sticker or a GIF (ADR 0091): when someone asks for one, and after a light reply as often as the workspace's `agentMedia` allows.",
     }),
+    voiceId: z.string().nullable().openapi({
+      description: "Its voice in calls (ADR 0298), an id of `GET /voices`; null: picked when it first joins a call.",
+    }),
+    callLook: z.enum(["calm", "natural", "expressive"]).openapi({
+      description: "How lively its face is in calls: how often it nods and glances.",
+    }),
   })
   .openapi("AgentDetail");
 
@@ -459,14 +464,19 @@ const Run = z
       .openapi({ description: "GitHub repository it was refused (not in the agent's repositories)." }),
     accountSwitch: z
       .object({
-        from: z.object({ id: z.uuid(), name: z.string() }),
+        from: z.object({
+          id: z
+            .string()
+            .openapi({ description: "The account's id, or `own`: the computer's own sign-in, named by its computer." }),
+          name: z.string(),
+        }),
         to: z.object({ id: z.uuid(), name: z.string() }),
-        cause: z.enum(["limit", "line", "extra", "busy", "signed_out"]),
+        cause: z.enum(["limit", "line", "extra", "busy", "signed_out", "not_shared"]),
       })
       .nullable()
       .openapi({
         description:
-          "It went on with another account than its agent's own: the first it left, the last it moved to, and why (its plan's limit, the pause line of long work, the paid extra usage it would go into, every run the account takes at once already thinking on it, or its sign-in ended). Said in its details, never in the chat.",
+          "It went on with another account than its agent's own: the first it left, the last it moved to, and why (its plan's limit, the pause line of long work, the paid extra usage it would go into, every run the account takes at once already thinking on it, its sign-in ended, or the account not answering the person who asked). Said in its details, never in the chat.",
       }),
   })
   .openapi("Run");
@@ -1077,7 +1087,7 @@ export function managementRoutes(deps: AppDeps) {
           z
             .object({ item: z.enum(SIDEBAR_ITEMS), place: z.enum(SIDEBAR_PLACES).nullable() })
             .refine(({ item, place }) => place === null || sidebarPlaceAllowed(item, place), {
-              message: "Only approvals and threads have a count, so only they can be `auto`",
+              message: "Only the inbox and threads have a count, so only they can be `auto`",
             }),
         ),
       },
@@ -1740,6 +1750,8 @@ export function managementRoutes(deps: AppDeps) {
           factsOnly,
           appearance: v.appearance,
           mediaReplies: v.mediaReplies,
+          voiceId: v.voiceId,
+          callLook: v.callLook,
           channels: d.channels,
           createdAt: v.createdAt.toISOString(),
           createdByUserId: seesUsage ? d.createdByUserId : null,
@@ -1929,29 +1941,6 @@ export function managementRoutes(deps: AppDeps) {
 
   app.openapi(
     createRoute({
-      method: "post",
-      path: "/organizations/{orgId}/runs/{runId}/stop-reason",
-      tags: ["Usage"],
-      security,
-      summary: "Say why you stopped an agent's task (ADR 0128): the agent reads it",
-      description:
-        "Only who stopped it, once. The notice in that conversation (`meta.notice.kind = run_stopped`) gets the reason; 404 when the task wasn't stopped by a person.",
-      request: {
-        params: OrgParams.extend({ runId: z.uuid() }),
-        body: body(z.object({ reason: z.string().min(1).max(STOP_REASON_MAX) })),
-      },
-      responses: { 200: json(z.object({ messageId: z.uuid() })), ...errors },
-    }),
-    async (c) => {
-      const { orgId, runId } = c.req.valid("param");
-      const { reason } = c.req.valid("json");
-      const out = await setStopReason({ db, pubsub: adapters.pubsub }, c.get("user").id, orgId, runId, reason);
-      return c.json(out, 200);
-    },
-  );
-
-  app.openapi(
-    createRoute({
       method: "get",
       path: "/organizations/{orgId}/task-manager/{runId}/steps",
       tags: ["Usage"],
@@ -2082,7 +2071,7 @@ export function managementRoutes(deps: AppDeps) {
               .openapi({ description: "Calls the server pays for (Jev), not in the total." }),
             byKind: z.array(
               z.object({
-                kind: z.enum(["agent", "router", "embedding", "summary", "image", "video"]),
+                kind: z.enum(["agent", "router", "embedding", "summary", "image", "video", "voice"]),
                 calls: z.number(),
                 partialCalls: z.number(),
                 inputTokens: z.number(),

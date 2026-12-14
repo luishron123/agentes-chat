@@ -13,7 +13,7 @@ const meta = {
 export default meta;
 
 /** `#jev` brings the card into view, as the desktop app's row does. */
-const PATH = `/org/${ORG_ID}/settings/usage#jev`;
+const PATH = `/org/${ORG_ID}/settings/usage?tab=accounts#jev`;
 const body = () => within(document.body);
 
 const KEY: JevKey = {

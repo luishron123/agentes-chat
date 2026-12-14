@@ -159,6 +159,28 @@ describe("Tem um código? (a sign-in another device of the person's shows)", () 
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/drive`);
   });
 
+  test("a server the app runs, in a window elsewhere: its owner's way in comes before the email, as a button", async () => {
+    const { api } = authApi(ACCOUNT);
+    const config = api.account.authConfig;
+    api.account.authConfig = async () => ({ ...(await config()), ownerOnItsComputer: true });
+    await renderApp("/login", { api });
+    expect(lead()).toBe(
+      "Instalou este servidor no seu computador? Abra o agentes.chat lá, vá em Sua conta\u00a0›\u00a0Abrir em outro dispositivo\u00a0›\u00a0Computador e digite o código aqui.",
+    );
+    // A button now, under the name the code's dialog tells the person to choose (`openOnPhone.stepCode`).
+    const ask = screen().getByRole("button", { name: "Tem um código?" });
+    expect(ask.classList.contains("auth__quiet")).toBe(false);
+    await press("Tem um código?");
+    expect(heading()).toBe("Digite o código");
+  });
+
+  test("a server with no owner key keeps the general line and the quiet link", async () => {
+    const { api } = authApi(ACCOUNT);
+    await renderApp("/login", { api });
+    expect(lead()).toBe("Vale para entrar ou para criar uma conta.");
+    expect(screen().getByRole("button", { name: "Tem um código?" }).classList.contains("auth__quiet")).toBe(true);
+  });
+
   test("a spent code and too many tries each say what happened and the way on", async () => {
     const real = globalThis.fetch;
     let answer = Response.json(
@@ -299,6 +321,75 @@ describe("Entrar (e-mail primeiro)", () => {
     expect(calls[0]).toEqual({ method: "signInSocial", args: ["github", "/"] });
   });
 
+  test("an account with no password, where the server sends email: a code by email signs it in", async () => {
+    const { api } = authApi({ account: true, password: false, providers: [], canSignUp: false }, { reset: true });
+    const { auth, calls } = createFakeAuth();
+    await renderApp("/login", { api, auth });
+    await type("E-mail", "marina@example.com");
+    await press(/^Continuar(?! com)/);
+    expect(heading()).toBe("Esta conta ainda não tem senha.");
+    expect(lead()).toBe("Te mando um código por e-mail para entrar.");
+    expect(document.body.textContent).not.toContain("No computador onde este servidor roda");
+    await press("Enviar um código");
+    expect(calls).toEqual([{ method: "sendEmailCode", args: ["marina@example.com"] }]);
+    expect(heading()).toBe("Digite o código que mandei para o seu e-mail.");
+    const entrar = () => screen().getByRole("button", { name: /^Entrar/ });
+    expect(entrar().hasAttribute("disabled")).toBe(true);
+    await type("Código do e-mail", "12 34 56");
+    await press(/^Entrar/);
+    expect(calls.at(-1)).toEqual({
+      method: "signInEmailCode",
+      args: [{ email: "marina@example.com", code: "123456" }],
+    });
+  });
+
+  test("a wrong emailed code says so; Mandar outro código asks again", async () => {
+    const { api } = authApi({ account: true, password: false, providers: [], canSignUp: false }, { reset: true });
+    const { auth, calls } = createFakeAuth({
+      emailCode: { ok: false, status: 400, code: "reauth.code_wrong", message: "That code isn't right." },
+    });
+    await renderApp("/login", { api, auth });
+    await type("E-mail", "marina@example.com");
+    await press(/^Continuar(?! com)/);
+    await press("Enviar um código");
+    await type("Código do e-mail", "000000");
+    await press(/^Entrar/);
+    expect(screen().getByRole("alert").textContent).toBe("Código errado. Tente de novo.");
+    await press("Mandar outro código");
+    expect(calls.filter((c) => c.method === "sendEmailCode")).toHaveLength(2);
+    expect(screen().getByRole("status").textContent).toBe("Mandei outro. Confira o e-mail de novo.");
+  });
+
+  test("Mandar outro código within the minute says to wait, never that another went", async () => {
+    const { api } = authApi({ account: true, password: false, providers: [], canSignUp: false }, { reset: true });
+    const { auth } = createFakeAuth({
+      sendEmailCode: { ok: false, status: 429, code: "reauth.code_wait", message: "A code was just sent." },
+    });
+    await renderApp("/login", { api, auth });
+    await type("E-mail", "marina@example.com");
+    await press(/^Continuar(?! com)/);
+    await press("Enviar um código");
+    expect(heading()).toBe("Digite o código que mandei para o seu e-mail.");
+    await press("Mandar outro código");
+    expect(screen().getByRole("alert").textContent).toBe("Espere um minuto para pedir outro código.");
+    expect(screen().queryByRole("status")).toBeNull();
+  });
+
+  test("an account with only a provider, where the server sends email: its button, or a code by email", async () => {
+    const { api } = authApi(
+      { account: true, password: false, providers: ["github"], canSignUp: false },
+      { reset: true },
+    );
+    const { auth, calls } = createFakeAuth();
+    await renderApp("/login", { api, auth });
+    await type("E-mail", "marina@example.com");
+    await press(/^Continuar(?! com)/);
+    expect(screen().getByRole("button", { name: /Continuar com GitHub/ })).toBeTruthy();
+    await press("Prefiro receber um código por e-mail");
+    expect(calls).toEqual([{ method: "sendEmailCode", args: ["marina@example.com"] }]);
+    expect(heading()).toBe("Digite o código que mandei para o seu e-mail.");
+  });
+
   test("the way used last is marked on its button's corner: a provider's, or the e-mail's Continuar", async () => {
     rememberSignIn("github");
     try {
@@ -336,7 +427,8 @@ describe("Entrar (e-mail primeiro)", () => {
       expect(line.textContent).toContain("Entrando no agentes.chat Cloud");
       await act(async () => fireEvent.click(within(line).getByRole("button", { name: "Trocar de servidor" })));
       await settle(2);
-      const sheet = screen().getByRole("dialog", { name: "Onde fica o seu workspace?" });
+      const where = () => screen().getByRole("dialog", { name: "Onde fica o seu workspace?" });
+      let sheet = where();
       const cloud = within(sheet).getByRole("radio", { name: /agentes\.chat Cloud/ });
       expect(cloud.getAttribute("aria-checked")).toBe("true");
       expect(cloud.textContent).toContain("Recomendado");
@@ -346,12 +438,14 @@ describe("Entrar (e-mail primeiro)", () => {
       await act(async () => fireEvent.click(within(sheet).getByRole("radio", { name: /No seu servidor/ })));
       expect(sheet.textContent).toContain("Os agentes param quando ele desliga");
       expect(sheet.textContent).toContain("Grátis · código aberto");
-      // "Ainda não tem um?": a server for a team, or the app on one's own computer.
-      await act(async () =>
-        fireEvent.click(within(sheet).getByRole("button", { name: "Veja como ter o seu, grátis" })),
-      );
-      await settle(2);
-      const get = screen().getByRole("dialog", { name: "Ter o seu próprio servidor" });
+      // "Ainda não tem um?": a server for a team, or the app on one's own computer, in the sheet's place.
+      const getOne = async () => {
+        await act(async () => fireEvent.click(within(where()).getByRole("button", { name: "Veja como ter o seu" })));
+        await settle(2);
+        expect(screen().queryByRole("dialog", { name: "Onde fica o seu workspace?" })).toBeNull();
+        return screen().getByRole("dialog", { name: "Ter o seu próprio servidor" });
+      };
+      let get = await getOne();
       expect(within(get).getByRole("link", { name: "Baixar o app" }).getAttribute("href")).toBe(
         "https://agentes.chat/download",
       );
@@ -361,8 +455,19 @@ describe("Entrar (e-mail primeiro)", () => {
       expect(within(get).getByRole("link", { name: "Ver o passo a passo" }).getAttribute("href")).toBe(
         "https://agentes.chat/pt/docs/install-on-a-server",
       );
+      // Back: the sheet again, as it was left.
+      await act(async () => fireEvent.click(within(get).getByRole("button", { name: "Voltar" })));
+      await settle(2);
+      expect(screen().queryByRole("dialog", { name: "Ter o seu próprio servidor" })).toBeNull();
+      expect(
+        within(where())
+          .getByRole("radio", { name: /No seu servidor/ })
+          .getAttribute("aria-checked"),
+      ).toBe("true");
+      get = await getOne();
       await act(async () => fireEvent.click(within(get).getByRole("button", { name: "Use o Cloud" })));
       await settle(2);
+      sheet = where();
       expect(
         within(sheet)
           .getByRole("radio", { name: /agentes\.chat Cloud/ })
@@ -404,6 +509,8 @@ describe("Entrar (e-mail primeiro)", () => {
     await press(/^Continuar(?! com)/);
     await press("Esqueci a senha", 2);
     expect(heading()).toBe("Te mando um link para criar outra senha.");
+    // The address is the field right under the question: no line to say "check it".
+    expect(lead()).toBeNull();
     await press(/^Enviar link/);
     expect(calls[0]?.method).toBe("requestPasswordReset");
     expect((calls[0]?.args[0] as { email: string } | undefined)?.email).toBe("marina@gmail.com");
@@ -561,11 +668,18 @@ describe("Criar conta (e-mail novo)", () => {
     expect(screen().getByText("Pelo menos 8 caracteres.")).toBeTruthy();
     await type("Crie uma senha", "curta");
     expect(screen().getByText("Faltam 3 caracteres (mínimo de 8).")).toBeTruthy();
+    // Short is a step on the way, said quietly: neither the field nor the count is red.
+    expect(screen().getByLabelText("Crie uma senha").getAttribute("aria-invalid")).toBeNull();
+    expect(document.querySelector(".auth__help--bad")).toBeNull();
     expect(
       screen()
         .getByRole("button", { name: /Criar conta/ })
         .hasAttribute("disabled"),
     ).toBe(true);
+    // Past the most a password takes is the one fault: then the field and its line say so.
+    await type("Crie uma senha", "x".repeat(129));
+    expect(screen().getByLabelText("Crie uma senha").getAttribute("aria-invalid")).toBe("true");
+    expect(document.querySelector(".auth__help--bad")?.textContent).toContain("Use no máximo 128 caracteres.");
     await type("Crie uma senha", "senha-longa");
     expect(screen().getByText("Senha ok.")).toBeTruthy();
     await press(/Criar conta/);
@@ -780,9 +894,16 @@ describe("Acesso antecipado (o link do convite)", () => {
     );
     // Nothing is wrong with a field nobody typed in.
     expect(screen().getByLabelText("E-mail").getAttribute("aria-invalid")).toBeNull();
+    // Cancelled at the provider by the person: the page as it was, no alert, and a toast that says so, once.
+    cleanup();
+    await renderApp("/login?error=access_denied", { api, auth: createFakeAuth().auth });
+    expect(screen().queryByRole("alert")).toBeNull();
+    expect(screen().getByLabelText("E-mail")).toBeTruthy();
+    await settle(2);
+    expect(screen().getAllByText("O login foi cancelado.")).toHaveLength(1);
+    expect(screen().getByText("O login foi cancelado.").closest('[role="status"]')).toBeTruthy();
     // Better Auth's own codes, by what the person can do; any other one too.
     for (const [code, says] of [
-      ["access_denied", "O login foi cancelado."],
       ["unable_to_link_account", "Este email já tem uma conta aqui. Entre do jeito que você entrou antes."],
       ["email_not_found", "Essa conta não informou um email confirmado. Tente outro jeito de entrar."],
       ["state_mismatch", "Esse login demorou demais ou já foi usado. Tente de novo."],
@@ -894,7 +1015,7 @@ describe("Senha nova (link do e-mail)", () => {
       auth: createFakeAuth().auth,
     });
     expect(heading()).toBe("Esse link expirou.");
-    expect(lead()).toBeNull();
+    expect(lead()).toBe("Cada link vale uma vez, por uma hora.");
     expect(screen().getByRole("link", { name: "Pedir outro link" }).getAttribute("href")).toBe("/login");
   });
 });
@@ -946,7 +1067,7 @@ describe("Aceitar convite", () => {
         { id: ADA_ID, name: "Ada", appearance: { color: "amber", eyes: "dots", accessory: "beanie" } },
       ],
     });
-    expect(heading()).toBe("Oi. Ana chamou você para a Acme, como Suporte.");
+    expect(heading()).toBe("Oi. Ana chamou você, como Suporte.");
     const org = document.querySelector(".invite__org")?.textContent;
     expect(org).toContain("Max vai trabalhar com você");
     expect(org).not.toContain("trabalham lá");
@@ -962,7 +1083,7 @@ describe("Aceitar convite", () => {
       {},
       {
         path: `/invite/inv?mail=${proof}`,
-        seed: { authConfig: { termsUrl: "/termos", privacyUrl: "/privacidade" } },
+        seed: { authConfig: { termsUrl: "/terms", privacyUrl: "/privacy" } },
         auth: (fake) => {
           const signUp = auth.signUp;
           auth.signUp = async (input, humanCheck) => {
@@ -973,9 +1094,9 @@ describe("Aceitar convite", () => {
         },
       },
     );
-    // The workspace above the host: who invited, and the faces and names of who works there.
+    // The workspace above the host and the faces and names of who works there; who invited is the card's to say.
     const org = document.querySelector(".invite__org")?.textContent;
-    expect(org).toContain("Convite de Ana Souza");
+    expect(org).not.toContain("Ana");
     expect(org).toContain("Ada e Theo trabalham lá");
     // The host is the workspace's first agent, as it looks there.
     expect(document.querySelector(".auth__ask .ac-avatar")?.getAttribute("data-accessory")).toBe("beanie");
@@ -985,7 +1106,7 @@ describe("Aceitar convite", () => {
     const who = document.querySelector(".auth__who");
     expect(who?.textContent).toBe("rafael@acme.com.br");
     expect(who?.getAttribute("title")).toBe("O convite vale só para este e-mail.");
-    expect(screen().getByRole("link", { name: "Termos" }).getAttribute("href")).toBe("/termos");
+    expect(screen().getByRole("link", { name: "Termos" }).getAttribute("href")).toBe("/terms");
     expect(
       screen()
         .getByRole("button", { name: /^Continuar(?! com)/ })
@@ -1068,7 +1189,7 @@ describe("Aceitar convite", () => {
       },
     );
     expect(heading()).toBe("Bom te ver de novo.");
-    expect(lead()).toBe("Ana chamou você para a Acme. Sua senha, e você já entra.");
+    expect(lead()).toBe("Digite a sua senha para entrar.");
     expect(screen().queryByLabelText("Seu nome")).toBeNull();
     expect(screen().getByRole("button", { name: /Continuar com GitHub/ })).toBeTruthy();
     await type("Senha", "senha-errada");
@@ -1078,9 +1199,10 @@ describe("Aceitar convite", () => {
     expect(screen().getByLabelText("Senha").getAttribute("aria-invalid")).toBe("true");
     expect(state.calls.some((c) => c.method === "orgs.acceptInvitation")).toBe(false);
 
-    // Esqueci a senha: the sign-in's own reset, in place, for the invited address.
+    // Esqueci a senha: the sign-in's own reset, in place, for the invited address, which shows right under it.
     await press("Esqueci a senha", 2);
     expect(heading()).toBe("Te mando um link para criar outra senha.");
+    expect(lead()).toBeNull();
     await press(/^Enviar link/);
     expect(calls.find((c) => c.method === "requestPasswordReset")?.args).toEqual([
       { email: "rafael@acme.com.br", redirectTo: `${window.location.origin}/reset-password` },
@@ -1106,7 +1228,7 @@ describe("Aceitar convite", () => {
 
       await openInvite({ account: { exists: true, password: false, providers: ["github"] } }, { auth: () => auth });
       expect(heading()).toBe("Ana chamou você para a Acme.");
-      expect(lead()).toBe("Sua conta entra com GitHub. Continue por aqui.");
+      expect(lead()).toBe("Sua conta entra com GitHub.");
       expect(screen().queryByLabelText("Senha")).toBeNull();
       await press(/Continuar com GitHub/);
       expect(calls).toEqual([
@@ -1123,7 +1245,7 @@ describe("Aceitar convite", () => {
     const mine = { email: "walter@acme.com.br" };
     const { state, router } = await openInvite(mine, { seed: { me: seedState().me } });
     expect(heading()).toBe("Ana chamou você para a Acme.");
-    expect(lead()).toBe("Você está como walter@acme.com.br. É só entrar.");
+    expect(lead()).toBe("Você está como walter@acme.com.br.");
     expect(screen().getByRole("button", { name: "Não é você? Sair" })).toBeTruthy();
     await press("Entrar na Acme", 10);
     expect(state.calls.filter((c) => c.method === "orgs.acceptInvitation").map((c) => c.args)).toEqual([["inv"]]);
@@ -1172,12 +1294,18 @@ describe("Aceitar convite", () => {
       { account: { exists: true, password: true, providers: [] } },
       { seed: { me: seedState().me }, auth: () => auth },
     );
-    expect(heading()).toBe("Este convite é para rafael@acme.com.br.");
-    expect(lead()).toBe("Você está como walter@acme.com.br. Entre com o e-mail do convite e você já cai na Acme.");
+    // The invited address once, on the button; the account signed in once, in the lead.
+    expect(heading()).toBe("Este convite é para outro e-mail.");
+    expect(lead()).toBe("Você está como walter@acme.com.br.");
+    expect(document.querySelector(".auth__who")).toBeNull();
+    // A long address wraps after its "@", never inside its domain: on the button and in the chip.
+    const breaksAtAt = (el: Element | null) => el?.querySelector("wbr")?.previousSibling?.textContent?.endsWith("@");
+    expect(breaksAtAt(screen().getByRole("button", { name: "Entrar como rafael@acme.com.br" }))).toBe(true);
     await press("Entrar como rafael@acme.com.br");
     expect(calls.map((c) => c.method)).toEqual(["signOut"]);
     expect(heading()).toBe("Bom te ver de novo.");
     expect(document.querySelector(".auth__who")?.textContent).toBe("rafael@acme.com.br");
+    expect(breaksAtAt(document.querySelector(".auth__who-email"))).toBe(true);
     expect(router.state.location.pathname).toBe("/invite/inv");
   });
 
@@ -1219,7 +1347,7 @@ describe("Aceitar convite", () => {
     });
     await settle(4);
     expect(heading()).toBe("Você já está na Acme.");
-    expect(lead()).toBe("Este convite já foi usado, em 12 out. É só abrir.");
+    expect(lead()).toBe("Este convite já foi usado, em 12 out.");
     await press("Abrir a Acme", 10);
     expect(router.state.location.pathname.startsWith(`/org/${ORG_ID}`)).toBe(true);
     cleanup();
@@ -1268,7 +1396,7 @@ describe("Aceitar convite", () => {
     await settle(4);
     expect(heading()).toBe("Este convite expirou em 24 out.");
     expect(lead()).toBe("Ana pode mandar outro. Quer que eu peça?");
-    expect(document.querySelector(".invite__org")?.textContent).toContain("Convite de Ana Souza");
+    expect(document.querySelector(".invite__org")?.textContent).toBe("Acme");
     await press("Pedir um novo convite");
     expect(state.calls.filter((c) => c.method === "invites.requestNew").map((c) => c.args)).toEqual([["old"]]);
     expect(lead()).toBe("Pronto. Ana recebeu seu pedido por e-mail.");
@@ -1665,24 +1793,32 @@ describe("Onboarding: the first question, then a team's name, which make the wor
     }
   });
 
-  test("the onboarding clears the desktop app's title bar: its top bar under the Mac's buttons, no strip elsewhere", () => {
+  test("the onboarding clears the desktop app's title bar: its top bar under the window's buttons, no strip under the system's", () => {
     const sheet = (path: string) => readFileSync(join(import.meta.dir, "../src", path), "utf8");
     const css = sheet("pages/onboarding/shell.css");
     const desktop = sheet("desktop.css");
-    const rule = (from: string, selector: string) => from.slice(from.indexOf(`${selector} {`)).split("}")[0] ?? "";
+    // A rule by one of its selectors, the first of a list or the only one: up to its end.
+    const rule = (from: string, selector: string) => {
+      const at = [`${selector} {`, `${selector},\n`].map((s) => from.indexOf(s)).filter((i) => i >= 0);
+      return at.length ? (from.slice(Math.min(...at)).split("}")[0] ?? "") : "";
+    };
     // The logo and the account in a bar of their own, 56px tall.
     expect(rule(css, "\n.onbw__top")).toContain("height: 56px");
-    // Under the Mac's buttons the bar grows by the title bar's height and keeps its 56px under it; a new agent's rail
-    // moves down too.
+    // Under the window's buttons (a Mac's, and Windows' that the page draws, ADR 0306) the bar grows by the title bar's
+    // height and keeps its 56px under it; a new agent's rail moves down too.
     const mac = 'html[data-desktop="mac"]:not([data-fullscreen])';
+    const windows = "html[data-window-buttons]:not([data-system-bar], [data-fullscreen])";
     const top = rule(desktop, `\n${mac} .onbw__top`);
+    expect(top).toContain(`${windows} .onbw__top`);
     expect(top).toContain("height: calc(56px + var(--titlebar-h))");
     expect(top).toContain("padding-top: var(--titlebar-h)");
-    expect(rule(desktop, `\n${mac} .onb__rail`)).toContain("padding-top: calc(var(--titlebar-h) + 8px)");
-    // Where the window isn't dragged from the page (full screen, Windows' and Linux's own title bars), no drag strip
-    // lies over the bar.
+    const rail = rule(desktop, `\n${mac} .onb__rail`);
+    expect(rail).toContain(`${windows} .onb__rail`);
+    expect(rail).toContain("padding-top: calc(var(--titlebar-h) + 8px)");
+    // Where the window isn't dragged from the page (full screen, Linux's own title bar, Windows' when the system's bar
+    // is back), no drag strip lies over the bar.
     expect(
-      rule(desktop, '\nhtml:is([data-fullscreen], [data-desktop="windows"], [data-desktop="linux"]) .titlebar-strip'),
+      rule(desktop, '\nhtml:is([data-fullscreen], [data-desktop="linux"], [data-system-bar]) .titlebar-strip'),
     ).toContain("display: none");
   });
 

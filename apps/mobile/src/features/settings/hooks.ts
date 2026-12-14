@@ -2,6 +2,7 @@ import {
   type Agent,
   type AgentAccess,
   keys,
+  refreshConnectionUsers,
   useApi,
   useCatalog,
   useConnections,
@@ -31,7 +32,7 @@ export function usePersonalView() {
   const { orgId, org } = useOrg();
   const members = useMembers(orgId).data;
   const meId = useMeId();
-  const others = members && meId ? othersHere(members, meId) : undefined;
+  const others = useMemo(() => (members && meId ? othersHere(members, meId) : undefined), [members, meId]);
   return { personal: isPersonal(org), others, solo: isSolo(org, others) };
 }
 
@@ -99,9 +100,10 @@ export function useSetLevels() {
   return useMutation({
     mutationFn: ({ agentId, changes }: { agentId: string; changes: Record<string, Level> }) =>
       saveLevels(api, orgId, agentId, changes),
-    onSuccess: (saved, { agentId }) => {
+    onSuccess: (saved, { agentId, changes }) => {
       qc.setQueryData(keys.agentAccess(orgId, agentId), saved);
       void qc.invalidateQueries({ queryKey: keys.scopes(orgId, agentId) });
+      if (Object.keys(changes).some((key) => key.startsWith("connector:"))) refreshConnectionUsers(qc, orgId);
     },
   });
 }

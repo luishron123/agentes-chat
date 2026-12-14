@@ -174,6 +174,11 @@ describe("Calendário: views, moves and series", () => {
     await settle(3);
     const details = () => screen().getByRole("region", { name: "Planejamento" });
     expect(details().textContent).toContain("Você está entre os convidados deste evento.");
+    // Who made it heads the details: the list under it is everyone else.
+    expect(details().querySelector(".cal-details__owner")?.textContent).toContain("Walter");
+    const people = details().querySelector(".cal-details__people")?.textContent ?? "";
+    expect(people).toContain("João");
+    expect(people).not.toContain("Walter");
     await click(within(details()).getByRole("button", { name: "Vou" }));
     await settle(6);
     expect(state.calls.find((c) => c.method === "calendar.respond")?.args).toEqual([ORG_ID, id, "accepted"]);
@@ -594,7 +599,6 @@ describe("Calendário: reminders", () => {
       api.calendar.range = async (...args) => ({ ...(await range(...args)), reminders });
       api.reminders = {
         create: async () => ({}) as never,
-        list: async () => [],
         cancel: async (_org, id) => {
           canceled.push(id);
           reminders = [];

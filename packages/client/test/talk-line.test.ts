@@ -61,9 +61,9 @@ describe("one agent asking another is one line", () => {
       { id: "d", meta: handOff("iris", "atlas", "c4") },
     ];
     const { groups, folded } = talkFolds(rows);
-    // The same two again: another line.
-    expect([...groups.keys()]).toEqual(["a", "c"]);
-    expect([...folded]).toEqual(["b", "d"]);
+    // The same two again: another line. Each line is in its newest row's place.
+    expect([...groups.keys()]).toEqual(["b", "d"]);
+    expect([...folded]).toEqual(["a", "c"]);
     for (const talks of groups.values())
       expect(talkSides(talks)).toEqual({ askers: ["theo", "iris"], asked: ["atlas"] });
   });
@@ -75,7 +75,7 @@ describe("one agent asking another is one line", () => {
       { id: "x", meta: plain },
       { id: "c", meta: handOff("iris", "rio", "c3") },
     ]);
-    expect(talkSides(groups.get("a") ?? [])).toEqual({ askers: ["theo"], asked: ["atlas", "ada"] });
+    expect(talkSides(groups.get("b") ?? [])).toEqual({ askers: ["theo"], asked: ["atlas", "ada"] });
     // Alone after the break: no fold.
     expect(groups.has("c")).toBe(false);
   });
@@ -84,6 +84,38 @@ describe("one agent asking another is one line", () => {
     const { groups, folded } = talkFolds([
       { id: "a", meta: handOff("theo", "atlas", "c1") },
       { id: "b", meta: handOff("theo", "atlas", "c2") },
+    ]);
+    expect([groups.size, folded.size]).toEqual([0, 0]);
+  });
+
+  test("the same two again after the first was answered is one line; another pair or a row between keeps them apart", () => {
+    const answered = handOff("ada", "rio", "c1", "answered");
+    const { groups, folded } = talkFolds([
+      { id: "a", meta: answered },
+      { id: "b", meta: handOff("ada", "rio", "c2") },
+    ]);
+    // In the newest's place: the line already on screen for "b" stays where it is as "a" folds into it.
+    expect(groups.get("b")?.map((x) => x.item.id)).toEqual(["c1", "c2"]);
+    expect([...folded]).toEqual(["a"]);
+    expect(
+      talkFolds([
+        { id: "a", meta: answered },
+        { id: "x", meta: plain },
+        { id: "b", meta: handOff("ada", "rio", "c2") },
+      ]).groups.size,
+    ).toBe(0);
+    expect(
+      talkFolds([
+        { id: "a", meta: answered },
+        { id: "b", meta: handOff("theo", "iris", "c2") },
+      ]).groups.size,
+    ).toBe(0);
+  });
+
+  test("an earlier one that failed keeps its own line", () => {
+    const { groups, folded } = talkFolds([
+      { id: "a", meta: handOff("ada", "rio", "c1", "failed") },
+      { id: "b", meta: handOff("ada", "rio", "c2") },
     ]);
     expect([groups.size, folded.size]).toEqual([0, 0]);
   });

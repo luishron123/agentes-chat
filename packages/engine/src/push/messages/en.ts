@@ -12,6 +12,11 @@ export interface PushStrings {
   questionBody: string;
   mentionTitle: (actor: string) => string;
   replyTitle: (actor: string) => string;
+  /** Someone started a call with the person (ADR 0298); the in-app ring is the main way it reaches them. */
+  callIncomingTitle: (actor: string) => string;
+  callIncomingBody: string;
+  callMissedTitle: (actor: string) => string;
+  callMissedBody: string;
   missionStoppedTitle: string;
   routineFailedTitle: string;
   runFailedTitle: (actor: string) => string;
@@ -31,6 +36,14 @@ export interface PushStrings {
   machineConnectedTitle: string;
   computerReadyTitle: string;
   computerReadyBody: string;
+  /** `agents_no_internet`: the title, and the body by cause (`c` the computer cut off). */
+  noInternetTitle: string;
+  noInternetLentOffline: (computer: string) => string;
+  noInternetLentStalled: (computer: string) => string;
+  noInternetOwn: (computer: string) => string;
+  /** `computer_disk_full`: the title (`c` the computer) and the way out. */
+  diskFullTitle: (computer: string) => string;
+  diskFullBody: string;
   browserHandoffTitle: (actor: string) => string;
   browserHandoffReminderTitle: (actor: string) => string;
   browserHandoffBody: string;
@@ -61,6 +74,8 @@ export interface PushStrings {
   sentGif: string;
   sentSticker: string;
   sentVoice: string;
+  /** Leads a DM's body an agent sent for someone else: whom for. */
+  onBehalfOf: (person: string) => string;
   usageWarningTitle: (percent: number) => string;
   usageReachedMineTitle: string;
   usageMineBody: string;
@@ -150,6 +165,10 @@ export const en: PushStrings = {
   questionBody: "Tap to answer.",
   mentionTitle: (a) => `${a} mentioned you`,
   replyTitle: (a) => `${a} replied`,
+  callIncomingTitle: (a) => `${a} is calling you`,
+  callIncomingBody: "Tap to answer.",
+  callMissedTitle: (a) => `Missed call from ${a}`,
+  callMissedBody: "Tap to call back.",
   missionStoppedTitle: "A mission stopped",
   routineFailedTitle: "A routine didn't finish",
   runFailedTitle: (a) => `${a} couldn't finish`,
@@ -169,6 +188,12 @@ export const en: PushStrings = {
   machineConnectedTitle: "A new computer joined the workspace",
   computerReadyTitle: "Your workspace's computer is ready",
   computerReadyBody: "Open an agent's page to see it live.",
+  noInternetTitle: "Agents have no internet",
+  noInternetLentOffline: (c) => `They use only ${c}'s internet, and it's offline.`,
+  noInternetLentStalled: (c) => `They use only ${c}'s internet, and it isn't sharing it right now.`,
+  noInternetOwn: (c) => `${c} has no internet. Check its connection.`,
+  diskFullTitle: (c) => `${c}'s disk is almost full`,
+  diskFullBody: "Ask an agent to clear caches and files nobody uses anymore.",
   browserHandoffTitle: (a) => `${a} needs you in the browser`,
   browserHandoffReminderTitle: (a) => `${a} still needs you in the browser`,
   browserHandoffBody: "Tap to open the screen.",
@@ -207,6 +232,7 @@ export const en: PushStrings = {
   sentGif: "Sent a GIF",
   sentSticker: "Sent a sticker",
   sentVoice: "Sent a voice message",
+  onBehalfOf: (p) => `On behalf of ${p}`,
   usageWarningTitle: (p) => `You've used ${p}% of your limit this month`,
   usageReachedMineTitle: "You've reached your usage limit this month",
   usageMineBody: "Tap to see your usage.",

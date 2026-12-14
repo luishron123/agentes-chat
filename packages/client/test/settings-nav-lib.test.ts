@@ -7,6 +7,7 @@ import { settingsEntry, settingsNav, settingsTabs, teamSettings } from "../src/l
 
 const ALL = [
   "account",
+  "appearance",
   "notifications",
   "approvals",
   "apps",
@@ -31,9 +32,9 @@ const sections = (ids: string[]) => ids.map((id) => ({ id }));
 const ids = (list: { id: string }[]) => list.map((s) => s.id);
 
 describe("a team's list", () => {
-  test("self-hosted: seven entries, Cargos and the Vault their own, Devices first under Advanced with what no entry holds", () => {
+  test("self-hosted: eight entries, Aparência beside Your account, Cargos and the Vault their own, Devices first under Advanced with what no entry holds", () => {
     const { main, advanced } = settingsNav(sections(ALL), teamSettings(false));
-    expect(ids(main)).toEqual(["account", "general", "members", "roles", "usage", "connectors", "vault"]);
+    expect(ids(main)).toEqual(["account", "appearance", "general", "members", "roles", "usage", "connectors", "vault"]);
     expect(ids(advanced)).toEqual(["devices", "storage", "import", "audit", "about"]);
   });
 
@@ -73,7 +74,7 @@ describe("a personal workspace's list", () => {
   test("keeps its own short list", () => {
     const short = personalSettingsShort(0);
     const { main, advanced } = settingsNav(sections(ALL), short);
-    expect(ids(main)).toEqual(["account", "general", "usage", "connectors", "vault", "devices"]);
+    expect(ids(main)).toEqual(["account", "appearance", "general", "usage", "connectors", "vault", "devices"]);
     expect(ids(advanced)).toEqual(["members", "roles", "storage", "import", "audit", "about"]);
     expect(settingsTabs("connectors", ALL, short)).toEqual(["connectors", "access"]);
     // Inviting someone in works the same: People's Convites tab.

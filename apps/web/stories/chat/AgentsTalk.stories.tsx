@@ -74,8 +74,8 @@ const question = (over: Partial<RunConsultation>): RunConsultation => ({
 });
 
 /**
- * Lodi asked Ada and Atlas a question each (one row: a second question to the same agent is a row of its own):
- * `answered` of them came back.
+ * Lodi asked Ada and Atlas a question each (one row: a second question to the same agent joins it only once the
+ * first was answered, a row of its own otherwise): `answered` of them came back.
  */
 const asksTwo = (answered: number) => (s: FakeState) => {
   lodiDm(s, {});
@@ -91,10 +91,13 @@ const asksTwo = (answered: number) => (s: FakeState) => {
   return s;
 };
 
-/** One agent asked two, none answered yet: each face right before its name, the arrows at work; "0 of 2" in the tip. */
+/**
+ * One agent asked two, none answered yet: each face right before its name, the arrows at work; "0 of 2 answered" in
+ * the tip.
+ */
 export const OneAsksTwo: StoryObj = screen(DM, { state: asksTwo(0) });
 
-/** One of the two came back: the same line, its tip (open here) saying "1 of 2". */
+/** One of the two came back: the same line, its tip (open here) saying "1 of 2 answered". */
 export const OneAsksTwoOneAnswered: StoryObj = screen(DM, {
   state: asksTwo(1),
   play: async () => {
@@ -172,6 +175,40 @@ export const TalkOpened: StoryObj = screen(DM, {
           {
             id: "dm-q",
             channelId: "dm-lodi-atlas",
+            threadId: null,
+            author: { type: "agent", id: LODI_ID },
+            body: one.question,
+            mentionedAgentIds: [],
+            agentRunId: RUN,
+            createdAt: at(-5),
+          } as Message,
+        ],
+      },
+    };
+    return s;
+  },
+  play: async () => {
+    await userEvent.click(await onPage(".talk-line button"));
+    await dialogOpen();
+  },
+});
+
+/**
+ * The one asked is at its AI plan's limit: the talk says so, never that it waits for an answer (a limit that lifts much
+ * later ends the question at once, and Lodi hears when it lifts).
+ */
+export const AskedWaitsOnItsPlan: StoryObj = screen(DM, {
+  state: (s) => {
+    lodiDm(s, { body: "I asked Ada for the numbers." });
+    const one = question({ waiting: "plan", waitingSince: at(-4) });
+    s.consultations = { [DM_ID]: [one] };
+    s.consultationConversations = {
+      q1: {
+        consultation: one,
+        messages: [
+          {
+            id: "dm-q",
+            channelId: "dm-lodi-ada",
             threadId: null,
             author: { type: "agent", id: LODI_ID },
             body: one.question,

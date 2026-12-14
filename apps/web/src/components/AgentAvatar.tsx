@@ -204,8 +204,8 @@ export function WorkingFace({ agentId, label }: { agentId: string | null | undef
 }
 
 /**
- * Anyone's avatar by actor: agents get the living symbol with their look,
- * people their photo or initials.
+ * An author or participant identifies who is there. Only a caller showing presence or work in this
+ * particular conversation should animate the agent, even when that agent is busy elsewhere.
  */
 export function ActorAvatar({
   actor,
@@ -219,7 +219,10 @@ export function ActorAvatar({
   /** An agent at work: its face in its aura (ADR 0084 §26). A person's face has none. */
   running?: boolean;
 }) {
-  if (actor.type === "agent") return <AgentAvatar agentId={actor.id} name={name} running={running} {...rest} />;
+  if (actor.type === "agent") {
+    const state = running === undefined && rest.presence ? undefined : running ? "thinking" : "idle";
+    return <AgentAvatar agentId={actor.id} name={name} state={state} {...rest} />;
+  }
   return <PersonAvatar id={actor.id} name={name} {...rest} />;
 }
 

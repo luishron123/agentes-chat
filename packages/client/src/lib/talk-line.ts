@@ -1,7 +1,7 @@
 import { listParts } from "@agenteschat/i18n/format";
 import type { TFunction } from "i18next";
 import type { WorkView } from "../api/types";
-import { type ConsultPair, type ConsultPairItem, handOffOf, pairItemOf } from "./consult-group";
+import { type ConsultPair, type ConsultPairItem, foldsAway, handOffOf, pairItemOf } from "./consult-group";
 import { plainLines } from "./markdown";
 import { consultationOfNotice } from "./notices";
 
@@ -109,8 +109,12 @@ const unique = (ids: readonly string[]) => [...new Set(ids)];
 
 /**
  * Talk rows next to each other with one agent in common on the same side fold into one line: "Theo and Iris ⇄
- * Atlas", "Theo ⇄ Atlas and Iris". Another talk between the same two is another line. `rows`: the rows as drawn, in order (any other row between two breaks the run).
- * `groups`: by the first row's id, every talk row it stands for (two or more); `folded`: the ids that draw nothing.
+ * Atlas", "Theo ⇄ Atlas and Iris". Another talk between the same two joins it once the earlier one was answered
+ * (`foldsAway`: the line says the newest), and is another line otherwise. `rows`: the rows as drawn, in order (any
+ * other row between two breaks the run). The line is in the newest row's place, so the row already there stays put as
+ * an earlier one folds into it.
+ * `groups`: by the last row's id, every talk row it stands for (two or more), oldest first; `folded`: the ids that
+ * draw nothing.
  */
 export function talkFolds(rows: readonly { id: string; meta?: Record<string, unknown> }[]): {
   groups: Map<string, TalkNotice[]>;
@@ -118,24 +122,30 @@ export function talkFolds(rows: readonly { id: string; meta?: Record<string, unk
 } {
   const groups = new Map<string, TalkNotice[]>();
   const folded = new Set<string>();
-  let run: TalkNotice[] | null = null;
+  let run: { ids: string[]; talks: TalkNotice[] } | null = null;
+  const close = () => {
+    if (!run || run.talks.length < 2) return;
+    for (const id of run.ids.slice(0, -1)) folded.add(id);
+    groups.set(run.ids.at(-1) as string, run.talks);
+  };
   for (const row of rows) {
     const talk = talkNoticeOf(row.meta);
+    const talks = run?.talks;
     const joins =
       talk !== null &&
-      run !== null &&
-      run[0]?.handed === talk.handed &&
-      !run.some((x) => x.askerId === talk.askerId && x.askedId === talk.askedId) &&
-      (run.every((x) => x.askedId === talk.askedId) || run.every((x) => x.askerId === talk.askerId));
+      talks !== undefined &&
+      talks[0]?.handed === talk.handed &&
+      !talks.some((x) => x.askerId === talk.askerId && x.askedId === talk.askedId && !foldsAway(x.item)) &&
+      (talks.every((x) => x.askedId === talk.askedId) || talks.every((x) => x.askerId === talk.askerId));
     if (talk && run && joins) {
-      run.push(talk);
-      folded.add(row.id);
+      run.talks.push(talk);
+      run.ids.push(row.id);
       continue;
     }
-    run = talk ? [talk] : null;
-    if (run) groups.set(row.id, run);
+    close();
+    run = talk ? { ids: [row.id], talks: [talk] } : null;
   }
-  for (const [id, list] of groups) if (list.length < 2) groups.delete(id);
+  close();
   return { groups, folded };
 }
 
@@ -183,6 +193,8 @@ const CARD_STATE: Record<string, string> = {
   "chat.consultPair.waitingInput": "chat.talkCard.state.waitingInput",
   "chat.consultPair.waitingComputer": "chat.talkCard.state.waitingComputer",
   "chat.consultPair.waitingProvider": "chat.talkCard.state.waitingProvider",
+  "chat.consultPair.waitingPlan": "chat.talkCard.state.waitingPlan",
+  "chat.consultPair.waitingBudget": "chat.talkCard.state.waitingBudget",
   "chat.consultPair.waitingYourApproval": "chat.talkCard.state.waitingYourApproval",
   "chat.consultPair.waitingYourAnswer": "chat.talkCard.state.waitingYourAnswer",
   "chat.consultPair.queued": "chat.talkCard.state.queued",
@@ -193,7 +205,6 @@ const CARD_STATE: Record<string, string> = {
   "chat.consultPair.neverStarted": "chat.talkCard.state.neverStarted",
   "chat.consultPair.noReply": "chat.talkCard.state.noReply",
   "chat.consultPair.someAnswered": "chat.talkCard.state.someAnswered",
-  "chat.consultGroup.progress": "chat.talkCard.state.someAnswered",
 };
 
 /** A pair's word as the card's state, or null for a word the card has none for. */

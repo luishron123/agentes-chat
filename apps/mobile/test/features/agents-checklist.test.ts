@@ -43,11 +43,11 @@ describe("the keyboard waits for a tap", () => {
 });
 
 describe("one bar, said once", () => {
-  test("a cargo's page names it in its bar only: the head under it is its mark and its glance", () => {
+  test("a cargo's page names it in its bar only: the head under it is its mark and how many hold it", () => {
     const parts = src("roles/parts.tsx");
     const head = parts.slice(parts.indexOf("export function CargoHead("), parts.indexOf("/** Back to the list"));
     expect(head).not.toContain("roleName(");
-    expect(head).toContain("glanceLine(t, role, everyone, areas, people)");
+    expect(head).toContain('t("rolesPage.people", { count: people })');
     expect(src("roles/RoleScreen.tsx")).toContain("<SettingsPage title={name} locked={busy}>");
   });
 

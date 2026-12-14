@@ -1,4 +1,12 @@
-import { channelTopic, chatActivityTopic, orgTopic, type PubSub, typingTopic, userTopic } from "@agenteschat/adapters";
+import {
+  channelTopic,
+  chatActivityTopic,
+  orgTopic,
+  type PubSub,
+  personTopic,
+  typingTopic,
+  userTopic,
+} from "@agenteschat/adapters";
 import { modelProvider } from "@agenteschat/providers";
 import { plainLines } from "@agenteschat/ui/markdown";
 import type { AgentActionView } from "./agent-actions";
@@ -10,6 +18,7 @@ import type { ChoicesView, PollView } from "./blocks";
 import type { BrainPhase } from "./brains/types";
 import type { BrowserHandoffView } from "./browser/handoff";
 import type { CalendarEventView, CalendarProposalView } from "./calendar";
+import type { CallRecapCard, CallView } from "./calls/types";
 import type { CliProgress, CliToolSummary } from "./cli-tools";
 import type { CodeSuggestion } from "./code-suggestions";
 import { isConfidential, wordsOf } from "./confidential";
@@ -66,11 +75,11 @@ export type DecidedBy =
   /**
    * `default`: nobody was picked, so the agent the person talks with, or the best placed one, answered (ADR 0074,
    * R5). `alone`: nobody was picked and the person is alone here with two or more agents, so the best placed one
-   * answered (ADR 0137 §5). `coordinator` is only read: decisions stored before ADR 0137 retired the team's coordinator (ADR 0093).
+   * answered (ADR 0137 §5).
    */
   | { step: "rule"; rule: RouterRule };
 
-type RouterRule = "reply" | "only_agent" | "follow_up" | "coordinator" | "default" | "alone";
+type RouterRule = "reply" | "only_agent" | "follow_up" | "default" | "alone";
 
 /** Why a routed message reached no agent: no step could read it, and no rule fit (`strategy` `none`). */
 export const MENTION_NEEDED = "mention_needed";
@@ -104,7 +113,7 @@ export function takeStepWords(runId: string): string | undefined {
   return oneLine(sentence.replace(/[.:]$/, ""), STEP_WORDS_MAX) || undefined;
 }
 
-const RULES = new Set(["reply", "only_agent", "follow_up", "coordinator", "default", "alone"]);
+const RULES = new Set(["reply", "only_agent", "follow_up", "default", "alone"]);
 
 /**
  * `DecidedBy` from a stored decision's `strategy` (`jev`, `llm:<model>`, `plan:<kind>`, `rule:<name>`). Undefined
@@ -117,6 +126,8 @@ export function decidedByOf(strategy: string, authorUserId: string | null): Deci
   if (step === "plan" && authorUserId && (rest === "claude_code" || rest === "codex")) {
     return { step: "plan", brand: rest === "codex" ? "chatgpt" : "claude", ownerId: authorUserId };
   }
+  // Decisions stored before ADR 0137 retired the team's coordinator read as the default they were.
+  if (step === "rule" && rest === "coordinator") return { step: "rule", rule: "default" };
   if (step === "rule" && RULES.has(rest)) return { step: "rule", rule: rest as RouterRule };
   return undefined;
 }
@@ -155,7 +166,7 @@ export type ChannelEvent =
       /** `waiting_input` parked on a provider outage: it retries by itself, nobody is asked. */
       outage?: true;
       /** `waiting_input` for its computer: in line for room (`queued`) or for it to come back (`away`). */
-      computer?: "queued" | "away" | "line";
+      computer?: "queued" | "away" | "line" | "offline" | "reconnecting";
       /** `waiting_input` on its plan's limit or its budget: it answers when that renews, nobody is asked. */
       usage?: "plan" | "budget";
       error?: string;
@@ -389,7 +400,7 @@ export type ChannelEvent =
       /** `waiting_input` parked on a provider outage. */
       outage?: true;
       /** `waiting_input` for its computer: in line for room (`queued`) or for it to come back (`away`). */
-      computer?: "queued" | "away" | "line";
+      computer?: "queued" | "away" | "line" | "offline" | "reconnecting";
       /** `waiting_input` on its plan's limit or its budget: it answers when that renews, nobody is asked. */
       usage?: "plan" | "budget";
       /** It ended without answering: on every message the run answers (a steered one too), as `message.handled`. */
@@ -415,7 +426,7 @@ export type ChannelEvent =
       now?: true;
       stop?: boolean;
       /** Into a run waiting for its computer: in line for room (`queued`) or for it to come back (`away`). */
-      computer?: "queued" | "away" | "line";
+      computer?: "queued" | "away" | "line" | "offline" | "reconnecting";
       /** Into a run waiting on its plan's limit or its budget. */
       usage?: "plan" | "budget";
       /** Into a run parked on an outage (`outageParkedSql`): it retries by itself. */
@@ -562,7 +573,7 @@ export type ChannelEvent =
       /** `waiting_input` parked on a provider outage. */
       outage?: true;
       /** `waiting_input` for its computer: in line for room (`queued`) or for it to come back (`away`). */
-      computer?: "queued" | "away" | "line";
+      computer?: "queued" | "away" | "line" | "offline" | "reconnecting";
       /** `waiting_input` on its plan's limit or its budget: it answers when that renews, nobody is asked. */
       usage?: "plan" | "budget";
       /** It ended without answering: passed and posted nothing, or canceled before it ran. */
@@ -785,7 +796,14 @@ export type ChannelEvent =
       threadId: string | null;
       messageId: string;
       delegate: Record<string, unknown> | null;
-    };
+    }
+  /**
+   * A call in the channel (ADR 0298) started, changed (someone came, went, was asked in, an agent's voice ran out) or
+   * ended: the whole call now. Its roster goes only here, where every subscriber passed the channel's access check.
+   */
+  | { type: "call.started" | "call.updated" | "call.ended"; channelId: string; call: CallView }
+  /** The recap card on a message changed (its action items became tasks): the message's whole `meta.callRecap` now. */
+  | { type: "call_recap.updated"; channelId: string; threadId: string | null; messageId: string; recap: CallRecapCard };
 
 const INLINE_LIMIT = 6000;
 
@@ -1010,13 +1028,14 @@ export const publishChannelsChanged = (pubsub: PubSub | undefined, orgId: string
 
 /**
  * A list any member may have open changed: the Drive's files (saved, changed, moved, deleted, restored), the calendar,
- * the routines, or agents' memories learned in the background. Same contract as the agents': no ids, each app reads
+ * the routines, agents' memories learned in the background, or the live calls (ADR 0298: one started, ended, or
+ * someone came or went). Same contract as the agents': no ids, each app reads
  * again what its person may see.
  */
 export const publishListChanged = (
   pubsub: PubSub | undefined,
   orgId: string,
-  list: "artifacts" | "calendar" | "routines" | "memory",
+  list: "artifacts" | "calendar" | "routines" | "memory" | "calls",
 ) => publishOrgEvent(pubsub, { type: "org.broadcast", orgId, event: { type: `${list}.changed` } });
 
 /** An event for one person (forwarded to every connection they have open in that organization). */
@@ -1026,6 +1045,14 @@ export async function publishUserEvent(pubsub: PubSub | undefined, orgId: string
   if (!pubsub) return;
   try {
     await pubsub.publish(userTopic(orgId, userId), event);
+  } catch {}
+}
+
+/** An event for one person in every organization they have open (`personTopic`). */
+export async function publishPersonEvent(pubsub: PubSub | undefined, userId: string, event: UserEvent) {
+  if (!pubsub) return;
+  try {
+    await pubsub.publish(personTopic(userId), event);
   } catch {}
 }
 
@@ -1045,3 +1072,21 @@ export const publishPlaceVisited = (
     threadId: place.threadId,
     at: place.at.toISOString(),
   });
+
+/**
+ * Someone is calling me (ADR 0298): on my own topic only, so a DM's call rings nowhere else. `from` is who started it.
+ */
+export type CallRingingEvent = {
+  type: "call.ringing";
+  callId: string;
+  channelId: string;
+  from: { kind: "person" | "agent"; id: string };
+};
+
+/** The ring stopped on every one of my devices: answered or declined on one of them, missed, or the call ended. */
+export type CallRingEndedEvent = {
+  type: "call.ring_ended";
+  callId: string;
+  channelId: string;
+  reason: "answered" | "declined" | "missed" | "ended";
+};

@@ -218,19 +218,12 @@ export function WhoUses({
           return (
             <SettingRow
               key={h.homeId}
-              lead={<OrgTile logo={h.logo} size="lg" />}
+              lead={<OrgTile logo={h.logo} size="md" />}
               htmlFor={id}
               title={org}
               hint={hint(org)}
               status={
                 <>
-                  {agents.length > 0 && (
-                    <span className="dk-avs">
-                      {agents.slice(0, 5).map((a) => (
-                        <AgentFace key={a.id} agent={a} size="xs" />
-                      ))}
-                    </span>
-                  )}
                   <span>
                     {[
                       place(server),
@@ -247,6 +240,14 @@ export function WhoUses({
                       </span>
                     )}
                   </span>
+                  {/* After the words: a face's hat reaches up past its tile, into the title's line, not its tile. */}
+                  {agents.length > 0 && (
+                    <span className="dk-avs">
+                      {agents.slice(0, 5).map((a) => (
+                        <AgentFace key={a.id} agent={a} size="xs" />
+                      ))}
+                    </span>
+                  )}
                 </>
               }
             >
@@ -285,7 +286,7 @@ export function WhoUses({
           return (
             <SettingRow
               key={key}
-              lead={<OrgTile logo={o.logo} size="lg" />}
+              lead={<OrgTile logo={o.logo} size="md" />}
               title={o.name}
               hint={hint(o.name)}
               status={[place(o.server), t("desktop.pair.notUsing")].filter(Boolean).join(" · ")}

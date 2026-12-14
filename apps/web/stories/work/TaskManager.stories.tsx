@@ -168,14 +168,14 @@ export const AgentMenu: StoryObj = {
   parameters: menus,
 };
 
-/** Stop everything of Ada asks first, under the ⋯: what happens, and why, for her to read. */
+/** Stop all of Ada's tasks asks first, under the ⋯: what happens, and why, for her to read. */
 export const StopAllAsks: StoryObj = {
   ...screen(path, {
     state: { taskManager: busy() },
     play: async () => {
       await openMenu("More actions: Ada");
-      await press("Stop everything of Ada", "menuitem");
-      await dialogOpen(/of Ada\?$/);
+      await press("Stop all of Ada's tasks", "menuitem");
+      await dialogOpen(/^Stop Ada's \d+ tasks\?$/);
     },
   }),
   parameters: menus,
@@ -192,13 +192,59 @@ export const TaskMenu: StoryObj = {
   parameters: menus,
 };
 
-/** Ada's card chosen, and "Stop everything of Ada" asking first: what happens, and a reason she reads. */
+/** Ada's card chosen, and "Stop all of Ada's tasks" asking first: what happens, and a reason she reads. */
 export const StopEverythingConfirm: StoryObj = screen(`${path}?agent=${ADA_ID}`, {
   state: { taskManager: busy() },
   play: async () => {
     const page = within(document.body);
-    const [stop] = await page.findAllByRole("button", { name: "Stop everything of Ada" }, { timeout: 5000 });
+    const [stop] = await page.findAllByRole("button", { name: "Stop all of Ada's tasks" }, { timeout: 5000 });
     await userEvent.click(stop as HTMLElement);
     await expect(await page.findByRole("dialog", {}, { timeout: 5000 })).toBeVisible();
   },
 });
+
+/** Atlas's task held by its plan's limit: its state is the way to what holds it (the usage page), underlined on hover. */
+export const WaitLeadsToWhatHoldsIt: StoryObj = {
+  ...screen(`${path}?agent=${ATLAS_ID}`, {
+    state: {
+      taskManager: {
+        ...busy(),
+        tasks: [
+          ...busy().tasks,
+          task({
+            runId: "r-notes",
+            agentId: ATLAS_ID,
+            status: "waiting_input",
+            held: "plan",
+            label: "Draft the release notes",
+            brain: "claude_code",
+            startedAt: ago(30),
+            createdAt: ago(30),
+            wait: {
+              code: "plan_limit",
+              key: "plan:m1:claude_code:a1",
+              plan: "Claude",
+              model: null,
+              scope: null,
+              percent: null,
+              window: null,
+              resetsAt: new Date(NOW.getTime() + 3 * 3600_000).toISOString(),
+              canContinue: false,
+            },
+          }),
+        ],
+      },
+    },
+  }),
+  parameters: { pseudo: { hover: [".tm-lead"] } },
+};
+
+/** Ada's one task waits on you: her row's count opens it, underlined on hover, as the task's own wait does. */
+export const OneWaitOnYouLeadsToIt: StoryObj = {
+  ...screen(path, {
+    state: {
+      taskManager: { ...busy(), tasks: busy().tasks.filter((x) => x.agentId !== ADA_ID || x.runId === "r-pr") },
+    },
+  }),
+  parameters: { pseudo: { hover: [".tm-row--agent .tm-lead"] } },
+};

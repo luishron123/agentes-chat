@@ -22,6 +22,7 @@ import {
   CHARS_PER_TOKEN,
   compactToolResults,
   contextBudgetTokens,
+  cutOldToolSteps,
   dropOldImages,
   estimateRequestTokens,
   fitContextWindow,
@@ -33,6 +34,21 @@ import { type Fixture, setup } from "./fixtures";
 
 const system = [{ text: "You are Dev, a developer of Acme." }];
 const big = (label: string, chars: number) => `${label}:${"x".repeat(chars)}`;
+
+test("older page and task reads still show the first 10k, with expand for the rest", () => {
+  const history = conversation(
+    ["list_issues", "read_wiki_page", "search_wiki", ...Array(6).fill("read_file")].map((name, i) => ({
+      id: String(i),
+      name,
+      content: `${"x".repeat(9996)}end${i}${"z".repeat(500)}`,
+    })),
+  );
+  const visible = JSON.stringify(cutOldToolSteps(history, [{ name: "expand" }]));
+  expect(visible).toContain("end0");
+  expect(visible).toContain("end1");
+  expect(visible).not.toContain("end2");
+  expect(visible).toContain("expand 0 reopens it whole");
+});
 
 /** A run's messages: the request, then one tool call and its result per entry (the last entry is the latest turn). */
 function conversation(results: { id: string; name: string; content: string }[]): ModelMessage[] {
@@ -58,7 +74,7 @@ const results = (messages: ModelMessage[]) =>
   );
 const removed = (messages: ModelMessage[]) =>
   results(messages)
-    .filter((b) => b.content.startsWith("[Result removed"))
+    .filter((b) => b.content.includes("\n[Removed to save space:"))
     .map((b) => b.toolUseId);
 
 /** Three 30k-char results (~10k tokens each) and a window where only about two fit. */
@@ -128,7 +144,7 @@ describe("estimate", () => {
     expect(results(compacted)[0]).toEqual({
       type: "tool_result",
       toolUseId: "a",
-      content: removedPlaceholder(IMAGE_CHARS + 11),
+      content: removedPlaceholder("diagram.png", "read_skill_file"),
     });
   });
 
@@ -176,7 +192,14 @@ describe("fitContextWindow", () => {
     expect(fitted).not.toBeNull();
     expect(removed(fitted?.messages ?? [])).toEqual(["a"]);
     expect(fitted?.report).toMatchObject({ removed: 1, removedChars: 30_002, source: "none", fits: true });
-    expect(results(fitted?.messages ?? []).find((b) => b.toolUseId === "a")?.content).toBe(removedPlaceholder(30_002));
+    const placeholder = results(fitted?.messages ?? []).find((b) => b.toolUseId === "a")?.content;
+    expect(placeholder).toBe(removedPlaceholder(big("a", 30_000), "read_file"));
+    // Its start and end, the call's name, and that only a new call brings the middle back.
+    expect(placeholder).toStartWith(`a:${"x".repeat(498)}\n[…]\n`);
+    expect(placeholder).toEndWith(
+      "[Removed to save space: 29402 of this read_file result's 30002 characters, in the middle. They can't be reopened: call the tool again only if you need them.]",
+    );
+    expect(placeholder?.length).toBeLessThan(1000);
     // The input is untouched; texts and tool calls are the same objects.
     expect(removed(messages)).toEqual([]);
     expect(fitted?.messages[1]).toBe(messages[1] as ModelMessage);
@@ -221,7 +244,9 @@ describe("fitContextWindow", () => {
     expect(results(fitted?.messages ?? []).at(-1)?.content).toBe(big("c", 30_000));
     // Only the latest turn's result is big: nothing to remove.
     const one = conversation([{ id: "a", name: "read_file", content: big("a", 60_000) }]);
-    expect(await fitContextWindow(judge, input(one, 10_000))).toBeNull();
+    const none = await fitContextWindow(judge, input(one, 10_000));
+    expect(none?.report).toMatchObject({ removed: 0, fits: false });
+    expect(none?.messages).toBe(one);
   });
 });
 
@@ -269,7 +294,7 @@ describe("in a run", () => {
       .filter((c) => c.request.tools?.some((t) => t.name === "read_report"))
       .map((c) => results(c.request.messages));
     expect(sent).toHaveLength(4);
-    const isRemoved = (b: { content: string }) => b.content.startsWith("[Result removed");
+    const isRemoved = (b: { content: string }) => b.content.includes("\n[Removed to save space:");
     // Third call: the first result gave way, the latest is whole.
     expect(sent[2]?.map(isRemoved)).toEqual([true, false]);
     // Fourth: the first two, the latest whole.

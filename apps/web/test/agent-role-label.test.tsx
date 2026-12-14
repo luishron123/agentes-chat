@@ -51,9 +51,9 @@ test("where a role is cut to the line, it shows whole on hover", async () => {
   seedDm(state, { type: "agent", id: ADA_ID });
   await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(state) });
   await settle(6);
-  // The sidebar's DM row.
+  // The sidebar's DM row: wrapped out of sight, the role is said with the name in the row's tip.
   const row = document.querySelector(`[data-agent-row="${ADA_ID}"] .sidebar__item`);
-  expect(row?.getAttribute("title")).toContain("Assistente de e-mails");
+  expect(row?.querySelector(".sidebar__who")?.getAttribute("data-tip-whole")).toBe("Ada · Assistente de e-mails");
   // The channel's members column: the role is one quiet line under the name (no tag), and the row's title has it whole.
   const member = [...document.querySelectorAll(".members-side__inner")].find((m) =>
     m.textContent?.includes("Assistente"),

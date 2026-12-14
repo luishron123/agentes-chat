@@ -210,11 +210,6 @@ export function DownloadButtons({
   primary?: boolean;
   /** The build whose download was started (the install steps under it follow it). */
   onPick?: (build: DesktopDownload) => void;
-  /**
-   * @deprecated Not used: a system with no build is disabled with "Em breve", and its terminal line is reached from
-   * the flow's own link.
-   */
-  onLine?: (shell: "unix" | "windows") => void;
 }) {
   const { t } = useTranslation();
   const { latest, href, soon, mine, others } = useDesktopDownloads();

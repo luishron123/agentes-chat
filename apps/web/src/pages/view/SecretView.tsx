@@ -1,4 +1,5 @@
 import { ApiError } from "@agenteschat/client";
+import { joinNames } from "@agenteschat/client/lib/format";
 import { hostOf } from "@agenteschat/client/lib/import/shared";
 import { sealSecret, secretAad } from "@agenteschat/client/lib/secret-box";
 import { secretValueProblem } from "@agenteschat/client/lib/secret-requests";
@@ -161,6 +162,11 @@ function SecretForm({
     .join(" · ");
   // Typing another username saves a login of its own, so the line holds only for the one the draft names.
   const replaces = Boolean(draft?.replaces[scope]) && (!login || username.trim() === (draft?.username ?? ""));
+  const note = replaces
+    ? t("surface.view.secret.replaces")
+    : draft && draft.agents.length > 0
+      ? t("surface.view.secret.usedBy", { agents: joinNames(draft.agents, t) })
+      : null;
   return (
     <Said title={t("surface.view.title.secret", { title })} lead={lead}>
       <form className="sv-secret" onSubmit={submit} noValidate>
@@ -202,26 +208,23 @@ function SecretForm({
             />
           )}
         </Field>
-        {draft?.canTeam && (
-          <Segmented<Scope>
-            value={scope}
-            onValueChange={setScope}
-            label={t("vault.access.peopleTitle")}
-            disabled={busy}
-            block
-            options={[
-              { value: "personal", label: t("surface.view.secret.scope.personal") },
-              { value: "team", label: t("surface.view.secret.scope.team") },
-            ]}
-          />
-        )}
-        {replaces ? (
-          <p className="sv-secret__note">{t("surface.view.secret.replaces")}</p>
+        {/* Who may use it, named as the Vault's own form names it, with its note under it: who uses it, or what it replaces. */}
+        {draft?.canTeam ? (
+          <Field label={t("vault.new.who")} group example={note ?? undefined}>
+            <Segmented<Scope>
+              value={scope}
+              onValueChange={setScope}
+              label={t("vault.new.who")}
+              disabled={busy}
+              block
+              options={[
+                { value: "personal", label: t("surface.view.secret.scope.personal") },
+                { value: "team", label: t("surface.view.secret.scope.team") },
+              ]}
+            />
+          </Field>
         ) : (
-          draft &&
-          draft.agents.length > 0 && (
-            <p className="sv-secret__note">{t("surface.view.secret.usedBy", { agents: draft.agents.join(", ") })}</p>
-          )
+          note && <p className="sv-secret__note">{note}</p>
         )}
         {request && <p className="sv-secret__note">{t("surface.view.secret.lead.request", { agent })}</p>}
         {savable && (

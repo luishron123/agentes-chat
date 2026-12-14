@@ -137,7 +137,7 @@ export function createProductAnalyticsSender(
  * `url` without the slashes it ends with, read from the end. Not by `/\/+$/`, which reads each run of slashes that
  * doesn't end the string again from each of its slashes: quadratic in its length.
  */
-function withoutTrailingSlashes(url: string): string {
+export function withoutTrailingSlashes(url: string): string {
   let end = url.length;
   while (end > 0 && url.charAt(end - 1) === "/") end--;
   return url.slice(0, end);

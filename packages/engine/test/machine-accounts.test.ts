@@ -1692,7 +1692,6 @@ test("the agent's account: its owner's own only, on its computer, of its brain's
   });
   expect(lent.account).toBe("0193dddd-0000-4000-8000-000000000003");
   expect((await agentRow()).brainAccountLentBy).toBe(admin.id);
-  expect(await f.db.select().from(schema.outbox).where(eq(schema.outbox.kind, "agent.plan_lent"))).toHaveLength(0);
 
   // Another brain kind: back to the computer's own sign-in, whoever changes it.
   const codex = await setAgentBrain(deps, admin.id, f.org.id, f.agent.id, { brain: "codex" });

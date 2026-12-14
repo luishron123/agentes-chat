@@ -17,6 +17,8 @@ import {
   finishConnectView,
   finishHandoff,
   type HandoffDeps,
+  isRelayRedirect,
+  issuerRefusal,
   isViewReturn,
   keyThinks,
   listCredentials,
@@ -269,6 +271,11 @@ const ConnectPage = z
   .object({
     connector: z.string(),
     label: z.string(),
+    iconUrl: z
+      .string()
+      .nullable()
+      .openapi({ description: "Its mark, as the connectors store shows it; null: a monogram." }),
+    brandColor: z.string().nullable(),
     personal: z.boolean().openapi({ description: "The person's own connection, not the team's." }),
     way: z.enum(["oauth", "database"]).openapi({
       description: "`oauth`: the app's own sign-in. `database`: a connection string typed on the page.",
@@ -570,7 +577,7 @@ export function viewRoutes(deps: AppDeps) {
     const view = await surfaceViewSession(db, secret);
     return view.kind === kind ? { secret, view } : null;
   };
-  const keyWrappers = [adapters.keyWrapper, ...adapters.legacyKeyWrappers];
+  const keyWrappers = [adapters.keyWrapper];
   // A page's link is no sign-in: whoever holds it reaches public https addresses alone, whatever the app's rule here.
   const viewNet = () => ({ ...endpointNet(deps), allowPrivate: false });
   const hubDeps = () => {
@@ -894,7 +901,16 @@ export function viewRoutes(deps: AppDeps) {
       request: { body: body(z.object({})) },
       responses: {
         ...errors,
-        200: json(z.object({ url: z.string().nullable(), connected: z.boolean() })),
+        200: json(
+          z.object({
+            url: z.string().nullable(),
+            connected: z.boolean(),
+            via: z.literal("computer").optional().openapi({
+              description:
+                "Its vendor sends the sign-in back only to an app on the person's computer (ADR 0299): the desktop app there catches it, or the page takes the address it ended on.",
+            }),
+          }),
+        ),
         404: gone,
         422: errorResponse("It connects with a key, typed in the app (`view.needs_key`)"),
       },
@@ -920,11 +936,11 @@ export function viewRoutes(deps: AppDeps) {
         if (!signsInByOAuth(app_.connector, custom.oauthApps)) {
           return apiError(c, 422, "view.needs_key", "It connects with a key, in the app");
         }
-        const { authorizeUrl } = await startOAuth(custom, userId, orgId, app_.connector, {
+        const { authorizeUrl, via } = await startOAuth(custom, userId, orgId, app_.connector, {
           personal: app_.personal,
           returnTo: VIEW_OAUTH_RETURN,
         });
-        return c.json({ url: authorizeUrl, connected: false }, 200);
+        return c.json({ url: authorizeUrl, connected: false, ...(via ? { via } : {}) }, 200);
       }
       const way = connectorListing({ oauthApps: custom.oauthApps ?? {}, composio: custom.composio }).find(
         (e) => e.id === preset.id,
@@ -937,7 +953,12 @@ export function viewRoutes(deps: AppDeps) {
         returnTo: VIEW_OAUTH_RETURN,
         personal: app_.personal,
       });
-      if (started.status === "oauth") return c.json({ url: started.authorizeUrl, connected: false }, 200);
+      if (started.status === "oauth") {
+        return c.json(
+          { url: started.authorizeUrl, connected: false, ...(started.via ? { via: started.via } : {}) },
+          200,
+        );
+      }
       if (started.status === "needs_key")
         return apiError(c, 422, "view.needs_key", "It connects with a key, in the app");
       await finishConnectView({ db, pubsub: adapters.pubsub }, page.secret, page.view, app_.label);
@@ -957,7 +978,11 @@ export function viewRoutes(deps: AppDeps) {
       request: {
         body: body(
           z.union([
-            z.object({ state: z.string().min(1).max(200), code: z.string().min(1).max(2000) }),
+            z.object({
+              state: z.string().min(1).max(200),
+              code: z.string().min(1).max(2000),
+              iss: z.string().max(2000).optional(),
+            }),
             z.object({ mail: z.literal("connected") }),
           ]),
         ),
@@ -987,8 +1012,13 @@ export function viewRoutes(deps: AppDeps) {
       if (!started || started.orgId !== orgId || started.userId !== userId || !isViewReturn(started.returnTo)) {
         throw new NotFoundError("This authorization link is invalid or expired");
       }
+      // A sign-in through the computer (ADR 0299) is checked here whichever way it came: the callback passes its `iss`
+      // on, and a pasted address brings its own, so leaving it out can't skip the check.
+      const issuerError =
+        input.iss !== undefined || isRelayRedirect(started.redirectUri) ? issuerRefusal(started, input.iss) : null;
+      if (issuerError) throw new ValidationError("The sign-in came back from another server", issuerError);
       const custom = customDepsOf(deps);
-      const { connection } = await completeOAuth(custom, { id: userId }, input);
+      const { connection } = await completeOAuth(custom, { id: userId }, { state: input.state, code: input.code });
       await afterOAuthConnected(custom, connection, userId);
       await done();
       return c.json({ connected: true }, 200);

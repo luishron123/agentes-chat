@@ -1,7 +1,9 @@
 # 0273. Requests read by what matters to decide, and nothing counts down on them
 
 - Status: Accepted. Amended 2026-12-02: no card or list shows the values a request runs with (addendum). Amended
-  2026-12-03: a request in a conversation is its message's card, with one time, and folds once decided (addendum)
+  2026-12-03: a request in a conversation is its message's card, with one time, and folds once decided (addendum).
+  Amended 2026-12-13: in a conversation a request is one more of the agent's messages, one width, no sky or face
+  (addendum)
 - Date: 2026-12-01
 - Code: client `lib/approval-words.ts` (`approvalTitle`, `approvalDoing`, GitHub titles), `lib/approval-review.ts`
   (`approvalPlace`, `whereOnCard`, `approvalDetail`, `approvalChange`, `approvalWarning`), `lib/approval-kind.ts`
@@ -99,3 +101,37 @@ Why the web drew the card outside the bubble: the bubbles look's card rules live
 (`chat/looks.css`, `@layer base`), and a component's own sheet (`request-card.css`) is unlayered, so it won whatever
 the selectors' weight, and the rules never applied to a request's card or an agent's reply card. They now live in
 `over-pages.css`, the unlayered sheet for app rules that must win over a component's.
+
+## Addendum (2026-12-13): in a conversation a request is one more of the agent's messages
+
+An agent that asked for three things in a row left three different cards in the conversation. Each repeated the
+agent's sky and face under a message that already said who it was, each was as wide as its own words (an approval
+640, a question 511, a secret 355), its words started 16 from its edge where a bubble's start 14 from theirs, a
+question's choices lay on wells darker than the card, and its 18 corners broke the turn's bubbles around it. In a
+conversation a request now reads as one more of the agent's messages, on the web and the phone:
+
+1. **No sky and no face in a conversation.** The message's row already says who asks. While the request waits for the
+   viewer, its first line starts with the mark the bar over the composer and the divider show (`WaitMark`). Away from
+   a conversation (the inbox, the phone's request sheet) the sky and the face still lead it, since nothing else there
+   says whose it is. The web tells by `MessageLookContext`, the phone by `RowPartContext`.
+2. **One width.** In a message every request is as wide as a card (`--msg-card-w`), or the column when that is
+   narrower. In the bubbles look it is as wide as the widest bubble may be (`--bubble-w`), so an approval, a question
+   and a secret in a row end on one edge, the agent's longest words' edge. On a narrow window they take the row with the
+   bubbles. The rule that made an ask or an offer as wide as its words is gone. The phone's cards already took the
+   row's width.
+3. **The bubbles' rhythm.** In the bubbles look a request's words start where a bubble's do (`--bubble-x`), 12 above
+   and under them, and its corners join the turn as a bubble's: 6 where it meets the words over it or the turn's
+   messages before and after it, 18 at the turn's ends.
+4. **A question's choices lie on the card's plate** (`--plate`, no shadow), in both themes.
+5. **A suggested code session (ADR 0215 §11, §20) reads as a request**: its title and repository as the card's heading,
+   the code mark before the repository at the text's size and no tile, "Open session" in the agent's tone and "Do it
+   here" as its words.
+6. **Who else decides shows again on a card with a heading.** A card that waited on someone else gave its footer to
+   its buttons even when the viewer had none, so "Waiting for João" (§4 of the addendum of 2026-12-03) never showed.
+
+This amends ADR 0277's consequence on the cards' shared look: the sky and the face lead a request away from a
+conversation only.
+
+Code: web `components/RequestCard.tsx`, `request-card.css`, `over-pages.css`, `chat/looks.css`,
+`code/CodeSuggestionCard.tsx`; phone `features/chat/asks.tsx` (`AskCard`, `AskWell`'s `mark`),
+`features/coding/SuggestionCard.tsx`; tests `apps/web/test/request-card.test.tsx`, `code-suggestion.test.tsx`.

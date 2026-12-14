@@ -47,9 +47,3 @@ export const NoBuildYet: StoryObj = {
   ...screen("/download?system=linux", { state: out(), prepare: released(undefined, ["darwin"]) }),
   tags: ["long-text"],
 };
-
-/** The Portuguese address goes to the same page, keeping the system it asks for. */
-export const FromThePortugueseAddress: StoryObj = {
-  ...screen("/baixar?system=windows", { state: out(), prepare: released("agentes_1.8.0_x64-setup.exe") }),
-  parameters: { covers: { route: "/baixar" } },
-};

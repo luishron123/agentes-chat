@@ -10,14 +10,16 @@ type Edition = Exclude<(typeof HELP_PAGES)[HelpSlug], "both">;
 /** At most this many sections per answer: enough to answer, little enough to stay cheap. */
 const MAX_SECTIONS = 3;
 
-const wordsOf = (text: string) =>
-  text
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((w) => w.length > 1);
+// Keep the extension distinct from the very common Portuguese noun "agentes".
+const wordsOf = (text: string) => text.toLowerCase().match(/\.agentes(?![\p{L}\p{N}.])|[\p{L}\p{N}]{2,}/gu) ?? [];
 
-const blockText = (b: HelpBlock) =>
-  typeof b === "string" ? b : "list" in b ? b.list.map((l) => `- ${l}`).join("\n") : `\`\`\`\n${b.code}\n\`\`\``;
+function blockText(b: HelpBlock) {
+  if (typeof b === "string") return b;
+  if ("list" in b) return b.list.map((l) => `- ${l}`).join("\n");
+  // A copyable SKILL.md can have its own fenced examples inside the guide's code block.
+  const fence = b.code.includes("```") ? "````" : "```";
+  return `${fence}\n${b.code}\n${fence}`;
+}
 
 /** The pages' links between themselves, made public addresses an agent can hand a person. */
 const publicLinks = (text: string, locale: AppLocale) =>

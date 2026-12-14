@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useMemo } from "react";
-import { type LayoutChangeEvent, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import { type LayoutChangeEvent, Platform, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { GestureDetector, type PanGestureConfig, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   Easing,
@@ -10,12 +10,26 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { giveWay, pullOf, timeShown } from "./pull";
+import { swipeInsets } from "@/ui/swipe";
+import { giveWay, pullOf, returnVelocity, timeShown } from "./pull";
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 
 /** The conversation's pull to the left (0 at rest), on the UI thread: rows read it to slide and show their times. */
 export const SwipeTimeContext = createContext<SharedValue<number>>(makeMutable(0));
+
+// The pull moves every timestamp and every full-width lane by the same amount. Give each of those
+// movements one worklet for the whole list. Only a bubble with its own measured width needs its own.
+function usePullStyles(pull: SharedValue<number>) {
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: -pull.value }] }));
+  const shown = useAnimatedStyle(() => {
+    const { opacity, shift } = timeShown(pull.value);
+    return { opacity, transform: [{ translateX: shift }] };
+  });
+  return useMemo(() => ({ slide, shown }), [slide, shown]);
+}
+
+const PullStyles = createContext<ReturnType<typeof usePullStyles> | null>(null);
 
 /**
  * The way to the times in a conversation of bubbles or compact rows, which hold none (`timesOnPull`): pulled to the
@@ -34,6 +48,8 @@ export function useSwipeTimePan(pull: SharedValue<number>, enabled: boolean, red
       activeOffsetX: [-20, 1e6],
       failOffsetX: [-1e6, 8],
       failOffsetY: [-8, 8],
+      maxPointers: 1,
+      hitSlop: swipeInsets(Platform.OS === "android"),
       onUpdate: (e) => {
         "worklet";
         pull.value = pullOf(-e.translationX);
@@ -42,7 +58,12 @@ export function useSwipeTimePan(pull: SharedValue<number>, enabled: boolean, red
         "worklet";
         pull.value = reduced
           ? withTiming(0, { duration: 150, easing: EASE_OUT })
-          : withSpring(0, { duration: 400, dampingRatio: 0.9, velocity: -e.velocityX });
+          : withSpring(0, {
+              duration: 360,
+              dampingRatio: 0.9,
+              overshootClamping: true,
+              velocity: returnVelocity(-e.velocityX),
+            });
       },
     }),
     [enabled, reduced, pull],
@@ -60,13 +81,16 @@ export function SwipeTimeFrame({
   gesture: ReturnType<typeof usePanGesture>;
   children: ReactNode;
 }) {
+  const motion = usePullStyles(pull);
   return (
     <SwipeTimeContext.Provider value={pull}>
-      <GestureDetector gesture={gesture}>
-        <View style={styles.frame} collapsable={false}>
-          {children}
-        </View>
-      </GestureDetector>
+      <PullStyles.Provider value={motion}>
+        <GestureDetector gesture={gesture}>
+          <View style={styles.frame} collapsable={false}>
+            {children}
+          </View>
+        </GestureDetector>
+      </PullStyles.Provider>
     </SwipeTimeContext.Provider>
   );
 }
@@ -84,22 +108,12 @@ export function SwipeSlide({
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
-  return on ? <Sliding style={style}>{children}</Sliding> : <View style={style}>{children}</View>;
-}
-
-function Sliding({ style, children }: { style?: StyleProp<ViewStyle>; children: ReactNode }) {
-  const pull = useContext(SwipeTimeContext);
-  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: -pull.value }] }));
-  return <Animated.View style={[style, slide]}>{children}</Animated.View>;
-}
-
-/**
- * A compact row's face and words: they run to the screen's edge, so they slide over with the pull as my bubbles do,
- * and the time comes in where they were.
- */
-export function useSwipeSlide(on: boolean) {
-  const pull = useContext(SwipeTimeContext);
-  return useAnimatedStyle(() => ({ transform: [{ translateX: on ? -pull.value : 0 }] }));
+  const slide = useContext(PullStyles)?.slide;
+  return on && slide ? (
+    <Animated.View style={[style, slide]}>{children}</Animated.View>
+  ) : (
+    <View style={style}>{children}</View>
+  );
 }
 
 /** What a row's body hands its bubble and the room around it, to measure them for giving way (`useGiveWay`). */
@@ -185,7 +199,7 @@ function SlideLanes({
   bodyStyle: StyleProp<ViewStyle>;
   children: (lane: Lane) => ReactNode;
 }) {
-  const slide = useSwipeSlide(true);
+  const slide = useContext(PullStyles)?.slide;
   return (
     <>
       {slot ? <Animated.View style={[slot.style, slide]}>{slot.face}</Animated.View> : null}
@@ -226,11 +240,8 @@ export function useGiveWay(spare: number) {
  * coming in with the pull and fully there at `TIME_REVEAL`. Takes no touch.
  */
 export function SwipeTime({ children }: { children: ReactNode }) {
-  const pull = useContext(SwipeTimeContext);
-  const shown = useAnimatedStyle(() => {
-    const { opacity, shift } = timeShown(pull.value);
-    return { opacity, transform: [{ translateX: shift }] };
-  });
+  const shown = useContext(PullStyles)?.shown;
+  if (!shown) return null;
   return (
     <Animated.View pointerEvents="none" style={[styles.time, shown]}>
       {children}

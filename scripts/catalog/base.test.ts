@@ -80,7 +80,7 @@ const ok = (out: string | Buffer): GhResult => ({ status: 0, stdout: Buffer.from
 const failed = (stderr: string): GhResult => ({ status: 1, stdout: Buffer.alloc(0), stderr });
 
 /**
- * A stand-in for `gh` over a main whose commits are `history` (oldest first), with a Catalog run for each commit in
+ * A stand-in for `gh` over a main whose commits are `history` (oldest first), with a workflow run for each commit in
  * `runs` (newest first, as GitHub lists them). A commit is made, and its run created, `every` minutes after the one
  * before (an hour when not said); `late` creates a commit's run that many minutes after the commit. `fail` answers
  * first when it returns something: a limit, a 502.

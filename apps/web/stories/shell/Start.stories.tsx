@@ -13,7 +13,10 @@ export default meta;
 const path = `/org/${ORG_ID}/`;
 
 /** Nothing chosen: the home. */
-export const OnTheHome: StoryObj = screen(path);
+export const OnTheHome: StoryObj = {
+  ...screen(path),
+  tags: ["long-text", "narrow"],
+};
 
 /** The person chose a channel to open on: #eng. */
 export const OnAChannel: StoryObj = screen(path, {

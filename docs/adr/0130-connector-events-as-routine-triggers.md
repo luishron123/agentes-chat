@@ -50,5 +50,5 @@ Each new one is one entry in `CONNECTOR_EVENTS` (how to register, take back and 
 ## Alternatives considered
 
 - **Polling the service through its MCP tools:** its tools answer text for a model, a poll per routine costs calls when nothing happens, and new mail would wait for the next poll.
-- **A mailbox per MillionSend inbox (ADR 0102):** withdrawn; it needed a key of its own beside the connector.
+- **A mailbox per MillionSend inbox:** withdrawn; it needed a key of its own beside the connector.
 - **A table per connector event:** one JSON column on the routine's address holds what each event needs, and the address is already the routine's way in.

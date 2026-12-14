@@ -9,18 +9,27 @@ import { corners, RADIUS } from "@/ui/radius";
  */
 export interface BubblePart {
   fill: string;
+  /** The bubble's face over its fill (`bubbleFace`), so the card lies in the same light as the words above it. */
+  face?: string;
   edge: ViewStyle | null;
 }
 export const BubblePartContext = createContext<BubblePart | null>(null);
 export const useBubblePart = () => useContext(BubblePartContext);
 
 /**
+ * A bubble's round corners: past half a one-line bubble's height (the words' 23-point line and 12 over and under), so
+ * a message of one line reads as a capsule and a longer one as a soft card. Rounder than the app's cards (`RADIUS`), as
+ * the system's own message bubbles are.
+ */
+export const BUBBLE_RADIUS = 24;
+
+/**
  * A conversation's one shape, for every bubble and every card in a message (its tools, what it changed, a request, a
- * file, its work, a proposal): the bubbles' 18 on three corners and the top left cut (6), on the side the words come
+ * file, its work, a proposal): the bubbles' 24 on three corners and the top left cut (6), on the side the words come
  * from (my bubbles mirror it, top right). The same wherever it stands in a run: no corner squares off to join the
  * next one.
  */
-export const MESSAGE_CARD_CORNERS = corners(RADIUS.sm, RADIUS.xl, RADIUS.xl, RADIUS.xl);
+export const MESSAGE_CARD_CORNERS = corners(RADIUS.sm, BUBBLE_RADIUS, BUBBLE_RADIUS, BUBBLE_RADIUS);
 
 /** A card in a bubble group: the conversation's one shape, as the bubbles above it. */
 export const BUBBLE_PART_CORNERS = MESSAGE_CARD_CORNERS;
@@ -29,7 +38,7 @@ export const BUBBLE_PART_CORNERS = MESSAGE_CARD_CORNERS;
 export const THEIR_BUBBLE_CORNERS = MESSAGE_CARD_CORNERS;
 
 /** My bubble, on the right: the same shape mirrored, its top right cut. */
-export const MY_BUBBLE_CORNERS = corners(RADIUS.xl, RADIUS.sm, RADIUS.xl, RADIUS.xl);
+export const MY_BUBBLE_CORNERS = corners(BUBBLE_RADIUS, RADIUS.sm, BUBBLE_RADIUS, BUBBLE_RADIUS);
 
 /**
  * A message in bubbles with no words whose one card is a request (an approval, a question, a secret): its name (`who`)

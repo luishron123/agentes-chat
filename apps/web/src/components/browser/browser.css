@@ -64,7 +64,7 @@
   height: var(--control-h-sm);
   padding: 0 6px 0 10px;
   border-radius: var(--control-r-sm);
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   box-shadow: inset 0 0 0 1px var(--line);
   font-size: 13px;
   font-weight: 550;
@@ -206,7 +206,7 @@ html:not([data-pointer]) .brw-site button:focus-visible {
   bottom: 0;
   height: 3px;
   border-radius: 3px 3px 0 0;
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   overflow: hidden;
 }
 .brw-fuse > i {
@@ -563,7 +563,7 @@ html:not([data-pointer]) .brw-ac__tt:focus-visible {
   border-radius: 5px;
   display: grid;
   place-items: center;
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   box-shadow: inset 0 0 0 1px var(--line2);
   color: var(--ink2);
   font-size: 9.5px;
@@ -933,7 +933,7 @@ html:not([data-pointer]) .brw-ac__stage[tabindex]:focus-visible {
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
-  background: var(--sunken);
+  background: var(--tray, var(--sunken));
   box-shadow: inset 0 -1px 0 var(--line2);
 }
 .brw-kc:hover {
@@ -1749,8 +1749,8 @@ html:not([data-pointer]) .brw-mf__now:focus-visible .brw-mf__hist {
   min-height: 40px;
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 0 10px 0 12px;
+  gap: 10px;
+  padding: 0 var(--space-3);
   font-size: 13px;
   color: var(--ink2);
 }

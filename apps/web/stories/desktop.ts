@@ -13,8 +13,15 @@ export type DesktopApp = {
   platform?: "mac" | "windows" | "linux";
   /** "cpu": a window painted in software (Linux's WebKitGTK without its graphics card path). */
   renderer?: "gpu" | "cpu";
-  /** The window in full screen (`fit_page`): no room kept for a Mac's window buttons. */
+  /** The window in full screen (`fit_page`): no room kept for a Mac's window buttons, no window buttons on Windows. */
   fullscreen?: boolean;
+  /** On Windows, the window maximized (`title_bar.rs`): its middle button restores it. */
+  maximized?: boolean;
+  /**
+   * On Windows, the system's own title bar back over the page (`title_bar.rs`, a page shown before it said it draws the
+   * window's buttons): the page draws none, and no bar of its own.
+   */
+  systemBar?: boolean;
   /**
    * `this_mac` `status`: which of this server's workspaces this computer works for. Not paired, agents allowed. With
    * `local` (the server the app runs on this computer) agents are never allowed here, and the fake server is a
@@ -28,6 +35,18 @@ export type DesktopApp = {
 };
 
 type Window = typeof window & { __agentesDesktop?: unknown; __TAURI_INTERNALS__?: unknown };
+
+/** What the app and `main.tsx` mark on `<html>`, taken away before each story. */
+const WINDOW_MARKS = [
+  "data-desktop",
+  "data-desktop-renderer",
+  "data-fullscreen",
+  "data-window-buttons",
+  "data-maximized",
+  "data-window-inactive",
+  "data-system-bar",
+  "data-snap",
+];
 
 /** What each system's web view says it is: WKWebView, WebView2 and WebKitGTK, none of which the app changes. */
 const WEB_VIEW = {
@@ -51,7 +70,7 @@ export function openInDesktopApp(app: DesktopApp | undefined, i18n: I18n, state:
   delete w.__agentesDesktop;
   delete w.__TAURI_INTERNALS__;
   for (const name of ["userAgent", "platform"] as const) delete (navigator as Partial<Navigator>)[name];
-  for (const name of ["data-desktop", "data-desktop-renderer", "data-fullscreen"]) root.removeAttribute(name);
+  for (const name of WINDOW_MARKS) root.removeAttribute(name);
   holdSkies(false);
   if (!app) return;
   const platform = app.platform ?? "mac";
@@ -78,21 +97,29 @@ export function openInDesktopApp(app: DesktopApp | undefined, i18n: I18n, state:
     system: null,
     osVersion: platform === "mac" ? "15.1" : null,
     arch: "aarch64",
+    windowButtons: platform === "windows",
   });
   w.__TAURI_INTERNALS__ = { invoke: (cmd: string, args: Record<string, unknown>) => answer(app, cmd, args) };
   root.dataset.desktop = platform;
   root.dataset.desktopRenderer = renderer;
   if (renderer === "cpu") holdSkies();
   root.toggleAttribute("data-fullscreen", app.fullscreen === true);
+  // On Windows the page draws the window's buttons (ADR 0306), and the app tells it how the window is.
+  if (platform === "windows") {
+    root.dataset.windowButtons = "";
+    root.toggleAttribute("data-maximized", app.maximized === true);
+    root.toggleAttribute("data-system-bar", app.systemBar === true);
+  }
   applyDesktopDevice(i18n, platform);
 }
 
 /**
- * The app's side of the three commands the page may call. `context_menu` draws the system's own menu, outside the
- * page: nothing to picture. Anything else it refuses, as an app without it would.
+ * The app's side of the four commands the page may call. `context_menu` draws the system's own menu and
+ * `window_button` acts on the window, both outside the page: nothing to picture. Anything else it refuses, as an app
+ * without it would.
  */
 async function answer(app: DesktopApp, cmd: string, args: Record<string, unknown>): Promise<unknown> {
-  if (cmd === "page_ready" || cmd === "context_menu") return undefined;
+  if (cmd === "page_ready" || cmd === "context_menu" || cmd === "window_button") return undefined;
   if (cmd !== "this_mac") throw new Error(`${cmd}: not a command of the app`);
   const kind = (args.request as { kind?: string } | undefined)?.kind;
   const local = app.status?.local === true;

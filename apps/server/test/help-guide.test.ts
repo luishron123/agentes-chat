@@ -29,6 +29,8 @@ test("the guide holds every help page with its edition, then the labels of the l
   }
   expect(body).toContain("For: agentes.chat Cloud only.");
   expect(body).toContain("For: self-hosted servers only.");
+  expect(body).toContain("````\n---\nname: create-agent-package\n");
+  expect(body).toContain("```json\n{\n");
   // Links a reader can open: the pages' own `/help/…` and site paths become the public docs site's.
   expect(body).not.toMatch(/\]\(\//);
   expect(body).toContain("\nshell.");

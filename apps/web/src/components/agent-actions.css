@@ -327,6 +327,7 @@ html:not([data-pointer]) .ag-fb__more:focus-visible {
   padding: 10px 10px 10px 14px;
   border-radius: 16px;
   background: var(--sunken);
+  box-shadow: var(--sunken-edge, none);
   font-size: 13.5px;
   color: var(--muted);
 }

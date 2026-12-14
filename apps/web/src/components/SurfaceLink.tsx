@@ -167,7 +167,12 @@ export function SurfacePrefRow() {
       </SettingRow>
       {row.kind === "active" && <SurfaceWorkspaceRow link={row.link} surface={surface} data={links.data} />}
       {row.kind === "active" && <SurfaceNudgeRows link={row.link} surface={surface} assistant={assistant} />}
-      <SurfaceLinkDialog open={open !== null} onClose={() => setOpen(null)} />
+      <SurfaceLinkDialog
+        open={open !== null}
+        asked={open === "asked"}
+        onStartAgain={() => setOpen(1)}
+        onClose={() => setOpen(null)}
+      />
       <Dialog
         open={unlinking !== null}
         onOpenChange={(o) => !o && !remove.isPending && setUnlinking(null)}
@@ -328,10 +333,22 @@ function SurfaceNudgeRows({
  * Linking the surface, in three steps like the desktop hand-over: a code to send from it (a QR of the surface's own
  * link with the code typed in), the wait for it to arrive, then the person checks the sender that sent it and
  * confirms. The code answers in the workspace these settings are in. A sender who asked from the surface instead
- * (`asked`, where the request's email opens this with `?link=1`) lands on the confirm step, which then takes the two
- * digits the chat there shows.
+ * (`asked`, where the request's email opens this with `?link=asked`) lands on the confirm step, which then takes the
+ * two digits the chat there shows. Opened from that email after the request ran out, the code step says so first;
+ * once the person starts again (Não sou eu, or a new code after a refused confirm) it is no longer that request, and
+ * `onStartAgain` drops `asked`.
  */
-export function SurfaceLinkDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function SurfaceLinkDialog({
+  open,
+  asked = false,
+  onStartAgain,
+  onClose,
+}: {
+  open: boolean;
+  asked?: boolean;
+  onStartAgain?: () => void;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const api = useApi();
   const qc = useQueryClient();
@@ -399,6 +416,7 @@ export function SurfaceLinkDialog({ open, onClose }: { open: boolean; onClose: (
         );
       setFailure(null);
       setSent(false);
+      onStartAgain?.();
       void code.refetch();
     };
     if (!pending) return fresh();
@@ -542,6 +560,9 @@ export function SurfaceLinkDialog({ open, onClose }: { open: boolean; onClose: (
         </DialogBody>
       ) : (
         <DialogBody className="surface-link">
+          {asked && links.data && step === "code" && (
+            <Alert tone="neutral">{t("surface.link.askExpired", { surface })}</Alert>
+          )}
           {step === "code" && (
             <div className="phone-code">
               <div className="phone-code__qr" data-loading={!openUrl || undefined}>

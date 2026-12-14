@@ -188,7 +188,7 @@ export function useArtifactDownload() {
 /**
  * A file's actions, for its "…" (viewer header, Drive rows) and its right click (Drive cards and rows): open and
  * download when given, Compartilhar, its link (through the share dialog while only its conversation sees it), its
- * conversation, versions, move to the trash. The caller renders `dialog`.
+ * conversation, versions, move to the trash. The caller renders `dialog`, which `share` opens too.
  */
 export function useArtifactEntries() {
   const { t } = useTranslation();
@@ -240,7 +240,7 @@ export function useArtifactEntries() {
     {
       kind: "item",
       id: "copy-link",
-      label: t("artifacts.copyLink"),
+      label: t("publicLink.workspace"),
       icon: "link",
       run: () => share.copyLink(artifact),
     },
@@ -263,7 +263,7 @@ export function useArtifactEntries() {
         ] satisfies MenuEntry[])
       : []),
   ];
-  return Object.assign(build, { dialog: share.dialog });
+  return Object.assign(build, { dialog: share.dialog, share: share.open });
 }
 
 export interface ArtifactMenuOptions {

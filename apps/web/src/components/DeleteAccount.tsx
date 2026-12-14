@@ -107,7 +107,6 @@ export function DeleteAccountDialog({ open, onClose }: { open: boolean; onClose:
       open={open}
       onOpenChange={(o) => !o && !pending && onClose()}
       title={t("deleteAccount.title")}
-      description={t("deleteAccount.intro")}
       closeLabel={t("common.close")}
     >
       <form

@@ -540,7 +540,7 @@ class Queue {
 export const ownMcpMissingNote = (withheld: readonly OwnMcpWithheld[]) =>
   [
     "# Own MCP servers not loaded",
-    ...withheld.map((w) => `- ${w.name}: ${w.why}.`),
+    ...withheld.map((w) => `- ${w.name}: ${w.why.replace(/\.$/, "")}.`),
     "Their tools aren't in this turn: don't call them. If the work needs them, say in your reply (or report) which ones didn't load and why, then go on with what you can do.",
   ].join("\n");
 

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AgentAvatar, GroupedHeader, GroupedList, GroupedRow, Icon, PressScale, useTheme } from "@/ui";
+import { AgentAvatar, GROUPED_ROW, GroupedHeader, GroupedList, GroupedRow, Icon, PressScale, useTheme } from "@/ui";
 import { router } from "@/ui/navigation";
 import { AGENT_ACCESSORIES, AGENT_COLORS, AGENT_EYES } from "../shared/logic";
 import { goBack, PushedHeader, tapHaptic } from "../shared/parts";
@@ -195,7 +195,7 @@ export function LookPartScreen() {
           {(pick ? options(pick.look, pick.part) : []).map((o) => (
             <GroupedRow
               key={o.key}
-              leading={<AgentAvatar agent={o.drawn} size={36} live={false} />}
+              leading={<AgentAvatar agent={o.drawn} size={GROUPED_ROW.lead} live={false} />}
               label={o.label}
               checked={o.key === value}
               onPress={() => {

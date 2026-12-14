@@ -218,9 +218,10 @@ describe("the conversation's and a computer's title on Android is Material 3's a
       expect({ gone, there: title.includes(gone) }).toEqual({ gone, there: false });
     }
     expect(pill).toContain("const LEAD = 32;");
-    expect(pill).toContain('bar: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 48 },');
+    expect(pill).toContain("const BAR_GAP = 16;");
+    expect(pill).toContain('bar: { flexDirection: "row", alignItems: "center", gap: BAR_GAP, minHeight: 48 },');
     expect(title).toContain(
-      '<Text variant="title2" numberOfLines={1} maxFontSizeMultiplier={PILL_MAX} style={styles.barName}>',
+      '<WordCutText room={words} variant="title2" maxFontSizeMultiplier={PILL_MAX} style={styles.barName}>',
     );
     expect(pill).toContain('barName: { fontWeight: "400", letterSpacing: 0 },');
     expect(title).toMatch(/variant="caption"\s+tone="muted"\s+numberOfLines=\{1\}/);
@@ -287,13 +288,12 @@ test("outside a pane Android's bar is '⋮' alone, its menu Material's; in a pan
   );
 });
 
-test("a docked action bar on Android: 16 at the sides, 12 above and under, in the bars' tone, no hairline", () => {
+test("a docked action bar on Android: 16 at the sides, 12 above and under, on the page's gray, no hairline", () => {
   const parts = src("features/shared/parts.tsx");
   expect(parts).toContain('const BAR_ROOM = Platform.OS === "android" ? 12 : 10;');
   const bar = body(parts, "export function BottomBar(", "\n}\n");
-  expect(bar).toContain(
-    "IOS ? { backgroundColor: c.grouped, borderTopColor: c.line2 } : { backgroundColor: c.chrome },",
-  );
+  expect(bar).toContain("{ backgroundColor: c.grouped },");
+  expect(bar).toContain("IOS ? { borderTopColor: c.line2 } : null,");
   expect(bar).toContain("{ paddingHorizontal: 16 + side, paddingBottom: bottom + BAR_ROOM },");
   expect(parts).toContain("bar: { paddingTop: BAR_ROOM, borderTopWidth: IOS ? StyleSheet.hairlineWidth : 0 },");
 });

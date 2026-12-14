@@ -5,7 +5,17 @@ setupDom();
 
 import type { Message } from "@agenteschat/client";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
-import { ADA_ID, createFakeApi, fakeBrowserOf, LODI_ID, ORG_ID, seedDm, seedState, withRightHand } from "./fake-api";
+import {
+  ADA_ID,
+  createFakeApi,
+  fakeBrowserOf,
+  fakeMachinesOf,
+  LODI_ID,
+  ORG_ID,
+  seedDm,
+  seedState,
+  withRightHand,
+} from "./fake-api";
 import { renderApp, screen, settle } from "./render";
 
 afterEach(() => {
@@ -22,6 +32,8 @@ async function open(options: { forbidden?: boolean; checking?: boolean } = {}) {
   const state = withRightHand(seedState());
   seedDm(state, { type: "agent", id: LODI_ID });
   const api = createFakeApi(state);
+  // A screen to open: an agent with no computer has none (`useOpensComputer`).
+  fakeMachinesOf.get(api)?.pair({ name: "Mac da Ada", agents: [{ id: ADA_ID, name: "Ada", handle: "ada" }] });
   if (options.forbidden) fakeBrowserOf.get(api)?.forbidden.add(ADA_ID);
   const task = await api.issues.create(ORG_ID, { title: LONG });
   // Whether this person may open the task never comes back.

@@ -123,7 +123,8 @@ export function VaultNewScreen({ scope: asked }: { scope: VaultScope }) {
             icon={KIND_ICON[kind]}
             label={t(`mobile.vault.kind.${kind}`)}
             sub={t(`mobile.vault.kindText.${kind}`)}
-            subLines={2}
+            // Whole: a kind's line says what agents can't see, the part a cut lost.
+            subLines={0}
             checked={form.kind === kind}
             onPress={() => pickKind(kind)}
           />

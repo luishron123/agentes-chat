@@ -98,7 +98,7 @@ function RoutineGroup({
   const { rows, hidden, folds } = digestRows(
     routine,
     (a) => approvalTitle(t, a),
-    (a) => approvalDetail(a, { title: approvalTitle(t, a), service: viaOf(a).name }),
+    (a) => approvalDetail(a, { t, title: approvalTitle(t, a), service: viaOf(a).name }),
     all,
   );
   return (

@@ -445,26 +445,6 @@ export const sameActivity = (a: Activity & { tool: string }, b: Activity & { too
   (a.service ?? "") === (b.service ?? "") &&
   (a.kind !== "usingTool" || a.tool === b.tool);
 
-/** How many tool calls the work stands for (folded lines count each call). */
-export const workCalls = (w: Work) => w.steps.reduce((n, s) => n + s.count, 0);
-
-/**
- * The live work with repeats folded: a call followed by the same kind of call (no code or output to
- * show) is dropped, so five browser steps and the one running read as "Usando o navegador…".
- */
-export function foldLiveWork(work: LiveWork[]): LiveWork[] {
-  // A computer brain's own call in a code session is its own line (ADR 0215).
-  const plain = (w: LiveWork | undefined) =>
-    w?.kind === "call" && !w.code && w.output.length === 0 && !w.autoApproved && !w.cli
-      ? { ...toolActivity(w.tool, w.connector, w.detail, w), tool: w.tool }
-      : null;
-  return work.filter((w, i) => {
-    const a = plain(w);
-    const b = plain(work[i + 1]);
-    return !(a && b && sameActivity(a, b));
-  });
-}
-
 /** "12 s", "3 min", "21 h 55 min": past a minute, as people say it (`workDuration`). */
 export function formatDuration(t: TFunction, ms: number) {
   const s = Math.max(1, Math.round(ms / 1000));

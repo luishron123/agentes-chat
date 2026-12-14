@@ -11,6 +11,8 @@ export default meta;
 export const CalendarInvite = email("calendar_invite");
 export const Budget = email("budget");
 export const BudgetExhausted = email("budget-exhausted");
+export const DiskFull = email("disk_full");
+export const DiskFullLast = email("disk_full-last");
 export const ApprovalDigest = email("approval_digest");
 export const ApprovalDigestMany = email("approval_digest-many");
 export const WorkspaceDeleting = email("workspace_deleting");

@@ -57,13 +57,15 @@ const AGENTS_ONLY =
 
 /**
  * Why a message the agent sends elsewhere was sent: the message that asked (`fromMessageId`, in its thread
- * `fromThreadId`), so the agent's later runs there can quote it and link to it (`originNotes` in context.ts). Who
- * asked isn't on it: everyone there gets the message, and a request from a DM stays in that DM.
+ * `fromThreadId`), so the agent's later runs there can quote it and link to it (`originNotes` in context.ts), and the
+ * person who asked (`byUserId`), whom the apps name on it ("on behalf of …") so a reader never takes it for the agent's own
+ * words to them. What they said stays where they said it.
  */
-const origin = (ctx: ToolContext) => ({
+const origin = (ctx: ToolContext, byUserId: string | null) => ({
   fromChannelId: ctx.channelId,
   fromMessageId: ctx.triggerMessageId,
   fromThreadId: ctx.threadRootId,
+  ...(byUserId ? { byUserId } : {}),
 });
 
 /** How long `send_dm` waits for the outside chat's service to take a relay: it polls about once a second. */
@@ -448,7 +450,7 @@ export function createChatToolSource(deps: {
               ...(files.length > 0 ? { artifacts: files } : {}),
               // Kept as `send_gif` keeps it: no URL, and its title never reaches the model (ADR 0091 §6).
               ...(gif ? { media: gif } : {}),
-              postedFrom: origin(ctx),
+              postedFrom: origin(ctx, requester),
               ...(unreached.length > 0 ? { unreachedAgents: unreached } : {}),
               ...(missed.length > 0 ? { unreachedPeople: missed } : {}),
               ...((await runReadOutsideById(ctx.db, ctx.orgId, ctx.runId)) ? { readOutside: true } : {}),
@@ -619,7 +621,8 @@ export function createChatToolSource(deps: {
               ...(files.length > 0 ? { artifacts: files } : {}),
               // Kept as `send_gif` keeps it: no URL, and its title never reaches the model (ADR 0091 §6).
               ...(gif ? { media: gif } : {}),
-              agentDm: origin(ctx),
+              // Sent to the person who asked: nobody else to name.
+              agentDm: origin(ctx, requester === to.userId ? null : requester),
               ...(unreached.length > 0 ? { unreachedAgents: unreached } : {}),
               ...(missed.length > 0 ? { unreachedPeople: missed } : {}),
               ...(readOutside ? { readOutside: true } : {}),

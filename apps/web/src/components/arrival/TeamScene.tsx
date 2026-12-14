@@ -99,7 +99,7 @@ export const isScenePlan = (choice: string | null | undefined): choice is SceneP
   SCENE_PLANS.includes(choice as ScenePlan);
 
 /** Pixels between two things on the sky, `--n` counted from the AI's side so the walk goes toward the team. */
-function Trail({ from, state }: { from: number; state: "walk" | "done" | undefined }) {
+function Trail({ from, state }: { from: number; state: "walk" | "done" | "failed" | undefined }) {
   return (
     <span className="team-scene__trail" data-state={state}>
       {[4, 3, 2, 1, 0].map((n) => (
@@ -112,23 +112,26 @@ function Trail({ from, state }: { from: number; state: "walk" | "done" | undefin
 /**
  * The band over "Conectar uma IA": the team asleep under the night, the workspace's computer and the AIs' marks, with
  * pixels walking from the marks to the team while there is something to connect (`waiting`: a plan comes first, so
- * nothing walks). `connected`: day comes and the team gets up. `lit`: the plan the person picked, the others dimmed.
+ * nothing walks). `connected`: day comes and the team gets up. `failed`: the provider refused the key, the trail
+ * breaks. `lit`: the plan the person picked, the others dimmed.
  */
 export function ConnectScene({
   agents,
   connected,
+  failed = false,
   waiting = false,
   lit,
 }: {
   agents: readonly (SceneAgent & Pick<Agent, "builtin">)[];
   connected: boolean;
+  failed?: boolean;
   waiting?: boolean;
   lit?: ScenePlan | null;
 }) {
   const day = useDawn(connected);
   const lead = rightHandOf(agents);
   const team = sceneTeam(agents, lead).slice(0, 3);
-  const state = connected ? "done" : waiting ? undefined : "walk";
+  const state = failed ? "failed" : connected ? "done" : waiting ? undefined : "walk";
   return (
     <TeamScene
       className="connect-scene"

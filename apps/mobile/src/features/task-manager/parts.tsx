@@ -8,9 +8,9 @@ import {
 } from "@agenteschat/client/lib/task-manager";
 import type { AgentColorName } from "@agenteschat/ui/agent/engine";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
-import { Button, fieldText, Icon, LineIcon, PixelStop, PixelStopped, Text, useReducedMotion } from "@/ui";
+import { Button, Icon, LineIcon, PixelStop, PixelStopped, Text, useReducedMotion } from "@/ui";
 import { useFailed } from "../routines/hooks";
 import { useColors, useDirectory, useOrgId } from "../shared/hooks";
 import { agentLook } from "../shared/logic";
@@ -18,11 +18,8 @@ import { isHeld, type RowState, taskStateWords } from "./logic";
 
 /**
  * The pieces the task manager's list, a task's screen and an agent's tasks share (ADR 0128): a task's mark and state,
- * its "Parar" and the reason field a stop can carry.
+ * and its "Parar".
  */
-
-/** A reason's length at most: the server's (ADR 0128). */
-const REASON_MAX = 500;
 
 /** A task mark's glyph; its box is 4 pt wider, so a clock's corners aren't cut. */
 const MARK = 12;
@@ -200,40 +197,6 @@ export function StopButton({
   );
 }
 
-/** The optional "why" the agent reads when it is stopped. */
-export function ReasonField({
-  value,
-  onChange,
-  placeholder,
-  autoFocus = false,
-  onSubmit,
-}: {
-  value: string;
-  onChange: (text: string) => void;
-  placeholder: string;
-  autoFocus?: boolean;
-  /** The return key sends the reason (labelled "send"); without it the key only closes the keyboard. */
-  onSubmit?: () => void;
-}) {
-  const c = useColors();
-  return (
-    <View style={[styles.field, { backgroundColor: c.raised, borderColor: c.line2 }]}>
-      <TextInput
-        value={value}
-        onChangeText={onChange}
-        placeholder={placeholder}
-        placeholderTextColor={c.faint}
-        accessibilityLabel={placeholder}
-        style={[fieldText("subhead"), styles.input, { color: c.ink }]}
-        maxLength={REASON_MAX}
-        autoFocus={autoFocus}
-        returnKeyType={onSubmit ? "send" : "done"}
-        {...(onSubmit ? { onSubmitEditing: onSubmit, submitBehavior: "blurAndSubmit" as const } : {})}
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   mark: { alignItems: "center", justifyContent: "center", flexShrink: 0 },
   // The mark on the words' first line however many they take (`LineIcon`).
@@ -250,6 +213,4 @@ const styles = StyleSheet.create({
   stopCompact: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   stoppingCompact: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: 0.6 },
-  field: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 10, minHeight: 36 },
-  input: { paddingVertical: 8 },
 });

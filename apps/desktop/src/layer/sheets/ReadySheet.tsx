@@ -6,6 +6,7 @@
  * then goes on to Prepare on a Mac with a permission still off (route `prepare`), else the sheet steps aside.
  */
 import { errorText } from "@agenteschat/client/lib/errors";
+import { keepWhole } from "@agenteschat/client/lib/format";
 import { Button, type IconName } from "@agenteschat/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -82,7 +83,8 @@ export function ReadySheet({ target, onClose }: { target: PairTarget; onClose: (
       step={prepareNext ? t("desktop.sheets.step", { at: 1, total: 2 }) : t("desktop.sheets.stepOnly")}
       art={<ConnectArt org={org} kind={host.platform} />}
       title={t("desktop.sheets.ready.title", { org })}
-      lead={onlyOpens ? t("desktop.pair.offerOnlyIf", { org }) : t("desktop.sheets.ready.lead")}
+      // The workspace's name kept on one line: the lead breaks between words, never inside the name.
+      lead={onlyOpens ? t("desktop.pair.offerOnlyIf", { org: keepWhole(org) }) : t("desktop.sheets.ready.lead")}
       help={t("desktop.sheets.ready.help")}
       acts={
         <>

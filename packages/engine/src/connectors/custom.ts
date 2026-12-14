@@ -7,6 +7,7 @@ import { caches } from "../cache";
 import { type ConnectorEventId, connectorEventsOf } from "../connector-triggers";
 import { randomToken, sealSecret, sha256 } from "../crypto";
 import { ConflictError, isUniqueViolation, NotFoundError, ValidationError } from "../errors";
+import { publishPersonEvent } from "../events";
 import { cutText, pgSafeText, valueAtPath } from "../format";
 import type { Judge } from "../judge";
 import { oneLine } from "../mail/text";
@@ -37,7 +38,7 @@ import {
   connectionHeaders,
   freeLabel,
   freeToolPrefix,
-  grantToEveryAgent,
+  grantInitialAccess,
   noteRefusedSignIn,
   OAUTH_STATE_TTL_MS,
   oauthRedirectUri,
@@ -53,12 +54,13 @@ import {
   authServerMetadata,
   discoveryFailed,
   ensureOAuthClient,
+  expectedIssuer,
   type McpOAuthDeps,
   oauthScope,
   probeMcpServer,
   serverKey,
 } from "./oauth-mcp";
-import { oauthReturnTo } from "./oauth-return";
+import { isRelayRedirect, oauthReturnTo, RELAY_TAB_RETURN, relayRedirectUri } from "./oauth-return";
 import {
   auditLabel,
   connectionFor,
@@ -71,9 +73,11 @@ import {
 } from "./personal";
 import { seedToolPins } from "./pins";
 import {
+  closedToGateways,
   composioToolkitOf,
   composioToolkitTyped,
   composioToolName,
+  computerReturn,
   type McpPreset,
   presetForServer,
   serverUrlShown,
@@ -240,12 +244,18 @@ export interface CustomServerView {
 
 export type CustomConnectStart =
   | { status: "connected"; server: CustomServerView; outcome: ConnectOutcome }
-  | { status: "oauth"; authorizeUrl: string }
+  /**
+   * `via: "computer"`: the vendor sends the sign-in back only to an app on the person's computer, so it returns
+   * through the desktop app (ADR 0299); `pendingId` names it for `relay-ready`, `relay-open` and the
+   * `connector.relay.*` events.
+   */
+  | { status: "oauth"; authorizeUrl: string; via?: "computer"; pendingId?: string }
   /**
    * `not_approved`: it has OAuth but only lets in apps it approved, and agentes.chat isn't one yet. `detail`: how it
-   * refused our registration, in its own words (`error: error_description`, short).
+   * refused our registration, in its own words (`error: error_description`, short). `cimdUnreachable`: it would let in
+   * our client ID metadata document, but this server's `PUBLIC_URL` isn't a public https address it can fetch.
    */
-  | { status: "needs_key"; reason?: "not_approved"; detail?: string };
+  | { status: "needs_key"; reason?: "not_approved"; detail?: string; cimdUnreachable?: true };
 
 export interface CustomDeps extends McpOAuthDeps {
   /** Suggests a level for tools whose name doesn't say (none: they suggest approval). */
@@ -536,7 +546,7 @@ export async function reconnectTarget(
  * another account there is refused (`connector.other_account`), the grants were given for that one. Without it a
  * new account comes in, except when the provider says it is one already connected (its sign-in is refreshed,
  * `same_account`) or the server has no sign-in at all (the one connection it has). Every new account
- * is every agent's (`grantToEveryAgent`). Addresses match as the apps match them
+ * gets the initial grants (`grantInitialAccess`). Addresses match as the apps match them
  * (`serverKey`). A service through Composio (ADR 0107) keeps Composio's account and no secret; the account it
  * replaces goes away at Composio.
  */
@@ -558,6 +568,7 @@ export async function storeCustomConnection(
     composio?: { accountId: string; name: string | null };
     /** A personal connection's person; null or absent: the team's. Accounts are told apart within each owner's. */
     owner?: string | null;
+    initialAgentIds?: string[] | null;
   },
 ): Promise<{ connection: ConnectorConnection; outcome: ConnectOutcome }> {
   const owner = input.owner ?? null;
@@ -698,7 +709,7 @@ export async function storeCustomConnection(
             ...(owner ? { personal: true } : {}),
           },
         });
-        await grantToEveryAgent(tx, input.orgId, input.actorId, row);
+        await grantInitialAccess(tx, input.orgId, input.actorId, row, input.initialAgentIds);
         return { twin: null, row };
       });
       if (!done.row) {
@@ -849,6 +860,7 @@ export async function syncCustomTools(deps: CustomDeps, c: ConnectorConnection) 
     judge: deps.judge,
     readTools: preset?.readTools,
     writeTools,
+    askTools: preset?.askTools,
     cached,
   });
   const seen = new Set<string>();
@@ -856,7 +868,8 @@ export async function syncCustomTools(deps: CustomDeps, c: ConnectorConnection) 
     seen.add(tool.name);
     const old = byName.get(tool.name);
     const description = (tool.description ?? "").slice(0, 2000);
-    const cls = classes.get(tool.name) ?? classifyByRules(tool, preset?.readTools, writeTools) ?? UNKNOWN_CLASS;
+    const cls =
+      classes.get(tool.name) ?? classifyByRules(tool, preset?.readTools, writeTools, preset?.askTools) ?? UNKNOWN_CLASS;
     const suggestion = {
       suggestedAccess: cls.level,
       suggestionSource: cls.source,
@@ -964,20 +977,30 @@ export async function connectCustomServer(
     headers?: RequestHeader[];
     /** The actor's own connection, which any member adds, instead of the team's (who manages connectors). */
     personal?: boolean;
+    /** Restrict a new personal account's initial grants. Existing grants never change on a sign-in. */
+    initialAgentIds?: string[];
+    /** Its sign-in comes back through the person's desktop app (ADR 0299). */
+    viaComputer?: boolean;
   },
 ): Promise<CustomConnectStart> {
   const personal = input.personal === true;
   await requireConnect(deps.db, actorId, orgId, personal);
+  if (input.initialAgentIds && (!personal || input.connectionId)) {
+    throw new ValidationError("Select agents only for a new personal connection");
+  }
   const owner = personal ? actorId : null;
-  const signInOnly = () => new ValidationError("This service connects by signing in", "connector.oauth_only");
+  const signInOnly = (serverUrl: string) =>
+    new ValidationError("This service connects by signing in", "connector.oauth_only", {
+      name: presetForServer(serverUrl)?.label ?? new URL(serverUrl).hostname,
+    });
   // A service through Composio signs in on Composio's page: its address is never fetched.
   if (composioToolkitOf(input.serverUrl.trim())) {
-    if (input.headers?.length) throw signInOnly();
+    if (input.headers?.length) throw signInOnly(input.serverUrl.trim());
     return beginComposioConnect(deps, actorId, orgId, { ...input, personal });
   }
   const url = await assertPublicHttpsUrl(input.serverUrl.trim(), deps.resolveHost, { localMcp: true });
   // Composio's address spelled another way is still Composio's: nothing is sent or kept there.
-  if (composioToolkitTyped(url)) throw signInOnly();
+  if (composioToolkitTyped(url)) throw signInOnly(url.toString());
   // Checked before anyone signs in for nothing.
   const target = input.connectionId
     ? await reconnectTarget(deps.db, orgId, input.connectionId, url.toString(), owner)
@@ -1000,6 +1023,7 @@ export async function connectCustomServer(
       authType,
       secret,
       connectionId: input.connectionId,
+      initialAgentIds: input.initialAgentIds,
       owner,
     });
     await syncCustomTools(deps, connection).catch(() => {});
@@ -1010,9 +1034,10 @@ export async function connectCustomServer(
     };
   };
   if (apiKey && apiKey.length < 8) throw new ValidationError("The key looks too short", "connector.key_too_short");
-  // The vendor's terms forbid asking for a token: on the Cloud it signs in only (ADR 0107).
-  if ((apiKey || headers) && presetForServer(serverUrl)?.cloudOAuthOnly && isAgentesCloud(deps.publicUrl)) {
-    throw signInOnly();
+  // Its server takes no key, or the vendor's terms forbid asking for one: on the Cloud it signs in only (ADR 0107).
+  const preset = (apiKey || headers) && presetForServer(serverUrl);
+  if (preset && (preset.oauthOnly || (preset.cloudOAuthOnly && isAgentesCloud(deps.publicUrl)))) {
+    throw signInOnly(serverUrl);
   }
   if (apiKey) return stored("api_key", { apiKey, ...(headers ? { headers } : {}) });
   const probe = await probeMcpServer(deps, serverUrl, secretHeaders({ headers }, serverUrl));
@@ -1035,6 +1060,8 @@ export async function connectCustomServer(
     scopes: probe.scopes,
     returnTo: input.returnTo,
     connectionId: input.connectionId,
+    initialAgentIds: input.initialAgentIds,
+    viaComputer: input.viaComputer,
     personal,
   });
   if (!probe.optional) return started;
@@ -1047,10 +1074,13 @@ export async function connectCustomServer(
 }
 
 /**
- * Starts an MCP-native OAuth authorization: authorization server metadata,
- * a registered client (DCR), state + PKCE S256 + `resource`. `needs_key` when
- * the server can't do it, with `not_approved` when it only registers clients
- * it approved; `connector.oauth_discovery` when its metadata can't be read.
+ * Starts an MCP-native OAuth authorization: authorization server metadata, a client (DCR or our CIMD document,
+ * ADR 0297), state + PKCE S256 + `resource`. `needs_key` when the server can't do it, with `not_approved` when it only
+ * registers clients it approved; `connector.oauth_discovery` when its metadata can't be read. A vendor that sends
+ * sign-ins back only to apps on a person's computer (`computerReturn`), or a sign-in the person asked to take that way,
+ * returns through the desktop app (ADR 0299): `via: "computer"`, announced to their desktop apps; such a vendor that
+ * takes neither our https callback nor the desktop app's address is `connector.closed_to_gateways`, and so is a vendor
+ * that lists the AI apps it lets in (`closedToGateways`), unless the person asked to try the computer.
  */
 export async function beginMcpOAuth(
   deps: McpOAuthDeps,
@@ -1068,25 +1098,67 @@ export async function beginMcpOAuth(
     connectionId?: string;
     /** The connection it makes is the actor's own. */
     personal?: boolean;
+    initialAgentIds?: string[];
+    /** The person asked to sign in through the computer (the server refused our return address, they said). */
+    viaComputer?: boolean;
   },
 ): Promise<Exclude<CustomConnectStart, { status: "connected" }>> {
+  // A vendor that lets in only the apps it listed and apps on a person's computer: through the desktop app.
+  const listed = closedToGateways(input.serverUrl, input.issuer);
+  if (listed && input.viaComputer !== true) {
+    // Said here, before the person lands on the vendor's own error page.
+    throw new ValidationError(`${listed.label} lets in only the AI apps it lists`, "connector.closed_to_gateways", {
+      name: listed.label,
+    });
+  }
+  const computer =
+    computerReturn(input.serverUrl, input.issuer) ??
+    (listed ? { label: listed.label, loopback: "127.0.0.1" as const } : null);
+  const wantsRelay = input.viaComputer === true || computer !== null;
   const meta = await authServerMetadata(deps, input.issuer);
   if (!meta) throw discoveryFailed(input.issuer);
   // Worked out again each time: a client still in use keeps the scope it was registered with, maybe without
   // offline_access.
-  const asked = oauthScope(meta, input.scopes);
+  const asked = oauthScope(meta, [...(presetForServer(input.serverUrl)?.scopes ?? input.scopes)]);
   const client = await ensureOAuthClient(deps, orgId, input.issuer, meta, {
     redirectUris: oauthRedirectUris(deps),
     scope: asked,
+    preferCimd: !wantsRelay && presetForServer(input.serverUrl)?.prefersCimd === true,
+    relay: wantsRelay,
   });
+  const name = computer?.label ?? input.label ?? new URL(input.serverUrl).hostname;
+  // Said here, before the person lands on the vendor's own error page: neither way in works for that vendor yet.
+  const closed = () =>
+    new ValidationError(`${name} lets in neither this server nor the desktop app`, "connector.closed_to_gateways", {
+      name,
+    });
   if (client && "notApproved" in client) {
-    return { status: "needs_key", reason: "not_approved", ...(client.detail ? { detail: client.detail } : {}) };
+    if (computer) throw closed();
+    return {
+      status: "needs_key",
+      reason: "not_approved",
+      ...(client.detail ? { detail: client.detail } : {}),
+      ...(client.cimdUnreachable ? { cimdUnreachable: true } : {}),
+    };
   }
   if (!client) return { status: "needs_key" };
+  const https = oauthRedirectUri(deps.publicUrl);
+  const registered = client.redirectUris ?? [];
+  // An admin's own app returns where they registered it. A client whose server refused our https callback returns
+  // only through the desktop app, whoever asks.
+  const relay = !client.providedByPerson && (wantsRelay || (registered.length > 0 && !registered.includes(https)));
+  // The spelling of this computer's address the vendor takes, else the other one it was registered with.
+  const preferred = relayRedirectUri(computer?.loopback);
+  const relayUri = relay ? (registered.includes(preferred) ? preferred : registered.find(isRelayRedirect)) : undefined;
+  if (relay && !relayUri) {
+    // A client in use from before it listed the desktop app's addresses: never registered again (refresh tokens).
+    if (computer) throw closed();
+    return { status: "needs_key", reason: "not_approved" };
+  }
   // Started at the server's loopback origin (ADR 0265 §5): back there when its client was registered with it, since
   // this computer's own browser may not reach `PUBLIC_URL`; else `PUBLIC_URL`'s, as everywhere else.
   const loopback = deps.atLoopback && deps.loopbackUrl ? oauthRedirectUri(deps.loopbackUrl) : null;
-  const redirectUri = loopback && client.redirectUris?.includes(loopback) ? loopback : oauthRedirectUri(deps.publicUrl);
+  const redirectUri = relayUri ?? (loopback && registered.includes(loopback) ? loopback : https);
   // An admin's own app asks for the scopes they typed, when they typed any.
   const scope = (client.providedByPerson && client.scope) || asked;
   const state = randomToken(32);
@@ -1096,7 +1168,11 @@ export async function beginMcpOAuth(
   if (!wrapper) throw new Error("no key wrapper");
   const id = crypto.randomUUID();
   const sealed = await sealSecret(wrapper, verifier, stateAad(orgId, id));
-  const returnTo = oauthReturnTo(input.returnTo);
+  const expiresAt = new Date((deps.now?.() ?? new Date()).getTime() + OAUTH_STATE_TTL_MS);
+  const wanted = oauthReturnTo(input.returnTo);
+  // A web page's sign-in through the computer opens in a tab of its own, which lands on a page that only says how it
+  // ended: the page that started it stays and hears it (`connector.relay.done`).
+  const returnTo = relayUri && wanted.startsWith("/") ? RELAY_TAB_RETURN : wanted;
   await deps.db.insert(oauthStates).values({
     id,
     orgId,
@@ -1113,8 +1189,11 @@ export async function beginMcpOAuth(
     label: input.label ?? null,
     connectionId: input.connectionId ?? null,
     personal: input.personal === true,
-    redirectUri: redirectUri === loopback ? loopback : null,
-    expiresAt: new Date((deps.now?.() ?? new Date()).getTime() + OAUTH_STATE_TTL_MS),
+    initialAgentIds: input.initialAgentIds,
+    redirectUri: redirectUri === https ? null : redirectUri,
+    issuer: expectedIssuer(input.issuer, meta),
+    issuerRequired: meta.authorization_response_iss_parameter_supported === true,
+    expiresAt,
   });
   const url = new URL(client.authorizationEndpoint);
   url.searchParams.set("response_type", "code");
@@ -1125,7 +1204,16 @@ export async function beginMcpOAuth(
   url.searchParams.set("code_challenge_method", "S256");
   url.searchParams.set("resource", input.resource);
   if (scope) url.searchParams.set("scope", scope);
-  return { status: "oauth", authorizeUrl: url.toString() };
+  if (!relayUri) return { status: "oauth", authorizeUrl: url.toString() };
+  // The person's desktop apps listen for this state's return (only its hash: the app forwards nothing else).
+  await publishPersonEvent(deps.pubsub, actorId, {
+    type: "connector.relay.arm",
+    pendingId: id,
+    stateHash: sha256(state),
+    expiresAt: expiresAt.toISOString(),
+    name,
+  });
+  return { status: "oauth", authorizeUrl: url.toString(), via: "computer", pendingId: id };
 }
 
 /** Lists the tools again (admins). */

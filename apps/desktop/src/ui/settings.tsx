@@ -40,13 +40,6 @@ export function CardTitle({ children, hint }: { children: ReactNode; hint?: Hint
   );
 }
 
-/** A neutral card of rows (never tinted by state). */
-export const PrefCard = ({ children, padded }: { children: ReactNode; padded?: boolean }) => (
-  <div className="dk-card" data-padded={padded || undefined}>
-    {children}
-  </div>
-);
-
 /**
  * One row: optional lead, a title with its ⓘ and one line under it, the control at the end. The line under the
  * title is for a state ("Turn on reach first."); what a setting does goes in the ⓘ. The end is a line of actions

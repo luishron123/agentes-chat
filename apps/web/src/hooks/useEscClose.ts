@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { queryVisible } from "@/lib/activity-dom";
 import { holdsText } from "@/lib/keys";
 
 /** What takes Esc before any panel. */
@@ -17,7 +18,7 @@ export function nearerEsc(e: KeyboardEvent): boolean {
 
 /** A dialog, menu or picker is open, or anything else marked `data-esc-layer`: it takes Esc first. */
 export function layerOpen(): boolean {
-  return Boolean(document.querySelector(LAYERS));
+  return Boolean(queryVisible(LAYERS));
 }
 
 /** The panels open now, the newest last: Esc closes that one alone (a panel can open over another). */
@@ -56,7 +57,7 @@ export function useEscClose(close: (() => void) | undefined) {
       if (!escaped || document.activeElement !== document.body) return;
       opener?.focus({ preventScroll: true });
       if (document.activeElement === document.body)
-        document.querySelector<HTMLElement>('[id^="composer-"]')?.focus({ preventScroll: true });
+        queryVisible<HTMLElement>('[id^="composer-"]')?.focus({ preventScroll: true });
     };
   }, [active, opener]);
 }

@@ -24,7 +24,7 @@ const meta = {
   args: { src: "/acme-demo.mp4", name: "acme-demo.mp4", labels, onOpen: fn(), onFailed: fn() },
   decorators: [
     (Story) => (
-      <div style={{ width: 420 }}>
+      <div style={{ width: 420, maxWidth: "100%" }}>
         <Story />
       </div>
     ),
@@ -39,11 +39,11 @@ export const TileUpright: Story = { name: "Tile, upright phone video", args: { r
 export const TileWide: Story = { name: "Tile, ultra wide", args: { ratio: 21 / 9 } };
 export const TileWithActions: Story = {
   name: "Tile with actions",
-  args: { actions: <Button size="sm">Download</Button> },
+  args: { actions: <Button size="sm" variant="ghost" icon="download" iconOnly aria-label="Download" /> },
 };
 const viewerBox: Story["decorators"] = [
   (Story) => (
-    <div style={{ width: 640, height: 360 }}>
+    <div style={{ width: 640, maxWidth: "100%", aspectRatio: "16 / 9" }}>
       <Story />
     </div>
   ),

@@ -52,7 +52,7 @@ describe("the floating date while the conversation scrolls", () => {
     // The faces hold still while it moves (`useStillWhileScrolling`): a drag or a glide holds them, the end lets go.
     // (A drag also takes the list's reach to a screen's height at once: `setReachStep`.)
     expect(screen).toMatch(
-      /const onDragStart = useCallback\(\(\) => \{\s*dragging\.current = true;\s*setReachStep\(REACH_LAST\);\s*still\.hold\(\);\s*showDay\(\);/,
+      /const onDragStart = useCallback\(\(\) => \{\s*dragging\.current = true;\s*setReachStep\(lastStep\);\s*still\.hold\(\);\s*showDay\(\);/,
     );
     expect(screen).toContain("onScrollBeginDrag={onDragStart}");
     expect(screen).toMatch(/const onGlide = useCallback\(\(\) => \{\s*still\.hold\(\);\s*showDay\(\);/);
@@ -191,7 +191,7 @@ describe("back to the latest messages", () => {
     const button = screen.indexOf("<ToLatest unseen={unseen} onPress={toEnd} />", dock);
     expect(button).toBeGreaterThan(dock);
     expect(screen.indexOf("ref={composerRef}", dock)).toBeGreaterThan(button);
-    expect(screen).toContain('jumpAt: { alignSelf: "flex-end", marginRight: DOCK_SIDE + 4, marginBottom: 10 },');
+    expect(screen).toContain('jumpAt: { alignSelf: "flex-end", marginRight: DOCK_SIDE + JUMP_END, marginBottom: 10 },');
     expect(screen).not.toContain("bottom: composerHeight + 10");
   });
 });

@@ -168,6 +168,7 @@ function AudienceForm({
                 leading={<RoleMark color={r.color} icon={r.icon} size={22} />}
                 label={r.name}
                 checked={audience.roleIds.includes(r.id)}
+                many
                 {...(canAdd("roleIds", r.id)
                   ? { onPress: () => flip("roleIds", r.id) }
                   : { faint: true, disabled: true })}
@@ -179,6 +180,7 @@ function AudienceForm({
                 leading={<Face who={{ type: "person", id: m.userId }} size={26} live={false} />}
                 label={m.name}
                 checked={audience.userIds.includes(m.userId)}
+                many
                 {...(canAdd("userIds", m.userId)
                   ? { onPress: () => flip("userIds", m.userId) }
                   : { faint: true, disabled: true })}

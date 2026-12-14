@@ -345,6 +345,8 @@ export interface NewContextItem {
   subject?: string;
   title?: string;
   content: string;
+  /** Where the full, current version lives (`contextItems.link`): blank or null for none. */
+  link?: string | null;
   sourceIds?: string[];
   channelIds?: string[];
   trust?: "high" | "low";
@@ -362,7 +364,8 @@ export interface NewContextItem {
 
 /** Inserts an item (content checked) and enqueues its indexing, in the caller's transaction. */
 export async function insertContextItem(tx: Executor, input: NewContextItem): Promise<ContextItem> {
-  checkContent(`${input.title ?? ""}\n${input.content}`);
+  const link = memoryLink(input.link);
+  checkContent(`${input.title ?? ""}\n${input.content}\n${link ?? ""}`);
   const evidence = input.evidence ?? [];
   const [row] = await tx
     .insert(contextItems)
@@ -375,6 +378,7 @@ export async function insertContextItem(tx: Executor, input: NewContextItem): Pr
       subjectKey: normalizeSubject(input.subject ?? input.title ?? input.content.slice(0, 120)),
       title: (input.title ?? "").slice(0, 300),
       content: input.content.slice(0, 8000),
+      link,
       sourceIds: input.sourceIds ?? [],
       channelIds: [...new Set(input.channelIds ?? [])],
       trust: input.trust ?? "high",
@@ -408,6 +412,10 @@ export async function insertContextItem(tx: Executor, input: NewContextItem): Pr
     });
   return row;
 }
+
+/** A memory's link as stored: one line, at most 500 characters; null when there is none. */
+export const memoryLink = (link: unknown) =>
+  typeof link === "string" ? link.replace(/\s+/g, " ").trim().slice(0, 500) || null : null;
 
 /** The right hand's look at a new rule (`right-hand-rules.ts`), queued with it. */
 export const RULE_SPREAD_JOB = "right_hand.rule_spread";
@@ -542,7 +550,8 @@ async function keepBeside(tx: Executor, old: ContextItem, input: NewContextItem)
 
 /** The same item again: evidence united, recurrence +1, confidence max; low trust is sticky. */
 async function mergeInto(tx: Executor, old: ContextItem, input: NewContextItem) {
-  checkContent(input.content);
+  const link = memoryLink(input.link);
+  checkContent(`${input.content}\n${link ?? ""}`);
   const evidence = mergeEvidence(old.evidence, input.evidence ?? []);
   // A person saying it again in their own words vouches for what an untrusted source wrote alike (ADR 0167).
   const vouched =
@@ -564,6 +573,7 @@ async function mergeInto(tx: Executor, old: ContextItem, input: NewContextItem) 
       trust: low ? "low" : "high",
       sourceIds: [...new Set([...old.sourceIds, ...(input.sourceIds ?? [])])],
       channelIds: [...new Set([...old.channelIds, ...(input.channelIds ?? [])])],
+      ...(link ? { link } : {}),
       updatedAt: new Date(),
     })
     .where(eq(contextItems.id, old.id))
@@ -865,6 +875,7 @@ export async function editContextItem(
         // A summary of the old text would sit above the new one: kept only when the person edited it too.
         title: input.title ?? "",
         content: input.content ?? item.content,
+        link: item.link,
         sourceIds: item.sourceIds,
         channelIds: item.channelIds,
         trust: "high",
@@ -1061,6 +1072,7 @@ export async function makeTeamMemory(db: Database, actorId: string, orgId: strin
       subject: item.subjectKey,
       title: item.title,
       content: item.content,
+      link: item.link,
       sourceIds: item.sourceIds,
       channelIds: [],
       trust: "high",

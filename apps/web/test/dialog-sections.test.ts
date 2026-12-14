@@ -19,7 +19,7 @@ const REPO = join(import.meta.dir, "..", "..", "..");
 const ROOTS = [join(import.meta.dir, "..", "src"), join(REPO, "packages", "ui", "src")];
 
 /** The dialog's own sections, each on the dialog's inset (`--dialog-pad`). */
-const SECTIONS = new Set(["DialogBody", "DialogFooter", "DialogSearchList"]);
+const SECTIONS = new Set(["DialogBody", "DialogFooter", "DialogSearchList", "DialogSections"]);
 /** Wrappers whose children are the sections. */
 const WRAPPERS = new Set(["form", "Suspense", "Locked", "DialogHeadContext.Provider"]);
 /**
@@ -39,6 +39,7 @@ const SECTION_COMPONENTS = new Set([
   "SkyStrip",
   "ComputerStage",
   "ProfilePhotoDialog",
+  "BrowserFlow",
   "AndroidFlow",
   "IphoneFlow",
   "FlowFooter",

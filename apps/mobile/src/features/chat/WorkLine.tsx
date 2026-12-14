@@ -9,6 +9,7 @@ import {
   type WorkView,
 } from "@agenteschat/client";
 import { managesAgent } from "@agenteschat/client/lib/audience";
+import { type ConsultPairItem, workPairItem } from "@agenteschat/client/lib/consult-group";
 import { relativeTime } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { handedFinished, heldBack } from "@agenteschat/client/lib/issues";
@@ -33,7 +34,7 @@ import { Alert, Pressable, type StyleProp, StyleSheet, View, type ViewStyle } fr
 import { useOrg } from "@/providers/org";
 import { Button, haptics, Icon, IconButton, LineIcon, MESSAGE_CARD_X, Text, useToast } from "@/ui";
 import { router } from "@/ui/navigation";
-import { chatHref, consultationHref, routineHref } from "../links/logic";
+import { chatHref, routineHref } from "../links/logic";
 import { AgentFace } from "../shared/Face";
 import { useColors, useNow, useOrgId } from "../shared/hooks";
 import { agentLook } from "../shared/logic";
@@ -41,6 +42,7 @@ import { ownsIn } from "../shared/owner";
 import { tapHaptic, useSurface } from "../shared/parts";
 import { StatusBadge } from "../shared/StatusBadge";
 import { AgentTalkCard } from "./AgentTalkCard";
+import { openConsultLine } from "./ConsultGroup";
 import { RowPartContext, useCardTop, useMessageCardFrame } from "./look";
 import { useRowDirectory, useRowMeId } from "./row-data";
 
@@ -503,13 +505,24 @@ export function MessageWorkLine({ message, threaded }: { message: Message; threa
  * agents' conversation. Their end is said here alone: the helper's report and the answer's notice give way to it
  * (`handedReportsShown`, `placeConsults`).
  */
-export function HandedWorkLines({ message, works }: { message: Message; works: readonly WorkView[] }) {
+export function HandedWorkLines({
+  message,
+  works,
+  before = [],
+}: {
+  message: Message;
+  works: readonly WorkView[];
+  /** The exchanges right above that the first card stands for (`ConsultPlaces.earlier`). */
+  before?: readonly ConsultPairItem[] | undefined;
+}) {
   const { t } = useTranslation();
   const meId = useRowMeId();
   const [open, setOpen] = useState<string | null>(null);
   const askerId = message.author.id ?? "";
-  const one = (w: WorkView) => {
+  const one = (w: WorkView, earlier?: readonly WorkView[], above: readonly ConsultPairItem[] = []) => {
     const talk = w.handedBy?.consultationId;
+    // Answered exchanges right above and done hand-offs to the same agent right before it: its screen offers each.
+    const group = [...above, ...[...(earlier ?? []), w].flatMap((x) => workPairItem(x) ?? [])];
     const state = talkStateOfWork(w, meId);
     return (
       <AgentTalkCard
@@ -519,14 +532,14 @@ export function HandedWorkLines({ message, works }: { message: Message; works: r
         working={state?.tone === "working" && w.status === "live" && w.state === "working" ? [w.agentId] : []}
         question={plainWords(w.title) || null}
         foot={talkCardWorkFoot(t, state)}
-        onOpen={talk ? () => router.push(consultationHref(talk, message.channelId)) : undefined}
+        onOpen={talk ? () => openConsultLine(talk, message.channelId, group) : undefined}
       />
     );
   };
   return (
     <>
-      {handedRows(t, works).map((row) => {
-        if (row.kind === "one") return one(row.work);
+      {handedRows(t, works).map((row, i) => {
+        if (row.kind === "one") return one(row.work, row.earlier, i === 0 ? before : []);
         const id = row.works[0]?.id ?? "";
         return (
           <AgentTalkCard
@@ -536,7 +549,7 @@ export function HandedWorkLines({ message, works }: { message: Message; works: r
             foot={talkCardFailedFoot(t)}
             hint={row.text}
             onOpen={() => setOpen((o) => (o === id ? null : id))}
-            below={open === id ? row.works.map(one) : undefined}
+            below={open === id ? row.works.map((w) => one(w)) : undefined}
           />
         );
       })}

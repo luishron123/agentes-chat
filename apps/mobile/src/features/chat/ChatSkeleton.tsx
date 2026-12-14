@@ -10,26 +10,29 @@ import type { RowLook } from "./look";
 /** A conversation that is ready sooner than this never shows its skeleton (no flash on one already loaded). */
 export const SKELETON_AFTER_MS = 150;
 
-/**
- * A conversation while its messages load: the shape of its last messages, sitting at the end as they will, in this
- * conversation's own look (bubbles on both sides, or a face with a name and lines), pulsing softly together. It
- * stays until the list is placed at its end and leaves as the messages fade in, so the screen never goes blank
- * between the two. Only past `SKELETON_AFTER_MS`: a conversation the app already holds opens straight on its messages.
- */
-export function ChatSkeleton({ look, top, bottom }: { look: RowLook; top: number; bottom: number }) {
+interface SkeletonProps {
+  look: RowLook;
+  top: number;
+  bottom: number;
+  sliding?: boolean;
+}
+
+/** Only a slow opening shows the shapes of the last messages, in this conversation's own look.
+ * They stay until the list reaches its reading position. */
+export function ChatSkeleton(props: SkeletonProps) {
   const [late, setLate] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setLate(true), SKELETON_AFTER_MS);
     return () => clearTimeout(timer);
   }, []);
-  return late ? <Bones look={look} top={top} bottom={bottom} /> : null;
+  return late ? <Bones {...props} /> : null;
 }
 
 /**
  * The skeleton's shapes and their pulse, mounted only once it shows: a conversation opens with it waiting, and its
  * pulse started in the opening's first frame for a skeleton that a conversation already held never shows.
  */
-function Bones({ look, top, bottom }: { look: RowLook; top: number; bottom: number }) {
+function Bones({ look, top, bottom, sliding }: SkeletonProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const reduced = useReducedMotion();
@@ -40,7 +43,8 @@ function Bones({ look, top, bottom }: { look: RowLook; top: number; bottom: numb
   return (
     <Animated.View
       entering={reduced ? undefined : FadeIn.duration(160)}
-      exiting={reduced ? undefined : FadeOut.duration(140)}
+      // During the slide the list appears at full contrast. Don't leave a ghost of the skeleton over it.
+      exiting={reduced || sliding ? undefined : FadeOut.duration(140)}
       pointerEvents="none"
       accessible
       accessibilityRole="progressbar"

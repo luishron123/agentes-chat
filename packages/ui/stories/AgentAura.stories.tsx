@@ -6,7 +6,7 @@ const tile = {
   width: 56,
   height: 56,
   borderRadius: 14,
-  background: "var(--bg-subtle, #eee)",
+  background: "var(--tray, var(--sunken))",
 } as const;
 
 const meta = {

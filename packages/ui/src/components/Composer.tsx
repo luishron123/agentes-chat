@@ -35,7 +35,7 @@ import { typeInto } from "../type-into";
 import { Button } from "./Button";
 import { type EmojiPickerLabels, EmojiPickerPopover, type PickerTab } from "./EmojiPicker";
 import { useAutoGrow, useLocked, useStillDefaultText } from "./Field";
-import { modKey } from "./Kbd";
+import { Kbd, modKey } from "./Kbd";
 import { Menu, MenuItem } from "./Menu";
 import { PixelStop } from "./PixelMarks";
 import { Spinner } from "./Skeleton";
@@ -244,21 +244,17 @@ export interface ComposerProps {
   add?: ComposerAddLabels;
 }
 
-/** The "+" and its menu's words. An item shows only where the box has what it does (`onFiles`, `emoji`, …). */
+/**
+ * The "+" and its menu's words. An item shows only where the box has what it does (`onFiles`, `emoji`, …), one line
+ * each: the key that does the same in the text (":", "@", "/") ends its line as a key chip, never a sentence under it.
+ */
 export interface ComposerAddLabels {
   /** The button's name ("Adicionar"). */
   button: string;
   /** Its hover tip, what is in the menu ("Anexar, emoji, agente ou comando"); the name when absent. */
   tip?: string;
-  /** Under the attach item (named by `attachLabel`): "Do computador, ou arraste para cá". */
-  attachText?: string;
-  /** Under the emoji item (named by `emoji.button`): "Ou digite : e o nome". */
-  emojiText?: string;
-  /** With `mentions`: the item that puts an "@" at the caret ("Chamar um agente"), and its line. */
+  /** With `mentions`: the item that puts an "@" at the caret ("Chamar um agente"). */
   mention?: string;
-  mentionText?: string;
-  /** Under the commands item (named by `commands.listLabel`), shown while the box is empty: "Ou digite / no começo". */
-  commandsText?: string;
 }
 
 /**
@@ -384,7 +380,7 @@ export function ComposerFile({
         )}
       </span>
       <span className="ac-composer__file-text">
-        <span className="ac-composer__file-name" title={name}>
+        <span className="ac-composer__file-name ac-captop" title={name}>
           {name}
         </span>
         {(statusLabel || detail) && <span className="ac-composer__file-detail">{statusLabel ?? detail}</span>}
@@ -1273,18 +1269,14 @@ export function Composer({
         }
       >
         {canAttach && (
-          <MenuItem
-            icon="attach"
-            description={add.attachText}
-            onSelect={onAttach ?? (() => fileInput.current?.click())}
-          >
+          <MenuItem icon="attach" onSelect={onAttach ?? (() => fileInput.current?.click())}>
             {attachLabel}
           </MenuItem>
         )}
         {emoji && (
           <MenuItem
             icon="smile"
-            description={add.emojiText}
+            hint={<Kbd aria-hidden="true">:</Kbd>}
             onSelect={() => {
               toPicker.current = true;
             }}
@@ -1293,12 +1285,16 @@ export function Composer({
           </MenuItem>
         )}
         {canCall && (
-          <MenuItem icon="at" description={add?.mentionText} onSelect={callAgent}>
+          <MenuItem icon="at" hint={<Kbd aria-hidden="true">@</Kbd>} onSelect={callAgent}>
             {add?.mention}
           </MenuItem>
         )}
         {canCommand && (
-          <MenuItem icon="bolt" description={add.commandsText} onSelect={() => edit(insertText(value, 0, 0, "/"))}>
+          <MenuItem
+            icon="bolt"
+            hint={<Kbd aria-hidden="true">/</Kbd>}
+            onSelect={() => edit(insertText(value, 0, 0, "/"))}
+          >
             {commands?.listLabel}
           </MenuItem>
         )}

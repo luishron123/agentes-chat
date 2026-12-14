@@ -55,8 +55,8 @@ const DESCRIPTION_LIMIT = { max: FIELD_LIMITS.eventDescription };
 const BACK = "/calendar";
 /** The days the Data rows offer: from today (or the event's own day, earlier), four months ahead. */
 const DAYS_AHEAD = 120;
-/** A participant's face, in the grouped row's leading column. */
-const FACE = 32;
+/** A participant's face, filling the grouped row's leading column. */
+const FACE = GROUPED_ROW.lead;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const hm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;

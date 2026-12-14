@@ -35,6 +35,9 @@ export interface EmptyStateProps {
   mood?: StickerMood;
 }
 
+/** Centred words break into lines of about one length: no last word alone on a line of its own. */
+const EVEN_LINES = { textBreakStrategy: "balanced", lineBreakStrategyIOS: "standard" } as const;
+
 /** The agent's side: whole multiples of the sticker's 64-cell grid at the phones' densities. */
 const AGENT_SIDE = { page: 128, panel: 96 } as const;
 
@@ -93,19 +96,26 @@ export function EmptyState({
           </View>
         </View>
       ) : icon && !inline ? (
-        <View style={[styles.tile, { backgroundColor: colors.sunken, borderColor: colors.line }]}>
+        // The plate, a step off whatever it stands on: the sunken fill was a hole in a dark sheet and gone on the gray.
+        <View style={[styles.tile, { backgroundColor: colors.plate, borderColor: colors.line2 }]}>
           <Icon name={icon} size={24} color={colors.muted} />
         </View>
       ) : null}
       <Text
         variant={inline ? "subhead" : "title"}
         accessibilityRole="header"
-        style={[styles.title, start && styles.startTitle]}
+        {...(start ? null : EVEN_LINES)}
+        style={[styles.title, inline && !start && styles.measure, start && styles.startTitle]}
       >
         {title}
       </Text>
       {subtitle ? (
-        <Text variant="subhead" tone="muted" style={[styles.subtitle, start && styles.startSubtitle]}>
+        <Text
+          variant="subhead"
+          tone="muted"
+          {...(start ? null : EVEN_LINES)}
+          style={[styles.subtitle, start && styles.startSubtitle]}
+        >
           {subtitle}
         </Text>
       ) : null}
@@ -146,6 +156,8 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   title: { textAlign: "center" },
+  // An inline line (a list that didn't load) reads as one centred block with its button, never a line edge to edge.
+  measure: { maxWidth: 300 },
   subtitle: { textAlign: "center", marginTop: 6, maxWidth: 300 },
   action: { flexDirection: "row", alignSelf: "center", marginTop: 20 },
   actionInline: { marginTop: 12 },

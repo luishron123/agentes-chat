@@ -323,7 +323,14 @@ describe("the computer dialog, Cloud: the workspace's own computer", () => {
   test("its computer moving to another server: said so, back in a few minutes, never that it isn't answering", async () => {
     await dialog({
       setup: { state: "ready" },
-      machine: { name: "Acme's computer", kind: "managed", os: "other", online: false, moving: true },
+      machine: {
+        name: "Acme's computer",
+        kind: "managed",
+        os: "other",
+        online: false,
+        moving: true,
+        maintenance: { kind: "moving", since: "", eta: null, detail: null, away: true },
+      },
       desktop: { available: false, reason: "offline" },
       browser: true,
     });

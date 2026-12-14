@@ -8,12 +8,13 @@ import { dialogOpen, press } from "../plays";
 const meta = {
   title: "Web/AI accounts/Mail connect",
   parameters: {
-    covers: { route: "/org/$orgId/connectors", files: ["components/MailConnect.tsx"] },
+    covers: { route: "/org/$orgId/settings/$section", files: ["components/MailConnect.tsx"] },
   },
 } satisfies Meta;
 export default meta;
 
-const STORE = `/org/${ORG_ID}/connectors`;
+/** The app store over Settings › Apps (ADR 0016, addendum of 2026-12-13), at a service's page with `app`. */
+const STORE = `/org/${ORG_ID}/settings/connectors?apps=store`;
 
 /** A server that connects mailboxes: Gmail and Outlook by their sign-in, iCloud and any other by app password. */
 const mailOn = (api: ApiClient) => {
@@ -22,7 +23,7 @@ const mailOn = (api: ApiClient) => {
 };
 
 const connect = (name: string): StoryObj =>
-  screen(`${STORE}?service=mail-${name.toLowerCase()}`, {
+  screen(`${STORE}&app=mail-${name.toLowerCase()}`, {
     prepare: mailOn,
     play: async () => {
       await dialogOpen();

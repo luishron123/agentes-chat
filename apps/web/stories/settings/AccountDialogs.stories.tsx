@@ -27,6 +27,8 @@ const meta = {
 export default meta;
 
 const ACCOUNT = `/org/${ORG_ID}/settings/account`;
+/** Appearance: this device's look and the conversations' (the app icon, the background). */
+const APPEARANCE = `/org/${ORG_ID}/settings/appearance`;
 const GENERAL = `/org/${ORG_ID}/settings/general`;
 const STORAGE = `/org/${ORG_ID}/settings/storage`;
 
@@ -40,8 +42,8 @@ const openFold = async (title: string) => {
   return within(summary?.closest("details") as HTMLElement);
 };
 
-const rowDialog = (title: string, state?: (s: FakeState) => FakeState) =>
-  settingsScreen(ACCOUNT, {
+const rowDialog = (title: string, state?: (s: FakeState) => FakeState, path = ACCOUNT) =>
+  settingsScreen(path, {
     state,
     play: async () => {
       await openRow(title);
@@ -64,8 +66,8 @@ export const AddPassword: StoryObj = rowDialog("Add a password", (s) => {
   return s;
 });
 
-/** This device's app icon: the icons, then the workspace's agents drawn as one. */
-export const AppIcon: StoryObj = rowDialog("App icon");
+/** Appearance › This device's app icon: the icons, then the workspace's agents drawn as one. */
+export const AppIcon: StoryObj = rowDialog("App icon", undefined, APPEARANCE);
 
 /** Delete account, from its fold at the end of Your account. */
 export const DeleteAccount: StoryObj = settingsScreen(ACCOUNT, {
@@ -120,8 +122,8 @@ export const OpenOnComputer: StoryObj = settingsScreen(ACCOUNT, {
   },
 });
 
-/** Background: the one behind every conversation, chosen for oneself. */
-export const Wallpaper: StoryObj = settingsScreen(ACCOUNT, {
+/** Appearance › Background: the one behind every conversation, chosen for oneself. */
+export const Wallpaper: StoryObj = settingsScreen(APPEARANCE, {
   state: (s) => withChatPrefs(s),
   play: async () => {
     await pressInRow("Background", "Choose");

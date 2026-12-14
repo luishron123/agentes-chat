@@ -14,7 +14,7 @@ deliberate rise (a revert) through. `bun scripts/ui-counters.ts --base "$(git me
 - A modal is the kit's `Dialog` or `DetailsDialog`, wide by its `size` (never `width=`), never a `role="dialog"` of its
   own; its × is `CloseButton`. [counter `own-dialogs`, `test/dialog-primitive.test.ts`]
 - A ⋯ is `MoreMenu` [counter `icon-more`]; a fold is `Disclosure`, never `<details>` [counter `raw-details`]; a settings
-  row is `Section` and `SettingRow`, a bulk bar `BulkBar`, never `PrefRow`, `PrefCard`, `CardTitle`, `SelectionBar`
+  row is `Section` and `SettingRow`, a bulk bar `BulkBar`, never `PrefRow`, `CardTitle`, `SelectionBar`
   [counter `legacy-rows`]; the three in `test/dom-guard.test.ts`. Other menus are the kit's `Menu`. [advisory]
 - Padding, margin and gap through tokens (`--space-*`, `--form-gap`, `--row-py`, `--card-pad`). [counters `spacing-raw`
   (any raw px), `spacing-offscale` (off 4/8/12/16/24/32), `hairlines` (a drawn divider), `test/spacing-ratchet.test.ts`]
@@ -42,9 +42,8 @@ deliberate rise (a revert) through. `bun scripts/ui-counters.ts --base "$(git me
 - A new screen, dialog, menu or state gets a story in `stories/<area>/<Screen>.stories.tsx` (title
   `Web/<Area>/<Screen>`): `screen()` in `stories/app.tsx` mounts the real router on the tests' fake server, and `covers`
   names the route and the files whose dialogs and menus the story opens. Look at its picture before calling it done.
-  The pull request gets a `Pictures:` line naming the pictures it means to change. How: `tools/catalog/README.md`.
-  [the Catalog check fails on a story that no longer compiles, and on one this pull request broke; a changed picture
-  is reported, never blocks yet]
+  How: `tools/catalog/README.md`. [a Screenshots check fails on a story that no longer compiles, and on one this pull
+  request broke; a changed picture is listed in its summary and blocks nothing]
 - Change the phone twin (`apps/mobile/src/features`) too, or say why with a `Phone:` line. [advisory]
 
 `bun scripts/ui-check.ts <files>` prints what a change adds against these rules. To run it after each edit, put this in

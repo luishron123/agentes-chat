@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { ORG_ID, screen } from "../app";
-import { joined, withoutAi } from "./setup";
+import { joined, usageNoted, withoutAi } from "./setup";
 
 const meta = {
   title: "Web/Onboarding/Member welcome",
@@ -13,6 +13,7 @@ const meta = {
         "pages/onboarding/AreaStep.tsx",
         "pages/onboarding/AgentStep.tsx",
         "pages/onboarding/AiStep.tsx",
+        "pages/onboarding/UsageNote.tsx",
       ],
     },
   },
@@ -27,6 +28,8 @@ const click = async (name: string | RegExp) =>
 /** A member's step 1 of 2: the work of their own agent. */
 export const WhatWillYourAgentDo: StoryObj = screen(path, { state: () => joined() });
 export const PersonalWorkspace: StoryObj = screen(path, { state: () => joined({ personal: true }) });
+/** Where the law asks first, the product analytics question in the work step's footer. */
+export const UsageDataAsked: StoryObj = screen(path, { state: () => usageNoted(true, joined()) });
 
 /** Step 2 of 2, after one tap on a work. */
 export const MeetTheirAgent: StoryObj = screen(path, {

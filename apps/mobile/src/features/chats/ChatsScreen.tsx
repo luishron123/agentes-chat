@@ -1,21 +1,22 @@
-import { keys, useChannels, useMuteChannel, useRecents, useSidebarView } from "@agenteschat/client";
+import { keys, RECENT_PREFETCH, useChannels, useMuteChannel, useRecents, useSidebarView } from "@agenteschat/client";
 import { canTalk, listsAgent } from "@agenteschat/client/lib/audience";
 import { waitingComputerByAgent } from "@agenteschat/client/lib/machine-outages";
 import { isRightHand, rightHandOf } from "@agenteschat/client/lib/right-hand";
 import { WORKING_POLL_MS } from "@agenteschat/client/lib/working";
 import { isPersonal, modeKey } from "@agenteschat/client/lib/workspace-mode";
 import { useQueryClient } from "@tanstack/react-query";
-import { Stack, useIsFocused } from "expo-router";
+import { Stack, useIsFocused, useNavigation } from "expo-router";
 import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, View } from "react-native";
+import { frameClock } from "@/agent/clock";
+import { afterLaunch } from "@/lib/after-launch";
 import { markFirstRows } from "@/lib/perf";
+import { hydrateSavedChat } from "@/lib/snapshot";
 import { readValueSync, STORED, writeValue } from "@/lib/storage";
 import { useOrg } from "@/providers/org";
 import { useRealtime } from "@/providers/realtime";
 import {
-  FAB_ROOM,
-  Fab,
   type HeaderAction,
   LargeTitleScreen,
   LIST_AVATAR,
@@ -28,6 +29,10 @@ import {
 } from "@/ui";
 import { router } from "@/ui/navigation";
 import { useRowMenus } from "../channel-sectors/menus";
+import { betweenGestures, prepareRecent, prepareScreen } from "../chat/prepare-screen";
+import { useRowMyHandle, useRowNamesComputers } from "../chat/row-data";
+import { useRowEnv } from "../chat/row-env";
+import { whenIdle } from "../chat/screen/reach";
 import { SetupNotice } from "../computer/SetupWait";
 import { chatHref } from "../links/logic";
 import { useOpenStart } from "../me/useStart";
@@ -42,7 +47,7 @@ import { pickOne } from "../shared/PickerSheet";
 import { ChannelTile } from "../shared/parts";
 import { useHiddenAgents, useWorkingNow } from "../shared/queries";
 import { SheetHostProvider } from "../shared/SheetHost";
-import { FAB_HERE, openNew, useTabHeader } from "../shared/tabHeader";
+import { useTabHeader } from "../shared/tabHeader";
 import { alongInAccessory } from "../work-along/logic";
 import { useHasWorkAlong } from "../work-along/WorkAlong";
 import { useSwipeToYouFrame } from "../you-sky/SwipeToYou";
@@ -63,6 +68,7 @@ import {
 import { HomeServerError, HomeServerNotice } from "./HomeServerError";
 import { HomeWidgets } from "./HomeWidgets";
 import { type HidablePart, type HomePart, LAST_PART, setShown, shows } from "./home-layout";
+import { holdChatsHome } from "./home-push";
 import { InvitedNotice } from "./InvitedNotice";
 import {
   agentStarters,
@@ -144,8 +150,7 @@ export function useHidesQuietGeneral(): boolean {
 }
 
 /**
- * Conversas, the home: the large title with Você and "+" (Novo) in the bar (on Android "Novo" is the extended FAB
- * over the list instead), over a light sky, and the right hand's own field under it (no greeting: the home stays
+ * Conversas, the home: the large title with Você and "+" (Novo) in the bar, over a light sky, and the right hand's own field under it (no greeting: the home stays
  * clean). Under the field, the workspace's own computer while it is being prepared, and a notice per computer that went
  * offline with agents waiting for it. Then Início's widgets (the way to
  * Dashboards, ADR 0135 §15), what is pinned on a strip that scrolls sideways (`PinnedStrip`), and Recentes: every
@@ -191,28 +196,76 @@ export function ChatsScreen() {
 const SPLIT_OPTIONS = { headerShown: false };
 const LIST_OPTIONS = { headerShown: true };
 
+/** Losing focus stops the poll and idle preparation without redrawing Home's rows. */
+function HomeFocus({ onFresh, recent }: { onFresh: (keys: ReadonlySet<string>) => void; recent: string }) {
+  const orgId = useOrgId();
+  const qc = useQueryClient();
+  const focused = useIsFocused();
+  const navigation = useNavigation();
+  const opener = useChatOpener();
+  useEffect(() => {
+    if (focused && !opener) return holdChatsHome(navigation);
+  }, [focused, opener, navigation]);
+  const { t, language } = useRowEnv();
+  const myHandle = useRowMyHandle();
+  const names = useRowNamesComputers();
+  // The recent pages are normally in the workspace snapshot or the client's launch prefetch. Parse their
+  // first visible words while idle, without mounting a screen, starting requests or marking anything read.
+  useEffect(() => {
+    if (!focused || !recent) return;
+    const ids = recent.split(" ");
+    const idle = betweenGestures(frameClock, whenIdle);
+    let cancelCode: (() => void) | undefined;
+    let cancelHydrate: (() => void) | undefined;
+    let cancel = afterLaunch(() => {
+      cancelCode = prepareScreen(idle);
+      // Hydrate top recent tier-2 snapshots lazily during idle turns so their markdown is also pre-parsed before tap.
+      let idx = 0;
+      const hydrateNext = () => {
+        if (idx >= ids.length) return;
+        const id = ids[idx++];
+        if (id) hydrateSavedChat(orgId, id);
+        if (idx < ids.length) cancelHydrate = idle(hydrateNext);
+      };
+      cancelHydrate = idle(hydrateNext);
+      cancel = prepareRecent(qc, orgId, ids, { t, language, myHandle, names }, idle);
+    });
+    return () => {
+      cancelCode?.();
+      cancelHydrate?.();
+      cancel();
+    };
+  }, [focused, recent, orgId, qc, t, language, myHandle, names]);
+  // What the person chose to open when the app starts goes over Conversas, once (ADR 0108).
+  useOpenStart(focused);
+  // A team just made from Lodi's card: its conversations come in once, the next time Conversas shows.
+  useEffect(() => {
+    if (!focused) return;
+    const keys = teamArrivals.takeFresh();
+    if (keys.size > 0) onFresh(keys);
+  }, [focused, onFresh]);
+  // With the socket open, every run's start and end arrives as agent.status.
+  const socketOpen = useRealtime().status === "open";
+  useEffect(() => {
+    if (!focused || socketOpen) return;
+    const timer = setInterval(() => void qc.invalidateQueries({ queryKey: keys.working(orgId) }), WORKING_POLL_MS);
+    return () => clearInterval(timer);
+  }, [focused, socketOpen, qc, orgId]);
+  return null;
+}
+
 function Home() {
   const { t } = useTranslation();
   const orgId = useOrgId();
   const { org } = useOrg();
   const hideGeneral = useHidesQuietGeneral();
-  const qc = useQueryClient();
-  const focused = useIsFocused();
-  // What the person chose to open when the app starts goes over Conversas, once (ADR 0108).
-  useOpenStart(focused);
-  // A team just made from Lodi's card: its conversations come in once, the next time Conversas shows.
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
-  useEffect(() => {
-    if (!focused) return;
-    const keys = teamArrivals.takeFresh();
-    if (keys.size > 0) setFresh(keys);
-  }, [focused]);
   const tabHeader = useTabHeader();
   // A swipe to the right opens You through the workspace's sky (ADR 0035); the bar's mark plays the same.
   const swipeToYou = useSwipeToYouFrame();
   const dir = useDirectory();
   // A team's Conversas lists its conversations by latest activity or by the person's sections: the choice is a glass button beside
-  // "+" that opens the system's menu (Android: the app's picker, beside the mark, "+" being the FAB). Its icon stays
+  // "+" that opens the system's menu (Android: the app's picker). Its icon stays
   // the same whichever view is on (one that changed with the choice read as a different button each time); the menu's
   // check says which.
   const personal = isPersonal(org);
@@ -294,15 +347,6 @@ function Home() {
     [muteChannel],
   );
 
-  // Who is working: with the socket open, every run's start and end comes as `agent.status` and reads it again; the
-  // poll is for a socket that isn't there.
-  const socketOpen = useRealtime().status === "open";
-  useEffect(() => {
-    if (!focused || socketOpen) return;
-    const timer = setInterval(() => void qc.invalidateQueries({ queryKey: keys.working(orgId) }), WORKING_POLL_MS);
-    return () => clearInterval(timer);
-  }, [focused, socketOpen, qc, orgId]);
-
   const outages = useMachineOutages();
   const offline = useMemo(() => waitingComputerByAgent(outages.outages), [outages.outages]);
   const { hidden } = useHiddenAgents();
@@ -326,8 +370,7 @@ function Home() {
   );
   // What an agent's row or face says instead of its last message, for the agents never talked to as well (a pinned
   // one stands on the strip).
-  const withStarters = useMemo(() => [...list.rows, ...starters], [list.rows, starters]);
-  const agentStates = useAgentRowStates(withStarters, work, waiting.items, offline);
+  const agentStateOf = useAgentRowStates(work, waiting.items, offline);
   const pins = usePins();
   // Recentes: every conversation by its latest activity, the pinned ones in their place (the strip holds the pins);
   // with the strip turned off, Favoritos lead it, each with a small pin.
@@ -420,7 +463,7 @@ function Home() {
   // closed section.
   let live = 0;
   const strip = (pinsShown ? pinnedRows(pinned.rows, starters, pins.favorites) : []).map((r): PinnedItem => {
-    const facts = factsOf(r, agentStates.get(r.key));
+    const facts = factsOf(r, agentStateOf(r));
     const moves = !collapsed.includes("pinned") && facts.face === "run" && live < LIVE_ROWS;
     if (moves) live++;
     return { row: r, facts, live: moves };
@@ -476,7 +519,7 @@ function Home() {
               >
                 <HomeRow
                   row={r}
-                  facts={factsOf(r, agentStates.get(r.key))}
+                  facts={factsOf(r, agentStateOf(r))}
                   divider={!kept && i > 0}
                   live={!closed && live++ < LIVE_ROWS}
                   pinLabel={menus.pinLabelOf(r)}
@@ -538,7 +581,7 @@ function Home() {
               <LandRow key={r.key} land={load.landing} fresh={fresh.has(r.key)} index={2 + i} moves>
                 <HomeRow
                   row={r}
-                  facts={factsOf(r, agentStates.get(r.key))}
+                  facts={factsOf(r, agentStateOf(r))}
                   divider={i > 0}
                   live={!collapsed.includes("recent") && live++ < LIVE_ROWS}
                   pinLabel={menus.pinLabelOf(r)}
@@ -567,20 +610,20 @@ function Home() {
       below={empty || failed ? undefined : <Greeting after={ask} />}
       pull={pull}
       frame={swipeToYou}
-      // Android: "Novo" is the extended FAB over the list's foot (no "+" in the bar), in the screen's fixed layer over
-      // its foot, which hands it the list: it folds to its glyph once the large title has scrolled away. The list keeps
-      // its room at its end.
-      {...(FAB_HERE
-        ? {
-            bottomInset: FAB_ROOM,
-            pastEnd: (scroll) => (
-              <Fab icon="plus" label={t("mobile.new.title")} extended scroll={scroll} onPress={openNew} />
-            ),
-          }
-        : peekers
-          ? { pastEnd: (scroll) => <TeamPeek scroll={scroll} agents={peekers} /> }
-          : {})}
+      {...(peekers ? { pastEnd: (scroll) => <TeamPeek scroll={scroll} agents={peekers} /> } : {})}
     >
+      <HomeFocus
+        onFresh={setFresh}
+        recent={
+          !opener
+            ? recent
+                .slice(0, RECENT_PREFETCH)
+                .filter((r) => r.kind === "dm" || r.kind === "channel")
+                .map((r) => r.channelId)
+                .join(" ")
+            : ""
+        }
+      />
       {opener ? <OpenFirstChat channelId={first?.channelId ?? null} threadId={first?.threadId ?? null} /> : null}
       {/* Being deleted, its line comes first and alone: its work stopped, nothing else is news (ADR 0088 §7). */}
       {org?.deletion ? (

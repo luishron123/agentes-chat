@@ -146,6 +146,19 @@ function zip(files: Record<string, string | Uint8Array>, options: { zip64?: bool
 
 const skillDeps = () => ({ db: f.db, blobs: f.artifactDeps.blobs, resolveHost: async () => ["140.82.112.3"] });
 
+test("a 66 MiB sound kit is kept, including its last byte", async () => {
+  f = await setup();
+  const data = new Uint8Array(66 * 1024 * 1024);
+  data[data.length - 1] = 42;
+  const path = "sounds/kit.wav";
+  const skill = await importSkillZip(skillDeps(), f.owner.id, f.org.id, zip({ "SKILL.md": SKILL_MD, [path]: data }));
+  expect(skill.files).toMatchObject([{ path, size: data.length, status: "stored" }]);
+  const [stored] = await f.db.select().from(schema.skillFiles).where(eq(schema.skillFiles.skillId, skill.id));
+  if (!stored?.blobKey) throw new Error("missing sound kit");
+  const store = await f.artifactDeps.blobs.forConfig(f.org.id, stored.storageConfigId);
+  expect((await store.get(stored.blobKey))?.body.at(-1)).toBe(42);
+});
+
 /** acme/skills as its archive holds it: under the archive's own folder, a skill with a skill inside, two more. */
 const REPOSITORY = {
   "skills-main/README.md": "# Skills",
@@ -1251,7 +1264,7 @@ describe("runtime", () => {
     );
     expect(steps[3]?.content).toContain("It is too large to show you here (max 3.6 MB).");
     expect(steps[4]).toMatchObject({ isError: true });
-    expect(steps[4]?.content).toContain("huge.webp (40.0 MB) was not kept: a skill keeps up to 40 MB of images");
+    expect(steps[4]?.content).toContain("huge.webp (128.0 MB) was not kept: a skill keeps up to 128 MB of images");
   });
 
   test("denying the tools hides them; other orgs never see the skill", async () => {

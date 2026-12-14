@@ -848,9 +848,11 @@ describe("alerts", () => {
     expect(prompt).toContain("cair 20% abaixo de ontem");
     const alerts = await notificationsOf(f, "widget_alert");
     expect(alerts).toHaveLength(1);
+    // Nothing to decide: an unread notice, never "Waiting on you".
     expect(alerts[0]).toMatchObject({
       userId: f.owner.id,
-      waiting: true,
+      waiting: false,
+      readAt: null,
       source: { widgetId: on.id, dashboardId: b.id, agentId: f.agent.id, label: "Vendas hoje" },
     });
     expect(String(alerts[0]?.latest.text)).toContain("caíram 25%");

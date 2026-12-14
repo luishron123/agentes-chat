@@ -11,6 +11,7 @@ import { ActorAvatar } from "@/components/AgentAvatar";
 import { useChannelActions } from "@/components/channel-actions";
 import { useOrg } from "@/components/org-context";
 import { SideSection } from "@/components/SideColumn";
+import { useThreadWork } from "@/components/threads/ThreadBits";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useNow } from "@/hooks/useNow";
 
@@ -83,6 +84,7 @@ export function ChannelThreadsSection({ channelId, read }: { channelId: string; 
         {threads.slice(0, THREADS).map((thread) => (
           <SideLine
             key={thread.id}
+            thread={thread}
             author={thread.rootAuthor}
             authorName={starter(thread)}
             title={titleOf(thread)}
@@ -139,6 +141,7 @@ export function ChannelPinsSection({ read }: { read: ChannelSideRead }) {
  * message) in the faces' place, its one line cut with "…" and when, a line under it.
  */
 function SideLine({
+  thread,
   author,
   authorName,
   title,
@@ -147,6 +150,7 @@ function SideLine({
   sub,
   onOpen,
 }: {
+  thread?: ThreadInfo;
   author: { type: string; id: string | null };
   authorName: string;
   title: string;
@@ -155,11 +159,17 @@ function SideLine({
   sub: ReactNode;
   onOpen: () => void;
 }) {
+  const work = useThreadWork(thread);
   return (
     <li>
       <Button variant="ghost" className="side-row side-row--press" title={title} onClick={onOpen}>
         {(author.type === "person" || author.type === "agent") && author.id ? (
-          <ActorAvatar actor={{ type: author.type, id: author.id }} name={authorName} size="sm" />
+          <ActorAvatar
+            actor={{ type: author.type, id: author.id }}
+            name={authorName}
+            size="sm"
+            running={work?.agentId === author.id}
+          />
         ) : (
           <Avatar size="sm" name={authorName} />
         )}

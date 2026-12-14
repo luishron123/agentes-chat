@@ -19,10 +19,10 @@ test("words and their actions are action lines: the actions under the words when
   expect(rule(layout, ".machine-page__agents")).toContain("container-type: inline-size");
   const blocks = await sheet("components/blocks/blocks.css");
   expect(rule(blocks, ".live-block__head")).toContain("gap: var(--space-2) var(--space-4)");
+  // A search result's "Ir para" ends its name's line: no column of its own beside the words, at any width.
   const search = await sheet("components/search/search.css");
-  expect(search).toContain(
-    "@media (max-width: 640px) {\n  .search-result {\n    grid-template-columns: minmax(0, 1fr);",
-  );
+  expect(rule(search, ".search-result .ac-msg__head > .ac-msg__aside")).toContain("margin-inline-start");
+  expect(rule(search, ".search-result")).not.toContain("grid-template-columns");
   const review = await sheet("pages/new-agent.css");
   expect(rule(review, ".newag__rv")).toBeTruthy();
   expect(review).toContain('grid-template-areas: "k end" "v v";');

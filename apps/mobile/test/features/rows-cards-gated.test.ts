@@ -6,6 +6,8 @@ const src = (path: string) => readFileSync(join(import.meta.dir, "../../src", pa
 
 describe("an agent's row mounts only the cards its message carries", () => {
   const row = src("features/chat/MessageRow.tsx");
+  // Whitespace-blind: the formatter rewraps a gate when the row's nesting changes.
+  const flatRow = row.replace(/\s+/g, " ");
 
   test("each card with queries, the directory or a clock of its own is drawn only on a message that has it", () => {
     for (const gate of [
@@ -25,14 +27,14 @@ describe("an agent's row mounts only the cards its message carries", () => {
       "{isAgent && viewRefsOf(meta).length > 0 ? <ViewChips message={m} /> : null}",
       "{isAgent && teamChecksOf(meta).length > 0 ? <TeamChecks message={m} /> : null}",
       "{isAgent && reachOf(meta).length > 0 ? <ReachLines message={m} /> : null}",
-      "{!m.local && works?.length ? <HandedWorkLines message={m} works={works} /> : null}",
+      "{!m.local && works?.length ? <HandedWorkLines message={m} works={works} before={before} /> : null}",
       "{isAgent && agentProposalOf(meta) ? <ProposalCard message={m} /> : null}",
       "{isAgent && teamProposalOf(meta) ? <TeamCard message={m} /> : null}",
       "{isAgent && actionCardOf(meta) ? <OfferCard message={m} /> : null}",
       "{isAgent && messageProposalCards(meta).length > 0 ? <InstructionProposals message={m} /> : null}",
       "{isAgent && teamWeekCardOf(meta) ? <TeamWeek message={m} /> : null}",
     ])
-      expect({ gate, drawn: row.includes(gate) }).toEqual({ gate, drawn: true });
+      expect({ gate, drawn: flatRow.includes(gate) }).toEqual({ gate, drawn: true });
     expect(row).toContain(
       'actionKind === "settings_proposal" || actionKind === "workspace_action" || actionKind === "rule_choice";',
     );
@@ -111,7 +113,7 @@ describe("a reply's buttons to the pages it sent on the outside chat open the sa
       /const computer = useWatchableComputer\(agentId\);\s*if \(!agent \|\| !computer\) return null;/,
     );
     expect(chips).toContain("if (!issue.data || issue.data.id !== id) return null;");
-    // A long title wraps instead of being cut on one line.
-    expect(chips).toMatch(/numberOfLines=\{3\}>\s*\{title\}/);
+    // A long title wraps whole, never cut (it is what the button opens), a path in it after its slashes.
+    expect(chips).toMatch(/style=\{\[styles\.fit, styles\.bold\]\}>\s*\{breaksAfterSlashes\(title\)\}/);
   });
 });

@@ -1,6 +1,6 @@
 import { mixHex } from "@agenteschat/ui/agent/engine";
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, Pressable, Text as RNText, StyleSheet, View } from "react-native";
 import Animated, {
@@ -10,9 +10,10 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { BUTTON_SIZES, type ButtonSize, buttonLabel, disabledLook, primaryLook, slopOf, TINT_TEXT } from "./Button";
+import { BUTTON_SIZES, type ButtonSize, buttonLabel, primaryLook, slopOf, TINT_TEXT } from "./Button";
 import { haptics } from "./haptics";
 import { PRESS_IN, PRESS_OUT } from "./PressScale";
+import { disabledButton } from "./palette";
 import { motion, useTheme } from "./theme";
 import { CHROME_MAX_SCALE } from "./type-scale";
 
@@ -58,7 +59,7 @@ export const OWN_HOLD = "own-hold";
  * stop, nothing asked. With reduced motion the fill is
  * linear (it shows time passing) with one tap at the start. No icon: the words are the button. On Android it keeps its
  * size (the fill alone answers the finger), the taps are the success one alone (`haptics.light` plays nothing there),
- * and disabled it takes Material's colors as `Button` does.
+ * and it uses the same disabled colors as a primary button.
  */
 export function HoldButton({
   label,
@@ -71,8 +72,8 @@ export function HoldButton({
   const theme = useTheme();
   const { t } = useTranslation();
   const ink = primaryLook(theme);
+  const off = disabledButton(theme.colors, disabled);
   const look = tint ? { ...ink, gradient: [tint, tint] as const, text: TINT_TEXT } : ink;
-  const off = ANDROID && disabled ? disabledLook(theme.colors) : null;
   const s = BUTTON_SIZES[size];
   const fill = useSharedValue(0);
   const press = useSharedValue(0);
@@ -81,10 +82,10 @@ export function HoldButton({
   const confirmRef = useRef(onConfirm);
   confirmRef.current = onConfirm;
 
-  const stopTicks = () => {
+  const stopTicks = useCallback(() => {
     for (const tick of ticks.current) clearTimeout(tick);
     ticks.current = [];
-  };
+  }, []);
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
@@ -108,7 +109,7 @@ export function HoldButton({
       confirmRef.current();
     }, durationMs);
   };
-  const stop = () => {
+  const stop = useCallback(() => {
     if (!timer.current) return;
     clearTimeout(timer.current);
     timer.current = null;
@@ -116,7 +117,11 @@ export function HoldButton({
     cancelAnimation(fill);
     fill.value = withTiming(0, LET_GO);
     if (!ANDROID) press.value = theme.reducedMotion ? 0 : withTiming(0, PRESS_OUT);
-  };
+  }, [fill, press, stopTicks, theme.reducedMotion]);
+  // A pending approval may become unavailable while the finger is still down.
+  useEffect(() => {
+    if (disabled) stop();
+  }, [disabled, stop]);
 
   const fillStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: fill.value }] }));
   const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 - 0.03 * press.value }] }));
@@ -132,7 +137,7 @@ export function HoldButton({
           boxShadow: look.shadow,
           alignSelf: "stretch",
           maxWidth: "100%",
-          opacity: disabled && !ANDROID ? 0.5 : 1,
+          backgroundColor: off?.fill,
         },
         pressStyle,
       ]}
@@ -149,11 +154,7 @@ export function HoldButton({
         hitSlop={slopOf(s.height)}
         style={[styles.face, { borderRadius: s.radius, paddingHorizontal: s.padding }]}
       >
-        {off ? (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: off.fill }]} />
-        ) : (
-          <LinearGradient colors={look.gradient} style={StyleSheet.absoluteFill} />
-        )}
+        {off ? null : <LinearGradient colors={look.gradient} style={StyleSheet.absoluteFill} />}
         {/* The sweep: the fill 30% toward the page (black under a tint), so the words keep their contrast over it. */}
         <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: "left" }, fillStyle]} pointerEvents="none">
           <LinearGradient
@@ -165,7 +166,7 @@ export function HoldButton({
         {/* A long translation wraps inside the padding rather than ending in … on a narrow card. */}
         <RNText
           maxFontSizeMultiplier={CHROME_MAX_SCALE}
-          style={[buttonLabel(s), styles.words, { color: off ? off.text : look.text }]}
+          style={[buttonLabel(s), styles.words, { color: off?.text ?? look.text }]}
         >
           {label}
         </RNText>

@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 use tauri::utils::config::BackgroundThrottlingPolicy;
-use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
+use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, PermissionKind, PermissionResponse};
 use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, Theme, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
@@ -51,6 +51,19 @@ fn same_site(url: &Url, site: &Url) -> bool {
     url.scheme() == site.scheme()
         && url.host_str() == site.host_str()
         && url.port_or_known_default() == site.port_or_known_default()
+}
+
+/// A call's microphone, camera and screen go only to the server open now, never to another page the window shows
+/// (the bot check's): allowed without the web view's own prompt (the system's per-app prompt still shows once), and
+/// refused anywhere else. Every other permission keeps the web view's own behavior.
+fn media_permission(kind: PermissionKind, page: Option<&Url>, site: Option<&Url>) -> PermissionResponse {
+    match kind {
+        PermissionKind::Microphone | PermissionKind::Camera | PermissionKind::DisplayCapture => match (page, site) {
+            (Some(page), Some(site)) if same_site(page, site) => PermissionResponse::Allow,
+            _ => PermissionResponse::Deny,
+        },
+        _ => PermissionResponse::Default,
+    }
 }
 
 /// This computer's system, as `window.__agentesDesktop.platform` names it for the site.
@@ -257,6 +270,34 @@ pub fn go_to(app: &AppHandle, url: Url) -> Result<(), String> {
     front(app)
 }
 
+/// Enlarges macOS `NSURLCache.sharedURLCache` (default is tiny ~4 MiB RAM / ~20 MiB disk) so WebKit keeps
+/// bundled JS chunks, fonts, avatars, and API responses hot across conversation switches.
+#[cfg(target_os = "macos")]
+fn tune_url_cache() {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject};
+    // SAFETY: `NSURLCache.sharedURLCache` is standard Foundation API; null-checked before messaging.
+    unsafe {
+        let Some(cls) = AnyClass::get(c"NSURLCache") else {
+            return;
+        };
+        let cache: *mut AnyObject = msg_send![cls, sharedURLCache];
+        if cache.is_null() {
+            return;
+        }
+        let mem: usize = 64 * 1024 * 1024;
+        let disk: usize = 256 * 1024 * 1024;
+        let cur_mem: usize = msg_send![cache, memoryCapacity];
+        if cur_mem < mem {
+            let _: () = msg_send![cache, setMemoryCapacity: mem];
+        }
+        let cur_disk: usize = msg_send![cache, diskCapacity];
+        if cur_disk < disk {
+            let _: () = msg_send![cache, setDiskCapacity: disk];
+        }
+    }
+}
+
 /// Makes the window, its site web view on `page` (blank when None), the cover and its bookkeeping.
 fn build(app: &AppHandle, page: Option<Url>) -> Result<(), String> {
     let splash = page.is_some();
@@ -264,11 +305,19 @@ fn build(app: &AppHandle, page: Option<Url>) -> Result<(), String> {
         Some(page) => page,
         None => BLANK.parse().map_err(|_| "not a URL")?,
     };
+    #[cfg(target_os = "macos")]
+    tune_url_cache();
+    let cache_preload = if matches!(start.scheme(), "http" | "https") {
+        crate::cache::preload_script(app, &start.origin().ascii_serialization())
+    } else {
+        String::new()
+    };
     let on_nav = app.clone();
     let on_new = app.clone();
     let on_download = app.clone();
     let on_load = app.clone();
     let on_title = app.clone();
+    let on_permission = app.clone();
     let saved = crate::window_state::load(app);
     let size = (saved.width.unwrap_or(1240.0), saved.height.unwrap_or(800.0));
     let place = crate::window_state::restore(app, &saved, size.0, size.1);
@@ -314,15 +363,18 @@ fn build(app: &AppHandle, page: Option<Url>) -> Result<(), String> {
         // (`renderer`, and Linux's `system` facts: graphics.rs), and that this computer's settings are the app's own
         // screens (`settings`, ADR 0265: the site lists them and asks for one with `this_mac` `settings`), and for its
         // error reports the system's version (macOS: a web view's user agent says 10.15.7 on every one) and the
-        // chip the app runs on, and that the app says when its window can be seen (`seen`, Windows: seen.rs);
-        // nothing else.
+        // chip the app runs on, and that the app says when its window can be seen (`seen`, Windows: seen.rs), and that
+        // it catches a connector's sign-in that comes back to this computer (`connectorRelay`, oauth_relay.rs), and
+        // that the window has no title bar of the system's and its page draws the window's buttons (`windowButtons`,
+        // Windows: title_bar.rs); nothing else.
         .initialization_script(format!(
-            "window.__agentesDesktop = Object.freeze({{ version: {version:?}, platform: {PLATFORM:?}, servers: true, files: true, connectorReturn: true, signedInLink: true, workspaces: true, appIcon: true, settings: 1, renderer: {renderer:?}, system: {system}, osVersion: {os_version}, arch: {arch:?}, seen: {seen} }});",
+            "window.__agentesDesktop = Object.freeze({{ version: {version:?}, platform: {PLATFORM:?}, servers: true, files: true, connectorReturn: true, signedInLink: true, workspaces: true, appIcon: true, settings: 1, connectorRelay: true, cache: true, renderer: {renderer:?}, system: {system}, osVersion: {os_version}, arch: {arch:?}, seen: {seen}, windowButtons: {window_buttons} }});\n{cache_preload}",
             renderer = crate::graphics::renderer(),
             system = serde_json::to_string(&crate::graphics::system()).unwrap_or_else(|_| "null".into()),
             os_version = serde_json::to_string(&crate::prepare::system_version()).unwrap_or_else(|_| "null".into()),
             arch = std::env::consts::ARCH,
             seen = cfg!(target_os = "windows"),
+            window_buttons = crate::title_bar::OWN_BAR,
         ))
         .on_navigation(move |url| match route_now(&on_nav, url) {
             Route::Stay => true,
@@ -363,9 +415,13 @@ fn build(app: &AppHandle, page: Option<Url>) -> Result<(), String> {
             // The page's own sizes follow the zoom (desktop.css), and the bar knows about full screen.
             PageLoadEvent::Finished => {
                 page_loaded();
+                crate::title_bar::page_loaded(&on_load, LABEL);
                 fit_page(&on_load);
                 crate::cover::site_loaded(&on_load, &page);
             }
+        })
+        .on_permission_request(move |view, kind| {
+            media_permission(kind, view.url().ok().as_ref(), site(&on_permission).as_ref())
         })
         .on_download(move |_, event| match event {
             DownloadEvent::Requested { destination, .. } => match downloads_path(&on_download, destination) {
@@ -393,8 +449,10 @@ fn build(app: &AppHandle, page: Option<Url>) -> Result<(), String> {
         Some(p) => builder.position(p.x, p.y),
         None => builder.center(),
     };
+    // No title bar of the system's: the pages draw the bar and the window's buttons (title_bar.rs, ADR 0306). Its
+    // shadow stays, and with it Windows 11's rounded corners and the resizing borders.
     #[cfg(target_os = "windows")]
-    let builder = builder.zoom_hotkeys_enabled(true);
+    let builder = builder.zoom_hotkeys_enabled(true).decorations(false);
     #[cfg(target_os = "macos")]
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
@@ -408,7 +466,14 @@ fn build(app: &AppHandle, page: Option<Url>) -> Result<(), String> {
     {
         let app = app.clone();
         let _ = built.with_webview(move |view| {
-            use webkit2gtk::WebViewExt;
+            use webkit2gtk::{SettingsExt, WebViewExt};
+            // WebKitGTK keeps getUserMedia and WebRTC off unless asked: a call's microphone, camera and media
+            // (allowed per origin by `media_permission`). A system without the WebRTC plugins still has no
+            // RTCPeerConnection, and the site offers the browser instead.
+            if let Some(settings) = view.inner().settings() {
+                settings.set_enable_media_stream(true);
+                settings.set_enable_webrtc(true);
+            }
             view.inner().connect_web_process_terminated(move |view, reason| {
                 crate::health::note(&app, &format!("the web process of {LABEL} ended ({reason:?}): loading it again"));
                 crate::cover::show(&app);
@@ -426,6 +491,7 @@ fn build(app: &AppHandle, page: Option<Url>) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     if let Ok(hwnd) = built.hwnd() {
         crate::seen::follow(app, hwnd.0 as isize);
+        crate::snap::attach(app, hwnd.0 as isize);
     }
     // A new window starts with the bundle's icon on Windows and Linux: the person's pick (ADR 0179).
     crate::app_icon::show(app);
@@ -484,6 +550,8 @@ fn reload_when_renderer_ends(app: AppHandle, view: &tauri::webview::PlatformWebv
                     &app,
                     &format!("the web process of {LABEL} ended again ({:#010x}): left as it is", code as u32),
                 );
+                // That page draws no window buttons: the system's come back with their bar.
+                crate::title_bar::page_unknown(&app, "WebView2's own page shows");
                 return Ok(());
             }
             last_reload.set(Some(Instant::now()));
@@ -509,10 +577,46 @@ pub fn window_title(title: &str) -> &str {
     }
 }
 
+/// The window's inner size in points. In points, never pixels: a web view's size, and the share of the window it keeps
+/// as the window resizes, are worked out in points with the window's scale at the moment it is made or resized. A size
+/// read in pixels is right only while that scale is the one it was read with; when it isn't, a web view is twice the
+/// window on a 2x screen, its content off in a corner.
+pub fn window_points(window: &tauri::Window) -> tauri::Result<tauri::LogicalSize<f64>> {
+    Ok(window.inner_size()?.to_logical(window.scale_factor()?))
+}
+
+/// Every web view showing in the window takes the window's size again, in points. tao (macOS) reports a resize in
+/// pixels of the scale at that moment, and Tauri sizes the web views with the scale when it handles it: a window that
+/// opens on a display of another scale than the main one (a 1x display beside a 2x built-in one) gets the site laid
+/// out at twice (or half) its size, the sign-in off in a corner. The scale change is reported after that resize, so
+/// this runs on it. Views put away at size 0 (the cover, the app layer) stay so.
+pub fn refit(window: &tauri::Window) {
+    let (Ok(points), Ok(scale)) = (window_points(window), window.scale_factor()) else { return };
+    for view in window.webviews() {
+        let Ok(size) = view.size() else { continue };
+        if size.width == 0 || size.height == 0 {
+            continue;
+        }
+        let now = size.to_logical::<f64>(scale);
+        if off_window(now, points) {
+            let (label, w, h, pw, ph) = (view.label(), now.width, now.height, points.width, points.height);
+            let what = format!("{label} was {w:.0}x{h:.0} pt in a {pw:.0}x{ph:.0} pt window: fitted again");
+            crate::health::note(window.app_handle(), &what);
+            let _ = view.set_size(points);
+        }
+    }
+}
+
+/// A web view more than a point off the window's size, either way. Sizes in points.
+fn off_window(view: tauri::LogicalSize<f64>, window: tauri::LogicalSize<f64>) -> bool {
+    (view.width - window.width).abs() > 1.0 || (view.height - window.height).abs() > 1.0
+}
+
 /// Tells the page the zoom (`--app-zoom`: its title bar stays 48pt and level with the window's buttons) and
 /// whether the window is full screen (no room kept for the buttons then), and puts the buttons back in the
 /// bar's middle (a resize or full screen lays them out anew). AppKit is touched on the main thread. The page hears
-/// only a change: a live resize calls this for every frame, and each script run costs the page a style pass.
+/// only a change: a live resize calls this for every frame, and each script run costs the page a style pass. On
+/// Windows the window's pages hear whether it is maximized (title_bar.rs).
 pub fn fit_page(app: &AppHandle) {
     keep_lights(app);
     let handle = app.clone();
@@ -521,6 +625,7 @@ pub fn fit_page(app: &AppHandle) {
         let full = window.as_ref().is_some_and(in_full_screen);
         // The app layer draws its own title bar: it hears full screen too.
         crate::app_layer::full_screen(&handle, full);
+        crate::title_bar::tell(&handle);
         let Some(page) = handle.get_webview(LABEL) else { return };
         let zoom = crate::menus::current_zoom(&handle).to_string();
         let mut told = PAGE_TOLD.lock().unwrap_or_else(|e| e.into_inner());
@@ -572,7 +677,8 @@ pub fn in_full_screen(window: &tauri::Window) -> bool {
 /// a new title, focus, the cover going): now, on the next turn of the main loop, and once more a moment after the
 /// last call (a new title's layout pass can come after both). Nothing in full screen (no buttons). A live resize
 /// calls this for every frame: while a placement waits for the main thread, more calls add nothing, and one timer
-/// thread, pushed back by each call, does the later one.
+/// thread, pushed back by each call, does the later one. On Windows, where the pages draw the buttons, the window that
+/// answers for the maximize button goes back over it and over the web views (snap.rs).
 pub fn keep_lights(app: &AppHandle) {
     #[cfg(target_os = "macos")]
     {
@@ -590,7 +696,10 @@ pub fn keep_lights(app: &AppHandle) {
         }
         lights_later(app);
     }
-    #[cfg(not(target_os = "macos"))]
+    // Windows: the window over the page's maximize button follows it, above the web views (snap.rs).
+    #[cfg(target_os = "windows")]
+    crate::snap::place(app);
+    #[cfg(target_os = "linux")]
     let _ = app;
 }
 
@@ -1049,8 +1158,9 @@ const MAX_WAITING: usize = 16;
 /// Organizations in the Go menu (⌘⌥1–9 for the first nine).
 const MAX_ORGS: usize = 20;
 const PREF_TABS: &[&str] = &["folders", "tools", "updates", "servers"];
-/// The System Settings lists a page may open (control/this-mac.ts `PRIVACY_PANES`): a voice message, Wi-Fi pairing.
-const PRIVACY_PANES: &[&str] = &["microphone", "network"];
+/// The System Settings lists a page may open (control/this-mac.ts `PRIVACY_PANES`): a call or a voice message, a
+/// call's camera, Wi-Fi pairing.
+const PRIVACY_PANES: &[&str] = &["microphone", "camera", "network"];
 
 /// The app layer's route for an older site's `prefs{tab}` (ADR 0265): the tabs became sections of This computer's
 /// settings. `servers` is the server here's section when it runs here, else the app's own list of servers.
@@ -1160,6 +1270,19 @@ fn checked(request: &Value) -> Result<Value, String> {
             Ok(out)
         }
         Some("reconnect") => Ok(json!({ "kind": "reconnect", "orgId": org()? })),
+        // A connector's sign-in through this computer (oauth_relay.rs): only its state's hash, and for `relayOpen`
+        // an https page and the app's id it is for.
+        Some(kind @ ("relayArm" | "relayOpen")) => {
+            let hash = text("stateHash").filter(|h| crate::oauth_relay::is_state_hash(h)).ok_or("bad state")?;
+            if kind == "relayArm" {
+                return Ok(json!({ "kind": kind, "stateHash": hash }));
+            }
+            let url = text("url").filter(|u| u.len() <= 8192 && u.starts_with("https://")).ok_or("bad url")?;
+            let device = text("deviceId")
+                .filter(|d| d.len() == 32 && d.bytes().all(|b| b.is_ascii_hexdigit()))
+                .ok_or("bad device")?;
+            Ok(json!({ "kind": kind, "stateHash": hash, "url": url, "deviceId": device }))
+        }
         Some("prefs") => match text("tab") {
             Some(tab) if PREF_TABS.contains(&tab) => Ok(json!({ "kind": "prefs", "tab": tab })),
             _ => Err("unknown tab".into()),
@@ -1235,6 +1358,20 @@ fn checked(request: &Value) -> Result<Value, String> {
             }
             Ok(out)
         }
+        Some("cacheGet") => {
+            let key = text("key").filter(|k| crate::cache::file_for_key(k).is_some()).ok_or("bad cache key")?;
+            Ok(json!({ "kind": "cacheGet", "key": key }))
+        }
+        Some("cacheSet") => {
+            let key = text("key").filter(|k| crate::cache::file_for_key(k).is_some()).ok_or("bad cache key")?;
+            let value = text("value").filter(|v| v.len() <= crate::cache::MAX_VALUE_BYTES).ok_or("bad cache value")?;
+            Ok(json!({ "kind": "cacheSet", "key": key, "value": value }))
+        }
+        Some("cacheRemove") => {
+            let key = text("key").filter(|k| crate::cache::file_for_key(k).is_some()).ok_or("bad cache key")?;
+            Ok(json!({ "kind": "cacheRemove", "key": key }))
+        }
+        Some("cacheClear") => Ok(json!({ "kind": "cacheClear" })),
         _ => Err("unknown request".into()),
     }
 }
@@ -1445,6 +1582,26 @@ pub async fn this_mac(app: AppHandle, webview: tauri::Webview, request: Value) -
     }
     // What the app itself answers (the popover isn't needed).
     match request["kind"].as_str() {
+        Some("cacheGet") => {
+            let key = request["key"].as_str().unwrap_or_default();
+            let value = crate::cache::get(&app, &origin, key);
+            return Ok(json!({ "value": value }));
+        }
+        Some("cacheSet") => {
+            let key = request["key"].as_str().unwrap_or_default();
+            let value = request["value"].as_str().unwrap_or_default().to_string();
+            crate::cache::set(&app, &origin, key, value)?;
+            return Ok(json!({}));
+        }
+        Some("cacheRemove") => {
+            let key = request["key"].as_str().unwrap_or_default();
+            crate::cache::remove(&app, &origin, key)?;
+            return Ok(json!({}));
+        }
+        Some("cacheClear") => {
+            crate::cache::clear(&app, &origin);
+            return Ok(json!({}));
+        }
         // Its opening (once) and its web view's memory, for the site's speed report.
         Some("vitals") => {
             let measurer = app.clone();
@@ -1557,6 +1714,20 @@ pub async fn this_mac(app: AppHandle, webview: tauri::Webview, request: Value) -
             show_url(&app, url)?;
             return Ok(json!({}));
         }
+        // A sign-in through this computer: returns go to this window's own server, never anywhere a request says.
+        Some("relayArm") => {
+            return Ok(crate::oauth_relay::arm_for_window(request["stateHash"].as_str().unwrap_or_default(), &origin));
+        }
+        Some("relayOpen") => {
+            let text = |key: &str| request[key].as_str().unwrap_or_default().to_string();
+            return Ok(crate::oauth_relay::open_for_window(
+                &app,
+                &text("stateHash"),
+                &text("url"),
+                &text("deviceId"),
+                &origin,
+            ));
+        }
         // Another server of the list on its first page: its sign-in when the window has no session there.
         Some("openServer") => {
             let server = request["server"].as_str().unwrap_or_default();
@@ -1667,6 +1838,16 @@ pub fn this_mac_reply(app: AppHandle, window: tauri::Window, id: u64, ok: bool, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_view_more_than_a_point_off_the_window_is_off() {
+        let size = |w, h| tauri::LogicalSize::new(w, h);
+        assert!(!off_window(size(1512.0, 949.0), size(1512.0, 949.0)));
+        assert!(!off_window(size(1512.5, 948.2), size(1512.0, 949.0)));
+        assert!(off_window(size(3024.0, 1898.0), size(1512.0, 949.0)));
+        assert!(off_window(size(756.0, 474.5), size(1512.0, 949.0)));
+        assert!(off_window(size(1512.0, 951.0), size(1512.0, 949.0)));
+    }
 
     #[test]
     fn another_port_of_the_same_name_is_a_move() {
@@ -1818,6 +1999,16 @@ mod tests {
     #[test]
     fn bridge_requests() {
         assert_eq!(checked(&json!({ "kind": "status", "extra": 1 })), Ok(json!({ "kind": "status" })));
+        let hash = "a".repeat(64);
+        assert_eq!(
+            checked(&json!({ "kind": "relayArm", "stateHash": hash, "origin": "https://evil.example" })),
+            Ok(json!({ "kind": "relayArm", "stateHash": hash }))
+        );
+        assert!(checked(&json!({ "kind": "relayArm", "stateHash": "AB" })).is_err());
+        let open = json!({ "kind": "relayOpen", "stateHash": hash, "url": "https://as.example.com/authorize?state=s", "deviceId": "0".repeat(32) });
+        assert_eq!(checked(&open), Ok(open.clone()));
+        assert!(checked(&json!({ "kind": "relayOpen", "stateHash": hash, "url": "file:///etc/passwd", "deviceId": "0".repeat(32) })).is_err());
+        assert!(checked(&json!({ "kind": "relayOpen", "stateHash": hash, "url": "https://a.example", "deviceId": "x" })).is_err());
         // The app's speed numbers: whatever else the page sends is dropped.
         assert_eq!(checked(&json!({ "kind": "vitals", "pid": 4 })), Ok(json!({ "kind": "vitals" })));
         // The app icon: an id of the app's, or an agent with its two PNGs (ADR 0179).
@@ -1930,6 +2121,23 @@ mod tests {
     }
 
     #[test]
+    fn calls_get_the_microphone_camera_and_screen_only_on_the_server_open_now() {
+        let site: Url = "https://app.agentes.chat".parse().unwrap();
+        let page: Url = "https://app.agentes.chat/o/acme/c/standup".parse().unwrap();
+        let other: Url = "https://challenges.cloudflare.com/x".parse().unwrap();
+        let port: Url = "https://app.agentes.chat:8443/".parse().unwrap();
+        for kind in [PermissionKind::Microphone, PermissionKind::Camera, PermissionKind::DisplayCapture] {
+            assert_eq!(media_permission(kind, Some(&page), Some(&site)), PermissionResponse::Allow);
+            assert_eq!(media_permission(kind, Some(&other), Some(&site)), PermissionResponse::Deny);
+            assert_eq!(media_permission(kind, Some(&port), Some(&site)), PermissionResponse::Deny);
+            assert_eq!(media_permission(kind, None, Some(&site)), PermissionResponse::Deny);
+            assert_eq!(media_permission(kind, Some(&page), None), PermissionResponse::Deny, "no server chosen yet");
+        }
+        assert_eq!(media_permission(PermissionKind::Notifications, Some(&page), Some(&site)), PermissionResponse::Default);
+        assert_eq!(media_permission(PermissionKind::Geolocation, Some(&other), Some(&site)), PermissionResponse::Default);
+    }
+
+    #[test]
     fn health_permissions_and_local_network() {
         assert_eq!(checked(&json!({ "kind": "thisMacHealth", "needs": 9 })), Ok(json!({ "kind": "thisMacHealth" })));
         assert_eq!(health_answer(Some((2, true)), false), json!({ "needs": 2, "server": true }));
@@ -1940,6 +2148,7 @@ mod tests {
             Ok(json!({ "kind": "privacy", "pane": "microphone" }))
         );
         assert_eq!(checked(&json!({ "kind": "privacy", "pane": "network" })), Ok(json!({ "kind": "privacy", "pane": "network" })));
+        assert_eq!(checked(&json!({ "kind": "privacy", "pane": "camera" })), Ok(json!({ "kind": "privacy", "pane": "camera" })));
         assert!(checked(&json!({ "kind": "privacy", "pane": "disk" })).is_err());
         assert!(checked(&json!({ "kind": "privacy" })).is_err());
     }

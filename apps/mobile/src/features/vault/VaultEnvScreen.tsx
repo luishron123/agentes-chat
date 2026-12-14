@@ -160,6 +160,8 @@ function EnvReview({ draft }: { draft: EnvDraft }) {
         ? t("vault.env.exists")
         : t("vault.env.new");
   const saved = rows.filter((row) => row.state === "exists");
+  // "New" on every row says nothing: a state shows only where the rows differ.
+  const allNew = rows.every((row) => row.state === "new");
 
   return (
     <SettingsPage
@@ -179,7 +181,7 @@ function EnvReview({ draft }: { draft: EnvDraft }) {
             icon="key"
             label={row.name}
             labelLines={3}
-            value={stateOf(row)}
+            {...(allNew ? {} : { value: stateOf(row) })}
             faint={row.state === "problem"}
             media
             // A tap shows one key's value, another hides it. What can't be imported shows nothing.

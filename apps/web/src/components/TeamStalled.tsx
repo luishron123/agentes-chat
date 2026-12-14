@@ -33,7 +33,6 @@ export function TeamStalledBanner() {
     <Notice
       icon="pause"
       className="noai-banner"
-      title={t("channel.teamStalled")}
       action={
         can(org, "manage_agents") && (
           <Button size="sm" onClick={raise}>

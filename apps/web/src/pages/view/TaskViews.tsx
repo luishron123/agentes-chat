@@ -155,7 +155,7 @@ function TaskBody({ task, titled }: { task: ViewTask; titled: boolean }) {
           <ul className="sv-list">
             {task.criteria.map((c) => (
               <li key={c.text} className="ac-iconline" data-done={c.done || undefined}>
-                <Icon name={c.done ? "check" : "stageTodo"} size={16} />
+                <Icon name={c.done ? "stageDone" : "stageTodo"} size={16} />
                 <span>{c.text}</span>
               </li>
             ))}
@@ -167,17 +167,26 @@ function TaskBody({ task, titled }: { task: ViewTask; titled: boolean }) {
           <p className="sv-none">{t("issues.noActivity")}</p>
         ) : (
           <ul className="sv-list">
-            {task.activity.map((a) => (
-              <li key={a.id} className="sv-line">
-                <span>
-                  {a.author && <Who who={a.author} named />}{" "}
-                  {a.kind === "comment"
-                    ? a.text
-                    : issueEventText(t, { ...a, assignee: a.assignee ?? undefined }, () => a.assignee?.name ?? "")}
-                </span>
-                <When at={a.createdAt} />
-              </li>
-            ))}
+            {task.activity.map((a) =>
+              // A comment is someone's words: who and when on a line, the words under them, as in the conversation.
+              a.kind === "comment" ? (
+                <li key={a.id} className="sv-said">
+                  <p className="sv-said__by">
+                    <span>{a.author && <Who who={a.author} named />}</span>
+                    <When at={a.createdAt} />
+                  </p>
+                  <span>{a.text}</span>
+                </li>
+              ) : (
+                <li key={a.id} className="sv-line">
+                  <span>
+                    {a.author && <Who who={a.author} named />}{" "}
+                    {issueEventText(t, { ...a, assignee: a.assignee ?? undefined }, () => a.assignee?.name ?? "")}
+                  </span>
+                  <When at={a.createdAt} />
+                </li>
+              ),
+            )}
             {steps.map((step) => (
               <li key={`${step.at}-${step.tool}`} className="sv-line">
                 <span>

@@ -76,9 +76,3 @@ html:not([data-pointer]) .cn-line__toggle:focus-visible {
 .msg-talker {
   font-weight: 400;
 }
-
-/* "You stopped Ada" (ADR 0128): "Add a reason" opens its field and Send (`.tm-saywhy`) under the pill. */
-.cn-stopped__why {
-  align-self: stretch;
-  max-width: 520px;
-}

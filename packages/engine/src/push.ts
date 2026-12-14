@@ -74,6 +74,8 @@ export type PushDeviceInput =
       appId?: string | null;
       /** An iPhone development build: its token is the APNs sandbox's. */
       sandbox?: boolean;
+      /** The app's version, from its `X-Agentes-App-Version` header. */
+      appVersion?: string | null;
       sharedWith?: readonly string[];
     }
   | {
@@ -186,6 +188,7 @@ export async function registerPushDevice(
           locale: input.locale,
           appId: null,
           apnsSandbox: false,
+          appVersion: null,
         }
       : {
           token: input.token,
@@ -195,6 +198,7 @@ export async function registerPushDevice(
           locale: input.locale,
           appId: input.platform === "ios" ? (input.appId ?? null) : null,
           apnsSandbox: input.platform === "ios" && input.sandbox === true,
+          appVersion: input.appVersion ?? null,
         };
   const stays = [userId, ...(input.sharedWith ?? []).slice(0, MAX_SHARED_ACCOUNTS)];
   const seen = {
@@ -204,6 +208,7 @@ export async function registerPushDevice(
     locale: device.locale,
     appId: device.appId,
     apnsSandbox: device.apnsSandbox,
+    appVersion: device.appVersion,
     lastSeenAt: now,
   };
   await db.transaction(async (tx) => {
@@ -494,6 +499,8 @@ export const PUSH_PLACE_KEYS = [
   // A device and a request about it (bring your own devices): the apps open its page or the request.
   "phoneId",
   "requestId",
+  // A call (ADR 0298): the phone opens its conversation and its ring.
+  "callId",
 ] as const;
 
 /** The in-app page a browser notification opens: the inbox, which opens the notification itself. */
@@ -613,6 +620,7 @@ export async function deliverPush(
     label: source.label,
     title: latest.title,
     text: pushQuote(latest),
+    onBehalfOf: latest.onBehalfOf ?? null,
     standIn: pushStandIn(latest),
     // The English of a body the server wrote: an English device reads it as the apps would.
     serverText: latest.meta?.bodyCode ? (latest.text ?? null) : null,

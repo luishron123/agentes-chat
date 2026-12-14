@@ -220,3 +220,25 @@ Deploy order: either. Until the billing service answers the address, the step sh
   else. The app's own `returnTo` can't name it (`linkReturnPath` still takes `/org/{orgId}/…` alone).
 - The billing service accepts `/v` as a `return` besides the workspace's paths, and sends the person back there with
   `?paid=1` as it does elsewhere. Deploy order: the billing service first, then this server.
+
+## Amendment (2026-12-12): a bigger computer while agents wait for room (§3, §4)
+
+- `PUT /orgs/{orgId}/limits` takes `biggerComputer` (`{ cpus, memoryGb }`, null or left out: none): not a limit, the
+  computer another plan gives. The billing service sets it for a paying workspace whose plan has a smaller one. This
+  server still names no plan or price, only the computer's numbers.
+- A computer's line says `full` when it is a provider's computer, not away, and a run waits because its memory is
+  short, never for a sign-in's limit, the spacing between agents' asks, or a line held by either. Each waiting row
+  says `since`, when it started waiting for room.
+- While `full` and `biggerComputer` is set, the web app's line dialog says it: whoever pays gets the way there (`from`
+  `computer_full`), other owners and admins read whom to ask, anyone else reads the fact. On a waiting agent's turn,
+  past 60 seconds of waiting, whoever pays gets a link on one wait a day, hidden for 14 days by "Not now", kept in
+  that browser. The phone says nothing of it (App Store 3.1.1), and a self-hosted server never has it.
+- Deploy order: the billing service first (it accepts `computer_full` and sends `biggerComputer`, which an older
+  server drops), then this server.
+
+## Amendment (2026-12-13): a bigger disk once the computer's disk is almost full
+
+- `PUT /orgs/{orgId}/limits` takes `biggerDisk` (`{ gb }`, null or left out: none): not a limit, the computer's disk another plan gives, in GB. The billing service sets it for a paying workspace whose plan has a smaller one. This server still names no plan or price.
+- Once the workspace's own computer's disk passes 95% (ADR 0115), its email says it, and the web app's Storage gives whoever pays the way there (`from` `disk_full`, back to Settings › Storage) and tells other owners and admins whom to ask. The phone says nothing of it (App Store 3.1.1), and a self-hosted server never has it.
+- Deploy order: this server first (an older one drops `biggerDisk`), then the billing service, which accepts `disk_full`
+  in the same release that starts sending `biggerDisk`, so no link to it is offered before it can open one.

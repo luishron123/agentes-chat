@@ -75,11 +75,11 @@ describe("the right hand's row in the sidebar", () => {
     expect(body?.firstElementChild).toBe(pinRow());
   });
 
-  test("its title says how it is, as the other agents' rows do, since a count may cover its face's badge", async () => {
+  test("its tip says how it is when a count covers its face's badge, and nothing the row shows", async () => {
     const state = withRightHand(seedState());
     seedDm(state, { type: "agent", id: LODI_ID }, { ago: 2, unread: 3 });
     await go(state);
-    expect(pinRow()?.getAttribute("title")).toBe("Lodi · seu braço direito · Disponível");
+    expect(pinRow()?.getAttribute("title")).toBe("Disponível");
   });
 
   test("with no other agent, it offers no first agent to a member who can't create one", async () => {
@@ -137,11 +137,13 @@ describe("the right hand elsewhere", () => {
     // As the language writes it; the line's first letter goes up in CSS (no case change on translated text).
     const topic = header.querySelector(".channel__topic[data-right-hand]");
     expect(topic?.textContent).toBe("seu braço direito · age com as suas permissões");
-    // Nothing about models: each person's DM with it thinks with their own AI, in the side panel's Como pensa.
-    expect(header.querySelector(".channel__brain")).toBeNull();
-    expect(header.textContent).not.toContain("Automático");
+    // Even with no AI yet, the header opens the viewer's own choice.
+    const picker = within(header).getByRole("button", { name: "Mudar o modelo de Lodi" });
+    expect(picker.textContent).toBe("Sua IA");
     expect(header.textContent).not.toContain("Computador");
     expect(screen().getByRole("combobox", { name: "Mensagem para Lodi" })).toBeTruthy();
+    await click(picker);
+    expect(screen().getByRole("dialog", { name: "Quem pensa pelo Lodi para você" })).toBeTruthy();
   });
 
   test("its greeting's paragraphs sit in a typed message's Markdown wrapper, so its first line is where any message's is", async () => {
@@ -165,7 +167,29 @@ describe("the right hand elsewhere", () => {
     const name = greeting?.querySelector(".profile-trigger--name") as HTMLElement;
     expect(name.getAttribute("aria-label")).toBe("Perfil de Lodi");
     await click(name);
-    expect(document.querySelector(".profile-card")?.textContent).toContain("Lodi");
+    const card = document.querySelector(".profile-card")?.textContent ?? "";
+    expect(card).toContain("Lodi");
+    // One Lodi, each person's own conversation with it: one short line each.
+    for (const line of [
+      "Age como você, sem ir além",
+      "Sua conversa e memória ficam com você",
+      "Pensa com a sua IA ou a do workspace",
+      "Nos canais, age por quem pediu",
+    ])
+      expect(card).toContain(line);
+    expect(card).not.toContain("quando chamado");
+  });
+
+  test("its page says it is each person's own and how it works, before its settings", async () => {
+    await go(withRightHand(seedState()), `agents/${LODI_ID}`);
+    expect(document.querySelector(".page")?.textContent).toContain("O assistente de cada pessoa.");
+    const how = screen().getByRole("region", { name: "Como funciona" });
+    expect(how.textContent).toContain("Age como você, sem ir além");
+    // Said once on the page: the AI picker and the whole workspace's group below say the rest.
+    expect(how.textContent).not.toContain("Pensa com a sua IA");
+    expect(how.textContent).not.toContain("valem para todos");
+    // The exception behind its ⓘ, never in the way.
+    expect(how.querySelector(".ac-hintline")).not.toBeNull();
   });
 
   test("with a team and no card left, its greeting still ends with the way to build the team", async () => {

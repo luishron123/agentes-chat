@@ -1,11 +1,11 @@
 # 0025. Connected computers, provider-agnostic computers, and binary files in the Drive
 
-- Status: Accepted. Superseded in part by ADR 0077 (2026-10-28): §1's lifecycle half of `SandboxProvider`, §2's server-side upload fallback and, in §6, a null `agents.machine_id` as the cloud computer (now no computer), the `cloud` target, the organization's network mode and the tools only with Daytona. Amended 2026-11-12 by ADR 0032 ("spill-over" addendum): a computer's owner may let replies people wait on think there while an agent's own computer is full (`machines.spill_own`, `spill_others`). Amended 2026-12-02: a computer that left for another workspace says so there and comes back as itself (the addendum below). Amended 2026-12-08: an HTML file opens as a page, in the isolated frame of ADR 0019 (§3), and `upload_file` saves a single `.html` as a page (§4).
+- Status: Accepted. Superseded in part by ADR 0077 (2026-10-28): §1's lifecycle half of `SandboxProvider`, §2's server-side upload fallback and, in §6, a null `agents.machine_id` as the cloud computer (now no computer), the `cloud` target, the organization's network mode and the tools only with a cloud computer. Amended 2026-11-12 by ADR 0032 ("spill-over" addendum): a computer's owner may let replies people wait on think there while an agent's own computer is full (`machines.spill_own`, `spill_others`). Amended 2026-12-02: a computer that left for another workspace says so there and comes back as itself (the addendum below). Amended 2026-12-08: an HTML file opens as a page, in the isolated frame of ADR 0019 (§3), and `upload_file` saves a single `.html` as a page (§4).
 - Date: 2026-10-15
 
 ## Context
 
-An agent's computer (ADR 0021) is always a Daytona sandbox we create. People want agents to work on machines they already have (a VM in any cloud, a server at the company, a laptop), with their own tools installed (for example Claude Code signed in to a personal plan), and to bring what they produce into the Drive. The Drive only stores text kinds (`document`, `table`, `diff`, `html`, `diagram`) and `export_file` reads at most 5 MB through the model's tool path.
+An agent's computer (ADR 0021) was always a sandbox we created. People want agents to work on machines they already have (a VM in any cloud, a server at the company, a laptop), with their own tools installed (for example Claude Code signed in to a personal plan), and to bring what they produce into the Drive. The Drive only stores text kinds (`document`, `table`, `diff`, `html`, `diagram`) and `export_file` reads at most 5 MB through the model's tool path.
 
 ## Decision
 
@@ -16,13 +16,12 @@ An agent's computer (ADR 0021) is always a Daytona sandbox we create. People wan
 - **`ComputerLifecycle`**: `create`, `get`, `ensureStarted`, `stop`, `destroy`, `setNetwork`.
 - **`ComputerChannel`**: `exec`, `execStream?`, `writeFile`, `readFile`, `listFiles`, and the new `pushFile?`.
 
-`SandboxProvider = ComputerLifecycle & ComputerChannel` keeps Daytona and the fake unchanged. Tools receive the computer they act on as `{ id, provider }`, never a single global provider, so one server can serve Daytona computers and connected machines at once.
+`SandboxProvider = ComputerLifecycle & ComputerChannel`. Tools receive the computer they act on as `{ id, provider }`, never a single global provider.
 
 Combinations:
 
 | Computer | Lifecycle | Channel |
 |---|---|---|
-| Daytona (today) | Daytona API | Daytona toolbox API |
 | Connected machine (this ADR) | none: it is on when its runner is online | our runner over WebSocket |
 | A VM in any cloud (later) | that cloud's API (start/stop) | our runner, baked into the image and paired once |
 | E2B, Modal, Fly… (later) | their API | their API |
@@ -31,9 +30,7 @@ A new provider is a lifecycle adapter; the runner already covers the channel.
 
 ### 2. `pushFile`: the machine sends the bytes, the model never sees them
 
-`pushFile(id, path, target)` asks the computer to send a file (or a folder, zipped) straight to a one-time upload URL of ours. `target` is `{ url, uploadId, maxBytes }`; the runner authenticates the PUT with its own machine token, so no storage credential ever leaves the server.
-
-Channels without `pushFile` (Daytona) fall back on the server: a folder is zipped inside the computer with `python3 -m zipfile`, then the server reads the file with `readFile` and stores it itself. Both paths end in the same `completeUpload`.
+`pushFile(id, path, target)` asks the computer to send a file (or a folder, zipped) straight to a one-time upload URL of ours. `target` is `{ url, uploadId, maxBytes }`; the runner authenticates the PUT with its own machine token, so no storage credential ever leaves the server. The upload ends in `completeUpload`.
 
 ### 2a. `pullFile`: the machine fetches the bytes (protocol 47)
 
@@ -138,14 +135,14 @@ Runner protocol 7 (`EXECUTORS_PROTOCOL`, runner 0.7.0):
 
 ### 6. Which computer an agent uses
 
-`agents.machine_id` (nullable). Null: the Daytona computer (when the server has one). Set: that connected machine.
+`agents.machine_id` (nullable). Null: no computer. Set: that connected machine.
 
 - Who sets it: an admin (`manage_agents`), or the agent's owner when they also paired that machine.
 - `GET …/agents/{id}/computer` adds `target: { kind: "cloud" } | { kind: "machine", machineId, name, online }`.
 - A connected machine costs us nothing: no `usage_records`, no daily minutes, no budget check. Commands and uploads are audited (`machine.exec`, `artifact.uploaded`).
 - The org's network mode and the git proxy setup (ADR 0024) do not apply: we don't control that network, and we never rewrite a person's global git config. `computer_status` tells the agent it is on "<name>" (online or offline).
 - Offline machine: tools fail with "the computer <name> is offline" and the agent tells the people. We can't power on a machine we don't control (a cloud lifecycle adapter will).
-- Tools exist when the server has Daytona or when the agent has a machine, so a self-hosted server without Daytona can still give agents computers.
+- Tools exist when the agent has a machine.
 
 ### 7. API
 

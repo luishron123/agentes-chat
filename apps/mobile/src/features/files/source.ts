@@ -1,6 +1,7 @@
 import { type ApiClient, type ArtifactDetail, isLiveFileKind, keys, useApi } from "@agenteschat/client";
 import { BoundedMap } from "@agenteschat/ui/bounded-map";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { requireOptionalNativeModule } from "expo";
 import { Directory, File, Paths } from "expo-file-system";
 import { Image } from "expo-image";
 import * as MediaLibrary from "expo-media-library";
@@ -8,9 +9,10 @@ import * as Sharing from "expo-sharing";
 import { useId, useMemo, useState } from "react";
 import { PixelRatio, Platform } from "react-native";
 import { appHeaders, readCookie, useSessionCookie } from "@/lib/auth";
-import { serverUrl } from "@/lib/server";
+import { placeKey, serverUrl } from "@/lib/server";
 import { router } from "@/ui/navigation";
 import { resolveDownloadUrl, type ShareSource, safeFileName, shareSource, tileKey, tileWidthFor } from "./logic";
+import { sentMedia } from "./sent-media";
 
 /**
  * Getting at a file's bytes: the short-lived download link (with the session when the link is ours),
@@ -37,12 +39,12 @@ async function remote(api: ApiClient, orgId: string, id: string, version?: numbe
 }
 
 /**
- * Files this phone just sent, by id: the photo or video it sent is drawn from the phone's own copy, so a message never
+ * Files this phone just sent: the photo or video it sent is drawn from the phone's own copy, so a message never
  * fades its picture out and back in when the server's copy takes the place of the one on its way (`LocalFiles`). Kept
- * while the app stays open.
+ * for the most recent uploads in this run.
  */
-const localCopies = new Map<string, string>();
-export const rememberLocalCopy = (id: string, uri: string) => localCopies.set(id, uri);
+const localCopies = sentMedia(placeKey);
+export const rememberLocalCopy = localCopies.remember;
 
 /**
  * Pictures already drawn once in this run, by their cache key, the latest 2000: one coming back (its row mounted again
@@ -70,7 +72,7 @@ export function useRemoteFile(orgId: string, id: string | null, version?: number
   const api = useApi();
   const qc = useQueryClient();
   const view = useId();
-  const local = id ? localCopies.get(id) : undefined;
+  const local = localCopies.get(orgId, id, version);
   const once = options?.once === true;
   const shared = linkKey(orgId, id, version);
   const query = useQuery<RemoteFile>({
@@ -112,7 +114,7 @@ export function usePicture(orgId: string, id: string | null, version?: number) {
   const key = pictureKey(id ?? "", version);
   const [fromServer, setFromServer] = useState(false);
   const [failed, setFailed] = useState(false);
-  const local = id ? localCopies.has(id) : false;
+  const local = localCopies.get(orgId, id, version);
   const disk = useQuery({
     queryKey: ["picture-on-disk", key],
     queryFn: async () => {
@@ -138,6 +140,11 @@ export function usePicture(orgId: string, id: string | null, version?: number) {
     retrying: link.isFetching,
     /** It didn't draw: a copy the system removed gives way to the link (true: another source comes), else it failed. */
     onError: () => {
+      if (local && id && version !== undefined) {
+        localCopies.forget(orgId, id, local, version);
+        setFromServer(true);
+        return true;
+      }
       if (cached) {
         setFromServer(true);
         return true;
@@ -186,7 +193,7 @@ export function useTilePicture(
 ) {
   const api = useApi();
   const [whole, setWhole] = useState(false);
-  const thumb = id !== null && version !== undefined && tile.small && !whole && !localCopies.has(id);
+  const thumb = id !== null && version !== undefined && tile.small && !whole && !localCopies.get(orgId, id, version);
   const width = tileWidthFor(tile.points, PixelRatio.get());
   // Waits for the session's cookie (a launch can draw from the saved copy before it is read): asked for without it,
   // the thumbnail is refused.
@@ -270,6 +277,21 @@ export async function localCopy(
     file.write(source.text);
     return { uri: file.uri, source };
   }
+  // The original we just uploaded has the right bytes. Avoid asking for a link and downloading
+  // it all again for Save or Share. Preserve the filename and fall back if the OS evicted it.
+  const local = localCopies.get(orgId, a.id, a.shownVersion);
+  if (local && source.from === "download" && a.content.kind === "file") {
+    try {
+      const original = new File(local);
+      if (original.exists && original.size === a.content.size) {
+        await original.copy(file);
+        return { uri: file.uri, source };
+      }
+    } catch {
+      // A picker URI can expire, or disappear between the check and the copy.
+    }
+    localCopies.forget(orgId, a.id, local, a.shownVersion);
+  }
   const r =
     source.from === "export"
       ? {
@@ -299,10 +321,24 @@ export async function pdfCopy(api: ApiClient, orgId: string, a: ArtifactDetail):
   return done.uri;
 }
 
+type LocalCopy = Awaited<ReturnType<typeof localCopy>>;
+
+/** Save a copy under its real name. The system asks where to put it and handles any name conflict. */
+export async function downloadFile(copy: LocalCopy): Promise<boolean> {
+  const picker = requireOptionalNativeModule<{ save(uri: string, mime: string): Promise<boolean> }>("FileExport");
+  if (picker) return picker.save(copy.uri, copy.source.mime);
+  // Older native builds can still save via the system share sheet. It doesn't report whether a file was saved.
+  await sendCopy(copy);
+  return false;
+}
+
 /** The system share sheet with the real file (Salvar imagem, Salvar em Arquivos, other apps). */
 export async function shareFile(api: ApiClient, orgId: string, a: ArtifactDetail): Promise<void> {
+  return sendCopy(await localCopy(api, orgId, a));
+}
+
+async function sendCopy({ uri, source }: LocalCopy) {
   if (!(await Sharing.isAvailableAsync())) throw new Error("sharing unavailable");
-  const { uri, source } = await localCopy(api, orgId, a);
   // On iOS the name already carries the extension; a MIME type there would add a second one.
   await Sharing.shareAsync(
     uri,

@@ -50,7 +50,7 @@ import { PushedHeader } from "../shared/parts";
 import { useWaitingApprovals } from "../shared/queries";
 import { SheetHostProvider } from "../shared/SheetHost";
 import { askToStop, useStopper, useTasksToday } from "./hooks";
-import { requestWords, rowState, taskHref, taskNowWords, taskSection, taskStepLines } from "./logic";
+import { heldRow, requestWords, rowState, taskHref, taskNowWords, taskSection, taskStepLines } from "./logic";
 import { StateLine, useAgentColor } from "./parts";
 
 const ANDROID = Platform.OS === "android";
@@ -90,7 +90,12 @@ function Task({ runId }: { runId: string }) {
             <LoadFailed onRetry={() => void tasks.refetch()} />
           ) : (
             // Ended before today, or out of reach: said in the page's middle, as an empty place is.
-            <EmptyState size="page" icon="clock" title={t("mobile.taskManager.gone")} />
+            <EmptyState
+              size="page"
+              icon="clock"
+              title={t("mobile.taskManager.gone")}
+              subtitle={t("mobile.taskManager.goneWhy")}
+            />
           )}
         </ScrollView>
       </View>
@@ -144,6 +149,7 @@ function Live({ task }: { task: ManagedTask }) {
       request={requestWords(t, task, meId, nameOf)}
       steps={{ calls: task.steps, live: working, waiting: waitsOnYou }}
       line={inLine?.machineId ?? null}
+      held={heldRow(t, task, state)}
       stop={task.canStop && state !== "stopping" ? ask : null}
       stopNote={
         task.delegation
@@ -211,6 +217,7 @@ function Page({
   request,
   steps,
   line = null,
+  held = null,
   stop,
   stopNote,
 }: {
@@ -233,6 +240,8 @@ function Page({
   steps: { calls: number; live: boolean; waiting: boolean };
   /** It waits for room on this computer: its row opens its line (`QueueSheet`). */
   line?: string | null;
+  /** What holds it when no person does (its plan, its budget, its computer away): its row opens that. */
+  held?: ReturnType<typeof heldRow>;
   /** Asks and stops it; null when this person can't, or it is already stopping. */
   stop: (() => void) | null;
   /** Under the red row: what stopping does (a delegated task's tells the agent that asked). */
@@ -290,6 +299,13 @@ function Page({
           <View style={styles.apart}>
             <GroupedList>
               <GroupedRow icon="laptop" label={t("taskManager.queue.see")} chevron onPress={() => openQueue(line)} />
+            </GroupedList>
+          </View>
+        ) : null}
+        {held ? (
+          <View style={styles.apart}>
+            <GroupedList>
+              <GroupedRow icon={held.icon} label={held.label} chevron onPress={() => router.push(held.href)} />
             </GroupedList>
           </View>
         ) : null}
@@ -376,7 +392,7 @@ function AskOk({ approval: a, name }: { approval: Approval; name: string }) {
   const more = useApprovalEntries(a, name, () => approve(true));
   const title = approvalHeadline(t, a, i18n.language);
   const where = useApprovalWhere(a, title);
-  const detail = a.connector ? null : approvalDetail(a);
+  const detail = a.connector ? null : approvalDetail(a, { t });
   return (
     <>
       <GroupedHeader>{t("mobile.taskManager.asks", agentGrammar(name))}</GroupedHeader>
@@ -596,8 +612,9 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0, gap: 2 },
   screen: { flex: 1 },
   scroll: { paddingTop: 4, paddingHorizontal: SCREEN_X },
-  // The title over the page's groups, on their words' side.
-  title: { paddingHorizontal: 4, paddingTop: 4, paddingBottom: 16 },
+  // The title over the page's groups, on their left edge, where every large title starts (4 in, it lined up with
+  // nothing).
+  title: { paddingTop: 4, paddingBottom: 16 },
   row: { flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 },
   num: { fontVariant: ["tabular-nums"] },
   // A group with no header of its own: 20 under the one before.

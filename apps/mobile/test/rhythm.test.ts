@@ -209,6 +209,14 @@ test("a row's ⓘ sits right after its label, and a short fact about its value g
   // A labeled field's ⓘ never shares the label's column (a two-word label broke in two lines): after the value.
   expect(grouped).toMatch(/\{children\}\n\s+<\/View>\n\s+\{info\.button\}/);
   expect(grouped).toMatch(/<View style=\{styles\.labelLine\}>\s*<Text\s+variant="body"/);
+  // The label keeps to its words, never the line's whole room (that put the ⓘ under the switch at the row's end), with
+  // Android's hair space of slack so a label that just fits keeps its last word; wrapped, the ⓘ follows its last word
+  // by the one-line gap (the last line's reported width counts the hair space, as the one-line box does).
+  expect(grouped).toMatch(
+    /<View style=\{styles\.labelLine\}>\s*<Text[^>]*style=\{\[styles\.shrink, \{ color: tone \}\]\}\s*>[\s\S]*?: label\}\s*\{LABEL_SLACK\}\s*<\/Text>\s*\{\/\*[\s\S]*?\*\/\}\s*\{tail \? <View style=\{styles\.tailRoom\} \/> : null\}\s*\{tail \? \(\s*<View style=\{\[styles\.tail, \{ left: tail\.x \+ LABEL_GAP, top: tail\.y \}\]\}>\{labelAfter\}<\/View>\s*\) : \(\s*labelAfter\s*\)\}/,
+  );
+  expect(grouped).toContain('const LABEL_SLACK = ANDROID ? "\\u200A" : "";');
+  expect(grouped).toContain('labelLine: { flexDirection: "row", alignItems: "flex-start", gap: LABEL_GAP },');
   // In the system's secondary label on iOS, the secondary ink on Android (4.5:1).
   expect(grouped).toMatch(
     /\{valueNote \? \(\s*<Text variant="footnote" numberOfLines=\{1\} style=\{\{ color: quiet \}\}>/,
@@ -248,7 +256,7 @@ test("a pressable control's corner is 30% of its height, the web's, and a button
 
 test("a hold button rests as Button's primary, and the hold sweeps a lighter shade of the ink across it", () => {
   const hold = source("HoldButton.tsx");
-  const rest = hold.slice(hold.indexOf("{off ? ("), hold.indexOf("<Animated.View style={[StyleSheet.absoluteFill"));
+  const rest = hold.slice(hold.indexOf("<Pressable"), hold.indexOf("<Animated.View style={[StyleSheet.absoluteFill"));
   expect(rest).toContain("<LinearGradient colors={look.gradient} style={StyleSheet.absoluteFill} />");
   expect(rest).not.toContain("mixHex");
   const sweep = hold.slice(
@@ -267,10 +275,7 @@ test("a button that is working keeps its size: the spinner draws over its words,
     /\{loading \? \(\s*<View pointerEvents="none" style=\{\[StyleSheet\.absoluteFill, styles\.spinner\]\}>\s*<ActivityIndicator size="small" color=\{textColor\} \/>/,
   );
   // Nothing else in the face appears or goes while it works.
-  const face = button.slice(
-    button.indexOf("<View\n        style={[\n          styles.face"),
-    button.indexOf("</PressScale>"),
-  );
+  const face = button.slice(button.indexOf("          styles.face,"), button.indexOf("</PressScale>"));
   expect(face.match(/loading \?/g)?.length).toBe(3);
 });
 

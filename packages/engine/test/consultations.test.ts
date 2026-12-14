@@ -6,6 +6,7 @@ import { systemText } from "@agenteschat/providers";
 import type { FakeReply } from "@agenteschat/providers/testing";
 import {
   type AgentRun,
+  addRunStep,
   answerNow,
   answerQuestion,
   CONSULTATION_HUNG_MS,
@@ -568,6 +569,42 @@ describe("ask_agent", () => {
       .where(eq(schema.agentConsultations.id, answered?.id ?? ""));
     const [expired] = await consultationsIn(f.db, f.org.id, f.general.id);
     expect(expired).toMatchObject({ status: "expired", answer: null });
+  });
+
+  test("an opened question names whom the right hand worked for and whose AI it took, and a no-AI end says why", async () => {
+    f = await setup({ askAgent: true, reply: consultReply(() => answer("Staging deploys with deploy.sh")) });
+    await addInfra();
+    await post("@dev deploy the fix");
+    await drainOutbox(f.db, f.handlers);
+    const [row] = await consultations();
+    if (!row?.targetRunId) throw new Error("the consulted run didn't start");
+    const run = { id: row.targetRunId, orgId: f.org.id };
+    const opened = async () => (await consultationConversation(f.db, f.org.id, f.general.id, row.id))?.consultation;
+    // Any other agent: its run keeps no such step, and there is nothing to say.
+    const steps = await f.db.select().from(schema.agentRunSteps).where(eq(schema.agentRunSteps.runId, run.id));
+    expect(steps.length).toBeGreaterThan(0);
+    expect(steps.some((s) => "thoughtWith" in s.data)).toBe(false);
+    expect((await opened())?.thoughtWith).toBeNull();
+    await addRunStep(f.db, run, "context", { thoughtWith: { person: f.owner.id, brain: "grok", account: null } });
+    expect((await opened())?.thoughtWith).toEqual({ personId: f.owner.id, plan: "Grok", planOwnerId: null });
+    // The workspace's key stood in for the plan: no plan's name.
+    await addRunStep(f.db, run, "context", { brainFallback: { from: "grok", code: "plan_limit", message: "limit" } });
+    expect((await opened())?.thoughtWith).toEqual({ personId: f.owner.id, plan: null, planOwnerId: null });
+    // Failed with no AI because a guard stopped the plan: the failure carries why, never only "no AI".
+    await f.db
+      .update(schema.agentRuns)
+      .set({ status: "failed", error: "no_ai" })
+      .where(eq(schema.agentRuns.id, run.id));
+    await addRunStep(f.db, run, "error", { reason: "no_ai", code: "plan_tools" });
+    await f.db
+      .update(schema.agentConsultations)
+      .set({ status: "failed", closeReason: "run_failed" })
+      .where(eq(schema.agentConsultations.id, row.id));
+    expect((await opened())?.failure).toEqual({ errorCode: "run.no_ai", errorParams: { why: "plan_tools" } });
+    expect((await consultationsIn(f.db, f.org.id, f.general.id))[0]?.failure).toEqual({
+      errorCode: "run.no_ai",
+      errorParams: { why: "plan_tools" },
+    });
   });
 
   test("an opened question: the question in the DM, then the consulted run's messages and its card here", async () => {
@@ -1222,13 +1259,17 @@ describe("ask_agent", () => {
     expect((await runs()).find((r) => r.id === target.id)?.status).toBe("waiting_input");
   });
 
-  test("a plan wait with a known reset stays open past the limit, until the reset and a margin", async () => {
+  test("a plan wait whose reset comes within a day stays open past the limit, until the reset and a margin", async () => {
     f = await setup({ askAgent: true, reply: consultReply(() => answer("never sent")) });
     const { handlers, target } = await asked();
     const now = Date.now();
+    // A 5-hour window: on a plan the asker shares, the asker is held by the same limit, and the colleague answers then.
     const resetsAt = new Date(now + 5 * 3600_000).toISOString();
     const wait = { kind: "claude_code", machineId: "", code: "plan_limit", waitId: "w", since: now, resetsAt };
     await park(target.id, { waitingForBrain: wait });
+    // The list says what it waits on: its plan, not a person's answer.
+    expect((await consultationsIn(f.db, f.org.id, f.general.id))[0]?.waiting).toBe("plan");
+    expect(await expireConsultations({ db: f.db }, new Date(now + 60_000))).toBe(0);
     expect(await expireConsultations({ db: f.db }, new Date(now + CONSULTATION_HUNG_MS + CONSULTATION_TTL_MS))).toBe(0);
     expect((await consultations())[0]?.status).toBe("open");
     expect((await runs()).find((r) => r.id === target.id)?.status).toBe("waiting_input");
@@ -1253,26 +1294,73 @@ describe("ask_agent", () => {
     expect((await consultations())[0]?.answer).toContain("it stayed at its plan's or budget's limit for over 6 hours");
   });
 
-  test("a plan wait whose reset was never said ends after a day", async () => {
+  test("asked of a run parked for hours already, a reset that comes soon is still waited for", async () => {
     f = await setup({ askAgent: true, reply: consultReply(() => answer("never sent")) });
     const { target } = await asked();
     const now = Date.now();
-    await park(target.id, { waitingForBrain: { kind: "claude_code", machineId: "", code: "plan_limit", since: now } });
-    expect(await expireConsultations({ db: f.db }, new Date(now + CONSULTATION_HUNG_MS + CONSULTATION_TTL_MS))).toBe(0);
-    expect(await expireConsultations({ db: f.db }, new Date(now + CONSULTATION_KNOWN_WAIT_MS + 60_000))).toBe(1);
-    expect((await consultations())[0]?.answer).toContain("plan's or budget's limit for over 24 hours");
+    const resetsAt = new Date(now + 5 * 3600_000).toISOString();
+    const since = now - 20 * 3600_000;
+    await park(target.id, {
+      waitingForBrain: { kind: "claude_code", machineId: "", code: "plan_limit", since, resetsAt },
+    });
+    expect(await expireConsultations({ db: f.db }, new Date(now + 60_000))).toBe(0);
+    // A day after its run began to wait, an hour before the reset: still open.
+    expect(await expireConsultations({ db: f.db }, new Date(now + 4 * 3600_000))).toBe(0);
+    expect((await consultations())[0]?.status).toBe("open");
+    expect(await expireConsultations({ db: f.db }, new Date(Date.parse(resetsAt) + 31 * 60_000))).toBe(1);
   });
 
-  test("a plan reset days away holds it no longer than a day", async () => {
+  test("a plan reset more than a day away ends it at once: the asker hears when it lifts, and the parked run stops", async () => {
     f = await setup({ askAgent: true, reply: consultReply(() => answer("never sent")) });
-    const { target } = await asked();
+    const { handlers, target } = await asked();
     const now = Date.now();
-    const resetsAt = new Date(now + 3 * CONSULTATION_KNOWN_WAIT_MS).toISOString();
+    const resetsAt = new Date(now + 30 * 3600_000).toISOString();
     await park(target.id, {
       waitingForBrain: { kind: "claude_code", machineId: "", code: "plan_limit", since: now, resetsAt },
     });
-    expect(await expireConsultations({ db: f.db }, new Date(now + CONSULTATION_KNOWN_WAIT_MS + 60_000))).toBe(1);
-    expect((await consultations())[0]?.answer).toContain("plan's or budget's limit for over 24 hours");
+    // Its deadline is still 15 minutes away: the sweep looks at it anyway.
+    expect(await expireConsultations({ db: f.db }, new Date(now + 60_000))).toBe(1);
+    const [row] = await consultations();
+    expect(row).toMatchObject({ status: "failed", closeReason: "waited_plan" });
+    expect(row?.answer).toContain(`it is at its plan's or budget's limit until ${resetsAt}`);
+    expect((await runs()).find((r) => r.id === target.id)?.status).toBe("canceled");
+    await drainOutbox(f.db, handlers);
+    expect(lastText(f.provider.calls.at(-1)?.request as ModelRequest)).toContain(
+      `plan's or budget's limit until ${resetsAt}`,
+    );
+  });
+
+  test("a plan or budget with no known reset holds a moment, and ends after a hung wait's time, not a day", async () => {
+    f = await setup({ askAgent: true, reply: consultReply(() => answer("never sent")) });
+    const { target } = await asked();
+    const now = Date.now();
+    // A budget only other runs' reservations fill: it lifts in a moment.
+    await park(target.id, { waitingForBrain: { kind: "model", machineId: "", code: "budget", since: now } });
+    expect((await consultationsIn(f.db, f.org.id, f.general.id))[0]?.waiting).toBe("budget");
+    expect(await expireConsultations({ db: f.db }, new Date(now + 60_000))).toBe(0);
+    await park(target.id, { waitingForBrain: { kind: "claude_code", machineId: "", code: "plan_limit", since: now } });
+    expect(await expireConsultations({ db: f.db }, new Date(now + CONSULTATION_HUNG_MS + CONSULTATION_TTL_MS))).toBe(1);
+    expect((await consultations())[0]?.answer).toContain("plan's or budget's limit for over 2 hours");
+  });
+
+  test("a pause near the plan's limit is one click from going on: it holds as before", async () => {
+    f = await setup({ askAgent: true, reply: consultReply(() => answer("never sent")) });
+    const { target } = await asked();
+    const now = Date.now();
+    const resetsAt = new Date(now + 5 * 3600_000).toISOString();
+    await park(target.id, {
+      waitingForBrain: { kind: "claude_code", machineId: "", code: "usage_pause", since: now, resetsAt },
+    });
+    expect((await consultationsIn(f.db, f.org.id, f.general.id))[0]?.waiting).toBe("plan");
+    expect(await expireConsultations({ db: f.db }, new Date(now + CONSULTATION_HUNG_MS + CONSULTATION_TTL_MS))).toBe(0);
+    expect((await consultations())[0]?.status).toBe("open");
+  });
+
+  test("behind its own long work, the list says it is in line, not that it waits on an answer", async () => {
+    f = await setup({ askAgent: true, reply: consultReply(() => answer("never sent")) });
+    const { target } = await asked();
+    await park(target.id, { waitingForBrain: { kind: "model", machineId: "", code: "work_queue", waitId: "w" } });
+    expect((await consultationsIn(f.db, f.org.id, f.general.id))[0]?.waiting).toBe("queued");
   });
 
   test("in line on a computer that is online it stays open past the limit; a day in line still ends it", async () => {

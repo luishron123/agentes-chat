@@ -14,17 +14,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { useOrg } from "@/providers/org";
-import {
-  Button,
-  GroupedFooter,
-  GroupedHeader,
-  GroupedList,
-  GroupedRow,
-  HoldButton,
-  Locked,
-  Text,
-  useToast,
-} from "@/ui";
+import { Button, GroupedList, GroupedRow, HoldButton, Locked, Text, useToast } from "@/ui";
 import { AuthField } from "@/ui/auth/AuthField";
 import { PasswordField } from "@/ui/auth/PasswordField";
 import { router } from "@/ui/navigation";
@@ -110,24 +100,27 @@ export function DeleteWorkspaceScreen({ reset = false }: { reset?: boolean }) {
   return (
     <SettingsPage title={t(reset ? "resetOrg.row.title" : "deleteOrg.card.title")} locked={busy}>
       <Gap />
+      {/* What happens, whole, in the page's words: no smaller note under the rows to say it again or say it last. */}
       <Text variant="body" tone="ink2" style={styles.intro}>
-        {reset ? t("resetOrg.row.text") : t("mobile.settings.deleteIntro", { name })}
+        {reset
+          ? t("common.joinSentences", { a: t("resetOrg.row.text"), b: t("resetOrg.now") })
+          : t("mobile.settings.deleteIntro", { name })}
       </Text>
-      <GroupedHeader>{t(reset ? "resetOrg.row.title" : "deleteOrg.card.title")}</GroupedHeader>
+      {/* No header over what goes: it said the page's title again. */}
+      <Gap />
       {reset ? (
         <GroupedList>
-          <GroupedRow key="goes" icon="archive" label={t("resetOrg.goes")} labelLines={3} />
+          {/* What is erased beside what is kept, as the web's lines: the trash, then the check. */}
+          <GroupedRow key="goes" icon="trash" label={t("resetOrg.goes")} labelLines={3} />
           <GroupedRow key="stays" icon="check" label={t("resetOrg.stays")} labelLines={3} />
           <GroupedRow key="fresh" icon="undo" label={t("resetOrg.fresh")} labelLines={3} />
         </GroupedList>
       ) : (
         <GroupedList>
           <GroupedRow key="content" icon="archive" label={t("deleteOrg.goes.content")} labelLines={3} />
-          <GroupedRow key="people" icon="members" label={t("deleteOrg.goes.peopleQuiet")} labelLines={3} />
           <GroupedRow key="connectors" icon="join" label={t("deleteOrg.goes.connectors")} labelLines={3} />
         </GroupedList>
       )}
-      <GroupedFooter>{t(reset ? "resetOrg.now" : "mobile.settings.deleteFoot")}</GroupedFooter>
       {reset ? null : <PlanMoveSection plan={plan} />}
 
       <View style={styles.proof}>
@@ -136,7 +129,14 @@ export function DeleteWorkspaceScreen({ reset = false }: { reset?: boolean }) {
             <Text variant="body" tone="ink2" style={styles.words}>
               {t("proof.willSend", { email: me?.user.email ?? "" })}
             </Text>
-            <Button variant="secondary" label={t("proof.send")} loading={sending} onPress={() => void sendCode()} />
+            {/* As wide as the hold under it: two stacked actions of two widths read as unrelated. */}
+            <Button
+              variant="secondary"
+              wide
+              label={t("proof.send")}
+              loading={sending}
+              onPress={() => void sendCode()}
+            />
           </>
         ) : null}
         {proof === "code" && sent ? (

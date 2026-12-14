@@ -33,7 +33,7 @@ const TITLE: Record<RowId, string> = {
   autoLogin: "desktop.server.keepAutoLogin",
 };
 
-/** A row's lead: its glyph at 20 px, bare in the rows' 32 px slot (ADR 0265 §6). */
+/** A row's lead: its glyph on a soft tile, about as tall as the row's title line (settings.css, ADR 0265 §6). */
 export function Lead({ icon }: { icon: IconName }) {
   return (
     <span className="dk-logo dk-logo--soft">
@@ -96,13 +96,6 @@ export function essentialRows(list: readonly Essential[]): Row[] {
   ranked.sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i);
   return ranked.map(({ r }) => r);
 }
-
-/**
- * How many rows need the person (off, never optional): what the Overview and its dot say, counting the permissions'
- * one row once.
- */
-export const rowsNeedingYou = (list: readonly Essential[]) =>
-  essentialRows(list).filter((r) => r.state === "off" && !r.optional).length;
 
 /** `chooseReach`: where turning reach on chooses how people get here (the server here's reach row). */
 export function AlwaysOn({ essentials, chooseReach }: { essentials: Essentials; chooseReach?: () => void }) {

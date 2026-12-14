@@ -4,7 +4,7 @@
 - Date: 2026-10-19. Revised 2026-10-21: an honest closed state and a first frame (§7), a person opening a site, facts in the hand back, the page hidden from others while a person is in control (§6), the browser always reachable from the agent (§9). Revised 2026-10-25: the same browser from the agent's desktop (§4). Revised 2026-10-30: the browser ready before its first command, installed with the computer and started ahead (§2, §10, §11); a live view that never hangs on "Opening" (§7, §9), control that needs the page shown, and the agent restarting its browser during a person's turn (§6). Revised 2026-10-31: a page that dies is opened again once, and the agent told (§12); the agent's logins stay out of its own commands, and its sign-ins outlive Chrome's restarts (§13); a person drags on the page, pressing and letting go, and fingers drag and scroll (§14). Revised 2026-11-04: who watches, drives and is asked (§6) is bounded by their roles' computer level (ADR 0085 §12)
 - First slice of: ADR 0031 (computer use). Where the two disagree, this ADR wins for the browser.
 - Extends: ADR 0025 (connected computers), ADR 0027 (secrets), ADR 0032 (one engine, the runner MCP as a bridge), ADR 0036 (desktop app, access on the machine), ADR 0010 (realtime)
-- Out of scope for now: Daytona computers, the simulator (Maestro, its own ADR), the virtual desktop, the owner's desktop, video streaming (H.264/WebRTC), DOM replay (rrweb), several server replicas, intent tools with Jev, protected mode (ADR 0030)
+- Out of scope for now: the simulator (Maestro, its own ADR), the virtual desktop, the owner's desktop, video streaming (H.264/WebRTC), DOM replay (rrweb), several server replicas, intent tools with Jev, protected mode (ADR 0030)
 
 ## Context
 
@@ -81,7 +81,7 @@ Lessons from OpenMausBot's code (`server/browser-relay.ts`, `server/browser-live
 
 ### 5. Tools
 
-Named `browser_*` (the `computer_*` names are the Daytona lifecycle):
+Named `browser_*`:
 
 - `browser_open(url)`, `browser_back`, `browser_tabs` (list, open, switch, close)
 - `browser_read` → the snapshot as text with refs, wrapped as untrusted content, capped in size
@@ -319,7 +319,7 @@ Later, each when there is a reason:
 | Video: screencast → ffmpeg H.264 → WHIP → LiveKit or Cloudflare → WHEP viewers (also removes the replica question) | When bandwidth or smoothness hurts, or with the virtual desktop | Hard |
 | Intent tools with Jev (`click_on`, `type_into`, `check`, `wait_until`) on snapshot text, after a gate of about 20 pages × 5 targets | After real use of the raw tools | Medium |
 | Protected mode (ADR 0030): Chrome inside Seatbelt/bubblewrap | With ADR 0030 level 2 | Hard |
-| Daytona, the simulator (Maestro), the virtual desktop (neko or Kernel's images) | Their own decisions | — |
+| The simulator (Maestro), the virtual desktop (neko or Kernel's images) | Their own decisions | — |
 
 ## Consequences
 

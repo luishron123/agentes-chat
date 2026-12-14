@@ -70,6 +70,11 @@ const ANSWERS = new Map(
     return labels ? [[command, [...labels.matchAll(/"([\w-]+)"/g)].map(([, label = ""]) => label)] as const] : [];
   }),
 );
+/**
+ * The commands every page of the main window asks, the site's included: what each draws of the window itself, which
+ * the site gets no more of than the layer (Windows' minimize, maximize and close, ADR 0306).
+ */
+const WHOLE_WINDOW = ["window_button"];
 /** Why the window `label` can't call `command`: its capability, or the command itself; nothing when it can. */
 const refusal = (label: string, command: string) => {
   const answers = ANSWERS.get(command);
@@ -234,8 +239,11 @@ describe("each window may call every app command its code calls", () => {
     expect(layerGated.length).toBeGreaterThan(0);
     const byWindow = layerGated.filter((command) => /\bwindow\.label\(\)/.test(COMMANDS.get(command) ?? ""));
     expect(byWindow).toEqual([]);
-    // And none of them answers the site itself.
-    expect(layerGated.filter((command) => ANSWERS.get(command)?.includes("main"))).toEqual([]);
+    // And none of them answers the site itself, but the window's own buttons, the same for every page of it.
+    expect(
+      layerGated.filter((command) => ANSWERS.get(command)?.includes("main") && !WHOLE_WINDOW.includes(command)),
+    ).toEqual([]);
+    expect(WHOLE_WINDOW.map((command) => ANSWERS.get(command))).toEqual([["main", "main-cover", "main-app"]]);
   });
 
   test("the app layer still reaches the browser and the popover the layer", () => {

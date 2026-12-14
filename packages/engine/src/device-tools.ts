@@ -340,7 +340,7 @@ export function createDeviceToolSource(deps: DeviceToolDeps): ToolSource {
     {
       name: "phone_install",
       description:
-        "Install an app on a phone: an .apk (Android) or an .app/.ipa (iPhone), from a Drive file (its artifact id) or a path in your folder on the phone's computer. Build for the phone's one CPU type to stay under the 50 MB file limit.",
+        "Install an app on a phone: an .apk (Android) or an .app/.ipa (iPhone), from a Drive file (its artifact id) or a path in your folder on the phone's computer. Build for the phone's one CPU type to keep the package small.",
       scope: SANDBOX_SCOPE,
       inputSchema: {
         type: "object",

@@ -116,7 +116,7 @@ export function createMockCustomConnectors(
   ctx: MockContext,
   log: (method: string, ...args: unknown[]) => void = () => {},
   /** An account connected (the backend gives it to every agent). */
-  onConnected: (orgId: string, serverId: string) => Promise<void> = async () => {},
+  onConnected: (orgId: string, serverId: string, initialAgentIds?: string[]) => Promise<void> = async () => {},
   /** Who is asking: lists hold the team's servers and theirs, and everyone's with `others`, as the backend's do. */
   meId: () => string | null = () => null,
 ): ApiClient["customConnectors"] & {
@@ -192,7 +192,7 @@ export function createMockCustomConnectors(
         ...(input.personal ? { ownerUserId: meId() } : {}),
       };
       list(orgId).push(server);
-      await onConnected(orgId, server.id);
+      await onConnected(orgId, server.id, input.initialAgentIds);
       // A real OAuth flow leaves for the provider; the mock connects at once.
       return { status: "connected", server: clone(server), outcome: "connected" };
     },

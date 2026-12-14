@@ -176,9 +176,12 @@ describe("connect pages asked on a surface turn", () => {
     const [delivery] = await list();
     expect(delivery?.views.map((v) => v.kind)).toEqual(["connect"]);
     const { view } = await open(delivery?.views[0]?.url ?? "");
+    // With its mark, as the connectors store shows it: the page names it by its logo too.
     expect(viewConnectPage(view)).toMatchObject({
       connector: "linear",
       label: "Linear",
+      iconUrl: "/connectors/linear.svg",
+      brandColor: "#5E6AD2",
       personal: false,
       way: "oauth",
     });

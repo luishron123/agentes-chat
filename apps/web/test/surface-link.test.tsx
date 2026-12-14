@@ -158,7 +158,7 @@ describe("the outside chat app's row in Notificações", () => {
   test("a sender who asked from the chat app: the email's link opens the confirm step, which takes the two digits", async () => {
     const state = seedState();
     state.surface = { name: "Example Chat", digits: "42", links: [link({ asked: true })] };
-    await renderApp(`/org/${ORG_ID}/settings/notifications?link=1`, { api: createFakeApi(state) });
+    await renderApp(`/org/${ORG_ID}/settings/notifications?link=asked`, { api: createFakeApi(state) });
     await settle(6);
     const dialog = dialogOf("Este é o seu Example Chat?");
     expect(calls(state, "surfaces.mintCode")).toEqual([]);
@@ -190,10 +190,26 @@ describe("the outside chat app's row in Notificações", () => {
     expect(dialogOf("Example Chat vinculado")).toBeTruthy();
   });
 
+  test("the request's email after the request ran out: the code step says so first; the row's Vincular doesn't", async () => {
+    const state = seedState();
+    state.surface = { name: "Example Chat", links: [] };
+    await renderApp(`/org/${ORG_ID}/settings/notifications?link=asked`, { api: createFakeApi(state) });
+    await settle(6);
+    const dialog = dialogOf(/Fale com/);
+    expect(dialog.querySelector(".surface-link > :first-child")?.textContent).toBe(
+      "Esse pedido já expirou (vale 10 minutos). Peça de novo no Example Chat, ou vincule por aqui:",
+    );
+    cleanup();
+    const { app } = await notifications({ name: "Example Chat", links: [] });
+    await click(screen().getByRole("button", { name: "Vincular" }));
+    expect(app.router.state.location.search).toMatchObject({ link: 1 });
+    expect(dialogOf(/Fale com/).textContent).not.toContain("expirou");
+  });
+
   test("an asked link's one try: wrong digits say the request was canceled, and offer a code instead", async () => {
     const state = seedState();
     state.surface = { name: "Example Chat", digits: "42", links: [link({ asked: true })] };
-    await renderApp(`/org/${ORG_ID}/settings/notifications?link=1`, { api: createFakeApi(state) });
+    const app = await renderApp(`/org/${ORG_ID}/settings/notifications?link=asked`, { api: createFakeApi(state) });
     await settle(6);
     const dialog = dialogOf("Este é o seu Example Chat?");
     const group = within(dialog).getByRole("group", { name: "Os dois dígitos da conversa" });
@@ -209,7 +225,24 @@ describe("the outside chat app's row in Notificações", () => {
       "Esses não eram os dígitos certos, então o pedido foi cancelado. Peça de novo pelo app de chat ou gere um código aqui.",
     );
     await click(within(failed).getByRole("button", { name: "Gerar um novo código" }));
-    expect(dialogOf(/Fale com/).textContent).toContain("Seu código KQ7M-3XP1");
+    // Canceled by the wrong digits, not expired: the fresh code says nothing of the email's request.
+    const fresh = dialogOf(/Fale com/);
+    expect(fresh.textContent).toContain("Seu código KQ7M-3XP1");
+    expect(fresh.textContent).not.toContain("expirou");
+    expect(app.router.state.location.search).toMatchObject({ link: 1 });
+  });
+
+  test("an asked link the person says isn't theirs: the fresh code says nothing of an expired request", async () => {
+    const state = seedState();
+    state.surface = { name: "Example Chat", digits: "42", links: [link({ asked: true })] };
+    const app = await renderApp(`/org/${ORG_ID}/settings/notifications?link=asked`, { api: createFakeApi(state) });
+    await settle(6);
+    await click(within(dialogOf("Este é o seu Example Chat?")).getByRole("button", { name: "Não sou eu" }));
+    expect(calls(state, "surfaces.remove")).toEqual([["link-1"]]);
+    const fresh = dialogOf(/Fale com/);
+    expect(fresh.textContent).toContain("Seu código KQ7M-3XP1");
+    expect(fresh.textContent).not.toContain("expirou");
+    expect(app.router.state.location.search).toMatchObject({ link: 1 });
   });
 
   test("a code made in another workspace: the consent names that workspace's right hand", async () => {
@@ -716,7 +749,8 @@ describe("the linked email's undo", () => {
     await undoPage({ unlinked: false, display: null });
     await click(screen().getByRole("button", { name: /Desvincular/ }));
     expect(screen().getByRole("heading", { name: "Já desvinculado" })).toBeTruthy();
-    expect(document.body.textContent).toContain("Esse remetente no Example Chat já tinha sido desvinculado.");
+    // Said as what it means now, not that it happened before: the title says that.
+    expect(document.body.textContent).toContain("Esse remetente no Example Chat não alcança mais a sua conta.");
     cleanup();
 
     await undoPage(undefined);

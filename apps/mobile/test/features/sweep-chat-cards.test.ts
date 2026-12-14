@@ -170,7 +170,8 @@ describe("a channel's card from its #name", () => {
     const ref = src("chat/ChannelRefText.tsx");
     expect(ref).not.toContain("ActivityIndicator");
     const sheet = fn(ref, "ChannelCardSheet");
-    expect(sheet).toContain("title={`#${name}`}");
+    // The hash is its mark: the name alone beside it, never "# #name".
+    expect(sheet).toContain("title={name}");
     expect(sheet).toContain('<Button variant="secondary" wide label={t("channelRefs.open")} onPress={openIt} />');
   });
 });

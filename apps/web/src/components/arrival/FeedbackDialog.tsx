@@ -43,6 +43,7 @@ import { useToast } from "@/lib/toast";
 import { useConnectionStatus } from "@/realtime/context";
 import { TeamScene } from "./TeamScene";
 import "./arrival.css";
+import { RowLabel } from "@/components/SidebarLines";
 
 /** As the server takes it (`FEEDBACK_MAX`). */
 const MAX = 4000;
@@ -487,7 +488,7 @@ export function FeedbackMark({ lead }: { lead?: ReactNode }) {
       {on && (
         <button type="button" className="sidebar__item" aria-label={t("feedback.open")} onClick={() => openFeedback()}>
           <Icon name="message" />
-          <span className="sidebar__item-label">{t("feedback.open")}</span>
+          <RowLabel>{t("feedback.open")}</RowLabel>
           <Chip>{t("feedback.mark")}</Chip>
         </button>
       )}

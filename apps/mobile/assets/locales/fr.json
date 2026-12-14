@@ -1,9 +1,9 @@
 {
   "ios": {
     "NSPhotoLibraryUsageDescription": "Pour envoyer des images dans vos conversations.",
-    "NSCameraUsageDescription": "Pour prendre des photos pour vos conversations et scanner des QR codes.",
+    "NSCameraUsageDescription": "Pour prendre des photos pour vos conversations, scanner des QR codes et vous montrer en vidéo pendant les appels.",
     "NSPhotoLibraryAddUsageDescription": "Pour enregistrer des images de vos conversations dans Photos.",
-    "NSMicrophoneUsageDescription": "Pour enregistrer des messages vocaux dans vos conversations.",
+    "NSMicrophoneUsageDescription": "Pour enregistrer des messages vocaux et parler pendant les appels.",
     "NSLocationWhenInUseUsageDescription": "Pour partager votre position avec un agent, uniquement quand vous touchez Partager sur sa demande."
   }
 }

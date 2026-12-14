@@ -20,10 +20,8 @@ import {
   postPersonMessage,
   sendNote,
   setMemberRoles,
-  setStopReason,
   taskManager,
   taskSteps,
-  ValidationError,
 } from "../src";
 import { addMember, type Fixture, setup } from "./fixtures";
 
@@ -291,25 +289,6 @@ describe("stopping a task tells the agent (ADR 0128)", () => {
     await cancelRun(deps(), f.owner.id, f.org.id, run?.id ?? "");
     const [notice] = await stoppedNotices();
     expect(notice?.meta).toMatchObject({ notice: { refs: { was: "waiting" } } });
-  });
-
-  test("the reason said later: only who stopped it, once", async () => {
-    f = await setup();
-    await ask("@dev revisa o contrato");
-    const [run] = await runs();
-    await cancelRun(deps(), f.owner.id, f.org.id, run?.id ?? "");
-    expect((await stoppedNotices())[0]?.meta).toMatchObject({ notice: { refs: { runId: run?.id } } });
-
-    const other = await addMember(f.db, f.org.id, "admin", "bia");
-    await expect(setStopReason(deps(), other.id, f.org.id, run?.id ?? "", "não")).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-    await setStopReason(deps(), f.owner.id, f.org.id, run?.id ?? "", "o cliente desistiu");
-    const [notice] = await stoppedNotices();
-    expect((notice?.meta as { notice?: { text?: string } } | undefined)?.notice?.text).toContain("o cliente desistiu");
-    await expect(setStopReason(deps(), f.owner.id, f.org.id, run?.id ?? "", "de novo")).rejects.toBeInstanceOf(
-      ValidationError,
-    );
   });
 });
 

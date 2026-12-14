@@ -14,5 +14,8 @@ export const NotFound: StoryObj = screen(`/org/${ORG_ID}/no-such-page`, { notice
 NotFound.name = "Not found";
 
 /** A workspace the person is not in. */
-export const NotMember: StoryObj = screen("/org/org-elsewhere/home");
+export const NotMember: StoryObj = {
+  ...screen("/org/org-elsewhere/home"),
+  tags: ["long-text", "narrow"],
+};
 NotMember.name = "Not a member";

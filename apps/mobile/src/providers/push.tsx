@@ -15,6 +15,7 @@ import { pushOpens } from "@/lib/org-choice";
 import {
   configureForegroundPush,
   ensureAndroidChannel,
+  ensureCallsChannel,
   type PushPermission,
   pushPermission,
   pushTurnedOff,
@@ -101,6 +102,7 @@ export function PushProvider({ children }: { children: ReactNode }) {
     let alive = true;
     let was: PushPermission | null = null;
     void ensureAndroidChannel(t("mobile.push.channel"), t("mobile.push.channelDescription"));
+    void ensureCallsChannel(t("mobile.phoneCall.channel"), t("mobile.phoneCall.channelDescription"));
     const check = async () => {
       const now = await pushPermission();
       const off = await pushTurnedOff();

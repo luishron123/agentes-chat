@@ -20,10 +20,10 @@ import { agentCoverGround, agentCoverOptions, facePool } from "@/components/Sky"
 import { useAgentThinks } from "@/hooks/useAgentThinks";
 import "./new-agent-card.css";
 
-/** How long its sky takes to go from night to day once it can think. */
-const DAWN_MS = 1600;
+/** How long its sky takes to go from night to day once it can think (the band's, and "Criar agente"'s stage's). */
+export const DAWN_MS = 1600;
 /** A few pixel stars, the same every time. */
-const STARS = Array.from({ length: 16 }, (_, i) => ({
+export const STARS = Array.from({ length: 16 }, (_, i) => ({
   left: (i * 37 + 11) % 97,
   top: (i * 53 + 7) % 70,
   delay: (i % 6) * 0.4,

@@ -12,15 +12,16 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useOrg } from "@/components/org-context";
-import { type RequestAnswer, RequestCard, RequestTile } from "@/components/RequestCard";
+import { type RequestAnswer, RequestCard } from "@/components/RequestCard";
 import { useDirectory } from "@/hooks/useDirectory";
 import "./code-suggestion.css";
 
 /**
- * A code session an agent suggested under its reply (ADR 0215 §11): the request card of the chat, kind `code`. The
- * project and whose computer it runs on, "Ver o pedido" opening the person's words it starts with, and the decision:
- * "Abrir sessão" (the session opens with those words, and the page goes to it) or "Fazer aqui". Only the person who
- * asked decides; anyone else reads who it waits for. Decided, the footer says how it ended, with the way to the
+ * A code session an agent suggested under its reply (ADR 0215 §11): the request card of the chat, kind `code`, read as
+ * an approval is (ADR 0273): what it opens as the title, then the project and whose computer it runs on after the code
+ * mark, "Ver o pedido" opening the person's words it starts with, and the decision: "Abrir sessão" (the session opens
+ * with those words, and the page goes to it) or "Fazer aqui". Only the person who asked decides; anyone else reads who
+ * it waits for, where the buttons would be. Decided, it folds to what it opened and how it ended, with the way to the
  * session it opened.
  */
 export function CodeSuggestionCard({ message, suggestion }: { message: Message; suggestion: CodeSuggestion }) {
@@ -78,16 +79,12 @@ export function CodeSuggestionCard({ message, suggestion }: { message: Message; 
         name: dir.memberById.get(suggestion.askerId)?.name ?? t("channel.unknownPerson"),
       })}
       what={suggestion.title}
-      object={{
-        logo: (
-          <RequestTile>
-            <Icon name="code" size={16} />
-          </RequestTile>
-        ),
+      heading={{
         title: suggestion.title,
-        detail: t("codeSessions.suggestion.detail", { repo: suggestion.repo, ...agentGrammar(name) }),
-        more: t("codeSessions.suggestion.more"),
+        where: t("codeSessions.suggestion.detail", { repo: suggestion.repo, ...agentGrammar(name) }),
+        mark: <Icon name="code" size={14} />,
       }}
+      more={t("codeSessions.suggestion.more")}
       details={<p className="code-suggest__request">{suggestion.request}</p>}
       body={
         error ? (

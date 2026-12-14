@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
-import type { FakeState } from "../../test/fake-api";
+import { type FakeState, withRightHand } from "../../test/fake-api";
 import { ORG_ID, screen } from "../app";
 
 const meta = {
@@ -82,36 +82,85 @@ export const NotAllowedMember: StoryObj = screen(NEW, {
   },
 });
 
-/** The same flow as a dialog over the page the person was on, opened from the team page. */
+/** Create agent over the page the person was on, opened from the team page. */
+const openDialog = async () => {
+  const [button] = await body().findAllByRole("button", { name: "Create agent" }, { timeout: 5000 });
+  await userEvent.click(button as HTMLElement);
+  return body().findByRole("dialog", { name: "Create agent" }, { timeout: 5000 });
+};
+/** A starting point picked in the dialog (its AI and apps come next), then Continue `times` times. */
+const dialogAt = async (pick: RegExp, times = 0) => {
+  const dialog = await openDialog();
+  await userEvent.click(await within(dialog).findByRole("option", { name: pick }, { timeout: 5000 }));
+  for (let i = 0; i < times; i++) {
+    await pause(150);
+    await userEvent.click(await within(dialog).findByRole("button", { name: /^Continue/ }, { timeout: 5000 }));
+  }
+  await pause(200);
+  await expect(dialog).toBeVisible();
+  return dialog;
+};
+/** No AI in the workspace yet: no key, no platform key, no plan. */
+const noAi = (state: FakeState) => {
+  state.credentials = [];
+  state.defaultCredentialId = null;
+  state.platformKey = false;
+  return state;
+};
+
+/**
+ * Its first step, how to start: New agent first and picked, the team's templates under it (ADR 0164); beside them,
+ * while nothing is chosen, the workspace's right hand on the stage with a tip on making an agent, a new one every 7 s.
+ */
 export const Dialog: StoryObj = screen(`/org/${ORG_ID}/team`, {
+  state: (state) => withRightHand(state),
+  play: async () => void (await openDialog()),
+});
+
+/** A starting point pointed at on the first step: the stage beside the list shows it before it is picked. */
+export const DialogPeek: StoryObj = screen(`/org/${ORG_ID}/team`, {
+  state: (state) => withRightHand(state),
   play: async () => {
-    const [button] = await body().findAllByRole("button", { name: "Create agent" }, { timeout: 5000 });
-    await userEvent.click(button as HTMLElement);
-    await body().findByRole("dialog", {}, { timeout: 5000 });
+    const dialog = await openDialog();
+    await userEvent.hover(await within(dialog).findByRole("option", { name: /^Iris/ }, { timeout: 5000 }));
+    await pause(300);
   },
 });
 
-export const DialogFromScratch: StoryObj = screen(`/org/${ORG_ID}/team`, {
-  play: async () => {
-    const [button] = await body().findAllByRole("button", { name: "Create agent" }, { timeout: 5000 });
-    await userEvent.click(button as HTMLElement);
-    const dialog = await body().findByRole("dialog", {}, { timeout: 5000 });
-    await userEvent.click(await within(dialog).findByRole("option", { name: /^From scratch/ }, { timeout: 5000 }));
-    await pause(200);
-    await expect(dialog).toBeVisible();
-  },
+/** The second step: QA's AI and apps beside its stage, the agent introducing itself in its bubble over its badge. */
+export const DialogSetup: StoryObj = screen(`/org/${ORG_ID}/team`, {
+  play: async () => void (await dialogAt(/^Iris/)),
 });
 
-/** QA picked in the dialog: its agent wears the headset on the card's cover, whose glow is light in either theme. */
+/** The second step with no AI connected: it sleeps until it has one, and Connect an AI is right there. */
+export const DialogSetupNoAi: StoryObj = screen(`/org/${ORG_ID}/team`, {
+  state: noAi,
+  play: async () => void (await dialogAt(/^Iris/)),
+});
+
+/** The third step, QA's fields beside its stage: its agent in the headset, the sky's glow light in either theme. */
 export const DialogQa: StoryObj = screen(`/org/${ORG_ID}/team`, {
+  play: async () => void (await dialogAt(/^Iris/, 1)),
+});
+
+/** The third step with its look open: the fields give way to what it wears, the agent larger on its stage. */
+export const DialogLook: StoryObj = screen(`/org/${ORG_ID}/team`, {
   play: async () => {
-    const [button] = await body().findAllByRole("button", { name: "Create agent" }, { timeout: 5000 });
-    await userEvent.click(button as HTMLElement);
-    const dialog = await body().findByRole("dialog", {}, { timeout: 5000 });
-    await userEvent.click(await within(dialog).findByRole("option", { name: /^Iris/ }, { timeout: 5000 }));
-    await pause(200);
-    await expect(dialog).toBeVisible();
+    const dialog = await dialogAt(/^Iris/, 1);
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Look" }, { timeout: 5000 }));
+    await pause(400);
   },
+});
+
+/** New agent's last step: what it will do first (the cursor is there), then its name and role, with names to try. */
+export const DialogFromScratch: StoryObj = screen(`/org/${ORG_ID}/team`, {
+  play: async () => void (await dialogAt(/^New agent/, 1)),
+});
+
+/** A personal workspace's first step: New agent, then the starters for one's own day. */
+export const DialogPersonal: StoryObj = screen(`/org/${ORG_ID}/team`, {
+  state: (state) => withRightHand(personal(state)),
+  play: async () => void (await openDialog()),
 });
 
 /** Created: the new agent (QA, in its headset) on the halo of its own sky. */
@@ -126,9 +175,7 @@ export const Created: StoryObj = screen(NEW, {
 /** The dialog's "Bring agents from another app" link opens the import dialog. */
 export const ImportDialog: StoryObj = screen(`/org/${ORG_ID}/team`, {
   play: async () => {
-    const [button] = await body().findAllByRole("button", { name: "Create agent" }, { timeout: 5000 });
-    await userEvent.click(button as HTMLElement);
-    const dialog = await body().findByRole("dialog", {}, { timeout: 5000 });
+    const dialog = await openDialog();
     await userEvent.click(
       await within(dialog).findByRole("button", { name: /Bring agents from another app/ }, { timeout: 5000 }),
     );
@@ -136,14 +183,10 @@ export const ImportDialog: StoryObj = screen(`/org/${ORG_ID}/team`, {
   },
 });
 
-/** The longest name the card takes (40 characters): it stays inside the bubble, the rest scrolled in its field. */
+/** The longest name the card takes (40 characters): it wraps in its field and on the agent's badge, never cut. */
 export const DialogLongName: StoryObj = screen(`/org/${ORG_ID}/team`, {
   play: async () => {
-    const [button] = await body().findAllByRole("button", { name: "Create agent" }, { timeout: 5000 });
-    await userEvent.click(button as HTMLElement);
-    const dialog = await body().findByRole("dialog", {}, { timeout: 5000 });
-    await userEvent.click(await within(dialog).findByRole("option", { name: /^From scratch/ }, { timeout: 5000 }));
-    await pause(200);
+    const dialog = await dialogAt(/^New agent/, 1);
     const name = await within(dialog).findByRole("textbox", { name: "Name" }, { timeout: 5000 });
     await userEvent.clear(name);
     await userEvent.type(name, "Quartermaster of the Northern Warehouses");

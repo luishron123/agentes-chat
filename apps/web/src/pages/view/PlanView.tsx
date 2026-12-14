@@ -58,8 +58,13 @@ export function PlanView({ api, paid, onError }: { api: ViewApi; paid: boolean; 
         {t("surface.view.plan.back", { surface: data.surface })}
       </Button>
     ) : undefined;
+  // While it starts, the chat is still a way on: the answer comes there once it's ready.
   if (paid && data.held) {
-    return <Said title={t("surface.view.plan.paid.title")} lead={t("surface.view.plan.paid.waiting", { org })} busy />;
+    return (
+      <Said title={t("surface.view.plan.paid.title")} lead={t("surface.view.plan.paid.waiting", { org })} busy>
+        {back}
+      </Said>
+    );
   }
   if (paid) {
     return (

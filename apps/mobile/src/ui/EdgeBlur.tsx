@@ -1,8 +1,16 @@
-import { BlurView } from "expo-blur";
+import { requireNativeView, requireOptionalNativeModule } from "expo";
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, useState } from "react";
-import { AccessibilityInfo, Platform, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
-import { EDGE_STRIPS, type Edge, edgeWash } from "./edge-blur";
+import { memo, useEffect, useMemo, useState } from "react";
+import {
+  AccessibilityInfo,
+  Platform,
+  type StyleProp,
+  StyleSheet,
+  View,
+  type ViewProps,
+  type ViewStyle,
+} from "react-native";
+import { type Edge, edgeStrengths, edgeWash } from "./edge-blur";
 import { withAlpha } from "./palette";
 import { useTheme } from "./theme";
 
@@ -10,27 +18,20 @@ import { useTheme } from "./theme";
  * The soft edges' blur: iOS only. The one switch for it: off, a conversation keeps only the wash under the bar, and the
  * field's box its own ground.
  */
-export const EDGE_BLUR = Platform.OS === "ios";
+export const EDGE_BLUR = Platform.OS === "ios" && requireOptionalNativeModule("ChatEdge") !== null;
 
-const percent = (share: number) => `${share * 100}%` as const;
+const Material = EDGE_BLUR
+  ? requireNativeView<ViewProps & { dark: boolean; strengths: number[] }>("ChatEdge", "ChatEdgeView")
+  : null;
+const Anchor =
+  EDGE_BLUR && Number.parseInt(String(Platform.Version), 10) >= 26
+    ? requireNativeView<ViewProps>("ChatEdge", "ChatScrollAnchor")
+    : null;
 
-/**
- * Each strip's place in a band at either edge, from the far end to the edge, so where two strips overlap the stronger
- * one is drawn over the fainter.
- */
-const stripsAt = (edge: Edge) =>
-  [...EDGE_STRIPS].reverse().map((s) => ({
-    key: s.near,
-    intensity: s.intensity,
-    style: {
-      position: "absolute" as const,
-      left: 0,
-      right: 0,
-      ...(edge === "top" ? { top: percent(s.near) } : { bottom: percent(s.near) }),
-      height: percent(s.far - s.near),
-    },
-  }));
-const STRIPS = { top: stripsAt("top"), bottom: stripsAt("bottom") };
+/** Keep the list's native scroll edge from ending at the navigation bar, halfway through the name pill. */
+export const chatScrollAnchor = Anchor ? (
+  <Anchor pointerEvents="none" collapsable={false} style={{ position: "absolute", width: 0, height: 0 }} />
+) : null;
 
 /** `AccessibilityInfo.isReduceTransparencyEnabled` (iOS), kept up to date. */
 function useReducedTransparency(): boolean {
@@ -54,13 +55,12 @@ function useReducedTransparency(): boolean {
 
 /**
  * Where a conversation goes under the floating bar or the field (`edge`): it blurs more and more toward the screen's
- * edge (`EDGE_STRIPS`) under a wash of the page's `color` (`edgeWash`), as the system's soft edge does under its own
+ * edge (`edgeStrengths`) under a wash of the page's `color` (`edgeWash`), as the system's soft edge does under its own
  * bars, so a message passing there dissolves instead of being cut by a ruler. Sized and placed by `style`; never in
  * the way of a touch. `wash: false` over a background, whose own band (`WallpaperBand`) is the wash. The wash alone on
- * Android, where blur is slow and weak, and with Reduce Transparency, where each strip would turn into a band of its
- * own.
+ * Android, on builds without the native view and with Reduce Transparency.
  */
-export function EdgeBlur({
+export const EdgeBlur = memo(function EdgeBlur({
   edge,
   color,
   hold,
@@ -76,7 +76,7 @@ export function EdgeBlur({
 }) {
   const { scheme } = useTheme();
   const reduced = useReducedTransparency();
-  const blur = EDGE_BLUR && !reduced;
+  const strengths = useMemo(() => edgeStrengths(edge, hold), [edge, hold]);
   const { alphas, locations } = edgeWash(edge, hold);
   return (
     <View
@@ -85,16 +85,9 @@ export function EdgeBlur({
       importantForAccessibility="no-hide-descendants"
       style={[styles.band, style]}
     >
-      {blur
-        ? STRIPS[edge].map((strip) => (
-            <BlurView
-              key={strip.key}
-              intensity={strip.intensity}
-              tint={scheme === "dark" ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"}
-              style={strip.style}
-            />
-          ))
-        : null}
+      {Material && !reduced ? (
+        <Material dark={scheme === "dark"} strengths={strengths} style={StyleSheet.absoluteFill} />
+      ) : null}
       {wash ? (
         <LinearGradient
           colors={[withAlpha(color, alphas[0]), withAlpha(color, alphas[1]), withAlpha(color, alphas[2])]}
@@ -104,7 +97,7 @@ export function EdgeBlur({
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   band: { position: "absolute", left: 0, right: 0, overflow: "hidden" },

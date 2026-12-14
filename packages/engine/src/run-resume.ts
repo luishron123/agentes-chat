@@ -169,7 +169,8 @@ async function workHome(tx: Executor, run: Pick<AgentRun, "id" | "orgId">) {
  * card (ADR 0089), and the notice is still read by the agent's next run there. A routine's run that ended hears
  * it where the routine reports, like its approval cards: nobody reads its room; a run whose background work ended
  * hears it where that work reported (`workHome`), so what it answers shows in the conversation, not in the work's
- * thread. `wake: false`: only written there,
+ * thread. `home`: where it goes once the run ended instead (a follow-up set where its person reads). `wake: false`:
+ * only written there,
  * for a notice that wakes the agent right after it (`reportHandOffs`) or that no run should read. `joinRun: false`:
  * never read by the run itself, even while it is active (a routine's hand-offs, which come back where it reports). In the caller's
  * transaction; publish with `publishDelivery` after the commit.
@@ -191,7 +192,13 @@ export async function deliverNoticeToRun(
     | "background"
   >,
   notice: Notice,
-  options: { wake?: boolean; joinRun?: boolean } = {},
+  options: {
+    wake?: boolean;
+    joinRun?: boolean;
+    home?: { channelId: string; threadId: string | null };
+    /** It relays outside content (`meta.readOutside`, ADR 0117). */
+    readOutside?: boolean;
+  } = {},
 ): Promise<{ message: Message; runs: AgentRun[] }> {
   const wake = options.wake !== false;
   let active = false;
@@ -207,9 +214,7 @@ export async function deliverNoticeToRun(
   }
   const elsewhere = active
     ? undefined
-    : run.background
-      ? (await routineBriefOfRun(tx, run))?.deliverTo
-      : await workHome(tx, run);
+    : (options.home ?? (run.background ? (await routineBriefOfRun(tx, run))?.deliverTo : await workHome(tx, run)));
   // What a run of a confidential thread is told stays in that thread (ADR 0190), whoever reads the other place.
   const report = elsewhere && (await threadIsConfidential(tx, run.orgId, run.threadRootId)) ? undefined : elsewhere;
   const into = {
@@ -223,6 +228,7 @@ export async function deliverNoticeToRun(
     body: forPeople(notice),
     trigger: run.trigger === "dm" ? ("dm" as const) : ("mention" as const),
     forRunId: run.id,
+    ...(options.readOutside ? { readOutside: true } : {}),
     // Where the run answered, the agent goes on where it did (ADR 0214); elsewhere, as a request made there.
     ...(report ? {} : { after: run }),
   };

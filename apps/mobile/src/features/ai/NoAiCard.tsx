@@ -58,8 +58,8 @@ export const openAgentBrain = (agentId: string, step: BrainStep, from?: string) 
 };
 
 /**
- * The right hand answered with another AI than its plan (ADR 0137 §7, amended 2026-11-15), as the web's: a quiet pill
- * saying with what and why, and "Change", which opens its settings (each person's own AI, and the workspace's).
+ * The right hand answered with another maker's plan or the workspace's key (ADR 0137 §7, amended 2026-11-15), as the
+ * web's: a quiet pill saying which and why, and "See accounts", the workspace's AI accounts.
  */
 function StandInLine({ standIn }: { standIn: StandIn }) {
   const { t } = useTranslation();
@@ -67,13 +67,10 @@ function StandInLine({ standIn }: { standIn: StandIn }) {
     <EventPill
       mark="info"
       actions={
-        <EventPillAction
-          label={t("chat.standIn.change")}
-          onPress={() => router.push("/settings/right-hand" as never)}
-        />
+        <EventPillAction label={t("chat.standIn.accounts")} onPress={() => router.push("/ai-accounts" as never)} />
       }
     >
-      {t(standInKey(standIn.why), { via: standIn.via, plan: standIn.plan })}
+      {t(standInKey(standIn), { via: standIn.via, plan: standIn.plan })}
     </EventPill>
   );
 }
@@ -173,7 +170,17 @@ export function NoAiCard({ message: m }: { message: Message }) {
   const toBrain = opensAgentBrain(agent, meId, dir.memberById);
   const keys = can(org, "manage_credentials");
   const action = planLine ? (
-    fix ? (
+    fix === "retry" ? (
+      mayAnswer ? (
+        <EventPillAction
+          key="retry"
+          primary
+          label={t("common.retry")}
+          loading={answer === "pending"}
+          onPress={() => void answerNow()}
+        />
+      ) : null
+    ) : fix ? (
       <EventPillAction
         key="connect"
         primary
@@ -218,7 +225,13 @@ export function NoAiCard({ message: m }: { message: Message }) {
     />
   ) : null;
   return (
-    <AskWaiting forMe={action !== null} mark="bolt" words={title} actions={action} below={action ? null : locked} />
+    <AskWaiting
+      forMe={action !== null}
+      mark="bolt"
+      words={title}
+      actions={action}
+      below={action || fix === "retry" ? null : locked}
+    />
   );
 }
 

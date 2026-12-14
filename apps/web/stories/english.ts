@@ -25,12 +25,12 @@ export const ENGLISH: Record<string, string> = {
   "Revisar textos do onboarding": "Review the onboarding copy",
   "Confirmação do agendamento por WhatsApp": "Booking confirmation over WhatsApp",
   "Tabela de concorrentes atualizada": "Updated competitor table",
-  "31 reviews da semana pedem confirmação por WhatsApp; 12 citam faltas de pacientes. Enviar uma mensagem 24 h antes da consulta com botões para confirmar ou remarcar.":
-    "31 reviews this week ask for a WhatsApp confirmation; 12 mention missed appointments. Send a message 24 h before the appointment with buttons to confirm or reschedule.",
+  "31 reviews da semana pedem confirmação por WhatsApp e 12 citam faltas de pacientes. Enviar uma mensagem 24 h antes da consulta com botões para confirmar ou remarcar.":
+    "31 reviews this week ask for a WhatsApp confirmation and 12 mention missed appointments. Send a message 24 h before the appointment with buttons to confirm or reschedule.",
   "Mensagem enviada 24 h antes da consulta, no fuso da clínica":
     "Message sent 24 h before the appointment, in the clinic's time zone",
-  "Botões “Confirmar” e “Remarcar”; a resposta atualiza a agenda":
-    "“Confirm” and “Reschedule” buttons; the answer updates the calendar",
+  "Botões “Confirmar” e “Remarcar”, e a resposta atualiza a agenda":
+    "“Confirm” and “Reschedule” buttons, and the answer updates the calendar",
   "Paciente sem WhatsApp recebe SMS": "Patients without WhatsApp get a text message",
   "Relatório semanal de faltas no Drive": "Weekly missed-appointments report in Drive",
   "Responde em 2 s no pico": "Answers within 2 s at peak",
@@ -121,8 +121,8 @@ export const ENGLISH: Record<string, string> = {
   "Programa em branches, nunca direto na main.": "Works on branches, never straight on main.",
   "Abre PRs pequenos, com teste para cada correção.": "Opens small PRs, with a test for each fix.",
   "Pede ajuda ao João quando a mudança tocar em pagamentos.": "Asks João for help when a change touches payments.",
-  "Abre PRs de até 300 linhas; se passar disso, divide em PRs menores.":
-    "Opens PRs of up to 300 lines; anything bigger is split into smaller PRs.",
+  "Abre PRs de até 300 linhas. Se passar disso, divide em PRs menores.":
+    "Opens PRs of up to 300 lines. Anything bigger is split into smaller PRs.",
   "Antes de abrir PR que toque em pagamentos, pede revisão do João no canal.":
     "Before opening a PR that touches payments, asks João for a review in the channel.",
   "Tom: direto e gentil.": "Tone: direct and kind.",

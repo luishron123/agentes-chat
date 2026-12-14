@@ -256,6 +256,8 @@ const FEMININE = new Set(["iris", "gabi"]);
  * ending in "a" are feminine. A name someone types that is feminine and ends otherwise ("Beatriz") reads as masculine.
  */
 export function isFeminineName(name: string) {
-  const plain = name.trim().normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  // The first name decides: "Ada Lovelace" is "a Ada", as "Ada" is.
+  const first = name.trim().split(/[\s,]+/)[0] ?? "";
+  const plain = first.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   return plain.endsWith("a") || FEMININE.has(plain);
 }

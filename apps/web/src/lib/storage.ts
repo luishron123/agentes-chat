@@ -135,8 +135,6 @@ export const STORAGE_KEYS = {
   paidMomentShown: "agentes.billing.momentShown",
   /** Prefix (`.<orgId>`, in `sessionStore`): what this tab last came back from buying there (`PaidReturn`, JSON). */
   paidPlan: "agentes.billing.bought",
-  /** Prefix (`.<orgId>`, in `sessionStore`): the agents the onboarding imported there, with their models (JSON). */
-  onboardingImports: "agentes.onboarding.imports",
   /**
    * In `sessionStore`: the install an agent's card opened in this tab (`CardInstall`, JSON), so the agent survives
    * connecting GitHub on its site, and a link that only names an agent turns nothing on (`cardInstallAgent`).
@@ -187,6 +185,11 @@ export const STORAGE_KEYS = {
    * `@agenteschat/client/lib/composer-drafts`), forgotten on sign-out.
    */
   composerDrafts: "agentes.drafts",
+  /**
+   * Prefix (`.<user id>.<org id>`): the wait the bigger computer's offer last showed on and until when "Not now" hides
+   * it (JSON, `lib/bigger-computer.ts`).
+   */
+  biggerSeen: "agentes.bigger.seen",
 } as const;
 
 /** Who has seen the microphone's first-press dialog where voice doesn't become text yet (`useVoiceSetup`), by user id. */

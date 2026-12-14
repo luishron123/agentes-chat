@@ -242,6 +242,30 @@ describe("run policy table", () => {
     });
   });
 
+  test("search_files is a read like read_file for every run at every level: no card where a webhook feeds the run, one where an app's message started it", () => {
+    const search = builtIn("search_files", "sandbox:files");
+    const read = builtIn("read_file", "sandbox:files");
+    expect(toolKind(search)).toEqual({ kind: "read" });
+    const webhookRoutine: RunAuthority = {
+      kind: "routine",
+      personId: null,
+      brief: { ...briefOf("act"), webhook: true },
+    };
+    const webhookWoke: RunAuthority = { ...reportWoke, brief: { ...briefOf("act"), webhook: true } } as RunAuthority;
+    const fromApp: RunAuthority = { kind: "unattended", personId: null, reason: "app", appId: "app_1" };
+    for (const authority of [person, unattended, routine("act"), reportWoke, webhookRoutine, webhookWoke, fromApp])
+      for (const level of ["risky", "never", "always"] as const)
+        expect(toolPolicy(authority, search, level)).toEqual(toolPolicy(authority, read, level));
+    for (const level of ["risky", "never"] as const) {
+      expect(toolPolicy(webhookRoutine, search, level).action).toBe("allow");
+      expect(toolPolicy(webhookWoke, search, level).action).toBe("allow");
+    }
+    for (const level of ["risky", "never", "always"] as const)
+      expect(toolPolicy(fromApp, search, level).action).toBe("approve");
+    // A command reading the same files still asks there: code is code.
+    expect(toolPolicy(webhookRoutine, builtIn("run_code", "sandbox:run"), "risky").action).toBe("approve");
+  });
+
   test("the computer's own permission prompt is listed for every run; a mission's tools never for a routine", () => {
     for (const who of [routine("read"), routine("act"), unattended, person])
       expect(decide(who, builtIn("permission_prompt"))).toBe("allow");

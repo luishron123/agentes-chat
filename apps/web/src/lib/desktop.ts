@@ -277,15 +277,67 @@ const invoke = <T>(request: Record<string, unknown>): Promise<T> => {
   return tauri.invoke("this_mac", { request }) as Promise<T>;
 };
 
+export const hasDesktopCache = () =>
+  inDesktopApp() && (window as { __agentesDesktop?: { cache?: unknown } }).__agentesDesktop?.cache === true;
+
+/** Reads/writes the native Rust snapshot cache (`apps/desktop/src-tauri/src/cache.rs`) over `this_mac`. */
+export const desktopCache = {
+  preload(): Record<string, string> | null {
+    if (!hasDesktopCache()) return null;
+    const w = window as { __agentesDesktopCache?: Record<string, string> };
+    if (!w.__agentesDesktopCache || typeof w.__agentesDesktopCache !== "object") {
+      w.__agentesDesktopCache = Object.create(null) as Record<string, string>;
+    }
+    return w.__agentesDesktopCache;
+  },
+  async get(key: string): Promise<string | null> {
+    if (!hasDesktopCache()) return null;
+    const res = await invoke<{ value?: string | null }>({ kind: "cacheGet", key }).catch(() => null);
+    return typeof res?.value === "string" ? res.value : null;
+  },
+  async set(key: string, value: string): Promise<void> {
+    if (!hasDesktopCache()) return;
+    await invoke({ kind: "cacheSet", key, value }).catch(() => undefined);
+  },
+  async remove(key: string): Promise<void> {
+    if (!hasDesktopCache()) return;
+    await invoke({ kind: "cacheRemove", key }).catch(() => undefined);
+  },
+  async clear(): Promise<void> {
+    if (!hasDesktopCache()) return;
+    await invoke({ kind: "cacheClear" }).catch(() => undefined);
+  },
+};
+
 /**
  * The site painted its first screen: the app's cover over the window goes and the app's opening ends (apps/desktop
  * cover.rs). The pages in the site's place (`unavailable.html`, the boot's fallback) say it without `site`: they lift
- * the cover and end no opening. Older apps don't have it; nothing happens there.
+ * the cover and end no opening. `frame`: the site draws the window's buttons (`desktopWindowButtons`); a page that
+ * doesn't say so gets the system's title bar back. Older apps don't have it; nothing happens there.
  */
 export function pageReady() {
   const tauri = (window as { __TAURI_INTERNALS__?: { invoke?: Invoke } }).__TAURI_INTERNALS__;
   if (!inDesktopApp() || typeof tauri?.invoke !== "function") return;
-  void tauri.invoke("page_ready", { site: true }).catch(() => {});
+  void tauri.invoke("page_ready", { site: true, frame: desktopWindowButtons() }).catch(() => {});
+}
+
+/**
+ * The window has no title bar of the system's and the site draws its minimize, maximize and close (Windows, ADR 0306):
+ * the app says so (`windowButtons`, apps/desktop title_bar.rs). Apps from before keep the system's bar, and the site
+ * draws no buttons there.
+ */
+export function desktopWindowButtons(): boolean {
+  if (desktopPlatform() !== "windows") return false;
+  return (window as { __agentesDesktop?: { windowButtons?: unknown } }).__agentesDesktop?.windowButtons === true;
+}
+
+export type WindowButton = "minimize" | "maximize" | "close";
+
+/** One of the window's buttons, pressed in the site: the app minimizes, maximizes or restores, or closes the window. */
+export function windowButton(button: WindowButton) {
+  const tauri = (window as { __TAURI_INTERNALS__?: { invoke?: Invoke } }).__TAURI_INTERNALS__;
+  if (!inDesktopApp() || typeof tauri?.invoke !== "function") return;
+  void tauri.invoke("window_button", { button }).catch(() => {});
 }
 
 /**
@@ -447,7 +499,30 @@ export const thisMac = {
    * there). An app without it refuses: the caller falls back to the app's servers window.
    */
   openServer: (server: string) => invoke<unknown>({ kind: "openServer", server }),
+  /**
+   * A sign-in through the computer (ADR 0299): the app listens on this computer's address for the return whose state
+   * hashes to `stateHash`, and hands it to this window's server.
+   */
+  relayArm: (stateHash: string) => invoke<RelayAnswer>({ kind: "relayArm", stateHash }),
+  /**
+   * "Open on {{device}}" from another screen: the app whose id is `deviceId` listens as above and opens the sign-in's
+   * page in this computer's browser; any other app does nothing.
+   */
+  relayOpen: (stateHash: string, url: string, deviceId: string) =>
+    invoke<RelayAnswer>({ kind: "relayOpen", stateHash, url, deviceId }),
 };
+
+/** This computer's name, the app's id for this run, and `busy` when another program holds the relay's port. */
+export interface RelayAnswer {
+  device: string;
+  deviceId: string;
+  busy?: true;
+}
+
+/** The app catches sign-ins through the computer (`connectorRelay` in `window.__agentesDesktop`, ADR 0299). */
+export const desktopRelays = () =>
+  inDesktopApp() &&
+  (window as { __agentesDesktop?: { connectorRelay?: unknown } }).__agentesDesktop?.connectorRelay === true;
 
 /**
  * This {{device}}'s settings on `section`: the app's layer where it has one (ADR 0265), else the old Preferences on the
@@ -497,14 +572,39 @@ export function onPhoneAsk(listener: () => void) {
   };
 }
 
-/** The window's title in the app (and the tab's in a browser) while a screen shows; back when it goes. */
+let activeTitleOwner = 0;
+let fallbackTitle: string | null = null;
+let restoreQueued = false;
+
+/**
+ * The window's title in the app (and the tab's in a browser) while a screen shows; back when it goes.
+ * Restoring the previous title waits one microtask so switching from one conversation to the next writes
+ * `document.title` once instead of flashing back to the default title (which triggers extra AppKit title-bar
+ * relayouts and traffic-light repositions on macOS).
+ */
 export function useDocumentTitle(title: string | undefined) {
   useEffect(() => {
     if (!title) return;
-    const before = document.title;
-    document.title = title;
+    if (fallbackTitle === null) fallbackTitle = document.title;
+    const owner = ++activeTitleOwner;
+    if (document.title !== title) document.title = title;
     return () => {
-      document.title = before;
+      if (activeTitleOwner !== owner) return;
+      activeTitleOwner = 0;
+      const restore = () => {
+        restoreQueued = false;
+        if (activeTitleOwner !== 0 || fallbackTitle === null) return;
+        const prev = fallbackTitle;
+        fallbackTitle = null;
+        if (document.title !== prev) document.title = prev;
+      };
+      if (!inDesktopApp()) {
+        restore();
+        return;
+      }
+      if (restoreQueued) return;
+      restoreQueued = true;
+      queueMicrotask(restore);
     };
   }, [title]);
 }

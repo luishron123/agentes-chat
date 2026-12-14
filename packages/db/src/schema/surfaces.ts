@@ -47,14 +47,6 @@ export const surfaceLinks = pgTable(
      */
     chosenAt: timestamp({ withTimezone: true }).defaultNow(),
     /**
-     * Unused: nothing reads or writes these four (ADR 0226 decides approvals on the surface itself). They stay until
-     * no running version reads them (`scripts/check-migrations.ts`), then a migration drops them.
-     */
-    pinHash: text(),
-    pinFailures: integer().notNull().default(0),
-    pinLockedUntil: timestamp({ withTimezone: true }),
-    pinLockouts: integer().notNull().default(0),
-    /**
      * The unread nudge (ADR 0234): on, after how many hours unread, never between `quiet_from` and `quiet_to` (whole
      * hours in the person's time zone). The person's own settings; they go with the link.
      */
@@ -139,38 +131,4 @@ export const surfaceCalls = pgTable(
     externalHash: text(),
   },
   (t) => [index().on(t.at)],
-);
-
-/**
- * Unused: no page opens from a link sent on the surface (ADR 0226), so nothing reads or writes this table. It stays
- * until no running version reads it (`scripts/check-migrations.ts`), then a migration drops it.
- */
-export const surfacePageLinks = pgTable(
-  "surface_page_links",
-  {
-    id: uuid()
-      .primaryKey()
-      .$defaultFn(() => Bun.randomUUIDv7()),
-    orgId: uuid()
-      .notNull()
-      .references(() => organizations.id, { onDelete: "cascade" }),
-    linkId: uuid()
-      .notNull()
-      .references(() => surfaceLinks.id, { onDelete: "cascade" }),
-    userId: text()
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    kind: text().$type<"confirm" | "screen" | "control">().notNull(),
-    targetId: uuid().notNull(),
-    tokenHash: text().notNull(),
-    browserHash: text(),
-    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-    openedAt: timestamp({ withTimezone: true }),
-  },
-  (t) => [
-    check("surface_page_links_kind", sql`${t.kind} in ('confirm', 'screen', 'control')`),
-    uniqueIndex().on(t.tokenHash),
-    index().on(t.linkId),
-    index().on(t.createdAt),
-  ],
 );

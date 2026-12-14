@@ -58,6 +58,12 @@ export const searchDocuments = pgTable(
     // Searches listed by date (ADR 0123): a filter with no words, or newest/oldest first.
     index().on(t.orgId, t.kind, t.sourceCreatedAt),
     index("search_documents_tsv_idx").using("gin", t.tsv),
+    // What search matches on: accent-folded (`search_fold`, migration 0421). An expression index rather than a new
+    // stored column, which would rewrite the table and rebuild its vector index. `foldedTsv` in the adapters'
+    // search.ts must stay this exact expression, or the index goes unused.
+    index("search_documents_fold_idx")
+      .using("gin", sql`to_tsvector('simple', search_fold(coalesce(title, '') || ' ' || coalesce(body, '')))`)
+      .concurrently(),
     index("search_documents_embedding_idx").using("hnsw", t.embedding.op("vector_cosine_ops")),
   ],
 );
@@ -124,6 +130,11 @@ export const contextItems = pgTable(
     subjectKey: text().notNull().default(""),
     title: text().notNull().default(""),
     content: text().notNull(),
+    /**
+     * Where the full, current version lives (an issue, a doc, a ticket, a Drive file): a URL or the id its reading tool
+     * takes. The item then keeps only the fact that matters, not a copy that goes stale.
+     */
+    link: text(),
     sourceIds: uuid().array().notNull().default(sql`'{}'::uuid[]`),
     channelIds: uuid().array().notNull().default(sql`'{}'::uuid[]`),
     trust: trustEnum().notNull().default("high"),
@@ -161,6 +172,8 @@ export const contextItems = pgTable(
     index().on(t.orgId, t.scopeType, t.scopeId),
     index().on(t.agentId, t.status),
     index().on(t.orgId, t.subjectKey),
+    // Speeds up `source_ids && $ids` (`memoriesFor`) on every conversation message list load.
+    index("context_items_source_ids_gin_idx").using("gin", t.sourceIds),
   ],
 );
 

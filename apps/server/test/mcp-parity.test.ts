@@ -88,6 +88,7 @@ const COVERED: Record<string, string> = {
   "POST /artifacts/:artifactId/keep": "chat_actions.keep_block",
   "POST /channels/:channelId/leave": "chat_actions.leave",
   "POST /channels/:channelId/read": "chat_actions.mark_read",
+  "DELETE /channels/:channelId/read": "chat_actions.mark_unread",
   "PUT /channels/:channelId/mute": "chat_actions.mute",
   "POST /channels/:channelId/pins/:messageId": "chat_actions.pin",
   "POST /messages/:messageId/reactions": "chat_actions.react",
@@ -382,6 +383,7 @@ const COVERED: Record<string, string> = {
   "PATCH /vault/items/:itemId": "workspace_admin.vault_update",
 };
 
+const AGENT_PACKAGES = "only the sender can decide on the package in Lodi's preview (ADR 0301)";
 const ANALYTICS = "the person's consent to the app's own analytics, given in the app";
 const APPS_AND_TOKENS = "an app could mint itself more access or outlive its revocation";
 const AT_THE_DEVICE = "needs the person at the screen or the device";
@@ -400,6 +402,7 @@ const OTHER_WORKSPACE = "makes another workspace, outside the grant's one";
 const PHONE_ONLY = "phone-only";
 const PREVIEW = "the dialog's own preview before saving; the save refuses with the same words";
 const PROVIDER_CONSENT = "the provider's own consent page; the MCP returns the start link";
+const PUBLIC_LINK = "a person must confirm and manage public Drive access in the app (ADR 0300)";
 const SCREENS = "state of the app's own screens";
 const SEALED = "the secret is sealed in the person's browser";
 const GAP_AGENT_STEPS = "not in the MCP yet: these agent proposal, memory and run steps";
@@ -421,6 +424,8 @@ const GAP_WEBHOOKS = "not in the MCP yet: incoming webhooks (GitHub, Sentry)";
 const APP_ONLY: Record<string, string> = {
   "POST /agents/:agentId/brain/models": "User-initiated refresh of the current credential’s model picker.",
   "POST /me/review-items": "Read-only lookup for this browser’s private review marks. No workspace action.",
+  // AGENT_PACKAGES
+  "POST /agent-packages/:messageId": AGENT_PACKAGES,
   // ANALYTICS
   "POST /api/app/client-vitals": ANALYTICS,
   "PUT /api/app/me/product-analytics": ANALYTICS,
@@ -460,6 +465,9 @@ const APP_ONLY: Record<string, string> = {
   "POST /browser/handoffs/:handoffId/control": AT_THE_DEVICE,
   "POST /browser/handoffs/:handoffId/done": AT_THE_DEVICE,
   "POST /browser/handoffs/:handoffId/failed": AT_THE_DEVICE,
+  "POST /devices/browsers": AT_THE_DEVICE,
+  "PATCH /devices/browsers/:browserId": AT_THE_DEVICE,
+  "DELETE /devices/browsers/:browserId": AT_THE_DEVICE,
   "POST /devices/computers/:machineId/phone-looks": AT_THE_DEVICE,
   "PUT /devices/computers/:machineId/wifi-iphones/:serial": AT_THE_DEVICE,
   "POST /devices/computers/:machineId/wifi-pairings": AT_THE_DEVICE,
@@ -553,9 +561,17 @@ const APP_ONLY: Record<string, string> = {
   "POST /api/app/view/connect/start": PROVIDER_CONSENT,
   "POST /plugins/x-api/return": PROVIDER_CONSENT,
   "POST /connectors/oauth/complete": PROVIDER_CONSENT,
+  // A sign-in through the computer (ADR 0299): the desktop app's window and the screen that hands it there.
+  "POST /api/app/connectors/oauth/relay-ready": PROVIDER_CONSENT,
+  "POST /connectors/oauth/relay-open": PROVIDER_CONSENT,
+  "POST /connectors/oauth/relay-arm": PROVIDER_CONSENT,
   "POST /github-app/complete": PROVIDER_CONSENT,
   "POST /github-app/install": PROVIDER_CONSENT,
   "DELETE /github-app/installations/:installationId": PROVIDER_CONSENT,
+  // PUBLIC_LINK
+  "POST /drive/public-link": PUBLIC_LINK,
+  "PATCH /drive/public-link/:id": PUBLIC_LINK,
+  "DELETE /drive/public-link/:id": PUBLIC_LINK,
   // SCREENS
   "DELETE /channels/:channelId/wallpaper": SCREENS,
   "PUT /channels/:channelId/wallpaper": SCREENS,
@@ -580,7 +596,6 @@ const APP_ONLY: Record<string, string> = {
   "POST /agent-proposals/:messageId/routine": GAP_AGENT_STEPS,
   "POST /memories/:memoryId/revert": GAP_AGENT_STEPS,
   "POST /memories/:memoryId/team": GAP_AGENT_STEPS,
-  "POST /runs/:runId/stop-reason": GAP_AGENT_STEPS,
   "PATCH /team-proposals/:messageId/agents/:handle": GAP_AGENT_STEPS,
   "POST /team-proposals/:messageId/deny": GAP_AGENT_STEPS,
   // GAP_BROWSER
@@ -688,12 +703,21 @@ const APP_ONLY: Record<string, string> = {
   // GAP_STEP
   "PUT /api/app/me/work-area": GAP_STEP,
   "POST /channels/:channelId/voice": GAP_STEP,
+  "POST /channels/:channelId/call": AT_THE_DEVICE,
+  "POST /calls/:callId/token": AT_THE_DEVICE,
+  "POST /calls/:callId/leave": AT_THE_DEVICE,
+  "POST /calls/:callId/decline": AT_THE_DEVICE,
+  "POST /calls/:callId/activity": AT_THE_DEVICE,
+  "POST /calls/:callId/agents": AT_THE_DEVICE,
+  "DELETE /calls/:callId/agents/:agentId": AT_THE_DEVICE,
+  "POST /calls/:callId/recap/tasks": GAP_STEP,
   "PUT /first-delivery": GAP_STEP,
   "POST /plugins/:pluginId/restart": GAP_STEP,
   "POST /right-hand/forget-learned": GAP_STEP,
   "POST /secret-requests/:requestId/decline": GAP_STEP,
   "POST /secret-requests/:requestId/share": GAP_STEP,
   "POST /secret-requests/:requestId/vault": GAP_STEP,
+  "POST /secret-requests/:requestId/items/:index": GAP_STEP,
   "POST /surface-link/code": GAP_STEP,
   "POST /team/channel-move": GAP_STEP,
   "POST /unread-threads/read": GAP_STEP,

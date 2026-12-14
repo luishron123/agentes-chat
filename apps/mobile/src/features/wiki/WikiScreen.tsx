@@ -66,7 +66,7 @@ import { chatHref } from "../links/logic";
 import { useFailed } from "../routines/hooks";
 import { chooseAction, NEXT_FIELD, SettingsPage } from "../settings/parts";
 import { Face } from "../shared/Face";
-import { FirstUse, LoadFailed, useEmptyLook } from "../shared/FirstUse";
+import { FirstUse, LoadFailed, NoResults, useEmptyLook } from "../shared/FirstUse";
 import { useColors, useDirectory, useOrgId, usePullRefresh } from "../shared/hooks";
 import { agentLook } from "../shared/logic";
 import { PushedLargeTitle } from "../shared/PushedLargeTitle";
@@ -167,7 +167,7 @@ export function WikiScreen({ folder = "" }: { folder?: string }) {
     () => searchWiki(folder ? pages.filter((p) => inFolder(p, folder)) : pages, search),
     [pages, folder, search],
   );
-  const map = useMemo(() => (graph.data ? pagesMap(graph.data) : null), [graph.data]);
+  const map = useMemo(() => (home && graph.data && !folder ? pagesMap(graph.data) : null), [home, graph.data, folder]);
   // The home's sky keeps the most linked pages (the whole graph is one tap away); it opens on the most linked of
   // all, the heart of the wiki, where its lines start drawing from.
   const sky = useMemo(() => (map ? strongest(map, HOME_STARS) : null), [map]);
@@ -223,7 +223,10 @@ export function WikiScreen({ folder = "" }: { folder?: string }) {
   }, [home, folder, pages, recents, orgId]);
   const choosable = search ? found : (home?.pages ?? []);
   // Only with links: a sky of lone dots says nothing.
-  const hasMap = Boolean(sky && star && !folder && sky.links.length > 0);
+  // The pages didn't load: the failure alone, never beside the graph read apart (a failure and data at once).
+  const failed = tree.isError && !tree.data;
+  const empty = tree.isSuccess && pages.length === 0;
+  const hasMap = Boolean(sky && star && !folder && sky.links.length > 0) && !failed;
   // "…": what the home no longer shows, each a line of the app's sheet with its icon.
   const menu = [
     ...(choosesAudience
@@ -348,19 +351,22 @@ export function WikiScreen({ folder = "" }: { folder?: string }) {
             ],
           })}
     >
-      <View style={styles.search}>
-        <SearchField
-          value={q}
-          onChangeText={setQ}
-          placeholder={t("wiki.searchPlaceholder")}
-          accessibilityLabel={t("wiki.searchPlaceholder")}
-          returnKeyType="search"
-        />
-      </View>
+      {home ? (
+        <View style={styles.search}>
+          <SearchField
+            value={q}
+            onChangeText={setQ}
+            // In a folder it searches the folder's pages, which the title names.
+            placeholder={folder ? t("filters.search") : t("wiki.searchPlaceholder")}
+            accessibilityLabel={folder ? t("filters.search") : t("wiki.searchPlaceholder")}
+            returnKeyType="search"
+          />
+        </View>
+      ) : null}
       {/* Loading: the rows' own shape; failed: what happened and the way to ask again. */}
       {tree.isLoading ? <SkeletonList rows={5} /> : null}
-      {tree.isError && !tree.data ? <LoadFailed onRetry={() => void tree.refetch()} /> : null}
-      {tree.isSuccess && pages.length === 0 ? (
+      {failed ? <LoadFailed onRetry={() => void tree.refetch()} size="page" /> : null}
+      {empty ? (
         <FirstUse
           place="wiki"
           size="panel"
@@ -380,13 +386,7 @@ export function WikiScreen({ folder = "" }: { folder?: string }) {
       ) : search ? (
         found.length === 0 ? (
           pages.length > 0 ? (
-            <EmptyState
-              size="inline"
-              title={t("wiki.noMatch")}
-              action={
-                <Button variant="secondary" size="sm" label={t("filters.clearSearch")} onPress={() => setQ("")} />
-              }
-            />
+            <NoResults title={t("wiki.noMatch")} label={t("filters.clearSearch")} onPress={() => setQ("")} />
           ) : null
         ) : (
           <Animated.View key="found" {...fade}>
@@ -1284,7 +1284,8 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   page: { paddingHorizontal: SCREEN_X, paddingTop: 16 },
-  note: { paddingTop: 8 },
+  // The note's own 4 at its sides cancelled: its mark on the title's and byline's edge.
+  note: { paddingTop: 8, marginHorizontal: -4 },
   body: { paddingTop: 24 },
   diffWrap: { paddingHorizontal: SCREEN_X, paddingBottom: 12, gap: 8 },
   // A page's skeleton: the title's 28-point line, the byline's, then the text's lines on the body's rhythm.

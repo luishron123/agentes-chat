@@ -15,7 +15,7 @@ export interface UploadItem {
 }
 
 /**
- * Sends files to the Drive one at a time: the 50 MB limit is checked here
+ * Sends files to the Drive one at a time: the 256 MB limit is checked here
  * first (a translated message, nothing sent), then the server checks again.
  * `artifactId`: a new version of that file instead of a new file. `queue`:
  * the batch being sent, file by file (empty once it's over).

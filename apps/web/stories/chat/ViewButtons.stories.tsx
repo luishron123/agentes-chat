@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
-import { LODI_ID } from "../../test/fake-api";
+import { ADA_ID, fakeMachinesOf, LODI_ID } from "../../test/fake-api";
 import { ORG_ID, screen } from "../app";
 import { lodiViews, VIEW_TASK_TITLE, viewTask } from "./view-chips";
 
@@ -16,7 +16,11 @@ const DM = `/org/${ORG_ID}/dm/agent/${LODI_ID}`;
 const views = (title: string): StoryObj => ({
   ...screen(DM, {
     state: lodiViews,
-    prepare: (api) => viewTask(api, title),
+    prepare: (api) => {
+      viewTask(api, title);
+      // Ada's screen button needs a computer to open (`useOpensComputer`).
+      fakeMachinesOf.get(api)?.pair({ name: "Ada's Mac", agents: [{ id: ADA_ID, name: "Ada", handle: "ada" }] });
+    },
     // By count, not by name: the German picture names the buttons in German.
     play: async () => {
       await waitFor(() => expect(document.querySelectorAll(".iw-chips .iw-chip")).toHaveLength(3), { timeout: 5000 });

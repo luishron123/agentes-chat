@@ -1,4 +1,4 @@
-import { ApiError, type AuthConfig, type StartChoice } from "@agenteschat/client";
+import type { AuthConfig, StartChoice } from "@agenteschat/client";
 import { startPlace } from "@agenteschat/client/lib/home";
 
 /**
@@ -90,13 +90,6 @@ export function openIssuesWithMe(
       i.assignees.some((a) => a.type === "person" && a.id === meId) && i.status !== "done" && i.status !== "canceled",
   ).length;
 }
-
-/**
- * A server from before account deletion had a preflight (`GET /account/deletion` answers 404): it deletes with no
- * proof within 10 minutes of a sign-in and says the rest itself, so the screen falls back to its fixed lines and the
- * hold (pure).
- */
-export const preflightMissing = (error: unknown) => error instanceof ApiError && error.status === 404;
 
 // ── What opens when the app starts (ADR 0108) ───────────────────────────────
 

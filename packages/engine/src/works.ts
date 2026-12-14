@@ -1,9 +1,22 @@
 import type { PubSub } from "@agenteschat/adapters";
-import { and, asc, type Database, desc, type Executor, eq, gte, inArray, isNull, schema, sql } from "@agenteschat/db";
+import {
+  and,
+  asc,
+  type Database,
+  desc,
+  type Executor,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  or,
+  schema,
+  sql,
+} from "@agenteschat/db";
 import { serverText } from "@agenteschat/i18n";
 import type { AppLocale } from "@agenteschat/i18n/locale";
 import { plainLines } from "@agenteschat/ui/markdown";
-import { runAuthority } from "./authority";
+import { type AuthorityRun, runAuthority, samePrincipal } from "./authority";
 import { confidentialThreadSql, threadIsConfidential } from "./confidential";
 import { answersHandOffs, consultationOrigin, settleHandedWorkTrace } from "./consultations";
 import { getChannelCached } from "./context";
@@ -12,6 +25,7 @@ import { deliverNotice, publishDelivery } from "./delivery";
 import { eligibleChannelAgents } from "./dispatch";
 import { isAgentOnlyDm } from "./dms";
 import { publishChannelEvent, publishMessageCreated } from "./events";
+import { settleSteeredReturns } from "./follow-through";
 import { cutMarked, cutText } from "./format";
 import { linkIssueToWork, setWorkIssueState } from "./issues";
 import { deliverLive, renderSteered } from "./live-steer";
@@ -30,6 +44,7 @@ import { runStretchOf } from "./stretch";
 import { surfaceOn } from "./surfaces/config";
 import { surfaceConversationNow } from "./surfaces/deliveries";
 import { ago, stepLine } from "./talker-snapshot";
+import { channelReaderSql } from "./task-access";
 import { nameWork } from "./thread-assess";
 import { maskCredentials } from "./tool-detail";
 import type { ToolContext } from "./tools/types";
@@ -61,6 +76,8 @@ export const WORK_LIMITS = {
   updateMax: 500,
   titleMax: 80,
   planMax: 12,
+  /** The agent's progress note (`progress_note`): what it reads again when its earlier steps are summarized. */
+  noteMax: 4000,
   /** Between two updates, unless one is `important` (then at most one a minute). */
   minGapMs: 5 * 60_000,
   importantGapMs: 60_000,
@@ -131,6 +148,43 @@ const plainText = (s: unknown, max: number) =>
       .trim(),
     max,
   );
+
+/** A progress note as the agent gave it (`progress_note`), credentials masked; null: none given. */
+export const cleanProgressNote = (s: unknown, max: number = WORK_LIMITS.noteMax) =>
+  typeof s === "string" && s.trim() ? cutText(maskCredentials(s).trim(), max) : null;
+
+/** A progress note as a run reads it again: its own words from earlier, data like any other saved text. */
+export const progressNoteText = (note: string) =>
+  `Your progress note on this work (you wrote it earlier; keep it current with progress_note):\n${note}`;
+
+/**
+ * The progress note a run keeps: its work's, else the mission's of its thread that its agent runs
+ * (`missions.progress_note`; another agent brought into the thread has none); null: none.
+ */
+export async function progressNoteOf(
+  db: Database,
+  run: { orgId: string; agentId: string; workId?: string | null; threadRootId?: string | null },
+): Promise<string | null> {
+  if (run.workId) {
+    const [w] = await db
+      .select({ note: agentWorks.progressNote })
+      .from(agentWorks)
+      .where(and(eq(agentWorks.orgId, run.orgId), eq(agentWorks.id, run.workId)));
+    return w?.note ?? null;
+  }
+  if (!run.threadRootId) return null;
+  const [m] = await db
+    .select({ note: schema.missions.progressNote })
+    .from(schema.missions)
+    .where(
+      and(
+        eq(schema.missions.orgId, run.orgId),
+        eq(schema.missions.threadRootId, run.threadRootId),
+        eq(schema.missions.agentId, run.agentId),
+      ),
+    );
+  return m?.note ?? null;
+}
 
 /** Moves and releases count live works against the caps one at a time per workspace (§7). */
 const lockWorkCaps = (tx: Executor, orgId: string) =>
@@ -929,12 +983,15 @@ export async function postWorkUpdate(
     important?: boolean;
     /** Names a work that has no title yet (a move the server made that nothing could name); else ignored. */
     title?: string;
+    /** Replaces the agent's progress note (`cleanProgressNote`), even when the line isn't posted. */
+    progressNote?: string | null;
   },
   now = new Date(),
 ): Promise<UpdateOutcome> {
   const text = plainText(input.text, WORK_LIMITS.updateMax);
   const title = plainText(input.title, WORK_LIMITS.titleMax);
-  if (!text) return { ok: false, reason: "Write the update: one plain line." };
+  if (!text && !input.progressNote) return { ok: false, reason: "Write the update: one plain line." };
+  const noted = input.progressNote ? "Note saved. " : "";
   const out = await deps.db.transaction(async (tx) => {
     const work = await workOfRun(tx, runId);
     if (!work || (work.status !== "live" && work.status !== "queued"))
@@ -946,6 +1003,11 @@ export async function postWorkUpdate(
       };
     const [locked] = await tx.select().from(agentWorks).where(eq(agentWorks.id, work.id)).for("update");
     if (!locked) return { ok: false as const, reason: "This work ended." };
+    // The note is the agent's own: saved whatever happens to the line, like the plan below.
+    if (input.progressNote)
+      await tx.update(agentWorks).set({ progressNote: input.progressNote }).where(eq(agentWorks.id, locked.id));
+    // A note alone is saved quietly: no line for people.
+    if (!text) return { ok: false as const, quiet: true, reason: "Note saved; nothing posted. Keep working." };
     const since = now.getTime() - (locked.updateSeq > 0 ? locked.lastUpdateAt.getTime() : 0);
     const gap = input.important ? WORK_LIMITS.importantGapMs : WORK_LIMITS.minGapMs;
     if (locked.updateSeq > 0 && since < gap) {
@@ -962,7 +1024,7 @@ export async function postWorkUpdate(
         ok: false as const,
         quiet: true,
         planned,
-        reason: `${planned ? "Plan saved; the line was not posted" : "Not posted"}: your last update went out ${Math.floor(since / 60_000)} min ago, which still covers it. Keep working; the next is due at ${due.toISOString().slice(11, 16)} UTC.${input.important ? "" : " A blocker or an early result can't wait: send it with important."}`,
+        reason: `${noted}${planned ? "Plan saved; the line was not posted" : "Not posted"}: your last update went out ${Math.floor(since / 60_000)} min ago, which still covers it. Keep working; the next is due at ${due.toISOString().slice(11, 16)} UTC.${input.important ? "" : " A blocker or an early result can't wait: send it with important."}`,
       };
     }
     const [run] = await tx.select().from(agentRuns).where(eq(agentRuns.id, runId));
@@ -1283,7 +1345,7 @@ export async function endWork(
       .where(eq(agentWorks.id, work.id))
       .returning();
     // What people passed on to it: a person's stop and any end Continuar can't go on from follow it up now.
-    await queueWorkFollowUp(
+    const settled = await queueWorkFollowUp(
       tx,
       work,
       run.id,
@@ -1311,10 +1373,11 @@ export async function endWork(
         });
     }
     const released = await releaseQueuedWorks(tx, work.orgId);
-    return { work: closed ?? work, end, released, status };
+    return { work: closed ?? work, end, released, status, settled };
   });
   if (!ended) return null;
   if (ended.end && deps.pubsub) await publishMessageCreated(deps.pubsub, messageView(ended.end));
+  if (deps.pubsub) for (const line of ended.settled) await publishMessageCreated(deps.pubsub, messageView(line));
   if (ended.work.issueId) await setWorkIssueState(deps, ended.work, { ended: ended.status }).catch(() => null);
   await settleHandedWorkTrace(deps, ended.work).catch(() => {});
   await announceWork(deps.pubsub, db, ended.work.orgId, ended.work.id);
@@ -1353,9 +1416,15 @@ async function takeUnreadAsks(tx: Executor, work: WorkRow, runId: string, option
  * (`heldAsks`): theirs now, at any end. Its asker's did: at an end Continuar can go on from (`continued`) they go on
  * with it (its transcript, `unreadAsks`); at a stop, what it never read (what it read stays in its transcript, for a
  * Continuar); at any other end, what its runs read (reading one doesn't mean the work did it) and what is still unread,
- * since nothing else brings the agent back to it.
+ * since nothing else brings the agent back to it. Past an end Continuar can go on from, the returns set for them are
+ * kept by this follow-up (`settleSteeredReturns`); the lines it settled.
  */
-async function queueWorkFollowUp(tx: Executor, work: WorkRow, runId: string, end: "ended" | "continued" | "stopped") {
+async function queueWorkFollowUp(
+  tx: Executor,
+  work: WorkRow,
+  runId: string,
+  end: "ended" | "continued" | "stopped",
+): Promise<Message[]> {
   const [anchor] = await tx
     .select({ meta: messages.meta })
     .from(messages)
@@ -1389,7 +1458,7 @@ async function queueWorkFollowUp(tx: Executor, work: WorkRow, runId: string, end
     own = [...(await passedOnTo(tx, work.orgId, work.id, read)), ...(await takeUnreadAsks(tx, work, runId))];
   }
   const asks = [...new Set([...own, ...held])];
-  if (asks.length === 0) return;
+  if (asks.length === 0) return [];
   await enqueue(tx, {
     orgId: work.orgId,
     kind: WORK_FOLLOW_UP_JOB,
@@ -1398,6 +1467,8 @@ async function queueWorkFollowUp(tx: Executor, work: WorkRow, runId: string, end
     dedupeKey: `${WORK_FOLLOW_UP_JOB}:${work.id}:${runId}`,
     maxAttempts: 4,
   });
+  // At a continued end only the held asks are followed up now (the asker's own ones go on with Continuar).
+  return settleSteeredReturns(tx, work, end === "continued" ? held : asks);
 }
 
 /** What a follow-up's notice quotes of one message at most. */
@@ -1667,8 +1738,15 @@ export async function dropWorkNotices(db: Executor, runId: string, opts: { check
     where ${agentRuns.id} = ${runId} and cardinality(${agentRuns.pendingMessageIds}) > 0`);
 }
 
-/** Live and queued works of an agent in one conversation (channel), newest first. */
-export async function liveWorksHere(db: Executor, run: Pick<AgentRun, "orgId" | "agentId" | "channelId" | "id">) {
+/**
+ * Live and queued works of an agent in one conversation (channel), newest first. With `personId`, the person behind
+ * the run, also the ones they asked for in any conversation they read: a change of plan said here reaches them too.
+ */
+export async function liveWorksHere(
+  db: Executor,
+  run: Pick<AgentRun, "orgId" | "agentId" | "channelId" | "id">,
+  personId?: string | null,
+) {
   return db
     .select()
     .from(agentWorks)
@@ -1676,7 +1754,15 @@ export async function liveWorksHere(db: Executor, run: Pick<AgentRun, "orgId" | 
       and(
         eq(agentWorks.orgId, run.orgId),
         eq(agentWorks.agentId, run.agentId),
-        eq(agentWorks.channelId, run.channelId),
+        personId
+          ? or(
+              eq(agentWorks.channelId, run.channelId),
+              and(
+                eq(agentWorks.requestedByUserId, personId),
+                channelReaderSql(sql`${agentWorks.channelId}`, sql`${personId}::text`),
+              ),
+            )
+          : eq(agentWorks.channelId, run.channelId),
         inArray(agentWorks.status, ["live", "queued"]),
         sql`not exists (select 1 from ${agentRuns} r where r.work_id = ${agentWorks.id} and r.id = ${run.id})`,
       ),
@@ -1692,12 +1778,33 @@ const BRIEF_UPDATES = 3;
 /** The heading of a run's context block on the agent's live works here (`workBrief`). */
 export const WORK_BRIEF_HEADING = "# Your background work here";
 
+/** Where a work elsewhere is, as the brief says it to the agent. */
+async function workPlace(db: Executor, w: WorkRow) {
+  const channel = await getChannelCached(db as Database, w.orgId, w.channelId);
+  const thread = workHomeThreadOf(w) ? ", in a thread" : "";
+  return channel?.kind === "channel" ? `in #${channel.name}${thread}` : `in a direct message${thread}`;
+}
+
 /**
  * "# Your background work here" (§6): what a new run in the conversation knows of the agent's live works, enough to
- * answer a person about one at once (its title, plan, updates and latest steps) and to pass a change on.
+ * answer a person about one at once (its title, plan, updates and latest steps) and to pass a change on; also the
+ * ones the person behind it asked for in other conversations they read, with where each is.
  */
-export async function workBrief(db: Executor, run: Pick<AgentRun, "orgId" | "agentId" | "channelId" | "id">) {
-  const list = await liveWorksHere(db, run);
+export async function workBrief(
+  db: Executor,
+  run: Pick<AgentRun, "orgId" | "agentId" | "channelId" | "id"> & Partial<AuthorityRun>,
+) {
+  // Who is behind it: a run named without its trigger has nobody, and reads its own conversation's works alone.
+  const personId = run.triggerMessageId
+    ? ((
+        await runAuthority(db, {
+          ...run,
+          triggerMessageId: run.triggerMessageId,
+          background: run.background ?? false,
+        }).catch(() => null)
+      )?.personId ?? null)
+    : null;
+  const list = await liveWorksHere(db, run, personId);
   if (list.length === 0) return null;
   const now = new Date();
   const lines = await Promise.all(
@@ -1747,14 +1854,15 @@ export async function workBrief(db: Executor, run: Pick<AgentRun, "orgId" | "age
         return line ? [`${ago(now, st.createdAt)}: ${line}`] : [];
       });
       const doing = lately.length ? ` Latest steps: ${lately.join("; ")}.` : "";
-      return `- work_id ${w.id}: ${w.title ? `"${w.title}"` : "(untitled)"} (${w.status === "queued" ? "waiting in line" : `${minutes} min in`}).${plan}${told}${doing}`;
+      const where = w.channelId === run.channelId ? "" : `, ${await workPlace(db, w)}`;
+      return `- work_id ${w.id}: ${w.title ? `"${w.title}"` : "(untitled)"} (${w.status === "queued" ? "waiting in line" : `${minutes} min in`}${where}).${plan}${told}${doing}`;
     }),
   );
   return [
     WORK_BRIEF_HEADING,
-    "You are already working on this in the background (each one reports here by itself when it ends):",
+    "You are already working on this in the background (each one reports where it is by itself when it ends):",
     ...lines,
-    `A person's message here comes to you, not to the work, which keeps running: answer it now. A question about the work (how it goes, what it covers, what it found): answer from the lines above, plainly, without starting that work again. If the message changes the work (a correction, a narrower or wider scope, more detail) or asks for a next step once it is done, pass it on with ${STEER_WORK_TOOL} and tell them in one short line what it answers: the work takes it on, or, from someone who didn't ask for the work, it runs once the work ends or is stopped, as them. Never say you will do it yourself later: this turn ends here. To stop one, ${STOP_WORK_TOOL}. Anything else, answer it normally here. Never poll or wait for your own work.`,
+    `A work with a place in its line runs in that conversation, for the person behind this message: what they say here about it goes to it the same way. A person's message here comes to you, not to the work, which keeps running: answer it now. A question about the work (how it goes, what it covers, what it found): answer from the lines above, plainly, without starting that work again. If the message changes the work (a correction, a narrower or wider scope, more detail) or asks for a next step once it is done, pass it on with ${STEER_WORK_TOOL} and tell them in one short line what it answers: the work takes it on, or, from someone who didn't ask for the work, it runs once the work ends or is stopped, as them. Never say you will do it yourself later: this turn ends here. To stop one, ${STOP_WORK_TOOL}. Anything else, answer it normally here. Never poll or wait for your own work.`,
   ].join("\n");
 }
 
@@ -1766,15 +1874,24 @@ export async function workBrief(db: Executor, run: Pick<AgentRun, "orgId" | "age
  */
 export async function steerWork(
   deps: { db: Database; pubsub?: PubSub },
-  from: Pick<AgentRun, "id" | "orgId" | "agentId" | "channelId" | "triggerMessageId" | "pendingMessageIds">,
+  from: Pick<
+    AgentRun,
+    "id" | "orgId" | "agentId" | "channelId" | "triggerMessageId" | "pendingMessageIds" | "background"
+  >,
   workId: string,
 ): Promise<{ ok: true; delivered: number; kept: string[] } | { ok: false; reason: string }> {
   const [work] = await deps.db
     .select()
     .from(agentWorks)
     .where(and(eq(agentWorks.orgId, from.orgId), eq(agentWorks.id, workId)));
-  if (!work || work.agentId !== from.agentId || work.channelId !== from.channelId)
-    return { ok: false, reason: "No background work of yours here has that id." };
+  const notHere = { ok: false as const, reason: "No background work of yours here has that id." };
+  if (!work || work.agentId !== from.agentId) return notHere;
+  // Elsewhere: only one the person behind this run asked for, in a conversation they read (`liveWorksHere`).
+  if (work.channelId !== from.channelId) {
+    const personId = (await runAuthority(deps.db, from)).personId;
+    if (!personId || personId !== work.requestedByUserId) return notHere;
+    if (!(await liveWorksHere(deps.db, from, personId)).some((w) => w.id === work.id)) return notHere;
+  }
   if (work.status !== "live" && work.status !== "queued") return { ok: false, reason: "That work already ended." };
   const [target] = await deps.db
     .select(runColumns)
@@ -1793,7 +1910,10 @@ export async function steerWork(
   let delivered = 0;
   const kept = new Set<string>();
   for (const m of people) {
-    const asker = m.userId !== null && m.userId === work.requestedByUserId;
+    const asker =
+      m.userId !== null &&
+      m.userId === work.requestedByUserId &&
+      (await samePrincipal(deps.db, from.orgId, m.id, target.id));
     const taken = await deps.db.transaction(async (tx) => {
       if (asker) {
         // Only into a run still at work: one that ended meanwhile never reads its inbox again.

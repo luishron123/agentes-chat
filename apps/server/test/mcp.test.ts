@@ -138,7 +138,8 @@ describe("protocol", () => {
     const res = await mcp(t, app.access, { jsonrpc: "2.0", id: 1, method: "tools/list" });
     expect(Number(res.headers.get("content-length"))).toBeGreaterThan(0);
     const raw = await res.text();
-    expect(raw.length).toBeLessThan(60_000);
+    // 60,000, raised only by what chat_actions' mark_unread adds (27 characters).
+    expect(raw.length).toBeLessThan(60_027);
     expect(raw).not.toContain("$schema");
     const tools = (JSON.parse(raw) as { result: { tools: Awaited<ReturnType<typeof listTools>> } }).result.tools;
     for (const x of tools) {
@@ -303,6 +304,21 @@ describe("protocol", () => {
 });
 
 describe("tools", () => {
+  test("send_to_agent through a connection that may manage is the person's own words, still marked as sent through it", async () => {
+    const { b, orgId } = await setup();
+    const app = await connectApp(t, b, orgId, { access: "manage", scope: "read write manage" });
+    const sent = await callTool(t, app.access, "send_to_agent", {
+      agent: "@dev",
+      message: "Set a routine",
+      wait_seconds: 0,
+    });
+    const id = (sent.structuredContent as { task_id: string }).task_id;
+    const [message] = await t.db.select().from(schema.messages).where(eq(schema.messages.id, id));
+    expect(message?.origin).toBe("mcp");
+    expect(message?.meta).toMatchObject({ via: { kind: "app", name: "Claude Code" }, ownWords: true });
+    expect(message?.meta.readOutside).toBeUndefined();
+  });
+
   test("send_to_agent to a DM: via meta, a send row, an audit row, the reply fenced as untrusted text", async () => {
     const { b, orgId, agentId } = await setup();
     const app = await connectApp(t, b, orgId);
@@ -329,9 +345,9 @@ describe("tools", () => {
       brand: null,
       host: null,
     });
-    // Written by the person's AI, which may carry text it read elsewhere: outside content for learning.
+    // A connection that only sends tasks: relayed, outside content for learning (ADR 0250).
     expect(message?.meta.readOutside).toBe(true);
-    // Posted with a token, not typed in our apps (ADR 0250): never the person's own words.
+    expect(message?.meta.ownWords).toBeUndefined();
     expect(message?.origin).toBe("mcp");
     expect(s.message_url).toBe(`${ORIGIN}/org/${orgId}/c/${message?.channelId}?m=${message?.id}`);
     expect((await t.db.select().from(schema.appSends)).map((r) => r.agentId)).toEqual([agentId]);
@@ -457,7 +473,7 @@ describe("tools", () => {
     expect((await listTools(app.access)).map((x) => x.name)).not.toContain("approvals");
   });
 
-  test("a run parked on a provider outage is still running, not a question to answer", async () => {
+  test("a run parked on a provider outage or behind its own long work is still running, not a question to answer", async () => {
     const { b, orgId } = await setup();
     const app = await connectApp(t, b, orgId);
     const sent = (await callTool(t, app.access, "send_to_agent", { agent: "dev", message: "hi", wait_seconds: 0 }))
@@ -474,6 +490,14 @@ describe("tools", () => {
     expect(parked.status).toBe("still_running");
     expect(parked.detail).toContain("resumes by itself");
     expect(parked.reply).toBeUndefined();
+    // Behind its own long work: nothing to answer either.
+    await park({ waitingForBrain: { kind: "model", machineId: "", code: "work_queue", waitId: "w" } });
+    const behind = (await callTool(t, app.access, "wait_for_reply", { task_id: sent.task_id, timeout_seconds: 1 }))
+      .structuredContent as { status: string; detail: string };
+    expect([behind.status, behind.detail]).toEqual([
+      "still_running",
+      "The agent finishes its own long work first. The task resumes by itself after it.",
+    ]);
     await park({});
     const asked = (await callTool(t, app.access, "wait_for_reply", { task_id: sent.task_id, timeout_seconds: 1 }))
       .structuredContent as { status: string };

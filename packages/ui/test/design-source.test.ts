@@ -9,7 +9,26 @@ describe("design source", () => {
     expect(sourceIcons.agent as unknown).toEqual(parseSvg(await Bun.file(`${root}icons/agente.svg`).text()));
     expect(sourceIcons.send as unknown).toEqual(parseSvg(await Bun.file(`${root}icons/enviar.svg`).text()));
     expect(Object.keys(sourceIcons).sort()).toEqual(
-      ["agent", "approve", "attach", "channel", "message", "person", "search", "send", "waiting"].sort(),
+      [
+        "agent",
+        "approve",
+        "attach",
+        "call",
+        "camera",
+        "cameraOff",
+        "captions",
+        "channel",
+        "leave",
+        "message",
+        "mic",
+        "micOff",
+        "person",
+        "screenShare",
+        "search",
+        "send",
+        "volume",
+        "waiting",
+      ].sort(),
     );
   });
 

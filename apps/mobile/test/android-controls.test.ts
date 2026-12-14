@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { FILTER_CHIP, revealFilter } from "../src/ui/filter-layout";
+import { controlRadius } from "../src/ui/radius";
 import { countStyle, weights } from "../src/ui/type-scale";
 
 const src = (path: string) => readFileSync(join(import.meta.dir, "../src", path), "utf8");
@@ -38,28 +40,23 @@ describe("the kit's controls on Android are Material 3's", () => {
     expect(round).toContain("height: 28,");
   });
 
-  test("the segmented choice: a connected button group, 40 tall, 2 apart, inner corners 8 (4 pressed, full chosen)", () => {
-    const seg = src("ui/Segmented.tsx");
-    expect(seg).toContain("return ANDROID ? <ConnectedButtons {...props} /> : <SlidingSegments {...props} />;");
-    expect(seg).toContain(
-      "const GROUP = { height: 40, gap: 2, inner: 8, pressedInner: 4, padX: 16, icon: 20, iconGap: 8 } as const;",
-    );
-    expect(seg).toContain("const GROUP_SLOP = { top: 4, bottom: 4 } as const;");
-    expect(seg).toContain("const inner = pressed ? GROUP.pressedInner : on ? full : GROUP.inner;");
-    const group = seg.slice(seg.indexOf("function ConnectedButtons("));
-    expect(group).toContain("android_ripple={rippleOf(colors.ripple)}");
-    expect(group).toContain("backgroundColor: on ? colors.ink : colors.tonal,");
-    expect(group).not.toContain("haptics");
-    // The words are LabelLarge: 14/20, medium, 0.1 of tracking.
-    expect(seg).toContain('const LABEL_LARGE = { ...systemText("subhead", weights.medium), letterSpacing: 0.1 };');
+  test("filters, segments and the search field use the same proportion as the buttons beside them", () => {
+    expect([32, 40, 44, 56].map(controlRadius)).toEqual([10, 12, 13, 17]);
+    const { side, checkSide, gap, check } = FILTER_CHIP;
+    expect(checkSide * 2 + gap + check).toBe(side * 2);
   });
 
-  test("the filters: outlined chips with 8 corners, the chosen one tonal with a check, a 48 target inside the row", () => {
+  test("a filter already visible stays put, otherwise scroll just enough to show it with the page margin", () => {
+    expect(revealFilter({ x: 120, width: 80 }, 50, 240, 16)).toBeNull();
+    expect(revealFilter({ x: 0, width: 80 }, 50, 240, 16)).toBe(0);
+    expect(revealFilter({ x: 205, width: 81 }, 0, 240, 16)).toBe(62);
+    expect(revealFilter({ x: 205, width: 81 }, 62, 240, 16)).toBeNull();
+    expect(revealFilter({ x: 120, width: 350 }, 50, 240, 16)).toBe(104);
+    expect(revealFilter({ x: 120, width: 80 }, 0, 0, 16)).toBeNull();
+  });
+
+  test("a filter has a 48 target inside the row and a check while selected", () => {
     const filters = src("ui/Filters.tsx");
-    expect(filters).toContain("const SLOP = ((ANDROID ? 48 : TOUCH) - TOOL_H) / 2;");
-    expect(filters).toContain(
-      "const CHIP = { radius: 8, outline: 1, side: 16, checkSide: 8, check: 18, gap: 8 } as const;",
-    );
     // The scroll view holds the whole target (a touch never reaches past it) and gives it back in its margins.
     expect(filters).toContain("style={{ flexGrow: 0, flexShrink: 0, marginTop: -SLOP, marginBottom: 4 - SLOP }}");
     expect(filters).toContain("contentContainerStyle={{ gap: 8, paddingHorizontal: SCREEN_X, paddingVertical: SLOP }}");
@@ -98,7 +95,7 @@ describe("the kit's controls on Android are Material 3's", () => {
     expect(countStyle(14, weights.medium, "android").fontWeight).toBe(weights.medium);
   });
 
-  test("the search field is Material's search bar: 56, full corners, 24dp icons 16 in, the tonal step, no Cancelar", () => {
+  test("the search field is Material's search bar: 56, 24dp icons 16 in, the tonal step, no Cancelar", () => {
     const field = src("ui/SearchField.tsx");
     expect(field).toContain(
       "export const SEARCH_BAR = { height: 56, side: 16, gap: 16, icon: 24, slop: 12, ripple: 20 } as const;",
@@ -106,9 +103,7 @@ describe("the kit's controls on Android are Material 3's", () => {
     const android = body(field, "if (ANDROID) {", "\n  return (\n    <View");
     // Container-high is one step off whatever is under it: a page, the grouped gray, a sheet (the bars' tone was the
     // grouped gray's and the sheets' own, and the bar vanished there).
-    expect(android).toContain(
-      ": { borderRadius: SEARCH_BAR.height / 2, backgroundColor: raised ? colors.raised : colors.tonal },",
-    );
+    expect(android).toContain("backgroundColor: raised ? colors.raised : colors.tonal");
     expect(android).not.toContain("colors.chrome");
     expect(android).toContain(
       '<BarButton icon="back" label={t("mobile.common.cancel")} color={colors.ink} onPress={cancel} />',
@@ -129,14 +124,12 @@ describe("the kit's controls on Android are Material 3's", () => {
     expect(bar).toContain("<Stack.Screen options={NO_BAR} />");
     expect(bar).toContain("onCancel={model.cancel}");
     expect(bar).toContain("useBackCancels(model, focused);");
-    // The bar's own container grows into the view: from the pill to the whole top, its corners squared.
-    expect(bar).toContain("borderRadius: interpolate(v, [0, 1], [SEARCH_BAR.height / 2, 0]),");
     expect(bar).toContain("<Animated.View style={[styles.shape, { backgroundColor: colors.tonal }, shape]}>");
     expect(screen).toContain("const NO_BAR = { headerShown: false } as const;");
-    // The 64 bar row (4 around the 56 bar), the 72 view header (8 around it), 8 from the screen's sides.
+    // The 64 bar row (4 around the 56 bar), the 72 view header (8 around it), on the page's 16 from its sides.
     expect(screen).toContain("const TOP_BAR = SEARCH_BAR.height + 2 * BAR_ROOM;");
     expect(screen).toContain("const VIEW_HEADER = SEARCH_BAR.height + 2 * VIEW_ROOM;");
-    expect(screen).toContain("const BAR_SIDE = 8;");
+    expect(screen).toContain("const BAR_SIDE = SCREEN_X;");
   });
 
   test("a refreshing list's bar on Android is Material's indeterminate linear indicator, 4dp, the whole width", () => {
@@ -153,7 +146,7 @@ describe("the kit's controls on Android are Material 3's", () => {
     expect(swipe).toContain("const ACT_AT = 56;");
     expect(swipe).toContain("const ACT_ICON = 24;");
     expect(swipe).toContain("leftThreshold={ANDROID ? ACT_AT : (PANE * Math.max(1, lefts.length)) / 2}");
-    expect(swipe).toContain("run((direction === SwipeDirection.RIGHT ? lefts : rights)[0], true),");
+    expect(swipe).toContain("run((direction === SwipeDirection.RIGHT ? lefts : rights)[0], true)");
     const behind = body(swipe, "function Behind(", "\n/** The action's color");
     expect(behind).toContain("<Icon name={action.icon} size={ACT_ICON} color={action.ink} />");
     expect(behind).not.toContain("<Text");

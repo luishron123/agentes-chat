@@ -52,9 +52,9 @@ describe("Dashboards: in the sidebar's More, and the list (ADR 0135 §14)", () =
     const { router } = await open(`/org/${ORG_ID}/home`, (fake) => {
       fake.addBoard({ id: "dash-m", title: "Metas", audience: "workspace" });
     });
-    const tools = [...nav().querySelectorAll(".sidebar__col > a.sidebar__tile:not(.sidebar__settings)")].map((l) =>
-      l.getAttribute("aria-label"),
-    );
+    const tools = [
+      ...nav().querySelectorAll(".sidebar__col > a.sidebar__tile:not(.sidebar__settings):not(.sidebar__store)"),
+    ].map((l) => l.getAttribute("aria-label"));
     expect(tools).not.toContain("Painéis");
     const active = () =>
       [...nav().querySelectorAll('.sidebar__more-active > [data-status="active"]')].map((l) =>
@@ -66,7 +66,8 @@ describe("Dashboards: in the sidebar's More, and the list (ADR 0135 §14)", () =
     const more = screen().getByRole("dialog", { name: "Mais" });
     const row = within(more).getByRole("link", { name: /Painéis/ });
     expect(row.getAttribute("href")).toBe(`/org/${ORG_ID}/dashboards`);
-    expect(row.textContent).toContain("Números e gráficos que os agentes mantêm em dia");
+    // Its name alone: More's rows are one line each.
+    expect(row.textContent).toBe("Painéis");
     await click(row);
     await settle(6);
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/dashboards`);
@@ -101,7 +102,8 @@ describe("Dashboards: in the sidebar's More, and the list (ADR 0135 §14)", () =
     const home = within(section("Meu Início")).getByRole("link", { name: /Meu Início/ });
     expect(home.getAttribute("href")).toBe(`/org/${ORG_ID}/home`);
     const workspace = section("Do workspace");
-    expect(workspace.textContent).toContain("todo mundo vê");
+    // Its heading is its name and count: who sees it is the group's name already.
+    expect(workspace.textContent).not.toContain("todo mundo vê");
     expect(within(workspace).getByRole("link", { name: "Acme hoje" }).textContent).toContain("Criado por você");
     const roles = section("Dos seus cargos");
     const comercial = within(roles).getByRole("link", { name: "Comercial" });
@@ -170,7 +172,8 @@ describe("a board's page", () => {
     // Portuguese counts 0 as one ("0 widget").
     expect(meta.textContent).toMatch(/0 widgets?/);
     expect(screen().getByText("Acompanhe seus números")).toBeTruthy();
-    expect(screen().getAllByRole("button", { name: "Adicionar widget" })).toHaveLength(2);
+    // Empty, the board's own button is the one way in: none in the header beside it.
+    expect(screen().getAllByRole("button", { name: "Adicionar widget" })).toHaveLength(1);
     // Organize needs widgets to move.
     expect(screen().queryByRole("button", { name: "Organizar" })).toBeNull();
     const crumb = document.querySelector(".db-crumb") as HTMLAnchorElement;

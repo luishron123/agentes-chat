@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { randomPerson } from "../src/person/engine.js";
 import { PersonPortrait } from "../src/person/PersonPortrait";
 
-const box = (size: number) => ({ width: size, height: size }) as const;
+const box = (size: number) => ({ width: size, height: size, flex: "none" }) as const;
 const row = { display: "flex", gap: 16, alignItems: "flex-end", flexWrap: "wrap" } as const;
 
 const meta = {

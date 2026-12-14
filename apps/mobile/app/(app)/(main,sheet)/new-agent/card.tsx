@@ -1,6 +1,6 @@
 import { NewAgentCardScreen } from "@/features/agents/NewAgentScreen";
 
-/** Criar agente's card, pushed over the list (`index`) when a starting point is picked there. */
+/** Criar agente's card, pushed over its AI and apps (`setup`). */
 export default function NewAgentCardRoute() {
   return <NewAgentCardScreen />;
 }

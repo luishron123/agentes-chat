@@ -239,7 +239,7 @@ describe("the server here on the popover", () => {
     expect(here("running")).toEqual({ key: "desktop.server.running", tone: "ok", busy: false });
     expect(here("starting")).toEqual({ key: "desktop.server.starting", tone: "muted", busy: true });
     expect(here("updating")).toEqual({ key: "desktop.server.updating", tone: "muted", busy: true });
-    expect(here("failing")).toEqual({ key: "desktop.server.failing", tone: "danger", busy: false });
+    expect(here("failing")).toEqual({ key: "desktop.server.failing", tone: "warn", busy: false });
     expect(here("stopped")).toEqual({ key: "desktop.server.stopped", tone: "warn", busy: false });
   });
 });

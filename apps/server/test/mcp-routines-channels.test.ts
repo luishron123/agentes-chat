@@ -376,6 +376,18 @@ describe("channels", () => {
     );
   });
 
+  test("create with its responsible agent and threads, as update_channel's edit sets them", async () => {
+    const { ok, helperId } = await setup();
+    const made = await ok<{ id: string }>("create_channel", {
+      name: "escalations",
+      private: true,
+      lead_agent: "helper",
+      reply_in_threads: true,
+    });
+    const [row] = await t.db.select().from(schema.channels).where(eq(schema.channels.id, made.id));
+    expect(row).toMatchObject({ visibility: "private", leadAgentId: helperId, replyInThreads: true });
+  });
+
   test("delete needs the channel's name typed; #general is never archived", async () => {
     const { ok, call, deskId, channelId } = await setup();
     const none = await call("update_channel", { channel_id: deskId, action: "delete" });
@@ -409,6 +421,28 @@ describe("channels", () => {
 });
 
 describe("conversations", () => {
+  test("send_message: a manage connection's message is the person's own words, a write one's stays relayed", async () => {
+    const { b, ok, orgId, channelId } = await setup();
+    const writer = tools((await connectApp(t, b, orgId, { access: "write", scope: "read write" })).access);
+    const rows = [];
+    for (const [send, key] of [
+      [ok, "manage-1"],
+      [writer.ok, "write-1"],
+    ] as const) {
+      const { message_id } = await send<{ message_id: string }>("send_message", {
+        text: "Weekly report",
+        channel_id: channelId,
+        idempotency_key: key,
+      });
+      const [row] = await t.db.select().from(schema.messages).where(eq(schema.messages.id, message_id));
+      rows.push([row?.origin, row?.meta.ownWords, row?.meta.readOutside]);
+    }
+    expect(rows).toEqual([
+      ["mcp", true, undefined],
+      ["mcp", undefined, true],
+    ]);
+  });
+
   test("send_message DMs a person; join, leave with confirm, react, pin, a thread", async () => {
     const { b, ok, call, orgId, deskId, channelId } = await setup();
     const member = await joinByInvitation(t, b, orgId, "member@example.com");

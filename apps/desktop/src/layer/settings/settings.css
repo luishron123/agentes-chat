@@ -8,15 +8,11 @@
   /* Proportional figures in words; times and counts ask for tabular ones themselves. */
   font-feature-settings: normal;
 }
-/* Nothing under it (no site): it stays, so it shows no ×. The kit's Dialog has no "can't be closed" option yet. */
-.dk-sx--stay .ac-close {
-  display: none;
-}
 /* A section's actions land in the head's line as its own. */
 .dk-sx__acts {
   display: contents;
 }
-/* A Mac: the window's top bar still drags the window over the scrim. */
+/* The window's top bar still drags the window over the scrim (a Mac, Windows without the system's title bar). */
 .dk-sx__drag {
   position: fixed;
   inset: 0 0 auto;
@@ -65,9 +61,20 @@
   flex-direction: column;
   gap: var(--space-3);
 }
-/* Faces before a line's words, a gap apart. */
+/* A row's picture about as tall as its title's line, as the kit's rows want it: a 30 or 32 px tile over that 22 px
+   line would reach into the line under it. */
+.dk-sx .ac-setrow__lead > :is(.dk-logo, .ac-brand--sm) {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px 8px 8px 3px;
+}
+.dk-sx .ac-setrow__lead > .dk-logo > :is(.ac-icon, .dk-tailscale) {
+  width: 16px;
+  height: 16px;
+}
+/* Faces after a line's words, a gap apart. */
 .ac-setrow__status > .dk-avs {
-  margin-inline-end: var(--space-2);
+  margin-inline-start: var(--space-2);
   vertical-align: middle;
 }
 /* One Check again for the programs not here, its ⓘ centred beside it. */
@@ -76,12 +83,13 @@
   align-items: center;
   gap: var(--space-2);
 }
-/* A folder's agents, under its path. */
+/* A folder's agents, under its path, with room above for a face's hat, which reaches up past its tile. */
 .dk-folder__agents {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-1);
+  margin-top: var(--space-2);
 }
 
 /* The kit's and the desktop's smaller lines, on this dialog's scale: notes 13/18, paths and commands 12 in mono. */
@@ -137,9 +145,11 @@
 .ac-setrow__status :is(.dk-sx__warn, .dk-sx__ok) {
   font-weight: 500;
 }
-/* A phone's state, first on its line. */
+/* A phone's state, first on its line: on the line's top, so its words share the baseline of the words after it (an
+   inline box with a face would sit on the face's bottom). */
 .dk-sx__state {
   display: inline-flex;
+  vertical-align: top;
   align-items: center;
   gap: var(--space-1);
   font-size: 13px;
@@ -208,12 +218,6 @@
   background: #fff;
   box-shadow: inset 0 0 0 1px var(--line);
 }
-.dk-sx__qr svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
 /* Quiet links under a row ("Change", "Turn off", "Back up now"), from the row's edge (ADR 0265 §4). */
 .dk-sx__rowlinks {
   display: flex;

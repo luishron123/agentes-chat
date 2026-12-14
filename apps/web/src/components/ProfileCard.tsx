@@ -85,6 +85,7 @@ import { useToast } from "@/lib/toast";
 import { AskAccessButton } from "@/pages/agent/PublicCard";
 import { useStreams } from "@/realtime/context";
 import { useAgentMenu, usePersonMenu } from "./entity-menus";
+import { RightHandFacts } from "./RightHandFacts";
 import "./profile-card.css";
 
 /** Hover delay before the card opens (mouse and pen only; touch opens on tap). */
@@ -545,20 +546,7 @@ function RightHandCardBody({ agent, onDone }: { agent: Agent; onDone: () => void
       </div>
       <section className="mcard__section" aria-label={t("rightHand.profile.how")}>
         <span className="mcard__label">{t("rightHand.profile.how")}</span>
-        <ul className="mcard__facts">
-          <li className="ac-iconline">
-            <Icon name="person" size={16} />
-            {t("rightHand.profile.permissions")}
-          </li>
-          <li className="ac-iconline">
-            <Icon name="lock" size={16} />
-            {t("rightHand.profile.private")}
-          </li>
-          <li className="ac-iconline">
-            <Icon name="message" size={16} />
-            {t("rightHand.profile.channels")}
-          </li>
-        </ul>
+        <RightHandFacts />
       </section>
       <dl className="profile-card__facts">
         <dt>{t("rightHand.profile.model")}</dt>
@@ -686,7 +674,7 @@ function AgentCardBody({ agent, onDone }: { agent: Agent; onDone: () => void }) 
       {line && shown?.line && (
         <div className={line.icon ? "profile-card__status ac-iconline" : "profile-card__status"}>
           <span className="profile-card__status-emoji" aria-hidden="true">
-            {line.icon ? <Icon name={line.icon} size={16} /> : line.emoji}
+            {line.icon && <Icon name={line.icon} size={16} />}
           </span>
           <span>
             {line.text}
@@ -831,6 +819,7 @@ function AudienceEdit({ agent }: { agent: Agent }) {
         <Locked when={update.isPending}>
           <AudienceChoice
             compact
+            layout="rows"
             value={draft}
             onChange={setDraft}
             ownerUserId={agent.ownerUserId}

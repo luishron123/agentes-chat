@@ -10,7 +10,6 @@ export default meta;
 
 export const PlanOpened = email("plan_opened");
 export const AccountOpened = email("account_opened");
-export const PlanLent = email("plan_lent");
 export const PlanWaiting = email("plan_waiting");
 export const PlanWaitingPicked = email("plan_waiting-picked");
 export const PlanWaitingPickedSecondReminder = email("plan_waiting-later");

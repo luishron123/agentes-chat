@@ -135,7 +135,7 @@ describe("This Mac is the kit's dialog (DK-02, DK-09)", () => {
   test("its sections use the kit's Section and SettingRow, never the desktop's own rows, cards or captions", async () => {
     for (const name of thisMac) {
       const tsx = await src(`layer/settings/${name}.tsx`);
-      expect({ name, own: tsx.match(/\b(PrefRow|PrefCard|CardTitle|PrefHead)\b|dk-crow|dk-card\b/g) ?? [] }).toEqual({
+      expect({ name, own: tsx.match(/\b(PrefRow|CardTitle|PrefHead)\b|dk-crow|dk-card\b/g) ?? [] }).toEqual({
         name,
         own: [],
       });

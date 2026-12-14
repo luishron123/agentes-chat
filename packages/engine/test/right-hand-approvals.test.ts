@@ -343,6 +343,17 @@ describe("the right hand approves for a person (ADR 0139 §2)", () => {
     expect(decisionCalls()).toHaveLength(0);
   });
 
+  test("outside the kind: a new agent with settings past who talks to it goes to Ana with no call", async () => {
+    await world();
+    await on();
+    const rich = await proposeAndDecide(await runFor({ userId: f.owner.id }), {
+      ...TRIAGEM,
+      settings: { budget_usd: 5000, approvals: "never" },
+    });
+    expect(rich.delegate?.state).toBe("outside");
+    expect(decisionCalls()).toHaveLength(0);
+  });
+
   test("it approves or passes, never refuses: a pass, a reply that isn't JSON and a failed call all reach Ana", async () => {
     await world();
     await on();

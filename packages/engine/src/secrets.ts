@@ -83,7 +83,12 @@ export interface SecretRequestView {
   supersededBy: string | null;
   /** The agent already held this name on this computer: a delivery replaces that value. */
   replaces: boolean;
+  /** Several logins and keys, answered one by one into the Vault (`answerSecretItem`); absent for one secret. */
+  items?: SecretItemView[];
 }
+
+/** One of a request's items as the card shows it: which Vault item answered it stays on the server. */
+export type SecretItemView = Omit<schema.SecretRequestItem, "itemId">;
 
 const targetOf = (row: Pick<SecretRequestRow, "targetKind" | "targetPath" | "site">): SecretTarget =>
   row.targetKind === "file" && row.targetPath
@@ -142,6 +147,7 @@ export function secretRequestView(row: SecretRequestRow): SecretRequestView {
     ...(row.endReason === "withdrawn" ? { withdrawn: true as const } : {}),
     endReason: row.endReason ?? null,
     supersededBy: row.supersededBy ?? null,
+    ...(row.items ? { items: row.items.map(({ itemId: _, ...item }) => item) } : {}),
   };
 }
 
@@ -159,6 +165,7 @@ export function secretLabelOf(row: Pick<SecretRequestRow, "label" | "site" | "na
 /** What the model hears back once the request is closed. Never the value. */
 export function secretResult(row: SecretRequestRow | undefined): { content: string; isError?: boolean } {
   if (!row) return { content: "The secret request is gone.", isError: true };
+  if (row.items) return { content: severalResult(row, row.items) };
   if (row.vaultItemId)
     return {
       content: row.site
@@ -217,6 +224,33 @@ export function secretResult(row: SecretRequestRow | undefined): { content: stri
         content: `No one gave ${row.name} within 15 minutes. Say what you still need; you may ask again if the person wants.`,
       };
   }
+}
+
+/** What the agent hears of a request for several items: each one's outcome, never a value. */
+function severalResult(row: SecretRequestRow, items: schema.SecretRequestItem[]) {
+  const head =
+    row.status === "delivered"
+      ? "The person answered your request:"
+      : row.status === "declined"
+        ? "The person stopped before the end:"
+        : row.status === "expired"
+          ? "Nobody finished it within 15 minutes:"
+          : "The request closed:";
+  return severalItemsText(head, items);
+}
+
+/** Each item's outcome, one line each; what wasn't given is not asked for again. */
+export function severalItemsText(head: string, items: schema.SecretRequestItem[]) {
+  const lines = items.map((item) => {
+    if (item.state === "skipped") return `- ${item.name}: skipped.`;
+    if (!item.state || !item.itemId) return `- ${item.name}: not given.`;
+    return item.kind === "login" && item.site
+      ? `- ${item.name}: login ${item.itemId} for ${new URL(item.site).host}, in the Vault: sign in with \`login\` set to that id.`
+      : `- ${item.name}: a key in the Vault: give it to run_code's \`keys\` by that name.`;
+  });
+  const missing = items.some((item) => item.state !== "saved" && item.state !== "shared");
+  const tail = missing ? ["Don't ask again for what wasn't given: say what you can do without it."] : [];
+  return [head, ...lines, ...tail].join("\n");
 }
 
 export async function syncSecretMessage(
@@ -500,7 +534,8 @@ export async function discardClosedSecret(deps: SandboxDeps, orgId: string, requ
     .select()
     .from(secretRequests)
     .where(and(eq(secretRequests.id, requestId), eq(secretRequests.orgId, orgId)));
-  if (!row || (!row.vaultItemId && !["declined", "expired", "canceled"].includes(row.status))) return;
+  // Several items went to the Vault: no computer holds a key for them.
+  if (!row || row.items || (!row.vaultItemId && !["declined", "expired", "canceled"].includes(row.status))) return;
   await onRequestComputer(
     deps,
     row,
@@ -525,6 +560,7 @@ export async function deliverSecret(
   username = "",
 ): Promise<SecretRequestView> {
   const row = await loadForRequester(deps.db, actorId, orgId, requestId);
+  if (row.items) throw new ValidationError("This request takes its items one by one", "secret.several");
   const typedUsername = (row.site && !row.codeDigits && username.trim()) || null;
   if (statusOf(row) !== "pending") throw closedRequest(row);
   const box = parseSecretBox(rawBox);
@@ -737,6 +773,25 @@ export async function settleWithVaultItem(tx: Executor, row: SecretRequestRow, v
   return settled;
 }
 
+/**
+ * A request for several items whose last one was answered (`answerSecretItem`): delivered when the person gave any of
+ * them, declined when they skipped every one (what the Vault already shared was never theirs to give on the card).
+ * Nothing is on a computer. Null: it closed meanwhile.
+ */
+export async function settleSeveral(tx: Executor, row: SecretRequestRow) {
+  const now = new Date();
+  const kept = row.items?.some((item) => item.state === "saved");
+  const [settled] = await tx
+    .update(secretRequests)
+    .set({ status: kept ? "delivered" : "declined", deliveredAt: now, removedAt: now })
+    .where(and(eq(secretRequests.id, row.id), eq(secretRequests.status, "pending")))
+    .returning();
+  if (!settled) return null;
+  await syncSecretMessage(tx, settled);
+  await enqueue(tx, resumeJob(settled));
+  return settled;
+}
+
 /** The person says no: the run goes on without it; a durable job removes the runner key. */
 export async function declineSecret(
   deps: { db: Database; pubsub?: PubSub; sandbox?: SandboxDeps | null },
@@ -773,7 +828,7 @@ export async function declineSecret(
   if (!declined) throw await closedNow(deps.db, row);
   await publishSecret(deps, declined, "secret.updated");
   const sandbox = deps.sandbox;
-  if (sandbox) {
+  if (sandbox && !declined.items) {
     await onRequestComputer(
       sandbox,
       declined,

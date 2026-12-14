@@ -80,10 +80,11 @@ export function materialPanePill(pane: number, extra: number, lead: number): { r
 }
 
 /**
- * Where the conversation's title starts on Android's own bar (the navigator's Material toolbar): past the back arrow, at
- * the toolbar's inset for a title after a navigation icon.
+ * Where the conversation's title starts on Android's own bar (the navigator's Material toolbar): right past the back
+ * arrow's 56. The title is a view of ours, so the native title is empty and the toolbar drops its 72 inset for a title
+ * after a navigation icon (react-native-screens' `isTitleEmpty`); Material 3's small app bar starts its title there too.
  */
-export const MATERIAL_BAR_TITLE_START = 72;
+export const MATERIAL_BAR_TITLE_START = 56;
 
 /**
  * The conversation's title's room on Android's own bar (`HeaderPill`'s `BarTitle`, outside a pane): from where the bar

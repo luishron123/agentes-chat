@@ -420,10 +420,10 @@ describe("approving a proven request", () => {
     await drainOutbox(fx().db, fx().handlers);
 
     const list = await listWaitingJoinRequests(fx().db, fx().owner.id, fx().org.id, NOW);
-    expect(list.map((r) => [r.email, r.verified, r.confirmed])).toEqual([
-      ["bia@example.com", true, true],
-      ["rui@example.com", true, false],
-      ["eva@example.com", false, false],
+    expect(list.map((r) => [r.email, r.verified])).toEqual([
+      ["bia@example.com", true],
+      ["rui@example.com", true],
+      ["eva@example.com", false],
     ]);
     const approve = (email: string) =>
       approveJoinRequest(
@@ -459,7 +459,7 @@ describe("approving a proven request", () => {
         expiresAt: at(DAY),
       });
     const [row] = await listWaitingJoinRequests(fx().db, fx().owner.id, fx().org.id, NOW);
-    expect(row).toMatchObject({ email: "gil@example.com", verified: true, confirmed: true });
+    expect(row).toMatchObject({ email: "gil@example.com", verified: true });
     expect(await approveJoinRequest(deps(), PUBLIC, fx().owner.id, fx().org.id, row?.id ?? "", [], NOW)).toEqual({
       outcome: "joined",
     });

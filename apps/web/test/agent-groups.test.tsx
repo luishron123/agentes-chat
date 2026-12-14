@@ -83,6 +83,8 @@ describe("setores on Equipe (ADR 0083, ADR 0148)", () => {
     await team();
     expect(view().textContent).toContain("Organize o time por área");
     expect(within(view()).getByRole("button", { name: "Criar setor" })).toBeTruthy();
+    // One way in: the bar's own "Novo setor" waits for the first one.
+    expect(within(view()).queryByRole("button", { name: "Novo setor" })).toBeNull();
   });
 
   test("each setor is a card; the agents in none are under Sem setor", async () => {
@@ -271,6 +273,7 @@ describe("the Group field on the agent's page", () => {
     cleanup();
     await go(asMember(withGroups()), `agents/${ATLAS_ID}?tab=settings&sec=identity`);
     expect(screen().queryByRole("combobox", { name: "Setor" })).toBeNull();
-    expect(document.querySelector(".agp-id")?.textContent).toContain("Integrations");
+    // Under the face and its name, the card's width.
+    expect(document.querySelector(".agp-id__more")?.textContent).toContain("Integrations");
   });
 });

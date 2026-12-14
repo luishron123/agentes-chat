@@ -336,10 +336,28 @@ export function decodeGrokToolOutput(raw: string, toolName?: string): string {
 }
 const QUALIFIED = /^[A-Za-z_][\w-]*__[\w-]+$/;
 
-/** A `use_tool` call reaches our bridge alone: every qualified name in its input is ours, and there is one. */
+/** The tool a `use_tool` input names, by its name key alone (never its arguments, which may hold anything). */
+const useToolName = (input: unknown) => {
+  const name = isRecord(input) ? (input.tool_name ?? input.tool ?? input.name) : undefined;
+  return typeof name === "string" && /^[\w-]{1,80}$/.test(name) ? name : null;
+};
+const NOT_OURS = new Set([...GROK_CHAT_DENIED, ...GROK_META_TOOLS].map((n) => n.toLowerCase()));
+
+/**
+ * A `use_tool` call reaches our bridge alone. Its name is ours qualified (Grok may spell it `mcp__<server>__<tool>`), or
+ * bare and none of Grok's own: the `init` check proved our bridge is the only MCP server. A server it names, and every
+ * qualified name among its other values, is ours too. A bare `use_tool` is our own tool directory's only when the
+ * tool it runs passes the same check: the names clash.
+ */
 function useToolIsOurs(input: unknown): boolean {
-  const names = isRecord(input) ? Object.values(input).filter((v) => typeof v === "string" && QUALIFIED.test(v)) : [];
-  return names.length > 0 && names.every((n) => (n as string).startsWith(`${CODEX_MCP_SERVER}__`));
+  const raw = useToolName(input);
+  if (!raw || !isRecord(input)) return false;
+  const ours = (n: string) => n.replace(/^mcp__/, "").startsWith(`${CODEX_MCP_SERVER}__`);
+  const name = raw.replace(/^mcp__/, "");
+  if (["server", "server_name"].some((k) => k in input && input[k] !== CODEX_MCP_SERVER)) return false;
+  if (!Object.values(input).every((v) => typeof v !== "string" || !QUALIFIED.test(v) || ours(v))) return false;
+  if (name === "use_tool") return useToolIsOurs(input.arguments ?? input.input);
+  return ours(name) || (!name.includes("__") && !NOT_OURS.has(name.toLowerCase()));
 }
 
 /** What a `chat` turn's tool block may be: a meta-tool, and `use_tool` only toward our bridge (its input once whole). */
@@ -348,7 +366,8 @@ function blockBreach(block: Record<string, unknown>, whole: boolean): string | n
   if (block.type !== "tool_use") return null;
   const name = typeof block.name === "string" ? block.name : "";
   if (!GROK_META_TOOLS.includes(name)) return `Grok used a tool of its own (${name.slice(0, 64) || "unknown"})`;
-  if (whole && name === "use_tool" && !useToolIsOurs(block.input)) return "Grok called a tool that isn't ours";
+  if (whole && name === "use_tool" && !useToolIsOurs(block.input))
+    return `Grok called a tool that isn't ours (${useToolName(block.input) ?? "no name"})`;
   return null;
 }
 

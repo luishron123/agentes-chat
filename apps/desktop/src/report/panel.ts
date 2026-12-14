@@ -19,6 +19,8 @@ export interface PanelOptions {
   /** The report, or why it couldn't be made (shown, with Copy and Send off). */
   report: DesktopReport | null;
   notes?: string[];
+  /** The buttons are the app's own (`.ac-btn`), where the app's styles are loaded. */
+  kitButtons?: boolean;
   onClose: () => void;
 }
 
@@ -30,7 +32,19 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 }
 
 /** Builds the panel into `host` (emptied first). Returns a function that removes it. */
-export function mountReportPanel(host: HTMLElement, { words, lead, report, notes = [], onClose }: PanelOptions) {
+export function mountReportPanel(
+  host: HTMLElement,
+  { words, lead, report, notes = [], kitButtons = false, onClose }: PanelOptions,
+) {
+  const button = (text: string, primary: boolean) => {
+    const node = el(
+      "button",
+      kitButtons ? `ac-btn${primary ? " ac-btn--primary" : ""}` : primary ? "is-primary" : "",
+      text,
+    );
+    node.type = "button";
+    return node;
+  };
   const panel = el("div", "dk-report");
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-modal", "true");
@@ -67,11 +81,9 @@ export function mountReportPanel(host: HTMLElement, { words, lead, report, notes
       ),
     );
     const acts = el("div", "dk-report__acts");
-    const code = el("button", "", words.copyCode);
-    code.type = "button";
+    const code = button(words.copyCode, false);
     code.addEventListener("click", () => copy(id, code, words.copyCode));
-    const done = el("button", "is-primary", words.done);
-    done.type = "button";
+    const done = button(words.done, true);
     done.addEventListener("click", onClose);
     acts.append(code, done);
     panel.append(acts);
@@ -112,23 +124,22 @@ export function mountReportPanel(host: HTMLElement, { words, lead, report, notes
     errorLine.setAttribute("role", "alert");
 
     const acts = el("div", "dk-report__acts");
-    const cancel = el("button", "", words.cancel);
-    cancel.type = "button";
+    const cancel = button(words.cancel, false);
     cancel.disabled = busy;
     cancel.addEventListener("click", onClose);
-    const copyButton = el("button", on ? "" : "is-primary", words.copy);
-    copyButton.type = "button";
+    const copyButton = button(words.copy, !on);
     copyButton.disabled = busy || !report;
     copyButton.addEventListener(
       "click",
       () => report && copy(reportText(report, note, replyTo), copyButton, words.copy),
     );
-    const send = el("button", "is-primary", busy ? words.sending : words.send);
-    send.type = "button";
+    const send = button(busy ? words.sending : words.send, true);
 
     const sync = () => {
       const bad = !replyAddressOk(replyTo);
-      emailHelp.textContent = bad ? words.emailInvalid : words.emailHelp;
+      // Only a wrong address gets a line: the label already says the email is for a reply.
+      emailHelp.textContent = bad ? words.emailInvalid : "";
+      emailHelp.hidden = !bad;
       emailHelp.classList.toggle("is-bad", bad);
       emailBox.setAttribute("aria-invalid", String(bad));
       send.disabled = busy || !report || bad || note.trim().length > NOTE_MAX;

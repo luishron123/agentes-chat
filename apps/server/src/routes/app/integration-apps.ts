@@ -63,7 +63,7 @@ const Secrets = z.object({
 /** What integration apps need from the server: their routes' and the MCP tools' (`connect`). */
 export const integrationDepsOf = (deps: AppDeps): IntegrationDeps => ({
   db: deps.db,
-  keyWrappers: [deps.adapters.keyWrapper, ...deps.adapters.legacyKeyWrappers],
+  keyWrappers: [deps.adapters.keyWrapper],
   resolveHost: deps.extras?.resolveHost,
 });
 

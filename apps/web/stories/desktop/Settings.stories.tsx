@@ -15,7 +15,7 @@ const meta = {
       route: "/org/$orgId/settings/$section",
       desktop: [
         "components/ThisMac.tsx#ThisDeviceSettingsGroup",
-        "components/AccountSettings.tsx#AccountSection",
+        "components/AppearanceSettings.tsx#DeviceLook",
         "components/AppIconPicker.tsx#AppIconDialog",
         "components/NoticePrefs.tsx#NoticePrefsSection",
         "components/AppsDownload.tsx#AppsDownloadSection",
@@ -60,12 +60,12 @@ export const ThisMac: StoryObj = screen(settings("general"), {
 });
 ThisMac.name = "This Mac in the settings list";
 
-/** Account: how a right click looks (the app's menu or the system's), only in the app. */
-export const Account: StoryObj = screen(settings("account"), { desktop: {}, play: () => scrollTo("Right click") });
-Account.name = "Account with the right click's look";
+/** Appearance: how a right click looks (the app's menu or the system's), only in the app. */
+export const Account: StoryObj = screen(settings("appearance"), { desktop: {}, play: () => scrollTo("Right click") });
+Account.name = "Appearance with the right click's look";
 
 /** The app icon is the Dock's on a Mac. */
-export const AppIcon: StoryObj = screen(settings("account"), {
+export const AppIcon: StoryObj = screen(settings("appearance"), {
   desktop: {},
   play: async () => {
     const [row] = await page().findAllByRole("button", { name: /App icon/ }, { timeout: 5000 });

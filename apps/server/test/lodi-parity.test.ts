@@ -26,6 +26,7 @@ const PROVIDER_PAGE = "the provider's consent page, a plan's sign-in on a comput
 const AT_THE_SCREEN = "needs the person's screen or device: live control, pairing, push, the code editor and terminal";
 const SCREEN_STATE = "the app's own screen state: sidebar, start page, read marks, looks, notifications read";
 const CARD_TAP = "the person's own tap on a card, question or proposal Lodi or an agent posted";
+const PUBLIC_LINK = "the person changes or revokes an existing public URL in Share (ADR 0300)";
 const PLUMBING = "the app's own plumbing: telemetry, vitals, previews, problem reports, parsing helpers";
 const UPLOAD = "takes a file the person uploads from their device";
 const INSTALL = "install-level settings of the server (self-hosted), not a workspace's";
@@ -85,6 +86,7 @@ const LODI_APP_ONLY: Record<string, string> = {
   "POST /routines/:routineId/hook/secret": SECRET,
   "POST /secret-requests/:requestId/deliver": SECRET,
   "POST /secret-requests/:requestId/vault": SECRET,
+  "POST /secret-requests/:requestId/items/:index": SECRET,
   "POST /secret-requests/:requestId/decline": CARD_TAP,
   "POST /secret-requests/:requestId/share": CARD_TAP,
   "POST /vault/keys": SECRET,
@@ -102,6 +104,10 @@ const LODI_APP_ONLY: Record<string, string> = {
   "POST /api/app/jev/check": SECRET,
   "POST /connectors/:connector/oauth/start": PROVIDER_PAGE,
   "POST /connectors/oauth/complete": PROVIDER_PAGE,
+  // A sign-in through the computer (ADR 0299): the desktop app's window and the screen that hands it there.
+  "POST /api/app/connectors/oauth/relay-ready": PROVIDER_PAGE,
+  "POST /connectors/oauth/relay-open": PROVIDER_PAGE,
+  "POST /connectors/oauth/relay-arm": PROVIDER_PAGE,
   "POST /mail/accounts/composio": PROVIDER_PAGE,
   "POST /machines/:machineId/account-logins": PROVIDER_PAGE,
   "DELETE /machines/:machineId/account-logins/:loginId": PROVIDER_PAGE,
@@ -149,6 +155,9 @@ const LODI_APP_ONLY: Record<string, string> = {
   "POST /machines/device/:userCode/confirm": AT_THE_SCREEN,
   "POST /machines/host": AT_THE_SCREEN,
   "POST /devices/connect-links": AT_THE_SCREEN,
+  "POST /devices/browsers": AT_THE_SCREEN,
+  "PATCH /devices/browsers/:browserId": AT_THE_SCREEN,
+  "DELETE /devices/browsers/:browserId": AT_THE_SCREEN,
   "PATCH /devices/phones/:phoneId": AT_THE_SCREEN,
   "DELETE /devices/phones/:phoneId": AT_THE_SCREEN,
   "POST /devices/phones/:phoneId/power": AT_THE_SCREEN,
@@ -187,6 +196,14 @@ const LODI_APP_ONLY: Record<string, string> = {
   "POST /code-sessions/suggestions/:messageId/here": AT_THE_SCREEN,
   "POST /code-sessions/suggestions/:messageId/open": AT_THE_SCREEN,
   "POST /channels/:channelId/voice": AT_THE_SCREEN,
+  "POST /channels/:channelId/call": AT_THE_SCREEN,
+  "POST /calls/:callId/token": AT_THE_SCREEN,
+  "POST /calls/:callId/leave": AT_THE_SCREEN,
+  "POST /calls/:callId/decline": AT_THE_SCREEN,
+  "POST /calls/:callId/activity": AT_THE_SCREEN,
+  "POST /calls/:callId/agents": AT_THE_SCREEN,
+  "DELETE /calls/:callId/agents/:agentId": AT_THE_SCREEN,
+  "POST /calls/:callId/recap/tasks": CARD_TAP,
   "PUT /artifacts/:artifactId/wave": AT_THE_SCREEN,
   "POST /blocks/:artifactId/draw": AT_THE_SCREEN,
   "PUT /blocks/:artifactId/state": AT_THE_SCREEN,
@@ -211,6 +228,7 @@ const LODI_APP_ONLY: Record<string, string> = {
   "DELETE /channels/:channelId/wallpaper": SCREEN_STATE,
   "PATCH /onboarding": SCREEN_STATE,
   "POST /channels/:channelId/read": SCREEN_STATE,
+  "DELETE /channels/:channelId/read": SCREEN_STATE,
   "POST /threads/:threadId/read": SCREEN_STATE,
   "POST /unread-threads/read": SCREEN_STATE,
   "POST /notifications/:notificationId/done": SCREEN_STATE,
@@ -228,6 +246,7 @@ const LODI_APP_ONLY: Record<string, string> = {
   "DELETE /first-agents/rest": SCREEN_STATE,
   "POST /first-agents/start": SCREEN_STATE,
   "POST /action-cards/:messageId/:decision": CARD_TAP,
+  "POST /agent-packages/:messageId": CARD_TAP,
   "POST /actions/:actionId/redo": CARD_TAP,
   "POST /actions/:actionId/undo": CARD_TAP,
   "POST /messages/:messageId/actions/undo": CARD_TAP,
@@ -264,6 +283,8 @@ const LODI_APP_ONLY: Record<string, string> = {
   "POST /skills/:skillId/update/reopen": CARD_TAP,
   "POST /skills/:skillId/update/undo": CARD_TAP,
   "POST /api/app/feedback/offers/:messageId": CARD_TAP,
+  "PATCH /drive/public-link/:id": PUBLIC_LINK,
+  "DELETE /drive/public-link/:id": PUBLIC_LINK,
   "POST /api/app/client-vitals": PLUMBING,
   "POST /api/app/t/b": PLUMBING,
   "POST /api/app/t/ce": PLUMBING,
@@ -328,7 +349,7 @@ const MISSIONS = "missions: Lodi has no mission tools yet";
 const THREADS = "threads: moving, archiving and deleting one (renaming and closing are update_thread)";
 const ISSUES = "tasks' columns, projects, audience, criteria, sharing and asking an agent to implement";
 const WIKI = "a wiki page's audience, lock, pin, agents' context and bulk changes";
-const DRIVE = "Drive folders, a file's access and sharing, copies and live files' versions";
+const DRIVE = "a file's access and sharing, deleting it for good, copies and live files' versions";
 const VAULT = "the Vault's bulk access, moves and syncing";
 const MACHINES = "a computer's access requests, its command-line tools and moving its agents";
 const PLANS = "a plan's order, who may use or manage it, going on into its credits, and editing its sign-in";
@@ -432,9 +453,6 @@ const LODI_GAPS: Record<string, string> = {
   "POST /artifacts/:artifactId/live/restore": DRIVE,
   "POST /artifacts/:artifactId/live/versions": DRIVE,
   "POST /artifacts/:artifactId/open-as": DRIVE,
-  "POST /drive-folders": DRIVE,
-  "PATCH /drive-folders/:folderId": DRIVE,
-  "DELETE /drive-folders/:folderId": DRIVE,
   "POST /live-files": DRIVE,
   "POST /vault/items/:itemId/move": VAULT,
   "PUT /vault/items/bulk/access": VAULT,
@@ -505,7 +523,6 @@ const LODI_GAPS: Record<string, string> = {
   "POST /team-templates/:templateId/use": OTHERS,
   "POST /team/channel-move": OTHERS,
   "PATCH /channels/:channelId/members/agents/:agentId": OTHERS,
-  "POST /runs/:runId/stop-reason": OTHERS,
 };
 
 // ── What Lodi does ───────────────────────────────────────────────────────────
@@ -645,6 +662,10 @@ const LODI: Record<string, string> = {
   "DELETE /artifacts/:artifactId": `${ACTION}drive_file`,
   "POST /artifacts/:artifactId/restore": `${ACTION}drive_file`,
   "POST /artifacts/move": "move_files",
+  "POST /drive/public-link": "request_public_link",
+  "POST /drive-folders": "organize_folder",
+  "PATCH /drive-folders/:folderId": "organize_folder",
+  "DELETE /drive-folders/:folderId": "delete_files",
   "POST /calendar/events": `${ACTION}calendar_event`,
   "PATCH /calendar/events/:eventId": `${ACTION}calendar_event`,
   "DELETE /calendar/events/:eventId": `${ACTION}calendar_event`,

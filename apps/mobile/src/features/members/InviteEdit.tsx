@@ -9,10 +9,11 @@ import {
   useUpdateInvitation,
 } from "@agenteschat/client";
 import { errorText } from "@agenteschat/client/lib/errors";
-import { formatShortDate } from "@agenteschat/client/lib/format";
+import { formatShortDate, heldWhole } from "@agenteschat/client/lib/format";
 import { changedLists, inviteRefusal, inviteRefusalText, type RefusedPick } from "@agenteschat/client/lib/invite-start";
 import { sendsEmail } from "@agenteschat/client/lib/join-requests";
 import { can } from "@agenteschat/client/lib/permissions";
+import { breaksAfterSlashes } from "@agenteschat/client/lib/text";
 import { useLocalSearchParams, usePreventRemove } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -171,7 +172,8 @@ export function EditLinkScreen() {
         <>
           <GroupedHeader>{t("members.link.title")}</GroupedHeader>
           <GroupedList>
-            <GroupedRow icon="link" label={url} labelLines={0} />
+            {/* Broken after its slashes, never at a hyphen ("acme" then "-link"). */}
+            <GroupedRow icon="link" label={breaksAfterSlashes(heldWhole(url))} labelLines={0} />
             <GroupedRow
               icon={copied ? "check" : "copy"}
               label={copied ? t("common.copied") : t("members.copyLink")}
@@ -212,7 +214,7 @@ export function EditLinkScreen() {
       {uses > 0 ? <GroupedFooter>{t("invites.usedSoFar", { count: uses })}</GroupedFooter> : null}
       <Gap />
       <GroupedList>
-        <GroupedRow icon="x" label={t("invites.turnOff")} danger disabled={busy} onPress={confirmOff} />
+        <GroupedRow label={t("invites.turnOff")} danger centered disabled={busy} onPress={confirmOff} />
       </GroupedList>
     </SettingsPage>
   );

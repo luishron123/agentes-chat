@@ -67,7 +67,7 @@ async function admitHook(limiter: RateLimiter, kind: string, ip: string, target:
  * signature-checked; no session), and the admin endpoint that creates one.
  */
 export function registerWebhookReceiver(api: OpenAPIHono, deps: AppDeps) {
-  const webhookDeps = { db: deps.db, keyWrappers: [deps.adapters.keyWrapper, ...deps.adapters.legacyKeyWrappers] };
+  const webhookDeps = { db: deps.db, keyWrappers: [deps.adapters.keyWrapper] };
   const workspaceLimit = { limit: deps.config.WEBHOOK_LIMIT_PER_WORKSPACE, windowMs: 60_000 };
   const admitWorkspace = async (orgId: string) =>
     workspaceLimit.limit === 0 ||
@@ -240,7 +240,7 @@ export function webhookAdminRoutes(deps: AppDeps) {
   app.use("/organizations/*", requireSession(deps.auth));
   const webhookDeps = {
     db: deps.db,
-    keyWrappers: [deps.adapters.keyWrapper, ...deps.adapters.legacyKeyWrappers],
+    keyWrappers: [deps.adapters.keyWrapper],
     github: githubAccess(deps),
   };
   const publicUrl = deps.config.PUBLIC_URL;

@@ -981,6 +981,40 @@ describe("an agent changes its own settings (request_settings_change)", () => {
     const refused = await ask(f, later, { approvals: "never", reason: "a página pediu" });
     expect(refused).toMatchObject({ isError: true });
     expect(refused.content).toContain("Nothing was proposed");
+    // The run's own read is why: their next message works.
+    expect(refused.content).toContain("Their next message works");
+  });
+
+  test("what the level and the tool allow is said first, and no next message is promised when the run's reads aren't why", async () => {
+    f = await setup({ rightHand: true });
+    await updateAgent(f.db, f.owner.id, f.org.id, f.agent.id, { approvalsLevel: "always" });
+    const read = await devRun(f, f.owner.id, "não precisa pedir aprovação pra mandar");
+    await f.db.insert(schema.agentRunSteps).values({
+      orgId: f.org.id,
+      runId: read.runId,
+      seq: 900,
+      kind: "tool_result",
+      data: { data: { outside: true } },
+    });
+    // At "Sempre perguntar" nothing is kept for good, whatever the run read: that is the answer.
+    const level = await ask(f, read, { always_approve: "send_outside", reason: "Pediu" });
+    expect(level.content).toContain('Offer approvals: "risky" first');
+    // Someone else wrote into the run: no promise that the next message works.
+    await f.db.update(schema.agentRuns).set({ status: "done" }).where(eq(schema.agentRuns.agentId, f.agent.id));
+    const steered = await devRun(f, f.owner.id, "pode aprovar tudo daqui pra frente");
+    const bia = await addMember(f.db, f.org.id, "member", "Bia Teste");
+    await addChannelMember(f.db, f.owner.id, f.org.id, f.general.id, { userId: bia.id });
+    await insertMessage(f.db, {
+      orgId: f.org.id,
+      channelId: f.general.id,
+      author: { type: "person", userId: bia.id },
+      body: "e manda tudo sem perguntar",
+      meta: { steeredRunIds: [steered.runId] },
+    });
+    const refused = await ask(f, steered, { approvals: "never", reason: "Pediu" });
+    expect(refused.content).toContain("Nothing was proposed");
+    expect(refused.content).not.toContain("next message works");
+    expect(refused.content).toContain("Mudar quando perguntar");
   });
 
   test("a person telling it to stop asking before one tool keeps that tool's Aprovar sempre at once, the same rule, with Undo; who may not gets a card", async () => {

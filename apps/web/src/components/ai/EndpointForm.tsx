@@ -250,7 +250,7 @@ export function EndpointForm({
               !editing && (
                 <button
                   type="button"
-                  className="ac-link ac-link--muted small"
+                  className="ac-link ac-link--muted"
                   aria-busy={list.isPending || undefined}
                   disabled={list.isPending || !endpointAddressLooksValid(draft.baseURL)}
                   onClick={fetchModels}

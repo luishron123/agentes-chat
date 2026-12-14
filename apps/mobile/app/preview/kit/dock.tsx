@@ -182,7 +182,6 @@ function Dock({ dm, step: stepMs, only }: { dm: boolean; step: number; only: str
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [dockHeight, setDockHeight] = useState(0);
   const boxHeight = useSharedValue(0);
-  const fieldRow = useSharedValue(0);
   const bottomPad = Math.max(safe.bottom, 10);
   const lift = Math.max(0, bottomPad - KEYBOARD_GAP);
   const capsuleRest = useAnimatedStyle(() => ({ marginHorizontal: DOCK_REST * (1 - keyboardAt.progress.get()) }));
@@ -226,7 +225,6 @@ function Dock({ dm, step: stepMs, only }: { dm: boolean; step: number; only: str
     mentionAt: refQuery,
     insertMention: insertRef,
     prefill: step.prefill,
-    onFieldHeight: (height) => fieldRow.set(height),
     ...(s === "reply"
       ? {
           banner: <QuoteBar name={dm ? PREVIEW_AGENT_ROW.name : PREVIEW_OTHER_MEMBER.name} onCancel={noop} />,
@@ -328,7 +326,6 @@ function Dock({ dm, step: stepMs, only }: { dm: boolean; step: number; only: str
               bottomPad={bottomPad}
               wall={wallpaper && size ? { wallpaper, strength, size } : null}
               boxHeight={boxHeight}
-              field={s === "locked" ? null : fieldRow}
               keyboardAt={keyboardAt}
               lift={lift}
             >

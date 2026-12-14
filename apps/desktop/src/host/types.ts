@@ -115,6 +115,9 @@ export interface BadgeCounts {
   unread: number;
 }
 
+/** The window's buttons the app's pages draw on Windows (title_bar.rs `window_button`). */
+export type WindowButton = "minimize" | "maximize" | "close";
+
 /**
  * What the web view may ask of the app around it: the Tauri shell in the real app, an in-browser fake
  * in development (`bun run dev`). Nothing here reaches the file system or a shell beyond these calls.
@@ -148,6 +151,11 @@ export interface Host {
   onLayer(cb: (state: LayerState) => void): () => void;
   /** The layer painted route `seq`: it shows now. */
   layerPainted(seq: number): Promise<void>;
+  /**
+   * One of the main window's buttons, where the layer draws them (Windows, ADR 0306): minimize, maximize or restore,
+   * close (the window goes to the background).
+   */
+  windowButton(button: WindowButton): Promise<void>;
   /** A workspace section of the layer's settings list: the layer steps aside and the site moves to `path`. */
   siteGo(path: string): Promise<void>;
   /** The first run's sign-in to agentes.chat: the window loads its sign-in, Google and Apple going to the browser. */

@@ -31,7 +31,7 @@ import { zoneOf } from "@agenteschat/client/lib/routines";
 import { dayPart } from "@agenteschat/client/lib/welcome";
 import { WORKING_POLL_MS, type WorkItem, workByAgent, workingNow } from "@agenteschat/client/lib/working";
 import { modeKey } from "@agenteschat/client/lib/workspace-mode";
-import { AvatarStack, Composer, EmptyState, Icon, PageHeader, Select } from "@agenteschat/ui";
+import { Composer, EmptyState, Icon, PageHeader, Select } from "@agenteschat/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -216,19 +216,11 @@ export function HomePage() {
                   ))}
                 </ul>
               ) : (
-                // Nobody at work: the team's faces, free, before the words (the clock when there is no agent yet).
+                // Nobody at work: the clock's mark, never faces, which beside these words read as agents at work.
                 <p className="wg__empty">
-                  {dir.agents.length > 0 ? (
-                    <AvatarStack className="wg__empty-faces" aria-hidden="true">
-                      {dir.agents.slice(0, HOME_FREE_FACES).map((a) => (
-                        <AgentAvatar key={a.id} agentId={a.id} name={a.name} size="sm" />
-                      ))}
-                    </AvatarStack>
-                  ) : (
-                    <span className="wg__empty-mark" aria-hidden="true">
-                      <Icon name="clock" size={14} />
-                    </span>
-                  )}
+                  <span className="wg__empty-mark" aria-hidden="true">
+                    <Icon name="clock" size={14} />
+                  </span>
                   <span>{t("home.working.none")}</span>
                 </p>
               ),
@@ -363,8 +355,6 @@ function Section({
 
 /** The places "Continuar de onde parou" shows on Início; "Ver tudo" opens ⌘K, which lists more. */
 const CONTINUE_ROWS = 3;
-/** Faces in "Working now" when nobody works: the first few of the team, free. */
-const HOME_FREE_FACES = 5;
 
 /**
  * "Continuar de onde parou": where I was last, on any device (a thread, a DM, a task's chat…), so a person who moves
@@ -447,7 +437,7 @@ function RowBody({
 }: {
   face: ReactNode;
   title: ReactNode;
-  sub?: string | null;
+  sub?: ReactNode;
   meta?: string | null;
   action?: string;
 }) {
@@ -608,7 +598,17 @@ function WorkRow({ w, dir, now }: { w: WorkItem; dir: Dir; now: number }) {
     <RowBody
       face={<AgentAvatar agentId={w.agentId} name={name} channelId={w.channelId} running />}
       title={<b>{name}</b>}
-      sub={helping ?? (line ? [line.emoji, line.text].filter(Boolean).join(" ") : w.what)}
+      sub={
+        helping ??
+        (line ? (
+          <>
+            {line.icon && <Icon name={line.icon} size={14} inline className="home-row__sub-icon" />}
+            {line.text}
+          </>
+        ) : (
+          w.what
+        ))
+      }
       meta={meta}
     />
   );
@@ -659,11 +659,13 @@ function RoutineRow({ r, dir, now }: { r: Routine; dir: Dir; now: number }) {
         params={{ orgId: org.id }}
         search={{ open: r.id }}
       >
+        {/* Whose it is and when, on one line under its name. */}
         <RowBody
           face={<AgentAvatar agentId={r.agentId} name={name} />}
           title={<b>{r.name}</b>}
-          sub={name}
-          meta={r.nextRunAt ? upcomingAt(t, i18n.language, r.nextRunAt, new Date(now), zoneOf(r)) : null}
+          meta={[name, r.nextRunAt && upcomingAt(t, i18n.language, r.nextRunAt, new Date(now), zoneOf(r))]
+            .filter(Boolean)
+            .join(" · ")}
         />
       </Link>
     </li>

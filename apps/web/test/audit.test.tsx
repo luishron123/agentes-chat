@@ -123,8 +123,8 @@ describe("Configurações → Auditoria", () => {
   test("in German and Japanese the toolbar and the days' headings keep their places", async () => {
     const { r } = await go();
     for (const [lang, problems] of [
-      ["de", "Abgelehnt und fehlgeschlagen"],
-      ["ja", "却下と失敗"],
+      ["de", "Probleme"],
+      ["ja", "問題"],
     ] as const) {
       await showIn(r.services, lang);
       const audit = document.querySelector(".audit") as HTMLElement;
@@ -149,13 +149,13 @@ describe("Configurações → Auditoria", () => {
 
   test("the shortcuts: what went wrong, what waits, people's changes", async () => {
     await go();
-    await click(within(section()).getByRole("radio", { name: "Recusadas e falhas" }));
+    await click(within(section()).getByRole("radio", { name: "Problemas" }));
     await settle(4);
     expect(titles()).toEqual(["Ada usou a ferramenta drive delete"]);
     await click(within(section()).getByRole("radio", { name: "Esperando" }));
     await settle(4);
     expect(titles()).toEqual(["Atlas usou o Railway"]);
-    await click(within(section()).getByRole("radio", { name: "Mudanças de pessoas" }));
+    await click(within(section()).getByRole("radio", { name: "Por pessoas" }));
     await settle(4);
     expect(titles()).toEqual(["Walter criou uma rotina"]);
   });
@@ -168,7 +168,7 @@ describe("Configurações → Auditoria", () => {
       new Promise((done) => {
         land = () => done(load(...args));
       });
-    await click(within(section()).getByRole("radio", { name: "Recusadas e falhas" }));
+    await click(within(section()).getByRole("radio", { name: "Problemas" }));
     await act(() => new Promise((r) => setTimeout(r, 200)));
     const kept = section().querySelector(".ac-refreshing") as HTMLElement;
     expect(kept.getAttribute("aria-busy")).toBe("true");

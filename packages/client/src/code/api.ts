@@ -5,7 +5,6 @@ import type {
   CodeDiffScope,
   CodeFile,
   CodeFiles,
-  CodeGit,
   CodeGitLog,
   CodeSession,
   CodeSessionLink,
@@ -26,7 +25,6 @@ export interface CodeApi {
   /** Opens a session: its conversation now, its worktree right after. */
   create(orgId: string, input: CreateCodeSessionInput): Promise<CodeSession>;
   get(orgId: string, sessionId: string): Promise<CodeSession>;
-  rename(orgId: string, sessionId: string, title: string): Promise<CodeSession>;
   /** "Tentar de novo" on a failed worktree. */
   retry(orgId: string, sessionId: string): Promise<CodeSession>;
   /**
@@ -36,8 +34,6 @@ export interface CodeApi {
   close(orgId: string, sessionId: string): Promise<void>;
   /** The change, read with git in the worktree (`sha`: the commit, with `scope` "commit"). */
   diff(orgId: string, sessionId: string, scope: CodeDiffScope, sha?: string): Promise<CodeDiff>;
-  /** Where its git stands and the next step. */
-  git(orgId: string, sessionId: string): Promise<CodeGit>;
   /** The Git tab: what isn't committed and the branch's commits. */
   gitLog(orgId: string, sessionId: string): Promise<CodeGitLog>;
   /** The Files tab's list. */
@@ -88,13 +84,10 @@ export function createCodeApi(request: Requester): CodeApi {
     start: (orgId) => request<CodeStartOptions>(`${org(orgId)}/code-sessions/start`),
     create: (orgId, input) => request<CodeSession>(`${org(orgId)}/code-sessions`, { json: input }),
     get: (orgId, sessionId) => request<CodeSession>(one(orgId, sessionId)),
-    rename: (orgId, sessionId, title) =>
-      request<CodeSession>(one(orgId, sessionId), { method: "PATCH", json: { title } }),
     retry: (orgId, sessionId) => request<CodeSession>(`${one(orgId, sessionId)}/retry`, { json: {} }),
     close: (orgId, sessionId) => request<void>(one(orgId, sessionId), { method: "DELETE" }),
     diff: (orgId, sessionId, scope, sha) =>
       request<CodeDiff>(`${one(orgId, sessionId)}/diff`, { query: sha ? { scope, sha } : { scope } }),
-    git: (orgId, sessionId) => request<CodeGit>(`${one(orgId, sessionId)}/git`),
     gitLog: (orgId, sessionId) => request<CodeGitLog>(`${one(orgId, sessionId)}/git/log`),
     files: (orgId, sessionId) => request<CodeFiles>(`${one(orgId, sessionId)}/files`),
     file: (orgId, sessionId, path) => request<CodeFile>(`${one(orgId, sessionId)}/file`, { query: { path } }),

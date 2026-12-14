@@ -28,6 +28,7 @@ import {
   Locked,
   PersonAvatar,
   type RowMenuItem,
+  rowFace,
   useRevealCount,
   useToast,
 } from "@/ui";
@@ -207,8 +208,10 @@ const MemberRow = memo(function MemberRow({
   ];
   return (
     <GroupedRow
-      leading={<Face who={{ type: "person", id: m.userId }} size={30} live={false} presence ring={ring} />}
+      leading={<Face who={{ type: "person", id: m.userId }} size={rowFace(30)} live={false} presence ring={ring} />}
       label={mine ? `${m.name}${t("common.youSuffix")}` : m.name}
+      // A long name wraps: the row is the only place it is read whole.
+      labelLines={2}
       sub={sub}
       {...(outside ? { belowText: outside } : {})}
       {...(mine ? {} : { onPress: () => onMessage(m) })}
@@ -332,7 +335,7 @@ function Suggestions() {
             {waiting.map((s) => (
               <GroupedRow
                 key={s.id}
-                leading={<PersonAvatar name={s.email} size={30} />}
+                leading={<PersonAvatar name={s.email} size={rowFace(30)} />}
                 label={s.email}
                 labelLines={2}
                 sub={t("members.suggest.waiting", { when: whenWords(t, i18n.language, s.createdAt) })}

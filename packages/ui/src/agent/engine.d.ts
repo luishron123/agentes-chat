@@ -30,6 +30,8 @@ export interface Pose {
   squash?: number;
   /** A passing expression that replaces the eye style. */
   expression?: Expression;
+  /** Speaking: 0..1, how much the eyes swell with the voice. */
+  pulse?: number;
 }
 
 export interface BodyFrame {
@@ -45,6 +47,7 @@ export interface DrawAgentOptions {
   eyes?: EyeStyle;
   pose?: Pose;
   cells?: number;
+  overlap?: number;
   deep?: boolean;
   progress?: number;
   withEyes?: boolean;
@@ -166,3 +169,22 @@ export function drawSleep(ctx: Ctx2D, s: number, frame: BodyFrame | undefined, c
 /** The cells `drawSleep` fills at `t` (both z's without it), each [x, y] of its top-left corner on the body's grid. */
 export function sleepCells(t?: number): [number, number][];
 export function sleepPose(t?: number, seed?: number): Pose;
+
+export type CallGesture = "nod" | "shake" | "wave" | "inhale";
+export const GESTURE_SECONDS: Record<CallGesture, number>;
+export function gesturePose(
+  kind: CallGesture,
+  e: number,
+  amp?: number,
+): { turn: [number, number]; squash: number; hop: number; expression?: Expression } | null;
+export function levelSquash(level: number): number;
+export function followLevel(prev: number, next: number, dtMs: number): number;
+export function callPose(
+  base: Pose,
+  on?: {
+    gaze?: readonly [number, number] | null;
+    level?: number;
+    gesture?: { kind: CallGesture; elapsed: number; amp?: number } | null;
+    still?: boolean;
+  },
+): { pose: Pose; hop: number };

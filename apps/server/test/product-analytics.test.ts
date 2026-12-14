@@ -9,7 +9,9 @@ afterEach(() => {
   return t.close();
 });
 
-type AuthConfig = { analytics: { cookiePrefix: string; cookieDomain: string | null; asks: boolean } | null };
+type AuthConfig = {
+  analytics: { cookiePrefix: string; cookieDomain: string | null; asks: boolean; scriptUrl: string | null } | null;
+};
 type Me = { user: { id: string; email: string; productAnalytics: boolean; productAnalyticsAsk: boolean } };
 
 const COLLECTOR = {
@@ -49,7 +51,7 @@ const VIEW = {
   screenHeight: 900,
 };
 
-test("auth-config says whether the server collects and the cookies' names, never where nor its key", async () => {
+test("auth-config says whether the server collects, the cookies' names and the page script's address, never where nor its key", async () => {
   t = await createTestServer();
   expect(((await (await browser(t)("/api/app/auth-config")).json()) as AuthConfig).analytics).toBeNull();
   await t.close();
@@ -60,8 +62,14 @@ test("auth-config says whether the server collects and the cookies' names, never
     cookiePrefix: "pa_",
     cookieDomain: ".example.com",
     asks: true,
+    scriptUrl: null,
   });
   expect(text).not.toContain("collector");
+  await t.close();
+
+  const script = "https://scripts.example/analytics.js";
+  t = await createTestServer({ env: { ...COLLECTOR, ANALYTICS_WEB_SCRIPT_URL: script } });
+  expect(((await (await browser(t)("/api/app/auth-config")).json()) as AuthConfig).analytics?.scriptUrl).toBe(script);
 });
 
 test("analytics is on for a new account until the person turns it off, on every device", async () => {

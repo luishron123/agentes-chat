@@ -154,7 +154,8 @@ jobs:
     name: Screenshots of every screen (${{ matrix.shard }} of 4)
     needs: base
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A large change just under the sweep threshold can repeat hundreds of stories at 4x CPU slowdown.
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:

@@ -1,5 +1,5 @@
 import type { ErrorReporter, PubSub, SearchIndexResolver } from "@agenteschat/adapters";
-import { and, type Database, desc, eq, gte, inArray, isNull, lt, schema, sql } from "@agenteschat/db";
+import { and, asc, type Database, desc, eq, gte, inArray, isNull, lt, schema, sql } from "@agenteschat/db";
 import { isConfidential } from "../confidential";
 import { cutText, cutTextEnd } from "../format";
 import type { ModelGateway } from "../gateway";
@@ -186,6 +186,39 @@ export async function currentThreadSummary(db: Database, orgId: string, threadRo
       ),
     )
     .orderBy(desc(contextItems.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * The summary a run shows beside a thread history that starts at the reply posted at `keptFrom`: of the versions of
+ * `head` (the current one), the oldest that covers every message before it, so the runs that follow read the same
+ * text, and the cached history after it, until the history's anchor moves (ADR 0050). Null when `head` is no longer
+ * active, or no version covers `keptFrom` and was written after the thread's last edit or delete: a new one is due.
+ */
+export async function anchoredThreadSummary(
+  db: Database,
+  head: ContextItem,
+  keptFrom: Date,
+): Promise<ContextItem | null> {
+  const { orgId, scopeId: threadRootId } = head;
+  if (!threadRootId || head.status !== "active") return null;
+  const [row] = await db
+    .select()
+    .from(contextItems)
+    .where(
+      and(
+        eq(contextItems.orgId, orgId),
+        eq(contextItems.kind, "thread_summary"),
+        eq(contextItems.scopeType, "thread"),
+        eq(contextItems.scopeId, threadRootId),
+        gte(contextItems.coversUntil, keptFrom),
+        sql`${contextItems.createdAt} >= coalesce((select max(greatest(m.edited_at, m.deleted_at)) from ${messages} m
+          where m.org_id = ${orgId}::uuid and (m.thread_id = ${threadRootId}::uuid or m.id = ${threadRootId}::uuid)
+            and (m.edited_at is not null or m.deleted_at is not null)), '-infinity')`,
+      ),
+    )
+    .orderBy(asc(contextItems.createdAt), asc(contextItems.id))
     .limit(1);
   return row ?? null;
 }

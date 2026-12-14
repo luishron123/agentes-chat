@@ -15,7 +15,6 @@ const labels: GifPickerLabels = {
   error: "Could not search GIFs right now.",
   retry: "Try again",
   attribution: "GIFs from Acme GIFs",
-  hint: "One click sends",
 };
 
 const tile = (id: string, hue: number, width: number, height: number, label: string): PickerGif => ({

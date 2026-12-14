@@ -13356,7 +13356,6 @@ export const ptBR = {
       retry: "Tentar de novo",
       /** The provider's credit, under the results. */
       attribution: "GIFs do GIPHY",
-      hint: "Um clique envia",
       categories: {
         celebrate: "Comemorar",
         thanks: "Obrigado",
@@ -13375,7 +13374,6 @@ export const ptBR = {
       search: "Buscar figurinhas",
       clear: "Limpar busca",
       empty: "Nenhuma figurinha encontrada.",
-      foot: "Feitas do visual de cada agente",
     },
   },
   correctionAsk: {
@@ -27638,9 +27636,7 @@ export const ptBR = {
     connecting: "Conectando",
     reconnecting: "Reconectando",
     chip: {
-      listening: "Ouvindo",
       thinking: "Pensando",
-      speaking: "Falando",
     },
     joiningSoon: "{{name}} entra em instantes",
     capped:

@@ -95,7 +95,7 @@ describe("tiles", () => {
       ["u:me", null],
       ["a:ada", "thinking"],
       ["a:atlas", "joining"],
-      ["a:rex", "speaking"],
+      ["a:rex", null],
     ]);
     expect(tiles[0]?.me).toBe(true);
   });

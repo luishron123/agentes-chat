@@ -239,6 +239,7 @@ import { afterTurnDone, learnTags, reportLearnFailure } from "./context/learn";
 import { rulesForRun } from "./context/rules";
 import { memoryArmOf } from "./context/scorecard";
 import {
+  anchoredThreadSummary,
   type ContextDeps,
   currentPeriodSummary,
   currentThreadSummary,
@@ -3167,14 +3168,17 @@ async function executeRunInner(
     if (issueId) later(() => linkRunToIssue({ db, pubsub: deps.pubsub }, run, issueId));
     const system: ContextBlock[] = [...context.system];
     if (contextDeps && context.stats.truncated) {
-      // Long thread: the summary kept stands in for what didn't fit, at once; one covering the newest messages is
-      // written beside the turn, for the next (`get_summary` waits for it when this turn needs it). An agent that
-      // can't call it still waits for the summary: it would otherwise not know what was said before.
+      // Long thread: a kept version that covers what the history leaves out stands in at once, the same one while
+      // the history's anchor holds so the cached history after it is read again (ADR 0050); one covering the newest
+      // messages is written beside the turn, for the next (`get_summary` waits for it when this turn needs it).
+      // Without such a version, an agent that can't call it waits for the new one: it would otherwise not know what
+      // was said before.
       const asks = granted.some((t) => t.name === GET_SUMMARY_TOOL);
       const writing = ensureThreadSummary(contextDeps, run.orgId, run.threadRootId, { force: true }).catch(() => null);
-      const found = asks
-        ? await currentThreadSummary(db, run.orgId, run.threadRootId).catch(() => null)
-        : await writing;
+      const latest = await currentThreadSummary(db, run.orgId, run.threadRootId).catch(() => null);
+      const keptFrom = context.stats.keptFrom;
+      const anchored = latest && keptFrom ? await anchoredThreadSummary(db, latest, keptFrom).catch(() => null) : null;
+      const found = anchored ?? (asks ? latest : await writing);
       const dm = found
         ? await agentsDmReads(db, run.orgId, run.channelId, () => readerOfRun(db, run.orgId, run.id))
         : null;

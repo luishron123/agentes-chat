@@ -12095,7 +12095,6 @@
       "error": "Tidak bisa mencari GIF saat ini.",
       "retry": "Coba lagi",
       "attribution": "Didukung oleh GIPHY",
-      "hint": "Sekali klik langsung terkirim",
       "categories": {
         "celebrate": "Rayakan",
         "thanks": "Terima kasih",
@@ -12113,8 +12112,7 @@
     "stickers": {
       "search": "Cari stiker",
       "clear": "Hapus pencarian",
-      "empty": "Stiker tidak ditemukan.",
-      "foot": "Dibuat dari tampilan tiap agen"
+      "empty": "Stiker tidak ditemukan."
     }
   },
   "correctionAsk": {
@@ -25608,9 +25606,7 @@
     "connecting": "Menghubungkan",
     "reconnecting": "Menghubungkan ulang",
     "chip": {
-      "listening": "Mendengarkan",
-      "thinking": "Berpikir",
-      "speaking": "Berbicara"
+      "thinking": "Berpikir"
     },
     "joiningSoon": "{{name}} akan bergabung sebentar lagi",
     "capped": "Waktu suara bulan ini sudah habis. {{name}} tetap mendengarkan, mencatat, dan menjawab di chat. Suara kembali pada {{date}}.",

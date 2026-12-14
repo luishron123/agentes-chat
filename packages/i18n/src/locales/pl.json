@@ -13435,7 +13435,6 @@
       "error": "Nie udało się teraz wyszukać GIF-ów.",
       "retry": "Spróbuj ponownie",
       "attribution": "Dostarczane przez GIPHY",
-      "hint": "Jedno kliknięcie wysyła",
       "categories": {
         "celebrate": "Świętuj",
         "thanks": "Dzięki",
@@ -13453,8 +13452,7 @@
     "stickers": {
       "search": "Szukaj naklejek",
       "clear": "Wyczyść wyszukiwanie",
-      "empty": "Nie znaleziono naklejek.",
-      "foot": "Stworzone z wyglądu każdego agenta"
+      "empty": "Nie znaleziono naklejek."
     }
   },
   "correctionAsk": {
@@ -27827,9 +27825,7 @@
     "connecting": "Łączenie",
     "reconnecting": "Ponowne łączenie",
     "chip": {
-      "listening": "Słucha",
-      "thinking": "Myśli",
-      "speaking": "Mówi"
+      "thinking": "Myśli"
     },
     "joiningSoon": "{{name}} zaraz dołączy",
     "capped": "Czas głosu na ten miesiąc się skończył. {{name}} dalej słucha, robi notatki i odpowiada na czacie. Głos wróci {{date}}.",

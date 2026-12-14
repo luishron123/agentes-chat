@@ -96,8 +96,8 @@ export function EmptyState({
           </View>
         </View>
       ) : icon && !inline ? (
-        // The plate, a step off whatever it stands on: the sunken fill was a hole in a dark sheet and gone on the gray.
-        <View style={[styles.tile, { backgroundColor: colors.plate, borderColor: colors.line2 }]}>
+        // A bare icon over the words, as on the web: a plate under it was one more box.
+        <View style={styles.tile}>
           <Icon name={icon} size={24} color={colors.muted} />
         </View>
       ) : null}
@@ -144,12 +144,9 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
   },
   crew: { flexDirection: "row", alignItems: "flex-end", gap: 14 },
-  // On Android a Material container: its large corner (16) and a 1dp outline, never a hairline.
   tile: {
     width: 56,
     height: 56,
-    borderRadius: ANDROID ? 16 : 18,
-    borderWidth: ANDROID ? 1 : StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 24,

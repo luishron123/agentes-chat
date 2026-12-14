@@ -38,7 +38,6 @@ const meta = {
   parameters: { layout: "fullscreen" },
   args: {
     title: "Access to Acme finances",
-    description: "Choose who can open this folder and what they can do.",
     base: [
       {
         id: "everyone",

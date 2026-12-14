@@ -12030,7 +12030,6 @@
       "error": "지금은 GIF를 검색할 수 없어요.",
       "retry": "다시 시도",
       "attribution": "Powered by GIPHY",
-      "hint": "클릭 한 번으로 보내요",
       "categories": {
         "celebrate": "축하",
         "thanks": "감사",
@@ -12048,8 +12047,7 @@
     "stickers": {
       "search": "스티커 검색",
       "clear": "검색 지우기",
-      "empty": "스티커를 찾지 못했어요.",
-      "foot": "각 에이전트의 모습으로 만들었어요"
+      "empty": "스티커를 찾지 못했어요."
     }
   },
   "correctionAsk": {
@@ -25493,9 +25491,7 @@
     "connecting": "연결 중",
     "reconnecting": "다시 연결 중",
     "chip": {
-      "listening": "듣는 중",
-      "thinking": "생각 중",
-      "speaking": "말하는 중"
+      "thinking": "생각 중"
     },
     "joiningSoon": "{{name}}이(가) 곧 참여해요",
     "capped": "이번 달 음성 시간을 다 썼어요. {{name}}은(는) 계속 듣고 메모하며 채팅으로 답해요. 음성은 {{date}}에 돌아와요.",

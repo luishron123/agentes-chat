@@ -37,8 +37,7 @@ export const Failure: Story = {
     tone: "danger",
     icon: "alert",
     title: "Ada couldn't open the project.",
-    children:
-      "This workspace has no access to acme/shop. Connect where it lives in Settings, or start the session on a folder of the computer.",
+    children: "This workspace has no access to acme/shop.",
     action: (
       <Button size="sm" onClick={fn()}>
         Try again
@@ -53,7 +52,6 @@ export const Warning: Story = {
     tone: "warn",
     icon: "info",
     title: "Changed since the test.",
-    children: "Test again to see how it looks.",
     action: (
       <Button size="sm" icon="refresh" onClick={fn()}>
         Test again

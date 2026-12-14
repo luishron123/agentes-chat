@@ -3278,9 +3278,7 @@
     "you": "나",
     "speaking": "{{name}} 님이 말하는 중",
     "chip": {
-      "listening": "듣는 중",
       "thinking": "생각하는 중",
-      "speaking": "말하는 중",
       "ringing": "연결 중",
       "joining": "{{name}} 님이 곧 참여합니다"
     },

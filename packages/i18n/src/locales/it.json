@@ -13026,7 +13026,6 @@
       "error": "Impossibile cercare GIF adesso.",
       "retry": "Riprova",
       "attribution": "Powered by GIPHY",
-      "hint": "Un clic e la invii",
       "categories": {
         "celebrate": "Festeggia",
         "thanks": "Grazie",
@@ -13044,8 +13043,7 @@
     "stickers": {
       "search": "Cerca sticker",
       "clear": "Cancella ricerca",
-      "empty": "Nessuno sticker trovato.",
-      "foot": "Creati dall'aspetto di ogni agente"
+      "empty": "Nessuno sticker trovato."
     }
   },
   "correctionAsk": {
@@ -27127,9 +27125,7 @@
     "connecting": "Connessione",
     "reconnecting": "Riconnessione",
     "chip": {
-      "listening": "In ascolto",
-      "thinking": "Sta pensando",
-      "speaking": "Sta parlando"
+      "thinking": "Sta pensando"
     },
     "joiningSoon": "{{name}} si unirà tra un attimo",
     "capped": "Il tempo di voce di questo mese è finito. {{name}} continua ad ascoltare, prende appunti e risponde in chat. La voce torna il {{date}}.",

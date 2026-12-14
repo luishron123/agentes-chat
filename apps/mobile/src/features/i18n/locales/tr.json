@@ -3416,9 +3416,7 @@
     "you": "Sen",
     "speaking": "{{name}} konuşuyor",
     "chip": {
-      "listening": "Dinliyor",
       "thinking": "Düşünüyor",
-      "speaking": "Konuşuyor",
       "ringing": "Çalıyor",
       "joining": "{{name}} birazdan katılacak"
     },

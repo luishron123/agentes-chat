@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 import { Avatar } from "../src/components/Avatar";
-import { Button } from "../src/components/Button";
 import { Field } from "../src/components/Field";
 import { SearchSelect } from "../src/components/SearchSelect";
 import type { SelectOption } from "../src/components/Select";
+import { Icon } from "../src/icons/Icon";
 
 const MODELS: SelectOption[] = [
   { value: "atlas-large", label: "Atlas Large", description: "Best for long work", group: "Atlas" },
@@ -64,9 +64,10 @@ export const WithFooter: Story = {
   args: {
     defaultOpen: true,
     footer: (close) => (
-      <Button size="sm" onClick={close}>
-        Add a model
-      </Button>
+      <button type="button" className="ac-menu__item" onClick={close}>
+        <Icon name="plus" />
+        <span className="ac-menu__label">Add a model</span>
+      </button>
     ),
   },
 };

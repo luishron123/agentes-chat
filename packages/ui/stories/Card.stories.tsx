@@ -21,12 +21,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   args: {
-    children: (
-      <>
-        <CardHeader icon="wallet" title="Budget" subtitle="US$ 12.40 of US$ 40 this month" />
-        <p>Ada stops and tells you when the month's budget runs out.</p>
-      </>
-    ),
+    children: <CardHeader icon="wallet" title="Budget" subtitle="US$ 12.40 of US$ 40 this month" />,
   },
 };
 export const WithAction: Story = {

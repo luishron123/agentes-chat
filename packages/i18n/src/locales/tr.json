@@ -12462,7 +12462,6 @@
       "error": "Şu an GIF aranamadı.",
       "retry": "Tekrar dene",
       "attribution": "GIPHY tarafından sağlanır",
-      "hint": "Tek tıkla gönderilir",
       "categories": {
         "celebrate": "Kutlama",
         "thanks": "Teşekkürler",
@@ -12480,8 +12479,7 @@
     "stickers": {
       "search": "Çıkartma ara",
       "clear": "Aramayı temizle",
-      "empty": "Çıkartma bulunamadı.",
-      "foot": "Her ajanın görünümünden yapıldı"
+      "empty": "Çıkartma bulunamadı."
     }
   },
   "correctionAsk": {
@@ -26196,9 +26194,7 @@
     "connecting": "Bağlanıyor",
     "reconnecting": "Yeniden bağlanıyor",
     "chip": {
-      "listening": "Dinliyor",
-      "thinking": "Düşünüyor",
-      "speaking": "Konuşuyor"
+      "thinking": "Düşünüyor"
     },
     "joiningSoon": "{{name}} birazdan katılacak",
     "capped": "Bu ayın ses süresi doldu. {{name}} dinlemeye ve not almaya devam eder, sohbette yanıt verir. Ses {{date}} tarihinde geri gelir.",

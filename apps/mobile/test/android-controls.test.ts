@@ -153,10 +153,10 @@ describe("the kit's controls on Android are Material 3's", () => {
     expect(behind).not.toContain("<Pressable");
   });
 
-  test("an empty state's tile and its start-aligned title on Android: 16 corners, a 1dp outline, medium", () => {
+  test("an empty state's icon stands bare and its start-aligned title on Android is medium", () => {
     const empty = src("ui/EmptyState.tsx");
-    expect(empty).toContain("borderRadius: ANDROID ? 16 : 18,");
-    expect(empty).toContain("borderWidth: ANDROID ? 1 : StyleSheet.hairlineWidth,");
+    expect(empty).toContain("<View style={styles.tile}>");
+    expect(empty).not.toContain("borderWidth");
     expect(empty).toContain('startTitle: { textAlign: "left", fontWeight: ANDROID ? "500" : "600" },');
   });
 });

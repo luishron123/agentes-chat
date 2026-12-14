@@ -3544,9 +3544,7 @@
     "you": "Tú",
     "speaking": "{{name}} está hablando",
     "chip": {
-      "listening": "Escuchando",
       "thinking": "Pensando",
-      "speaking": "Hablando",
       "ringing": "Llamando",
       "joining": "{{name}} se unirá en un momento"
     },

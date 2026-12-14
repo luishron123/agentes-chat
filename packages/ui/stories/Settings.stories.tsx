@@ -117,14 +117,12 @@ export const InACard: Story = {
           <SettingRow title="Language" onOpen={fn()} value="English" />
         </SettingRows>
       </Card>
-      <SettingNote icon="info">Changes apply to everyone in Acme.</SettingNote>
     </Section>
   ),
 };
 export const Notes: Story = {
   render: () => (
     <div>
-      <SettingNote icon="info">A rule that always holds.</SettingNote>
       <SettingNote icon="info" quiet>
         3 of 10 seats used
       </SettingNote>

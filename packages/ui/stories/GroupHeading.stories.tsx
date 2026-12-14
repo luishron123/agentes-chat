@@ -21,7 +21,10 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 export const WithCount: Story = { name: "With count", args: { count: 6 } };
-export const WithNote: Story = { name: "With note", args: { count: 3, note: "only you see this" } };
+export const WithNote: Story = {
+  name: "With note",
+  args: { count: 3, hint: { name: "Who sees this", text: "Only you see this.", icon: "lock" } },
+};
 export const WithAside: Story = {
   name: "With aside",
   args: {

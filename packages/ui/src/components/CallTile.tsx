@@ -18,7 +18,7 @@ export interface CallTileProps extends HTMLAttributes<HTMLDivElement> {
   video?: ReactNode;
   /** An agent's state, for its chip's mark and the joining look (the face waits, dimmed). */
   state?: CallTileState;
-  /** The chip's words ("Listening", "Ada will join in a moment"). */
+  /** The chip's words ("Ada will join in a moment"). */
   chip?: string;
   /** Speaking now: a ring round the tile in `color`'s tones. */
   speaking?: boolean;

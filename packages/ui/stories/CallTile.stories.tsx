@@ -34,11 +34,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Listening: Story = { args: { state: "listening", chip: "Listening" } };
+export const Listening: Story = { args: { state: "listening" } };
 export const Speaking: Story = {
   args: {
     state: "speaking",
-    chip: "Speaking",
     speaking: true,
     face: (
       <Avatar
@@ -65,7 +64,6 @@ export const VoiceTimeUsedUp: Story = {
   name: "Voice time used up",
   args: {
     state: "listening",
-    chip: "Listening",
     muted:
       "Voice time for this month is used up. Ada still listens, takes notes and answers in the chat. Voice comes back on January 1.",
   },
@@ -127,7 +125,6 @@ export const Stage: Story = {
           backdrop: sky("sky"),
           color: "sky",
           state: "speaking",
-          chip: "Speaking",
           speaking: true,
         },
         { name: "Maya", face: <Avatar name="Maya Demo" size="fill" />, muted: "Muted" },
@@ -137,7 +134,6 @@ export const Stage: Story = {
           backdrop: sky("violet"),
           color: "violet",
           state: "listening",
-          chip: "Listening",
         },
         {
           name: "Lodi",

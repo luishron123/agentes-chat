@@ -3544,9 +3544,7 @@
     "you": "Tu",
     "speaking": "{{name}} sta parlando",
     "chip": {
-      "listening": "In ascolto",
       "thinking": "Sta pensando",
-      "speaking": "Sta parlando",
       "ringing": "Squilla",
       "joining": "{{name}} si unisce tra un attimo"
     },

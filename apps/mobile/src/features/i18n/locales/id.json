@@ -3278,9 +3278,7 @@
     "you": "Anda",
     "speaking": "{{name}} sedang berbicara",
     "chip": {
-      "listening": "Mendengarkan",
       "thinking": "Berpikir",
-      "speaking": "Berbicara",
       "ringing": "Memanggil",
       "joining": "{{name}} akan bergabung sebentar lagi"
     },

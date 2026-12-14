@@ -212,24 +212,14 @@ describe("the card's new parts", () => {
     expect(balloon).toContain("<AgentFace agentId={agentId} size={16} live={false} framed aura={working} />");
     expect(balloon).toContain("<LineIcon variant={variant} size={16}>");
     expect(balloon).toContain('const variant = compact ? "caption" : "footnote";');
-    expect(balloon).toContain('<Text variant={variant} tone="ink2" numberOfLines={whole ? undefined : 1}');
+    expect(balloon).toContain('<Text variant={variant} tone="muted" numberOfLines={whole ? undefined : 1}');
     expect(balloon).not.toContain("look.name");
-    // The chat's bubble on the card: the ink at 6% over the card's color, 10% on dark.
-    expect(balloon).toContain('mix(card, c.ink, scheme === "dark" ? 0.1 : 0.06)');
-    for (const part of [
-      "gap: 7,",
-      "marginTop: BALLOON_TOP,",
-      "paddingTop: 5,",
-      "paddingBottom: 5,",
-      "paddingLeft: 6,",
-      "paddingRight: 12,",
-      "borderRadius: 12,",
-    ])
+    // A quiet line, no fill, padding or corner of its own (a gray balloon was the heaviest thing on the card).
+    expect(balloon).not.toContain("backgroundColor");
+    for (const part of ["gap: 7,", "marginTop: BALLOON_TOP,"])
       expect({ part, in: style("balloon").includes(part) }).toEqual({ part, in: true });
+    expect(style("balloon")).not.toMatch(/padding|borderRadius/);
     expect(view).toContain("const BALLOON_TOP = 6;");
-    // Its top-left corner tight under a number only.
-    expect(view).toContain('tight={number && kind === "kpi"}');
-    expect(view).toContain("balloonTight: { borderTopLeftRadius: 4 },");
     // A number's word right under it (the data keeps its height); any other's closes the card (the data grows).
     expect(view).toContain('const number = drawn && (kind === "kpi" || kind === "goal");');
     expect(view).toContain("const kept = agentFoot && (grows || number);");

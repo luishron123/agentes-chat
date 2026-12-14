@@ -427,7 +427,7 @@ function WifiOffer({ host, hostName }: { host: ComputerDevice; hostName: string 
   );
 }
 
-/** A path in the iPhone's Settings (Settings › Privacy & Security › Developer Mode), as its own rows read, each step with its chevron. */
+/** A path in the iPhone's Settings (Settings › Privacy & Security › Developer Mode): plain words between chevrons, the last one in ink. */
 function SettingsPath({ steps, label }: { steps: string[]; label: string }) {
   const c = useTheme().colors;
   return (
@@ -435,11 +435,9 @@ function SettingsPath({ steps, label }: { steps: string[]; label: string }) {
       {steps.map((label, i) => (
         <Fragment key={label}>
           <View style={styles.crumbStep}>
-            <View style={[styles.crumb, { backgroundColor: c.sunken }]}>
-              <Text variant="subhead" tone="ink" style={styles.bold}>
-                {label}
-              </Text>
-            </View>
+            <Text variant="subhead" tone={i < steps.length - 1 ? "muted" : "ink"} style={styles.crumbWords}>
+              {label}
+            </Text>
             {i < steps.length - 1 ? <Icon name="right" size={13} color={c.faint} /> : null}
           </View>
         </Fragment>
@@ -514,8 +512,9 @@ const styles = StyleSheet.create({
   cause: { alignItems: "flex-start", gap: 8 },
   steps: { paddingTop: 12 },
   path: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 4, rowGap: 4, marginTop: 4 },
-  crumbStep: { flexDirection: "row", alignItems: "center", gap: 4 },
-  crumb: { borderRadius: 8, paddingVertical: 4, paddingHorizontal: 8 },
+  // A step longer than the line (German at 320) wraps its own words, its chevron after them.
+  crumbStep: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "100%" },
+  crumbWords: { flexShrink: 1, fontWeight: "600" },
   bold: { fontWeight: "600" },
   osRow: {
     flexDirection: "row",

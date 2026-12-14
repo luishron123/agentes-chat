@@ -89,17 +89,14 @@ export function CallTile({ member, me = false, joining = false, voiceBackOn = ""
         : member.kind === "agent"
           ? "listening"
           : undefined;
+  // Speaking shows as the ring and listening is the rest state: only what the face can't say gets words.
   const chip = joining
     ? t("call.joiningSoon", { name })
     : state === "thinking"
       ? t("call.chip.thinking")
-      : state === "speaking"
-        ? t("call.chip.speaking")
-        : state === "listening"
-          ? t("call.chip.listening")
-          : member.screenOn
-            ? t("call.sharing", { name: me ? t("call.you") : name })
-            : undefined;
+      : member.screenOn
+        ? t("call.sharing", { name: me ? t("call.you") : name })
+        : undefined;
   const muted =
     member.voice === "capped"
       ? t("call.capped", { name, date: voiceBackOn })

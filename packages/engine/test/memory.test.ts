@@ -7,6 +7,7 @@ import {
   addChannelMember,
   addReaction,
   addRunStep,
+  anchoredThreadSummary,
   applyReactionFeedback,
   archiveAgent,
   attributeSubject,
@@ -330,6 +331,43 @@ describe("a channel's period summary", () => {
 });
 
 describe("a long thread's summary beside the turn", () => {
+  test("runs show the same version while it covers what their history leaves out, so the history stays cached (ADR 0050)", async () => {
+    f = await setup({
+      reply: (req) =>
+        systemText(req.system).includes("short summaries") ? { chunks: ["Summary of now"] } : { chunks: ["ok"] },
+    });
+    const root = await post(f, "planning the launch");
+    for (let i = 0; i < 40; i++) await post(f, `detail ${i}`, root.id);
+    await ensureThreadSummary(f.context, f.org.id, root.id, { text: "Summary A" });
+    await post(f, "one more detail", root.id);
+    await ensureThreadSummary(f.context, f.org.id, root.id, { text: "Summary B" });
+    const shown = () => {
+      const asked = f.provider.calls.filter((c) => !systemText(c.request.system).includes("short summaries"));
+      return /# Earlier in this thread \(summary\)\n.*/.exec(systemText(asked.at(-1)?.request.system ?? ""))?.[0];
+    };
+    // Each run writes a newer version beside it; the history still starts among the messages A covers.
+    await post(f, "@dev what did we decide?", root.id);
+    await drainOutbox(f.db, f.handlers);
+    const first = shown();
+    expect(first).toContain("Summary A");
+    await post(f, "@dev and the date?", root.id);
+    await drainOutbox(f.db, f.handlers);
+    expect(shown()).toBe(first);
+    // A message edited since A was written: the current version, which knows it.
+    await f.db
+      .update(schema.messages)
+      .set({ editedAt: new Date(), body: "detail 39, corrected" })
+      .where(and(eq(schema.messages.orgId, f.org.id), eq(schema.messages.body, "detail 39")));
+    await post(f, "@dev anything else?", root.id);
+    await drainOutbox(f.db, f.handlers);
+    expect(shown()).toContain("Summary of now");
+    // No version covers a history that starts after them all, and an archived current one lends no older version.
+    const head = await currentThreadSummary(f.db, f.org.id, root.id);
+    if (!head) throw new Error("no summary");
+    expect(await anchoredThreadSummary(f.db, head, new Date(Date.now() + 60_000))).toBeNull();
+    expect(await anchoredThreadSummary(f.db, { ...head, status: "archived" }, new Date(0))).toBeNull();
+  });
+
   test("the turn starts without waiting for it: the one kept stands in, or the agent is told get_summary reads it", async () => {
     let release = () => {};
     const held = new Promise<void>((resolve) => {

@@ -15,36 +15,42 @@ export interface Fact {
 }
 
 /**
- * The web's `FactStrip` ("Onde · Efeito · Prazo"): each fact a small label with its icon over its value. Each is as
+ * The web's `FactStrip` ("Onde · Efeito · Prazo"): each fact one line, its icon, its label and its value. Each is as
  * wide as its words; one that doesn't fit moves whole to the next line, and only a value wider than the screen wraps.
  */
 export function FactStrip({ facts }: { facts: Fact[] }) {
   const { colors } = useTheme();
   return (
     <View style={styles.strip}>
-      {facts.map((f) => (
-        <View key={f.key} style={styles.fact} accessible accessibilityLabel={`${f.label}: ${f.value}`}>
-          <View style={styles.head}>
-            {typeof f.icon === "string" ? <Icon name={f.icon as IconName} size={14} color={colors.faint} /> : f.icon}
-            <Text variant="caption" tone="muted">
-              {f.label}
+      {facts.map((f) => {
+        const ink = f.tone === "waiting" ? colors.amberInk : undefined;
+        return (
+          <View key={f.key} style={styles.fact} accessible accessibilityLabel={`${f.label}: ${f.value}`}>
+            {typeof f.icon === "string" ? (
+              <Icon name={f.icon as IconName} size={14} color={ink ?? colors.muted} />
+            ) : (
+              f.icon
+            )}
+            <Text variant="subhead" tone="faint" style={styles.shrink}>
+              {f.label}{" "}
+              <Text
+                variant="subhead"
+                tone={f.tone === "done" ? "ok" : undefined}
+                style={[styles.value, ink ? { color: ink } : null]}
+              >
+                {f.value}
+              </Text>
             </Text>
           </View>
-          <Text
-            variant="subhead"
-            tone={f.tone === "done" ? "ok" : undefined}
-            style={f.tone === "waiting" ? { color: colors.amberInk } : undefined}
-          >
-            {f.value}
-          </Text>
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  strip: { flexDirection: "row", flexWrap: "wrap", columnGap: 24, rowGap: 12 },
-  fact: { flexShrink: 1, gap: 4 },
-  head: { flexDirection: "row", alignItems: "center", gap: 4 },
+  strip: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 8 },
+  fact: { flexDirection: "row", alignItems: "center", flexShrink: 1, gap: 4 },
+  shrink: { flexShrink: 1 },
+  value: { fontWeight: "600" },
 });

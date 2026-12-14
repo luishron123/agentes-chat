@@ -12036,7 +12036,6 @@
       "error": "今はGIFを検索できませんでした。",
       "retry": "もう一度試す",
       "attribution": "Powered by GIPHY",
-      "hint": "クリックで送信",
       "categories": {
         "celebrate": "お祝い",
         "thanks": "ありがとう",
@@ -12054,8 +12053,7 @@
     "stickers": {
       "search": "スタンプを検索",
       "clear": "検索をクリア",
-      "empty": "スタンプが見つかりませんでした。",
-      "foot": "各エージェントの見た目から作られています"
+      "empty": "スタンプが見つかりませんでした。"
     }
   },
   "correctionAsk": {
@@ -25501,9 +25499,7 @@
     "connecting": "接続中",
     "reconnecting": "再接続中",
     "chip": {
-      "listening": "聞いています",
-      "thinking": "考えています",
-      "speaking": "話しています"
+      "thinking": "考えています"
     },
     "joiningSoon": "{{name}}はまもなく参加します",
     "capped": "今月の音声時間を使い切りました。{{name}}は引き続き聞いてメモを取り、チャットで返答します。音声は{{date}}に戻ります。",

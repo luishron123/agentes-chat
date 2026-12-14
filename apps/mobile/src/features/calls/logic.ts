@@ -63,7 +63,7 @@ export interface RoomMember {
   attributes: Readonly<Record<string, string>>;
 }
 
-export type TileChip = "listening" | "thinking" | "speaking" | "joining" | "ringing";
+export type TileChip = "thinking" | "joining" | "ringing";
 
 export interface Tile {
   identity: string;
@@ -80,12 +80,13 @@ export interface Tile {
   capped: boolean;
 }
 
-function agentChip(p: CallParticipant | undefined, member: RoomMember | undefined): TileChip {
+/** Speaking shows as the ring and listening is the rest state: only what the face can't say gets a chip. */
+function agentChip(p: CallParticipant | undefined, member: RoomMember | undefined): TileChip | null {
   if (!member || p?.state === "joining") return "joining";
   const state = member.attributes.state;
-  if (member.speaking || state === "speaking") return "speaking";
+  if (member.speaking || state === "speaking") return null;
   if (state === "thinking") return "thinking";
-  return "listening";
+  return null;
 }
 
 /**

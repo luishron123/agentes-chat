@@ -188,22 +188,18 @@ html:not([data-pointer]) button.wg__title:focus-visible {
   color: var(--faint);
 }
 /*
- * What the agent says about the data (ADR 0135 §22): a balloon right after the block, in the chat's bubble tone, its
- * face in its tile inside, one line and the rest in "…" (the whole sentence on hover). Under a number it sits right
- * under it and how it moved, its corner by the number tight, and the trend takes the rest of the card; after any other
- * block it closes the card. After a failure it says why in the same balloon, the way out beside it. With nothing to
- * say, its face and name close the card; a wait says what for in the same place. No hairline: the card is one surface.
+ * What the agent says about the data (ADR 0135 §22): a quiet line right after the block, no fill of its own (a gray
+ * balloon was the heaviest thing on the card), its face in its tile first, one line and the rest in "…" (the whole
+ * sentence on hover). Under a number it sits right under it and how it moved, and the trend takes the rest of the
+ * card; after any other block it closes the card. After a failure it says why on the same line, the way out beside it.
+ * With nothing to say, its face and name close the card; a wait says what for in the same place. No hairline: the card
+ * is one surface.
  */
 .wg__say {
-  /* The chat's bubble on the card: the ink at 6% (10% on dark), as `--own-bubble` takes it on the page. */
-  --wg-bub: color-mix(in srgb, var(--ink) 6%, var(--wg-bg));
   display: flex;
   flex: none;
   min-width: 0;
   padding: 0 20px 16px;
-}
-[data-theme="dark"] .wg__say {
-  --wg-bub: color-mix(in srgb, var(--ink) 10%, var(--wg-bg));
 }
 .wg[data-kind="kpi"] > .wg__body:has(+ .wg__say) {
   flex: none;
@@ -226,15 +222,9 @@ html:not([data-pointer]) button.wg__title:focus-visible {
   min-width: 0;
   max-width: 100%;
   margin: 6px 0 0;
-  padding: 5px 12px 5px 6px;
-  border-radius: 12px;
-  background: var(--wg-bub);
   font-size: 13px;
   line-height: 18px;
-  color: var(--ink2);
-}
-.wg[data-kind="kpi"] .wg__saybub {
-  border-top-left-radius: 4px;
+  color: var(--ink-muted);
 }
 .wg__sayface {
   display: inline-flex;
@@ -1329,11 +1319,12 @@ body.wb-dragging * {
     transform 0.18s var(--spring),
     box-shadow 0.18s;
 }
+/* No plate at rest (a gray chip outshone the title): it shows on hover, as every header control's. */
 .wg__size {
   padding: 2px 7px;
   border: 0;
   border-radius: 7px;
-  background: var(--plate);
+  background: none;
   font: inherit;
   font-size: 11.5px;
   font-weight: 700;
@@ -1357,6 +1348,9 @@ body.wb-dragging * {
 }
 .wg__size:active {
   transform: scale(0.9);
+}
+.wg__size:is(:hover, [data-state="open"]) {
+  background: var(--plate);
 }
 html:not([data-pointer]) :is(.wg__size, .wg__grip):focus-visible {
   outline: none;

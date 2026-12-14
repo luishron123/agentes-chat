@@ -12602,7 +12602,6 @@
       "error": "Kon nu geen GIF's zoeken.",
       "retry": "Opnieuw proberen",
       "attribution": "Mogelijk gemaakt door GIPHY",
-      "hint": "Eén klik verstuurt",
       "categories": {
         "celebrate": "Vieren",
         "thanks": "Bedankt",
@@ -12620,8 +12619,7 @@
     "stickers": {
       "search": "Stickers zoeken",
       "clear": "Zoekopdracht wissen",
-      "empty": "Geen stickers gevonden.",
-      "foot": "Gemaakt van het uiterlijk van elke agent"
+      "empty": "Geen stickers gevonden."
     }
   },
   "correctionAsk": {
@@ -26462,9 +26460,7 @@
     "connecting": "Verbinden",
     "reconnecting": "Opnieuw verbinden",
     "chip": {
-      "listening": "Luistert",
-      "thinking": "Denkt na",
-      "speaking": "Spreekt"
+      "thinking": "Denkt na"
     },
     "joiningSoon": "{{name}} komt er zo bij",
     "capped": "De spreektijd voor deze maand is op. {{name}} blijft luisteren, maakt notities en antwoordt in de chat. De stem komt terug op {{date}}.",

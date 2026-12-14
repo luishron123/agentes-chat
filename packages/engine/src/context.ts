@@ -782,8 +782,11 @@ export async function teammatesNowAgain(
 export interface RunContext {
   system: ContextBlock[];
   messages: ModelMessage[];
-  /** `truncated`: the thread itself was cut (its summary applies); `earlierCut`: any older message was left out. */
-  stats: { historyMessages: number; systemChars: number; truncated: boolean; earlierCut: boolean };
+  /**
+   * `truncated`: the thread itself was cut (its summary applies), its history starting at `keptFrom`'s reply;
+   * `earlierCut`: any older message was left out.
+   */
+  stats: { historyMessages: number; systemChars: number; truncated: boolean; earlierCut: boolean; keptFrom?: Date };
   /** The issue this run works on: its thread is this agent's work on it, or its trigger starts that work. */
   issueId: string | null;
   /**
@@ -1088,6 +1091,7 @@ export async function buildRunContext(
   if (threadCut && thread.length > HISTORY_ANCHOR_WINDOW) {
     thread.splice(thread.length - historyStart([...thread].reverse().map((m) => m.id)));
   }
+  const keptFrom = threadCut ? thread.at(-1)?.createdAt : undefined;
   const fetched = before.length;
   before.splice(threadCut ? 0 : Math.max(0, options.maxMessages - thread.length - 1));
   // Older messages were left out: start at an anchor, so the history's start (and its cached prefix) stays the same
@@ -1803,7 +1807,7 @@ export async function buildRunContext(
       blocks: await blockStateNotes(db, run.orgId, history, zone, options.blockSpec),
       personal,
     }),
-    stats: { historyMessages: history.length, systemChars, truncated: threadCut, earlierCut },
+    stats: { historyMessages: history.length, systemChars, truncated: threadCut, earlierCut, keptFrom },
     issueId:
       workIssueId ??
       (taskAsked && taskHere ? taskHere.issueId : null) ??

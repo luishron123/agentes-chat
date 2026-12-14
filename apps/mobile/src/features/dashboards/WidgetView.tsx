@@ -27,7 +27,6 @@ import {
   nearestPoint,
   smoothPath,
 } from "@agenteschat/ui/sky/chart";
-import { mix } from "@agenteschat/ui/sky/math";
 import { phoneSpan } from "@agenteschat/ui/widgets/spec";
 import { Canvas, DashPathEffect, Group, Path, Rect, Skia, Line as SkiaLine } from "@shopify/react-native-skia";
 import { type ComponentRef, memo, type ReactNode, useMemo, useRef, useState } from "react";
@@ -1052,7 +1051,7 @@ export function useWidgetSurface() {
 /**
  * A widget on a board (ADR 0135): its title, with when it last updated at the line's end on a wide card; what it shows;
  * and the agent's word on it (ADR 0135 §22): what it says about the widget in a balloon with its face, no name, on one
- * line (whole on the widget's own screen), right under a number (its corner tight there) and closing the card under
+ * line (whole on the widget's own screen), right under a number and closing the card under
  * any other data. A trend runs after it, edge to edge, to the card's bottom. With nothing to say the agent rests at the
  * card's foot (its face and name; on the strip, when the data was read), no hairline; what a refresh waits for in the
  * same place. A failure is the agent's word too, one short line: that it couldn't update (or needs an AI for it); why is
@@ -1094,12 +1093,6 @@ export function WidgetCard({
   const soft = useWidgetSurface();
   const card = useSurface();
   const gap = compact ? GAP_COMPACT : GAP;
-  // The card's color, under the agent's balloon.
-  const under = !compact
-    ? soft.backgroundColor
-    : typeof card.backgroundColor === "string"
-      ? card.backgroundColor
-      : c.raised;
   // The home's strip: the app's card (lit top, cut corner), as every card that stands on the page.
   const surface = compact ? [card, styles.compact] : soft;
   const padX = compact ? COMPACT_PAD : PAD_X;
@@ -1156,7 +1149,7 @@ export function WidgetCard({
           : large
             ? 72
             : 48;
-  // A number's word comments on it, right under it (its balloon's corner tight there); any other's closes the card.
+  // A number's word comments on it, right under it; any other's closes the card.
   const number = drawn && (kind === "kpi" || kind === "goal");
   // The data keeps its own height when something follows it closely (a number's word, a trend that takes the free
   // height); else it takes the card's free height and the word closes the card. On the strip the data gives way first.
@@ -1306,15 +1299,7 @@ export function WidgetCard({
         <View style={[styles.bottom, kept ? styles.bottomGrows : null, { marginHorizontal: -padX, marginTop: -gap }]}>
           {said ? (
             <View style={[{ paddingHorizontal: padX }, trend ? null : styles.balloonLast]}>
-              <SayBalloon
-                agentId={w.agentId}
-                text={said}
-                working={working}
-                compact={compact}
-                whole={!onPress}
-                tight={number && kind === "kpi"}
-                card={under}
-              />
+              <SayBalloon agentId={w.agentId} text={said} working={working} compact={compact} whole={!onPress} />
             </View>
           ) : null}
           {trend}
@@ -1356,11 +1341,9 @@ export function WidgetCard({
 }
 
 /**
- * What the agent says about the widget (ADR 0135 §22): a balloon after the data with its face inside (in its sky tile,
- * its aura while it works) and the words, no name (the face says who), on one line ("…" past it; whole on the
- * widget's own screen, `whole`). The chat's bubble for others' messages, on the card: the ink at 6% over the card's
- * color (10% on dark, where the chat's bubble is the card's own color). Under a number (`tight`) its top-left corner is
- * tight, a word on that number.
+ * What the agent says about the widget (ADR 0135 §22): a quiet muted line after the data, no fill of its own, its face
+ * first (in its sky tile, its aura while it works) and the words, no name (the face says who), on one line ("…" past
+ * it; whole on the widget's own screen, `whole`).
  */
 function SayBalloon({
   agentId,
@@ -1368,34 +1351,21 @@ function SayBalloon({
   working,
   compact,
   whole,
-  tight,
-  card,
 }: {
   agentId: string;
   text: string;
   working: boolean;
   compact: boolean;
   whole: boolean;
-  tight: boolean;
-  /** The card's color, under the balloon. */
-  card: string;
 }) {
-  const { colors: c, scheme } = useTheme();
   const variant = compact ? "caption" : "footnote";
   return (
-    <View
-      style={[
-        styles.balloon,
-        tight ? styles.balloonTight : null,
-        { backgroundColor: mix(card, c.ink, scheme === "dark" ? 0.1 : 0.06) },
-      ]}
-      accessibilityRole={working ? "progressbar" : undefined}
-    >
+    <View style={styles.balloon} accessibilityRole={working ? "progressbar" : undefined}>
       {/* On the words' first line, in its sky tile at 16 (bare, its body sat under the words' middle). */}
       <LineIcon variant={variant} size={16}>
         <AgentFace agentId={agentId} size={16} live={false} framed aura={working} />
       </LineIcon>
-      <Text variant={variant} tone="ink2" numberOfLines={whole ? undefined : 1} style={styles.shrink}>
+      <Text variant={variant} tone="muted" numberOfLines={whole ? undefined : 1} style={styles.shrink}>
         {whole ? `${text}${WRAP_SLACK}` : text}
       </Text>
     </View>
@@ -1530,7 +1500,7 @@ const styles = StyleSheet.create({
   trendGrows: { flexGrow: 1, marginTop: TREND_TOP },
   // Over the agent at rest the trend ends this far over it; closing the card it runs into the card's bottom edge.
   trendOverRest: { marginBottom: TREND_BOTTOM },
-  // The chat's bubble on the card, as wide as its words (the face's side a little tighter than the words' end).
+  // A quiet line, no fill of its own (a gray balloon was the heaviest thing on the card), as the web's.
   balloon: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -1538,13 +1508,7 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
     gap: 7,
     marginTop: BALLOON_TOP,
-    paddingTop: 5,
-    paddingBottom: 5,
-    paddingLeft: 6,
-    paddingRight: 12,
-    borderRadius: 12,
   },
-  balloonTight: { borderTopLeftRadius: 4 },
   // With no trend after it, the balloon keeps the card's padding under it.
   balloonLast: { paddingBottom: PAD_Y },
   // At the card's foot, whatever is over it, with the card's padding under it.

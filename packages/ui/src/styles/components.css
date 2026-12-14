@@ -4336,15 +4336,16 @@ html:not([data-pointer]) .ac-row:focus-visible {
   border: 1px dashed var(--line2);
   border-radius: var(--radius-md);
 }
+/* A bare icon at 24 over the words (the phone's size): a gray tile under it was one more box inside the dashed one. */
 .ac-empty__icon {
   display: inline-grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
   margin-bottom: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--tray, var(--surface-sunken));
   color: var(--ink-muted);
+}
+.ac-empty__icon > .ac-icon {
+  width: 24px;
+  height: 24px;
 }
 .ac-empty__title {
   margin: 0 0 var(--space-1);
@@ -4409,37 +4410,18 @@ html:not([data-pointer]) .ac-row:focus-visible {
  * too (its other way out not this person's). Two ways out wrap under each other rather than past the notice's edge.
  */
 .ac-notice {
-  --notice-ground: var(--surface-sunken);
-  /* Faces in its words are cut out of its ground. */
-  --stack-ring: var(--notice-ground);
+  /*
+   * No fill of its own: a hairline on the ground it stands on (a gray box read as heavier than its one sentence), so
+   * faces in its words keep the ring of that ground. The tinted tones cut them out of their own.
+   */
   margin: 0;
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
   /* Concentric with its button's corner. */
   border-radius: calc(var(--control-r-sm) + var(--space-2));
-  background: var(--notice-ground);
+  box-shadow: inset 0 0 0 1px var(--line2);
   font-size: var(--text-sm);
   line-height: 18px;
   color: var(--ink-muted);
-}
-/* Its plated buttons a step of ink over its own ground: the default plate, ink over white, is about the gray a notice
-   is made of. Dark plates are already lighter than its notices. */
-.ac-notice:not([data-theme="dark"] *) {
-  --b2-ground: color-mix(in srgb, var(--ink) 8%, var(--notice-ground));
-  --b2-face: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--ink) 4.5%, var(--notice-ground)) 0%,
-    var(--b2-ground) 100%
-  );
-  --b2-face-hover: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--ink) 8.5%, var(--notice-ground)) 0%,
-    color-mix(in srgb, var(--ink) 12%, var(--notice-ground)) 100%
-  );
-  --b2-face-press: color-mix(in srgb, var(--ink) 15.5%, var(--notice-ground));
-}
-/* Dark's sunken tone is a shade off the page: a hairline keeps the notice's shape, and its buttons stay lighter than it. */
-:where([data-theme="dark"]) .ac-notice {
-  box-shadow: inset 0 0 0 1px var(--line);
 }
 .ac-notice.ac-actline {
   align-items: center;
@@ -4474,10 +4456,16 @@ html:not([data-pointer]) .ac-row:focus-visible {
 }
 .ac-notice--warn {
   --notice-ground: var(--attention-soft);
+  --stack-ring: var(--notice-ground);
+  background: var(--notice-ground);
+  box-shadow: none;
   color: var(--ink);
 }
 .ac-notice--danger {
   --notice-ground: color-mix(in srgb, var(--danger) 9%, var(--pane));
+  --stack-ring: var(--notice-ground);
+  background: var(--notice-ground);
+  box-shadow: none;
   color: var(--ink);
 }
 .ac-notice--danger .ac-notice__text > .ac-icon {
@@ -9181,7 +9169,8 @@ button.ac-voice__play:active {
   text-align: center;
   border: 0;
   border-radius: var(--control-r-sm);
-  background: var(--plate);
+  /* Its plate on hover only: a gray chip at rest was a third weight beside the play button and the wave. */
+  background: none;
   font: inherit;
   font-size: 12px;
   font-weight: 700;
@@ -9190,6 +9179,7 @@ button.ac-voice__play:active {
   cursor: pointer;
 }
 .ac-voice__speed:hover {
+  background: var(--plate);
   color: var(--ink);
 }
 .ac-voice__words {
@@ -10142,18 +10132,6 @@ html:not([data-pointer]) .ac-picker__panel:focus-visible {
   border-top: 1px solid var(--line);
   font-size: 12px;
   color: var(--faint);
-}
-.ac-media__foot b {
-  min-width: 0;
-  color: var(--muted);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-/* The hint keeps its line: a long credit wraps beside it instead. */
-.ac-media__foot span:last-child:not(:first-child) {
-  flex: none;
-  margin-left: auto;
-  white-space: nowrap;
 }
 /* GIFs in two columns of their own proportions: each holds its place before its file loads. */
 .ac-gifs__grid {
@@ -11412,6 +11390,10 @@ html:not([data-pointer]) .ac-recur__day:focus-visible {
 .ac-grouphead__title > :is(.ac-icon, .ac-avatar, .ac-rolemark):first-child {
   flex: none;
   translate: 0 calc(10px - var(--cap-mid) - 50%);
+}
+/* With a hint after it, the title stays one box (its count 8 after its words), the mark after its last letter. */
+.ac-hintline > .ac-grouphead__title:first-child {
+  display: inline-flex;
 }
 .ac-grouphead__count {
   font-weight: 500;
@@ -14457,13 +14439,11 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
   flex-direction: column;
   gap: 8px;
 }
+/* What limits the list, as a quiet line over it: no box (a filled note pushed the list down and read as a warning). */
 .ac-access__note {
   margin: 0;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--card-well);
-  color: var(--ink2);
-  font-size: 14px;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
   line-height: 20px;
 }
 /* Its face, its level and its × centred on the name and the line under it (or on the small controls' 32 with no line
@@ -14584,60 +14564,40 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
 }
 
 /*
- * ── Fact strip: short facts in a row that wraps, icon + label over a one-line value, split by hairlines ──
+ * ── Fact strip: short facts in a row that wraps, each one line (icon, quiet label, value), split by hairlines ──
  * Each fact is as wide as its words: one that doesn't fit moves whole to the next line, and only a fact wider than the
  * whole strip wraps its own words. Every fact has the hairline before it: the strip starts that far to the left and
- * clips its first pixel, so a line never starts with one.
+ * clips its first pixel, so a line never starts with one. A bare icon, no frame: a framed tile and a label over the
+ * value made three short facts as tall as a form.
  */
 .ac-facts {
   display: flex;
   flex-wrap: wrap;
-  row-gap: 12px;
+  row-gap: 8px;
   margin: 0 0 0 -17px;
   clip-path: inset(0 0 0 1px);
 }
 .ac-facts__item {
   flex: 0 1 auto;
   display: grid;
-  grid-template-columns: 32px minmax(0, max-content);
-  grid-template-rows: auto auto;
-  column-gap: 10px;
-  align-items: center;
+  grid-template-columns: 16px max-content minmax(0, max-content);
+  column-gap: 6px;
+  align-items: baseline;
   min-width: 0;
   max-width: 100%;
   padding: 0 16px;
   border-left: 1px solid var(--line);
 }
-/* The icon in a pixel frame as tall as label and value: a 16×16 grid of 2px cells, one cell thick, the corners
-   stepped in by one cell. The frame is a mask over the icon's own colour at 45%, so a neutral fact's frame shows as
-   plainly as a toned one's (a hairline's grey all but vanishes beside them). */
 .ac-facts__icon {
-  position: relative;
-  grid-row: 1 / span 2;
-  /* At the label's top: a value that wraps grows down from it, the frame stays beside label and first line. */
+  display: inline-flex;
   align-self: start;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
+  /* On the 18px line's capitals. */
+  padding-top: 1px;
   color: var(--muted);
 }
-.ac-facts__icon::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: color-mix(in srgb, currentColor 45%, transparent);
-  -webkit-mask: var(--fact-frame-mask) center / 32px 32px no-repeat;
-  mask: var(--fact-frame-mask) center / 32px 32px no-repeat;
-  --fact-frame-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath d='M2 0h12v1H2zM2 15h12v1H2zM0 2h1v12H0zM15 2h1v12h-1zM1 1h1v1H1zM14 1h1v1h-1zM1 14h1v1H1zM14 14h1v1h-1z'/%3E%3C/svg%3E");
-  pointer-events: none;
-}
-.ac-facts__icon > * {
-  position: relative;
-}
 .ac-facts__label {
-  font-size: 11.5px;
-  line-height: 15px;
+  font-size: 13.5px;
+  line-height: 18px;
   color: var(--faint);
 }
 .ac-facts__value {
@@ -15432,10 +15392,9 @@ html:not([data-pointer]) .ac-disclosure__summary:not(.ac-foldrow__head):focus-vi
   font-size: var(--text-sm);
   line-height: 18px;
 }
+/* Words, so a long name wraps and its › follows its last word, never the line's far end. */
 .ac-setpath > li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+  min-width: 0;
 }
 /* The › ends a segment, so a path that wraps ends its line with it instead of starting the next one. */
 .ac-setpath > li:not(:last-child)::after {
@@ -15444,21 +15403,13 @@ html:not([data-pointer]) .ac-disclosure__summary:not(.ac-foldrow__head):focus-vi
   font-weight: 600;
   margin-inline: var(--space-1);
 }
+/* Plain words, no chips: a box per screen name read as buttons, and long names stacked as uneven boxes. */
 .ac-setpath__seg {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--raised);
-  /* Its only edge on a white card: the hairline's tone left it nearly unseen. */
-  box-shadow: inset 0 0 0 1px var(--line2);
-  color: var(--ink2);
+  color: var(--ink-muted);
   font-weight: 600;
 }
 .ac-setpath > li:last-child > .ac-setpath__seg {
   color: var(--ink);
-  box-shadow: inset 0 0 0 1.5px var(--line-strong);
 }
 
 /* ---------- ResizeHandle: the edge between two panes that sizes one of them ---------- */

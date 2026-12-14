@@ -19,7 +19,6 @@ import {
 
 const items = (
   <>
-    <MenuHeading>Channel</MenuHeading>
     <MenuItem icon="edit" onSelect={fn()}>
       Rename
     </MenuItem>
@@ -36,10 +35,9 @@ const items = (
       Archive
     </MenuItem>
     <MenuSeparator />
-    <MenuItem icon="trash" danger onSelect={fn()} description="Messages and files go with it.">
+    <MenuItem icon="trash" danger onSelect={fn()}>
       Delete channel
     </MenuItem>
-    <MenuNote>Only admins can delete a channel.</MenuNote>
   </>
 );
 

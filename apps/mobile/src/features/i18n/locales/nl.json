@@ -3416,9 +3416,7 @@
     "you": "Jij",
     "speaking": "{{name}} praat",
     "chip": {
-      "listening": "Luistert",
       "thinking": "Denkt na",
-      "speaking": "Praat",
       "ringing": "Gaat over",
       "joining": "{{name}} doet zo mee"
     },

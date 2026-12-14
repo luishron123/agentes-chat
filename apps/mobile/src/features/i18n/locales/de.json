@@ -3416,9 +3416,7 @@
     "you": "Du",
     "speaking": "{{name}} spricht",
     "chip": {
-      "listening": "Hört zu",
       "thinking": "Denkt nach",
-      "speaking": "Spricht",
       "ringing": "Klingelt",
       "joining": "{{name}} kommt gleich dazu"
     },

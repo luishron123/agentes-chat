@@ -8269,14 +8269,8 @@
   "phoneCall.speaking": {
     "value": "{{name}} is speaking"
   },
-  "phoneCall.chip.listening": {
-    "value": "Listening"
-  },
   "phoneCall.chip.thinking": {
     "value": "Thinking"
-  },
-  "phoneCall.chip.speaking": {
-    "value": "Speaking"
   },
   "phoneCall.chip.ringing": {
     "value": "Ringing"

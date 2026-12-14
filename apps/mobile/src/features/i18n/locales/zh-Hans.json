@@ -3278,9 +3278,7 @@
     "you": "你",
     "speaking": "{{name}} 正在说话",
     "chip": {
-      "listening": "正在听",
       "thinking": "正在思考",
-      "speaking": "正在说话",
       "ringing": "正在呼叫",
       "joining": "{{name}} 马上加入"
     },

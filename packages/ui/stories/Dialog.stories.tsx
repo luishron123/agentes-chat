@@ -23,7 +23,6 @@ const meta = {
     open: true,
     onOpenChange: fn(),
     title: "Monthly budget",
-    description: "Ada stops and tells you when the month's budget runs out.",
     children: (
       <>
         <DialogBody>

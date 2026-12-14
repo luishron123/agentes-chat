@@ -12109,7 +12109,6 @@
       "error": "暂时无法搜索动图。",
       "retry": "重试",
       "attribution": "由 GIPHY 提供",
-      "hint": "点一下即发送",
       "categories": {
         "celebrate": "庆祝",
         "thanks": "谢谢",
@@ -12127,8 +12126,7 @@
     "stickers": {
       "search": "搜索贴纸",
       "clear": "清除搜索",
-      "empty": "没有找到贴纸。",
-      "foot": "根据每个智能体的形象制作"
+      "empty": "没有找到贴纸。"
     }
   },
   "correctionAsk": {
@@ -25687,9 +25685,7 @@
     "connecting": "正在连接",
     "reconnecting": "正在重新连接",
     "chip": {
-      "listening": "在听",
-      "thinking": "在思考",
-      "speaking": "在说话"
+      "thinking": "在思考"
     },
     "joiningSoon": "{{name}} 马上加入",
     "capped": "本月的语音时长已用完。{{name}} 会继续听、做笔记，并在聊天中回复。语音将于 {{date}} 恢复。",

@@ -4,7 +4,7 @@ import { cx } from "../cx";
 import { movesByKeys, trackInput } from "../device";
 import { EDGE_ROOM } from "../floating";
 import { useHoverCard } from "../hooks/useHoverCard";
-import { Icon } from "../icons/Icon";
+import { Icon, type IconName } from "../icons/Icon";
 
 /** The app's own tooltip delay (`.ac-msg__tip`): a pointer resting this long on the ⓘ opens the hint. */
 const OPEN_MS = 250;
@@ -18,6 +18,8 @@ export interface InfoHintProps {
   id?: string;
   side?: "top" | "bottom" | "left" | "right";
   align?: "start" | "center" | "end";
+  /** The mark in place of the ⓘ, for a fact rather than an explanation: `lock` for who can see something. */
+  icon?: IconName;
 }
 
 /**
@@ -26,7 +28,7 @@ export interface InfoHintProps {
  * press elsewhere closes it. Its text is always in the page, hidden, so the ⓘ (and the control, through `id`) is
  * described by it while the bubble is closed. Put the label and the ⓘ in one `.ac-hintline`.
  */
-export function InfoHint({ name, children, id, side = "top", align = "center" }: InfoHintProps) {
+export function InfoHint({ name, children, id, side = "top", align = "center", icon = "info" }: InfoHintProps) {
   const generated = useId();
   const hintId = id ?? `hint${generated.replace(/[^\w-]/g, "")}`;
   // Open for a resting pointer (`hover`), a press that pinned it (`press`), or keyboard focus.
@@ -68,7 +70,7 @@ export function InfoHint({ name, children, id, side = "top", align = "center" }:
             hint.onOpenChange(hint.open !== "press");
           }}
         >
-          <Icon name="info" size={14} />
+          <Icon name={icon} size={14} />
         </button>
       </RPopover.Anchor>
       <span id={hintId} hidden>

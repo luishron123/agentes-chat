@@ -132,10 +132,11 @@ async function webhookRun(routineId: string, line: string, brief: "ok" | "gone" 
 }
 
 /** A run of @dev in #general (or `channelId`) that `userId`'s message started. */
-async function personRun(userId: string, body: string, channelId = f.general.id) {
+async function personRun(userId: string, body: string, channelId = f.general.id, threadId?: string) {
   const trigger = await insertMessage(f.db, {
     orgId: f.org.id,
     channelId,
+    threadId,
     author: { type: "person", userId },
     body,
   });
@@ -145,7 +146,7 @@ async function personRun(userId: string, body: string, channelId = f.general.id)
       orgId: f.org.id,
       agentId: f.agent.id,
       channelId,
-      threadRootId: trigger.id,
+      threadRootId: threadId ?? trigger.id,
       triggerMessageId: trigger.id,
       trigger: "mention",
       hop: 1,
@@ -414,22 +415,27 @@ describe("a run serves one principal", () => {
     );
   });
 
-  test("one person's runs from a private channel and a public one ask the same agent: two runs; one channel keeps one", async () => {
+  test("one person's private and public channels stay separate, only a follow-up in the same thread joins", async () => {
     f = await setup({ askAgent: true });
     const infra = await addInfra();
     const board = await createChannel(f.db, f.owner.id, f.org.id, { name: "board", visibility: "private" });
     await addChannelMember(f.db, f.owner.id, f.org.id, board.id, { agentId: f.agent.id });
     const here = await personRun(f.owner.id, "@dev what is the salary range for the new role?", board.id);
     const there = await personRun(f.owner.id, "@dev post the release notes");
-    const again = await personRun(f.owner.id, "@dev and who shipped it?");
+    const again = await personRun(f.owner.id, "@dev and who shipped it?", f.general.id, there.threadRootId);
+    const different = await personRun(f.owner.id, "@dev check the storage quota");
     await askInfra(here, "What is the salary range?");
     await askInfra(there, "What changed in the release?");
     await askInfra(again, "Who shipped the release?");
-    const [forHere, forThere, forAgain] = await consultations();
+    await askInfra(different, "How much space is left?");
+    const [forHere, forThere, forAgain, forDifferent] = await consultations();
+    expect(forDifferent?.targetRunId).toBeTruthy();
+    expect(forDifferent?.targetRunId).not.toBe(forHere?.targetRunId);
+    expect(forDifferent?.targetRunId).not.toBe(forThere?.targetRunId);
     expect(forThere?.targetRunId).not.toBe(forHere?.targetRunId);
     expect(forAgain?.targetRunId).toBe(forThere?.targetRunId);
     const runs = await f.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.agentId, infra.id));
-    expect(runs).toHaveLength(2);
+    expect(runs).toHaveLength(3);
     // Outside the agents' DM a person stays one principal.
     expect(await runPrincipal(f.db, f.org.id, forHere?.targetRunId ?? "")).toBe(`person:${f.owner.id}`);
     expect(await runPrincipal(f.db, f.org.id, forHere?.targetRunId ?? "", { origin: true })).toBe(
@@ -437,9 +443,9 @@ describe("a run serves one principal", () => {
     );
     // The salary answer goes to the private channel's run alone.
     await endsWith(forHere?.targetRunId ?? "", "The range is 90k to 110k.");
-    const [answered, open] = await consultations();
+    const [answered, ...open] = await consultations();
     expect(answered).toMatchObject({ status: "answered", answer: expect.stringContaining("90k") });
-    expect(open?.status).toBe("open");
+    expect(open.map((q) => q.status)).toEqual(["open", "open", "open"]);
   });
 
   test("in the agents' DM a confidential thread's question and its channel's are two origins", async () => {

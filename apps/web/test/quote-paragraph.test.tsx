@@ -138,7 +138,7 @@ describe("Citar on a whole paragraph, taken with a triple click", () => {
     /** The rows' chrome the app's CSS keeps out of a selection (components.css and looks.css). */
     const CHROME = `.ac-msg__avatar, .ac-msg__gutter, .ac-msg__reply, .ac-msg__head, .ac-msg__aside, .ac-msg__foot,
       .ac-msg__actions, .ac-msg .ac-visually-hidden, .ac-msg .ac-reacts, .ac-msg .ac-receipt, .ac-msg .thread-line,
-      .ac-msg__own-time, .ac-msg__bubble-head, .ac-msg__stamp, .ac-msg__clock { user-select: none; }`;
+      .ac-msg__own-time, .ac-msg__bubble-head, .ac-msg__bubble-time, .ac-msg__stamp, .ac-msg__clock { user-select: none; }`;
     let style: HTMLStyleElement;
     beforeEach(() => {
       style = document.createElement("style");

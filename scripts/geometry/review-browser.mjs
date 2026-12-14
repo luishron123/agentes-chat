@@ -303,6 +303,31 @@ async function folded(page) {
   await more.waitFor({ state: "detached" });
   assert.ok((await article.textContent()).includes("Fim da revisão."));
 }
+async function quoteInThread(page, name) {
+  const { threadId, first, next } = ids.quoteThread;
+  await page.goto(`${chat(ids.channelId)}?thread=${threadId}`);
+  const panel = page.locator(".thread-panel:visible");
+  const paragraph = panel.locator(message(first)).locator(".ac-msg__text p").last();
+  await paragraph.scrollIntoViewIfNeeded();
+  const following = panel.locator(message(next));
+  await following.locator(".ac-msg__text p").waitFor();
+  const select = await following.locator(".ac-msg__bubble-time").evaluate((clock) => {
+    const style = getComputedStyle(clock);
+    return style.getPropertyValue("user-select") || style.getPropertyValue("-webkit-user-select");
+  });
+  assert.equal(select, "none");
+  const editor = panel.locator(".ac-composer textarea:visible");
+  const main = page.locator(".ac-composer textarea:not(.thread-panel *):visible");
+  const before = await main.inputValue();
+  await paragraph.click({ clickCount: 3 });
+  const button = page.locator(".quote-pick button");
+  await button.click();
+  await _frame(page);
+  assert.equal((await editor.inputValue()).trim(), "> Montagem às oito.");
+  assert.equal(await main.inputValue(), before);
+  report(name, true);
+}
+
 async function menu(page) {
   await page.goto(chat(ids.inbox[0].channelId));
   const article = page.locator(message(ids.inbox[0].messageId));
@@ -638,6 +663,7 @@ try {
     await check(desktop.page, "compare", () => compare(desktop.page));
     await check(desktop.page, "clips", () => compareClips(desktop.page));
     await check(desktop.page, "chrome", () => reading(desktop.page, false, "chromeOffsets"));
+    await check(desktop.page, "quoteChrome", () => quoteInThread(desktop.page, "quoteChrome"));
   }
 } finally {
   await desktop.browser.close();
@@ -662,6 +688,7 @@ if (!old) {
     const key = touch ? "touch" : "webkit";
     try {
       await check(page, key, () => reading(page, touch, `${key}Offsets`));
+      if (!touch) await check(page, "quoteWebKit", () => quoteInThread(page, "quoteWebKit"));
     } finally {
       await browser.close();
     }

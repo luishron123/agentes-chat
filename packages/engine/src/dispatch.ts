@@ -72,7 +72,7 @@ type Trigger = Pick<
   Message,
   "id" | "orgId" | "channelId" | "threadId" | "hop" | "stretchId" | "authorAgentId" | "authorUserId" | "agentRunId"
 > &
-  /** Its files: a message of one picture, video, PDF or page is never answered in a thread under it (ADR 0214). */
+  /** One picture, video, PDF or page skips the channel's default thread unless explicitly requested (ADR 0214). */
   Partial<Pick<Message, "meta">>;
 
 /**

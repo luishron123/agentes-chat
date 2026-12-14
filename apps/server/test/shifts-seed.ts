@@ -445,6 +445,15 @@ export async function seed(t: TestServer, origin: string, clips?: { fast: Uint8A
       }
     }
   }
+  // A triple click on the first reply can end at the second, across the clock of a grouped bubble.
+  let quoteThread: { threadId: string; first: string; next: string } | null = null;
+  if (clips) {
+    clock -= clock % 60_000; // Keep the two replies on the same side of midnight.
+    const threadId = (await say("Qual é o horário da montagem?")).id;
+    const first = await agentSays(nina, "A entrada é pelo pátio.\n\nMontagem às oito.", { threadId });
+    const next = await agentSays(nina, "As portas abrem às nove.", { threadId, minutes: 1 / 60 });
+    quoteThread = { threadId, first: first.id, next: next.id };
+  }
   const delegation = clips
     ? await seedDelegation(t, orgId, userId, dm.channelId, nina, otto, await agent("Clara", "clara"))
     : null;
@@ -463,6 +472,7 @@ export async function seed(t: TestServer, origin: string, clips?: { fast: Uint8A
     dmChannelId: dm.channelId,
     pictureId: tall.id,
     inbox,
+    quoteThread,
     delegation,
     folded,
     gallery,

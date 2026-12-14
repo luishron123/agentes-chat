@@ -351,7 +351,7 @@ jobs:
     name: Conversations and reviews (Chrome and WebKit)
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
     runs-on: ${{ vars.CI_REVIEW_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 24
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - *setup-bun
@@ -393,6 +393,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  browser-extension:
+    name: Browser extension (isolated Chromium)
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
+    runs-on: ${{ vars.CI_REVIEW_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - *setup-bun
+      - *cache-bun
+      - *install
+      - name: Build web app
+        working-directory: apps/web
+        run: bun run build
       # A separate profile and X11 display. The fixture serves its own pages and simulated model.
       - uses: ./.github/actions/chrome-for-testing
       - name: Browser extension on isolated test sites
@@ -1146,6 +1159,7 @@ jobs:
         changes,
         check,
         reviews,
+        browser-extension,
         test-backend,
         test-web,
         geometry,

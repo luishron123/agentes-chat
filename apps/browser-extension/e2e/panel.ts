@@ -30,9 +30,10 @@ export function toolbar() {
   display("windowfocus", win);
   display("key", "--clearmodifiers", "ctrl+shift+y");
 }
-/** Move focus through the address bar to dismiss Chromium's download bubble before the site prompt. */
+/** Focus the location bar to dismiss Chromium's download bubble. The next click returns focus to
+ * the page. Escape would close the pairing dialog when the native bubble has already gone away. */
 export function dismissDownload() {
-  display("key", "--clearmodifiers", "ctrl+l", "Escape");
+  display("key", "--clearmodifiers", "ctrl+l");
 }
 
 export async function allowHost() {

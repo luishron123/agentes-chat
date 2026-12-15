@@ -449,7 +449,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "permissions",
         heading: "La memoria no da permisos",
         blocks: [
-          "Nada en la memoria le permite a un agente hacer más. Lo que puede hacer sigue en sus **Herramientas y acceso**.",
+          "Nada en la memoria le permite a un agente hacer más. Lo que puede hacer sigue en sus **Aplicaciones**.",
         ],
       },
       {
@@ -477,14 +477,14 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Una vez, o siempre",
         blocks: [
           "Aprobar cubre una acción exacta, con sus valores. Si el agente cambia algo, vuelve a preguntar.",
-          "**Aprobar siempre** deja que el agente haga ese tipo de acción de ahora en adelante, con cualquier valor, sin preguntar. En la solicitud de una rutina, **Siempre en esta rutina** hace lo mismo solo para esa rutina. **Aprobar siempre** está en el menú **⋯** de la solicitud, no en la tarjeta misma. Aparece solo mientras el agente esté en **Solo lo arriesgado**, también para merge y deploy, pero nunca en envíos de un buzón de correo (los decide su dueño), en solicitudes que el agente eligió hacerle a alguien, ni cuando algo de fuera inició la ejecución, como el webhook de una rutina. **Siempre en esta rutina** no aparece para merge, deploy, rollback y similares. Para deshacerlo, ve a **Herramientas y acceso** en la página del agente, o a los ajustes de la rutina.",
+          "**Aprobar siempre** deja que el agente haga ese tipo de acción de ahora en adelante, con cualquier valor, sin preguntar. En la solicitud de una rutina, **Siempre en esta rutina** hace lo mismo solo para esa rutina. **Aprobar siempre** está en el menú **⋯** de la solicitud, no en la tarjeta misma. Aparece solo mientras el agente esté en **Solo lo arriesgado**, también para merge y deploy, pero nunca en envíos de un buzón de correo (los decide su dueño), en solicitudes que el agente eligió hacerle a alguien, ni cuando algo de fuera inició la ejecución, como el webhook de una rutina. **Siempre en esta rutina** no aparece para merge, deploy, rollback y similares. Para deshacerlo, ve a **Aplicaciones** en la página del agente, o a los ajustes de la rutina.",
         ],
       },
       {
         id: "tool-levels",
         heading: "Cada herramienta de una app conectada",
         blocks: [
-          "Cada herramienta de una app conectada por su dirección tiene su propio nivel, que eliges en **Configuración\u00a0›\u00a0Aplicaciones**, en las herramientas de esa conexión. En la página del agente, **Herramientas y acceso** muestra qué apps y herramientas puede usar.",
+          "Cada herramienta de una app conectada por su dirección tiene su propio nivel, que eliges en **Configuración\u00a0›\u00a0Aplicaciones**, en las herramientas de esa conexión. En la página del agente, **Aplicaciones** muestra qué apps y herramientas puede usar.",
           {
             list: [
               "**Solo mira**: lee y no cambia nada. Nunca pregunta.",

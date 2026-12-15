@@ -1,5 +1,5 @@
-/* Lodi's weekly card (TeamWeekCard): its numbers, what worked, the rows to open or to mark, the footer with the
-   schedule. */
+/* Lodi's weekly card (TeamWeekCard): the lead, the reader's own numbers, the rows to open or to mark, the footer with
+   the schedule. */
 .tw {
   max-width: var(--msg-card-w);
   container-type: inline-size;
@@ -7,47 +7,10 @@
 .tw__card {
   max-width: none;
 }
-/* As many equal columns as tiles (three, or four with the workspace's money): none leaves a hole beside the last. */
-.tw__stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-.tw__stat {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 88px;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  border-radius: 12px 12px 12px 4px;
-  background: var(--card-well);
-  box-shadow: var(--card-well-shadow);
-  min-width: 0;
-}
-.tw__stat b {
-  font-size: 20px;
-  line-height: 26px;
-  font-weight: 650;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.tw__stat span {
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-.tw__stat[data-warn] b {
-  color: var(--attention);
-}
 .tw__sec {
   margin-top: var(--space-4);
 }
-/* The reader's own numbers, right under the head or the lead, before the counts. */
+/* The reader's own numbers, right under the head or the lead. */
 .tw__kpis {
   margin-top: var(--space-3);
 }
@@ -57,14 +20,6 @@
   font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.02em;
-}
-.tw__worked {
-  gap: var(--space-2);
-  font-size: 13px;
-}
-.tw__worked .ac-icon {
-  color: var(--ok);
-  flex: none;
 }
 /*
  * The rows: one per place to open (approvals, what waits, an agent that stopped), then the suggestions the footer's
@@ -325,14 +280,9 @@ label.tw__mark {
   gap: var(--space-2);
   padding: var(--space-2);
 }
-/* A narrow column (the phone's browser, a side panel): four numbers go two a line, three stay on one line while each
-   keeps its 88 and else the third takes the next line whole. A place's row is a MediaRow: the face, the title and the
-   chevron on one line, the line under them at the row's width, so the face never keeps a column beside three lines. */
+/* A narrow column (the phone's browser, a side panel): a place's row is a MediaRow, the face, the title and the chevron
+   on one line, the line under them at the row's width, so the face never keeps a column beside three lines. */
 @container (max-width: 520px) {
-  .tw__stat:first-child:nth-last-child(4),
-  .tw__stat:first-child:nth-last-child(4) ~ .tw__stat {
-    flex-basis: calc(50% - var(--space-2));
-  }
   .tw__go {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;

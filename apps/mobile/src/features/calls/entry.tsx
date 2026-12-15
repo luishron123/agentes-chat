@@ -1,4 +1,5 @@
 import { keys, useChannels, useDms } from "@agenteschat/client";
+import { inCallWords } from "@agenteschat/client/lib/call-card";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -10,7 +11,7 @@ import { router } from "@/ui/navigation";
 import { SPACE } from "@/ui/rhythm";
 import { useMeId, useOrgId } from "../shared/hooks";
 import { liveCallIn, offersCall, ringEventOf } from "./logic";
-import { callKeys, useCalls, useCallsAvailable, useLiveCalls } from "./queries";
+import { callKeys, useCallPresence, useCalls, useCallsAvailable, useLiveCalls } from "./queries";
 import { callNow, joinCall, useCallSession } from "./session";
 
 /** Where a call happens, in words: a channel's name, or who a DM is with. */
@@ -23,6 +24,16 @@ export function useCallPlace(channelId: string | undefined): string {
   if (dm) return dm.with.name;
   const channel = channels.data?.find((c) => c.id === channelId);
   return channel ? `#${channel.name}` : "";
+}
+
+/** "In a call" (or "In a call in #standup" where that channel is mine to see) for a profile; null when not in one. */
+export function useInCallText(kind: "person" | "agent", id: string): string | null {
+  const { t } = useTranslation();
+  const orgId = useOrgId();
+  const where = useCallPresence().get(`${kind}:${id}`);
+  const channels = useChannels(orgId);
+  if (!where) return null;
+  return inCallWords(t, where, channels.data?.find((c) => c.id === where.channelId)?.name);
 }
 
 /**

@@ -57,20 +57,10 @@ html:not([data-pointer]) .cn-line__toggle:focus-visible {
   box-shadow: var(--focus-ring);
 }
 
-/* The routine report an agent's message answers, unfolded under it ("Ver relatório"). */
-.cn-report__toggle {
-  margin-left: 6px;
-  font-size: 12.5px;
-  font-weight: 500;
-}
+/* The routine report an agent's message answers, unfolded under its name's line ("Ver relatório"). */
 .cn-report {
   padding: var(--msg-card-pad);
   font-size: 13.5px;
   line-height: 20px;
   color: var(--ink2);
-}
-
-/* A fast reply while the task kept working: a quiet word next to the agent's name. */
-.msg-talker {
-  font-weight: 400;
 }

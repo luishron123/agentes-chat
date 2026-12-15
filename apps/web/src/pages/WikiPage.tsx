@@ -138,7 +138,14 @@ export function WikiPage({ slug, newTitle }: { slug?: string; newTitle?: string 
         onTag={setTag}
       />
     );
-  else if (view === "graph") center = <WikiGraphView onOpen={() => setView("home")} />;
+  else if (view === "graph")
+    center = (
+      <WikiGraphView
+        onOpen={() => setView("home")}
+        onNew={() => startNew()}
+        onImport={writes ? () => setImporting({}) : undefined}
+      />
+    );
   else if (view === "trash") center = <WikiTrash />;
   else if (slug) center = <WikiReader key={slug} slug={slug} pages={pages} onCreate={startNew} onTag={setTag} />;
   else if (tree.isLoading) center = <LoadingCards count={4} />;

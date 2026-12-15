@@ -229,7 +229,7 @@ export const keys = {
     ["org", orgId, "routines", "runs", id, "calls", runId] as const,
   webhookSetup: (orgId: string, provider: string) => ["org", orgId, "routines", "webhook", provider] as const,
   calendar: (orgId: string) => ["org", orgId, "calendar"] as const,
-  calendarRange: (orgId: string, from: string) => ["org", orgId, "calendar", from] as const,
+  calendarRange: (orgId: string, from: string, to: string) => ["org", orgId, "calendar", from, to] as const,
   artifactList: (orgId: string, filters: object) => ["org", orgId, "artifacts", "list", filters] as const,
   driveFolders: (orgId: string) => ["org", orgId, "artifacts", "folders"] as const,
   artifact: (orgId: string, id: string, version?: number) =>

@@ -37,7 +37,6 @@ import {
   teamWeekRowPlace,
   teamWeekRowState,
   teamWeekRowText,
-  teamWeekShowsCounts,
   teamWeekTitleKey,
 } from "@agenteschat/client/lib/team-week";
 import { Button, Checkbox, Icon, type IconName, Popover } from "@agenteschat/ui";
@@ -148,7 +147,6 @@ export function TeamWeekCardView({ message, card }: { message: Message; card: Te
   const less = (row: TeamWeekRow) =>
     act.mutateAsync({ messageId: message.id, act: { rowId: row.id, ...teamWeekLessOf(row).act } }).catch(failed);
   const ended = (row: TeamWeekRow, state: TeamWeekRowState) => t(teamWeekEndedKey(card, row, state));
-  const { stats } = card;
   const dismissed = !!card.dismissedAt;
   // The reader's own numbers lead the card, above its counts, and stay when the rest is put away.
   const kpis = card.rows.filter((row) => row.kind === "kpi");
@@ -190,41 +188,6 @@ export function TeamWeekCardView({ message, card }: { message: Message; card: Te
         </div>
         {card.lead && <p className="tw__lead">{card.lead}</p>}
         {kpis.length > 0 && <div className="tw__list tw__kpis">{kpis.map(placeRow)}</div>}
-        {teamWeekShowsCounts(card) && (
-          <div className="tw__stats">
-            <Stat value={String(stats.done)} label={t("teamWeek.stat.done")} />
-            <Stat value={String(stats.stuck)} label={t("teamWeek.stat.stuck")} warn={stats.stuck > 0} />
-            <Stat value={String(stats.waiting)} label={t("teamWeek.stat.waiting")} warn={stats.waiting > 0} />
-            {/* The workspace's money: only on an administrator's card. */}
-            {stats.budgetNanoUsd > 0 && (
-              <Stat
-                value={names.usd(stats.spentNanoUsd)}
-                label={t("teamWeek.stat.budget", { budget: names.usd(stats.budgetNanoUsd) })}
-              />
-            )}
-          </div>
-        )}
-        {teamWeekShowsCounts(card) && card.worked.length > 0 && (
-          <section className="tw__sec">
-            <h4 className="tw__sec-t">{t("teamWeek.worked")}</h4>
-            <ul className="waitcard__lines tw__worked">
-              {card.worked.map((w) => (
-                <li key={`${w.kind}:${w.agentId}`} className="ac-iconline">
-                  <Icon name="check" size={14} />
-                  <span>
-                    {w.kind === "runs"
-                      ? t("teamWeek.workedRuns", {
-                          name: names.agent(w.agentId),
-                          count: w.count,
-                          channel: names.channel(w.channelId),
-                        })
-                      : t("teamWeek.workedTasks", { name: names.agent(w.agentId), count: w.count })}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
         {dismissed ? (
           <p className="tw__dismissed">{t("teamWeek.dismissed")}</p>
         ) : (
@@ -304,15 +267,6 @@ export function TeamWeekCardView({ message, card }: { message: Message; card: Te
           </span>
         </div>
       </div>
-    </div>
-  );
-}
-
-function Stat({ value, label, warn = false }: { value: string; label: string; warn?: boolean }) {
-  return (
-    <div className="tw__stat" data-warn={warn || undefined}>
-      <b>{value}</b>
-      <span>{label}</span>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useAnswerChoices, useArtifact, useChoices } from "@agenteschat/client";
 import {
   answeredFirst,
   type ChoiceDraft,
+  choiceDetail,
   choiceSummary,
   emptyDraft,
   moveStep,
@@ -136,6 +137,7 @@ export function ChoicesCard({ id, version }: { id: string; version?: number }) {
   if (!q) return null;
   const other = otherChoice(q);
   const picked = d.picks[d.step];
+  const mark = t(a.content.goOn ? "choices.goingWith" : "choices.recommended");
   // Another question's options replace the focused button: the first of them takes the focus, so keys keep working.
   const focusFirst = () =>
     requestAnimationFrame(() => list.current?.querySelector<HTMLButtonElement>(".rq__choice")?.focus());
@@ -205,7 +207,7 @@ export function ChoicesCard({ id, version }: { id: string; version?: number }) {
             <RequestChoices
               choices={q.options.map((o, i) => ({
                 label: o.label,
-                description: o.description,
+                description: choiceDetail(o, mark),
                 picked: picked === i,
                 busy: answer.isPending && picked === i,
               }))}

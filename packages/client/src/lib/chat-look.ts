@@ -81,13 +81,13 @@ export const openAtOf = (prefs: ChatPrefs | undefined): ChatOpenAt => prefs?.ope
  * A conversation's vertical rhythm, the web's (`--msg-part-gap`, `--msg-turn-gap`, `--msg-card-gap`, `--msg-block`) and
  * the phone's: `part` between what stacks inside one group (a message's parts, the next row of the same turn), `turn`
  * between groups, measured from what shows to what shows. `card` is a card under a message, in its row or in one of its
- * own, the same in every look. `block` is a row's plate past its content, and takes no room. Two blocks fit in a part,
+ * own. In bubbles this is one more part of the turn. `block` is a row's plate past its content, and takes no room. Two blocks fit in a part,
  * so two tinted rows of a turn meet and never overlap.
  */
 export const CHAT_RHYTHM: Record<ChatStyle, { part: number; turn: number; card: number; block: number }> = {
   left: { part: 8, turn: 20, card: 8, block: 4 },
   comfortable: { part: 8, turn: 20, card: 8, block: 4 },
-  bubbles: { part: 4, turn: 16, card: 8, block: 1 },
+  bubbles: { part: 4, turn: 16, card: 4, block: 1 },
   compact: { part: 4, turn: 8, card: 8, block: 1 },
 };
 

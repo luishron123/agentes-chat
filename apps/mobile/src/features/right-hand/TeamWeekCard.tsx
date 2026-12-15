@@ -33,7 +33,6 @@ import {
   teamWeekRowPlace,
   teamWeekRowState,
   teamWeekRowText,
-  teamWeekShowsCounts,
   teamWeekTitleKey,
 } from "@agenteschat/client/lib/team-week";
 import { useState } from "react";
@@ -197,19 +196,6 @@ function WeekCard({ message, card }: { message: Message; card: TeamWeekCard }) {
       setApplying(false);
     }
   };
-  const { stats } = card;
-  // Flat on the card: three on one line, or two by two with the workspace's money. Amber only for what waits on the
-  // person; "stuck" counts the week's failed runs (the server's `failed`), errors, so red.
-  const stat = (value: string, label: string, color?: string) => (
-    <View key={label} style={[styles.stat, stats.budgetNanoUsd > 0 ? styles.statOfFour : styles.statOfThree]}>
-      <Text variant="title" style={[styles.statValue, color ? { color } : null]} numberOfLines={1}>
-        {value}
-      </Text>
-      <Text variant="caption" tone="muted">
-        {label}
-      </Text>
-    </View>
-  );
   return (
     // Its week ("How the team's week went, Oct 28 to Nov 3") is the message's text, above.
     <View>
@@ -249,39 +235,6 @@ function WeekCard({ message, card }: { message: Message; card: TeamWeekCard }) {
                 />
               );
             })}
-          </View>
-        ) : null}
-        {teamWeekShowsCounts(card) ? (
-          <View style={styles.stats}>
-            {stat(String(stats.done), t("teamWeek.stat.done"))}
-            {stat(String(stats.stuck), t("teamWeek.stat.stuck"), stats.stuck > 0 ? c.danger : undefined)}
-            {stat(String(stats.waiting), t("teamWeek.stat.waiting"), stats.waiting > 0 ? c.amber : undefined)}
-            {/* The workspace's money: only on an administrator's card. */}
-            {stats.budgetNanoUsd > 0
-              ? stat(
-                  names.usd(stats.spentNanoUsd),
-                  t("teamWeek.stat.budget", { budget: names.usd(stats.budgetNanoUsd) }),
-                )
-              : null}
-          </View>
-        ) : null}
-        {teamWeekShowsCounts(card) && card.worked.length > 0 ? (
-          <View style={styles.section}>
-            <Text variant="cardKind">{t("teamWeek.worked")}</Text>
-            {card.worked.map((w) => (
-              <View key={`${w.kind}:${w.agentId}`} style={styles.line}>
-                <LineIcon name="check" size={13} color={c.ok} variant="footnote" />
-                <Text variant="footnote" tone="ink" style={styles.fill}>
-                  {w.kind === "runs"
-                    ? t("teamWeek.workedRuns", {
-                        name: names.agent(w.agentId),
-                        count: w.count,
-                        channel: names.channel(w.channelId),
-                      })
-                    : t("teamWeek.workedTasks", { name: names.agent(w.agentId), count: w.count })}
-                </Text>
-              </View>
-            ))}
           </View>
         ) : null}
         {dismissed ? (
@@ -811,11 +764,6 @@ const styles = StyleSheet.create({
   },
   head: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
   semibold: { fontWeight: "600" },
-  stats: { flexDirection: "row", flexWrap: "wrap", rowGap: 12, columnGap: 8, marginTop: 12 },
-  stat: { flexGrow: 1, gap: 2 },
-  statOfFour: { flexBasis: "47%" },
-  statOfThree: { flexBasis: "30%" },
-  statValue: { fontVariant: ["tabular-nums"] },
   section: { marginTop: 16, gap: 8 },
   // An icon on the first line of the words beside it.
   line: { flexDirection: "row", alignItems: "flex-start", gap: 8 },

@@ -292,6 +292,21 @@ test("a choice card of one question: a tap is the person's own reply, as the car
   await post(next, "Waiting a day, then.", {});
 });
 
+test("a card's recommended option shows under its question, as what the agent went with on a go_on card, in the person's language", async () => {
+  const linkId = await link();
+  const run = await turn(linkId);
+  const options = [{ label: "Light", recommended: true as const }, { label: "Dark" }];
+  await card(run, { title: "Cover", content: { kind: "choices", questions: [{ question: "Which cover?", options }] } });
+  await card(run, {
+    title: "Cover",
+    content: { kind: "choices", questions: [{ question: "Which cover?", options }], goOn: true },
+  });
+  const [plain, goOn] = await listed();
+  expect(plain?.question?.title).toBe("Which cover?\nRecomendada: Light");
+  expect(goOn?.question?.title).toBe("Which cover?\nSeguindo com esta: Light");
+  expect(goOn?.question?.options.map((o) => o.title)).toEqual(["Light", "Dark"]);
+});
+
 test("a vote of several options goes as words and its card: one tap would replace the other picks", async () => {
   const linkId = await link();
   const run = await turn(linkId);

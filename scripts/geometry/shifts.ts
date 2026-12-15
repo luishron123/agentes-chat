@@ -106,7 +106,13 @@ export const MEASURE = String.raw`(() => {
         const at = row && firstPainted.get(row);
         return at !== undefined && at !== null && at >= e.startTime - 1;
       };
-      if (e.sources && e.sources.length > 0 && e.sources.every((x) => stayed(x) || fresh(x))) continue;
+      // A day's divider that leaves for the top of its day as an older page of that day lands above, as jumps read it
+      // below: which day the sample's older messages fall on follows the clock, so its move is no shift either.
+      const divider = (x) => {
+        const el = x.node && x.node.nodeType === 3 ? x.node.parentElement : x.node;
+        return Boolean(el && el.closest('.channel__messages > .ac-divider'));
+      };
+      if (e.sources && e.sources.length > 0 && e.sources.every((x) => stayed(x) || fresh(x) || divider(x))) continue;
       const box = (r) => [r.x, r.y, r.width, r.height].map(Math.round).join(',');
       // Where the conversation's list stood then (scrolled to, how tall, what it holds first): what moved it.
       const list = document.querySelector('.channel__messages');

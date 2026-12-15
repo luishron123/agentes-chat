@@ -14,7 +14,7 @@ import { notificationHref } from "../../links/logic";
 import type { useAwayAsk } from "../asks";
 import type { OpenedMessages } from "../ClippedMessage";
 import { composerLift, createDockHeight } from "../dock-height";
-import { timesOnPull } from "../look";
+import { timesOnPull } from "../logic";
 import {
   afterLayout,
   appendedKeys,

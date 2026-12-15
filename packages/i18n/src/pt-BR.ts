@@ -3964,17 +3964,6 @@ export const ptBR = {
     dayTitle: "Resumo do dia",
     suggestions_one: "{{count}} sugestão",
     suggestions_other: "{{count}} sugestões",
-    stat: {
-      done: "execuções concluídas",
-      stuck: "travaram",
-      waiting: "esperam você",
-      budget: "de {{budget}} no mês",
-    },
-    worked: "Funcionou",
-    workedRuns_one: "{{name}} fez {{count}} trabalho em #{{channel}}",
-    workedRuns_other: "{{name}} fez {{count}} trabalhos em #{{channel}}",
-    workedTasks_one: "{{name}} fechou {{count}} tarefa",
-    workedTasks_other: "{{name}} fechou {{count}} tarefas",
     improve: "Para melhorar",
     needsYou: "Precisa de você",
     approvals: {
@@ -4964,7 +4953,6 @@ export const ptBR = {
   teamChecks: {
     group: "O que o agente não repetiu",
     teammate: "Não repeti: <b>{{who}}</b> já tinha feito isso com {{target}} {{when}}",
-    self: "Não repeti: eu já tinha feito isso com {{target}} {{when}}",
     someone: "Não repeti: alguém do time já tinha feito isso com {{target}} {{when}}",
     someonePersonal: "Não repeti: isso já tinha sido feito com {{target}} {{when}}",
     inChannel: "em #{{channel}}",
@@ -5397,6 +5385,9 @@ export const ptBR = {
     waiting: "Esperando você",
     /** An agent idle a while (server `away`): never a person's "away", which reads as gone, nor asleep. */
     idle: "Inativo",
+    inCall: "Em chamada",
+    inCallAt: "Em chamada em #{{channel}}",
+    inThisCall: "Na chamada",
     lower: {
       online: "online",
       away: "ausente",
@@ -6183,6 +6174,7 @@ export const ptBR = {
       team: "Propõe um time",
       firstTask: "Primeira tarefa",
       code: "Sugere uma sessão de código",
+      event: "Propõe um evento",
     },
     /** Once decided, what it asked: of the viewer (`kindDone`), or of no one (`kindDoneOther`). */
     kindDone: {
@@ -6196,12 +6188,31 @@ export const ptBR = {
       agent: "Propôs um novo agente",
       team: "Propôs um time",
       code: "Sugeriu uma sessão de código",
+      event: "Propôs um evento",
     },
     kindDoneOther: {
       approval: "Pediu aprovação",
       location: "Pediu uma localização",
       browser: "Precisou de alguém no navegador",
       desktop: "Precisou de alguém no computador",
+    },
+    /**
+     * What a request is, on its card's first line in a conversation (ADR 0273, addendum of 2026-12-14). Nothing there
+     * says it waits for the viewer: its buttons ask.
+     */
+    card: {
+      approval: "Pedido de aprovação",
+      secret: "Pedido de segredo",
+      question: "Pergunta",
+      location: "Pedido de localização",
+      browser: "Ajuda no navegador",
+      desktop: "Ajuda no computador",
+      proposal: "Proposta de mudança",
+      agent: "Novo agente",
+      team: "Novo time",
+      firstTask: "Primeira tarefa",
+      code: "Sessão de código",
+      event: "Proposta de evento",
     },
     waitingYou: "esperando você",
     waitingFor: "esperando {{name}}",
@@ -6221,6 +6232,7 @@ export const ptBR = {
       team: "<b>{{name}}</b> propõe um time",
       firstTask: "<b>{{name}}</b> sugere uma primeira tarefa",
       code: "<b>{{name}}</b> sugere uma sessão de código",
+      event: "<b>{{name}}</b> propõe um evento",
       more: "+{{count}}",
       /** What waits on me here with its card not loaded (older, or in a thread): "Ver" goes to the oldest. */
       here_one: "{{count}} esperando você aqui",
@@ -6263,6 +6275,10 @@ export const ptBR = {
     askPlain: "Preciso do seu ok para seguir:",
     askPlainOther: "Preciso de um ok para seguir:",
     seeDetails: "Ver detalhes",
+    hideDetails: "Ocultar detalhes",
+    /** Over the command a request runs, in its details. */
+    command: "Comando",
+    commandIn: "Comando em {{language}}",
     notNow: "Agora não",
     /** Several requests of one agent in one conversation: one card with all of them (ApprovalGroupAsk). */
     askMany_one: "Preciso do seu ok para seguir com isto:",
@@ -6284,32 +6300,31 @@ export const ptBR = {
       button: "Aprovar sempre",
       /** The SQL tool's reads of one project only (anything else it runs still asks). */
       reads: "Aprovar sempre leituras",
-      note: "Cobre {{actions}}, de agora em diante, com qualquer valor. Para desfazer: Ferramentas e acesso, na página do {{name}}.",
+      note: "Cobre {{actions}}, de agora em diante, com qualquer valor. Para desfazer: Aplicativos, na página do {{name}}.",
       note_female:
-        "Cobre {{actions}}, de agora em diante, com qualquer valor. Para desfazer: Ferramentas e acesso, na página da {{name}}.",
-      noteTarget: "Cobre {{actions}}, de agora em diante. Para desfazer: Ferramentas e acesso, na página do {{name}}.",
-      noteTarget_female:
-        "Cobre {{actions}}, de agora em diante. Para desfazer: Ferramentas e acesso, na página da {{name}}.",
+        "Cobre {{actions}}, de agora em diante, com qualquer valor. Para desfazer: Aplicativos, na página da {{name}}.",
+      noteTarget: "Cobre {{actions}}, de agora em diante. Para desfazer: Aplicativos, na página do {{name}}.",
+      noteTarget_female: "Cobre {{actions}}, de agora em diante. Para desfazer: Aplicativos, na página da {{name}}.",
       noteCommand:
-        "Cobre {{actions}} no computador, de agora em diante, com quaisquer argumentos. Para desfazer: Ferramentas e acesso, na página do {{name}}.",
+        "Cobre {{actions}} no computador, de agora em diante, com quaisquer argumentos. Para desfazer: Aplicativos, na página do {{name}}.",
       noteCommand_female:
-        "Cobre {{actions}} no computador, de agora em diante, com quaisquer argumentos. Para desfazer: Ferramentas e acesso, na página da {{name}}.",
+        "Cobre {{actions}} no computador, de agora em diante, com quaisquer argumentos. Para desfazer: Aplicativos, na página da {{name}}.",
       computer: "Comandos no computador",
       /** `target`: the call's other arguments, as `project_id=abc`. */
       noteReads:
-        "Cobre só leituras de {{actions}}, neste projeto ({{target}}), de agora em diante. O que muda dados continua pedindo. Para desfazer: Ferramentas e acesso, na página do {{name}}.",
+        "Cobre só leituras de {{actions}}, neste projeto ({{target}}), de agora em diante. O que muda dados continua pedindo. Para desfazer: Aplicativos, na página do {{name}}.",
       noteReadsAll:
-        "Cobre só leituras de {{actions}}, nesta conexão, de agora em diante. O que muda dados continua pedindo. Para desfazer: Ferramentas e acesso, na página do {{name}}.",
+        "Cobre só leituras de {{actions}}, nesta conexão, de agora em diante. O que muda dados continua pedindo. Para desfazer: Aplicativos, na página do {{name}}.",
       noteReads_female:
-        "Cobre só leituras de {{actions}}, neste projeto ({{target}}), de agora em diante. O que muda dados continua pedindo. Para desfazer: Ferramentas e acesso, na página da {{name}}.",
+        "Cobre só leituras de {{actions}}, neste projeto ({{target}}), de agora em diante. O que muda dados continua pedindo. Para desfazer: Aplicativos, na página da {{name}}.",
       noteReadsAll_female:
-        "Cobre só leituras de {{actions}}, nesta conexão, de agora em diante. O que muda dados continua pedindo. Para desfazer: Ferramentas e acesso, na página da {{name}}.",
-      /** A remembered SQL reads rule in Tools and access. */
+        "Cobre só leituras de {{actions}}, nesta conexão, de agora em diante. O que muda dados continua pedindo. Para desfazer: Aplicativos, na página da {{name}}.",
+      /** A remembered SQL reads rule in Apps. */
       readsRule: "Leituras de {{tool}}",
       pushTo: "enviar para {{branch}} em {{repo}}",
       done: "Aprovado. {{name}} não pede mais para isso.",
-      undoHere: "Para desfazer, vá em Ferramentas e acesso, na página do {{name}}.",
-      undoHere_female: "Para desfazer, vá em Ferramentas e acesso, na página da {{name}}.",
+      undoHere: "Para desfazer, vá em Aplicativos, na página do {{name}}.",
+      undoHere_female: "Para desfazer, vá em Aplicativos, na página da {{name}}.",
       open: "Abrir",
       routine: "Sempre nesta rotina",
       thisRoutine: "Esta rotina",
@@ -6402,6 +6417,8 @@ export const ptBR = {
       noUndo: "Não dá para desfazer",
       revert: "Dá para desfazer com um revert",
       unsent: "Fica nos rascunhos: nada é enviado",
+      /** Code the agent runs, on the computer it works on (its own or a person's paired one). */
+      computer: "Pode mudar arquivos no computador em que ele trabalha",
     },
     seeWholeText: "Ver o texto inteiro",
     requestDetails: "Detalhes do pedido",
@@ -6423,9 +6440,9 @@ export const ptBR = {
       unapproved: "Ninguém aprovou antes da hora, então nada foi feito.",
     },
     titles: {
-      run_code: "Rodar código {{language}}",
+      run_code: "Executar um comando",
       upload_file: "Enviar {{path}} para o Drive",
-      run_skill_script: "Rodar o script {{path}} da skill {{skill}}",
+      run_skill_script: "Usar a skill {{skill}}",
       post_message: "Postar em #{{channel}}",
       request_permission: "Ligar: {{permission}}",
       delete_branches_one: "Apagar {{count}} branch em {{repo}}",
@@ -6510,7 +6527,7 @@ export const ptBR = {
       agent: "Agente",
       send: "Enviar",
     },
-    waiting: { title: "Esperando você" },
+    waiting: { title: "Esperando você", hint: "Pedidos de aprovação, perguntas e menções aparecem aqui." },
     working: {
       title: "Trabalhando agora",
       none: "Nenhum agente trabalhando agora.",
@@ -6564,6 +6581,18 @@ export const ptBR = {
       budget_low_other: "Os orçamentos de {{names}} estão quase no fim.",
       computer_one: "{{names}} está offline com agentes esperando.",
       computer_other: "{{names}} estão offline com agentes esperando.",
+      access_gap_one:
+        "Seus agentes continuam recebendo a mesma recusa de {{names}}. Tentar de novo não muda nada, então dê o acesso ou diga a eles quem pode.",
+      access_gap_other:
+        "Seus agentes continuam recebendo as mesmas recusas de {{names}}. Tentar de novo não muda nada, então dê o acesso ou diga a eles quem pode.",
+      always_candidate_one: "Nesta semana você aprovou todos os pedidos de {{names}} e não recusou nenhum.",
+      always_candidate_other: "Nesta semana você aprovou todos os pedidos de {{names}} e não recusou nenhum.",
+      routines_orphaned_one:
+        "{{names}} foi arquivado e as atualizações dos painéis dele pararam. Passe para outro agente.",
+      routines_orphaned_other:
+        "{{names}} foram arquivados e as atualizações dos painéis deles pararam. Passe para outros agentes.",
+      plan_limit_one: "{{names}} chegou ao limite hoje com vários agentes esperando.",
+      plan_limit_other: "{{names}} chegaram ao limite hoje com vários agentes esperando.",
       /** A computer's own sign-in of a coding CLI, as one of the names a sign-in row lists. */
       ownSignIn: "{{cli}} no {{computer}}",
       /** The notice's one button: the way out, where the notice opens. */
@@ -6573,6 +6602,10 @@ export const ptBR = {
         reconnect: "Reconectar",
         budget: "Aumentar orçamento",
         computer: "Trocar computador",
+        access: "Ver acesso",
+        approvals: "Ajustar aprovações",
+        routines: "Ver rotinas",
+        plan: "Ver contas de IA",
       },
     },
     docTitleUnread: "({{count}}) Caixa de entrada",
@@ -7512,7 +7545,7 @@ export const ptBR = {
     tabs: {
       overview: "Visão geral",
       instructions: "Instruções",
-      access: "Ferramentas e acesso",
+      access: "Aplicativos",
       skills: "Skills",
       memory: "Memória",
       files: "Arquivos",
@@ -8447,8 +8480,8 @@ export const ptBR = {
         lead: "Escreva como para um colega novo: o que fazer, o que evitar, a quem pedir ajuda.",
       },
       tools: {
-        name: "Ferramentas e acesso",
-        title: "Ferramentas e acesso",
+        name: "Aplicativos",
+        title: "Aplicativos",
         leadNoAccess: "O {{name}} começa sem acesso aos apps do workspace.",
         leadNoAccess_female: "A {{name}} começa sem acesso aos apps do workspace.",
       },
@@ -11126,7 +11159,7 @@ export const ptBR = {
       alwaysBy: "Liberado nesta missão por {{name}} · {{time}}: {{rules}}",
       alwaysAgent: "Aprovar sempre para este agente",
       alwaysAgentHint:
-        "Aprovar sempre para este agente libera {{kind}} com quaisquer argumentos, em toda missão e conversa. Para desfazer: Ferramentas e acesso, na página do agente.",
+        "Aprovar sempre para este agente libera {{kind}} com quaisquer argumentos, em toda missão e conversa. Para desfazer: Aplicativos, na página do agente.",
       alwaysAgentBy: "Liberado para este agente por {{name}} · {{time}}: {{kind}}",
       state: { allowed: "Aprovado", denied: "Recusado", expired: "Sem resposta", pending: "Esperando" },
       blocked: "Bloqueado:",
@@ -11871,6 +11904,13 @@ export const ptBR = {
   },
   calendar: {
     title: "Calendário",
+    create: "Criar",
+    dayRoutines: "Rotinas do dia",
+    todayRoutines: "Rotinas de hoje",
+    allRoutines: "Ver todas as rotinas",
+    seeDayRoutines: "Ver as {{total}} do dia",
+    next30: "Próximos 30 dias",
+    emptyDay: "Nada marcado para este dia.",
     prev: { day: "Dia anterior", week: "Semana anterior", month: "Mês anterior", agenda: "Período anterior" },
     next: { day: "Próximo dia", week: "Próxima semana", month: "Próximo mês", agenda: "Próximo período" },
     today: "Hoje",
@@ -15019,6 +15059,8 @@ export const ptBR = {
     failed: "Não deu para mandar sua escolha. Tente de novo.",
     /** After the message's size and limit, when a written answer makes the reply too long. */
     tooLongFix: "Encurte a resposta.",
+    recommended: "Recomendada",
+    goingWith: "Seguindo com esta",
   },
   drive: {
     title: "Drive",
@@ -17071,6 +17113,9 @@ export const ptBR = {
       share_dashboard: "Compartilhar painel",
       create_widget: "Criar widget",
       update_widget: "Alterar widget",
+      read_widget: "Ler widget",
+      edit_widget: "Alterar widget",
+      refresh_widget: "Atualizar widget",
       load_skill: "Abrir skill",
       read_skill_file: "Ler arquivo da skill",
       update_skill: "Alterar skill",
@@ -17248,6 +17293,8 @@ export const ptBR = {
       done: "Pronto",
       /** The menu at the end of an agent's row: the level it has (`access.level.*`). */
       levelOf: "Acesso de {{name}}",
+      /** The check over "Escolher agentes"' list: every agent shown, on or off at once. */
+      all: "Selecionar todos",
     },
     adjust: "Ajustar",
     opening: "Abrindo a página do {{name}}…",
@@ -17438,6 +17485,12 @@ export const ptBR = {
     done: {
       title: "{{name}} conectado",
       everyone: "Todos os agentes podem usar.",
+      /** Only the agents picked on connecting's last step have it: their names, said as a list. */
+      some_one: "{{names}} pode usar.",
+      some_other: "{{names}} podem usar.",
+      /** More agents than the sentence names: `count` is how many more (always 2 or more). */
+      someMore: "{{names}} e mais {{count}} podem usar.",
+      nobody: "Nenhum agente pode usar ainda.",
       asks_one: "{{count}} ação pede aprovação no chat.",
       asks_other: "{{count}} ações pedem aprovação no chat.",
       adjust: "Ajustar",
@@ -22578,7 +22631,7 @@ export const ptBR = {
     list_issue_columns: { label: "Listar colunas do quadro", description: "Mostra a ordem e a etapa de cada coluna." },
     request_public_link: {
       label: "Solicitar link público",
-      description: "Pede sua confirmação para criar um link público de arquivo, pasta ou Drive compartilhado.",
+      description: "Pede sua confirmação para criar um link público de um único arquivo do Drive.",
     },
     list_issues: {
       label: "Ver tarefas",
@@ -24096,7 +24149,7 @@ export const ptBR = {
       outdated_female: "Atualize o agentes no {{computer}} para ver a tela da {{name}}.",
       noScreen: "O {{name}} não tem tela para mostrar aqui",
       noScreen_female: "A {{name}} não tem tela para mostrar aqui",
-      noScreenHelp: "Libere a tela ou o navegador em Ferramentas e acesso.",
+      noScreenHelp: "Libere a tela ou o navegador em Aplicativos.",
       noComputer: "Escolha um computador para o {{name}}.",
       noComputer_female: "Escolha um computador para a {{name}}.",
       browserOff: "O navegador do {{name}} está desligado no {{computer}}",
@@ -24106,7 +24159,7 @@ export const ptBR = {
     },
     closeAsk: "O {{name}} espera 2 min você voltar.",
     closeAsk_female: "A {{name}} espera 2 min você voltar.",
-    openAccess: "Abrir Ferramentas e acesso",
+    openAccess: "Abrir Aplicativos",
     kept: {
       title: "Mantido rodando",
       meta: "{{name}} · desde {{since}} · {{until}}",
@@ -24587,6 +24640,13 @@ export const ptBR = {
     stopOnHome: "Tirar do Início",
     onHome: "No Início",
     onHomeDone: "O Início agora mostra este painel",
+    switch: "Trocar painel",
+    seeAllBoards: "Ver todos os painéis",
+    workspaceDefault: "Padrão do workspace",
+    makeDefault: "Definir como padrão para todos",
+    clearDefault: "Remover padrão para todos",
+    defaultHint: "Membros atuais e novos veem este painel no Início, a menos que escolham outro.",
+    clearDefaultHint: "Quem segue o padrão do workspace voltará a ver o Meu Início.",
     groups: {
       workspace: "Do workspace",
       roles: "Dos seus cargos",
@@ -24973,15 +25033,9 @@ export const ptBR = {
     never: "Sem expiração",
     day: "24 horas",
     file: "Quem tiver o link poderá ver e baixar esta versão sem entrar na conta.",
-    files:
-      "Quem tiver o link poderá ver e baixar as versões salvas sem entrar na conta. Arquivos privados, conversas e novos envios ficam de fora.",
-    countLabel: "Arquivos para compartilhar · {{total}}",
-    empty: "Aqui não há arquivos compartilhados com todo o espaço.",
-    tooMany: "Para compartilhar por link, escolha uma pasta com até {{limit}} arquivos.",
     loading: "Verificando o link",
     failed: "Não foi possível verificar o link. Tente de novo.",
-    review: "A seleção mudou. Confira os arquivos antes de criar um novo link.",
-    shared: "Drive compartilhado",
+    review: "O arquivo ou o link mudou. Confira antes de criar um novo link.",
     unavailable: "Este link está indisponível",
     unavailableText: "Ele pode ter expirado ou sido revogado. Peça um novo link.",
     noPreview: "Baixe o arquivo para abrir no seu dispositivo.",

@@ -12,6 +12,7 @@ import {
   useProposals,
   useRoutines,
 } from "@agenteschat/client";
+import { stretchPauseMessageOf } from "@agenteschat/client/lib/action-cards";
 import { approvalLines } from "@agenteschat/client/lib/approval-card";
 import { approvalOriginWords } from "@agenteschat/client/lib/approval-origin";
 import { approvalDoing, approvalTitle } from "@agenteschat/client/lib/approval-words";
@@ -100,6 +101,7 @@ import {
   waitingCardOf,
 } from "./logic";
 import { useNoticeTitle } from "./noticeTitle";
+import { StretchContinueNotice } from "./StretchContinue";
 
 /**
  * The inbox: what waits on you on top as rows of the list (who asks, how long is left, what it is about; a request
@@ -655,14 +657,12 @@ export const ActivityRow = memo(function ActivityRow({
     return tt(w.key, { ...w.values, defaultValue: w.fallback ? tt(w.fallback) : otherwise });
   };
   // An approval whose request is known says what the agent wants to do: "Ada" over "Wants to update …" (ADR 0273),
-  // and under it only who asked while nobody watched (its title is that line now).
+  // and under it who asked while nobody watched, then the agent's why (as the web's row).
   const wants = approval ? approvalDoingLine(t, names, approvalDoing(t, approval, i18n.language), i18n.language) : null;
   const origin = wants ? approvalOriginWords({ origin: n.latest.origin }) : null;
   // A GIF or a sticker with no words says which (ADR 0091).
   const line = wants
-    ? origin
-      ? say(origin)
-      : ""
+    ? [origin ? say(origin) : "", n.latest.text ?? ""].filter(Boolean).join(" · ")
     : subtitleOf(
         n,
         say,
@@ -806,6 +806,12 @@ export const ActivityRow = memo(function ActivityRow({
       {n.kind === "talk_request" && !n.doneAt ? (
         <View style={styles.change}>
           <TalkRequestActions n={n} />
+        </View>
+      ) : null}
+      {/* Agents paused to check with the person: they go on from here. */}
+      {stretchPauseMessageOf(n) ? (
+        <View style={styles.change}>
+          <StretchContinueNotice n={n} />
         </View>
       ) : null}
       {/* A person asks for more (ADR 0141): raised or refused right here. */}

@@ -81,7 +81,7 @@ const reading = new Map<string, Promise<Still>>();
 const STILL_PIXELS = Math.round(300 * Math.min(PixelRatio.get(), 3));
 /** Playing this long with no first frame announced, the cover goes anyway (and it is reported). */
 const COVER_MAX_MS = 1500;
-/** A video that hasn't said its length by then shows its play key alone; the next time its row comes it's read again. */
+/** Opening a video and decoding its cover each get a bounded turn. A slow open can't use up the cover's time. */
 const STILL_WAIT_MS = 20_000;
 /** Two read at a time: a conversation of videos never opens a decoder per video at once. */
 const STILLS_AT_ONCE = 2;
@@ -130,10 +130,15 @@ function readOnce(source: StillSource): Promise<Still & { kept: boolean }> {
       }
       resolve(still);
     };
-    const timer = setTimeout(() => finish({ frame: null, duration: 0, failed: false, kept: false }), STILL_WAIT_MS);
+    const timeout = (duration: number) =>
+      setTimeout(() => finish({ frame: null, duration, failed: false, kept: false }), STILL_WAIT_MS);
+    let timer = timeout(0);
     const subscriptions = [
       player.addListener("sourceLoad", ({ duration }) => {
+        if (done || loaded) return;
         loaded = true;
+        clearTimeout(timer);
+        timer = timeout(duration);
         // A moment into it (`stillAt`): its first frame is often black.
         player.generateThumbnailsAsync([stillAt(duration)], { maxWidth: STILL_PIXELS }).then(
           ([frame]) => finish({ frame: frame ?? null, duration, failed: false, kept: true }),
@@ -183,7 +188,7 @@ export const keptStill = (key: string): VideoThumbnail | null => stills.get(key)
  * A video's still by its key (`stills`), read once; undefined while it is read, and while there is no `source` yet (a
  * Drive card's link, read once the card is in sight): a still kept in this run shows without one.
  */
-function useStill(key: string, source: StillSource | null): Still | undefined {
+export function useStill(key: string, source: StillSource | null): Still | undefined {
   const [still, setStill] = useState(() => stills.get(key));
   // The link the still is read from: one per key (a message's video reads its link once), never a reason to read again.
   const from = useRef(source);

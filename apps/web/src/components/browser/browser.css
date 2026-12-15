@@ -828,6 +828,14 @@ html:not([data-pointer]) .brw-ac__stage[tabindex]:focus-visible {
 .brw-ac__add {
   font-size: 13px;
 }
+/* The title and the note's link one group, on one baseline, wrapping together before the buttons go under them. */
+.brw-ac__say {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  min-width: 0;
+}
 /* The note takes the title's place, and a line of its own where the row is narrow: the buttons stay together, ending
    the title's line or starting their own under it (`.ac-tailrow`). */
 .brw-ac__ways {

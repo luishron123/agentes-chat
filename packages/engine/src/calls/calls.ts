@@ -1,7 +1,7 @@
 import type { PubSub, VoiceService, VoiceServiceConfig } from "@agenteschat/adapters";
 import { and, type Database, type Executor, eq, inArray, isNull, schema, sql } from "@agenteschat/db";
 import { audienceError, canTalkTo, speakerOf } from "../audience";
-import { addChannelMember, postRefusal, readableChannelIds, requireChannelAccess } from "../channels";
+import { addChannelMember, postRefusal, readableChannelIds, readsOrMayJoin, requireChannelAccess } from "../channels";
 import { dmPeople, noDmRefusal } from "../dms";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { publishChannelEvent, publishListChanged, publishUserEvent } from "../events";
@@ -11,7 +11,7 @@ import { enqueue } from "../outbox";
 import { personLocale } from "../requester";
 import { isRightHand } from "../right-hand";
 import { closedRefusal, standingRefusal } from "../standing";
-import type { CallEndReason, CallJoin, CallKind, CallParticipantView, CallView } from "./types";
+import type { CallEndReason, CallJoin, CallKind, CallParticipantView, CallPresence, CallView } from "./types";
 
 const { calls, callParticipants, channels, agents, users } = schema;
 
@@ -663,6 +663,37 @@ export async function liveCalls(deps: Pick<CallsDeps, "db">, userId: string, org
   const out: CallView[] = [];
   for (const l of live) if (readable.has(l.call.channelId)) out.push(await callView(deps.db, l.call, l.kind));
   return out;
+}
+
+/**
+ * Who is in a live call now, for the "In a call" line on member rows and profile cards. `channelId` names the call
+ * only when it is a channel this person reads or may join: a DM, or a private channel they aren't in, is never named.
+ */
+export async function callPresence(
+  deps: Pick<CallsDeps, "db">,
+  userId: string,
+  orgId: string,
+): Promise<CallPresence[]> {
+  const rows = await deps.db
+    .select({
+      channelId: calls.channelId,
+      kind: channels.kind,
+      who: callParticipants.kind,
+      userId: callParticipants.userId,
+      agentId: callParticipants.agentId,
+    })
+    .from(callParticipants)
+    .innerJoin(calls, eq(calls.id, callParticipants.callId))
+    .innerJoin(channels, eq(channels.id, calls.channelId))
+    .where(and(eq(calls.orgId, orgId), eq(calls.state, "live"), inArray(callParticipants.state, ["in", "joining"])));
+  if (rows.length === 0) return [];
+  const named = rows.filter((r) => r.kind === "channel").map((r) => r.channelId);
+  const readable = named.length > 0 ? await readsOrMayJoin(deps.db, orgId, userId, named) : new Set<string>();
+  return rows.flatMap((r) => {
+    const id = r.who === "person" ? r.userId : r.agentId;
+    if (!id) return [];
+    return [{ kind: r.who, id, channelId: r.kind === "channel" && readable.has(r.channelId) ? r.channelId : null }];
+  });
 }
 
 /**

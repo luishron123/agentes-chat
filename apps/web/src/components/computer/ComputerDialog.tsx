@@ -11,6 +11,7 @@ import {
   asksMe,
   type ComputerSurface,
   cantShow,
+  dockSubLine,
   entryLine,
   entryState,
   liveSubLine,
@@ -40,7 +41,6 @@ import { useTranslation } from "react-i18next";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { type EntrySignal, QueueButton, useAgentMachineId } from "@/components/ComputerQueue";
 import { useDirectory } from "@/hooks/useDirectory";
-import { useKeyboardLock } from "@/hooks/useKeyboardLock";
 import { useNow } from "@/hooks/useNow";
 import { lookOf } from "@/lib/look";
 import { useSaid, useToast } from "@/lib/toast";
@@ -53,10 +53,12 @@ import { useOrg } from "../org-context";
 import { colorOf } from "../Sky";
 import { SetupWait, useWaitReader } from "../WorkspaceComputer";
 import { CantShowCover, ScreenNotice, Stage } from "./covers";
+import { ComputerDock } from "./dock";
 import { type AgentComputerView, useAgentComputer } from "./facts";
 import { DialogHead, DialogHeadContext, type DialogHeadSlots, type KeptPicture } from "./head";
 import { KeptRunningButton } from "./KeptRunning";
-import { useOpenComputer } from "./open";
+import { markFrom, morph } from "./morph";
+import { type OpenComputerOptions, useOpenComputer } from "./open";
 import "./computer.css";
 
 /**
@@ -69,101 +71,6 @@ import "./computer.css";
 const POLL_MS = 5_000;
 /** While the page shows: it has a stream of its own; the screen may come on meanwhile. */
 const PAGE_POLL_MS = 30_000;
-/** How long the full-screen bar stays once nothing asks for it. */
-const BAR_MS = 2_500;
-/**
- * In control the pointer is the computer's: the bar comes back only once it rests this long at the display's top
- * edge, where it also stops on its way to the computer's own top bar.
- */
-const BAR_EDGE_PX = 8;
-const BAR_EDGE_MS = 500;
-
-/**
- * Full screen fills the screen with the dialog. The page itself goes full screen, not the dialog: noVNC's
- * mouse-capture layer lives on the page's body, and outside the full-screen element it would swallow the
- * first click after leaving it (Hand back would take two clicks).
- */
-function useFullScreen(full: boolean, setFull: (full: boolean) => void) {
-  useEffect(() => {
-    if (!full) return;
-    const root = document.documentElement;
-    const left = () => {
-      if (!document.fullscreenElement) setFull(false);
-    };
-    document.addEventListener("fullscreenchange", left);
-    if (typeof root.requestFullscreen === "function" && !document.fullscreenElement) {
-      root.requestFullscreen().catch(() => {});
-    }
-    return () => {
-      document.removeEventListener("fullscreenchange", left);
-      if (document.fullscreenElement === root) document.exitFullscreen().catch(() => {});
-    };
-  }, [full, setFull]);
-}
-
-/** What of the full-screen bar shows: all of it, the head alone, or nothing. */
-type BarShown = "all" | "head" | "none";
-
-/**
- * Full screen on the agent's screen: what shows of the dialog's head, a bar over the screen, and what floats under
- * it. All of it as full screen starts, on any pointer move or tap while watching, and on a tap in control (a phone
- * has no pointer to bring to the edge); in control, the head alone once the pointer rests at the top edge, which
- * leaves the computer's own top bar as clear as it can. It stays while the pointer is on it and hides 2.5 s after
- * the last ask. A banner, or keyboard focus in it, keeps it (computer.css).
- */
-function useBar(on: boolean, control: boolean): BarShown {
-  const [shown, setShown] = useState<BarShown>("all");
-  useEffect(() => {
-    setShown("all");
-    if (!on) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let edge: ReturnType<typeof setTimeout> | undefined;
-    let now: BarShown = "all";
-    const show = (next: BarShown) => {
-      now = next;
-      setShown(next);
-    };
-    const hideLater = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = undefined;
-        show("none");
-      }, BAR_MS);
-    };
-    const moved = (e: PointerEvent) => {
-      if ((e.target as Element | null)?.closest?.(".ac-dialog__head")) {
-        clearTimeout(timer);
-        timer = undefined;
-        if (now === "none") show("head");
-      } else if (!control || e.pointerType === "touch") {
-        show("all");
-        hideLater();
-      } else if (e.clientY > BAR_EDGE_PX) {
-        clearTimeout(edge);
-        edge = undefined;
-        if (now !== "none" && timer === undefined) hideLater();
-      } else if (edge === undefined) {
-        edge = setTimeout(() => {
-          edge = undefined;
-          if (now === "none") show("head");
-          hideLater();
-        }, BAR_EDGE_MS);
-      }
-    };
-    hideLater();
-    const opts = { capture: true, passive: true };
-    document.addEventListener("pointermove", moved, opts);
-    document.addEventListener("pointerdown", moved, opts);
-    return () => {
-      clearTimeout(timer);
-      clearTimeout(edge);
-      document.removeEventListener("pointermove", moved, opts);
-      document.removeEventListener("pointerdown", moved, opts);
-    };
-  }, [on, control]);
-  return on ? shown : "all";
-}
-
 /**
  * "Pronto" for a moment when the computer it was waiting for gets ready, then it opens by itself. A hold also
  * ends the wait's stage, and the computer isn't ready then.
@@ -185,11 +92,23 @@ function useReadyFlash(surface: ComputerSurface | null) {
 
 /**
  * The dialog. Closing it in control of a take over hands it back at once; the agent's own request keeps its
- * 2 minutes of grace, and says so. Full screen on the agent's screen shows that screen alone, the head a bar over
- * it. Esc: in control it goes to the computer; in full screen it leaves full screen, except in control on Chromium,
- * where holding it does; otherwise it closes.
+ * 2 minutes of grace, and says so. Full screen fills the app's window, never the display (ADR 0058 §19): the screen
+ * as large as the window allows, its head a dock in a band under it (`ComputerDock`), coming and going as one movement
+ * (`morph`). Opened from a card's full screen (`start.from`), leaving full screen closes it back into that card and
+ * keeps the control the person holds there. Esc: in control it goes to the computer, full screen or not; otherwise it
+ * dismisses the screen's question first, then leaves full screen, then closes.
  */
-export function ComputerDialog({ agent, open, onClose }: { agent: Agent; open: boolean; onClose: () => void }) {
+export function ComputerDialog({
+  agent,
+  open,
+  onClose,
+  start,
+}: {
+  agent: Agent;
+  open: boolean;
+  onClose: () => void;
+  start?: OpenComputerOptions;
+}) {
   const { t } = useTranslation();
   const { org, me } = useOrg();
   const toast = useToast();
@@ -198,27 +117,54 @@ export function ComputerDialog({ agent, open, onClose }: { agent: Agent; open: b
   const view = useAgentComputer(agent, { poll: open ? poll : false, runs: true, wake: true });
   const surface = view.facts ? surfaceOf(view.facts) : null;
   useEffect(() => setPoll(surface === "screen" ? false : surface === "page" ? PAGE_POLL_MS : POLL_MS), [surface]);
-  const [sub, setSub] = useState<HTMLElement | null>(null);
-  const [acts, setActs] = useState<HTMLElement | null>(null);
-  const [full, setFull] = useState(false);
+  // The head's slots in the window, the dock's in full screen: each view says its line and actions in one of them.
+  const [headSub, setHeadSub] = useState<HTMLElement | null>(null);
+  const [headActs, setHeadActs] = useState<HTMLElement | null>(null);
+  const [dockSub, setDockSub] = useState<HTMLElement | null>(null);
+  const [dockActs, setDockActs] = useState<HTMLElement | null>(null);
+  const [foot, setFoot] = useState<HTMLElement | null>(null);
+  const [full, setFullNow] = useState(Boolean(start?.full));
+  const from = start?.from ?? null;
+  const setFull = useCallback(
+    (next: boolean) => {
+      if (next) morph("open", () => setFullNow(true));
+      // Grown out of a card: back into it, the dialog gone and the person's control where it was.
+      else if (from?.isConnected)
+        morph("shrink", onClose, {
+          before: () => markFrom(from, "behind"),
+          after: () => markFrom(from, "frame"),
+          done: () => markFrom(from, null),
+        });
+      else morph("close", () => setFullNow(false));
+    },
+    [from, onClose],
+  );
   const [dismissAsk, setDismissAsk] = useState<(() => void) | null>(null);
   const setAsk = useCallback((dismiss: (() => void) | null) => setDismissAsk(() => dismiss), []);
   const picture = useRef<KeptPicture | null>(null);
-  useFullScreen(full, setFull);
   // Its shared place says so wherever the dialog names whose computer it is.
   const name = useSeat(agent.id) ? t("rightHand.sharedName", { name: agent.name }) : agent.name;
   const g = agentGrammar(agent.name, name);
   const who = { name, appearance: lookOf(agent) };
   const handoff = view.facts?.handoff ?? null;
   const mine = controlledBy(handoff, me.user.id);
-  const screenOnly = full && surface === "screen";
-  const bar = useBar(screenOnly, mine);
-  const locked = useKeyboardLock(screenOnly && mine);
   const color = colorOf(agent);
+  const working = Boolean(view.facts?.working);
   // An action that failed, in place of the sub-line for a moment (`useSayFailed`).
   const { said, say } = useSaid();
+  const line = (setRef: (el: HTMLElement | null) => void) => (
+    <>
+      {said && (
+        <span key={said.at} className="cmp-said ac-iconline" role="alert">
+          <Icon name="alert" size={14} />
+          <span>{said.text}</span>
+        </span>
+      )}
+      <span ref={setRef} className="cmp-sub" hidden={said !== null} />
+    </>
+  );
+  const kept = view.ready && !view.forbidden && <KeptRunningButton agentId={agent.id} />;
   const close = () => {
-    setFull(false);
     onClose();
     if (!mine || !handoff) return;
     // The dialog is gone by the time the answer comes: a promise, not the mutation's own callbacks.
@@ -234,54 +180,66 @@ export function ComputerDialog({ agent, open, onClose }: { agent: Agent; open: b
       open={open}
       onOpenChange={(next) => !next && close()}
       title={t("agentComputer.title", g)}
-      leading={<AgentAvatar agentId={agent.id} name={agent.name} size="sm" />}
-      subtitle={
-        <>
-          {said && (
-            <span key={said.at} className="cmp-said ac-iconline" role="alert">
-              <Icon name="alert" size={14} />
-              <span>{said.text}</span>
-            </span>
-          )}
-          <span ref={setSub} className="cmp-sub" hidden={said !== null} />
-        </>
+      leading={
+        <span className="cmp-face">
+          <AgentAvatar agentId={agent.id} name={agent.name} size="sm" />
+        </span>
       }
+      subtitle={line(setHeadSub)}
       actions={
         <>
           {/* What the agent keeps running there (ADR 0176), whatever the stage shows. */}
-          {view.ready && !view.forbidden && <KeptRunningButton agentId={agent.id} />}
-          <span ref={setActs} className="cmp-acts ac-acts" />
+          {kept}
+          <span ref={setHeadActs} className="cmp-acts ac-acts" />
         </>
       }
       closeLabel={t("common.close")}
       size="full"
-      className={cx(
-        "cmp-dialog",
-        full && "is-full",
-        screenOnly && "is-screen-only",
-        bar === "none" && "is-bar-hidden",
-        bar !== "all" && "is-line-hidden",
-      )}
+      className={cx("cmp-dialog", full && "is-full")}
       onEscapeKeyDown={(e) => {
-        // Keyboard Lock in control: Esc is the computer's; holding it leaves full screen, as the browser says.
-        if (locked.current && document.fullscreenElement) e.preventDefault();
-        else if (full) {
-          e.preventDefault();
-          setFull(false);
-        } else if (dismissAsk) {
+        // In control Esc is the computer's: full screen has its own way out on the dock.
+        if (mine) e.preventDefault();
+        else if (dismissAsk) {
           e.preventDefault();
           dismissAsk();
-        } else if (mine) e.preventDefault();
+        } else if (full) {
+          e.preventDefault();
+          setFull(false);
+        }
       }}
     >
-      <SkyStrip color={color} muted={mine} moving={Boolean(view.facts?.working) && !mine} />
+      <SkyStrip className="cmp-strip" color={color} muted={mine} moving={working && !mine} />
       <ComputerStage
         agent={agent}
         view={view}
         surface={surface}
-        slots={{ sub, actions: acts, full, setFull, setAsk, say: (text) => say(text, true), picture }}
+        slots={{
+          sub: full ? dockSub : headSub,
+          actions: full ? dockActs : headActs,
+          foot: full ? foot : null,
+          full,
+          setFull,
+          setAsk,
+          say: (text) => say(text, true),
+          picture,
+        }}
         onLeave={close}
       />
+      {full && (
+        <ComputerDock
+          agent={agent}
+          name={name}
+          mine={mine}
+          line={line(setDockSub)}
+          kept={kept}
+          setActs={setDockActs}
+          setFoot={setFoot}
+          run={view.run}
+          onShrink={() => setFull(false)}
+          // Grown out of a card, its way out is back into it: no close beside it.
+          {...(from ? {} : { onClose: close })}
+        />
+      )}
     </Dialog>
   );
 }
@@ -336,7 +294,12 @@ export function ComputerStage({
   const paused = f?.edition === "selfhost" && machine && isPaused(machine, now) ? machine.paused : null;
   const waiting = waitingFor && isWaitingHandoff(waitingFor, now) ? waitingFor : null;
   const mine = controlledBy(f?.handoff, me.user.id);
-  const watching = f ? liveSubLine(t, f, { name: agent.name, person, nowMs: now }) : t("agentComputer.sub.watching");
+  // In full screen the dock's words after the name: who else holds the computer, or nothing (ADR 0058 §19).
+  const watching = slots.full
+    ? dockSubLine(t, f, { person })
+    : f
+      ? liveSubLine(t, f, { name: agent.name, person, nowMs: now })
+      : t("agentComputer.sub.watching");
   // A picture kept for a view that doesn't come (a cover took the stage) is for none that comes later.
   const kept = slots.picture;
   useLayoutEffect(() => {

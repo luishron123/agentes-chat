@@ -3681,17 +3681,6 @@
     "dayTitle": "Dagoverzicht",
     "suggestions_one": "{{count}} suggestie",
     "suggestions_other": "{{count}} suggesties",
-    "stat": {
-      "done": "runs voltooid",
-      "stuck": "liepen vast",
-      "waiting": "wachten op jou",
-      "budget": "van {{budget}} deze maand"
-    },
-    "worked": "Werkte",
-    "workedRuns_one": "{{name}} deed {{count}} klus in #{{channel}}",
-    "workedRuns_other": "{{name}} deed {{count}} klussen in #{{channel}}",
-    "workedTasks_one": "{{name}} sloot {{count}} taak",
-    "workedTasks_other": "{{name}} sloot {{count}} taken",
     "improve": "Te verbeteren",
     "needsYou": "Heeft jou nodig",
     "approvals": {
@@ -4553,7 +4542,6 @@
   "teamChecks": {
     "group": "Wat de agent niet herhaalde",
     "teammate": "Niet herhaald: <b>{{who}}</b> deed dit al {{when}} met {{target}}",
-    "self": "Niet herhaald: ik deed dit al {{when}} met {{target}}",
     "someone": "Niet herhaald: iemand in het team deed dit al {{when}} met {{target}}",
     "someonePersonal": "Niet herhaald: dit was al {{when}} gedaan met {{target}}",
     "inChannel": "in #{{channel}}",
@@ -4967,6 +4955,9 @@
     "working": "Bezig",
     "waiting": "Wacht op jou",
     "idle": "Inactief",
+    "inCall": "In een gesprek",
+    "inCallAt": "In een gesprek in #{{channel}}",
+    "inThisCall": "In het gesprek",
     "lower": {
       "online": "online",
       "away": "afwezig",
@@ -5709,7 +5700,8 @@
       "agent": "Stelt een nieuwe agent voor",
       "team": "Stelt een team voor",
       "firstTask": "Eerste taak",
-      "code": "Stelt een codesessie voor"
+      "code": "Stelt een codesessie voor",
+      "event": "Stelt een afspraak voor"
     },
     "kindDone": {
       "approval": "Vroeg om je goedkeuring",
@@ -5721,13 +5713,28 @@
       "proposal": "Stelde een wijziging voor",
       "agent": "Stelde een nieuwe agent voor",
       "team": "Stelde een team voor",
-      "code": "Stelde een codesessie voor"
+      "code": "Stelde een codesessie voor",
+      "event": "Stelde een afspraak voor"
     },
     "kindDoneOther": {
       "approval": "Vroeg om goedkeuring",
       "location": "Vroeg om een locatie",
       "browser": "Had iemand nodig in de browser",
       "desktop": "Had iemand nodig op de computer"
+    },
+    "card": {
+      "approval": "Verzoek om goedkeuring",
+      "secret": "Verzoek om een geheim",
+      "question": "Vraag",
+      "location": "Verzoek om locatie",
+      "browser": "Hulp in de browser",
+      "desktop": "Hulp op de computer",
+      "proposal": "Wijzigingsvoorstel",
+      "agent": "Nieuwe agent",
+      "team": "Nieuw team",
+      "firstTask": "Eerste taak",
+      "code": "Codesessie",
+      "event": "Voorstel voor een afspraak"
     },
     "waitingYou": "wacht op jou",
     "waitingFor": "wacht op {{name}}",
@@ -5746,6 +5753,7 @@
       "team": "<b>{{name}}</b> stelt een team voor",
       "firstTask": "<b>{{name}}</b> stelt een eerste taak voor",
       "code": "<b>{{name}}</b> stelt een codesessie voor",
+      "event": "<b>{{name}}</b> stelt een afspraak voor",
       "more": "+{{count}}",
       "here_one": "{{count}} wacht hier op jou",
       "here_other": "{{count}} wachten hier op jou",
@@ -5783,6 +5791,9 @@
     "askPlain": "Ik heb je akkoord nodig om door te gaan:",
     "askPlainOther": "Ik heb een akkoord nodig om door te gaan:",
     "seeDetails": "Details bekijken",
+    "hideDetails": "Details verbergen",
+    "command": "Opdracht",
+    "commandIn": "Opdracht in {{language}}",
     "notNow": "Niet nu",
     "askMany_one": "Ik heb je akkoord nodig om hiermee door te gaan:",
     "askMany_other": "Ik heb je akkoord nodig om met deze {{count}} door te gaan:",
@@ -5801,17 +5812,17 @@
     "always": {
       "button": "Altijd goedkeuren",
       "reads": "Lezen altijd goedkeuren",
-      "note": "Geldt vanaf nu voor {{actions}}, met elke waarde. Ongedaan maken: Tools en toegang, op de pagina van {{name}}.",
-      "noteTarget": "Geldt vanaf nu voor {{actions}}. Ongedaan maken: Tools en toegang, op de pagina van {{name}}.",
-      "noteCommand": "Geldt vanaf nu voor {{actions}} op de computer, met alle argumenten. Ongedaan maken: Tools en toegang, op de pagina van {{name}}.",
+      "note": "Geldt vanaf nu voor {{actions}}, met elke waarde. Ongedaan maken: Apps, op de pagina van {{name}}.",
+      "noteTarget": "Geldt vanaf nu voor {{actions}}. Ongedaan maken: Apps, op de pagina van {{name}}.",
+      "noteCommand": "Geldt vanaf nu voor {{actions}} op de computer, met alle argumenten. Ongedaan maken: Apps, op de pagina van {{name}}.",
       "computer": "Opdrachten op de computer",
-      "noteReads": "Geldt vanaf nu alleen voor lezen door {{actions}} in dit project ({{target}}). Wat gegevens wijzigt, blijft om goedkeuring vragen. Ongedaan maken: Tools en toegang, op de pagina van {{name}}.",
-      "noteReadsAll": "Geldt vanaf nu alleen voor lezen door {{actions}} via deze verbinding. Wat gegevens wijzigt, blijft om goedkeuring vragen. Ongedaan maken: Tools en toegang, op de pagina van {{name}}.",
+      "noteReads": "Geldt vanaf nu alleen voor lezen door {{actions}} in dit project ({{target}}). Wat gegevens wijzigt, blijft om goedkeuring vragen. Ongedaan maken: Apps, op de pagina van {{name}}.",
+      "noteReadsAll": "Geldt vanaf nu alleen voor lezen door {{actions}} via deze verbinding. Wat gegevens wijzigt, blijft om goedkeuring vragen. Ongedaan maken: Apps, op de pagina van {{name}}.",
       "readsRule": "Lezen door {{tool}}",
       "pushTo": "pushen naar {{branch}} in {{repo}}",
       "done": "Goedgekeurd. {{name}} vraagt hier niet meer om.",
-      "undoHere": "Ongedaan maken kan bij Tools en toegang, op de pagina van {{name}}.",
-      "undoHere_female": "Ongedaan maken kan bij Tools en toegang, op de pagina van {{name}}.",
+      "undoHere": "Ongedaan maken kan bij Apps, op de pagina van {{name}}.",
+      "undoHere_female": "Ongedaan maken kan bij Apps, op de pagina van {{name}}.",
       "open": "Openen",
       "routine": "Altijd in deze routine",
       "thisRoutine": "Deze routine",
@@ -5897,7 +5908,8 @@
       "leavesPersonal": "Gaat naar iemand anders · kan niet ongedaan worden gemaakt",
       "noUndo": "Kan niet ongedaan worden gemaakt",
       "revert": "Kan ongedaan worden gemaakt met een revert",
-      "unsent": "Blijft bij de concepten: er wordt niets verstuurd"
+      "unsent": "Blijft bij de concepten: er wordt niets verstuurd",
+      "computer": "Kan bestanden wijzigen op de computer waarop hij werkt"
     },
     "seeWholeText": "Hele tekst bekijken",
     "requestDetails": "Details van het verzoek",
@@ -5917,9 +5929,9 @@
       "unapproved": "Niemand keurde het op tijd goed, dus er is niets gedaan."
     },
     "titles": {
-      "run_code": "{{language}}-code uitvoeren",
+      "run_code": "Een opdracht uitvoeren",
       "upload_file": "{{path}} naar Drive sturen",
-      "run_skill_script": "Script {{path}} van de skill {{skill}} uitvoeren",
+      "run_skill_script": "De skill {{skill}} gebruiken",
       "post_message": "Posten in #{{channel}}",
       "request_permission": "Aanzetten: {{permission}}",
       "delete_branches_one": "{{count}} branch verwijderen in {{repo}}",
@@ -6004,7 +6016,8 @@
       "send": "Versturen"
     },
     "waiting": {
-      "title": "Wacht op jou"
+      "title": "Wacht op jou",
+      "hint": "Hier verschijnen goedkeuringsverzoeken, vragen en vermeldingen."
     },
     "working": {
       "title": "Nu bezig",
@@ -6064,13 +6077,25 @@
       "budget_low_other": "De budgetten van {{names}} zijn bijna op.",
       "computer_one": "{{names}} is offline terwijl agents wachten.",
       "computer_other": "{{names}} zijn offline terwijl agents wachten.",
+      "access_gap_one": "Je agents krijgen steeds dezelfde weigering van {{names}}. Opnieuw proberen verandert niets, dus geef toegang of zeg wie dat kan.",
+      "access_gap_other": "Je agents krijgen steeds dezelfde weigeringen van {{names}}. Opnieuw proberen verandert niets, dus geef toegang of zeg wie dat kan.",
+      "always_candidate_one": "Deze week heb je elk verzoek van {{names}} goedgekeurd en er geen geweigerd.",
+      "always_candidate_other": "Deze week heb je elk verzoek van {{names}} goedgekeurd en er geen geweigerd.",
+      "routines_orphaned_one": "{{names}} is gearchiveerd en de updates van zijn dashboards zijn gestopt. Geef ze aan een andere agent.",
+      "routines_orphaned_other": "{{names}} zijn gearchiveerd en de updates van hun dashboards zijn gestopt. Geef ze aan andere agents.",
+      "plan_limit_one": "{{names}} zat vandaag aan zijn limiet terwijl meerdere agents erop wachtten.",
+      "plan_limit_other": "{{names}} zaten vandaag aan hun limieten terwijl meerdere agents erop wachtten.",
       "ownSignIn": "{{cli}} op {{computer}}",
       "act": {
         "sign_in": "Opnieuw aanmelden",
         "held": "Account bekijken",
         "reconnect": "Opnieuw verbinden",
         "budget": "Budget verhogen",
-        "computer": "Van computer wisselen"
+        "computer": "Van computer wisselen",
+        "access": "Toegang bekijken",
+        "approvals": "Goedkeuringen instellen",
+        "routines": "Routines bekijken",
+        "plan": "AI-accounts bekijken"
       }
     },
     "docTitleUnread": "({{count}}) Postvak IN",
@@ -6927,7 +6952,7 @@
     "tabs": {
       "overview": "Overzicht",
       "instructions": "Instructies",
-      "access": "Tools en toegang",
+      "access": "Apps",
       "skills": "Skills",
       "memory": "Geheugen",
       "files": "Bestanden",
@@ -7801,8 +7826,8 @@
         "lead": "Schrijf zoals je het voor een nieuwe collega zou doen: wat te doen, wat te vermijden, wie om hulp te vragen."
       },
       "tools": {
-        "name": "Tools en toegang",
-        "title": "Tools en toegang",
+        "name": "Apps",
+        "title": "Apps",
         "leadNoAccess": "{{name}} begint zonder toegang tot de apps van de werkruimte.",
         "leadNoAccess_female": "{{name}} begint zonder toegang tot de apps van de werkruimte."
       },
@@ -10435,7 +10460,7 @@
       "deniedBy": "Geweigerd door {{name}} · {{time}}",
       "alwaysBy": "Toegestaan in deze missie door {{name}} · {{time}}: {{rules}}",
       "alwaysAgent": "Altijd goedkeuren voor deze agent",
-      "alwaysAgentHint": "Altijd goedkeuren voor deze agent staat {{kind}} toe met alle argumenten, in elke missie en elk gesprek. Ongedaan maken: Tools en toegang, op de pagina van de agent.",
+      "alwaysAgentHint": "Altijd goedkeuren voor deze agent staat {{kind}} toe met alle argumenten, in elke missie en elk gesprek. Ongedaan maken: Apps, op de pagina van de agent.",
       "alwaysAgentBy": "Toegestaan voor deze agent door {{name}} · {{time}}: {{kind}}",
       "state": {
         "allowed": "Goedgekeurd",
@@ -11224,6 +11249,13 @@
   },
   "calendar": {
     "title": "Agenda",
+    "create": "Maken",
+    "dayRoutines": "Routines voor deze dag",
+    "todayRoutines": "Routines van vandaag",
+    "allRoutines": "Alle routines bekijken",
+    "seeDayRoutines": "Alle {{total}} routines voor deze dag bekijken",
+    "next30": "Komende 30 dagen",
+    "emptyDay": "Niets gepland voor deze dag.",
     "prev": {
       "day": "Vorige dag",
       "week": "Vorige week",
@@ -14170,7 +14202,9 @@
     "reopen": "Opnieuw tonen",
     "answeredBy": "{{name}} koos",
     "failed": "Je keuze is niet verstuurd. Probeer het opnieuw.",
-    "tooLongFix": "Maak het antwoord korter."
+    "tooLongFix": "Maak het antwoord korter.",
+    "recommended": "Aanbevolen",
+    "goingWith": "Hiermee gaat het verder"
   },
   "drive": {
     "title": "Drive",
@@ -16393,6 +16427,9 @@
       "share_dashboard": "Dashboard delen",
       "create_widget": "Widget maken",
       "update_widget": "Widget bijwerken",
+      "read_widget": "Widget lezen",
+      "edit_widget": "Widget wijzigen",
+      "refresh_widget": "Widget bijwerken",
       "load_skill": "Skill openen",
       "read_skill_file": "Skillbestand lezen",
       "update_skill": "Skill bijwerken",
@@ -16577,7 +16614,8 @@
       "picked_one": "{{count}} agent gekozen",
       "picked_other": "{{count}} agents gekozen",
       "done": "Klaar",
-      "levelOf": "Toegang van {{name}}"
+      "levelOf": "Toegang van {{name}}",
+      "all": "Alles selecteren"
     },
     "adjust": "Aanpassen",
     "opening": "Pagina van {{name}} wordt geopend…",
@@ -16759,6 +16797,10 @@
     "done": {
       "title": "{{name}} gekoppeld",
       "everyone": "Elke agent kan het gebruiken.",
+      "some_one": "{{names}} kan het gebruiken.",
+      "some_other": "{{names}} kunnen het gebruiken.",
+      "someMore": "{{names}} en nog {{count}} kunnen het gebruiken.",
+      "nobody": "Nog geen agent kan het gebruiken.",
       "asks_one": "{{count}} actie vraagt om goedkeuring in de chat.",
       "asks_other": "{{count}} acties vragen om goedkeuring in de chat.",
       "adjust": "Aanpassen",
@@ -21599,7 +21641,7 @@
     },
     "request_public_link": {
       "label": "Openbare link aanvragen",
-      "description": "Vraagt je een openbare link te bevestigen voor een Drive-bestand, een map of de gedeelde Drive."
+      "description": "Vraagt je een openbare link naar één Drive-bestand te bevestigen."
     },
     "list_issues": {
       "label": "Taken bekijken",
@@ -22963,7 +23005,7 @@
       "outdated_female": "Werk agentes bij op {{computer}} om het scherm van {{name}} te zien.",
       "noScreen": "{{name}} heeft hier geen scherm om te tonen",
       "noScreen_female": "{{name}} heeft hier geen scherm om te tonen",
-      "noScreenHelp": "Sta het scherm of de browser toe bij Tools en toegang.",
+      "noScreenHelp": "Sta het scherm of de browser toe bij Apps.",
       "noComputer": "Kies een computer voor {{name}}.",
       "noComputer_female": "Kies een computer voor {{name}}.",
       "browserOff": "De browser van {{name}} staat uit op {{computer}}",
@@ -22973,7 +23015,7 @@
     },
     "closeAsk": "{{name}} wacht 2 min tot je terug bent.",
     "closeAsk_female": "{{name}} wacht 2 min tot je terug bent.",
-    "openAccess": "Tools en toegang openen",
+    "openAccess": "Apps openen",
     "kept": {
       "title": "Blijft draaien",
       "meta": "{{name}} · sinds {{since}} · {{until}}",
@@ -23463,6 +23505,13 @@
     "stopOnHome": "Van Start halen",
     "onHome": "Op Start",
     "onHomeDone": "Start toont nu dit dashboard",
+    "switch": "Van dashboard wisselen",
+    "seeAllBoards": "Alle dashboards bekijken",
+    "workspaceDefault": "Standaard van de werkruimte",
+    "makeDefault": "Instellen als standaard voor iedereen",
+    "clearDefault": "Standaard voor iedereen verwijderen",
+    "defaultHint": "Huidige en nieuwe leden zien dit dashboard op Start, tenzij ze een ander dashboard kiezen.",
+    "clearDefaultHint": "Leden die de standaard van de werkruimte volgen, zien weer Mijn start.",
     "groups": {
       "workspace": "Werkruimte",
       "roles": "Jouw rollen",
@@ -23844,14 +23893,9 @@
     "never": "Verloopt niet",
     "day": "24 uur",
     "file": "Iedereen met de link kan deze versie zonder inloggen bekijken en downloaden.",
-    "files": "Iedereen met de link kan de opgeslagen versies zonder inloggen bekijken en downloaden. Privébestanden, gesprekken en latere uploads blijven uitgesloten.",
-    "countLabel": "Te delen bestanden · {{total}}",
-    "empty": "Hier zijn geen bestanden die met de hele werkruimte worden gedeeld.",
-    "tooMany": "Kies een map met maximaal {{limit}} bestanden om via een link te delen.",
     "loading": "Link controleren",
     "failed": "Kan deze link niet controleren. Probeer het opnieuw.",
-    "review": "De selectie is gewijzigd. Controleer de bestanden voor je een nieuwe link maakt.",
-    "shared": "Gedeelde Drive",
+    "review": "Het bestand of de link is gewijzigd. Controleer dit voordat je een nieuwe link maakt.",
     "unavailable": "Deze link is niet beschikbaar",
     "unavailableText": "De link is mogelijk verlopen of ingetrokken. Vraag een nieuwe link aan.",
     "noPreview": "Download het bestand om het op je apparaat te openen.",

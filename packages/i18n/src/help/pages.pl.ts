@@ -443,9 +443,7 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
       {
         id: "permissions",
         heading: "Pamięć nie daje uprawnień",
-        blocks: [
-          "Nic w pamięci nie pozwala agentowi zrobić więcej. To, co może robić, określają jego **Narzędzia i dostęp**.",
-        ],
+        blocks: ["Nic w pamięci nie pozwala agentowi zrobić więcej. To, co może robić, określają jego **Aplikacje**."],
       },
       {
         id: "proposals",
@@ -472,14 +470,14 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Raz albo zawsze",
         blocks: [
           "Zatwierdzenie obejmuje jedno konkretne działanie, z jego wartościami. Jeśli agent cokolwiek zmieni, pyta ponownie.",
-          "**Zawsze zatwierdzaj** pozwala agentowi od teraz robić ten rodzaj działań z dowolnymi wartościami, bez pytania. Przy prośbie z rutyny **Zawsze w tej rutynie** robi to samo tylko dla tej rutyny. **Zawsze zatwierdzaj** jest w menu **⋯** prośby, a nie na samej karcie. Pojawia się tylko, dopóki agent jest na poziomie **Tylko to, co ryzykowne**, także przy scalaniu i wdrażaniu, ale nigdy przy wysyłkach ze skrzynki pocztowej (decyduje jej właściciel), przy prośbach, które agent sam postanowił do kogoś skierować, ani gdy uruchomienie rozpoczęło coś z zewnątrz, na przykład webhook rutyny. **Zawsze w tej rutynie** nie pojawia się przy scalaniu, wdrażaniu, wycofywaniu i podobnych. Aby to cofnąć, przejdź do **Narzędzia i dostęp** na stronie agenta albo do ustawień rutyny.",
+          "**Zawsze zatwierdzaj** pozwala agentowi od teraz robić ten rodzaj działań z dowolnymi wartościami, bez pytania. Przy prośbie z rutyny **Zawsze w tej rutynie** robi to samo tylko dla tej rutyny. **Zawsze zatwierdzaj** jest w menu **⋯** prośby, a nie na samej karcie. Pojawia się tylko, dopóki agent jest na poziomie **Tylko to, co ryzykowne**, także przy scalaniu i wdrażaniu, ale nigdy przy wysyłkach ze skrzynki pocztowej (decyduje jej właściciel), przy prośbach, które agent sam postanowił do kogoś skierować, ani gdy uruchomienie rozpoczęło coś z zewnątrz, na przykład webhook rutyny. **Zawsze w tej rutynie** nie pojawia się przy scalaniu, wdrażaniu, wycofywaniu i podobnych. Aby to cofnąć, przejdź do **Aplikacje** na stronie agenta albo do ustawień rutyny.",
         ],
       },
       {
         id: "tool-levels",
         heading: "Każde narzędzie podłączonej aplikacji",
         blocks: [
-          "Każde narzędzie aplikacji podłączonej przez adres ma własny poziom, który wybierasz w **Ustawienia\u00a0›\u00a0Aplikacje**, przy narzędziach tego połączenia. Na stronie agenta **Narzędzia i dostęp** pokazuje, z jakich aplikacji i narzędzi może korzystać.",
+          "Każde narzędzie aplikacji podłączonej przez adres ma własny poziom, który wybierasz w **Ustawienia\u00a0›\u00a0Aplikacje**, przy narzędziach tego połączenia. Na stronie agenta **Aplikacje** pokazuje, z jakich aplikacji i narzędzi może korzystać.",
           {
             list: [
               "**Tylko patrzy**: czyta i niczego nie zmienia. Nigdy nie pyta.",

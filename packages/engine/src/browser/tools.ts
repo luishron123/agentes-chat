@@ -127,6 +127,7 @@ import {
   COMMAND_SECONDS,
   LOOK,
   OPEN_SECONDS,
+  OPENED_PAGE,
   observationOf,
   type VaultTyping,
 } from "./surface";
@@ -1534,7 +1535,7 @@ export function createBrowserToolSource(
   const definitions: ToolDefinition[] = [
     tool(
       "browser_do",
-      `${BROWSER_TOOL_INFO.browser_do.description} ${APP_TOOLS_FIRST} For search results use web_search, not a search engine here. A cookie or consent banner is yours to handle without asking: pick "Reject all" or "Only necessary" when offered, else accept, and go on; never report one as a blocker. The fastest way to use the browser: write the whole task as \`steps\` in one call, from the \`open\` to the last click and wait, the way you'd do it by hand. You don't need to have seen a page to plan on it: name each target in words (\`the Email field\`, \`Export\`) and it is found on the page as it is at that step, even pages the plan reaches on its way. Give \`expect\` on steps whose result matters (\`signed in\`, \`the order is confirmed\`): it's checked, and the plan stops at the first step that fails or doesn't show what you expected, telling you why and what's on the page then, so you can go on from there. To report what the page says at the end, finish with a \`read\` step and \`find\` (\`the status message\`). ${changes}`,
+      `${BROWSER_TOOL_INFO.browser_do.description} ${APP_TOOLS_FIRST} For search results use web_search, not a search engine here. Cookie and consent banners are accepted for you as pages open; one still in the way is yours to accept without asking ("Accept all"), never a blocker. The fastest way to use the browser: write the whole task as \`steps\` in one call, from the \`open\` to the last click and wait, the way you'd do it by hand. You don't need to have seen a page to plan on it: name each target in words (\`the Email field\`, \`Export\`) and it is found on the page as it is at that step, even pages the plan reaches on its way. Give \`expect\` on steps whose result matters (\`signed in\`, \`the order is confirmed\`): it's checked, and the plan stops at the first step that fails or doesn't show what you expected, telling you why and what's on the page then, so you can go on from there. To report what the page says at the end, finish with a \`read\` step and \`find\` (\`the status message\`). ${changes}`,
       {
         type: "object",
         properties: { steps: { type: "array", minItems: 1, maxItems: MAX_PLAN_STEPS, items: STEP_SCHEMA } },
@@ -1729,7 +1730,7 @@ export function createBrowserToolSource(
     ),
     step(
       "browser_click",
-      `${BROWSER_TOOL_INFO.browser_click.description} A banner or dialog in the way (cookies, a pop-up) is closed first when it clearly can be (a cookie banner: "Reject all" or "Only necessary" when offered, else accept). ${changes}`,
+      `${BROWSER_TOOL_INFO.browser_click.description} A banner or dialog in the way (cookies, a pop-up) is closed first when it clearly can be (a cookie banner is accepted). ${changes}`,
       targetSchema(),
       (input) => ({ do: "click", target: str(input.target) }),
     ),
@@ -2050,10 +2051,11 @@ export function createBrowserToolSource(
     if (!hub || !(await mayBrowse(ctx))) return null;
     const linked = await linkFor(ctx, { own: true });
     if (!linked.ok) return null;
-    const [opened, look] = await linked.link.batch([
-      { command: "open", args: [url], timeoutSeconds: OPEN_SECONDS },
-      { command: "snapshot", args: [], timeoutSeconds: COMMAND_SECONDS },
-    ]);
+    // A cookie wall (Google's consent, from an exit in Europe) is accepted before the page is read.
+    const commands = [{ command: "open", args: [url], timeoutSeconds: OPEN_SECONDS }, ...OPENED_PAGE, LOOK];
+    const replies = await linked.link.batch(commands);
+    const opened = replies[0];
+    const look = replies.length === commands.length ? replies.at(-1) : undefined;
     // The agent has a browser, the page didn't open (a site off its list, a timeout): an empty page, so a search
     // tries its next engine.
     if (!opened?.ok || !look?.ok) return { text: "", url: null };

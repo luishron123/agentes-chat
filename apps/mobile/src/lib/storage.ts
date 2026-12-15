@@ -51,6 +51,8 @@ export const STORED = {
   homeSectorsCollapsed: "home-sectors-collapsed",
   /** Which of Conversas' parts show and in what order (JSON `HomeLayout`, Você › Personalizar Conversas); none: all. */
   homeLayout: "home-layout",
+  /** The phone's Home Screen choices by place, person and workspace. No card data (ADR 0307). */
+  homeWidgets: "home-widgets",
   /** The Threads list's sections the person collapsed (JSON list). */
   threadsCollapsed: "threads-collapsed",
   /** Agentes' groups the person collapsed, in every workspace (JSON list of group ids). */

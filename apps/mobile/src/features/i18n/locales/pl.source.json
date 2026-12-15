@@ -841,9 +841,6 @@
   "chat.thread": {
     "value": "Thread"
   },
-  "chat.closed": {
-    "value": "closed"
-  },
   "chat.options": {
     "value": "Options"
   },
@@ -6748,6 +6745,33 @@
   },
   "dashboards.widget.titleSaved": {
     "value": "Title saved"
+  },
+  "dashboards.widget.screenAdd": {
+    "value": "Add to Home Screen"
+  },
+  "dashboards.widget.screenTitle": {
+    "value": "Home Screen widget"
+  },
+  "dashboards.widget.screenPrivacy": {
+    "value": "This widget will appear in your phone’s widget gallery. Anyone who sees your Home Screen can read its data."
+  },
+  "dashboards.widget.screenAllow": {
+    "value": "Allow this widget"
+  },
+  "dashboards.widget.screenStop": {
+    "value": "Stop showing data"
+  },
+  "dashboards.widget.screenIos": {
+    "value": "Touch and hold an empty spot on the Home Screen. Tap Edit, then Add Widget, or tap +. Search for agentes and add the widget."
+  },
+  "dashboards.widget.screenChoose": {
+    "value": "To choose what it shows, touch and hold the widget and tap Edit Widget."
+  },
+  "dashboards.widget.screenLatest": {
+    "value": "This iPhone shows the last widget you allowed."
+  },
+  "dashboards.widget.screenAndroid": {
+    "value": "Touch and hold an empty spot on the Home Screen. Tap Widgets, find agentes and choose your widget."
   },
   "dashboards.example.stats1": {
     "value": "Visitors"

@@ -347,7 +347,6 @@
     "repliesWord_other": "返信",
     "dayAt": "{{day}} {{time}}",
     "thread": "スレッド",
-    "closed": "終了",
     "options": "オプション",
     "profile": "プロフィール",
     "here_other": "{{count}}人が参加中",
@@ -2650,7 +2649,16 @@
       "routine": "ルーティン",
       "title": "タイトル",
       "titlePlaceholder": "ウィジェットの短い名前",
-      "titleSaved": "タイトルを保存しました"
+      "titleSaved": "タイトルを保存しました",
+      "screenAdd": "ホーム画面に追加",
+      "screenTitle": "ホーム画面のウィジェット",
+      "screenPrivacy": "このウィジェットはスマートフォンのウィジェットギャラリーに表示されます。ホーム画面が見える人はデータを読めます。",
+      "screenAllow": "このウィジェットを許可",
+      "screenStop": "データを非表示にする",
+      "screenIos": "ホーム画面の何もない場所を長押しします。「編集」から「ウィジェットを追加」を選ぶか、＋をタップします。agentes を検索し、ウィジェットを追加します。",
+      "screenChoose": "表示する内容を選ぶには、ウィジェットを長押しして「ウィジェットを編集」をタップします。",
+      "screenLatest": "このiPhoneには最後に許可したウィジェットが表示されます。",
+      "screenAndroid": "ホーム画面の何もない場所を長押しします。「ウィジェット」をタップし、agentes を検索してウィジェットを選んでください。"
     },
     "example": {
       "stats1": "訪問者",

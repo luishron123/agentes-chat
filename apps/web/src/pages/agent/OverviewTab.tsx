@@ -9,6 +9,7 @@ import { AgentSetupCard } from "@/components/AgentSetup";
 import { SignedOutLines } from "@/components/NoAi";
 import { useOrg } from "@/components/org-context";
 import { ownsOrManages } from "@/lib/agent-edit";
+import { AppsCard } from "./AppsCard";
 import { CardHead, useAgentEdit } from "./context";
 import { Ficha } from "./Ficha";
 import { RunIcon, runWhere } from "./pieces";
@@ -20,7 +21,7 @@ const DOES_PREVIEW = 280;
 const RECENT = 3;
 
 /**
- * Overview, one column: what waits on someone, what it does, the Ficha (how it works and who it works with, each
+ * Overview, one column: what waits on someone, what it does, the apps it may use, the Ficha (how it works and who it works with, each
  * row opening its dialog) and its recent work.
  */
 export function OverviewTab() {
@@ -83,6 +84,8 @@ export function OverviewTab() {
             <p className="muted">{t("agent.noInstructions", g)}</p>
           )}
         </Card>
+
+        <AppsCard />
 
         <div className="agp-col agp-overview__side">
           <Ficha />

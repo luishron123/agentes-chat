@@ -155,7 +155,9 @@ describe("Calendário > Novo evento", () => {
     "week navigation and Novo evento",
     async () => {
       await go("calendar");
-      const label = () => document.querySelector(".ac-pagehead__meta")?.textContent;
+      await click(screen().getByRole("radio", { name: "Semana" }));
+      await settle(4);
+      const label = () => document.querySelector(".cal-period")?.textContent;
       // The week grid only: Próximos lists this week's daily until it ends, whatever week is shown.
       const daily = () =>
         within(screen().getByRole("region", { name: "Grade do calendário" })).queryByRole("button", {
@@ -171,7 +173,10 @@ describe("Calendário > Novo evento", () => {
       await settle(4);
       expect(label()).toBe(now);
 
-      await click(screen().getByRole("button", { name: "Novo evento" }));
+      await key(screen().getByRole("button", { name: "Criar" }), "Enter");
+      await settle(3);
+      await click(screen().getByRole("menuitem", { name: /Novo evento/ }));
+      await settle(4);
       const dialog = screen().getByRole("dialog", { name: "Novo evento" });
       await type(within(dialog).getByLabelText("Título"), "Planejamento da sprint");
       // Our time select: type and confirm with Enter (no native time input).
@@ -265,7 +270,7 @@ describe("Calendário > arrastar para criar", () => {
   test.skipIf(!process.env.RUN_NEW_EVENT)(
     "a drag on an empty column opens Novo evento with that slot",
     async () => {
-      await go("calendar");
+      await go("calendar?view=week");
       const col = document.querySelector(`[data-day="${toYmd(new Date())}"]`) as HTMLElement;
       await act(async () => fireEvent.pointerDown(col, { clientX: 5, clientY: 14 * 44, button: 0 }));
       await act(async () => fireEvent.pointerMove(window, { clientX: 5, clientY: 15 * 44 }));

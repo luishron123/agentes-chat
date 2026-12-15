@@ -209,15 +209,6 @@ html[data-window-buttons]:not([data-system-bar], [data-fullscreen]) .onbw__top {
   }
 }
 
-/* The agent's computer at full size fills the window, title bar included, with the window's buttons drawn over its
-   head. Unless the page really went full screen (the engine's, or the system's), it fills the room under the bar,
-   as the computer's window already centres in it. Outranks computer.css' `.ac-dialog.cmp-dialog.is-full`. */
-html[data-desktop="mac"]:not([data-fullscreen], :fullscreen) .cmp-dialog.is-full,
-html[data-window-buttons]:not([data-system-bar], [data-fullscreen], :fullscreen) .cmp-dialog.is-full {
-  top: var(--titlebar-h);
-  height: auto;
-}
-
 /*
  * An app, not a page: the interface's own words don't select (messages, pages and
  * fields still do), buttons keep the Mac's arrow (links keep the hand), nothing of the interface drags out

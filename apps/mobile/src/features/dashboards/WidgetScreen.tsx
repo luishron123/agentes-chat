@@ -47,6 +47,8 @@ import { ToastAnchorInView } from "@/ui/Toast";
 import { openAgentEdit } from "../agents/AgentEditScreen";
 import { openAgentAi } from "../ai/AgentAiScreen";
 import { openComputer } from "../computer/AgentComputerRow";
+import { HomeWidgetRow } from "../home-widgets/HomeWidgetRow";
+import { homeWidgets } from "../home-widgets/store";
 import { boardHref, routineHref } from "../links/logic";
 import { useFailed } from "../routines/hooks";
 import { useDirectory, useOrgId, useOwnsAgent, usePullRefresh } from "../shared/hooks";
@@ -108,6 +110,7 @@ function Detail({ widget: w, refetch }: { widget: WidgetDetail; refetch: () => P
   const aiWay = useWidgetAiWay(needsAi ? w.agentId : null, w.failure?.detail);
   const pick = usePickMenu();
   const home = w.dashboard.kind === "home";
+  const screen = w.draft ? null : homeWidgets;
   // A refresh that waits stands still: Update now on it goes on now, or says why it can't.
   const waiting = widgetWaiting(w, words.now);
   const status = widgetCardStatus(w, words.now);
@@ -292,17 +295,20 @@ function Detail({ widget: w, refetch }: { widget: WidgetDetail; refetch: () => P
               ) : null
             ) : null}
 
-            {w.canEdit ? (
+            {screen || w.canEdit ? (
               <>
                 <View style={styles.gap} />
                 <GroupedList>
-                  <GroupedRow
-                    icon="pen"
-                    label={t("mobile.dashboards.widget.title")}
-                    value={shown}
-                    chevron
-                    onPress={() => router.push(widgetEditHref(w.id, "title"))}
-                  />
+                  {screen ? <HomeWidgetRow store={screen} widget={w} /> : null}
+                  {w.canEdit ? (
+                    <GroupedRow
+                      icon="pen"
+                      label={t("mobile.dashboards.widget.title")}
+                      value={shown}
+                      chevron
+                      onPress={() => router.push(widgetEditHref(w.id, "title"))}
+                    />
+                  ) : null}
                 </GroupedList>
               </>
             ) : null}

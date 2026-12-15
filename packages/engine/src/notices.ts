@@ -124,6 +124,29 @@ export const SELF_REPORT_NOTICES: readonly NoticeKind[] = [
   "talker_reply",
 ];
 
+/**
+ * Notices that wake an agent on a timer it set itself (its follow-up). No other agent is in that loop: the run one
+ * starts goes on at the depth of the run that set it, hop 2 at least (`wakeHop`) and is no run agents started on their own in
+ * its stretch (`stretchStop`), whose run limit is there to stop agents waking each other. Its spend still counts,
+ * and so do its timer runs, against `STRETCH.selfWakes`.
+ */
+export const SELF_WAKE_NOTICES: readonly NoticeKind[] = ["follow_up"];
+
+/** Whether `message` is a timer `agentId` set for itself (`SELF_WAKE_NOTICES`), written as that agent. */
+export const isSelfWake = (
+  message: { authorAgentId: string | null; meta?: Record<string, unknown> | null },
+  agentId: string,
+) =>
+  message.authorAgentId === agentId &&
+  SELF_WAKE_NOTICES.includes((message.meta?.notice as { kind?: unknown } | undefined)?.kind as NoticeKind);
+
+/** The same, in SQL, on a message row `m` for the agent `agentId` (`sql\`r.agent_id\``). */
+export const selfWakeSql = (m: SQL, agentId: SQL): SQL =>
+  sql`(${m}.author_agent_id = ${agentId} and coalesce(${m}.meta->'notice'->>'kind', '') in (${sql.join(
+    SELF_WAKE_NOTICES.map((k) => sql`${k}`),
+    sql`, `,
+  )}))`;
+
 /** Agent-only or quiet, in SQL, on a message's `meta`: left out of previews, unread counts and thread activity. */
 export const quietNoticeSql = (meta: SQL): SQL =>
   sql`(${agentOnlyNoticeSql(meta)} or coalesce(${meta}->'notice'->>'kind', '') in (${sql.join(
@@ -208,7 +231,7 @@ export function handoffGuidance(report: string | undefined, personal = false) {
  * to do first about a part that couldn't be finished.
  */
 export const HANDED_BACK_GUIDANCE =
-  "Everything you handed off in that turn is back (each reply is above). Tell the people here once what came of it: what each one did, where it is, what is left and who has it. If one couldn't finish, decide first: hand it again with what was missing, give it to another agent, or say what was tried and what is left.";
+  "Everything you handed off in that turn is back (each reply is above). Tell the people here once what came of it: what each one did, where it is, what is left and who has it. If one needs a person's answer to go on, ask it yourself, with its choices and the one it recommends, and hand their answer back to it. If one couldn't finish, decide first: hand it again with what was missing, give it to another agent, or say what was tried and what is left.";
 
 /**
  * When every colleague already posted its own result to the people here (`refs.home`): the agent wakes to go on with
@@ -248,7 +271,7 @@ function handedGuidance(refs: Record<string, string>, atWork: boolean) {
 
 /** The same, when colleagues of that turn still wait on a person or their computer (`pending`: their handles). */
 export const handedBackPartly = (pending: string) =>
-  `Part of what you handed off in that turn is back (each reply is above). Still out, waiting on a person or a computer: ${pending}. Tell the people here once what came of the parts that are back, and who still has the rest: what comes of it reaches you here by itself. If one couldn't finish, decide first: hand it again with what was missing, give it to another agent, or say what was tried and what is left.`;
+  `Part of what you handed off in that turn is back (each reply is above). Still out, waiting on a person or a computer: ${pending}. Tell the people here once what came of the parts that are back, and who still has the rest: what comes of it reaches you here by itself. If one needs a person's answer to go on, ask it yourself, with its choices and the one it recommends, and hand their answer back to it. If one couldn't finish, decide first: hand it again with what was missing, give it to another agent, or say what was tried and what is left.`;
 
 /**
  * How the right hand's turn woken by news of a task it handed over tells the person it was for (`right-hand-follow.ts`):

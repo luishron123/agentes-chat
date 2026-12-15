@@ -244,3 +244,25 @@ only" line of the 2026-12-09 addendum (3).
 the person's own words, as if typed in the app (ADR 0250, amendment of 2026-12-13), so an agent may set a routine, a
 rule or a memory from them as from the app. A `write`-only connection's messages stay outside content as §7 says.
 `meta.via` and the "sent through" line are unchanged. `add_memory` (addendum of 2026-11-02 §5) is unchanged.
+
+## Addendum (2026-12-14): who sees and edits a wiki page or folder, read and set
+
+The wiki's "Acesso" dialog sets who sees a page or a folder and who edits among them, for people, roles and agents.
+Through `/mcp` the who-sees half was there (`knowledge` `wiki_audience`, `wiki_folder_audience`), but which agents edit
+was always "every agent that reads", and nothing read the access back, so a connection had to send the person to the
+dialog. A connection is meant to be as autonomous as the person in the app, so:
+
+1. **Set.** `knowledge` `wiki_audience` and `wiki_folder_audience` take `agent_editor_ids` beside `editors`, and any
+   of `role_ids`, `user_ids`, `agent_ids`, `editors`, `agent_editor_ids` may be null (everyone). They pass what the
+   app's routes pass: a folder call sets the folder's whole access, as the dialog's Save (an omitted list is
+   everyone); a page call keeps the page's agents when `agent_ids` is omitted, and its editors when both `editors` and
+   `agent_editor_ids` are, so changing who sees alone still needs only to edit the page. Who sees is always said
+   (`everyone`, or `role_ids` or `user_ids`): a default would open a page or close it. Same engine calls
+   (`setWikiPageAudience`, `setWikiFolderAudience`), so the same people may (choosing agents or editors, and any
+   folder, takes `edit_wiki` and `manage_roles`), the same checks hold (keep yourself in, only narrower than the
+   folder above) and the same `wiki.page_*`/`wiki.folder_*` audit rows are written, beside the app's `apps.updated`.
+2. **Read.** `read_wiki_page` answers `access` (`everyone`, `role_ids`, `user_ids`, `agent_ids`, `editors`,
+   `agent_editor_ids`, null = everyone, and `follows_folder`), in the fields the writes take. `list_wiki_pages` with
+   `folder` answers `folder_access` (`own` and the closest limited folder `above`, as the dialog shows them) to the
+   people who may open the folder's dialog, and leaves it out for the others (`getWikiFolderAudience`).
+3. **Budget.** The field details live in `describe_actions`; `tools/list` grew by 49 characters, under §7's budget.

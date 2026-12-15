@@ -25,7 +25,6 @@ import {
   teamWeekRowPlace,
   teamWeekRowState,
   teamWeekRowText,
-  teamWeekShowsCounts,
   teamWeekTitleKey,
   weekDay,
 } from "../src/lib/team-week";
@@ -490,11 +489,7 @@ test("mark and apply: what opens a place stays a row, the rest under each agent'
   expect(teamWeekApplyLabel(tOf("en"), howtos)).toBe("Make 2 skills");
 });
 
-test("the day's card draws no counts, and a row put away by Menos disso says how to bring it back", () => {
-  expect(teamWeekShowsCounts({ period: "day" })).toBe(false);
-  expect(teamWeekShowsCounts({ period: "week" })).toBe(true);
-  // A card from before the two were told apart is the week's.
-  expect(teamWeekShowsCounts({})).toBe(true);
+test("a row put away by Menos disso says how to bring it back", () => {
   const row = { id: "howto:1", kind: "howto", agentId: "a", itemId: "i", title: "t", uses: 3 } as const;
   const at = { byUserId: "u", at: "2026-11-06T12:00:00Z" };
   expect(teamWeekEndedKey({ less: { [row.id]: at } }, row, "skipped")).toBe("teamWeek.lessDone");

@@ -222,7 +222,7 @@ export function ChatDock({
   if (PERF_BENCH) markChatOpening("dock");
   const { t } = useTranslation();
   const room = useFoldRoom();
-  // With an agent, the send button in its color, as its requests' main button (`actionTone`); the ink elsewhere.
+  // With an agent, the send button in its color for actions (`actionTone`); the ink elsewhere.
   const sendTone = useMemo(() => (dmAgent ? actionTone(agentLook(dmAgent).color) : undefined), [dmAgent]);
   // Someone works here and the conversation ends with its line, docked right over the box (`ChatScreen`'s
   // `lineDocked`), the end in view: the box's soft edge starts at its top, so the line over it reads sharp. Read

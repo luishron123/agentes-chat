@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type {
   CallParticipantKind,
   CallRecapCard,
@@ -118,4 +119,18 @@ export function voiceNames(
     out.set(v.id, { word, n: (counts.get(word) ?? 0) > 1 ? n : null });
   }
   return out;
+}
+
+/**
+ * Someone's call in words, for a member row or a profile card: "In the call" in the call's own channel (`here`), "In a
+ * call in #standup" where its channel is named to me (`channelName`), else "In a call" (a DM, or a channel I don't see).
+ */
+export function inCallWords(
+  t: TFunction,
+  where: { channelId: string | null },
+  channelName: string | undefined,
+  here?: string,
+): string {
+  if (here && where.channelId === here) return t("presence.inThisCall");
+  return where.channelId && channelName ? t("presence.inCallAt", { channel: channelName }) : t("presence.inCall");
 }

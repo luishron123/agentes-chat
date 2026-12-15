@@ -25,7 +25,7 @@ import {
 } from "@/ui";
 import { router } from "@/ui/navigation";
 import { SHEET_TOP } from "@/ui/Sheet";
-import { CardSky, useAskTint } from "../chat/asks";
+import { CardSky } from "../chat/asks";
 import { useApprovalAnswer } from "../chat/cards";
 import { markedParts, parseInline } from "../chat/logic";
 import { Spans } from "../chat/MessageSpans";
@@ -60,8 +60,8 @@ const ANDROID = Platform.OS === "android";
  * close; the agent's own words; what it does and where (the card's heading, a step quieter); its one warning; what
  * will change, drawn small and cut (an email, the text it writes) with "See the whole text ›" opening it whole; then
  * plain rows, "Always approve" as a switch where its kind allows it and "Request details ›" (the values it runs with,
- * where it came from, who may decide and, for who manages its agent, when that agent asks); then "Approve" in the
- * agent's color (held for high risk) and "Refuse" as its words. Two sizes of text (the body's and the subhead's), one
+ * where it came from, who may decide and, for who manages its agent, when that agent asks); then "Approve", the kit's
+ * ink (held for high risk), and "Refuse" beside it. Two sizes of text (the body's and the subhead's), one
  * weight but on the buttons, one margin. Nothing counts down here.
  *
  * Decided, the same sheet says it in the past ("Ada asked for your approval"), keeps what it does and what changed,
@@ -176,7 +176,6 @@ function Request({
   const roles = useOwnerRoles();
   const toast = useToast();
   const decide = useDecideApproval(orgId);
-  const tint = useAskTint(a.agentId);
   const [reason, setReason] = useState("");
   const [always, setAlways] = useState(false);
   const g = genderOf(name);
@@ -312,7 +311,7 @@ function Request({
                 a sheet of their own over this one. */}
             <GroupedRow
               key="details"
-              label={t("approval.requestDetails")}
+              label={t("approval.seeDetails")}
               chevron
               onPress={() => router.push(`/approval-details/${a.id}`)}
             />
@@ -321,12 +320,11 @@ function Request({
       </Change>
       {pending ? (
         a.canDecide ? (
-          // The request card's decision at the sheet's size: Approve in the agent's color (held for high risk), then
-          // Refuse as its words; what the card's ⋯ holds is above ("Always approve") and in the details.
+          // The request's decision at the sheet's size: Approve, the kit's ink (held for high risk), and Refuse beside
+          // it; what the card's ⋯ holds is above ("Always approve") and in the details.
           <View style={styles.decision}>
             <ApprovalDecision
               size="md"
-              tint={tint}
               high={high}
               label={
                 high

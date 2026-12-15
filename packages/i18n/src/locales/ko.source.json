@@ -9159,33 +9159,6 @@
       "other": "{{count}} suggestions"
     }
   },
-  "teamWeek.stat.done": {
-    "value": "runs finished"
-  },
-  "teamWeek.stat.stuck": {
-    "value": "got stuck"
-  },
-  "teamWeek.stat.waiting": {
-    "value": "wait for you"
-  },
-  "teamWeek.stat.budget": {
-    "value": "of {{budget}} this month"
-  },
-  "teamWeek.worked": {
-    "value": "Worked"
-  },
-  "teamWeek.workedRuns": {
-    "value": {
-      "one": "{{name}} did {{count}} job in #{{channel}}",
-      "other": "{{name}} did {{count}} jobs in #{{channel}}"
-    }
-  },
-  "teamWeek.workedTasks": {
-    "value": {
-      "one": "{{name}} closed {{count}} task",
-      "other": "{{name}} closed {{count}} tasks"
-    }
-  },
   "teamWeek.improve": {
     "value": "To improve"
   },
@@ -11130,9 +11103,6 @@
   "teamChecks.teammate": {
     "value": "Didn't repeat: <b>{{who}}</b> already did this with {{target}} {{when}}"
   },
-  "teamChecks.self": {
-    "value": "Didn't repeat: I already did this with {{target}} {{when}}"
-  },
   "teamChecks.someone": {
     "value": "Didn't repeat: someone on the team already did this with {{target}} {{when}}"
   },
@@ -12178,6 +12148,15 @@
   },
   "presence.idle": {
     "value": "Idle"
+  },
+  "presence.inCall": {
+    "value": "In a call"
+  },
+  "presence.inCallAt": {
+    "value": "In a call in #{{channel}}"
+  },
+  "presence.inThisCall": {
+    "value": "In the call"
   },
   "presence.lower.online": {
     "value": "online"
@@ -14009,6 +13988,9 @@
   "ask.kind.code": {
     "value": "Suggests a code session"
   },
+  "ask.kind.event": {
+    "value": "Proposes an event"
+  },
   "ask.kindDone.approval": {
     "value": "Asked for your approval"
   },
@@ -14039,6 +14021,9 @@
   "ask.kindDone.code": {
     "value": "Suggested a code session"
   },
+  "ask.kindDone.event": {
+    "value": "Proposed an event"
+  },
   "ask.kindDoneOther.approval": {
     "value": "Asked for approval"
   },
@@ -14050,6 +14035,42 @@
   },
   "ask.kindDoneOther.desktop": {
     "value": "Needed someone on the computer"
+  },
+  "ask.card.approval": {
+    "value": "Approval request"
+  },
+  "ask.card.secret": {
+    "value": "Secret request"
+  },
+  "ask.card.question": {
+    "value": "Question"
+  },
+  "ask.card.location": {
+    "value": "Location request"
+  },
+  "ask.card.browser": {
+    "value": "Help in the browser"
+  },
+  "ask.card.desktop": {
+    "value": "Help on the computer"
+  },
+  "ask.card.proposal": {
+    "value": "Change proposal"
+  },
+  "ask.card.agent": {
+    "value": "New agent"
+  },
+  "ask.card.team": {
+    "value": "New team"
+  },
+  "ask.card.firstTask": {
+    "value": "First task"
+  },
+  "ask.card.code": {
+    "value": "Code session"
+  },
+  "ask.card.event": {
+    "value": "Event proposal"
   },
   "ask.waitingYou": {
     "value": "waiting for you"
@@ -14098,6 +14119,9 @@
   },
   "ask.bar.code": {
     "value": "<b>{{name}}</b> suggests a code session"
+  },
+  "ask.bar.event": {
+    "value": "<b>{{name}}</b> proposes an event"
   },
   "ask.bar.more": {
     "value": "+{{count}}"
@@ -14171,6 +14195,15 @@
   "approval.seeDetails": {
     "value": "See details"
   },
+  "approval.hideDetails": {
+    "value": "Hide details"
+  },
+  "approval.command": {
+    "value": "Command"
+  },
+  "approval.commandIn": {
+    "value": "Command in {{language}}"
+  },
   "approval.notNow": {
     "value": "Not now"
   },
@@ -14217,22 +14250,22 @@
     "value": "Always approve reads"
   },
   "approval.always.note": {
-    "value": "Covers {{actions}} from now on, with any values. To undo: Tools and access, on {{name}}'s page."
+    "value": "Covers {{actions}} from now on, with any values. To undo: Apps, on {{name}}'s page."
   },
   "approval.always.noteTarget": {
-    "value": "Covers {{actions}} from now on. To undo: Tools and access, on {{name}}'s page."
+    "value": "Covers {{actions}} from now on. To undo: Apps, on {{name}}'s page."
   },
   "approval.always.noteCommand": {
-    "value": "Covers {{actions}} on the computer from now on, with any arguments. To undo: Tools and access, on {{name}}'s page."
+    "value": "Covers {{actions}} on the computer from now on, with any arguments. To undo: Apps, on {{name}}'s page."
   },
   "approval.always.computer": {
     "value": "Commands on the computer"
   },
   "approval.always.noteReads": {
-    "value": "Covers only reads by {{actions}} in this project ({{target}}) from now on. Anything that changes data still asks. To undo: Tools and access, on {{name}}'s page."
+    "value": "Covers only reads by {{actions}} in this project ({{target}}) from now on. Anything that changes data still asks. To undo: Apps, on {{name}}'s page."
   },
   "approval.always.noteReadsAll": {
-    "value": "Covers only reads by {{actions}} on this connection from now on. Anything that changes data still asks. To undo: Tools and access, on {{name}}'s page."
+    "value": "Covers only reads by {{actions}} on this connection from now on. Anything that changes data still asks. To undo: Apps, on {{name}}'s page."
   },
   "approval.always.readsRule": {
     "value": "Reads by {{tool}}"
@@ -14244,7 +14277,7 @@
     "value": "Approved. {{name}} won't ask for this again."
   },
   "approval.always.undoHere": {
-    "value": "To undo it, go to Tools and access, on {{name}}'s page."
+    "value": "To undo it, go to Apps, on {{name}}'s page."
   },
   "approval.always.open": {
     "value": "Open"
@@ -14474,6 +14507,9 @@
   "approval.warning.unsent": {
     "value": "Stays in drafts: nothing is sent"
   },
+  "approval.warning.computer": {
+    "value": "Can change files on the computer it works on"
+  },
   "approval.seeWholeText": {
     "value": "See the whole text"
   },
@@ -14520,13 +14556,13 @@
     "value": "Nobody approved it before its time, so nothing was done."
   },
   "approval.titles.run_code": {
-    "value": "Run {{language}} code"
+    "value": "Run a command"
   },
   "approval.titles.upload_file": {
     "value": "Send {{path}} to the Drive"
   },
   "approval.titles.run_skill_script": {
-    "value": "Run script {{path}} of the skill {{skill}}"
+    "value": "Use the {{skill}} skill"
   },
   "approval.titles.post_message": {
     "value": "Post in #{{channel}}"
@@ -14711,6 +14747,9 @@
   "home.waiting.title": {
     "value": "Waiting on you"
   },
+  "home.waiting.hint": {
+    "value": "Approval requests, questions and mentions appear here."
+  },
   "home.working.title": {
     "value": "Working now"
   },
@@ -14828,6 +14867,30 @@
       "other": "{{names}} are offline with agents waiting."
     }
   },
+  "notifications.teamWatch.access_gap": {
+    "value": {
+      "one": "Your agents keep hitting the same refusal from {{names}}. Retrying won't change it, so give access or tell them who can.",
+      "other": "Your agents keep hitting the same refusals from {{names}}. Retrying won't change them, so give access or tell them who can."
+    }
+  },
+  "notifications.teamWatch.always_candidate": {
+    "value": {
+      "one": "This week you approved every request from {{names}} and refused none.",
+      "other": "This week you approved every request from {{names}} and refused none."
+    }
+  },
+  "notifications.teamWatch.routines_orphaned": {
+    "value": {
+      "one": "{{names}} was archived and its dashboard updates stopped. Hand them to another agent.",
+      "other": "{{names}} were archived and their dashboard updates stopped. Hand them to other agents."
+    }
+  },
+  "notifications.teamWatch.plan_limit": {
+    "value": {
+      "one": "{{names}} hit its limit today with several agents waiting on it.",
+      "other": "{{names}} hit their limits today with several agents waiting on them."
+    }
+  },
   "notifications.teamWatch.ownSignIn": {
     "value": "{{cli}} on {{computer}}"
   },
@@ -14845,6 +14908,18 @@
   },
   "notifications.teamWatch.act.computer": {
     "value": "Switch computer"
+  },
+  "notifications.teamWatch.act.access": {
+    "value": "See access"
+  },
+  "notifications.teamWatch.act.approvals": {
+    "value": "Approval settings"
+  },
+  "notifications.teamWatch.act.routines": {
+    "value": "See routines"
+  },
+  "notifications.teamWatch.act.plan": {
+    "value": "See AI accounts"
   },
   "notifications.docTitleUnread": {
     "value": "({{count}}) Inbox"
@@ -16987,7 +17062,7 @@
     "value": "Instructions"
   },
   "agentPage.tabs.access": {
-    "value": "Tools and access"
+    "value": "Apps"
   },
   "agentPage.tabs.skills": {
     "value": "Skills"
@@ -19090,10 +19165,10 @@
     "value": "Write as you would for a new colleague: what to do, what to avoid, who to ask for help."
   },
   "newAgent.steps.tools.name": {
-    "value": "Tools and access"
+    "value": "Apps"
   },
   "newAgent.steps.tools.title": {
-    "value": "Tools and access"
+    "value": "Apps"
   },
   "newAgent.steps.tools.leadNoAccess": {
     "value": "{{name}} starts without access to the workspace's apps."
@@ -25171,7 +25246,7 @@
     "value": "Always approve for this agent"
   },
   "missions.command.alwaysAgentHint": {
-    "value": "Always approve for this agent allows {{kind}} with any arguments, in every mission and conversation. To undo: Tools and access, on the agent's page."
+    "value": "Always approve for this agent allows {{kind}} with any arguments, in every mission and conversation. To undo: Apps, on the agent's page."
   },
   "missions.command.alwaysAgentBy": {
     "value": "Allowed for this agent by {{name}} · {{time}}: {{kind}}"
@@ -27097,6 +27172,27 @@
   },
   "calendar.title": {
     "value": "Calendar"
+  },
+  "calendar.create": {
+    "value": "Create"
+  },
+  "calendar.dayRoutines": {
+    "value": "Routines for the day"
+  },
+  "calendar.todayRoutines": {
+    "value": "Today’s routines"
+  },
+  "calendar.allRoutines": {
+    "value": "View all routines"
+  },
+  "calendar.seeDayRoutines": {
+    "value": "View all {{total}} for the day"
+  },
+  "calendar.next30": {
+    "value": "Next 30 days"
+  },
+  "calendar.emptyDay": {
+    "value": "Nothing scheduled for this day."
   },
   "calendar.prev.day": {
     "value": "Previous day"
@@ -34322,6 +34418,12 @@
   "choices.tooLongFix": {
     "value": "Shorten the answer."
   },
+  "choices.recommended": {
+    "value": "Recommended"
+  },
+  "choices.goingWith": {
+    "value": "Going with this"
+  },
   "drive.title": {
     "value": "Drive"
   },
@@ -39879,6 +39981,15 @@
   "toolNames.label.update_widget": {
     "value": "Change widget"
   },
+  "toolNames.label.read_widget": {
+    "value": "Read widget"
+  },
+  "toolNames.label.edit_widget": {
+    "value": "Change widget"
+  },
+  "toolNames.label.refresh_widget": {
+    "value": "Update widget"
+  },
   "toolNames.label.load_skill": {
     "value": "Open skill"
   },
@@ -40356,6 +40467,9 @@
   "connectorUse.who.levelOf": {
     "value": "{{name}}'s access"
   },
+  "connectorUse.who.all": {
+    "value": "Select all"
+  },
   "connectorUse.adjust": {
     "value": "Adjust"
   },
@@ -40802,6 +40916,18 @@
   },
   "connectFlow.done.everyone": {
     "value": "Every agent can use it."
+  },
+  "connectFlow.done.some": {
+    "value": {
+      "one": "{{names}} can use it.",
+      "other": "{{names}} can use it."
+    }
+  },
+  "connectFlow.done.someMore": {
+    "value": "{{names}} and {{count}} more can use it."
+  },
+  "connectFlow.done.nobody": {
+    "value": "No agent can use it yet."
   },
   "connectFlow.done.asks": {
     "value": {
@@ -52709,7 +52835,7 @@
     "value": "Request a public link"
   },
   "builtinTools.request_public_link.description": {
-    "value": "Asks you to confirm a public link for a Drive file, a folder or the shared Drive."
+    "value": "Asks you to confirm a public link to a single Drive file."
   },
   "builtinTools.list_issues.label": {
     "value": "View tasks"
@@ -55507,7 +55633,7 @@
     "value": "{{name}} has no screen to show here"
   },
   "agentComputer.state.noScreenHelp": {
-    "value": "Allow the screen or the browser in Tools and access."
+    "value": "Allow the screen or the browser in Apps."
   },
   "agentComputer.state.noComputer": {
     "value": "Choose a computer for {{name}}."
@@ -55525,7 +55651,7 @@
     "value": "{{name}} waits 2 min for you to come back."
   },
   "agentComputer.openAccess": {
-    "value": "Open Tools and access"
+    "value": "Open Apps"
   },
   "agentComputer.kept.title": {
     "value": "Kept running"
@@ -56676,6 +56802,27 @@
   "dashboards.onHomeDone": {
     "value": "Home now shows this dashboard"
   },
+  "dashboards.switch": {
+    "value": "Switch dashboard"
+  },
+  "dashboards.seeAllBoards": {
+    "value": "View all dashboards"
+  },
+  "dashboards.workspaceDefault": {
+    "value": "Workspace default"
+  },
+  "dashboards.makeDefault": {
+    "value": "Set as default for everyone"
+  },
+  "dashboards.clearDefault": {
+    "value": "Remove as default for everyone"
+  },
+  "dashboards.defaultHint": {
+    "value": "Current and new members see this dashboard on Home unless they choose another one."
+  },
+  "dashboards.clearDefaultHint": {
+    "value": "Members who follow the workspace default will see My Home again."
+  },
   "dashboards.groups.workspace": {
     "value": "Workspace"
   },
@@ -57651,18 +57798,6 @@
   "publicLink.file": {
     "value": "Anyone with the link can view and download this version without signing in."
   },
-  "publicLink.files": {
-    "value": "Anyone with this link can view and download the saved versions without signing in. Private files, conversations and future uploads stay out."
-  },
-  "publicLink.countLabel": {
-    "value": "Files to share · {{total}}"
-  },
-  "publicLink.empty": {
-    "value": "There are no workspace-wide files here to share."
-  },
-  "publicLink.tooMany": {
-    "value": "Choose a folder with up to {{limit}} files to share by link."
-  },
   "publicLink.loading": {
     "value": "Checking the link"
   },
@@ -57670,10 +57805,7 @@
     "value": "Couldn’t check this link. Try again."
   },
   "publicLink.review": {
-    "value": "The selection changed. Review the files before creating a new link."
-  },
-  "publicLink.shared": {
-    "value": "Shared Drive"
+    "value": "The file or its link changed. Review it before creating a new link."
   },
   "publicLink.unavailable": {
     "value": "This link is unavailable"

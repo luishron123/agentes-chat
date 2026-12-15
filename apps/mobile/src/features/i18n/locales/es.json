@@ -371,7 +371,6 @@
     "repliesWord_other": "respuestas",
     "dayAt": "{{day}} {{time}}",
     "thread": "Hilo",
-    "closed": "cerrado",
     "options": "Opciones",
     "profile": "Perfil",
     "here_one": "{{count}} aquí",
@@ -2874,7 +2873,16 @@
       "routine": "Su rutina",
       "title": "Título",
       "titlePlaceholder": "Un nombre corto para el widget",
-      "titleSaved": "Título guardado"
+      "titleSaved": "Título guardado",
+      "screenAdd": "Añadir a la pantalla de inicio",
+      "screenTitle": "Widget de la pantalla de inicio",
+      "screenPrivacy": "Este widget aparecerá en la galería de widgets del teléfono. Quien vea tu pantalla de inicio podrá leer sus datos.",
+      "screenAllow": "Permitir este widget",
+      "screenStop": "Dejar de mostrar los datos",
+      "screenIos": "Mantén pulsado un espacio vacío en la pantalla de inicio. Toca Editar y luego Añadir widget, o toca +. Busca agentes y añade el widget.",
+      "screenChoose": "Para elegir qué muestra, mantén pulsado el widget y toca Editar widget.",
+      "screenLatest": "Este iPhone muestra el último widget que has permitido.",
+      "screenAndroid": "Mantén pulsado un espacio vacío en la pantalla de inicio. Toca Widgets, busca agentes y elige tu widget."
     },
     "example": {
       "stats1": "Visitantes",

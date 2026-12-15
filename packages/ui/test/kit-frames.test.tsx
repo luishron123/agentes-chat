@@ -275,6 +275,31 @@ describe("Section, SettingRow and the one fold", () => {
     fireEvent.click(back);
     expect(reset).toBe(1);
   });
+
+  test("a header fold controls a separate body and leaves the other action independent", () => {
+    function Header() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <Disclosure summary="Conversas" controls="recent" open={open} onOpenChange={setOpen} />
+          <Button>Ver tudo</Button>
+          <div id="recent" hidden={!open}>
+            Reunião
+          </div>
+        </>
+      );
+    }
+    render(<Header />);
+    const toggle = body().getByRole("button", { name: "Conversas", expanded: true });
+    expect(toggle.getAttribute("aria-controls")).toBe("recent");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(document.getElementById("recent")?.hidden).toBe(true);
+    fireEvent.click(body().getByRole("button", { name: "Ver tudo" }));
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(document.getElementById("recent")?.hidden).toBe(false);
+  });
 });
 
 describe("MoreMenu", () => {

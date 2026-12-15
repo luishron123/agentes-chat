@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 import { ActivityIndicator, Text as RNText, StyleSheet, type TextStyle, View } from "react-native";
+import { DecisionKeys } from "./Decision";
 import type { IconName } from "./Icon";
 import { PressScale } from "./PressScale";
 import { disabledButton, withAlpha } from "./palette";
-import { controlRadius } from "./radius";
+import { controlRadius, RADIUS } from "./radius";
 import { TOUCH } from "./rhythm";
 import { os, systemText } from "./Text";
 import { type Theme, useTheme } from "./theme";
@@ -40,10 +41,7 @@ export interface ButtonProps {
   wrap?: boolean;
   /** A destructive action said as words (`text`): in the danger color, as the system's destructive buttons. */
   danger?: boolean;
-  /**
-   * A primary filled with this color instead of the ink, its words white: a request's main action in its agent's own
-   * color (`actionTone` through `useAskTint`, which keeps white on it readable).
-   */
+  /** A notification's primary action can use its agent's accessible action tone under white text. */
   tint?: string | undefined;
   /** A quiet action said as words (`ghost`, `text`), in the muted color: a request's Decline beside its main one. */
   muted?: boolean;
@@ -58,8 +56,6 @@ export interface ButtonMetrics {
   weight: Weight;
   /** Material's letter spacing for the label (sp); none on iOS, which spaces the system font itself. */
   tracking?: number;
-  /** A `ghost`'s side room where it is less than a filled one's (`ask`: words alone, beside a capsule). */
-  ghostPadding?: number;
 }
 
 export type ButtonSize = "md" | "card" | "sm" | "bar" | "ask";
@@ -91,21 +87,17 @@ const ANDROID_SMALL: ButtonMetrics = {
 };
 
 /**
- * A request's decision in the conversation (ADR 0277): a capsule 36 tall with 18 at its sides for the main action, in
- * its agent's color (`tint`), and the other one its words alone (`ghost`, 10 at its sides, `muted`), both at the width
- * of their words. On Android Material's small button in a capsule: 40 tall, 16 at its sides, a text button's 12.
+ * A request's decision (ADR 0273, addendum of 2026-12-14, the second round): 40 tall, its corner the card's less the 8
+ * it stands from the card's edges (`RADIUS.md`), 12 at its sides. On Android Material's small button with that corner.
  */
-const ASK_HEIGHT = 36;
 const ASK: ButtonMetrics = {
-  height: ASK_HEIGHT,
-  // A capsule: its ends a half circle, its words as far from them.
-  radius: ASK_HEIGHT / 2,
-  padding: ASK_HEIGHT / 2,
-  ghostPadding: 10,
+  height: 40,
+  radius: RADIUS.md,
+  padding: 12,
   text: "subhead",
   weight: weights.semibold,
 };
-const ANDROID_ASK: ButtonMetrics = { ...ANDROID_SMALL, radius: 20, ghostPadding: 12 };
+const ANDROID_ASK: ButtonMetrics = { ...ANDROID_SMALL, radius: RADIUS.md };
 
 const SIZES: Record<OS, Record<ButtonSize, ButtonMetrics>> = {
   ios: {
@@ -164,7 +156,7 @@ export function primaryLook(theme: Pick<Theme, "colors">) {
   };
 }
 
-/** The words on a tinted primary (`tint`): white, as on the agent's colored faces. */
+/** White text on an agent's action color in a notification or in the composer. */
 export const TINT_TEXT = "#ffffff";
 
 /** The ripple's strength, the theme's own (`colors.ripple` is the ink at it), for words in another color. */
@@ -178,10 +170,10 @@ const TEXT_PAD = 12;
 
 /**
  * The kit's button, touch first: 50 tall wide or in a form, 34 in a row, its corner 30% of its height, that gives under the finger with a light
- * haptic. Primary is the ink, solid (or a color of its own, `tint`, under white words); secondary a tonal fill
+ * haptic. Primary is the ink, solid; secondary a tonal fill
  * (`tonal`); ghost and text the ink's words (or the muted color's, `muted`) with no fill. A request's decision in the
- * conversation is its own size (`ask`): a capsule. On Android it is Material 3's (`BUTTON_SIZES`): it keeps its size
- * and ripples in its words' color, with no haptic.
+ * conversation is its own size (`ask`), its buttons the ink and keys inside one (`DecisionKeys`). On Android it is
+ * Material 3's (`BUTTON_SIZES`): it keeps its size and ripples in its words' color, with no haptic.
  */
 export function Button({
   variant,
@@ -204,24 +196,30 @@ export function Button({
   const primary = variant === "primary";
   const look = primaryLook(theme);
   const off = disabledButton(colors, disabled, loading);
+  // In a request's decision: the main one the ink, the others with words its keys, each filling its room.
+  const keys = useContext(DecisionKeys);
+  const decision = size === "ask" ? keys : null;
+  const key = decision && (variant === "secondary" || variant === "ghost") ? decision : null;
   const textColor = off
-    ? primary || variant === "secondary"
+    ? primary || variant === "secondary" || key
       ? off.text
       : colors.faint
     : primary
       ? tint
         ? TINT_TEXT
         : look.text
-      : danger
-        ? colors.danger
-        : muted
-          ? colors.muted
-          : colors.ink;
-  const fill = primary ? (tint ?? colors.ink) : variant === "secondary" ? colors.tonal : null;
+      : key
+        ? colors.ink
+        : danger
+          ? colors.danger
+          : muted
+            ? colors.muted
+            : colors.ink;
+  const fill = primary ? (tint ?? colors.ink) : key ? key.fill : variant === "secondary" ? colors.tonal : null;
   // `text`'s words start where the text above does: no side room on iOS; Material's, pulled back outside, on Android.
   const pullBack = ANDROID && variant === "text";
-  const sides =
-    variant === "text" ? (pullBack ? TEXT_PAD : 0) : variant === "ghost" ? (s.ghostPadding ?? s.padding) : s.padding;
+  const sides = variant === "text" ? (pullBack ? TEXT_PAD : 0) : s.padding;
+  const stretch = wide || Boolean(decision && (primary || key));
   return (
     <PressScale
       onPress={onPress}
@@ -237,9 +235,11 @@ export function Button({
       style={[
         {
           borderRadius: s.radius,
-          alignSelf: wide ? "stretch" : "flex-start",
+          alignSelf: stretch ? "stretch" : "flex-start",
         },
         pullBack ? { marginHorizontal: -TEXT_PAD } : null,
+        // A key's lift, outside its face (the face clips what it holds).
+        key?.lift && !off ? { boxShadow: key.lift } : null,
       ]}
     >
       <View

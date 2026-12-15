@@ -3,10 +3,19 @@ import { callIdentity, parseCallIdentity, voiceBackDate } from "@agenteschat/cli
 import type { CallMember } from "@agenteschat/client/lib/call-store";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { dateFormat } from "@agenteschat/client/lib/format";
-import { Button, Dialog, DialogBody, CallControls as KitCallControls, Locked } from "@agenteschat/ui";
+import {
+  Dialog,
+  DialogBody,
+  DialogSearchList,
+  CallControls as KitCallControls,
+  Locked,
+  MediaRowButton,
+} from "@agenteschat/ui";
+import { matchesWords } from "@agenteschat/ui/search";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentAvatar } from "@/components/AgentAvatar";
+import { LoadingList } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
 import { useToast } from "@/lib/toast";
 import { useCallState, useCalls } from "./CallProvider";
@@ -70,7 +79,11 @@ export function CallCaptions() {
   );
 }
 
-/** Invite an agent: agents of the workspace not in the call yet; the server checks who may call which. */
+/**
+ * Invite an agent: the workspace's agents not in the call yet, with a search, each the kit's list row (its face, its
+ * name and role) as in "Pick agents". A row invites; while it does, every row is off and the inviting one shows the
+ * kit's loader after its words, where nothing moves. The server checks who may call which.
+ */
 function InviteAgentDialog({
   callId,
   present,
@@ -87,36 +100,47 @@ function InviteAgentDialog({
   const toast = useToast();
   const agents = useAgents(org.id);
   const invite = useInviteAgentToCall(org.id, callId);
+  const [query, setQuery] = useState("");
   const choices = (agents.data ?? []).filter((a) => a.listed !== false && !present.has(a.id));
+  const shown = choices.filter((a) => matchesWords(`${a.name} ${a.role}`, query));
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={t("call.invite")} size="sm">
-      <DialogBody>
-        {choices.length === 0 ? (
-          <p>{t("call.inviteNone")}</p>
-        ) : (
-          <Locked when={invite.isPending}>
+    <Dialog open={open} onOpenChange={onOpenChange} title={t("call.invite")} closeLabel={t("common.close")}>
+      {agents.isLoading ? (
+        <DialogBody>
+          <LoadingList count={3} />
+        </DialogBody>
+      ) : (
+        <Locked when={invite.isPending}>
+          <DialogSearchList
+            search={choices.length > 0}
+            query={query}
+            onQueryChange={setQuery}
+            searchLabel={t("agentPicker.search")}
+            searchPlaceholder={t("agentPicker.search")}
+            listLabel={t("agentPicker.list")}
+            isEmpty={shown.length === 0}
+            emptyText={choices.length === 0 ? t("call.inviteNone") : t("agentPicker.empty", { q: query.trim() })}
+          >
             <div className="call-invite">
-              {choices.map((a) => (
-                <Button
+              {shown.map((a) => (
+                <MediaRowButton
                   key={a.id}
-                  variant="ghost"
-                  block
-                  loading={invite.isPending && invite.variables === a.id}
+                  face={<AgentAvatar agentId={a.id} name={a.name} size="sm" />}
+                  name={a.name}
+                  meta={a.role || undefined}
+                  busy={invite.isPending && invite.variables === a.id}
                   onClick={() =>
                     invite.mutate(a.id, {
                       onSuccess: () => onOpenChange(false),
                       onError: (error) => toast.show(errorText(t, error)),
                     })
                   }
-                >
-                  <AgentAvatar agentId={a.id} name={a.name} size="sm" />
-                  {a.name}
-                </Button>
+                />
               ))}
             </div>
-          </Locked>
-        )}
-      </DialogBody>
+          </DialogSearchList>
+        </Locked>
+      )}
     </Dialog>
   );
 }

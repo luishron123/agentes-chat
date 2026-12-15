@@ -512,6 +512,7 @@ const LODI_GAPS: Record<string, string> = {
   "POST /connectors/custom/:serverId/accept-suggestion": OTHERS,
   "POST /connectors/custom/:serverId/refresh": OTHERS,
   "DELETE /logo": OTHERS,
+  "PUT /dashboards/default": "Lodi has no action to set or clear the workspace's default dashboard yet",
   "PUT /dashboards/:dashboardId/layout": OTHERS,
   "POST /dashboards/:dashboardId/proposal": OTHERS,
   "POST /dashboards/:dashboardId/widgets/pin": OTHERS,

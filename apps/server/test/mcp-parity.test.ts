@@ -634,6 +634,7 @@ const APP_ONLY: Record<string, string> = {
   "POST /dashboards/:dashboardId/widgets": GAP_DASHBOARDS,
   "POST /dashboards/:dashboardId/widgets/pin": GAP_DASHBOARDS,
   "POST /dashboards/:dashboardId/widgets/test": GAP_DASHBOARDS,
+  "PUT /dashboards/default": GAP_DASHBOARDS,
   "PUT /dashboards/home-choice": GAP_DASHBOARDS,
   "DELETE /widgets/:widgetId": GAP_DASHBOARDS,
   "PATCH /widgets/:widgetId": GAP_DASHBOARDS,

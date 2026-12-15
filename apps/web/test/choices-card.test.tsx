@@ -257,3 +257,28 @@ test("answers that together pass a message's limit: the refusal says the sizes a
   expect(toasts).toHaveLength(1);
   expect(toasts[0]).toContain("A mensagem tem 100.412 caracteres e o limite é 100.000. Encurte a resposta.");
 });
+
+test("the agent's recommended option says so on its quiet line; a card it went on with says it is going with it", async () => {
+  const concepts = [
+    {
+      question: "Qual capa?",
+      options: [{ label: "Clara", description: "Fundo branco", recommended: true as const }, { label: "Escura" }],
+    },
+  ];
+  await card(concepts);
+  expect(text(".rq__choice[data-choice] .rq__choice-detail")).toEqual(["Recomendada · Fundo branco"]);
+  cleanup();
+  const api = createFakeApi();
+  api.artifacts.get = async (_orgId, id) =>
+    ({
+      id,
+      title: "Capa",
+      kind: "choices",
+      createdBy: { type: "agent", id: ADA_ID },
+      shownVersion: 1,
+      content: { kind: "choices", questions: concepts, goOn: true },
+    }) as unknown as ArtifactDetail;
+  await renderPage(<ChoicesCard id="card-2" />, { api, org: true });
+  await settle(6);
+  expect(text(".rq__choice[data-choice] .rq__choice-detail")).toEqual(["Seguindo com esta · Fundo branco"]);
+});

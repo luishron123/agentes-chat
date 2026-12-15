@@ -18,7 +18,7 @@ const route = createRoute({
   tags: ["System"],
   summary: "Health check",
   description:
-    "Liveness and readiness probe. 200 when the database is reachable, 503 otherwise (a `select 1` unanswered within 3 seconds included), and 503 (`draining`) once the server is shutting down. While the process turns new sockets and reads away (`LOAD_SHED_*`) the status is `overloaded`: still 200, or 503 with `?load=1` (a proxy's health check across several app processes).",
+    "Readiness probe (`/api/health/live` is the liveness one). 200 when the database is reachable, 503 otherwise (a `select 1` unanswered within 3 seconds included), and 503 (`draining`) once the server is shutting down. While the process turns new sockets and reads away (`LOAD_SHED_*`) the status is `overloaded`: still 200, or 503 with `?load=1` (a proxy's health check across several app processes).",
   request: {
     query: z.object({
       load: z.string().optional().openapi({
@@ -32,6 +32,21 @@ const route = createRoute({
     503: {
       description: "Database unreachable, overloaded, or shutting down",
       content: { "application/json": { schema: HealthResponse } },
+    },
+  },
+});
+
+const liveRoute = createRoute({
+  method: "get",
+  path: "/health/live",
+  tags: ["System"],
+  summary: "Liveness probe",
+  description:
+    "200 while the process answers at all: no database read, and still 200 while it drains for a restart. For a supervisor that restarts a stuck process; `/api/health` is the readiness probe (whether to send it requests).",
+  responses: {
+    200: {
+      description: "The process answers",
+      content: { "application/json": { schema: z.object({ status: z.literal("ok") }) } },
     },
   },
 });
@@ -69,6 +84,7 @@ async function healthOf(deps: HealthDeps) {
 }
 
 export function registerHealth(app: OpenAPIHono, deps: HealthDeps) {
+  app.openapi(liveRoute, (c) => c.json({ status: "ok" as const }, 200));
   app.openapi(route, async (c) => {
     const body = await healthOf(deps);
     // Overload often hits every process at once (they share one database) and passes by itself: a container's health
@@ -79,12 +95,14 @@ export function registerHealth(app: OpenAPIHono, deps: HealthDeps) {
 }
 
 /**
- * All the HTTP a worker process answers (`SERVER_ROLE=worker`): `/api/health` as the app does, for its container's
- * health check, and a 404 for anything else.
+ * All the HTTP a worker process answers (`SERVER_ROLE=worker`): `/api/health` and `/api/health/live` as the app
+ * does, for its container's health check, and a 404 for anything else.
  */
 export function workerHealth(deps: HealthDeps) {
   return async (req: Request) => {
-    if (new URL(req.url).pathname !== "/api/health") return new Response("Not found\n", { status: 404 });
+    const path = new URL(req.url).pathname;
+    if (path === "/api/health/live") return Response.json({ status: "ok" });
+    if (path !== "/api/health") return new Response("Not found\n", { status: 404 });
     const body = await healthOf(deps);
     return Response.json(body, { status: body.status === "ok" ? 200 : 503 });
   };

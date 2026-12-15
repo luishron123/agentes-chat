@@ -249,7 +249,7 @@ function LightboxView({
   // A pull of the finger (the page in sight follows it); closing, it stays where it was let go.
   const pullX = useSharedValue(0);
   const pullY = useSharedValue(0);
-  // The tiles' views, by page, looked up again as the person pages (a deck's card, a row that came into the list).
+  // The tiles' views, by page, looked up again as the person pages (an album tile, a row that came into the list).
   // biome-ignore lint/correctness/useExhaustiveDependencies: read again on each page
   const refs = useMemo(() => items.map((it) => tileOf(it.key)?.ref ?? null), [items, index]);
   const animated = !reduced;
@@ -430,7 +430,6 @@ function LightboxView({
           const next = Math.round(e.nativeEvent.position);
           setIndex(next);
           onZoom(false);
-          open.onIndexChange?.(next);
         }}
         onPageScrollStateChanged={(e) => setPaging(e.nativeEvent.pageScrollState !== "idle")}
       >

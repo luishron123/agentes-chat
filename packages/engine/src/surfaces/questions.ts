@@ -139,7 +139,12 @@ export async function surfaceQuestionOf(
       const [only, ...more] = card.content.questions;
       if (!only || more.length > 0) return null;
       if ((await getChoices(artifactDeps, userId, orgId, asked.id)).answer) return null;
-      return { title: only.question, options: indexed(only.options.map((o) => o.label)) };
+      // A button holds a label alone: the agent's mark goes under the question, as the app's card shows it.
+      const marked = only.options.find((o) => o.recommended);
+      const mark = marked
+        ? `\n${serverText(locale, card.content.goOn ? "choices.goingWith" : "choices.recommended")}: ${marked.label}`
+        : "";
+      return { title: `${only.question}${mark}`, options: indexed(only.options.map((o) => o.label)) };
     }
     // A vote of several options takes them in one call, which one tap can't make: it goes as words and its card.
     if (card.content.kind === "poll" && !card.content.multiple) {

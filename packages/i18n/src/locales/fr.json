@@ -3829,19 +3829,6 @@
     "suggestions_one": "{{count}} proposition",
     "suggestions_many": "{{count}} propositions",
     "suggestions_other": "{{count}} propositions",
-    "stat": {
-      "done": "exécutions terminées",
-      "stuck": "bloquées",
-      "waiting": "vous attendent",
-      "budget": "sur {{budget}} ce mois-ci"
-    },
-    "worked": "Ce qui a marché",
-    "workedRuns_one": "{{name}} a fait {{count}} travail dans #{{channel}}",
-    "workedRuns_many": "{{name}} a fait {{count}} travaux dans #{{channel}}",
-    "workedRuns_other": "{{name}} a fait {{count}} travaux dans #{{channel}}",
-    "workedTasks_one": "{{name}} a fermé {{count}} tâche",
-    "workedTasks_many": "{{name}} a fermé {{count}} tâches",
-    "workedTasks_other": "{{name}} a fermé {{count}} tâches",
     "improve": "À améliorer",
     "needsYou": "A besoin de vous",
     "approvals": {
@@ -4716,7 +4703,6 @@
   "teamChecks": {
     "group": "Ce que l'agent n'a pas refait",
     "teammate": "Pas refait : <b>{{who}}</b> l'a déjà fait avec {{target}} {{when}}",
-    "self": "Pas refait : je l'ai déjà fait avec {{target}} {{when}}",
     "someone": "Pas refait : quelqu'un de l'équipe l'a déjà fait avec {{target}} {{when}}",
     "someonePersonal": "Pas refait : cela a déjà été fait avec {{target}} {{when}}",
     "inChannel": "dans #{{channel}}",
@@ -5133,6 +5119,9 @@
     "working": "Au travail",
     "waiting": "Vous attend",
     "idle": "Inactif",
+    "inCall": "En appel",
+    "inCallAt": "En appel dans #{{channel}}",
+    "inThisCall": "Dans l'appel",
     "lower": {
       "online": "en ligne",
       "away": "absent",
@@ -5887,7 +5876,8 @@
       "agent": "Propose un nouvel agent",
       "team": "Propose une équipe",
       "firstTask": "Première tâche",
-      "code": "Suggère une session de code"
+      "code": "Suggère une session de code",
+      "event": "Propose un événement"
     },
     "kindDone": {
       "approval": "A demandé votre approbation",
@@ -5899,13 +5889,28 @@
       "proposal": "A proposé une modification",
       "agent": "A proposé un nouvel agent",
       "team": "A proposé une équipe",
-      "code": "A suggéré une session de code"
+      "code": "A suggéré une session de code",
+      "event": "A proposé un événement"
     },
     "kindDoneOther": {
       "approval": "A demandé une approbation",
       "location": "A demandé une position",
       "browser": "Avait besoin de quelqu'un dans le navigateur",
       "desktop": "Avait besoin de quelqu'un sur l'ordinateur"
+    },
+    "card": {
+      "approval": "Demande d'approbation",
+      "secret": "Demande de secret",
+      "question": "Question",
+      "location": "Demande de position",
+      "browser": "Aide dans le navigateur",
+      "desktop": "Aide sur l'ordinateur",
+      "proposal": "Proposition de modification",
+      "agent": "Nouvel agent",
+      "team": "Nouvelle équipe",
+      "firstTask": "Première tâche",
+      "code": "Session de code",
+      "event": "Proposition d'événement"
     },
     "waitingYou": "vous attend",
     "waitingFor": "attend {{name}}",
@@ -5924,6 +5929,7 @@
       "team": "<b>{{name}}</b> propose une équipe",
       "firstTask": "<b>{{name}}</b> suggère une première tâche",
       "code": "<b>{{name}}</b> suggère une session de code",
+      "event": "<b>{{name}}</b> propose un événement",
       "more": "+{{count}}",
       "here_one": "{{count}} vous attend ici",
       "here_many": "{{count}} vous attendent ici",
@@ -5963,6 +5969,9 @@
     "askPlain": "J'ai besoin de votre accord pour continuer :",
     "askPlainOther": "J'ai besoin d'un accord pour continuer :",
     "seeDetails": "Voir les détails",
+    "hideDetails": "Masquer les détails",
+    "command": "Commande",
+    "commandIn": "Commande en {{language}}",
     "notNow": "Pas maintenant",
     "askMany_one": "J'ai besoin de votre accord pour continuer ceci :",
     "askMany_many": "J'ai besoin de votre accord pour continuer ces {{count}} actions :",
@@ -5985,17 +5994,17 @@
     "always": {
       "button": "Toujours approuver",
       "reads": "Toujours approuver les lectures",
-      "note": "Couvre {{actions}} à partir de maintenant, avec n'importe quelles valeurs. Pour l'annuler : Outils et accès, sur la page de {{name}}.",
-      "noteTarget": "Couvre {{actions}} à partir de maintenant. Pour l'annuler : Outils et accès, sur la page de {{name}}.",
-      "noteCommand": "Couvre {{actions}} sur l'ordinateur à partir de maintenant, avec n'importe quels arguments. Pour l'annuler : Outils et accès, sur la page de {{name}}.",
+      "note": "Couvre {{actions}} à partir de maintenant, avec n'importe quelles valeurs. Pour l'annuler : Applications, sur la page de {{name}}.",
+      "noteTarget": "Couvre {{actions}} à partir de maintenant. Pour l'annuler : Applications, sur la page de {{name}}.",
+      "noteCommand": "Couvre {{actions}} sur l'ordinateur à partir de maintenant, avec n'importe quels arguments. Pour l'annuler : Applications, sur la page de {{name}}.",
       "computer": "Commandes sur l'ordinateur",
-      "noteReads": "Couvre seulement les lectures de {{actions}} dans ce projet ({{target}}) à partir de maintenant. Ce qui modifie des données demande toujours. Pour l'annuler : Outils et accès, sur la page de {{name}}.",
-      "noteReadsAll": "Couvre seulement les lectures de {{actions}} sur cette connexion à partir de maintenant. Ce qui modifie des données demande toujours. Pour l'annuler : Outils et accès, sur la page de {{name}}.",
+      "noteReads": "Couvre seulement les lectures de {{actions}} dans ce projet ({{target}}) à partir de maintenant. Ce qui modifie des données demande toujours. Pour l'annuler : Applications, sur la page de {{name}}.",
+      "noteReadsAll": "Couvre seulement les lectures de {{actions}} sur cette connexion à partir de maintenant. Ce qui modifie des données demande toujours. Pour l'annuler : Applications, sur la page de {{name}}.",
       "readsRule": "Lectures de {{tool}}",
       "pushTo": "push vers {{branch}} dans {{repo}}",
       "done": "Approuvé. {{name}} ne demandera plus pour ceci.",
-      "undoHere": "Pour l'annuler, allez dans Outils et accès, sur la page de {{name}}.",
-      "undoHere_female": "Pour l'annuler, allez dans Outils et accès, sur la page de {{name}}.",
+      "undoHere": "Pour l'annuler, allez dans Applications, sur la page de {{name}}.",
+      "undoHere_female": "Pour l'annuler, allez dans Applications, sur la page de {{name}}.",
       "open": "Ouvrir",
       "routine": "Toujours dans cette routine",
       "thisRoutine": "Cette routine",
@@ -6081,7 +6090,8 @@
       "leavesPersonal": "Part chez quelqu'un d'autre · irréversible",
       "noUndo": "Irréversible",
       "revert": "Annulable avec un revert",
-      "unsent": "Reste dans les brouillons : rien n'est envoyé"
+      "unsent": "Reste dans les brouillons : rien n'est envoyé",
+      "computer": "Peut modifier des fichiers sur l’ordinateur où il travaille"
     },
     "seeWholeText": "Voir tout le texte",
     "requestDetails": "Détails de la demande",
@@ -6101,9 +6111,9 @@
       "unapproved": "Personne ne l'a approuvée à temps, donc rien n'a été fait."
     },
     "titles": {
-      "run_code": "Exécuter du code {{language}}",
+      "run_code": "Exécuter une commande",
       "upload_file": "Envoyer {{path}} vers le Drive",
-      "run_skill_script": "Exécuter le script {{path}} de la compétence {{skill}}",
+      "run_skill_script": "Utiliser le skill {{skill}}",
       "post_message": "Publier dans #{{channel}}",
       "request_permission": "Activer : {{permission}}",
       "delete_branches_one": "Supprimer {{count}} branche dans {{repo}}",
@@ -6193,7 +6203,8 @@
       "send": "Envoyer"
     },
     "waiting": {
-      "title": "Vous attend"
+      "title": "Vous attend",
+      "hint": "Les demandes d’approbation, les questions et les mentions s’affichent ici."
     },
     "working": {
       "title": "En cours",
@@ -6262,13 +6273,29 @@
       "computer_one": "{{names}} est hors ligne et des agents attendent.",
       "computer_many": "{{names}} sont hors ligne et des agents attendent.",
       "computer_other": "{{names}} sont hors ligne et des agents attendent.",
+      "access_gap_one": "Vos agents se heurtent toujours au même refus de {{names}}. Réessayer n'y changera rien, alors donnez l'accès ou dites-leur qui peut le faire.",
+      "access_gap_many": "Vos agents se heurtent toujours aux mêmes refus de {{names}}. Réessayer n'y changera rien, alors donnez l'accès ou dites-leur qui peut le faire.",
+      "access_gap_other": "Vos agents se heurtent toujours aux mêmes refus de {{names}}. Réessayer n'y changera rien, alors donnez l'accès ou dites-leur qui peut le faire.",
+      "always_candidate_one": "Cette semaine, vous avez approuvé toutes les demandes de {{names}} sans en refuser aucune.",
+      "always_candidate_many": "Cette semaine, vous avez approuvé toutes les demandes de {{names}} sans en refuser aucune.",
+      "always_candidate_other": "Cette semaine, vous avez approuvé toutes les demandes de {{names}} sans en refuser aucune.",
+      "routines_orphaned_one": "{{names}} a été archivé et les mises à jour de ses tableaux de bord se sont arrêtées. Confiez-les à un autre agent.",
+      "routines_orphaned_many": "{{names}} ont été archivés et les mises à jour de leurs tableaux de bord se sont arrêtées. Confiez-les à d'autres agents.",
+      "routines_orphaned_other": "{{names}} ont été archivés et les mises à jour de leurs tableaux de bord se sont arrêtées. Confiez-les à d'autres agents.",
+      "plan_limit_one": "{{names}} a atteint sa limite aujourd'hui avec plusieurs agents en attente.",
+      "plan_limit_many": "{{names}} ont atteint leurs limites aujourd'hui avec plusieurs agents en attente.",
+      "plan_limit_other": "{{names}} ont atteint leurs limites aujourd'hui avec plusieurs agents en attente.",
       "ownSignIn": "{{cli}} sur {{computer}}",
       "act": {
         "sign_in": "Se reconnecter",
         "held": "Voir le compte",
         "reconnect": "Reconnecter",
         "budget": "Augmenter le budget",
-        "computer": "Changer d'ordinateur"
+        "computer": "Changer d'ordinateur",
+        "access": "Voir l'accès",
+        "approvals": "Régler les approbations",
+        "routines": "Voir les routines",
+        "plan": "Voir les comptes IA"
       }
     },
     "docTitleUnread": "({{count}}) Boîte de réception",
@@ -7153,7 +7180,7 @@
     "tabs": {
       "overview": "Vue d'ensemble",
       "instructions": "Instructions",
-      "access": "Outils et accès",
+      "access": "Applications",
       "skills": "Compétences",
       "memory": "Mémoire",
       "files": "Fichiers",
@@ -8051,8 +8078,8 @@
         "lead": "Écrivez comme pour un nouveau collègue : quoi faire, quoi éviter, à qui demander de l'aide."
       },
       "tools": {
-        "name": "Outils et accès",
-        "title": "Outils et accès",
+        "name": "Applications",
+        "title": "Applications",
         "leadNoAccess": "{{name}} démarre sans accès aux apps de l'espace de travail."
       },
       "where": {
@@ -10754,7 +10781,7 @@
       "deniedBy": "Refusée par {{name}} · {{time}}",
       "alwaysBy": "Autorisé dans cette mission par {{name}} · {{time}} : {{rules}}",
       "alwaysAgent": "Toujours approuver pour cet agent",
-      "alwaysAgentHint": "Toujours approuver pour cet agent autorise {{kind}} avec n'importe quels arguments, dans chaque mission et conversation. Pour l'annuler : Outils et accès, sur la page de l'agent.",
+      "alwaysAgentHint": "Toujours approuver pour cet agent autorise {{kind}} avec n'importe quels arguments, dans chaque mission et conversation. Pour l'annuler : Applications, sur la page de l'agent.",
       "alwaysAgentBy": "Autorisé pour cet agent par {{name}} · {{time}} : {{kind}}",
       "state": {
         "allowed": "Approuvée",
@@ -11591,6 +11618,13 @@
   },
   "calendar": {
     "title": "Agenda",
+    "create": "Créer",
+    "dayRoutines": "Routines du jour",
+    "todayRoutines": "Routines d’aujourd’hui",
+    "allRoutines": "Voir toutes les routines",
+    "seeDayRoutines": "Voir les {{total}} routines du jour",
+    "next30": "30 prochains jours",
+    "emptyDay": "Rien de prévu ce jour-là.",
     "prev": {
       "day": "Jour précédent",
       "week": "Semaine précédente",
@@ -14614,7 +14648,9 @@
     "reopen": "Afficher à nouveau",
     "answeredBy": "{{name}} a choisi",
     "failed": "Votre choix n'a pas été envoyé. Réessayez.",
-    "tooLongFix": "Raccourcissez la réponse."
+    "tooLongFix": "Raccourcissez la réponse.",
+    "recommended": "Recommandée",
+    "goingWith": "Retenue pour l'instant"
   },
   "drive": {
     "title": "Drive",
@@ -16867,6 +16903,9 @@
       "share_dashboard": "Partager un tableau de bord",
       "create_widget": "Créer un widget",
       "update_widget": "Modifier un widget",
+      "read_widget": "Lire le widget",
+      "edit_widget": "Modifier le widget",
+      "refresh_widget": "Actualiser le widget",
       "load_skill": "Ouvrir une compétence",
       "read_skill_file": "Lire un fichier de compétence",
       "update_skill": "Modifier une compétence",
@@ -17066,7 +17105,8 @@
       "picked_many": "{{count}} agents choisis",
       "picked_other": "{{count}} agents choisis",
       "done": "Terminé",
-      "levelOf": "Accès de {{name}}"
+      "levelOf": "Accès de {{name}}",
+      "all": "Tout sélectionner"
     },
     "adjust": "Ajuster",
     "opening": "Ouverture de la page de {{name}}…",
@@ -17251,6 +17291,11 @@
     "done": {
       "title": "{{name}} connecté",
       "everyone": "Tous les agents peuvent l'utiliser.",
+      "some_one": "{{names}} peut l'utiliser.",
+      "some_many": "{{names}} peuvent l'utiliser.",
+      "some_other": "{{names}} peuvent l'utiliser.",
+      "someMore": "{{names}} et {{count}} autres peuvent l'utiliser.",
+      "nobody": "Aucun agent ne peut encore l'utiliser.",
       "asks_one": "{{count}} action demande une approbation dans le chat.",
       "asks_many": "{{count}} actions demandent une approbation dans le chat.",
       "asks_other": "{{count}} actions demandent une approbation dans le chat.",
@@ -22174,7 +22219,7 @@
     },
     "request_public_link": {
       "label": "Demander un lien public",
-      "description": "Vous demande de confirmer un lien public pour un fichier Drive, un dossier ou le Drive partagé."
+      "description": "Vous demande de confirmer un lien public vers un seul fichier Drive."
     },
     "list_issues": {
       "label": "Voir les tâches",
@@ -23553,7 +23598,7 @@
       "outdated_female": "Mettez à jour agentes sur {{computer}} pour voir l'écran de {{name}}.",
       "noScreen": "{{name}} n'a aucun écran à afficher ici",
       "noScreen_female": "{{name}} n'a aucun écran à afficher ici",
-      "noScreenHelp": "Autorisez l'écran ou le navigateur dans Outils et accès.",
+      "noScreenHelp": "Autorisez l'écran ou le navigateur dans Applications.",
       "noComputer": "Choisissez un ordinateur pour {{name}}.",
       "noComputer_female": "Choisissez un ordinateur pour {{name}}.",
       "browserOff": "Le navigateur de {{name}} est désactivé sur {{computer}}",
@@ -23563,7 +23608,7 @@
     },
     "closeAsk": "{{name}} vous attend 2 min.",
     "closeAsk_female": "{{name}} vous attend 2 min.",
-    "openAccess": "Ouvrir Outils et accès",
+    "openAccess": "Ouvrir Applications",
     "kept": {
       "title": "Maintenu en marche",
       "meta": "{{name}} · depuis {{since}} · {{until}}",
@@ -24074,6 +24119,13 @@
     "stopOnHome": "Retirer de l'accueil",
     "onHome": "Sur l'accueil",
     "onHomeDone": "L'accueil affiche maintenant ce tableau de bord",
+    "switch": "Changer de tableau de bord",
+    "seeAllBoards": "Voir tous les tableaux de bord",
+    "workspaceDefault": "Par défaut dans l’espace de travail",
+    "makeDefault": "Définir par défaut pour tous",
+    "clearDefault": "Retirer comme choix par défaut pour tous",
+    "defaultHint": "Les membres actuels et futurs verront ce tableau de bord sur l’accueil, sauf s’ils en choisissent un autre.",
+    "clearDefaultHint": "Les membres qui suivent le choix par défaut de l’espace de travail verront de nouveau Mon accueil.",
     "groups": {
       "workspace": "Espace de travail",
       "roles": "Vos rôles",
@@ -24460,14 +24512,9 @@
     "never": "Sans expiration",
     "day": "24 heures",
     "file": "Toute personne disposant du lien peut consulter et télécharger cette version sans se connecter.",
-    "files": "Toute personne disposant du lien peut consulter et télécharger les versions enregistrées sans se connecter. Les fichiers privés, les conversations et les futurs envois sont exclus.",
-    "countLabel": "Fichiers à partager · {{total}}",
-    "empty": "Aucun fichier partagé avec tout l’espace ici.",
-    "tooMany": "Pour partager par lien, choisissez un dossier contenant au maximum {{limit}} fichiers.",
     "loading": "Vérification du lien",
     "failed": "Impossible de vérifier le lien. Réessayez.",
-    "review": "La sélection a changé. Vérifiez les fichiers avant de créer un nouveau lien.",
-    "shared": "Drive partagé",
+    "review": "Le fichier ou son lien a changé. Vérifiez le fichier avant de créer un nouveau lien.",
     "unavailable": "Ce lien est indisponible",
     "unavailableText": "Il a peut-être expiré ou été révoqué. Demandez un nouveau lien.",
     "noPreview": "Téléchargez le fichier pour l’ouvrir sur votre appareil.",

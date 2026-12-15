@@ -392,7 +392,7 @@ test("a write tool with read access is refused plainly: it exists, who can chang
   const executed: string[] = [];
   const { call, ctx } = await vegaGateway(executed);
   const refusal =
-    "Not allowed: vega_crm_criar_tickets exists, but this agent's access to Vega CRM doesn't cover it (it needs write access). Only an admin can change that, on the agent's page in [Tools and access](/agents/{agentId}?tab=access): say so (the person asking may be that admin), never that the tool doesn't exist";
+    "Not allowed: vega_crm_criar_tickets exists, but this agent's access to Vega CRM doesn't cover it (it needs write access). Only an admin can change that, on the agent's page in [Apps](/agents/{agentId}?tab=access): say so (the person asking may be that admin), never that the tool doesn't exist";
   // By its name, through the connector's directory and through the one of tools on demand: the same answer, and the
   // word the apps say under the call's line.
   const refused = { content: localizePlaces(refusal, "pt-BR", ctx), isError: true, data: { refusal: "noAccess" } };
@@ -404,7 +404,7 @@ test("a write tool with read access is refused plainly: it exists, who can chang
   const found = (await call("find_tools", { query: "criar tickets" }, onDemand)).content;
   expect(found).toContain(
     localizePlaces(
-      "Beyond your access to their connector; only an admin can change it, on your page in [Tools and access](/agents/{agentId}?tab=access):",
+      "Beyond your access to their connector; only an admin can change it, on your page in [Apps](/agents/{agentId}?tab=access):",
       "pt-BR",
       ctx,
     ),

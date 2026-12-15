@@ -33,6 +33,8 @@ export function lazyDialog<T extends ComponentType<any>>(load: () => Promise<T>)
     const Shown = (loaded ?? Lazy) as ComponentType<ComponentProps<T>>;
     return createElement(Shown, props);
   }
+  /** Its code, now: what must draw it in the very frame it opens (a view transition's last picture) waits for it. */
+  Dialog.load = get;
   return Dialog;
 }
 

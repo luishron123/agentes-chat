@@ -1,7 +1,7 @@
 import type { ApiClient, CalendarEventInput } from "@agenteschat/client";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
-import { ORG_ID, screen } from "../app";
+import { ADA_ID, ATLAS_ID, ORG_ID, screen } from "../app";
 
 const meta = {
   title: "Web/Work/Calendar",
@@ -10,8 +10,13 @@ const meta = {
       route: "/org/$orgId/calendar",
       files: [
         "pages/CalendarPage.tsx",
+        "components/calendar/CalendarHeader.tsx",
+        "components/calendar/AgendaView.tsx",
+        "components/calendar/DayRoutines.tsx",
+        "components/calendar/MiniMonth.tsx",
         "components/calendar/EventDialog.tsx",
         "components/calendar/EventChip.tsx",
+        "components/calendar/TimeGrid.tsx",
         "components/calendar/MonthView.tsx",
         "components/calendar/SeriesPrompt.tsx",
       ],
@@ -24,13 +29,22 @@ const path = `/org/${ORG_ID}/calendar`;
 const page = () => within(document.body);
 
 /** The week: events, and the due dates of tasks. */
-export const Week: StoryObj = screen(path);
+export const Week: StoryObj = screen(`${path}?view=week`);
+
+/** A week's deadlines stay beside their dates, with the full titles one click away. */
+export const DayDeadlines: StoryObj = screen(`${path}?view=week`, {
+  play: async () => {
+    const [due] = await page().findAllByRole("button", { name: /^Task due dates ·/ }, { timeout: 5000 });
+    await userEvent.click(due as HTMLElement);
+    await expect(await page().findByRole("link", { name: /Login answers 401/ })).toBeVisible();
+  },
+});
 
 /** A day with nothing on it. */
 export const QuietDay: StoryObj = screen(`${path}?day=2027-03-03`);
 
 /** The side panel opened: an agent's event proposal above the month, on its day (a phone shows one day). */
-export const PanelWithProposal: StoryObj = screen(`${path}?day=2026-10-15`, {
+export const PanelWithProposal: StoryObj = screen(`${path}?day=2026-10-15&view=week`, {
   play: async () => {
     const [toggle] = await page().findAllByRole("button", { name: "Show panel" }, { timeout: 5000 });
     await userEvent.click(toggle as HTMLElement);
@@ -38,13 +52,22 @@ export const PanelWithProposal: StoryObj = screen(`${path}?day=2026-10-15`, {
   },
 });
 
+async function openCreate() {
+  await userEvent.click(await page().findByRole("button", { name: "Create" }, { timeout: 5000 }));
+  await expect(await page().findByRole("menuitem", { name: "New routine" })).toBeVisible();
+}
+
+export const Create: StoryObj = screen(path, { play: openCreate });
+
 export const NewEventDialog: StoryObj = screen(path, {
   play: async () => {
-    const [button] = await page().findAllByRole("button", { name: "New event" }, { timeout: 5000 });
-    await userEvent.click(button as HTMLElement);
+    await openCreate();
+    await userEvent.click(await page().findByRole("menuitem", { name: /New event/ }));
     await expect(await page().findByRole("dialog", {}, { timeout: 5000 })).toBeVisible();
   },
 });
+
+export const Day: StoryObj = screen(`${path}?view=day`);
 
 /** Monday's standup opened (`?day=` puts a phone's day view on Monday). */
 export const EventDialog: StoryObj = screen(`${path}?day=2026-10-12`, {
@@ -70,6 +93,67 @@ const event = (
 });
 const add = (api: ApiClient, events: CalendarEventInput[]) =>
   Promise.all(events.map((e) => api.calendar.create(ORG_ID, e)));
+
+/** The selected day, with two meetings, a personal block, and forecasts from different agents. */
+async function workday(api: ApiClient) {
+  await add(api, [
+    event("Customer onboarding", "2026-10-14T09:00:00Z", "2026-10-14T09:30:00Z", {
+      location: "Studio 2",
+      participants: [
+        { type: "agent", id: ADA_ID },
+        { type: "agent", id: ATLAS_ID },
+      ],
+    }),
+    event("Launch review", "2026-10-14T14:00:00Z", "2026-10-14T14:45:00Z", {
+      location: "Google Meet",
+      participants: [{ type: "agent", id: ADA_ID }],
+    }),
+    event("Write the release notes", "2026-10-14T16:30:00Z", "2026-10-14T17:30:00Z"),
+  ]);
+  for (const [name, agentId, time] of [
+    ["Morning briefing", ADA_ID, "08:00"],
+    ["Triage support requests", ATLAS_ID, "15:00"],
+  ] as const) {
+    await api.routines.create(ORG_ID, {
+      name,
+      agentId,
+      prompt: name,
+      target: { type: "dm" },
+      trigger: { type: "schedule", rule: { freq: "daily", times: [time], timezone: "UTC" } },
+    });
+  }
+}
+
+export const Agenda: StoryObj = screen(path, { prepare: workday });
+
+/** A large workspace. All eighty fit behind the same three rows on desktop and one fold on a phone. */
+const busyDay = async (api: ApiClient) => {
+  await workday(api);
+  for (let i = 1; i <= 77; i++) {
+    const name = `Check inventory for store ${i}`;
+    await api.routines.create(ORG_ID, {
+      name,
+      agentId: i % 2 ? ADA_ID : ATLAS_ID,
+      prompt: name,
+      target: { type: "dm" },
+      trigger: { type: "schedule", rule: { freq: "daily", times: ["17:30"], timezone: "UTC" } },
+    });
+  }
+};
+
+export const ManyRoutines: StoryObj = screen(path, {
+  prepare: busyDay,
+  play: async () => {
+    const next = await page().findByText("Triage support requests", {}, { timeout: 5000 });
+    const summary = next.closest("details")?.querySelector("summary");
+    if (summary) await userEvent.click(summary);
+    await expect(next).toBeVisible();
+  },
+});
+
+export const RoutinesForDay: StoryObj = screen(`/org/${ORG_ID}/routines?day=2026-10-14&scheduled=true&zone=UTC`, {
+  prepare: busyDay,
+});
 
 /** The month, and a busy Tuesday's "+N more" opened: every event of that day in one list. */
 export const MonthDayOverflow: StoryObj = screen(`${path}?day=2026-10-20`, {

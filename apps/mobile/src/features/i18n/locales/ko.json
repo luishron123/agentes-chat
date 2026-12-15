@@ -347,7 +347,6 @@
     "repliesWord_other": "답장",
     "dayAt": "{{day}} {{time}}",
     "thread": "스레드",
-    "closed": "닫힘",
     "options": "옵션",
     "profile": "프로필",
     "here_other": "{{count}}명 참여 중",
@@ -2650,7 +2649,16 @@
       "routine": "루틴",
       "title": "제목",
       "titlePlaceholder": "위젯의 짧은 이름",
-      "titleSaved": "제목을 저장했어요"
+      "titleSaved": "제목을 저장했어요",
+      "screenAdd": "홈 화면에 추가",
+      "screenTitle": "홈 화면 위젯",
+      "screenPrivacy": "이 위젯이 휴대폰의 위젯 갤러리에 표시돼요. 홈 화면을 보는 사람은 누구나 데이터를 읽을 수 있어요.",
+      "screenAllow": "이 위젯 허용",
+      "screenStop": "데이터 숨기기",
+      "screenIos": "홈 화면의 빈 공간을 길게 누르세요. 편집을 누른 다음 위젯 추가를 누르거나 +를 누르세요. agentes를 검색해 위젯을 추가하세요.",
+      "screenChoose": "표시할 내용을 선택하려면 위젯을 길게 누르고 위젯 편집을 누르세요.",
+      "screenLatest": "이 iPhone에는 마지막으로 허용한 위젯이 표시돼요.",
+      "screenAndroid": "홈 화면의 빈 공간을 길게 누르세요. 위젯을 누르고 agentes를 검색한 다음 위젯을 선택하세요."
     },
     "example": {
       "stats1": "방문자",

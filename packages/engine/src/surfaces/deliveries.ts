@@ -33,7 +33,7 @@ import { markChannelRead } from "../dms";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors";
 import { firstName } from "../format";
 import { isMediaAfterReply, mediaOf } from "../media";
-import { messageLink, publicPageLink } from "../message-links";
+import { fileLink, messageLink, publicPageLink } from "../message-links";
 import { inMillisecondOf, postedBySql, readMarkFor } from "../message-place";
 import { fileIdsOf, mentionsAsNames, parseMentionHandles } from "../messages";
 import type { AnswerNowDeps } from "../no-ai";
@@ -1105,6 +1105,13 @@ async function contentOf(
     ? serverText(locale, mayPay ? "chat.body.surfacePlanHold" : "chat.body.surfacePlanHoldAsk", org)
     : (noAiLine ?? (await withMentionNames(db, orgId, approval?.text ?? proposed ?? charts.text)));
   const question = await surfaceQuestionOf({ db, artifacts: artifactDeps }, orgId, m, link.userId, locale);
+  // A document's card opens the document itself, not the conversation it was posted in.
+  // ponytail: the first document only; a reply with several, or one beside a question's card, links the rest in the app.
+  const opened =
+    cardKind === "artifact"
+      ? ids.map((id) => attached.find((a) => a.id === id)).find((a) => a && a.kind !== "file")
+      : undefined;
+  const cardUrl = opened ? fileLink(orgId, opened.id) : messageLink(orgId, m);
   const once = hold.relay ? { text: said, question } : askedOnce(said, question);
   return {
     messageId: m.id,
@@ -1115,7 +1122,7 @@ async function contentOf(
         ? { kind: "gif" as const, id: media.id, title: media.title }
         : { kind: "sticker" as const, mood: media.mood }
       : null,
-    card: cardKind && pageViews.length === 0 ? { kind: cardKind, url: messageLink(orgId, m) } : null,
+    card: cardKind && pageViews.length === 0 ? { kind: cardKind, url: cardUrl } : null,
     approval: offer && offered ? { id: offer.id, title: offer.title } : null,
     choices: asked?.choices?.length ? asked.choices : null,
     question: once.question,

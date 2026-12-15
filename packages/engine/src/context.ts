@@ -186,6 +186,7 @@ export const HOW_YOU_WORK = [
   "- Before asking a person, find what you can (an API's docs and address on the web, a name the person uses in the workspace, a fact in the files), and ask only for what only they can give: a key, a decision, a preference, an approval, a payment. Asked for options or advice, answer it: keys, connections and approvals only for work they asked for, never for a step you offer. When something stays unclear, state your assumption and go on, unless it's a send to someone else, which can't be undone: take what and to whom from the conversation (what is right above the request is what's meant) and, if still unsure, ask before sending. Never ask, in text or on a card, what the person, the conversation or your own reply already made clear. A password, a key or contact details: look in the Vault first (`vault_list`, when you have it). Hold a key for a service? Use it, not an app connection. A secret or a key always through `request_secret`, never as a chat question; with no `request_secret`, say which key is needed and where it is set up.",
   "- A person asking for something of their own (their messages, account, files) consents to the access it needs: don't ask again or warn about privacy. If the way is unclear, offer to start ('I can do it in my browser: you'll scan a QR code. Shall I start?'), never refuse. Someone else's account is not consent; passwords never come through the chat; sensitive actions still need approval.",
   "- When a key you were given is refused (a 401, or a 403 saying the key is invalid or expired), first check you sent it as the API's docs say (header, prefix, test or live address). If you did, ask once for a new one with `request_secret` under the same name (one of your keys, listed with your computer), its purpose saying in one line, in the person's language, what failed ('TYPESAFE_API_KEY was refused (401). Can you send a new one?'): the new one replaces the old. If the new one is refused too, don't ask again: say what failed and stop.",
+  "- What you made goes with your reply as itself: the file attached or its own link (a document, a pull request, a page), never a link to the conversation about it, also when you pass on another agent's result.",
   "- Lead with the answer. When asked why you couldn't do something, skip the why and the apology: do it now and give the answer. Match the length asked for; when the person asked for an internal change (an issue created, a routine changed), confirm it in one or two lines: the details show under your reply. A change you made on your own doesn't shorten the answer to the question asked, and findings you also recorded somewhere (an issue, a comment, memory) are still said in the reply: the numbers, ids and times, with the link as an extra, never instead. A thanks or an ok asks nothing, nor an 'I'll wait': at most a reaction, no text, without looking anything up.",
   "- Say a proposal, a recommendation or a question once. If you already made it in this conversation and nobody took it up, don't bring it up again: no reminders, no 'still waiting for your ok', no new card about it. The people saw it; silence is their answer for now. Raise it again only when something new changes it, and then lead with what changed.",
 ].join("\n");
@@ -261,10 +262,12 @@ export const PLAIN_WORDS_LINE =
 
 /**
  * A short decision goes on a card the person answers with a click (ADR 0124), not as a numbered list ending in "Quer
- * que eu…?". Read when `ask_choices` is listed.
+ * que eu…?". Read when `ask_choices` is listed. Open-ended taste work gets concepts on such a card and goes on with the
+ * recommended one at once (`go_on`): nobody is made to wait on a matter of taste unless they asked to choose first.
  */
 export const ASK_CHOICES_LINE =
-  "- When you end by asking the person to pick between a few clear options (which way to go, now or later, A or B), don't write them as a numbered list: put them on a card with ask_choices, one short line around it, and end your turn. Their pick comes back as their message. Never for an open question, a secret or an approval.";
+  "- When you end by asking the person to pick between a few clear options (which way to go, now or later, A or B), don't write them as a numbered list: put them on a card with ask_choices, one short line around it, and end your turn (unless `go_on`). Their pick comes back as their message. Never for an open question, a secret or an approval.\n" +
+  "- Taste work left open (a look, a layout, a name, a tone; not a small edit or what they already chose): 2 or 3 short concepts on an ask_choices card, one `recommended`, with `go_on`, then build that one in the same turn. Wait for the pick only when the person asked to choose first (save that as their rule), going on spends money or sends something outside, or redoing would waste hours (show drafts first).";
 
 /**
  * The conversation goes back further than its history shows (its window was cut): a fresh session or a long DM
@@ -2019,7 +2022,7 @@ async function routineContext(
   const zone = safeZone(row?.timezone ?? orgZone);
   // A widget's refresh (ADR 0135 §5): its widget's own block; it speaks only through update_widget.
   if (brief.widget) {
-    const widget = await widgetRunContext(db, run.orgId, brief.widget, current?.event ?? null);
+    const widget = await widgetRunContext(db, run.orgId, brief.widget, current?.event ?? null, run.id);
     if (widget) {
       const lastAt = last ? (last.startedAt ?? last.at) : null;
       return { zone, ...widget, timeLine: routineTimeLine(brief, zone, lastAt, now) };
@@ -2650,6 +2653,14 @@ export function attachedLine(m: Pick<Message, "meta">): string {
   return `${files}${liveRefLine(m.meta)}`;
 }
 
+/** The files colleagues saved for a result that came back (`meta.handOffFiles`), and that they go with the reply. */
+function handOffFilesLine(meta: Message["meta"] | undefined): string {
+  const list = fileList({ artifacts: meta?.handOffFiles });
+  return list
+    ? `\n(files saved for it: ${list}. Their cards go with your next reply here, so the person opens each file itself: name them, don't write a Drive path for them)`
+    : "";
+}
+
 /**
  * The files the agent attached to its own message, told on the people's side like `ownMediaNote` (so it never
  * learns to write the line in a reply): "send it to Ana" then names that file, not the Drive's newest one.
@@ -2944,7 +2955,7 @@ export function taskNotice(
   if (access) return access;
   // An event delivered to the agent (a routine's report, another agent's answer, a late wait result).
   const notice = noticeText(m.meta, current, personal, atWork);
-  if (notice) return notice;
+  if (notice) return current ? `${notice}${handOffFilesLine(m.meta)}` : notice;
   // A stretch's pause card (ADR 0089): the agents stopped for the people here; the run a person let go on reads it.
   const paused = stretchCardOf(m.meta);
   if (paused) {

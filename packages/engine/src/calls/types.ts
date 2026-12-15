@@ -24,6 +24,9 @@ export type CallView = {
   participants: CallParticipantView[];
 };
 
+/** Someone in a live call; `channelId` only for a channel the asker reads (a DM is never named). */
+export type CallPresence = { kind: "person" | "agent"; id: string; channelId: string | null };
+
 /** What an app needs to join the call's media room. */
 export type CallJoin = { url: string; token: string; expiresAt: string };
 

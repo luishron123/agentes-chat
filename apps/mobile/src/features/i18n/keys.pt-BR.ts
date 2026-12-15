@@ -389,7 +389,6 @@ export const featureKeysPtBR = {
     /** A conversation of bubbles says when it picks up again: "Today 15:35". */
     dayAt: "{{day}} {{time}}",
     thread: "Thread",
-    closed: "fechada",
     options: "Opções",
     profile: "Perfil",
     here_one: "{{count}} aqui",
@@ -2901,6 +2900,18 @@ export const featureKeysPtBR = {
       title: "Título",
       titlePlaceholder: "Um nome curto para o widget",
       titleSaved: "Título salvo",
+      screenAdd: "Adicionar à tela inicial",
+      screenTitle: "Widget da tela inicial",
+      screenPrivacy:
+        "Este widget vai aparecer na galeria de widgets do celular. Quem vir sua tela inicial poderá ler os dados dele.",
+      screenAllow: "Permitir este widget",
+      screenStop: "Parar de mostrar os dados",
+      screenIos:
+        "Toque e segure um espaço vazio na Tela de Início. Toque em Editar e em Adicionar Widget, ou toque em +. Busque agentes e adicione o widget.",
+      screenChoose: "Para escolher o que aparece, toque e segure o widget e toque em Editar Widget.",
+      screenLatest: "Este iPhone mostra o último widget que você permitiu.",
+      screenAndroid:
+        "Toque e segure um espaço vazio na tela inicial. Toque em Widgets, procure agentes e escolha seu widget.",
     },
     example: {
       stats1: "Visitantes",

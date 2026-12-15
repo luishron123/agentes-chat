@@ -16,6 +16,7 @@ import { AgentSticker } from "./AgentSticker";
 import { InfoHint } from "./InfoHint";
 import { SkyGlow } from "./PixelSky";
 import { ProviderLogo } from "./ProviderLogo";
+import { Spinner } from "./Skeleton";
 
 /** Neutral card (`surface-raised` + `line`). State never tints it: use a Chip. */
 export function Card({
@@ -123,6 +124,51 @@ export function ListRow({ lead, title, meta, trailing, className, type = "button
         {meta && <span className="ac-row__meta">{meta}</span>}
       </span>
       {trailing}
+    </button>
+  );
+}
+
+export interface MediaRowButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "name"> {
+  /** A face (an agent's, a person's) or a tile, at the row's face size. */
+  face: ReactNode;
+  name: ReactNode;
+  /** Quiet words on the name's line (a role). */
+  meta?: ReactNode;
+  /** Its action runs: off, with the kit's loader at the end of the name's line. */
+  busy?: boolean;
+}
+
+/**
+ * A list row that is one action (invite this agent): MediaRow's face, then the name and its line, the whole row a
+ * button with the soft plate under the pointer. Every row keeps room for the loader at the end of the name's line, so a
+ * row that turns busy never moves a word; it stays, off, as the rows around it are while its action runs (`Locked`).
+ */
+export function MediaRowButton({
+  face,
+  name,
+  meta,
+  busy = false,
+  className,
+  disabled,
+  type = "button",
+  ...rest
+}: MediaRowButtonProps) {
+  return (
+    <button
+      type={type}
+      className={cx("ac-mediarow ac-mediarow--button", className)}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
+      {...rest}
+    >
+      <span className="ac-mediarow__face">{face}</span>
+      <span className="ac-mediarow__head">
+        <b>{name}</b>
+        {meta && <span className="ac-mediarow__meta">{meta}</span>}
+      </span>
+      <span className="ac-mediarow__end ac-mediarow__busy" aria-hidden="true">
+        {busy && <Spinner size={14} />}
+      </span>
     </button>
   );
 }

@@ -177,7 +177,7 @@ export const standInOf = (id: string, version?: number): TileSource | null =>
   standIns.get(pictureKey(id, version)) ?? null;
 
 /**
- * A picture for a tile (a message's, a deck's card, an attachment's cover, a Drive card), `points` across at its
+ * A picture for a tile (a message's, an album's photo, an attachment's cover, a Drive card), `points` across at its
  * longest side: the server's small copy at the width the tile's pixels need (`thumbUrl`: WebP, 480 or 960 wide),
  * loaded straight from its address with the session as every picture of ours, under its own entry in the image cache
  * (`tileKey`), which the image view looks up by itself: no link to ask for first, no look at the disk. The whole file

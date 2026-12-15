@@ -32,6 +32,13 @@ export interface CallView {
   participants: CallParticipant[];
 }
 
+/** Someone in a live call (`GET …/calls/presence`): `channelId` only for a channel I read or may join, never a DM. */
+export interface CallPresence {
+  kind: CallParticipantKind;
+  id: string;
+  channelId: string | null;
+}
+
 /** Where and how this device joins the call's media: the address comes from the server, never from the web's env. */
 export interface CallJoin {
   url: string;

@@ -11,6 +11,7 @@ import { enqueue } from "./outbox";
 import { missStaleRoutineRun } from "./routine-firing";
 import { holdsMessages } from "./run-hold";
 import { runState } from "./run-state";
+import type { ArtifactLink } from "./run-tools";
 import { type AgentRun, replyThreadOf } from "./runs";
 import { runStretchOf } from "./stretch";
 
@@ -198,6 +199,8 @@ export async function deliverNoticeToRun(
     home?: { channelId: string; threadId: string | null };
     /** It relays outside content (`meta.readOutside`, ADR 0117). */
     readOutside?: boolean;
+    /** Files colleagues saved for what came back (`meta.handOffFiles`). */
+    files?: ArtifactLink[];
   } = {},
 ): Promise<{ message: Message; runs: AgentRun[] }> {
   const wake = options.wake !== false;
@@ -217,10 +220,23 @@ export async function deliverNoticeToRun(
     : (options.home ?? (run.background ? (await routineBriefOfRun(tx, run))?.deliverTo : await workHome(tx, run)));
   // What a run of a confidential thread is told stays in that thread (ADR 0190), whoever reads the other place.
   const report = elsewhere && (await threadIsConfidential(tx, run.orgId, run.threadRootId)) ? undefined : elsewhere;
+  const channelId = report?.channelId ?? run.channelId;
+  // Checked for the asker's conversation (`handOffFiles`): landing elsewhere, only what everyone there sees goes along.
+  // Imported on use: `artifacts.ts` imports through `consultations.ts`, which imports this file.
+  let files = options.files;
+  if (files?.length && channelId !== run.channelId) {
+    const { readersSee } = await import("./artifacts");
+    const seen = await readersSee(
+      tx,
+      files.map((f) => f.id),
+      channelId,
+    );
+    files = files.filter((f) => seen.has(f.id));
+  }
   const into = {
     orgId: run.orgId,
     agentId: run.agentId,
-    channelId: report?.channelId ?? run.channelId,
+    channelId,
     threadId: report ? report.threadId : replyThreadOf(run),
     hop: run.hop,
     stretchId: runStretchOf(run),
@@ -229,6 +245,7 @@ export async function deliverNoticeToRun(
     trigger: run.trigger === "dm" ? ("dm" as const) : ("mention" as const),
     forRunId: run.id,
     ...(options.readOutside ? { readOutside: true } : {}),
+    ...(files?.length ? { files } : {}),
     // Where the run answered, the agent goes on where it did (ADR 0214); elsewhere, as a request made there.
     ...(report ? {} : { after: run }),
   };

@@ -1,5 +1,5 @@
 import { and, type Database, type Executor, eq, inArray, isNull, schema } from "@agenteschat/db";
-import { type MessagePlace, messagePath, parseMessageLink } from "@agenteschat/tokens/message-links";
+import { filePath, type MessagePlace, messagePath, parseMessageLink } from "@agenteschat/tokens/message-links";
 import { UUID } from "./authority";
 import { channelCard } from "./channels";
 import { NotFoundError } from "./errors";
@@ -50,6 +50,9 @@ export function namesOwnApp(text: string): boolean {
 
 /** A message's permalink on this server, as agents write it and the apps show it as a pill. */
 export const messageLink = (orgId: string, m: MessagePlace) => `${base}${messagePath(orgId, m)}`;
+
+/** A file's address in the app (`filePath`): the Drive with the file open, never the message it came on. */
+export const fileLink = (orgId: string, artifactId: string) => `${base}${filePath(orgId, artifactId)}`;
 
 /** The message a tool's input names: its id, or its permalink on this server (of this workspace). */
 export function messageIdOf(input: string, orgId: string): string | null {

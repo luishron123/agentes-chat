@@ -123,7 +123,7 @@ export function ThreadReplyLine({ thread, count }: { thread: ThreadInfo; count: 
   const open = openId === thread.id;
   return (
     <OpenThread threadId={thread.id} channelId={thread.channelId} className="thread-line" pressed={open}>
-      <ThreadLineBody people={people} label={replies} work={work} at={at} />
+      <ThreadLineBody people={people} label={replies} work={work} at={at} closed={thread.state === "closed"} />
     </OpenThread>
   );
 }
@@ -182,6 +182,7 @@ export function ThreadLineBody({
   work,
   at,
   replying = false,
+  closed = false,
 }: {
   people: Actor[];
   label: string;
@@ -189,6 +190,8 @@ export function ThreadLineBody({
   at?: string | null;
   /** Every agent in it is replying now: each face wears its own aura. */
   replying?: boolean;
+  /** It closed (by itself, its work done): a check and "Fechada" where a state shows. */
+  closed?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const actors = useActors();
@@ -223,6 +226,12 @@ export function ThreadLineBody({
           <span className="thread-line__state-words">
             {threadWorkWord(t, work.state, { at: work.laterAt, locale: i18n.language, now })}
           </span>
+        </span>
+      )}
+      {closed && !work && (
+        <span className="thread-line__state thread-line__state--neutral">
+          <Icon name="check" size={14} />
+          <span className="thread-line__state-words">{t("threads.status.closed")}</span>
         </span>
       )}
       {/* Where the words go to screen readers (a phone-wide window), a return keeps its time in sight. */}
@@ -309,18 +318,15 @@ export function ThreadStartLine({
 }
 
 /**
- * A closed thread is one compact line in its channel: "Thread fechada · título · N mensagens". `under`: under its
- * root, which stays (a thread that closed by itself), in place of its replies' line.
+ * A thread someone closed is one compact line in its channel, in its root's place: "Thread fechada · título ·
+ * N mensagens". One that closed by itself keeps its root and its replies' line (`ThreadReplyLine`).
  */
-export function ClosedThreadLine({ thread, under }: { thread: ThreadInfo; under?: boolean }) {
+export function ClosedThreadLine({ thread }: { thread: ThreadInfo }) {
   const { t } = useTranslation();
   const { org } = useOrg();
   const dir = useDirectory(org.id);
   return (
-    <div
-      className={under ? "thread-closed thread-closed--under" : "thread-closed"}
-      {...(under ? {} : { "data-message-id": thread.id })}
-    >
+    <div className="thread-closed" data-message-id={thread.id}>
       <span className="thread-closed__text ac-iconline">
         <Icon name="check" size={16} />
         <span>

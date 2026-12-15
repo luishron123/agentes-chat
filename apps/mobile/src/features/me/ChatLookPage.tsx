@@ -59,7 +59,7 @@ import {
   MSG_GAP,
   MSG_INSET,
 } from "../chat/logic";
-import { liftedEdge, lookRows, RowLookContext, useRowLook } from "../chat/look";
+import { liftedEdge, lookRows, RowLookContext, rowText, useRowLook } from "../chat/look";
 import { MessageText } from "../chat/MessageText";
 import { wallpaperHrefs, wallpaperKey } from "../chat/wallpaper-logic";
 import { bubbleCorners } from "../shared/bubble-part";
@@ -107,7 +107,7 @@ function PreviewRow({ line, first, dm, color }: { line: Line; first: boolean; dm
   const top = first ? 0 : line.run === "end" ? rhythm.part : rhythm.turn;
   const solid = bubbled && line.mine ? bubbleInk(tone, c) : undefined;
   const words = <MessageText body={line.text} selectable={false} {...(solid ? { ink: solid } : {})} />;
-  const nameSize = chatNameOf(text);
+  const nameSize = chatNameOf(text, bubbled);
   const timeSize = chatTimeOf(text);
   if (right)
     return (
@@ -140,7 +140,7 @@ function PreviewRow({ line, first, dm, color }: { line: Line; first: boolean; dm
     <Text
       variant="footnote"
       tone={bubbled ? "muted" : "ink2"}
-      style={[styles.name, nameSize, bubbled && lookRows.bubbleName]}
+      style={[styles.name, nameSize]}
       maxFontSizeMultiplier={CHAT_TEXT_MAX_SCALE}
       numberOfLines={1}
     >
@@ -213,7 +213,7 @@ export function ChatPreview({
   const fill = bubbleFill(dm ? color : "sky", tone, colors, scheme === "dark");
   const walled = bare || hasWallpaper(wallpaper);
   const faces = facesShown(style, dm);
-  const look = { style, tone, fill, names: !dm, faces, text: CHAT_TEXT[size], wallpaper: walled };
+  const look = { style, tone, fill, names: !dm, faces, text: rowText(style, CHAT_TEXT[size]), wallpaper: walled };
   const lines: Line[] = [
     { mine: true, text: t("settings.account.chat.sample.ask"), time: "14:30" },
     { mine: false, text: t("settings.account.chat.sample.answer"), time: "14:31" },

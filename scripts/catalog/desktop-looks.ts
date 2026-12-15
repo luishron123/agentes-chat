@@ -48,8 +48,6 @@ export const UNSEEN: Record<string, string> = {
     "the empty strip taken away: nothing is drawn either way",
   "css/(max-width: 760px) html[data-desktop=mac]:not([data-fullscreen]) .shell .sidebar":
     "a window narrower than 761 CSS px: the app's is 960 wide or more, so only zoomed in past 1.26, and the catalog pictures the app at 1280",
-  "css/html[data-desktop=mac]:not([data-fullscreen], :fullscreen) .cmp-dialog.is-full, html[data-window-buttons]:not([data-system-bar], [data-fullscreen], :fullscreen) .cmp-dialog.is-full":
-    "the agent's computer at full size, which only a live screen offers and no story streams",
   "css/html[data-window-buttons]:not([data-system-bar], [data-fullscreen]) .reconnect-pill":
     "the live connection lost for two minutes before the pill shows: no story waits that long",
 };

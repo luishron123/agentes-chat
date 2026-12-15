@@ -21,15 +21,16 @@ import type { AppVia, SurfaceVia } from "@agenteschat/client/lib/via";
 import { stopsMovedOn } from "@agenteschat/client/lib/work";
 import {
   AgentSticker,
+  Button,
   cx,
   EventPill,
   EventPillAction,
   EventPillMore,
   Icon,
   type IconName,
+  MessageVia,
   PixelStop,
   ProviderLogo,
-  RoleMark,
   WAVE_SECONDS,
 } from "@agenteschat/ui";
 import { createContext, type ReactNode, useContext, useState } from "react";
@@ -405,11 +406,12 @@ function AnswerGitHub({ messageId }: { messageId: string }) {
 }
 
 /**
- * The routine an agent's message answers (ADR 0053 §7): a small tag next to its name, "Rotina «X»",
- * that opens the routine's details in place (`DetailsLink`); with the report it answers loaded here, "Ver relatório" unfolds it
- * (the report's own line is folded into this message).
+ * The routine an agent's message answers (ADR 0053 §7), on its name's line as a done reply's work is (ADR 0273,
+ * addendum of 2026-12-14, second round): the routine's name after its mark, quiet, opening the routine's details in
+ * place (`DetailsLink`); with the report it answers loaded here, "Ver relatório" after it unfolds that report (the
+ * report's own line is folded into this message).
  */
-export function RoutineTag({
+export function RoutineVia({
   routine,
   report,
   open,
@@ -428,78 +430,54 @@ export function RoutineTag({
         className="msg-reminder msg-reminder--link"
         title={t("channel.routineTagTip")}
       >
-        <Icon name="routines" size={14} />
-        {t("channel.routineTag", { name: routine.name })}
+        <span className="ac-iconline">
+          <Icon name="routines" size={14} />
+          <span>{routine.name}</span>
+        </span>
       </DetailsLink>
       {report && (
-        <button type="button" className="cn-line__toggle cn-report__toggle" aria-expanded={open} onClick={onToggle}>
+        <Button
+          variant="bare"
+          className="msg-reminder msg-reminder--link msg-reminder--then"
+          aria-expanded={open}
+          onClick={onToggle}
+        >
           {open ? t("channel.routineReportHide") : t("channel.routineReport")}
-        </button>
+        </Button>
       )}
     </>
   );
 }
 
-/** A reminder's tile: the bell's red on the phone's tiles (its `TILE_COLORS`), in the agents' dither. */
-const REMINDER_TILE = "#e0453a";
-
-/** What a message's head opens (`MessageHead`): a routine's run, or a reminder (`forName` null: for the viewer). */
-export type MessageHeadOf =
-  | { kind: "routine"; routine: RoutineReply; report: { open: boolean; onToggle: () => void } | null }
-  | { kind: "reminder"; routineId: string | null; forName: string | null };
-
 /**
- * The top of a message a routine left, as the phone draws it (its `RoutineHead`): the routine's tile (Routines' own
- * indigo, in the agents' dither) as tall as its name's line and beside it, "Routine" under the name ("Routine · See the
- * report" when the run left one), then a hairline over the words. A reminder's opens the same way with the bell's red
- * tile, "Reminder" and whom it is for: its routine is named with its own words, which follow. A link stretched over the
- * whole head opens the routine in its details; "See the report" unfolds the report.
+ * A reminder, on its name's line as a routine is: "Lembrete", opening the routine behind it in place when it has one,
+ * then whom it is for (`forName` null: the viewer). Its words lose the mentions they open with: this says it.
  */
-export function MessageHead({ of }: { of: MessageHeadOf }) {
+export function ReminderVia({ routineId, forName }: { routineId: string | null; forName: string | null }) {
   const { t } = useTranslation();
-  const routine = of.kind === "routine";
-  const id = routine ? of.routine.id : of.routineId;
-  const title = routine ? of.routine.name : t("channel.reminder");
-  const kind = routine
-    ? t("channel.routineKind")
-    : of.forName
-      ? t("channel.reminderFor", { name: of.forName })
-      : t("channel.reminderForYou");
-  const report = routine ? of.report : null;
-  const name = <span className="msg-head__name">{title}</span>;
+  const words = (
+    <>
+      <Icon name="bell" size={14} />
+      {t("channel.reminder")}
+    </>
+  );
   return (
-    <div className="msg-head">
-      <RoleMark
-        color={routine ? "indigo" : REMINDER_TILE}
-        icon={routine ? "routines" : "bell"}
-        size={20}
-        className="msg-head__tile"
-      />
-      <span className="msg-head__words">
-        {id ? (
-          <DetailsLink
-            item={{ kind: "routine", id }}
-            className="msg-head__open"
-            title={t(routine ? "channel.routineTagTip" : "channel.reminderTip")}
-          >
-            {name}
-          </DetailsLink>
-        ) : (
-          name
-        )}
-        <span className="msg-head__kind">
-          {kind}
-          {report && (
-            <>
-              {" · "}
-              <button type="button" className="msg-head__report" aria-expanded={report.open} onClick={report.onToggle}>
-                {report.open ? t("channel.routineReportHide") : t("channel.routineReport")}
-              </button>
-            </>
-          )}
-        </span>
+    <>
+      {routineId ? (
+        <DetailsLink
+          item={{ kind: "routine", id: routineId }}
+          className="msg-reminder msg-reminder--link"
+          title={t("channel.reminderTip")}
+        >
+          {words}
+        </DetailsLink>
+      ) : (
+        <span className="msg-reminder">{words}</span>
+      )}
+      <span className="msg-reminder msg-reminder--then">
+        {forName ? t("channel.reminderFor", { name: forName }) : t("channel.reminderForYou")}
       </span>
-    </div>
+    </>
   );
 }
 
@@ -524,15 +502,19 @@ export function AppAuthorTags({ name, sender }: { name: string; sender: string |
   );
 }
 
-/** A person's message sent through a connected AI app (ADR 0119): "via Claude", with the app's mark when known. */
-export function AppViaTag({ via, person }: { via: AppVia; person: string }) {
+/**
+ * A person's message sent through a connected AI app (ADR 0119): "via Claude", with the app's mark when known. A quiet
+ * line beside the message's time (`Message`'s `mark`) in every look, who sent it through what on hover or a tap.
+ */
+export function AppViaMark({ via, person }: { via: AppVia; person: string }) {
   const { t } = useTranslation();
   const mark = via.brand ? APP_BRANDS[via.brand] : undefined;
   return (
-    <span className="msg-reminder msg-via" title={t("apps.viaTip", { person, name: via.name })}>
-      {mark ? <ProviderLogo id={mark} size="xs" /> : <Icon name="link" size={14} />}
-      {t("apps.via", { name: via.name })}
-    </span>
+    <MessageVia
+      glyph={mark ? <ProviderLogo id={mark} size="xs" /> : <Icon name="link" size={14} />}
+      label={t("apps.via", { name: via.name })}
+      tip={t("apps.viaTip", { person, name: via.name })}
+    />
   );
 }
 
@@ -551,22 +533,19 @@ export function AskedByTag({ person, agent, mine }: { person: string; agent: str
 }
 
 /**
- * A person's message written on the outside chat surface (ADR 0187): a glyph before the message's time (`Message`'s
- * `mark`), named "via <surface>", or "forwarded via" for someone else's words they passed on.
+ * A person's message written on the outside chat surface (ADR 0187): as `AppViaMark`, "via <surface>", or
+ * "forwarded via" for someone else's words they passed on.
  */
 export function SurfaceViaMark({ via, person }: { via: SurfaceVia; person: string }) {
   const { t, i18n } = useTranslation();
   const surface = surfaceViaName(via.surface, useSurfaceLinks().data?.surface?.name, i18n.language);
   const kind = via.forwarded ? "forwarded" : "via";
   return (
-    <span
-      className="msg-via"
-      role="img"
-      aria-label={t(`surface.${kind}`, { surface })}
-      title={t(`surface.${kind}Tip`, { person, surface })}
-    >
-      {via.forwarded ? <Icon name="quote" size={14} /> : <SurfaceMark name={via.surface} size={14} />}
-    </span>
+    <MessageVia
+      glyph={via.forwarded ? <Icon name="quote" size={14} /> : <SurfaceMark name={via.surface} size={14} />}
+      label={t(`surface.${kind}`, { surface })}
+      tip={t(`surface.${kind}Tip`, { person, surface })}
+    />
   );
 }
 

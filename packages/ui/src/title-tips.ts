@@ -2,7 +2,7 @@ import { hoverPointer, movesByKeys, trackInput } from "./device";
 import { EDGE_ROOM, placeTip, TIP_GAP } from "./floating";
 
 /** How long a mouse or a pen rests on an element before its tip opens. */
-export const TITLE_TIP_OPEN_MS = 500;
+export const TITLE_TIP_OPEN_MS = 150;
 /** After the pointer leaves a shown tip, how long the next element's tip opens with no wait. */
 export const TITLE_TIP_GRACE_MS = 300;
 /** The tip's id: what a described element's `aria-describedby` names while it shows. */

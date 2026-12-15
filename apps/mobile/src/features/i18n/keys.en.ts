@@ -408,7 +408,6 @@ export const featureKeysEn = {
     /** A conversation of bubbles says when it picks up again: "Today 15:35". */
     dayAt: "{{day}} {{time}}",
     thread: "Thread",
-    closed: "closed",
     options: "Options",
     profile: "Profile",
     here_one: "{{count}} here",
@@ -3086,6 +3085,18 @@ export const featureKeysEn = {
       title: "Title",
       titlePlaceholder: "A short name for the widget",
       titleSaved: "Title saved",
+      screenAdd: "Add to Home Screen",
+      screenTitle: "Home Screen widget",
+      screenPrivacy:
+        "This widget will appear in your phone’s widget gallery. Anyone who sees your Home Screen can read its data.",
+      screenAllow: "Allow this widget",
+      screenStop: "Stop showing data",
+      screenIos:
+        "Touch and hold an empty spot on the Home Screen. Tap Edit, then Add Widget, or tap +. Search for agentes and add the widget.",
+      screenChoose: "To choose what it shows, touch and hold the widget and tap Edit Widget.",
+      screenLatest: "This iPhone shows the last widget you allowed.",
+      screenAndroid:
+        "Touch and hold an empty spot on the Home Screen. Tap Widgets, find agentes and choose your widget.",
     },
     /** New widget's preview of the newer kinds: example names, never real data. */
     example: {

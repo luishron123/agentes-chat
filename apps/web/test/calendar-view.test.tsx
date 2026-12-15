@@ -4,7 +4,15 @@ import { setupDom } from "@agenteschat/ui/testing/dom";
 setupDom();
 
 import type { CalendarReminder } from "@agenteschat/client";
-import { type CalItem, HOUR_PX, mondayOf, startOfDay, viewDays } from "@agenteschat/client/lib/calendar";
+import {
+  addDays,
+  type CalItem,
+  HOUR_PX,
+  mondayOf,
+  shortDay,
+  startOfDay,
+  viewDays,
+} from "@agenteschat/client/lib/calendar";
 import { toYmd } from "@agenteschat/client/lib/format";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { MonthView } from "@/components/calendar/MonthView";
@@ -17,15 +25,21 @@ pinFileClock();
 afterEach(() => cleanup());
 
 const click = (el: Element) => act(async () => fireEvent.click(el));
+const dueOn = (day: Date) =>
+  screen().queryByRole("button", { name: new RegExp(`^Prazos de tarefas · ${shortDay("pt-BR", day)} ·`) });
+const openDue = async (day: Date) => {
+  await click(dueOn(day) as HTMLElement);
+  await settle(2);
+};
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const today = new Date();
 const at = (h: number, m = 0) => new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, m);
 
-const go = async (prepare?: (api: ReturnType<typeof createFakeApi>) => Promise<unknown>) => {
+const go = async (prepare?: (api: ReturnType<typeof createFakeApi>) => Promise<unknown>, search = "?view=week") => {
   const state = seedState();
   const api = createFakeApi(state);
   await prepare?.(api);
-  await renderApp(`/org/${ORG_ID}/calendar`, { api });
+  await renderApp(`/org/${ORG_ID}/calendar${search}`, { api });
   await settle(8);
   return { state, api };
 };
@@ -199,7 +213,7 @@ describe("Calendário: views, moves and series", () => {
 
   test("views: Mês and Agenda; T goes back to today; arrows move the day", async () => {
     await go();
-    const range = () => document.querySelector(".ac-pagehead__meta")?.textContent ?? "";
+    const range = () => document.querySelector(".cal-period")?.textContent ?? "";
     const thisWeek = range();
     await act(async () => fireEvent.keyDown(document.body, { key: "ArrowRight" }));
     for (let i = 0; i < 7; i++) await act(async () => fireEvent.keyDown(document.body, { key: "ArrowRight" }));
@@ -214,7 +228,7 @@ describe("Calendário: views, moves and series", () => {
     expect(range()).toBe(new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(today));
     await click(screen().getByRole("radio", { name: "Agenda" }));
     await settle(4);
-    expect(document.querySelector(".cal-agenda, .cal-agenda__empty")).not.toBeNull();
+    expect(document.querySelector(".cal-agenda")).not.toBeNull();
   });
 
   /** Seven reminders today (07:01…07:07): more than a month cell shows. */
@@ -307,7 +321,9 @@ describe("Calendário: views, moves and series", () => {
     const agenda = document.querySelector(".cal-agenda") as HTMLElement;
     const first = agenda.querySelector(".cal-agenda__day") as HTMLElement;
     const row = within(first).getByRole("button", { name: "Lembrete 1, 07:01" });
-    expect(parts(row)).toEqual(["face", "time tabular", "title"]);
+    expect(row.textContent).toContain("07:01");
+    expect(row.textContent).toContain("Lembrete 1");
+    expect(row.querySelector(".ac-avatar--agent")).not.toBeNull();
     await click(row);
     await settle(2);
     const details = screen().getByRole("region", { name: "Lembrete 1" });
@@ -368,20 +384,23 @@ describe("Calendário: views, moves and series", () => {
     expect(face.textContent).toBe("W");
     // The owner's name follows the time, shown by the CSS where the column has room.
     expect(person.querySelector(".cal-chip__time .cal-chip__who")?.textContent).toBe(" · Walter");
-    // A due date: who has the task.
-    const due = screen().getByRole("button", { name: /^#\d+ Login devolve 401 depois do deploy das 9h, dia todo$/ });
-    expect(due.querySelector(".cal-chip__title > .ac-who .ac-avatar--agent")).not.toBeNull();
-    expect(due.getAttribute("title")).toBe(`${due.textContent} · Ada · Dia todo`);
+    // Due dates open from the date, without a lane of their own.
+    expect(document.querySelector(".cal-week__bars")).toBeNull();
+    await openDue(today);
+    const due = screen().getByRole("link", { name: /Login devolve 401 depois do deploy das 9h/ });
+    expect(due.querySelector(".ac-avatar--agent")).not.toBeNull();
+    expect(due.getAttribute("href")).toBe(`/org/${ORG_ID}/issues/128`);
   });
 
-  test("a task nobody has yet shows its due date without a face", async () => {
-    const monday = mondayOf(today);
-    await go((api) => api.issues.create(ORG_ID, { title: "Fechar a release", dueDate: toYmd(monday) }));
-    const due = screen().getByRole("button", { name: /^#\d+ Fechar a release, dia todo$/ });
-    expect(due.querySelector(".ac-who")).toBeNull();
-    expect(due.getAttribute("title")).toBe(due.getAttribute("aria-label"));
-    // Where a column has room only for a face, its kind's glyph stands in (the CSS shows it there).
-    expect(due.querySelector(".cal-chip__title > svg.cal-chip__glyph")).not.toBeNull();
+  test("several deadlines share one count and open whole, including an unassigned task", async () => {
+    await go((api) => api.issues.create(ORG_ID, { title: "Fechar a release", dueDate: toYmd(today) }));
+    expect(dueOn(today)?.textContent).toBe("2");
+    expect(screen().queryByText(/Fechar a release/)).toBeNull();
+    await openDue(today);
+    const due = screen().getByRole("link", { name: /^#\d+ Fechar a release$/ });
+    expect(due.querySelector(".ac-avatar")).toBeNull();
+    expect(due.querySelector("svg")).not.toBeNull();
+    expect(screen().getByRole("link", { name: /Login devolve 401/ })).toBeTruthy();
   });
 
   test("a task several have opens with the first one's face and counts for each of them in Agents and people", async () => {
@@ -411,22 +430,25 @@ describe("Calendário: views, moves and series", () => {
         ],
       }),
     );
-    const due = screen().getByRole("button", { name: /^#\d+ Fechar a release, dia todo$/ });
-    expect(due.querySelector(".ac-who .ac-avatar")?.getAttribute("data-kind")).toBe("person");
+    await openDue(monday);
+    const due = screen().getByRole("link", { name: /Fechar a release/ });
+    expect(due.querySelector(".ac-avatar")?.getAttribute("data-kind")).toBe("person");
+    await click(dueOn(monday) as HTMLElement);
+    await settle(2);
     await open();
     expect({ joao: count("João"), atlas: count("Atlas") }).toEqual({ joao: before.joao + 1, atlas: before.atlas + 1 });
     // It stays while one of them shows, and goes once both are hidden.
     const owners = screen().getByRole("region", { name: "Agentes e pessoas" });
     await click(within(owners).getByRole("checkbox", { name: "Mostrar João" }));
     await settle(2);
-    expect(screen().queryByRole("button", { name: /^#\d+ Fechar a release, dia todo$/ })).not.toBeNull();
+    expect(dueOn(monday)).not.toBeNull();
     await click(
       within(screen().getByRole("region", { name: "Agentes e pessoas" })).getByRole("checkbox", {
         name: "Mostrar Atlas",
       }),
     );
     await settle(2);
-    expect(screen().queryByRole("button", { name: /^#\d+ Fechar a release, dia todo$/ })).toBeNull();
+    expect(dueOn(monday)).toBeNull();
   });
 
   test("what's over is drawn lighter: a reminder whose time came, an event that ended", async () => {
@@ -521,6 +543,7 @@ describe("Calendário: views, moves and series", () => {
     await go(async (api) => addReminders(api, [{ message: "Pagar o aluguel", at: tomorrow }]));
     const show = screen().queryByRole("button", { name: "Mostrar painel" });
     if (show) await click(show);
+    await settle(4);
     const side = screen().getByRole("region", { name: "Próximos" });
     const rows = [...side.querySelectorAll<HTMLElement>(".ac-row")];
     expect(rows.length).toBeGreaterThan(0);
@@ -561,16 +584,29 @@ describe("Calendário: views, moves and series", () => {
     expect(within(gutter as HTMLElement).getByRole("img", { name: "Dia todo" })).toBeTruthy();
   });
 
-  test("on a phone it opens on the day, not on a week of seven columns too narrow to read", async () => {
+  test("on a phone the agenda opens with a date picker and a direct switch to the hourly grid", async () => {
     const matchMedia = window.matchMedia;
     window.matchMedia = ((query: string) =>
       query === "(max-width: 640px)"
         ? ({ matches: true, media: query } as MediaQueryList)
         : matchMedia.call(window, query)) as typeof window.matchMedia;
     try {
-      await go();
-      expect(screen().getByRole("radio", { name: "Dia" }).getAttribute("aria-checked")).toBe("true");
+      await go(undefined, "");
+      expect(screen().getByRole("radio", { name: "Agenda" }).getAttribute("aria-checked")).toBe("true");
+      expect(screen().getByRole("region", { name: "Próximos 30 dias" })).toBeTruthy();
+      await click(screen().getByRole("button", { name: /^Hoje, .+, Escolher dia$/ }));
+      const picker = within(screen().getByRole("dialog", { name: "Escolher dia" }));
+      const next = addDays(today, 1);
+      const name = new Intl.DateTimeFormat("pt-BR", { dateStyle: "full" }).format(next);
+      await click(picker.getByRole("button", { name }));
+      await settle(4);
+      expect(screen().queryByRole("dialog", { name: "Escolher dia" })).toBeNull();
+      expect(screen().getByRole("button", { name: /^Amanhã, .+, Escolher dia$/ })).toBeTruthy();
+      expect(screen().getByRole("button", { name: "Hoje" })).toBeTruthy();
+      await click(screen().getByRole("radio", { name: "Dia" }));
+      await settle(4);
       expect(document.querySelectorAll(".cal-week__col")).toHaveLength(1);
+      expect(document.querySelector(".cal-week__col")?.getAttribute("data-day")).toBe(toYmd(next));
     } finally {
       window.matchMedia = matchMedia;
     }

@@ -115,15 +115,16 @@ const click = async (el: HTMLElement) => {
 
 const checked = (el: HTMLElement) => el.getAttribute("aria-checked") === "true";
 
-test("the week's card: its numbers, what worked, the suggestions marked under their agent's face, and the schedule", async () => {
+test("the week's card: no counts of work done, the suggestions marked under their agent's face, and the schedule", async () => {
   const s = lodiWeek(card());
   await renderApp(`/org/${ORG_ID}/dm/agent/${LODI_ID}`, { api: createFakeApi(s) });
   await settle(8);
   const group = screen.getByRole("group", { name: "Semana da equipe" });
-  expect(group.textContent).toContain("46");
-  expect(group.textContent).toContain("execuções concluídas");
+  // A card that still holds counts (one from before) draws none of them: they ask nothing of the reader.
+  expect(group.querySelector(".tw__stats")).toBeNull();
+  expect(group.textContent).not.toContain("46");
+  expect(group.textContent).not.toContain("Funcionou");
   expect(group.textContent).toContain("2 sugestões");
-  expect(group.textContent).toContain("trabalhos em #");
   expect(group.textContent).toContain("Os passos #12, #13 e #14 estão parados há 4 h esperando o #11.");
   expect(group.textContent).toContain("Toda sexta às 17:00");
   // Its week is the message's words, in a bubble in a DM, with the card under them: never a line of the card's own.
@@ -150,7 +151,7 @@ test("the week's card: its numbers, what worked, the suggestions marked under th
   expect(freed.text).toContain("#12, #13 e #14");
 });
 
-test("applied rows read how they ended, and a card put away keeps only its numbers", async () => {
+test("applied rows read how they ended, and a card can be put away", async () => {
   const at = new Date().toISOString();
   const s = lodiWeek(
     card({ done: { "routine:ada": { byUserId: "u-walter", at, routineId: "r1" } }, dismissedAt: null }),
@@ -546,9 +547,9 @@ test("the numbers the reader named lead the week's card, open where they come fr
   const group = screen.getByRole("group", { name: "Semana da equipe" });
   const row = within(group).getByRole("button", { name: /Vendas: R\$ 18\.400/ });
   expect(row.textContent).toContain("15% acima da semana passada");
-  // Above the week's counts, and never one of the suggestions to mark.
-  const stats = group.querySelector(".tw__stats") as HTMLElement;
-  expect(row.compareDocumentPosition(stats) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // Above the week's rows, and never one of the suggestions to mark.
+  const first = within(group).getByRole("checkbox", { name: "Rotina todo dia às 18:00" });
+  expect(row.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(group).queryByRole("checkbox", { name: /Vendas/ })).toBeNull();
   await click(within(group).getByRole("button", { name: "Parar de acompanhar" }));
   expect(s.calls.filter((c) => c.method === "orgs.actOnTeamWeek").map((c) => c.args[2])).toEqual([

@@ -28,6 +28,7 @@ import {
   sameSetups,
   setupsOutcome,
 } from "../lib/agents-bulk";
+import { approvalCardItems } from "../lib/approval-card";
 import { type LevelsBefore, levelsBefore } from "../lib/approvals-level";
 import { artifactRefs } from "../lib/artifacts";
 import { callChannelOf } from "../lib/audience";
@@ -3470,6 +3471,43 @@ export const useCardApprovals = (orgId: string, messageId: string, enabled = tru
     enabled,
   });
 };
+
+/**
+ * A request can leave the recent list while its message is still on screen. Hold only that card's last render
+ * during the first read of its older data. Never persist this copy or show it after an error or a change of scope.
+ */
+function usePreviousApprovalData<T>(orgId: string, id: string, data: T, loading: boolean) {
+  const last = useRef<{ orgId: string; id: string; data: T } | null>(null);
+  useEffect(() => {
+    if (!loading) last.current = { orgId, id, data };
+    else if (last.current?.orgId !== orgId || last.current.id !== id) last.current = null;
+  }, [orgId, id, data, loading]);
+  return loading && last.current?.orgId === orgId && last.current.id === id ? last.current.data : undefined;
+}
+
+/** The card and the phone's jump bar observe the same request, including optimistic decisions. */
+export function useChatApproval(orgId: string, id: string) {
+  const list = useApprovals(orgId);
+  const listed = list.data?.find((a) => a.id === id);
+  const one = useApproval(orgId, id, !listed && !list.isPending);
+  const current = listed ?? one.data;
+  const previous = usePreviousApprovalData(orgId, id, current, !listed && one.isLoading);
+  return { approval: current ?? previous, list: list.data, outside: !listed && list.isSuccess };
+}
+
+/** Keep a group together if the request by id arrives before the other rows of its message. */
+export function useChatApprovalCard(orgId: string, id: string, messageId: string) {
+  const { approval, list, outside } = useChatApproval(orgId, id);
+  const card = useCardApprovals(orgId, messageId, outside);
+  const rows = useMemo(
+    () => approvalCardItems([...(list ?? []), ...(card.data ?? [])], messageId, approval),
+    [list, card.data, messageId, approval],
+  );
+  const previous = usePreviousApprovalData(orgId, `${messageId}:${id}`, rows, outside && card.isLoading);
+  // Fresher rows win by id, including a decision that landed while the card was loading.
+  const items = previous ? approvalCardItems([...rows, ...previous], messageId, approval) : rows;
+  return { approval: items.find((a) => a.id === id), items };
+}
 
 /** Puts a fresh approval in the caches (decision responses, WebSocket events). */
 export function cacheApproval(qc: ReturnType<typeof useQueryClient>, orgId: string, approval: Approval) {
@@ -7237,10 +7275,11 @@ export function useRoutineAction(orgId: string) {
 
 // ── Calendar ─────────────────────────────────────────────────────────────────
 
-export const useCalendar = (orgId: string, from: string, to: string) => {
+export const useCalendar = (orgId: string, from: string, to: string, enabled = true) => {
   const api = useApi();
   return useQuery({
-    queryKey: keys.calendarRange(orgId, from),
+    queryKey: keys.calendarRange(orgId, from, to),
+    enabled,
     queryFn: () => api.calendar.range(orgId, from, to),
     placeholderData: (prev) => prev,
   });

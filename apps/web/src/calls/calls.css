@@ -199,26 +199,16 @@
   list-style: none;
 }
 
-.call-recap__item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+.call-recap__num {
+  margin-inline-end: var(--space-1);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.call-recap__facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+.call-recap__due {
+  margin-inline-start: var(--space-2);
   color: var(--muted);
   font-size: var(--text-sm);
-}
-
-.call-recap__owner {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .call-recap__part p,
@@ -251,8 +241,11 @@
   gap: var(--space-2);
 }
 
+/* Invite an agent: the kit's `MediaRowButton`s, their plates reaching out by their padding so the faces line up with
+   the search field over them. */
 .call-invite {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  margin-inline: calc(-1 * var(--space-3));
 }

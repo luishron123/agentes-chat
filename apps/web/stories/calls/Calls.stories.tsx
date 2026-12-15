@@ -1,5 +1,6 @@
 import type { CallRecapCard, CallView, Message } from "@agenteschat/client";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { userEvent, within } from "storybook/test";
 import { type FakeState, seedDm } from "../../test/fake-api";
 import { type FakeRoom, fakeVoiceCalls } from "../../test/fakes/calls";
 import { ADA_ID, ATLAS_ID, ENG_ID, GENERAL_ID, goTo, NOW, ORG_ID, screen, serverSays } from "../app";
@@ -19,6 +20,7 @@ const meta = {
         "calls/VoiceRoster.tsx",
         "calls/CallTile.tsx",
         "calls/CallButton.tsx",
+        "calls/presence.tsx",
       ],
     },
   },
@@ -89,14 +91,69 @@ export const AgentJoining: StoryObj = screen(ENG, {
   play: async () => press("Join"),
 });
 
-/** Invite an agent: the agents not in the call yet. */
-export const InviteAgent: StoryObj = screen(ENG, {
-  state: standup(),
+/** More agents for "Invite an agent": a long name and role among them, as Ada's but their own. */
+const moreAgents = (s: FakeState) => {
+  const ada = s.agents.find((a) => a.id === ADA_ID);
+  if (!ada) return;
+  const more = [
+    ["Bea", "Support"],
+    ["Caio", "Sales"],
+    ["Dara", "Research"],
+    ["Maximiliano Bartholomew Fitzgerald", "Customer support for the enterprise accounts in Europe and Asia"],
+  ] as const;
+  more.forEach(([name, role], i) => {
+    s.agents.push({
+      ...ada,
+      id: `00000000-0000-4000-8000-00000000d${String(i).padStart(3, "0")}`,
+      name,
+      handle: name.split(" ")[0]?.toLowerCase() ?? "",
+      role,
+    });
+  });
+};
+
+/** #eng's call with only Atlas in it, and more agents in the workspace to invite. */
+const toInvite = (s: FakeState) => {
+  moreAgents(s);
+  return standup({}, [], [ATLAS_ID])(s);
+};
+
+const openInvite = async () => {
+  await press("Join");
+  await press("Invite an agent");
+  return dialogOpen("Invite an agent");
+};
+
+/** Invite an agent: the agents not in the call yet, each the kit's list row, a search over them. */
+export const InviteAgent: StoryObj = screen(ENG, { state: toInvite, play: async () => void (await openInvite()) });
+
+/** The search narrows the rows by name and role. */
+export const InviteAgentSearch: StoryObj = screen(ENG, {
+  state: toInvite,
   play: async () => {
-    await press("Join");
-    await press("Invite an agent");
-    await dialogOpen("Invite an agent");
+    const dialog = await openInvite();
+    await userEvent.type(within(dialog).getByRole("searchbox", { name: "Search agents" }), "sup");
   },
+});
+
+/** While Maximiliano is being invited: his row stays, off with the others, the loader at the end of his name's line
+ * however far his long role wraps. */
+export const InviteAgentInviting: StoryObj = screen(ENG, {
+  state: toInvite,
+  prepare: (api) => {
+    api.calls.inviteAgent = () => new Promise(() => {});
+  },
+  writes: 1,
+  play: async () => {
+    const dialog = await openInvite();
+    await userEvent.click(within(dialog).getByRole("button", { name: /^Maximiliano/ }));
+  },
+});
+
+/** Every agent is in the call already: the dialog says so, with no search. */
+export const InviteAgentAllHere: StoryObj = screen(ENG, {
+  state: standup(),
+  play: async () => void (await openInvite()),
 });
 
 /** The call keeps going in a small window while I read another channel. */
@@ -134,6 +191,44 @@ export const Ringing: StoryObj = screen(ENG, {
     await dialogOpen("Atlas is calling");
   },
 });
+
+/**
+ * Who is in a call, seen from #general: João and Ada in #eng's call ("In a call in #eng"), Atlas in a DM's call that
+ * is never named ("In a call").
+ */
+const inCalls = (s: FakeState) => {
+  standup({}, [{ kind: "person", id: "u-joao", state: "in", voice: null }], [ADA_ID])(s);
+  s.channelMembers[GENERAL_ID] = [
+    { type: "person", id: "u-walter" },
+    { type: "person", id: "u-joao" },
+    { type: "agent", id: ADA_ID },
+    { type: "agent", id: ATLAS_ID },
+  ];
+  const dm: CallView = {
+    ...call("dm-someone-else", []),
+    participants: [{ kind: "agent", id: ATLAS_ID, state: "in", voice: "on" }],
+  };
+  s.voiceCalls?.live.push(dm);
+  return s;
+};
+
+/** The members column says who is in a call and which, naming a channel only, never a DM. */
+export const InCallMembers: StoryObj = screen(`/org/${ORG_ID}/c/${GENERAL_ID}`, { state: inCalls });
+
+/**
+ * An agent's profile card while it is in a call: the call it is in, under its name. Opened from the members column, which
+ * a phone-wide window folds into a sheet: pictured wide only.
+ */
+export const InCallProfile: StoryObj = {
+  ...screen(`/org/${ORG_ID}/c/${GENERAL_ID}`, {
+    state: inCalls,
+    play: async () => {
+      await press("Profile of Ada");
+      await dialogOpen("Profile");
+    },
+  }),
+  tags: ["fixed-size"],
+};
 
 const recap = (state: CallRecapCard["state"] = "posted"): CallRecapCard => ({
   v: 1,
@@ -206,6 +301,43 @@ export const Recap: StoryObj = screen(ENG, { state: withRecap("posted") });
 
 /** Tasks made: each item names its task. */
 export const RecapTasksMade: StoryObj = screen(ENG, { state: withRecap("tasks_made") });
+
+/**
+ * The worst case: a long call name, nine people (six faces then "+3"), a long owner name and long items. The faces go
+ * under the title when they don't fit beside it, the owner keeps the end of the item's first line.
+ */
+export const RecapCrowded: StoryObj = {
+  ...screen(ENG, {
+    state: (s) => {
+      withRecap("tasks_made")(s);
+      const msg = s.messages.find((m) => m.id === "m-recap");
+      const card = msg?.meta?.callRecap as CallRecapCard | undefined;
+      if (card) {
+        card.title = "Quarterly planning with the infrastructure and mobile teams";
+        card.participants = [
+          ...card.participants,
+          ...["Bartholomew Featherstonehaugh", "Chiara", "Dmitri", "Eun-ji", "Fatou"].map((name, i) => ({
+            kind: "person" as const,
+            id: `u-extra-${i}`,
+            name,
+          })),
+        ];
+        card.actionItems = [
+          ...card.actionItems,
+          {
+            id: "i4",
+            text: "Write down every step of the rollback for the payments service, with who to call at night and which dashboards to watch while it runs",
+            owner: { kind: "person", id: "u-extra-0" },
+            due: "Friday",
+            taskNumber: 130,
+          },
+        ];
+      }
+      return s;
+    },
+  }),
+  tags: ["long-text"],
+};
 
 /** The recap opened whole, on its Transcript tab. */
 export const RecapTranscript: StoryObj = screen(ENG, {

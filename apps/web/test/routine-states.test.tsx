@@ -704,7 +704,8 @@ describe("Rotinas: the form's two plain questions", () => {
     expect(empty.querySelector(".ac-empty__title")?.textContent).toBe("Deixe o trabalho repetido com os agentes");
     expect(within(empty).getByRole("button", { name: "Nova rotina" })).toBeTruthy();
     expect(screen().getAllByRole("button", { name: "Nova rotina" })).toHaveLength(1);
-    expect(document.querySelector(".ac-pagehead")?.querySelectorAll("p")).toHaveLength(1);
+    expect(screen().getByRole("heading", { name: "Calendário" })).toBeTruthy();
+    expect(screen().getByRole("radio", { name: "Rotinas" }).getAttribute("aria-checked")).toBe("true");
   });
 
   test("Quando posta, sent with the routine; no access choice", async () => {
@@ -753,7 +754,7 @@ describe("Approval cards: why, and asked while nobody watched", () => {
     await settle(6);
     const group = screen().getByRole("group", { name: "Pedido de aprovação" });
     // Where it came from is with the rest of the action, behind "Detalhes".
-    await act(async () => fireEvent.click(within(group).getByRole("button", { name: "Detalhes do pedido" })));
+    await act(async () => fireEvent.click(within(group).getByRole("button", { name: "Ver detalhes" })));
     const text = group.textContent ?? "";
     // The action it asks for first, then the agent's why, then the routine that asked.
     const action = text.indexOf("Fazer um merge");

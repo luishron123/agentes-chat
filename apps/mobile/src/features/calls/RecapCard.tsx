@@ -4,6 +4,7 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { Button, MESSAGE_CARD_X, Text, useTheme, useToast } from "@/ui";
+import { ACT_LINE } from "@/ui/ActLine";
 import { router } from "@/ui/navigation";
 import { SPACE } from "@/ui/rhythm";
 import { Face } from "../shared/Face";
@@ -14,6 +15,83 @@ import type { CallRecapCard } from "./types";
 
 /** Action items the card lists before "and N more" (the full recap has them all). */
 const ITEMS_ON_CARD = 3;
+/**
+ * An action item: its words (its task and due date under them, muted), and whose it is at the end of its first line,
+ * never on a line of its own under the words (the web's `.ac-itemrow`). On the card and on the full recap.
+ */
+export function ActionItemRow({
+  card,
+  item,
+  big,
+}: {
+  card: CallRecapCard;
+  item: CallRecapCard["actionItems"][number];
+  big?: boolean;
+}) {
+  const { t } = useTranslation();
+  const dir = useDirectory();
+  const facts = [
+    item.taskNumber !== null ? t("mobile.phoneCall.recap.task", { number: item.taskNumber }) : null,
+    item.due ? t("mobile.phoneCall.recap.due", { date: item.due }) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <View style={styles.item}>
+      <View style={styles.itemText}>
+        <Text variant={big ? "body" : "subhead"}>{item.text}</Text>
+        {facts ? (
+          <Text variant="footnote" tone="muted">
+            {facts}
+          </Text>
+        ) : null}
+      </View>
+      <View style={styles.by}>
+        {item.owner ? <Face who={{ type: item.owner.kind, id: item.owner.id }} size={18} live={false} /> : null}
+        <Text variant="footnote" tone="muted" style={styles.byName}>
+          {ownerName(t, dir.nameOf, card, item)}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+/** Faces the card's head shows before "+N". */
+const FACES_ON_CARD = 5;
+
+/** Who was in the call, each face over the one before it, cut out of it by a ring of `ground` (what is under them). */
+export function RecapFaces({
+  card,
+  ground,
+  size = 22,
+  max = FACES_ON_CARD,
+}: {
+  card: CallRecapCard;
+  ground: string;
+  size?: number;
+  max?: number;
+}) {
+  const shown = card.participants.slice(0, max);
+  const more = card.participants.length - shown.length;
+  if (shown.length === 0) return null;
+  return (
+    <View style={styles.faces} accessible={false}>
+      {shown.map((p, i) => (
+        <View
+          key={`${p.kind}:${p.id}`}
+          style={i > 0 ? [styles.over, { borderColor: ground, borderRadius: size / 3 }] : null}
+        >
+          <Face who={{ type: p.kind, id: p.id }} size={size} live={false} />
+        </View>
+      ))}
+      {more > 0 ? (
+        <Text variant="footnote" tone="muted">
+          {` +${more}`}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
 
 /** Recaps opened from their card, for the full recap's screen (it opens from the card, never on its own). */
 const opened = new Map<string, CallRecapCard>();
@@ -39,7 +117,6 @@ export function RecapCard({ message }: { message: Message }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const toast = useToast();
-  const dir = useDirectory();
   const posted = callRecapOf(message.meta);
   const make = useMakeTasks(posted?.callId ?? "");
   // "Make tasks" answers with the card as it is now (its task numbers): shown at once, before the message's update.
@@ -53,13 +130,20 @@ export function RecapCard({ message }: { message: Message }) {
   };
   return (
     <View style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.line }]}>
-      <View style={styles.head}>
-        <Text variant="cardTitle" numberOfLines={2}>
-          {card.title || t("mobile.phoneCall.recap.title")}
-        </Text>
-        <Text variant="footnote" tone="muted">
-          {t("mobile.phoneCall.recap.meta", { count: callMinutes(card.durationMs), people: card.participants.length })}
-        </Text>
+      {/* The faces end the title's line while both fit (the web's card head), else go under it. */}
+      <View style={[ACT_LINE.row, styles.headLine]}>
+        <View style={[ACT_LINE.text, styles.head]}>
+          <Text variant="cardTitle" numberOfLines={2}>
+            {card.title || t("mobile.phoneCall.recap.title")}
+          </Text>
+          <Text variant="footnote" tone="muted">
+            {t("mobile.phoneCall.recap.meta", {
+              count: callMinutes(card.durationMs),
+              people: card.participants.length,
+            })}
+          </Text>
+        </View>
+        <RecapFaces card={card} ground={colors.raised} />
       </View>
       {items.length > 0 ? (
         <View style={styles.items}>
@@ -67,18 +151,7 @@ export function RecapCard({ message }: { message: Message }) {
             {t("mobile.phoneCall.recap.actionItems")}
           </Text>
           {items.map((item) => (
-            <View key={item.id} style={styles.item}>
-              {item.owner ? <Face who={{ type: item.owner.kind, id: item.owner.id }} size={20} live={false} /> : null}
-              <Text variant="subhead" style={styles.itemText}>
-                {item.text}
-                <Text variant="subhead" tone="muted">
-                  {` · ${ownerName(t, dir.nameOf, card, item)}`}
-                  {item.taskNumber !== null
-                    ? ` · ${t("mobile.phoneCall.recap.task", { number: item.taskNumber })}`
-                    : ""}
-                </Text>
-              </Text>
-            </View>
+            <ActionItemRow key={item.id} card={card} item={item} />
           ))}
           {rest > 0 ? (
             <Text variant="footnote" tone="muted">
@@ -119,8 +192,14 @@ const styles = StyleSheet.create({
     padding: SPACE[4],
     gap: SPACE[3],
   },
+  headLine: { alignItems: "center", gap: SPACE[2] },
   head: { gap: SPACE[1] },
+  faces: { flexDirection: "row", alignItems: "center" },
+  // Each face over the one before it, cut out of it by a ring of the card under them.
+  over: { marginLeft: -4, borderWidth: 1.5 },
   items: { gap: SPACE[2] },
-  item: { flexDirection: "row", gap: SPACE[2], alignItems: "flex-start" },
-  itemText: { flex: 1, minWidth: 0 },
+  item: { flexDirection: "row", gap: SPACE[3], alignItems: "flex-start" },
+  itemText: { flex: 1, minWidth: 0, gap: SPACE[1] },
+  by: { flexDirection: "row", alignItems: "center", gap: SPACE[1], maxWidth: "45%", minHeight: 20 },
+  byName: { flexShrink: 1 },
 });

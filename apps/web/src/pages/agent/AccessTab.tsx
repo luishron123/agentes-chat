@@ -39,7 +39,7 @@ import { ToolServersCard } from "./ToolServersCard";
 type AccessFilter = "all" | "on" | "ask";
 
 /**
- * Ferramentas e acesso: one level per connector and built-in area (the skills' own too). Saved with the save bar. What
+ * Aplicativos: one level per connector and built-in area (the skills' own too). Saved with the save bar. What
  * the agent knows has a tab of its own (`SkillsTab`). In a personal workspace (ADR 0159 §3) it comes
  * in two parts: `basic` (its apps and mailboxes, the "Can use" tab) and `advanced` (built-in areas, databases and
  * rules, in the Advanced tab); what it knows is its Skills tab there too. Connections: the team's, then the

@@ -223,8 +223,18 @@ function Stage({ session, call }: { session: CallSession; call: CallView | undef
     const inCall = agentsIn(call);
     const options = dir.agents
       .filter((a) => !a.former && !inCall.has(a.id))
-      .map((a) => ({ key: a.id, label: a.name, leading: { kind: "agent" as const, agentId: a.id } }));
-    const agentId = await pickOne({ title: t("mobile.phoneCall.inviteTitle"), options });
+      .map((a) => ({
+        key: a.id,
+        label: a.name,
+        ...(a.role.trim() ? { sub: a.role.trim() } : {}),
+        leading: { kind: "agent" as const, agentId: a.id },
+      }));
+    // As the web's dialog: a search over every list of agents, and no empty sheet when they are all here.
+    if (options.length === 0) {
+      toast({ title: t("call.inviteNone") });
+      return;
+    }
+    const agentId = await pickOne({ title: t("mobile.phoneCall.inviteTitle"), options, search: true });
     if (!agentId) return;
     try {
       await calls.addAgent(orgId, session.callId, agentId);

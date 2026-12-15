@@ -293,7 +293,7 @@ test("Lodi's page has five tabs: its settings, its instructions, what it may use
   expect(tabs().map((tab) => tab.textContent)).toEqual([
     "Configurações",
     "Instruções",
-    "Ferramentas e acesso",
+    "Aplicativos",
     "Skills",
     "Memória",
   ]);
@@ -358,7 +358,7 @@ test("on a phone, Lodi's tabs that don't fit its bar go into More, and the chose
   await act(async () => fireEvent.pointerDown(more, { button: 0, ctrlKey: false }));
   await settle(2);
   const held = within(screen().getByRole("menu", { name: "Mais" })).getAllByRole("menuitem");
-  expect(held.map((row) => row.textContent)).toEqual(["Instruções", "Ferramentas e acesso", "Memória"]);
+  expect(held.map((row) => row.textContent)).toEqual(["Instruções", "Aplicativos", "Memória"]);
   // Each with its mark, as in the other agents' More.
   expect(held.every((row) => row.querySelector(".ac-icon"))).toBe(true);
 });

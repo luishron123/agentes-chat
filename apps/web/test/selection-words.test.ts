@@ -71,11 +71,14 @@ describe("a selection in a message holds to its words", () => {
     expect(ends(s)).toEqual([text("p1"), 0, text("p1"), 4]);
   });
 
-  test("a double click on the room after the last line, with no word in it, selects nothing", () => {
+  test("one with no word in it (a double click on the space between two words) stays as the browser made it", () => {
     bubble();
-    const s = select(text("p2"), "A regra está salva.".length, text("next"), 0);
-    holdToWords(s);
-    expect(s.isCollapsed).toBe(true);
+    const space = select(text("p1"), 5, text("p1"), 6);
+    holdToWords(space);
+    expect(ends(space)).toEqual([text("p1"), 5, text("p1"), 6]);
+    const room = select(text("p2"), "A regra está salva.".length, text("next"), 0);
+    holdToWords(room);
+    expect(ends(room)).toEqual([text("p2"), "A regra está salva.".length, text("next"), 0]);
   });
 
   test("words already held, a field's text and text outside messages are left alone", () => {

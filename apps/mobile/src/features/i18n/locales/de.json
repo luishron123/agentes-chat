@@ -359,7 +359,6 @@
     "repliesWord_other": "Antworten",
     "dayAt": "{{day}} {{time}}",
     "thread": "Thread",
-    "closed": "geschlossen",
     "options": "Optionen",
     "profile": "Profil",
     "here_one": "{{count}} hier",
@@ -2767,7 +2766,16 @@
       "routine": "Seine Routine",
       "title": "Titel",
       "titlePlaceholder": "Ein kurzer Name für das Widget",
-      "titleSaved": "Titel gespeichert"
+      "titleSaved": "Titel gespeichert",
+      "screenAdd": "Zum Startbildschirm hinzufügen",
+      "screenTitle": "Widget auf dem Startbildschirm",
+      "screenPrivacy": "Dieses Widget erscheint in der Widget-Galerie deines Geräts. Wer deinen Startbildschirm sieht, kann die Daten lesen.",
+      "screenAllow": "Dieses Widget zulassen",
+      "screenStop": "Daten nicht mehr anzeigen",
+      "screenIos": "Halte eine freie Stelle auf dem Home-Bildschirm gedrückt. Tippe auf „Bearbeiten“ und dann auf „Widget hinzufügen“ oder auf +. Suche nach agentes und füge das Widget hinzu.",
+      "screenChoose": "Um den Inhalt zu wählen, halte das Widget gedrückt und tippe auf „Widget bearbeiten“.",
+      "screenLatest": "Dieses iPhone zeigt das zuletzt zugelassene Widget an.",
+      "screenAndroid": "Halte eine freie Stelle auf dem Startbildschirm gedrückt. Tippe auf „Widgets“, suche nach agentes und wähle dein Widget."
     },
     "example": {
       "stats1": "Besucher",

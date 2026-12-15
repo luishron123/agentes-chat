@@ -38,6 +38,30 @@ export const Member: StoryObj = screen(path, {
   play: openNav,
 });
 
+/** Tasks whose conversation has something unread, `mentions` of me in each. */
+const unreadTasks = (count: number, mentions: number) =>
+  Array.from({ length: count }, (_, i) => ({ issueId: `task-unread-${i}`, unread: 1, mentions }));
+
+/** The tool column's counts, each on its icon's corner: Tarefas' ink count, Threads' red one for what waits on me. */
+export const ToolCounts: StoryObj = screen(path, {
+  state: edited((s) => {
+    s.unreadTasks = unreadTasks(7, 0);
+    s.waitingThreads = 2;
+  }),
+  play: openNav,
+});
+ToolCounts.name = "Tool counts";
+
+/** Threads' dot for followed threads with an unread reply, and a count past 99 on Tarefas growing away from its icon. */
+export const ToolDotAndLongCount: StoryObj = screen(path, {
+  state: edited((s) => {
+    s.unreadTasks = unreadTasks(120, 1);
+    s.unreadThreads = 3;
+  }),
+  play: openNav,
+});
+ToolDotAndLongCount.name = "Tool dot and a long count";
+
 const crowded = edited((s) => {
   const long = "A channel whose name goes on and on past the width of the sidebar column";
   for (let i = 0; i < 24; i++) {

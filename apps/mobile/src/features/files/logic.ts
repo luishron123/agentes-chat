@@ -2,6 +2,7 @@ import type { ArtifactDetail, ArtifactKind } from "@agenteschat/client";
 import {
   extensionOf,
   fileIcon,
+  formatBytes,
   hasThumbnail,
   isMarkdownFile,
   previewKind,
@@ -9,6 +10,7 @@ import {
 } from "@agenteschat/client/lib/files";
 import { filePath } from "@agenteschat/client/lib/message-links";
 import { type LiveScreen, liveRoute, opensLive, type PhoneLiveKind } from "../live-files/routes";
+import { albumHeight } from "./mosaic";
 
 /**
  * Files on a message: which ones show as pictures, the card's tile and
@@ -73,6 +75,48 @@ const VIDEO_TYPES = new Set(["video/mp4", "video/quicktime", "video/x-m4v", "vid
 export const VIDEO_EXT = new Set(["mp4", "mov", "m4v", "webm"]);
 /** Names that say "picture": while the details load, and when the stored type doesn't (an upload typed as bytes). */
 export const IMAGE_EXT = new Set(["png", "jpg", "jpeg", "gif", "webp", "heic", "heif"]);
+
+/** Use the upload type first, then the name on older messages. Details arriving cannot move the caption. */
+interface PhotoRef {
+  title?: string | undefined;
+  deleted?: boolean;
+  name?: string;
+  contentType?: string;
+}
+
+export function photoRef(file: PhotoRef) {
+  if (file.deleted) return false;
+  const mime = previewType(file.contentType ?? "");
+  return mime && mime !== "application/octet-stream"
+    ? IMAGE_TYPES.has(mime)
+    : IMAGE_EXT.has(extensionOf(file.name || file.title || ""));
+}
+
+/** A standalone photo or an album can carry a caption. A single video keeps the inline player. */
+export function photoCaption(files: readonly PhotoRef[], local: readonly { type: string }[] = []): boolean {
+  if (files.length) {
+    if (local.length) return false;
+    return files.every((file) => photoRef(file) || (files.length > 1 && videoRef(file)));
+  }
+  return (
+    local.length > 0 &&
+    local.every((f) => f.type.startsWith("image/") || (local.length > 1 && f.type.startsWith("video/")))
+  );
+}
+
+export function videoRef(file: PhotoRef) {
+  if (file.deleted) return false;
+  const mime = previewType(file.contentType ?? "");
+  return mime && mime !== "application/octet-stream"
+    ? VIDEO_TYPES.has(mime)
+    : VIDEO_EXT.has(extensionOf(file.name || file.title || ""));
+}
+
+/** The same quiet line before and after an upload. A missing size or extension leaves no dangling separator. */
+export function fileFacts(name: string, size: number | undefined, locale: string): string {
+  const ext = extensionOf(name).toUpperCase();
+  return [ext, size === undefined ? "" : formatBytes(locale, size)].filter(Boolean).join(" · ");
+}
 const TEXT_EXT = new Set(["txt", "log", "csv", "tsv", "json", "yml", "yaml", "toml", "xml", "ini", "env"]);
 
 /** Non-file artifacts: the extension their download gets (as the server names them). */
@@ -200,27 +244,34 @@ export const videoHeight = (width: number) => Math.round((width * 9) / 16);
 /** A lone picture's height for `width`: one box (4:3), the picture whole inside it, for the video's reason. */
 export const singleImageHeight = (width: number) => Math.round(width * 0.75);
 
-/** The tallest a lone picture of known shape gets (a portrait one narrows to fit). */
-export const MAX_PICTURE_HEIGHT = 400;
+/** Keep a long screenshot wide enough to recognise. Only the preview uses this crop. */
+export const MIN_PHOTO_RATIO = 3 / 4;
 
-/**
- * A lone picture's box at most `width` wide: in its own proportions when its size is known (`ratio`, as the web's
- * `[data-ratio]` tile), no taller than `MAX_PICTURE_HEIGHT`; else the one 4:3 box.
- */
-export function singleImageBox(width: number, ratio: number | undefined): { width: number; height: number } {
-  if (!ratio) return { width, height: singleImageHeight(width) };
+function fitBox(width: number, maxHeight: number, ratio: number) {
   const height = Math.round(width / ratio);
-  return height <= MAX_PICTURE_HEIGHT
-    ? { width, height }
-    : { width: Math.round(MAX_PICTURE_HEIGHT * ratio), height: MAX_PICTURE_HEIGHT };
+  return height <= maxHeight ? { width, height } : { width: Math.round(maxHeight * ratio), height: maxHeight };
 }
 
 /**
- * A video's box for `width` in a message, set before it loads: its own shape when the server read its size (a lone
- * picture's box, an upright one narrowed to fit), else 16:9 (`videoHeight`).
+ * A lone photo fits inside the space of a four-tile album, even in a narrow reply. Keep the same frame while
+ * uploading and once sent. Older messages with no dimensions reserve a 4:3 box before decoding.
+ */
+export function singleImageBox(
+  width: number,
+  ratio: number | undefined,
+  bubbled = false,
+): { width: number; height: number } {
+  const available = bubbled ? Math.min(width, 240) : width;
+  if (!ratio) return { width: available, height: singleImageHeight(available) };
+  return fitBox(available, albumHeight(width), Math.max(MIN_PHOTO_RATIO, ratio));
+}
+
+/**
+ * A standalone video plays in place with its entire frame visible, up to 400 points tall. Without dimensions
+ * reserve a 16:9 player.
  */
 export const videoBox = (width: number, ratio: number | undefined) =>
-  ratio ? singleImageBox(width, ratio) : { width, height: videoHeight(width) };
+  ratio ? fitBox(width, 400, ratio) : { width, height: videoHeight(width) };
 
 /** The widths the server makes a picture small to for a tile (`thumbUrl`; its 96 is for faces). */
 export type TileWidth = 480 | 960;
@@ -424,8 +475,7 @@ export function mediaViewOf(ref: FileRef): MediaView | undefined {
     const view = fileInfo(ref.detail).view;
     return view === "image" || view === "video" ? view : undefined;
   }
-  const ext = extensionOf(ref.title ?? "");
-  return IMAGE_EXT.has(ext) ? "image" : VIDEO_EXT.has(ext) ? "video" : undefined;
+  return photoRef(ref) ? "image" : videoRef(ref) ? "video" : undefined;
 }
 
 /** A file as it's opened from where it shows: what's known of it before (or once) its details load. */
@@ -435,6 +485,8 @@ export interface FileRef {
   version?: number | undefined;
   /** Its name: "print.png" already says it's a picture while its details load. */
   title?: string | undefined;
+  name?: string;
+  contentType?: string;
   kind?: ArtifactKind | undefined;
   /** Its details, once loaded: what it is for sure. */
   detail?: Pick<ArtifactDetail, "kind" | "title" | "content" | "shownVersion" | "version"> | undefined;
@@ -445,13 +497,8 @@ export interface FileRef {
  * its name, as `fileInfo` reads an upload stored without a type.
  */
 export function isMediaFile(ref: FileRef): boolean {
-  if (ref.detail) {
-    const view = fileInfo(ref.detail).view;
-    return view === "image" || view === "video";
-  }
-  if (ref.kind !== undefined && ref.kind !== "file") return false;
-  const ext = extensionOf(ref.title ?? "");
-  return IMAGE_EXT.has(ext) || VIDEO_EXT.has(ext);
+  if (!ref.detail && ref.kind !== undefined && ref.kind !== "file") return false;
+  return mediaViewOf(ref) !== undefined;
 }
 
 export type FileRoute =

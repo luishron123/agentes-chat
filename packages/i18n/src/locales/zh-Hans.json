@@ -3536,15 +3536,6 @@
     "title": "团队周报",
     "dayTitle": "每日摘要",
     "suggestions_other": "{{count}} 条建议",
-    "stat": {
-      "done": "已完成的运行",
-      "stuck": "卡住了",
-      "waiting": "在等你",
-      "budget": "本月预算 {{budget}}"
-    },
-    "worked": "做得好的",
-    "workedRuns_other": "{{name}} 在 #{{channel}} 完成了 {{count}} 项工作",
-    "workedTasks_other": "{{name}} 关闭了 {{count}} 个任务",
     "improve": "可以改进的",
     "needsYou": "需要你处理",
     "approvals": {
@@ -4363,7 +4354,6 @@
   "teamChecks": {
     "group": "智能体没有重复做的事",
     "teammate": "没有重复：<b>{{who}}</b> 已在{{when}}对 {{target}} 做过这件事",
-    "self": "没有重复：我已在{{when}}对 {{target}} 做过这件事",
     "someone": "没有重复：团队中已有人在{{when}}对 {{target}} 做过这件事",
     "someonePersonal": "没有重复：已在{{when}}对 {{target}} 做过这件事",
     "inChannel": "在 #{{channel}}",
@@ -4773,6 +4763,9 @@
     "working": "工作中",
     "waiting": "等你处理",
     "idle": "无活动",
+    "inCall": "通话中",
+    "inCallAt": "在 #{{channel}} 通话中",
+    "inThisCall": "在此通话中",
     "lower": {
       "online": "在线",
       "away": "离开",
@@ -5486,7 +5479,8 @@
       "agent": "提议创建新智能体",
       "team": "提议一个团队",
       "firstTask": "第一个任务",
-      "code": "建议开一个代码会话"
+      "code": "建议开一个代码会话",
+      "event": "提议一个日程"
     },
     "kindDone": {
       "approval": "已请求你的审批",
@@ -5498,13 +5492,28 @@
       "proposal": "已提议一项更改",
       "agent": "已提议创建新智能体",
       "team": "已提议一个团队",
-      "code": "已建议开一个代码会话"
+      "code": "已建议开一个代码会话",
+      "event": "已提议一个日程"
     },
     "kindDoneOther": {
       "approval": "已请求审批",
       "location": "已请求位置",
       "browser": "曾需要有人在浏览器中操作",
       "desktop": "曾需要有人在电脑上操作"
+    },
+    "card": {
+      "approval": "审批请求",
+      "secret": "机密信息请求",
+      "question": "问题",
+      "location": "位置请求",
+      "browser": "浏览器操作请求",
+      "desktop": "电脑操作请求",
+      "proposal": "更改提议",
+      "agent": "新智能体",
+      "team": "新团队",
+      "firstTask": "第一个任务",
+      "code": "代码会话",
+      "event": "日程提议"
     },
     "waitingYou": "等你处理",
     "waitingFor": "等待 {{name}}",
@@ -5523,6 +5532,7 @@
       "team": "<b>{{name}}</b> 提议了一个团队",
       "firstTask": "<b>{{name}}</b> 建议了第一个任务",
       "code": "<b>{{name}}</b> 建议开一个代码会话",
+      "event": "<b>{{name}}</b> 提议一个日程",
       "more": "+{{count}}",
       "here_other": "这里有 {{count}} 件事等你处理",
       "see": "查看"
@@ -5558,6 +5568,9 @@
     "askPlain": "需要你同意才能继续：",
     "askPlainOther": "需要有人同意才能继续：",
     "seeDetails": "查看详情",
+    "hideDetails": "隐藏详情",
+    "command": "命令",
+    "commandIn": "{{language}} 命令",
     "notNow": "暂不",
     "askMany_other": "这 {{count}} 项需要你同意才能继续：",
     "askManyOther_other": "这 {{count}} 项需要有人同意才能继续：",
@@ -5572,17 +5585,17 @@
     "always": {
       "button": "始终批准",
       "reads": "始终批准读取",
-      "note": "从现在起涵盖 {{actions}}，任何值都适用。如需撤销：{{name}} 页面的“工具和权限”。",
-      "noteTarget": "从现在起涵盖 {{actions}}。如需撤销：{{name}} 页面的“工具和权限”。",
-      "noteCommand": "从现在起涵盖计算机上的 {{actions}}，参数不限。如需撤销：{{name}} 页面的“工具和权限”。",
+      "note": "从现在起涵盖 {{actions}}，任何值都适用。如需撤销：{{name}} 页面的“应用”。",
+      "noteTarget": "从现在起涵盖 {{actions}}。如需撤销：{{name}} 页面的“应用”。",
+      "noteCommand": "从现在起涵盖计算机上的 {{actions}}，参数不限。如需撤销：{{name}} 页面的“应用”。",
       "computer": "计算机上的命令",
-      "noteReads": "从现在起仅涵盖 {{actions}} 在此项目（{{target}}）中的读取。会更改数据的操作仍需批准。如需撤销：{{name}} 页面的“工具和权限”。",
-      "noteReadsAll": "从现在起仅涵盖 {{actions}} 在此连接中的读取。会更改数据的操作仍需批准。如需撤销：{{name}} 页面的“工具和权限”。",
+      "noteReads": "从现在起仅涵盖 {{actions}} 在此项目（{{target}}）中的读取。会更改数据的操作仍需批准。如需撤销：{{name}} 页面的“应用”。",
+      "noteReadsAll": "从现在起仅涵盖 {{actions}} 在此连接中的读取。会更改数据的操作仍需批准。如需撤销：{{name}} 页面的“应用”。",
       "readsRule": "{{tool}} 的读取",
       "pushTo": "推送到 {{repo}} 的 {{branch}}",
       "done": "已批准。{{name}} 不会再询问这项操作。",
-      "undoHere": "如需撤销，请前往 {{name}} 页面的“工具和权限”。",
-      "undoHere_female": "如需撤销，请前往 {{name}} 页面的“工具和权限”。",
+      "undoHere": "如需撤销，请前往 {{name}} 页面的“应用”。",
+      "undoHere_female": "如需撤销，请前往 {{name}} 页面的“应用”。",
       "open": "打开",
       "routine": "在此例行工作中始终批准",
       "thisRoutine": "此例行工作",
@@ -5668,7 +5681,8 @@
       "leavesPersonal": "会发给其他人 · 无法撤销",
       "noUndo": "无法撤销",
       "revert": "可以用 revert 撤销",
-      "unsent": "留在草稿中：不会发送任何内容"
+      "unsent": "留在草稿中：不会发送任何内容",
+      "computer": "可能会修改它工作所在电脑上的文件"
     },
     "seeWholeText": "查看完整文本",
     "requestDetails": "请求详情",
@@ -5688,9 +5702,9 @@
       "unapproved": "到时间前没有人批准，所以什么都没做。"
     },
     "titles": {
-      "run_code": "运行 {{language}} 代码",
+      "run_code": "运行一条命令",
       "upload_file": "将 {{path}} 发送到 Drive",
-      "run_skill_script": "运行技能 {{skill}} 的脚本 {{path}}",
+      "run_skill_script": "使用技能 {{skill}}",
       "post_message": "在 #{{channel}} 中发布",
       "request_permission": "开启：{{permission}}",
       "delete_branches_other": "删除 {{repo}} 中的 {{count}} 个分支",
@@ -5770,7 +5784,8 @@
       "send": "发送"
     },
     "waiting": {
-      "title": "等你处理"
+      "title": "等你处理",
+      "hint": "审批请求、问题和提及会显示在这里。"
     },
     "working": {
       "title": "正在工作",
@@ -5821,13 +5836,21 @@
       "budget_out_other": "{{names}} 的预算已用完。",
       "budget_low_other": "{{names}} 的预算即将用完。",
       "computer_other": "{{names}} 已离线，有智能体在等待。",
+      "access_gap_other": "你的智能体一直收到 {{names}} 的同一个拒绝。重试不会改变结果，请授予访问权限，或告诉它们谁可以。",
+      "always_candidate_other": "本周你批准了 {{names}} 的每一个请求，一个也没有拒绝。",
+      "routines_orphaned_other": "{{names}} 已归档，其看板的更新已停止。请交给其他智能体。",
+      "plan_limit_other": "{{names}} 今天达到上限，多个智能体在等待。",
       "ownSignIn": "{{computer}} 上的 {{cli}}",
       "act": {
         "sign_in": "重新登录",
         "held": "查看账号",
         "reconnect": "重新连接",
         "budget": "提高预算",
-        "computer": "更换电脑"
+        "computer": "更换电脑",
+        "access": "查看访问权限",
+        "approvals": "设置审批",
+        "routines": "查看例行任务",
+        "plan": "查看 AI 账户"
       }
     },
     "docTitleUnread": "({{count}}) 收件箱",
@@ -6652,7 +6675,7 @@
     "tabs": {
       "overview": "概览",
       "instructions": "指令",
-      "access": "工具和权限",
+      "access": "应用",
       "skills": "技能",
       "memory": "记忆",
       "files": "文件",
@@ -7497,8 +7520,8 @@
         "lead": "像写给新同事一样：该做什么、要避免什么、找谁帮忙。"
       },
       "tools": {
-        "name": "工具和访问权限",
-        "title": "工具和访问权限",
+        "name": "应用",
+        "title": "应用",
         "leadNoAccess": "{{name}} 开始时没有工作区应用的访问权限。"
       },
       "where": {
@@ -10043,7 +10066,7 @@
       "deniedBy": "由 {{name}} 拒绝 · {{time}}",
       "alwaysBy": "由 {{name}} 在此专项任务中允许 · {{time}}：{{rules}}",
       "alwaysAgent": "对此智能体始终批准",
-      "alwaysAgentHint": "“对此智能体始终批准”会在每个任务和对话中允许 {{kind}}，参数不限。如需撤销：智能体页面的“工具和权限”。",
+      "alwaysAgentHint": "“对此智能体始终批准”会在每个任务和对话中允许 {{kind}}，参数不限。如需撤销：智能体页面的“应用”。",
       "alwaysAgentBy": "{{name}} 已为此智能体允许 · {{time}}：{{kind}}",
       "state": {
         "allowed": "已批准",
@@ -10768,6 +10791,13 @@
   },
   "calendar": {
     "title": "日历",
+    "create": "创建",
+    "dayRoutines": "当天的例行工作",
+    "todayRoutines": "今天的例行工作",
+    "allRoutines": "查看所有例行工作",
+    "seeDayRoutines": "查看当天全部 {{total}} 项例行工作",
+    "next30": "未来 30 天",
+    "emptyDay": "当天没有安排。",
     "prev": {
       "day": "前一天",
       "week": "上一周",
@@ -13607,7 +13637,9 @@
     "reopen": "再次显示",
     "answeredBy": "{{name}} 已选择",
     "failed": "你的选择没有发送成功。请重试。",
-    "tooLongFix": "请缩短回答。"
+    "tooLongFix": "请缩短回答。",
+    "recommended": "推荐",
+    "goingWith": "正按此进行"
   },
   "drive": {
     "title": "Drive",
@@ -15804,6 +15836,9 @@
       "share_dashboard": "分享仪表盘",
       "create_widget": "创建小组件",
       "update_widget": "更新小组件",
+      "read_widget": "读取小组件",
+      "edit_widget": "更改小组件",
+      "refresh_widget": "更新小组件",
       "load_skill": "打开技能",
       "read_skill_file": "读取技能文件",
       "update_skill": "更新技能",
@@ -15973,7 +16008,8 @@
       "pick": "选择智能体",
       "picked_other": "已选 {{count}} 个智能体",
       "done": "完成",
-      "levelOf": "{{name}} 的权限"
+      "levelOf": "{{name}} 的权限",
+      "all": "全选"
     },
     "adjust": "调整",
     "opening": "正在打开{{name}}的页面…",
@@ -16150,6 +16186,9 @@
     "done": {
       "title": "{{name}} 已连接",
       "everyone": "所有智能体都可以使用。",
+      "some_other": "{{names}} 可以使用。",
+      "someMore": "{{names}} 和另外 {{count}} 个智能体可以使用。",
+      "nobody": "还没有智能体可以使用。",
       "asks_other": "{{count}} 项操作会在聊天中请求审批。",
       "adjust": "调整",
       "ok": "完成"
@@ -20911,7 +20950,7 @@
     },
     "request_public_link": {
       "label": "申请公开链接",
-      "description": "请你确认是否为 Drive 文件、文件夹或共享 Drive 创建公开链接。"
+      "description": "请你确认是否为 Drive 中的单个文件创建公开链接。"
     },
     "list_issues": {
       "label": "查看任务",
@@ -22260,7 +22299,7 @@
       "outdated_female": "在 {{computer}} 上更新 agentes，即可看到 {{name}} 的屏幕。",
       "noScreen": "{{name}} 在这里没有可显示的屏幕",
       "noScreen_female": "{{name}} 在这里没有可显示的屏幕",
-      "noScreenHelp": "在“工具和权限”中允许屏幕或浏览器。",
+      "noScreenHelp": "在“应用”中允许屏幕或浏览器。",
       "noComputer": "为 {{name}} 选择一台电脑。",
       "noComputer_female": "为 {{name}} 选择一台电脑。",
       "browserOff": "{{name}} 的浏览器在 {{computer}} 上已关闭",
@@ -22270,7 +22309,7 @@
     },
     "closeAsk": "{{name}} 会等你 2 分钟。",
     "closeAsk_female": "{{name}} 会等你 2 分钟。",
-    "openAccess": "打开“工具和权限”",
+    "openAccess": "打开“应用”",
     "kept": {
       "title": "保持运行",
       "meta": "{{name}} · 自 {{since}} 起 · {{until}}",
@@ -22739,6 +22778,13 @@
     "stopOnHome": "从首页移除",
     "onHome": "首页显示中",
     "onHomeDone": "首页现在显示此仪表板",
+    "switch": "切换仪表盘",
+    "seeAllBoards": "查看所有仪表盘",
+    "workspaceDefault": "工作区默认设置",
+    "makeDefault": "设为所有成员的默认仪表盘",
+    "clearDefault": "取消所有成员的默认仪表盘",
+    "defaultHint": "除非自行选择其他仪表盘，否则现有成员和新成员都会在首页看到此仪表盘。",
+    "clearDefaultHint": "使用工作区默认设置的成员将重新看到“我的首页”。",
     "groups": {
       "workspace": "工作区",
       "roles": "你的角色",
@@ -23112,14 +23158,9 @@
     "never": "永不过期",
     "day": "24 小时",
     "file": "任何拥有链接的人都可以免登录查看和下载此版本。",
-    "files": "任何拥有链接的人都可以免登录查看和下载已保存的版本。不包含私人文件、对话和以后上传的文件。",
-    "countLabel": "要分享的文件 · {{total}} 个",
-    "empty": "此处没有与整个工作区共享的文件。",
-    "tooMany": "要通过链接分享，请选择文件数不超过 {{limit}} 个的文件夹。",
     "loading": "正在检查链接",
     "failed": "无法检查此链接。请重试。",
-    "review": "所选内容已更改。请先核对文件，再创建新链接。",
-    "shared": "共享 Drive",
+    "review": "文件或其链接已更改。请先核对，再创建新链接。",
     "unavailable": "此链接不可用",
     "unavailableText": "链接可能已过期或已撤销。请索取新链接。",
     "noPreview": "请下载文件以在设备上打开。",

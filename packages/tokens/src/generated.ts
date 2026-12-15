@@ -30,6 +30,8 @@ export const light: ThemeColors = {
   plate: "rgba(127, 127, 127, 0.1)",
   plateSoft: "rgba(127, 127, 127, 0.06)",
   scrim: "rgba(10, 10, 10, 0.32)",
+  msgBubble: "#f3f3f0",
+  msgKey: "#ffffff",
   surface: "#fbfbfa",
   surfaceRaised: "#ffffff",
   surfaceSunken: "#f3f3f0",
@@ -41,7 +43,8 @@ export const light: ThemeColors = {
   attentionSoft: "#fbeed5",
   success: "#151514",
   focusColor: "#82827d",
-  msgCardFace: "#ffffff",
+  msgCardFace: "#f3f3f0",
+  msgCardWell: "#fbfbfa",
 };
 
 export const dark: ThemeColors = {
@@ -73,6 +76,8 @@ export const dark: ThemeColors = {
   plate: "rgba(127, 127, 127, 0.14)",
   plateSoft: "rgba(127, 127, 127, 0.08)",
   scrim: "rgba(0, 0, 0, 0.5)",
+  msgBubble: "#242423",
+  msgKey: "rgba(255, 255, 255, 0.1)",
   surface: "#0f0f0e",
   surfaceRaised: "#1c1c1b",
   surfaceSunken: "#0a0a09",
@@ -85,6 +90,7 @@ export const dark: ThemeColors = {
   success: "#efefec",
   focusColor: "#7a7a74",
   msgCardFace: "#242423",
+  msgCardWell: "#0f0f0e",
 };
 
 export const shadows: Record<ThemeName, Record<ShadowName, ShadowLayer[]>> = {

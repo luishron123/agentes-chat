@@ -5,7 +5,7 @@ setupDom();
 
 import type { CallRecapCard, Message } from "@agenteschat/client";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
-import { ADA_ID, ATLAS_ID, createFakeApi, ENG_ID, NOW, ORG_ID, seedState } from "./fake-api";
+import { ADA_ID, ATLAS_ID, createFakeApi, ENG_ID, GENERAL_ID, NOW, ORG_ID, seedState } from "./fake-api";
 import { type FakeRoom, fakeVoiceCalls } from "./fakes/calls";
 import { renderApp, screen, settle } from "./render";
 
@@ -107,6 +107,54 @@ describe("calls in a conversation", () => {
     const dialog = screen().getByRole("dialog", { name: "Convidar um agente" });
     await click(within(dialog).getByRole("button", { name: /Atlas/ }));
     expect(state.calls.some((c) => c.method === "calls.inviteAgent" && c.args[1] === ATLAS_ID)).toBe(true);
+  });
+
+  test("invite an agent: a search over the rows, and the inviting row stays, off, with the loader after its words", async () => {
+    const state = voiceChannel(seedState());
+    // The worst case the rows must hold: a long name and a long role, whole.
+    const like = state.agents.find((a) => a.id === ADA_ID);
+    if (like)
+      state.agents.push({
+        ...like,
+        id: "00000000-0000-4000-8000-0000000000d9",
+        name: "Maximiliano Bartholomew Fitzgerald",
+        handle: "maximiliano",
+        role: "Suporte para as contas corporativas na Europa e na Ásia",
+      });
+    state.voiceCalls = fakeVoiceCalls();
+    const api = createFakeApi(state);
+    let answer = () => {};
+    const invited = api.calls.inviteAgent;
+    api.calls.inviteAgent = (...args) =>
+      new Promise((ok) => {
+        answer = () => ok(invited(...args));
+      });
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(6);
+    await click(screen().getAllByRole("button", { name: "Iniciar chamada" })[0] as HTMLElement);
+    await click(within(stage()).getByRole("button", { name: "Convidar um agente" }));
+    const dialog = screen().getByRole("dialog", { name: "Convidar um agente" });
+    const search = within(dialog).getByRole("searchbox", { name: "Buscar agente" });
+    await act(async () => fireEvent.change(search, { target: { value: "atl" } }));
+    expect(within(dialog).queryByRole("button", { name: /Ada/ })).toBeNull();
+    await act(async () => fireEvent.change(search, { target: { value: "" } }));
+    const atlas = within(dialog).getByRole("button", { name: /Atlas/ });
+    const ada = within(dialog).getByRole("button", { name: /Ada/ });
+    const slot = atlas.querySelector(".ac-mediarow__busy");
+    // The row's own end column, not an item in the wrapping head, so a long role can't push it onto a line of its own.
+    expect(slot?.parentElement).toBe(atlas);
+    expect(slot?.childElementCount).toBe(0);
+    await click(atlas);
+    // The same row, off, its loader in the room it kept; the other rows off with it.
+    expect(within(dialog).getByRole("button", { name: /Atlas/ })).toBe(atlas);
+    expect(atlas.getAttribute("aria-busy")).toBe("true");
+    expect(atlas.querySelector(".ac-mediarow__busy")).toBe(slot);
+    expect(slot?.childElementCount).toBe(1);
+    expect(atlas.closest("fieldset")?.disabled).toBe(true);
+    expect(ada.getAttribute("aria-busy")).toBeNull();
+    await act(async () => answer());
+    await settle(6);
+    expect(screen().queryByRole("dialog", { name: "Convidar um agente" })).toBeNull();
   });
 
   test("outside a voice channel: a bar with who is in the call, and its controls and Open in one row", async () => {
@@ -273,6 +321,27 @@ describe("a call ringing me from a DM I don't have yet", () => {
   });
 });
 
+describe("answering a call from a DM with no message yet", () => {
+  test("Answer opens that DM at its own address, not a channel that doesn't exist", async () => {
+    const state = withCall(seedState());
+    const r = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(state) });
+    await settle(6);
+    const ring = {
+      type: "call.ringing",
+      callId: "call-dm",
+      channelId: "dm-u-joao",
+      from: { kind: "person", id: "u-joao" },
+    };
+    const socket = r.sockets.sockets.find((s) => s.url.includes("/api/ws")) ?? r.sockets.last();
+    await act(async () => socket.open());
+    await act(async () => socket.push({ type: "event", scope: "user", event: ring }));
+    await settle(6);
+    await click(within(screen().getByRole("dialog")).getByRole("button", { name: "Atender" }));
+    await settle(6);
+    expect(r.router.state.location.pathname).toBe(`/org/${ORG_ID}/dm/person/u-joao`);
+  });
+});
+
 describe("worst-case data", () => {
   test("long names, a long recap and many in the call keep every control reachable", async () => {
     const state = withCall(seedState(), {
@@ -344,5 +413,49 @@ describe("worst-case data", () => {
     expect(bar.querySelectorAll(".call-face")).toHaveLength(5);
     for (const name of ["Silenciar", "Legendas", "Sair", "Abrir a chamada"])
       expect(within(bar).getByRole("button", { name })).toBeTruthy();
+  });
+});
+
+describe("who is in a call", () => {
+  /** Ada in #eng's call, Atlas in a DM's call between others. */
+  const inCalls = () => {
+    const state = withCall(seedState());
+    state.voiceCalls?.live.push({
+      id: "call-dm",
+      channelId: "dm-others",
+      kind: "dm",
+      state: "live",
+      startedAt: NOW.toISOString(),
+      endedAt: null,
+      endReason: null,
+      participants: [{ kind: "agent", id: ATLAS_ID, state: "in", voice: "on" }],
+    });
+    state.channelMembers[GENERAL_ID] = [
+      { type: "person", id: "u-walter" },
+      { type: "agent", id: ADA_ID },
+      { type: "agent", id: ATLAS_ID },
+    ];
+    return state;
+  };
+
+  test("another channel's members name the call's channel, never a DM", async () => {
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(inCalls()) });
+    await settle(8);
+    const column = document.querySelector(".members-side") as HTMLElement;
+    expect(within(column).getByText("Em chamada em #eng")).toBeTruthy();
+    expect(within(column).getByText("Em chamada")).toBeTruthy();
+  });
+
+  test("an agent's sidebar row says its call over its work", async () => {
+    await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: createFakeApi(inCalls()) });
+    await settle(8);
+    const row = (id: string) => document.querySelector(`[data-agent-row="${id}"] .sidebar__preview`)?.textContent;
+    expect(row(ADA_ID)).toBe("Em chamada em #eng");
+    expect(row(ATLAS_ID)).toBe("Em chamada");
+  });
+
+  test("the call's own channel says the call", async () => {
+    await open(inCalls());
+    expect(screen().getAllByText("Na chamada").length).toBeGreaterThan(0);
   });
 });

@@ -40,7 +40,6 @@ test("every picture tile reads the server's small copy at its pixels, the whole 
   for (const file of [
     "features/files/MessageFiles.tsx",
     "features/files/AttachmentTile.tsx",
-    "features/files/ImageStack.tsx",
     "features/drive/DriveCard.tsx",
   ]) {
     const tile = src(file);
@@ -68,7 +67,7 @@ test("every picture tile reads the server's small copy at its pixels, the whole 
 });
 
 test("a tile's small copy: 480 wide while that covers its pixels, else 960, one entry per file, version and width", () => {
-  // Two to a row on a 3× screen (146 points), a lone picture or a deck's card (up to 300 points) on 2× and 3×.
+  // Two to a row on a 3× screen (146 points), a lone picture (up to 300 points) on 2× and 3×.
   expect(tileWidthFor(146, 3)).toBe(480);
   expect(tileWidthFor(160, 3)).toBe(480);
   expect(tileWidthFor(161, 3)).toBe(960);

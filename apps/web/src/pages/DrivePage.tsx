@@ -41,7 +41,6 @@ import { type MouseEvent, useDeferredValue, useEffect, useMemo, useRef, useState
 import { useTranslation } from "react-i18next";
 import { ActorAvatar } from "@/components/AgentAvatar";
 import { useArtifactDownload, useDeleteArtifact } from "@/components/artifacts/ArtifactActions";
-import { ShareDriveDialog } from "@/components/artifacts/PublicLink";
 import { useFileShare } from "@/components/artifacts/ShareDialog";
 import { UploadButton, useDriveUpload, useFilePicker } from "@/components/artifacts/Upload";
 import { artifactLink, useArtifactViewer, useAuthorName } from "@/components/artifacts/viewer-context";
@@ -110,7 +109,6 @@ export function DrivePage({
   const toast = useToast();
   const downloads = useArtifactDownload();
   const share = useFileShare();
-  const [sharingDrive, setSharingDrive] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const phone = useMatchMedia(COMPACT_QUERY);
   const qc = useQueryClient();
@@ -562,13 +560,7 @@ export function DrivePage({
                     />
                   </>
                 )}
-                {/* Sharing the Drive and its trash: what nobody needs at a glance. */}
                 <MoreMenu plain>
-                  {can(org, "administrator") && (!folder || here) && (
-                    <MenuItem icon="globe" onSelect={() => setSharingDrive(true)}>
-                      {t("share.button")}
-                    </MenuItem>
-                  )}
                   <MenuItem
                     icon="trash"
                     onSelect={() => {
@@ -589,9 +581,6 @@ export function DrivePage({
         {trashOpen && <DriveTrash />}
         {remover.dialog}
         {share.dialog}
-        {sharingDrive && (!folder || here) && (
-          <ShareDriveDialog folder={here ?? null} onClose={() => setSharingDrive(false)} />
-        )}
         {arrange.dialogs}
 
         {!trashOpen && (

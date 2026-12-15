@@ -359,7 +359,6 @@
     "repliesWord_other": "antwoorden",
     "dayAt": "{{day}} {{time}}",
     "thread": "Thread",
-    "closed": "gesloten",
     "options": "Opties",
     "profile": "Profiel",
     "here_one": "{{count}} hier",
@@ -2767,7 +2766,16 @@
       "routine": "Zijn routine",
       "title": "Titel",
       "titlePlaceholder": "Een korte naam voor de widget",
-      "titleSaved": "Titel opgeslagen"
+      "titleSaved": "Titel opgeslagen",
+      "screenAdd": "Voeg toe aan beginscherm",
+      "screenTitle": "Widget op het beginscherm",
+      "screenPrivacy": "Deze widget komt in de widgetgalerie van je telefoon. Iedereen die je beginscherm ziet, kan de gegevens lezen.",
+      "screenAllow": "Sta deze widget toe",
+      "screenStop": "Verberg de gegevens",
+      "screenIos": "Houd een lege plek op het beginscherm ingedrukt. Tik op Wijzig en dan op Voeg widget toe, of tik op +. Zoek naar agentes en voeg de widget toe.",
+      "screenChoose": "Houd de widget ingedrukt en tik op Wijzig widget om te kiezen wat je ziet.",
+      "screenLatest": "Deze iPhone toont de widget die je het laatst hebt toegestaan.",
+      "screenAndroid": "Houd een lege plek op het beginscherm ingedrukt. Tik op Widgets, zoek naar agentes en kies je widget."
     },
     "example": {
       "stats1": "Bezoekers",

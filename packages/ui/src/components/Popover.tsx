@@ -30,6 +30,7 @@ export function Popover({
   sideOffset = 6,
   anchor = false,
   placeBy,
+  theme,
 }: {
   /** A focusable element (a button with an accessible name). */
   trigger: ReactNode;
@@ -62,6 +63,11 @@ export function Popover({
    * object for good, filled by the time the card opens, not a new object each render.
    */
   placeBy?: RefObject<HTMLElement | null>;
+  /**
+   * Drawn in the dark look whatever the app's, as what it opens from is (the computer's full screen dock, an island over
+   * a dark room). Its card is on the page's floating layer, out of that island's tree, so it says so itself.
+   */
+  theme?: "dark";
 }) {
   const placed = useSideWithRoom(side);
   const anchorBox = useRef<HTMLSpanElement>(null);
@@ -127,6 +133,7 @@ export function Popover({
           collisionPadding={EDGE_ROOM}
           aria-label={label}
           role="dialog"
+          data-theme={theme}
           {...hover?.content}
           ref={fit}
           onOpenAutoFocus={(e) => {

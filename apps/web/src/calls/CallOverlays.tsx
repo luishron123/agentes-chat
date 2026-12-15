@@ -1,5 +1,6 @@
 import { useDms } from "@agenteschat/client";
 import { Button, Dialog, DialogBody, DialogFooter } from "@agenteschat/ui";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { ActorAvatar } from "@/components/AgentAvatar";
@@ -68,9 +69,19 @@ function RingDialog() {
   useEffect(() => {
     if (ring && !known) void refetchDms();
   }, [ring, known, refetchDms]);
+  const navigate = useNavigate();
   if (!calls || !ring) return null;
   const who = name(ring.from.kind, ring.from.id);
   const isDm = isDmOf(ring.channelId) || !known;
+  // A ring is a DM's call: its DM opens by who calls, even one with no message yet, which no list has.
+  const openRing = () =>
+    known
+      ? open(ring.channelId)
+      : void navigate(
+          ring.from.kind === "agent"
+            ? { to: "/org/$orgId/dm/agent/$agentId", params: { orgId: org.id, agentId: ring.from.id } }
+            : { to: "/org/$orgId/dm/person/$userId", params: { orgId: org.id, userId: ring.from.id } },
+        );
   return (
     <Dialog
       open
@@ -91,7 +102,7 @@ function RingDialog() {
           icon="comment"
           onClick={() => {
             calls.decline();
-            open(ring.channelId);
+            openRing();
           }}
         >
           {t("call.ring.reply")}
@@ -100,7 +111,7 @@ function RingDialog() {
           variant="primary"
           icon={"call"}
           onClick={() => {
-            open(ring.channelId);
+            openRing();
             void calls.answer();
           }}
         >

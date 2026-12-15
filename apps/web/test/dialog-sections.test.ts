@@ -38,6 +38,7 @@ const SECTION_COMPONENTS = new Set([
   "ServiceDialog",
   "SkyStrip",
   "ComputerStage",
+  "ComputerDock",
   "ProfilePhotoDialog",
   "BrowserFlow",
   "AndroidFlow",

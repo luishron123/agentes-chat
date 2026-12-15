@@ -20,8 +20,10 @@ API on (below), a browser that opens the app at a hostname that is neither of th
 through that API sees only an "address isn't set up yet" page, so a proxy in front must pass the
 browser's `Host` through unchanged.
 
-**Public Drive links.** Visitors need the link and network access to the server. For a workspace on a
-private network or behind a sign-in proxy, you can set `DRIVE_PUBLIC_URL=https://files.example.com`.
+**Public Drive links.** Each link opens one saved version of a file. Upgrading revokes any existing
+links to folders or the entire Drive. Visitors need the link and network access to the server. For a
+workspace on a private network or behind a sign-in proxy, you can set
+`DRIVE_PUBLIC_URL=https://files.example.com`.
 Point that hostname at the same server. Forward only GET and HEAD for `/api/public-drive/`, `/s/` and
 `/assets/` without a sign-in prompt, preserving range requests. Keep link paths out of proxy logs and
 caches. The hostname needs no entry in `EXTRA_TRUSTED_ORIGINS`. Setting the URL alone does not make
@@ -2247,6 +2249,17 @@ Either way its `/api/health` says `overloaded`
 (still with a 200) meanwhile, and `/api/health?load=1` answers 503: point the active health check of a
 reverse proxy in front of several app processes at that one (Caddy: `health_uri /api/health?load=1`),
 so it sends new requests to the others. Never on a single process's check: it would take out the only one.
+
+A restart drops no request when a proxy with an active health check and a retry window sits in front
+(Caddy: `health_uri /api/health`, `health_interval 1s`, `lb_try_duration 45s`) and the app has
+`SHUTDOWN_DELAY_MS=2000`. On `SIGTERM` its `/api/health` answers 503 (`draining`) at once, so the proxy
+holds new requests for the next process; then it stops taking requests, lets runs in progress finish
+or hands them to the next process, and closes every open connection asking it to come back at a moment
+of its own (the apps after 1 to 3 seconds and more, the computers spread over 30 seconds). Each process
+takes at most `MACHINE_HELLOS_AT_ONCE` computers' reconnects at once and asks the rest to try again a
+few seconds later. `/api/health` is the readiness check (whether to send requests); `/api/health/live`
+answers 200 whenever the process answers at all, database down or draining included, for a supervisor
+that restarts a stuck process.
 
 </details>
 

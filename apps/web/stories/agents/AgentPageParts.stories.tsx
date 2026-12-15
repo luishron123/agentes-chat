@@ -38,12 +38,10 @@ const click = async (name: string | RegExp) => {
 };
 const dialog = (name: string | RegExp) => body().findByRole("dialog", { name }, { timeout: 5000 });
 
-/** "Can use" on the overview, then "See": what of it asks for approval, by connector. */
+/** "See" under Apps on the overview: what of it asks for approval, by connector. */
 export const WhatAsksForApproval: StoryObj = screen(page(), {
   prepare: withGitHub,
   play: async () => {
-    await click(/^Can use/);
-    await dialog("Can use");
     await click("See what asks for approval");
     await dialog("What Ada can use");
   },
@@ -74,7 +72,7 @@ const withRepos = (state: FakeState) => {
   return state;
 };
 
-/** Under GitHub in Tools and access: one block for each list, its own "Change". The merge list loads on its own. */
+/** Under GitHub in Apps: one block for each list, its own "Change". The merge list loads on its own. */
 const repoBlock = async (n: 0 | 1) => {
   const [label] = await body().findAllByText(
     n ? "Can merge without asking" : "Which repositories",

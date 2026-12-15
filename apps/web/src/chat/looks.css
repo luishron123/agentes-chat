@@ -10,6 +10,7 @@
  */
 [data-look="bubbles"] {
   --msg-part-gap: 4px;
+  --msg-card-gap: var(--msg-part-gap);
   --msg-turn-gap: 16px;
   --msg-block: 1px;
   --msg-lead: 0px;
@@ -202,8 +203,12 @@
   height: 18px;
   font-size: 10px;
 }
+/* The words' own size and line make the row's line, so the name, the clock and the words share one baseline (a
+   page's 15/22 under them made the line 2px taller, and the name, at its top, 2px over the words). */
 .ac-msg[data-look="compact"] .ac-msg__body {
   display: block;
+  font-size: var(--msg-text);
+  line-height: var(--msg-line);
 }
 .ac-msg[data-look="compact"] .ac-msg__head {
   display: inline;

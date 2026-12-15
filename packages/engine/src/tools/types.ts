@@ -61,6 +61,8 @@ export interface ToolContext {
    * do is the run policy's (`run-policy.ts`), read from who is behind the run, never from this flag.
    */
   background?: boolean;
+  /** Only the executor sets this on a verified scheduled update. It never comes from tool arguments. */
+  widgetReplay?: { fingerprint: string; updatedAt: Date; alerting: boolean };
   /**
    * The call runs because a person approved it (`executeApproved`): the computer runs its command even
    * when its command policy would hold it. Never set from a call's input.

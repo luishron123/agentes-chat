@@ -45,8 +45,11 @@ test("suggestions sit under their agent's face, a line each with no button; the 
   expect(card).not.toContain('size="sm"');
   // What opens a place leads the section, then the rest by agent, in the order each agent first shows.
   expect(card).toContain('const places = card.rows.filter((row) => opensPlace(row) && row.kind !== "kpi");');
-  // The numbers the reader named lead the card, above its counts.
-  expect(card.indexOf("{kpis.map((row, i) => {")).toBeLessThan(card.indexOf("teamWeekShowsCounts(card) ? ("));
+  // The numbers the reader named lead the card, above its rows; no card draws counts of work done (any card's, old
+  // ones holding them too).
+  expect(card.indexOf("{kpis.map((row, i) => {")).toBeLessThan(card.indexOf("{places.map((row, i) => {"));
+  expect(card).not.toContain("teamWeek.stat.");
+  expect(card).not.toContain("teamWeek.worked");
   expect(card).toContain("const groups = teamWeekGroups(card.rows);");
   // One face per group with its title beside it; under it each row's words leave out the agent's name.
   expect(card).toContain("<AgentFace agentId={group.agentId} size={FACE} live={false} />");
@@ -58,8 +61,6 @@ test("suggestions sit under their agent's face, a line each with no button; the 
   expect(card).toContain("{lead ? <LineIcon name={kindIcon(row)}");
   // A hairline between groups, as between the rows that open a place; none inside a group.
   expect(card).toContain("places.length + i > 0 && [styles.divided, { borderTopColor: c.line2 }]");
-  // Three numbers share one line. With the workspace's money they are four, two by two.
-  expect(card).toContain("stats.budgetNanoUsd > 0 ? styles.statOfFour : styles.statOfThree");
   expect(card).toContain("onPress={openRightHandSettings}");
   // Approvals open the phone's own approval screen, as the approvals card does.
   expect(card).toContain("router.push(`/approval/");

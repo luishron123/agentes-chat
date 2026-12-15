@@ -31,6 +31,7 @@ export {
   type SendHow,
 } from "./Composer";
 export { Count, type CountProps } from "./Count";
+export { DECISION_CLEAR, DecisionEdges, DecisionKeys, DecisionRow } from "./Decision";
 export { DiffView } from "./DiffView";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export {
@@ -82,7 +83,15 @@ export { SF_SYMBOLS, sfSymbolOf, TILE_TINTS, type TileTint } from "./icons.sf";
 export { LargeTitleHead, useLargeTitleScroll } from "./LargeTitleHead";
 export { LargeTitleScreen, type LargeTitleScreenProps, TabFoot } from "./LargeTitleScreen";
 export { LineIcon, type LineIconProps } from "./LineIcon";
-export { LIST_AVATAR, LIST_INSET, LIST_PREVIEW, LIST_TIME, ListRow, type ListRowProps } from "./ListRow";
+export {
+  LIST_AVATAR,
+  LIST_INSET,
+  LIST_PREVIEW,
+  LIST_TIME,
+  ListRow,
+  type ListRowProps,
+  TITLE_VARIANT as LIST_TITLE_VARIANT,
+} from "./ListRow";
 export { Locked } from "./Locked";
 export { LogoMark } from "./LogoMark";
 export { MarkIcon } from "./MarkIcon";

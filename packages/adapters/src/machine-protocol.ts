@@ -2768,6 +2768,8 @@ export const MACHINE_CLOSE = {
   timeout: 4408,
   replaced: 4409,
   outdated: 4426,
+  /** Standard "try again later": too many hellos at once here; the reason carries `retry-after=`. */
+  busy: 1013,
 } as const;
 /** The close code a runner sends when it stops for good (its service stopped, the app quit), not a lost link. */
 export const RUNNER_STOPPED_CLOSE = 4000;

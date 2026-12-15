@@ -1574,6 +1574,8 @@ export async function postPersonMessage(
     quotes?: { text: string; messageId?: string | null; artifactId?: string | null }[];
     /** How it reached the server (ADR 0250): `app` by default, for what the person typed in our own apps. */
     origin?: "app" | "mcp" | "surface";
+    /** On record only: it starts no run, reaches none at work and goes to no router (it asks nothing new). */
+    quiet?: boolean;
   },
 ): Promise<MessageView> {
   // One access check (membership + channel) instead of two round trips. It reads a workspace being deleted; posting
@@ -1733,7 +1735,14 @@ export async function postPersonMessage(
         );
         return { ...post, card: answer.message };
       })
-    : { ...(await insertMessageWithRuns(deps.db, sent, { startRuns: true })), card: null };
+    : {
+        ...(await insertMessageWithRuns(
+          deps.db,
+          sent,
+          input.quiet ? { startRuns: false, deliver: false, handled: true } : { startRuns: true },
+        )),
+        card: null,
+      };
   const { message, runs, blocked, steered, answered, reopened, duplicate } = posted;
   if (duplicate) return resendView(deps, orgId, message);
   void wakeForRuns(

@@ -26,7 +26,7 @@ export const openAgentTools = (agentId: string, server?: string) =>
   router.push({ pathname: "/agent-tools/[id]", params: { id: agentId, ...(server ? { server } : {}) } });
 
 /**
- * The web's "Tool servers on <computer>" (Tools and access) on the phone, saved at once: the servers the agent uses,
+ * The web's "Tool servers on <computer>" (Apps) on the phone, saved at once: the servers the agent uses,
  * each with its status line and a screen of its own (`server`) for its tools and, under Advanced, its Vault keys; a
  * row to add another. On an older program there, every server or none.
  */

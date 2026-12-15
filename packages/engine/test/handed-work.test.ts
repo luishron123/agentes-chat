@@ -440,22 +440,27 @@ describe("a helper waiting on something slow comes back where the person asked, 
     expect(fresh.map((r) => r.channelId)).toEqual([f.general.id]);
   });
 
-  test("with no person behind the hand-off it still answers now: nobody would read where it comes back", async () => {
+  test("when the person's place has no room for it, it comes back in the agents' DM, to the agent that asked", async () => {
     f = await setup({ askAgent: true, followUps: true });
     const atlas = await addAgent("Atlas");
     const dev = await devRun("@dev publish the screenshots");
     await tell(dev, "@atlas", "Publish the screenshots.");
     const [c] = await consultations();
-    // Atlas isn't in the conversation the person asked in: nowhere to come back to.
-    const out = await f.tools?.invoke(ctxOf(await runOf(c?.targetRunId)), {
+    // Atlas isn't in the conversation the person asked in: it comes back where it was handed the work, so the agent
+    // that asked hears it instead of polling.
+    const run = await runOf(c?.targetRunId);
+    const out = await f.tools?.invoke(ctxOf(run), {
       toolUseId: `tu_${crypto.randomUUID()}`,
       name: FOLLOW_UP_TOOL,
       input: { minutes: 20, note: "Check the deploy.", about: "check the deploy" },
     });
     const said = out?.type === "result" ? out.output : null;
-    expect(said?.isError).toBe(true);
-    expect(said?.content).toContain("Answer the agent that asked now");
-    expect(atlas.id).toBeTruthy();
+    expect(said?.isError).toBeFalsy();
+    expect(said?.content).toContain("you'll be woken here");
+    const lines = (await f.db.select().from(schema.messages)).filter(
+      (m) => (m.meta.notice as { kind?: string } | undefined)?.kind === "follow_up",
+    );
+    expect(lines.map((m) => [m.channelId, m.authorAgentId])).toEqual([[run.channelId, atlas.id]]);
   });
 });
 

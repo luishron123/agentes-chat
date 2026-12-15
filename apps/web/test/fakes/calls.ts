@@ -82,6 +82,14 @@ export function createFakeCalls(
   const client: CallsApi = {
     available: async () => ({ available: calls().available }),
     live: async () => calls().live.filter((c) => c.state === "live"),
+    presence: async () =>
+      calls()
+        .live.filter((c) => c.state === "live")
+        .flatMap((c) =>
+          c.participants
+            .filter((p) => p.state === "in" || p.state === "joining")
+            .map((p) => ({ kind: p.kind, id: p.id, channelId: c.kind === "dm" ? null : c.channelId })),
+        ),
     get: async (_orgId, callId) => find(callId),
     start: async (_orgId, channelId, clientId) => {
       record("calls.start", channelId, clientId);

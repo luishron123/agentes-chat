@@ -698,6 +698,7 @@
       "reviewTools.base",
       "callRecap.minutes",
       "chat.consultPair.exchangeQuestion",
+      "ask.card.question",
       "aiHub.detail.agents",
       "artifacts.versionShort",
       "surface.approval.pullRequest",
@@ -1808,7 +1809,10 @@
       "settings.kinds.video",
       "access.kind.connectors",
       "connectors.title",
-      "settings.section.connectors"
+      "settings.section.connectors",
+      "agentPage.tabs.access",
+      "newAgent.steps.tools.name",
+      "newAgent.steps.tools.title"
     ],
     "it": [
       "reviewTools.audio",
@@ -2976,7 +2980,10 @@
       "usageOverview.chart.budgetMoney",
       "usageOverview.total.month",
       "usageOverview.total.lastMonth",
-      "usageOverview.pick.label"
+      "usageOverview.pick.label",
+      "agentPage.tabs.access",
+      "newAgent.steps.tools.name",
+      "newAgent.steps.tools.title"
     ],
     "ja": [
       "artifacts.versionShort",

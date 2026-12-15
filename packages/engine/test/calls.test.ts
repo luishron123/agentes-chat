@@ -4,6 +4,7 @@ import { and, eq, schema } from "@agenteschat/db";
 import {
   applyVoiceEvents,
   type CallsEngine,
+  callPresence,
   callRecapOf,
   callsAvailable,
   createChannel,
@@ -123,6 +124,30 @@ test("a private channel's call is for its members only", async () => {
   await expect(startOrJoinCall(calls, outsider.id, f.org.id, room.id)).rejects.toMatchObject({
     name: "ForbiddenError",
   });
+});
+
+test("who is in a call: a channel named only to who may see it, a DM never", async () => {
+  const secret = await channel("presence-secret", "private");
+  const open = await channel("presence-open");
+  const dani = await addMember(f.db, f.org.id, "member", "dani-p");
+  const frank = await addMember(f.db, f.org.id, "member", "frank-p");
+  const gina = await addMember(f.db, f.org.id, "member", "gina-p");
+  const eve = await addMember(f.db, f.org.id, "member", "eve-p");
+  await f.db.insert(schema.channelMembers).values({ orgId: f.org.id, channelId: open.id, userId: dani.id });
+  await startOrJoinCall(calls, f.owner.id, f.org.id, secret.id);
+  await startOrJoinCall(calls, dani.id, f.org.id, open.id);
+  const dm = await openDm(f.db, frank.id, f.org.id, { userId: gina.id }, { pubsub: f.pubsub });
+  await startOrJoinCall(calls, frank.id, f.org.id, dm.id);
+  const seen = async (viewer: string) => {
+    const all = await callPresence(calls, viewer, f.org.id);
+    return Object.fromEntries(
+      all.filter((p) => [f.owner.id, dani.id, frank.id, gina.id].includes(p.id)).map((p) => [p.id, p.channelId]),
+    );
+  };
+  // Gina's DM still rings her: ringing isn't in the call.
+  expect(await seen(eve.id)).toEqual({ [f.owner.id]: null, [dani.id]: open.id, [frank.id]: null });
+  expect((await seen(f.owner.id))[f.owner.id]).toBe(secret.id);
+  expect((await seen(gina.id))[frank.id]).toBeNull();
 });
 
 test("a DM call rings the other person; declining it ends a call between two people", async () => {

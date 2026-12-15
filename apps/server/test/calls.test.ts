@@ -31,6 +31,7 @@ test("with no voice service nothing shows and every call route answers call.unav
   const available = await owner(`/api/app/organizations/${orgId}/calls/available`);
   expect(await available.json()).toEqual({ available: false });
   expect(await (await owner(`/api/app/organizations/${orgId}/calls/live`)).json()).toEqual([]);
+  expect(await (await owner(`/api/app/organizations/${orgId}/calls/presence`)).json()).toEqual([]);
   const res = await callIn(owner, orgId, channelId);
   expect(res.status).toBe(409);
   expect(await errorCode(res)).toBe("call.unavailable");
@@ -64,6 +65,8 @@ test("a call in a voice channel: start, the live list, an agent in, the transcri
   expect(join.url).toStartWith("wss://");
   const live = (await (await owner(`/api/app/organizations/${orgId}/calls/live`)).json()) as { id: string }[];
   expect(live.map((c) => c.id)).toEqual([call.id]);
+  const present = await (await owner(`/api/app/organizations/${orgId}/calls/presence`)).json();
+  expect(present).toEqual([{ kind: "person", id: expect.any(String), channelId: room.id }]);
   await owner(`/api/app/organizations/${orgId}/channels/${room.id}/members`, { json: { agentId } });
   const invited = await owner(`/api/app/organizations/${orgId}/calls/${call.id}/agents`, { json: { agentId } });
   expect(invited.status).toBe(200);
@@ -108,6 +111,7 @@ test("someone outside the workspace reads nothing of its calls", async () => {
     available: false,
   });
   expect((await stranger(`/api/app/organizations/${orgId}/calls/live`)).status).toBe(403);
+  expect((await stranger(`/api/app/organizations/${orgId}/calls/presence`)).status).toBe(403);
 });
 
 test("a voice service that doesn't answer is a 503 with its own code, never our paths", async () => {

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { ApiError } from "../src/api/http";
 import {
   answeredFirst,
+  choiceDetail,
   choiceLetter,
   choiceOfKey,
   choiceReplyLine,
@@ -85,4 +86,13 @@ test("someone answering first is told apart from a failed pick", () => {
   expect(answeredFirst(new ApiError(409, "choices.answered", "x"))).toBe(true);
   expect(answeredFirst(new ApiError(500, "internal", "x"))).toBe(false);
   expect(answeredFirst(new Error("offline"))).toBe(false);
+});
+
+test("the agent's mark leads its recommended option's line, before its description; other options keep theirs", () => {
+  expect(choiceDetail({ label: "Clara", recommended: true }, "Recommended")).toBe("Recommended");
+  expect(choiceDetail({ label: "Clara", description: "Fundo branco", recommended: true }, "Going with this")).toBe(
+    "Going with this · Fundo branco",
+  );
+  expect(choiceDetail({ label: "Escura", description: "Fundo preto" }, "Recommended")).toBe("Fundo preto");
+  expect(choiceDetail({ label: "Escura" }, "Recommended")).toBeUndefined();
 });

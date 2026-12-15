@@ -126,7 +126,7 @@ export interface ComposerProps {
   onPlus?: () => void;
   /**
    * The send button's own fill under white glyphs: in a conversation with an agent, its color for actions
-   * (`actionTone`, as its requests' main button). The ink when left out.
+   * (`actionTone`). The ink when left out.
    */
   accent?: string | undefined;
   /** The "+" as the attachment panel's anchor (`PlusAnchor`). */

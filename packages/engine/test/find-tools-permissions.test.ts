@@ -374,7 +374,7 @@ test("an app connected in the workspace but not given to the agent says an admin
   const text = await findTools(ctx, "sentry");
   expect(text).toEndWith(
     here(
-      `\n\n${TO_GET}\n${SENTRY} Connected in this workspace but not given to you: an admin gives you access on your page, in [Tools and access](/agents/{agentId}?tab=access).`,
+      `\n\n${TO_GET}\n${SENTRY} Connected in this workspace but not given to you: an admin gives you access on your page, in [Apps](/agents/{agentId}?tab=access).`,
     ),
   );
   // The catalog's name only, never the connection's own label or key.

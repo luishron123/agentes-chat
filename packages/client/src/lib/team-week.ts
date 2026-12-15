@@ -240,12 +240,6 @@ export const teamWeekLessOf = (
     ? { key: "teamWeek.kpi.stop", act: { skip: true } }
     : { key: "teamWeek.less", act: { less: true } };
 
-/**
- * Whether the card shows its counts and what worked: the week's. The day's says only what is worth the reader's time
- * (a card from before it still holds counts).
- */
-export const teamWeekShowsCounts = (card: Pick<TeamWeekCard, "period">) => card.period !== "day";
-
 /** Rows with "Dispensar": a suggestion its reader can put away for good, alone. */
 export const skipsAlone = (row: TeamWeekRow) =>
   row.kind === "retire" || row.kind === "model" || row.kind === "unanswered" || row.kind === "quality";

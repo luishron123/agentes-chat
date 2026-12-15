@@ -308,6 +308,17 @@ export function liveSubLine(
   return f.working ? t("agentComputer.sub.working", g) : t("agentComputer.sub.watching");
 }
 
+/**
+ * The full screen dock's words after the agent's name, on its one line (ADR 0058 §19): who holds the computer when
+ * another person does, else nothing. A screen that moves says it is live, the name says whose it is, and the
+ * hand-back's buttons (Devolver, Pronto) say that this person holds it.
+ */
+export function dockSubLine(t: TFunction, f: AgentComputerFacts | null, w: Pick<EntryWords, "person">): string {
+  const h = f?.handoff;
+  if (!f || h?.status !== "active" || !h.controllerUserId || h.controllerUserId === f.userId) return "";
+  return t("desktop.sub.hidden", { person: w.person(h.controllerUserId) });
+}
+
 /** What the dialog's stage shows (checked in this order). */
 export type ComputerSurface =
   /** Held while the workspace's computer isn't ready: the pause alone, no countdown. */

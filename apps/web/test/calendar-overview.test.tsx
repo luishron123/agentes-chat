@@ -53,6 +53,7 @@ describe("the calendar's day", () => {
     await click(preview.getByRole("link", { name: "Ver as 80 do dia" }));
     expect(router.state.location.search).toMatchObject({ day, scheduled: true });
     expect(screen().getByRole("radio", { name: "Rotinas" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen().queryByRole("radio", { name: /Exceções/ })).toBeNull();
     const forecast = within(screen().getByRole("region", { name: "Rotinas do dia" }));
     expect(forecast.getAllByRole("button", { name: /Resumo regional/ })).toHaveLength(80);
     expect(forecast.getAllByRole("button")[0]?.querySelector("time")?.dateTime).toBe(CALENDAR_NOW.toISOString());
@@ -70,6 +71,10 @@ describe("the calendar's day", () => {
     await click(screen().getByRole("button", { name: /^Remover qua/ }));
     expect(screen().getByRole("article", { name: "Revisar PR aberto" })).toBeTruthy();
     expect(screen().getByRole("article", { name: "Relatório mensal de reviews" })).toBeTruthy();
+    const exceptions = screen().getByRole("radio", { name: /Exceções/ });
+    await click(exceptions);
+    expect(exceptions.getAttribute("aria-checked")).toBe("true");
+    expect(screen().queryByRole("region", { name: "Rotinas do dia" })).toBeNull();
   }, 30000);
 
   test("a routine opens in place, a day picked in the month survives the trip through Routines", async () => {

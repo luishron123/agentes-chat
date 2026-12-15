@@ -31,7 +31,7 @@ permissions:
 
 env:
   # The previous app for the full interactive and additive-migration compatibility checks.
-  COMPAT_REVISION: d16a517a7879bd6d97862eab4a3a076fe88f7f8f
+  COMPAT_REVISION: c84b927e28a80fb0923b085de039e99017f58592
   APP_IMAGE: ghcr.io/agentes-chat/agentes
   BACKUP_IMAGE: ghcr.io/agentes-chat/backup
   SPEECH_IMAGE: ghcr.io/agentes-chat/speech
@@ -875,6 +875,9 @@ jobs:
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready from pg_index where indexrelid=to_regclass('public.agent_works_handed_thread_id_channel_id_index')" | grep -x t
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from pg_index where indexrelid in (to_regclass('public.search_documents_fold_tsv_idx'), to_regclass('public.search_documents_fold_pending_idx')) and indisvalid and indisready" | grep -x 2
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select tgenabled from pg_trigger where tgrelid='search_documents'::regclass and tgname='search_documents_fold_tsv'" | grep -x O
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and table_name='server_processes' and column_name in ('external_bytes','array_buffers_bytes','machine_hellos_busy')" | grep -x 3
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.tables where table_schema='public' and table_name in ('dashboard_widget_recipes','dashboard_widget_samples')" | grep -x 2
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisunique from pg_index where indexrelid=to_regclass('public.dashboards_one_default')" | grep -x t
           docker compose stop agentes
           docker compose run --no-deps -d --name previous --service-ports "${mounts[@]}" agentes
           wait_for_app() {

@@ -281,8 +281,14 @@ label.tw__mark {
   .tw__go > .tw__text {
     display: contents;
   }
+  /* Only the first line needs to clear the face. Wrapped lines can use its column too. */
+  .tw__go > :is(.ac-avatar, .tw__kind) {
+    grid-area: 1 / 1;
+    align-self: start;
+  }
   .tw__go .tw__title {
-    grid-area: 1 / 2;
+    grid-area: 1 / 1 / auto / 3;
+    text-indent: var(--tw-indent);
   }
   .tw__go .tw__line {
     grid-column: 1 / -1;

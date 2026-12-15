@@ -1,5 +1,17 @@
 import type { PubSub } from "@agenteschat/adapters";
-import { and, type Database, desc, type Executor, eq, gte, inArray, isNull, schema, sql } from "@agenteschat/db";
+import {
+  and,
+  type Database,
+  desc,
+  type Executor,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  schema,
+  sql,
+  type Transaction,
+} from "@agenteschat/db";
 import { planBinding } from "@agenteschat/ui/plan-state";
 import { type AiStatusDeps, agentAiStates } from "./ai-status";
 import { brainOf } from "./brain-settings";
@@ -78,9 +90,9 @@ async function namesOf(db: Executor, orgId: string, members: readonly Member[], 
   return new Map([...users, ...agents].map((r) => [r.id, r.name] as const));
 }
 
-/** Writes the line as its first member (a quiet notice) and shows it. */
+/** Writes the line as its first member (a quiet notice). The caller publishes after commit. */
 async function writeLine(
-  deps: { db: Executor; pubsub?: PubSub },
+  db: Executor,
   orgId: string,
   channelId: string,
   kind: "joined" | "left",
@@ -89,7 +101,7 @@ async function writeLine(
 ) {
   const first = members[0];
   if (!first) return null;
-  const names = await namesOf(deps.db, orgId, members, byUserId);
+  const names = await namesOf(db, orgId, members, byUserId);
   const who = englishNames(members.map((m) => names.get(m.id) ?? "someone"));
   // Whoever joined by themselves wasn't added: a line that names them names no adder (the job keeps its first payload).
   const by = byUserId && !members.some((m) => m.type === "person" && m.id === byUserId);
@@ -99,7 +111,7 @@ async function writeLine(
       : `${who} left this channel`;
   const notice = { kind, text, refs: refsOf(members, by ? byUserId : null) };
   const { message } = await insertMessageWithRuns(
-    deps.db,
+    db,
     {
       orgId,
       channelId,
@@ -113,7 +125,6 @@ async function writeLine(
     },
     { startRuns: false, deliver: false },
   );
-  if (deps.pubsub) await publishMessageCreated(deps.pubsub, messageView(message));
   return message;
 }
 
@@ -129,7 +140,8 @@ export async function writeLeftLine(
     .from(schema.channels)
     .where(and(eq(schema.channels.orgId, orgId), eq(schema.channels.id, channelId)));
   if (channel?.kind !== "channel" || channel.archivedAt) return;
-  await writeLine(deps, orgId, channelId, "left", [member], null);
+  const message = await writeLine(deps.db, orgId, channelId, "left", [member], null);
+  if (message && deps.pubsub) await publishMessageCreated(deps.pubsub, messageView(message));
 }
 
 export interface JoinsDeps extends AiStatusDeps {
@@ -142,7 +154,16 @@ export interface JoinsDeps extends AiStatusDeps {
  * welcome (`welcomeNewcomer`). A join a line already named is never said again, so a retry writes nothing twice.
  */
 export async function announceJoins(deps: JoinsDeps, orgId: string, channelId: string, byUserId: string | null) {
-  const { db } = deps;
+  const batch = await deps.db.transaction((tx) => recordJoins(tx, orgId, channelId, byUserId));
+  if (!batch) return;
+  if (deps.pubsub) await publishMessageCreated(deps.pubsub, messageView(batch.message));
+  if (batch.welcome) await welcomeNewcomer(deps, orgId, channelId, batch.welcome, byUserId);
+}
+
+async function recordJoins(db: Transaction, orgId: string, channelId: string, byUserId: string | null) {
+  // Jobs from adjacent windows can run together. Serialize the check and the insert just for this channel,
+  // leaving publication and any welcome outside the lock.
+  await db.execute(sql`select pg_advisory_xact_lock(hashtext(${`channel-joined:${orgId}:${channelId}`}))`);
   const { channelMembers, channels, messages } = schema;
   const [channel] = await db
     .select({ kind: channels.kind, archivedAt: channels.archivedAt })
@@ -195,13 +216,12 @@ export async function announceJoins(deps: JoinsDeps, orgId: string, channelId: s
     if (r.userId && !r.founder) return named.has(`person:${r.userId}`) ? [] : [{ type: "person", id: r.userId }];
     return [];
   });
-  if (members.length === 0) return;
-  await writeLine(deps, orgId, channelId, "joined", members, byUserId);
+  const message = await writeLine(db, orgId, channelId, "joined", members, byUserId);
+  if (!message) return;
   // A welcome for one agent alone: none when another one joined within the minute (a team, a bulk add).
   const [only] = members;
   const lately = rows.filter((r) => r.agentId && !isRightHand(r) && r.createdAt.getTime() > Date.now() - 60_000);
-  if (members.length === 1 && only?.type === "agent" && lately.length <= 1)
-    await welcomeNewcomer(deps, orgId, channelId, only.id, byUserId);
+  return { message, welcome: members.length === 1 && only?.type === "agent" && lately.length <= 1 ? only.id : null };
 }
 
 /**

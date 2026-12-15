@@ -544,7 +544,7 @@ test("reconnect from the app: the socket is dropped and dialed again at once, wi
   await waitFor(() => c.events("status").some((e) => e.kind === "status" && e.status.connection === "online"));
   const started = Date.now();
   expect(await c.data({ type: "reconnect" })).toEqual({ reconnecting: true });
-  await waitFor(() => first.closed);
+  await waitFor(() => first.closed && c.sockets.length === 2);
   // No backoff: the next socket is dialed right away and says hello again.
   const second = await c.connect();
   expect(second).not.toBe(first);
@@ -561,6 +561,8 @@ test("reconnect after a refusal: the same token dials again (the server may have
   await waitFor(() => c.events("status").some((e) => e.kind === "status" && e.status.connection === "refused"));
 
   expect(await c.data({ type: "reconnect" })).toEqual({ reconnecting: true });
+  // The reply acknowledges the request before the asynchronous dial. Never reopen the refused socket.
+  await waitFor(() => c.sockets.length === 2);
   const second = await c.connect();
   expect(second).not.toBe(first);
   expect(second.of("hello")[0]).toMatchObject({ type: "hello", token: TOKEN });

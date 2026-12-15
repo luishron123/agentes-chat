@@ -3765,6 +3765,9 @@ export const featureKeysEn = {
       tabTranscript: "Transcript",
       noTranscript: "This call has no transcript",
       missing: "Open the recap from its message in the chat",
+      writing: "Writing the recap",
+      failed: "The recap couldn't be written",
+      readTranscript: "Read the transcript",
     },
     voice: {
       title: "Voice and calls",

@@ -139,31 +139,44 @@ async function reports(run: AgentRun, body: string) {
 }
 
 describe("work handed to another agent reports where the person asked (F1)", () => {
-  test("Reviews opens the nested helper's exact delivery in the original private thread, only for a reader", async () => {
-    f = await setup({ askAgent: true });
-    await addAgent("Atlas");
-    const mila = await addAgent("Mila");
-    const reader = await addMember(f.db, f.org.id, "member", "reader");
-    const dm = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
-    const dev = await devRun("Plan a small event.", dm.id);
-    await tell(dev, "@atlas", "Organize the event.");
-    const atlas = await runOf((await consultations())[0]?.targetRunId);
-    await tell(atlas, "@mila", "Find a room.");
-    const last = await runOf((await consultations()).find((c) => c.targetAgentId === mila.id)?.targetRunId);
-    await reports(last, "The meeting room fits six.");
-    const messages = await listMessages(f.db, f.owner.id, f.org.id, dm.id, { threadId: dev.triggerMessageId });
-    const report = messages.find((m) => m.body.includes("fits six"));
-    if (!report) throw new Error("Missing nested delivery");
-    expect(report.author.id).toEqual(mila.id);
-    expect((await reviewItems(f.db, f.owner.id, f.org.id, [report.id]))[0]).toMatchObject({
-      sourceId: report.id,
-      messageId: report.id,
-      threadId: dev.triggerMessageId,
-      channelId: dm.id,
-      agentId: mila.id,
+  for (const threaded of [false, true]) {
+    const place = threaded ? "a private thread" : "the main DM";
+    test(`Reviews opens the nested helper's exact delivery in ${place} only for a reader`, async () => {
+      f = await setup({ askAgent: true });
+      await addAgent("Atlas");
+      const mila = await addAgent("Mila");
+      const reader = await addMember(f.db, f.org.id, "member", "reader");
+      const dm = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
+      const root = threaded
+        ? await insertMessage(f.db, {
+            orgId: f.org.id,
+            channelId: dm.id,
+            author: { type: "person", userId: f.owner.id },
+            body: "The workshop",
+          })
+        : null;
+      const dev = await devRun("Plan a small event.", dm.id, root?.id);
+      await tell(dev, "@atlas", "Organize the event.");
+      const atlas = await runOf((await consultations())[0]?.targetRunId);
+      await tell(atlas, "@mila", "Find a room.");
+      const last = await runOf((await consultations()).find((c) => c.targetAgentId === mila.id)?.targetRunId);
+      await reports(last, "The meeting room fits six.");
+      const messages = await listMessages(f.db, f.owner.id, f.org.id, dm.id, { threadId: root?.id });
+      const deliveries = messages.filter((m) => m.body.includes("fits six"));
+      expect(deliveries).toHaveLength(1);
+      const [report] = deliveries;
+      if (!report) throw new Error("Missing nested delivery");
+      expect(report.author.id).toEqual(mila.id);
+      expect((await reviewItems(f.db, f.owner.id, f.org.id, [report.id]))[0]).toMatchObject({
+        sourceId: report.id,
+        messageId: report.id,
+        threadId: root?.id ?? null,
+        channelId: dm.id,
+        agentId: mila.id,
+      });
+      expect(await reviewItems(f.db, reader.id, f.org.id, [report.id])).toEqual([]);
     });
-    expect(await reviewItems(f.db, reader.id, f.org.id, [report.id])).toEqual([]);
-  });
+  }
 
   test("tell_agent makes the run it starts a handed work, reporting in the person's conversation", async () => {
     f = await setup({ askAgent: true });
@@ -177,8 +190,8 @@ describe("work handed to another agent reports where the person asked (F1)", () 
       how: "handed",
       agentId: atlas.id,
       channelId: f.general.id,
-      // The hand-off moved the turn under the person's message: the work reports in that thread.
-      handedThreadId: dev.triggerMessageId,
+      // The turn stays where the person asked: the work reports in the main conversation.
+      handedThreadId: null,
       consultationId: c?.id,
       anchorMessageId: c?.messageId,
       requestedByUserId: f.owner.id,
@@ -190,7 +203,7 @@ describe("work handed to another agent reports where the person asked (F1)", () 
     expect(view).toMatchObject({
       how: "handed",
       channelId: f.general.id,
-      homeThreadId: dev.triggerMessageId,
+      homeThreadId: null,
       askerRunId: dev.id,
       handedBy: { agentId: f.agent.id, consultationId: c?.id },
     });
@@ -308,7 +321,8 @@ describe("work handed to another agent reports where the person asked (F1)", () 
     if (!out.ok) throw new Error(out.reason);
     expect(out.message).toMatchObject({
       channelId: f.general.id,
-      threadId: dev.triggerMessageId,
+      // The person asked in the main conversation: the update lands there, not in a thread under their message.
+      threadId: null,
       authorAgentId: atlas.id,
       agentRunId: run.id,
     });
@@ -390,7 +404,7 @@ describe("work handed to another agent reports where the person asked (F1)", () 
       .select()
       .from(schema.messages)
       .where(eq(schema.messages.id, w?.resultMessageId ?? ""));
-    expect(end).toMatchObject({ channelId: f.general.id, threadId: dev.triggerMessageId });
+    expect(end).toMatchObject({ channelId: f.general.id, threadId: null });
     expect(end?.meta.workEnd).toMatchObject({ status: "canceled" });
   });
 });
@@ -416,7 +430,7 @@ describe("a helper waiting on something slow comes back where the person asked, 
     const [line] = (await f.db.select().from(schema.messages)).filter(
       (m) => (m.meta.notice as { kind?: string } | undefined)?.kind === "follow_up",
     );
-    expect(line).toMatchObject({ channelId: f.general.id, threadId: dev.triggerMessageId, authorAgentId: atlas.id });
+    expect(line).toMatchObject({ channelId: f.general.id, threadId: null, authorAgentId: atlas.id });
     // People see it where they read, and the helper's promise is kept: no nudge to wait in its turn.
     expect((await pendingReturns(f.db, f.owner.id, f.org.id)).map((r) => r.messageId)).toEqual([line?.id ?? ""]);
     expect((await runReturns(f.db, await runOf(run.id))).map((r) => r.id)).toEqual([line?.id ?? ""]);
@@ -656,8 +670,11 @@ describe("the agent that handed it goes on when a step of its own waits on the r
     f = await setup({ askAgent: true, judge: judging(0.9) });
     expect((await handedAndBack({ confidential: true })).runs).toHaveLength(1);
     expect(judged("hand_off_next")).toHaveLength(0);
+    // What reaches the person's conversation is Atlas's own report, which holds none of the thread's words: nothing of
+    // the sender's, and no copy of it as the request's result.
     const main = await listMessages(f.db, f.owner.id, f.org.id, f.general.id);
-    expect(main.some((m) => m.author.type === "agent")).toBe(false);
+    expect(main.some((m) => m.author.type === "agent" && m.author.id === f.agent.id)).toBe(false);
+    expect(main.some((m) => m.meta.handOffResult)).toBe(false);
   });
 
   test("a sender still at work takes the result into its turn, without asking the judge", async () => {
@@ -716,8 +733,13 @@ describe("the agent that handed it goes on when a step of its own waits on the r
       if (background) expect((await runOf(dev.id)).workId).toBeTruthy();
       expect(JSON.stringify(f.provider.calls.at(-1)?.request.messages)).toContain(report);
       const main = await listMessages(f.db, f.owner.id, f.org.id, f.general.id);
-      expect(main.map((m) => m.body)).toEqual([request, passes ? report : final]);
-      expect(main.at(-1)?.meta.replyTo).toMatchObject({ messageId: dev.triggerMessageId });
+      // Everything lands where the person asked (ADR 0095 addendum of 2026-12-15): the report once, as Atlas's own,
+      // and no copy of it returned from a thread.
+      expect(main.filter((m) => m.body === report).map((m) => m.author.type)).toEqual(["agent"]);
+      expect(main.some((m) => m.meta.handOffResult)).toBe(false);
+      const threaded = await f.db.select().from(schema.messages).where(eq(schema.messages.channelId, f.general.id));
+      expect(threaded.filter((m) => m.threadId !== null)).toEqual([]);
+      if (!passes) expect(main.at(-1)).toMatchObject({ body: final, agentRunId: dev.id });
     });
   }
 
@@ -790,8 +812,8 @@ describe("one turn of the agent at a time, whatever handed the work", () => {
     await addAgent("Mila");
     const first = await devRun("@dev get this month's invoices totaled");
     await tell(first, "@atlas", "Total this month's invoices by client.");
-    // The first hand-off moved the turn under the person's message: the next ask comes in that thread.
-    const second = await devRun("@dev and get the accountant's summary written", f.general.id, first.triggerMessageId);
+    // Both asked in the main conversation, where the hand-offs leave them: what comes back joins one turn there.
+    const second = await devRun("@dev and get the accountant's summary written");
     await tell(second, "@mila", "Write the summary for the accountant.");
     await f.db.update(schema.agentRuns).set({ status: "done" }).where(eq(schema.agentRuns.agentId, f.agent.id));
     const [toAtlas, toMila] = await consultations();
@@ -808,20 +830,38 @@ describe("one turn of the agent at a time, whatever handed the work", () => {
     expect(woken[0]?.pendingMessageIds).toContain(late?.id ?? "");
   });
 
-  test("two separate requests are two subjects: each one's report wakes a turn in its own thread", async () => {
+  test("a request asked in a thread is answered in that thread, apart from the main conversation's", async () => {
     f = await setup({ askAgent: true, judge: judging });
     await addAgent("Atlas");
     await addAgent("Mila");
     const first = await devRun("@dev get this month's invoices totaled");
     await tell(first, "@atlas", "Total this month's invoices by client.");
-    const second = await devRun("@dev get the accountant's summary written");
+    const topic = await insertMessage(f.db, {
+      orgId: f.org.id,
+      channelId: f.general.id,
+      author: { type: "person", userId: f.owner.id },
+      body: "The accountant's summary",
+    });
+    const second = await devRun("@dev get it written", f.general.id, topic.id);
     await tell(second, "@mila", "Write the summary for the accountant.");
     await f.db.update(schema.agentRuns).set({ status: "done" }).where(eq(schema.agentRuns.agentId, f.agent.id));
     const [toAtlas, toMila] = await consultations();
     await reports(await runOf(toAtlas?.targetRunId), "The totals by client are in the shared sheet.");
     await reports(await runOf(toMila?.targetRunId), "The summary is in the shared folder.");
     const woken = (await devRuns()).filter((r) => r.id !== first.id && r.id !== second.id);
-    expect(woken.map((r) => r.threadRootId).sort()).toEqual([first.triggerMessageId, second.triggerMessageId].sort());
+    const notices = (await f.db.select().from(schema.messages)).filter(
+      (m) => (m.meta.notice as { kind?: string } | undefined)?.kind === "consult_reply",
+    );
+    // Atlas's report comes back to the main conversation, Mila's to the thread, and each wakes a turn where it landed.
+    const toMain = notices.find((m) => m.threadId === null)?.id ?? "";
+    const toThread = notices.find((m) => m.threadId === topic.id)?.id ?? "";
+    expect(notices).toHaveLength(2);
+    expect(woken.map((r) => [r.triggerMessageId, r.threadRootId]).sort()).toEqual(
+      [
+        [toMain, toMain],
+        [toThread, topic.id],
+      ].sort(),
+    );
   });
 
   test("what its routine handed off for this conversation shows in the work it handed off here", async () => {

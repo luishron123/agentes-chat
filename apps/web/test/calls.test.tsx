@@ -76,6 +76,10 @@ describe("calls in a conversation", () => {
     expect(room.textContent).toContain("Ada");
     expect(room.textContent).not.toContain("Ouvindo");
     expect(room.textContent).toContain("Você");
+    // Ada stands on her own sky, its rings slow while she listens; a person's tile has none.
+    const ada = room.querySelector(`[data-call-identity="a:${ADA_ID}"]`);
+    expect(ada?.querySelector(".ac-call-tile__backdrop > .ac-call-sky")?.getAttribute("data-mode")).toBe("listening");
+    expect(room.querySelector('[data-call-identity^="u:"] .ac-call-sky')).toBeNull();
     const captions = within(room).getByRole("region", { name: "Legendas" });
     expect(captions.textContent).toContain("falhou na migração");
     // Each line leads with its speaker's face, beside the name that says who it is.
@@ -206,10 +210,11 @@ describe("calls in a conversation", () => {
     await click(screen().getByRole("button", { name: "Entrar" }));
     const bar = document.querySelector<HTMLElement>(".call-strip[data-channel]");
     if (!bar) throw new Error("no call bar");
-    const faces = [...bar.querySelectorAll<HTMLElement>(".call-strip__faces .call-face")];
+    // The kit's face pile: each face over the one before it.
+    const faces = [...bar.querySelectorAll<HTMLElement>(".call-strip__faces.ac-avatar-stack > .ac-avatar")];
     expect(faces).toHaveLength(2);
     expect(bar.querySelector(".call-strip__who b")?.textContent).toBe("2 na chamada");
-    const speaking = faces.filter((f) => f.querySelector<HTMLElement>(".ac-avatar")?.dataset.speaking !== undefined);
+    const speaking = faces.filter((f) => f.dataset.speaking !== undefined);
     expect(speaking.map((f) => f.getAttribute("aria-label"))).toEqual(["Ada"]);
     // The kit lays out its controls and what sits after leave in one row, icons only.
     const row = bar.querySelector(".ac-call-controls--sm .ac-call-controls__row");
@@ -317,6 +322,51 @@ describe("the call's recap", () => {
     await act(async () => fireEvent.mouseDown(within(panel).getByRole("tab", { name: "Transcrição" }), { button: 0 }));
     await settle(8);
     expect(panel.textContent).toContain("O login foi corrigido.");
+  });
+
+  test("the card is there as the call ends, writing, and fills in where it stands", async () => {
+    const state = seedState();
+    state.voiceCalls = fakeVoiceCalls();
+    const writing = recap({ state: "writing", endedAt: new Date().toISOString(), actionItems: [], decisions: [] });
+    state.messages.push(recapMessage(writing));
+    const r = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(state) });
+    await settle(6);
+    const card = screen().getByRole("region", { name: "Abrir o resumo" });
+    expect(within(card).getByRole("status").textContent).toContain("Escrevendo o resumo");
+    expect((within(card).getByRole("button", { name: "Abrir o resumo" }) as HTMLButtonElement).disabled).toBe(true);
+    // Its job wrote it: the same message, now the recap.
+    const socket = r.sockets.last();
+    await act(async () => socket.open());
+    const event = {
+      type: "call_recap.updated",
+      channelId: ENG_ID,
+      threadId: null,
+      messageId: "m-recap",
+      recap: recap(),
+    };
+    await act(async () => socket.push({ type: "event", channelId: ENG_ID, event }));
+    await settle(4);
+    expect(within(card).queryByRole("status")).toBeNull();
+    expect(card.textContent).toContain("Tentar a migração de novo");
+    expect((within(card).getByRole("button", { name: "Abrir o resumo" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  test("a recap that couldn't be written says so, and opens on the transcript", async () => {
+    const state = seedState();
+    state.voiceCalls = fakeVoiceCalls({
+      transcripts: {
+        "call-eng": [
+          { speaker: `a:${ADA_ID}`, startMs: 3000, endMs: 6000, text: "O login foi corrigido.", lang: "pt" },
+        ],
+      },
+    });
+    state.messages.push(recapMessage(recap({ state: "failed", actionItems: [], decisions: [] })));
+    await open(state);
+    const card = screen().getByRole("region", { name: "Abrir o resumo" });
+    expect(within(card).getByRole("status").textContent).toContain("Não foi possível escrever o resumo");
+    await click(within(card).getByRole("button", { name: "Ler a transcrição" }));
+    await settle(8);
+    expect(screen().getByRole("dialog", { name: "Standup" }).textContent).toContain("O login foi corrigido.");
   });
 
   test("tasks made: the button stays, done and disabled", async () => {
@@ -548,7 +598,8 @@ describe("worst-case data", () => {
     await click(screen().getByRole("button", { name: "Entrar" }));
     const bar = document.querySelector<HTMLElement>(".call-strip[data-channel]");
     if (!bar) throw new Error("no call bar");
-    expect(bar.querySelectorAll(".call-face")).toHaveLength(5);
+    expect(bar.querySelectorAll(".call-strip__faces.ac-avatar-stack > .ac-avatar")).toHaveLength(5);
+    expect(bar.querySelector(".ac-avatar-stack__more")?.textContent).toBe("+9");
     for (const name of ["Silenciar", "Legendas", "Sair", "Abrir a chamada"])
       expect(within(bar).getByRole("button", { name })).toBeTruthy();
   });

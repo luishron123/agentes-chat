@@ -119,6 +119,7 @@ import { WorkspaceModeDialog } from "@/components/WorkspaceModeDialog";
 import { ZoneSelect } from "@/components/ZoneSelect";
 import { usePersonalView } from "@/hooks/usePersonalView";
 import { useTextLimit } from "@/hooks/useTextLimit";
+import { usePageTitle } from "@/lib/page-title";
 import { useToast } from "@/lib/toast";
 import { fitSplit } from "@/lib/work-area";
 import { InvitesPage } from "./InvitesPage";
@@ -231,6 +232,8 @@ function Settings({
   // section they open on.
   const entryName = (id: SettingsSection) =>
     [...nav.main, ...nav.advanced].find((e) => e.id === id)?.label ?? sectionName(id);
+  // "Convites · Configurações · Acme": the entry shown, by its tab's name when another of its tabs is open.
+  usePageTitle([current === marked ? entryName(marked) : sectionName(current), t("settings.title")]);
   const navigate = useNavigate();
   const link = (s: SettingsNavItem) => (
     <li key={s.id}>

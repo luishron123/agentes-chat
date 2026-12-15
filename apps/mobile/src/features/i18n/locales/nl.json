@@ -3387,7 +3387,10 @@
       "tabRecap": "Samenvatting",
       "tabTranscript": "Transcriptie",
       "noTranscript": "Dit gesprek heeft geen transcriptie",
-      "missing": "Open de samenvatting via het bericht in de chat"
+      "missing": "Open de samenvatting via het bericht in de chat",
+      "writing": "Samenvatting wordt geschreven",
+      "failed": "De samenvatting kon niet worden geschreven",
+      "readTranscript": "Transcript lezen"
     },
     "voice": {
       "title": "Stem en gesprekken",

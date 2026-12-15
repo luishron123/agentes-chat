@@ -72,7 +72,7 @@ import type { ToolContext, ToolDefinition, ToolOutput, ToolSource } from "./tool
 import { postHandOffResult } from "./turn-thread";
 import { untrustedBlock } from "./untrusted";
 import { USAGE_WAIT_CODES } from "./usage-pause";
-import { handOverWork, moveHandOffTurnToThread, publishHandOffMove } from "./works";
+import { handOverWork } from "./works";
 import { inWorkspaceWords } from "./workspace-mode";
 
 const {
@@ -325,10 +325,9 @@ export function createAskAgentToolSource(
             askerReadOutside: relays,
           })
           .returning();
-        return row ? { row, trace: await traceHandOff(tx, row), move: await moveHandOffTurnToThread(tx, ctx) } : null;
+        return row ? { row, trace: await traceHandOff(tx, row) } : null;
       });
       if (!created) return refuse(`Could not reach @${handle}. Go on without it.`);
-      await publishHandOffMove(deps.pubsub, ctx, created.move);
       if (created.trace && deps.pubsub)
         await publishMessageCreated(deps.pubsub, messageView(created.trace)).catch(() => {});
       await publishChannelEvent(deps.pubsub, {
@@ -437,7 +436,7 @@ function createTellAgentTool(deps: { pubsub?: PubSub; ai?: AiCheck; judge?: Judg
       // A note that nobody requested directly meets the brakes before it wakes anyone (ADR 0131).
       const unattended =
         input.heads_up !== true && (await runAuthorityById(db, ctx.orgId, ctx.runId)).kind !== "person";
-      const { lead, sent, move, copy, mentioned } = await sendCoordinatedNote(
+      const { lead, sent, copy, mentioned } = await sendCoordinatedNote(
         db,
         {
           orgId: ctx.orgId,
@@ -477,7 +476,8 @@ function createTellAgentTool(deps: { pubsub?: PubSub; ai?: AiCheck; judge?: Judg
         );
         const outcome = held.get(target.id);
         waitsForRoom = outcome === "later";
-        if (outcome === "linked" || outcome === "loop") {
+        if (!outcome) await startNoteRun(db, sent.message, target.id);
+        else if (outcome === "linked" || outcome === "loop") {
           const [closed] = await db
             .update(agentConsultations)
             .set({ status: "answered", answer: HELD_WORDS[outcome], answeredAt: new Date(), reportedAt: new Date() })
@@ -489,14 +489,6 @@ function createTellAgentTool(deps: { pubsub?: PubSub; ai?: AiCheck; judge?: Judg
             data: { agentNote: { held: outcome, agentId: target.id } },
           };
         }
-        const accepted = await db.transaction(async (tx) => {
-          const moved = await moveHandOffTurnToThread(tx, ctx);
-          if (!outcome) await startDeferredNote(tx, sent.message, target.id);
-          return moved;
-        });
-        await publishHandOffMove(deps.pubsub, ctx, accepted);
-      } else {
-        await publishHandOffMove(deps.pubsub, ctx, move);
       }
       if (headsUp) {
         return {
@@ -527,7 +519,7 @@ function createTellAgentTool(deps: { pubsub?: PubSub; ai?: AiCheck; judge?: Judg
         : here && isAgentOnlyDm(here)
           ? `Handed to @${handle}. Your answer goes back once @${handle} is done, together with what came of it: do your own part now, then end your turn saying what you handed on. If what comes back needs a step from you (a fix, another check, putting the parts together), you are woken here to take it first.`
           : handedWork
-            ? `Handed to @${handle}; it's on it. The people here follow its progress, its questions and its result from @${handle} itself, ${replyThreadOf(ctx) ? "in this thread" : "under your reply"}: you are not woken to relay what comes of it, only when a step of your own waits on it (checking or approving it, passing it on to another agent, publishing). Tell the people in a line who has it, without promising a time or to report back, and don't offer a check or a step they didn't ask for; then do your own part or end your turn.`
+            ? `Handed to @${handle}; it's on it. The people here follow its progress, its questions and its result from @${handle} itself, ${replyThreadOf(ctx) ? "in this thread" : "here in this conversation"}: you are not woken to relay what comes of it, only when a step of your own waits on it (checking or approving it, passing it on to another agent, publishing). Tell the people in a line who has it, without promising a time or to report back, and don't offer a check or a step they didn't ask for; then do your own part or end your turn.`
             : `Handed to @${handle}; it's on it, and the people here can see that. What comes of it reaches you here by itself once everything you handed off this turn is back. Tell the people in a line who has it, without promising a time, then do your own part or end your turn.`;
       const [row] = waitsForRoom
         ? []
@@ -583,24 +575,22 @@ const HELD_WORDS: Record<Exclude<BrakeOutcome, "later" | "digest" | "news">, str
  * row to that run.
  */
 export async function startNoteRun(db: Database, message: Message, targetAgentId: string) {
-  return db.transaction((tx) => startDeferredNote(tx, message, targetAgentId));
-}
-
-async function startDeferredNote(tx: Executor, message: Message, targetAgentId: string) {
-  const started = await startOrJoinRun(tx, message, targetAgentId, "dm", { park: 1 });
-  const runId = started ? ("created" in started ? started.created.id : started.joined) : null;
-  if (runId)
-    await tx
-      .update(agentConsultations)
-      .set({ targetRunId: runId })
-      .where(
-        and(
-          eq(agentConsultations.orgId, message.orgId),
-          eq(agentConsultations.messageId, message.id),
-          isNull(agentConsultations.targetRunId),
-        ),
-      );
-  return started;
+  return db.transaction(async (tx) => {
+    const started = await startOrJoinRun(tx, message, targetAgentId, "dm", { park: 1 });
+    const runId = started ? ("created" in started ? started.created.id : started.joined) : null;
+    if (runId)
+      await tx
+        .update(agentConsultations)
+        .set({ targetRunId: runId })
+        .where(
+          and(
+            eq(agentConsultations.orgId, message.orgId),
+            eq(agentConsultations.messageId, message.id),
+            isNull(agentConsultations.targetRunId),
+          ),
+        );
+    return started;
+  });
 }
 
 type NoteInput = {
@@ -623,7 +613,6 @@ type NoteInput = {
  * Serialize identical requests from a single turn before locking the recipient, always in that order.
  * Lead selection and delivery are one transaction across replicas.
  * A concurrent hand-off from a different branch of the same job must see the first one's open row.
- * A mention has already been posted: it never moves its author's turn.
  */
 export async function sendCoordinatedNote(
   db: Database,
@@ -652,7 +641,7 @@ export async function sendCoordinatedNote(
             )
             .limit(1)
         )[0];
-    if (mentioned) return { mentioned, sent: null, lead: null, copy: false, move: null };
+    if (mentioned) return { mentioned, sent: null, lead: null, copy: false };
     // A simultaneous copy to a different agent is news, so there is only one job for these words.
     const copy = !!turn && !input.headsUp && (await handedThisRun(tx, input, input.body, targetAgentId));
     const headsUp = copy || input.headsUp;
@@ -670,8 +659,7 @@ export async function sendCoordinatedNote(
           targetAgentId,
         );
     const sent = lead ? null : await writeNote(tx, { ...input, headsUp, fromMention: !turn });
-    const move = sent && turn && !headsUp && !input.deferStart ? await moveHandOffTurnToThread(tx, turn) : null;
-    return { lead, sent, move, copy, mentioned: null };
+    return { lead, sent, copy, mentioned: null };
   });
 }
 

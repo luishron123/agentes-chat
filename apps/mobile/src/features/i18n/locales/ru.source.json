@@ -8201,6 +8201,15 @@
   "phoneCall.recap.missing": {
     "value": "Open the recap from its message in the chat"
   },
+  "phoneCall.recap.writing": {
+    "value": "Writing the recap"
+  },
+  "phoneCall.recap.failed": {
+    "value": "The recap couldn't be written"
+  },
+  "phoneCall.recap.readTranscript": {
+    "value": "Read the transcript"
+  },
   "phoneCall.voice.title": {
     "value": "Voice and calls"
   },

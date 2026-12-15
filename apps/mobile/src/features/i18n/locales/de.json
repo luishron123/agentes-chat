@@ -3387,7 +3387,10 @@
       "tabRecap": "Zusammenfassung",
       "tabTranscript": "Transkript",
       "noTranscript": "Dieser Anruf hat kein Transkript",
-      "missing": "Öffne die Zusammenfassung über ihre Nachricht im Chat"
+      "missing": "Öffne die Zusammenfassung über ihre Nachricht im Chat",
+      "writing": "Zusammenfassung wird geschrieben",
+      "failed": "Die Zusammenfassung konnte nicht geschrieben werden",
+      "readTranscript": "Transkript lesen"
     },
     "voice": {
       "title": "Stimme und Anrufe",

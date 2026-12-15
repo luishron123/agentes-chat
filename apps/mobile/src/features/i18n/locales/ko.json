@@ -3250,7 +3250,10 @@
       "tabRecap": "요약",
       "tabTranscript": "대화 기록",
       "noTranscript": "이 통화에는 대화 기록이 없습니다",
-      "missing": "채팅의 메시지에서 요약을 여세요"
+      "missing": "채팅의 메시지에서 요약을 여세요",
+      "writing": "요약을 쓰는 중",
+      "failed": "요약을 쓰지 못했습니다",
+      "readTranscript": "대화록 읽기"
     },
     "voice": {
       "title": "음성과 통화",

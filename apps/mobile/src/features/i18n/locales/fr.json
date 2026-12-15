@@ -3514,7 +3514,10 @@
       "tabRecap": "Compte rendu",
       "tabTranscript": "Transcription",
       "noTranscript": "Cet appel n'a pas de transcription",
-      "missing": "Ouvrez le compte rendu depuis son message dans le chat"
+      "missing": "Ouvrez le compte rendu depuis son message dans le chat",
+      "writing": "Rédaction du résumé",
+      "failed": "Le résumé n'a pas pu être rédigé",
+      "readTranscript": "Lire la transcription"
     },
     "voice": {
       "title": "Voix et appels",

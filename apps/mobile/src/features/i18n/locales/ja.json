@@ -3250,7 +3250,10 @@
       "tabRecap": "まとめ",
       "tabTranscript": "文字起こし",
       "noTranscript": "この通話には文字起こしがありません",
-      "missing": "チャットのメッセージからまとめを開いてください"
+      "missing": "チャットのメッセージからまとめを開いてください",
+      "writing": "まとめを書いています",
+      "failed": "まとめを書けませんでした",
+      "readTranscript": "文字起こしを読む"
     },
     "voice": {
       "title": "声と通話",

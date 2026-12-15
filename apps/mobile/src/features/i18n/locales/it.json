@@ -3514,7 +3514,10 @@
       "tabRecap": "Riepilogo",
       "tabTranscript": "Trascrizione",
       "noTranscript": "Questa chiamata non ha una trascrizione",
-      "missing": "Apri il riepilogo dal suo messaggio nella chat"
+      "missing": "Apri il riepilogo dal suo messaggio nella chat",
+      "writing": "Sto scrivendo il riepilogo",
+      "failed": "Non è stato possibile scrivere il riepilogo",
+      "readTranscript": "Leggi la trascrizione"
     },
     "voice": {
       "title": "Voce e chiamate",

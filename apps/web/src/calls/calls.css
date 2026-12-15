@@ -37,10 +37,6 @@
   aspect-ratio: 16 / 9;
 }
 
-.call-tile-slot__sky {
-  height: 100%;
-}
-
 .call-captions {
   display: flex;
   flex-direction: column;
@@ -79,6 +75,8 @@
   border-radius: var(--radius-md);
   background: var(--surface-raised);
   box-shadow: var(--e2);
+  /* The faces' rings are cut out of this floating card, not the page under it. */
+  --stack-ring: var(--surface-raised);
 }
 
 .call-notice p {
@@ -93,11 +91,6 @@
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-}
-
-.call-strip__faces {
-  display: inline-flex;
-  gap: var(--space-2);
 }
 
 .call-strip__acts,
@@ -274,11 +267,6 @@
 }
 
 .voice-roster__face,
-.call-face {
-  display: inline-flex;
-  flex-shrink: 0;
-}
-
 .voice-roster__row[data-joining] {
   color: var(--muted);
 }
@@ -298,6 +286,12 @@
   gap: var(--space-3);
   max-width: var(--msg-card-w);
   margin-top: var(--space-2);
+}
+
+/* "Writing the recap" and "couldn't be written": one quiet line where the items will be. */
+.call-recap__state {
+  margin: 0;
+  color: var(--muted);
 }
 
 .call-recap__sec {

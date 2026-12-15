@@ -598,9 +598,9 @@ export async function mayJoin(
     .from(messages)
     .where(and(eq(messages.orgId, message.orgId), eq(messages.id, message.id)));
   if (!author?.consultation || !author.runId) return true;
-  // A pair of agents shares one DM across subjects. Handed work and questions have a thread
-  // of their own. A copy of an already posted @mention stays where it was (ADR 0032): two
-  // such copies by the same sender in the same main timeline can still share one answer.
+  // A pair of agents shares one DM across requests. Each request keeps its original destination.
+  // Two copies of already posted @mentions by the same sender in one main timeline may still
+  // share an answer (ADR 0032).
   const priorMain = inChannelRun(sql`prior`);
   const incomingMain = inChannelRun(sql`incoming`);
   const sameTimeline = author.mention
@@ -613,8 +613,8 @@ export async function mayJoin(
           and original.channel_id = c.channel_id and original.id = c.message_id
           and original.meta -> 'agentNote' ->> 'mention' = 'true'))`
     : sql`false`;
-  // A mention already has its final address. A new question or note moves into the thread
-  // in this same transaction, after dispatch, so its current channel flag may still be stale.
+  // A question or note follows the request identified by its root. For already published
+  // mentions, distinguish a post on the main timeline from a comment under that post.
   const sameThread = author.mention
     ? sql`(prior.thread_root_id = incoming.thread_root_id and ${priorMain} = ${incomingMain})`
     : sql`prior.thread_root_id = incoming.thread_root_id`;

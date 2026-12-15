@@ -14,6 +14,7 @@ import { useReviewMarks } from "@/hooks/ReviewMarks";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useOpenConversation } from "@/hooks/useOpenConversation";
 import { useReviewQueue } from "@/hooks/useReviewQueue";
+import { usePageTitle } from "@/lib/page-title";
 import "./reviews.css";
 
 interface Position {
@@ -27,6 +28,7 @@ interface Position {
 export function ReviewsPage() {
   const { org, me } = useOrg();
   const { t, i18n } = useTranslation();
+  usePageTitle([t("shell.reviews")]);
   const dir = useDirectory(org.id);
   const qc = useQueryClient();
   const marks = useReviewMarks();

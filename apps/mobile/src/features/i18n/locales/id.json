@@ -3250,7 +3250,10 @@
       "tabRecap": "Ringkasan",
       "tabTranscript": "Transkrip",
       "noTranscript": "Panggilan ini tidak punya transkrip",
-      "missing": "Buka ringkasan dari pesannya di chat"
+      "missing": "Buka ringkasan dari pesannya di chat",
+      "writing": "Menulis ringkasan",
+      "failed": "Ringkasan tidak dapat ditulis",
+      "readTranscript": "Baca transkrip"
     },
     "voice": {
       "title": "Suara dan panggilan",

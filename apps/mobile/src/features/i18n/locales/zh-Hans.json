@@ -3250,7 +3250,10 @@
       "tabRecap": "纪要",
       "tabTranscript": "文字记录",
       "noTranscript": "此通话没有文字记录",
-      "missing": "请从聊天中的消息打开纪要"
+      "missing": "请从聊天中的消息打开纪要",
+      "writing": "正在撰写总结",
+      "failed": "无法撰写总结",
+      "readTranscript": "阅读文字记录"
     },
     "voice": {
       "title": "语音与通话",

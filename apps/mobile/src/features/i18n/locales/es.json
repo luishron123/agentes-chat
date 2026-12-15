@@ -3514,7 +3514,10 @@
       "tabRecap": "Resumen",
       "tabTranscript": "Transcripción",
       "noTranscript": "Esta llamada no tiene transcripción",
-      "missing": "Abre el resumen desde su mensaje en el chat"
+      "missing": "Abre el resumen desde su mensaje en el chat",
+      "writing": "Escribiendo el resumen",
+      "failed": "No se pudo escribir el resumen",
+      "readTranscript": "Leer la transcripción"
     },
     "voice": {
       "title": "Voz y llamadas",

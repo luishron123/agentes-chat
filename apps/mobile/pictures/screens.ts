@@ -5,6 +5,7 @@ import {
   BROWSER_PROFILE_ID,
   CALL_LIVE_ID,
   CALL_RINGING_ID,
+  CALL_STAGE_ID,
   CONSULTATION_ID,
   DESIGN_ID,
   DM_ADA_ID,
@@ -922,6 +923,28 @@ const CALLS: Shot[] = [
   C("Agents", "Agent profile", "In a call", main("agent/[id].tsx"), `/agent/${ADA_ID}`),
   C("Chat", "Chats", "In a call", main("(tabs)/(chats)/index.tsx"), "/"),
   inWorld("calls-free")("Agents", "Agents", "In a call", main("(tabs)/agents/index.tsx"), "/agents"),
+  inWorld("calls-recap-writing")(
+    "Chat",
+    "Conversation",
+    "A call's recap card, writing",
+    main("chat/[channelId].tsx"),
+    `/chat/${ENG_ID}`,
+  ),
+  inWorld("calls-recap-failed")(
+    "Chat",
+    "Conversation",
+    "A call's recap card, not written",
+    main("chat/[channelId].tsx"),
+    `/chat/${ENG_ID}`,
+  ),
+  inWorld("call-stage")(
+    "Chat",
+    "Call",
+    "In it: agents speaking, thinking and listening",
+    "(app)/call/[callId].tsx",
+    `/call/${CALL_STAGE_ID}`,
+    "sheet",
+  ),
 ];
 
 export const SHOTS: Shot[] = [

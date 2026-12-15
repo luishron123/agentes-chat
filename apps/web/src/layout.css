@@ -244,6 +244,7 @@ p {
   flex-direction: column;
   border-bottom: 1px solid var(--line);
   background: var(--surface-raised);
+  --stack-ring: var(--surface-raised);
 }
 /* The notices on top of the work area (`MorphRoom`): their room glides, never shrinks. */
 .shell__notices {
@@ -292,7 +293,6 @@ p {
 }
 .outage__crew {
   display: inline-flex;
-  gap: 2px;
 }
 .outage__acts {
   flex: none;
@@ -11639,9 +11639,6 @@ html:not([data-pointer]) .agp-changes__jump:focus-visible {
   width: 16px;
   height: 16px;
 }
-.msg-react__agents > * + * {
-  margin-left: -4px;
-}
 
 /* After my 👎 on an agent's reply: a private "redo or explain?" under it */
 .correction-ask {
@@ -12100,8 +12097,6 @@ html[data-menu-overlay] .shell {
 }
 .sidebar__menu-crew {
   display: inline-flex;
-  align-items: center;
-  gap: 4px;
   margin-left: var(--space-2);
 }
 

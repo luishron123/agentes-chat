@@ -3539,6 +3539,9 @@ export const featureKeysPtBR = {
       tabTranscript: "Transcrição",
       noTranscript: "Esta chamada não tem transcrição",
       missing: "Abra o resumo pela mensagem dele no chat",
+      writing: "Escrevendo o resumo",
+      failed: "Não foi possível escrever o resumo",
+      readTranscript: "Ler a transcrição",
     },
     voice: {
       title: "Voz e chamadas",

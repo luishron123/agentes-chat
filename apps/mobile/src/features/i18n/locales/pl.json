@@ -3661,7 +3661,10 @@
       "tabRecap": "Podsumowanie",
       "tabTranscript": "Transkrypcja",
       "noTranscript": "Ta rozmowa nie ma transkrypcji",
-      "missing": "Otwórz podsumowanie z jego wiadomości na czacie"
+      "missing": "Otwórz podsumowanie z jego wiadomości na czacie",
+      "writing": "Piszę podsumowanie",
+      "failed": "Nie udało się napisać podsumowania",
+      "readTranscript": "Przeczytaj transkrypcję"
     },
     "voice": {
       "title": "Głos i rozmowy",

@@ -12,6 +12,7 @@ import { appHeaders, readCookie, useSessionCookie } from "@/lib/auth";
 import { placeKey, serverUrl } from "@/lib/server";
 import { router } from "@/ui/navigation";
 import { resolveDownloadUrl, type ShareSource, safeFileName, shareSource, tileKey, tileWidthFor } from "./logic";
+import { completePdf } from "./pdf";
 import { sentMedia } from "./sent-media";
 
 /**
@@ -312,12 +313,15 @@ export async function localCopy(
  * kept while the cache keeps it, so the PDF opens again without downloading it.
  */
 export async function pdfCopy(api: ApiClient, orgId: string, a: ArtifactDetail): Promise<string> {
-  const dir = new Directory(Paths.cache, "pdf");
+  const content = a.content;
+  if (content.kind !== "file") throw new Error("no PDF");
+  const dir = new Directory(Paths.cache, "pdf", safeFileName(orgId));
   dir.create({ intermediates: true, idempotent: true });
-  const file = new File(dir, `${safeFileName(a.id)}-${a.shownVersion}.pdf`);
-  if (file.exists && (file.size ?? 0) > 0) return file.uri;
+  const file = new File(dir, `${safeFileName(a.id)}-${a.shownVersion}-${safeFileName(content.sha256)}.pdf`);
+  if (file.exists && completePdf(file.size, content.size)) return file.uri;
   const r = await remote(api, orgId, a.id, a.shownVersion);
   const done = await File.downloadFileAsync(r.uri, file, { headers: r.headers, idempotent: true });
+  if (!completePdf(done.size, content.size)) throw new Error("incomplete PDF");
   return done.uri;
 }
 

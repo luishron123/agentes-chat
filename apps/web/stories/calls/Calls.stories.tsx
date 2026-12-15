@@ -4,7 +4,7 @@ import { userEvent, within } from "storybook/test";
 import { type FakeState, seedDm } from "../../test/fake-api";
 import { type FakeRoom, fakeVoiceCalls } from "../../test/fakes/calls";
 import { ADA_ID, ATLAS_ID, ENG_ID, GENERAL_ID, goTo, NOW, ORG_ID, screen, serverSays } from "../app";
-import { dialogOpen, press } from "../plays";
+import { dialogOpen, onPage, press } from "../plays";
 
 const meta = {
   title: "Web/Calls/Calls",
@@ -73,9 +73,44 @@ const speaking: FakeRoom = {
 /** A voice channel before I join: the call's people under it in the sidebar, Join over the chat. */
 export const VoiceChannel: StoryObj = screen(ENG, { state: standup() });
 
+/** A voice channel with no call going on: the card says no one is in it, with Start a call (the header names it). */
+export const VoiceChannelEmpty: StoryObj = screen(ENG, {
+  state: (s) => {
+    const eng = s.channels.find((c) => c.id === ENG_ID);
+    if (eng) eng.voice = true;
+    s.voiceCalls = fakeVoiceCalls();
+    return s;
+  },
+});
+
 /** In the call: every tile, Ada speaking with captions, Atlas thinking. */
 export const Stage: StoryObj = screen(ENG, {
   state: standup(speaking),
+  play: async () => press("Join"),
+});
+
+const longTalk = [
+  "Morning. Ada, what failed in the last deploy?",
+  "The migration step timed out on a table lock held by the nightly report.",
+  "Can we move the report an hour earlier?",
+  "Yes. I can also add a lock timeout so a deploy fails fast instead of waiting.",
+  "Do both. Atlas, anything on the release notes?",
+  "The draft is ready. Two items still need a screenshot.",
+  "I'll send those after lunch.",
+];
+
+/** A long talk with captions on: the lines scroll in their box, the newest at the bottom, each with its speaker's face. */
+export const CaptionsLong: StoryObj = screen(ENG, {
+  state: standup({
+    ...speaking,
+    captions: longTalk.map((text, i) => ({
+      id: `long-${i}`,
+      speaker: i === 0 ? "u:u-walter" : i % 3 === 0 ? "u:u-maya" : i % 3 === 1 ? `a:${ADA_ID}` : `a:${ATLAS_ID}`,
+      text,
+      final: i < longTalk.length - 1,
+      lang: "en",
+    })),
+  }),
   play: async () => press("Join"),
 });
 
@@ -119,6 +154,7 @@ const toInvite = (s: FakeState) => {
 };
 
 const openInvite = async () => {
+  await onPage(".ac-msg");
   await press("Join");
   await press("Invite an agent");
   return dialogOpen("Invite an agent");
@@ -175,13 +211,15 @@ export const DmCall: StoryObj = screen(`/org/${ORG_ID}/dm/agent/${ADA_ID}`, {
   play: async () => press("Call Ada"),
 });
 
-/** Someone calls me: Decline, Reply or Answer. */
+/** Someone calls me: Decline or Answer. */
 export const Ringing: StoryObj = screen(ENG, {
   state: (s) => {
     s.voiceCalls = fakeVoiceCalls();
     return s;
   },
   play: async (context) => {
+    // The page behind first: rung before it loaded, a take showed the dialog over an empty page.
+    await onPage(".ac-msg");
     serverSays(context as never, "user", {
       type: "call.ringing",
       callId: "call-ring",
@@ -189,6 +227,25 @@ export const Ringing: StoryObj = screen(ENG, {
       from: { kind: "agent", id: ATLAS_ID },
     });
     await dialogOpen("Atlas is calling");
+  },
+});
+
+/** A person calls me in a DM: their face rings, "Voice call" under who calls. */
+export const RingingPerson: StoryObj = screen(ENG, {
+  state: (s) => {
+    s.voiceCalls = fakeVoiceCalls();
+    seedDm(s, { type: "person", id: "u-joao" }, { ago: 8, body: "Got a minute for the release notes?" });
+    return s;
+  },
+  play: async (context) => {
+    await onPage(".ac-msg");
+    serverSays(context as never, "user", {
+      type: "call.ringing",
+      callId: "call-ring-dm",
+      channelId: "dm-u-joao",
+      from: { kind: "person", id: "u-joao" },
+    });
+    await dialogOpen(/is calling/);
   },
 });
 
@@ -296,11 +353,20 @@ const withRecap = (state: CallRecapCard["state"]) => (s: FakeState) => {
   return s;
 };
 
-/** The recap card: action items with owners first, decisions, Make tasks. */
-export const Recap: StoryObj = screen(ENG, { state: withRecap("posted") });
+/** Pictured once the card is on the page: a slow machine draws the conversation late. */
+const recapShown = async () => void (await onPage(".call-recap"));
+
+/**
+ * The recap card, posted with no sender (no face, name or time header over it, its time in its facts): action items
+ * with owners first, decisions, Make tasks. Pictured on the narrowest and the widest phones too.
+ */
+export const Recap: StoryObj = {
+  ...screen(ENG, { state: withRecap("posted"), play: recapShown }),
+  tags: ["phone-widths"],
+};
 
 /** Tasks made: each item names its task. */
-export const RecapTasksMade: StoryObj = screen(ENG, { state: withRecap("tasks_made") });
+export const RecapTasksMade: StoryObj = screen(ENG, { state: withRecap("tasks_made"), play: recapShown });
 
 /**
  * The worst case: a long call name, nine people (six faces then "+3"), a long owner name and long items. The faces go
@@ -335,9 +401,29 @@ export const RecapCrowded: StoryObj = {
       }
       return s;
     },
+    play: recapShown,
   }),
-  tags: ["long-text"],
+  tags: ["long-text", "phone-widths"],
 };
+
+/** A line the workspace posts itself, the month's voice time used up: no sender, its time in the pill. */
+export const VoiceTimeLine: StoryObj = screen(ENG, {
+  state: (s) => {
+    s.messages.push({
+      id: "m-capped",
+      channelId: ENG_ID,
+      threadId: null,
+      author: { type: "agent", id: ATLAS_ID },
+      body: "Voice time for this month is used up.",
+      mentionedAgentIds: [],
+      agentRunId: null,
+      meta: { bodyCode: "call_voice_capped", bodyParams: { date: "2027-01-01" } },
+      createdAt: at(-2),
+    } as Message);
+    return s;
+  },
+  play: async () => void (await onPage('[data-message-id="m-capped"]')),
+});
 
 /** The recap opened whole, on its Transcript tab. */
 export const RecapTranscript: StoryObj = screen(ENG, {

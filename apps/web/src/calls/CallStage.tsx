@@ -1,6 +1,7 @@
 import { useAgents, useChannelCall, useInviteAgentToCall } from "@agenteschat/client";
 import { callIdentity, parseCallIdentity, voiceBackDate } from "@agenteschat/client/lib/call-card";
 import type { CallMember } from "@agenteschat/client/lib/call-store";
+import { nearBottom } from "@agenteschat/client/lib/chat";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { dateFormat } from "@agenteschat/client/lib/format";
 import {
@@ -10,11 +11,12 @@ import {
   CallControls as KitCallControls,
   Locked,
   MediaRowButton,
+  ScrollArea,
 } from "@agenteschat/ui";
 import { matchesWords } from "@agenteschat/ui/search";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AgentAvatar } from "@/components/AgentAvatar";
+import { ActorAvatar, AgentAvatar } from "@/components/AgentAvatar";
 import { LoadingList } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
 import { useToast } from "@/lib/toast";
@@ -56,26 +58,54 @@ export function useStageMembers(channelId: string): { members: CallMember[]; joi
   }, [members, call]);
 }
 
-/** The newest captions over the stage: who speaks, then what they say. */
+/**
+ * The captions under the tiles: each line the speaker's face, name and words, the newest at the bottom. A long call's
+ * lines scroll in their box, which fades at a cut edge and follows the newest unless the person scrolled up to read.
+ */
 export function CallCaptions() {
   const { t } = useTranslation();
   const name = useCallName();
   const captions = useCallState((s) => s.captions);
   const on = useCallState((s) => s.captionsOn);
   const me = useOrg().me.user.id;
-  if (!on || captions.length === 0) return null;
+  const box = useRef<HTMLElement>(null);
+  const pinned = useRef(true);
+  const shown = on && captions.length > 0;
+  // A box that just appeared (captions turned back on) opens on the newest line, whatever was scrolled before.
+  useLayoutEffect(() => {
+    if (shown) pinned.current = true;
+  }, [shown]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follows each new or growing line, and the box appearing
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el && pinned.current) el.scrollTop = el.scrollHeight;
+  }, [captions, shown]);
+  if (!shown) return null;
   return (
-    <section className="call-captions" aria-label={t("call.captions")} aria-live="polite">
+    <ScrollArea
+      as="section"
+      ref={box}
+      className="call-captions"
+      aria-label={t("call.captions")}
+      aria-live="polite"
+      onScroll={(e) => {
+        pinned.current = nearBottom(e.currentTarget);
+      }}
+    >
       {captions.map((c) => {
         const who = parseCallIdentity(c.speaker);
         if (!who) return null;
+        const whoName = name(who.kind, who.id);
         return (
-          <p key={c.id} className="call-captions__line" data-final={c.final || undefined}>
-            <b>{who.kind === "person" && who.id === me ? t("call.you") : name(who.kind, who.id)}</b> {c.text}
+          <p key={c.id} className="call-captions__line ac-iconline" data-final={c.final || undefined}>
+            <ActorAvatar actor={{ type: who.kind, id: who.id }} name={whoName} size="xs" />
+            <span className="call-captions__words">
+              <b>{who.kind === "person" && who.id === me ? t("call.you") : whoName}</b> {c.text}
+            </span>
           </p>
         );
       })}
-    </section>
+    </ScrollArea>
   );
 }
 

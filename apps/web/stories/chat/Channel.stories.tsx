@@ -4,6 +4,7 @@ import type { FakeState } from "../../test/fake-api";
 import { ADA_ID, ENG_ID, ORG_ID, screen, storyI18n } from "../app";
 import { albumConversation, coverNotes, report, tallPhotoConversation, views } from "./album";
 import { workConversation } from "./background-work";
+import { channelEvents } from "./events";
 import { groupedMessages } from "./grouped";
 import { requestConversation } from "./request-sequence";
 import { said } from "./said";
@@ -488,6 +489,47 @@ function checkTurn(ids: string[], count: number) {
       `Expected one name and one face at the end of ${ids}, got ${names.length} names and ${faces.length} faces, bottom ${face?.bottom} vs ${bottom}`,
     );
 }
+
+/** Standalone notices share the date divider's centre, with an action row inside each outline. */
+function checkEvents() {
+  checkTurn(["merge"], 2);
+  const list = document.querySelector(".channel__messages");
+  const events = list?.querySelectorAll<HTMLElement>(":scope > .cn-pill > .cn-github");
+  if (!list || events?.length !== 2) throw new Error("Missing the two GitHub events");
+  const centre = list.getBoundingClientRect().left + list.clientLeft + list.clientWidth / 2;
+  let bottom: number | undefined;
+  for (const event of events) {
+    const frame = event.getBoundingClientRect();
+    const main = event.querySelector(".cn-github__main")?.getBoundingClientRect();
+    const actions = event.querySelector(".cn-github__actions")?.getBoundingClientRect();
+    const buttons = event.querySelectorAll(".cn-github__actions button");
+    if (!main || !actions || buttons.length !== 2) throw new Error("Missing the event or its actions");
+    if (bottom !== undefined && frame.top - bottom < 8) throw new Error("The GitHub cards are too close");
+    bottom = frame.bottom;
+    if (Math.abs(frame.left + frame.width / 2 - centre) > 1) throw new Error("Off-centre event");
+    if (actions.top < main.bottom || Math.abs(actions.left + actions.width / 2 - centre) > 1)
+      throw new Error("Off-centre or overlapping actions");
+    for (const button of buttons) {
+      const box = button.getBoundingClientRect();
+      if (box.left < frame.left || box.right > frame.right || box.bottom > frame.bottom)
+        throw new Error("A button is outside its event");
+    }
+  }
+  return events.item(0);
+}
+
+export const ChannelEvents: StoryObj = {
+  ...screen(`/org/${ORG_ID}/c/${ENG_ID}`, {
+    state: channelEvents,
+    play: async () => {
+      const first = await waitFor(checkEvents, { timeout: 5000 });
+      within(first).getByRole("button", { expanded: false }).click();
+      await within(first).findByRole("button", { expanded: true });
+      await waitFor(checkEvents);
+    },
+  }),
+  tags: ["narrow", "long-text"],
+};
 
 export const ConsecutiveRequests: StoryObj = screen(`/org/${ORG_ID}/c/${ENG_ID}`, {
   state: requestConversation,

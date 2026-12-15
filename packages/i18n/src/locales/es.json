@@ -5912,6 +5912,17 @@
     "seeChange": "Ver el cambio",
     "seeScreen": "Ver la pantalla",
     "otherAnswer": "Otra respuesta",
+    "dock": {
+      "label_one": "Una solicitud te espera",
+      "label_many": "{{count}} solicitudes te esperan",
+      "label_other": "{{count}} solicitudes te esperan",
+      "count": "{{at}} de {{count}}",
+      "previous": "Solicitud anterior",
+      "next": "Siguiente solicitud",
+      "fold": "Plegar la solicitud",
+      "unfold": "Abrir la solicitud",
+      "below": "Ver"
+    },
     "bar": {
       "approval": "<b>{{name}}</b> espera tu aprobación",
       "secret": "<b>{{name}}</b> espera un secreto",
@@ -5965,6 +5976,11 @@
     "askPlainOther": "Necesito un OK para seguir:",
     "seeDetails": "Ver detalles",
     "hideDetails": "Ocultar detalles",
+    "trigger": {
+      "from": "En respuesta a {{name}}",
+      "plain": "En respuesta a un mensaje",
+      "open": "Abrir en la conversación"
+    },
     "command": "Comando",
     "commandIn": "Comando en {{language}}",
     "notNow": "Ahora no",
@@ -7571,10 +7587,47 @@
     "archive": {
       "action": "Archivar a {{name}}",
       "button": "Archivar",
-      "help": "Sale de la lista de agentes y de los canales, y las rutinas se detienen. Se conservan las conversaciones, la memoria y el historial.",
+      "help": "Sale del equipo. Tú eliges quién se encarga de sus rutinas, tareas y canales. Se conservan las conversaciones y la memoria.",
       "title": "¿Archivar a {{name}}?",
       "text": "{{name}} sale de la lista de agentes y de los canales, y las rutinas se detienen. Se conservan las conversaciones, la memoria y el historial.",
-      "done": "{{name}} fue archivado."
+      "done": "{{name}} fue archivado.",
+      "intro": "{{name}} sale del equipo. Elige qué pasa con lo que depende de él.",
+      "intro_female": "{{name}} sale del equipo. Elige qué pasa con lo que depende de ella.",
+      "alone": "{{name}} sale del equipo. Nada depende de él.",
+      "alone_female": "{{name}} sale del equipo. Nada depende de ella.",
+      "kept": "Se conserva: memoria, conversaciones, apps, claves, la computadora y el inicio de sesión. Todo vuelve si lo desarchivas.",
+      "handTo": "Pasar a {{name}}",
+      "takesOver": "{{name}} se encarga",
+      "keepPaused": "Dejar en pausa",
+      "unassigned": "Dejar sin asignar",
+      "nobody": "Nadie",
+      "who": "Quién se encarga: {{group}}",
+      "routinesKept_one": "{{count}} rutina quedó en pausa.",
+      "routinesKept_many": "{{count}} de rutinas quedaron en pausa.",
+      "routinesKept_other": "{{count}} rutinas quedaron en pausa.",
+      "groups": {
+        "routines": "Rutinas",
+        "widgets": "Widgets de panel",
+        "tasks": "Tareas abiertas",
+        "channels": "Canales",
+        "approvals": "Esperando aprobación"
+      },
+      "widgetsOn_one": "En el panel {{boards}}",
+      "widgetsOn_many": "En los paneles {{boards}}",
+      "widgetsOn_other": "En los paneles {{boards}}",
+      "widgetsAny": "En los paneles del espacio de trabajo",
+      "channelsLeads": "Dirige {{channels}}",
+      "channelsAnswers": "Trabaja en {{channels}}",
+      "channelsBoth": "Dirige {{leads}} y trabaja en {{answers}}",
+      "approvalsText": "Solicitudes que nadie decidió todavía",
+      "surfacesText_one": "{{accounts}} deja de responder",
+      "surfacesText_many": "{{accounts}} dejan de responder",
+      "surfacesText_other": "{{accounts}} dejan de responder",
+      "outcome": {
+        "widgets": "Van con las rutinas",
+        "approvals": "Se cancelan",
+        "surfaces": "Queda en pausa"
+      }
     },
     "delete": {
       "action": "Eliminar a {{name}}",
@@ -11627,7 +11680,10 @@
     "confirmed": "Evento creado e invitaciones enviadas.",
     "proposalDismissed": "Propuesta descartada",
     "proposalWaits": "{{name}} confirma este evento.",
+    "organizer": "Organizado por {{name}}",
+    "deleteAsk": "¿Eliminar este evento?",
     "rsvp": {
+      "going": "¿Vas a ir?",
       "accept": "Voy",
       "decline": "No voy",
       "accepted": "va",
@@ -11679,7 +11735,13 @@
       "endTime": "Fin",
       "timeInvalid": "El fin debe ser posterior al inicio.",
       "repeat": "Se repite",
+      "noRepeat": "No se repite",
+      "customRepeat": "Repetición personalizada",
+      "applyRepeat": "Aplicar repetición",
       "participants": "Participantes",
+      "addGuest": "Añadir",
+      "addLocation": "Añadir lugar o enlace",
+      "addDescription": "Añadir descripción",
       "participantsSearch": "Buscar personas y agentes",
       "participantsEmpty": "Nadie con ese nombre.",
       "location": "Lugar o enlace",
@@ -14784,9 +14846,14 @@
     "s3": "Tu propio almacenamiento",
     "s3Text": "Cloudflare R2, Amazon S3, Backblaze B2 u otro compatible con S3.",
     "current": "En uso",
+    "split": {
+      "files": "Archivos",
+      "computer": "Computadora del espacio de trabajo"
+    },
     "computer": {
       "title": "Computadora del espacio de trabajo",
       "used": "{{used}} de {{size}} en uso",
+      "inUse": "{{used}} en uso",
       "bar": "Disco de la computadora del espacio de trabajo",
       "measuring": "Midiendo qué ocupa el espacio.",
       "part": {
@@ -14800,7 +14867,7 @@
       },
       "full": "Casi lleno, quedan {{free}}. Un agente puede vaciar las cachés y los archivos temporales y borrar lo que ya nadie usa.",
       "ask": "Libera espacio en la computadora del espacio de trabajo: vacía las cachés y los archivos temporales (gestores de paquetes, navegadores, herramientas de compilación), las carpetas node_modules y las imágenes de contenedores que nadie usa, y luego dime qué más ocupa más espacio.",
-      "bigger": "Otro plan incluye un disco de {{gb}} GB."
+      "bigger": "Otro plan incluye {{gb}} GB de almacenamiento."
     },
     "usage": {
       "files": "{{size}} de archivos",
@@ -18401,7 +18468,8 @@
       "undoForbidden": "Solo la persona para quien trabajó el agente, su dueño o un admin puede deshacer esto.",
       "undoSkillsAdmins": "Solo quien puede editar el agente puede deshacer o rehacer un cambio en sus habilidades.",
       "ownerBoth": "El responsable es una persona o un rol, no ambos. Elige uno.",
-      "ownerRoleUnknown": "Ese rol ya no existe en este espacio de trabajo. Elige otro responsable."
+      "ownerRoleUnknown": "Ese rol ya no existe en este espacio de trabajo. Elige otro responsable.",
+      "archiveSuccessor": "Elige un agente del equipo al que puedas pasarle esto."
     },
     "account": {
       "notRestorable": "Esta cuenta ya no se puede restaurar.",
@@ -20196,6 +20264,21 @@
   "settings": {
     "notOpen": "Tu rol en este espacio de trabajo no abre {{section}}. Quien administra los roles puede habilitarlo para ti.",
     "nav": "Secciones de la configuración",
+    "sounds": {
+      "title": "Sonidos",
+      "style": "Estilo",
+      "volume": "Volumen",
+      "volumeQuiet": "Bajo",
+      "volumeNormal": "Normal",
+      "volumeLoud": "Alto",
+      "group": {
+        "messages": "Mensajes y avisos",
+        "ringing": "Tono de llamada",
+        "calls": "Inicio y fin de la llamada",
+        "people": "Alguien entra o sale de una llamada",
+        "mic": "Activar y silenciar el micrófono"
+      }
+    },
     "thisDevice": {
       "title": "Esta {{device}}",
       "section": {
@@ -20341,6 +20424,8 @@
         "textSizeHelp": "De los mensajes, en todas las conversaciones y en todos tus dispositivos",
         "fullMessages": "Mostrar mensajes completos",
         "fullMessagesHelp": "Muestra los mensajes largos sin “Ver más”, en todas las conversaciones y en todos tus dispositivos",
+        "dockRequests": "Solicitudes sobre el campo de mensaje",
+        "dockRequestsHelp": "Las aprobaciones y preguntas que te esperan quedan sobre el campo de mensaje, con una línea en la conversación",
         "textSizePhone": "Se aplica a toda la app, además del tamaño de texto de tu teléfono",
         "textXs": "Más pequeño",
         "textSm": "Pequeño",
@@ -22999,7 +23084,7 @@
     "planMonth": "{{plan}}, mensual",
     "planYear": "{{plan}}, anual",
     "people": "Personas",
-    "files": "Archivos",
+    "storage": "Almacenamiento",
     "usedOf": "{{used}} de {{limit}}",
     "seatsPaid_one": "{{count}} lugar pagado",
     "seatsPaid_many": "{{count}} lugares pagados",
@@ -24696,12 +24781,14 @@
     "onMonth": "Estás en el plan {{plan}}, mensual",
     "onYear": "Estás en el plan {{plan}}, anual",
     "room": {
-      "both_one": "Espacio para {{people}} persona y {{files}} de archivos.",
-      "both_other": "Espacio para {{people}} personas y {{files}} de archivos.",
-      "people_one": "Espacio para {{people}} persona, sin límite de archivos.",
-      "people_other": "Espacio para {{people}} personas, sin límite de archivos.",
-      "files": "Espacio para {{files}} de archivos, sin límite de personas.",
-      "none": "Sin límite de personas ni de archivos."
+      "both_one": "Espacio para {{people}} persona y {{files}} de almacenamiento.",
+      "both_many": "Espacio para {{people}} personas y {{files}} de almacenamiento.",
+      "both_other": "Espacio para {{people}} personas y {{files}} de almacenamiento.",
+      "people_one": "Espacio para {{people}} persona, sin límite de almacenamiento.",
+      "people_many": "Espacio para {{people}} personas, sin límite de almacenamiento.",
+      "people_other": "Espacio para {{people}} personas, sin límite de almacenamiento.",
+      "files": "Espacio para {{files}} de almacenamiento, sin límite de personas.",
+      "none": "Sin límite de personas ni de almacenamiento."
     },
     "computer": {
       "on": "Tu computadora está encendida.",
@@ -26802,6 +26889,7 @@
     "invite": "Invitar a un agente",
     "inviteNone": "Todos los agentes que puedes llamar ya están aquí.",
     "inProgress": "Llamada en curso",
+    "nobody": "No hay nadie en la llamada",
     "withName": "Llamada con {{name}}",
     "people_one": "{{count}} en la llamada",
     "people_many": "{{count}} en la llamada",
@@ -26821,8 +26909,8 @@
     "ring": {
       "title": "{{name}} te está llamando",
       "place": "Llamada de voz en {{place}}",
+      "dm": "Llamada de voz",
       "decline": "Rechazar",
-      "reply": "Responder",
       "answer": "Contestar"
     },
     "stillHere": {

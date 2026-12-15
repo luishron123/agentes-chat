@@ -14087,6 +14087,30 @@
   "ask.otherAnswer": {
     "value": "Another answer"
   },
+  "ask.dock.label": {
+    "value": {
+      "one": "A request waiting for you",
+      "other": "{{count}} requests waiting for you"
+    }
+  },
+  "ask.dock.count": {
+    "value": "{{at}} of {{count}}"
+  },
+  "ask.dock.previous": {
+    "value": "Previous request"
+  },
+  "ask.dock.next": {
+    "value": "Next request"
+  },
+  "ask.dock.fold": {
+    "value": "Fold the request"
+  },
+  "ask.dock.unfold": {
+    "value": "Open the request"
+  },
+  "ask.dock.below": {
+    "value": "View"
+  },
   "ask.bar.approval": {
     "value": "<b>{{name}}</b> is waiting for your approval"
   },
@@ -14197,6 +14221,15 @@
   },
   "approval.hideDetails": {
     "value": "Hide details"
+  },
+  "approval.trigger.from": {
+    "value": "In reply to {{name}}"
+  },
+  "approval.trigger.plain": {
+    "value": "In reply to a message"
+  },
+  "approval.trigger.open": {
+    "value": "Open in conversation"
   },
   "approval.command": {
     "value": "Command"
@@ -18108,7 +18141,7 @@
     "value": "Archive"
   },
   "agentPage.archive.help": {
-    "value": "Leaves the agent list and the channels, and routines stop. Conversations, memory and history are kept."
+    "value": "Leaves the team. You choose who takes over its routines, tasks and channels. Conversations and memory are kept."
   },
   "agentPage.archive.title": {
     "value": "Archive {{name}}?"
@@ -18118,6 +18151,90 @@
   },
   "agentPage.archive.done": {
     "value": "{{name}} was archived."
+  },
+  "agentPage.archive.intro": {
+    "value": "{{name}} leaves the team. Choose what happens to what depends on it."
+  },
+  "agentPage.archive.alone": {
+    "value": "{{name}} leaves the team. Nothing depends on it."
+  },
+  "agentPage.archive.kept": {
+    "value": "Kept: memory, conversations, apps, keys, its computer and sign-in. Unarchiving brings it all back."
+  },
+  "agentPage.archive.handTo": {
+    "value": "Hand to {{name}}"
+  },
+  "agentPage.archive.takesOver": {
+    "value": "{{name}} takes over"
+  },
+  "agentPage.archive.keepPaused": {
+    "value": "Leave paused"
+  },
+  "agentPage.archive.unassigned": {
+    "value": "Leave unassigned"
+  },
+  "agentPage.archive.nobody": {
+    "value": "Nobody"
+  },
+  "agentPage.archive.who": {
+    "value": "Who takes over: {{group}}"
+  },
+  "agentPage.archive.routinesKept": {
+    "value": {
+      "one": "1 routine stayed paused.",
+      "other": "{{count}} routines stayed paused."
+    }
+  },
+  "agentPage.archive.groups.routines": {
+    "value": "Routines"
+  },
+  "agentPage.archive.groups.widgets": {
+    "value": "Dashboard widgets"
+  },
+  "agentPage.archive.groups.tasks": {
+    "value": "Open tasks"
+  },
+  "agentPage.archive.groups.channels": {
+    "value": "Channels"
+  },
+  "agentPage.archive.groups.approvals": {
+    "value": "Waiting for approval"
+  },
+  "agentPage.archive.widgetsOn": {
+    "value": {
+      "one": "On the {{boards}} board",
+      "other": "On the {{boards}} boards"
+    }
+  },
+  "agentPage.archive.widgetsAny": {
+    "value": "On the workspace's dashboards"
+  },
+  "agentPage.archive.channelsLeads": {
+    "value": "Leads {{channels}}"
+  },
+  "agentPage.archive.channelsAnswers": {
+    "value": "Works in {{channels}}"
+  },
+  "agentPage.archive.channelsBoth": {
+    "value": "Leads {{leads}} and works in {{answers}}"
+  },
+  "agentPage.archive.approvalsText": {
+    "value": "Requests nobody has decided yet"
+  },
+  "agentPage.archive.surfacesText": {
+    "value": {
+      "one": "{{accounts}} stops answering",
+      "other": "{{accounts}} stop answering"
+    }
+  },
+  "agentPage.archive.outcome.widgets": {
+    "value": "Go with the routines"
+  },
+  "agentPage.archive.outcome.approvals": {
+    "value": "Get canceled"
+  },
+  "agentPage.archive.outcome.surfaces": {
+    "value": "Stays paused"
   },
   "agentPage.delete.action": {
     "value": "Delete {{name}}"
@@ -27320,6 +27437,15 @@
   "calendar.proposalWaits": {
     "value": "{{name}} confirms this event."
   },
+  "calendar.organizer": {
+    "value": "Organized by {{name}}"
+  },
+  "calendar.deleteAsk": {
+    "value": "Delete this event?"
+  },
+  "calendar.rsvp.going": {
+    "value": "Are you going?"
+  },
   "calendar.rsvp.accept": {
     "value": "Going"
   },
@@ -27455,8 +27581,26 @@
   "calendar.form.repeat": {
     "value": "Repeats"
   },
+  "calendar.form.noRepeat": {
+    "value": "Doesn't repeat"
+  },
+  "calendar.form.customRepeat": {
+    "value": "Custom recurrence"
+  },
+  "calendar.form.applyRepeat": {
+    "value": "Apply recurrence"
+  },
   "calendar.form.participants": {
     "value": "Participants"
+  },
+  "calendar.form.addGuest": {
+    "value": "Add"
+  },
+  "calendar.form.addLocation": {
+    "value": "Add location or link"
+  },
+  "calendar.form.addDescription": {
+    "value": "Add description"
   },
   "calendar.form.participantsSearch": {
     "value": "Search people and agents"
@@ -34955,11 +35099,20 @@
   "storage.current": {
     "value": "In use"
   },
+  "storage.split.files": {
+    "value": "Files"
+  },
+  "storage.split.computer": {
+    "value": "Workspace computer"
+  },
   "storage.computer.title": {
     "value": "Workspace computer"
   },
   "storage.computer.used": {
     "value": "{{used}} of {{size}} in use"
+  },
+  "storage.computer.inUse": {
+    "value": "{{used}} in use"
   },
   "storage.computer.bar": {
     "value": "The workspace computer's disk"
@@ -34995,7 +35148,7 @@
     "value": "Free up space on the workspace computer: clear caches and temporary files (package managers, browsers, build tools), node_modules folders and container images nobody uses, then tell me what else takes the most room."
   },
   "storage.computer.bigger": {
-    "value": "Another plan comes with a {{gb}} GB disk."
+    "value": "Another plan comes with {{gb}} GB of storage."
   },
   "storage.usage.files": {
     "value": "{{size}} of files"
@@ -43683,6 +43836,9 @@
   "errors.agent.ownerRoleUnknown": {
     "value": "That role no longer exists in this workspace. Pick another owner."
   },
+  "errors.agent.archiveSuccessor": {
+    "value": "Choose an agent of the team you can hand this to."
+  },
   "errors.account.notRestorable": {
     "value": "This account can't be restored anymore."
   },
@@ -48125,6 +48281,39 @@
   "settings.nav": {
     "value": "Settings sections"
   },
+  "settings.sounds.title": {
+    "value": "Sounds"
+  },
+  "settings.sounds.style": {
+    "value": "Style"
+  },
+  "settings.sounds.volume": {
+    "value": "Volume"
+  },
+  "settings.sounds.volumeQuiet": {
+    "value": "Quiet"
+  },
+  "settings.sounds.volumeNormal": {
+    "value": "Normal"
+  },
+  "settings.sounds.volumeLoud": {
+    "value": "Loud"
+  },
+  "settings.sounds.group.messages": {
+    "value": "Messages and alerts"
+  },
+  "settings.sounds.group.ringing": {
+    "value": "Ringing"
+  },
+  "settings.sounds.group.calls": {
+    "value": "Call start and end"
+  },
+  "settings.sounds.group.people": {
+    "value": "Someone joins or leaves a call"
+  },
+  "settings.sounds.group.mic": {
+    "value": "Mute and unmute"
+  },
   "settings.thisDevice.title": {
     "value": "This {{device}}"
   },
@@ -48499,6 +48688,12 @@
   },
   "settings.account.chat.fullMessagesHelp": {
     "value": "Show long messages without “See more”, in every conversation and on all your devices"
+  },
+  "settings.account.chat.dockRequests": {
+    "value": "Requests above the message box"
+  },
+  "settings.account.chat.dockRequestsHelp": {
+    "value": "Approvals and questions waiting for you stay above the message box, with a line in the conversation"
   },
   "settings.account.chat.textSizePhone": {
     "value": "Applies to the whole app, on top of your phone's text size"
@@ -54731,8 +54926,8 @@
   "billing.people": {
     "value": "People"
   },
-  "billing.files": {
-    "value": "Files"
+  "billing.storage": {
+    "value": "Storage"
   },
   "billing.usedOf": {
     "value": "{{used}} of {{limit}}"
@@ -54754,6 +54949,9 @@
   },
   "billing.shareUsed": {
     "value": "{{share}} used"
+  },
+  "billing.files": {
+    "value": "Files"
   },
   "referrals.open": {
     "value": "Affiliates"
@@ -58466,21 +58664,21 @@
   },
   "paidMoment.room.both": {
     "value": {
-      "one": "Room for {{people}} person and {{files}} of files.",
-      "other": "Room for {{people}} people and {{files}} of files."
+      "one": "Room for {{people}} person and {{files}} of storage.",
+      "other": "Room for {{people}} people and {{files}} of storage."
     }
   },
   "paidMoment.room.people": {
     "value": {
-      "one": "Room for {{people}} person, with no limit on files.",
-      "other": "Room for {{people}} people, with no limit on files."
+      "one": "Room for {{people}} person, with no limit on storage.",
+      "other": "Room for {{people}} people, with no limit on storage."
     }
   },
   "paidMoment.room.files": {
-    "value": "Room for {{files}} of files, with no limit on people."
+    "value": "Room for {{files}} of storage, with no limit on people."
   },
   "paidMoment.room.none": {
-    "value": "No limit on people or files."
+    "value": "No limit on people or storage."
   },
   "paidMoment.computer.on": {
     "value": "Your computer is on."
@@ -63646,6 +63844,9 @@
   "call.inProgress": {
     "value": "Call in progress"
   },
+  "call.nobody": {
+    "value": "No one is in the call"
+  },
   "call.withName": {
     "value": "Call with {{name}}"
   },
@@ -63691,11 +63892,11 @@
   "call.ring.place": {
     "value": "Voice call in {{place}}"
   },
+  "call.ring.dm": {
+    "value": "Voice call"
+  },
   "call.ring.decline": {
     "value": "Decline"
-  },
-  "call.ring.reply": {
-    "value": "Reply"
   },
   "call.ring.answer": {
     "value": "Answer"

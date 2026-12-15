@@ -751,10 +751,9 @@ function WhoChecks({ who }: { who: ReturnType<typeof useWho> }) {
                 }
               />
             </span>
-            <label htmlFor="conn-who-all" className="conn-who__pick ac-mediarow ac-mediarow--row ac-mediarow--control">
-              {/* An empty face: the words start where the agents' names do. */}
-              <span className="ac-mediarow__face" aria-hidden="true" />
-              <span className="ac-mediarow__head">{t("connectorUse.who.all")}</span>
+            {/* Its words as far from its check as each agent's face is from theirs. */}
+            <label htmlFor="conn-who-all" className="conn-who__pick conn-who__all">
+              {t("connectorUse.who.all")}
             </label>
           </div>
         ) : null}

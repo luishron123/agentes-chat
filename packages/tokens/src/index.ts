@@ -22,6 +22,9 @@ export interface ThemeColors {
   line: string;
   line2: string;
   lineStrong: string;
+  fieldLine: string;
+  fieldHighlight: string;
+  fieldShade: string;
   ink: string;
   ink2: string;
   muted: string;

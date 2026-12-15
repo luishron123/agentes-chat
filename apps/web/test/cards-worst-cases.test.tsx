@@ -162,19 +162,25 @@ describe("an email to an address that never breaks on its own", () => {
 });
 
 describe("a request card's footer in long languages", () => {
-  test("the decision alone, its two buttons, in German and Japanese, Detalhes on the title line", async () => {
+  test("the decision, its two buttons and its ⋯, in German and Japanese, Detalhes on the title line", async () => {
     const { services } = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(always()) });
     await settle(4);
     const card = () => document.querySelector('.rq[data-ask-kind="approval"]');
     const row = () =>
       [...(card()?.querySelector(".rq__foot")?.children ?? [])].map((el) =>
-        el.matches(".rq__end") ? "end" : el.className.includes("ac-btn") ? "button" : el.className,
+        el.matches(".rq__end")
+          ? "end"
+          : el.matches(".ap-more")
+            ? "more"
+            : el.className.includes("ac-btn")
+              ? "button"
+              : el.className,
       );
     // "Detalhes" is the chevron at the title line's end, never in the footer (ADR 0273, addendum of 2026-12-14, second
     // round).
     for (const language of ["pt-BR", "de", "ja"] as const) {
       if (language !== "pt-BR") await showIn(services, language);
-      expect(row()).toEqual(["button", "button"]);
+      expect(row()).toEqual(["button", "button", "more"]);
       expect(card()?.querySelector(":scope > .rq__top .rq__chev")).not.toBeNull();
     }
   });

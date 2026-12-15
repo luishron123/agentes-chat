@@ -288,3 +288,25 @@ the person had been talking with one of the agents.
   workspace with Jev or a small model routes as before, and nothing a lead carries (its turn on the room's picks,
   `channel.lead_turn` after other agents' work, team-watch's notices of unanswered room messages) reaches a channel
   nobody gave a lead. To keep an agent from answering the room, set it to answer only when mentioned.
+
+## Addendum (2026-12-15) — Return the final answer to the conversation that asked
+
+A person can ask for help in a DM or a channel and keep talking there while the agents work in a thread. If the
+only answer stays in that thread, the next turn can refer to an answer the person never saw.
+
+- When a hand-off moves a turn off the main timeline, `moveHandOffTurnToThread` marks the person's original
+  message with `meta.handOffThread`. The thread keeps the progress, questions, decisions and reports. A new main
+  message starts a separate request. A reply inside the thread still joins the work. An explicit thread or a
+  channel already configured to reply in threads (ADR 0214) keeps its usual destination.
+- `postHandOffResult` returns one quoted reply to the original request after the outstanding consultations report.
+  The coordinator's final answer counts once it has read the return, even if that happened mid-turn. When no
+  relay is needed or the coordinator passes, the result comes from completed reports visible in that same thread.
+  A single report keeps its author. Several come together with each author named. Private exchanges, confidential
+  results and interactive cards stay in their original places.
+- The returned message (`meta.handOffResult`) commits with the run's completion or the claim on the reports.
+  The apps receive the usual message event. Mention handling, notifications and integration callbacks run only on
+  the original. The exchange shows the original once.
+- Routing and duplicate detection use the current conversation. A finished run alone supplies no evidence of a
+  visible answer. Explicit quotes still carry the cited message. Other threads can explain follow-ups as attributed
+  background. A computer session can continue its own root in a thread, but a new main-timeline turn cannot take
+  a session used inside a thread. It reads the returned answer even if the same agent wrote it elsewhere.

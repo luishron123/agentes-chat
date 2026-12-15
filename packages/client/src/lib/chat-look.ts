@@ -48,6 +48,8 @@ export interface ChatPrefs {
   agentList?: ChatAgentList;
   /** Show every message in full, without folding it behind See more. */
   fullMessages?: boolean;
+  /** Requests waiting for me sit over the composer, a line in their message (off unless `true`: the cards stay in the messages). */
+  dockRequests?: boolean;
   /** "Always send": a report an agent offers about the app goes with its reply, without asking me. */
   feedbackAuto?: boolean;
   /** The background behind every conversation (`./wallpaper.ts`); absent: none. */
@@ -76,6 +78,8 @@ export const listStyleOf = (prefs: ChatPrefs | undefined): ChatListStyle => pref
 export const DEFAULT_AGENT_LIST: ChatAgentList = "dms";
 export const agentListOf = (prefs: ChatPrefs | undefined): ChatAgentList => prefs?.agentList ?? DEFAULT_AGENT_LIST;
 export const openAtOf = (prefs: ChatPrefs | undefined): ChatOpenAt => prefs?.openAt ?? DEFAULT_OPEN_AT;
+/** Owner's decision: requests stay in their messages unless the person puts them over the composer (Aparência). */
+export const dockRequestsOf = (prefs: ChatPrefs | undefined): boolean => prefs?.dockRequests === true;
 
 /**
  * A conversation's vertical rhythm, the web's (`--msg-part-gap`, `--msg-turn-gap`, `--msg-card-gap`, `--msg-block`) and

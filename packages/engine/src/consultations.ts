@@ -28,7 +28,7 @@ import { routineBriefOfRun } from "./background";
 import { BRAIN_PLAN_NAMES, isComputerBrain } from "./brains/types";
 import { type BrakeOutcome, brakeWakes, callableAgents, endsAsking, LATER_JOB, notCallableText } from "./brakes";
 import { canceledBy, stopRun } from "./cancel";
-import { isConfidentialRun, threadIsConfidential } from "./confidential";
+import { isConfidential, isConfidentialRun, threadIsConfidential } from "./confidential";
 import { deliverNotice, publishDelivery } from "./delivery";
 import { INBOX_JOB, startOrJoinRun } from "./dispatch";
 import { isAgentOnlyDm, openAgentDm, personAgentDmKey } from "./dms";
@@ -48,7 +48,7 @@ import { isRoutineRoomKey } from "./routine-brief";
 import { personQuestionOf } from "./run-hold";
 import { stoppedToSend } from "./run-inbox";
 import { deliverNoticeToRun, resumeRunWithResult } from "./run-resume";
-import { inChannelRun } from "./run-scope";
+import { inConversationRun } from "./run-scope";
 import { runState } from "./run-state";
 import { tellAgentStopped } from "./run-stopped";
 import { type ArtifactLink, REPLY_FILES_MAX } from "./run-tools";
@@ -69,6 +69,7 @@ import { MAX_HANDOFF_LINKS, refusedAtLimit, runStretchOf, stretchStop } from "./
 import { channelReaderSql } from "./task-access";
 import { noAgentText } from "./team";
 import type { ToolContext, ToolDefinition, ToolOutput, ToolSource } from "./tools/types";
+import { postHandOffResult } from "./turn-thread";
 import { untrustedBlock } from "./untrusted";
 import { USAGE_WAIT_CODES } from "./usage-pause";
 import { handOverWork, moveHandOffTurnToThread, publishHandOffMove } from "./works";
@@ -964,21 +965,16 @@ async function dropWake(db: Executor, row: Pick<AgentConsultationRow, "orgId" | 
 /**
  * The consulted agent's own run on the same person request: started by the
  * asker's trigger message, or still working in the asker's thread. Active →
- * "it's on it, wait"; done → its answer. A failed or canceled run is no reason
- * not to ask. Null when there is none.
+ * "it's on it, wait". For a finished run, share its reply and where it was posted if one is visible.
+ * A failed or canceled run is no reason not to ask. Null when there is none.
  */
-async function sameRequestRun(
-  db: Database,
-  ctx: { orgId: string; channelId: string; threadRootId: string; triggerMessageId: string },
-  targetAgentId: string,
-): Promise<ToolOutput | null> {
+async function sameRequestRun(db: Database, ctx: ToolContext, targetAgentId: string): Promise<ToolOutput | null> {
   const [run] = await db
     .select({
       id: agentRuns.id,
       status: agentRuns.status,
       replyMessageId: agentRuns.replyMessageId,
       workId: agentRuns.workId,
-      createdAt: agentRuns.createdAt,
       handle: agents.handle,
     })
     .from(agentRuns)
@@ -998,22 +994,21 @@ async function sameRequestRun(
     .limit(1);
   if (!run) return null;
   const data = { duplicateOf: { runId: run.id, agentId: targetAgentId, status: run.status } };
-  // "Already answered" while it still works reads, to the person it is relayed to, as a lost message: its work's
-  // card is what it is doing, whether this run is that work or the answer it gave started one.
+  // Link only work the matching run belongs to or started. The same agent may have taken another request
+  // in this channel since then. An anchor from a private hand-off is never a link to give the person.
   const [work] = await db
     .select({ id: messages.id, channelId: messages.channelId, threadId: messages.threadId })
     .from(agentWorks)
-    .innerJoin(messages, eq(messages.id, agentWorks.anchorMessageId))
+    .innerJoin(messages, and(eq(messages.orgId, agentWorks.orgId), eq(messages.id, agentWorks.anchorMessageId)))
     .where(
       and(
         eq(agentWorks.orgId, ctx.orgId),
-        run.workId
-          ? eq(agentWorks.id, run.workId)
-          : and(
-              eq(agentWorks.agentId, targetAgentId),
-              eq(agentWorks.channelId, ctx.channelId),
-              gte(agentWorks.createdAt, run.createdAt),
-            ),
+        eq(agentWorks.agentId, targetAgentId),
+        eq(agentWorks.channelId, ctx.channelId),
+        eq(messages.channelId, ctx.channelId),
+        isNull(messages.deletedAt),
+        sql`coalesce(${messages.meta}->>'confidential', '') <> 'true'`,
+        run.workId ? eq(agentWorks.id, run.workId) : eq(messages.agentRunId, run.id),
         inArray(agentWorks.status, ["live", "queued"]),
       ),
     )
@@ -1021,17 +1016,48 @@ async function sameRequestRun(
     .limit(1);
   const working = `@${run.handle} is already working on this`;
   const leave =
-    "Don't ask it again or relay the request: its answer goes to the person in this conversation. If you tell the person, say it in those words, with the link. Do only your own part, or end your turn and let it answer.";
+    "Don't ask it again or relay the request. Do only your own part, or end your turn and let it answer. If you update the person, say it is still working and include the work link if provided.";
   if (work) return { content: `${working}: ${messageLink(ctx.orgId, work)}. ${leave}`, data };
   if (run.status !== "done") return { content: `${working} (run ${run.id}, ${run.status}). ${leave}`, data };
   const [reply] = run.replyMessageId
     ? await db
-        .select({ id: messages.id, channelId: messages.channelId, threadId: messages.threadId, body: messages.body })
+        .select({
+          id: messages.id,
+          channelId: messages.channelId,
+          threadId: messages.threadId,
+          body: messages.body,
+          meta: messages.meta,
+        })
         .from(messages)
-        .where(and(eq(messages.orgId, ctx.orgId), eq(messages.id, run.replyMessageId)))
+        .where(
+          and(
+            eq(messages.orgId, ctx.orgId),
+            eq(messages.channelId, ctx.channelId),
+            eq(messages.id, run.replyMessageId),
+            eq(messages.authorAgentId, targetAgentId),
+            isNull(messages.deletedAt),
+          ),
+        )
     : [];
+  // Done includes a pass, a reaction and a receipt left without an answer. Keep the duplicate-work guard, but
+  // never tell the asker to point people to an answer nobody can see.
+  if (
+    !reply ||
+    isConfidential(reply.meta) ||
+    reply.meta.stepLimit ||
+    reply.meta.brainInterrupted ||
+    reply.meta.bodyCode === "no_reply" ||
+    reply.meta.bodyCode === "no_reply_limit"
+  )
+    return {
+      content: `@${run.handle} finished its turn with no visible reply to share. The request reached it, so don't repeat the work. Check what happened and answer the person here with what you can verify and what is still missing.`,
+      data,
+    };
+  const where =
+    reply.threadId === replyThreadOf(ctx) ? "here" : reply.threadId ? "in another thread" : "in the main timeline";
+  const words = reply.body ? answerText(cutText(reply.body, 4000), run.handle, reply.meta.readOutside === true) : "";
   return {
-    content: `@${run.handle} already answered this person's request here${reply ? ` (${messageLink(ctx.orgId, reply)})` : ""}${reply?.body ? `:\n\n${cutText(reply.body, 4000)}` : "."}\n\nDon't ask it again; build on its answer, and link it if you mention it.`,
+    content: `@${run.handle} already answered this person's request ${where} (${messageLink(ctx.orgId, reply)})${words ? `:\n\n${words}` : "."}\n\nDon't ask it again. Answer the person directly here and link that message if you use it.`,
     data,
   };
 }
@@ -1231,7 +1257,7 @@ export interface HandOff {
 const HAND_OFFS_LISTED = 8;
 
 /**
- * What this agent asked or handed off from the conversation `run` works in (in a channel: its thread, or its main
+ * What this agent asked or handed off from the conversation `run` works in (in a channel or DM: its thread, or its main
  * timeline), or from a routine of its that reports there, in the last day: still out, or, unless `openOnly`, closed
  * within the hour. Newest first. "# Work you handed off here" and `wakesLater` read it.
  */
@@ -1240,7 +1266,7 @@ export async function handOffsFrom(
   run: Pick<AgentRun, "orgId" | "agentId" | "channelId" | "threadRootId" | "triggerMessageId" | "replyInThread">,
   options: { openOnly?: boolean } = {},
 ): Promise<HandOff[]> {
-  const conversation = replyThreadOf(run) ? sql`r.thread_root_id = ${run.threadRootId}::uuid` : inChannelRun(sql`r`);
+  const conversation = inConversationRun(sql`r`, replyThreadOf(run));
   const rows = rowsOf<{
     id: string;
     kind: HandOff["kind"];
@@ -1269,7 +1295,7 @@ export async function handOffsFrom(
       left join agent_runs t on t.id = c.target_run_id
       where c.org_id = ${run.orgId}::uuid and c.asker_agent_id = ${run.agentId}::uuid
         and c.created_at > now() - interval '1 day'
-        and ((r.channel_id = ${run.channelId}::uuid and (ch.kind <> 'channel' or ${conversation}))
+        and ((r.channel_id = ${run.channelId}::uuid and (ch.kind not in ('channel', 'dm') or ${conversation}))
           -- What its routine handed off for this conversation (ADR 0095): the routine reports here, so its results
           -- come back here, and the agent must not hand the same work again while a colleague is on it.
           or (r.background and exists (select 1 from messages bm where bm.org_id = r.org_id
@@ -1854,9 +1880,9 @@ export async function reportHandOffs(deps: Deps, asker: AgentRun) {
   const since = candidates.reduce<Date | null>((a, c) => (a && a <= c.createdAt ? a : c.createdAt), null);
   const files = since ? await handOffFiles(deps.db, asker, since).catch(() => []) : [];
   const judged = new Set(candidates.map((c) => c.id));
-  const delivered = await deps.db.transaction(async (tx) => {
+  const { delivered, result } = await deps.db.transaction(async (tx) => {
     const claimed = await tx.update(agentConsultations).set({ reportedAt: new Date() }).where(ready).returning();
-    if (claimed.length === 0) return [];
+    if (claimed.length === 0) return { delivered: [], result: null };
     const waiting = await tx
       .selectDistinct({ handle: agents.handle })
       .from(agentConsultations)
@@ -1919,9 +1945,11 @@ export async function reportHandOffs(deps: Deps, asker: AgentRun) {
           ),
         );
     }
-    return out;
+    const result = !wakes && !pending ? await postHandOffResult(tx, asker, { reportsFor: asker.id }) : null;
+    return { delivered: out, result };
   });
   for (const d of delivered) await publishDelivery(deps.pubsub, d).catch(() => {});
+  if (result && deps.pubsub) await publishMessageCreated(deps.pubsub, messageView(result)).catch(() => {});
   return delivered;
 }
 

@@ -140,7 +140,7 @@ export function TeamPage() {
       {view === "list" && archived.length > 0 && (
         <Card className="team-archived">
           <div className="team-archived__head">
-            <Icon name="archive" size={16} />
+            <Icon name="archiveBox" size={16} />
             <h2>{t("team.archived")}</h2>
           </div>
           {archived.map((a) => (

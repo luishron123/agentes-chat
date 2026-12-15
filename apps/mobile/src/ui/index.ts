@@ -41,6 +41,7 @@ export {
   type EventPillProps,
   EventPillStart,
   EventPillText,
+  EventPillUnderName,
 } from "./EventPill";
 export { CLICK_IN, FADE_IN, FADE_OUT, RISE_IN } from "./entrances";
 export { type FilterItem, Filters, type FiltersProps } from "./Filters";

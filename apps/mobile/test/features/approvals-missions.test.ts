@@ -546,7 +546,7 @@ describe("a request's screen on the phone", () => {
     const heading = between(sheet, "function Heading(", "function Change(");
     expect(heading).toContain('<Text variant="subhead">{title}</Text>');
     expect(heading).not.toContain("numberOfLines");
-    expect(request.indexOf("{heading}")).toBeLessThan(request.indexOf("<ApprovalWarningLine approval={a} large />"));
+    expect(request.indexOf("{heading}")).toBeLessThan(request.indexOf("<ApprovalWarningLine approval={a} />"));
     for (const gone of ["<ApprovalUndoChip", "<ExpiryLine", "<OpenItemHead", "<RequestFacts"])
       expect([gone, sheet.includes(gone)]).toEqual([gone, false]);
     const parts = read("approvals/parts.tsx");

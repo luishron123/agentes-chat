@@ -13,7 +13,7 @@ export interface BubblePart {
   /** The card's face: someone else's bubble's gray, what fades into it or rings a face on it. */
   fill: string;
   edge: ViewStyle | null;
-  /** A request or work update in the speaker's turn takes the same corners and final avatar as words. */
+  /** A receipt, request or work update in the speaker's turn takes the same corners and final avatar as words. */
   corners?: Corners;
   face?: ReactNode;
 }

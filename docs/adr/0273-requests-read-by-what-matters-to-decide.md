@@ -279,3 +279,19 @@ whole explanation stays visible.
 Code: `packages/client/src/lib/approval-review.ts` (`approvalWarning`, `approvalCommand`, `approvalSaidKeys`),
 `team-checks.ts`; web `ApprovalAsk.tsx`, `ApprovalRead.tsx`, `RequestCard.tsx`, `pages/ApprovalsPage.tsx`
 (`ExactAction`); phone `chat/cards.tsx`, `approvals/RequestScreens.tsx`, `activity/ActivityScreen.tsx`.
+
+## Addendum (2026-12-15, second): the warning back in the details, the ⋯ beside the decision, what led to it
+
+1. **No warning on the card's face.** Item 2 of the addendum above is reversed: a risk line on every card made it
+   busier without helping the decision. The one warning is said first in the details, on the web card, the inbox read
+   and the phone's sheet. Production and what leaves the company still say so on the approve button's tip.
+2. **"Approve always" and "Change when it asks" are in a ⋯ after Approve and Refuse**, on a card of one, on each
+   request of a card of several and in the inbox read alike: never quiet buttons at the foot of the details.
+3. **What led to it.** `GET /approvals/:id` carries `trigger`: the message the request's run answers (its start,
+   who wrote it, when, where), only for whoever reads that conversation. The details quote it ("In reply to Ana ·
+   today 10:32") with "Open in conversation" at that message; the inbox read shows it on its face, the phone's sheet
+   as a row that opens it. A list or a page of messages never reads it, so the client asks for it on its own.
+
+Code: `packages/engine/src/approvals.ts` (`approvalTrigger`), `useApprovalTrigger` in `packages/client`, web
+`ApprovalAsk.tsx` (`ApprovalTriggerQuote`), `ApprovalRead.tsx`, `ApprovalItem.tsx` (`ApprovalMore`), phone
+`approvals/ApprovalSheet.tsx`, `chat/cards.tsx`.

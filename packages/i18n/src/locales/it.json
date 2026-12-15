@@ -5924,6 +5924,17 @@
     "seeChange": "Vedi la modifica",
     "seeScreen": "Vedi lo schermo",
     "otherAnswer": "Un'altra risposta",
+    "dock": {
+      "label_one": "Una richiesta ti aspetta",
+      "label_many": "{{count}} richieste ti aspettano",
+      "label_other": "{{count}} richieste ti aspettano",
+      "count": "{{at}} di {{count}}",
+      "previous": "Richiesta precedente",
+      "next": "Richiesta successiva",
+      "fold": "Comprimi la richiesta",
+      "unfold": "Apri la richiesta",
+      "below": "Visualizza"
+    },
     "bar": {
       "approval": "<b>{{name}}</b> aspetta la tua approvazione",
       "secret": "<b>{{name}}</b> aspetta un segreto",
@@ -5977,6 +5988,11 @@
     "askPlainOther": "Mi serve un OK per andare avanti:",
     "seeDetails": "Vedi i dettagli",
     "hideDetails": "Nascondi i dettagli",
+    "trigger": {
+      "from": "In risposta a {{name}}",
+      "plain": "In risposta a un messaggio",
+      "open": "Apri nella conversazione"
+    },
     "command": "Comando",
     "commandIn": "Comando in {{language}}",
     "notNow": "Non ora",
@@ -7620,13 +7636,50 @@
       "action": "Archivia {{name}}",
       "action_female": "Archivia {{name}}",
       "button": "Archivia",
-      "help": "Esce dall'elenco degli agenti e dai canali, e le routine si fermano. Conversazioni, memoria e cronologia restano.",
+      "help": "Lascia il team. Scegli tu chi si occupa di routine, attività e canali. Conversazioni e memoria restano.",
       "title": "Archiviare {{name}}?",
       "title_female": "Archiviare {{name}}?",
       "text": "{{name}} esce dall'elenco degli agenti e dai canali, e le routine si fermano. Conversazioni, memoria e cronologia restano.",
       "text_female": "{{name}} esce dall'elenco degli agenti e dai canali, e le routine si fermano. Conversazioni, memoria e cronologia restano.",
       "done": "{{name}} è stato archiviato.",
-      "done_female": "{{name}} è stata archiviata."
+      "done_female": "{{name}} è stata archiviata.",
+      "intro": "{{name}} lascia il team. Scegli cosa fare con ciò che dipende da lui.",
+      "intro_female": "{{name}} lascia il team. Scegli cosa fare con ciò che dipende da lei.",
+      "alone": "{{name}} lascia il team. Niente dipende da lui.",
+      "alone_female": "{{name}} lascia il team. Niente dipende da lei.",
+      "kept": "Restano: memoria, conversazioni, app, chiavi, il computer e l'accesso. Torna tutto se lo togli dall'archivio.",
+      "handTo": "Passa a {{name}}",
+      "takesOver": "Se ne occupa {{name}}",
+      "keepPaused": "Lascia in pausa",
+      "unassigned": "Lascia senza assegnatario",
+      "nobody": "Nessuno",
+      "who": "Chi se ne occupa: {{group}}",
+      "routinesKept_one": "{{count}} routine è rimasta in pausa.",
+      "routinesKept_many": "{{count}} routine sono rimaste in pausa.",
+      "routinesKept_other": "{{count}} routine sono rimaste in pausa.",
+      "groups": {
+        "routines": "Routine",
+        "widgets": "Widget delle dashboard",
+        "tasks": "Attività aperte",
+        "channels": "Canali",
+        "approvals": "In attesa di approvazione"
+      },
+      "widgetsOn_one": "Nella dashboard {{boards}}",
+      "widgetsOn_many": "Nelle dashboard {{boards}}",
+      "widgetsOn_other": "Nelle dashboard {{boards}}",
+      "widgetsAny": "Nelle dashboard dello spazio di lavoro",
+      "channelsLeads": "Guida {{channels}}",
+      "channelsAnswers": "Lavora in {{channels}}",
+      "channelsBoth": "Guida {{leads}} e lavora in {{answers}}",
+      "approvalsText": "Richieste su cui nessuno ha ancora deciso",
+      "surfacesText_one": "{{accounts}} smette di rispondere",
+      "surfacesText_many": "{{accounts}} smettono di rispondere",
+      "surfacesText_other": "{{accounts}} smettono di rispondere",
+      "outcome": {
+        "widgets": "Seguono le routine",
+        "approvals": "Vengono annullate",
+        "surfaces": "Resta in pausa"
+      }
     },
     "delete": {
       "action": "Elimina {{name}}",
@@ -11703,7 +11756,10 @@
     "confirmed": "Evento creato e inviti inviati.",
     "proposalDismissed": "Proposta scartata",
     "proposalWaits": "{{name}} conferma questo evento.",
+    "organizer": "Organizzato da {{name}}",
+    "deleteAsk": "Eliminare questo evento?",
     "rsvp": {
+      "going": "Partecipi?",
       "accept": "Ci sarò",
       "decline": "Non ci sarò",
       "accepted": "ci sarà",
@@ -11755,7 +11811,13 @@
       "endTime": "Fine",
       "timeInvalid": "La fine deve essere dopo l'inizio.",
       "repeat": "Si ripete",
+      "noRepeat": "Non si ripete",
+      "customRepeat": "Ripetizione personalizzata",
+      "applyRepeat": "Applica ripetizione",
       "participants": "Partecipanti",
+      "addGuest": "Aggiungi",
+      "addLocation": "Aggiungi luogo o link",
+      "addDescription": "Aggiungi descrizione",
       "participantsSearch": "Cerca persone e agenti",
       "participantsEmpty": "Nessuno con quel nome.",
       "location": "Luogo o link",
@@ -14886,9 +14948,14 @@
     "s3": "La tua archiviazione",
     "s3Text": "Cloudflare R2, Amazon S3, Backblaze B2 o un altro compatibile con S3.",
     "current": "In uso",
+    "split": {
+      "files": "File",
+      "computer": "Computer dello spazio di lavoro"
+    },
     "computer": {
       "title": "Computer dello spazio di lavoro",
       "used": "{{used}} di {{size}} in uso",
+      "inUse": "{{used}} in uso",
       "bar": "Disco del computer dello spazio di lavoro",
       "measuring": "Misurazione di ciò che occupa lo spazio.",
       "part": {
@@ -14902,7 +14969,7 @@
       },
       "full": "Quasi pieno, restano {{free}}. Un agente può svuotare cache e file temporanei ed eliminare ciò che nessuno usa più.",
       "ask": "Libera spazio sul computer dello spazio di lavoro: svuota cache e file temporanei (gestori di pacchetti, browser, strumenti di build), cartelle node_modules e immagini di container che nessuno usa, poi dimmi cos'altro occupa più spazio.",
-      "bigger": "Un altro piano include un disco da {{gb}} GB."
+      "bigger": "Un altro piano include {{gb}} GB di archiviazione."
     },
     "usage": {
       "files": "{{size}} di file",
@@ -18499,7 +18566,8 @@
       "undoForbidden": "Solo la persona per cui l'agente ha lavorato, il suo responsabile o un admin può annullarlo.",
       "undoSkillsAdmins": "Solo chi può modificare l'agente può annullare o ripetere una modifica alle sue skill.",
       "ownerBoth": "Il proprietario è una persona o un ruolo, non entrambi. Scegline uno.",
-      "ownerRoleUnknown": "Questo ruolo non esiste più in questo workspace. Scegli un altro proprietario."
+      "ownerRoleUnknown": "Questo ruolo non esiste più in questo workspace. Scegli un altro proprietario.",
+      "archiveSuccessor": "Scegli un agente del team a cui puoi passarlo."
     },
     "account": {
       "notRestorable": "Questo account non si può più ripristinare.",
@@ -20294,6 +20362,21 @@
   "settings": {
     "notOpen": "Il tuo ruolo in questo spazio di lavoro non apre {{section}}. Chi gestisce i ruoli può aprirlo per te.",
     "nav": "Sezioni delle impostazioni",
+    "sounds": {
+      "title": "Suoni",
+      "style": "Stile",
+      "volume": "Volume",
+      "volumeQuiet": "Basso",
+      "volumeNormal": "Normale",
+      "volumeLoud": "Alto",
+      "group": {
+        "messages": "Messaggi e avvisi",
+        "ringing": "Squillo",
+        "calls": "Inizio e fine della chiamata",
+        "people": "Qualcuno entra o esce da una chiamata",
+        "mic": "Microfono disattivato e riattivato"
+      }
+    },
     "thisDevice": {
       "title": "Questo {{device}}",
       "section": {
@@ -20439,6 +20522,8 @@
         "textSizeHelp": "Dei messaggi, in tutte le conversazioni e su tutti i tuoi dispositivi",
         "fullMessages": "Mostra i messaggi completi",
         "fullMessagesHelp": "Mostra i messaggi lunghi senza “Mostra altro”, in tutte le conversazioni e su tutti i tuoi dispositivi",
+        "dockRequests": "Richieste sopra il campo del messaggio",
+        "dockRequestsHelp": "Approvazioni e domande in attesa restano sopra il campo del messaggio, con una riga nella conversazione",
         "textSizePhone": "Vale per tutta l'app, oltre alla dimensione del testo del telefono",
         "textXs": "Più piccolo",
         "textSm": "Piccolo",
@@ -23153,7 +23238,7 @@
     "planMonth": "{{plan}}, mensile",
     "planYear": "{{plan}}, annuale",
     "people": "Persone",
-    "files": "File",
+    "storage": "Archiviazione",
     "usedOf": "{{used}} su {{limit}}",
     "seatsPaid_one": "{{count}} posto pagato",
     "seatsPaid_many": "{{count}} posti pagati",
@@ -24865,12 +24950,14 @@
     "onMonth": "Hai il piano {{plan}}, mensile",
     "onYear": "Hai il piano {{plan}}, annuale",
     "room": {
-      "both_one": "Spazio per {{people}} persona e {{files}} di file.",
-      "both_other": "Spazio per {{people}} persone e {{files}} di file.",
-      "people_one": "Spazio per {{people}} persona, senza limiti per i file.",
-      "people_other": "Spazio per {{people}} persone, senza limiti per i file.",
-      "files": "Spazio per {{files}} di file, senza limiti per le persone.",
-      "none": "Nessun limite per persone o file."
+      "both_one": "Posto per {{people}} persona e {{files}} di archiviazione.",
+      "both_many": "Posto per {{people}} persone e {{files}} di archiviazione.",
+      "both_other": "Posto per {{people}} persone e {{files}} di archiviazione.",
+      "people_one": "Posto per {{people}} persona, senza limiti di archiviazione.",
+      "people_many": "Posto per {{people}} persone, senza limiti di archiviazione.",
+      "people_other": "Posto per {{people}} persone, senza limiti di archiviazione.",
+      "files": "{{files}} di archiviazione, senza limiti per le persone.",
+      "none": "Nessun limite per persone o archiviazione."
     },
     "computer": {
       "on": "Il tuo computer è acceso.",
@@ -26972,6 +27059,7 @@
     "invite": "Invita un agente",
     "inviteNone": "Tutti gli agenti che puoi chiamare sono già qui.",
     "inProgress": "Chiamata in corso",
+    "nobody": "Nessuno è nella chiamata",
     "withName": "Chiamata con {{name}}",
     "people_one": "{{count}} nella chiamata",
     "people_many": "{{count}} nella chiamata",
@@ -26991,8 +27079,8 @@
     "ring": {
       "title": "{{name}} ti sta chiamando",
       "place": "Chiamata vocale in {{place}}",
+      "dm": "Chiamata vocale",
       "decline": "Rifiuta",
-      "reply": "Rispondi",
       "answer": "Accetta"
     },
     "stillHere": {

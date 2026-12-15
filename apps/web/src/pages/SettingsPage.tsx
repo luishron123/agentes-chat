@@ -120,6 +120,7 @@ import { ZoneSelect } from "@/components/ZoneSelect";
 import { usePersonalView } from "@/hooks/usePersonalView";
 import { useTextLimit } from "@/hooks/useTextLimit";
 import { useToast } from "@/lib/toast";
+import { fitSplit } from "@/lib/work-area";
 import { InvitesPage } from "./InvitesPage";
 import { MembersPage } from "./MembersPage";
 import {
@@ -302,7 +303,7 @@ function Settings({
   );
 
   return (
-    <div className="settings page-split">
+    <div ref={fitSplit} className="settings page-split">
       <nav className="settings__nav" data-scroll-restoration-id="settings-nav" aria-label={t("settings.nav")}>
         {/* The pages' own header, as the inbox's list has. Whose settings: the workspace's, by its mark and name; a
             personal workspace's are the person's own and name no workspace (ADR 0159). On a phone the top bar over

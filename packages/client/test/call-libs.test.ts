@@ -140,10 +140,11 @@ describe("call store and events", () => {
     let list = withCaption([], { id: "1", speaker: "a:1", text: "Hel", final: false, lang: null });
     list = withCaption(list, { id: "1", speaker: "a:1", text: "Hello", final: true, lang: null });
     expect(list).toHaveLength(1);
-    for (let i = 2; i < 10; i++)
+    const last = CAPTIONS_KEPT + 8;
+    for (let i = 2; i <= last; i++)
       list = withCaption(list, { id: String(i), speaker: "u:1", text: "x", final: true, lang: null });
     expect(list).toHaveLength(CAPTIONS_KEPT);
-    expect(list[list.length - 1]?.id).toBe("9");
+    expect(list[list.length - 1]?.id).toBe(String(last));
   });
 
   test("the store tells its listeners", () => {

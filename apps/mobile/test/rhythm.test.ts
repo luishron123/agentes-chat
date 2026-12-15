@@ -274,14 +274,13 @@ test("a hold button rests as Button's primary, and the hold sweeps a lighter sha
 
 test("a button that is working keeps its size: the spinner draws over its words, which stay laid out unseen", () => {
   const button = source("Button.tsx");
-  expect(button).toContain('{leading ? leading(loading ? "transparent" : textColor) : null}');
-  expect(button).toContain('{ color: loading ? "transparent" : textColor }');
+  expect(button).toContain('const labelColor = loading ? "transparent" : textColor;');
   expect(button).toMatch(
     /\{loading \? \(\s*<View pointerEvents="none" style=\{\[StyleSheet\.absoluteFill, styles\.spinner\]\}>\s*<ActivityIndicator size="small" color=\{textColor\} \/>/,
   );
   // Nothing else in the face appears or goes while it works.
   const face = button.slice(button.indexOf("          styles.face,"), button.indexOf("</PressScale>"));
-  expect(face.match(/loading \?/g)?.length).toBe(3);
+  expect(face.match(/loading \?/g)?.length).toBe(1);
 });
 
 test("a grouped row says its help once: a sub line or an ⓘ, never both; beside an ⓘ only a status", () => {

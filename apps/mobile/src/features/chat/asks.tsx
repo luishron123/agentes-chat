@@ -80,6 +80,7 @@ import { useColors, useDirectory, useMeId, useOrgId } from "../shared/hooks";
 import { agentLook } from "../shared/logic";
 import { ownsIn } from "../shared/owner";
 import { tapHaptic } from "../shared/parts";
+import { AskDockControls, AskStub, useDockedHere, useDockState, useInDock } from "./ask-dock-parts";
 import {
   type AskKind,
   type AskStore,
@@ -537,6 +538,7 @@ export interface AskAnswer {
  */
 export function AskCard({
   id,
+  dockIds,
   kind,
   headless = false,
   kindNote,
@@ -558,6 +560,11 @@ export function AskCard({
   ended: over = false,
 }: {
   id: string;
+  /**
+   * The waiting requests this card answers, when more than its `id` (a card of several approvals): while any is docked
+   * over the composer (`AskDock`), its message keeps a stub in the card's place.
+   */
+  dockIds?: readonly string[];
   kind: AskKind;
   /**
    * No title of its own: its words already say what happened (an applied invite card's "Invitations sent to …"). A
@@ -609,7 +616,11 @@ export function AskCard({
   const cardCorners = useMessageCardCorners();
   const place = useCardPlace();
   const look = useRowLook();
-  const inRow = useContext(RowPartContext) !== null;
+  // Waiting in a conversation, it is drawn over the composer (`AskDock`) and its message keeps a stub; in the dock it
+  // stands away from its row: it leads with the agent's face and name, the dock's controls at its first line's end,
+  // and folds to that line.
+  const inDock = useInDock();
+  const inRow = useContext(RowPartContext) !== null && !inDock;
   const fill = frame.fill;
   const reduced = useReducedMotion();
   const store = useAskStore();
@@ -623,6 +634,12 @@ export function AskCard({
     else setOpen((o) => !o);
   };
   const ended = over || Boolean(answer);
+  const dockedHere = useDockedHere(store, dockIds ?? [id], !inDock && !ended && store !== null);
+  const dock = useDockState(inDock ? store : null);
+  const folded = inDock && dock.folded;
+  // Alone in the dock, its fold ends the card's first line; stacked, the steps and the fold have the dock's bar.
+  const headControls = inDock && store !== null && dock.entries.length <= 1;
+  const agentName = useRowDirectory().agentById.get(agentId)?.name;
   // Only a request still waiting tells the conversation where it is.
   useLayoutEffect(() => {
     const card = slot.current;
@@ -631,6 +648,8 @@ export function AskCard({
   }, [store, id, ended]);
   // What its other buttons stand on, and its room: a bubble's or a white card's in a conversation (`CHAT_CARD_EDGES`).
   const keys = useMemo(() => askKey(place, c, scheme, os), [place, c, scheme]);
+  // In the dock, on the tray's gray, the other choices are white keys with an outline, so they read beside the ink one.
+  const dockKeys = useMemo(() => ({ fill: c.raised, lift: `0px 0px 0px 1px ${withOpacity(c.ink, 0.18)}` }), [c]);
   const edges = inRow ? CHAT_CARD_EDGES[place === "bubbles" ? "bubbles" : "lines"] : null;
   // Edge to edge across the card: its own sides in a conversation.
   const edgeX = edges ? { marginHorizontal: -edges.x, paddingHorizontal: edges.x } : null;
@@ -760,14 +779,19 @@ export function AskCard({
   // ── Away from a conversation: the agent's face and what it asks, then its heading and the agent's words ──
   const words =
     asker && waitsFor === "you" && !ended ? t("chat.request.asksYou", { name: asker }) : askWords(t, kind, mine, ended);
+  // In the dock the agent's name leads what it asks; alone there, the dock's controls end the line beside its wrap.
+  const awayWords = inDock && agentName ? `${agentName} · ${words}` : words;
   const awayTop =
-    inRow || headless ? null : (
-      <View style={styles.head}>
-        <AgentFace agentId={agentId} size={ASK_FACE} live={false} />
-        <Text variant="cardKind" tone="ink2" style={styles.shrink}>
-          {kindNote ? `${words} · ${kindNote}` : words}
-        </Text>
-        {shut ? <View style={styles.awayEnd}>{shut}</View> : null}
+    inRow || (headless && !inDock) ? null : (
+      <View style={headControls ? styles.dockHead : null}>
+        <View style={[styles.head, headControls ? styles.grow : null]}>
+          <AgentFace agentId={agentId} size={ASK_FACE} live={false} />
+          <Text variant="cardKind" tone="ink2" style={styles.shrink}>
+            {kindNote ? `${awayWords} · ${kindNote}` : awayWords}
+          </Text>
+          {shut ? <View style={styles.awayEnd}>{shut}</View> : null}
+        </View>
+        {headControls && store ? <AskDockControls store={store} /> : null}
       </View>
     );
   const awayHeading =
@@ -830,62 +854,73 @@ export function AskCard({
       {foot}
     </Animated.View>
   );
+  if (dockedHere && store) return <AskStub store={store} ids={dockIds ?? [id]} />;
   return (
     // A plain view the conversation measures (never flattened away), around the card.
     <View ref={slot} collapsable={false} style={ownTop}>
-      {frame.face}
-      <Animated.View entering={entering} style={[styles.card, frame.style]}>
+      {inDock ? null : frame.face}
+      <Animated.View entering={entering} style={inDock ? null : [styles.card, frame.style]}>
         {/* What the card holds when it mounts just shows (a row scrolled back into view, its answer already there);
             what comes later fades in. */}
         <LayoutAnimationConfig skipEntering>
-          <DecisionKeys.Provider value={inRow ? keys : null}>
+          <DecisionKeys.Provider value={inRow ? keys : inDock ? dockKeys : null}>
             <DecisionEdges.Provider value={edges}>
               <View
                 style={[
                   styles.clip,
                   edges ? { paddingHorizontal: edges.x, paddingVertical: edges.y, gap: 0 } : null,
-                  cardCorners,
+                  // In the dock, the dock's surface is its frame and the dock draws the sky across its whole header.
+                  inDock ? styles.docked : cardCorners,
+                  inDock && !headControls ? styles.underBar : null,
                 ]}
               >
                 {awayTop}
-                {top}
-                {offered}
-                {awayHeading}
-                {awayLead}
-                {notice && !ended ? <View style={part}>{notice}</View> : null}
-                {/* With a preview, "See …" opens the whole in its place; without one, under what it asks for. */}
-                {preview && !open ? (
-                  <View style={[styles.edge, edgeX, styles.preview, { borderTopColor: c.line }, part]}>
-                    {preview}
-                    <LinearGradient pointerEvents="none" colors={[withOpacity(fill, 0), fill]} style={styles.fade} />
-                  </View>
-                ) : null}
-                {preview ? opened : null}
-                {line ? (
-                  more ? (
-                    <Pressable
-                      onPress={toggle}
-                      accessibilityRole="button"
-                      accessibilityHint={more.label}
-                      accessibilityState={{ expanded: open }}
-                      style={({ pressed }) => [styles.object, part, pressed && styles.pressed]}
-                    >
-                      {line}
-                    </Pressable>
-                  ) : (
-                    <View style={[styles.object, part]}>{line}</View>
-                  )
-                ) : null}
-                {preview ? null : opened}
-                {body ? <View style={[styles.body, part]}>{body}</View> : null}
-                {/* A list of names can arrive after the title. It never changes the width the title was given. */}
-                {inRow && waits ? (
-                  <Text variant="footnote" tone="muted" style={styles.result8} {...sized}>
-                    {waits}
-                  </Text>
-                ) : null}
-                {awaySee}
-                {last}
+                {folded ? null : (
+                  <>
+                    {top}
+                    {offered}
+                    {awayHeading}
+                    {awayLead}
+                    {notice && !ended ? <View style={part}>{notice}</View> : null}
+                    {/* With a preview, "See …" opens the whole in its place; without one, under what it asks for. */}
+                    {preview && !open ? (
+                      <View style={[styles.edge, edgeX, styles.preview, { borderTopColor: c.line }, part]}>
+                        {preview}
+                        <LinearGradient
+                          pointerEvents="none"
+                          colors={[withOpacity(fill, 0), fill]}
+                          style={styles.fade}
+                        />
+                      </View>
+                    ) : null}
+                    {preview ? opened : null}
+                    {line ? (
+                      more ? (
+                        <Pressable
+                          onPress={toggle}
+                          accessibilityRole="button"
+                          accessibilityHint={more.label}
+                          accessibilityState={{ expanded: open }}
+                          style={({ pressed }) => [styles.object, part, pressed && styles.pressed]}
+                        >
+                          {line}
+                        </Pressable>
+                      ) : (
+                        <View style={[styles.object, part]}>{line}</View>
+                      )
+                    ) : null}
+                    {preview ? null : opened}
+                    {body ? <View style={[styles.body, part]}>{body}</View> : null}
+                    {/* A list of names can arrive after the title. It never changes the width the title was given. */}
+                    {inRow && waits ? (
+                      <Text variant="footnote" tone="muted" style={styles.result8} {...sized}>
+                        {waits}
+                      </Text>
+                    ) : null}
+                    {awaySee}
+                    {last}
+                  </>
+                )}
               </View>
             </DecisionEdges.Provider>
           </DecisionKeys.Provider>
@@ -1483,6 +1518,8 @@ const styles = StyleSheet.create({
     rowGap: 4,
     minHeight: ASK_FACE,
   },
+  // The dock's first line: the words, wrapping, then the controls centred on them (a line, or the two it wraps to).
+  dockHead: { flexDirection: "row", alignItems: "center" },
   // Only the fixed controls share the title's width, even when the list of approvers is long.
   titleLine: { flexDirection: "row", alignItems: "flex-start", gap: SPACE[2] },
   // What ends the title line: centred on its first line, never making it taller.
@@ -1540,6 +1577,9 @@ const styles = StyleSheet.create({
   // No mark: the details and "See …" from the card's edge, as the title.
   untiled: { marginLeft: 0 },
   pressed: { opacity: 0.7 },
+  docked: { borderRadius: 0, borderTopLeftRadius: 0 },
+  // Under the dock's bar of steps: the first line follows the bar as one header.
+  underBar: { paddingTop: 4 },
   flip: { transform: [{ rotate: "180deg" }] },
   exact: { gap: 10, paddingVertical: 12 },
   noTop: { borderTopWidth: 0 },

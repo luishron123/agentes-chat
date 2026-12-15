@@ -5717,6 +5717,16 @@
     "seeChange": "Değişikliği gör",
     "seeScreen": "Ekranı gör",
     "otherAnswer": "Başka bir yanıt",
+    "dock": {
+      "label_one": "Seni bekleyen bir istek var",
+      "label_other": "Seni bekleyen {{count}} istek var",
+      "count": "{{at}} / {{count}}",
+      "previous": "Önceki istek",
+      "next": "Sonraki istek",
+      "fold": "İsteği daralt",
+      "unfold": "İsteği aç",
+      "below": "Görüntüle"
+    },
     "bar": {
       "approval": "<b>{{name}}</b> onayınızı bekliyor",
       "secret": "<b>{{name}}</b> gizli bilgi bekliyor",
@@ -5768,6 +5778,11 @@
     "askPlainOther": "Devam etmek için bir onay gerekiyor:",
     "seeDetails": "Ayrıntıları gör",
     "hideDetails": "Ayrıntıları gizle",
+    "trigger": {
+      "from": "{{name}} adlı kişiye yanıt",
+      "plain": "Bir mesaja yanıt",
+      "open": "Konuşmada aç"
+    },
     "command": "Komut",
     "commandIn": "{{language}} komutu",
     "notNow": "Şimdi değil",
@@ -7305,10 +7320,42 @@
     "archive": {
       "action": "{{name}} ajanını arşivle",
       "button": "Arşivle",
-      "help": "Ajan listesinden ve kanallardan çıkar, rutinler durur. Sohbetler, bellek ve geçmiş korunur.",
+      "help": "Ekipten ayrılır. Rutinlerini, görevlerini ve kanallarını kimin devralacağını siz seçersiniz. Sohbetler ve bellek korunur.",
       "title": "{{name}} arşivlensin mi?",
       "text": "{{name}} ajan listesinden ve kanallardan çıkar, rutinler durur. Sohbetler, bellek ve geçmiş korunur.",
-      "done": "{{name}} arşivlendi."
+      "done": "{{name}} arşivlendi.",
+      "intro": "{{name}} ekipten ayrılıyor. Ona bağlı olanlara ne olacağını seçin.",
+      "alone": "{{name}} ekipten ayrılıyor. Ona bağlı bir şey yok.",
+      "kept": "Korunanlar: bellek, sohbetler, uygulamalar, anahtarlar, bilgisayar ve oturum. Arşivden çıkarırsanız hepsi geri gelir.",
+      "handTo": "{{name}} ajanına devret",
+      "takesOver": "{{name}} devralır",
+      "keepPaused": "Duraklatılmış bırak",
+      "unassigned": "Atanmamış bırak",
+      "nobody": "Kimse",
+      "who": "Kim devralır: {{group}}",
+      "routinesKept_one": "{{count}} rutin duraklatılmış kaldı.",
+      "routinesKept_other": "{{count}} rutin duraklatılmış kaldı.",
+      "groups": {
+        "routines": "Rutinler",
+        "widgets": "Pano widget'ları",
+        "tasks": "Açık görevler",
+        "channels": "Kanallar",
+        "approvals": "Onay bekliyor"
+      },
+      "widgetsOn_one": "{{boards}} panosunda",
+      "widgetsOn_other": "{{boards}} panolarında",
+      "widgetsAny": "Çalışma alanının panolarında",
+      "channelsLeads": "Yönetir: {{channels}}",
+      "channelsAnswers": "Çalıştığı kanallar: {{channels}}",
+      "channelsBoth": "Yönetir: {{leads}}. Çalıştığı kanallar: {{answers}}",
+      "approvalsText": "Henüz kimsenin karar vermediği istekler",
+      "surfacesText_one": "{{accounts}} yanıt vermeyi bırakır",
+      "surfacesText_other": "{{accounts}} yanıt vermeyi bırakır",
+      "outcome": {
+        "widgets": "Rutinlerle birlikte gider",
+        "approvals": "İptal edilir",
+        "surfaces": "Duraklatılmış kalır"
+      }
     },
     "delete": {
       "action": "{{name}} ajanını sil",
@@ -11202,7 +11249,10 @@
     "confirmed": "Etkinlik oluşturuldu ve davetler gönderildi.",
     "proposalDismissed": "Öneri reddedildi",
     "proposalWaits": "Bu etkinliği {{name}} onaylıyor.",
+    "organizer": "Düzenleyen {{name}}",
+    "deleteAsk": "Bu etkinlik silinsin mi?",
     "rsvp": {
+      "going": "Katılıyor musun?",
       "accept": "Katılacağım",
       "decline": "Katılmayacağım",
       "accepted": "katılacak",
@@ -11254,7 +11304,13 @@
       "endTime": "Bitiş",
       "timeInvalid": "Bitiş, başlangıçtan sonra olmalı.",
       "repeat": "Yinelenme",
+      "noRepeat": "Tekrarlanmaz",
+      "customRepeat": "Özel tekrar",
+      "applyRepeat": "Tekrarı uygula",
       "participants": "Katılımcılar",
+      "addGuest": "Ekle",
+      "addLocation": "Konum veya bağlantı ekle",
+      "addDescription": "Açıklama ekle",
       "participantsSearch": "Kişi ve ajan ara",
       "participantsEmpty": "Bu adda kimse yok.",
       "location": "Konum veya bağlantı",
@@ -14261,9 +14317,14 @@
     "s3": "Kendi depolama alanınız",
     "s3Text": "Cloudflare R2, Amazon S3, Backblaze B2 veya S3 uyumlu başka bir hizmet.",
     "current": "Kullanımda",
+    "split": {
+      "files": "Dosyalar",
+      "computer": "Çalışma alanının bilgisayarı"
+    },
     "computer": {
       "title": "Çalışma alanının bilgisayarı",
       "used": "{{size}} alanın {{used}} kadarı kullanımda",
+      "inUse": "{{used}} kullanımda",
       "bar": "Çalışma alanı bilgisayarının diski",
       "measuring": "Alanı neyin kapladığı ölçülüyor.",
       "part": {
@@ -14277,7 +14338,7 @@
       },
       "full": "Neredeyse dolu, {{free}} kaldı. Bir ajan önbellekleri ve geçici dosyaları temizleyebilir, kimsenin artık kullanmadığını silebilir.",
       "ask": "Çalışma alanının bilgisayarında yer aç: önbellekleri ve geçici dosyaları (paket yöneticileri, tarayıcılar, derleme araçları), kimsenin kullanmadığı node_modules klasörlerini ve kapsayıcı imajlarını temizle, sonra başka neyin en çok yer kapladığını söyle.",
-      "bigger": "Başka bir plan {{gb}} GB disk ile gelir."
+      "bigger": "Başka bir plan {{gb}} GB depolama ile gelir."
     },
     "usage": {
       "files": "{{size}} dosya",
@@ -17823,7 +17884,8 @@
       "undoForbidden": "Bunu yalnızca ajanın çalıştığı kişi, sahibi veya bir yönetici geri alabilir.",
       "undoSkillsAdmins": "Becerilerindeki bir değişikliği yalnızca ajanı düzenleyebilenler geri alabilir veya yineleyebilir.",
       "ownerBoth": "Sahip bir kişi ya da bir roldür, ikisi birden olamaz. Birini seçin.",
-      "ownerRoleUnknown": "Bu rol artık bu çalışma alanında yok. Başka bir sahip seçin."
+      "ownerRoleUnknown": "Bu rol artık bu çalışma alanında yok. Başka bir sahip seçin.",
+      "archiveSuccessor": "Ekipten bunu devredebileceğiniz bir ajan seçin."
     },
     "account": {
       "notRestorable": "Bu hesap artık geri yüklenemez.",
@@ -19593,6 +19655,21 @@
   "settings": {
     "notOpen": "Bu çalışma alanındaki rolünüz {{section}} bölümünü açmıyor. Rolleri yöneten kişi sizin için açabilir.",
     "nav": "Ayarlar bölümleri",
+    "sounds": {
+      "title": "Sesler",
+      "style": "Stil",
+      "volume": "Ses düzeyi",
+      "volumeQuiet": "Kısık",
+      "volumeNormal": "Normal",
+      "volumeLoud": "Yüksek",
+      "group": {
+        "messages": "Mesajlar ve uyarılar",
+        "ringing": "Zil sesi",
+        "calls": "Aramanın başlaması ve bitmesi",
+        "people": "Biri aramaya katıldığında veya ayrıldığında",
+        "mic": "Sesi kapatma ve açma"
+      }
+    },
     "thisDevice": {
       "title": "Bu {{device}}",
       "section": {
@@ -19736,6 +19813,8 @@
         "textSizeHelp": "Mesajların, tüm sohbetlerde ve tüm cihazlarınızda",
         "fullMessages": "Mesajların tamamını göster",
         "fullMessagesHelp": "Uzun mesajları “Devamını gör” olmadan gösterir, tüm sohbetlerde ve tüm cihazlarınızda",
+        "dockRequests": "İstekler mesaj alanının üstünde",
+        "dockRequestsHelp": "Seni bekleyen onaylar ve sorular mesaj alanının üstünde kalır, sohbette bir satır görünür",
         "textSizePhone": "Telefonunuzun metin boyutunun üzerine, tüm uygulamada geçerlidir",
         "textXs": "Daha küçük",
         "textSm": "Küçük",
@@ -22351,7 +22430,7 @@
     "planMonth": "{{plan}}, aylık",
     "planYear": "{{plan}}, yıllık",
     "people": "Kişiler",
-    "files": "Dosyalar",
+    "storage": "Depolama",
     "usedOf": "{{used}} / {{limit}}",
     "seatsPaid_one": "{{count}} ücreti ödenmiş yer",
     "seatsPaid_other": "{{count}} ücreti ödenmiş yer",
@@ -23968,12 +24047,12 @@
     "onMonth": "{{plan}} planındasınız, aylık",
     "onYear": "{{plan}} planındasınız, yıllık",
     "room": {
-      "both_one": "{{people}} kişi ve {{files}} dosya için yer var.",
-      "both_other": "{{people}} kişi ve {{files}} dosya için yer var.",
-      "people_one": "{{people}} kişi için yer var, dosyalarda sınır yok.",
-      "people_other": "{{people}} kişi için yer var, dosyalarda sınır yok.",
-      "files": "{{files}} dosya için yer var, kişi sayısında sınır yok.",
-      "none": "Kişi ve dosya sınırı yok."
+      "both_one": "{{people}} kişi ve {{files}} depolama için yer var.",
+      "both_other": "{{people}} kişi ve {{files}} depolama için yer var.",
+      "people_one": "{{people}} kişi için yer var, depolamada sınır yok.",
+      "people_other": "{{people}} kişi için yer var, depolamada sınır yok.",
+      "files": "{{files}} depolama için yer var, kişi sayısında sınır yok.",
+      "none": "Kişi ve depolama sınırı yok."
     },
     "computer": {
       "on": "Bilgisayarınız açık.",
@@ -26049,6 +26128,7 @@
     "invite": "Ajan davet et",
     "inviteNone": "Arayabileceğiniz tüm ajanlar zaten burada.",
     "inProgress": "Arama sürüyor",
+    "nobody": "Aramada kimse yok",
     "withName": "{{name}} ile arama",
     "people_one": "Aramada {{count}} kişi",
     "people_other": "Aramada {{count}} kişi",
@@ -26067,8 +26147,8 @@
     "ring": {
       "title": "{{name}} arıyor",
       "place": "{{place}} içinde sesli arama",
+      "dm": "Sesli arama",
       "decline": "Reddet",
-      "reply": "Yanıtla",
       "answer": "Cevapla"
     },
     "stillHere": {

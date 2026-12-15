@@ -4,6 +4,8 @@ import {
   fileIcon,
   formatBytes,
   hasThumbnail,
+  isCodeName,
+  isJsonFile,
   isMarkdownFile,
   previewKind,
   previewType,
@@ -195,7 +197,8 @@ export function fileInfo(a: Pick<ArtifactDetail, "kind" | "title" | "content">):
     // A page is shown as a page (its source isn't the point), before the text types it is one of.
     else if (mime === "text/html" || ext === "html" || ext === "htm") view = "html";
     else if (isMarkdownFile(name, mime)) view = "markdown";
-    else if (TEXT_EXT.has(ext) || mime.startsWith("text/")) view = "text";
+    else if (TEXT_EXT.has(ext) || mime.startsWith("text/") || isJsonFile(name, mime) || (untyped && isCodeName(name)))
+      view = "text";
     return { name, view, type: fileType(name, mime, view), ext: extLabel(ext), size: c.size, mime };
   }
   const ext = KIND_EXT[c.kind];
@@ -299,6 +302,13 @@ export function makesSmall(detail: Pick<ArtifactDetail, "title" | "content"> | u
   const mime = content ? previewType(content.contentType) : "";
   if (mime && mime !== "application/octet-stream") return hasThumbnail(mime);
   return SMALL_EXT.has(extensionOf(content?.name || detail?.title || title));
+}
+
+/** The thumbnail and the lightbox open the same revision. Without it a tile would fetch the full image. */
+export function messagePicture(ref: FileRef) {
+  const version = ref.version ?? ref.detail?.shownVersion;
+  const id = version === undefined ? null : ref.id;
+  return { id, version, small: id !== null && makesSmall(ref.detail, ref.name || ref.title || "") };
 }
 
 /**
@@ -420,16 +430,15 @@ interface ViewerControls {
   restore: boolean;
 }
 
-/** Start video playback without a flash of controls. A photo or an unresolved link opens with its actions. */
-export function initialViewerControls(media: MediaView | undefined): ViewerControls {
-  return { zoomed: false, chrome: media !== "video", restore: false };
-}
+/** Show how to leave and navigate immediately. A playing video can then hide its controls on idle. */
+export const initialViewerControls: ViewerControls = { zoomed: false, chrome: true, restore: false };
 
 /** Zoom hides the bars temporarily. A tap or the video's own controls make an explicit choice instead. */
 export function viewerControls(
   state: ViewerControls,
-  action: "zoom" | "fit" | "tap" | "show" | "hide",
+  action: "zoom" | "fit" | "tap" | "show" | "hide" | "page",
 ): ViewerControls {
+  if (action === "page") return initialViewerControls;
   if (action === "zoom") return state.zoomed ? state : { zoomed: true, chrome: false, restore: state.chrome };
   if (action === "fit")
     return state.zoomed ? { zoomed: false, chrome: state.restore || state.chrome, restore: false } : state;
@@ -437,12 +446,24 @@ export function viewerControls(
   return state.chrome === chrome && !state.restore ? state : { zoomed: state.zoomed, chrome, restore: false };
 }
 
-/** The iOS viewer keeps the page count between the arrows if the translated text fits. Otherwise
- * show it in the subtitle. Keep 44 points for every button, including both ends of the gallery. */
-export function pagerLabelRoom(width: number, scale: number, label: string, actions: number): number {
-  const space = width - 8 - (actions + 2) * 44;
-  const wanted = Math.ceil(Math.max(44, label.length * 8 * scale));
-  return label && space >= wanted ? wanted : 0;
+/** Keep the arrow positions stable across digit changes. Leave 72 points for a conversation with an unread
+ * badge when possible. The PDF reader already has Send a copy in its native header. */
+export function viewerToolbar(width: number, touch: number, position: string, scale: number, sendCopy = true) {
+  const room = width - (sendCopy ? touch + 8 : 0) - (position ? 2 * touch + 8 : 0);
+  const minTalk = Math.max(touch, Math.min(72, room - 32));
+  const counter = position ? Math.max(0, Math.min(room - minTalk, Math.ceil(position.length * 8 * scale))) : 0;
+  const talkWidth = room - counter;
+  const talk = talkWidth >= 224 * scale ? "preview" : talkWidth >= 120 * scale ? "label" : "icon";
+  return { counter, talk } as const;
+}
+
+/** The sender identifies a picture or video. Keep filenames (including generated ones) whole in More. */
+export function viewerHeading(author: string, name: string, date: string, audience: string | null) {
+  return {
+    title: author.trim() || name,
+    subtitle: date,
+    spoken: [author.trim(), name, date, audience].filter(Boolean).join(", "),
+  };
 }
 
 /** `id@version` pairs for the picture viewer's route (`?files=a@2,b@1`), and back. */
@@ -662,4 +683,9 @@ export function fileHoldKeys(view: string | null, inDrive: boolean): FileHoldKey
     "copy",
     ...(inDrive ? (["share", "drive"] as const) : []),
   ];
+}
+
+/** The viewer already has the file open and offers Send a copy directly. */
+export function viewerMenu(view: FileView, inDrive: boolean) {
+  return fileHoldKeys(view, inDrive).filter((key) => key !== "open" && key !== "copy");
 }

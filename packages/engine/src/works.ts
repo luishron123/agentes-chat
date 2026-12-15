@@ -857,7 +857,23 @@ export async function moveHandOffTurnToThread(tx: Executor, ctx: ToolContext) {
       ),
     )
     .returning({ id: agentRuns.id, agentId: agentRuns.agentId, threadRootId: agentRuns.threadRootId });
-  if (run) return "moved" as const;
+  if (run) {
+    // Only this move out of the main timeline marks the root. A channel that already replied in threads keeps
+    // its original policy, even if the switch changes while the other agent works.
+    await tx
+      .update(messages)
+      .set({ meta: sql`${messages.meta} || '{"handOffThread":true}'::jsonb` })
+      .where(
+        and(
+          eq(messages.orgId, ctx.orgId),
+          eq(messages.channelId, ctx.channelId),
+          eq(messages.id, run.threadRootId),
+          isNull(messages.threadId),
+          eq(messages.authorType, "person"),
+        ),
+      );
+    return "moved" as const;
+  }
   // Two tool calls may have started with the same old context. Only the first announces the move.
   const [latest] = await tx
     .select({ threaded: agentRuns.replyInThread })

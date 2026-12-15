@@ -187,19 +187,101 @@ describe("Calendário: views, moves and series", () => {
     await click(screen().getByRole("button", { name: "Planejamento, 15:00–16:00" }));
     await settle(3);
     const details = () => screen().getByRole("region", { name: "Planejamento" });
-    expect(details().textContent).toContain("Você está entre os convidados deste evento.");
-    // Who made it heads the details: the list under it is everyone else.
-    expect(details().querySelector(".cal-details__owner")?.textContent).toContain("Walter");
-    const people = details().querySelector(".cal-details__people")?.textContent ?? "";
+    expect(within(details()).getByRole("heading", { name: "Planejamento" })).toBeTruthy();
+    expect(within(details()).getByText("Organizado por Walter")).toBeTruthy();
+    const people = within(details()).getByRole("list", { name: "Participantes" }).textContent ?? "";
     expect(people).toContain("João");
     expect(people).not.toContain("Walter");
-    await click(within(details()).getByRole("button", { name: "Vou" }));
+    const reply = () => within(details()).getByRole("radiogroup", { name: "Você vai?" });
+    const choice = (name: string) => within(reply()).getByRole("radio", { name });
+    expect(within(reply()).queryByRole("radio", { checked: true })).toBeNull();
+    await click(choice("Vou"));
     await settle(6);
     expect(state.calls.find((c) => c.method === "calendar.respond")?.args).toEqual([ORG_ID, id, "accepted"]);
-    expect(details().textContent).toContain("Você vai.");
-    // The answer can change.
-    expect(within(details()).getByRole("button", { name: "Não vou" })).toBeTruthy();
-    expect(within(details()).queryByRole("button", { name: "Vou" })).toBeNull();
+    expect(choice("Vou").getAttribute("aria-checked")).toBe("true");
+    expect(choice("Não vou").getAttribute("aria-checked")).toBe("false");
+    await click(choice("Vou"));
+    expect(state.calls.filter((c) => c.method === "calendar.respond")).toHaveLength(1);
+    await click(choice("Não vou"));
+    await settle(6);
+    expect(choice("Vou").getAttribute("aria-checked")).toBe("false");
+    expect(choice("Não vou").getAttribute("aria-checked")).toBe("true");
+    await click(within(details()).getByRole("button", { name: "Fechar" }));
+    await settle(2);
+    expect(screen().queryByRole("region", { name: "Planejamento" })).toBeNull();
+  });
+
+  test("long meeting links and notes leave the invitation controls in reach", async () => {
+    const location = "https://meet.example.com/rooms/product-planning?guest=calendar";
+    const description = "Abertura\nResultados\nPerguntas\nPróximos passos";
+    await go(
+      (api) =>
+        api.calendar.create(ORG_ID, {
+          title: "Revisão",
+          start: `${toYmd(today)}T15:00:00Z`,
+          end: `${toYmd(today)}T16:00:00Z`,
+          timezone: "America/Sao_Paulo",
+          recurrence: "none",
+          location,
+          description,
+          participants: [{ type: "person", id: "u-walter" }],
+        }),
+      "?view=week&zone=UTC",
+    );
+    await click(screen().getByRole("button", { name: "Revisão, 15:00–16:00" }));
+    await settle(3);
+    const details = within(screen().getByRole("region", { name: "Revisão" }));
+    expect(details.getByText(/15:00–16:00 · UTC$/)).toBeTruthy();
+    expect(details.getByRole("link", { name: "meet.example.com" }).getAttribute("href")).toBe(location);
+    expect(details.getByRole("radio", { name: "Vou" })).toBeTruthy();
+    const note = details.getByText("Descrição").closest("details");
+    expect(note?.open).toBe(false);
+    await click(details.getByText("Descrição"));
+    expect(note?.open).toBe(true);
+    expect(note?.textContent).toContain("Próximos passos");
+  });
+
+  test("a single event names what would be deleted and can be kept", async () => {
+    const { state } = await go();
+    const ask = async () => {
+      await click(screen().getByRole("button", { name: /^Daily de produto, / }));
+      await settle(2);
+      await click(screen().getByRole("button", { name: "Apagar" }));
+      await settle(2);
+      return within(screen().getByRole("dialog", { name: "Apagar este evento?" }));
+    };
+    const prompt = await ask();
+    expect(prompt.getByText("Daily de produto")).toBeTruthy();
+    await click(prompt.getByRole("button", { name: "Cancelar" }));
+    await settle(2);
+    expect(state.calls.some((c) => c.method === "calendar.remove")).toBe(false);
+    await click((await ask()).getByRole("button", { name: "Apagar" }));
+    await settle(5);
+    expect(screen().queryByRole("button", { name: /^Daily de produto, / })).toBeNull();
+  });
+
+  test("the card shows both days across midnight, a usable meeting link and the actual repeat pattern", async () => {
+    const start = at(23, 30);
+    const end = addDays(today, 1);
+    end.setMinutes(15);
+    await go((api) =>
+      api.calendar.create(ORG_ID, {
+        title: "Turno da noite",
+        location: "https://example.com/sala",
+        timezone: localZone,
+        start: start.toISOString(),
+        end: end.toISOString(),
+        participants: [],
+        recurrence: "none",
+        rule: { freq: "daily", times: ["23:30"], timezone: localZone, start: toYmd(today) },
+      }),
+    );
+    await click(screen().getAllByRole("button", { name: /^Turno da noite, / })[0] as HTMLElement);
+    await settle(2);
+    const details = within(screen().getByRole("region", { name: "Turno da noite" }));
+    expect(details.getByText(`${shortDay("pt-BR", start)}, 23:30 – ${shortDay("pt-BR", end)}, 00:15`)).toBeTruthy();
+    expect(details.getByText("Todos os dias")).toBeTruthy();
+    expect(details.getByRole("link").getAttribute("href")).toBe("https://example.com/sala");
   });
 
   test("a link whose day doesn't exist opens on today's week", async () => {

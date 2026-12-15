@@ -114,6 +114,7 @@ import { inPlaceClick } from "@/lib/navigate";
 import { useOpenParam } from "@/lib/open-param";
 import { publicOrigin } from "@/lib/public-origin";
 import { type ToastText, useToast } from "@/lib/toast";
+import { fitSplit } from "@/lib/work-area";
 import { AssigneeFaces } from "./IssueAssignees";
 import { AddColumnDialog, Board, type CardState, type IssueGroup, useMoveIssue, usePatchIssue } from "./IssueBoard";
 import { IssueDeleteProvider, useIssueDeleting } from "./IssueDelete";
@@ -330,7 +331,7 @@ export function IssuesPage() {
           {(issues.isLoading || viewLoading || (!columns && columnsQuery.isLoading)) &&
             (view.layout === "board" ? (
               // In the board's own frame and sideways scroller, so it loads where it will stay.
-              <div className="issues-boardframe page-split">
+              <div ref={fitSplit} className="issues-boardframe page-split">
                 <div className="issues-boardwrap">
                   <div className="issues-board">
                     {BOARD.map((status) => (
@@ -1456,7 +1457,7 @@ function IssueList({
   };
   /** The table: its column names, the hairline between two columns down its whole height, then the groups. */
   const frame = (body: ReactNode) => (
-    <div className="issue-tableframe page-split">
+    <div ref={fitSplit} className="issue-tableframe page-split">
       <div ref={wrap} className="issue-tablewrap" data-scroll-restoration-id="issues-list">
         <div ref={table} className="ac-groups issue-table" style={tracks as CSSProperties}>
           <ListHead columns={shown} sort={sort} onSort={onSort} widths={widths} sizing={sizing} />

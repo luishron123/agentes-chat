@@ -9,6 +9,7 @@ import {
   type ChatTone,
   chatLookOf,
   DEFAULT_TEXT_SIZE,
+  dockRequestsOf,
   facesShown,
   mineOnRight,
   openAtOf,
@@ -586,6 +587,15 @@ export function ChatLookPage() {
           hint={{
             name: t("common.about", { label: t("settings.account.chat.fullMessages") }),
             text: t("settings.account.chat.fullMessagesHelp"),
+          }}
+        />
+        <GroupedRow
+          label={t("settings.account.chat.dockRequests")}
+          toggle={dockRequestsOf(prefs)}
+          onPress={() => save({ dockRequests: !dockRequestsOf(prefs) })}
+          hint={{
+            name: t("common.about", { label: t("settings.account.chat.dockRequests") }),
+            text: t("settings.account.chat.dockRequestsHelp"),
           }}
         />
       </GroupedList>

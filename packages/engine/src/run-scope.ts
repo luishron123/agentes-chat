@@ -13,6 +13,13 @@ export const inChannelRun = (r: SQL) =>
   sql`(${r}.thread_root_id = ${r}.trigger_message_id and not ${r}.reply_in_thread)`;
 
 /**
+ * An explicit reply in a thread continues its root's turn too. In the other direction a new main-timeline
+ * message never continues a thread, even one under its own earlier request.
+ */
+export const inConversationRun = (r: SQL, threadId: string | null) =>
+  threadId ? sql`${r}.thread_root_id = ${threadId}::uuid` : inChannelRun(r);
+
+/**
  * SQL: a run asked by a message in `channelId` (in the thread `threadId`, null for the main timeline) answers in the
  * thread under that message (`agent_runs.reply_in_thread`, ADR 0214): asked in a regular channel's main timeline
  * while the channel replies in threads, or by a message that asked for it (`asked`: "/thread", `threadAsk`), in a
@@ -59,23 +66,15 @@ export const placeAfter = (
  * (ADR 0214) it is that message, however the run went on from it. Under the agent's own first message (ADR 0261) it is
  * who asked for that turn, kept on the message.
  */
-export const askedBy = (r: SQL, userId: string | null) =>
+export const askedBy = (r: SQL, userId: string | null, options: { skipHandOff?: boolean } = {}) =>
   sql`exists (select 1 from messages ja where ja.org_id = ${r}.org_id and ja.id = ${r}.thread_root_id
-    and coalesce(ja.author_user_id, ja.meta->'turnThread'->>'askedBy') = ${userId})`;
+    and coalesce(ja.author_user_id, ja.meta->'turnThread'->>'askedBy') = ${userId}
+    ${options.skipHandOff ? sql`and not (ja.meta ? 'handOffThread')` : sql``})`;
 
 /** SQL: the run `r` answers under a message that asked for it with "/thread" (`threadAsk`). */
 const askedThreadRoot = (r: SQL) =>
   sql`exists (select 1 from messages jt where jt.org_id = ${r}.org_id and jt.id = ${r}.thread_root_id
     and jt.meta ->> 'askThread' = 'true')`;
-
-/** Once work was handed on under a request, a new request in the main timeline starts its own subject
- * (ADR 0095). A reply inside that thread still steers the lead. Include continuations with a newer trigger. */
-const delegatedThreadRoot = (r: SQL) =>
-  sql`exists (select 1 from agent_runs lead_run
-    join agent_consultations handoff on handoff.org_id=lead_run.org_id and handoff.asker_run_id=lead_run.id
-    where lead_run.org_id=${r}.org_id and lead_run.channel_id=${r}.channel_id
-      and lead_run.trigger_message_id=${r}.thread_root_id and lead_run.reply_in_thread
-      and handoff.close_reason is distinct from 'delivered')`;
 
 /** Where a message reaches an agent's runs from (`joinsRun`). */
 export type Arrival =
@@ -102,7 +101,7 @@ export const joinsRun = (r: SQL, at: Arrival): SQL => {
   const { userId, several, asked = false } = at.main;
   if (asked === true) return sql`false`;
   // A run a "/thread" asked for keeps to its thread: the person's next message in the main timeline starts its own.
-  const mine = sql`(${r}.reply_in_thread and ${askedBy(r, userId)} and not ${askedThreadRoot(r)} and not ${delegatedThreadRoot(r)})`;
+  const mine = sql`(${r}.reply_in_thread and ${askedBy(r, userId, { skipHandOff: true })} and not ${askedThreadRoot(r)})`;
   const joins =
     asked === false ? sql`(${inChannelRun(r)} or ${mine})` : sql`(not ${asked} and (${inChannelRun(r)} or ${mine}))`;
   if (several === false) return joins;

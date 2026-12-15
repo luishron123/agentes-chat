@@ -3,6 +3,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 import { type FakeState, fakeMachinesOf, meWithRole } from "../../test/fake-api";
 import { account, MAC } from "../ai-accounts/shared";
 import { ATLAS_ID, ENG_ID, ORG_ID, screen } from "../app";
+import { groupFaces } from "../chat/group-faces";
 import { keyFocus, rightClick } from "../plays";
 import { edited, openNav } from "./shell";
 
@@ -11,7 +12,12 @@ const meta = {
   parameters: {
     covers: {
       route: "/org/$orgId",
-      files: ["components/Sidebar.tsx", "components/SidebarSetup.tsx", "components/StatusDialog.tsx"],
+      files: [
+        "components/GroupFace.tsx",
+        "components/Sidebar.tsx",
+        "components/SidebarSetup.tsx",
+        "components/StatusDialog.tsx",
+      ],
     },
   },
 } satisfies Meta;
@@ -31,6 +37,12 @@ const personal = edited((s: FakeState) => {
 
 /** A workspace that is one person's own: the person on top, the agents with no header. */
 export const Personal: StoryObj = screen(path, { state: personal, play: openNav });
+
+/** Two agents together, three and four in a mosaic, and the fifth counted on the picture. */
+export const GroupPortraits: StoryObj = screen(path, {
+  state: (state) => groupFaces(state, true),
+  play: openNav,
+});
 
 /** A plain member with no extra permissions: no invite, no new agent. */
 export const Member: StoryObj = screen(path, {

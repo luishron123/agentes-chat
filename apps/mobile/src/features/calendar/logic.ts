@@ -10,7 +10,7 @@ import {
 } from "@agenteschat/client/lib/calendar";
 import { dateFormat, toYmd, upperFirst } from "@agenteschat/client/lib/format";
 import type { TFunction } from "i18next";
-import type { RulePreset } from "../routines/rule";
+import { type RecurrenceRule, ruleSentence } from "../routines/rule";
 
 export { busyDays, type DayRow, dayRows, isAllDayEntry, proposalsOn, rowsOn } from "@agenteschat/client/lib/calendar";
 
@@ -102,19 +102,11 @@ export const shortWeekday = (locale: string, d: Date) =>
 export const shortDate = (locale: string, d: Date) =>
   dateFormat(locale, { weekday: "short", day: "numeric", month: "short" }).format(d).replace(/\./g, "");
 
-/** How an event repeats, in the words the form offers ("Não repete", "Todo dia", …; a rule of its own "Do seu jeito"). */
-export const repeatWord = (t: TFunction, preset: RulePreset) =>
-  preset === "once"
-    ? t("mobile.calendar.noRepeat")
-    : preset === "daily"
-      ? t("recurrence.s.daily", { count: 1 })
-      : preset === "business"
-        ? t("recurrence.s.businessDays")
-        : preset === "weekly"
-          ? t("recurrence.s.weekly", { count: 1 })
-          : preset === "monthly"
-            ? t("recurrence.s.monthly", { count: 1 })
-            : t("mobile.routines.when.custom");
+/** Leave out the time and zone, which have their own rows in the form. */
+export const repeatWord = (t: TFunction, locale: string, rule: RecurrenceRule) =>
+  rule.freq === "once"
+    ? t("calendar.form.noRepeat")
+    : ruleSentence(t, locale, { ...rule, times: [] }, new Date(), false);
 
 /** The large title: the month ("Novembro"), with its year when it isn't this year's ("Janeiro de 2028"). */
 export const monthTitle = (locale: string, month: Date, today: Date) =>

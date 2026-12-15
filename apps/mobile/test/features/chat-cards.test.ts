@@ -41,7 +41,7 @@ describe("a done reply's work says itself on its name's line, its lines before t
           '{workAt === "line" || workAt === "name" ? workFold : null}',
           "{foldUnderName ? (",
           "{openerPart}\n                          {words}\n                        </>\n                      )}",
-          "<Receipts message={m} onTap={onTap} onLongPress={press} />",
+          "<Receipts ",
           "{cards}\n                  {/* Compact's work",
           '{workAt === "after" ? workLine : null}',
           '{workAt === "after" ? workFold : null}',
@@ -519,8 +519,6 @@ describe("the secret card on the phone", () => {
 });
 
 describe("a JSON block", () => {
-  const files = (path: string) => readFileSync(join(import.meta.dir, "../../src/features/files", path), "utf8");
-
   test("reads formatted and wrapped, the text as written one press away, copy taking what shows", () => {
     const card = source("CodeCard.tsx");
     expect(card).toContain("isJsonLang(lang) ? formattedJson(text) : null");
@@ -531,12 +529,6 @@ describe("a JSON block", () => {
     expect(card).toMatch(/\{pretty \? \(\s*<View style=\{styles\.body\}>\s*<CodeText lines=\{shown\} wrap \/>/);
     // Keys apart from the strings, in the web's colors.
     expect(card).toContain('kind === "property"');
-  });
-
-  test("a JSON file opens formatted too", () => {
-    const viewer = files("DocumentViewer.tsx");
-    expect(viewer).toContain("json={isJsonFile(info.name, info.mime)}");
-    expect(viewer).toContain('<CodeText lines={highlightCode(raw ? text.data : formatted, "json")} wrap />');
   });
 });
 

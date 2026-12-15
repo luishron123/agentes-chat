@@ -25,6 +25,7 @@ import {
   spokenRunEnded,
   startOrJoinCall,
   sweepCalls,
+  updateAgent,
   voiceBackOn,
   voiceContext,
   voiceReply,
@@ -405,6 +406,61 @@ test("a call in a DM with an agent brings the agent in", async () => {
   expect(call.participants.find((p) => p.kind === "agent")).toMatchObject({ id: f.agent.id, state: "in" });
   expect(voice.agentsIn.get(call.id)?.has(f.agent.id)).toBe(true);
   await endCall(calls, call.id, "empty");
+});
+
+test("the voice service hears how the name reads, and may pick an automatic voice again but never a chosen one", async () => {
+  const room = await channel("standup-voices");
+  await f.db.insert(schema.channelMembers).values({ orgId: f.org.id, channelId: room.id, agentId: f.agent.id });
+  const sent: Parameters<FakeVoiceService["addAgent"]>[2][] = [];
+  let answerVoice = "v5";
+  voice.addAgent = async (_orgId, callId, input) => {
+    sent.push(input);
+    voice.agentsIn.get(callId)?.add(input.agentId);
+    return { state: "joined", voice: "on", voiceId: answerVoice };
+  };
+  const stored = async () => {
+    const [row] = await f.db.select().from(schema.agents).where(eq(schema.agents.id, f.agent.id));
+    return [row?.voiceId, row?.voiceSource];
+  };
+  const join = async () => {
+    const { call } = await startOrJoinCall(calls, f.owner.id, f.org.id, room.id);
+    await inviteAgent(calls, f.owner.id, f.org.id, call.id, f.agent.id);
+    await endCall(calls, call.id, "empty");
+  };
+  try {
+    // An older automatic pick (no source) that doesn't match a feminine name is picked again.
+    await f.db
+      .update(schema.agents)
+      .set({ name: "Nina", voiceId: "v4", voiceSource: null })
+      .where(eq(schema.agents.id, f.agent.id));
+    await join();
+    expect(sent.at(-1)).toMatchObject({ voiceId: "v4", voiceSource: "auto", voiceHint: "feminine" });
+    expect(await stored()).toEqual(["v5", "auto"]);
+
+    await f.db.update(schema.agents).set({ name: "Theo Lima" }).where(eq(schema.agents.id, f.agent.id));
+    answerVoice = "v6";
+    await join();
+    expect(sent.at(-1)).toMatchObject({ voiceId: "v5", voiceSource: "auto", voiceHint: "masculine" });
+    expect(await stored()).toEqual(["v6", "auto"]);
+
+    // A person's pick is told as chosen and stays, even when the service answers another.
+    await updateAgent(f.db, f.owner.id, f.org.id, f.agent.id, { voiceId: "v7" });
+    expect(await stored()).toEqual(["v7", "chosen"]);
+    answerVoice = "v8";
+    await join();
+    expect(sent.at(-1)).toMatchObject({ voiceId: "v7", voiceSource: "chosen", voiceHint: "masculine" });
+    expect(await stored()).toEqual(["v7", "chosen"]);
+
+    // Cleared, the next voice is the service's pick again.
+    await updateAgent(f.db, f.owner.id, f.org.id, f.agent.id, { voiceId: null });
+    await join();
+    expect(await stored()).toEqual(["v8", "auto"]);
+  } finally {
+    await f.db
+      .update(schema.agents)
+      .set({ name: f.agent.name, voiceId: null, voiceSource: null })
+      .where(eq(schema.agents.id, f.agent.id));
+  }
 });
 
 test("an agent the voice service fails to take is never left joining", async () => {

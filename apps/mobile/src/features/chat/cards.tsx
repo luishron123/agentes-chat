@@ -27,7 +27,6 @@ import {
 } from "@agenteschat/client/lib/approval-card";
 import { aheadPhase, approvalEndedAt } from "@agenteschat/client/lib/approval-kind";
 import { approvalWords } from "@agenteschat/client/lib/approval-origin";
-import { approvalWarning } from "@agenteschat/client/lib/approval-review";
 import { approvalGroupWaitsFor, approvalWaitsFor, decisionOutcome } from "@agenteschat/client/lib/approval-words";
 import { joinNames, nextLabel, whenAt } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
@@ -60,7 +59,6 @@ import { approvalAction, approvalRisk } from "../approvals/logic";
 import {
   ApprovalAheadLine,
   ApprovalMark,
-  ApprovalWarningLine,
   approvalHeadline,
   HeldLine,
   useApprovalWhere,
@@ -241,6 +239,7 @@ function ApprovalGroupAsk({ items }: { items: Approval[] }) {
   return (
     <AskCard
       id={first.id}
+      dockIds={waiting.map((a) => a.id)}
       kind="approval"
       agentId={first.agentId}
       waitsFor={ids.length > 0 ? "you" : owner ? t("ask.waitingFor", { name: owner }) : null}
@@ -419,7 +418,6 @@ function ApprovalAsk({ approval: a }: { approval: Approval }) {
       }}
       // The agent's why only (its marks kept: code drawn as code), never a generic line under the head.
       lead={approvalWords(a) ?? ""}
-      notice={!answer && approvalWarning(a) ? <ApprovalWarningLine approval={a} /> : undefined}
       body={!answer && aheadPhase(a) === "asking" && a.runAt ? <ApprovalAheadLine approval={a} /> : undefined}
       see={{ label: t("approval.seeDetails"), onPress: () => router.push(`/approval/${a.id}`) }}
       answer={answer}

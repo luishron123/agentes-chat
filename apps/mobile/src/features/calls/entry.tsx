@@ -62,7 +62,15 @@ export function useStartCall() {
         qc.setQueryData(callKeys.call(orgId, answer.call.id), answer.call);
         void qc.invalidateQueries({ queryKey: callKeys.live(orgId) });
         router.push(`/call/${answer.call.id}`);
-        await joinCall({ calls, orgId, callId: answer.call.id, channelId, meId, join: answer.join });
+        await joinCall({
+          calls,
+          orgId,
+          callId: answer.call.id,
+          channelId,
+          meId,
+          join: answer.join,
+          kind: answer.call.kind,
+        });
       } catch (error) {
         toast({ title: errorText(t, error, i18n.language), icon: "x" });
       } finally {

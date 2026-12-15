@@ -1,7 +1,7 @@
 import { type ReactNode, useContext } from "react";
 import { ActivityIndicator, Text as RNText, StyleSheet, type TextStyle, View } from "react-native";
 import { DecisionKeys } from "./Decision";
-import type { IconName } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { PressScale } from "./PressScale";
 import { disabledButton, withAlpha } from "./palette";
 import { controlRadius, RADIUS } from "./radius";
@@ -19,8 +19,7 @@ export interface ButtonProps {
   variant: ButtonVariant;
   size?: ButtonSize;
   /**
-   * Kept for callers, never drawn: a button is its words (the design language has no icons inside buttons; a brand's
-   * mark, which is a name and not a picture, goes in `leading`).
+   * Kept for callers, never drawn. Only a brand name (`leading`) or a disclosure state (`expanded`) accompanies the label.
    */
   icon?: IconName;
   /** Drawn before the label instead of an icon (a brand's mark), given the label's color. */
@@ -35,6 +34,8 @@ export interface ButtonProps {
    * pressed again meanwhile.
    */
   loading?: boolean;
+  /** A disclosure button: the chevron and the screen reader follow the content it opens. */
+  expanded?: boolean;
   /** What a screen reader hears after the label: the state the label is too short to say. */
   hint?: string;
   /** The label wraps instead of being cut: it carries a name the server sets, of any length. */
@@ -184,6 +185,7 @@ export function Button({
   wide = false,
   disabled = false,
   loading = false,
+  expanded,
   hint,
   wrap = false,
   danger = false,
@@ -220,6 +222,7 @@ export function Button({
   const pullBack = ANDROID && variant === "text";
   const sides = variant === "text" ? (pullBack ? TEXT_PAD : 0) : s.padding;
   const stretch = wide || Boolean(decision && (primary || key));
+  const labelColor = loading ? "transparent" : textColor;
   return (
     <PressScale
       onPress={onPress}
@@ -229,7 +232,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={label}
       {...(hint ? { accessibilityHint: hint } : {})}
-      accessibilityState={{ disabled: disabled || loading, busy: loading }}
+      accessibilityState={{ disabled: disabled || loading, busy: loading, expanded }}
       hitSlop={slopOf(s.height)}
       ripple={{ color: textColor === colors.ink ? colors.ripple : withAlpha(textColor, RIPPLE_ALPHA) }}
       style={[
@@ -249,14 +252,19 @@ export function Button({
           fill ? { backgroundColor: off ? off.fill : fill } : null,
         ]}
       >
-        {leading ? leading(loading ? "transparent" : textColor) : null}
+        {leading ? leading(labelColor) : null}
         <RNText
           numberOfLines={wrap ? 0 : 1}
           maxFontSizeMultiplier={CHROME_MAX_SCALE}
-          style={[buttonLabel(s), { color: loading ? "transparent" : textColor }, wrap ? styles.wrap : null]}
+          style={[buttonLabel(s), { color: labelColor }, wrap ? styles.wrap : null]}
         >
           {label}
         </RNText>
+        {expanded !== undefined ? (
+          <View style={expanded ? styles.turned : null}>
+            <Icon name="chev" size={14} color={labelColor} />
+          </View>
+        ) : null}
         {loading ? (
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.spinner]}>
             <ActivityIndicator size="small" color={textColor} />
@@ -279,5 +287,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   wrap: { flexShrink: 1, textAlign: "center", paddingVertical: 8 },
+  turned: { transform: [{ rotate: "180deg" }] },
   spinner: { alignItems: "center", justifyContent: "center" },
 });

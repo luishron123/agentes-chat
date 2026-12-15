@@ -22,10 +22,15 @@ import type { AppLocale } from "@agenteschat/i18n/locale";
 import { renameSheet, SYSTEM, setValues, sheetIds, sheetLocale, writeDocument } from "@agenteschat/live";
 import { type ExampleWords, exampleWidgetSpec } from "@agenteschat/ui/widgets/spec";
 import { macWith, planAccount, used } from "../../web/stories/agents/limits";
-import { bundle, installedStudio, packageStory, studioApps } from "../../web/stories/chat/agent-package";
+import { bundle, installedStudio, largerStudio, packageStory, studioApps } from "../../web/stories/chat/agent-package";
+import { views as landscapes, report } from "../../web/stories/chat/album";
+import { dailySummary } from "../../web/stories/chat/daily-summary";
+import { channelEvents } from "../../web/stories/chat/events";
+import { groupFaces } from "../../web/stories/chat/group-faces";
 import { groupedMessages } from "../../web/stories/chat/grouped";
 import { lineOf, lodiOffers, OPEN_PAGE_WHY, openPageOffer } from "../../web/stories/chat/open-page";
 import { OVERNIGHT, VISITED_YESTERDAY } from "../../web/stories/chat/overnight";
+import { stoppedReplies } from "../../web/stories/chat/stopped";
 import { lodiViews, VIEW_TASK_TITLE, viewTask } from "../../web/stories/chat/view-chips";
 import { codeSession, codeTerminals } from "../../web/test/code-session-fixture";
 import {
@@ -58,7 +63,7 @@ import { bubbleAlbum, bubbleFiles, bubbleRequests, bubbleTallPhoto, bubbleWork }
 export type World = {
   signedIn: boolean;
   /** Offline gallery images for this screenshot, keyed by fixed attachment id. */
-  gallery?: { pictures: Record<string, string>; note?: { id: string; name: string; text: string } };
+  gallery?: { pictures: Record<string, string>; channelId?: string; note?: { id: string; name: string; text: string } };
   /** The fake's own sample files, wiki pages, skills and routines; off: none. */
   samples?: boolean;
   /** Changes the seeded (English) state; its return value replaces it. */
@@ -139,6 +144,21 @@ export function timingDm(state: FakeState) {
       createdAt: ago((32 - i) / 3),
     });
   }
+}
+
+/** The first picture has a generated filename. The last, a tall screenshot, is past the mosaic's visible tiles. */
+const { sunrise, ...otherViews } = landscapes;
+export const GALLERY = { "image-20261204172356-847206": sunrise, ...otherViews, ...report };
+
+function galleryConversation(state: FakeState) {
+  const channelId = seedDm(state, { type: "agent", id: ADA_ID }, { body: "Pode mandar as capas e o relatório?" });
+  const artifacts = Object.keys(GALLERY).map((id) => ({ id, title: `${id}.png`, version: 1 }));
+  state.messages.push(
+    lineOf("gallery", channelId, { type: "person", id: "u-walter" }, "Qual capa você prefere?", 1, {
+      meta: { artifacts },
+    }),
+  );
+  return state;
 }
 
 /** A file whose bytes are local, so holding, exporting and cancelling work with no real server or account. */
@@ -1438,14 +1458,26 @@ export const CALL_RINGING_ID = "call-ringing";
 export const CALL_LIVE_ID = "call-live";
 
 /**
- * Calls on (ADR 0297): Atlas calling Walter, a call on in Ada's DM with João in it, a recap Lodi posted in #eng after
- * a standup with its action items, and the voices an agent may take. The made-up workspace's server has no calls, so
+ * Calls on (ADR 0297): Atlas calling Walter, a call on in Ada's DM with João in it, the voice time used up and a recap
+ * in #eng after a long-named standup with its action items (both posted with no sender), and the voices an agent may
+ * take. The made-up workspace's server has no calls, so
  * the world hands the app the calls' answers itself.
  */
 const callsWorld: World = {
   signedIn: true,
   state: (state) => {
     team(state);
+    state.messages.push({
+      id: "m-capped",
+      channelId: ENG_ID,
+      threadId: null,
+      author: { type: "agent", id: LODI_ID },
+      body: "Voice time for this month is used up.",
+      mentionedAgentIds: [],
+      agentRunId: null,
+      createdAt: ago(9),
+      meta: { bodyCode: "call_voice_capped", bodyParams: { date: "2027-01-01" } },
+    });
     state.messages.push({
       id: "m-recap",
       channelId: ENG_ID,
@@ -1461,7 +1493,7 @@ const callsWorld: World = {
         callRecap: {
           v: 1,
           callId: "call-standup",
-          title: "Standup",
+          title: "Standup with the infrastructure and mobile teams",
           startedAt: ago(17),
           endedAt: ago(3),
           durationMs: 14 * 60_000,
@@ -1469,6 +1501,7 @@ const callsWorld: World = {
             { kind: "person", id: "u-walter", name: "Walter" },
             { kind: "agent", id: ADA_ID, name: "Ada" },
             { kind: "agent", id: ATLAS_ID, name: "Atlas" },
+            { kind: "person", id: "u-joao", name: "João" },
           ],
           actionItems: [
             {
@@ -1480,10 +1513,10 @@ const callsWorld: World = {
             },
             {
               id: "i2",
-              text: "Retry the deploy after the fix",
+              text: "Retry the deploy after the fix and post what the migration step logged",
               owner: { kind: "agent", id: ATLAS_ID },
-              due: null,
-              taskNumber: null,
+              due: "Friday",
+              taskNumber: 129,
             },
             {
               id: "i3",
@@ -1672,9 +1705,20 @@ export const WORLDS: Record<string, World> = {
     },
   },
   "agent-status": statusWorld,
+  "group-faces": { signedIn: true, state: (state) => groupFaces(state) },
   grouped: { signedIn: true, state: groupedMessages },
+  events: { signedIn: true, state: channelEvents },
+  gallery: {
+    signedIn: true,
+    state: galleryConversation,
+    locale: "pt-BR",
+    gallery: { pictures: GALLERY, channelId: DM_ADA_ID },
+  },
+  stopped: { signedIn: true, state: stoppedReplies },
   team: { signedIn: true, state: team, prepare: teamApi, made: firstFile },
+  "daily-summary": { signedIn: true, state: dailySummary },
   "package-review": { signedIn: true, ...packageStory(bundle) },
+  "package-large": { signedIn: true, ...packageStory(largerStudio) },
   "package-apps": { signedIn: true, ...packageStory(studioApps) },
   "package-installed": { signedIn: true, ...packageStory(installedStudio) },
   "published-file": publishedFile("2027-04-05T15:00:00.000Z"),
@@ -1723,6 +1767,43 @@ export const WORLDS: Record<string, World> = {
     prepare: teamApi,
   },
   work: workWorld,
+  /**
+   * #eng with three requests waiting for Walter (Ada's merge, Atlas's deploy, Ada's email): the dock above the composer
+   * stacks them, each message keeping a stub that brings its request forward.
+   */
+  dock: {
+    ...workWorld,
+    state: (state) => {
+      const s = work(state);
+      const at = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
+      const post = (id: string, approvalId: string, title: string, agentId: string, minutes: number) => {
+        const a = s.approvals.find((x) => x.id === approvalId);
+        if (!a) return;
+        Object.assign(a, { messageId: id, threadId: null, status: "pending", canDecide: true, createdAt: at(minutes) });
+        s.messages.push({
+          id,
+          channelId: ENG_ID,
+          threadId: null,
+          author: { type: "agent", id: agentId },
+          body: `Approval request: ${title}`,
+          mentionedAgentIds: [],
+          agentRunId: a.runId,
+          meta: { approvalId, bodyCode: "approval_request", bodyParams: { title } },
+          createdAt: at(minutes),
+        } as (typeof s.messages)[number]);
+      };
+      post("msg-deploy", "ap-deploy", "Run deploy workflow", ATLAS_ID, 40);
+      post("msg-email", EMAIL_APPROVAL_ID, "Send the weekly report to Bento", ADA_ID, 30);
+      // On a running clock (a build to film it in), #eng and its requests are as recent as on the frozen one: an
+      // approval over a day old no longer waits. Frozen, the shift is nothing.
+      const shift = Date.now() - NOW.getTime();
+      const moved = (t: string) => new Date(Date.parse(t) + shift).toISOString();
+      for (const m of s.messages) if (m.channelId === ENG_ID) m.createdAt = moved(m.createdAt);
+      for (const a of s.approvals)
+        if (a.channelId === ENG_ID) Object.assign(a, { createdAt: moved(a.createdAt), expiresAt: moved(a.expiresAt) });
+      return s;
+    },
+  },
   member: { ...workWorld, state: member, prepare: memberApi, made: memberMade },
   worst: { ...workWorld, state: worst },
   "worst-de": { ...workWorld, state: worst, locale: "de" },

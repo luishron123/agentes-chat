@@ -181,13 +181,7 @@ describe("the rows follow the same choice as the web", () => {
     );
     expect(await read("chat/look.ts")).toContain("return { paddingLeft: body.left, paddingRight: body.right };");
     expect(chatScreenSource()).toContain("const quiet = quietInset(rowLook);");
-    for (const file of [
-      "chat/EventLine.tsx",
-      "chat/issue-work.tsx",
-      "chat/StoppedLine.tsx",
-      "chat/AgentReceipts.tsx",
-      "queue/parts.tsx",
-    ]) {
+    for (const file of ["chat/AgentReceipts.tsx", "queue/parts.tsx"]) {
       const src = await read(file);
       expect(src).toContain("useQuietInset()");
       expect(src).not.toContain("MSG_TEXT");

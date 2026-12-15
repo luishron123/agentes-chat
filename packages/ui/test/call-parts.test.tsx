@@ -40,6 +40,26 @@ describe("CallControls", () => {
     expect(mutes).toBe(1);
   });
 
+  test("every icon-only control names itself in the kit's tip (its title)", () => {
+    const { container } = render(
+      <CallControls
+        words={words}
+        muted={false}
+        onMute={noop}
+        cameraOff
+        onCamera={noop}
+        sharing={false}
+        onShare={noop}
+        captions={false}
+        onCaptions={noop}
+        onInvite={noop}
+        onLeave={noop}
+      />,
+    );
+    for (const name of [words.mute, words.cameraOff, words.share, words.captions])
+      expect(within(container).getByRole("button", { name }).getAttribute("title")).toBe(name);
+  });
+
   test("what the call can't do has no button", () => {
     const { container } = render(<CallControls words={words} muted={false} onMute={noop} onLeave={noop} />);
     const names = within(container)
@@ -103,6 +123,13 @@ describe("CallTile", () => {
     const name = "Maximiliana Wolfeschlegelsteinhausenberger";
     const { container } = render(<CallTile name={name} face={face} />);
     expect(container.querySelector(".ac-call-tile__name")?.getAttribute("title")).toBe(name);
+  });
+
+  test("thinking: the chip leads with the kit's pixel loader, other chips have none", () => {
+    const thinking = render(<CallTile name="Ada" face={face} state="thinking" chip="Thinking" />);
+    expect(thinking.container.querySelector(".ac-call-tile__chip > .ac-pixspin")).not.toBeNull();
+    const joining = render(<CallTile name="Ada" face={face} state="joining" chip="Ada will join in a moment" />);
+    expect(joining.container.querySelector(".ac-pixspin")).toBeNull();
   });
 
   test("a camera covers the face; speaking and the agent's state show on the tile", () => {

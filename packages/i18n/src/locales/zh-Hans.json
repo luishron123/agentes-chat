@@ -5520,6 +5520,15 @@
     "seeChange": "查看更改",
     "seeScreen": "查看屏幕",
     "otherAnswer": "其他回答",
+    "dock": {
+      "label_other": "{{count}} 个请求在等你",
+      "count": "{{at}} / {{count}}",
+      "previous": "上一个请求",
+      "next": "下一个请求",
+      "fold": "收起请求",
+      "unfold": "展开请求",
+      "below": "查看"
+    },
     "bar": {
       "approval": "<b>{{name}}</b> 正在等你审批",
       "secret": "<b>{{name}}</b> 正在等待机密信息",
@@ -5569,6 +5578,11 @@
     "askPlainOther": "需要有人同意才能继续：",
     "seeDetails": "查看详情",
     "hideDetails": "隐藏详情",
+    "trigger": {
+      "from": "回复 {{name}}",
+      "plain": "回复一条消息",
+      "open": "在对话中打开"
+    },
     "command": "命令",
     "commandIn": "{{language}} 命令",
     "notNow": "暂不",
@@ -7073,13 +7087,42 @@
       "action": "归档 {{name}}",
       "action_female": "归档 {{name}}",
       "button": "归档",
-      "help": "从智能体列表和频道中移除，例行工作会停止。对话、记忆和历史记录都会保留。",
+      "help": "离开团队。由你选择谁接手它的例行工作、任务和频道。对话和记忆都会保留。",
       "title": "归档 {{name}}？",
       "title_female": "归档 {{name}}？",
       "text": "{{name}} 会从智能体列表和频道中移除，例行工作会停止。对话、记忆和历史记录都会保留。",
       "text_female": "{{name}} 会从智能体列表和频道中移除，例行工作会停止。对话、记忆和历史记录都会保留。",
       "done": "{{name}} 已归档。",
-      "done_female": "{{name}} 已归档。"
+      "done_female": "{{name}} 已归档。",
+      "intro": "{{name}} 将离开团队。选择依赖它的内容如何处理。",
+      "alone": "{{name}} 将离开团队。没有依赖它的内容。",
+      "kept": "保留：记忆、对话、应用、密钥、电脑和登录。取消归档后一切都会恢复。",
+      "handTo": "交给 {{name}}",
+      "takesOver": "由 {{name}} 接手",
+      "keepPaused": "保持暂停",
+      "unassigned": "保持未分配",
+      "nobody": "无人",
+      "who": "由谁接手：{{group}}",
+      "routinesKept_other": "{{count}} 项例行工作仍保持暂停。",
+      "groups": {
+        "routines": "例行工作",
+        "widgets": "仪表盘小组件",
+        "tasks": "未完成的任务",
+        "channels": "频道",
+        "approvals": "等待审批"
+      },
+      "widgetsOn_other": "在仪表盘 {{boards}} 上",
+      "widgetsAny": "在工作区的仪表盘上",
+      "channelsLeads": "负责 {{channels}}",
+      "channelsAnswers": "在 {{channels}} 中工作",
+      "channelsBoth": "负责 {{leads}}，并在 {{answers}} 中工作",
+      "approvalsText": "尚无人决定的请求",
+      "surfacesText_other": "{{accounts}} 将停止回复",
+      "outcome": {
+        "widgets": "随例行工作一起处理",
+        "approvals": "会被取消",
+        "surfaces": "保持暂停"
+      }
     },
     "delete": {
       "action": "删除 {{name}}",
@@ -10848,7 +10891,10 @@
     "confirmed": "日程已创建，邀请已发送。",
     "proposalDismissed": "已放弃提议",
     "proposalWaits": "{{name}} 确认此日程。",
+    "organizer": "{{name}} 发起",
+    "deleteAsk": "删除此活动？",
     "rsvp": {
+      "going": "你参加吗？",
       "accept": "参加",
       "decline": "不参加",
       "accepted": "参加",
@@ -10900,7 +10946,13 @@
       "endTime": "结束",
       "timeInvalid": "结束时间必须晚于开始时间。",
       "repeat": "重复",
+      "noRepeat": "不重复",
+      "customRepeat": "自定义重复",
+      "applyRepeat": "应用重复设置",
       "participants": "参与者",
+      "addGuest": "添加",
+      "addLocation": "添加地点或链接",
+      "addDescription": "添加描述",
       "participantsSearch": "搜索成员和智能体",
       "participantsEmpty": "没有这个名字的人。",
       "location": "地点或链接",
@@ -13819,9 +13871,14 @@
     "s3": "你自己的存储",
     "s3Text": "Cloudflare R2、Amazon S3、Backblaze B2 或其他兼容 S3 的存储。",
     "current": "使用中",
+    "split": {
+      "files": "文件",
+      "computer": "工作区的电脑"
+    },
     "computer": {
       "title": "工作区的电脑",
       "used": "已用 {{used}}，共 {{size}}",
+      "inUse": "已用 {{used}}",
       "bar": "工作区电脑的磁盘",
       "measuring": "正在测量占用空间的内容。",
       "part": {
@@ -13835,7 +13892,7 @@
       },
       "full": "快满了，还剩 {{free}}。智能体可以清理缓存和临时文件，并删除没人再用的内容。",
       "ask": "请释放工作区电脑上的空间：清理缓存和临时文件（包管理器、浏览器、构建工具），以及没人用的 node_modules 文件夹和容器镜像，然后告诉我还有什么占用的空间最多。",
-      "bigger": "另一个套餐带 {{gb}} GB 的磁盘。"
+      "bigger": "另一个套餐带 {{gb}} GB 存储空间。"
     },
     "usage": {
       "files": "{{size}} 文件",
@@ -17328,7 +17385,8 @@
       "undoForbidden": "只有智能体为其工作的人、智能体负责人或管理员可以撤销此操作。",
       "undoSkillsAdmins": "只有能编辑该智能体的人能撤销或重做对其技能的更改。",
       "ownerBoth": "所有者只能是一个人或一个角色，不能两者都是。请选择其一。",
-      "ownerRoleUnknown": "该角色已不在此工作区中。请选择其他所有者。"
+      "ownerRoleUnknown": "该角色已不在此工作区中。请选择其他所有者。",
+      "archiveSuccessor": "请选择一位你可以交接的团队智能体。"
     },
     "account": {
       "notRestorable": "这个账号已无法恢复。",
@@ -19073,6 +19131,21 @@
   "settings": {
     "notOpen": "你在这个工作区的角色打不开 {{section}}。管理角色的人可以为你开放。",
     "nav": "设置分区",
+    "sounds": {
+      "title": "声音",
+      "style": "风格",
+      "volume": "音量",
+      "volumeQuiet": "小",
+      "volumeNormal": "正常",
+      "volumeLoud": "大",
+      "group": {
+        "messages": "消息和提醒",
+        "ringing": "来电铃声",
+        "calls": "通话开始和结束",
+        "people": "有人加入或离开通话",
+        "mic": "静音和取消静音"
+      }
+    },
     "thisDevice": {
       "title": "这台 {{device}}",
       "section": {
@@ -19214,6 +19287,8 @@
         "textSizeHelp": "消息的文字，适用于所有对话，并同步到你的所有设备",
         "fullMessages": "显示完整消息",
         "fullMessagesHelp": "长消息不再折叠为“查看更多”，适用于所有对话，并同步到你的所有设备",
+        "dockRequests": "在消息框上方显示请求",
+        "dockRequestsHelp": "等待你处理的审批和问题会留在消息框上方，对话中显示一行",
         "textSizePhone": "作用于整个应用，并叠加在手机的文字大小之上",
         "textXs": "更小",
         "textSm": "小",
@@ -21851,7 +21926,7 @@
     "planMonth": "{{plan}}，按月付费",
     "planYear": "{{plan}}，按年付费",
     "people": "成员",
-    "files": "文件",
+    "storage": "存储",
     "usedOf": "{{used}} / {{limit}}",
     "seatsPaid_other": "已付费 {{count}} 个席位",
     "noLimit": "无限制",
@@ -23491,10 +23566,10 @@
     "onMonth": "你已开通 {{plan}} 套餐，按月付费",
     "onYear": "你已开通 {{plan}} 套餐，按年付费",
     "room": {
-      "both_other": "可容纳 {{people}} 人，文件空间 {{files}}。",
-      "people_other": "可容纳 {{people}} 人，文件空间不限。",
-      "files": "文件空间 {{files}}，人数不限。",
-      "none": "人数和文件空间均不限。"
+      "both_other": "可容纳 {{people}} 人，存储空间 {{files}}。",
+      "people_other": "可容纳 {{people}} 人，存储空间不限。",
+      "files": "存储空间 {{files}}，人数不限。",
+      "none": "人数和存储空间均不限。"
     },
     "computer": {
       "on": "你的电脑已开机。",
@@ -25542,6 +25617,7 @@
     "invite": "邀请智能体",
     "inviteNone": "你能呼叫的智能体都已在这里。",
     "inProgress": "通话进行中",
+    "nobody": "通话中没有人",
     "withName": "与 {{name}} 通话",
     "people_other": "通话中 {{count}} 人",
     "you": "你",
@@ -25559,8 +25635,8 @@
     "ring": {
       "title": "{{name}} 来电",
       "place": "{{place}} 中的语音通话",
+      "dm": "语音通话",
       "decline": "拒绝",
-      "reply": "回复",
       "answer": "接听"
     },
     "stillHere": {

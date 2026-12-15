@@ -9,6 +9,7 @@ import {
   consultationConversation,
   createAgent,
   endWork,
+  executeRun,
   FOLLOW_UP_TOOL,
   getIssue,
   handOffsFrom,
@@ -655,6 +656,8 @@ describe("the agent that handed it goes on when a step of its own waits on the r
     f = await setup({ askAgent: true, judge: judging(0.9) });
     expect((await handedAndBack({ confidential: true })).runs).toHaveLength(1);
     expect(judged("hand_off_next")).toHaveLength(0);
+    const main = await listMessages(f.db, f.owner.id, f.org.id, f.general.id);
+    expect(main.some((m) => m.author.type === "agent")).toBe(false);
   });
 
   test("a sender still at work takes the result into its turn, without asking the judge", async () => {
@@ -675,6 +678,48 @@ describe("the agent that handed it goes on when a step of its own waits on the r
     expect(text).toContain(HANDED_HOME_AT_WORK);
     expect(text).not.toContain("call pass");
   });
+
+  for (const outcome of ["answers", "passes", "finishes in the background"]) {
+    test(`a report that arrives mid-turn returns once when the coordinator ${outcome}`, async () => {
+      const passes = outcome === "passes";
+      const background = outcome === "finishes in the background";
+      const report = "The totals by client are in the shared sheet.";
+      const finishWhileReading = async () => {
+        const [c] = await consultations();
+        await reports(await runOf(c?.targetRunId), report);
+      };
+      const final = "I verified the totals and sent the report.";
+      f = await setup({
+        askAgent: true,
+        workTools: background,
+        judge: judging(0.9),
+        reply: (_req, call) => {
+          if (call === 1)
+            return { chunks: [], toolUses: [{ name: "tell_agent", input: { agent: "@atlas", message: TOTALS } }] };
+          if (call === 2) return { chunks: ["Checking the totals."], hold: finishWhileReading() };
+          if (call === 3 && background)
+            return {
+              chunks: [],
+              toolUses: [
+                { name: "work_in_background", input: { title: "Month's close", say: "Verifying the report." } },
+              ],
+            };
+          return { chunks: [passes ? "NO_REPLY" : final] };
+        },
+      });
+      await addAgent("Atlas");
+      const request = passes ? "Please run the month's close with Atlas." : REQUEST;
+      const dev = await devRun(request);
+      if (passes) await f.db.update(schema.agentRuns).set({ trigger: "router" }).where(eq(schema.agentRuns.id, dev.id));
+      await executeRun(f.jobDeps, dev.id, { finalAttempt: true });
+      expect(await devRuns()).toHaveLength(1);
+      if (background) expect((await runOf(dev.id)).workId).toBeTruthy();
+      expect(JSON.stringify(f.provider.calls.at(-1)?.request.messages)).toContain(report);
+      const main = await listMessages(f.db, f.owner.id, f.org.id, f.general.id);
+      expect(main.map((m) => m.body)).toEqual([request, passes ? report : final]);
+      expect(main.at(-1)?.meta.replyTo).toMatchObject({ messageId: dev.triggerMessageId });
+    });
+  }
 
   test("colleagues still out reach the judge and the woken run, which isn't told everything is back", async () => {
     f = await setup({ askAgent: true, judge: judging(0.9) });

@@ -38,8 +38,10 @@ import {
 import { splitPhones } from "@agenteschat/client/lib/phones";
 import { CLOSE_QUOTE, OPEN_QUOTE, splitQuoted, wholeQuote } from "@agenteschat/client/lib/quoted-words";
 import { replyOf } from "@agenteschat/client/lib/reply";
+import { routineRunsOf } from "@agenteschat/client/lib/routine-run-line";
 import { isRoutineCall, routineReplyOf } from "@agenteschat/client/lib/routines";
 import { secretRequestOf } from "@agenteschat/client/lib/secret-requests";
+import { shownReceipts } from "@agenteschat/client/lib/shown-receipts";
 import type { TableColumnKind } from "@agenteschat/client/lib/table";
 import type { TalkNotice } from "@agenteschat/client/lib/talk-line";
 import { usagePauseCardOf } from "@agenteschat/client/lib/usage-pause";
@@ -66,7 +68,7 @@ import { continuesReply } from "./media";
 export const MSG_INSET = 14;
 export const MSG_AVATAR = 34;
 export const MSG_GAP = 12;
-/** Where a message's words start: event lines, receipts and what hangs under a message line up there. */
+/** Where a message's words start: receipts and what hangs under a message line up there. */
 export const MSG_TEXT = MSG_INSET + MSG_AVATAR + MSG_GAP;
 /** A group leaves the same space beside every incoming bubble, even before its turn ends. */
 export const BUBBLES_EDGE = 16;
@@ -85,6 +87,29 @@ export function bubbleFaceAt(run: RunPosition, hasBubble: boolean) {
   if (!hasBubble && run === "solo") return "heading";
   return run === "solo" || run === "end" ? "base" : "space";
 }
+
+/** In display order after the words. All visible changes share one card, even when the agent made several. */
+export function replyCards(m: Message, requests: number, summary = false) {
+  const agent = m.author.type === "agent";
+  const receipts = agent && m.actions?.length ? shownReceipts(m) : [];
+  const work = agent && m.longWork;
+  const routines = agent && !m.local && m.meta?.routineRuns ? routineRunsOf(m.meta) : [];
+  const workIndex = Number(receipts.length > 0);
+  const routineIndex = workIndex + Number(Boolean(work));
+  const summaryIndex = routineIndex + routines.length;
+  const requestIndex = summaryIndex + Number(summary);
+  return {
+    receipts,
+    work,
+    routines,
+    workIndex,
+    routineIndex,
+    summaryIndex,
+    requestIndex,
+    cardCount: requestIndex + requests,
+  };
+}
+
 /**
  * Where someone else's bubbles stop at the right: air beside them, and room for the times a pull shows. 40, not 60: at
  * 60 a long reply read in a column of about 40 letters, its text 32 from the left edge and 76 from the right (ADR 0259).
@@ -119,7 +144,7 @@ export function rowBodyInset({ style, faces }: InsetLook) {
 }
 
 /**
- * Where a quiet row starts (an event pill, a receipt's line, a stopped task, the browser's card): on the messages'
+ * Where a quiet row starts (a receipt's line, the browser's card): on the messages'
  * words, or where the rows show no face, at their bodies' start, as the web's `--thread-indent`.
  */
 export const quietInset = (look: InsetLook) =>
@@ -214,6 +239,13 @@ export const rowFrame = (block: number, gap: number) => ({
   paddingVertical: block,
   marginTop: gap - block,
   marginBottom: -block,
+});
+
+/** A standalone event shares the date divider's centre, with no column reserved for a speaker's avatar. */
+export const eventRowFrame = (gap: number, kind: EventLineView["kind"] = "notice") => ({
+  paddingHorizontal: space[4],
+  // Two outlined cards need more separation than joined bubbles or unframed text.
+  marginTop: kind === "card" ? Math.max(space[2], gap) : gap,
 });
 
 // ── Timeline ─────────────────────────────────────────────────────────────────
@@ -566,11 +598,14 @@ export function sameItems<T>(prev: readonly T[], next: readonly T[]): readonly T
  * what "Show" opens. A talker reply is never one: it shows as the agent's message (`noticeOf` leaves it out).
  */
 export interface EventLineView extends NoticeView {
-  kind: "notice";
-  icon: "clock" | "agent" | "chat" | "check" | "bell" | "info";
+  /** GitHub events with a comment to open or a reply to request keep their buttons inside a card. */
+  kind: "notice" | "card";
+  icon: "clock" | "agent" | "chat" | "check" | "bell" | "info" | "github";
 }
 
 const NOTICE_ICON: Record<string, EventLineView["icon"]> = {
+  github_event: "github",
+  github_check: "github",
   routine_handoff: "clock",
   consult_reply: "agent",
   agent_note: "chat",
@@ -583,8 +618,10 @@ export function eventLineOf(
   names: Parameters<typeof noticeView>[1],
 ): EventLineView | null {
   const view = noticeView(m, names);
-  const kind = noticeOf(m.meta)?.kind ?? "";
-  return view ? { ...view, kind: "notice", icon: NOTICE_ICON[kind] ?? "bell" } : null;
+  if (!view) return null;
+  const icon = NOTICE_ICON[noticeOf(m.meta)?.kind ?? ""] ?? "bell";
+  const card = icon === "github" && (view.answer || view.detail);
+  return { ...view, kind: card ? "card" : "notice", icon };
 }
 
 // ── What a message carries ───────────────────────────────────────────────────

@@ -64,7 +64,7 @@ describe("the phone's request, read in the order it is decided (ADR 0273)", () =
     expect(row).toContain("approvalDoingLine(t, name, approvalDoing(t, request, i18n.language), i18n.language)");
   });
 
-  test("the request shows its reason and risk before the decision and keeps the details on its sheet", () => {
+  test("the request shows its reason before the decision and keeps its risk and details on its sheet", () => {
     const cards = read("chat/cards.tsx");
     const ask = fn(cards, "ApprovalAsk");
     expect(cards).not.toContain("ExpiryLine");
@@ -75,10 +75,9 @@ describe("the phone's request, read in the order it is decided (ADR 0273)", () =
     expect(ask).toContain("where: where.card,");
     expect(ask).toContain("const where = useApprovalWhere(a, title);");
     expect(ask).toContain('lead={approvalWords(a) ?? ""}');
-    // Its one risk on the card's face (ADR 0273, addendum of 2026-12-15); the email or text it writes and "Always
-    // approve" wait on its sheet.
-    expect(ask).toContain("notice={!answer && approvalWarning(a) ? <ApprovalWarningLine approval={a} /> : undefined}");
-    for (const gone of ["preview=", "ApprovalChangePreview", "kindNote"])
+    // No risk line on the card's face: its one warning, the email or text it writes and "Always approve" wait on its
+    // sheet.
+    for (const gone of ["preview=", "ApprovalChangePreview", "kindNote", "notice=", "ApprovalWarningLine"])
       expect([gone, ask.includes(gone)]).toEqual([gone, false]);
     // "See details" pushes the request's sheet: nothing opens inside the conversation.
     // biome-ignore lint/suspicious/noTemplateCurlyInString: the component's own template, read as source text
@@ -116,6 +115,9 @@ describe("the phone's request, read in the order it is decided (ADR 0273)", () =
     const open = request.slice(request.indexOf("const lead = pending"));
     expect(open.indexOf("<Spans inline={parseInline(lead)} />")).toBeLessThan(open.indexOf("{heading}"));
     expect(open.indexOf("{heading}")).toBeLessThan(open.indexOf("<ApprovalWarningLine"));
+    // What led to it: the message its run answers, read on its own, opening its conversation at that message.
+    expect(request).toContain("useApprovalTrigger(orgId, a.id, Boolean(a.runId)).data");
+    expect(open).toContain("router.push(chatHref(trigger.channelId, trigger.threadId, trigger.messageId))");
     const heading = fn(sheet, "Heading");
     expect(heading).toContain("approval={a} size={MARK} bare />");
     expect(fn(sheet, "Request")).toContain("approvalHeadline(t, a, i18n.language)");

@@ -4025,9 +4025,9 @@ export const ptBR = {
       done: "Mensagem enviada",
     },
     waiting: {
-      title_one: "{{count}} coisa espera você",
-      title_other: "{{count}} coisas esperam você",
-      line_one: "Esperando desde {{since}}.",
+      title_one: "{{count}} pendência",
+      title_other: "{{count}} pendências",
+      line_one: "Desde {{since}}.",
       line_other: "A mais antiga desde {{since}}.",
       action: "Abrir",
       done: "Nada mais esperando",
@@ -6219,6 +6219,17 @@ export const ptBR = {
     seeChange: "Ver a mudança",
     seeScreen: "Ver a tela",
     otherAnswer: "Outra resposta",
+    /** The request dock over the composer (`RequestDock`): what waits for the viewer, and its controls. */
+    dock: {
+      label_one: "Um pedido esperando você",
+      label_other: "{{count}} pedidos esperando você",
+      count: "{{at}} de {{count}}",
+      previous: "Pedido anterior",
+      next: "Próximo pedido",
+      fold: "Recolher o pedido",
+      unfold: "Abrir o pedido",
+      below: "Visualizar",
+    },
     /** The activity bar above the composer while a request is out of view. */
     bar: {
       approval: "<b>{{name}}</b> espera sua aprovação",
@@ -6276,6 +6287,13 @@ export const ptBR = {
     askPlainOther: "Preciso de um ok para seguir:",
     seeDetails: "Ver detalhes",
     hideDetails: "Ocultar detalhes",
+    /** The message the request's run answers, quoted in its details with who wrote it and when (ApprovalTriggerQuote). */
+    trigger: {
+      from: "Em resposta a {{name}}",
+      /** Its author has no name to show (an app, or someone no longer here). */
+      plain: "Em resposta a uma mensagem",
+      open: "Abrir na conversa",
+    },
     /** Over the command a request runs, in its details. */
     command: "Comando",
     commandIn: "Comando em {{language}}",
@@ -7999,7 +8017,7 @@ export const ptBR = {
       action: "Arquivar o {{name}}",
       action_female: "Arquivar a {{name}}",
       button: "Arquivar",
-      help: "Sai da lista de agentes e dos canais, e as rotinas param. Conversas, memória e histórico ficam guardados.",
+      help: "Sai do time. Você escolhe quem assume as rotinas, as tarefas e os canais. Conversas e memória ficam guardadas.",
       title: "Arquivar o {{name}}?",
       title_female: "Arquivar a {{name}}?",
       text: "O {{name}} sai da lista de agentes e dos canais, e as rotinas param. Conversas, memória e histórico ficam guardados.",
@@ -8007,6 +8025,41 @@ export const ptBR = {
         "A {{name}} sai da lista de agentes e dos canais, e as rotinas param. Conversas, memória e histórico ficam guardados.",
       done: "O {{name}} foi arquivado.",
       done_female: "A {{name}} foi arquivada.",
+      intro: "O {{name}} sai do time. Escolha o que fazer com o que depende dele.",
+      intro_female: "A {{name}} sai do time. Escolha o que fazer com o que depende dela.",
+      alone: "O {{name}} sai do time. Nada depende dele.",
+      alone_female: "A {{name}} sai do time. Nada depende dela.",
+      kept: "Fica guardado: memória, conversas, apps, chaves, o computador e o login. Volta tudo se você desarquivar.",
+      handTo: "Passar para o {{name}}",
+      handTo_female: "Passar para a {{name}}",
+      takesOver: "{{name}} conduz",
+      keepPaused: "Deixar pausadas",
+      unassigned: "Deixar sem ninguém",
+      nobody: "Ninguém",
+      who: "Quem assume: {{group}}",
+      routinesKept_one: "1 rotina ficou pausada.",
+      routinesKept_other: "{{count}} rotinas ficaram pausadas.",
+      groups: {
+        routines: "Rotinas",
+        widgets: "Widgets de painel",
+        tasks: "Tarefas abertas",
+        channels: "Canais",
+        approvals: "Esperando aprovação",
+      },
+      widgetsOn_one: "No painel {{boards}}",
+      widgetsOn_other: "Nos painéis {{boards}}",
+      widgetsAny: "Nos painéis do workspace",
+      channelsLeads: "Conduz {{channels}}",
+      channelsAnswers: "Atua em {{channels}}",
+      channelsBoth: "Conduz {{leads}} e atua em {{answers}}",
+      approvalsText: "Pedidos que ninguém decidiu ainda",
+      surfacesText_one: "{{accounts}} para de responder",
+      surfacesText_other: "{{accounts}} param de responder",
+      outcome: {
+        widgets: "Vão com as rotinas",
+        approvals: "São cancelados",
+        surfaces: "Fica pausado",
+      },
     },
     delete: {
       action: "Apagar o {{name}}",
@@ -11947,7 +12000,10 @@ export const ptBR = {
     confirmed: "Evento criado e convites enviados.",
     proposalDismissed: "Proposta dispensada",
     proposalWaits: "{{name}} confirma este evento.",
+    organizer: "Organizado por {{name}}",
+    deleteAsk: "Apagar este evento?",
     rsvp: {
+      going: "Você vai?",
       accept: "Vou",
       decline: "Não vou",
       accepted: "vai",
@@ -12001,7 +12057,13 @@ export const ptBR = {
       endTime: "Fim",
       timeInvalid: "O fim precisa ser depois do início.",
       repeat: "Repetição",
+      noRepeat: "Não repete",
+      customRepeat: "Repetição personalizada",
+      applyRepeat: "Aplicar repetição",
       participants: "Participantes",
+      addGuest: "Adicionar",
+      addLocation: "Adicionar local ou link",
+      addDescription: "Adicionar descrição",
       participantsSearch: "Buscar pessoas e agentes",
       participantsEmpty: "Ninguém com esse nome.",
       location: "Local ou link",
@@ -15270,9 +15332,11 @@ export const ptBR = {
     s3: "Seu próprio armazenamento",
     s3Text: "Cloudflare R2, Amazon S3, Backblaze B2 ou outro compatível com S3.",
     current: "Em uso",
+    split: { files: "Arquivos", computer: "Computador do workspace" },
     computer: {
       title: "Computador do workspace",
       used: "{{used}} de {{size}} em uso",
+      inUse: "{{used}} em uso",
       bar: "Disco do computador do workspace",
       measuring: "Medindo o que ocupa o espaço.",
       part: {
@@ -15286,7 +15350,7 @@ export const ptBR = {
       },
       full: "Quase cheio, restam {{free}}. Um agente pode limpar caches e arquivos temporários e apagar o que ninguém usa mais.",
       ask: "Libere espaço no computador do workspace: limpe caches e arquivos temporários (gerenciadores de pacotes, navegadores, ferramentas de build), pastas node_modules e imagens de contêiner que ninguém usa, e me diga o que mais ocupa espaço.",
-      bigger: "Outro plano vem com um disco de {{gb}} GB.",
+      bigger: "Outro plano vem com {{gb}} GB de armazenamento.",
     },
     // What the option in use holds, no-break spaces inside each part: a narrow card breaks the line after its "·".
     usage: {
@@ -18680,6 +18744,7 @@ export const ptBR = {
       ownerBoth: "O responsável é uma pessoa ou um cargo, não os dois. Escolha um.",
       /** `agent.owner_role_unknown`: the role picked as owner is gone. */
       ownerRoleUnknown: "Esse cargo não existe mais neste workspace. Escolha outro responsável.",
+      archiveSuccessor: "Escolha um agente do time para quem você pode passar isso.",
     },
     account: {
       notRestorable: "Esta conta não pode mais ser restaurada.",
@@ -20520,6 +20585,21 @@ export const ptBR = {
   settings: {
     notOpen: "{{section}} não abre com o seu cargo neste workspace. Quem gerencia os cargos pode liberar para você.",
     nav: "Seções das configurações",
+    sounds: {
+      title: "Sons",
+      style: "Estilo",
+      volume: "Volume",
+      volumeQuiet: "Baixo",
+      volumeNormal: "Normal",
+      volumeLoud: "Alto",
+      group: {
+        messages: "Mensagens e avisos",
+        ringing: "Toque de chamada",
+        calls: "Início e fim da chamada",
+        people: "Alguém entra ou sai da chamada",
+        mic: "Microfone ligado e desligado",
+      },
+    },
     // In the desktop app: this computer's own settings, opened in the app (ADR 0265 §2).
     thisDevice: {
       title: "Este {{device}}",
@@ -20670,6 +20750,9 @@ export const ptBR = {
         textSizeHelp: "Das mensagens, em todas as conversas e nos seus aparelhos",
         fullMessages: "Mostrar mensagens completas",
         fullMessagesHelp: "Mostra mensagens longas sem “Ver mais”, em todas as conversas e nos seus aparelhos",
+        dockRequests: "Pedidos acima do campo de mensagem",
+        dockRequestsHelp:
+          "Aprovações e perguntas que esperam você ficam acima do campo de mensagem, com uma linha na conversa",
         /** On the phone, under the text size slider: the choice sizes the whole app, on top of the system's own setting. */
         textSizePhone: "Vale para o app todo, junto com o tamanho de texto do celular",
         textXs: "Menor",
@@ -23619,7 +23702,7 @@ export const ptBR = {
     planMonth: "{{plan}}, mensal",
     planYear: "{{plan}}, anual",
     people: "Pessoas",
-    files: "Arquivos",
+    storage: "Armazenamento",
     usedOf: "{{used}} de {{limit}}",
     /** Under the people meter, when it counts against the plan's top rather than the seats paid for. */
     seatsPaid_one: "{{count}} vaga paga",
@@ -25393,12 +25476,12 @@ export const ptBR = {
     onYear: "Você está no plano {{plan}}, anual",
     /** What the plan gives, from its limits: seats (`{{people}}`, a written number) and room for files (`{{files}}`). */
     room: {
-      both_one: "Espaço para {{people}} pessoa e {{files}} de arquivos.",
-      both_other: "Espaço para {{people}} pessoas e {{files}} de arquivos.",
-      people_one: "Espaço para {{people}} pessoa, sem limite de arquivos.",
-      people_other: "Espaço para {{people}} pessoas, sem limite de arquivos.",
-      files: "Espaço para {{files}} de arquivos, sem limite de pessoas.",
-      none: "Sem limite de pessoas nem de arquivos.",
+      both_one: "Espaço para {{people}} pessoa e {{files}} de armazenamento.",
+      both_other: "Espaço para {{people}} pessoas e {{files}} de armazenamento.",
+      people_one: "Espaço para {{people}} pessoa, sem limite de armazenamento.",
+      people_other: "Espaço para {{people}} pessoas, sem limite de armazenamento.",
+      files: "Espaço para {{files}} de armazenamento, sem limite de pessoas.",
+      none: "Sem limite de pessoas nem de armazenamento.",
     },
     /** The workspace's own computer as it is now. `startingTold`: to its owners, who are told when it is on. */
     computer: {
@@ -27484,6 +27567,7 @@ export const ptBR = {
     invite: "Convidar um agente",
     inviteNone: "Todos os agentes que você pode chamar já estão aqui.",
     inProgress: "Chamada em andamento",
+    nobody: "Ninguém está na chamada",
     withName: "Chamada com {{name}}",
     people_one: "{{count}} na chamada",
     people_other: "{{count}} na chamada",
@@ -27503,8 +27587,8 @@ export const ptBR = {
     ring: {
       title: "{{name}} está ligando",
       place: "Chamada de voz em {{place}}",
+      dm: "Chamada de voz",
       decline: "Recusar",
-      reply: "Responder",
       answer: "Atender",
     },
     stillHere: {

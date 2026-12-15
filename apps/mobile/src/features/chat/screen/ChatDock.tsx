@@ -1,3 +1,4 @@
+import type { Message } from "@agenteschat/client";
 import { canTalk, planKeepsOut, writesDm } from "@agenteschat/client/lib/audience";
 import type { Wallpaper } from "@agenteschat/client/lib/wallpaper";
 import { actionTone } from "@agenteschat/ui/agent/engine";
@@ -13,6 +14,7 @@ import { ComposerFloat, type ComposerFloatSlot } from "@/ui/Composer";
 import { EDGE_BLUR, EdgeBlur } from "@/ui/EdgeBlur";
 import { useColors } from "../../shared/hooks";
 import { agentLook } from "../../shared/logic";
+import { AskDock } from "../AskDock";
 import { type useAwayAsk, WaitingHereBar } from "../asks";
 import { ChatPeek } from "../ChatPeek";
 import { DOCK_FADE, WallpaperUnder } from "../ChatWallpaper";
@@ -90,6 +92,7 @@ export function ChatDock({
   member,
   awayAsk,
   seeAsk,
+  asking,
   runs,
   lineBase,
   consultData,
@@ -211,6 +214,8 @@ export function ChatDock({
     greeting?: ReactNode;
     banner: ReturnType<typeof noAiBanner>;
     awayAsk: ReturnType<typeof useAwayAsk>;
+    /** The conversation's messages, whose waiting requests the dock over the composer draws (`AskDock`). */
+    asking: readonly Message[];
     meId: string | null;
     threadId: string | null;
     channelId: string;
@@ -311,6 +316,12 @@ export function ChatDock({
         {/* People typing or recording, right above the composer: never inside the agents' working line. */}
         {member && !awayAsk && !waitingFirst ? (
           <LiveTypingLine typing={live.typing} meId={meId} threadId={threadId} />
+        ) : null}
+        {/* The requests waiting for me here, over the field and as wide as it (`AskDock`). */}
+        {member ? (
+          <Animated.View style={capsuleRest}>
+            <AskDock messages={asking} />
+          </Animated.View>
         ) : null}
         {org?.deletion ? (
           // Being deleted, it reads as ever and takes no message, nor anyone joining (ADR 0088 §7).

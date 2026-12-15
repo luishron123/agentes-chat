@@ -35,8 +35,8 @@ import {
   isLocalPdf,
   isMediaFile,
   MIN_PHOTO_RATIO,
-  makesSmall,
   mediaViewOf,
+  messagePicture,
   singleImageBox,
   videoBox,
   videoClock,
@@ -189,17 +189,14 @@ export function MessageFiles({ files: all, align = "start", captioned }: FilePos
               siblings: media,
               showList: overflow ? showAlbum : undefined,
             };
-            return tile.video ? (
-              <AlbumVideo key={tile.file.id} {...props} />
-            ) : (
-              <InlineImage key={tile.file.id} {...props} />
-            );
+            const key = lightboxKey(opens);
+            return tile.video ? <AlbumVideo key={key} {...props} /> : <InlineImage key={key} {...props} />;
           }}
         </MediaMosaic>
       ) : only && onlyBox ? (
         <View style={{ width: onlyBox.width }}>
           <InlineImage
-            key={only.file.id}
+            key={pictureKey(only.file.id, only.detail?.shownVersion)}
             {...only}
             opens={media[0] ?? only.file}
             box={onlyBox}
@@ -359,11 +356,10 @@ function InlineImage({
   const { t } = useTranslation();
   const orgId = useOrgId();
   const c = useColors();
-  // Use the current revision returned by the file query. A just-uploaded revision is already in the cache,
-  // so this reads its local copy. Never start a full download while waiting for the thumbnail’s version.
-  const picture = useTilePicture(orgId, detail ? file.id : null, opens.version, {
+  const tile = messagePicture(opens);
+  const picture = useTilePicture(orgId, tile.id, tile.version, {
     points: Math.max(width, height),
-    small: makesSmall(opens.detail, file.title),
+    small: tile.small,
   });
   const { key, source, failed } = picture;
   // Preserve the image’s own shape as the lightbox grows out of the crop.
@@ -437,7 +433,11 @@ function AlbumVideo({ file, detail, box: { width, height }, opens, siblings, pos
   const frame = failedFrame === key ? null : still?.frame;
   const ref = useLightboxTile(key, {
     image: frame ?? null,
-    aspect: pictureRatio(file) ?? null,
+    aspect:
+      pictureRatio(frame) ??
+      pictureRatio(detail?.content.kind === "file" ? detail.content : null) ??
+      pictureRatio(file) ??
+      null,
     radius: 0,
     contain: false,
     video: link.data ? { ...link.data, readAt: link.dataUpdatedAt } : null,

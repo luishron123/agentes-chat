@@ -21,10 +21,8 @@ export const IDLE_PROMPT_MS = 4 * 60_000;
 export const IDLE_LEAVE_MS = 5 * 60_000;
 /** The server hears this device's activity at most this often. */
 export const ACTIVITY_EVERY_MS = 30_000;
-/** A finished caption line stays this long after its last word. */
-export const CAPTION_KEEP_MS = 6_000;
-/** Lines of captions on screen at once. */
-export const CAPTION_LINES = 3;
+/** Caption lines kept: the call's recent lines, scrolled back in their box; older ones are in the recap. */
+export const CAPTION_LINES = 50;
 
 export const personIdentity = (userId: string) => `u:${userId}`;
 export const agentIdentity = (agentId: string) => `a:${agentId}`;
@@ -265,16 +263,12 @@ export interface CaptionLine extends Caption {
   at: number;
 }
 
-/** The captions on screen after `caption` arrives: a line replaced by its own id, the last few kept. */
+/** The captions after `caption` arrives: a line replaced by its own id, the newest `CAPTION_LINES` kept. */
 export function captionsAfter(lines: readonly CaptionLine[], caption: Caption, now: number): CaptionLine[] {
-  const next = lines.filter((l) => l.id !== caption.id && !(l.final && now - l.at > CAPTION_KEEP_MS));
+  const next = lines.filter((l) => l.id !== caption.id);
   if (caption.text.trim()) next.push({ ...caption, at: now });
   return next.slice(-CAPTION_LINES);
 }
-
-/** The lines still worth showing at `now`: a finished one fades after its time. */
-export const captionsAt = (lines: readonly CaptionLine[], now: number) =>
-  lines.filter((l) => !(l.final && now - l.at > CAPTION_KEEP_MS));
 
 /** A call's running time as a clock: "4:07", "1:02:09". */
 export const callClock = (ms: number) => videoClock(ms / 1000);

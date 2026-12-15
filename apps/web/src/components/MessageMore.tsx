@@ -33,10 +33,12 @@ export const messageLink = (
   m: Pick<Message, "id" | "channelId"> & { threadId?: string | null },
 ) => `${origin}${messagePath(orgId, m)}`;
 
+type MessageEntries = (() => MenuEntry[]) | null;
+
 /** "…" on any message: the same list as its right click (`useMessageMenu`'s `more`). */
-export function MessageMoreMenu({ entries }: { entries: MenuEntry[] }) {
+export function MessageMoreMenu({ entries }: { entries: MessageEntries }) {
   const { t } = useTranslation();
-  if (!entries.length) return null;
+  if (!entries) return null;
   return (
     <MoreMenu label={t("channel.more")}>
       <MenuEntries entries={entries} />
@@ -72,7 +74,7 @@ export function PersonMessageActions({
   message: Message;
   authorName: string;
   reactions: MessageReactionState;
-  more: MenuEntry[];
+  more: MessageEntries;
 }) {
   const { t } = useTranslation();
   return (
@@ -273,8 +275,10 @@ export function useMessageMenu(
     ];
   };
   const onContextMenu = contextMenuHandler((e) => entries(selectedTextAt(e.target)));
-  const more = tidy(entries(""));
-  const touch = options.feedback ? tidy(entries("", true)) : more;
+  // Every posted message has reactions and a link. Only local drafts have no menu. Leave translation,
+  // extracting the copyable text and allocating actions to the one open menu.
+  const more = message.local ? null : () => tidy(entries(""));
+  const touch = more && options.feedback ? () => tidy(entries("", true)) : more;
   const dialog = (
     <>
       {saving !== null && (

@@ -520,11 +520,11 @@ html:not([data-pointer]) .rq__more:focus-visible {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* On the face of what opened it, never a gray box of its own. */
+/* On the face of what opened it, never a gray box of its own. Its parts a step of the scale apart. */
 .rq__details {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-3);
   margin-top: 8px;
   font-size: 13px;
   min-width: 0;
@@ -613,13 +613,16 @@ html:not([data-pointer]) .rq__more:focus-visible {
     inset: calc((var(--control-h-sm) - var(--touch-target)) / 2) 0;
   }
 }
-/* A request's ⋯ (`ApprovalMore`): its trigger alone in the row, as tall as the buttons beside it. Its quiet buttons
-   after an item's decision are that row's own, each wrapping to the next line on its own. */
+/* A request's ⋯ (`ApprovalMore`): its trigger alone, as tall as the buttons beside it, never a half of their row. */
 .ap-more {
   display: flex;
 }
-.rq__item-acts > .ap-more {
-  display: contents;
+.rq--ask .rq__foot > .ap-more {
+  flex: none;
+}
+/* Beside it the two decisions share what is left, halves still, until one's words no longer fit. */
+.rq--ask .rq__foot:has(> .ap-more) > :not(.ap-more) {
+  flex-basis: 0;
 }
 /* Its buttons 8 apart, a ghost too: it keeps its own padding instead of reaching into the gap. An item's buttons are
    a kit `.ac-acts`, spaced by it. */
@@ -1155,14 +1158,44 @@ html:not([data-pointer]) .rq__choice:focus-visible {
 .rq__item--done > .rq__result {
   margin-top: 0;
 }
-/* What "Detalhes" opens holds the whole why, in ink, and the quiet "Aprovar sempre" and "Mudar quando perguntar". */
+/* What "Detalhes" opens holds the whole why, in ink. */
 .rq__why-all {
   color: var(--ink2);
   overflow-wrap: anywhere;
 }
-.rq__details > .ap-more:not(:empty) {
-  flex-wrap: wrap;
-  row-gap: var(--space-2);
+/* The message a request's run answers: who wrote it and when, its words as a quote, and the way to it. */
+.rq-trigger {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--line2);
+  min-width: 0;
+}
+.rq-trigger__head {
+  font-size: var(--text-xs);
+  line-height: 18px;
+  color: var(--muted);
+}
+.rq-trigger__text {
+  align-self: stretch;
+  margin: 0;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+/* At the details' size, as a connector's message there: never the conversation's. */
+.rq-trigger__text .md {
+  font-size: var(--text-sm);
+  line-height: 20px;
+}
+.rq-trigger__open {
+  font-size: var(--text-xs);
+  line-height: 18px;
+}
+.rqp > .rq-trigger {
+  margin-top: var(--space-3);
 }
 /* Replaced by the newer request under it: one quiet line, its title and how it ended. */
 .rq__item--replaced .rq__wt b {
@@ -1389,9 +1422,6 @@ html:not([data-pointer]) .rh-intro__preset:focus-visible {
 .rqp__open:hover {
   color: var(--ink);
 }
-.rqp__warning {
-  margin-top: 10px;
-}
 .rqp__ahead {
   margin-top: 8px;
 }
@@ -1430,7 +1460,7 @@ html:not([data-pointer]) .rh-intro__preset:focus-visible {
   align-self: stretch;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-3);
   font-size: 13px;
 }
 /* The decision, held at the pane's foot while the request scrolls under it. */

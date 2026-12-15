@@ -1,6 +1,7 @@
 import {
   addMinutes,
   type CalItem,
+  canEditEvent,
   dayItemsKey,
   dragRange,
   grownHeights,
@@ -134,6 +135,7 @@ export function TimeGrid({
   emptyHint: string | null;
 }) {
   const { t, i18n } = useTranslation();
+  const { org, me } = useOrg();
   const scroller = useRef<HTMLDivElement>(null);
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const gestureRef = useRef<Gesture | null>(null);
@@ -392,6 +394,7 @@ export function TimeGrid({
                         />
                       </div>
                     );
+                  const editable = it.kind === "event" && canEditEvent(org, it.owner, me.user.id);
                   const g = gesture && gesture.item?.key === it.key && gesture.moved ? gesture : null;
                   const top = p.top + (g?.kind === "move" ? g.dMin : 0);
                   const height = Math.max(SNAP_MIN, p.height + (g?.kind === "resize" ? g.dMin : 0));
@@ -420,9 +423,9 @@ export function TimeGrid({
                         onOpenKey(o ? it.key : null);
                       }}
                       details={details(it)}
-                      onPointerDown={(e) => startMove(e, it, i, "move")}
+                      onPointerDown={editable ? (e) => startMove(e, it, i, "move") : undefined}
                       resizeHandle={
-                        it.kind === "event" ? (
+                        editable ? (
                           <span
                             className="cal-chip__resize"
                             aria-hidden="true"

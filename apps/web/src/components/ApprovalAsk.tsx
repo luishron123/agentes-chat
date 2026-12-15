@@ -2,8 +2,10 @@ import {
   type Agent,
   type Approval,
   type Member,
+  useAgents,
   useApprovals,
   useApprovalsDeciding,
+  useApprovalTrigger,
   useRoles,
   useRoutineZone,
 } from "@agenteschat/client";
@@ -40,11 +42,13 @@ import {
   requesterDecidesLine,
 } from "@agenteschat/client/lib/approval-words";
 import { daysBetween, formatTime, nextLabel, whenAt } from "@agenteschat/client/lib/format";
+import { messagePath } from "@agenteschat/client/lib/message-links";
 import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
 import { Button, cx, Icon, type IconName } from "@agenteschat/ui";
 import type { TFunction } from "i18next";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AppLink } from "@/chat/AppLink";
 import { AheadLine, ApprovalMore, CancelAhead } from "@/components/ApprovalItem";
 import { hasOwnMark } from "@/components/ConnectorIcon";
 import { useOrg } from "@/components/org-context";
@@ -196,12 +200,7 @@ export function ApprovalAsk({
   const waits = approvalWaitsFor(approval, ownerName);
   const glance = useApprovalGlance(approval);
   if (!pending) return <ApprovalDecided approval={approval} agent={agent} members={members} summary={summary} />;
-  const details = (
-    <>
-      <ApprovalDetails approval={approval} glance={glance} why={why} face={!summary} />
-      {approval.canDecide && <ApprovalMore approval={approval} agent={agent} inline />}
-    </>
-  );
+  const details = <ApprovalDetails approval={approval} glance={glance} why={why} members={members} face={!summary} />;
   return (
     <RequestCard
       id={approval.id}
@@ -217,9 +216,8 @@ export function ApprovalAsk({
         where: glance.card.card ?? undefined,
         mark: glance.card.marked ? <ConnectorMark approval={approval} /> : undefined,
       }}
-      // The reason expands in place. A pending request keeps its risk visible before opening the details.
+      // The reason expands in place; its one warning is in the details and on the approve button's tip.
       lead={summary ? undefined : (why ?? undefined)}
-      warning={summary ? undefined : glance.warning}
       headless={summary}
       details={details}
       body={<AheadLine approval={approval} className="ap-ask__ahead" />}
@@ -232,6 +230,7 @@ export function ApprovalAsk({
             <Button size="sm" onClick={() => setRefusing(true)}>
               {t("approval.refuse")}
             </Button>
+            <ApprovalMore approval={approval} agent={agent} />
           </>
         )
       }
@@ -244,19 +243,21 @@ export function ApprovalAsk({
 }
 
 /**
- * What "Ver detalhes" opens on a waiting request: the agent's whole why and the one warning worth saying where the
- * card's face doesn't already say them (`face`: its lead opens whole and its warning is on it), what it will write
- * (an email as it goes out), the exact action, where it came from and who else may decide.
+ * What "Ver detalhes" opens on a request: the agent's whole why where the card's face doesn't already open it (`face`),
+ * the one warning worth saying, the message its run answers, what it will write (an email as it goes out), the exact
+ * action, where it came from and who else may decide.
  */
 function ApprovalDetails({
   approval,
   glance,
   why,
+  members,
   face = false,
 }: {
   approval: Approval;
   glance: ReturnType<typeof useApprovalGlance>;
   why: string | null;
+  members: Map<string, Member>;
   face?: boolean;
 }) {
   const { t } = useTranslation();
@@ -267,7 +268,8 @@ function ApprovalDetails({
   return (
     <>
       {why && !face && <p className="rq__origin rq__why-all">{inlineWords(why, "rq-w")}</p>}
-      {!face && !decided && <ApprovalWarningLine warning={glance.warning} />}
+      {!decided && <ApprovalWarningLine warning={glance.warning} />}
+      <ApprovalTriggerQuote approval={approval} members={members} />
       <ApprovalPreview approval={approval} />
       {glance.change && <ApprovalChange change={glance.change} />}
       <ExactAction
@@ -328,7 +330,7 @@ function ApprovalDecided({
       }}
       lead={summary ? undefined : (why ?? undefined)}
       headless={summary}
-      details={<ApprovalDetails approval={approval} glance={glance} why={why} face={!summary} />}
+      details={<ApprovalDetails approval={approval} glance={glance} why={why} members={members} face={!summary} />}
       more={t("common.details")}
       moreName={t("approval.requestDetails")}
       what={glance.title}
@@ -382,6 +384,43 @@ function endNotes(t: TFunction, locale: string, approval: Approval, zone: string
         : aheadEndLine(t, approval),
     approval.reason ? t("approval.reasonLine", { reason: approval.reason }) : null,
   ].filter((l): l is string => Boolean(l));
+}
+
+/**
+ * The message a request's run answers (`trigger`, read on its own), quoted with who wrote it and when, and "Abrir na
+ * conversa" at that message: what led to the request, to read in its thread. Nothing for a request with none (a
+ * mission's) or in a conversation the viewer doesn't read.
+ */
+export function ApprovalTriggerQuote({ approval, members }: { approval: Approval; members: Map<string, Member> }) {
+  const { t, i18n } = useTranslation();
+  const { org } = useOrg();
+  const trigger = useApprovalTrigger(org.id, approval.id, Boolean(approval.runId)).data;
+  const agents = useAgents(org.id, trigger?.author.type === "agent").data;
+  if (!trigger) return null;
+  const { type, id } = trigger.author;
+  const name =
+    type === "person" && id
+      ? members.get(id)?.name
+      : type === "agent"
+        ? agents?.find((a) => a.id === id)?.name
+        : undefined;
+  return (
+    <figure className="rq-trigger">
+      <figcaption className="rq-trigger__head">
+        {name ? t("approval.trigger.from", { name }) : t("approval.trigger.plain")}
+        {` · ${whenAt(t, i18n.language, trigger.at)}`}
+      </figcaption>
+      <blockquote className="rq-trigger__text">
+        <Markdown source={trigger.text} variant="message" excerpt />
+      </blockquote>
+      <AppLink
+        path={messagePath(org.id, { id: trigger.messageId, channelId: trigger.channelId, threadId: trigger.threadId })}
+        className="rq-trigger__open ac-link ac-link--muted"
+      >
+        {t("approval.trigger.open")}
+      </AppLink>
+    </figure>
+  );
 }
 
 /**
@@ -613,7 +652,7 @@ function GroupItem({
       </RequestMore>
       {open && (
         <div className="rq__details">
-          <ApprovalDetails approval={approval} glance={glance} why={why} />
+          <ApprovalDetails approval={approval} glance={glance} why={why} members={members} />
           <AheadLine approval={approval} className="ap-ask__ahead" />
           {approval.canDecide &&
             (refusing ? (
@@ -624,7 +663,7 @@ function GroupItem({
                 <Button size="sm" onClick={() => setRefusing(true)}>
                   {t("approval.refuse")}
                 </Button>
-                <ApprovalMore approval={approval} agent={agent} also={also} always={always} inline />
+                <ApprovalMore approval={approval} agent={agent} also={also} always={always} />
               </div>
             ))}
         </div>

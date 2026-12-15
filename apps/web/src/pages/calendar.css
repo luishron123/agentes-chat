@@ -629,18 +629,14 @@ html:not([data-pointer]) .cal-chip:focus-visible {
 .cal-details {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1h);
+  overflow-wrap: anywhere;
 }
-.cal-details .ac-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-/* Whose it is, first: the face, the name, the role ("Atlas · Ops"), as the item opens with the face. */
+/* A reminder's agent or task's assignee. */
 .cal-details__owner {
   --who-face: 24px;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-sm);
   line-height: 24px;
   color: var(--ink2);
 }
@@ -648,26 +644,77 @@ html:not([data-pointer]) .cal-chip:focus-visible {
   font-weight: 600;
 }
 .cal-details__title {
-  font-size: 15px;
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--ink);
 }
-/* An icon and a value that may wrap (a long link): the icon stays on the first line (`.ac-iconline`). */
-.cal-details__row {
-  gap: 6px;
-  min-width: 0;
-  overflow-wrap: anywhere;
+.cal-pop:has(> .cal-event) {
+  width: min(360px, calc(100vw - var(--space-6)));
 }
-.cal-details__row > :last-child {
+.cal-event {
+  gap: var(--space-3);
+  font-size: var(--text-md);
+  color: var(--ink2);
+}
+.cal-event__head,
+.cal-event__reply {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.cal-event__head {
+  align-items: flex-start;
+  margin-top: calc(-1 * var(--popover-in));
+}
+.cal-event__title {
+  margin: 0;
+  padding-top: var(--space-1);
   min-width: 0;
+  font-size: var(--text-h3);
+  font-weight: 700;
+  line-height: var(--space-6);
+  color: var(--ink);
+}
+.cal-event__facts,
+.cal-event__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+/* An icon and a value that may wrap (a long link): the icon stays on the first line. */
+.cal-details__row {
+  gap: var(--space-2);
+  min-width: 0;
+}
+.cal-event__description {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.cal-event__group .cal-details__owner,
+.cal-details__people li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+.cal-event__group .cal-details__owner {
+  color: var(--muted);
 }
 .cal-details__people {
   list-style: none;
-  margin: 4px 0 0;
+  margin: 0;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 12px;
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+}
+.cal-event__reply {
+  flex-wrap: wrap;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 .cal-details__actions {
   display: flex;
@@ -675,7 +722,7 @@ html:not([data-pointer]) .cal-chip:focus-visible {
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-top: 6px;
+  margin-top: var(--space-1h);
 }
 .cal-details__actions .ac-link {
   margin-right: auto;
@@ -943,24 +990,44 @@ html:not([data-pointer]) .cal-mini__day:focus-visible {
 .ac-dialog__body.cal-series {
   gap: 8px;
 }
-.cal-form__switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--ink2);
-  cursor: pointer;
+.cal-form__schedule {
+  display: grid;
+  gap: var(--space-3);
 }
 .cal-form__when {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 12px;
+  grid-template-columns: fit-content(25%) minmax(0, 1fr) minmax(0, 7em);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  overflow-wrap: anywhere;
+}
+.cal-form__when[data-allday] {
+  grid-template-columns: fit-content(25%) minmax(0, 1fr);
+}
+.cal-form__options,
+.cal-form__switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.cal-form__options {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.cal-form__switch {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink2);
+  cursor: pointer;
+}
+.cal-form__extras {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-6);
 }
 .cal-form__repeat {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15em), 1fr));
+  gap: var(--form-gap) var(--space-3);
 }
 @media (max-width: 640px) {
   .cal-page__header {
@@ -980,7 +1047,8 @@ html:not([data-pointer]) .cal-mini__day:focus-visible {
     overflow-wrap: anywhere;
   }
   .cal-form__when {
-    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    grid-template-columns: fit-content(22%) minmax(0, 1fr) minmax(0, 5.5em);
   }
 }
 

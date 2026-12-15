@@ -18,6 +18,9 @@
   --line: rgba(23, 23, 22, 0.07);
   --line2: rgba(23, 23, 22, 0.12);
   --line-strong: #82827d;
+  --field-line: rgba(23, 23, 22, 0.13);
+  --field-highlight: transparent;
+  --field-shade: transparent;
   --ink: #151514;
   --ink2: #2a2a28;
   --muted: #5c5c58;
@@ -61,12 +64,15 @@
   --side-chosen: color-mix(in srgb, var(--ink) 14%, var(--side));
   --glass: rgba(30, 30, 28, 0.86);
   --glass-solid: #1e1e1c;
-  /* Edges carry the shapes here, where shadows don't read: a hairline about 1.5:1 on every surface, a strong separator
-     2:1, a control's edge and the focus ring 3:1 even on a chosen row or a hover plate. The two grays for words keep
-     4.5:1 on a hover plate inside a dialog, with a visible step between them. */
+  /* Hairlines about 1.5:1 on every surface, separators 2:1, strong edges and the focus ring 3:1 even on a chosen row
+     or a hover plate. Both grays for words keep 4.5:1 on a hover plate inside a dialog. */
   --line: rgba(255, 255, 255, 0.14);
   --line2: rgba(255, 255, 255, 0.22);
   --line-strong: #7a7a74;
+  /* Fields catch the light along the top, with a narrow shade under the face. */
+  --field-line: rgba(255, 255, 255, 0.07);
+  --field-highlight: rgba(255, 255, 255, 0.035);
+  --field-shade: rgba(0, 0, 0, 0.32);
   --ink: #efefec;
   --ink2: #d6d6d2;
   --muted: #aaaaa5;

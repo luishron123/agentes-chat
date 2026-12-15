@@ -127,7 +127,10 @@ describe("Issues (board and list)", () => {
     // height and the page scrolls down to it (over-pages.css), with nothing for its columns to run over.
     let el: Element | null = document.querySelector(".issues-boardframe.page-split");
     expect(el).toBeTruthy();
-    for (; el && !el.matches(".shell__main"); el = el.parentElement) expect(el.nextElementSibling).toBeNull();
+    for (; el && !el.matches(".shell__main"); el = el.parentElement) {
+      expect(el.nextElementSibling).toBeNull();
+      expect(el.parentElement?.hasAttribute("data-has-split")).toBe(true);
+    }
   });
 
   test("a click opens the details dialog (kept in the URL); Escape closes it", async () => {
@@ -1208,10 +1211,9 @@ describe("Calendário", () => {
     await click(screen().getByRole("button", { name: "Daily de produto, 10:00–11:00" }));
     await settle(2);
     const details = screen().getByRole("region", { name: "Daily de produto" });
-    // Whose it is, first: who made it, their face and name.
-    const owner = details.firstElementChild as HTMLElement;
-    expect(owner.querySelector(".ac-who > .ac-avatar")?.getAttribute("data-kind")).toBe("person");
-    expect(owner.querySelector(".ac-who > b")?.textContent).toBe("Walter");
+    expect(within(details).getByRole("heading", { name: "Daily de produto" })).toBeTruthy();
+    const owner = within(details).getByText("Organizado por Walter");
+    expect(owner.parentElement?.querySelector(".ac-avatar")?.getAttribute("data-kind")).toBe("person");
     expect(within(details).getByRole("button", { name: "Editar" })).toBeTruthy();
     await act(async () => fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" }));
     await settle(2);

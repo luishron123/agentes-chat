@@ -10,7 +10,6 @@ import {
   type ItemSource,
   isBarItem,
   itemOwners,
-  myRsvp,
   onDay,
   rangeLabel,
   sameDay,
@@ -23,6 +22,7 @@ import {
   viewDays,
   viewRange,
 } from "@agenteschat/client/lib/calendar";
+import type { EventDraft, EventSave } from "@agenteschat/client/lib/calendar-form";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { dateOnly, formatTime, joinNames, toYmd } from "@agenteschat/client/lib/format";
 import { can } from "@agenteschat/client/lib/permissions";
@@ -30,6 +30,8 @@ import { browserTimezone } from "@agenteschat/client/lib/routines";
 import {
   ApprovalCard,
   Button,
+  Dialog,
+  DialogFooter,
   FilterToggle,
   Icon,
   type IconName,
@@ -53,7 +55,8 @@ import { AgendaView } from "@/components/calendar/AgendaView";
 import { CalendarHeader } from "@/components/calendar/CalendarHeader";
 import { DayRoutines } from "@/components/calendar/DayRoutines";
 import { dayLabel, ItemDetails } from "@/components/calendar/EventChip";
-import { EventDialog, type EventDraft, type EventSave } from "@/components/calendar/EventDialog";
+import { EventDetails } from "@/components/calendar/EventDetails";
+import { EventDialog } from "@/components/calendar/EventDialog";
 import { MiniMonth } from "@/components/calendar/MiniMonth";
 import { MonthView } from "@/components/calendar/MonthView";
 import { Owners } from "@/components/calendar/Owners";
@@ -88,6 +91,7 @@ const ALL_SOURCES: Filters = { person: true, agent: true, reminder: true, deadli
 /** A pending edit or delete of a recurring event: which occurrences? */
 interface SeriesAsk {
   action: "edit" | "delete";
+  changesRule?: boolean;
   run: (scope: SeriesScope) => void;
 }
 
@@ -104,7 +108,7 @@ const shortcutsFree = (e: KeyboardEvent) => {
 /** The agenda starts on the chosen day. An invitation still opens its event in the week grid. */
 export function CalendarPage({ day, zone, view: requested }: CalendarLocation & { view?: CalendarView }) {
   const { t, i18n } = useTranslation();
-  const { org, me } = useOrg();
+  const { org } = useOrg();
   const toast = useToast();
   const actors = useActors();
   const navigate = useNavigate();
@@ -144,8 +148,9 @@ export function CalendarPage({ day, zone, view: requested }: CalendarLocation & 
   // Whose items are hidden (Agentes e pessoas), by `actorKey`.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<{ draft: EventDraft | null; event: CalendarEvent | null } | null>(null);
+  const [dialog, setDialog] = useState<EventDraft | CalendarEvent | null>(null);
   const [ask, setAsk] = useState<SeriesAsk | null>(null);
+  const [deleting, setDeleting] = useState<CalendarEvent | null>(null);
 
   // The current-time line moves every minute.
   useEffect(() => {
@@ -196,7 +201,7 @@ export function CalendarPage({ day, zone, view: requested }: CalendarLocation & 
 
   const newAt = (day: Date) => {
     const start = addMinutes(startOfDay(day), 9 * 60);
-    setDialog({ draft: { start, end: addMinutes(start, 30) }, event: null });
+    setDialog({ start, end: addMinutes(start, 30) });
   };
   // Keyboard: ←/→ (↑/↓ by week), N, T.
   useEffect(() => {
@@ -221,8 +226,8 @@ export function CalendarPage({ day, zone, view: requested }: CalendarLocation & 
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const save = ({ input, patch }: EventSave) => {
-    const editing = dialog?.event;
+  const save = ({ input, patch, changesRule }: EventSave) => {
+    const editing = dialog && "id" in dialog ? dialog : null;
     const done = (msg: string) => () => {
       toast.show(msg);
       setDialog(null);
@@ -242,6 +247,7 @@ export function CalendarPage({ day, zone, view: requested }: CalendarLocation & 
     if (isSeries(editing)) {
       setAsk({
         action: "edit",
+        changesRule,
         run: (scope) =>
           action.mutate(
             { type: "update", id, patch, series: seriesOf(editing, scope) },
@@ -261,14 +267,12 @@ export function CalendarPage({ day, zone, view: requested }: CalendarLocation & 
     if (isSeries(e)) setAsk({ action: "edit", run });
     else run();
   };
-  const remove = (item: CalItem) => {
-    const e = events.get(item.key);
-    if (!e) return;
-    setOpenKey(null);
+  const remove = (e: CalendarEvent) => {
+    onOpenKey(null);
     const run = (scope?: SeriesScope) =>
       action.mutate({ type: "remove", id: e.id, ...(scope ? { series: seriesOf(e, scope) } : {}) });
     if (isSeries(e)) setAsk({ action: "delete", run });
-    else run();
+    else setDeleting(e);
   };
   const cancelReminder = (id: string) => {
     setOpenKey(null);
@@ -280,37 +284,31 @@ export function CalendarPage({ day, zone, view: requested }: CalendarLocation & 
       },
     );
   };
-  const respond = (item: CalItem, status: "accepted" | "declined") => {
-    const e = events.get(item.key);
-    if (!e) return;
-    action.mutate(
-      { type: "respond", id: e.id, status },
-      { onError: (error) => toast.show(errorText(t, error, i18n.language), "error") },
+  const details = (item: CalItem) => {
+    const event = item.kind === "event" ? events.get(item.key) : undefined;
+    if (!event)
+      return (
+        <ItemDetails
+          item={item}
+          onCancel={item.reminderId && item.canCancel ? () => cancelReminder(item.reminderId as string) : undefined}
+        />
+      );
+    return (
+      <EventDetails
+        item={item}
+        event={event}
+        viewZone={viewZone}
+        onClose={() => onOpenKey(null)}
+        onEdit={() => {
+          onOpenKey(null);
+          setDialog(event);
+        }}
+        onDelete={() => remove(event)}
+        responding={action.isPending && action.variables?.type === "respond" && action.variables.id === event.id}
+        onRespond={(status) => action.mutate({ type: "respond", id: event.id, status })}
+      />
     );
   };
-  const rsvpOf = (item: CalItem) => {
-    const e = item.kind === "event" ? events.get(item.key) : undefined;
-    const status = myRsvp(e, me.user.id);
-    if (!e || !status) return undefined;
-    const answers = new Map(e.rsvp.filter((r) => r.type === "person").map((r) => [r.id, r.status]));
-    return { status, answers, onRespond: (next: "accepted" | "declined") => respond(item, next) };
-  };
-  const details = (item: CalItem) => (
-    <ItemDetails
-      item={item}
-      rsvp={rsvpOf(item)}
-      onEdit={
-        item.kind === "event"
-          ? () => {
-              setOpenKey(null);
-              setDialog({ draft: null, event: events.get(item.key) ?? null });
-            }
-          : undefined
-      }
-      onDelete={item.kind === "event" ? () => remove(item) : undefined}
-      onCancel={item.reminderId && item.canCancel ? () => cancelReminder(item.reminderId as string) : undefined}
-    />
-  );
   const inGrid = items.filter((it) => days.some((d) => onDay(it, d)));
   const posts = can(org, "post");
   const mayCreateRoutine = actors.dir.agents.some((a) => createsRoutinesFor(a));
@@ -517,7 +515,7 @@ export function CalendarPage({ day, zone, view: requested }: CalendarLocation & 
               onOpenKey={onOpenKey}
               details={details}
               onCreate={(r) => {
-                if (posts) setDialog({ draft: { start: fromView(r.start), end: fromView(r.end) }, event: null });
+                if (posts) setDialog(r);
               }}
               onMove={move}
               onFocusDay={setFocus}
@@ -639,17 +637,39 @@ export function CalendarPage({ day, zone, view: requested }: CalendarLocation & 
       )}
       {dialog && (
         <EventDialog
-          open
-          draft={dialog.draft}
-          event={dialog.event}
+          initial={dialog}
+          viewZone={viewZone}
           onClose={() => setDialog(null)}
           onSave={save}
           saving={action.isPending}
         />
       )}
+      {deleting && (
+        <Dialog
+          open
+          size="sm"
+          title={t("calendar.deleteAsk")}
+          description={deleting.title}
+          onOpenChange={(o) => !o && setDeleting(null)}
+        >
+          <DialogFooter>
+            <Button onClick={() => setDeleting(null)}>{t("common.cancel")}</Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                action.mutate({ type: "remove", id: deleting.id });
+                setDeleting(null);
+              }}
+            >
+              {t("calendar.delete")}
+            </Button>
+          </DialogFooter>
+        </Dialog>
+      )}
       <SeriesPrompt
         open={Boolean(ask)}
         action={ask?.action ?? "edit"}
+        changesRule={ask?.changesRule}
         onCancel={() => setAsk(null)}
         onPick={(scope) => {
           ask?.run(scope);

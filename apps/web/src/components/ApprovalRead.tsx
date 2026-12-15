@@ -21,7 +21,13 @@ import { nextLabel, upcomingAt, upperFirst, whenAt } from "@agenteschat/client/l
 import { Button, Locked } from "@agenteschat/ui";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { ApprovalChange, ApprovalWarningLine, useApprovalGlance, useOwnerName } from "@/components/ApprovalAsk";
+import {
+  ApprovalChange,
+  ApprovalTriggerQuote,
+  ApprovalWarningLine,
+  useApprovalGlance,
+  useOwnerName,
+} from "@/components/ApprovalAsk";
 import { AheadLine, ApprovalMore, CancelAhead } from "@/components/ApprovalItem";
 import { EmailLetter } from "@/components/EmailLetter";
 import { useOrg } from "@/components/org-context";
@@ -33,8 +39,9 @@ import "./request-card.css";
 
 /**
  * A request open in the inbox (ADR 0273), in the read every inbox item has: who asks and where, the action with its
- * object as the title, where it acts (and a link to it), the one warning, the agent's why, then the whole text it will
- * write (or the email as it goes out), its details folded, "Next time", and the decision held at the pane's foot.
+ * object as the title, where it acts (and a link to it), the agent's why, the message its run answers (with a way to
+ * it), then the whole text it will write (or the email as it goes out), its details folded (the one warning first),
+ * "Next time", and the decision held at the pane's foot.
  * No countdown: when it runs out is in its details. Decided, the same read says who decided and when in the decision's place.
  */
 export function ApprovalRead({
@@ -108,9 +115,9 @@ export function ApprovalRead({
           )}
         </p>
       )}
-      {pending && <ApprovalWarningLine warning={glance.warning} className="rqp__warning" />}
       {why && <p className="ib-read__say">{inlineWords(why, "rqp")}</p>}
       <AheadLine approval={approval} className="rqp__ahead" />
+      <ApprovalTriggerQuote approval={approval} members={members} />
       {approval.email ? (
         <section className="rqp__sec">
           <EmailLetter email={approval.email} full />
@@ -126,6 +133,7 @@ export function ApprovalRead({
         </RequestMore>
         {open && (
           <div className="rqp__details">
+            {pending && <ApprovalWarningLine warning={glance.warning} />}
             <ExactAction approval={approval} without={[glance.change?.key, ...approvalSaidKeys(approval)]} />
             {origin && <p className="rq__origin">{tt(origin.key, origin.values)}</p>}
             {requester && <p className="rq__origin">{requester}</p>}
@@ -148,7 +156,7 @@ export function ApprovalRead({
                 <RefuseBox approval={approval} agent={agent} onCancel={() => setRefusing(false)} />
               ) : (
                 <div className="rqp__acts">
-                  <ApproveButton approval={approval} />
+                  <ApproveButton approval={approval} tip={glance.risk} />
                   <Button size="sm" onClick={() => setRefusing(true)}>
                     {t("approval.refuse")}
                   </Button>

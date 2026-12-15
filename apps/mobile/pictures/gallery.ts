@@ -28,7 +28,10 @@ export async function demoGallery(api: ApiClient) {
 }
 
 /** The real thumbnail and viewer paths, with small, deterministic pictures even on an offline device. */
-export async function drawGallery(api: ApiClient, { pictures, note }: NonNullable<World["gallery"]>) {
+export async function drawGallery(
+  api: ApiClient,
+  { pictures, note, channelId = ENG_ID }: NonNullable<World["gallery"]>,
+) {
   const ids: Record<string, string> = {};
   for (const [key, source] of Object.entries(pictures)) {
     const svg = Skia.SVG.MakeFromString(source);
@@ -41,7 +44,7 @@ export async function drawGallery(api: ApiClient, { pictures, note }: NonNullabl
     await image.write(bytes);
     const part = uploadPart({ uri: image.uri, name, type: "image/png" });
     Object.assign(part, { size: bytes.length });
-    const file = await api.artifacts.upload(ORG_ID, part, { channelId: ENG_ID });
+    const file = await api.artifacts.upload(ORG_ID, part, { channelId });
     rememberLocalCopy(ORG_ID, key, image.uri, file.version);
     rememberLocalCopy(ORG_ID, key, image.uri);
     ids[key] = file.id;
@@ -51,7 +54,7 @@ export async function drawGallery(api: ApiClient, { pictures, note }: NonNullabl
     await file.write(note.text);
     const part = uploadPart({ uri: file.uri, name: note.name, type: "text/plain" });
     Object.assign(part, { size: file.size, text: () => file.text() });
-    const uploaded = await api.artifacts.upload(ORG_ID, part, { channelId: ENG_ID });
+    const uploaded = await api.artifacts.upload(ORG_ID, part, { channelId });
     rememberLocalCopy(ORG_ID, note.id, file.uri);
     ids[note.id] = uploaded.id;
   }

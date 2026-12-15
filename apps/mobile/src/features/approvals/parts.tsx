@@ -316,10 +316,10 @@ const WARNING_ICON: Record<ApprovalWarning, IconName> = {
 };
 
 /**
- * A request's warning (`approvalWarning`, ADR 0273) lines up with its reason in chat. The sheet adds the mark.
+ * A request's warning (`approvalWarning`, ADR 0273) on its sheet, its mark before it; never on the card in chat.
  * What leaves a personal workspace (ADR 0159) goes to someone else.
  */
-export function ApprovalWarningLine({ approval: a, large = false }: { approval: Approval; large?: boolean }) {
+export function ApprovalWarningLine({ approval: a }: { approval: Approval }) {
   const { t } = useTranslation();
   const c = useColors();
   const personal = isPersonal(useOrg().org);
@@ -328,13 +328,6 @@ export function ApprovalWarningLine({ approval: a, large = false }: { approval: 
   const key = found.warning === "leaves" && personal ? "leavesPersonal" : found.warning;
   const color = found.tone === "warn" ? c.amberInk : c.muted;
   const words = t(`approval.warning.${key}`);
-  if (!large) {
-    return (
-      <Text variant="footnote" style={{ color }} textBreakStrategy="balanced" lineBreakStrategyIOS="standard">
-        {words}
-      </Text>
-    );
-  }
   return (
     // Its mark on the words' first line, also when they wrap.
     <View style={styles.warning}>

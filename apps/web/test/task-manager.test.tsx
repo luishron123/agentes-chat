@@ -582,7 +582,7 @@ describe("the task manager page", () => {
     expect(await menuItems(rowOf("Backups"))).not.toContain("Abrir na conversa");
     const row = rowOf("Corrigir o link de cancelar");
     // One button, its words on hover and, with the task's, for screen readers.
-    const acts = [...row.querySelectorAll(".tm-cell--act button")];
+    const acts = [...row.querySelectorAll(":scope > .tm-cell--act button")];
     expect(acts.map((b) => [b.getAttribute("title"), b.getAttribute("aria-label")])).toEqual([
       ["Mais ações", "Mais ações: Corrigir o link de cancelar"],
     ]);
@@ -1905,6 +1905,7 @@ describe("the stopped notice in the conversation", () => {
     state.messages.push(notice({ byUserId: "u-walter", byName: "Walter" }));
     await open(state, `dm/agent/${ADA_ID}`);
     const line = document.querySelector(".cn-stopped") as HTMLElement;
+    expect(line.matches('.channel__messages > .cn-pill[data-message-id="m-stopped"]')).toBe(true);
     expect(line.textContent).toContain("Você parou a Ada");
     expect(line.textContent).not.toContain("Motivo");
     expect(within(line).queryByRole("button")).toBeNull();

@@ -213,6 +213,20 @@ describe("what a row chooses and saves", () => {
     // A model the catalog doesn't list takes up to high; Claude 5.5's row lists every level.
     expect(aiChoiceEfforts(k, "claude-a", [])).toEqual(["low", "medium", "high"]);
     expect(aiChoiceEfforts(k, "claude-opus-5-5", [])).toEqual(["low", "medium", "high", "xhigh", "max"]);
+    const custom = "custom:key1:flash";
+    expect(
+      aiChoiceEfforts(
+        k,
+        custom,
+        [],
+        [
+          { id: "custom:key2:flash", efforts: ["medium"] },
+          { id: custom, efforts: ["low", "high", "max"] },
+        ],
+      ),
+    ).toEqual(["low", "high", "max"]);
+    expect(aiChoiceEfforts(k, custom, [], [{ id: custom, efforts: [] }])).toEqual([]);
+    expect(aiChoiceEfforts(k, custom, [], [{ id: custom }])).toEqual(["low", "medium", "high"]);
   });
 
   test("the dialog joins the selected login's own models to the hub and does not carry over an unavailable model", () => {

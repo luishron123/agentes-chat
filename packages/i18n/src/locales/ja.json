@@ -5521,6 +5521,15 @@
     "seeChange": "変更を見る",
     "seeScreen": "画面を見る",
     "otherAnswer": "別の回答",
+    "dock": {
+      "label_other": "あなたを待っているリクエスト {{count}} 件",
+      "count": "{{at}} / {{count}}",
+      "previous": "前のリクエスト",
+      "next": "次のリクエスト",
+      "fold": "リクエストを折りたたむ",
+      "unfold": "リクエストを開く",
+      "below": "表示"
+    },
     "bar": {
       "approval": "<b>{{name}}</b>があなたの承認を待っています",
       "secret": "<b>{{name}}</b>がシークレットを待っています",
@@ -5570,6 +5579,11 @@
     "askPlainOther": "続けるには承認が必要です:",
     "seeDetails": "詳細を見る",
     "hideDetails": "詳細を隠す",
+    "trigger": {
+      "from": "{{name}}への返信",
+      "plain": "メッセージへの返信",
+      "open": "会話で開く"
+    },
     "command": "コマンド",
     "commandIn": "{{language}} のコマンド",
     "notNow": "今はしない",
@@ -7040,10 +7054,39 @@
     "archive": {
       "action": "{{name}}をアーカイブ",
       "button": "アーカイブ",
-      "help": "エージェント一覧とチャンネルから外れ、ルーティンは停止します。会話、メモリ、履歴は残ります。",
+      "help": "チームから外れます。ルーティン、タスク、チャンネルを誰が引き継ぐか選べます。会話とメモリは残ります。",
       "title": "{{name}}をアーカイブしますか？",
       "text": "{{name}}はエージェント一覧とチャンネルから外れ、ルーティンは停止します。会話、メモリ、履歴は残ります。",
-      "done": "{{name}}をアーカイブしました。"
+      "done": "{{name}}をアーカイブしました。",
+      "intro": "{{name}}はチームから外れます。{{name}}に依存しているものをどうするか選んでください。",
+      "alone": "{{name}}はチームから外れます。{{name}}に依存しているものはありません。",
+      "kept": "メモリ、会話、アプリ、キー、コンピューター、サインインは残ります。アーカイブを解除するとすべて戻ります。",
+      "handTo": "{{name}}に引き継ぐ",
+      "takesOver": "{{name}}が担当",
+      "keepPaused": "一時停止のままにする",
+      "unassigned": "担当者なしにする",
+      "nobody": "なし",
+      "who": "引き継ぎ先: {{group}}",
+      "routinesKept_other": "{{count}}件のルーティンは一時停止のままです。",
+      "groups": {
+        "routines": "ルーティン",
+        "widgets": "ダッシュボードのウィジェット",
+        "tasks": "未完了のタスク",
+        "channels": "チャンネル",
+        "approvals": "承認待ち"
+      },
+      "widgetsOn_other": "{{boards}}のダッシュボード上",
+      "widgetsAny": "ワークスペースのダッシュボード上",
+      "channelsLeads": "{{channels}}を担当",
+      "channelsAnswers": "{{channels}}で作業",
+      "channelsBoth": "{{leads}}を担当し、{{answers}}で作業",
+      "approvalsText": "まだ誰も判断していないリクエスト",
+      "surfacesText_other": "{{accounts}}は応答しなくなります",
+      "outcome": {
+        "widgets": "ルーティンと一緒に移ります",
+        "approvals": "キャンセルされます",
+        "surfaces": "一時停止のままです"
+      }
     },
     "delete": {
       "action": "{{name}}を削除",
@@ -10806,7 +10849,10 @@
     "confirmed": "予定を作成し、招待を送信しました。",
     "proposalDismissed": "提案を見送りました",
     "proposalWaits": "{{name}}さんがこの予定を確定します。",
+    "organizer": "主催者は{{name}}さんです",
+    "deleteAsk": "この予定を削除しますか？",
     "rsvp": {
+      "going": "参加しますか？",
       "accept": "参加する",
       "decline": "参加しない",
       "accepted": "参加",
@@ -10858,7 +10904,13 @@
       "endTime": "終了",
       "timeInvalid": "終了は開始より後にしてください。",
       "repeat": "繰り返し",
+      "noRepeat": "繰り返しなし",
+      "customRepeat": "繰り返しのカスタマイズ",
+      "applyRepeat": "繰り返しを適用",
       "participants": "参加者",
+      "addGuest": "追加",
+      "addLocation": "場所またはリンクを追加",
+      "addDescription": "説明を追加",
       "participantsSearch": "人とエージェントを検索",
       "participantsEmpty": "その名前の人はいません。",
       "location": "場所またはリンク",
@@ -13747,9 +13799,14 @@
     "s3": "独自のストレージ",
     "s3Text": "Cloudflare R2、Amazon S3、Backblaze B2、またはその他のS3互換ストレージ。",
     "current": "使用中",
+    "split": {
+      "files": "ファイル",
+      "computer": "ワークスペースのコンピューター"
+    },
     "computer": {
       "title": "ワークスペースのコンピューター",
       "used": "{{size}} 中 {{used}} 使用中",
+      "inUse": "{{used}} 使用中",
       "bar": "ワークスペースのコンピューターのディスク",
       "measuring": "容量の内訳を測定しています。",
       "part": {
@@ -13763,7 +13820,7 @@
       },
       "full": "空きが残り {{free}} です。エージェントがキャッシュと一時ファイルを消去し、使われていないものを削除できます。",
       "ask": "ワークスペースのコンピューターの空き容量を増やしてください。キャッシュと一時ファイル（パッケージマネージャー、ブラウザー、ビルドツール）、誰も使っていない node_modules フォルダーとコンテナイメージを消去してから、ほかに容量を多く使っているものを教えてください。",
-      "bigger": "別のプランには{{gb}} GBのディスクが付いています。"
+      "bigger": "別のプランには{{gb}} GBのストレージが付いています。"
     },
     "usage": {
       "files": "ファイル{{size}}",
@@ -17260,7 +17317,8 @@
       "undoForbidden": "元に戻せるのは、エージェントが作業した相手、そのオーナー、または管理者だけです。",
       "undoSkillsAdmins": "スキルの変更を元に戻したりやり直したりできるのは、エージェントを編集できる人だけです。",
       "ownerBoth": "オーナーは人かロールのどちらかで、両方にはできません。どちらかを選んでください。",
-      "ownerRoleUnknown": "そのロールはこのワークスペースにもうありません。別のオーナーを選んでください。"
+      "ownerRoleUnknown": "そのロールはこのワークスペースにもうありません。別のオーナーを選んでください。",
+      "archiveSuccessor": "これを引き継げるチームのエージェントを選んでください。"
     },
     "account": {
       "notRestorable": "このアカウントはもう復元できません。",
@@ -19005,6 +19063,21 @@
   "settings": {
     "notOpen": "このワークスペースでのあなたのロールでは{{section}}を開けません。ロールを管理している人が開けるようにできます。",
     "nav": "設定のセクション",
+    "sounds": {
+      "title": "サウンド",
+      "style": "スタイル",
+      "volume": "音量",
+      "volumeQuiet": "小",
+      "volumeNormal": "標準",
+      "volumeLoud": "大",
+      "group": {
+        "messages": "メッセージと通知",
+        "ringing": "着信音",
+        "calls": "通話の開始と終了",
+        "people": "誰かが通話に参加または退出したとき",
+        "mic": "ミュートとミュート解除"
+      }
+    },
     "thisDevice": {
       "title": "この{{device}}",
       "section": {
@@ -19146,6 +19219,8 @@
         "textSizeHelp": "メッセージの文字。すべての会話とあなたのすべてのデバイスに反映されます",
         "fullMessages": "メッセージを全文表示",
         "fullMessagesHelp": "長いメッセージを「もっと見る」なしで表示します。すべての会話とあなたのすべてのデバイスに反映されます",
+        "dockRequests": "メッセージ欄の上にリクエストを表示",
+        "dockRequestsHelp": "あなたを待つ承認や質問はメッセージ欄の上に表示され、会話には1行が残ります",
         "textSizePhone": "スマートフォン本体の文字サイズに加えて、アプリ全体に反映されます",
         "textXs": "最小",
         "textSm": "小",
@@ -21728,7 +21803,7 @@
     "planMonth": "{{plan}}（月払い）",
     "planYear": "{{plan}}（年払い）",
     "people": "人",
-    "files": "ファイル",
+    "storage": "ストレージ",
     "usedOf": "{{used}} / {{limit}}",
     "seatsPaid_other": "支払い済み {{count}}席",
     "noLimit": "上限なし",
@@ -23308,10 +23383,10 @@
     "onMonth": "{{plan}}プラン（月払い）をご利用中です",
     "onYear": "{{plan}}プラン（年払い）をご利用中です",
     "room": {
-      "both_other": "{{people}}人分の席と{{files}}のファイル容量があります。",
-      "people_other": "{{people}}人分の席があり、ファイル容量は無制限です。",
-      "files": "{{files}}のファイル容量があり、人数は無制限です。",
-      "none": "人数もファイル容量も無制限です。"
+      "both_other": "{{people}}人分の席と{{files}}のストレージがあります。",
+      "people_other": "{{people}}人分の席があり、ストレージは無制限です。",
+      "files": "{{files}}のストレージがあり、人数は無制限です。",
+      "none": "人数もストレージも無制限です。"
     },
     "computer": {
       "on": "コンピューターは起動しています。",
@@ -25358,6 +25433,7 @@
     "invite": "エージェントを招待",
     "inviteNone": "呼べるエージェントは全員参加しています。",
     "inProgress": "通話中",
+    "nobody": "通話には誰もいません",
     "withName": "{{name}}との通話",
     "people_other": "通話中 {{count}} 人",
     "you": "あなた",
@@ -25375,8 +25451,8 @@
     "ring": {
       "title": "{{name}}から着信",
       "place": "{{place}}の音声通話",
+      "dm": "音声通話",
       "decline": "拒否",
-      "reply": "返信",
       "answer": "応答"
     },
     "stillHere": {

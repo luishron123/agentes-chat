@@ -5,10 +5,12 @@ import {
   consultationConversation,
   createAgent,
   endWork,
+  handOffsFrom,
   insertMessage,
   listMessages,
   onConsultedRunFinished,
   openDm,
+  postPersonMessage,
   type ToolContext,
 } from "../src";
 import { startOrJoinRun } from "../src/dispatch";
@@ -121,6 +123,27 @@ describe("one subject, one thread: a turn that hands work on goes on under the m
     expect((await runOf(dev.id)).replyInThread).toBe(true);
     expect((await works())[0]).toMatchObject({ channelId: dm.id, handedThreadId: dev.triggerMessageId });
   });
+
+  for (const place of ["DM", "channel"]) {
+    test(`a new message in the ${place} stays out of an automatic hand-off thread, even from the same person`, async () => {
+      f = await setup({ askAgent: true });
+      await addAgent("Atlas");
+      const channel = place === "DM" ? await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id }) : f.general;
+      const dev = await devRun("@dev ship the pricing page", channel.id);
+      await tell(dev, "@atlas", "Ship the pricing page.");
+      const send = (body: string, threadId?: string) =>
+        postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, channel.id, { body, threadId });
+
+      const next = await send(place === "DM" ? "What is on the calendar?" : "@dev what is on the calendar?");
+      const [fresh] = await f.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.triggerMessageId, next.id));
+      expect(fresh).toMatchObject({ agentId: f.agent.id, threadRootId: next.id, replyInThread: false });
+      if (!fresh) throw new Error("no main conversation run");
+      expect(await handOffsFrom(f.db, fresh)).toEqual([]);
+      expect(await handOffsFrom(f.db, await runOf(dev.id))).toHaveLength(1);
+      const detail = await send("@dev use the new prices", dev.triggerMessageId);
+      expect((await runOf(dev.id)).pendingMessageIds).toEqual([detail.id]);
+    });
+  }
 
   test("a hand-off that isn't sent (the same note again) leaves the turn where it answers", async () => {
     f = await setup({ askAgent: true });

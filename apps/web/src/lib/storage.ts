@@ -158,6 +158,10 @@ export const STORAGE_KEYS = {
   appIcon: "agentes.appIcon",
   /** The app's sounds on this device: "tactile" (default), "sky", "pixel" or "off" (lib/sounds.ts). */
   sounds: "agentes.sounds",
+  /** How loud they play on this device: "quiet", "normal" (default) or "loud". */
+  soundVolume: "agentes.sounds.volume",
+  /** The kinds of sound turned off on this device, comma-separated ("ringing,mic"). */
+  soundsOff: "agentes.sounds.off",
   /** In `sessionStore`, this tab's id; in `storage`, the tab the person used last (it plays sounds while hidden). */
   soundTab: "agentes.sounds.tab",
   /** The speed voice messages play at in this browser: "1" (default), "1.5" or "2" (lib/voice-speed.ts). */

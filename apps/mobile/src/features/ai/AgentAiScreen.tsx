@@ -925,6 +925,7 @@ function EffortDock({
   const { orgId } = useOrg();
   const view = useAgentBrain(orgId, agentId, true, false, scope).data;
   const effort = useEffortChoice(agentId, view?.effort, scope);
+  const catalog = useModels().data?.models;
   const out = useSharedValue(shown ? 0 : 1);
   const height = useSharedValue(0);
   // A drawer's slide (`motion.sheet`); with reduced motion it is simply there or gone.
@@ -944,6 +945,7 @@ function EffortDock({
               view.brain,
               view.brain === "model" ? dir.agentById.get(agentId)?.model : view.effectiveModel,
               view.options,
+              { catalog, provider: view.accounts.find((a) => a.id === view.account)?.provider },
             )
           : []
       }

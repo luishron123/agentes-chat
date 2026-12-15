@@ -65,6 +65,10 @@ export const STORED = {
   joinAsked: "join-asked",
   /** The app's sounds on this phone: "tactile" (default), "sky", "pixel" or "off" (lib/sounds.ts). */
   sounds: "sounds",
+  /** How loud they play: "quiet", "normal" (default) or "loud" (lib/sounds.ts). */
+  soundVolume: "sound-volume",
+  /** The kinds of sound turned off on this phone, comma-separated ("ringing,mic"). */
+  soundsOff: "sounds-off",
   /** Offline-computer notices the person closed, by outage (JSON list; features/outages). */
   outagesDismissed: "outages-dismissed",
   /** The last conversation opened in each workspace (JSON by workspace id): "Onde você parou" (ADR 0108). */

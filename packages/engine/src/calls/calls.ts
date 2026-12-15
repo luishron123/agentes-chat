@@ -1,5 +1,6 @@
 import type { PubSub, VoiceService, VoiceServiceConfig } from "@agenteschat/adapters";
 import { and, type Database, type Executor, eq, inArray, isNull, schema, sql } from "@agenteschat/db";
+import { isFeminineName } from "@agenteschat/i18n/format";
 import { audienceError, canTalkTo, speakerOf } from "../audience";
 import { addChannelMember, postRefusal, readableChannelIds, readsOrMayJoin, requireChannelAccess } from "../channels";
 import { dmPeople, noDmRefusal } from "../dms";
@@ -531,6 +532,8 @@ async function bringAgent(
       name: agent.name,
       role: agent.role,
       voiceId: agent.voiceId,
+      voiceSource: agent.voiceSource ?? "auto",
+      voiceHint: isFeminineName(agent.name) ? "feminine" : "masculine",
       takenVoiceIds: taken.flatMap((t) => (t.voiceId ? [t.voiceId] : [])),
       look: agent.callLook,
       locale,
@@ -540,11 +543,18 @@ async function bringAgent(
       await agentLeft(db, call.id, agentId, nowOf(deps));
       throw error;
     });
-  if (!agent.voiceId && answer.voiceId) {
+  // A first voice, or an automatic one the service picked again; a person's choice stays.
+  if (answer.voiceId && answer.voiceId !== agent.voiceId && agent.voiceSource !== "chosen") {
     await db
       .update(agents)
-      .set({ voiceId: answer.voiceId })
-      .where(and(eq(agents.id, agentId), isNull(agents.voiceId)));
+      .set({ voiceId: answer.voiceId, voiceSource: "auto" })
+      .where(
+        and(
+          eq(agents.id, agentId),
+          agent.voiceId ? eq(agents.voiceId, agent.voiceId) : isNull(agents.voiceId),
+          sql`${agents.voiceSource} is distinct from 'chosen'`,
+        ),
+      );
   }
   await db
     .update(callParticipants)

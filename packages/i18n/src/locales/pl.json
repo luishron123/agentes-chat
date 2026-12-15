@@ -6134,6 +6134,18 @@
     "seeChange": "Zobacz zmianę",
     "seeScreen": "Zobacz ekran",
     "otherAnswer": "Inna odpowiedź",
+    "dock": {
+      "label_one": "Czeka na ciebie jedna prośba",
+      "label_few": "Czekają na ciebie {{count}} prośby",
+      "label_many": "Czeka na ciebie {{count}} próśb",
+      "label_other": "Czeka na ciebie {{count}} prośby",
+      "count": "{{at}} z {{count}}",
+      "previous": "Poprzednia prośba",
+      "next": "Następna prośba",
+      "fold": "Zwiń prośbę",
+      "unfold": "Otwórz prośbę",
+      "below": "Pokaż"
+    },
     "bar": {
       "approval": "<b>{{name}}</b> czeka na twoje zatwierdzenie",
       "secret": "<b>{{name}}</b> czeka na sekret",
@@ -6189,6 +6201,11 @@
     "askPlainOther": "Potrzebuję zgody, żeby kontynuować:",
     "seeDetails": "Zobacz szczegóły",
     "hideDetails": "Ukryj szczegóły",
+    "trigger": {
+      "from": "W odpowiedzi do {{name}}",
+      "plain": "W odpowiedzi na wiadomość",
+      "open": "Otwórz w rozmowie"
+    },
     "command": "Polecenie",
     "commandIn": "Polecenie w {{language}}",
     "notNow": "Nie teraz",
@@ -7895,13 +7912,54 @@
       "action": "Zarchiwizuj agenta {{name}}",
       "action_female": "Zarchiwizuj agentkę {{name}}",
       "button": "Zarchiwizuj",
-      "help": "Znika z listy agentów i z kanałów, a rutyny się zatrzymują. Rozmowy, pamięć i historia zostają.",
+      "help": "Opuszcza zespół. Ty wybierasz, kto przejmie rutyny, zadania i kanały. Rozmowy i pamięć zostają.",
       "title": "Zarchiwizować agenta {{name}}?",
       "title_female": "Zarchiwizować agentkę {{name}}?",
       "text": "{{name}} znika z listy agentów i z kanałów, a rutyny się zatrzymują. Rozmowy, pamięć i historia zostają.",
       "text_female": "{{name}} znika z listy agentów i z kanałów, a rutyny się zatrzymują. Rozmowy, pamięć i historia zostają.",
       "done": "{{name}} został zarchiwizowany.",
-      "done_female": "{{name}} została zarchiwizowana."
+      "done_female": "{{name}} została zarchiwizowana.",
+      "intro": "{{name}} opuszcza zespół. Wybierz, co stanie się z tym, co od niego zależy.",
+      "intro_female": "{{name}} opuszcza zespół. Wybierz, co stanie się z tym, co od niej zależy.",
+      "alone": "{{name}} opuszcza zespół. Nic od niego nie zależy.",
+      "alone_female": "{{name}} opuszcza zespół. Nic od niej nie zależy.",
+      "kept": "Zostaje: pamięć, rozmowy, aplikacje, klucze, komputer i logowanie. Wszystko wróci po przywróceniu z archiwum.",
+      "handTo": "Przekaż agentowi {{name}}",
+      "handTo_female": "Przekaż agentce {{name}}",
+      "takesOver": "{{name}} przejmuje",
+      "keepPaused": "Zostaw wstrzymane",
+      "unassigned": "Zostaw bez przypisania",
+      "nobody": "Nikt",
+      "who": "Kto przejmuje: {{group}}",
+      "routinesKept_one": "{{count}} rutyna pozostała wstrzymana.",
+      "routinesKept_few": "{{count}} rutyny pozostały wstrzymane.",
+      "routinesKept_many": "{{count}} rutyn pozostało wstrzymanych.",
+      "routinesKept_other": "{{count}} rutyny pozostało wstrzymanych.",
+      "groups": {
+        "routines": "Rutyny",
+        "widgets": "Widżety dashboardów",
+        "tasks": "Otwarte zadania",
+        "channels": "Kanały",
+        "approvals": "Czeka na zatwierdzenie"
+      },
+      "widgetsOn_one": "Na dashboardzie {{boards}}",
+      "widgetsOn_few": "Na dashboardach {{boards}}",
+      "widgetsOn_many": "Na dashboardach {{boards}}",
+      "widgetsOn_other": "Na dashboardach {{boards}}",
+      "widgetsAny": "Na dashboardach przestrzeni roboczej",
+      "channelsLeads": "Prowadzi {{channels}}",
+      "channelsAnswers": "Pracuje w {{channels}}",
+      "channelsBoth": "Prowadzi {{leads}} i pracuje w {{answers}}",
+      "approvalsText": "Prośby, o których nikt jeszcze nie zdecydował",
+      "surfacesText_one": "{{accounts}} przestaje odpowiadać",
+      "surfacesText_few": "{{accounts}} przestają odpowiadać",
+      "surfacesText_many": "{{accounts}} przestają odpowiadać",
+      "surfacesText_other": "{{accounts}} przestają odpowiadać",
+      "outcome": {
+        "widgets": "Idą razem z rutynami",
+        "approvals": "Zostaną anulowane",
+        "surfaces": "Zostaje wstrzymany"
+      }
     },
     "delete": {
       "action": "Usuń agenta {{name}}",
@@ -12087,7 +12145,10 @@
     "confirmed": "Utworzono wydarzenie i wysłano zaproszenia.",
     "proposalDismissed": "Propozycja odrzucona",
     "proposalWaits": "{{name}} potwierdza to wydarzenie.",
+    "organizer": "Organizuje {{name}}",
+    "deleteAsk": "Usunąć to wydarzenie?",
     "rsvp": {
+      "going": "Będziesz?",
       "accept": "Będę",
       "decline": "Nie będę",
       "accepted": "będzie",
@@ -12139,7 +12200,13 @@
       "endTime": "Koniec",
       "timeInvalid": "Koniec musi być po początku.",
       "repeat": "Powtarzanie",
+      "noRepeat": "Nie powtarza się",
+      "customRepeat": "Niestandardowe powtarzanie",
+      "applyRepeat": "Zastosuj powtarzanie",
       "participants": "Uczestnicy",
+      "addGuest": "Dodaj",
+      "addLocation": "Dodaj miejsce lub link",
+      "addDescription": "Dodaj opis",
       "participantsSearch": "Szukaj osób i agentów",
       "participantsEmpty": "Nikt o tej nazwie.",
       "location": "Miejsce lub link",
@@ -15415,9 +15482,14 @@
     "s3": "Własne miejsce na dane",
     "s3Text": "Cloudflare R2, Amazon S3, Backblaze B2 lub inny zgodny z S3.",
     "current": "W użyciu",
+    "split": {
+      "files": "Pliki",
+      "computer": "Komputer przestrzeni roboczej"
+    },
     "computer": {
       "title": "Komputer przestrzeni roboczej",
       "used": "Zajęte: {{used}} z {{size}}",
+      "inUse": "Zajęte: {{used}}",
       "bar": "Dysk komputera przestrzeni roboczej",
       "measuring": "Mierzymy, co zajmuje miejsce.",
       "part": {
@@ -15431,7 +15503,7 @@
       },
       "full": "Prawie pełny, zostało {{free}}. Agent może wyczyścić pamięć podręczną i pliki tymczasowe oraz usunąć to, czego nikt już nie używa.",
       "ask": "Zwolnij miejsce na komputerze przestrzeni roboczej: wyczyść pamięć podręczną i pliki tymczasowe (menedżery pakietów, przeglądarki, narzędzia do budowania), foldery node_modules i obrazy kontenerów, których nikt nie używa, a potem powiedz mi, co jeszcze zajmuje najwięcej miejsca.",
-      "bigger": "Inny plan ma dysk {{gb}} GB."
+      "bigger": "Inny plan ma {{gb}} GB miejsca."
     },
     "usage": {
       "files": "{{size}} plików",
@@ -19083,7 +19155,8 @@
       "undoForbidden": "Cofnąć to może tylko osoba, dla której agent pracował, jego właściciel albo administrator.",
       "undoSkillsAdmins": "Cofnąć lub ponowić zmianę umiejętności agenta może tylko ktoś, kto może go edytować.",
       "ownerBoth": "Właścicielem jest osoba albo rola, nie obie naraz. Wybierz jedno.",
-      "ownerRoleUnknown": "Tej roli nie ma już w tej przestrzeni roboczej. Wybierz innego właściciela."
+      "ownerRoleUnknown": "Tej roli nie ma już w tej przestrzeni roboczej. Wybierz innego właściciela.",
+      "archiveSuccessor": "Wybierz agenta z zespołu, któremu możesz to przekazać."
     },
     "account": {
       "notRestorable": "Tego konta nie da się już przywrócić.",
@@ -20904,6 +20977,21 @@
   "settings": {
     "notOpen": "Twoja rola w tej przestrzeni roboczej nie otwiera sekcji {{section}}. Osoba zarządzająca rolami może ją dla ciebie otworzyć.",
     "nav": "Sekcje ustawień",
+    "sounds": {
+      "title": "Dźwięki",
+      "style": "Styl",
+      "volume": "Głośność",
+      "volumeQuiet": "Cicho",
+      "volumeNormal": "Normalnie",
+      "volumeLoud": "Głośno",
+      "group": {
+        "messages": "Wiadomości i powiadomienia",
+        "ringing": "Dzwonek",
+        "calls": "Początek i koniec rozmowy",
+        "people": "Ktoś dołącza do rozmowy lub z niej wychodzi",
+        "mic": "Wyciszanie i włączanie mikrofonu"
+      }
+    },
     "thisDevice": {
       "title": "Ten {{device}}",
       "section": {
@@ -21051,6 +21139,8 @@
         "textSizeHelp": "Wiadomości, we wszystkich rozmowach i na wszystkich twoich urządzeniach",
         "fullMessages": "Pokazuj całe wiadomości",
         "fullMessagesHelp": "Długie wiadomości bez „Pokaż więcej”, we wszystkich rozmowach i na wszystkich twoich urządzeniach",
+        "dockRequests": "Prośby nad polem wiadomości",
+        "dockRequestsHelp": "Zatwierdzenia i pytania czekające na Ciebie zostają nad polem wiadomości, z jedną linią w rozmowie",
         "textSizePhone": "Dotyczy całej aplikacji, razem z rozmiarem tekstu w telefonie",
         "textXs": "Mniejszy",
         "textSm": "Mały",
@@ -23806,7 +23896,7 @@
     "planMonth": "{{plan}}, miesięczny",
     "planYear": "{{plan}}, roczny",
     "people": "Osoby",
-    "files": "Pliki",
+    "storage": "Miejsce na dane",
     "usedOf": "{{used}} z {{limit}}",
     "seatsPaid_one": "{{count}} opłacone miejsce",
     "seatsPaid_few": "{{count}} opłacone miejsca",
@@ -25519,16 +25609,16 @@
     "onMonth": "Masz plan {{plan}}, miesięczny",
     "onYear": "Masz plan {{plan}}, roczny",
     "room": {
-      "both_one": "Miejsce dla {{people}} osoby i {{files}} na pliki.",
-      "both_few": "Miejsce dla {{people}} osób i {{files}} na pliki.",
-      "both_many": "Miejsce dla {{people}} osób i {{files}} na pliki.",
-      "both_other": "Miejsce dla {{people}} osoby i {{files}} na pliki.",
-      "people_one": "Miejsce dla {{people}} osoby, bez limitu plików.",
-      "people_few": "Miejsce dla {{people}} osób, bez limitu plików.",
-      "people_many": "Miejsce dla {{people}} osób, bez limitu plików.",
-      "people_other": "Miejsce dla {{people}} osoby, bez limitu plików.",
-      "files": "Miejsce na {{files}} plików, bez limitu osób.",
-      "none": "Bez limitu osób i plików."
+      "both_one": "Miejsce dla {{people}} osoby i {{files}} miejsca.",
+      "both_few": "Miejsce dla {{people}} osób i {{files}} miejsca.",
+      "both_many": "Miejsce dla {{people}} osób i {{files}} miejsca.",
+      "both_other": "Miejsce dla {{people}} osoby i {{files}} miejsca.",
+      "people_one": "Miejsce dla {{people}} osoby, bez limitu miejsca.",
+      "people_few": "Miejsce dla {{people}} osób, bez limitu miejsca.",
+      "people_many": "Miejsce dla {{people}} osób, bez limitu miejsca.",
+      "people_other": "Miejsce dla {{people}} osoby, bez limitu miejsca.",
+      "files": "Miejsce na dane: {{files}}, bez limitu osób.",
+      "none": "Bez limitu osób i miejsca."
     },
     "computer": {
       "on": "Twój komputer jest włączony.",
@@ -27671,6 +27761,7 @@
     "invite": "Zaproś agenta",
     "inviteNone": "Wszyscy agenci, których możesz zawołać, już tu są.",
     "inProgress": "Trwa rozmowa",
+    "nobody": "Nikt nie jest w rozmowie",
     "withName": "Rozmowa: {{name}}",
     "people_one": "{{count}} osoba w rozmowie",
     "people_few": "{{count}} osoby w rozmowie",
@@ -27691,8 +27782,8 @@
     "ring": {
       "title": "{{name}} dzwoni",
       "place": "Rozmowa głosowa w: {{place}}",
+      "dm": "Połączenie głosowe",
       "decline": "Odrzuć",
-      "reply": "Odpisz",
       "answer": "Odbierz"
     },
     "stillHere": {

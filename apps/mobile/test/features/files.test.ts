@@ -17,7 +17,6 @@ import {
   fileRoute,
   isMediaFile,
   mediaViewOf,
-  pagerLabelRoom,
   pageStep,
   photoCaption,
   resolveDownloadUrl,
@@ -31,6 +30,9 @@ import {
   videoClock,
   videoHeight,
   viewerControls,
+  viewerHeading,
+  viewerMenu,
+  viewerToolbar,
   whereKnown,
   withExtension,
 } from "../../src/features/files/logic";
@@ -93,6 +95,14 @@ test("a preview's line is cut at its box's edge, never at a whole word or with a
       crop: true,
     });
   }
+});
+
+test("JSON media types and untyped source code reach the text viewer after richer previews", () => {
+  expect(fileInfo(upload("response", "application/json")).view).toBe("text");
+  expect(fileInfo(upload("catalog", "application/ld+json; charset=utf-8")).view).toBe("text");
+  expect(fileInfo(upload("index.tsx", "application/octet-stream")).view).toBe("text");
+  expect(fileInfo(upload("index.html", "text/html")).view).toBe("html");
+  expect(fileInfo(upload("archive.py", "application/zip")).view).toBe("other");
 });
 
 describe("videos", () => {
@@ -335,8 +345,6 @@ describe("viewer", () => {
     expect(mediaViewOf({ id: "a", title: "foto.heic" })).toBe("image");
     expect(mediaViewOf({ id: "a", title: "Plano" })).toBeUndefined();
     const viewer = src("features/files/ImageViewer.tsx");
-    // A picture from the copy already on the phone (no link to wait for); a video on the cover its message showed.
-    expect(viewer).toContain("const picture = usePicture(orgId, video ? null : id, version);");
     // In the lightbox, its tile's cover and link (while it has life ahead), before anything kept from before.
     expect(viewer).toContain("const poster = handed?.frame ?? keptStill(pictureKey(id, version));");
     expect(src("features/lightbox/Lightbox.tsx")).toContain("source: freshLink(tile?.video, Date.now()),");
@@ -413,38 +421,20 @@ describe("viewer", () => {
     expect(pageStep(0, 1, 1)).toBeNull();
   });
 
-  test("the page count moves back to the title before a control would drop below its touch target", () => {
-    expect(pagerLabelRoom(358, 1, "2 de 4", 4)).toBe(48);
-    expect(pagerLabelRoom(320, 1, "2 de 4", 4)).toBe(48);
-    expect(pagerLabelRoom(319, 1, "2 de 4", 4)).toBe(0);
-    expect(pagerLabelRoom(288, 1, "2 de 4", 3)).toBe(48);
-    expect(pagerLabelRoom(358, 2, "12 of 100", 4)).toBe(0);
-    expect(pagerLabelRoom(358, 1, "", 4)).toBe(0);
+  test("the toolbar reserves full touch targets for paging, conversation and sending, even at 320", () => {
+    expect(viewerToolbar(358, 44, "8 de 8", 1)).toEqual({ counter: 48, talk: "label" });
+    expect(viewerToolbar(358, 44, "", 1)).toEqual({ counter: 0, talk: "preview" });
+    for (const touch of [44, 48]) {
+      const { counter, talk } = viewerToolbar(288, touch, "100 von 100", 1.3);
+      expect(talk).toBe("icon");
+      expect(counter).toBeGreaterThan(0);
+      expect(counter + 4 * touch + 16).toBeLessThanOrEqual(288);
+    }
   });
 
-  test("several pictures: one count and two arrows, hidden while zoomed, that page like the swipe", () => {
-    const viewer = src("features/files/ImageViewer.tsx");
-    expect(viewer).toContain('count > 1 ? t("mobile.files.place", { index: index + 1, count }) : ""');
-    expect(viewer).toContain("[place, who, author, savedWhen(savedAt(detail))].filter(Boolean)");
-    expect(viewer).toContain(
-      '<Round icon="left" label={t("mobile.files.previous")} plate={SCRIM} onPress={() => onTurn(prev)} />',
-    );
-    expect(viewer).toContain(
-      '<Round icon="right" label={t("mobile.files.next")} plate={SCRIM} onPress={() => onTurn(next)} />',
-    );
-    // Gone while zoomed.
-    expect(viewer).toContain("visible={chrome && !zoomed}");
-    expect(viewer).toContain("else pager.current?.setPage(to);");
-    // The count took the dots' place: one place says where you are.
-    expect(viewer).not.toContain("styles.dots");
-  });
-
-  test("‹ and › are one chevron mirrored, on a dark plate that reads on a light picture", () => {
-    // `back` (7×14) is a size larger than `right` (6×12) and half a unit off center: `left` is `right` mirrored.
+  test("both page directions use the same mirrored chevron", () => {
     expect(ICONS.left).toEqual([{ t: "path", d: "m15 6-6 6 6 6" }]);
     expect(ICONS.right).toEqual([{ t: "path", d: "m9 6 6 6-6 6" }]);
-    // The close and ⋯ plates are light (they sit on the black above the picture); ‹ › sit on the picture.
-    expect(src("features/files/ImageViewer.tsx")).toContain('const SCRIM = "rgba(0,0,0,0.45)";');
   });
 
   test("photos, videos and files go up as parts Expo's fetch sends, never React Native's { uri } part", () => {
@@ -575,8 +565,6 @@ describe("viewer", () => {
   test("the pictures page on the system's pager and zoom with the system's own zoom on iOS", () => {
     const viewer = src("features/files/ImageViewer.tsx");
     expect(viewer).toContain('import PagerView from "react-native-pager-view";');
-    // Held still while zoomed in, and while a finger is on a video's timeline.
-    expect(viewer).toContain("scrollEnabled={!zoomed && !holding}");
     expect(viewer).not.toContain("zoom-toolkit");
     const zoom = src("features/files/ZoomPicture.tsx");
     // iOS: the scroll view's own pinch, bounce and momentum; a double tap zooms through it, at once with reduced motion.
@@ -729,9 +717,6 @@ describe("viewer", () => {
 
   test("a page still loading, or one that couldn't, is swiped away like a picture and says so, with Try again", () => {
     const viewer = src("features/files/ImageViewer.tsx");
-    // The waiting page and the video's page sit in the pull too, not only a loaded picture (a video's with its tap).
-    expect(viewer.match(/<GestureDetector gesture=\{pull\}>/g)?.length).toBe(1);
-    expect(viewer.match(/<GestureDetector gesture=\{pullOrTap\}>/g)?.length).toBe(1);
     expect(viewer).toContain("failed={link.isError}");
     expect(viewer).toContain("retrying={link.isFetching}");
     const zoom = src("features/files/ZoomPicture.tsx");
@@ -769,7 +754,6 @@ describe("viewer", () => {
     const pdf = src("features/files/pdf-preview.tsx");
     expect(pdf).toContain("const path = await pdfCopy(api, orgId, detail);");
     expect(pdf).toContain("staleTime: Number.POSITIVE_INFINITY,");
-    expect(source).toContain("if (file.exists && (file.size ?? 0) > 0) return file.uri;");
     // Never keyed on the link itself, which changes every few minutes.
     for (const file of ["features/files/ImageViewer.tsx", "features/files/MessageFiles.tsx"])
       expect({ file, uri: /key=\{(video)?[sS]ource\.uri\}/.test(src(file)) }).toEqual({ file, uri: false });
@@ -846,6 +830,11 @@ describe("viewer", () => {
     expect(maxZoom(undefined, 400)).toBe(2);
     expect(maxZoom(1200, 400)).toBe(6);
     expect(maxZoom(100_000, 400)).toBe(10);
+    const tall = fitted(1080 / 12000, screen);
+    const limit = maxZoom(1080, tall.width);
+    expect(limit).toBe(10);
+    expect(doubleTapZoom(tall, screen, limit) * tall.width).toBeCloseTo(screen.width);
+    expect(maxZoom(1080, 0)).toBe(2);
     // A wide picture zooms in enough to fill the screen's height.
     const wide = { width: 400, height: 200 };
     expect(doubleTapZoom(wide, screen, 10)).toBe(4);
@@ -920,56 +909,24 @@ describe("a document's head", () => {
     expect(copy).toContain('else toast({ title: t("mobile.app.failed"), icon: "x" });');
   });
 
-  test("a picture's name and its line are centered between Close and Download", () => {
-    const viewer = readFileSync(join(import.meta.dir, "../../src/features/files/ImageViewer.tsx"), "utf8");
-    const bar = viewer.slice(viewer.indexOf("paddingTop: insets.top + 8"), viewer.indexOf("</Chrome>"));
-    // iOS's head (Android's is Material's app bar, below).
-    const top = bar.slice(bar.indexOf(") : ("));
-    expect(top.indexOf('icon="x"')).toBeGreaterThan(-1);
-    expect(top.indexOf('icon="x"')).toBeLessThan(top.indexOf("{info?.name"));
-    // One line each, a long name shortened in its middle so the kind of file stays.
-    expect(top).toContain('numberOfLines={1} ellipsizeMode="middle"');
-    expect(top.indexOf("{info?.name")).toBeLessThan(top.indexOf("{download}"));
-    expect(viewer).toContain('label={t("artifacts.download")}');
-    expect(viewer).toContain("onPress={() => void actions.download()}");
-    expect(viewer).toContain('title: { flex: 1, minWidth: 0, alignItems: "center" },');
-    expect(viewer).not.toContain('flexBasis: "100%"');
+  test("a generated filename stays out of the sender and date, with full details available to the reader", () => {
+    const name = "image-20261017110000-332211.png";
+    expect(viewerHeading("Ada", name, "Today 11:00", "Only you and Ada")).toEqual({
+      title: "Ada",
+      subtitle: "Today 11:00",
+      spoken: `Ada, ${name}, Today 11:00, Only you and Ada`,
+    });
+    expect(viewerHeading("", name, "Yesterday", null)).toEqual({
+      title: name,
+      subtitle: "Yesterday",
+      spoken: `${name}, Yesterday`,
+    });
   });
 
-  test("Android's picture head is Material 3's small app bar: the back arrow, then the name at the bar's start", () => {
-    const viewer = readFileSync(join(import.meta.dir, "../../src/features/files/ImageViewer.tsx"), "utf8");
-    const bar = viewer.slice(viewer.indexOf("[styles.top, styles.appBar,"), viewer.indexOf("</Chrome>"));
-    const android = bar.slice(0, bar.indexOf(") : ("));
-    // 64 tall under the status bar: the arrow first (an icon button, no plate), the name after it, no space after it.
-    expect(viewer).toContain("const APP_BAR = 64;");
-    expect(bar).toContain("{ paddingTop: insets.top, minHeight: insets.top + APP_BAR }");
-    expect(android).toContain('<BackArrow label={t("mobile.common.back")} onPress={onClose} />');
-    expect(android.indexOf("<BackArrow")).toBeLessThan(android.indexOf("{info?.name"));
-    expect(android).toContain('ellipsizeMode="middle"');
-    expect(android).not.toContain("styles.round");
-    expect(viewer).toContain('<Icon name="back" size={24} color={WHITE} />');
-    expect(viewer).toContain("android_ripple={rippleOf(RIPPLE, { borderless: true, radius: 20 })}");
-    // 4 at the bar's sides, the 48 arrow, the title's box with its own 4: the name starts at 56.
-    expect(viewer).toContain("appBar: { gap: 0, paddingHorizontal: 4, paddingBottom: 0 },");
-    expect(viewer).toContain("navIcon: { width: 48, height: 48,");
-    expect(viewer).toContain("titleStart: { flex: 1, minWidth: 0, paddingHorizontal: 4 },");
-    // Title Large and Label Medium.
-    expect(viewer).toContain('titleLarge: { fontWeight: "400", letterSpacing: 0 },');
-    expect(viewer).toContain('labelMedium: { fontWeight: "500", letterSpacing: 0.5 },');
-  });
-
-  test("a picture's actions are the row at the bottom, never repeated in a ⋯, and Share has one icon", () => {
-    const viewer = src("features/files/ImageViewer.tsx");
-    expect(viewer).not.toContain('icon="more"');
-    expect(viewer).not.toContain("actions.more");
-    expect(viewer).toContain('<Action icon="person" label={t("share.button")}');
-    // A document's ⋯ draws Share with the same icon, and both say Enviar cópia for the system's share sheet.
-    const document = src("features/files/DocumentViewer.tsx");
-    expect(document).toMatch(
-      /icon: "person" as const,\s+sf: "person\.badge\.plus" as const,\s+label: t\("share\.button"\)/,
-    );
-    expect(document).not.toContain('"members"');
-    expect(viewer).toContain('label={t("mobile.files.sendCopy")}');
+  test("More keeps saving and access distinct from sending a copy, and respects Drive visibility", () => {
+    expect(viewerMenu("image", true)).toEqual(["download", "photos", "share", "drive"]);
+    expect(viewerMenu("video", false)).toEqual(["download", "photos"]);
+    expect(viewerMenu("other", false)).toEqual(["download"]);
   });
 
   test("a file on its way into the Drive holds a card's place, its name and a spinner, until it's there", () => {
@@ -1000,13 +957,6 @@ describe("a document's head", () => {
     expect(files.slice(files.indexOf("export function useFileLine("))).toMatch(
       /\]\s*\.map\(keepWhole\)\s*\.join\(" · "\)/,
     );
-    const image = readFileSync(join(import.meta.dir, "../../src/features/files/ImageViewer.tsx"), "utf8");
-    expect(image).toContain(
-      '[place, who, author, savedWhen(savedAt(detail))].filter(Boolean).map(keepWhole).join(" · ")',
-    );
-    // Who sees a private file comes early on the one line, before what an ellipsis may cut (the document viewer's: its
-    // head's test).
-    expect(image).toContain('const who = (detail && whoSees(t, detail, dir.nameOf, meId)) ?? "";');
   });
 
   test("a chart opened whole: × alone on the bar, its title on a row of its own under it, never cut", () => {

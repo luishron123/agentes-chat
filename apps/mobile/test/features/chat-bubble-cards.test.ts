@@ -70,13 +70,12 @@ test("one frame for every card in a message, the bubbles' material in every look
     expect([file, src(file).includes("{card.bubble ? null : (")]).toEqual([file, true]);
   // A choice card is a request card (`AskCard`): its sky comes with it, drawn from a bubble's own fill there.
   expect(src("features/blocks/ChoicesCard.tsx")).toContain("<AskCard");
-  // Ordinary cards use the message inset. Requests and work use the same edges as the words in their bubble.
+  // Ordinary cards use the message inset. Receipts, requests and work share the words' edge in a bubble.
   expect(src("ui/rhythm.ts")).toContain("export const MESSAGE_CARD_X = 16;");
   expect(src("ui/RowAction.tsx")).toContain(
     "export const ROW_CARD_INSET = { paddingLeft: MESSAGE_CARD_X, paddingRight: MESSAGE_CARD_X - FACE_PAD } as const;",
   );
   for (const file of [
-    "features/chat/Receipts.tsx",
     "features/chat/asks.tsx",
     "features/chat/issue-work.tsx",
     "features/missions/cards.tsx",

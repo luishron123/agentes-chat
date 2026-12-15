@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { StyleSheet, View } from "react-native";
-import { Icon, type IconName, PressScale, Text, useTheme } from "@/ui";
+import { Icon, type IconName, InkOrbit, PressScale, Text, useTheme } from "@/ui";
 import { SPACE } from "@/ui/rhythm";
 import { AgentFace, Face } from "../shared/Face";
 import { useDirectory } from "../shared/hooks";
@@ -125,9 +125,12 @@ export function CallTile({
           {name}
         </Text>
         {chip ? (
-          <Text variant="caption" tone="muted" numberOfLines={2}>
-            {chip}
-          </Text>
+          <View style={styles.chip}>
+            {tile.chip === "thinking" ? <InkOrbit size={12} /> : null}
+            <Text variant="caption" tone="muted" numberOfLines={2} style={styles.chipWords}>
+              {chip}
+            </Text>
+          </View>
         ) : null}
       </View>
       {tile.muted ? (
@@ -166,6 +169,8 @@ const styles = StyleSheet.create({
   faceRoom: { flex: 1, alignItems: "center", justifyContent: "center" },
   joining: { opacity: 0.5 },
   words: { gap: SPACE[1] },
+  chip: { flexDirection: "row", alignItems: "center", gap: SPACE[1] },
+  chipWords: { flexShrink: 1 },
   mark: {
     position: "absolute",
     top: SPACE[2],

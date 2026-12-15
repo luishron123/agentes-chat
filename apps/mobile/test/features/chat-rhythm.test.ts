@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { CHAT_RHYTHM, CHAT_STYLES } from "@agenteschat/client/lib/chat-look";
-import { rowFrame } from "../../src/features/chat/logic";
+import { eventRowFrame, rowFrame } from "../../src/features/chat/logic";
 
 const read = (rel: string) => Bun.file(new URL(`../../src/features/${rel}`, import.meta.url).pathname).text();
 
@@ -50,9 +50,6 @@ describe("one rhythm, the web's numbers (chat-rhythm-css.test.ts holds them to t
       ["voice/VoiceMessage.tsx", ["box"]],
       ["ai/UsagePauseCard.tsx", ["acts"]],
       ["chat/asks.tsx", ["done"]],
-      ["chat/EventLine.tsx", ["line"]],
-      ["chat/StoppedLine.tsx", ["line"]],
-      ["chat/issue-work.tsx", ["line"]],
       ["missions/cards.tsx", ["mcard", "askcard", "inv"]],
     ];
     expect(styleOf(row, "msg")).not.toContain("paddingVertical");
@@ -97,8 +94,17 @@ describe("one rhythm, the web's numbers (chat-rhythm-css.test.ts holds them to t
       expect(sheet).not.toMatch(/margin(Top|Bottom|Vertical)/);
     }
     expect(await read("chat/StoppedLine.tsx")).not.toContain("inRow");
-    for (const file of ["chat/EventLine.tsx", "chat/StoppedLine.tsx", "chat/issue-work.tsx"])
-      expect(await read(file)).toContain("[styles.line, { paddingLeft: inset, marginTop: gap }]");
+  });
+
+  test("a standalone event and its actions centre on the conversation, clear of both edges", () => {
+    for (const style of CHAT_STYLES) {
+      const { turn, part } = CHAT_RHYTHM[style];
+      for (const gap of [turn, part]) {
+        expect(eventRowFrame(gap)).toEqual({ paddingHorizontal: 16, marginTop: gap });
+      }
+      expect(eventRowFrame(turn, "card").marginTop).toBe(turn);
+      expect(eventRowFrame(part, "card")).toEqual({ paddingHorizontal: 16, marginTop: 8 });
+    }
   });
 
   test("what stacks inside a row's words takes the part gap too", async () => {

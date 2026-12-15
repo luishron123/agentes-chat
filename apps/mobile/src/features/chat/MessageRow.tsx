@@ -59,7 +59,6 @@ import { modelStandInText } from "@agenteschat/client/lib/plan-usage";
 import { messageProposalCards } from "@agenteschat/client/lib/proposals";
 import { reachHandoffs, reachOf } from "@agenteschat/client/lib/reach";
 import { replyOf } from "@agenteschat/client/lib/reply";
-import { routineRunsOf } from "@agenteschat/client/lib/routine-run-line";
 import {
   isReminderMessage,
   leadingMention,
@@ -70,7 +69,6 @@ import {
 import { viewRefsOf } from "@agenteschat/client/lib/surface-view";
 import { teamChecksOf } from "@agenteschat/client/lib/team-checks";
 import { replyChipsOf } from "@agenteschat/client/lib/team-plan";
-import { teamWeekCardOf } from "@agenteschat/client/lib/team-week";
 import { usagePauseCardOf, usageWaitOf } from "@agenteschat/client/lib/usage-pause";
 import { appAuthor, appVia, askedBy, surfaceVia } from "@agenteschat/client/lib/via";
 import { voiceOf } from "@agenteschat/client/lib/voice";
@@ -96,6 +94,7 @@ import {
   Count,
   EventPillAction,
   EventPillStart,
+  EventPillUnderName,
   haptics,
   Icon,
   InkOrbit,
@@ -122,8 +121,6 @@ import { StretchCard } from "../ai/StretchCard";
 import { UsagePauseCard, UsageWaitCancel } from "../ai/UsagePauseCard";
 import { HandoffCard } from "../browser/HandoffCard";
 import { TrailCard } from "../browser/TrailCard";
-import { callRecapOf } from "../calls/logic";
-import { RecapCard } from "../calls/RecapCard";
 import { CodeSuggestionCard } from "../coding/SuggestionCard";
 import { iconUri } from "../connectors/logic";
 import { DeviceWait } from "../devices/DeviceWait";
@@ -189,6 +186,7 @@ import {
   ROW_BODY_INSET,
   reactionPills,
   readMessageAsOne,
+  replyCards,
   rowFrame,
   showBubbleAuthor,
   workPlaceOf,
@@ -230,6 +228,8 @@ import { HandedWorkLines, MessageWorkLine, RoutineRunBubble } from "./WorkLine";
 const TRAIL_RECENT_MS = 12 * 60 * 60_000;
 /** Only messages containing an `https://` address can produce link preview cards (`previewLinks`). */
 const HTTPS_LINK_RE = /https:\/\//i;
+/** Between a name and the words under it. */
+const NAME_GAP = 4;
 
 // The iOS menu lifts the painted bubble, leaving the row's transparent margins out of its shadow.
 // Read by the LinkPreviewNativeView patch, like the nested controls' own-hold marker.
@@ -1129,13 +1129,15 @@ function RowBody({
   // Opened under the name's line in the looks without bubbles: the name stands as far over its lines as they stand
   // over the words.
   const foldUnderName = workAt === "time" && workFold !== null;
-  // The words, work updates and requests can occupy several bubbles in this one row. They share a turn
+  // The words, receipts, work updates, summary and requests can occupy several bubbles in this row. They share a turn
   // with the neighbouring rows. Keep file tiles and reaction pills outside that run.
-  const work = isAgent && m.longWork;
-  const routines = isAgent && !m.local && meta?.routineRuns ? routineRunsOf(meta) : [];
-  const workCount = Number(Boolean(work)) + routines.length;
+  const summary = isAgent && actionKind === "team_week";
   const requests = Number(Boolean(approvalId)) + Number(Boolean(question)) + Number(Boolean(secret));
-  const cardCount = workCount + requests;
+  const { receipts, work, routines, workIndex, routineIndex, summaryIndex, requestIndex, cardCount } = replyCards(
+    m,
+    requests,
+    summary,
+  );
   const hasBubble = inBubble || (bubbled && cardCount > 0);
   const count = Number(inBubble) + cardCount;
   const textShape = inBubble && cardCount ? bubbleCorners(bubbleAt(run, 0, count), false) : shape;
@@ -1144,7 +1146,7 @@ function RowBody({
   const face = (size: number) =>
     app ? <AppMark color={app.color} name={app.name} size={size} /> : <Face who={m.author} size={size} live={false} />;
   const endFace = placement === "base" ? <View style={lookRows.bubbleFace}>{face(BUBBLE_FACE_SIZE)}</View> : null;
-  // Only the card gets these corners. A file, receipt or the work log in the same row keeps its own frame.
+  // Only the card gets these corners. A file or the work log in the same row keeps its own frame.
   const cardAt = (node: ReactNode, index: number, key?: string) => (
     <BubblePartContext.Provider
       key={key}
@@ -1166,6 +1168,23 @@ function RowBody({
         <View style={lookRows.bubbleAuthor}>{who(true)}</View>
       </View>
     ) : null;
+  // A stopped reply with no words: its line is the first thing under the name (or a bubble's byline), where the words
+  // would start.
+  const stopUnderName =
+    nameLine &&
+    !compact &&
+    !inBubble &&
+    !words &&
+    !pinLine &&
+    !reportOpened &&
+    !opener &&
+    !media &&
+    !captioned &&
+    !workFold &&
+    !(bubbled && viaFoot) &&
+    !(voiceOf(meta) && !voiced) &&
+    !(isAgent && (meta?.speedFallback === true || standIn)) &&
+    !spilled;
   const nameOrWords = Boolean(inBubble || (nameLine && !bubbled) || pinLine || reportOpened || opener || words);
   return (
     <>
@@ -1330,31 +1349,33 @@ function RowBody({
                   {isAgent && standIn ? <ModelStandInLine message={m} text={standIn} /> : null}
                   {spilled ? <SpilledLine text={spilled} /> : null}
                   {(stopped || atLimit || providerCut) && m.agentRunId ? (
-                    <StoppedLine
-                      message={m}
-                      runId={m.agentRunId}
-                      stopped={
-                        stopped ?? {
-                          byUserId: null,
-                          byAgentId: null,
-                          code: null,
-                          continuedRunId: atLimit?.continuedRunId ?? providerCut?.continuedRunId ?? null,
+                    <EventPillUnderName.Provider value={stopUnderName ? (bubbled ? 0 : rhythm.part - NAME_GAP) : null}>
+                      <StoppedLine
+                        message={m}
+                        runId={m.agentRunId}
+                        stopped={
+                          stopped ?? {
+                            byUserId: null,
+                            byAgentId: null,
+                            code: null,
+                            continuedRunId: atLimit?.continuedRunId ?? providerCut?.continuedRunId ?? null,
+                          }
                         }
-                      }
-                      limit={providerCut ? "failed" : atLimit ? (atLimit.stuck ? "stuck" : "steps") : undefined}
-                    />
+                        limit={providerCut ? "failed" : atLimit ? (atLimit.stuck ? "stuck" : "steps") : undefined}
+                      />
+                    </EventPillUnderName.Provider>
                   ) : null}
-                  {isAgent && m.actions?.length ? <Receipts message={m} onTap={onTap} onLongPress={press} /> : null}
+                  {receipts.length
+                    ? cardAt(<Receipts message={m} list={receipts} onTap={onTap} onLongPress={press} />, 0)
+                    : null}
                   {isAgent && handedTasksOf(meta).length > 0 ? <HandedTaskChips message={m} /> : null}
                   {isAgent && viewRefsOf(meta).length > 0 ? <ViewChips message={m} /> : null}
                   {isAgent && teamChecksOf(meta, m.author.id).length > 0 ? <TeamChecks message={m} /> : null}
                   {isAgent && reachOf(meta).length > 0 ? <ReachLines message={m} /> : null}
                   {m.author.type === "person" && m.mentionedAgentIds.length > 0 ? <TalkAskLines message={m} /> : null}
                   {isAgent && feedbackOfferOf(meta) ? <FeedbackOfferRow message={m} /> : null}
-                  {work ? cardAt(<MessageWorkLine message={m} threaded={Boolean(thread)} />, 0) : null}
-                  {routines.map((ref, i) =>
-                    cardAt(<RoutineRunBubble routineRef={ref} />, i + (work ? 1 : 0), ref.runId),
-                  )}
+                  {work ? cardAt(<MessageWorkLine message={m} threaded={Boolean(thread)} />, workIndex) : null}
+                  {routines.map((ref, i) => cardAt(<RoutineRunBubble routineRef={ref} />, routineIndex + i, ref.runId))}
                   {!m.local && works?.length ? <HandedWorkLines message={m} works={works} before={before} /> : null}
                   {captioned ? null : attachments}
                   {trails && m.author.id && trails.browser.length > 0 ? (
@@ -1396,9 +1417,10 @@ function RowBody({
                   {isAgent && filesTextOnlyOf(meta) ? <FilesTextOnlyFix message={m} /> : null}
                   {isAgent && messageProposalCards(meta).length > 0 ? <InstructionProposals message={m} /> : null}
                   {isAgent && settingsCard ? <SettingsProposals message={m} /> : null}
-                  {isAgent && teamWeekCardOf(meta) ? <TeamWeek message={m} /> : null}
-                  {isAgent && callRecapOf(meta) ? <RecapCard message={m} /> : null}
-                  {approvalId ? cardAt(<ApprovalInline approvalId={approvalId} messageId={m.id} />, workCount) : null}
+                  {summary ? cardAt(<TeamWeek message={m} />, summaryIndex) : null}
+                  {approvalId
+                    ? cardAt(<ApprovalInline approvalId={approvalId} messageId={m.id} />, requestIndex)
+                    : null}
                   {handoff ? <HandoffCard handoff={handoff} /> : null}
                   {question
                     ? cardAt(
@@ -1411,7 +1433,7 @@ function RowBody({
                             asker={helping ? (agent?.name ?? name) : undefined}
                           />
                         ),
-                        workCount + (approvalId ? 1 : 0),
+                        requestIndex + (approvalId ? 1 : 0),
                       )
                     : null}
                   {secret
@@ -1988,7 +2010,14 @@ const styles = StyleSheet.create({
   choiceReply: { flexDirection: "row", alignItems: "flex-start", gap: 6, paddingVertical: 2 },
   choiceRows: { flexShrink: 1, gap: 2 },
   // Wraps on a narrow phone: a routine's tag and "Ver relatório" go to the next line instead of off the edge.
-  who: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 8, rowGap: 4, marginBottom: 4 },
+  who: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: 8,
+    rowGap: 4,
+    marginBottom: NAME_GAP,
+  },
   // A person's name line keeps room at its end for the receipt's mark, with or without one, so a mark that comes
   // never wraps the line.
   whoRoom: { paddingRight: 40 },

@@ -1,10 +1,19 @@
-import { ApiError, type Approval, useApproval, useDecideApproval, useRoutineZone } from "@agenteschat/client";
+import {
+  ApiError,
+  type Approval,
+  useApproval,
+  useApprovalTrigger,
+  useDecideApproval,
+  useRoutineZone,
+} from "@agenteschat/client";
 import { asOfNow } from "@agenteschat/client/lib/approval-card";
 import { approvalWords } from "@agenteschat/client/lib/approval-origin";
 import { approvalChange } from "@agenteschat/client/lib/approval-review";
 import { alwaysRoutineName, approvalWaitsFor, approveAlwaysWords } from "@agenteschat/client/lib/approval-words";
-import { capitalize, nextLabel } from "@agenteschat/client/lib/format";
+import { capitalize, nextLabel, whenAt } from "@agenteschat/client/lib/format";
+import { plainLine } from "@agenteschat/client/lib/markdown";
 import { LinearGradient } from "expo-linear-gradient";
+import type { TFunction } from "i18next";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, StyleSheet, View } from "react-native";
@@ -30,6 +39,7 @@ import { useApprovalAnswer } from "../chat/cards";
 import { markedParts, parseInline } from "../chat/logic";
 import { Spans } from "../chat/MessageSpans";
 import { withOpacity } from "../chat/turn";
+import { chatHref } from "../links/logic";
 import { AgentFace } from "../shared/Face";
 import { LoadFailed } from "../shared/FirstUse";
 import { useColors, useDirectory, useMeId, useNow, useOrgId, useOwnerRoles } from "../shared/hooks";
@@ -155,6 +165,22 @@ function HeadWords({ approval: a, name }: { approval: Approval; name: string }) 
   return <>{t(key, { name })}</>;
 }
 
+type Trigger = NonNullable<Approval["trigger"]>;
+type Directory = ReturnType<typeof useDirectory>;
+
+/** "Em resposta a Ana": who wrote the message a request's run answers, by name when there is one to show. */
+function triggerHead(t: TFunction, trigger: Trigger, dir: Directory) {
+  const { type, id } = trigger.author;
+  const name = !id
+    ? undefined
+    : type === "person"
+      ? dir.memberById.get(id)?.name
+      : type === "agent"
+        ? dir.agentById.get(id)?.name
+        : undefined;
+  return name ? t("approval.trigger.from", { name }) : t("approval.trigger.plain");
+}
+
 function Request({
   approval: a,
   name,
@@ -184,6 +210,8 @@ function Request({
   const runAt = a.runAt ? nextLabel(i18n.language, a.runAt, zone) : null;
   const title = approvalHeadline(t, a, i18n.language);
   const high = approvalRisk(a) === "high";
+  // What led to it: the message its run answers, to open in its conversation.
+  const trigger = useApprovalTrigger(orgId, a.id, Boolean(a.runId)).data;
 
   /** `withAlways`: "Always approve", this one and the agent's next ones of its kind; `why`: a refusal's reason. */
   const done = (decision: "approve" | "refuse", withAlways = false, why = reason) =>
@@ -282,8 +310,21 @@ function Request({
         </Text>
       ) : null}
       {heading}
-      {pending ? <ApprovalWarningLine approval={a} large /> : null}
+      {pending ? <ApprovalWarningLine approval={a} /> : null}
       {pending ? <ApprovalAheadLine approval={a} /> : null}
+      {trigger ? (
+        <GroupedList>
+          <GroupedRow
+            key="trigger"
+            label={triggerHead(t, trigger, dir)}
+            sub={plainLine(trigger.text)}
+            subLines={3}
+            belowText={whenAt(t, i18n.language, trigger.at)}
+            chevron
+            onPress={() => router.push(chatHref(trigger.channelId, trigger.threadId, trigger.messageId))}
+          />
+        </GroupedList>
+      ) : null}
       <Change approval={a}>
         {(whole) => (
           <GroupedList>

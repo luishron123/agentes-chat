@@ -6330,13 +6330,18 @@ export function sameVersionCached(
   return pick(keys.artifact(orgId, id), (a) => a.shownVersion === version);
 }
 
-export const useArtifact = (orgId: string, id: string | null, version?: number) => {
+export const useArtifact = (
+  orgId: string,
+  id: string | null,
+  version?: number,
+  mode: "fetch" | "observe" = "fetch",
+) => {
   const api = useApi();
   const qc = useQueryClient();
   return useQuery({
     queryKey: keys.artifact(orgId, id ?? "", version),
     queryFn: () => api.artifacts.get(orgId, id ?? "", version),
-    enabled: Boolean(id),
+    enabled: Boolean(id) && mode === "fetch",
     // Old versions never change; head artifacts are seeded by `messages?include=cards` and invalidated by realtime.
     staleTime: version ? Number.POSITIVE_INFINITY : 30_000,
     initialData: () => (id ? sameVersionCached(qc, orgId, id, version)?.data : undefined),

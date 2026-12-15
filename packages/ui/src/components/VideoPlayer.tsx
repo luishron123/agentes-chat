@@ -13,7 +13,15 @@ import { flushSync } from "react-dom";
 import { cx } from "../cx";
 import { useNearScreen } from "../hooks/useNearScreen";
 import { Icon } from "../icons/Icon";
-import { claimPlayback, type PlaybackState, playbackOf, releasePlayback, seatTile, takeOver } from "./media-playback";
+import {
+  claimPlayback,
+  type PlaybackState,
+  playbackOf,
+  queueVideoProbe,
+  releasePlayback,
+  seatTile,
+  takeOver,
+} from "./media-playback";
 import { PixelSpinner } from "./PixelSpinner";
 import { steadyClock } from "./voice-bars";
 
@@ -190,37 +198,6 @@ function Rail({
   );
 }
 
-// Background probes share two slots. A deliberate play and the open viewer never wait for the queue.
-const probes = new Set<() => void>();
-let probing = 0;
-function queueProbe(video: HTMLVideoElement, begin: () => void) {
-  let active = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  function start() {
-    probes.delete(start);
-    active = true;
-    probing++;
-    video.addEventListener("loadedmetadata", finish);
-    video.addEventListener("error", finish);
-    // Data saver can decline a preload without sending either event.
-    timer = setTimeout(finish, 8000);
-    begin();
-  }
-  function finish() {
-    probes.delete(start);
-    if (!active) return;
-    active = false;
-    clearTimeout(timer);
-    video.removeEventListener("loadedmetadata", finish);
-    video.removeEventListener("error", finish);
-    probing--;
-    probes.values().next().value?.();
-  }
-  if (probing < 2) start();
-  else probes.add(start);
-  return finish;
-}
-
 /**
  * A video with our own controls: stopped, its first frame with a play key in the middle and its length in a small
  * badge at its foot (no name over the picture, as a picture's tile has none); playing, a glass bar over its foot (play, timeline, time, speed, sound, full
@@ -271,7 +248,7 @@ export function VideoPlayer({
   useEffect(() => {
     const el = video.current;
     if (!near || variant !== "tile" || !el || direct.current === src) return;
-    const finish = queueProbe(el, () => setPreview(src));
+    const finish = queueVideoProbe(el, () => setPreview(src));
     release.current = finish;
     return () => {
       release.current = undefined;

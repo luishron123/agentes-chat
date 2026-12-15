@@ -416,7 +416,19 @@ interface TileProps {
   onOpen: () => void;
 }
 
-function Tile({ tileRef, artifact: a, icon, meta, cover, media, overflow, ratio, quick = "open", actions, onOpen }: TileProps) {
+function Tile({
+  tileRef,
+  artifact: a,
+  icon,
+  meta,
+  cover,
+  media,
+  overflow,
+  ratio,
+  quick = "open",
+  actions,
+  onOpen,
+}: TileProps) {
   const { t } = useTranslation();
   const sizeId = useId();
   // The whole tile opens the viewer; the actions sit above it.

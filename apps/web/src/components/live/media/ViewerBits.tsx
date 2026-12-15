@@ -65,8 +65,8 @@ export function ChatCommentsLine({ artifactId }: { artifactId: string }) {
   const { t } = useTranslation();
   const { org } = useOrg();
   const viewer = useMaybeArtifactViewer();
-  // The card's own query: read once for both.
-  const artifact = useArtifact(org.id, artifactId).data;
+  // Follow the card's query without starting it for every offscreen attachment.
+  const artifact = useArtifact(org.id, artifactId, undefined, "observe").data;
   const media = mediaKindOfArtifact(artifact);
   const talk = artifact?.conversation;
   if (!media || !talk || talk.count === 0) return null;

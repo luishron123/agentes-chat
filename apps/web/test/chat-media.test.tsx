@@ -404,32 +404,37 @@ describe("a message with many files", () => {
   const tiles = () => row("m-files").querySelectorAll(".artifact-cards > *").length;
 
   test("the overflow lists every attachment and opens the gallery at the chosen photo", async () => {
-    const caption = "O lago ao amanhecer";
-    const { ids, asked } = await withFiles(
-      Array.from({ length: 7 }, (_, i) => [`vista-${i + 1}.png`, "image/png"]),
-      caption,
-    );
-    const message = row("m-files");
-    expect(tiles()).toBe(4);
-    expect([...asked].sort()).toEqual(ids.slice(0, 4).sort());
-    const count = within(message).getByText("+3");
-    expect(
-      count.compareDocumentPosition(within(message).getByText(caption)) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    const tile = count.closest(".artifact-tile");
-    if (!tile) throw new Error("The album is missing its fourth photo");
-    await click(within(tile as HTMLElement).getByRole("button", { name: /Abrir.*7 arquivos/ }));
-    await settle(4);
-    const list = screen().getByRole("dialog", { name: /7 arquivos/ });
-    await click(within(list).getByRole("button", { name: /vista-4/ }));
-    await settle(6);
-    const viewer = screen().getByRole("dialog", { name: /vista-4/ });
-    expect(within(viewer).getByText("4 de 7")).toBeTruthy();
-    await click(within(viewer).getByRole("button", { name: "Próxima imagem" }));
-    await settle(6);
-    const next = screen().getByRole("dialog", { name: /vista-5/ });
-    expect(within(next).getByText("5 de 7")).toBeTruthy();
-    expect(tiles()).toBe(4);
+    const undo = onScreen(".artifact-tile,.artifact-tile__picture");
+    try {
+      const caption = "O lago ao amanhecer";
+      const { ids, asked } = await withFiles(
+        Array.from({ length: 7 }, (_, i) => [`vista-${i + 1}.png`, "image/png"]),
+        caption,
+      );
+      const message = row("m-files");
+      expect(tiles()).toBe(4);
+      expect([...asked].sort()).toEqual(ids.slice(0, 4).sort());
+      const count = within(message).getByText("+3");
+      expect(
+        count.compareDocumentPosition(within(message).getByText(caption)) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      const tile = count.closest(".artifact-tile");
+      if (!tile) throw new Error("The album is missing its fourth photo");
+      await click(within(tile as HTMLElement).getByRole("button", { name: /Abrir.*7 arquivos/ }));
+      await settle(4);
+      const list = screen().getByRole("dialog", { name: /7 arquivos/ });
+      await click(within(list).getByRole("button", { name: /vista-4/ }));
+      await settle(6);
+      const viewer = screen().getByRole("dialog", { name: /vista-4/ });
+      expect(within(viewer).getByText("4 de 7")).toBeTruthy();
+      await click(within(viewer).getByRole("button", { name: "Próxima imagem" }));
+      await settle(6);
+      const next = screen().getByRole("dialog", { name: /vista-5/ });
+      expect(within(next).getByText("5 de 7")).toBeTruthy();
+      expect(tiles()).toBe(4);
+    } finally {
+      undo();
+    }
   });
 
   test("photos and videos share the same viewer and skip a PDF between them", async () => {
@@ -526,6 +531,42 @@ describe("a message with many files", () => {
     await withFiles(Array.from({ length: 6 }, (_, i) => [`notas-${i + 1}.txt`, "text/plain"]));
     expect(tiles()).toBe(6);
     expect(within(row("m-files")).queryByRole("button", { name: /arquivo/ })).toBeNull();
+  });
+
+  test("a folded video album waits for visibility and shares the two background slots", async () => {
+    const clips: [string, string][] = Array.from({ length: 12 }, (_, i) => [`clip-${i + 1}.mp4`, "video/mp4"]);
+    const unseen = await withFiles(clips, "Clipes");
+    expect(unseen.asked.size).toBe(0);
+    expect(row("m-files").querySelector("video[src]")).toBeNull();
+    cleanup();
+    const undo = onScreen(".artifact-tile__video,.artifact-tile");
+    try {
+      const { ids, asked } = await withFiles(clips, "Clipes");
+      const message = row("m-files");
+      expect([...asked].sort()).toEqual(ids.slice(0, 4).sort());
+      const videos = [...message.querySelectorAll("video")];
+      expect(videos).toHaveLength(4);
+      const active = () => videos.filter((v) => v.getAttribute("src"));
+      expect(active()).toHaveLength(2);
+      const [first, second, third, last] = videos;
+      if (!first || !second || !third || !last) throw new Error("Missing album preview");
+      await act(async () => fireEvent.error(first));
+      expect(third.preload).toBe("metadata");
+      expect(last.hasAttribute("src")).toBe(false);
+      Object.defineProperty(second, "duration", { value: 18 });
+      Object.defineProperty(second, "currentTime", {
+        get: () => 0,
+        set: () => {
+          throw new Error("Cannot seek");
+        },
+      });
+      await act(async () => fireEvent.loadedMetadata(second));
+      expect(last.preload).toBe("metadata");
+      expect(within(message).getByText("0:18")).toBeTruthy();
+      expect(within(message).getByText("+8")).toBeTruthy();
+    } finally {
+      undo();
+    }
   });
 
   test("97 videos: five tiles ask for their details, and no video loads until it comes near the screen", async () => {

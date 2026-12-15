@@ -280,7 +280,7 @@ export {
   MessageText,
   MessageVia,
 } from "./components/Message";
-export { stopPlayback } from "./components/media-playback";
+export { queueVideoProbe, stopPlayback } from "./components/media-playback";
 export {
   type OptionLinkItem,
   OptionLinks,

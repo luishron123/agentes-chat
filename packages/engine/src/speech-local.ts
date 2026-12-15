@@ -1,19 +1,19 @@
-import { type ChildProcess, spawn } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
-import type { EventEmitter } from "node:events";
+import type { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createReadStream, existsSync } from "node:fs";
 import { chmod, mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { dirname, join } from "node:path";
-import { createSpeechEngine, type SpeechEngine, type SpeechFetch } from "@agenteschat/adapters";
+import type { SpeechEngine, SpeechFetch } from "@agenteschat/adapters";
 import { diskSpace } from "@agenteschat/adapters/host-stats";
+import { managedSpeech } from "./speech-helper";
 
 /**
  * Voice into text on the server's own computer (ADR 0100): the installation's owner picks it, and the server
  * downloads agentes-speech (tools/speech-helper) and its models from our pinned GitHub release, checks every file's
- * sha256, and runs the helper on 127.0.0.1 as the `local` engine with warm on. Downloads resume where they stopped
- * (HTTP range); a damaged file is fetched again once by itself. The helper frees its memory when idle and is started
- * again once if it stops. Nothing of it reaches agentes.chat's own servers, whose engines are set.
+ * sha256, and runs the helper on 127.0.0.1 only for recordings. Downloads resume where they stopped
+ * (HTTP range); a damaged file is fetched again once by itself. The helper exits after five idle minutes.
+ * Nothing of it reaches agentes.chat's own servers, whose engines are set.
  */
 
 export const SPEECH_RELEASE = "speech-helper-v0.1.0";
@@ -108,14 +108,14 @@ export interface LocalSpeechView {
 
 export interface LocalSpeech {
   view(): Promise<LocalSpeechView>;
-  /** Downloads what is missing (or goes on with it) and starts the helper. Refused when it doesn't fit. */
+  /** Downloads what is missing (or goes on with it) and enables transcription. Refused when it doesn't fit. */
   install(): Promise<LocalSpeechView>;
   /** Stops a download or the helper and removes the files. */
   remove(): Promise<LocalSpeechView>;
-  /** The running helper as an engine; null when it isn't. */
+  /** Available even between recordings while the helper is asleep. */
   engine(): SpeechEngine | null;
   status(): LocalSpeechStatus;
-  /** At boot: the helper again when it was set up here. */
+  /** At boot: restore the installed engine without starting a process. */
   resume(): Promise<void>;
   stop(): void;
 }
@@ -126,6 +126,8 @@ export interface LocalSpeechDeps {
   fetch?: SpeechFetch;
   /** Tests: the helper's process. */
   spawn?: typeof spawn;
+  /** Tests: advance startup, idle and termination deadlines independently of the wall clock. */
+  schedule?: (ms: number, run: () => void) => () => void;
   /** Tests: other files than `SPEECH_MODELS`. */
   models?: readonly { path: string; sha256: string; bytes: number }[];
   /** Tests: other helper pins than the release's (empty: the release's manifest.json is read). */
@@ -172,9 +174,10 @@ export function createLocalSpeech(deps: LocalSpeechDeps): LocalSpeech {
   const models = join(dir ?? "", "models");
   const doneMark = join(dir ?? "", "installed.json");
   let status: LocalSpeechStatus = { state: "off" };
-  let engine: SpeechEngine | null = null;
-  let child: ChildProcess | null = null;
-  let stopping = false;
+  let helper: ReturnType<typeof managedSpeech> | undefined;
+  let generation = 0;
+  let retired = Promise.resolve();
+  let removing: Promise<void> | undefined;
   let aborter: AbortController | null = null;
   let working: Promise<void> | null = null;
 
@@ -241,7 +244,9 @@ export function createLocalSpeech(deps: LocalSpeechDeps): LocalSpeech {
   async function helperSha(target: string): Promise<string> {
     const pinned = (deps.helperSha256 ?? HELPER_SHA256)[target];
     if (pinned) return pinned;
-    const res = await http(`${RELEASE_URL}/manifest.json`, { redirect: "follow" }).catch(() => null);
+    const res = await http(`${RELEASE_URL}/manifest.json`, { redirect: "follow", signal: aborter?.signal }).catch(
+      () => null,
+    );
     const manifest = (res?.ok ? await res.json().catch(() => null) : null) as {
       helpers?: Record<string, { sha256?: string }>;
     } | null;
@@ -252,8 +257,9 @@ export function createLocalSpeech(deps: LocalSpeechDeps): LocalSpeech {
 
   async function download(target: string) {
     if (!dir) return;
-    await mkdir(models, { recursive: true });
     aborter = new AbortController();
+    const { signal } = aborter;
+    await mkdir(models, { recursive: true });
     let done = 0;
     for (const m of files) {
       const to = join(models, m.path);
@@ -261,6 +267,7 @@ export function createLocalSpeech(deps: LocalSpeechDeps): LocalSpeech {
     }
     const total = totalBytes();
     const onBytes = (n: number) => {
+      signal.throwIfAborted();
       done = Math.max(0, done + n);
       status = { state: "downloading", doneBytes: Math.min(done, total), totalBytes: total };
     };
@@ -276,142 +283,96 @@ export function createLocalSpeech(deps: LocalSpeechDeps): LocalSpeech {
       await mkdir(dirname(to), { recursive: true });
       await fetchFile(`${RELEASE_URL}/${m.path.replace("/", "-")}`, to, m.sha256, onBytes);
     }
+    signal.throwIfAborted();
     await writeFile(join(models, "NOTICE.txt"), NOTICE);
     await writeFile(doneMark, JSON.stringify({ release: SPEECH_RELEASE, at: new Date().toISOString() }));
   }
 
-  /** The helper, listening; its first line says where. */
-  function start(target: string, restarts: number): Promise<void> {
-    const key = randomBytes(24).toString("base64url");
-    const cpus = machine().cpus;
-    return new Promise((resolve) => {
-      status = { state: "starting" };
-      const proc: ChildProcess = (deps.spawn ?? spawn)(bin(target), ["--models", models, "--port", "0"], {
-        env: {
-          PATH: process.env.PATH ?? "",
-          SPEECH_API_KEY: key,
-          // One note at a time on a personal computer, two on a server with 8+ cores.
-          SPEECH_WORKERS: cpus >= 8 ? "2" : "1",
-          SPEECH_THREADS: "2",
-        },
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      child = proc;
-      let said = "";
-      let listening = false;
-      const tail: string[] = [];
-      proc.stderr?.on("data", (d: Buffer) => {
-        tail.push(String(d));
-        if (tail.length > 20) tail.shift();
-      });
-      proc.stdout?.on("data", (d: Buffer) => {
-        if (listening) return;
-        said += String(d);
-        const line = said.split("\n")[0] ?? "";
-        if (!said.includes("\n")) return;
-        const port = (() => {
-          try {
-            return Number((JSON.parse(line) as { port?: unknown }).port);
-          } catch {
-            return 0;
-          }
-        })();
-        if (!port) return;
-        listening = true;
-        engine = createSpeechEngine(
-          "local",
-          { baseUrl: `http://127.0.0.1:${port}/v1`, apiKey: key, warm: true },
-          { fetch: deps.fetch },
-        );
-        status = { state: "ready" };
-        log("speech helper ready", { port });
-        resolve();
-      });
-      // ChildProcess's own events aren't in its types here (the runner does the same).
-      const events = proc as unknown as EventEmitter;
-      events.on("error", (e: Error) => {
-        tail.push(e.message);
-      });
-      events.on("exit", (code: number | null, signal: string | null) => {
-        engine = null;
-        child = null;
-        if (stopping) return resolve();
-        const detail = (tail.join("").trim().split("\n").slice(-5).join("\n") || `exit ${code ?? signal}`).slice(
-          0,
-          2000,
-        );
-        log("speech helper stopped", { code, signal });
-        if (restarts < 1) {
-          void start(target, restarts + 1).then(resolve);
-          return;
-        }
-        status = { state: "failed", reason: "start", detail };
-        resolve();
-      });
-    });
-  }
-
   function stop() {
-    stopping = true;
+    generation++;
     aborter?.abort();
-    child?.kill();
-    child = null;
-    engine = null;
+    if (helper) retired = helper.stop();
+    helper = undefined;
+    status = { state: "off" };
   }
 
-  async function run() {
-    const target = machine().target;
-    if (!target || !dir) return;
-    stopping = false;
+  async function run(version: number, target: string) {
     try {
+      await retired;
+      if (version !== generation) return;
       await download(target);
-      if (stopping) return;
-      await start(target, 0);
+      if (version !== generation) return;
+      helper = managedSpeech({
+        bin: bin(target),
+        models,
+        cpus: machine().cpus,
+        spawn: deps.spawn,
+        fetch: deps.fetch,
+        schedule: deps.schedule,
+        log,
+        failed(detail) {
+          if (version !== generation) return;
+          helper = undefined;
+          status = { state: "failed", reason: "start", detail };
+          log("speech helper setup failed", { detail });
+        },
+      });
+      status = { state: "ready" };
     } catch (e) {
-      if (stopping) return;
+      if (version !== generation) return;
       const detail = e instanceof Error ? e.message : String(e);
       const full = /ENOSPC/.test(detail);
       status = { state: "failed", reason: full ? "disk" : e instanceof DownloadError ? "download" : "start", detail };
       log("speech helper setup failed", { detail });
+    } finally {
+      aborter = null;
     }
   }
 
-  process.once("exit", () => child?.kill());
+  function enable(version: number) {
+    const target = machine().target;
+    if (!dir || !target || version !== generation || helper || working || removing) return;
+    status = { state: "starting" };
+    working = run(version, target).finally(() => {
+      working = null;
+    });
+  }
+
+  async function removeFiles() {
+    stop();
+    await Promise.all([working, retired]);
+    // The folder itself may be a volume's mount point.
+    const target = machine().target;
+    if (dir) {
+      await Promise.all(
+        [models, doneMark, ...(target ? [bin(target)] : [])].map((p) => rm(p, { recursive: true, force: true })),
+      );
+    }
+  }
 
   return {
     view,
-    engine: () => engine,
+    engine: () => helper?.engine ?? null,
     status: () => status,
     stop,
     async install() {
-      if ((await fit()).fit !== "fits") return view();
-      if (status.state !== "downloading" && status.state !== "starting" && status.state !== "ready") {
-        working = run().finally(() => {
-          working = null;
-        });
-      }
+      if (removing) return view();
+      const version = generation;
+      if ((await fit()).fit === "fits") enable(version);
       return view();
     },
     async remove() {
-      stop();
-      await working;
-      status = { state: "off" };
-      // Only what was put here: the folder may be a volume's mount point (`/data/speech`), which can't be removed.
-      const target = machine().target;
-      if (dir) {
-        await Promise.all(
-          [models, doneMark, ...(target ? [bin(target)] : [])].map((p) => rm(p, { recursive: true, force: true })),
-        );
-      }
+      removing ??= removeFiles().finally(() => {
+        removing = undefined;
+      });
+      await removing;
       return view();
     },
     async resume() {
-      if (!dir || !existsSync(doneMark)) return;
+      const version = generation;
+      if (removing || !dir || !existsSync(doneMark)) return;
       const mark = await readFile(doneMark, "utf8").catch(() => "");
-      if (!mark.includes(SPEECH_RELEASE)) return;
-      working = run().finally(() => {
-        working = null;
-      });
+      if (mark.includes(SPEECH_RELEASE)) enable(version);
     },
   };
 }

@@ -195,3 +195,16 @@ While the session records, iOS mutes haptics and system sounds unless the app al
 - **Never lost on the phone.** The outbox file already kept a take through a failure on the server's side, tried again with a growing wait. A refusal now stays too: the take keeps its file and its row, marked refused with the server's answer, and waits for "Tentar de novo" or "Apagar gravação" (its typed text and the files it carried back to the field) instead of being deleted with only its text given back. A 5xx is said by its answer, not as "HTTP 500", and reported once per take. Only the plan's refusal still shows a toast, for where the plan is chosen.
 - **What it is about.** In a live file's conversation (ADR 0199) the upload takes `liveRef` (JSON of a typed message's `{ artifactId, selection? }`), checked before anything is stored (`message.live_ref`) and kept on `voice_clips.live_ref`, then posted as the message's `meta.liveRef`. From the thread panel it takes `openThread` (`voice_clips.open_thread`), as a typed reply does. The selection's chip over the composer goes once the take is sent, on the web and the phone; a GIF or a sticker carries it too.
 - **One sound, every copy.** A voice message or an audio file shown twice at once (in its channel and in its open thread) plays in one element shared by its copies: a copy that opens while it plays shows it playing where it is, either copy pauses, seeks or changes the speed, and the last copy to leave stops it. A video's chat tile shown while another tile of the same file plays goes on from that moment and the first one stops, as the viewer does (closing gives the moment back, paused).
+
+## Addendum — On-demand transcription on the installation's computer
+
+The helper installed in Settings is available as soon as its files are ready. Boot and permission checks never start
+it. A phone checks permission ahead of a press, even when nobody records. Only a file submitted for transcription
+starts the helper. This applies to voice messages and audio files an agent opens. A separately configured server
+keeps its own warm policy.
+
+Concurrent recordings share a single start. The five-minute idle period begins when the last request settles,
+including errors. Stop the whole helper and wait for it to exit before the next start. Dropping model handles alone
+can leave large native allocations resident or swapped out. The files, installed state and microphone remain
+available. The first recording after a pause pays for loading the models again. Retry a failed start once, never
+replay an in-flight recording in the supervisor, and leave fallback and job retries to the existing speech chain.

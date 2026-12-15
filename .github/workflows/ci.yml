@@ -31,7 +31,7 @@ permissions:
 
 env:
   # The previous app for the full interactive and additive-migration compatibility checks.
-  COMPAT_REVISION: 3122152313131e61984386d6b95780fb45ea8e70
+  COMPAT_REVISION: 9014e4eb70d45e2baeb50da51325ef70bd60ca72
   APP_IMAGE: ghcr.io/agentes-chat/agentes
   BACKUP_IMAGE: ghcr.io/agentes-chat/backup
   SPEECH_IMAGE: ghcr.io/agentes-chat/speech
@@ -879,6 +879,7 @@ jobs:
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and table_name='server_processes' and column_name in ('external_bytes','array_buffers_bytes','machine_hellos_busy')" | grep -x 3
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.tables where table_schema='public' and table_name in ('dashboard_widget_recipes','dashboard_widget_samples')" | grep -x 2
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisunique from pg_index where indexrelid=to_regclass('public.dashboards_one_default')" | grep -x t
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select is_nullable from information_schema.columns where table_schema='public' and table_name='agents' and column_name='voice_source'" | grep -x YES
           docker compose stop agentes
           docker compose run --no-deps -d --name previous --service-ports "${mounts[@]}" agentes
           wait_for_app() {

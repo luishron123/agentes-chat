@@ -1949,6 +1949,13 @@ function ChannelView({
       setDrawAll(true);
     }
   };
+  // Focus can reveal an earlier row without a wheel or touch gesture. Once someone opens its menu,
+  // a late layout change must not pull the trigger (and its floating menu) back out of the viewport.
+  const keepMenuInView = (target: EventTarget) => {
+    const list = scroller.current;
+    if (!stick.current || !(target instanceof Element) || !target.closest('[aria-haspopup="menu"]')) return;
+    if (list?.contains(target) && !nearBottom(list)) letGo();
+  };
   // Long answers open at their start: rows by someone else (`data-read-id`; an agent's is the run's
   // id, shared by the live row and its final message) that already landed, and whether one is held
   // with its first line at the top ("Fim da resposta" shows until the person reaches the end).
@@ -3465,6 +3472,12 @@ function ChannelView({
                             onTouchMove={() => {
                               markScrollGesture();
                               markUpGesture();
+                            }}
+                            onPointerDownCapture={(e) => {
+                              if (e.button === 0) keepMenuInView(e.target);
+                            }}
+                            onKeyDownCapture={(e) => {
+                              if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") keepMenuInView(e.target);
                             }}
                             // On the list itself, not on a row: its scrollbar.
                             onPointerDown={(e) => (e.target === e.currentTarget ? markUpGesture() : markGesture())}

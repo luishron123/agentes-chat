@@ -290,6 +290,58 @@ describe("a message's attachments", () => {
     await settle(10);
     return [...document.querySelectorAll<HTMLElement>(".artifact-cards > *")];
   };
+  for (const input of ["mouse", "keyboard"] as const) {
+    test(`opening an album menu via ${input} keeps its row in view as another message resizes`, async () => {
+      const native = globalThis.ResizeObserver;
+      const observers: ResizeObserverCallback[] = [];
+      globalThis.ResizeObserver = class {
+        constructor(cb: ResizeObserverCallback) {
+          observers.push(cb);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+      try {
+        const tiles = await withFiles([
+          ["one.png", "image/png"],
+          ["two.png", "image/png"],
+        ]);
+        const menu = tiles[1]?.querySelector<HTMLElement>('button[aria-haspopup="menu"]');
+        if (!menu) throw Error("Missing album menu");
+        const log = screen().getByRole("region", { name: "Mensagens" });
+        Object.defineProperty(log, "scrollHeight", { configurable: true, value: 2000 });
+        Object.defineProperty(log, "clientHeight", { configurable: true, value: 500 });
+        const resize = () =>
+          act(async () => {
+            for (const cb of observers) cb([], {} as ResizeObserver);
+          });
+        await resize();
+        expect(log.scrollTop).toBe(2000);
+        const activate = () => {
+          // Radix handles this event on the trigger. Isolate the list from the portal and its own observers.
+          const kind = input === "mouse" ? "pointerdown" : "keydown";
+          menu.addEventListener(kind, (e) => e.stopPropagation(), { once: true });
+          if (input === "mouse") fireEvent.pointerDown(menu, { button: 0 });
+          else fireEvent.keyDown(menu, { key: "Enter" });
+        };
+        // Just above the end, the list still follows new arrivals.
+        log.scrollTop = 1490;
+        activate();
+        await resize();
+        expect(log.scrollTop).toBe(2000);
+        // Browser focus brought an earlier row into view without a wheel, touch or scrollbar gesture.
+        log.scrollTop = 800;
+        fireEvent.scroll(log);
+        activate();
+        await resize();
+        expect(log.scrollTop).toBe(800);
+      } finally {
+        globalThis.ResizeObserver = native;
+      }
+    });
+  }
+
   /** What decides a tile's box: its classes and kind, and whether it has a cover, a name under it, a player. */
   const shape = (tile: HTMLElement) => ({
     tile: tile.classList.contains("artifact-tile"),

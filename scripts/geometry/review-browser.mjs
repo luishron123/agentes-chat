@@ -441,9 +441,25 @@ async function compare(page) {
   const actions = gallery.getByRole("button", { name: /Mais ações.*revisao/ });
   await gallery.waitFor();
   await gallery.scrollIntoViewIfNeeded();
-  await gallery.hover();
-  await actions.click({ force: true });
-  await page.getByRole("menuitem", { name: "Comparar arquivos" }).click();
+  await actions.hover();
+  await actions.click();
+  const choose = page.getByRole("menuitem", { name: "Comparar arquivos" });
+  await choose.waitFor();
+  // Resize after the menu opens. A list still following the end would move the active album off screen.
+  const size = page.viewportSize();
+  try {
+    await page.setViewportSize({ ...size, height: size.height - 32 });
+    await _frame(page);
+    const inView = await choose.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth;
+    });
+    assert.ok(inView, "The comparison action left the viewport");
+    await choose.click();
+    report("albumMenuAfterResize", true);
+  } finally {
+    await page.setViewportSize(size);
+  }
   const modal = page.getByRole("dialog", { name: "Comparar entregas" });
   await modal
     .getByRole("button", { name: /capa-10\.png.*v1/ })

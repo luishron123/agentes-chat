@@ -685,10 +685,44 @@ export const Sidebar = memo(function Sidebar() {
     />
   );
 
+  // The person may list the agents apart (the chat settings' `agentList`), in either mode: a part per sector after the
+  // agents in none.
+  const agentsApart = agentListOf(org.chatPrefs) === "sections";
+  const sectors = useAgentGroups(orgId).data;
+  const sectorOf = new Map((sectors ?? []).flatMap((g) => g.agentIds.map((id) => [id, g.id] as const)));
+  const bySector = <T extends { id: string }>(rows: T[]) =>
+    (sectors ?? [])
+      .map((group) => ({ group, rows: rows.filter((l) => sectorOf.get(l.id) === group.id) }))
+      .filter((p) => p.rows.length > 0);
+  const unreadIn = (rows: { id: string }[]) =>
+    rows.reduce((n, { id }) => {
+      const other = byAgent.get(id)?.reduce((sum, c) => sum + (c.state === "active" ? c.unread : 0), 0) ?? 0;
+      return n + (dmOf.get(id)?.unread ?? 0) + other;
+    }, 0);
+  const sectorPart = (group: { id: string; name: string }, rows: { id: string }[], children: ReactNode) => (
+    <div key={group.id} className="sidebar__block" data-section="sector">
+      <SidebarSection
+        id={`sector:${group.id}`}
+        label={group.name}
+        sections={sections}
+        className="sidebar__section--part"
+        summary={unreadIn(rows) > 0 && <UnreadCount count={unreadIn(rows)} />}
+      >
+        {children}
+      </SidebarSection>
+    </div>
+  );
+
   // ── A personal workspace's list (ADR 0159): its tools in sight, its agents and its group conversations ──
   const ownAgents = (() => {
     const { top, rest } = splitPinned(shownAgents, pins.agents, (a) => a.id);
-    return { top, rest: sortAgents(rest, view.agentSort, me.user.id, busy) };
+    const sorted = sortAgents(rest, view.agentSort, me.user.id, busy);
+    const loose = (a: Agent) => !agentsApart || !sectorOf.has(a.id);
+    return {
+      top: top.filter(loose),
+      rest: sorted.filter(loose),
+      sectors: agentsApart ? bySector([...top, ...sorted]) : [],
+    };
   })();
   const personalBlocks: Record<SectionKey, ReactNode> = {
     // The tools in sight, the app store's row after them (with the inbox alone, right under it).
@@ -700,25 +734,34 @@ export const Sidebar = memo(function Sidebar() {
     ),
     channels: channelsPart,
     agents: (dir.loading || rightHand || team.length > 0 || createAgentItem.length > 0) && (
-      <div className="sidebar__group sidebar__agents-plain">
-        {rightHand &&
-          withRooms(
-            rightHand.id,
-            <RightHandRow
-              agent={rightHand}
-              last={rightHandDm?.lastMessage}
-              unread={rightHandDm?.unread ?? 0}
-              onPrefetch={() => prefetchAgentDm(rightHand.id)}
-              onOpen={() => rightHandDm && markOpen(rightHandDm.channelId)}
-            />,
-          )}
-        {dir.loading && team.length === 0 && <SidebarSkeleton count={2} avatar label={t("common.loadingList")} />}
-        {ownAgents.top.map((a) => agentRow(a))}
-        {ownAgents.top.length > 0 && ownAgents.rest.length > 0 && <hr className="sidebar__pins-end" />}
-        {ownAgents.rest.map((a) => agentRow(a))}
-        {createAgentItem.length > 0 &&
-          (rail ? <CreateAgentTile onOpen={newAgent} /> : <NewAgentRow onOpen={newAgent} />)}
-      </div>
+      <>
+        <div className="sidebar__group sidebar__agents-plain">
+          {rightHand &&
+            withRooms(
+              rightHand.id,
+              <RightHandRow
+                agent={rightHand}
+                last={rightHandDm?.lastMessage}
+                unread={rightHandDm?.unread ?? 0}
+                onPrefetch={() => prefetchAgentDm(rightHand.id)}
+                onOpen={() => rightHandDm && markOpen(rightHandDm.channelId)}
+              />,
+            )}
+          {dir.loading && team.length === 0 && <SidebarSkeleton count={2} avatar label={t("common.loadingList")} />}
+          {ownAgents.top.map((a) => agentRow(a))}
+          {ownAgents.top.length > 0 && ownAgents.rest.length > 0 && <hr className="sidebar__pins-end" />}
+          {ownAgents.rest.map((a) => agentRow(a))}
+          {createAgentItem.length > 0 &&
+            (rail ? <CreateAgentTile onOpen={newAgent} /> : <NewAgentRow onOpen={newAgent} />)}
+        </div>
+        {ownAgents.sectors.map(({ group, rows }) =>
+          sectorPart(
+            group,
+            rows,
+            rows.map((a) => agentRow(a)),
+          ),
+        )}
+      </>
     ),
     // A personal workspace lists people only once someone else is a member (a family, ADR 0159).
     people: !alone && (
@@ -755,8 +798,7 @@ export const Sidebar = memo(function Sidebar() {
         return c ? [channelRows.row(c, { favorite: move })] : [];
       });
   // Mensagens diretas: everyone in the workspace and the agents that talk to me, together (`dmList`), less Favoritos.
-  // The person may list the agents apart (the chat settings' `agentList`): Agentes, then a part per sector.
-  const agentsApart = !personal && agentListOf(org.chatPrefs) === "sections";
+  // Apart (`agentsApart`): Agentes, then a part per sector.
   const agentListed: (DmListed & { member?: Member; agent?: Agent })[] = [
     ...(rightHand ? [{ kind: "agent" as const, id: rightHand.id, name: rightHand.name, agent: rightHand }] : []),
     ...shownAgents.map((a) => ({ kind: "agent" as const, id: a.id, name: a.name, agent: a })),
@@ -773,14 +815,10 @@ export const Sidebar = memo(function Sidebar() {
     first: rightHand?.id,
     locale: i18n.language,
   });
-  const sectors = useAgentGroups(orgId).data;
   const agentRows = agentsApart
     ? dmList(agentListed, dms.data ?? [], { show: view.dms ?? "all", first: rightHand?.id, locale: i18n.language })
     : [];
-  const sectorOf = new Map((sectors ?? []).flatMap((g) => g.agentIds.map((id) => [id, g.id] as const)));
-  const sectorParts = (sectors ?? [])
-    .map((group) => ({ group, rows: agentRows.filter((l) => sectorOf.get(l.id) === group.id) }))
-    .filter((p) => p.rows.length > 0);
+  const sectorParts = bySector(agentRows);
   const looseAgents = agentRows.filter((l) => !sectorOf.has(l.id));
   // Invitations not accepted yet, for who invites: the invited address with "Convite enviado" (ADR 0260 §5).
   const pendingInvites =
@@ -827,7 +865,6 @@ export const Sidebar = memo(function Sidebar() {
       {dmRows.map(dmRowOf)}
     </div>
   );
-  const unreadIn = (rows: typeof agentRows) => rows.reduce((n, l) => n + (dmOf.get(l.id)?.unread ?? 0), 0);
   const unshown = team.filter((a) => !shownIds.has(a.id)).length;
   const seeAllAgents = listsAllAgents(org) && unshown > 0 && (
     <Link to="/org/$orgId/team" params={{ orgId }} className="sidebar__item sidebar__see-all">
@@ -872,19 +909,7 @@ export const Sidebar = memo(function Sidebar() {
           </SidebarSection>
         </div>
       )}
-      {sectorParts.map(({ group, rows }) => (
-        <div key={group.id} className="sidebar__block" data-section="sector">
-          <SidebarSection
-            id={`sector:${group.id}`}
-            label={group.name}
-            sections={sections}
-            className="sidebar__section--part"
-            summary={unreadIn(rows) > 0 && <UnreadCount count={unreadIn(rows)} />}
-          >
-            {rows.map(dmRowOf)}
-          </SidebarSection>
-        </div>
-      ))}
+      {sectorParts.map(({ group, rows }) => sectorPart(group, rows, rows.map(dmRowOf)))}
     </>
   );
   const teamList = (

@@ -1820,7 +1820,9 @@
       "agentPage.tabs.access",
       "newAgent.steps.tools.name",
       "newAgent.steps.tools.title",
-      "settings.sounds.volumeNormal"
+      "settings.sounds.volumeNormal",
+      "wiki.scene.graph",
+      "wiki.scene.live"
     ],
     "it": [
       "reviewTools.audio",
@@ -2994,7 +2996,8 @@
       "agentPage.tabs.access",
       "newAgent.steps.tools.name",
       "newAgent.steps.tools.title",
-      "settings.sounds.volume"
+      "settings.sounds.volume",
+      "wiki.scene.live"
     ],
     "ja": [
       "artifacts.versionShort",

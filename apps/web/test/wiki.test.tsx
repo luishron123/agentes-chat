@@ -35,7 +35,7 @@ import {
   vaultBatches,
   vaultInputs,
 } from "@/lib/obsidian";
-import { ADA_ID, ADMIN_ROLE_ID, createFakeApi, ENG_ID, ORG_ID, seedState } from "./fake-api";
+import { ADA_ID, ADMIN_ROLE_ID, createFakeApi, ENG_ID, ORG_ID, seedState, withChatPrefs } from "./fake-api";
 import { renderApp, screen, settle } from "./render";
 
 afterEach(() => cleanup());
@@ -568,7 +568,7 @@ describe("the wiki", () => {
   });
 
   test("Grafo: nodes are links; hover lights the neighbors", async () => {
-    await go("wiki");
+    await go("wiki", withChatPrefs(seedState(), { wikiView: "graph" }));
     await click(screen().getByRole("button", { name: /^Grafo/ }));
     await settle(4);
     const graph = screen().getByRole("region", { name: "Grafo" });

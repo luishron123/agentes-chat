@@ -32089,6 +32089,63 @@
   "wiki.graphFilter": {
     "value": "Filter the graph"
   },
+  "wiki.scene.views": {
+    "value": "Map view"
+  },
+  "wiki.scene.brain": {
+    "value": "Brain"
+  },
+  "wiki.scene.town": {
+    "value": "Town"
+  },
+  "wiki.scene.lines": {
+    "value": "Lines"
+  },
+  "wiki.scene.shelves": {
+    "value": "Shelves"
+  },
+  "wiki.scene.graph": {
+    "value": "Graph"
+  },
+  "wiki.scene.other": {
+    "value": "Other"
+  },
+  "wiki.scene.label": {
+    "value": {
+      "one": "{{view}} with {{count}} page",
+      "other": "{{view}} with {{count}} pages"
+    }
+  },
+  "wiki.scene.live": {
+    "value": "Live"
+  },
+  "wiki.scene.read": {
+    "value": "{{agent}} read {{page}}"
+  },
+  "wiki.scene.edited": {
+    "value": "{{agent}} edited {{page}}"
+  },
+  "wiki.scene.pause": {
+    "value": "Pause motion"
+  },
+  "wiki.scene.play": {
+    "value": "Resume motion"
+  },
+  "wiki.scene.linked": {
+    "value": {
+      "one": "{{count}} linked page",
+      "other": "{{count}} linked pages"
+    }
+  },
+  "wiki.scene.open": {
+    "value": "Open page"
+  },
+  "wiki.scene.capped": {
+    "value": "Showing the {{shown}} most linked of {{total}} pages"
+  },
+  "wiki.scene.unavailable": {
+    "value": "This view needs a newer server. Showing the graph."
+  },
   "wiki.allPages": {
     "value": "All"
   },

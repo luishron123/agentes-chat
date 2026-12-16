@@ -164,6 +164,66 @@ describe("where the agents are listed", () => {
     expect(state.calls).toContainEqual({ method: "orgs.setChatPrefs", args: [ORG_ID, { agentList: "sections" }] });
     expect(nav().querySelector('[data-section="agents"]')).not.toBeNull();
   });
+
+  test("a personal sector keeps the agent's expandable chats and the right primary and private addresses", async () => {
+    const state = team({ agentList: "sections" });
+    const org = state.me?.organizations[0];
+    if (!org) throw new Error("Missing organization");
+    org.mode = "personal";
+    state.agentGroups = [{ id: "g-1", name: "Produto", agentIds: [ADA_ID] }];
+    const channelId = crypto.randomUUID();
+    const api = createFakeApi(state);
+    api.dms.conversations = async () => ({
+      enabled: true,
+      conversations: [
+        {
+          agentId: ADA_ID,
+          channelId,
+          title: "Imagens",
+          number: 1,
+          state: "active",
+          revision: 0,
+          lastReadAt: null,
+          lastActivityAt: new Date().toISOString(),
+          unread: 3,
+        },
+      ],
+    });
+    await renderApp(`/org/${ORG_ID}/settings/appearance`, { api });
+    await settle(8);
+    const sector = nav().querySelector('[data-section="sector"]') as HTMLElement;
+    const branch = sector.querySelector(`[data-agent-conversations="${ADA_ID}"]`) as HTMLElement;
+    expect(branch).not.toBeNull();
+    expect(nav().querySelectorAll(`[data-agent-conversations="${ADA_ID}"]`)).toHaveLength(1);
+    const toggle = branch.querySelector(".chat-branch__toggle") as HTMLElement;
+    if (toggle.getAttribute("aria-expanded") !== "true") await click(toggle);
+    expect(branch.querySelector(`.chat-branch__items a[href$="/dm/agent/${ADA_ID}"]`)?.textContent).toContain(
+      "Principal",
+    );
+    expect(branch.querySelector(`a[href$="/c/${channelId}"]`)?.textContent).toContain("Imagens");
+    expect(branch.querySelector(".chat-switch__dot")).not.toBeNull();
+    await click(toggle);
+    expect(branch.querySelector(`a[href$="/c/${channelId}"]`)).toBeNull();
+  });
+
+  test("a personal workspace has the same choice: apart, its list keeps the agents in no sector and each sector has its part", async () => {
+    const state = team();
+    const org = state.me?.organizations[0];
+    if (org) org.mode = "personal";
+    state.agentGroups = [{ id: "g-1", name: "Produto", agentIds: [ADA_ID] }];
+    await renderApp(`/org/${ORG_ID}/settings/appearance`, { api: createFakeApi(state) });
+    await settle(8);
+    expect(nav().querySelector('[data-section="sector"]')).toBeNull();
+    const agents = screen().getByRole("radiogroup", { name: "Agentes na lista" });
+    await click(within(agents).getByRole("radio", { name: "Separados" }));
+    expect(state.calls).toContainEqual({ method: "orgs.setChatPrefs", args: [ORG_ID, { agentList: "sections" }] });
+    const sector = nav().querySelector('[data-section="sector"]') as HTMLElement;
+    expect(within(sector).getByRole("button", { name: "Produto" })).toBeTruthy();
+    expect(sector.querySelector(`[data-agent-row="${ADA_ID}"]`)).not.toBeNull();
+    const plain = nav().querySelector(".sidebar__agents-plain") as HTMLElement;
+    expect(plain.querySelector(`[data-agent-row="${ATLAS_ID}"]`)).not.toBeNull();
+    expect(plain.querySelector(`[data-agent-row="${ADA_ID}"]`)).toBeNull();
+  });
 });
 
 describe("the sidebar's width", () => {

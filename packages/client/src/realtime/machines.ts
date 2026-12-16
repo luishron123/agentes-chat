@@ -441,6 +441,10 @@ export function applyConversationEvent(qc: QueryClient, orgId: string, event: Ch
     void qc.invalidateQueries({ queryKey: keys.memory(orgId, event.agentId) });
     return true;
   }
+  if ((event.type === "question.asked" || event.type === "question.answered") && event.threadId) {
+    void qc.invalidateQueries({ queryKey: keys.unreadThreads(orgId) });
+    return true;
+  }
   return false;
 }
 

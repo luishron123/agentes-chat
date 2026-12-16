@@ -126,6 +126,11 @@ describe("restricted wiki pages", () => {
     await recordWikiReads(f.db, { orgId: f.org.id, agentId: f.agent.id, pageIds: [secret.id] });
     expect(await topWikiReads(f.db, person(bia.id), f.org.id)).toEqual([]);
     expect((await topWikiReads(f.db, person(ana.id), f.org.id)).map((r) => r.title)).toEqual(["Margens"]);
+    // The wiki's live views: who opened what, only on pages the reader sees.
+    expect((await wikiGraph(f.db, person(bia.id), f.org.id)).reads).toEqual([]);
+    expect((await wikiGraph(f.db, person(ana.id), f.org.id)).reads).toMatchObject([
+      { agentId: f.agent.id, slug: "margens" },
+    ]);
     const run = await retrieveWikiForRun(wikiDeps(), {
       orgId: f.org.id,
       text: "qual a margem mínima dos contratos?",

@@ -12530,13 +12530,19 @@ html:not([data-pointer]) .sidebar__find:focus-visible {
 }
 /*
  * A personal workspace's agents are its list (ADR 0159), with no header between them, so each row breathes as a
- * conversation's does: a team's face (`--sidebar-agent-face`), 8 above and below it, 4px between rows.
+ * conversation's does: a team's face (`--sidebar-agent-face`), 8 above and below it, 4px between rows. Listed apart,
+ * its sectors' parts follow it inside the same block, with the same rows, 16px over each title as between blocks
+ * (14 plus the block's own 2px gap).
  */
-.sidebar:not([data-rail="true"]) .sidebar__agents-plain {
+.sidebar:not([data-rail="true"])
+:is(.sidebar__agents-plain, .sidebar__agents-plain ~ .sidebar__block .sidebar__section-body) {
   gap: 4px;
 }
+.sidebar:not([data-rail="true"]) .sidebar__agents-plain ~ .sidebar__block {
+  margin-top: 14px;
+}
 .sidebar:not([data-rail="true"])
-  .sidebar__agents-plain
+  :is(.sidebar__agents-plain, .sidebar__agents-plain ~ .sidebar__block)
   :is([data-agent-row] > .sidebar__item, .sidebar__item[data-right-hand]) {
   padding-block: 8px;
 }
@@ -14147,8 +14153,9 @@ html:not([data-pointer]) .store-back:focus-visible {
   width: 100%;
   height: 100%;
 }
-/* A service's dialog in the store: its mark sits on the art's lower edge, bigger, with the name under it. */
-.store-dialog .ac-dialog__head {
+/* A service's dialog in the store: its mark sits on the art's lower edge, bigger, with the name under it. With no art
+   (a service with no mark) the head keeps the dialog's own top and the mark sits in it. */
+.store-dialog:has(.brand-art) .ac-dialog__head {
   padding-top: 0;
 }
 /* The name's line is 30px: the head's actions end it (`--title-line`, the kit's dialog under a cover). */
@@ -14164,11 +14171,16 @@ html:not([data-pointer]) .store-back:focus-visible {
   position: relative;
   z-index: var(--z-raised);
   translate: none;
-  margin-top: -34px;
   width: 68px;
   height: 68px;
   border-radius: 18px 18px 18px 5px;
   background: var(--raised);
+  box-shadow:
+    inset 0 0 0 1px var(--line2),
+    var(--e1);
+}
+.store-dialog:has(.brand-art) .cflow__title > .connector-icon {
+  margin-top: -34px;
   box-shadow:
     0 0 0 4px var(--surface-raised),
     inset 0 0 0 1px var(--line2),

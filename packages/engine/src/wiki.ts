@@ -2634,6 +2634,9 @@ export async function wikiGraph(db: Database, actor: WikiActor, orgId: string) {
       tags: wikiPages.tags,
       createdByType: wikiPages.createdByType,
       createdById: wikiPages.createdById,
+      updatedByType: wikiPages.updatedByType,
+      updatedById: wikiPages.updatedById,
+      updatedAt: wikiPages.updatedAt,
       source: wikiPages.source,
     })
     .from(wikiPages)
@@ -2656,6 +2659,25 @@ export async function wikiGraph(db: Database, actor: WikiActor, orgId: string) {
       if (to.id !== from.id) edges.push({ from: from.slug, to: to.slug });
     } else unresolved.push({ from: from.slug, toSlug: l.toSlug });
   }
+  // What agents opened lately, for the wiki's live views: the newest first, only pages this reader sees.
+  const opened = await db
+    .select({ pageId: wikiPageReads.pageId, agentId: wikiPageReads.agentId, at: wikiPageReads.createdAt })
+    .from(wikiPageReads)
+    .innerJoin(agents, eq(agents.id, wikiPageReads.agentId))
+    .where(
+      and(
+        eq(wikiPageReads.orgId, orgId),
+        eq(wikiPageReads.kind, "opened"),
+        gte(wikiPageReads.createdAt, since(READ_WINDOW_DAYS)),
+        isNull(agents.archivedAt),
+      ),
+    )
+    .orderBy(desc(wikiPageReads.createdAt))
+    .limit(200);
+  const reads = opened.flatMap((r) => {
+    const page = byId.get(r.pageId);
+    return page ? [{ agentId: r.agentId, slug: page.slug, at: r.at.toISOString() }] : [];
+  });
   return {
     nodes: pages.map((p) => ({
       id: p.id,
@@ -2665,9 +2687,12 @@ export async function wikiGraph(db: Database, actor: WikiActor, orgId: string) {
       tags: p.tags,
       agentId: p.createdByType === "agent" ? p.createdById : null,
       sourceType: p.source?.type ?? null,
+      updatedAt: p.updatedAt.toISOString(),
+      editorAgentId: p.updatedByType === "agent" ? p.updatedById : null,
     })),
     edges,
     unresolved,
+    reads: reads.slice(0, 40),
   };
 }
 

@@ -235,7 +235,17 @@ test("12 quiet switches reuse acknowledged pages, then an edit from another wind
   const loaded = pages.length;
   const sent = socket.sent.length;
   for (let i = 0; i < 12; i++) {
+    const channelId = (i % 2 ? last : first).channelId;
     await go(i % 2 ? first : last);
+    // The server echoes the previous screen's markChannelRead after navigation. Direct messages
+    // carry a channel receipt, a user receipt and a recent-place update, independently.
+    const at = new Date().toISOString();
+    const event = { type: "channel.read", channelId, userId: state.me?.user.id, lastReadAt: at };
+    await act(async () => {
+      socket.push({ type: "event", channelId, event });
+      socket.push({ type: "event", scope: "user", event });
+      socket.push({ type: "event", scope: "user", event: { type: "place.visited", channelId, threadId: null, at } });
+    });
     expect(feed()).not.toContain(i % 2 ? "Context [120]" : "Context [1]");
   }
   expect(reads()).toBe(1);

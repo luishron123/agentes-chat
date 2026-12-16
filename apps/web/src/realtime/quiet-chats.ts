@@ -50,7 +50,11 @@ export function holdQuietChat(
   };
   const timer = setTimeout(release, HOLD_MS);
   const stops = [
-    connection.subscribe(channelId, release),
+    connection.subscribe(channelId, (event) => {
+      // markChannelRead is echoed on both topics for DMs. It often lands after the next
+      // screen is on display. Neither the receipt nor a typing signal changes the history.
+      if (event.type !== "channel.read" && event.type !== "user.typing") release();
+    }),
     connection.onStatus(release),
     connection.onCatchUp(release),
     connection.onError((_code, id) => {
@@ -60,8 +64,9 @@ export function holdQuietChat(
       if (id === channelId) release();
     }),
     connection.onUserEvent((event) => {
-      // A read mark can come from the very tab that just switched. It carries no new message.
-      if (event.type === "channel.read") return;
+      // A visit updates Recents separately. A real delivery has its own channel event
+      // and activity signal, even for an oversized message without its body.
+      if (event.type === "channel.read" || event.type === "place.visited" || event.type === "thread.read") return;
       if (event.type === "channels.changed" || ("channelId" in event && event.channelId === channelId)) release();
     }),
   ];

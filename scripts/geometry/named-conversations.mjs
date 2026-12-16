@@ -68,6 +68,39 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
     await branch.locator(".chat-branch__toggle").click();
     await sidebar(b).waitFor();
     await frame(page);
+    const geometry = await branch.evaluate((branch) => {
+      const box = (s) => branch.querySelector(s).getBoundingClientRect();
+      const head = box(".chat-branch__head");
+      const agent = box(".sidebar__item");
+      const toggle = box(".chat-branch__toggle");
+      const main = box(".chat-branch__items > a");
+      const room = box(".chat-branch__room");
+      const all = box(".chat-branch__all");
+      const link = box(".chat-branch__room a");
+      const menu = box(".chat-branch__room .chat-actions");
+      const center = (r) => (r.top + r.bottom) / 2;
+      return {
+        edges: Math.max(Math.abs(head.right - agent.right), Math.abs(head.left - agent.left)),
+        inside: toggle.right <= agent.right + 1 && Math.abs(center(agent) - center(toggle)) < 2,
+        aligned: [room, all].every((b) => Math.abs(main.left - b.left) < 2 && Math.abs(main.right - b.right) < 2),
+        menuClear:
+          link.right <= menu.left + 1 && menu.right <= room.right + 1 && Math.abs(center(link) - center(menu)) < 2,
+      };
+    });
+    report(`${engine}-sidebar`, geometry);
+    assert.ok(geometry.edges <= 1 && geometry.inside && geometry.aligned && geometry.menuClear, "Uneven chat row");
+    const url = page.url();
+    await branch
+      .locator(".chat-branch__room")
+      .filter({ has: page.locator(`a[href$="/c/${b.channelId}"]`) })
+      .locator(".chat-actions")
+      .click();
+    await page.getByRole("menuitem", { name: "Renomear", exact: true }).click();
+    assert.equal(await dialog.getByRole("textbox").inputValue(), "Fotos");
+    await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(page.url(), url);
+    assert.equal(await body.inputValue(), draftA);
   }
   const measure = async (name) => {
     await frame(page);
@@ -81,6 +114,7 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
         const title = item(".channel__name");
         const active = item(".chat-switch__current");
         const add = item(".chat-switch__add");
+        const more = item(".chat-switch__selected .chat-actions");
         const buttons = [
           ...head.querySelectorAll(".chat-switch > *, .chat-tools__trigger, .channel__acts > button"),
         ].filter((e) => e.getClientRects().length);
@@ -90,7 +124,11 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
           centerRange: Math.round(Math.max(...y) - Math.min(...y)),
           name: Math.round(rect(title).width),
           current: Math.round(rect(active).width),
-          overlap: rect(title).right > rect(active).left + 1 || rect(active).right > rect(add).left + 1,
+          overlap:
+            rect(title).right > rect(active).left + 1 ||
+            rect(active).right > rect(more).left + 1 ||
+            rect(more).right > rect(add).left + 1 ||
+            rect(more).width < 24,
           outside: buttons.some((e) => rect(e).right > h.right + 1 || rect(e).left < h.left - 1),
           scroll: document.documentElement.scrollWidth - window.innerWidth,
         };
@@ -124,6 +162,11 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
   if (touch) {
     await page.setViewportSize({ width: 320, height: 740 });
     await measure(`${engine}-narrow`);
+    await page.locator(".chat-switch__selected .chat-actions:visible").tap();
+    await page.getByRole("menuitem", { name: "Arquivar", exact: true }).waitFor();
+    await shot(page, `${engine}-menu`);
+    await page.keyboard.press("Escape");
+    await page.getByRole("menuitem", { name: "Arquivar", exact: true }).waitFor({ state: "hidden" });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator(".chat-tools__trigger:visible").first().click();
     await page.locator(".chat-tools.channel__acts:visible").first().waitFor();
@@ -257,21 +300,46 @@ export async function manageChats({ page, ids, here, shot, report, frame }) {
   const target = page.url();
   const id = new URL(target).pathname.split("/").at(-1);
   const row = dialog.locator(`[data-conversation-id="${id}"]`);
-  const edit = async (name) => {
-    await current.click();
-    await row.getByRole("button", { name: /Opções de/ }).click();
+  const branch = page.locator(`[data-agent-conversations="${ids.ninaId}"]:visible`).first();
+  const toggle = branch.locator(".chat-branch__toggle");
+  const expand = async () => {
+    if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+  };
+  const edit = async (name, where = "top") => {
+    if (where === "side") {
+      await expand();
+      await branch
+        .locator(".chat-branch__room")
+        .filter({ has: page.locator(`a[href$="/c/${id}"]`) })
+        .locator(".chat-actions")
+        .click();
+    } else if (where === "all") {
+      await current.click();
+      await row.getByRole("button", { name: /Opções de/ }).click();
+    } else {
+      await page.locator(".chat-switch__selected .chat-actions:visible").click();
+    }
     await page.getByRole("menuitem", { name, exact: true }).click();
+  };
+  const fold = (section) => dialog.locator(`[data-section="${section}"] .chat-picker__fold`);
+  const openPicker = async () => {
+    await current.click();
+    await fold("archived").waitFor();
+    for (const kind of ["archived", "trash"]) assert.equal(await fold(kind).getAttribute("aria-expanded"), "false");
+    assert.equal(await dialog.locator(".chat-picker__row:not([data-state]) .chat-actions").count(), 0);
   };
   // The URL commits before React has swapped the visible pane. Never read the preceding label.
   await page.locator(`.channel__header[data-conversation="${id}"]:visible .chat-switch__current`).waitFor();
   assert.match(await current.innerText(), /Cores da capa/);
   await edit("Renomear");
+  assert.equal(await dialog.getByRole("textbox").inputValue(), "Cores da capa");
   const renamed = "Revisão final de fotos do segundo dia da feira de livros e materiais";
   await dialog.getByRole("textbox").fill(renamed);
   await submit("Salvar");
   await page.locator(".chat-switch__current:visible", { hasText: renamed }).waitFor();
   assert.equal(page.url(), target);
   await page.emulateMedia({ colorScheme: "dark" });
+  await expand();
   await frame(page);
   await shot(page, "named-long");
   await current.click();
@@ -281,28 +349,94 @@ export async function manageChats({ page, ids, here, shot, report, frame }) {
   await shot(page, "named-find");
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
-  await edit("Arquivar");
+  await edit("Arquivar", "side");
   await submit("Arquivar");
   await page.waitForURL(main);
   await page.locator(".chat-switch__current:visible", { hasText: "Principal" }).waitFor();
+  await openPicker();
+  assert.equal(await row.count(), 0);
+  await fold("archived").click();
+  await row.waitFor();
+  await shot(page, "named-archived");
   await page.goto(target, { waitUntil: "domcontentloaded" });
   await page.locator(".chat-archive").waitFor();
   assert.equal(await page.locator(".ac-composer textarea:visible").count(), 0);
   await page.locator(".chat-archive__head").getByRole("button", { name: "Restaurar" }).click();
   await submit("Restaurar");
   await current.waitFor();
-  await edit("Mover para a lixeira");
+  await edit("Mover para a lixeira", "all");
   await dialog.getByText(renamed, { exact: true }).waitFor();
   await submit("Mover para a lixeira");
   await page.waitForURL(main);
   await page.locator(".chat-switch__current:visible", { hasText: "Principal" }).waitFor();
-  await current.click();
+  await openPicker();
+  assert.equal(await row.count(), 0);
+  await shot(page, "named-folded");
+  await dialog.getByRole("searchbox").fill("segundo");
+  await row.waitFor();
+  assert.equal(await dialog.locator(".chat-picker__empty").count(), 0);
+  await dialog.getByRole("searchbox").clear();
+  await fold("trash").click();
   await row.getByRole("button", { name: "Restaurar" }).click();
   await submit("Restaurar");
   await page.waitForURL(target);
   await page.locator(`.channel__header[data-conversation="${id}"]:visible .chat-switch__current`).waitFor();
   assert.equal((await current.innerText()).trim(), renamed);
+  // Empty only disposable synthetic chats. Keep both pre-existing rooms available to subsequent browsers.
+  await edit("Mover para a lixeira");
+  await submit("Mover para a lixeira");
+  await page.waitForURL(main);
+  await page.locator(".chat-switch__current:visible", { hasText: "Principal" }).waitFor();
+  await add.click();
+  await dialog.getByRole("textbox").fill("Rascunho");
+  await submit("Criar conversa");
+  await page.waitForURL(`${here}/c/*`);
+  const other = new URL(page.url()).pathname.split("/").at(-1);
+  await page.locator(".chat-switch__current:visible", { hasText: "Rascunho" }).waitFor();
+  await edit("Mover para a lixeira");
+  await submit("Mover para a lixeira");
+  await page.waitForURL(main);
+  await page.locator(".chat-switch__current:visible", { hasText: "Principal" }).waitFor();
+  await openPicker();
+  await fold("trash").click();
+  const trashed = dialog.locator('[data-state="trash"]');
+  assert.deepEqual(
+    new Set(await trashed.evaluateAll((rows) => rows.map((r) => r.dataset.conversationId))),
+    new Set([id, other]),
+  );
+  await shot(page, "named-trash");
+  await page.setViewportSize({ width: 320, height: 740 });
+  await frame(page);
+  assert.ok(
+    await dialog.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= window.innerWidth + 1,
+    ),
+  );
+  await shot(page, "named-trash-narrow");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await submit("Esvaziar lixeira");
+  assert.equal(await dialog.locator(".chat-picker__confirmed li").count(), 2);
+  await submit("Cancelar");
+  await trashed.first().waitFor();
+  assert.equal(await trashed.count(), 2);
+  await submit("Esvaziar lixeira");
+  await shot(page, "named-confirm");
+  await submit("Excluir definitivamente");
+  await dialog.waitFor({ state: "hidden" });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await openPicker();
+  await fold("trash").click();
+  assert.equal(await trashed.count(), 0);
+  for (const room of [ids.chats.a, ids.chats.b]) {
+    await dialog.locator(`[data-conversation-id="${room.channelId}"]`).waitFor();
+  }
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
   report("manageChats", {
+    shortcuts: true,
+    folds: true,
+    cancelEmpty: true,
+    emptyAndReload: true,
     create: true,
     rename: true,
     filter: true,

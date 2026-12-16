@@ -1,5 +1,6 @@
 import type { AppNotification, Channel, DirectMessage, Message } from "@agenteschat/client";
 import {
+  useAgentConversations,
   useChannels,
   useDms,
   useMarkChannelRead,
@@ -7,6 +8,7 @@ import {
   useNotificationAction,
   useNotifications,
 } from "@agenteschat/client";
+import { roomName } from "@agenteschat/client/lib/agent-conversations";
 import { formatTime } from "@agenteschat/client/lib/format";
 import { previewBody } from "@agenteschat/client/lib/message-body";
 import { allItems, sortWaiting } from "@agenteschat/client/lib/notifications";
@@ -42,6 +44,7 @@ interface Unread {
   name: string;
   channel?: Channel;
   dm?: DirectMessage;
+  namedAgentId?: string;
   count: number;
   forMe: boolean;
   lastReadAt: string | null;
@@ -62,6 +65,8 @@ export function UnreadsPage() {
   const navigate = useNavigate();
   const channels = useChannels(orgId);
   const dms = useDms(orgId);
+  const rooms = useAgentConversations(orgId);
+  const dir = useDirectory(orgId);
   const notifications = useNotifications(orgId, "all");
   const action = useNotificationAction(orgId);
   const markRead = useMarkChannelRead(orgId);
@@ -98,6 +103,21 @@ export function UnreadsPage() {
           ]
         : [],
     ),
+    ...(rooms.data?.conversations ?? []).flatMap((room): Unread[] => {
+      if (room.state !== "active" || !room.unread) return [];
+      const agent = dir.anyAgent(room.agentId)?.name ?? t("channel.unknownAgent");
+      return [
+        {
+          channelId: room.channelId,
+          namedAgentId: room.agentId,
+          name: `${agent} · ${roomName(t, room)}`,
+          count: room.unread,
+          forMe: true,
+          lastReadAt: room.lastReadAt,
+          at: room.lastActivityAt,
+        },
+      ];
+    }),
     ...(dms.data ?? []).flatMap((d): Unread[] =>
       d.unread > 0
         ? [
@@ -115,8 +135,8 @@ export function UnreadsPage() {
     ),
   ].sort((a, b) => Number(b.forMe) - Number(a.forMe) || b.at.localeCompare(a.at));
 
-  const loaded = channels.isSuccess && dms.isSuccess && notifications.isSuccess;
-  const failed = [channels, dms, notifications].find((q) => q.isError && !q.data);
+  const loaded = channels.isSuccess && dms.isSuccess && rooms.isSuccess && notifications.isSuccess;
+  const failed = [channels, dms, rooms, notifications].find((q) => q.isError && !q.data);
   const nothing = loaded && forYou.length === 0 && conversations.length === 0;
   const markAll = () => {
     for (const c of conversations) markRead.mutate(c.channelId);
@@ -202,7 +222,9 @@ function UnreadConversation({ c, onRead }: { c: Unread; onRead: () => void }) {
     <article className="unreads__conv" aria-label={c.name}>
       <div className="unreads__head">
         <Link {...to} className="unreads__name">
-          {c.dm ? (
+          {c.namedAgentId ? (
+            <ActorAvatar actor={{ type: "agent", id: c.namedAgentId }} name={c.name} size="xs" />
+          ) : c.dm ? (
             <ActorAvatar
               actor={{ type: c.dm.with.type === "agent" ? "agent" : "person", id: c.dm.with.id }}
               name={c.name}
@@ -211,7 +233,7 @@ function UnreadConversation({ c, onRead }: { c: Unread; onRead: () => void }) {
           ) : (
             <Icon name="channel" size={16} />
           )}
-          <span>{c.dm ? c.name : c.name.slice(1)}</span>
+          <span>{c.channel ? c.name.slice(1) : c.name}</span>
         </Link>
         {c.forMe && (
           <CountBadge className="unreads__count" role="img" aria-label={t("shell.unread", { count: c.count })}>

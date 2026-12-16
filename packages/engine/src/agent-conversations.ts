@@ -205,6 +205,9 @@ async function ensureIdle(tx: Executor, orgId: string, id: string) {
         and (status = 'pending' or (status = 'approved' and run_at is not null and executed_at is null))
       union all select 'approval' from ${schema.secretRequests} where channel_id in (select id from rooms) and status = 'pending'
       union all select 'approval' from ${schema.agentQuestions} where channel_id in (select id from rooms) and status = 'open'
+      union all select 'approval' from ${schema.browserHandoffs} h where h.org_id = ${orgId}::uuid
+        and h.status in ('pending','active') and exists (
+          select 1 from ${schema.agentRuns} r where r.id = h.run_id and r.channel_id in (select id from rooms))
       union all select 'call' from ${schema.calls} where channel_id in (select id from rooms) and state = 'live'
       union all select 'work' from ${schema.agentRuns} where channel_id in (select id from rooms)
         and status in ('queued','running','waiting_approval','waiting_input')

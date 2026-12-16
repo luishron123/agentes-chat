@@ -17,8 +17,11 @@ import {
   CONTROL_GRACE_MS,
   ConflictError,
   cancelHandoff,
+  changeAgentConversation,
   claimHandoff,
   coalesceInput,
+  createAgent,
+  createAgentConversation,
   createBrowserHandoffToolSource,
   createBrowserLive,
   createJobHandlers,
@@ -32,12 +35,14 @@ import {
   HANDOFF_REMIND_AFTER_MS,
   handoffInfo,
   handoffResultText,
+  insertMessage,
   listMessages,
   type MachineCaller,
   MachineRequestError,
   type MachineStatus,
   markPageRead,
   namesOwnApp,
+  openAgentDm,
   openPageInControl,
   postPersonMessage,
   registerPushDevice,
@@ -434,6 +439,104 @@ describe("browser_ask_person", () => {
     f.db
       .delete(schema.channelMembers)
       .where(and(eq(schema.channelMembers.channelId, f.general.id), eq(schema.channelMembers.userId, userId)));
+
+  for (const delegated of [false, true]) {
+    test(`a named browser request returns to its exact ${delegated ? "delegating thread" : "conversation"}`, async () => {
+      await start();
+      const { db } = f;
+      const orgId = f.org.id;
+      const userId = f.owner.id;
+      const lead = delegated
+        ? await createAgent(
+            db,
+            userId,
+            orgId,
+            { name: "Editor", handle: "editor", role: "Editing", instructions: "Edit.", credentialId: f.credential.id },
+            { model: "claude-sonnet-5-5" },
+          )
+        : f.agent;
+      const { channelId } = await createAgentConversation(deps(), userId, orgId, {
+        agentId: lead.id,
+        requestId: crypto.randomUUID(),
+        title: "Drafts",
+      });
+      const msg = await insertMessage(db, { orgId, channelId, author: { type: "person", userId }, body: "Start here" });
+      const [asker] = await db
+        .insert(schema.agentRuns)
+        .values({
+          orgId,
+          agentId: lead.id,
+          channelId,
+          threadRootId: msg.id,
+          triggerMessageId: msg.id,
+          replyInThread: delegated,
+          trigger: "dm",
+          hop: 0,
+          status: "running",
+        })
+        .returning();
+      if (!asker) throw new Error("no run");
+      let runId = asker.id;
+      if (delegated) {
+        const dm = await openAgentDm(db, orgId, lead.id, f.agent.id, channelId);
+        const message = await insertMessage(db, {
+          orgId,
+          channelId: dm.id,
+          author: { type: "agent", agentId: lead.id, runId: asker.id, hop: 0 },
+          body: "Check this.",
+        });
+        const [other] = await db
+          .insert(schema.agentRuns)
+          .values({
+            orgId,
+            agentId: f.agent.id,
+            channelId: dm.id,
+            threadRootId: message.id,
+            triggerMessageId: message.id,
+            trigger: "dm",
+            hop: 1,
+            status: "running",
+          })
+          .returning();
+        if (!other) throw new Error("no helper");
+        runId = other.id;
+        await db.insert(schema.agentConsultations).values({
+          orgId,
+          askerRunId: asker.id,
+          askerAgentId: lead.id,
+          targetAgentId: f.agent.id,
+          channelId: dm.id,
+          messageId: message.id,
+          targetRunId: runId,
+          forUserId: userId,
+          waitId: crypto.randomUUID(),
+          question: message.body,
+          chain: [lead.id],
+          expiresAt: new Date(Date.now() + 60000),
+        });
+      }
+      const { h, notices } = await askFrom({ runId });
+      if (!h) throw new Error("no handoff");
+      expect(notices).toHaveLength(1);
+      expect(notices[0]?.source).toMatchObject({
+        channelId,
+        messageId: h.id,
+        dmId: channelId,
+        ...(delegated ? { threadId: msg.id } : {}),
+      });
+      const [card] = await db.select().from(schema.messages).where(eq(schema.messages.id, h.id));
+      expect(card).toMatchObject({ channelId, threadId: delegated ? msg.id : null });
+      expect((await handoffInfo(db, h))?.link).toBe(
+        delegated ? `/org/${orgId}/threads/${msg.id}` : `/org/${orgId}/c/${channelId}?m=${h.id}`,
+      );
+      if (!delegated) {
+        await db.update(schema.agentRuns).set({ status: "done" }).where(eq(schema.agentRuns.id, runId));
+        await expect(
+          changeAgentConversation(deps(), userId, orgId, channelId, 0, { action: "archive" }),
+        ).rejects.toMatchObject({ code: "conversation.busy", params: { reason: "approval" } });
+      }
+    });
+  }
 
   test("asked from a conversation the person isn't in: the card is in their DM with the agent, and the notification opens it there", async () => {
     await start();

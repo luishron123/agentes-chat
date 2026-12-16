@@ -5559,6 +5559,28 @@ export function cacheAgentConversation(qc: QueryClient, orgId: string, room: Age
   if (crossed) void qc.invalidateQueries({ queryKey, exact: true });
 }
 
+/** Do not let an old list request put a deleted item back in a picker.
+ * Only purge the local histories of the actual ids returned by the server. */
+export function dropAgentConversations(qc: QueryClient, orgId: string, removed: string[]) {
+  const queryKey = keys.conversations(orgId);
+  const gone = new Set(removed);
+  void qc.cancelQueries({ queryKey, exact: true });
+  qc.setQueryData<AgentConversations>(
+    queryKey,
+    (old) =>
+      old && {
+        ...old,
+        conversations: old.conversations.filter((c) => !gone.has(c.channelId)),
+      },
+  );
+  for (const id of gone) {
+    qc.removeQueries({ queryKey: keys.messages(orgId, id).slice(0, -1) });
+    qc.removeQueries({ queryKey: keys.olderPages(orgId, id) });
+  }
+  void qc.invalidateQueries({ queryKey, exact: true });
+  void qc.invalidateQueries({ queryKey: keys.recents(orgId) });
+}
+
 function updateConversation(
   qc: QueryClient,
   orgId: string,

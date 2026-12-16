@@ -318,6 +318,23 @@ test("two named chats and the primary DM can use the same delegation chain witho
   expect((await member(`${request}/${a}`, { method: "PATCH", json: { revision: 0, action: "trash" } })).status).toBe(
     404,
   );
+  const disposable = await add("Temporary");
+  const bin = `${request}/empty-trash`;
+  const snapshot = { agentId, rooms: [{ channelId: disposable, revision: 1 }] };
+  expect((await owner(bin, { json: snapshot })).status).toBe(409);
+  expect(
+    (await owner(`${request}/${disposable}`, { method: "PATCH", json: { revision: 0, action: "trash" } })).status,
+  ).toBe(200);
+  expect((await member(bin, { json: snapshot })).status).toBe(409);
+  expect((await owner(bin, { json: { ...snapshot, rooms: [] } })).status).toBe(400);
+  expect((await owner(bin, { json: { ...snapshot, agentId: organizer } })).status).toBe(409);
+  expect(
+    (await owner(bin, { json: { ...snapshot, rooms: [...snapshot.rooms, { channelId: main, revision: 0 }] } })).status,
+  ).toBe(409);
+  expect(await (await owner(bin, { json: snapshot })).json()).toEqual({ removed: [disposable] });
+  expect(
+    (await owner(`${request}/${disposable}`, { method: "PATCH", json: { revision: 1, action: "restore" } })).status,
+  ).toBe(404);
   const rename = await owner(`${request}/${b}`, {
     method: "PATCH",
     json: { revision: 0, action: "rename", title: "Shots" },

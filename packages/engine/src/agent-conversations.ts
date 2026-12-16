@@ -1,7 +1,9 @@
 import type { PubSub } from "@agenteschat/adapters";
-import { and, type Database, type Executor, eq, isNull, rowsOf, schema, sql } from "@agenteschat/db";
+import { and, type Database, type Executor, eq, inArray, isNull, rowsOf, schema, sql } from "@agenteschat/db";
 import { audienceSql } from "./audience";
+import { recordAudit } from "./audit";
 import { caches } from "./cache";
+import { markChannelDeleted } from "./channel-deletion";
 import { sha256 } from "./crypto";
 import { noDmRefusal, openDm, personAgentDmKey } from "./dms";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors";
@@ -100,10 +102,14 @@ export async function listAgentConversations(
   }));
 }
 
-async function changed({ db, pubsub }: Deps, actor: string, orgId: string, channelId: string) {
+function invalidateRoom(orgId: string, actor: string, channelId: string) {
   caches.channels.delete(`${orgId}:${channelId}`);
   caches.channelMembers.delete(`${orgId}:${channelId}`);
   caches.channelAccess.delete(`${orgId}:${actor}:${channelId}`);
+}
+
+async function changed({ db, pubsub }: Deps, actor: string, orgId: string, channelId: string) {
+  invalidateRoom(orgId, actor, channelId);
   const [conversation] = await listAgentConversations(db, actor, orgId, channelId);
   if (!conversation) throw new NotFoundError();
   await publishUserEvent(pubsub, orgId, actor, { type: "channels.changed" });
@@ -186,21 +192,25 @@ export async function createAgentConversation(
 
 /** Hold the room locks until the state change commits. Writers take the matching share lock in the message CTE.
  * The pending-delivery check closes the gap between writing a message and claiming the agent's job. */
-async function ensureIdle(tx: Executor, orgId: string, id: string) {
-  await tx
+async function ensureIdle(tx: Executor, orgId: string, ids: string[]) {
+  const locked = await tx
     .select({ id: channels.id })
     .from(channels)
-    .where(and(eq(channels.orgId, orgId), eq(channels.conversationId, id)))
+    .where(and(eq(channels.orgId, orgId), inArray(channels.conversationId, ids)))
     .orderBy(channels.id)
     .for("update");
+  const selected = sql.join(
+    ids.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
   const [blocked] = rowsOf<{ reason: string }>(
     await tx.execute(sql`
     with rooms as (
-      select id from ${channels} where org_id = ${orgId}::uuid and conversation_id = ${id}::uuid
+      select id from ${channels} where org_id = ${orgId}::uuid and conversation_id in (${selected})
       union all select conversation_channel_id from ${schema.issues}
-        where org_id = ${orgId}::uuid and channel_id = ${id}::uuid and conversation_channel_id is not null
+        where org_id = ${orgId}::uuid and channel_id in (${selected}) and conversation_channel_id is not null
       union all select conversation_channel_id from ${schema.artifacts}
-        where org_id = ${orgId}::uuid and channel_id = ${id}::uuid and conversation_channel_id is not null
+        where org_id = ${orgId}::uuid and channel_id in (${selected}) and conversation_channel_id is not null
     )
     select reason from (
       select 'approval' reason from ${schema.approvals} where channel_id in (select id from rooms)
@@ -235,6 +245,7 @@ async function ensureIdle(tx: Executor, orgId: string, id: string) {
     throw new ConflictError("Finish pending activity before closing this conversation", "conversation.busy", {
       reason: blocked.reason,
     });
+  return locked;
 }
 
 export async function changeAgentConversation(
@@ -276,7 +287,7 @@ export async function changeAgentConversation(
       throw new ConflictError("This conversation changed on another device", "conversation.stale");
     }
     const now = new Date();
-    if (action === "archive" || action === "trash") await ensureIdle(tx, orgId, id);
+    if (action === "archive" || action === "trash") await ensureIdle(tx, orgId, [id]);
     if (change.action === "rename") {
       await tx
         .update(channels)
@@ -298,6 +309,85 @@ export async function changeAgentConversation(
       .where(eq(channels.id, id));
     return affected.map((c) => c.id);
   });
-  for (const other of rooms) if (other !== id) caches.channels.delete(`${orgId}:${other}`);
+  for (const other of rooms) if (other !== id) invalidateRoom(orgId, actor, other);
   return changed(deps, actor, orgId, id);
+}
+
+/** Empty only the trash the person actually confirmed. Each room is checked again while locked.
+ * A restore (including a restore followed by a new deletion) invalidates the whole request.
+ * A new arrival in the bin after confirmation stays there. The primary DM has no conversation id. */
+export async function emptyAgentConversationTrash(
+  deps: Deps,
+  actor: string,
+  orgId: string,
+  input: { agentId: string; rooms: Pick<AgentConversation, "channelId" | "revision">[] },
+) {
+  await requireChangePermission(deps.db, actor, orgId, "post");
+  const revisions = new Map(input.rooms.map((c) => [c.channelId, c.revision]));
+  const ids = [...revisions.keys()];
+  if (!ids.length || ids.length !== input.rooms.length) throw new ValidationError("Choose each conversation once");
+  const affected = await deps.db.transaction(async (tx) => {
+    // Lock roots before their helper rooms in the same order as changeAgentConversation.
+    const roots = await tx
+      .select({ id: channels.id, revision: channels.conversationRevision })
+      .from(channels)
+      .where(
+        and(
+          eq(channels.orgId, orgId),
+          inArray(channels.id, ids),
+          eq(channels.conversationId, channels.id),
+          eq(channels.kind, "dm"),
+          eq(channels.visibility, "private"),
+          eq(channels.createdByUserId, actor),
+          isNull(channels.deletedAt),
+          sql`${channels.archivedAt} is not null and ${channels.conversationTrashedAt} is not null`,
+          sql`exists (select 1 from ${channelMembers} m where m.channel_id = ${channels.id} and m.user_id = ${actor})`,
+          sql`exists (select 1 from ${channelMembers} p join ${agents} a on a.id = p.agent_id
+          where p.channel_id = ${channels.id} and a.id = ${input.agentId}::uuid and a.org_id = ${orgId}::uuid
+          and a.archived_at is null and ${audienceSql("a", sql`${actor}::text`)})`,
+        ),
+      )
+      .orderBy(channels.id)
+      .for("update");
+    if (roots.length !== ids.length || roots.some((r) => revisions.get(r.id) !== r.revision)) {
+      throw new ConflictError("This conversation changed on another device", "conversation.stale");
+    }
+    const rooms = await ensureIdle(tx, orgId, ids);
+    const removed = await tx
+      .update(channels)
+      .set({ topic: "", conversationRevision: sql`${channels.conversationRevision} + 1` })
+      .where(
+        and(
+          eq(channels.orgId, orgId),
+          inArray(
+            channels.id,
+            rooms.map((r) => r.id),
+          ),
+          eq(channels.kind, "dm"),
+          eq(channels.visibility, "private"),
+          isNull(channels.deletedAt),
+          sql`${channels.archivedAt} is not null`,
+        ),
+      )
+      .returning({ id: channels.id });
+    if (removed.length !== rooms.length) throw new ConflictError("Conversation changed", "conversation.stale");
+    for (const { id } of removed) {
+      if (!(await markChannelDeleted(tx, orgId, id)))
+        throw new ConflictError("Conversation changed", "conversation.stale");
+    }
+    // Only the owner sees the list event. Audit records carry no titles or messages.
+    for (const { id } of roots) {
+      await recordAudit(tx, {
+        orgId,
+        actor: { type: "person", id: actor },
+        action: "channel.deleted",
+        target: { type: "channel", id },
+        details: { visibility: "private" },
+      });
+    }
+    return removed;
+  });
+  for (const { id } of affected) invalidateRoom(orgId, actor, id);
+  await publishUserEvent(deps.pubsub, orgId, actor, { type: "channels.changed" });
+  return { removed: ids };
 }

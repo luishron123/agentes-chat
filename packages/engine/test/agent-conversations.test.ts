@@ -20,6 +20,7 @@ import {
   createThreadFromRange,
   digestWaitingOn,
   drainOutbox,
+  emptyAgentConversationTrash,
   getArtifact,
   getIssue,
   insertMessage,
@@ -36,6 +37,7 @@ import {
   openTaskConversation,
   openTasksBrief,
   postPersonMessage,
+  purgeChannel,
   requireChannelAccess,
   type ToolContext,
   teamStatus,
@@ -548,4 +550,104 @@ test("private board work follows its requester even when a helper makes it in an
     expect(summary).not.toContain("article-red");
     expect(summary).not.toContain("photos-blue");
   }
+}, 30000);
+
+test("emptying the bin checks a whole confirmed snapshot and never crosses people, agents or conversations", async () => {
+  f = await setup();
+  const { db } = f;
+  const orgId = f.org.id;
+  const owner = f.owner.id;
+  const second = await addMember(db, orgId, "member", "alex");
+  const main = await openDm(db, owner, orgId, { agentId: f.agent.id });
+  const bot = await helper();
+  const outside = await createAgentConversation(f, owner, orgId, { agentId: bot.id, requestId: crypto.randomUUID() });
+  const theirs = await create("Title", crypto.randomUUID(), second.id);
+  const a = await create("Title");
+  const b = await create("Title");
+  const archived = await change((await create()).channelId, "archive");
+  const active = await create();
+  const first = await change(a.channelId, "trash");
+  const stale = await change(b.channelId, "trash");
+  const other = await change(outside.channelId, "trash");
+  const foreign = await change(theirs.channelId, "trash", 0, second.id);
+  const empty = (...rooms: { channelId: string; revision: number }[]) =>
+    emptyAgentConversationTrash(f, owner, orgId, { agentId: f.agent.id, rooms });
+  await expect(empty()).rejects.toThrow();
+  await expect(empty(first, first)).rejects.toThrow();
+  for (const invalid of [active, archived, foreign, other, { channelId: main.id, revision: 0 }]) {
+    await expect(empty(first, invalid)).rejects.toMatchObject({ code: "conversation.stale" });
+  }
+  await change(b.channelId, "restore", stale.revision);
+  const readded = await change(b.channelId, "trash", stale.revision + 1);
+  await expect(empty(first, stale)).rejects.toMatchObject({ code: "conversation.stale" });
+  const later = await change((await create()).channelId, "trash");
+  expect(await empty(first, readded)).toEqual({ removed: [a.channelId, b.channelId] });
+  await expect(empty(first)).rejects.toMatchObject({ code: "conversation.stale" });
+  await expect(change(a.channelId, "restore", first.revision)).rejects.toThrow();
+  await drainOutbox(db, f.handlers);
+  expect(new Set((await listAgentConversations(db, owner, orgId)).map((c) => c.channelId))).toEqual(
+    new Set([active.channelId, archived.channelId, later.channelId, other.channelId]),
+  );
+  expect((await listAgentConversations(db, second.id, orgId))[0]?.channelId).toBe(theirs.channelId);
+  expect((await openDm(db, owner, orgId, { agentId: f.agent.id })).id).toBe(main.id);
+}, 30000);
+
+test("purge removes the private transcript and helper exchange while the board and Drive keep their original readers", async () => {
+  f = await setup();
+  const { db } = f;
+  const orgId = f.org.id;
+  const me = { type: "person" as const, userId: f.owner.id };
+  const other = { type: "person" as const, userId: (await addMember(db, orgId, "member", "alex")).id };
+  const nonce = crypto.randomUUID();
+  const { channelId } = await create("Disposable", nonce);
+  const sibling = await create("Keep");
+  const aide = await helper();
+  const hand = await openAgentDm(db, orgId, f.agent.id, aide.id, channelId);
+  const task = await createIssue(f, { type: "agent", agentId: f.agent.id, channelId }, orgId, {
+    title: "Private task",
+    assignees: [],
+  });
+  const board = await openTaskConversation(db, me, orgId, task.id);
+  const file = await createArtifact(f.artifactDeps, me, orgId, {
+    channelId,
+    title: "Private document",
+    content: { kind: "document", markdown: "Private" },
+  });
+  for (const id of [channelId, hand.id, sibling.channelId]) {
+    await insertMessage(db, {
+      orgId,
+      channelId: id,
+      author: { type: "agent", agentId: f.agent.id, runId: null, hop: 0, stretchId: null },
+      body: "A line",
+    });
+  }
+  await drainOutbox(db, f.handlers);
+  const bin = await change(channelId, "trash");
+  await emptyAgentConversationTrash(f, me.userId, orgId, { agentId: f.agent.id, rooms: [bin] });
+  await expect(read(channelId)).rejects.toThrow();
+  await expect(create("Retry", nonce)).rejects.toThrow();
+  await drainOutbox(db, f.handlers);
+  for (const id of [channelId, hand.id]) {
+    const [tombstone] = await db.select().from(schema.channels).where(eq(schema.channels.id, id));
+    expect(tombstone?.deletedAt).toBeTruthy();
+    expect(tombstone?.topic).toBe("");
+    expect(await db.select().from(schema.messages).where(eq(schema.messages.channelId, id))).toHaveLength(0);
+    await purgeChannel(f, orgId, id);
+  }
+  expect((await read(sibling.channelId))[0]?.body).toBe("A line");
+  expect((await getIssue(db, me, orgId, { id: task.id })).title).toBe(task.title);
+  await expect(getIssue(db, other, orgId, { id: task.id })).rejects.toThrow();
+  expect((await requireChannelAccess(db, me.userId, orgId, board.channelId)).channel.id).toBe(board.channelId);
+  expect((await getArtifact(f.artifactDeps, me, orgId, file.id)).id).toBe(file.id);
+  await expect(getArtifact(f.artifactDeps, other, orgId, file.id)).rejects.toThrow();
+  await expect(
+    getArtifact(f.artifactDeps, { type: "agent", agentId: f.agent.id, channelId: sibling.channelId }, orgId, file.id),
+  ).rejects.toThrow();
+  await expect(
+    createArtifact(f.artifactDeps, me, orgId, {
+      channelId,
+      title: "No new upload",
+      content: { kind: "document", markdown: "Example" },
+    }),
+  ).rejects.toThrow();
 }, 30000);

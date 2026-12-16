@@ -7,6 +7,7 @@ import {
   applyUnreadEvent,
   cacheAgentConversation,
   conversationsQuery,
+  dropAgentConversations,
   hasPendingConversationSend,
   postMessageMutation,
 } from "../src/api/queries";
@@ -99,4 +100,40 @@ test("a pending send, including a thread offline, only prevents closing its own 
     qc.clear();
   }
   expect(hasPendingConversationSend(qc, org, "a")).toBe(false);
+});
+
+test("emptying trash drops only returned room histories, even when a stale listing arrives later", async () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  const key = keys.conversations(org);
+  const removed = make(1, "trash");
+  const kept = make(2, "trash");
+  const old = { enabled: true, conversations: [removed, kept] };
+  qc.setQueryData(key, old);
+  const first = removed.channelId;
+  for (const id of [first, kept.channelId]) {
+    qc.setQueryData(keys.messages(org, id), ["messages"]);
+    qc.setQueryData(keys.olderPages(org, id), ["older"]);
+    qc.setQueryData(keys.thread(org, id, "root"), ["replies"]);
+    qc.setQueryData(keys.messages("other", id), ["other"]);
+  }
+  let finish = () => {};
+  const read = qc
+    .fetchQuery({
+      queryKey: key,
+      queryFn: () =>
+        new Promise<typeof old>((resolve) => {
+          finish = () => resolve(old);
+        }),
+    })
+    .catch(() => null);
+  dropAgentConversations(qc, org, [first]);
+  finish();
+  await read;
+  expect(qc.getQueryData(key)).toEqual({ enabled: true, conversations: [kept] });
+  for (const k of [keys.messages(org, first), keys.olderPages(org, first), keys.thread(org, first, "root")]) {
+    expect(qc.getQueryData(k)).toBeUndefined();
+  }
+  expect(qc.getQueryData(keys.messages("other", first))).toEqual(["other"]);
+  expect(qc.getQueryData(keys.messages(org, kept.channelId))).toEqual(["messages"]);
+  qc.clear();
 });

@@ -2,6 +2,7 @@ import {
   changeAgentConversation,
   createAgentConversation,
   dmReads,
+  emptyAgentConversationTrash,
   ForbiddenError,
   listAgentConversations,
   listDms,
@@ -127,6 +128,40 @@ export function dmRoutes(deps: AppDeps) {
       if (deps.config.AGENTES_CONVERSATIONS === "0") throw new ForbiddenError();
       return c.json(
         await createAgentConversation(
+          { db, pubsub: adapters.pubsub },
+          c.get("user").id,
+          c.req.valid("param").orgId,
+          c.req.valid("json"),
+        ),
+        200,
+      );
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/organizations/{orgId}/agent-conversations/empty-trash",
+      tags,
+      security,
+      summary: "Permanently remove the confirmed conversations from one agent's trash",
+      request: {
+        params: OrgParams,
+        body: body(
+          z.strictObject({
+            agentId: z.uuid(),
+            rooms: z
+              .array(z.strictObject({ channelId: z.uuid(), revision: z.number().int().nonnegative() }))
+              .min(1)
+              .max(1000),
+          }),
+        ),
+      },
+      responses: { 200: json(z.object({ removed: z.array(z.uuid()) })), ...errors },
+    }),
+    async (c) => {
+      if (deps.config.AGENTES_CONVERSATIONS === "0") throw new ForbiddenError();
+      return c.json(
+        await emptyAgentConversationTrash(
           { db, pubsub: adapters.pubsub },
           c.get("user").id,
           c.req.valid("param").orgId,

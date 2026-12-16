@@ -142,6 +142,7 @@ export const LONG_JOB_KINDS = [
   "org.delete",
   "account.delete",
   "channel.delete",
+  "conversation.purge",
   "org.files.purge",
   "user.files.purge",
   // The right hand's sweeps: a card per member at the same hour, a look at each workspace every few minutes.

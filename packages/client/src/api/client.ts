@@ -1922,6 +1922,10 @@ export interface ApiClient {
       input: { agentId: string; requestId: string; title?: string },
     ): Promise<AgentConversation>;
     changeConversation?(orgId: string, channelId: string, input: ConversationChange): Promise<AgentConversation>;
+    emptyConversationTrash?(
+      orgId: string,
+      input: { agentId: string; rooms: Pick<AgentConversation, "channelId" | "revision">[] },
+    ): Promise<{ removed: string[] }>;
     /** My direct conversations, with unread counts. */
     list(orgId: string): Promise<DirectMessage[]>;
     /**

@@ -1002,7 +1002,7 @@ const runPlace = async (db: Database, actor: Extract<ArtifactActor, { type: "age
  * What decides who reads a file: where it lives (a file of the Drive itself, with its maker), its sharing, and for an
  * agent its own conversation (ADR 0199).
  */
-type Readable = Pick<ArtifactRow, ReadsBy> & Partial<Pick<ArtifactRow, "conversationChannelId">>;
+type Readable = Pick<ArtifactRow, ReadsBy> & Partial<Pick<ArtifactRow, "conversationChannelId" | "inDrive">>;
 type ReadsBy =
   | "channelId"
   | "share"
@@ -1069,7 +1069,8 @@ export function accessOf(
  */
 async function personCanRead(db: Database, userId: string, orgId: string, a: Readable) {
   if (a.share === "everyone" || (a.share === "people" && a.shareUserIds.includes(userId))) return true;
-  if (a.channelId ? await readsWhereItLives(db, userId, orgId, a.channelId) : madeByPerson(a, userId)) return true;
+  if (a.channelId ? await readsWhereItLives(db, userId, orgId, a.channelId, a.inDrive) : madeByPerson(a, userId))
+    return true;
   // A list's roles, and administrators, who always see a list and a file of the Drive itself.
   const roles = a.share === "people" ? a.shareRoleIds : [];
   return (a.share === "people" || !a.channelId) && sharedByRole(db, userId, orgId, roles);
@@ -1077,7 +1078,7 @@ async function personCanRead(db: Database, userId: string, orgId: string, a: Rea
 
 /** Whether a person reads the file where it lives: its conversation, or keeping a file of the Drive itself. */
 const readsItThere = (db: Database, userId: string, orgId: string, a: Readable) =>
-  a.channelId ? readsWhereItLives(db, userId, orgId, a.channelId) : keepsDriveFile(db, userId, orgId, a);
+  a.channelId ? readsWhereItLives(db, userId, orgId, a.channelId, a.inDrive) : keepsDriveFile(db, userId, orgId, a);
 
 /** The person made the file. */
 const madeByPerson = (a: Pick<ArtifactRow, "createdByType" | "createdById">, userId: string) =>
@@ -1128,10 +1129,11 @@ async function personEdits(
   db: Database,
   userId: string,
   orgId: string,
-  a: Pick<ArtifactRow, EditsBy | "channelId">,
+  a: Pick<ArtifactRow, EditsBy | "channelId"> & Partial<Pick<ArtifactRow, "inDrive">>,
 ): Promise<boolean> {
   if (!a.editorsLimited || madeByPerson(a, userId) || a.editorUserIds.includes(userId)) return true;
-  if (a.channelId && a.conversationEdits && (await readsWhereItLives(db, userId, orgId, a.channelId))) return true;
+  if (a.channelId && a.conversationEdits && (await readsWhereItLives(db, userId, orgId, a.channelId, a.inDrive)))
+    return true;
   // Administrators always edit (`sharedByRole` counts them).
   return sharedByRole(db, userId, orgId, a.editorRoleIds);
 }
@@ -1155,7 +1157,7 @@ async function sharedWith(db: Database, userId: string, ids: string[]) {
  * Whether a person reads a conversation's files: a member, anyone for a public channel, an administrator for any
  * channel, whoever sees the task of a task's conversation, whoever reads the file of a live file's conversation.
  */
-async function readsWhereItLives(db: Database, userId: string, orgId: string, channelId: string) {
+async function readsWhereItLives(db: Database, userId: string, orgId: string, channelId: string, stored = false) {
   const [row] = await db
     .select({
       visibility: channels.visibility,
@@ -1173,7 +1175,9 @@ async function readsWhereItLives(db: Database, userId: string, orgId: string, ch
       and(
         eq(channels.id, channelId),
         eq(channels.orgId, orgId),
-        conversationReaderSql("channels", sql`${userId}::text`),
+        // Only existing Drive files retain their original scope after their chat is purged.
+        // The default still refuses new uploads into a deleted chat and transient attachments.
+        conversationReaderSql("channels", sql`${userId}::text`, stored ? "drive" : "chat"),
       ),
     );
   if (!row) return false;
@@ -1201,7 +1205,7 @@ async function personReadableChannels(db: Database, userId: string, orgId: strin
     .where(
       and(
         eq(channels.orgId, orgId),
-        conversationReaderSql("channels", sql`${userId}::text`),
+        conversationReaderSql("channels", sql`${userId}::text`, "drive"),
         or(
           sql`${channelMembers.id} is not null`,
           open,
@@ -2511,11 +2515,12 @@ export async function getArtifactsBatch(
 
   // Deduplicate readsWhereItLives per channelId and sharedByRole per sorted role-id set across the whole batch.
   const channelReadCache = new Map<string, Promise<boolean>>();
-  const readsChannel = (channelId: string) => {
-    let p = channelReadCache.get(channelId);
+  const readsChannel = (channelId: string, stored: boolean) => {
+    const key = `${channelId}:${stored}`;
+    let p = channelReadCache.get(key);
     if (!p) {
-      p = readsWhereItLives(deps.db, userId, orgId, channelId);
-      channelReadCache.set(channelId, p);
+      p = readsWhereItLives(deps.db, userId, orgId, channelId, stored);
+      channelReadCache.set(key, p);
     }
     return p;
   };
@@ -2531,7 +2536,7 @@ export async function getArtifactsBatch(
   };
   const canReadOne = async (a: ArtifactRow): Promise<boolean> => {
     if (a.share === "everyone" || (a.share === "people" && a.shareUserIds.includes(userId))) return true;
-    if (a.channelId ? await readsChannel(a.channelId) : madeByPerson(a, userId)) return true;
+    if (a.channelId ? await readsChannel(a.channelId, a.inDrive) : madeByPerson(a, userId)) return true;
     const roles = a.share === "people" ? a.shareRoleIds : [];
     return (a.share === "people" || !a.channelId) && readsByRole(roles);
   };

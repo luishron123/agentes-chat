@@ -1543,6 +1543,8 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       conversations: (orgId) => request<AgentConversations>(`${org(orgId)}/agent-conversations`),
       createConversation: (orgId, input) =>
         request<AgentConversation>(`${org(orgId)}/agent-conversations`, { json: input }),
+      emptyConversationTrash: (orgId, input) =>
+        request<{ removed: string[] }>(`${org(orgId)}/agent-conversations/empty-trash`, { json: input }),
       changeConversation: (orgId, channelId, input) =>
         request<AgentConversation>(`${org(orgId)}/agent-conversations/${enc(channelId)}`, {
           method: "PATCH",

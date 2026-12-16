@@ -7,11 +7,11 @@ const { channels, channelMembers, agents, agentRuns } = schema;
 
 /** Ordinary DMs and channels keep their existing checks. Tasks still require task access. A named DM follows current agent access.
  * Private rooms between agents have no creator. Their internal hand-offs are never human-visible channels. */
-export function conversationReaderSql(alias: string, user: SQL) {
+export function conversationReaderSql(alias: string, user: SQL, resource: "chat" | "drive" = "chat") {
   const c = sql.raw(alias);
   return sql<boolean>`(${c}.conversation_id is null or ${c}.kind in ('task', 'file') or (
     ${c}.conversation_id = ${c}.id and ${c}.created_by_user_id = ${user}
-    and ${c}.conversation_trashed_at is null
+    and (${c}.conversation_trashed_at is null ${resource === "drive" ? sql`or ${c}.deleted_at is not null` : sql``})
     and exists (select 1 from ${channelMembers} participant join ${agents} bot on bot.id = participant.agent_id
       where participant.channel_id = ${c}.id and bot.org_id = ${c}.org_id
         and bot.archived_at is null and ${audienceSql("bot", sql`(${user})::text`)})))`;

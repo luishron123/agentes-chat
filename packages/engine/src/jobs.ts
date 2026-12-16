@@ -36,7 +36,7 @@ import {
   sweepCalls,
 } from "./calls/calls";
 import { failCallRecap, postCallRecap } from "./calls/recap";
-import { CHANNEL_DELETE_JOB, purgeChannel } from "./channel-deletion";
+import { CHANNEL_DELETE_JOB, CONVERSATION_DELETE_JOB, purgeChannel } from "./channel-deletion";
 import { announceJoins, CHANNEL_JOINED_JOB } from "./channel-joins";
 import { tellChannelLead } from "./channel-lead";
 import { COMPUTER_DOWN_JOB, noticeComputerDown } from "./computer-down";
@@ -1137,6 +1137,14 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
     [USER_FILES_PURGE_JOB]: async (job) => {
       if (!deps.storage) throw new PermanentJobError("no storage configured");
       await purgeUserFiles(deps.storage, String(job.payload.userId));
+    },
+    // Named chats are locked and checked for live calls before deletion. Never stop work on their behalf.
+    [CONVERSATION_DELETE_JOB]: async (job) => {
+      await purgeChannel(
+        { db: deps.db, pubsub: deps.pubsub, ...(deps.voice ? { blobs: deps.voice.blobs } : {}) },
+        orgOf(job),
+        String(job.payload.channelId),
+      );
     },
     // A deleted channel's contents (`purgeChannel`): a no-op for one that isn't deleted.
     [CHANNEL_DELETE_JOB]: async (job) => {

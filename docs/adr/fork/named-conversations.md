@@ -20,7 +20,14 @@ Only the owner who can still reach the agent may list or read a named conversati
 
 For a quick return to an agent with multiple conversations the web client can hold its existing socket subscription for up to 15 seconds, for at most two inactive chats. This requires an acknowledged subscription and a successful page read. A change, disconnect, visibility change or expiry releases it and marks the lists stale. It never marks hidden content read. Other conversations retain the normal close and revalidation behavior.
 
-Archived chats allow history reads. Trash requires a restore first. Neither accepts messages. Both state changes lock related rooms and refuse active jobs, calls, unresolved decisions and pending returns. The revision prevents a stale client from closing a restored conversation. Deletion is reversible. This release has no scheduled purge.
+Archived chats allow history reads. Trash requires a restore first. Neither accepts messages. Both state changes lock related rooms and refuse active jobs, calls, unresolved decisions and pending returns. The revision prevents a stale client from closing a restored conversation. Moving a conversation to trash is reversible. There is no time limit or scheduled purge. The web and desktop picker collapses the archive and trash by default. Searching shows matches in either section and hides the bulk deletion action. A separate menu beside each active conversation uses the same actions and revision checks as the picker.
+
+## Emptying trash
+
+Only an explicit, second confirmation empties a particular agent’s trash for the signed-in person. The request names the rooms and revisions shown in the dialog. The server locks and validates the entire selection before marking any room as deleted. Restoring even one of them, changing agents or losing access invalidates the selection. Later arrivals in the bin survive. The primary DM has no conversation id and cannot be included.
+
+A scoped background job purges the transcript, thread data, transient attachments, voice and private helper rooms. A distinct job kind keeps older workers from running normal channel deletion on the board or Drive. Leave the membership and scope of a deleted chat intact for the access rules of stored Drive files and tasks that outlive it. Never detach them into workspace scope. The tombstone retains its id and creation key for audit, usage accounting and idempotence. It cannot be read, restored or used as an upload destination. Existing backups follow the installation’s retention policy.
+
 
 ## Operation
 

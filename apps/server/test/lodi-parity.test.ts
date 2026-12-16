@@ -35,6 +35,8 @@ const OWN_WORDS = "the person's own words in the chat: Lodi speaks as itself, ne
 const LODI_APP_ONLY: Record<string, string> = {
   "POST /agent-conversations": "Only the person starts a separate private chat in the conversation picker.",
   "PATCH /agent-conversations/:channelId": "Only the person renames, archives, trashes or restores a private chat.",
+  "POST /agent-conversations/empty-trash":
+    "Only the owner confirms permanent removal of the listed private chats in the app.",
   "POST /agents/:agentId/brain/models": "User-initiated refresh of the current credential’s model picker.",
   "POST /me/review-items": "Read-only lookup for this browser’s private review marks. No workspace action.",
   "POST /api/app/account/email": PROVES_WHO,

@@ -207,7 +207,9 @@ async function ensureIdle(tx: Executor, orgId: string, id: string) {
       union all select 'work' from ${schema.machineTasks} where channel_id in (select id from rooms) and status in ('queued','running')
       union all select 'work' from ${schema.missions} where channel_id in (select id from rooms)
         and status in ('proposed','active','paused','awaiting_close')
-      union all select 'work' from ${schema.agentConsultations} where channel_id in (select id from rooms) and status = 'open'
+      union all select 'work' from ${schema.agentConsultations} h where h.org_id = ${orgId}::uuid
+        and h.status = 'open' and (h.channel_id in (select id from rooms) or exists (
+          select 1 from ${schema.agentRuns} a where a.id = h.asker_run_id and a.channel_id in (select id from rooms)))
       union all select 'scheduled' from ${schema.routines} where org_id = ${orgId}::uuid and deleted_at is null and active
         and target->>'channelId' in (select id::text from rooms)
       union all select 'scheduled' from ${messages} where channel_id in (select id from rooms) and deleted_at is null

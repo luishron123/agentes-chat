@@ -787,7 +787,7 @@ export async function handleDevinBrainTurn(
   }
   try {
     const chat = req.permissions?.mode === "chat";
-    const folder = chat ? chatFolder(ctx.runnerHome, String(req.agent.id)) : ctx.folder;
+    const folder = chat ? chatFolder(ctx.runnerHome, String(req.agent.id), req.agent.conversationId) : ctx.folder;
     if (!chat) clearDevinProject(folder);
     let cwd = folder;
     if (!chat && typeof req.cwd === "string" && req.cwd.trim() !== "") {

@@ -1306,7 +1306,7 @@ async function canRead(db: Database, actor: ArtifactActor, orgId: string, a: Pic
 }
 
 async function fileInScope(db: Database, orgId: string, from: string, target: string | null) {
-  if (!target || !from || from === target) return true;
+  if (!target || from === target) return true;
   const [left, right] = await Promise.all([conversationScope(db, orgId, from), conversationScope(db, orgId, target)]);
   if (left === right) return true;
   if (right) return false;

@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { chatFolder } from "../../runner/brain-codex";
 import { agentWorkspace } from "../../runner/paths";
 import { removeDirs, tempDir } from "./helpers";
 
@@ -141,4 +142,18 @@ test("named chats isolate files by full id, including concurrent starts, seat mo
   for (const folder of [main, one, two, other])
     expect(readFileSync(path.join(folder, "draft.md"), "utf8")).toBe(folder);
   await expect(agentWorkspace(ws, { ...a, conversationId: "../other" })).rejects.toThrow();
+});
+
+test("an empty chat folder is reset only for its own session, including when another session starts in parallel", () => {
+  const { ws } = workspace();
+  const main = chatFolder(ws, AGENT);
+  const a = chatFolder(ws, AGENT, SEAT);
+  writeFileSync(path.join(main, "main"), "primary");
+  writeFileSync(path.join(a, "a"), "separate");
+  const b = chatFolder(ws, AGENT, OTHER);
+  expect(new Set([main, a, b]).size).toBe(3);
+  expect(readFileSync(path.join(a, "a"), "utf8")).toBe("separate");
+  expect(chatFolder(ws, AGENT, SEAT)).toBe(a);
+  expect(readdirSync(a)).toEqual([]);
+  expect(readFileSync(path.join(main, "main"), "utf8")).toBe("primary");
 });

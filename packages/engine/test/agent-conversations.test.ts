@@ -24,6 +24,7 @@ import {
   listArtifacts,
   listDms,
   listMessages,
+  listRecents,
   markChannelRead,
   openDm,
   postPersonMessage,
@@ -81,6 +82,10 @@ test("principal never changes, retries are idempotent and a second person cannot
   expect(await read(main.id)).toHaveLength(0);
   expect(await read(b.channelId)).toHaveLength(0);
   expect(await read(a.channelId)).toHaveLength(1);
+  expect(await listRecents(f.db, f.owner.id, f.org.id)).toContainEqual(
+    expect.objectContaining({ channelId: a.channelId, conversation: { title: a.title, number: a.number } }),
+  );
+  expect((await listRecents(f.db, other.id, f.org.id)).map((r) => r.channelId)).not.toContain(a.channelId);
   await expect(change(a.channelId, "archive")).rejects.toMatchObject({ code: "conversation.busy" });
   expect((await change(b.channelId, "archive")).state).toBe("archived");
 }, 30000);
@@ -330,21 +335,16 @@ test("a question inside /thread returns to exactly that thread, and a range or r
 
 test("a computer resumes only its own session and uses the same isolated work folder after an archive and restore", async () => {
   f = await setup();
-  const { machineId } = await pairMachine(
-    { db: f.db, pubsub: f.pubsub },
-    f.owner.id,
-    f.org.id,
-    {
-      name: "Laptop",
-      hostname: "fixture",
-      os: "darwin",
-      arch: "arm64",
-      version: "0.13.0",
-      protocol: MACHINE_PROTOCOL_VERSION,
-      workspace: "/Users/example/work",
-      exec: true,
-    },
-  );
+  const { machineId } = await pairMachine({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, {
+    name: "Laptop",
+    hostname: "fixture",
+    os: "darwin",
+    arch: "arm64",
+    version: "0.13.0",
+    protocol: MACHINE_PROTOCOL_VERSION,
+    workspace: "/Users/example/work",
+    exec: true,
+  });
   await f.db.update(schema.agents).set({ machineId, brain: "claude_code" }).where(eq(schema.agents.id, f.agent.id));
   const seen: BrainTurn[] = [];
   const brain: Brain = {
@@ -390,4 +390,52 @@ test("a computer resumes only its own session and uses the same isolated work fo
     else expect(turn.session?.resume).toBe(false);
   }
   expect(new Set(seen.map((t) => t.session?.id)).size).toBe(3);
+}, 30000);
+
+test("calls, decisions and scheduled returns protect only the conversation still in use", async () => {
+  f = await setup();
+  const { channelId } = await create("One");
+  const other = await create("Two");
+  const orgId = f.org.id;
+  const busy = (reason: string) => ({ code: "conversation.busy", params: { reason } });
+  await f.db.insert(schema.calls).values({ channelId, orgId, startedByUserId: f.owner.id });
+  await expect(change(channelId, "trash")).rejects.toMatchObject(busy("call"));
+  expect((await change(other.channelId, "archive")).state).toBe("archived");
+  await f.db
+    .update(schema.calls)
+    .set({ state: "ended", endedAt: new Date() })
+    .where(eq(schema.calls.channelId, channelId));
+  await f.db.insert(schema.approvals).values({
+    orgId,
+    agentId: f.agent.id,
+    channelId,
+    threadRootId: crypto.randomUUID(),
+    toolUseId: "example",
+    tool: "review",
+    scope: "review:example",
+    params: {},
+    actionHash: "test",
+    title: "Review",
+    ownerUserId: f.owner.id,
+    expiresAt: new Date(Date.now() + 3600_000),
+  });
+  await expect(change(channelId, "archive")).rejects.toMatchObject(busy("approval"));
+  await f.db
+    .update(schema.approvals)
+    .set({ status: "canceled", decidedAt: new Date() })
+    .where(eq(schema.approvals.channelId, channelId));
+  const note = await insertMessage(f.db, {
+    orgId,
+    channelId,
+    author: { type: "agent", agentId: f.agent.id, runId: null, hop: 0, stretchId: null },
+    body: "Check again later",
+    meta: { notice: { kind: "follow_up", refs: { state: "pending" } } },
+  });
+  await drainOutbox(f.db, f.handlers);
+  await expect(change(channelId, "trash")).rejects.toMatchObject(busy("scheduled"));
+  await f.db
+    .update(schema.messages)
+    .set({ meta: { notice: { kind: "follow_up", refs: { state: "canceled" } } } })
+    .where(eq(schema.messages.id, note.id));
+  expect((await change(channelId, "archive")).state).toBe("archived");
 }, 30000);

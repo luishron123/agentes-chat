@@ -1556,6 +1556,13 @@ function ChannelView({
   // Counts the times the pages above were replaced (the round button, a trim, the page around a message): a page asked
   // for before then is dropped as it lands, as nothing there joins it.
   const olderEpoch = useRef(0);
+  // A wheel and the scroll it causes can run before React commits "loading". Admit just one request
+  // until its rows commit (also when the reply and "loading" are batched), it fails, or we leave.
+  const olderPending = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the reply can replace older without changing the final status
+  useLayoutEffect(() => {
+    if (olderState !== "loading") olderPending.current = false;
+  }, [olderState, older]);
   // Going to a message shows the page around it (`older`, with the newer pages read below it): joined to the latest
   // page where they meet, else on its own (`gap`), newer pages coming as the person scrolls down until they reach it.
   // Decided against the latest page as it is now: a saved copy that showed first gives way to the server's page, which
@@ -1581,7 +1588,7 @@ function ChannelView({
   const revealTo = useRef<string | null>(null);
   const loadOlder = (limit = OLDER_PAGE) => {
     // A thread view loads its whole conversation at once.
-    if (thread || olderState !== "idle" || !messages.data) return;
+    if (thread || olderPending.current || olderState !== "idle" || !messages.data) return;
     const oldest = above[0] ?? messages.data[0];
     // A latest page shorter than a page starts the conversation (`startLoaded`), or is a saved copy's newest messages:
     // nothing to read above it either way, and the server's full page, once in, reads on.
@@ -1589,6 +1596,7 @@ function ChannelView({
     const epoch = olderEpoch.current;
     const joined = older.length === 0 ? oldest.createdAt : joins;
     if (opensAtEnd && !drawAll) setDrawAll(true);
+    olderPending.current = true;
     setOlderState("loading");
     api.chat
       .messages(org.id, channel.id, { before: oldest.createdAt, limit, onCards: cardsInto(qc, org.id) })
@@ -1608,12 +1616,16 @@ function ChannelView({
         });
       })
       .catch(() => {
-        if (epoch === olderEpoch.current) setOlderState("idle");
+        if (epoch !== olderEpoch.current) return;
+        olderPending.current = false;
+        setOlderState("idle");
       });
   };
   /** The pages above leave (back to the latest page, a trim): a page on its way for them is dropped (`olderEpoch`). */
   const dropOlder = () => {
     olderEpoch.current += 1;
+    olderPending.current = false;
+    setNewerLoading(false);
     setOlder([]);
     setJoins(undefined);
     setAroundPage(false);
@@ -1646,7 +1658,9 @@ function ChannelView({
         if (page.length < OLDER_PAGE) setAroundPage(false);
       })
       .catch(() => undefined)
-      .finally(() => setNewerLoading(false));
+      .finally(() => {
+        if (epoch === olderEpoch.current) setNewerLoading(false);
+      });
   };
   // Older pages reached the conversation's first message (or it has no older ones): what stands above that message, a
   // group's cover or a DM's intro, shows only then. Shown sooner, older messages would land under it, and the list,
@@ -2564,15 +2578,23 @@ function ChannelView({
   const [focusTarget, setFocusTarget] = useState(focusMessageId ?? resume?.id);
   const [focusDone, setFocusDone] = useState(!focusMessageId && !resume);
   const focusRequest = useRef(0);
-  useLayoutEffect(
-    () => () => {
-      focusRequest.current++;
-      olderEpoch.current++;
-    },
-    [],
-  );
   // The target whose page was asked for, and whether it came.
   const [around, setAround] = useState<{ id: string; done: boolean } | null>(null);
+  useLayoutEffect(() => {
+    // Activity keeps the page's state but disconnects effects while hidden. A discarded request
+    // can no longer finish its spinner. Reopen only unfinished reads, keeping settled pages intact.
+    if (olderEpoch.current > 0) {
+      setOlderState((state) => (state === "loading" ? "idle" : state));
+      setNewerLoading(false);
+      setAround((page) => (page?.done ? page : null));
+    }
+    return () => {
+      focusRequest.current++;
+      olderEpoch.current++;
+      olderPending.current = false;
+      revealTo.current = null;
+    };
+  }, []);
   const jumping = useRef(false);
   // A jump the app made on its own (to an unread thread's root): its target may be a row the conversation never draws
   // (an agent-only notice is a thread's root), so not finding it is no news to the person.
@@ -2612,6 +2634,11 @@ function ChannelView({
     revealTo.current = top;
     startTransition(() => setDrawnTop(top));
     return true;
+  };
+  // At the top a wheel, touch or key may move no pixels. The gesture itself can still reveal
+  // another slice or retry a page that did not arrive. Include shifts held during a touch scroll.
+  const readAbove = (el: HTMLElement) => {
+    if (el.scrollTop + listMover(el).held <= el.clientHeight * PAGE_AHEAD_SCREENS && !revealAbove()) loadOlder();
   };
   // Rows too short to fill the screen above the newest get more at once: nothing would scroll to bring them, and the
   // conversation would look as if it began there. A list with no layout to read (a test's page) gets every row.
@@ -3547,14 +3574,13 @@ function ChannelView({
                               if (e.deltaY < 0) {
                                 markUpGesture();
                                 letGo();
-                                // A list too short to scroll sends no scroll: the wheel brings the rows above itself.
-                                const el = e.currentTarget;
-                                if (firstRow > 0 && el.scrollTop <= el.clientHeight * PAGE_AHEAD_SCREENS) revealAbove();
+                                readAbove(e.currentTarget);
                               } else markGesture();
                             }}
-                            onTouchMove={() => {
+                            onTouchMove={(e) => {
                               markScrollGesture();
                               markUpGesture();
+                              if (e.currentTarget.scrollTop <= 0) readAbove(e.currentTarget);
                             }}
                             onPointerDownCapture={(e) => {
                               if (e.button === 0) keepMenuInView(e.target);
@@ -3564,7 +3590,11 @@ function ChannelView({
                             }}
                             // On the list itself, not on a row: its scrollbar.
                             onPointerDown={(e) => (e.target === e.currentTarget ? markUpGesture() : markGesture())}
-                            onKeyDown={(e) => (isScrollUpKey(e) ? markUpGesture() : markGesture())}
+                            onKeyDown={(e) => {
+                              if (!isScrollUpKey(e)) return markGesture();
+                              markUpGesture();
+                              if (e.currentTarget.scrollTop <= 0) readAbove(e.currentTarget);
+                            }}
                             onScroll={(e) => {
                               const previousTop = lastScrollTop.current;
                               lastScrollTop.current = e.currentTarget.scrollTop;
@@ -3577,9 +3607,7 @@ function ChannelView({
                                 (byPerson && selectingIn(e.currentTarget));
                               if (byPerson) datePill.current?.poke();
                               const ahead = e.currentTarget.clientHeight * PAGE_AHEAD_SCREENS;
-                              // Where the person reads, a shift held during a fling included: else each page landing asks for the next.
-                              const readTop = e.currentTarget.scrollTop + listMover(e.currentTarget).held;
-                              if (byPerson && readTop <= ahead && !revealAbove()) loadOlder();
+                              if (byPerson) readAbove(e.currentTarget);
                               if (upByPerson && previousTop !== null && e.currentTarget.scrollTop < previousTop) {
                                 letGo();
                                 return;

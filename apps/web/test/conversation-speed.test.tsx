@@ -7,7 +7,7 @@ import { keys, type Message, outbox } from "@agenteschat/client";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import * as React from "react";
 import { JUMP_TO_MESSAGE } from "@/components/NotificationOpen";
-import { ADA_ID, createFakeApi, GENERAL_ID, ORG_ID, seedState } from "./fake-api";
+import { ADA_ID, createFakeApi, ENG_ID, GENERAL_ID, ORG_ID, seedState } from "./fake-api";
 import { layOutList } from "./fake-layout";
 import { notification } from "./fakes/notifications";
 import { renderApp, screen, settle } from "./render";
@@ -115,6 +115,88 @@ describe("conversations load fast", () => {
     expect(sharedObservers()).toEqual(observers);
     // 180 messages rendered twice: ~2 s on a runner, more when it's busy; past 5 s the timeout broke the next files.
   }, 15_000);
+
+  for (const gesture of ["wheel", "touch", "key"])
+    test(`at the top edge, ${gesture} can retry an interrupted read without a scroll event`, async () => {
+      const state = seedState();
+      state.messages = [...history(130), ...state.messages];
+      const api = createFakeApi(state);
+      const real = api.chat.messages;
+      let reads = 0;
+      api.chat.messages = (orgId, channelId, options) => {
+        if (channelId === GENERAL_ID && options?.before && ++reads === 1) return Promise.reject(new Error("Offline"));
+        return real(orgId, channelId, options);
+      };
+      await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api });
+      await settle(8);
+      const list = screen().getByRole("region", { name: "Mensagens" });
+      await act(async () => {
+        fireEvent.wheel(list);
+        fireEvent.scroll(list, { target: { scrollTop: 0 } });
+      });
+      await settle(4);
+      expect(reads).toBe(1);
+      expect(list.textContent).not.toContain("Mensagem antiga 29");
+      // At scrollTop=0 the browser has no further scroll event to dispatch.
+      const retry = () => {
+        if (gesture === "touch") fireEvent.touchMove(list);
+        else if (gesture === "key") fireEvent.keyDown(list, { key: "PageUp" });
+        else fireEvent.wheel(list, { deltaY: -60 });
+      };
+      await act(async () => {
+        retry();
+        retry();
+      });
+      await settle(5);
+      expect(reads).toBe(2);
+      expect(list.textContent).toContain("Mensagem antiga 29");
+    });
+
+  for (const page of ["older", "quoted"])
+    test(`a pooled channel can read ${page} messages again after switching, ignoring the late reply`, async () => {
+      const state = seedState();
+      state.messages = [...history(130), ...state.messages];
+      const api = createFakeApi(state);
+      const real = api.chat.messages;
+      const waiting: ((rows: Message[]) => void)[] = [];
+      api.chat.messages = (orgId, channelId, options) =>
+        channelId === GENERAL_ID && (page === "older" ? options?.before : options?.around)
+          ? new Promise((resolve) => waiting.push(resolve))
+          : real(orgId, channelId, options);
+      const { router } = await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api });
+      await settle(8);
+      const list = screen().getByRole("region", { name: "Mensagens" });
+      const go = async (channelId: string) => {
+        await act(() => router.navigate({ to: "/org/$orgId/c/$channelId", params: { orgId: ORG_ID, channelId } }));
+        await settle(6);
+      };
+      const ask = async () => {
+        await act(async () => {
+          fireEvent.wheel(list);
+          fireEvent.scroll(list, { target: { scrollTop: 0 } });
+        });
+        await settle(4);
+      };
+      if (page === "older") await ask();
+      else {
+        await act(async () => void window.dispatchEvent(new CustomEvent(JUMP_TO_MESSAGE, { detail: "h-10" })));
+        await settle(4);
+      }
+      expect(waiting).toHaveLength(1);
+      await go(ENG_ID);
+      expect(screen().getByRole("region", { name: "Mensagens" })).not.toBe(list);
+      await go(GENERAL_ID);
+      expect(screen().getByRole("region", { name: "Mensagens" })).toBe(list);
+      if (page === "older") await ask();
+      expect(waiting).toHaveLength(2);
+      await act(async () => waiting.shift()?.([{ ...(history(1)[0] as Message), body: "obsolete page" }]));
+      await settle(3);
+      expect(list.textContent).not.toContain("obsolete page");
+      await act(async () => waiting.shift()?.(history(130).slice(0, 30)));
+      await settle(5);
+      expect(list.textContent).toContain("Mensagem antiga 29");
+      expect(list.textContent).not.toContain("obsolete page");
+    });
 
   test("older pages stay with the session that loaded them: the next one opens the channel without them", async () => {
     const state = seedState();

@@ -23129,6 +23129,9 @@
     "showApps": "Lihat semua {{total}} aplikasi",
     "fewer": "Tampilkan lebih sedikit",
     "unavailable": "Tidak tersedia",
+    "pluginAsk": "Admin yang memasangnya",
+    "installPlugin": "Pasang",
+    "pluginsRunCode": "Memasang plugin menyalakan Jalankan kode untuk agennya.",
     "title": "Paket agen",
     "install": "Instal paket",
     "review": "Periksa isi",
@@ -25558,6 +25561,12 @@
     "stage": "Panggilan",
     "connecting": "Menghubungkan",
     "reconnecting": "Menghubungkan ulang",
+    "drop": {
+      "title": "Menyambungkan ulang…",
+      "body": "Anda akan kembali ke posisi semula.",
+      "lost": "Tidak bisa tersambung ulang",
+      "lostBody": "Koneksi tidak kembali dalam 2 menit."
+    },
     "chip": {
       "thinking": "Berpikir"
     },

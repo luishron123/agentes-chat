@@ -57909,6 +57909,15 @@
   "agentPackage.unavailable": {
     "value": "Unavailable"
   },
+  "agentPackage.pluginAsk": {
+    "value": "An admin installs it"
+  },
+  "agentPackage.installPlugin": {
+    "value": "Install"
+  },
+  "agentPackage.pluginsRunCode": {
+    "value": "Installing a plugin turns on Run code for its agent."
+  },
   "agentPackage.title": {
     "value": "Agent package"
   },
@@ -63888,6 +63897,18 @@
   },
   "call.reconnecting": {
     "value": "Reconnecting"
+  },
+  "call.drop.title": {
+    "value": "Reconnecting…"
+  },
+  "call.drop.body": {
+    "value": "You'll rejoin where you left off."
+  },
+  "call.drop.lost": {
+    "value": "Couldn't reconnect"
+  },
+  "call.drop.lostBody": {
+    "value": "The connection didn't come back in 2 minutes."
   },
   "call.chip.thinking": {
     "value": "Thinking"

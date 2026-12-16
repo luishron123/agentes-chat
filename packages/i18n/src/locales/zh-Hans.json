@@ -23209,6 +23209,9 @@
     "showApps": "查看全部 {{total}} 个应用",
     "fewer": "收起",
     "unavailable": "不可用",
+    "pluginAsk": "由管理员安装",
+    "installPlugin": "安装",
+    "pluginsRunCode": "安装插件会为其智能体开启“运行代码”。",
     "title": "智能体包",
     "install": "安装此包",
     "review": "查看内容",
@@ -25638,6 +25641,12 @@
     "stage": "通话",
     "connecting": "正在连接",
     "reconnecting": "正在重新连接",
+    "drop": {
+      "title": "正在重新连接…",
+      "body": "你会回到刚才的位置。",
+      "lost": "无法重新连接",
+      "lostBody": "连接在 2 分钟内没有恢复。"
+    },
     "chip": {
       "thinking": "在思考"
     },

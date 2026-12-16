@@ -23690,6 +23690,9 @@
     "showApps": "Tüm uygulamaları göster ({{total}})",
     "fewer": "Daha az göster",
     "unavailable": "Kullanılamıyor",
+    "pluginAsk": "Bir yönetici kurar",
+    "installPlugin": "Kur",
+    "pluginsRunCode": "Bir eklenti kurmak, ajanı için Kod çalıştırmayı açar.",
     "title": "Ajan paketi",
     "install": "Paketi yükle",
     "review": "İçeriği incele",
@@ -26150,6 +26153,12 @@
     "stage": "Arama",
     "connecting": "Bağlanıyor",
     "reconnecting": "Yeniden bağlanıyor",
+    "drop": {
+      "title": "Yeniden bağlanılıyor…",
+      "body": "Kaldığınız yerden devam edeceksiniz.",
+      "lost": "Yeniden bağlanılamadı",
+      "lostBody": "Bağlantı 2 dakika içinde geri gelmedi."
+    },
     "chip": {
       "thinking": "Düşünüyor"
     },

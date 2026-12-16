@@ -24593,6 +24593,9 @@
     "showApps": "Mostra tutte le {{total}} app",
     "fewer": "Mostra meno",
     "unavailable": "Non disponibile",
+    "pluginAsk": "Lo installa un admin",
+    "installPlugin": "Installa",
+    "pluginsRunCode": "Installare un plugin attiva Eseguire codice per il suo agente.",
     "title": "Pacchetto di agenti",
     "install": "Installa pacchetto",
     "review": "Controlla contenuto",
@@ -27082,6 +27085,12 @@
     "stage": "La chiamata",
     "connecting": "Connessione",
     "reconnecting": "Riconnessione",
+    "drop": {
+      "title": "Riconnessione…",
+      "body": "Tornerai dove eri rimasto.",
+      "lost": "Impossibile riconnettersi",
+      "lostBody": "La connessione non è tornata entro 2 minuti."
+    },
     "chip": {
       "thinking": "Sta pensando"
     },

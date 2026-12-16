@@ -25252,6 +25252,9 @@
     "showApps": "Pokaż wszystkie aplikacje ({{total}})",
     "fewer": "Pokaż mniej",
     "unavailable": "Niedostępne",
+    "pluginAsk": "Instaluje go administrator",
+    "installPlugin": "Zainstaluj",
+    "pluginsRunCode": "Instalacja wtyczki włącza agentowi Uruchamianie kodu.",
     "title": "Pakiet agentów",
     "install": "Zainstaluj pakiet",
     "review": "Sprawdź zawartość",
@@ -27785,6 +27788,12 @@
     "stage": "Rozmowa",
     "connecting": "Łączenie",
     "reconnecting": "Ponowne łączenie",
+    "drop": {
+      "title": "Ponowne łączenie…",
+      "body": "Wrócisz tam, gdzie skończyłeś.",
+      "lost": "Nie udało się połączyć ponownie",
+      "lostBody": "Połączenie nie wróciło w ciągu 2 minut."
+    },
     "chip": {
       "thinking": "Myśli"
     },

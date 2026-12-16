@@ -23771,6 +23771,9 @@
     "showApps": "Alle {{total}} Apps anzeigen",
     "fewer": "Weniger anzeigen",
     "unavailable": "Nicht verfügbar",
+    "pluginAsk": "Ein Admin installiert es",
+    "installPlugin": "Installieren",
+    "pluginsRunCode": "Wenn du ein Plugin installierst, wird „Code ausführen“ für seinen Agenten eingeschaltet.",
     "title": "Agentenpaket",
     "install": "Paket installieren",
     "review": "Inhalt prüfen",
@@ -26233,6 +26236,12 @@
     "stage": "Der Anruf",
     "connecting": "Verbinden",
     "reconnecting": "Neu verbinden",
+    "drop": {
+      "title": "Verbindung wird wiederhergestellt…",
+      "body": "Du kommst dorthin zurück, wo du warst.",
+      "lost": "Keine Verbindung möglich",
+      "lostBody": "Die Verbindung kam in 2 Minuten nicht zurück."
+    },
     "chip": {
       "thinking": "Denkt nach"
     },

@@ -23018,6 +23018,9 @@
     "showApps": "앱 {{total}}개 모두 보기",
     "fewer": "간략히 보기",
     "unavailable": "사용할 수 없음",
+    "pluginAsk": "관리자가 설치해요",
+    "installPlugin": "설치",
+    "pluginsRunCode": "플러그인을 설치하면 해당 에이전트의 코드 실행이 켜져요.",
     "title": "에이전트 패키지",
     "install": "패키지 설치",
     "review": "내용 확인",
@@ -25446,6 +25449,12 @@
     "stage": "통화",
     "connecting": "연결 중",
     "reconnecting": "다시 연결 중",
+    "drop": {
+      "title": "다시 연결하는 중…",
+      "body": "있던 곳으로 다시 돌아갑니다.",
+      "lost": "다시 연결하지 못했습니다",
+      "lostBody": "2분 안에 연결이 돌아오지 않았습니다."
+    },
     "chip": {
       "thinking": "생각 중"
     },

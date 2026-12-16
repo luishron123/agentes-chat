@@ -87,7 +87,7 @@
   "src/features/chat/screen/ChatDock.tsx": 1,
   "src/features/chat/screen/ChatList.tsx": 3,
   "src/features/chat/screen/pills.tsx": 1,
-  "src/features/chat/sheets.tsx": 3,
+  "src/features/chat/sheets.tsx": 1,
   "src/features/chats/ConfirmEmailNotice.tsx": 3,
   "src/features/chats/DeletingNotice.tsx": 3,
   "src/features/chats/Greeting.tsx": 4,

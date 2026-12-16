@@ -23026,6 +23026,9 @@
     "showApps": "全 {{total}} 件を表示",
     "fewer": "表示を減らす",
     "unavailable": "利用できません",
+    "pluginAsk": "管理者がインストールします",
+    "installPlugin": "インストール",
+    "pluginsRunCode": "プラグインをインストールすると、そのエージェントの「コードを実行」がオンになります。",
     "title": "エージェントパッケージ",
     "install": "パッケージをインストール",
     "review": "内容を確認",
@@ -25454,6 +25457,12 @@
     "stage": "通話",
     "connecting": "接続中",
     "reconnecting": "再接続中",
+    "drop": {
+      "title": "再接続しています…",
+      "body": "中断したところから再開します。",
+      "lost": "再接続できませんでした",
+      "lostBody": "2分以内に接続が戻りませんでした。"
+    },
     "chip": {
       "thinking": "考えています"
     },

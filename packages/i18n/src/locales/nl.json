@@ -23950,6 +23950,9 @@
     "showApps": "Alle {{total}} apps tonen",
     "fewer": "Minder tonen",
     "unavailable": "Niet beschikbaar",
+    "pluginAsk": "Een admin installeert het",
+    "installPlugin": "Installeren",
+    "pluginsRunCode": "Een plugin installeren zet Code uitvoeren aan voor zijn agent.",
     "title": "Agentpakket",
     "install": "Pakket installeren",
     "review": "Inhoud controleren",
@@ -26412,6 +26415,12 @@
     "stage": "Het gesprek",
     "connecting": "Verbinden",
     "reconnecting": "Opnieuw verbinden",
+    "drop": {
+      "title": "Opnieuw verbinden…",
+      "body": "Je komt terug waar je was.",
+      "lost": "Opnieuw verbinden is mislukt",
+      "lostBody": "De verbinding kwam niet terug binnen 2 minuten."
+    },
     "chip": {
       "thinking": "Denkt na"
     },

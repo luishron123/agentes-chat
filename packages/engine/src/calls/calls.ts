@@ -253,11 +253,23 @@ export async function startOrJoinCall(
     const id = crypto.randomUUID();
     // The room first: a call row with no room would show people a call they can't join.
     await deps.voice.createCall({ callId: id, orgId, kind, title: await callRoomTitle(db, channel) });
-    const [fresh] = await db
-      .insert(calls)
-      .values({ id, orgId, channelId, startedByUserId: userId, startedAt: now, lastActivityAt: now })
-      .onConflictDoNothing()
-      .returning();
+    const start = (tx: Executor) =>
+      tx
+        .insert(calls)
+        .values({ id, orgId, channelId, startedByUserId: userId, startedAt: now, lastActivityAt: now })
+        .onConflictDoNothing()
+        .returning();
+    const [fresh] = channel.conversationId
+      ? await db.transaction(async (tx) => {
+          const [room] = await tx
+            .select({ archived: channels.archivedAt })
+            .from(channels)
+            .where(eq(channels.id, channelId))
+            .for("share");
+          if (!room || room.archived) throw new NotFoundError("Conversation not found");
+          return start(tx);
+        })
+      : await start(db);
     if (fresh) {
       call = fresh;
       started = true;

@@ -1028,7 +1028,11 @@ export async function insertMessageWithRuns(
   // The runs at work here it may join: only those serving the same principal (ADR 0053 §9, addendum of 2026-12-10).
   const joinable = deliver ? await joinableRuns(tx, input, id) : "{}";
   const rows = rowsOf<RawMessage>(
-    await tx.execute(sql`with archived as (
+    await tx.execute(sql`with named_room as (
+        -- Share-lock only named rooms. An archive either observes the new work or refuses this write.
+        select c.archived_at from ${channels} c where c.id = ${input.channelId}::uuid and c.conversation_id is not null for share
+      ), archived as (
+        select 1 from named_room where archived_at is not null union all
         -- An archived thread is read only for people and integration apps (ADR 0029); an agent's run already going
         -- still lands.
         select 1 from ${threads} th
@@ -1419,10 +1423,17 @@ export async function insertMessageWithRuns(
     if (clientId && userId) {
       const sent = await sentWithClientId(tx, input.orgId, userId, clientId);
       if (sent) {
+        if (sent.channelId !== input.channelId || sent.threadId !== (input.threadId ?? null))
+          throw new ConflictError("This message was already sent", "message.already_sent");
         const none = { runs: [], blocked: [], steered: [], answered: null, reopened: false };
         return { message: sent, ...none, duplicate: true };
       }
     }
+    const [closed] = await tx
+      .select({ archived: channels.archivedAt })
+      .from(channels)
+      .where(eq(channels.id, input.channelId));
+    if (closed?.archived) throw new NotFoundError("Conversation not found");
     // Only on the failure path: tell an archived thread from a wrong thread id.
     if (threadId && speaker && (await isThreadArchived(tx, input.orgId, threadId))) {
       throw new ConflictError("This thread is archived: unarchive it to reply", "thread.archived");
@@ -1631,6 +1642,8 @@ export async function postPersonMessage(
   const clientId = normalizeClientId(input.clientId);
   // A resend found before the judge call (no cost again); a resend racing the first send is caught by the insert.
   const resent = clientId ? await sentWithClientId(deps.db, orgId, userId, clientId) : null;
+  if (resent && (resent.channelId !== channelId || resent.threadId !== (input.threadId ?? null)))
+    throw new ConflictError("This message was already sent", "message.already_sent");
   if (resent) return resendView(deps, orgId, resent);
   // "/thread" at the start, in a regular channel's main timeline or a DM's with an agent: the agents answer it in the
   // thread under it. In the DM it starts a work of its own there: the DM's next messages don't join it, nor it theirs.
@@ -2404,7 +2417,7 @@ export async function listMessages(
     includeReplies?: boolean;
   } = {},
 ): Promise<MessageView[]> {
-  await requireChannelAccess(db, userId, orgId, channelId);
+  await requireChannelAccess(db, userId, orgId, channelId, true);
   const limit = Math.min(options.limit ?? 50, 200);
   const scope = and(eq(messages.orgId, orgId), eq(messages.channelId, channelId), isNull(messages.deletedAt));
   if (options.threadId) {

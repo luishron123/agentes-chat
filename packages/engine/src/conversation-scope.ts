@@ -1,0 +1,57 @@
+import { and, type Executor, eq, type SQL, schema, sql } from "@agenteschat/db";
+import { audienceSql } from "./audience";
+import { caches } from "./cache";
+import { NotFoundError } from "./errors";
+
+const { channels, channelMembers, agents, agentRuns } = schema;
+
+/** Ordinary DMs and channels keep their existing checks. A named DM additionally follows current agent access.
+ * Private rooms between agents have no creator. Their internal hand-offs are never human-visible channels. */
+export function conversationReaderSql(alias: string, user: SQL) {
+  const c = sql.raw(alias);
+  return sql<boolean>`(${c}.conversation_id is null or (
+    ${c}.conversation_id = ${c}.id and ${c}.created_by_user_id = ${user}
+    and ${c}.conversation_trashed_at is null
+    and exists (select 1 from ${channelMembers} participant join ${agents} bot on bot.id = participant.agent_id
+      where participant.channel_id = ${c}.id and bot.org_id = ${c}.org_id
+        and bot.archived_at is null and ${audienceSql("bot", user)})))`;
+}
+
+/** Only the run, never a tool argument or the currently selected chat, determines where a helper works. */
+export async function conversationForRun(db: Executor, orgId: string, runId: string) {
+  const [origin] = await db
+    .select({ id: channels.conversationId, archivedAt: channels.archivedAt })
+    .from(agentRuns)
+    .innerJoin(channels, eq(channels.id, agentRuns.channelId))
+    .where(and(eq(agentRuns.orgId, orgId), eq(agentRuns.id, runId), eq(channels.orgId, orgId)));
+  if (!origin || (origin.id && origin.archivedAt)) throw new NotFoundError("Conversation not found");
+  return origin.id;
+}
+
+/** The boundary is immutable for the lifetime of the room. Cache it separately from membership and access. */
+export async function conversationScope(db: Executor, orgId: string, channelId: string) {
+  // Synthetic contexts (tool discovery before the first message) have no room.
+  if (!channelId || !/^[a-f0-9]{8}-[a-f0-9-]{27}$/i.test(channelId)) return null;
+  const found = (await caches.scopes.getOrLoad(
+    `${orgId}:room:${channelId}`,
+    async () => {
+      const [room] = await db
+        .select({ id: channels.conversationId })
+        .from(channels)
+        .where(and(eq(channels.orgId, orgId), eq(channels.id, channelId)));
+      return room;
+    },
+    Boolean,
+  )) as { id: string | null } | undefined;
+  return found?.id ?? null;
+}
+
+/** Agent reads cannot widen a task through the requester's membership in another DM. Ordinary public rooms
+ * and deliberately shared Drive files keep their normal permission checks. */
+export function sameConversationSql(id: SQL, scope: string | null) {
+  return scope
+    ? sql`(${id} is null or exists (select 1 from ${channels} home where home.id = ${id}
+         and home.archived_at is null and (home.conversation_id = ${scope}::uuid
+           or (home.kind = 'channel' and home.visibility = 'public'))))`
+    : sql`not exists (select 1 from ${channels} home where home.id = ${id} and home.conversation_id is not null)`;
+}

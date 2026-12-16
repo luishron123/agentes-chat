@@ -985,7 +985,7 @@ export async function buildRunContext(
   // Its code sessions everyone here also takes part in (ADR 0215 §19): like the open tasks, not for a routine's own
   // task nor background work, and not inside a session or between agents, where no person reads.
   const sessionsHere =
-    options.routine || run.background || channel.kind === "code" || isAgentOnlyDm(channel)
+    options.routine || run.background || channel.conversationId || channel.kind === "code" || isAgentOnlyDm(channel)
       ? null
       : sessionsReadByAll(db, run.orgId, agent.id, run.channelId, { open: true, limit: 20 })
           .then((rows) => codeSessionsBlock(rows, agent.id, new Date()))
@@ -1017,7 +1017,7 @@ export async function buildRunContext(
   // What other agents already asked the person behind this message (ADR 0172), so it doesn't pile a question on
   // theirs. Read where it could ask one, as its own open requests are.
   const waitingOnThem =
-    openRequests && trigger.authorType === "person" && trigger.authorUserId
+    openRequests && !channel.conversationId && trigger.authorType === "person" && trigger.authorUserId
       ? waitingOnPerson(db, run.orgId, trigger.authorUserId, agent.id, run.channelId).then(
           (rows) => waitingOnPersonBlock(rows, run.channelId),
           () => null,
@@ -1149,7 +1149,12 @@ export async function buildRunContext(
 
   // What other agents handed it for the person of this DM happened elsewhere (the agents' DM, a task), never shown here.
   const handedHere =
-    channel.kind === "dm" && !agentsDm && !background && !options.routine && trigger.authorUserId
+    channel.kind === "dm" &&
+    !channel.conversationId &&
+    !agentsDm &&
+    !background &&
+    !options.routine &&
+    trigger.authorUserId
       ? handedFor(db, run.orgId, agent.id, trigger.authorUserId).catch(() => [])
       : Promise.resolve([]);
   const [names, members, zone, talks, { lines: personLines, locale: appLocale }, origins, handedRows, people] =
@@ -1221,7 +1226,7 @@ export async function buildRunContext(
   // apart so it never crowds out the rest, the work its CLI did right in code sessions there.
   const requester = trigger.authorUserId;
   // Another agent's request made for a person: this agent's work with that person elsewhere counts too.
-  const workedFor = requester ?? samePerson?.personId ?? null;
+  const workedFor = channel.conversationId ? null : (requester ?? samePerson?.personId ?? null);
   // A quote reply ("why did the clone hang?"): what the run behind the quoted message did counts as here.
   const quoted = (trigger.meta?.replyTo as { messageId?: unknown } | undefined)?.messageId;
   const quotedId = typeof quoted === "string" ? quoted : null;
@@ -1240,13 +1245,14 @@ export async function buildRunContext(
         ${
           separateThreads && quotedId
             ? sql`union select q.agent_run_id from messages q where q.id = ${quotedId}::uuid and q.org_id = ${run.orgId}::uuid
-                and q.agent_run_id is not null`
+                and q.channel_id = ${run.channelId}::uuid and q.agent_run_id is not null`
             : sql``
         }),
       elsewhere_runs as materialized (
         select r.id from agent_runs r
         join channels c on c.id = r.channel_id
         where r.org_id = ${run.orgId}::uuid and r.agent_id = ${agent.id}::uuid
+          and c.conversation_id is null
           and r.created_at > now() - interval '14 days'
           and ${workedFor && !options.routine && !background ? sql`true` : sql`false`}
           and not (r.channel_id = ${run.channelId}::uuid
@@ -1608,6 +1614,14 @@ export async function buildRunContext(
           .join("\n\n"),
     },
     // Changes as the agent writes it: a computer brain reads it on each run's first turn, not in its cached prefix.
+    ...(channel.conversationId
+      ? [
+          {
+            conversation: true,
+            text: "This is a separate private conversation. Work only from its requests, files and hand-offs. Keep results here. Do not look for other conversations, notebooks or working folders or turn local decisions into permanent instructions.",
+          },
+        ]
+      : []),
     ...(notebook ? [{ found: true, text: notebook }] : []),
     // Follows the run's tools (the groups loaded for its message, what it may use there): for a computer brain, read
     // once per session.

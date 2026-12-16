@@ -21,6 +21,7 @@ import { steeredByOthers } from "../authority";
 import { cliWorkCall, runCliWork } from "../cli-work";
 import { isConfidentialRun, threadIsConfidential } from "../confidential";
 import { callLine, type LearnSignal, type RunCall, runCalls } from "../continuation";
+import { conversationScope } from "../conversation-scope";
 import { cutText, cutTextEnd } from "../format";
 import { ownTyped } from "../message-origin";
 import { enqueue } from "../outbox";
@@ -289,7 +290,7 @@ export async function afterTurnDone(
   try {
     const { db } = deps;
     // Nothing is learned from a run of a confidential thread (ADR 0190): the job's model would read what it read.
-    if (isConfidentialRun(run.id)) return false;
+    if (isConfidentialRun(run.id) || (await conversationScope(db, run.orgId, run.channelId))) return false;
     const cfg = learnConfig(deps);
     const [calls, { ids: usedHowTos, counted }] = await Promise.all([runCalls(db, run), injectedHowTos(db, run)]);
     // Once per run, however many turns it ends: a run that took more messages is still one reuse.
@@ -524,6 +525,7 @@ export async function learnRun(
     .from(agentRuns)
     .where(and(eq(agentRuns.orgId, input.orgId), eq(agentRuns.id, input.runId)));
   if (!run) return { ...out, skipped: "missing" };
+  if (await conversationScope(db, run.orgId, run.channelId)) return { ...out, skipped: "confidential" };
   // Before the daily count: the run's last turn end finds the whole run, not just its first turn.
   if (run.status === "queued" || run.status === "running") return { ...out, skipped: "running" };
   const [busy] = await db

@@ -4414,6 +4414,24 @@ export interface MemoryUpdate {
 /** Who a direct message is with. */
 export type DmTarget = { agentId: string } | { userId: string };
 
+/** Private chats alongside an agent's one principal DM. An inactive chat has no unread badge. */
+export type AgentConversation = {
+  channelId: string;
+  agentId: string;
+  title: string;
+  number: number;
+  revision: number;
+  state: "active" | "archived" | "trash";
+  lastActivityAt: string;
+  lastReadAt: string | null;
+  unread: number;
+};
+export type AgentConversations = { enabled: boolean; conversations: AgentConversation[] };
+export type ConversationChange = { revision: number } & (
+  | { action: "rename"; title: string }
+  | { action: "archive" | "trash" | "restore" }
+);
+
 /** A direct conversation (`GET …/dms`). */
 /** Where another person of a DM stopped reading ("Visto"). */
 export interface DmRead {

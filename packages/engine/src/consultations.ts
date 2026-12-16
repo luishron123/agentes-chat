@@ -29,6 +29,7 @@ import { BRAIN_PLAN_NAMES, isComputerBrain } from "./brains/types";
 import { type BrakeOutcome, brakeWakes, callableAgents, endsAsking, LATER_JOB, notCallableText } from "./brakes";
 import { canceledBy, stopRun } from "./cancel";
 import { isConfidential, isConfidentialRun, threadIsConfidential } from "./confidential";
+import { conversationForRun } from "./conversation-scope";
 import { deliverNotice, publishDelivery } from "./delivery";
 import { INBOX_JOB, startOrJoinRun } from "./dispatch";
 import { isAgentOnlyDm, openAgentDm, personAgentDmKey } from "./dms";
@@ -294,7 +295,13 @@ export function createAskAgentToolSource(
       const relays = await runReadOutsideById(db, ctx.orgId, ctx.runId);
       const forUserId = (await runAuthorityById(db, ctx.orgId, ctx.runId)).personId;
       const created = await db.transaction(async (tx) => {
-        const channel = await openAgentDm(tx, ctx.orgId, ctx.agentId, target.id);
+        const channel = await openAgentDm(
+          tx,
+          ctx.orgId,
+          ctx.agentId,
+          target.id,
+          await conversationForRun(tx, ctx.orgId, ctx.runId),
+        );
         const message = await insertMessage(tx, {
           orgId: ctx.orgId,
           channelId: channel.id,
@@ -675,7 +682,13 @@ export async function sendNote(db: Database, input: NoteInput) {
 
 async function writeNote(tx: Executor, input: NoteInput) {
   const consultationId = Bun.randomUUIDv7();
-  const channel = await openAgentDm(tx, input.orgId, input.agentId, input.targetAgentId);
+  const channel = await openAgentDm(
+    tx,
+    input.orgId,
+    input.agentId,
+    input.targetAgentId,
+    await conversationForRun(tx, input.orgId, input.runId),
+  );
   if (await sameNoteSent(tx, input, channel.id, input.body)) return null;
   const relays = await runReadOutsideById(tx, input.orgId, input.runId);
   const message = await insertMessage(tx, {
@@ -3554,6 +3567,7 @@ export const agentsDmsOf = (db: Executor, agentId: string, options: { tasks?: bo
     .where(
       and(
         eq(channelMembers.agentId, agentId),
+        isNull(channels.conversationId),
         sql`((${agentsOnlyIn("channels")} and ${channels.dmKey} not like 'routine|%')${
           options.tasks ? sql` or ${channels.kind} = 'task'` : sql``
         })`,
@@ -3692,6 +3706,8 @@ async function handOffAskedIn(db: Executor, orgId: string, askerRunId: string) {
  * the hand-off already shows (its pair row, or the handed work's line and messages).
  */
 async function traceDm(tx: Executor, c: Pick<AgentConsultationRow, "orgId" | "askerRunId" | "targetAgentId">) {
+  // A trace in the helper's primary DM would copy private task text out of a named conversation.
+  if (await conversationForRun(tx, c.orgId, c.askerRunId)) return null;
   const person = (await runAuthorityById(tx, c.orgId, c.askerRunId)).personId;
   if (!person) return null;
   const [target] = await tx

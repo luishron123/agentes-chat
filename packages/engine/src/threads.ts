@@ -18,6 +18,7 @@ import { askedOfSql } from "./approvals";
 import { recordAudit } from "./audit";
 import { caches } from "./cache";
 import { type Channel, requireChannelAccess } from "./channels";
+import { conversationScope } from "./conversation-scope";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors";
 import { publishChannelEvent, publishMessageCreated, publishPlaceVisited, publishUserEvent } from "./events";
 import { pendingReturns } from "./follow-through";
@@ -390,6 +391,10 @@ export async function rangeStillVisible(db: Database, orgId: string, destination
 
 async function requireRangeVisible(db: Database, orgId: string, destinationId: string, source: Channel) {
   if (source.id === destinationId) return;
+  // Same person and agent do not imply the same task. A range cannot join two private histories.
+  if (source.conversationId || (await conversationScope(db, orgId, destinationId))) {
+    throw new ForbiddenError("Messages belong to another conversation", "thread.context_not_visible");
+  }
   if (source.kind === "channel" && source.visibility === "public") return;
   const [dest, src] = await Promise.all(
     [destinationId, source.id].map((channelId) =>
@@ -551,6 +556,11 @@ export async function insertOriginRange(
   },
 ): Promise<boolean> {
   const { orgId, from } = input;
+  if (
+    from.channelId !== input.channelId &&
+    ((await conversationScope(tx, orgId, from.channelId)) || (await conversationScope(tx, orgId, input.channelId)))
+  )
+    return false;
   const last = from.threadId ?? from.messageId;
   // Bounds read in the database: a JS Date drops the microseconds.
   const lastAt = createdAtOf(orgId, last);

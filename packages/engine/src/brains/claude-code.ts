@@ -30,6 +30,7 @@ import { planModel, planOf } from "@agenteschat/providers/plans";
 import { getAgentCached } from "../agents";
 import { isShutdown } from "../cancel";
 import { fetchesCli } from "../cli-fetch";
+import { conversationScope } from "../conversation-scope";
 import type { CodeSetup } from "../git/machine";
 import type { OwnMcpFields, OwnMcpWithheld } from "../local-mcp";
 import {
@@ -175,8 +176,16 @@ export async function steerOnMachine(
 export const agentScopeFromDb =
   (db: Database) =>
   async (turn: BrainTurn): Promise<AgentScope> => {
-    const agent = await getAgentCached(db, turn.orgId, turn.agentId);
-    return { id: turn.agentId, handle: agent?.handle ?? "agent", ...(agent ? { name: agent.name } : {}) };
+    const [agent, conversationId] = await Promise.all([
+      getAgentCached(db, turn.orgId, turn.agentId),
+      conversationScope(db, turn.orgId, turn.channelId),
+    ]);
+    return {
+      id: turn.agentId,
+      handle: agent?.handle ?? "agent",
+      ...(agent ? { name: agent.name } : {}),
+      ...(conversationId ? { conversationId } : {}),
+    };
   };
 
 /**
@@ -581,6 +590,7 @@ export function createClaudeCodeBrain(deps: ClaudeCodeBrainDeps): Brain {
         return false;
       try {
         const [agent, asked] = await Promise.all([deps.agentScope(turn), deps.permissions?.(turn)]);
+        if (agent.conversationId) return false;
         // Locked down as its turn is (ADR 0137 §4), the same launch, so the turn takes this process. Every runner that
         // warms (`BRAIN_WARM_PROTOCOL`) locks the CLI down.
         const held = heldPermissions(askingPermissions(asked, true), status.protocol);

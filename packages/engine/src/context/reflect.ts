@@ -1,5 +1,6 @@
 import { and, type Database, desc, eq, inArray, isNull, schema, sql } from "@agenteschat/db";
 import { currentHandles } from "../agents";
+import { conversationScope } from "../conversation-scope";
 import { cutText, cutTextEnd } from "../format";
 import { announceMessageMemories } from "../message-memories";
 import { isRightHand } from "../right-hand";
@@ -129,7 +130,7 @@ export function parseReflectOutput(text: string): ReflectOutput {
 }
 
 export interface ReflectResult {
-  skipped?: "missing" | "cap_reached" | "nothing_new" | "right_hand";
+  skipped?: "missing" | "cap_reached" | "nothing_new" | "right_hand" | "private_conversation";
   results: ConsolidateResult[];
   rejected: { content: string; reason: "secret" | "permissions" | "no_sources" }[];
   proposals: string[];
@@ -158,6 +159,9 @@ export async function reflectThread(
   const thread = await loadThread(db, input.orgId, input.threadRootId);
   const last = thread?.messages.at(-1);
   if (!thread || !last) return { ...out, skipped: "missing" };
+  // Reflection can merge entity profiles and propose edits for the whole agent. Named chats keep only local summaries.
+  if (await conversationScope(db, input.orgId, thread.root.channelId))
+    return { ...out, skipped: "private_conversation" };
   const [state] = await db
     .select()
     .from(threadReflections)

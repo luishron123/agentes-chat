@@ -41,6 +41,7 @@ import { runAuthorityById, runPerson, UUID } from "./authority";
 import { routineBriefOfRun } from "./background";
 import { threadIsConfidential } from "./confidential";
 import { answersAgentsOnly, peopleSee } from "./consultations";
+import { conversationReaderSql, conversationScope, sameConversationSql } from "./conversation-scope";
 import { isAgentOnlyDm, openDm } from "./dms";
 import { markdownToDocx } from "./docx";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors";
@@ -1168,7 +1169,13 @@ async function readsWhereItLives(db: Database, userId: string, orgId: string, ch
     })
     .from(channels)
     .leftJoin(channelMembers, and(eq(channelMembers.channelId, channels.id), eq(channelMembers.userId, userId)))
-    .where(and(eq(channels.id, channelId), eq(channels.orgId, orgId)));
+    .where(
+      and(
+        eq(channels.id, channelId),
+        eq(channels.orgId, orgId),
+        conversationReaderSql("channels", sql`${userId}::text`),
+      ),
+    );
   if (!row) return false;
   if (row.kind === "task") return row.taskReader === true || String(row.taskReader) === "t";
   if (row.kind === "file") return row.fileReader === true || String(row.fileReader) === "t";
@@ -1194,6 +1201,7 @@ async function personReadableChannels(db: Database, userId: string, orgId: strin
     .where(
       and(
         eq(channels.orgId, orgId),
+        conversationReaderSql("channels", sql`${userId}::text`),
         or(
           sql`${channelMembers.id} is not null`,
           open,
@@ -1297,6 +1305,26 @@ async function canRead(db: Database, actor: ArtifactActor, orgId: string, a: Pic
   return (await agentLevel(db, actor, orgId, a)) !== "none";
 }
 
+async function fileInScope(db: Database, orgId: string, from: string, target: string | null) {
+  if (!target || !from || from === target) return true;
+  const [left, right] = await Promise.all([conversationScope(db, orgId, from), conversationScope(db, orgId, target)]);
+  if (left === right) return true;
+  if (right) return false;
+  const [publicRoom] = await db
+    .select({ id: channels.id })
+    .from(channels)
+    .where(
+      and(
+        eq(channels.orgId, orgId),
+        eq(channels.id, target),
+        eq(channels.kind, "channel"),
+        eq(channels.visibility, "public"),
+        isNull(channels.archivedAt),
+      ),
+    );
+  return !!publicRoom;
+}
+
 /**
  * What an agent may do with a file (ADR 0202). Agents never widen who sees a file (ADR 0157): an agent gets a level only
  * where it reaches the file, by where it lives or for the person behind its run. There, the agent that made it changes
@@ -1312,6 +1340,7 @@ async function agentLevel(
   orgId: string,
   a: Pick<ArtifactRow, "id"> & Readable,
 ): Promise<AccessLevel> {
+  if (!(await fileInScope(db, orgId, actor.channelId, a.channelId))) return "none";
   const reaches = await agentReaches(db, actor, orgId, a);
   if (!reaches && !(await readsForItsPerson(db, actor, orgId, a))) return "none";
   // `shareArtifact` brings such a file here first, on the word of the person behind the run. A room's own files stay its
@@ -2683,7 +2712,9 @@ async function artifactScope(db: Database, actor: ArtifactActor, orgId: string, 
   // An agent: the files closed to agents but the ones that name it or that it made (ADR 0202, `agentLevel`). Naming an
   // agent never lists it a file it doesn't reach otherwise: agents never widen who sees a file (ADR 0157).
   let closedToAgent: SQL | undefined;
+  let boundary: SQL | undefined;
   if (actor.type === "agent") {
+    boundary = sameConversationSql(sql`${artifacts.channelId}`, await conversationScope(db, orgId, actor.channelId));
     closedToAgent = fileClosedToAgent(actor.agentId);
     widened = runSharedSql(filters.requesterUserId ?? null, actor.channelId);
     drive = or(
@@ -2733,6 +2764,7 @@ async function artifactScope(db: Database, actor: ArtifactActor, orgId: string, 
       own,
       widened,
     ),
+    boundary,
     closedToAgent ? not(closedToAgent) : undefined,
     filters.folderId === null
       ? isNull(artifacts.folderId)
@@ -3038,7 +3070,8 @@ export async function shareArtifact(
 ): Promise<{ artifact: ArtifactView; copied: boolean; from: { channelId: string | null; kind: string | null } }> {
   const { db } = deps;
   const a = await loadArtifact(db, orgId, artifactId);
-  if (!a) throw await agentRefusal(db, actor, orgId, artifactId, true);
+  if (!a || !(await fileInScope(db, orgId, actor.channelId, a.channelId)))
+    throw await agentRefusal(db, actor, orgId, artifactId, true);
   const [origin] = a.channelId
     ? await db
         .select({ kind: channels.kind, visibility: channels.visibility })
@@ -3130,6 +3163,7 @@ export async function surfaceRoomFiles(db: Database) {
     .where(
       and(
         eq(channels.kind, "dm"),
+        isNull(channels.conversationId),
         sql`${channels.dmKey} not like '%u:%'`,
         eq(artifacts.inDrive, true),
         isNull(artifacts.deletedAt),

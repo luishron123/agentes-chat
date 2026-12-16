@@ -1,0 +1,393 @@
+import { afterEach, expect, test } from "bun:test";
+import { MACHINE_PROTOCOL_VERSION } from "@agenteschat/adapters";
+import { eq, schema } from "@agenteschat/db";
+import { systemText } from "@agenteschat/providers";
+import {
+  activityAudience,
+  agentScopeFromDb,
+  answerQuestion,
+  type Brain,
+  type BrainTurn,
+  brainSessionId,
+  changeAgentConversation,
+  consultationsIn,
+  createAgent,
+  createAgentConversation,
+  createArtifact,
+  createContextToolSource,
+  createJobHandlers,
+  createThreadFromRange,
+  drainOutbox,
+  getArtifact,
+  insertMessage,
+  listAgentConversations,
+  listArtifacts,
+  listDms,
+  listMessages,
+  markChannelRead,
+  openDm,
+  postPersonMessage,
+  requireChannelAccess,
+  type ToolContext,
+  writeNotebook,
+} from "../src";
+import { addMember, type Fixture, setup } from "./fixtures";
+import { pairMachine } from "./machine-fixtures";
+
+let f: Fixture;
+afterEach(async () => {
+  const current = f;
+  f = undefined as unknown as Fixture;
+  await current?.close();
+});
+const create = (title = "", requestId = crypto.randomUUID(), actor = f.owner.id) =>
+  createAgentConversation(f, actor, f.org.id, { agentId: f.agent.id, title, requestId });
+const change = (id: string, action: "trash" | "restore" | "archive", revision = 0, actor = f.owner.id) =>
+  changeAgentConversation(f, actor, f.org.id, id, revision, { action });
+const read = (id: string, actor = f.owner.id) => listMessages(f.db, actor, f.org.id, id);
+const post = (id: string, body: string, clientId = crypto.randomUUID()) =>
+  postPersonMessage(f, f.owner.id, f.org.id, id, { body, clientId });
+
+test("principal never changes, retries are idempotent and a second person cannot see a named conversation", async () => {
+  f = await setup();
+  const other = await addMember(f.db, f.org.id, "member", "alex");
+  const main = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
+  const nonce = crypto.randomUUID();
+  const [a, retry] = await Promise.all([create("  海  ", nonce), create("  海  ", nonce)]);
+  expect(a.channelId).toBe(retry.channelId);
+  expect(a.title).toBe("海");
+  const b = await create();
+  expect(b.number).toBe(2);
+  const theirs = await create("海", nonce, other.id);
+  expect(theirs.channelId).not.toBe(a.channelId);
+  expect((await listAgentConversations(f.db, f.owner.id, f.org.id)).map((c) => c.channelId).sort()).toEqual(
+    [a.channelId, b.channelId].sort(),
+  );
+  expect((await listDms(f.db, f.owner.id, f.org.id)).map((d) => d.channelId)).toEqual([main.id]);
+  await expect(read(a.channelId, other.id)).rejects.toThrow();
+  await expect(read(theirs.channelId)).rejects.toThrow();
+  await expect(change(theirs.channelId, "archive")).rejects.toThrow();
+  await expect(change(main.id, "trash")).rejects.toThrow();
+  await expect(create("bad\nname")).rejects.toThrow();
+  await expect(create("x".repeat(81))).rejects.toThrow();
+  expect((await activityAudience(f.db, a.channelId, null)).userIds).toEqual(new Set([f.owner.id]));
+  const key = crypto.randomUUID();
+  const sent = await post(a.channelId, "ocean-message", key);
+  expect((await post(a.channelId, "ocean-message", key)).id).toBe(sent.id);
+  await expect(post(b.channelId, "unrelated", key)).rejects.toThrow();
+  await expect(
+    postPersonMessage(f, f.owner.id, f.org.id, b.channelId, { body: "unrelated", threadId: sent.id }),
+  ).rejects.toThrow();
+  expect(await read(main.id)).toHaveLength(0);
+  expect(await read(b.channelId)).toHaveLength(0);
+  expect(await read(a.channelId)).toHaveLength(1);
+  await expect(change(a.channelId, "archive")).rejects.toMatchObject({ code: "conversation.busy" });
+  expect((await change(b.channelId, "archive")).state).toBe("archived");
+}, 30000);
+
+test("archive is read-only, trash is private and recoverable, stale tabs cannot mutate", async () => {
+  f = await setup();
+  const a = await create("Alpha");
+  const id = a.channelId;
+  await insertMessage(f.db, {
+    orgId: f.org.id,
+    channelId: id,
+    author: { type: "agent", agentId: f.agent.id, runId: null, hop: 0, stretchId: null },
+    body: "alpha",
+  });
+  await expect(change(id, "archive")).rejects.toMatchObject({ code: "conversation.busy" });
+  await drainOutbox(f.db, f.handlers);
+  const list = async () => (await listAgentConversations(f.db, f.owner.id, f.org.id))[0];
+  expect((await list())?.unread).toBe(1);
+  await markChannelRead(f.db, f.owner.id, f.org.id, id, new Date(Date.now() + 5));
+  expect((await list())?.unread).toBe(0);
+  expect(
+    (await changeAgentConversation(f, f.owner.id, f.org.id, id, 0, { action: "rename", title: "Bravo" })).title,
+  ).toBe("Bravo");
+  await expect(change(id, "archive")).rejects.toMatchObject({ code: "conversation.stale" });
+  expect((await change(id, "archive", 1)).state).toBe("archived");
+  expect((await read(id))[0]?.body).toBe("alpha");
+  await expect(post(id, "closed")).rejects.toThrow();
+  await expect(requireChannelAccess(f.db, f.owner.id, f.org.id, id)).rejects.toThrow();
+  expect((await activityAudience(f.db, id, null)).userIds.size).toBe(0);
+  expect((await change(id, "trash", 2)).state).toBe("trash");
+  await expect(read(id)).rejects.toThrow();
+  expect((await change(id, "restore", 3)).state).toBe("active");
+  expect((await read(id))[0]?.body).toBe("alpha");
+  await f.db.update(schema.agents).set({ archivedAt: new Date() }).where(eq(schema.agents.id, f.agent.id));
+  expect(await list()).toBeUndefined();
+}, 30000);
+
+async function helper(handle = "editor") {
+  return createAgent(
+    f.db,
+    f.owner.id,
+    f.org.id,
+    {
+      name: "Editor",
+      handle,
+      role: "Editing",
+      instructions: "Review the text.",
+      credentialId: f.credential.id,
+    },
+    { model: "claude-sonnet-5-5" },
+  );
+}
+
+test("identical simultaneous hand-offs to one helper keep questions, replies and reports with the caller, even in reverse", async () => {
+  const seen: string[] = [];
+  f = await setup({
+    askAgent: true,
+    askUser: true,
+    contextTools: true,
+    judge: (kind) => (kind === "note_reply" ? 0.9 : undefined),
+    reply: (req) => {
+      const last = JSON.stringify(req.messages.at(-1)?.content);
+      const system = systemText(req.system);
+      seen.push(`${system}\n${JSON.stringify(req.messages)}`);
+      if (system.includes("A private conversation between agents")) {
+        const picked = /The person answered: (\w+)/.exec(last);
+        if (picked) return { chunks: [`Delivered ${picked[1]}`] };
+        return {
+          chunks: [],
+          toolUses: [
+            {
+              name: "ask_user",
+              input: {
+                why: "One choice is needed to finish the task.",
+                question: "Which palette?",
+                choices: ["ochre", "indigo"],
+              },
+            },
+          ],
+        };
+      }
+      if (last.includes("tool_result") || last.includes("did with the work you handed"))
+        return { chunks: ["In progress."] };
+      return {
+        chunks: [],
+        toolUses: [
+          {
+            name: "tell_agent",
+            input: { agent: "@editor", message: "Prepare one sample and ask which palette to use." },
+          },
+        ],
+      };
+    },
+  });
+  const editor = await helper();
+  const ordinary = await openDm(f.db, f.owner.id, f.org.id, { agentId: editor.id });
+  const a = await create("First"),
+    b = await create("Second");
+  await post(a.channelId, "Pass the quartzSignal task to @editor.");
+  await drainOutbox(f.db, f.handlers);
+  await post(b.channelId, "Pass the opalSignal task to @editor.");
+  await drainOutbox(f.db, f.handlers);
+  const questions = await f.db.select().from(schema.agentQuestions);
+  const qa = questions.find((q) => q.channelId === a.channelId);
+  const qb = questions.find((q) => q.channelId === b.channelId);
+  expect(questions).toHaveLength(2);
+  expect(qa?.status).toBe("open");
+  expect(qb?.status).toBe("open");
+  expect(qa?.runId).not.toBe(qb?.runId);
+  const asks = await f.db.select().from(schema.agentConsultations);
+  expect(asks).toHaveLength(2);
+  expect(asks[0]?.channelId).not.toBe(asks[1]?.channelId);
+  expect((await consultationsIn(f.db, f.org.id, a.channelId))[0]?.waiting).toBe("input");
+  await expect(change(a.channelId, "trash")).rejects.toMatchObject({ code: "conversation.busy" });
+  await answerQuestion(f, f.owner.id, f.org.id, qb?.id ?? "", { choice: "indigo" });
+  await drainOutbox(f.db, f.handlers);
+  expect(
+    (await read(b.channelId)).filter((m) => m.author.id === editor.id && m.meta.handedReport).map((m) => m.body),
+  ).toEqual(["Delivered indigo"]);
+  expect(JSON.stringify(await read(a.channelId))).not.toContain("Delivered indigo");
+  await answerQuestion(f, f.owner.id, f.org.id, qa?.id ?? "", { choice: "ochre" });
+  await drainOutbox(f.db, f.handlers);
+  expect(
+    (await read(a.channelId)).filter((m) => m.author.id === editor.id && m.meta.handedReport).map((m) => m.body),
+  ).toEqual(["Delivered ochre"]);
+  expect(JSON.stringify(await read(b.channelId))).not.toContain("Delivered ochre");
+  expect(await read(ordinary.id)).toHaveLength(0);
+  expect(seen.some((s) => s.includes("quartzSignal") && s.includes("opalSignal"))).toBe(false);
+  expect(seen.some((s) => s.includes("Delivered indigo") && s.includes("The person answered: ochre"))).toBe(false);
+}, 30000);
+
+test("the provider, recall tools, notebook, sessions and files stay on the right side of the boundary", async () => {
+  f = await setup({ contextTools: true, reply: () => ({ chunks: ["Noted."] }) });
+  const primary = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
+  const a = await create("A"),
+    b = await create("B");
+  const rooms = [primary.id, a.channelId, b.channelId];
+  const markers = ["tulipxtaffy", "bronzexsable", "ivoryxclover"];
+  await writeNotebook(f.db, {
+    orgId: f.org.id,
+    agentId: f.agent.id,
+    userId: f.owner.id,
+    content: "wafflenotebook",
+    editedByUserId: f.owner.id,
+  });
+  const ids: string[] = [];
+  const fileIds: string[] = [];
+  const calls: string[] = [];
+  for (const [i, id] of rooms.entries()) {
+    const marker = markers[i] as string;
+    ids.push((await post(id, `Keep ${marker} for this conversation.`)).id);
+    const file = await createArtifact(f.artifactDeps, { type: "person", userId: f.owner.id }, f.org.id, {
+      title: marker,
+      channelId: id,
+      content: { kind: "document", markdown: marker },
+    });
+    fileIds.push(file.id);
+    await drainOutbox(f.db, f.handlers);
+  }
+  for (const [i, channelId] of rooms.entries()) {
+    await post(channelId, "Recap only this task.");
+    await drainOutbox(f.db, f.handlers);
+    const req = f.provider.calls.filter((c) => c.session).at(-1);
+    expect(req?.session).toBe(brainSessionId(f.agent.id, channelId, "model"));
+    const full = JSON.stringify([req?.request.system, req?.request.messages]);
+    calls.push(full);
+    expect(full.includes("wafflenotebook")).toBe(i === 0);
+    const [row] = await f.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.channelId, channelId));
+    if (!row) throw new Error("Expected a completed turn");
+    const ctx: ToolContext = {
+      db: f.db,
+      orgId: f.org.id,
+      agentId: f.agent.id,
+      runId: row.id,
+      channelId,
+      threadRootId: row.threadRootId,
+      triggerMessageId: row.triggerMessageId,
+    };
+    const tools = await createContextToolSource(f.context).tools(ctx);
+    const call = (name: string, input: Record<string, unknown>) =>
+      tools.find((t) => t.name === name)?.execute(input, ctx);
+    const actor = { type: "agent" as const, agentId: f.agent.id, channelId, runId: row.id };
+    const visible = await listArtifacts(f.db, actor, f.org.id, { requesterUserId: f.owner.id });
+    for (const [j, marker] of markers.entries()) {
+      expect(full.includes(marker)).toBe(i === j);
+      expect(visible.some((v) => v.id === fileIds[j])).toBe(i === j);
+      const found = await call("search_context", { query: marker });
+      expect(found?.content.includes(marker)).toBe(i === j);
+      const history = await call("read_conversation", { message: ids[j] });
+      expect(history?.content.includes(marker)).toBe(i === j);
+      if (i !== j) await expect(getArtifact(f.artifactDeps, actor, f.org.id, fileIds[j] as string)).rejects.toThrow();
+    }
+  }
+  expect(calls).toHaveLength(3);
+}, 30000);
+
+test("a question inside /thread returns to exactly that thread, and a range or retry cannot bridge rooms", async () => {
+  f = await setup({
+    askAgent: true,
+    reply: (req) => {
+      const last = JSON.stringify(req.messages.at(-1)?.content);
+      if (systemText(req.system).includes("A private conversation between agents"))
+        return { chunks: ["Use slate blue."] };
+      if (last.includes("your question to @editor]")) return { chunks: ["Final color: slate blue."] };
+      if (last.includes("tool_result")) return { chunks: ["Asked the editor."] };
+      if (last.includes("palette"))
+        return { chunks: [], toolUses: [{ name: "ask_agent", input: { agent: "@editor", question: "Which blue?" } }] };
+      return { chunks: ["Ready."] };
+    },
+  });
+  await helper();
+  const a = await create("Design"),
+    b = await create("Research");
+  const nonce = crypto.randomUUID();
+  const trigger = await post(a.channelId, "/thread Choose a palette", nonce);
+  await drainOutbox(f.db, f.handlers);
+  const thread = await listMessages(f.db, f.owner.id, f.org.id, a.channelId, { threadId: trigger.id });
+  expect(thread.filter((m) => m.body === "Final color: slate blue.")).toHaveLength(1);
+  expect(thread.at(-1)?.threadId).toBe(trigger.id);
+  expect((await read(a.channelId)).filter((m) => m.body.includes("slate blue."))).toHaveLength(0);
+  expect(await read(b.channelId)).toHaveLength(0);
+  expect((await post(a.channelId, "/thread Choose a palette", nonce)).id).toBe(trigger.id);
+  await expect(
+    postPersonMessage(f, f.owner.id, f.org.id, a.channelId, {
+      body: "Retry in thread",
+      clientId: nonce,
+      threadId: trigger.id,
+    }),
+  ).rejects.toMatchObject({ code: "message.already_sent" });
+  const range = {
+    orgId: f.org.id,
+    firstMessageId: trigger.id,
+    lastMessageId: trigger.id,
+    contextChannelId: a.channelId,
+  };
+  await expect(createThreadFromRange(f, f.owner.id, { ...range, channelId: b.channelId })).rejects.toMatchObject({
+    code: "thread.context_not_visible",
+  });
+  const principal = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
+  await expect(createThreadFromRange(f, f.owner.id, { ...range, channelId: principal.id })).rejects.toMatchObject({
+    code: "thread.context_not_visible",
+  });
+  expect((await createThreadFromRange(f, f.owner.id, { ...range, channelId: a.channelId })).channelId).toBe(
+    a.channelId,
+  );
+}, 30000);
+
+test("a computer resumes only its own session and uses the same isolated work folder after an archive and restore", async () => {
+  f = await setup();
+  const { machineId } = await pairMachine(
+    { db: f.db, pubsub: f.pubsub },
+    f.owner.id,
+    f.org.id,
+    {
+      name: "Laptop",
+      hostname: "fixture",
+      os: "darwin",
+      arch: "arm64",
+      version: "0.13.0",
+      protocol: MACHINE_PROTOCOL_VERSION,
+      workspace: "/Users/example/work",
+      exec: true,
+    },
+  );
+  await f.db.update(schema.agents).set({ machineId, brain: "claude_code" }).where(eq(schema.agents.id, f.agent.id));
+  const seen: BrainTurn[] = [];
+  const brain: Brain = {
+    kind: "claude_code",
+    async *run(turn) {
+      seen.push(turn);
+      yield { type: "usage", input: 32, output: 5, source: "plan", model: "claude-sonnet-5-5" };
+      yield { type: "done", text: "Ready." };
+    },
+  };
+  const handlers = createJobHandlers({
+    ...f.jobDeps,
+    brains: { claude_code: () => brain },
+    machines: {
+      status: async (id) => ({
+        id,
+        orgId: f.org.id,
+        name: "Laptop",
+        online: true,
+        execAllowed: true,
+        os: "darwin",
+        protocol: MACHINE_PROTOCOL_VERSION,
+        executors: { claude: { version: "2.1.300", loggedIn: true }, detectedAt: new Date().toISOString() },
+      }),
+    },
+  });
+  const primary = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
+  const a = await create("First"),
+    b = await create("Second");
+  const rooms = [a.channelId, b.channelId, primary.id, a.channelId, primary.id, b.channelId];
+  for (const [i, id] of rooms.entries()) {
+    if (i === 3) {
+      await change(a.channelId, "archive");
+      await change(a.channelId, "restore", 1);
+    }
+    await post(id, `Process step ${i}.`);
+    await drainOutbox(f.db, handlers);
+    const turn = seen[i];
+    if (!turn) throw new Error("Expected a computer turn");
+    expect(turn.channelId).toBe(id);
+    expect((await agentScopeFromDb(f.db)(turn)).conversationId).toBe(id === primary.id ? undefined : id);
+    if (i >= 3) expect(turn.session).toMatchObject({ id: seen[rooms.indexOf(id)]?.session?.id, resume: true });
+    else expect(turn.session?.resume).toBe(false);
+  }
+  expect(new Set(seen.map((t) => t.session?.id)).size).toBe(3);
+}, 30000);

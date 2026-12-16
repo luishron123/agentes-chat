@@ -1,0 +1,21 @@
+# Named conversations with one agent
+
+Accepted for the web app and its desktop shell. A person's first conversation with an agent keeps its existing address and identity. A thread remains part of a conversation. Starting a conversation is a deliberate action by a person.
+
+## Identity and delivery
+
+Use a private DM channel for each extra conversation. The channel id is stable through renaming, archival and restoration. The existing person and agent key still opens the primary DM. The new key includes a per-create request id for idempotence. A per-pair lock serializes numbering. Never reinterpret a primary DM or infer a destination from the last screen used. Old clients continue to see one agent and its primary DM.
+
+The new channel points to itself via `conversation_id`. The private rooms between agents working on its requests point to it too. Only the engine can select that scope. It resolves it from the asking run at each hop, including nested delegation. Completion, pending questions and follow-ups use the original run and thread. A helper's ordinary DM never receives a transcript of this work.
+
+Each provider uses the existing channel and thread session keys. The machine also receives the scope for the agent's working directory. A runner that cannot honor it refuses the work. The root and helpers keep distinct folders. This separates task history and default working files. Agent configuration, accounts, general instructions, explicitly shared resources and permissions remain those of the same agent. This is not an OS sandbox. A user who grants broad access to a device also grants the agent access to the files on it.
+
+## Reading and closing
+
+Only the owner who can still reach the agent may list or read a named conversation. Ordinary DM listings exclude it. The list contains names, timestamps and counts. History is loaded for the chosen channel. The web route uses the existing private channel address, so copied links, notification destinations, the six most recent mounted conversations and drafts use the channel id directly.
+
+Archived chats allow history reads. Trash requires a restore first. Neither accepts messages. Both state changes lock related rooms and refuse active jobs, calls, unresolved decisions and pending returns. The revision prevents a stale client from closing a restored conversation. Deletion is reversible. This release has no scheduled purge.
+
+## Operation
+
+The migration is additive. Setting `AGENTES_CONVERSATIONS=0` stops new conversations and retains access to existing ones. After the first creation, keep a compatible reader on rollback. A pre-feature binary cannot reliably distinguish these rooms. Never drop the new fields or merge the extra messages into the primary DM.

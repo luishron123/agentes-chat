@@ -75,6 +75,8 @@ import type {
   AgentBrowserSettings,
   AgentChannel,
   AgentComputer,
+  AgentConversation,
+  AgentConversations,
   AgentDatabase,
   AgentDatabaseInput,
   AgentDetail,
@@ -165,6 +167,7 @@ import type {
   ConnectOutcome,
   ConnectorCatalog,
   ConsultationConversation,
+  ConversationChange,
   CostlyDecision,
   CreatedPersonalToken,
   Credential,
@@ -1912,6 +1915,12 @@ export interface ApiClient {
     removeOwnClient(orgId: string, issuer: string): Promise<void>;
   };
   dms: {
+    conversations?(orgId: string): Promise<AgentConversations>;
+    createConversation?(
+      orgId: string,
+      input: { agentId: string; requestId: string; title?: string },
+    ): Promise<AgentConversation>;
+    changeConversation?(orgId: string, channelId: string, input: ConversationChange): Promise<AgentConversation>;
     /** My direct conversations, with unread counts. */
     list(orgId: string): Promise<DirectMessage[]>;
     /**

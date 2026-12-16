@@ -20,6 +20,7 @@ import { autoPlanModel, claudeCodeModel, planOf } from "@agenteschat/providers/p
 import { getAgentCached } from "./agents";
 import { recordAudit } from "./audit";
 import { WRITE_HOLDING_STATUSES } from "./code-session-write";
+import { conversationScope } from "./conversation-scope";
 import { createAgentRuns, eligibleChannelAgents } from "./dispatch";
 import { publishChannelEvent, publishMessageCreated } from "./events";
 import { cutText } from "./format";
@@ -522,8 +523,13 @@ export async function launchTask(
           taskId: row.id,
         })
       : null;
+    const conversationId = await conversationScope(deps.db, input.orgId, input.channelId);
     const started = await deps.call<"task.start">(input.machineId, {
-      agent: input.scopeId ? { ...input.agent, id: input.scopeId } : input.agent,
+      agent: {
+        ...input.agent,
+        ...(input.scopeId ? { id: input.scopeId } : {}),
+        ...(conversationId ? { conversationId } : {}),
+      },
       op: "task.start",
       taskId: row.id,
       executor: input.executor,

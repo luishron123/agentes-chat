@@ -1179,7 +1179,12 @@ export async function handleCodexBrainTurn(
   const folder = ctx.folder;
   // A `chat` turn starts in an empty folder of its own, whatever the request names, with no grants nor secrets.
   const chat = req.permissions?.mode === "chat";
-  let cwd = chat ? chatFolder(ctx.runnerHome, String(req.agent.id)) : folder;
+  let cwd = chat
+    ? chatFolder(
+        ctx.runnerHome,
+        req.agent.conversationId ? `${req.agent.id}_${req.agent.conversationId}` : String(req.agent.id),
+      )
+    : folder;
   if (!chat && typeof req.cwd === "string" && req.cwd.trim() !== "") {
     const resolved = await resolveForAgent(folder, ctx.grants, req.cwd);
     if (!resolved.exists) throw new RunnerError("not_found", `The folder ${req.cwd} doesn't exist`);

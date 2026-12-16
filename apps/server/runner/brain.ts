@@ -2824,7 +2824,7 @@ export class BrainManager {
    */
   async prewarm(req: BrainWarmRequest, ctx: BrainTurnContext): Promise<BrainWarmReply> {
     const no: BrainWarmReply = { open: false, started: false };
-    if (this.closed || req.kind !== "claude_code") return no;
+    if (this.closed || req.kind !== "claude_code" || ctx.agent.conversationId) return no;
     const lastTurn = this.lastTurn(ctx.agent.id, req.account);
     const system = lastTurn?.system;
     const at = await this.place(req, ctx).catch(() => null);
@@ -2993,7 +2993,7 @@ export class BrainManager {
     const system = typeof req.system === "string" ? req.system : "";
     // Only a turn that keeps its process is what the next warm start copies: a background turn's (a routine's) system
     // text and folder are its own, and a warm start guessed from them is thrown away by the conversation's turn.
-    if (req.keepAlive !== false) {
+    if (req.keepAlive !== false && !ctx.agent.conversationId) {
       this.keepLastTurn(ctx.agent.id, req.account, system, cwd);
       if (!ctx.delegated) this.lastLaunch.set(ctx.agent.id, { req: launchOf(req), ctx, cwd, at: Date.now() });
     }

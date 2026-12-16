@@ -29,6 +29,7 @@ import { agentIdsSeen, isPlaybook } from "./audience";
 import { caches } from "./cache";
 import { CONFIDENTIAL_STUB, isConfidential } from "./confidential";
 import { ACCESS_WORD, HOW_TO_WORD } from "./context/items";
+import { conversationReaderSql, conversationScope } from "./conversation-scope";
 import { personAgentDmKey } from "./dms";
 import { cutText, wordCount } from "./format";
 import type { ModelGateway } from "./gateway";
@@ -256,7 +257,14 @@ async function loadAgentChannels(db: Database, orgId: string, agentId: string) {
     .select({ id: channelMembers.channelId })
     .from(channelMembers)
     .innerJoin(channels, eq(channels.id, channelMembers.channelId))
-    .where(and(eq(channelMembers.orgId, orgId), eq(channelMembers.agentId, agentId), isNull(channels.archivedAt)));
+    .where(
+      and(
+        eq(channelMembers.orgId, orgId),
+        eq(channelMembers.agentId, agentId),
+        isNull(channels.archivedAt),
+        isNull(channels.conversationId),
+      ),
+    );
   return rows.map((r) => r.id);
 }
 
@@ -277,6 +285,7 @@ export async function agentSearchChannels(
   currentChannelId: string,
   { files = false }: { files?: boolean } = {},
 ) {
+  if (await conversationScope(db, orgId, currentChannelId)) return [currentChannelId];
   const rows = (await caches.scopes.getOrLoad(`${orgId}:${agentId}:visible-kind`, async () =>
     db
       .select({
@@ -372,6 +381,7 @@ export async function userVisibleChannels(
       and(
         eq(channels.orgId, orgId),
         archived,
+        conversationReaderSql("channels", sql`${userId}::text`),
         or(isNotNull(channelMembers.id), adminChannelSql(sql`${orgId}::uuid`, sql`${userId}::text`)),
       ),
     );

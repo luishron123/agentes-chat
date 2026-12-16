@@ -292,8 +292,29 @@ export async function inAgentOnlyDm(ctx: { db: Executor; orgId: string; channelI
  * time): a `dm` channel with both agents as its only members. Where one
  * agent consults another; no person is a member.
  */
-export async function openAgentDm(db: Executor, orgId: string, a: string, b: string) {
-  const dmKey = agentDmKey(a, b);
+export async function openAgentDm(
+  db: Executor,
+  orgId: string,
+  a: string,
+  b: string,
+  conversationId: string | null = null,
+) {
+  const dmKey = conversationId ? `${agentDmKey(a, b)}|s:${conversationId}` : agentDmKey(a, b);
+  if (conversationId) {
+    const [root] = await db
+      .select({ id: channels.id })
+      .from(channels)
+      .where(
+        and(
+          eq(channels.orgId, orgId),
+          eq(channels.id, conversationId),
+          eq(channels.conversationId, conversationId),
+          isNull(channels.archivedAt),
+        ),
+      )
+      .for("share");
+    if (!root) throw new NotFoundError("Conversation not found");
+  }
   const existing = async () =>
     (
       await db
@@ -303,6 +324,7 @@ export async function openAgentDm(db: Executor, orgId: string, a: string, b: str
     )[0];
   const found = await existing();
   if (found) {
+    if (found.archivedAt && conversationId) throw new NotFoundError("Conversation not found");
     if (found.archivedAt) await db.update(channels).set({ archivedAt: null }).where(eq(channels.id, found.id));
     return found;
   }
@@ -314,6 +336,7 @@ export async function openAgentDm(db: Executor, orgId: string, a: string, b: str
       visibility: "private",
       kind: "dm",
       dmKey,
+      conversationId,
     })
     .onConflictDoNothing()
     .returning();
@@ -369,6 +392,7 @@ export async function listDms(db: Database, actorId: string, orgId: string, only
         eq(channels.orgId, orgId),
         eq(channels.kind, "dm"),
         isNull(channels.archivedAt),
+        isNull(channels.conversationId),
         only ? eq(channels.id, only) : undefined,
       ),
     );

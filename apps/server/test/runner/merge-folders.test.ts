@@ -123,3 +123,22 @@ test("the shared seat's notes move in once, and the rest of its folder stays whe
   await agentWorkspace(ws, seatOf(SEAT, [SEAT], [SHARED]));
   expect(read("lodi-0193aaaa/memory/log/2026-12-03.md")).toBe("dm\n\nroutine\n");
 });
+
+test("named chats isolate files by full id, including concurrent starts, seat moves and renamed agents", async () => {
+  const { ws } = workspace();
+  const a = { ...seatOf(SEAT, [SEAT]), conversationId: AGENT };
+  const b = { ...a, conversationId: `${AGENT.slice(0, -1)}1` };
+  const [main, one, two, again, other] = await Promise.all([
+    agentWorkspace(ws, seatOf(SEAT)),
+    agentWorkspace(ws, a),
+    agentWorkspace(ws, b),
+    agentWorkspace(ws, { ...a, handle: "new-name" }),
+    agentWorkspace(ws, { id: OTHER, handle: "editor", conversationId: AGENT }),
+  ]);
+  expect(one).toBe(again);
+  expect(new Set([main, one, two, other]).size).toBe(4);
+  for (const folder of [main, one, two, other]) writeFileSync(path.join(folder, "draft.md"), folder);
+  for (const folder of [main, one, two, other])
+    expect(readFileSync(path.join(folder, "draft.md"), "utf8")).toBe(folder);
+  await expect(agentWorkspace(ws, { ...a, conversationId: "../other" })).rejects.toThrow();
+});

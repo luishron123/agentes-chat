@@ -1,5 +1,7 @@
 import { and, type Executor, eq, rowsOf, type SQL, schema, sql } from "@agenteschat/db";
 
+import { conversationReaderSql } from "./conversation-scope";
+
 const { threadFollows, messages } = schema;
 
 /**
@@ -92,7 +94,8 @@ export async function activityAudience(
   const rows = rowsOf<{ org_id: string; user_id: string; dm: boolean }>(
     await db.execute(sql`select cm.org_id, cm.user_id, (c.kind = 'dm') as dm from ${schema.channelMembers} cm
       join ${schema.channels} c on c.org_id = cm.org_id and c.id = cm.channel_id
-      where cm.channel_id = ${channelId}::uuid and cm.user_id is not null ${inThread}`),
+      where cm.channel_id = ${channelId}::uuid and cm.user_id is not null and c.archived_at is null
+      and ${conversationReaderSql("c", sql`cm.user_id`)} ${inThread}`),
   );
   return { orgId: rows[0]?.org_id ?? null, dm: rows[0]?.dm === true, userIds: new Set(rows.map((r) => r.user_id)) };
 }

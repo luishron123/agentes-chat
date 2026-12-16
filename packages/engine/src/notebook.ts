@@ -126,7 +126,7 @@ export async function notebookPrompt(
   // One statement on the run's hot path: `soleReader` as a subquery, then the newest version of each page it reads.
   const { channelMembers: m, channels: c } = schema;
   const person = sql`(select max(${m.userId}) from ${m} join ${c} on ${c.id} = ${m.channelId}
-    where ${m.channelId} = ${run.channelId} and ${c.kind} = 'dm'
+    where ${m.channelId} = ${run.channelId} and ${c.kind} = 'dm' and ${c.conversationId} is null
     having count(${m.userId}) = 1 and bool_and(${m.agentId} is null or ${m.agentId} = ${run.agentId}))`;
   const rows = await db
     .selectDistinctOn([versions.userId])

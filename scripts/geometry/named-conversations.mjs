@@ -76,10 +76,15 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
   await frame(page);
   report(`${engine}-reloaded`, { thread: true });
   assert.equal(await message(a.delivery).count(), 0);
+  // Close the restored panel in the app, preserving its history, pending requests and warmed DM.
+  const panel = page.locator(".thread-panel:visible").filter({ has: message(b.delivery) });
+  await panel.getByRole("button", { name: "Fechar painel", exact: true }).click();
+  await panel.waitFor({ state: "hidden" });
+  await message(b.marker).waitFor();
+  await current.waitFor();
+  assert.match(await current.innerText(), /Fotos/);
+  assert.equal(await body.inputValue(), draftB);
   if (touch) {
-    // A phone's thread occupies the screen. Back to the exact DM, then a different conversation.
-    await page.goto(chat(b), { waitUntil: "domcontentloaded", timeout: 20_000 });
-    await current.waitFor();
     await page.setViewportSize({ width: 320, height: 740 });
     await measure(`${engine}-narrow`);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -93,8 +98,7 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
     return;
   }
 
-  await page.goto(chat(a), { waitUntil: "domcontentloaded", timeout: 20_000 });
-  await message(a.marker).waitFor();
+  await enter(a);
   assert.equal(await body.inputValue(), draftA);
   const toggle = branch.locator(".chat-branch__toggle");
   if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();

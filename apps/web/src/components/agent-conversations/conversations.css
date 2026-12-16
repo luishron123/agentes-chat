@@ -1,6 +1,6 @@
 /* The available width is the conversation after its sidebar, panel and drawer. A named chat never
    adds a second navigation strip, including when a thread occupies half of a wide window. */
-.channel__header.channel__header--chats {
+.channel__header.channel__header--chats:has(> .channel__line) {
   flex-wrap: nowrap;
   align-items: center;
   position: relative;
@@ -30,7 +30,6 @@
 .channel__header--chats .dm-who__text > :is(.channel__title, .channel__topic) {
   grid-column: 2;
   min-width: 0;
-  margin-block: 0;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -181,6 +180,9 @@ html:not([data-pointer]) .chat-picker__target:focus-visible {
   }
   .channel__header--chats .dm-who__text > .channel__topic {
     display: none;
+  }
+  .channel__header--chats .dm-who__text > .channel__title.ac-captop {
+    margin-block-start: 0;
   }
   .chat-switch__current.ac-btn {
     max-width: 34cqi;

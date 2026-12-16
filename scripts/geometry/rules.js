@@ -2800,6 +2800,37 @@
       }
     },
     /**
+     * A voice channel's tree (`.voice-roster` in calls.css) hangs from its row's speaker icon: the trunk's middle on the
+     * icon's middle and its top 3 below the icon, each within half a pixel. The trunk's top is a number in the CSS, not
+     * the row's height, so it has to follow the row on a phone or touch screen (36 tall) as on a desktop (32). Measured
+     * while a closed drawer hides it too: hidden, it is still laid out.
+     */
+    treetrunk(out) {
+      const GAP = 3;
+      for (const list of document.querySelectorAll(".voice-roster")) {
+        const row = list.querySelector(":scope > .voice-roster__row");
+        const prev = list.previousElementSibling;
+        const item = prev?.matches(".sidebar__item") ? prev : prev?.querySelector(":scope > .sidebar__item");
+        const icon = item?.querySelector(":scope > svg.ac-icon");
+        if (!row || !icon || style(list).display === "none" || style(icon).display === "none") continue;
+        const trunk = getComputedStyle(row, "::before");
+        const r = row.getBoundingClientRect();
+        const i = icon.getBoundingClientRect();
+        const x = r.left + row.clientLeft + parseFloat(trunk.left) + parseFloat(trunk.width) / 2;
+        const dx = x - (i.left + i.width / 2);
+        const dy = r.top + row.clientTop + parseFloat(trunk.top) - i.bottom - GAP;
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5)
+          out.push({
+            rule: "treetrunk",
+            node: list,
+            el: sig(list),
+            box: sig(item),
+            dx: +dx.toFixed(2),
+            dy: +dy.toFixed(2),
+          });
+      }
+    },
+    /**
      * A count that calls on someone (an unread or waiting count: the sidebar's, the bell's) shows against what is
      * behind it, its fill at least 3:1 (rule 19). A neutral count (`--quiet`) is a fact, not a call.
      */

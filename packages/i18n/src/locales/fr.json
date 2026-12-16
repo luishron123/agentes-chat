@@ -2611,6 +2611,12 @@
     "moveUp": "Monter",
     "moveDown": "Descendre",
     "delete": "Supprimer le service",
+    "manage": "Gérer les services",
+    "merge": "Fusionner avec un autre",
+    "mergeTitle": "Fusionner le service {{name}}",
+    "mergeInto": "Fusionner avec",
+    "mergeText": "Ses agents et canaux passent dans le service choisi, et {{name}} est supprimé.",
+    "mergeAction": "Fusionner",
     "deleteTitle": "Supprimer le service {{name}} ?",
     "deleteText": "Ses agents passent dans Sans service.",
     "deleteChannels": "Ses canaux retournent dans Canaux.",
@@ -3062,6 +3068,7 @@
       "supervisorCleared_many": "{{count}} agents de {{sector}} ne rendent plus compte à un superviseur",
       "supervisorCleared_other": "{{count}} agents de {{sector}} ne rendent plus compte à un superviseur",
       "nobody": "Personne",
+      "sameName": "Un autre service porte ce nom.",
       "none": "Aucun",
       "channels": "Canaux",
       "routines": "Routines",
@@ -3791,6 +3798,7 @@
       "department": "Modifier le service <b>{{name}}</b>",
       "department_create": "Créer le service <b>{{name}}</b>",
       "department_delete": "Supprimer définitivement le service <b>{{name}}</b>",
+      "department_merge": "Fusionner le service <b>{{name}}</b> dans <b>{{into}}</b>",
       "duplicate_channel": "Dupliquer <b>#{{channel}}</b>, sans ses messages",
       "my_channel_join": "Rejoindre <b>#{{channel}}</b>",
       "my_channel_leave": "Quitter <b>#{{channel}}</b>",
@@ -4862,6 +4870,7 @@
       "changed_department": "J'ai modifié le service <b>{{name}}</b>",
       "changed_department_create": "J'ai créé le service <b>{{name}}</b>",
       "changed_department_delete": "J'ai supprimé le service <b>{{name}}</b>",
+      "changed_department_merge": "J'ai fusionné le service <b>{{name}}</b> dans <b>{{into}}</b>",
       "changed_duplicate_channel": "J'ai dupliqué <b>#{{channel}}</b>",
       "changed_my_channel_join": "Je vous ai ajouté à <b>#{{channel}}</b>",
       "changed_my_channel_leave": "Je vous ai retiré de <b>#{{channel}}</b>",
@@ -6073,7 +6082,20 @@
       "thisRoutine": "Cette routine",
       "noteRoutine": "{{routine}} fait {{actions}} toute seule à partir de maintenant, avec n'importe quelle valeur. En dehors de cette routine, l'approbation reste demandée. Pour annuler : les paramètres de la routine.",
       "doneRoutine": "Approuvé. {{routine}} ne demandera plus cela.",
-      "undoRoutine": "Pour l'annuler, allez dans les paramètres de la routine."
+      "undoRoutine": "Pour l'annuler, allez dans les paramètres de la routine.",
+      "several_one": "Approuve celle-ci et les suivantes, avec n'importe quelles valeurs.",
+      "several_many": "Approuve ces {{count}} demandes et les suivantes, avec n'importe quelles valeurs.",
+      "several_other": "Approuve ces {{count}} demandes et les suivantes, avec n'importe quelles valeurs.",
+      "off": {
+        "level": "{{name}} est en mode Toujours demander.",
+        "mail": "Les actions d'e-mail demandent votre accord à chaque fois.",
+        "outside": "Vient d'un webhook ou d'une app intégrée : cette fois seulement.",
+        "asked": "{{name}} a demandé cet accord exprès.",
+        "once": "Cette demande vaut pour cette fois seulement.",
+        "cover": "En remplaçant quelqu'un, vous approuvez cette fois seulement.",
+        "named": "Toujours approuver est réservé à {{label}}.",
+        "owner": "{{name}} a changé de responsable après la demande."
+      }
     },
     "valueLine": "{{label}} : {{value}}",
     "email": {
@@ -6120,6 +6142,8 @@
     "group": "Demande d'approbation",
     "groupDone": "Approbation donnée",
     "groupRefused": "Demande refusée",
+    "runSeeAll_one": "Voir la demande",
+    "runSeeAll_other": "Voir les {{count}} demandes",
     "groupExpired": "Demande expirée",
     "groupCanceled": "Demande annulée",
     "approvedBy": "Approuvée par {{name}} · {{when}}",
@@ -17481,6 +17505,7 @@
         "gitlab": "Seulement pour un GitLab que votre entreprise héberge elle-même. Laissé vide, c’est gitlab.com.",
         "git": "Où se trouve le serveur git, par exemple https://git.company.com."
       },
+      "addressInvalid": "Utilisez une adresse https:// ou un nom d'hôte.",
       "tokenHelp": {
         "gitlab": "Un jeton d’accès GitLab (personnel, de groupe ou de projet) avec les portées api et write_repository. Il reste sur le serveur : les ordinateurs des agents ne le reçoivent jamais.",
         "bitbucket": "Un jeton d’accès de workspace ou de dépôt, avec l’écriture sur les dépôts et les pull requests. Avec votre propre jeton d’API, saisissez votre e-mail Atlassian, deux-points et le jeton : you@company.com:TOKEN.",
@@ -18189,7 +18214,8 @@
       "tooMany": "C'est plus que ce qui tient ici. Retirez-en et réessayez.",
       "fillIn": "Remplissez ce qui manque et réessayez.",
       "checkAddress": "Vérifiez l'adresse et réessayez.",
-      "privateNetwork": "Cette adresse se trouve sur un réseau privé. Utilisez une adresse publique ou, sur un serveur auto-hébergé, autorisez-la avec `OUTBOUND_ALLOW_CIDRS`.",
+      "privateNetwork": "Cette adresse se trouve sur un réseau privé. Utilisez une adresse publique ou, sur un serveur auto-hébergé, autorisez l'hôte avec `OUTBOUND_ALLOW_HOSTS` ou sa plage avec `OUTBOUND_ALLOW_CIDRS`.",
+      "hostNotFound": "Le serveur qui exécute agentes.chat n'a pas pu résoudre cet hôte. Vérifiez l'adresse. S'il se trouve sur un réseau privé, ce serveur doit pouvoir le résoudre, et l'hôte ou sa plage doivent être autorisés avec `OUTBOUND_ALLOW_HOSTS` ou `OUTBOUND_ALLOW_CIDRS`.",
       "httpNotListed": "Utilisez une adresse https://. Un serveur auto-hébergé n'atteint http:// que sur les hôtes privés que son administrateur liste dans `OUTBOUND_ALLOW_HOSTS` ou `OUTBOUND_ALLOW_CIDRS`.",
       "tooLong": "C'est trop long. Raccourcissez et réessayez.",
       "updateComputerApp": "L'application de l'ordinateur est trop ancienne pour ceci. Mettez-la à jour et réessayez.",
@@ -18615,6 +18641,8 @@
     "agentGroup": {
       "notFound": "Ce service n'existe plus.",
       "tooMany": "Cet espace de travail a déjà {{max}} services. Supprimez-en un d'abord.",
+      "nameTaken": "Il existe déjà un service nommé {{name}}.",
+      "mergeSelf": "Choisissez un autre service pour la fusion.",
       "ambiguous": "Deux services s'appellent {{name}}. Renommez-en un, puis réessayez."
     },
     "rightHand": {
@@ -20903,6 +20931,17 @@
     },
     "details": "Voir le détail",
     "limits": "Limites en ce moment",
+    "bar": {
+      "label": "Limites de {{name}}",
+      "left": "{{percent}} restant",
+      "budget": "Budget",
+      "renews": "se réinitialise dans {{time}}",
+      "minutes": "{{m}} min",
+      "hours": "{{h}} h",
+      "hoursMinutes": "{{h}} h {{m}} min",
+      "days": "{{d}} j",
+      "daysHours": "{{d}} j {{h}} h"
+    },
     "removedNote": "Ce compte n'est plus sur aucun ordinateur. Son utilisation compte toujours ici.",
     "oldNote": "Utilisation d'avant l'enregistrement des comptes, donc on ne sait pas par quel compte elle est passée.",
     "apiNone": "Aucun agent ne réfléchit via l'API en ce moment.",
@@ -23302,6 +23341,8 @@
     "opening": "Ouverture…",
     "failed": "Impossible de l'ouvrir pour le moment. Réessayez dans un instant.",
     "adminsOnly": "Seuls les propriétaires et admins de l'espace de travail gèrent son abonnement agentes.chat.",
+    "platformAiRefused": "Les petites décisions de l'IA échouent : cet espace de travail a utilisé son IA de la plateforme du mois et votre clé d'IA a refusé {{name}}. Augmentez l'IA de la plateforme dans Abonnement et facturation ou autorisez {{name}} sur votre clé.",
+    "platformAiRefusedPhone": "Les petites décisions de l'IA échouent : cet espace de travail a utilisé son IA de la plateforme du mois et votre clé d'IA a refusé {{name}}. Autorisez {{name}} sur votre clé.",
     "seeOptions": "Voir les options",
     "plan": "Abonnement",
     "planMonth": "{{plan}}, au mois",
@@ -27152,6 +27193,13 @@
     "capped": "Le temps de voix de ce mois est épuisé. {{name}} continue d'écouter, prend des notes et répond dans le chat. La voix revient le {{date}}.",
     "micOff": "Micro coupé",
     "sharing": "{{name}} partage son écran",
+    "roster": {
+      "hand": "Main levée",
+      "screen": "Partage son écran",
+      "camera": "Caméra allumée",
+      "silenced": "Coupé pour vous",
+      "quiet": "Empêché de parler"
+    },
     "captions": "Sous-titres",
     "ring": {
       "title": "{{name}} vous appelle",

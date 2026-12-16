@@ -274,11 +274,11 @@ export const aiChoiceEfforts = (
     ? []
     : effortLevelsFor(row.brain, model, options, { catalog, provider: row.account?.provider });
 
-/** The choice a row makes, keeping the model and effort when the brain stays. */
+/** The choice a row makes, keeping the model and effort when the brain (and API key) stays. */
 export function aiChoiceOf(row: AiChoiceRow, current: AiChoice | null): AiChoice {
   // Lodi's "A do workspace": the workspace's own AI, nothing of the person's to carry.
   if (row.type === "workspace") return { brain: "model" };
-  const switchedKey = row.type === "key" && !!row.apiKey && !!current && !keyChosen(current, row.apiKey);
+  const sameKey = row.type === "key" && !!row.apiKey && !!current && keyChosen(current, row.apiKey);
   const unavailable =
     row.type === "plan" &&
     row.account &&
@@ -287,10 +287,10 @@ export function aiChoiceOf(row: AiChoiceRow, current: AiChoice | null): AiChoice
     !isAuto(current.model) &&
     row.account.modelOptions &&
     !row.account.modelOptions.some((m) => m.value === current.model || m.modelId === current.model);
-  const keep = current?.brain === row.brain && !switchedKey && !unavailable;
+  const keep = current?.brain === row.brain && !unavailable && (row.type !== "key" || sameKey);
   const rest = keep
     ? { model: current?.model ?? null, effort: current?.effort ?? null }
-    : { model: null, effort: null };
+    : { model: row.type === "key" && current?.brain === "model" ? AUTO : null, effort: null };
   if (row.type === "plan" && row.account)
     return {
       brain: row.brain,
@@ -300,12 +300,7 @@ export function aiChoiceOf(row: AiChoiceRow, current: AiChoice | null): AiChoice
       ...(unavailable && current?.brain === row.brain ? { model: AUTO, effort: AUTO } : {}),
     };
   if (row.type === "key")
-    return {
-      brain: "model",
-      key: row.apiKey?.isDefault ? null : (row.apiKey?.id ?? null),
-      ...rest,
-      ...(switchedKey && current?.brain === "model" ? { model: AUTO, effort: AUTO } : {}),
-    };
+    return { brain: "model", key: row.apiKey?.isDefault ? null : (row.apiKey?.id ?? null), ...rest };
   return { brain: row.brain, ...rest };
 }
 

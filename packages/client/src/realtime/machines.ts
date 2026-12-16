@@ -535,6 +535,9 @@ export function applyWorkspaceEvent(qc: QueryClient, orgId: string, event: { typ
     readList(qc, `${orgId}:agent-pages`, { predicate: (q) => isAgentPart(q.queryKey, orgId, "detail") });
     // The library and each agent's skills: an agent page saves its whole list, so a stale one would undo a card's.
     readList(qc, `${orgId}:skills`, { queryKey: keys.skills(orgId) });
+    // What they wait on: "Aprovar sempre" follows an agent's level and owner now (`approveAlwaysOff`, ADR 0273
+    // addendum of 2026-12-16), changed in another tab or by someone else.
+    readList(qc, `${orgId}:approvals`, { queryKey: keys.approvals(orgId) });
     return true;
   }
   if (event.type === "channels.changed") {

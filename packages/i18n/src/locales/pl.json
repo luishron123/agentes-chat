@@ -2692,6 +2692,12 @@
     "moveUp": "Przesuń w górę",
     "moveDown": "Przesuń w dół",
     "delete": "Usuń dział",
+    "manage": "Zarządzaj działami",
+    "merge": "Połącz z innym",
+    "mergeTitle": "Połącz dział {{name}}",
+    "mergeInto": "Połącz z",
+    "mergeText": "Jego agenci i kanały przechodzą do wybranego działu, a {{name}} zostaje usunięty.",
+    "mergeAction": "Połącz",
     "deleteTitle": "Usunąć dział {{name}}?",
     "deleteText": "Jej agenci trafią do sekcji Bez działu.",
     "deleteChannels": "Jej kanały wrócą do sekcji Kanały.",
@@ -3172,6 +3178,7 @@
       "supervisorCleared_many": "{{count}} agentów z działu {{sector}} nie podlega już przełożonemu",
       "supervisorCleared_other": "{{count}} agenta z działu {{sector}} nie podlega już przełożonemu",
       "nobody": "Nikt",
+      "sameName": "Inny dział ma tę nazwę.",
       "none": "Brak",
       "channels": "Kanały",
       "routines": "Rutyny",
@@ -3935,6 +3942,7 @@
       "department": "Zmień dział <b>{{name}}</b>",
       "department_create": "Utwórz dział <b>{{name}}</b>",
       "department_delete": "Usuń dział <b>{{name}}</b> na zawsze",
+      "department_merge": "Połącz dział <b>{{name}}</b> z <b>{{into}}</b>",
       "duplicate_channel": "Zduplikuj <b>#{{channel}}</b> bez wiadomości",
       "my_channel_join": "Dołącz do <b>#{{channel}}</b>",
       "my_channel_leave": "Opuść <b>#{{channel}}</b>",
@@ -5030,6 +5038,7 @@
       "changed_department": "Zmieniono dział <b>{{name}}</b>",
       "changed_department_create": "Utworzono dział <b>{{name}}</b>",
       "changed_department_delete": "Usunięto dział <b>{{name}}</b>",
+      "changed_department_merge": "Połączono dział <b>{{name}}</b> z <b>{{into}}</b>",
       "changed_duplicate_channel": "Zduplikowano <b>#{{channel}}</b>",
       "changed_my_channel_join": "Dodano cię do <b>#{{channel}}</b>",
       "changed_my_channel_leave": "Usunięto cię z <b>#{{channel}}</b>",
@@ -6297,7 +6306,21 @@
       "thisRoutine": "Ta rutyna",
       "noteRoutine": "{{routine}}: od teraz {{actions}} bez pytania, z dowolnymi wartościami. Poza tą rutyną nadal pyta. Aby cofnąć: ustawienia rutyny.",
       "doneRoutine": "Zatwierdzono. {{routine}}: już nie zapyta o to.",
-      "undoRoutine": "Aby to cofnąć, przejdź do ustawień rutyny."
+      "undoRoutine": "Aby to cofnąć, przejdź do ustawień rutyny.",
+      "several_one": "Zatwierdza tę prośbę i kolejne, z dowolnymi wartościami.",
+      "several_few": "Zatwierdza te {{count}} prośby i kolejne, z dowolnymi wartościami.",
+      "several_many": "Zatwierdza tych {{count}} próśb i kolejne, z dowolnymi wartościami.",
+      "several_other": "Zatwierdza te {{count}} prośby i kolejne, z dowolnymi wartościami.",
+      "off": {
+        "level": "Agent {{name}} ma ustawione Zawsze pytaj.",
+        "mail": "Działania e-mail za każdym razem wymagają twojej zgody.",
+        "outside": "Przyszło z webhooka lub zintegrowanej aplikacji: tylko tym razem.",
+        "asked": "Agent {{name}} celowo poprosił o tę zgodę.",
+        "once": "Ta prośba dotyczy tylko tego razu.",
+        "cover": "Zastępując kogoś, zatwierdzasz tylko tym razem.",
+        "named": "Zawsze zatwierdzaj jest tylko dla: {{label}}.",
+        "owner": "Agent {{name}} zmienił osobę odpowiedzialną po tej prośbie."
+      }
     },
     "valueLine": "{{label}}: {{value}}",
     "email": {
@@ -6344,6 +6367,10 @@
     "group": "Prośba o zatwierdzenie",
     "groupDone": "Zatwierdzenie zakończone",
     "groupRefused": "Prośba odrzucona",
+    "runSeeAll_one": "Zobacz prośbę",
+    "runSeeAll_few": "Zobacz {{count}} prośby",
+    "runSeeAll_many": "Zobacz {{count}} próśb",
+    "runSeeAll_other": "Zobacz {{count}} prośby",
     "groupExpired": "Prośba wygasła",
     "groupCanceled": "Prośba anulowana",
     "approvedBy": "Zatwierdził(a) {{name}} · {{when}}",
@@ -18079,6 +18106,7 @@
         "gitlab": "Tylko dla GitLaba, który Twoja firma hostuje sama. Puste pole oznacza gitlab.com.",
         "git": "Gdzie znajduje się serwer git, na przykład https://git.company.com."
       },
+      "addressInvalid": "Użyj adresu https:// lub nazwy hosta.",
       "tokenHelp": {
         "gitlab": "Token dostępu GitLab (osobisty, grupy lub projektu) z zakresami api i write_repository. Zostaje na serwerze: komputery agentów nigdy go nie dostają.",
         "bitbucket": "Token dostępu workspace’u lub repozytorium z prawem zapisu do repozytoriów i pull requestów. Przy własnym tokenie API wpisz swój e-mail Atlassian, dwukropek i token: you@company.com:TOKEN.",
@@ -18805,7 +18833,8 @@
       "tooMany": "To więcej, niż się tu mieści. Usuń część i spróbuj ponownie.",
       "fillIn": "Uzupełnij braki i spróbuj ponownie.",
       "checkAddress": "Sprawdź adres i spróbuj ponownie.",
-      "privateNetwork": "Ten adres jest w sieci prywatnej. Użyj adresu publicznego albo na własnym serwerze zezwól na niego w `OUTBOUND_ALLOW_CIDRS`.",
+      "privateNetwork": "Ten adres jest w sieci prywatnej. Użyj adresu publicznego albo na własnym serwerze zezwól na host w `OUTBOUND_ALLOW_HOSTS` lub na zakres w `OUTBOUND_ALLOW_CIDRS`.",
+      "hostNotFound": "Serwer, na którym działa agentes.chat, nie potrafił rozpoznać tego hosta. Sprawdź adres. Jeśli jest w sieci prywatnej, ten serwer musi potrafić go rozpoznać, a host lub zakres muszą być dozwolone w `OUTBOUND_ALLOW_HOSTS` lub `OUTBOUND_ALLOW_CIDRS`.",
       "httpNotListed": "Użyj adresu https://. Serwer na własnym hostingu łączy się przez http:// tylko z prywatnymi hostami, które jego administrator wpisze w `OUTBOUND_ALLOW_HOSTS` lub `OUTBOUND_ALLOW_CIDRS`.",
       "tooLong": "To za długie. Skróć i spróbuj ponownie.",
       "updateComputerApp": "Aplikacja na komputerze jest na to zbyt stara. Zaktualizuj ją i spróbuj ponownie.",
@@ -19232,6 +19261,8 @@
     "agentGroup": {
       "notFound": "Ten dział już nie istnieje.",
       "tooMany": "Ta przestrzeń robocza ma już {{max}} działów. Najpierw usuń jeden.",
+      "nameTaken": "Dział o nazwie {{name}} już istnieje.",
+      "mergeSelf": "Wybierz inny dział do połączenia.",
       "ambiguous": "Dwa działy nazywają się {{name}}. Zmień nazwę jednego z nich i spróbuj ponownie."
     },
     "rightHand": {
@@ -21555,6 +21586,17 @@
     },
     "details": "Zobacz szczegóły",
     "limits": "Limity teraz",
+    "bar": {
+      "label": "Limity konta {{name}}",
+      "left": "zostało {{percent}}",
+      "budget": "Budżet",
+      "renews": "odnawia się za {{time}}",
+      "minutes": "{{m}} min",
+      "hours": "{{h}} godz.",
+      "hoursMinutes": "{{h}} godz. {{m}} min",
+      "days": "{{d}} dn.",
+      "daysHours": "{{d}} dn. {{h}} godz."
+    },
     "removedNote": "Tego konta nie ma już na żadnym komputerze. Jego użycie nadal się tu liczy.",
     "oldNote": "Użycie sprzed zapisywania kont, więc nie wiadomo, przez które konto przeszło.",
     "apiNone": "Żaden agent nie myśli teraz przez API.",
@@ -23983,6 +24025,8 @@
     "opening": "Otwieranie…",
     "failed": "Nie udało się teraz otworzyć. Spróbuj ponownie za chwilę.",
     "adminsOnly": "Planem agentes.chat zarządzają tylko właściciele i administratorzy przestrzeni roboczej.",
+    "platformAiRefused": "Drobne decyzje AI się nie udają: ta przestrzeń robocza wykorzystała AI platformy na ten miesiąc, a twój klucz AI odrzucił {{name}}. Zwiększ AI platformy w sekcji Plan i płatności albo zezwól na {{name}} w swoim kluczu.",
+    "platformAiRefusedPhone": "Drobne decyzje AI się nie udają: ta przestrzeń robocza wykorzystała AI platformy na ten miesiąc, a twój klucz AI odrzucił {{name}}. Zezwól na {{name}} w swoim kluczu.",
     "seeOptions": "Zobacz opcje",
     "plan": "Plan",
     "planMonth": "{{plan}}, miesięczny",
@@ -27879,6 +27923,13 @@
     "capped": "Czas głosu na ten miesiąc się skończył. {{name}} dalej słucha, robi notatki i odpowiada na czacie. Głos wróci {{date}}.",
     "micOff": "Mikrofon wyłączony",
     "sharing": "{{name}} udostępnia ekran",
+    "roster": {
+      "hand": "Podniesiona ręka",
+      "screen": "Udostępnia ekran",
+      "camera": "Kamera włączona",
+      "silenced": "Wyciszony dla ciebie",
+      "quiet": "Zatrzymany od mówienia"
+    },
     "captions": "Napisy",
     "ring": {
       "title": "{{name}} dzwoni",

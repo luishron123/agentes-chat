@@ -86,6 +86,12 @@ limit) so their app can rejoin it with a fresh token; the sweep ends it after th
 `call.sweep` job a minute looks at every live call in one query; a call silent for 30 minutes whose room the service
 no longer has (`GET /v1/calls/{id}` answers 404) also ends.
 
+**Microphone, camera and screen outside the room.** Only people in the room see its tracks, but a voice channel's
+roster in the sidebar shows who is muted, sharing or on camera to everyone. Each device posts its own state on every
+change (`POST /calls/{id}/media`, one request at a time, the newest state next), and the voice service reports an
+agent's from its seat (a `media` event). Both land in `call_participants.mic_on`, `camera_on` and `screen_on` (null:
+not said yet), cleared when the person or agent leaves, and travel in the call's view with `call.updated`.
+
 **Transcript and recap.** Only calls with an agent are heard. What was said is kept in `call_utterances` (a phrase
 is keyed by its speaker and start, so a resend is a no-op), read by people through `GET /calls/{id}/transcript` and
 by agents through `read_call_transcript`, both with the reader's access to the conversation. When such a call ends

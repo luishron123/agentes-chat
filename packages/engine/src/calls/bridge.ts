@@ -19,6 +19,7 @@ import {
   endCall,
   personLeft,
   publishCall,
+  setCallMedia,
 } from "./calls";
 import type { VoiceEvent } from "./types";
 
@@ -136,6 +137,12 @@ async function applyOne(deps: BridgeDeps, call: CallRow, event: VoiceEvent): Pro
       });
       if (firstCap) await postCappedLine(deps, call);
       return true;
+    }
+    case "media": {
+      const who = identityOf(event.identity);
+      if (!who || call.state !== "live") return false;
+      const { micOn, cameraOn, screenOn } = event;
+      return setCallMedia(db, call.id, who, { micOn, cameraOn, screenOn });
     }
     case "activity": {
       if (call.state !== "live") return false;

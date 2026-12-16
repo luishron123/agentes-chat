@@ -1085,6 +1085,14 @@ export const helpDe: Partial<Record<HelpSlug, HelpDocument>> = {
         ],
       },
       {
+        id: "sectors",
+        heading: "Abteilungen",
+        blocks: [
+          "Eine Abteilung fasst Agenten und Kanäle nach Bereich, Kunde oder Thema zusammen und ändert keine Berechtigung. **Team\u00a0›\u00a0Abteilungen** zeigt alle, mit Leitung, Agenten und Kanälen. Die Auswahl **Abteilung** eines Kanals oder Agenten endet mit **Abteilungen verwalten**, das diese Liste öffnet.",
+          "Wer Agenten verwaltet, legt dort über das Menü jeder Karte Abteilungen an, bearbeitet, legt zusammen und löscht sie. Zwei Abteilungen haben nie denselben Namen. Um zwei doppelte zusammenzulegen, wähl bei einer davon **Mit einer anderen zusammenlegen**: Ihre Agenten und Kanäle kommen in die andere, und sie wird gelöscht. Wer eine Abteilung löscht, löscht keine Agenten und keine Kanäle: Sie landen bei **Keine Abteilung**.",
+        ],
+      },
+      {
         id: "settings",
         heading: "Einstellungen",
         blocks: [

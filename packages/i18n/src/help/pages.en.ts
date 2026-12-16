@@ -1074,6 +1074,14 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
         ],
       },
       {
+        id: "sectors",
+        heading: "Departments",
+        blocks: [
+          "A department groups agents and channels by area, client or anything else, and changes no permission. **Team\u00a0›\u00a0Departments** lists them with who leads each one, its agents and its channels. The **Department** select of a channel or an agent ends with **Manage departments**, which opens that list.",
+          "Who manages agents creates, edits, merges and deletes departments there, from each card's menu. Two departments never share a name. To join two duplicates, choose **Merge into another** on one of them: its agents and channels move to the other, and it is deleted. Deleting a department deletes no agent and no channel: they go to **No department**.",
+        ],
+      },
+      {
         id: "settings",
         heading: "Settings",
         blocks: [

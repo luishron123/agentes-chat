@@ -212,6 +212,37 @@ export function placeHold(i: HoldPlaceInput): HoldPlace {
   };
 }
 
+export interface MorePlaceInput {
+  /** The overlay's size. */
+  screen: { width: number; height: number };
+  /** What stays clear at the top and the bottom (the system's bars and a margin). */
+  clear: { top: number; bottom: number };
+  /** The menu where it was placed, at its size. */
+  menu: HoldBox;
+  /** "More"'s own card at its own size, never taller than the room between the clear edges. */
+  more: { width: number; height: number };
+  /** My own message: the menu lines up with its bubble's end, and "More" with the menu's. */
+  mine: boolean;
+  /** How far in from the menu's side and up from its foot. */
+  gap: number;
+  /** From the screen's sides. */
+  side: number;
+}
+
+/**
+ * Where "More" opens: a card of its own, at its own width, over the menu's foot, `gap` in from the side the menu lines
+ * up with and its foot `gap` above the menu's, as the system's menus open a submenu over theirs. Taller than the menu,
+ * it starts at the menu's top and reaches down to the clear foot, then rises over the message; always on the screen.
+ */
+export function placeMore(i: MorePlaceInput): { x: number; y: number } {
+  const top = i.clear.top;
+  const bottom = i.screen.height - i.clear.bottom;
+  const start = i.mine ? i.menu.x + i.menu.width - i.gap - i.more.width : i.menu.x + i.gap;
+  const x = Math.min(Math.max(start, i.side), Math.max(i.side, i.screen.width - i.side - i.more.width));
+  const y = i.menu.y + Math.max(0, i.menu.height - i.more.height - i.gap);
+  return { x, y: Math.max(top, Math.min(y, bottom - i.more.height)) };
+}
+
 export interface HoldTarget {
   key: string;
   x: number;

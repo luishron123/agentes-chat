@@ -111,7 +111,7 @@ import { AppMark } from "@/ui/AppMark";
 import { Shake } from "@/ui/auth/Shake";
 import { router } from "@/ui/navigation";
 import { RADIUS } from "@/ui/radius";
-import { SPACE } from "@/ui/rhythm";
+import { BUBBLE_X, SPACE } from "@/ui/rhythm";
 import { InstructionProposals } from "../agents/InstructionProposalCard";
 import { ProposalCard } from "../agents/ProposalCard";
 import { CostlyProposalCard } from "../ai/CostlyProposalCard";
@@ -164,6 +164,7 @@ import {
   artifactsOf,
   BUBBLE_FACE_SIZE,
   BUBBLES_EDGE,
+  bareLineInset,
   bubbleAt,
   bubbleFaceAt,
   bubbleInk,
@@ -172,6 +173,7 @@ import {
   chatTimeOf,
   consultationsOf,
   DOUBLE_TAP_MS,
+  HEADING_FACE,
   hangsUnder,
   incomingFill,
   MSG_AVATAR,
@@ -213,9 +215,7 @@ import { useCachedReactions, useRowReactionToggle } from "./row-reactions";
 import { rowMentionsMe, rowTalkOf, rowWideOf, rowWordsOf } from "./row-text";
 import { SecretCard } from "./SecretCard";
 import { SecretItemsCard } from "./SecretItemsCard";
-import { SelectingWords } from "./SelectingWords";
 import { ModelStandInLine, SpeedFallbackLine, SpilledLine, StopPill } from "./StoppedLine";
-import { useSelectingThis } from "./selecting";
 import { useStopMovedOn, useStoppedRun } from "./stopped-runs";
 import { RowLanes, SwipeSlide, SwipeTime } from "./swipe-time";
 import { TalkAskLines } from "./TalkAsks";
@@ -414,8 +414,6 @@ function RowBody({
   const names = useRowNamesComputers();
   const look = useRowLook();
   const { body: rowBody } = rowWordsOf(m, t, language, names);
-  // "Select text": its words open to select, in place (`SelectingWords`).
-  const selecting = useSelectingThis(m.id);
   // A reminder says whom it is for on its name's line, in every look (ADR 0273, addendum of 2026-12-14, the second
   // round): its words lose the mentions they open with.
   const reminding = reminder ? reminderOf(meta) : null;
@@ -825,18 +823,14 @@ function RowBody({
         {quote ? <QuotePlate reply={quote} onJump={onQuote} {...(solidInk ? { ink: solidInk } : {})} /> : null}
         {body ? (
           <ClippedMessage id={m.id} behind={[myFill]} ink={solidInk}>
-            {selecting ? (
-              <SelectingWords id={m.id} body={body} ink={solidInk} />
-            ) : (
-              <MessageText
-                body={body}
-                selectable={false}
-                accent={accent}
-                channelRefs={channelRefsOf(m.meta)}
-                everyone={m.meta?.mentionsEveryone === true}
-                {...(solidInk ? { ink: solidInk } : {})}
-              />
-            )}
+            <MessageText
+              body={body}
+              selectable={false}
+              accent={accent}
+              channelRefs={channelRefsOf(m.meta)}
+              everyone={m.meta?.mentionsEveryone === true}
+              {...(solidInk ? { ink: solidInk } : {})}
+            />
           </ClippedMessage>
         ) : null}
         {player}
@@ -1072,11 +1066,11 @@ function RowBody({
     <ClippedMessage
       id={m.id}
       behind={behindWords}
-      lead={talk && !selecting ? saying(talk.lead) : undefined}
+      lead={talk ? saying(talk.lead) : undefined}
       // In a bubble, where its words end keeps the bubble no taller than them (`useBubbleCap`).
       onEnd={bubbled && !voiceOf(meta) ? bubbleCap.onEnd : undefined}
     >
-      {selecting ? <SelectingWords id={m.id} body={body} /> : saying(body)}
+      {saying(body)}
     </ClippedMessage>
   ) : null;
   const words = said ? <WordsSurfaceContext.Provider value={wordsSurface}>{said}</WordsSurfaceContext.Provider> : null;
@@ -1171,14 +1165,13 @@ function RowBody({
   const speaker =
     bubbled && nameLine ? (
       <View style={[lookRows.bubbleHead, faceLane && lookRows.bubbleLabel]}>
-        {placement === "heading" ? face(21) : null}
+        {placement === "heading" ? face(HEADING_FACE) : null}
         <View style={lookRows.bubbleAuthor}>{who(true)}</View>
       </View>
     ) : null;
   // A stopped reply with no words: its line is the first thing under the name (or a bubble's byline), where the words
   // would start.
-  const stopUnderName =
-    nameLine &&
+  const stopFirst =
     !compact &&
     !inBubble &&
     !words &&
@@ -1192,6 +1185,9 @@ function RowBody({
     !(voiceOf(meta) && !voiced) &&
     !(isAgent && (meta?.speedFallback === true || standIn)) &&
     !spilled;
+  const stopUnderName = nameLine && stopFirst;
+  // In Bolhas that line, with no bubble behind it, starts where the name does (a grouped row's where its turn's words do).
+  const stopInset = bubbled && stopFirst ? bareLineInset(placement, nameLine, BUBBLE_X) : 0;
   const nameOrWords = Boolean(inBubble || (nameLine && !bubbled) || pinLine || reportOpened || opener || words);
   return (
     <>
@@ -1360,6 +1356,7 @@ function RowBody({
                       <StoppedLine
                         message={m}
                         runId={m.agentRunId}
+                        inset={stopInset}
                         stopped={
                           stopped ?? {
                             byUserId: null,
@@ -1438,6 +1435,7 @@ function RowBody({
                             key={`${question.id}:${question.status}`}
                             question={question}
                             asker={helping ? (agent?.name ?? name) : undefined}
+                            why={typeof meta?.why === "string" ? meta.why : undefined}
                           />
                         ),
                         requestIndex + (approvalId ? 1 : 0),
@@ -1557,9 +1555,12 @@ function StoppedLine({
   runId,
   stopped,
   limit,
+  inset = 0,
 }: {
   message: Message;
   runId: string;
+  /** From the words' edge to where the name starts, when no bubble is behind the line (Bolhas). */
+  inset?: number;
   stopped: ReplyStop & { continuedRunId: string | null };
   /**
    * It ended at its step limit, or because it got stuck, or its long work failed on its AI provider (the end's text
@@ -1631,7 +1632,7 @@ function StoppedLine({
     // refusal) and goes once the work picked up.
     if (continued || !(open || busy)) return null;
     return (
-      <View style={styles.stopped}>
+      <View style={[styles.stopped, inset ? { paddingLeft: inset } : null]}>
         <Button
           variant="secondary"
           size="sm"
@@ -1644,7 +1645,7 @@ function StoppedLine({
   }
   const agentName = dir.nameOf(m.author) || t("channel.unknownAgent");
   return (
-    <View style={styles.stopped}>
+    <View style={[styles.stopped, inset ? { paddingLeft: inset } : null]}>
       <StopPill
         agent={agentName}
         notice={stop?.notice}

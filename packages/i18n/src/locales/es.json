@@ -2610,6 +2610,12 @@
     "moveUp": "Subir",
     "moveDown": "Bajar",
     "delete": "Eliminar departamento",
+    "manage": "Gestionar departamentos",
+    "merge": "Unir con otro",
+    "mergeTitle": "Unir el departamento {{name}}",
+    "mergeInto": "Unir con",
+    "mergeText": "Sus agentes y canales pasan al departamento que elijas, y {{name}} se elimina.",
+    "mergeAction": "Unir",
     "deleteTitle": "¿Eliminar el departamento {{name}}?",
     "deleteText": "Sus agentes pasan a Sin departamento.",
     "deleteChannels": "Sus canales vuelven a Canales.",
@@ -3060,6 +3066,7 @@
       "supervisorCleared_many": "{{count}} agentes de {{sector}} ya no responden a un supervisor",
       "supervisorCleared_other": "{{count}} agentes de {{sector}} ya no responden a un supervisor",
       "nobody": "Nadie",
+      "sameName": "Otro departamento tiene este nombre.",
       "none": "Ninguno",
       "channels": "Canales",
       "routines": "Rutinas",
@@ -3786,6 +3793,7 @@
       "department": "Cambiar el departamento <b>{{name}}</b>",
       "department_create": "Crear el departamento <b>{{name}}</b>",
       "department_delete": "Eliminar para siempre el departamento <b>{{name}}</b>",
+      "department_merge": "Unir el departamento <b>{{name}}</b> con <b>{{into}}</b>",
       "duplicate_channel": "Duplicar <b>#{{channel}}</b>, sin sus mensajes",
       "my_channel_join": "Unirte a <b>#{{channel}}</b>",
       "my_channel_leave": "Salir de <b>#{{channel}}</b>",
@@ -4857,6 +4865,7 @@
       "changed_department": "Cambié el departamento <b>{{name}}</b>",
       "changed_department_create": "Creé el departamento <b>{{name}}</b>",
       "changed_department_delete": "Eliminé el departamento <b>{{name}}</b>",
+      "changed_department_merge": "Uní el departamento <b>{{name}}</b> con <b>{{into}}</b>",
       "changed_duplicate_channel": "Dupliqué <b>#{{channel}}</b>",
       "changed_my_channel_join": "Te uní a <b>#{{channel}}</b>",
       "changed_my_channel_leave": "Te saqué de <b>#{{channel}}</b>",
@@ -6067,7 +6076,20 @@
       "thisRoutine": "Esta rutina",
       "noteRoutine": "{{routine}} hace {{actions}} por su cuenta a partir de ahora, con cualquier valor. Fuera de esta rutina sigue preguntando. Para deshacerlo: la configuración de la rutina.",
       "doneRoutine": "Aprobado. {{routine}} no volverá a pedir esto.",
-      "undoRoutine": "Para deshacerlo, ve a la configuración de la rutina."
+      "undoRoutine": "Para deshacerlo, ve a la configuración de la rutina.",
+      "several_one": "Aprueba esta y las próximas, con cualquier valor.",
+      "several_many": "Aprueba estas {{count}} y las próximas, con cualquier valor.",
+      "several_other": "Aprueba estas {{count}} y las próximas, con cualquier valor.",
+      "off": {
+        "level": "{{name}} está en Preguntar siempre.",
+        "mail": "Las acciones de correo piden tu OK cada vez.",
+        "outside": "Llegó de un webhook o de una app integrada: vale solo esta vez.",
+        "asked": "{{name}} pidió este OK a propósito.",
+        "once": "Esta solicitud vale solo esta vez.",
+        "cover": "Como cubres a otra persona, apruebas solo esta vez.",
+        "named": "Aprobar siempre es solo para {{label}}.",
+        "owner": "{{name}} cambió de responsable después de pedirlo."
+      }
     },
     "valueLine": "{{label}}: {{value}}",
     "email": {
@@ -6114,6 +6136,8 @@
     "group": "Solicitud de aprobación",
     "groupDone": "Aprobación lista",
     "groupRefused": "Solicitud rechazada",
+    "runSeeAll_one": "Ver la solicitud",
+    "runSeeAll_other": "Ver las {{count}} solicitudes",
     "groupExpired": "Solicitud vencida",
     "groupCanceled": "Solicitud cancelada",
     "approvedBy": "Aprobado por {{name}} · {{when}}",
@@ -17406,6 +17430,7 @@
         "gitlab": "Solo para un GitLab que tu empresa aloja por su cuenta. En blanco, es gitlab.com.",
         "git": "Dónde está el servidor git, como https://git.company.com."
       },
+      "addressInvalid": "Usa una dirección https:// o un nombre de host.",
       "tokenHelp": {
         "gitlab": "Un token de acceso de GitLab (personal, de grupo o de proyecto) con los alcances api y write_repository. Se queda en el servidor: los ordenadores de los agentes nunca lo reciben.",
         "bitbucket": "Un token de acceso del workspace o del repositorio, con escritura en repositorios y en pull requests. Con tu propio token de API, escribe tu correo de Atlassian, dos puntos y el token: you@company.com:TOKEN.",
@@ -18114,7 +18139,8 @@
       "tooMany": "Es más de lo que cabe aquí. Quita algunos e inténtalo de nuevo.",
       "fillIn": "Completa lo que falta e inténtalo de nuevo.",
       "checkAddress": "Revisa la dirección e inténtalo de nuevo.",
-      "privateNetwork": "Esta dirección está en una red privada. Usa una dirección pública o, en un servidor propio, permítela con `OUTBOUND_ALLOW_CIDRS`.",
+      "privateNetwork": "Esta dirección está en una red privada. Usa una dirección pública o, en un servidor propio, permite el host con `OUTBOUND_ALLOW_HOSTS` o su rango con `OUTBOUND_ALLOW_CIDRS`.",
+      "hostNotFound": "El servidor que ejecuta agentes.chat no pudo resolver este host. Revisa la dirección. Si está en una red privada, ese servidor debe poder resolverlo y el host o su rango deben estar permitidos con `OUTBOUND_ALLOW_HOSTS` o `OUTBOUND_ALLOW_CIDRS`.",
       "httpNotListed": "Usa una dirección https://. Un servidor propio solo llega a http:// en hosts privados que su administrador incluye en `OUTBOUND_ALLOW_HOSTS` o `OUTBOUND_ALLOW_CIDRS`.",
       "tooLong": "Es demasiado largo. Acórtalo e inténtalo de nuevo.",
       "updateComputerApp": "La app de la computadora es demasiado antigua para esto. Actualízala e inténtalo de nuevo.",
@@ -18540,6 +18566,8 @@
     "agentGroup": {
       "notFound": "Este departamento ya no existe.",
       "tooMany": "Este espacio de trabajo ya tiene {{max}} departamentos. Elimina uno primero.",
+      "nameTaken": "Ya hay un departamento llamado {{name}}.",
+      "mergeSelf": "Elige otro departamento con el que unirlo.",
       "ambiguous": "Dos departamentos se llaman {{name}}. Cambia el nombre de uno y vuelve a intentarlo."
     },
     "rightHand": {
@@ -20828,6 +20856,17 @@
     },
     "details": "Ver detalles",
     "limits": "Límites ahora",
+    "bar": {
+      "label": "Límites de {{name}}",
+      "left": "{{percent}} libre",
+      "budget": "Presupuesto",
+      "renews": "se renueva en {{time}}",
+      "minutes": "{{m}} min",
+      "hours": "{{h}} h",
+      "hoursMinutes": "{{h}} h {{m}} min",
+      "days": "{{d}} d",
+      "daysHours": "{{d}} d {{h}} h"
+    },
     "removedNote": "Esta cuenta ya no está en ninguna computadora. Su uso sigue contando aquí.",
     "oldNote": "Uso de antes de que registráramos las cuentas, así que no se sabe por qué cuenta pasó.",
     "apiNone": "Ningún agente piensa por la API ahora.",
@@ -23166,6 +23205,8 @@
     "opening": "Abriendo…",
     "failed": "No se pudo abrir ahora. Inténtalo de nuevo en un momento.",
     "adminsOnly": "Solo los propietarios y admins del espacio de trabajo administran su plan de agentes.chat.",
+    "platformAiRefused": "Las pequeñas decisiones de la IA están fallando: este espacio de trabajo usó su IA de la plataforma del mes y tu clave de IA rechazó {{name}}. Aumenta la IA de la plataforma en Plan y facturación o permite {{name}} en tu clave.",
+    "platformAiRefusedPhone": "Las pequeñas decisiones de la IA están fallando: este espacio de trabajo usó su IA de la plataforma del mes y tu clave de IA rechazó {{name}}. Permite {{name}} en tu clave.",
     "seeOptions": "Ver opciones",
     "plan": "Plan",
     "planMonth": "{{plan}}, mensual",
@@ -27001,6 +27042,13 @@
     "capped": "Se agotó el tiempo de voz de este mes. {{name}} sigue escuchando, toma notas y responde en el chat. La voz vuelve el {{date}}.",
     "micOff": "Micrófono apagado",
     "sharing": "{{name}} está compartiendo la pantalla",
+    "roster": {
+      "hand": "Mano levantada",
+      "screen": "Compartiendo pantalla",
+      "camera": "Cámara encendida",
+      "silenced": "Silenciado para ti",
+      "quiet": "Sin permiso para hablar"
+    },
     "captions": "Subtítulos",
     "ring": {
       "title": "{{name}} te está llamando",

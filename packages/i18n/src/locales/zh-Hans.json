@@ -2448,6 +2448,12 @@
     "moveUp": "上移",
     "moveDown": "下移",
     "delete": "删除部门",
+    "manage": "管理部门",
+    "merge": "合并到其他部门",
+    "mergeTitle": "合并部门“{{name}}”",
+    "mergeInto": "合并到",
+    "mergeText": "其中的智能体和频道会移到所选部门，“{{name}}”随即删除。",
+    "mergeAction": "合并",
     "deleteTitle": "删除部门“{{name}}”？",
     "deleteText": "其中的智能体会移到“无部门”。",
     "deleteChannels": "其中的频道会回到“频道”。",
@@ -2842,6 +2848,7 @@
       "supervisorDone_other": "{{sector}} 的 {{count}} 个智能体现在向 {{name}} 汇报",
       "supervisorCleared_other": "{{sector}} 的 {{count}} 个智能体不再向主管汇报",
       "nobody": "无人",
+      "sameName": "另一个部门也叫这个名字。",
       "none": "无",
       "channels": "频道",
       "routines": "例行工作",
@@ -3500,6 +3507,7 @@
       "department": "更改部门 <b>{{name}}</b>",
       "department_create": "创建部门 <b>{{name}}</b>",
       "department_delete": "永久删除部门 <b>{{name}}</b>",
+      "department_merge": "将部门 <b>{{name}}</b> 合并到 <b>{{into}}</b>",
       "duplicate_channel": "复制 <b>#{{channel}}</b>，不含消息",
       "my_channel_join": "加入 <b>#{{channel}}</b>",
       "my_channel_leave": "退出 <b>#{{channel}}</b>",
@@ -4513,6 +4521,7 @@
       "changed_department": "更改了部门 <b>{{name}}</b>",
       "changed_department_create": "创建了部门 <b>{{name}}</b>",
       "changed_department_delete": "删除了部门 <b>{{name}}</b>",
+      "changed_department_merge": "已将部门 <b>{{name}}</b> 合并到 <b>{{into}}</b>",
       "changed_duplicate_channel": "复制了 <b>#{{channel}}</b>",
       "changed_my_channel_join": "已把你加入 <b>#{{channel}}</b>",
       "changed_my_channel_leave": "已让你退出 <b>#{{channel}}</b>",
@@ -5662,7 +5671,18 @@
       "thisRoutine": "此例行工作",
       "noteRoutine": "从现在起，{{routine}}会自行执行{{actions}}，不限参数值。在此例行工作之外仍会询问。如需撤销：前往例行工作的设置。",
       "doneRoutine": "已批准。{{routine}}不会再询问此操作。",
-      "undoRoutine": "如需撤销，请前往例行工作的设置。"
+      "undoRoutine": "如需撤销，请前往例行工作的设置。",
+      "several_other": "批准这 {{count}} 项及以后的同类请求，任何值都适用。",
+      "off": {
+        "level": "{{name}} 设为“始终询问”。",
+        "mail": "邮件操作每次都需要你同意。",
+        "outside": "来自 Webhook 或集成应用：仅限这一次。",
+        "asked": "{{name}} 特意请求了这次同意。",
+        "once": "此请求仅限这一次。",
+        "cover": "你在代人审批，仅限这一次。",
+        "named": "只有 {{label}} 可以始终批准。",
+        "owner": "{{name}} 在提出请求后更换了负责人。"
+      }
     },
     "valueLine": "{{label}}：{{value}}",
     "email": {
@@ -5709,6 +5729,7 @@
     "group": "审批请求",
     "groupDone": "审批完成",
     "groupRefused": "请求已拒绝",
+    "runSeeAll_other": "查看全部 {{count}} 项请求",
     "groupExpired": "请求已过期",
     "groupCanceled": "请求已取消",
     "approvedBy": "由 {{name}} 批准 · {{when}}",
@@ -16356,6 +16377,7 @@
         "gitlab": "仅用于贵公司自行托管的 GitLab。留空则为 gitlab.com。",
         "git": "git 服务器的位置，例如 https://git.company.com。"
       },
+      "addressInvalid": "请使用 https:// 地址或主机名。",
       "tokenHelp": {
         "gitlab": "具有 api 和 write_repository 权限范围的 GitLab 访问令牌（个人、群组或项目）。它保存在服务器上：智能体的电脑永远拿不到它。",
         "bitbucket": "具有仓库写入和拉取请求写入权限的工作区或仓库访问令牌。使用你自己的 API 令牌时，请输入你的 Atlassian 邮箱、冒号和令牌：you@company.com:TOKEN。",
@@ -17028,7 +17050,8 @@
       "tooMany": "超出了这里的容量。请移除一些后重试。",
       "fillIn": "请补全缺少的内容后重试。",
       "checkAddress": "请检查地址后重试。",
-      "privateNetwork": "此地址位于私有网络。请使用公网地址，或在自托管服务器上通过 `OUTBOUND_ALLOW_CIDRS` 允许它。",
+      "privateNetwork": "此地址位于私有网络。请使用公网地址，或在自托管服务器上通过 `OUTBOUND_ALLOW_HOSTS` 允许该主机，或通过 `OUTBOUND_ALLOW_CIDRS` 允许其网段。",
+      "hostNotFound": "运行 agentes.chat 的服务器无法解析此主机。请检查地址。如果它在私有网络上，这台服务器必须能解析它，并且需要通过 `OUTBOUND_ALLOW_HOSTS` 允许该主机或通过 `OUTBOUND_ALLOW_CIDRS` 允许其网段。",
       "httpNotListed": "请使用 https:// 地址。自托管服务器只会通过 http:// 访问其管理员在 `OUTBOUND_ALLOW_HOSTS` 或 `OUTBOUND_ALLOW_CIDRS` 中列出的私有主机。",
       "tooLong": "内容太长。请缩短后重试。",
       "updateComputerApp": "电脑上的应用版本太旧。请更新后重试。",
@@ -17452,6 +17475,8 @@
     "agentGroup": {
       "notFound": "这个部门已不存在。",
       "tooMany": "这个工作区已有 {{max}} 个部门。请先删除一个。",
+      "nameTaken": "已有名为“{{name}}”的部门。",
+      "mergeSelf": "请选择另一个部门来合并。",
       "ambiguous": "有两个部门都叫 {{name}}。请重命名其中一个，然后重试。"
     },
     "rightHand": {
@@ -19672,6 +19697,17 @@
     },
     "details": "查看详情",
     "limits": "当前限额",
+    "bar": {
+      "label": "{{name}} 的限额",
+      "left": "剩余 {{percent}}",
+      "budget": "预算",
+      "renews": "{{time}}后重置",
+      "minutes": "{{m}} 分钟",
+      "hours": "{{h}} 小时",
+      "hoursMinutes": "{{h}} 小时 {{m}} 分钟",
+      "days": "{{d}} 天",
+      "daysHours": "{{d}} 天 {{h}} 小时"
+    },
     "removedNote": "这个账号已不在任何电脑上。它的用量仍计入这里。",
     "oldNote": "这是开始记录账号之前的用量，所以不知道走的是哪个账号。",
     "apiNone": "目前没有智能体通过 API 思考。",
@@ -22003,6 +22039,8 @@
     "opening": "正在打开…",
     "failed": "暂时无法打开，请稍后再试。",
     "adminsOnly": "只有工作区的所有者和管理员可以管理 agentes.chat 套餐。",
+    "platformAiRefused": "AI 的小决策正在失败：此工作区已用完本月的平台 AI，你的 AI 密钥拒绝了 {{name}}。请在套餐和账单中提高平台 AI，或在密钥上允许 {{name}}。",
+    "platformAiRefusedPhone": "AI 的小决策正在失败：此工作区已用完本月的平台 AI，你的 AI 密钥拒绝了 {{name}}。请在密钥上允许 {{name}}。",
     "seeOptions": "查看选项",
     "plan": "套餐",
     "planMonth": "{{plan}}，按月付费",
@@ -25722,6 +25760,13 @@
     "capped": "本月的语音时长已用完。{{name}} 会继续听、做笔记，并在聊天中回复。语音将于 {{date}} 恢复。",
     "micOff": "麦克风已关闭",
     "sharing": "{{name}} 正在共享屏幕",
+    "roster": {
+      "hand": "已举手",
+      "screen": "正在共享屏幕",
+      "camera": "摄像头已开",
+      "silenced": "已为你静音",
+      "quiet": "已被停止发言"
+    },
     "captions": "字幕",
     "ring": {
       "title": "{{name}} 来电",

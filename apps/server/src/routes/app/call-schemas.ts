@@ -3,6 +3,16 @@ import { z } from "@hono/zod-openapi";
 const Iso = z.string().max(40);
 const Who = z.enum(["person", "agent"]);
 
+export const CallMedia = z
+  .object({
+    micOn: z.boolean().nullable(),
+    cameraOn: z.boolean().nullable(),
+    screenOn: z.boolean().nullable(),
+  })
+  .openapi("CallMedia", {
+    description: "What someone's device last said about its microphone, camera and shared screen (null: not said yet).",
+  });
+
 export const CallParticipant = z
   .object({
     kind: Who,
@@ -12,6 +22,7 @@ export const CallParticipant = z
       description: "Agents only: `capped` once the workspace's voice time for the month is used up; it still listens.",
     }),
   })
+  .extend(CallMedia.shape)
   .openapi("CallParticipant");
 
 export const CallView = z

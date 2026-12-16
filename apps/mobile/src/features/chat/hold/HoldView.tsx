@@ -14,11 +14,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { BlurView } from "expo-blur";
 import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BackHandler, type LayoutChangeEvent, Platform, StyleSheet, View } from "react-native";
+import { BackHandler, type LayoutChangeEvent, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { GestureDetector, useTapGesture } from "react-native-gesture-handler";
 import Animated, {
   Easing,
   interpolate,
+  type SharedValue,
   useAnimatedProps,
   useAnimatedReaction,
   useAnimatedStyle,
@@ -44,6 +45,7 @@ import {
   holdMostOf,
   holdRowsFor,
   placeHold,
+  placeMore,
 } from "./logic";
 import { snapshotOf } from "./snapshot";
 import { endHold, type Held, holdHover, holdTargets, type NativeView, setHoldPicker } from "./store";
@@ -81,6 +83,9 @@ const BLUR = 18;
 const VEIL = { light: 0.32, dark: 0.38 };
 /** The blur's strength once in, in each theme (iOS). */
 const BLURRED = { light: 40, dark: 50 };
+/** The menu under "More": what of its rows still shows, and how much they blur (iOS), as the system's submenus do. */
+const DIMMED = 0.35;
+const DIM_BLUR = 20;
 
 type Lit = {
   key: string;
@@ -111,6 +116,7 @@ export function HoldView({ held, behind }: { held: Held; behind: RefObject<Nativ
   const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null);
   const [area, setArea] = useState<{ width: number; height: number } | null>(null);
   const [menuSize, setMenuSize] = useState<{ width: number; height: number } | null>(null);
+  const [moreSize, setMoreSize] = useState<{ width: number; height: number } | null>(null);
   const [previewHeight, setPreviewHeight] = useState<number | null>(null);
   const [more, setMore] = useState(false);
   const [backdrop, setBackdrop] = useState<SkImage | null>(null);
@@ -179,6 +185,11 @@ export function HoldView({ held, behind }: { held: Held; behind: RefObject<Nativ
   const all = [...actions.groups.flat(), ...albumActions];
   const reactions = !m.local;
 
+  // Measured again each time it opens.
+  const closeMore = () => {
+    setMore(false);
+    setMoreSize(null);
+  };
   const run = useLatestCallback((key: string) => {
     if (key.startsWith("react:")) {
       const emoji = key.slice("react:".length);
@@ -196,7 +207,7 @@ export function HoldView({ held, behind }: { held: Held; behind: RefObject<Nativ
       return;
     }
     if (key === "less") {
-      setMore(false);
+      closeMore();
       return;
     }
     const action = all.find((a) => a.key === key);
@@ -264,11 +275,15 @@ export function HoldView({ held, behind }: { held: Held; behind: RefObject<Nativ
         })
       : null;
   const menu = holdMenuOf(all, most ?? holdMostOf(all));
+  const clear = { top: insets.top + GAP, bottom: insets.bottom + GAP };
+  // The menus at their own width: the system's, and wider on iOS as far as the screen allows, so a row never wraps under
+  // a large text size.
+  const widest = area && !ANDROID ? Math.max(MENU.max, area.width - 2 * GAP) : MENU.max;
   const place =
     lifted && area && menuSize && most !== null
       ? placeHold({
           screen: area,
-          clear: { top: insets.top + GAP, bottom: insets.bottom + GAP },
+          clear,
           row: lifted,
           anchor: { left, right },
           mine: held.mine,
@@ -279,6 +294,18 @@ export function HoldView({ held, behind }: { held: Held; behind: RefObject<Nativ
         })
       : null;
   const placed = place !== null;
+  const morePlace =
+    more && place && area && menuSize && moreSize
+      ? placeMore({
+          screen: area,
+          clear,
+          menu: { x: place.menu.x, y: place.menu.y, width: menuSize.width, height: menuSize.height },
+          more: moreSize,
+          mine: held.mine,
+          gap: GAP,
+          side: GAP,
+        })
+      : null;
 
   // In once placed: the row's own copy goes as the lifted one is there.
   useEffect(() => {
@@ -289,7 +316,7 @@ export function HoldView({ held, behind }: { held: Held; behind: RefObject<Nativ
 
   // Back, a tap outside and the screen reader's escape close it (or close "More" first).
   const back = useLatestCallback(() => {
-    if (more) setMore(false);
+    if (more) closeMore();
     else close();
   });
   useEffect(() => {
@@ -526,7 +553,7 @@ export function HoldView({ held, behind }: { held: Held; behind: RefObject<Nativ
               left: place ? place.menu.x : 0,
               top: place ? place.menu.y : 0,
               minWidth: MENU.min,
-              maxWidth: MENU.max,
+              maxWidth: widest,
               transformOrigin: `${side} top`,
             },
             place ? menuIn : styles.unseen,
@@ -552,19 +579,23 @@ export function HoldView({ held, behind }: { held: Held; behind: RefObject<Nativ
               </>
             ) : null}
           </MenuCard>
-          {/* "More": the rest in a card of its own over the menu's foot, as the system's own menus open a submenu. */}
-          {more ? (
-            <MoreCard
-              rows={moreRows}
-              title={t("mobile.chat.hold.more")}
-              menuHeight={menuSize?.height ?? 0}
-              floor={area && place ? area.height - insets.bottom - GAP - place.menu.y : Number.POSITIVE_INFINITY}
-              shadow={shadow}
-              onBack={() => run("less")}
-              onRun={run}
-            />
-          ) : null}
         </Animated.View>
+      ) : null}
+
+      {/* "More": the rest in a card of its own over the menu's foot, as the system's own menus open a submenu. */}
+      {more && place && area ? (
+        <MoreCard
+          rows={moreRows}
+          title={t("mobile.chat.hold.more")}
+          at={morePlace}
+          widest={widest}
+          tallest={area.height - clear.top - clear.bottom}
+          shadow={shadow}
+          progress={progress}
+          onSize={(size) => setMoreSize((s) => (s && s.width === size.width && s.height === size.height ? s : size))}
+          onBack={() => run("less")}
+          onRun={run}
+        />
       ) : null}
     </View>
   );
@@ -627,23 +658,39 @@ function Lifted({
   );
 }
 
-/** The menu's card: the system's glass on iOS (the blur before iOS 26), Material's surface on Android. */
-function MenuCard({ dim, shadow, children }: { dim: boolean; shadow: string; children: ReactNode }) {
-  const { colors } = useTheme();
+/**
+ * The menu's card: the system's glass on iOS (the blur before iOS 26; `frosted`, that blur alone, which nothing under it
+ * reads through), Material's surface on Android. Under "More" (`dim`) it steps back: a little smaller, its rows faded
+ * and, on iOS, blurred, the card's own material kept whole (a glass under a faded view loses its material).
+ */
+function MenuCard({
+  dim,
+  frosted = false,
+  shadow,
+  children,
+}: {
+  dim: boolean;
+  frosted?: boolean;
+  shadow: string;
+  children: ReactNode;
+}) {
+  const { colors, scheme } = useTheme();
   const faded = useSharedValue(dim ? 1 : 0);
+  // The rows' blur is there once it was first needed, and stays to blur them back in.
+  const [stepped, setStepped] = useState(dim);
+  if (dim && !stepped) setStepped(true);
   useEffect(() => {
     faded.value = withTiming(dim ? 1 : 0, { duration: 160 });
   }, [dim, faded]);
-  const style = useAnimatedStyle(() => ({
-    opacity: 1 - faded.value * 0.6,
-    transform: [{ scale: 1 - faded.value * 0.04 }],
-  }));
+  const back = useAnimatedStyle(() => ({ transform: [{ scale: 1 - faded.value * 0.04 }] }));
+  const rows = useAnimatedStyle(() => ({ opacity: 1 - faded.value * (1 - DIMMED) }));
+  const blurred = useAnimatedProps(() => ({ intensity: faded.value * DIM_BLUR }));
   return (
     <Animated.View
       pointerEvents={dim ? "none" : "auto"}
       importantForAccessibility={dim ? "no-hide-descendants" : "auto"}
       accessibilityElementsHidden={dim}
-      style={[{ borderRadius: MENU.radius, boxShadow: shadow }, style]}
+      style={[styles.shrink, { borderRadius: MENU.radius, boxShadow: shadow }, back]}
     >
       <View
         style={[
@@ -653,57 +700,82 @@ function MenuCard({ dim, shadow, children }: { dim: boolean; shadow: string; chi
         ]}
       >
         {ANDROID ? null : (
-          <Glass liquid interactive={false} style={[StyleSheet.absoluteFill, { borderRadius: MENU.radius }]} />
+          <Glass
+            liquid={!frosted}
+            interactive={false}
+            style={[StyleSheet.absoluteFill, { borderRadius: MENU.radius }]}
+          />
         )}
-        {children}
+        <Animated.View style={[styles.shrink, rows]}>{children}</Animated.View>
+        {stepped && !ANDROID ? (
+          <AnimatedBlur
+            animatedProps={blurred}
+            pointerEvents="none"
+            tint={scheme === "dark" ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
       </View>
     </Animated.View>
   );
 }
 
 /**
- * "More" opened: its rows in a card over the menu's foot, under a head that goes back. Longer than the menu, it rises
- * over the message rather than past the screen's foot (`floor`, from the menu's top).
+ * "More" opened: the rest in a card of its own, at its own width (`widest` at most), over the menu's foot
+ * (`placeMore`), under a head that goes back; frosted on iOS, so the menu under it never reads through. Measured unseen
+ * first (`onSize`), then placed (`at`); its rows scroll where the screen is too short for them (`tallest`). It goes with
+ * the rest as the hold closes (`progress`).
  */
 function MoreCard({
   rows,
   title,
-  menuHeight,
-  floor,
+  at,
+  widest,
+  tallest,
   shadow,
+  progress,
+  onSize,
   onBack,
   onRun,
 }: {
   rows: Lit[];
   title: string;
-  menuHeight: number;
-  floor: number;
+  at: { x: number; y: number } | null;
+  widest: number;
+  tallest: number;
   shadow: string;
+  progress: SharedValue<number>;
+  onSize: (size: { width: number; height: number }) => void;
   onBack: () => void;
   onRun: (key: string) => void;
 }) {
-  const [height, setHeight] = useState(0);
+  const placed = at !== null;
   const shown = useSharedValue(0);
   useEffect(() => {
-    shown.value = withSpring(1, SPRING_IN);
-  }, [shown]);
+    if (placed) shown.value = withSpring(1, SPRING_IN);
+  }, [placed, shown]);
   const style = useAnimatedStyle(() => ({
-    opacity: shown.value,
+    opacity: shown.value * progress.value,
     transform: [{ translateY: (1 - shown.value) * 12 }, { scale: interpolate(shown.value, [0, 1], [0.96, 1]) }],
   }));
-  // Its foot near the menu's, a little in from its side.
-  const top = Math.min(Math.max(0, menuHeight - height - GAP), floor - height);
   return (
     <Animated.View
-      onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
-      style={[styles.more, { top, left: GAP, right: -GAP }, style]}
+      pointerEvents={placed ? "auto" : "none"}
+      onLayout={(e) => onSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
+      style={[
+        styles.at,
+        { left: at?.x ?? 0, top: at?.y ?? 0, minWidth: MENU.min, maxWidth: widest, maxHeight: tallest },
+        placed ? style : styles.unseen,
+      ]}
     >
-      <MenuCard dim={false} shadow={shadow}>
+      <MenuCard dim={false} frosted shadow={shadow}>
         <MenuRow item={{ key: "less", label: title, icon: "chev" }} strong onPress={onBack} />
         <Rule />
-        {rows.map((it) => (
-          <MenuRow key={it.key} item={it} onPress={() => onRun(it.key)} />
-        ))}
+        <ScrollView style={styles.shrink} alwaysBounceVertical={false}>
+          {rows.map((it) => (
+            <MenuRow key={it.key} item={it} onPress={() => onRun(it.key)} />
+          ))}
+        </ScrollView>
       </MenuCard>
     </Animated.View>
   );
@@ -744,14 +816,20 @@ function MenuRow({
         ) : item.icon ? (
           <Icon name={item.icon} size={MENU.icon} color={ANDROID && !item.danger ? colors.muted : ink} />
         ) : null}
+        {/* Its own width, not the card's: the card is as wide as its widest row, as the system's menus are (a label
+            that grew would stretch every card to the widest it may be). */}
         <Text
           variant={ANDROID ? "label" : "body"}
           maxFontSizeMultiplier={CHROME_MAX_SCALE}
-          style={[styles.grow, { color: ink }, strong ? styles.strong : null]}
+          style={[styles.label, { color: ink }, strong ? styles.strong : null]}
         >
           {item.label}
         </Text>
-        {trailing ? <Icon name={trailing} size={ANDROID ? 24 : 16} color={colors.faint} /> : null}
+        {trailing ? (
+          <View style={styles.end}>
+            <Icon name={trailing} size={ANDROID ? 24 : 16} color={colors.faint} />
+          </View>
+        ) : null}
       </RowPressable>
     </View>
   );
@@ -824,10 +902,11 @@ const styles = StyleSheet.create({
   capsule: { flexDirection: "row", alignItems: "center" },
   emoji: { textAlign: "center" },
   center: { alignItems: "center", justifyContent: "center" },
-  card: { overflow: "hidden" },
-  more: { position: "absolute" },
+  card: { overflow: "hidden", flexShrink: 1 },
+  shrink: { flexShrink: 1 },
   row: { flexDirection: "row", alignItems: "center" },
-  grow: { flex: 1 },
+  label: { flexShrink: 1 },
+  end: { marginStart: "auto" },
   strong: { fontWeight: "600" },
   preview: {
     borderRadius: 18,

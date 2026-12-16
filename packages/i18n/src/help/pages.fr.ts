@@ -1087,6 +1087,14 @@ export const helpFr: Partial<Record<HelpSlug, HelpDocument>> = {
         ],
       },
       {
+        id: "sectors",
+        heading: "Services",
+        blocks: [
+          "Un service regroupe des agents et des canaux par domaine, client ou autre, et ne change aucune permission. **Équipe\u00a0›\u00a0Services** les liste avec qui dirige chacun, ses agents et ses canaux. Le choix **Service** d'un canal ou d'un agent se termine par **Gérer les services**, qui ouvre cette liste.",
+          "Qui gère les agents y crée, modifie, fusionne et supprime les services, depuis le menu de chaque carte. Deux services ne portent jamais le même nom. Pour réunir deux doublons, choisissez **Fusionner avec un autre** sur l'un d'eux : ses agents et canaux passent dans l'autre, puis il est supprimé. Supprimer un service ne supprime ni agent ni canal : ils passent dans **Sans service**.",
+        ],
+      },
+      {
         id: "settings",
         heading: "Paramètres",
         blocks: [

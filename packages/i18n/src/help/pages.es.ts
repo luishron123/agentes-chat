@@ -1086,6 +1086,14 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         ],
       },
       {
+        id: "sectors",
+        heading: "Departamentos",
+        blocks: [
+          "Un departamento agrupa agentes y canales por área, cliente o lo que tenga sentido, y no cambia ningún permiso. **Equipo\u00a0›\u00a0Departamentos** los muestra con quién dirige cada uno, sus agentes y sus canales. El selector **Departamento** de un canal o de un agente termina con **Gestionar departamentos**, que abre esa lista.",
+          "Quien gestiona agentes crea, edita, une y elimina departamentos allí, desde el menú de cada tarjeta. Dos departamentos nunca comparten nombre. Para unir dos duplicados, elige **Unir con otro** en uno de ellos: sus agentes y canales pasan al otro, y se elimina. Eliminar un departamento no elimina agentes ni canales: pasan a **Sin departamento**.",
+        ],
+      },
+      {
         id: "settings",
         heading: "Configuración",
         blocks: [

@@ -7,7 +7,7 @@ import { AgentAvatar, PersonAvatar } from "@/components/AgentAvatar";
 import { useOrg } from "@/components/org-context";
 import { useDirectory } from "@/hooks/useDirectory";
 import { lookOf } from "@/lib/look";
-import { useCallState, useCalls } from "./CallProvider";
+import { useCallShown, useCallState, useCalls } from "./CallProvider";
 import { CallControls, CallDrop } from "./CallStage";
 import { CallTile, useCallName } from "./CallTile";
 import { CallClock } from "./ConversationCall";
@@ -20,7 +20,8 @@ function MiniCall() {
   const s = useCallState((x) => x);
   const open = useOpenConversation();
   const place = useConversationName()(s.channelId);
-  if (!calls || !s.callId || !s.channelId || calls.shown.includes(s.channelId)) return null;
+  const shownHere = useCallShown(s.channelId);
+  if (!calls || !s.callId || !s.channelId || shownHere) return null;
   const me = s.members.find((m) => m.kind === "person") ?? null;
   const other = s.members.find((m) => m.kind === "agent") ?? s.members.find((m) => m !== me) ?? me;
   return (

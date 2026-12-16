@@ -13,7 +13,17 @@ export type CallVoice = "on" | "capped";
 export type CallLook = "calm" | "natural" | "expressive";
 export const CALL_LOOKS: readonly CallLook[] = ["calm", "natural", "expressive"];
 
-export interface CallParticipant {
+/**
+ * What someone's device last said about its microphone, camera and shared screen in the call (null: not said yet;
+ * absent from a server older than it).
+ */
+export interface CallMediaState {
+  micOn?: boolean | null;
+  cameraOn?: boolean | null;
+  screenOn?: boolean | null;
+}
+
+export interface CallParticipant extends CallMediaState {
   kind: CallParticipantKind;
   /** A person's user id or an agent's id. */
   id: string;

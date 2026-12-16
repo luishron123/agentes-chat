@@ -131,6 +131,24 @@ describe("a failed request in the person's words (errorText)", () => {
     }
   });
 
+  test("a host the server couldn't resolve says the server couldn't, and names both allow-lists", () => {
+    const lang = (lng: string) => {
+      const instance = i18next.createInstance();
+      void instance.init({ lng, fallbackLng: "en", resources, initAsync: false });
+      return instance.t;
+    };
+    const unresolved = new ApiError(400, "url.not_found", "Couldn't find git.corp.example", {
+      host: "git.corp.example",
+    });
+    expect(errorText(lang("en"), unresolved)).toBe(enStrings.errors.said.hostNotFound);
+    expect(errorText(lang("pt-BR"), unresolved)).toBe(ptBR.errors.said.hostNotFound);
+    const internal = new ApiError(400, "url.internal", "This address points to an internal network", {
+      host: "git.corp.example",
+    });
+    expect(errorText(lang("en"), internal)).toBe(enStrings.errors.said.privateNetwork);
+    expect(errorText(lang("pt-BR"), internal)).toBe(ptBR.errors.said.privateNetwork);
+  });
+
   test("a 500 says it failed on our side in both languages, never the server's own line", () => {
     const error = new ApiError(500, "internal_error", "Something went wrong on our side");
     expect(errorText(pt, error)).toBe("common.ourSide");

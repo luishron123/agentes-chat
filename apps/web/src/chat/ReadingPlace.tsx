@@ -97,7 +97,7 @@ interface HistoryProps {
   list: RefObject<HTMLElement | null>;
   pinned: RefObject<boolean>;
   page: readonly unknown[];
-  full: boolean;
+  from: number;
   children: ReactNode;
 }
 
@@ -107,8 +107,8 @@ interface HistoryProps {
  */
 export class HoldHistory extends Component<HistoryProps, unknown, ReadingPoint[]> {
   getSnapshotBeforeUpdate(prev: HistoryProps) {
-    const { list, page, full, pinned } = this.props;
-    return list.current && !pinned.current && (page !== prev.page || full !== prev.full)
+    const { list, page, from, pinned } = this.props;
+    return list.current && !pinned.current && (page !== prev.page || from < prev.from)
       ? visiblePoints(list.current)
       : [];
   }

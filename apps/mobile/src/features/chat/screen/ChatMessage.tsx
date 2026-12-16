@@ -14,7 +14,6 @@ import { useMessageHold } from "../hold/useMessageHold";
 import { MessageRow } from "../MessageRow";
 import { useRowDirectory } from "../row-data";
 import { SwipeReply } from "../SwipeReply";
-import { useSelectingThis } from "../selecting";
 import type { MessageActionsContext } from "../sheets";
 import { ENTER } from "./constants";
 import type { MessageItem } from "./rows";
@@ -99,8 +98,6 @@ export const ChatMessage = memo(function ChatMessage({
   const c = useColors();
   const dir = useRowDirectory();
   const { onReply, onSelectText, onMission, onRemind, onMoreReactions } = hands;
-  // Its words open to select (`SelectingWords`): no swipe or menu of its own while the handles move over them.
-  const selecting = useSelectingThis(m.id);
   const reply = useCallback(() => onReply(m), [onReply, m]);
   const menu = useMemo<MessageActionsContext>(
     () => ({
@@ -111,14 +108,15 @@ export const ChatMessage = memo(function ChatMessage({
       onMission,
       onRemind,
       onReply: canReply ? onReply : undefined,
-      onSelectText: canReply ? onSelectText : undefined,
+      // Its words in a sheet to select: copied anywhere, quoted where I can write (`SelectTextSheet`).
+      onSelectText,
       onMoreReactions: m.local ? undefined : onMoreReactions,
     }),
     [m, canMission, isThread, menuThread, onMission, onRemind, canReply, onReply, onSelectText, onMoreReactions],
   );
-  // Held still, it lifts over the conversation (ADR 0310). Not while its words are open to select: the handles take
-  // the finger. A message still on its way is held too: its menu holds what works before the server has it.
-  const hold = useMessageHold({ context: menu, mine: m.author.id === meId, enabled: !selecting });
+  // Held still, it lifts over the conversation (ADR 0310). A message still on its way is held too: its menu holds
+  // what works before the server has it.
+  const hold = useMessageHold({ context: menu, mine: m.author.id === meId });
   const row = (
     <MessageRow
       message={m}
@@ -148,7 +146,7 @@ export const ChatMessage = memo(function ChatMessage({
           lift it with its reactions and its actions. A message still on its way can't be swiped, and its menu offers
           only copying its words; the same views stand around it either way, so it isn't drawn again when it turns
           sent. The hold draws the plain view around the row (the row can be a fragment: a pair row, a quote). */}
-      <SwipeReply enabled={canReply && !m.local && !selecting} onReply={reply} waitFor={hold.gesture}>
+      <SwipeReply enabled={canReply && !m.local} onReply={reply} waitFor={hold.gesture}>
         <GestureDetector gesture={hold.gesture}>
           <Animated.View style={hold.style}>
             <View ref={hold.rowRef} collapsable={false}>

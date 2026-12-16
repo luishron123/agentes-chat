@@ -638,7 +638,14 @@ export function RequestCard({
   if (!docks) return card;
   return (
     <>
-      <RequestStub ref={docked.stub} kind={kind} words={kindWords} what={what} onShow={() => dock?.show(id)} />
+      <RequestStub
+        ref={docked.stub}
+        kind={kind}
+        words={kindWords}
+        what={what}
+        bubbles={look?.style === "bubbles"}
+        onShow={() => dock?.show(id)}
+      />
       {docked.slot && createPortal(card, docked.slot)}
     </>
   );
@@ -666,17 +673,20 @@ function RequestStub({
   kind,
   words,
   what,
+  bubbles,
   onShow,
 }: {
   ref: Ref<HTMLButtonElement>;
   kind: RequestKind;
   words: string;
   what: string;
+  /** Among bubbles (Bolhas): its icon where their words start, its plate on their edge. */
+  bubbles: boolean;
   onShow: () => void;
 }) {
   const { t } = useTranslation();
   return (
-    <Button ref={ref} variant="bare" className="rq-stub" onClick={onShow}>
+    <Button ref={ref} variant="bare" className={cx("rq-stub", bubbles && "rq-stub--bubbles")} onClick={onShow}>
       <Icon name={STUB_ICONS[kind] ?? "clock"} size={16} className="rq-stub__icon" />
       <span className="rq-stub__words">
         <b>{words}</b>

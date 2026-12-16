@@ -31,7 +31,7 @@ permissions:
 
 env:
   # The previous app for the full interactive and additive-migration compatibility checks.
-  COMPAT_REVISION: 3b9f97facfc078e014c8d6b1ab0e5448367606f1
+  COMPAT_REVISION: bc28fd05d30baa25c1a2390e43e31620ae0f9ba0
   APP_IMAGE: ghcr.io/agentes-chat/agentes
   BACKUP_IMAGE: ghcr.io/agentes-chat/backup
   SPEECH_IMAGE: ghcr.io/agentes-chat/speech
@@ -882,6 +882,8 @@ jobs:
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select is_nullable from information_schema.columns where table_schema='public' and table_name='agents' and column_name='voice_source'" | grep -x YES
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and table_name='channels' and column_name in ('conversation_id','conversation_trashed_at','conversation_revision')" | grep -x 3
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready from pg_index where indexrelid=to_regclass('public.conversation_rooms')" | grep -x t
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and (table_name,column_name) in (('call_participants','mic_on'),('call_participants','camera_on'),('call_participants','screen_on'),('oauth_clients','retired_at'),('approvals','approve_always_off'),('routing_decisions','dropped'))" | grep -x 6
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready and indisunique and pg_get_expr(indpred, indrelid) ilike '%retired_at IS NULL%' from pg_index where indexrelid=to_regclass('public.oauth_clients_org_issuer')" | grep -x t
           docker compose stop agentes
           docker compose run --no-deps -d --name previous --service-ports "${mounts[@]}" agentes
           wait_for_app() {

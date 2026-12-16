@@ -11,7 +11,13 @@ export type CallParticipantView = {
   state: CallParticipantState;
   /** Agents only: `capped` once the workspace's voice time for the month is used up. */
   voice: CallVoice | null;
-};
+} & CallMediaView;
+
+/**
+ * What someone's device last said about its microphone, camera and shared screen while they are in the call (null: not
+ * said yet). The sidebar shows it to people outside the call, who don't see the room.
+ */
+export type CallMediaView = { micOn: boolean | null; cameraOn: boolean | null; screenOn: boolean | null };
 
 export type CallView = {
   id: string;
@@ -71,6 +77,7 @@ export type VoiceEvent =
       voice: CallVoice;
     }
   | { id: string; type: "activity"; callId: string; at: string }
+  | ({ id: string; type: "media"; callId: string; identity: string } & CallMediaView)
   | {
       id: string;
       type: "utterances";

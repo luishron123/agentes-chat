@@ -224,6 +224,7 @@ export {
   useFieldControl,
   useLocked,
 } from "./components/Field";
+export { FillBar, type FillTone, LimitBar, type LimitSegment } from "./components/FillBar";
 export {
   FILTER_SEARCH_AFTER,
   FilterBar,

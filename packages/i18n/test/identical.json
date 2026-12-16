@@ -372,7 +372,12 @@
       "plugins.settings.title",
       "codeSessions.summary.offline",
       "settings.sounds.volume",
-      "settings.sounds.volumeNormal"
+      "settings.sounds.volumeNormal",
+      "usageOverview.bar.minutes",
+      "usageOverview.bar.hours",
+      "usageOverview.bar.hoursMinutes",
+      "usageOverview.bar.days",
+      "usageOverview.bar.daysHours"
     ],
     "es": [
       "reviewTools.original",
@@ -692,7 +697,12 @@
       "plugins.kind.plugin",
       "plugins.settings.title",
       "settings.kinds.video",
-      "settings.sounds.volumeNormal"
+      "settings.sounds.volumeNormal",
+      "usageOverview.bar.minutes",
+      "usageOverview.bar.hours",
+      "usageOverview.bar.hoursMinutes",
+      "usageOverview.bar.days",
+      "usageOverview.bar.daysHours"
     ],
     "fr": [
       "reviewTools.exceptions",
@@ -1263,7 +1273,11 @@
       "usageOverview.chart.budgetMoney",
       "settings.sounds.style",
       "settings.sounds.volume",
-      "settings.sounds.volumeNormal"
+      "settings.sounds.volumeNormal",
+      "usageOverview.bar.budget",
+      "usageOverview.bar.minutes",
+      "usageOverview.bar.hours",
+      "usageOverview.bar.hoursMinutes"
     ],
     "de": [
       "reviewTools.original",
@@ -1822,7 +1836,8 @@
       "newAgent.steps.tools.title",
       "settings.sounds.volumeNormal",
       "wiki.scene.graph",
-      "wiki.scene.live"
+      "wiki.scene.live",
+      "usageOverview.bar.budget"
     ],
     "it": [
       "reviewTools.audio",
@@ -2266,7 +2281,11 @@
       "usageOverview.chart.budget",
       "usageOverview.chart.budgetMoney",
       "usageOverview.pick.label",
-      "settings.sounds.volume"
+      "settings.sounds.volume",
+      "usageOverview.bar.budget",
+      "usageOverview.bar.minutes",
+      "usageOverview.bar.hours",
+      "usageOverview.bar.hoursMinutes"
     ],
     "nl": [
       "agentPage.archive.groups.routines",
@@ -2997,7 +3016,10 @@
       "newAgent.steps.tools.name",
       "newAgent.steps.tools.title",
       "settings.sounds.volume",
-      "wiki.scene.live"
+      "wiki.scene.live",
+      "usageOverview.bar.budget",
+      "usageOverview.bar.minutes",
+      "usageOverview.bar.days"
     ],
     "ja": [
       "artifacts.versionShort",
@@ -4529,7 +4551,8 @@
       "plugins.agentLabel",
       "codeSessions.summary.offline",
       "live.conversation.what.element",
-      "usageOverview.chart.limit"
+      "usageOverview.chart.limit",
+      "usageOverview.bar.minutes"
     ],
     "ru": [
       "artifacts.versionShort",

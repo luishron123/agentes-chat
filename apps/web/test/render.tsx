@@ -81,13 +81,17 @@ const entryName = (item: HTMLElement) => {
   return label?.querySelector(":scope > span:not(.ac-menu__desc)")?.textContent ?? label?.textContent ?? "";
 };
 
-/** The entries of the ⋯ inside `scope`, by name, with what each says under it and at its end; then it closes. */
+/**
+ * The entries of the ⋯ inside `scope`, by name, with what each says under it and at its end, and `faint` on one that
+ * shows but can't be picked; then it closes.
+ */
 export async function moreItems(scope: HTMLElement) {
   const menu = await openMore(scope);
   const items = menu.getAllByRole("menuitem").map((i) => ({
     name: entryName(i),
     description: i.querySelector(".ac-menu__desc")?.textContent ?? null,
     hint: i.querySelector(".ac-menu__hint")?.textContent ?? null,
+    ...(i.hasAttribute("data-disabled") ? { faint: true } : {}),
   }));
   await act(async () => fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" }));
   await settle(2);

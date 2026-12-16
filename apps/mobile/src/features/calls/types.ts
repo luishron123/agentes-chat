@@ -7,7 +7,17 @@ export type CallKind = "dm" | "channel";
 export type ParticipantState = "ringing" | "joining" | "in" | "left" | "declined" | "missed";
 export type VoiceState = "on" | "capped";
 
-export interface CallParticipant {
+/**
+ * What someone's device last said about its microphone, camera and shared screen in the call (null: not said yet;
+ * absent from a server older than it).
+ */
+export interface CallMedia {
+  micOn?: boolean | null;
+  cameraOn?: boolean | null;
+  screenOn?: boolean | null;
+}
+
+export interface CallParticipant extends CallMedia {
   kind: "person" | "agent";
   id: string;
   state: ParticipantState;

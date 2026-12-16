@@ -23,6 +23,17 @@ const AgentState = z.object({
   state: z.enum(["joining", "joined", "left"]),
   voice: z.enum(["on", "capped"]),
 });
+const Media = z
+  .object({
+    id: Id,
+    type: z.literal("media"),
+    callId: z.uuid(),
+    identity: Identity,
+    micOn: z.boolean().nullable(),
+    cameraOn: z.boolean().nullable(),
+    screenOn: z.boolean().nullable(),
+  })
+  .openapi({ description: "What someone's microphone, camera and shared screen do now (an agent's, from its seat)." });
 const Activity = z.object({ id: Id, type: z.literal("activity"), callId: z.uuid(), at: Iso });
 const Utterances = z.object({
   id: Id,
@@ -59,7 +70,16 @@ const Speech = z
   });
 
 export const VoiceEventSchema = z
-  .discriminatedUnion("type", [Participant, AgentState, Activity, Utterances, TranscriptClosed, RoomFinished, Speech])
+  .discriminatedUnion("type", [
+    Participant,
+    AgentState,
+    Media,
+    Activity,
+    Utterances,
+    TranscriptClosed,
+    RoomFinished,
+    Speech,
+  ])
   .openapi("VoiceEvent");
 
 export const VoiceEvents = z.object({ events: z.array(VoiceEventSchema).max(200) }).openapi("VoiceEvents");

@@ -24,6 +24,7 @@ import {
   ringEventOf,
   ringsHere,
   rippleModeOf,
+  stripFaces,
   tilesOf,
   transcriptParagraphs,
   voiceBackOn,
@@ -333,6 +334,20 @@ describe("words and places", () => {
     expect(liveCallIn([view], "dm-1")?.id).toBe("call-1");
     expect(liveCallIn([{ ...view, state: "ended" }], "dm-1")).toBeNull();
     expect(liveCallIn(undefined, "dm-1")).toBeNull();
+  });
+
+  test("the strip over the composer: who is in, each with what their device told the server", () => {
+    const view = call([
+      { kind: "person", id: "u-joao", state: "in", voice: null, micOn: false, cameraOn: true, screenOn: true },
+      { kind: "agent", id: "a-1", state: "in", voice: "capped" },
+      { kind: "person", id: "u-bia", state: "ringing", voice: null },
+      { kind: "person", id: "u-lia", state: "joining", voice: null, micOn: true, cameraOn: false, screenOn: false },
+    ]);
+    expect(stripFaces(view)).toEqual([
+      { kind: "person", id: "u-joao", marks: ["screen", "camera", "micOff"] },
+      { kind: "agent", id: "a-1", marks: ["capped"] },
+      { kind: "person", id: "u-lia", marks: [] },
+    ]);
   });
 });
 

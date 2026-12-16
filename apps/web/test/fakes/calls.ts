@@ -28,6 +28,10 @@ export interface FakeRoom {
   captions?: Caption[];
   /** People who show their camera (no picture in the fake). */
   camera?: string[];
+  /** People with their microphone off. */
+  micOff?: string[];
+  /** People sharing their screen (no picture in the fake). */
+  screen?: string[];
   /** The media connection fails this way (after the server started the call). */
   fail?: "connect" | "no_webrtc";
   /** The media connection never answers: the call stays connecting. */
@@ -129,6 +133,7 @@ export function createFakeCalls(
     },
     decline: async (_orgId, callId) => void record("calls.decline", callId),
     activity: async (_orgId, callId) => void record("calls.activity", callId),
+    media: async (_orgId, callId, media) => void record("calls.media", callId, media),
     inviteAgent: async (_orgId, callId, agentId) => {
       record("calls.inviteAgent", callId, agentId);
       const call = find(callId);
@@ -189,9 +194,9 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
             kind: p.kind,
             id: p.id,
             speaking: room.speaking?.includes(identity) ?? false,
-            micOn: true,
+            micOn: !room.micOff?.includes(identity),
             cameraOn: room.camera?.includes(identity) ?? false,
-            screenOn: false,
+            screenOn: room.screen?.includes(identity) ?? false,
             activity: p.kind === "agent" ? (room.activity?.[identity] ?? "listening") : null,
             voice: p.kind === "agent" ? (room.capped ? "capped" : "on") : null,
           };

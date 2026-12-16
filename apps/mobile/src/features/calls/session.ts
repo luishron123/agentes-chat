@@ -1,4 +1,5 @@
 import { type Rejoiner, rejoinIsOver, startReconnectSounds, startRejoin } from "@agenteschat/client/lib/call-reconnect";
+import { callMediaReporter } from "@agenteschat/client/lib/call-roster";
 import {
   callSoundsBetween,
   RING_BACK_FIRST_MS,
@@ -111,10 +112,16 @@ function ringBackWhile(on: boolean) {
   ringBack = { first: setTimeout(ring, RING_BACK_FIRST_MS), every: setInterval(ring, RING_EVERY_MS) };
 }
 
+/** This phone's microphone and camera go to the server too: the sidebar shows them to people outside the call. */
+const media = callMediaReporter((callId, m) => api?.media(current?.orgId ?? "", callId, m) ?? Promise.resolve());
+
 const set = (patch: Partial<CallSession>) => {
   if (!current) return;
   const prev = current;
   current = { ...current, ...patch };
+  if (current.status === "connected") {
+    media.report(current.callId, { micOn: current.mic, cameraOn: current.camera, screenOn: false });
+  } else if (current.status === "ended") media.reset();
   // The call's sounds: in, out, who came or went, and the caller's ring.
   for (const sound of callSoundsBetween(prev, current, current.me)) playSound(sound);
   if (current.status === "reconnecting" && prev.status !== "reconnecting")

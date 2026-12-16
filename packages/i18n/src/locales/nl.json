@@ -2529,6 +2529,12 @@
     "moveUp": "Omhoog",
     "moveDown": "Omlaag",
     "delete": "Afdeling verwijderen",
+    "manage": "Afdelingen beheren",
+    "merge": "Samenvoegen met een andere",
+    "mergeTitle": "Afdeling {{name}} samenvoegen",
+    "mergeInto": "Samenvoegen met",
+    "mergeText": "De agenten en kanalen gaan naar de gekozen afdeling, en {{name}} wordt verwijderd.",
+    "mergeAction": "Samenvoegen",
     "deleteTitle": "De afdeling {{name}} verwijderen?",
     "deleteText": "De agents gaan naar Geen afdeling.",
     "deleteChannels": "De kanalen gaan terug naar Kanalen.",
@@ -2951,6 +2957,7 @@
       "supervisorCleared_one": "{{count}} agent van {{sector}} rapporteert niet meer aan een supervisor",
       "supervisorCleared_other": "{{count}} agenten van {{sector}} rapporteren niet meer aan een supervisor",
       "nobody": "Niemand",
+      "sameName": "Een andere afdeling heeft deze naam.",
       "none": "Geen",
       "channels": "Kanalen",
       "routines": "Routines",
@@ -3644,6 +3651,7 @@
       "department": "Afdeling <b>{{name}}</b> wijzigen",
       "department_create": "Afdeling <b>{{name}}</b> aanmaken",
       "department_delete": "Afdeling <b>{{name}}</b> definitief verwijderen",
+      "department_merge": "Afdeling <b>{{name}}</b> samenvoegen met <b>{{into}}</b>",
       "duplicate_channel": "<b>#{{channel}}</b> dupliceren, zonder berichten",
       "my_channel_join": "Lid worden van <b>#{{channel}}</b>",
       "my_channel_leave": "<b>#{{channel}}</b> verlaten",
@@ -4701,6 +4709,7 @@
       "changed_department": "Afdeling <b>{{name}}</b> gewijzigd",
       "changed_department_create": "Afdeling <b>{{name}}</b> aangemaakt",
       "changed_department_delete": "Afdeling <b>{{name}}</b> verwijderd",
+      "changed_department_merge": "Afdeling <b>{{name}}</b> samengevoegd met <b>{{into}}</b>",
       "changed_duplicate_channel": "<b>#{{channel}}</b> gedupliceerd",
       "changed_my_channel_join": "Je toegevoegd aan <b>#{{channel}}</b>",
       "changed_my_channel_leave": "Je uit <b>#{{channel}}</b> gehaald",
@@ -5890,7 +5899,19 @@
       "thisRoutine": "Deze routine",
       "noteRoutine": "{{routine}} doet {{actions}} vanaf nu zelf, met elke waarde. Buiten deze routine blijft het vragen. Ongedaan maken: de instellingen van de routine.",
       "doneRoutine": "Goedgekeurd. {{routine}} vraagt dit niet meer.",
-      "undoRoutine": "Ongedaan maken kan bij de instellingen van de routine."
+      "undoRoutine": "Ongedaan maken kan bij de instellingen van de routine.",
+      "several_one": "Keurt deze en de volgende goed, met elke waarde.",
+      "several_other": "Keurt deze {{count}} en de volgende goed, met elke waarde.",
+      "off": {
+        "level": "{{name}} staat op Altijd vragen.",
+        "mail": "E-mailacties vragen elke keer om je akkoord.",
+        "outside": "Kwam via een webhook of een gekoppelde app: alleen deze keer.",
+        "asked": "{{name}} vroeg hier bewust om je akkoord.",
+        "once": "Dit verzoek geldt alleen deze keer.",
+        "cover": "Als vervanger keur je alleen deze keer goed.",
+        "named": "Altijd goedkeuren is alleen voor {{label}}.",
+        "owner": "{{name}} kreeg na het verzoek een andere eigenaar."
+      }
     },
     "valueLine": "{{label}}: {{value}}",
     "email": {
@@ -5937,6 +5958,8 @@
     "group": "Goedkeuringsverzoek",
     "groupDone": "Goedkeuring gegeven",
     "groupRefused": "Verzoek geweigerd",
+    "runSeeAll_one": "Bekijk het verzoek",
+    "runSeeAll_other": "Bekijk de {{count}} verzoeken",
     "groupExpired": "Verzoek verlopen",
     "groupCanceled": "Verzoek geannuleerd",
     "approvedBy": "Goedgekeurd door {{name}} · {{when}}",
@@ -16978,6 +17001,7 @@
         "gitlab": "Alleen voor een GitLab dat je bedrijf zelf host. Leeg gelaten is het gitlab.com.",
         "git": "Waar de git-server staat, bijvoorbeeld https://git.company.com."
       },
+      "addressInvalid": "Gebruik een https://-adres of een hostnaam.",
       "tokenHelp": {
         "gitlab": "Een GitLab-toegangstoken (persoonlijk, van een groep of project) met de scopes api en write_repository. Het blijft op de server: de computers van agents krijgen het nooit.",
         "bitbucket": "Een toegangstoken van de workspace of de repository, met schrijfrechten voor repository's en pull requests. Met je eigen API-token typ je je Atlassian-e-mailadres, een dubbele punt en het token: you@company.com:TOKEN.",
@@ -17668,7 +17692,8 @@
       "tooMany": "Dat is meer dan hier past. Haal er een paar weg en probeer het opnieuw.",
       "fillIn": "Vul in wat ontbreekt en probeer het opnieuw.",
       "checkAddress": "Controleer het adres en probeer het opnieuw.",
-      "privateNetwork": "Dit adres ligt op een privénetwerk. Gebruik een openbaar adres, of sta het op een zelfgehoste server toe met `OUTBOUND_ALLOW_CIDRS`.",
+      "privateNetwork": "Dit adres ligt op een privénetwerk. Gebruik een openbaar adres, of sta op een zelfgehoste server de host toe met `OUTBOUND_ALLOW_HOSTS` of het bereik met `OUTBOUND_ALLOW_CIDRS`.",
+      "hostNotFound": "De server waar agentes.chat op draait kon deze host niet vinden. Controleer het adres. Ligt de host op een privénetwerk, dan moet die server hem kunnen vinden en moeten de host of het bereik zijn toegestaan met `OUTBOUND_ALLOW_HOSTS` of `OUTBOUND_ALLOW_CIDRS`.",
       "httpNotListed": "Gebruik een https://-adres. Een zelfgehoste server bereikt http:// alleen op privéhosts die de beheerder opneemt in `OUTBOUND_ALLOW_HOSTS` of `OUTBOUND_ALLOW_CIDRS`.",
       "tooLong": "Dat is te lang. Maak het korter en probeer het opnieuw.",
       "updateComputerApp": "De app op de computer is hiervoor te oud. Werk hem bij en probeer het opnieuw.",
@@ -18093,6 +18118,8 @@
     "agentGroup": {
       "notFound": "Deze afdeling bestaat niet meer.",
       "tooMany": "Deze werkruimte heeft al {{max}} afdelingen. Verwijder er eerst een.",
+      "nameTaken": "Er is al een afdeling met de naam {{name}}.",
+      "mergeSelf": "Kies een andere afdeling om mee samen te voegen.",
       "ambiguous": "Twee afdelingen heten {{name}}. Geef er een een andere naam en probeer het opnieuw."
     },
     "rightHand": {
@@ -20347,6 +20374,17 @@
     },
     "details": "Details bekijken",
     "limits": "Limieten nu",
+    "bar": {
+      "label": "Limieten van {{name}}",
+      "left": "{{percent}} over",
+      "budget": "Budget",
+      "renews": "reset over {{time}}",
+      "minutes": "{{m}} min",
+      "hours": "{{h}} u",
+      "hoursMinutes": "{{h}} u {{m}} min",
+      "days": "{{d}} d",
+      "daysHours": "{{d}} d {{h}} u"
+    },
     "removedNote": "Dit account staat niet meer op een computer. Het gebruik ervan telt hier nog mee.",
     "oldNote": "Gebruik van voordat accounts werden vastgelegd, dus via welk account het ging is niet bekend.",
     "apiNone": "Geen agent denkt nu via de API.",
@@ -22710,6 +22748,8 @@
     "opening": "Openen…",
     "failed": "Kon het nu niet openen. Probeer het zo opnieuw.",
     "adminsOnly": "Alleen de eigenaren en beheerders van de werkruimte beheren het agentes.chat-abonnement.",
+    "platformAiRefused": "Kleine AI-beslissingen mislukken: deze werkruimte heeft het platform-AI van deze maand opgebruikt en je AI-sleutel heeft {{name}} geweigerd. Verhoog het platform-AI in Abonnement en facturatie of sta {{name}} toe op je sleutel.",
+    "platformAiRefusedPhone": "Kleine AI-beslissingen mislukken: deze werkruimte heeft het platform-AI van deze maand opgebruikt en je AI-sleutel heeft {{name}} geweigerd. Sta {{name}} toe op je sleutel.",
     "seeOptions": "Opties bekijken",
     "plan": "Abonnement",
     "planMonth": "{{plan}}, maandelijks",
@@ -26499,6 +26539,13 @@
     "capped": "De spreektijd voor deze maand is op. {{name}} blijft luisteren, maakt notities en antwoordt in de chat. De stem komt terug op {{date}}.",
     "micOff": "Microfoon uit",
     "sharing": "{{name}} deelt het scherm",
+    "roster": {
+      "hand": "Hand opgestoken",
+      "screen": "Deelt het scherm",
+      "camera": "Camera aan",
+      "silenced": "Gedempt voor jou",
+      "quiet": "Mag niet spreken"
+    },
     "captions": "Ondertiteling",
     "ring": {
       "title": "{{name}} belt",

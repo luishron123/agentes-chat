@@ -6,7 +6,7 @@ import { isSafeId } from "@/features/shared/logic";
 /**
  * A message's pictures and videos one under the other, opened from its mosaic in the conversation:
  * `/album?files=<id>@<version>~i,…&r=<shapes>&at=<index>`, with the message it came on (`c` its conversation, `m` the
- * message, `t` its thread) for its words and Reply (`albumRoute`).
+ * message, `t` its thread) for Reply and the lightbox's words (`albumRoute`).
  */
 export default function AlbumRoute() {
   const { files, r, at, c, m, t } = useLocalSearchParams<{

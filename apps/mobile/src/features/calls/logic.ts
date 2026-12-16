@@ -1,3 +1,4 @@
+import { type RosterMark, type RosterVoiceMark, rosterMarks } from "@agenteschat/client/lib/call-roster";
 import type { RippleMode } from "@agenteschat/ui/sky/ripples";
 import { videoClock } from "../files/logic";
 import type {
@@ -159,6 +160,18 @@ export const agentsIn = (call: CallView | undefined) =>
       .filter((p) => p.kind === "agent" && (p.state === "in" || p.state === "joining"))
       .map((p) => p.id),
   );
+
+/** A mark on a face in the call strip: what that device told the server, so people not in the call see it too. */
+export type StripMark = RosterMark | RosterVoiceMark;
+
+/** Who is in a live call, each with their marks: the phone's twin of the web sidebar's roster under a voice channel. */
+export const stripFaces = (call: CallView) =>
+  call.participants
+    .filter((p) => p.state === "in" || p.state === "joining")
+    .map((p) => {
+      const { marks, voice } = rosterMarks(p);
+      return { kind: p.kind, id: p.id, marks: voice ? [...marks, voice] : marks };
+    });
 
 /** The live call in a conversation, if any. */
 export const liveCallIn = (calls: readonly CallView[] | undefined, channelId: string) =>

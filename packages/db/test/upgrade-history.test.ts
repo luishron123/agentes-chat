@@ -23,8 +23,37 @@ test("an installation with cost estimates and threaded hand-offs keeps its histo
     await pg.exec(
       "INSERT INTO organizations (name) VALUES ('Studio'); INSERT INTO channels (org_id, name) SELECT id, 'team' FROM organizations WHERE name = 'Studio'",
     );
+    // An existing installation has already used 0456 for named conversations. The call update
+    // must follow it without changing either SQL file's digest or running one twice.
+    const named = known.findIndex((m) => m.tag === "0456_named_agent_conversations");
+    expect(known[named]).toMatchObject({
+      hash: "3d2e06114459c417bbaa694aff5ddd1f56247dca69f8d748d6058bf9714995f7",
+      when: 1797417889548,
+    });
+    expect(known[named + 1]).toMatchObject({
+      hash: "6c20318a83f1c962c93847c5476ff7d5cb589c5690290a4399413d6992ff60e1",
+      when: 1797430847821,
+    });
+    await migrateInSteps(db, migrationsFolder, named + 1);
+    await pg.exec(`
+      insert into channels (org_id, name, visibility, kind, conversation_id, conversation_revision)
+      select id, 'draft', 'private', 'dm', gen_random_uuid(), 3 from organizations where name = 'Studio';
+      update channels set conversation_id=id, archived_at=now(), conversation_trashed_at=now() where name='draft'
+    `);
     await migrateInSteps(db, migrationsFolder);
     await migrateInSteps(db, migrationsFolder);
+    expect(
+      (
+        await pg.query(`select conversation_revision from channels where name='draft' and id=conversation_id
+        and archived_at is not null and conversation_trashed_at is not null`)
+      ).rows,
+    ).toEqual([{ conversation_revision: 3 }]);
+    await pg.exec(`
+      select mic_on, camera_on, screen_on from call_participants;
+      select retired_at from oauth_clients;
+      select approve_always_off from approvals;
+      select dropped from routing_decisions
+    `);
     const history = await pg.query<{ hash: string; createdAt: number }>(
       'select hash, created_at::float8 as "createdAt" from drizzle.__drizzle_migrations order by created_at, id',
     );

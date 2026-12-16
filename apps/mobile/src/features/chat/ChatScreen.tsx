@@ -80,7 +80,6 @@ import { useKeepPlace } from "./screen/useKeepPlace";
 import { headerFade, LIST_TOP_GAP, nameDropOf } from "./screen/who-logic";
 import { HereReturns, type WorkLine } from "./screen/work-line";
 import { afterLayout } from "./scroll";
-import { createSelecting } from "./selecting";
 import { ThreadLanding, useMarkThreadOpen } from "./thread-open";
 import { withOpacity } from "./turn";
 
@@ -452,8 +451,6 @@ function Chat({
     dir,
     data,
   });
-  // "Select text": the one message whose words are open to select, in place (`SelectingWords`, `SelectingBar`).
-  const [selecting] = useState(createSelecting);
   const {
     canMission,
     canReply,
@@ -496,7 +493,7 @@ function Chat({
     subtitle,
     personDm,
     leavePlace,
-    selecting,
+    quoteText,
     openNewMission,
     openRemind,
     follow,
@@ -991,7 +988,6 @@ function Chat({
                     stoppedRuns={stoppedRuns}
                     stopsMoved={stopsMoved}
                     openedMessages={openedMessages}
-                    selecting={selecting}
                     workLine={workLine}
                     timePull={timePull}
                     timePan={timePan}
@@ -1116,8 +1112,6 @@ function Chat({
                 toEnd={toEnd}
                 floatRest={floatRest}
                 composerFloat={composerFloat}
-                selecting={selecting}
-                onQuoteText={quoteText}
                 composerRef={composerRef}
                 onComposerBoxLayout={onComposerBoxLayout}
                 bottomPad={bottomPad}

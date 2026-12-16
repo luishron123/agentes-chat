@@ -140,6 +140,8 @@ export const APP_PAGES = {
   approvals: "Approvals, waiting and decided",
   proposals: "The Agent improvements filter in the inbox (what changed, why and how to undo it)",
   routines: "Routines",
+  sectors:
+    "Team › Departments (setores): every department with its agents and channels; create, rename, merge or delete one",
   drive: "Drive (files)",
   wiki: "Wiki",
   issues: "Issues",

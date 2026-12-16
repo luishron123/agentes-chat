@@ -1444,7 +1444,6 @@ export const BrainMachine = z
 
 export const AgentBrain = z
   .object({
-    apiModel: z.string().optional(),
     choiceRevision: z.string().optional(),
     modelList: z
       .object({
@@ -1545,6 +1544,10 @@ export const AgentBrain = z
     keyId: z.string().nullable().optional().openapi({
       description:
         "On the API: the workspace's key its calls take now (its own, else its provider's), shown chosen in the picker; null with none or on a plan.",
+    }),
+    apiModel: z.string().nullable().optional().openapi({
+      description:
+        "On the API: the agent's stored model (`auto`, a catalog id, or `custom:<credentialId>:<model>`), shown chosen in the picker; null on a plan or for the right hand's personal view.",
     }),
   })
   .openapi("AgentBrain");

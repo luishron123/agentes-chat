@@ -772,8 +772,6 @@ export interface RightHandWorkspaceAi {
 export interface AgentBrainView {
   /** Discovery describes where the list came from, never a guarantee of the plan's entitlement. */
   modelList?: { source: "catalog" | "key" | "cli"; at?: string; stale?: boolean };
-  /** The agent's API model. The plan's model remains independent, even in automatic mode. */
-  apiModel?: string;
   /** Optimistic concurrency token for a combined API account, model and effort change. */
   choiceRevision?: string;
   agentId: string;
@@ -849,6 +847,11 @@ export interface AgentBrainView {
    * it chosen even when it isn't the default; null with none (the server's own key may serve) or on a plan.
    */
   keyId?: string | null;
+  /**
+   * On the API: the agent's stored model (`auto`, a catalog id, or `custom:<credentialId>:<model>`), so the picker
+   * shows it chosen when reopened; null on a plan or for the right hand's personal view.
+   */
+  apiModel?: string | null;
 }
 
 /** The account part of the brain view. */
@@ -1037,6 +1040,7 @@ function view(
     brain,
     model: brain === "model" ? null : agent.brainModel,
     effectiveModel: brain === "model" ? null : (agent.brainModel ?? defaultBrainModel(brain)),
+    apiModel: brain === "model" ? agent.model : null,
     fallback: false,
     extraUsage: paysExtraUsage(agent, userId),
     computer: machine
@@ -1183,6 +1187,7 @@ async function personalView(db: Database, userId: string, orgId: string, agent: 
   ]);
   return {
     ...view(mine, machine, [], accounts, userId),
+    apiModel: null,
     scope: "mine",
     workspaceAi: fallback,
     // It serves the caller alone: their own computer's sign-in too, as for any agent they own.
@@ -1489,7 +1494,6 @@ export async function getAgentBrain(
         : { source: "catalog" },
     keys,
     keyId: inUse?.id ?? null,
-    ...(brainOf(agent.brain) === "model" ? { apiModel: agent.model } : {}),
     choiceRevision: choiceRevision(access.agent),
     ...(access.scope ? { workspaceAi: await workspaceAi(deps.db, access.agent, userId) } : {}),
   };

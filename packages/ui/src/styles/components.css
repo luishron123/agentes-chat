@@ -4310,6 +4310,130 @@ html:not([data-pointer]) .ac-dialog__navitem:focus-visible {
   color: var(--danger);
 }
 
+/*
+ * A bar with its words inside (FillBar.tsx): its part from the start in a light shade of its tone, the rest a faint
+ * tint of it, hatched where the rest is used up (a plan's window, whose fill is what is left). The words stay ink on
+ * both. A small control's height, its corners 30% of it, the tag at its end inset by a space all round.
+ */
+.ac-fillbar {
+  --fill-c: var(--fill-deep, var(--ink));
+  /* How much of the tone the fill takes: less of plain ink, which reads heavy at a tone's share. */
+  --fill-mix: 32%;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control-h-sm);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--fill-c) 8%, transparent);
+  font-size: var(--text-md);
+  line-height: 20px;
+  color: var(--ink);
+}
+[data-theme="dark"] .ac-fillbar {
+  --fill-c: var(--fill-light, var(--ink));
+}
+.ac-fillbar:not([data-toned], [data-level]) {
+  --fill-mix: 18%;
+}
+/* Near a limit the whole bar takes its level's colour, as a plan meter's bar does: amber, then red. */
+.ac-fillbar[data-level="almost"] {
+  --fill-c: var(--warn);
+}
+.ac-fillbar:is([data-level="critical"], [data-level="limited"]) {
+  --fill-c: var(--danger);
+}
+/* Not known now (a reading too old to trust): dots, as the days still to come are drawn, and no fill. */
+.ac-fillbar[data-unknown] {
+  --dot: color-mix(in srgb, var(--line-strong) 45%, transparent);
+  background: radial-gradient(circle, var(--dot) 0.7px, transparent 0.85px) 0 0 / 4px 4px;
+  color: var(--muted);
+}
+.ac-fillbar__fill {
+  position: absolute;
+  z-index: var(--z-under);
+  top: 0;
+  bottom: 0;
+  left: 0;
+  min-width: 4px;
+  background: color-mix(in srgb, var(--fill-c) var(--fill-mix), transparent);
+}
+/* What is used up, from the fill's end: hatched in its tone, a min-width sliver of the fill never under it. */
+.ac-fillbar__used {
+  position: absolute;
+  z-index: var(--z-under);
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--fill-c) 34%, transparent) 0 1px,
+    transparent 1px 6px
+  );
+}
+/*
+ * Where the time left until it renews stands: a fill past it lasts. A notch at the top and the bottom edge, so it
+ * never runs through the words in the middle.
+ */
+.ac-fillbar__mark {
+  position: absolute;
+  z-index: var(--z-under);
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  translate: -50% 0;
+  background:
+    linear-gradient(var(--ink), var(--ink)) top / 100% var(--space-1h) no-repeat,
+    linear-gradient(var(--ink), var(--ink)) bottom / 100% var(--space-1h) no-repeat;
+}
+.ac-fillbar__words {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ac-fillbar__amount,
+.ac-fillbar__end {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ac-fillbar__end {
+  flex: none;
+  margin-left: auto;
+}
+/* A label at the end, inset by a space from the top, the bottom and the end: its corners the bar's less that space. */
+.ac-fillbar__tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--icon-gap-sm);
+  height: calc(var(--control-h-sm) - 2 * var(--space-1));
+  margin-left: auto;
+  margin-right: calc(var(--space-1) - var(--space-3));
+  padding: 0 var(--space-2);
+  border-radius: calc(var(--radius-md) - var(--space-1));
+  background: var(--raised);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink2);
+}
+/* Each window's bar side by side, as wide as the others, a row of them wrapping when the room runs out. */
+.ac-limitbar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 216px), 1fr));
+  gap: var(--space-2);
+  min-width: 0;
+}
+
 /* A month day by day (UsageDays.tsx): a column per day stacked by source, in 1-px rows; days ahead dotted. */
 .ac-usage-days {
   --dot: color-mix(in srgb, var(--line-strong) 45%, transparent);
@@ -5175,6 +5299,10 @@ html:not([data-pointer]) .ac-details__name:focus-visible {
   /* As far under its line as over the bottom edge. */
   padding: var(--space-3) var(--details-pad);
   border-top: 1px solid var(--line);
+}
+/* A footer whose content renders nothing (a decided request has no decision to offer): no empty band under a line. */
+.ac-details__foot:empty {
+  display: none;
 }
 
 /* Selectable list item in a side list. What people and agents wrote in it (a version's note, a proposal's title) breaks
@@ -8906,6 +9034,30 @@ article.ac-msg[data-bubble-face]:is([data-run="end"], [data-run="solo"]) {
   + .ac-eventpill:not(:has(.ac-btn), .rq-open) {
   margin-top: calc(var(--msg-part-gap) + (var(--pill-line) - var(--control-h-sm)) / 2);
 }
+/* That line, with no bubble behind it, starts where the name does: in the face's lane on the bubbles' words' edge
+   (a grouped row, its name hidden, too), with the face on the name's line past the face. */
+.ac-msg[data-bubble-face]
+  > .ac-msg__body
+  > :is(.ac-msg__bubble-head, .ac-visually-hidden:first-child)
+  + .ac-eventpill:not(.rq-open),
+.ac-msg[data-bubble-face]
+  > .ac-msg__body
+  > :is(.ac-msg__bubble-head, .ac-visually-hidden:first-child)
+  + .ac-tools--away:not([data-open])
+  + .ac-eventpill:not(.rq-open) {
+  padding-inline-start: var(--bubble-x);
+}
+.ac-msg[data-look="bubbles"]:not([data-bubble-face])
+  > .ac-msg__body
+  > .ac-msg__bubble-head:has(> .ac-msg__avatar)
+  + .ac-eventpill:not(.rq-open),
+.ac-msg[data-look="bubbles"]:not([data-bubble-face])
+  > .ac-msg__body
+  > .ac-msg__bubble-head:has(> .ac-msg__avatar)
+  + .ac-tools--away:not([data-open])
+  + .ac-eventpill:not(.rq-open) {
+  padding-inline-start: calc(var(--space-1) + var(--name-face) + var(--space-2));
+}
 .ac-msg__bubble-head {
   --msg-byline-height: max(var(--name-face), var(--msg-line-tight));
   flex-wrap: nowrap;
@@ -9857,8 +10009,9 @@ button.ac-voice__play:active {
   color: var(--ink);
 }
 /*
- * What it says, whole under the wave, 4 under it, as the message's words (ADR 0100, addendum of 2026-12-14): their
- * size, line and ink, on the card's words' edge (12 in, as far as its other side).
+ * What it says, under the wave, 4 under it, as the message's words (ADR 0100, addendum of 2026-12-14): their size,
+ * line and ink, on the card's words' edge (12 in, as far as its other side). Three lines until "Ver mais" opens the
+ * rest (`.ac-voice__more`, there only when the fold hides some at this width).
  */
 .ac-voice__words {
   margin: 0;
@@ -9868,6 +10021,24 @@ button.ac-voice__play:active {
   color: var(--ink);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.ac-voice__words:not([data-open]) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+/* The chat's "Ver mais" (`.msg-clip__more`): the words' own color, its line only on hover, on the words' edge. */
+.ac-voice__more {
+  align-self: flex-start;
+  margin-inline-start: var(--space-1);
+  font-size: var(--text-sm);
+  color: inherit;
+  text-decoration-color: transparent;
+}
+.ac-voice__more > .ac-icon {
+  margin-inline-start: var(--space-1);
 }
 /*
  * In its message's bubble (`bubble`): the bubble is its card, so the player and its words are the bubble's own lines,
@@ -9897,6 +10068,10 @@ button.ac-voice__play:active {
 .ac-voice--bubble :is(.ac-voice__words, .ac-voice__note, .ac-msg__unsent) {
   margin: var(--space-1) 0 0;
   padding: 0;
+}
+.ac-voice--bubble .ac-voice__more {
+  display: block;
+  margin: var(--space-1) 0 0;
 }
 .ac-voice--bubble .ac-voice__words {
   font-size: inherit;

@@ -2448,6 +2448,12 @@
     "moveUp": "위로 이동",
     "moveDown": "아래로 이동",
     "delete": "부서 삭제",
+    "manage": "부서 관리",
+    "merge": "다른 부서와 합치기",
+    "mergeTitle": "{{name}} 부서 합치기",
+    "mergeInto": "합칠 부서",
+    "mergeText": "에이전트와 채널은 고른 부서로 옮겨지고 {{name}} 부서는 삭제돼요.",
+    "mergeAction": "합치기",
     "deleteTitle": "{{name}} 부서를 삭제할까요?",
     "deleteText": "그룹의 에이전트는 부서 없음으로 옮겨져요.",
     "deleteChannels": "그룹의 채널은 채널 목록으로 돌아가요.",
@@ -2842,6 +2848,7 @@
       "supervisorDone_other": "{{sector}}의 에이전트 {{count}}명이 이제 {{name}}에게 보고해요",
       "supervisorCleared_other": "{{sector}}의 에이전트 {{count}}명이 더 이상 감독에게 보고하지 않아요",
       "nobody": "없음",
+      "sameName": "같은 이름의 부서가 있어요.",
       "none": "없음",
       "channels": "채널",
       "routines": "루틴",
@@ -3501,6 +3508,7 @@
       "department": "부서 <b>{{name}}</b> 변경",
       "department_create": "부서 <b>{{name}}</b> 만들기",
       "department_delete": "부서 <b>{{name}}</b> 영구 삭제",
+      "department_merge": "부서 <b>{{name}}</b>을(를) <b>{{into}}</b>에 합치기",
       "duplicate_channel": "메시지 없이 <b>#{{channel}}</b> 복제",
       "my_channel_join": "<b>#{{channel}}</b> 참여",
       "my_channel_leave": "<b>#{{channel}}</b> 나가기",
@@ -4511,6 +4519,7 @@
       "changed_department": "부서 <b>{{name}}</b>을(를) 변경했어요",
       "changed_department_create": "부서 <b>{{name}}</b>을(를) 만들었어요",
       "changed_department_delete": "부서 <b>{{name}}</b>을(를) 삭제했어요",
+      "changed_department_merge": "부서 <b>{{name}}</b>을(를) <b>{{into}}</b>에 합쳤어요",
       "changed_duplicate_channel": "<b>#{{channel}}</b>을(를) 복제했어요",
       "changed_my_channel_join": "<b>#{{channel}}</b>에 참여했어요",
       "changed_my_channel_leave": "<b>#{{channel}}</b>에서 나왔어요",
@@ -5660,7 +5669,18 @@
       "thisRoutine": "이 루틴",
       "noteRoutine": "이제부터 {{routine}}은 값에 상관없이 {{actions}}을 알아서 해요. 이 루틴 밖에서는 계속 물어봐요. 되돌리기: 루틴 설정.",
       "doneRoutine": "승인했어요. {{routine}}은 이제 이걸 묻지 않아요.",
-      "undoRoutine": "되돌리려면 루틴 설정으로 가세요."
+      "undoRoutine": "되돌리려면 루틴 설정으로 가세요.",
+      "several_other": "이 {{count}}건과 앞으로의 같은 요청을 값과 관계없이 승인해요.",
+      "off": {
+        "level": "{{name}}은(는) 항상 묻기로 설정돼 있어요.",
+        "mail": "이메일 작업은 매번 확인을 받아요.",
+        "outside": "웹훅이나 연동 앱에서 온 요청이라 이번 한 번만이에요.",
+        "asked": "{{name}}이(가) 일부러 확인을 요청했어요.",
+        "once": "이 요청은 이번 한 번만 유효해요.",
+        "cover": "다른 사람을 대신하고 있어서 이번 한 번만 승인해요.",
+        "named": "항상 승인은 {{label}}만 할 수 있어요.",
+        "owner": "{{name}}의 담당자가 요청 후에 바뀌었어요."
+      }
     },
     "valueLine": "{{label}}: {{value}}",
     "email": {
@@ -5707,6 +5727,7 @@
     "group": "승인 요청",
     "groupDone": "승인 완료",
     "groupRefused": "요청 거절됨",
+    "runSeeAll_other": "요청 {{count}}건 보기",
     "groupExpired": "요청 만료됨",
     "groupCanceled": "요청 취소됨",
     "approvedBy": "{{name}}님이 승인함 · {{when}}",
@@ -16281,6 +16302,7 @@
         "gitlab": "회사에서 직접 운영하는 GitLab일 때만 입력하세요. 비워 두면 gitlab.com입니다.",
         "git": "git 서버가 있는 곳입니다. 예: https://git.company.com"
       },
+      "addressInvalid": "https:// 주소나 호스트 이름을 사용해 주세요.",
       "tokenHelp": {
         "gitlab": "api와 write_repository 범위가 있는 GitLab 액세스 토큰(개인, 그룹 또는 프로젝트). 서버에만 보관되며 에이전트의 컴퓨터에는 전달되지 않습니다.",
         "bitbucket": "저장소와 풀 리퀘스트 쓰기 권한이 있는 워크스페이스 또는 저장소 액세스 토큰. 본인의 API 토큰을 쓰려면 Atlassian 이메일, 콜론, 토큰 순으로 입력하세요: you@company.com:TOKEN",
@@ -16953,7 +16975,8 @@
       "tooMany": "여기에 들어갈 수 있는 것보다 많아요. 일부를 빼고 다시 시도해 주세요.",
       "fillIn": "빠진 내용을 채우고 다시 시도해 주세요.",
       "checkAddress": "주소를 확인하고 다시 시도해 주세요.",
-      "privateNetwork": "이 주소는 사설 네트워크에 있어요. 공개 주소를 쓰거나, 직접 호스팅하는 서버라면 `OUTBOUND_ALLOW_CIDRS`로 허용해 주세요.",
+      "privateNetwork": "이 주소는 사설 네트워크에 있어요. 공개 주소를 쓰거나, 직접 호스팅하는 서버라면 `OUTBOUND_ALLOW_HOSTS`로 호스트를, `OUTBOUND_ALLOW_CIDRS`로 범위를 허용해 주세요.",
+      "hostNotFound": "agentes.chat을 실행하는 서버가 이 호스트를 찾지 못했어요. 주소를 확인해 주세요. 사설 네트워크에 있다면 그 서버가 호스트를 찾을 수 있어야 하고, `OUTBOUND_ALLOW_HOSTS`로 호스트를, `OUTBOUND_ALLOW_CIDRS`로 범위를 허용해야 해요.",
       "httpNotListed": "https:// 주소를 사용하세요. 자체 호스팅 서버는 운영자가 `OUTBOUND_ALLOW_HOSTS` 또는 `OUTBOUND_ALLOW_CIDRS`에 등록한 사설 호스트에만 http://로 연결합니다.",
       "tooLong": "너무 길어요. 줄이고 다시 시도해 주세요.",
       "updateComputerApp": "컴퓨터의 앱이 너무 오래됐어요. 업데이트하고 다시 시도해 주세요.",
@@ -17377,6 +17400,8 @@
     "agentGroup": {
       "notFound": "이 부서는 더 이상 없어요.",
       "tooMany": "이 워크스페이스에는 이미 부서가 {{max}}개 있어요. 먼저 하나를 삭제하세요.",
+      "nameTaken": "{{name}} 부서가 이미 있어요.",
+      "mergeSelf": "합칠 다른 부서를 고르세요.",
       "ambiguous": "{{name}}(이)라는 부서가 두 개 있어요. 하나의 이름을 바꾼 뒤 다시 시도하세요."
     },
     "rightHand": {
@@ -19595,6 +19620,17 @@
     },
     "details": "자세히 보기",
     "limits": "지금 한도",
+    "bar": {
+      "label": "{{name}}의 한도",
+      "left": "{{percent}} 남음",
+      "budget": "예산",
+      "renews": "{{time}} 후 초기화",
+      "minutes": "{{m}}분",
+      "hours": "{{h}}시간",
+      "hoursMinutes": "{{h}}시간 {{m}}분",
+      "days": "{{d}}일",
+      "daysHours": "{{d}}일 {{h}}시간"
+    },
     "removedNote": "이 계정은 더 이상 어떤 컴퓨터에도 없어요. 사용량은 여기서 계속 집계돼요.",
     "oldNote": "계정을 기록하기 전의 사용량이라 어느 계정을 거쳤는지 알 수 없어요.",
     "apiNone": "지금 API로 생각하는 에이전트가 없어요.",
@@ -21871,6 +21907,8 @@
     "opening": "여는 중…",
     "failed": "지금은 열 수 없어요. 잠시 후 다시 시도하세요.",
     "adminsOnly": "워크스페이스의 agentes.chat 요금제는 소유자와 관리자만 관리할 수 있어요.",
+    "platformAiRefused": "AI의 작은 판단이 실패하고 있어요. 이 워크스페이스는 이번 달 플랫폼 AI를 다 썼고, AI 키가 {{name}}을(를) 거부했어요. 요금제와 결제에서 플랫폼 AI를 늘리거나 키에서 {{name}}을(를) 허용하세요.",
+    "platformAiRefusedPhone": "AI의 작은 판단이 실패하고 있어요. 이 워크스페이스는 이번 달 플랫폼 AI를 다 썼고, AI 키가 {{name}}을(를) 거부했어요. 키에서 {{name}}을(를) 허용하세요.",
     "seeOptions": "옵션 보기",
     "plan": "요금제",
     "planMonth": "{{plan}}, 월간",
@@ -25529,6 +25567,13 @@
     "capped": "이번 달 음성 시간을 다 썼어요. {{name}}은(는) 계속 듣고 메모하며 채팅으로 답해요. 음성은 {{date}}에 돌아와요.",
     "micOff": "마이크 꺼짐",
     "sharing": "{{name}}이(가) 화면을 공유하고 있어요",
+    "roster": {
+      "hand": "손 들기",
+      "screen": "화면 공유 중",
+      "camera": "카메라 켜짐",
+      "silenced": "나에게 음소거됨",
+      "quiet": "말하기 중지됨"
+    },
     "captions": "자막",
     "ring": {
       "title": "{{name}}의 전화",

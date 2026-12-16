@@ -119,6 +119,50 @@ describe("calls in a conversation", () => {
     }
   });
 
+  test("the sidebar's roster: before I join, each one's marks as their device told the server; in the call, the room's and who speaks", async () => {
+    const state = withCall(seedState(), { speaking: [`a:${ADA_ID}`], micOff: ["u:u-walter"], screen: ["u:u-walter"] });
+    state.voiceCalls?.live[0]?.participants.push({
+      kind: "person",
+      id: "u-joao",
+      state: "in",
+      voice: null,
+      micOn: false,
+      cameraOn: true,
+      screenOn: true,
+    });
+    await open(state);
+    const roster = () => document.querySelector<HTMLElement>(".voice-roster");
+    const row = (name: string) =>
+      [...(roster()?.querySelectorAll<HTMLElement>(".voice-roster__row") ?? [])].find((r) =>
+        r.textContent?.includes(name),
+      );
+    // Not in the call: what João's device told the server still shows, as Discord's sidebar does.
+    const joao = row("João");
+    if (!joao) throw new Error("no row for João");
+    expect(within(joao).getByRole("img", { name: "Microfone desligado" })).toBeTruthy();
+    expect(within(joao).getByRole("img", { name: "Compartilhando a tela" })).toBeTruthy();
+    expect(within(joao).getByRole("img", { name: "Câmera ligada" })).toBeTruthy();
+    expect(row("Ada")?.querySelector(".voice-roster__marks")).toBeNull();
+    await click(screen().getByRole("button", { name: "Entrar" }));
+    // Joined, this tab tells the server its own microphone, camera and screen.
+    expect(state.calls.find((c) => c.method === "calls.media")?.args).toEqual([
+      "call-eng",
+      { micOn: true, cameraOn: false, screenOn: false },
+    ]);
+    const me = row("Walter");
+    if (!me) throw new Error("no row for me");
+    expect(within(me).getByRole("img", { name: "Microfone desligado" })).toBeTruthy();
+    expect(within(me).getByRole("img", { name: "Compartilhando a tela" })).toBeTruthy();
+    // The microphone sits in the slot at the row's end; the rest come before it.
+    expect(me.querySelector(".voice-roster__voice [data-mark='micOff']")).not.toBeNull();
+    const ada = row("Ada");
+    expect(ada?.hasAttribute("data-speaking")).toBe(true);
+    expect(ada?.querySelector(".voice-roster__face [data-speaking]")).not.toBeNull();
+    // Nothing to mark: the slot is still there, empty, so a mark coming never moves the name.
+    expect(ada?.querySelector(".voice-roster__voice")?.childElementCount).toBe(0);
+    expect(me.hasAttribute("data-speaking")).toBe(false);
+  });
+
   test("at the month's voice cap: the muted mark tells why and when voice comes back", async () => {
     await open(withCall(seedState(), { capped: true }));
     await click(screen().getByRole("button", { name: "Entrar" }));

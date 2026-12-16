@@ -6,14 +6,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { useRealtime } from "@/providers/realtime";
-import { Button, FacePile, type HeaderMenuItem, Text, useTheme, useToast } from "@/ui";
+import { Button, type HeaderMenuItem, Icon, type IconName, Text, useTheme, useToast } from "@/ui";
 import { router } from "@/ui/navigation";
 import { SPACE } from "@/ui/rhythm";
 import { Face } from "../shared/Face";
-import { useMeId, useOrgId } from "../shared/hooks";
-import { liveCallIn, offersCall, ringEventOf } from "./logic";
+import { useDirectory, useMeId, useOrgId } from "../shared/hooks";
+import { liveCallIn, offersCall, ringEventOf, type StripMark, stripFaces } from "./logic";
 import { callKeys, useCallPresence, useCalls, useCallsAvailable, useLiveCalls } from "./queries";
 import { callNow, joinCall, useCallSession } from "./session";
+import type { CallView } from "./types";
 
 /** Where a call happens, in words: a channel's name, or who a DM is with. */
 export function useCallPlace(channelId: string | undefined): string {
@@ -134,10 +135,6 @@ export function useCallEntry(o: {
   };
 }
 
-/** Faces the strip over the composer shows before "+N", and their size. */
-const STRIP_FACES = 4;
-const STRIP_FACE = 22;
-
 /**
  * Over the composer, while a call is on in this conversation: who is in it, and Join (or Back to the call when this
  * phone is in it). Null when there is none.
@@ -152,18 +149,15 @@ export function useCallStrip(channelId: string, enabled: boolean) {
   return useMemo(() => {
     if (!enabled || !available || !live) return null;
     const mine = session?.callId === live.id && session.status !== "ended";
-    const inCall = live.participants.filter((p) => p.state === "in");
-    const faces = inCall.slice(0, STRIP_FACES);
+    const count = live.participants.filter((p) => p.state === "in").length;
     return (
       <View style={[styles.strip, { backgroundColor: colors.raised, borderColor: colors.line }]}>
-        <FacePile size={STRIP_FACE} ground={colors.raised} more={inCall.length - faces.length}>
-          {faces.map((p) => (
-            <Face key={`${p.kind}:${p.id}`} who={{ type: p.kind, id: p.id }} size={STRIP_FACE} live={false} />
-          ))}
-        </FacePile>
-        <Text variant="subhead" numberOfLines={2} style={styles.stripWords}>
-          {t("mobile.phoneCall.liveHere", { count: inCall.length })}
-        </Text>
+        <View style={styles.stripWords}>
+          <Text variant="subhead" numberOfLines={2}>
+            {t("mobile.phoneCall.liveHere", { count })}
+          </Text>
+          <StripFaces call={live} />
+        </View>
         <Button
           variant="primary"
           size="sm"
@@ -174,6 +168,60 @@ export function useCallStrip(channelId: string, enabled: boolean) {
       </View>
     );
   }, [enabled, available, live, session, colors, t, pending, start, channelId]);
+}
+
+const MARK_ICON: Record<StripMark, IconName> = {
+  hand: "flag",
+  screen: "present",
+  camera: "video",
+  silenced: "mute",
+  micOff: "micOff",
+  quiet: "micOff",
+  capped: "micOff",
+};
+const FACE = 28;
+const MARK = 14;
+
+/**
+ * Who is in the call, each face with small marks under it (a shared screen, a camera on, the microphone off), as their
+ * devices told the server: the twin of the web sidebar's roster, for someone who hasn't joined.
+ */
+function StripFaces({ call }: { call: CallView }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const dir = useDirectory();
+  return (
+    <View style={styles.faces}>
+      {stripFaces(call).map((p) => {
+        const who = { type: p.kind, id: p.id };
+        const name = dir.nameOf(who);
+        const said = p.marks.map((m) =>
+          m === "micOff"
+            ? t("call.micOff")
+            : m === "capped"
+              ? t("mobile.phoneCall.capMark", { name })
+              : t(`call.roster.${m}`),
+        );
+        return (
+          <View
+            key={`${p.kind}:${p.id}`}
+            accessible
+            accessibilityLabel={[name, ...said].join(", ")}
+            style={styles.face}
+          >
+            <Face who={who} size={FACE} live={false} />
+            {p.marks.length ? (
+              <View style={[styles.marks, { backgroundColor: colors.raised, borderColor: colors.line }]}>
+                {p.marks.map((m) => (
+                  <Icon key={m} name={MARK_ICON[m]} size={MARK} color={colors.muted} />
+                ))}
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
+    </View>
+  );
 }
 
 /**
@@ -211,5 +259,15 @@ const styles = StyleSheet.create({
     paddingVertical: SPACE[2],
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  stripWords: { flex: 1, minWidth: 0 },
+  stripWords: { flex: 1, minWidth: 0, gap: SPACE[2] },
+  faces: { flexDirection: "row", flexWrap: "wrap", gap: SPACE[3] },
+  face: { alignItems: "center" },
+  marks: {
+    flexDirection: "row",
+    gap: SPACE[1],
+    marginTop: -SPACE[2],
+    padding: SPACE[1],
+    borderRadius: SPACE[3],
+    borderWidth: StyleSheet.hairlineWidth,
+  },
 });

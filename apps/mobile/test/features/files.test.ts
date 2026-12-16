@@ -9,6 +9,7 @@ import { localRatio } from "../../src/features/files/local-files";
 import {
   ALBUM_TALLEST,
   albumCounts,
+  albumEdge,
   albumItemHeight,
   albumOffsets,
   albumRoute,
@@ -1100,5 +1101,12 @@ describe("an album's own screen", () => {
   test("counts its pictures and videos", () => {
     expect(albumCounts(["image", "video", undefined, "image"])).toEqual({ photos: 3, videos: 1 });
     expect(albumCounts(["video", "video"])).toEqual({ photos: 0, videos: 2 });
+  });
+
+  test("fades under the bar down to where the first item rests, the status bar held", () => {
+    // The bar 106 tall with a 62-point status bar, the first item 8 under it: the band ends on the item's top edge.
+    expect(albumEdge(106, 62, 8)).toEqual({ band: 114, hold: 62 / 114 });
+    expect(albumEdge(0, 62, 8)).toBeNull();
+    expect(albumEdge(40, 62, 8)?.hold).toBe(1);
   });
 });

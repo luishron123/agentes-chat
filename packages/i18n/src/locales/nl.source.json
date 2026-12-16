@@ -6282,6 +6282,24 @@
   "agentGroups.delete": {
     "value": "Delete department"
   },
+  "agentGroups.manage": {
+    "value": "Manage departments"
+  },
+  "agentGroups.merge": {
+    "value": "Merge into another"
+  },
+  "agentGroups.mergeTitle": {
+    "value": "Merge the department {{name}}"
+  },
+  "agentGroups.mergeInto": {
+    "value": "Merge into"
+  },
+  "agentGroups.mergeText": {
+    "value": "Its agents and channels move to the department you pick, and {{name}} is deleted."
+  },
+  "agentGroups.mergeAction": {
+    "value": "Merge"
+  },
   "agentGroups.deleteTitle": {
     "value": "Delete the department {{name}}?"
   },
@@ -7286,6 +7304,9 @@
   },
   "team.sectors.nobody": {
     "value": "Nobody"
+  },
+  "team.sectors.sameName": {
+    "value": "Another department has this name."
   },
   "team.sectors.none": {
     "value": "None"
@@ -9050,6 +9071,9 @@
   },
   "rightHand.action.department_delete": {
     "value": "Delete the department <b>{{name}}</b> for good"
+  },
+  "rightHand.action.department_merge": {
+    "value": "Merge the department <b>{{name}}</b> into <b>{{into}}</b>"
   },
   "rightHand.action.duplicate_channel": {
     "value": "Duplicate <b>#{{channel}}</b>, without its messages"
@@ -11510,6 +11534,9 @@
   },
   "agentActions.workspace.changed_department_delete": {
     "value": "Deleted the department <b>{{name}}</b>"
+  },
+  "agentActions.workspace.changed_department_merge": {
+    "value": "Merged the department <b>{{name}}</b> into <b>{{into}}</b>"
   },
   "agentActions.workspace.changed_duplicate_channel": {
     "value": "Duplicated <b>#{{channel}}</b>"
@@ -14465,6 +14492,36 @@
   "approval.always.undoRoutine": {
     "value": "To undo it, go to the routine's settings."
   },
+  "approval.always.several": {
+    "value": {
+      "one": "Approves this one and the next ones, with any values.",
+      "other": "Approves these {{count}} and the next ones, with any values."
+    }
+  },
+  "approval.always.off.level": {
+    "value": "{{name}} is set to Always ask."
+  },
+  "approval.always.off.mail": {
+    "value": "Email actions ask every time."
+  },
+  "approval.always.off.outside": {
+    "value": "This came from a webhook or an integrated app: this time only."
+  },
+  "approval.always.off.asked": {
+    "value": "{{name}} asked for this on purpose."
+  },
+  "approval.always.off.once": {
+    "value": "This request is for this time only."
+  },
+  "approval.always.off.cover": {
+    "value": "Covering for someone, you approve this time only."
+  },
+  "approval.always.off.named": {
+    "value": "Only {{label}} can always approve this."
+  },
+  "approval.always.off.owner": {
+    "value": "{{name}} changed hands after asking."
+  },
   "approval.valueLine": {
     "value": "{{label}}: {{value}}"
   },
@@ -14581,6 +14638,12 @@
   },
   "approval.groupRefused": {
     "value": "Request refused"
+  },
+  "approval.runSeeAll": {
+    "value": {
+      "one": "See the request",
+      "other": "See the {{count}} requests"
+    }
   },
   "approval.groupExpired": {
     "value": "Request expired"
@@ -41372,6 +41435,9 @@
   "connectFlow.git.addressHelp.git": {
     "value": "Where the git server is, like https://git.company.com."
   },
+  "connectFlow.git.addressInvalid": {
+    "value": "Use an https:// address or a host name."
+  },
   "connectFlow.git.tokenHelp.gitlab": {
     "value": "A GitLab access token (personal, group or project) with the api and write_repository scopes. It stays on the server: agents' computers never get it."
   },
@@ -42951,7 +43017,10 @@
     "value": "Check the address and try again."
   },
   "errors.said.privateNetwork": {
-    "value": "This address is on a private network. Use a public address, or on a self-hosted server allow it with `OUTBOUND_ALLOW_CIDRS`."
+    "value": "This address is on a private network. Use a public address, or on a self-hosted server allow the host with `OUTBOUND_ALLOW_HOSTS` or its range with `OUTBOUND_ALLOW_CIDRS`."
+  },
+  "errors.said.hostNotFound": {
+    "value": "The server running agentes.chat couldn't resolve this host. Check the address. If it is on a private network, that server must be able to resolve it, and the host or its range must be allowed with `OUTBOUND_ALLOW_HOSTS` or `OUTBOUND_ALLOW_CIDRS`."
   },
   "errors.said.httpNotListed": {
     "value": "Use an https:// address. A self-hosted server reaches http:// only on private hosts its operator lists in `OUTBOUND_ALLOW_HOSTS` or `OUTBOUND_ALLOW_CIDRS`."
@@ -44014,6 +44083,12 @@
   },
   "errors.agentGroup.tooMany": {
     "value": "This workspace already has {{max}} departments. Delete one first."
+  },
+  "errors.agentGroup.nameTaken": {
+    "value": "There is already a department called {{name}}."
+  },
+  "errors.agentGroup.mergeSelf": {
+    "value": "Pick another department to merge into."
   },
   "errors.agentGroup.ambiguous": {
     "value": "Two departments are called {{name}}. Rename one of them, then try again."
@@ -49678,6 +49753,33 @@
   "usageOverview.limits": {
     "value": "Limits now"
   },
+  "usageOverview.bar.label": {
+    "value": "Limits of {{name}}"
+  },
+  "usageOverview.bar.left": {
+    "value": "{{percent}} left"
+  },
+  "usageOverview.bar.budget": {
+    "value": "Budget"
+  },
+  "usageOverview.bar.renews": {
+    "value": "renews in {{time}}"
+  },
+  "usageOverview.bar.minutes": {
+    "value": "{{m}} min"
+  },
+  "usageOverview.bar.hours": {
+    "value": "{{h}} h"
+  },
+  "usageOverview.bar.hoursMinutes": {
+    "value": "{{h}} h {{m}} min"
+  },
+  "usageOverview.bar.days": {
+    "value": "{{d}} d"
+  },
+  "usageOverview.bar.daysHours": {
+    "value": "{{d}} d {{h}} h"
+  },
   "usageOverview.removedNote": {
     "value": "This account is no longer on any computer. Its usage still counts here."
   },
@@ -55125,6 +55227,12 @@
   },
   "billing.adminsOnly": {
     "value": "Only the workspace's owners and admins manage its agentes.chat plan."
+  },
+  "billing.platformAiRefused": {
+    "value": "Small AI decisions are failing: this workspace used its platform AI for the month and your AI key refused {{name}}. Raise the platform AI in Plan and billing, or allow {{name}} on your key."
+  },
+  "billing.platformAiRefusedPhone": {
+    "value": "Small AI decisions are failing: this workspace used its platform AI for the month and your AI key refused {{name}}. Allow {{name}} on your key."
   },
   "billing.seeOptions": {
     "value": "See options"
@@ -64115,6 +64223,21 @@
   },
   "call.sharing": {
     "value": "{{name}} is sharing the screen"
+  },
+  "call.roster.hand": {
+    "value": "Hand raised"
+  },
+  "call.roster.screen": {
+    "value": "Sharing their screen"
+  },
+  "call.roster.camera": {
+    "value": "Camera on"
+  },
+  "call.roster.silenced": {
+    "value": "Muted for you"
+  },
+  "call.roster.quiet": {
+    "value": "Stopped from speaking"
   },
   "call.captions": {
     "value": "Captions"

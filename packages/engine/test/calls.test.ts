@@ -5,6 +5,7 @@ import {
   applyVoiceEvents,
   type CallRecapCard,
   type CallsEngine,
+  callMedia,
   callPresence,
   callRecapOf,
   callsAvailable,
@@ -16,6 +17,7 @@ import {
   endpointPricesFromUsd,
   failCallRecap,
   forgetVoiceConfig,
+  getCall,
   IDLE_END_MS,
   insertMessage,
   inviteAgent,
@@ -27,6 +29,7 @@ import {
   RING_MS,
   ringTimedOut,
   STALE_END_MS,
+  setCallMedia,
   spokenRunEnded,
   startOrJoinCall,
   sweepCalls,
@@ -104,6 +107,52 @@ test("a call starts once per conversation: the next person joins it, and it ends
   const [ended] = await f.db.select().from(schema.calls).where(eq(schema.calls.id, first.call.id));
   expect([ended?.state, ended?.endReason]).toEqual(["ended", "empty"]);
   expect(voice.rooms.has(first.call.id)).toBe(false);
+});
+
+test("each one's microphone, camera and screen reach the call's view for the sidebar, and go when they leave", async () => {
+  const room = await channel("standup-media");
+  await f.db.insert(schema.channelMembers).values({ orgId: f.org.id, channelId: room.id, agentId: f.agent.id });
+  const bia = await addMember(f.db, f.org.id, "member", "bia-media");
+  await f.db.insert(schema.channelMembers).values({ orgId: f.org.id, channelId: room.id, userId: bia.id });
+  const { call } = await startOrJoinCall(calls, f.owner.id, f.org.id, room.id);
+  await startOrJoinCall(calls, bia.id, f.org.id, room.id);
+  voice.setAgentAnswer({ state: "joined" });
+  await inviteAgent(calls, f.owner.id, f.org.id, call.id, f.agent.id);
+  const seen = async (id: string) =>
+    (await getCall(calls, bia.id, f.org.id, call.id)).participants.find((p) => p.id === id);
+  expect(await seen(f.owner.id)).toMatchObject({ micOn: null, cameraOn: null, screenOn: null });
+
+  await callMedia(calls, f.owner.id, f.org.id, call.id, { micOn: false, cameraOn: true, screenOn: true });
+  expect(await seen(f.owner.id)).toMatchObject({ micOn: false, cameraOn: true, screenOn: true });
+  // The voice service says an agent's, from its seat.
+  await applyVoiceEvents(calls, [
+    {
+      id: "m1",
+      type: "media",
+      callId: call.id,
+      identity: `a:${f.agent.id}`,
+      micOn: true,
+      cameraOn: true,
+      screenOn: false,
+    },
+  ]);
+  expect(await seen(f.agent.id)).toMatchObject({ micOn: true, cameraOn: true, screenOn: false });
+  // The same again changes nothing.
+  expect(
+    await setCallMedia(
+      f.db,
+      call.id,
+      { kind: "person", id: f.owner.id },
+      { micOn: false, cameraOn: true, screenOn: true },
+    ),
+  ).toBe(false);
+
+  await leaveCall(calls, f.owner.id, f.org.id, call.id);
+  expect(await seen(f.owner.id)).toMatchObject({ state: "left", micOn: null, cameraOn: null, screenOn: null });
+  // Out of the call, nothing a device says sticks.
+  await callMedia(calls, f.owner.id, f.org.id, call.id, { micOn: true, cameraOn: true, screenOn: true });
+  expect(await seen(f.owner.id)).toMatchObject({ micOn: null });
+  await endCall(calls, call.id, "empty");
 });
 
 test("no calls where the voice service doesn't serve the workspace, or the workspace is held", async () => {

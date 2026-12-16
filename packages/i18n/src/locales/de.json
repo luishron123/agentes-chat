@@ -2532,6 +2532,12 @@
     "moveUp": "Nach oben",
     "moveDown": "Nach unten",
     "delete": "Abteilung löschen",
+    "manage": "Abteilungen verwalten",
+    "merge": "Mit einer anderen zusammenlegen",
+    "mergeTitle": "Abteilung {{name}} zusammenlegen",
+    "mergeInto": "Zusammenlegen mit",
+    "mergeText": "Ihre Agenten und Kanäle kommen in die gewählte Abteilung, und {{name}} wird gelöscht.",
+    "mergeAction": "Zusammenlegen",
     "deleteTitle": "Die Abteilung {{name}} löschen?",
     "deleteText": "Ihre Agenten kommen zu Keine Abteilung.",
     "deleteChannels": "Ihre Kanäle kommen zurück zu Kanäle.",
@@ -2954,6 +2960,7 @@
       "supervisorCleared_one": "{{count}} Agent von {{sector}} berichtet keinem Supervisor mehr",
       "supervisorCleared_other": "{{count}} Agenten von {{sector}} berichten keinem Supervisor mehr",
       "nobody": "Niemand",
+      "sameName": "Eine andere Abteilung hat diesen Namen.",
       "none": "Keine",
       "channels": "Kanäle",
       "routines": "Routinen",
@@ -3648,6 +3655,7 @@
       "department": "Abteilung <b>{{name}}</b> ändern",
       "department_create": "Abteilung <b>{{name}}</b> erstellen",
       "department_delete": "Abteilung <b>{{name}}</b> endgültig löschen",
+      "department_merge": "Abteilung <b>{{name}}</b> mit <b>{{into}}</b> zusammenlegen",
       "duplicate_channel": "<b>#{{channel}}</b> ohne Nachrichten duplizieren",
       "my_channel_join": "<b>#{{channel}}</b> beitreten",
       "my_channel_leave": "<b>#{{channel}}</b> verlassen",
@@ -4704,6 +4712,7 @@
       "changed_department": "Abteilung <b>{{name}}</b> geändert",
       "changed_department_create": "Abteilung <b>{{name}}</b> erstellt",
       "changed_department_delete": "Abteilung <b>{{name}}</b> gelöscht",
+      "changed_department_merge": "Abteilung <b>{{name}}</b> mit <b>{{into}}</b> zusammengelegt",
       "changed_duplicate_channel": "<b>#{{channel}}</b> dupliziert",
       "changed_my_channel_join": "Dich zu <b>#{{channel}}</b> hinzugefügt",
       "changed_my_channel_leave": "Dich aus <b>#{{channel}}</b> entfernt",
@@ -5893,7 +5902,19 @@
       "thisRoutine": "Diese Routine",
       "noteRoutine": "{{routine}} erledigt das ab jetzt selbstständig, mit beliebigen Werten: {{actions}}. Außerhalb dieser Routine wird weiter gefragt. Rückgängig machen: in den Einstellungen der Routine.",
       "doneRoutine": "Freigegeben. {{routine}} fragt danach nicht mehr.",
-      "undoRoutine": "Zum Rückgängigmachen geh in die Einstellungen der Routine."
+      "undoRoutine": "Zum Rückgängigmachen geh in die Einstellungen der Routine.",
+      "several_one": "Gibt diese und die nächsten frei, mit beliebigen Werten.",
+      "several_other": "Gibt diese {{count}} und die nächsten frei, mit beliebigen Werten.",
+      "off": {
+        "level": "{{name}} steht auf Immer fragen.",
+        "mail": "E-Mail-Aktionen brauchen jedes Mal dein OK.",
+        "outside": "Kam über einen Webhook oder eine verbundene App: nur dieses Mal.",
+        "asked": "{{name}} hat bewusst um dieses OK gebeten.",
+        "once": "Diese Anfrage gilt nur dieses Mal.",
+        "cover": "Als Vertretung gibst du nur dieses Mal frei.",
+        "named": "Immer freigeben gibt es nur für {{label}}.",
+        "owner": "{{name}} hat nach der Anfrage eine andere verantwortliche Person."
+      }
     },
     "valueLine": "{{label}}: {{value}}",
     "email": {
@@ -5940,6 +5961,8 @@
     "group": "Freigabeanfrage",
     "groupDone": "Freigabe erledigt",
     "groupRefused": "Anfrage abgelehnt",
+    "runSeeAll_one": "Anfrage ansehen",
+    "runSeeAll_other": "Alle {{count}} Anfragen ansehen",
     "groupExpired": "Anfrage abgelaufen",
     "groupCanceled": "Anfrage abgebrochen",
     "approvedBy": "Freigegeben von {{name}} · {{when}}",
@@ -16914,6 +16937,7 @@
         "gitlab": "Nur für ein GitLab, das dein Unternehmen selbst betreibt. Leer gelassen ist es gitlab.com.",
         "git": "Wo der Git-Server liegt, zum Beispiel https://git.company.com."
       },
+      "addressInvalid": "Nutze eine https://-Adresse oder einen Hostnamen.",
       "tokenHelp": {
         "gitlab": "Ein GitLab-Zugriffstoken (persönlich, für Gruppe oder Projekt) mit den Scopes api und write_repository. Es bleibt auf dem Server: Die Computer der Agenten bekommen es nie.",
         "bitbucket": "Ein Zugriffstoken für Workspace oder Repository mit Schreibrechten für Repositorys und Pull Requests. Mit deinem eigenen API-Token gibst du deine Atlassian-E-Mail, einen Doppelpunkt und das Token ein: you@company.com:TOKEN.",
@@ -17604,7 +17628,8 @@
       "tooMany": "Das ist mehr, als hier passt. Entferne etwas und versuch es noch einmal.",
       "fillIn": "Füll aus, was fehlt, und versuch es noch einmal.",
       "checkAddress": "Prüf die Adresse und versuch es noch einmal.",
-      "privateNetwork": "Diese Adresse liegt in einem privaten Netzwerk. Nutz eine öffentliche Adresse oder erlaube sie auf einem selbst gehosteten Server mit `OUTBOUND_ALLOW_CIDRS`.",
+      "privateNetwork": "Diese Adresse liegt in einem privaten Netzwerk. Nutz eine öffentliche Adresse oder erlaube sie auf einem selbst gehosteten Server mit `OUTBOUND_ALLOW_HOSTS` für den Host oder `OUTBOUND_ALLOW_CIDRS` für den Bereich.",
+      "hostNotFound": "Der Server, auf dem agentes.chat läuft, konnte diesen Host nicht auflösen. Prüf die Adresse. Liegt er in einem privaten Netzwerk, muss dieser Server ihn auflösen können, und Host oder Bereich müssen mit `OUTBOUND_ALLOW_HOSTS` oder `OUTBOUND_ALLOW_CIDRS` erlaubt sein.",
       "httpNotListed": "Nutz eine https://-Adresse. Ein selbst gehosteter Server erreicht http:// nur auf privaten Hosts, die sein Betreiber in `OUTBOUND_ALLOW_HOSTS` oder `OUTBOUND_ALLOW_CIDRS` einträgt.",
       "tooLong": "Das ist zu lang. Kürz es und versuch es noch einmal.",
       "updateComputerApp": "Die App auf dem Computer ist dafür zu alt. Aktualisiere sie und versuch es noch einmal.",
@@ -18029,6 +18054,8 @@
     "agentGroup": {
       "notFound": "Diese Abteilung gibt es nicht mehr.",
       "tooMany": "Dieser Workspace hat schon {{max}} Abteilungen. Lösch zuerst eine.",
+      "nameTaken": "Es gibt schon eine Abteilung namens {{name}}.",
+      "mergeSelf": "Wähl eine andere Abteilung zum Zusammenlegen.",
       "ambiguous": "Zwei Abteilungen heißen {{name}}. Benenne eine davon um und versuch es noch einmal."
     },
     "rightHand": {
@@ -20283,6 +20310,17 @@
     },
     "details": "Details ansehen",
     "limits": "Limits jetzt",
+    "bar": {
+      "label": "Limits von {{name}}",
+      "left": "{{percent}} übrig",
+      "budget": "Budget",
+      "renews": "setzt sich in {{time}} zurück",
+      "minutes": "{{m}} Min.",
+      "hours": "{{h}} Std.",
+      "hoursMinutes": "{{h}} Std. {{m}} Min.",
+      "days": "{{d}} T.",
+      "daysHours": "{{d}} T. {{h}} Std."
+    },
     "removedNote": "Dieses Konto ist auf keinem Computer mehr. Seine Nutzung zählt hier weiter.",
     "oldNote": "Nutzung aus der Zeit, bevor Konten erfasst wurden, daher ist nicht bekannt, über welches Konto sie lief.",
     "apiNone": "Derzeit denkt kein Agent über die API.",
@@ -22591,6 +22629,8 @@
     "opening": "Wird geöffnet…",
     "failed": "Konnte gerade nicht geöffnet werden. Versuch es gleich noch einmal.",
     "adminsOnly": "Nur Inhaber und Admins des Workspace verwalten seinen agentes.chat-Tarif.",
+    "platformAiRefused": "Kleine KI-Entscheidungen schlagen fehl: Dieser Workspace hat seine Plattform-KI für den Monat aufgebraucht und dein KI-Schlüssel hat {{name}} abgelehnt. Erhöhe die Plattform-KI unter Tarif und Abrechnung oder erlaube {{name}} für deinen Schlüssel.",
+    "platformAiRefusedPhone": "Kleine KI-Entscheidungen schlagen fehl: Dieser Workspace hat seine Plattform-KI für den Monat aufgebraucht und dein KI-Schlüssel hat {{name}} abgelehnt. Erlaube {{name}} für deinen Schlüssel.",
     "seeOptions": "Optionen ansehen",
     "plan": "Tarif",
     "planMonth": "{{plan}}, monatlich",
@@ -26320,6 +26360,13 @@
     "capped": "Die Sprechzeit für diesen Monat ist aufgebraucht. {{name}} hört weiter zu, macht Notizen und antwortet im Chat. Die Stimme ist am {{date}} wieder da.",
     "micOff": "Mikrofon aus",
     "sharing": "{{name}} teilt den Bildschirm",
+    "roster": {
+      "hand": "Hand gehoben",
+      "screen": "Teilt den Bildschirm",
+      "camera": "Kamera an",
+      "silenced": "Für dich stummgeschaltet",
+      "quiet": "Darf nicht sprechen"
+    },
     "captions": "Untertitel",
     "ring": {
       "title": "{{name}} ruft an",

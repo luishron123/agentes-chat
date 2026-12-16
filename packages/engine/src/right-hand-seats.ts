@@ -3,6 +3,7 @@ import { and, asc, type Database, desc, type Executor, eq, isNotNull, isNull, sc
 import { getAgentCached, workspaceHomeId } from "./agents";
 import { fedByWebhook, fromApp, runAuthorityById, UUID } from "./authority";
 import { BROWSER_SCOPE, DESKTOP_SCOPE } from "./browser/types";
+import { conversationScope } from "./conversation-scope";
 import { ForbiddenError, NotFoundError } from "./errors";
 import type { MachineCaller } from "./machine-hub";
 import { can, getMembership } from "./organizations";
@@ -631,8 +632,14 @@ export async function machineScope(
   machineId: string,
 ): Promise<AgentScope> {
   const agent = await getAgentCached(ctx.db, ctx.orgId, ctx.agentId);
+  const conversationId = ctx.channelId && (await conversationScope(ctx.db, ctx.orgId, ctx.channelId));
   if (!isRightHand(agent)) {
-    return { id: ctx.agentId, handle: agent?.handle ?? "agent", ...(agent?.name ? { name: agent.name } : {}) };
+    return {
+      id: ctx.agentId,
+      handle: agent?.handle ?? "agent",
+      ...(agent?.name ? { name: agent.name } : {}),
+      ...(conversationId ? { conversationId } : {}),
+    };
   }
   const owner =
     agent && ctx.channelId
@@ -654,7 +661,7 @@ export async function machineScope(
   );
   if (!seat.ok) throw new (await sandbox()).SandboxUnavailableError(seat.message);
   if (!seat.scope) throw new (await sandbox()).SandboxUnavailableError(NO_SEAT_MESSAGE);
-  return seat.scope;
+  return conversationId ? { ...seat.scope, conversationId } : seat.scope;
 }
 
 /**

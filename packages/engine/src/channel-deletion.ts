@@ -63,6 +63,9 @@ const {
 
 /** The job that purges a deleted channel's contents (`purgeChannel`). */
 export const CHANNEL_DELETE_JOB = "channel.delete";
+// A worker from before named trash existed would cascade a channel deletion to private board tasks
+// and Drive files. Never send it a job it can mistake for that operation during a rolling update.
+export const CONVERSATION_DELETE_JOB = "conversation.purge";
 
 export const deletedChannelName = (channelId: string) => `deleted-${channelId}`;
 
@@ -108,14 +111,15 @@ export async function markChannelDeleted(tx: Executor, orgId: string, channelId:
       name: deletedChannelName(channelId),
       groupId: null,
     })
-    .where(and(eq(channels.id, channelId), isNull(channels.deletedAt)))
-    .returning({ id: channels.id });
+    .where(and(eq(channels.id, channelId), eq(channels.orgId, orgId), isNull(channels.deletedAt)))
+    .returning({ id: channels.id, type: channels.kind, scope: channels.conversationId });
   if (!gone) return false;
+  const kind = gone.type === "dm" && gone.scope ? CONVERSATION_DELETE_JOB : CHANNEL_DELETE_JOB;
   await enqueue(tx, {
     orgId,
-    kind: CHANNEL_DELETE_JOB,
+    kind,
     payload: { channelId },
-    dedupeKey: `${CHANNEL_DELETE_JOB}:${channelId}`,
+    dedupeKey: `${kind}:${channelId}`,
   });
   return true;
 }
@@ -167,10 +171,18 @@ export async function purgeChannel(
 ) {
   const { db } = deps;
   const [channel] = await db
-    .select({ deletedAt: channels.deletedAt, visibility: channels.visibility })
+    .select({
+      deletedAt: channels.deletedAt,
+      visibility: channels.visibility,
+      kind: channels.kind,
+      scope: channels.conversationId,
+    })
     .from(channels)
     .where(and(eq(channels.id, channelId), eq(channels.orgId, orgId)));
   if (!channel?.deletedAt) return;
+  // Emptying a private chat removes its transcript, not the person's board or Drive.
+  // Keep the membership rows backing their existing permissions. Never detach them to workspace scope.
+  const named = channel.kind === "dm" && !!channel.scope;
   // Each person's inbox loses what pointed at it, live; approvals go with the rest below.
   const told = await db
     .selectDistinct({ userId: notifications.userId })
@@ -194,7 +206,15 @@ export async function purgeChannel(
     await tx
       .delete(searchDocuments)
       .where(and(eq(searchDocuments.kind, "context_item"), inArray(searchDocuments.sourceId, memory)));
-    await tx.delete(searchDocuments).where(and(eq(searchDocuments.orgId, orgId), inChannel));
+    await tx
+      .delete(searchDocuments)
+      .where(
+        and(
+          eq(searchDocuments.orgId, orgId),
+          inChannel,
+          named ? sql`${searchDocuments.kind} not in ('issue', 'file')` : undefined,
+        ),
+      );
     await tx
       .delete(contextItems)
       .where(and(eq(contextItems.orgId, orgId), sql`${channelId}::uuid = any(${contextItems.channelIds})`));
@@ -203,7 +223,13 @@ export async function purgeChannel(
     await tx
       .update(artifacts)
       .set({ deletedAt: sql`least(coalesce(${artifacts.deletedAt}, ${gone}::timestamptz), ${gone}::timestamptz)` })
-      .where(and(eq(artifacts.orgId, orgId), eq(artifacts.channelId, channelId)));
+      .where(
+        and(
+          eq(artifacts.orgId, orgId),
+          eq(artifacts.channelId, channelId),
+          named ? eq(artifacts.inDrive, false) : undefined,
+        ),
+      );
     await tx
       .update(approvals)
       .set({ status: "canceled", decidedAt: new Date() })
@@ -215,7 +241,7 @@ export async function purgeChannel(
     if (channel.visibility === "public") {
       const kept = await tx.update(issues).set({ channelId: null }).where(itsIssues).returning({ id: issues.id });
       for (const issue of kept) await enqueueIndex(tx, { orgId, kind: "issue", sourceId: issue.id });
-    } else {
+    } else if (!named) {
       await tx.delete(issues).where(itsIssues);
     }
     for (const table of [
@@ -226,7 +252,7 @@ export async function purgeChannel(
       threadFollows,
       threadReads,
       channelReads,
-      channelMembers,
+      ...(named ? [] : [channelMembers]),
       calls,
     ]) {
       await tx.delete(table).where(and(eq(table.orgId, orgId), eq(table.channelId, channelId)));

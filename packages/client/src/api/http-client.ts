@@ -53,6 +53,8 @@ import type {
   AgentBrowserSettings,
   AgentChannel,
   AgentComputer,
+  AgentConversation,
+  AgentConversations,
   AgentDatabase,
   AgentDetail,
   AgentForYou,
@@ -1397,7 +1399,9 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       messages: async (orgId, channelId, options = {}) => {
         const path = `${org(orgId)}/channels/${enc(channelId)}/messages`;
         const { threadId, before, after, around, limit, onCards } = options;
-        const query = { threadId, before, after, around, limit, include: onCards ? "cards" : undefined };
+        const include =
+          [onCards && "cards", options.includeReplies && "replies"].filter(Boolean).join(",") || undefined;
+        const query = { threadId, before, after, around, limit, include };
         const { messages, cards } = await request<{ messages: Message[]; cards?: MessageCards }>(path, { query });
         steerStore.seed(channelId, messages);
         if (cards) onCards?.(cards);
@@ -1536,6 +1540,16 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         }),
     },
     dms: {
+      conversations: (orgId) => request<AgentConversations>(`${org(orgId)}/agent-conversations`),
+      createConversation: (orgId, input) =>
+        request<AgentConversation>(`${org(orgId)}/agent-conversations`, { json: input }),
+      emptyConversationTrash: (orgId, input) =>
+        request<{ removed: string[] }>(`${org(orgId)}/agent-conversations/empty-trash`, { json: input }),
+      changeConversation: (orgId, channelId, input) =>
+        request<AgentConversation>(`${org(orgId)}/agent-conversations/${enc(channelId)}`, {
+          method: "PATCH",
+          json: input,
+        }),
       list: async (orgId) => (await request<{ dms: DirectMessage[] }>(`${org(orgId)}/dms`)).dms,
       open: (orgId, target) =>
         request<{ channelId: string; dm?: DirectMessage }>(`${org(orgId)}/dms`, { json: target }),

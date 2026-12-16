@@ -21,6 +21,9 @@ export const REAUTH_PASSWORD = "reauth.password";
  * takes `untranslatedText`; a guard test (`error-words.test.ts`) fails on a new code that isn't here or on its list.
  */
 const KNOWN = {
+  "conversation.busy": "conversation.busy",
+  "conversation.stale": "conversation.stale",
+  "conversation.invalidTitle": "conversation.invalidTitle",
   // A saved provider key this server can't open: saved under another AGENTES_SECRET.
   credential_unreadable: "agentPage.activity.errors.credential_unreadable",
   // Moving a plan to another workspace (ADR 0079).

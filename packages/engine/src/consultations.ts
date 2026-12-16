@@ -21,6 +21,7 @@ import {
 } from "@agenteschat/db";
 import { agentsOnlyIn, waitSinceIn } from "./agent-work";
 import { currentHandles } from "./agents";
+import { planOnlyOwnerNameSql, replyAllowsSql } from "./ai-accounts/reply";
 import { type AiStatusDeps, agentAiState } from "./ai-status";
 import { canTalkTo, isPrivateAgent, knowsPrivateAgent, speakerFor, viaAgent } from "./audience";
 import { messagePrincipal, runAuthorityById, runChain, runPrincipal } from "./authority";
@@ -29,6 +30,7 @@ import { BRAIN_PLAN_NAMES, isComputerBrain } from "./brains/types";
 import { type BrakeOutcome, brakeWakes, callableAgents, endsAsking, LATER_JOB, notCallableText } from "./brakes";
 import { canceledBy, stopRun } from "./cancel";
 import { isConfidential, isConfidentialRun, threadIsConfidential } from "./confidential";
+import { conversationForRun } from "./conversation-scope";
 import { deliverNotice, publishDelivery } from "./delivery";
 import { INBOX_JOB, startOrJoinRun } from "./dispatch";
 import { isAgentOnlyDm, openAgentDm, personAgentDmKey } from "./dms";
@@ -59,6 +61,7 @@ import {
   NO_AI,
   noAiWhySql,
   outageParkedSql,
+  PLAN_NOT_SHARED,
   type RunStatus,
   replyThreadOf,
   runErrorDetail,
@@ -149,6 +152,33 @@ export type ConsultationCloseReason =
 
 const refuse = (content: string): ToolOutput => ({ content, isError: true });
 
+/** An agent whose plan doesn't answer the person behind the call, in words the asking agent passes on. */
+const planNotSharedText = (handle: string, owner: string | null) =>
+  owner
+    ? `@${handle} thinks with ${owner}'s AI plan, which answers only ${owner}. Calling @${handle} directly won't work either. ${owner} or an admin can turn on "Answers other people" on @${handle}'s page.`
+    : `@${handle} thinks with an AI plan that doesn't answer the person you are helping. Calling @${handle} directly won't work either. The plan's owner or an admin can change whom it answers.`;
+
+/**
+ * A consulted run's error the asking agent reads as a sentence, never as its code. A function: an import cycle
+ * leaves `PLAN_NOT_SHARED` unset while this module loads.
+ */
+const runErrorWhy = (): Record<string, (handle: string, owner: string | null) => string> => ({
+  [PLAN_NOT_SHARED]: planNotSharedText,
+});
+
+/** An agent's handle, whom its plan answers alone (`planOnlyOwnerNameSql`), and whether it answers `person`. */
+async function handleAndOwner(db: Executor, orgId: string, agentId: string, person?: string) {
+  const [row] = await db
+    .select({
+      handle: agents.handle,
+      owner: planOnlyOwnerNameSql("agents"),
+      answers: person ? replyAllowsSql("agents", sql`${person}::text`) : sql<boolean>`true`,
+    })
+    .from(agents)
+    .where(and(eq(agents.orgId, orgId), eq(agents.id, agentId)));
+  return row ?? null;
+}
+
 /** No one pauses on this consultation: its answer comes as a notice. */
 export const isAsyncConsultation = (c: Pick<AgentConsultationRow, "waitId">) => c.waitId.startsWith(ASYNC_WAIT);
 
@@ -212,6 +242,11 @@ async function reachableAgent(ctx: ToolContext, input: unknown, ai?: AiCheck, pu
         data: { reach: { agentId: target.id, reason: "routine_creator_reach" } },
       },
     };
+  }
+  // Its plan's "Answers other people" off for the person behind this: its run would fail at once (`replyRefusal`).
+  if (behind && behind !== target.ownerUserId) {
+    const plan = await handleAndOwner(db, ctx.orgId, target.id, behind);
+    if (plan && !plan.answers) return { refused: refuse(planNotSharedText(handle, plan.owner)) };
   }
   if (ai && (await agentAiState({ ...ai, db }, target)).state === "no_ai") {
     return {
@@ -294,7 +329,13 @@ export function createAskAgentToolSource(
       const relays = await runReadOutsideById(db, ctx.orgId, ctx.runId);
       const forUserId = (await runAuthorityById(db, ctx.orgId, ctx.runId)).personId;
       const created = await db.transaction(async (tx) => {
-        const channel = await openAgentDm(tx, ctx.orgId, ctx.agentId, target.id);
+        const channel = await openAgentDm(
+          tx,
+          ctx.orgId,
+          ctx.agentId,
+          target.id,
+          await conversationForRun(tx, ctx.orgId, ctx.runId),
+        );
         const message = await insertMessage(tx, {
           orgId: ctx.orgId,
           channelId: channel.id,
@@ -675,7 +716,13 @@ export async function sendNote(db: Database, input: NoteInput) {
 
 async function writeNote(tx: Executor, input: NoteInput) {
   const consultationId = Bun.randomUUIDv7();
-  const channel = await openAgentDm(tx, input.orgId, input.agentId, input.targetAgentId);
+  const channel = await openAgentDm(
+    tx,
+    input.orgId,
+    input.agentId,
+    input.targetAgentId,
+    await conversationForRun(tx, input.orgId, input.runId),
+  );
   if (await sameNoteSent(tx, input, channel.id, input.body)) return null;
   const relays = await runReadOutsideById(tx, input.orgId, input.runId);
   const message = await insertMessage(tx, {
@@ -1696,6 +1743,10 @@ async function endedWhy(
   const [run] = await db.select().from(agentRuns).where(eq(agentRuns.id, runId));
   const why = error ?? run?.error ?? undefined;
   const by = canceledBy(why);
+  const errorWhy = runErrorWhy();
+  const said = why && Object.hasOwn(errorWhy, why) ? errorWhy[why] : undefined;
+  const agent = said && run ? await handleAndOwner(db, run.orgId, run.agentId) : null;
+  if (said && agent) return { why: said(agent.handle, agent.owner), reason: "run_failed" };
   if (!by) return { why: why?.slice(0, 500) ?? status, reason: "run_failed" };
   const [person] = await db.select({ name: users.name }).from(users).where(eq(users.id, by));
   // Stopped to read a message the person sent it: no stop on purpose, it goes on from that message.
@@ -3554,6 +3605,7 @@ export const agentsDmsOf = (db: Executor, agentId: string, options: { tasks?: bo
     .where(
       and(
         eq(channelMembers.agentId, agentId),
+        isNull(channels.conversationId),
         sql`((${agentsOnlyIn("channels")} and ${channels.dmKey} not like 'routine|%')${
           options.tasks ? sql` or ${channels.kind} = 'task'` : sql``
         })`,
@@ -3607,6 +3659,8 @@ export async function handedFor(db: Executor, orgId: string, agentId: string, pe
         eq(agentConsultations.forUserId, personId),
         gte(agentConsultations.createdAt, new Date(Date.now() - HANDED_REMEMBERED_DAYS * 86_400_000)),
         inArray(agentConsultations.channelId, agentsDmsOf(db, agentId, { tasks: true })),
+        sql`not exists (select 1 from ${agentRuns} origin join ${channels} room on room.id = origin.channel_id
+          where origin.id = ${agentConsultations.askerRunId} and room.conversation_id is not null)`,
       ),
     )
     .orderBy(desc(agentConsultations.createdAt))
@@ -3671,7 +3725,8 @@ const TRACE_FOLD_MS = 24 * 60 * 60_000;
 
 /**
  * Where the person behind a hand-off asked: the asking run's conversation, or up its chain from where a run answers
- * hand-offs (`answersHandOffs`), as handed work reports there (`consultationOrigin`).
+ * hand-offs (`answersHandOffs`), as handed work reports there (`consultationOrigin`). A task's conversation with
+ * nothing up its chain (a person wrote there, a follow-up woke its agent) is itself where they asked.
  */
 async function handOffAskedIn(db: Executor, orgId: string, askerRunId: string) {
   const [asker] = await db
@@ -3680,9 +3735,9 @@ async function handOffAskedIn(db: Executor, orgId: string, askerRunId: string) {
     .innerJoin(channels, eq(channels.id, agentRuns.channelId))
     .where(and(eq(agentRuns.orgId, orgId), eq(agentRuns.id, askerRunId)));
   if (!asker) return null;
-  return answersHandOffs(asker)
-    ? ((await consultationOrigin(db, orgId, askerRunId))?.channelId ?? null)
-    : asker.channelId;
+  if (!answersHandOffs(asker)) return asker.channelId;
+  const origin = (await consultationOrigin(db, orgId, askerRunId))?.channelId;
+  return origin ?? (asker.kind === "task" ? asker.channelId : null);
 }
 
 /**
@@ -3692,6 +3747,8 @@ async function handOffAskedIn(db: Executor, orgId: string, askerRunId: string) {
  * the hand-off already shows (its pair row, or the handed work's line and messages).
  */
 async function traceDm(tx: Executor, c: Pick<AgentConsultationRow, "orgId" | "askerRunId" | "targetAgentId">) {
+  // A trace in the helper's primary DM would copy private task text out of a named conversation.
+  if (await conversationForRun(tx, c.orgId, c.askerRunId)) return null;
   const person = (await runAuthorityById(tx, c.orgId, c.askerRunId)).personId;
   if (!person) return null;
   const [target] = await tx

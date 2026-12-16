@@ -97,6 +97,37 @@ describe("the page", () => {
     expect(said).toEqual(["O deploy caiu de novo", "Estou olhando os logs agora"]);
   });
 
+  test("a named DM opens its own address and clearing it leaves the main DM unread", async () => {
+    const state = calm();
+    seedDm(state, { type: "agent", id: ADA_ID }, { ago: 200, unread: 1, body: "Relatório" });
+    const api = createFakeApi(state);
+    api.dms.conversations = async () => ({
+      enabled: true,
+      conversations: [
+        {
+          channelId: "separate",
+          agentId: ADA_ID,
+          number: 1,
+          title: "Fotos",
+          revision: 0,
+          state: "active",
+          lastActivityAt: ago(10),
+          lastReadAt: null,
+          unread: 1,
+        },
+      ],
+    });
+    await renderApp(`/org/${ORG_ID}/unreads`, { api });
+    await settle(10);
+    const room = screen().getByRole("article", { name: "Ada · Fotos" });
+    expect(within(room).getByRole("link").getAttribute("href")).toBe(`/org/${ORG_ID}/c/separate`);
+    await act(async () => fireEvent.click(within(room).getByRole("button", { name: "Marcar como lida" })));
+    await settle(4);
+    expect(state.calls.some((c) => c.method === "dms.markRead" && c.args[1] === "separate")).toBe(true);
+    expect(screen().queryByRole("article", { name: "Ada · Fotos" })).toBeNull();
+    expect(screen().getByRole("article", { name: "Ada" })).toBeTruthy();
+  });
+
   test("a mention or a DM comes before a channel that only has news; Marcar como lida and Marcar tudo como lido", async () => {
     const state = withUnreadEng();
     seedDm(state, { type: "agent", id: ADA_ID }, { ago: 300, unread: 1, body: "Terminei o relatório" });

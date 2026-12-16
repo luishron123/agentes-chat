@@ -1,5 +1,5 @@
-import type { DmTarget } from "@agenteschat/client";
-import { addDm } from "@agenteschat/client";
+import { type AgentConversation, addDm, type DmTarget } from "@agenteschat/client";
+import { roomName } from "@agenteschat/client/lib/agent-conversations";
 import {
   audienceNotice,
   canTalk,
@@ -21,6 +21,7 @@ import { useApi } from "@/api/context";
 import { CallButton } from "@/calls/CallButton";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { AgentSetupIntro, useSetupSettled, useSetupSteps } from "@/components/AgentSetup";
+import { ChatTools, ConversationSwitch } from "@/components/agent-conversations/ConversationSwitch";
 import { useAgentPanelShown, useOpenAgentPanel } from "@/components/agent-panel-context";
 import { ModelPickerButton } from "@/components/ai/ModelPicker";
 import { DmMoreMenu } from "@/components/ConversationMenu";
@@ -41,7 +42,17 @@ import { usePageTitle } from "@/lib/page-title";
 import { ChannelPage, ChannelSkeleton, type DmSideControl } from "./ChannelPage";
 
 /** A direct message with an agent or a person: the channel layout with its own header and empty state. */
-export function DmPage({ target, focusMessageId }: { target: DmTarget; focusMessageId?: string }) {
+export function DmPage({
+  target,
+  focusMessageId,
+  conversation,
+  adjustThreadId,
+}: {
+  target: DmTarget;
+  focusMessageId?: string;
+  conversation?: AgentConversation;
+  adjustThreadId?: string;
+}) {
   const { t } = useTranslation();
   const { org } = useOrg();
   const api = useApi();
@@ -58,13 +69,16 @@ export function DmPage({ target, focusMessageId }: { target: DmTarget; focusMess
       return res;
     },
     staleTime: Number.POSITIVE_INFINITY,
+    enabled: !conversation,
   });
 
   const agent = "agentId" in target ? dir.agentById.get(target.agentId) : undefined;
   const person = "userId" in target ? dir.memberById.get(target.userId) : undefined;
   const name = agent?.name ?? person?.name ?? "";
   // "Lodi · Acme": who it is with names the tab.
-  usePageTitle([name]);
+  const selected = conversation ?? dm.data;
+  const caption = conversation ? roomName(t, conversation) : null;
+  usePageTitle([caption, name]);
   const rightHand = isRightHand(agent);
   // At work anywhere, its face here wears its aura (ADR 0084 §26).
   const working = useAgentPresence(agent?.id)?.presence === "working";
@@ -73,9 +87,9 @@ export function DmPage({ target, focusMessageId }: { target: DmTarget; focusMess
   const setupSettled = useSetupSettled(agent);
   // An agent's DM waits for its agent, then for its checklist's data when it has one: its rows show once, under the
   // intro they keep, never before an intro that pushes them away.
-  const introPending = "agentId" in target && (agent ? setup && !setupSettled : dir.loading);
+  const introPending = !conversation && "agentId" in target && (agent ? setup && !setupSettled : dir.loading);
 
-  if (dm.isError) {
+  if (!conversation && dm.isError) {
     // An old link to an archived agent, or to someone who left: gone, said as the agent's and channel's pages say it.
     const toAgent = "agentId" in target;
     return (
@@ -103,7 +117,7 @@ export function DmPage({ target, focusMessageId }: { target: DmTarget; focusMess
       </main>
     );
   }
-  if (!dm.data || dir.loading) return <ChannelSkeleton dm={kind} />;
+  if (!selected || dir.loading) return <ChannelSkeleton dm={kind} />;
 
   // A person's name or, when a role answers for it, the role's (ADR 0085, addendum of 2026-11-21).
   const owner = agent ? dir.ownerName(agent) : undefined;
@@ -128,6 +142,7 @@ export function DmPage({ target, focusMessageId }: { target: DmTarget; focusMess
   const lineHead = rightHand ? t("rightHand.label") : role;
   const lineTail =
     agentLine?.startsWith(lineHead) && agentLine !== lineHead ? agentLine.slice(lineHead.length) : undefined;
+  const Tools = agent ? ChatTools : PersonTools;
   const header = ({
     onSearch,
     side,
@@ -137,9 +152,12 @@ export function DmPage({ target, focusMessageId }: { target: DmTarget; focusMess
     side: DmSideControl | null;
     searching: boolean;
   }) => (
-    <header className="channel__header">
+    <header
+      className={agent ? "channel__header channel__header--chats" : "channel__header"}
+      data-conversation={conversation?.channelId}
+    >
       <NavToggle />
-      {/* Who it is with and the header's glyphs: the glyphs go under a name that can't keep its line beside them. */}
+      {/* An agent keeps its name, chat selection and controls on a single line. */}
       <div className="ac-actline channel__line">
         <DmWho agentId={agent?.id} userId={person?.userId} label={t("profile.of", { name })} tip={agentLine}>
           <div className="dm-who__text">
@@ -149,10 +167,18 @@ export function DmPage({ target, focusMessageId }: { target: DmTarget; focusMess
               <Avatar name={name} imageUrl={person?.image} />
             )}
             <h1 className={agent || person ? "channel__title ac-captop" : "channel__title"}>
-              <span className="channel__name">{name}</span>
+              <span
+                className={agent ? "channel__name ac-chip__text" : "channel__name"}
+                title={agent ? name : undefined}
+              >
+                {name}
+              </span>
             </h1>
             {agent && (
-              <span className="channel__topic channel__topic--line" data-right-hand={rightHand || undefined}>
+              <span
+                className="channel__topic channel__topic--line ac-chip__text"
+                data-right-hand={rightHand || undefined}
+              >
                 {lineTail === undefined ? (
                   agentLine
                 ) : (
@@ -166,7 +192,14 @@ export function DmPage({ target, focusMessageId }: { target: DmTarget; focusMess
             {person && <span className="channel__topic">{person.email}</span>}
           </div>
         </DmWho>
-        <div className="channel__acts">
+        {agent && (
+          <ConversationSwitch
+            agentId={agent.id}
+            current={conversation?.channelId}
+            canCreate={!noDm && canTalk(agent) && !org.deletion}
+          />
+        )}
+        <Tools>
           {/* Its tasks (ADR 0128), while it has any: they open in the side panel. */}
           {agent && <AgentTasksPill />}
           {agent &&
@@ -178,11 +211,11 @@ export function DmPage({ target, focusMessageId }: { target: DmTarget; focusMess
           {/* The sidebar has the computer: only a line of turns waiting for it still shows here. A viewer of its public
               card gets the sidebar's head alone, so the way in stays for one who may still watch the computer. */}
           {agent && <ComputerButton agent={agent} queueOnly={side?.docked && seesDetails(agent)} />}
-          {!noDm && <CallButton channelId={dm.data.channelId} name={name} />}
+          {!noDm && <CallButton channelId={selected.channelId} name={name} />}
           {/* The same field as a channel's, held to this DM. */}
-          <HeaderSearch channelId={dm.data.channelId} onOpen={onSearch} searching={searching} dm />
+          <HeaderSearch channelId={selected.channelId} onOpen={onSearch} searching={searching} dm />
           {/* Its own list, as its right click elsewhere, with this conversation's background. */}
-          <DmMoreMenu channelId={dm.data.channelId} name={name} agent={agent} person={person} />
+          <DmMoreMenu channelId={selected.channelId} name={name} agent={agent} person={person} />
           {side && (
             <Button
               size="sm"
@@ -196,16 +229,17 @@ export function DmPage({ target, focusMessageId }: { target: DmTarget; focusMess
               onClick={side.toggle}
             />
           )}
-        </div>
+        </Tools>
       </div>
     </header>
   );
   return (
     <ChannelPage
-      channelId={dm.data.channelId}
+      channelId={selected.channelId}
       focusMessageId={focusMessageId}
+      adjustThreadId={adjustThreadId}
       fallback={{
-        id: dm.data.channelId,
+        id: selected.channelId,
         name,
         topic: "",
         visibility: "private",
@@ -214,15 +248,18 @@ export function DmPage({ target, focusMessageId }: { target: DmTarget; focusMess
       }}
       chrome={{
         header,
-        composerTarget: name,
-        ...(rightHand && agent
-          ? {
-              composerLabel: t("channel.composerDm", { name }),
-              intro: <RightHandIntro agent={agent} channelId={dm.data.channelId} />,
-            }
-          : setup && agent
-            ? { intro: <AgentSetupIntro agent={agent} /> }
-            : {}),
+        composerTarget: caption ? `${name} · ${caption}` : name,
+        named: !!conversation,
+        ...(conversation
+          ? {}
+          : rightHand && agent
+            ? {
+                composerLabel: t("channel.composerDm", { name }),
+                intro: <RightHandIntro agent={agent} channelId={selected.channelId} />,
+              }
+            : setup && agent
+              ? { intro: <AgentSetupIntro agent={agent} /> }
+              : {}),
         introPending,
         dmAgentId: agent?.id,
         dmPersonId: person?.userId,
@@ -240,7 +277,11 @@ export function DmPage({ target, focusMessageId }: { target: DmTarget; focusMess
             // Its audience takes me, but its plan answers only its owner: why, and the way out, before I write.
             <PlanOwnerOnlyNote agent={agent} />
           ) : undefined,
-        emptyText: agent ? t("dm.emptyAgent", agentGrammar(agent.name)) : undefined,
+        emptyText: conversation
+          ? t("conversation.explain")
+          : agent
+            ? t("dm.emptyAgent", agentGrammar(agent.name))
+            : undefined,
         emptyTitle: agent ? t("chat.sayHiAgent", agentGrammar(agent.name)) : t("chat.sayHiPerson", { name }),
         suggestions: agent && !noDm ? greetingSuggestions(t, agent.role) : [],
       }}
@@ -287,4 +328,8 @@ function DmWho({
       ) : null}
     </div>
   );
+}
+
+function PersonTools({ children }: { children: ReactNode }) {
+  return <div className="channel__acts">{children}</div>;
 }

@@ -1033,7 +1033,8 @@ async function repeatedRequest(db: Database, w: Window, teamIds: Set<string>): P
       from messages m join channels c on c.id = m.channel_id
       where m.org_id = ${w.orgId} and m.author_user_id = ${w.userId} and m.deleted_at is null and m.thread_id is null
         and m.created_at >= ${w.start.toISOString()}::timestamptz and m.created_at < ${w.end.toISOString()}::timestamptz
-        and c.archived_at is null and (c.kind = 'dm' or (c.kind = 'channel' and cardinality(m.mentioned_agent_ids) = 1))
+        and c.conversation_id is null and c.archived_at is null
+        and (c.kind = 'dm' or (c.kind = 'channel' and cardinality(m.mentioned_agent_ids) = 1))
       order by m.created_at desc limit 500`),
   );
   const groups = new Map<

@@ -6,7 +6,7 @@ import { preloadable } from "@/lib/lazy-dialog";
 /** Number of recently visited conversations kept warm inside React `<Activity mode="hidden">` panes. */
 const POOL_MAX = 6;
 
-const LazyChannelPage = preloadable(() => import("@/pages/ChannelPage").then((m) => m.ChannelPage));
+const LazyChannelPage = preloadable(() => import("@/pages/ConversationAddress").then((m) => m.ConversationAddress));
 const LazyDmPage = preloadable(() => import("@/pages/DmPage").then((m) => m.DmPage));
 
 /** The workspace prepares both pages in its first quiet batch. Sidebar intent can load either one sooner. */

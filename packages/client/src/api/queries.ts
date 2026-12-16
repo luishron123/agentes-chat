@@ -19,6 +19,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { type Level, saveLevelsUndoable } from "../lib/access-levels";
 import { moveInGroups } from "../lib/agent-groups";
 import {
   type AgentsBulkAction,
@@ -107,13 +108,17 @@ import { ApiError, type UploadOptions } from "./http";
 import { keys, ME_HASH } from "./keys";
 import { keepSending, outbox } from "./outbox";
 import type {
+  AccessInput,
   AccountOrderGroup,
   Actor,
   AdminAsk,
   Agent,
+  AgentAccess,
   AgentAction,
   AgentAudience,
   AgentComputer,
+  AgentConversation,
+  AgentConversations,
   AgentDatabase,
   AgentDatabaseInput,
   AgentDetail,
@@ -3100,6 +3105,16 @@ export interface PostMessageOptions {
   onFailed?: (error: unknown, failed: { clientId: string; waits: boolean }) => void;
 }
 
+const sendingKey = (orgId: string, channelId: string) => ["post-message", orgId, channelId] as const;
+
+/** The server can't see a message being uploaded or waiting for a connection on this device. */
+export function hasPendingConversationSend(qc: QueryClient, orgId: string, channelId: string): boolean {
+  return (
+    qc.isMutating({ mutationKey: sendingKey(orgId, channelId) }) > 0 ||
+    outbox.of(orgId).some((message) => message.channelId === channelId)
+  );
+}
+
 /** `usePostMessage`'s mutation, for a `MutationObserver` outside React (tests). */
 export function postMessageMutation(
   api: ApiClient,
@@ -3110,6 +3125,7 @@ export function postMessageMutation(
 ) {
   const key = keys.messages(orgId, channelId);
   return mutationOptions({
+    mutationKey: sendingKey(orgId, channelId),
     meta: { silent: true },
     // Always tried: paused while the browser says offline, it would stay "enviando…" (and out of the outbox) until an
     // `online` event a sleep or a webview may never fire. Offline it fails at once and waits in the outbox instead.
@@ -5514,6 +5530,76 @@ export function useDeleteChannel(orgId: string) {
 
 // ── Direct messages ─────────────────────────────────────────────────────────
 
+const NO_CONVERSATIONS: AgentConversations = { enabled: false, conversations: [] };
+
+/** Names and read marks only. One shared index per workspace, never one request per agent or switch. */
+export const conversationsQuery = (api: ApiClient, orgId: string) =>
+  queryOptions({
+    queryKey: keys.conversations(orgId),
+    queryFn: () => api.dms.conversations?.(orgId) ?? Promise.resolve(NO_CONVERSATIONS),
+    staleTime: 60_000,
+    retry: false,
+    refetchOnMount: false,
+    ...BACK_TO_TAB,
+  });
+export const useAgentConversations = (orgId: string) => useQuery(conversationsQuery(useApi(), orgId));
+
+/** Local and remote mutations can cross in flight. Never roll a restored chat back into the trash. */
+export function cacheAgentConversation(qc: QueryClient, orgId: string, room: AgentConversation) {
+  const queryKey = keys.conversations(orgId);
+  const crossed = qc.isFetching({ queryKey, exact: true }) > 0;
+  if (crossed) void qc.cancelQueries({ queryKey, exact: true });
+  qc.setQueryData<AgentConversations>(queryKey, (old) => {
+    const previous = old?.conversations.find((c) => c.channelId === room.channelId);
+    if (previous && previous.revision > room.revision) return old;
+    const others = (old?.conversations ?? []).filter((c) => c.channelId !== room.channelId);
+    return { enabled: old?.enabled ?? false, conversations: [room, ...others] };
+  });
+  // The cancelled request may have carried a change made from another device.
+  if (crossed) void qc.invalidateQueries({ queryKey, exact: true });
+}
+
+/** Do not let an old list request put a deleted item back in a picker.
+ * Only purge the local histories of the actual ids returned by the server. */
+export function dropAgentConversations(qc: QueryClient, orgId: string, removed: string[]) {
+  const queryKey = keys.conversations(orgId);
+  const gone = new Set(removed);
+  void qc.cancelQueries({ queryKey, exact: true });
+  qc.setQueryData<AgentConversations>(
+    queryKey,
+    (old) =>
+      old && {
+        ...old,
+        conversations: old.conversations.filter((c) => !gone.has(c.channelId)),
+      },
+  );
+  for (const id of gone) {
+    qc.removeQueries({ queryKey: keys.messages(orgId, id).slice(0, -1) });
+    qc.removeQueries({ queryKey: keys.olderPages(orgId, id) });
+  }
+  void qc.invalidateQueries({ queryKey, exact: true });
+  void qc.invalidateQueries({ queryKey: keys.recents(orgId) });
+}
+
+function updateConversation(
+  qc: QueryClient,
+  orgId: string,
+  id: string,
+  apply: (c: AgentConversation) => AgentConversation,
+) {
+  const key = keys.conversations(orgId);
+  const old = qc.getQueryData<AgentConversations>(key);
+  const previous = old?.conversations.find((c) => c.channelId === id);
+  if (!old || !previous) return false;
+  const next = apply(previous);
+  if (next !== previous)
+    patchList<AgentConversations>(qc, key, () => ({
+      ...old,
+      conversations: old.conversations.map((c) => (c === previous ? next : c)),
+    }));
+  return true;
+}
+
 export const dmsQuery = (api: ApiClient, orgId: string) =>
   queryOptions({
     queryKey: keys.dms(orgId),
@@ -7449,6 +7535,30 @@ export const agentAccessQuery = (api: ApiClient, orgId: string, agentId: string,
 export const useAgentAccess = (orgId: string, agentId: string, enabled = true, { others = false } = {}) =>
   useQuery({ ...agentAccessQuery(useApi(), orgId, agentId, others), enabled });
 
+/**
+ * Levels saved at once, outside a page's save bar (the web overview's apps and built-in tools, the phone profile's
+ * rows): `set` saves the changes and resolves to the grants as they were before, which `undo` puts back (the toast's
+ * "Undo"), tools picked one by one included. Both show the saved tree at once and read again who uses each connection.
+ */
+export function useQuickLevels(orgId: string, agentId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const shown = (saved: AgentAccess) => {
+    qc.setQueryData(keys.agentAccess(orgId, agentId), saved);
+    void qc.invalidateQueries({ queryKey: keys.scopes(orgId, agentId) });
+    refreshConnectionUsers(qc, orgId);
+  };
+  const set = useMutation({
+    mutationFn: (changes: Record<string, Level>) => saveLevelsUndoable(api, orgId, agentId, changes),
+    onSuccess: ({ saved }) => shown(saved),
+  });
+  const undo = useMutation({
+    mutationFn: (before: AccessInput) => api.access.set(orgId, agentId, before),
+    onSuccess: shown,
+  });
+  return { set, undo, busy: set.isPending || undo.isPending };
+}
+
 // ── Skills ───────────────────────────────────────────────────────────────────
 
 /** The org library. `retry: false`: a 404 means the server doesn't have skills. */
@@ -8322,9 +8432,15 @@ export const useWikiHistory = (orgId: string, slug: string, enabled: boolean) =>
   });
 };
 
-export const useWikiGraph = (orgId: string, enabled: boolean) => {
+/** `live`: read again every half minute while shown, for what agents opened (an edit already reads it again at once). */
+export const useWikiGraph = (orgId: string, enabled: boolean, live = false) => {
   const api = useApi();
-  return useQuery({ queryKey: keys.wikiGraph(orgId), queryFn: () => api.wiki.graph(orgId), enabled });
+  return useQuery({
+    queryKey: keys.wikiGraph(orgId),
+    queryFn: () => api.wiki.graph(orgId),
+    enabled,
+    refetchInterval: live ? 30_000 : false,
+  });
 };
 
 /** What the agents read most in the last 7 days (the wiki's home). */
@@ -9165,6 +9281,19 @@ export function dropNotification(qc: QC, orgId: string, id: string, keepDone = f
 export function applyNotificationEvent(qc: QC, orgId: string, event: NotificationEvent) {
   if (event.type === "notification.upserted" && event.notification.kind === "join_request")
     void qc.invalidateQueries({ queryKey: keys.joinRequests(orgId) });
+  const threadsBadge = keys.unreadThreads(orgId);
+  if (
+    event.type === "notification.upserted" &&
+    event.notification.kind === "agent_question" &&
+    event.notification.source.threadId
+  )
+    void qc.invalidateQueries({ queryKey: threadsBadge });
+  // A removal carries only an id. If the badge has a waiting thread or is loading, read it after the burst.
+  if (
+    event.type === "notification.removed" &&
+    ((qc.getQueryData<UnreadThreads>(threadsBadge)?.waiting ?? 0) > 0 || qc.isFetching({ queryKey: threadsBadge }) > 0)
+  )
+    readOncePerBurst(`${orgId}:threads-badge`, () => void qc.invalidateQueries({ queryKey: threadsBadge }));
   // What waits on me changes with a waiting row coming or any row leaving (a count alone says nothing new).
   // `cancelRefetch: false`: "Concluir todas" sends one event per row, all after its single update, so the fetch already
   // under way serves the whole burst.
@@ -9422,6 +9551,7 @@ export function useMarkChannelRead(orgId: string) {
     mutationFn: (channelId: string) => api.dms.markRead(orgId, channelId),
     onMutate: (channelId) => clearUnread(qc, orgId, channelId),
     onError: () => {
+      void qc.invalidateQueries({ queryKey: keys.conversations(orgId) });
       void qc.invalidateQueries({ queryKey: keys.channels(orgId) });
       void qc.invalidateQueries({ queryKey: keys.dms(orgId) });
     },
@@ -9502,6 +9632,25 @@ export function addDm(qc: QueryClient, orgId: string, dm: DirectMessage) {
  */
 function clearUnread(qc: QueryClient, orgId: string, channelId: string, lastReadAt?: string): boolean {
   let after = false;
+  const named = updateConversation(qc, orgId, channelId, (c) => {
+    if (lastReadAt && c.lastReadAt && lastReadAt < c.lastReadAt) return c;
+    if (lastReadAt && c.unread && c.lastActivityAt > lastReadAt) {
+      readOncePerBurst(
+        `${orgId}:conversation-reads`,
+        () => void qc.invalidateQueries({ queryKey: keys.conversations(orgId) }),
+      );
+      return c;
+    }
+    return !c.unread && (!lastReadAt || c.lastReadAt === lastReadAt)
+      ? c
+      : { ...c, unread: 0, lastReadAt: lastReadAt ?? c.lastReadAt };
+  });
+  if (named) {
+    const queryKey = keys.conversations(orgId);
+    if (qc.isFetching({ queryKey }))
+      readOncePerBurst(`${orgId}:conversation-reads`, () => void qc.invalidateQueries({ queryKey }));
+    return false;
+  }
   const past = (line: { id: string; createdAt: string } | null | undefined) =>
     Boolean(lastReadAt && line && landedAfter(line, Date.parse(lastReadAt)));
   patchList<Channel[]>(qc, keys.channels(orgId), (list) => {
@@ -9923,7 +10072,21 @@ export function applyUnreadEvent(qc: QueryClient, orgId: string, event: { type: 
     if (!openScreens.get(qc)?.has(`${orgId}:${e.channelId}`))
       void qc.invalidateQueries({ queryKey: ["org", orgId, "channel", e.channelId], refetchType: "none" });
     // Its line goes into the list's row; without one (or when the list can't tell), the list reads once per burst.
-    if (!patchConversationRow(qc, orgId, e)) {
+    const named = updateConversation(qc, orgId, e.channelId, (c) => {
+      const line = e.message;
+      if (!line || c.state !== "active" || line.createdAt <= c.lastActivityAt) return c;
+      const unread = line.counts && (!c.lastReadAt || landedAfter(line, Date.parse(c.lastReadAt)));
+      return { ...c, lastActivityAt: line.createdAt, unread: c.unread + (unread ? 1 : 0) };
+    });
+    if (named) {
+      // A thread, a replay or a reply placed before a newer line may need the server's count.
+      if (!openScreens.get(qc)?.has(`${orgId}:${e.channelId}`) || e.threadId) {
+        readOncePerBurst(
+          `${orgId}:conversation-reads`,
+          () => void qc.invalidateQueries({ queryKey: keys.conversations(orgId) }),
+        );
+      }
+    } else if (!patchConversationRow(qc, orgId, e)) {
       if (e.dm) readOncePerBurst(`${orgId}:dms`, () => void qc.invalidateQueries({ queryKey: keys.dms(orgId) }));
       else readOncePerBurst(`${orgId}:channels`, () => void qc.invalidateQueries({ queryKey: keys.channels(orgId) }));
     }
@@ -9947,6 +10110,16 @@ export function applyUnreadEvent(qc: QueryClient, orgId: string, event: { type: 
   } else if (e.type === "channel.muted") setMuted(qc, orgId, e.channelId, e.muted);
   else if (e.type === "chat.prefs") putChatPrefs(qc, orgId, e.chatPrefs);
   else if (e.type === "thread.read") {
+    if (
+      qc
+        .getQueryData<AgentConversations>(keys.conversations(orgId))
+        ?.conversations.some((c) => c.channelId === e.channelId)
+    ) {
+      readOncePerBurst(
+        `${orgId}:conversation-reads`,
+        () => void qc.invalidateQueries({ queryKey: keys.conversations(orgId) }),
+      );
+    }
     clearThreadUnread(qc, orgId, e.threadId);
     refreshThreadUnread(qc, orgId);
   } else if (e.type === "surface_link.changed") void qc.invalidateQueries({ queryKey: keys.surfaceLinks });

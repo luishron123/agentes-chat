@@ -148,8 +148,7 @@ export function useListPlacement({
   lift,
   showList,
   rowsRef,
-  setAround,
-  setSeek,
+  seekQuietly,
   rowData,
   follow,
   data,
@@ -165,8 +164,7 @@ export function useListPlacement({
   lift: number;
   showList: boolean;
   rowsRef: ConversationActions["rowsRef"];
-  setAround: ConversationActions["setAround"];
-  setSeek: ConversationActions["setSeek"];
+  seekQuietly: ConversationActions["seekQuietly"];
   rowData: Pick<ChatRows, "rows" | "rowsComplete" | "rowsCompleteRef" | "shownMessages">;
   follow: Pick<
     FollowEnd,
@@ -561,8 +559,7 @@ export function useListPlacement({
     );
     if (!root) return;
     settling.current = false;
-    setAround(null);
-    setSeek(root);
+    seekQuietly(root);
   }, [
     showList,
     top.isSuccess,
@@ -572,8 +569,7 @@ export function useListPlacement({
     channelThreads.data,
     list,
     meId,
-    setAround,
-    setSeek,
+    seekQuietly,
   ]);
 
   // ── Reading from the top ──

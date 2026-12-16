@@ -1,4 +1,16 @@
-import { dmReads, listDms, markChannelRead, markChannelUnread, openDm, setChannelMuted } from "@agenteschat/engine";
+import {
+  changeAgentConversation,
+  createAgentConversation,
+  dmReads,
+  emptyAgentConversationTrash,
+  ForbiddenError,
+  listAgentConversations,
+  listDms,
+  markChannelRead,
+  markChannelUnread,
+  openDm,
+  setChannelMuted,
+} from "@agenteschat/engine";
 import { createRoute, z } from "@hono/zod-openapi";
 import {
   type AppDeps,
@@ -15,6 +27,20 @@ import {
 import { MediaKind, PreviewMeta } from "./schemas";
 
 const tags = ["Chat"];
+
+const Conversation = z
+  .object({
+    channelId: z.uuid(),
+    agentId: z.uuid(),
+    title: z.string(),
+    number: z.number().int(),
+    revision: z.number().int(),
+    state: z.enum(["active", "archived", "trash"]),
+    lastActivityAt: z.string(),
+    lastReadAt: z.string().nullable(),
+    unread: z.number(),
+  })
+  .openapi("NamedAgentConversation");
 
 const Dm = z
   .object({
@@ -67,6 +93,121 @@ export function dmRoutes(deps: AppDeps) {
   const { db, adapters } = deps;
   const app = createAppRouter(deps);
   app.use("/organizations/*", requireSession(deps.auth));
+
+  const conversations = "/organizations/{orgId}/agent-conversations";
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: conversations,
+      tags,
+      security,
+      summary: "My named conversations with agents, including archived and recoverable ones",
+      request: { params: OrgParams },
+      responses: { 200: json(z.object({ enabled: z.boolean(), conversations: z.array(Conversation) })), ...errors },
+    }),
+    async (c) => {
+      const { orgId } = c.req.valid("param");
+      const rows = await listAgentConversations(db, c.get("user").id, orgId);
+      return c.json({ enabled: deps.config.AGENTES_CONVERSATIONS !== "0", conversations: rows }, 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: conversations,
+      tags,
+      security,
+      summary: "Create a private named conversation or recover an interrupted creation",
+      request: {
+        params: OrgParams,
+        body: body(z.object({ agentId: z.uuid(), requestId: z.uuid(), title: z.string().max(160).optional() })),
+      },
+      responses: { 200: json(Conversation), ...errors },
+    }),
+    async (c) => {
+      if (deps.config.AGENTES_CONVERSATIONS === "0") throw new ForbiddenError();
+      return c.json(
+        await createAgentConversation(
+          { db, pubsub: adapters.pubsub },
+          c.get("user").id,
+          c.req.valid("param").orgId,
+          c.req.valid("json"),
+        ),
+        200,
+      );
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/organizations/{orgId}/agent-conversations/empty-trash",
+      tags,
+      security,
+      summary: "Permanently remove the confirmed conversations from one agent's trash",
+      request: {
+        params: OrgParams,
+        body: body(
+          z.strictObject({
+            agentId: z.uuid(),
+            rooms: z
+              .array(z.strictObject({ channelId: z.uuid(), revision: z.number().int().nonnegative() }))
+              .min(1)
+              .max(1000),
+          }),
+        ),
+      },
+      responses: { 200: json(z.object({ removed: z.array(z.uuid()) })), ...errors },
+    }),
+    async (c) => {
+      if (deps.config.AGENTES_CONVERSATIONS === "0") throw new ForbiddenError();
+      return c.json(
+        await emptyAgentConversationTrash(
+          { db, pubsub: adapters.pubsub },
+          c.get("user").id,
+          c.req.valid("param").orgId,
+          c.req.valid("json"),
+        ),
+        200,
+      );
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: "patch",
+      path: "/organizations/{orgId}/agent-conversations/{channelId}",
+      tags,
+      security,
+      summary: "Rename, archive, restore or move a named conversation to the trash",
+      request: {
+        params: OrgParams.extend({ channelId: z.uuid() }),
+        body: body(
+          z.intersection(
+            z.object({ revision: z.number().int().nonnegative() }),
+            z.union([
+              z.object({ action: z.literal("rename"), title: z.string().max(160) }),
+              z.object({ action: z.enum(["archive", "trash", "restore"]) }),
+            ]),
+          ),
+        ),
+      },
+      responses: { 200: json(Conversation), ...errors },
+    }),
+    async (c) => {
+      const { orgId, channelId } = c.req.valid("param");
+      const input = c.req.valid("json");
+      return c.json(
+        await changeAgentConversation(
+          { db, pubsub: adapters.pubsub },
+          c.get("user").id,
+          orgId,
+          channelId,
+          input.revision,
+          input,
+        ),
+        200,
+      );
+    },
+  );
 
   app.openapi(
     createRoute({

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { listenResumedTopic, orgTopic } from "@agenteschat/adapters";
-import { schema } from "@agenteschat/db";
+import { createMemoryRateLimiter, listenResumedTopic, orgTopic } from "@agenteschat/adapters";
+import { eq, schema } from "@agenteschat/db";
 import { createLogger } from "../src/logger";
 import {
   authorizeSubscription,
@@ -217,13 +217,14 @@ test("a subscribe whose check can't run (the database is away) answers an error 
 });
 
 /** The test server's realtime on its own port, rechecking every `ms` (membership every `MEMBERSHIP_RECHECK_TICKS`). */
-function fastRecheckServer(db: TestServer["db"], ms: number) {
+function fastRecheckServer(db: TestServer["db"], ms: number, rateLimiter = t.adapters.rateLimiter) {
   const realtime = createRealtime({
     db,
     auth: t.auth,
     config: t.config,
     log: createLogger("error"),
     ...t.adapters,
+    rateLimiter,
     sessionRecheckMs: ms,
   });
   return Bun.serve<SocketData>({
@@ -272,29 +273,128 @@ test("a channel subscribed while the periodic membership check runs stays subscr
   const { orgId, channelId } = await seedOrg(owner);
   // The same server with the periodic check every few ms, so subscribes keep landing inside its query, and each
   // query answering a moment later, as over a network (PGlite answers before any frame can come in between).
-  const fast = fastRecheckServer(answersLater(t.db), 1);
+  // 81 valid frames. Advance only the test limiter's clock so a burst cannot silently lose the
+  // last subscribe to the unrelated 60/10s quota. The real membership timer still races every request.
+  let limiterClock = 0;
+  const fast = fastRecheckServer(
+    answersLater(t.db),
+    1,
+    createMemoryRateLimiter(() => (limiterClock += 200)),
+  );
   try {
     const c = connect(`ws://127.0.0.1:${fast.port}/api/ws?orgId=${orgId}`, { origin: ORIGIN, cookie: owner.cookie() });
     await c.opened;
     await c.next((f) => f.type === "ready");
     const answers = () => c.frames.filter((f) => f.channelId === channelId);
-    for (let i = 0; i < 40; i++) {
+    const ask = async (type: "subscribe" | "unsubscribe") => {
       const before = answers().length;
-      c.send({ type: "subscribe", channelId });
-      c.send({ type: "unsubscribe", channelId });
+      c.send({ type, channelId });
       const deadline = Date.now() + 5000;
-      while (answers().length < before + 2 && Date.now() < deadline) await Bun.sleep(1);
+      while (answers().length === before && Date.now() < deadline) await Bun.sleep(1);
+      expect(answers().slice(before)).toEqual([{ type: `${type}d`, channelId }]);
+    };
+    for (let i = 0; i < 40; i++) {
+      await ask("subscribe");
+      await ask("unsubscribe");
     }
-    c.send({ type: "subscribe", channelId });
+    await ask("subscribe");
     await Bun.sleep(100);
-    // Each subscribe was `subscribed`, each unsubscribe `unsubscribed` (no reason): nothing refused or dropped.
-    expect(answers().filter((f) => f.type === "error" || f.reason)).toEqual([]);
+    expect(c.frames.filter((f) => f.type === "error" || f.reason)).toEqual([]);
+    expect(answers()).toHaveLength(81);
     expect(answers().at(-1)).toEqual({ type: "subscribed", channelId });
     c.ws.close();
   } finally {
     await Promise.race([fast.stop(true), Bun.sleep(500)]);
   }
 }, 30_000);
+
+for (const back of [false, true]) {
+  test(`a slow permission check honors the last request after switching away${back ? " and back" : ""}`, async () => {
+    const owner = browser(t);
+    await signUp(owner, "owner@example.com");
+    const { orgId, channelId } = await seedOrg(owner);
+    const { realtime, held, frames, socket, data, until, closed } = await heldChannelChecks(orgId, owner.cookie());
+    await realtime.websocket.open(socket);
+    const change = (type: string) =>
+      Promise.resolve(realtime.websocket.message(socket, JSON.stringify({ type, channelId })));
+    const subscribing = change("subscribe");
+    try {
+      await until(() => held.length === 1);
+      await change("unsubscribe");
+      if (back) await change("subscribe");
+      expect(held).toHaveLength(1);
+      for (const release of held.splice(0)) release();
+      await subscribing;
+      expect((data as BrowserSocketData).subscriptions.has(channelId)).toBe(back);
+      expect((data as BrowserSocketData).pending.size).toBe(0);
+      expect(frames.filter((f) => f.channelId === channelId).map((f) => f.type)).toEqual(
+        back ? ["unsubscribed", "subscribed"] : ["unsubscribed"],
+      );
+    } finally {
+      for (const release of held.splice(0)) release();
+      await subscribing;
+      await closed();
+    }
+  });
+}
+
+test("an earlier subscribe that passes quota last cannot reverse a later unsubscribe", async () => {
+  const owner = browser(t);
+  await signUp(owner, "owner@example.com");
+  const { orgId, channelId } = await seedOrg(owner);
+  const { realtime, frames, socket, data, until, closed, held } = await heldChannelChecks(orgId, owner.cookie());
+  await realtime.websocket.open(socket);
+  const limiter = t.adapters.rateLimiter;
+  const take = limiter.consume.bind(limiter);
+  const gate = Promise.withResolvers<void>();
+  let waiting = false;
+  limiter.consume = async (key, rule) => {
+    const result = await take(key, rule);
+    if (key.startsWith("ws:") && !waiting) {
+      waiting = true;
+      await gate.promise;
+    }
+    return result;
+  };
+  const change = (type: string) =>
+    Promise.resolve(realtime.websocket.message(socket, JSON.stringify({ type, channelId })));
+  const earlier = change("subscribe");
+  try {
+    await until(() => waiting);
+    await change("unsubscribe");
+    gate.resolve();
+    let done = false;
+    void earlier.then(() => {
+      done = true;
+    });
+    await until(() => done || held.length > 0);
+    expect(held).toHaveLength(0);
+    expect(frames.filter((f) => f.channelId === channelId).map((f) => f.type)).toEqual(["unsubscribed"]);
+    expect((data as BrowserSocketData).changes.size).toBe(0);
+  } finally {
+    gate.resolve();
+    for (const release of held.splice(0)) release();
+    await earlier;
+    await closed();
+  }
+});
+
+test("a periodic check drops a named conversation if its agent is no longer available, even for the owner", async () => {
+  const owner = browser(t);
+  await signUp(owner, "owner@example.com");
+  const { orgId, agentId, channelId } = await seedOrg(owner);
+  const response = await owner(`/api/app/organizations/${orgId}/agent-conversations`, {
+    json: { agentId, title: "Drafts", requestId: crypto.randomUUID() },
+  });
+  expect(response.status).toBe(200);
+  const extra = ((await response.json()) as { channelId: string }).channelId;
+  const userId = await meId(owner);
+  if (!userId) throw new Error("Missing test user");
+  const allowed = () => currentSubscriptions(t.db, userId, orgId, [extra, channelId]);
+  expect(await allowed()).toEqual(new Set([extra, channelId]));
+  await t.db.update(schema.agents).set({ archivedAt: new Date() }).where(eq(schema.agents.id, agentId));
+  expect(await allowed()).toEqual(new Set([channelId]));
+});
 
 test("a removal that lands while two subscribes to the channel are being checked refuses it: nothing is streamed", async () => {
   const owner = browser(t);
@@ -818,3 +918,86 @@ test("an idle socket whose session ended is closed by its replica's one check of
     await Promise.race([fast.stop(true), Bun.sleep(500)]);
   }
 });
+
+test("two windows of one person hear the right chat, and an unrelated member gets neither private activity nor replies", async () => {
+  const owner = browser(t);
+  await signUp(owner, "coordinator@example.com");
+  const { orgId, agentId } = await seedOrg(owner);
+  const member = await joinByInvitation(t, owner, orgId, "member@example.com");
+  const url = `/api/app/organizations/${orgId}`;
+  const room = async (title: string) => {
+    const result = await owner(`${url}/agent-conversations`, {
+      json: { title, agentId, requestId: crypto.randomUUID() },
+    });
+    expect(result.status).toBe(200);
+    return ((await result.json()) as { channelId: string }).channelId;
+  };
+  const a = await room("Red");
+  const b = await room("Blue");
+  const open = (person: typeof owner) => connect(wsUrl(orgId), { origin: ORIGIN, cookie: person.cookie() });
+  const left = open(owner);
+  const right = open(owner);
+  const outside = open(member);
+  const clients = [left, right, outside];
+  const activity = (f: Record<string, unknown>, id: string) => {
+    const e = f.event as
+      | { type?: string; channelId?: string; message?: { id: string; last?: { authorId?: string } } }
+      | undefined;
+    return f.scope === "user" &&
+      e?.type === "channel.activity" &&
+      e.channelId === id &&
+      e.message?.last?.authorId === agentId
+      ? e.message.id
+      : null;
+  };
+  try {
+    await Promise.all(clients.map((c) => c.next((f) => f.type === "ready")));
+    for (const [view, channelId] of [
+      [left, a],
+      [right, b],
+      [outside, a],
+      [outside, b],
+    ] as const) {
+      view.send({ type: "subscribe", channelId });
+      const result = await view.next(
+        (f) => f.channelId === channelId && (f.type === "subscribed" || f.type === "error"),
+      );
+      if (view === outside) expect(result).toMatchObject({ type: "error", code: "not_found" });
+      else expect(result.type).toBe("subscribed");
+    }
+    // Same agent and identical answer. The message id, not its words, identifies each delivery.
+    const delivered = new Set<string>();
+    for (const [id, active, other, body] of [
+      [b, right, left, "Blue request"],
+      [a, left, right, "Red request"],
+    ] as const) {
+      const res = await owner(`${url}/channels/${id}/messages`, { json: { body } });
+      expect(res.status).toBe(201);
+      await t.drain();
+      const frame = await active.next(
+        (f) => f.channelId === id && (f.event as { type: string })?.type === "message.handled",
+      );
+      expect(frame).toMatchObject({ event: { agentId, status: "done" } });
+      const replies = active.frames.filter((f) => {
+        const event = f.event as { type: string; message?: { author: { type: string } } } | undefined;
+        return f.channelId === id && event?.type === "message.created" && event.message?.author.type === "agent";
+      });
+      expect(replies).toHaveLength(1);
+      const reply = (replies[0]?.event as { messageId: string } | undefined)?.messageId;
+      if (!reply) throw new Error("Missing delivery id");
+      delivered.add(reply);
+      for (const client of [active, other]) {
+        const notice = await client.next((f) => Boolean(activity(f, id)));
+        expect(activity(notice, id)).toBe(reply);
+      }
+      expect(other.frames.some((f) => f.type === "event" && f.channelId === id)).toBeFalse();
+    }
+    expect(delivered.size).toBe(2);
+    const unrelated = JSON.stringify(outside.frames.filter((f) => f.type === "event"));
+    for (const word of ["Red request", "Blue request", "Hello there", ...delivered])
+      expect(unrelated).not.toContain(word);
+    expect(outside.frames.some((f) => activity(f, a) || activity(f, b))).toBeFalse();
+  } finally {
+    for (const c of clients) c.ws.close();
+  }
+}, 30000);

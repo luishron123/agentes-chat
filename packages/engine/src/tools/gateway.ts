@@ -56,6 +56,7 @@ import { actionLevel, nameWords, openEnded } from "../connectors/classify";
 import { missingConnectors, type ServerCatalog } from "../connectors/listing";
 import { answersAgentsOnly, consultationOrigin } from "../consultations";
 import { recordOutcome } from "../context/outcomes";
+import { conversationScope } from "../conversation-scope";
 import { sha256 } from "../crypto";
 import { provenReadOnly } from "../databases/guard";
 import { errorNumber, isForeignKeyViolation, isUnexpectedError, ToolOffError } from "../errors";
@@ -737,6 +738,29 @@ async function withPlaces(ctx: ToolContext, output: ToolOutput): Promise<ToolOut
   return { ...output, content: localizePlaces(output.content, locale, { ...ctx, personal }) };
 }
 
+const CONVERSATION_HIDDEN_TOOLS = new Set([
+  "team_status",
+  "save_how_to",
+  "remember",
+  "update_memory",
+  "forget",
+  "propose_instruction_change",
+  "notebook_read",
+  "notebook_write",
+  "suggest_code_session",
+  "send_dm",
+  "post_message",
+  "schedule_reminder",
+  "schedule_action",
+  "create_routine",
+  "list_routines",
+  "list_reminders",
+  "update_routine",
+  "cancel_reminder",
+  "delete_routine",
+  "run_routine_now",
+]);
+
 export function createToolGateway(deps: {
   sources: ToolSource[];
   now?: () => Date;
@@ -764,9 +788,10 @@ export function createToolGateway(deps: {
         if (ms > SLOW_TOOL_SOURCE_MS) ctx.slowSource?.(source.name, ms);
       }
     };
-    const [agent, lists] = await Promise.all([
+    const [agent, lists, scoped] = await Promise.all([
       getAgentCached(ctx.db, ctx.orgId, ctx.agentId),
       Promise.all(deps.sources.map(timed)),
+      conversationScope(ctx.db, ctx.orgId, ctx.channelId),
     ]);
     const rightHand = isRightHand(agent);
     for (const list of lists) {
@@ -776,6 +801,8 @@ export function createToolGateway(deps: {
         // A code session's conversation (ADR 0215) has no place for these, whatever thinks for the run: neither
         // listed nor called.
         if (ctx.codeSession && CODE_SESSION_HIDDEN_TOOLS.has(tool.name)) continue;
+        // Applies also to use_tool, approved replays and invocations from an already running CLI.
+        if (scoped && CONVERSATION_HIDDEN_TOOLS.has(tool.name)) continue;
         const current = byName.get(tool.name);
         // A connected MCP server must not shadow one of our own tools just
         // because its source appears earlier in the list.

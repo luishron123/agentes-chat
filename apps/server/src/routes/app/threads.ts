@@ -408,6 +408,7 @@ export function threadRoutes(deps: AppDeps) {
   const RecentPlace = z
     .object({
       kind: z.enum(["channel", "dm", "thread", "task", "file", "code"]),
+      conversation: z.object({ title: z.string(), number: z.number().int() }).optional(),
       channelId: z.uuid(),
       threadId: z.uuid().nullable().openapi({ description: "A thread's root message; null for every other kind." }),
       title: z.string().nullable().openapi({

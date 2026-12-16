@@ -8,7 +8,9 @@ import type { PageLayout, PageLayoutRequest, PageSnapshot } from "./page-layout"
  */
 
 /** Bumped on breaking changes; the server refuses runners older than `MIN_RUNNER_PROTOCOL`. */
-export const MACHINE_PROTOCOL_VERSION = 113;
+export const MACHINE_PROTOCOL_VERSION = 114;
+/** Named DMs and their hand-offs work in a separate folder, with the agent's normal permissions and process limits. */
+export const NAMED_CHAT_PROTOCOL = 114;
 export const MIN_RUNNER_PROTOCOL = 1;
 /** From this protocol on, requests carry `agent` and each agent works in its own folder. */
 export const AGENT_FOLDERS_PROTOCOL = 2;
@@ -3900,6 +3902,8 @@ export interface FileEntry {
  */
 export interface AgentScope {
   id: string;
+  /** Protocol 114. Server-assigned root of a named conversation. Never a user-selected path. */
+  conversationId?: string;
   handle: string;
   /** Protocol 9: the agent's display name, for the machine's activity log. */
   name?: string;

@@ -31,6 +31,7 @@ import { sessionChannelsReadByAll } from "../code-session-readers";
 import { codeSessionOf } from "../code-sessions";
 import { CONFIDENTIAL_STUB, confidentialThreadSql, isConfidential } from "../confidential";
 import { agentsDmsOf, consultationOrigin } from "../consultations";
+import { conversationScope } from "../conversation-scope";
 import { personAgentDmKey } from "../dms";
 import type { MemoryUpdate } from "../events";
 import { cutText } from "../format";
@@ -215,6 +216,9 @@ export function createContextToolSource(deps: ContextDeps): ToolSource {
    * other people read) and the asker's own DM with this agent (`askerDm`). `own`: without that DM.
    */
   const recallScope = async (ctx: ToolContext) => {
+    if (await conversationScope(ctx.db, ctx.orgId, ctx.channelId)) {
+      return { channels: [ctx.channelId], own: [ctx.channelId], asker: null };
+    }
     const reader = await rightHandReader(ctx);
     if (reader) return { channels: await personReach(ctx.db, ctx.orgId, reader), own: null, asker: null };
     const [searched, sessions, asker] = await Promise.all([
@@ -254,7 +258,7 @@ export function createContextToolSource(deps: ContextDeps): ToolSource {
         const [{ channels, own: ownScope, asker }, person, reader] = await Promise.all([
           recallScope(ctx),
           personRequester(ctx),
-          rightHandReader(ctx),
+          conversationScope(ctx.db, ctx.orgId, ctx.channelId).then((scope) => (scope ? null : rightHandReader(ctx))),
         ]);
         const dm = await agentsDmReads(ctx.db, ctx.orgId, ctx.channelId, () => readerOfCall(ctx));
         // Only where no person reads the answer: a channel never gets what someone said in their DM.
@@ -1086,7 +1090,11 @@ export function createContextToolSource(deps: ContextDeps): ToolSource {
             level?: "none" | "read" | "write";
             tools?: { name: string; on: boolean }[];
           }[];
-          const changesText = target !== "agents" || handles.length > 0;
+          // Agents listed for roles or access they're given here change only those when no text change comes.
+          const textGiven = whole !== undefined || replaces !== undefined || change.trim().length > 0;
+          const covered = new Set([...roles.map((r) => handleOf(r.agent)), ...access.map((a) => handleOf(a.agent))]);
+          const textHandles = textGiven ? handles : handles.filter((h) => !covered.has(h));
+          const changesText = target !== "agents" || textHandles.length > 0;
           if (target !== "agents" && (handles.length > 0 || roles.length > 0 || access.length > 0))
             return fail("agents, roles and access go with target agents.");
           if (target === "agents" && !changesText && roles.length === 0 && access.length === 0)
@@ -1132,7 +1140,7 @@ export function createContextToolSource(deps: ContextDeps): ToolSource {
             orgId: ctx.orgId,
             agentId: ctx.agentId,
             target: target === "org_context" ? "org_context" : "agent_instructions",
-            agentIds: target === "agents" ? handles.map(idOf) : undefined,
+            agentIds: target === "agents" ? textHandles.map(idOf) : undefined,
             change,
             replaces,
             whole,
@@ -1192,6 +1200,12 @@ function conversationText(rows: DescribedMessage[], focus: string | null) {
  * session was opened from (`conversation`, ADR 0215 §11), under the same two checks: around the message, or its thread.
  */
 async function originReadable(ctx: ToolContext, origin: DescribedMessage): Promise<"message" | "conversation" | false> {
+  if (
+    origin.channelId !== ctx.channelId &&
+    ((await conversationScope(ctx.db, ctx.orgId, ctx.channelId)) ||
+      (await conversationScope(ctx.db, ctx.orgId, origin.channelId)))
+  )
+    return false;
   const person = await personBehindCall(ctx);
   if (!person || !(await isChannelMember(ctx.db, ctx.orgId, origin.channelId, person))) return false;
   const isPublic = origin.channelKind === "channel" && origin.visibility === "public";
@@ -1245,6 +1259,7 @@ async function inSessionOrigin(ctx: ToolContext, origin: DescribedMessage) {
  * told it there is theirs to use in another agent's request for them.
  */
 async function dmWithRunPerson(ctx: ToolContext): Promise<string | null> {
+  if (await conversationScope(ctx.db, ctx.orgId, ctx.channelId)) return null;
   const person = ctx.runId ? (await runAuthorityById(ctx.db, ctx.orgId, ctx.runId)).personId : null;
   if (!person || !ctx.runId) return null;
   const dms = schema.channels;
@@ -1733,6 +1748,7 @@ async function injectableChannels(
   channelId: string,
   options: { sessions?: boolean } = {},
 ) {
+  if (await conversationScope(db, orgId, channelId)) return [channelId];
   const [searched, sessions] = await Promise.all([
     agentSearchChannels(db, orgId, agentId, channelId),
     options.sessions ? sessionChannelsReadByAll(db, orgId, agentId, channelId) : [],

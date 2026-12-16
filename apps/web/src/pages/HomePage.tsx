@@ -481,7 +481,7 @@ function RecentRow({ p, now }: { p: RecentPlace; now: number }) {
           face={
             face ? <ActorAvatar actor={face} name={actors.name(face)} /> : <Icon name={RECENT_ICON[p.kind]} size={16} />
           }
-          title={p.unread ? <b>{recentName(p)}</b> : recentName(p)}
+          title={p.unread ? <b>{recentName(p, t)}</b> : recentName(p, t)}
           sub={sub}
           meta={[recentWhere(t, p), recentDid(t, p, now)].join(" · ")}
         />

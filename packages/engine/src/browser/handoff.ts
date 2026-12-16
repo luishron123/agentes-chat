@@ -25,8 +25,9 @@ import {
 import { getAgentCached, workspaceHomeId } from "../agents";
 import { agentOwnerIds, OWNER_COLUMNS, ownsAgent } from "../audience";
 import { recordAudit } from "../audit";
-import { isChannelMember } from "../channels";
-import { answersAgentsOnly } from "../consultations";
+import { isChannelMember, requireChannelAccess } from "../channels";
+import { answersAgentsOnly, consultationOrigin } from "../consultations";
+import { conversationScope } from "../conversation-scope";
 import { openPersonAgentDm } from "../dms";
 import { ConflictError, ForbiddenError, isUniqueViolation, NotFoundError, ValidationError } from "../errors";
 import { publishChannelEvent, publishMessageCreated } from "../events";
@@ -815,6 +816,13 @@ async function cardWhere(db: Executor, row: BrowserHandoffRow) {
 }
 
 /** Where a run's replies go (its card in the conversation follows it), when the run exists. */
+// Only a verified path through the delegation chain supplies a helper's original thread.
+async function handoffDestination(db: Executor, run: typeof agentRuns.$inferSelect, scope: string | null) {
+  if (!scope || scope === run.channelId) return runWhere(run);
+  const origin = await consultationOrigin(db, run.orgId, run.id);
+  return origin?.channelId === scope ? origin : null;
+}
+
 async function runPlace(db: Executor, orgId: string, runId: string | null) {
   if (!runId) return null;
   const [run] = await db
@@ -822,8 +830,8 @@ async function runPlace(db: Executor, orgId: string, runId: string | null) {
     .from(agentRuns)
     .where(and(eq(agentRuns.id, runId), eq(agentRuns.orgId, orgId)));
   if (!run) return null;
-  const where = runWhere(run);
-  return { channelId: where.channelId, threadId: where.threadId };
+  const where = await handoffDestination(db, run, await conversationScope(db, orgId, run.channelId));
+  return where && { channelId: where.channelId, threadId: where.threadId };
 }
 
 /**
@@ -856,16 +864,19 @@ export async function handoffInfo(db: Executor, row: BrowserHandoffRow): Promise
     ? await db.select({ name: users.name }).from(users).where(eq(users.id, row.controllerUserId))
     : [];
   const where = await handoffPlace(db, row);
-  // A DM has no channel page of its own (`/c/<id>` says it doesn't exist): the web opens it by the agent.
+  // Principal opens by agent. A named conversation has its own page, even with that same agent.
   const [conversation] =
     where && !where.threadId
-      ? await db.select({ kind: channels.kind }).from(channels).where(eq(channels.id, where.channelId))
+      ? await db
+          .select({ kind: channels.kind, scope: channels.conversationId })
+          .from(channels)
+          .where(eq(channels.id, where.channelId))
       : [];
   // The conversation holding its card (an ask's message, a take over's run), else the agent's page with its browser open.
   const link = where
     ? where.threadId
       ? `/org/${row.orgId}/threads/${where.threadId}`
-      : conversation?.kind === "dm"
+      : conversation?.kind === "dm" && !conversation.scope
         ? `/org/${row.orgId}/dm/agent/${row.agentId}`
         : row.kind === "ask"
           ? `/org/${row.orgId}/c/${where.channelId}?m=${row.id}`
@@ -1078,7 +1089,14 @@ export function createBrowserHandoffToolSource(
     // with the agent (a run in a room between agents, or one they aren't in, would leave the request unreachable).
     // Several drivers: one in the conversation keeps it there, else whoever asked for the work's DM; else it stays
     // in the conversation and every driver gets it on the computer (a DM with an arbitrary one would be a stranger's).
-    const runAt = runWhere(run);
+    const scope = await conversationScope(ctx.db, run.orgId, run.channelId);
+    const runAt = await handoffDestination(ctx.db, run, scope);
+    const privateRequest = {
+      content:
+        "No authorized driver can receive this request in the original conversation. Explain what is needed in your reply there.",
+      isError: true,
+    };
+    if (!runAt || (scope && agentsOnly)) return privateRequest;
     let asked = recipient;
     if (!asked && drivers) {
       const [member] = await ctx.db
@@ -1098,8 +1116,15 @@ export function createBrowserHandoffToolSource(
           : await browserHandoffRecipient({ db: ctx.db }, ctx.orgId, ctx.runId, ctx.agentId);
       asked = member?.userId ?? (requester && drivers.includes(requester) ? requester : null);
     }
+    // Never move a named request into a primary DM or send instructions to other computer owners.
+    if (
+      scope &&
+      (!asked || !(await requireChannelAccess(ctx.db, asked, run.orgId, runAt.channelId).catch(() => null)))
+    ) {
+      return privateRequest;
+    }
     const where =
-      asked && !(await isChannelMember(ctx.db, run.orgId, runAt.channelId, asked))
+      !scope && asked && !(await isChannelMember(ctx.db, run.orgId, runAt.channelId, asked))
         ? { channelId: (await openPersonAgentDm(ctx.db, run.orgId, asked, run.agentId)).id, threadId: null }
         : runAt;
     const busy = {
@@ -1130,7 +1155,7 @@ export function createBrowserHandoffToolSource(
             screen,
             kind: "ask",
             instructions,
-            requestedForUserId: recipient,
+            requestedForUserId: scope ? asked : recipient,
             seatUserId: own,
             expiresAt: new Date(Date.now() + minutes * 60_000),
           })
@@ -1159,7 +1184,7 @@ export function createBrowserHandoffToolSource(
       { db: ctx.db, pubsub: deps.pubsub },
       created.row,
       { channelId: where.channelId, threadId: where.threadId },
-      drivers ?? undefined,
+      scope && asked ? [asked] : (drivers ?? undefined),
     ).catch(() => {});
     // Who reads it, said back: a consultation's card goes to the agent's owner, not to the person the work is for.
     const [askedPerson] = asked ? await ctx.db.select({ name: users.name }).from(users).where(eq(users.id, asked)) : [];

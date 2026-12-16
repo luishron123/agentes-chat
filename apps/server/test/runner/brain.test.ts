@@ -3738,6 +3738,56 @@ test.if(posix)(
 );
 
 test.if(posix)(
+  "a named conversation never adopts a primary process even in an identical granted working folder",
+  async () => {
+    const { m, ws, spawns, turn } = setup({ maxProcesses: 4, readyRoom: () => true });
+    const shared = tempDir("brain-granted-");
+    dirs.push(shared);
+    const sharedContext = { grants: [shared] };
+    const common = { cwd: shared, system: "Identical instructions" };
+    await turn(1, "first", common, undefined, sharedContext);
+    await waitFor(() => spawns().length === 2, 4000);
+    const agent = { ...AGENT, conversationId: SESSION(27) };
+    const own = { ...sharedContext, agent, folder: await agentWorkspace(ws, agent) };
+    const arg = { ...common, session: { id: SESSION(2), resume: false } };
+    const named = await turn(2, "second", arg, undefined, own);
+    expect(named.final).toMatchObject({
+      type: "done",
+      text: "echo 1: second",
+      session: { id: SESSION(2) },
+      timings: { warm: false },
+    });
+    const primary = await turn(
+      3,
+      "first again",
+      { ...common, session: { id: SESSION(1), resume: true } },
+      undefined,
+      sharedContext,
+    );
+    expect(primary.final).toMatchObject({
+      type: "done",
+      text: "echo 2: first again",
+      session: { id: SESSION(1) },
+      timings: { warm: true },
+    });
+    const back = await turn(
+      4,
+      "second again",
+      { ...common, session: { id: SESSION(2), resume: true } },
+      undefined,
+      own,
+    );
+    expect(back.final).toMatchObject({
+      type: "done",
+      text: "echo 2: second again",
+      session: { id: SESSION(2) },
+      timings: { warm: true },
+    });
+    m.close();
+  },
+);
+
+test.if(posix)(
   "a new conversation takes the agent's ready process, whose session answers for the server's from then on",
   async () => {
     const { m, home, ws, spawns, turn } = setup({ maxProcesses: 3, readyRoom: () => true });

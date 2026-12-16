@@ -198,6 +198,11 @@ export const envVars = {
     description: "Runner only. Set to 0 to use one Grok command per turn.",
     section: "Server",
   },
+  AGENTES_CONVERSATIONS: {
+    schema: z.enum(["0", "1"]).default("1"),
+    description: "Set to 0 to pause creation of named agent conversations. Existing conversations remain accessible.",
+    section: "Server",
+  },
   CLI_LIVE_UPDATE: {
     schema: z.enum(["0", "1"]).default("1"),
     description: "Refresh official CLI pins on the server. Set to 0 for the built-in pins.",

@@ -454,9 +454,18 @@ export async function seed(t: TestServer, origin: string, clips?: { fast: Uint8A
     const next = await agentSays(nina, "As portas abrem às nove.", { threadId, minutes: 1 / 60 });
     quoteThread = { threadId, first: first.id, next: next.id };
   }
-  const delegation = clips
-    ? await seedDelegation(t, orgId, userId, dm.channelId, nina, otto, await agent("Clara", "clara"), "thread")
-    : null;
+  const clara = clips ? await agent("Clara", "clara") : null;
+  const delegation = clara ? await seedDelegation(t, orgId, userId, dm.channelId, nina, otto, clara, "thread") : null;
+  // No production data. Two private chats under the same bot, using the same two helpers as the primary DM.
+  const extra = async (title: string, home: "dm" | "thread") => {
+    const { channelId: target } = await json<{ channelId: string }>(
+      api("/agent-conversations", { json: { agentId: nina, requestId: crypto.randomUUID(), title } }),
+    );
+    const marker = await agentSays(nina, `Revisão de ${title}`, { channelId: target });
+    if (!clara) throw new Error("Missing reviewer");
+    return { ...(await seedDelegation(t, orgId, userId, target, nina, otto, clara, home)), marker: marker.id };
+  };
+  const chats = clips ? { a: await extra("Roteiro", "dm"), b: await extra("Fotos", "thread") } : null;
   // Everything read, and the workspace past its onboarding and first visit (which open the right hand's DM first).
   await json(api("/onboarding", { method: "PATCH", json: { finished: true } }));
   const { dms } = await json<{ dms: { channelId: string }[] }>(api("/dms"));
@@ -473,6 +482,7 @@ export async function seed(t: TestServer, origin: string, clips?: { fast: Uint8A
     pictureId: tall.id,
     inbox,
     quoteThread,
+    chats,
     delegation,
     folded,
     gallery,

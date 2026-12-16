@@ -21,6 +21,7 @@ import { caches } from "./cache";
 import { noteJoined, writeLeftLine } from "./channel-joins";
 import { endOfSector, requireSectorInOrg } from "./channel-sectors";
 import { wordsOf } from "./confidential";
+import { conversationReaderSql } from "./conversation-scope";
 import { ConflictError, ForbiddenError, isUniqueViolation, NotFoundError, ValidationError } from "./errors";
 import { publishChannelEvent, publishChannelsChanged, publishOrgEvent, publishUserEvent } from "./events";
 import { followsThreadSql, threadReadAtSql } from "./follows";
@@ -722,7 +723,14 @@ export async function personReach(db: Database, orgId: string, userId: string) {
   const rows = await db
     .select({ id: channels.id, dmKey: channels.dmKey })
     .from(channels)
-    .where(and(eq(channels.orgId, orgId), isNull(channels.archivedAt), isNull(channels.deletedAt)));
+    .where(
+      and(
+        eq(channels.orgId, orgId),
+        isNull(channels.archivedAt),
+        isNull(channels.deletedAt),
+        isNull(channels.conversationId),
+      ),
+    );
   const ids = rows.filter((c) => !isRoutineRoomKey(c.dmKey)).map((c) => c.id);
   return [...(await readsOrMayJoin(db, orgId, userId, ids))];
 }
@@ -756,6 +764,7 @@ export async function readableChannelIds(
         eq(channels.orgId, orgId),
         inArray(channels.id, ids),
         isNull(channels.archivedAt),
+        conversationReaderSql("channels", sql`${userId}::text`),
         or(
           isNotNull(channelMembers.id),
           and(eq(channels.kind, "task"), taskReaderSql(sql`${channels.id}`, sql`${userId}::text`)),
@@ -775,8 +784,14 @@ export async function readableChannelIds(
  * user is a member of the channel or an administrator, who reads every channel
  * without joining it but never someone else's DM (ADR 0151).
  */
-export async function requireChannelAccess(db: Database, userId: string, orgId: string, channelId: string) {
-  return (await caches.channelAccess.getOrLoad(
+export async function requireChannelAccess(
+  db: Database,
+  userId: string,
+  orgId: string,
+  channelId: string,
+  history = false,
+) {
+  const access = (await caches.channelAccess.getOrLoad(
     `${orgId}:${userId}:${channelId}`,
     async () => {
       // One round trip: membership of the org, the channel, and membership of the channel.
@@ -801,7 +816,14 @@ export async function requireChannelAccess(db: Database, userId: string, orgId: 
         .from(organizationMembers)
         .innerJoin(organizations, eq(organizations.id, organizationMembers.orgId))
         .innerJoin(users, eq(users.id, organizationMembers.userId))
-        .leftJoin(channels, and(eq(channels.id, channelId), eq(channels.orgId, orgId)))
+        .leftJoin(
+          channels,
+          and(
+            eq(channels.id, channelId),
+            eq(channels.orgId, orgId),
+            conversationReaderSql("channels", sql`${userId}::text`),
+          ),
+        )
         .leftJoin(
           channelMembers,
           and(
@@ -815,7 +837,8 @@ export async function requireChannelAccess(db: Database, userId: string, orgId: 
       const closed = readRefusal(row.standing);
       if (closed) throw closed;
       const channel = row.channel;
-      if (!channel || channel.archivedAt) throw new NotFoundError("Channel not found");
+      if (!channel || channel.deletedAt || (channel.archivedAt && channel.conversationId !== channel.id))
+        throw new NotFoundError("Channel not found");
       const permissions = resolvePermissions(row.role === "owner", row.keys);
       const reads = row.memberId || (channel.kind === "channel" && permissions.has("administrator"));
       // A task's conversation is read by whoever sees the task (ADR 0145), a live file's by whoever reads the file (ADR
@@ -847,6 +870,9 @@ export async function requireChannelAccess(db: Database, userId: string, orgId: 
       return kind !== "task" && kind !== "file";
     },
   )) as { channel: typeof channels.$inferSelect; membership: Membership; workspace: Membership };
+  // All readers share the same permission lookup. Only the history endpoint may use an archived room.
+  if (access.channel.archivedAt && !history) throw new NotFoundError("Channel not found");
+  return access;
 }
 
 /** The refusal to post for someone `requireChannelAccess` found can't: `channel.post_denied` when only this channel's exceptions stop them. */

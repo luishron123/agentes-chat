@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MACHINE_PROTOCOL_VERSION, type ServerFrame } from "@agenteschat/adapters";
 import { schema } from "@agenteschat/db";
-import { fireDueRoutines } from "@agenteschat/engine";
+import { fireDueRoutines, insertMessage } from "@agenteschat/engine";
 import { AcpPool } from "../runner/acp-pool";
 import { type AntigravityBrainTurnRequest, handleAntigravityBrainTurn } from "../runner/brain-antigravity";
 import type { CodexBrainEvent } from "../runner/brain-codex";
@@ -108,14 +108,42 @@ for (const kind of ["antigravity", "grok"] as const) {
         },
       });
       expect(created.status).toBe(201);
+      // Opening and using an extra chat before the tick must not redirect an existing schedule or seed its prompt.
+      const named = await api("/agent-conversations", {
+        json: { agentId, title: "Drafts", requestId: crypto.randomUUID() },
+      });
+      expect(named.status).toBe(200);
+      const { channelId: extra } = (await named.json()) as { channelId: string };
+      if (!user) throw new Error("Missing owner");
+      const note = await insertMessage(t.db, {
+        orgId,
+        channelId: extra,
+        author: { type: "person", userId: user.id },
+        body: "privateroutinemarker",
+      });
       await t.db.update(schema.routines).set({ nextRunAt: new Date(Date.now() - 120000) });
       const tick = () => fireDueRoutines({ db: t.db, pubsub: t.adapters.pubsub });
       const fired = await Promise.all([tick(), tick()]);
       expect(fired[0] + fired[1]).toBe(1);
       await t.drain();
-      expect(turns).toHaveLength(1);
-      expect(turns[0]).toMatchObject({ kind, account, keepAlive: false });
-      expect(readFileSync(log, "utf8").match(/"session\/prompt"/g)).toHaveLength(1);
+      // One ordinary request and exactly one routine, even though the scheduler ticked twice.
+      expect(turns).toHaveLength(2);
+      const scheduled = turns.find((frame) => !frame.agent?.conversationId);
+      const namedTurn = turns.find((frame) => frame.agent?.conversationId === extra);
+      if (!scheduled || !namedTurn) throw new Error("Expected one named turn and one routine");
+      expect(scheduled).toMatchObject({ kind, account, keepAlive: false });
+      expect(namedTurn).toMatchObject({ kind, account });
+      expect(namedTurn.session.id).not.toBe(scheduled.session.id);
+      expect(JSON.stringify(scheduled)).not.toContain("privateroutinemarker");
+      expect(JSON.stringify(scheduled)).toContain("Write the daily report");
+      expect(JSON.stringify(namedTurn)).toContain("privateroutinemarker");
+      expect(JSON.stringify(namedTurn)).not.toContain("Write the daily report");
+      const extraMessages = (await t.db.select().from(schema.messages)).filter((m) => m.channelId === extra);
+      expect(extraMessages.map((m) => m.id)).toContain(note.id);
+      expect(extraMessages.filter((m) => m.authorAgentId === agentId).map((m) => m.agentRunId)).toEqual([
+        namedTurn.runId,
+      ]);
+      expect(readFileSync(log, "utf8").match(/"session\/prompt"/g)).toHaveLength(2);
       expect(
         await t.db
           .select({ status: schema.routineRuns.status, summary: schema.routineRuns.summary })

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { constants, lstatSync, mkdirSync } from "node:fs";
 import { lstat, mkdir, open, readdir, readlink, realpath, rename } from "node:fs/promises";
 import path from "node:path";
@@ -379,6 +380,21 @@ export function agentFolderName(agent: AgentScope): { name: string; suffix: stri
  * those of `agent.mergeNotes` (`mergeFolders`).
  */
 export async function agentWorkspace(workspaceReal: string, agent: AgentScope): Promise<string> {
+  if (agent.conversationId !== undefined) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(agent.conversationId)) {
+      throw new RunnerError("bad_request", "Invalid conversation id");
+    }
+    // A sibling of the ordinary workspace. It can never match a rename's "-<id8>" suffix or a seat merge.
+    const key = createHash("sha256")
+      .update(JSON.stringify([agent.folder ?? agent.id, agent.conversationId]))
+      .digest("hex");
+    const folder = path.join(workspaceReal, `.conversation-${key}`);
+    await mkdir(folder, { recursive: true, mode: 0o700 });
+    if (!(await lstat(folder)).isDirectory() || (await realpath(folder)) !== folder) {
+      throw new RunnerError("outside_workspace", "Invalid conversation folder");
+    }
+    return folder;
+  }
   const { name, suffix } = agentFolderName(agent.folder ? { ...agent, id: agent.folder } : agent);
   let folder = name;
   try {

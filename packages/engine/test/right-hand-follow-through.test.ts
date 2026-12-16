@@ -4,6 +4,8 @@ import { ProviderError } from "@agenteschat/providers";
 import {
   askAgentToImplement,
   buildTeamDay,
+  changeAgentConversation,
+  createAgentConversation,
   createIssue,
   createReminder,
   drainOutbox,
@@ -55,9 +57,9 @@ const lodiOf = async () => {
 };
 
 /** A turn of Lodi on what `userId` wrote in their DM with it, already ended. */
-async function lodiTurn(userId: string, body: string) {
+async function lodiTurn(userId: string, body: string, named?: string) {
   const lodi = await lodiOf();
-  const dm = await openPersonAgentDm(f.db, f.org.id, userId, lodi.id);
+  const dm = named ? { id: named } : await openPersonAgentDm(f.db, f.org.id, userId, lodi.id);
   const trigger = await insertMessage(f.db, {
     orgId: f.org.id,
     channelId: dm.id,
@@ -82,8 +84,8 @@ async function lodiTurn(userId: string, body: string) {
 }
 
 /** `userId` asks Lodi, and Lodi hands a task everyone sees to @dev for them. Nothing of it is left to run. */
-async function handOver(userId = f.owner.id, title = "Campanha de Natal") {
-  const { lodi, dm, run } = await lodiTurn(userId, `pede pro dev: ${title}`);
+async function handOver(userId = f.owner.id, title = "Campanha de Natal", named?: string) {
+  const { lodi, dm, run } = await lodiTurn(userId, `pede pro dev: ${title}`, named);
   const made = await createIssue(deps(), person(userId), f.org.id, { title });
   await askAgentToImplement(deps(), userId, f.org.id, made.id, f.agent.id, {
     agentId: lodi.id,
@@ -164,6 +166,29 @@ describe("the lane", () => {
 });
 
 describe("a handed task that ends after its report", () => {
+  test("delayed task news follows the requesting chat and thread, even after another chat opens", async () => {
+    f = await setup({ rightHand: true });
+    const colleague = await addMember(f.db, f.org.id, "member", "person");
+    const lodi = await lodiOf();
+    const extra = () =>
+      createAgentConversation(deps(), f.owner.id, f.org.id, { agentId: lodi.id, requestId: crypto.randomUUID() });
+    const a = await extra();
+    const { c, issue, run } = await handOver(f.owner.id, "Prepare a draft", a.channelId);
+    await f.db.update(schema.agentRuns).set({ replyInThread: true }).where(eq(schema.agentRuns.id, run.id));
+    await expect(
+      changeAgentConversation(deps(), f.owner.id, f.org.id, a.channelId, 0, { action: "archive" }),
+    ).rejects.toMatchObject({ code: "conversation.busy" });
+    await reported(c);
+    const b = await extra();
+    const main = await openPersonAgentDm(f.db, f.org.id, f.owner.id, lodi.id);
+    await updateIssue(deps(), person(colleague.id), f.org.id, issue.id, { status: "done" });
+    const notes = await noticesIn(a.channelId);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]?.threadId).toBe(run.threadRootId);
+    expect(await noticesIn(b.channelId)).toHaveLength(0);
+    expect(await noticesIn(main.id)).toHaveLength(0);
+  }, 30000);
+
   test("wakes Lodi once in the requester's DM, as their own turn, with a notice only it reads", async () => {
     f = await setup({ rightHand: true });
     const bea = await addMember(f.db, f.org.id, "member", "bea");

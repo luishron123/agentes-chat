@@ -213,6 +213,7 @@ const followChannelAccess = (op: CacheOp, key: string) =>
 caches.channels.followers.push(followChannelAccess);
 caches.channelMembers.followers.push(followChannelAccess);
 caches.membership.followers.push(followChannelAccess);
+caches.agents.followers.push(followChannelAccess);
 caches.standing.followers.push(followChannelAccess);
 
 /**

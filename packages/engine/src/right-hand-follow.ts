@@ -16,6 +16,7 @@ import { readLodiPrefs } from "./right-hand-prefs";
 import { lodiFor, saidOnce } from "./right-hand-proactive";
 import { localDate } from "./rrule";
 import { forPeople } from "./run-resume";
+import { replyThreadOf } from "./runs";
 
 /**
  * "Lembrar o que combinamos": the right hand follows a task it handed over to its end, says once when one is stuck,
@@ -150,7 +151,34 @@ async function tellable(db: Database, orgId: string, c: HandOver, issue: IssueRo
   const { prefs, dayTimezone } = await readLodiPrefs(db, orgId, requester);
   if (prefs.remindOff) return null;
   if (!(await canSee(db, { type: "person", userId: requester }, orgId, issue))) return null;
-  return { lodi, requester, zone: dayTimezone };
+  // A delayed task change can outlive the turn and reach another device. Re-read the original destination.
+  // A helper's internal DM never becomes the person's main DM. Its normal hand-off report follows the chain.
+  const [source] = await db
+    .select({
+      channelId: agentRuns.channelId,
+      threadRootId: agentRuns.threadRootId,
+      triggerMessageId: agentRuns.triggerMessageId,
+      replyInThread: agentRuns.replyInThread,
+      scope: channels.conversationId,
+      person: channels.createdByUserId,
+      archivedAt: channels.archivedAt,
+      deletedAt: channels.deletedAt,
+    })
+    .from(agentRuns)
+    .innerJoin(channels, and(eq(channels.id, agentRuns.channelId), eq(channels.orgId, agentRuns.orgId)))
+    .where(and(eq(agentRuns.orgId, orgId), eq(agentRuns.id, c.askerRunId), eq(agentRuns.agentId, lodi.id)));
+  if (
+    !source ||
+    (source.scope &&
+      (source.scope !== source.channelId || source.person !== requester || source.archivedAt || source.deletedAt))
+  )
+    return null;
+  return {
+    lodi,
+    requester,
+    zone: dayTimezone,
+    named: source.scope ? { id: source.channelId, threadId: replyThreadOf(source) } : null,
+  };
 }
 
 /** One of the day's turns for this person, in their own day, while any is left. */
@@ -177,12 +205,12 @@ async function tellLodi(
   const out = await deps.db.transaction(async (tx) => {
     if (!(await saidOnce(tx, orgId, once))) return null;
     const wake = await takeWake(tx, orgId, to.requester, to.zone);
-    const dm = await openPersonAgentDm(tx, orgId, to.requester, to.lodi.id);
+    const dm = to.named ?? (await openPersonAgentDm(tx, orgId, to.requester, to.lodi.id));
     const delivered = await deliverNotice(tx, {
       orgId,
       agentId: to.lodi.id,
       channelId: dm.id,
-      threadId: null,
+      threadId: to.named?.threadId ?? null,
       hop: 0,
       stretchId: null,
       notice,

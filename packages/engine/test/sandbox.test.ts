@@ -15,6 +15,7 @@ import {
 } from "@agenteschat/adapters/command-policy";
 import { eq, schema } from "@agenteschat/db";
 import {
+  acceptVoiceClip,
   agentOwnMcp,
   caches,
   createAgent,
@@ -41,7 +42,9 @@ import {
   setAgentSkills,
   type ToolContext,
   toolAccess,
+  transcribeVoiceClip,
   updateSandboxSettings,
+  type VoiceDeps,
   vaultUpdateText,
 } from "../src";
 import { runLabel } from "../src/sandbox-tools";
@@ -404,6 +407,42 @@ describe("Drive and skills", () => {
     expect(v2.content).toContain("version 2");
     await call(ctx, "import_file", { artifact_id: table.id });
     expect(new TextDecoder().decode(runner.files.get("imports/metas.csv"))).toBe("mês,total\r\nfev,2");
+  });
+
+  test("import_file copies a voice message's recording by its clip id, as it was sent", async () => {
+    f = await setup({ machines: true, reply: () => ({ chunks: ["ok"] }) });
+    const { runner } = await connectedComputer(f);
+    const voice: VoiceDeps = {
+      db: f.db,
+      pubsub: f.pubsub,
+      blobs: f.artifactDeps.blobs,
+      engines: () => [
+        {
+          id: "groq",
+          model: "fake",
+          nanoUsdPerHour: 0,
+          minBilledSeconds: 0,
+          file: async () => ({ text: "minha voz" }),
+        },
+      ],
+      limits: null,
+      retentionDays: 90,
+    };
+    const audio = new Uint8Array([9, 8, 7, 6]);
+    const { clipId } = await acceptVoiceClip(voice, f.owner.id, f.org.id, f.general.id, {
+      audio,
+      contentType: "audio/mp4",
+      durationMs: 3000,
+      peaks: [0.5],
+      clientId: crypto.randomUUID(),
+    });
+    await transcribeVoiceClip(voice, clipId, { finalAttempt: false });
+    const imported = await call(await runCtx(), "import_file", { artifact_id: clipId });
+    expect(imported.isError).toBeFalsy();
+    const path = [...runner.files.keys()].find((p) => p.startsWith("imports/voice-message-"));
+    expect(path).toEndWith(".m4a");
+    expect(runner.files.get(path ?? "")).toEqual(audio);
+    expect(await f.db.select().from(schema.artifacts)).toEqual([]);
   });
 
   test("load_skill names a large skill's shallowest files and folds the rest by folder, which read_skill_file lists", async () => {

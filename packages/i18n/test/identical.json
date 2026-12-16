@@ -1820,7 +1820,9 @@
       "agentPage.tabs.access",
       "newAgent.steps.tools.name",
       "newAgent.steps.tools.title",
-      "settings.sounds.volumeNormal"
+      "settings.sounds.volumeNormal",
+      "wiki.scene.graph",
+      "wiki.scene.live"
     ],
     "it": [
       "reviewTools.audio",
@@ -2994,7 +2996,8 @@
       "agentPage.tabs.access",
       "newAgent.steps.tools.name",
       "newAgent.steps.tools.title",
-      "settings.sounds.volume"
+      "settings.sounds.volume",
+      "wiki.scene.live"
     ],
     "ja": [
       "artifacts.versionShort",
@@ -4821,7 +4824,8 @@
       "aiHub.pickRoles",
       "aiHub.choice.api",
       "aiHub.audience.rolesCount",
-      "voice.nowPlayingFile"
+      "voice.nowPlayingFile",
+      "files.album.videos"
     ],
     "fr": [
       "dashboards.example.stats3",
@@ -4917,7 +4921,8 @@
       "chats.view.sections",
       "sections.title",
       "settings.machine.agents",
-      "settings.machine.version"
+      "settings.machine.version",
+      "files.album.photos"
     ],
     "de": [
       "arrival.tour.live",
@@ -5063,7 +5068,8 @@
       "aiHub.choice.account",
       "aiHub.choice.api",
       "voice.nowPlayingFile",
-      "taskManager.routine"
+      "taskManager.routine",
+      "files.album.videos"
     ],
     "nl": [
       "arrival.tour.live",
@@ -5165,7 +5171,8 @@
       "taskManager.sections.later",
       "taskManager.routine",
       "voice.nowPlayingFile",
-      "settings.machine.agents"
+      "settings.machine.agents",
+      "files.album.videos"
     ],
     "ja": [
       "devices.os.android",
@@ -5273,7 +5280,8 @@
       "coding.commit",
       "aiHub.orderGroup",
       "aiHub.choice.model",
-      "aiHub.choice.api"
+      "aiHub.choice.api",
+      "files.album.videos"
     ],
     "pl": [
       "devices.status.offline",

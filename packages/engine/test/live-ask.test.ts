@@ -2,11 +2,17 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { eq, schema } from "@agenteschat/db";
 import {
   askAgentAbout,
+  changeAgentConversation,
   cleanSelection,
+  createAgent,
+  createAgentConversation,
   createArtifact,
   createChannel,
   type LiveAskDeps,
+  listArtifacts,
+  liveFileAccess,
   NotFoundError,
+  openDm,
   ValidationError,
 } from "../src";
 import { addMember, type Fixture, setup } from "./fixtures";
@@ -66,6 +72,45 @@ describe("where the message goes", () => {
     const runs = await runsFor(sent.id);
     expect(runs.map((r) => r.agentId)).toEqual([f.agent.id]);
   });
+
+  test("an extra chat's file comments have their own context and reach just that file", async () => {
+    const { db, org, agent, owner } = f;
+    const { channelId } = await createAgentConversation(deps, owner.id, org.id, {
+      agentId: agent.id,
+      title: "Drafts",
+      requestId: crypto.randomUUID(),
+    });
+    const primary = await openDm(db, owner.id, org.id, { agentId: agent.id });
+    const sheet = await makeLiveFile(f, "spreadsheet", { title: "Draft prices", channelId });
+    const sibling = await makeLiveFile(f, "spreadsheet", { title: "Draft contacts", channelId });
+    const other = await makeLiveFile(f, "spreadsheet", { title: "Elsewhere", channelId: primary.id });
+    const sent = await askAgentAbout(deps, owner.id, org.id, sheet.id, { agentId: agent.id, text: "Sum column B" });
+    const room = await channelOf(sent.channelId);
+    expect(room.kind).toBe("file");
+    expect(room.conversationId).toBe(sent.channelId);
+    const [run] = await runsFor(sent.id);
+    if (!run) throw new Error("No run");
+    const actor = { type: "agent" as const, agentId: agent.id, channelId: room.id, runId: run.id };
+    expect((await liveFileAccess(deps, actor, org.id, sheet.id))?.artifact.id).toBe(sheet.id);
+    for (const item of [sibling, other]) expect(await liveFileAccess(deps, actor, org.id, item.id)).toBeNull();
+    const listed = await listArtifacts(db, actor, org.id, { requesterUserId: owner.id });
+    expect(listed.map((a) => a.id)).toEqual([sheet.id]);
+    await expect(
+      changeAgentConversation(deps, owner.id, org.id, channelId, 0, { action: "archive" }),
+    ).rejects.toMatchObject({ code: "conversation.busy" });
+    const editor = await createAgent(
+      db,
+      owner.id,
+      org.id,
+      { name: "Editor", handle: "editor", role: "Editing", instructions: "Edit.", credentialId: f.credential.id },
+      { model: "claude-sonnet-5-5" },
+    );
+    await expect(
+      askAgentAbout(deps, owner.id, org.id, sheet.id, { agentId: editor.id, text: "Review" }),
+    ).rejects.toMatchObject({ code: "artifact.not_found" });
+    const dm = await openDm(db, owner.id, org.id, { agentId: editor.id });
+    expect(await db.select().from(schema.messages).where(eq(schema.messages.channelId, dm.id))).toHaveLength(0);
+  }, 30000);
 
   test("a file in the shared Drive: its conversation too, which the agent joins", async () => {
     const canvas = await makeLiveFile(f, "canvas", { title: "Moodboard" });

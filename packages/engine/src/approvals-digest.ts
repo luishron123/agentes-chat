@@ -3,6 +3,7 @@ import { and, asc, type Database, type Executor, eq, gt, rowsOf, schema, sql } f
 import { activeCoversTo } from "./approval-covers";
 import { adminsDecide, decidableBySql, decidingKeys, notifiedIds } from "./approvals";
 import { ownsAgentSql } from "./audience";
+import { sameConversationSql } from "./conversation-scope";
 import { personAgentDmKey } from "./dms";
 import { NotFoundError } from "./errors";
 import { stringsOf } from "./format";
@@ -93,6 +94,7 @@ export async function digestWaitingOn(db: Database, orgId: string, userId: strin
         eq(approvals.orgId, orgId),
         eq(approvals.status, "pending"),
         gt(approvals.expiresAt, now),
+        sameConversationSql(sql`${approvals.channelId}`, null),
         decidableBySql(userId),
         covers ? undefined : sql`not ${toldSomeoneElse(userId)}`,
       ),

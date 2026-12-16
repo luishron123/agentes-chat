@@ -25,6 +25,7 @@ import { caches } from "./cache";
 import { requireChannelAccess } from "./channels";
 import { handOffsFrom, sentOpen } from "./consultations";
 import { getChannelCached } from "./context";
+import { conversationScope } from "./conversation-scope";
 import { publishDelivery } from "./delivery";
 import { eligibleChannelAgents } from "./dispatch";
 import { isAgentOnlyDm } from "./dms";
@@ -758,10 +759,19 @@ async function mayCancelLine(
  * A run's `cancel_follow_up` of a return of its agent set in another conversation for the person behind the run, who
  * reads that conversation and may cancel it there (`mayCancelReturn`), as they could themselves.
  */
-async function cancelsElsewhere(db: Database, run: Pick<AgentRun, "orgId" | "agentId">, personId: string, id: string) {
+async function cancelsElsewhere(
+  db: Database,
+  run: Pick<AgentRun, "orgId" | "agentId" | "channelId">,
+  personId: string,
+  id: string,
+) {
   const line = await getMessage(db, run.orgId, id).catch(() => null);
   if (!line || line.deletedAt || !isFollowUpLine(line) || refsOf(line).state !== "pending") return false;
   if (line.authorAgentId !== run.agentId || refsOf(line).personId !== personId) return false;
+  if (
+    (await conversationScope(db, run.orgId, run.channelId)) !== (await conversationScope(db, run.orgId, line.channelId))
+  )
+    return false;
   const access = await requireChannelAccess(db, personId, run.orgId, line.channelId).catch(() => null);
   return Boolean(access && (await mayCancelLine(db, personId, access.workspace, line)));
 }
@@ -838,6 +848,7 @@ const RETURN_LIVES_MS = (2 * FOLLOW_UP_LIMITS.maxMinutes + 60) * 60_000;
 
 type ReturnRow = {
   id: string;
+  conversation_id: string | null;
   agent_id: string;
   channel_id: string;
   channel_kind: "channel" | "dm" | "task" | "file" | "code";
@@ -915,7 +926,7 @@ const orgReturns = (db: Executor, orgId: string) =>
   caches.orgReads.getOrLoad(`${orgId}:returns`, async () =>
     rowsOf<ReturnRow>(
       await db.execute(sql`select m.id, m.author_agent_id as agent_id, m.channel_id, c.kind as channel_kind,
-          c.name as channel_name, m.thread_id, m.meta->'notice'->'refs' as refs, rm.id as reply_message_id,
+          c.name as channel_name, c.conversation_id, m.thread_id, m.meta->'notice'->'refs' as refs, rm.id as reply_message_id,
           null as canceler_name
         from ${messages} m
         join ${channels} c on c.id = m.channel_id and c.org_id = m.org_id and c.archived_at is null
@@ -954,8 +965,9 @@ function returnPlace(r: ReturnRow) {
 export async function returnsBrief(db: Executor, run: AgentRun) {
   const { personId } = await runAuthority(db, run);
   if (!personId) return null;
+  const scope = await conversationScope(db, run.orgId, run.channelId);
   const rows = (await orgReturns(db, run.orgId)).filter(
-    (r) => r.agent_id === run.agentId && refsOfRow(r).personId === personId,
+    (r) => r.conversation_id === scope && r.agent_id === run.agentId && refsOfRow(r).personId === personId,
   );
   if (rows.length === 0) return null;
   const { reads } = await viewerFacts(db, personId, run.orgId, {
@@ -994,7 +1006,7 @@ export async function canceledReturns(
 ): Promise<CanceledReturn[]> {
   const rows = rowsOf<ReturnRow>(
     await db.execute(sql`select m.id, m.author_agent_id as agent_id, m.channel_id, c.kind as channel_kind,
-        c.name as channel_name, m.thread_id, m.meta->'notice'->'refs' as refs,
+        c.name as channel_name, c.conversation_id, m.thread_id, m.meta->'notice'->'refs' as refs,
         null as reply_message_id, u.name as canceler_name
       from ${channels} c
       join ${messages} m on m.channel_id = c.id and m.org_id = c.org_id

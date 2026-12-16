@@ -36,6 +36,8 @@ type Kind = "channel" | "dm" | "thread" | "task" | "file" | "code";
 
 /** One place I was (`GET …/recents`): a conversation, a thread, or the chat of a task, a file or a code session. */
 export interface RecentPlace {
+  /** Present for a named chat and the threads inside it. Its target is the room, never the agent's default DM. */
+  conversation?: { title: string; number: number };
   kind: Kind;
   channelId: string;
   /** A thread's root message; null for every other kind. */
@@ -128,7 +130,9 @@ export async function listRecents(
   const roots = places.flatMap((p) => (p.root_id ? [p.root_id] : []));
   const idList = `{${ids.join(",")}}`;
   const [named, peers, rootRows, tasks, files, sessions, lasts] = await Promise.all([
-    db.execute(sql`select id, name from ${channels} where id = any(${idList}::uuid[])`),
+    db.execute(
+      sql`select id, name, case when kind = 'dm' then conversation_id end as conversation_id, topic, position from ${channels} where id = any(${idList}::uuid[])`,
+    ),
     db.execute(sql`select cm.channel_id, cm.user_id, cm.agent_id, u.name as user_name, a.name as agent_name
       from ${channelMembers} cm left join ${users} u on u.id = cm.user_id left join ${agents} a on a.id = cm.agent_id
       join ${channels} c on c.id = cm.channel_id and c.kind = 'dm'
@@ -165,7 +169,13 @@ export async function listRecents(
           order by m.created_at desc limit 1)) x order by created_at desc limit 1) lm`),
   ]);
 
-  const nameOf = new Map(rowsOf<{ id: string; name: string }>(named).map((r) => [r.id, r.name]));
+  const rooms = rowsOf<{ id: string; name: string; conversation_id: string | null; topic: string; position: number }>(
+    named,
+  );
+  const nameOf = new Map(rooms.map((r) => [r.id, r.name]));
+  const chatOf = new Map(
+    rooms.filter((r) => r.conversation_id === r.id).map((r) => [r.id, { title: r.topic, number: r.position }]),
+  );
   const peerOf = new Map(
     rowsOf<{
       channel_id: string;
@@ -226,6 +236,7 @@ export async function listRecents(
       {
         kind: p.root_id ? "thread" : (p.kind as Kind),
         channelId: p.channel_id,
+        ...(chatOf.has(p.channel_id) ? { conversation: chatOf.get(p.channel_id) } : {}),
         threadId: p.root_id,
         title:
           rootTitle ??

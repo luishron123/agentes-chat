@@ -1,3 +1,5 @@
+import { useAgentConversations } from "@agenteschat/client";
+import { roomName } from "@agenteschat/client/lib/agent-conversations";
 import { whenAt } from "@agenteschat/client/lib/format";
 import { REVIEW_FILTERS, type ReviewDestination, type ReviewFilter } from "@agenteschat/client/lib/review-queue";
 import { waitingNotification } from "@agenteschat/client/lib/waiting";
@@ -30,6 +32,7 @@ export function ReviewsPage() {
   const { t, i18n } = useTranslation();
   usePageTitle([t("shell.reviews")]);
   const dir = useDirectory(org.id);
+  const rooms = useAgentConversations(org.id).data?.conversations;
   const qc = useQueryClient();
   const marks = useReviewMarks();
   const inbox = useReviewQueue(true);
@@ -123,11 +126,24 @@ export function ReviewsPage() {
       <ul className="reviews__list">
         {shown.map((row) => {
           const agent = row.agentId ? dir.anyAgent(row.agentId) : null;
+          const target =
+            row.to.kind === "chat"
+              ? row.to.channelId
+              : row.to.kind === "notice"
+                ? (row.to.item.source.channelId ?? row.to.item.source.dmId)
+                : undefined;
+          const room = rooms?.find((c) => c.channelId === target && c.state !== "trash");
           return (
             <li className="reviews__row" key={row.id} data-review={row.id}>
               <div className="reviews__detail">
                 <div>
                   {agent ? <AgentWho agentId={agent.id} name={agent.name} /> : <b>{t(`reviewTools.${row.group}`)}</b>}{" "}
+                  {room && (
+                    <span className="chat-origin" title={roomName(t, room)}>
+                      {" "}
+                      · {roomName(t, room)}{" "}
+                    </span>
+                  )}
                   <time dateTime={row.at}>{whenAt(t, i18n.language, row.at)}</time>
                 </div>
                 <span>{row.title || t(`reviewTools.${row.group}`)}</span>

@@ -247,11 +247,12 @@ export function codexChatBreach(ev: Record<string, unknown>): string | null {
 }
 
 /**
- * The folder a `chat` turn starts in (Codex's and Cursor's): one per agent under the runner home (Cursor finds a chat
- * again by its folder), emptied on every turn, so no project config, rules or instructions are there to read.
+ * The empty folder a `chat` turn starts in. The principal keeps its existing path. A separate conversation
+ * gets its own: a parallel start must never clear another one's folder, and Cursor resumes by folder.
  */
-export function chatFolder(runnerHome: string, agentId: string): string {
-  const dir = path.join(runnerHome, "brain", "chat", agentId.replace(/[^\w-]/g, "_"));
+export function chatFolder(runnerHome: string, agentId: string, conversationId?: string): string {
+  const key = conversationId ? `${agentId}_${conversationId}` : agentId;
+  const dir = path.join(runnerHome, "brain", "chat", key.replace(/[^\w-]/g, "_"));
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   for (const name of readdirSync(dir)) rmSync(path.join(dir, name), { recursive: true, force: true });
   return dir;
@@ -1179,7 +1180,7 @@ export async function handleCodexBrainTurn(
   const folder = ctx.folder;
   // A `chat` turn starts in an empty folder of its own, whatever the request names, with no grants nor secrets.
   const chat = req.permissions?.mode === "chat";
-  let cwd = chat ? chatFolder(ctx.runnerHome, String(req.agent.id)) : folder;
+  let cwd = chat ? chatFolder(ctx.runnerHome, String(req.agent.id), req.agent.conversationId) : folder;
   if (!chat && typeof req.cwd === "string" && req.cwd.trim() !== "") {
     const resolved = await resolveForAgent(folder, ctx.grants, req.cwd);
     if (!resolved.exists) throw new RunnerError("not_found", `The folder ${req.cwd} doesn't exist`);

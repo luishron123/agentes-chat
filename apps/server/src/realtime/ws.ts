@@ -17,10 +17,9 @@ import {
 } from "@agenteschat/adapters";
 import { retryAfterReason } from "@agenteschat/client/lib/backoff";
 import type { Config } from "@agenteschat/config";
-import { and, type Database, eq, inArray, isNotNull, isNull, or, schema, sql } from "@agenteschat/db";
+import { type Database, inArray, schema } from "@agenteschat/db";
 import {
   activityAudience,
-  adminChannelSql,
   announcePresence,
   type BrowserFrameMessage,
   type BrowserLive,
@@ -28,7 +27,6 @@ import {
   browserFrameBytes,
   closesWorkspace,
   ForbiddenError,
-  fileConversationReaderSql,
   getMembership,
   type IntentSignal,
   type IntentWhere,
@@ -38,11 +36,11 @@ import {
   type OrgEvent,
   profileIdOfKey,
   publishTyping,
+  readableChannelIds,
   readRefusal,
   requireBrowserAccess,
   requireChannelAccess,
   requireProfileWatcher,
-  taskReaderSql,
   touchLastSeen,
 } from "@agenteschat/engine";
 import type { Auth, SessionUser } from "../auth";
@@ -151,7 +149,9 @@ export interface BrowserSocketData {
   /** Org and user topic listeners. */
   system: Unsubscribe[];
   /** Channels being authorized right now; a revocation during the check marks them. */
-  pending: Map<string, { revoked: boolean }>;
+  pending: Map<string, { revoked: boolean; wanted: boolean }>;
+  /** Per-channel ordering during the asynchronous session and quota checks. Discarded after each burst. */
+  changes: Map<string, { issued: number; accepted: number; active: number }>;
   /** Agents' browsers this socket watches (ADR 0040), by agent id: the stop function. */
   browsers: Map<string, () => void>;
   /** Their frame windows, for clients that answer each frame (`browser.ack`, ADR 0040 §7.1). */
@@ -331,37 +331,8 @@ export async function currentSubscriptions(
 ): Promise<Set<string> | null> {
   const member = await getMembership(db, userId, orgId);
   if (!member || readRefusal(member.standing)) return null;
-  if (channelIds.length === 0) return new Set();
-  const rows = await db
-    .select({ id: schema.channels.id })
-    .from(schema.channels)
-    .leftJoin(
-      schema.channelMembers,
-      and(
-        eq(schema.channelMembers.orgId, orgId),
-        eq(schema.channelMembers.channelId, schema.channels.id),
-        eq(schema.channelMembers.userId, userId),
-      ),
-    )
-    .where(
-      and(
-        eq(schema.channels.orgId, orgId),
-        inArray(schema.channels.id, channelIds),
-        isNull(schema.channels.archivedAt),
-        or(
-          isNotNull(schema.channelMembers.id),
-          // A task's conversation: whoever sees the task (ADR 0145).
-          and(eq(schema.channels.kind, "task"), taskReaderSql(sql`${schema.channels.id}`, sql`${userId}::text`)),
-          // A live file's conversation: whoever reads the file (ADR 0199).
-          and(
-            eq(schema.channels.kind, "file"),
-            fileConversationReaderSql(sql`${schema.channels.id}`, sql`${userId}::text`),
-          ),
-          adminChannelSql(sql`${orgId}::uuid`, sql`${userId}::text`),
-        ),
-      ),
-    );
-  return new Set(rows.map((row) => row.id));
+  // Recheck the same person, agent audience and room boundary as initial authorization.
+  return readableChannelIds(db, orgId, userId, channelIds);
 }
 
 export function createRealtime(deps: RealtimeDeps) {
@@ -895,6 +866,7 @@ export function createRealtime(deps: RealtimeDeps) {
         subscriptions: new Map(),
         system: [],
         pending: new Map(),
+        changes: new Map(),
         browsers: new Map(),
         browserPacers: new Map(),
         frameSockets: new Map(),
@@ -1030,18 +1002,37 @@ export function createRealtime(deps: RealtimeDeps) {
         if (browserFrame?.type === "browser.fps") {
           return browserRate(ws, browserFrame.agentId, browserFrame.maxFps, order);
         }
-        if (!(await liveSession(ws))) return;
-        if (browserFrame?.type === "browser.frames.renew") return renewFrames(ws, browserFrame.agentId);
-        if (browserFrame) {
-          return browserMessage(ws, browserFrame, order).catch(() => {
-            if (ws.readyState === 1) {
-              send(ws, { type: "browser.unavailable", agentId: browserFrame.agentId, reason: "unavailable" });
-            }
-          });
+        // A late quota response for "open A" must not undo a later "leave A". Never wait on an
+        // unrelated room or discard a valid frame in favor of one the limiter refused.
+        const frame = browserFrame ? null : parseClientFrame(raw);
+        const room = frame?.type === "subscribe" || frame?.type === "unsubscribe" ? frame.channelId : null;
+        const change = room ? (ws.data.changes.get(room) ?? { issued: 0, accepted: 0, active: 0 }) : null;
+        const serial = change ? ++change.issued : 0;
+        if (room && change) {
+          if (!change.active && ws.data.changes.size >= MAX_SUBSCRIPTIONS)
+            return send(ws, { type: "error", code: "too_many_subscriptions", channelId: room });
+          change.active++;
+          ws.data.changes.set(room, change);
         }
-        const limit = await deps.rateLimiter.consume(`ws:${ws.data.connectionId}`, { limit: 60, windowMs: 10_000 });
-        if (!limit.allowed) return send(ws, { type: "error", code: "rate_limited" });
-        const frame = parseClientFrame(raw);
+        try {
+          if (!(await liveSession(ws))) return;
+          if (browserFrame?.type === "browser.frames.renew") return renewFrames(ws, browserFrame.agentId);
+          if (browserFrame) {
+            return browserMessage(ws, browserFrame, order).catch(() => {
+              if (ws.readyState === 1) {
+                send(ws, { type: "browser.unavailable", agentId: browserFrame.agentId, reason: "unavailable" });
+              }
+            });
+          }
+          const limit = await deps.rateLimiter.consume(`ws:${ws.data.connectionId}`, { limit: 60, windowMs: 10_000 });
+          if (!limit.allowed) return send(ws, { type: "error", code: "rate_limited" });
+          if (change) {
+            if (serial < change.accepted) return;
+            change.accepted = serial;
+          }
+        } finally {
+          if (room && change && --change.active === 0) ws.data.changes.delete(room);
+        }
         if (!frame) return send(ws, { type: "error", code: "bad_frame" });
         if (frame.type === "ping") return send(ws, { type: "pong" });
 
@@ -1086,7 +1077,9 @@ export function createRealtime(deps: RealtimeDeps) {
           deps.onIntent?.(signal, where).catch(() => {});
           return;
         }
+        const authorizing = ws.data.pending.get(channelId);
         if (frame.type === "unsubscribe") {
+          if (authorizing) authorizing.wanted = false;
           ws.data.subscriptions.get(channelId)?.();
           ws.data.subscriptions.delete(channelId);
           return send(ws, { type: "unsubscribed", channelId });
@@ -1094,10 +1087,13 @@ export function createRealtime(deps: RealtimeDeps) {
         if (ws.data.subscriptions.has(channelId)) return send(ws, { type: "subscribed", channelId });
         // One check per channel at a time: a second would take the first's place in `pending`, and a removal that
         // lands meanwhile would mark only one of them. The check in flight answers for both.
-        if (ws.data.pending.has(channelId)) return;
-        if (ws.data.subscriptions.size >= MAX_SUBSCRIPTIONS)
+        if (authorizing) {
+          authorizing.wanted = true;
+          return;
+        }
+        if (ws.data.subscriptions.size + ws.data.pending.size >= MAX_SUBSCRIPTIONS)
           return send(ws, { type: "error", code: "too_many_subscriptions", channelId });
-        const check = { revoked: false };
+        const check = { revoked: false, wanted: true };
         ws.data.pending.set(channelId, check);
         let denied: string | null;
         try {
@@ -1112,6 +1108,7 @@ export function createRealtime(deps: RealtimeDeps) {
         } finally {
           if (ws.data.pending.get(channelId) === check) ws.data.pending.delete(channelId);
         }
+        if (!check.wanted) return;
         // A revocation that arrived while we were checking wins over a stale "allowed".
         if (!denied && check.revoked) denied = "forbidden";
         if (denied) return send(ws, { type: "error", code: denied, channelId });

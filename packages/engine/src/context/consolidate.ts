@@ -421,7 +421,11 @@ export async function enqueueIdleReflections(deps: ContextDeps, now = new Date()
     })
     .from(messages)
     .where(
-      and(sql`${messages.threadId} is not null`, sql`${messages.createdAt} >= ${lookback.toISOString()}::timestamptz`),
+      and(
+        sql`${messages.threadId} is not null`,
+        sql`${messages.createdAt} >= ${lookback.toISOString()}::timestamptz`,
+        sql`not exists (select 1 from ${channels} c where c.id = ${messages.channelId} and c.conversation_id is not null)`,
+      ),
     )
     .groupBy(messages.orgId, messages.threadId)
     .having(sql`max(${messages.createdAt}) < ${idleBefore.toISOString()}::timestamptz and count(*) >= 2`)

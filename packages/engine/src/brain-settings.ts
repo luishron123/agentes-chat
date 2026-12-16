@@ -43,6 +43,8 @@ import {
   contextWindowOf,
   isAutoModel,
   isContextLimit,
+  isImageModel,
+  looksLikeImageModel,
   MODEL_CATALOG,
   makerOfModel,
   modelProvider,
@@ -490,6 +492,15 @@ export function normalizeBrainModel(
   const v = value.trim();
   if (kind === "model") {
     throw new ValidationError("The API brain uses the agent's model", "brain.invalid_model");
+  }
+  // Image models never think (ADR 0197): a run on one fails its first turn every time. Before the stored check, so a
+  // save that repeats one doesn't keep it.
+  if (isImageModel(v) || looksLikeImageModel(v) || /nano-?banana/i.test(v)) {
+    throw new ValidationError(
+      `${v} is an image model: an agent thinks with a chat model and makes pictures with generate_image (the workspace's image AI) or its CLI's own image tool. Leave its model on auto.`,
+      "brain.invalid_model",
+      { brain: kind, model: v },
+    );
   }
   // The apps send the model with every save, and a plan's list may have dropped it since: repeating it is no new choice.
   if (v === stored) return v;

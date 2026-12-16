@@ -1207,6 +1207,12 @@ describe("artifact helpers", () => {
     );
     expect(driveSections([open], "none", now).map((s) => s.key)).toEqual([""]);
     expect(artifactPlace(dm)).toEqual({ to: "/org/$orgId/dm/person/$userId", params: { userId: "u2" } });
+    const named = file("story", { kind: "dm", with: { type: "agent", id: "a" }, named: true }, "story-room");
+    expect(artifactPlace(named)).toEqual({ to: "/org/$orgId/c/$channelId", params: { channelId: "story-room" } });
+    expect(artifactPlace({ ...named, threadId: "child" })).toEqual({
+      to: "/org/$orgId/threads/$threadId",
+      params: { threadId: "child" },
+    });
     expect(artifactPlace(open)).toEqual({ to: "/org/$orgId/c/$channelId", params: { channelId: "c" } });
     expect(artifactPlace({ ...dm, threadId: "root" })).toEqual({
       to: "/org/$orgId/threads/$threadId",

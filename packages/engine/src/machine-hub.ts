@@ -30,6 +30,7 @@ import {
   MIN_RUNNER_PROTOCOL,
   machineRpcReplyTopic,
   machineRpcTopic,
+  NAMED_CHAT_PROTOCOL,
   PAUSE_PROTOCOL,
   PHONE_PAIRING_PROTOCOL,
   PHONES_PROTOCOL,
@@ -1229,6 +1230,12 @@ export function createMachineHub(deps: MachineHubDeps) {
   ): Promise<R> {
     const scope = request.agent;
     if (!scope || !orgId) return request;
+    if (scope.conversationId && protocol < NAMED_CHAT_PROTOCOL) {
+      throw new MachineRequestError(
+        "not_allowed",
+        "Update this computer's runner before using a separate conversation.",
+      );
+    }
     // A read that fails sends nothing: who the id is must be known before it goes out. An id that is no row's
     // (a seat, a shared browser profile's key) is nobody's to look up.
     const agent = UUID.test(scope.id) ? await getAgentCached(db, orgId, scope.id) : null;

@@ -137,6 +137,7 @@ export function artifactPlace(a: Pick<Artifact, "channelId" | "threadId" | "audi
   if (a.audience.kind !== "dm") return { to: "/org/$orgId/c/$channelId", params: { channelId: a.channelId } };
   const other = a.audience.with;
   if (!other || a.audience.gone) return null;
+  if (a.audience.named) return { to: "/org/$orgId/c/$channelId", params: { channelId: a.channelId } };
   return other.type === "agent"
     ? { to: "/org/$orgId/dm/agent/$agentId", params: { agentId: other.id } }
     : { to: "/org/$orgId/dm/person/$userId", params: { userId: other.id } };

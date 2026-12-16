@@ -1,4 +1,11 @@
-import { useChannels, useDms, useNotificationCount, useNotifications, useTasksUnread } from "@agenteschat/client";
+import {
+  useAgentConversations,
+  useChannels,
+  useDms,
+  useNotificationCount,
+  useNotifications,
+  useTasksUnread,
+} from "@agenteschat/client";
 import { allItems } from "@agenteschat/client/lib/notifications";
 import { unreadTotal } from "@agenteschat/client/lib/unread";
 
@@ -22,6 +29,7 @@ export function useInboxWaiting(orgId: string, listed?: number): number {
 export function useWaitingTotal(orgId: string): number {
   const channels = useChannels(orgId).data;
   const dms = useDms(orgId).data;
+  const rooms = useAgentConversations(orgId).data?.conversations;
   const taskMentions = useTasksUnread(orgId).mentions;
-  return useInboxWaiting(orgId) + unreadTotal(channels ?? [], dms ?? []) + taskMentions;
+  return useInboxWaiting(orgId) + unreadTotal(channels ?? [], dms ?? [], undefined, rooms) + taskMentions;
 }

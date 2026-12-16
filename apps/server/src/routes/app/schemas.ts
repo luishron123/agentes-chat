@@ -17,6 +17,7 @@ import {
   WALLPAPER_HUES,
   WALLPAPER_NEUTRALS,
   WALLPAPER_PHOTO_PATH,
+  WIKI_VIEWS,
   WORKSPACE_MODES,
 } from "@agenteschat/engine";
 import { CONTEXT_LIMITS, ENDPOINT_STYLES, MODEL_TIERS, PROVIDER_IDS } from "@agenteschat/providers";
@@ -267,6 +268,9 @@ export const ChatPrefs = z
     wallpapers: z.record(z.uuid(), Wallpaper).optional().openapi({
       description:
         "A conversation's own background, by channel id (`PUT`/`DELETE …/channels/{channelId}/wallpaper`); ignored in `PUT …/me/chat`.",
+    }),
+    wikiView: z.enum(WIKI_VIEWS).optional().openapi({
+      description: "The wiki map's last view, restored next time on every device; absent: `brain`.",
     }),
   })
   .openapi("ChatPrefs");

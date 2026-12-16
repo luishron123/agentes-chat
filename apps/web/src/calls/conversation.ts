@@ -1,6 +1,8 @@
-import { useChannels, useDms } from "@agenteschat/client";
+import { useAgentConversations, useChannels, useDms } from "@agenteschat/client";
+import { roomName } from "@agenteschat/client/lib/agent-conversations";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { useOrg } from "@/components/org-context";
 
 /** Opens a conversation by its channel: a DM at its own address, a channel at its. */
@@ -26,8 +28,15 @@ export function useConversationName() {
   const { org } = useOrg();
   const dms = useDms(org.id);
   const channels = useChannels(org.id);
+  const named = useAgentConversations(org.id);
+  const { t } = useTranslation();
   return (channelId: string | null) => {
     if (!channelId) return "";
+    const room = named.data?.conversations.find((c) => c.channelId === channelId && c.state === "active");
+    if (room)
+      return [dms.data?.find((d) => d.with.id === room.agentId)?.with.name, roomName(t, room)]
+        .filter(Boolean)
+        .join(" · ");
     const dm = dms.data?.find((d) => d.channelId === channelId);
     return dm?.with.name ?? channels.data?.find((c) => c.id === channelId)?.name ?? "";
   };
@@ -37,5 +46,10 @@ export function useConversationName() {
 export function useIsDm() {
   const { org } = useOrg();
   const dms = useDms(org.id);
-  return (channelId: string) => Boolean(dms.data?.some((d) => d.channelId === channelId));
+  const named = useAgentConversations(org.id);
+  return (channelId: string) =>
+    Boolean(
+      dms.data?.some((d) => d.channelId === channelId) ||
+        named.data?.conversations.some((c) => c.channelId === channelId),
+    );
 }

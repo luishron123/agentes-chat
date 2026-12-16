@@ -50,6 +50,12 @@ export const channels = pgTable(
     kind: channelKindEnum().notNull().default("channel"),
     /** DMs: the sorted participants (`a:<agentId>|u:<userId>`), unique per org, so a DM is opened, not duplicated. */
     dmKey: text(),
+    /** A named DM, isolated task or isolated file has its own id here. Private agent-to-agent rooms carry that id at every hop. */
+    conversationId: uuid(),
+    /** Recoverable, unlike deletedAt. Set only on an archived named DM. */
+    conversationTrashedAt: timestamp({ withTimezone: true }),
+    /** Optimistic concurrency for rename, archive, restore and trash on different devices. */
+    conversationRevision: integer().notNull().default(0),
     createdByUserId: text().references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     archivedAt: timestamp({ withTimezone: true }),
@@ -77,7 +83,20 @@ export const channels = pgTable(
     /** A voice channel (ADR 0298): a regular channel whose page is a call people and agents drop into. */
     voice: boolean().notNull().default(false),
   },
-  (t) => [unique().on(t.orgId, t.name), unique().on(t.orgId, t.id), unique().on(t.orgId, t.dmKey)],
+  (t) => [
+    unique().on(t.orgId, t.name),
+    unique().on(t.orgId, t.id),
+    unique().on(t.orgId, t.dmKey),
+    index("conversation_rooms").on(t.orgId, t.conversationId).where(sql`${t.conversationId} is not null`),
+    check(
+      "conversation_private",
+      sql`${t.conversationId} is null or (${t.visibility} = 'private' and (${t.kind} = 'dm' or (${t.kind} in ('task', 'file') and ${t.conversationId} = ${t.id})))`,
+    ),
+    check(
+      "conversation_trash",
+      sql`${t.conversationTrashedAt} is null or (${t.conversationId} is not null and ${t.conversationId} = ${t.id} and ${t.archivedAt} is not null)`,
+    ),
+  ],
 );
 
 /** Where each person stopped reading a channel (unread counts). */

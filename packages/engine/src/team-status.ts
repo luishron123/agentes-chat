@@ -5,6 +5,7 @@ import { listApprovals } from "./approvals";
 import { seesAgentDetails } from "./audience";
 import { publicChannelIds, readsOrMayJoin } from "./channels";
 import { proposalsWaitingFor } from "./context/proposals";
+import { sameConversationSql } from "./conversation-scope";
 import { listIssues, nameableIn } from "./issues";
 import { oneLine } from "./mail/text";
 import { appPageLink } from "./message-links";
@@ -95,12 +96,13 @@ export async function teamStatus(
           await db.execute(sql`select r.agent_id, r.channel_id, count(*) filter (where r.status = 'done') as done,
               count(*) filter (where r.status = 'failed') as failed from agent_runs r
             where r.org_id = ${orgId}::uuid and r.created_at >= ${since}::timestamptz
+              and ${sameConversationSql(sql`r.channel_id`, null)}
               and r.agent_id = any(${`{${ids.join(",")}}`}::uuid[]) and r.status in ('done', 'failed')
             group by r.agent_id, r.channel_id`),
         )
       : [],
     listIssues(db, { type: "person", userId: personId }, orgId, { limit: 200 }),
-    only ? [] : listApprovals(db, personId, orgId, { status: "pending", limit: 200 }),
+    only ? [] : listApprovals(db, personId, orgId, { status: "pending", limit: 200, conversationId: null }),
     only ? 0 : proposalsWaitingFor(db, personId, orgId),
     ids.length && !only
       ? db
@@ -111,6 +113,7 @@ export async function teamStatus(
               eq(agentQuestions.orgId, orgId),
               inArray(agentQuestions.agentId, ids),
               eq(agentQuestions.status, "open"),
+              sameConversationSql(sql`${agentQuestions.channelId}`, null),
             ),
           )
       : [],
@@ -127,7 +130,31 @@ export async function teamStatus(
     ...[...works.values()].flat().map((w) => w.channelId),
     ...ended.map((r) => r.channel_id),
   ];
-  let reads = await readsOrMayJoin(db, orgId, personId, places);
+  // A workspace report is general context. Even the same person's named rooms and their private hand-offs stay out.
+  const candidates = [...new Set([...places, ...tasks.flatMap((t) => (t.channelId ? [t.channelId] : []))])];
+  const separate = new Set(
+    candidates.length
+      ? (
+          await db
+            .select({ id: channels.id })
+            .from(channels)
+            .where(
+              and(
+                eq(channels.orgId, orgId),
+                inArray(channels.id, candidates),
+                sql`${channels.conversationId} is not null`,
+              ),
+            )
+        ).map((r) => r.id)
+      : [],
+  );
+  tasks = tasks.filter((t) => !t.channelId || !separate.has(t.channelId));
+  let reads = await readsOrMayJoin(
+    db,
+    orgId,
+    personId,
+    places.filter((id) => !separate.has(id)),
+  );
   if (only?.shared) {
     const open = await publicChannelIds(db, orgId, places);
     reads = new Set([...reads].filter((id) => open.has(id) || id === only.channelId));
@@ -142,11 +169,11 @@ export async function teamStatus(
     only?.shared
       ? []
       : [...runsNow.map((r) => ({ runId: r.id, channelId: r.channelId })), ...[...works.values()].flat()]
-          .filter((r) => !reads.has(r.channelId))
+          .filter((r) => !reads.has(r.channelId) && !separate.has(r.channelId))
           .map((r) => r.runId),
   );
   const shows = (place: { channelId: string; runId: string | null }) =>
-    reads.has(place.channelId) || (!!place.runId && theirs.has(place.runId));
+    !separate.has(place.channelId) && (reads.has(place.channelId) || (!!place.runId && theirs.has(place.runId)));
   const named = reads.size
     ? await db
         .select({ id: channels.id, name: channels.name, kind: channels.kind })

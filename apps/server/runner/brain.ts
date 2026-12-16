@@ -2735,7 +2735,9 @@ export class BrainManager {
     if (typeof req.prompt !== "string" || !req.prompt.trim()) throw new RunnerError("bad_request", "Empty prompt");
     const at = await this.place(req, ctx);
     if ("type" in at) return at;
-    if (!at.ctx.delegated && req.keepAlive !== false) {
+    // Only ordinary sessions may adopt the agent's spare process. Two explicit grants can
+    // point a named conversation and its primary DM at exactly the same working directory.
+    if (!at.ctx.delegated && !at.ctx.agent.conversationId && req.keepAlive !== false) {
       const sig = this.signature(at.cwd, req, at.ctx);
       const system = typeof req.system === "string" ? req.system : "";
       const fresh = () => !this.resumeFor(at.cwd, at.session, req, at.ctx);
@@ -2824,7 +2826,7 @@ export class BrainManager {
    */
   async prewarm(req: BrainWarmRequest, ctx: BrainTurnContext): Promise<BrainWarmReply> {
     const no: BrainWarmReply = { open: false, started: false };
-    if (this.closed || req.kind !== "claude_code") return no;
+    if (this.closed || req.kind !== "claude_code" || ctx.agent.conversationId) return no;
     const lastTurn = this.lastTurn(ctx.agent.id, req.account);
     const system = lastTurn?.system;
     const at = await this.place(req, ctx).catch(() => null);
@@ -2899,6 +2901,7 @@ export class BrainManager {
     const model = turnModel(req);
     return JSON.stringify({
       cwd,
+      conversationId: ctx.agent.conversationId,
       // Another model or effort switches on the open process (`switchLive`). Not on a coding plan's key, whose model
       // also sets its env; nor between a model or effort and none (the CLI's reset is to what it started with); nor
       // to a model with another `--fallback-model`, which only a start sets.
@@ -2993,7 +2996,7 @@ export class BrainManager {
     const system = typeof req.system === "string" ? req.system : "";
     // Only a turn that keeps its process is what the next warm start copies: a background turn's (a routine's) system
     // text and folder are its own, and a warm start guessed from them is thrown away by the conversation's turn.
-    if (req.keepAlive !== false) {
+    if (req.keepAlive !== false && !ctx.agent.conversationId) {
       this.keepLastTurn(ctx.agent.id, req.account, system, cwd);
       if (!ctx.delegated) this.lastLaunch.set(ctx.agent.id, { req: launchOf(req), ctx, cwd, at: Date.now() });
     }

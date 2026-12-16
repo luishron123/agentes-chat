@@ -18,6 +18,7 @@ import { askedOfSql } from "./approvals";
 import { recordAudit } from "./audit";
 import { caches } from "./cache";
 import { type Channel, requireChannelAccess } from "./channels";
+import { conversationReaderSql, conversationScope } from "./conversation-scope";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors";
 import { publishChannelEvent, publishMessageCreated, publishPlaceVisited, publishUserEvent } from "./events";
 import { pendingReturns } from "./follow-through";
@@ -390,6 +391,10 @@ export async function rangeStillVisible(db: Database, orgId: string, destination
 
 async function requireRangeVisible(db: Database, orgId: string, destinationId: string, source: Channel) {
   if (source.id === destinationId) return;
+  // Same person and agent do not imply the same task. A range cannot join two private histories.
+  if (source.conversationId || (await conversationScope(db, orgId, destinationId))) {
+    throw new ForbiddenError("Messages belong to another conversation", "thread.context_not_visible");
+  }
   if (source.kind === "channel" && source.visibility === "public") return;
   const [dest, src] = await Promise.all(
     [destinationId, source.id].map((channelId) =>
@@ -551,6 +556,11 @@ export async function insertOriginRange(
   },
 ): Promise<boolean> {
   const { orgId, from } = input;
+  if (
+    from.channelId !== input.channelId &&
+    ((await conversationScope(tx, orgId, from.channelId)) || (await conversationScope(tx, orgId, input.channelId)))
+  )
+    return false;
   const last = from.threadId ?? from.messageId;
   // Bounds read in the database: a JS Date drops the microseconds.
   const lastAt = createdAtOf(orgId, last);
@@ -1218,7 +1228,7 @@ async function queryThreads(
     await db.execute(sql`with visible as (
         select c.id, c.name, c.kind, cm.created_at as joined_at from ${channels} c
         left join ${channelMembers} cm on cm.org_id = c.org_id and cm.channel_id = c.id and cm.user_id = ${userId}
-        where c.org_id = ${orgId}::uuid and c.archived_at is null and c.kind in ('channel', 'dm') and ${inList}
+        where c.org_id = ${orgId}::uuid and c.archived_at is null and c.kind in ('channel', 'dm') and ${conversationReaderSql("c", sql`${userId}::text`)} and ${inList}
       ), replies as (
         select m.thread_id as root_id, ${repliesCountSql(sql`m.meta`)} as reply_count, max(m.created_at) as last_at
         from ${messages} m
@@ -1624,7 +1634,7 @@ async function threadReadEffects(
 const unreadFollowedThreadsSql = (orgId: string, userId: string) => sql`select distinct ur.thread_id, ur.channel_id
   from ${channelMembers} cm
   join ${channels} c on c.id = cm.channel_id and c.org_id = ${orgId}::uuid and c.archived_at is null
-    and c.kind in ('channel', 'dm')
+    and c.kind in ('channel', 'dm') and ${conversationReaderSql("c", sql`${userId}::text`)}
   join ${messages} ur on ur.channel_id = c.id
     and ${unreadReplySql(orgId, userId, sql`ur.thread_id`, sql`cm.created_at`)}
   where cm.org_id = ${orgId}::uuid and cm.user_id = ${userId}
@@ -1656,7 +1666,7 @@ export async function countWaitingThreads(db: Database, userId: string, orgId: s
     await db.execute(sql`with visible as (
         select c.id, cm.created_at as joined_at from ${channelMembers} cm
         join ${channels} c on c.id = cm.channel_id and c.org_id = ${orgId}::uuid and c.archived_at is null
-          and c.kind in ('channel', 'dm')
+          and c.kind in ('channel', 'dm') and ${conversationReaderSql("c", sql`${userId}::text`)}
         where cm.org_id = ${orgId}::uuid and cm.user_id = ${userId}
       ), waiting as (
         select aq.thread_id as root_id from ${schema.agentQuestions} aq

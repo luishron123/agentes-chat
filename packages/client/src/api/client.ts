@@ -75,6 +75,8 @@ import type {
   AgentBrowserSettings,
   AgentChannel,
   AgentComputer,
+  AgentConversation,
+  AgentConversations,
   AgentDatabase,
   AgentDatabaseInput,
   AgentDetail,
@@ -165,6 +167,7 @@ import type {
   ConnectOutcome,
   ConnectorCatalog,
   ConsultationConversation,
+  ConversationChange,
   CostlyDecision,
   CreatedPersonalToken,
   Credential,
@@ -1294,6 +1297,7 @@ export interface ApiClient {
         after?: string;
         around?: string;
         limit?: number;
+        includeReplies?: boolean;
         /** Also what the page's cards show (`include=cards`), handed here before the messages return. */
         onCards?: (cards: MessageCards) => void;
       },
@@ -1912,6 +1916,16 @@ export interface ApiClient {
     removeOwnClient(orgId: string, issuer: string): Promise<void>;
   };
   dms: {
+    conversations?(orgId: string): Promise<AgentConversations>;
+    createConversation?(
+      orgId: string,
+      input: { agentId: string; requestId: string; title?: string },
+    ): Promise<AgentConversation>;
+    changeConversation?(orgId: string, channelId: string, input: ConversationChange): Promise<AgentConversation>;
+    emptyConversationTrash?(
+      orgId: string,
+      input: { agentId: string; rooms: Pick<AgentConversation, "channelId" | "revision">[] },
+    ): Promise<{ removed: string[] }>;
     /** My direct conversations, with unread counts. */
     list(orgId: string): Promise<DirectMessage[]>;
     /**

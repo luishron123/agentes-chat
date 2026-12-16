@@ -1124,8 +1124,9 @@ test("a DM's head: the name with a line under it rises to the face's top, a pers
   await settle(4);
   const ada = screen().getByRole("heading", { level: 1, name: "Ada" });
   expect(ada.className).toBe("channel__title ac-captop");
-  // The name in a span of its own, so a phone's title keeps its line and a pill goes under it when both don't fit.
-  expect(ada.firstElementChild?.className).toBe("channel__name");
+  // The name keeps its own line and the full title even in a narrow header with the chat picker.
+  expect(ada.firstElementChild?.className).toBe("channel__name ac-chip__text");
+  expect(ada.firstElementChild?.getAttribute("title")).toBe("Ada");
   expect(ada.firstElementChild?.textContent).toBe("Ada");
 });
 

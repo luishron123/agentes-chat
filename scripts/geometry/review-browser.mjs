@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { manageChats, namedChats } from "./named-conversations.mjs";
 
 const [dir, build] = process.argv.slice(2);
 const { chromium, webkit } = createRequire(join(dir, "package.json"))("playwright");
@@ -691,6 +692,22 @@ try {
   await drive.browser.close();
 }
 if (!old) {
+  for (const [browserType, engine, touch] of [
+    [chromium, "chrome", false],
+    [webkit, "webkit-desktop", false],
+    [webkit, "webkit-phone", true],
+  ]) {
+    const { page, browser } = await tab(browserType, touch);
+    try {
+      await check(page, `${engine}-session`, () =>
+        namedChats({ page, ids, here, shot, report, touch, frame: _frame, engine }),
+      );
+      if (engine === "chrome")
+        await check(page, "manage-session", () => manageChats({ page, ids, here, shot, report, frame: _frame }));
+    } finally {
+      await browser.close();
+    }
+  }
   // The history check intercepts requests (disabling the HTTP cache) and the speed check throttles the tab.
   // A clean context keeps both out of the independent paragraph selection and composer checks.
   for (const [engine, name] of [

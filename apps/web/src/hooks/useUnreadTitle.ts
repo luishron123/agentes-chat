@@ -1,4 +1,4 @@
-import { useChannels, useDms } from "@agenteschat/client";
+import { useAgentConversations, useChannels, useDms } from "@agenteschat/client";
 import { titledWithUnread, unreadTotal } from "@agenteschat/client/lib/unread";
 import { useEffect, useRef } from "react";
 
@@ -10,7 +10,8 @@ import { useEffect, useRef } from "react";
 export function useUnreadTitle(orgId: string, hiddenAgents: ReadonlySet<string>) {
   const channels = useChannels(orgId).data;
   const dms = useDms(orgId).data;
-  const total = unreadTotal(channels ?? [], dms ?? [], hiddenAgents);
+  const rooms = useAgentConversations(orgId).data?.conversations;
+  const total = unreadTotal(channels ?? [], dms ?? [], hiddenAgents, rooms);
   const mine = useRef("");
   useEffect(() => {
     const apply = () => {

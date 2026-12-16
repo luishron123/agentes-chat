@@ -1,4 +1,4 @@
-export type { PackageCard, PackageDetails, PackageMcp } from "@agenteschat/tokens/agent-package";
+export type { PackageCard, PackageDetails, PackageMcp, PackagePlugin } from "@agenteschat/tokens/agent-package";
 
 import type { PackageCard } from "@agenteschat/tokens/agent-package";
 /** Types of the private web-app API (`/api/app/*`, apps/server/src/routes/app). */
@@ -1979,6 +1979,8 @@ export interface ReviewItem {
 }
 
 export interface Message {
+  /** Thread size on read-only history pages requested with include=replies. */
+  replies?: { count: number };
   id: string;
   channelId: string;
   threadId: string | null;
@@ -2302,6 +2304,16 @@ export type ChannelEvent =
       agentRunId?: string | null;
       /** With `message` left out: the person who wrote it (null for an agent), so their typing line ends with it. */
       authorUserId?: string | null;
+      /**
+       * Its run posted it and goes on working (ADR 0112): not that run's end, its working row stays. Absent on a
+       * server from before it, whose apps took every message of a run for its end.
+       */
+      goesOn?: true;
+      /**
+       * Not a new message: one already there changed in place (a run's line that its provider or its internet is back).
+       * No answer and no end of its run: only the message redraws.
+       */
+      changed?: true;
     }
   /** Someone joined or left, or an agent's way of replying changed (agents carry `autoReply`). */
   | {
@@ -4404,6 +4416,24 @@ export interface MemoryUpdate {
 /** Who a direct message is with. */
 export type DmTarget = { agentId: string } | { userId: string };
 
+/** Private chats alongside an agent's one principal DM. An inactive chat has no unread badge. */
+export type AgentConversation = {
+  channelId: string;
+  agentId: string;
+  title: string;
+  number: number;
+  revision: number;
+  state: "active" | "archived" | "trash";
+  lastActivityAt: string;
+  lastReadAt: string | null;
+  unread: number;
+};
+export type AgentConversations = { enabled: boolean; conversations: AgentConversation[] };
+export type ConversationChange = { revision: number } & (
+  | { action: "rename"; title: string }
+  | { action: "archive" | "trash" | "restore" }
+);
+
 /** A direct conversation (`GET …/dms`). */
 /** Where another person of a DM stopped reading ("Visto"). */
 export interface DmRead {
@@ -4851,6 +4881,8 @@ export interface UnreadFile {
  * task, a file or a code session.
  */
 export interface RecentPlace {
+  /** Present for a named chat and the threads inside it. Its target is the room, never the agent's default DM. */
+  conversation?: { title: string; number: number };
   kind: "channel" | "dm" | "thread" | "task" | "file" | "code";
   channelId: string;
   /** A thread's root message; null for every other kind. */
@@ -4952,7 +4984,7 @@ export type ArtifactAudience =
    * `with`: the other participant of the DM; `gone`: an archived agent or a person who left (the DM can't open).
    * `between`: I'm not in it, the file was shared with me (ADR 0157): its sides, no `with`, no way into it.
    */
-  | { kind: "dm"; with: ArtifactAuthor | null; gone?: true; between?: ArtifactAuthor[] };
+  | { kind: "dm"; with: ArtifactAuthor | null; gone?: true; between?: ArtifactAuthor[]; named?: true };
 
 /** `GET …/artifacts-trash`: deleted files, kept for 30 days. */
 export interface TrashedArtifact extends Artifact {
@@ -7177,8 +7209,14 @@ export interface WikiGraph {
     tags: string[];
     agentId?: string | null;
     sourceType?: string | null;
+    /** Absent from a server older than the wiki's views. */
+    updatedAt?: string;
+    /** The agent that saved it last; null: a person. */
+    editorAgentId?: string | null;
   }[];
   edges: { from: string; to: string }[];
+  /** Pages agents opened lately, the newest first; absent from a server older than the wiki's views. */
+  reads?: { agentId: string; slug: string; at: string }[];
 }
 
 // ── Threads (ADR 0029; apps/server/src/routes/app/threads.ts) ──────────────────

@@ -35,12 +35,13 @@ function setup(kind: keyof typeof drivers, idleMs?: number, max?: number) {
     controller = new AbortController(),
     extra: Partial<Parameters<typeof runAntigravityTurn>[0]> = {},
     env: NodeJS.ProcessEnv = {},
+    output: CodexBrainEvent[] = events,
   ) => {
-    events.length = 0;
+    output.length = 0;
     const options: AntigravityTurnOptions = {
       chats,
       acp: { pool, agentId: "agent", borrowed: false },
-      emit: (e) => events.push(e),
+      emit: (e) => output.push(e),
       signal: controller.signal,
       env: { FAKE_ACP_LOG: log, ...env },
       spawn: (_, args, opts) =>
@@ -68,7 +69,18 @@ function setup(kind: keyof typeof drivers, idleMs?: number, max?: number) {
     readFileSync(log, "utf8")
       .trim()
       .split("\n")
-      .map((s) => JSON.parse(s) as { pid: number; method: string; bytes: number; context: boolean; value?: string });
+      .map(
+        (s) =>
+          JSON.parse(s) as {
+            pid: number;
+            method: string;
+            bytes: number;
+            context: boolean;
+            value?: string;
+            sessionId?: string;
+            folder: string;
+          },
+      );
   const steer = (uuid: string) =>
     pool.steer("agent", { runId: "run", session: "session", messages: [{ uuid, text: uuid }] });
   return { events, turn, frames, steer, runs, pool, home, chats, log };
@@ -102,6 +114,65 @@ for (const kind of Object.keys(drivers) as (keyof typeof drivers)[]) {
     const prompts = frames().filter((f) => f.method === "session/prompt");
     expect(prompts[0]?.bytes).toBeGreaterThan(1500);
     expect(prompts[1]?.bytes).toBeLessThan(100);
+  });
+  test(`${kind} canceling a queued chat returns immediately while the active chat and next session stay intact`, async () => {
+    const { turn, frames, pool, home, chats, runs } = setup(kind);
+    const folder = (name: string) => path.join(path.dirname(home), name);
+    for (const room of ["paper", "photo", "clip"]) mkdirSync(folder(room));
+    const one: CodexBrainEvent[] = [],
+      two: CodexBrainEvent[] = [],
+      three: CodexBrainEvent[] = [];
+    const submit = (room: string, prompt: string, out: CodexBrainEvent[], stop?: AbortController) =>
+      turn(prompt, stop, { cwd: folder(room), runId: room, sessionId: room }, {}, out);
+    const steer = (runId: string, session: string, uuid: string) =>
+      pool.steer("agent", { runId, session, messages: [{ uuid, text: uuid }] })?.status;
+    const first = submit("paper", "WAIT", one);
+    await waitFor(() => one.some((e) => e.type === "text_delta"));
+    const controller = new AbortController();
+    const second = submit("photo", "Cancel me", two, controller);
+    const third = submit("clip", "Next job", three);
+    expect(steer("paper", "photo", "wrong")).not.toBe("accepted");
+    expect(steer("photo", "photo", "too-early")).not.toBe("accepted");
+    controller.abort();
+    await waitFor(() => two.length > 0, 800);
+    await second;
+    expect(two).toEqual([expect.objectContaining({ type: "error", code: "canceled" })]);
+    expect(chats.get("account:photo")).toBeUndefined();
+    expect(three).toEqual([]);
+    expect(runs.size).toBe(1);
+    expect(steer("paper", "paper", "first")).toBe("accepted");
+    expect(steer("paper", "paper", "second")).toBe("accepted");
+    await Promise.all([first, third]);
+    expect(one.at(-1)).toMatchObject({ type: "done", text: "waitingsteeredsteereddone" });
+    expect(three.at(-1)).toMatchObject({ type: "done", text: "ok" });
+    const saved = chats.get("account:paper");
+    expect(saved).toBeTruthy();
+    expect(chats.get("account:clip")).not.toBe(saved);
+    await submit("paper", "Continue", one);
+    expect(one.at(-1)).toMatchObject({ type: "done", text: "ok" });
+    const sent = frames().filter((f) => f.method === "session/prompt");
+    expect(sent.map((f) => f.folder)).toEqual(["paper", "paper", "paper", "clip", "paper"]);
+    expect(sent.map((f) => f.sessionId)).toEqual([saved, saved, saved, chats.get("account:clip"), saved]);
+    expect(runs.size).toBe(0);
+  });
+  test(`${kind} shutting down with queued chats releases every waiter exactly once without starting another child`, async () => {
+    const { turn, runs, pool, frames } = setup(kind);
+    const outputs: CodexBrainEvent[][] = Array.from({ length: 4 }, () => []);
+    const submit = (id: string, target: CodexBrainEvent[]) =>
+      turn("WAIT", undefined, { runId: id, sessionId: id }, {}, target);
+    const active = submit("active", outputs[0] ?? []);
+    await waitFor(() => outputs[0]?.some((e) => e.type === "text_delta") === true);
+    const waiting = outputs.slice(1).map((events, i) => submit(`queued-${i}`, events));
+    pool.close();
+    await Promise.all([active, ...waiting]);
+    for (const events of outputs) {
+      expect(events.filter((e) => e.type === "error" || e.type === "done")).toEqual([
+        expect.objectContaining({ type: "error", code: "canceled" }),
+      ]);
+    }
+    expect(runs.size).toBe(0);
+    expect(frames().filter((f) => f.method === "session/prompt")).toHaveLength(1);
+    expect(new Set(frames().map((f) => f.pid)).size).toBe(1);
   });
   test(`${kind} isolates a routine, releases it and restores only the conversation`, async () => {
     const { turn, frames, events, runs } = setup(kind);

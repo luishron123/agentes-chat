@@ -21,6 +21,7 @@ import { confidentialThreadSql, threadIsConfidential } from "./confidential";
 import { answersHandOffs, consultationOrigin, settleHandedWorkTrace } from "./consultations";
 import { getChannelCached } from "./context";
 import type { ContextDeps } from "./context/summaries";
+import { conversationScope, sameConversationSql } from "./conversation-scope";
 import { deliverNotice, publishDelivery } from "./delivery";
 import { eligibleChannelAgents } from "./dispatch";
 import { isAgentOnlyDm } from "./dms";
@@ -1684,6 +1685,7 @@ export async function liveWorksHere(
   run: Pick<AgentRun, "orgId" | "agentId" | "channelId" | "id">,
   personId?: string | null,
 ) {
+  const scoped = personId && (await conversationScope(db, run.orgId, run.channelId));
   return db
     .select()
     .from(agentWorks)
@@ -1691,11 +1693,12 @@ export async function liveWorksHere(
       and(
         eq(agentWorks.orgId, run.orgId),
         eq(agentWorks.agentId, run.agentId),
-        personId
+        personId && !scoped
           ? or(
               eq(agentWorks.channelId, run.channelId),
               and(
                 eq(agentWorks.requestedByUserId, personId),
+                sameConversationSql(sql`${agentWorks.channelId}`, null),
                 channelReaderSql(sql`${agentWorks.channelId}`, sql`${personId}::text`),
               ),
             )
@@ -1912,12 +1915,21 @@ export async function steerWork(
 }
 
 /** The current run of a work, for `stop_work` (its stop goes through `cancelRun`, for whoever may). */
-export async function workRunId(db: Executor, orgId: string, agentId: string, workId: string) {
+export async function workRunId(db: Executor, orgId: string, agentId: string, workId: string, fromChannelId: string) {
+  // A supplied work id is not permission to stop a job in a different chat.
+  const scoped = await conversationScope(db, orgId, fromChannelId);
   const [row] = await db
     .select({ id: agentRuns.id, status: agentRuns.status, agentId: agentWorks.agentId })
     .from(agentWorks)
     .innerJoin(agentRuns, eq(agentRuns.workId, agentWorks.id))
-    .where(and(eq(agentWorks.orgId, orgId), eq(agentWorks.id, workId), eq(agentWorks.agentId, agentId)))
+    .where(
+      and(
+        eq(agentWorks.orgId, orgId),
+        eq(agentWorks.id, workId),
+        eq(agentWorks.agentId, agentId),
+        scoped ? eq(agentWorks.channelId, fromChannelId) : sameConversationSql(sql`${agentWorks.channelId}`, null),
+      ),
+    )
     .orderBy(desc(agentRuns.createdAt))
     .limit(1);
   return row && !isTerminal(row.status) ? row.id : null;

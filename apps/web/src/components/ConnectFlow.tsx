@@ -83,7 +83,7 @@ import {
 import { useRouterState } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { BrandArt } from "@/components/BrandArt";
+import { brandCover } from "@/components/BrandArt";
 import { asksWho, ConnectedWho, ConnectorDialog, connectionLook, HeaderNames } from "@/components/ConnectorDialog";
 import { ConnectorIcon } from "@/components/ConnectorIcon";
 import { offerTaken, useRoutineOffer, useStartRoutine } from "@/components/ConnectRoutine";
@@ -838,7 +838,7 @@ function ConnectStep({
       description={description || undefined}
       closeLabel={t("common.close")}
       className="store-dialog cflow"
-      cover={<BrandArt look={look} template="pattern" surface="--surface-raised" />}
+      cover={brandCover(look)}
     >
       <Locked when={busy}>
         <DialogBody className="cflow__body">

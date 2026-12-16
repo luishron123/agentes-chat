@@ -1805,7 +1805,7 @@ export async function notifyBrowserHandoff(
   ];
   if (userIds.length === 0) return;
   const [channel] = await deps.db
-    .select({ kind: channels.kind, name: channels.name })
+    .select({ kind: channels.kind, name: channels.name, scope: channels.conversationId })
     .from(channels)
     .where(eq(channels.id, where.channelId));
   const handoff = { handoffId: h.id, agentId: h.agentId, ...(h.screen !== "browser" ? { screen: h.screen } : {}) };
@@ -1817,7 +1817,16 @@ export async function notifyBrowserHandoff(
     actor: agent(h.agentId),
     latest: { text: notificationSnippet(h.instructions), expiresAt: h.expiresAt.toISOString() },
   } as const;
-  const members = await inChannel(deps, where.channelId, userIds);
+  // A private request has one eligible driver, already authorized at creation. Recheck access
+  // here because a task's readers are determined by the task, not by channel membership.
+  const driver = h.requestedForUserId;
+  const members = channel?.scope
+    ? driver &&
+      userIds.includes(driver) &&
+      (await readableChannelIds(deps.db, h.orgId, driver, [where.channelId])).has(where.channelId)
+      ? [driver]
+      : []
+    : await inChannel(deps, where.channelId, userIds);
   await notify(deps, {
     ...base,
     userIds: members,
@@ -1830,6 +1839,7 @@ export async function notifyBrowserHandoff(
       ...handoff,
     },
   });
+  if (channel?.scope) return;
   // Who can't open the card's conversation gets no link to it: the request opens on the agent's computer.
   const others = userIds.filter((id) => !members.includes(id));
   if (others.length > 0) await notify(deps, { ...base, userIds: others, source: handoff });

@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { chatFolder } from "../../runner/brain-codex";
 import { agentWorkspace } from "../../runner/paths";
 import { removeDirs, tempDir } from "./helpers";
 
@@ -122,4 +123,37 @@ test("the shared seat's notes move in once, and the rest of its folder stays whe
   // Again, nothing is left to move.
   await agentWorkspace(ws, seatOf(SEAT, [SEAT], [SHARED]));
   expect(read("lodi-0193aaaa/memory/log/2026-12-03.md")).toBe("dm\n\nroutine\n");
+});
+
+test("named chats isolate files by full id, including concurrent starts, seat moves and renamed agents", async () => {
+  const { ws } = workspace();
+  const a = { ...seatOf(SEAT, [SEAT]), conversationId: AGENT };
+  const b = { ...a, conversationId: `${AGENT.slice(0, -1)}1` };
+  const [main, one, two, again, other] = await Promise.all([
+    agentWorkspace(ws, seatOf(SEAT)),
+    agentWorkspace(ws, a),
+    agentWorkspace(ws, b),
+    agentWorkspace(ws, { ...a, handle: "new-name" }),
+    agentWorkspace(ws, { id: OTHER, handle: "editor", conversationId: AGENT }),
+  ]);
+  expect(one).toBe(again);
+  expect(new Set([main, one, two, other]).size).toBe(4);
+  for (const folder of [main, one, two, other]) writeFileSync(path.join(folder, "draft.md"), folder);
+  for (const folder of [main, one, two, other])
+    expect(readFileSync(path.join(folder, "draft.md"), "utf8")).toBe(folder);
+  await expect(agentWorkspace(ws, { ...a, conversationId: "../other" })).rejects.toThrow();
+});
+
+test("an empty chat folder is reset only for its own session, including when another session starts in parallel", () => {
+  const { ws } = workspace();
+  const main = chatFolder(ws, AGENT);
+  const a = chatFolder(ws, AGENT, SEAT);
+  writeFileSync(path.join(main, "main"), "primary");
+  writeFileSync(path.join(a, "a"), "separate");
+  const b = chatFolder(ws, AGENT, OTHER);
+  expect(new Set([main, a, b]).size).toBe(3);
+  expect(readFileSync(path.join(a, "a"), "utf8")).toBe("separate");
+  expect(chatFolder(ws, AGENT, SEAT)).toBe(a);
+  expect(readdirSync(a)).toEqual([]);
+  expect(readFileSync(path.join(main, "main"), "utf8")).toBe("primary");
 });

@@ -1,5 +1,6 @@
 import { and, type Executor, eq, isNotNull, rowsOf, type SQL, schema, sql } from "@agenteschat/db";
 import { caches } from "./cache";
+import { conversationReaderSql as namedReaderSql } from "./conversation-scope";
 import { maySql } from "./permissions";
 
 const { issues, issueAssignees, channels, channelMembers, agents, artifacts } = schema;
@@ -66,7 +67,9 @@ export const conversationReaderSql = (channelId: SQL, userId: SQL) =>
  * or who reads the file of a live file's conversation (`depth`: see `FILE_CONVERSATION_DEPTH`).
  */
 export const channelReaderSql = (channelId: SQL, userId: SQL, depth = FILE_CONVERSATION_DEPTH): SQL => sql`(exists (
-    select 1 from ${channelMembers} rm where rm.channel_id = ${channelId} and rm.user_id = ${userId})
+    select 1 from ${channelMembers} rm join ${channels} rc_member on rc_member.id = rm.channel_id
+    where rm.channel_id = ${channelId} and rm.user_id = ${userId}
+      and (rc_member.conversation_id is null or (rc_member.archived_at is null and ${namedReaderSql("rc_member", userId)})))
   or exists (select 1 from ${channels} rc where rc.id = ${channelId}
     and ((rc.kind = 'channel' and ${maySql(sql`rc.org_id`, userId, "administrator")})
       or (rc.kind = 'task' and ${taskReaderSql(channelId, userId)})${

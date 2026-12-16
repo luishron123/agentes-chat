@@ -623,7 +623,7 @@ export async function handleCursorBrainTurn(
     throw new RunnerError("bad_request", "mcp.token is required");
   // A `chat` turn starts in an empty folder of its own (then our `.cursor` alone), whatever the request names.
   const chat = req.permissions?.mode === "chat";
-  const folder = chat ? chatFolder(ctx.runnerHome, String(req.agent.id)) : ctx.folder;
+  const folder = chat ? chatFolder(ctx.runnerHome, String(req.agent.id), req.agent.conversationId) : ctx.folder;
   let cwd = folder;
   if (!chat && typeof req.cwd === "string" && req.cwd.trim() !== "") {
     const resolved = await resolveForAgent(folder, ctx.grants, req.cwd);

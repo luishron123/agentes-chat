@@ -70,7 +70,12 @@ export function ModelPickerButton(
         title={isRightHand(agent) ? undefined : t("brain.picker.readOnly")}
       >
         {mark}
-        <span className="mp-label__text">{text}</span>
+        <span
+          className={cx("mp-label__text", className === "channel__brain" && "ac-chip__text")}
+          title={className === "channel__brain" ? text : undefined}
+        >
+          {text}
+        </span>
         {size === "status" && after}
       </span>
     );
@@ -110,7 +115,12 @@ export function ModelPickerTrigger({
       onClick={onOpen}
     >
       {mark}
-      <span className="mp-label__text">{text}</span>
+      <span
+        className={cx("mp-label__text", className === "channel__brain" && "ac-chip__text")}
+        title={className === "channel__brain" ? text : undefined}
+      >
+        {text}
+      </span>
       {size === "status" && after}
       <Icon name="chevronDown" size={14} className="mp-trigger__chevron" />
     </Button>

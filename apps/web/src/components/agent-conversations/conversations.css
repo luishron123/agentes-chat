@@ -364,10 +364,15 @@ html:not([data-pointer]) .chat-picker__target:focus-visible {
   padding-inline-start: var(--space-6);
   overflow-wrap: anywhere;
 }
+/* Align the kit's inline check with the first line of the title, even at larger text sizes. */
+.chat-picker__label {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
 .chat-picker__mark {
   flex: none;
-  display: inline-flex;
-  justify-content: center;
   width: var(--space-4);
   color: var(--agent);
 }
@@ -384,11 +389,7 @@ html:not([data-pointer]) .chat-picker__target:focus-visible {
   color: var(--ink);
   font-size: var(--control-fs-md);
 }
-.chat-picker__target > .ac-iconline {
-  min-width: 0;
-  line-height: max(var(--space-5), 1.4em);
-}
-.chat-picker__target .ac-iconline > span {
+.chat-picker__label > span {
   min-width: 0;
 }
 .chat-picker__row:has([aria-current="page"]) {

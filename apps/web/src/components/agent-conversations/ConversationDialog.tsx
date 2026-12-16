@@ -207,9 +207,9 @@ function ConversationDialog({
   const trash = inactive("trash");
   const label = roomName(t, room);
   const rowLabel = (title: string, selected: boolean) => (
-    <span className="ac-iconline">
+    <span className="chat-picker__label">
       <span className="chat-picker__mark" aria-hidden="true">
-        {selected && <Icon name="check" size={16} />}
+        {selected && <Icon name="check" size={16} inline />}
       </span>
       <span>{title}</span>
     </span>

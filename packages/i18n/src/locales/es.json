@@ -4464,7 +4464,9 @@
     "never": {
       "title": "No preguntar nunca",
       "text": "No pregunta nada, tampoco en merge, deploy y pagos. Excepción: en una ejecución iniciada por el webhook de una rutina o por una app integrada, no ejecuta comandos en la computadora ni cambia apps conectadas más allá de las acciones de la rutina, salvo que el webhook venga de un sistema nuestro.",
-      "when": "Nunca"
+      "when": "Nunca",
+      "short": "No pregunta nada, tampoco en merge, deploy y pagos.",
+      "exception": "Excepción: en una ejecución iniciada por el webhook de una rutina o por una app integrada, no ejecuta comandos en la computadora ni cambia apps conectadas más allá de las acciones de la rutina, salvo que el webhook venga de un sistema nuestro."
     },
     "change": "Cambiar cuándo pregunta",
     "whenAsks": "Preguntar antes de actuar",
@@ -6864,10 +6866,8 @@
       },
       "offline": "{{computer}} está desconectada. {{name}} vuelve a responder cuando regrese.",
       "open": {
-        "brain": "Cambiar quién piensa",
         "computer": "Cambiar dónde trabaja",
-        "computer_female": "Cambiar dónde trabaja",
-        "browser": "Cambiar el navegador"
+        "computer_female": "Cambiar dónde trabaja"
       },
       "saved": {
         "brain": "{{name}} ahora piensa con {{brain}}.",
@@ -7324,16 +7324,9 @@
       "seeApprovals": "Ver solicitudes",
       "does": "Qué hace {{name}}",
       "readAll": "Leer todo",
-      "recent": "Trabajo reciente",
       "seeAll": "Ver todo",
-      "uses": "Puede usar",
       "changeAccess": "Cambiar acceso",
-      "levelRead": "{{name}} · solo mira",
-      "levelWrite": "{{name}} · mira y cambia, pregunta antes de las acciones sensibles",
-      "levelCustom": "{{name}} · algunas acciones",
       "seeAccess": "Ver acceso",
-      "noConnectors": "Ninguna app permitida.",
-      "andMore": "y {{count}} más",
       "who": "Quién responde por él",
       "who_female": "Quién responde por ella",
       "ownerRole": "Responsable · recibe las aprobaciones y las alertas de presupuesto",
@@ -7345,7 +7338,23 @@
       "paused": "en pausa",
       "spentOf": "{{spent}} de {{limit}} en {{month}}",
       "percent": "{{percent}} del presupuesto del agente",
-      "percentDefault": "{{percent}} del presupuesto predeterminado del espacio de trabajo"
+      "percentDefault": "{{percent}} del presupuesto predeterminado del espacio de trabajo",
+      "appsNow": {
+        "read": "{{agent}} ahora solo lee en {{name}}.",
+        "write": "{{agent}} ahora lee y escribe en {{name}}.",
+        "none": "{{agent}} ya no usa {{name}}."
+      },
+      "addFromWorkspace": "En este espacio de trabajo",
+      "opensStore": "Abre la tienda de apps",
+      "noAppsTitle": "{{name}} todavía no usa ninguna app",
+      "noAppsText": "Dale una app y trabaja en ella por ti.",
+      "builtinCount_zero": "Los {{total}} desactivados",
+      "builtinCount_one": "{{count}} de {{total}} activado",
+      "builtinCount_many": "{{count}} de {{total}} activados",
+      "builtinCount_other": "{{count}} de {{total}} activados",
+      "builtinChange": "Cambiar",
+      "builtinSaved": "Herramientas integradas de {{name}} guardadas.",
+      "openInInstructions": "Abrir en Instrucciones"
     },
     "instructions": {
       "showDiff": "Ver qué cambió",
@@ -15241,7 +15250,6 @@
     },
     "label": "Qué repositorios",
     "all": "Todos los repositorios",
-    "allLower": "todos los repositorios",
     "none": "Ningún repositorio",
     "noneChosen": "No se eligió ningún repositorio.",
     "count_one": "{{count}} repositorio",
@@ -17104,10 +17112,6 @@
     "asks_one": "{{count}} acción pide tu aprobación antes",
     "asks_many": "{{count}} acciones piden tu aprobación antes",
     "asks_other": "{{count}} acciones piden tu aprobación antes",
-    "see": "Ver",
-    "seeAsks": "Ver lo que pide aprobación",
-    "agentTitle": "Lo que puede usar {{name}}",
-    "agentSub": "Por app y tema. Por defecto, las acciones sensibles piden aprobación.",
     "instructions": {
       "title": "Instrucciones del servidor",
       "hint": "Los agentes que usan estas herramientas reciben este texto después de sus propias instrucciones.",

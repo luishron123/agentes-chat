@@ -231,6 +231,156 @@ type RowOption = SelectOption & { row?: AiChoiceRow; extra?: AiChoiceExtra };
 const EXTRA = "x:";
 
 /**
+ * A choice as its selects draw it: what shows (what was just picked, until the server has it), its row, and Modelo and
+ * Esforço with their options and picks. A pick saves at once (or goes to `onChange`, which keeps it); a refusal puts it
+ * back and says why. `AiChoiceFields` draws it as fields; an agent's overview as the selects of its rows.
+ */
+export function useAiChoicePick(
+  state: AiChoiceState,
+  {
+    value,
+    onChange,
+    onAccount,
+    onSaved,
+    disabled = false,
+  }: {
+    value?: AiChoice | null | undefined;
+    onChange?: ((choice: AiChoice, row: AiChoiceRow) => void) | undefined;
+    onAccount?: ((row: AiChoiceRow, choice: AiChoice) => void) | undefined;
+    onSaved?: ((choice: AiChoice) => void) | undefined;
+    disabled?: boolean | undefined;
+  } = {},
+) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [pending, setPending] = useState<AiChoice | null>(null);
+  const [proposal, setProposal] = useState<{ choice: AiChoice; row: AiChoiceRow; text: string } | null>(null);
+  const currentKey = JSON.stringify(state.current);
+  // What the server says now replaces what was just picked, once it has it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when what is saved changes
+  useEffect(() => {
+    setPending(null);
+    setProposal(null);
+  }, [currentKey]);
+  const shown = value ?? pending ?? state.current;
+  const row = rowOfChoice(state.rows, shown) ?? (shown ? undefined : state.selected) ?? undefined;
+  const locked = disabled || !state.canEdit || state.saving || state.loading;
+
+  const commit = (next: AiChoice, at: AiChoiceRow) => {
+    setProposal(null);
+    // The agent dialog owns sign-in and undo, but it still needs the same compatibility checks.
+    if (onAccount && at.key !== row?.key) return onAccount(at, next);
+    if (onChange) return onChange(next, at);
+    setPending(next);
+    state.save(next).then(
+      () => onSaved?.(next),
+      (e: unknown) => {
+        setPending(null);
+        toast.show(errorText(t, e), "error");
+      },
+    );
+  };
+
+  const models = row ? state.models(row, t) : [];
+  const checked = models.find((m) => m.checked)?.value;
+  // What was just picked while it is a choice of this list; else the one the list checks (a model kept by its id reads
+  // as the list's own value).
+  const known = (v: string | null | undefined) => !!v && models.some((m) => m.value === v);
+  // The model in use stays a choice when the list doesn't have it (a typed one, one the list dropped), by its name.
+  const kept =
+    shown?.model && !known(shown.model) && !isAuto(shown.model) && (!known(checked) || planModelById(shown.model))
+      ? shown.model
+      : null;
+  const model = known(shown?.model) ? (shown?.model as string) : (kept ?? checked ?? AUTO);
+  // One line each, by maker where a plan has several; what each is for stays out of the list.
+  const modelOptions: SelectOption[] = [
+    ...(kept ? [{ value: kept, label: planModelById(kept)?.label ?? kept }] : []),
+    ...models.map((m) => ({
+      value: m.value,
+      // A plan's model kept by its id reads by its name.
+      label: m.label === m.value ? (planModelById(m.value)?.label ?? m.label) : m.label,
+      ...(m.maker ? { group: providerLabel(m.maker) } : {}),
+    })),
+  ];
+  const pickModel = (v: string) => {
+    if (!row || !shown || v === model) return;
+    const adjusted = changedEffort(row.brain, v, state.efforts(row, v), shown.effort);
+    if (adjusted !== null)
+      return setProposal({
+        choice: { ...shown, model: v, effort: effortToSave(adjusted) },
+        row,
+        text: t("reviewTools.changeEffort", {
+          model: models.find((m) => m.value === v)?.label ?? v,
+          effort: effortName(adjusted),
+        }),
+      });
+    const effort = effortWithModel(v, shown.effort);
+    commit({ ...shown, model: v, ...(effort !== undefined ? { effort } : {}) }, row);
+  };
+
+  const autoModel = isAuto(model);
+  const levels = row ? state.efforts(row, autoModel ? null : (shown?.model ?? null)) : [];
+  const choices = effortChoices(row?.brain, autoModel, levels);
+  const effort = row ? effortChoiceOf(row.brain, autoModel, levels, shown?.effort) : state.loading ? null : AUTO;
+  const effortName = (c: EffortChoice) => t(`agentPage.work.brain.efforts.${c || "none"}`);
+  const effortOptions: SelectOption<string>[] = choices.map((c) => ({ value: c, label: effortName(c) }));
+  // No level saved where the model keeps its own default (a computer's AI): Esforço says that default, never blank.
+  const effortPlaceholder = state.loading ? t("common.loading") : t("agentPage.work.brain.efforts.none");
+  const pickEffort = (v: string) => {
+    if (!row || !shown || v === effort) return;
+    commit({ ...shown, effort: effortToSave(v as EffortChoice) }, row);
+  };
+  const selectAccount = (next: AiChoiceRow) => {
+    const { choice, confirm } = accountChange(next, shown ?? null, state.models(next, t));
+    if (confirm)
+      return setProposal({
+        choice,
+        row: next,
+        text: isAuto(confirm)
+          ? t("reviewTools.changeAccount", { account: rowName(t, next) })
+          : t("reviewTools.changeEffort", { model: confirm, effort: effortName("") }),
+      });
+    commit(choice, next);
+  };
+  const confirmation = proposal && (
+    <Notice
+      action={
+        <div className="ac-acts">
+          <Button size="sm" disabled={locked} onClick={() => setProposal(null)}>
+            {t("common.cancel")}
+          </Button>
+          <Button size="sm" variant="primary" disabled={locked} onClick={() => commit(proposal.choice, proposal.row)}>
+            {t("reviewTools.useChoice")}
+          </Button>
+        </div>
+      }
+    >
+      {proposal.text}
+    </Notice>
+  );
+  return {
+    shown,
+    row,
+    locked,
+    selectAccount,
+    confirmation,
+    /** Modelo's list as the row gives it (empty: a model of its own on a plan without a list, or nothing picked). */
+    models,
+    model,
+    modelOptions,
+    pickModel,
+    /** The levels the model takes (empty: none to pick). */
+    levels,
+    choices,
+    effort,
+    effortOptions,
+    /** What Esforço reads with no level of its list saved: the model's default (or that it is loading). */
+    effortPlaceholder,
+    pickEffort,
+  };
+}
+
+/**
  * The selects of a choice, drawn from its state. `value`/`onChange`: the caller keeps the choice (a new agent, several
  * agents) and nothing saves here; else each change saves at once. `onAccount`: an account picked, for a caller with its
  * own way to switch (an agent's "Quem pensa": who else moves with it, signing in, undoing). `onAdd`, `onManage`: the
@@ -278,33 +428,23 @@ export function AiChoiceFields({
   const { t } = useTranslation();
   const toast = useToast();
   const id = useId();
-  const [pending, setPending] = useState<AiChoice | null>(null);
-  const [proposal, setProposal] = useState<{ choice: AiChoice; row: AiChoiceRow; text: string } | null>(null);
-  const currentKey = JSON.stringify(state.current);
-  // What the server says now replaces what was just picked, once it has it.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only when what is saved changes
-  useEffect(() => {
-    setPending(null);
-    setProposal(null);
-  }, [currentKey]);
-  const shown = value ?? pending ?? state.current;
-  const row = rowOfChoice(state.rows, shown) ?? (shown ? undefined : state.selected) ?? undefined;
-  const locked = disabled || !state.canEdit || state.saving || state.loading;
-
-  const commit = (next: AiChoice, at: AiChoiceRow) => {
-    setProposal(null);
-    // The agent dialog owns sign-in and undo, but it still needs the same compatibility checks.
-    if (onAccount && at.key !== row?.key) return onAccount(at, next);
-    if (onChange) return onChange(next, at);
-    setPending(next);
-    state.save(next).then(
-      () => onSaved?.(next),
-      (e: unknown) => {
-        setPending(null);
-        toast.show(errorText(t, e), "error");
-      },
-    );
-  };
+  const {
+    shown,
+    row,
+    locked,
+    selectAccount,
+    confirmation,
+    models,
+    model,
+    modelOptions,
+    pickModel,
+    levels,
+    choices,
+    effort,
+    effortOptions,
+    effortPlaceholder,
+    pickEffort,
+  } = useAiChoicePick(state, { value, onChange, onAccount, onSaved, disabled });
 
   // The viewer's own account that signed out: picking it signs in again, where the caller offers that.
   const again = (r: AiChoiceRow) => !!onAgain && r.reason === "signed_out" && r.account?.mine === true;
@@ -337,64 +477,7 @@ export function AiChoiceFields({
     const next = state.rows.find((r) => r.key === key);
     if (next && onAgain && again(next)) return onAgain(next);
     if (!next || next.key === row?.key) return;
-    const { choice, confirm } = accountChange(next, shown ?? null, state.models(next, t));
-    if (confirm)
-      return setProposal({
-        choice,
-        row: next,
-        text: isAuto(confirm)
-          ? t("reviewTools.changeAccount", { account: rowName(t, next) })
-          : t("reviewTools.changeEffort", { model: confirm, effort: effortName("") }),
-      });
-    commit(choice, next);
-  };
-
-  const models = row ? state.models(row, t) : [];
-  const checked = models.find((m) => m.checked)?.value;
-  // What was just picked while it is a choice of this list; else the one the list checks (a model kept by its id reads
-  // as the list's own value).
-  const known = (v: string | null | undefined) => !!v && models.some((m) => m.value === v);
-  // The model in use stays a choice when the list doesn't have it (a typed one, one the list dropped), by its name.
-  const kept =
-    shown?.model && !known(shown.model) && !isAuto(shown.model) && (!known(checked) || planModelById(shown.model))
-      ? shown.model
-      : null;
-  const model = known(shown?.model) ? (shown?.model as string) : (kept ?? checked ?? AUTO);
-  // One line each, by maker where a plan has several; what each is for stays out of the list.
-  const modelOptions: SelectOption[] = [
-    ...(kept ? [{ value: kept, label: planModelById(kept)?.label ?? kept }] : []),
-    ...models.map((m) => ({
-      value: m.value,
-      // A plan's model kept by its id reads by its name.
-      label: m.label === m.value ? (planModelById(m.value)?.label ?? m.label) : m.label,
-      ...(m.maker ? { group: providerLabel(m.maker) } : {}),
-    })),
-  ];
-  const pickModel = (v: string) => {
-    if (!row || !shown || v === model) return;
-    const adjusted = changedEffort(row.brain, v, state.efforts(row, v), shown.effort);
-    if (adjusted !== null)
-      return setProposal({
-        choice: { ...shown, model: v, effort: effortToSave(adjusted) },
-        row,
-        text: t("reviewTools.changeEffort", {
-          model: models.find((m) => m.value === v)?.label ?? v,
-          effort: effortName(adjusted),
-        }),
-      });
-    const effort = effortWithModel(v, shown.effort);
-    commit({ ...shown, model: v, ...(effort !== undefined ? { effort } : {}) }, row);
-  };
-
-  const autoModel = isAuto(model);
-  const levels = row ? state.efforts(row, autoModel ? null : (shown?.model ?? null)) : [];
-  const choices = effortChoices(row?.brain, autoModel, levels);
-  const effort = row ? effortChoiceOf(row.brain, autoModel, levels, shown?.effort) : state.loading ? null : AUTO;
-  const effortName = (c: EffortChoice) => t(`agentPage.work.brain.efforts.${c || "none"}`);
-  const effortOptions: SelectOption<string>[] = choices.map((c) => ({ value: c, label: effortName(c) }));
-  const pickEffort = (v: string) => {
-    if (!row || !shown || v === effort) return;
-    commit({ ...shown, effort: effortToSave(v as EffortChoice) }, row);
+    selectAccount(next);
   };
 
   const showAccount = parts.includes("account");
@@ -529,7 +612,7 @@ export function AiChoiceFields({
                 value={effort ?? undefined}
                 onValueChange={pickEffort}
                 options={effortOptions}
-                placeholder={state.loading ? t("common.loading") : t("agentPage.work.brain.efforts.none")}
+                placeholder={effortPlaceholder}
                 disabled={locked || choices.length < 2}
               />
             </Field>
@@ -563,27 +646,7 @@ export function AiChoiceFields({
           </Button>
         </div>
       )}
-      {proposal && (
-        <Notice
-          action={
-            <div className="ac-acts">
-              <Button size="sm" disabled={locked} onClick={() => setProposal(null)}>
-                {t("common.cancel")}
-              </Button>
-              <Button
-                size="sm"
-                variant="primary"
-                disabled={locked}
-                onClick={() => commit(proposal.choice, proposal.row)}
-              >
-                {t("reviewTools.useChoice")}
-              </Button>
-            </div>
-          }
-        >
-          {proposal.text}
-        </Notice>
-      )}
+      {confirmation}
     </div>
   );
 }

@@ -4360,8 +4360,10 @@ html:not([data-pointer]) .ac-dialog__navitem:focus-visible {
   gap: var(--space-3);
   /* Read by the foot to reach the card's edges; pages that change the padding set this instead. */
   --card-pad: var(--space-4);
+  /* The room above and below, where a page keeps less than at the sides: rows that reach the card's edges read it. */
+  --card-py: var(--card-pad);
   --bleed: var(--card-pad);
-  padding: var(--card-pad);
+  padding: var(--card-py) var(--card-pad);
   background: var(--surface-raised);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -14816,7 +14818,7 @@ html:not([data-pointer]) .ac-setrow--open:focus-visible {
 .ac-setrows {
   display: flex;
   flex-direction: column;
-  margin: calc(-1 * var(--card-pad));
+  margin: calc(-1 * var(--card-py, var(--card-pad))) calc(-1 * var(--card-pad));
 }
 .ac-card__head + .ac-setrows {
   margin-top: 0;

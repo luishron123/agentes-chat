@@ -4922,6 +4922,11 @@ export const en = {
       title: "Never ask",
       text: "Never asks, merge, deploy and payments included. One exception: in a run started by a routine's webhook or an integration app, it doesn't run commands on the computer or change connected apps beyond the routine's own actions, unless the webhook comes from one of your own systems.",
       when: "Never",
+      /** Its first sentence alone, under the choice on the agent's overview. */
+      short: "Never asks, merge, deploy and payments included.",
+      /** The rest, behind that row's ⓘ. */
+      exception:
+        "One exception: in a run started by a routine's webhook or an integration app, it doesn't run commands on the computer or change connected apps beyond the routine's own actions, unless the webhook comes from one of your own systems.",
     },
     /** The quiet link on a waiting approval that opens its agent's three choices in place. */
     change: "Change when it asks",
@@ -7463,10 +7468,8 @@ export const en = {
       },
       offline: "{{computer}} is offline. {{name}} answers again when it's back.",
       open: {
-        brain: "Change who thinks",
         computer: "Change where he works",
         computer_female: "Change where she works",
-        browser: "Change the browser",
       },
       saved: {
         brain: "{{name}} now thinks with {{brain}}.",
@@ -7997,16 +8000,9 @@ export const en = {
       seeApprovals: "See requests",
       does: "What {{name}} does",
       readAll: "Read all",
-      recent: "Recent work",
       seeAll: "See all",
-      uses: "Can use",
       changeAccess: "Change access",
-      levelRead: "{{name}} · only looks",
-      levelWrite: "{{name}} · looks and changes, asks before sensitive actions",
-      levelCustom: "{{name}} · some actions",
       seeAccess: "See access",
-      noConnectors: "No apps allowed.",
-      andMore: "and {{count}} more",
       who: "Who answers for him",
       who_female: "Who answers for her",
       ownerRole: "Owner · gets approvals and budget alerts",
@@ -8019,6 +8015,28 @@ export const en = {
       spentOf: "{{spent}} of {{limit}} in {{month}}",
       percent: "{{percent}} of the agent's budget",
       percentDefault: "{{percent}} of the workspace default budget",
+      /** An app's level changed on the overview, saved at once: the toast that says it, with Undo. */
+      appsNow: {
+        read: "{{agent}} now only reads {{name}}.",
+        write: "{{agent}} now reads and writes in {{name}}.",
+        none: "{{agent}} no longer uses {{name}}.",
+      },
+      /** "Add an app": the heading over the workspace's apps the agent doesn't use yet. */
+      addFromWorkspace: "In this workspace",
+      /** Under "Connect another app" in that menu. */
+      opensStore: "Opens the app store",
+      noAppsTitle: "{{name}} doesn't use any apps yet",
+      noAppsText: "Give him an app and he works in it for you.",
+      noAppsText_female: "Give her an app and she works in it for you.",
+      /** The built-in tools' row: how many are on, of how many. */
+      builtinCount_zero: "All {{total}} off",
+      builtinCount_one: "{{count}} of {{total}} on",
+      builtinCount_other: "{{count}} of {{total}} on",
+      /** Opens them, one level each. */
+      builtinChange: "Change",
+      builtinSaved: "{{name}}'s built-in tools saved.",
+      /** While its instructions are edited on the overview: the whole tab, for more room. */
+      openInInstructions: "Open in Instructions",
     },
     instructions: {
       showDiff: "See what changed",
@@ -16028,7 +16046,6 @@ export const en = {
     },
     label: "Which repositories",
     all: "All repositories",
-    allLower: "all repositories",
     none: "No repositories",
     noneChosen: "No repositories chosen.",
     count_one: "{{count}} repository",
@@ -17641,10 +17658,6 @@ export const en = {
     },
     asks_one: "{{count}} action asks your approval first",
     asks_other: "{{count}} actions ask your approval first",
-    see: "See",
-    seeAsks: "See what asks for approval",
-    agentTitle: "What {{name}} can use",
-    agentSub: "By app and subject. By default, sensitive actions ask for approval.",
     /** A server by address's own instructions (MCP's `instructions`), under its tools in the review. */
     instructions: {
       title: "Server instructions",

@@ -10569,6 +10569,12 @@
   "approvalsLevel.never.when": {
     "value": "Never"
   },
+  "approvalsLevel.never.short": {
+    "value": "Never asks, merge, deploy and payments included."
+  },
+  "approvalsLevel.never.exception": {
+    "value": "One exception: in a run started by a routine's webhook or an integration app, it doesn't run commands on the computer or change connected apps beyond the routine's own actions, unless the webhook comes from one of your own systems."
+  },
   "approvalsLevel.change": {
     "value": "Change when it asks"
   },
@@ -16366,15 +16372,9 @@
   "agentPage.work.offline": {
     "value": "{{computer}} is offline. {{name}} answers again when it's back."
   },
-  "agentPage.work.open.brain": {
-    "value": "Change who thinks"
-  },
   "agentPage.work.open.computer": {
     "value": "Change where he works",
     "female": "Change where she works"
-  },
-  "agentPage.work.open.browser": {
-    "value": "Change the browser"
   },
   "agentPage.work.saved.brain": {
     "value": "{{name}} now thinks with {{brain}}."
@@ -17485,35 +17485,14 @@
   "agentPage.overview.readAll": {
     "value": "Read all"
   },
-  "agentPage.overview.recent": {
-    "value": "Recent work"
-  },
   "agentPage.overview.seeAll": {
     "value": "See all"
-  },
-  "agentPage.overview.uses": {
-    "value": "Can use"
   },
   "agentPage.overview.changeAccess": {
     "value": "Change access"
   },
-  "agentPage.overview.levelRead": {
-    "value": "{{name}} · only looks"
-  },
-  "agentPage.overview.levelWrite": {
-    "value": "{{name}} · looks and changes, asks before sensitive actions"
-  },
-  "agentPage.overview.levelCustom": {
-    "value": "{{name}} · some actions"
-  },
   "agentPage.overview.seeAccess": {
     "value": "See access"
-  },
-  "agentPage.overview.noConnectors": {
-    "value": "No apps allowed."
-  },
-  "agentPage.overview.andMore": {
-    "value": "and {{count}} more"
   },
   "agentPage.overview.who": {
     "value": "Who answers for him",
@@ -17546,6 +17525,44 @@
   },
   "agentPage.overview.percentDefault": {
     "value": "{{percent}} of the workspace default budget"
+  },
+  "agentPage.overview.appsNow.read": {
+    "value": "{{agent}} now only reads {{name}}."
+  },
+  "agentPage.overview.appsNow.write": {
+    "value": "{{agent}} now reads and writes in {{name}}."
+  },
+  "agentPage.overview.appsNow.none": {
+    "value": "{{agent}} no longer uses {{name}}."
+  },
+  "agentPage.overview.addFromWorkspace": {
+    "value": "In this workspace"
+  },
+  "agentPage.overview.opensStore": {
+    "value": "Opens the app store"
+  },
+  "agentPage.overview.noAppsTitle": {
+    "value": "{{name}} doesn't use any apps yet"
+  },
+  "agentPage.overview.noAppsText": {
+    "value": "Give him an app and he works in it for you.",
+    "female": "Give her an app and she works in it for you."
+  },
+  "agentPage.overview.builtinCount": {
+    "value": {
+      "zero": "All {{total}} off",
+      "one": "{{count}} of {{total}} on",
+      "other": "{{count}} of {{total}} on"
+    }
+  },
+  "agentPage.overview.builtinChange": {
+    "value": "Change"
+  },
+  "agentPage.overview.builtinSaved": {
+    "value": "{{name}}'s built-in tools saved."
+  },
+  "agentPage.overview.openInInstructions": {
+    "value": "Open in Instructions"
   },
   "agentPage.instructions.showDiff": {
     "value": "See what changed"
@@ -36080,9 +36097,6 @@
   "repos.all": {
     "value": "All repositories"
   },
-  "repos.allLower": {
-    "value": "all repositories"
-  },
   "repos.none": {
     "value": "No repositories"
   },
@@ -40655,18 +40669,6 @@
       "one": "{{count}} action asks your approval first",
       "other": "{{count}} actions ask your approval first"
     }
-  },
-  "toolReview.see": {
-    "value": "See"
-  },
-  "toolReview.seeAsks": {
-    "value": "See what asks for approval"
-  },
-  "toolReview.agentTitle": {
-    "value": "What {{name}} can use"
-  },
-  "toolReview.agentSub": {
-    "value": "By app and subject. By default, sensitive actions ask for approval."
   },
   "toolReview.instructions.title": {
     "value": "Server instructions"

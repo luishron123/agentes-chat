@@ -2971,6 +2971,8 @@
     "emoji": "絵文字",
     "uploading": "アップロード中…",
     "uploadFailed": "アップロードされませんでした",
+    "fileUploading": "アップロード中…",
+    "fileNotSent": "送信されませんでした",
     "removeFile": "{{name}}を削除",
     "dropFileTitle": "ドロップして添付",
     "dropFileNote": "送信するまで、ファイルはこの会話の下書きに残ります。",

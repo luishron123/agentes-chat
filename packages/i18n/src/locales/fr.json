@@ -3201,6 +3201,8 @@
     "emoji": "Emoji",
     "uploading": "envoi…",
     "uploadFailed": "n'a pas été envoyé",
+    "fileUploading": "Envoi…",
+    "fileNotSent": "Non envoyé",
     "removeFile": "Retirer {{name}}",
     "dropFileTitle": "Déposez pour joindre",
     "dropFileNote": "Les fichiers restent dans le brouillon de cette conversation jusqu’à ce que vous les envoyiez.",

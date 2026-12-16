@@ -7578,6 +7578,12 @@
   "channel.uploadFailed": {
     "value": "was not uploaded"
   },
+  "channel.fileUploading": {
+    "value": "Uploading…"
+  },
+  "channel.fileNotSent": {
+    "value": "Not sent"
+  },
   "channel.removeFile": {
     "value": "Remove {{name}}"
   },

@@ -2971,6 +2971,8 @@
     "emoji": "Emoji",
     "uploading": "mengunggah…",
     "uploadFailed": "tidak terunggah",
+    "fileUploading": "Mengunggah…",
+    "fileNotSent": "Tidak terkirim",
     "removeFile": "Hapus {{name}}",
     "dropFileTitle": "Lepas untuk melampirkan",
     "dropFileNote": "File tetap di draf percakapan ini sampai kamu mengirimnya.",

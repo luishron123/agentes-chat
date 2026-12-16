@@ -13,6 +13,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { hasConversationUpload } from "@/hooks/useFileDraft";
 import { useOrg } from "../org-context";
 
 type Page =
@@ -45,7 +46,7 @@ function ConversationDialog({
   change: (page: Page | null) => void;
   onLeave?: () => void;
 }) {
-  const { org } = useOrg();
+  const { org, me } = useOrg();
   const orgId = org.id;
   const api = useApi();
   const router = useRouter();
@@ -69,7 +70,8 @@ function ConversationDialog({
         throw new Error("Unavailable");
       if (
         (page.mode === "archive" || page.mode === "trash") &&
-        hasPendingConversationSend(qc, orgId, page.room.channelId)
+        (hasPendingConversationSend(qc, orgId, page.room.channelId) ||
+          hasConversationUpload(me.user.id, page.room.channelId))
       )
         throw new ApiError(409, "conversation.busy", "Message still sending", { reason: "sending" });
       const updated =

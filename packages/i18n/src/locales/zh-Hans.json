@@ -2971,6 +2971,8 @@
     "emoji": "表情",
     "uploading": "上传中…",
     "uploadFailed": "未上传",
+    "fileUploading": "上传中…",
+    "fileNotSent": "未发送",
     "removeFile": "移除 {{name}}",
     "dropFileTitle": "松开即可添加附件",
     "dropFileNote": "文件会留在此对话的草稿中，直到你发送。",

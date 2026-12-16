@@ -3084,6 +3084,8 @@
     "emoji": "Emoji",
     "uploading": "yükleniyor…",
     "uploadFailed": "yüklenmedi",
+    "fileUploading": "Yükleniyor…",
+    "fileNotSent": "Gönderilmedi",
     "removeFile": "{{name}} kaldır",
     "dropFileTitle": "Eklemek için bırakın",
     "dropFileNote": "Dosyalar siz gönderene kadar bu konuşmanın taslağında kalır.",

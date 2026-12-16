@@ -3316,6 +3316,8 @@
     "emoji": "Emoji",
     "uploading": "przesyłanie…",
     "uploadFailed": "nie został przesłany",
+    "fileUploading": "Przesyłanie…",
+    "fileNotSent": "Nie wysłano",
     "removeFile": "Usuń {{name}}",
     "dropFileTitle": "Upuść, aby załączyć",
     "dropFileNote": "Pliki zostają w wersji roboczej tej rozmowy, dopóki ich nie wyślesz.",

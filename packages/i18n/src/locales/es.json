@@ -3199,6 +3199,8 @@
     "emoji": "Emoji",
     "uploading": "subiendo…",
     "uploadFailed": "no se subió",
+    "fileUploading": "Subiendo…",
+    "fileNotSent": "No enviado",
     "removeFile": "Quitar {{name}}",
     "dropFileTitle": "Suelta para adjuntar",
     "dropFileNote": "Los archivos quedan en el borrador de esta conversación hasta que los envíes.",

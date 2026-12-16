@@ -115,9 +115,10 @@ describe("the conversation's sheets", () => {
       expect(reactions).not.toMatch(/<Pressable\b/);
       expect(reactions).toContain("<PressScale");
     }
+    // A waiting file's ×: the kit's small icon button, its press and target the kit's.
     const strip = src("features/chat/AttachmentStrip.tsx");
     expect(strip).not.toContain("<Pressable");
-    expect(strip).toContain("<PressScale");
+    expect(strip).toMatch(/<IconButton\s+icon="x"\s+small/);
   });
 });
 

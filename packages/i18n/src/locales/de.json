@@ -3088,6 +3088,8 @@
     "emoji": "Emoji",
     "uploading": "wird hochgeladen…",
     "uploadFailed": "wurde nicht hochgeladen",
+    "fileUploading": "Wird hochgeladen…",
+    "fileNotSent": "Nicht gesendet",
     "removeFile": "{{name}} entfernen",
     "dropFileTitle": "Loslassen zum Anhängen",
     "dropFileNote": "Die Dateien bleiben im Entwurf dieser Unterhaltung, bis du sie sendest.",

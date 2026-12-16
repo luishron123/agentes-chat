@@ -10754,6 +10754,12 @@ html:not([data-pointer]) .agp-chipbtn:focus-visible {
   flex-direction: column;
   gap: 6px;
 }
+/* A lone plan ends in a bar. Align the 16px arrow with the 20px label above it.
+   With a budget or a renewal line the arrow stays centered on the whole block. */
+.ac-setrow__value:has(> .agp-budget > .ac-planmeter--compact:only-child > .ac-meter:last-child) + .ac-setrow__chevron {
+  align-self: flex-start;
+  margin-block-start: 2px;
+}
 .level-row[data-changed] {
   margin: 0 -10px;
   padding-right: 10px;

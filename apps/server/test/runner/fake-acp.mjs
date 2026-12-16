@@ -18,6 +18,8 @@ export async function serve(kind) {
       process.env.FAKE_ACP_LOG,
       `${JSON.stringify({
         pid: process.pid,
+        sessionId: p.sessionId,
+        folder: process.cwd().split(/[/]/).at(-1),
         method,
         bytes: Buffer.byteLength(text),
         context: text.includes("context"),

@@ -132,7 +132,8 @@ async function step(conn: AcpConnection, method: string, params: RecordOf, ms = 
 /** Exclusive lease from initialize through session cleanup. One process can never relay two runs' tools. */
 export class AcpPool {
   private readonly live = new Map<string, Live>();
-  private readonly queues = new Map<string, Promise<void>>();
+  /** Presence means the slot is leased. Its followers are FIFO and can leave without waiting on that turn. */
+  private readonly queues = new Map<string, Set<(acquired: boolean) => void>>();
   private readonly steering = new Map<string, Steering>();
   private closed = false;
   constructor(
@@ -153,7 +154,33 @@ export class AcpPool {
   }
   close() {
     this.closed = true;
+    for (const waiting of this.queues.values()) for (const finish of waiting) finish(false);
+    this.queues.clear();
     for (const live of this.live.values()) this.drop(live);
+  }
+  private async enter(key: string, signal: AbortSignal) {
+    if (signal.aborted || this.closed) return false;
+    const waiting = this.queues.get(key);
+    if (!waiting) {
+      this.queues.set(key, new Set());
+      return true;
+    }
+    return new Promise<boolean>((resolve) => {
+      const finish = (acquired: boolean) => {
+        waiting.delete(finish);
+        signal.removeEventListener("abort", abort);
+        resolve(acquired);
+      };
+      const abort = () => finish(false);
+      waiting.add(finish);
+      signal.addEventListener("abort", abort, { once: true });
+    });
+  }
+
+  private leave(key: string) {
+    const next = this.queues.get(key)?.values().next().value;
+    if (next) next(true);
+    else this.queues.delete(key);
   }
   private drop(live: Live) {
     if (this.live.get(live.key) !== live) return;
@@ -252,15 +279,14 @@ export class AcpPool {
         message: "A restricted turn requires a verified tool list.",
       });
     const key = JSON.stringify([driver.kind, input.account.id, agentId]);
-    const before = this.queues.get(key) ?? Promise.resolve();
     this.steering.set(input.runId, () => ({ status: "no_turn" }));
-    const next = before.catch(() => {}).then(() => this.turn(key, agentId, driver, input, opts, env));
-    this.queues.set(key, next);
+    const acquired = await this.enter(key, opts.signal);
     try {
-      await next;
+      if (!acquired) return opts.emit(cancelled);
+      await this.turn(key, agentId, driver, input, opts, env);
     } finally {
       this.steering.delete(input.runId);
-      if (this.queues.get(key) === next) this.queues.delete(key);
+      if (acquired) this.leave(key);
     }
   }
 

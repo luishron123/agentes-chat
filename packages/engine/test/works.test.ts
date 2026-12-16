@@ -17,6 +17,7 @@ import {
   comesBackHere,
   continueRun,
   createAgent,
+  createAgentConversation,
   createAgentRuns,
   createChannel,
   createIssue,
@@ -369,6 +370,51 @@ test("in a DM too; asked inside a thread, the work keeps the thread and the agen
   expect(all).toHaveLength(4);
   expect(all.find((r) => r.id === inThread.id)?.pendingMessageIds).toEqual([]);
 });
+
+test("one agent in simultaneous named chats cannot stop or steer the other's job even by an exact work id", async () => {
+  f = await setup({ workTools: true });
+  const agentId = f.agent.id;
+  const orgId = f.org.id;
+  const room = async () =>
+    (await createAgentConversation(deps(), f.owner.id, orgId, { agentId, requestId: crypto.randomUUID() })).channelId;
+  const a = await room();
+  const b = await room();
+  const main = (await openDm(f.db, f.owner.id, orgId, { agentId })).id;
+  const start = async (chat: string, title: string) => {
+    const run = await working("Start", undefined, chat);
+    const { work } = await moved(run, { title });
+    const reply = await working("Stop", undefined, chat);
+    return { run, work, reply };
+  };
+  const one = await start(a, "Booklet");
+  const two = await start(b, "Video");
+  const primary = await start(main, "Calendar");
+  const send = async (runId: string, name: string, work_id: string) =>
+    (
+      await invokeToolForRun(
+        { ...deps(), tools: f.tools ?? null },
+        { orgId, agentId, runId, machineId: "" },
+        { id: crypto.randomUUID(), name, input: { work_id } },
+      )
+    ).result;
+  for (const here of [one, two, primary]) {
+    const brief = await workBrief(f.db, here.reply);
+    expect(brief).toContain(here.work.id);
+    for (const other of [one, two, primary].filter((r) => r !== here)) {
+      expect(brief).not.toContain(other.work.id);
+      for (const action of [STOP_WORK_TOOL, STEER_WORK_TOOL])
+        expect((await send(here.reply.id, action, other.work.id)).isError).toBe(true);
+    }
+  }
+  expect((await send(two.reply.id, STOP_WORK_TOOL, two.work.id)).isError).not.toBe(true);
+  const ends = await runs();
+  expect(ends.find((r) => r.id === two.run.id)?.status).toBe("canceled");
+  for (const untouched of [one, primary]) {
+    const original = ends.find((r) => r.id === untouched.run.id);
+    expect(original?.status).toBe("running");
+    expect(original?.pendingMessageIds).toEqual([]);
+  }
+}, 30000);
 
 test("the conversation's run knows the work, passes a message on with steer_work, and stop_work asks the right person", async () => {
   f = await setup({ workTools: true });

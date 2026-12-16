@@ -4905,7 +4905,7 @@
       "checkConstraints": {
         "conversation_private": {
           "name": "conversation_private",
-          "value": "\"channels\".\"conversation_id\" is null or (\"channels\".\"kind\" = 'dm' and \"channels\".\"visibility\" = 'private')"
+          "value": "\"channels\".\"conversation_id\" is null or (\"channels\".\"visibility\" = 'private' and (\"channels\".\"kind\" = 'dm' or (\"channels\".\"kind\" = 'task' and \"channels\".\"conversation_id\" = \"channels\".\"id\")))"
         },
         "conversation_trash": {
           "name": "conversation_trash",

@@ -157,6 +157,7 @@ export async function createAgentConversation(
         and(
           eq(channels.orgId, orgId),
           eq(channels.createdByUserId, actor),
+          eq(channels.kind, "dm"),
           eq(channels.conversationId, channels.id),
           sql`exists (select 1 from ${channelMembers} bot
           where bot.channel_id = ${channels.id} and bot.agent_id = ${input.agentId}::uuid)`,
@@ -194,7 +195,11 @@ async function ensureIdle(tx: Executor, orgId: string, id: string) {
     .for("update");
   const [blocked] = rowsOf<{ reason: string }>(
     await tx.execute(sql`
-    with rooms as (select id from ${channels} where org_id = ${orgId}::uuid and conversation_id = ${id}::uuid)
+    with rooms as (
+      select id from ${channels} where org_id = ${orgId}::uuid and conversation_id = ${id}::uuid
+      union all select conversation_channel_id from ${schema.issues}
+        where org_id = ${orgId}::uuid and channel_id = ${id}::uuid and conversation_channel_id is not null
+    )
     select reason from (
       select 'approval' reason from ${schema.approvals} where channel_id in (select id from rooms)
         and (status = 'pending' or (status = 'approved' and run_at is not null and executed_at is null))

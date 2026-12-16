@@ -20,6 +20,7 @@ import { audienceError, canTalkTo, speakerFor } from "./audience";
 import { recordAudit } from "./audit";
 import { runAuthorityById, runPerson, UUID } from "./authority";
 import { requireChannelAccess } from "./channels";
+import { conversationScope, sameConversationSql } from "./conversation-scope";
 import { ForbiddenError, NotFoundError, ValidationError } from "./errors";
 import {
   publishChannelEvent,
@@ -442,6 +443,12 @@ async function agentReaches(db: Database, actor: AgentActor, orgId: string, t: T
 /** By id, an agent working for a person also reaches what that person reaches (ADR 0151). */
 export async function canSee(db: Database, actor: IssueActor, orgId: string, t: TaskRef) {
   if (actor.type === "person") return personSees(db, actor.userId, orgId, t);
+  if (t.conversationChannelId && t.conversationChannelId === actor.channelId) return true;
+  const here = await conversationScope(db, orgId, actor.channelId);
+  if (t.channelId) {
+    const there = await conversationScope(db, orgId, t.channelId);
+    if (there !== here) return false;
+  } else if (here && t.restricted) return false;
   if (await agentReaches(db, actor, orgId, t)) return true;
   const person = await runPerson(db, orgId, actor.runId);
   return person !== null && personSees(db, person, orgId, t);
@@ -973,13 +980,18 @@ export async function createIssue(
   // A task never reaches further than where it was made, unless someone chose: an agent's, its run's conversation. A
   // step, its parent's.
   const madeIn = input.channelId ?? (actor.type === "agent" ? actor.channelId : null);
-  const made = madeIn ? await conversationOf(db, orgId, madeIn) : null;
+  // A helper's private room has no human members. Route its new tasks to the originating chat, never to everyone.
+  const home = actor.type === "agent" ? await conversationScope(db, orgId, actor.channelId) : null;
+  if (home && input.audience?.mode === "everyone") {
+    throw new ValidationError("Keep this task private. The person can share it from the board.");
+  }
+  const made = home ? await conversationOf(db, orgId, home) : madeIn ? await conversationOf(db, orgId, madeIn) : null;
   const assignees = cleanAssignees(input.assignees ?? []);
   const scope: TaskScope = parent?.restricted
     ? parent
     : parent?.channelId
       ? { ...WORKSPACE_SCOPE, channelId: parent.channelId }
-      : input.audience
+      : input.audience && !home
         ? await chosenScope(db, actor, orgId, input.audience, peopleOf(assignees))
         : (made?.scope ?? { ...WORKSPACE_SCOPE, channelId: made?.tiedTo ?? input.channelId ?? null });
   await checkAssignees(db, orgId, assignees, scope);
@@ -1154,13 +1166,21 @@ export async function listIssues(
   if (filters.columnId && !column) throw new ValidationError("That column does not exist");
   // Filter before limiting a board. A task without an explicit column sits in its stage's first one.
   const first = column && columns.find((c) => c.stage === column.stage)?.id === column.id;
+  const home = actor.type === "agent" ? await conversationScope(db, orgId, actor.channelId) : null;
   const rows = await db
     .select()
     .from(issues)
     .where(
       and(
         eq(issues.orgId, orgId),
-        actor.type === "person" ? taskSeenSql("issues", sql`${actor.userId}::text`) : undefined,
+        actor.type === "person"
+          ? taskSeenSql("issues", sql`${actor.userId}::text`)
+          : or(
+              eq(issues.conversationChannelId, actor.channelId),
+              home
+                ? or(eq(issues.channelId, home), and(isNull(issues.channelId), eq(issues.restricted, false)))
+                : sameConversationSql(sql`${issues.channelId}`, null),
+            ),
         filters.status ? eq(issues.status, filters.status) : undefined,
         column
           ? and(
@@ -2060,6 +2080,7 @@ export async function openTasksBrief(
   /** A personal workspace (ADR 0159): the person, not a team, sees the work. */
   personal = false,
 ) {
+  if (await conversationScope(db, orgId, channelId)) return null;
   const visible = await agentSearchChannels(db, orgId, agentId, channelId);
   const rows = await db
     .select({
@@ -2075,6 +2096,7 @@ export async function openTasksBrief(
       and(
         eq(issues.orgId, orgId),
         assignedSql("issues", "agent", sql`${agentId}`),
+        sameConversationSql(sql`${issues.channelId}`, null),
         inArray(issues.status, [...OPEN_FOR_WORK]),
         // What `canSee` lets it read from here: an issue of a private channel or DM would leak its title.
         or(

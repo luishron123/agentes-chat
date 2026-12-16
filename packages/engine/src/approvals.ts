@@ -45,6 +45,7 @@ import { exposedToolName } from "./connectors/mcp";
 import { auditLabel } from "./connectors/personal";
 import { learnFromRefusal } from "./context/feedback";
 import type { MemoryJudging } from "./context/items";
+import { sameConversationSql } from "./conversation-scope";
 import { ConflictError, ForbiddenError, NotFoundError } from "./errors";
 import { publishChannelEvent, publishUserEvent } from "./events";
 import { type MailPreview, parseMailDetail, withoutReplyPrefix } from "./mail/preview";
@@ -1879,6 +1880,8 @@ export async function listApprovals(
     agentId?: string;
     messageId?: string;
     limit?: number;
+    /** Agent summaries stay in their conversation. The person's own approvals page spans conversations. */
+    conversationId?: string | null;
     /** Only these (the cards of a page of messages); each with its trail, as `getApproval` gives one. */
     ids?: string[];
   } = {},
@@ -1899,6 +1902,12 @@ export async function listApprovals(
             : undefined,
         options.agentId ? eq(approvals.agentId, options.agentId) : undefined,
         options.messageId ? eq(approvals.messageId, options.messageId) : undefined,
+        options.conversationId === undefined
+          ? undefined
+          : options.conversationId === null
+            ? sameConversationSql(sql`${approvals.channelId}`, null)
+            : sql`exists (select 1 from ${schema.channels} room where room.id = ${approvals.channelId}
+                and room.conversation_id = ${options.conversationId}::uuid and room.archived_at is null)`,
         options.ids ? inArray(approvals.id, options.ids) : undefined,
         admin ? undefined : seenBy(db, orgId, actorId),
         personalSeenBy(db, orgId, actorId),

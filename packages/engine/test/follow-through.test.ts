@@ -11,6 +11,7 @@ import {
   cancelFollowUp,
   cancelRun,
   createAgent,
+  createAgentConversation,
   createAgentRuns,
   createFollowUpToolSource,
   createIssue,
@@ -499,6 +500,55 @@ const lineState = async (fx: Fixture, id: string) => {
   const [line] = await fx.db.select().from(schema.messages).where(eq(schema.messages.id, id));
   return (line?.meta.notice as { refs?: { state?: string } } | undefined)?.refs?.state;
 };
+
+test("a return never appears in another named chat or its primary and a foreign id cannot cancel it", async () => {
+  f = await setup({ followUps: true });
+  const orgId = f.org.id;
+  const agentId = f.agent.id;
+  const make = async () =>
+    (await createAgentConversation(f, f.owner.id, orgId, { agentId, requestId: crypto.randomUUID() })).channelId;
+  const main = (await openDm(f.db, f.owner.id, orgId, { agentId })).id;
+  const a = await make();
+  const b = await make();
+  const turn = async (channelId: string) => {
+    await postPersonMessage(f, f.owner.id, orgId, channelId, { body: "O que falta?" });
+    await drainOutbox(f.db, f.handlers);
+    const run = (
+      await f.db
+        .select()
+        .from(schema.agentRuns)
+        .where(eq(schema.agentRuns.channelId, channelId))
+        .orderBy(schema.agentRuns.createdAt)
+    ).at(-1);
+    if (!run) throw new Error("missing turn");
+    return { runId: run.id, text: systemText(f.provider.calls.at(-1)?.request.system ?? []) };
+  };
+  const cancel = async (runId: string, id: string) =>
+    (
+      await invokeToolForRun(
+        { db: f.db, pubsub: f.pubsub, tools: f.tools },
+        { orgId, agentId, runId, machineId: "" },
+        { id: crypto.randomUUID(), name: CANCEL_FOLLOW_UP_TOOL, input: { id } },
+      )
+    ).result;
+  const pending = await setFollowUp(f, (await turn(a)).runId, 25);
+  expect(pending).toBeTruthy();
+  for (const other of [b, main]) {
+    const { runId, text } = await turn(other);
+    expect(text).not.toContain(pending);
+    expect((await cancel(runId, pending)).isError).toBe(true);
+    expect(await lineState(f, pending)).toBe("pending");
+  }
+  const personal = await setFollowUp(f, (await turn(main)).runId, 30);
+  expect(personal).toBeTruthy();
+  const { runId, text } = await turn(a);
+  expect(text).toContain(pending);
+  expect(text).not.toContain(personal);
+  expect((await cancel(runId, personal)).isError).toBe(true);
+  expect((await cancel(runId, pending)).isError).not.toBe(true);
+  expect(await lineState(f, pending)).toBe("canceled");
+  expect(await lineState(f, personal)).toBe("pending");
+}, 30000);
 
 test("a return ends where its work is done: a run elsewhere for the same person sees it and cancels it by id", async () => {
   f = await setup({ followUps: true });

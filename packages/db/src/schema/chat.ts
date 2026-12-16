@@ -50,7 +50,7 @@ export const channels = pgTable(
     kind: channelKindEnum().notNull().default("channel"),
     /** DMs: the sorted participants (`a:<agentId>|u:<userId>`), unique per org, so a DM is opened, not duplicated. */
     dmKey: text(),
-    /** A named DM has its own id here. Its private agent-to-agent rooms carry the same id, including nested asks. */
+    /** A named DM or isolated task has its own id here. Private agent-to-agent rooms carry that id at every hop. */
     conversationId: uuid(),
     /** Recoverable, unlike deletedAt. Set only on an archived named DM. */
     conversationTrashedAt: timestamp({ withTimezone: true }),
@@ -90,7 +90,7 @@ export const channels = pgTable(
     index("conversation_rooms").on(t.orgId, t.conversationId).where(sql`${t.conversationId} is not null`),
     check(
       "conversation_private",
-      sql`${t.conversationId} is null or (${t.kind} = 'dm' and ${t.visibility} = 'private')`,
+      sql`${t.conversationId} is null or (${t.visibility} = 'private' and (${t.kind} = 'dm' or (${t.kind} = 'task' and ${t.conversationId} = ${t.id})))`,
     ),
     check(
       "conversation_trash",

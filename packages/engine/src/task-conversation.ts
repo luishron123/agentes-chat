@@ -1,4 +1,5 @@
 import { and, type Database, type Executor, eq, inArray, isNull, rowsOf, schema, sql } from "@agenteschat/db";
+import { conversationScope } from "./conversation-scope";
 import { quietNoticeSql } from "./notices";
 import { admitTaskAgents } from "./task-access";
 
@@ -43,9 +44,15 @@ export async function ensureTaskConversation(db: Database, issueId: string): Pro
     }
     // The creator's account may be gone (deleted): the root and the channel then have no author.
     const creator = issue.createdByType === "person" ? await liveUser(tx, issue.createdById) : null;
+    // A board item retains its own readers and lifetime if shared later. Give its subtasks and helpers a
+    // fresh private scope, without importing the originating chat's files, memory or other work.
+    const isolated = issue.channelId && (await conversationScope(tx, issue.orgId, issue.channelId));
+    const room = Bun.randomUUIDv7();
     const [channel] = await tx
       .insert(channels)
       .values({
+        id: room,
+        conversationId: isolated ? room : null,
         orgId: issue.orgId,
         // Internal (never listed): unique per workspace, readable in an agent's prompt.
         name: `task-${issue.number}-${issue.id.slice(-6)}`,

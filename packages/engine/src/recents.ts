@@ -131,7 +131,7 @@ export async function listRecents(
   const idList = `{${ids.join(",")}}`;
   const [named, peers, rootRows, tasks, files, sessions, lasts] = await Promise.all([
     db.execute(
-      sql`select id, name, conversation_id, topic, position from ${channels} where id = any(${idList}::uuid[])`,
+      sql`select id, name, case when kind = 'dm' then conversation_id end as conversation_id, topic, position from ${channels} where id = any(${idList}::uuid[])`,
     ),
     db.execute(sql`select cm.channel_id, cm.user_id, cm.agent_id, u.name as user_name, a.name as agent_name
       from ${channelMembers} cm left join ${users} u on u.id = cm.user_id left join ${agents} a on a.id = cm.agent_id

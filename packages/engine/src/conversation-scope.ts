@@ -5,16 +5,16 @@ import { NotFoundError } from "./errors";
 
 const { channels, channelMembers, agents, agentRuns } = schema;
 
-/** Ordinary DMs and channels keep their existing checks. A named DM additionally follows current agent access.
+/** Ordinary DMs and channels keep their existing checks. Tasks still require task access. A named DM follows current agent access.
  * Private rooms between agents have no creator. Their internal hand-offs are never human-visible channels. */
 export function conversationReaderSql(alias: string, user: SQL) {
   const c = sql.raw(alias);
-  return sql<boolean>`(${c}.conversation_id is null or (
+  return sql<boolean>`(${c}.conversation_id is null or ${c}.kind = 'task' or (
     ${c}.conversation_id = ${c}.id and ${c}.created_by_user_id = ${user}
     and ${c}.conversation_trashed_at is null
     and exists (select 1 from ${channelMembers} participant join ${agents} bot on bot.id = participant.agent_id
       where participant.channel_id = ${c}.id and bot.org_id = ${c}.org_id
-        and bot.archived_at is null and ${audienceSql("bot", user)})))`;
+        and bot.archived_at is null and ${audienceSql("bot", sql`(${user})::text`)})))`;
 }
 
 /** Only the run, never a tool argument or the currently selected chat, determines where a helper works. */

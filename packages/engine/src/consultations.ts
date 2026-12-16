@@ -3621,6 +3621,8 @@ export async function handedFor(db: Executor, orgId: string, agentId: string, pe
         eq(agentConsultations.forUserId, personId),
         gte(agentConsultations.createdAt, new Date(Date.now() - HANDED_REMEMBERED_DAYS * 86_400_000)),
         inArray(agentConsultations.channelId, agentsDmsOf(db, agentId, { tasks: true })),
+        sql`not exists (select 1 from ${agentRuns} origin join ${channels} room on room.id = origin.channel_id
+          where origin.id = ${agentConsultations.askerRunId} and room.conversation_id is not null)`,
       ),
     )
     .orderBy(desc(agentConsultations.createdAt))

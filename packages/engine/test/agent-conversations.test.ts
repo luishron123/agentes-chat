@@ -15,21 +15,30 @@ import {
   createAgentConversation,
   createArtifact,
   createContextToolSource,
+  createIssue,
   createJobHandlers,
   createThreadFromRange,
+  digestWaitingOn,
   drainOutbox,
   getArtifact,
+  getIssue,
   insertMessage,
   listAgentConversations,
+  listApprovals,
   listArtifacts,
   listDms,
+  listIssues,
   listMessages,
   listRecents,
   markChannelRead,
+  openAgentDm,
   openDm,
+  openTaskConversation,
+  openTasksBrief,
   postPersonMessage,
   requireChannelAccess,
   type ToolContext,
+  teamStatus,
   writeNotebook,
 } from "../src";
 import { addMember, type Fixture, setup } from "./fixtures";
@@ -420,6 +429,13 @@ test("calls, decisions and scheduled returns protect only the conversation still
     expiresAt: new Date(Date.now() + 3600_000),
   });
   await expect(change(channelId, "archive")).rejects.toMatchObject(busy("approval"));
+  const waiting = (conversationId?: string | null) =>
+    listApprovals(f.db, f.owner.id, orgId, { status: "pending", conversationId });
+  expect(await waiting()).toHaveLength(1);
+  expect(await waiting(null)).toHaveLength(0);
+  expect(await waiting(other.channelId)).toHaveLength(0);
+  expect(await waiting(channelId)).toHaveLength(1);
+  expect(await digestWaitingOn(f.db, orgId, f.owner.id, new Date())).toHaveLength(0);
   await f.db
     .update(schema.approvals)
     .set({ status: "canceled", decidedAt: new Date() })
@@ -438,4 +454,64 @@ test("calls, decisions and scheduled returns protect only the conversation still
     .set({ meta: { notice: { kind: "follow_up", refs: { state: "canceled" } } } })
     .where(eq(schema.messages.id, note.id));
   expect((await change(channelId, "archive")).state).toBe("archived");
+}, 30000);
+
+test("private board work follows its requester even when a helper makes it in an agents-only room", async () => {
+  f = await setup();
+  const { db } = f;
+  const orgId = f.org.id;
+  const me = { type: "person" as const, userId: f.owner.id };
+  const other = await addMember(db, orgId, "member", "alex");
+  const a = (await create("A")).channelId;
+  const b = (await create("B")).channelId;
+  const main = (await openDm(db, f.owner.id, orgId, { agentId: f.agent.id })).id;
+  const aide = await helper();
+  const hand = await openAgentDm(db, orgId, f.agent.id, aide.id, a);
+  const actor = (channelId: string, agentId = f.agent.id) => ({ type: "agent" as const, agentId, channelId });
+  const jobs = [];
+  for (const [channelId, title] of [
+    [main, "calendar-green"],
+    [a, "article-red"],
+    [b, "photos-blue"],
+  ] as const) {
+    const issue = await createIssue(f, actor(channelId), orgId, {
+      title,
+      assignees: [{ type: "agent", id: f.agent.id }],
+    });
+    expect(issue.channelId).toBe(channelId);
+    jobs.push(issue);
+  }
+  const fromHelper = await createIssue(f, actor(hand.id, aide.id), orgId, {
+    title: "layout-yellow",
+    assignees: [{ type: "agent", id: f.agent.id }],
+  });
+  expect(fromHelper.channelId).toBe(a);
+  expect(fromHelper.audience.mode).toBe("people");
+  await expect(getIssue(db, { type: "person", userId: other.id }, orgId, { id: fromHelper.id })).rejects.toThrow();
+  await expect(getIssue(db, actor(main), orgId, { id: fromHelper.id })).rejects.toThrow();
+  await expect(getIssue(db, actor(b), orgId, { id: fromHelper.id })).rejects.toThrow();
+  expect((await getIssue(db, actor(a), orgId, { id: fromHelper.id })).title).toBe("layout-yellow");
+  const task = await openTaskConversation(db, me, orgId, fromHelper.id);
+  expect((await requireChannelAccess(db, me.userId, orgId, task.channelId)).channel.conversationId).toBe(
+    task.channelId,
+  );
+  await expect(requireChannelAccess(db, other.id, orgId, task.channelId)).rejects.toThrow();
+  expect((await getIssue(db, actor(task.channelId), orgId, { id: fromHelper.id })).title).toBe("layout-yellow");
+  const nested = await openAgentDm(db, orgId, f.agent.id, aide.id, task.channelId);
+  expect(nested.id).not.toBe(hand.id);
+  const titles = async (id: string) => (await listIssues(db, actor(id), orgId)).map((t) => t.title).sort();
+  expect(await titles(a)).toEqual(["article-red", "layout-yellow"]);
+  expect(await titles(b)).toEqual(["photos-blue"]);
+  expect(await titles(main)).toEqual(["calendar-green"]);
+  expect(await listIssues(db, me, orgId)).toHaveLength(4);
+  expect(await listAgentConversations(db, me.userId, orgId)).toHaveLength(2);
+  for (const summary of [
+    await teamStatus(db, orgId, me.userId),
+    await openTasksBrief(db, orgId, f.agent.id, main, true),
+  ]) {
+    expect(summary).toContain(jobs[0]?.title ?? "missing");
+    expect(summary).not.toContain("layout-yellow");
+    expect(summary).not.toContain("article-red");
+    expect(summary).not.toContain("photos-blue");
+  }
 }, 30000);

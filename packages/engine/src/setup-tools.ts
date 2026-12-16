@@ -34,6 +34,7 @@ import { askedActionLater, askedFor, settleRequested } from "./context/asked";
 import { askedWords, proposeSettings } from "./context/proposals";
 import type { ContextDeps } from "./context/summaries";
 import { showRows } from "./context/tools";
+import { conversationScope } from "./conversation-scope";
 import { publishMessageCreated } from "./events";
 import { explainTools } from "./explain-tools";
 import { agentNamed, editDistance, firstOf } from "./format";
@@ -1498,7 +1499,10 @@ function rightHandCards(deps: { pubsub?: PubSub; context?: ContextDeps }): ToolD
           const named = await agentsByHandle(ctx.db, ctx.orgId, input.agents);
           if (named.missing.length > 0) return noAgents(ctx, named.missing);
           const only = new Set(named.rows.map((a) => a.id));
-          const waiting = (await listApprovals(ctx.db, forUserId, ctx.orgId, { status: "pending", limit: 200 }))
+          const conversationId = await conversationScope(ctx.db, ctx.orgId, ctx.channelId);
+          const waiting = (
+            await listApprovals(ctx.db, forUserId, ctx.orgId, { status: "pending", limit: 200, conversationId })
+          )
             .filter((a) => a.canDecide && (only.size === 0 || only.has(a.agentId)))
             .slice(0, MAX_ROWS_PER_CARD);
           if (waiting.length === 0) return { content: "Nothing waits for their decision: no card was posted." };

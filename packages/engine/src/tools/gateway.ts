@@ -739,6 +739,7 @@ async function withPlaces(ctx: ToolContext, output: ToolOutput): Promise<ToolOut
 }
 
 const CONVERSATION_HIDDEN_TOOLS = new Set([
+  "team_status",
   "save_how_to",
   "remember",
   "update_memory",

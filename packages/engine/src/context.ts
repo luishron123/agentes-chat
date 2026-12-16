@@ -969,7 +969,7 @@ export async function buildRunContext(
     : null;
   // A routine's run keeps to its own task, as with "Your recent work" below.
   const openTasks =
-    options.routine || run.background
+    options.routine || run.background || channel?.conversationId
       ? null
       : openTasksBrief(db, run.orgId, agent.id, run.channelId, options.issueTools === true, personal).catch(() => null);
   // Its background work in this conversation (ADR 0121): a new run knows it, to pass messages on or stop it.
@@ -1520,6 +1520,7 @@ export async function buildRunContext(
             orgId: run.orgId,
             agent,
             personId: talksTo,
+            ...(channel.conversationId ? { lanes: [] } : {}),
             // Only that person's own DM with it: an agents' room or a routine's is no one's to read.
             inDm: !!talksTo && channel.kind === "dm" && (await readsAlone(db, channel.id, talksTo, agent.id)),
             inChannel: channel.kind === "channel",

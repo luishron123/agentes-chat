@@ -1,0 +1,251 @@
+/** Tested only against the local synthetic workspace passed by review-harness.ts. */
+import assert from "node:assert/strict";
+
+export async function namedChats({ page, ids, here, shot, report, touch, frame, engine }) {
+  const { a, b } = ids.chats;
+  const chat = (room) => `${here}/c/${room.channelId}`;
+  const message = (id) => page.locator(`.ac-msg[data-message-id="${id}"]:visible`).first();
+  const body = page.locator(".ac-composer textarea:not(.thread-panel *):visible").first();
+  const current = page.locator(".chat-switch__current:visible");
+  const dialog = page.locator(".ac-dialog:visible").last();
+  const roomRow = (room) => dialog.locator(`[data-conversation-id="${room.channelId}"]`);
+  const branch = page.locator(`[data-agent-conversations="${ids.ninaId}"]:visible`).first();
+  const sidebar = (room) => branch.locator(`.chat-branch__items a[href$="/c/${room.channelId}"]`);
+  const enter = async (room) => {
+    await current.click();
+    await roomRow(room).locator("a").click();
+    await message(room.marker).waitFor();
+    await body.waitFor();
+  };
+  const draftA = `Revisar o texto ${engine}`;
+  const draftB = `Separar as fotos ${engine}`;
+  await page.goto(chat(a));
+  await current.waitFor();
+  await body.waitFor();
+  await message(a.delivery).waitFor();
+  assert.match(await current.innerText(), /Roteiro/);
+  assert.equal(await message(b.delivery).count(), 0);
+  await body.fill(draftA);
+  if (!touch) {
+    await branch.locator(".chat-branch__toggle").click();
+    await sidebar(b).waitFor();
+    await frame(page);
+  }
+  const measure = async (name) => {
+    await frame(page);
+    const box = await page
+      .locator(".channel__header--chats:visible")
+      .first()
+      .evaluate((head) => {
+        const rect = (el) => el.getBoundingClientRect();
+        const item = (s) => head.querySelector(s);
+        const h = rect(head);
+        const title = item(".channel__name");
+        const active = item(".chat-switch__current");
+        const add = item(".chat-switch__add");
+        const buttons = [
+          ...head.querySelectorAll(".chat-switch > *, .chat-tools > button, .channel__acts > button"),
+        ].filter((e) => e.getClientRects().length);
+        const y = buttons.map((el) => (rect(el).top + rect(el).bottom) / 2);
+        return {
+          height: Math.round(h.height),
+          centerRange: Math.round(Math.max(...y) - Math.min(...y)),
+          name: Math.round(rect(title).width),
+          current: Math.round(rect(active).width),
+          overlap: rect(title).right > rect(active).left + 1 || rect(active).right > rect(add).left + 1,
+          outside: buttons.some((e) => rect(e).right > h.right + 1 || rect(e).left < h.left - 1),
+          scroll: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+    report(name, box);
+    await shot(page, name);
+    assert.ok(box.height <= 75 && box.centerRange <= 6, "Header wrapped or controls moved off the line");
+    assert.ok(!box.overlap && !box.outside && box.scroll <= 1 && box.name >= 18 && box.current >= 50, "Clipped header");
+  };
+  await measure(`${engine}-named-header`);
+  await enter(b);
+  assert.equal(await body.inputValue(), "");
+  await body.fill(draftB);
+  assert.equal(await message(a.delivery).count(), 0);
+  await message(b.threadId).locator(".thread-line").first().click();
+  await message(b.delivery).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("thread"), b.threadId);
+  await shot(page, `${engine}-named-thread`);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await message(b.delivery).waitFor();
+  assert.equal(await message(a.delivery).count(), 0);
+  if (touch) {
+    // A phone's thread occupies the screen. Back to the exact DM, then a different conversation.
+    await page.goto(chat(b));
+    await current.waitFor();
+    await page.setViewportSize({ width: 320, height: 740 });
+    await measure(`${engine}-narrow`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator(".chat-tools__trigger:visible").first().click();
+    await page.locator(".chat-tools .channel__acts:visible").first().waitFor();
+    await shot(page, `${engine}-tools`);
+    await page.keyboard.press("Escape");
+    await enter(a);
+    assert.equal(await body.inputValue(), draftA);
+    report("touchConversations", { threadReload: true, draft: true });
+    return;
+  }
+
+  await page.goto(chat(a));
+  await message(a.marker).waitFor();
+  assert.equal(await body.inputValue(), draftA);
+  const toggle = branch.locator(".chat-branch__toggle");
+  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+  await branch.locator(`.chat-branch__items a[href$="/dm/agent/${ids.ninaId}"]`).click();
+  await message(ids.delegation.threadId).waitFor();
+  assert.equal(await body.inputValue(), "");
+  await sidebar(b).click();
+  await message(b.marker).waitFor();
+  assert.equal(await body.inputValue(), draftB);
+  await sidebar(a).click();
+  await message(a.marker).waitFor();
+  await frame(page);
+  // With all three conversations visited, deliberately make new network reads slower than a local switch.
+  let extraReads = 0;
+  const count = (request) => {
+    if (/\/agent-conversations$|\/dms$/.test(request.url())) extraReads++;
+  };
+  const dev = engine === "chrome" ? await page.context().newCDPSession(page) : null;
+  if (dev) {
+    await dev.send("Network.enable");
+    await dev.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: 900,
+      downloadThroughput: 2500000,
+      uploadThroughput: 2500000,
+    });
+  }
+  page.on("request", count);
+  const measured = [];
+  try {
+    for (const room of [b, a, b, a, b, a]) {
+      const duration = await sidebar(room).evaluate(
+        (anchor, marker) =>
+          new Promise((resolve, reject) => {
+            const start = performance.now();
+            anchor.click();
+            const check = () => {
+              const seen = [...document.querySelectorAll(`.ac-msg[data-message-id="${marker}"]`)].some(
+                (node) => node.getClientRects().length,
+              );
+              if (seen) resolve(Math.round(performance.now() - start));
+              else if (performance.now() - start > 4000) reject(new Error("The requested message never appeared"));
+              else requestAnimationFrame(check);
+            };
+            requestAnimationFrame(check);
+          }),
+        room.marker,
+      );
+      measured.push(duration);
+      assert.equal(await body.inputValue(), room === a ? draftA : draftB);
+      assert.equal(await message(room === a ? b.marker : a.marker).count(), 0);
+    }
+  } finally {
+    page.off("request", count);
+    if (dev)
+      await dev.send("Network.emulateNetworkConditions", {
+        offline: false,
+        latency: 0,
+        downloadThroughput: -1,
+        uploadThroughput: -1,
+      });
+  }
+  const sorted = [...measured].sort((left, right) => left - right);
+  report(`${engine}WarmChats`, { measured, extraReads, networkDelayMs: dev ? 900 : 0 });
+  assert.ok(sorted[3] < 450 && sorted.at(-1) < 900, "A warm switch waited on the network");
+  assert.ok(extraReads < 3, "Switches are reopening DMs");
+  if (engine !== "chrome") return;
+  // Review opens the actual named DM, including after reload.
+  const text = message(a.delivery)
+    .getByText(/A sala comporta seis/)
+    .first();
+  await text.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Marcar para revisar" }).click();
+  await page.goto(`${here}/reviews`);
+  await page.getByRole("radio", { name: /Pronto para revisar/ }).click();
+  const item = page
+    .locator(".reviews__row")
+    .filter({ has: page.locator(".chat-origin", { hasText: "Roteiro" }) })
+    .filter({ hasText: "A sala comporta seis" })
+    .first();
+  await item.waitFor();
+  await shot(page, "named-review-queue");
+  await item.getByRole("button", { name: "Abrir", exact: true }).click();
+  await text.waitFor();
+  assert.equal(new URL(page.url()).pathname, new URL(chat(a)).pathname);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await text.waitFor();
+  assert.equal(await message(b.delivery).count(), 0);
+  report("namedReview", { restored: true, exactMessage: true });
+}
+
+export async function manageChats({ page, ids, here, shot, report, frame }) {
+  const main = `${here}/dm/agent/${ids.ninaId}`;
+  const dialog = page.locator(".ac-dialog:visible").last();
+  const current = page.locator(".chat-switch__current:visible");
+  const submit = (name) => dialog.getByRole("button", { name, exact: true }).click();
+  await page.goto(main);
+  const add = page.locator(".chat-switch__add:visible");
+  await add.click();
+  await dialog.getByRole("textbox").fill("Cores da capa");
+  await shot(page, "named-create");
+  await submit("Criar conversa");
+  await page.waitForURL(`${here}/c/*`);
+  const target = page.url();
+  const id = new URL(target).pathname.split("/").at(-1);
+  const row = dialog.locator(`[data-conversation-id="${id}"]`);
+  const edit = async (name) => {
+    await current.click();
+    await row.getByRole("button", { name: /Opções de/ }).click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+  };
+  assert.match(await current.innerText(), /Cores da capa/);
+  await edit("Renomear");
+  const renamed = "Revisão final de fotos do segundo dia da feira de livros e materiais";
+  await dialog.getByRole("textbox").fill(renamed);
+  await submit("Salvar");
+  await page.locator(".chat-switch__current:visible", { hasText: renamed }).waitFor();
+  assert.equal(page.url(), target);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await frame(page);
+  await shot(page, "named-long");
+  await current.click();
+  await dialog.getByRole("searchbox").fill("segundo");
+  await row.waitFor();
+  assert.equal(await dialog.locator("[data-conversation-id]").count(), 1);
+  await shot(page, "named-find");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await edit("Arquivar");
+  await submit("Arquivar");
+  await page.waitForURL(main);
+  await page.goto(target);
+  await page.locator(".chat-archive").waitFor();
+  assert.equal(await page.locator(".ac-composer textarea:visible").count(), 0);
+  await page.locator(".chat-archive__head").getByRole("button", { name: "Restaurar" }).click();
+  await submit("Restaurar");
+  await current.waitFor();
+  await edit("Mover para a lixeira");
+  await dialog.getByText(renamed, { exact: true }).waitFor();
+  await submit("Mover para a lixeira");
+  await page.waitForURL(main);
+  await current.click();
+  await row.getByRole("button", { name: "Restaurar" }).click();
+  await submit("Restaurar");
+  await page.waitForURL(target);
+  assert.equal((await current.innerText()).trim(), renamed);
+  report("manageChats", {
+    create: true,
+    rename: true,
+    filter: true,
+    readOnly: true,
+    archive: true,
+    trash: true,
+    restore: true,
+  });
+}

@@ -276,3 +276,77 @@ for (const home of ["dm", "thread"] as const) {
     expect(again.messages.some((m) => m.id === team.delivery)).toBe(true);
   });
 }
+
+test("two named chats and the primary DM can use the same delegation chain without sharing an exchange", async () => {
+  const owner = browser(t);
+  await signUp(owner, "organizer@example.com");
+  const { orgId, agentId, credentialId } = await seedOrg(owner);
+  const prefix = `/api/app/organizations/${orgId}`;
+  const [user] = await t.db.select({ id: schema.users.id }).from(schema.users);
+  if (!user) throw new Error("Missing fixture reader");
+  const make = async (name: string) => {
+    const result = await owner(`${prefix}/agents`, {
+      json: { name, handle: name.toLowerCase(), credentialId, model: "claude-sonnet-5-5" },
+    });
+    return ((await result.json()) as { id: string }).id;
+  };
+  const organizer = await make("Otto");
+  const reviewer = await make("Clara");
+  const add = async (title: string) => {
+    const response = await owner(`${prefix}/agent-conversations`, {
+      json: { agentId, title, requestId: crypto.randomUUID() },
+    });
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { channelId: string }).channelId;
+  };
+  const a = await add("Studio");
+  const b = await add("Catalog");
+  const { channelId: main } = (await (await owner(`${prefix}/dms`, { json: { agentId } })).json()) as {
+    channelId: string;
+  };
+  const names = (await (await owner(`${prefix}/agent-conversations`)).json()) as {
+    enabled: boolean;
+    conversations: { channelId: string }[];
+  };
+  expect(names.enabled).toBe(true);
+  expect(new Set(names.conversations.map((c) => c.channelId))).toEqual(new Set([a, b]));
+  const list = (await (await owner(`${prefix}/dms`)).json()) as { dms: { channelId: string }[] };
+  expect(list.dms.filter((d) => [a, b, main].includes(d.channelId)).map((d) => d.channelId)).toEqual([main]);
+  const member = await joinByInvitation(t, owner, orgId, "other@example.com");
+  const request = `${prefix}/agent-conversations`;
+  expect(await (await member(request)).json()).toMatchObject({ conversations: [] });
+  expect((await member(`${request}/${a}`, { method: "PATCH", json: { revision: 0, action: "trash" } })).status).toBe(
+    404,
+  );
+  const rename = await owner(`${request}/${b}`, {
+    method: "PATCH",
+    json: { revision: 0, action: "rename", title: "Shots" },
+  });
+  expect(await rename.json()).toMatchObject({ title: "Shots", revision: 1 });
+  const teams = [];
+  for (const id of [main, a, b])
+    teams.push(await seedDelegation(t, orgId, user.id, id, agentId, organizer, reviewer, id === a ? "dm" : "thread"));
+  for (const team of teams) {
+    const base = `${prefix}/channels/${team.channelId}`;
+    const url = `${base}/messages${team.threadId ? `?threadId=${team.threadId}` : ""}`;
+    const timeline = await owner(url);
+    expect(timeline.status).toBe(200);
+    const data = (await timeline.json()) as { messages: { id: string; threadId: string | null }[] };
+    expect(data.messages.filter((m) => m.id === team.delivery).map((m) => m.threadId)).toEqual([team.threadId]);
+    for (const other of teams) {
+      const talk = `${base}/consultations/${other.second}?whole=1`;
+      const res = await owner(talk);
+      if (team === other) {
+        expect(res.status).toBe(200);
+        expect(((await res.json()) as Opened).messages.map((m) => m.body)).toEqual([
+          "Confira a capacidade da sala.",
+          "A sala comporta seis pessoas.",
+        ]);
+      } else {
+        expect(res.status).toBe(404);
+        expect(JSON.stringify(data)).not.toContain(other.delivery);
+      }
+      expect([403, 404]).toContain((await member(talk)).status);
+    }
+  }
+}, 30000);

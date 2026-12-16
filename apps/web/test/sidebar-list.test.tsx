@@ -202,6 +202,9 @@ describe("where the agents are listed", () => {
     );
     expect(branch.querySelector(`a[href$="/c/${channelId}"]`)?.textContent).toContain("Imagens");
     expect(branch.querySelector(".chat-switch__dot")).not.toBeNull();
+    const menu = within(branch).getByRole("button", { name: "Opções de Imagens" });
+    expect(menu.closest("a")).toBeNull();
+    expect(branch.querySelectorAll(".chat-branch__items .chat-actions")).toHaveLength(1);
     await click(toggle);
     expect(branch.querySelector(`a[href$="/c/${channelId}"]`)).toBeNull();
   });

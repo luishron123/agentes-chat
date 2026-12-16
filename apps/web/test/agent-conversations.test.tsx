@@ -325,3 +325,70 @@ test("hold only two previous chats, and catch up after unconfirmed reads, a late
   expect(pages.slice(previous)).toEqual([last.channelId]);
   expect(feed()).not.toContain("Late delivery");
 }, 30000);
+
+test("the bin and archive start closed and filtering cannot delete hidden items or another agent's bin", async () => {
+  const { api, first, rooms, open, last } = fixture(5);
+  const [, archive, old, duplicate] = rooms;
+  if (!archive || !old || !duplicate) throw new Error("Missing samples");
+  archive.state = "archived";
+  old.state = "trash";
+  old.revision = 3;
+  duplicate.state = "trash";
+  duplicate.title = old.title;
+  last.state = "trash";
+  last.agentId = crypto.randomUUID();
+  const sent: unknown[] = [];
+  api.dms.emptyConversationTrash = async (orgId, input) => {
+    sent.push([orgId, input]);
+    return { removed: input.rooms.map((r) => r.channelId) };
+  };
+  await open();
+  const find = (s: string) => {
+    const el = queryVisible<HTMLElement>(s);
+    if (!el) throw new Error(`Not visible: ${s}`);
+    return el;
+  };
+  const click = async (selector: string) => {
+    await act(async () => {
+      fireEvent.click(find(selector));
+    });
+    await settle(3);
+  };
+  expect(find(".chat-switch__selected .chat-actions").getAttribute("aria-label")).toContain(first.title);
+  expect(find(".chat-switch__selected .chat-actions").closest("a")).toBeNull();
+  await click(".chat-switch__current");
+  const trash = '.chat-picker [data-section="trash"]';
+  const archived = '.chat-picker [data-section="archived"]';
+  const fold = (root: string) => `${root} [aria-expanded]`;
+  for (const root of [trash, archived]) {
+    expect(find(fold(root)).getAttribute("aria-expanded")).toBe("false");
+    expect(document.querySelector(`${root} [data-conversation-id]`)).toBeNull();
+  }
+  expect(find(`${trash} .chat-picker__count`).textContent).toBe("2");
+  const search = async (value: string) => {
+    await act(async () => {
+      fireEvent.change(find('.chat-picker input[type="search"]'), { target: { value } });
+    });
+    await settle(2);
+  };
+  await search("Case");
+  expect(find(trash).textContent).toContain(old.title);
+  expect(find(archived).textContent).toContain(archive.title);
+  expect(document.querySelector(".chat-picker__empty")).toBeNull();
+  await search("");
+  await click(fold(trash));
+  await click(".chat-picker__empty");
+  expect(document.querySelectorAll(".chat-picker__confirmed li")).toHaveLength(2);
+  expect(sent).toHaveLength(0);
+  await click('.ac-dialog__foot button:not([type="submit"])');
+  expect(sent).toHaveLength(0);
+  await click(".chat-picker__empty");
+  await click('.ac-dialog__foot button[type="submit"]');
+  expect(sent).toEqual([
+    [
+      ORG_ID,
+      { agentId: first.agentId, rooms: [old, duplicate].map(({ channelId, revision }) => ({ channelId, revision })) },
+    ],
+  ]);
+  expect(feed()).toContain("Context [1]");
+}, 30000);

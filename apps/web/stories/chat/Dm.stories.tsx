@@ -12,7 +12,12 @@ const meta = {
   parameters: {
     covers: {
       route: "/org/$orgId/dm/agent/$agentId",
-      files: ["pages/DmPage.tsx", "components/FirstRun.tsx"],
+      files: [
+        "pages/DmPage.tsx",
+        "components/FirstRun.tsx",
+        "components/agent-conversations/ConversationDialog.tsx",
+        "components/agent-conversations/ConversationSwitch.tsx",
+      ],
     },
   },
 } satisfies Meta;
@@ -23,6 +28,36 @@ export const WithAgent: StoryObj = screen(`/org/${ORG_ID}/dm/agent/${ATLAS_ID}`,
   state: (s) => {
     seedDm(s, { type: "agent", id: ATLAS_ID }, { ago: 12, body: "The nightly backup finished without errors." });
     return s;
+  },
+});
+
+/** Quick actions, the collapsed archive and a recoverable trash per agent. */
+export const Conversations: StoryObj = screen(`/org/${ORG_ID}/dm/agent/${ATLAS_ID}`, {
+  state: (s) => {
+    seedDm(s, { type: "agent", id: ATLAS_ID }, { ago: 12, body: "The nightly backup finished without errors." });
+    return s;
+  },
+  prepare: (api) => {
+    const states = ["active", "active", "archived", "trash"] as const;
+    api.dms.conversations = async () => ({
+      enabled: true,
+      conversations: states.map((state, i) => ({
+        state,
+        number: i + 1,
+        title: ["Outline", "Photos", "Interviews", "Drafts"][i] ?? "",
+        channelId: `sample-${i}`,
+        agentId: ATLAS_ID,
+        revision: 1,
+        lastReadAt: null,
+        unread: 0,
+        lastActivityAt: new Date(2026, 0, i + 1).toISOString(),
+      })),
+    });
+  },
+  play: async () => {
+    await userEvent.click(await onPage(".chat-switch__current"));
+    await dialogOpen();
+    await expect(await onPage('.chat-picker [data-section="trash"] [aria-expanded="false"]')).toBeVisible();
   },
 });
 

@@ -457,7 +457,9 @@ export const Sidebar = memo(function Sidebar() {
   const byAgent = useMemo(() => roomsByAgent(rooms), [rooms]);
   const withRooms = (id: string, row: ReactNode) => {
     const group = byAgent.get(id);
-    return !rail && group?.length ? (
+    // A collapsed branch only has something to expand while a chat is active.
+    // Archives and trash stay reachable through the main chat's picker.
+    return !rail && group?.some((room) => room.state === "active") ? (
       <ConversationBranch key={id} rooms={group} agentId={id}>
         {row}
       </ConversationBranch>

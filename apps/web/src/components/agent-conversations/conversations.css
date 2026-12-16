@@ -61,8 +61,8 @@
   flex: 0 1 auto;
 }
 .chat-switch__current.ac-btn,
-.chat-switch__other,
-.chat-branch__items > a,
+.chat-switch__link,
+.chat-branch__link,
 .chat-picker__target {
   min-width: 0;
   display: flex;
@@ -76,17 +76,38 @@
   color: var(--ink-muted);
   text-decoration: none;
 }
-.chat-switch__current.ac-btn,
+.chat-switch__selected,
+.chat-switch__other,
+.chat-branch__room {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  border-radius: var(--control-r-sm);
+}
+.chat-switch__selected,
 .chat-switch__other {
-  width: auto;
   max-width: clamp(7rem, 14cqi, 12rem);
   white-space: nowrap;
 }
-.chat-switch__current.ac-btn {
-  flex: 0 1 auto;
-  font-weight: 600;
+.chat-switch__selected {
+  flex: 0 0 auto;
   color: var(--agent);
   background: var(--agent-soft);
+}
+.chat-switch__selected .chat-switch__current {
+  font-weight: 600;
+  color: inherit;
+}
+.chat-switch__selected .chat-actions {
+  color: inherit;
+}
+.chat-switch__current:has(+ .chat-actions),
+.chat-switch__link:has(+ .chat-actions) {
+  padding-inline-end: 0;
+}
+.chat-switch .chat-actions,
+.chat-branch .chat-actions {
+  flex: none;
 }
 .chat-switch__current.ac-btn:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--agent) 10%, var(--agent-soft));
@@ -106,7 +127,7 @@
 .chat-branch__items[hidden] {
   display: none;
 }
-.chat-switch__other:is(:hover, :focus-visible),
+.chat-switch__link:is(:hover, :focus-visible),
 .chat-branch__items a:is(:hover, :focus-visible),
 a.chat-picker__target:is(:hover, :focus-visible) {
   background: var(--plate-soft);
@@ -169,7 +190,7 @@ html:not([data-pointer]) .chat-picker__target:focus-visible {
   .chat-tools.channel__acts .channel__search {
     max-width: 100%;
   }
-  .chat-switch__current.ac-btn {
+  .chat-switch__selected {
     max-width: min(40cqi, 14rem);
   }
 }
@@ -184,12 +205,14 @@ html:not([data-pointer]) .chat-picker__target:focus-visible {
   .channel__header--chats .dm-who__text > .channel__title.ac-captop {
     margin-block-start: 0;
   }
-  .chat-switch__current.ac-btn {
+  .chat-switch__selected {
     max-width: 34cqi;
+  }
+  .chat-switch__current.ac-btn {
     padding-inline: var(--space-1);
   }
   .chat-switch {
-    gap: var(--space-2);
+    gap: var(--space-1);
   }
 }
 @media (max-width: 640px) {
@@ -209,14 +232,43 @@ html:not([data-pointer]) .chat-picker__target:focus-visible {
   min-width: 0;
   width: 100%;
 }
+/* Keep the plate edge and face on the same guides as all the surrounding agent rows.
+   The toggle sits inside the plate with its own hit area, separate from Settings. */
 .chat-branch__head {
+  --chat-toggle: var(--control-h-sm);
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+  border-radius: var(--control-r-sm);
 }
-.chat-branch[data-current] .chat-branch__head {
-  border-radius: var(--radius-item);
+.chat-branch__head .chat-branch__toggle {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 50%;
+  translate: 0 -50%;
+  width: var(--chat-toggle);
+  color: var(--ink-muted);
+}
+.sidebar:not([data-rail="true"]) .chat-branch__head .sidebar__row[data-agent-row] > .sidebar__item {
+  padding-inline-end: var(--chat-toggle);
+}
+.sidebar:not([data-rail="true"]) .chat-branch__head .sidebar__row[data-agent-row] > .sidebar__row-acts {
+  right: var(--chat-toggle);
+  top: 50%;
+}
+.sidebar:not([data-rail="true"])
+  .chat-branch__head
+  .sidebar__row[data-acts][data-agent-row]:is(:hover, :focus-within, :has(> [data-status="active"]))
+  > .sidebar__item {
+  padding-inline-end: calc(var(--chat-toggle) + var(--space-6));
+}
+.sidebar:not([data-rail="true"])
+  .chat-branch__head
+  .sidebar__row[data-acts][data-agent-row]:is(:hover, :focus-within)
+  > .sidebar__item--lines
+  .sidebar__lines-sub {
+  padding-right: 0;
+}
+.chat-branch[data-current] .chat-branch__head,
+.chat-branch__head:has(.chat-branch__toggle:hover) {
   background: var(--plate-soft);
 }
 .chat-branch__head > .chat-switch__dot {
@@ -233,20 +285,85 @@ html:not([data-pointer]) .chat-picker__target:focus-visible {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
 }
-.chat-branch__items > a[aria-current="page"] {
+.chat-branch__link {
+  flex: 1;
+}
+.chat-branch__link[aria-current="page"],
+.chat-branch__room:has([aria-current="page"]) {
   background: var(--plate);
   color: var(--ink);
   font-weight: 600;
 }
-.chat-branch__items > .ac-btn {
+.chat-branch__items .chat-branch__all {
+  width: 100%;
+  justify-content: space-between;
+  padding-inline: var(--space-2);
+  font-weight: 500;
   color: var(--ink-muted);
-  justify-self: start;
-  max-width: 100%;
+}
+.chat-picker__groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
 }
 .chat-picker__list {
   list-style: none;
   padding: 0;
-  margin: var(--space-2) 0;
+  margin: 0;
+}
+.chat-picker__list:empty {
+  display: none;
+}
+.chat-picker__section .chat-picker__fold,
+.chat-picker__section h3 {
+  display: flex;
+  width: 100%;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--touch-target);
+  padding-inline: var(--space-2);
+  margin: 0;
+  font-weight: 600;
+  font-size: var(--control-fs-md);
+  color: var(--ink-muted);
+  border-radius: var(--control-r-sm);
+}
+.chat-picker__section .chat-picker__fold:is(:hover, :focus-visible) {
+  color: var(--ink);
+  background: var(--plate-soft);
+}
+.chat-picker__section-title {
+  flex: 1 1 auto;
+  text-align: start;
+}
+.chat-picker__count {
+  background: var(--plate-soft);
+  color: var(--ink-muted);
+  border-radius: var(--radius-full);
+  font-weight: 500;
+  padding: var(--space-1) var(--space-2);
+  line-height: 1.2;
+  font-size: var(--control-fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.chat-picker__section p {
+  margin: 0 var(--space-2) var(--space-2);
+}
+.chat-picker__section .chat-picker__empty {
+  color: var(--danger);
+  margin-top: var(--space-2);
+}
+.chat-picker__confirmed {
+  margin: var(--space-3) 0 0;
+  padding-inline-start: var(--space-6);
+  overflow-wrap: anywhere;
+}
+.chat-picker__mark {
+  flex: none;
+  display: inline-flex;
+  justify-content: center;
+  width: var(--space-4);
+  color: var(--agent);
 }
 .chat-picker__row {
   display: flex;
@@ -264,27 +381,28 @@ html:not([data-pointer]) .chat-picker__target:focus-visible {
 .chat-picker__target > span {
   min-width: 0;
 }
-.chat-picker__target > .ac-icon {
-  flex: none;
-  color: var(--agent);
-}
-.chat-picker__target[aria-current="page"] {
+.chat-picker__row:has([aria-current="page"]) {
+  border-radius: var(--control-r-sm);
   font-weight: 600;
   background: var(--plate-soft);
+}
+.chat-picker__row .chat-actions {
+  flex: none;
+}
+.chat-picker__row > :is(button, [role="button"]) {
+  flex-shrink: 0;
 }
 .chat-picker form strong,
 .chat-archive {
   overflow-wrap: anywhere;
 }
-.chat-picker h3,
 .chat-picker p,
 .chat-archive > p,
 .chat-archive time {
   font-size: var(--control-fs-sm);
   color: var(--ink-muted);
 }
-.chat-picker h3,
-.chat-picker p {
+.chat-picker form p {
   margin: var(--space-3) 0 0;
 }
 .chat-picker .chat-picker__error {
@@ -321,11 +439,16 @@ html:not([data-pointer]) .chat-picker__target:focus-visible {
   background: var(--plate-soft);
 }
 @media (pointer: coarse) {
-  .chat-branch__items > a,
+  .chat-branch__head {
+    --chat-toggle: var(--touch-target);
+  }
+  .chat-branch__link,
+  .chat-branch .chat-actions,
   .chat-branch__items > .ac-btn,
   .chat-branch__toggle.ac-btn {
     min-height: var(--touch-target);
   }
+  .chat-switch .chat-actions,
   .chat-switch__current.ac-btn {
     min-height: var(--control-h-md);
   }

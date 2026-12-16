@@ -45,7 +45,16 @@
     "value": "Move to trash"
   },
   "conversation.trashNote": {
-    "value": "You can restore it from the trash. The main conversation stays as it is."
+    "value": "Conversations stay here until you restore them or empty the trash."
+  },
+  "conversation.emptyTrash": {
+    "value": "Empty trash"
+  },
+  "conversation.emptyWarning": {
+    "value": "These conversations and their messages will be permanently deleted. Drive files and board tasks will be kept."
+  },
+  "conversation.erase": {
+    "value": "Delete permanently"
   },
   "conversation.bin": {
     "value": "Trash"

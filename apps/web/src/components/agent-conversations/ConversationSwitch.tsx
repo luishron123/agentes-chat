@@ -6,7 +6,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { markOpen } from "@/lib/perf";
 import { useOrg } from "../org-context";
-import { useConversationDialog } from "./ConversationDialog";
+import { ConversationMenu, useConversationDialog } from "./ConversationDialog";
 import "./conversations.css";
 
 function Unread() {
@@ -28,44 +28,51 @@ export function ConversationSwitch({
   const { t } = useTranslation();
   const { data } = useAgentConversations(orgId);
   const rooms = data?.conversations.filter((c) => c.agentId === agentId) ?? [];
-  const { manage, create, dialog } = useConversationDialog(agentId, current);
+  const { manage, create, actOnRoom, dialog } = useConversationDialog(agentId, current);
   const recent = recentConversations(rooms, 2, current);
   const otherUnread = rooms.some((c) => c.unread && c.channelId !== current);
   const tab = (room?: Room) => {
     const title = roomName(t, room);
-    if (current === room?.channelId)
+    const selected = current === room?.channelId;
+    const menu = room && <ConversationMenu room={room} onAction={actOnRoom} />;
+    const words = <span className="chat-switch__title ac-chip__text">{title}</span>;
+    if (selected)
       return (
-        <Button
-          key="selected"
-          variant="ghost"
-          size="sm"
-          title={title}
-          className="chat-switch__current"
-          onClick={manage}
-          aria-haspopup="dialog"
-          aria-label={t("conversation.switch", { name: title })}
-        >
-          <span className="chat-switch__title ac-chip__text">{title}</span>
-          {otherUnread && <Unread />}
-          <Icon name="chevronDown" size={14} />
-        </Button>
+        <div key={room?.channelId ?? "main"} className="chat-switch__selected">
+          <Button
+            variant="ghost"
+            size="sm"
+            title={title}
+            className="chat-switch__current"
+            onClick={manage}
+            aria-haspopup="dialog"
+            aria-label={t("conversation.switch", { name: title })}
+          >
+            {words}
+            {otherUnread && <Unread />}
+            {!room && <Icon name="chevronDown" size={14} />}
+          </Button>
+          {menu}
+        </div>
       );
     return room ? (
-      <Link
-        key={room.channelId}
-        title={title}
-        className="chat-switch__other"
-        to="/org/$orgId/c/$channelId"
-        params={{ orgId, channelId: room.channelId }}
-        onClick={() => markOpen(room.channelId)}
-      >
-        <span className="chat-switch__title ac-chip__text">{title}</span>
-        {room.unread > 0 && <Unread />}
-      </Link>
+      <div key={room.channelId} className="chat-switch__other">
+        <Link
+          title={title}
+          className="chat-switch__link"
+          to="/org/$orgId/c/$channelId"
+          params={{ orgId, channelId: room.channelId }}
+          onClick={() => markOpen(room.channelId)}
+        >
+          {words}
+          {room.unread > 0 && <Unread />}
+        </Link>
+        {menu}
+      </div>
     ) : (
       <Link
         key="main"
-        className="chat-switch__other chat-switch__main"
+        className="chat-switch__other chat-switch__main chat-switch__link"
         to="/org/$orgId/dm/agent/$agentId"
         params={{ orgId, agentId }}
       >
@@ -172,7 +179,7 @@ export function ConversationBranch({
       return rooms.find((c) => path === `/org/${orgId}/c/${c.channelId}`)?.channelId;
     },
   });
-  const { manage, dialog } = useConversationDialog(agentId, current);
+  const { manage, actOnRoom, dialog } = useConversationDialog(agentId, current);
   const recent = recentConversations(rooms, 3, current);
   const unread = rooms.some((c) => c.unread > 0 && (!expanded || !recent.includes(c)));
   const label = t(expanded ? "conversation.collapse" : "conversation.expand");
@@ -197,23 +204,27 @@ export function ConversationBranch({
       <div id={id} className="chat-branch__items" hidden={!expanded}>
         {expanded && (
           <>
-            <Link to="/org/$orgId/dm/agent/$agentId" params={{ orgId, agentId }}>
+            <Link className="chat-branch__link" to="/org/$orgId/dm/agent/$agentId" params={{ orgId, agentId }}>
               {t("conversation.main")}
             </Link>
             {recent.map((c) => (
-              <Link
-                key={c.channelId}
-                title={roomName(t, c)}
-                to="/org/$orgId/c/$channelId"
-                params={{ orgId, channelId: c.channelId }}
-                onClick={() => markOpen(c.channelId)}
-              >
-                <span className="chat-switch__title">{roomName(t, c)}</span>
-                {c.unread > 0 && <Unread />}
-              </Link>
+              <div key={c.channelId} className="chat-branch__room">
+                <Link
+                  className="chat-branch__link"
+                  title={roomName(t, c)}
+                  to="/org/$orgId/c/$channelId"
+                  params={{ orgId, channelId: c.channelId }}
+                  onClick={() => markOpen(c.channelId)}
+                >
+                  <span className="chat-switch__title">{roomName(t, c)}</span>
+                  {c.unread > 0 && <Unread />}
+                </Link>
+                <ConversationMenu room={c} onAction={actOnRoom} />
+              </div>
             ))}
-            <Button variant="ghost" size="sm" onClick={manage} aria-haspopup="dialog" icon="message">
+            <Button className="chat-branch__all" variant="ghost" size="sm" onClick={manage} aria-haspopup="dialog">
               {t("conversation.all")}
+              <Icon name="message" size={14} />
             </Button>
           </>
         )}

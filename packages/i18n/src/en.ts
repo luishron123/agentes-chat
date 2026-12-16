@@ -23,7 +23,11 @@ export const en = {
     restore: "Restore",
     restoreNote: "This conversation will return to the list with its history.",
     trash: "Move to trash",
-    trashNote: "You can restore it from the trash. The main conversation stays as it is.",
+    trashNote: "Conversations stay here until you restore them or empty the trash.",
+    emptyTrash: "Empty trash",
+    emptyWarning:
+      "These conversations and their messages will be permanently deleted. Drive files and board tasks will be kept.",
+    erase: "Delete permanently",
     bin: "Trash",
     search: "Find a conversation",
     noResults: "No conversations found.",

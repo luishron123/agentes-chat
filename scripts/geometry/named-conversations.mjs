@@ -150,8 +150,16 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
   await frame(page);
   // With all three conversations visited, deliberately make new network reads slower than a local switch.
   let extraReads = 0;
+  let pageReads = 0;
+  let recentReads = 0;
+  const histories = [a, b].map((room) => `/channels/${room.channelId}/messages`);
   const count = (request) => {
-    if (/\/agent-conversations$|\/dms$/.test(request.url())) extraReads++;
+    if (request.method() !== "GET") return;
+    const { pathname, searchParams } = new URL(request.url());
+    if (/\/agent-conversations$|\/dms$/.test(pathname)) extraReads++;
+    if (!histories.some((path) => pathname.endsWith(path))) return;
+    if (searchParams.get("limit") === "20" || searchParams.has("after")) recentReads++;
+    else pageReads++;
   };
   const dev = engine === "chrome" ? await page.context().newCDPSession(page) : null;
   if (dev) {
@@ -205,9 +213,10 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
       });
   }
   const sorted = [...measured].sort((left, right) => left - right);
-  report(`${engine}WarmChats`, { measured, extraReads, networkDelayMs: dev ? 900 : 0 });
+  report(`${engine}WarmChats`, { measured, extraReads, pageReads, recentReads, networkDelayMs: dev ? 900 : 0 });
   assert.ok(sorted[3] < 450 && sorted.at(-1) < 900, "A warm switch waited on the network");
   assert.ok(extraReads < 3, "Switches are reopening DMs");
+  assert.ok(pageReads < 3, "Switches are downloading the same pages again");
   if (engine !== "chrome") return;
   // Review opens the actual named DM, including after reload.
   const text = message(a.delivery)

@@ -49,8 +49,10 @@ function fixture(size: number) {
     return { enabled: true, conversations: rooms };
   };
   const histories = new Set<string>();
+  const pages: string[] = [];
   const original = api.chat.messages;
   api.chat.messages = async (...args) => {
+    pages.push(args[1]);
     histories.add(args[1]);
     return original(...args);
   };
@@ -67,9 +69,13 @@ function fixture(size: number) {
       );
       expect(feed()).toContain(`Context [${room.number}]`);
     };
-    return { sockets, go };
+    const acknowledge = async (room: AgentConversation) => {
+      await act(async () => sockets.last().push({ type: "subscribed", channelId: room.channelId }));
+      await settle(5);
+    };
+    return { sockets, go, acknowledge };
   };
-  return { api, state, first, last, rooms, histories, reads: () => reads, open };
+  return { api, state, first, last, rooms, histories, pages, reads: () => reads, open };
 }
 
 function composer() {
@@ -214,4 +220,98 @@ test("a reconnect retries the original chat and reversed replies from one agent 
   expect(feed().split("Delivery B")).toHaveLength(2);
   expect(feed()).not.toContain("Late delivery A");
   expect(state.calls.filter((x) => x.method === "dms.open")).toHaveLength(0);
+}, 30000);
+
+test("12 quiet switches reuse acknowledged pages, then an edit from another window forces a fresh read", async () => {
+  const { first, last, pages, reads, state, open } = fixture(120);
+  const { sockets, go, acknowledge } = await open();
+  const socket = sockets.last();
+  await act(async () => socket.open());
+  await acknowledge(first);
+  await go(last);
+  await acknowledge(last);
+  await go(first);
+  expect(new Set(pages)).toEqual(new Set([first.channelId, last.channelId]));
+  const loaded = pages.length;
+  const sent = socket.sent.length;
+  for (let i = 0; i < 12; i++) {
+    await go(i % 2 ? first : last);
+    expect(feed()).not.toContain(i % 2 ? "Context [120]" : "Context [1]");
+  }
+  expect(reads()).toBe(1);
+  expect(pages).toHaveLength(loaded);
+  expect(socket.sent.slice(sent)).not.toContainEqual(expect.objectContaining({ type: "subscribe" }));
+
+  const index = state.messages.findIndex((row) => row.channelId === last.channelId);
+  const target = state.messages[index];
+  if (!target) throw new Error("Missing chat");
+  const edited = { ...target, body: `${target.body} corrected` };
+  state.messages[index] = edited;
+  await act(async () =>
+    socket.push({
+      type: "event",
+      channelId: edited.channelId,
+      event: {
+        type: "message.created",
+        channelId: edited.channelId,
+        messageId: edited.id,
+        message: edited,
+        changed: true,
+      },
+    }),
+  );
+  expect(feed()).not.toContain("corrected");
+  await go(last);
+  expect(pages.slice(loaded)).toEqual([last.channelId]);
+  expect(feed().split("corrected")).toHaveLength(2);
+}, 30000);
+
+test("hold only two previous chats, and catch up after unconfirmed reads, a late delivery and a lost socket", async () => {
+  const { first, last, rooms, state, open, pages } = fixture(5);
+  const { sockets, go, acknowledge } = await open();
+  const socket = sockets.last();
+  await act(async () => socket.open());
+  await go(last);
+  let previous = pages.length;
+  // A socket that never acknowledged the first subscription gives no freshness guarantee.
+  await go(first);
+  expect(pages.slice(previous)).toEqual([first.channelId]);
+  await acknowledge(first);
+  for (const room of rooms.slice(1)) {
+    await go(room);
+    await acknowledge(room);
+  }
+  const held = new Set<string>();
+  for (const frame of socket.sent as { type: string; channelId: string }[]) {
+    if (!rooms.some((r) => r.channelId === frame.channelId)) continue;
+    if (frame.type === "subscribe") held.add(frame.channelId);
+    if (frame.type === "unsubscribe") held.delete(frame.channelId);
+  }
+  expect(held).toEqual(new Set(rooms.slice(-3).map((r) => r.channelId)));
+  const other = rooms.at(-2);
+  if (!other) throw new Error("Incomplete seed");
+  const channelId = other.channelId;
+  const marker = state.messages.find((m) => m.channelId === channelId);
+  if (!marker) throw new Error("Missing chat");
+  const delivery = { ...marker, id: crypto.randomUUID(), body: "Late delivery", createdAt: new Date().toISOString() };
+  state.messages.push(delivery);
+  previous = pages.length;
+  // Omitted bodies (large messages) still invalidate the right page.
+  await act(async () =>
+    socket.push({
+      type: "event",
+      channelId,
+      event: { type: "message.created", channelId, messageId: delivery.id },
+    }),
+  );
+  expect(feed()).not.toContain("Late delivery");
+  await go(other);
+  expect(pages.slice(previous)).toEqual([channelId]);
+  expect(feed().split("Late delivery")).toHaveLength(2);
+  await acknowledge(other);
+  await act(async () => socket.drop());
+  previous = pages.length;
+  await go(last);
+  expect(pages.slice(previous)).toEqual([last.channelId]);
+  expect(feed()).not.toContain("Late delivery");
 }, 30000);

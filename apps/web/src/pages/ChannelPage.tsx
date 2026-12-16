@@ -1408,7 +1408,7 @@ function ChannelView({
     }),
     [t],
   );
-  useChannelRealtime(org.id, channel.id, readable);
+  useChannelRealtime(org.id, channel.id, readable, thread ? undefined : chrome?.dmAgentId);
   useNoAiAutoOpen(channel.id, isMember, chrome?.panel ? outerPanel : openAgentPanel);
 
   const channelAgents = useMemo(

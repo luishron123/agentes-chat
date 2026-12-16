@@ -309,6 +309,11 @@ export class RealtimeConnection {
     this.setStatus("closed");
   }
 
+  /** True only after this socket's acknowledgement and while coverage is uninterrupted. */
+  isSubscribed(channelId: string) {
+    return this.isOpen && this.confirmed.has(channelId) && this.listeners.has(channelId);
+  }
+
   /** Listen to a channel's events. Returns the unsubscribe function. */
   subscribe(channelId: string, listener: EventListener): () => void {
     let set = this.listeners.get(channelId);

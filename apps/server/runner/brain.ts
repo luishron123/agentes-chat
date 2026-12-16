@@ -2735,7 +2735,9 @@ export class BrainManager {
     if (typeof req.prompt !== "string" || !req.prompt.trim()) throw new RunnerError("bad_request", "Empty prompt");
     const at = await this.place(req, ctx);
     if ("type" in at) return at;
-    if (!at.ctx.delegated && req.keepAlive !== false) {
+    // Only ordinary sessions may adopt the agent's spare process. Two explicit grants can
+    // point a named conversation and its primary DM at exactly the same working directory.
+    if (!at.ctx.delegated && !at.ctx.agent.conversationId && req.keepAlive !== false) {
       const sig = this.signature(at.cwd, req, at.ctx);
       const system = typeof req.system === "string" ? req.system : "";
       const fresh = () => !this.resumeFor(at.cwd, at.session, req, at.ctx);
@@ -2899,6 +2901,7 @@ export class BrainManager {
     const model = turnModel(req);
     return JSON.stringify({
       cwd,
+      conversationId: ctx.agent.conversationId,
       // Another model or effort switches on the open process (`switchLive`). Not on a coding plan's key, whose model
       // also sets its env; nor between a model or effort and none (the CLI's reset is to what it started with); nor
       // to a model with another `--fallback-model`, which only a start sets.

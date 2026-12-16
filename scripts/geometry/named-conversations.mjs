@@ -285,28 +285,17 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
   assert.ok(extraReads < 3, "Switches are reopening DMs");
   assert.ok(pageReads < 3, "Switches are downloading the same pages again");
   if (engine !== "chrome") return;
-  // Review opens the actual named DM, including after reload.
+  // A direct link to a nested delivery must stay in its named conversation across reloads.
   const text = message(a.delivery)
     .getByText(/A sala comporta seis/)
     .first();
-  await text.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Marcar para revisar" }).click();
-  await page.goto(`${here}/reviews`);
-  await page.getByRole("radio", { name: /Pronto para revisar/ }).click();
-  const item = page
-    .locator(".reviews__row")
-    .filter({ has: page.locator(".chat-origin", { hasText: "Roteiro" }) })
-    .filter({ hasText: "A sala comporta seis" })
-    .first();
-  await item.waitFor();
-  await shot(page, "named-review-queue");
-  await item.getByRole("button", { name: "Abrir", exact: true }).click();
+  await page.goto(`${chat(a)}?m=${a.delivery}`);
   await text.waitFor();
   assert.equal(new URL(page.url()).pathname, new URL(chat(a)).pathname);
   await page.reload({ waitUntil: "domcontentloaded" });
   await text.waitFor();
   assert.equal(await message(b.delivery).count(), 0);
-  report("namedReview", { restored: true, exactMessage: true });
+  report("namedDeliveryLink", { restored: true, exactMessage: true });
 }
 
 export async function manageChats({ page, ids, here, shot, report, frame }) {

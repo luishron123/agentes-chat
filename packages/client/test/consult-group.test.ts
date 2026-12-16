@@ -789,7 +789,7 @@ describe("one question or hand-off is one row (placeConsults)", () => {
     expect(drawn([row("r", "lodi", "lodi"), notice("n")], list)).toEqual(["r pair q1"]);
   });
 
-  test("a thread keeps both levels on the root and its reader's report at the saved review link", () => {
+  test("a thread keeps both levels on the root and its reader's report at the original message link", () => {
     const first = work("q1", { homeThreadId: "root", agentId: "atlas", status: "done", resultMessageId: "end" });
     const next = work("q2", {
       homeThreadId: "root",

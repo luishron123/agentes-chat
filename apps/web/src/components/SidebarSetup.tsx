@@ -52,7 +52,6 @@ export const SIDEBAR_TOOLS = {
   issues: { to: "/org/$orgId/issues", icon: "issues" },
   wiki: { to: "/org/$orgId/wiki", icon: "book" },
   drive: { to: "/org/$orgId/drive", icon: "drive" },
-  reviews: { to: "/org/$orgId/reviews", icon: "stageReview" },
   routines: { to: "/org/$orgId/routines", icon: "routines" },
   calendar: { to: "/org/$orgId/calendar", icon: "calendar" },
   team: { to: "/org/$orgId/team", icon: "agent" },

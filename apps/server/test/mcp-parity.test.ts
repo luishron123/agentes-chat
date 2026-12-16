@@ -429,7 +429,6 @@ const APP_ONLY: Record<string, string> = {
   "POST /agent-conversations/empty-trash":
     "Only the owner confirms permanent removal of the listed private chats in the app.",
   "POST /agents/:agentId/brain/models": "User-initiated refresh of the current credential’s model picker.",
-  "POST /me/review-items": "Read-only lookup for this browser’s private review marks. No workspace action.",
   // AGENT_PACKAGES
   "POST /agent-packages/:messageId": AGENT_PACKAGES,
   // ANALYTICS

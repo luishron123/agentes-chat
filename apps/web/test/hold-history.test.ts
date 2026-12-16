@@ -3,7 +3,7 @@ import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
 
-import { landAtPoint, restorePoints, visiblePoints } from "../src/chat/ReadingPlace";
+import { restorePoints, visiblePoints } from "../src/chat/HoldHistory";
 
 test("ten pages, alternating full, partial and missing browser anchoring, and a replaced row", () => {
   const list = document.createElement("section");
@@ -36,45 +36,5 @@ test("ten pages, alternating full, partial and missing browser anchoring, and a 
     expect(list.querySelector(`[data-message-id="${next?.id}"]`)?.getBoundingClientRect().top).toBe(87 - n);
     restorePoints(list, points);
     expect(list.scrollTop).toBe(2173 + n);
-  }
-});
-
-test("a deep return holds through late measurements, then immediately lets the reader take over", () => {
-  const list = document.createElement("section");
-  list.getBoundingClientRect = () => ({ top: 60 }) as DOMRect;
-  const make = () => {
-    const row = document.createElement("article");
-    row.className = "ac-msg";
-    row.dataset.messageId = "restore";
-    row.getBoundingClientRect = () => ({ top: 60 + height - list.scrollTop }) as DOMRect;
-    return row;
-  };
-  let height = 2300;
-  const row = make();
-  list.append(row);
-  document.body.append(list);
-  const landing = landAtPoint(list, { id: "restore", offset: -17 });
-  try {
-    expect(row.dataset.readingAnchor).toBe("");
-    expect(list.scrollTop).toBe(2317);
-    height += 1772;
-    list.scrollTop += 350;
-    landing?.align();
-    expect(list.scrollTop).toBe(4089);
-    const replacement = make();
-    row.replaceWith(replacement);
-    height += 72;
-    landing?.align();
-    expect(row.dataset.readingAnchor).toBeUndefined();
-    expect(replacement.dataset.readingAnchor).toBe("");
-    expect(list.scrollTop).toBe(4161);
-    landing?.release();
-    list.scrollTop -= 200;
-    landing?.align();
-    expect(list.scrollTop).toBe(3961);
-    expect(replacement.dataset.readingAnchor).toBeUndefined();
-  } finally {
-    landing?.release();
-    list.remove();
   }
 });

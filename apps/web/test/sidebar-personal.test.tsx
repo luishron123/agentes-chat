@@ -126,11 +126,11 @@ describe("a personal workspace's sidebar", () => {
     expect(menu.textContent).toContain("Seus workspaces");
   });
 
-  test("the inbox, reviews and the app store in sight; one More at the end with Início, Go to and every other tool", async () => {
+  test("the inbox and the app store in sight; one More at the end with Início, Go to and every other tool", async () => {
     await go(personal());
     const inSight = [...nav().querySelectorAll(".sidebar__tools .sidebar__item-label")].map((l) => l.textContent);
-    // The app store's row right under the workspace shortcuts (ADR 0016, addendum of 2026-12-13).
-    expect(inSight).toEqual(["Caixa de entrada", "Revisões", "Loja de apps"]);
+    // The app store's row right under the inbox (ADR 0016, addendum of 2026-12-13).
+    expect(inSight).toEqual(["Caixa de entrada", "Loja de apps"]);
     expect(nav().querySelector(".sidebar__jump")).toBeNull();
     const more = nav().querySelector(".sidebar__end .sidebar__more") as HTMLElement;
     expect(more).not.toBeNull();
@@ -159,11 +159,11 @@ describe("a personal workspace's sidebar", () => {
   test("a tool set to show when there's something comes into sight beside the inbox while something waits", async () => {
     const rows = () => [...nav().querySelectorAll(".sidebar__tools .sidebar__item-label")].map((l) => l.textContent);
     await go({ ...personal(), sidebarItems: { threads: "auto" } });
-    expect(rows()).toEqual(["Caixa de entrada", "Revisões", "Loja de apps"]);
+    expect(rows()).toEqual(["Caixa de entrada", "Loja de apps"]);
     cleanup();
     // A thread I follow has a reply I haven't read: Threads has something, the app store still last.
     await go({ ...personal(), sidebarItems: { threads: "auto" }, unreadThreads: 1 });
-    expect(rows()).toEqual(["Caixa de entrada", "Revisões", "Threads", "Loja de apps"]);
+    expect(rows()).toEqual(["Caixa de entrada", "Threads", "Loja de apps"]);
   });
 
   test("the agents have no header; New agent sits right under them and opens Criar agente, in three steps (ADR 0164)", async () => {

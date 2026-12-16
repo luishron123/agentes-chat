@@ -35,20 +35,6 @@ const daily = () =>
   });
 
 describe("editing routines", () => {
-  test("the list gives exceptions the scheduler's actual due instant, never changing the displayed slot", async () => {
-    f = await setup({ reply: () => ({ chunks: ["ok"] }) });
-    const routine = await daily();
-    const [listed] = await listRoutines(f.db, f.owner.id, f.org.id);
-    const time = Date.parse(listed?.nextFireAt ?? "");
-    expect(listed?.nextRunAt).toBe(routine.nextRunAt);
-    expect(time - Date.parse(routine.nextRunAt ?? "")).toBeGreaterThanOrEqual(0);
-    expect(time - Date.parse(routine.nextRunAt ?? "")).toBeLessThan(60_000);
-    expect(await fireDueRoutines(deps(), new Date(time - 1))).toBe(0);
-    expect(await fireDueRoutines(deps(), new Date(time))).toBe(1);
-    await updateRoutine(deps(), f.owner.id, f.org.id, routine.id, { active: false });
-    expect((await listRoutines(f.db, f.owner.id, f.org.id))[0]?.nextFireAt).toBeUndefined();
-  });
-
   test("a new schedule is parsed again and nextRunAt follows; fields change; audited", async () => {
     f = await setup({ reply: () => ({ chunks: ["ok"] }) });
     const routine = await daily();

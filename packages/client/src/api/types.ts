@@ -1964,20 +1964,6 @@ export interface ChannelMember {
   id: string;
 }
 
-export interface ReviewItem {
-  sourceThreadId: string | null;
-  sourceId: string;
-  messageId: string;
-  channelId: string;
-  threadId: string | null;
-  agentId: string | null;
-  runId: string | null;
-  text: string;
-  at: string;
-  fileId: string | null;
-  working: boolean;
-}
-
 export interface Message {
   /** Thread size on read-only history pages requested with include=replies. */
   replies?: { count: number };
@@ -5534,8 +5520,6 @@ export interface Routine {
   active: boolean;
   /** Null when paused or event-driven. */
   nextRunAt: string | null;
-  /** The scheduler's actual trigger time, including its per-routine spread, on the list. */
-  nextFireAt?: string;
   createdAt: string;
   access: RoutineAccess;
   report: RoutineReport;
@@ -9015,7 +8999,6 @@ export interface NoticePrefs {
 
 /** A tool at the top of the sidebar (`SIDEBAR_ITEMS` in packages/engine/src/sidebar-items.ts). */
 export type SidebarItem =
-  | "reviews"
   | "waiting"
   | "threads"
   | "issues"

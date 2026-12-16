@@ -28,10 +28,10 @@ import { Note } from "./parts";
 export async function confirmAccountChoice(t: TFunction, language: string, row: AiChoiceRow, replacement: string) {
   const accepted = await pickOne({
     title: isAuto(replacement)
-      ? t("reviewTools.changeAccount", { account: choiceText(t, row, language).label })
-      : t("reviewTools.changeEffort", { model: replacement, effort: t("agentPage.work.brain.efforts.none") }),
+      ? t("modelChoice.changeAccount", { account: choiceText(t, row, language).label })
+      : t("modelChoice.changeEffort", { model: replacement, effort: t("agentPage.work.brain.efforts.none") }),
     options: [
-      { key: "apply", label: t("reviewTools.useChoice") },
+      { key: "apply", label: t("modelChoice.useChoice") },
       { key: "cancel", label: t("common.cancel") },
     ],
     value: null,
@@ -216,12 +216,12 @@ export function AiChoiceFields({
     const choice = withModel(current, picked);
     if (adjusted === null) return apply(choice);
     const accept = await pickOne({
-      title: t("reviewTools.changeEffort", {
+      title: t("modelChoice.changeEffort", {
         model: models.find((m) => m.value === picked)?.label ?? picked,
         effort: t(`agentPage.work.brain.efforts.${adjusted || "none"}`),
       }),
       options: [
-        { key: "apply", label: t("reviewTools.useChoice") },
+        { key: "apply", label: t("modelChoice.useChoice") },
         { key: "cancel", label: t("common.cancel") },
       ],
       value: null,

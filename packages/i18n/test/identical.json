@@ -1,8 +1,6 @@
 {
   "app": {
     "pt-BR": [
-      "reviewTools.original",
-      "reviewTools.base",
       "agentPage.voice.looks.natural",
       "artifacts.versionShort",
       "surface.approval.branch",
@@ -380,9 +378,6 @@
       "usageOverview.bar.daysHours"
     ],
     "es": [
-      "reviewTools.original",
-      "reviewTools.audio",
-      "reviewTools.base",
       "agentPage.voice.looks.natural",
       "artifacts.versionShort",
       "surface.approval.pullRequest",
@@ -705,10 +700,6 @@
       "usageOverview.bar.daysHours"
     ],
     "fr": [
-      "reviewTools.exceptions",
-      "reviewTools.original",
-      "reviewTools.audio",
-      "reviewTools.base",
       "agentPage.archive.groups.routines",
       "callRecap.minutes",
       "chat.consultPair.exchangeQuestion",
@@ -1280,7 +1271,6 @@
       "usageOverview.bar.hoursMinutes"
     ],
     "de": [
-      "reviewTools.original",
       "call.voiceWords.warm",
       "artifacts.versionShort",
       "artifacts.sentIn",
@@ -1840,8 +1830,6 @@
       "usageOverview.bar.budget"
     ],
     "it": [
-      "reviewTools.audio",
-      "reviewTools.base",
       "artifacts.versionShort",
       "artifacts.sentIn",
       "surface.approval.branch",
@@ -3591,7 +3579,6 @@
       "format.tokensBillions"
     ],
     "id": [
-      "reviewTools.audio",
       "artifacts.versionShort",
       "surface.approval.branch",
       "surface.approval.pullRequest",

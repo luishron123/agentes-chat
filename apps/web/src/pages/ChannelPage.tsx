@@ -2566,6 +2566,9 @@ function ChannelView({
   // The target whose page was asked for, and whether it came.
   const [around, setAround] = useState<{ id: string; done: boolean } | null>(null);
   const jumping = useRef(false);
+  // A jump the app made on its own (to an unread thread's root): its target may be a row the conversation never draws
+  // (an agent-only notice is a thread's root), so not finding it is no news to the person.
+  const quietJump = useRef(false);
   const found = focusTarget ? timeline.some((i) => i.kind === "message" && i.message.id === focusTarget) : false;
   // Opened at a message the rows don't hold yet (a saved copy's newest 50, a latest page short of it): they wait as the
   // skeleton, then show landed at it, never first somewhere else to jump from. A jump from here keeps them.
@@ -2600,15 +2603,19 @@ function ChannelView({
         error === undefined || (error instanceof ApiError && error.status === 404)
           ? t("channel.jumpMissing")
           : errorText(t, error);
+      const pressed = jumping.current && !quietJump.current;
+      const quiet = jumping.current && quietJump.current;
+      jumping.current = false;
+      quietJump.current = false;
       // Pressed from here: the person stays where they were.
-      if (jumping.current) {
-        jumping.current = false;
+      if (pressed) {
         toast.show(text, "error");
         return;
       }
+      // Opened at it, or the app's own landing: back at the end, out of the page read around it.
       stick.current = true;
       toBottom();
-      toast.show(text, "error");
+      if (!quiet) toast.show(text, "error");
     };
     // A page read around it that still doesn't show it: deleted or not visible.
     if (around?.id === focusTarget && around.done) {
@@ -2658,9 +2665,10 @@ function ChannelView({
       });
   }, [found, focusDone, focusTarget, serverRead, introPending, around, messages.isFetching]);
   /** A quote was clicked: the original on screen, or paged in like `?m=`. */
-  const jumpTo = (messageId: string) => {
+  const jumpTo = (messageId: string, quiet = false) => {
     releaseLanding();
     focusRequest.current++;
+    quietJump.current = quiet;
     if (highlightMessage(scroller.current, messageId)) {
       jumping.current = false;
       setAround(null);
@@ -2691,7 +2699,7 @@ function ChannelView({
     // A thread made from a range has no root in the conversation (its marker stands there).
     const threads = (openThreads.data?.threads ?? []).filter((x) => !x.context);
     const root = unreadThreadRootId(channelList.visible, threads, openedUnread.at, me.user.id);
-    if (root) jumpTo(root);
+    if (root) jumpTo(root, true);
   }, [serverRead, openThreads.isSuccess, openThreads.isFetching, channelList]);
   // A message link to this same conversation (a pill) changes only `?m=`: the page stays, so jump to it.
   const linked = useRef(focusMessageId);

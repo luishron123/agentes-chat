@@ -51205,6 +51205,9 @@
   "chat.consultPanel.missing": {
     "value": "This conversation is no longer here."
   },
+  "chat.consultPanel.missingWhy": {
+    "value": "It was deleted, or you no longer see where it was asked."
+  },
   "chat.consultPanel.helping": {
     "value": "helping {{name}}"
   },
@@ -52705,7 +52708,7 @@
     "value": "I can't answer now: the plan I think with reached its limit."
   },
   "chat.body.no_ai_plan_not_shared": {
-    "value": "I can't answer you on the workspace's plan: it serves only its owner. Connect your own plan and I will."
+    "value": "I think with {{owner}}'s plan, which answers only {{owner}}. {{owner}} or an admin can turn on “Answers other people” on my page, or connect your own plan and I'll answer."
   },
   "chat.body.no_ai_plans_not_yours": {
     "value": "The {{plan}} here is only {{owner}}'s. Connect your own and I'll answer."

@@ -1,4 +1,4 @@
-import { and, type Executor, eq, type SQL, schema, sql } from "@agenteschat/db";
+import { and, type Executor, eq, isNull, type SQL, schema, sql } from "@agenteschat/db";
 import { audienceSql } from "./audience";
 import { caches } from "./cache";
 import { NotFoundError } from "./errors";
@@ -44,6 +44,27 @@ export async function conversationScope(db: Executor, orgId: string, channelId: 
     Boolean,
   )) as { id: string | null } | undefined;
   return found?.id ?? null;
+}
+
+/** Files and voice clips share the same boundary, even with an explicit id and a common requester. */
+export async function fileInScope(db: Executor, orgId: string, from: string, target: string | null) {
+  if (!target || from === target) return true;
+  const [left, right] = await Promise.all([conversationScope(db, orgId, from), conversationScope(db, orgId, target)]);
+  if (left === right) return true;
+  if (right) return false;
+  const [publicRoom] = await db
+    .select({ id: channels.id })
+    .from(channels)
+    .where(
+      and(
+        eq(channels.orgId, orgId),
+        eq(channels.id, target),
+        eq(channels.kind, "channel"),
+        eq(channels.visibility, "public"),
+        isNull(channels.archivedAt),
+      ),
+    );
+  return !!publicRoom;
 }
 
 /** Agent reads cannot widen a task through the requester's membership in another DM. Ordinary public rooms

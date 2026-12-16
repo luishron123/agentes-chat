@@ -10,6 +10,8 @@ The new channel points to itself via `conversation_id`. The private rooms betwee
 
 A board task made by a helper in an agents-only room defaults to the original private audience. Its own private task discussion has a separate scope, including for nested help, since a board item has its own readers and can outlive the DM. Its hand-off still reports to the asking run. The human board retains its normal access rules. The agent's general open-tasks prompt excludes private chat tasks.
 
+Agents resolve attachments and original voice recordings within the same conversation boundary. Knowing the clip id or sharing a requester is insufficient to copy audio between two private chats. Public files and explicitly shared resources still require their existing access checks. Confidential threads keep their additional recording restrictions.
+
 Each provider uses the existing channel and thread session keys. The machine also receives the scope for the agent's working directory. A runner that cannot honor it refuses the work. The root and helpers keep distinct folders. This separates task history and default working files. Agent configuration, accounts, general instructions, explicitly shared resources and permissions remain those of the same agent. This is not an OS sandbox. A user who grants broad access to a device also grants the agent access to the files on it.
 
 ## Reading and closing

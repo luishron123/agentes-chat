@@ -179,6 +179,8 @@ export function useConversationActions({
       setSeek(null);
       if (quietSeek.current === seek) {
         quietSeek.current = null;
+        // The app's own landing: back at the end, out of the page read around its target.
+        toEnd();
         return;
       }
       // A page that didn't come says so: the message may well be there.
@@ -236,6 +238,7 @@ export function useConversationActions({
     t,
     toast,
     listRef,
+    toEnd,
   ]);
   useEffect(() => {
     if (!flashId) return;
@@ -268,6 +271,13 @@ export function useConversationActions({
   const openPins = () => sheet.push(<PinsSheet channelId={channelId} threadId={threadId} onPick={goToPin} />);
   // The returns agents set here (ADR 0037 addendum): the dock's line at rest (`HereReturns`, which reads them), the
   // sheet behind it; a row goes to the reply that said it.
+  // The app's own landing (an unread thread's root): its target may be a row the conversation never draws (an
+  // agent-only notice roots the thread its answer goes to), so not finding it is no news to the person.
+  const seekQuietly = useCallback((messageId: string) => {
+    quietSeek.current = messageId;
+    setAround(null);
+    setSeek(messageId);
+  }, []);
   const goToReturn = (messageId: string) => {
     sheet.close();
     setAround(null);
@@ -417,6 +427,7 @@ export function useConversationActions({
     rowsRef,
     searchPlace,
     seeConsult,
+    seekQuietly,
     setAround,
     setSeek,
   };

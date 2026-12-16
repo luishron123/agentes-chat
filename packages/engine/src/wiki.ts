@@ -2819,6 +2819,12 @@ export async function createPageFromSource(
 
 // ── Agents' context ──────────────────────────────────────────────────────────
 
+/** A folder and its subfolders. */
+const inFolder = (folder: string) =>
+  folder
+    ? or(eq(wikiPages.folder, folder), sql`${wikiPages.folder} like ${`${folder.replace(/[%_\\]/g, "\\$&")}/%`}`)
+    : undefined;
+
 /** Titles only. The index is personal to this run, including everyone who can read its reply.
  * It never fetches the bodies or records a read just for showing a title. */
 export async function wikiIndex(
@@ -2834,16 +2840,7 @@ export async function wikiIndex(
   const rows = await db
     .select({ title: wikiPages.title, slug: wikiPages.slug, folder: wikiPages.folder })
     .from(wikiPages)
-    .where(
-      and(
-        eq(wikiPages.orgId, orgId),
-        isNull(wikiPages.deletedAt),
-        visibleTo(actor),
-        folder
-          ? or(eq(wikiPages.folder, folder), sql`${wikiPages.folder} like ${`${folder.replace(/[%_\\]/g, "\\$&")}/%`}`)
-          : undefined,
-      ),
-    )
+    .where(and(eq(wikiPages.orgId, orgId), isNull(wikiPages.deletedAt), visibleTo(actor), inFolder(folder)))
     .orderBy(asc(wikiPages.folder), asc(wikiPages.title), asc(wikiPages.id))
     .offset(offset)
     .limit(limit + 1);
@@ -2977,6 +2974,33 @@ export async function wikiPageHeld(db: Database, actor: WikiActor, orgId: string
     !(await visibleIds(db, actor, [row.id])).has(row.id) &&
     (await visibleIds(db, withoutConversation(actor), [row.id])).has(row.id)
   );
+}
+
+/**
+ * Whether a page (`ref`), or any page in `folder`, exists that this run may not read only because of its conversation:
+ * the same run away from it (the agent and the person behind it) may read it, so it opens in a conversation whose
+ * members are all in its audience. With nobody behind the run no page limited to people opens anywhere, so those
+ * never count. Never says which page.
+ */
+export async function wikiHiddenHere(
+  db: Database,
+  actor: WikiActor,
+  orgId: string,
+  where: { ref: string } | { folder: string },
+) {
+  if (actor.type !== "agent" || !actor.channelId) return false;
+  const elsewhere = visibleTo({ ...actor, channelId: null });
+  const row = "ref" in where ? await findAnyPage(db, orgId, where.ref).catch(() => null) : null;
+  if ("ref" in where && !row) return false;
+  const filter = row ? eq(wikiPages.id, row.id) : inFolder(cleanFolder("folder" in where ? where.folder : ""));
+  const [hit] = await db
+    .select({ id: wikiPages.id })
+    .from(wikiPages)
+    .where(
+      and(eq(wikiPages.orgId, orgId), isNull(wikiPages.deletedAt), filter, elsewhere, sql`not (${visibleTo(actor)})`),
+    )
+    .limit(1);
+  return Boolean(hit);
 }
 
 /** `searchWiki` for a run: what it may read, and whether the best match is kept from this conversation only. */

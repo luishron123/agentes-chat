@@ -5320,6 +5320,10 @@ async function executeRunInner(
       await saveTranscript(db, t);
       return fail(`brain_interrupted: ${why}`, { code: failure.code, detail: why });
     }
+    // Work another agent handed it is not done half-way: the asker hears it couldn't finish, and its trace says so.
+    const handed = Boolean(channelRow && answersHandOffs(channelRow));
+    const ended = handed ? "failed" : "done";
+    const error = handed ? `brain_interrupted: ${why}` : null;
     const reply = await db.transaction(async (tx) => {
       const m = await post(tx, workThread(), said ? `${said}\n\n${note}` : note, {
         ...(takeMemoryUpdates(t) ?? {}),
@@ -5329,9 +5333,9 @@ async function executeRunInner(
       t.postedUpTo = t.messages.length;
       t.postedCount++;
       await addRunStep(tx, run, "message", { messageId: m.id });
-      const done = await transitionRun(tx, run.id, "running", "done", {
+      const done = await transitionRun(tx, run.id, "running", ended, {
         replyMessageId: m.id,
-        error: null,
+        error,
         transcript: storedTranscript(t),
       });
       if (!done) throw new PermanentJobError("run changed state while executing");
@@ -5339,9 +5343,9 @@ async function executeRunInner(
     });
     const [view] = await withWikiLinks(db, run.orgId, [messageView(reply)]);
     if (view) await publishMessageCreated(deps.pubsub, view);
-    await publishChannelEvent(deps.pubsub, event("done"));
-    await finished("done");
-    await redispatchPending("done");
+    await publishChannelEvent(deps.pubsub, event(ended, error ?? undefined));
+    await finished(ended, error ?? undefined);
+    await redispatchPending(ended);
   };
 
   /**

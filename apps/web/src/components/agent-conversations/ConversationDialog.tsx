@@ -206,9 +206,12 @@ function ConversationDialog({
   const archived = inactive("archived");
   const trash = inactive("trash");
   const label = roomName(t, room);
-  const mark = (selected: boolean) => (
-    <span className="chat-picker__mark" aria-hidden="true">
-      {selected && <Icon name="check" size={16} />}
+  const rowLabel = (title: string, selected: boolean) => (
+    <span className="ac-iconline">
+      <span className="chat-picker__mark" aria-hidden="true">
+        {selected && <Icon name="check" size={16} />}
+      </span>
+      <span>{title}</span>
     </span>
   );
   const row = (c: Room) => {
@@ -216,10 +219,7 @@ function ConversationDialog({
     return (
       <li key={c.channelId} className="chat-picker__row" data-state={c.state} data-conversation-id={c.channelId}>
         {c.state === "trash" ? (
-          <span className="chat-picker__target">
-            {mark(false)}
-            <span>{name}</span>
-          </span>
+          <span className="chat-picker__target">{rowLabel(name, false)}</span>
         ) : (
           <Link
             className="chat-picker__target"
@@ -227,8 +227,7 @@ function ConversationDialog({
             params={{ orgId, channelId: c.channelId }}
             onClick={leave}
           >
-            {mark(current === c.channelId)}
-            <span>{name}</span>
+            {rowLabel(name, current === c.channelId)}
             {c.unread > 0 && <span className="chat-switch__dot" role="img" aria-label={t("conversation.unread")} />}
           </Link>
         )}
@@ -326,7 +325,7 @@ function ConversationDialog({
                       params={{ orgId, agentId }}
                       onClick={leave}
                     >
-                      {mark(!current)} <span>{t("conversation.main")}</span>
+                      {rowLabel(t("conversation.main"), !current)}
                     </Link>
                   </li>
                 )}

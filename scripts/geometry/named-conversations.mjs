@@ -1,6 +1,23 @@
 /** Tested only against the local synthetic workspace passed by review-harness.ts. */
 import assert from "node:assert/strict";
 
+// Screenshots are also reviewed by people. Do not capture the middle of a fade or drawer transition.
+async function captureAfterMotion(page, frame, shot, name) {
+  await frame(page);
+  await page.evaluate(async () => {
+    const effects = document.getAnimations().filter((a) => {
+      const duration = a.effect?.getComputedTiming().endTime;
+      return a.playState === "running" && a.playbackRate > 0 && typeof duration === "number" && duration < 1000;
+    });
+    await Promise.race([
+      Promise.allSettled(effects.map((a) => a.finished)),
+      new Promise((resolve) => setTimeout(resolve, 600)),
+    ]);
+  });
+  await frame(page);
+  await shot(page, name);
+}
+
 export async function namedChats({ page, ids, here, shot, report, touch, frame, engine }) {
   const { a, b } = ids.chats;
   const chat = (room) => `${here}/c/${room.channelId}`;
@@ -84,7 +101,10 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
         inside: toggle.right <= agent.right + 1 && Math.abs(center(agent) - center(toggle)) < 2,
         aligned: [room, all].every((b) => Math.abs(main.left - b.left) < 2 && Math.abs(main.right - b.right) < 2),
         menuClear:
-          link.right <= menu.left + 1 && menu.right <= room.right + 1 && Math.abs(center(link) - center(menu)) < 2,
+          Math.abs(menu.width - menu.height) <= 0.5 &&
+          link.right <= menu.left + 1 &&
+          menu.right <= room.right + 1 &&
+          Math.abs(center(link) - center(menu)) < 2,
       };
     });
     report(`${engine}-sidebar`, geometry);
@@ -124,6 +144,8 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
           centerRange: Math.round(Math.max(...y) - Math.min(...y)),
           name: Math.round(rect(title).width),
           current: Math.round(rect(active).width),
+          menuSize: [rect(more).width, rect(more).height],
+          menuInside: rect(more).right <= rect(more.parentElement).right + 1,
           overlap:
             rect(title).right > rect(active).left + 1 ||
             rect(active).right > rect(more).left + 1 ||
@@ -137,6 +159,8 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
     await shot(page, name);
     assert.ok(box.height <= 75 && box.centerRange <= 6, "Header wrapped or controls moved off the line");
     assert.ok(!box.overlap && !box.outside && box.scroll <= 1 && box.name >= 18 && box.current >= 50, "Clipped header");
+    const [width, height] = box.menuSize;
+    assert.ok(box.menuInside && Math.abs(width - height) <= 0.5 && width >= (touch ? 40 : 32), "Uneven actions button");
   };
   await measure(`${engine}-named-header`);
   await enter(b);
@@ -164,7 +188,7 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
     await measure(`${engine}-narrow`);
     await page.locator(".chat-switch__selected .chat-actions:visible").tap();
     await page.getByRole("menuitem", { name: "Arquivar", exact: true }).waitFor();
-    await shot(page, `${engine}-menu`);
+    await captureAfterMotion(page, frame, shot, `${engine}-menu`);
     await page.keyboard.press("Escape");
     await page.getByRole("menuitem", { name: "Arquivar", exact: true }).waitFor({ state: "hidden" });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -287,22 +311,7 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
 
 export async function manageChats({ page, ids, here, shot, report, frame }) {
   const main = `${here}/dm/agent/${ids.ninaId}`;
-  // Screenshots are also reviewed by people. Do not capture the middle of a fade or drawer transition.
-  const capture = async (name) => {
-    await frame(page);
-    await page.evaluate(async () => {
-      const effects = document.getAnimations().filter((a) => {
-        const duration = a.effect?.getComputedTiming().endTime;
-        return a.playState === "running" && a.playbackRate > 0 && typeof duration === "number" && duration < 1000;
-      });
-      await Promise.race([
-        Promise.allSettled(effects.map((a) => a.finished)),
-        new Promise((resolve) => setTimeout(resolve, 600)),
-      ]);
-    });
-    await frame(page);
-    await shot(page, name);
-  };
+  const capture = (name) => captureAfterMotion(page, frame, shot, name);
   const dialog = page.locator(".ac-dialog:visible").last();
   const current = page.locator(".chat-switch__current:visible");
   const submit = (name) => dialog.getByRole("button", { name, exact: true }).click();

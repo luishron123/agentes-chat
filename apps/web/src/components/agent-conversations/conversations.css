@@ -90,13 +90,14 @@
   white-space: nowrap;
 }
 .chat-switch__selected {
+  --chat-title-min: calc(var(--touch-target) + var(--space-2));
   flex: 0 0 auto;
   color: var(--agent);
   background: var(--agent-soft);
 }
 .chat-switch__selected .chat-switch__current {
   /* The name still opens the full picker. Give it its own target even with a one-letter name. */
-  min-inline-size: calc(var(--touch-target) + var(--space-2));
+  min-inline-size: var(--chat-title-min);
   font-weight: 600;
   color: inherit;
 }
@@ -383,7 +384,11 @@ html:not([data-pointer]) .chat-picker__target:focus-visible {
   color: var(--ink);
   font-size: var(--control-fs-md);
 }
-.chat-picker__target > span {
+.chat-picker__target > .ac-iconline {
+  min-width: 0;
+  line-height: max(var(--space-5), 1.4em);
+}
+.chat-picker__target .ac-iconline > span {
   min-width: 0;
 }
 .chat-picker__row:has([aria-current="page"]) {
@@ -456,8 +461,27 @@ html:not([data-pointer]) .chat-picker__target:focus-visible {
   .chat-branch__toggle.ac-btn {
     min-height: var(--touch-target);
   }
+  .chat-branch .chat-actions,
+  .chat-branch .chat-branch__toggle {
+    min-width: var(--touch-target);
+  }
+  .chat-branch .chat-actions.ac-btn::after,
+  .chat-branch .chat-branch__toggle.ac-btn::after {
+    inset: 0;
+  }
+  /* Keep the icon square as the label grows on touch devices. The two hit areas share an edge. */
+  .chat-switch__selected:has(.chat-actions) {
+    min-inline-size: calc(var(--chat-title-min) + var(--control-h-md));
+  }
   .chat-switch .chat-actions,
   .chat-switch__current.ac-btn {
     min-height: var(--control-h-md);
+  }
+  .chat-switch .chat-actions {
+    min-width: var(--control-h-md);
+  }
+  .chat-switch .chat-actions.ac-btn::after,
+  .chat-switch .chat-switch__current.ac-btn::after {
+    inset: calc((var(--control-h-md) - var(--touch-target)) / 2) 0;
   }
 }

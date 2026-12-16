@@ -581,6 +581,18 @@ test("emptying the bin checks a whole confirmed snapshot and never crosses peopl
   const readded = await change(b.channelId, "trash", stale.revision + 1);
   await expect(empty(first, stale)).rejects.toMatchObject({ code: "conversation.stale" });
   const later = await change((await create()).channelId, "trash");
+  // A delayed event can land between closing the room and confirming deletion.
+  await db.insert(schema.calls).values({ channelId: readded.channelId, orgId, startedByUserId: owner });
+  await expect(empty(first, readded)).rejects.toMatchObject({ code: "conversation.busy", params: { reason: "call" } });
+  expect(
+    (await listAgentConversations(db, owner, orgId)).filter(
+      (c) => c.channelId === first.channelId || c.channelId === readded.channelId,
+    ),
+  ).toHaveLength(2);
+  await db
+    .update(schema.calls)
+    .set({ state: "ended", endedAt: new Date() })
+    .where(eq(schema.calls.channelId, readded.channelId));
   expect(await empty(first, readded)).toEqual({ removed: [a.channelId, b.channelId] });
   await expect(empty(first)).rejects.toMatchObject({ code: "conversation.stale" });
   await expect(change(a.channelId, "restore", first.revision)).rejects.toThrow();
@@ -626,6 +638,11 @@ test("purge removes the private transcript and helper exchange while the board a
   await emptyAgentConversationTrash(f, me.userId, orgId, { agentId: f.agent.id, rooms: [bin] });
   await expect(read(channelId)).rejects.toThrow();
   await expect(create("Retry", nonce)).rejects.toThrow();
+  const jobs = await db
+    .select({ kind: schema.outbox.kind, payload: schema.outbox.payload })
+    .from(schema.outbox)
+    .where(eq(schema.outbox.kind, "conversation.purge"));
+  expect(new Set(jobs.map((job) => job.payload.channelId))).toEqual(new Set([channelId, hand.id]));
   await drainOutbox(db, f.handlers);
   for (const id of [channelId, hand.id]) {
     const [tombstone] = await db.select().from(schema.channels).where(eq(schema.channels.id, id));
@@ -635,9 +652,13 @@ test("purge removes the private transcript and helper exchange while the board a
     await purgeChannel(f, orgId, id);
   }
   expect((await read(sibling.channelId))[0]?.body).toBe("A line");
+  expect((await listIssues(db, me, orgId)).map((row) => row.id)).toContain(task.id);
+  expect((await listIssues(db, other, orgId)).map((row) => row.id)).not.toContain(task.id);
   expect((await getIssue(db, me, orgId, { id: task.id })).title).toBe(task.title);
   await expect(getIssue(db, other, orgId, { id: task.id })).rejects.toThrow();
   expect((await requireChannelAccess(db, me.userId, orgId, board.channelId)).channel.id).toBe(board.channelId);
+  expect((await listArtifacts(db, me, orgId)).map((row) => row.id)).toContain(file.id);
+  expect((await listArtifacts(db, other, orgId)).map((row) => row.id)).not.toContain(file.id);
   expect((await getArtifact(f.artifactDeps, me, orgId, file.id)).id).toBe(file.id);
   await expect(getArtifact(f.artifactDeps, other, orgId, file.id)).rejects.toThrow();
   await expect(

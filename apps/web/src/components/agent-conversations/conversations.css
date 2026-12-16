@@ -86,7 +86,7 @@
 }
 .chat-switch__selected,
 .chat-switch__other {
-  max-width: clamp(7rem, 14cqi, 12rem);
+  max-width: clamp(8rem, 18cqi, 14rem);
   white-space: nowrap;
 }
 .chat-switch__selected {
@@ -95,6 +95,8 @@
   background: var(--agent-soft);
 }
 .chat-switch__selected .chat-switch__current {
+  /* The name still opens the full picker. Give it its own target even with a one-letter name. */
+  min-inline-size: calc(var(--touch-target) + var(--space-2));
   font-weight: 600;
   color: inherit;
 }
@@ -287,10 +289,13 @@ html:not([data-pointer]) .chat-picker__target:focus-visible {
 }
 .chat-branch__link {
   flex: 1;
+  padding-block: var(--space-1);
 }
-.chat-branch__link[aria-current="page"],
+.chat-branch__items > .chat-branch__link[aria-current="page"],
 .chat-branch__room:has([aria-current="page"]) {
   background: var(--plate);
+}
+.chat-branch__link[aria-current="page"] {
   color: var(--ink);
   font-weight: 600;
 }
@@ -347,7 +352,7 @@ html:not([data-pointer]) .chat-picker__target:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 .chat-picker__section p {
-  margin: 0 var(--space-2) var(--space-2);
+  margin: 0 var(--space-2) var(--space-2) var(--space-8);
 }
 .chat-picker__section .chat-picker__empty {
   color: var(--danger);
@@ -441,6 +446,9 @@ html:not([data-pointer]) .chat-picker__target:focus-visible {
 @media (pointer: coarse) {
   .chat-branch__head {
     --chat-toggle: var(--touch-target);
+  }
+  .sidebar:not([data-rail="true"]) .chat-branch__head .sidebar__row[data-agent-row] > .sidebar__item {
+    min-block-size: var(--touch-target);
   }
   .chat-branch__link,
   .chat-branch .chat-actions,

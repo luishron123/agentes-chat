@@ -24,7 +24,7 @@ export const ptBR = {
     restore: "Restaurar",
     restoreNote: "A conversa volta à lista com o histórico que já tinha.",
     trash: "Mover para a lixeira",
-    trashNote: "As conversas ficam aqui até você restaurá-las ou esvaziar a lixeira.",
+    trashNote: "A lixeira não tem prazo. Você pode restaurar as conversas até esvaziá-la.",
     emptyTrash: "Esvaziar lixeira",
     emptyWarning:
       "Estas conversas e suas mensagens serão apagadas de vez. Os arquivos do Drive e as tarefas do quadro serão mantidos.",

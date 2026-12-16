@@ -287,6 +287,22 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
 
 export async function manageChats({ page, ids, here, shot, report, frame }) {
   const main = `${here}/dm/agent/${ids.ninaId}`;
+  // Screenshots are also reviewed by people. Do not capture the middle of a fade or drawer transition.
+  const capture = async (name) => {
+    await frame(page);
+    await page.evaluate(async () => {
+      const effects = document.getAnimations().filter((a) => {
+        const duration = a.effect?.getComputedTiming().endTime;
+        return a.playState === "running" && a.playbackRate > 0 && typeof duration === "number" && duration < 1000;
+      });
+      await Promise.race([
+        Promise.allSettled(effects.map((a) => a.finished)),
+        new Promise((resolve) => setTimeout(resolve, 600)),
+      ]);
+    });
+    await frame(page);
+    await shot(page, name);
+  };
   const dialog = page.locator(".ac-dialog:visible").last();
   const current = page.locator(".chat-switch__current:visible");
   const submit = (name) => dialog.getByRole("button", { name, exact: true }).click();
@@ -294,7 +310,7 @@ export async function manageChats({ page, ids, here, shot, report, frame }) {
   const add = page.locator(".chat-switch__add:visible");
   await add.click();
   await dialog.getByRole("textbox").fill("Cores da capa");
-  await shot(page, "named-create");
+  await capture("named-create");
   await submit("Criar conversa");
   await page.waitForURL(`${here}/c/*`);
   const target = page.url();
@@ -319,7 +335,11 @@ export async function manageChats({ page, ids, here, shot, report, frame }) {
     } else {
       await page.locator(".chat-switch__selected .chat-actions:visible").click();
     }
-    await page.getByRole("menuitem", { name, exact: true }).click();
+    const item = page.getByRole("menuitem", { name, exact: true });
+    await item.waitFor();
+    if (where === "side") await capture("named-side-menu");
+    if (where === "top" && name === "Renomear") await capture("named-top-menu");
+    await item.click();
   };
   const fold = (section) => dialog.locator(`[data-section="${section}"] .chat-picker__fold`);
   const openPicker = async () => {
@@ -341,12 +361,12 @@ export async function manageChats({ page, ids, here, shot, report, frame }) {
   await page.emulateMedia({ colorScheme: "dark" });
   await expand();
   await frame(page);
-  await shot(page, "named-long");
+  await capture("named-long");
   await current.click();
   await dialog.getByRole("searchbox").fill("segundo");
   await row.waitFor();
   assert.equal(await dialog.locator("[data-conversation-id]").count(), 1);
-  await shot(page, "named-find");
+  await capture("named-find");
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
   await edit("Arquivar", "side");
@@ -357,7 +377,7 @@ export async function manageChats({ page, ids, here, shot, report, frame }) {
   assert.equal(await row.count(), 0);
   await fold("archived").click();
   await row.waitFor();
-  await shot(page, "named-archived");
+  await capture("named-archived");
   await page.goto(target, { waitUntil: "domcontentloaded" });
   await page.locator(".chat-archive").waitFor();
   assert.equal(await page.locator(".ac-composer textarea:visible").count(), 0);
@@ -371,7 +391,7 @@ export async function manageChats({ page, ids, here, shot, report, frame }) {
   await page.locator(".chat-switch__current:visible", { hasText: "Principal" }).waitFor();
   await openPicker();
   assert.equal(await row.count(), 0);
-  await shot(page, "named-folded");
+  await capture("named-folded");
   await dialog.getByRole("searchbox").fill("segundo");
   await row.waitFor();
   assert.equal(await dialog.locator(".chat-picker__empty").count(), 0);
@@ -404,7 +424,7 @@ export async function manageChats({ page, ids, here, shot, report, frame }) {
     new Set(await trashed.evaluateAll((rows) => rows.map((r) => r.dataset.conversationId))),
     new Set([id, other]),
   );
-  await shot(page, "named-trash");
+  await capture("named-trash");
   await page.setViewportSize({ width: 320, height: 740 });
   await frame(page);
   assert.ok(
@@ -412,15 +432,18 @@ export async function manageChats({ page, ids, here, shot, report, frame }) {
       (el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= window.innerWidth + 1,
     ),
   );
-  await shot(page, "named-trash-narrow");
+  await capture("named-trash-narrow");
   await page.setViewportSize({ width: 1440, height: 900 });
   await submit("Esvaziar lixeira");
   assert.equal(await dialog.locator(".chat-picker__confirmed li").count(), 2);
+  assert.ok(
+    await dialog.getByRole("button", { name: "Cancelar", exact: true }).evaluate((el) => el === document.activeElement),
+  );
   await submit("Cancelar");
   await trashed.first().waitFor();
   assert.equal(await trashed.count(), 2);
   await submit("Esvaziar lixeira");
-  await shot(page, "named-confirm");
+  await capture("named-confirm");
   await submit("Excluir definitivamente");
   await dialog.waitFor({ state: "hidden" });
   await page.reload({ waitUntil: "domcontentloaded" });

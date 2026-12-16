@@ -379,6 +379,7 @@ test("the bin and archive start closed and filtering cannot delete hidden items 
   await click(fold(trash));
   await click(".chat-picker__empty");
   expect(document.querySelectorAll(".chat-picker__confirmed li")).toHaveLength(2);
+  expect(document.activeElement?.textContent).toBe("Cancelar");
   expect(sent).toHaveLength(0);
   await click('.ac-dialog__foot button:not([type="submit"])');
   expect(sent).toHaveLength(0);
@@ -391,4 +392,44 @@ test("the bin and archive start closed and filtering cannot delete hidden items 
     ],
   ]);
   expect(feed()).toContain("Context [1]");
+}, 30000);
+
+test("the menu on a neighboring shortcut cannot switch the chat or move its unsent draft", async () => {
+  const { api, first, last, open } = fixture(2);
+  const changes: unknown[] = [];
+  api.dms.changeConversation = async (orgId, channelId, input) => {
+    changes.push([orgId, channelId, input]);
+    return { ...last, state: "archived", revision: last.revision + 1 };
+  };
+  await open();
+  await typeDraft("Keep typing here");
+  const menu = queryVisible(".chat-switch__other .chat-actions");
+  if (!menu) throw new Error("Missing adjacent shortcut");
+  expect(menu.closest("a")).toBeNull();
+  await act(async () => {
+    fireEvent.keyDown(menu, { key: "Enter" });
+    fireEvent.keyUp(menu, { key: "Enter" });
+  });
+  await settle(3);
+  const archive = [...document.querySelectorAll('[role="menuitem"]')].find((el) =>
+    el.textContent?.includes("Arquivar"),
+  );
+  if (!archive) throw new Error("Archive action unavailable");
+  await act(async () => {
+    fireEvent.click(archive);
+  });
+  await settle(4);
+  const form = queryVisible(".chat-picker form");
+  if (!form) throw new Error("Archive confirmation unavailable");
+  expect(form.textContent).toContain(last.title);
+  expect(changes).toEqual([]);
+  await act(async () => {
+    fireEvent.submit(form);
+  });
+  await settle(5);
+  expect(changes).toEqual([[ORG_ID, last.channelId, { revision: 0, action: "archive" }]]);
+  expect(queryVisible(".channel__header[data-conversation]")?.getAttribute("data-conversation")).toBe(first.channelId);
+  expect(composer().value).toBe("Keep typing here");
+  expect(feed()).toContain("Context [1]");
+  expect(queryVisible(".chat-switch__other .chat-actions")).toBeNull();
 }, 30000);

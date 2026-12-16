@@ -23,7 +23,7 @@ import {
 } from "@agenteschat/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { hasConversationUpload } from "@/hooks/useFileDraft";
 import { useOrg } from "../org-context";
@@ -101,6 +101,12 @@ function ConversationDialog({
   const [expanded, setExpanded] = useState({ archived: false, trash: false });
   const searching = !!filter.trim();
   const form = useId();
+  // Moving from the picker to a confirmation keeps the same modal mounted.
+  // A second Enter on the keyboard should never be enough to erase the bin.
+  useLayoutEffect(() => {
+    if (page.mode === "emptyTrash") cancel.current?.focus();
+    if (page.mode === "rename") titleField.current?.select();
+  }, [page.mode]);
   const room = "room" in page ? page.room : undefined;
   const naming = page.mode === "create" || page.mode === "rename";
   const invalid = Array.from(name.trim()).length > 80;
@@ -119,20 +125,25 @@ function ConversationDialog({
           rooms: page.rooms.map(({ channelId, revision }) => ({ channelId, revision })),
         });
       }
-      if (page.mode === "all" || !api.dms.createConversation || !api.dms.changeConversation)
-        throw new Error("Unavailable");
+      if (page.mode === "create") {
+        if (!api.dms.createConversation) throw new Error("Unavailable");
+        const updated = await api.dms.createConversation(orgId, {
+          agentId,
+          requestId: page.requestId,
+          title: name.trim(),
+        });
+        return { updated, from };
+      }
+      if (page.mode === "all" || !api.dms.changeConversation) throw new Error("Unavailable");
       if ((page.mode === "archive" || page.mode === "trash") && sending(page.room))
         throw new ApiError(409, "conversation.busy", "Message still sending", { reason: "sending" });
-      const updated =
-        page.mode === "create"
-          ? await api.dms.createConversation(orgId, { agentId, requestId: page.requestId, title: name.trim() })
-          : await api.dms.changeConversation(
-              orgId,
-              page.room.channelId,
-              page.mode === "rename"
-                ? { revision: page.room.revision, action: "rename", title: name.trim() }
-                : { revision: page.room.revision, action: page.mode },
-            );
+      const updated = await api.dms.changeConversation(
+        orgId,
+        page.room.channelId,
+        page.mode === "rename"
+          ? { revision: page.room.revision, action: "rename", title: name.trim() }
+          : { revision: page.room.revision, action: page.mode },
+      );
       return { updated, from };
     },
     onSuccess: (result) => {

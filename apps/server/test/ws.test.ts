@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { listenResumedTopic, orgTopic } from "@agenteschat/adapters";
-import { schema } from "@agenteschat/db";
+import { createMemoryRateLimiter, listenResumedTopic, orgTopic } from "@agenteschat/adapters";
+import { eq, schema } from "@agenteschat/db";
 import { createLogger } from "../src/logger";
 import {
   authorizeSubscription,
@@ -217,13 +217,14 @@ test("a subscribe whose check can't run (the database is away) answers an error 
 });
 
 /** The test server's realtime on its own port, rechecking every `ms` (membership every `MEMBERSHIP_RECHECK_TICKS`). */
-function fastRecheckServer(db: TestServer["db"], ms: number) {
+function fastRecheckServer(db: TestServer["db"], ms: number, rateLimiter = t.adapters.rateLimiter) {
   const realtime = createRealtime({
     db,
     auth: t.auth,
     config: t.config,
     log: createLogger("error"),
     ...t.adapters,
+    rateLimiter,
     sessionRecheckMs: ms,
   });
   return Bun.serve<SocketData>({
@@ -272,29 +273,128 @@ test("a channel subscribed while the periodic membership check runs stays subscr
   const { orgId, channelId } = await seedOrg(owner);
   // The same server with the periodic check every few ms, so subscribes keep landing inside its query, and each
   // query answering a moment later, as over a network (PGlite answers before any frame can come in between).
-  const fast = fastRecheckServer(answersLater(t.db), 1);
+  // 81 valid frames. Advance only the test limiter's clock so a burst cannot silently lose the
+  // last subscribe to the unrelated 60/10s quota. The real membership timer still races every request.
+  let limiterClock = 0;
+  const fast = fastRecheckServer(
+    answersLater(t.db),
+    1,
+    createMemoryRateLimiter(() => (limiterClock += 200)),
+  );
   try {
     const c = connect(`ws://127.0.0.1:${fast.port}/api/ws?orgId=${orgId}`, { origin: ORIGIN, cookie: owner.cookie() });
     await c.opened;
     await c.next((f) => f.type === "ready");
     const answers = () => c.frames.filter((f) => f.channelId === channelId);
-    for (let i = 0; i < 40; i++) {
+    const ask = async (type: "subscribe" | "unsubscribe") => {
       const before = answers().length;
-      c.send({ type: "subscribe", channelId });
-      c.send({ type: "unsubscribe", channelId });
+      c.send({ type, channelId });
       const deadline = Date.now() + 5000;
-      while (answers().length < before + 2 && Date.now() < deadline) await Bun.sleep(1);
+      while (answers().length === before && Date.now() < deadline) await Bun.sleep(1);
+      expect(answers().slice(before)).toEqual([{ type: `${type}d`, channelId }]);
+    };
+    for (let i = 0; i < 40; i++) {
+      await ask("subscribe");
+      await ask("unsubscribe");
     }
-    c.send({ type: "subscribe", channelId });
+    await ask("subscribe");
     await Bun.sleep(100);
-    // Each subscribe was `subscribed`, each unsubscribe `unsubscribed` (no reason): nothing refused or dropped.
-    expect(answers().filter((f) => f.type === "error" || f.reason)).toEqual([]);
+    expect(c.frames.filter((f) => f.type === "error" || f.reason)).toEqual([]);
+    expect(answers()).toHaveLength(81);
     expect(answers().at(-1)).toEqual({ type: "subscribed", channelId });
     c.ws.close();
   } finally {
     await Promise.race([fast.stop(true), Bun.sleep(500)]);
   }
 }, 30_000);
+
+for (const back of [false, true]) {
+  test(`a slow permission check honors the last request after switching away${back ? " and back" : ""}`, async () => {
+    const owner = browser(t);
+    await signUp(owner, "owner@example.com");
+    const { orgId, channelId } = await seedOrg(owner);
+    const { realtime, held, frames, socket, data, until, closed } = await heldChannelChecks(orgId, owner.cookie());
+    await realtime.websocket.open(socket);
+    const change = (type: string) =>
+      Promise.resolve(realtime.websocket.message(socket, JSON.stringify({ type, channelId })));
+    const subscribing = change("subscribe");
+    try {
+      await until(() => held.length === 1);
+      await change("unsubscribe");
+      if (back) await change("subscribe");
+      expect(held).toHaveLength(1);
+      for (const release of held.splice(0)) release();
+      await subscribing;
+      expect((data as BrowserSocketData).subscriptions.has(channelId)).toBe(back);
+      expect((data as BrowserSocketData).pending.size).toBe(0);
+      expect(frames.filter((f) => f.channelId === channelId).map((f) => f.type)).toEqual(
+        back ? ["unsubscribed", "subscribed"] : ["unsubscribed"],
+      );
+    } finally {
+      for (const release of held.splice(0)) release();
+      await subscribing;
+      await closed();
+    }
+  });
+}
+
+test("an earlier subscribe that passes quota last cannot reverse a later unsubscribe", async () => {
+  const owner = browser(t);
+  await signUp(owner, "owner@example.com");
+  const { orgId, channelId } = await seedOrg(owner);
+  const { realtime, frames, socket, data, until, closed, held } = await heldChannelChecks(orgId, owner.cookie());
+  await realtime.websocket.open(socket);
+  const limiter = t.adapters.rateLimiter;
+  const take = limiter.consume.bind(limiter);
+  const gate = Promise.withResolvers<void>();
+  let waiting = false;
+  limiter.consume = async (key, rule) => {
+    const result = await take(key, rule);
+    if (key.startsWith("ws:") && !waiting) {
+      waiting = true;
+      await gate.promise;
+    }
+    return result;
+  };
+  const change = (type: string) =>
+    Promise.resolve(realtime.websocket.message(socket, JSON.stringify({ type, channelId })));
+  const earlier = change("subscribe");
+  try {
+    await until(() => waiting);
+    await change("unsubscribe");
+    gate.resolve();
+    let done = false;
+    void earlier.then(() => {
+      done = true;
+    });
+    await until(() => done || held.length > 0);
+    expect(held).toHaveLength(0);
+    expect(frames.filter((f) => f.channelId === channelId).map((f) => f.type)).toEqual(["unsubscribed"]);
+    expect((data as BrowserSocketData).changes.size).toBe(0);
+  } finally {
+    gate.resolve();
+    for (const release of held.splice(0)) release();
+    await earlier;
+    await closed();
+  }
+});
+
+test("a periodic check drops a named conversation if its agent is no longer available, even for the owner", async () => {
+  const owner = browser(t);
+  await signUp(owner, "owner@example.com");
+  const { orgId, agentId, channelId } = await seedOrg(owner);
+  const response = await owner(`/api/app/organizations/${orgId}/agent-conversations`, {
+    json: { agentId, title: "Drafts", requestId: crypto.randomUUID() },
+  });
+  expect(response.status).toBe(200);
+  const extra = ((await response.json()) as { channelId: string }).channelId;
+  const userId = await meId(owner);
+  if (!userId) throw new Error("Missing test user");
+  const allowed = () => currentSubscriptions(t.db, userId, orgId, [extra, channelId]);
+  expect(await allowed()).toEqual(new Set([extra, channelId]));
+  await t.db.update(schema.agents).set({ archivedAt: new Date() }).where(eq(schema.agents.id, agentId));
+  expect(await allowed()).toEqual(new Set([channelId]));
+});
 
 test("a removal that lands while two subscribes to the channel are being checked refuses it: nothing is streamed", async () => {
   const owner = browser(t);

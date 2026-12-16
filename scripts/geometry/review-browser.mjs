@@ -227,57 +227,88 @@ async function reading(page, touch, name) {
   await list.locator(".ac-msg").first().waitFor({ state: "attached" });
   // Only older history should be delayed. Installing routing before navigation turns off
   // the browser cache and intercepts startup resources as well.
+  const cursors = [];
+  let hold;
   await page.route(/\/messages\?.*before=/, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 320));
+    const url = new URL(route.request().url());
+    if (!url.pathname.endsWith(`/channels/${ids.longChannelId}/messages`)) return route.continue();
+    cursors.push(url.searchParams.get("before"));
+    await Promise.all([new Promise((resolve) => setTimeout(resolve, 320)), hold?.promise]);
     await route.continue().catch(() => {});
   });
   await page.waitForTimeout(1300);
-  const offsets = [];
-  for (let i = 0; i < 10; i++) {
-    const before = await list.evaluate((el, touchMode) => {
-      // Jump close to the next page boundary and then continue scrolling while the response is on its way.
+  const rows = list.locator(".ac-msg");
+  async function landed(anchor, offsets, key) {
+    assert.ok(anchor.id, "Expected a row at eye level");
+    try {
+      await rows.nth(anchor.n).waitFor({ state: "attached", timeout: 3500 });
+    } catch (error) {
+      report(`${key}Stalled`, { before: anchor.n, after: await rows.count(), requests: cursors.length });
+      throw error;
+    }
+    await page.waitForTimeout(340);
+    const pos = await list.locator(message(anchor.id)).evaluate((el) => el.getBoundingClientRect().top);
+    const dy = Math.round((pos - anchor.y) * 10) / 10;
+    offsets.push(dy);
+    report(key, offsets);
+    assert.ok(Math.abs(dy) <= 3, `History moved the row by ${dy}px`);
+  }
+
+  // The latest 100 messages in this fixture already arrived. WebKit can reveal the next slice
+  // before the second gesture. Sample the leading row in the same task as the first gesture.
+  const slices = [];
+  while ((await rows.count()) < 100) {
+    const anchor = await list.evaluate((el, touchMode) => {
+      const n = el.querySelectorAll(".ac-msg").length;
       if (touchMode) el.dispatchEvent(new Event("touchmove", { bubbles: true }));
       else el.dispatchEvent(new WheelEvent("wheel", { deltaY: -230, bubbles: true }));
-      el.scrollTop = 145;
+      el.scrollTop = 0;
       el.dispatchEvent(new Event("scroll"));
-      return el.querySelectorAll(".ac-msg").length;
+      const row = el.querySelector(".ac-msg[data-message-id]");
+      return { n, id: row?.dataset.messageId, y: row?.getBoundingClientRect().top };
     }, touch);
-    await page.waitForTimeout(80);
-    const anchor = await list.evaluate((el, i) => {
-      const delta = i % 2 ? 48 : 145;
-      el.dispatchEvent(new WheelEvent("wheel", { deltaY: -delta, bubbles: true }));
-      el.scrollTop -= delta;
-      const top = el.getBoundingClientRect().top;
-      const row = [...el.querySelectorAll(".ac-msg[data-message-id]")].find(
-        (a) => a.getBoundingClientRect().bottom > top + 95,
-      );
-      return {
-        id: row?.dataset.messageId,
-        y: row?.getBoundingClientRect().top,
-        n: el.querySelectorAll(".ac-msg").length,
-      };
-    }, i);
-    assert.ok(anchor?.id, "Expected a row at eye level");
-    await page.waitForFunction(
-      (n) =>
-        [...document.querySelectorAll(".channel__messages")].some(
-          (list) => list.getClientRects().length && list.querySelectorAll(".ac-msg").length > n,
-        ),
-      Math.max(anchor.n, before),
-      { timeout: 3500 },
-    );
-    await page.waitForTimeout(340);
-    const pos = await page
-      .locator(message(anchor.id))
-      .first()
-      .evaluate((el) => el.getBoundingClientRect().top);
-    offsets.push(Math.round((pos - anchor.y) * 10) / 10);
-    report(name, offsets);
+    await landed(anchor, slices, `${name}Local`);
   }
-  assert.ok(
-    offsets.every((x) => Math.abs(x) <= 3),
-    "History moved the row by more than 3px",
-  );
+
+  // Then exercise ten distinct requests. Hold even a fast reply until the reader has scrolled
+  // again so the measurement cannot accidentally start after the rows it is waiting for.
+  const offsets = [];
+  for (let i = 0; i < 10; i++) {
+    hold = Promise.withResolvers();
+    let anchor;
+    try {
+      anchor = await list.evaluate(
+        async (el, { touchMode, delta }) => {
+          const n = el.querySelectorAll(".ac-msg").length;
+          const gesture = (distance) =>
+            el.dispatchEvent(
+              touchMode
+                ? new Event("touchmove", { bubbles: true })
+                : new WheelEvent("wheel", { deltaY: -distance, bubbles: true }),
+            );
+          gesture(230);
+          el.scrollTop = 145;
+          el.dispatchEvent(new Event("scroll"));
+          await new Promise((resolve) => setTimeout(resolve, 80));
+          gesture(delta);
+          el.scrollTop -= delta;
+          const top = el.getBoundingClientRect().top;
+          const row = [...el.querySelectorAll(".ac-msg[data-message-id]")].find(
+            (a) => a.getBoundingClientRect().bottom > top + 95,
+          );
+          return { n, id: row?.dataset.messageId, y: row?.getBoundingClientRect().top };
+        },
+        { touchMode: touch, delta: i % 2 ? 48 : 145 },
+      );
+    } finally {
+      hold.resolve();
+    }
+    await landed(anchor, offsets, name);
+  }
+  report(`${name}History`, { requests: cursors.length, rows: await rows.count() });
+  assert.equal(cursors.length, 10);
+  assert.equal(new Set(cursors).size, 10, "Repeated a history page");
+  assert.equal(await rows.count(), 600, "Expected the latest 100 messages and ten pages of 50");
   if (!touch) await returnToDraft(page, list, name === "chromeOffsets" ? "resumeDraft" : "resumeWebKit");
 }
 async function folded(page) {

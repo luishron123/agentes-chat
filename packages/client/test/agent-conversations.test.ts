@@ -1,8 +1,15 @@
 import { expect, test } from "bun:test";
-import { QueryClient } from "@tanstack/react-query";
+import { MutationObserver, QueryClient } from "@tanstack/react-query";
 import { createHttpApi } from "../src/api/http-client";
 import { keys } from "../src/api/keys";
-import { applyUnreadEvent, cacheAgentConversation, conversationsQuery } from "../src/api/queries";
+import { outbox } from "../src/api/outbox";
+import {
+  applyUnreadEvent,
+  cacheAgentConversation,
+  conversationsQuery,
+  hasPendingConversationSend,
+  postMessageMutation,
+} from "../src/api/queries";
 import type { AgentConversation, AgentConversations } from "../src/api/types";
 import { recentConversations, roomsByAgent } from "../src/lib/agent-conversations";
 import { unreadTotal } from "../src/lib/unread";
@@ -67,4 +74,29 @@ test("no chat open requests or extra history reads to switch, activity never goe
   expect(catalog()?.find((c) => c.channelId === a.channelId)?.state).toBe("active");
   expect(catalog()).toHaveLength(2);
   qc.clear();
+});
+
+test("a pending send, including a thread offline, only prevents closing its own conversation", async () => {
+  const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  const api = createHttpApi({
+    fetch: async () => {
+      throw new TypeError("Failed to fetch");
+    },
+  });
+  const observer = new MutationObserver(qc, postMessageMutation(api, qc, org, "a", { me: { id: "u" } }));
+  const clientId = crypto.randomUUID();
+  try {
+    const attempt = observer.mutate({ body: "delayed", threadId: "topic", clientId }).catch(() => {});
+    expect(hasPendingConversationSend(qc, org, "a")).toBe(true);
+    expect(hasPendingConversationSend(qc, org, "b")).toBe(false);
+    await attempt;
+    expect(outbox.has(clientId)).toBe(true);
+    expect(hasPendingConversationSend(qc, org, "a")).toBe(true);
+    expect(hasPendingConversationSend(qc, "another", "a")).toBe(false);
+    expect(hasPendingConversationSend(qc, org, "b")).toBe(false);
+  } finally {
+    outbox.remove(clientId);
+    qc.clear();
+  }
+  expect(hasPendingConversationSend(qc, org, "a")).toBe(false);
 });

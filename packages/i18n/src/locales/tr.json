@@ -36,7 +36,8 @@
     "scheduled": "Sohbeti kapatmadan önce planlanmış işi tamamlayın.",
     "stale": "Sohbet başka bir ekranda değişti. Listeyi yeniden açın.",
     "failed": "Kaydedilemedi. Tekrar deneyin.",
-    "go": "Sohbeti aç"
+    "go": "Sohbeti aç",
+    "sending": "Mesaj gönderilene kadar bekleyin. Çevrimdışıysanız önce yeniden bağlanın."
   },
   "reviewTools": {
     "missingModel": "{{model}} (listede yok)",

@@ -36,7 +36,8 @@
     "scheduled": "Risolvi il promemoria programmato prima di chiudere la conversazione.",
     "stale": "La conversazione è cambiata altrove. Riapri l’elenco.",
     "failed": "Salvataggio non riuscito. Riprova.",
-    "go": "Apri conversazione"
+    "go": "Apri conversazione",
+    "sending": "Attendi il completamento dell’invio. Se sei offline, riconnettiti prima."
   },
   "reviewTools": {
     "missingModel": "{{model}} (non in elenco)",

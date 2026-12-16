@@ -36,7 +36,8 @@
     "scheduled": "Resuelve el seguimiento programado antes de cerrar la conversación.",
     "stale": "La conversación cambió en otra pantalla. Vuelve a abrir la lista.",
     "failed": "No se pudo guardar. Inténtalo de nuevo.",
-    "go": "Abrir conversación"
+    "go": "Abrir conversación",
+    "sending": "Espera a que termine el envío. Si no tienes conexión, vuelve a conectarte primero."
   },
   "reviewTools": {
     "missingModel": "{{model}} (fuera de la lista)",

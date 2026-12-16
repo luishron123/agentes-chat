@@ -36,7 +36,8 @@
     "scheduled": "Erledige die geplante Rückmeldung, bevor du den Chat schließt.",
     "stale": "Dieser Chat wurde anderswo geändert. Öffne die Liste erneut.",
     "failed": "Speichern fehlgeschlagen. Versuche es erneut.",
-    "go": "Chat öffnen"
+    "go": "Chat öffnen",
+    "sending": "Warte, bis die Nachricht gesendet wurde. Wenn du offline bist, stelle zuerst die Verbindung wieder her."
   },
   "reviewTools": {
     "missingModel": "{{model}} (nicht gelistet)",

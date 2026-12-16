@@ -45,6 +45,7 @@ export const en = {
     stale: "This conversation changed elsewhere. Open the list again.",
     failed: "Could not save the change. Try again.",
     go: "Open conversation",
+    sending: "Wait for the message to finish sending. If you’re offline, reconnect first.",
   },
   reviewTools: {
     missingModel: "{{model}} (not listed)",

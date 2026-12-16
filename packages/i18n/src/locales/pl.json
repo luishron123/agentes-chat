@@ -36,7 +36,8 @@
     "scheduled": "Przed zamknięciem rozmowy dokończ zaplanowane działanie.",
     "stale": "Rozmowa zmieniła się na innym ekranie. Otwórz listę ponownie.",
     "failed": "Nie udało się zapisać. Spróbuj ponownie.",
-    "go": "Otwórz rozmowę"
+    "go": "Otwórz rozmowę",
+    "sending": "Poczekaj na wysłanie wiadomości. W trybie offline najpierw połącz się z siecią."
   },
   "reviewTools": {
     "missingModel": "{{model}} (poza listą)",

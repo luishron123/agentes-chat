@@ -32,29 +32,27 @@
   min-width: 0;
   margin-block: 0;
   white-space: nowrap;
-  text-overflow: ellipsis;
   overflow: hidden;
 }
 .channel__header--chats .channel__name,
-.chat-switch__title,
-.chat-archive__head h1,
-.chat-origin {
+.chat-switch .chat-switch__title {
   display: block;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
-.chat-origin {
-  display: inline-block;
-  max-width: 18ch;
-  vertical-align: bottom;
+.chat-origin,
+.chat-archive__head h1,
+.chat-branch__items .chat-switch__title {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  min-width: 0;
 }
 .chat-switch,
 .chat-tools {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 .chat-tools {
   flex: 0 0 auto;
@@ -70,7 +68,7 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: var(--space-1h);
+  gap: var(--space-2);
   border-radius: var(--control-r-sm);
   min-height: var(--control-h-sm);
   padding-inline: var(--space-2);
@@ -115,35 +113,43 @@ a.chat-picker__target:is(:hover, :focus-visible) {
   background: var(--plate-soft);
   color: var(--ink);
 }
-.chat-switch a:focus-visible,
-.chat-branch__items a:focus-visible,
-.chat-picker__target:focus-visible {
+html:not([data-pointer]) .chat-switch a:focus-visible,
+html:not([data-pointer]) .chat-branch__items a:focus-visible,
+html:not([data-pointer]) .chat-picker__target:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring-inset);
 }
-@container dm-line (max-width: 68rem) {
+/* Leave enough space for the full model name at ordinary desktop sizes. When search
+   expands, the selected chat stays put and the secondary shortcuts yield their space. */
+.chat-tools.channel__acts :is(.mp-trigger, .mp-label) {
+  max-width: 13rem;
+}
+.chat-tools.channel__acts .mp-label__text {
+  white-space: nowrap;
+}
+.channel__line:has(.chat-tools .channel__search) .chat-switch__other {
+  display: none;
+}
+@container dm-line (max-width: 55rem) {
   .chat-switch__other:not(.chat-switch__main) {
     display: none;
   }
 }
-@container dm-line (max-width: 57rem) {
-  .chat-switch__other.chat-switch__main {
+@container dm-line (max-width: 49rem) {
+  .channel__line:has(.tm-pill, .channel__search) .chat-switch__other.chat-switch__main {
     display: none;
   }
-  .chat-tools .channel__acts .mp-trigger {
-    max-width: 9rem;
-  }
-  .chat-tools .channel__acts .mp-label__text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+}
+@container dm-line (max-width: 29rem) {
+  .chat-switch__other.chat-switch__main {
+    display: none;
   }
 }
 @container dm-line (max-width: 46rem) {
   .chat-tools__trigger.ac-btn {
     display: inline-flex;
   }
-  .chat-tools > .channel__acts {
+  .chat-tools.channel__acts {
     display: none;
     position: absolute;
     inset-block-start: calc(100% + var(--space-2));
@@ -157,10 +163,11 @@ a.chat-picker__target:is(:hover, :focus-visible) {
     background: var(--raised);
     box-shadow: var(--e2);
   }
-  .chat-tools[data-open] > .channel__acts {
+  .chat-tools.channel__acts[data-open],
+  .chat-tools.channel__acts:has(.channel__search) {
     display: flex;
   }
-  .chat-tools .channel__acts .channel__search {
+  .chat-tools.channel__acts .channel__search {
     max-width: 100%;
   }
   .chat-switch__current.ac-btn {
@@ -169,17 +176,23 @@ a.chat-picker__target:is(:hover, :focus-visible) {
 }
 @container dm-line (max-width: 25rem) {
   .channel__header--chats .dm-who__text > .ac-avatar {
-    margin-right: var(--space-1h);
+    grid-row: 1;
+    margin-right: var(--space-2);
   }
   .channel__header--chats .dm-who__text > .channel__topic {
     display: none;
   }
   .chat-switch__current.ac-btn {
     max-width: 34cqi;
-    padding-inline: var(--space-1h);
+    padding-inline: var(--space-1);
   }
   .chat-switch {
-    gap: var(--space-1);
+    gap: var(--space-2);
+  }
+}
+@media (max-width: 640px) {
+  .channel__header--chats .dm-who__text > .ac-avatar {
+    grid-row: 1;
   }
 }
 @container dm-line (max-width: 20rem) {
@@ -211,12 +224,12 @@ a.chat-picker__target:is(:hover, :focus-visible) {
   pointer-events: none;
 }
 .chat-branch__items {
-  margin: var(--space-1) 0 var(--space-1h) var(--space-6);
+  margin: var(--space-1) 0 var(--space-2) var(--space-6);
   border-inline-start: 1px solid var(--line);
   padding-inline-start: var(--space-2);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-half);
+  gap: var(--space-1);
 }
 .chat-branch__items > a[aria-current="page"] {
   background: var(--plate);
@@ -294,7 +307,6 @@ a.chat-picker__target:is(:hover, :focus-visible) {
 }
 .chat-archive article {
   padding-block: var(--space-3);
-  border-bottom: 1px solid var(--line);
 }
 .chat-archive article article {
   padding-inline-start: var(--space-4);

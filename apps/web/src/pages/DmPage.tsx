@@ -157,7 +157,7 @@ export function DmPage({
       data-conversation={conversation?.channelId}
     >
       <NavToggle />
-      {/* Who it is with and the header's glyphs: the glyphs go under a name that can't keep its line beside them. */}
+      {/* An agent keeps its name, chat selection and controls on a single line. */}
       <div className="ac-actline channel__line">
         <DmWho agentId={agent?.id} userId={person?.userId} label={t("profile.of", { name })} tip={agentLine}>
           <div className="dm-who__text">
@@ -167,10 +167,18 @@ export function DmPage({
               <Avatar name={name} imageUrl={person?.image} />
             )}
             <h1 className={agent || person ? "channel__title ac-captop" : "channel__title"}>
-              <span className="channel__name">{name}</span>
+              <span
+                className={agent ? "channel__name ac-chip__text" : "channel__name"}
+                title={agent ? name : undefined}
+              >
+                {name}
+              </span>
             </h1>
             {agent && (
-              <span className="channel__topic channel__topic--line" data-right-hand={rightHand || undefined}>
+              <span
+                className="channel__topic channel__topic--line ac-chip__text"
+                data-right-hand={rightHand || undefined}
+              >
                 {lineTail === undefined ? (
                   agentLine
                 ) : (

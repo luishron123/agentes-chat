@@ -36,7 +36,8 @@
     "scheduled": "Réglez le suivi prévu avant de fermer la conversation.",
     "stale": "La conversation a changé sur un autre écran. Rouvrez la liste.",
     "failed": "Enregistrement impossible. Réessayez.",
-    "go": "Ouvrir la conversation"
+    "go": "Ouvrir la conversation",
+    "sending": "Attendez la fin de l’envoi. Si vous êtes hors ligne, reconnectez-vous d’abord."
   },
   "reviewTools": {
     "missingModel": "{{model}} (hors liste)",

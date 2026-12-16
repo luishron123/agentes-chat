@@ -46,6 +46,7 @@ export const ptBR = {
     stale: "A conversa mudou em outra tela. Abra a lista de novo.",
     failed: "Não foi possível salvar. Tente de novo.",
     go: "Abrir conversa",
+    sending: "Aguarde o envio da mensagem. Se estiver sem conexão, reconecte primeiro.",
   },
   reviewTools: {
     missingModel: "{{model}} (fora da lista)",

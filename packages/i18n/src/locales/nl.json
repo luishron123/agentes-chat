@@ -36,7 +36,8 @@
     "scheduled": "Handel de geplande opvolging af voordat je het gesprek sluit.",
     "stale": "Dit gesprek is ergens anders gewijzigd. Open de lijst opnieuw.",
     "failed": "Opslaan mislukt. Probeer het opnieuw.",
-    "go": "Gesprek openen"
+    "go": "Gesprek openen",
+    "sending": "Wacht tot het bericht is verzonden. Maak eerst opnieuw verbinding als je offline bent."
   },
   "reviewTools": {
     "missingModel": "{{model}} (niet vermeld)",

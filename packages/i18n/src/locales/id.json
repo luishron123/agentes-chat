@@ -36,7 +36,8 @@
     "scheduled": "Selesaikan tindak lanjut terjadwal sebelum menutup percakapan.",
     "stale": "Percakapan ini berubah di tempat lain. Buka kembali daftar.",
     "failed": "Perubahan gagal disimpan. Coba lagi.",
-    "go": "Buka percakapan"
+    "go": "Buka percakapan",
+    "sending": "Tunggu hingga pesan terkirim. Jika sedang offline, sambungkan kembali terlebih dahulu."
   },
   "reviewTools": {
     "missingModel": "{{model}} (tidak terdaftar)",

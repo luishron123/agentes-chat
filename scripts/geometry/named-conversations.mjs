@@ -19,7 +19,7 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
   };
   const draftA = `Revisar o texto ${engine}`;
   const draftB = `Separar as fotos ${engine}`;
-  await page.goto(chat(a));
+  await page.goto(chat(a), { waitUntil: "domcontentloaded", timeout: 20_000 });
   await current.waitFor();
   await body.waitFor();
   await message(a.delivery).waitFor();
@@ -44,7 +44,7 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
         const active = item(".chat-switch__current");
         const add = item(".chat-switch__add");
         const buttons = [
-          ...head.querySelectorAll(".chat-switch > *, .chat-tools > button, .channel__acts > button"),
+          ...head.querySelectorAll(".chat-switch > *, .chat-tools__trigger, .channel__acts > button"),
         ].filter((e) => e.getClientRects().length);
         const y = buttons.map((el) => (rect(el).top + rect(el).bottom) / 2);
         return {
@@ -71,18 +71,20 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
   await message(b.delivery).waitFor();
   assert.equal(new URL(page.url()).searchParams.get("thread"), b.threadId);
   await shot(page, `${engine}-named-thread`);
-  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.reload({ waitUntil: "domcontentloaded", timeout: 20_000 });
   await message(b.delivery).waitFor();
+  await frame(page);
+  report(`${engine}-reloaded`, { thread: true });
   assert.equal(await message(a.delivery).count(), 0);
   if (touch) {
     // A phone's thread occupies the screen. Back to the exact DM, then a different conversation.
-    await page.goto(chat(b));
+    await page.goto(chat(b), { waitUntil: "domcontentloaded", timeout: 20_000 });
     await current.waitFor();
     await page.setViewportSize({ width: 320, height: 740 });
     await measure(`${engine}-narrow`);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator(".chat-tools__trigger:visible").first().click();
-    await page.locator(".chat-tools .channel__acts:visible").first().waitFor();
+    await page.locator(".chat-tools.channel__acts:visible").first().waitFor();
     await shot(page, `${engine}-tools`);
     await page.keyboard.press("Escape");
     await enter(a);
@@ -91,7 +93,7 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
     return;
   }
 
-  await page.goto(chat(a));
+  await page.goto(chat(a), { waitUntil: "domcontentloaded", timeout: 20_000 });
   await message(a.marker).waitFor();
   assert.equal(await body.inputValue(), draftA);
   const toggle = branch.locator(".chat-branch__toggle");
@@ -204,6 +206,8 @@ export async function manageChats({ page, ids, here, shot, report, frame }) {
     await row.getByRole("button", { name: /Opções de/ }).click();
     await page.getByRole("menuitem", { name, exact: true }).click();
   };
+  // The URL commits before React has swapped the visible pane. Never read the preceding label.
+  await page.locator(`.channel__header[data-conversation="${id}"]:visible .chat-switch__current`).waitFor();
   assert.match(await current.innerText(), /Cores da capa/);
   await edit("Renomear");
   const renamed = "Revisão final de fotos do segundo dia da feira de livros e materiais";
@@ -224,7 +228,8 @@ export async function manageChats({ page, ids, here, shot, report, frame }) {
   await edit("Arquivar");
   await submit("Arquivar");
   await page.waitForURL(main);
-  await page.goto(target);
+  await page.locator(".chat-switch__current:visible", { hasText: "Principal" }).waitFor();
+  await page.goto(target, { waitUntil: "domcontentloaded" });
   await page.locator(".chat-archive").waitFor();
   assert.equal(await page.locator(".ac-composer textarea:visible").count(), 0);
   await page.locator(".chat-archive__head").getByRole("button", { name: "Restaurar" }).click();
@@ -234,10 +239,12 @@ export async function manageChats({ page, ids, here, shot, report, frame }) {
   await dialog.getByText(renamed, { exact: true }).waitFor();
   await submit("Mover para a lixeira");
   await page.waitForURL(main);
+  await page.locator(".chat-switch__current:visible", { hasText: "Principal" }).waitFor();
   await current.click();
   await row.getByRole("button", { name: "Restaurar" }).click();
   await submit("Restaurar");
   await page.waitForURL(target);
+  await page.locator(`.channel__header[data-conversation="${id}"]:visible .chat-switch__current`).waitFor();
   assert.equal((await current.innerText()).trim(), renamed);
   report("manageChats", {
     create: true,

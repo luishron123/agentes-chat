@@ -1,6 +1,7 @@
 import {
   ApiError,
   cacheAgentConversation,
+  hasPendingConversationSend,
   keys,
   type AgentConversation as Room,
   useAgentConversations,
@@ -66,6 +67,11 @@ function ConversationDialog({
     mutationFn: async (from: string) => {
       if (page.mode === "all" || !api.dms.createConversation || !api.dms.changeConversation)
         throw new Error("Unavailable");
+      if (
+        (page.mode === "archive" || page.mode === "trash") &&
+        hasPendingConversationSend(qc, orgId, page.room.channelId)
+      )
+        throw new ApiError(409, "conversation.busy", "Message still sending", { reason: "sending" });
       const updated =
         page.mode === "create"
           ? await api.dms.createConversation(orgId, { agentId, requestId: page.requestId, title: name.trim() })
@@ -98,13 +104,15 @@ function ConversationDialog({
   const issue =
     error instanceof ApiError && error.code === "conversation.busy"
       ? t(
-          reason === "call"
-            ? "conversation.call"
-            : reason === "approval"
-              ? "conversation.approval"
-              : reason === "scheduled"
-                ? "conversation.scheduled"
-                : "conversation.busy",
+          reason === "sending"
+            ? "conversation.sending"
+            : reason === "call"
+              ? "conversation.call"
+              : reason === "approval"
+                ? "conversation.approval"
+                : reason === "scheduled"
+                  ? "conversation.scheduled"
+                  : "conversation.busy",
         )
       : error instanceof ApiError && error.code === "conversation.stale"
         ? t("conversation.stale")

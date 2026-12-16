@@ -3102,6 +3102,16 @@ export interface PostMessageOptions {
   onFailed?: (error: unknown, failed: { clientId: string; waits: boolean }) => void;
 }
 
+const sendingKey = (orgId: string, channelId: string) => ["post-message", orgId, channelId] as const;
+
+/** The server can't see a message being uploaded or waiting for a connection on this device. */
+export function hasPendingConversationSend(qc: QueryClient, orgId: string, channelId: string): boolean {
+  return (
+    qc.isMutating({ mutationKey: sendingKey(orgId, channelId) }) > 0 ||
+    outbox.of(orgId).some((message) => message.channelId === channelId)
+  );
+}
+
 /** `usePostMessage`'s mutation, for a `MutationObserver` outside React (tests). */
 export function postMessageMutation(
   api: ApiClient,
@@ -3112,6 +3122,7 @@ export function postMessageMutation(
 ) {
   const key = keys.messages(orgId, channelId);
   return mutationOptions({
+    mutationKey: sendingKey(orgId, channelId),
     meta: { silent: true },
     // Always tried: paused while the browser says offline, it would stay "enviando…" (and out of the outbox) until an
     // `online` event a sleep or a webview may never fire. Offline it fails at once and waits in the outbox instead.
@@ -5533,13 +5544,16 @@ export const useAgentConversations = (orgId: string) => useQuery(conversationsQu
 /** Local and remote mutations can cross in flight. Never roll a restored chat back into the trash. */
 export function cacheAgentConversation(qc: QueryClient, orgId: string, room: AgentConversation) {
   const queryKey = keys.conversations(orgId);
-  void qc.cancelQueries({ queryKey, exact: true });
+  const crossed = qc.isFetching({ queryKey, exact: true }) > 0;
+  if (crossed) void qc.cancelQueries({ queryKey, exact: true });
   qc.setQueryData<AgentConversations>(queryKey, (old) => {
     const previous = old?.conversations.find((c) => c.channelId === room.channelId);
     if (previous && previous.revision > room.revision) return old;
     const others = (old?.conversations ?? []).filter((c) => c.channelId !== room.channelId);
     return { enabled: old?.enabled ?? false, conversations: [room, ...others] };
   });
+  // The cancelled request may have carried a change made from another device.
+  if (crossed) void qc.invalidateQueries({ queryKey, exact: true });
 }
 
 function updateConversation(

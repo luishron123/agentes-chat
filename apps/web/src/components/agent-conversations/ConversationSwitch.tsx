@@ -45,7 +45,7 @@ export function ConversationSwitch({
           aria-haspopup="dialog"
           aria-label={t("conversation.switch", { name: title })}
         >
-          <span className="chat-switch__title">{title}</span>
+          <span className="chat-switch__title ac-chip__text">{title}</span>
           {otherUnread && <Unread />}
           <Icon name="chevronDown" size={14} />
         </Button>
@@ -59,7 +59,7 @@ export function ConversationSwitch({
         params={{ orgId, channelId: room.channelId }}
         onClick={() => markOpen(room.channelId)}
       >
-        <span className="chat-switch__title">{title}</span>
+        <span className="chat-switch__title ac-chip__text">{title}</span>
         {room.unread > 0 && <Unread />}
       </Link>
     ) : (
@@ -110,11 +110,12 @@ export function ChatTools({ children }: { children: ReactNode }) {
   const tray = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!expanded) return;
+    const inside = (node: Node) => tray.current?.contains(node) || trigger.current?.contains(node);
     const away = (event: Event) => {
-      if (event.target instanceof Node && !tray.current?.contains(event.target)) setExpanded(false);
+      if (event.target instanceof Node && !inside(event.target)) setExpanded(false);
     };
     const onEscapeKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented && tray.current?.contains(event.target as Node)) {
+      if (event.key === "Escape" && !event.defaultPrevented && inside(event.target as Node)) {
         setExpanded(false);
         trigger.current?.focus();
       }
@@ -129,7 +130,7 @@ export function ChatTools({ children }: { children: ReactNode }) {
     };
   }, [expanded]);
   return (
-    <div className="chat-tools" ref={tray} data-open={expanded || undefined}>
+    <>
       <Button
         ref={trigger}
         aria-label={t("conversation.tools")}
@@ -139,14 +140,14 @@ export function ChatTools({ children }: { children: ReactNode }) {
         aria-controls={id}
         aria-expanded={expanded}
         className="channel__icon chat-tools__trigger"
-        icon="menu"
+        icon="settings"
         variant="ghost"
         onClick={() => setExpanded((open) => !open)}
       />
-      <div id={id} className="channel__acts">
+      <div id={id} className="channel__acts chat-tools" ref={tray} data-open={expanded || undefined}>
         {children}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -211,7 +212,7 @@ export function ConversationBranch({
                 {c.unread > 0 && <Unread />}
               </Link>
             ))}
-            <Button variant="ghost" size="sm" onClick={manage} aria-haspopup="dialog" icon="more">
+            <Button variant="ghost" size="sm" onClick={manage} aria-haspopup="dialog" icon="message">
               {t("conversation.all")}
             </Button>
           </>

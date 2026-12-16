@@ -110,6 +110,9 @@
   "conversation.go": {
     "value": "Open conversation"
   },
+  "conversation.sending": {
+    "value": "Wait for the message to finish sending. If you’re offline, reconnect first."
+  },
   "reviewTools.missingModel": {
     "value": "{{model}} (not listed)"
   },

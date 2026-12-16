@@ -1399,7 +1399,9 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       messages: async (orgId, channelId, options = {}) => {
         const path = `${org(orgId)}/channels/${enc(channelId)}/messages`;
         const { threadId, before, after, around, limit, onCards } = options;
-        const query = { threadId, before, after, around, limit, include: onCards ? "cards" : undefined };
+        const include =
+          [onCards && "cards", options.includeReplies && "replies"].filter(Boolean).join(",") || undefined;
+        const query = { threadId, before, after, around, limit, include };
         const { messages, cards } = await request<{ messages: Message[]; cards?: MessageCards }>(path, { query });
         steerStore.seed(channelId, messages);
         if (cards) onCards?.(cards);

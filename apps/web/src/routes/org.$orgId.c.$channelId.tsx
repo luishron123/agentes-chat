@@ -2,7 +2,7 @@ import { isPaidReturn } from "@agenteschat/client/lib/billing";
 import { createFileRoute } from "@tanstack/react-router";
 import { panelSearch } from "@/lib/open-param";
 import { prefetchChannel } from "@/lib/prefetch";
-import { ChannelPage } from "@/pages/ChannelPage";
+import { ConversationAddress } from "@/pages/ConversationAddress";
 
 /**
  * A channel; `?m={messageId}` (from "Copiar link") opens it at that message;
@@ -30,6 +30,13 @@ export const Route = createFileRoute("/org/$orgId/c/$channelId")({
     ),
   component: function Channel() {
     const { m, adjust } = Route.useSearch();
-    return <ChannelPage channelId={Route.useParams().channelId} focusMessageId={m} adjustThreadId={adjust} />;
+    return (
+      <ConversationAddress
+        key={Route.useParams().channelId}
+        channelId={Route.useParams().channelId}
+        focusMessageId={m}
+        adjustThreadId={adjust}
+      />
+    );
   },
 });

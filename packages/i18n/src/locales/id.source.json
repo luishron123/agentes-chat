@@ -1,4 +1,115 @@
 {
+  "conversation.main": {
+    "value": "Main"
+  },
+  "conversation.all": {
+    "value": "All conversations"
+  },
+  "conversation.create": {
+    "value": "New conversation"
+  },
+  "conversation.name": {
+    "value": "Conversation name"
+  },
+  "conversation.placeholder": {
+    "value": "Optional, for example Storyboard"
+  },
+  "conversation.defaultName": {
+    "value": "Conversation {{number}}"
+  },
+  "conversation.explain": {
+    "value": "The same agent starts with a separate history and working folder. Its settings stay the same."
+  },
+  "conversation.start": {
+    "value": "Create conversation"
+  },
+  "conversation.rename": {
+    "value": "Rename"
+  },
+  "conversation.archive": {
+    "value": "Archive"
+  },
+  "conversation.archiveNote": {
+    "value": "You can read the history and restore this conversation later."
+  },
+  "conversation.archived": {
+    "value": "Archived"
+  },
+  "conversation.restore": {
+    "value": "Restore"
+  },
+  "conversation.restoreNote": {
+    "value": "This conversation will return to the list with its history."
+  },
+  "conversation.trash": {
+    "value": "Move to trash"
+  },
+  "conversation.trashNote": {
+    "value": "You can restore it from the trash. The main conversation stays as it is."
+  },
+  "conversation.bin": {
+    "value": "Trash"
+  },
+  "conversation.search": {
+    "value": "Find a conversation"
+  },
+  "conversation.noResults": {
+    "value": "No conversations found."
+  },
+  "conversation.options": {
+    "value": "Options for {{name}}"
+  },
+  "conversation.switch": {
+    "value": "Switch conversation, now in {{name}}"
+  },
+  "conversation.unread": {
+    "value": "Unread messages"
+  },
+  "conversation.expand": {
+    "value": "Show conversations"
+  },
+  "conversation.collapse": {
+    "value": "Hide conversations"
+  },
+  "conversation.tools": {
+    "value": "Conversation tools"
+  },
+  "conversation.readOnly": {
+    "value": "Archived conversation. Restore it to reply or open attachments."
+  },
+  "conversation.earlier": {
+    "value": "Load earlier messages"
+  },
+  "conversation.attachment": {
+    "value": "Attachment"
+  },
+  "conversation.replies": {
+    "value": "View replies ({{number}})"
+  },
+  "conversation.invalidTitle": {
+    "value": "Use a single line of up to 80 characters."
+  },
+  "conversation.busy": {
+    "value": "Work is still in progress. Wait for it to finish and try again."
+  },
+  "conversation.call": {
+    "value": "End the call before closing this conversation."
+  },
+  "conversation.approval": {
+    "value": "Answer the pending question or approval first."
+  },
+  "conversation.scheduled": {
+    "value": "Resolve the scheduled return before closing this conversation."
+  },
+  "conversation.stale": {
+    "value": "This conversation changed elsewhere. Open the list again."
+  },
+  "conversation.failed": {
+    "value": "Could not save the change. Try again."
+  },
+  "conversation.go": {
+    "value": "Open conversation"
+  },
   "reviewTools.missingModel": {
     "value": "{{model}} (not listed)"
   },

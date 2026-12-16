@@ -1297,6 +1297,7 @@ export interface ApiClient {
         after?: string;
         around?: string;
         limit?: number;
+        includeReplies?: boolean;
         /** Also what the page's cards show (`include=cards`), handed here before the messages return. */
         onCards?: (cards: MessageCards) => void;
       },

@@ -15,6 +15,7 @@ import {
   agentWorkingIn,
   MISSIONS_WAITING_COUNT,
   runningAgents,
+  useAgentConversations,
   useAgentGroups,
   useAgentStatuses,
   useAllInvitations,
@@ -35,6 +36,7 @@ import {
   useTasksUnread,
   useUnreadThreads,
 } from "@agenteschat/client";
+import { roomsByAgent } from "@agenteschat/client/lib/agent-conversations";
 import { ownsAgentAs } from "@agenteschat/client/lib/agent-owner";
 import { WORK_TICK_MS, workForConversation, workLine } from "@agenteschat/client/lib/agent-work";
 import {
@@ -169,6 +171,7 @@ import { AgentAvatar } from "./AgentAvatar";
 import { AgentWorkLine } from "./AgentWorkLine";
 import { AgoraButton } from "./Agora";
 import { ArchivedChannelsDialog } from "./ArchivedChannelsDialog";
+import { ConversationBranch } from "./agent-conversations/ConversationSwitch";
 import { AppStoreLink } from "./app-store-context";
 import { FeedbackMark } from "./arrival/FeedbackDialog";
 import { MenuEntries } from "./DesktopMenus";
@@ -450,6 +453,18 @@ export const Sidebar = memo(function Sidebar() {
   const hiddenAgents = useMemo(() => hiddenAgentIds(org, dir.agents), [org, dir.agents]);
   useUnreadTitle(orgId, hiddenAgents);
   const dms = useDms(orgId);
+  const rooms = useAgentConversations(orgId).data?.conversations;
+  const byAgent = useMemo(() => roomsByAgent(rooms), [rooms]);
+  const withRooms = (id: string, row: ReactNode) => {
+    const group = byAgent.get(id);
+    return !rail && group?.length ? (
+      <ConversationBranch key={id} rooms={group} agentId={id}>
+        {row}
+      </ConversationBranch>
+    ) : (
+      row
+    );
+  };
   const dmChannels = new Set((dms.data ?? []).map((d) => d.channelId));
   // Hover, focus, or pointerdown loads the full conversation (and AgentSidebar for agent DMs) with 0ms delay.
   const qc = useQueryClient();
@@ -547,19 +562,22 @@ export const Sidebar = memo(function Sidebar() {
           </div>
         )}
       >
-        <AgentRow
-          agent={a}
-          arrival={arrivalProps(arrivedAgents, a.id)}
-          unread={unread}
-          waitingFor={waitingFor.get(a.id)}
-          noInternet={noInternet.get(a.id)}
-          live={busy.has(a.id) || waits.has(a.id) || waitingFor.has(a.id) || noInternet.has(a.id) || unread > 0}
-          dm={dm}
-          onPrefetch={() => prefetchAgentDm(a.id)}
-          onOpen={() => markOpen(dm?.channelId ?? a.id)}
-          drag={opts.move}
-          rail={rail}
-        />
+        {withRooms(
+          a.id,
+          <AgentRow
+            agent={a}
+            arrival={arrivalProps(arrivedAgents, a.id)}
+            unread={unread}
+            waitingFor={waitingFor.get(a.id)}
+            noInternet={noInternet.get(a.id)}
+            live={busy.has(a.id) || waits.has(a.id) || waitingFor.has(a.id) || noInternet.has(a.id) || unread > 0}
+            dm={dm}
+            onPrefetch={() => prefetchAgentDm(a.id)}
+            onOpen={() => markOpen(dm?.channelId ?? a.id)}
+            drag={opts.move}
+            rail={rail}
+          />,
+        )}
       </ErrorBoundary>
     );
   };
@@ -683,15 +701,17 @@ export const Sidebar = memo(function Sidebar() {
     channels: channelsPart,
     agents: (dir.loading || rightHand || team.length > 0 || createAgentItem.length > 0) && (
       <div className="sidebar__group sidebar__agents-plain">
-        {rightHand && (
-          <RightHandRow
-            agent={rightHand}
-            last={rightHandDm?.lastMessage}
-            unread={rightHandDm?.unread ?? 0}
-            onPrefetch={() => prefetchAgentDm(rightHand.id)}
-            onOpen={() => rightHandDm && markOpen(rightHandDm.channelId)}
-          />
-        )}
+        {rightHand &&
+          withRooms(
+            rightHand.id,
+            <RightHandRow
+              agent={rightHand}
+              last={rightHandDm?.lastMessage}
+              unread={rightHandDm?.unread ?? 0}
+              onPrefetch={() => prefetchAgentDm(rightHand.id)}
+              onOpen={() => rightHandDm && markOpen(rightHandDm.channelId)}
+            />,
+          )}
         {dir.loading && team.length === 0 && <SidebarSkeleton count={2} avatar label={t("common.loadingList")} />}
         {ownAgents.top.map((a) => agentRow(a))}
         {ownAgents.top.length > 0 && ownAgents.rest.length > 0 && <hr className="sidebar__pins-end" />}
@@ -774,22 +794,21 @@ export const Sidebar = memo(function Sidebar() {
   }, 0);
   /** A person or an agent of Mensagens diretas: the right hand's own row, an agent's, a person's. */
   const dmRowOf = (l: (typeof dmRows)[number]) =>
-    l.agent ? (
-      l.agent === rightHand ? (
-        <RightHandRow
-          key={l.id}
-          agent={l.agent}
-          last={rightHandDm?.lastMessage}
-          unread={rightHandDm?.unread ?? 0}
-          onPrefetch={() => prefetchAgentDm(rightHand.id)}
-          onOpen={() => rightHandDm && markOpen(rightHandDm.channelId)}
-        />
-      ) : (
-        agentRow(l.agent)
-      )
-    ) : (
-      l.member && personRow(l.member)
-    );
+    l.agent
+      ? l.agent === rightHand
+        ? withRooms(
+            l.id,
+            <RightHandRow
+              key={l.id}
+              agent={l.agent}
+              last={rightHandDm?.lastMessage}
+              unread={rightHandDm?.unread ?? 0}
+              onPrefetch={() => prefetchAgentDm(rightHand.id)}
+              onOpen={() => rightHandDm && markOpen(rightHandDm.channelId)}
+            />,
+          )
+        : agentRow(l.agent)
+      : l.member && personRow(l.member);
   // Shrunk to its column, a team's sidebar keeps its conversations under the tools, as a personal one's rail does:
   // Favoritos, the channels by their initials, Mensagens diretas; the counts stay on the faces.
   const railList = !personal && rail && (

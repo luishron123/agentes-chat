@@ -1,5 +1,6 @@
 import type { SearchHit, SearchKind, SearchSort } from "@agenteschat/client";
-import { useChannels, useDms, useSearch } from "@agenteschat/client";
+import { useAgentConversations, useChannels, useDms, useSearch } from "@agenteschat/client";
+import { roomName } from "@agenteschat/client/lib/agent-conversations";
 import {
   formatSearch,
   hasSearch,
@@ -69,14 +70,22 @@ export function useWorkspaceSearch(lazy = false) {
   const { org, me } = useOrg();
   const channels = useChannels(org.id);
   const dms = useDms(org.id);
+  const named = useAgentConversations(org.id).data?.conversations;
   const dir = useDirectory(org.id);
   const words = useMemo(() => searchWords(t), [t]);
   const places = useMemo<SearchPlace[]>(
     () => [
       ...(channels.data ?? []).filter((c) => c.isMember).map((c) => ({ id: c.id, name: c.name })),
       ...(dms.data ?? []).map((d) => ({ id: d.channelId, name: d.with.name, dm: true })),
+      ...(named ?? [])
+        .filter((c) => c.state === "active")
+        .map((c) => ({
+          id: c.channelId,
+          name: [dir.anyAgent(c.agentId)?.name, roomName(t, c)].filter(Boolean).join(" · "),
+          dm: true,
+        })),
     ],
-    [channels.data, dms.data],
+    [channels.data, dms.data, named, dir.anyAgent, t],
   );
   const directory = useMemo<SearchDirectory>(
     () => ({

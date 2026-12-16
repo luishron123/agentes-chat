@@ -1,5 +1,6 @@
 import {
   type Agent,
+  type AgentConversations,
   type ApiClient,
   agentAccessQuery,
   agentDetailQuery,
@@ -11,6 +12,7 @@ import {
   channelsQuery,
   channelThreadsQuery,
   consultationsQuery,
+  conversationsQuery,
   type DirectMessage,
   dmsQuery,
   followUpsQuery,
@@ -60,6 +62,7 @@ export function prefetchShell(qc: QueryClient, api: ApiClient, orgId: string) {
     void qc.prefetchQuery(rolesQuery(api, orgId));
   }
   // A channel in a sector (ADR 0240) would show under Canais until the sectors are in.
+  if (api.dms.conversations) void qc.prefetchQuery(conversationsQuery(api, orgId));
   void qc.prefetchQuery(agentGroupsQuery(api, orgId));
   void qc.prefetchQuery(sidebarItemsQuery(api, orgId));
 }
@@ -127,6 +130,12 @@ export function prefetchChannel(
   opening?: AbortSignal,
 ) {
   preloadConversationChunk("channel");
+  const catalog = qc.getQueryData<AgentConversations>(keys.conversations(orgId));
+  const named = catalog?.conversations.find((c) => c.channelId === channelId);
+  if (named) {
+    if (named.state === "active") prefetchConversation(qc, api, orgId, channelId, opening, named.agentId);
+    return;
+  }
   const channels = qc.getQueryData<Channel[]>(keys.channels(orgId));
   if (channels) {
     if (channels.some((c) => c.id === channelId && c.isMember))

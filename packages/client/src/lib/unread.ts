@@ -1,4 +1,4 @@
-import type { Channel, DirectMessage } from "../api/types";
+import type { AgentConversation, Channel, DirectMessage } from "../api/types";
 import { hiddenDm } from "./audience";
 
 /** A channel looks unread (the pill, its name in full ink): something new I haven't muted. */
@@ -14,8 +14,11 @@ export function unreadTotal(
   channels: readonly Pick<Channel, "isMember" | "mentionCount">[],
   dms: readonly Pick<DirectMessage, "unread" | "with">[],
   hiddenAgents?: ReadonlySet<string>,
+  rooms?: readonly AgentConversation[],
 ): number {
   let total = 0;
+  for (const c of rooms ?? [])
+    if (c.state === "active" && !hiddenAgents?.has(c.agentId)) total += Math.max(0, c.unread);
   for (const d of dms) if (!hiddenDm(d, hiddenAgents)) total += Math.max(0, d.unread);
   for (const c of channels) if (c.isMember) total += Math.max(0, c.mentionCount ?? 0);
   return total;

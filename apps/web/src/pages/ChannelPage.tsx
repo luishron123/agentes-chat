@@ -4,6 +4,7 @@
 
 import type {
   Agent,
+  AgentConversations,
   AgentQuestion,
   ArtifactRef,
   Channel,
@@ -606,6 +607,8 @@ export interface ChannelChrome {
   composerTarget?: string;
   /** A DM with this agent: it answers every message (optimistic "pensando…" is allowed). */
   dmAgentId?: string;
+  /** An extra conversation never consumes the draft addressed only to the agent's primary DM. */
+  named?: boolean;
   /** A DM with this person: their face on my latest message once they read it. */
   dmPersonId?: string;
   /** The agent won't answer me: the composer is off and says why ("O Theo só responde a Walter."). */
@@ -1088,7 +1091,7 @@ function ChannelView({
   useOpenedConversation(channel.id, thread?.id);
   const sendIntent = useIntentSender(channel.id, thread?.id);
   // ⌘K "Pedir a um agente" leaves the text for this DM's composer.
-  const draftKey = chrome?.dmAgentId ? `agent:${chrome.dmAgentId}` : null;
+  const draftKey = chrome?.dmAgentId && !chrome.named ? `agent:${chrome.dmAgentId}` : null;
   // What I typed and didn't send stays in this browser: switching conversations or reloading keeps it. Only the box
   // reads it as it changes (`DraftComposer`): a key typed never draws this view.
   const draft = useComposerDraft(
@@ -1895,8 +1898,15 @@ function ChannelView({
     // unread boundary from the sidebar's cache before this visit marks the conversation read.
     const current = qc.getQueryData<Channel[]>(keys.channels(org.id))?.find((c) => c.id === channel.id) ?? channel;
     const dm = qc.getQueryData<DirectMessage[]>(keys.dms(org.id))?.find((d) => d.channelId === channel.id) ?? dmRead;
-    const unread = current.unreadCount ?? dm?.unread ?? 0;
-    return opensAtLastRead(org.chatPrefs, unread) ? { at: current.lastReadAt ?? dm?.lastReadAt } : null;
+    const named = chrome?.named
+      ? qc
+          .getQueryData<AgentConversations>(keys.conversations(org.id))
+          ?.conversations.find((c) => c.channelId === channel.id)
+      : undefined;
+    const unread = named?.unread ?? current.unreadCount ?? dm?.unread ?? 0;
+    return opensAtLastRead(org.chatPrefs, unread)
+      ? { at: named?.lastReadAt ?? current.lastReadAt ?? dm?.lastReadAt }
+      : null;
   };
   const [readFrom, setReadFrom] = useState(() => (place.saved ? null : computeReadFrom()));
   const computeReadFromRef = useRef(computeReadFrom);

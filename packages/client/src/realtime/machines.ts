@@ -523,6 +523,7 @@ export function applyWorkspaceEvent(qc: QueryClient, orgId: string, event: { typ
     // A new agent's face: the statuses' own poll waits minutes while the socket is open.
     readList(qc, `${orgId}:status:agents`, { queryKey: keys.agentStatus(orgId) });
     readList(qc, `${orgId}:dms`, { queryKey: keys.dms(orgId) });
+    readList(qc, `${orgId}:agent-conversations`, { queryKey: keys.conversations(orgId) });
     readList(qc, `${orgId}:team`, { queryKey: keys.team(orgId) });
     readList(qc, `${orgId}:overview`, { queryKey: keys.overview(orgId) });
     // Each channel's roster names them too, and so does an agent's open page.
@@ -535,6 +536,7 @@ export function applyWorkspaceEvent(qc: QueryClient, orgId: string, event: { typ
   if (event.type === "channels.changed") {
     readList(qc, `${orgId}:channels`, { queryKey: keys.channels(orgId) });
     readList(qc, `${orgId}:dms`, { queryKey: keys.dms(orgId) });
+    readList(qc, `${orgId}:agent-conversations`, { queryKey: keys.conversations(orgId) });
     refreshChannelMembers(qc, orgId);
     readList(qc, `${orgId}:agent-channels`, { predicate: (q) => isAgentPart(q.queryKey, orgId, "channels") });
     return true;
@@ -552,6 +554,7 @@ export function applyWorkspaceEvent(qc: QueryClient, orgId: string, event: { typ
       keys.agents(orgId),
       keys.routines(orgId),
       keys.channels(orgId),
+      keys.conversations(orgId),
       // Under `invitations`: the ones sent (one accepted leaves them) and the requests to join.
       keys.invitations(orgId),
     ])

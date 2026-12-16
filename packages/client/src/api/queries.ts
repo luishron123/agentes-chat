@@ -114,6 +114,8 @@ import type {
   AgentAction,
   AgentAudience,
   AgentComputer,
+  AgentConversation,
+  AgentConversations,
   AgentDatabase,
   AgentDatabaseInput,
   AgentDetail,
@@ -5514,6 +5516,51 @@ export function useDeleteChannel(orgId: string) {
 
 // ── Direct messages ─────────────────────────────────────────────────────────
 
+const NO_CONVERSATIONS: AgentConversations = { enabled: false, conversations: [] };
+
+/** Names and read marks only. One shared index per workspace, never one request per agent or switch. */
+export const conversationsQuery = (api: ApiClient, orgId: string) =>
+  queryOptions({
+    queryKey: keys.conversations(orgId),
+    queryFn: () => api.dms.conversations?.(orgId) ?? Promise.resolve(NO_CONVERSATIONS),
+    staleTime: 60_000,
+    retry: false,
+    refetchOnMount: false,
+    ...BACK_TO_TAB,
+  });
+export const useAgentConversations = (orgId: string) => useQuery(conversationsQuery(useApi(), orgId));
+
+/** Local and remote mutations can cross in flight. Never roll a restored chat back into the trash. */
+export function cacheAgentConversation(qc: QueryClient, orgId: string, room: AgentConversation) {
+  const queryKey = keys.conversations(orgId);
+  void qc.cancelQueries({ queryKey, exact: true });
+  qc.setQueryData<AgentConversations>(queryKey, (old) => {
+    const previous = old?.conversations.find((c) => c.channelId === room.channelId);
+    if (previous && previous.revision > room.revision) return old;
+    const others = (old?.conversations ?? []).filter((c) => c.channelId !== room.channelId);
+    return { enabled: old?.enabled ?? false, conversations: [room, ...others] };
+  });
+}
+
+function updateConversation(
+  qc: QueryClient,
+  orgId: string,
+  id: string,
+  apply: (c: AgentConversation) => AgentConversation,
+) {
+  const key = keys.conversations(orgId);
+  const old = qc.getQueryData<AgentConversations>(key);
+  const previous = old?.conversations.find((c) => c.channelId === id);
+  if (!old || !previous) return false;
+  const next = apply(previous);
+  if (next !== previous)
+    patchList<AgentConversations>(qc, key, () => ({
+      ...old,
+      conversations: old.conversations.map((c) => (c === previous ? next : c)),
+    }));
+  return true;
+}
+
 export const dmsQuery = (api: ApiClient, orgId: string) =>
   queryOptions({
     queryKey: keys.dms(orgId),
@@ -9422,6 +9469,7 @@ export function useMarkChannelRead(orgId: string) {
     mutationFn: (channelId: string) => api.dms.markRead(orgId, channelId),
     onMutate: (channelId) => clearUnread(qc, orgId, channelId),
     onError: () => {
+      void qc.invalidateQueries({ queryKey: keys.conversations(orgId) });
       void qc.invalidateQueries({ queryKey: keys.channels(orgId) });
       void qc.invalidateQueries({ queryKey: keys.dms(orgId) });
     },
@@ -9502,6 +9550,25 @@ export function addDm(qc: QueryClient, orgId: string, dm: DirectMessage) {
  */
 function clearUnread(qc: QueryClient, orgId: string, channelId: string, lastReadAt?: string): boolean {
   let after = false;
+  const named = updateConversation(qc, orgId, channelId, (c) => {
+    if (lastReadAt && c.lastReadAt && lastReadAt < c.lastReadAt) return c;
+    if (lastReadAt && c.unread && c.lastActivityAt > lastReadAt) {
+      readOncePerBurst(
+        `${orgId}:conversation-reads`,
+        () => void qc.invalidateQueries({ queryKey: keys.conversations(orgId) }),
+      );
+      return c;
+    }
+    return !c.unread && (!lastReadAt || c.lastReadAt === lastReadAt)
+      ? c
+      : { ...c, unread: 0, lastReadAt: lastReadAt ?? c.lastReadAt };
+  });
+  if (named) {
+    const queryKey = keys.conversations(orgId);
+    if (qc.isFetching({ queryKey }))
+      readOncePerBurst(`${orgId}:conversation-reads`, () => void qc.invalidateQueries({ queryKey }));
+    return false;
+  }
   const past = (line: { id: string; createdAt: string } | null | undefined) =>
     Boolean(lastReadAt && line && landedAfter(line, Date.parse(lastReadAt)));
   patchList<Channel[]>(qc, keys.channels(orgId), (list) => {
@@ -9923,7 +9990,21 @@ export function applyUnreadEvent(qc: QueryClient, orgId: string, event: { type: 
     if (!openScreens.get(qc)?.has(`${orgId}:${e.channelId}`))
       void qc.invalidateQueries({ queryKey: ["org", orgId, "channel", e.channelId], refetchType: "none" });
     // Its line goes into the list's row; without one (or when the list can't tell), the list reads once per burst.
-    if (!patchConversationRow(qc, orgId, e)) {
+    const named = updateConversation(qc, orgId, e.channelId, (c) => {
+      const line = e.message;
+      if (!line || c.state !== "active" || line.createdAt <= c.lastActivityAt) return c;
+      const unread = line.counts && (!c.lastReadAt || landedAfter(line, Date.parse(c.lastReadAt)));
+      return { ...c, lastActivityAt: line.createdAt, unread: c.unread + (unread ? 1 : 0) };
+    });
+    if (named) {
+      // A thread, a replay or a reply placed before a newer line may need the server's count.
+      if (!openScreens.get(qc)?.has(`${orgId}:${e.channelId}`) || e.threadId) {
+        readOncePerBurst(
+          `${orgId}:conversation-reads`,
+          () => void qc.invalidateQueries({ queryKey: keys.conversations(orgId) }),
+        );
+      }
+    } else if (!patchConversationRow(qc, orgId, e)) {
       if (e.dm) readOncePerBurst(`${orgId}:dms`, () => void qc.invalidateQueries({ queryKey: keys.dms(orgId) }));
       else readOncePerBurst(`${orgId}:channels`, () => void qc.invalidateQueries({ queryKey: keys.channels(orgId) }));
     }
@@ -9947,6 +10028,16 @@ export function applyUnreadEvent(qc: QueryClient, orgId: string, event: { type: 
   } else if (e.type === "channel.muted") setMuted(qc, orgId, e.channelId, e.muted);
   else if (e.type === "chat.prefs") putChatPrefs(qc, orgId, e.chatPrefs);
   else if (e.type === "thread.read") {
+    if (
+      qc
+        .getQueryData<AgentConversations>(keys.conversations(orgId))
+        ?.conversations.some((c) => c.channelId === e.channelId)
+    ) {
+      readOncePerBurst(
+        `${orgId}:conversation-reads`,
+        () => void qc.invalidateQueries({ queryKey: keys.conversations(orgId) }),
+      );
+    }
     clearThreadUnread(qc, orgId, e.threadId);
     refreshThreadUnread(qc, orgId);
   } else if (e.type === "surface_link.changed") void qc.invalidateQueries({ queryKey: keys.surfaceLinks });

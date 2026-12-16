@@ -1979,6 +1979,8 @@ export interface ReviewItem {
 }
 
 export interface Message {
+  /** Thread size on read-only history pages requested with include=replies. */
+  replies?: { count: number };
   id: string;
   channelId: string;
   threadId: string | null;

@@ -918,3 +918,86 @@ test("an idle socket whose session ended is closed by its replica's one check of
     await Promise.race([fast.stop(true), Bun.sleep(500)]);
   }
 });
+
+test("two windows of one person hear the right chat, and an unrelated member gets neither private activity nor replies", async () => {
+  const owner = browser(t);
+  await signUp(owner, "coordinator@example.com");
+  const { orgId, agentId } = await seedOrg(owner);
+  const member = await joinByInvitation(t, owner, orgId, "member@example.com");
+  const url = `/api/app/organizations/${orgId}`;
+  const room = async (title: string) => {
+    const result = await owner(`${url}/agent-conversations`, {
+      json: { title, agentId, requestId: crypto.randomUUID() },
+    });
+    expect(result.status).toBe(200);
+    return ((await result.json()) as { channelId: string }).channelId;
+  };
+  const a = await room("Red");
+  const b = await room("Blue");
+  const open = (person: typeof owner) => connect(wsUrl(orgId), { origin: ORIGIN, cookie: person.cookie() });
+  const left = open(owner);
+  const right = open(owner);
+  const outside = open(member);
+  const clients = [left, right, outside];
+  const activity = (f: Record<string, unknown>, id: string) => {
+    const e = f.event as
+      | { type?: string; channelId?: string; message?: { id: string; last?: { authorId?: string } } }
+      | undefined;
+    return f.scope === "user" &&
+      e?.type === "channel.activity" &&
+      e.channelId === id &&
+      e.message?.last?.authorId === agentId
+      ? e.message.id
+      : null;
+  };
+  try {
+    await Promise.all(clients.map((c) => c.next((f) => f.type === "ready")));
+    for (const [view, channelId] of [
+      [left, a],
+      [right, b],
+      [outside, a],
+      [outside, b],
+    ] as const) {
+      view.send({ type: "subscribe", channelId });
+      const result = await view.next(
+        (f) => f.channelId === channelId && (f.type === "subscribed" || f.type === "error"),
+      );
+      if (view === outside) expect(result).toMatchObject({ type: "error", code: "not_found" });
+      else expect(result.type).toBe("subscribed");
+    }
+    // Same agent and identical answer. The message id, not its words, identifies each delivery.
+    const delivered = new Set<string>();
+    for (const [id, active, other, body] of [
+      [b, right, left, "Blue request"],
+      [a, left, right, "Red request"],
+    ] as const) {
+      const res = await owner(`${url}/channels/${id}/messages`, { json: { body } });
+      expect(res.status).toBe(201);
+      await t.drain();
+      const frame = await active.next(
+        (f) => f.channelId === id && (f.event as { type: string })?.type === "message.handled",
+      );
+      expect(frame).toMatchObject({ event: { agentId, status: "done" } });
+      const replies = active.frames.filter((f) => {
+        const event = f.event as { type: string; message?: { author: { type: string } } } | undefined;
+        return f.channelId === id && event?.type === "message.created" && event.message?.author.type === "agent";
+      });
+      expect(replies).toHaveLength(1);
+      const reply = (replies[0]?.event as { messageId: string } | undefined)?.messageId;
+      if (!reply) throw new Error("Missing delivery id");
+      delivered.add(reply);
+      for (const client of [active, other]) {
+        const notice = await client.next((f) => Boolean(activity(f, id)));
+        expect(activity(notice, id)).toBe(reply);
+      }
+      expect(other.frames.some((f) => f.type === "event" && f.channelId === id)).toBeFalse();
+    }
+    expect(delivered.size).toBe(2);
+    const unrelated = JSON.stringify(outside.frames.filter((f) => f.type === "event"));
+    for (const word of ["Red request", "Blue request", "Hello there", ...delivered])
+      expect(unrelated).not.toContain(word);
+    expect(outside.frames.some((f) => activity(f, a) || activity(f, b))).toBeFalse();
+  } finally {
+    for (const c of clients) c.ws.close();
+  }
+}, 30000);

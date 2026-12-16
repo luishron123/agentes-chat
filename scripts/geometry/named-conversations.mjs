@@ -17,6 +17,44 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
     await message(room.marker).waitFor();
     await body.waitFor();
   };
+  // A freshly mounted thread has a layout box even while the panel is sliding in or its rows are transparent.
+  // Check the actual words at a point in the viewport, including after restoring a deep link.
+  const visibleDelivery = async () => {
+    const target = page.locator(`.thread-panel:visible .ac-msg[data-message-id="${b.delivery}"]`);
+    await target
+      .getByText(/A sala comporta seis/)
+      .first()
+      .waitFor();
+    await page.waitForFunction(
+      (id) => {
+        for (const row of document.querySelectorAll(`.thread-panel .ac-msg[data-message-id="${id}"]`)) {
+          if (!row.getClientRects().length) continue;
+          const words = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+          for (let text = words.nextNode(); text; text = words.nextNode()) {
+            if (!text.data.includes("A sala comporta seis")) continue;
+            let opacity = 1;
+            for (let el = text.parentElement; el; el = el.parentElement) {
+              const style = getComputedStyle(el);
+              opacity *= Number(style.opacity);
+              if (style.visibility === "hidden") opacity = 0;
+            }
+            if (opacity < 0.9) continue;
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            for (const box of range.getClientRects()) {
+              if (!box.width || !box.height) continue;
+              const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+              if (top && row.contains(top)) return true;
+            }
+          }
+        }
+        return false;
+      },
+      b.delivery,
+      { timeout: 15_000 },
+    );
+    await frame(page);
+  };
   const draftA = `Revisar o texto ${engine}`;
   const draftB = `Separar as fotos ${engine}`;
   await page.goto(chat(a), { waitUntil: "domcontentloaded", timeout: 20_000 });
@@ -68,13 +106,12 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
   await body.fill(draftB);
   assert.equal(await message(a.delivery).count(), 0);
   await message(b.threadId).locator(".thread-line").first().click();
-  await message(b.delivery).waitFor();
+  await visibleDelivery();
   assert.equal(new URL(page.url()).searchParams.get("thread"), b.threadId);
   await shot(page, `${engine}-named-thread`);
   await page.reload({ waitUntil: "domcontentloaded", timeout: 20_000 });
-  await message(b.delivery).waitFor();
-  await frame(page);
-  report(`${engine}-reloaded`, { thread: true });
+  await visibleDelivery();
+  report(`${engine}-reloaded`, { thread: true, deliveryVisible: true });
   assert.equal(await message(a.delivery).count(), 0);
   // Close the restored panel in the app, preserving its history, pending requests and warmed DM.
   const panel = page.locator(".thread-panel:visible").filter({ has: message(b.delivery) });
@@ -136,10 +173,16 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
             const start = performance.now();
             anchor.click();
             const check = () => {
-              const seen = [...document.querySelectorAll(`.ac-msg[data-message-id="${marker}"]`)].some(
-                (node) => node.getClientRects().length,
-              );
-              if (seen) resolve(Math.round(performance.now() - start));
+              const seen = [...document.querySelectorAll(`.ac-msg[data-message-id="${marker}"]`)].some((node) => {
+                const box = node.getBoundingClientRect();
+                if (!box.width || !box.height || box.bottom <= 0 || box.top >= innerHeight) return false;
+                for (let el = node; el; el = el.parentElement) {
+                  const style = getComputedStyle(el);
+                  if (style.visibility === "hidden" || Number(style.opacity) < 0.9) return false;
+                }
+                return true;
+              });
+              if (seen) requestAnimationFrame(() => resolve(Math.round(performance.now() - start)));
               else if (performance.now() - start > 4000) reject(new Error("The requested message never appeared"));
               else requestAnimationFrame(check);
             };

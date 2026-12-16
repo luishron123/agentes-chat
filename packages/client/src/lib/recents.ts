@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import type { RecentPlace } from "../api/types";
+import { roomName } from "./agent-conversations";
 import { timeAgo } from "./format";
 import type { OpenTarget } from "./notifications";
 
@@ -12,6 +13,7 @@ export function recentTarget(p: RecentPlace): OpenTarget {
   if (p.kind === "file" && p.artifactId) return { to: "/org/$orgId/drive/$fileId", params: { fileId: p.artifactId } };
   if (p.kind === "code" && p.codeSessionId)
     return { to: "/org/$orgId/code/$sessionId", params: { sessionId: p.codeSessionId } };
+  if (p.kind === "dm" && p.conversation) return { to: "/org/$orgId/c/$channelId", params: { channelId: p.channelId } };
   if (p.kind === "dm" && p.with?.type === "agent")
     return { to: "/org/$orgId/dm/agent/$agentId", params: { agentId: p.with.id } };
   if (p.kind === "dm" && p.with?.type === "person")
@@ -20,16 +22,23 @@ export function recentTarget(p: RecentPlace): OpenTarget {
 }
 
 /** A place's name: its title, `#channel`, or who a DM is with. */
-export function recentName(p: RecentPlace): string {
+function peerName(p: RecentPlace, t?: TFunction) {
+  const name = p.with?.name ?? "";
+  const chat = p.conversation;
+  if (!chat) return name;
+  return `${name} · ${t ? roomName(t, chat) : chat.title || String(chat.number)}`;
+}
+
+export function recentName(p: RecentPlace, t?: TFunction): string {
   if (p.kind === "channel") return `#${p.title ?? ""}`;
-  return p.title ?? p.with?.name ?? "";
+  return p.title ?? peerName(p, t);
 }
 
 /** What kind of place it is and where it lives: "Thread em #vendas", "Thread com Nina", "Tarefa". */
 export function recentWhere(t: TFunction, p: RecentPlace): string {
   if (p.kind !== "thread") return t(`recents.where.${p.kind}`);
   if (p.channelName) return t("recents.where.thread", { channel: p.channelName });
-  return p.with ? t("recents.where.threadDm", { name: p.with.name }) : t("recents.where.dm");
+  return p.with ? t("recents.where.threadDm", { name: peerName(p, t) }) : t("recents.where.dm");
 }
 
 /** "Você escreveu há 12 min", "Você leu há 2 h". */
@@ -86,7 +95,7 @@ export const withTold = (told: readonly string[], p: RecentPlace) =>
 
 /** "Você estava em #vendas", "Você estava conversando com Nina", "Você estava em “Preço do plano anual”". */
 export function wereAtText(t: TFunction, p: RecentPlace): string {
-  const name = recentName(p);
+  const name = recentName(p, t);
   if (p.kind === "channel") return t("recents.wereAt.channel", { name });
   return t(p.kind === "dm" ? "recents.wereAt.dm" : "recents.wereAt.titled", { name });
 }

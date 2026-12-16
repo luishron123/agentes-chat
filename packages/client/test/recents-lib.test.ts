@@ -45,6 +45,12 @@ test("each kind opens where it lives, a DM by who it is with", () => {
   const withAgent = place({ kind: "dm", title: null, with: { type: "agent", id: "a1", name: "Nina" } });
   expect(recentTarget(withAgent)).toMatchObject({ to: "/org/$orgId/dm/agent/$agentId", params: { agentId: "a1" } });
   expect(recentName(withAgent)).toBe("Nina");
+  const chat = { ...withAgent, conversation: { title: "Sketches", number: 2 } };
+  expect(recentTarget(chat)).toEqual({ to: "/org/$orgId/c/$channelId", params: { channelId: "c1" } });
+  expect(recentName(chat, t)).toBe("Nina · Sketches");
+  const thread = { ...chat, kind: "thread" as const, threadId: "r1" };
+  expect(recentTarget(thread)).toMatchObject({ params: { threadId: "r1" } });
+  expect(recentWhere(t, thread)).toContain("Nina · Sketches");
   expect(recentFace(withAgent)).toEqual({ type: "agent", id: "a1" });
 });
 

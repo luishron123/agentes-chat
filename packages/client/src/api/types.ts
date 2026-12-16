@@ -4881,6 +4881,8 @@ export interface UnreadFile {
  * task, a file or a code session.
  */
 export interface RecentPlace {
+  /** Present for a named chat and the threads inside it. Its target is the room, never the agent's default DM. */
+  conversation?: { title: string; number: number };
   kind: "channel" | "dm" | "thread" | "task" | "file" | "code";
   channelId: string;
   /** A thread's root message; null for every other kind. */

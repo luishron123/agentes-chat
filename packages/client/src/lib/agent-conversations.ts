@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import type { AgentConversation } from "../api/types";
 
-export const roomName = (t: TFunction, room?: AgentConversation) =>
+export const roomName = (t: TFunction, room?: Pick<AgentConversation, "number" | "title">) =>
   room ? room.title || t("conversation.defaultName", { number: room.number }) : t("conversation.main");
 
 /** Keep the selection in view without moving the row just clicked. */

@@ -130,7 +130,7 @@ export function ReviewsPage() {
             row.to.kind === "chat"
               ? row.to.channelId
               : row.to.kind === "notice"
-                ? row.to.item.source.channelId
+                ? (row.to.item.source.channelId ?? row.to.item.source.dmId)
                 : undefined;
           const room = rooms?.find((c) => c.channelId === target && c.state !== "trash");
           return (

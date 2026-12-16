@@ -4984,7 +4984,7 @@ export type ArtifactAudience =
    * `with`: the other participant of the DM; `gone`: an archived agent or a person who left (the DM can't open).
    * `between`: I'm not in it, the file was shared with me (ADR 0157): its sides, no `with`, no way into it.
    */
-  | { kind: "dm"; with: ArtifactAuthor | null; gone?: true; between?: ArtifactAuthor[] };
+  | { kind: "dm"; with: ArtifactAuthor | null; gone?: true; between?: ArtifactAuthor[]; named?: true };
 
 /** `GET …/artifacts-trash`: deleted files, kept for 30 days. */
 export interface TrashedArtifact extends Artifact {

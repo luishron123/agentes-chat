@@ -521,6 +521,8 @@ async function keptConversation(db: Database, orgId: string) {
       and(
         eq(messages.orgId, orgId),
         isNull(messages.deletedAt),
+        // This mail goes to workspace owners, even ones who can't open a named conversation.
+        isNull(channels.conversationId),
         sql`${messages.meta}->'noAi'->>'reason' = 'plan_hold'`,
       ),
     )

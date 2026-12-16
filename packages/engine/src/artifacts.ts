@@ -3338,7 +3338,7 @@ export type ArtifactAudience =
    * `gone`: the other side is an archived agent or a person who left, so the DM can't be opened any more. `between`:
    * the viewer isn't one of its sides (it was shared with them, ADR 0157), so no `with` and no way into it: its sides.
    */
-  | { kind: "dm"; with: ArtifactAuthor | null; gone?: true; between?: ArtifactAuthor[] };
+  | { kind: "dm"; with: ArtifactAuthor | null; gone?: true; between?: ArtifactAuthor[]; named?: true };
 
 /** What the app adds for the person viewing: may they delete it, who can see it, may they change who sees it. */
 export interface PersonArtifactFacts {
@@ -3373,7 +3373,13 @@ export async function withPersonFacts<
     ),
     channelIds.length
       ? db
-          .select({ id: channels.id, kind: channels.kind, name: channels.name, visibility: channels.visibility })
+          .select({
+            id: channels.id,
+            kind: channels.kind,
+            name: channels.name,
+            visibility: channels.visibility,
+            conversationId: channels.conversationId,
+          })
           .from(channels)
           .where(and(eq(channels.orgId, orgId), inArray(channels.id, channelIds)))
       : Promise.resolve([]),
@@ -3476,7 +3482,8 @@ export async function withPersonFacts<
         : other?.userId
           ? { type: "person", id: other.userId }
           : null;
-      return [c.id, who && !live.has(who.id) ? { kind: "dm", with: who, gone: true } : { kind: "dm", with: who }];
+      if (who && !live.has(who.id)) return [c.id, { kind: "dm", with: who, gone: true }];
+      return [c.id, { kind: "dm", with: who, ...(c.conversationId === c.id ? { named: true } : {}) }];
     }),
   );
   return list.map((a) => ({

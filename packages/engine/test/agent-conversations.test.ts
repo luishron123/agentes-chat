@@ -39,6 +39,7 @@ import {
   requireChannelAccess,
   type ToolContext,
   teamStatus,
+  withPersonFacts,
   writeNotebook,
 } from "../src";
 import { addMember, type Fixture, setup } from "./fixtures";
@@ -250,6 +251,12 @@ test("the provider, recall tools, notebook, sessions and files stay on the right
       title: marker,
       channelId: id,
       content: { kind: "document", markdown: marker },
+    });
+    const [view] = await withPersonFacts(f.db, f.owner.id, f.org.id, [file]);
+    expect(view?.audience).toEqual({
+      kind: "dm",
+      with: { type: "agent", id: f.agent.id },
+      ...(i ? { named: true } : {}),
     });
     fileIds.push(file.id);
     await drainOutbox(f.db, f.handlers);

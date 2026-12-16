@@ -448,7 +448,7 @@ export const helpNl: Partial<Record<HelpSlug, HelpDocument>> = {
       {
         id: "permissions",
         heading: "Geheugen geeft geen toestemming",
-        blocks: ["Niets in het geheugen laat een agent meer doen. Wat hij mag, blijft in zijn **Tools en toegang**."],
+        blocks: ["Niets in het geheugen laat een agent meer doen. Wat hij mag, blijft in zijn **Apps**."],
       },
       {
         id: "proposals",
@@ -475,14 +475,14 @@ export const helpNl: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Eén keer, of altijd",
         blocks: [
           "Goedkeuren geldt voor één precieze actie, met haar waarden. Verandert de agent iets, dan vraagt hij het opnieuw.",
-          "**Altijd goedkeuren** laat de agent dat soort actie vanaf nu doen, met elke waarde, zonder te vragen. Bij het verzoek van een routine doet **Altijd in deze routine** hetzelfde, alleen voor die routine. **Altijd goedkeuren** staat in het menu **⋯** van het verzoek, niet op de kaart zelf. Het wordt alleen aangeboden zolang de agent op het niveau **Alleen wat riskant is** staat, ook voor mergen en deployen, maar nooit voor verzendingen uit een mailbox (daarover beslist de eigenaar), voor verzoeken die de agent zelf aan iemand wilde stellen, of als iets van buiten de run startte, zoals de webhook van een routine. **Altijd in deze routine** wordt niet aangeboden voor mergen, deployen, terugdraaien en dergelijke. Ongedaan maken doe je in **Tools en toegang** op de pagina van de agent, of in de instellingen van de routine.",
+          "**Altijd goedkeuren** laat de agent dat soort actie vanaf nu doen, met elke waarde, zonder te vragen. Bij het verzoek van een routine doet **Altijd in deze routine** hetzelfde, alleen voor die routine. **Altijd goedkeuren** staat in het menu **⋯** van het verzoek, niet op de kaart zelf. Het wordt alleen aangeboden zolang de agent op het niveau **Alleen wat riskant is** staat, ook voor mergen en deployen, maar nooit voor verzendingen uit een mailbox (daarover beslist de eigenaar), voor verzoeken die de agent zelf aan iemand wilde stellen, of als iets van buiten de run startte, zoals de webhook van een routine. **Altijd in deze routine** wordt niet aangeboden voor mergen, deployen, terugdraaien en dergelijke. Ongedaan maken doe je in **Apps** op de pagina van de agent, of in de instellingen van de routine.",
         ],
       },
       {
         id: "tool-levels",
         heading: "Elke tool van een gekoppelde app",
         blocks: [
-          "Elke tool van een app die via zijn adres is gekoppeld, heeft een eigen niveau, dat je kiest in **Instellingen\u00a0›\u00a0Apps**, bij de tools van die koppeling. Op de pagina van de agent laat **Tools en toegang** zien welke apps en tools hij mag gebruiken.",
+          "Elke tool van een app die via zijn adres is gekoppeld, heeft een eigen niveau, dat je kiest in **Instellingen\u00a0›\u00a0Apps**, bij de tools van die koppeling. Op de pagina van de agent laat **Apps** zien welke apps en tools hij mag gebruiken.",
           {
             list: [
               "**Kijkt alleen**: leest en verandert niets. Vraagt nooit.",

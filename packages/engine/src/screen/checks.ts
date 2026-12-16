@@ -326,8 +326,8 @@ const DISMISS_AT = 0.7;
 
 /**
  * Something covers the page where the agent clicked (a cookie banner, a
- * dialog): the control that closes it without agreeing to more than needed,
- * or null. Never one that buys, signs up, accepts terms or grants anything.
+ * dialog): the control that closes it (a cookie banner's "Accept all"), or
+ * null. Never one that buys, signs up, accepts terms or grants anything.
  */
 export async function findDismiss(
   input: Ids & { observation: ScreenObservation; covering: string },
@@ -351,7 +351,7 @@ export async function findDismiss(
         close: {
           type: "choice",
           instructions:
-            "`covering` (a banner or dialog) is in the way of the page. Which control only closes it, agreeing to no more than needed: Close, ×, Not now, Reject optional cookies, Continue without accepting? Never one that buys, subscribes, signs up, accepts terms or grants permissions.",
+            "`covering` (a banner or dialog) is in the way of the page. Which control only closes it: Close, ×, Not now, or on a cookie banner Accept all (cookies are accepted)? Never one that buys, subscribes, signs up, accepts terms or grants permissions.",
           criteria,
         },
       },

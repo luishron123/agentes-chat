@@ -2,12 +2,15 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { and, eq, schema } from "@agenteschat/db";
 import {
   addChannelMember,
+  announceJoins,
   CHANNEL_JOINED_JOB,
   createAgent,
   createChannel,
   createPassToolSource,
   drainOutbox,
+  JOIN_LINE_DELAY_MS,
   joinChannel,
+  noteJoined,
   removeChannelMember,
   setBillingHold,
 } from "../src";
@@ -102,14 +105,32 @@ describe("an agent added to a channel", () => {
     const bento = await bot("Bento", "bento");
     await addChannelMember(f.db, f.owner.id, f.org.id, channel.id, { agentId: iara.id });
     await addChannelMember(f.db, f.owner.id, f.org.id, channel.id, { agentId: bento.id });
+    // Even adjacent five-second windows can be claimed in one batch. Force that boundary on every run.
+    await noteJoined(f.db, f.org.id, channel.id, f.owner.id, new Date(Date.now() + JOIN_LINE_DELAY_MS));
     const calls = f.provider.calls.length;
-    await drain();
+    const events = f.listen(channel.id);
+    await drain(3 * JOIN_LINE_DELAY_MS);
     const lines = await notices(channel.id);
     expect(lines.map((l) => l.body)).toEqual([
       "Dev joined this channel, added by ana",
       "Iara and Bento joined this channel, added by ana",
     ]);
+    expect(events.filter((e) => e.type === "message.created")).toHaveLength(1);
     expect(f.provider.calls.length).toBe(calls);
+  });
+
+  test("concurrent jobs and a retry welcome a single newcomer only once", async () => {
+    f = await setup({ reply: () => ({ chunks: ["Welcome!"] }), toolSources: [createPassToolSource()] });
+    const channel = await room();
+    const iara = await bot("Iara", "iara");
+    await addChannelMember(f.db, f.owner.id, f.org.id, channel.id, { agentId: iara.id });
+    const calls = f.provider.calls.length;
+    const announce = () => announceJoins(f, f.org.id, channel.id, f.owner.id);
+    await Promise.all([announce(), announce()]);
+    // The queued job sees the committed line on a subsequent delivery.
+    await drain();
+    expect((await notices(channel.id)).map((n) => n.kind)).toEqual(["joined", "joined", "member_joined"]);
+    expect(f.provider.calls.length - calls).toBe(1);
   });
 
   test("on a billing hold the line comes and no model is called", async () => {

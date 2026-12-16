@@ -122,6 +122,21 @@ describe("web_search", () => {
     const out = await w.run("web_search", { query: "banco azul" });
     expect(opened.map((u) => new URL(u).host)).toEqual(["www.google.com", "www.bing.com"]);
     expect(out.content).toContain("Resultados do Bing");
+    // A consent wall the browser couldn't get past is no results page either.
+    opened.length = 0;
+    const walled = web(
+      {},
+      {
+        browser: async (_ctx, url) => {
+          opened.push(url);
+          return url.includes("google")
+            ? { text: 'heading "Antes de ir a la Búsqueda de Google"', url: "https://consent.google.com/ml?continue=x" }
+            : { text: "Resultados do Bing: Banco Azul", url };
+        },
+      },
+    );
+    expect((await walled.run("web_search", { query: "banco azul" })).content).toContain("Resultados do Bing");
+    expect(opened).toHaveLength(2);
     const none = web({ "https://html.duckduckgo.com/": () => new Response(DDG) }, { browser: async () => null });
     expect((await none.run("web_search", { query: "x" })).data).toMatchObject({ provider: "duckduckgo" });
   });

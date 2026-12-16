@@ -617,12 +617,22 @@ test("resizeLanes: a lane that waits doubles within its limit and the total, qui
   expect(
     resizeLanes({ quick: 24, long: 288 }, base, limits, { quick: waiting, long: waiting }, { busy: true, shed: true }),
   ).toEqual({ quick: 24, long: 144 });
+  // Memory holds room for 6 more slots: the quick lane takes 6 of its 12, the long lane none.
+  expect(resizeLanes(base, base, limits, { quick: waiting, long: waiting }, { room: 6 })).toEqual({
+    quick: 18,
+    long: 36,
+  });
   // Waiting for nothing and half used at most: half, never below the base; a lane still using more keeps it.
   expect(resizeLanes({ quick: 24, long: 288 }, base, limits, { quick: calm, long: calm })).toEqual({
     quick: 12,
     long: 144,
   });
   expect(resizeLanes(base, base, limits, { quick: calm, long: calm })).toEqual(base);
+  // While something brakes, a quiet step keeps the slots: the brake would keep them from growing back.
+  expect(resizeLanes({ quick: 24, long: 108 }, base, limits, { quick: calm, long: calm }, { busy: true })).toEqual({
+    quick: 24,
+    long: 108,
+  });
   expect(resizeLanes({ quick: 12, long: 288 }, base, limits, { quick: calm, long: { waitMs: 0, peak: 200 } })).toEqual({
     quick: 12,
     long: 288,
@@ -869,29 +879,77 @@ test("createOutboxPump: quick jobs run no more at once than their lane's limit, 
 
 test("createOutboxPump.tune: nothing grows while the processor, the database or memory is short; then the long lane sheds", async () => {
   const limits = { lanes: { quick: 8, long: 24 }, total: 32 };
-  const pump = createOutboxPump(db, {}, { workerId: "w", maxInFlight: 8, quickSlots: 2, limits, memoryBytes: 1000 });
+  // Memory counted in runs (`RUN_MEMORY_BYTES`): the shed line is at 850 of them.
+  const runs = (n: number) => n * RUN_MEMORY_BYTES;
+  const pump = createOutboxPump(
+    db,
+    {},
+    { workerId: "w", maxInFlight: 8, quickSlots: 2, limits, memoryBytes: runs(1000) },
+  );
   await enqueue(db, job("message.posted", { runAt: at(-60_000) }));
   await enqueue(db, job("agent_run.execute", { runAt: at(-60_000) }));
   const step = async (input: { lateBeats?: number; rssBytes?: number }) => {
-    const t = await pump.tune({ rssBytes: 100, ...input });
+    const t = await pump.tune({ rssBytes: runs(100), ...input });
     return [t.quick, t.long, t.braked];
   };
   expect(await step({ lateBeats: 31 })).toEqual([2, 6, ["processor"]]);
-  expect(await step({ rssBytes: 750 })).toEqual([2, 6, ["memory"]]);
+  // No room left under the growth line (800) for one more run: nothing grows, nor sheds yet.
+  expect(await step({ rssBytes: runs(849.5) })).toEqual([2, 6, ["memory"]]);
+  // Room for 4 more: the quick lane takes 2, the long lane the other 2, past where a fixed 70% brake held it.
+  expect(await step({ rssBytes: runs(796) })).toEqual([4, 8, []]);
   const execute = db.execute;
   db.execute = (async (query: Parameters<typeof execute>[0]) => {
     await Bun.sleep(POOL_SLOW_MS + 50);
     return execute.call(db, query);
   }) as typeof db.execute;
   try {
-    expect(await step({})).toEqual([2, 6, ["database"]]);
+    expect(await step({})).toEqual([4, 8, ["database"]]);
   } finally {
     db.execute = execute;
   }
-  expect(await step({})).toEqual([4, 12, []]);
+  expect(await step({})).toEqual([8, 16, []]);
   expect(await step({})).toEqual([8, 24, []]);
   // Past 85% of its memory the process gives back half its long slots, though jobs still wait.
-  expect(await step({ rssBytes: 900 })).toEqual([8, 12, ["memory"]]);
+  expect(await step({ rssBytes: runs(900) })).toEqual([8, 12, ["memory"]]);
+});
+
+test("createOutboxPump.tune: a quiet step while memory brakes keeps the long lane; only past the shed line it halves", async () => {
+  const runs = (n: number) => n * RUN_MEMORY_BYTES;
+  const limits = { lanes: { quick: 8, long: 24 }, total: 32 };
+  const pump = createOutboxPump(
+    db,
+    {},
+    { workerId: "w", maxInFlight: 8, quickSlots: 2, limits, memoryBytes: runs(1000) },
+  );
+  await enqueue(db, job("agent_run.execute", { runAt: at(-60_000) }));
+  expect((await pump.tune({ rssBytes: runs(100) })).long).toBe(12);
+  expect((await pump.tune({ rssBytes: runs(100) })).long).toBe(24);
+  await db.delete(schema.outbox);
+  // Nothing waits and nothing runs, with no room to grow back: the lane stays.
+  expect(await pump.tune({ rssBytes: runs(849.5) })).toMatchObject({ long: 24, braked: ["memory"] });
+  expect((await pump.tune({ rssBytes: runs(849.5) })).long).toBe(24);
+  expect((await pump.tune({ rssBytes: runs(860) })).long).toBe(12);
+  // With room again, a quiet step halves it as before.
+  expect((await pump.tune({ rssBytes: runs(100) })).long).toBe(6);
+});
+
+test("createOutboxPump.tune: a process holding 70% of its memory grows its long lane back after quiet steps", async () => {
+  const runs = (n: number) => n * RUN_MEMORY_BYTES;
+  const limits = { lanes: { quick: 48, long: 108 }, total: 160 };
+  const pump = createOutboxPump(
+    db,
+    {},
+    { workerId: "w", maxInFlight: 48, quickSlots: 12, limits, memoryBytes: runs(1000) },
+  );
+  await enqueue(db, job("agent_run.execute", { runAt: at(-60_000) }));
+  expect((await pump.tune({ rssBytes: runs(100) })).long).toBe(72);
+  expect((await pump.tune({ rssBytes: runs(100) })).long).toBe(108);
+  await db.delete(schema.outbox);
+  expect(await pump.tune({ rssBytes: runs(700) })).toMatchObject({ long: 54, braked: [] });
+  expect((await pump.tune({ rssBytes: runs(700) })).long).toBe(36);
+  await enqueue(db, job("agent_run.execute", { runAt: at(-60_000) }));
+  expect((await pump.tune({ rssBytes: runs(700) })).long).toBe(72);
+  expect((await pump.tune({ rssBytes: runs(700) })).long).toBe(108);
 });
 
 test("createOutboxPump: runs left running past a memory shed keep no quick job waiting", async () => {
@@ -903,14 +961,14 @@ test("createOutboxPump: runs left running past a memory shed keep no quick job w
   const pump = createOutboxPump(
     db,
     { "agent_run.execute": () => held, "message.posted": async () => {} },
-    { workerId: "w", maxInFlight: 8, quickSlots: 2, limits, memoryBytes: 1000 },
+    { workerId: "w", maxInFlight: 8, quickSlots: 2, limits, memoryBytes: 1000 * RUN_MEMORY_BYTES },
   );
   for (let i = 0; i < 24; i++) await enqueue(db, job("agent_run.execute", { runAt: at(-60_000), payload: { i } }));
-  expect((await pump.tune({ rssBytes: 100 })).long).toBe(12);
-  expect((await pump.tune({ rssBytes: 100 })).long).toBe(24);
+  expect((await pump.tune({ rssBytes: 100 * RUN_MEMORY_BYTES })).long).toBe(12);
+  expect((await pump.tune({ rssBytes: 100 * RUN_MEMORY_BYTES })).long).toBe(24);
   expect(await pump.pump()).toBe(24);
   // Memory runs out with 24 runs going: the long lane halves to 12 under them.
-  expect((await pump.tune({ rssBytes: 900 })).long).toBe(12);
+  expect((await pump.tune({ rssBytes: 900 * RUN_MEMORY_BYTES })).long).toBe(12);
   await enqueue(db, job("message.posted"));
   expect(await pump.pump()).toBe(1);
   release();

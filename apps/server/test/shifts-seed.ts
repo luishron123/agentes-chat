@@ -455,7 +455,7 @@ export async function seed(t: TestServer, origin: string, clips?: { fast: Uint8A
     quoteThread = { threadId, first: first.id, next: next.id };
   }
   const delegation = clips
-    ? await seedDelegation(t, orgId, userId, dm.channelId, nina, otto, await agent("Clara", "clara"))
+    ? await seedDelegation(t, orgId, userId, dm.channelId, nina, otto, await agent("Clara", "clara"), "thread")
     : null;
   // Everything read, and the workspace past its onboarding and first visit (which open the right hand's DM first).
   await json(api("/onboarding", { method: "PATCH", json: { finished: true } }));
@@ -491,6 +491,7 @@ export async function seedDelegation(
   leadId: string,
   organizerId: string,
   reviewerId: string,
+  home: "dm" | "thread",
 ) {
   const { db } = t;
   const { agentRuns, agentConsultations } = schema;
@@ -500,6 +501,8 @@ export async function seedDelegation(
     author: { type: "person", userId },
     body: "Organize a feira com a equipe.",
   });
+  // An explicit /thread chooses the destination before any hand-off. A plain DM stays in the timeline.
+  const threadId = home === "thread" ? ask.id : null;
   const [lead] = await db
     .insert(agentRuns)
     .values({
@@ -507,6 +510,7 @@ export async function seedDelegation(
       agentId: leadId,
       channelId,
       threadRootId: ask.id,
+      replyInThread: threadId !== null,
       triggerMessageId: ask.id,
       trigger: "dm",
       hop: 1,
@@ -542,7 +546,7 @@ export async function seedDelegation(
   const reply = await insertMessage(db, {
     orgId,
     channelId,
-    threadId: ask.id,
+    threadId,
     author: { type: "agent", agentId: leadId, runId: lead.id, hop: 1 },
     body: "Otto está organizando a feira.",
   });
@@ -563,10 +567,11 @@ export async function seedDelegation(
     if (!finished) throw new Error("Missing synthetic reporter");
     const work = await endWork({ db }, finished, "done");
     await onConsultedRunFinished({ db }, finished, "done");
-    if (!work?.resultMessageId || work.handedThreadId !== ask.id) throw new Error("Synthetic report missed the thread");
+    if (!work?.resultMessageId || work.handedThreadId !== threadId)
+      throw new Error("Synthetic report missed its origin");
     return work.resultMessageId;
   };
   const delivery = await report(second.run, "A sala comporta seis pessoas.");
   await report(first.run, "A sala está pronta para o evento.");
-  return { channelId, threadId: ask.id, first: first.consultationId, second: second.consultationId, delivery };
+  return { channelId, threadId, first: first.consultationId, second: second.consultationId, delivery };
 }

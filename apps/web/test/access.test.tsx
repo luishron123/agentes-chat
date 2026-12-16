@@ -274,7 +274,7 @@ describe("Configurações → Agentes e acesso: the matrix", () => {
 });
 
 describe("Criar agente → connector levels", () => {
-  /** Opens "Criar agente" as QA (reads GitHub) and goes to "Ferramentas e acesso". */
+  /** Opens "Criar agente" as QA (reads GitHub) and goes to "Aplicativos". */
   const toTools = async (state = seedState()) => {
     const api = createFakeApi(state);
     await renderApp(`/org/${ORG_ID}/agents/new`, { api });

@@ -447,7 +447,7 @@ export const helpId: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "permissions",
         heading: "Memori tidak memberi izin",
         blocks: [
-          "Tidak ada isi memori yang membuat agen bisa berbuat lebih. Apa yang bisa dilakukannya tetap diatur di **Alat dan akses**.",
+          "Tidak ada isi memori yang membuat agen bisa berbuat lebih. Apa yang bisa dilakukannya tetap diatur di **Aplikasi**.",
         ],
       },
       {
@@ -475,14 +475,14 @@ export const helpId: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Sekali, atau selalu",
         blocks: [
           "Menyetujui berlaku untuk satu tindakan persis, dengan nilai-nilainya. Kalau agen mengubah apa pun, agen meminta lagi.",
-          "**Selalu setujui** membuat agen boleh melakukan jenis tindakan itu mulai sekarang, dengan nilai apa pun, tanpa meminta. Pada permintaan rutinitas, **Selalu di rutinitas ini** melakukan hal yang sama hanya untuk rutinitas itu. **Selalu setujui** ada di menu **⋯** permintaan, bukan di kartunya sendiri. Pilihan ini hanya ada selama agen berada di tingkat **Hanya yang berisiko**, termasuk untuk merge dan deploy, tetapi tidak pernah untuk pengiriman dari kotak surat (pemiliknya yang memutuskan), untuk permintaan yang sengaja diajukan agen kepada seseorang, atau saat sesuatu dari luar memulai eksekusi, seperti webhook rutinitas. **Selalu di rutinitas ini** tidak ditawarkan untuk merge, deploy, rollback, dan sejenisnya. Untuk membatalkannya, buka **Alat dan akses** di halaman agen, atau pengaturan rutinitas.",
+          "**Selalu setujui** membuat agen boleh melakukan jenis tindakan itu mulai sekarang, dengan nilai apa pun, tanpa meminta. Pada permintaan rutinitas, **Selalu di rutinitas ini** melakukan hal yang sama hanya untuk rutinitas itu. **Selalu setujui** ada di menu **⋯** permintaan, bukan di kartunya sendiri. Pilihan ini hanya ada selama agen berada di tingkat **Hanya yang berisiko**, termasuk untuk merge dan deploy, tetapi tidak pernah untuk pengiriman dari kotak surat (pemiliknya yang memutuskan), untuk permintaan yang sengaja diajukan agen kepada seseorang, atau saat sesuatu dari luar memulai eksekusi, seperti webhook rutinitas. **Selalu di rutinitas ini** tidak ditawarkan untuk merge, deploy, rollback, dan sejenisnya. Untuk membatalkannya, buka **Aplikasi** di halaman agen, atau pengaturan rutinitas.",
         ],
       },
       {
         id: "tool-levels",
         heading: "Setiap alat dari aplikasi yang terhubung",
         blocks: [
-          "Setiap alat dari aplikasi yang terhubung lewat alamatnya punya level sendiri, yang dipilih di **Pengaturan\u00a0›\u00a0Aplikasi**, pada alat koneksi itu. Di halaman agen, **Alat dan akses** menunjukkan aplikasi dan alat mana yang boleh dipakainya.",
+          "Setiap alat dari aplikasi yang terhubung lewat alamatnya punya level sendiri, yang dipilih di **Pengaturan\u00a0›\u00a0Aplikasi**, pada alat koneksi itu. Di halaman agen, **Aplikasi** menunjukkan aplikasi dan alat mana yang boleh dipakainya.",
           {
             list: [
               "**Hanya melihat**: membaca dan tidak mengubah apa pun. Tidak pernah bertanya.",

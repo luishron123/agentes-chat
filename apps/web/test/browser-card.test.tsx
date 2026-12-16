@@ -122,10 +122,11 @@ describe("a help request opens the agent's browser in its card", () => {
     expect(request).toBeTruthy();
     expect(request.getAttribute("role")).toBe("group");
     expect(request.getAttribute("data-ask-kind")).toBe("browser");
-    expect(request.textContent).toContain("Precisa de você no navegador");
+    // Its first line is what it asks, with no kind's mark (ADR 0273, addendum of 2026-12-14, second round).
+    expect(request.querySelector(".rq__top .rq__mark")).toBeNull();
+    expect(request.querySelector(".rq__top-words")?.textContent).toBe("Entrar no painel com a conta de teste");
     // Waiting for me needs no words on the card (its buttons say it).
-    expect(request.textContent).not.toContain("esperando você");
-    expect(request.textContent).toContain("Entrar no painel com a conta de teste");
+    expect(request.textContent?.toLowerCase()).not.toContain("esperando você");
     const openHere = within(request).getByRole("button", { name: "Abrir aqui" });
     expect(openHere.getAttribute("title")).toBe("Abre neste card, sem sair do chat.");
 
@@ -352,7 +353,7 @@ describe("a help request opens the agent's browser in its card", () => {
 const FRAME_DATA = btoa(String.fromCharCode(0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 3, 32, 5, 0, 3, 0, 0, 0));
 
 describe("the card in the message", () => {
-  test("always open, its page in a frame of the agent's color: full screen and back, in control too", async () => {
+  test("always open, its page in a frame of the agent's color: full screen grows into the computer and back, in control too", async () => {
     const { state, handoff } = seedRequest();
     const api = createFakeApi(state);
     fakeBrowserOf.get(api)?.handoffs.set(handoff.id, handoff);
@@ -377,14 +378,32 @@ describe("the card in the message", () => {
     expect(card.classList.contains("brw-mf")).toBe(true);
     expect(card.querySelector(".brw-ac__page img")).toBeTruthy();
     expect(within(card).queryByRole("button", { name: "Recolher" })).toBeNull();
-    // Full screen and back, as in the computer's window: corners pulled apart, then pushed together.
-    const glyph = (name: string) => within(card).getByRole("button", { name }).querySelector("path")?.getAttribute("d");
-    expect(glyph("Tela cheia")).toBe(icons.expand[0]?.[1].d);
+    // Full screen and back, as in the computer's window: corners pulled apart, then pushed together. In the
+    // conversation it is the agent's computer in the app's window, never the display, grown out of this card; its way
+    // out shrinks it back into the card, the person's control kept (ADR 0058 §19).
+    const page = spyOn(document.documentElement, "requestFullscreen");
+    expect(within(card).getByRole("button", { name: "Tela cheia" }).querySelector("path")?.getAttribute("d")).toBe(
+      icons.expand[0]?.[1].d,
+    );
     await act(async () => fireEvent.click(within(card).getByRole("button", { name: "Tela cheia" })));
-    expect(glyph("Sair da tela cheia")).toBe(icons.shrink[0]?.[1].d);
-    await act(async () => fireEvent.click(within(card).getByRole("button", { name: "Sair da tela cheia" })));
+    await settle(4);
+    const full = screen().getByRole("dialog", { name: "Computador da Ada" });
+    expect(full.classList.contains("is-full")).toBe(true);
     expect(card.classList.contains("is-full")).toBe(false);
+    expect(page).not.toHaveBeenCalled();
+    const dock = full.querySelector(".cmp-dock") as HTMLElement;
+    // In control there too: the hand-back row in its dock, and no close beside its way out, which is the card.
+    expect(dock.querySelector(".brw-ac__back")).not.toBeNull();
+    expect(within(dock).queryByRole("button", { name: "Fechar" })).toBeNull();
+    const leave = within(dock).getByRole("button", { name: "Sair da tela cheia" });
+    expect(leave.querySelector("path")?.getAttribute("d")).toBe(icons.shrink[0]?.[1].d);
+    await act(async () => fireEvent.click(leave));
+    await settle(2);
+    expect(screen().queryByRole("dialog", { name: "Computador da Ada" })).toBeNull();
+    expect(card.isConnected).toBe(true);
+    expect(card.classList.contains("is-control")).toBe(true);
     expect(card.classList.contains("brw-mf")).toBe(true);
+    expect(state.calls.some((c) => c.method === "browser.done")).toBe(false);
   });
 
   /**
@@ -1029,16 +1048,19 @@ describe("a card whose page doesn't come never stays on Opening", () => {
     // A server that paces the view asks for answers (`ack: true`): it takes rate changes too.
     await act(async () => socket.push({ ...page(), ack: true }));
     expect(card.querySelector(".brw-dim")).toBeNull();
-    // In the conversation and full screen alike the page gets the stream's own rate (ADR 0040 §7.1): no limit asked,
-    // and going full screen changes nothing, never a new watch, which would restart the view.
-    const asked = socket.sent.filter((f) => (f as { type: string }).type === "browser.watch");
-    expect(asked.every((f) => (f as { maxFps?: number }).maxFps === undefined)).toBe(true);
-    const watched = watches(socket);
+    // In the conversation and full screen alike the page gets the stream's own rate (ADR 0040 §7.1): no limit asked.
+    // Full screen is the agent's computer, whose view of the page the card leaves it while it shows (ADR 0058 §7).
     const rates = () => socket.sent.filter((f) => (f as { type: string }).type === "browser.fps");
     await act(async () => fireEvent.click(within(card).getByRole("button", { name: "Tela cheia" })));
-    await act(async () => fireEvent.click(within(card).getByRole("button", { name: "Sair da tela cheia" })));
+    await settle(4);
+    const full = screen().getByRole("dialog", { name: "Computador da Ada" });
+    expect(full.classList.contains("is-full")).toBe(true);
+    await act(async () => fireEvent.click(within(full).getByRole("button", { name: "Sair da tela cheia" })));
+    await settle(2);
+    expect(screen().queryByRole("dialog", { name: "Computador da Ada" })).toBeNull();
+    const asked = socket.sent.filter((f) => (f as { type: string }).type === "browser.watch");
+    expect(asked.every((f) => (f as { maxFps?: number }).maxFps === undefined)).toBe(true);
     expect(rates()).toHaveLength(0);
-    expect(watches(socket)).toBe(watched);
     // Closed, nothing waiting: the agent's sky, and no word that it is closed (this person may not open it).
     await act(async () => socket.push({ type: "browser.unavailable", agentId: ADA_ID, reason: "closed" }));
     expect(cover()).toBe("");

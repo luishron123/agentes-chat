@@ -7,6 +7,7 @@ import { screenSteps, usesScreen } from "../src/browser";
 import {
   type AgentComputerFacts,
   cantShowLine,
+  dockSubLine,
   type EntryWords,
   entryButton,
   entryKind,
@@ -467,6 +468,19 @@ describe("the dialog's sub-line while its stage is live", () => {
     );
     expect(liveSubLine(t, facts({ handoff: active() }), w)).toContain("desktop.sub.controlAsked ");
     expect(liveSubLine(t, facts({ handoff: active({ controllerUserId: "ana" }) }), w)).toBe(
+      'desktop.sub.hidden {"person":"Ana"}',
+    );
+  });
+
+  test("the full screen dock says only who else holds the computer: nothing while the agent or this person has it", () => {
+    expect(dockSubLine(t, null, w)).toBe("");
+    expect(dockSubLine(t, facts(), w)).toBe("");
+    expect(dockSubLine(t, facts({ working: true }), w)).toBe("");
+    expect(dockSubLine(t, facts({ held: true, handoff: request() }), w)).toBe("");
+    // This person's own control: the hand-back's buttons say it.
+    expect(dockSubLine(t, facts({ handoff: active({ kind: "takeover" }) }), w)).toBe("");
+    expect(dockSubLine(t, facts({ handoff: active() }), w)).toBe("");
+    expect(dockSubLine(t, facts({ handoff: active({ controllerUserId: "ana" }) }), w)).toBe(
       'desktop.sub.hidden {"person":"Ana"}',
     );
   });

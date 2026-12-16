@@ -448,7 +448,7 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "permissions",
         heading: "Bellek izin vermez",
         blocks: [
-          "Bellekteki hiçbir şey bir ajanın daha fazlasını yapmasına izin vermez. Neler yapabileceği **Araçlar ve erişim** bölümünde kalır.",
+          "Bellekteki hiçbir şey bir ajanın daha fazlasını yapmasına izin vermez. Neler yapabileceği **Uygulamalar** bölümünde kalır.",
         ],
       },
       {
@@ -476,14 +476,14 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Bir kez ya da her zaman",
         blocks: [
           "Onaylamak, değerleriyle birlikte tek bir işlemi kapsar. Ajan herhangi bir şeyi değiştirirse yeniden sorar.",
-          "**Her zaman onayla**, ajanın bu tür bir işlemi bundan sonra her değerle, sormadan yapmasına izin verir. Bir rutinin isteğinde **Bu rutinde her zaman** aynısını yalnızca o rutin için yapar. **Her zaman onayla**, kartın kendisinde değil, isteğin **⋯** menüsündedir. Yalnızca ajan **Yalnızca riskli olanlar** düzeyindeyken, merge ve deploy dahil sunulur, ama bir posta kutusundan gönderimler (sahibi karar verir), ajanın birinden istemeyi seçtiği istekler ve bir rutinin webhook'u gibi dışarıdan başlayan çalıştırmalar için hiç sunulmaz. **Bu rutinde her zaman** merge, deploy, geri alma ve benzerleri için sunulmaz. Geri almak için ajanın sayfasındaki **Araçlar ve erişim** bölümüne ya da rutinin ayarlarına gidin.",
+          "**Her zaman onayla**, ajanın bu tür bir işlemi bundan sonra her değerle, sormadan yapmasına izin verir. Bir rutinin isteğinde **Bu rutinde her zaman** aynısını yalnızca o rutin için yapar. **Her zaman onayla**, kartın kendisinde değil, isteğin **⋯** menüsündedir. Yalnızca ajan **Yalnızca riskli olanlar** düzeyindeyken, merge ve deploy dahil sunulur, ama bir posta kutusundan gönderimler (sahibi karar verir), ajanın birinden istemeyi seçtiği istekler ve bir rutinin webhook'u gibi dışarıdan başlayan çalıştırmalar için hiç sunulmaz. **Bu rutinde her zaman** merge, deploy, geri alma ve benzerleri için sunulmaz. Geri almak için ajanın sayfasındaki **Uygulamalar** bölümüne ya da rutinin ayarlarına gidin.",
         ],
       },
       {
         id: "tool-levels",
         heading: "Bağlı bir uygulamanın her aracı",
         blocks: [
-          "Adresiyle bağlanan bir uygulamanın her aracının kendi seviyesi vardır. Bunu **Ayarlar\u00a0›\u00a0Uygulamalar** içinde, o bağlantının araçlarında seçersiniz. Ajanın sayfasında **Araçlar ve erişim**, hangi uygulamaları ve araçları kullanabileceğini gösterir.",
+          "Adresiyle bağlanan bir uygulamanın her aracının kendi seviyesi vardır. Bunu **Ayarlar\u00a0›\u00a0Uygulamalar** içinde, o bağlantının araçlarında seçersiniz. Ajanın sayfasında **Uygulamalar**, hangi uygulamaları ve araçları kullanabileceğini gösterir.",
           {
             list: [
               "**Yalnızca bakar**: okur ve hiçbir şeyi değiştirmez. Hiç sormaz.",

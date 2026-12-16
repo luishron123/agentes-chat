@@ -922,7 +922,9 @@ export async function insertMessageWithRuns(
   const mediaOnly = body === "" && !files && media !== null;
   // The sticker or GIF an agent adds after its own reply is silent (ADR 0091 §4): it notifies nobody, and a thread
   // waits for the reply's own assessment.
-  const silent = isMediaAfterReply(input.meta);
+  // A hand-off result shown on the main timeline already notified people and integrations from its thread.
+  const handOffResult = input.author.type === "agent" && !!input.meta?.handOffResult;
+  const silent = isMediaAfterReply(input.meta) || handOffResult;
   const notFirst = options.part ? !options.part.first : false;
   const notLast = options.part ? !options.part.last : false;
   if (body.length > MAX_MESSAGE_LENGTH && input.author.type === "agent")
@@ -1365,7 +1367,7 @@ export async function insertMessageWithRuns(
           'message.posted:' || m.id, 8 from m
           -- An agent's message without a mention goes to the router too: another agent may chime in (ADR 0034).
           -- A GIF or a sticker alone goes to nobody, an agent's silent one after its reply included (ADR 0091).
-          where not ${mediaOnly || options.handled === true}::boolean and (m.author_type = 'person' or cardinality(m.mentioned_agent_ids) > 0
+          where not ${mediaOnly || handOffResult || options.handled === true}::boolean and (m.author_type = 'person' or cardinality(m.mentioned_agent_ids) > 0
             or (m.hop < ${AGENT_CHIME_IN_MAX_HOP} and not ${notLast}::boolean))
         union all
         -- In-app notifications: people mentioned, a reply in a thread, a person's DM, an agent's answer to whoever
@@ -1384,7 +1386,7 @@ export async function insertMessageWithRuns(
           ${INTEGRATION_DELIVERY_ATTEMPTS}
         from m join ${schema.integrationAppChannels} iac on iac.channel_id = m.channel_id
         join ${schema.integrationApps} ia on ia.id = iac.app_id
-        where m.author_type = 'agent' and m.body <> '' and ia.webhook_url is not null and ia.token_hash is not null
+        where m.author_type = 'agent' and not ${handOffResult}::boolean and m.body <> '' and ia.webhook_url is not null and ia.token_hash is not null
           and m.meta -> 'notice' is null and coalesce(m.meta ->> 'confidential', '') <> 'true'
         on conflict do nothing
         returning id
@@ -1574,6 +1576,8 @@ export async function postPersonMessage(
     quotes?: { text: string; messageId?: string | null; artifactId?: string | null }[];
     /** How it reached the server (ADR 0250): `app` by default, for what the person typed in our own apps. */
     origin?: "app" | "mcp" | "surface";
+    /** On record only: it starts no run, reaches none at work and goes to no router (it asks nothing new). */
+    quiet?: boolean;
   },
 ): Promise<MessageView> {
   // One access check (membership + channel) instead of two round trips. It reads a workspace being deleted; posting
@@ -1733,7 +1737,14 @@ export async function postPersonMessage(
         );
         return { ...post, card: answer.message };
       })
-    : { ...(await insertMessageWithRuns(deps.db, sent, { startRuns: true })), card: null };
+    : {
+        ...(await insertMessageWithRuns(
+          deps.db,
+          sent,
+          input.quiet ? { startRuns: false, deliver: false, handled: true } : { startRuns: true },
+        )),
+        card: null,
+      };
   const { message, runs, blocked, steered, answered, reopened, duplicate } = posted;
   if (duplicate) return resendView(deps, orgId, message);
   void wakeForRuns(
@@ -2129,7 +2140,7 @@ async function resolveMedia(
 }
 
 /** Quoted messages (one statement, with their authors' names), by id. */
-async function quotedRows(db: Database, orgId: string, ids: string[]) {
+async function quotedRows(db: Executor, orgId: string, ids: string[]) {
   return db
     .select({
       id: messages.id,
@@ -2183,6 +2194,27 @@ async function replyRefFor(
   if (!quotableHere(row, channelId, threadId)) {
     throw new ValidationError("replyTo must be a message of this conversation", "message.reply_not_found");
   }
+  return replyRefOf(row);
+}
+
+/**
+ * Only a hand-off that moved a person's request out of the main timeline brings the result back there: a thread made
+ * before ADR 0095's addendum of 2026-12-15, whose root keeps `meta.handOffThread`.
+ */
+export async function handOffRequest(db: Executor, orgId: string, channelId: string, rootId: string) {
+  const [root] = await quotedRows(db, orgId, [rootId]);
+  if (
+    !quotableHere(root, channelId) ||
+    root.threadId ||
+    root.authorType !== "person" ||
+    root.meta.handOffThread !== true ||
+    root.meta.confidential
+  )
+    return null;
+  return replyRefOf(root);
+}
+
+function replyRefOf(row: QuotedRow): ReplyRef {
   const media = mediaOf(row.meta);
   const voice = voiceOf(row.meta);
   return {

@@ -182,6 +182,8 @@ export function describeCapabilities(
         "- If a command fails because of the network (DNS, connection refused), say exactly what the tool says about it; don't blame permissions.",
       );
     }
+    if (names.has("run_code")) lines.push(SAY_HOW_CHECKED);
+    if (names.has("browser_screenshot") || names.has("desktop_screenshot")) lines.push(SHOW_VISUAL_CHANGES);
     // An agent with GitHub (git through our proxy, or the connector's tools).
     if (names.has("git_clone") || [...names].some((n) => n.startsWith("github_")))
       lines.push(noComputer ? GITHUB_TOOLS_GUIDANCE : GITHUB_GUIDANCE);
@@ -288,6 +290,17 @@ export const KEEP_RUNNING_GUIDANCE =
 /** GitHub for an agent with no computer to clone onto: the connector's tools alone. */
 export const GITHUB_TOOLS_GUIDANCE =
   "- GitHub: use the GitHub connector's tools. Never ask for a GitHub token. When the connector lacks something, say what, and that an admin can reconnect GitHub in Connectors to add it.";
+
+/** Code or config changed: the reply says how it was checked, so "done" comes with its evidence. */
+export const SAY_HOW_CHECKED =
+  "- Changed code or config: say how you checked it (the test or command and what it gave, or CI's verdict).";
+
+/**
+ * A page or screen built or restyled: a picture of it, the before shot first since it can't be taken once changed.
+ * Not for a content or setting edit, where two shared pictures would be noise.
+ */
+export const SHOW_VISUAL_CHANGES =
+  "- Building or restyling a page or a screen: screenshot it before you change it, since that can't be shot later, and after; share both with your reply.";
 
 /** How to use the agent browser (ADR 0040, ADR 0054), when the agent has it. */
 export const BROWSER_GUIDANCE =

@@ -722,6 +722,44 @@ describe("an agent's page beside its conversation", () => {
 });
 
 describe("this fork's dock beside the conversation", () => {
+  // The grip now measures the work area with ResizeObserver. The test DOM has no layout pass to notify it.
+  const Original = globalThis.ResizeObserver;
+  const sizes = new Map<Element, Set<() => void>>();
+  beforeAll(() => {
+    globalThis.ResizeObserver = class extends Original {
+      constructor(private readonly report: ResizeObserverCallback) {
+        super(report);
+      }
+      override observe(target: Element, options?: ResizeObserverOptions) {
+        super.observe(target, options);
+        if (!target.matches(".shell__work, .lf-body")) return;
+        const observers = sizes.get(target) ?? new Set();
+        sizes.set(target, observers);
+        observers.add(() => {
+          const size = { inlineSize: target.clientWidth, blockSize: target.clientHeight };
+          const entry = {
+            target,
+            borderBoxSize: [size],
+            contentBoxSize: [size],
+            devicePixelContentBoxSize: [size],
+            contentRect: target.getBoundingClientRect(),
+          };
+          this.report([entry], this);
+        });
+      }
+    };
+  });
+  afterEach(() => sizes.clear());
+  afterAll(() => {
+    globalThis.ResizeObserver = Original;
+  });
+  const measure = (target: Element) =>
+    act(async () => {
+      const observers = sizes.get(target);
+      if (!observers?.size) throw new Error("Dock has no observer");
+      for (const notify of observers) notify();
+    });
+
   test("its handle sets the width, kept for the next file; the pointer crosses a frame while it moves", async () => {
     const state = seedState();
     const { api } = await withPage(state);
@@ -736,6 +774,7 @@ describe("this fork's dock beside the conversation", () => {
     };
     let aside = await openPage();
     expect(aside.parentElement).toBe(work);
+    await measure(work);
     // 60% of the work area until dragged.
     expect(sideWidth()).toBe(840);
     const handle = () => document.querySelector(".lf-talk-grip--side") as HTMLElement;
@@ -771,8 +810,7 @@ describe("this fork's dock beside the conversation", () => {
     const body = aside.querySelector(".lf-body") as HTMLElement;
     // The card at its default 672: the column gets half of it less the 16 and 12 around it, the file the rest.
     Object.defineProperty(body, "clientWidth", { configurable: true, value: 672 });
-    // The kit's handle reads its widest as it mounts and as the window resizes (its card measured here only now).
-    await act(async () => window.dispatchEvent(new Event("resize")));
+    await measure(body);
     await act(async () => fireEvent.keyDown(handle, { key: "End" }));
     expect(Number.parseFloat(body.style.getPropertyValue("--lf-talk-w"))).toBe(322);
     // The stylesheet holds it there as the card narrows, and on a card under 640 the column takes it.

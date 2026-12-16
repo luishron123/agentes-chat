@@ -73,14 +73,14 @@ const updates = (state: ReturnType<typeof seedState>) =>
   state.calls.filter((c) => c.method === "agents.update").map((c) => c.args[2]);
 
 describe("agent page: tabs and the URL", () => {
-  test("four tabs and More; the chosen one goes to ?tab=; a link opens a tab", async () => {
+  test("the first tabs, Aplicativos among them, and More; the chosen one goes to ?tab=; a link opens a tab", async () => {
     const { router } = await go();
     const tabs = screen().getByRole("tablist", { name: "Seções da Ada" });
     expect(
       within(tabs)
         .getAllByRole("tab")
         .map((t) => t.textContent),
-    ).toEqual(["Visão geral", "Instruções", "Skills", "Memória", "Atividade"]);
+    ).toEqual(["Visão geral", "Aplicativos", "Instruções", "Skills", "Memória", "Atividade"]);
     // The rest are in More; the one opened from there shows in the bar, and More keeps the others.
     await openTab(/^Uso/);
     expect(router.state.location.search).toMatchObject({ tab: "usage" });
@@ -88,7 +88,7 @@ describe("agent page: tabs and the URL", () => {
       within(screen().getByRole("tablist", { name: "Seções da Ada" }))
         .getAllByRole("tab")
         .map((t) => t.textContent),
-    ).toEqual(["Visão geral", "Instruções", "Skills", "Memória", "Atividade", "Uso"]);
+    ).toEqual(["Visão geral", "Aplicativos", "Instruções", "Skills", "Memória", "Atividade", "Uso"]);
     await act(async () =>
       fireEvent.pointerDown(
         within(screen().getByRole("tablist", { name: "Seções da Ada" })).getByRole("button", { name: /^Mais/ }),
@@ -100,7 +100,7 @@ describe("agent page: tabs and the URL", () => {
       within(screen().getByRole("menu", { name: "Mais" }))
         .getAllByRole("menuitem")
         .map((m) => m.textContent),
-    ).toEqual(["Ferramentas e acesso", "Arquivos", "Configurações"]);
+    ).toEqual(["Arquivos", "Configurações"]);
     await act(async () => fireEvent.keyDown(screen().getByRole("menu", { name: "Mais" }), { key: "Escape" }));
     await settle(2);
     expect(screen().getByRole("heading", { level: 1, name: "Ada" })).toBeTruthy();
@@ -384,9 +384,10 @@ describe("agent page: the budget on the overview", () => {
       await click(within(dialog).getByRole("button", { name: "Cancelar" }));
       expect(screen().queryByRole("dialog", { name: title })).toBeNull();
     }
-    await click(within(work).getByRole("button", { name: "Pode usar" }));
-    const uses = screen().getByRole("dialog", { name: "Pode usar" });
-    await click(within(uses).getByRole("button", { name: "Mudar acessos" }));
+    // What it may use is in the open on the overview (no row of the Ficha), and its card opens the Aplicativos tab.
+    expect(within(work).queryByRole("button", { name: "Pode usar" })).toBeNull();
+    const apps = screen().getByRole("region", { name: "Aplicativos" });
+    await click(within(apps).getByRole("button", { name: "Mudar acessos" }));
     expect(router.state.location.search).toMatchObject({ tab: "access" });
   });
 
@@ -516,7 +517,7 @@ describe("agent page: who edits what", () => {
     expect(document.body.textContent).not.toContain("US$");
     await openTab(/^Visão geral/);
     expect(document.body.textContent).not.toContain("US$");
-    await openTab(/^Ferramentas/);
+    await openTab(/^Aplicativos/);
     expect(screen().queryByRole("radiogroup", { name: "Nível em GitHub" })).toBeNull();
     await openTab(/^Atividade/);
     // Who sees the runs is one quiet line, not a card holding one sentence.
@@ -541,7 +542,7 @@ describe("agent page: who edits what", () => {
     await type(screen().getByRole("textbox", { name: "Instruções" }), "Instruções de Ada.\nAbre PRs pequenos.");
     expect(saveBar()?.textContent).toContain("2 alterações");
     // Access is an admin's call, like the agent's scopes: the owner reads it.
-    await openTab(/^Ferramentas/);
+    await openTab(/^Aplicativos/);
     expect(screen().queryByRole("radiogroup", { name: "Nível em GitHub" })).toBeNull();
     expect(document.body.textContent).toContain("Só admins dão ou tiram acessos e repositórios.");
     await click(within(saveBar() as HTMLElement).getByRole("button", { name: /^Salvar/ }));

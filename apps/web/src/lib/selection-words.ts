@@ -59,10 +59,8 @@ export function holdToWords(selection: Selection) {
   const cache = new Map<Element, boolean>();
   const first = edgeWord(range, false, cache);
   const last = edgeWord(range, true, cache);
-  if (!first || !last) {
-    selection.collapseToStart();
-    return;
-  }
+  // No word in it (a double click on the space between two words): the browser's selection stays, as on a page.
+  if (!first || !last) return;
   if (
     first[0] === range.startContainer &&
     first[1] === range.startOffset &&

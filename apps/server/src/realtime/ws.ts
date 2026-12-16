@@ -1181,6 +1181,17 @@ export function createRealtime(deps: RealtimeDeps) {
     ...realtime,
     /** The apps' open sockets in this process (`LOAD_SHED_MAX_SOCKETS`). */
     sockets: () => browsers.size,
+    /**
+     * Shutdown: every app's socket closes as going away and waits 1 to 3 seconds of its own first (`retry-after=`,
+     * which the app spreads further), not all into the next process at once. 1001, not 1012: the app marks 1012 as
+     * events missed and reads everything again, where a brief gap (`BRIEF_GAP_MS`) only needs what is on screen.
+     * Returns how many it closed.
+     */
+    closeForRestart(random = Math.random) {
+      const closing = [...browsers];
+      for (const ws of closing) ws.close(1001, retryAfterReason(1 + Math.floor(random() * 3), "server restarting"));
+      return closing.length;
+    },
     websocket: {
       ...realtime.websocket,
       open: guarded("open", open),

@@ -551,8 +551,8 @@ describe("Perfil: agora, cada coisa uma vez", () => {
       '<GroupedHeader>{t("rightHand.settings.mine")}</GroupedHeader>\n            <RightHandMine',
     );
     const t = await translator("pt-BR");
-    const tabs = [t("common.today"), t("agentPage.fields.levels"), t("agentPage.tabs.memory")];
-    expect(tabs).toEqual(["Hoje", "Acesso", "Memória"]);
+    const tabs = [t("common.today"), t("agentPage.tabs.access"), t("agentPage.tabs.memory")];
+    expect(tabs).toEqual(["Hoje", "Aplicativos", "Memória"]);
     expect(t("ask.kind.approval")).toBe("Pede sua aprovação");
     expect(t("mobile.agent.canUse")).toBe("Pode usar");
   });

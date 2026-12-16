@@ -20,6 +20,7 @@ import { personOfMessage, routinePostRun, runAuthorityById, samePrincipal } from
 import { agentLineRank, frontOfLine } from "./computer-queue";
 import { dmAgents, isAgentOnlyDm } from "./dms";
 import { getMessage, type Message } from "./messages";
+import { isSelfWake } from "./notices";
 import { enqueue } from "./outbox";
 import { routineCreatorOf } from "./requester";
 import { rightHandReaches } from "./right-hand";
@@ -228,7 +229,7 @@ export async function startOrJoinRun(
         // An agent's message keeps its depth: the run's replies carry its hop, so the hop limit still holds.
         await tx
           .update(agentRuns)
-          .set({ hop: sql`greatest(${agentRuns.hop}, ${message.hop + 1})` })
+          .set({ hop: sql`greatest(${agentRuns.hop}, ${wakeHop(message, agentId)})` })
           .where(eq(agentRuns.id, run.id));
       }
       // A person's message the router or a hand-on brought here (no steering after it): a person waits on it now.
@@ -260,7 +261,14 @@ export async function startOrJoinRun(
   // Agents started it (its trigger is an agent's, hop 1 or more): within its stretch's limits. A routine's background
   // run keeps its own.
   if (!options.granted && !options.background && message.hop >= 1) {
-    const stop = await stretchStop(tx, message.orgId, stretchOf(message), agentId, message.id);
+    const stop = await stretchStop(
+      tx,
+      message.orgId,
+      stretchOf(message),
+      agentId,
+      message.id,
+      isSelfWake(message, agentId),
+    );
     if (stop) {
       await pauseStretch(tx, message.orgId, await holdOf(tx, message, agentId, trigger, stop, options.after));
       return null;
@@ -277,7 +285,7 @@ export async function startOrJoinRun(
       replyInThread:
         place?.replyInThread ?? repliesInThreadSql(message.channelId, message.threadId, message.meta, askedThread),
       trigger,
-      hop: options.granted ? 1 : message.hop + 1,
+      hop: options.granted ? 1 : wakeHop(message, agentId),
       stretchId: options.granted ?? stretchOf(message),
       ...(options.background ? { background: true } : {}),
     })
@@ -529,6 +537,14 @@ export async function reportMentionReplies(
   return dispatchMentions(db, { orgId, messageId: last.id }, { ...options, onlyAgentIds: [input.agentId] });
 }
 
+/**
+ * The depth of a run `message` starts for `agentId`: one deeper, but a timer the agent set for itself (its follow-up)
+ * goes on at the depth of the run that set it, since no other agent woke it. Never hop 1: the executor reads hop 1 as
+ * a person waiting on the turn (their reserved computer slot, ahead of other turns), and nobody waits on a timer.
+ */
+const wakeHop = (message: Parameters<typeof isSelfWake>[0] & { hop: number }, agentId: string) =>
+  isSelfWake(message, agentId) ? Math.max(2, message.hop) : message.hop + 1;
+
 const byPerson = async (tx: Executor, message: Pick<Message, "id" | "orgId">) => {
   const [row] = await tx
     .select({ authorType: messages.authorType })
@@ -582,9 +598,9 @@ export async function mayJoin(
     .from(messages)
     .where(and(eq(messages.orgId, message.orgId), eq(messages.id, message.id)));
   if (!author?.consultation || !author.runId) return true;
-  // A pair of agents shares one DM across subjects. Handed work and questions have a thread
-  // of their own. A copy of an already posted @mention stays where it was (ADR 0032): two
-  // such copies by the same sender in the same main timeline can still share one answer.
+  // A pair of agents shares one DM across requests. Each request keeps its original destination.
+  // Two copies of already posted @mentions by the same sender in one main timeline may still
+  // share an answer (ADR 0032).
   const priorMain = inChannelRun(sql`prior`);
   const incomingMain = inChannelRun(sql`incoming`);
   const sameTimeline = author.mention
@@ -597,8 +613,8 @@ export async function mayJoin(
           and original.channel_id = c.channel_id and original.id = c.message_id
           and original.meta -> 'agentNote' ->> 'mention' = 'true'))`
     : sql`false`;
-  // A mention already has its final address. A new question or note moves into the thread
-  // in this same transaction, after dispatch, so its current channel flag may still be stale.
+  // A question or note follows the request identified by its root. For already published
+  // mentions, distinguish a post on the main timeline from a comment under that post.
   const sameThread = author.mention
     ? sql`(prior.thread_root_id = incoming.thread_root_id and ${priorMain} = ${incomingMain})`
     : sql`prior.thread_root_id = incoming.thread_root_id`;

@@ -8,7 +8,14 @@ import {
 } from "@agenteschat/adapters";
 import { startInFlight } from "@agenteschat/adapters/in-flight";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, or, schema, sql } from "@agenteschat/db";
-import { auditsCall, callSubject, callTitle, recordToolCall, type ToolCallSubject } from "../agent-audit";
+import {
+  auditsCall,
+  callSubject,
+  callTitle,
+  recordToolCall,
+  repeatedFailureNote,
+  type ToolCallSubject,
+} from "../agent-audit";
 import { getAgentCached } from "../agents";
 import {
   COMMAND_RULE_TOOL,
@@ -138,6 +145,26 @@ const sensitiveByName = (name: string, scope = "") =>
 export const isSensitive = (
   tool: Pick<ToolDefinition, "name" | "scope" | "sensitive" | "unasked" | "alwaysApproved">,
 ) => !tool.unasked && !tool.alwaysApproved && (tool.sensitive === true || sensitiveByName(tool.name, tool.scope));
+
+/**
+ * Pin a widget's read to the tool the gateway actually resolved. The name alone can move to another connection.
+ * Only unconditional reads qualify, even for agents whose approval rules would allow more (ADR 0308).
+ */
+function widgetReadOf(tool: ToolDefinition) {
+  if (toolKind(tool).kind !== "read" || isSensitive(tool) || tool.ownerUserId || tool.actions || tool.sqlReads)
+    return null;
+  const { name, connectionId, scope, connector, inputSchema } = tool;
+  const kind =
+    !connectionId && name === "web_fetch" && scope === ""
+      ? "web"
+      : connectionId && connector?.via === "native" && connector.key === "postgres" && connector.tool === "query"
+        ? "postgres"
+        : connectionId && connector?.via === "mcp"
+          ? "mcp"
+          : null;
+  if (!kind) return null;
+  return { kind, key: sha256(canonicalJson({ name, connectionId, scope, connector, inputSchema })) };
+}
 
 /**
  * Also as a noun or under another name: a deployment, a build, a dispatch or a release (they start workflows), a
@@ -402,9 +429,11 @@ const ownTool = (tool: Pick<ToolDefinition, "name" | "scope" | "connectionId">) 
  * early. The result is already capped (`MAX_RESULT_CHARS`), so the envelope doesn't cut it again.
  */
 export const wrapExternal = (source: string, text: string) => untrustedBlock(source, text, MAX_RESULT_CHARS + 100);
-/** What run steps and approvals keep: the text people see, without the model's envelope. */
-const shown = (text: string) =>
-  cutText(text.replace(/^<external_data source="[^"]*">\n([\s\S]*)\n<\/external_data>$/, "$1"), 4000);
+/** The text underneath the outside-content envelope, also used to extract a widget field. */
+export const unwrappedToolText = (text: string) =>
+  text.replace(/^<external_data source="[^"]*">\n([\s\S]*)\n<\/external_data>$/, "$1");
+/** What run steps and approvals keep. */
+const shown = (text: string) => cutText(unwrappedToolText(text), 4000);
 
 /**
  * An approved action already claimed (it runs at most once): what it returned, or, with nothing recorded
@@ -1165,16 +1194,26 @@ export function createToolGateway(deps: {
   }
 
   /**
-   * Whether a run nobody is behind still does routine `routineId`'s own job (ADR 0053, addenda 2026-11-13 and
-   * 2026-12-10): that routine's report woke it (`routine_handoff`), or the job's own work came back to it from a run
+   * Whether a run nobody is behind still does the routine of `brief`'s own job (ADR 0053, addenda 2026-11-13,
+   * 2026-12-10 and 2026-12-14): that routine's report woke it (`routine_handoff`), or the job's own work came back to it from a run
    * doing that job (`cameBackTo`: a teammate's answer or what came of a note, its own follow-up, its task's end, a
-   * person's "Continuar"), and what joined it since is only more of what came back to that run or to itself, or a
-   * teammate's own words (`teammateTyped`). Walked through the server's links, never text. `webhook`: a plain webhook
+   * person's "Continuar"), and what joined it since is only more of what came back to that run or to itself, to
+   * another of the routine's runs for the same group (`sameGroup`), or a teammate's own words (`teammateTyped`). Walked through the server's links, never text. `webhook`: a plain webhook
    * feeds the chain (`fedByWebhook`), so a person who wrote into one of its runs never took it over.
    */
-  async function onOwnJob(ctx: ToolContext, routineId: string, webhook: boolean) {
+  async function onOwnJob(ctx: ToolContext, brief: RoutineBrief, webhook: boolean) {
+    const { routineId } = brief;
     let runId = ctx.runId;
     let mustBeRoutine = false;
+    // A burst of calls in one group starts a run per call; a teammate who answers their questions in one reply sends
+    // one notice per asking run, and those join the run the first one woke. Each brings back the same conversation's
+    // job, so it keeps it; another group's never does.
+    let group: Promise<string | null> | undefined;
+    const sameGroup = async (otherRunId: string) => {
+      group ??= firingLine(ctx, brief.routineRunId);
+      const line = await group;
+      return !!line && (await siblingLine(ctx, otherRunId, routineId)) === line;
+    };
     for (let depth = 0; depth <= MAX_AUTHORITY_CHAIN; depth++) {
       const [run] = await ctx.db
         .select({
@@ -1206,11 +1245,40 @@ export function createToolGateway(deps: {
       // A teammate's own words that joined it may choose the job's arguments; anyone else's may not.
       for (const id of await joinedReads(ctx, runId)) {
         const to = await cameBackTo(ctx, id, runId);
-        if (to !== from && to !== runId && !(await teammateTyped(ctx, id))) return false;
+        if (to === from || to === runId || (await teammateTyped(ctx, id))) continue;
+        if (!to || !(await sameGroup(to))) return false;
       }
       runId = from;
     }
     return false;
+  }
+
+  /** The group a routine's firing serves (`routine_runs.event.line`, the signed `group`), or null when it has none. */
+  async function firingLine(ctx: ToolContext, routineRunId: string) {
+    if (!UUID.test(routineRunId)) return null;
+    const [fired] = await ctx.db
+      .select({ line: sql<string | null>`${schema.routineRuns.event}->>'line'` })
+      .from(schema.routineRuns)
+      .where(and(eq(schema.routineRuns.orgId, ctx.orgId), eq(schema.routineRuns.id, routineRunId)));
+    return fired?.line || null;
+  }
+
+  /** The group of the firing of routine `routineId` that started this agent's background run `runId`, or null. */
+  async function siblingLine(ctx: ToolContext, runId: string, routineId: string) {
+    const [run] = await ctx.db
+      .select({ meta: messages.meta })
+      .from(agentRuns)
+      .innerJoin(messages, and(eq(messages.orgId, agentRuns.orgId), eq(messages.id, agentRuns.triggerMessageId)))
+      .where(
+        and(
+          eq(agentRuns.orgId, ctx.orgId),
+          eq(agentRuns.id, runId),
+          eq(agentRuns.agentId, ctx.agentId),
+          eq(agentRuns.background, true),
+        ),
+      );
+    const sibling = routineBriefOf(run?.meta);
+    return sibling?.routineId === routineId ? firingLine(ctx, sibling.routineRunId) : null;
   }
 
   /**
@@ -1463,7 +1531,7 @@ export function createToolGateway(deps: {
     list,
     granted,
 
-    async invoke(ctx: ToolContext, raw: ToolCall): Promise<InvokeResult> {
+    async invoke(ctx: ToolContext, raw: ToolCall, expectedWidgetRead?: string): Promise<InvokeResult> {
       // The model's arguments land in jsonb and text columns (steps, approvals, the audit): a NUL would fail them.
       const requested = { ...raw, input: pgSafeJson(raw.input) };
       // Who is behind the run decides what it may do: listing already hid refused tools, this is the call.
@@ -1484,6 +1552,16 @@ export function createToolGateway(deps: {
       // An action approved ahead, by its id (`run_approved_action`): its stored call goes the way a direct call
       // does, with its reason, so the approval it meets below is the one a person gave for this run.
       const named = all.get(call.name);
+      const widget = authority?.kind === "routine" && authority.brief?.widget;
+      if (ctx.widgetReplay && (!widget || !named || named.name !== "update_widget" || !isBuiltIn(named)))
+        return { type: "result", output: { isError: true, content: "The widget is no longer available." } };
+      // A repeat is a direct call. Check before any directory, approved action or alias can reinterpret its arguments.
+      if (expectedWidgetRead !== undefined && (!widget || !named || widgetReadOf(named)?.key !== expectedWidgetRead)) {
+        return {
+          type: "result",
+          output: { isError: true, content: "The widget's original read is no longer available." },
+        };
+      }
       if (named?.name === RUN_APPROVED_ACTION && isBuiltIn(named)) {
         const stored = await storedAhead(ctx, call.input.id);
         if (stored) call = { ...call, name: stored.tool, input: { why: stored.why, ...stored.params } };
@@ -1528,7 +1606,10 @@ export function createToolGateway(deps: {
       // command, masked, to open.
       const detail = toolDetail(call.name, call.input);
       const command = toolCommand(call.name, call.input);
+      const widgetRead = widget && tool && !ctx.confidential ? widgetReadOf(tool) : null;
       await record(ctx.db, step, "tool_call", {
+        ...(widgetRead ? { widgetRead } : {}),
+        ...(expectedWidgetRead ? { widgetRepeat: true } : {}),
         toolUseId: call.toolUseId,
         name: call.name,
         input: call.input,
@@ -1590,7 +1671,26 @@ export function createToolGateway(deps: {
       const finish = async (answer: ToolOutput, outcome?: AuditOutcome, ran = false) => {
         // A confidential answer (ADR 0190): read, it marks the step and the run's thread; else the stub stands in.
         const confidential = ran && answer.confidential === true && readsConfidential(ctx, sealed);
-        const output = answer.confidential && !confidential ? stubbed(answer) : answer;
+        const given = answer.confidential && !confidential ? stubbed(answer) : answer;
+        // A wall the team keeps hitting (a connected app refusing or failing the same way in other runs today): said
+        // once here, so the agent stops retrying and stops asking teammates, who would only meet it too. The gateway's
+        // own refusals say their way out already.
+        const wall =
+          ran &&
+          tool?.connectionId &&
+          !tool.ownerUserId &&
+          ctx.confidential !== true &&
+          !confidential &&
+          (outcome === "refused" || outcome === "failed")
+            ? await repeatedFailureNote(ctx.db, {
+                orgId: ctx.orgId,
+                runId: ctx.runId || null,
+                tool: tool.name,
+                input: call.input,
+                reason: shown(given.content),
+              }).catch(() => null)
+            : null;
+        const output = wall ? { ...given, content: `${given.content}\n\n${wall}` } : given;
         // A result read from outside marks the run (`runReadOutside`, ADR 0117), an error too: its text came from there.
         const outside = ran && tool && readsOutsideText(tool, output) ? { outside: true } : null;
         const data =
@@ -1603,6 +1703,10 @@ export function createToolGateway(deps: {
           name: call.name,
           isError: output.isError === true,
           content: shown(output.content),
+          ...(expectedWidgetRead ? { widgetRepeat: true } : {}),
+          ...(widgetRead && (output.images?.length || output.confidential || output.content.length > 4000)
+            ? { incompleteRead: true }
+            : {}),
           // `shown` drops the outside-content envelope; learning still needs to know the text came from outside.
           ...(tool?.external ? { external: true } : {}),
           ...(data ? { data } : {}),
@@ -1625,7 +1729,7 @@ export function createToolGateway(deps: {
         if (outcome)
           await audit(
             outcome,
-            outcome === "done" ? { about: callSubject(output) } : { reason: shown(output.content), refusal },
+            outcome === "done" ? { about: callSubject(output) } : { reason: shown(given.content), refusal },
           );
         return {
           type: "result" as const,
@@ -1714,6 +1818,8 @@ export function createToolGateway(deps: {
       // A `whyAsks` tool's own `why` never makes a call ask: whether a command waits for a person is what the
       // command does, judged by the computer (held below), the same with or without a reason.
       const wouldAsk = needsApproval(tool, decision);
+      if (expectedWidgetRead !== undefined && wouldAsk)
+        return finish({ content: "The read now needs approval.", isError: true }, "refused");
       unasked = never && wouldAsk;
       let approves = wouldAsk && !never;
       let why = "";
@@ -1815,7 +1921,7 @@ export function createToolGateway(deps: {
             : authority?.kind === "unattended" &&
                 fedByRoutine(authority) &&
                 authority.brief &&
-                (await onOwnJob(ctx, authority.brief.routineId, fedByWebhook(authority)))
+                (await onOwnJob(ctx, authority.brief, fedByWebhook(authority)))
               ? authority.brief
               : null;
       const ownJob = ownJobBrief ? await ownJobCovers(ctx, ownJobBrief, tool, call.input) : false;

@@ -310,7 +310,7 @@ export function useAiChoice(orgId: string, target: AiChoiceTarget): AiChoiceStat
         options: optionsFor(row),
         models: target.kind === "autoTier" ? catalog.filter((m) => !m.estimated) : catalog,
       }),
-    efforts: (row, model) => aiChoiceEfforts(row, model, optionsFor(row)),
+    efforts: (row, model) => aiChoiceEfforts(row, model, optionsFor(row), catalog),
     choose: (row) => aiChoiceOf(row, current),
     save: (choice, options) => mutation.mutateAsync({ choice, ...(options?.preview ? { preview: true } : {}) }),
     saving: mutation.isPending,

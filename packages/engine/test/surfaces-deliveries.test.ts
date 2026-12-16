@@ -560,7 +560,7 @@ test("the notifications.message job run twice for one reply makes one delivery a
   expect((await notificationsOf()).filter((n) => n.kind === "agent_reply")).toEqual([]);
 });
 
-test("a reply carrying a document has a card that opens it in the app", async () => {
+test("a reply carrying a document has a card that opens the document itself, not the message", async () => {
   const { id: linkId } = await link();
   const run = await runOn(await said("the weekly report, please", { via: linkId }));
   const dm = await dmOf();
@@ -575,7 +575,7 @@ test("a reply carrying a document has a card that opens it in the app", async ()
   const [listed] = await listSurfaceDeliveries(deps(), 10);
   expect(listed).toMatchObject({ text: "Here is the report.", files: [] });
   expect(listed?.card?.kind).toBe("artifact");
-  expect(listed?.card?.url).toContain(`m=${answer.id}`);
+  expect(listed?.card?.url).toEndWith(`/org/${f.org.id}/drive?artifact=${doc.id}`);
 });
 
 test("a dropped voice note from the surface: the right hand says so in the person's language, delivered there", async () => {

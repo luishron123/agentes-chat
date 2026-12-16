@@ -3,12 +3,13 @@ import { z } from "zod";
 import { recordAudit } from "../audit";
 import { sha256 } from "../crypto";
 import { decodeCursor, encodeCursor } from "../cursor";
-import { ConflictError, TooManyError, ValidationError } from "../errors";
+import { ConflictError, ForbiddenError, TooManyError, ValidationError } from "../errors";
 import { can, getMembership } from "../organizations";
 import {
   createWikiPage,
   deleteWikiPage,
   diffWikiVersions,
+  getWikiFolderAudience,
   getWikiPage,
   getWikiVersion,
   listWikiPages,
@@ -20,6 +21,7 @@ import {
   type WikiActor,
   type WikiAuthor,
   type WikiDeps,
+  type WikiFolderAudience,
   type WikiPageSummary,
   type WikiPageView,
   WikiVersionConflictError,
@@ -58,6 +60,16 @@ const TAGS = list(text(40), WIKI_LIMITS.tags).describe("The page's tags, all of 
 /** A page of results: its offset, and the filters it was made with (hashed). */
 const Cursor = z.tuple([int(0, Number.MAX_SAFE_INTEGER), z.string()]);
 
+/** Who sees and who edits, in the fields `knowledge` wiki_audience and wiki_folder_audience take: null = everyone. */
+const accessOut = (a: Pick<WikiFolderAudience, "audience" | "agentIds" | "editors" | "agentEditorIds">) => ({
+  everyone: a.audience === null,
+  role_ids: a.audience?.roleIds ?? null,
+  user_ids: a.audience?.userIds ?? null,
+  agent_ids: a.agentIds,
+  editors: a.editors,
+  agent_editor_ids: a.agentEditorIds,
+});
+
 /** The names of the people and agents who wrote, by `person:<id>` and `agent:<id>`. */
 async function authorNames(db: Database, orgId: string, authors: WikiAuthor[]) {
   const ids = (type: WikiAuthor["type"]) => [...new Set(authors.filter((a) => a.type === type).map((a) => a.id))];
@@ -85,6 +97,8 @@ export function registerWikiTools(deps: AppsToolDeps, p: AppPrincipal, tool: Reg
   const name = p.personName;
   /** Titles, folders and tags others wrote: short, cleaned of hidden characters. */
   const plain = (text: string, max: number) => cleanUntrusted(text, max).text;
+  const folderAccessOut = (a: WikiFolderAudience | null) =>
+    a && { folder: plain(a.folder, WIKI_LIMITS.folder), ...accessOut(a) };
 
   const allow = async () => {
     for (const [i, rule] of WRITE_LIMITS.entries()) {
@@ -127,7 +141,7 @@ export function registerWikiTools(deps: AppsToolDeps, p: AppPrincipal, tool: Reg
     {
       scope: "read",
       title: "List wiki pages",
-      description: `Lists the wiki pages ${name} can see in this workspace, most recently changed first, without their text: slug, title, folder, version, and who changed each one last and when. With folder, only the pages in that folder and its subfolders. With updated_since, only the pages changed since that time.`,
+      description: `Lists the wiki pages ${name} can see, most recently changed first, without their text: slug, title, folder, version, and who changed each one last and when. With folder, only the pages in that folder and its subfolders, and who sees and edits it (folder_access). With updated_since, only the pages changed since that time.`,
       input: z
         .object({
           folder: FOLDER.optional(),
@@ -166,9 +180,20 @@ export function registerWikiTools(deps: AppsToolDeps, p: AppPrincipal, tool: Reg
         p.orgId,
         shown.map((s) => s.updatedBy),
       );
+      // As the folder's dialog shows it: only to people who choose who sees, and inside it.
+      const access =
+        args.folder === undefined
+          ? null
+          : await getWikiFolderAudience(deps.db, p.userId, p.orgId, args.folder).catch((e) => {
+              if (e instanceof ForbiddenError) return null;
+              throw e;
+            });
       return {
         pages: shown.map((s) => withAuthor(s, names)),
         next_cursor: rows.length > size ? encodeCursor([offset + size, key]) : null,
+        ...(access
+          ? { folder_access: { own: folderAccessOut(access.own), above: folderAccessOut(access.above) } }
+          : {}),
       };
     },
   );
@@ -225,6 +250,10 @@ export function registerWikiTools(deps: AppsToolDeps, p: AppPrincipal, tool: Reg
         ...withAuthor(view, names),
         tags: view.tags.map((t) => plain(t, 40)),
         locked: view.locked,
+        access: {
+          ...accessOut(view),
+          follows_folder: view.audienceFolder && plain(view.audienceFolder, WIKI_LIMITS.folder),
+        },
         can_edit: canEdit,
         body: { untrusted_text: plain(view.body, WIKI_LIMITS.body) },
       };

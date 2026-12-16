@@ -19,7 +19,7 @@ import {
 import { drawBlock, setBlockState } from "../block-state";
 import { revertSkillChange } from "../context/learned-skills";
 import { createFolder, deleteFolder, updateFolder } from "../drive-folders";
-import { TooManyError } from "../errors";
+import { TooManyError, ValidationError } from "../errors";
 import { askAgentAbout } from "../live/ask";
 import { openFileConversation } from "../live/conversation";
 import { createLiveFile } from "../live/create";
@@ -160,11 +160,16 @@ export const KNOWLEDGE_FIELDS = z
     title: z.string().min(1).max(200).optional(),
     folder: z.string().max(200).optional(),
     on: z.boolean().optional(),
-    everyone: z.boolean().optional(),
-    role_ids: IDS.optional(),
-    user_ids: IDS.optional(),
-    agent_ids: IDS.optional(),
-    editors: PEOPLE.optional(),
+    everyone: z.boolean().optional().describe("Who sees: every member, or else role_ids and user_ids"),
+    role_ids: IDS.nullable().optional(),
+    user_ids: IDS.nullable().optional(),
+    agent_ids: IDS.nullable().optional().describe("The agents that read; null = every agent"),
+    editors: PEOPLE.nullable().optional().describe("Who edits among the people who see; null = all of them"),
+    agent_editor_ids: IDS.nullable()
+      .optional()
+      .describe(
+        "The agents that edit among those that read; null = all of them. wiki_folder_audience sets the folder's whole access, as the dialog's Save: an omitted list is everyone. wiki_audience keeps the page's agent_ids when omitted, and its editors and agent_editor_ids when both are. read_wiki_page and list_wiki_pages with folder read the access first",
+      ),
     channel_id: ID.optional(),
     message_id: ID.optional(),
     section: z.string().max(200).optional(),
@@ -243,7 +248,7 @@ export function registerKnowledgeTools(deps: AppsToolDeps, p: AppPrincipal, tool
     {
       scope: "manage",
       title: "Manage the wiki, skills and files",
-      description: `Wiki pages, skills, Drive files, folders and live files, as ${p.personName}. wiki_*: slug (or slugs), with title, folder, on, locked, everyone or role_ids and user_ids, agent_ids. wiki_save_message and wiki_append_message: channel_id, message_id. skill_*: skill, with title, locked, auto_update, agents_improve, url, step. file_*: file_id (or file_ids), with title, text or base64 and mime, folder_id, sharing, access. folder_*: file_id is the folder, name, folder_id its parent. live_*: file_id, with kind, title, version, text, agent. Purges, deletes and wiki_bulk_trash need confirm. The fields of each action go in fields, and describe_actions lists them.`,
+      description: `Wiki pages, skills, Drive files, folders and live files, as ${p.personName}. wiki_*: slug (or slugs), with title, folder, on, locked, everyone or role_ids, user_ids, agent_ids, editors, agent_editor_ids. wiki_save_message and wiki_append_message: channel_id, message_id. skill_*: skill, with title, locked, auto_update, agents_improve, url, step. file_*: file_id (or file_ids), with title, text or base64 and mime, folder_id, sharing, access. folder_*: file_id is the folder, name, folder_id its parent. live_*: file_id, with kind, title, version, text, agent. Purges, deletes and wiki_bulk_trash need confirm. The fields of each action go in fields, and describe_actions lists them.`,
       input: areaInput(ACTIONS),
       readOnly: false,
       destructive: true,
@@ -263,8 +268,16 @@ export function registerKnowledgeTools(deps: AppsToolDeps, p: AppPrincipal, tool
       const slug = () => needArgs(args, a, "slug").slug;
       const skill = () => needArgs(args, a, "skill").skill;
       const file = () => needArgs(args, a, "file_id").file_id;
-      const audience = () => (args.everyone ? null : { roleIds: args.role_ids ?? [], userIds: args.user_ids ?? [] });
-      const editors = args.editors ? { editors: args.editors, agentEditorIds: null } : undefined;
+      // Who sees is always said, as the app's routes take it: a default here would open a page or close it.
+      const audience = () => {
+        if (args.everyone === undefined && !args.role_ids && !args.user_ids)
+          throw new ValidationError(`${a} needs everyone, or role_ids or user_ids.`);
+        return args.everyone ? null : { roleIds: args.role_ids ?? [], userIds: args.user_ids ?? [] };
+      };
+      const editors =
+        args.editors === undefined && args.agent_editor_ids === undefined
+          ? undefined
+          : { editors: args.editors ?? null, agentEditorIds: args.agent_editor_ids ?? null };
       const upload = () => ({
         name: args.name ?? args.title ?? "file",
         bytes: new Uint8Array(Buffer.from(needArgs(args, a, "base64").base64, "base64")),

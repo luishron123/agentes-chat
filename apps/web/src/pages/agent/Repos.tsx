@@ -44,7 +44,7 @@ import { ChangedTag, useAgentEdit, WasLine } from "./context";
 
 /*
  * Which GitHub repositories the agent may use:
- * under the GitHub row of Ferramentas e acesso, the chips and "Mudar"; the
+ * under the GitHub row of Aplicativos, the chips and "Mudar"; the
  * choice happens in a dialog. Changes go to the page's draft (save bar).
  */
 

@@ -443,7 +443,7 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
       {
         id: "permissions",
         heading: "Memory grants no permission",
-        blocks: ["Nothing in memory lets an agent do more. What it can do stays in its **Tools and access**."],
+        blocks: ["Nothing in memory lets an agent do more. What it can do stays in its **Apps**."],
       },
       {
         id: "proposals",
@@ -470,14 +470,14 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
         heading: "Once, or always",
         blocks: [
           "Approving covers one exact action, with its values. If the agent changes anything, it asks again.",
-          "**Always approve** lets the agent do that kind of action from now on, with any values, without asking. On a routine's request, **Always in this routine** does the same for that routine only. **Always approve** is in the request's **⋯** menu, not on the card itself. It is there only while the agent is at **Only what is risky**, for merge and deploy too, but never for a mailbox's sends (its owner decides those), for requests the agent chose to make of someone, or when something from outside started the run, like a routine's webhook. **Always in this routine** is not offered for merge, deploy, roll back and the like. To undo it, go to **Tools and access** on the agent's page, or to the routine's settings.",
+          "**Always approve** lets the agent do that kind of action from now on, with any values, without asking. On a routine's request, **Always in this routine** does the same for that routine only. **Always approve** is in the request's **⋯** menu, not on the card itself. It is there only while the agent is at **Only what is risky**, for merge and deploy too, but never for a mailbox's sends (its owner decides those), for requests the agent chose to make of someone, or when something from outside started the run, like a routine's webhook. **Always in this routine** is not offered for merge, deploy, roll back and the like. To undo it, go to **Apps** on the agent's page, or to the routine's settings.",
         ],
       },
       {
         id: "tool-levels",
         heading: "Each tool of a connected app",
         blocks: [
-          "Each tool of an app connected by its address has its own level, chosen in **Settings\u00a0›\u00a0Apps**, on that connection's tools. On the agent's page, **Tools and access** shows which apps and tools it may use.",
+          "Each tool of an app connected by its address has its own level, chosen in **Settings\u00a0›\u00a0Apps**, on that connection's tools. On the agent's page, **Apps** shows which apps and tools it may use.",
           {
             list: [
               "**Only looks**: reads and changes nothing. It never asks.",

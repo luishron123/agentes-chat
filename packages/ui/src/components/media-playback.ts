@@ -158,3 +158,34 @@ export function takeOver(key: string, video: HTMLVideoElement, take: (state: Pla
     from.take(video.readyState >= 1 ? { ...playbackOf(video), playing: false } : state);
   };
 }
+
+// Background probes share two slots. A deliberate play and the open viewer never wait for the queue.
+const probes = new Set<() => void>();
+let probing = 0;
+export function queueVideoProbe(video: HTMLVideoElement, begin: () => void) {
+  let active = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function start() {
+    probes.delete(start);
+    active = true;
+    probing++;
+    video.addEventListener("loadedmetadata", finish);
+    video.addEventListener("error", finish);
+    // Data saver can decline a preload without sending either event.
+    timer = setTimeout(finish, 8000);
+    begin();
+  }
+  function finish() {
+    probes.delete(start);
+    if (!active) return;
+    active = false;
+    clearTimeout(timer);
+    video.removeEventListener("loadedmetadata", finish);
+    video.removeEventListener("error", finish);
+    probing--;
+    probes.values().next().value?.();
+  }
+  if (probing < 2) start();
+  else probes.add(start);
+  return finish;
+}

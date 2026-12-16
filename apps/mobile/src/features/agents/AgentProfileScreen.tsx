@@ -121,6 +121,7 @@ import { BRAIN_LIST, opensAgentBrain } from "../ai/brain-flow";
 import { openAgentBrain, openConnectAi } from "../ai/NoAiCard";
 import { usePlanHold } from "../ai/parts";
 import { SignedOutRows } from "../ai/SignedOutRows";
+import { useInCallText } from "../calls/entry";
 import { VoiceSection } from "../calls/VoiceSection";
 import { AgentPlanOwnerOnly } from "../chat/PlanOwnerOnly";
 import { AgentNoDm, LetMeTalkButton } from "../chat/ReachLines";
@@ -343,6 +344,7 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
   // Its presence (ADR 0084): the badge, and the card with what it does where nothing else here says it.
   const status = useAgentProfileStatus(id, name);
   const statusLine = usePresenceOf().agent(id)?.status?.status ?? null;
+  const inCall = useInCallText("agent", id);
   // Its owner or who manages it (the server's `canManage`: "Editar qualquer agente" where it reaches).
   const decides = mine || managesAgent(agent);
   // The request in the card above leaves the list, so it is said once.
@@ -607,6 +609,11 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
             onPress={review}
             accessibilityLabel={[t("ask.kind.approval"), approvalTitle(t, waitingNow)].join(", ")}
           />
+        </View>
+      ) : null}
+      {inCall ? (
+        <View style={styles.block}>
+          <StatusCard icon="call" text={inCall} />
         </View>
       ) : null}
       {showsStatus && status?.card ? (
@@ -950,7 +957,7 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
   // One part of the profile on its own screen (`openAgentView`), with the large title of the app's pushed lists.
   if (view) {
     const viewTitle =
-      view === "access" ? t("agentPage.fields.levels") : view === "memory" ? t("agentPage.tabs.memory") : didHead;
+      view === "access" ? t("agentPage.tabs.access") : view === "memory" ? t("agentPage.tabs.memory") : didHead;
     return (
       <PushedLargeTitle title={viewTitle} grouped>
         <View style={[styles.page, styles.viewPage]}>
@@ -1113,14 +1120,15 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
             ) : null}
             <GroupedHeader>{t("common.details")}</GroupedHeader>
             <GroupedList>
-              {monthRow}
+              {/* What it may use first, as the web's overview shows its apps before anything else. */}
               <GroupedRow
                 key="access"
                 icon="key"
-                label={t("agentPage.fields.levels")}
+                label={t("agentPage.tabs.access")}
                 chevron
                 onPress={() => openAgentView(id, "access")}
               />
+              {monthRow}
               <GroupedRow
                 key="memory"
                 icon="brain"
@@ -1295,7 +1303,7 @@ function GroupBones({ groups }: { groups: number }) {
 const BONES: number[][] = [[52, 38], [44], [58, 36]];
 
 /**
- * "Aprovado sempre", as on the web's Ferramentas e acesso: what the agent runs without asking, approved for good
+ * "Aprovado sempre", as on the web's Aplicativos: what the agent runs without asking, approved for good
  * from a request, by whom and when. Its owner and whoever decides approvals take one back with its ×, at once.
  * Shown only when there is something.
  */

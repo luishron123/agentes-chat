@@ -14,7 +14,7 @@ afterEach(() => cleanup());
 const EXECUTOR = "COMPOSIO_MULTI_EXECUTE_TOOL";
 const TITLE = "Composio: GITHUB_CREATE_AN_ISSUE_COMMENT";
 const HINT =
-  "Cobre Comentar numa issue (GitHub), de agora em diante, com qualquer valor. Para desfazer: Ferramentas e acesso, na página da Ada.";
+  "Cobre Comentar numa issue (GitHub), de agora em diante, com qualquer valor. Para desfazer: Aplicativos, na página da Ada.";
 
 /** The seed's first request (Ada's card in #eng) as one through Composio's executor, which offers "Aprovar sempre". */
 function withComposio(state = seedState()) {
@@ -35,25 +35,10 @@ const click = async (el: Element) => {
   await act(async () => fireEvent.click(el));
   await settle(4);
 };
-const seeDetails = (card: HTMLElement) => click(within(card).getByRole("button", { name: "Detalhes do pedido" }));
-/**
- * A card's quiet choices, in what "Detalhes" opens (opened first when closed): each one's name, what it covers (its
- * tip) and nothing more.
- */
-async function cardItems(card: HTMLElement) {
-  if (!card.querySelector(".rq__details")) await seeDetails(card);
-  return [...card.querySelectorAll(".rq__details .ap-more button")].map((b) => ({
-    name: b.textContent,
-    description: b.getAttribute("aria-description"),
-    hint: null,
-  }));
-}
-async function pickCard(card: HTMLElement, name: string) {
-  if (!card.querySelector(".rq__details")) await seeDetails(card);
-  const button = [...card.querySelectorAll(".rq__details .ap-more button")].find((b) => b.textContent === name);
-  if (!button) throw new Error(`no "${name}" in the card's details`);
-  await click(button);
-}
+/** A card's ⋯ beside its decision: each entry's name, what it covers (under it) and its hint. */
+const cardFoot = (card: HTMLElement) => card.querySelector(".rq__foot") as HTMLElement;
+const cardItems = (card: HTMLElement) => moreItems(cardFoot(card));
+const pickCard = (card: HTMLElement, name: string) => pickMore(cardFoot(card), name);
 /** The ⋯ entries' names inside `scope`. */
 const entries = async (scope: HTMLElement) => (await moreItems(scope)).map((e) => e.name);
 /** A request waiting on me in the inbox, where requests are decided away from their conversation (ADR 0218). */
@@ -71,18 +56,20 @@ const approveCalls = (state: ReturnType<typeof seedState>) =>
   state.calls.filter((c) => c.method === "approvals.approve").map((c) => c.args);
 
 describe("Aprovar sempre on a request", () => {
-  test("in the conversation, in Detalhes after Aprovar and Recusar: what it covers and where to undo it in its tip", async () => {
+  test("in the conversation, in the ⋯ after Aprovar and Recusar: what it covers and where to undo it under its name", async () => {
     const state = withComposio();
     const { router } = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(state) });
     await settle(4);
     const card = screen().getByRole("group", { name: "Pedido de aprovação" });
     // Without opening "See all".
     expect(card.querySelector(".rq__details")).toBeNull();
-    // One row of buttons under the text, in this order, "Detalhes" last, no ⋯ and no line of words among them.
-    const foot = card.querySelector(".rq__foot") as HTMLElement;
-    expect([...foot.querySelectorAll(":scope > button")].map((b) => b.textContent).slice(1)).toEqual(["Recusar"]);
-    expect(foot.querySelector(".ap-more")).toBeNull();
-    expect(within(foot).getByRole("button", { name: "Detalhes do pedido" })).toBeTruthy();
+    // One row of buttons under the text, the decision and its ⋯, no line of words among them: "Detalhes" sits over
+    // it, under what it asks (ADR 0273, addendum of 2026-12-14).
+    const foot = cardFoot(card);
+    expect([...foot.querySelectorAll(":scope > button")].map((b) => b.textContent)).toEqual(["Aprovar", "Recusar"]);
+    expect(foot.lastElementChild?.matches(".ap-more")).toBe(true);
+    expect(within(foot).queryByRole("button", { name: "Ver detalhes" })).toBeNull();
+    expect(within(card).getByRole("button", { name: "Ver detalhes" })).toBeTruthy();
     expect(foot.querySelector(":scope > p")).toBeNull();
     expect(card.textContent).not.toContain(HINT);
     expect(within(card).queryByRole("button", { name: "Aprovar sempre" })).toBeNull();
@@ -93,14 +80,14 @@ describe("Aprovar sempre on a request", () => {
     expect(screen().getByRole("group", { name: "Aprovação concluída" })).toBeTruthy();
     const toast = screen().getByRole("status");
     expect(toast.textContent).toContain("Aprovado. Ada não pede mais para isso.");
-    expect(toast.textContent).toContain("Para desfazer, vá em Ferramentas e acesso, na página da Ada.");
+    expect(toast.textContent).toContain("Para desfazer, vá em Aplicativos, na página da Ada.");
     await click(within(toast).getByRole("button", { name: "Abrir" }));
-    // Ada's page in the panel beside the conversation, at Ferramentas e acesso: the person stays in the channel.
+    // Ada's page in the panel beside the conversation, at Aplicativos: the person stays in the channel.
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
     const panel = screen().getByRole("complementary", { name: "Perfil da Ada" });
     expect(
       within(panel)
-        .getByRole("tab", { name: /^Ferramentas e acesso/ })
+        .getByRole("tab", { name: /^Aplicativos/ })
         .getAttribute("aria-selected"),
     ).toBe("true");
   });
@@ -150,7 +137,7 @@ describe("Aprovar sempre on a request", () => {
     const [always] = await cardItems(card);
     expect(always?.name).toBe("Aprovar sempre leituras");
     expect(always?.description).toBe(
-      "Cobre só leituras de Rodar SQL, neste projeto (project_id=proj-a), de agora em diante. O que muda dados continua pedindo. Para desfazer: Ferramentas e acesso, na página da Ada.",
+      "Cobre só leituras de Rodar SQL, neste projeto (project_id=proj-a), de agora em diante. O que muda dados continua pedindo. Para desfazer: Aplicativos, na página da Ada.",
     );
     await pickCard(card, "Aprovar sempre leituras");
     expect(approveCalls(state)).toEqual([[ORG_ID, "ap-merge", undefined, true]]);
@@ -207,13 +194,14 @@ describe("Aprovar sempre on a request", () => {
     // On the first request's line, beside the one through another connection.
     const [item] = document.querySelectorAll<HTMLElement>(".ib-read .rq .rq__items > .rq__item");
     if (!item) throw new Error("no request on the card");
-    await pickCard(item, "Aprovar sempre");
+    await click(within(item).getByRole("button", { name: "Ver detalhes" }));
+    await pickMore(item.querySelector(".rq__item-acts") as HTMLElement, "Aprovar sempre");
     expect(approveCalls(state)).toEqual([[ORG_ID, "ap-c1", undefined, true]]);
     expect(state.calls.find((c) => c.method === "approvals.decideMany")?.args).toEqual([ORG_ID, ["ap-c2"], "approve"]);
   });
 });
 
-describe("Ferramentas e acesso: Aprovado sempre", () => {
+describe("Aplicativos: Aprovado sempre", () => {
   const rules = (): ApprovalRule[] => [
     {
       id: "rule-1",
@@ -333,10 +321,10 @@ describe("a custom server's own tool, as Higgsfield's", () => {
     await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
     await settle(4);
     const card = screen().getByRole("group", { name: "Pedido de aprovação" });
-    expect(card.querySelector(".rq__heading b")?.textContent).toBe("Gerar imagem");
+    expect(card.querySelector(".rq__top-words")?.textContent).toBe("Gerar imagem");
     expect(card.textContent).not.toContain("generate_image");
     expect((await cardItems(card))[0]?.description).toBe(
-      "Cobre Gerar imagem, de agora em diante, com qualquer valor. Para desfazer: Ferramentas e acesso, na página da Ada.",
+      "Cobre Gerar imagem, de agora em diante, com qualquer valor. Para desfazer: Aplicativos, na página da Ada.",
     );
     await pickCard(card, "Aprovar sempre");
     expect(approveCalls(state)).toEqual([[ORG_ID, "ap-merge", undefined, true]]);
@@ -399,7 +387,7 @@ describe("git requests", () => {
     const card = screen().getByRole("group", { name: "Pedido de aprovação" });
     expect(card.textContent).toContain("Enviar para ana/fix em acme/app (24 h, sem force push)");
     expect((await cardItems(card))[0]?.description).toBe(
-      "Cobre enviar para ana/fix em acme/app, de agora em diante. Para desfazer: Ferramentas e acesso, na página da Ada.",
+      "Cobre enviar para ana/fix em acme/app, de agora em diante. Para desfazer: Aplicativos, na página da Ada.",
     );
     await pickCard(card, "Aprovar sempre");
     expect(approveCalls(state)).toEqual([[ORG_ID, "ap-merge", undefined, true]]);
@@ -412,13 +400,13 @@ describe("git requests", () => {
     const card = opened();
     expect(card.textContent).toContain("Apagar 7 branches em acme/app");
     // The batch is in the request's details.
-    await click(within(card).getByRole("button", { name: "Detalhes do pedido" }));
+    await click(within(card).getByRole("button", { name: "Ver detalhes" }));
     expect(card.textContent).toContain("old-1, old-2, old-3");
     expect(await entries(card)).not.toContain("Aprovar sempre");
     expect(within(card).getByRole("button", { name: "Aprovar exclusão: segure para confirmar" })).toBeTruthy();
   });
 
-  test("Ferramentas e acesso: a remembered push reads as its branch, and × takes it back", async () => {
+  test("Aplicativos: a remembered push reads as its branch, and × takes it back", async () => {
     const state = seedState();
     state.approvalRules = {
       [ADA_ID]: [

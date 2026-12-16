@@ -261,6 +261,12 @@ export const envVars = {
       "Load shedding: at this many of the apps' open sockets in one process, it is overloaded (see `LOAD_SHED_EVENT_LOOP_MS`): a new one is turned away until some close, and behind a proxy goes to another process. Each person has at most 50 per process. 0: no cap.",
     section: "Server",
   },
+  MACHINE_HELLOS_AT_ONCE: {
+    schema: z.coerce.number().int().min(0).default(16),
+    description:
+      "How many connected computers' hellos (the first message after each reconnect: a dozen database reads and writes) one process works on at once. One more is turned away and its computer tries again 2 to 10 seconds later, a moment of its own, so a restart that drops every computer at once doesn't take the whole database pool when they come back. One computer has at most one hello in the count; keep it under `DATABASE_POOL_MAX`. The process's vitals count the ones turned away. 0: no cap.",
+    section: "Server",
+  },
   OUTBOX_MAX_IN_FLIGHT: {
     schema: z.coerce.number().int().min(1).default(48),
     description:
@@ -1467,16 +1473,16 @@ export const envVars = {
     schema: z
       .string()
       .regex(
-        /^\s*\d+(\.\d+)?\s*,\s*\d+(\.\d+)?\s*$/,
-        "must be two prices in US dollars per million tokens, input then output, such as 0.1,0.4",
+        /^\s*\d+(\.\d+)?\s*,\s*\d+(\.\d+)?\s*(,\s*\d+(\.\d+)?\s*,\s*\d+(\.\d+)?\s*)?$/,
+        "must be two prices in US dollars per million tokens, input then output, such as 0.1,0.4, or four with a cache read and a cache write after them, such as 0.1,0.4,0.01,0.125",
       )
       .transform((value) => {
-        const [input = 0, output = 0] = value.split(",").map(Number);
-        return { input, output };
+        const [input = 0, output = 0, cacheRead, cacheWrite] = value.split(",").map(Number);
+        return { input, output, ...(cacheRead === undefined ? {} : { cacheRead, cacheWrite }) };
       })
       .optional(),
     description:
-      "What the calls' reply model costs, in US dollars per million tokens: input, then output, comma-separated. Its calls' usage is recorded at these prices. Only with `VOICE_REPLY_URL`.",
+      "What the calls' reply model costs, in US dollars per million tokens: input, then output, then optionally a cache read and a cache write, comma-separated. Its calls' usage is recorded at these prices. Without the cache prices, the `anthropic` style records a cache read at a tenth of the input price and a cache write at 1.25 times it (that API's 5-minute cache), and the `openai` style both at the input price. Only with `VOICE_REPLY_URL`.",
     section: "Chat",
     example: "0.1,0.4",
   },

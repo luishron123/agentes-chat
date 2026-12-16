@@ -370,7 +370,9 @@
       "plugins.heygen.name",
       "plugins.kind.plugin",
       "plugins.settings.title",
-      "codeSessions.summary.offline"
+      "codeSessions.summary.offline",
+      "settings.sounds.volume",
+      "settings.sounds.volumeNormal"
     ],
     "es": [
       "reviewTools.original",
@@ -689,15 +691,18 @@
       "plugins.heygen.name",
       "plugins.kind.plugin",
       "plugins.settings.title",
-      "settings.kinds.video"
+      "settings.kinds.video",
+      "settings.sounds.volumeNormal"
     ],
     "fr": [
       "reviewTools.exceptions",
       "reviewTools.original",
       "reviewTools.audio",
       "reviewTools.base",
+      "agentPage.archive.groups.routines",
       "callRecap.minutes",
       "chat.consultPair.exchangeQuestion",
+      "ask.card.question",
       "aiHub.detail.agents",
       "artifacts.versionShort",
       "surface.approval.pullRequest",
@@ -1255,7 +1260,10 @@
       "codeSessions.tabs.conversationN",
       "codeSessions.tabs.newConversation",
       "usageOverview.chart.budget",
-      "usageOverview.chart.budgetMoney"
+      "usageOverview.chart.budgetMoney",
+      "settings.sounds.style",
+      "settings.sounds.volume",
+      "settings.sounds.volumeNormal"
     ],
     "de": [
       "reviewTools.original",
@@ -1808,7 +1816,11 @@
       "settings.kinds.video",
       "access.kind.connectors",
       "connectors.title",
-      "settings.section.connectors"
+      "settings.section.connectors",
+      "agentPage.tabs.access",
+      "newAgent.steps.tools.name",
+      "newAgent.steps.tools.title",
+      "settings.sounds.volumeNormal"
     ],
     "it": [
       "reviewTools.audio",
@@ -2251,9 +2263,11 @@
       "codeSessions.tabs.screenshot",
       "usageOverview.chart.budget",
       "usageOverview.chart.budgetMoney",
-      "usageOverview.pick.label"
+      "usageOverview.pick.label",
+      "settings.sounds.volume"
     ],
     "nl": [
+      "agentPage.archive.groups.routines",
       "call.voiceWords.warm",
       "callRecap.transcript",
       "aiHub.detail.agents",
@@ -2976,7 +2990,11 @@
       "usageOverview.chart.budgetMoney",
       "usageOverview.total.month",
       "usageOverview.total.lastMonth",
-      "usageOverview.pick.label"
+      "usageOverview.pick.label",
+      "agentPage.tabs.access",
+      "newAgent.steps.tools.name",
+      "newAgent.steps.tools.title",
+      "settings.sounds.volume"
     ],
     "ja": [
       "artifacts.versionShort",
@@ -3910,7 +3928,9 @@
       "plugins.googlePlay.name",
       "plugins.heygen.name",
       "plugins.kind.plugin",
-      "codeSessions.summary.offline"
+      "codeSessions.summary.offline",
+      "settings.sounds.volume",
+      "settings.sounds.volumeNormal"
     ],
     "tr": [
       "artifacts.versionShort",
@@ -4145,7 +4165,8 @@
       "plugins.telegram.name",
       "plugins.appStoreConnect.name",
       "plugins.googlePlay.name",
-      "plugins.heygen.name"
+      "plugins.heygen.name",
+      "settings.sounds.volumeNormal"
     ],
     "pl": [
       "artifacts.versionShort",

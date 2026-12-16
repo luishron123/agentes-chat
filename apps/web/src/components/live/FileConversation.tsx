@@ -9,7 +9,7 @@ import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "re
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useOrg } from "@/components/org-context";
-import { clampTo, type GripDock, PanelGrip } from "@/components/PanelGrip";
+import { type GripDock, PanelGrip } from "@/components/PanelGrip";
 import { SidePanel } from "@/components/SidePanel";
 import { useDirectory } from "@/hooks/useDirectory";
 import { nearerEsc } from "@/hooks/useEscClose";
@@ -219,7 +219,7 @@ export const SIDE_MIN = 420;
 const SIDE_CHAT_MIN = 360;
 /** Its share of the work area until the person drags it. */
 const SIDE_SHARE = 0.6;
-const sideMax = (work: HTMLElement) => Math.max(SIDE_MIN, work.clientWidth - SIDE_CHAT_MIN);
+const sideMax = (width: number) => Math.max(SIDE_MIN, width - SIDE_CHAT_MIN);
 
 /**
  * A file opened from a conversation on a wide window, docked beside it (`FilePanel`): the conversation it came from
@@ -230,8 +230,11 @@ export const SIDE_DOCK: GripDock = {
   key: STORAGE_KEYS.liveSideWidth,
   panel: ":scope > .lf-side",
   min: SIDE_MIN,
-  max: sideMax,
-  fallback: (work) => clampTo(SIDE_DOCK, work, work.clientWidth * SIDE_SHARE),
+  max: (work) => sideMax(work.clientWidth),
+  fallback: (work) => {
+    const width = work.clientWidth;
+    return Math.round(Math.min(sideMax(width), Math.max(SIDE_MIN, width * SIDE_SHARE)));
+  },
 };
 
 /**

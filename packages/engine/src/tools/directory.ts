@@ -423,8 +423,11 @@ const RARE_GROUP = "more";
  */
 export const DASHBOARD_TOOLS: ReadonlySet<string> = new Set([
   "list_dashboards",
+  "read_widget",
   "create_dashboard",
   "create_widget",
+  "edit_widget",
+  "refresh_widget",
   "share_dashboard",
 ]);
 const DASHBOARD_GROUP = "dashboards";

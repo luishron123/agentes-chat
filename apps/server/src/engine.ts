@@ -376,6 +376,7 @@ export function buildEngine(o: EngineOptions) {
     db,
     pubsub: adapters.pubsub,
     replicaId: o.replicaId,
+    maxHellos: config.MACHINE_HELLOS_AT_ONCE,
     readyEmail: adapters.email.delivers ? { publicUrl: config.PUBLIC_URL, gateway } : null,
     errors: o.errors,
     keyWrappers,
@@ -989,7 +990,16 @@ export function buildEngine(o: EngineOptions) {
                 },
                 apiKey: config.VOICE_REPLY_API_KEY,
                 model: config.VOICE_REPLY_MODEL,
-                prices: endpointPricesFromUsd(config.VOICE_REPLY_PRICES),
+                prices: endpointPricesFromUsd({
+                  // That API's 5-minute cache: a read at a tenth of the input price, a write at 1.25 times it.
+                  ...(config.VOICE_REPLY_STYLE === "anthropic"
+                    ? {
+                        cacheRead: config.VOICE_REPLY_PRICES.input / 10,
+                        cacheWrite: config.VOICE_REPLY_PRICES.input * 1.25,
+                      }
+                    : {}),
+                  ...config.VOICE_REPLY_PRICES,
+                }),
               },
             }
           : {}),

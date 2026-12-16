@@ -36,6 +36,15 @@ export const emptyDraft = (questions: readonly ChoiceQuestion[]): ChoiceDraft =>
   others: questions.map(() => null),
 });
 
+/**
+ * An option's quiet line under its words: the agent's mark on its recommended one first ("Recommended", or "Going with
+ * this" on a card it went on with), then its description.
+ */
+export function choiceDetail(option: ChoiceQuestion["options"][number], mark: string): string | undefined {
+  if (!option.recommended) return option.description;
+  return option.description ? `${mark} · ${option.description}` : mark;
+}
+
 /** The pick that is "Outra resposta" on a question: the one past its last option. */
 export const otherChoice = (q: ChoiceQuestion) => q.options.length;
 

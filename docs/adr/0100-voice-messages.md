@@ -1,6 +1,7 @@
 # 0100. Voice messages
 
-- Status: Accepted
+- Status: Accepted. Amended 2026-12-14: its words whole under the wave, and in a bubble the bubble is its card
+  (addendum).
 - Date: 2026-10-31
 - Code: `packages/adapters/src/speech.ts`, `packages/engine/src/speech-settings.ts`, `packages/engine/src/voice.ts`, `packages/db/src/schema/voice.ts`, `apps/server/src/routes/app/voice.ts`, `deploy/speech/server.py`
 
@@ -208,3 +209,17 @@ including errors. Stop the whole helper and wait for it to exit before the next 
 can leave large native allocations resident or swapped out. The files, installed state and microphone remain
 available. The first recording after a pause pays for loading the models again. Retry a failed start once, never
 replay an in-flight recording in the supervisor, and leave fallback and job retries to the existing speech chain.
+
+## Addendum (2026-12-14): its words whole under the wave, and in a bubble the bubble is its card
+
+What a voice message says was one muted line to open ("Ver tudo" on the phone). It now reads whole under the wave, 4
+under it, in the message's own size, line and ink, on the card's words' edge (as far in as the card's other side).
+In a bubble the bubble is its card: the player and its words are the bubble's own lines, the play key and the speed's
+plate as far from the bubble's sides as from its top (8), the words on the bubble's words' edge, 4 under the words
+typed beside it or a quote. Every voice message stands in its bubble in Bubbles, and mine in every look where mine is a
+bubble, in my bubble's colors (its words' color on the key, the wave, the clock and the words).
+
+Code: ui `components/VoicePlayer.tsx` (`bubble`), `styles/components.css` (`.ac-voice--bubble`); web
+`chat/ChatVoice.tsx`; phone `apps/mobile/src/features/voice/VoiceMessage.tsx` (`bare`, `under`, `own`) and
+`features/chat/MessageRow.tsx`; tests `packages/ui/test/voice.test.tsx`, `apps/web/test/voice-with-text.test.tsx`,
+`apps/mobile/test/features/voice.test.ts`.

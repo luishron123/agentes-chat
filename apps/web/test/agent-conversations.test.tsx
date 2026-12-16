@@ -222,6 +222,25 @@ test("a reconnect retries the original chat and reversed replies from one agent 
   expect(state.calls.filter((x) => x.method === "dms.open")).toHaveLength(0);
 }, 30000);
 
+test("returning to the oldest of three acknowledged chats keeps its listener and its page", async () => {
+  const { first, last, rooms, pages, open } = fixture(3);
+  const middle = rooms[1];
+  if (!middle) throw new Error("Incomplete seed");
+  const { sockets, go, acknowledge } = await open();
+  const socket = sockets.last();
+  await act(async () => socket.open());
+  await acknowledge(first);
+  for (const room of [middle, last]) {
+    await go(room);
+    await acknowledge(room);
+  }
+  const loaded = pages.length;
+  const sent = socket.sent.length;
+  for (const room of [first, middle, last, first]) await go(room);
+  expect(pages.slice(loaded)).toEqual([]);
+  expect(socket.sent.slice(sent).filter((frame) => (frame as { type: string }).type === "unsubscribe")).toHaveLength(0);
+}, 30000);
+
 test("12 quiet switches reuse acknowledged pages, then an edit from another window forces a fresh read", async () => {
   const { first, last, pages, reads, state, open } = fixture(120);
   const { sockets, go, acknowledge } = await open();

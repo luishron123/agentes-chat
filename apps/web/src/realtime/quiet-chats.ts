@@ -72,6 +72,13 @@ export function holdQuietChat(
   ];
   document.addEventListener("visibilitychange", release);
   chats.set(channelId, release);
-  if (chats.size > MAX_HIDDEN) chats.values().next().value?.();
+  // React hides the outgoing screen before the incoming one takes back its listener.
+  // In a rotation through three chats the oldest hold is that incoming screen. Evicting
+  // it mid-commit would drop its subscription, invalidate its page and start another read.
+  if (chats.size > MAX_HIDDEN) {
+    queueMicrotask(() => {
+      if (chats.size > MAX_HIDDEN) chats.values().next().value?.();
+    });
+  }
   return true;
 }

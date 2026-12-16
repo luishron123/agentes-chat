@@ -199,6 +199,8 @@ async function ensureIdle(tx: Executor, orgId: string, id: string) {
       select id from ${channels} where org_id = ${orgId}::uuid and conversation_id = ${id}::uuid
       union all select conversation_channel_id from ${schema.issues}
         where org_id = ${orgId}::uuid and channel_id = ${id}::uuid and conversation_channel_id is not null
+      union all select conversation_channel_id from ${schema.artifacts}
+        where org_id = ${orgId}::uuid and channel_id = ${id}::uuid and conversation_channel_id is not null
     )
     select reason from (
       select 'approval' reason from ${schema.approvals} where channel_id in (select id from rooms)

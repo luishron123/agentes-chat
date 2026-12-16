@@ -208,6 +208,33 @@ test("identical simultaneous hand-offs to one helper keep questions, replies and
   const asks = await f.db.select().from(schema.agentConsultations);
   expect(asks).toHaveLength(2);
   expect(asks[0]?.channelId).not.toBe(asks[1]?.channelId);
+  const author = (runId?: string | null) => {
+    const handoff = asks.find((item) => item.targetRunId === runId);
+    if (!handoff || !runId) throw new Error("Missing helper run");
+    return { type: "agent" as const, agentId: editor.id, channelId: handoff.channelId, runId };
+  };
+  const first = author(qa?.runId);
+  const second = author(qb?.runId);
+  const make = (actor: typeof first, text: string) =>
+    createArtifact(f.artifactDeps, actor, f.org.id, {
+      title: "Sample",
+      content: { kind: "document", markdown: text },
+    });
+  // The same helper, file title, person and question. Only the originating conversation differs.
+  const indigo = await make(second, "indigo-draft");
+  const ochre = await make(first, "ochre-draft");
+  expect(ochre.channelId).toBe(a.channelId);
+  expect(indigo.channelId).toBe(b.channelId);
+  for (const [actor, own, other] of [
+    [first, ochre, indigo],
+    [second, indigo, ochre],
+  ] as const) {
+    expect((await getArtifact(f.artifactDeps, actor, f.org.id, own.id)).id).toBe(own.id);
+    await expect(getArtifact(f.artifactDeps, actor, f.org.id, other.id)).rejects.toThrow();
+    expect((await listArtifacts(f.db, actor, f.org.id, { requesterUserId: f.owner.id })).map((row) => row.id)).toEqual([
+      own.id,
+    ]);
+  }
   expect((await consultationsIn(f.db, f.org.id, a.channelId))[0]?.waiting).toBe("input");
   await expect(change(a.channelId, "trash")).rejects.toMatchObject({ code: "conversation.busy" });
   await answerQuestion(f, f.owner.id, f.org.id, qb?.id ?? "", { choice: "indigo" });

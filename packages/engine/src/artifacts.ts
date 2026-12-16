@@ -1340,7 +1340,9 @@ async function agentLevel(
   orgId: string,
   a: Pick<ArtifactRow, "id"> & Readable,
 ): Promise<AccessLevel> {
-  if (!(await fileInScope(db, orgId, actor.channelId, a.channelId))) return "none";
+  // The file at the root of its comments is reachable there, never its siblings.
+  if (a.conversationChannelId !== actor.channelId && !(await fileInScope(db, orgId, actor.channelId, a.channelId)))
+    return "none";
   const reaches = await agentReaches(db, actor, orgId, a);
   if (!reaches && !(await readsForItsPerson(db, actor, orgId, a))) return "none";
   // `shareArtifact` brings such a file here first, on the word of the person behind the run. A room's own files stay its
@@ -2713,8 +2715,11 @@ async function artifactScope(db: Database, actor: ArtifactActor, orgId: string, 
   // agent never lists it a file it doesn't reach otherwise: agents never widen who sees a file (ADR 0157).
   let closedToAgent: SQL | undefined;
   let boundary: SQL | undefined;
+  let ownFile: SQL | undefined;
   if (actor.type === "agent") {
-    boundary = sameConversationSql(sql`${artifacts.channelId}`, await conversationScope(db, orgId, actor.channelId));
+    const scope = await conversationScope(db, orgId, actor.channelId);
+    if (scope === actor.channelId) ownFile = eq(artifacts.conversationChannelId, actor.channelId);
+    boundary = or(ownFile, sameConversationSql(sql`${artifacts.channelId}`, scope));
     closedToAgent = fileClosedToAgent(actor.agentId);
     widened = runSharedSql(filters.requesterUserId ?? null, actor.channelId);
     drive = or(
@@ -2761,6 +2766,7 @@ async function artifactScope(db: Database, actor: ArtifactActor, orgId: string, 
       and(isNull(artifacts.channelId), drive),
       visible.length > 0 ? inArray(artifacts.channelId, visible) : undefined,
       ownRoom,
+      ownFile,
       own,
       widened,
     ),

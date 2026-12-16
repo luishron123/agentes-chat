@@ -1,6 +1,7 @@
 import type { PubSub } from "@agenteschat/adapters";
 import { and, eq, isNull, schema } from "@agenteschat/db";
 import { type ArtifactDeps, liveFileAccess } from "../artifacts";
+import { conversationScope } from "../conversation-scope";
 import { openDm } from "../dms";
 import { NotFoundError, ValidationError } from "../errors";
 import type { Judge } from "../judge";
@@ -63,6 +64,9 @@ export async function askAgentAbout(
     });
     return { id: sent.id, channelId: sent.channelId, threadId: sent.threadId ?? null };
   }
+  // Older clients cannot carry a private file into another agent's principal DM.
+  if (await conversationScope(deps.db, orgId, conversation.channelId))
+    throw new NotFoundError("Artifact not available to this agent", "artifact.not_found");
   const dm = await openDm(deps.db, userId, orgId, { agentId: agent.id }, { pubsub: deps.pubsub });
   const sent = await postPersonMessage(deps, userId, orgId, dm.id, {
     body: text,

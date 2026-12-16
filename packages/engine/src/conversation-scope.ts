@@ -9,7 +9,7 @@ const { channels, channelMembers, agents, agentRuns } = schema;
  * Private rooms between agents have no creator. Their internal hand-offs are never human-visible channels. */
 export function conversationReaderSql(alias: string, user: SQL) {
   const c = sql.raw(alias);
-  return sql<boolean>`(${c}.conversation_id is null or ${c}.kind = 'task' or (
+  return sql<boolean>`(${c}.conversation_id is null or ${c}.kind in ('task', 'file') or (
     ${c}.conversation_id = ${c}.id and ${c}.created_by_user_id = ${user}
     and ${c}.conversation_trashed_at is null
     and exists (select 1 from ${channelMembers} participant join ${agents} bot on bot.id = participant.agent_id

@@ -1,6 +1,7 @@
 import { and, type Database, type Executor, eq, isNull, rowsOf, schema, sql } from "@agenteschat/db";
 import { type ArtifactDeps, fileRefOf, type LiveArtifactKind, liveFileAccess } from "../artifacts";
 import { caches } from "../cache";
+import { conversationScope } from "../conversation-scope";
 import { NotFoundError, ValidationError } from "../errors";
 import { clockOf } from "../format";
 import { quietNoticeSql } from "../notices";
@@ -365,9 +366,15 @@ export async function ensureFileConversation(db: Database, artifactId: string): 
     }
     // The maker's account may be gone (deleted): the root and the channel then have no author.
     const creator = file.createdByType === "person" ? await liveUser(tx, file.createdById) : null;
+    // An explicitly shared file can acquire readers who never joined its originating chat.
+    // Its comments and helpers therefore get a separate context, even for the same agent.
+    const isolated = file.channelId && (await conversationScope(tx, file.orgId, file.channelId));
+    const id = Bun.randomUUIDv7();
     const [channel] = await tx
       .insert(channels)
       .values({
+        id,
+        conversationId: isolated ? id : null,
         orgId: file.orgId,
         // Internal (never listed): unique per workspace.
         name: `file-${file.id}`,

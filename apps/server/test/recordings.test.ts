@@ -115,6 +115,30 @@ async function start(options: { voice?: FakeVoiceService; signedBlobs?: boolean 
 
 const code = async (res: Response) => ((await res.json()) as { error: { code: string } }).error.code;
 
+test("the viewer's session carries each face: a full-size photo, and a drawn portrait with its recipe", async () => {
+  const s = await start();
+  // A photo past 64 KB (a 512 px JPEG often is) and a drawn portrait, whose address ends in its recipe.
+  const photo = new Uint8Array(100 * 1024).fill(7);
+  photo.set([0xff, 0xd8, 0xff, 0xda]);
+  const portrait = "1.f.s3";
+  const put = (b: Browser, json: Record<string, string>) =>
+    b(`/api/app/organizations/${s.orgId}/me/avatar`, { method: "PUT", json: { contentType: "image/jpeg", ...json } });
+  expect((await put(s.owner, { imageBase64: Buffer.from(photo).toString("base64") })).status).toBe(200);
+  photo[10] = 8;
+  expect((await put(s.ana, { imageBase64: Buffer.from(photo).toString("base64"), portrait })).status).toBe(200);
+  const started = await s.api(s.owner, "/recordings", { json: {} });
+  expect(started.status).toBe(202);
+  const token = s.voice.recordings[0]?.token ?? "";
+  const session = (await (await s.recorder("/session", token)).json()) as {
+    people: { id: string; image: string | null }[];
+  };
+  const image = (id: string) => session.people.find((p) => p.id === id)?.image ?? "";
+  expect(image(s.ids.owner)).toStartWith("data:image/jpeg;base64,");
+  expect(image(s.ids.owner)).not.toContain("#");
+  expect(image(s.ids.ana)).toStartWith("data:image/jpeg;base64,");
+  expect(image(s.ids.ana)).toEndWith(`#px=${portrait}`);
+});
+
 test("a recording from start to the saved video: everyone told, the viewer's secret, the upload, the card", async () => {
   const s = await start();
   const started = await s.api(s.owner, "/recordings", { json: { captions: true, theme: "light" } });

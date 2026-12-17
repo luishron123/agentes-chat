@@ -44,6 +44,27 @@ export async function extensions({ page, ids, here, shot, report, frame, key, to
   await page.goto(route);
   await toggle.waitFor();
   await capture("plugins");
+  // Placement and installation are independent, including on touch. Exercise real writes and a cold reload.
+  const pin = panel.getByRole("button", { name: "Fixar na barra lateral", exact: true });
+  const unpin = panel.getByRole("button", { name: "Mover para Mais", exact: true });
+  const replySwitch = (checked) => panel.getByRole("switch", { name: "Atalhos de resposta", exact: true, checked });
+  await pin.click();
+  await unpin.waitFor();
+  await replySwitch(true).click();
+  await replySwitch(false).waitFor();
+  await page.reload();
+  await replySwitch(false).waitFor();
+  await unpin.click();
+  await pin.waitFor();
+  await panel.getByRole("button", { name: "Opções de Atalhos de resposta", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Remover", exact: true }).click();
+  await dialog.getByRole("button", { name: "Remover", exact: true }).click();
+  const reinstall = panel.getByRole("button", { name: "Reinstalar", exact: true });
+  await reinstall.waitFor();
+  assert.equal(await toggle.count(), 0);
+  await reinstall.click();
+  await replySwitch(true).waitFor();
+  await panel.getByRole("switch", { name: "Conversas extras", exact: true, checked: true }).waitFor();
   await page.getByRole("tab", { name: "Módulos" }).click();
   await button("Atualizar estado").waitFor();
   assert.equal(await panel.getByRole("switch").count(), 0);
@@ -78,5 +99,11 @@ export async function extensions({ page, ids, here, shot, report, frame, key, to
   await dialog.waitFor({ state: "hidden" });
   await frame(page);
   assert.equal(await editor.inputValue(), `Rascunho\n${content}`);
-  report(`extensions-${key}`, { ...measures, draftPreserved: true, installPersisted: true });
+  report(`extensions-${key}`, {
+    ...measures,
+    pinnedAndRestored: true,
+    bundledReinstalled: true,
+    draftPreserved: true,
+    installPersisted: true,
+  });
 }

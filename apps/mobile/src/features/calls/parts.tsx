@@ -5,7 +5,7 @@ import type { TFunction } from "i18next";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { RippleSky } from "@/sky/Sky";
-import { Icon, type IconName, InkOrbit, PressScale, Text, useTheme } from "@/ui";
+import { Icon, type IconName, InkOrbit, InlineIcon, PressScale, Text, useTheme } from "@/ui";
 import { withAlpha } from "@/ui/palette";
 import { SPACE } from "@/ui/rhythm";
 import { AgentFace, Face } from "../shared/Face";
@@ -13,7 +13,7 @@ import { useDirectory } from "../shared/hooks";
 import { agentLook } from "../shared/logic";
 import { AgentCamera, reactionFace } from "./AgentCamera";
 import { HandChip, HandFace } from "./hand";
-import { faceGaze, gazeOf, rippleModeOf, type Tile } from "./logic";
+import { faceGaze, gazeOf, nameMarks, rippleModeOf, type Tile } from "./logic";
 import { type FaceState, videoOf, watchVideo } from "./session";
 
 /** A round call control: 56 across, its words under it; on while `on` (it keeps its plate), red for leaving. */
@@ -141,6 +141,7 @@ export function CallTile({
       : null;
   const [box, setBox] = useState({ width: 0, height: 0 });
   const onCamera = tile.agentCamera && tile.chip !== "joining";
+  const { micOff, cameraOn } = nameMarks(tile);
   const scene = cameraSceneMeta(tile.scene) ?? cameraSceneMeta(agent?.cameraScene);
   const reacting = !still && face?.reaction && now - face.reaction.at < REACTION_MS ? face.reaction.id : undefined;
   const expression = reactionFace(reacting) ?? (!still && face && face.happyUntil > now ? "happy" : undefined);
@@ -149,6 +150,9 @@ export function CallTile({
       accessible={!tile.screen}
       accessibilityLabel={[
         name,
+        silenced && t("call.tile.mutedForYou"),
+        micOff && t("call.micOff"),
+        cameraOn && t("call.roster.camera"),
         hand,
         chip,
         dropped && t(dropped === "trying" ? "call.reconnecting" : "call.drop.lost"),
@@ -204,6 +208,9 @@ export function CallTile({
       ) : null}
       <View style={[styles.words, onCamera && [styles.wordsOnCamera, { backgroundColor: withAlpha(colors.bg, 0.86) }]]}>
         <Text variant="label" numberOfLines={2}>
+          {silenced ? <InlineIcon name="mute" variant="label" color={colors.muted} /> : null}
+          {micOff ? <InlineIcon name="micOff" variant="label" color={colors.muted} /> : null}
+          {cameraOn ? <InlineIcon name="video" variant="label" color={colors.muted} /> : null}
           {name}
         </Text>
         {chip ? (
@@ -225,16 +232,7 @@ export function CallTile({
           />
         </View>
       ) : null}
-      {silenced ? (
-        <View style={[styles.mark, styles.markSecond, styles.center, { backgroundColor: colors.bg }]}>
-          <Icon name="mute" size={16} color={colors.muted} />
-        </View>
-      ) : null}
-      {tile.muted || tile.quiet ? (
-        <View style={[styles.mark, styles.center, { backgroundColor: colors.bg }]}>
-          <Icon name="micOff" size={16} color={colors.muted} />
-        </View>
-      ) : tile.capped ? (
+      {tile.capped && !micOff ? (
         <PressScale
           onPress={() => onCapped(tile.id)}
           accessibilityRole="button"
@@ -298,7 +296,5 @@ const styles = StyleSheet.create({
     height: SPACE[8],
     borderRadius: SPACE[4],
   },
-  // Beside the first mark, toward the middle.
-  markSecond: { right: SPACE[2] + SPACE[8] + SPACE[1] },
   hand: { position: "absolute", top: SPACE[2], left: SPACE[2] },
 });

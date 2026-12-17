@@ -134,6 +134,11 @@ export interface Tile {
   office: string | null;
 }
 
+/** The marks beside a tile's name, as on the web's tile: microphone off, and a camera that is on (an agent's drawn one once it has joined). */
+export function nameMarks(tile: Tile): { micOff: boolean; cameraOn: boolean } {
+  return { micOff: tile.muted || tile.quiet, cameraOn: tile.camera || (tile.agentCamera && tile.chip !== "joining") };
+}
+
 /** What an agent's tile sky draws (`RippleSky`): rings while it speaks, motes while it thinks, the field alone joining. */
 export function rippleModeOf(tile: Tile): RippleMode {
   if (tile.speaking) return "speaking";

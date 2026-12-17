@@ -16,7 +16,8 @@ import { parseCaption, parseFaceEvent, rmsOfBytes } from "@agenteschat/client/li
 import { activityOf, type CallAgentActivity, marksOf } from "@agenteschat/client/lib/call-room";
 import type { CallMember } from "@agenteschat/client/lib/call-store";
 import { followLevel } from "@agenteschat/ui/agent/engine";
-import { type CallMedia, CallMediaError, type CallMediaOptions, isMicBlocked } from "./media";
+import type { Cutout } from "./backgrounds";
+import { type CallMedia, CallMediaError, type CallMediaOptions, isMicBlocked, savedBackground } from "./media";
 
 /** How often voices' levels are measured (ms). */
 const LEVEL_EVERY_MS = 20;
@@ -215,8 +216,27 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
   // Asked from the Join click, so the browser's prompt and its "may play sound" both come with it.
   local.mic = await getMic().catch(() => undefined);
 
+  let background = savedBackground();
+  /** My last camera choice: a camera still starting (its cut-out loading) that I turned off meanwhile never goes out. */
+  let cameraWanted = false;
+  /** The background's cut-out on my live camera; it goes with the camera's track and comes back with the next one. */
+  let cutout: Cutout | null = null;
+  /** What my camera sends and my own tile shows. */
+  const camera = () => cutout?.track ?? local.camera;
+  const dropCutout = () => {
+    const c = cutout;
+    cutout = null;
+    void c?.stop().catch(() => {});
+  };
+  const cutoutFor = async (raw: MediaStreamTrack) => {
+    if (background.kind === "off") return null;
+    const { startCutout } = await import("./backgrounds");
+    return startCutout(raw, background);
+  };
+
   const cleanup = () => {
     clearInterval(ticker);
+    dropCutout();
     offEvents();
     document.removeEventListener("pointerdown", unlock);
     document.removeEventListener("keydown", unlock);
@@ -283,13 +303,28 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
     const track = (await get()).getVideoTracks()[0];
     if (!track) throw new CallMediaError("connect");
     if (name === "screen") track.contentHint = "detail";
+    // A camera with a background picked goes out with it already on, so nobody ever sees the room it hides.
+    const cut =
+      name === "camera"
+        ? await cutoutFor(track).catch(() => {
+            on.backgroundFailed();
+            return null;
+          })
+        : null;
+    if (name === "camera" && (!cameraWanted || local.camera)) {
+      track.stop();
+      void cut?.stop().catch(() => {});
+      return;
+    }
     try {
-      await s.publish(name, track, layers);
+      await s.publish(name, cut?.track ?? track, layers);
     } catch (error) {
       track.stop();
+      void cut?.stop().catch(() => {});
       throw error;
     }
     local[name] = track;
+    if (name === "camera") cutout = cut;
     sendState({ [name]: true });
     showAll();
     // The browser's own Stop sharing (or a camera unplugged) ends the track: unpublish it the same way.
@@ -300,6 +335,7 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
   const stopVideo = async (name: "camera" | "screen") => {
     const track = local[name];
     delete local[name];
+    if (name === "camera") dropCutout();
     track?.stop();
     sendState({ [name]: false });
     showAll();
@@ -322,6 +358,7 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
       sendState({ mic: next });
     },
     async setCamera(next) {
+      cameraWanted = next;
       if (next === Boolean(local.camera)) return;
       // Off unpublishes, so the camera's light goes off too.
       if (next)
@@ -354,7 +391,7 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
         el,
         layer: layerFor(el),
         show() {
-          const track = mine ? local[source] : remote.get(key);
+          const track = mine ? (source === "camera" ? camera() : local.screen) : remote.get(key);
           const current = el.srcObject instanceof MediaStream ? el.srcObject.getVideoTracks()[0] : undefined;
           if (track === current) return;
           el.srcObject = track ? new MediaStream([track]) : null;
@@ -385,8 +422,36 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
       };
     },
     level: levelRef,
-    // ponytail: a plain camera here; camera backgrounds run on the room media only (the choice stays saved).
-    async setBackground() {},
+    async setBackground(next) {
+      background = next;
+      // A camera that is off takes the pick when it turns on.
+      const raw = local.camera;
+      if (!raw) return;
+      if (next.kind === "off") {
+        if (!cutout) return;
+        await s.replace("camera", raw);
+        dropCutout();
+      } else if (cutout) {
+        await cutout.switchTo(next);
+        return;
+      } else {
+        // The plain camera keeps going out until the cut-out has its first picture: no freeze, no black frame.
+        const cut = await cutoutFor(raw);
+        if (!cut) return;
+        if (local.camera !== raw || cutout) {
+          void cut.stop().catch(() => {});
+          return;
+        }
+        cutout = cut;
+        try {
+          await s.replace("camera", cut.track);
+        } catch (error) {
+          if (cutout === cut) dropCutout();
+          throw error;
+        }
+      }
+      showAll();
+    },
     setVolume(who, volume) {
       volumes.set(who, volume);
       const el = audio.get(who);

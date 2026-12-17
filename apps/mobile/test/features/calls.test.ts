@@ -27,6 +27,7 @@ import {
   idlePhase,
   liveCallIn,
   mayMakeTasks,
+  nameMarks,
   offersCall,
   officeViewsOf,
   phoneCallsShape,
@@ -205,6 +206,33 @@ describe("tiles", () => {
       [false, null],
       [false, null],
     ]);
+  });
+
+  test("a name carries the microphone-off mark, and a camera mark only while that camera is on", () => {
+    const view = call([
+      { kind: "agent", id: "ada", state: "in", voice: "on" },
+      { kind: "agent", id: "atlas", state: "in", voice: "on" },
+    ]);
+    const tiles = tilesOf(
+      view,
+      [
+        member("u:me"),
+        member("u:ana", { mic: false, camera: true }),
+        member("a:ada"),
+        member("a:atlas", { attributes: { camera: "off" } }),
+      ],
+      "me",
+    );
+    expect(Object.fromEntries(tiles.map((t) => [t.id, nameMarks(t)]))).toEqual({
+      me: { micOff: false, cameraOn: false },
+      ana: { micOff: true, cameraOn: true },
+      ada: { micOff: false, cameraOn: true },
+      atlas: { micOff: false, cameraOn: false },
+    });
+    const ada = tiles.find((t) => t.id === "ada");
+    if (!ada) throw new Error("no tile for Ada");
+    // Still joining, its camera isn't drawn yet.
+    expect(nameMarks({ ...ada, chip: "joining" }).cameraOn).toBe(false);
   });
 
   test("people who left, declined or missed it don't show; one still ringing does", () => {

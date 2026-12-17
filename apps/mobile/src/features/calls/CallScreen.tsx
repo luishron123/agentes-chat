@@ -34,6 +34,7 @@ import {
 } from "@/ui";
 import { goBack, router } from "@/ui/navigation";
 import { SPACE } from "@/ui/rhythm";
+import { SHEET_TOP } from "@/ui/Sheet";
 import { RecordingBars } from "../chat/LiveRows";
 import { Face } from "../shared/Face";
 import { LoadFailed } from "../shared/FirstUse";
@@ -760,7 +761,8 @@ const styles = StyleSheet.create({
   ringOut: { ...StyleSheet.absoluteFill, borderWidth: 2, borderRadius: RING_FACE * 0.3 },
   ringOutAgent: { borderBottomLeftRadius: RING_FACE * 0.09 },
   ringActions: { flexDirection: "row", justifyContent: "space-around", paddingBottom: SPACE[8] },
-  stage: { flex: 1, paddingHorizontal: SPACE[4], gap: SPACE[3] },
+  // The sheet's grabber (Android's handle band) sits over the top: the title starts below it.
+  stage: { flex: 1, paddingTop: SHEET_TOP, paddingHorizontal: SPACE[4], gap: SPACE[3] },
   head: { flexDirection: "row", alignItems: "center", gap: SPACE[2] },
   title: { flex: 1, minWidth: 0 },
   subline: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: SPACE[3] },

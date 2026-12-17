@@ -3582,6 +3582,23 @@
       }
     },
     /**
+     * A call tile's face sits in the tile's middle within 1 px: a person's photo once grew it past its share by the
+     * photo's own size, pushing it down and cutting it.
+     */
+    tileface(out) {
+      for (const tile of document.querySelectorAll(".ac-call-tile")) {
+        const face = tile.querySelector(":scope > .ac-call-tile__face");
+        if (!face || !seen(tile) || !seen(face)) continue;
+        const t = tile.getBoundingClientRect();
+        const f = face.getBoundingClientRect();
+        if (t.width < 4 || t.height < 4) continue;
+        const dx = f.left + f.width / 2 - (t.left + t.width / 2);
+        const dy = f.top + f.height / 2 - (t.top + t.height / 2);
+        const px = Math.max(Math.abs(dx), Math.abs(dy));
+        if (px > 1) out.push({ rule: "tileface", node: face, el: sig(face), box: sig(tile), px: +px.toFixed(1) });
+      }
+    },
+    /**
      * A strip of tabs or sections (a tab list, a nav) wider than its box shows that it goes on where it cuts a word: it
      * fades on that side. A word cut at its edge with no fade, or under something pinned to its end (which the strip's
      * fade never reaches), reads as broken. A captured screen ran no script, so a strip whose script keeps its fade from

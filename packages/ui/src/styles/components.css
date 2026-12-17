@@ -16954,6 +16954,9 @@ html:not([data-pointer]) .ac-resize:focus-visible::after {
   display: grid;
   height: 52%;
   max-height: calc(var(--space-8) * 4);
+  /* A photo's own size is no floor: as a grid item it would grow the face past 52% and push it off the middle. */
+  min-width: 0;
+  min-height: 0;
   aspect-ratio: 1;
   transition: opacity 0.2s ease-out;
 }
@@ -17197,7 +17200,8 @@ html:not([data-pointer]) .ac-call-tile__muted:focus-visible {
     opacity: 1;
   }
 }
-.ac-call-tile__silenced {
+.ac-call-tile__silenced,
+.ac-call-tile__camera {
   display: inline-grid;
   color: var(--on-dark-soft);
 }

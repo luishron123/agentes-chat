@@ -405,6 +405,7 @@ export const SELF_TESTED = [
   "collapse",
   "headbase",
   "ratio",
+  "tileface",
   "ghostedge",
   "focusring",
   "covered",

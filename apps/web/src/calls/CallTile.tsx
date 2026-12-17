@@ -337,6 +337,7 @@ export function CallTile({
         speaking={speaking}
         color={member.kind === "agent" ? color : undefined}
         muted={muted}
+        camera={member.cameraOn && !joining ? t("call.roster.camera") : undefined}
         dropped={
           status === "reconnecting"
             ? { words: t("call.reconnecting"), trying: true }

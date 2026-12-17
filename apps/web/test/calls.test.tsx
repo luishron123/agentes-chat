@@ -498,6 +498,23 @@ describe("calls in a conversation", () => {
     expect(me.hasAttribute("data-speaking")).toBe(false);
   });
 
+  test("a tile's name carries a camera mark while that camera is on, never while it is off", async () => {
+    const room = { camera: ["u:u-joao"], micOff: ["u:u-joao"], cameraOff: [`a:${ATLAS_ID}`] };
+    await open(withCall(seedState(), room, [ADA_ID, ATLAS_ID], ["u-joao"]));
+    await click(screen().getByRole("button", { name: "Entrar" }));
+    const tile = (identity: string) => {
+      const el = stage().querySelector<HTMLElement>(`[data-call-identity="${identity}"] .ac-call-tile__name`);
+      if (!el) throw new Error(`no tile for ${identity}`);
+      return within(el);
+    };
+    expect(tile("u:u-joao").getByRole("img", { name: "Câmera ligada" })).toBeTruthy();
+    expect(tile("u:u-joao").getByRole("img", { name: "Microfone desligado" })).toBeTruthy();
+    // An agent's drawn camera is on by default.
+    expect(tile(`a:${ADA_ID}`).getByRole("img", { name: "Câmera ligada" })).toBeTruthy();
+    expect(tile(`a:${ATLAS_ID}`).queryByRole("img", { name: "Câmera ligada" })).toBeNull();
+    expect(tile("u:u-walter").queryByRole("img", { name: "Câmera ligada" })).toBeNull();
+  });
+
   test("at the month's voice cap: the muted mark tells why and when voice comes back", async () => {
     await open(withCall(seedState(), { capped: true }));
     await click(screen().getByRole("button", { name: "Entrar" }));

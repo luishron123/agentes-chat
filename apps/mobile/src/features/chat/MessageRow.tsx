@@ -47,7 +47,7 @@ import {
 } from "@agenteschat/client/lib/errors";
 import { feedbackOfferOf } from "@agenteschat/client/lib/feedback-offer";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
-import { handedTasksOf, issueWorkOf } from "@agenteschat/client/lib/issues";
+import { chippedTasksOf, issueWorkOf } from "@agenteschat/client/lib/issues";
 import { workContinuable, workIsOver } from "@agenteschat/client/lib/long-work";
 import { brainUnavailableOf, messageToolOff } from "@agenteschat/client/lib/machine-outages";
 import { isMediaAfterReply, messageMediaOf } from "@agenteschat/client/lib/media";
@@ -296,6 +296,8 @@ interface RowProps {
   works?: readonly WorkView[] | undefined;
   elsewhere?: string | undefined;
   reportSource?: Pick<RunConsultation, "id" | "agentId"> | undefined;
+  /** Its tasks a hand-off card here follows, space-joined: they draw no chip (`chippedTasksOf`). */
+  linedTasks?: string | undefined;
   /** The exchanges right above that its first hand-off card stands for. */
   before?: readonly ConsultPairItem[] | undefined;
 }
@@ -320,6 +322,7 @@ function RowBody({
   works,
   elsewhere,
   reportSource,
+  linedTasks,
   before,
 }: RowProps) {
   // The app's words, language and clock, read once for every row (`RowEnv`).
@@ -448,6 +451,8 @@ function RowBody({
   // Each question is one card here: not in this one when its work's card or the answer far below has it.
   const left = elsewhere?.split(" ");
   const paired = left ? consults.filter((c) => !left.includes(c.id)) : consults;
+  // A task it handed on whose work has its card here: that card is the task, not a chip too.
+  const tasks = isAgent ? chippedTasksOf(meta, new Set(linedTasks?.split(" "))) : [];
   // The agents it asked first: the talk line before the reply (its face and name again under it).
   const pairRow = isAgent && m.author.id && paired.length > 0;
   const grouped = groupedIn && !pairRow;
@@ -1372,7 +1377,7 @@ function RowBody({
                   {receipts.length
                     ? cardAt(<Receipts message={m} list={receipts} onTap={onTap} onLongPress={press} />, 0)
                     : null}
-                  {isAgent && handedTasksOf(meta).length > 0 ? <HandedTaskChips message={m} /> : null}
+                  {tasks.length > 0 ? <HandedTaskChips tasks={tasks} /> : null}
                   {isAgent && viewRefsOf(meta).length > 0 ? <ViewChips message={m} /> : null}
                   {isAgent && teamChecksOf(meta, m.author.id).length > 0 ? <TeamChecks message={m} /> : null}
                   {isAgent && reachOf(meta).length > 0 ? <ReachLines message={m} /> : null}

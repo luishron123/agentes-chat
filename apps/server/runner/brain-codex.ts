@@ -278,6 +278,12 @@ export const codexSandbox = (profile: CommandProfile) => (profile === "plan" ? "
  */
 export const CODEX_NO_NETWORK = "sandbox_workspace_write.network_access=false";
 
+/**
+ * Codex's approvals come to the runner, whatever the Codex home says: its `auto_review` has a model on the person's
+ * plan judge them instead, and its refusals never reach the command policy, the person or the run's steps.
+ */
+export const CODEX_OUR_APPROVALS = 'approvals_reviewer="user"';
+
 /** The Codex home a turn runs in: its account's folder (ADR 0041), else the computer's own. */
 export const codexHomeOf = (account?: { home: string }) =>
   account?.home ?? (envValue(process.env, "CODEX_HOME") || path.join(homedir(), ".codex"));

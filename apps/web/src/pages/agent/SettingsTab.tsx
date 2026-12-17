@@ -33,6 +33,7 @@ import {
 } from "@agenteschat/ui";
 import { type CSSProperties, type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { CameraCard } from "@/calls/CameraCard";
 import { VoiceCallsCard } from "@/calls/VoiceCallsCard";
 import { AudienceChoice, EditorsChoice } from "@/components/AgentAudience";
 import { AgentAvatar } from "@/components/AgentAvatar";
@@ -424,6 +425,7 @@ export function SettingsTab({
           )}
 
           {part !== "basic" && <VoiceCallsCard agent={agent} editable={can("look")} />}
+          {part !== "basic" && <CameraCard agent={agent} editable={can("look")} />}
           {has("computer") && (
             <Section id="computer" title={t("computer.title", g)} fields={["machine"]}>
               {!ownsOrManages(viewer) ? (

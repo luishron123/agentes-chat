@@ -563,7 +563,7 @@ export function createSetupToolSource(deps: {
       },
     ]);
     return {
-      content: `Made at once, as they asked: ${agentNamed(agent)}.${made.ai === "none" ? " It has no AI to think with yet." : ""} ${inApp ? "Undo is under your reply. Say it is made, in one line." : undoOnSurface()}`,
+      content: `Made at once, as they asked: ${agentNamed(agent)}.${made.ai === "none" ? " It has no AI to think with yet." : ""} ${inApp ? "Its card shows it made. Say it is made, in one line." : undoOnSurface()}`,
       data: { agentProposal: { messageId }, agentId: agent.id },
     };
   };

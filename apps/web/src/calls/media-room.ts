@@ -1,6 +1,7 @@
-import type { CallJoin } from "@agenteschat/client";
+import type { CallJoinRoom } from "@agenteschat/client";
 import { parseCallIdentity } from "@agenteschat/client/lib/call-card";
 import {
+  CAMERA_TOPIC,
   CAPTIONS_TOPIC,
   FACE_TOPIC,
   packetJson,
@@ -8,7 +9,8 @@ import {
   parseFaceEvent,
   rmsOfBytes,
 } from "@agenteschat/client/lib/call-faces";
-import type { CallAgentActivity, CallMember } from "@agenteschat/client/lib/call-store";
+import { activityOf, handOf, handValue, quietOf } from "@agenteschat/client/lib/call-room";
+import type { CallMember } from "@agenteschat/client/lib/call-store";
 import { followLevel } from "@agenteschat/ui/agent/engine";
 import {
   DisconnectReason,
@@ -19,39 +21,53 @@ import {
   RoomEvent,
   Track,
 } from "livekit-client";
-import { type CallMedia, CallMediaError, type CallMediaHandlers, type CallMediaStatus, isMicBlocked } from "./media";
+import type { CameraTrack } from "./backgrounds";
+import { turnCamera } from "./camera";
+import {
+  type CallMedia,
+  CallMediaError,
+  type CallMediaHandlers,
+  type CallMediaStatus,
+  isMicBlocked,
+  savedBackground,
+} from "./media";
 
 /** How often voices' levels are measured (ms). */
 const LEVEL_EVERY_MS = 20;
-const ACTIVITIES = new Set<string>(["listening", "addressed", "thinking", "speaking"]);
 
-function memberOf(p: Participant): CallMember | null {
+export function memberOf(p: Participant): CallMember | null {
   const who = parseCallIdentity(p.identity);
   if (!who) return null;
   const agent = who.kind === "agent";
-  const state = p.attributes.state ?? "";
   return {
     identity: p.identity,
     kind: who.kind,
     id: who.id,
     speaking: p.isSpeaking,
     micOn: p.isMicrophoneEnabled,
-    cameraOn: p.isCameraEnabled,
-    screenOn: p.isScreenShareEnabled,
-    activity: agent ? (ACTIVITIES.has(state) ? (state as CallAgentActivity) : "listening") : null,
+    cameraOn: agent ? p.attributes.camera !== "off" : p.isCameraEnabled,
+    // An agent shows its computer's live view instead of a track (the voice service sets `screen` when asked).
+    screenOn: agent ? p.attributes.screen === "on" : p.isScreenShareEnabled,
+    scene: agent ? (p.attributes.scene ?? null) : null,
+    activity: agent ? activityOf(p.attributes.state) : null,
     voice: agent ? (p.attributes.voice === "capped" ? "capped" : "on") : null,
+    hand: handOf(p.attributes.hand),
+    quiet: agent && quietOf(p.attributes.quiet),
   };
 }
 
 /** Why the room let go of me, for what comes next: final, the room gone, or a connection worth rejoining. */
 function closedBy(reason: DisconnectReason | undefined): CallMediaStatus {
-  if (reason === DisconnectReason.PARTICIPANT_REMOVED || reason === DisconnectReason.DUPLICATE_IDENTITY) return "ended";
+  // Taken out or let go for my newer device: the provider reads the call to tell which. A media server left to itself
+  // swaps two sessions under one identity, which is always my other device.
+  if (reason === DisconnectReason.PARTICIPANT_REMOVED) return "removed";
+  if (reason === DisconnectReason.DUPLICATE_IDENTITY) return "moved";
   if (reason === DisconnectReason.ROOM_DELETED || reason === DisconnectReason.ROOM_CLOSED) return "gone";
   return "lost";
 }
 
 /** Joins the call's room on the media server: everyone's audio plays, my mic publishes, faces and captions arrive. */
-export async function connectRoom(join: CallJoin, options: { on: CallMediaHandlers }): Promise<CallMedia> {
+export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHandlers }): Promise<CallMedia> {
   const { on } = options;
   const room = new Room({ adaptiveStream: true, dynacast: true });
   const audio = new Map<string, HTMLMediaElement>();
@@ -103,7 +119,10 @@ export async function connectRoom(join: CallJoin, options: { on: CallMediaHandle
     .on(RoomEvent.ParticipantConnected, publish)
     .on(RoomEvent.ParticipantDisconnected, publish)
     .on(RoomEvent.ParticipantAttributesChanged, publish)
-    .on(RoomEvent.TrackMuted, publish)
+    .on(RoomEvent.TrackMuted, (pub, p) => {
+      if (p === room.localParticipant && pub.source === Track.Source.Microphone) on.micOff();
+      publish();
+    })
     .on(RoomEvent.TrackUnmuted, publish)
     .on(RoomEvent.LocalTrackPublished, publish)
     .on(RoomEvent.LocalTrackUnpublished, publish)
@@ -166,6 +185,15 @@ export async function connectRoom(join: CallJoin, options: { on: CallMediaHandle
   await room.startAudio().catch(() => {});
   publish();
 
+  let background = savedBackground();
+  // The cut-out lives on the camera's own track, across off and on; `turnCamera` attaches it on the first turn-on.
+  const applyBackground = async () => {
+    const track = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track as CameraTrack | undefined;
+    if (!track || (background.kind === "off" && !track.getProcessor())) return;
+    const { applyBackground: apply } = await import("./backgrounds");
+    await apply(track, background);
+  };
+
   const media: CallMedia = {
     async setMic(next) {
       try {
@@ -177,7 +205,18 @@ export async function connectRoom(join: CallJoin, options: { on: CallMediaHandle
       }
     },
     async setCamera(next) {
-      await room.localParticipant.setCameraEnabled(next).finally(publish);
+      await turnCamera(
+        room.localParticipant,
+        next,
+        room.localParticipant.getTrackPublication(Track.Source.Camera) !== undefined,
+        background,
+        async (b) => (await import("./backgrounds")).processorFor(b),
+        options.on.backgroundFailed,
+      ).finally(publish);
+    },
+    async setBackground(next) {
+      background = next;
+      await applyBackground();
     },
     async setScreen(next) {
       await room.localParticipant.setScreenShareEnabled(next, { audio: false }).finally(publish);
@@ -199,7 +238,17 @@ export async function connectRoom(join: CallJoin, options: { on: CallMediaHandle
         track?.detach(el);
       };
     },
+    async setAgentCamera(agentId, on) {
+      const data = new TextEncoder().encode(JSON.stringify({ agentId, on }));
+      await room.localParticipant.publishData(data, { reliable: true, topic: CAMERA_TOPIC });
+    },
     level: levelRef,
+    setVolume(identity, volume) {
+      room.remoteParticipants.get(identity)?.setVolume(volume);
+    },
+    async setHand(up) {
+      await room.localParticipant.setAttributes({ hand: handValue(up, Date.now()) }).finally(publish);
+    },
     disconnect() {
       leaving = true;
       cleanup();

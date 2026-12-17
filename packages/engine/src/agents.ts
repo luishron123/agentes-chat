@@ -139,6 +139,8 @@ export interface AgentInput {
   voiceId?: string | null;
   /** How lively its face is in calls (ADR 0298). */
   callLook?: "calm" | "natural" | "expressive";
+  /** The room its camera shows in calls (`CAMERA_SCENES`); null: its default room again. */
+  cameraScene?: string | null;
 }
 
 /**
@@ -618,7 +620,7 @@ function refuseRightHandFields(agent: Pick<Agent, "builtin">, patch: Partial<Age
 const OWNER_MODEL_FIELDS: ReadonlySet<string> = new Set(["model", "credentialId"]);
 
 /** What whoever edits an agent changes (`editsAgent`, ADR 0085 addendum of 2026-11-17): how it works, not its reach. */
-const EDITOR_FIELDS: ReadonlySet<string> = new Set(["instructions", "role", "voiceId", "callLook"]);
+const EDITOR_FIELDS: ReadonlySet<string> = new Set(["instructions", "role", "voiceId", "callLook", "cameraScene"]);
 
 /**
  * Who may make this change of an agent's fields: who manages it anything (`managesAgent`); who edits it its
@@ -1140,6 +1142,8 @@ export const agentView = (a: Agent) => ({
   voiceId: a.voiceId ?? null,
   /** How lively its face is in calls. */
   callLook: a.callLook,
+  /** The room its camera shows, as a person chose it; null: its default room (`cameraScenes`). */
+  cameraScene: a.cameraScene ?? null,
   createdAt: a.createdAt,
 });
 

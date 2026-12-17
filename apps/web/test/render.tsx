@@ -166,7 +166,15 @@ export function talkState(line: Element | null | undefined) {
  * never answers): what streams only while on screen, like the browser card in the conversation, streams. Returns
  * the undo.
  */
-export function onScreen(selector: string) {
+export const onScreen = (selector: string) => observedAs(selector, true);
+
+/**
+ * Elements matching `selector` are out of view once observed: a request waiting for you (`[data-ask-id]`) is then
+ * one the activity bar speaks for. Returns the undo.
+ */
+export const offScreen = (selector: string) => observedAs(selector, false);
+
+function observedAs(selector: string, isIntersecting: boolean) {
   const native = globalThis.IntersectionObserver;
   globalThis.IntersectionObserver = class {
     answer: IntersectionObserverCallback;
@@ -175,7 +183,7 @@ export function onScreen(selector: string) {
     }
     observe(target: Element) {
       if (target.matches(selector))
-        this.answer([{ isIntersecting: true, target } as IntersectionObserverEntry], this as never);
+        this.answer([{ isIntersecting, target } as IntersectionObserverEntry], this as never);
     }
     unobserve() {}
     disconnect() {}

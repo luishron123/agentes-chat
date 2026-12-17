@@ -109,7 +109,7 @@ import { type FoundKey, looksLikeApiKey } from "@agenteschat/client/lib/api-key-
 import { asOfNow, cardDeadline } from "@agenteschat/client/lib/approval-card";
 import { artifactRefs, talkFileOf } from "@agenteschat/client/lib/artifacts";
 import { canTalk, planKeepsOut, unavailableNotice } from "@agenteschat/client/lib/audience";
-import { callRecapOf } from "@agenteschat/client/lib/call-card";
+import { callRecapOf, callRecordingOf } from "@agenteschat/client/lib/call-card";
 import { accessInput, accessOf, accessValid, type ChannelAccess } from "@agenteschat/client/lib/channel-access";
 import { channelRefsOf } from "@agenteschat/client/lib/channel-refs";
 import {
@@ -282,6 +282,7 @@ import { useApi } from "@/api/context";
 import { useInCall } from "@/calls/CallProvider";
 import { ConversationCall } from "@/calls/ConversationCall";
 import { RecapCard } from "@/calls/RecapCard";
+import { RecordingCard } from "@/calls/RecordingCard";
 import { anchorShift, anchorsScroll, listMover, markDrawn, markNewest, type RowResize, topInList } from "@/chat/anchor";
 import { tokenizeBody } from "@/chat/body";
 import { ChatMedia } from "@/chat/ChatMedia";
@@ -1556,13 +1557,8 @@ function ChannelView({
   // Counts the times the pages above were replaced (the round button, a trim, the page around a message): a page asked
   // for before then is dropped as it lands, as nothing there joins it.
   const olderEpoch = useRef(0);
-  // A wheel and the scroll it causes can run before React commits "loading". Admit just one request
-  // until its rows commit (also when the reply and "loading" are batched), it fails, or we leave.
-  const olderPending = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the reply can replace older without changing the final status
-  useLayoutEffect(() => {
-    if (olderState !== "loading") olderPending.current = false;
-  }, [olderState, older]);
+  // A page asked for, until it answers: a wheel and the scroll it brings, in one frame, both read the state still idle.
+  const olderAsked = useRef(false);
   // Going to a message shows the page around it (`older`, with the newer pages read below it): joined to the latest
   // page where they meet, else on its own (`gap`), newer pages coming as the person scrolls down until they reach it.
   // Decided against the latest page as it is now: a saved copy that showed first gives way to the server's page, which
@@ -1588,7 +1584,7 @@ function ChannelView({
   const revealTo = useRef<string | null>(null);
   const loadOlder = (limit = OLDER_PAGE) => {
     // A thread view loads its whole conversation at once.
-    if (thread || olderPending.current || olderState !== "idle" || !messages.data) return;
+    if (thread || olderState !== "idle" || olderAsked.current || !messages.data) return;
     const oldest = above[0] ?? messages.data[0];
     // A latest page shorter than a page starts the conversation (`startLoaded`), or is a saved copy's newest messages:
     // nothing to read above it either way, and the server's full page, once in, reads on.
@@ -1596,10 +1592,13 @@ function ChannelView({
     const epoch = olderEpoch.current;
     const joined = older.length === 0 ? oldest.createdAt : joins;
     if (opensAtEnd && !drawAll) setDrawAll(true);
-    olderPending.current = true;
+    olderAsked.current = true;
     setOlderState("loading");
     api.chat
       .messages(org.id, channel.id, { before: oldest.createdAt, limit, onCards: cardsInto(qc, org.id) })
+      .finally(() => {
+        if (epoch === olderEpoch.current) olderAsked.current = false;
+      })
       .then((page) => {
         if (epoch !== olderEpoch.current) return;
         // Drawn in slices: fifty rows in one task would hold the page still while the person scrolls on.
@@ -1616,15 +1615,13 @@ function ChannelView({
         });
       })
       .catch(() => {
-        if (epoch !== olderEpoch.current) return;
-        olderPending.current = false;
-        setOlderState("idle");
+        if (epoch === olderEpoch.current) setOlderState("idle");
       });
   };
   /** The pages above leave (back to the latest page, a trim): a page on its way for them is dropped (`olderEpoch`). */
   const dropOlder = () => {
     olderEpoch.current += 1;
-    olderPending.current = false;
+    olderAsked.current = false;
     setNewerLoading(false);
     setOlder([]);
     setJoins(undefined);
@@ -2509,7 +2506,7 @@ function ChannelView({
     return () => {
       focusRequest.current++;
       olderEpoch.current++;
-      olderPending.current = false;
+      olderAsked.current = false;
       revealTo.current = null;
     };
   }, []);
@@ -5513,6 +5510,7 @@ export const TimelineMessage = memo(function TimelineMessage({
   // A voice message is its recording: the player, under the text typed beside it if any (ADR 0100).
   const voice = useMemo(() => voiceOf(m.meta), [m.meta]);
   const callRecap = useMemo(() => callRecapOf(m.meta), [m.meta]);
+  const callRecording = useMemo(() => callRecordingOf(m.meta), [m.meta]);
   // The one an agent adds after its own reply: a message of its own, not a reply (no feedback, no run's cards).
   const mediaAfter = isMediaAfterReply(m.meta);
   // The run this message answers for (its steps, its browser, the questions it asked): none for that one.
@@ -5630,6 +5628,7 @@ export const TimelineMessage = memo(function TimelineMessage({
       !approvalId &&
       // A call's recap card is titled with the call: "Call recap: Standup" above it would say it twice.
       !callRecap &&
+      !callRecording &&
       // A secret request's card names the key itself: its fallback text ("Theo asked for a key") is for pushes.
       !secretRequest &&
       !issueWork &&
@@ -5977,6 +5976,7 @@ export const TimelineMessage = memo(function TimelineMessage({
               {bodyShown && !m.local && <LinkPreviews body={shownBody} messageId={m.id} />}
               {voice && !voiceInBubble && <ChatVoice message={m} voice={voice} />}
               {callRecap && <RecapCard message={m} card={callRecap} />}
+              {callRecording && <RecordingCard message={m} card={callRecording} />}
               {m.author.type === "agent" && meta.speedFallback === true && <SpeedFallbackLine agent={agent} />}
               {m.author.type === "agent" && standIn && <ModelStandInLine text={standIn} agent={agent} meta={meta} />}
               {spilled && <SpilledLine text={spilled} />}

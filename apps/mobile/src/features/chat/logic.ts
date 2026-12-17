@@ -470,6 +470,8 @@ export type ChatRow =
       works?: readonly WorkView[];
       /** Its run's questions drawn elsewhere here, space-joined: its pair row leaves them out. */
       elsewhere?: string;
+      /** Its tasks (`meta.tasks`) a hand-off card here follows, space-joined: no chip says them again. */
+      linedTasks?: string;
       /** The exchanges right above that its first hand-off card stands for (`ConsultPlaces.earlier`). */
       before?: readonly ConsultPairItem[];
       /** Talk rows right before it folded into its one line ("Theo and Iris ⇄ Atlas"): every one it stands for. */

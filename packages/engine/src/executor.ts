@@ -1860,8 +1860,12 @@ async function executeRunInner(
         addRunStep(db, run, "error", { reason: "stand_in_line", message: String(error) }),
       );
     }
-    if (status === "done" && deps.calls && !run.background) {
-      if (await spokenRunEnded(db, run).catch(() => false)) deps.calls.wake?.();
+    // Work asked out loud in a call: its answer is spoken there, and a run that stopped short or waits on a person (a
+    // card, never a park on its computer, its plan or an outage: it is still at its work) says so there.
+    const onPerson = status === "waiting_approval" || (status === "waiting_input" && !outage && !computer && !usage);
+    if ((status !== "waiting_input" || onPerson) && deps.calls && !run.background) {
+      const pause = onPerson ? transcript?.pending?.calls[0]?.toolUseId : undefined;
+      if (await spokenRunEnded(db, run, status, pause).catch(() => false)) deps.calls.wake?.();
     }
     // Done in a thread of its own with nothing waiting there: the thread closes itself, after its last line.
     if (status === "done" && run.replyInThread) await closeDoneTurnThread(db, deps.pubsub, run.id).catch(() => null);

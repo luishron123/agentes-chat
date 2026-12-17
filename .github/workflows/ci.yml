@@ -31,7 +31,7 @@ permissions:
 
 env:
   # The previous app for the full interactive and additive-migration compatibility checks.
-  COMPAT_REVISION: d400be597f6d8d25aa5363529b59d75a3b43a4de
+  COMPAT_REVISION: a7efdefb30ced6c72c6c2a4284c5b665f2890357
   APP_IMAGE: ghcr.io/agentes-chat/agentes
   BACKUP_IMAGE: ghcr.io/agentes-chat/backup
   SPEECH_IMAGE: ghcr.io/agentes-chat/speech
@@ -882,6 +882,9 @@ jobs:
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select is_nullable from information_schema.columns where table_schema='public' and table_name='agents' and column_name='voice_source'" | grep -x YES
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and table_name='channels' and column_name in ('conversation_id','conversation_trashed_at','conversation_revision')" | grep -x 3
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready from pg_index where indexrelid=to_regclass('public.conversation_rooms')" | grep -x t
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and (table_name,column_name) in (('calls','stage_agent_id'),('calls','stage_file_id'),('agents','camera_scene'))" | grep -x 3
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready and indisunique from pg_index where indexrelid=to_regclass('public.call_recordings_one_live')" | grep -x t
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from org_roles where 'post'=any(permissions) and not ('record_calls'=any(permissions))" | grep -x 0
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and (table_name,column_name) in (('call_participants','mic_on'),('call_participants','camera_on'),('call_participants','screen_on'),('oauth_clients','retired_at'),('approvals','approve_always_off'),('routing_decisions','dropped'))" | grep -x 6
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready and indisunique and pg_get_expr(indpred, indrelid) ilike '%retired_at IS NULL%' from pg_index where indexrelid=to_regclass('public.oauth_clients_org_issuer')" | grep -x t
           docker compose stop agentes

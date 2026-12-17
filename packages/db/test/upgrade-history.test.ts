@@ -1,9 +1,28 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrateInSteps, migrationsFolder } from "../src/client";
 import { checkMigrations, knownMigrations } from "../src/migration-guard";
+
+test("the latest schema snapshot keeps the private conversation columns, index and checks", () => {
+  // Generating the next migration compares against this snapshot, even when all applied SQL is intact.
+  const latest = knownMigrations(migrationsFolder).at(-1)?.tag.split("_")[0];
+  const snapshot = JSON.parse(readFileSync(`${migrationsFolder}/meta/${latest}_snapshot.json`, "utf8"));
+  expect(snapshot.tables["public.channels"]).toMatchObject({
+    columns: {
+      conversation_id: { type: "uuid" },
+      conversation_trashed_at: { type: "timestamp with time zone" },
+      conversation_revision: { type: "integer", notNull: true, default: 0 },
+    },
+    indexes: { conversation_rooms: { columns: [{ expression: "org_id" }, { expression: "conversation_id" }] } },
+    checkConstraints: {
+      conversation_private: { name: "conversation_private" },
+      conversation_trash: { name: "conversation_trash" },
+    },
+  });
+});
 
 test("an installation with cost estimates and threaded hand-offs keeps its history and rollback columns", async () => {
   const known = knownMigrations(migrationsFolder);
@@ -50,6 +69,9 @@ test("an installation with cost estimates and threaded hand-offs keeps its histo
     ).toEqual([{ conversation_revision: 3 }]);
     await pg.exec(`
       select mic_on, camera_on, screen_on from call_participants;
+      select stage_agent_id, stage_file_id from calls;
+      select captions, state from call_recordings;
+      select camera_scene from agents;
       select retired_at from oauth_clients;
       select approve_always_off from approvals;
       select dropped from routing_decisions

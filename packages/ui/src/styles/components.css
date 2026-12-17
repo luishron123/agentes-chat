@@ -3430,6 +3430,33 @@ html:not([data-pointer]) .ac-radio:focus-visible {
     top: calc(var(--space-3) + 0.5lh - 9px - var(--cap-mid));
   }
 }
+/* A picture to choose (`RadioPicture`): the picture on top in a 16:9 frame, its name under it; chosen, the check sits
+   on the picture's corner. */
+.ac-option--picture {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+.ac-option__picture {
+  display: grid;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: calc(var(--radius-lg) - var(--space-2));
+}
+.ac-option--picture[data-state="checked"]::after {
+  content: "";
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background:
+    var(--ink)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4L18 8.5'/%3E%3C/svg%3E")
+    center / 12px no-repeat;
+}
 /* Nothing runs under the check: the title, and whatever sits on the right (a chip like "Em uso"). */
 .ac-option[aria-pressed="true"] .ac-option__title {
   padding-right: 22px;
@@ -16882,11 +16909,21 @@ html:not([data-pointer]) .ac-resize:focus-visible::after {
   z-index: var(--z-raised);
   background: var(--screen-bg);
 }
+.ac-call-tile__video[data-hidden] {
+  visibility: hidden;
+}
 .ac-call-tile__backdrop > *,
 .ac-call-tile__video > * {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+/* An agent's camera (`AgentCamera`): pixel art scaled up crisp. */
+.ac-agent-camera {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
 /* An agent's sky (`CallTileSky`): the box its canvas fills and measures. */
 .ac-call-sky {
@@ -16967,6 +17004,113 @@ html:not([data-pointer]) .ac-call-tile__muted:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
+/* At work (thinking, a longer job): the agent's aura (`AgentAura`) along the tile's inner edge, wider than on a face and
+   moving in steps, as the pixel faces do. Its box sits the line's width in, so the line it draws outside reaches the
+   edge. */
+.ac-call-tile__aura {
+  --tile-aura: 4px;
+  position: absolute;
+  inset: var(--tile-aura);
+  z-index: var(--z-lifted);
+  border-radius: calc(var(--radius-section) - var(--tile-aura));
+  pointer-events: none;
+}
+/* On the agent's own sky its own tones barely show: a light line with a white light running round it, the tile's
+   labels' ink, reads on every agent's color in both themes. */
+.ac-call-tile__aura > .ac-aura,
+[data-theme="dark"] .ac-call-tile__aura > .ac-aura {
+  --aura-width: var(--tile-aura);
+  --aura-glow: var(--on-dark);
+  --aura-glow-alpha: 0.45;
+  --aura-sweep:
+    transparent 0deg, transparent 170deg, color-mix(in srgb, var(--on-dark) 60%, transparent) 290deg,
+    var(--on-dark) 360deg;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-call-tile__aura > .ac-aura,
+  [data-theme="dark"] .ac-call-tile__aura > .ac-aura {
+    --aura-glow-alpha: 0.85;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ac-call-tile__aura .ac-aura__light {
+    animation-timing-function: steps(40);
+  }
+}
+/* The top row: a raised hand at the start, the tile's ⋯ at the end. */
+.ac-call-tile__top {
+  position: absolute;
+  inset: var(--space-2) var(--space-2) auto;
+  z-index: var(--z-lifted);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-1);
+  pointer-events: none;
+}
+.ac-call-tile__top > * {
+  pointer-events: auto;
+}
+.ac-call-tile__hand {
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--control-r-sm);
+  background: var(--attention);
+  color: var(--on-attention, var(--ink));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ac-call-tile__hand {
+    animation: ac-call-hand 0.6s ease-out;
+    transform-origin: 50% 90%;
+  }
+}
+@keyframes ac-call-hand {
+  0% {
+    transform: translateY(4px) rotate(0deg);
+    opacity: 0;
+  }
+  40% {
+    transform: translateY(0) rotate(-12deg);
+    opacity: 1;
+  }
+  70% {
+    transform: rotate(10deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+/* The ⋯ on its dark glass, seen on a pointer's hover or focus, always on a touch screen and while its menu is open. */
+/* Controls laid over the call's faces (a tile's ⋯, a small window's own buttons): the tiles' dark label plate, so they
+   read on any sky or camera. */
+.ac-call-tile__actions,
+.ac-call-plate {
+  border-radius: var(--control-r-sm);
+  background: var(--call-label);
+  color: var(--on-dark);
+  backdrop-filter: blur(8px);
+}
+.ac-call-tile__actions .ac-btn,
+.ac-call-plate .ac-btn {
+  color: inherit;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ac-call-tile__actions {
+    opacity: 0;
+    transition: opacity 0.15s ease-out;
+  }
+  .ac-call-tile:hover .ac-call-tile__actions,
+  .ac-call-tile__actions:focus-within,
+  .ac-call-tile__actions:has([data-state="open"]) {
+    opacity: 1;
+  }
+}
+.ac-call-tile__silenced {
+  display: inline-grid;
+  color: var(--on-dark-soft);
+}
 /* A narrow tile (the phone-sized grid, a mini window) keeps the name: the chip's words would cover the face. The
    joining face still shows it waiting. */
 @container (max-width: 279px) {
@@ -17036,6 +17180,10 @@ html:not([data-pointer]) .ac-call-tile__muted:focus-visible {
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) 14%, var(--raised));
 }
+.ac-call-controls .ac-btn[data-recording] {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, var(--raised));
+}
 .ac-call-controls .ac-call-controls__leave:is(:not(:disabled), .ac-btn--loading) {
   color: var(--on-dark);
   background: var(--call-end);
@@ -17069,6 +17217,68 @@ html:not([data-pointer]) .ac-call-tile__muted:focus-visible {
 }
 .ac-call-controls .ac-call-controls__leave:not(:disabled):hover {
   background: var(--call-end-hover);
+}
+
+/* A call being recorded (RecordingMark): a red dot breathing every 2 s, the word, the time in a box that keeps its
+   width. On a call's stage it sits on a dark glass so it reads over any camera or sky. */
+.ac-rec-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h-sm);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--danger) 12%, var(--raised));
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ac-rec-mark--sm {
+  min-height: 0;
+  padding-inline: var(--space-2);
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+}
+.ac-rec-mark--dot {
+  min-height: 0;
+  padding: 0;
+  background: none;
+}
+.ac-rec-mark__dot {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 var(--space-1) color-mix(in srgb, var(--danger) 22%, transparent);
+}
+.ac-rec-mark__time {
+  min-width: 4ch;
+  color: var(--ink-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ac-rec-mark {
+    animation: ac-rec-in var(--dur-base) ease-out both;
+  }
+  .ac-rec-mark__dot {
+    animation: ac-rec-breathe 2s ease-in-out infinite;
+  }
+}
+@keyframes ac-rec-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@keyframes ac-rec-breathe {
+  50% {
+    opacity: 0.45;
+    box-shadow: 0 0 0 calc(var(--space-1) / 2) color-mix(in srgb, var(--danger) 10%, transparent);
+  }
 }
 
 /*
@@ -17143,4 +17353,42 @@ html[data-snap] .ac-winbtns--on-dark .ac-winbtn--max {
 .ac-winbtns--on-dark .ac-winbtn:not(.ac-winbtn--close):active,
 html[data-snap="press"] .ac-winbtns--on-dark .ac-winbtn--max {
   background: var(--on-dark-plate-strong);
+}
+
+/* A picture picker's choice (PictureTile): the picture fills a rounded tile at the camera's shape; the chosen one in
+   an ink ring; the one being applied under the kit's loader. */
+.ac-picture-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--ink-muted);
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--line2);
+  cursor: pointer;
+  transition: box-shadow var(--dur-fast) var(--out);
+}
+.ac-picture-tile[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--raised),
+    0 0 0 4px var(--ink);
+}
+.ac-picture-tile:disabled {
+  cursor: default;
+}
+html:not([data-pointer]) .ac-picture-tile:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 4px;
+}
+.ac-picture-tile__busy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--raised) 60%, transparent);
 }

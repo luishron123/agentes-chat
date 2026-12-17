@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { AgentColorName } from "../src/agent/engine.js";
+import { AgentCamera } from "../src/components/AgentCamera";
 import { Avatar } from "../src/components/Avatar";
+import { Button } from "../src/components/Button";
 import { CallTile, type CallTileState } from "../src/components/CallTile";
 import { CallTileSky } from "../src/components/CallTileSky";
 
@@ -64,6 +66,37 @@ export const CouldntReconnect: Story = {
   name: "Couldn't reconnect",
   args: { state: "listening", dropped: { words: "Couldn't reconnect", trying: false } },
 };
+/** A longer job it took on from the call: the same aura round the tile, its own words. */
+export const Working: Story = {
+  args: {
+    state: "working",
+    chip: "Working",
+    backdrop: sky("sky", "working"),
+    face: <Avatar kind="agent" name="Ada" size="fill" framed={false} state="thinking" appearance={{ color: "sky" }} />,
+  },
+};
+/** A raised hand at the top, the ⋯ at the other corner (shown here as on a touch screen). */
+export const HandRaised: Story = {
+  name: "Hand raised, with its menu",
+  args: {
+    name: "Maya",
+    face: <Avatar name="Maya Demo" size="fill" />,
+    backdrop: undefined,
+    color: undefined,
+    hand: "Hand raised",
+    actions: <Button size="sm" variant="ghost" iconOnly icon="more" aria-label="Actions for Maya" />,
+  },
+};
+/** Turned down on this device only, and stopped from speaking for everyone. */
+export const SilencedAndQuiet: Story = {
+  name: "Muted for me, and stopped",
+  args: {
+    state: "listening",
+    silenced: "Muted for you",
+    muted: "Stopped from speaking. Ada still listens and answers in the chat.",
+    hand: "Hand raised",
+  },
+};
 export const Joining: Story = {
   args: { state: "joining", chip: "Ada will join in a moment", backdrop: sky("sky", "joining") },
 };
@@ -99,6 +132,88 @@ export const Camera: Story = {
     face: <Avatar name="Walter Demo" size="fill" />,
     video: <div style={{ background: "linear-gradient(160deg, #c9d1db, #7d8899)" }} />,
   },
+};
+/** An agent's camera: its room, its face in it, listening. */
+export const AgentCameraOn: Story = {
+  name: "Agent camera",
+  args: { state: "listening", video: <AgentCamera scene="office" color="sky" label="Ada's camera: Home office" /> },
+};
+/** Praised: a big smile with hearts, frozen mid-reaction for the picture. */
+export const AgentCameraReacting: Story = {
+  name: "Agent camera, reacting",
+  args: {
+    state: "listening",
+    video: <AgentCamera scene="cafe" color="sky" still reaction={{ id: "smile", key: 1 }} label="Ada's camera: Café" />,
+  },
+};
+export const AgentCameraThinking: Story = {
+  name: "Agent camera, thinking",
+  args: {
+    state: "thinking",
+    chip: "Thinking",
+    video: <AgentCamera scene="servers" color="sky" mode="thinking" still label="Ada's camera: Server room" />,
+  },
+};
+export const AgentCameraSpeaking: Story = {
+  name: "Agent camera, speaking",
+  args: {
+    state: "speaking",
+    speaking: true,
+    video: (
+      <AgentCamera
+        scene="night-desk"
+        color="sky"
+        mode="speaking"
+        level={voice}
+        label="Ada's camera: Desk by the city at night"
+      />
+    ),
+  },
+};
+/** Six agents, six rooms, three of them reacting: one loop draws them all. */
+export const AgentCameraStage: Story = {
+  name: "A stage of agent cameras",
+  parameters: { cell: false, layout: "padded" },
+  render: () => (
+    <div
+      style={{
+        width: 960,
+        maxWidth: "100%",
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(max(150px, (100% - 24px) / 3), 1fr))",
+        gap: 12,
+      }}
+    >
+      {(
+        [
+          ["Ada", "sky", "office", "hello"],
+          ["Atlas", "violet", "servers", null],
+          ["Juno", "rose", "design", "laugh"],
+          ["Rio", "amber", "tidy", null],
+          ["Lia", "green", "cafe", "thumbs"],
+          ["Iris", "teal", "observatory", null],
+        ] as const
+      ).map(([name, color, scene, reaction]) => (
+        <div key={name} style={{ aspectRatio: "16 / 9", display: "grid" }}>
+          <CallTile
+            name={name}
+            color={color}
+            state="listening"
+            face={null}
+            video={
+              <AgentCamera
+                scene={scene}
+                color={color}
+                still
+                reaction={reaction ? { id: reaction, key: 1 } : null}
+                label={`${name}'s camera`}
+              />
+            }
+          />
+        </div>
+      ))}
+    </div>
+  ),
 };
 export const LongNames: Story = {
   name: "Long names, narrow tile",

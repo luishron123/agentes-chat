@@ -1,4 +1,5 @@
 import type { ArtifactRef } from "@agenteschat/client";
+import { withServerTries } from "@agenteschat/client/lib/errors";
 import {
   fileIcon,
   fitsUpload,
@@ -97,8 +98,12 @@ export function useComposerFiles(
   const send = (key: string, file: File) => {
     const update = (patch: Partial<PendingFile>) =>
       setFiles((prev) => prev.map((f) => (f.key === key ? { ...f, ...patch } : f)));
-    api.artifacts
-      .upload(org.id, file, channelId ? { channelId } : {}, { onProgress: (progress) => update({ progress }) })
+    // A failure of the server's own (a 5xx, its busy limit) goes again by itself before the card says it failed.
+    withServerTries(() =>
+      api.artifacts.upload(org.id, file, channelId ? { channelId } : {}, {
+        onProgress: (progress) => update({ progress }),
+      }),
+    )
       .then((saved) =>
         update({ status: "done", ref: { id: saved.id, version: saved.version, title: saved.title }, file: undefined }),
       )

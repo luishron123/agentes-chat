@@ -583,6 +583,7 @@ const APP_ONLY: Record<string, string> = {
   "PUT /me/activity": SCREENS,
   "PUT /me/agent-style": SCREENS,
   "PUT /me/chat": SCREENS,
+  "PUT /me/extensions": SCREENS, // Only the member can install or change their private shortcuts.
   "PUT /me/issues-view": SCREENS,
   "PATCH /me/sidebar": SCREENS,
   "PUT /me/sidebar": SCREENS,

@@ -1,8 +1,6 @@
-import { slotEnabled } from "@agenteschat/extensions";
-
 // Not compiled by React Compiler: views here read the live store and refs while rendering (the rows'
 // memoization is written by hand).
-("use no memo");
+"use no memo";
 
 import type {
   Agent,
@@ -206,6 +204,7 @@ import { waitingAway, waitingBarOf, waitingOpen } from "@agenteschat/client/lib/
 import { barApp, barStep, makingImage, splitCanceled, type ToolLine } from "@agenteschat/client/lib/work";
 import { CodeConversation, useShowsWork } from "@agenteschat/client/lib/work-context";
 import { isPersonal, modeKey } from "@agenteschat/client/lib/workspace-mode";
+import { slotEnabled } from "@agenteschat/extensions";
 import {
   AffixInput,
   AppMark,

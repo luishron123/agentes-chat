@@ -226,6 +226,7 @@ const LODI_APP_ONLY: Record<string, string> = {
   "PUT /me/avatar": UPLOAD,
   "DELETE /me/avatar": SCREEN_STATE,
   "PUT /me/chat": SCREEN_STATE,
+  "PUT /me/extensions": SCREEN_STATE, // Only the member can install or change their private shortcuts.
   "PUT /me/issues-view": SCREEN_STATE,
   "PUT /me/right-hand-place": SCREEN_STATE,
   "PATCH /me/sidebar": SCREEN_STATE,

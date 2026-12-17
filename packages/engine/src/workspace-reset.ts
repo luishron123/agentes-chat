@@ -67,6 +67,8 @@ export const RESET_KEEPS = [
   "support_requests",
   "feedback_files",
   "provider_credentials",
+  // Encrypted call credentials and defaults are workspace settings. Retired agent IDs cannot select a profile.
+  "call_audio_settings",
   "model_output_limits",
   "machines",
   "machine_accounts",
@@ -182,6 +184,7 @@ export const RESET_ERASES = [
   "calendar_proposals",
   "call_participants",
   "call_recordings",
+  "call_saves",
   "call_utterances",
   "calls",
   // Migration 0436 keeps the legacy category, forum and page tables for a rollback.

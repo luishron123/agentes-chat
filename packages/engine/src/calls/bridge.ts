@@ -350,7 +350,7 @@ async function liveCallWith(deps: Pick<CallsDeps, "db">, callId: string, agentId
   const [agent] = await deps.db
     .select()
     .from(agents)
-    .where(and(eq(agents.orgId, call.orgId), eq(agents.id, agentId)));
+    .where(and(eq(agents.orgId, call.orgId), eq(agents.id, agentId), isNull(agents.deletedAt)));
   if (!agent) throw new NotFoundError("Agent not found", "agent.not_found");
   return { call, agent, participant: p };
 }
@@ -508,10 +508,7 @@ export async function voiceAudio(deps: BridgeDeps, input: RoomAudio, chunk: (par
           eq(callParticipants.state, "in"),
         ),
       );
-    if (
-      person?.mic !== true ||
-      (input.screen && (input.screen.speaker !== input.speaker || person.screen !== true))
-    )
+    if (person?.mic !== true || (input.screen && (input.screen.speaker !== input.speaker || person.screen !== true)))
       throw new ForbiddenError("Invalid speaker", "call.speaker");
     const stage = await stageNote(deps, call, agentId);
     const instructions = [

@@ -42,7 +42,7 @@
     "value": "The agent keeps its own model for chat and tasks."
   },
   "callAudio.local": {
-    "value": "On this server"
+    "value": "Local transcription and voice"
   },
   "callAudio.transcript": {
     "value": "Call transcription"
@@ -93,7 +93,7 @@
     "value": "Calls keep a local transcript for captions and summaries. Voice messages have separate settings."
   },
   "callAudio.localHint": {
-    "value": "These are the local voices. Choose a call model in Settings › Voice › By agent."
+    "value": "These are the local voices. Choose a call model in Settings › Voice › By agent."
   },
   "callAudio.connected": {
     "value": "{{name}} key saved"

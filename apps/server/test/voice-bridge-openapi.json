@@ -29,14 +29,10 @@
         "properties": {
           "ok": {
             "type": "boolean",
-            "enum": [
-              true
-            ]
+            "enum": [true]
           }
         },
-        "required": [
-          "ok"
-        ]
+        "required": ["ok"]
       },
       "Error": {
         "type": "object",
@@ -60,15 +56,10 @@
                 "description": "Values for the translated message (names, limits…)."
               }
             },
-            "required": [
-              "code",
-              "message"
-            ]
+            "required": ["code", "message"]
           }
         },
-        "required": [
-          "error"
-        ]
+        "required": ["error"]
       },
       "VoiceEvents": {
         "type": "object",
@@ -81,9 +72,7 @@
             "maxItems": 200
           }
         },
-        "required": [
-          "events"
-        ]
+        "required": ["events"]
       },
       "VoiceEvent": {
         "anyOf": [
@@ -97,9 +86,7 @@
               },
               "type": {
                 "type": "string",
-                "enum": [
-                  "participant"
-                ]
+                "enum": ["participant"]
               },
               "callId": {
                 "type": "string",
@@ -118,14 +105,7 @@
                 "maxLength": 40
               }
             },
-            "required": [
-              "id",
-              "type",
-              "callId",
-              "identity",
-              "joined",
-              "at"
-            ]
+            "required": ["id", "type", "callId", "identity", "joined", "at"]
           },
           {
             "type": "object",
@@ -137,9 +117,7 @@
               },
               "type": {
                 "type": "string",
-                "enum": [
-                  "agent_state"
-                ]
+                "enum": ["agent_state"]
               },
               "callId": {
                 "type": "string",
@@ -151,28 +129,14 @@
               },
               "state": {
                 "type": "string",
-                "enum": [
-                  "joining",
-                  "joined",
-                  "left"
-                ]
+                "enum": ["joining", "joined", "left"]
               },
               "voice": {
                 "type": "string",
-                "enum": [
-                  "on",
-                  "capped"
-                ]
+                "enum": ["on", "capped"]
               }
             },
-            "required": [
-              "id",
-              "type",
-              "callId",
-              "agentId",
-              "state",
-              "voice"
-            ]
+            "required": ["id", "type", "callId", "agentId", "state", "voice"]
           },
           {
             "type": "object",
@@ -184,9 +148,7 @@
               },
               "type": {
                 "type": "string",
-                "enum": [
-                  "activity"
-                ]
+                "enum": ["activity"]
               },
               "callId": {
                 "type": "string",
@@ -197,12 +159,7 @@
                 "maxLength": 40
               }
             },
-            "required": [
-              "id",
-              "type",
-              "callId",
-              "at"
-            ]
+            "required": ["id", "type", "callId", "at"]
           },
           {
             "type": "object",
@@ -214,9 +171,7 @@
               },
               "type": {
                 "type": "string",
-                "enum": [
-                  "utterances"
-                ]
+                "enum": ["utterances"]
               },
               "callId": {
                 "type": "string",
@@ -247,30 +202,16 @@
                       "maxLength": 4000
                     },
                     "lang": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
+                      "type": ["string", "null"],
                       "maxLength": 16
                     }
                   },
-                  "required": [
-                    "speaker",
-                    "startMs",
-                    "endMs",
-                    "text",
-                    "lang"
-                  ]
+                  "required": ["speaker", "startMs", "endMs", "text", "lang"]
                 },
                 "maxItems": 200
               }
             },
-            "required": [
-              "id",
-              "type",
-              "callId",
-              "items"
-            ]
+            "required": ["id", "type", "callId", "items"]
           },
           {
             "type": "object",
@@ -282,20 +223,14 @@
               },
               "type": {
                 "type": "string",
-                "enum": [
-                  "transcript_closed"
-                ]
+                "enum": ["transcript_closed"]
               },
               "callId": {
                 "type": "string",
                 "format": "uuid"
               }
             },
-            "required": [
-              "id",
-              "type",
-              "callId"
-            ]
+            "required": ["id", "type", "callId"]
           },
           {
             "type": "object",
@@ -307,20 +242,14 @@
               },
               "type": {
                 "type": "string",
-                "enum": [
-                  "room_finished"
-                ]
+                "enum": ["room_finished"]
               },
               "callId": {
                 "type": "string",
                 "format": "uuid"
               }
             },
-            "required": [
-              "id",
-              "type",
-              "callId"
-            ]
+            "required": ["id", "type", "callId"]
           },
           {
             "type": "object",
@@ -332,9 +261,7 @@
               },
               "type": {
                 "type": "string",
-                "enum": [
-                  "speech"
-                ]
+                "enum": ["speech"]
               },
               "callId": {
                 "type": "string",
@@ -363,16 +290,7 @@
                 "maximum": 1000000000000
               }
             },
-            "required": [
-              "id",
-              "type",
-              "callId",
-              "agentId",
-              "provider",
-              "model",
-              "characters",
-              "costNanoUsd"
-            ],
+            "required": ["id", "type", "callId", "agentId", "provider", "model", "characters", "costNanoUsd"],
             "description": "What an agent's speech cost on a hosted voice: characters spoken at the service's price, recorded as a voice usage row."
           },
           {
@@ -385,9 +303,7 @@
               },
               "type": {
                 "type": "string",
-                "enum": [
-                  "media"
-                ]
+                "enum": ["media"]
               },
               "callId": {
                 "type": "string",
@@ -399,33 +315,16 @@
                 "description": "`u:<userId>` for a person, `a:<agentId>` for an agent."
               },
               "micOn": {
-                "type": [
-                  "boolean",
-                  "null"
-                ]
+                "type": ["boolean", "null"]
               },
               "cameraOn": {
-                "type": [
-                  "boolean",
-                  "null"
-                ]
+                "type": ["boolean", "null"]
               },
               "screenOn": {
-                "type": [
-                  "boolean",
-                  "null"
-                ]
+                "type": ["boolean", "null"]
               }
             },
-            "required": [
-              "id",
-              "type",
-              "callId",
-              "identity",
-              "micOn",
-              "cameraOn",
-              "screenOn"
-            ],
+            "required": ["id", "type", "callId", "identity", "micOn", "cameraOn", "screenOn"],
             "description": "What someone's microphone, camera and shared screen do now (an agent's, from its seat)."
           },
           {
@@ -438,9 +337,7 @@
               },
               "type": {
                 "type": "string",
-                "enum": [
-                  "media"
-                ]
+                "enum": ["media"]
               },
               "callId": {
                 "type": "string",
@@ -474,11 +371,7 @@
                         },
                         "name": {
                           "type": "string",
-                          "enum": [
-                            "mic",
-                            "camera",
-                            "screen"
-                          ]
+                          "enum": ["mic", "camera", "screen"]
                         },
                         "gen": {
                           "type": "integer",
@@ -491,39 +384,20 @@
                           "type": "array",
                           "items": {
                             "type": "string",
-                            "enum": [
-                              "f",
-                              "h",
-                              "q"
-                            ]
+                            "enum": ["f", "h", "q"]
                           },
                           "maxItems": 3
                         }
                       },
-                      "required": [
-                        "identity",
-                        "name",
-                        "gen",
-                        "muted",
-                        "layers"
-                      ]
+                      "required": ["identity", "name", "gen", "muted", "layers"]
                     },
                     "maxItems": 300
                   }
                 },
-                "required": [
-                  "version",
-                  "members",
-                  "tracks"
-                ]
+                "required": ["version", "members", "tracks"]
               }
             },
-            "required": [
-              "id",
-              "type",
-              "callId",
-              "list"
-            ]
+            "required": ["id", "type", "callId", "list"]
           },
           {
             "type": "object",
@@ -535,9 +409,7 @@
               },
               "type": {
                 "type": "string",
-                "enum": [
-                  "recording"
-                ]
+                "enum": ["recording"]
               },
               "callId": {
                 "type": "string",
@@ -549,18 +421,10 @@
               },
               "state": {
                 "type": "string",
-                "enum": [
-                  "recording",
-                  "stopped",
-                  "uploaded",
-                  "failed"
-                ]
+                "enum": ["recording", "stopped", "uploaded", "failed"]
               },
               "at": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "maxLength": 40,
                 "description": "`recording`: when filming began; `stopped`: when it ended."
               },
@@ -590,29 +454,14 @@
               },
               "contentType": {
                 "type": "string",
-                "enum": [
-                  "video/mp4"
-                ]
+                "enum": ["video/mp4"]
               },
               "reason": {
                 "type": "string",
-                "enum": [
-                  "no_start",
-                  "recorder",
-                  "upload",
-                  "disk",
-                  "ended",
-                  "max_length"
-                ]
+                "enum": ["no_start", "recorder", "upload", "disk", "ended", "max_length"]
               }
             },
-            "required": [
-              "id",
-              "type",
-              "callId",
-              "recordingId",
-              "state"
-            ],
+            "required": ["id", "type", "callId", "recordingId", "state"],
             "description": "A recording the service films: `recording` once filming began, `stopped` when filming ended by itself (the view saw the call end, the length limit, or the recorder broke; the file still uploads), `uploaded` once the video is in the bucket (`POST /recordings/{id}/upload`), `failed` with why. A state never goes back."
           }
         ]
@@ -637,9 +486,7 @@
                     },
                     "kind": {
                       "type": "string",
-                      "enum": [
-                        "face"
-                      ]
+                      "enum": ["face"]
                     },
                     "face": {
                       "oneOf": [
@@ -648,31 +495,21 @@
                           "properties": {
                             "k": {
                               "type": "string",
-                              "enum": [
-                                "gaze"
-                              ]
+                              "enum": ["gaze"]
                             },
                             "to": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
+                              "type": ["string", "null"],
                               "maxLength": 70
                             }
                           },
-                          "required": [
-                            "k",
-                            "to"
-                          ]
+                          "required": ["k", "to"]
                         },
                         {
                           "type": "object",
                           "properties": {
                             "k": {
                               "type": "string",
-                              "enum": [
-                                "nod"
-                              ]
+                              "enum": ["nod"]
                             },
                             "amp": {
                               "type": "number",
@@ -680,48 +517,32 @@
                               "maximum": 1
                             }
                           },
-                          "required": [
-                            "k",
-                            "amp"
-                          ]
+                          "required": ["k", "amp"]
                         },
                         {
                           "type": "object",
                           "properties": {
                             "k": {
                               "type": "string",
-                              "enum": [
-                                "speak"
-                              ]
+                              "enum": ["speak"]
                             },
                             "p": {
                               "type": "string",
-                              "enum": [
-                                "pre",
-                                "start",
-                                "end"
-                              ]
+                              "enum": ["pre", "start", "end"]
                             }
                           },
-                          "required": [
-                            "k",
-                            "p"
-                          ]
+                          "required": ["k", "p"]
                         },
                         {
                           "type": "object",
                           "properties": {
                             "k": {
                               "type": "string",
-                              "enum": [
-                                "expr"
-                              ]
+                              "enum": ["expr"]
                             },
                             "e": {
                               "type": "string",
-                              "enum": [
-                                "happy"
-                              ]
+                              "enum": ["happy"]
                             },
                             "ms": {
                               "type": "number",
@@ -729,20 +550,12 @@
                               "maximum": 60000
                             }
                           },
-                          "required": [
-                            "k",
-                            "e",
-                            "ms"
-                          ]
+                          "required": ["k", "e", "ms"]
                         }
                       ]
                     }
                   },
-                  "required": [
-                    "from",
-                    "kind",
-                    "face"
-                  ]
+                  "required": ["from", "kind", "face"]
                 },
                 {
                   "type": "object",
@@ -753,9 +566,7 @@
                     },
                     "kind": {
                       "type": "string",
-                      "enum": [
-                        "caption"
-                      ]
+                      "enum": ["caption"]
                     },
                     "caption": {
                       "type": "object",
@@ -778,27 +589,14 @@
                           "type": "boolean"
                         },
                         "lang": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
+                          "type": ["string", "null"],
                           "maxLength": 16
                         }
                       },
-                      "required": [
-                        "id",
-                        "speaker",
-                        "text",
-                        "final",
-                        "lang"
-                      ]
+                      "required": ["id", "speaker", "text", "final", "lang"]
                     }
                   },
-                  "required": [
-                    "from",
-                    "kind",
-                    "caption"
-                  ]
+                  "required": ["from", "kind", "caption"]
                 },
                 {
                   "type": "object",
@@ -809,25 +607,14 @@
                     },
                     "kind": {
                       "type": "string",
-                      "enum": [
-                        "activity"
-                      ]
+                      "enum": ["activity"]
                     },
                     "activity": {
                       "type": "string",
-                      "enum": [
-                        "listening",
-                        "addressed",
-                        "thinking",
-                        "speaking"
-                      ]
+                      "enum": ["listening", "addressed", "thinking", "speaking"]
                     }
                   },
-                  "required": [
-                    "from",
-                    "kind",
-                    "activity"
-                  ]
+                  "required": ["from", "kind", "activity"]
                 }
               ]
             },
@@ -835,10 +622,7 @@
             "maxItems": 50
           }
         },
-        "required": [
-          "callId",
-          "events"
-        ]
+        "required": ["callId", "events"]
       },
       "VoiceContext": {
         "type": "object",
@@ -848,21 +632,14 @@
             "properties": {
               "provider": {
                 "type": "string",
-                "enum": [
-                  "gemini",
-                  "openai",
-                  "elevenlabs"
-                ]
+                "enum": ["gemini", "openai", "elevenlabs"]
               },
               "revision": {
                 "type": "string",
                 "format": "uuid"
               }
             },
-            "required": [
-              "provider",
-              "revision"
-            ],
+            "required": ["provider", "revision"],
             "additionalProperties": false
           },
           "call": {
@@ -878,10 +655,7 @@
               },
               "kind": {
                 "type": "string",
-                "enum": [
-                  "dm",
-                  "channel"
-                ]
+                "enum": ["dm", "channel"]
               },
               "title": {
                 "type": "string",
@@ -892,13 +666,7 @@
                 "description": "The call is being filmed now; everyone in it was told."
               }
             },
-            "required": [
-              "orgId",
-              "channelId",
-              "kind",
-              "title",
-              "recording"
-            ]
+            "required": ["orgId", "channelId", "kind", "title", "recording"]
           },
           "agent": {
             "type": "object",
@@ -935,20 +703,11 @@
                     "maxLength": 500
                   }
                 },
-                "required": [
-                  "scene",
-                  "name",
-                  "line"
-                ],
+                "required": ["scene", "name", "line"],
                 "description": "The room its camera shows in the call: its id, name and one line of what it shows."
               }
             },
-            "required": [
-              "name",
-              "role",
-              "persona",
-              "computer"
-            ]
+            "required": ["name", "role", "persona", "computer"]
           },
           "org": {
             "type": "object",
@@ -962,10 +721,7 @@
                 "maxLength": 20000
               }
             },
-            "required": [
-              "name",
-              "context"
-            ]
+            "required": ["name", "context"]
           },
           "cameraRooms": {
             "type": "array",
@@ -985,11 +741,7 @@
                   "maxLength": 500
                 }
               },
-              "required": [
-                "id",
-                "name",
-                "line"
-              ]
+              "required": ["id", "name", "line"]
             },
             "maxItems": 200,
             "description": "Every room an agent's camera can show, for it to move to one when asked in the call."
@@ -1010,17 +762,10 @@
                 },
                 "kind": {
                   "type": "string",
-                  "enum": [
-                    "person",
-                    "agent"
-                  ]
+                  "enum": ["person", "agent"]
                 }
               },
-              "required": [
-                "identity",
-                "name",
-                "kind"
-              ]
+              "required": ["identity", "name", "kind"]
             },
             "maxItems": 200
           },
@@ -1051,23 +796,12 @@
                   "maxLength": 40
                 }
               },
-              "required": [
-                "identity",
-                "text",
-                "at"
-              ]
+              "required": ["identity", "text", "at"]
             },
             "maxItems": 20
           }
         },
-        "required": [
-          "call",
-          "agent",
-          "org",
-          "roster",
-          "names",
-          "recentChat"
-        ]
+        "required": ["call", "agent", "org", "roster", "names", "recentChat"]
       },
       "VoiceReply": {
         "type": "object",
@@ -1091,10 +825,7 @@
               "properties": {
                 "role": {
                   "type": "string",
-                  "enum": [
-                    "user",
-                    "assistant"
-                  ]
+                  "enum": ["user", "assistant"]
                 },
                 "content": {
                   "type": "string",
@@ -1102,10 +833,7 @@
                   "maxLength": 8000
                 }
               },
-              "required": [
-                "role",
-                "content"
-              ]
+              "required": ["role", "content"]
             },
             "minItems": 1,
             "maxItems": 40
@@ -1123,13 +851,7 @@
             "$ref": "#/components/schemas/VoiceScreen"
           }
         },
-        "required": [
-          "callId",
-          "agentId",
-          "system",
-          "messages",
-          "maxTokens"
-        ]
+        "required": ["callId", "agentId", "system", "messages", "maxTokens"]
       },
       "VoiceScreen": {
         "type": "object",
@@ -1140,21 +862,14 @@
           },
           "mediaType": {
             "type": "string",
-            "enum": [
-              "image/png",
-              "image/jpeg"
-            ]
+            "enum": ["image/png", "image/jpeg"]
           },
           "data": {
             "type": "string",
             "maxLength": 2800000
           }
         },
-        "required": [
-          "speaker",
-          "mediaType",
-          "data"
-        ],
+        "required": ["speaker", "mediaType", "data"],
         "description": "The latest picture of the screen a person (`speaker`) shares in the call, base64. A spoken answer sees it and keeps nothing; handed-over work keeps it as a file only when it is the speaker's own."
       },
       "VoiceAudio": {
@@ -1181,10 +896,7 @@
                   "properties": {
                     "role": {
                       "type": "string",
-                      "enum": [
-                        "user",
-                        "assistant"
-                      ]
+                      "enum": ["user", "assistant"]
                     },
                     "content": {
                       "type": "string",
@@ -1192,10 +904,7 @@
                       "maxLength": 8000
                     }
                   },
-                  "required": [
-                    "role",
-                    "content"
-                  ]
+                  "required": ["role", "content"]
                 },
                 "minItems": 1,
                 "maxItems": 40
@@ -1212,20 +921,14 @@
                 "properties": {
                   "provider": {
                     "type": "string",
-                    "enum": [
-                      "gemini",
-                      "openai"
-                    ]
+                    "enum": ["gemini", "openai"]
                   },
                   "revision": {
                     "type": "string",
                     "format": "uuid"
                   }
                 },
-                "required": [
-                  "provider",
-                  "revision"
-                ],
+                "required": ["provider", "revision"],
                 "additionalProperties": false
               },
               "speaker": {
@@ -1238,15 +941,7 @@
                 "maxLength": 1280000
               }
             },
-            "required": [
-              "callId",
-              "agentId",
-              "system",
-              "messages",
-              "profile",
-              "speaker",
-              "audio"
-            ],
+            "required": ["callId", "agentId", "system", "messages", "profile", "speaker", "audio"],
             "additionalProperties": false
           },
           {
@@ -1265,19 +960,14 @@
                 "properties": {
                   "provider": {
                     "type": "string",
-                    "enum": [
-                      "elevenlabs"
-                    ]
+                    "enum": ["elevenlabs"]
                   },
                   "revision": {
                     "type": "string",
                     "format": "uuid"
                   }
                 },
-                "required": [
-                  "provider",
-                  "revision"
-                ],
+                "required": ["provider", "revision"],
                 "additionalProperties": false
               },
               "text": {
@@ -1286,12 +976,7 @@
                 "maxLength": 2000
               }
             },
-            "required": [
-              "callId",
-              "agentId",
-              "profile",
-              "text"
-            ],
+            "required": ["callId", "agentId", "profile", "text"],
             "additionalProperties": false
           }
         ]
@@ -1311,10 +996,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "answer",
-          "reason"
-        ]
+        "required": ["answer", "reason"]
       },
       "VoiceWho": {
         "type": "object",
@@ -1351,10 +1033,7 @@
                   "maxLength": 1000
                 }
               },
-              "required": [
-                "from",
-                "text"
-              ]
+              "required": ["from", "text"]
             },
             "maxItems": 8,
             "description": "What was said before the turn, oldest first."
@@ -1377,11 +1056,7 @@
                   "maxLength": 300
                 }
               },
-              "required": [
-                "agentId",
-                "name",
-                "role"
-              ]
+              "required": ["agentId", "name", "role"]
             },
             "minItems": 1,
             "maxItems": 12,
@@ -1396,15 +1071,7 @@
             "maxItems": 50
           }
         },
-        "required": [
-          "callId",
-          "agentId",
-          "speaker",
-          "turn",
-          "recent",
-          "agents",
-          "people"
-        ]
+        "required": ["callId", "agentId", "speaker", "turn", "recent", "agents", "people"]
       },
       "VoicePosted": {
         "type": "object",
@@ -1414,9 +1081,7 @@
             "format": "uuid"
           }
         },
-        "required": [
-          "messageId"
-        ]
+        "required": ["messageId"]
       },
       "VoiceHandoff": {
         "type": "object",
@@ -1448,12 +1113,7 @@
             "$ref": "#/components/schemas/VoiceScreen"
           }
         },
-        "required": [
-          "callId",
-          "agentId",
-          "speaker",
-          "text"
-        ]
+        "required": ["callId", "agentId", "speaker", "text"]
       },
       "VoiceChat": {
         "type": "object",
@@ -1472,11 +1132,7 @@
             "maxLength": 4000
           }
         },
-        "required": [
-          "callId",
-          "agentId",
-          "text"
-        ]
+        "required": ["callId", "agentId", "text"]
       },
       "VoiceRecordingUploadUrl": {
         "type": "object",
@@ -1487,9 +1143,7 @@
           },
           "method": {
             "type": "string",
-            "enum": [
-              "PUT"
-            ]
+            "enum": ["PUT"]
           },
           "headers": {
             "type": "object",
@@ -1503,12 +1157,7 @@
             "maxLength": 40
           }
         },
-        "required": [
-          "url",
-          "method",
-          "headers",
-          "expiresAt"
-        ]
+        "required": ["url", "method", "headers", "expiresAt"]
       },
       "VoiceRecordingUpload": {
         "type": "object",
@@ -1520,15 +1169,10 @@
           },
           "contentType": {
             "type": "string",
-            "enum": [
-              "video/mp4"
-            ]
+            "enum": ["video/mp4"]
           }
         },
-        "required": [
-          "size",
-          "contentType"
-        ]
+        "required": ["size", "contentType"]
       }
     },
     "parameters": {}
@@ -1536,9 +1180,7 @@
   "paths": {
     "/events": {
       "post": {
-        "tags": [
-          "Voice"
-        ],
+        "tags": ["Voice"],
         "summary": "What happened in calls: who came and went, agents' states, activity, what was said, rooms closed",
         "description": "Each event is safe to send twice. Up to 200 a request, applied in order.",
         "requestBody": {
@@ -1617,9 +1259,7 @@
     },
     "/room": {
       "post": {
-        "tags": [
-          "Voice"
-        ],
+        "tags": ["Voice"],
         "summary": "What the agents in a call show live: faces, captions, what they are doing",
         "description": "Passed on to each person in the call (`call.room` on their own topic), never stored. Events from anyone but an agent in the call are dropped; an ended call drops them all.",
         "requestBody": {
@@ -1698,9 +1338,7 @@
     },
     "/calls/{callId}/context": {
       "get": {
-        "tags": [
-          "Voice"
-        ],
+        "tags": ["Voice"],
         "summary": "What an agent needs to speak in the call",
         "parameters": [
           {
@@ -1788,9 +1426,7 @@
     },
     "/reply": {
       "post": {
-        "tags": [
-          "Voice"
-        ],
+        "tags": ["Voice"],
         "summary": "An agent's spoken answer, streamed as it is written",
         "description": "NDJSON: one `{\"delta\":\"…\"}` line per piece of text, then `{\"done\":true,\"costNanoUsd\":n}`; a failure after the first line ends with `{\"error\":\"<code>\"}`. Refused before any line when the call isn't live, the agent isn't in it, or the workspace can't work now.",
         "requestBody": {
@@ -1869,9 +1505,7 @@
     },
     "/audio": {
       "post": {
-        "tags": [
-          "Voice"
-        ],
+        "tags": ["Voice"],
         "summary": "A single voice turn or phrase on the agent's authorized profile",
         "description": "NDJSON with pcm (base64 signed mono 24 kHz little endian), caption deltas, then done and costNanoUsd, or error. Cancel the request when interrupted.",
         "requestBody": {
@@ -1950,9 +1584,7 @@
     },
     "/who": {
       "post": {
-        "tags": [
-          "Voice"
-        ],
+        "tags": ["Voice"],
         "summary": "Which agents answer a person's turn, in order",
         "description": "The model `VOICE_WHO_MODEL` names reads the turn, what was said before it and who is in the call. Recorded as router usage. Answers 409 (`call.who_failed`) when it can't answer in time: nobody answers that turn.",
         "requestBody": {
@@ -2031,9 +1663,7 @@
     },
     "/handoff": {
       "post": {
-        "tags": [
-          "Voice"
-        ],
+        "tags": ["Voice"],
         "summary": "Real work asked for out loud: the agent's own run in the call's conversation, for the person who said it, its answer spoken when it ends",
         "requestBody": {
           "required": true,
@@ -2111,9 +1741,7 @@
     },
     "/chat": {
       "post": {
-        "tags": [
-          "Voice"
-        ],
+        "tags": ["Voice"],
         "summary": "An agent's short written answer in the call's conversation",
         "requestBody": {
           "required": true,
@@ -2191,9 +1819,7 @@
     },
     "/recordings/{recordingId}/upload": {
       "post": {
-        "tags": [
-          "Voice"
-        ],
+        "tags": ["Voice"],
         "summary": "Where to put a recording's video: one presigned PUT straight to the workspace's bucket",
         "description": "Valid for an hour; asking again signs the same key. 409 `recording.not_uploading` once the recording is ready or failed, `storage.full` when the workspace has no room for it.",
         "parameters": [

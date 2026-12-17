@@ -24,7 +24,7 @@ export const ptBR = {
     agents: "Por agente",
     defaults: "Padrão das chamadas",
     independent: "O agente continua usando o modelo dele no chat e nas tarefas.",
-    local: "Neste servidor",
+    local: "Transcrição e voz locais",
     transcript: "Transcrição das chamadas",
     synthesis: "Síntese de voz",
     live: "Conversa em tempo real",
@@ -42,7 +42,7 @@ export const ptBR = {
     readInfo: "O modelo do espaço responde. A ElevenLabs recebe só o texto da resposta e cobra pela leitura.",
     localInfo:
       "A transcrição local alimenta as legendas e o resumo das chamadas. Áudios do chat têm configuração própria.",
-    localHint: "Estas são as vozes locais. Escolha o modelo em Configurações › Voz › Por agente.",
+    localHint: "Estas são as vozes locais. Escolha o modelo em Configurações › Voz › Por agente.",
     connected: "Chave de {{name}} salva",
     saveKey: "Salvar chave",
     keyInfo: "A chave fica criptografada. Só o botão Usar ativa o serviço pago.",

@@ -16,6 +16,8 @@ The presence of a key alone enables no paid requests. The administrator must cho
 
 The gateway seals settings per workspace and revision under its existing key wrapper. Reads return names, selections and configuration flags. A compare-and-swap prevents stale tabs from overwriting changes. An active call blocks routing changes. Removing a key invalidates that provider and aborts its outstanding audio streams on the serving process. Replacing a key also requires selecting the provider again. Keep the active wrapping key and migration journal when restoring a server.
 
+Only people can authorize these changes, request a voice library or save personal notes. None is a tool for an agent. A workspace reset preserves the sealed credentials and the workspace default along with the other AI accounts. It erases the calls, their saved files and receipts. Deleted agents disappear from voice settings, and the next edit drops their preferences.
+
 ## Operator contract
 
 The voice service can opt in through `GET /v1/config` with `audioProfiles` equal to 1 and optional display names `transcriptionModel` and `speechModel`. Hosts without support continue on the original path. The public app never serves the operator's authenticated audio endpoint. See the voice bridge OpenAPI contract for request shapes. The call context includes an optional provider and revision per agent. A bridge cannot choose its own voice, endpoint or credential.

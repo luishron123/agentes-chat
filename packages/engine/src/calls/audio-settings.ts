@@ -1,5 +1,5 @@
 import type { KeyWrapper } from "@agenteschat/adapters";
-import { and, type Database, eq, schema } from "@agenteschat/db";
+import { and, type Database, eq, inArray, isNull, schema } from "@agenteschat/db";
 import {
   CALL_AUDIO_PROVIDERS,
   type CallAudioMode,
@@ -116,15 +116,30 @@ export function createCallAudioSettings(db: Database, wrappers: KeyWrapper[]) {
       throw new ConflictError("Call credentials are locked", "call_audio_locked");
     }
   };
+  // Workspace resets keep the credentials and defaults. Never display or carry a deleted agent's
+  // overrides into a new revision. The hot path already checks the live participant in the bridge.
+  const currentSettings = async (orgId: string) => {
+    const snapshot = await read(orgId);
+    const ids = Object.keys(snapshot.prefs.agents);
+    if (!ids.length) return snapshot;
+    const { agents } = schema;
+    const rows = await db
+      .select({ id: agents.id })
+      .from(agents)
+      .where(and(eq(agents.orgId, orgId), inArray(agents.id, ids), isNull(agents.deletedAt)));
+    const active = new Set(rows.map((a) => a.id));
+    for (const id of ids) if (!active.has(id)) delete snapshot.prefs.agents[id];
+    return snapshot;
+  };
   return {
     async view(orgId: string, userId: string) {
       await requirePermission(db, userId, orgId, "administrator");
-      return view(await read(orgId));
+      return view(await currentSettings(orgId));
     },
     async change(orgId: string, userId: string, input: CallAudioChange) {
       await requireChangePermission(db, userId, orgId, "administrator");
       if (input.action === "agent") await requireAgentManager(db, userId, orgId, input.agentId);
-      const { revision: prior, prefs } = await read(orgId);
+      const { revision: prior, prefs } = await currentSettings(orgId);
       if (prior !== input.revision) throw refused();
       apply(prefs, input);
       const revision = crypto.randomUUID();
@@ -192,7 +207,7 @@ export function createCallAudioSettings(db: Database, wrappers: KeyWrapper[]) {
       }
     },
     async enabled(orgId: string) {
-      const { prefs } = await read(orgId);
+      const { prefs } = await currentSettings(orgId);
       return CALL_AUDIO_PROVIDERS.filter(
         (p) => p === prefs.mode || Object.values(prefs.agents).some((a) => a.mode === p),
       );

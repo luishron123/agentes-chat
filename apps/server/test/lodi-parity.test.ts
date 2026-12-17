@@ -33,6 +33,9 @@ const INSTALL = "install-level settings of the server (self-hosted), not a works
 const OWN_WORDS = "the person's own words in the chat: Lodi speaks as itself, never as the person";
 
 const LODI_APP_ONLY: Record<string, string> = {
+  "PUT /call-audio": "Only a workspace administrator in the app can supply keys or authorize paid call audio.",
+  "POST /call-audio/voices": "Only a person can request the external voice library with the workspace key.",
+  "POST /calls/:callId/save": "Only a person who joined may save a private copy of the call notes.",
   "POST /browser-proxies": "Only an administrator in the app supplies the private browser credentials.",
   "DELETE /browser-proxies": "A person confirms removal from the workspace browser credential library.",
   "PUT /browser-proxies/binding": "Only a person can redirect an agent or a shared browser to a different gateway.",

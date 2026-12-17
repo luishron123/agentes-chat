@@ -71,6 +71,27 @@ async function fixture() {
   return { deps, auth, own, shared, proxy, resolve, list, db, machine, org, agent, profile, calls, pubsub: fx.pubsub };
 }
 
+test("deleted browsers do not keep a proxy in use in the panel, but an archived agent keeps its choice", async () => {
+  const { deps, auth, own, shared, proxy, list, db } = await fixture();
+  await setBrowserProxy(deps, ...auth, { ...own, proxyId: proxy.id });
+  await setBrowserProxy(deps, ...auth, { ...shared, proxyId: proxy.id });
+  expect((await list()).proxies[0]?.uses).toBe(2);
+  await db.update(schema.agents).set({ archivedAt: new Date() }).where(eq(schema.agents.id, own.id));
+  await db
+    .update(schema.browserProfiles)
+    .set({ deletedAt: new Date() })
+    .where(eq(schema.browserProfiles.id, shared.id));
+  const archived = await list();
+  expect(archived.proxies[0]?.uses).toBe(1);
+  expect(archived.targets.some((t) => t.id === own.id && t.proxyId === proxy.id)).toBe(true);
+  await expect(removeBrowserProxy(deps, ...auth, proxy.id)).rejects.toMatchObject({ code: "browser_proxy.used" });
+  await db.update(schema.agents).set({ deletedAt: new Date() }).where(eq(schema.agents.id, own.id));
+  expect((await list()).proxies[0]?.uses).toBe(0);
+  await removeBrowserProxy(deps, ...auth, proxy.id);
+  expect((await list()).proxies).toHaveLength(0);
+  expect(await db.select().from(schema.browserProxyBindings)).toHaveLength(0);
+});
+
 test("two choices on one computer stay separate, including when the agent uses a shared profile by default", async () => {
   const { deps, auth, own, shared, proxy, resolve, list, db, machine, org, agent, profile, calls } = await fixture();
   const def = "http://default.example:3128";

@@ -129,7 +129,16 @@ export async function listBrowserProxies(db: Database, actorId: string, orgId: s
       .map((a) => target("agent", a, a.defaultProfileId)),
     ...shared.map((p) => target("profile", p, null)),
   ];
-  return { proxies: library.map((p) => ({ ...p, uses: choices.filter((b) => b.proxyId === p.id).length })), targets };
+  // Removal drops bindings for deleted browsers. Match that policy without disclosing hidden agent names.
+  // Count archived browsers too, even when the viewer cannot edit them.
+  const usage = new Map<string, number>();
+  const count = (key: string) => {
+    const id = byKey.get(key)?.proxyId;
+    if (id) usage.set(id, (usage.get(id) ?? 0) + 1);
+  };
+  for (const a of people) count(a.id);
+  for (const p of shared) count(`profile:${p.id}`);
+  return { proxies: library.map((p) => ({ ...p, uses: usage.get(p.id) ?? 0 })), targets };
 }
 
 export async function addBrowserProxy(

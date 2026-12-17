@@ -230,9 +230,10 @@ test("only a negotiated current runner receives its own route, never the hello, 
       url: "http://sample:private-fixture@203.0.113.18:3128",
     });
     await db.update(schema.agents).set({ machineId: paired.machineId }).where(eq(schema.agents.id, own.id));
-    await db
-      .insert(schema.browserProxyBindings)
-      .values({ orgId: auth[1], proxyId: pinned.id, pinnedMachineId: paired.machineId, agentId: own.id });
+    await setBrowserProxy({ ...deps, hub }, ...auth, { ...own, machineId: paired.machineId, proxyId: pinned.id });
+    const check = runner.sent.find((r) => r.type === "request" && r.op === "browser.proxy.idle");
+    expect(check).toMatchObject({ key: own.id });
+    expect(JSON.stringify(runner.sent)).not.toContain("private-fixture");
     const ask = { type: "browser.proxy.lookup", id: "one", key: own.id };
     await runner.frame(ask);
     expect(runner.sent.find((r) => r.type === "browser.proxy.result")).toMatchObject({
@@ -282,16 +283,14 @@ test("an agent working in any conversation or handing off its screen cannot be r
   const agentId = own.id;
   const orgId = org.id;
   const edit = { ...own, proxyId: proxy.id };
-  await db
-    .insert(schema.browserHandoffs)
-    .values({
-      orgId,
-      agentId,
-      machineId: own.machineId,
-      kind: "takeover",
-      status: "active",
-      expiresAt: new Date(Date.now() + 60000),
-    });
+  await db.insert(schema.browserHandoffs).values({
+    orgId,
+    agentId,
+    machineId: own.machineId,
+    kind: "takeover",
+    status: "active",
+    expiresAt: new Date(Date.now() + 60000),
+  });
   await expect(setBrowserProxy(deps, ...auth, edit)).rejects.toMatchObject({ code: "browser_proxy.busy" });
   await db.update(schema.browserHandoffs).set({ status: "done" }).where(eq(schema.browserHandoffs.agentId, agentId));
   const m = await insertMessage(db, {
@@ -300,18 +299,16 @@ test("an agent working in any conversation or handing off its screen cannot be r
     author: { type: "person", userId: auth[0] },
     body: "Run test",
   });
-  await db
-    .insert(schema.agentRuns)
-    .values({
-      orgId,
-      channelId,
-      agentId,
-      trigger: "mention",
-      threadRootId: m.id,
-      triggerMessageId: m.id,
-      hop: 1,
-      status: "running",
-    });
+  await db.insert(schema.agentRuns).values({
+    orgId,
+    channelId,
+    agentId,
+    trigger: "mention",
+    threadRootId: m.id,
+    triggerMessageId: m.id,
+    hop: 1,
+    status: "running",
+  });
   await expect(setBrowserProxy(deps, ...auth, edit)).rejects.toMatchObject({ code: "browser_proxy.busy" });
   expect(calls).toEqual([]);
   await db.update(schema.agentRuns).set({ status: "done" }).where(eq(schema.agentRuns.agentId, agentId));

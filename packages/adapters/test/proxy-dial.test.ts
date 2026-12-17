@@ -164,4 +164,5 @@ test("invalid percent escapes, an empty user or oversized UTF-8 credentials fail
   expect(parseProxyUrl("http://:missing@proxy.example:3128")).toBeNull();
   expect(parseProxyUrl("http://proxy.example:0")).toBeNull();
   expect(parseProxyUrl(`socks5://name:${"日".repeat(86)}@proxy.example`)).toBeNull();
+  expect(parseProxyUrl(`https://name:${"日".repeat(86)}@proxy.example`)?.password).toBe("日".repeat(86));
 });

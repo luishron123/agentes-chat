@@ -16,7 +16,7 @@ import {
 } from "@agenteschat/adapters/machine-protocol";
 import { realFoldersFor } from "./access";
 import { agentAccountHome, agentAccountsDir, grantOf, lentAccounts } from "./accounts";
-import { AcpPool } from "./acp-pool";
+import { startAcpDrivers } from "./acp-drivers";
 import { dropAgySignIns } from "./agy-home";
 import { BrainManager, readyRoom, turnContext } from "./brain";
 import { CodexAppServers } from "./brain-codex-app";
@@ -638,7 +638,7 @@ export async function runWorker(o: WorkerOptions): Promise<number> {
     log,
   });
   const codexRuns = new Map<string, McpTaskInfo>();
-  const acp = new AcpPool(codexRuns);
+  const drivers = startAcpDrivers(codexRuns);
   const codexApp = new CodexAppServers({
     runs: codexRuns,
     ...codexLimits(),
@@ -825,7 +825,7 @@ export async function runWorker(o: WorkerOptions): Promise<number> {
       mcp: mcpCommand,
       runs: codexRuns,
       app: codexApp,
-      acp,
+      acp: drivers.pool,
       accounts,
       ...(cli ? { spawn: cli } : {}),
     },
@@ -876,7 +876,7 @@ export async function runWorker(o: WorkerOptions): Promise<number> {
       if (file === state.cliPicks?.[command]) continue;
       setCliPick(command, file);
       if (command === "codex") codexApp.retireBinary();
-      if (command === "agy" || command === "grok") acp.retire(command === "agy" ? "antigravity" : "grok");
+      drivers.binaryChanged(command);
     }
     const browserOff = state.access.tools.browser === true && next.access.tools.browser !== true;
     // Desktop use needs both switches: its helpers stop with either.
@@ -906,7 +906,7 @@ export async function runWorker(o: WorkerOptions): Promise<number> {
   desktopUse.stopAll();
   tasks.close();
   brains.close();
-  acp.close();
+  drivers.close();
   codexApp.close();
   delegated.close();
   await browser.close().catch(() => undefined);

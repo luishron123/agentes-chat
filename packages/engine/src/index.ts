@@ -179,6 +179,8 @@ export * from "./events";
 export * from "./executor";
 export * from "./explain-tools";
 export * from "./exports";
+export * from "./extension-modules";
+export * from "./extensions";
 export * from "./feedback";
 export * from "./feedback-offers";
 export * from "./feedback-tools";

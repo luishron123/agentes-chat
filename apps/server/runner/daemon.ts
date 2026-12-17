@@ -84,7 +84,7 @@ import {
   SELF_CHECK_SETTLE_RETRY_MS,
 } from "./account-check";
 import { AccountManager, grokSandboxFails, lchownTree, SYSTEM_ACCOUNTS_ROOT } from "./accounts";
-import { AcpPool } from "./acp-pool";
+import { startAcpDrivers } from "./acp-drivers";
 import { ActivityLog } from "./activity";
 import { agentsCopy, agentsReach, type RunAs } from "./agent-reach";
 import {
@@ -419,7 +419,7 @@ interface Session {
   /** System mode: the CLIs of Claude sign-ins several agents share, run by root. */
   accountBrains: AccountBrains | null;
   codexApp: CodexAppServers;
-  acp: AcpPool;
+  drivers: ReturnType<typeof startAcpDrivers>;
   mcp: McpBridge;
   browser: BrowserManager;
   /** Desktop and terminal streams (ADR 0058): they end with the session. */
@@ -794,7 +794,7 @@ export class RunnerDaemon implements RequestObserver {
             this.accounts.snapshot()?.some((a) => CLI_OF_BRAIN[a.kind] === (cli === "git" ? "claude" : cli)) ?? false,
           onChange: (cli) => {
             if (cli === "codex") this.session?.codexApp.retireBinary();
-            if (cli === "antigravity" || cli === "grok") this.session?.acp.retire(cli);
+            this.session?.drivers.binaryChanged(cli);
             this.session?.supervisor?.stateChanged();
             void this.clisLook().then(() => this.accounts.refresh(true).catch(() => undefined));
           },
@@ -1635,7 +1635,7 @@ export class RunnerDaemon implements RequestObserver {
       log,
     });
     const codexRuns = new Map<string, McpTaskInfo>();
-    const acp = new AcpPool(codexRuns);
+    const drivers = startAcpDrivers(codexRuns);
     // Codex turns on long-lived app-servers (live steering); `codex exec` where they can't run.
     const codexApp = new CodexAppServers({
       runs: codexRuns,
@@ -1944,7 +1944,7 @@ export class RunnerDaemon implements RequestObserver {
       warmBrain: supervisor
         ? async (spare) => accountBrains?.warm(spare) || supervisor.warmBrain(spare)
         : async (spare) => brains.warm(spare),
-      codex: { runnerHome: home, mcp: mcpCommand, runs: codexRuns, acp, app: codexApp },
+      codex: { runnerHome: home, mcp: mcpCommand, runs: codexRuns, acp: drivers.pool, app: codexApp },
       paused: () => this.stopping || this.pauseState().paused,
       setPause: (paused, until, by) => (paused ? this.pause(until, by) : this.resume()),
       setTaskLimit: ({ maxTasks, pushHarder }) => {
@@ -2021,7 +2021,7 @@ export class RunnerDaemon implements RequestObserver {
           terminal: this.terminals.info(),
           desktopUse: desktopUse.info(),
           apps: apps.info(),
-          ...(this.copies ? { clis: this.copies.info() } : {}),
+          ...(this.copies ? { clis: { ...this.copies.info(), acp: drivers.settings } } : {}),
           ...(accounts ? { accounts } : {}),
           ...usage,
           // Who may control a desktop or open a terminal follows it (ADR 0058 §4).
@@ -2113,7 +2113,7 @@ export class RunnerDaemon implements RequestObserver {
       brains,
       accountBrains,
       codexApp,
-      acp,
+      drivers,
       mcp,
       browser,
       streams,
@@ -2458,7 +2458,7 @@ export class RunnerDaemon implements RequestObserver {
     s.tasks.close();
     s.brains.close();
     s.accountBrains?.brains.close();
-    s.acp.close();
+    s.drivers.close();
     s.codexApp.close();
     await s.browser.close().catch(() => undefined);
     await s.mcp.close().catch(() => undefined);

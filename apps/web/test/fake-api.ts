@@ -154,6 +154,8 @@ import type {
   ViewTask,
 } from "@agenteschat/client/lib/surface-view";
 import { outlookSource } from "@agenteschat/client/lib/usage-overview";
+import { type ExtensionShelf, extensionPrefs } from "@agenteschat/extensions";
+import { applyEdit } from "@agenteschat/extensions/schema";
 import { driveFolder, isSecretFile } from "@agenteschat/ui/names";
 import { createFakeAccess } from "./fakes/access";
 import { createFakeApps, type FakeApps } from "./fakes/apps";
@@ -1810,6 +1812,10 @@ function presenceOf(state: FakeState, userId: string): Pick<Person, "online" | "
 }
 
 export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
+  const shelves = new Map<string, ExtensionShelf>();
+  const pluginKey = (orgId: string) => `${orgId}/${requireMe().user.id}`;
+  const plugins = (orgId: string): ExtensionShelf =>
+    shelves.get(pluginKey(orgId)) ?? { api: 1, revision: 0, builtins: {}, packs: [] };
   const log = (method: string, ...args: unknown[]): void => {
     state.calls.push({ method, args });
   };
@@ -2820,6 +2826,24 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
         if (!org) throw new ApiError(404, "not_found", "Organization not found");
         org.agentStyle = style;
         return style;
+      },
+      extensions: async (orgId) => {
+        log("orgs.extensions", orgId);
+        return plugins(orgId);
+      },
+      editExtensions: async (orgId, edit) => {
+        log("orgs.editExtensions", orgId, edit);
+        const org = requireMe().organizations.find((o) => o.id === orgId);
+        if (!org) throw new ApiError(404, "not_found", "Organization not found");
+        const result = applyEdit(plugins(orgId), edit);
+        if ("error" in result) throw new ApiError(409, "conflict", "Changed");
+        shelves.set(pluginKey(orgId), result.next);
+        org.chatPrefs = { ...org.chatPrefs, extensions: extensionPrefs(result.next) };
+        return result.next;
+      },
+      extensionModules: async (orgId) => {
+        log("orgs.extensionModules", orgId);
+        return { agy: "configured", grok: "unknown", cli: "configured", speech: "available", meetings: "disabled" };
       },
       setChatPrefs: async (orgId, patch) => {
         log("orgs.setChatPrefs", orgId, patch);

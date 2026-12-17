@@ -20,6 +20,7 @@ import {
   WIKI_VIEWS,
   WORKSPACE_MODES,
 } from "@agenteschat/engine";
+import { extensionPrefsSchema } from "@agenteschat/extensions/schema";
 import { CONTEXT_LIMITS, ENDPOINT_STYLES, MODEL_TIERS, PROVIDER_IDS } from "@agenteschat/providers";
 import { z } from "@hono/zod-openapi";
 
@@ -236,6 +237,7 @@ export const Wallpaper = z
 
 export const ChatPrefs = z
   .object({
+    extensions: extensionPrefsSchema.optional().openapi({ readOnly: true }),
     channelStyle: z.enum(CHAT_STYLES).optional(),
     dmStyle: z.enum(CHAT_STYLES).optional(),
     channelTone: z.enum(CHAT_TONES).optional(),

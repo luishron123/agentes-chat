@@ -17,6 +17,7 @@ import {
   withoutContainers,
   withoutSignIns,
 } from "./accounts";
+import { usePersistentDriver } from "./acp-drivers";
 import { type AcpPool, configureEffort, configureModel, ModelRefused, modelIds, record, rpcMessage } from "./acp-pool";
 import { AGY_CHAT_AGENT, AGY_SIGN_IN_FILE, prepareAgyHome } from "./agy-home";
 import { LIMIT_TEXT } from "./brain";
@@ -359,7 +360,7 @@ export async function runAntigravityTurn(input: AntigravityTurnInput, opts: Anti
   const hold = opts.redact ? (opts.redactHold ?? 0) : 0;
 
   // ADR 0143 requires init.tools and the locked agent before the first step. ACP has no such attestation.
-  if (opts.acp && !input.chat && process.env.AGENTES_AGY_ACP !== "0") {
+  if (opts.acp && usePersistentDriver("agy", input.chat)) {
     const auth = statSync(path.join(input.account.home, AGY_SIGN_IN_FILE), { throwIfNoEntry: false });
     return opts.acp.pool.run(
       opts.acp.agentId,

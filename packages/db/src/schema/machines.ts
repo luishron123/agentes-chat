@@ -160,6 +160,7 @@ export interface MachineExecutors {
    * (`fetching` with bytes done and total, `ready`, or `failed` with why), updated by its `cli.fetch` frames.
    */
   copies?: {
+    acp?: { agy: boolean; grok: boolean };
     fetchable?: ("claude" | "codex" | "cursor" | "opencode" | "grok" | "antigravity" | "devin" | "git")[];
     fetch?: Partial<
       Record<

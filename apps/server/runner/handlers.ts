@@ -31,6 +31,7 @@ import { redactSecrets } from "@agenteschat/adapters/secret-box";
 import { realFoldersFor } from "./access";
 import type { AccountBrains } from "./account-brains";
 import type { AccountFolders, AccountGrant, AccountManager, RefusalSeen } from "./accounts";
+import { usePersistentDriver } from "./acp-drivers";
 import type { AcpPool } from "./acp-pool";
 import type { AppControl } from "./apps";
 import { type BrainManager, brainKey } from "./brain";
@@ -1840,8 +1841,7 @@ async function doCodexTurn(
   if (opencode) opencodeRuns.add(runId);
   else if (
     codex.acp &&
-    !chat &&
-    ((agy && process.env.AGENTES_AGY_ACP !== "0") || (grok && !req.mcp?.url && process.env.AGENTES_GROK_ACP !== "0"))
+    ((agy && usePersistentDriver("agy", chat)) || (grok && usePersistentDriver("grok", chat, req.mcp?.url)))
   )
     acpRuns.add(runId);
   else if (cursor || grok || agy || devin)

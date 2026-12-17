@@ -1,3 +1,4 @@
+import type { ExtensionEdit, ExtensionShelf, ModuleReport } from "@agenteschat/extensions";
 import type { PackageCard, PackageDetails } from "@agenteschat/tokens/agent-package";
 import { createCallsApi } from "../calls/api";
 import { createCodeApi } from "../code/api";
@@ -903,6 +904,10 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       setAgentStyle: async (orgId, style) =>
         (await request<{ style: AgentStyle }>(`${org(orgId)}/me/agent-style`, { method: "PUT", json: { style } }))
           .style,
+      extensions: (orgId) => request<ExtensionShelf>(`${org(orgId)}/me/extensions`),
+      editExtensions: (orgId, edit: ExtensionEdit) =>
+        request<ExtensionShelf>(`${org(orgId)}/me/extensions`, { method: "PUT", json: edit }),
+      extensionModules: (orgId) => request<ModuleReport>(`${org(orgId)}/me/extensions/modules`),
       setChatPrefs: (orgId, patch) => request<ChatPrefs>(`${org(orgId)}/me/chat`, { method: "PUT", json: patch }),
       setConversationWallpaper: (orgId, channelId, wallpaper) =>
         request<ChatPrefs>(

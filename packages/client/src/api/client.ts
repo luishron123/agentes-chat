@@ -1,4 +1,5 @@
 import type { TrackerSend } from "@agenteschat/analytics";
+import type { ExtensionEdit, ExtensionShelf, ModuleReport } from "@agenteschat/extensions";
 import type { AppLocale } from "@agenteschat/i18n/locale";
 import type { PlanModel } from "@agenteschat/providers/plans";
 import type { PackageCard, PackageDetails } from "@agenteschat/tokens/agent-package";
@@ -791,7 +792,10 @@ export interface ApiClient {
     setShowActivity(orgId: string, show: boolean): Promise<boolean>;
     /** How agents talk to me here (ADR 0147), for every agent. */
     setAgentStyle(orgId: string, style: AgentStyle): Promise<AgentStyle>;
-    setChatPrefs(orgId: string, patch: ChatPrefs): Promise<ChatPrefs>;
+    extensions(orgId: string): Promise<ExtensionShelf>;
+    editExtensions(orgId: string, edit: ExtensionEdit): Promise<ExtensionShelf>;
+    extensionModules(orgId: string): Promise<ModuleReport>;
+    setChatPrefs(orgId: string, patch: Omit<ChatPrefs, "extensions">): Promise<ChatPrefs>;
     /** A conversation's own background, for me (null: back to the channels' or DMs'); answers with all my choices. */
     setConversationWallpaper(orgId: string, channelId: string, wallpaper: Wallpaper | null): Promise<ChatPrefs>;
     /** A photo for a background, only mine (JSON only: base64), already shrunk; its address goes into a background. */

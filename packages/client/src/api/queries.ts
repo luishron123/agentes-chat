@@ -107,6 +107,7 @@ import { type RealtimeConnection, realtimeOpen } from "../realtime/connection";
 import { readList, readUnknownMembers, setOrgDeletion } from "../realtime/machines";
 import type { ApiClient } from "./client";
 import { type AgentReactionEffect, useAgentReaction, useApi, useCardVia } from "./context";
+import { keepExtensionRevision } from "./extensions";
 import { ApiError, type UploadOptions } from "./http";
 import { keys, ME_HASH } from "./keys";
 import { keepSending, outbox } from "./outbox";
@@ -4721,13 +4722,15 @@ export function useSetChatPrefs(orgId: string) {
         ? {
             ...me,
             organizations: me.organizations.map((o) =>
-              o.id === orgId ? { ...o, chatPrefs: { ...o.chatPrefs, ...patch } } : o,
+              o.id === orgId
+                ? { ...o, chatPrefs: keepExtensionRevision(o.chatPrefs, { ...o.chatPrefs, ...patch }) }
+                : o,
             ),
           }
         : me,
     );
   return useMutation({
-    mutationFn: (patch: ChatPrefs) => api.orgs.setChatPrefs(orgId, patch),
+    mutationFn: (patch: Omit<ChatPrefs, "extensions">) => api.orgs.setChatPrefs(orgId, patch),
     onMutate: async (patch) => {
       await qc.cancelQueries({ queryKey: keys.me });
       const before = qc.getQueryData<Me | null>(keys.me);
@@ -4735,7 +4738,9 @@ export function useSetChatPrefs(orgId: string) {
       return { before };
     },
     onError: (_e, _patch, ctx) => {
-      if (ctx?.before !== undefined) qc.setQueryData(keys.me, ctx.before);
+      const org = ctx?.before?.organizations.find((o) => o.id === orgId);
+      if (org && qc.getQueryData<Me | null>(keys.me)?.user.id === ctx?.before?.user.id)
+        putChatPrefs(qc, orgId, org.chatPrefs ?? {});
     },
     onSuccess: put,
   });
@@ -4744,7 +4749,14 @@ export function useSetChatPrefs(orgId: string) {
 /** My choices here as the server answered them (another device's change, or a conversation's background). */
 function putChatPrefs(qc: QueryClient, orgId: string, chatPrefs: ChatPrefs) {
   qc.setQueryData<Me | null>(keys.me, (me) =>
-    me ? { ...me, organizations: me.organizations.map((o) => (o.id === orgId ? { ...o, chatPrefs } : o)) } : me,
+    me
+      ? {
+          ...me,
+          organizations: me.organizations.map((o) =>
+            o.id === orgId ? { ...o, chatPrefs: keepExtensionRevision(o.chatPrefs, chatPrefs) } : o,
+          ),
+        }
+      : me,
   );
 }
 

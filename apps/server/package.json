@@ -21,6 +21,7 @@
     "@agenteschat/config": "workspace:*",
     "@agenteschat/db": "workspace:*",
     "@agenteschat/engine": "workspace:*",
+    "@agenteschat/extensions": "workspace:*",
     "@agenteschat/i18n": "workspace:*",
     "@agenteschat/live": "workspace:*",
     "@agenteschat/modules": "workspace:*",

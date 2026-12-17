@@ -3558,6 +3558,8 @@ export type CliFetchState =
 
 /** `hello.clis` (`CLI_COPIES_PROTOCOL`). */
 export interface RunnerClisInfo {
+  /** Optional, informational only. Older runners do not report persistent driver settings. */
+  acp?: { agy: boolean; grok: boolean };
   /** The CLIs this runner fetches by itself on this system (a pinned build for it, outside system mode). */
   fetchable: FetchName[];
   /** The last state of each fetch since the runner started. */
@@ -5096,7 +5098,14 @@ export function parseClis(v: Record<string, unknown>): RunnerClisInfo {
       if (state) fetch[name] = state;
     }
   }
-  return { fetchable, fetch };
+  const acp = v.acp;
+  return {
+    fetchable,
+    fetch,
+    ...(isObject(acp) && typeof acp.agy === "boolean" && typeof acp.grok === "boolean"
+      ? { acp: { agy: acp.agy, grok: acp.grok } }
+      : {}),
+  };
 }
 
 /** The longest error line `executors.broken` keeps for a CLI. */

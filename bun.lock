@@ -159,6 +159,7 @@
         "@agenteschat/config": "workspace:*",
         "@agenteschat/db": "workspace:*",
         "@agenteschat/engine": "workspace:*",
+        "@agenteschat/extensions": "workspace:*",
         "@agenteschat/i18n": "workspace:*",
         "@agenteschat/live": "workspace:*",
         "@agenteschat/modules": "workspace:*",
@@ -189,6 +190,7 @@
         "@agenteschat/adapters": "workspace:*",
         "@agenteschat/analytics": "workspace:*",
         "@agenteschat/client": "workspace:*",
+        "@agenteschat/extensions": "workspace:*",
         "@agenteschat/i18n": "workspace:*",
         "@agenteschat/live": "workspace:*",
         "@agenteschat/ui": "workspace:*",
@@ -277,6 +279,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@agenteschat/analytics": "workspace:*",
+        "@agenteschat/extensions": "workspace:*",
         "@agenteschat/i18n": "workspace:*",
         "@agenteschat/live": "workspace:*",
         "@agenteschat/providers": "workspace:*",
@@ -327,6 +330,7 @@
       "dependencies": {
         "@agenteschat/adapters": "workspace:*",
         "@agenteschat/db": "workspace:*",
+        "@agenteschat/extensions": "workspace:*",
         "@agenteschat/i18n": "workspace:*",
         "@agenteschat/live": "workspace:*",
         "@agenteschat/providers": "workspace:*",
@@ -347,6 +351,13 @@
       "devDependencies": {
         "@electric-sql/pglite": "0.5.8",
         "happy-dom": "^21.0.1",
+      },
+    },
+    "packages/extensions": {
+      "name": "@agenteschat/extensions",
+      "version": "0.0.0",
+      "dependencies": {
+        "zod": "^4.6.5",
       },
     },
     "packages/i18n": {
@@ -460,6 +471,8 @@
     "@agenteschat/desktop": ["@agenteschat/desktop@workspace:apps/desktop"],
 
     "@agenteschat/engine": ["@agenteschat/engine@workspace:packages/engine"],
+
+    "@agenteschat/extensions": ["@agenteschat/extensions@workspace:packages/extensions"],
 
     "@agenteschat/i18n": ["@agenteschat/i18n@workspace:packages/i18n"],
 

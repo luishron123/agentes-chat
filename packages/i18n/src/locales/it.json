@@ -15608,7 +15608,15 @@
       "appMissing": "Non ancora creata",
       "appEvents": "All'app mancano degli eventi",
       "appLine": "App di questo server",
-      "eventsLine": "Eventi"
+      "eventsLine": "Eventi",
+      "suggestions": "Suggerimenti",
+      "apps": "App",
+      "seeResults_one": "Vedi {{count}} risultato",
+      "seeResults_many": "Vedi tutti i {{count}} risultati",
+      "seeResults_other": "Vedi tutti i {{count}} risultati",
+      "results_one": "{{count}} risultato per “{{q}}”",
+      "results_many": "{{count}} risultati per “{{q}}”",
+      "results_other": "{{count}} risultati per “{{q}}”"
     },
     "howShort": {
       "oneClick": "Un clic",

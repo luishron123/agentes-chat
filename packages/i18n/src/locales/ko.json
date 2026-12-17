@@ -14431,7 +14431,11 @@
       "appMissing": "아직 만들어지지 않음",
       "appEvents": "앱에 이벤트가 빠져 있어요",
       "appLine": "이 서버의 앱",
-      "eventsLine": "이벤트"
+      "eventsLine": "이벤트",
+      "suggestions": "제안",
+      "apps": "앱",
+      "seeResults_other": "결과 {{count}}개 모두 보기",
+      "results_other": "“{{q}}” 검색 결과 {{count}}개"
     },
     "howShort": {
       "oneClick": "클릭 한 번",

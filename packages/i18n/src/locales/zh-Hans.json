@@ -14506,7 +14506,11 @@
       "appMissing": "尚未创建",
       "appEvents": "应用缺少事件",
       "appLine": "这个服务器的应用",
-      "eventsLine": "事件"
+      "eventsLine": "事件",
+      "suggestions": "建议",
+      "apps": "应用",
+      "seeResults_other": "查看全部 {{count}} 个结果",
+      "results_other": "“{{q}}”的 {{count}} 个结果"
     },
     "howShort": {
       "oneClick": "一键",

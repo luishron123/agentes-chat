@@ -16323,6 +16323,13 @@ export const en = {
       appEvents: "The app is missing events",
       appLine: "This server's app",
       eventsLine: "Events",
+      /** The store's search (addendum of 2026-12-17): its suggestions, their groups, the last row, the results. */
+      suggestions: "Suggestions",
+      apps: "Apps",
+      seeResults_one: "See {{count}} result",
+      seeResults_other: "See all {{count}} results",
+      results_one: "{{count}} result for “{{q}}”",
+      results_other: "{{count}} results for “{{q}}”",
     },
     howShort: {
       oneClick: "One click",

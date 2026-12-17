@@ -1028,7 +1028,8 @@
       }
     },
     plate(out) {
-      const q = ".ac-btn--icon,[class*='__remove'],[class*='tile'],[class*='plate'],[class*='__close']";
+      const q =
+        ".ac-btn--icon,[class*='__remove'],[class*='tile'],[class*='plate'],[class*='__close'],[class*='__clear']";
       for (const el of document.querySelectorAll(q)) {
         if (!seen(el) || el.children.length !== 1 || ownText(el)) continue;
         const icon = el.firstElementChild;

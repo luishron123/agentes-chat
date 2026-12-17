@@ -4767,6 +4767,12 @@ html:not([data-pointer]) .settings__link:focus-visible {
   height: 44px;
   font-size: 16px;
 }
+/* A tile in a menu's line (a search's suggestions): the line's 20, its corner 30% of it as the kit's controls. */
+.connector-icon--sm {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+}
 .connector-icon--mono {
   background: var(--tray, var(--sunken));
   color: var(--ink2);
@@ -13739,9 +13745,6 @@ html:not([data-pointer]) .rh-set__face-edit:focus-visible {
   /* biome-ignore lint/suspicious/noDuplicateProperties: dvh with a vh fallback for older browsers */
   height: min(760px, calc(100dvh - 48px - var(--window-top)));
 }
-.app-store__search {
-  flex: 1 1 auto;
-}
 .store-feats {
   display: flex;
   flex-direction: column;
@@ -14008,6 +14011,10 @@ html:not([data-pointer]) .store-item__open:focus-visible {
 }
 .store-state[data-s="soon"] {
   color: var(--faint);
+}
+/* "Conectado" in a suggestion of the store's search: the rows' colour at the list's size. */
+.store-suggest-ok {
+  color: var(--ok);
 }
 .store-item__text .store-state,
 .store-page__title .store-state,

@@ -389,6 +389,12 @@ export { SavedNote } from "./components/SavedNote";
 export { ScrollArea, type ScrollAreaProps } from "./components/ScrollArea";
 export { AgentSearching } from "./components/SearchPixels";
 export { SearchSelect, type SearchSelectLabels, type SearchSelectProps } from "./components/SearchSelect";
+export {
+  SearchSuggest,
+  type SearchSuggestLabels,
+  type SearchSuggestOption,
+  type SearchSuggestProps,
+} from "./components/SearchSuggest";
 export { Segmented, type SegmentedOption } from "./components/Segmented";
 export { ChosenValue, Select, type SelectOption, type SelectProps } from "./components/Select";
 export {

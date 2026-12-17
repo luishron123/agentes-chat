@@ -15104,7 +15104,13 @@
       "appMissing": "Nog niet gemaakt",
       "appEvents": "De app mist gebeurtenissen",
       "appLine": "App van deze server",
-      "eventsLine": "Gebeurtenissen"
+      "eventsLine": "Gebeurtenissen",
+      "suggestions": "Suggesties",
+      "apps": "Apps",
+      "seeResults_one": "{{count}} resultaat bekijken",
+      "seeResults_other": "Alle {{count}} resultaten bekijken",
+      "results_one": "{{count}} resultaat voor “{{q}}”",
+      "results_other": "{{count}} resultaten voor “{{q}}”"
     },
     "howShort": {
       "oneClick": "Eén klik",

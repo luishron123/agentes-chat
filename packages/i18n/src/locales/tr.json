@@ -14964,7 +14964,13 @@
       "appMissing": "Henüz oluşturulmadı",
       "appEvents": "Uygulamada eksik olaylar var",
       "appLine": "Bu sunucunun uygulaması",
-      "eventsLine": "Olaylar"
+      "eventsLine": "Olaylar",
+      "suggestions": "Öneriler",
+      "apps": "Uygulamalar",
+      "seeResults_one": "{{count}} sonucu gör",
+      "seeResults_other": "{{count}} sonucun tümünü gör",
+      "results_one": "“{{q}}” için {{count}} sonuç",
+      "results_other": "“{{q}}” için {{count}} sonuç"
     },
     "howShort": {
       "oneClick": "Tek tık",

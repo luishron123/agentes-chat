@@ -16157,7 +16157,17 @@
       "appMissing": "Jeszcze nie utworzona",
       "appEvents": "Aplikacji brakuje zdarzeń",
       "appLine": "Aplikacja tego serwera",
-      "eventsLine": "Zdarzenia"
+      "eventsLine": "Zdarzenia",
+      "suggestions": "Podpowiedzi",
+      "apps": "Aplikacje",
+      "seeResults_one": "Zobacz {{count}} wynik",
+      "seeResults_few": "Zobacz {{count}} wyniki",
+      "seeResults_many": "Zobacz {{count}} wyników",
+      "seeResults_other": "Zobacz {{count}} wyniku",
+      "results_one": "{{count}} wynik dla „{{q}}”",
+      "results_few": "{{count}} wyniki dla „{{q}}”",
+      "results_many": "{{count}} wyników dla „{{q}}”",
+      "results_other": "{{count}} wyniku dla „{{q}}”"
     },
     "howShort": {
       "oneClick": "Jedno kliknięcie",

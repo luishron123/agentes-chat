@@ -16096,7 +16096,17 @@
       "appMissing": "Ещё не создано",
       "appEvents": "В приложении не хватает событий",
       "appLine": "Приложение этого сервера",
-      "eventsLine": "События"
+      "eventsLine": "События",
+      "suggestions": "Подсказки",
+      "apps": "Приложения",
+      "seeResults_one": "Показать {{count}} результат",
+      "seeResults_few": "Показать {{count}} результата",
+      "seeResults_many": "Показать {{count}} результатов",
+      "seeResults_other": "Показать {{count}} результата",
+      "results_one": "{{count}} результат по запросу «{{q}}»",
+      "results_few": "{{count}} результата по запросу «{{q}}»",
+      "results_many": "{{count}} результатов по запросу «{{q}}»",
+      "results_other": "{{count}} результата по запросу «{{q}}»"
     },
     "howShort": {
       "oneClick": "Один клик",

@@ -36767,6 +36767,24 @@
   "connectors.store.eventsLine": {
     "value": "Events"
   },
+  "connectors.store.suggestions": {
+    "value": "Suggestions"
+  },
+  "connectors.store.apps": {
+    "value": "Apps"
+  },
+  "connectors.store.seeResults": {
+    "value": {
+      "one": "See {{count}} result",
+      "other": "See all {{count}} results"
+    }
+  },
+  "connectors.store.results": {
+    "value": {
+      "one": "{{count}} result for “{{q}}”",
+      "other": "{{count}} results for “{{q}}”"
+    }
+  },
   "connectors.howShort.oneClick": {
     "value": "One click"
   },

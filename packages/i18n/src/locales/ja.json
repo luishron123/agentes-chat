@@ -14437,7 +14437,11 @@
       "appMissing": "まだ作成されていません",
       "appEvents": "アプリにイベントが足りません",
       "appLine": "このサーバーのアプリ",
-      "eventsLine": "イベント"
+      "eventsLine": "イベント",
+      "suggestions": "候補",
+      "apps": "アプリ",
+      "seeResults_other": "{{count}}件の結果をすべて見る",
+      "results_other": "「{{q}}」の結果 {{count}}件"
     },
     "howShort": {
       "oneClick": "ワンクリック",

@@ -454,19 +454,24 @@ export interface DialogSection<V extends string> {
 /**
  * A dialog of several pages (an app's settings): their list beside the chosen one's body, which scrolls under the
  * dialog's fixed head. On a phone the list is a row over the body. Use it in a `size="lg"` (or `"xl"`) `Dialog`.
+ * `search` goes over the list, as wide, and stays while the list scrolls (the app store's); on a phone over the row.
  */
 export function DialogSections<V extends string>({
   label,
   sections,
   value,
   onValueChange,
+  search,
   children,
 }: {
   /** The list's name ("Settings"). */
   label: string;
   sections: DialogSection<V>[];
+  /** No section is current (a search's results show): pass a value none has. */
   value: V;
   onValueChange: (value: V) => void;
+  /** A search over every page, on top of the list (a `SearchField` or `SearchSuggest` at its default size). */
+  search?: ReactNode;
   /** The chosen page. */
   children: ReactNode;
 }) {
@@ -476,6 +481,7 @@ export function DialogSections<V extends string>({
   useCentreCurrent(nav, value);
   return (
     <div className="ac-dialog__sections">
+      {search && <div className="ac-dialog__navsearch">{search}</div>}
       <nav ref={nav} className="ac-dialog__nav" aria-label={label}>
         {sections.map((s) => (
           <button

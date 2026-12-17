@@ -104,29 +104,20 @@ describe("A personal workspace's search and settings (ADR 0159)", () => {
     expect(opened).toBe(1);
   });
 
-  test("Settings is a gear at the start of Send feedback's line, named in its tip; in a browser it opens the settings", async () => {
+  test("Settings is a gear on a line of its own at the bottom, named in its tip; in a browser it opens the settings", async () => {
     await open();
-    const line = nav().querySelector<HTMLElement>(".sidebar__feedback");
+    const line = nav().querySelector<HTMLElement>(".sidebar__gearline");
+    expect(line?.children).toHaveLength(1);
     const gear = line?.firstElementChild as HTMLElement | null;
     expect(gear?.tagName).toBe("A");
     expect(gear?.getAttribute("aria-label")).toBe("Configurações");
     expect(gear?.getAttribute("title")).toBe("Configurações");
     expect(gear?.textContent).toBe("");
     expect(gear?.getAttribute("href")).toBe(`/org/${ORG_ID}/settings`);
-    // Send feedback fills the rest of the line, under More: no row of its own for Settings.
-    expect(gear?.nextElementSibling?.getAttribute("aria-label")).toBe("Enviar feedback");
+    // Under More; Send feedback is in the person's menu, not on this line.
     expect(line?.previousElementSibling?.classList.contains("sidebar__end")).toBe(true);
     expect(within(nav()).queryByText("Configurações")).toBeNull();
-  });
-
-  test("where this server takes no feedback, the gear keeps the line at the bottom alone", async () => {
-    const state = personal();
-    state.authConfig = { ...state.authConfig, feedback: false };
-    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(state) });
-    await settle(8);
-    const line = nav().querySelector<HTMLElement>(".sidebar__feedback");
-    expect(line?.children).toHaveLength(1);
-    expect(line?.firstElementChild?.getAttribute("aria-label")).toBe("Configurações");
+    expect(within(nav()).queryByText("Enviar feedback")).toBeNull();
   });
 
   test("in the desktop app the gear's menu has the settings, with the person's words, and this Mac's", async () => {
@@ -141,7 +132,7 @@ describe("A personal workspace's search and settings (ADR 0159)", () => {
       },
     };
     await open();
-    const gear = nav().querySelector<HTMLElement>(".sidebar__feedback > .sidebar__gear");
+    const gear = nav().querySelector<HTMLElement>(".sidebar__gearline > .sidebar__gear");
     expect(gear?.tagName).toBe("BUTTON");
     await act(async () => fireEvent.click(gear as HTMLElement));
     await settle(4);

@@ -25479,7 +25479,7 @@
         "left_one": "Plus qu'une chose.",
         "left_other": "Encore {{count}} choses.",
         "noAi": "{{name}} n'a pas encore d'IA pour réfléchir. Connectez-en une pour que le premier livrable commence.",
-        "feedback": "Dites-nous ce qui manque dans {{where}}, en bas de la barre latérale.",
+        "feedback": "Dites-nous ce qui manque dans {{where}}, dans le menu qui s'ouvre depuis votre nom.",
         "delivery": {
           "done": "Le premier livrable de {{name}} est prêt",
           "working": "{{name}} travaille encore",
@@ -25532,7 +25532,6 @@
     "failed": "Le chat ne s'est pas ouvert"
   },
   "feedback": {
-    "mark": "Beta",
     "open": "Envoyer un retour",
     "ask": "Qu'est-ce qui a manqué, cassé ou gêné ?",
     "goesCloud": "Ce que vous écrivez part par e-mail à l'équipe d'agentes.chat, qui peut utiliser un assistant IA pour l'examiner.",

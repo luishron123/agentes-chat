@@ -25499,7 +25499,7 @@
         "left_one": "Manca solo una cosa.",
         "left_other": "Mancano {{count}} cose.",
         "noAi": "{{name}} non ha ancora un'IA per pensare. Collegane una perché la prima consegna cominci.",
-        "feedback": "Dicci cosa manca in {{where}}, in fondo alla barra laterale.",
+        "feedback": "Dicci cosa manca in {{where}}, nel menu che si apre dal tuo nome.",
         "delivery": {
           "done": "La prima consegna di {{name}} è pronta",
           "working": "{{name}} sta ancora lavorando",
@@ -25551,7 +25551,6 @@
     "failed": "La chat non si è aperta"
   },
   "feedback": {
-    "mark": "Beta",
     "open": "Invia feedback",
     "ask": "Cosa è mancato, si è rotto o ha dato fastidio?",
     "goesCloud": "Quello che scrivi arriva via email al team di agentes.chat, che può usare un assistente IA per esaminarlo.",

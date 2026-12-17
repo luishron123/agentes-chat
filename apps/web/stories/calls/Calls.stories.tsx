@@ -27,9 +27,7 @@ const meta = {
       files: [
         "calls/CallOverlays.tsx",
         "calls/CallPage.tsx",
-        "calls/CallFinished.tsx",
         "calls/SaveCall.tsx",
-        "calls/CallDock.tsx",
         "calls/CallStage.tsx",
         "calls/CallWork.tsx",
         "calls/ConversationCall.tsx",

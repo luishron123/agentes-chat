@@ -24020,7 +24020,7 @@
         "word": "BETA",
         "left_other": "Tinggal {{count}} hal lagi.",
         "noAi": "{{name}} belum punya AI untuk berpikir. Hubungkan satu agar hasil kerja pertama bisa dimulai.",
-        "feedback": "Ceritakan apa yang kurang lewat {{where}}, di bagian bawah bilah samping.",
+        "feedback": "Ceritakan apa yang kurang lewat {{where}}, di menu yang terbuka dari nama Anda.",
         "delivery": {
           "done": "Hasil kerja pertama {{name}} sudah siap",
           "working": "{{name}} masih bekerja",
@@ -24069,7 +24069,6 @@
     "failed": "Chat tidak terbuka"
   },
   "feedback": {
-    "mark": "Beta",
     "open": "Kirim masukan",
     "ask": "Apa yang kurang, rusak, atau mengganggu?",
     "goesCloud": "Yang kamu tulis dikirim lewat email ke tim agentes.chat, yang mungkin memakai asisten AI untuk memeriksanya.",

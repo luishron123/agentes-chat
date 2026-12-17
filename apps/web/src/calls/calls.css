@@ -247,26 +247,6 @@
   padding-block: var(--space-2);
 }
 
-/* The sidebar's foot in a call: where and how long, who is in it, then the call's controls. */
-.call-dock {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: var(--space-2);
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
-  box-shadow: var(--e1);
-  --stack-ring: var(--surface-raised);
-}
-
-/* Who is in it, under the row's words and level with them. */
-.call-dock > .call-strip__faces {
-  align-self: flex-start;
-  margin-inline-start: var(--space-2);
-}
-
 /*
  * Live work on the stage (an agent's file, following its cursor): the file takes the stage's whole width and most of
  * its height, the people a strip of small tiles under it, as on the phone.
@@ -926,33 +906,22 @@
   color: var(--ink2);
 }
 
+/* A section: its heading (`.ac-grouphead`, 8 over its rows), then its rows (`.ac-itemlist`). */
 .call-recap__sec {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  display: flow-root;
 }
 
-.call-recap__sec h3,
+/* A summary part: its time and title, its words under them. */
 .call-recap__part h4 {
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: inherit;
+  font-weight: 650;
 }
 
-.call-recap__items,
-.call-recap__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The task's number and its due date: quiet facts beside the item's words, in the facts' size. */
+/* The task's number and its due date: quiet facts beside the item's words. */
 .call-recap__num {
   margin-inline-end: var(--space-1);
   color: var(--muted);
-  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -960,7 +929,6 @@
   margin-inline-start: var(--space-2);
   white-space: nowrap;
   color: var(--muted);
-  font-size: var(--text-sm);
 }
 
 .call-recap__part p,

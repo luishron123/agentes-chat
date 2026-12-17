@@ -60000,7 +60000,7 @@
     "value": "{{name}} has no AI to think with yet. Connect one so its first delivery can start."
   },
   "arrival.welcome.ready.feedback": {
-    "value": "Tell us what's missing in {{where}}, at the bottom of the sidebar."
+    "value": "Tell us what's missing in {{where}}, in the menu that opens from your name."
   },
   "arrival.welcome.ready.delivery.done": {
     "value": "{{name}}'s first delivery is ready"
@@ -60113,9 +60113,6 @@
   },
   "supportChat.failed": {
     "value": "The chat didn't open"
-  },
-  "feedback.mark": {
-    "value": "Beta"
   },
   "feedback.open": {
     "value": "Send feedback"

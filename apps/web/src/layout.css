@@ -709,6 +709,14 @@ html:not([data-pointer]) .sidebar__item:focus-visible {
 .sidebar[data-rail="true"] .sidebar__item:is([data-status="active"], [data-unread="true"]) .sidebar__channel-abbr {
   color: var(--ink);
 }
+/* A personal workspace's Settings gear (a tile, as under Agora in a team's column) on a line of its own at the bottom. */
+.sidebar__gearline {
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin-top: auto;
+}
+
 .sidebar__foot {
   margin-top: auto;
   display: flex;

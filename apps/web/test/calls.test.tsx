@@ -244,17 +244,14 @@ describe("calls in a conversation", () => {
     expect(within(screen().getByRole("menu")).getByRole("menuitem", { name: "Parar de falar" })).toBeTruthy();
   });
 
-  test("the sidebar's call panel follows me anywhere: where, how long, who, the controls, and back to the call", async () => {
+  test("away from the call the sidebar has no call panel of its own: the small window carries the call", async () => {
     await open(withCall(seedState()));
     await click(screen().getByRole("button", { name: "Entrar" }));
     const nav = screen().getByRole("navigation", { name: "Navegação do workspace" });
     await click(within(nav).getByRole("link", { name: /general/ }));
-    const dock = within(nav).getByRole("region", { name: "Na chamada" });
-    expect(dock.textContent).toContain("eng");
-    for (const name of ["Silenciar", "Desligar câmera", "Levantar a mão", "Sair"])
-      expect(within(dock).getByRole("button", { name })).toBeTruthy();
-    await click(within(dock).getByRole("button", { name: /eng/ }));
-    expect(stage().textContent).toContain("Ada");
+    expect(within(nav).queryByRole("region", { name: "Na chamada" })).toBeNull();
+    expect(within(nav).queryByRole("button", { name: "Sair" })).toBeNull();
+    expect(document.querySelector(".call-mini")).toBeTruthy();
   });
 
   test("raised hands show on their tiles with their place in line, and an agent stopped from speaking", async () => {
@@ -865,6 +862,15 @@ describe("the call's recap", () => {
     expect(card.textContent).toContain("14 minutos");
     expect(card.textContent).toContain("Tentar a migração de novo");
     expect(card.textContent).toContain("O lançamento do iOS espera os novos ícones.");
+    // Each item and each decision is its own row in a list (a hairline between rows), the owner in the column after
+    // the words.
+    const rows = [...card.querySelectorAll(".ac-itemlist > .ac-itemrow")];
+    expect(rows.map((r) => r.querySelector(".ac-itemrow__text")?.textContent)).toEqual([
+      "Tentar a migração de novo",
+      "O lançamento do iOS espera os novos ícones.",
+    ]);
+    expect(rows[0]?.lastElementChild?.className).toBe("ac-itemrow__by");
+    expect(rows[0]?.lastElementChild?.textContent).toContain("Ada");
     await click(within(card).getByRole("button", { name: "Criar tarefas" }));
     expect(state.calls.some((c) => c.method === "calls.makeTasks")).toBe(true);
     await click(within(card).getByRole("button", { name: "Abrir o resumo" }));

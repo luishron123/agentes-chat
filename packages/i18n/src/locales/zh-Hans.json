@@ -24101,7 +24101,7 @@
         "word": "BETA",
         "left_other": "还剩 {{count}} 件事。",
         "noAi": "{{name}} 还没有可以用来思考的 AI。连接一个，第一项成果就会开始。",
-        "feedback": "在侧边栏底部的{{where}}告诉我们还缺什么。",
+        "feedback": "在点击你的名字打开的菜单中，通过{{where}}告诉我们还缺什么。",
         "delivery": {
           "done": "{{name}} 的第一项成果已完成",
           "working": "{{name}} 还在工作",
@@ -24150,7 +24150,6 @@
     "failed": "聊天未能打开"
   },
   "feedback": {
-    "mark": "Beta",
     "open": "发送反馈",
     "ask": "缺了什么、哪里坏了，或者哪里让你不顺手？",
     "goesCloud": "你写的内容会通过邮件发给 agentes.chat 团队，团队可能会使用 AI 助手来查看。",

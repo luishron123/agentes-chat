@@ -8,7 +8,6 @@ import {
   marksOfAttributes,
   NO_MARKS,
 } from "@agenteschat/client/lib/call-room";
-import { type RosterMark, type RosterVoiceMark, rosterMarks } from "@agenteschat/client/lib/call-roster";
 import type { AgentColorName } from "@agenteschat/ui/agent/engine";
 import { isCameraReaction } from "@agenteschat/ui/camera/catalog";
 import { callOffices, type OfficeView, officeWalks, type Walk } from "@agenteschat/ui/camera/office";
@@ -258,15 +257,14 @@ export function callerOf(call: CallView | undefined, meId: string): CallParticip
   return call?.participants.find((p) => inCall(p) && !(p.kind === "person" && p.id === meId)) ?? null;
 }
 
-/** A mark on a face in the call strip: what that device told the server, so people not in the call see it too. */
-export type StripMark = RosterMark | RosterVoiceMark;
+/** Faces the strip over the composer shows before "+N", as the web's call bar. */
+export const STRIP_FACES = 5;
 
-/** Who is in a live call, each with their marks: the phone's twin of the web sidebar's roster under a voice channel. */
-export const stripFaces = (call: CallView) =>
-  call.participants.filter(inCall).map((p) => {
-    const { marks, voice } = rosterMarks(p);
-    return { kind: p.kind, id: p.id, marks: voice ? [...marks, voice] : marks };
-  });
+/** Who is in a live call, as the strip over the composer shows them: the first faces, and how many more. */
+export function stripFaces(call: CallView): { shown: { kind: "person" | "agent"; id: string }[]; more: number } {
+  const all = call.participants.filter(inCall).map((p) => ({ kind: p.kind, id: p.id }));
+  return { shown: all.slice(0, STRIP_FACES), more: Math.max(0, all.length - STRIP_FACES) };
+}
 
 /** The live call in a conversation, if any. */
 export const liveCallIn = (calls: readonly CallView[] | undefined, channelId: string) =>

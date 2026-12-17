@@ -4552,7 +4552,9 @@ html:not([data-pointer]) .ac-dialog__navitem:focus-visible {
   color: var(--ink);
   text-decoration: none;
 }
-.ac-list__row + .ac-list__row {
+/* Rows of a list, and an item list's (`.ac-itemrow`), stand apart by one hairline. */
+.ac-list__row + .ac-list__row,
+.ac-itemrow + .ac-itemrow {
   border-top: 1px solid var(--line);
 }
 /* A face line in a list (the name risen to its face's top, what ends that line risen with it): the rise takes the
@@ -16283,37 +16285,55 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
 }
 
 /*
- * An item and whose it is (a call's action item, a task's criterion, a checklist line): its owner (`.ac-itemrow__by`, an
- * `ActorWho` or faces) ends the words' first line, never a line of its own under them, and the words past that line take
- * the row's whole width (a float, so a narrow row never squeezes them into a column beside the owner). The owner comes
- * first in the markup, as a float must. What else the item says (a due date) follows its words, muted.
- *   .ac-itemrow > .ac-itemrow__by, .ac-itemrow__text
+ * Items and whose each is (a call's action items and decisions, a recap's parts): one row an item with a hairline
+ * between rows, the words in the facts' size, and the owner (`.ac-itemrow__by`, an `ActorWho`) in one column at the
+ * rows' end that every row shares, so the faces line up, on the words' first line. A row with no owner leaves that
+ * cell empty. What else the item says (a due date) follows its words, muted.
+ *   .ac-itemlist > .ac-itemrow > .ac-itemrow__text, .ac-itemrow__by
  */
-.ac-itemrow {
-  container: ac-itemrow / inline-size;
-  display: flow-root;
-  min-width: 0;
+.ac-itemlist {
+  container: ac-itemlist / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(35%);
+  column-gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
   line-height: 20px;
+}
+.ac-itemrow {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  min-width: 0;
+  padding-block: var(--space-2);
   overflow-wrap: anywhere;
 }
+.ac-itemrow:first-child {
+  padding-top: 0;
+}
+.ac-itemrow:last-child {
+  padding-bottom: 0;
+}
+.ac-itemrow__text {
+  grid-column: 1;
+  min-width: 0;
+}
 .ac-itemrow__by {
-  float: inline-end;
-  max-width: 45%;
-  margin-inline-start: var(--space-3);
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
   color: var(--muted);
-  font-size: var(--text-sm);
-  /* The words' 20px line: its baseline sits on theirs. */
-  line-height: inherit;
-  text-align: end;
 }
 /* A long name wraps at its spaces inside its own box, never past it, nor inside a word. */
 .ac-itemrow__by > .ac-who {
   white-space: normal;
   overflow-wrap: normal;
 }
-/* A narrow row (a phone, a side panel) keeps the words their width: the owner is its face, its name in its tip and
+/* A narrow list (a phone, a side panel) keeps the words their width: the owner is its face, its name in its tip and
    for screen readers. */
-@container ac-itemrow (max-width: 479px) {
+@container ac-itemlist (max-width: 479px) {
   .ac-itemrow__by > .ac-who > :not(.ac-avatar) {
     position: absolute;
     width: 1px;

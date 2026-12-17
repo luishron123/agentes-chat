@@ -73,6 +73,7 @@ export {
 export * from "./cache";
 export * from "./calendar";
 export * from "./calendar-tools";
+export * from "./calls/audio-settings";
 export * from "./calls/bridge";
 export * from "./calls/calls";
 export * from "./calls/camera";

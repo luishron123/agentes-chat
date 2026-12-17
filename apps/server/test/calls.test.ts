@@ -278,3 +278,44 @@ test("the calls' own model is built from VOICE_REPLY_*: Chat Completions by defa
     (await built({ ...reply, VOICE_REPLY_STYLE: "anthropic", VOICE_REPLY_PRICES: "0.1,0.4,0.02,0.2" }))?.prices,
   ).toEqual({ input: 100, output: 400, cacheRead: 20, cacheWrite: 200 });
 });
+
+test("audio keys require the compatible private service and administrator. Paid modes are a separate explicit change", async () => {
+  const { server, owner, orgId, agentId } = await start(
+    createFakeVoiceService({ audioProfiles: 1, transcriptionModel: "Test ASR", speechModel: "Test TTS" }),
+  );
+  const url = `/api/app/organizations/${orgId}/call-audio`;
+  const available = async () => (await owner(`/api/app/organizations/${orgId}/calls/available`)).json();
+  const stranger = browser(server);
+  await signUp(stranger, "listener@example.com");
+  expect((await stranger(url)).status).toBe(403);
+  const get = await owner(url);
+  expect(get.status).toBe(200);
+  expect(get.headers.get("cache-control")).toContain("no-store");
+  expect(await get.json()).toMatchObject({ configured: [], mode: "standard", revision: null });
+  const json = { action: "key", provider: "gemini", apiKey: "synthetic-key-for-tests", revision: null };
+  expect((await owner(url, { json, method: "PUT", origin: "https://evil.example.com" })).status).toBe(403);
+  expect((await stranger(url, { json, method: "PUT" })).status).toBe(403);
+  const result = await owner(url, { method: "PUT", json });
+  expect(result.status).toBe(200);
+  const cfg = (await result.json()) as { revision: string };
+  expect(cfg).toMatchObject({ configured: ["gemini"], mode: "standard" });
+  expect(JSON.stringify(cfg)).not.toContain(json.apiKey);
+  expect(await available()).toMatchObject({
+    audio: { providers: [], transcriptionModel: "Test ASR", speechModel: "Test TTS" },
+  });
+  const stale = await owner(url, { method: "PUT", json });
+  expect(stale.status).toBe(409);
+  expect(await errorCode(stale)).toBe("call_audio_stale");
+  const active = await owner(url, {
+    method: "PUT",
+    json: { revision: cfg.revision, action: "agent", agentId, mode: "gemini", voice: "Kore" },
+  });
+  expect(active.status).toBe(200);
+  expect(await available()).toMatchObject({ audio: { providers: ["gemini"] } });
+  expect(await (await owner(url)).text()).not.toContain(json.apiKey);
+});
+test("an older service has no audio settings and preserves its original contract", async () => {
+  const { owner, orgId } = await start();
+  const result = await owner(`/api/app/organizations/${orgId}/call-audio`);
+  expect(result.status).toBe(404);
+});

@@ -6,6 +6,7 @@ import {
   relayRoomEvents,
   safeEqual,
   type VoiceEvent,
+  voiceAudio,
   voiceChat,
   voiceContext,
   voiceHandoff,
@@ -17,6 +18,7 @@ import { apiError, domainErrorResponse, errorResponse, routeOf, validationHook }
 import type { Logger } from "../logger";
 import { json } from "../routes/app/context";
 import {
+  VoiceAudio,
   VoiceChat,
   VoiceContext,
   VoiceEvents,
@@ -142,45 +144,31 @@ export function createVoiceBridgeApp(calls: CallsEngine, token: string, version:
     }),
     async (c) => {
       const input = c.req.valid("json");
-      const encoder = new TextEncoder();
-      // The service hangs up when someone talks over the agent: the model call stops with it.
-      const hangUp = new AbortController();
-      let controller!: ReadableStreamDefaultController<Uint8Array>;
-      const stream = new ReadableStream<Uint8Array>({
-        start: (ctl) => {
-          controller = ctl;
-        },
-        cancel: () => hangUp.abort(),
-      });
-      const line = (o: object) => {
-        if (hangUp.signal.aborted) return;
-        try {
-          controller.enqueue(encoder.encode(`${JSON.stringify(o)}\n`));
-        } catch {}
-      };
-      let spoke!: () => void;
-      const firstWord = new Promise<void>((resolve) => {
-        spoke = resolve;
-      });
-      const reply = voiceReply(calls, { ...input, signal: hangUp.signal }, (delta) => {
-        spoke();
-        line({ delta });
-      });
-      // A refusal before the first word (an ended call, an agent not in it, a held workspace) answers as an error.
-      await Promise.race([firstWord, reply]);
-      void reply
-        .then(
-          ({ costNanoUsd }) => line({ done: true, costNanoUsd }),
-          (error) => line({ error: (error as { code?: string }).code ?? "reply_failed" }),
-        )
-        .finally(() => {
-          try {
-            controller.close();
-          } catch {}
-        });
-      return new Response(stream, {
-        headers: { "content-type": "application/x-ndjson", "cache-control": "no-store" },
-      }) as never;
+      return (await replyStream(c.req.raw.signal, (signal, line) =>
+        voiceReply(calls, { ...input, signal }, (delta) => line({ delta })),
+      )) as never;
+    },
+  );
+
+  api.openapi(
+    createRoute({
+      method: "post",
+      path: "/audio",
+      tags,
+      summary: "A single voice turn or phrase on the agent's authorized profile",
+      description:
+        "NDJSON with pcm (base64 signed mono 24 kHz little endian), caption deltas, then done and costNanoUsd, or error. Cancel the request when interrupted.",
+      request: { body: body(VoiceAudio) },
+      responses: {
+        200: { description: "NDJSON audio", content: { "application/x-ndjson": { schema: z.string() } } },
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const input = c.req.valid("json");
+      return (await replyStream(c.req.raw.signal, (signal, line) =>
+        voiceAudio(calls, { ...input, signal }, line),
+      )) as never;
     },
   );
 
@@ -264,4 +252,47 @@ export function createVoiceBridgeApp(calls: CallsEngine, token: string, version:
   app.route(VOICE_PREFIX, api);
   app.notFound((c) => apiError(c, 404, "not_found", "Route not found"));
   return app;
+}
+
+/** Refuse before the first chunk with the usual HTTP error. Cancel the provider both during setup and while playing. */
+async function replyStream(
+  request: AbortSignal,
+  run: (signal: AbortSignal, line: (value: object) => void) => Promise<{ costNanoUsd: number }>,
+) {
+  const hangUp = new AbortController();
+  const signal = AbortSignal.any([request, hangUp.signal]);
+  const encoder = new TextEncoder();
+  let streamController!: ReadableStreamDefaultController<Uint8Array>;
+  let started!: () => void;
+  const first = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const stream = new ReadableStream<Uint8Array>({
+    start: (ctl) => {
+      streamController = ctl;
+    },
+    cancel: () => hangUp.abort(),
+  });
+  const line = (o: object) => {
+    if (signal.aborted) return;
+    try {
+      streamController.enqueue(encoder.encode(`${JSON.stringify(o)}\n`));
+      started();
+    } catch {
+      hangUp.abort();
+    }
+  };
+  const reply = run(signal, line);
+  await Promise.race([first, reply]);
+  void reply
+    .then(
+      ({ costNanoUsd }) => line({ done: true, costNanoUsd }),
+      () => line({ error: "reply_failed" }),
+    )
+    .finally(() => {
+      try {
+        streamController.close();
+      } catch {}
+    });
+  return new Response(stream, { headers: { "content-type": "application/x-ndjson", "cache-control": "no-store" } });
 }

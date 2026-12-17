@@ -8,6 +8,9 @@ import { createOpenRouterProvider } from "./openrouter";
 import type { ModelProvider } from "./types";
 
 export * from "./anthropic";
+export * from "./call-audio";
+export * from "./call-audio-usage";
+export * from "./call-voices";
 export * from "./catalog";
 export * from "./commandcode";
 export * from "./context-limits";

@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./catalog": "./src/catalog.ts",
+    "./call-voices": "./src/call-voices.ts",
     "./plans": "./src/plans.ts",
     "./cli-floors": "./src/cli-floors.ts",
     "./cli-releases": "./src/cli-releases.ts",

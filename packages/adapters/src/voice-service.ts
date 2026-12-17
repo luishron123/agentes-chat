@@ -7,7 +7,16 @@
 import { withoutTrailingSlashes } from "./product-analytics";
 
 /** `recording`: whether it can film calls (absent: no). */
-export type VoiceServiceConfig = { calls: "off" | "on"; orgs: "all" | string[]; recording?: "on" | "off" };
+export type VoiceServiceConfig = {
+  calls: "off" | "on";
+  orgs: "all" | string[];
+  recording?: "on" | "off";
+  /** The service can consume the private, per-turn streaming audio bridge. Absent on older servers. */
+  audioProfiles?: 1;
+  /** Public display names only. Never endpoints, identifiers of people or keys. */
+  transcriptionModel?: string;
+  speechModel?: string;
+};
 
 /** What the service needs to film a call: the hidden viewer's page and its secret, and the longest it may run. */
 export type VoiceRecordingStart = { recordingId: string; viewUrl: string; token: string; maxMs: number };

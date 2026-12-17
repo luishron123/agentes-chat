@@ -1,6 +1,10 @@
 import type { ErrorReporter, KeyWrapper, PlatformCredentials, PubSub, SearchKind } from "@agenteschat/adapters";
 import { and, type Database, desc, type Executor, eq, gt, isNull, lt, rowsOf, schema, sql } from "@agenteschat/db";
 import {
+  CALL_AUDIO_MODELS,
+  type CallAudioChunk,
+  type CallAudioRequest,
+  type CallAudioUsage,
   costNanoUsd,
   customModelId,
   customModelOf,
@@ -53,6 +57,7 @@ import {
   parseCustomModel,
   promptChars,
   type SystemPrompt,
+  streamCallAudio,
   type TokenPrices,
   type ToolSpec,
   tokensCost,
@@ -67,6 +72,7 @@ import {
 import { type Agent, getAgent } from "./agents";
 import { agentOwnerIds } from "./audience";
 import { caches } from "./cache";
+import type { CallAudioProfile, CallAudioSettings } from "./calls/audio-settings";
 import { decryptCredential, loadListedModels, modelInfoFor, usableCredentialRow } from "./credentials";
 import { loadEndpointModels } from "./endpoints";
 import { BudgetExceededError, MissingCredentialError, NotFoundError, ValidationError } from "./errors";
@@ -90,6 +96,7 @@ const {
 } = schema;
 
 export interface ModelGatewayDeps {
+  callAudio?: typeof streamCallAudio;
   db: Database;
   /** Current wrapper first, then legacy ones (rotation). */
   keyWrappers: KeyWrapper[];
@@ -1573,6 +1580,52 @@ export function createModelGateway(deps: ModelGatewayDeps) {
         if (providers.get(provider)) out.push(id);
       }
       return out;
+    },
+
+    /** Like spoken text replies, the room's voice allowance and workspace standing apply (ADR 0298).
+     * The operator can request audio, never select a key, an endpoint or a different voice. */
+    async streamVoice(
+      settings: CallAudioSettings,
+      call: { orgId: string; agentId: string; profile: CallAudioProfile; signal?: AbortSignal },
+      content:
+        | { text: string }
+        | { pcm16: Uint8Array; instructions: string; screen?: { mediaType: string; data: string } },
+      onChunk: (part: CallAudioChunk) => void,
+    ) {
+      const { orgId, agentId, profile } = call;
+      await assertCanWork(db, orgId, agentId);
+      const provider = profile.provider;
+      const { signal, release } = settings.watch(orgId, provider, call.signal);
+      let reported: CallAudioUsage | undefined;
+      try {
+        const credentials = await settings.resolve(orgId, agentId, profile);
+        let request: CallAudioRequest;
+        if (provider === "elevenlabs" && "text" in content)
+          request = { provider, ...credentials, signal, text: content.text };
+        else if (provider !== "elevenlabs" && "pcm16" in content)
+          request = { provider, ...credentials, signal, ...content };
+        else throw new ValidationError("Invalid call audio");
+        signal?.throwIfAborted();
+        await (deps.callAudio ?? streamCallAudio)(request, {
+          chunk: onChunk,
+          usage: (usage) => {
+            reported = usage;
+          },
+        });
+        return { costNanoUsd: reported?.costNanoUsd ?? 0 };
+      } finally {
+        release();
+        // A stream may be interrupted after usage arrived. Write each final report exactly once.
+        if (reported)
+          await this.recordExternalUsage({
+            orgId,
+            agentId,
+            kind: "voice",
+            provider,
+            model: CALL_AUDIO_MODELS[provider],
+            ...reported,
+          });
+      }
     },
 
     /**

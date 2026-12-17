@@ -453,3 +453,23 @@ test("the OpenAPI document is the committed contract", async () => {
   if (process.env.UPDATE_VOICE_OPENAPI === "1") await Bun.write(file, `${JSON.stringify(body, null, 2)}\n`);
   expect(body).toEqual(await file.json());
 });
+
+test("audio accepts only the private voice token, validates modality and refuses an old or unconfigured profile", async () => {
+  const path = `${VOICE_PREFIX}/audio`;
+  const json = {
+    callId,
+    agentId: org.agentId,
+    profile: { provider: "elevenlabs", revision: crypto.randomUUID() },
+    text: "A test.",
+  };
+  for (const token of [null, OPERATOR, SURFACE]) expect((await call(path, token, { json })).status).toBe(401);
+  for (const extra of [
+    { apiKey: "never" },
+    { voice: "test" },
+    { screen: {} },
+    { profile: { ...json.profile, provider: "gemini" } },
+  ]) {
+    expect((await call(path, VOICE, { json: { ...json, ...extra } })).status).toBe(400);
+  }
+  expect((await call(path, VOICE, { json })).status).toBe(403);
+});

@@ -214,6 +214,13 @@ export const CallsAvailable = z
       description: "Calls can be started in this workspace now. False: hide every call button.",
     }),
     recording: z.boolean().openapi({ description: "Calls here can be recorded. False: hide Record." }),
+    audio: z
+      .object({
+        providers: z.array(z.enum(["gemini", "openai", "elevenlabs"])).max(3),
+        transcriptionModel: z.string().max(100).optional(),
+        speechModel: z.string().max(100).optional(),
+      })
+      .optional(),
   })
   .openapi("CallsAvailable");
 

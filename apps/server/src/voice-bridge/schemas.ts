@@ -198,8 +198,10 @@ export const VoiceEvents = z.object({ events: z.array(VoiceEventSchema).max(200)
 
 export const VoiceOk = z.object({ ok: z.literal(true) }).openapi("VoiceOk");
 
+const AudioProfile = z.object({ provider: z.enum(["gemini", "openai", "elevenlabs"]), revision: z.uuid() }).strict();
 export const VoiceContext = z
   .object({
+    audio: AudioProfile.optional(),
     call: z.object({
       orgId: z.uuid(),
       channelId: z.uuid(),
@@ -260,6 +262,27 @@ export const VoiceReply = z
     screen: Screen.optional(),
   })
   .openapi("VoiceReply");
+
+/** Raw, mono, signed 16-bit PCM at 16 kHz. One human turn, 100 ms to 30 s. */
+export const VoiceAudio = z
+  .union([
+    VoiceReply.pick({ callId: true, agentId: true, system: true, messages: true, notes: true, screen: true })
+      .extend({
+        profile: AudioProfile.extend({ provider: z.enum(["gemini", "openai"]) }),
+        speaker: z.string().regex(/^u:[A-Za-z0-9_-]{1,64}$/),
+        audio: z.base64().min(4268).max(1_280_000),
+      })
+      .strict(),
+    z
+      .object({
+        callId: z.uuid(),
+        agentId: z.uuid(),
+        profile: AudioProfile.extend({ provider: z.literal("elevenlabs") }),
+        text: z.string().min(1).max(2000),
+      })
+      .strict(),
+  ])
+  .openapi("VoiceAudio");
 
 export const VoiceHandoff = z
   .object({

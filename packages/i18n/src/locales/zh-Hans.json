@@ -6403,6 +6403,8 @@
     "camera": {
       "title": "摄像头",
       "sub": "{{name}}在通话中出现在摄像头里的房间。",
+      "shareOffice": "与团队共用办公室",
+      "shareOfficeSub": "房间是办公室时，{{name}} 会和同样在办公室的队友坐在一起，在镜头里互相看得见。",
       "kinds": {
         "home": "家",
         "offices": "办公室",
@@ -6411,7 +6413,14 @@
         "moving": "在路上",
         "outside": "户外",
         "far": "远方",
-        "weather": "天气与时间"
+        "weather": "天气与时间",
+        "home-gear": "居家：屏幕与装备",
+        "home-bright": "居家：明亮简约",
+        "home-cosy": "居家：温馨",
+        "home-small": "居家：小空间",
+        "home-family": "居家：家人与宠物",
+        "home-craft": "居家：创作者与艺术家",
+        "home-world": "居家：世界各地"
       },
       "scenes": {
         "office": "家庭办公室",
@@ -6469,7 +6478,42 @@
         "library-night": "夜晚的图书馆",
         "corner-night": "夜晚的转角办公室",
         "train-night": "夜晚的火车",
-        "beach-dawn": "日出时的海滩小屋"
+        "beach-dawn": "日出时的海滩小屋",
+        "h-rgb": "三屏 RGB 工作台",
+        "h-dark": "程序员的暗房间",
+        "h-trader": "黎明时的交易桌",
+        "h-lab": "空房间里的家庭实验室",
+        "h-stream": "主播角落",
+        "h-ultra": "超宽屏与分体键盘",
+        "h-scandi": "北欧风桦木书桌",
+        "h-stand": "窗边的站立办公桌",
+        "h-loft": "水泥风阁楼",
+        "h-white": "白桌上的笔记本电脑",
+        "h-sunlit": "带天窗的阳光阁楼",
+        "h-nook": "扶手椅阅读角",
+        "h-fire": "有壁炉的客厅",
+        "h-window": "雨中的窗边座位",
+        "h-vintage": "复古书房",
+        "h-cabin": "小屋书桌，窗外极光",
+        "h-student": "凌乱的学生书桌",
+        "h-studio": "小公寓的一角",
+        "h-cloffice": "衣柜里的书桌",
+        "h-stairs": "楼梯下的书桌",
+        "h-dorm": "有上下铺的宿舍",
+        "h-sofa": "沙发上的笔记本电脑",
+        "h-parent": "放着玩具的家长书桌",
+        "h-dog": "有狗窝的书桌",
+        "h-cat": "书桌上的猫",
+        "h-shed": "花园尽头的小屋",
+        "h-music": "音乐人的家庭录音室",
+        "h-artist": "艺术家的桌子",
+        "h-maker": "创客工作台",
+        "h-tatami": "榻榻米房间，矮桌",
+        "h-riad": "庭院旁的瓷砖房间",
+        "h-greek": "海边的白墙房间",
+        "h-veranda": "挂着吊床的露台",
+        "h-highrise": "夜晚的高层公寓",
+        "h-van": "房车里的书桌"
       }
     },
     "work": {
@@ -17083,6 +17127,12 @@
       "unavailable": "此工作区目前未开启通话。请重新加载以查看当前状态。",
       "agentNotHere": "只有此对话自己的智能体能加入它的通话。请在其他智能体各自的对话中呼叫它们。",
       "agentNotMember": "{{agentName}} 不在此频道中，只有其所有者或管理员可以添加它。请先让其中一位添加它。",
+      "removeForbidden": "只有所有者和管理员可以把人移出通话。",
+      "removeSelf": "要自己离开通话，请点按“离开”。",
+      "muteForbidden": "只有所有者和管理员可以关闭别人的麦克风。",
+      "personNotHere": "只有这个对话里的人能加入它的通话。其他人请从你们共同所在的频道呼叫。",
+      "personNotMember": "{{personName}} 不在这个频道里，只有频道创建者或管理员能添加成员。请让他们先添加 {{personName}}。",
+      "personSelf": "你已经在这个通话中了。",
       "notIn": "请先加入通话再录制。",
       "recording": {
         "forbidden": "你的角色不能录制通话。管理员可以在角色中允许。",
@@ -17090,13 +17140,7 @@
         "storageUnsupported": "录制需要支持直接上传的文件存储。管理员可以在设置的存储中更改。",
         "storageFull": "这个工作区的文件已没有空间保存录制。请在 Drive 中腾出空间。",
         "off": "此处未开启通话录制。"
-      },
-      "removeForbidden": "只有所有者和管理员可以把人移出通话。",
-      "removeSelf": "要自己离开通话，请点按“离开”。",
-      "muteForbidden": "只有所有者和管理员可以关闭别人的麦克风。",
-      "personNotHere": "只有这个对话里的人能加入它的通话。其他人请从你们共同所在的频道呼叫。",
-      "personNotMember": "{{personName}} 不在这个频道里，只有频道创建者或管理员能添加成员。请让他们先添加 {{personName}}。",
-      "personSelf": "你已经在这个通话中了。"
+      }
     },
     "surface": {
       "off": "聊天应用关联已关闭。刷新页面即可查看当前设置。",
@@ -26027,6 +26071,7 @@
     "tile": {
       "actions": "{{name}} 的操作",
       "handRaised": "{{name}} 举手了",
+      "handPlace": "{{name}} 举手了，排第 {{place}} 位",
       "lowerHand": "放下手",
       "stopSpeaking": "让其停止发言",
       "letSpeak": "允许再次发言",
@@ -26045,6 +26090,7 @@
     "cameraOf": "{{name}}的摄像头：{{scene}}",
     "roster": {
       "hand": "已举手",
+      "handPlace": "已举手，排第 {{place}} 位",
       "screen": "正在共享屏幕",
       "camera": "摄像头已开",
       "silenced": "已为你静音",
@@ -26096,6 +26142,12 @@
       "bold": "有力"
     },
     "voiceNumbered": "{{word}} {{n}}",
+    "spoken": {
+      "question": "{{question}} 你可以在聊天里回答。",
+      "approval": "继续之前，我需要你在聊天里批准。",
+      "input": "继续之前，我需要你在聊天里提供一些东西。",
+      "failed": "我没能完成这件事。请稍后再让我试一次。"
+    },
     "record": "录制",
     "stopRecording": "停止录制",
     "recording": "正在录制",
@@ -26115,12 +26167,6 @@
       "recorder": "录制已停止：录制时出了问题。按录制可以重新开始。",
       "disk": "录制已停止：录制服务器空间不足。请几分钟后再试。",
       "ongoing": "这次通话正在录制"
-    },
-    "spoken": {
-      "question": "{{question}} 你可以在聊天里回答。",
-      "approval": "继续之前，我需要你在聊天里批准。",
-      "input": "继续之前，我需要你在聊天里提供一些东西。",
-      "failed": "我没能完成这件事。请稍后再让我试一次。"
     }
   },
   "callRecording": {
@@ -26155,12 +26201,12 @@
     "writing": "正在撰写总结",
     "failed": "无法撰写总结",
     "readTranscript": "阅读文字记录",
-    "recorded": "已录制",
-    "watch": "观看",
     "downloadText": "下载文本",
     "downloadCsv": "下载 CSV",
     "csvTime": "时间",
     "csvSpeaker": "发言人",
-    "csvText": "内容"
+    "csvText": "内容",
+    "recorded": "已录制",
+    "watch": "观看"
   }
 }

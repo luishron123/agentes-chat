@@ -23,6 +23,8 @@ export interface CallParticipant extends CallMedia {
   id: string;
   state: ParticipantState;
   voice: VoiceState | null;
+  /** Agents only: its office group (shared offices on camera); null or absent keeps its own room. */
+  office?: string | null;
 }
 
 export interface CallView {
@@ -145,7 +147,9 @@ export type FaceEvent =
   | { k: "speak"; p: "pre" | "start" | "end" }
   | { k: "expr"; e: "happy"; ms: number }
   /** A reaction to what was said (`CAMERA_REACTIONS`). */
-  | { k: "react"; r: string };
+  | { k: "react"; r: string }
+  /** It walks to another agent's desk in their shared office from `at` (ms), or back to its own (`to` null). */
+  | { k: "walk"; to: string | null; at: number };
 
 /** A line of what someone says, on the room's `captions` topic. */
 export interface Caption {

@@ -190,7 +190,7 @@ describe("the phone's call over our own media signaling", () => {
     expect(peers.at(-1)).toEqual({ iceServers: join.iceServers });
     expect((engine.first() as { mic: FakeTrack }).mic.id).toBe("my-mic");
     expect(out.status).toEqual(["connected"]);
-    expect(engine.calls).toContainEqual(["state", { mic: true, camera: false, screen: false }]);
+    expect(engine.calls).toContainEqual(["state", { mic: true, camera: false, screen: false, hand: null }]);
     expect(out.members.map((m) => m.identity)).toEqual(["u:me"]);
   });
 
@@ -225,8 +225,44 @@ describe("the phone's call over our own media signaling", () => {
     await room.setMic(false);
     expect(mic.enabled).toBe(false);
     expect(mic.stopped).toBe(false);
-    expect(engine.calls.at(-1)).toEqual(["state", { mic: false, camera: false, screen: false }]);
+    expect(engine.calls.at(-1)).toEqual(["state", { mic: false, camera: false, screen: false, hand: null }]);
     expect(out.members[0]?.mic).toBe(false);
+  });
+
+  test("my raised hand goes out with my state and shows on my tile; lowered the same way", async () => {
+    const { engine, out, room } = await connect();
+    await room.setHand(true);
+    const up = engine.calls.at(-1) as [string, { hand: number | null }];
+    expect(up[0]).toBe("state");
+    expect(typeof up[1].hand).toBe("number");
+    expect(out.members[0]?.marks.hand).toBe(up[1].hand);
+    await room.setHand(false);
+    expect(engine.calls.at(-1)).toEqual(["state", { mic: true, camera: false, screen: false, hand: null }]);
+    expect(out.members[0]?.marks.hand).toBeNull();
+  });
+
+  test("turning an agent's camera off or on is a media step of its own", async () => {
+    const asked: MediaRequest[] = [];
+    const { room } = await connect({
+      media: (async (r: MediaRequest) => {
+        asked.push(r);
+        return { op: r.op };
+      }) as never,
+    });
+    await room.setAgentCamera("ada-id", false);
+    expect(asked.at(-1)).toEqual({ op: "agent_camera", sessionId: "s1", agentId: "ada-id", on: false });
+  });
+
+  test("everyone's marks come with the call's media list", async () => {
+    const { rt, out } = await connect();
+    rt.user({
+      type: "call.media",
+      callId: "call-1",
+      list: { ...list, marks: { "u:ana": { hand: 1_765_000_000_000 }, "a:ada": { quiet: true, screen: true } } },
+    });
+    const by = Object.fromEntries(out.members.map((m) => [m.identity, m.marks]));
+    expect(by["u:ana"]).toMatchObject({ hand: 1_765_000_000_000 });
+    expect(by["a:ada"]).toMatchObject({ quiet: true, screen: true, hand: null });
   });
 
   test("the camera publishes in two layers, and off it is unpublished and stopped", async () => {
@@ -240,7 +276,7 @@ describe("the phone's call over our own media signaling", () => {
         { rid: "q", scaleResolutionDownBy: 4 },
       ],
     ]);
-    expect(engine.calls.at(-1)).toEqual(["state", { mic: true, camera: true, screen: false }]);
+    expect(engine.calls.at(-1)).toEqual(["state", { mic: true, camera: true, screen: false, hand: null }]);
     expect(room.videoOf("u:me")).toEqual({ streamURL: expect.stringMatching(/^stream-/) });
     await room.setCamera(false);
     expect(engine.calls).toContainEqual(["unpublish", "camera"]);

@@ -848,8 +848,9 @@
   height: 16px;
 }
 
-.voice-roster__mark[data-mark="hand"] {
-  color: var(--ink2);
+/* A raised hand's chip (`HandChip size="sm"`) takes the room its place in line needs. */
+.voice-roster__mark.voice-roster__hand {
+  width: auto;
 }
 
 .voice-roster__mark:is([data-mark="quiet"], [data-mark="capped"]) {

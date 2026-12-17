@@ -6673,6 +6673,8 @@
     "camera": {
       "title": "Camera",
       "sub": "De ruimte waarin {{name}} in gesprekken in beeld is.",
+      "shareOffice": "Een kantoor delen met het team",
+      "shareOfficeSub": "Is de ruimte een kantoor, dan zit {{name}} bij teamgenoten die ook in een kantoor zitten, en ze zien elkaar op camera.",
       "kinds": {
         "home": "Thuis",
         "offices": "Kantoren",
@@ -6681,7 +6683,14 @@
         "moving": "Onderweg",
         "outside": "Buiten",
         "far": "Ver weg",
-        "weather": "Weer en tijd"
+        "weather": "Weer en tijd",
+        "home-gear": "Thuis: schermen en gear",
+        "home-bright": "Thuis: licht en minimalistisch",
+        "home-cosy": "Thuis: gezellig",
+        "home-small": "Thuis: kleine ruimtes",
+        "home-family": "Thuis: gezin en huisdieren",
+        "home-craft": "Thuis: makers en kunstenaars",
+        "home-world": "Thuis: over de hele wereld"
       },
       "scenes": {
         "office": "Thuiskantoor",
@@ -6739,7 +6748,42 @@
         "library-night": "Bibliotheek 's nachts",
         "corner-night": "Hoekkantoor 's nachts",
         "train-night": "Trein 's nachts",
-        "beach-dawn": "Strandhuisje bij zonsopgang"
+        "beach-dawn": "Strandhuisje bij zonsopgang",
+        "h-rgb": "RGB-setup met drie monitoren",
+        "h-dark": "Donkere kamer van een programmeur",
+        "h-trader": "Tradingbureau bij zonsopgang",
+        "h-lab": "Homelab in de logeerkamer",
+        "h-stream": "Streamerhoek",
+        "h-ultra": "Ultrawide en gesplitst toetsenbord",
+        "h-scandi": "Scandinavisch berkenhouten bureau",
+        "h-stand": "Sta-bureau bij het raam",
+        "h-loft": "Betonnen loft",
+        "h-white": "Laptop op een witte tafel",
+        "h-sunlit": "Zonnige loft met dakraam",
+        "h-nook": "Leeshoek met fauteuil",
+        "h-fire": "Woonkamer met open haard",
+        "h-window": "Vensterbank in de regen",
+        "h-vintage": "Vintage studeerkamer",
+        "h-cabin": "Bureau in een huisje, noorderlicht buiten",
+        "h-student": "Rommelig studentenbureau",
+        "h-studio": "Hoek van een klein appartement",
+        "h-cloffice": "Bureau in een kast",
+        "h-stairs": "Bureau onder de trap",
+        "h-dorm": "Studentenkamer met stapelbed",
+        "h-sofa": "Laptop op de bank",
+        "h-parent": "Ouderbureau met speelgoed",
+        "h-dog": "Bureau met de hondenmand",
+        "h-cat": "Kat op het bureau",
+        "h-shed": "Schuur achter in de tuin",
+        "h-music": "Thuisstudio van een muzikant",
+        "h-artist": "Tafel van een kunstenaar",
+        "h-maker": "Werkbank van een maker",
+        "h-tatami": "Tatamikamer, lage tafel",
+        "h-riad": "Betegelde kamer aan een binnenplaats",
+        "h-greek": "Witgekalkte kamer aan zee",
+        "h-veranda": "Veranda met hangmat",
+        "h-highrise": "Hoge flat 's nachts",
+        "h-van": "Bureau in een camper"
       }
     },
     "work": {
@@ -17725,6 +17769,12 @@
       "unavailable": "Bellen staat nu niet aan in deze workspace. Laad opnieuw om te zien hoe het er nu voor staat.",
       "agentNotHere": "Alleen de eigen agent van dit gesprek komt in de call. Bel andere agents vanuit hun eigen gesprekken.",
       "agentNotMember": "{{agentName}} zit niet in dit kanaal, en alleen de eigenaar of een admin kan hem toevoegen. Vraag een van hen om hem eerst toe te voegen.",
+      "removeForbidden": "Alleen eigenaren en admins kunnen iemand uit een gesprek halen.",
+      "removeSelf": "Wil je zelf het gesprek verlaten, tik dan op Verlaten.",
+      "muteForbidden": "Alleen eigenaren en admins kunnen de microfoon van iemand anders uitzetten.",
+      "personNotHere": "Alleen de mensen in dit gesprek doen mee aan het gesprek. Bel anderen vanuit een kanaal dat jullie delen.",
+      "personNotMember": "{{personName}} zit niet in dit kanaal, en alleen de maker of een admin kan mensen toevoegen. Vraag een van hen om {{personName}} eerst toe te voegen.",
+      "personSelf": "Je zit al in dit gesprek.",
       "notIn": "Doe eerst mee aan het gesprek om het op te nemen.",
       "recording": {
         "forbidden": "Jouw rol kan geen gesprekken opnemen. Een admin kan het toestaan bij Rollen.",
@@ -17732,13 +17782,7 @@
         "storageUnsupported": "Opnemen heeft bestandsopslag nodig die directe uploads aanneemt. Een admin kan dat wijzigen bij Instellingen, Opslag.",
         "storageFull": "Er is geen ruimte meer in de bestanden van deze workspace voor een opname. Maak wat ruimte vrij in de Drive.",
         "off": "Gesprekken opnemen staat hier niet aan."
-      },
-      "removeForbidden": "Alleen eigenaren en admins kunnen iemand uit een gesprek halen.",
-      "removeSelf": "Wil je zelf het gesprek verlaten, tik dan op Verlaten.",
-      "muteForbidden": "Alleen eigenaren en admins kunnen de microfoon van iemand anders uitzetten.",
-      "personNotHere": "Alleen de mensen in dit gesprek doen mee aan het gesprek. Bel anderen vanuit een kanaal dat jullie delen.",
-      "personNotMember": "{{personName}} zit niet in dit kanaal, en alleen de maker of een admin kan mensen toevoegen. Vraag een van hen om {{personName}} eerst toe te voegen.",
-      "personSelf": "Je zit al in dit gesprek."
+      }
     },
     "surface": {
       "off": "Het koppelen van chat-apps is uitgezet. Laad opnieuw om je instellingen te zien zoals ze nu zijn.",
@@ -26807,6 +26851,7 @@
     "tile": {
       "actions": "Acties voor {{name}}",
       "handRaised": "{{name}} heeft een hand opgestoken",
+      "handPlace": "{{name}} stak een hand op, nummer {{place}} in de rij",
       "lowerHand": "Hand laten zakken",
       "stopSpeaking": "Laten stoppen met praten",
       "letSpeak": "Weer laten praten",
@@ -26825,6 +26870,7 @@
     "cameraOf": "Camera van {{name}}: {{scene}}",
     "roster": {
       "hand": "Hand opgestoken",
+      "handPlace": "Hand opgestoken, nummer {{place}} in de rij",
       "screen": "Deelt het scherm",
       "camera": "Camera aan",
       "silenced": "Gedempt voor jou",
@@ -26876,6 +26922,12 @@
       "bold": "Krachtig"
     },
     "voiceNumbered": "{{word}} {{n}}",
+    "spoken": {
+      "question": "{{question}} Je kunt in de chat antwoorden.",
+      "approval": "Ik heb je OK in de chat nodig voordat ik verder ga.",
+      "input": "Ik heb iets van je nodig in de chat voordat ik verder ga.",
+      "failed": "Dat lukte me niet. Vraag het me zo nog een keer."
+    },
     "record": "Opnemen",
     "stopRecording": "Opname stoppen",
     "recording": "Opname loopt",
@@ -26895,12 +26947,6 @@
       "recorder": "Opname gestopt: er ging iets mis bij het opnemen. Druk op Opnemen om een nieuwe te starten.",
       "disk": "Opname gestopt: de opnameserver heeft geen ruimte meer. Probeer het over een paar minuten opnieuw.",
       "ongoing": "Dit gesprek wordt opgenomen"
-    },
-    "spoken": {
-      "question": "{{question}} Je kunt in de chat antwoorden.",
-      "approval": "Ik heb je OK in de chat nodig voordat ik verder ga.",
-      "input": "Ik heb iets van je nodig in de chat voordat ik verder ga.",
-      "failed": "Dat lukte me niet. Vraag het me zo nog een keer."
     }
   },
   "callRecording": {
@@ -26937,12 +26983,12 @@
     "writing": "Samenvatting wordt geschreven",
     "failed": "De samenvatting kon niet worden geschreven",
     "readTranscript": "Transcript lezen",
-    "recorded": "Opgenomen",
-    "watch": "Bekijken",
     "downloadText": "Tekst downloaden",
     "downloadCsv": "CSV downloaden",
     "csvTime": "Tijd",
     "csvSpeaker": "Spreker",
-    "csvText": "Gezegd"
+    "csvText": "Gezegd",
+    "recorded": "Opgenomen",
+    "watch": "Bekijken"
   }
 }

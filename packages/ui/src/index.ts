@@ -307,6 +307,7 @@ export {
 } from "./components/OptionList";
 export { PageHeader, type PageHeaderProps } from "./components/PageHeader";
 export { PictureTile } from "./components/PictureTile";
+export { HandChip, HandFace, PixelHand } from "./components/PixelHand";
 export {
   PixelDone,
   type PixelDoneProps,

@@ -16401,6 +16401,12 @@
   "agentPage.camera.sub": {
     "value": "The room {{name}} shows on camera in calls."
   },
+  "agentPage.camera.shareOffice": {
+    "value": "Share an office with teammates"
+  },
+  "agentPage.camera.shareOfficeSub": {
+    "value": "When the room is an office, {{name}} sits with teammates in offices too, and they see each other on camera."
+  },
   "agentPage.camera.kinds.home": {
     "value": "Home"
   },
@@ -16424,6 +16430,27 @@
   },
   "agentPage.camera.kinds.weather": {
     "value": "Weather and time"
+  },
+  "agentPage.camera.kinds.home-gear": {
+    "value": "Home: screens and gear"
+  },
+  "agentPage.camera.kinds.home-bright": {
+    "value": "Home: bright and minimal"
+  },
+  "agentPage.camera.kinds.home-cosy": {
+    "value": "Home: cosy"
+  },
+  "agentPage.camera.kinds.home-small": {
+    "value": "Home: small spaces"
+  },
+  "agentPage.camera.kinds.home-family": {
+    "value": "Home: family and pets"
+  },
+  "agentPage.camera.kinds.home-craft": {
+    "value": "Home: makers and artists"
+  },
+  "agentPage.camera.kinds.home-world": {
+    "value": "Home: around the world"
   },
   "agentPage.camera.scenes.office": {
     "value": "Home office"
@@ -16592,6 +16619,111 @@
   },
   "agentPage.camera.scenes.beach-dawn": {
     "value": "Beach hut at sunrise"
+  },
+  "agentPage.camera.scenes.h-rgb": {
+    "value": "Triple-monitor RGB rig"
+  },
+  "agentPage.camera.scenes.h-dark": {
+    "value": "Coder's dark room"
+  },
+  "agentPage.camera.scenes.h-trader": {
+    "value": "Trading desk at dawn"
+  },
+  "agentPage.camera.scenes.h-lab": {
+    "value": "Homelab in the spare room"
+  },
+  "agentPage.camera.scenes.h-stream": {
+    "value": "Streamer corner"
+  },
+  "agentPage.camera.scenes.h-ultra": {
+    "value": "Ultrawide and split keyboard"
+  },
+  "agentPage.camera.scenes.h-scandi": {
+    "value": "Scandinavian birch desk"
+  },
+  "agentPage.camera.scenes.h-stand": {
+    "value": "Standing desk by the window"
+  },
+  "agentPage.camera.scenes.h-loft": {
+    "value": "Concrete loft"
+  },
+  "agentPage.camera.scenes.h-white": {
+    "value": "Laptop on a white table"
+  },
+  "agentPage.camera.scenes.h-sunlit": {
+    "value": "Sunlit loft with skylight"
+  },
+  "agentPage.camera.scenes.h-nook": {
+    "value": "Armchair reading nook"
+  },
+  "agentPage.camera.scenes.h-fire": {
+    "value": "Living room with a fireplace"
+  },
+  "agentPage.camera.scenes.h-window": {
+    "value": "Window seat in the rain"
+  },
+  "agentPage.camera.scenes.h-vintage": {
+    "value": "Vintage study"
+  },
+  "agentPage.camera.scenes.h-cabin": {
+    "value": "Cottage desk, aurora outside"
+  },
+  "agentPage.camera.scenes.h-student": {
+    "value": "Cluttered student desk"
+  },
+  "agentPage.camera.scenes.h-studio": {
+    "value": "Small-apartment corner"
+  },
+  "agentPage.camera.scenes.h-cloffice": {
+    "value": "Desk in a closet"
+  },
+  "agentPage.camera.scenes.h-stairs": {
+    "value": "Desk under the stairs"
+  },
+  "agentPage.camera.scenes.h-dorm": {
+    "value": "Dorm room with a bunk bed"
+  },
+  "agentPage.camera.scenes.h-sofa": {
+    "value": "Laptop on the sofa"
+  },
+  "agentPage.camera.scenes.h-parent": {
+    "value": "Parent's desk with toys"
+  },
+  "agentPage.camera.scenes.h-dog": {
+    "value": "Desk with the dog's bed"
+  },
+  "agentPage.camera.scenes.h-cat": {
+    "value": "Cat on the desk"
+  },
+  "agentPage.camera.scenes.h-shed": {
+    "value": "Shed at the bottom of the garden"
+  },
+  "agentPage.camera.scenes.h-music": {
+    "value": "Musician's home studio"
+  },
+  "agentPage.camera.scenes.h-artist": {
+    "value": "Artist's desk"
+  },
+  "agentPage.camera.scenes.h-maker": {
+    "value": "Maker's bench"
+  },
+  "agentPage.camera.scenes.h-tatami": {
+    "value": "Tatami room, low desk"
+  },
+  "agentPage.camera.scenes.h-riad": {
+    "value": "Tiled room off a courtyard"
+  },
+  "agentPage.camera.scenes.h-greek": {
+    "value": "Whitewashed room by the sea"
+  },
+  "agentPage.camera.scenes.h-veranda": {
+    "value": "Veranda with a hammock"
+  },
+  "agentPage.camera.scenes.h-highrise": {
+    "value": "High-rise flat at night"
+  },
+  "agentPage.camera.scenes.h-van": {
+    "value": "Camper van desk"
   },
   "agentPage.work.cell.label": {
     "value": "How he works",
@@ -43103,24 +43235,6 @@
   "errors.call.agentNotMember": {
     "value": "{{agentName}} isn't in this channel, and only its owner or an admin can add it. Ask one of them to add it first."
   },
-  "errors.call.notIn": {
-    "value": "Join the call first to record it."
-  },
-  "errors.call.recording.forbidden": {
-    "value": "Your role can't record calls. An admin can allow it in Roles."
-  },
-  "errors.call.recording.busy": {
-    "value": "Recording can't start right now: too many calls are recording. Try again in a few minutes."
-  },
-  "errors.call.recording.storageUnsupported": {
-    "value": "Recording needs file storage that takes direct uploads. An admin can change it in Settings, Storage."
-  },
-  "errors.call.recording.storageFull": {
-    "value": "There's no room left in this workspace's files for a recording. Free some space in the Drive."
-  },
-  "errors.call.recording.off": {
-    "value": "Call recording isn't turned on here."
-  },
   "errors.call.removeForbidden": {
     "value": "Only owners and admins can take someone out of a call."
   },
@@ -43138,6 +43252,24 @@
   },
   "errors.call.personSelf": {
     "value": "You're in this call already."
+  },
+  "errors.call.notIn": {
+    "value": "Join the call first to record it."
+  },
+  "errors.call.recording.forbidden": {
+    "value": "Your role can't record calls. An admin can allow it in Roles."
+  },
+  "errors.call.recording.busy": {
+    "value": "Recording can't start right now: too many calls are recording. Try again in a few minutes."
+  },
+  "errors.call.recording.storageUnsupported": {
+    "value": "Recording needs file storage that takes direct uploads. An admin can change it in Settings, Storage."
+  },
+  "errors.call.recording.storageFull": {
+    "value": "There's no room left in this workspace's files for a recording. Free some space in the Drive."
+  },
+  "errors.call.recording.off": {
+    "value": "Call recording isn't turned on here."
   },
   "errors.surface.off": {
     "value": "Linking chat apps was turned off. Reload to see your settings as they are now."
@@ -64911,6 +65043,9 @@
   "call.tile.handRaised": {
     "value": "{{name}} raised a hand"
   },
+  "call.tile.handPlace": {
+    "value": "{{name}} raised a hand, number {{place}} in line"
+  },
   "call.tile.lowerHand": {
     "value": "Lower your hand"
   },
@@ -64958,6 +65093,9 @@
   },
   "call.roster.hand": {
     "value": "Hand raised"
+  },
+  "call.roster.handPlace": {
+    "value": "Hand raised, number {{place}} in line"
   },
   "call.roster.screen": {
     "value": "Sharing their screen"
@@ -65079,6 +65217,18 @@
   "call.voiceNumbered": {
     "value": "{{word}} {{n}}"
   },
+  "call.spoken.question": {
+    "value": "{{question}} You can answer in the chat."
+  },
+  "call.spoken.approval": {
+    "value": "I need your OK in the chat before I go on."
+  },
+  "call.spoken.input": {
+    "value": "I need something from you in the chat before I go on."
+  },
+  "call.spoken.failed": {
+    "value": "I couldn't finish that. Ask me again in a moment."
+  },
   "call.record": {
     "value": "Record"
   },
@@ -65157,18 +65307,6 @@
   "callRecording.failed.other": {
     "value": "The video couldn't be saved."
   },
-  "call.spoken.question": {
-    "value": "{{question}} You can answer in the chat."
-  },
-  "call.spoken.approval": {
-    "value": "I need your OK in the chat before I go on."
-  },
-  "call.spoken.input": {
-    "value": "I need something from you in the chat before I go on."
-  },
-  "call.spoken.failed": {
-    "value": "I couldn't finish that. Ask me again in a moment."
-  },
   "callRecap.title": {
     "value": "{{title}} ended"
   },
@@ -65226,12 +65364,6 @@
   "callRecap.readTranscript": {
     "value": "Read the transcript"
   },
-  "callRecap.recorded": {
-    "value": "Recorded"
-  },
-  "callRecap.watch": {
-    "value": "Watch"
-  },
   "callRecap.downloadText": {
     "value": "Download text"
   },
@@ -65246,5 +65378,11 @@
   },
   "callRecap.csvText": {
     "value": "Words"
+  },
+  "callRecap.recorded": {
+    "value": "Recorded"
+  },
+  "callRecap.watch": {
+    "value": "Watch"
   }
 }

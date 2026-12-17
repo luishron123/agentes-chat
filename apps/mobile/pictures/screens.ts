@@ -62,6 +62,8 @@ export type Shot = {
   sheet?: true;
   /** The walk starts the app again for it: a screen that reads its link only as it opens, after one of its route. */
   cold?: true;
+  /** Reached only from the shot before it (a first run's step over its first page): pictured in that shot's part. */
+  after?: true;
 };
 
 /** A route file pushed under the tabs (and, on the iPhone, in a section's sheet). */
@@ -799,7 +801,7 @@ const SU = inWorld("setting-up");
  */
 const FIRST_RUN: Shot[] = [
   N("Onboarding", "First run", "No workspace yet", "onboarding/index.tsx", "/onboarding"),
-  N("Onboarding", "First run", "Workspace name", "onboarding/[step].tsx", "/onboarding/name"),
+  { ...N("Onboarding", "First run", "Workspace name", "onboarding/[step].tsx", "/onboarding/name"), after: true },
   SU("Onboarding", "First run", "First agent's work", "onboarding/[step].tsx", "/onboarding/area"),
   SU("Onboarding", "First run", "Agent to make", "onboarding/[step].tsx", "/onboarding/agent"),
   SU(
@@ -955,6 +957,22 @@ const CALLS: Shot[] = [
     "Chat",
     "Call",
     "In it: agents speaking, thinking and listening",
+    "(app)/call/[callId].tsx",
+    `/call/${CALL_STAGE_ID}`,
+    "sheet",
+  ),
+  inWorld("call-hands")(
+    "Chat",
+    "Call",
+    "Raised hands: the pixel hand on camera, camera off and a person, each with its place in line",
+    "(app)/call/[callId].tsx",
+    `/call/${CALL_STAGE_ID}`,
+    "sheet",
+  ),
+  inWorld("call-office")(
+    "Chat",
+    "Call",
+    "A shared office: Ada at Atlas's desk, her own chair empty",
     "(app)/call/[callId].tsx",
     `/call/${CALL_STAGE_ID}`,
     "sheet",

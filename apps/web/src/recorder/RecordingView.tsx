@@ -256,20 +256,27 @@ export function RecordingView({
   );
 }
 
-/** The providers the view needs, and nothing that reaches the server but the recorder's own client. */
+/** The recorder's API client: it reaches nothing but the recorder's own routes. */
+export const recorderApi = (client: RecorderClient) => createApiClient({ fetch: client.fetch });
+
+/**
+ * The providers the view needs, and nothing that reaches the server but the recorder's own client. Seed the session
+ * into `queryClient` (`seedRecorderSession`) before each render: a seeding hook here would be a side effect in render,
+ * which the build's compiler is free to drop.
+ */
 export function RecordingViewRoot({
   session,
   client,
+  api,
   queryClient,
   onSession,
 }: {
   session: RecorderSession;
   client: RecorderClient;
+  api: ReturnType<typeof createApiClient>;
   queryClient: QueryClient;
   onSession: () => void;
 }) {
-  const api = useMemo(() => createApiClient({ fetch: client.fetch }), [client]);
-  useMemo(() => seedRecorderSession(queryClient, api, session), [queryClient, api, session]);
   return (
     <QueryClientProvider client={queryClient}>
       <ApiProvider client={api}>

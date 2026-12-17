@@ -38,6 +38,7 @@ import { SPACE } from "@/ui/rhythm";
 import { Face } from "../shared/Face";
 import { LoadFailed } from "../shared/FirstUse";
 import { useDirectory, useMeId, useOrgId } from "../shared/hooks";
+import { agentLook } from "../shared/logic";
 import { pickOne, showActionSheet } from "../shared/PickerSheet";
 import { CallWorkView, useStageWork } from "./CallWork";
 import { useCallPlace, useJoinCall } from "./entry";
@@ -47,6 +48,7 @@ import {
   callerOf,
   identityOf,
   inCall,
+  officeViewsOf,
   ringsHere,
   stageTiles,
   type Tile,
@@ -54,6 +56,7 @@ import {
   tileActions,
   tilesOf,
   voiceBackOn,
+  walksKey,
 } from "./logic";
 import { CallTile, RoundControl } from "./parts";
 import { useCall, useCalls } from "./queries";
@@ -306,6 +309,22 @@ function Stage({ session, call }: { session: CallSession; call: CallView | undef
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [tipFor, setTipFor] = useState<string | null>(null);
   const tiles = useMemo(() => tilesOf(call, session.members, meId), [call, session.members, meId]);
+  // Shared offices on camera: rebuilt only when a walk, a room or who speaks changes, not on every face event.
+  const walks = walksKey(session.faces);
+  const offices = useMemo(
+    () =>
+      officeViewsOf(
+        tiles,
+        (x) => {
+          const agent = dir.anyAgent(x.id);
+          return { scene: x.scene ?? agent?.cameraScene, color: agentLook(agent).color };
+        },
+        JSON.parse(walks),
+        call ? Date.parse(call.startedAt) : 0,
+      ),
+    [tiles, walks, dir, call],
+  );
+  const hands = raisedHands(tiles).map((x) => x.identity);
   const work = useStageWork(useStageLinger(call));
   // The tiles as big as the stage allows, six at most: a "+N" tile stands for the rest.
   const { shown, more } = useMemo(() => stageTiles(tiles), [tiles]);
@@ -431,7 +450,12 @@ function Stage({ session, call }: { session: CallSession; call: CallView | undef
   const people = async () => {
     markActive();
     const row = (tile: Tile, section: string, key: string) => {
-      const sub = [tile.kind === "agent" ? t("call.page.agent") : null, tile.muted ? t("call.micOff") : null]
+      const place = key.startsWith("hand:") ? hands.indexOf(tile.identity) + 1 : 0;
+      const sub = [
+        place ? t("call.roster.handPlace", { place }) : null,
+        tile.kind === "agent" ? t("call.page.agent") : null,
+        tile.muted ? t("call.micOff") : null,
+      ]
         .filter(Boolean)
         .join(", ");
       return {
@@ -516,6 +540,8 @@ function Stage({ session, call }: { session: CallSession; call: CallView | undef
       onCapped={setTipFor}
       onMenu={() => tileMenu(tile)}
       onWatch={(agentId) => router.push(`/computer/${agentId}`)}
+      handPlace={hands.indexOf(tile.identity) + 1}
+      office={offices.get(tile.identity) ?? null}
     />
   );
   const tipName = tipFor ? (dir.anyAgent(tipFor)?.name ?? "") : "";

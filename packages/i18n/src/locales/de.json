@@ -6666,6 +6666,8 @@
     "camera": {
       "title": "Kamera",
       "sub": "Der Raum, in dem {{name}} in Anrufen vor der Kamera sitzt.",
+      "shareOffice": "Ein Büro mit dem Team teilen",
+      "shareOfficeSub": "Ist der Raum ein Büro, sitzt {{name}} mit Teammitgliedern zusammen, die ebenfalls in Büros sind, und sie sehen sich gegenseitig vor der Kamera.",
       "kinds": {
         "home": "Zuhause",
         "offices": "Büros",
@@ -6674,7 +6676,14 @@
         "moving": "Unterwegs",
         "outside": "Draußen",
         "far": "Weit weg",
-        "weather": "Wetter und Tageszeit"
+        "weather": "Wetter und Tageszeit",
+        "home-gear": "Zuhause: Bildschirme und Technik",
+        "home-bright": "Zuhause: hell und minimalistisch",
+        "home-cosy": "Zuhause: gemütlich",
+        "home-small": "Zuhause: kleine Räume",
+        "home-family": "Zuhause: Familie und Haustiere",
+        "home-craft": "Zuhause: Kreative und Bastler",
+        "home-world": "Zuhause: rund um die Welt"
       },
       "scenes": {
         "office": "Homeoffice",
@@ -6732,7 +6741,42 @@
         "library-night": "Bibliothek bei Nacht",
         "corner-night": "Eckbüro bei Nacht",
         "train-night": "Zug bei Nacht",
-        "beach-dawn": "Strandhütte bei Sonnenaufgang"
+        "beach-dawn": "Strandhütte bei Sonnenaufgang",
+        "h-rgb": "RGB-Setup mit drei Monitoren",
+        "h-dark": "Dunkles Zimmer eines Programmierers",
+        "h-trader": "Trading-Tisch im Morgengrauen",
+        "h-lab": "Homelab im Gästezimmer",
+        "h-stream": "Streamer-Ecke",
+        "h-ultra": "Ultrawide und geteilte Tastatur",
+        "h-scandi": "Skandinavischer Birkenschreibtisch",
+        "h-stand": "Stehpult am Fenster",
+        "h-loft": "Betonloft",
+        "h-white": "Laptop auf einem weißen Tisch",
+        "h-sunlit": "Sonniges Loft mit Oberlicht",
+        "h-nook": "Leseecke mit Sessel",
+        "h-fire": "Wohnzimmer mit Kamin",
+        "h-window": "Fensterbank im Regen",
+        "h-vintage": "Vintage-Arbeitszimmer",
+        "h-cabin": "Hüttenschreibtisch, draußen Polarlicht",
+        "h-student": "Unordentlicher Studentenschreibtisch",
+        "h-studio": "Ecke einer kleinen Wohnung",
+        "h-cloffice": "Schreibtisch im Schrank",
+        "h-stairs": "Schreibtisch unter der Treppe",
+        "h-dorm": "Wohnheimzimmer mit Etagenbett",
+        "h-sofa": "Laptop auf dem Sofa",
+        "h-parent": "Elternschreibtisch mit Spielzeug",
+        "h-dog": "Schreibtisch mit dem Hundekorb",
+        "h-cat": "Katze auf dem Schreibtisch",
+        "h-shed": "Gartenhaus am Ende des Gartens",
+        "h-music": "Heimstudio eines Musikers",
+        "h-artist": "Künstlertisch",
+        "h-maker": "Werkbank eines Makers",
+        "h-tatami": "Tatami-Raum, niedriger Tisch",
+        "h-riad": "Gefliester Raum am Innenhof",
+        "h-greek": "Weiß getünchtes Zimmer am Meer",
+        "h-veranda": "Veranda mit Hängematte",
+        "h-highrise": "Hochhauswohnung bei Nacht",
+        "h-van": "Schreibtisch im Campervan"
       }
     },
     "work": {
@@ -17661,6 +17705,12 @@
       "unavailable": "Anrufe sind in diesem Workspace gerade nicht eingeschaltet. Lade neu, um ihn so zu sehen, wie er jetzt ist.",
       "agentNotHere": "Nur der eigene Agent dieser Unterhaltung kommt in ihren Anruf. Rufe andere Agenten in ihren eigenen Unterhaltungen an.",
       "agentNotMember": "{{agentName}} ist nicht in diesem Kanal, und nur der Besitzer oder ein Admin kann ihn hinzufügen. Bitte einen von ihnen, ihn zuerst hinzuzufügen.",
+      "removeForbidden": "Nur Besitzer und Admins können jemanden aus einem Anruf nehmen.",
+      "removeSelf": "Um den Anruf selbst zu verlassen, tippe auf Verlassen.",
+      "muteForbidden": "Nur Besitzer und Admins können das Mikrofon einer anderen Person ausschalten.",
+      "personNotHere": "Nur die Personen dieser Unterhaltung nehmen an ihrem Anruf teil. Ruf alle anderen aus einem gemeinsamen Kanal an.",
+      "personNotMember": "{{personName}} ist nicht in diesem Kanal, und nur seine Ersteller oder ein Admin können Personen hinzufügen. Bitte eine dieser Personen, {{personName}} zuerst hinzuzufügen.",
+      "personSelf": "Du bist schon in diesem Anruf.",
       "notIn": "Tritt zuerst dem Anruf bei, um ihn aufzuzeichnen.",
       "recording": {
         "forbidden": "Deine Rolle darf keine Anrufe aufzeichnen. Ein Admin kann es unter Rollen erlauben.",
@@ -17668,13 +17718,7 @@
         "storageUnsupported": "Zum Aufzeichnen braucht es einen Dateispeicher, der direkte Uploads annimmt. Ein Admin kann das unter Einstellungen, Speicher ändern.",
         "storageFull": "In den Dateien dieses Workspace ist kein Platz mehr für eine Aufzeichnung. Mach im Drive etwas Platz frei.",
         "off": "Die Aufzeichnung von Anrufen ist hier nicht eingeschaltet."
-      },
-      "removeForbidden": "Nur Besitzer und Admins können jemanden aus einem Anruf nehmen.",
-      "removeSelf": "Um den Anruf selbst zu verlassen, tippe auf Verlassen.",
-      "muteForbidden": "Nur Besitzer und Admins können das Mikrofon einer anderen Person ausschalten.",
-      "personNotHere": "Nur die Personen dieser Unterhaltung nehmen an ihrem Anruf teil. Ruf alle anderen aus einem gemeinsamen Kanal an.",
-      "personNotMember": "{{personName}} ist nicht in diesem Kanal, und nur seine Ersteller oder ein Admin können Personen hinzufügen. Bitte eine dieser Personen, {{personName}} zuerst hinzuzufügen.",
-      "personSelf": "Du bist schon in diesem Anruf."
+      }
     },
     "surface": {
       "off": "Das Verknüpfen von Chat-Apps wurde ausgeschaltet. Lade neu, um deine Einstellungen im aktuellen Stand zu sehen.",
@@ -26628,6 +26672,7 @@
     "tile": {
       "actions": "Aktionen für {{name}}",
       "handRaised": "{{name}} hat die Hand gehoben",
+      "handPlace": "{{name}} hat die Hand gehoben, Nummer {{place}} in der Reihe",
       "lowerHand": "Hand senken",
       "stopSpeaking": "Nicht mehr sprechen lassen",
       "letSpeak": "Wieder sprechen lassen",
@@ -26646,6 +26691,7 @@
     "cameraOf": "Kamera von {{name}}: {{scene}}",
     "roster": {
       "hand": "Hand gehoben",
+      "handPlace": "Hand gehoben, Nummer {{place}} in der Reihe",
       "screen": "Teilt den Bildschirm",
       "camera": "Kamera an",
       "silenced": "Für dich stummgeschaltet",
@@ -26697,6 +26743,12 @@
       "bold": "Kräftig"
     },
     "voiceNumbered": "{{word}} {{n}}",
+    "spoken": {
+      "question": "{{question}} Du kannst im Chat antworten.",
+      "approval": "Ich brauche dein OK im Chat, bevor ich weitermache.",
+      "input": "Ich brauche etwas von dir im Chat, bevor ich weitermache.",
+      "failed": "Das konnte ich nicht fertigstellen. Frag mich gleich noch einmal."
+    },
     "record": "Aufzeichnen",
     "stopRecording": "Aufzeichnung stoppen",
     "recording": "Aufzeichnung läuft",
@@ -26716,12 +26768,6 @@
       "recorder": "Aufzeichnung gestoppt: Beim Aufzeichnen ist ein Problem aufgetreten. Drück auf Aufzeichnen, um eine neue zu starten.",
       "disk": "Aufzeichnung gestoppt: Der Aufzeichnungsserver hat keinen Platz mehr. Versuch es in ein paar Minuten noch einmal.",
       "ongoing": "Dieser Anruf wird aufgezeichnet"
-    },
-    "spoken": {
-      "question": "{{question}} Du kannst im Chat antworten.",
-      "approval": "Ich brauche dein OK im Chat, bevor ich weitermache.",
-      "input": "Ich brauche etwas von dir im Chat, bevor ich weitermache.",
-      "failed": "Das konnte ich nicht fertigstellen. Frag mich gleich noch einmal."
     }
   },
   "callRecording": {
@@ -26758,12 +26804,12 @@
     "writing": "Zusammenfassung wird geschrieben",
     "failed": "Die Zusammenfassung konnte nicht geschrieben werden",
     "readTranscript": "Transkript lesen",
-    "recorded": "Aufgezeichnet",
-    "watch": "Ansehen",
     "downloadText": "Text herunterladen",
     "downloadCsv": "CSV herunterladen",
     "csvTime": "Zeit",
     "csvSpeaker": "Wer",
-    "csvText": "Gesagt"
+    "csvText": "Gesagt",
+    "recorded": "Aufgezeichnet",
+    "watch": "Ansehen"
   }
 }

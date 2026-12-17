@@ -7496,6 +7496,10 @@ export const en = {
     camera: {
       title: "Camera",
       sub: "The room {{name}} shows on camera in calls.",
+      /** A switch: agents of one channel or team whose rooms are offices sit in one office on camera in calls. */
+      shareOffice: "Share an office with teammates",
+      shareOfficeSub:
+        "When the room is an office, {{name}} sits with teammates in offices too, and they see each other on camera.",
       /** The rooms' groups in the picker. */
       kinds: {
         home: "Home",
@@ -7506,6 +7510,13 @@ export const en = {
         outside: "Out there",
         far: "Far away",
         weather: "Weather and time",
+        "home-gear": "Home: screens and gear",
+        "home-bright": "Home: bright and minimal",
+        "home-cosy": "Home: cosy",
+        "home-small": "Home: small spaces",
+        "home-family": "Home: family and pets",
+        "home-craft": "Home: makers and artists",
+        "home-world": "Home: around the world",
       },
       /** Each room's name, under its live preview and in the tile's label. */
       scenes: {
@@ -7565,6 +7576,41 @@ export const en = {
         "corner-night": "Corner office at night",
         "train-night": "Train at night",
         "beach-dawn": "Beach hut at sunrise",
+        "h-rgb": "Triple-monitor RGB rig",
+        "h-dark": "Coder's dark room",
+        "h-trader": "Trading desk at dawn",
+        "h-lab": "Homelab in the spare room",
+        "h-stream": "Streamer corner",
+        "h-ultra": "Ultrawide and split keyboard",
+        "h-scandi": "Scandinavian birch desk",
+        "h-stand": "Standing desk by the window",
+        "h-loft": "Concrete loft",
+        "h-white": "Laptop on a white table",
+        "h-sunlit": "Sunlit loft with skylight",
+        "h-nook": "Armchair reading nook",
+        "h-fire": "Living room with a fireplace",
+        "h-window": "Window seat in the rain",
+        "h-vintage": "Vintage study",
+        "h-cabin": "Cottage desk, aurora outside",
+        "h-student": "Cluttered student desk",
+        "h-studio": "Small-apartment corner",
+        "h-cloffice": "Desk in a closet",
+        "h-stairs": "Desk under the stairs",
+        "h-dorm": "Dorm room with a bunk bed",
+        "h-sofa": "Laptop on the sofa",
+        "h-parent": "Parent's desk with toys",
+        "h-dog": "Desk with the dog's bed",
+        "h-cat": "Cat on the desk",
+        "h-shed": "Shed at the bottom of the garden",
+        "h-music": "Musician's home studio",
+        "h-artist": "Artist's desk",
+        "h-maker": "Maker's bench",
+        "h-tatami": "Tatami room, low desk",
+        "h-riad": "Tiled room off a courtyard",
+        "h-greek": "Whitewashed room by the sea",
+        "h-veranda": "Veranda with a hammock",
+        "h-highrise": "High-rise flat at night",
+        "h-van": "Camper van desk",
       },
     },
     work: {
@@ -28730,6 +28776,8 @@ export const en = {
     tile: {
       actions: "Actions for {{name}}",
       handRaised: "{{name}} raised a hand",
+      /** The raised hand's mark, with its place in the line of raised hands. */
+      handPlace: "{{name}} raised a hand, number {{place}} in line",
       lowerHand: "Lower your hand",
       stopSpeaking: "Stop speaking",
       letSpeak: "Let speak again",
@@ -28755,6 +28803,8 @@ export const en = {
     /** The small marks on someone in the sidebar's roster under a voice channel (their tooltips). */
     roster: {
       hand: "Hand raised",
+      /** A roster row's raised hand, with its place in the line of raised hands. */
+      handPlace: "Hand raised, number {{place}} in line",
       screen: "Sharing their screen",
       camera: "Camera on",
       silenced: "Muted for you",

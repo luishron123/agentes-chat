@@ -6893,6 +6893,8 @@
     "camera": {
       "title": "Caméra",
       "sub": "Le décor où {{name}} apparaît à la caméra pendant les appels.",
+      "shareOffice": "Partager un bureau avec l'équipe",
+      "shareOfficeSub": "Quand la pièce est un bureau, {{name}} s'installe avec les coéquipiers qui sont aussi dans des bureaux, et ils se voient à la caméra.",
       "kinds": {
         "home": "Maison",
         "offices": "Bureaux",
@@ -6901,7 +6903,14 @@
         "moving": "En route",
         "outside": "Dehors",
         "far": "Très loin",
-        "weather": "Météo et heure"
+        "weather": "Météo et heure",
+        "home-gear": "Maison : écrans et matériel",
+        "home-bright": "Maison : claire et minimaliste",
+        "home-cosy": "Maison : cosy",
+        "home-small": "Maison : petits espaces",
+        "home-family": "Maison : famille et animaux",
+        "home-craft": "Maison : artistes et créateurs",
+        "home-world": "Maison : autour du monde"
       },
       "scenes": {
         "office": "Bureau à la maison",
@@ -6959,7 +6968,42 @@
         "library-night": "Bibliothèque la nuit",
         "corner-night": "Bureau d'angle la nuit",
         "train-night": "Train de nuit",
-        "beach-dawn": "Cabane de plage au lever du soleil"
+        "beach-dawn": "Cabane de plage au lever du soleil",
+        "h-rgb": "Setup RGB à trois écrans",
+        "h-dark": "Chambre sombre de développeur",
+        "h-trader": "Bureau de trader à l'aube",
+        "h-lab": "Homelab dans la chambre d'amis",
+        "h-stream": "Coin de streamer",
+        "h-ultra": "Écran ultra-large et clavier séparé",
+        "h-scandi": "Bureau scandinave en bouleau",
+        "h-stand": "Bureau debout près de la fenêtre",
+        "h-loft": "Loft en béton",
+        "h-white": "Portable sur une table blanche",
+        "h-sunlit": "Loft ensoleillé sous un puits de lumière",
+        "h-nook": "Coin lecture avec fauteuil",
+        "h-fire": "Salon avec cheminée",
+        "h-window": "Banquette de fenêtre sous la pluie",
+        "h-vintage": "Bureau vintage",
+        "h-cabin": "Bureau de chalet, aurore dehors",
+        "h-student": "Bureau d'étudiant en désordre",
+        "h-studio": "Coin d'un petit appartement",
+        "h-cloffice": "Bureau dans un placard",
+        "h-stairs": "Bureau sous l'escalier",
+        "h-dorm": "Chambre de résidence avec lits superposés",
+        "h-sofa": "Portable sur le canapé",
+        "h-parent": "Bureau de parent avec des jouets",
+        "h-dog": "Bureau avec le panier du chien",
+        "h-cat": "Chat sur le bureau",
+        "h-shed": "Cabane au fond du jardin",
+        "h-music": "Home studio de musicien",
+        "h-artist": "Table d'artiste",
+        "h-maker": "Établi de maker",
+        "h-tatami": "Pièce à tatamis, table basse",
+        "h-riad": "Pièce carrelée sur un patio",
+        "h-greek": "Chambre blanchie à la chaux au bord de la mer",
+        "h-veranda": "Véranda avec un hamac",
+        "h-highrise": "Appartement en hauteur la nuit",
+        "h-van": "Bureau dans un van aménagé"
       }
     },
     "work": {
@@ -18247,6 +18291,12 @@
       "unavailable": "Les appels ne sont pas activés dans cet espace de travail pour le moment. Rechargez pour le voir tel qu'il est maintenant.",
       "agentNotHere": "Seul l'agent de cette conversation rejoint son appel. Appelez les autres agents depuis leurs propres conversations.",
       "agentNotMember": "{{agentName}} n'est pas dans ce canal, et seul son propriétaire ou un admin peut l'ajouter. Demandez à l'un d'eux de l'ajouter d'abord.",
+      "removeForbidden": "Seuls les propriétaires et les admins peuvent retirer quelqu'un d'un appel.",
+      "removeSelf": "Pour quitter l'appel vous-même, appuyez sur Quitter.",
+      "muteForbidden": "Seuls les propriétaires et les admins peuvent couper le micro de quelqu'un d'autre.",
+      "personNotHere": "Seules les personnes de cette conversation rejoignent son appel. Appelez les autres depuis un canal que vous partagez.",
+      "personNotMember": "{{personName}} n'est pas dans ce canal, et seuls son créateur ou un admin peuvent y ajouter des personnes. Demandez à l'un d'eux d'ajouter {{personName}} d'abord.",
+      "personSelf": "Vous êtes déjà dans cet appel.",
       "notIn": "Rejoins d'abord l'appel pour l'enregistrer.",
       "recording": {
         "forbidden": "Ton rôle ne peut pas enregistrer les appels. Un admin peut l'autoriser dans Rôles.",
@@ -18254,13 +18304,7 @@
         "storageUnsupported": "L'enregistrement a besoin d'un stockage de fichiers qui accepte les envois directs. Un admin peut le changer dans Paramètres, Stockage.",
         "storageFull": "Il n'y a plus de place dans les fichiers de ce workspace pour un enregistrement. Libère de l'espace dans le Drive.",
         "off": "L'enregistrement des appels n'est pas activé ici."
-      },
-      "removeForbidden": "Seuls les propriétaires et les admins peuvent retirer quelqu'un d'un appel.",
-      "removeSelf": "Pour quitter l'appel vous-même, appuyez sur Quitter.",
-      "muteForbidden": "Seuls les propriétaires et les admins peuvent couper le micro de quelqu'un d'autre.",
-      "personNotHere": "Seules les personnes de cette conversation rejoignent son appel. Appelez les autres depuis un canal que vous partagez.",
-      "personNotMember": "{{personName}} n'est pas dans ce canal, et seuls son créateur ou un admin peuvent y ajouter des personnes. Demandez à l'un d'eux d'ajouter {{personName}} d'abord.",
-      "personSelf": "Vous êtes déjà dans cet appel."
+      }
     },
     "surface": {
       "off": "La liaison des apps de chat a été désactivée. Rechargez pour voir vos paramètres tels qu'ils sont maintenant.",
@@ -27462,6 +27506,7 @@
     "tile": {
       "actions": "Actions pour {{name}}",
       "handRaised": "{{name}} a levé la main",
+      "handPlace": "{{name}} a levé la main, numéro {{place}} dans la file",
       "lowerHand": "Baisser la main",
       "stopSpeaking": "Ne plus laisser parler",
       "letSpeak": "Laisser parler à nouveau",
@@ -27480,6 +27525,7 @@
     "cameraOf": "Caméra de {{name}} : {{scene}}",
     "roster": {
       "hand": "Main levée",
+      "handPlace": "Main levée, numéro {{place}} dans la file",
       "screen": "Partage son écran",
       "camera": "Caméra allumée",
       "silenced": "Coupé pour vous",
@@ -27531,6 +27577,12 @@
       "bold": "Affirmée"
     },
     "voiceNumbered": "{{word}} {{n}}",
+    "spoken": {
+      "question": "{{question}} Tu peux répondre dans le chat.",
+      "approval": "J'ai besoin de ton accord dans le chat avant de continuer.",
+      "input": "J'ai besoin de quelque chose de ta part dans le chat avant de continuer.",
+      "failed": "Je n'ai pas pu terminer. Redemande-moi dans un instant."
+    },
     "record": "Enregistrer",
     "stopRecording": "Arrêter l'enregistrement",
     "recording": "Enregistrement",
@@ -27550,12 +27602,6 @@
       "recorder": "Enregistrement arrêté : l'enregistreur a eu un problème. Appuie sur Enregistrer pour en lancer un autre.",
       "disk": "Enregistrement arrêté : le serveur d'enregistrement n'a plus de place. Réessaie dans quelques minutes.",
       "ongoing": "Cet appel est enregistré"
-    },
-    "spoken": {
-      "question": "{{question}} Tu peux répondre dans le chat.",
-      "approval": "J'ai besoin de ton accord dans le chat avant de continuer.",
-      "input": "J'ai besoin de quelque chose de ta part dans le chat avant de continuer.",
-      "failed": "Je n'ai pas pu terminer. Redemande-moi dans un instant."
     }
   },
   "callRecording": {
@@ -27594,12 +27640,12 @@
     "writing": "Rédaction du résumé",
     "failed": "Le résumé n'a pas pu être rédigé",
     "readTranscript": "Lire la transcription",
-    "recorded": "Enregistré",
-    "watch": "Regarder",
     "downloadText": "Télécharger le texte",
     "downloadCsv": "Télécharger le CSV",
     "csvTime": "Heure",
     "csvSpeaker": "Qui parle",
-    "csvText": "Propos"
+    "csvText": "Propos",
+    "recorded": "Enregistré",
+    "watch": "Regarder"
   }
 }

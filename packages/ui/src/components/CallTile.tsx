@@ -4,6 +4,7 @@ import type { AgentColorName } from "../agent/engine.js";
 import { cx } from "../cx";
 import { Icon } from "../icons/Icon";
 import { AgentAura } from "./Aura";
+import { HandChip } from "./PixelHand";
 import { PixelSpinner } from "./PixelSpinner";
 
 /**
@@ -40,8 +41,12 @@ export interface CallTileProps extends HTMLAttributes<HTMLDivElement> {
   dropped?: { words: string; trying: boolean };
   /** Turned down on this device only ("Mute for me"): a speaker-off mark beside the name, these words its tip. */
   silenced?: string;
-  /** A raised hand: the hand's mark at the tile's top, these words its name ("Hand raised"). */
+  /** A raised hand: the hand's mark at the tile's top, these words its name ("Hand raised, first"). */
   hand?: string;
+  /** The raised hand's place in line, on its mark. */
+  handPlace?: number;
+  /** The hand's tones: an agent's own color; left out, a person's amber. */
+  handColor?: AgentColorName;
   /** What sits in the tile's top corner: its ⋯ (shown on hover and focus, always on a touch screen). */
   actions?: ReactNode;
 }
@@ -65,6 +70,8 @@ export function CallTile({
   dropped,
   silenced,
   hand,
+  handPlace,
+  handColor,
   actions,
   className,
   style,
@@ -106,13 +113,7 @@ export function CallTile({
       )}
       {(hand || actions) && (
         <div className="ac-call-tile__top">
-          {hand ? (
-            <span className="ac-call-tile__hand" role="img" aria-label={hand} title={hand}>
-              <Icon name="hand" size={16} />
-            </span>
-          ) : (
-            <span />
-          )}
+          {hand ? <HandChip label={hand} place={handPlace} color={handColor} /> : <span />}
           {actions && <span className="ac-call-tile__actions">{actions}</span>}
         </div>
       )}

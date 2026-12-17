@@ -6415,6 +6415,8 @@
     "camera": {
       "title": "Kamera",
       "sub": "Ruangan tempat {{name}} tampil di kamera saat panggilan.",
+      "shareOffice": "Berbagi kantor dengan tim",
+      "shareOfficeSub": "Saat ruangannya kantor, {{name}} duduk bersama rekan tim yang juga di kantor, dan mereka saling terlihat di kamera.",
       "kinds": {
         "home": "Rumah",
         "offices": "Kantor",
@@ -6423,7 +6425,14 @@
         "moving": "Dalam perjalanan",
         "outside": "Di luar",
         "far": "Jauh sekali",
-        "weather": "Cuaca dan waktu"
+        "weather": "Cuaca dan waktu",
+        "home-gear": "Rumah: layar dan perlengkapan",
+        "home-bright": "Rumah: terang dan minimalis",
+        "home-cosy": "Rumah: nyaman",
+        "home-small": "Rumah: ruang kecil",
+        "home-family": "Rumah: keluarga dan hewan",
+        "home-craft": "Rumah: pembuat dan seniman",
+        "home-world": "Rumah: di seluruh dunia"
       },
       "scenes": {
         "office": "Kantor di rumah",
@@ -6481,7 +6490,42 @@
         "library-night": "Perpustakaan malam hari",
         "corner-night": "Kantor sudut malam hari",
         "train-night": "Kereta malam hari",
-        "beach-dawn": "Gubuk pantai saat matahari terbit"
+        "beach-dawn": "Gubuk pantai saat matahari terbit",
+        "h-rgb": "Setup RGB tiga monitor",
+        "h-dark": "Kamar gelap programmer",
+        "h-trader": "Meja trader saat fajar",
+        "h-lab": "Homelab di kamar kosong",
+        "h-stream": "Pojok streamer",
+        "h-ultra": "Ultrawide dan keyboard terbelah",
+        "h-scandi": "Meja birch Skandinavia",
+        "h-stand": "Meja berdiri dekat jendela",
+        "h-loft": "Loft beton",
+        "h-white": "Laptop di meja putih",
+        "h-sunlit": "Loft cerah dengan jendela atap",
+        "h-nook": "Pojok baca dengan kursi santai",
+        "h-fire": "Ruang keluarga dengan perapian",
+        "h-window": "Bangku jendela saat hujan",
+        "h-vintage": "Ruang kerja vintage",
+        "h-cabin": "Meja di pondok, aurora di luar",
+        "h-student": "Meja mahasiswa yang berantakan",
+        "h-studio": "Pojok apartemen kecil",
+        "h-cloffice": "Meja di dalam lemari",
+        "h-stairs": "Meja di bawah tangga",
+        "h-dorm": "Kamar asrama dengan ranjang susun",
+        "h-sofa": "Laptop di sofa",
+        "h-parent": "Meja orang tua dengan mainan",
+        "h-dog": "Meja dengan tempat tidur anjing",
+        "h-cat": "Kucing di atas meja",
+        "h-shed": "Gudang di ujung kebun",
+        "h-music": "Studio rumahan musisi",
+        "h-artist": "Meja seniman",
+        "h-maker": "Meja kerja maker",
+        "h-tatami": "Ruang tatami, meja rendah",
+        "h-riad": "Ruang berubin di tepi halaman",
+        "h-greek": "Kamar bercat kapur di tepi laut",
+        "h-veranda": "Beranda dengan hammock",
+        "h-highrise": "Apartemen tinggi di malam hari",
+        "h-van": "Meja di van kemah"
       }
     },
     "work": {
@@ -17071,6 +17115,12 @@
       "unavailable": "Panggilan belum diaktifkan di workspace ini sekarang. Muat ulang untuk melihat keadaannya sekarang.",
       "agentNotHere": "Hanya agen percakapan ini yang bergabung ke panggilannya. Panggil agen lain dari percakapan mereka sendiri.",
       "agentNotMember": "{{agentName}} tidak ada di channel ini, dan hanya pemiliknya atau admin yang bisa menambahkannya. Minta salah satu dari mereka menambahkannya dulu.",
+      "removeForbidden": "Hanya pemilik dan admin yang bisa mengeluarkan orang dari panggilan.",
+      "removeSelf": "Untuk keluar sendiri dari panggilan, ketuk Keluar.",
+      "muteForbidden": "Hanya pemilik dan admin yang bisa mematikan mikrofon orang lain.",
+      "personNotHere": "Hanya orang di percakapan ini yang bergabung ke panggilannya. Panggil orang lain dari kanal yang sama-sama kalian ikuti.",
+      "personNotMember": "{{personName}} tidak ada di kanal ini, dan hanya pembuatnya atau admin yang bisa menambahkan orang. Minta salah satu dari mereka menambahkan {{personName}} dulu.",
+      "personSelf": "Kamu sudah ada di panggilan ini.",
       "notIn": "Gabung ke panggilan dulu untuk merekamnya.",
       "recording": {
         "forbidden": "Peranmu tidak bisa merekam panggilan. Admin bisa mengizinkannya di Peran.",
@@ -17078,13 +17128,7 @@
         "storageUnsupported": "Rekaman butuh penyimpanan file yang menerima unggahan langsung. Admin bisa mengubahnya di Pengaturan, Penyimpanan.",
         "storageFull": "Tidak ada ruang lagi di file workspace ini untuk rekaman. Kosongkan ruang di Drive.",
         "off": "Perekaman panggilan belum dinyalakan di sini."
-      },
-      "removeForbidden": "Hanya pemilik dan admin yang bisa mengeluarkan orang dari panggilan.",
-      "removeSelf": "Untuk keluar sendiri dari panggilan, ketuk Keluar.",
-      "muteForbidden": "Hanya pemilik dan admin yang bisa mematikan mikrofon orang lain.",
-      "personNotHere": "Hanya orang di percakapan ini yang bergabung ke panggilannya. Panggil orang lain dari kanal yang sama-sama kalian ikuti.",
-      "personNotMember": "{{personName}} tidak ada di kanal ini, dan hanya pembuatnya atau admin yang bisa menambahkan orang. Minta salah satu dari mereka menambahkan {{personName}} dulu.",
-      "personSelf": "Kamu sudah ada di panggilan ini."
+      }
     },
     "surface": {
       "off": "Penautan aplikasi chat sudah dimatikan. Muat ulang untuk melihat pengaturanmu yang sekarang.",
@@ -25946,6 +25990,7 @@
     "tile": {
       "actions": "Tindakan untuk {{name}}",
       "handRaised": "{{name}} mengangkat tangan",
+      "handPlace": "{{name}} mengangkat tangan, nomor {{place}} dalam antrean",
       "lowerHand": "Turunkan tangan",
       "stopSpeaking": "Hentikan bicaranya",
       "letSpeak": "Izinkan bicara lagi",
@@ -25964,6 +26009,7 @@
     "cameraOf": "Kamera {{name}}: {{scene}}",
     "roster": {
       "hand": "Angkat tangan",
+      "handPlace": "Tangan terangkat, nomor {{place}} dalam antrean",
       "screen": "Membagikan layar",
       "camera": "Kamera menyala",
       "silenced": "Dibisukan untuk Anda",
@@ -26015,6 +26061,12 @@
       "bold": "Kuat"
     },
     "voiceNumbered": "{{word}} {{n}}",
+    "spoken": {
+      "question": "{{question}} Kamu bisa menjawab di chat.",
+      "approval": "Aku perlu persetujuanmu di chat sebelum lanjut.",
+      "input": "Aku perlu sesuatu darimu di chat sebelum lanjut.",
+      "failed": "Aku tidak bisa menyelesaikannya. Minta lagi sebentar lagi, ya."
+    },
     "record": "Rekam",
     "stopRecording": "Hentikan rekaman",
     "recording": "Merekam",
@@ -26034,12 +26086,6 @@
       "recorder": "Rekaman berhenti: perekam mengalami masalah. Tekan Rekam untuk memulai rekaman baru.",
       "disk": "Rekaman berhenti: server rekaman kehabisan ruang. Coba lagi beberapa menit lagi.",
       "ongoing": "Panggilan ini sedang direkam"
-    },
-    "spoken": {
-      "question": "{{question}} Kamu bisa menjawab di chat.",
-      "approval": "Aku perlu persetujuanmu di chat sebelum lanjut.",
-      "input": "Aku perlu sesuatu darimu di chat sebelum lanjut.",
-      "failed": "Aku tidak bisa menyelesaikannya. Minta lagi sebentar lagi, ya."
     }
   },
   "callRecording": {
@@ -26074,12 +26120,12 @@
     "writing": "Menulis ringkasan",
     "failed": "Ringkasan tidak dapat ditulis",
     "readTranscript": "Baca transkrip",
-    "recorded": "Direkam",
-    "watch": "Tonton",
     "downloadText": "Unduh teks",
     "downloadCsv": "Unduh CSV",
     "csvTime": "Waktu",
     "csvSpeaker": "Pembicara",
-    "csvText": "Ucapan"
+    "csvText": "Ucapan",
+    "recorded": "Direkam",
+    "watch": "Tonton"
   }
 }

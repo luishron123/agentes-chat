@@ -7,6 +7,7 @@ import {
   Button,
   CloseButton,
   GroupHeading,
+  HandChip,
   Icon,
   type IconName,
   MoreMenu,
@@ -21,6 +22,8 @@ import { MenuEntries } from "@/components/DesktopMenus";
 import { NavToggle } from "@/components/NavDrawer";
 import { useOrg } from "@/components/org-context";
 import { ProfileTrigger } from "@/components/ProfileCard";
+import { useDirectory } from "@/hooks/useDirectory";
+import { lookOf } from "@/lib/look";
 import { usePageTitle } from "@/lib/page-title";
 import { ChannelPage } from "@/pages/ChannelPage";
 import { CallFinished } from "./CallFinished";
@@ -51,6 +54,8 @@ function CallPerson({
   const mine = member.kind === "person" && member.id === meId;
   const profile = useRef<HTMLSpanElement>(null);
   const menu = useTileMenu(member, name, profile);
+  const place = useCallState((s) => raisedHands(s.members).findIndex((m) => m.identity === member.identity) + 1);
+  const agent = useDirectory(useOrg().org.id).anyAgent(member.id);
   return (
     <li className="call-person ac-mediarow" data-joining={joining || undefined}>
       <span ref={profile} className="ac-mediarow__face">
@@ -81,7 +86,11 @@ function CallPerson({
               onClick={calls?.toggleHand}
             />
           ) : (
-            <Icon name="hand" size={16} label={t("call.tile.handRaised", { name })} />
+            <HandChip
+              place={place || undefined}
+              color={member.kind === "agent" ? lookOf(agent)?.color : undefined}
+              label={place ? t("call.tile.handPlace", { name, place }) : t("call.tile.handRaised", { name })}
+            />
           ))}
         {(joining || isAtWork(member.activity)) && (
           <PixelSpinner size={14} label={joining ? t("call.joiningSoon", { name }) : t("call.chip.thinking")} />

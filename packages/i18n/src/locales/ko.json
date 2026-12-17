@@ -6391,6 +6391,8 @@
     "camera": {
       "title": "카메라",
       "sub": "통화 중 카메라에 보이는 {{name}}의 공간이에요.",
+      "shareOffice": "팀과 사무실 함께 쓰기",
+      "shareOfficeSub": "방이 사무실이면 {{name}}은(는) 사무실에 있는 다른 팀원들과 함께 앉고, 카메라로 서로를 볼 수 있어요.",
       "kinds": {
         "home": "집",
         "offices": "사무실",
@@ -6399,7 +6401,14 @@
         "moving": "이동 중",
         "outside": "야외",
         "far": "아주 먼 곳",
-        "weather": "날씨와 시간"
+        "weather": "날씨와 시간",
+        "home-gear": "집: 화면과 장비",
+        "home-bright": "집: 밝고 미니멀",
+        "home-cosy": "집: 아늑함",
+        "home-small": "집: 작은 공간",
+        "home-family": "집: 가족과 반려동물",
+        "home-craft": "집: 만드는 사람과 예술가",
+        "home-world": "집: 세계 곳곳"
       },
       "scenes": {
         "office": "홈 오피스",
@@ -6457,7 +6466,42 @@
         "library-night": "밤의 도서관",
         "corner-night": "밤의 코너 사무실",
         "train-night": "밤 기차",
-        "beach-dawn": "해 뜰 무렵의 해변 오두막"
+        "beach-dawn": "해 뜰 무렵의 해변 오두막",
+        "h-rgb": "모니터 3대 RGB 셋업",
+        "h-dark": "개발자의 어두운 방",
+        "h-trader": "새벽의 트레이딩 책상",
+        "h-lab": "남는 방의 홈랩",
+        "h-stream": "스트리머 코너",
+        "h-ultra": "울트라와이드와 분리형 키보드",
+        "h-scandi": "북유럽풍 자작나무 책상",
+        "h-stand": "창가의 스탠딩 책상",
+        "h-loft": "콘크리트 로프트",
+        "h-white": "흰 테이블 위 노트북",
+        "h-sunlit": "천창이 있는 햇살 가득한 로프트",
+        "h-nook": "안락의자 독서 공간",
+        "h-fire": "벽난로가 있는 거실",
+        "h-window": "비 오는 창가 벤치",
+        "h-vintage": "빈티지 서재",
+        "h-cabin": "오두막 책상, 밖에는 오로라",
+        "h-student": "어수선한 학생 책상",
+        "h-studio": "작은 아파트의 한쪽",
+        "h-cloffice": "옷장 속 책상",
+        "h-stairs": "계단 아래 책상",
+        "h-dorm": "이층 침대가 있는 기숙사 방",
+        "h-sofa": "소파 위 노트북",
+        "h-parent": "장난감이 있는 부모의 책상",
+        "h-dog": "강아지 침대가 있는 책상",
+        "h-cat": "책상 위의 고양이",
+        "h-shed": "정원 끝의 작은 창고",
+        "h-music": "뮤지션의 홈 스튜디오",
+        "h-artist": "예술가의 책상",
+        "h-maker": "메이커의 작업대",
+        "h-tatami": "다다미방, 낮은 책상",
+        "h-riad": "안뜰에 면한 타일 방",
+        "h-greek": "바닷가의 하얀 방",
+        "h-veranda": "해먹이 있는 베란다",
+        "h-highrise": "밤의 고층 아파트",
+        "h-van": "캠핑카 책상"
       }
     },
     "work": {
@@ -17008,6 +17052,12 @@
       "unavailable": "지금 이 워크스페이스에서는 통화가 켜져 있지 않습니다. 새로고침해서 지금 상태를 확인하세요.",
       "agentNotHere": "이 대화의 통화에는 이 대화의 에이전트만 참여합니다. 다른 에이전트는 각자의 대화에서 통화하세요.",
       "agentNotMember": "{{agentName}}은(는) 이 채널에 없고, 소유자나 관리자만 추가할 수 있습니다. 그중 한 명에게 먼저 추가해 달라고 요청하세요.",
+      "removeForbidden": "통화에서 다른 사람을 내보낼 수 있는 건 소유자와 관리자뿐이에요.",
+      "removeSelf": "직접 통화에서 나가려면 나가기를 누르세요.",
+      "muteForbidden": "다른 사람의 마이크를 끌 수 있는 건 소유자와 관리자뿐이에요.",
+      "personNotHere": "이 대화에 있는 사람만 통화에 참여할 수 있어요. 다른 사람은 함께 있는 채널에서 전화하세요.",
+      "personNotMember": "{{personName}}님은 이 채널에 없고, 사람을 추가할 수 있는 건 채널을 만든 사람이나 관리자뿐이에요. 그중 한 명에게 {{personName}}님을 먼저 추가해 달라고 요청하세요.",
+      "personSelf": "이미 이 통화에 참여 중이에요.",
       "notIn": "녹화하려면 먼저 통화에 참여하세요.",
       "recording": {
         "forbidden": "내 역할로는 통화를 녹화할 수 없어요. 관리자가 역할에서 허용할 수 있어요.",
@@ -17015,13 +17065,7 @@
         "storageUnsupported": "녹화하려면 직접 업로드를 받는 파일 저장소가 필요해요. 관리자가 설정의 저장 공간에서 바꿀 수 있어요.",
         "storageFull": "이 워크스페이스의 파일에 녹화를 저장할 공간이 없어요. Drive에서 공간을 비우세요.",
         "off": "여기서는 통화 녹화가 켜져 있지 않아요."
-      },
-      "removeForbidden": "통화에서 다른 사람을 내보낼 수 있는 건 소유자와 관리자뿐이에요.",
-      "removeSelf": "직접 통화에서 나가려면 나가기를 누르세요.",
-      "muteForbidden": "다른 사람의 마이크를 끌 수 있는 건 소유자와 관리자뿐이에요.",
-      "personNotHere": "이 대화에 있는 사람만 통화에 참여할 수 있어요. 다른 사람은 함께 있는 채널에서 전화하세요.",
-      "personNotMember": "{{personName}}님은 이 채널에 없고, 사람을 추가할 수 있는 건 채널을 만든 사람이나 관리자뿐이에요. 그중 한 명에게 {{personName}}님을 먼저 추가해 달라고 요청하세요.",
-      "personSelf": "이미 이 통화에 참여 중이에요."
+      }
     },
     "surface": {
       "off": "채팅 앱 연결이 꺼졌어요. 새로고침해서 지금 설정을 확인하세요.",
@@ -25834,6 +25878,7 @@
     "tile": {
       "actions": "{{name}} 작업",
       "handRaised": "{{name}}이(가) 손을 들었어요",
+      "handPlace": "{{name}} 님이 손을 들었어요, 순서 {{place}}번",
       "lowerHand": "손 내리기",
       "stopSpeaking": "말하기 멈추기",
       "letSpeak": "다시 말하게 하기",
@@ -25852,6 +25897,7 @@
     "cameraOf": "{{name}}의 카메라: {{scene}}",
     "roster": {
       "hand": "손 들기",
+      "handPlace": "손을 들었어요, 순서 {{place}}번",
       "screen": "화면 공유 중",
       "camera": "카메라 켜짐",
       "silenced": "나에게 음소거됨",
@@ -25903,6 +25949,12 @@
       "bold": "힘찬"
     },
     "voiceNumbered": "{{word}} {{n}}",
+    "spoken": {
+      "question": "{{question}} 채팅에서 답해 주세요.",
+      "approval": "계속하기 전에 채팅에서 승인해 주세요.",
+      "input": "계속하기 전에 채팅에서 필요한 걸 주세요.",
+      "failed": "끝내지 못했어요. 잠시 후에 다시 부탁해 주세요."
+    },
     "record": "녹화",
     "stopRecording": "녹화 중지",
     "recording": "녹화 중",
@@ -25922,12 +25974,6 @@
       "recorder": "녹화가 멈췄어요. 녹화 중에 문제가 생겼어요. 녹화를 눌러 새로 시작하세요.",
       "disk": "녹화가 멈췄어요. 녹화 서버의 공간이 부족해요. 몇 분 뒤에 다시 시도하세요.",
       "ongoing": "이 통화는 녹화되고 있어요"
-    },
-    "spoken": {
-      "question": "{{question}} 채팅에서 답해 주세요.",
-      "approval": "계속하기 전에 채팅에서 승인해 주세요.",
-      "input": "계속하기 전에 채팅에서 필요한 걸 주세요.",
-      "failed": "끝내지 못했어요. 잠시 후에 다시 부탁해 주세요."
     }
   },
   "callRecording": {
@@ -25962,12 +26008,12 @@
     "writing": "요약을 쓰는 중",
     "failed": "요약을 쓰지 못했습니다",
     "readTranscript": "대화록 읽기",
-    "recorded": "녹화됨",
-    "watch": "보기",
     "downloadText": "텍스트 다운로드",
     "downloadCsv": "CSV 다운로드",
     "csvTime": "시간",
     "csvSpeaker": "말한 사람",
-    "csvText": "내용"
+    "csvText": "내용",
+    "recorded": "녹화됨",
+    "watch": "보기"
   }
 }

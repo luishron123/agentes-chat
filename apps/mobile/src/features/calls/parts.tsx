@@ -1,5 +1,6 @@
 import { gradientOf } from "@agenteschat/ui/agent/engine";
 import { cameraSceneMeta } from "@agenteschat/ui/camera/catalog";
+import type { OfficeView } from "@agenteschat/ui/camera/office";
 import type { TFunction } from "i18next";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -11,7 +12,8 @@ import { AgentFace, Face } from "../shared/Face";
 import { useDirectory } from "../shared/hooks";
 import { agentLook } from "../shared/logic";
 import { AgentCamera, reactionFace } from "./AgentCamera";
-import { gazeOf, rippleModeOf, type Tile } from "./logic";
+import { HandChip, HandFace } from "./hand";
+import { faceGaze, gazeOf, rippleModeOf, type Tile } from "./logic";
 import { type FaceState, videoOf, watchVideo } from "./session";
 
 /** A round call control: 56 across, its words under it; on while `on` (it keeps its plate), red for leaving. */
@@ -94,9 +96,15 @@ export function CallTile({
   onCapped,
   onMenu,
   onWatch,
+  handPlace = 0,
+  office = null,
 }: {
   t: TFunction;
   tile: Tile;
+  /** Its raised hand's place in the line of hands (0: none). */
+  handPlace?: number;
+  /** Its desk in a shared office, when it sits in one. */
+  office?: OfficeView | null;
   width: number;
   face: FaceState | undefined;
   viewer: string;
@@ -125,7 +133,12 @@ export function CallTile({
   const size = Math.round(width * 0.4);
   const now = Date.now();
   const gaze = face ? gazeOf(face.gaze, viewer, tile.identity) : undefined;
-  const hand = tile.hand !== null ? t("call.tile.handRaised", { name }) : null;
+  const hand =
+    tile.hand !== null
+      ? handPlace
+        ? t("call.tile.handPlace", { name, place: handPlace })
+        : t("call.tile.handRaised", { name })
+      : null;
   const [box, setBox] = useState({ width: 0, height: 0 });
   const onCamera = tile.agentCamera && tile.chip !== "joining";
   const scene = cameraSceneMeta(tile.scene) ?? cameraSceneMeta(agent?.cameraScene);
@@ -157,6 +170,9 @@ export function CallTile({
           thinking={tile.chip === "thinking"}
           gaze={gaze}
           expression={expression}
+          handUp={tile.hand !== null}
+          color={look?.color}
+          office={office}
         />
       ) : look && !tile.camera ? (
         <RippleSky color={look.color} mode={rippleModeOf(tile)} style={StyleSheet.absoluteFill} />
@@ -165,14 +181,16 @@ export function CallTile({
         {tile.camera ? (
           <CallVideo identity={tile.identity} mirror={tile.me} width={width} />
         ) : onCamera ? null : tile.kind === "agent" ? (
-          <AgentFace
-            agentId={tile.id}
-            size={size}
-            mode={tile.atWork ? "think" : "idle"}
-            aura={tile.atWork}
-            gaze={gaze}
-            expression={expression}
-          />
+          <HandFace up={tile.hand !== null} color={look?.color} size={size}>
+            <AgentFace
+              agentId={tile.id}
+              size={size}
+              mode={tile.atWork ? "think" : "idle"}
+              aura={tile.atWork}
+              gaze={faceGaze(tile.hand !== null, tile.speaking, gaze)}
+              expression={expression}
+            />
+          </HandFace>
         ) : (
           <Face who={{ type: "person", id: tile.id }} size={size} />
         )}
@@ -197,8 +215,12 @@ export function CallTile({
         ) : null}
       </View>
       {hand ? (
-        <View style={[styles.hand, styles.center, { backgroundColor: colors.amber }]}>
-          <Icon name="hand" size={16} color={colors.bg} />
+        <View style={styles.hand}>
+          <HandChip
+            place={handPlace || undefined}
+            color={tile.kind === "agent" ? look?.color : undefined}
+            label={hand}
+          />
         </View>
       ) : null}
       {silenced ? (
@@ -276,12 +298,5 @@ const styles = StyleSheet.create({
   },
   // Beside the first mark, toward the middle.
   markSecond: { right: SPACE[2] + SPACE[8] + SPACE[1] },
-  hand: {
-    position: "absolute",
-    top: SPACE[2],
-    left: SPACE[2],
-    width: SPACE[8],
-    height: SPACE[8],
-    borderRadius: SPACE[4],
-  },
+  hand: { position: "absolute", top: SPACE[2], left: SPACE[2] },
 });

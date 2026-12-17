@@ -285,6 +285,53 @@ export const AgentCameraOff: StoryObj = screen(ENG, {
   play: async () => press("Join"),
 });
 
+/**
+ * Raised hands, the pixel hand: Ada raised hers on camera (her hand beside her head, first in line), Atlas with its
+ * camera off raised its own on its sky tile (second), João third. Each tile's corner and the sidebar carry the hand in
+ * its owner's tones with the place in line.
+ */
+export const RaisedHands: StoryObj = screen(ENG, {
+  state: (s) =>
+    rooms(
+      standup(
+        {
+          hands: { [`a:${ADA_ID}`]: 1, [`a:${ATLAS_ID}`]: 2, "u:u-joao": 3 },
+          cameraOff: [`a:${ATLAS_ID}`],
+          speaking: ["u:u-maya"],
+        },
+        [{ kind: "person", id: "u-joao", state: "in", voice: null }],
+      )(s),
+    ),
+  play: async () => press("Join"),
+});
+
+/** Ada and Atlas share the channel and both work from office rooms: one office, each camera from its own desk. */
+const sharedOffice = (room: FakeRoom) => (s: FakeState) => {
+  standup(room)(s);
+  for (const a of s.agents) {
+    if (a.id === ADA_ID) a.cameraScene = "open";
+    if (a.id === ATLAS_ID) a.cameraScene = "tidy";
+  }
+  for (const c of s.voiceCalls?.live ?? []) for (const p of c.participants) if (p.kind === "agent") p.office = ADA_ID;
+  return s;
+};
+
+/** The shared office: Ada at her desk with Atlas behind at his, typing; in Atlas's camera, Ada behind him. */
+export const SharedOffice: StoryObj = screen(ENG, {
+  state: sharedOffice({}),
+  play: async () => press("Join"),
+});
+
+/** Ada asked Atlas something: she walked over and stands at his desk, her own chair empty; he turns to her. */
+export const SharedOfficeWalk: StoryObj = screen(ENG, {
+  state: sharedOffice({
+    walks: { [`a:${ADA_ID}`]: { to: `a:${ATLAS_ID}`, ago: 6000 } },
+    speaking: [`a:${ATLAS_ID}`],
+    activity: { [`a:${ATLAS_ID}`]: "speaking" },
+  }),
+  play: async () => press("Join"),
+});
+
 /** An agent tile's right click: its menu, with its camera off for everyone among what can be done to it. */
 export const AgentCameraMenu: StoryObj = screen(ENG, {
   state: (s) => rooms(standup()(s)),
@@ -373,6 +420,29 @@ const joinWithDrawer = async () => {
 export const VoiceRosterMarks: StoryObj = screen(ENG, {
   state: standup({ ...speaking, micOff: ["u:u-walter"], screens: ["u:u-walter"], camera: ["u:u-joao"] }, joao),
   play: joinWithDrawer,
+});
+
+/**
+ * In the call with a long list of channels above #eng, at a laptop's 800 px tall window: the list scrolls so the
+ * call's tree shows whole above the call's panel at the sidebar's foot.
+ */
+export const VoiceRosterInSight: StoryObj = screen(ENG, {
+  state: (s) => {
+    for (let i = 1; i <= 14; i++) {
+      const id = `00000000-0000-4000-8000-00000000f${String(i).padStart(3, "0")}`;
+      s.channels.push({
+        id,
+        name: `design-${String(i).padStart(2, "0")}`,
+        topic: "",
+        visibility: "public",
+        isMember: true,
+        createdAt: "2026-09-01T10:00:00Z",
+      });
+      s.channelMembers[id] = [{ type: "person", id: "u-walter" }];
+    }
+    return standup(speaking, joao)(s);
+  },
+  play: async () => press("Join"),
 });
 
 /**

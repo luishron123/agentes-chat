@@ -185,8 +185,9 @@ export function VoicePickScreen({ agentId }: { agentId: string }) {
 const PREVIEW = 9 / 16;
 
 /**
- * The room an agent's camera shows in calls: the one in use on top with the agent in it, then every room by kind, the
- * one in use checked; a tap saves it at once. The phone draws the room still and the face live (`AgentCamera`).
+ * The room an agent's camera shows in calls: the one in use on top with the agent in it, whether it shares an office
+ * with teammates, then every room by kind (the first homes, the home setups by group, the rest), the one in use
+ * checked; a tap saves it at once. The phone draws the room still and the face live (`AgentCamera`).
  */
 export function CameraPickScreen({ agentId }: { agentId: string }) {
   const { t } = useTranslation();
@@ -196,6 +197,7 @@ export function CameraPickScreen({ agentId }: { agentId: string }) {
   const set = useSetAgentVoice(agentId);
   const [width, setWidth] = useState(0);
   const chosen = set.isPending ? (set.variables?.cameraScene ?? null) : agent ? voiceOf(agent).scene : null;
+  const sharing = (set.isPending ? set.variables?.shareOffice : undefined) ?? agent?.shareOffice !== false;
   return (
     <SettingsPage title={t("agentPage.camera.title")}>
       <View
@@ -217,6 +219,16 @@ export function CameraPickScreen({ agentId }: { agentId: string }) {
         ) : null}
       </View>
       <GroupedFooter>{t("agentPage.camera.sub", { name: agent?.name ?? "" })}</GroupedFooter>
+      <GroupedList>
+        <GroupedRow
+          label={t("agentPage.camera.shareOffice")}
+          labelLines={2}
+          toggle={sharing}
+          disabled={set.isPending}
+          onPress={() => set.mutate({ shareOffice: !sharing }, { onError: failed })}
+        />
+      </GroupedList>
+      <GroupedFooter>{t("agentPage.camera.shareOfficeSub", { name: agent?.name ?? "" })}</GroupedFooter>
       {CAMERA_KINDS.map((kind) => (
         <View key={kind}>
           <GroupedHeader>{t(`agentPage.camera.kinds.${kind}`)}</GroupedHeader>

@@ -1,3 +1,5 @@
+import { CAMERA_TOPIC } from "@agenteschat/client/lib/call-faces";
+import { SIGNAL_GRACE_MS } from "@agenteschat/client/lib/call-reconnect";
 import { handValue } from "@agenteschat/client/lib/call-room";
 import { registerGlobals } from "@livekit/react-native";
 import {
@@ -11,7 +13,7 @@ import {
   type VideoTrack,
 } from "livekit-client";
 import { routeToSpeaker, startCallAudioSession, stopCallAudioSession } from "./audio-route";
-import type { RoomMember } from "./logic";
+import { type RoomMember, roomMemberOf } from "./logic";
 
 /**
  * The call's room on the media server (ADR 0297), through its audio and video library. Loaded only when a call starts
@@ -50,18 +52,10 @@ export interface RoomControl {
   setVolume(identity: string, volume: number): void;
   /** Raises or lowers my hand for everyone in the call. */
   setHand(up: boolean): Promise<void>;
-  /** Sends a small JSON packet to the room on `topic` (an agent's camera on or off, for the voice service). */
-  send(topic: string, data: object): Promise<void>;
+  /** Turns an agent's camera on or off for everyone in the call (the voice service turns it). */
+  setAgentCamera(agentId: string, on: boolean): Promise<void>;
   disconnect(): Promise<void>;
 }
-
-const memberOf = (p: Participant): RoomMember => ({
-  identity: p.identity,
-  speaking: p.isSpeaking,
-  mic: p.isMicrophoneEnabled,
-  camera: p.isCameraEnabled,
-  attributes: p.attributes,
-});
 
 const decoder = new TextDecoder();
 
@@ -70,7 +64,7 @@ export async function connectRoom(url: string, token: string, mic: boolean, h: R
   await startCallAudioSession();
   const room = new Room({ adaptiveStream: true, dynacast: true });
   const all = (): Participant[] => [room.localParticipant, ...room.remoteParticipants.values()];
-  const members = () => h.onMembers(all().map(memberOf));
+  const members = () => h.onMembers(all().map(roomMemberOf));
   for (const event of [
     RoomEvent.ParticipantConnected,
     RoomEvent.ParticipantDisconnected,
@@ -97,12 +91,26 @@ export async function connectRoom(url: string, token: string, mic: boolean, h: R
       h.onData(topic, participant.identity, decoder.decode(payload));
     },
   );
-  room.on(RoomEvent.Reconnecting, () => h.onStatus("reconnecting"));
+  // The signal gone a while, the media still flowing: who joins, speaks or raises a hand no longer arrives.
+  let signalLost: ReturnType<typeof setTimeout> | undefined;
+  const signalBack = () => {
+    clearTimeout(signalLost);
+    signalLost = undefined;
+  };
+  room.on(RoomEvent.SignalReconnecting, () => {
+    signalLost ??= setTimeout(() => h.onStatus("reconnecting"), SIGNAL_GRACE_MS);
+  });
+  room.on(RoomEvent.Reconnecting, () => {
+    signalBack();
+    h.onStatus("reconnecting");
+  });
   room.on(RoomEvent.Reconnected, () => {
+    signalBack();
     h.onStatus("connected");
     members();
   });
   room.on(RoomEvent.Disconnected, (reason?: DisconnectReason) => {
+    signalBack();
     void stopCallAudioSession();
     // Taken out or let go for this person's newer device: the session reads the call to tell which. A media server left
     // to itself swaps two sessions under one identity, which is always the other device.
@@ -141,13 +149,14 @@ export async function connectRoom(url: string, token: string, mic: boolean, h: R
       await room.localParticipant.setAttributes({ hand: handValue(up, Date.now()) });
       members();
     },
-    send: async (topic, data) => {
-      await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(data)), {
+    setAgentCamera: async (agentId, on) => {
+      await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ agentId, on })), {
         reliable: true,
-        topic,
+        topic: CAMERA_TOPIC,
       });
     },
     disconnect: async () => {
+      signalBack();
       await room.disconnect();
       await stopCallAudioSession();
     },

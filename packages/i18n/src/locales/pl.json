@@ -7156,6 +7156,8 @@
     "camera": {
       "title": "Kamera",
       "sub": "Wnętrze, w którym {{name}} widać na kamerze podczas rozmów.",
+      "shareOffice": "Dziel biuro z zespołem",
+      "shareOfficeSub": "Gdy pokój to biuro, {{name}} siedzi z osobami z zespołu, które też są w biurach, i widzą się na kamerze.",
       "kinds": {
         "home": "Dom",
         "offices": "Biura",
@@ -7164,7 +7166,14 @@
         "moving": "W drodze",
         "outside": "Na zewnątrz",
         "far": "Daleko stąd",
-        "weather": "Pogoda i pora dnia"
+        "weather": "Pogoda i pora dnia",
+        "home-gear": "Dom: ekrany i sprzęt",
+        "home-bright": "Dom: jasno i minimalistycznie",
+        "home-cosy": "Dom: przytulnie",
+        "home-small": "Dom: małe przestrzenie",
+        "home-family": "Dom: rodzina i zwierzęta",
+        "home-craft": "Dom: twórcy i artyści",
+        "home-world": "Dom: na całym świecie"
       },
       "scenes": {
         "office": "Domowe biuro",
@@ -7222,7 +7231,42 @@
         "library-night": "Biblioteka nocą",
         "corner-night": "Narożne biuro nocą",
         "train-night": "Pociąg nocą",
-        "beach-dawn": "Domek na plaży o wschodzie słońca"
+        "beach-dawn": "Domek na plaży o wschodzie słońca",
+        "h-rgb": "Stanowisko RGB z trzema monitorami",
+        "h-dark": "Ciemny pokój programisty",
+        "h-trader": "Biurko tradera o świcie",
+        "h-lab": "Homelab w wolnym pokoju",
+        "h-stream": "Kącik streamera",
+        "h-ultra": "Ultrawide i dzielona klawiatura",
+        "h-scandi": "Skandynawskie biurko z brzozy",
+        "h-stand": "Biurko do pracy na stojąco przy oknie",
+        "h-loft": "Betonowy loft",
+        "h-white": "Laptop na białym stole",
+        "h-sunlit": "Słoneczny loft ze świetlikiem",
+        "h-nook": "Kącik do czytania z fotelem",
+        "h-fire": "Salon z kominkiem",
+        "h-window": "Siedzisko w oknie w deszczu",
+        "h-vintage": "Gabinet w stylu vintage",
+        "h-cabin": "Biurko w chatce, zorza za oknem",
+        "h-student": "Zabałaganione biurko studenta",
+        "h-studio": "Kąt małego mieszkania",
+        "h-cloffice": "Biurko w szafie",
+        "h-stairs": "Biurko pod schodami",
+        "h-dorm": "Pokój w akademiku z piętrowym łóżkiem",
+        "h-sofa": "Laptop na kanapie",
+        "h-parent": "Biurko rodzica z zabawkami",
+        "h-dog": "Biurko z legowiskiem psa",
+        "h-cat": "Kot na biurku",
+        "h-shed": "Szopa na końcu ogrodu",
+        "h-music": "Domowe studio muzyka",
+        "h-artist": "Stół artysty",
+        "h-maker": "Warsztat makera",
+        "h-tatami": "Pokój z tatami, niski stolik",
+        "h-riad": "Pokój z płytkami przy dziedzińcu",
+        "h-greek": "Bielony pokój nad morzem",
+        "h-veranda": "Weranda z hamakiem",
+        "h-highrise": "Mieszkanie w wieżowcu nocą",
+        "h-van": "Biurko w kamperze"
       }
     },
     "work": {
@@ -18866,6 +18910,12 @@
       "unavailable": "Połączenia nie są teraz włączone w tym workspace. Odśwież, aby zobaczyć, jak wygląda teraz.",
       "agentNotHere": "Do połączenia tej rozmowy dołącza tylko jej własny agent. Dzwoń do innych agentów z ich własnych rozmów.",
       "agentNotMember": "{{agentName}} nie ma na tym kanale, a dodać go może tylko jego właściciel lub admin. Poproś jedno z nich, aby najpierw go dodało.",
+      "removeForbidden": "Tylko właściciele i administratorzy mogą usunąć kogoś z rozmowy.",
+      "removeSelf": "Aby samemu opuścić rozmowę, naciśnij Wyjdź.",
+      "muteForbidden": "Tylko właściciele i administratorzy mogą wyłączyć komuś mikrofon.",
+      "personNotHere": "Do rozmowy dołączają tylko osoby z tej konwersacji. Do innych dzwoń z kanału, który z nimi dzielisz.",
+      "personNotMember": "{{personName}} nie należy do tego kanału, a osoby może dodawać tylko jego twórca lub admin. Poproś jedno z nich, aby najpierw dodało {{personName}}.",
+      "personSelf": "Już uczestniczysz w tej rozmowie.",
       "notIn": "Najpierw dołącz do rozmowy, żeby ją nagrać.",
       "recording": {
         "forbidden": "Twoja rola nie może nagrywać rozmów. Admin może na to pozwolić w sekcji Role.",
@@ -18873,13 +18923,7 @@
         "storageUnsupported": "Nagrywanie wymaga miejsca na pliki, które przyjmuje bezpośrednie przesyłanie. Admin może to zmienić w Ustawienia, Miejsce na dane.",
         "storageFull": "W plikach tego workspace nie ma już miejsca na nagranie. Zwolnij trochę miejsca w Drive.",
         "off": "Nagrywanie rozmów nie jest tu włączone."
-      },
-      "removeForbidden": "Tylko właściciele i administratorzy mogą usunąć kogoś z rozmowy.",
-      "removeSelf": "Aby samemu opuścić rozmowę, naciśnij Wyjdź.",
-      "muteForbidden": "Tylko właściciele i administratorzy mogą wyłączyć komuś mikrofon.",
-      "personNotHere": "Do rozmowy dołączają tylko osoby z tej konwersacji. Do innych dzwoń z kanału, który z nimi dzielisz.",
-      "personNotMember": "{{personName}} nie należy do tego kanału, a osoby może dodawać tylko jego twórca lub admin. Poproś jedno z nich, aby najpierw dodało {{personName}}.",
-      "personSelf": "Już uczestniczysz w tej rozmowie."
+      }
     },
     "surface": {
       "off": "Łączenie aplikacji czatu zostało wyłączone. Odśwież stronę, aby zobaczyć aktualne ustawienia.",
@@ -28193,6 +28237,7 @@
     "tile": {
       "actions": "Działania: {{name}}",
       "handRaised": "{{name}}: ręka podniesiona",
+      "handPlace": "{{name}} podnosi rękę, numer {{place}} w kolejce",
       "lowerHand": "Opuść rękę",
       "stopSpeaking": "Zatrzymaj mówienie",
       "letSpeak": "Pozwól znowu mówić",
@@ -28211,6 +28256,7 @@
     "cameraOf": "Kamera: {{name}}, {{scene}}",
     "roster": {
       "hand": "Podniesiona ręka",
+      "handPlace": "Ręka podniesiona, numer {{place}} w kolejce",
       "screen": "Udostępnia ekran",
       "camera": "Kamera włączona",
       "silenced": "Wyciszony dla ciebie",
@@ -28262,6 +28308,12 @@
       "bold": "Wyrazisty"
     },
     "voiceNumbered": "{{word}} {{n}}",
+    "spoken": {
+      "question": "{{question}} Możesz odpowiedzieć na czacie.",
+      "approval": "Potrzebuję twojej zgody na czacie, zanim pójdę dalej.",
+      "input": "Potrzebuję czegoś od ciebie na czacie, zanim pójdę dalej.",
+      "failed": "Nie udało mi się tego dokończyć. Poproś mnie jeszcze raz za chwilę."
+    },
     "record": "Nagraj",
     "stopRecording": "Zatrzymaj nagrywanie",
     "recording": "Nagrywanie",
@@ -28281,12 +28333,6 @@
       "recorder": "Nagrywanie zatrzymane: wystąpił problem z nagrywaniem. Naciśnij Nagraj, żeby zacząć nowe.",
       "disk": "Nagrywanie zatrzymane: na serwerze nagrań zabrakło miejsca. Spróbuj ponownie za kilka minut.",
       "ongoing": "Ta rozmowa jest nagrywana"
-    },
-    "spoken": {
-      "question": "{{question}} Możesz odpowiedzieć na czacie.",
-      "approval": "Potrzebuję twojej zgody na czacie, zanim pójdę dalej.",
-      "input": "Potrzebuję czegoś od ciebie na czacie, zanim pójdę dalej.",
-      "failed": "Nie udało mi się tego dokończyć. Poproś mnie jeszcze raz za chwilę."
     }
   },
   "callRecording": {
@@ -28327,12 +28373,12 @@
     "writing": "Piszę podsumowanie",
     "failed": "Nie udało się napisać podsumowania",
     "readTranscript": "Przeczytaj transkrypcję",
-    "recorded": "Nagrano",
-    "watch": "Obejrzyj",
     "downloadText": "Pobierz tekst",
     "downloadCsv": "Pobierz CSV",
     "csvTime": "Czas",
     "csvSpeaker": "Kto mówi",
-    "csvText": "Wypowiedź"
+    "csvText": "Wypowiedź",
+    "recorded": "Nagrano",
+    "watch": "Obejrzyj"
   }
 }

@@ -33,6 +33,50 @@ export const handValue = (up: boolean, now: number) => (up ? String(Math.round(n
 /** An agent someone stopped from speaking: it still listens and answers in the chat. */
 export const quietOf = (value: string | undefined) => value === "1";
 
+/**
+ * What a participant's tile shows beyond its tracks, the same whichever media carries the call: a room's participant
+ * attributes (`marksOfAttributes`), or an `sfu` call's media list (`CallMediaList.marks`, read with `marksOf`). The
+ * rest are agents' alone (a person's camera and screen are their tracks).
+ */
+export interface CallMarks {
+  /** A raised hand: when it went up (ms since the epoch), null while down. */
+  hand: number | null;
+  /** Someone stopped it from speaking: it still listens and answers in the chat. */
+  quiet: boolean;
+  /** Its computer's screen shows in the call (the apps show its live view). */
+  screen: boolean;
+  /** Its camera (its room, drawn by each device): on unless someone turned it off. */
+  camera: boolean;
+  /** The room its camera moved to in this call, when it did. */
+  scene: string | null;
+}
+
+export const NO_MARKS: CallMarks = { hand: null, quiet: false, screen: false, camera: true, scene: null };
+
+const SCENE = /^[a-z0-9_-]{1,64}$/;
+
+/** A room participant's attributes as its marks. */
+export const marksOfAttributes = (a: Readonly<Record<string, string | undefined>>): CallMarks => ({
+  hand: handOf(a.hand),
+  quiet: quietOf(a.quiet),
+  screen: a.screen === "on",
+  camera: a.camera !== "off",
+  scene: a.scene && SCENE.test(a.scene) ? a.scene : null,
+});
+
+/** Someone's marks in an `sfu` call's media list (untrusted data): anything missing or malformed is its default. */
+export function marksOf(raw: unknown): CallMarks {
+  if (!raw || typeof raw !== "object") return NO_MARKS;
+  const m = raw as Record<string, unknown>;
+  return {
+    hand: typeof m.hand === "number" && Number.isFinite(m.hand) && m.hand > 0 ? m.hand : null,
+    quiet: m.quiet === true,
+    screen: m.screen === true,
+    camera: m.camera !== false,
+    scene: typeof m.scene === "string" && SCENE.test(m.scene) ? m.scene : null,
+  };
+}
+
 /** A raised hand comes down once its person has spoken this long (a cough or a "hm" never lowers it). */
 export const HAND_SPEECH_MS = 1500;
 

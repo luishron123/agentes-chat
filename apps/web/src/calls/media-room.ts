@@ -9,7 +9,8 @@ import {
   parseFaceEvent,
   rmsOfBytes,
 } from "@agenteschat/client/lib/call-faces";
-import { activityOf, handOf, handValue, quietOf } from "@agenteschat/client/lib/call-room";
+import { SIGNAL_GRACE_MS } from "@agenteschat/client/lib/call-reconnect";
+import { activityOf, handValue, marksOfAttributes } from "@agenteschat/client/lib/call-room";
 import type { CallMember } from "@agenteschat/client/lib/call-store";
 import { followLevel } from "@agenteschat/ui/agent/engine";
 import {
@@ -40,6 +41,7 @@ export function memberOf(p: Participant): CallMember | null {
   if (!who) return null;
   const agent = who.kind === "agent";
   const audioProvider = agent && CALL_AUDIO_PROVIDERS.find((id) => id === p.attributes.callAudio);
+  const marks = marksOfAttributes(p.attributes);
   return {
     ...(audioProvider ? { audioProvider } : {}),
     identity: p.identity,
@@ -47,20 +49,20 @@ export function memberOf(p: Participant): CallMember | null {
     id: who.id,
     speaking: p.isSpeaking,
     micOn: p.isMicrophoneEnabled,
-    cameraOn: agent ? p.attributes.camera !== "off" : p.isCameraEnabled,
+    cameraOn: agent ? marks.camera : p.isCameraEnabled,
     // An agent shows its computer's live view instead of a track (the voice service sets `screen` when asked).
-    screenOn: agent ? p.attributes.screen === "on" : p.isScreenShareEnabled,
+    screenOn: agent ? marks.screen : p.isScreenShareEnabled,
     ...(!agent &&
     p.isScreenShareEnabled &&
     p.attributes.callScreen &&
     p.getTrackPublication(Track.Source.ScreenShare)?.trackSid === p.attributes.callScreen
       ? { followingScreen: true }
       : {}),
-    scene: agent ? (p.attributes.scene ?? null) : null,
+    scene: agent ? marks.scene : null,
     activity: agent ? activityOf(p.attributes.state) : null,
     voice: agent ? (p.attributes.voice === "capped" ? "capped" : "on") : null,
-    hand: handOf(p.attributes.hand),
-    quiet: agent && quietOf(p.attributes.quiet),
+    hand: marks.hand,
+    quiet: agent && marks.quiet,
   };
 }
 
@@ -77,7 +79,9 @@ function closedBy(reason: DisconnectReason | undefined): CallMediaStatus {
 /** Joins the call's room on the media server: everyone's audio plays, my mic publishes, faces and captions arrive. */
 export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHandlers }): Promise<CallMedia> {
   const { on } = options;
-  const room = new Room({ adaptiveStream: true, dynacast: true });
+  // The room's own page-leave also listens to `beforeunload`, which a download's click fires while the page stays:
+  // only the page really going (`pagehide`, below) lets go of the room.
+  const room = new Room({ adaptiveStream: true, dynacast: true, disconnectOnPageLeave: false });
   const audio = new Map<string, HTMLMediaElement>();
   const meters = new Map<
     string,
@@ -115,6 +119,11 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
     } catch {
       // No level meter in this browser: the face still shows Speaking from the agent's state.
     }
+  };
+  let signalLost: ReturnType<typeof setTimeout> | undefined;
+  const signalBack = () => {
+    clearTimeout(signalLost);
+    signalLost = undefined;
   };
   const ticker = setInterval(() => {
     for (const m of meters.values()) {
@@ -170,16 +179,27 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
         if (caption) on.caption(caption);
       }
     })
-    .on(RoomEvent.Reconnecting, () => on.status("reconnecting"))
+    .on(RoomEvent.SignalReconnecting, () => {
+      signalLost ??= setTimeout(() => on.status("reconnecting"), SIGNAL_GRACE_MS);
+    })
+    .on(RoomEvent.Reconnecting, () => {
+      signalBack();
+      on.status("reconnecting");
+    })
     .on(RoomEvent.Reconnected, () => {
+      signalBack();
       on.status("connected");
       publish();
     })
     .on(RoomEvent.Disconnected, (reason) => {
+      signalBack();
       if (!leaving) on.status(closedBy(reason));
     });
 
+  const pageLeave = () => media.disconnect();
   const cleanup = () => {
+    window.removeEventListener("pagehide", pageLeave);
+    signalBack();
     clearInterval(ticker);
     for (const el of audio.values()) el.remove();
     audio.clear();
@@ -273,5 +293,6 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
       void room.disconnect();
     },
   };
+  window.addEventListener("pagehide", pageLeave);
   return media;
 }

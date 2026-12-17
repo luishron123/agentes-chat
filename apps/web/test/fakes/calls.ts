@@ -51,6 +51,8 @@ export interface FakeRoom {
   moved?: boolean;
   /** Raised hands: when each went up (ms). */
   hands?: Record<string, number>;
+  /** Agents walking over to another's desk in their shared office: to whom, and how long ago they set off (ms). */
+  walks?: Record<string, { to: string; ago: number }>;
   /** Agents someone stopped from speaking. */
   quiet?: string[];
   /** Who speaks now, said once the room is up (my own identity too): for the small window and my caption line. */
@@ -367,6 +369,8 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
         on.members(members());
       }
       for (const [identity, r] of Object.entries(room.reactions ?? {})) on.face(identity, { k: "react", r });
+      for (const [identity, w] of Object.entries(room.walks ?? {}))
+        on.face(identity, { k: "walk", to: w.to, at: Date.now() - w.ago });
     });
     if (room.moved) setTimeout(() => on.status("moved"), 0);
     // After the app took the room as connected (its own mic on first), as a host's action or a drop comes.

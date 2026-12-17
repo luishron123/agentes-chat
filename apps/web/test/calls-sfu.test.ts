@@ -4,7 +4,7 @@ import { setupDom } from "@agenteschat/ui/testing/dom";
 setupDom();
 
 import type { CallTrack } from "@agenteschat/client";
-import { FakePeer, fakeSfuServer } from "@agenteschat/client/calls/testing";
+import { FakePeer, fakeSfuServer, MARK_SCENARIOS } from "@agenteschat/client/calls/testing";
 import type { FaceEvent } from "@agenteschat/client/lib/call-faces";
 import type { CallMember } from "@agenteschat/client/lib/call-store";
 import { type CallMedia, CallMediaError, type CallMediaHandlers } from "../src/calls/media";
@@ -257,4 +257,75 @@ describe("call media through the forwarding unit (web)", () => {
     ).rejects.toEqual(new CallMediaError("connect"));
     expect(made.find((t) => t.id === "my-mic")?.stopped).toBe(true);
   });
+});
+
+/** Someone's tile as each media path builds it, from that path's own form of the same marks. */
+const MEMBER_PATHS: {
+  path: "room" | "sfu";
+  member(s: (typeof MARK_SCENARIOS)[number]): Promise<CallMember | undefined>;
+}[] = [
+  {
+    path: "room",
+    async member(s) {
+      const { memberOf } = await import("../src/calls/media-room");
+      return (
+        memberOf({
+          identity: s.identity,
+          attributes: s.room,
+          isSpeaking: false,
+          isMicrophoneEnabled: true,
+          isCameraEnabled: false,
+          isScreenShareEnabled: false,
+        } as never) ?? undefined
+      );
+    },
+  },
+  {
+    path: "sfu",
+    async member(s) {
+      const { server, seen, media, event } = await join([mic(s.identity)]);
+      server.marks[s.identity] = s.sfu;
+      server.version++;
+      event({ type: "call.media", list: server.list() });
+      media.disconnect();
+      return byId(seen.members)[s.identity];
+    },
+  },
+];
+
+describe.each(MEMBER_PATHS)("a call's marks on the $path media (web)", ({ member }) => {
+  test.each(MARK_SCENARIOS)("$name", async (s) => {
+    const agent = s.identity.startsWith("a:");
+    expect(await member(s)).toMatchObject({
+      hand: s.shows.hand,
+      quiet: agent && s.shows.quiet,
+      screenOn: agent && s.shows.screen,
+      cameraOn: agent && s.shows.camera,
+      scene: agent ? s.shows.scene : null,
+    });
+  });
+});
+
+test("my raised hand goes out with my state, for every other device to show, and comes down the same way", async () => {
+  const { server, seen, media } = await join([mic(ME)]);
+  await media.setHand(true);
+  await settle();
+  const sent = server.requests.filter((r) => r.op === "state").at(-1);
+  const at = sent?.op === "state" ? sent.hand : undefined;
+  expect(typeof at).toBe("number");
+  expect(byId(seen.members)[ME]?.hand).toBe(at as number);
+  expect(server.list().marks?.[ME]).toEqual({ hand: at });
+  await media.setHand(false);
+  await settle();
+  expect(server.requests.filter((r) => r.op === "state").at(-1)).toMatchObject({ hand: null });
+  expect(byId(seen.members)[ME]?.hand).toBeNull();
+  expect(server.list().marks?.[ME]).toEqual({ hand: null });
+  media.disconnect();
+});
+
+test("turning an agent's camera off or on is a media step of its own", async () => {
+  const { server, media } = await join([mic("a:ada")]);
+  await media.setAgentCamera("ada-id", false);
+  expect(server.requests.at(-1)).toEqual({ op: "agent_camera", sessionId: "s1", agentId: "ada-id", on: false });
+  media.disconnect();
 });

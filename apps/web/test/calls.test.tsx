@@ -208,9 +208,9 @@ describe("calls in a conversation", () => {
     expect(hand.getAttribute("aria-pressed")).toBe("false");
     await click(hand);
     expect(hand.getAttribute("aria-pressed")).toBe("true");
-    expect(within(stage()).getByRole("img", { name: "Você levantou a mão" })).toBeTruthy();
+    expect(within(stage()).getByRole("img", { name: "Você levantou a mão, número 1 da fila" })).toBeTruthy();
     await click(hand);
-    expect(within(stage()).queryByRole("img", { name: "Você levantou a mão" })).toBeNull();
+    expect(within(stage()).queryByRole("img", { name: /Você levantou a mão/ })).toBeNull();
   });
 
   test("the call's page: its people beside the tiles, raised hands first in the order raised, each with the tile's menu", async () => {
@@ -249,10 +249,18 @@ describe("calls in a conversation", () => {
     expect(stage().textContent).toContain("Ada");
   });
 
-  test("someone's raised hand and an agent stopped from speaking show on their tiles", async () => {
-    await open(withCall(seedState(), { hands: { "u:u-joao": 5 }, quiet: [`a:${ADA_ID}`] }, [ADA_ID], ["u-joao"]));
+  test("raised hands show on their tiles with their place in line, and an agent stopped from speaking", async () => {
+    await open(
+      withCall(
+        seedState(),
+        { hands: { "u:u-joao": 5, [`a:${ADA_ID}`]: 3 }, quiet: [`a:${ADA_ID}`] },
+        [ADA_ID],
+        ["u-joao"],
+      ),
+    );
     await click(screen().getByRole("button", { name: "Entrar" }));
-    expect(within(stage()).getByRole("img", { name: "João levantou a mão" })).toBeTruthy();
+    expect(within(stage()).getByRole("img", { name: "Ada levantou a mão, número 1 da fila" })).toBeTruthy();
+    expect(within(stage()).getByRole("img", { name: "João levantou a mão, número 2 da fila" })).toBeTruthy();
     expect(within(stage()).getByRole("img", { name: /Parou de falar\. Ada continua ouvindo/ })).toBeTruthy();
   });
 
@@ -399,7 +407,7 @@ describe("calls in a conversation", () => {
     await renderApp(`/org/${ORG_ID}/agents/${ADA_ID}?tab=settings`, { api: createFakeApi(state) });
     await settle(8);
     const card = screen().getByRole("radiogroup", { name: "Câmera" });
-    expect(within(card).getAllByRole("radio")).toHaveLength(56);
+    expect(within(card).getAllByRole("radio")).toHaveLength(91);
     expect(within(card).getByRole("radio", { name: /Farol/ }).getAttribute("aria-checked")).toBe("true");
     await click(within(card).getByRole("radio", { name: /Biblioteca à noite/ }));
     expect(
@@ -1066,6 +1074,47 @@ describe("a dropped call", () => {
     } finally {
       setSoundPlayer(null);
     }
+  });
+
+  test("the browser offline shows Reconnecting at once, media still up; back online, the same call with no rejoin", async () => {
+    const state = withCall(seedState());
+    await open(state);
+    await click(screen().getByRole("button", { name: "Entrar" }));
+    const rooms = fakeMediaRooms.length;
+    const onLine = Object.getOwnPropertyDescriptor(window.navigator, "onLine");
+    Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => false });
+    try {
+      await act(async () => void window.dispatchEvent(new Event("offline")));
+      await settle(6);
+      expect(within(stage()).getByRole("status").textContent).toContain("Reconectando…");
+      // The media's own word while still offline doesn't end it.
+      await drop("reconnecting");
+      const room = fakeMediaRooms.at(-1);
+      await act(async () => room?.status("connected"));
+      await settle(6);
+      expect(stage().textContent).toContain("Reconectando…");
+    } finally {
+      if (onLine) Object.defineProperty(window.navigator, "onLine", onLine);
+      else delete (window.navigator as { onLine?: boolean }).onLine;
+    }
+    await online();
+    expect(stage().textContent).not.toContain("Reconectando");
+    expect(fakeMediaRooms.length).toBe(rooms);
+    expect(state.calls.some((c) => c.method === "calls.token")).toBe(false);
+  });
+
+  test("back online while the media still says Reconnecting: Reconnecting until it's back", async () => {
+    const state = withCall(seedState());
+    await open(state);
+    await click(screen().getByRole("button", { name: "Entrar" }));
+    await act(async () => void window.dispatchEvent(new Event("offline")));
+    await drop("reconnecting");
+    await online();
+    expect(stage().textContent).toContain("Reconectando…");
+    const room = fakeMediaRooms.at(-1);
+    await act(async () => room?.status("connected"));
+    await settle(6);
+    expect(stage().textContent).not.toContain("Reconectando");
   });
 
   test("past the limit: Couldn't reconnect, with Leave and Try again; Try again rejoins", async () => {

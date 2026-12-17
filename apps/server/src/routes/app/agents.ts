@@ -258,6 +258,10 @@ const AgentFields = z.object({
     description:
       "The room its camera shows in calls: an id of the camera rooms. Null: its default room again. Who edits its instructions may change it.",
   }),
+  shareOffice: z.boolean().optional().openapi({
+    description:
+      "In a call, it shares an office with teammates whose rooms are offices too. Who edits its instructions may change it.",
+  }),
   brakes: AgentBrakes.partial().optional().openapi({
     description: "Its autonomy brakes (ADR 0131); the fields given change, the rest stay. Needs `manage_agents`.",
   }),

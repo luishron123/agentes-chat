@@ -8,10 +8,12 @@ import {
   openSfu,
   type SfuPeer,
   type SfuSession,
+  type SfuState,
   type TrackName,
 } from "@agenteschat/client";
 import { parseCallIdentity } from "@agenteschat/client/lib/call-card";
 import { parseCaption, parseFaceEvent, rmsOfBytes } from "@agenteschat/client/lib/call-faces";
+import { activityOf, type CallAgentActivity, marksOf } from "@agenteschat/client/lib/call-room";
 import type { CallMember } from "@agenteschat/client/lib/call-store";
 import { followLevel } from "@agenteschat/ui/agent/engine";
 import { type CallMedia, CallMediaError, type CallMediaOptions, isMicBlocked } from "./media";
@@ -21,7 +23,6 @@ const LEVEL_EVERY_MS = 20;
 /** A level (0..1, see `rmsOfBytes`) above this is someone talking; they stay "speaking" this long after. */
 const SPEAKING_LEVEL = 0.08;
 const SPEAKING_HOLD_MS = 300;
-const ACTIVITIES = new Set<string>(["listening", "addressed", "thinking", "speaking"]);
 /** Quarter, half and full size: each viewer gets the layer its tile needs. */
 const CAMERA_LAYERS: LayerSpec[] = [
   { rid: "q", scaleResolutionDownBy: 4, maxBitrate: 150_000 },
@@ -52,14 +53,14 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
   let list: CallMediaList = { version: -1, members: [], tracks: [] };
   let session: SfuSession<MediaStreamTrack> | null = null;
   let leaving = false;
-  let state = { mic: false, camera: false, screen: false };
+  let state: SfuState = { mic: false, camera: false, screen: false, hand: null };
   const local: Partial<Record<TrackName, MediaStreamTrack>> = {};
   const remote = new Map<string, MediaStreamTrack>();
   const audio = new Map<string, HTMLAudioElement>();
   const meters = new Map<string, Meter>();
   const levels = new Map<string, { current: number }>();
   const speaking = new Set<string>();
-  const activity = new Map<string, string>();
+  const activity = new Map<string, CallAgentActivity>();
   const views = new Map<string, Set<View>>();
   /** "Mute for me": how loud each one plays on this device, kept for a voice that comes back. */
   const volumes = new Map<string, number>();
@@ -90,23 +91,23 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
       if (!parsed) continue;
       const mine = who === identity;
       const agent = parsed.kind === "agent";
-      const doing = activity.get(who);
+      const marks = marksOf(list.marks?.[who]);
       out.push({
         identity: who,
         kind: parsed.kind,
         id: parsed.id,
         speaking: speaking.has(who),
         micOn: mine ? state.mic : live(who, "mic"),
-        // An agent's camera is drawn here, on unless turned off (which only the room media carries yet).
-        cameraOn: mine ? state.camera : agent || live(who, "camera"),
-        screenOn: mine ? state.screen : live(who, "screen"),
-        activity: agent ? ((doing && ACTIVITIES.has(doing) ? doing : "listening") as CallMember["activity"]) : null,
+        // An agent's camera is drawn here, on unless turned off.
+        cameraOn: mine ? state.camera : agent ? marks.camera : live(who, "camera"),
+        // An agent shows its computer's live view instead of a track.
+        screenOn: mine ? state.screen : agent ? marks.screen : live(who, "screen"),
+        scene: agent ? marks.scene : null,
+        activity: agent ? (activity.get(who) ?? "listening") : null,
         // The agents' voice time comes from the call itself (`useStageMembers`).
         voice: agent ? "on" : null,
-        // ponytail: this signaling carries no raised hands or quieted agents yet; add them to the media list when an
-        // `sfu` call needs them.
-        hand: null,
-        quiet: false,
+        hand: mine ? (state.hand ?? null) : marks.hand,
+        quiet: agent && marks.quiet,
       });
     }
     on.members(out);
@@ -193,8 +194,8 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
       } else if (e.kind === "caption") {
         const caption = parseCaption(e.caption);
         if (caption) on.caption(caption);
-      } else if (e.kind === "activity" && ACTIVITIES.has(e.activity) && activity.get(e.from) !== e.activity) {
-        activity.set(e.from, e.activity);
+      } else if (e.kind === "activity" && activity.get(e.from) !== activityOf(e.activity)) {
+        activity.set(e.from, activityOf(e.activity));
         members();
       }
     }
@@ -391,10 +392,12 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
       const el = audio.get(who);
       if (el) el.volume = volume;
     },
-    // ponytail: no raised hand over this signaling yet (see `hand` above).
-    async setHand() {},
-    // ponytail: no data packets over this signaling, so an agent's camera stays on; carry it in the media list when needed.
-    async setAgentCamera() {},
+    async setHand(up) {
+      sendState({ hand: up ? Math.round(Date.now()) : null });
+    },
+    async setAgentCamera(agentId, on) {
+      await options.media({ op: "agent_camera", sessionId: s.sessionId, agentId, on });
+    },
     disconnect() {
       if (leaving) return;
       leaving = true;

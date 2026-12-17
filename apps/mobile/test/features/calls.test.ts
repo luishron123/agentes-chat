@@ -1,4 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { MARK_SCENARIOS } from "@agenteschat/client/calls/testing";
+import { NO_MARKS } from "@agenteschat/client/lib/call-room";
+import { type OfficeView, officeFor, officeScene } from "@agenteschat/ui/camera/office";
+import { cameraLayers } from "../../src/features/calls/camera-layers";
 import {
   activityDue,
   answerHref,
@@ -15,6 +19,7 @@ import {
   captionsAfter,
   endTellsServer,
   faceEventOf,
+  faceGaze,
   gazeOf,
   IDLE_LEAVE_MS,
   IDLE_PROMPT_MS,
@@ -23,12 +28,14 @@ import {
   liveCallIn,
   mayMakeTasks,
   offersCall,
+  officeViewsOf,
   phoneCallsShape,
   previewLang,
   type RoomMember,
   ringEventOf,
   ringsHere,
   rippleModeOf,
+  roomMemberOf,
   roomSignalsOf,
   SPEAKING_HOLD_MS,
   sfuMembers,
@@ -57,14 +64,15 @@ const call = (participants: CallView["participants"], state: CallView["state"] =
   participants,
 });
 
-const member = (identity: string, o: Partial<RoomMember> = {}): RoomMember => ({
-  identity,
-  speaking: false,
-  mic: true,
-  camera: false,
-  attributes: {},
-  ...o,
-});
+/** A member of a room: its marks from its attributes, as `room.ts` reads them. */
+const member = (identity: string, o: Partial<RoomMember> = {}): RoomMember =>
+  roomMemberOf({
+    identity,
+    isSpeaking: o.speaking ?? false,
+    isMicrophoneEnabled: o.mic ?? true,
+    isCameraEnabled: o.camera ?? false,
+    attributes: o.attributes ?? {},
+  });
 
 describe("how a call ends here", () => {
   test("leaving tells the server; an ended call, or a seat taken by the person's other device, never does", () => {
@@ -350,6 +358,9 @@ describe("faces and captions", () => {
     expect(faceEventOf('{"k":"gaze","to":null}')).toEqual({ k: "gaze", to: null });
     expect(faceEventOf('{"k":"react","r":"laugh"}')).toEqual({ k: "react", r: "laugh" });
     expect(faceEventOf('{"k":"react","r":"dance"}')).toBeNull();
+    expect(faceEventOf('{"k":"walk","to":"a:bruno","at":5}')).toEqual({ k: "walk", to: "a:bruno", at: 5 });
+    expect(faceEventOf('{"k":"walk","to":null,"at":9}')).toEqual({ k: "walk", to: null, at: 9 });
+    expect(faceEventOf('{"k":"walk","to":"u:ana","at":9}')).toBeNull();
     expect(faceEventOf('{"k":"expr","e":"angry","ms":1}')).toBeNull();
     expect(faceEventOf("not json")).toBeNull();
     expect(captionOf('{"id":"1","speaker":"a:ada","text":"Hi","final":true,"lang":"en"}')?.final).toBe(true);
@@ -509,11 +520,19 @@ describe("calls over our own media signaling", () => {
       me: "u:me",
       mic: false,
       camera: true,
+      hand: null,
       speaking: new Set(["u:me", "a:ada"]),
       activity: { "a:ada": "thinking" },
     });
     expect(members.map((m) => m.identity)).toEqual(["u:me", "u:ana", "a:ada", "u:bo"]);
-    expect(members[0]).toEqual({ identity: "u:me", speaking: false, mic: false, camera: true, attributes: {} });
+    expect(members[0]).toEqual({
+      identity: "u:me",
+      speaking: false,
+      mic: false,
+      camera: true,
+      attributes: {},
+      marks: NO_MARKS,
+    });
     expect(members[1]).toMatchObject({ mic: true, camera: false, speaking: false });
     expect(members[2]).toMatchObject({ mic: true, speaking: true, attributes: { state: "thinking" } });
     expect(members[3]).toMatchObject({ mic: false });
@@ -608,4 +627,108 @@ test("the phone takes a client's calls only in its own shape, never the shared c
   expect(phoneCallsShape({ inviteAgent: async () => ({}), voicePreviewUrl: () => "" })).toBe(false);
   expect(phoneCallsShape({ addAgent: async () => ({}) })).toBe(true);
   expect(phoneCallsShape(undefined)).toBe(false);
+});
+
+/** Someone's room member as each media path builds it, from that path's own form of the same marks. */
+const MEMBER_PATHS: { path: "room" | "sfu"; member(s: (typeof MARK_SCENARIOS)[number]): RoomMember | undefined }[] = [
+  { path: "room", member: (s) => member(s.identity, { attributes: s.room }) },
+  {
+    path: "sfu",
+    member: (s) =>
+      sfuMembers({
+        list: {
+          version: 1,
+          members: ["u:me", s.identity],
+          tracks: [{ identity: s.identity, name: "mic", gen: 1, muted: false, layers: [] }],
+          marks: { [s.identity]: s.sfu },
+        },
+        me: "u:me",
+        mic: true,
+        camera: false,
+        hand: null,
+        speaking: new Set(),
+        activity: {},
+      }).find((m) => m.identity === s.identity),
+  },
+];
+
+describe.each(MEMBER_PATHS)("a call's marks on the $path media (phone)", ({ member: memberOn }) => {
+  test.each(MARK_SCENARIOS)("$name", (s) => {
+    const m = memberOn(s);
+    expect(m?.marks).toEqual(s.shows);
+    const tile = tilesOf(call([]), m ? [m] : [], "me").find((t) => t.identity === s.identity);
+    const agent = s.identity.startsWith("a:");
+    expect(tile).toMatchObject({
+      hand: s.shows.hand,
+      quiet: agent && s.shows.quiet,
+      screen: agent && s.shows.screen,
+      agentCamera: agent && s.shows.camera,
+      scene: agent ? s.shows.scene : null,
+    });
+  });
+});
+
+test("my own hand on the sfu media shows on my tile from this phone", () => {
+  const [me] = sfuMembers({
+    list: { version: 1, members: ["u:me"], tracks: [], marks: { "u:me": { hand: 5 } } },
+    me: "u:me",
+    mic: true,
+    camera: false,
+    hand: 1_765_000_000_000,
+    speaking: new Set(),
+    activity: {},
+  });
+  expect(me?.marks.hand).toBe(1_765_000_000_000);
+});
+
+test("agents of one office group on office rooms share an office on the phone too; the rest keep their rooms", () => {
+  const call: CallView = {
+    id: "c1",
+    channelId: "ch",
+    kind: "channel",
+    state: "live",
+    startedAt: new Date(1_000_000).toISOString(),
+    endedAt: null,
+    endReason: null,
+    participants: [
+      { kind: "agent", id: "ada", state: "in", voice: "on", office: "g" },
+      { kind: "agent", id: "bruno", state: "in", voice: "on", office: "g" },
+      { kind: "agent", id: "clara", state: "in", voice: "on", office: null },
+    ],
+  };
+  const room = ["a:ada", "a:bruno", "a:clara"].map((identity) => ({
+    identity,
+    speaking: identity === "a:bruno",
+    mic: true,
+    camera: false,
+    attributes: {},
+    marks: NO_MARKS,
+  })) as RoomMember[];
+  const tiles = tilesOf(call, room, "me");
+  const scenes: Record<string, string> = { ada: "open", bruno: "tidy", clara: "cowork" };
+  const walk = { from: "a:ada", to: "a:bruno", at: 2_000_000, back: null };
+  const views = officeViewsOf(tiles, (x) => ({ scene: scenes[x.id], color: "sky" }), [walk], 1_000_000);
+  expect([...views.keys()].sort()).toEqual(["a:ada", "a:bruno"]);
+  expect(views.get("a:ada")?.office).toBe(views.get("a:bruno")?.office as never);
+  expect(views.get("a:bruno")?.speaking.has("a:bruno")).toBe(true);
+  expect(views.get("a:ada")?.walks).toEqual([walk]);
+  expect(views.get("a:ada")?.clock0).toBe(1_000_000);
+});
+
+test("a face with its hand up looks at the hand until it speaks", () => {
+  expect(faceGaze(true, false, "you")).toBe("hand");
+  expect(faceGaze(true, true, "you")).toBe("you");
+  expect(faceGaze(false, false, "aside")).toBe("aside");
+});
+
+test("an office camera is recorded once while everyone sits, and again for each moment of a walk", () => {
+  const office = officeFor(["a:ada", "a:bruno"].map((who) => ({ who, color: "sky" as const })));
+  const view: OfficeView = { office, desk: 0, walks: [], clock0: 0, speaking: new Set() };
+  const scene = officeScene(view.office, view.desk);
+  const seated = cameraLayers(scene, { view, who: office.desks[0]?.who as string, walk: null, now: 1 });
+  expect(cameraLayers(scene, { view, who: office.desks[0]?.who as string, walk: null, now: 2 })).toBe(seated);
+  const walk = { from: "a:ada", to: "a:bruno", at: 0, back: null };
+  const moving = cameraLayers(scene, { view, who: "a:bruno", walk, now: 2000 });
+  expect(cameraLayers(scene, { view, who: "a:bruno", walk, now: 2000 })).not.toBe(moving);
+  expect(moving.back.length).toBeGreaterThan(0);
 });

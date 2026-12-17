@@ -111,6 +111,7 @@ import { BrainManager, readyRoom } from "./brain";
 import { CodexAppServers } from "./brain-codex-app";
 import { BrowserManager } from "./browser";
 import { ensureBrowserBindPolicy, prepareAgents } from "./browser-bind-policy";
+import { BrowserProxyClient } from "./browser-proxy-client";
 import { BrowserViews } from "./browser-views";
 import {
   CLI_COMMAND,
@@ -1669,7 +1670,12 @@ export class RunnerDaemon implements RequestObserver {
       if (frame.type === "browser.stream.ended") views.end(frame.agentId);
       return live?.send(frame) ?? false;
     };
+    // A per-browser route cannot supersede a network enforced by the operator or another OS user's sandbox.
+    const browserProxies =
+      config.mode !== "system" && !hasOwnProxy(process.env, network) ? new BrowserProxyClient() : undefined;
+    const routeCapability = browserProxies ? { proxyRoutes: true as const } : {};
     const browser = new BrowserManager({
+      proxyForBrowser: browserProxies ? (key) => browserProxies.lookup(key) : undefined,
       home,
       log,
       send: toServer,
@@ -1683,7 +1689,7 @@ export class RunnerDaemon implements RequestObserver {
       // System mode: the agents' workers serve the browser on the Chrome root installed, never a copy in root's home.
       ...(config.mode === "system" ? { chromeForTesting: false as const } : {}),
       // An older server drops it: its next hello carries the same.
-      infoChanged: (info) => this.send({ type: "browser.changed", browser: info }),
+      infoChanged: (info) => this.send({ type: "browser.changed", browser: { ...info, ...routeCapability } }),
     });
     // Browsers a previous run of this runner left open (a crash, a kill) close now.
     void browser.closeAll();
@@ -2002,6 +2008,7 @@ export class RunnerDaemon implements RequestObserver {
     /** The accounts and usage the last `hello` carried (JSON). */
     let told: string | undefined;
     const connection = new RunnerConnection({
+      browserProxies,
       url: connectUrl(config.server),
       token: config.token,
       info: () => {
@@ -2016,7 +2023,7 @@ export class RunnerDaemon implements RequestObserver {
           ...(toolchains ? { toolchains } : {}),
           permissions: this.permissionNeeds.list(),
           ...this.info(workspaceReal),
-          browser: browser.info(),
+          browser: { ...browser.info(), ...routeCapability },
           desktop: this.desktops.info(),
           terminal: this.terminals.info(),
           desktopUse: desktopUse.info(),

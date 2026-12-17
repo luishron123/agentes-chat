@@ -5305,3 +5305,45 @@ describe("one deadline for a whole command", () => {
     },
   );
 });
+
+test("a browser chooses once at cold start, closes its own relay and consults again on reopen", async () => {
+  const looked: string[] = [];
+  const t = setup({
+    proxyForBrowser: async (key) => {
+      looked.push(key);
+      return looked.length === 1
+        ? { mode: "proxy", url: "socks5://dummy:fixture@proxy.example:1080", address: "203.0.113.20" }
+        : { mode: "default" };
+    },
+  });
+  try {
+    expect(t.manager.proxyIdle(dev.id)).toBe(true);
+    const dir = await t.folder();
+    await t.manager.warm(dev, dir, false);
+    expect(t.manager.proxyIdle(dev.id)).toBe(false);
+    await t.act("open", ["https://page.example"]);
+    expect(looked).toEqual([dev.id]);
+    const flags = t.chromes[0]?.args ?? [];
+    expect(flags.some((flag) => flag.startsWith("--proxy-server=socks5://127.0.0.1:"))).toBe(true);
+    expect(JSON.stringify(flags)).not.toContain("fixture");
+    await t.manager.stop(dev);
+    expect(t.manager.proxyIdle(dev.id)).toBe(true);
+    await t.manager.warm(dev, dir, false);
+    expect(looked).toEqual([dev.id, dev.id]);
+    expect(t.chromes[1]?.args.some((flag) => flag.startsWith("--proxy-server="))).toBe(false);
+  } finally {
+    await t.manager.close();
+  }
+});
+
+test("a blocked route refuses a launch, including a warm-up, and releases the idle guard", async () => {
+  const t = setup({ proxyForBrowser: async () => ({ mode: "blocked" }) });
+  try {
+    await t.manager.warm(dev, await t.folder(), false).catch(() => null);
+    await expect(t.act("open", ["https://page.example"])).rejects.toThrow("selected connection");
+    expect(t.chromes.length).toBe(0);
+    expect(t.manager.proxyIdle(dev.id)).toBe(true);
+  } finally {
+    await t.manager.close();
+  }
+});

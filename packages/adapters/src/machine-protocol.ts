@@ -2221,6 +2221,8 @@ export function chromeFailureKind(message: string): ChromeFailure | null {
 
 /** `hello.browser` (protocol 12): whether this machine can run the agent browser. */
 export interface RunnerBrowserInfo {
+  /** The runner consults the authenticated server before starting a browser (negotiated independently of protocol). */
+  proxyRoutes?: true;
   /** The binary is there (checked). */
   available: boolean;
   /** `agent-browser`'s version. */
@@ -4215,6 +4217,8 @@ export type MachineRequest = (
   | { op: "egress.proxy"; on: boolean }
   /** `CUSTOM_PROXY_PROTOCOL`: the proxy its agents use now (`url`, user and password included), or none. */
   | { op: "proxy.set"; url: string | null }
+  /** A read-only check. Never asks a browser to shut down or carries a proxy URL. */
+  | { op: "browser.proxy.idle"; key: string }
   | { op: "egress.only"; on: boolean }
 ) & {
   agent?: AgentScope;
@@ -4313,6 +4317,7 @@ export const MACHINE_OPS: readonly MachineOp[] = [
   "egress.dial",
   "egress.proxy",
   "proxy.set",
+  "browser.proxy.idle",
   "egress.only",
 ];
 
@@ -4515,6 +4520,7 @@ export interface MachineReplies {
   "egress.dial": { connected: true };
   "egress.proxy": { on: boolean };
   "proxy.set": { on: boolean };
+  "browser.proxy.idle": { idle: boolean };
   "egress.only": { on: boolean };
 }
 
@@ -4614,10 +4620,21 @@ export type MachineErrorCode =
   | "bad_request"
   | "internal";
 
+/** A decision for a single Chrome launch. */
+export type BrowserProxyRoute =
+  | { mode: "default" }
+  | { mode: "blocked" }
+  | { mode: "proxy"; url: string; address: string };
+
+/** The same key that owns Chrome and its data directory. Never a conversation, a path or a URL. */
+export const isBrowserProxyKey = (v: unknown): v is string =>
+  typeof v === "string" && /^(?:profile:)?[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v);
+
 /** Server → runner. */
 export type ServerFrame =
   | {
       type: "welcome";
+      browserProxyRoutes?: true;
       machineId: string;
       name: string;
       heartbeatMs: number;
@@ -4673,6 +4690,8 @@ export type ServerFrame =
   | { type: "browser.handoff"; agentId: string; handoff: BrowserHandoffInfo | null }
   /** `CLI_COPIES_PROTOCOL`: the server's pin list (`CliPins`), after each `welcome`; the runner checks it itself. */
   | { type: "clis.pins"; pins: Record<string, unknown> }
+  /** Never placed in the durable machine request queue. */
+  | { type: "browser.proxy.result"; id: string; route: BrowserProxyRoute }
   /** The server closes after sending this (bad token, revoked, outdated runner). */
   | { type: "refused"; reason: "invalid_token" | "revoked" | "outdated" | "replaced"; message: string };
 
@@ -4748,6 +4767,7 @@ export type RunnerFrame =
   | { type: "toolchains.changed"; toolchains: RunnerToolchains }
   /** `BROWSER_CHANGED_PROTOCOL`: what `hello.browser` said changed, whole. An older server drops it. */
   | { type: "browser.changed"; browser: RunnerBrowserInfo }
+  | { type: "browser.proxy.lookup"; id: string; key: string }
   /**
    * `OS_PERMISSIONS_PROTOCOL`: the permissions it waits on changed (one asked, one allowed), whole. `allowed`: the
    * ones that just ended because the person allowed them, so the agents that waited go on. An older runner omits it.
@@ -5562,6 +5582,10 @@ export function parseRunnerFrame(raw: string): RunnerFrame | null {
       return isObject(f.executors) ? { type: "executors.changed", executors: parseExecutors(f.executors) } : null;
     case "toolchains.changed":
       return isObject(f.toolchains) ? { type: "toolchains.changed", toolchains: parseToolchains(f.toolchains) } : null;
+    case "browser.proxy.lookup":
+      return isString(f.id) && f.id.length > 0 && f.id.length <= 64 && isBrowserProxyKey(f.key)
+        ? { type: "browser.proxy.lookup", id: f.id, key: f.key.toLowerCase() }
+        : null;
     case "browser.changed":
       return isObject(f.browser) ? { type: "browser.changed", browser: parseBrowserInfo(f.browser) } : null;
     case "permissions.changed":
@@ -5727,6 +5751,7 @@ const SERVER_FRAME_TYPES = [
   "agents",
   "browser.handoff",
   "clis.pins",
+  "browser.proxy.result",
 ];
 
 /** Parses a server frame (runner side); null when it isn't one. */
@@ -5748,6 +5773,14 @@ export function parseServerFrame(raw: string): ServerFrame | null {
   if ((f.type === "mcp.result" || f.type === "mcp.tools") && !isString(f.callId)) return null;
   if (f.type === "mcp.tools" && f.ok === true && !Array.isArray(f.tools)) return null;
   if (f.type === "agents" && !Array.isArray(f.agents)) return null;
+  if (f.type === "browser.proxy.result") {
+    const r = f.route;
+    if (!isString(f.id) || f.id.length > 64 || !isObject(r)) return null;
+    if (r.mode === "default" || r.mode === "blocked") return { type: f.type, id: f.id, route: { mode: r.mode } };
+    if (r.mode !== "proxy" || !isString(r.url) || r.url.length > 4096 || !isString(r.address) || r.address.length > 64)
+      return null;
+    return { type: f.type, id: f.id, route: { mode: "proxy", url: r.url, address: r.address } };
+  }
   if (f.type === "clis.pins" && !isObject(f.pins)) return null;
   if (f.type === "browser.handoff" && (!isString(f.agentId) || (f.handoff !== null && !isObject(f.handoff)))) {
     return null;
@@ -6196,6 +6229,7 @@ export function parseBrowserInfo(v: Record<string, unknown>): RunnerBrowserInfo 
     ...(chrome !== undefined ? { chrome } : {}),
     ...(reason !== undefined ? { reason } : {}),
     ...(code !== undefined ? { code } : {}),
+    ...(v.proxyRoutes === true ? { proxyRoutes: true as const } : {}),
     ...(v.chromeMissing === true ? { chromeMissing: true as const } : {}),
     ...(v.chromeForTesting === true ? { chromeForTesting: true as const } : {}),
   };

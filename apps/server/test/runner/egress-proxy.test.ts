@@ -15,6 +15,7 @@ import {
   hasOwnProxy,
   parseHttpConnect,
   setEgressProxy,
+  startBrowserProxy,
   startEgressProxy,
   writeEgressPolicy,
 } from "../../runner/egress-relay";
@@ -331,4 +332,60 @@ test("this server's own computer: each organization's agents reach only their ow
   expect(own).toBeGreaterThan(0);
   expect(own).toBeLessThan(local.indexOf("@services accept"));
   expect(rules).not.toContain("tcp . 41234");
+});
+
+test("browser relays use different upstreams, keep credentials out of Chrome and never fall back on refusal", async () => {
+  const dials: string[] = [];
+  const target = await site();
+  const upstream = async (label: string, status: number) => {
+    const s = createServer((c) => {
+      c.on("error", () => {});
+      c.once("data", (data) => {
+        const head = data.toString("latin1");
+        if (head.includes(`Proxy-Authorization: Basic ${Buffer.from(`user:${label}`).toString("base64")}`)) {
+          c.write(`HTTP/1.1 ${status} Example\r\n\r\n`);
+          c.on("data", () => c.write(label));
+        } else c.destroy();
+      });
+    });
+    await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
+    cleanup.push(() => s.close());
+    const local = (s.address() as { port: number }).port;
+    const route = await startBrowserProxy(
+      { mode: "proxy", address: "203.0.113.17", url: `http://user:${label}@proxy.example:3128` },
+      (host, port) => {
+        dials.push(`${host}:${port}`);
+        return connect(local, "127.0.0.1");
+      },
+    );
+    cleanup.push(() => route.close());
+    return route;
+  };
+  const [one, two, failed] = await Promise.all([
+    upstream("alpha", 200),
+    upstream("beta", 200),
+    upstream("failed", 407),
+  ]);
+  expect(one.port).not.toBe(two.port);
+  expect(one.args.join(" ")).not.toContain("alpha");
+  expect(one.args).toContain("--proxy-bypass-list=<-loopback>");
+  expect(one.args).toContain("--disable-quic");
+  const [a, b, bad] = await Promise.all([
+    ask(one.port, CONNECT("page.example:443"), "a"),
+    ask(two.port, CONNECT("page.example:443"), "b"),
+    ask(failed.port, CONNECT("page.example:443")),
+  ]);
+  await until(() => a.got().endsWith("alpha") && b.got().endsWith("beta"), "two independent browser tunnels");
+  expect(bad.got()).toContain("502");
+  expect((await ask(one.port, CONNECT(`127.0.0.1:${target.port}`))).got()).toContain("403");
+  expect((await ask(one.port, CONNECT("localhost:443"))).got()).toContain("403");
+  expect(dials).toEqual(Array(3).fill("203.0.113.17:3128"));
+  expect(target.heard).toEqual([]);
+  one.close();
+  one.close();
+  await until(() => a.client.destroyed, "the first browser releasing its tunnel");
+  expect(b.client.destroyed).toBe(false);
+  await expect(
+    startBrowserProxy({ mode: "proxy", url: "http://proxy.example", address: "127.0.0.1" }),
+  ).rejects.toThrow();
 });

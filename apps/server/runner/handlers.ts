@@ -8,6 +8,7 @@ import {
   browserSetupOf,
   type FileEntry,
   inRange,
+  isBrowserProxyKey,
   isProviderFailureCause,
   isStreamId,
   isTerminalGroup,
@@ -330,6 +331,7 @@ export const OP_ROUTES: Readonly<Record<MachineOp, "machine" | "agent">> = {
   "egress.proxy": "machine",
   // Root's: the proxy's user and password stay in root's memory, and root hands its agents the loopback address.
   "proxy.set": "machine",
+  "browser.proxy.idle": "machine",
   // Root's: the guard's policy file and the loopback proxy are the computer's.
   "egress.only": "machine",
 };
@@ -893,6 +895,11 @@ async function routeRequest(ctx: HandlerContext, req: MachineRequest, scope: Req
       ...(req.maxTasks !== undefined ? { maxTasks: req.maxTasks } : {}),
       ...(req.pushHarder !== undefined ? { pushHarder: req.pushHarder } : {}),
     });
+  }
+  if (req.op === "browser.proxy.idle") {
+    if (!isBrowserProxyKey(req.key) || req.agent || req.profile || ctx.systemMode?.() || !ctx.browser)
+      throw new RunnerError("not_allowed", "Browser proxy check unavailable");
+    return { idle: ctx.browser.proxyIdle(req.key.toLowerCase()) } satisfies MachineReplies["browser.proxy.idle"];
   }
   // Protocol 49: an agent's (or a profile's) live view socket, this process's in every mode (ADR 0040 §7.1).
   if (req.op === "browser.view.open") return openBrowserView(ctx, req);

@@ -135,6 +135,7 @@ export interface MachineExecutors {
   /** `hello.browser` (ADR 0040): whether the agent browser can run there; absent = not reported. */
   browser?: {
     available: boolean;
+    proxyRoutes?: true;
     version?: string;
     chrome?: string;
     reason?: string;

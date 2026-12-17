@@ -278,9 +278,18 @@ export async function testAgentProxy(
       aad(row.orgId, row.id),
     );
   }
+  return testProxyAddress(deps, raw);
+}
+
+/** Shared by the default proxy and the optional browser routes. Only an explicitly requested test dials out. */
+export async function testProxyAddress(
+  deps: Pick<AgentProxyDeps, "exit" | "resolveHost">,
+  raw: string,
+  internet = false,
+): Promise<ProxyTest> {
   const proxy = await checkProxyUrl(raw, deps.resolveHost);
   // Dialled at the address just checked, never by its name again: a name that resolves anew could point inside.
-  const at = await publicHostAddress(proxy.host, deps.resolveHost);
+  const at = await publicHostAddress(proxy.host, deps.resolveHost, { internet });
   if (!at.ok) return { ok: false, reason: "unreachable" };
   const pinned = (p: ProxyAddress, address: string) =>
     proxyExit(p, { connect: (_host, port) => tcpConnect({ host: address, port }) });

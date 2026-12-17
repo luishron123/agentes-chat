@@ -599,7 +599,18 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* A name with no space (a model's raw id) is not words: it fills each line, never leaving its first part alone. */
+/* A long model id flows from its logo into the full width of subsequent lines. The token count can move
+   below the name in narrow bars instead of leaving an icon on its own line above a squeezed column. */
+.uso-parts .ac-fillbar:has(.uso-parts__name[data-raw]) {
+  flex-wrap: wrap;
+}
+.uso-parts .ac-fillbar__words:has(.uso-parts__name[data-raw]) {
+  display: block;
+}
+.uso-parts__lead:has(+ .uso-parts__name[data-raw]) {
+  vertical-align: middle;
+  margin-inline-end: var(--space-2);
+}
 .uso-parts__name[data-raw] {
   word-break: break-all;
 }

@@ -249,6 +249,8 @@ export interface ComposerProps {
  * each: the key that does the same in the text (":", "@", "/") ends its line as a key chip, never a sentence under it.
  */
 export interface ComposerAddLabels {
+  /** Extra menu entries supplied by the host, using the same keyboard and focus handling. */
+  entries?: ReactNode;
   /** The button's name ("Adicionar"). */
   button: string;
   /** Its hover tip, what is in the menu ("Anexar, emoji, agente ou comando"); the name when absent. */
@@ -1237,6 +1239,7 @@ export function Composer({
             {commands?.listLabel}
           </MenuItem>
         )}
+        {add.entries}
       </Menu>
       {emoji && picking && !disabled && (
         <EmojiPickerPopover

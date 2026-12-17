@@ -2,6 +2,7 @@ import type { Artifact, ArtifactContent, ArtifactFileContent } from "@agentescha
 import { isLiveFileKind, useArtifact } from "@agenteschat/client";
 import { parsePatch, patchCounts } from "@agenteschat/client/lib/artifacts";
 import { previewKind } from "@agenteschat/client/lib/files";
+import { slotEnabled } from "@agenteschat/extensions";
 import { cx, useNearScreen } from "@agenteschat/ui";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -253,6 +254,7 @@ function FilePreview({
       <span className="drive-pv__ext">{ext}</span>
     </span>
   );
+  if (kind === "video" && !slotEnabled(org.chatPrefs?.extensions, "drive.videoCover")) return glyph;
   if (kind === "video")
     return (
       <VideoCover

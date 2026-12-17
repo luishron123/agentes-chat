@@ -217,6 +217,7 @@ describe("uploaded files in the Drive", () => {
       }
       pause() {}
       addEventListener() {}
+      removeEventListener() {}
       removeAttribute() {}
     } as unknown as typeof Audio;
     try {
@@ -267,6 +268,29 @@ describe("uploaded files in the Drive", () => {
     expect(previewKind("audio/mpeg")).toBe("audio");
     expect(previewKind("audio/x-m4a")).toBe("audio");
     expect(previewKind("application/octet-stream", "entrevista.m4a")).toBe("audio");
+  });
+
+  test("without the optional cover Drive keeps the file tile without probing a video", async () => {
+    const api = createFakeApi(seedState());
+    await api.orgs.editExtensions(ORG_ID, {
+      expectedRevision: 0,
+      command: { kind: "builtin", id: "video-covers", state: "disabled" },
+    });
+    await api.artifacts.upload(
+      ORG_ID,
+      new File([new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])], "clip.mp4", { type: "video/mp4" }),
+    );
+    const undo = onScreen(".drive-pv");
+    try {
+      await renderApp(`/org/${ORG_ID}/drive`, { api });
+      await settle(8);
+      expect(document.querySelector(".drive-card .drive-pv__video")).toBeNull();
+      expect([...document.querySelectorAll(".drive-card .drive-pv__ext")].some((el) => el.textContent === "MP4")).toBe(
+        true,
+      );
+    } finally {
+      undo();
+    }
   });
 
   test("a video's Drive card shows its frame a moment in and its length; one the browser can't play, its type", async () => {

@@ -9014,6 +9014,7 @@ export type SidebarItem =
   | "skills"
   | "dashboards"
   | "taskManager"
+  | "extensions"
   | "code";
 /** `always` in the list, `more` only in the More menu, `auto` in the list while its count is above zero. */
 export type SidebarPlace = "always" | "more" | "auto";

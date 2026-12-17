@@ -23,7 +23,7 @@ import { LiveBlockCard } from "@/components/blocks/LiveBlock";
 import { PollCard } from "@/components/blocks/PollCard";
 import { MenuEntries } from "@/components/DesktopMenus";
 import { LiveCover } from "@/components/live/LiveCover";
-import { FilePanelContext, PageFileBesideContext, useOpenLive } from "@/components/live/open";
+import { PageFileBesideContext, useExtraFilePanel, useOpenLive } from "@/components/live/open";
 import { useOrg } from "@/components/org-context";
 import { canCopyImage, contextMenuHandler, copyImage, type MenuEntry } from "@/lib/context-menu";
 import { Markdown } from "@/lib/markdown";
@@ -88,7 +88,7 @@ export function ArtifactCard({
   const full = query.data;
   const a = full ?? quick;
   const openLive = useOpenLive();
-  const beside = useContext(FilePanelContext);
+  const beside = useExtraFilePanel();
   const pageFiles = useContext(PageFileBesideContext);
   const live = Boolean(a && isLiveFileKind(a.kind));
   // Deleted (to the trash): a quiet placeholder, never a broken card.

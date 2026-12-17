@@ -378,7 +378,9 @@
       "usageOverview.bar.hours",
       "usageOverview.bar.hoursMinutes",
       "usageOverview.bar.days",
-      "usageOverview.bar.daysHours"
+      "usageOverview.bar.daysHours",
+      "extensions.plugins",
+      "extensions.module.agy"
     ],
     "es": [
       "call.page.chat",
@@ -702,7 +704,8 @@
       "usageOverview.bar.hours",
       "usageOverview.bar.hoursMinutes",
       "usageOverview.bar.days",
-      "usageOverview.bar.daysHours"
+      "usageOverview.bar.daysHours",
+      "extensions.module.agy"
     ],
     "fr": [
       "call.page.chat",
@@ -1280,7 +1283,11 @@
       "usageOverview.bar.minutes",
       "usageOverview.bar.hours",
       "usageOverview.bar.hoursMinutes",
-      "call.background.choice.agents"
+      "call.background.choice.agents",
+      "shell.extensions",
+      "extensions.modules",
+      "extensions.version",
+      "extensions.module.agy"
     ],
     "de": [
       "call.page.chat",
@@ -1844,7 +1851,11 @@
       "agentPage.camera.scenes.cafe",
       "wiki.scene.graph",
       "wiki.scene.live",
-      "usageOverview.bar.budget"
+      "usageOverview.bar.budget",
+      "extensions.plugins",
+      "extensions.version",
+      "extensions.module.agy",
+      "extensions.status.offline"
     ],
     "it": [
       "call.page.chat",
@@ -2292,7 +2303,9 @@
       "usageOverview.bar.budget",
       "usageOverview.bar.minutes",
       "usageOverview.bar.hours",
-      "usageOverview.bar.hoursMinutes"
+      "usageOverview.bar.hoursMinutes",
+      "extensions.module.agy",
+      "extensions.status.offline"
     ],
     "nl": [
       "call.page.chat",
@@ -3035,7 +3048,10 @@
       "usageOverview.bar.budget",
       "usageOverview.bar.minutes",
       "usageOverview.bar.days",
-      "call.background.choice.agents"
+      "call.background.choice.agents",
+      "extensions.modules",
+      "extensions.module.agy",
+      "extensions.status.offline"
     ],
     "ja": [
       "artifacts.versionShort",
@@ -3232,7 +3248,8 @@
       "plugins.appStoreConnect.name",
       "plugins.googlePlay.name",
       "plugins.heygen.name",
-      "format.tokensBillions"
+      "format.tokensBillions",
+      "extensions.module.agy"
     ],
     "ko": [
       "artifacts.versionShort",
@@ -3423,7 +3440,8 @@
       "plugins.appStoreConnect.name",
       "plugins.googlePlay.name",
       "plugins.heygen.name",
-      "format.tokensBillions"
+      "format.tokensBillions",
+      "extensions.module.agy"
     ],
     "zh-Hans": [
       "artifacts.versionShort",
@@ -3604,7 +3622,8 @@
       "plugins.appStoreConnect.name",
       "plugins.googlePlay.name",
       "plugins.heygen.name",
-      "format.tokensBillions"
+      "format.tokensBillions",
+      "extensions.module.agy"
     ],
     "id": [
       "call.page.chat",
@@ -3972,7 +3991,8 @@
       "codeSessions.summary.offline",
       "settings.sounds.volume",
       "settings.sounds.volumeNormal",
-      "agentPage.camera.scenes.studio"
+      "agentPage.camera.scenes.studio",
+      "extensions.module.agy"
     ],
     "tr": [
       "artifacts.versionShort",
@@ -4208,7 +4228,8 @@
       "plugins.appStoreConnect.name",
       "plugins.googlePlay.name",
       "plugins.heygen.name",
-      "settings.sounds.volumeNormal"
+      "settings.sounds.volumeNormal",
+      "extensions.module.agy"
     ],
     "pl": [
       "call.page.agent",
@@ -4571,7 +4592,8 @@
       "live.conversation.what.element",
       "usageOverview.chart.limit",
       "agentPage.camera.scenes.studio",
-      "usageOverview.bar.minutes"
+      "usageOverview.bar.minutes",
+      "extensions.module.agy"
     ],
     "ru": [
       "artifacts.versionShort",
@@ -4760,7 +4782,8 @@
       "plugins.telegram.name",
       "plugins.appStoreConnect.name",
       "plugins.googlePlay.name",
-      "plugins.heygen.name"
+      "plugins.heygen.name",
+      "extensions.module.agy"
     ]
   },
   "mobile-base": {

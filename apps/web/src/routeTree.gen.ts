@@ -40,6 +40,7 @@ import { Route as OrgOrgIdApprovalsRouteImport } from './routes/org.$orgId.appro
 import { Route as OrgOrgIdCalendarRouteImport } from './routes/org.$orgId.calendar'
 import { Route as OrgOrgIdConnectorsRouteImport } from './routes/org.$orgId.connectors'
 import { Route as OrgOrgIdDriveRouteImport } from './routes/org.$orgId.drive'
+import { Route as OrgOrgIdExtensionsRouteImport } from './routes/org.$orgId.extensions'
 import { Route as OrgOrgIdHomeRouteImport } from './routes/org.$orgId.home'
 import { Route as OrgOrgIdMembersRouteImport } from './routes/org.$orgId.members'
 import { Route as OrgOrgIdNotificationsRouteImport } from './routes/org.$orgId.notifications'
@@ -234,6 +235,11 @@ const OrgOrgIdConnectorsRoute = OrgOrgIdConnectorsRouteImport.update({
 const OrgOrgIdDriveRoute = OrgOrgIdDriveRouteImport.update({
   id: '/drive',
   path: '/drive',
+  getParentRoute: () => OrgOrgIdRoute,
+} as any)
+const OrgOrgIdExtensionsRoute = OrgOrgIdExtensionsRouteImport.update({
+  id: '/extensions',
+  path: '/extensions',
   getParentRoute: () => OrgOrgIdRoute,
 } as any)
 const OrgOrgIdHomeRoute = OrgOrgIdHomeRouteImport.update({
@@ -477,6 +483,7 @@ export interface FileRoutesByFullPath {
   '/org/$orgId/calendar': typeof OrgOrgIdCalendarRoute
   '/org/$orgId/connectors': typeof OrgOrgIdConnectorsRoute
   '/org/$orgId/drive': typeof OrgOrgIdDriveRoute
+  '/org/$orgId/extensions': typeof OrgOrgIdExtensionsRoute
   '/org/$orgId/home': typeof OrgOrgIdHomeRoute
   '/org/$orgId/members': typeof OrgOrgIdMembersRoute
   '/org/$orgId/notifications': typeof OrgOrgIdNotificationsRoute
@@ -549,6 +556,7 @@ export interface FileRoutesByTo {
   '/org/$orgId/calendar': typeof OrgOrgIdCalendarRoute
   '/org/$orgId/connectors': typeof OrgOrgIdConnectorsRoute
   '/org/$orgId/drive': typeof OrgOrgIdDriveRoute
+  '/org/$orgId/extensions': typeof OrgOrgIdExtensionsRoute
   '/org/$orgId/home': typeof OrgOrgIdHomeRoute
   '/org/$orgId/members': typeof OrgOrgIdMembersRoute
   '/org/$orgId/notifications': typeof OrgOrgIdNotificationsRoute
@@ -623,6 +631,7 @@ export interface FileRoutesById {
   '/org/$orgId/calendar': typeof OrgOrgIdCalendarRoute
   '/org/$orgId/connectors': typeof OrgOrgIdConnectorsRoute
   '/org/$orgId/drive': typeof OrgOrgIdDriveRoute
+  '/org/$orgId/extensions': typeof OrgOrgIdExtensionsRoute
   '/org/$orgId/home': typeof OrgOrgIdHomeRoute
   '/org/$orgId/members': typeof OrgOrgIdMembersRoute
   '/org/$orgId/notifications': typeof OrgOrgIdNotificationsRoute
@@ -698,6 +707,7 @@ export interface FileRouteTypes {
     | '/org/$orgId/calendar'
     | '/org/$orgId/connectors'
     | '/org/$orgId/drive'
+    | '/org/$orgId/extensions'
     | '/org/$orgId/home'
     | '/org/$orgId/members'
     | '/org/$orgId/notifications'
@@ -770,6 +780,7 @@ export interface FileRouteTypes {
     | '/org/$orgId/calendar'
     | '/org/$orgId/connectors'
     | '/org/$orgId/drive'
+    | '/org/$orgId/extensions'
     | '/org/$orgId/home'
     | '/org/$orgId/members'
     | '/org/$orgId/notifications'
@@ -843,6 +854,7 @@ export interface FileRouteTypes {
     | '/org/$orgId/calendar'
     | '/org/$orgId/connectors'
     | '/org/$orgId/drive'
+    | '/org/$orgId/extensions'
     | '/org/$orgId/home'
     | '/org/$orgId/members'
     | '/org/$orgId/notifications'
@@ -1134,6 +1146,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgOrgIdDriveRouteImport
       parentRoute: typeof OrgOrgIdRoute
     }
+    '/org/$orgId/extensions': {
+      id: '/org/$orgId/extensions'
+      path: '/extensions'
+      fullPath: '/org/$orgId/extensions'
+      preLoaderRoute: typeof OrgOrgIdExtensionsRouteImport
+      parentRoute: typeof OrgOrgIdRoute
+    }
     '/org/$orgId/home': {
       id: '/org/$orgId/home'
       path: '/home'
@@ -1422,6 +1441,7 @@ interface OrgOrgIdRouteChildren {
   OrgOrgIdCalendarRoute: typeof OrgOrgIdCalendarRoute
   OrgOrgIdConnectorsRoute: typeof OrgOrgIdConnectorsRoute
   OrgOrgIdDriveRoute: typeof OrgOrgIdDriveRoute
+  OrgOrgIdExtensionsRoute: typeof OrgOrgIdExtensionsRoute
   OrgOrgIdHomeRoute: typeof OrgOrgIdHomeRoute
   OrgOrgIdMembersRoute: typeof OrgOrgIdMembersRoute
   OrgOrgIdNotificationsRoute: typeof OrgOrgIdNotificationsRoute
@@ -1470,6 +1490,7 @@ const OrgOrgIdRouteChildren: OrgOrgIdRouteChildren = {
   OrgOrgIdCalendarRoute: OrgOrgIdCalendarRoute,
   OrgOrgIdConnectorsRoute: OrgOrgIdConnectorsRoute,
   OrgOrgIdDriveRoute: OrgOrgIdDriveRoute,
+  OrgOrgIdExtensionsRoute: OrgOrgIdExtensionsRoute,
   OrgOrgIdHomeRoute: OrgOrgIdHomeRoute,
   OrgOrgIdMembersRoute: OrgOrgIdMembersRoute,
   OrgOrgIdNotificationsRoute: OrgOrgIdNotificationsRoute,

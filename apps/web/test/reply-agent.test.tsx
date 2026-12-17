@@ -64,6 +64,21 @@ describe("Responder on an agent's message", () => {
       other.remove();
     }
   });
+  test("without the shortcuts an agent message keeps the normal reply", async () => {
+    const api = createFakeApi(seedState());
+    await api.orgs.editExtensions(ORG_ID, {
+      expectedRevision: 0,
+      command: { kind: "builtin", id: "replies", state: "disabled" },
+    });
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(8);
+    const menu = await moreOf("m-2");
+    expect(replies(menu)).toEqual(["Responder"]);
+    await click(within(menu).getByRole("menuitem", { name: "Responder" }));
+    await settle(6);
+    expect(within(panel()).getByRole("combobox", { name: "Responder na thread" })).toBeTruthy();
+  });
+
   test("in a channel: Responder and Responder em thread; a person's message keeps its one Responder", async () => {
     await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(seedState()) });
     await settle(8);

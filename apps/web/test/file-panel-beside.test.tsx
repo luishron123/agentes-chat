@@ -131,6 +131,21 @@ async function openPanel(root: ParentNode = document) {
 }
 
 describe("an interactive panel opened beside its conversation", () => {
+  test("disabled page shortcuts use the standard viewer and do not change the channel address", async () => {
+    const { api } = await withPanel(seedState());
+    await api.orgs.editExtensions(ORG_ID, {
+      expectedRevision: 0,
+      command: { kind: "builtin", id: "side-files", state: "disabled" },
+    });
+    const { router } = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(10);
+    await click(within(card(document)).getByRole("button", { name: "Abrir grande" }));
+    await settle(8);
+    expect(side()).toBeNull();
+    expect(router.state.location.search).not.toHaveProperty("file");
+    expect(screen().getByRole("dialog")).toBeTruthy();
+  });
+
   test("its expand button docks it beside the channel, in the address; × closes it, Back too", async () => {
     const state = seedState();
     const { api, panel } = await withPanel(state);

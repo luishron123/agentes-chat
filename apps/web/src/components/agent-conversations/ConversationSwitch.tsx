@@ -1,5 +1,6 @@
 import { type AgentConversation as Room, useAgentConversations } from "@agenteschat/client";
 import { recentConversations, roomName } from "@agenteschat/client/lib/agent-conversations";
+import { slotEnabled } from "@agenteschat/extensions";
 import { Button, Icon } from "@agenteschat/ui";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -29,7 +30,11 @@ export function ConversationSwitch({
   const { data } = useAgentConversations(orgId);
   const rooms = data?.conversations.filter((c) => c.agentId === agentId) ?? [];
   const { manage, create, actOnRoom, dialog } = useConversationDialog(agentId, current);
-  const recent = recentConversations(rooms, 2, current);
+  const quick = slotEnabled(org.chatPrefs?.extensions, "chat.newConversation");
+  const createHere = quick && canCreate && data?.enabled;
+  // With quick access off, keep a single picker for existing history, unread replies, archives and trash.
+  const recent = quick ? recentConversations(rooms, 2, current) : [];
+  const selectedRoom = rooms.find((room) => room.channelId === current);
   const otherUnread = rooms.some((c) => c.unread && c.channelId !== current);
   const tab = (room?: Room) => {
     const title = roomName(t, room);
@@ -80,16 +85,17 @@ export function ConversationSwitch({
       </Link>
     );
   };
-  if (!rooms.length && !(canCreate && data?.enabled)) return null;
+  if (!rooms.length && !createHere && !dialog) return null;
   return (
     <nav className="chat-switch" aria-label={t("conversation.all")}>
-      {rooms.length > 0 && (
+      {!quick && rooms.length > 0 && tab(selectedRoom)}
+      {quick && rooms.length > 0 && (
         <>
           {tab()}
           {recent.map(tab)}
         </>
       )}
-      {canCreate && data?.enabled && (
+      {createHere && (
         <Button
           size="sm"
           iconOnly

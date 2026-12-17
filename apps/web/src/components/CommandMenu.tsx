@@ -152,6 +152,7 @@ function CommandMenuOpen({
       { key: "waiting", to: "/org/$orgId/notifications", icon: "inbox", label: t("shell.waiting") },
       { key: "issues", to: "/org/$orgId/issues", icon: "issues", label: t("shell.issues") },
       { key: "routines", to: "/org/$orgId/routines", icon: "routines", label: t("shell.routines") },
+      { key: "extensions", to: "/org/$orgId/extensions", icon: "plug", label: t("shell.extensions") },
       { key: "task-manager", to: "/org/$orgId/task-manager", icon: "stageProgress", label: t("taskManager.title") },
       { key: "code", to: "/org/$orgId/code", icon: "code", label: t("shell.code") },
       { key: "calendar", to: "/org/$orgId/calendar", icon: "calendar", label: t("shell.calendar") },

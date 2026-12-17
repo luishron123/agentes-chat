@@ -21,6 +21,7 @@ const server = Bun.serve({
 });
 try {
   const ids = await seed(t, origin, {
+    browserRoutes: version === "candidate",
     fast: await Bun.file(join(directory, "fast.mp4")).bytes(),
     tail: await Bun.file(join(directory, "tail.mp4")).bytes(),
   });
@@ -29,8 +30,9 @@ try {
     stdout: "inherit",
     stderr: "inherit",
   });
-  process.exitCode = await child.exited;
-  if (version === "candidate" && process.exitCode === 0) await checkBrowserRoutes(directory);
+  const uiExit = await child.exited;
+  if (version === "candidate") await checkBrowserRoutes(directory);
+  process.exitCode = uiExit;
 } finally {
   server.stop(true);
   await t.close();

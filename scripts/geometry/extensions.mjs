@@ -39,9 +39,11 @@ export async function extensions({ page, ids, here, shot, report, frame, key, to
       JSON.stringify(size),
     );
   }
+  // Assert the rendered controls after a real navigation. Unrelated images and media may finish later on WebKit.
+  const navigation = { waitUntil: "domcontentloaded", timeout: 25_000 };
   const route = `${here}/extensions`;
   const toggle = page.getByRole("switch", { name: "Atalhos de resposta", exact: true });
-  await page.goto(route);
+  await page.goto(route, navigation);
   await toggle.waitFor();
   await capture("plugins");
   // Placement and installation are independent, including on touch. Exercise real writes and a cold reload.
@@ -52,7 +54,7 @@ export async function extensions({ page, ids, here, shot, report, frame, key, to
   await unpin.waitFor();
   await replySwitch(true).click();
   await replySwitch(false).waitFor();
-  await page.reload();
+  await page.reload(navigation);
   await replySwitch(false).waitFor();
   await unpin.click();
   await pin.waitFor();
@@ -71,11 +73,11 @@ export async function extensions({ page, ids, here, shot, report, frame, key, to
   await capture("modules");
   await page.emulateMedia({ colorScheme: "dark" });
   if (touch) await page.setViewportSize({ width: 320, height: 720 });
-  await page.goto(route);
+  await page.goto(route, navigation);
   await page.locator('html[data-theme="dark"]').waitFor();
   await toggle.waitFor();
   await capture("dark");
-  // Real library endpoints on the test server. No test-IP request and no live assignment.
+  // The isolated workspace has one synthetic computer. No real proxy, IP test or agent is contacted.
   const proxies = panel.locator('[data-plugin="browser-proxies"] button').first();
   await proxies.click();
   const newProxy = dialog.getByRole("button", { name: "Adicionar proxy", exact: true });
@@ -91,9 +93,31 @@ export async function extensions({ page, ids, here, shot, report, frame, key, to
   const options = dialog.getByRole("button", { name: "Opções de Rota de teste" });
   await options.waitFor();
   await dialog.getByRole("combobox", { name: "Agente ou perfil" }).click();
-  await page.getByRole("option").filter({ hasText: "Editor 1" }).first().click();
-  await dialog.getByRole("combobox", { name: "Conexão do navegador" }).waitFor();
+  await page
+    .getByRole("option")
+    .filter({ hasText: /^Editor 1(?!\d)/ })
+    .first()
+    .click();
+  const connection = dialog.getByRole("combobox", { name: "Conexão do navegador" });
+  const apply = dialog.getByRole("button", { name: "Aplicar conexão", exact: true });
+  async function chooseProxy(name) {
+    await connection.click();
+    await page.getByRole("option", { name, exact: true }).click();
+    const [saved] = await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith("/browser-proxies/binding") && r.request().method() === "PUT"),
+      apply.click(),
+    ]);
+    assert.equal(saved.status(), 200);
+    await dialog.getByText("Conexão de Editor 1 atualizada.", { exact: true }).waitFor();
+    assert.ok((await connection.textContent()).includes(name));
+    assert.ok(await apply.isDisabled());
+  }
+  await connection.waitFor();
+  assert.ok(await connection.isEnabled());
   await capture("proxy-user", dialog);
+  await chooseProxy("Rota de teste");
+  await capture("proxy-applied", dialog);
+  await chooseProxy("Usar padrão");
   assert.ok(!(await dialog.textContent()).includes("203.0.113.32"));
   await options.click();
   await page.getByRole("menuitem", { name: "Remover", exact: true }).click();
@@ -112,10 +136,10 @@ export async function extensions({ page, ids, here, shot, report, frame, key, to
   await capture("preview", dialog);
   await button("Instalar").click();
   await page.getByRole("switch", { name, exact: true }).waitFor();
-  await page.reload();
+  await page.reload(navigation);
   await page.getByRole("switch", { name, exact: true, checked: true }).waitFor();
   if (touch) await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${here}/c/${ids.channelId}`);
+  await page.goto(`${here}/c/${ids.channelId}`, navigation);
   const editor = page.locator(".ac-composer textarea:not(.thread-panel *):visible").first();
   await editor.fill("Rascunho");
   await page.locator("button.ac-composer__plus:visible").first().click();
@@ -128,6 +152,7 @@ export async function extensions({ page, ids, here, shot, report, frame, key, to
   assert.equal(await editor.inputValue(), `Rascunho\n${content}`);
   report(`extensions-${key}`, {
     ...measures,
+    assignedAndCleared: true,
     pinnedAndRestored: true,
     bundledReinstalled: true,
     draftPreserved: true,

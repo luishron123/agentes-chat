@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { attachProxyComputer } from "./browser-proxy-computer";
 import { browser, createTestServer, joinByInvitation, seedOrg, signUp } from "./harness";
 
 test("browser proxy administration requires the human's permissions, is private and keeps the original proxy intact", async () => {
@@ -32,6 +33,17 @@ test("browser proxy administration requires the human's permissions, is private 
     expect((await owner(`${path}/binding`, { method: "PUT", json: { ...edit, url: input.url } })).status).toBe(400);
     expect((await member(`${path}/test`, { json: { id: saved.id } })).status).toBe(403);
     expect((await member(path, { method: "DELETE", json: { id: saved.id } })).status).toBe(403);
+    const { machineId, probes } = await attachProxyComputer(t, owner, orgId, agentId);
+    const put = (change: { proxyId: string | null; revision: string | null }) =>
+      owner(`${path}/binding`, { method: "PUT", json: { ...edit, ...change, machineId } });
+    expect((await put(edit)).status).toBe(200);
+    const live = (await (await owner(path)).json()) as { targets: { id: string; proxyId: string; revision: string }[] };
+    const bound = live.targets.find((t) => t.id === agentId);
+    expect(bound?.proxyId).toBe(saved.id);
+    if (!bound?.revision) throw new Error("Missing saved choice");
+    expect((await owner(path, { method: "DELETE", json: { id: saved.id } })).status).toBe(409);
+    expect((await put({ proxyId: null, revision: bound.revision })).status).toBe(200);
+    expect(probes).toEqual([agentId, agentId]);
     expect((await owner(path, { method: "DELETE", json: { id: saved.id } })).status).toBe(200);
     expect(await (await owner(`${base}/agent-proxies`)).json()).toEqual({ workspace: null, computers: {} });
     expect((await t.app.request("/api/openapi.json")).status).toBe(200);

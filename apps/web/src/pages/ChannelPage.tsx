@@ -3175,22 +3175,6 @@ function ChannelView({
     },
     resend: (body) => send(body),
     focusComposer: () => composer.current?.focus(),
-    comparison: {
-      channelId: channel.id,
-      threadId: thread?.id ?? null,
-      append: (text) => {
-        const box = composer.current;
-        if (!writes || !box?.isConnected || box.disabled || !text.trim()) return false;
-        setDraft((now) => (now.trim() ? joinDrafts(now, text) : text));
-        requestAnimationFrame(() => {
-          if (box.isConnected) {
-            box.focus();
-            box.setSelectionRange(box.value.length, box.value.length);
-          }
-        });
-        return true;
-      },
-    },
     fillComposer: (text) => {
       setDraft(text);
       composer.current?.focus();
@@ -3260,16 +3244,6 @@ function ChannelView({
       resend: (body) => now().resend(body),
       focusComposer: () => now().focusComposer(),
       fillComposer: (text) => now().fillComposer(text),
-      comparison: writes
-        ? {
-            channelId: channel.id,
-            threadId: thread?.id ?? null,
-            append: (text) => {
-              const here = now().comparison;
-              return here.channelId === channel.id && here.threadId === (thread?.id ?? null) && here.append(text);
-            },
-          }
-        : undefined,
       followBottom: () => now().followBottom(),
       letGo: () => now().letGo(),
       channelAgents,
@@ -3285,7 +3259,7 @@ function ChannelView({
       jumpTo: (messageId) => now().jumpTo(messageId),
       replyToMission: (missionId, label) => now().replyToMission(missionId, label),
     };
-  }, [channelAgents, channel.id, channel.name, inThread, replies, writes, canAttach, thread?.id]);
+  }, [channelAgents, channel.name, inThread, replies, writes, canAttach]);
 
   // A DM with an agent (not one of its threads): its side column.
   const agentDm = Boolean(chrome?.dmAgentId) && !thread;

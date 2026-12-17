@@ -17,6 +17,7 @@ import {
   JevOffError,
   listMessages,
   listThreads,
+  messageCard,
   movableRun,
   moveToBackground,
   onConsultedRunFinished,
@@ -26,7 +27,6 @@ import {
   postWorkUpdate,
   recoverStaleRuns,
   replyPolicyFor,
-  reviewItems,
   runReturns,
   steerWork,
   type ToolContext,
@@ -141,7 +141,7 @@ async function reports(run: AgentRun, body: string) {
 describe("work handed to another agent reports where the person asked (F1)", () => {
   for (const threaded of [false, true]) {
     const place = threaded ? "a private thread" : "the main DM";
-    test(`Reviews opens the nested helper's exact delivery in ${place} only for a reader`, async () => {
+    test(`a message link opens the nested helper's exact delivery in ${place} only for a reader`, async () => {
       f = await setup({ askAgent: true });
       await addAgent("Atlas");
       const mila = await addAgent("Mila");
@@ -167,14 +167,12 @@ describe("work handed to another agent reports where the person asked (F1)", () 
       const [report] = deliveries;
       if (!report) throw new Error("Missing nested delivery");
       expect(report.author.id).toEqual(mila.id);
-      expect((await reviewItems(f.db, f.owner.id, f.org.id, [report.id]))[0]).toMatchObject({
-        sourceId: report.id,
-        messageId: report.id,
+      expect(await messageCard(f.db, f.owner.id, f.org.id, report.id)).toMatchObject({
+        id: report.id,
         threadId: root?.id ?? null,
         channelId: dm.id,
-        agentId: mila.id,
       });
-      expect(await reviewItems(f.db, reader.id, f.org.id, [report.id])).toEqual([]);
+      await expect(messageCard(f.db, reader.id, f.org.id, report.id)).rejects.toThrow("Message not found");
     });
   }
 

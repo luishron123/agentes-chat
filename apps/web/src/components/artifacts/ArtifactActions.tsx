@@ -14,7 +14,6 @@ import { goToTarget } from "@/components/NotificationOpen";
 import { useOrg } from "@/components/org-context";
 import type { MenuEntry } from "@/lib/context-menu";
 import { useToast } from "@/lib/toast";
-import { useCompareActions } from "./compare/CompareHost";
 import { fileSaver } from "./fileSaver";
 import { useFileShare } from "./ShareDialog";
 
@@ -195,7 +194,6 @@ export function useArtifactEntries() {
   const { org } = useOrg();
   const navigate = useNavigate();
   const downloads = useArtifactDownload();
-  const compare = useCompareActions();
   const share = useFileShare();
   const placeEntry = (artifact: Artifact): MenuEntry[] => {
     const place = artifactPlace(artifact);
@@ -231,7 +229,6 @@ export function useArtifactEntries() {
           },
         ] satisfies MenuEntry[])
       : []),
-    ...compare(artifact),
     ...(shareEntry && artifact.inDrive !== false
       ? ([
           { kind: "item", id: "share", label: t("share.button"), icon: "personAdd", run: () => share.open(artifact) },

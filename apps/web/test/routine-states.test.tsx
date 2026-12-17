@@ -872,46 +872,6 @@ describe("Chat: what a routine found", () => {
   });
 });
 
-test("Exceptions groups the incident next to the last good result without starting or pausing anything", async () => {
-  const history = [
-    routineRun({ at: ago(1), status: "failed" }),
-    routineRun({ at: ago(3), status: "failed" }),
-    routineRun({ at: ago(6), status: "reported", summary: "Última leitura válida" }),
-  ];
-  const { calls } = await open([
-    routine({
-      id: "a",
-      name: "Arquivos",
-      state: "failing",
-      recentRuns: history,
-      lastRun: history[0] ?? null,
-      failuresInRow: 2,
-    }),
-    routine({
-      id: "b",
-      name: "Sem acesso",
-      state: "failing",
-      canSeeDetails: false,
-      recentRuns: history,
-      failuresInRow: 2,
-    }),
-    routine({ id: "c", name: "Rotina normal" }),
-  ]);
-  await click(screen().getByRole("radio", { name: /Exceções/ }));
-  await settle(3);
-  expect(document.querySelectorAll(".routine-exception").length).toBe(2);
-  expect(screen().getAllByText("Última leitura válida").length).toBe(1);
-  expect(screen().getAllByText("Ocorrências em 7 dias · 2").length).toBe(2);
-  await click(screen().getAllByRole("button", { name: "Ver execuções" })[0] as HTMLElement);
-  await settle(4);
-  expect(
-    screen()
-      .getByRole("tab", { name: /Execuções/ })
-      .getAttribute("aria-selected"),
-  ).toBe("true");
-  expect(calls).toEqual([]);
-});
-
 describe("an agent's routines on its page", () => {
   test("one on and waiting for its event says what starts it, never Pausada; a paused one says Pausada", async () => {
     const r = withRoutines([

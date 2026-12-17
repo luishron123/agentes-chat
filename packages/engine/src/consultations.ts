@@ -38,13 +38,13 @@ import { publishChannelEvent, publishMessageCreated } from "./events";
 import { cutText } from "./format";
 import { JevOffError } from "./jev-key";
 import type { Judge } from "./judge";
-import { PLATFORM_CAP } from "./limits";
 import { machineOnline } from "./machines";
 import { messageLink } from "./message-links";
 import { getMessage, insertMessage, type Message, type MessageView, messageView, withMessageDetails } from "./messages";
 import type { Notice } from "./notices";
 import { notifyAgentUnreached } from "./notification-producers";
 import { runReadOutsideById } from "./outside";
+import { isPlatformCapError } from "./platform-cap";
 import { actingRoutineOfCall, personBehindCall, routineCreatorOf } from "./requester";
 import { isRoutineRoomKey } from "./routine-brief";
 import { personQuestionOf } from "./run-hold";
@@ -2165,7 +2165,7 @@ async function resultFor(db: Executor, asker: AgentRun, row: AgentConsultationRo
  */
 const judgeCannotAnswer = (error: unknown, runId: string) =>
   error instanceof JevOffError ||
-  (error instanceof Error && error.message === PLATFORM_CAP) ||
+  isPlatformCapError(error) ||
   error instanceof OrgPausedError ||
   error instanceof OrgDeletingError ||
   error instanceof AgentHeldError ||

@@ -27,7 +27,6 @@ import {
   postPersonMessage,
   QUOTE_TEXT_CHARS,
   requireChannelAccess,
-  reviewItems,
   STICKER_MOODS,
   ValidationError,
   withPersonFacts,
@@ -124,41 +123,6 @@ export function chatRoutes(deps: AppDeps) {
   const { db, adapters } = deps;
   const app = createAppRouter(deps);
   app.use("/organizations/*", requireSession(deps.auth));
-
-  app.openapi(
-    createRoute({
-      method: "post",
-      path: "/organizations/{orgId}/me/review-items",
-      tags,
-      security,
-      summary: "Resolve personal review bookmarks against current conversation access, without marking anything read",
-      request: { params: OrgParams, body: body(z.object({ ids: z.array(z.uuid()).max(100) })) },
-      responses: {
-        200: json(
-          z.array(
-            z.object({
-              sourceId: z.uuid(),
-              sourceThreadId: z.uuid().nullable(),
-              messageId: z.uuid(),
-              channelId: z.uuid(),
-              threadId: z.uuid().nullable(),
-              agentId: z.uuid().nullable(),
-              runId: z.uuid().nullable(),
-              text: z.string(),
-              at: z.string(),
-              fileId: z.string().nullable(),
-              working: z.boolean(),
-            }),
-          ),
-        ),
-        ...errors,
-      },
-    }),
-    async (c) => {
-      c.header("Cache-Control", "private, no-store");
-      return c.json(await reviewItems(db, c.get("user").id, c.req.valid("param").orgId, c.req.valid("json").ids), 200);
-    },
-  );
 
   app.openapi(
     createRoute({

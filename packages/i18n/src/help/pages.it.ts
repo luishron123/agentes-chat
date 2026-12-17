@@ -1082,6 +1082,14 @@ export const helpIt: Partial<Record<HelpSlug, HelpDocument>> = {
         ],
       },
       {
+        id: "sectors",
+        heading: "Reparti",
+        blocks: [
+          "Un reparto raggruppa agenti e canali per area, cliente o altro, e non cambia nessun permesso. **Team\u00a0›\u00a0Reparti** li elenca con chi guida ciascuno, i suoi agenti e i suoi canali. La scelta **Reparto** di un canale o di un agente finisce con **Gestisci reparti**, che apre questo elenco.",
+          "Chi gestisce gli agenti lì crea, modifica, unisce ed elimina i reparti, dal menu di ogni scheda. Due reparti non hanno mai lo stesso nome. Per unire due doppioni, scegli **Unisci a un altro** su uno dei due: i suoi agenti e canali passano all'altro, e viene eliminato. Eliminare un reparto non elimina agenti né canali: passano a **Nessun reparto**.",
+        ],
+      },
+      {
         id: "settings",
         heading: "Impostazioni",
         blocks: [

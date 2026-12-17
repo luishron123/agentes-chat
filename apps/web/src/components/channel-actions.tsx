@@ -17,8 +17,6 @@ export interface ChannelActions {
   focusComposer: () => void;
   /** A suggestion picked above the conversation (a first task): the composer gets its text, unsent. */
   fillComposer?: (text: string) => void;
-  /** Only the composer that opened a comparison can receive its unsent request. */
-  comparison?: { channelId: string; threadId: string | null; append: (text: string) => boolean };
   /** A streaming reply grew: stay at the bottom if the person is there. */
   followBottom?: () => void;
   /** A message opened in place ("Ver mais"): the list stops following its end, so the reader stays on the words. */

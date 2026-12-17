@@ -48,3 +48,34 @@ a picture taken at the hold, so a reaction arriving meanwhile shows once the men
 app taken at the hold, while iOS blurs the live screen. The `message-bubble` preview kept in the router's patch serves
 no message now and goes with that patch's next change. The decisions are values in `features/chat/hold/logic.ts`,
 held by `test/features/message-hold.test.ts`.
+
+## Addendum (2026-12-16): the album holds its files alone, More is a solid card
+
+- The album's screen lists its pictures and videos and nothing else: the message's words stay in the conversation and
+  under a picture in the viewer. Its bar is the system's, with words alone for its title, what it holds ("9 photos",
+  "9 photos, 2 videos"), known from the link as the screen opens; who sent them and when are on the viewer's bar. On
+  iOS a soft edge of the app's own, the conversation's, runs under the clear bar down to where the first item rests.
+- More's card is the frosted blur on iOS, not Liquid Glass: clear glass over the menu let the menu and the message read
+  through it. It takes its own width, a gap in from the side the menu lines up with and its foot a gap above the
+  menu's, and its rows scroll where the screen is too short. Under it the menu steps back: its rows fade and blur, its
+  own glass kept whole. On iOS the menus widen as far as the screen allows, so a row never wraps under a large text
+  size.
+
+## Addendum (2026-12-16): Select text opens the message in a sheet of its own
+
+- More › Select text opens the message alone in a sheet: who wrote it and when, over its words as a conversation draws
+  them (bold, headings, lists, code, a quote in from the edge). Nothing is selected when it opens.
+- The words are in the system's own text view (`UITextView`, Android's selectable `TextView`), through a module of the
+  app's own (`modules/selectable-words`), so the system selects them as anywhere else: a hold on a word, the handles,
+  the loupe. Its menu over the passage keeps Copy, Look Up, Translate and Share, with Quote right after Copy. React
+  Native's text can't add to that menu, and its field showed the words as plain text, with a bar of our own over the
+  composer covering what lay under it.
+- Quote closes the sheet and puts the passage in the field as a quote once the sheet is gone. Where I can't write the
+  sheet opens too, to copy, and its menu has no Quote.
+- The words opening in place as a field of plain text, and the bar over the composer, go. A build made before the
+  module shows the words as plain text to select, without Quote.
+- What the view draws is worked out in `features/chat/select-words.ts`, held by `test/features/select-text.test.ts`.
+  The web selects a message's words in place, as a browser does, so it has no twin of this.
+- The sheet takes the height the words measure as it opens. On Android `@lodev09/react-native-true-sheet` 4.1.0 lost
+  a content height that arrived while the sheet slid in, and opened short; a patch reads it again once presented, as
+  4.2 does (`patches/@lodev09%2Freact-native-true-sheet@4.1.0.patch`). Drop it when the app moves to 4.2.

@@ -27,13 +27,13 @@ import {
   type IconName,
   Meter,
   randomAppearance,
-  Select,
   SettingNote,
   useCentreCurrent,
   useScrollSides,
 } from "@agenteschat/ui";
 import { type CSSProperties, type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { CameraCard } from "@/calls/CameraCard";
 import { VoiceCallsCard } from "@/calls/VoiceCallsCard";
 import { AudienceChoice, EditorsChoice } from "@/components/AgentAudience";
 import { AgentAvatar } from "@/components/AgentAvatar";
@@ -51,6 +51,7 @@ import {
 import { AgentSecretsList } from "@/components/AgentSecrets";
 import { LoadingLine } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
+import { SectorSelect } from "@/components/SectorSelect";
 import { agentLightGround } from "@/components/Sky";
 import { ReportsList, ReportsToField } from "@/components/team/ReportsTo";
 import { useComputerEdition } from "@/components/WorkspaceComputer";
@@ -331,17 +332,13 @@ export function SettingsTab({
               </div>
               {/* Under the face and its two lines, the card's width theirs (a face never owns a column beside them). */}
               <div className="agp-id__more">
-                {/* Only once the workspace has groups (ADR 0083); they are made in the sidebar. */}
+                {/* Only once the workspace has groups (ADR 0083); they are made on Equipe › Setores. */}
                 {groups.length > 0 && can("group") ? (
                   <div className="agp-field">
                     <Field label={t("agentPage.fields.group")} id="agp-group">
-                      <Select
-                        value={draft.group}
-                        onValueChange={(v) => set("group", v)}
-                        options={[
-                          { value: NO_GROUP, label: t("agentGroups.none") },
-                          ...groups.map((g) => ({ value: g.id, label: g.name })),
-                        ]}
+                      <SectorSelect
+                        value={draft.group === NO_GROUP ? null : (draft.group ?? null)}
+                        onChange={(id) => set("group", id ?? NO_GROUP)}
                       />
                     </Field>
                     <WasLine changeKey="group" />
@@ -428,6 +425,7 @@ export function SettingsTab({
           )}
 
           {part !== "basic" && <VoiceCallsCard agent={agent} editable={can("look")} />}
+          {part !== "basic" && <CameraCard agent={agent} editable={can("look")} />}
           {has("computer") && (
             <Section id="computer" title={t("computer.title", g)} fields={["machine"]}>
               {!ownsOrManages(viewer) ? (

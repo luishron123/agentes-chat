@@ -3689,7 +3689,7 @@ html:not([data-pointer]) .channel-ref:focus-visible {
 .id-ref,
 .file-ref {
   position: relative;
-  padding-left: calc(1em + 6px);
+  padding-left: calc(1em + 9px);
   overflow-wrap: break-word;
 }
 .id-ref > .ac-icon,
@@ -3711,7 +3711,8 @@ html:not([data-pointer]) .channel-ref:focus-visible {
    could end a line alone, its words on the next. */
 .link-pill {
   position: relative;
-  padding-left: calc(1em + 6px);
+  /* Its mark 3 in from the pill's edge and 6 before the words: closer, the mark read as part of the first word. */
+  padding-left: calc(1em + 9px);
   overflow-wrap: break-word;
 }
 .link-pill__mark {
@@ -3744,11 +3745,7 @@ html:not([data-pointer]) .channel-ref:focus-visible {
   justify-content: center;
   color: var(--ink-muted);
 }
-.link-pill__globe > .brw-site-icon {
-  width: 100%;
-  height: 100%;
-  border-radius: 4px;
-}
+.link-pill__globe > .brw-site-icon,
 .link-pill__globe > .brw-site-icon img {
   width: 100%;
   height: 100%;
@@ -4767,6 +4764,11 @@ html:not([data-pointer]) .settings__link:focus-visible {
   color: var(--ink2);
   box-shadow: inset 0 0 0 1px var(--line);
 }
+/* A service with no mark of its own: a plug at the marks' share of the tile, in the quiet ink. */
+.connector-icon--initial > svg {
+  width: 58%;
+  height: 58%;
+}
 .connector-icon--brand {
   background: var(--raised);
   box-shadow: inset 0 0 0 1px var(--line2);
@@ -4810,7 +4812,7 @@ html:not([data-pointer]) .settings__link:focus-visible {
   width: 12px;
   height: 12px;
 }
-/* A monogram keeps its tile there: a bare letter before the service's name reads as part of it ("NNotion"). */
+/* A tile of our own glyph keeps its tile there: bare, it reads as part of the service's name. */
 .ac-chip > .connector-icon--mono {
   background: var(--tray, var(--sunken));
 }
@@ -5854,8 +5856,6 @@ html:not([data-pointer]) .tr-subj__h:focus-visible {
  * keep the person's place though `markDrawn` never marks them (above): reading just above the end on a phone, the last
  * three can fill the screen, and with no anchor on screen whatever grows above would push the conversation down.
  */
-/* On a return, the saved row must anchor before content-visibility has measured its neighbours. */
-.channel__messages .ac-msg[data-reading-anchor],
 .channel__messages .ac-msg:is(:hover, :focus-within, .ac-msg--streaming),
 .channel__messages .ac-msg:has(.ac-msg__actions[data-open="true"], [aria-expanded="true"]),
 .channel__messages > .dm-intro,
@@ -7530,8 +7530,9 @@ html:not([data-pointer]) .run-continue:focus-visible {
 }
 .sky-welcome {
   position: relative;
-  /* As wide as the composer, up to a card's measure: wider, it starts where the composer does. */
+  /* As wide as the composer, up to a card's measure: wider, it stands centered over it. */
   max-width: 600px;
+  margin-inline: auto;
   border-radius: var(--radius-section);
   overflow: hidden;
   isolation: isolate;

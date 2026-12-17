@@ -89,7 +89,10 @@ export interface MessageActionsContext {
   onRemind: (m: Message) => void;
   /** "Responder": the next message answers this one, in the conversation (a quote). Absent where nothing can be written. */
   onReply?: ((m: Message) => void) | undefined;
-  /** "Select text": its words open in place, to copy or quote a passage. Absent where nothing can be written. */
+  /**
+   * "Select text": its words in a sheet of their own, to copy a passage, or quote it where I can write
+   * (`SelectTextSheet`).
+   */
   onSelectText?: ((m: Message) => void) | undefined;
   /** "+" beside the quick reactions: every other emoji, to react with (`ReactionPicker`). */
   onMoreReactions?: ((m: Message) => void) | undefined;
@@ -234,7 +237,7 @@ export function messageActionsOf(
             icon: "quote" as const,
             symbol: "text.quote" as const,
             label: t("channel.selectText"),
-            // Its words open in place once the menu is gone: the row is back and its words take the focus.
+            // Its sheet opens once the menu is gone.
             onPress: () => close(() => onSelectText(m)),
           },
         ]

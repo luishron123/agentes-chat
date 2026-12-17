@@ -71,9 +71,8 @@ describe("the calendar's day", () => {
     await click(screen().getByRole("button", { name: /^Remover qua/ }));
     expect(screen().getByRole("article", { name: "Revisar PR aberto" })).toBeTruthy();
     expect(screen().getByRole("article", { name: "Relatório mensal de reviews" })).toBeTruthy();
-    const exceptions = screen().getByRole("radio", { name: /Exceções/ });
-    await click(exceptions);
-    expect(exceptions.getAttribute("aria-checked")).toBe("true");
+    expect(screen().queryByRole("radio", { name: /Exceções/ })).toBeNull();
+    expect(screen().getByRole("radio", { name: /Por evento/ })).toBeTruthy();
     expect(screen().queryByRole("region", { name: "Rotinas do dia" })).toBeNull();
   }, 30000);
 
@@ -141,7 +140,8 @@ describe("the calendar's day", () => {
       "Conversa às 15, 15:00–15:30, Proposta de evento",
     ]);
     await click(proposals[1] as HTMLElement);
-    expect(screen().getByRole("button", { name: "Confirmar e convidar" })).toBeTruthy();
+    // It names nobody to invite: the button only confirms.
+    expect(screen().getByRole("button", { name: "Confirmar" })).toBeTruthy();
     await click(screen().getByRole("button", { name: "Próximo dia" }));
     expect(screen().queryByRole("button", { name: /Proposta de evento/ })).toBeNull();
     expect(screen().getByText("Agenda livre nos próximos 30 dias")).toBeTruthy();

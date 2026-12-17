@@ -9,6 +9,7 @@ import { localRatio } from "../../src/features/files/local-files";
 import {
   ALBUM_TALLEST,
   albumCounts,
+  albumEdge,
   albumItemHeight,
   albumOffsets,
   albumRoute,
@@ -457,9 +458,11 @@ describe("viewer", () => {
 
   test("photos, videos and files go up as parts Expo's fetch sends, never React Native's { uri } part", () => {
     // Expo's fetch refuses `{ uri, name, type }` ("Unsupported FormDataPart implementation"): no upload ever left.
-    const chat = chatScreenSource();
-    expect(chat).toContain("api.artifacts.upload(orgId, uploadPart(file), {");
-    expect(chat).not.toContain("as unknown as Parameters<typeof api.artifacts.upload>[1]");
+    // A message's files go up from `send-files.ts`, from the chat and from what waits for the connection alike.
+    const sending = src("features/chat/send-files.ts");
+    expect(sending).toContain("api.artifacts.upload(orgId, uploadPart(file), {");
+    for (const code of [chatScreenSource(), sending])
+      expect(code).not.toContain("as unknown as Parameters<typeof api.artifacts.upload>[1]");
     expect(src("features/drive/useDriveUpload.ts")).toContain(
       "api.artifacts.upload(orgId, uploadPart(file), folderId ? { folderId } : {})",
     );
@@ -493,9 +496,12 @@ describe("viewer", () => {
       "qc.setQueryData<Message[]>(keys.messages(orgId, channelId), (list) => upsertMessage(list, local));",
     );
     expect(chat).toContain("[LOCAL_FILES]: files.map(");
-    // Then up, then sent with the same clientId; a failure turns it "Não foi enviada" and retry starts over.
+    // Then up, then sent with the same clientId; a refusal turns it "Não foi enviada", and with no connection it waits
+    // for it (the outbox), what went up kept, so a retry sends only the rest (`uploadMessageFiles`).
     expect(chat).toContain("clientId: local.clientId ?? newClientId(),");
-    expect(chat).toContain('? { ...m, local: "failed" as const, sendFailure: sendFailureOf(failed.reason) }');
+    expect(chat).toContain(
+      '? { ...m, local: "failed" as const, sendFailure: waits ? undefined : sendFailureOf(error) }',
+    );
     // (In its turn behind other files of mine still going up: what is sent goes in the order it was sent.)
     expect(chat).toContain("behindFiles(() => deliverFilesRef.current(m));");
     // No more waiting in the field while they upload.
@@ -1100,5 +1106,12 @@ describe("an album's own screen", () => {
   test("counts its pictures and videos", () => {
     expect(albumCounts(["image", "video", undefined, "image"])).toEqual({ photos: 3, videos: 1 });
     expect(albumCounts(["video", "video"])).toEqual({ photos: 0, videos: 2 });
+  });
+
+  test("fades under the bar down to where the first item rests, the status bar held", () => {
+    // The bar 106 tall with a 62-point status bar, the first item 8 under it: the band ends on the item's top edge.
+    expect(albumEdge(106, 62, 8)).toEqual({ band: 114, hold: 62 / 114 });
+    expect(albumEdge(0, 62, 8)).toBeNull();
+    expect(albumEdge(40, 62, 8)?.hold).toBe(1);
   });
 });

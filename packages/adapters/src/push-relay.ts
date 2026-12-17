@@ -301,6 +301,8 @@ function relayMessageOf(m: PushMessage) {
     ...(m.platform === "ios" && m.collapseId ? { collapseId: m.collapseId } : {}),
     // Who it is from, drawn by both apps (ADR 0071, addendum of 2026-12-10). A relay from before it drops it.
     ...(m.from ? { from: m.from } : {}),
+    // A call that rings, on Android's calls channel (ADR 0298). A relay from before it sends it as any other push.
+    ...(m.platform === "android" && m.ring ? { ring: true } : {}),
   };
 }
 

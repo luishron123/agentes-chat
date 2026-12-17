@@ -1063,6 +1063,12 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       remove: async (orgId, groupId) =>
         (await request<{ groups: AgentGroup[] }>(`${org(orgId)}/agent-groups/${enc(groupId)}`, { method: "DELETE" }))
           .groups,
+      merge: async (orgId, groupId, into) =>
+        (
+          await request<{ groups: AgentGroup[] }>(`${org(orgId)}/agent-groups/${enc(groupId)}/merge`, {
+            json: { into },
+          })
+        ).groups,
       move: async (orgId, agentId, input) =>
         (
           await request<{ groups: AgentGroup[] }>(`${org(orgId)}/agents/${enc(agentId)}/group`, {
@@ -1323,8 +1329,6 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       join: (orgId, channelId) => request<void>(`${org(orgId)}/channels/${enc(channelId)}/join`, { json: {} }),
       leave: (orgId, channelId) => request<void>(`${org(orgId)}/channels/${enc(channelId)}/leave`, { json: {} }),
       card: (orgId, channelId) => request<ChannelCard>(`${org(orgId)}/channels/${enc(channelId)}/card`),
-      reviewItems: (orgId, ids) =>
-        request<import("./types").ReviewItem[]>(`${org(orgId)}/me/review-items`, { json: { ids } }),
       messageCard: (orgId, messageId) => request<MessageCard>(`${org(orgId)}/messages/${enc(messageId)}/card`),
       idRef: (orgId, id) => request<IdRef>(`${org(orgId)}/refs/${enc(id)}`),
       update: (orgId, channelId, input) =>

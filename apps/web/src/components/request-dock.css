@@ -212,8 +212,20 @@
   opacity: 0;
   transition: opacity 120ms ease-out;
 }
-.rq-stub:hover {
-  background: var(--msg-bubble, var(--raised));
+/* In Bolhas the words start inside their bubble: the icon where they start, the plate on the bubbles' edge. */
+.rq-stub--bubbles {
+  margin-inline-start: 0;
+  padding-inline: var(--bubble-x);
+}
+/* The plate only where a pointer hovers (a tap on a touch screen would leave it on), and in Bolhas never wider than a
+   bubble, clear of the time the row shows in its margin on hover. */
+@media (hover: hover) {
+  .rq-stub:hover {
+    background: var(--msg-bubble, var(--raised));
+  }
+  .rq-stub--bubbles {
+    max-width: min(100%, var(--bubble-w));
+  }
 }
 .rq-stub:hover .rq-stub__where,
 .rq-stub:focus-visible .rq-stub__where {
@@ -223,5 +235,9 @@
   .rq-stub__where {
     opacity: 1;
     color: var(--muted);
+  }
+  /* No plate here, so nothing to pad on its far side: the words keep that room (two lines at 320, not three). */
+  .rq-stub--bubbles {
+    padding-inline-end: 0;
   }
 }

@@ -976,6 +976,8 @@ export interface ApiClient {
     update(orgId: string, groupId: string, patch: AgentGroupPatch): Promise<AgentGroup[]>;
     /** Its agents go back to no group. */
     remove(orgId: string, groupId: string): Promise<AgentGroup[]>;
+    /** Its agents and channels move to the end of `into`'s, and it is deleted. */
+    merge(orgId: string, groupId: string, into: string): Promise<AgentGroup[]>;
     /** Into a group at `index` among its agents (the end without one), or out of any (`groupId` null). */
     move(orgId: string, agentId: string, input: { groupId: string | null; index?: number }): Promise<AgentGroup[]>;
   };
@@ -1259,8 +1261,6 @@ export interface ApiClient {
     card(orgId: string, channelId: string): Promise<ChannelCard>;
     /** A pasted message link's pill; 404 for a message I can't see (a private channel's, a DM I'm not in). */
     messageCard(orgId: string, messageId: string): Promise<MessageCard>;
-    /** Recheck bookmarks in bulk. No notification state is changed. */
-    reviewItems?(orgId: string, ids: string[]): Promise<import("./types").ReviewItem[]>;
     /** What an internal id in a text names, as its pill; 404 for anything I can't see or that isn't ours. */
     idRef(orgId: string, id: string): Promise<IdRef>;
     update(orgId: string, channelId: string, input: ChannelInput & { name?: string }): Promise<Channel>;

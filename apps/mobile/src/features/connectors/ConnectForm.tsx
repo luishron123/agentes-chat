@@ -10,7 +10,13 @@ import { brandLook } from "@agenteschat/client/lib/brand-look";
 import { composioConnectText } from "@agenteschat/client/lib/composio";
 import { connectedItems, itemName, personalAllowed } from "@agenteschat/client/lib/connected";
 import { MCP_ICON, signInUnreachable } from "@agenteschat/client/lib/connector-use";
-import { KEY_GUIDES, type KeyGuideId, keyGuideOf, sameServer } from "@agenteschat/client/lib/custom-tools";
+import {
+  isGitHostAddress,
+  KEY_GUIDES,
+  type KeyGuideId,
+  keyGuideOf,
+  sameServer,
+} from "@agenteschat/client/lib/custom-tools";
 import { can } from "@agenteschat/client/lib/permissions";
 import {
   BLANK_HEADER,
@@ -344,8 +350,8 @@ function Form({
     if (canHeaders && connectsWithoutKey(headers, savedHeaders) && key.trim() === "") return signIn();
     setError(null);
     setRefused(null);
-    if (def?.address && (typedAddress ? !isHttpsUrl(typedAddress) : def.address === "required")) {
-      return oops(t("mobile.connectors.addressInvalid"));
+    if (def?.address && (typedAddress ? !isGitHostAddress(typedAddress) : def.address === "required")) {
+      return oops(t("connectFlow.git.addressInvalid"));
     }
     if (key.trim().length < 8) return oops(t("mobile.connectors.keyShort"));
     if (byAddress) {

@@ -36,7 +36,7 @@ import {
 } from "@agenteschat/client/lib/connected";
 import { MCP_ICON, MCP_MARK, signInUnreachable, whoCanUseText } from "@agenteschat/client/lib/connector-use";
 import {
-  isHttpsUrl,
+  isGitHostAddress,
   isServerUrl,
   KEY_GUIDES,
   type KeyGuideId,
@@ -612,8 +612,8 @@ function ConnectStep({
 
   const typedAddress = def?.address ? address.trim() : "";
   const addressError =
-    def?.address && (typedAddress ? !isHttpsUrl(typedAddress) : def.address === "required")
-      ? t("connectors.serverUrlInvalid")
+    def?.address && (typedAddress ? !isGitHostAddress(typedAddress) : def.address === "required")
+      ? t("connectFlow.git.addressInvalid")
       : undefined;
   const submitKey = () => {
     setTouched("key");
@@ -711,6 +711,7 @@ function ConnectStep({
   const keyForm = (
     <form
       className="cflow__key"
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         if (keyed) submitKey();

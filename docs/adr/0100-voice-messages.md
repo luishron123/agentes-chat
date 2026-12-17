@@ -1,7 +1,7 @@
 # 0100. Voice messages
 
 - Status: Accepted. Amended 2026-12-14: its words whole under the wave, and in a bubble the bubble is its card
-  (addendum).
+  (addendum). Amended 2026-12-15: the words fold to three lines (addendum).
 - Date: 2026-10-31
 - Code: `packages/adapters/src/speech.ts`, `packages/engine/src/speech-settings.ts`, `packages/engine/src/voice.ts`, `packages/db/src/schema/voice.ts`, `apps/server/src/routes/app/voice.ts`, `deploy/speech/server.py`
 
@@ -223,6 +223,17 @@ Code: ui `components/VoicePlayer.tsx` (`bubble`), `styles/components.css` (`.ac-
 `chat/ChatVoice.tsx`; phone `apps/mobile/src/features/voice/VoiceMessage.tsx` (`bare`, `under`, `own`) and
 `features/chat/MessageRow.tsx`; tests `packages/ui/test/voice.test.tsx`, `apps/web/test/voice-with-text.test.tsx`,
 `apps/mobile/test/features/voice.test.ts`.
+
+## Addendum (2026-12-15): the words fold to three lines
+
+Shown whole, a long take's words filled the conversation. They keep the message's size, line and ink, but show three
+lines, then "Ver mais" under them on the words' edge (the chat's own "Ver mais" for a long message), which opens the
+rest in place, and "Mostrar menos" folds it again. Words that fit in three lines at the current width show whole, with
+nothing to open.
+
+Code: ui `components/VoicePlayer.tsx` (`.ac-voice__words`, `.ac-voice__more`); phone
+`apps/mobile/src/features/voice/VoiceMessage.tsx` (`WORDS_FOLD`); tests `packages/ui/test/voice.test.tsx`,
+`apps/mobile/test/features/plus-voice-work.test.ts`.
 
 ## Addendum (2026-12-15): agents use the recording itself, by reference
 

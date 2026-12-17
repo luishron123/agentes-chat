@@ -28,7 +28,7 @@ import { pinTarget } from "../logic";
 import { channelMembersHrefs } from "../members";
 import { PinsSheet } from "../PinsSheet";
 import { ReturnsSheet } from "../Returns";
-import type { SelectingStore } from "../selecting";
+import { SelectTextSheet } from "../SelectTextSheet";
 import { ChannelOptions, type ChannelOptionsOf, ThreadOptions, type ThreadOptionsOf } from "../sheets";
 import { useLatest } from "./hooks";
 import type { Row } from "./rows";
@@ -61,7 +61,7 @@ export function useConversationActions({
   subtitle,
   personDm,
   leavePlace,
-  selecting,
+  quoteText,
   openNewMission,
   openRemind,
   follow,
@@ -87,8 +87,8 @@ export function useConversationActions({
   subtitle: string | undefined;
   personDm: string | null;
   leavePlace: () => void;
-  /** The message whose words are open to select, in place ("Select text"). */
-  selecting: SelectingStore;
+  /** A passage into the field as a quote of the message it comes from (`useChatSend`'s `quoteText`). */
+  quoteText: (passage: string, messageId: string) => void;
   openNewMission: (goal?: string, homeThreadId?: string | null) => void;
   openRemind: (input?: { text?: string; message?: Message }) => void;
   follow: Pick<FollowEnd, "aimAt" | "letGo" | "listRef" | "movement" | "shownRows" | "toEnd">;
@@ -140,9 +140,17 @@ export function useConversationActions({
   // identity, reading the screen as it is when called.
   const onMission = useLatest((goal: string, rootId: string) => openNewMission(goal, rootId));
   const onRemind = useLatest((message: Message) => openRemind({ message }));
-  // "Select text": its words open in place to select, and the bar over the field copies or quotes the passage
-  // (`SelectingWords`, `SelectingBar`).
-  const onSelectText = useLatest((m: Message) => selecting.start(m.id));
+  // "Select text": its words in a sheet, to select as anywhere else; the system's menu over the passage quotes it,
+  // where I can write, once the sheet is gone (the field takes the focus).
+  const onSelectText = useLatest((m: Message) =>
+    sheet.open(
+      <SelectTextSheet
+        message={m}
+        onClose={() => sheet.close()}
+        onQuote={canReply ? (passage) => sheet.close(() => quoteText(passage, m.id)) : undefined}
+      />,
+    ),
+  );
   // "+" beside the quick reactions: every other emoji, in a sheet over the conversation.
   const onMoreReactions = useLatest((m: Message) => sheet.open(<ReactionPicker message={m} />));
 

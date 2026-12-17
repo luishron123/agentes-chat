@@ -5,6 +5,7 @@ import { ASK_IN_CHAT, approvalMessage, PLAN_MESSAGE } from "@agenteschat/adapter
 import { type MachineRequest, parseBrainEvent } from "@agenteschat/adapters/machine-protocol";
 import { sealSecret, secretAad } from "@agenteschat/adapters/secret-box";
 import {
+  CODEX_LIVE_SEARCH,
   type CodexBrainEvent,
   CodexEventMapper,
   CodexThreads,
@@ -149,6 +150,8 @@ test("version gate and the app-server command line: our overrides, our bridge pe
   // Never the network, whatever the Codex home's own config says.
   expect(args[args.indexOf("sandbox_workspace_write.network_access=false") - 1]).toBe("-c");
   expect(args.join(" ")).not.toContain("network_access=true");
+  // Codex's approvals come to the runner's command policy, never to a reviewer model the Codex home turns on.
+  expect(args[args.indexOf('approvals_reviewer="user"') - 1]).toBe("-c");
   expect(args).toContain('sandbox_workspace_write.writable_roots=["/w/shared"]');
   expect(args).toContain(`features.code_mode.direct_only_tool_namespaces=["mcp__${CODEX_MCP_SERVER}"]`);
   expect(args).toContain(`mcp_servers.${CODEX_MCP_SERVER}.args=["/r/runner.js","mcp","--run","proc-0001"]`);
@@ -941,6 +944,15 @@ test.skipIf(!posix)(
   },
   20_000,
 );
+
+test("the app-server searches the web live, and each search is a WebSearch call on the trail", () => {
+  const args = codexAppServerArgs({ processId: "proc-0001" });
+  expect(args[args.indexOf(CODEX_LIVE_SEARCH) - 1]).toBe("-c");
+  const m = new CodexAppMapper({ cwd: "" });
+  expect(m.completed({ id: "w1", type: "webSearch", query: "preço do voo" }).events).toEqual([
+    { type: "tool_call", id: "w1", name: "WebSearch", input: { query: "preço do voo" }, executed: { content: "" } },
+  ]);
+});
 
 test("reasoning summaries: their deltas or the item's parts become notes when the item completes", () => {
   const m = new CodexAppMapper({ cwd: "", redact: (s) => s.replaceAll("sk-fake-123", "[key]") });

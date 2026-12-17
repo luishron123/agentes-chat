@@ -122,218 +122,38 @@
   "conversation.sending": {
     "value": "Wait for the message to finish sending. If you’re offline, reconnect first."
   },
-  "reviewTools.missingModel": {
+  "modelChoice.missingModel": {
     "value": "{{model}} (not listed)"
   },
-  "reviewTools.changeAccount": {
+  "modelChoice.changeAccount": {
     "value": "{{account}} does not list this model. Switch to automatic model and effort?"
   },
-  "reviewTools.changeEffort": {
+  "modelChoice.changeEffort": {
     "value": "Use {{model}} with {{effort}} effort?"
   },
-  "reviewTools.useChoice": {
+  "modelChoice.useChoice": {
     "value": "Use this choice"
   },
-  "reviewTools.estimated": {
+  "modelChoice.estimated": {
     "value": "{{model}} (estimated cost)"
   },
-  "reviewTools.refresh": {
+  "modelChoice.refresh": {
     "value": "Refresh models"
   },
-  "reviewTools.catalog": {
+  "modelChoice.catalog": {
     "value": "Built-in catalog"
   },
-  "reviewTools.cli": {
+  "modelChoice.cli": {
     "value": "Computer’s list"
   },
-  "reviewTools.key": {
+  "modelChoice.key": {
     "value": "API key’s list"
   },
-  "reviewTools.lastGood": {
+  "modelChoice.lastGood": {
     "value": "Refresh failed. Showing saved models."
   },
-  "reviewTools.access": {
+  "modelChoice.access": {
     "value": "Your plan determines which models you can use."
-  },
-  "reviewTools.exceptions": {
-    "value": "Exceptions"
-  },
-  "reviewTools.trouble": {
-    "value": "Needs attention"
-  },
-  "reviewTools.late": {
-    "value": "Delayed"
-  },
-  "reviewTools.changed": {
-    "value": "Report changed"
-  },
-  "reviewTools.recovered": {
-    "value": "Recovered"
-  },
-  "reviewTools.incidents": {
-    "value": "Incidents in 7 days · {{total}}"
-  },
-  "reviewTools.lastGoodRun": {
-    "value": "Last success"
-  },
-  "reviewTools.previousReport": {
-    "value": "Previous report"
-  },
-  "reviewTools.calm": {
-    "value": "No exceptions in recent runs"
-  },
-  "reviewTools.needsMe": {
-    "value": "Needs me"
-  },
-  "reviewTools.ready": {
-    "value": "Ready to review"
-  },
-  "reviewTools.working": {
-    "value": "In progress"
-  },
-  "reviewTools.mark": {
-    "value": "Mark for review"
-  },
-  "reviewTools.unmark": {
-    "value": "Remove review mark"
-  },
-  "reviewTools.reviewHint": {
-    "value": "Opening an item leaves all decisions pending."
-  },
-  "reviewTools.clear": {
-    "value": "Nothing here right now"
-  },
-  "reviewTools.markHint": {
-    "value": "Right-click an agent’s message to mark it for review in this browser."
-  },
-  "reviewTools.original": {
-    "value": "Original"
-  },
-  "reviewTools.open": {
-    "value": "Open"
-  },
-  "reviewTools.compare": {
-    "value": "Compare files"
-  },
-  "reviewTools.compareTitle": {
-    "value": "Compare files"
-  },
-  "reviewTools.previous": {
-    "value": "Use v{{version}} as A"
-  },
-  "reviewTools.find": {
-    "value": "Choose file A"
-  },
-  "reviewTools.chat": {
-    "value": "This chat"
-  },
-  "reviewTools.none": {
-    "value": "No matching files"
-  },
-  "reviewTools.more": {
-    "value": "Show more"
-  },
-  "reviewTools.editSide": {
-    "value": "Mark on"
-  },
-  "reviewTools.base": {
-    "value": "Base"
-  },
-  "reviewTools.detail": {
-    "value": "Image tool"
-  },
-  "reviewTools.area": {
-    "value": "Mark area"
-  },
-  "reviewTools.pan": {
-    "value": "Move"
-  },
-  "reviewTools.zoom": {
-    "value": "Zoom both"
-  },
-  "reviewTools.resetZoom": {
-    "value": "Reset zoom"
-  },
-  "reviewTools.clearMark": {
-    "value": "Clear area"
-  },
-  "reviewTools.audio": {
-    "value": "Audio"
-  },
-  "reviewTools.mute": {
-    "value": "Off"
-  },
-  "reviewTools.start": {
-    "value": "Set start"
-  },
-  "reviewTools.from": {
-    "value": "From {{at}}"
-  },
-  "reviewTools.align": {
-    "value": "Sync from here"
-  },
-  "reviewTools.unlink": {
-    "value": "Unlink"
-  },
-  "reviewTools.zero": {
-    "value": "Sync at start"
-  },
-  "reviewTools.badVideo": {
-    "value": "Couldn’t load a video."
-  },
-  "reviewTools.refused": {
-    "value": "Press play to try again."
-  },
-  "reviewTools.note": {
-    "value": "What should change?"
-  },
-  "reviewTools.keep": {
-    "value": "Keep"
-  },
-  "reviewTools.use": {
-    "value": "Use"
-  },
-  "reviewTools.correct": {
-    "value": "Fix"
-  },
-  "reviewTools.removeNote": {
-    "value": "Remove instruction"
-  },
-  "reviewTools.prepare": {
-    "value": "Draft request"
-  },
-  "reviewTools.draft": {
-    "value": "Request draft"
-  },
-  "reviewTools.baseLine": {
-    "value": "Use {{side}} as the base."
-  },
-  "reviewTools.preserve": {
-    "value": "Leave the rest of {{side}} unchanged."
-  },
-  "reviewTools.toChat": {
-    "value": "Add to draft"
-  },
-  "reviewTools.noSend": {
-    "value": "Edit before sending. Nothing is sent automatically."
-  },
-  "reviewTools.otherChat": {
-    "value": "Check who can see both files before pasting into a different chat."
-  },
-  "reviewTools.mismatch": {
-    "value": "Choose two images or two videos that can be previewed."
-  },
-  "reviewTools.stale": {
-    "value": "A file changed. Review the new version before proceeding."
-  },
-  "reviewTools.restart": {
-    "value": "Clear and choose again"
-  },
-  "reviewTools.notHere": {
-    "value": "Reopen the original chat to add the draft."
-  },
-  "reviewTools.manualCopy": {
-    "value": "Select and copy the text manually."
   },
   "app.name": {
     "value": "agentes"
@@ -1201,6 +1021,15 @@
   },
   "permissions.create_channels.short": {
     "value": "create channels"
+  },
+  "permissions.record_calls.title": {
+    "value": "Record calls"
+  },
+  "permissions.record_calls.desc": {
+    "value": "Start and stop a call's recording. Everyone in the call is told, and the video is saved in its conversation."
+  },
+  "permissions.record_calls.short": {
+    "value": "record calls"
   },
   "permissions.mention_everyone.title": {
     "value": "Mention everyone"
@@ -4923,6 +4752,9 @@
   "desktopNotice.secret_request": {
     "value": "An agent needs a secret from you"
   },
+  "desktopNotice.call_incoming": {
+    "value": "Incoming call"
+  },
   "desktopNotice.waiting": {
     "value": "Something is waiting for you"
   },
@@ -6090,9 +5922,6 @@
   "shell.skills": {
     "value": "Skills"
   },
-  "shell.reviews": {
-    "value": "Reviews"
-  },
   "shell.taskManager": {
     "value": "Task manager"
   },
@@ -6281,6 +6110,24 @@
   },
   "agentGroups.delete": {
     "value": "Delete department"
+  },
+  "agentGroups.manage": {
+    "value": "Manage departments"
+  },
+  "agentGroups.merge": {
+    "value": "Merge into another"
+  },
+  "agentGroups.mergeTitle": {
+    "value": "Merge the department {{name}}"
+  },
+  "agentGroups.mergeInto": {
+    "value": "Merge into"
+  },
+  "agentGroups.mergeText": {
+    "value": "Its agents and channels move to the department you pick, and {{name}} is deleted."
+  },
+  "agentGroups.mergeAction": {
+    "value": "Merge"
   },
   "agentGroups.deleteTitle": {
     "value": "Delete the department {{name}}?"
@@ -7286,6 +7133,9 @@
   },
   "team.sectors.nobody": {
     "value": "Nobody"
+  },
+  "team.sectors.sameName": {
+    "value": "Another department has this name."
   },
   "team.sectors.none": {
     "value": "None"
@@ -9050,6 +8900,9 @@
   },
   "rightHand.action.department_delete": {
     "value": "Delete the department <b>{{name}}</b> for good"
+  },
+  "rightHand.action.department_merge": {
+    "value": "Merge the department <b>{{name}}</b> into <b>{{into}}</b>"
   },
   "rightHand.action.duplicate_channel": {
     "value": "Duplicate <b>#{{channel}}</b>, without its messages"
@@ -11510,6 +11363,9 @@
   },
   "agentActions.workspace.changed_department_delete": {
     "value": "Deleted the department <b>{{name}}</b>"
+  },
+  "agentActions.workspace.changed_department_merge": {
+    "value": "Merged the department <b>{{name}}</b> into <b>{{into}}</b>"
   },
   "agentActions.workspace.changed_duplicate_channel": {
     "value": "Duplicated <b>#{{channel}}</b>"
@@ -14465,6 +14321,36 @@
   "approval.always.undoRoutine": {
     "value": "To undo it, go to the routine's settings."
   },
+  "approval.always.several": {
+    "value": {
+      "one": "Approves this one and the next ones, with any values.",
+      "other": "Approves these {{count}} and the next ones, with any values."
+    }
+  },
+  "approval.always.off.level": {
+    "value": "{{name}} is set to Always ask."
+  },
+  "approval.always.off.mail": {
+    "value": "Email actions ask every time."
+  },
+  "approval.always.off.outside": {
+    "value": "This came from a webhook or an integrated app: this time only."
+  },
+  "approval.always.off.asked": {
+    "value": "{{name}} asked for this on purpose."
+  },
+  "approval.always.off.once": {
+    "value": "This request is for this time only."
+  },
+  "approval.always.off.cover": {
+    "value": "Covering for someone, you approve this time only."
+  },
+  "approval.always.off.named": {
+    "value": "Only {{label}} can always approve this."
+  },
+  "approval.always.off.owner": {
+    "value": "{{name}} changed hands after asking."
+  },
   "approval.valueLine": {
     "value": "{{label}}: {{value}}"
   },
@@ -14581,6 +14467,12 @@
   },
   "approval.groupRefused": {
     "value": "Request refused"
+  },
+  "approval.runSeeAll": {
+    "value": {
+      "one": "See the request",
+      "other": "See the {{count}} requests"
+    }
   },
   "approval.groupExpired": {
     "value": "Request expired"
@@ -16352,6 +16244,204 @@
   },
   "agentPage.voice.looks.expressive": {
     "value": "Expressive"
+  },
+  "agentPage.camera.title": {
+    "value": "Camera"
+  },
+  "agentPage.camera.sub": {
+    "value": "The room {{name}} shows on camera in calls."
+  },
+  "agentPage.camera.kinds.home": {
+    "value": "Home"
+  },
+  "agentPage.camera.kinds.offices": {
+    "value": "Offices"
+  },
+  "agentPage.camera.kinds.studios": {
+    "value": "Studios"
+  },
+  "agentPage.camera.kinds.cafes": {
+    "value": "Cafés and books"
+  },
+  "agentPage.camera.kinds.moving": {
+    "value": "On the move"
+  },
+  "agentPage.camera.kinds.outside": {
+    "value": "Out there"
+  },
+  "agentPage.camera.kinds.far": {
+    "value": "Far away"
+  },
+  "agentPage.camera.kinds.weather": {
+    "value": "Weather and time"
+  },
+  "agentPage.camera.scenes.office": {
+    "value": "Home office"
+  },
+  "agentPage.camera.scenes.bedroom": {
+    "value": "Bedroom desk at night"
+  },
+  "agentPage.camera.scenes.lounge": {
+    "value": "Lounge"
+  },
+  "agentPage.camera.scenes.minimal": {
+    "value": "Bright minimal room"
+  },
+  "agentPage.camera.scenes.attic": {
+    "value": "Attic in the rain"
+  },
+  "agentPage.camera.scenes.retro": {
+    "value": "Retro den"
+  },
+  "agentPage.camera.scenes.night-desk": {
+    "value": "Desk by the city at night"
+  },
+  "agentPage.camera.scenes.jungle": {
+    "value": "Room full of plants"
+  },
+  "agentPage.camera.scenes.gamer": {
+    "value": "Gamer bedroom"
+  },
+  "agentPage.camera.scenes.sunrise": {
+    "value": "Bedroom at sunrise"
+  },
+  "agentPage.camera.scenes.kitchen": {
+    "value": "Kitchen table"
+  },
+  "agentPage.camera.scenes.balcony": {
+    "value": "Balcony at night"
+  },
+  "agentPage.camera.scenes.garden": {
+    "value": "Garden office"
+  },
+  "agentPage.camera.scenes.office-rain": {
+    "value": "Home office, rainy morning"
+  },
+  "agentPage.camera.scenes.open": {
+    "value": "Open office"
+  },
+  "agentPage.camera.scenes.cowork": {
+    "value": "Coworking loft"
+  },
+  "agentPage.camera.scenes.tidy": {
+    "value": "Tidy office"
+  },
+  "agentPage.camera.scenes.corner": {
+    "value": "Corner office"
+  },
+  "agentPage.camera.scenes.meeting": {
+    "value": "Meeting room"
+  },
+  "agentPage.camera.scenes.support": {
+    "value": "Support desk"
+  },
+  "agentPage.camera.scenes.servers": {
+    "value": "Server room"
+  },
+  "agentPage.camera.scenes.studio": {
+    "value": "Studio"
+  },
+  "agentPage.camera.scenes.design": {
+    "value": "Design studio"
+  },
+  "agentPage.camera.scenes.recording": {
+    "value": "Recording studio"
+  },
+  "agentPage.camera.scenes.painter": {
+    "value": "Painter's loft"
+  },
+  "agentPage.camera.scenes.garage": {
+    "value": "Garage workshop"
+  },
+  "agentPage.camera.scenes.lab": {
+    "value": "Lab"
+  },
+  "agentPage.camera.scenes.greenhouse": {
+    "value": "Greenhouse"
+  },
+  "agentPage.camera.scenes.cafe": {
+    "value": "Café"
+  },
+  "agentPage.camera.scenes.terrace": {
+    "value": "Café terrace"
+  },
+  "agentPage.camera.scenes.diner": {
+    "value": "Night diner"
+  },
+  "agentPage.camera.scenes.teahouse": {
+    "value": "Tea house"
+  },
+  "agentPage.camera.scenes.library": {
+    "value": "Library"
+  },
+  "agentPage.camera.scenes.bookshop": {
+    "value": "Bookshop"
+  },
+  "agentPage.camera.scenes.train": {
+    "value": "Train window"
+  },
+  "agentPage.camera.scenes.subway": {
+    "value": "Subway car"
+  },
+  "agentPage.camera.scenes.boat": {
+    "value": "Boat cabin"
+  },
+  "agentPage.camera.scenes.plane": {
+    "value": "Plane window seat"
+  },
+  "agentPage.camera.scenes.rooftop": {
+    "value": "Rooftop at dusk"
+  },
+  "agentPage.camera.scenes.cabin": {
+    "value": "Cabin in the snow"
+  },
+  "agentPage.camera.scenes.mountain": {
+    "value": "Mountain cabin"
+  },
+  "agentPage.camera.scenes.beach": {
+    "value": "Beach hut"
+  },
+  "agentPage.camera.scenes.treehouse": {
+    "value": "Treehouse"
+  },
+  "agentPage.camera.scenes.desert": {
+    "value": "Desert camp at dusk"
+  },
+  "agentPage.camera.scenes.ski": {
+    "value": "Ski lodge"
+  },
+  "agentPage.camera.scenes.lighthouse": {
+    "value": "Lighthouse"
+  },
+  "agentPage.camera.scenes.observatory": {
+    "value": "Observatory"
+  },
+  "agentPage.camera.scenes.cockpit": {
+    "value": "Spaceship cockpit"
+  },
+  "agentPage.camera.scenes.underwater": {
+    "value": "Underwater base"
+  },
+  "agentPage.camera.scenes.moon": {
+    "value": "Moon base"
+  },
+  "agentPage.camera.scenes.garden-rain": {
+    "value": "Garden office in the rain"
+  },
+  "agentPage.camera.scenes.terrace-night": {
+    "value": "Café terrace at night"
+  },
+  "agentPage.camera.scenes.library-night": {
+    "value": "Library at night"
+  },
+  "agentPage.camera.scenes.corner-night": {
+    "value": "Corner office at night"
+  },
+  "agentPage.camera.scenes.train-night": {
+    "value": "Train at night"
+  },
+  "agentPage.camera.scenes.beach-dawn": {
+    "value": "Beach hut at sunrise"
   },
   "agentPage.work.cell.label": {
     "value": "How he works",
@@ -27577,11 +27667,17 @@
   "calendar.confirm": {
     "value": "Confirm and invite"
   },
+  "calendar.confirmAlone": {
+    "value": "Confirm"
+  },
   "calendar.otherTime": {
     "value": "Another time"
   },
   "calendar.confirmed": {
     "value": "Event created and invitations sent."
+  },
+  "calendar.confirmedAlone": {
+    "value": "Event created."
   },
   "calendar.proposalDismissed": {
     "value": "Proposal dismissed"
@@ -41372,6 +41468,9 @@
   "connectFlow.git.addressHelp.git": {
     "value": "Where the git server is, like https://git.company.com."
   },
+  "connectFlow.git.addressInvalid": {
+    "value": "Use an https:// address or a host name."
+  },
   "connectFlow.git.tokenHelp.gitlab": {
     "value": "A GitLab access token (personal, group or project) with the api and write_repository scopes. It stays on the server: agents' computers never get it."
   },
@@ -42854,6 +42953,42 @@
   "errors.call.agentNotMember": {
     "value": "{{agentName}} isn't in this channel, and only its owner or an admin can add it. Ask one of them to add it first."
   },
+  "errors.call.notIn": {
+    "value": "Join the call first to record it."
+  },
+  "errors.call.recording.forbidden": {
+    "value": "Your role can't record calls. An admin can allow it in Roles."
+  },
+  "errors.call.recording.busy": {
+    "value": "Recording can't start right now: too many calls are recording. Try again in a few minutes."
+  },
+  "errors.call.recording.storageUnsupported": {
+    "value": "Recording needs file storage that takes direct uploads. An admin can change it in Settings, Storage."
+  },
+  "errors.call.recording.storageFull": {
+    "value": "There's no room left in this workspace's files for a recording. Free some space in the Drive."
+  },
+  "errors.call.recording.off": {
+    "value": "Call recording isn't turned on here."
+  },
+  "errors.call.removeForbidden": {
+    "value": "Only owners and admins can take someone out of a call."
+  },
+  "errors.call.removeSelf": {
+    "value": "To leave the call yourself, press Leave."
+  },
+  "errors.call.muteForbidden": {
+    "value": "Only owners and admins can turn off someone else's microphone."
+  },
+  "errors.call.personNotHere": {
+    "value": "Only the people in this conversation join its call. Call anyone else from a channel you share."
+  },
+  "errors.call.personNotMember": {
+    "value": "{{personName}} isn't in this channel, and only its creator or an admin can add people. Ask one of them to add {{personName}} first."
+  },
+  "errors.call.personSelf": {
+    "value": "You're in this call already."
+  },
   "errors.surface.off": {
     "value": "Linking chat apps was turned off. Reload to see your settings as they are now."
   },
@@ -42951,7 +43086,10 @@
     "value": "Check the address and try again."
   },
   "errors.said.privateNetwork": {
-    "value": "This address is on a private network. Use a public address, or on a self-hosted server allow it with `OUTBOUND_ALLOW_CIDRS`."
+    "value": "This address is on a private network. Use a public address, or on a self-hosted server allow the host with `OUTBOUND_ALLOW_HOSTS` or its range with `OUTBOUND_ALLOW_CIDRS`."
+  },
+  "errors.said.hostNotFound": {
+    "value": "The server running agentes.chat couldn't resolve this host. Check the address. If it is on a private network, that server must be able to resolve it, and the host or its range must be allowed with `OUTBOUND_ALLOW_HOSTS` or `OUTBOUND_ALLOW_CIDRS`."
   },
   "errors.said.httpNotListed": {
     "value": "Use an https:// address. A self-hosted server reaches http:// only on private hosts its operator lists in `OUTBOUND_ALLOW_HOSTS` or `OUTBOUND_ALLOW_CIDRS`."
@@ -44014,6 +44152,12 @@
   },
   "errors.agentGroup.tooMany": {
     "value": "This workspace already has {{max}} departments. Delete one first."
+  },
+  "errors.agentGroup.nameTaken": {
+    "value": "There is already a department called {{name}}."
+  },
+  "errors.agentGroup.mergeSelf": {
+    "value": "Pick another department to merge into."
   },
   "errors.agentGroup.ambiguous": {
     "value": "Two departments are called {{name}}. Rename one of them, then try again."
@@ -49678,6 +49822,33 @@
   "usageOverview.limits": {
     "value": "Limits now"
   },
+  "usageOverview.bar.label": {
+    "value": "Limits of {{name}}"
+  },
+  "usageOverview.bar.left": {
+    "value": "{{percent}} left"
+  },
+  "usageOverview.bar.budget": {
+    "value": "Budget"
+  },
+  "usageOverview.bar.renews": {
+    "value": "renews in {{time}}"
+  },
+  "usageOverview.bar.minutes": {
+    "value": "{{m}} min"
+  },
+  "usageOverview.bar.hours": {
+    "value": "{{h}} h"
+  },
+  "usageOverview.bar.hoursMinutes": {
+    "value": "{{h}} h {{m}} min"
+  },
+  "usageOverview.bar.days": {
+    "value": "{{d}} d"
+  },
+  "usageOverview.bar.daysHours": {
+    "value": "{{d}} d {{h}} h"
+  },
   "usageOverview.removedNote": {
     "value": "This account is no longer on any computer. Its usage still counts here."
   },
@@ -51930,6 +52101,9 @@
   "chat.work.step.settingReplyStyle": {
     "value": "Adjusted how it replies"
   },
+  "chat.work.step.settingVoice": {
+    "value": "Changed its voice"
+  },
   "chat.work.step.settingCommitLine": {
     "value": "Adjusted the agents' line on commits"
   },
@@ -52305,6 +52479,9 @@
   "chat.activity.settingReplyStyle": {
     "value": "adjusting how it replies"
   },
+  "chat.activity.settingVoice": {
+    "value": "changing its voice"
+  },
   "chat.activity.settingCommitLine": {
     "value": "adjusting the agents' line on commits"
   },
@@ -52481,6 +52658,9 @@
   },
   "chat.body.call_recap": {
     "value": "Call recap: {{name}}"
+  },
+  "chat.body.call_recording": {
+    "value": "Call recording: {{name}}"
   },
   "chat.body.call_voice_capped": {
     "value": "Voice time for this month is used up. Agents in this call still listen, take notes and answer here in the chat. Voice comes back on {{date}}."
@@ -55125,6 +55305,12 @@
   },
   "billing.adminsOnly": {
     "value": "Only the workspace's owners and admins manage its agentes.chat plan."
+  },
+  "billing.platformAiRefused": {
+    "value": "Small AI decisions are failing: this workspace used its platform AI for the month and your AI key refused {{name}}. Raise the platform AI in Plan and billing, or allow {{name}} on your key."
+  },
+  "billing.platformAiRefusedPhone": {
+    "value": "Small AI decisions are failing: this workspace used its platform AI for the month and your AI key refused {{name}}. Allow {{name}} on your key."
   },
   "billing.seeOptions": {
     "value": "See options"
@@ -64029,6 +64215,57 @@
   "plugins.error.failed": {
     "value": "Something went wrong with the install."
   },
+  "call.background.button": {
+    "value": "Background"
+  },
+  "call.background.title": {
+    "value": "Background"
+  },
+  "call.background.cameraOff": {
+    "value": "It shows when your camera is on."
+  },
+  "call.background.failed": {
+    "value": "This browser can't change your background, so your camera stays as it is. An up-to-date browser can."
+  },
+  "call.background.choice.off": {
+    "value": "None"
+  },
+  "call.background.choice.blur-light": {
+    "value": "Blur a little"
+  },
+  "call.background.choice.blur-strong": {
+    "value": "Blur a lot"
+  },
+  "call.background.choice.sky": {
+    "value": "Day sky"
+  },
+  "call.background.choice.night": {
+    "value": "Night sky"
+  },
+  "call.background.choice.dusk": {
+    "value": "Dusk"
+  },
+  "call.background.choice.meadow": {
+    "value": "Meadow"
+  },
+  "call.background.choice.agents": {
+    "value": "Agents"
+  },
+  "call.background.choice.agents-night": {
+    "value": "Agents at night"
+  },
+  "call.work.label": {
+    "value": "{{name}} working in {{title}}"
+  },
+  "call.work.open": {
+    "value": "Open the file"
+  },
+  "call.work.follow": {
+    "value": "Follow {{name}}"
+  },
+  "call.work.people": {
+    "value": "People in the call"
+  },
   "call.callName": {
     "value": "Call {{name}}"
   },
@@ -64056,11 +64293,35 @@
   "call.shareOn": {
     "value": "Share your screen"
   },
+  "call.shareWithAgents": {
+    "value": "Share your screen, agents in the call see it too"
+  },
   "call.invite": {
-    "value": "Invite an agent"
+    "value": "Invite"
+  },
+  "call.inviteTitle": {
+    "value": "Invite to the call"
   },
   "call.inviteNone": {
-    "value": "Every agent you can call is already here."
+    "value": "Everyone you can call is already here."
+  },
+  "call.inviteSearch": {
+    "value": "Search people and agents"
+  },
+  "call.inviteEmpty": {
+    "value": "No one matches “{{q}}”"
+  },
+  "call.invitePeople": {
+    "value": "People"
+  },
+  "call.inviteAgents": {
+    "value": "Agents"
+  },
+  "call.inviteJoins": {
+    "value": "Not in this channel yet"
+  },
+  "call.ringing": {
+    "value": "Ringing"
   },
   "call.inProgress": {
     "value": "Call in progress"
@@ -64104,6 +64365,81 @@
   "call.chip.thinking": {
     "value": "Thinking"
   },
+  "call.chip.working": {
+    "value": "Working"
+  },
+  "call.page.people": {
+    "value": "People"
+  },
+  "call.page.chat": {
+    "value": "Chat"
+  },
+  "call.page.beside": {
+    "value": "Beside the call"
+  },
+  "call.page.fullScreen": {
+    "value": "Full screen"
+  },
+  "call.page.inCall": {
+    "value": "In the call"
+  },
+  "call.page.hands": {
+    "value": "Raised hands"
+  },
+  "call.page.agent": {
+    "value": "Agent"
+  },
+  "call.page.more": {
+    "value": {
+      "one": "{{count}} more in the call",
+      "other": "{{count}} more in the call"
+    }
+  },
+  "call.raiseHand": {
+    "value": "Raise your hand"
+  },
+  "call.popOut": {
+    "value": "Pop out"
+  },
+  "call.backToApp": {
+    "value": "Back to the app"
+  },
+  "call.captionPending": {
+    "value": "Writing down what you say"
+  },
+  "call.quiet": {
+    "value": "Stopped from speaking. {{name}} still listens and answers in the chat."
+  },
+  "call.tile.actions": {
+    "value": "Actions for {{name}}"
+  },
+  "call.tile.handRaised": {
+    "value": "{{name}} raised a hand"
+  },
+  "call.tile.lowerHand": {
+    "value": "Lower your hand"
+  },
+  "call.tile.stopSpeaking": {
+    "value": "Stop speaking"
+  },
+  "call.tile.letSpeak": {
+    "value": "Let speak again"
+  },
+  "call.tile.muteForMe": {
+    "value": "Mute for me"
+  },
+  "call.tile.unmuteForMe": {
+    "value": "Unmute for me"
+  },
+  "call.tile.muteForAll": {
+    "value": "Mute for everyone"
+  },
+  "call.tile.mutedForYou": {
+    "value": "Muted for you"
+  },
+  "call.tile.remove": {
+    "value": "Remove from the call"
+  },
   "call.joiningSoon": {
     "value": "{{name}} will join in a moment"
   },
@@ -64115,6 +64451,30 @@
   },
   "call.sharing": {
     "value": "{{name}} is sharing the screen"
+  },
+  "call.cameraOffFor": {
+    "value": "Turn off {{name}}'s camera"
+  },
+  "call.cameraOnFor": {
+    "value": "Turn on {{name}}'s camera"
+  },
+  "call.cameraOf": {
+    "value": "{{name}}'s camera: {{scene}}"
+  },
+  "call.roster.hand": {
+    "value": "Hand raised"
+  },
+  "call.roster.screen": {
+    "value": "Sharing their screen"
+  },
+  "call.roster.camera": {
+    "value": "Camera on"
+  },
+  "call.roster.silenced": {
+    "value": "Muted for you"
+  },
+  "call.roster.quiet": {
+    "value": "Stopped from speaking"
   },
   "call.captions": {
     "value": "Captions"
@@ -64152,8 +64512,17 @@
   "call.ended.left": {
     "value": "You left the call."
   },
+  "call.ended.moved": {
+    "value": "You joined this call on another device."
+  },
+  "call.ended.removed": {
+    "value": "You were removed from the call."
+  },
   "call.ended.again": {
     "value": "Call again"
+  },
+  "call.ended.joinHere": {
+    "value": "Join here"
   },
   "call.problem.micBlocked": {
     "value": "Your microphone is blocked for this site. Allow it in the browser's site settings, then try again."
@@ -64215,6 +64584,96 @@
   "call.voiceNumbered": {
     "value": "{{word}} {{n}}"
   },
+  "call.record": {
+    "value": "Record"
+  },
+  "call.stopRecording": {
+    "value": "Stop recording"
+  },
+  "call.recording": {
+    "value": "Recording"
+  },
+  "call.recordConfirm.title": {
+    "value": "Record this call?"
+  },
+  "call.recordConfirm.body": {
+    "value": "Everyone in the call will be notified and see that it's recording. The video is saved in this conversation."
+  },
+  "call.recordConfirm.record": {
+    "value": "Record"
+  },
+  "call.recordToast.youStarted": {
+    "value": "You started recording"
+  },
+  "call.recordToast.started": {
+    "value": "{{name}} started recording"
+  },
+  "call.recordToast.youStopped": {
+    "value": "You stopped recording"
+  },
+  "call.recordToast.stopped": {
+    "value": "{{name}} stopped recording"
+  },
+  "call.recordToast.callEnded": {
+    "value": "Recording stopped: the call ended"
+  },
+  "call.recordToast.maxLength": {
+    "value": "Recording stopped at the 3-hour limit"
+  },
+  "call.recordToast.noStart": {
+    "value": "Recording didn't start. Try again in a minute."
+  },
+  "call.recordToast.recorder": {
+    "value": "Recording stopped: the recorder ran into a problem. Press Record to start a new one."
+  },
+  "call.recordToast.disk": {
+    "value": "Recording stopped: the recording server ran out of room. Try again in a few minutes."
+  },
+  "call.recordToast.ongoing": {
+    "value": "This call is being recorded"
+  },
+  "callRecording.title": {
+    "value": "Call recording"
+  },
+  "callRecording.titleOf": {
+    "value": "Recording of {{title}}"
+  },
+  "callRecording.saving": {
+    "value": "Saving the recording"
+  },
+  "callRecording.download": {
+    "value": "Download"
+  },
+  "callRecording.open": {
+    "value": "Open"
+  },
+  "callRecording.failed.recorder": {
+    "value": "The recorder stopped before the video was saved."
+  },
+  "callRecording.failed.upload": {
+    "value": "The video couldn't be uploaded to this workspace's files."
+  },
+  "callRecording.failed.disk": {
+    "value": "The recording server ran out of room before the video was saved."
+  },
+  "callRecording.failed.storage": {
+    "value": "This workspace's file storage refused the video."
+  },
+  "callRecording.failed.other": {
+    "value": "The video couldn't be saved."
+  },
+  "call.spoken.question": {
+    "value": "{{question}} You can answer in the chat."
+  },
+  "call.spoken.approval": {
+    "value": "I need your OK in the chat before I go on."
+  },
+  "call.spoken.input": {
+    "value": "I need something from you in the chat before I go on."
+  },
+  "call.spoken.failed": {
+    "value": "I couldn't finish that. Ask me again in a moment."
+  },
   "callRecap.title": {
     "value": "{{title}} ended"
   },
@@ -64271,5 +64730,26 @@
   },
   "callRecap.readTranscript": {
     "value": "Read the transcript"
+  },
+  "callRecap.recorded": {
+    "value": "Recorded"
+  },
+  "callRecap.watch": {
+    "value": "Watch"
+  },
+  "callRecap.downloadText": {
+    "value": "Download text"
+  },
+  "callRecap.downloadCsv": {
+    "value": "Download CSV"
+  },
+  "callRecap.csvTime": {
+    "value": "Time"
+  },
+  "callRecap.csvSpeaker": {
+    "value": "Speaker"
+  },
+  "callRecap.csvText": {
+    "value": "Words"
   }
 }

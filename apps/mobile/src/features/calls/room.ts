@@ -1,4 +1,5 @@
-import { AndroidAudioTypePresets, AudioSession, registerGlobals } from "@livekit/react-native";
+import { handValue } from "@agenteschat/client/lib/call-room";
+import { registerGlobals } from "@livekit/react-native";
 import {
   DisconnectReason,
   type LocalParticipant,
@@ -9,7 +10,7 @@ import {
   Track,
   type VideoTrack,
 } from "livekit-client";
-import { Platform } from "react-native";
+import { routeToSpeaker, startCallAudioSession, stopCallAudioSession } from "./audio-route";
 import type { RoomMember } from "./logic";
 
 /**
@@ -26,17 +27,31 @@ export interface RoomHandlers {
   onData: (topic: string, from: string, text: string) => void;
   /**
    * Past the library's own retries the room is `lost` (worth a rejoin) or `gone` (deleted or closed: the call may have
-   * ended). `ended`: this person was removed, or joined elsewhere.
+   * ended). `removed`: the media server let this device go (taken out, or for this person's newer device); `moved`: the
+   * newer device took the seat. `ended`: the call is over for this device.
    */
-  onStatus: (status: "connected" | "reconnecting" | "lost" | "gone" | "ended") => void;
+  onStatus: (status: "connected" | "reconnecting" | "lost" | "gone" | "ended" | "removed" | "moved") => void;
+  /** My microphone went off: I turned it off, or an owner or admin did for everyone. */
+  onMicOff: () => void;
 }
+
+/** A camera to draw: a track for the room's own view, or a stream's address for a plain video view. */
+export type VideoSource = { track: VideoTrack } | { streamURL: string };
 
 export interface RoomControl {
   setMic(on: boolean): Promise<void>;
   setCamera(on: boolean): Promise<void>;
   setSpeaker(on: boolean): Promise<void>;
   /** A person's camera, or this phone's own. */
-  videoOf(identity: string): VideoTrack | null;
+  videoOf(identity: string): VideoSource | null;
+  /** A tile shows this person's camera at `width`; the returned function says it no longer does. */
+  watch(identity: string, width: number): () => void;
+  /** How loud someone plays on this phone only (0: "Mute for me"). */
+  setVolume(identity: string, volume: number): void;
+  /** Raises or lowers my hand for everyone in the call. */
+  setHand(up: boolean): Promise<void>;
+  /** Sends a small JSON packet to the room on `topic` (an agent's camera on or off, for the voice service). */
+  send(topic: string, data: object): Promise<void>;
   disconnect(): Promise<void>;
 }
 
@@ -52,14 +67,7 @@ const decoder = new TextDecoder();
 
 /** `mic`: whether this person allowed the microphone. Refused, the call is listen-only and never asks for it. */
 export async function connectRoom(url: string, token: string, mic: boolean, h: RoomHandlers): Promise<RoomControl> {
-  await AudioSession.configureAudio({
-    android: {
-      preferredOutputList: ["bluetooth", "headset", "speaker", "earpiece"],
-      audioTypeOptions: AndroidAudioTypePresets.communication,
-    },
-    ios: { defaultOutput: "speaker" },
-  });
-  await AudioSession.startAudioSession();
+  await startCallAudioSession();
   const room = new Room({ adaptiveStream: true, dynacast: true });
   const all = (): Participant[] => [room.localParticipant, ...room.remoteParticipants.values()];
   const members = () => h.onMembers(all().map(memberOf));
@@ -76,6 +84,9 @@ export async function connectRoom(url: string, token: string, mic: boolean, h: R
     RoomEvent.LocalTrackUnpublished,
   ])
     room.on(event, members);
+  room.on(RoomEvent.TrackMuted, (pub: { source?: Track.Source }, p: Participant) => {
+    if (p === room.localParticipant && pub.source === Track.Source.Microphone) h.onMicOff();
+  });
   room.on(RoomEvent.ActiveSpeakersChanged, (speakers: Participant[]) => {
     if (speakers.some((s) => s.identity === room.localParticipant.identity)) h.onLocalSpeech();
   });
@@ -92,14 +103,13 @@ export async function connectRoom(url: string, token: string, mic: boolean, h: R
     members();
   });
   room.on(RoomEvent.Disconnected, (reason?: DisconnectReason) => {
-    void AudioSession.stopAudioSession();
-    h.onStatus(
-      reason === DisconnectReason.PARTICIPANT_REMOVED || reason === DisconnectReason.DUPLICATE_IDENTITY
-        ? "ended"
-        : reason === DisconnectReason.ROOM_DELETED || reason === DisconnectReason.ROOM_CLOSED
-          ? "gone"
-          : "lost",
-    );
+    void stopCallAudioSession();
+    // Taken out or let go for this person's newer device: the session reads the call to tell which. A media server left
+    // to itself swaps two sessions under one identity, which is always the other device.
+    if (reason === DisconnectReason.PARTICIPANT_REMOVED) h.onStatus("removed");
+    else if (reason === DisconnectReason.DUPLICATE_IDENTITY) h.onStatus("moved");
+    else
+      h.onStatus(reason === DisconnectReason.ROOM_DELETED || reason === DisconnectReason.ROOM_CLOSED ? "gone" : "lost");
   });
   await room.connect(url, token);
   if (mic) await room.localParticipant.setMicrophoneEnabled(true);
@@ -116,24 +126,30 @@ export async function connectRoom(url: string, token: string, mic: boolean, h: R
       await room.localParticipant.setCameraEnabled(on);
       members();
     },
-    setSpeaker: async (on) => {
-      if (Platform.OS === "ios") {
-        await AudioSession.setAppleAudioConfiguration({
-          audioCategory: "playAndRecord",
-          audioCategoryOptions: on ? ["allowBluetooth", "defaultToSpeaker"] : ["allowBluetooth"],
-          audioMode: "voiceChat",
-        });
-        return;
-      }
-      await AudioSession.selectAudioOutput(on ? "speaker" : "earpiece");
+    setSpeaker: routeToSpeaker,
+    videoOf: (identity) => {
+      const track =
+        identity === room.localParticipant.identity
+          ? cameraOf(room.localParticipant)
+          : cameraOf(room.remoteParticipants.get(identity));
+      return track ? { track } : null;
     },
-    videoOf: (identity) =>
-      identity === room.localParticipant.identity
-        ? cameraOf(room.localParticipant)
-        : cameraOf(room.remoteParticipants.get(identity)),
+    // The room subscribes to cameras by itself, sized by the views it sees.
+    watch: () => () => undefined,
+    setVolume: (identity, volume) => room.remoteParticipants.get(identity)?.setVolume(volume),
+    setHand: async (up) => {
+      await room.localParticipant.setAttributes({ hand: handValue(up, Date.now()) });
+      members();
+    },
+    send: async (topic, data) => {
+      await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(data)), {
+        reliable: true,
+        topic,
+      });
+    },
     disconnect: async () => {
       await room.disconnect();
-      await AudioSession.stopAudioSession();
+      await stopCallAudioSession();
     },
   };
 }

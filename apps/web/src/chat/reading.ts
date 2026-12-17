@@ -38,7 +38,7 @@ export function readingLanding(g: ReadingGeometry, pad = READING_TOP_PAD): { top
  * A conversation pinned to its end draws the last screen first. Twenty short rows fill a tall
  * window. In a long answer or a code block, about three hard line breaks take the space of
  * another row. Keep at least twelve items even if Markdown collapses lines or a reply is folded.
- * The rest follow in a transition. A scroll up or a jump always draws the whole page.
+ * Scrolling reveals earlier slices in transitions. A jump can draw the whole page at once.
  */
 export function firstTimelineRow(items: readonly TimelineItem[]): number {
   const target = 20;

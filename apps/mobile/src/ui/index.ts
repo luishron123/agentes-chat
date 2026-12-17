@@ -33,6 +33,7 @@ export {
 } from "./Composer";
 export { Count, type CountProps } from "./Count";
 export { DECISION_CLEAR, DecisionEdges, DecisionKeys, DecisionRow } from "./Decision";
+export { DecisionMore } from "./DecisionMore";
 export { DiffView } from "./DiffView";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export {

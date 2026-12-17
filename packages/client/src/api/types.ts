@@ -1186,6 +1186,8 @@ export interface Agent {
   /** Calls (ADR 0297): its voice (null until it gets one in its first call) and how much its face reacts. */
   voiceId?: string | null;
   callLook?: "calm" | "natural" | "expressive";
+  /** The room its camera shows in calls (`CAMERA_SCENES`): the one in use, its default when nobody chose one. */
+  cameraScene?: string | null;
 }
 
 /**
@@ -1440,6 +1442,8 @@ export interface AgentInput {
   /** Calls (ADR 0297): the voice the agent speaks with, and how much its face reacts. */
   voiceId?: string;
   callLook?: "calm" | "natural" | "expressive";
+  /** Its camera's room; null: its default room again. */
+  cameraScene?: string | null;
 }
 
 /** A person's answer to an agent's proposal of costly work nobody asked for (ADR 0131 §3). */
@@ -1962,20 +1966,6 @@ export type AuthorType = "person" | "agent";
 export interface ChannelMember {
   type: AuthorType;
   id: string;
-}
-
-export interface ReviewItem {
-  sourceThreadId: string | null;
-  sourceId: string;
-  messageId: string;
-  channelId: string;
-  threadId: string | null;
-  agentId: string | null;
-  runId: string | null;
-  text: string;
-  at: string;
-  fileId: string | null;
-  working: boolean;
 }
 
 export interface Message {
@@ -2743,6 +2733,13 @@ export type UserEvent =
 
 export type ApprovalStatus = "pending" | "approved" | "refused" | "expired" | "canceled";
 
+/**
+ * Why "Aprovar sempre" is off on a request for the person who decides it (engine `approval-rules.ts`): the agent always
+ * asks, a mailbox's action, a run a webhook or an integration app fed, a request the agent made on purpose, this time
+ * only, decided while covering someone, a request that names who decides, an agent that changed hands since it asked.
+ */
+export type ApproveAlwaysOff = "level" | "mail" | "outside" | "asked" | "once" | "cover" | "named" | "owner";
+
 /** A sensitive action waiting for a person (apps/server/src/routes/app/approvals.ts). */
 export interface Approval {
   id: string;
@@ -2823,6 +2820,11 @@ export interface Approval {
    * actions; none: the tool itself) without asking again, with any values. Null or absent: not offered.
    */
   approveAlways?: { tool: string; actions: string[]; routineId?: string } | null;
+  /**
+   * Waiting and yours to decide, why "Aprovar sempre" is off for you (ADR 0273, addendum of 2026-12-16): the card shows
+   * it faint with this reason, never hides it. Null or absent: offered where `approveAlways` is set.
+   */
+  approveAlwaysOff?: ApproveAlwaysOff | null;
   /** Approved ahead (`schedule_action`): when the routine's run does it by itself; null: it runs once approved. */
   runAt?: string | null;
   /** The routine whose run at `runAt` it is for. */
@@ -5522,8 +5524,6 @@ export interface Routine {
   active: boolean;
   /** Null when paused or event-driven. */
   nextRunAt: string | null;
-  /** The scheduler's actual trigger time, including its per-routine spread, on the list. */
-  nextFireAt?: string;
   createdAt: string;
   access: RoutineAccess;
   report: RoutineReport;
@@ -7663,8 +7663,6 @@ export interface BrainMachine {
 export interface AgentBrain {
   /** Discovery describes where the list came from, never a guarantee of the plan's entitlement. */
   modelList?: { source: "catalog" | "key" | "cli"; at?: string; stale?: boolean };
-  /** The agent's API model. The plan's model remains independent, even in automatic mode. */
-  apiModel?: string;
   /** Optimistic concurrency token for a combined API account, model and effort change. */
   choiceRevision?: string;
   agentId: string;
@@ -7737,6 +7735,11 @@ export interface AgentBrain {
    * even when it isn't the default; null with none or on a plan (absent: an older server).
    */
   keyId?: string | null;
+  /**
+   * On the API: the agent's stored model (`auto`, a catalog id, or `custom:<credentialId>:<model>`), the one the picker
+   * shows chosen when reopened; null on a plan (absent: an older server).
+   */
+  apiModel?: string | null;
 }
 
 /** The team's right hand's AIs: the viewer's own, or the workspace's (admins). */
@@ -8559,6 +8562,12 @@ export type NotificationKind =
   /** ADR 0107 §7: the workspace used its Composio calls for the month (connector admins). `latest.title`: the month. */
   | "composio_limit"
   /**
+   * ADR 0079 amendment of 2026-12-16: past its platform AI for the month, the workspace's own AI key refused the small
+   * model that decides in its place (who manages billing or AI keys, once a month). `source.label`: the model;
+   * `latest.title`: the month; `latest.text`: the provider's reason.
+   */
+  | "platform_ai_refused"
+  /**
    * ADR 0110: an agent's owner asks for one more browser profile for it (the people who grant profiles). Waiting;
    * `source.agentId` and its name in `source.label`. Opens the agent's page.
    */
@@ -8994,7 +9003,6 @@ export interface NoticePrefs {
 
 /** A tool at the top of the sidebar (`SIDEBAR_ITEMS` in packages/engine/src/sidebar-items.ts). */
 export type SidebarItem =
-  | "reviews"
   | "waiting"
   | "threads"
   | "issues"

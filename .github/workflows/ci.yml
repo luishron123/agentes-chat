@@ -31,7 +31,7 @@ permissions:
 
 env:
   # The previous app for the full interactive and additive-migration compatibility checks.
-  COMPAT_REVISION: 3b9f97facfc078e014c8d6b1ab0e5448367606f1
+  COMPAT_REVISION: a7efdefb30ced6c72c6c2a4284c5b665f2890357
   APP_IMAGE: ghcr.io/agentes-chat/agentes
   BACKUP_IMAGE: ghcr.io/agentes-chat/backup
   SPEECH_IMAGE: ghcr.io/agentes-chat/speech
@@ -348,7 +348,7 @@ jobs:
 
   # The pinned WebKit build supports Ubuntu 24.04. Keep that one runner independent of ubuntu-latest.
   reviews:
-    name: Conversations and reviews (Chrome and WebKit)
+    name: Conversations and media (Chrome and WebKit)
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
     runs-on: ${{ vars.CI_REVIEW_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 24
@@ -361,7 +361,7 @@ jobs:
         working-directory: apps/web
         run: bun run build
       # Additional interactive checks only on an explicitly requested full run. No live accounts or external media.
-      - name: Chat under latency, history and review workflows (Chrome and WebKit)
+      - name: Chat under latency, history, delegation and media (Chrome and WebKit)
         timeout-minutes: 18
         run: |
           set -euo pipefail
@@ -882,6 +882,11 @@ jobs:
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select is_nullable from information_schema.columns where table_schema='public' and table_name='agents' and column_name='voice_source'" | grep -x YES
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and table_name='channels' and column_name in ('conversation_id','conversation_trashed_at','conversation_revision')" | grep -x 3
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready from pg_index where indexrelid=to_regclass('public.conversation_rooms')" | grep -x t
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and (table_name,column_name) in (('calls','stage_agent_id'),('calls','stage_file_id'),('agents','camera_scene'))" | grep -x 3
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready and indisunique from pg_index where indexrelid=to_regclass('public.call_recordings_one_live')" | grep -x t
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from org_roles where 'post'=any(permissions) and not ('record_calls'=any(permissions))" | grep -x 0
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and (table_name,column_name) in (('call_participants','mic_on'),('call_participants','camera_on'),('call_participants','screen_on'),('oauth_clients','retired_at'),('approvals','approve_always_off'),('routing_decisions','dropped'))" | grep -x 6
+          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready and indisunique and pg_get_expr(indpred, indrelid) ilike '%retired_at IS NULL%' from pg_index where indexrelid=to_regclass('public.oauth_clients_org_issuer')" | grep -x t
           docker compose stop agentes
           docker compose run --no-deps -d --name previous --service-ports "${mounts[@]}" agentes
           wait_for_app() {

@@ -309,7 +309,7 @@ export function useAiChoicePick(
       return setProposal({
         choice: { ...shown, model: v, effort: effortToSave(adjusted) },
         row,
-        text: t("reviewTools.changeEffort", {
+        text: t("modelChoice.changeEffort", {
           model: models.find((m) => m.value === v)?.label ?? v,
           effort: effortName(adjusted),
         }),
@@ -337,8 +337,8 @@ export function useAiChoicePick(
         choice,
         row: next,
         text: isAuto(confirm)
-          ? t("reviewTools.changeAccount", { account: rowName(t, next) })
-          : t("reviewTools.changeEffort", { model: confirm, effort: effortName("") }),
+          ? t("modelChoice.changeAccount", { account: rowName(t, next) })
+          : t("modelChoice.changeEffort", { model: confirm, effort: effortName("") }),
       });
     commit(choice, next);
   };
@@ -350,7 +350,7 @@ export function useAiChoicePick(
             {t("common.cancel")}
           </Button>
           <Button size="sm" variant="primary" disabled={locked} onClick={() => commit(proposal.choice, proposal.row)}>
-            {t("reviewTools.useChoice")}
+            {t("modelChoice.useChoice")}
           </Button>
         </div>
       }
@@ -621,8 +621,8 @@ export function AiChoiceFields({
       )}
       {showModel && !onChange && state.modelList && state.refreshModels && (
         <div className="aa-list-source ac-actline">
-          <span title={t("reviewTools.access")}>
-            {state.modelList.stale ? t("reviewTools.lastGood") : t(`reviewTools.${state.modelList.source}`)}
+          <span title={t("modelChoice.access")}>
+            {state.modelList.stale ? t("modelChoice.lastGood") : t(`modelChoice.${state.modelList.source}`)}
             {state.modelList.at && Number.isFinite(Date.parse(state.modelList.at)) && (
               <time dateTime={state.modelList.at}>
                 {new Date(state.modelList.at).toLocaleString(undefined, {
@@ -642,7 +642,7 @@ export function AiChoiceFields({
               void state.refreshModels?.().catch((e: unknown) => toast.show(errorText(t, e), "error"));
             }}
           >
-            {t("reviewTools.refresh")}
+            {t("modelChoice.refresh")}
           </Button>
         </div>
       )}

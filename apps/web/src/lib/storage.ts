@@ -41,7 +41,6 @@ export function storedStrings(key: string): string[] {
 
 export const STORAGE_KEYS = {
   theme: "agentes.theme",
-  reviewMarks: "agentes.reviewMarks.v1",
   /** The support chat's conversation token, with whose it is (`@agenteschat/client/lib/support-chat`). */
   supportChat: "agentes.supportChat",
   /** JSON list of user ids: who has seen the microphone's first-press dialog where voice doesn't become text yet. */
@@ -125,6 +124,8 @@ export const STORAGE_KEYS = {
   outagesDismissed: "agentes.outages.dismissed",
   /** The workspace computer's notice the person closed (`setupNoticeKey`), until its state changes. */
   setupNoticeHidden: "agentes.setup.hidden",
+  /** The call's small window: where it was left and its size (JSON `MiniBox`, calls/CallOverlays.tsx). */
+  callMini: "agentes.call.mini",
   /** The desktop app's right click: "ours" (default) or "system" (lib/context-menu.ts). */
   menuLook: "agentes.desktop.menu",
   /** Prefix (`.<message id>`, in `sessionStore`): the Connect dialog already opened by itself for that message. */

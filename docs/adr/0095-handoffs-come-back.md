@@ -257,7 +257,7 @@ recipient, the open work of peers on the same request and other branches of a co
 are still allowed. Checks of audience, allowed contacts, authority and channel access continue to apply.
 
 A thread keeps the hand-offs on its root, including live updates received before the first reply or during a read.
-The copy of a helper's report for the person stays at its message id so a saved review can open it. Opening a
+The copy of a helper's report for the person stays at its message id so a direct link can open it. Opening a
 nested exchange requires access to the conversation that received it and gives access only to that exchange.
 
 ## Addendum (2026-12-15): a hand-off stays where the person asked

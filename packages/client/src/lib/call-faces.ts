@@ -3,12 +3,15 @@
  * `captions`) as data packets from each agent's participant; each device draws the faces itself. This file reads the
  * packets, keeps each agent's face state, and turns "look at that person" into a direction in this device's layout.
  */
+import { type CameraReaction, isCameraReaction } from "@agenteschat/ui/camera/catalog";
 
 export type FaceEvent =
   | { k: "gaze"; to: string | null }
   | { k: "nod"; amp: number }
   | { k: "speak"; p: "pre" | "start" | "end" }
-  | { k: "expr"; e: "happy"; ms: number };
+  | { k: "expr"; e: "happy"; ms: number }
+  /** A reaction to what was said, played on the agent's camera (`CAMERA_REACTIONS`). */
+  | { k: "react"; r: CameraReaction };
 
 export interface Caption {
   id: string;
@@ -20,6 +23,8 @@ export interface Caption {
 }
 
 export const FACE_TOPIC = "face";
+/** A person's ask to turn an agent's camera on or off (`{ agentId, on }`), heard by the voice service. */
+export const CAMERA_TOPIC = "camera";
 export const CAPTIONS_TOPIC = "captions";
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -38,6 +43,8 @@ export function parseFaceEvent(raw: unknown): FaceEvent | null {
       return raw.e === "happy" && typeof raw.ms === "number"
         ? { k: "expr", e: "happy", ms: clamp(raw.ms, 0, 5000) }
         : null;
+    case "react":
+      return isCameraReaction(raw.r) ? { k: "react", r: raw.r } : null;
     default:
       return null;
   }
@@ -75,9 +82,11 @@ export interface FaceState {
   speak: "pre" | "start" | null;
   /** A short happy face until this time (ms). */
   happyUntil: number;
+  /** The last reaction and when it came (ms); `key` grows on each, so the same one twice plays twice. */
+  reaction: { id: CameraReaction; key: number; at: number } | null;
 }
 
-export const FACE_IDLE: FaceState = { gaze: null, nodKey: 0, nodAmp: 0, speak: null, happyUntil: 0 };
+export const FACE_IDLE: FaceState = { gaze: null, nodKey: 0, nodAmp: 0, speak: null, happyUntil: 0, reaction: null };
 
 export function applyFaceEvent(state: FaceState, event: FaceEvent, now: number): FaceState {
   switch (event.k) {
@@ -89,6 +98,8 @@ export function applyFaceEvent(state: FaceState, event: FaceEvent, now: number):
       return { ...state, speak: event.p === "end" ? null : event.p };
     case "expr":
       return { ...state, happyUntil: now + event.ms };
+    case "react":
+      return { ...state, reaction: { id: event.r, key: (state.reaction?.key ?? 0) + 1, at: now } };
   }
 }
 

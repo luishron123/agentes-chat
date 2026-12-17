@@ -889,7 +889,7 @@ export function placeConsults(
 ): ConsultPlaces {
   const byId = new Map(list.map((c) => [c.id, c] as const));
   // A report copied home for the reader stays an addressable delivery in this thread. Folding it
-  // into the lead's quote would leave a saved review pointing at a row that never renders.
+  // into the lead's quote would leave a message link pointing at a row that never renders.
   const { relays, relayed, standIns } = relayedAnswers(
     rootId ? rows.filter((r) => r.id !== rootId && !r.meta?.handedReport) : rows,
     list,

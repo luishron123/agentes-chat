@@ -10,6 +10,7 @@ import {
   holdRowsFor,
   movedPast,
   placeHold,
+  placeMore,
   targetAt,
   unionBox,
 } from "../../src/features/chat/hold/logic";
@@ -167,6 +168,38 @@ describe("where the message, its reactions and its menu go", () => {
   test("a message still on its way has no reactions above it", () => {
     const at = placeHold({ ...base, reactions: { width: 0, height: 0 }, row: { x: 0, y: 40, width: 390, height: 80 } });
     expect(at.rowY).toBe(67);
+  });
+});
+
+describe("where More opens", () => {
+  const base = {
+    screen: { width: 390, height: 844 },
+    clear: { top: 59 + 8, bottom: 34 + 8 },
+    menu: { x: 52, y: 288, width: 260, height: 330 },
+    mine: false,
+    gap: 8,
+    side: 8,
+  };
+
+  test("over the menu's foot, a gap in from its side and up from its foot, at its own width", () => {
+    expect(placeMore({ ...base, more: { width: 300, height: 200 } })).toEqual({ x: 60, y: 288 + 330 - 200 - 8 });
+  });
+
+  test("mine: a gap in from the menu's end", () => {
+    const menu = { x: 114, y: 288, width: 260, height: 330 };
+    expect(placeMore({ ...base, mine: true, menu, more: { width: 280, height: 200 } }).x).toBe(114 + 260 - 8 - 280);
+  });
+
+  test("wider than the room past the menu's side, it stays on the screen", () => {
+    expect(placeMore({ ...base, more: { width: 340, height: 200 } }).x).toBe(390 - 8 - 340);
+    const menu = { x: 8, y: 288, width: 260, height: 330 };
+    expect(placeMore({ ...base, mine: true, menu, more: { width: 340, height: 200 } }).x).toBe(8);
+  });
+
+  test("taller than the menu: from the menu's top down to the clear foot, then rising over the message", () => {
+    expect(placeMore({ ...base, more: { width: 280, height: 400 } }).y).toBe(288);
+    expect(placeMore({ ...base, more: { width: 280, height: 600 } }).y).toBe(844 - 42 - 600);
+    expect(placeMore({ ...base, more: { width: 280, height: 900 } }).y).toBe(67);
   });
 });
 

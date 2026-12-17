@@ -712,6 +712,18 @@ export function albumCounts(views: readonly (MediaView | undefined)[]) {
   return { photos: views.length - videos, videos };
 }
 
+/**
+ * The soft edge under an album's clear bar (iOS): from the screen's top down to where its first item rests, `gap` under
+ * the bar (`bar`, the status bar's height included), the page's color held strong under the status bar (`hold`, a share
+ * of the band). Nothing at rest lies under it; an item scrolled up blurs and fades under the bar's title and buttons, as
+ * under the system's own edge. None before the bar is measured.
+ */
+export function albumEdge(bar: number, statusBar: number, gap: number) {
+  if (bar <= 0) return null;
+  const band = bar + gap;
+  return { band, hold: Math.min(1, Math.max(0, statusBar / band)) };
+}
+
 /** Names that are never a picture or a video: they open the file screen without asking for the details first. */
 const DOCUMENT_EXT = new Set([
   ...["md", "markdown", "mdx", "txt", "log", "csv", "tsv", "json", "yml", "yaml", "toml", "xml", "ini", "env"],

@@ -729,6 +729,9 @@ export const Agent = z
     callLook: z.enum(["calm", "natural", "expressive"]).optional().openapi({
       description: "How lively its face is in calls: how often it nods and glances.",
     }),
+    cameraScene: z.string().nullable().optional().openapi({
+      description: "The room its camera shows in calls: the one in use (its default when nobody chose one).",
+    }),
     brakes: AgentBrakes,
     setup: AgentSetupChecklist.nullable().openapi({
       description:
@@ -1444,7 +1447,6 @@ export const BrainMachine = z
 
 export const AgentBrain = z
   .object({
-    apiModel: z.string().optional(),
     choiceRevision: z.string().optional(),
     modelList: z
       .object({
@@ -1545,6 +1547,10 @@ export const AgentBrain = z
     keyId: z.string().nullable().optional().openapi({
       description:
         "On the API: the workspace's key its calls take now (its own, else its provider's), shown chosen in the picker; null with none or on a plan.",
+    }),
+    apiModel: z.string().nullable().optional().openapi({
+      description:
+        "On the API: the agent's stored model (`auto`, a catalog id, or `custom:<credentialId>:<model>`), shown chosen in the picker; null on a plan or for the right hand's personal view.",
     }),
   })
   .openapi("AgentBrain");

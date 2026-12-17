@@ -1,4 +1,31 @@
 {
+  "callFinish.back": {
+    "value": "Back to conversation"
+  },
+  "callFinish.save": {
+    "value": "Save call"
+  },
+  "callFinish.privacy": {
+    "value": "The recap and transcript go to Drive. Only you and workspace admins can read the copy."
+  },
+  "callFinish.queued": {
+    "value": "Saving to Drive. You can go back to the conversation."
+  },
+  "callFinish.saved": {
+    "value": "Saved to Drive"
+  },
+  "callFinish.live": {
+    "value": "You can save after everyone has left."
+  },
+  "callFinish.failed": {
+    "value": "Couldn’t save to Drive. Try again."
+  },
+  "callFinish.trashed": {
+    "value": "This copy is in the Drive trash."
+  },
+  "callFinish.transcriptOnly": {
+    "value": "Transcript only. No recap is available for this call."
+  },
   "conversation.main": {
     "value": "Main"
   },

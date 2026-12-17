@@ -1,4 +1,15 @@
 {
+  "callFinish": {
+    "back": "Wróć do rozmowy",
+    "save": "Zapisz połączenie",
+    "privacy": "Podsumowanie i transkrypcja trafią na Dysk. Kopię przeczytasz tylko Ty i administratorzy obszaru.",
+    "queued": "Zapisywanie na Dysku. Możesz wrócić do rozmowy.",
+    "saved": "Zapisano na Dysku",
+    "live": "Możesz zapisać po zakończeniu rozmowy przez wszystkich.",
+    "failed": "Nie udało się zapisać na Dysku. Spróbuj ponownie.",
+    "trashed": "Kopia jest w koszu na Dysku.",
+    "transcriptOnly": "Tylko transkrypcja. Brak podsumowania rozmowy."
+  },
   "conversation": {
     "main": "Główna",
     "all": "Wszystkie rozmowy",

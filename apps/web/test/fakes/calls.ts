@@ -70,6 +70,7 @@ export interface FakeVoiceCalls {
   live: CallView[];
   voices: CallVoiceOption[];
   transcripts: Record<string, CallTranscriptItem[]>;
+  saveState?: Awaited<ReturnType<CallsApi["saveStatus"]>>;
   /** Recaps by call id: Make tasks numbers their items. */
   recaps: Record<string, CallRecapCard>;
   /**
@@ -204,6 +205,15 @@ export function createFakeCalls(
       return find(callId);
     },
     transcript: async (_orgId, callId) => ({ items: calls().transcripts[callId] ?? [] }),
+    saveStatus: async (_orgId, callId) => {
+      record("calls.saveStatus", callId);
+      return calls().saveState ?? { state: "ready" };
+    },
+    save: async (_orgId, callId) => {
+      record("calls.save", callId);
+      calls().saveState = { state: "queued" };
+      return { state: "queued" };
+    },
     makeTasks: async (_orgId, callId) => {
       record("calls.makeTasks", callId);
       const card = calls().recaps[callId];

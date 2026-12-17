@@ -7,6 +7,7 @@ import type {
   CallPreviewLang,
   CallRecapCard,
   CallRecordingView,
+  CallSaveView,
   CallStarted,
   CallTranscriptItem,
   CallView,
@@ -47,6 +48,8 @@ export interface CallsApi {
   /** Turns a person's microphone off for everyone (owners and admins); they turn it back on themselves. */
   mutePerson(orgId: string, callId: string, userId: string): Promise<CallView>;
   transcript(orgId: string, callId: string): Promise<{ items: CallTranscriptItem[] }>;
+  saveStatus(orgId: string, callId: string): Promise<CallSaveView>;
+  save(orgId: string, callId: string): Promise<CallSaveView>;
   /** "Make tasks" on a recap: one task per action item, once. */
   makeTasks(orgId: string, callId: string): Promise<CallRecapCard>;
   /** Starts recording the call for everyone in it; the server refuses with the cause (`recording.*`). */
@@ -91,6 +94,8 @@ export function createCallsApi(request: Requester, options: { base?: string } = 
     mutePerson: (orgId, callId, userId) =>
       request<CallView>(`${call(orgId, callId)}/people/${enc(userId)}/mute`, { json: {} }),
     transcript: (orgId, callId) => request<{ items: CallTranscriptItem[] }>(`${call(orgId, callId)}/transcript`),
+    saveStatus: (orgId, callId) => request<CallSaveView>(`${call(orgId, callId)}/save`),
+    save: (orgId, callId) => request<CallSaveView>(`${call(orgId, callId)}/save`, { json: {} }),
     makeTasks: (orgId, callId) => request<CallRecapCard>(`${call(orgId, callId)}/recap/tasks`, { json: {} }),
     startRecording: (orgId, callId, input) =>
       request<CallRecordingView>(`${call(orgId, callId)}/recordings`, { json: input }),

@@ -71,6 +71,8 @@ export interface CallSnapshot {
   problem: CallProblem | null;
   /** Why the last call ended on this device: shown once, then cleared. */
   ended: "left" | "idle" | "ended" | "moved" | "removed" | null;
+  /** Only the receipt, never the media or the captions. Kept until dismissed or another call starts. */
+  finished?: { id: string; orgId: string; durationMs: number } | null;
 }
 
 export const CALL_IDLE_SNAPSHOT: CallSnapshot = {
@@ -94,6 +96,7 @@ export const CALL_IDLE_SNAPSHOT: CallSnapshot = {
   mySpeech: MY_SPEECH_IDLE,
   problem: null,
   ended: null,
+  finished: null,
 };
 
 /** Captions kept: the call's recent lines, scrolled back in their box; older ones are in the recap's transcript. */

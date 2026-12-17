@@ -27,6 +27,7 @@ const meta = {
       files: [
         "calls/CallOverlays.tsx",
         "calls/CallPage.tsx",
+        "calls/CallFinished.tsx",
         "calls/CallDock.tsx",
         "calls/CallStage.tsx",
         "calls/CallWork.tsx",
@@ -119,6 +120,14 @@ export const VoiceChannelEmpty: StoryObj = screen(ENG, {
 export const Stage: StoryObj = screen(ENG, {
   state: standup(speaking),
   play: async () => press("Join"),
+});
+
+export const Finished: StoryObj = screen(ENG, {
+  state: standup(speaking),
+  play: async () => {
+    await press("Join");
+    await press("Leave");
+  },
 });
 
 /** The call's view the live-work story gives its file to, once the fake server has the file. */

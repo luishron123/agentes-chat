@@ -23,10 +23,10 @@ import { useOrg } from "@/components/org-context";
 import { ProfileTrigger } from "@/components/ProfileCard";
 import { usePageTitle } from "@/lib/page-title";
 import { ChannelPage } from "@/pages/ChannelPage";
+import { CallFinished } from "./CallFinished";
 import { useCallState, useCalls } from "./CallProvider";
 import { CallClock, CallStage, useStageMembers } from "./CallStage";
 import { useCallName, useTileMenu } from "./CallTile";
-import { ConversationCall } from "./ConversationCall";
 import { useConversationName, useIsDm } from "./conversation";
 
 type Side = "chat" | "people";
@@ -250,9 +250,7 @@ export function CallPage({ channelId }: { channelId: string }) {
         {inCall ? (
           <CallStage channelId={channelId} onMore={() => setSide("people")} />
         ) : (
-          <div className="call-page__join">
-            <ConversationCall channelId={channelId} voice />
-          </div>
+          <CallFinished channelId={channelId} title={title} />
         )}
         {inCall && side && (
           <aside className="call-page__side" aria-label={t("call.page.beside")}>

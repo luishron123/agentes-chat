@@ -43,9 +43,61 @@
 
 .call-page__join {
   flex: 1;
+  min-width: 0;
+  overflow: auto;
   display: grid;
-  align-content: center;
-  padding: var(--space-6);
+  place-items: safe center;
+  padding: var(--space-4);
+}
+
+.call-finish {
+  width: min(100%, 372px);
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.call-finish__icon {
+  display: grid;
+  place-items: center;
+  color: var(--ink-muted);
+  background: var(--surface-sunken);
+  width: var(--control-h-lg);
+  height: var(--control-h-lg);
+  border-radius: var(--radius-lg);
+  margin-block: var(--space-2);
+}
+
+.call-finish h2 {
+  margin: 0;
+  font-size: var(--text-h2);
+}
+
+.call-finish__duration,
+.call-finish__save p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.call-finish__actions,
+.call-finish__save {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: var(--space-2);
+}
+
+.call-finish__actions {
+  margin-top: var(--space-3);
+}
+
+.call-finish__save p {
+  margin-top: var(--space-1);
 }
 
 .call-page__side {

@@ -79,6 +79,7 @@ export * from "./calls/camera";
 export * from "./calls/media";
 export * from "./calls/recap";
 export * from "./calls/recordings";
+export * from "./calls/save";
 export * from "./calls/tools";
 export * from "./calls/types";
 export * from "./calls/who";

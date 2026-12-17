@@ -192,6 +192,7 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
   const rejoiner = useRef<Rejoiner | null>(null);
   /** Each room this tab connects gets the next number: a room let go of can't move the call any more. */
   const generation = useRef(0);
+  const attempt = useRef(0);
   const onMediaStatus = useRef<(status: CallMediaStatus) => void>(() => {});
   /** The call's media listens to my user events through here, whatever socket carries them now. */
   const callEvents = useMemo(() => new Set<(event: { type: string }) => void>(), []);
@@ -272,13 +273,18 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
 
   const finish = useCallback(
     (ended: CallSnapshot["ended"]) => {
+      attempt.current++;
       rejoiner.current?.stop();
       rejoiner.current = null;
       generation.current++;
       media.current?.disconnect();
       media.current = null;
-      const { channelId } = store.get();
-      store.set({ ...CALL_IDLE_SNAPSHOT, channelId: ended ? channelId : null, ended });
+      const { channelId, callId, orgId: workspace, startedAt } = store.get();
+      const finished =
+        ended && callId && workspace && startedAt
+          ? { id: callId, orgId: workspace, durationMs: Math.max(0, Date.now() - Date.parse(startedAt)) }
+          : null;
+      store.set({ ...CALL_IDLE_SNAPSHOT, channelId: ended ? channelId : null, ended, finished });
       void qc.invalidateQueries({ queryKey: callKeys.live(orgId) });
     },
     [orgId, qc, store],
@@ -297,29 +303,37 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
   const start = useCallback(
     async (channelId: string) => {
       const now = store.get();
-      if (now.callId && now.channelId === channelId) return;
+      if ((now.callId || now.status === "connecting") && now.channelId === channelId) return;
       if (now.callId) leave();
+      const ticket = ++attempt.current;
+      const current = () => ticket === attempt.current;
       stopVoicePlayback();
       store.set({ ...CALL_IDLE_SNAPSHOT, orgId, channelId, status: "connecting" });
       try {
         const { call, join } = await api.calls.start(orgId, channelId, clientId);
-        if (store.get().channelId !== channelId) {
+        if (!current()) {
           // Left (or moved to another call) while this one was starting.
-          void api.calls.leave(orgId, call.id).catch(() => {});
+          const next = store.get();
+          if (next.channelId !== channelId || (!next.callId && next.status !== "connecting"))
+            void api.calls.leave(orgId, call.id).catch(() => {});
           return;
         }
         store.set({ callId: call.id, kind: call.kind, startedAt: call.startedAt });
         idle.current = callIdleStart(Date.now());
         const handle = await connectMedia(join, call.id);
-        if (store.get().channelId !== channelId) {
+        if (!current()) {
           handle.disconnect();
           return;
         }
         media.current = handle;
         store.set({ status: "connected" });
         void qc.invalidateQueries({ queryKey: callKeys.live(orgId) });
-        await handle.setMic(true).catch((error) => store.set({ micOn: false, problem: problemOf(error) }));
+        await handle.setMic(true).catch((error) => {
+          if (current() && media.current === handle) store.set({ micOn: false, problem: problemOf(error) });
+        });
       } catch (error) {
+        if (!current()) return;
+        generation.current++;
         media.current?.disconnect();
         media.current = null;
         // Started on the server but never connected here: leave it, or it rings and holds a seat for nobody.
@@ -619,7 +633,8 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
           .catch((error) => store.set({ micOn: false, problem: problemOf(error) }));
       },
       reconnect: () => rejoin(Date.now()),
-      clearEnded: () => store.set({ ended: null, problem: null, ...(store.get().callId ? {} : { channelId: null }) }),
+      clearEnded: () =>
+        store.set({ ended: null, finished: null, problem: null, ...(store.get().callId ? {} : { channelId: null }) }),
       ringing,
       decline: () => {
         if (!ringing) return;

@@ -1,4 +1,15 @@
 {
+  "callFinish": {
+    "back": "Terug naar gesprek",
+    "save": "Gesprek opslaan",
+    "privacy": "De samenvatting en het transcript gaan naar Drive. Alleen jij en de beheerders kunnen de kopie lezen.",
+    "queued": "Opslaan in Drive. Je kunt terug naar het gesprek.",
+    "saved": "Opgeslagen in Drive",
+    "live": "Je kunt opslaan als iedereen heeft opgehangen.",
+    "failed": "Kan niet opslaan in Drive. Probeer het opnieuw.",
+    "trashed": "De kopie staat in de prullenbak van Drive.",
+    "transcriptOnly": "Alleen transcript. Er is geen samenvatting beschikbaar."
+  },
   "conversation": {
     "main": "Hoofdchat",
     "all": "Alle gesprekken",

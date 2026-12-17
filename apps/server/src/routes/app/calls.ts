@@ -1,4 +1,5 @@
 import {
+  CALL_SAVE_STATES,
   type CallsEngine,
   ConflictError,
   callActivity,
@@ -6,6 +7,7 @@ import {
   callMedia,
   callMediaStep,
   callPresence,
+  callSaveStatus,
   callsAvailable,
   callToken,
   callTranscript,
@@ -24,6 +26,7 @@ import {
   recordingAvailable,
   removeAgent,
   removePerson,
+  requestCallSave,
   startOrJoinCall,
   startRecording,
   stopRecording,
@@ -64,6 +67,7 @@ import {
 const tags = ["Calls"];
 const ChannelParams = OrgParams.extend({ channelId: z.uuid() });
 const CallParams = OrgParams.extend({ callId: z.uuid() });
+const CallSave = z.object({ state: z.enum(CALL_SAVE_STATES), artifactId: z.uuid().optional() }).openapi("CallSave");
 const CallAgentParams = CallParams.extend({ agentId: z.uuid() });
 // The voice service takes only these in a person's identity (`u:<userId>`).
 const CallPersonParams = CallParams.extend({ userId: z.string().regex(/^[A-Za-z0-9_-]{1,62}$/) });
@@ -481,6 +485,42 @@ export function callRoutes(deps: AppDeps) {
     },
   );
 
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/organizations/{orgId}/calls/{callId}/save",
+      tags,
+      security,
+      summary: "Whether this participant can keep the notes, and where their private copy is",
+      request: { params: CallParams },
+      responses: { 200: json(CallSave), ...errors, ...tooMany },
+    }),
+    async (c) => {
+      const { orgId, callId } = c.req.valid("param");
+      const userId = c.get("user").id;
+      if (!(await allowed("saveRead", userId, READS))) return slow(c);
+      return c.json(await callSaveStatus(deps.db, orgId, callId, userId), 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/organizations/{orgId}/calls/{callId}/save",
+      tags,
+      security,
+      summary: "Keep the finished call's recap and transcript in this participant's private Drive, once",
+      request: { params: CallParams },
+      responses: { 200: json(CallSave), ...errors, ...tooMany },
+    }),
+    async (c) => {
+      const { orgId, callId } = c.req.valid("param");
+      const userId = c.get("user").id;
+      if (!(await allowed("save", userId, ACTIONS))) return slow(c);
+      const result = await requestCallSave(deps.db, orgId, callId, userId);
+      if (result.state === "queued") deps.extras?.calls?.wake?.();
+      return c.json(result, 200);
+    },
+  );
   app.openapi(
     createRoute({
       method: "post",

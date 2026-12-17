@@ -1,4 +1,15 @@
 {
+  "callFinish": {
+    "back": "Revenir à la conversation",
+    "save": "Enregistrer les notes",
+    "privacy": "Le résumé et la transcription vont dans Drive. Vous et les administrateurs de l’espace avez accès à la copie.",
+    "queued": "Enregistrement dans Drive. Vous pouvez revenir à la conversation.",
+    "saved": "Enregistré dans Drive",
+    "live": "Vous pourrez enregistrer quand tout le monde aura raccroché.",
+    "failed": "Échec de l’enregistrement dans Drive. Réessayez.",
+    "trashed": "La copie est dans la corbeille de Drive.",
+    "transcriptOnly": "Transcription seule. Aucun résumé disponible pour cet appel."
+  },
   "conversation": {
     "main": "Principale",
     "all": "Toutes les conversations",

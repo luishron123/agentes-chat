@@ -1,4 +1,15 @@
 {
+  "callFinish": {
+    "back": "Sohbete dön",
+    "save": "Görüşmeyi kaydet",
+    "privacy": "Özet ve döküm Drive’a kaydedilir. Kopyayı yalnızca sen ve çalışma alanı yöneticileri okuyabilir.",
+    "queued": "Drive’a kaydediliyor. Sohbete dönebilirsin.",
+    "saved": "Drive’a kaydedildi",
+    "live": "Herkes görüşmeden ayrıldığında kaydedebilirsin.",
+    "failed": "Drive’a kaydedilemedi. Tekrar dene.",
+    "trashed": "Kopya Drive çöp kutusunda.",
+    "transcriptOnly": "Yalnızca döküm var. Bu görüşmenin özeti yok."
+  },
   "conversation": {
     "main": "Ana sohbet",
     "all": "Tüm sohbetler",

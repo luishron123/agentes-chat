@@ -3,12 +3,14 @@ import { createFakeVoiceService, type FakeVoiceService, userTopic, VoiceServiceE
 import { and, eq, schema, sql } from "@agenteschat/db";
 import {
   applyVoiceEvents,
+  BusyJobError,
   type CallRecapCard,
   type CallsEngine,
   callMedia,
   callMediaStep,
   callPresence,
   callRecapOf,
+  callSaveStatus,
   callsAvailable,
   callToken,
   claimJobs,
@@ -17,6 +19,8 @@ import {
   endCall,
   endpointPricesFromUsd,
   failCallRecap,
+  fileBytesOf,
+  finishCallSave,
   forgetVoiceConfig,
   getCall,
   IDLE_END_MS,
@@ -34,6 +38,7 @@ import {
   RING_MS,
   relayRoomEvents,
   removePerson,
+  requestCallSave,
   ringTimedOut,
   STALE_END_MS,
   setCallMedia,
@@ -1292,3 +1297,63 @@ async function whoInput(callId: string) {
     people: ["Walter Demo"],
   };
 }
+
+test("a call save waits for the recap, never opens workspace access, survives duplicate requests and retry", async () => {
+  const room = await channel("notes");
+  const org = f.org.id;
+  const user = f.owner.id;
+  const outsider = await addMember(f.db, org, "member", "viewer-only");
+  await f.db.insert(schema.channelMembers).values({ orgId: org, channelId: room.id, agentId: f.agent.id });
+  const { call } = await startOrJoinCall(calls, user, org, room.id);
+  await arrive(call.id, user);
+  await inviteAgent(calls, user, org, call.id, f.agent.id);
+  const text = "We are discussing the new release. ".repeat(8);
+  await applyVoiceEvents(calls, [
+    {
+      id: crypto.randomUUID(),
+      type: "utterances",
+      callId: call.id,
+      items: [{ speaker: `u:${user}`, startMs: 3000, endMs: 7000, text, lang: "en" }],
+    },
+  ]);
+  expect(await requestCallSave(f.db, org, call.id, user)).toEqual({ state: "live" });
+  await endCall(calls, call.id, "empty");
+  await expect(requestCallSave(f.db, org, call.id, outsider.id)).rejects.toThrow();
+  await expect(requestCallSave(f.db, crypto.randomUUID(), call.id, user)).rejects.toThrow();
+  const request = () => requestCallSave(f.db, org, call.id, user);
+  expect(await Promise.all([request(), request()])).toEqual([{ state: "queued" }, { state: "queued" }]);
+  const rows = await f.db.select().from(schema.callSaves).where(eq(schema.callSaves.callId, call.id));
+  expect(rows).toHaveLength(1);
+  const id = rows[0]?.id ?? "";
+  const run = () => finishCallSave(f.artifactDeps, org, id);
+  await expect(run()).rejects.toBeInstanceOf(BusyJobError);
+  await postCallRecap({ ...calls, resolveModel: calls.recapModel }, call.id);
+  await run();
+  const saved = await callSaveStatus(f.db, org, call.id, user);
+  expect(saved.state).toBe("saved");
+  await run();
+  expect(await request()).toEqual(saved);
+  const fileId = saved.artifactId ?? "";
+  const [file] = await f.db.select().from(schema.artifacts).where(eq(schema.artifacts.id, fileId));
+  expect(file).toMatchObject({
+    createdById: user,
+    channelId: null,
+    inDrive: true,
+    share: "conversation",
+    agentBase: "none",
+    shareUserIds: [],
+    shareRoleIds: [],
+  });
+  const bytes = await fileBytesOf(f.artifactDeps, { type: "person", userId: user }, org, fileId);
+  const body = new TextDecoder().decode(bytes.bytes);
+  expect(body).toContain("What failed and why.");
+  expect(body).toContain("Release on Friday");
+  expect(body).toContain("We are discussing");
+  expect(body).toContain("[0:03]");
+  await expect(fileBytesOf(f.artifactDeps, { type: "person", userId: outsider.id }, org, fileId)).rejects.toThrow();
+  await expect(
+    fileBytesOf(f.artifactDeps, { type: "agent", agentId: f.agent.id, channelId: room.id }, org, fileId),
+  ).rejects.toThrow();
+  await f.db.update(schema.artifacts).set({ deletedAt: new Date() }).where(eq(schema.artifacts.id, fileId));
+  expect(await request()).toEqual({ state: "trashed" });
+});

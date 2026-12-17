@@ -7,6 +7,17 @@ import type { Widen } from "./widen";
  * no exclamation marks, buttons start with a verb, "agentes" in lower case.
  */
 export const en = {
+  callFinish: {
+    back: "Back to conversation",
+    save: "Save call",
+    privacy: "The recap and transcript go to Drive. Only you and workspace admins can read the copy.",
+    queued: "Saving to Drive. You can go back to the conversation.",
+    saved: "Saved to Drive",
+    live: "You can save after everyone has left.",
+    failed: "Couldn’t save to Drive. Try again.",
+    trashed: "This copy is in the Drive trash.",
+    transcriptOnly: "Transcript only. No recap is available for this call.",
+  },
   conversation: {
     main: "Main",
     all: "All conversations",

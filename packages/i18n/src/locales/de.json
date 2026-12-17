@@ -1,4 +1,15 @@
 {
+  "callFinish": {
+    "back": "Zurück zum Chat",
+    "save": "Anruf speichern",
+    "privacy": "Zusammenfassung und Transkript landen in Drive. Nur du und die Admins des Arbeitsbereichs können die Kopie lesen.",
+    "queued": "Wird in Drive gespeichert. Du kannst zurück zum Chat.",
+    "saved": "In Drive gespeichert",
+    "live": "Du kannst speichern, sobald alle aufgelegt haben.",
+    "failed": "Speichern in Drive fehlgeschlagen. Versuche es erneut.",
+    "trashed": "Die Kopie ist im Papierkorb von Drive.",
+    "transcriptOnly": "Nur Transkript. Für diesen Anruf gibt es keine Zusammenfassung."
+  },
   "conversation": {
     "main": "Hauptchat",
     "all": "Alle Chats",

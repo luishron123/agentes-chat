@@ -7,6 +7,10 @@ import type { CallAgentActivity } from "../lib/call-store";
 
 export type CallKind = "dm" | "channel";
 export type CallState = "live" | "ended";
+export type CallSaveView = {
+  state: "live" | "empty" | "ready" | "queued" | "saved" | "trashed" | "failed";
+  artifactId?: string;
+};
 export type CallParticipantKind = "person" | "agent";
 export type CallParticipantState = "ringing" | "joining" | "in" | "left" | "declined" | "missed";
 /** `capped`: the workspace's voice time for the month is used up; the agent still listens and answers in chat. */

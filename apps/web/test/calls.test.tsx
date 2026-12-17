@@ -8,7 +8,18 @@ import { formatTime } from "@agenteschat/client/lib/format";
 import { type SoundName, setSoundPlayer } from "@agenteschat/client/lib/sounds";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { openMenu } from "./catalog";
-import { ADA_ID, ATLAS_ID, createFakeApi, ENG_ID, fakeBrowserOf, GENERAL_ID, NOW, ORG_ID, seedState } from "./fake-api";
+import {
+  ADA_ID,
+  ATLAS_ID,
+  createFakeApi,
+  ENG_ID,
+  fakeBrowserOf,
+  GENERAL_ID,
+  NOW,
+  ORG_ID,
+  seedDm,
+  seedState,
+} from "./fake-api";
 import { fakeSockets } from "./fake-socket";
 import { type FakeRoom, fakeMediaRooms, fakeVoiceCalls, fakeVolumes } from "./fakes/calls";
 import { renderApp, screen, settle } from "./render";
@@ -80,6 +91,64 @@ const toEng = async () => {
 };
 
 describe("calls in a conversation", () => {
+  test("the exit card queues the exact call once, then returns to its channel", async () => {
+    const state = withCall(seedState());
+    const { router } = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(state) });
+    await settle(6);
+    await click(screen().getByRole("button", { name: "Entrar" }));
+    await click(within(stage()).getByRole("button", { name: "Sair" }));
+    expect(state.calls.filter((c) => c.method === "calls.save")).toHaveLength(0);
+    await click(callPage().getByRole("button", { name: "Salvar chamada" }));
+    expect(state.calls.filter((c) => c.method === "calls.save").map((c) => c.args[0])).toEqual(["call-eng"]);
+    expect(callPage().getByRole("button", { name: "Salvar chamada" }).hasAttribute("disabled")).toBe(true);
+    await click(callPage().getByRole("button", { name: "Voltar à conversa" }));
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
+    expect(document.querySelector("main.call-page")).toBeNull();
+  });
+
+  for (const extra of [true, false])
+    test(`return and redial keep the agent conversation (secondary: ${extra})`, async () => {
+      const state = withCall(seedState());
+      const main = seedDm(state, { type: "agent", id: ADA_ID });
+      const channelId = extra ? crypto.randomUUID() : main;
+      const api = createFakeApi(state);
+      if (extra) {
+        state.channelMembers[channelId] = [
+          { type: "person", id: state.me?.user.id ?? "" },
+          { type: "agent", id: ADA_ID },
+        ];
+        api.dms.conversations = async () => ({
+          enabled: true,
+          conversations: [
+            {
+              channelId,
+              agentId: ADA_ID,
+              title: "Draft",
+              number: 1,
+              revision: 0,
+              state: "active",
+              lastActivityAt: NOW.toISOString(),
+              lastReadAt: null,
+              unread: 0,
+            },
+          ],
+        });
+      }
+      const { router } = await renderApp(`/org/${ORG_ID}/call/${channelId}`, { api });
+      await settle(8);
+      await click(callPage().getByRole("button", { name: "Iniciar chamada" }));
+      await click(within(stage()).getByRole("button", { name: "Sair" }));
+      await click(callPage().getByRole("button", { name: "Ligar de novo" }));
+      await click(within(stage()).getByRole("button", { name: "Sair" }));
+      await click(callPage().getByRole("button", { name: "Voltar à conversa" }));
+      expect(router.state.location.pathname).toBe(
+        extra ? `/org/${ORG_ID}/c/${channelId}` : `/org/${ORG_ID}/dm/agent/${ADA_ID}`,
+      );
+      expect(state.calls.filter((c) => c.method === "calls.start").map((c) => c.args[0])).toEqual([
+        channelId,
+        channelId,
+      ]);
+    });
   test("off for the workspace: no call button, no bar", async () => {
     await open(seedState());
     expect(screen().queryByRole("button", { name: "Iniciar chamada" })).toBeNull();

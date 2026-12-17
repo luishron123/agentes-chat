@@ -608,7 +608,9 @@
   display: block;
 }
 .uso-parts__lead:has(+ .uso-parts__name[data-raw]) {
+  /* Inline middle follows the lowercase x. Centre the mark on the capitals of the same font. */
   vertical-align: middle;
+  translate: 0 calc(0.5ex - 0.5cap);
   margin-inline-end: var(--space-2);
 }
 .uso-parts__name[data-raw] {

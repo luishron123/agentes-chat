@@ -5,6 +5,7 @@
 import { join } from "node:path";
 import { createTestServer } from "../../apps/server/test/harness";
 import { seed } from "../../apps/server/test/shifts-seed";
+import { checkBrowserRoutes } from "./browser-proxies";
 
 const [directory, web, version] = process.argv.slice(2);
 if (!directory || !web || !version) throw new Error("expected fixtures directory, web dist and label");
@@ -29,6 +30,7 @@ try {
     stderr: "inherit",
   });
   process.exitCode = await child.exited;
+  if (version === "candidate" && process.exitCode === 0) await checkBrowserRoutes(directory);
 } finally {
   server.stop(true);
   await t.close();

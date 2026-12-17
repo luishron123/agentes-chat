@@ -1,11 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Main } from "@/components/Main";
-import { ReviewsPage } from "@/pages/ReviewsPage";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+/** Old bookmarks lead to pending decisions in the same workspace. */
 export const Route = createFileRoute("/org/$orgId/reviews")({
-  component: () => (
-    <Main>
-      <ReviewsPage />
-    </Main>
-  ),
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/org/$orgId/notifications", params, search: { filter: "waiting" }, replace: true });
+  },
 });

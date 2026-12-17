@@ -161,32 +161,6 @@ describe("older pages above a latest page read whole", () => {
     expect(shown()).toEqual([200, 549]);
   }, 15_000);
 
-  test("a hidden list losing scrollTop on the way out returns to the same row and then releases it", async () => {
-    const c = longChannel(400);
-    const { router } = await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: c.api });
-    await settle(10);
-    const list = layout();
-    await up(list);
-    await act(async () => {
-      fireEvent.wheel(list, { deltaY: -80 });
-      list.scrollTop = 1317;
-      fireEvent.scroll(list);
-    });
-    const before = list.scrollTop;
-    const release = router.subscribe("onBeforeNavigate", () => {
-      // Emulate a browser losing the offset while the old Activity is moved in the DOM.
-      list.scrollTop = 0;
-    });
-    await go(router, ENG_ID);
-    release();
-    await go(router, GENERAL_ID);
-    expect(queryVisible(".channel__messages")).toBe(list);
-    expect(list.scrollTop).toBe(before);
-    expect(list.querySelector("[data-reading-anchor]")).toBeTruthy();
-    await act(async () => fireEvent.wheel(list, { deltaY: 140 }));
-    expect(list.querySelector("[data-reading-anchor]")).toBeNull();
-  }, 15_000);
-
   test("a thread opened at a reply beside them: the latest page read whole leaves the thread as it was", async () => {
     const c = longChannel(400);
     // Two of my replies under far-390, a short thread.
@@ -213,14 +187,10 @@ describe("older pages above a latest page read whole", () => {
     expect(c.reads).not.toContain("after");
     await go(router, ENG_ID);
     expect(panel()).toBeNull();
+    // Leaving a thread does not register a switch shortcut or reopen the panel on an ordinary visit.
     await act(async () => fireEvent.keyDown(window, { code: "KeyJ", altKey: true, shiftKey: true }));
-    await settle(12);
-    await waitFor(() => expect(panel()?.querySelector('[data-message-id="r-2"]')).toBeTruthy(), { timeout: 4000 });
-    expect(router.state.location.search).toMatchObject({ thread: "far-390" });
-    // Closing the restored panel is a new choice, even though the page stays mounted.
-    await go(router, GENERAL_ID);
-    expect(panel()).toBeNull();
-    await go(router, ENG_ID);
+    await settle(8);
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
     await go(router, GENERAL_ID);
     expect(panel()).toBeNull();
     expect(router.state.location.search).not.toHaveProperty("thread");
@@ -288,7 +258,7 @@ describe("a saved copy's newest 50", () => {
   }, 15_000);
 });
 
-test("a delayed page respects movement and the same line comes back after a different chat and new messages", async () => {
+test("a delayed page respects movement, and an explicit link wins on return to the chat", async () => {
   const c = longChannel(400);
   const { router } = await renderApp(`/org/${ORG_ID}/c/${GENERAL_ID}`, { api: c.api });
   await settle(10);
@@ -299,14 +269,10 @@ test("a delayed page respects movement and the same line comes back after a diff
   await c.release("before");
   expect(row("far-303")?.getBoundingClientRect().top).toBe(-19);
   list.scrollTop = 337;
-  const before = row("far-258")?.getBoundingClientRect().top;
-  expect(before).toBe(-17);
+  expect(row("far-258")?.getBoundingClientRect().top).toBe(-17);
   await go(router, ENG_ID);
   add(c.state, 400, 430);
-  await go(router, GENERAL_ID);
-  await waitFor(() => expect(row("far-258")?.getBoundingClientRect().top).toBe(before), { timeout: 4000 });
-  expect(new Set(c.state.messages.map((m) => m.id)).size).toBe(c.state.messages.length);
-  await go(router, ENG_ID);
   await go(router, GENERAL_ID, { m: "far-403" });
   await waitFor(() => expect(row("far-403")?.hasAttribute("data-message-focus")).toBe(true));
+  expect(shown()).toEqual([330, 429]);
 }, 20000);

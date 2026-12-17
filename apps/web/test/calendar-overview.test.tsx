@@ -71,9 +71,8 @@ describe("the calendar's day", () => {
     await click(screen().getByRole("button", { name: /^Remover qua/ }));
     expect(screen().getByRole("article", { name: "Revisar PR aberto" })).toBeTruthy();
     expect(screen().getByRole("article", { name: "Relatório mensal de reviews" })).toBeTruthy();
-    const exceptions = screen().getByRole("radio", { name: /Exceções/ });
-    await click(exceptions);
-    expect(exceptions.getAttribute("aria-checked")).toBe("true");
+    expect(screen().queryByRole("radio", { name: /Exceções/ })).toBeNull();
+    expect(screen().getByRole("radio", { name: /Por evento/ })).toBeTruthy();
     expect(screen().queryByRole("region", { name: "Rotinas do dia" })).toBeNull();
   }, 30000);
 

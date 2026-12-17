@@ -55,7 +55,6 @@ const PAGES: Record<string, Titled | Keeps | Elsewhere> = {
   "/org/$orgId/dm/agent/$agentId": { path: at(`dm/agent/${ADA_ID}`), title: "Ada · Acme" },
   "/org/$orgId/dm/person/$userId": { path: at("dm/person/u-joao"), title: "João · Acme" },
   "/org/$orgId/notifications": { path: at("notifications"), title: "Caixa de entrada · Acme" },
-  "/org/$orgId/reviews": { path: at("reviews"), title: "Revisões · Acme" },
   "/org/$orgId/unreads": { path: at("unreads"), title: "Não lidas · Acme" },
   "/org/$orgId/threads/": { path: at("threads"), title: "Threads · Acme" },
   // A thread outside the conversations listed (a task's): its own page.

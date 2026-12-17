@@ -144,7 +144,6 @@ import {
   useAgentPresence,
   usePersonPresence,
 } from "@/hooks/usePresence";
-import { useReviewQueue } from "@/hooks/useReviewQueue";
 import { useServerPlace } from "@/hooks/useServerPlace";
 import { useSidebarFavorites } from "@/hooks/useSidebarPins";
 import { useSignOut } from "@/hooks/useSignOut";
@@ -328,7 +327,6 @@ export const Sidebar = memo(function Sidebar() {
   // Threads: how many open missions wait for me (the server counts: a decision, a review, a suggestion…).
   const missionList = useMissionList(orgId, MISSIONS_WAITING_COUNT);
   const missionsWaiting = missionList.data?.counts.waitingYou ?? 0;
-  const reviews = useReviewQueue(false).count;
   // Tarefas: bold (a dot in the column) for a reply I haven't read in a task's conversation, red for a mention of me.
   const { unread: unreadTasks, mentions: taskMentions } = useTasksUnread(orgId);
   // …and the threads: those that wait on me (a question, an approval, a mention of me) are its red count with the
@@ -340,7 +338,6 @@ export const Sidebar = memo(function Sidebar() {
   const sidebarItems = useSidebarItems(orgId).data;
   const counts: Partial<Record<SidebarItem, number>> = {
     waiting: waitingOnMe,
-    reviews,
     threads: threadsWaiting + unreadThreads,
   };
   // The mode's defaults and order (ADR 0159). Code only where it has anything for me (ADR 0215 §12). A team's column
@@ -354,9 +351,7 @@ export const Sidebar = memo(function Sidebar() {
   const viewingRoutines = useRouterState({ select: (s) => s.location.pathname.endsWith("/routines") });
   const calendarActive = viewingRoutines && !listed.includes("routines");
   const countOf = (id: SidebarItem) =>
-    id === "reviews" && reviews > 0 ? (
-      <CountBadge aria-label={t("notifications.summaryWaiting", { count: reviews })}>{badgeCount(reviews)}</CountBadge>
-    ) : id === "waiting" && waitingOnMe > 0 ? (
+    id === "waiting" && waitingOnMe > 0 ? (
       <CountBadge aria-label={t("notifications.summaryWaiting", { count: waitingOnMe })}>
         {badgeCount(waitingOnMe)}
       </CountBadge>
@@ -392,16 +387,7 @@ export const Sidebar = memo(function Sidebar() {
   // is for me (a mention, something waiting on me), neutral for what is only unread. Said in its label.
   // Threads: red for the threads and missions waiting on me, a dot alone for followed threads with an unread reply.
   const markOf = (id: SidebarItem): { kind: "you" | "unread" | "dot"; count: number } | undefined => {
-    const you =
-      id === "reviews"
-        ? reviews
-        : id === "issues"
-          ? taskMentions
-          : id === "waiting"
-            ? waitingOnMe
-            : id === "threads"
-              ? threadsWaiting
-              : 0;
+    const you = id === "issues" ? taskMentions : id === "waiting" ? waitingOnMe : id === "threads" ? threadsWaiting : 0;
     if (you > 0) return { kind: "you", count: you };
     if (id === "threads") return unreadThreads > 0 ? { kind: "dot", count: unreadThreads } : undefined;
     const unread = id === "issues" ? unreadTasks : id === "waiting" ? unreadNotifications : 0;

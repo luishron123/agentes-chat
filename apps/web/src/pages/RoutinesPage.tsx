@@ -49,7 +49,6 @@ import {
 } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { can } from "@agenteschat/client/lib/permissions";
-import { type RoutineException, routineExceptions } from "@agenteschat/client/lib/routine-exceptions";
 import { githubFilterOf, isGitHubPrEvent, sameGitHubFilter } from "@agenteschat/client/lib/routine-github";
 import {
   blankLeft,
@@ -316,60 +315,6 @@ export function useWhen() {
   };
 }
 
-function ExceptionCard({ item, open }: { item: RoutineException; open: () => void }) {
-  const { t, i18n } = useTranslation();
-  const say = useSay();
-  const { routine: r, run, kind, since, incidents, lastGood } = item;
-  const agent = useDirectory(useOrg().org.id).agentById.get(r.agentId);
-  const report = (x: RoutineRun) =>
-    (r.canSeeDetails && (x.status === "reported" || x.status === "silent") && x.summary.trim()) || say(runOutcome(x));
-  const prior = lastGood && lastGood.id !== run?.id ? lastGood : null;
-  return (
-    <article className="routines-list routine-exception" data-kind={kind}>
-      <header>
-        <strong>{r.name}</strong>
-        <span>{agent?.name}</span>
-        <Button variant="ghost" size="sm" icon="waiting" onClick={open}>
-          {t("routines.runs")}
-        </Button>
-      </header>
-      <div className="routine-exception__pair">
-        <div>
-          <strong>
-            <Icon
-              size={16}
-              name={
-                kind === "recovered" ? "check" : kind === "changed" ? "repeat" : kind === "late" ? "waiting" : "alert"
-              }
-            />
-            {t(`reviewTools.${kind}`)}
-          </strong>
-          {kind === "recovered" && item.changed && <span>{t("reviewTools.changed")}</span>}
-          <time dateTime={since}>{whenAt(t, i18n.language, since)}</time>
-          {incidents > 0 && <span>{t("reviewTools.incidents", { total: incidents })}</span>}
-          {run && run.id !== prior?.id && (
-            <>
-              <p>{report(run)}</p>
-              {r.canSeeDetails && <RunChatLink run={run} />}
-            </>
-          )}
-          {kind === "trouble" && (!run || (r.state !== "failing" && r.state !== "active")) && (
-            <p>{say(routineStateWords(r))}</p>
-          )}
-        </div>
-        {prior && (
-          <div>
-            <strong>{t(item.changed ? "reviewTools.previousReport" : "reviewTools.lastGoodRun")}</strong>
-            <time dateTime={prior.at}>{whenAt(t, i18n.language, prior.at)}</time>
-            <p>{report(prior)}</p>
-            {r.canSeeDetails && <RunChatLink run={prior} />}
-          </div>
-        )}
-      </div>
-    </article>
-  );
-}
-
 /** Rotinas: scheduled and event-driven agent tasks. */
 export function RoutinesPage({ day, zone, scheduled }: CalendarLocation & { scheduled?: boolean }) {
   const { t, i18n } = useTranslation();
@@ -383,7 +328,7 @@ export function RoutinesPage({ day, zone, scheduled }: CalendarLocation & { sche
   // The routine whose details are open, in the URL (`?open=…`).
   const [openId, setOpenId] = useOpenParam();
   const [showDone, setShowDone] = useState(false);
-  const [status, setStatus] = useState<"all" | "active" | "paused" | "event" | "exceptions">("all");
+  const [status, setStatus] = useState<"all" | "active" | "paused" | "event">("all");
   const [q, setQ] = useState("");
   const list = routines.data ?? [];
   const selectedDay = scheduled && day ? day : null;
@@ -416,8 +361,6 @@ export function RoutinesPage({ day, zone, scheduled }: CalendarLocation & { sche
     (!query || `${r.name} ${r.prompt ?? ""} ${when(r)}`.toLowerCase().includes(query));
   const scheduledRows = onDay?.filter(({ routine }) => matches(routine));
   const shown = selectedDay ? [] : list.filter(matches);
-  const exceptions = routineExceptions(shown, now.getTime());
-  const showExceptions = !selectedDay && status === "exceptions";
   const current = shown.filter((r) => !isDoneOnce(r));
   const done = shown.filter(isDoneOnce);
   const counts = {
@@ -425,7 +368,6 @@ export function RoutinesPage({ day, zone, scheduled }: CalendarLocation & { sche
     active: current.filter((r) => r.active).length,
     paused: current.filter(isPaused).length,
     event: current.filter(isEventDriven).length,
-    exceptions: exceptions.length,
   };
   const byStatus = (r: Routine) =>
     status === "all" ||
@@ -561,9 +503,9 @@ export function RoutinesPage({ day, zone, scheduled }: CalendarLocation & { sche
                   label={t("routines.statusLabel")}
                   value={status}
                   onValueChange={setStatus}
-                  options={(["all", "active", "paused", "event", "exceptions"] as const).map((v) => ({
+                  options={(["all", "active", "paused", "event"] as const).map((v) => ({
                     value: v,
-                    label: v === "exceptions" ? t("reviewTools.exceptions") : t(`routines.status.${v}`),
+                    label: t(`routines.status.${v}`),
                     count: counts[v],
                   }))}
                 />
@@ -594,14 +536,6 @@ export function RoutinesPage({ day, zone, scheduled }: CalendarLocation & { sche
               />
             </Toolbar>
             <div className="ac-groups">
-              {showExceptions &&
-                (exceptions.length ? (
-                  exceptions.map((item) => (
-                    <ExceptionCard key={item.routine.id} item={item} open={() => openRuns(item.routine.id)} />
-                  ))
-                ) : (
-                  <EmptyState size="panel">{t("reviewTools.calm")}</EmptyState>
-                ))}
               {scheduledRows && scheduledRows.length > 0 && (
                 <section aria-label={t("calendar.dayRoutines")}>
                   <GroupHeading title={t("calendar.dayRoutines")} count={scheduledRows.length} />
@@ -631,7 +565,7 @@ export function RoutinesPage({ day, zone, scheduled }: CalendarLocation & { sche
               )}
               {group(t("routines.groupLive"), live)}
               {group(t("routines.groupPaused"), paused)}
-              {!showExceptions && !scheduledRows?.length && live.length === 0 && paused.length === 0 && filtered && (
+              {!scheduledRows?.length && live.length === 0 && paused.length === 0 && filtered && (
                 <EmptyState size="panel" actions={<Button onClick={clear}>{copy.clearAll}</Button>}>
                   {t("routines.noResults")}
                 </EmptyState>

@@ -30,7 +30,6 @@ import { Markdown } from "@/lib/markdown";
 import { pictureSources } from "@/lib/picture-preview";
 import { useToast } from "@/lib/toast";
 import { useArtifactDownload, useDeleteArtifact } from "./ArtifactActions";
-import { useCompareActions } from "./compare/CompareHost";
 import { FileAudio } from "./FileAudio";
 import { FileVideo, MAX_THUMB_BYTES, opensAsPage, usePageText, usePreviewUrl } from "./FileView";
 import { HtmlFrame } from "./HtmlFrame";
@@ -76,7 +75,6 @@ export function ArtifactCard({
   const { org } = useOrg();
   const api = useApi();
   const viewer = useArtifactViewer();
-  const compare = useCompareActions();
   const download = useArtifactDownload();
   const share = useFileShare();
   const remove = useDeleteArtifact();
@@ -146,7 +144,6 @@ export function ArtifactCard({
   // trash for who may delete it: the right click and the More menu.
   const actions = (): MenuEntry[] => [
     { kind: "item", id: "open", label: t("contextMenu.open"), icon: "eye", run: open },
-    ...compare(a),
     ...(pageBeside
       ? ([
           { kind: "item", id: "open-window", label: t("blocks.openWindow"), icon: "external", run: openWindow },

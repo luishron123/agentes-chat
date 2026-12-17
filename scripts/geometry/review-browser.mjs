@@ -309,7 +309,7 @@ async function reading(page, touch, name) {
   assert.equal(cursors.length, 10);
   assert.equal(new Set(cursors).size, 10, "Repeated a history page");
   assert.equal(await rows.count(), 600, "Expected the latest 100 messages and ten pages of 50");
-  if (!touch) await returnToDraft(page, list, name === "chromeOffsets" ? "resumeDraft" : "resumeWebKit");
+  if (!touch) await checkDraft(page, name);
 }
 async function folded(page) {
   await page.goto(chat(ids.inbox[10].channelId));
@@ -377,14 +377,10 @@ async function menu(page) {
   await thread.waitFor({ state: "hidden" });
   await words.dispatchEvent("contextmenu", { button: 0, ctrlKey: true, clientX: 440, clientY: 380 });
   await thread.waitFor();
-  await page.getByRole("menuitem", { name: "Marcar para revisar" }).click();
-  await page.goto(`${here}/reviews`);
-  await page.getByRole("radio", { name: /Pronto para revisar/ }).click();
-  await page.locator(".reviews__row").first().waitFor();
-  await shot(page, "queue");
-  await page.locator(".reviews__row").first().getByRole("button", { name: "Abrir", exact: true }).click();
-  await article.waitFor();
-  report("menuAndReview", true);
+  assert.equal(await page.getByRole("menuitem", { name: "Marcar para revisar" }).count(), 0);
+  await page.keyboard.press("Escape");
+  await thread.waitFor({ state: "hidden" });
+  report("messageMenu", true);
 }
 async function delegation(page, touch) {
   const { channelId, threadId, first, second, delivery } = ids.delegation;
@@ -446,12 +442,7 @@ async function delegation(page, touch) {
   await dialog.waitFor({ state: "hidden" });
   await text.waitFor();
   if (!touch) {
-    await text.click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Marcar para revisar" }).click();
-    await page.goto(`${here}/reviews`);
-    await page.getByRole("radio", { name: /Pronto para revisar/ }).click();
-    const item = page.locator(".reviews__row").filter({ hasText: "A sala comporta seis" });
-    await item.getByRole("button", { name: "Abrir", exact: true }).click();
+    await page.goto(`${chat(channelId)}?thread=${threadId}&tm=${delivery}`, { waitUntil: "domcontentloaded" });
     await text.waitFor();
     await line(second).waitFor();
     assert.equal(new URL(page.url()).searchParams.get("thread"), threadId);
@@ -464,10 +455,10 @@ async function delegation(page, touch) {
     await line(second).waitFor();
     report("teamReloadMs", Date.now() - reloaded);
   }
-  report(touch ? "threadOnPhone" : "threadAndReview", { levels: 2, exchange: true, delivery: true });
+  report(touch ? "threadOnPhone" : "threadDelivery", { levels: 2, exchange: true, delivery: true });
 }
 
-async function compare(page) {
+async function fileMenu(page) {
   await page.goto(chat(ids.inbox[10].channelId));
   const gallery = page.locator(message(ids.gallery));
   const actions = gallery.getByRole("button", { name: /Mais ações.*revisao/ });
@@ -475,7 +466,7 @@ async function compare(page) {
   await gallery.scrollIntoViewIfNeeded();
   await actions.hover();
   await actions.click();
-  const choose = page.getByRole("menuitem", { name: "Comparar arquivos" });
+  const choose = page.getByRole("menuitem", { name: "Baixar", exact: true });
   await choose.waitFor();
   // Resize after the menu opens. A list still following the end would move the active album off screen.
   const size = page.viewportSize();
@@ -486,127 +477,36 @@ async function compare(page) {
       const rect = el.getBoundingClientRect();
       return rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth;
     });
-    assert.ok(inView, "The comparison action left the viewport");
-    await choose.click();
+    assert.ok(inView, "The file action left the viewport");
+    assert.equal(await page.getByRole("menuitem", { name: "Comparar arquivos" }).count(), 0);
+    await shot(page, "attachment-menu");
+    await page.keyboard.press("Escape");
     report("albumMenuAfterResize", true);
   } finally {
     await page.setViewportSize(size);
   }
-  const modal = page.getByRole("dialog", { name: "Comparar entregas" });
-  await modal
-    .getByRole("button", { name: /capa-10\.png.*v1/ })
-    .first()
-    .click();
-  await modal.locator(".compare-picture img").first().waitFor();
-  await page.waitForTimeout(250);
-  await shot(page, "compare");
-  await modal
-    .locator(".compare-picture")
-    .first()
-    .click({ position: { x: 45, y: 35 } });
-  await modal.getByRole("button", { name: "Manter A", exact: true }).click();
-  await modal.getByRole("button", { name: "Montar pedido" }).click();
-  const note = modal.getByRole("textbox", { name: "Rascunho do pedido" });
-  await note.waitFor();
-  assert.match(await note.inputValue(), /Manter A · x/);
-  await shot(page, "draft");
-  await modal.getByRole("button", { name: "Levar ao chat" }).click();
-  await modal.waitFor({ state: "hidden" });
-  assert.match(await page.locator(".ac-composer textarea:visible").first().inputValue(), /Use B como base/);
-  report("requestDraft", true);
 }
 
-// Slow remote work: look away from a deep history with a draft, then come back without touching the scrollbar.
-async function returnToDraft(page, list, key) {
+async function checkDraft(page, key) {
   const input = page.locator(".ac-composer textarea:visible").first();
   const draft = "Anotações antes de alternar";
   await input.fill(draft);
   await page.waitForTimeout(320);
-  const anchor = await list.evaluate((el) => {
-    const top = el.getBoundingClientRect().top;
-    const row = [...el.querySelectorAll(".ac-msg[data-message-id]")].find(
-      (m) => m.getBoundingClientRect().bottom > top + 25,
-    );
-    return { id: row?.dataset.messageId, offset: row?.getBoundingClientRect().top - top };
-  });
-  assert.ok(anchor.id);
-  await shot(page, `${key}-before`);
   await page.locator(row(ids.inbox[1].agentId)).evaluate((entry) => entry.click());
   await page.locator(message(ids.inbox[1].messageId)).waitFor();
   assert.notEqual(await input.inputValue(), draft, "A draft followed the user into the wrong chat");
-  await page.waitForTimeout(350);
+  const destination = page.url();
   await page.keyboard.press("Alt+Shift+j");
-  const same = page.locator(message(anchor.id)).filter({ visible: true }).first();
-  await same.waitFor({ state: "attached" });
-  await page.waitForTimeout(650);
+  await _frame(page);
+  assert.equal(page.url(), destination);
+  await page.goBack({ waitUntil: "domcontentloaded" });
+  await page.waitForURL(chat(ids.longChannelId));
+  await page.waitForFunction(
+    (value) => [...document.querySelectorAll(".ac-composer textarea")].some((t) => t.offsetWidth && t.value === value),
+    draft,
+  );
   assert.equal(await input.inputValue(), draft);
-  const dy = await same.evaluate(
-    (el) => el.getBoundingClientRect().top - el.closest(".channel__messages").getBoundingClientRect().top,
-  );
-  const held = await list.locator("[data-reading-anchor]").count();
-  report(key, { offset: Math.round((dy - anchor.offset) * 10) / 10, draft: true, held });
-  await shot(page, `${key}-after`);
-  assert.ok(Math.abs(dy - anchor.offset) <= 3, "The shortcut restored a different reading point");
-  // Once the reader moves, a resize below this row must not take them back to the old position.
-  await list.evaluate((el) => {
-    el.dispatchEvent(new WheelEvent("wheel", { deltaY: 160, bubbles: true }));
-    el.scrollTop += 160;
-    el.style.paddingBottom = "100px";
-  });
-  await page.waitForTimeout(300);
-  const moved = await same.evaluate(
-    (el) => el.getBoundingClientRect().top - el.closest(".channel__messages").getBoundingClientRect().top,
-  );
-  assert.equal(await list.locator("[data-reading-anchor]").count(), 0);
-  assert.ok(Math.abs(dy - moved - 160) <= 3, "The reader's next gesture was undone");
-}
-
-// Play two actual MP4s, including one with its index at the end. We never submit the result.
-async function compareClips(page) {
-  await page.goto(chat(ids.inbox[11].channelId));
-  const article = page.locator(message(ids.lateClip));
-  await article.waitFor();
-  await article.scrollIntoViewIfNeeded();
-  await article.hover();
-  await article
-    .getByRole("button", { name: /Mais ações.*outro/ })
-    .first()
-    .click({ force: true });
-  await page.getByRole("menuitem", { name: "Comparar arquivos" }).click();
-  const modal = page.getByRole("dialog", { name: "Comparar entregas" });
-  await modal
-    .getByRole("button", { name: /edicao-11\.mp4.*v1/ })
-    .first()
-    .click();
-  const play = modal.getByRole("button", { name: "Tocar", exact: true });
-  await play.click();
-  await page.waitForFunction(() => {
-    const vs = [...document.querySelectorAll(".compare-screen video")];
-    return vs.length === 2 && vs.every((v) => !v.paused && v.currentTime > 0.4);
-  });
-  await page.waitForTimeout(300);
-  await modal.getByRole("button", { name: "Pausar", exact: true }).click();
-  const state = await modal
-    .locator(".compare-screen video")
-    .evaluateAll((vs) => vs.map((v) => ({ ms: Math.round(v.currentTime * 1000), muted: v.muted, stopped: v.paused })));
-  report("clipPlayback", state);
-  assert.equal(state.length, 2);
-  assert.equal(state.filter((v) => !v.muted).length, 1);
-  assert.ok(state.every((v) => v.stopped));
-  assert.ok(Math.abs(state[0].ms - state[1].ms) < 250);
-  await shot(page, "videos");
-  await modal.getByRole("button", { name: "Alinhar início", exact: true }).click();
-  await modal.getByRole("button", { name: "Marcar início", exact: true }).click();
-  // A real keyboard seek on the shared timeline changes both clips and no unrelated video.
-  await modal.locator('input[type="range"]').press("End");
-  await page.waitForFunction(() =>
-    [...document.querySelectorAll(".compare-screen video")].every((v) => v.currentTime > 11),
-  );
-  await modal.getByRole("button", { name: "Manter B", exact: true }).click();
-  await modal.getByRole("button", { name: "Montar pedido", exact: true }).click();
-  const draft = await modal.getByRole("textbox", { name: "Rascunho do pedido" }).inputValue();
-  assert.match(draft, /Manter B · 00:00 – 00:12/);
-  report("clipDraft", true);
+  report(`${key}Draft`, { isolated: true, preserved: true });
 }
 
 // A video is a snapshot (ADR 0019). Two separate uploads must have their own silent,
@@ -709,8 +609,7 @@ try {
   if (!old) {
     await check(desktop.page, "menu", () => menu(desktop.page));
     await check(desktop.page, "delegation", () => delegation(desktop.page, false));
-    await check(desktop.page, "compare", () => compare(desktop.page));
-    await check(desktop.page, "clips", () => compareClips(desktop.page));
+    await check(desktop.page, "fileMenu", () => fileMenu(desktop.page));
     await check(desktop.page, "chrome", () => reading(desktop.page, false, "chromeOffsets"));
   }
 } finally {

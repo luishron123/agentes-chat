@@ -25,8 +25,8 @@ describe("the sidebar's defaults by the workspace's mode (ADR 0159)", () => {
     expect(sidebarPlace(undefined, "issues")).toBe("always");
   });
 
-  test("personal: every tool in More but the inbox and reviews, in sight with or without something waiting (ADR 0218)", () => {
-    expect(inSight(true)).toEqual(["waiting", "reviews"]);
+  test("personal: every tool in More but the inbox, in sight with or without something waiting (ADR 0218)", () => {
+    expect(inSight(true)).toEqual(["waiting"]);
     expect(sidebarDefaults(true).waiting).toBe("always");
     expect(inSidebarList(sidebarPlace({}, "waiting", true), 2)).toBe(true);
     // Both histories belong to the inbox.

@@ -238,11 +238,11 @@ export function aiChoiceModels(
     return [
       { value: AUTO, label: t("brain.auto.label"), sub: t("brain.auto.hint"), checked: isAuto(chosen) },
       ...(!isAuto(chosen) && !list.some((m) => m.id === chosen)
-        ? [{ value: chosen, label: t("reviewTools.missingModel", { model: chosen }), checked: true, unlisted: true }]
+        ? [{ value: chosen, label: t("modelChoice.missingModel", { model: chosen }), checked: true, unlisted: true }]
         : []),
       ...list.map((m) => ({
         value: m.id,
-        label: m.estimated ? t("reviewTools.estimated", { model: m.label }) : m.label,
+        label: m.estimated ? t("modelChoice.estimated", { model: m.label }) : m.label,
         checked: m.id === chosen,
       })),
     ];

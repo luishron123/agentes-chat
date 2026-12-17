@@ -157,7 +157,7 @@ describe("the tools on top", () => {
     expect(rows()).not.toContain("Painéis");
     expect(listed()).toEqual(["Threads", "Tarefas", "Drive", "Equipe"]);
     const more = await openMore();
-    expect(inMore(more)).toEqual(["Wiki", "Revisões", "Calendário", "Skills", "Painéis", "Gerenciador de tarefas"]);
+    expect(inMore(more)).toEqual(["Wiki", "Calendário", "Skills", "Painéis", "Gerenciador de tarefas"]);
     expect(
       within(more)
         .getByRole("link", { name: /Painéis/ })
@@ -317,7 +317,6 @@ describe("the tools on top", () => {
     expect(inMore(await openMore())).toEqual([
       "Wiki",
       "Drive",
-      "Revisões",
       "Calendário",
       "Skills",
       "Painéis",
@@ -396,7 +395,6 @@ describe("the tools on top", () => {
           "drive",
           "issues",
           "wiki",
-          "reviews",
           "routines",
           "calendar",
           "team",
@@ -439,7 +437,6 @@ describe("the tools on top", () => {
         "issues",
         "drive",
         "wiki",
-        "reviews",
         "routines",
         "calendar",
         "team",

@@ -23,7 +23,6 @@ import { useOrg } from "@/components/org-context";
 import { useDirectory } from "@/hooks/useDirectory";
 import { lazyDialog } from "@/lib/lazy-dialog";
 import { albumMedia } from "./album";
-import { CompareHost } from "./compare/CompareHost";
 
 /*
  * Opening a file in the workspace's side panel, as the shell holds it: the context, its provider and the hooks. The
@@ -89,24 +88,22 @@ export function ArtifactViewerProvider({ children }: { children: ReactNode }) {
   }, [target, pathname]);
   return (
     <ViewerContext.Provider value={value}>
-      <CompareHost>
-        {children}
-        <Suspense fallback={null}>
-          {shown && (
-            <LazyArtifactViewer
-              key={shown.key}
-              id={shown.id}
-              version={shown.version}
-              set={shown.set}
-              comments={shown.comments}
-              onVersion={(version) => setTarget({ ...shown, version })}
-              // The comment it opened at was the first picture's.
-              onMove={(item) => setTarget({ ...shown, id: item.id, version: item.version, comments: undefined })}
-              onClose={close}
-            />
-          )}
-        </Suspense>
-      </CompareHost>
+      {children}
+      <Suspense fallback={null}>
+        {shown && (
+          <LazyArtifactViewer
+            key={shown.key}
+            id={shown.id}
+            version={shown.version}
+            set={shown.set}
+            comments={shown.comments}
+            onVersion={(version) => setTarget({ ...shown, version })}
+            // The comment it opened at was the first picture's.
+            onMove={(item) => setTarget({ ...shown, id: item.id, version: item.version, comments: undefined })}
+            onClose={close}
+          />
+        )}
+      </Suspense>
     </ViewerContext.Provider>
   );
 }

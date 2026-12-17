@@ -4,7 +4,6 @@ import {
   type Database,
   desc,
   eq,
-  getTableColumns,
   gte,
   inArray,
   isNotNull,
@@ -363,8 +362,6 @@ export interface RoutineView {
   trigger: RoutineTrigger;
   active: boolean;
   nextRunAt: string | null;
-  /** The scheduler's actual trigger time, including its per-routine spread, on the list. */
-  nextFireAt?: string;
   createdAt: string;
   access: RoutineAccess;
   report: RoutineReport;
@@ -969,7 +966,7 @@ function billedTo(
  */
 async function views(
   db: Database,
-  rows: (RoutineRow & { nextFireAt?: Date | null })[],
+  rows: RoutineRow[],
   viewerId: string | null,
   hooks?: RoutineHookConfig,
   now = new Date(),
@@ -1226,7 +1223,6 @@ async function views(
       ),
       active: r.active,
       nextRunAt: r.active && r.nextRunAt && !closed ? r.nextRunAt.toISOString() : null,
-      ...(r.active && r.nextFireAt && !closed ? { nextFireAt: r.nextFireAt.toISOString() } : {}),
       createdAt: r.createdAt.toISOString(),
       access: routineAccessOf(r.access),
       report: routineReportOf(r.report),
@@ -1693,7 +1689,7 @@ function hooksOf(deps: RoutineDeps): RoutineHookConfig {
 export async function listRoutines(db: Database, actorId: string, orgId: string, hooks?: RoutineHookConfig) {
   const membership = await requirePermission(db, actorId, orgId, "read");
   const rows = await db
-    .select({ ...getTableColumns(routines), nextFireAt: sql`${routineFiresAt}`.mapWith(routines.nextRunAt) })
+    .select()
     .from(routines)
     .where(and(eq(routines.orgId, orgId), isNull(routines.deletedAt)))
     .orderBy(routines.createdAt);

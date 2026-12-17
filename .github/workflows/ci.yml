@@ -31,7 +31,7 @@ permissions:
 
 env:
   # The previous app for the full interactive and additive-migration compatibility checks.
-  COMPAT_REVISION: bc28fd05d30baa25c1a2390e43e31620ae0f9ba0
+  COMPAT_REVISION: d400be597f6d8d25aa5363529b59d75a3b43a4de
   APP_IMAGE: ghcr.io/agentes-chat/agentes
   BACKUP_IMAGE: ghcr.io/agentes-chat/backup
   SPEECH_IMAGE: ghcr.io/agentes-chat/speech
@@ -348,7 +348,7 @@ jobs:
 
   # The pinned WebKit build supports Ubuntu 24.04. Keep that one runner independent of ubuntu-latest.
   reviews:
-    name: Conversations and reviews (Chrome and WebKit)
+    name: Conversations and media (Chrome and WebKit)
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
     runs-on: ${{ vars.CI_REVIEW_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 24
@@ -361,7 +361,7 @@ jobs:
         working-directory: apps/web
         run: bun run build
       # Additional interactive checks only on an explicitly requested full run. No live accounts or external media.
-      - name: Chat under latency, history and review workflows (Chrome and WebKit)
+      - name: Chat under latency, history, delegation and media (Chrome and WebKit)
         timeout-minutes: 18
         run: |
           set -euo pipefail

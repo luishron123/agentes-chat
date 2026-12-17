@@ -418,3 +418,58 @@ test("a bucket signs a PUT with its content type; an http endpoint signs none", 
   const plain = createS3BlobStore({ ...settings, endpoint: "http://minio.local:9000" });
   expect(await plain.signedPutUrl?.("k", { expiresInSeconds: 60, contentType: "video/mp4" })).toBeNull();
 });
+
+test("an agent moves the call's controls when someone asks it aloud, as that person: record, stop, invite", async () => {
+  const s = await start();
+  await s.api(s.owner, "/agents", { json: { agentId: s.agentId } });
+  const control = (speaker: string, action: string, name?: string) =>
+    s.voiceApi("/control", { callId: s.callId, agentId: s.agentId, speaker: `u:${speaker}`, action, name });
+  const recording = async () => ((await (await s.api(s.owner, "")).json()) as { recording: View | null }).recording;
+
+  // As the person who asked: a role without record_calls can't have an agent record for it either.
+  const [everyone] = await s.server.db
+    .select()
+    .from(schema.orgRoles)
+    .where(and(eq(schema.orgRoles.orgId, s.orgId), eq(schema.orgRoles.kind, "everyone")));
+  await s.server.db
+    .update(schema.orgRoles)
+    .set({ permissions: sql`array_remove(${schema.orgRoles.permissions}, 'record_calls')` })
+    .where(eq(schema.orgRoles.id, everyone?.id ?? ""));
+  const refused = await control(s.ids.ana, "record");
+  expect(refused.status).toBe(403);
+  expect(await code(refused)).toBe("recording.forbidden");
+  expect(await recording()).toBeNull();
+
+  expect((await control(s.ids.owner, "record")).status).toBe(200);
+  const rec = await recording();
+  expect(rec?.state).toBe("starting");
+  // Asked twice, or by someone after the recording began: done already.
+  expect((await control(s.ids.owner, "record")).status).toBe(200);
+  expect(s.voice.recordings).toHaveLength(1);
+  await s.event(rec?.id ?? "", { state: "recording", at: new Date().toISOString() });
+  expect((await control(s.ids.owner, "stop_recording")).status).toBe(200);
+  expect((await s.row(rec?.id ?? ""))?.state).toBe("processing");
+  expect((await control(s.ids.owner, "stop_recording")).status).toBe(200);
+
+  // Ringing someone in by the name said aloud, case and accents aside; a name nobody has is said back.
+  await s.api(s.ana, "/leave", { json: {} });
+  expect((await control(s.ids.owner, "invite", "Ána")).status).toBe(200);
+  const [rung] = await s.server.db
+    .select({ state: schema.callParticipants.state })
+    .from(schema.callParticipants)
+    .where(and(eq(schema.callParticipants.callId, s.callId), eq(schema.callParticipants.userId, s.ids.ana)));
+  expect(rung?.state).toBe("ringing");
+  // A name heard with another spelling still finds them ("Anna" for "ana").
+  expect((await control(s.ids.owner, "invite", "Anna")).status).toBe(200);
+  const nobody = await control(s.ids.owner, "invite", "Zelda");
+  expect(nobody.status).toBe(404);
+  expect(await code(nobody)).toBe("call.invitee_not_found");
+  // Only a person's ask moves them.
+  const byAgent = await s.voiceApi("/control", {
+    callId: s.callId,
+    agentId: s.agentId,
+    speaker: `a:${s.agentId}`,
+    action: "record",
+  });
+  expect(byAgent.status).toBe(400);
+});

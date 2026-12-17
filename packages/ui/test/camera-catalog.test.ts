@@ -7,7 +7,7 @@ import {
   isHomeKind,
   roleTags,
 } from "../src/camera/catalog";
-import { reactionIds, sceneIds } from "../src/camera/draw";
+import { type CameraFrame, cameraPose, reactionIds, sceneIds } from "../src/camera/draw";
 
 test("every room in the catalog is drawn, and every drawn room is in the catalog", () => {
   expect(new Set(sceneIds())).toEqual(new Set(CAMERA_SCENES.map((s) => s.id)));
@@ -65,4 +65,14 @@ test("roles in any of the three languages find their rooms", () => {
   expect(roleTags("DevOps / SRE")).toContain("infra");
   expect(roleTags("Suporte ao cliente")).toContain("support");
   expect(roleTags("Chef").size).toBe(0);
+});
+
+test("the nod an agent gives as it is picked to answer plays before it looks up to think", () => {
+  const frame: CameraFrame = { scene: "office", color: "sky", mode: "thinking", seed: 1, gaze: [0, 0] };
+  const at = (ago: number) => ({ t0: performance.now() / 1000 - ago, amp: 0.12 });
+  const up = (f: CameraFrame) => cameraPose(f, 1, false, 0, undefined).pose.turn?.[1] ?? 0;
+  expect(up(frame)).toBeLessThan(-0.5);
+  // A fifth of a second into the nod it looks at whom it answers, nodding, not up.
+  expect(up({ ...frame, nod: at(0.2) })).toBeGreaterThan(-0.5);
+  expect(up({ ...frame, nod: at(2) })).toBeLessThan(-0.5);
 });

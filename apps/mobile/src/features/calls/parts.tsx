@@ -173,6 +173,7 @@ export function CallTile({
           handUp={tile.hand !== null}
           color={look?.color}
           office={office}
+          nodKey={still ? undefined : face?.nodAt}
         />
       ) : look && !tile.camera ? (
         <RippleSky color={look.color} mode={rippleModeOf(tile)} style={StyleSheet.absoluteFill} />
@@ -189,6 +190,7 @@ export function CallTile({
               aura={tile.atWork}
               gaze={faceGaze(tile.hand !== null, tile.speaking, gaze)}
               expression={expression}
+              nodKey={still ? undefined : face?.nodAt}
             />
           </HandFace>
         ) : (

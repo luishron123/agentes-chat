@@ -9,6 +9,7 @@ import {
   voiceAudio,
   voiceChat,
   voiceContext,
+  voiceControl,
   voiceHandoff,
   voiceReply,
   voiceWho,
@@ -21,6 +22,7 @@ import {
   VoiceAudio,
   VoiceChat,
   VoiceContext,
+  VoiceControl,
   VoiceEvents,
   VoiceHandoff,
   VoiceOk,
@@ -210,6 +212,25 @@ export function createVoiceBridgeApp(calls: CallsEngine, token: string, version:
       responses: { 200: json(VoicePosted), ...errors },
     }),
     async (c) => c.json(await voiceChat(calls, c.req.valid("json")), 200),
+  );
+
+  api.openapi(
+    createRoute({
+      method: "post",
+      path: "/control",
+      tags,
+      summary:
+        "A call control an agent moves when someone asks it out loud: start or stop the recording, invite someone",
+      description:
+        "Moves as the person who asked, with their permissions: a refusal (`recording.forbidden`, `call.invitee_not_found`, " +
+        "…) comes back with a message the agent can say. Starting a recording already on, or stopping one that is off, is done.",
+      request: { body: body(VoiceControl) },
+      responses: { 200: json(VoiceOk), ...errors },
+    }),
+    async (c) => {
+      await voiceControl(calls, c.req.valid("json"));
+      return c.json({ ok: true as const }, 200);
+    },
   );
 
   api.openapi(

@@ -588,6 +588,9 @@ const PLAIN_LINE = new Set([
   "call.no_model",
   "call.who_failed",
   "call.who_off",
+  // A name an agent was asked aloud to invite: only the voice service meets these, and the agent says the line.
+  "call.invitee_ambiguous",
+  "call.invitee_not_found",
   // Recording a call: the recorder and the voice service meet the token, upload and size codes on their own routes;
   // `recording.already` is adopted by the app as the live recording; a stopped one is gone from the bar.
   "recording.already",

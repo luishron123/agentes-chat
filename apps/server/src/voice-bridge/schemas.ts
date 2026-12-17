@@ -306,6 +306,19 @@ export const VoiceChat = z
   .object({ callId: z.uuid(), agentId: z.uuid(), text: z.string().min(1).max(4000) })
   .openapi("VoiceChat");
 
+export const VoiceControl = z
+  .object({
+    callId: z.uuid(),
+    agentId: z.uuid(),
+    speaker: z
+      .string()
+      .regex(/^u:[A-Za-z0-9_-]{1,64}$/)
+      .openapi({ description: "The person who asked: the control moves as them, with their permissions." }),
+    action: z.enum(["record", "stop_recording", "invite"]),
+    name: z.string().min(1).max(200).optional().openapi({ description: "`invite`: whom, as said aloud." }),
+  })
+  .openapi("VoiceControl");
+
 export const VoicePosted = z.object({ messageId: z.uuid() }).openapi("VoicePosted");
 
 const Name = z.string().max(200);

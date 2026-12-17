@@ -23850,7 +23850,6 @@
       "meetings": "Reuniones"
     },
     "server": "Servidor",
-    "computers": "Ordenadores conectados",
     "drivers": "Reutiliza el proceso del agente entre tareas compatibles. El chat restringido sigue separado.",
     "services": {
       "cli": "Busca versiones estables de las cinco herramientas de los agentes.",

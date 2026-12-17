@@ -23216,7 +23216,6 @@
       "meetings": "Besprechungen"
     },
     "server": "Server",
-    "computers": "Verbundene Computer",
     "drivers": "Verwendet den Agentenprozess für kompatible Aufgaben erneut. Eingeschränkte Chats bleiben getrennt.",
     "services": {
       "cli": "Sucht nach stabilen Versionen der fünf Werkzeuge der Agenten.",

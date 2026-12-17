@@ -24571,7 +24571,6 @@ export const ptBR = {
       meetings: "Reuniões",
     },
     server: "Servidor",
-    computers: "Computadores conectados",
     drivers: "Reaproveita o processo do agente entre tarefas compatíveis. O chat restrito fica separado.",
     services: {
       cli: "Busca versões estáveis das cinco ferramentas usadas pelos agentes.",

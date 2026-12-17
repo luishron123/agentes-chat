@@ -274,7 +274,7 @@ function Modules() {
                         {t("extensions.server")} <b>{t(`extensions.status.${state}`)}</b>
                       </span>
                       <span>
-                        {t("extensions.computers")} <b>{t(`extensions.status.${report.computers[id]}`)}</b>
+                        {t("devices.choose.computers")} <b>{t(`extensions.status.${report.computers[id]}`)}</b>
                       </span>
                     </span>
                   ) : null;

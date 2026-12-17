@@ -23134,7 +23134,6 @@
       "meetings": "Toplantılar"
     },
     "server": "Sunucu",
-    "computers": "Bağlı bilgisayarlar",
     "drivers": "Uyumlu görevlerde ajan işlemini yeniden kullanır. Kısıtlı sohbet ayrı kalır.",
     "services": {
       "cli": "Ajanların kullandığı beş aracın kararlı sürümlerini kontrol eder.",

@@ -91,7 +91,7 @@ test("a pinnable page, independent switches, explicit removal and reinstall, rea
   expect(screen().getByText("Transcrição de voz")).toBeTruthy();
   expect(screen().getByText("Sem informação")).toBeTruthy();
   expect(screen().getAllByText("Computador offline")).toHaveLength(2);
-  expect(screen().getAllByText("Computadores conectados")).toHaveLength(2);
+  expect(screen().getAllByText("Computadores")).toHaveLength(2);
   await press("Atualizar estado");
   expect(state.calls.filter((c) => c.method === "orgs.extensionModules").length).toBeGreaterThan(1);
   cleanup();

@@ -24000,7 +24000,6 @@
       "meetings": "Réunions"
     },
     "server": "Serveur",
-    "computers": "Ordinateurs connectés",
     "drivers": "Réutilise le processus de l’agent entre les tâches compatibles. Le chat restreint reste séparé.",
     "services": {
       "cli": "Recherche les versions stables des cinq outils des agents.",

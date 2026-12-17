@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { extensions } from "./extensions.mjs";
 import { manageChats, namedChats } from "./named-conversations.mjs";
 
 const [dir, build] = process.argv.slice(2);
@@ -664,6 +665,19 @@ if (!old) {
     const key = touch ? "touch" : "webkit";
     try {
       await check(page, key, () => reading(page, touch, `${key}Offsets`));
+    } finally {
+      await browser.close();
+    }
+  }
+  for (const [engine, key, touch] of [
+    [chromium, "chrome", false],
+    [webkit, "webkit", true],
+  ]) {
+    const { page, browser } = await tab(engine, touch);
+    try {
+      await check(page, `extensions-${key}`, () =>
+        extensions({ page, ids, here, shot, report, frame: _frame, key, touch }),
+      );
     } finally {
       await browser.close();
     }

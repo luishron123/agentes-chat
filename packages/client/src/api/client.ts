@@ -9,7 +9,7 @@ import type {
 } from "@agenteschat/extensions";
 import type { AppLocale } from "@agenteschat/i18n/locale";
 import type { PlanModel } from "@agenteschat/providers/plans";
-import type { PackageCard, PackageDetails } from "@agenteschat/tokens/agent-package";
+import type { PackageCard, PackageChoices, PackageDetails } from "@agenteschat/tokens/agent-package";
 import type { DriveLinkMinutes } from "@agenteschat/tokens/files";
 import type { CallsApi } from "../calls/api";
 import type { CodeApi } from "../code/api";
@@ -2564,6 +2564,8 @@ export interface ApiClient {
       messageId: string,
       decision: "install" | "decline",
       digest: string,
+      /** What the sender left out and changed in the review (ADR 0301, addendum of 2026-12-17). */
+      choices?: PackageChoices,
     ): Promise<{ channelId: string; card: PackageCard }>;
   };
   /** "O que fez por você": what an agent did that involves the viewer (agent profile). */

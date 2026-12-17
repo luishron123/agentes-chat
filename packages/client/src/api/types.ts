@@ -1,4 +1,11 @@
-export type { PackageCard, PackageDetails, PackageMcp, PackagePlugin } from "@agenteschat/tokens/agent-package";
+export type {
+  PackageAgentEdit,
+  PackageCard,
+  PackageChoices,
+  PackageDetails,
+  PackageMcp,
+  PackagePlugin,
+} from "@agenteschat/tokens/agent-package";
 
 import type { PackageCard } from "@agenteschat/tokens/agent-package";
 /** Types of the private web-app API (`/api/app/*`, apps/server/src/routes/app). */

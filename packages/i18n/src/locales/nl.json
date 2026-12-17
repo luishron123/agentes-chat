@@ -24338,6 +24338,7 @@
     "title": "Agentpakket",
     "install": "Pakket installeren",
     "review": "Inhoud controleren",
+    "reviewHint": "Vink uit wat je niet wilt en bewerk de agents voordat je installeert.",
     "decline": "Negeren",
     "installed": "{{name}} geïnstalleerd",
     "declined": "Pakket genegeerd. Er is niets geïnstalleerd.",
@@ -24354,7 +24355,19 @@
     "multiple": "Stuur één .agentes-pakket per bericht.",
     "conflict": "De naam ‘{{name}}’ is al in gebruik. Er is niets geïnstalleerd.",
     "changed": "Het pakket is gewijzigd. Stuur het opnieuw naar Lodi.",
-    "closed": "Dit pakket is al bevestigd of genegeerd."
+    "closed": "Dit pakket is al bevestigd of genegeerd.",
+    "agents": "Agents",
+    "bring": "{{name}} meenemen",
+    "showText": "Tekst van {{name}} tonen",
+    "edit": "Bewerken",
+    "done": "Klaar",
+    "name": "Naam",
+    "role": "Rol",
+    "instructions": "Instructies",
+    "skillsOf": "Skills: {{names}}",
+    "withBoard": "Komt met het bord",
+    "nobody": "Niemand toegewezen",
+    "onlyWith": "Alleen met {{name}}"
   },
   "publicLink": {
     "title": "Openbare link",

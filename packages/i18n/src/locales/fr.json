@@ -24967,6 +24967,7 @@
     "title": "Pack d’agents",
     "install": "Installer le pack",
     "review": "Vérifier le contenu",
+    "reviewHint": "Décochez ce que vous ne voulez pas et modifiez les agents avant d’installer.",
     "decline": "Ignorer",
     "installed": "Installation de {{name}} terminée",
     "declined": "Pack ignoré. Rien n’a été installé.",
@@ -24983,7 +24984,19 @@
     "multiple": "Envoyez un seul pack .agentes par message.",
     "conflict": "Le nom « {{name}} » est déjà utilisé. Rien n’a été installé.",
     "changed": "Le pack a changé. Renvoyez-le à Lodi.",
-    "closed": "Ce pack a déjà été confirmé ou ignoré."
+    "closed": "Ce pack a déjà été confirmé ou ignoré.",
+    "agents": "Agents",
+    "bring": "Inclure {{name}}",
+    "showText": "Voir le texte de {{name}}",
+    "edit": "Modifier",
+    "done": "Terminé",
+    "name": "Nom",
+    "role": "Rôle",
+    "instructions": "Instructions",
+    "skillsOf": "Compétences : {{names}}",
+    "withBoard": "Vient avec le tableau",
+    "nobody": "Sans responsable",
+    "onlyWith": "Uniquement avec {{name}}"
   },
   "publicLink": {
     "title": "Lien public",

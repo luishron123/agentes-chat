@@ -23398,6 +23398,7 @@
     "title": "에이전트 패키지",
     "install": "패키지 설치",
     "review": "내용 확인",
+    "reviewHint": "원하지 않는 항목은 체크를 해제하고, 설치하기 전에 에이전트를 편집하세요.",
     "decline": "거절",
     "installed": "{{name}} 설치 완료",
     "declined": "패키지를 거절했습니다. 설치된 항목이 없습니다.",
@@ -23414,7 +23415,19 @@
     "multiple": "메시지 하나에 .agentes 패키지 하나만 보내세요.",
     "conflict": "‘{{name}}’ 이름을 이미 사용 중입니다. 설치된 항목이 없습니다.",
     "changed": "패키지가 변경되었습니다. Lodi에게 다시 보내세요.",
-    "closed": "이미 확인하거나 거절한 패키지입니다."
+    "closed": "이미 확인하거나 거절한 패키지입니다.",
+    "agents": "에이전트",
+    "bring": "{{name}} 포함",
+    "showText": "{{name}} 텍스트 보기",
+    "edit": "편집",
+    "done": "완료",
+    "name": "이름",
+    "role": "역할",
+    "instructions": "지침",
+    "skillsOf": "스킬: {{names}}",
+    "withBoard": "보드와 함께 추가됨",
+    "nobody": "담당자 없음",
+    "onlyWith": "{{name}} 포함 시에만"
   },
   "publicLink": {
     "title": "공개 링크",

@@ -23509,6 +23509,7 @@
     "title": "Paket agen",
     "install": "Instal paket",
     "review": "Periksa isi",
+    "reviewHint": "Hapus centang yang tidak diperlukan dan edit agen sebelum menginstal.",
     "decline": "Abaikan",
     "installed": "{{name}} diinstal",
     "declined": "Paket diabaikan. Tidak ada yang diinstal.",
@@ -23525,7 +23526,19 @@
     "multiple": "Kirim satu paket .agentes per pesan.",
     "conflict": "Nama “{{name}}” sudah digunakan. Tidak ada yang diinstal.",
     "changed": "Paket berubah. Kirim lagi ke Lodi.",
-    "closed": "Paket ini sudah dikonfirmasi atau diabaikan."
+    "closed": "Paket ini sudah dikonfirmasi atau diabaikan.",
+    "agents": "Agen",
+    "bring": "Sertakan {{name}}",
+    "showText": "Lihat teks {{name}}",
+    "edit": "Edit",
+    "done": "Selesai",
+    "name": "Nama",
+    "role": "Peran",
+    "instructions": "Instruksi",
+    "skillsOf": "Skill: {{names}}",
+    "withBoard": "Ikut bersama papan",
+    "nobody": "Tanpa penanggung jawab",
+    "onlyWith": "Hanya bersama {{name}}"
   },
   "publicLink": {
     "title": "Tautan publik",

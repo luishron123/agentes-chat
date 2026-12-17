@@ -380,7 +380,8 @@
       "usageOverview.bar.days",
       "usageOverview.bar.daysHours",
       "extensions.plugins",
-      "extensions.module.agy"
+      "extensions.module.agy",
+      "agentPackage.skillsOf"
     ],
     "es": [
       "call.page.chat",
@@ -1286,7 +1287,9 @@
       "shell.extensions",
       "extensions.modules",
       "extensions.version",
-      "extensions.module.agy"
+      "extensions.module.agy",
+      "agentPackage.agents",
+      "agentPackage.instructions"
     ],
     "de": [
       "connectors.store.apps",
@@ -1855,7 +1858,9 @@
       "extensions.version",
       "extensions.module.agy",
       "extensions.status.offline",
-      "extensions.server"
+      "extensions.server",
+      "agentPackage.name",
+      "agentPackage.skillsOf"
     ],
     "it": [
       "call.page.chat",
@@ -3052,7 +3057,9 @@
       "extensions.modules",
       "extensions.module.agy",
       "extensions.status.offline",
-      "extensions.server"
+      "extensions.server",
+      "agentPackage.agents",
+      "agentPackage.skillsOf"
     ],
     "ja": [
       "artifacts.versionShort",
@@ -3990,7 +3997,8 @@
       "settings.sounds.volumeNormal",
       "agentPage.camera.scenes.studio",
       "extensions.module.agy",
-      "extensions.server"
+      "extensions.server",
+      "agentPackage.edit"
     ],
     "tr": [
       "artifacts.versionShort",

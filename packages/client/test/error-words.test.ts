@@ -712,6 +712,9 @@ const PLAIN_LINE = new Set([
   // package is in, and only on the rows the package asked for (`packagePluginRows`).
   "agent_package.not_installed",
   "agent_package.plugin",
+  // What the sender leaves out and edits in the review (ADR 0301, addendum of 2026-12-17): the review sends only what
+  // the package holds and keeps the last agent's box, so other choices are a client fault.
+  "agent_package.choices",
   // Every "Responde a" picker and drag offers only what `mayReportTo` allows, the server's own rules.
   "agent.reports_to",
   "agent_proposal.yours",

@@ -433,9 +433,9 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
     },
     agentPackages: {
       review: (orgId, messageId) => request<PackageDetails>(`${org(orgId)}/agent-packages/${enc(messageId)}`),
-      decide: (orgId, messageId, decision, digest) =>
+      decide: (orgId, messageId, decision, digest, choices) =>
         request<{ channelId: string; card: PackageCard }>(`${org(orgId)}/agent-packages/${enc(messageId)}`, {
-          json: { decision, digest },
+          json: { decision, digest, ...(choices && { choices }) },
         }),
     },
     agentForYou: {

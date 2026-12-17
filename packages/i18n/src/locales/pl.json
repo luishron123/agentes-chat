@@ -25655,6 +25655,7 @@
     "title": "Pakiet agentów",
     "install": "Zainstaluj pakiet",
     "review": "Sprawdź zawartość",
+    "reviewHint": "Odznacz to, czego nie chcesz, i edytuj agentów przed instalacją.",
     "decline": "Odrzuć",
     "installed": "Zainstalowano {{name}}",
     "declined": "Odrzucono pakiet. Nic nie zainstalowano.",
@@ -25671,7 +25672,19 @@
     "multiple": "Wyślij jeden pakiet .agentes w każdej wiadomości.",
     "conflict": "Nazwa „{{name}}” jest już zajęta. Nic nie zainstalowano.",
     "changed": "Pakiet się zmienił. Wyślij go ponownie do Lodi.",
-    "closed": "Ten pakiet został już zatwierdzony lub odrzucony."
+    "closed": "Ten pakiet został już zatwierdzony lub odrzucony.",
+    "agents": "Agenci",
+    "bring": "Uwzględnij: {{name}}",
+    "showText": "Pokaż tekst: {{name}}",
+    "edit": "Edytuj",
+    "done": "Gotowe",
+    "name": "Nazwa",
+    "role": "Rola",
+    "instructions": "Instrukcje",
+    "skillsOf": "Umiejętności: {{names}}",
+    "withBoard": "Razem z tablicą",
+    "nobody": "Nieprzypisane",
+    "onlyWith": "Tylko z agentem {{name}}"
   },
   "publicLink": {
     "title": "Link publiczny",

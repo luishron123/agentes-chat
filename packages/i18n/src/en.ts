@@ -26084,6 +26084,8 @@ export const en = {
     title: "Agent package",
     install: "Install package",
     review: "Review contents",
+    /** Under the review's title: what the person can do there before installing. */
+    reviewHint: "Uncheck what you don't want and edit the agents before installing.",
     decline: "Dismiss",
     installed: "{{name}} installed",
     declined: "Package dismissed. Nothing was installed.",
@@ -26102,6 +26104,24 @@ export const en = {
     conflict: "The name “{{name}}” is already in use. Nothing was installed.",
     changed: "The package changed. Send it to Lodi again.",
     closed: "This package was already confirmed or dismissed.",
+    /** The review's sections: the package's agents, then its skills, wiki, board, tasks and routines. */
+    agents: "Agents",
+    /** An item's box in the review: an agent, a skill, a page, the board, a task or a routine. */
+    bring: "Include {{name}}",
+    /** The arrow at the end of an item's line in the review: opens its whole text under it. */
+    showText: "Show the text of {{name}}",
+    edit: "Edit",
+    done: "Done",
+    name: "Name",
+    role: "Role",
+    instructions: "Instructions",
+    skillsOf: "Skills: {{names}}",
+    /** A task's line in the review while the board is left out. */
+    withBoard: "Comes with the board",
+    /** A task's line in the review when its agent is left out or it had none. */
+    nobody: "No one assigned",
+    /** A routine's line in the review when the agent it runs on is left out. */
+    onlyWith: "Only with {{name}}",
   },
   publicLink: {
     title: "Public link",

@@ -24077,6 +24077,7 @@
     "title": "Ajan paketi",
     "install": "Paketi yükle",
     "review": "İçeriği incele",
+    "reviewHint": "İstemediklerinizin işaretini kaldırın ve yüklemeden önce ajanları düzenleyin.",
     "decline": "Reddet",
     "installed": "{{name}} yüklendi",
     "declined": "Paket reddedildi. Hiçbir şey yüklenmedi.",
@@ -24093,7 +24094,19 @@
     "multiple": "Her mesajda bir .agentes paketi gönderin.",
     "conflict": "“{{name}}” adı zaten kullanılıyor. Hiçbir şey yüklenmedi.",
     "changed": "Paket değişti. Lodi’ye tekrar gönderin.",
-    "closed": "Bu paket zaten onaylandı veya reddedildi."
+    "closed": "Bu paket zaten onaylandı veya reddedildi.",
+    "agents": "Ajanlar",
+    "bring": "Dahil et: {{name}}",
+    "showText": "Metni göster: {{name}}",
+    "edit": "Düzenle",
+    "done": "Bitti",
+    "name": "Ad",
+    "role": "Rol",
+    "instructions": "Talimatlar",
+    "skillsOf": "Beceriler: {{names}}",
+    "withBoard": "Panoyla birlikte gelir",
+    "nobody": "Atanan kimse yok",
+    "onlyWith": "Yalnızca {{name}} ile"
   },
   "publicLink": {
     "title": "Herkese açık bağlantı",

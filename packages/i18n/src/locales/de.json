@@ -24159,6 +24159,7 @@
     "title": "Agentenpaket",
     "install": "Paket installieren",
     "review": "Inhalt prüfen",
+    "reviewHint": "Entferne das Häkchen bei allem, was du nicht willst, und bearbeite die Agenten vor der Installation.",
     "decline": "Verwerfen",
     "installed": "{{name}} installiert",
     "declined": "Paket verworfen. Es wurde nichts installiert.",
@@ -24175,7 +24176,19 @@
     "multiple": "Sende je Nachricht nur ein .agentes-Paket.",
     "conflict": "Der Name „{{name}}“ ist bereits vergeben. Es wurde nichts installiert.",
     "changed": "Das Paket hat sich geändert. Sende es erneut an Lodi.",
-    "closed": "Dieses Paket wurde bereits bestätigt oder verworfen."
+    "closed": "Dieses Paket wurde bereits bestätigt oder verworfen.",
+    "agents": "Agenten",
+    "bring": "{{name}} übernehmen",
+    "showText": "Text von {{name}} anzeigen",
+    "edit": "Bearbeiten",
+    "done": "Fertig",
+    "name": "Name",
+    "role": "Rolle",
+    "instructions": "Anweisungen",
+    "skillsOf": "Skills: {{names}}",
+    "withBoard": "Kommt mit dem Board",
+    "nobody": "Niemand zugewiesen",
+    "onlyWith": "Nur mit {{name}}"
   },
   "publicLink": {
     "title": "Öffentlicher Link",

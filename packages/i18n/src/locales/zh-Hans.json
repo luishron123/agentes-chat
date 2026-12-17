@@ -23590,6 +23590,7 @@
     "title": "智能体包",
     "install": "安装此包",
     "review": "查看内容",
+    "reviewHint": "取消勾选不需要的内容，并在安装前编辑智能体。",
     "decline": "忽略",
     "installed": "已安装 {{name}}",
     "declined": "已忽略此包，未安装任何内容。",
@@ -23606,7 +23607,19 @@
     "multiple": "每条消息请只发送一个 .agentes 包。",
     "conflict": "名称“{{name}}”已被占用。未安装任何内容。",
     "changed": "包已更改，请重新发送给 Lodi。",
-    "closed": "此包已确认或已忽略。"
+    "closed": "此包已确认或已忽略。",
+    "agents": "智能体",
+    "bring": "包含 {{name}}",
+    "showText": "查看 {{name}} 的文本",
+    "edit": "编辑",
+    "done": "完成",
+    "name": "名称",
+    "role": "角色",
+    "instructions": "指令",
+    "skillsOf": "技能：{{names}}",
+    "withBoard": "随看板一起添加",
+    "nobody": "无负责人",
+    "onlyWith": "仅随 {{name}} 一起添加"
   },
   "publicLink": {
     "title": "公开链接",

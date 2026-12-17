@@ -24817,6 +24817,7 @@
     "title": "Paquete de agentes",
     "install": "Instalar paquete",
     "review": "Revisar contenido",
+    "reviewHint": "Desmarca lo que no quieras y edita los agentes antes de instalar.",
     "decline": "Descartar",
     "installed": "Se instaló {{name}}",
     "declined": "Paquete descartado. No se instaló nada.",
@@ -24833,7 +24834,19 @@
     "multiple": "Envía un solo paquete .agentes por mensaje.",
     "conflict": "El nombre «{{name}}» ya está en uso. No se instaló nada.",
     "changed": "El paquete cambió. Vuelve a enviárselo a Lodi.",
-    "closed": "Este paquete ya se confirmó o descartó."
+    "closed": "Este paquete ya se confirmó o descartó.",
+    "agents": "Agentes",
+    "bring": "Incluir {{name}}",
+    "showText": "Ver el texto de {{name}}",
+    "edit": "Editar",
+    "done": "Listo",
+    "name": "Nombre",
+    "role": "Rol",
+    "instructions": "Instrucciones",
+    "skillsOf": "Habilidades: {{names}}",
+    "withBoard": "Viene con el tablero",
+    "nobody": "Sin responsable",
+    "onlyWith": "Solo viene con {{name}}"
   },
   "publicLink": {
     "title": "Enlace público",

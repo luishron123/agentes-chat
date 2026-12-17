@@ -107,7 +107,7 @@ import { type RealtimeConnection, realtimeOpen } from "../realtime/connection";
 import { readList, readUnknownMembers, setOrgDeletion } from "../realtime/machines";
 import type { ApiClient } from "./client";
 import { type AgentReactionEffect, useAgentReaction, useApi, useCardVia } from "./context";
-import { keepExtensionRevision } from "./extensions";
+import { accountWithConcurrentEdits, keepExtensionRevision } from "./extensions";
 import { ApiError, type UploadOptions } from "./http";
 import { keys, ME_HASH } from "./keys";
 import { keepSending, outbox } from "./outbox";
@@ -487,7 +487,12 @@ export const meQuery = (api: ApiClient) =>
   // Kept for good: the device snapshot (`snapshot.ts`) is dropped when `me` leaves the cache.
   queryOptions({
     queryKey: keys.me,
-    queryFn: () => api.account.me(),
+    queryFn: async ({ client }) => {
+      const read = () => client.getQueryData<Me | null>(keys.me);
+      const before = read();
+      const result = await api.account.me();
+      return accountWithConcurrentEdits(before, read(), result);
+    },
     staleTime: 30_000,
     gcTime: Number.POSITIVE_INFINITY,
   });

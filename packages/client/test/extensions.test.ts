@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { ExtensionShelf } from "@agenteschat/extensions";
 import { QueryClient } from "@tanstack/react-query";
-import { keepExtensionRevision, syncExtensions } from "../src/api/extensions";
+import { accountWithConcurrentEdits, keepExtensionRevision, syncExtensions } from "../src/api/extensions";
 import { keys } from "../src/api/keys";
 import type { Me } from "../src/api/types";
 
@@ -27,6 +27,19 @@ test("preference snapshots keep the latest projection across tabs and discard a 
   syncExtensions(qc, "one", "first", { ...shelf, revision: 1, builtins: {} });
   syncExtensions(qc, "one", "second", { ...shelf, revision: 4, builtins: {} });
   expect(read()?.extensions?.revision).toBe(3);
+  const current = qc.getQueryData<Me>(keys.me);
+  const older = {
+    ...me,
+    organizations: [{ id: "one", name: "One", role: "owner" as const, chatPrefs: { textSize: "sm" as const } }],
+  };
+  expect(accountWithConcurrentEdits(me, current, older)?.organizations[0]?.chatPrefs).toEqual({
+    textSize: "sm",
+    extensions: read()?.extensions,
+  });
+  expect(accountWithConcurrentEdits(current, current, older)).toBe(older);
+  expect(accountWithConcurrentEdits(me, current, null)).toBeNull();
+  const other = { ...me, user: { ...me.user, id: "other" } };
+  expect(accountWithConcurrentEdits(me, current, other)).toBe(other);
   qc.setQueryData(keys.me, null);
   syncExtensions(qc, "one", "first", shelf);
   expect(qc.getQueryData(keys.me)).toBeNull();

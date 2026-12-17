@@ -6,7 +6,7 @@ setupDom();
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { Composer, type ComposerProps } from "../src";
+import { Composer, type ComposerProps, MenuItem } from "../src";
 
 afterEach(cleanup);
 
@@ -115,6 +115,23 @@ describe("the composer's +", () => {
     cleanup();
     render(<Box add={undefined} />);
     expect(body().queryByRole("button", { name: "Adicionar" })).toBeNull();
+  });
+
+  test("a host entry can stand alone without attachments, emoji, mentions or commands", async () => {
+    const insert = mock(() => {});
+    render(
+      <Box
+        onFiles={undefined}
+        mentions={undefined}
+        commands={undefined}
+        emoji={undefined}
+        add={{ ...ADD, entries: <MenuItem onSelect={insert}>Atalhos</MenuItem> }}
+      />,
+    );
+    const menu = await openAdd();
+    expect(items(menu)).toEqual(["Atalhos"]);
+    await act(async () => fireEvent.click(within(menu).getByRole("menuitem", { name: "Atalhos" })));
+    expect(insert).toHaveBeenCalledTimes(1);
   });
 
   test("Anexar arquivo opens the file picker", async () => {

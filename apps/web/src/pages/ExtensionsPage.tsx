@@ -29,12 +29,14 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type ExtensionAction, PluginDialog } from "@/components/extensions/PluginDialog";
 import { useOrg } from "@/components/org-context";
+import { usePageTitle } from "@/lib/page-title";
 import "./extensions.css";
 
 export function ExtensionsPage() {
   const { org, me } = useOrg();
   const { t } = useTranslation();
   const [tab, setTab] = useState<"plugins" | "modules">("plugins");
+  usePageTitle([t("shell.extensions")]);
   const personal = isPersonal(org);
   const items = useSidebarItems(org.id);
   const move = useSetSidebarItem(org.id, personal);
@@ -265,27 +267,41 @@ function Modules() {
             <SettingRows>
               {MODULES.map(({ id, scope }) => {
                 const state = report[id] ?? "unknown";
+                const grouped =
+                  scope === "runner" && report.computers ? (
+                    <span className="extensions-devices">
+                      <span>
+                        {t("extensions.server")} <b>{t(`extensions.status.${state}`)}</b>
+                      </span>
+                      <span>
+                        {t("extensions.computers")} <b>{t(`extensions.status.${report.computers[id]}`)}</b>
+                      </span>
+                    </span>
+                  ) : null;
                 return (
                   <SettingRow
                     key={id}
+                    status={grouped}
                     title={t(`extensions.module.${id}`)}
                     sub={scope === "runner" ? t("extensions.drivers") : t(`extensions.services.${id}`)}
                   >
-                    <span className="extensions-status small" data-state={state}>
-                      <Icon
-                        name={
-                          state === "available"
-                            ? "check"
-                            : state === "failed"
-                              ? "alert"
-                              : scope === "runner"
-                                ? "code"
-                                : "layers"
-                        }
-                        size={14}
-                      />
-                      {t(`extensions.status.${state}`)}
-                    </span>
+                    {!grouped && (
+                      <span className="extensions-status small" data-state={state}>
+                        <Icon
+                          name={
+                            state === "available"
+                              ? "check"
+                              : state === "failed"
+                                ? "alert"
+                                : scope === "runner"
+                                  ? "code"
+                                  : "layers"
+                          }
+                          size={14}
+                        />
+                        {t(`extensions.status.${state}`)}
+                      </span>
+                    )}
                   </SettingRow>
                 );
               })}

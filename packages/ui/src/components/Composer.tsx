@@ -1180,7 +1180,7 @@ export function Composer({
   const canCall = Boolean(mentions && add?.mention);
   // A command starts the message: offered while the box is empty, where a "/" opens their list.
   const canCommand = Boolean(commands && commands.list.length > 0 && !value);
-  const addMenu = add && (canAttach || emoji || canCall || canCommand) && (
+  const addMenu = add && (canAttach || emoji || canCall || canCommand || add.entries) && (
     <span className="ac-composer__add">
       <Menu
         side="top"

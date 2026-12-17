@@ -159,6 +159,18 @@ test("driver reports distinguish offline, older and mixed runners, scoped to the
       .where(eq(schema.machines.id, machineId));
     expect(await extensionDrivers(db, owner.id, org.id)).toEqual({ agy: "configured", grok: "disabled" });
     expect(await extensionDrivers(db, other.id, org.id)).toEqual({ agy: "unknown", grok: "unknown" });
+    await db.update(schema.machines).set({ kind: "host" }).where(eq(schema.machines.id, machineId));
+    const device = await pairMachine(f, owner.id, org.id, { name: "Laptop" });
+    await db
+      .update(schema.machines)
+      .set({ online: true, lastSeenAt: new Date(), executors: {} })
+      .where(eq(schema.machines.id, device.machineId));
+    expect(await extensionDrivers(db, owner.id, org.id)).toEqual({
+      agy: "configured",
+      grok: "disabled",
+      computers: { agy: "unknown", grok: "unknown" },
+    });
+    expect(await extensionDrivers(db, other.id, org.id)).toEqual({ agy: "unknown", grok: "unknown" });
   } finally {
     await f.close();
   }

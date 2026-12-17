@@ -78,4 +78,7 @@ export const MODULE_STATES = [
   "failed",
 ] as const;
 export type ModuleState = (typeof MODULE_STATES)[number];
-export type ModuleReport = Record<ModuleId, ModuleState>;
+export type ModuleReport = Record<ModuleId, ModuleState> & {
+  /** When present, the primary driver states are the server's. Connected devices report separately. */
+  computers?: Record<"agy" | "grok", ModuleState>;
+};

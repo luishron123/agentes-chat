@@ -92,6 +92,7 @@ const PAGES: Record<string, Titled | Keeps | Elsewhere> = {
       ),
     title: "Vendas do mês · Painéis · Acme",
   },
+  "/org/$orgId/extensions": { path: at("extensions"), title: "Extensões · Acme" },
   "/org/$orgId/task-manager": { path: at("task-manager"), title: "Gerenciador de tarefas · Acme" },
   "/org/$orgId/code/": { path: at("code"), title: "Código · Acme" },
   "/org/$orgId/code/$sessionId": {

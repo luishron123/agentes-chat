@@ -22592,6 +22592,8 @@
       "speech": "Transkripsi suara",
       "meetings": "Rapat"
     },
+    "server": "Server",
+    "computers": "Komputer terhubung",
     "drivers": "Menggunakan kembali proses agen untuk tugas yang kompatibel. Obrolan terbatas tetap terpisah.",
     "services": {
       "cli": "Memeriksa rilis stabil dari lima alat yang digunakan agen.",

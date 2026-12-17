@@ -80,11 +80,18 @@ test("a pinnable page, independent switches, explicit removal and reinstall, rea
   expect(screen().getAllByRole("switch")).toHaveLength(3);
   await press("Reinstalar");
   expect(toggle("Conversas extras").getAttribute("aria-checked")).toBe("true");
+  const modules = api.orgs.extensionModules;
+  api.orgs.extensionModules = async (orgId) => ({
+    ...(await modules(orgId)),
+    computers: { agy: "offline", grok: "offline" },
+  });
   await act(async () => fireEvent.mouseDown(screen().getByRole("tab", { name: "Módulos" }), { button: 0 }));
   await settle(6);
   expect(screen().queryByRole("switch")).toBeNull();
   expect(screen().getByText("Transcrição de voz")).toBeTruthy();
   expect(screen().getByText("Sem informação")).toBeTruthy();
+  expect(screen().getAllByText("Computador offline")).toHaveLength(2);
+  expect(screen().getAllByText("Computadores conectados")).toHaveLength(2);
   await press("Atualizar estado");
   expect(state.calls.filter((c) => c.method === "orgs.extensionModules").length).toBeGreaterThan(1);
   cleanup();
@@ -165,6 +172,37 @@ test("invalid JSON, unsupported formats and downgrades never write. Valid import
   expect((await api.orgs.extensions(ORG_ID)).revision).toBe(1);
   await press("Atualizar");
   expect((await api.orgs.extensions(ORG_ID)).packs[0]?.current.version).toBe("1.1.0");
+});
+
+test("a pack disabled on another device closes the picker, preserves the draft and removes its menu entry", async () => {
+  const state = seedState();
+  const api = createFakeApi(state);
+  await api.orgs.editExtensions(ORG_ID, { expectedRevision: 0, command: { kind: "install", pack } });
+  const { services } = await renderApp(chat, { api });
+  await settle(9);
+  const composer = screen().getByRole("combobox", { name: "Mensagem para #eng" }) as HTMLTextAreaElement;
+  const add = composer.closest(".ac-composer")?.querySelector(".ac-composer__plus");
+  if (!add) throw Error("Missing add button");
+  await type(composer, "Trecho em edição");
+  await menu(add, "Atalhos de texto");
+  await settle(7);
+  expect(dialog().getByRole("button", { name: "Inserir Resumir" })).toBeTruthy();
+  await api.orgs.editExtensions(ORG_ID, {
+    expectedRevision: 1,
+    command: { kind: "toggle", id: pack.id, enabled: false },
+  });
+  await act(async () => services.queryClient.setQueryData<Me>(keys.me, (await api.account.me()) ?? undefined));
+  await settle(8);
+  expect(screen().queryByRole("dialog", { name: "Atalhos de texto" })).toBeNull();
+  expect(composer.value).toBe("Trecho em edição");
+  expect((await api.orgs.extensions(ORG_ID)).packs[0]?.current).toEqual(pack);
+  await act(async () => {
+    (add as HTMLElement).focus();
+    fireEvent.keyDown(add, { key: "Enter" });
+  });
+  await settle(5);
+  expect(within(screen().getByRole("menu")).queryByRole("menuitem", { name: "Atalhos de texto" })).toBeNull();
+  expect(services.queryClient.getQueryData(keys.extensions(ORG_ID, state.me?.user.id ?? ""))).toBeUndefined();
 });
 
 test("a shortcut only appends to the visible draft. Navigation closes the picker and a chat without a pack makes no shelf query", async () => {

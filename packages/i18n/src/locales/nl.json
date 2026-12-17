@@ -23394,6 +23394,8 @@
       "speech": "Spraaktranscriptie",
       "meetings": "Vergaderingen"
     },
+    "server": "Server",
+    "computers": "Verbonden computers",
     "drivers": "Hergebruikt het agentproces voor compatibele taken. Beperkte chats blijven gescheiden.",
     "services": {
       "cli": "Zoekt naar stabiele versies van de vijf hulpmiddelen voor agenten.",

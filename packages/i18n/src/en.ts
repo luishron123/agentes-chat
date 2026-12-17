@@ -25098,6 +25098,8 @@ export const en = {
       speech: "Voice transcription",
       meetings: "Meetings",
     },
+    server: "Server",
+    computers: "Connected computers",
     drivers: "Reuses the agent process between compatible tasks. Restricted chat stays separate.",
     services: {
       cli: "Checks for stable releases of the five tools used by agents.",

@@ -1855,7 +1855,8 @@
       "extensions.plugins",
       "extensions.version",
       "extensions.module.agy",
-      "extensions.status.offline"
+      "extensions.status.offline",
+      "extensions.server"
     ],
     "it": [
       "call.page.chat",
@@ -2305,7 +2306,8 @@
       "usageOverview.bar.hours",
       "usageOverview.bar.hoursMinutes",
       "extensions.module.agy",
-      "extensions.status.offline"
+      "extensions.status.offline",
+      "extensions.server"
     ],
     "nl": [
       "call.page.chat",
@@ -3051,7 +3053,8 @@
       "call.background.choice.agents",
       "extensions.modules",
       "extensions.module.agy",
-      "extensions.status.offline"
+      "extensions.status.offline",
+      "extensions.server"
     ],
     "ja": [
       "artifacts.versionShort",
@@ -3992,7 +3995,8 @@
       "settings.sounds.volume",
       "settings.sounds.volumeNormal",
       "agentPage.camera.scenes.studio",
-      "extensions.module.agy"
+      "extensions.module.agy",
+      "extensions.server"
     ],
     "tr": [
       "artifacts.versionShort",

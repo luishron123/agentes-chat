@@ -56597,6 +56597,12 @@
   "extensions.module.meetings": {
     "value": "Meetings"
   },
+  "extensions.server": {
+    "value": "Server"
+  },
+  "extensions.computers": {
+    "value": "Connected computers"
+  },
   "extensions.drivers": {
     "value": "Reuses the agent process between compatible tasks. Restricted chat stays separate."
   },

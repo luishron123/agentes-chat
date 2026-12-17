@@ -13,6 +13,33 @@ export function keepExtensionRevision(previous: ChatPrefs | undefined, next: Cha
   return { ...next, extensions: current };
 }
 
+/** An account read may have started before a tab saved a plugin. Preserve only intervening writes,
+ * so a fresh read can still reset state after a workspace membership is removed and created again. */
+export function accountWithConcurrentEdits(
+  before: Me | null | undefined,
+  current: Me | null | undefined,
+  result: Me | null,
+) {
+  if (
+    !result ||
+    current === before ||
+    !current ||
+    current.user.id !== result.user.id ||
+    (before && before.user.id !== current.user.id)
+  )
+    return result;
+  return {
+    ...result,
+    organizations: result.organizations.map((org) => {
+      const live = current.organizations.find((o) => o.id === org.id)?.chatPrefs?.extensions;
+      if (!live || live.revision <= (org.chatPrefs?.extensions?.revision ?? -1)) return org;
+      const atStart = before?.organizations.find((o) => o.id === org.id)?.chatPrefs?.extensions;
+      if (live.revision <= (atStart?.revision ?? -1)) return org;
+      return { ...org, chatPrefs: { ...org.chatPrefs, extensions: live } };
+    }),
+  };
+}
+
 /** Apply just the projection. Never place the pack bodies in the device snapshot or in a different user's cache. */
 export function syncExtensions(qc: QueryClient, orgId: string, userId: string, shelf: ExtensionShelf) {
   qc.setQueryData<Me | null>(keys.me, (me) => {

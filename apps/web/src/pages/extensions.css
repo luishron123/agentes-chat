@@ -56,3 +56,13 @@
   white-space: pre-wrap;
   margin-block-start: var(--space-1);
 }
+
+.extensions-devices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+.extensions-devices b {
+  color: var(--ink);
+}

@@ -5,7 +5,14 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { type AppDeps, body, createAppRouter, errors, json, OrgParams, requireSession, security } from "./context";
 
 const status = z.enum(MODULE_STATES);
-const moduleSchema = z.strictObject({ agy: status, grok: status, cli: status, speech: status, meetings: status });
+const moduleSchema = z.strictObject({
+  agy: status,
+  grok: status,
+  cli: status,
+  speech: status,
+  meetings: status,
+  computers: z.strictObject({ agy: status, grok: status }).optional(),
+});
 
 /** Configuration and service availability only. Reading this page must never start a model, call or CLI. */
 async function modules(deps: AppDeps, userId: string, orgId: string): Promise<ModuleReport> {

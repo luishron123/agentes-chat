@@ -24019,6 +24019,8 @@
       "speech": "Trascrizione vocale",
       "meetings": "Riunioni"
     },
+    "server": "Server",
+    "computers": "Computer connessi",
     "drivers": "Riutilizza il processo dell’agente per attività compatibili. La chat con restrizioni rimane separata.",
     "services": {
       "cli": "Cerca versioni stabili dei cinque strumenti usati dagli agenti.",

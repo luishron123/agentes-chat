@@ -24657,6 +24657,8 @@
       "speech": "Transkrypcja głosu",
       "meetings": "Spotkania"
     },
+    "server": "Serwer",
+    "computers": "Połączone komputery",
     "drivers": "Ponownie wykorzystuje proces agenta w zgodnych zadaniach. Czat z ograniczeniami pozostaje oddzielny.",
     "services": {
       "cli": "Sprawdza stabilne wydania pięciu narzędzi używanych przez agentów.",

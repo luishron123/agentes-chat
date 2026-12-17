@@ -1,7 +1,7 @@
 /** Runs against the synthetic workspace, without sending a message or contacting any agent. */
 import assert from "node:assert/strict";
 
-export async function extensions({ page, ids, here, shot, report, frame, key, touch }) {
+export async function extensions({ page, ids, here, shot, report, frame, key, touch, browserRoutes = false }) {
   const name = `Pacote ${key}`;
   const action = `Resumir ${key}`;
   const content = "Resuma os pontos principais.";
@@ -42,6 +42,15 @@ export async function extensions({ page, ids, here, shot, report, frame, key, to
   // Assert the rendered controls after a real navigation. Unrelated images and media may finish later on WebKit.
   const navigation = { waitUntil: "domcontentloaded", timeout: 25_000 };
   const route = `${here}/extensions`;
+  if (browserRoutes) {
+    await page.emulateMedia({ colorScheme: "dark" });
+    if (touch) await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto(route, navigation);
+    await page.locator('html[data-theme="dark"]').waitFor();
+    await browserProxyChecks({ page, panel, dialog, capture, frame, navigation });
+    report(`browser-proxies-${key}`, { ...measures, assignedAndCleared: true, persisted: true });
+    return;
+  }
   const toggle = page.getByRole("switch", { name: "Atalhos de resposta", exact: true });
   await page.goto(route, navigation);
   await toggle.waitFor();
@@ -54,6 +63,7 @@ export async function extensions({ page, ids, here, shot, report, frame, key, to
   await unpin.waitFor();
   await replySwitch(true).click();
   await replySwitch(false).waitFor();
+  await frame(page);
   await page.reload(navigation);
   await replySwitch(false).waitFor();
   await unpin.click();
@@ -77,6 +87,43 @@ export async function extensions({ page, ids, here, shot, report, frame, key, to
   await page.locator('html[data-theme="dark"]').waitFor();
   await toggle.waitFor();
   await capture("dark");
+  await button("Adicionar atalhos").click();
+  await dialog.getByLabel("Nome do pacote").fill(name);
+  await dialog.getByLabel("Nome do atalho").fill(action);
+  await dialog.getByLabel("Texto para inserir").fill(content);
+  await capture("editor", dialog);
+  await button("Conferir atalhos").click();
+  await button("Instalar").waitFor();
+  await capture("preview", dialog);
+  await button("Instalar").click();
+  await dialog.waitFor({ state: "hidden" });
+  await page.getByRole("switch", { name, exact: true, checked: true }).waitFor();
+  // Discard the SPA entirely. Reload was exercised above. This also verifies a cold visit to the installed pack.
+  await page.goto("about:blank", navigation);
+  await page.goto(route, navigation);
+  await page.getByRole("switch", { name, exact: true, checked: true }).waitFor();
+  if (touch) await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${here}/c/${ids.channelId}`, navigation);
+  const editor = page.locator(".ac-composer textarea:not(.thread-panel *):visible").first();
+  await editor.fill("Rascunho");
+  await page.locator("button.ac-composer__plus:visible").first().click();
+  await page.getByRole("menuitem", { name: "Atalhos de texto" }).click();
+  await button(`Inserir ${action}`).waitFor();
+  await capture("picker", dialog);
+  await button(`Inserir ${action}`).click();
+  await dialog.waitFor({ state: "hidden" });
+  await frame(page);
+  assert.equal(await editor.inputValue(), `Rascunho\n${content}`);
+  report(`extensions-${key}`, {
+    ...measures,
+    pinnedAndRestored: true,
+    bundledReinstalled: true,
+    draftPreserved: true,
+    installPersisted: true,
+  });
+}
+
+async function browserProxyChecks({ page, panel, dialog, capture, frame, navigation }) {
   // The isolated workspace has one synthetic computer. No real proxy, IP test or agent is contacted.
   const proxies = panel.locator('[data-plugin="browser-proxies"] button').first();
   await proxies.click();
@@ -92,12 +139,15 @@ export async function extensions({ page, ids, here, shot, report, frame, key, to
   await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
   const options = dialog.getByRole("button", { name: "Opções de Rota de teste" });
   await options.waitFor();
-  await dialog.getByRole("combobox", { name: "Agente ou perfil" }).click();
-  await page
-    .getByRole("option")
-    .filter({ hasText: /^Editor 1(?!\d)/ })
-    .first()
-    .click();
+  async function chooseAgent() {
+    await dialog.getByRole("combobox", { name: "Agente ou perfil" }).click();
+    await page
+      .getByRole("option")
+      .filter({ hasText: /^Editor 1(?!\d)/ })
+      .first()
+      .click();
+  }
+  await chooseAgent();
   const connection = dialog.getByRole("combobox", { name: "Conexão do navegador" });
   const apply = dialog.getByRole("button", { name: "Aplicar conexão", exact: true });
   async function chooseProxy(name) {
@@ -117,6 +167,15 @@ export async function extensions({ page, ids, here, shot, report, frame, key, to
   await capture("proxy-user", dialog);
   await chooseProxy("Rota de teste");
   await capture("proxy-applied", dialog);
+  await dialog.getByRole("button", { name: "Fechar", exact: true }).last().click();
+  await dialog.waitFor({ state: "hidden" });
+  await frame(page);
+  await page.reload(navigation);
+  await proxies.click();
+  await options.waitFor();
+  await chooseAgent();
+  assert.ok((await connection.textContent()).includes("Rota de teste"));
+  assert.ok(await apply.isDisabled());
   await chooseProxy("Usar padrão");
   assert.ok(!(await dialog.textContent()).includes("203.0.113.32"));
   await options.click();
@@ -126,36 +185,4 @@ export async function extensions({ page, ids, here, shot, report, frame, key, to
   await newProxy.waitFor();
   await dialog.getByRole("button", { name: "Fechar", exact: true }).last().click();
   await dialog.waitFor({ state: "hidden" });
-  await button("Adicionar atalhos").click();
-  await dialog.getByLabel("Nome do pacote").fill(name);
-  await dialog.getByLabel("Nome do atalho").fill(action);
-  await dialog.getByLabel("Texto para inserir").fill(content);
-  await capture("editor", dialog);
-  await button("Conferir atalhos").click();
-  await button("Instalar").waitFor();
-  await capture("preview", dialog);
-  await button("Instalar").click();
-  await page.getByRole("switch", { name, exact: true }).waitFor();
-  await page.reload(navigation);
-  await page.getByRole("switch", { name, exact: true, checked: true }).waitFor();
-  if (touch) await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${here}/c/${ids.channelId}`, navigation);
-  const editor = page.locator(".ac-composer textarea:not(.thread-panel *):visible").first();
-  await editor.fill("Rascunho");
-  await page.locator("button.ac-composer__plus:visible").first().click();
-  await page.getByRole("menuitem", { name: "Atalhos de texto" }).click();
-  await button(`Inserir ${action}`).waitFor();
-  await capture("picker", dialog);
-  await button(`Inserir ${action}`).click();
-  await dialog.waitFor({ state: "hidden" });
-  await frame(page);
-  assert.equal(await editor.inputValue(), `Rascunho\n${content}`);
-  report(`extensions-${key}`, {
-    ...measures,
-    assignedAndCleared: true,
-    pinnedAndRestored: true,
-    bundledReinstalled: true,
-    draftPreserved: true,
-    installPersisted: true,
-  });
 }

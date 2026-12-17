@@ -3,7 +3,38 @@
  * `call.*` events. The media itself goes to the media server named in a join answer, never through core.
  */
 
+import type { CallAudioMode, CallAudioProvider } from "@agenteschat/providers/call-voices";
 import type { CallAgentActivity } from "../lib/call-store";
+
+export * from "@agenteschat/providers/call-voices";
+
+export interface CallAudioSupport {
+  providers: CallAudioProvider[];
+  transcriptionModel?: string;
+  speechModel?: string;
+}
+export interface CallAvailability {
+  available: boolean;
+  recording?: boolean;
+  audio?: CallAudioSupport;
+}
+type Voices = Partial<Record<CallAudioProvider, string>>;
+export interface CallAudioSettings {
+  revision: string | null;
+  mode: CallAudioMode;
+  voices: Voices;
+  configured: CallAudioProvider[];
+  agents: { agentId: string; mode: CallAudioMode | null; voices: Voices }[];
+}
+export type CallAudioEdit =
+  | { action: "key"; provider: CallAudioProvider; apiKey: string }
+  | { action: "remove"; provider: CallAudioProvider }
+  | { action: "default"; mode: CallAudioMode; voice?: string }
+  | { action: "agent"; agentId: string; mode: CallAudioMode | null; voice?: string | null };
+export interface VoiceListing {
+  id: string;
+  name: string;
+}
 
 export type CallKind = "dm" | "channel";
 export type CallState = "live" | "ended";

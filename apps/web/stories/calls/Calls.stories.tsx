@@ -28,6 +28,7 @@ const meta = {
         "calls/CallOverlays.tsx",
         "calls/CallPage.tsx",
         "calls/CallFinished.tsx",
+        "calls/SaveCall.tsx",
         "calls/CallDock.tsx",
         "calls/CallStage.tsx",
         "calls/CallWork.tsx",
@@ -121,6 +122,21 @@ export const Stage: StoryObj = screen(ENG, {
   state: standup(speaking),
   play: async () => press("Join"),
 });
+
+export const SharedScreenControls: StoryObj = {
+  ...screen(ENG, {
+    state: (s: FakeState) => {
+      const state = standup({ screens: [`u:${s.me?.user.id}`] })(s);
+      if (state.voiceCalls) {
+        state.voiceCalls.agentVoice = "openai";
+        state.voiceCalls.support = { providers: ["openai"] };
+      }
+      return state;
+    },
+    play: async () => press("Join"),
+  }),
+  tags: ["phone-widths"],
+};
 
 export const Finished: StoryObj = screen(ENG, {
   state: standup(speaking),

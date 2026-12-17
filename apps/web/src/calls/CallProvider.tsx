@@ -75,6 +75,7 @@ export interface CallsValue {
   toggleMic(): void;
   toggleCamera(): void;
   toggleScreen(): void;
+  setScreenFollow(on: boolean): Promise<void>;
   toggleCaptions(): void;
   /** Raises or lowers my hand for everyone in the call. */
   toggleHand(): void;
@@ -263,6 +264,9 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
           },
           micOff: () => {
             if (current()) store.set({ micOn: false });
+          },
+          screenOff: () => {
+            if (current()) store.set({ screenOn: false });
           },
           backgroundFailed: () => toast.show(t("call.background.failed"), "error"),
         },
@@ -608,6 +612,10 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
       },
       toggleCamera: () => toggle("cameraOn", (m, on) => m.setCamera(on)),
       toggleScreen: () => toggle("screenOn", (m, on) => m.setScreen(on)),
+      setScreenFollow: async (on) => {
+        if (!media.current?.setScreenFollow) throw new Error("Unsupported screen control");
+        await media.current.setScreenFollow(on);
+      },
       toggleCaptions: () => store.set((s) => ({ captionsOn: !s.captionsOn })),
       toggleHand: () => {
         const up = store.get().members.find((m) => m.identity === me)?.hand != null;

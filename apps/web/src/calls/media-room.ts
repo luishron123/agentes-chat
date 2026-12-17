@@ -1,4 +1,4 @@
-import type { CallJoinRoom } from "@agenteschat/client";
+import { CALL_AUDIO_PROVIDERS, type CallJoinRoom } from "@agenteschat/client";
 import { parseCallIdentity } from "@agenteschat/client/lib/call-card";
 import {
   CAMERA_TOPIC,
@@ -39,7 +39,9 @@ export function memberOf(p: Participant): CallMember | null {
   const who = parseCallIdentity(p.identity);
   if (!who) return null;
   const agent = who.kind === "agent";
+  const audioProvider = agent && CALL_AUDIO_PROVIDERS.find((id) => id === p.attributes.callAudio);
   return {
+    ...(audioProvider ? { audioProvider } : {}),
     identity: p.identity,
     kind: who.kind,
     id: who.id,
@@ -48,6 +50,12 @@ export function memberOf(p: Participant): CallMember | null {
     cameraOn: agent ? p.attributes.camera !== "off" : p.isCameraEnabled,
     // An agent shows its computer's live view instead of a track (the voice service sets `screen` when asked).
     screenOn: agent ? p.attributes.screen === "on" : p.isScreenShareEnabled,
+    ...(!agent &&
+    p.isScreenShareEnabled &&
+    p.attributes.callScreen &&
+    p.getTrackPublication(Track.Source.ScreenShare)?.trackSid === p.attributes.callScreen
+      ? { followingScreen: true }
+      : {}),
     scene: agent ? (p.attributes.scene ?? null) : null,
     activity: agent ? activityOf(p.attributes.state) : null,
     voice: agent ? (p.attributes.voice === "capped" ? "capped" : "on") : null,
@@ -125,7 +133,10 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
     })
     .on(RoomEvent.TrackUnmuted, publish)
     .on(RoomEvent.LocalTrackPublished, publish)
-    .on(RoomEvent.LocalTrackUnpublished, publish)
+    .on(RoomEvent.LocalTrackUnpublished, (pub) => {
+      if (pub.source === Track.Source.ScreenShare && !room.localParticipant.isScreenShareEnabled) on.screenOff?.();
+      publish();
+    })
     .on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
       if (speakers.some((s) => s.identity === room.localParticipant.identity)) on.speaking();
       publish();
@@ -220,6 +231,13 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
     },
     async setScreen(next) {
       await room.localParticipant.setScreenShareEnabled(next, { audio: false }).finally(publish);
+    },
+    async setScreenFollow(next) {
+      const me = room.localParticipant;
+      const sid = me.getTrackPublication(Track.Source.ScreenShare)?.trackSid;
+      if (next && (!sid || !me.isScreenShareEnabled)) throw new Error("No shared screen");
+      // A fresh share always has a new publication id. A late acknowledgement cannot grant it access.
+      await me.setAttributes({ callScreen: next && sid ? sid : "" }).finally(publish);
     },
     attachVideo(identity, source, el) {
       // The tile shows as soon as the camera is on, often before its track arrives here: attach it when it does.

@@ -29,6 +29,7 @@ export interface CallMediaHandlers {
   speaking(): void;
   /** My microphone went off: I turned it off, or an owner or admin did for everyone. */
   micOff(): void;
+  screenOff?(): void;
   /** My camera turned on plain: the background picked for it couldn't start on this device. */
   backgroundFailed(): void;
 }
@@ -37,6 +38,7 @@ export interface CallMedia {
   setMic(on: boolean): Promise<void>;
   setCamera(on: boolean): Promise<void>;
   setScreen(on: boolean): Promise<void>;
+  setScreenFollow?(on: boolean): Promise<void>;
   /** What shows behind me on my camera, now and whenever it turns on in this call. */
   setBackground(background: CallBackground): Promise<void>;
   /** Shows a participant's camera or screen in a `<video>`; returns the detach. */

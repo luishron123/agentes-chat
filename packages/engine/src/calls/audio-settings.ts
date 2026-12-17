@@ -86,6 +86,11 @@ function apply(prefs: Preferences, input: CallAudioChange) {
     }
     prefs.mode = mode;
   } else {
+    if (input.mode === null && input.voice == null) {
+      // Following the workspace again clears any old voice, including for a future model switch.
+      delete prefs.agents[input.agentId];
+      return;
+    }
     const choice = prefs.agents[input.agentId] ?? { mode: null, voices: {} };
     choice.mode = input.mode;
     if (mode !== "standard" && input.voice !== undefined) {

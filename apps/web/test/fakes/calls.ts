@@ -6,6 +6,9 @@
  */
 import type {
   ApiClient,
+  CallAudioProvider,
+  CallAudioSettings,
+  CallAudioSupport,
   CallJoinRoom,
   CallRecapCard,
   CallRecordingView,
@@ -65,6 +68,9 @@ export interface FakeRoom {
 }
 
 export interface FakeVoiceCalls {
+  support?: CallAudioSupport;
+  settings?: CallAudioSettings;
+  agentVoice?: CallAudioProvider;
   available: boolean;
   room?: FakeRoom;
   live: CallView[];
@@ -122,8 +128,49 @@ export function createFakeCalls(
   const client: CallsApi = {
     available: async () => ({
       available: calls().available,
+      audio: calls().support,
       recording: calls().available && calls().recordable !== false,
     }),
+    audioSettings: async () =>
+      calls().settings ?? {
+        mode: "standard",
+        revision: null,
+        configured: [],
+        agents: [],
+        voices: { openai: "marin", gemini: "Kore" },
+      },
+    editAudio: async (org, change) => {
+      const next = structuredClone(await client.audioSettings(org));
+      if (change.revision !== next.revision) throw new ApiError(409, "call_audio_stale", "changed");
+      next.revision = crypto.randomUUID();
+      if (change.action === "key" || change.action === "remove") {
+        record("calls.audioKey", change.action, change.provider);
+        const p = change.provider;
+        next.configured = next.configured.filter((item) => item !== p);
+        if (change.action === "key") next.configured.push(p);
+        if (next.mode === p) next.mode = "standard";
+        for (const agent of next.agents) if (agent.mode === p) agent.mode = "standard";
+      } else if (change.action === "default") {
+        record("calls.audioMode", change.mode, change.voice);
+        next.mode = change.mode;
+        if (change.voice && change.mode !== "standard") next.voices[change.mode] = change.voice;
+      } else {
+        record("calls.agentAudio", change.agentId, change.mode, change.voice);
+        next.agents = next.agents.filter((a) => a.agentId !== change.agentId);
+        if (change.mode)
+          next.agents.push({
+            agentId: change.agentId,
+            mode: change.mode,
+            voices: change.voice ? { [change.mode]: change.voice } : {},
+          });
+      }
+      calls().settings = next;
+      return next;
+    },
+    audioVoices: async () => {
+      record("calls.audioVoices");
+      return [{ id: "abc01234567890ABCxyz", name: "Soft" }];
+    },
     live: async () => calls().live.filter((c) => c.state === "live"),
     presence: async () =>
       calls()
@@ -288,6 +335,8 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
     fakeMediaRooms.push(on);
     let speaking = room.speaking ?? [];
     let hands = { ...room.hands };
+    let following = false;
+    let sharing: boolean | undefined;
     const members = (): CallMember[] =>
       call.participants
         .filter((p) => p.state === "in")
@@ -301,7 +350,9 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
             micOn: !room.micOff?.includes(identity),
             cameraOn:
               p.kind === "agent" ? !room.cameraOff?.includes(identity) : (room.camera?.includes(identity) ?? false),
-            screenOn: room.screens?.includes(identity) ?? false,
+            audioProvider: p.kind === "agent" ? calls?.agentVoice : undefined,
+            screenOn: (p.id === fake?.me() ? sharing : undefined) ?? room.screens?.includes(identity) ?? false,
+            followingScreen: p.id === fake?.me() && following,
             activity: p.kind === "agent" ? (room.activity?.[identity] ?? "listening") : null,
             voice: p.kind === "agent" ? (room.capped ? "capped" : "on") : null,
             hand: hands[identity] ?? null,
@@ -342,7 +393,15 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
       setCamera: async (next) => {
         if (next && room.backgroundFails && savedBackground().kind !== "off") on.backgroundFailed();
       },
-      setScreen: async () => {},
+      setScreen: async (next) => {
+        sharing = next;
+        following = false;
+        on.members(members());
+      },
+      setScreenFollow: async (enabled) => {
+        following = enabled;
+        on.members(members());
+      },
       setBackground: async (b) => {
         if (room.backgroundFails && b.kind !== "off") throw new Error("not supported");
         room.backgrounds = [...(room.backgrounds ?? []), b.id];

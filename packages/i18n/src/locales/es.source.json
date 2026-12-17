@@ -26,6 +26,126 @@
   "callFinish.transcriptOnly": {
     "value": "Transcript only. No recap is available for this call."
   },
+  "callAudio.title": {
+    "value": "Voice settings"
+  },
+  "callAudio.calls": {
+    "value": "Calls"
+  },
+  "callAudio.agents": {
+    "value": "By agent"
+  },
+  "callAudio.defaults": {
+    "value": "Default for calls"
+  },
+  "callAudio.independent": {
+    "value": "The agent keeps its own model for chat and tasks."
+  },
+  "callAudio.local": {
+    "value": "On this server"
+  },
+  "callAudio.transcript": {
+    "value": "Call transcription"
+  },
+  "callAudio.synthesis": {
+    "value": "Speech synthesis"
+  },
+  "callAudio.live": {
+    "value": "Real-time conversation"
+  },
+  "callAudio.mode": {
+    "value": "Call model"
+  },
+  "callAudio.standard": {
+    "value": "Standard voice"
+  },
+  "callAudio.agent": {
+    "value": "Agent"
+  },
+  "callAudio.agentInfo": {
+    "value": "Choose an agent to customize its calls or restore the default."
+  },
+  "callAudio.inherit": {
+    "value": "Follow default ({{model}})"
+  },
+  "callAudio.empty": {
+    "value": "No agents to configure."
+  },
+  "callAudio.browse": {
+    "value": "Load voices"
+  },
+  "callAudio.voiceId": {
+    "value": "ElevenLabs voice ID"
+  },
+  "callAudio.activate": {
+    "value": "Use {{model}}"
+  },
+  "callAudio.standardInfo": {
+    "value": "The workspace model writes the answer. The server reads it aloud."
+  },
+  "callAudio.liveInfo": {
+    "value": "{{name}} receives audio, context and any screen images you authorize. It replies by voice and charges for usage."
+  },
+  "callAudio.readInfo": {
+    "value": "The workspace model replies. ElevenLabs only receives the reply text and charges for speech."
+  },
+  "callAudio.localInfo": {
+    "value": "Calls keep a local transcript for captions and summaries. Voice messages have separate settings."
+  },
+  "callAudio.localHint": {
+    "value": "These are the local voices. Choose a call model in Settings › Voice › By agent."
+  },
+  "callAudio.connected": {
+    "value": "{{name}} key saved"
+  },
+  "callAudio.saveKey": {
+    "value": "Save key"
+  },
+  "callAudio.keyInfo": {
+    "value": "The key is stored encrypted. Only selecting Use enables paid calls."
+  },
+  "callAudio.replace": {
+    "value": "Removing or replacing the key resets this provider for all agents."
+  },
+  "callAudio.saved": {
+    "value": "Call settings saved."
+  },
+  "callAudio.stored": {
+    "value": "Key saved. Choose Use to activate."
+  },
+  "callAudio.removed": {
+    "value": "Key removed."
+  },
+  "callAudio.locked": {
+    "value": "The server cannot unlock these keys."
+  },
+  "callAudio.incomplete": {
+    "value": "Check the key and voice for this model."
+  },
+  "callAudio.busy": {
+    "value": "Wait for the current calls to end before making changes."
+  },
+  "callAudio.libraryError": {
+    "value": "No voices loaded. Check access or paste a voice ID."
+  },
+  "callAudio.liveNotice": {
+    "value": "{{name}} receives speech and authorized screen images."
+  },
+  "callAudio.readNotice": {
+    "value": "ElevenLabs reads the agent’s reply."
+  },
+  "callAudio.watch": {
+    "value": "Follow my screen"
+  },
+  "callAudio.watching": {
+    "value": "One image each time you speak, until you stop sharing."
+  },
+  "callAudio.once": {
+    "value": "For one image, say “look at my screen”."
+  },
+  "callAudio.watchError": {
+    "value": "Could not change screen access. Stop sharing to revoke it."
+  },
   "conversation.main": {
     "value": "Main"
   },

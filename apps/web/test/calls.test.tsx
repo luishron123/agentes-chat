@@ -853,6 +853,9 @@ describe("the call's recap", () => {
     await act(async () => fireEvent.mouseDown(within(panel).getByRole("tab", { name: "Transcrição" }), { button: 0 }));
     await settle(8);
     expect(panel.textContent).toContain("O login foi corrigido.");
+    await click(within(panel).getByRole("button", { name: "Salvar chamada" }));
+    expect(state.calls.filter((c) => c.method === "calls.save")).toHaveLength(1);
+    expect(panel.textContent).toContain("Salvando no Drive");
   });
 
   test("the card is there as the call ends, writing, and fills in where it stands", async () => {
@@ -1378,4 +1381,36 @@ describe("who is in a call", () => {
     await open(inCalls());
     expect(screen().getAllByText("Na chamada").length).toBeGreaterThan(0);
   });
+});
+
+test("only the speaker can opt in from an active screen, disclosure identifies each external voice role", async () => {
+  const state = withCall(seedState());
+  const me = state.me?.user.id ?? "";
+  if (!state.voiceCalls) throw new Error("no call");
+  state.voiceCalls.support = { providers: ["openai", "elevenlabs"] };
+  state.voiceCalls.agentVoice = "openai";
+  state.voiceCalls.room = { screens: [`u:${me}`] };
+  await open(state);
+  await click(screen().getByRole("button", { name: "Entrar" }));
+  const follow = () => within(stage()).getByRole("switch", { name: "Acompanhar tela" });
+  expect(follow().getAttribute("aria-checked")).toBe("false");
+  expect(stage().textContent).toContain("OpenAI recebe sua fala");
+  expect(stage().textContent).not.toContain("ElevenLabs");
+  await click(follow());
+  expect(follow().getAttribute("aria-checked")).toBe("true");
+  expect(stage().textContent).toContain("Uma imagem por fala");
+  await click(follow());
+  expect(follow().getAttribute("aria-checked")).toBe("false");
+});
+test("a teammate's shared display never exposes the follow switch and text-only voice is identified", async () => {
+  const state = withCall(seedState(), { screens: ["u:u-maya"] }, [ADA_ID], ["u-maya"]);
+  expect(state.me?.user.id).not.toBe("u-maya");
+  if (!state.voiceCalls) throw new Error("no call");
+  state.voiceCalls.support = { providers: ["elevenlabs"] };
+  state.voiceCalls.agentVoice = "elevenlabs";
+  await open(state);
+  await click(screen().getByRole("button", { name: "Entrar" }));
+  expect(Boolean(within(stage()).queryByRole("switch", { name: "Acompanhar tela" }))).toBe(false);
+  expect(stage().textContent).toContain("ElevenLabs lê o texto");
+  expect(stage().textContent).not.toContain("recebe sua fala");
 });

@@ -1,6 +1,9 @@
 import { enc, type Requester } from "../api/http";
 import { withoutTrailingSlashes } from "../lib/server";
 import type {
+  CallAudioEdit,
+  CallAudioSettings,
+  CallAvailability,
   CallJoin,
   CallMediaState,
   CallPresence,
@@ -14,12 +17,16 @@ import type {
   CallVoiceOption,
   MediaRequest,
   MediaResponse,
+  VoiceListing,
 } from "./types";
 
 /** The calls routes (ADR 0297), `/api/app/organizations/{orgId}/…`. */
 export interface CallsApi {
   /** Whether calls show at all in this workspace (the voice service is set up and on for it, and it is paying). */
-  available(orgId: string): Promise<{ available: boolean; recording?: boolean }>;
+  available(orgId: string): Promise<CallAvailability>;
+  audioSettings(orgId: string): Promise<CallAudioSettings>;
+  editAudio(orgId: string, change: CallAudioEdit & { revision: string | null }): Promise<CallAudioSettings>;
+  audioVoices(orgId: string, revision: string): Promise<VoiceListing[]>;
   /** Live calls in conversations I can read: the sidebar's rosters. */
   live(orgId: string): Promise<CallView[]>;
   /** Who is in a live call now; the call's channel only where I may see it (never a DM). */
@@ -71,7 +78,12 @@ export function createCallsApi(request: Requester, options: { base?: string } = 
   const base = withoutTrailingSlashes(options.base ?? "");
   const call = (orgId: string, callId: string) => `${org(orgId)}/calls/${enc(callId)}`;
   return {
-    available: (orgId) => request<{ available: boolean; recording?: boolean }>(`${org(orgId)}/calls/available`),
+    available: (orgId) => request<CallAvailability>(`${org(orgId)}/calls/available`),
+    audioSettings: (orgId) => request<CallAudioSettings>(`${org(orgId)}/call-audio`),
+    editAudio: (orgId, change) =>
+      request<CallAudioSettings>(`${org(orgId)}/call-audio`, { method: "PUT", json: change }),
+    audioVoices: (orgId, revision) =>
+      request<VoiceListing[]>(`${org(orgId)}/call-audio/voices`, { json: { revision } }),
     live: (orgId) => request<CallView[]>(`${org(orgId)}/calls/live`),
     presence: (orgId) => request<CallPresence[]>(`${org(orgId)}/calls/presence`),
     get: (orgId, callId) => request<CallView>(call(orgId, callId)),

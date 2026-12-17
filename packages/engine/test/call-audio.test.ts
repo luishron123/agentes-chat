@@ -77,6 +77,7 @@ test("workspace settings are sealed, admin only, never activated by saving a key
   await expect(audio.resolve(org, agentId, profile)).rejects.toMatchObject({ code: "call_audio_stale" });
   const cleared = await audio.change(org, admin, { action: "agent", agentId, mode: null, revision: replace.revision });
   expect(cleared.mode).toBe("standard");
+  expect(cleared.agents).toEqual([]);
   expect(await audio.profile(org, agentId)).toBeUndefined();
 });
 

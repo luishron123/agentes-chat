@@ -4,6 +4,7 @@ import {
   CALL_VOICE_WORDS,
   type CallLook,
   useApi,
+  useCallAudioSupport,
   useCallVoices,
   useUpdateAgent,
 } from "@agenteschat/client";
@@ -15,6 +16,7 @@ import {
   RadioCard,
   RadioGroup,
   Segmented,
+  SettingNote,
   SettingRow,
   stopVoicePlayback,
 } from "@agenteschat/ui";
@@ -32,36 +34,12 @@ const previewLang = (language: string) => (language.startsWith("pt") ? "pt" : la
  * calls. Saves at once. Shown only where calls are on.
  */
 export function VoiceCallsCard({ agent, editable }: { agent: Agent; editable: boolean }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { org } = useOrg();
-  const api = useApi();
   const calls = useCalls();
-  const on = Boolean(calls?.available);
-  const voices = useCallVoices(org.id, on);
+  const support = useCallAudioSupport(org.id);
   const update = useUpdateAgent(org.id, agent.id);
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState<string | null>(null);
-  const names = useMemo(() => voiceNames(voices.data ?? [], CALL_VOICE_WORDS), [voices.data]);
-  useEffect(() => () => audio.current?.pause(), []);
-  if (!on) return null;
-  const current = listedVoiceId(voices.data ?? [], agent.voiceId);
-  const label = (id: string) => {
-    const v = names.get(id);
-    if (!v) return "";
-    const word = t(`call.voiceWords.${v.word as (typeof CALL_VOICE_WORDS)[number]}`);
-    return v.n === null ? word : t("call.voiceNumbered", { word, n: v.n });
-  };
-  const play = (id: string) => {
-    audio.current?.pause();
-    if (playing === id) return setPlaying(null);
-    stopVoicePlayback();
-    const el = new Audio(api.calls.voicePreviewUrl(org.id, id, previewLang(i18n.language)));
-    el.onended = () => setPlaying(null);
-    el.onerror = () => setPlaying(null);
-    audio.current = el;
-    setPlaying(id);
-    void el.play().catch(() => setPlaying(null));
-  };
+  if (!calls?.available) return null;
   const look: CallLook = agent.callLook ?? "calm";
   return (
     <Card className="agp-card agp-sec" aria-labelledby="agp-h-voice">
@@ -81,6 +59,44 @@ export function VoiceCallsCard({ agent, editable }: { agent: Agent; editable: bo
           options={CALL_LOOKS.map((value) => ({ value, label: t(`agentPage.voice.looks.${value}`) }))}
         />
       </SettingRow>
+      {support && <SettingNote icon="info">{t("callAudio.localHint")}</SettingNote>}
+      <LocalVoiceOptions agent={agent} editable={editable} />
+    </Card>
+  );
+}
+
+/** The one local voice picker, including samples, both here and in workspace settings. */
+export function LocalVoiceOptions({ agent, editable }: { agent: Agent; editable: boolean }) {
+  const { t, i18n } = useTranslation();
+  const { org } = useOrg();
+  const api = useApi();
+  const voices = useCallVoices(org.id);
+  const update = useUpdateAgent(org.id, agent.id);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState<string | null>(null);
+  const names = useMemo(() => voiceNames(voices.data ?? [], CALL_VOICE_WORDS), [voices.data]);
+  useEffect(() => () => audio.current?.pause(), []);
+  const current = listedVoiceId(voices.data ?? [], agent.voiceId);
+  const label = (id: string) => {
+    const v = names.get(id);
+    if (!v) return "";
+    const word = t(`call.voiceWords.${v.word as (typeof CALL_VOICE_WORDS)[number]}`);
+    return v.n === null ? word : t("call.voiceNumbered", { word, n: v.n });
+  };
+  const play = (id: string) => {
+    audio.current?.pause();
+    if (playing === id) return setPlaying(null);
+    stopVoicePlayback();
+    const el = new Audio(api.calls.voicePreviewUrl(org.id, id, previewLang(i18n.language)));
+    el.onended = () => setPlaying(null);
+    el.onerror = () => setPlaying(null);
+    audio.current = el;
+    setPlaying(id);
+    void el.play().catch(() => setPlaying(null));
+  };
+  return (
+    <>
+      {" "}
       {voices.isPending ? (
         <LoadingList />
       ) : (
@@ -121,6 +137,6 @@ export function VoiceCallsCard({ agent, editable }: { agent: Agent; editable: bo
           ))}
         </RadioGroup>
       )}
-    </Card>
+    </>
   );
 }

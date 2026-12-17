@@ -1,0 +1,31 @@
+# Call audio settings and private notes
+
+Accepted for the fork. Extends ADRs 0100, 0297 and 0298 on self-hosted servers. The settings are a built-in module because the call lifecycle, credential vault and stream cancellation are privileged operations. Declarative extensions remain unable to access microphones or credentials.
+
+## Choices
+
+An administrator opens **Settings → Voice**. The normal voice message panel continues to govern transcription of chat attachments. When the operator advertises audio profiles, Calls configures the workspace and By agent overrides a single agent the administrator manages. Returning to the default clears the overrides. A person's chat model, instructions and task tools stay with that agent.
+
+| Selection | Answer | Audio and pictures |
+| --- | --- | --- |
+| Standard voice | Existing call reply model | The operator transcribes speech and reads the reply. The reply model receives text and any requested still. |
+| Gemini Live 1 or GPT-Realtime 2.1 | A dedicated audio model for that turn | The selected provider receives the speaker's audio, instructions, limited context and any authorized still. It returns speech and usually a transcript. |
+| ElevenLabs v4 Turbo | Existing call reply model | ElevenLabs receives only the agent's answer text for synthesis. Choose a voice ID manually or request the first 100 voices on the account. |
+
+The presence of a key alone enables no paid requests. The administrator must choose the model and apply it. Loading voice names is an explicit metadata request. Saving a key checks its shape locally. Actual access to models and voices depends on the provider account. Audio requests use the workspace's own key and fixed provider endpoints. Usage estimates use reported modalities and list prices, or character counts for speech synthesis. An interrupted turn can end before a usage report arrives. The provider invoice is authoritative.
+
+The gateway seals settings per workspace and revision under its existing key wrapper. Reads return names, selections and configuration flags. A compare-and-swap prevents stale tabs from overwriting changes. An active call blocks routing changes. Removing a key invalidates that provider and aborts its outstanding audio streams on the serving process. Replacing a key also requires selecting the provider again. Keep the active wrapping key and migration journal when restoring a server.
+
+## Operator contract
+
+The voice service can opt in through `GET /v1/config` with `audioProfiles` equal to 1 and optional display names `transcriptionModel` and `speechModel`. Hosts without support continue on the original path. The public app never serves the operator's authenticated audio endpoint. See the voice bridge OpenAPI contract for request shapes. The call context includes an optional provider and revision per agent. A bridge cannot choose its own voice, endpoint or credential.
+
+The operator sends a single utterance, mono signed PCM16LE at 16 kHz for a live model or the reply text for synthesis. The gateway checks the live call and the participant, speaker, microphone and screen permissions as applicable. It opens an isolated stream for each turn. The operator consumes newline-delimited JSON containing base64 `pcm` blocks of 24 kHz PCM16LE, optional `caption` deltas and a final `done` or `error`. Discard partial turns and close the connection on interruption. Never replay a failed turn with a different provider. A selected model is a speaker. Only an explicit user request on the ordinary handoff path can start a task.
+
+A human may request one still from a shared screen. On compatible room connections the optional follow control sets the participant's `callScreen` attribute to the current screen track ID. Honor it only on that speaker's current publication, once per spoken turn, and recheck consent before forwarding. A replacement track starts without consent. Each agent advertises the active provider through `callAudio` for the in-call notice. Neither this control nor the notes action starts a recording.
+
+## Ending and saving
+
+Return to the exact conversation, including a secondary conversation, or call again. A participant with upload permission may save a personal Drive text file once the room ends. The same action is available from the transcript of an existing recap. A per-person receipt and an outbox job handle retries. The worker checks access again, waits for normal recap generation, and commits the file and receipt together. Short calls or failed recaps produce a clearly labeled transcript without a generated summary. Empty calls produce no file. The private file grants agents no access. Workspace administrators retain their normal access.
+
+The settings, follow control and end card are web and desktop features, including narrow web layouts. Older native clients continue to use the existing join and leave contract. The additive migration leaves previous data intact. To return to the original behavior select Standard voice, restore agent defaults and remove unused keys. To roll back the application, drain pending saves and use the previous binary with the complete migration journal.

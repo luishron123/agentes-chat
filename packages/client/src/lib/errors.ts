@@ -34,6 +34,13 @@ const KNOWN = {
   // Calls with agents (ADR 0298).
   "call.ended": "errors.call.ended",
   "call.unavailable": "errors.call.unavailable",
+  "call.speaker": "errors.call.notIn",
+  "call.busy": "errors.said.changed",
+  call_audio_locked: "callAudio.locked",
+  call_audio_incomplete: "callAudio.incomplete",
+  call_audio_busy: "callAudio.busy",
+  call_audio_stale: "errors.said.changed",
+  call_audio_library: "callAudio.libraryError",
   "call.agent_not_here": "errors.call.agentNotHere",
   "call.agent_not_member": "errors.call.agentNotMember",
   "call.agent_not_in_call": "errors.said.gone",

@@ -175,6 +175,7 @@ function RecorderCalls({
       toggleMic: () => {},
       toggleCamera: () => {},
       toggleScreen: () => {},
+      setScreenFollow: async () => {},
       toggleCaptions: () => {},
       toggleHand: () => {},
       silence: () => {},

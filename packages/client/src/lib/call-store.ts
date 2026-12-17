@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { CallKind, CallVoice } from "../calls/types";
+import type { CallAudioProvider, CallKind, CallVoice } from "../calls/types";
 import type { Caption, FaceState } from "./call-faces";
 import type { CallIdleStage } from "./call-idle";
 import { type CallAgentActivity, MY_SPEECH_IDLE, type MySpeech, mySpeechAfter, stampSpeakers } from "./call-room";
@@ -25,6 +25,9 @@ export interface CallMember {
   /** An agent's camera (its room, drawn by each device) is on unless someone turned it off. */
   cameraOn: boolean;
   screenOn: boolean;
+  /** Only while this person's publication is explicitly shared with the assistants for each turn. */
+  followingScreen?: boolean;
+  audioProvider?: CallAudioProvider;
   /** Agents only: the room its camera shows in this call, when it changed it here (else its own, `Agent.cameraScene`). */
   scene?: string | null;
   /** Agents only. */

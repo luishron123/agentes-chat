@@ -31,25 +31,6 @@ type Target = BrowserProxyPanel["targets"][number];
 type Screen = { kind: "library" } | { kind: "add" } | { kind: "delete"; proxy: BrowserProxy };
 const DEFAULT = "default";
 const targetKey = (t: BrowserChoice) => `${t.kind}/${t.id}`;
-const failures = {
-  "browser_proxy.name": "invalidName",
-  "browser_proxy.busy": "busy",
-  "browser_proxy.duplicate": "duplicate",
-  "browser_proxy.used": "used",
-  "browser_proxy.stale": "stale",
-  "browser_proxy.unavailable": "unavailable",
-  "browser_proxy.incompatible": "incompatible",
-  "browser_proxy.archived": "archived",
-  "proxy.invalid": "invalid",
-  "url.internal": "invalid",
-} as const;
-
-function useFailure(error: unknown) {
-  const { t } = useTranslation();
-  const key = error instanceof ApiError ? failures[error.code as keyof typeof failures] : undefined;
-  return key ? t(`browserProxies.${key}`) : errorText(t, error);
-}
-
 /** Changing a binding has its own explicit save. A concurrent change never rebases an unsaved choice. */
 function Choice({
   state,
@@ -151,7 +132,7 @@ export function BrowserProxyDialog({ initial, onClose }: { initial?: BrowserChoi
   const locked = useRef(false);
   const state = panel.data;
   const current = state?.targets.find((x) => targetKey(x) === selected);
-  const failure = useFailure(error ?? panel.error);
+  const failure = error ?? panel.error;
   const busy = !!pending;
   const navigate = (s: Screen) => {
     if (input.current) input.current.value = "";
@@ -339,7 +320,13 @@ export function BrowserProxyDialog({ initial, onClose }: { initial?: BrowserChoi
             )}
           </FormStack>
         </Locked>
-        {(!!error || panel.isError) && <Alert>{failure}</Alert>}
+        {(!!error || panel.isError) && (
+          <Alert>
+            {failure instanceof ApiError && (failure.code === "proxy.invalid" || failure.code === "url.internal")
+              ? t("browserProxies.invalid")
+              : errorText(t, failure)}
+          </Alert>
+        )}
       </DialogBody>
       <DialogFooter>
         {library ? (

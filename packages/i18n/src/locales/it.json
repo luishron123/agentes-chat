@@ -20619,7 +20619,7 @@
         "messages": "Messaggi e avvisi",
         "ringing": "Squillo",
         "calls": "Inizio e fine della chiamata",
-        "people": "Qualcuno entra o esce da una chiamata",
+        "people": "Qualcuno entra, esce o alza la mano in una chiamata",
         "mic": "Microfono disattivato e riattivato"
       }
     },

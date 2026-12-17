@@ -20595,7 +20595,7 @@
         "messages": "Messages et alertes",
         "ringing": "Sonnerie",
         "calls": "Début et fin d’appel",
-        "people": "Quelqu’un rejoint ou quitte un appel",
+        "people": "Quelqu’un rejoint ou quitte un appel, ou lève la main",
         "mic": "Micro coupé et rétabli"
       }
     },

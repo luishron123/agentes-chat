@@ -225,10 +225,21 @@ export const VoiceContext = z
         .object({ scene: z.string().max(64), name: z.string().max(200), line: z.string().max(500) })
         .optional()
         .openapi({ description: "The room its camera shows in the call: its id, name and one line of what it shows." }),
+      officeWith: z.array(z.string().max(80)).max(2).optional().openapi({
+        description:
+          "What links it to other agents in a shared office on camera: another agent of the call with one in common sits there with it, when both rooms are offices.",
+      }),
     }),
     org: z.object({ name: z.string().max(200), context: z.string().max(20_000) }),
     cameraRooms: z
-      .array(z.object({ id: z.string().max(64), name: z.string().max(200), line: z.string().max(500) }))
+      .array(
+        z.object({
+          id: z.string().max(64),
+          name: z.string().max(200),
+          line: z.string().max(500),
+          office: z.boolean().optional().openapi({ description: "An office, which agents may share on camera." }),
+        }),
+      )
       .max(200)
       .optional()
       .openapi({ description: "Every room an agent's camera can show, for it to move to one when asked in the call." }),
@@ -267,6 +278,11 @@ export const VoiceReply = z
     notes: z.string().max(8000).optional(),
     maxTokens: z.number().int().min(1).max(300),
     screen: Screen.optional(),
+    speaker: z
+      .string()
+      .regex(/^u:[A-Za-z0-9_-]{1,64}$/)
+      .optional()
+      .openapi({ description: "The person whose turn this answers: the turn's date and time are in their zone." }),
   })
   .openapi("VoiceReply");
 

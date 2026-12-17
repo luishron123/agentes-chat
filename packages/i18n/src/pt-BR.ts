@@ -20855,7 +20855,7 @@ export const ptBR = {
         messages: "Mensagens e avisos",
         ringing: "Toque de chamada",
         calls: "Início e fim da chamada",
-        people: "Alguém entra ou sai da chamada",
+        people: "Alguém entra, sai ou levanta a mão na chamada",
         mic: "Microfone ligado e desligado",
       },
     },

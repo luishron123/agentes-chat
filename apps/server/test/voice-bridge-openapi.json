@@ -770,6 +770,15 @@
                 },
                 "required": ["scene", "name", "line"],
                 "description": "The room its camera shows in the call: its id, name and one line of what it shows."
+              },
+              "officeWith": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "maxItems": 2,
+                "description": "What links it to other agents in a shared office on camera: another agent of the call with one in common sits there with it, when both rooms are offices."
               }
             },
             "required": ["name", "role", "persona", "computer"]
@@ -804,6 +813,10 @@
                 "line": {
                   "type": "string",
                   "maxLength": 500
+                },
+                "office": {
+                  "type": "boolean",
+                  "description": "An office, which agents may share on camera."
                 }
               },
               "required": ["id", "name", "line"]
@@ -914,6 +927,11 @@
           },
           "screen": {
             "$ref": "#/components/schemas/VoiceScreen"
+          },
+          "speaker": {
+            "type": "string",
+            "pattern": "^u:[A-Za-z0-9_-]{1,64}$",
+            "description": "The person whose turn this answers: the turn's date and time are in their zone."
           }
         },
         "required": ["callId", "agentId", "system", "messages", "maxTokens"]

@@ -48947,7 +48947,7 @@
     "value": "Call start and end"
   },
   "settings.sounds.group.people": {
-    "value": "Someone joins or leaves a call"
+    "value": "Someone joins, leaves or raises their hand in a call"
   },
   "settings.sounds.group.mic": {
     "value": "Mute and unmute"

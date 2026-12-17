@@ -31,7 +31,8 @@ export type SoundName =
   | "personJoin"
   | "personLeave"
   | "agentJoin"
-  | "agentLeave";
+  | "agentLeave"
+  | "handRaise";
 
 /** What a person turns on or off in Settings: a kind of sound. `messages` is every sound that isn't a call's. */
 export const SOUND_GROUPS = ["messages", "ringing", "calls", "people", "mic"] as const;
@@ -51,6 +52,7 @@ const GROUP_OF: Partial<Record<SoundName, SoundGroup>> = {
   personLeave: "people",
   agentJoin: "people",
   agentLeave: "people",
+  handRaise: "people",
   mute: "mic",
   unmute: "mic",
 };

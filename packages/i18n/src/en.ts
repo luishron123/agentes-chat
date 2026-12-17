@@ -21368,7 +21368,7 @@ export const en = {
         messages: "Messages and alerts",
         ringing: "Ringing",
         calls: "Call start and end",
-        people: "Someone joins or leaves a call",
+        people: "Someone joins, leaves or raises their hand in a call",
         mic: "Mute and unmute",
       },
     },

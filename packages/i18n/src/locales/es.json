@@ -20520,7 +20520,7 @@
         "messages": "Mensajes y avisos",
         "ringing": "Tono de llamada",
         "calls": "Inicio y fin de la llamada",
-        "people": "Alguien entra o sale de una llamada",
+        "people": "Alguien entra, sale o levanta la mano en una llamada",
         "mic": "Activar y silenciar el micrófono"
       }
     },

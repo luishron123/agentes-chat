@@ -8,6 +8,7 @@ import { plainLine } from "@agenteschat/ui/markdown";
 import { type ArtifactDeps, createFileArtifact } from "../artifacts";
 import { findMember, plainName } from "../chat-tools";
 import { isConfidential, stubOf } from "../confidential";
+import { nowLine, zoneOf } from "../context";
 import { deliverNotice, publishDelivery } from "../delivery";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors";
 import { type CallMediaEvent, type CallRoomPushEvent, publishMessageCreated, publishUserEvent } from "../events";
@@ -36,7 +37,7 @@ import {
   setCallMedia,
   voiceConfig,
 } from "./calls";
-import { agentCamera } from "./camera";
+import { agentCamera, officeLinks } from "./camera";
 import { applyRecordingEvent, liveRecordingOf, startRecording, stopRecording } from "./recordings";
 import type { CallRoomEvent, VoiceEvent } from "./types";
 import {
@@ -57,6 +58,7 @@ const {
   callParticipants,
   callUtterances,
   channels,
+  channelMembers,
   artifacts,
   agents,
   agentQuestions,
@@ -422,6 +424,10 @@ export async function voiceContext(deps: BridgeDeps, callId: string, agentId: st
     deps.audio && (await voiceConfig(deps)).audioProfiles === 1
       ? await deps.audio.profile(call.orgId, agentId)
       : undefined;
+  const [inChannel] = await db
+    .select({ id: channelMembers.id })
+    .from(channelMembers)
+    .where(and(eq(channelMembers.channelId, call.channelId), eq(channelMembers.agentId, agentId)));
   return {
     ...(audio ? { audio } : {}),
     call: {
@@ -440,10 +446,12 @@ export async function voiceContext(deps: BridgeDeps, callId: string, agentId: st
       computer: (await toolMachineId(db, agent)) !== null,
       // The room its camera shows, so it knows where people see it.
       ...(camera ? { camera } : {}),
+      // Another agent in the call with a link in common sits in its shared office, when both rooms are offices.
+      officeWith: officeLinks(agent, Boolean(inChannel)),
     },
     org: { name: (org?.name ?? "").slice(0, 200), context: (org?.context ?? "").slice(0, CONTEXT_TEXT) },
     // Every room it may move to in the call when someone asks.
-    cameraRooms: CAMERA_SCENES.map(({ id, name, line }) => ({ id, name, line })),
+    cameraRooms: CAMERA_SCENES.map(({ id, name, line, kind }) => ({ id, name, line, office: kind === "offices" })),
     roster: present.map((p) => ({
       identity: p.kind === "person" ? `u:${p.userId}` : `a:${p.agentId}`,
       name: (p.person ?? p.agent ?? "").slice(0, 200),
@@ -550,6 +558,8 @@ export async function voiceReply(
     notes?: string;
     maxTokens: number;
     screen?: VoiceScreen;
+    /** The person whose turn this answers (`u:<userId>`): "now" is in their zone, else the workspace's. */
+    speaker?: string;
     signal?: AbortSignal;
   },
   onDelta: (text: string) => void,
@@ -557,7 +567,10 @@ export async function voiceReply(
   const { call } = await liveCallWith(deps, input.callId, input.agentId);
   const screen = input.screen ? await screenSeen(deps, call, input.screen) : null;
   const stage = await stageNote(deps, call, input.agentId);
-  const notes = [input.notes, stage].filter(Boolean).join("\n\n");
+  const speaker = input.speaker?.startsWith("u:") ? input.speaker.slice(2) : null;
+  // Every turn, after the cached conversation: the date, weekday and time stay right however long the call runs.
+  const now = nowLine(await zoneOf(deps.db, call.orgId, speaker), null, null);
+  const notes = [input.notes, stage, now].filter(Boolean).join("\n\n");
   // Next turn sends this same conversation with the reply and new words after it: a cache point on its end.
   const spoken: ModelMessage[] = input.messages.map((m, i, all) =>
     i < all.length - 1

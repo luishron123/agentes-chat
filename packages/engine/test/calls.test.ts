@@ -1055,6 +1055,21 @@ test("a call hears a confidential message only as its stub", async () => {
   await endCall(calls, call.id, "empty");
 });
 
+test("a call's context says what links the agent to a shared office, and which rooms are offices", async () => {
+  const room = await channel("office-links-room");
+  await f.db.insert(schema.channelMembers).values({ orgId: f.org.id, channelId: room.id, agentId: f.agent.id });
+  const { call } = await startOrJoinCall(calls, f.owner.id, f.org.id, room.id);
+  await inviteAgent(calls, f.owner.id, f.org.id, call.id, f.agent.id);
+  const context = await voiceContext(calls, call.id, f.agent.id);
+  expect(context.agent.officeWith).toEqual(f.agent.groupId ? ["channel", `team:${f.agent.groupId}`] : ["channel"]);
+  expect(context.cameraRooms.find((r) => r.id === "open")?.office).toBe(true);
+  expect(context.cameraRooms.some((r) => !r.office)).toBe(true);
+  await f.db.update(schema.agents).set({ shareOffice: false }).where(eq(schema.agents.id, f.agent.id));
+  expect((await voiceContext(calls, call.id, f.agent.id)).agent.officeWith).toEqual([]);
+  await f.db.update(schema.agents).set({ shareOffice: true }).where(eq(schema.agents.id, f.agent.id));
+  await endCall(calls, call.id, "empty");
+});
+
 test("a call's hearing knows the workspace's names, the ones in the call first, archived agents left out", async () => {
   const room = await channel("names-room");
   await f.db.insert(schema.channelMembers).values({ orgId: f.org.id, channelId: room.id, agentId: f.agent.id });
@@ -1146,11 +1161,25 @@ test("the calls' own model: spoken answers and the recap go to the server's endp
         role: "user",
         content: [
           { type: "text", text: "Ada: And the rollback plan?", cache: true },
-          { type: "text", text: "Ada just asked you this out loud." },
+          { type: "text", text: expect.stringMatching(/^Ada just asked you this out loud\.\n\n# Now\n/) },
         ],
       },
     ],
   });
+  // Every turn knows the weekday, date and time: in the zone of the person it answers, else the workspace's.
+  const notesSent = () => {
+    const last = f.provider.calls.at(-1)?.request.messages.at(-1)?.content;
+    return Array.isArray(last) ? (last.at(-1) as { text: string }).text : "";
+  };
+  await f.db
+    .update(schema.organizationMembers)
+    .set({ timezone: "Asia/Tokyo" })
+    .where(and(eq(schema.organizationMembers.orgId, f.org.id), eq(schema.organizationMembers.userId, f.owner.id)));
+  await voiceReply(calls, { ...ask, speaker: `u:${f.owner.id}` }, () => {});
+  const weekday = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tokyo", weekday: "short" }).format(new Date());
+  expect(notesSent()).toMatch(new RegExp(`^# Now\\n${weekday}, .* \\(Asia/Tokyo\\)\\.$`));
+  await voiceReply(calls, ask, () => {});
+  expect(notesSent()).toMatch(/\(UTC\)\.$/);
   const voiceRow = await usageRow(reply.usageRecordId);
   expect(voiceRow).toMatchObject({ agentId: f.agent.id, provider: "custom", credentialId: null, model: sentId });
   expect(voiceRow?.costNanoUsd).toBe((voiceRow?.inputTokens ?? 0) * 100 + (voiceRow?.outputTokens ?? 0) * 400);

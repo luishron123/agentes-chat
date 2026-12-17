@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
@@ -8,7 +8,10 @@ import { act, cleanup, fireEvent } from "@testing-library/react";
 import { ADA_ID, ATLAS_ID, createFakeApi, ENG_ID, ORG_ID, seedDm, seedState } from "./fake-api";
 import { renderApp, settle, talkState, talkWords } from "./render";
 
-afterEach(() => cleanup());
+afterEach(() => {
+  setSystemTime();
+  cleanup();
+});
 
 const QUESTION = "Relatório de vendas de outubro: total por região e o que mudou desde setembro.";
 const ago = (s: number) => new Date(Date.now() - s * 1000).toISOString();
@@ -137,7 +140,11 @@ describe("another agent's request in my DM with the agent it went to", () => {
     (globalThis as { geometrySnapshot?: () => void }).geometrySnapshot?.();
   });
 
-  test("several requests in a row, from Atlas and Iris: one line, 'Atlas e Iris ⇄ Ada'", async () => {
+  // The two requests are 240 and 230 seconds old. A day divider between them breaks the group.
+  function twoRequests(hour: 0 | 12) {
+    const now = new Date();
+    now.setHours(hour, 3, 55, 0);
+    setSystemTime(now);
     const state = withHandOff("answered");
     const atlas = state.agents.find((a) => a.id === ATLAS_ID);
     if (atlas) state.agents.push({ ...atlas, id: "agent-iris", name: "Iris", handle: "iris" });
@@ -155,9 +162,19 @@ describe("another agent's request in my DM with the agent it went to", () => {
         },
       },
     });
-    await open(state);
+    return state;
+  }
+
+  test("several requests in a row, from Atlas and Iris: one line, 'Atlas e Iris ⇄ Ada'", async () => {
+    await open(twoRequests(12));
     expect(document.querySelectorAll(".talk-line")).toHaveLength(1);
     expect(words()).toBe("Atlas e Iris ⇄ Ada");
+  });
+
+  test("two requests on opposite sides of midnight stay on their own days", async () => {
+    await open(twoRequests(0));
+    const lines = [...document.querySelectorAll<HTMLElement>(".talk-line")];
+    expect(lines.map((line) => talkWords(line))).toEqual(["Atlas ⇄ Ada", "Iris ⇄ Ada"]);
   });
 
   test("beside a handed line in the same DM: each hand-off drawn once, neither hiding the other", async () => {

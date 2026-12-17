@@ -41,7 +41,9 @@ async function tab(engine, touch = false) {
     colorScheme: "light",
     reducedMotion: "no-preference",
   });
-  await context.addInitScript(() => localStorage.setItem("agentes.locale", "pt-BR"));
+  await context.addInitScript((expected) => {
+    if (location.origin === expected) localStorage.setItem("agentes.locale", "pt-BR");
+  }, origin);
   await context.addCookies(
     ids.cookie
       .split("; ")

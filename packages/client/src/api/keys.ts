@@ -303,6 +303,8 @@ export const keys = {
   /** The workspace's browser profiles (ADR 0110). */
   browserProfiles: (orgId: string) => ["org", orgId, "browser", "profiles"] as const,
   /** Under the devices list: `devices.changed` reads it again too. */
+  browserProxies: (orgId: string, userId: string) =>
+    ["org", orgId, "machines", "devices", "browser-proxies", userId] as const,
   agentProxies: (orgId: string) => ["org", orgId, "machines", "devices", "proxies"] as const,
   /** Plugins (ADR 0280): the catalog, the workspace's installs (the prefix `plugins.changed` refreshes) and one. */
   plugins: (orgId: string) => ["org", orgId, "plugins"] as const,

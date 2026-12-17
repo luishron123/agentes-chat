@@ -4,7 +4,7 @@ Accepted for the fork. The goal is to keep optional interface behavior out of fr
 
 ## What a person can change
 
-**More → Extensions** uses the workspace's normal sidebar placement and command search. Pinning affects navigation alone. Choices belong to one membership. The desktop shell and the web client, including narrow browsers, share that membership. A native client without this screen can keep using its existing features.
+**More → Extensions** uses the workspace's normal sidebar placement and command search. Pinning affects navigation alone. Personal choices belong to one membership. The desktop shell and the web client, including narrow browsers, share that membership. A native client without this screen can keep using its existing features.
 
 **Plugins** contribute to specific places in the interface. A bundled plugin is reviewed and delivered with the client. Disabling it keeps it in the installed list. Removing it takes its contributions out of the interface and moves it to the list for reinstallation. Reinstalling enables it. This leaves the distributed code, history, drafts, server capabilities and permissions intact. A text pack is data the person can create or import. Removing one deletes its saved text and backup in this workspace. Download a copy first to keep it.
 
@@ -14,6 +14,8 @@ Accepted for the fork. The goal is to keep optional interface behavior out of fr
 | Reply shortcuts | Additional agent reply action and the suggestion for `/thread` | Normal replies, threads and delegation |
 | Files beside chat | Docked page and interactive block shortcuts | Live editors, open panels and the regular viewer |
 | Drive video previews | A frame from a video in the file list | Video playback |
+
+**Workspace plugins** have an administrative entry point. [Browser proxies](browser-proxies.md) assigns connections to browsers. Only authorized people see this plugin. Its choices live outside the personal shelf and its enforcement stays in the server and runner.
 
 **Modules** support the application or the agents. Only the operator controls their lifecycle. The panel reads the last reported settings of the Antigravity and Grok drivers, the automatic release checker, the speech service and meeting availability. Server modules can run inside the application, and other services can have their own processes. A configured driver can still lack a binary or a signed-in account. Checking the panel neither starts a model nor calls a provider. A member sees the settings of their computers. Administrators see the workspace configuration. When a server and connected computers coexist, their settings appear separately. Older runners can lack reports. Offline computers, missing reports and inconsistent settings have distinct states. The CLI checker uses the server module lifecycle. The worker and daemon use the same ACP driver lifecycle, which retires old processes at turn boundaries.
 

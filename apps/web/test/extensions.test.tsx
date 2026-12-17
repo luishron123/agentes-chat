@@ -242,3 +242,77 @@ test("a shortcut only appends to the visible draft. Navigation closes the picker
   );
   expect(state.messages.length).toBe(count);
 });
+
+const openBrowserRoutes = async () => {
+  await click(screen().getByRole("button", { name: /Proxies de navegador/ }));
+  await settle(12);
+};
+const chooseBrowserOption = async (label: string, option: RegExp) => {
+  const trigger = dialog().getByRole("combobox", { name: label });
+  await act(async () => {
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+  });
+  await settle(5);
+  const choice = screen().getByRole("option", { name: option });
+  await act(async () => {
+    choice.focus();
+    fireEvent.keyDown(choice, { key: "Enter" });
+  });
+  await settle(5);
+};
+test("a managed browser proxy is saved without a switch, input address, automatic assignment or private cache", async () => {
+  const api = createFakeApi(seedState());
+  const { services } = await fixture(api);
+  await openBrowserRoutes();
+  await press("Adicionar proxy");
+  await type(dialog().getByLabelText("Nome do proxy"), "Sample A");
+  const address = dialog().getByLabelText("Endereço do proxy") as HTMLInputElement;
+  expect(address.type).toBe("password");
+  await type(address, "https://user:example-private@proxy.example:1080");
+  await press("Salvar");
+  await settle(9);
+  expect(dialog().getByText("Sample A")).toBeTruthy();
+  expect(screen().getByRole("dialog").textContent).not.toContain("example-private");
+  expect(
+    JSON.stringify(
+      services.queryClient
+        .getMutationCache()
+        .getAll()
+        .map((m) => m.state.variables),
+    ),
+  ).not.toContain("example-private");
+  expect((await api.browserProxies?.list(ORG_ID))?.targets.every((t) => !t.proxyId)).toBe(true);
+  await press("Testar");
+  expect(screen().getByRole("dialog").textContent).toContain("192.0.2.10");
+  await options("Sample A", "Remover");
+  await press("Cancelar");
+  expect((await api.browserProxies?.list(ORG_ID))?.proxies.length).toBe(1);
+  await options("Sample A", "Remover");
+  await press("Remover");
+  expect((await api.browserProxies?.list(ORG_ID))?.proxies).toEqual([]);
+  expect((await api.orgs.extensions(ORG_ID)).revision).toBe(0);
+});
+
+test("agent and shared profile choices stay distinct. Only an explicit save changes the browser", async () => {
+  const api = createFakeApi(seedState());
+  const routes = api.browserProxies;
+  if (!routes) throw new Error("Missing browser fixture");
+  const saved = await routes.add(ORG_ID, { name: "Office", url: "https://proxy.example" });
+  await fixture(api);
+  await openBrowserRoutes();
+  const target = dialog().getByRole("combobox", { name: "Agente ou perfil" });
+  await click(target);
+  await click(screen().getByRole("option", { name: /Ada/ }));
+  expect(dialog().getByText(/O perfil Team/)).toBeTruthy();
+  await chooseBrowserOption("Conexão do navegador", /Office/);
+  expect((await routes.list(ORG_ID)).proxies[0]?.uses).toBe(0);
+  await press("Aplicar conexão");
+  expect((await routes.list(ORG_ID)).targets.map((t) => t.proxyId)).toEqual([saved.id, null]);
+  await options("Office", "Remover");
+  expect(dialog().getByRole("alert").textContent).toContain("Em uso");
+  expect((await routes.list(ORG_ID)).proxies.length).toBe(1);
+  await press("Team");
+  expect(dialog().getByText(/Todos que usam/)).toBeTruthy();
+  expect(dialog().getByRole("combobox", { name: "Conexão do navegador" }).textContent).toContain("Usar padrão");
+});

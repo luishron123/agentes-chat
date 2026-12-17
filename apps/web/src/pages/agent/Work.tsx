@@ -60,6 +60,7 @@ import { NO_COMPUTER, useNoComputer } from "@/components/AgentComputer";
 import { usePlanHold } from "@/components/ai/plan-hold";
 import { SiteIcon } from "@/components/browser/SiteIcon";
 import { ToolOffWayOut, useToolOneClick } from "@/components/devices/ToolOneClick";
+import { BrowserProxyControl } from "@/components/extensions/BrowserProxyControl";
 import { CommandBlock } from "@/components/machine-bits";
 import { useOrg } from "@/components/org-context";
 import { ReconnectThisMacButton, ThisMacButton, useAgentsHere, useIsThisMac, useThisMac } from "@/components/ThisMac";
@@ -850,6 +851,7 @@ function BrowserForm({ onClose }: { onClose: () => void }) {
                 machineId={moveTo?.id ?? work.browser.data?.machine?.id}
               />
             )}
+            {on && admin && !agent.builtin && <BrowserProxyControl target={{ kind: "agent", id: agent.id }} />}
             {on && !withProfiles && <SettingNote icon="lock">{t("browser.agent.signedIn", g)}</SettingNote>}
             {on && withProfiles && (
               <div className="ac-field">

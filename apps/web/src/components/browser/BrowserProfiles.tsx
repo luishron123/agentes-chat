@@ -23,6 +23,7 @@ import {
 } from "@agenteschat/ui";
 import { type ReactNode, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { BrowserProxyModal, useCanManageBrowserProxies } from "@/components/extensions/BrowserProxyControl";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useRightHandLook } from "@/hooks/useRightHandLook";
 import { useSaid, useToast } from "@/lib/toast";
@@ -378,7 +379,10 @@ function RefusalLine({
   );
 }
 
-type Open = { kind: "new" } | { kind: "rename" | "agents" | "delete" | "view"; profile: BrowserProfile } | null;
+type Open =
+  | { kind: "new" }
+  | { kind: "rename" | "agents" | "delete" | "view" | "proxy"; profile: BrowserProfile }
+  | null;
 
 /**
  * "Perfis do navegador" on a computer's page (ADR 0110): named, shared logins that the chosen agents use, one at a
@@ -396,6 +400,7 @@ export function BrowserProfilesCard({ machine: m }: { machine: Machine }) {
   const actions = useBrowserProfileMutations(org.id);
   const [open, setOpen] = useState<Open>(null);
   const manage = canDo(org, "manage_connectors");
+  const proxyAccess = useCanManageBrowserProxies();
   const drive = manage && canDo(org, "control_browsers");
   const mine = (profiles.data ?? []).filter((p) => p.machineId === m.id);
   const outdated = m.browserProfiles === false;
@@ -524,6 +529,11 @@ export function BrowserProfilesCard({ machine: m }: { machine: Machine }) {
                           <MenuItem icon="members" onSelect={() => setOpen({ kind: "agents", profile: p })}>
                             {t("browser.profiles.changeAgents")}
                           </MenuItem>
+                          {proxyAccess && (
+                            <MenuItem icon="globe" onSelect={() => setOpen({ kind: "proxy", profile: p })}>
+                              {t("browserProxies.title")}
+                            </MenuItem>
+                          )}
                           <MenuItem icon="trash" danger onSelect={() => setOpen({ kind: "delete", profile: p })}>
                             {t("browser.profiles.delete")}
                           </MenuItem>
@@ -553,6 +563,9 @@ export function BrowserProfilesCard({ machine: m }: { machine: Machine }) {
         </div>
       )}
       {mine.length > 0 && <SettingNote icon="lock">{t("browser.profiles.sameUser")}</SettingNote>}
+      {open?.kind === "proxy" && (
+        <BrowserProxyModal target={{ kind: "profile", id: open.profile.id }} onClose={() => setOpen(null)} />
+      )}
       {open?.kind === "new" && (
         <NewProfileDialog
           machineId={m.id}

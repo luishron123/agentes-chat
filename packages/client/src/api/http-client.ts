@@ -1,4 +1,10 @@
-import type { ExtensionEdit, ExtensionShelf, ModuleReport } from "@agenteschat/extensions";
+import type {
+  BrowserProxy,
+  BrowserProxyPanel,
+  ExtensionEdit,
+  ExtensionShelf,
+  ModuleReport,
+} from "@agenteschat/extensions";
 import type { PackageCard, PackageDetails } from "@agenteschat/tokens/agent-package";
 import { createCallsApi } from "../calls/api";
 import { createCodeApi } from "../code/api";
@@ -584,6 +590,13 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       stop: (orgId, agentId, seat) =>
         request<void>(`${org(orgId)}/agents/${enc(agentId)}/browser/stop`, { json: {}, query: seat ? { seat } : {} }),
       restart: (orgId, agentId) => request<void>(`${org(orgId)}/agents/${enc(agentId)}/browser/restart`, { json: {} }),
+    },
+    browserProxies: {
+      list: (orgId) => request<BrowserProxyPanel>(`${org(orgId)}/browser-proxies`),
+      add: (orgId, input) => request<BrowserProxy>(`${org(orgId)}/browser-proxies`, { json: input }),
+      assign: (orgId, input) => request<void>(`${org(orgId)}/browser-proxies/binding`, { method: "PUT", json: input }),
+      remove: (orgId, id) => request<void>(`${org(orgId)}/browser-proxies`, { method: "DELETE", json: { id } }),
+      test: (orgId, id) => request<AgentProxyTest>(`${org(orgId)}/browser-proxies/test`, { json: { id } }),
     },
     agentProxies: {
       list: (orgId) => request<AgentProxies>(`${org(orgId)}/agent-proxies`),

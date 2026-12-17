@@ -1,5 +1,12 @@
 import type { TrackerSend } from "@agenteschat/analytics";
-import type { ExtensionEdit, ExtensionShelf, ModuleReport } from "@agenteschat/extensions";
+import type {
+  BrowserProxy,
+  BrowserProxyEdit,
+  BrowserProxyPanel,
+  ExtensionEdit,
+  ExtensionShelf,
+  ModuleReport,
+} from "@agenteschat/extensions";
 import type { AppLocale } from "@agenteschat/i18n/locale";
 import type { PlanModel } from "@agenteschat/providers/plans";
 import type { PackageCard, PackageDetails } from "@agenteschat/tokens/agent-package";
@@ -2693,6 +2700,13 @@ export interface ApiClient {
      * stay), and every live view gets it again. Resolves once it closed. Only who may drive it (403 otherwise).
      */
     restart(orgId: string, agentId: string): Promise<void>;
+  };
+  browserProxies?: {
+    list(orgId: string): Promise<BrowserProxyPanel>;
+    add(orgId: string, input: { name: string; url: string }): Promise<BrowserProxy>;
+    remove(orgId: string, id: string): Promise<void>;
+    assign(orgId: string, edit: BrowserProxyEdit): Promise<void>;
+    test(orgId: string, id: string): Promise<AgentProxyTest>;
   };
   /**
    * Proxies for agents (ADR 0262): the workspace's and each computer's own, never with their user or password. A

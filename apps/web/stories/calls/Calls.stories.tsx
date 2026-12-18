@@ -29,6 +29,7 @@ const meta = {
         "calls/CallPage.tsx",
         "calls/SaveCall.tsx",
         "calls/CallStage.tsx",
+        "calls/CallSpeed.tsx",
         "calls/CallWork.tsx",
         "calls/ConversationCall.tsx",
         "calls/RecapCard.tsx",
@@ -127,7 +128,7 @@ export const SharedScreenControls: StoryObj = {
       const state = standup({ screens: [`u:${s.me?.user.id}`] })(s);
       if (state.voiceCalls) {
         state.voiceCalls.agentVoice = "openai";
-        state.voiceCalls.support = { providers: ["openai"] };
+        state.voiceCalls.support = { providers: ["openai"], speechSpeed: true };
       }
       return state;
     },
@@ -973,11 +974,12 @@ export const RecapTranscript: StoryObj = screen(ENG, {
 export const CallVoicePreview: StoryObj = screen(`/org/${ORG_ID}/settings/voice`, {
   state: (s) => {
     s.voiceCalls = fakeVoiceCalls({
-      support: { providers: ["openai"], transcriptionModel: "Parakeet TDT", speechModel: "Kokoro" },
+      support: { providers: ["openai"], speechSpeed: true, transcriptionModel: "Parakeet TDT", speechModel: "Kokoro" },
       settings: {
         mode: "openai",
         configured: ["openai"],
         revision: "voice-example",
+        speed: 1.2,
         voices: { openai: "marin" },
         agents: [],
       },

@@ -23,6 +23,27 @@
   "callFinish.transcriptOnly": {
     "value": "Transcript only. No recap is available for this call."
   },
+  "callAudio.speed": {
+    "value": "Speech speed"
+  },
+  "callAudio.savedSpeed": {
+    "value": "{{speed}} (saved)"
+  },
+  "callAudio.currentSpeed": {
+    "value": "Speech speed, {{speed}}"
+  },
+  "callAudio.namedSpeed": {
+    "value": "{{name}} · {{speed}}"
+  },
+  "callAudio.speedFailed": {
+    "value": "Couldn’t change the speed. Open the menu and try again."
+  },
+  "callAudio.roomSpeed": {
+    "value": "Everyone hears this speed for this call only."
+  },
+  "callAudio.localSample": {
+    "value": "Local voice preview"
+  },
   "callAudio.title": {
     "value": "Voice settings"
   },

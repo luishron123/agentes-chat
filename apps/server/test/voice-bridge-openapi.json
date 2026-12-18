@@ -707,6 +707,10 @@
             "required": ["provider", "revision"],
             "additionalProperties": false
           },
+          "speechSpeed": {
+            "type": "number",
+            "enum": [0.9]
+          },
           "call": {
             "type": "object",
             "properties": {

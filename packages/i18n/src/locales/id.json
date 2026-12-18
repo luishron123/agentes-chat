@@ -10,6 +10,13 @@
     "transcriptOnly": "Hanya transkrip. Panggilan ini tidak memiliki ringkasan."
   },
   "callAudio": {
+    "speed": "Kecepatan bicara",
+    "savedSpeed": "{{speed}} (tersimpan)",
+    "currentSpeed": "Kecepatan bicara, {{speed}}",
+    "namedSpeed": "{{name}} · {{speed}}",
+    "speedFailed": "Kecepatan tidak dapat diubah. Buka menu dan coba lagi.",
+    "roomSpeed": "Berlaku untuk semua orang hanya di panggilan ini.",
+    "localSample": "Pratinjau suara lokal",
     "title": "Pengaturan suara",
     "calls": "Panggilan",
     "agents": "Per agen",

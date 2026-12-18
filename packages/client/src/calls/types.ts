@@ -3,7 +3,7 @@
  * `call.*` events. The media itself goes to the media server named in a join answer, never through core.
  */
 
-import type { CallAudioMode, CallAudioProvider } from "@agenteschat/providers/call-voices";
+import type { CallAudioMode, CallAudioProvider, CallSpeechSpeed } from "@agenteschat/providers/call-voices";
 import type { CallMarks } from "../lib/call-room";
 import type { CallAgentActivity } from "../lib/call-store";
 
@@ -11,6 +11,7 @@ export * from "@agenteschat/providers/call-voices";
 
 export interface CallAudioSupport {
   providers: CallAudioProvider[];
+  speechSpeed?: boolean;
   transcriptionModel?: string;
   speechModel?: string;
 }
@@ -23,15 +24,22 @@ type Voices = Partial<Record<CallAudioProvider, string>>;
 export interface CallAudioSettings {
   revision: string | null;
   mode: CallAudioMode;
+  speed?: CallSpeechSpeed;
   voices: Voices;
   configured: CallAudioProvider[];
-  agents: { agentId: string; mode: CallAudioMode | null; voices: Voices }[];
+  agents: { agentId: string; mode: CallAudioMode | null; voices: Voices; speed?: CallSpeechSpeed }[];
 }
 export type CallAudioEdit =
   | { action: "key"; provider: CallAudioProvider; apiKey: string }
   | { action: "remove"; provider: CallAudioProvider }
-  | { action: "default"; mode: CallAudioMode; voice?: string }
-  | { action: "agent"; agentId: string; mode: CallAudioMode | null; voice?: string | null };
+  | { action: "default"; mode: CallAudioMode; voice?: string; speed?: CallSpeechSpeed }
+  | {
+      action: "agent";
+      agentId: string;
+      mode: CallAudioMode | null;
+      voice?: string | null;
+      speed?: CallSpeechSpeed | null;
+    };
 export interface VoiceListing {
   id: string;
   name: string;

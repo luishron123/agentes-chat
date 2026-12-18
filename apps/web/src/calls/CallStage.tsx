@@ -56,6 +56,7 @@ import { useDirectory } from "@/hooks/useDirectory";
 import { useToast } from "@/lib/toast";
 import { BackgroundPicker } from "./BackgroundPicker";
 import { useCallState, useCalls } from "./CallProvider";
+import { CallSpeed } from "./CallSpeed";
 import { CallTile, useCallName } from "./CallTile";
 import { useOpenConversation } from "./conversation";
 import { backgroundsSupported, screenShareSupported } from "./media";
@@ -596,6 +597,8 @@ function AudioNotice() {
   const { me, org } = useOrg();
   const calls = useCalls();
   const support = useCallAudioSupport(org.id);
+  const callId = useCallState((s) => s.callId);
+  const callOrg = useCallState((s) => s.orgId);
   const members = useCallState((s) => s.members);
   const toast = useToast();
   const switchId = useId();
@@ -610,9 +613,11 @@ function AudioNotice() {
     Boolean,
   );
   const reads = external.includes("elevenlabs");
-  if (!sharing && !names.length && !reads) return null;
+  const speed = callOrg === org.id && support.speechSpeed && agents.some((a) => a.speechSpeed && a.voice !== "capped");
+  if (!sharing && !names.length && !reads && !speed) return null;
   return (
     <div className="call-audio-notice">
+      {speed && callId && <CallSpeed key={callId} agents={agents} callId={callId} orgId={org.id} />}
       {(names.length > 0 || reads) && (
         <SettingNote icon="info" live>
           {[

@@ -1,8 +1,9 @@
+import { VoiceServiceError } from "@agenteschat/adapters";
 import { and, desc, eq, inArray, isNull, schema, sql } from "@agenteschat/db";
 import { serverText } from "@agenteschat/i18n";
 import { isLiveKind } from "@agenteschat/live";
 import type { CallAudioChunk, ModelMessage } from "@agenteschat/providers";
-import { modelInfo } from "@agenteschat/providers";
+import { type CallSpeechSpeed, isCallSpeechSpeed, modelInfo } from "@agenteschat/providers";
 import { CAMERA_SCENES } from "@agenteschat/ui/camera/catalog";
 import { plainLine } from "@agenteschat/ui/markdown";
 import { type ArtifactDeps, createFileArtifact } from "../artifacts";
@@ -423,16 +424,15 @@ export async function voiceContext(deps: BridgeDeps, callId: string, agentId: st
     .map((n) => n.trim().slice(0, 200))
     .filter(Boolean);
   const camera = await agentCamera(db, call.orgId, agentId);
-  const audio =
-    deps.audio && (await voiceConfig(deps)).audioProfiles === 1
-      ? await deps.audio.profile(call.orgId, agentId)
-      : undefined;
+  const config = deps.audio ? await voiceConfig(deps) : undefined;
+  const playback = config?.audioProfiles === 1 ? await deps.audio?.playback(call.orgId, agentId) : undefined;
   const [inChannel] = await db
     .select({ id: channelMembers.id })
     .from(channelMembers)
     .where(and(eq(channelMembers.channelId, call.channelId), eq(channelMembers.agentId, agentId)));
   return {
-    ...(audio ? { audio } : {}),
+    ...(playback?.audio ? { audio: playback.audio } : {}),
+    ...(playback && config?.speechSpeed === 1 ? { speechSpeed: playback.speed } : {}),
     call: {
       orgId: call.orgId,
       channelId: call.channelId,
@@ -487,6 +487,47 @@ type RoomAudio = {
       screen?: VoiceScreen;
     }
 );
+/** A live override is shared with the room, never written to the workspace or another call.
+ * The operator independently checks the connected person and the agent's current incarnation. */
+export async function setCallSpeechSpeed(
+  deps: BridgeDeps,
+  userId: string,
+  orgId: string,
+  callId: string,
+  agentId: string,
+  input: { speed: CallSpeechSpeed; revision: string },
+) {
+  await requireAgentInCall(deps, userId, orgId, callId, agentId);
+  const config = await voiceConfig(deps);
+  if (
+    !deps.audio ||
+    !deps.voice.setSpeechSpeed ||
+    config.audioProfiles !== 1 ||
+    config.speechSpeed !== 1 ||
+    !isCallSpeechSpeed(input.speed) ||
+    !(await callsAvailable(deps, orgId))
+  )
+    throw new NotFoundError();
+  const [present] = await deps.db
+    .select({ id: callParticipants.id })
+    .from(callParticipants)
+    .where(
+      and(eq(callParticipants.callId, callId), eq(callParticipants.userId, userId), eq(callParticipants.state, "in")),
+    );
+  if (!present) throw new ForbiddenError("Join the call first");
+  try {
+    await deps.voice.setSpeechSpeed(orgId, callId, agentId, {
+      identity: `u:${userId}`,
+      speed: input.speed,
+      revision: input.revision,
+    });
+  } catch (error) {
+    if (error instanceof VoiceServiceError && [403, 404, 409].includes(error.status))
+      throw new ConflictError("Call participant or speed changed", "call.speed_changed");
+    throw error;
+  }
+}
+
 const speaking = new Set<string>();
 
 async function authorizedVoice(deps: BridgeDeps, callId: string, agentId: string) {

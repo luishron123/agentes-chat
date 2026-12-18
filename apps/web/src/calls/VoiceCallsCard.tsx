@@ -3,12 +3,15 @@ import {
   CALL_LOOKS,
   CALL_VOICE_WORDS,
   type CallLook,
+  type CallSpeechSpeed,
   useApi,
+  useCallAudioSettings,
   useCallAudioSupport,
   useCallVoices,
   useUpdateAgent,
 } from "@agenteschat/client";
 import { listedVoiceId, voiceNames } from "@agenteschat/client/lib/call-card";
+import { can } from "@agenteschat/client/lib/permissions";
 import {
   Button,
   Card,
@@ -20,7 +23,7 @@ import {
   SettingRow,
   stopVoicePlayback,
 } from "@agenteschat/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LoadingList } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
@@ -39,6 +42,11 @@ export function VoiceCallsCard({ agent, editable }: { agent: Agent; editable: bo
   const { org } = useOrg();
   const calls = useCalls();
   const support = useCallAudioSupport(org.id);
+  const hasSpeed = !!support?.speechSpeed && can(org, "administrator");
+  const settings = useCallAudioSettings(org.id, hasSpeed);
+  const speed = hasSpeed
+    ? (settings.data?.agents.find((choice) => choice.agentId === agent.id)?.speed ?? settings.data?.speed)
+    : undefined;
   const update = useUpdateAgent(org.id, agent.id);
   if (!calls?.available) return null;
   const look: CallLook = agent.callLook ?? "calm";
@@ -61,39 +69,100 @@ export function VoiceCallsCard({ agent, editable }: { agent: Agent; editable: bo
         />
       </SettingRow>
       {support && <SettingNote icon="info">{t("callAudio.localHint")}</SettingNote>}
-      <LocalVoiceOptions agent={agent} editable={editable} />
+      <LocalVoiceOptions agent={agent} editable={editable} speed={speed} />
     </Card>
   );
 }
 
-/** The one local voice picker, including samples, both here and in workspace settings. */
-export function LocalVoiceOptions({ agent, editable }: { agent: Agent; editable: boolean }) {
-  const { t, i18n } = useTranslation();
+/** Adjust only an audition, never a live track. Keep the WAV reusable when the speed changes. */
+export function usePreviewSpeed(speed: CallSpeechSpeed) {
+  const element = useRef<HTMLAudioElement | null>(null);
+  const latest = useRef(speed);
+  const attach = useCallback((audio: HTMLAudioElement) => {
+    element.current = audio;
+    audio.preservesPitch = true;
+    audio.defaultPlaybackRate = latest.current;
+    audio.playbackRate = latest.current;
+  }, []);
+  useLayoutEffect(() => {
+    latest.current = speed;
+    if (element.current) attach(element.current);
+  }, [speed, attach]);
+  return { element, attach };
+}
+
+function useLocalSample(speed: CallSpeechSpeed) {
+  const { i18n } = useTranslation();
   const { org } = useOrg();
   const api = useApi();
+  const { element, attach } = usePreviewSpeed(speed);
+  const [playing, setPlaying] = useState<string | null>(null);
+  useEffect(
+    () => () => {
+      element.current?.pause();
+      element.current = null;
+    },
+    [element],
+  );
+  const play = (id: string) => {
+    element.current?.pause();
+    element.current = null;
+    if (playing === id) return setPlaying(null);
+    stopVoicePlayback();
+    const el = new Audio(api.calls.voicePreviewUrl(org.id, id, previewLang(i18n.language)));
+    const finish = () => {
+      if (element.current !== el) return;
+      element.current = null;
+      setPlaying(null);
+    };
+    el.onended = el.onerror = finish;
+    attach(el);
+    setPlaying(id);
+    void el.play().catch(finish);
+  };
+  return { play, playing };
+}
+
+/** A local illustration before saving, without setting any agent's voice. */
+export function LocalSpeedSample({ agent, speed }: { agent?: Agent; speed: CallSpeechSpeed }) {
+  const { t } = useTranslation();
+  const { org } = useOrg();
+  const voices = useCallVoices(org.id);
+  const { play, playing } = useLocalSample(speed);
+  const selected = listedVoiceId(voices.data ?? [], agent?.voiceId);
+  const id = (voices.data?.find((v) => v.id === selected) ?? voices.data?.[0])?.id;
+  if (!id) return null;
+  return (
+    <SettingRow title={t("callAudio.localSample")}>
+      <Button size="sm" icon={playing ? "pause" : "play"} onClick={() => play(id)}>
+        {playing ? t("agentPage.voice.stop") : t("callAudio.sample")}
+      </Button>
+    </SettingRow>
+  );
+}
+
+/** The one local voice picker, including samples, both here and in workspace settings. */
+export function LocalVoiceOptions({
+  agent,
+  editable,
+  speed = 1,
+}: {
+  agent: Agent;
+  editable: boolean;
+  speed?: CallSpeechSpeed;
+}) {
+  const { t } = useTranslation();
+  const { org } = useOrg();
   const voices = useCallVoices(org.id);
   const update = useUpdateAgent(org.id, agent.id);
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState<string | null>(null);
+  const { play, playing } = useLocalSample(speed);
   const names = useMemo(() => voiceNames(voices.data ?? [], CALL_VOICE_WORDS), [voices.data]);
-  useEffect(() => () => audio.current?.pause(), []);
   const current = listedVoiceId(voices.data ?? [], agent.voiceId);
   const label = (id: string) => {
     const v = names.get(id);
     if (!v) return "";
     const word = t(`call.voiceWords.${v.word as (typeof CALL_VOICE_WORDS)[number]}`);
     return v.n === null ? word : t("call.voiceNumbered", { word, n: v.n });
-  };
-  const play = (id: string) => {
-    audio.current?.pause();
-    if (playing === id) return setPlaying(null);
-    stopVoicePlayback();
-    const el = new Audio(api.calls.voicePreviewUrl(org.id, id, previewLang(i18n.language)));
-    el.onended = () => setPlaying(null);
-    el.onerror = () => setPlaying(null);
-    audio.current = el;
-    setPlaying(id);
-    void el.play().catch(() => setPlaying(null));
   };
   return (
     <>

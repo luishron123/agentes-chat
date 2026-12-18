@@ -7,6 +7,7 @@ import {
   type CallAudioProvider,
   type CallAudioSettings,
   type CallAudioSupport,
+  type CallSpeechSpeed,
   callKeys,
   isCallVoice,
   LIVE_VOICES,
@@ -38,8 +39,9 @@ import { AgentAvatar } from "@/components/AgentAvatar";
 import { ErrorState, LoadingList } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
 import { useToast } from "@/lib/toast";
+import { SpeedField } from "./CallSpeed";
 import { CallVoiceSample } from "./CallVoiceSample";
-import { LocalVoiceOptions } from "./VoiceCallsCard";
+import { LocalSpeedSample, LocalVoiceOptions } from "./VoiceCallsCard";
 
 type Page = "calls" | "agents" | "messages";
 type Selection = CallAudioMode | "inherit";
@@ -114,7 +116,7 @@ export function CallVoiceSettings({ support, children }: { support: CallAudioSup
             <div className="voice-setup">
               <Card aria-label={t("callAudio.defaults")} className="voice-card">
                 <CardHeader icon="call" title={t("callAudio.defaults")} subtitle={t("callAudio.independent")} />
-                <ModeEditor data={data} commit={commit} busy={busy} />
+                <ModeEditor canSpeed={support.speechSpeed} data={data} commit={commit} busy={busy} />
               </Card>
               <Card aria-label={t("callAudio.local")} className="voice-card">
                 <CardHeader icon="volume" title={t("callAudio.local")} />
@@ -126,7 +128,7 @@ export function CallVoiceSettings({ support, children }: { support: CallAudioSup
               </Card>
             </div>
           ) : (
-            <AgentChoices data={data} commit={commit} busy={busy} />
+            <AgentChoices canSpeed={support.speechSpeed} data={data} commit={commit} busy={busy} />
           )}
         </Locked>
       )}
@@ -134,7 +136,17 @@ export function CallVoiceSettings({ support, children }: { support: CallAudioSup
   );
 }
 
-function AgentChoices({ data, commit, busy }: { data: CallAudioSettings; commit: Commit; busy: boolean }) {
+function AgentChoices({
+  data,
+  commit,
+  busy,
+  canSpeed,
+}: {
+  data: CallAudioSettings;
+  commit: Commit;
+  busy: boolean;
+  canSpeed?: boolean;
+}) {
   const { org } = useOrg();
   const { t } = useTranslation();
   const list = useAgents(org.id);
@@ -164,12 +176,13 @@ function AgentChoices({ data, commit, busy }: { data: CallAudioSettings; commit:
           })}
         />
       </Field>
-      <ModeEditor key={selected.id} data={data} agent={selected} commit={commit} busy={busy} />
+      <ModeEditor key={selected.id} canSpeed={canSpeed} data={data} agent={selected} commit={commit} busy={busy} />
     </Card>
   );
 }
 
 function ModeEditor({
+  canSpeed,
   data,
   agent,
   commit,
@@ -177,11 +190,17 @@ function ModeEditor({
 }: {
   data: CallAudioSettings;
   agent?: Agent;
+  canSpeed?: boolean;
   commit: Commit;
   busy: boolean;
 }) {
   const { t } = useTranslation();
   const current = agent ? data.agents.find((a) => a.agentId === agent.id) : undefined;
+  const standardSpeed = data.speed ?? 1;
+  const savedSpeed = agent ? (current?.speed ?? null) : standardSpeed;
+  const [draftSpeed, setSpeed] = useState<CallSpeechSpeed | null>();
+  const speed = draftSpeed === undefined ? savedSpeed : draftSpeed;
+  const effective = canSpeed ? (speed ?? standardSpeed) : 1;
   const saved: Selection = agent ? (current?.mode ?? "inherit") : data.mode;
   const [draft, setDraft] = useState<Selection | null>(null);
   const [different, setDifferent] = useState<string | null>(null);
@@ -190,9 +209,15 @@ function ModeEditor({
   const keyReady = mode === "standard" || data.configured.includes(mode);
   const original = mode === "standard" ? "" : agent ? (current?.voices[mode] ?? "") : (data.voices[mode] ?? "");
   const voice = different ?? original;
-  const selected = mode === "standard" ? "" : choice === "inherit" ? data.voices[mode] : voice || data.voices[mode];
+  const selected =
+    mode === "standard"
+      ? ""
+      : choice === "inherit" && saved !== "inherit"
+        ? data.voices[mode]
+        : voice || data.voices[mode];
   const valid = choice === "inherit" || mode === "standard" || !!(keyReady && selected && isCallVoice(mode, selected));
-  const dirty = choice !== saved || (mode !== "standard" && choice !== "inherit" && voice !== original);
+  const voiceChanged = choice !== saved || (mode !== "standard" && choice !== "inherit" && voice !== original);
+  const dirty = voiceChanged || (canSpeed && speed !== savedSpeed);
   const label = (id: CallAudioMode) => (id === "standard" ? t("callAudio.standard") : engines[id]);
   const info =
     mode === "standard"
@@ -207,12 +232,19 @@ function ModeEditor({
         ? {
             action: "agent",
             agentId: agent.id,
+            ...(canSpeed ? { speed } : {}),
             mode: choice === "inherit" ? null : mode,
-            voice: choice === "inherit" || mode === "standard" ? null : voice || null,
+            ...(voiceChanged ? { voice: choice === "inherit" || mode === "standard" ? null : voice || null } : {}),
           }
-        : { action: "default", mode, ...(mode === "standard" ? {} : { voice }) },
+        : {
+            action: "default",
+            mode,
+            ...(mode === "standard" ? {} : { voice }),
+            ...(canSpeed ? { speed: effective } : {}),
+          },
     );
     if (ok) {
+      setSpeed(undefined);
       setDraft(null);
       setDifferent(null);
     }
@@ -257,6 +289,7 @@ function ModeEditor({
             />
           </Field>
         )}
+        {canSpeed && <SpeedField value={speed} set={setSpeed} inherit={agent ? standardSpeed : undefined} />}
       </div>
       <SettingNote icon="info" live>
         {info}
@@ -289,12 +322,15 @@ function ModeEditor({
         </>
       )}
       {mode !== "standard" && keyReady && data.revision && selected && isCallVoice(mode, selected) && (
-        <CallVoiceSample provider={mode} voice={selected} revision={data.revision} busy={busy} />
+        <CallVoiceSample speed={effective} provider={mode} voice={selected} revision={data.revision} busy={busy} />
+      )}
+      {canSpeed && mode === "standard" && (!agent || voiceChanged) && (
+        <LocalSpeedSample agent={agent} speed={effective} />
       )}
       {dirty && (
         <div className="ac-acts">
           <Button variant="primary" disabled={!valid} loading={busy} onClick={() => void apply()}>
-            {mode !== "standard" && choice !== "inherit"
+            {voiceChanged && mode !== "standard" && choice !== "inherit"
               ? t("callAudio.activate", { model: label(mode) })
               : t("common.save")}
           </Button>
@@ -303,15 +339,16 @@ function ModeEditor({
             onClick={() => {
               setDraft(null);
               setDifferent(null);
+              setSpeed(undefined);
             }}
           >
             {t("common.cancel")}
           </Button>
         </div>
       )}
-      {agent && mode === "standard" && !dirty && (
+      {agent && mode === "standard" && !voiceChanged && (
         <Section title={t("callAudio.synthesis")}>
-          <LocalVoiceOptions agent={agent} editable />
+          <LocalVoiceOptions agent={agent} editable={!busy} speed={effective} />
         </Section>
       )}
     </div>

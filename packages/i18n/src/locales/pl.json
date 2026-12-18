@@ -10,6 +10,13 @@
     "transcriptOnly": "Tylko transkrypcja. Brak podsumowania rozmowy."
   },
   "callAudio": {
+    "speed": "Tempo mowy",
+    "savedSpeed": "{{speed}} (zapisane)",
+    "currentSpeed": "Tempo mowy, {{speed}}",
+    "namedSpeed": "{{name}} · {{speed}}",
+    "speedFailed": "Nie udało się zmienić tempa. Otwórz menu i spróbuj ponownie.",
+    "roomSpeed": "Dla wszystkich, tylko podczas tej rozmowy.",
+    "localSample": "Odsłuch lokalnego głosu",
     "title": "Ustawienia głosu",
     "calls": "Połączenia",
     "agents": "Według agenta",

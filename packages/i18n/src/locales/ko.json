@@ -10,6 +10,13 @@
     "transcriptOnly": "대화록만 있습니다. 이 통화에는 요약이 없습니다."
   },
   "callAudio": {
+    "speed": "말하기 속도",
+    "savedSpeed": "{{speed}} (저장됨)",
+    "currentSpeed": "말하기 속도, {{speed}}",
+    "namedSpeed": "{{name}} · {{speed}}",
+    "speedFailed": "속도를 바꾸지 못했어요. 메뉴를 열고 다시 시도하세요.",
+    "roomSpeed": "이 통화에서만 모두에게 적용됩니다.",
+    "localSample": "로컬 음성 미리 듣기",
     "title": "음성 설정",
     "calls": "통화",
     "agents": "에이전트별",

@@ -10,6 +10,13 @@
     "transcriptOnly": "Alleen transcript. Er is geen samenvatting beschikbaar."
   },
   "callAudio": {
+    "speed": "Spreeksnelheid",
+    "savedSpeed": "{{speed}} (opgeslagen)",
+    "currentSpeed": "Spreeksnelheid, {{speed}}",
+    "namedSpeed": "{{name}} · {{speed}}",
+    "speedFailed": "Kan de snelheid niet wijzigen. Open het menu en probeer het opnieuw.",
+    "roomSpeed": "Geldt voor iedereen, alleen in dit gesprek.",
+    "localSample": "Lokale stem beluisteren",
     "title": "Steminstellingen",
     "calls": "Gesprekken",
     "agents": "Per agent",

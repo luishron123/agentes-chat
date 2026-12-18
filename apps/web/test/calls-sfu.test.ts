@@ -11,6 +11,20 @@ import type { CallMember } from "@agenteschat/client/lib/call-store";
 import { type CallMedia, CallMediaError, type CallMediaHandlers } from "../src/calls/media";
 import { connectSfu } from "../src/calls/media-sfu";
 
+test("only a live agent with complete compatible attributes has room speed controls", async () => {
+  const { memberOf } = await import("../src/calls/media-room");
+  const revision = crypto.randomUUID();
+  const attributes = { speedRevision: revision, savedSpeed: "1", speechSpeed: "1.2" };
+  const read = (identity: string, attrs: Record<string, string>) =>
+    memberOf({ identity, attributes: attrs } as never)?.speechSpeed;
+  expect(read("a:ada", attributes)).toEqual({ revision, saved: 1, value: 1.2 });
+  expect(read("u:person", attributes)).toBeUndefined();
+  expect(read("a:ada", {})).toBeUndefined();
+  expect(read("a:ada", { ...attributes, speechSpeed: "1.21" })).toBeUndefined();
+  expect(read("a:ada", { ...attributes, speedRevision: "bad" })).toBeUndefined();
+  expect(read("a:ada", { ...attributes, savedSpeed: "-1" })).toBeUndefined();
+});
+
 class FakeMediaTrack {
   enabled = true;
   stopped = false;

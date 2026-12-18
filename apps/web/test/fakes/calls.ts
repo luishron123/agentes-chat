@@ -12,6 +12,7 @@ import type {
   CallJoinRoom,
   CallRecapCard,
   CallRecordingView,
+  CallSpeechSpeed,
   CallsApi,
   CallTranscriptItem,
   CallView,
@@ -136,6 +137,7 @@ export function createFakeCalls(
     audioSettings: async () =>
       calls().settings ?? {
         mode: "standard",
+        speed: 1,
         revision: null,
         configured: [],
         agents: [],
@@ -155,15 +157,24 @@ export function createFakeCalls(
       } else if (change.action === "default") {
         record("calls.audioMode", change.mode, change.voice);
         next.mode = change.mode;
+        if (change.speed !== undefined) next.speed = change.speed;
         if (change.voice && change.mode !== "standard") next.voices[change.mode] = change.voice;
       } else {
         record("calls.agentAudio", change.agentId, change.mode, change.voice);
+        const prior = next.agents.find((a) => a.agentId === change.agentId);
+        const speed = change.speed === undefined ? prior?.speed : (change.speed ?? undefined);
         next.agents = next.agents.filter((a) => a.agentId !== change.agentId);
-        if (change.mode)
+        if (change.mode || speed)
           next.agents.push({
             agentId: change.agentId,
             mode: change.mode,
-            voices: change.voice ? { [change.mode]: change.voice } : {},
+            speed,
+            voices:
+              change.voice === undefined && prior?.mode === change.mode
+                ? prior.voices
+                : change.voice && change.mode
+                  ? { [change.mode]: change.voice }
+                  : {},
           });
       }
       calls().settings = next;
@@ -244,6 +255,11 @@ export function createFakeCalls(
       const call = find(callId);
       return set(call, { participants: call.participants.filter((p) => !(p.kind === "agent" && p.id === agentId)) });
     },
+    setSpeechSpeed: async (_orgId, callId, agentId, speed, revision) => {
+      record("calls.setSpeechSpeed", callId, agentId, speed, revision);
+      const apply = fakeSpeedChanges.get(client);
+      if (!apply?.(callId, agentId, speed, revision)) throw new ApiError(409, "call.speed_changed", "changed");
+    },
     quietAgent: async (_orgId, callId, agentId, quiet) => {
       record("calls.quietAgent", callId, agentId, quiet);
       return find(callId);
@@ -318,6 +334,11 @@ export function createFakeCalls(
   return client;
 }
 
+const fakeSpeedChanges = new WeakMap<
+  CallsApi,
+  (id: string, agent: string, speed: CallSpeechSpeed, revision: string) => boolean
+>();
+
 const fakeRooms = new WeakMap<CallsApi, { calls: () => FakeVoiceCalls; me: () => string }>();
 
 /** What each test's media did on this device: who it turned down ("Mute for me"). */
@@ -343,6 +364,14 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
     let hands = { ...room.hands };
     let following = false;
     let sharing: boolean | undefined;
+    const speeds = new Map<string, NonNullable<CallMember["speechSpeed"]>>();
+    if (calls?.support?.speechSpeed) {
+      for (const p of call.participants) {
+        if (p.kind !== "agent" || p.state !== "in") continue;
+        const saved = calls.settings?.agents.find((a) => a.agentId === p.id)?.speed ?? calls.settings?.speed ?? 1;
+        speeds.set(p.id, { value: saved, saved, revision: crypto.randomUUID() });
+      }
+    }
     const members = (): CallMember[] =>
       call.participants
         .filter((p) => p.state === "in")
@@ -356,6 +385,7 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
             micOn: !room.micOff?.includes(identity),
             cameraOn:
               p.kind === "agent" ? !room.cameraOff?.includes(identity) : (room.camera?.includes(identity) ?? false),
+            speechSpeed: p.kind === "agent" ? speeds.get(p.id) : undefined,
             audioProvider: p.kind === "agent" ? calls?.agentVoice : undefined,
             screenOn: (p.id === fake?.me() ? sharing : undefined) ?? room.screens?.includes(identity) ?? false,
             followingScreen: p.id === fake?.me() && following,
@@ -365,6 +395,14 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
             quiet: room.quiet?.includes(identity) ?? false,
           };
         });
+    const applySpeed = (id: string, agent: string, speed: CallSpeechSpeed, revision: string) => {
+      const target = speeds.get(agent);
+      if (!target || id !== call.id || target.revision !== revision) return false;
+      speeds.set(agent, { ...target, value: speed, revision: crypto.randomUUID() });
+      on.members(members());
+      return true;
+    };
+    fakeSpeedChanges.set(api.calls, applySpeed);
     queueMicrotask(() => {
       on.members(members());
       for (const caption of room.captions ?? []) on.caption(caption);
@@ -434,7 +472,9 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
         else delete hands[mine];
         on.members(members());
       },
-      disconnect: () => {},
+      disconnect: () => {
+        if (fakeSpeedChanges.get(api.calls) === applySpeed) fakeSpeedChanges.delete(api.calls);
+      },
     };
   };
 }

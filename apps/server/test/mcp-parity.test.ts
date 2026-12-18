@@ -729,6 +729,7 @@ const APP_ONLY: Record<string, string> = {
   "POST /calls/:callId/people": AT_THE_DEVICE,
   "DELETE /calls/:callId/agents/:agentId": AT_THE_DEVICE,
   "POST /calls/:callId/agents/:agentId/quiet": AT_THE_DEVICE,
+  "POST /calls/:callId/agents/:agentId/speed": AT_THE_DEVICE,
   "DELETE /calls/:callId/people/:userId": AT_THE_DEVICE,
   "POST /calls/:callId/people/:userId/mute": AT_THE_DEVICE,
   "POST /calls/:callId/recordings": AT_THE_DEVICE,

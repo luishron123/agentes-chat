@@ -10,6 +10,13 @@
     "transcriptOnly": "Yalnızca döküm var. Bu görüşmenin özeti yok."
   },
   "callAudio": {
+    "speed": "Konuşma hızı",
+    "savedSpeed": "{{speed}} (kayıtlı)",
+    "currentSpeed": "Konuşma hızı, {{speed}}",
+    "namedSpeed": "{{name}} · {{speed}}",
+    "speedFailed": "Hız değiştirilemedi. Menüyü açıp yeniden deneyin.",
+    "roomSpeed": "Yalnızca bu aramadaki herkes için geçerlidir.",
+    "localSample": "Yerel ses önizlemesi",
     "title": "Ses ayarları",
     "calls": "Aramalar",
     "agents": "Aracıya göre",

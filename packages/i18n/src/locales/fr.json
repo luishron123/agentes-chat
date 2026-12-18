@@ -10,6 +10,13 @@
     "transcriptOnly": "Transcription seule. Aucun résumé disponible pour cet appel."
   },
   "callAudio": {
+    "speed": "Débit de parole",
+    "savedSpeed": "{{speed}} (enregistré)",
+    "currentSpeed": "Débit de parole, {{speed}}",
+    "namedSpeed": "{{name}} · {{speed}}",
+    "speedFailed": "Impossible de modifier le débit. Rouvrez le menu et réessayez.",
+    "roomSpeed": "Pour tout le monde, uniquement pendant cet appel.",
+    "localSample": "Écouter la voix locale",
     "title": "Paramètres vocaux",
     "calls": "Appels",
     "agents": "Par agent",

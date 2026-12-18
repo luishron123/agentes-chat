@@ -20,12 +20,18 @@ export const Voice: StoryObj = { ...settingsScreen(`/org/${ORG_ID}/settings/voic
 
 const live = () =>
   fakeVoiceCalls({
-    support: { providers: ["gemini"], speechModel: "Kokoro v1.0", transcriptionModel: "Parakeet TDT 0.6B v3" },
+    support: {
+      providers: ["gemini"],
+      speechSpeed: true,
+      speechModel: "Kokoro v1.0",
+      transcriptionModel: "Parakeet TDT 0.6B v3",
+    },
     settings: {
       mode: "gemini",
       configured: ["gemini"],
       voices: { gemini: "Kore", openai: "marin" },
       revision: "sample",
+      speed: 1.1,
       agents: [],
     },
   });

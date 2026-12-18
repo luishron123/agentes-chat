@@ -10,6 +10,13 @@
     "transcriptOnly": "Solo trascrizione. Nessun riepilogo per questa chiamata."
   },
   "callAudio": {
+    "speed": "Velocità della voce",
+    "savedSpeed": "{{speed}} (salvata)",
+    "currentSpeed": "Velocità della voce, {{speed}}",
+    "namedSpeed": "{{name}} · {{speed}}",
+    "speedFailed": "Impossibile cambiare velocità. Apri il menu e riprova.",
+    "roomSpeed": "Per tutti, solo per questa chiamata.",
+    "localSample": "Anteprima della voce locale",
     "title": "Impostazioni vocali",
     "calls": "Chiamate",
     "agents": "Per agente",

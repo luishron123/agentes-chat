@@ -9,6 +9,12 @@ export const CALL_AUDIO_MODES = ["standard", ...CALL_AUDIO_PROVIDERS] as const;
 export type CallAudioProvider = (typeof CALL_AUDIO_PROVIDERS)[number];
 export type CallAudioMode = (typeof CALL_AUDIO_MODES)[number];
 
+/** Relative to each agent's normal call voice. Voice notes have their own player. */
+export const CALL_SPEECH_SPEEDS = [0.9, 1, 1.1, 1.2, 1.3, 1.5] as const;
+export type CallSpeechSpeed = (typeof CALL_SPEECH_SPEEDS)[number];
+export const isCallSpeechSpeed = (value: unknown): value is CallSpeechSpeed =>
+  CALL_SPEECH_SPEEDS.some((speed) => speed === value);
+
 /** A small preset list, first entry is the default. ElevenLabs voices belong to the connected account. */
 export const LIVE_VOICES: Record<Exclude<CallAudioProvider, "elevenlabs">, readonly string[]> = {
   gemini: [

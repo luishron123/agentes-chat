@@ -1,4 +1,4 @@
-import type { CallAudioProvider } from "@agenteschat/providers/call-voices";
+import type { CallAudioProvider, CallSpeechSpeed } from "@agenteschat/providers/call-voices";
 import { enc, type Requester } from "../api/http";
 import { withoutTrailingSlashes } from "../lib/server";
 import type {
@@ -54,6 +54,14 @@ export interface CallsApi {
   /** Rings a person into the call on every device of theirs (added to the channel first when I may add them). */
   invitePerson(orgId: string, callId: string, userId: string): Promise<CallView>;
   removeAgent(orgId: string, callId: string, agentId: string): Promise<CallView>;
+  /** Change how fast one agent speaks for everyone in this call, against the last observed room revision. */
+  setSpeechSpeed(
+    orgId: string,
+    callId: string,
+    agentId: string,
+    speed: CallSpeechSpeed,
+    revision: string,
+  ): Promise<void>;
   /** Stops an agent speaking in the call for everyone (it still listens and answers in the chat), or lets it speak. */
   quietAgent(orgId: string, callId: string, agentId: string, quiet: boolean): Promise<CallView>;
   /** Takes a person out of the call (owners and admins). */
@@ -107,6 +115,8 @@ export function createCallsApi(request: Requester, options: { base?: string } = 
     invitePerson: (orgId, callId, userId) => request<CallView>(`${call(orgId, callId)}/people`, { json: { userId } }),
     removeAgent: (orgId, callId, agentId) =>
       request<CallView>(`${call(orgId, callId)}/agents/${enc(agentId)}`, { method: "DELETE" }),
+    setSpeechSpeed: (orgId, callId, agentId, speed, revision) =>
+      request<void>(`${call(orgId, callId)}/agents/${enc(agentId)}/speed`, { json: { speed, revision } }),
     quietAgent: (orgId, callId, agentId, quiet) =>
       request<CallView>(`${call(orgId, callId)}/agents/${enc(agentId)}/quiet`, { json: { quiet } }),
     removePerson: (orgId, callId, userId) =>

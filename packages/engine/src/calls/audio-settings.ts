@@ -4,7 +4,9 @@ import {
   CALL_AUDIO_PROVIDERS,
   type CallAudioMode,
   type CallAudioProvider,
+  type CallSpeechSpeed,
   elevenVoices,
+  isCallSpeechSpeed,
   isCallVoice,
   LIVE_VOICES,
 } from "@agenteschat/providers";
@@ -14,7 +16,7 @@ import { openSecret, sealSecret } from "../crypto";
 import { ConflictError, ValidationError } from "../errors";
 import { requireChangePermission, requirePermission } from "../organizations";
 
-export { CALL_AUDIO_MODES, CALL_AUDIO_PROVIDERS } from "@agenteschat/providers";
+export { CALL_AUDIO_MODES, CALL_AUDIO_PROVIDERS, CALL_SPEECH_SPEEDS } from "@agenteschat/providers";
 
 const { callAudioSettings, calls } = schema;
 const aad = (orgId: string, revision: string) => `call-audio|${orgId}|${revision}`;
@@ -22,10 +24,12 @@ const refused = () => new ConflictError("Reopen the call settings first", "call_
 const missing = () => new ValidationError("Set up a voice and a key for this provider", "call_audio_incomplete");
 type Voices = Partial<Record<CallAudioProvider, string>>;
 interface Choice {
+  speed?: CallSpeechSpeed;
   mode: CallAudioMode | null;
   voices: Voices;
 }
 interface Preferences {
+  speed?: CallSpeechSpeed;
   mode: CallAudioMode;
   profileRevision?: string;
   voices: Voices;
@@ -39,8 +43,14 @@ interface Snapshot {
 export type CallAudioChange = { revision: string | null } & (
   | { action: "key"; provider: CallAudioProvider; apiKey: string }
   | { action: "remove"; provider: CallAudioProvider }
-  | { action: "default"; mode: CallAudioMode; voice?: string }
-  | { action: "agent"; agentId: string; mode: CallAudioMode | null; voice?: string | null }
+  | { action: "default"; mode: CallAudioMode; voice?: string; speed?: CallSpeechSpeed }
+  | {
+      action: "agent";
+      agentId: string;
+      mode: CallAudioMode | null;
+      voice?: string | null;
+      speed?: CallSpeechSpeed | null;
+    }
 );
 export type CallAudioProfile = { provider: CallAudioProvider; revision: string };
 const defaults = (): Preferences => ({
@@ -52,6 +62,7 @@ const defaults = (): Preferences => ({
 const view = ({ prefs, revision }: Snapshot) => ({
   revision,
   mode: prefs.mode,
+  speed: prefs.speed ?? 1,
   voices: prefs.voices,
   agents: Object.entries(prefs.agents).map(([agentId, choice]) => ({ agentId, ...choice })),
   configured: CALL_AUDIO_PROVIDERS.filter((p) => !!prefs.keys[p]),
@@ -75,6 +86,12 @@ function apply(prefs: Preferences, input: CallAudioChange) {
     else prefs.keys[p] = input.apiKey;
     return;
   }
+  if (
+    input.speed !== undefined &&
+    !(input.action === "agent" && input.speed === null) &&
+    !isCallSpeechSpeed(input.speed)
+  )
+    throw new ValidationError("Invalid speech speed");
   const mode = input.mode ?? prefs.mode;
   if (mode !== "standard") {
     if (!prefs.keys[mode] || (input.voice != null && !isCallVoice(mode, input.voice))) throw missing();
@@ -85,19 +102,21 @@ function apply(prefs: Preferences, input: CallAudioChange) {
       if (!prefs.voices[mode]) throw missing();
     }
     prefs.mode = mode;
+    if (input.speed !== undefined) prefs.speed = input.speed;
   } else {
-    if (input.mode === null && input.voice == null) {
-      // Following the workspace again clears any old voice, including for a future model switch.
-      delete prefs.agents[input.agentId];
-      return;
-    }
-    const choice = prefs.agents[input.agentId] ?? { mode: null, voices: {} };
+    // Voice and speed follow the workspace independently. Older clients omit speed.
+    const choice: Choice = prefs.agents[input.agentId] ?? { mode: null, voices: {} };
+    const speedOnly = input.speed !== undefined && input.voice === undefined && choice.mode === input.mode;
     choice.mode = input.mode;
-    if (mode !== "standard" && input.voice !== undefined) {
+    if (input.speed === null) delete choice.speed;
+    else if (input.speed !== undefined) choice.speed = input.speed;
+    if (!speedOnly && input.mode === null && input.voice == null) choice.voices = {};
+    else if (mode !== "standard" && input.voice !== undefined) {
       if (input.voice === null) delete choice.voices[mode];
       else choice.voices[mode] = input.voice;
     }
-    if (choice.mode === null && !Object.keys(choice.voices).length) delete prefs.agents[input.agentId];
+    if (choice.mode === null && choice.speed === undefined && !Object.keys(choice.voices).length)
+      delete prefs.agents[input.agentId];
     else prefs.agents[input.agentId] = choice;
     if (mode !== "standard" && !selectedVoice(prefs, input.agentId, mode)) throw missing();
   }
@@ -131,7 +150,15 @@ export function createCallAudioSettings(db: Database, wrappers: KeyWrapper[]) {
     for (const id of ids) if (!active.has(id)) delete snapshot.prefs.agents[id];
     return snapshot;
   };
+  const playback = async (orgId: string, agentId: string) => {
+    const { prefs, revision } = await read(orgId);
+    const provider = current(prefs, agentId);
+    const audio: CallAudioProfile | undefined =
+      revision && provider !== "standard" ? { provider, revision: prefs.profileRevision ?? revision } : undefined;
+    return { audio, speed: prefs.agents[agentId]?.speed ?? prefs.speed ?? 1 };
+  };
   return {
+    playback,
     async view(orgId: string, userId: string) {
       await requirePermission(db, userId, orgId, "administrator");
       return view(await currentSettings(orgId));
@@ -222,11 +249,7 @@ export function createCallAudioSettings(db: Database, wrappers: KeyWrapper[]) {
       );
     },
     async profile(orgId: string, agentId: string): Promise<CallAudioProfile | undefined> {
-      const { prefs, revision } = await read(orgId);
-      const provider = current(prefs, agentId);
-      return revision && provider !== "standard"
-        ? { provider, revision: prefs.profileRevision ?? revision }
-        : undefined;
+      return (await playback(orgId, agentId)).audio;
     },
     /** Register before resolving the key, so deletion also cancels an in-flight request on this server. */
     watch(orgId: string, provider: CallAudioProvider, signal?: AbortSignal) {

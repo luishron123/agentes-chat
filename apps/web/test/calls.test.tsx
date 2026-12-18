@@ -1489,6 +1489,53 @@ describe("who is in a call", () => {
   });
 });
 
+test("a quick speed change is confirmed by the room, never saved as the agent's new default", async () => {
+  const state = withCall(seedState());
+  if (!state.voiceCalls) throw new Error("missing call");
+  state.voiceCalls.support = { providers: [], speechSpeed: true };
+  state.voiceCalls.settings = {
+    mode: "standard",
+    speed: 1.1,
+    revision: "cfg",
+    configured: [],
+    voices: {},
+    agents: [{ agentId: ADA_ID, mode: null, voices: {}, speed: 1.2 }],
+  };
+  await open(state);
+  await click(screen().getByRole("button", { name: "Entrar" }));
+  let menu = await openMenu("Velocidade da fala, 1,2×");
+  expect(within(menu).getAllByRole("menuitemradio")).toHaveLength(6);
+  expect(within(menu).getByText(/Vale para todos/)).toBeTruthy();
+  await click(within(menu).getByRole("menuitemradio", { name: "1,5×" }));
+  menu = await openMenu("Velocidade da fala, 1,5×");
+  await click(within(menu).getByRole("menuitemradio", { name: /1,2×.*salva/ }));
+  const requests = state.calls.filter((c) => c.method === "calls.setSpeechSpeed");
+  expect(requests.map((c) => c.args.slice(0, 3))).toEqual([
+    ["call-eng", ADA_ID, 1.5],
+    ["call-eng", ADA_ID, 1.2],
+  ]);
+  expect(requests[0]?.args[3]).not.toBe(requests[1]?.args[3]);
+  expect(state.voiceCalls.settings.agents[0]?.speed).toBe(1.2);
+});
+
+test("a group speed menu targets only the selected agent and excludes people", async () => {
+  const state = withCall(seedState(), {}, [ADA_ID, ATLAS_ID], ["u-joao"]);
+  if (!state.voiceCalls) throw new Error("missing call");
+  state.voiceCalls.support = { providers: ["gemini"], speechSpeed: true };
+  await open(state);
+  await click(screen().getByRole("button", { name: "Entrar" }));
+  const menu = await openMenu("Velocidade da fala");
+  expect(within(menu).queryByText(/João/)).toBeNull();
+  await click(within(menu).getByRole("menuitem", { name: /Ada.*1×/ }));
+  await click(screen().getByRole("menuitemradio", { name: "0,9×" }));
+  expect(state.calls.filter((c) => c.method === "calls.setSpeechSpeed").map((c) => c.args.slice(0, 3))).toEqual([
+    ["call-eng", ADA_ID, 0.9],
+  ]);
+  const changed = await openMenu("Velocidade da fala");
+  expect(within(changed).getByRole("menuitem", { name: /Ada.*0,9×/ })).toBeTruthy();
+  expect(within(changed).getByRole("menuitem", { name: /Atlas.*1×/ })).toBeTruthy();
+});
+
 test("only the speaker can opt in from an active screen, disclosure identifies each external voice role", async () => {
   const state = withCall(seedState());
   const me = state.me?.user.id ?? "";

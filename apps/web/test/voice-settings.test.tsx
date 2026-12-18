@@ -180,19 +180,51 @@ describe("optional call models under Voice", () => {
     expect(screen().queryByText("Test transcription")).toBeNull();
   });
 
+  test("save the general speed, override just one agent and reset without choosing a different voice", async () => {
+    const state = await go({ voiceCalls: fakeVoiceCalls({ support: { ...support, speechSpeed: true } }) });
+    const speed = "Velocidade da fala";
+    const save = () => click(screen().getByRole("button", { name: "Salvar" }));
+    await choose(speed, /^1,2×$/);
+    expect(state.voiceCalls?.settings).toBeUndefined();
+    await save();
+    expect(state.voiceCalls?.settings).toMatchObject({ speed: 1.2, mode: "standard", agents: [] });
+    await click(screen().getByRole("radio", { name: "Por agente" }));
+    expect(screen().getByRole("combobox", { name: speed }).textContent).toContain("1,2×");
+    await choose(speed, /^1,5×$/);
+    await save();
+    expect(state.voiceCalls?.settings?.agents).toMatchObject([{ speed: 1.5, mode: null }]);
+    await choose(speed, /^0,9×$/);
+    await click(screen().getByRole("button", { name: "Cancelar" }));
+    expect(screen().getByRole("combobox", { name: speed }).textContent).toContain("1,5×");
+    await choose(speed, /Usar padrão/);
+    await save();
+    expect(state.voiceCalls?.settings).toMatchObject({ speed: 1.2, agents: [] });
+    expect(state.calls.some((c) => c.method === "calls.audioSample")).toBe(false);
+  });
+
+  test("an older voice service leaves the optional speed field out", async () => {
+    await go({ voiceCalls: fakeVoiceCalls({ support }) });
+    expect(screen().queryByRole("combobox", { name: "Velocidade da fala" })).toBeNull();
+  });
+
   test("samples are opt-in, stop on a voice switch and can be replayed without charging twice", async () => {
     const realAudio = globalThis.Audio;
     const stopped: string[] = [];
+    const played: { playbackRate: number; preservesPitch: boolean }[] = [];
     globalThis.Audio = class {
       src = "";
-      play = async () => {};
+      playbackRate = 1;
+      preservesPitch = false;
+      play = async () => {
+        played.push(this);
+      };
       pause = () => stopped.push(this.src);
       removeAttribute = () => {};
     } as unknown as typeof Audio;
     try {
       const state = await go({
         voiceCalls: fakeVoiceCalls({
-          support,
+          support: { ...support, speechSpeed: true },
           settings: {
             mode: "standard",
             configured: ["openai"],
@@ -211,6 +243,11 @@ describe("optional call models under Voice", () => {
       expect(samples().map((c) => c.args)).toEqual([
         [{ provider: "openai", voice: "marin", revision: "rev", lang: "pt", confirm: true }],
       ]);
+      expect(played[0]).toMatchObject({ playbackRate: 1, preservesPitch: true });
+      await choose("Velocidade da fala", /^1,3×$/);
+      expect(played[0]?.playbackRate).toBe(1.3);
+      expect(stopped).toHaveLength(0);
+      expect(samples()).toHaveLength(1);
       await choose("Voz", /^cedar$/);
       expect(stopped).toHaveLength(1);
       expect(stopped[0]).toStartWith("blob:");
@@ -218,6 +255,7 @@ describe("optional call models under Voice", () => {
       await choose("Voz", /^marin$/);
       await click(button("Ouvir de novo"));
       expect(samples()).toHaveLength(2);
+      expect(played.at(-1)?.playbackRate).toBe(1.3);
       await click(screen().getByRole("radio", { name: "Por agente" }));
       expect(stopped).toHaveLength(3);
       expect(state.voiceCalls?.settings?.mode).toBe("standard");

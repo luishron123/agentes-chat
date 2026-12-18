@@ -10,6 +10,13 @@
     "transcriptOnly": "文字起こしのみです。この通話には要約がありません。"
   },
   "callAudio": {
+    "speed": "話す速さ",
+    "savedSpeed": "{{speed}}（保存済み）",
+    "currentSpeed": "話す速さ、{{speed}}",
+    "namedSpeed": "{{name}} · {{speed}}",
+    "speedFailed": "速さを変更できませんでした。メニューを開いてもう一度お試しください。",
+    "roomSpeed": "この通話の参加者全員にのみ適用されます。",
+    "localSample": "ローカル音声の試聴",
     "title": "音声設定",
     "calls": "通話",
     "agents": "エージェント別",

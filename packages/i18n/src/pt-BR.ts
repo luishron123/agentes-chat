@@ -18,6 +18,13 @@ export const ptBR = {
     transcriptOnly: "Só transcrição. Esta chamada não tem resumo disponível.",
   },
   callAudio: {
+    speed: "Velocidade da fala",
+    savedSpeed: "{{speed}} (salva)",
+    currentSpeed: "Velocidade da fala, {{speed}}",
+    namedSpeed: "{{name}} · {{speed}}",
+    speedFailed: "Não deu para mudar a velocidade. Abra o menu e tente de novo.",
+    roomSpeed: "Vale para todos, só nesta chamada.",
+    localSample: "Prévia da voz local",
     title: "Configurações de voz",
     calls: "Chamadas",
     agents: "Por agente",

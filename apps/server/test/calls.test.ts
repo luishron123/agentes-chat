@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { createFakeVoiceService, type FakeVoiceService, VoiceServiceError } from "@agenteschat/adapters";
-import { forgetVoiceConfig } from "@agenteschat/engine";
+import { applyVoiceEvents, forgetVoiceConfig } from "@agenteschat/engine";
 import { CAMERA_SCENES } from "@agenteschat/ui/camera/catalog";
 import { type Browser, browser, createTestServer, seedOrg, signUp, type TestServer } from "./harness";
 
@@ -300,6 +300,65 @@ test("the calls' own model is built from VOICE_REPLY_*: Chat Completions by defa
   ).toEqual({ input: 100, output: 400, cacheRead: 20, cacheWrite: 200 });
 });
 
+test("only an active participant can change one live voice, without overwriting the next call's speed", async () => {
+  const voice = createFakeVoiceService({ audioProfiles: 1, speechSpeed: 1 });
+  voice.setAgentAnswer({ state: "joined" });
+  const { owner, server, orgId, agentId, channelId } = await start(voice);
+  const path = `/api/app/organizations/${orgId}`;
+  const cfg = `${path}/call-audio`;
+  expect(await (await owner(`${path}/calls/available`)).json()).toMatchObject({ audio: { speechSpeed: true } });
+  const save = (speed: unknown) =>
+    owner(cfg, { method: "PUT", json: { revision: null, action: "default", mode: "standard", speed } });
+  expect((await save(1.4)).status).toBe(400);
+  expect((await save("1.2")).status).toBe(400);
+  const settings = await (await save(1.2)).json();
+  expect(settings).toMatchObject({ mode: "standard", speed: 1.2 });
+  const { call } = (await (await callIn(owner, orgId, channelId)).json()) as {
+    call: { id: string; participants: { kind: string; id: string }[] };
+  };
+  const participant = call.participants.find((p) => p.kind === "person");
+  const engine = server.engine.calls;
+  if (!participant || !engine) throw new Error("missing active call");
+  const base = `${path}/calls/${call.id}/agents`;
+  expect((await owner(base, { json: { agentId } })).status).toBe(200);
+  const url = `${base}/${agentId}/speed`;
+  const json = { speed: 1.5, revision: crypto.randomUUID() };
+  expect((await owner(url, { json, origin: "https://evil.example.com" })).status).toBe(403);
+  expect((await owner(url, { json: { ...json, speed: 2 } })).status).toBe(400);
+  expect((await owner(url, { json: { ...json, identity: "u:other" } })).status).toBe(400);
+  expect((await owner(url, { json: { ...json, revision: "invalid" } })).status).toBe(400);
+  const identity = `u:${participant.id}`;
+  await applyVoiceEvents(engine, [
+    {
+      id: crypto.randomUUID(),
+      type: "participant",
+      identity,
+      callId: call.id,
+      joined: true,
+      at: new Date().toISOString(),
+    },
+  ]);
+  expect((await owner(url, { json })).status).toBe(204);
+  expect(voice.speedChanges).toEqual([{ callId: call.id, agentId, identity, ...json }]);
+  voice.setSpeechSpeed = async () => {
+    throw new VoiceServiceError("stale", 409);
+  };
+  expect((await owner(url, { json })).status).toBe(409);
+  expect(await (await owner(cfg)).json()).toEqual(settings);
+  await applyVoiceEvents(engine, [
+    {
+      id: crypto.randomUUID(),
+      type: "participant",
+      identity,
+      callId: call.id,
+      joined: false,
+      at: new Date(Date.now() + 100).toISOString(),
+    },
+  ]);
+  expect([403, 404, 409]).toContain((await owner(url, { json })).status);
+  expect(voice.speedChanges).toHaveLength(1);
+});
+
 test("audio keys require the compatible private service and administrator. Paid modes are a separate explicit change", async () => {
   const { server, owner, orgId, agentId } = await start(
     createFakeVoiceService({ audioProfiles: 1, transcriptionModel: "Test ASR", speechModel: "Test TTS" }),
@@ -316,6 +375,10 @@ test("audio keys require the compatible private service and administrator. Paid 
   const json = { action: "key", provider: "gemini", apiKey: "synthetic-key-for-tests", revision: null };
   expect((await owner(url, { json, method: "PUT", origin: "https://evil.example.com" })).status).toBe(403);
   expect((await stranger(url, { json, method: "PUT" })).status).toBe(403);
+  expect(
+    (await owner(url, { method: "PUT", json: { revision: null, action: "default", mode: "standard", speed: 1.2 } }))
+      .status,
+  ).toBe(404);
   const result = await owner(url, { method: "PUT", json });
   expect(result.status).toBe(200);
   const cfg = (await result.json()) as { revision: string };

@@ -13,6 +13,8 @@ export type VoiceServiceConfig = {
   recording?: "on" | "off";
   /** The service can consume the private, per-turn streaming audio bridge. Absent on older servers. */
   audioProfiles?: 1;
+  /** Supports an agent's saved tempo and room-only overrides on outgoing speech. */
+  speechSpeed?: 1;
   /** Public display names only. Never endpoints, identifiers of people or keys. */
   transcriptionModel?: string;
   speechModel?: string;
@@ -172,6 +174,13 @@ export interface VoiceService {
   removePerson(orgId: string, callId: string, identity: string): Promise<void>;
   /** Stops an agent speaking and keeps it quiet (it still listens and answers in the chat), or lets it speak again. */
   quietAgent(orgId: string, callId: string, agentId: string, quiet: boolean): Promise<void>;
+  /** Changes only this agent in this room. The revision comes from its media participant. */
+  setSpeechSpeed?(
+    orgId: string,
+    callId: string,
+    agentId: string,
+    input: { identity: string; speed: number; revision: string },
+  ): Promise<void>;
   /** Turns a person's (`u:<id>`) microphone off for everyone; they turn it back on themselves. A no-op when they aren't in the call. */
   mutePerson(orgId: string, callId: string, identity: string): Promise<void>;
   /**
@@ -277,6 +286,13 @@ export function createVoiceService(options: {
       if (!res.ok && res.status !== 404)
         throw new VoiceServiceError(`voice service remove person: ${res.status}`, res.status);
     },
+    async setSpeechSpeed(orgId, callId, agentId, input) {
+      await json("POST", `${call(callId)}/agents/${encodeURIComponent(agentId)}/speed`, {
+        orgId,
+        body: input,
+        retry: false,
+      });
+    },
     async quietAgent(orgId, callId, agentId, quiet) {
       await json("POST", `${call(callId)}/agents/${encodeURIComponent(agentId)}/quiet`, { orgId, body: { quiet } });
     },
@@ -357,6 +373,7 @@ export type FakeVoiceService = VoiceService & {
   said: { callId: string; agentId: string; text: string; voiceId?: string | null }[];
   /** Agents kept quiet, as `callId:agentId`. */
   quiet: Set<string>;
+  speedChanges: { callId: string; agentId: string; identity: string; speed: number; revision: string }[];
   /** Microphones turned off by `mutePerson`, in order. */
   muted: { callId: string; identity: string }[];
   tokens: { callId: string; identity: string; kind: "person" | "recorder" }[];
@@ -488,6 +505,7 @@ export function createFakeVoiceService(initial?: Partial<VoiceServiceConfig>): F
     agentsIn: new Map(),
     said: [],
     quiet: new Set(),
+    speedChanges: [],
     muted: [],
     tokens: [],
     removed: [],
@@ -552,6 +570,10 @@ export function createFakeVoiceService(initial?: Partial<VoiceServiceConfig>): F
     },
     async removePerson(_orgId, callId, identity) {
       fake.removed.push({ callId, identity });
+    },
+    async setSpeechSpeed(_orgId, callId, agentId, input) {
+      if (!fake.agentsIn.get(callId)?.has(agentId)) throw new VoiceServiceError("no such agent in the call", 404);
+      fake.speedChanges.push({ callId, agentId, ...input });
     },
     async quietAgent(_orgId, callId, agentId, quiet) {
       if (!fake.agentsIn.get(callId)?.has(agentId)) throw new VoiceServiceError("no such agent in the call", 404);

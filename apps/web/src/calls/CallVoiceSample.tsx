@@ -1,12 +1,13 @@
-import { type CallAudioProvider, useApi } from "@agenteschat/client";
+import { type CallAudioProvider, type CallSpeechSpeed, useApi } from "@agenteschat/client";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { Button, SettingRow, stopVoicePlayback } from "@agenteschat/ui";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useOrg } from "@/components/org-context";
-import { previewLang } from "./VoiceCallsCard";
+import { previewLang, usePreviewSpeed } from "./VoiceCallsCard";
 
 interface SampleProps {
+  speed: CallSpeechSpeed;
   revision: string;
   provider: CallAudioProvider;
   voice: string;
@@ -26,11 +27,12 @@ function Samples(props: SampleProps) {
   return <Player key={props.voice} {...props} cache={cache.current} />;
 }
 
-function Player({ revision, provider, voice, busy, cache }: SampleProps & { cache: Map<string, Blob> }) {
+function Player({ speed, revision, provider, voice, busy, cache }: SampleProps & { cache: Map<string, Blob> }) {
   const { t, i18n } = useTranslation();
   const { org } = useOrg();
   const api = useApi();
   const current = useRef<AbortController | null>(null);
+  const sample = usePreviewSpeed(speed);
   const [state, setState] = useState<"idle" | "loading" | "playing">("idle");
   const [failure, setFailure] = useState<string | null>(null);
   useEffect(() => () => current.current?.abort(), []);
@@ -68,6 +70,7 @@ function Player({ revision, provider, voice, busy, cache }: SampleProps & { cach
         () => {
           audio.onended = audio.onerror = null;
           audio.pause();
+          if (sample.element.current === audio) sample.element.current = null;
           audio.removeAttribute("src");
           URL.revokeObjectURL(url);
         },
@@ -79,6 +82,7 @@ function Player({ revision, provider, voice, busy, cache }: SampleProps & { cach
         setFailure(t("callAudio.playFailed"));
       };
       audio.src = url;
+      sample.attach(audio);
       setState("playing");
       await audio.play();
     } catch (e) {

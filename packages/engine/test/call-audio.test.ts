@@ -26,6 +26,47 @@ afterAll(async () => {
   await f.close();
 });
 
+test("speed follows the workspace or an agent independently, including legacy edits and an explicit reset", async () => {
+  const fixture = await setup();
+  try {
+    const audio = createCallAudioSettings(fixture.db, [fixture.keyWrapper]);
+    const org = fixture.org.id,
+      admin = fixture.owner.id,
+      agentId = fixture.agent.id;
+    const initial = await audio.view(org, admin);
+    expect(await audio.playback(org, agentId)).toEqual({ audio: undefined, speed: 1 });
+    const base = { action: "default", mode: "standard" } as const;
+    const single = { action: "agent", agentId, mode: null } as const;
+    const saved = await audio.change(org, admin, { ...base, revision: initial.revision, speed: 1.2 });
+    expect(await audio.playback(org, agentId)).toEqual({ audio: undefined, speed: 1.2 });
+    const faster = await audio.change(org, admin, { ...single, speed: 1.5, revision: saved.revision });
+    expect(await audio.playback(org, agentId)).toEqual({ audio: undefined, speed: 1.5 });
+    expect((await audio.playback(org, crypto.randomUUID())).speed).toBe(1.2);
+    await expect(audio.change(org, admin, { ...single, speed: 1, revision: saved.revision })).rejects.toMatchObject({
+      code: "call_audio_stale",
+    });
+    const older = await audio.change(org, admin, { ...single, mode: "standard", revision: faster.revision });
+    expect(older.agents).toMatchObject([{ agentId, mode: "standard", speed: 1.5 }]);
+    const slower = await audio.change(org, admin, { ...base, revision: older.revision, speed: 0.9 });
+    const follow = await audio.change(org, admin, { ...single, speed: null, revision: slower.revision });
+    expect(follow.agents).toEqual([]);
+    expect((await audio.playback(org, agentId)).speed).toBe(0.9);
+    const linked = await audio.change(org, admin, {
+      action: "key",
+      provider: "openai",
+      apiKey: "synthetic-key-no-network",
+      revision: follow.revision,
+    });
+    const live = await audio.change(org, admin, { ...base, mode: "openai", voice: "marin", revision: linked.revision });
+    const personal = await audio.change(org, admin, { ...single, voice: "cedar", revision: live.revision });
+    const unchanged = await audio.change(org, admin, { ...single, speed: 1.1, revision: personal.revision });
+    expect(unchanged.agents).toMatchObject([{ agentId, mode: null, voices: { openai: "cedar" }, speed: 1.1 }]);
+    expect((await audio.playback(org, agentId)).audio?.provider).toBe("openai");
+  } finally {
+    await fixture.close();
+  }
+});
+
 test("workspace settings are sealed, admin only, never activated by saving a key, and edited against one revision", async () => {
   const audio = createCallAudioSettings(f.db, [f.keyWrapper]);
   const org = f.org.id,
@@ -133,8 +174,15 @@ test("audio requires the exact live speaker, shared screen, compatible service a
       revision: v.revision,
     });
   v = await audio.change(org, admin, { action: "default", mode: "openai", voice: "cedar", revision: v.revision });
-  v = await audio.change(org, admin, { action: "agent", agentId, mode: "openai", voice: null, revision: v.revision });
-  const voice = createFakeVoiceService({ audioProfiles: 1 });
+  v = await audio.change(org, admin, {
+    action: "agent",
+    agentId,
+    mode: "openai",
+    voice: null,
+    speed: 1.3,
+    revision: v.revision,
+  });
+  const voice = createFakeVoiceService({ audioProfiles: 1, speechSpeed: 1 });
   voice.setAgentAnswer({ state: "joined" });
   let starts = 0;
   let blocked = false;
@@ -190,7 +238,8 @@ test("audio requires the exact live speaker, shared screen, compatible service a
   const callId = call.id;
   try {
     await inviteAgent(calls, admin, org, callId, agentId);
-    const { audio: profile } = await voiceContext(calls, callId, agentId);
+    const { audio: profile, speechSpeed } = await voiceContext(calls, callId, agentId);
+    expect(speechSpeed).toBe(1.3);
     expect(profile?.provider).toBe("openai");
     if (!profile) throw new Error("missing");
     const speaker = `u:${admin}`;

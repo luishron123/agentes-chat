@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { CallAudioProvider, CallKind, CallVoice } from "../calls/types";
+import type { CallAudioProvider, CallKind, CallSpeechSpeed, CallVoice } from "../calls/types";
 import type { Caption, FaceState } from "./call-faces";
 import type { CallIdleStage } from "./call-idle";
 import { type CallAgentActivity, MY_SPEECH_IDLE, type MySpeech, mySpeechAfter, stampSpeakers } from "./call-room";
@@ -28,6 +28,8 @@ export interface CallMember {
   /** Only while this person's publication is explicitly shared with the assistants for each turn. */
   followingScreen?: boolean;
   audioProvider?: CallAudioProvider;
+  /** Set only by agents on rooms supporting live tempo changes. Never local playback of people. */
+  speechSpeed?: { value: CallSpeechSpeed; saved: CallSpeechSpeed; revision: string };
   /** Agents only: the room its camera shows in this call, when it changed it here (else its own, `Agent.cameraScene`). */
   scene?: string | null;
   /** Agents only. */

@@ -10,6 +10,13 @@
     "transcriptOnly": "仅有文字记录。此次通话没有摘要。"
   },
   "callAudio": {
+    "speed": "语速",
+    "savedSpeed": "{{speed}}（已保存）",
+    "currentSpeed": "语速，{{speed}}",
+    "namedSpeed": "{{name}} · {{speed}}",
+    "speedFailed": "无法更改语速。请打开菜单并重试。",
+    "roomSpeed": "仅在本次通话中对所有人有效。",
+    "localSample": "试听本地语音",
     "title": "语音设置",
     "calls": "通话",
     "agents": "按智能体",

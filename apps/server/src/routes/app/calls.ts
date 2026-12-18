@@ -2,6 +2,7 @@ import {
   CALL_AUDIO_MODES,
   CALL_AUDIO_PROVIDERS,
   CALL_SAVE_STATES,
+  CALL_SPEECH_SPEEDS,
   type CallsEngine,
   ConflictError,
   callActivity,
@@ -30,6 +31,7 @@ import {
   removePerson,
   requestCallSave,
   requirePermission,
+  setCallSpeechSpeed,
   startOrJoinCall,
   startRecording,
   stopRecording,
@@ -70,6 +72,7 @@ import {
 
 const tags = ["Calls"];
 const Mode = z.enum(CALL_AUDIO_MODES);
+const Speed = z.literal(CALL_SPEECH_SPEEDS);
 const Provider = z.enum(CALL_AUDIO_PROVIDERS);
 const Voice = z.string().min(1).max(64);
 const Voices = z.object({ gemini: Voice.optional(), openai: Voice.optional(), elevenlabs: Voice.optional() });
@@ -78,9 +81,10 @@ const AudioView = z
   .object({
     revision: Revision,
     mode: Mode,
+    speed: Speed.optional(),
     voices: Voices,
     configured: z.array(Provider).max(3),
-    agents: z.array(z.object({ agentId: z.uuid(), mode: Mode.nullable(), voices: Voices })),
+    agents: z.array(z.object({ agentId: z.uuid(), mode: Mode.nullable(), voices: Voices, speed: Speed.optional() })),
   })
   .openapi("CallAudioSettings");
 const AudioChange = z
@@ -94,7 +98,15 @@ const AudioChange = z
       })
       .strict(),
     z.object({ action: z.literal("remove"), revision: Revision, provider: Provider }).strict(),
-    z.object({ action: z.literal("default"), revision: Revision, mode: Mode, voice: Voice.optional() }).strict(),
+    z
+      .object({
+        action: z.literal("default"),
+        revision: Revision,
+        mode: Mode,
+        voice: Voice.optional(),
+        speed: Speed.optional(),
+      })
+      .strict(),
     z
       .object({
         action: z.literal("agent"),
@@ -102,6 +114,7 @@ const AudioChange = z
         agentId: z.uuid(),
         mode: Mode.nullable(),
         voice: Voice.nullable().optional(),
+        speed: Speed.nullable().optional(),
       })
       .strict(),
   ])
@@ -171,6 +184,7 @@ export function callRoutes(deps: AppDeps) {
               providers: await calls.audio.enabled(orgId).catch(() => []),
               transcriptionModel: service.transcriptionModel?.slice(0, 100),
               speechModel: service.speechModel?.slice(0, 100),
+              ...(service.speechSpeed === 1 ? { speechSpeed: true } : {}),
             }
           : undefined;
       return c.json(
@@ -222,7 +236,9 @@ export function callRoutes(deps: AppDeps) {
       if (!(await allowed("audioWrite", userId, ACTIONS))) return slow(c);
       const settings = await audioSettings(userId, orgId);
       c.header("Cache-Control", "no-store");
-      return c.json(await settings.change(orgId, userId, c.req.valid("json")), 200);
+      const input = c.req.valid("json");
+      if ("speed" in input && (await voiceConfig(engine())).speechSpeed !== 1) throw new NotFoundError();
+      return c.json(await settings.change(orgId, userId, input), 200);
     },
   );
   app.openapi(
@@ -526,6 +542,25 @@ export function callRoutes(deps: AppDeps) {
       const user = c.get("user");
       if (!(await allowed("agents", user.id, ACTIONS))) return slow(c);
       return c.json(await removeAgent(engine(), user.id, orgId, callId, agentId), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/organizations/{orgId}/calls/{callId}/agents/{agentId}/speed",
+      tags,
+      security,
+      summary: "Set one agent's speech speed for everyone in this live call only",
+      request: { params: CallAgentParams, body: body(z.object({ speed: Speed, revision: z.uuid() }).strict()) },
+      responses: { ...noContent, ...errors, ...tooMany },
+    }),
+    async (c) => {
+      const { orgId, callId, agentId } = c.req.valid("param");
+      const user = c.get("user");
+      if (!(await allowed("speed", user.id, ACTIONS))) return slow(c);
+      await setCallSpeechSpeed(engine(), user.id, orgId, callId, agentId, c.req.valid("json"));
+      return c.body(null, 204);
     },
   );
 

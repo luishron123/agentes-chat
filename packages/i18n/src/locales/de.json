@@ -10,6 +10,13 @@
     "transcriptOnly": "Nur Transkript. Für diesen Anruf gibt es keine Zusammenfassung."
   },
   "callAudio": {
+    "speed": "Sprechtempo",
+    "savedSpeed": "{{speed}} (gespeichert)",
+    "currentSpeed": "Sprechtempo, {{speed}}",
+    "namedSpeed": "{{name}} · {{speed}}",
+    "speedFailed": "Das Tempo konnte nicht geändert werden. Öffne das Menü und versuche es erneut.",
+    "roomSpeed": "Gilt für alle und nur in diesem Anruf.",
+    "localSample": "Lokale Stimme anhören",
     "title": "Spracheinstellungen",
     "calls": "Anrufe",
     "agents": "Pro Agent",

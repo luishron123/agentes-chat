@@ -18,6 +18,13 @@ export const en = {
     transcriptOnly: "Transcript only. No recap is available for this call.",
   },
   callAudio: {
+    speed: "Speech speed",
+    savedSpeed: "{{speed}} (saved)",
+    currentSpeed: "Speech speed, {{speed}}",
+    namedSpeed: "{{name}} · {{speed}}",
+    speedFailed: "Couldn’t change the speed. Open the menu and try again.",
+    roomSpeed: "Everyone hears this speed for this call only.",
+    localSample: "Local voice preview",
     title: "Voice settings",
     calls: "Calls",
     agents: "By agent",

@@ -1,3 +1,4 @@
+import { CALL_SPEECH_SPEEDS } from "@agenteschat/engine";
 import { z } from "@hono/zod-openapi";
 import { CallMarks } from "../routes/app/call-schemas";
 
@@ -209,6 +210,7 @@ const AudioProfile = z.object({ provider: z.enum(["gemini", "openai", "elevenlab
 export const VoiceContext = z
   .object({
     audio: AudioProfile.optional(),
+    speechSpeed: z.literal(CALL_SPEECH_SPEEDS).optional(),
     call: z.object({
       orgId: z.uuid(),
       channelId: z.uuid(),

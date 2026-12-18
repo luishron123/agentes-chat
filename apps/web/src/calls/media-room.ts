@@ -1,4 +1,4 @@
-import { CALL_AUDIO_PROVIDERS, type CallJoinRoom } from "@agenteschat/client";
+import { CALL_AUDIO_PROVIDERS, CALL_SPEECH_SPEEDS, type CallJoinRoom } from "@agenteschat/client";
 import { parseCallIdentity } from "@agenteschat/client/lib/call-card";
 import {
   CAMERA_TOPIC,
@@ -43,8 +43,14 @@ export function memberOf(p: Participant): CallMember | null {
   const agent = who.kind === "agent";
   const audioProvider = agent && CALL_AUDIO_PROVIDERS.find((id) => id === p.attributes.callAudio);
   const marks = marksOfAttributes(p.attributes);
+  const revision = p.attributes.speedRevision;
+  const value = agent && CALL_SPEECH_SPEEDS.find((s) => String(s) === p.attributes.speechSpeed);
+  const saved = agent && CALL_SPEECH_SPEEDS.find((s) => String(s) === p.attributes.savedSpeed);
   return {
     ...(audioProvider ? { audioProvider } : {}),
+    ...(value && saved && revision && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(revision)
+      ? { speechSpeed: { value, saved, revision } }
+      : {}),
     identity: p.identity,
     kind: who.kind,
     id: who.id,

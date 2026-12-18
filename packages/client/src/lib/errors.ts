@@ -55,6 +55,7 @@ const KNOWN = {
   "call.voice_not_found": "errors.said.gone",
   "call.no_recap": "errors.said.gone",
   "call.retry": "errors.said.changed",
+  "call.speed_changed": "callAudio.speedFailed",
   "call.not_in": "errors.call.notIn",
   // Recording a call: who may, and what the server or the workspace's storage can't take.
   "recording.forbidden": "errors.call.recording.forbidden",

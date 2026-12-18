@@ -13,6 +13,7 @@ import { enqueue } from "../outbox";
 import { personLocale } from "../requester";
 import { isRightHand } from "../right-hand";
 import { closedRefusal, standingRefusal } from "../standing";
+import { officeGroups } from "./camera";
 import { openCallRecap } from "./recap";
 import { liveRecordingOf, type RecordingDeps, stopCallRecording } from "./recordings";
 import type {
@@ -123,6 +124,8 @@ export async function callView(db: Executor, call: CallRow, channelKind?: string
     .from(callParticipants)
     .where(eq(callParticipants.callId, call.id))
     .orderBy(callParticipants.updatedAt);
+  const agentIds = rows.flatMap((p) => (p.agentId && (p.state === "in" || p.state === "joining") ? [p.agentId] : []));
+  const offices = call.state === "live" ? await officeGroups(db, call.orgId, call.channelId, agentIds) : new Map();
   return {
     id: call.id,
     channelId: call.channelId,
@@ -137,6 +140,7 @@ export async function callView(db: Executor, call: CallRow, channelKind?: string
         id: (p.kind === "person" ? p.userId : p.agentId) ?? "",
         state: p.state,
         voice: p.kind === "agent" ? (p.voice ?? "on") : null,
+        ...(p.kind === "agent" ? { office: offices.get(p.agentId ?? "") ?? null } : {}),
         micOn: p.micOn,
         cameraOn: p.cameraOn,
         screenOn: p.screenOn,
@@ -840,7 +844,13 @@ export async function removeAgent(deps: CallsDeps, userId: string, orgId: string
 }
 
 /** The agent in a live call, for someone who may talk to it there (as `removeAgent` checks). */
-async function requireAgentInCall(deps: CallsDeps, userId: string, orgId: string, callId: string, agentId: string) {
+export async function requireAgentInCall(
+  deps: CallsDeps,
+  userId: string,
+  orgId: string,
+  callId: string,
+  agentId: string,
+) {
   const { call } = await callFor(deps, userId, orgId, callId);
   if (call.state !== "live") throw new ConflictError("This call has ended", "call.ended");
   const { channel, membership } = await requireCaller(deps.db, userId, orgId, call.channelId);

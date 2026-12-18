@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
+  check,
   foreignKey,
   index,
   integer,
@@ -170,5 +172,53 @@ export const browserProfileGrants = pgTable(
     }).onDelete("cascade"),
     foreignKey({ columns: [t.orgId, t.agentId], foreignColumns: [agents.orgId, agents.id] }).onDelete("cascade"),
     index().on(t.agentId),
+  ],
+);
+
+/** Named browser-only routes. An entry owns a sealed URL and is never the workspace's default proxy. */
+export const browserProxies = pgTable(
+  "browser_proxies",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    orgId: uuid()
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    scheme: text({ enum: ["http", "https", "socks5"] }).notNull(),
+    hasAuth: boolean().notNull(),
+    secretCiphertext: text().notNull(),
+    wrappedDataKey: text().notNull(),
+    kekId: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.orgId, t.id), uniqueIndex("browser_proxies_name").on(t.orgId, sql`lower(${t.name})`)],
+);
+
+/** One browser, one decision. Its id is the revision a second editor must still see when they save. */
+export const browserProxyBindings = pgTable(
+  "browser_proxy_bindings",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    orgId: uuid()
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    proxyId: uuid().notNull(),
+    agentId: uuid(),
+    profileId: uuid(),
+    // A pin, intentionally retained on machine removal. Moving the agent must neither copy a password nor go direct.
+    pinnedMachineId: uuid().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.orgId, t.proxyId], foreignColumns: [browserProxies.orgId, browserProxies.id] }),
+    foreignKey({ columns: [t.orgId, t.agentId], foreignColumns: [agents.orgId, agents.id] }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.orgId, t.profileId],
+      foreignColumns: [browserProfiles.orgId, browserProfiles.id],
+    }).onDelete("cascade"),
+    check("browser_proxy_bindings_one_target", sql`(${t.agentId} is null) <> (${t.profileId} is null)`),
+    uniqueIndex("browser_proxy_bindings_agent").on(t.agentId),
+    uniqueIndex("browser_proxy_bindings_profile").on(t.profileId),
+    index().on(t.orgId, t.proxyId),
   ],
 );

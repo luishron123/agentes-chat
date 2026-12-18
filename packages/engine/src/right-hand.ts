@@ -233,6 +233,7 @@ export const RIGHT_HAND_EDITABLE: ReadonlySet<string> = new Set([
   "voiceId",
   "callLook",
   "cameraScene",
+  "shareOffice",
 ]);
 
 /** Whether `agentId` is the workspace's right hand, for a caller that holds only its id. */

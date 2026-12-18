@@ -1,4 +1,4 @@
-import type { CallJoinRoom } from "@agenteschat/client";
+import { CALL_AUDIO_PROVIDERS, CALL_SPEECH_SPEEDS, type CallJoinRoom } from "@agenteschat/client";
 import { parseCallIdentity } from "@agenteschat/client/lib/call-card";
 import {
   CAMERA_TOPIC,
@@ -9,7 +9,8 @@ import {
   parseFaceEvent,
   rmsOfBytes,
 } from "@agenteschat/client/lib/call-faces";
-import { activityOf, handOf, handValue, quietOf } from "@agenteschat/client/lib/call-room";
+import { SIGNAL_GRACE_MS } from "@agenteschat/client/lib/call-reconnect";
+import { activityOf, handValue, marksOfAttributes } from "@agenteschat/client/lib/call-room";
 import type { CallMember } from "@agenteschat/client/lib/call-store";
 import { followLevel } from "@agenteschat/ui/agent/engine";
 import {
@@ -28,6 +29,7 @@ import {
   CallMediaError,
   type CallMediaHandlers,
   type CallMediaStatus,
+  callMicrophone,
   isMicBlocked,
   savedBackground,
 } from "./media";
@@ -39,20 +41,35 @@ export function memberOf(p: Participant): CallMember | null {
   const who = parseCallIdentity(p.identity);
   if (!who) return null;
   const agent = who.kind === "agent";
+  const audioProvider = agent && CALL_AUDIO_PROVIDERS.find((id) => id === p.attributes.callAudio);
+  const marks = marksOfAttributes(p.attributes);
+  const revision = p.attributes.speedRevision;
+  const value = agent && CALL_SPEECH_SPEEDS.find((s) => String(s) === p.attributes.speechSpeed);
+  const saved = agent && CALL_SPEECH_SPEEDS.find((s) => String(s) === p.attributes.savedSpeed);
   return {
+    ...(audioProvider ? { audioProvider } : {}),
+    ...(value && saved && revision && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(revision)
+      ? { speechSpeed: { value, saved, revision } }
+      : {}),
     identity: p.identity,
     kind: who.kind,
     id: who.id,
     speaking: p.isSpeaking,
     micOn: p.isMicrophoneEnabled,
-    cameraOn: agent ? p.attributes.camera !== "off" : p.isCameraEnabled,
+    cameraOn: agent ? marks.camera : p.isCameraEnabled,
     // An agent shows its computer's live view instead of a track (the voice service sets `screen` when asked).
-    screenOn: agent ? p.attributes.screen === "on" : p.isScreenShareEnabled,
-    scene: agent ? (p.attributes.scene ?? null) : null,
+    screenOn: agent ? marks.screen : p.isScreenShareEnabled,
+    ...(!agent &&
+    p.isScreenShareEnabled &&
+    p.attributes.callScreen &&
+    p.getTrackPublication(Track.Source.ScreenShare)?.trackSid === p.attributes.callScreen
+      ? { followingScreen: true }
+      : {}),
+    scene: agent ? marks.scene : null,
     activity: agent ? activityOf(p.attributes.state) : null,
     voice: agent ? (p.attributes.voice === "capped" ? "capped" : "on") : null,
-    hand: handOf(p.attributes.hand),
-    quiet: agent && quietOf(p.attributes.quiet),
+    hand: marks.hand,
+    quiet: agent && marks.quiet,
   };
 }
 
@@ -69,7 +86,14 @@ function closedBy(reason: DisconnectReason | undefined): CallMediaStatus {
 /** Joins the call's room on the media server: everyone's audio plays, my mic publishes, faces and captions arrive. */
 export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHandlers }): Promise<CallMedia> {
   const { on } = options;
-  const room = new Room({ adaptiveStream: true, dynacast: true });
+  // The room's own page-leave also listens to `beforeunload`, which a download's click fires while the page stays:
+  // only the page really going (`pagehide`, below) lets go of the room.
+  const room = new Room({
+    adaptiveStream: true,
+    dynacast: true,
+    disconnectOnPageLeave: false,
+    audioCaptureDefaults: { ...callMicrophone },
+  });
   const audio = new Map<string, HTMLMediaElement>();
   const meters = new Map<
     string,
@@ -108,6 +132,11 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
       // No level meter in this browser: the face still shows Speaking from the agent's state.
     }
   };
+  let signalLost: ReturnType<typeof setTimeout> | undefined;
+  const signalBack = () => {
+    clearTimeout(signalLost);
+    signalLost = undefined;
+  };
   const ticker = setInterval(() => {
     for (const m of meters.values()) {
       m.analyser.getByteTimeDomainData(m.bytes);
@@ -125,7 +154,10 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
     })
     .on(RoomEvent.TrackUnmuted, publish)
     .on(RoomEvent.LocalTrackPublished, publish)
-    .on(RoomEvent.LocalTrackUnpublished, publish)
+    .on(RoomEvent.LocalTrackUnpublished, (pub) => {
+      if (pub.source === Track.Source.ScreenShare && !room.localParticipant.isScreenShareEnabled) on.screenOff?.();
+      publish();
+    })
     .on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
       if (speakers.some((s) => s.identity === room.localParticipant.identity)) on.speaking();
       publish();
@@ -159,16 +191,27 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
         if (caption) on.caption(caption);
       }
     })
-    .on(RoomEvent.Reconnecting, () => on.status("reconnecting"))
+    .on(RoomEvent.SignalReconnecting, () => {
+      signalLost ??= setTimeout(() => on.status("reconnecting"), SIGNAL_GRACE_MS);
+    })
+    .on(RoomEvent.Reconnecting, () => {
+      signalBack();
+      on.status("reconnecting");
+    })
     .on(RoomEvent.Reconnected, () => {
+      signalBack();
       on.status("connected");
       publish();
     })
     .on(RoomEvent.Disconnected, (reason) => {
+      signalBack();
       if (!leaving) on.status(closedBy(reason));
     });
 
+  const pageLeave = () => media.disconnect();
   const cleanup = () => {
+    window.removeEventListener("pagehide", pageLeave);
+    signalBack();
     clearInterval(ticker);
     for (const el of audio.values()) el.remove();
     audio.clear();
@@ -187,9 +230,12 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
 
   let background = savedBackground();
   // The cut-out lives on the camera's own track, across off and on; `turnCamera` attaches it on the first turn-on.
+  // A camera turned off has a stopped track, which takes no new cut-out: the pick waits for it to turn back on.
   const applyBackground = async () => {
-    const track = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track as CameraTrack | undefined;
-    if (!track || (background.kind === "off" && !track.getProcessor())) return;
+    const track = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track as
+      | (CameraTrack & { isMuted: boolean })
+      | undefined;
+    if (!track || track.isMuted || (background.kind === "off" && !track.getProcessor())) return;
     const { applyBackground: apply } = await import("./backgrounds");
     await apply(track, background);
   };
@@ -205,14 +251,17 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
       }
     },
     async setCamera(next) {
+      const published = room.localParticipant.getTrackPublication(Track.Source.Camera) !== undefined;
       await turnCamera(
         room.localParticipant,
         next,
-        room.localParticipant.getTrackPublication(Track.Source.Camera) !== undefined,
+        published,
         background,
         async (b) => (await import("./backgrounds")).processorFor(b),
         options.on.backgroundFailed,
       ).finally(publish);
+      // Back on: a background picked while it was off goes on now.
+      if (next && published) await applyBackground().catch(options.on.backgroundFailed);
     },
     async setBackground(next) {
       background = next;
@@ -220,6 +269,13 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
     },
     async setScreen(next) {
       await room.localParticipant.setScreenShareEnabled(next, { audio: false }).finally(publish);
+    },
+    async setScreenFollow(next) {
+      const me = room.localParticipant;
+      const sid = me.getTrackPublication(Track.Source.ScreenShare)?.trackSid;
+      if (next && (!sid || !me.isScreenShareEnabled)) throw new Error("No shared screen");
+      // A fresh share always has a new publication id. A late acknowledgement cannot grant it access.
+      await me.setAttributes({ callScreen: next && sid ? sid : "" }).finally(publish);
     },
     attachVideo(identity, source, el) {
       // The tile shows as soon as the camera is on, often before its track arrives here: attach it when it does.
@@ -255,5 +311,6 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
       void room.disconnect();
     },
   };
+  window.addEventListener("pagehide", pageLeave);
   return media;
 }

@@ -25,6 +25,8 @@ export const keys = {
   invitation: (token: string) => ["invitation", token] as const,
   invitationState: (token: string) => ["invitation", token, "state"] as const,
   org: (orgId: string) => ["org", orgId] as const,
+  extensions: (orgId: string, userId: string) => ["org", orgId, "extensions", userId] as const,
+  extensionModules: (orgId: string, userId: string) => ["org", orgId, "extension-modules", userId] as const,
   /** The workspace's first-screen read (`GET …/boot`, ADR 0268): when it last landed; it writes each list's own key. */
   boot: (orgId: string) => ["org", orgId, "boot"] as const,
   members: (orgId: string) => ["org", orgId, "members"] as const,
@@ -301,6 +303,8 @@ export const keys = {
   /** The workspace's browser profiles (ADR 0110). */
   browserProfiles: (orgId: string) => ["org", orgId, "browser", "profiles"] as const,
   /** Under the devices list: `devices.changed` reads it again too. */
+  browserProxies: (orgId: string, userId: string) =>
+    ["org", orgId, "machines", "devices", "browser-proxies", userId] as const,
   agentProxies: (orgId: string) => ["org", orgId, "machines", "devices", "proxies"] as const,
   /** Plugins (ADR 0280): the catalog, the workspace's installs (the prefix `plugins.changed` refreshes) and one. */
   plugins: (orgId: string) => ["org", orgId, "plugins"] as const,

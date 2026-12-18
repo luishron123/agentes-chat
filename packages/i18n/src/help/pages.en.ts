@@ -319,7 +319,7 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
     archive:
       "Zip the contents of team with manifest.json at the top. Save it as `team.agentes`. You can also run this code with Python 3 in the folder containing team.",
     review:
-      "Attach one file per message in your chat with Lodi or mention @lodi in a channel. Choose **Review contents** and check instructions, scripts, connections and schedules. Only the sender can choose **Install package**. Routines become active. If a name is taken, nothing is installed. Fix the package and send it again.",
+      "Attach one file per message in your chat with Lodi or mention @lodi in a channel. Choose **Review contents** to check each item and its text, uncheck what you don't want and edit the agents. Only the sender can choose **Install package**. Routines become active. An agent whose @ is taken gets the next free one, such as @luma-2. If a skill or column name is taken, nothing is installed. Leave it out or fix the package and send it again.",
   }),
   import: {
     title: "Bring your agents",

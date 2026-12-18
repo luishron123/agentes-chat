@@ -42,6 +42,7 @@ import {
   recordingLimitReached,
   recordingStartTimedOut,
 } from "./calls/recordings";
+import { finishCallSave, SAVE_CALL_JOB } from "./calls/save";
 import { CHANNEL_DELETE_JOB, CONVERSATION_DELETE_JOB, purgeChannel } from "./channel-deletion";
 import { announceJoins, CHANNEL_JOINED_JOB } from "./channel-joins";
 import { tellChannelLead } from "./channel-lead";
@@ -1095,6 +1096,10 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
         },
         String(job.payload.routineRunId),
       );
+    },
+    [SAVE_CALL_JOB]: async (job) => {
+      if (!deps.artifacts) throw new Error("Files are unavailable");
+      await finishCallSave(deps.artifacts, orgOf(job), String(job.payload.id), job.attempts >= job.maxAttempts);
     },
     [CALL_RECAP_JOB]: async (job) => {
       if (!deps.calls) return;

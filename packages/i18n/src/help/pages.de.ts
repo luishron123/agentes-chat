@@ -322,7 +322,7 @@ export const helpDe: Partial<Record<HelpSlug, HelpDocument>> = {
     archive:
       "Packe den Inhalt von team mit manifest.json ganz oben in `team.agentes`. Alternativ kannst du diesen Code mit Python 3 im übergeordneten Ordner ausführen.",
     review:
-      "Sende Lodi eine Datei pro Nachricht oder erwähne @lodi im Kanal. Wähle **Inhalt prüfen** und sieh Anweisungen, Skripte, Verbindungen und Zeiten durch. Nur der Absender kann **Paket installieren** wählen. Routinen werden aktiv. Bei einem Namenskonflikt wird nichts installiert. Korrigiere das Paket und sende es erneut.",
+      "Sende Lodi eine Datei pro Nachricht oder erwähne @lodi im Kanal. Wähle **Inhalt prüfen**, um jeden Eintrag mit seinem Text zu sehen, abzuwählen, was du nicht willst, und die Agenten zu bearbeiten. Nur der Absender kann **Paket installieren** wählen. Routinen werden aktiv. Ein Agent, dessen @ vergeben ist, bekommt das nächste freie, etwa @luma-2. Ist der Name eines Skills oder einer Spalte vergeben, wird nichts installiert. Lass den Eintrag weg oder korrigiere das Paket und sende es erneut.",
   }),
   import: {
     title: "Bring deine Agenten mit",

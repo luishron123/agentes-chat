@@ -284,10 +284,11 @@ export function DocumentEditor(props: LiveEditorProps) {
       try {
         const box = page.current.getBoundingClientRect();
         const start = view.coordsAtPos(state.selection.from);
-        at = { x: Math.max(0, start.left - box.left), y: Math.max(0, start.top - box.top) };
+        // Leave the floating toolbar's outline inside the scroller, including selections at the page's edge.
+        at = { x: Math.max(4, start.left - box.left), y: Math.max(0, start.top - box.top) };
       } catch {
         // No layout (a page being drawn): at the page's corner.
-        at = { x: 0, y: 0 };
+        at = { x: 4, y: 0 };
       }
     }
     setBubble((was) => (was && at && was.x === at.x && was.y === at.y ? was : at));

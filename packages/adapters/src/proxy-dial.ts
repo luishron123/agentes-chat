@@ -31,9 +31,17 @@ export function parseProxyUrl(raw: string): ProxyAddress | null {
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (!host || (url.pathname && url.pathname !== "/") || url.search || url.hash) return null;
   const port = url.port ? Number(url.port) : DEFAULT_PORT[scheme];
-  const username = decodeURIComponent(url.username);
-  const password = decodeURIComponent(url.password);
-  if (username.length > 255 || password.length > 255) return null;
+  let username: string;
+  let password: string;
+  try {
+    username = decodeURIComponent(url.username);
+    password = decodeURIComponent(url.password);
+  } catch {
+    return null;
+  }
+  if (!port || (!username && password) || username.length > 255 || password.length > 255) return null;
+  // SOCKS5 carries byte lengths in one octet. HTTP Basic keeps the existing character limit.
+  if (scheme === "socks5" && (Buffer.byteLength(username) > 255 || Buffer.byteLength(password) > 255)) return null;
   return { scheme, host, port, ...(username ? { username, password } : {}) };
 }
 

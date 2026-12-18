@@ -94,6 +94,11 @@
 <div class="inline" style="width: 160px"><div style="flex: 1 1 0; min-width: 0"><h1 class="bad-midword" style="margin: 0; font-size: 20px; overflow-wrap: anywhere">Responder as avaliações</h1></div><span style="flex: none; width: 120px">Editar Apagar</span></div>
 <div class="inline" style="width: 500px"><div style="flex: 1 1 0; min-width: 0"><h1 class="good-midword" style="margin: 0; font-size: 20px; overflow-wrap: anywhere">Responder as avaliações</h1></div><span style="flex: none; width: 120px">Editar Apagar</span></div>
 <div class="good-midword--hyphens" style="width: 64px; font-size: 12.5px; line-height: 16px; font-weight: 600; overflow-wrap: anywhere; hyphens: auto">Planejamento trimestral</div>
+<div style="width: 48px"><strong class="bad-midword--name" style="display: block; font-size: 15px; overflow-wrap: anywhere">Pesquisador</strong></div>
+<div style="width: 160px"><strong class="good-midword--name" style="display: block; font-size: 15px; overflow-wrap: anywhere">Pesquisador</strong></div>
+<div class="good-midword--address" style="width: 64px; font-size: 13px; overflow-wrap: anywhere">studio.example.com/briefs</div>
+<div class="good-midword--long" style="width: 120px; font-size: 13px; overflow-wrap: anywhere">WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW</div>
+<div class="good-midword--script" style="width: 64px; font-size: 13px">週次サマリーをメールで受け取る</div>
 
 <div class="inline" style="width: 200px"><span class="bad-stub" style="flex: 1 1 0; min-width: 0; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Otto · Pedidos</span><span style="flex: none; width: 170px">1 tarefa · 1 espera você</span></div>
 <div class="inline" style="width: 200px"><span class="good-stub" style="flex: 1 1 0; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Pedidos · de Marina Alves</span><span style="flex: none; width: 40px">3</span></div>
@@ -103,6 +108,8 @@
 
 <span class="ac-btn--icon bad-plate" style="display: inline-flex; width: 32px; height: 32px; align-items: flex-start"><svg width="16" height="16"><path d="M0 0h16v16H0z"/></svg></span>
 <span class="ac-btn--icon good-plate" style="display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center"><svg width="16" height="16"><path d="M0 0h16v16H0z"/></svg></span>
+<button type="button" class="fx__clear bad-plate--clear" style="box-sizing: border-box; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 1px 6px; border: 0"><svg width="14" height="14"><path d="M0 0h14v14H0z"/></svg></button>
+<button type="button" class="fx__clear good-plate--clear" style="box-sizing: border-box; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0"><svg width="14" height="14"><path d="M0 0h14v14H0z"/></svg></button>
 
 <div class="bad-sliver" style="width: 200px; height: 40px; overflow-y: auto"><div style="height: 42px">Quase cabe</div></div>
 <div class="good-sliver" style="width: 200px; height: 40px; overflow-y: auto"><div style="height: 40px">Cabe</div></div>
@@ -495,3 +502,11 @@
 <!-- A card in a message has the message cards' corners: a face of its own with other corners is a card off the frame. -->
 <div class="ac-msg"><div class="ac-msg__body" style="--msg-card-r: 18px; width: 320px"><div class="bad-msgcard" style="padding: 12px; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px #ddd">Criou a rotina</div></div></div>
 <div class="ac-msg"><div class="ac-msg__body" style="--msg-card-r: 18px; width: 320px"><div class="good-msgcard" style="padding: 12px; border-radius: 18px 18px 18px 6px; background: #fff; box-shadow: 0 0 0 1px #ddd">Criou a rotina</div><p class="good-msgcard--line" style="border-radius: 10px">Usou 4 ferramentas</p></div></div>
+<!-- A conversation header's name and the words beside it: one baseline, not one top. -->
+<div class="channel__head-text" style="display: flex; align-items: flex-start; column-gap: 12px; width: 400px"><h1 style="margin: 0; font-size: 17px; line-height: 24px">eng</h1><span class="bad-headbase" style="font-size: 13px; line-height: 18px">3:06 · 4 na chamada</span></div>
+<div class="channel__head-text" style="display: flex; align-items: baseline; column-gap: 12px; width: 400px"><h1 style="margin: 0; font-size: 17px; line-height: 24px">eng</h1><span class="good-headbase" style="font-size: 13px; line-height: 18px">3:06 · 4 na chamada</span></div>
+<!-- A call's tile drawn 16:9 in a sideways strip its column squeezes, and one in a strip that keeps its height. -->
+<div style="display: flex; flex-direction: column; width: 240px; height: 60px"><div style="flex: 1 1 auto; height: 40px"></div><div style="display: flex; overflow-x: auto"><div class="call-tile-slot bad-ratio" style="flex: none; width: 96px; aspect-ratio: 16 / 9; background: #ccc"></div></div></div>
+<div class="ac-call-tile" style="display: grid; place-items: center; width: 192px; height: 108px; overflow: hidden; background: #ccc"><div class="ac-call-tile__face bad-tileface" style="display: grid; height: 52%; aspect-ratio: 1; align-self: end; background: #888"></div></div>
+<div class="ac-call-tile" style="display: grid; place-items: center; width: 192px; height: 108px; overflow: hidden; background: #ccc"><div class="ac-call-tile__face good-tileface" style="display: grid; height: 52%; min-width: 0; min-height: 0; aspect-ratio: 1"><img src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300'%3E%3C/svg%3E" alt="" style="width: 100%; height: 100%"></div></div>
+<div style="display: flex; flex-direction: column; width: 240px"><div style="flex: 1 1 auto; height: 40px"></div><div style="flex: none; display: flex; overflow-x: auto"><div class="call-tile-slot good-ratio" style="flex: none; width: 96px; aspect-ratio: 16 / 9; background: #ccc"></div></div></div>

@@ -1,3 +1,10 @@
+import type {
+  BrowserProxy,
+  BrowserProxyPanel,
+  ExtensionEdit,
+  ExtensionShelf,
+  ModuleReport,
+} from "@agenteschat/extensions";
 import type { PackageCard, PackageDetails } from "@agenteschat/tokens/agent-package";
 import { createCallsApi } from "../calls/api";
 import { createCodeApi } from "../code/api";
@@ -426,9 +433,9 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
     },
     agentPackages: {
       review: (orgId, messageId) => request<PackageDetails>(`${org(orgId)}/agent-packages/${enc(messageId)}`),
-      decide: (orgId, messageId, decision, digest) =>
+      decide: (orgId, messageId, decision, digest, choices) =>
         request<{ channelId: string; card: PackageCard }>(`${org(orgId)}/agent-packages/${enc(messageId)}`, {
-          json: { decision, digest },
+          json: { decision, digest, ...(choices && { choices }) },
         }),
     },
     agentForYou: {
@@ -583,6 +590,13 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       stop: (orgId, agentId, seat) =>
         request<void>(`${org(orgId)}/agents/${enc(agentId)}/browser/stop`, { json: {}, query: seat ? { seat } : {} }),
       restart: (orgId, agentId) => request<void>(`${org(orgId)}/agents/${enc(agentId)}/browser/restart`, { json: {} }),
+    },
+    browserProxies: {
+      list: (orgId) => request<BrowserProxyPanel>(`${org(orgId)}/browser-proxies`),
+      add: (orgId, input) => request<BrowserProxy>(`${org(orgId)}/browser-proxies`, { json: input }),
+      assign: (orgId, input) => request<void>(`${org(orgId)}/browser-proxies/binding`, { method: "PUT", json: input }),
+      remove: (orgId, id) => request<void>(`${org(orgId)}/browser-proxies`, { method: "DELETE", json: { id } }),
+      test: (orgId, id) => request<AgentProxyTest>(`${org(orgId)}/browser-proxies/test`, { json: { id } }),
     },
     agentProxies: {
       list: (orgId) => request<AgentProxies>(`${org(orgId)}/agent-proxies`),
@@ -903,6 +917,10 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       setAgentStyle: async (orgId, style) =>
         (await request<{ style: AgentStyle }>(`${org(orgId)}/me/agent-style`, { method: "PUT", json: { style } }))
           .style,
+      extensions: (orgId) => request<ExtensionShelf>(`${org(orgId)}/me/extensions`),
+      editExtensions: (orgId, edit: ExtensionEdit) =>
+        request<ExtensionShelf>(`${org(orgId)}/me/extensions`, { method: "PUT", json: edit }),
+      extensionModules: (orgId) => request<ModuleReport>(`${org(orgId)}/me/extensions/modules`),
       setChatPrefs: (orgId, patch) => request<ChatPrefs>(`${org(orgId)}/me/chat`, { method: "PUT", json: patch }),
       setConversationWallpaper: (orgId, channelId, wallpaper) =>
         request<ChatPrefs>(

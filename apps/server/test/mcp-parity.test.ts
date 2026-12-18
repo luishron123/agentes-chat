@@ -424,6 +424,14 @@ const GAP_WEBHOOKS = "not in the MCP yet: incoming webhooks (GitHub, Sentry)";
 
 /** Write routes that stay in the app, with why. The `GAP_` ones are owed: the next tool actions to add. */
 const APP_ONLY: Record<string, string> = {
+  "PUT /call-audio": "Only a workspace administrator in the app can supply keys or authorize paid call audio.",
+  "POST /call-audio/preview": "Only a person managing call settings can spend workspace credits on a voice sample.",
+  "POST /call-audio/voices": "Only a person can request the external voice library with the workspace key.",
+  "POST /calls/:callId/save": "Only a person who joined may save a private copy of the call notes.",
+  "POST /browser-proxies": "Only an administrator in the app supplies the private browser credentials.",
+  "DELETE /browser-proxies": "A person confirms removal from the workspace browser credential library.",
+  "PUT /browser-proxies/binding": "Only a person can redirect an agent or a shared browser to a different gateway.",
+  "POST /browser-proxies/test": "Only a person may request the external connection check.",
   "POST /agent-conversations": "Only the person starts a separate private chat in the conversation picker.",
   "PATCH /agent-conversations/:channelId": "Only the person renames, archives, trashes or restores a private chat.",
   "POST /agent-conversations/empty-trash":
@@ -583,6 +591,7 @@ const APP_ONLY: Record<string, string> = {
   "PUT /me/activity": SCREENS,
   "PUT /me/agent-style": SCREENS,
   "PUT /me/chat": SCREENS,
+  "PUT /me/extensions": SCREENS, // Only the member can install or change their private shortcuts.
   "PUT /me/issues-view": SCREENS,
   "PATCH /me/sidebar": SCREENS,
   "PUT /me/sidebar": SCREENS,
@@ -720,6 +729,7 @@ const APP_ONLY: Record<string, string> = {
   "POST /calls/:callId/people": AT_THE_DEVICE,
   "DELETE /calls/:callId/agents/:agentId": AT_THE_DEVICE,
   "POST /calls/:callId/agents/:agentId/quiet": AT_THE_DEVICE,
+  "POST /calls/:callId/agents/:agentId/speed": AT_THE_DEVICE,
   "DELETE /calls/:callId/people/:userId": AT_THE_DEVICE,
   "POST /calls/:callId/people/:userId/mute": AT_THE_DEVICE,
   "POST /calls/:callId/recordings": AT_THE_DEVICE,

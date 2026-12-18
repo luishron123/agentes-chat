@@ -321,7 +321,7 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
     archive:
       "team içeriğini, manifest.json kökte kalacak şekilde `team.agentes` olarak sıkıştırın. Bu kodu team klasörünün bulunduğu dizinde Python 3 ile de çalıştırabilirsiniz.",
     review:
-      "Lodi’ye her mesajda tek dosya ekleyin veya kanalda @lodi diye bahsedin. **İçeriği incele** ile talimatları, betikleri, bağlantıları ve saatleri kontrol edin. Yalnızca gönderen **Paketi yükle** seçeneğini kullanabilir. Rutinler etkinleşir. Bir ad kullanımdaysa hiçbir şey yüklenmez. Düzeltip yeniden gönderin.",
+      "Lodi’ye her mesajda tek dosya ekleyin veya kanalda @lodi diye bahsedin. **İçeriği incele** ile her öğeyi metniyle görün, istemediklerinizin işaretini kaldırın ve ajanları düzenleyin. Yalnızca gönderen **Paketi yükle** seçeneğini kullanabilir. Rutinler etkinleşir. @ adı kullanımda olan bir ajan, @luma-2 gibi bir sonraki boş adı alır. Bir beceri veya sütun adı kullanımdaysa hiçbir şey yüklenmez. O öğeyi çıkarın ya da paketi düzeltip yeniden gönderin.",
   }),
   import: {
     title: "Ajanlarınızı getirin",

@@ -22,7 +22,7 @@ const ProxyView = z
   })
   .openapi("AgentProxy");
 
-const ProxyTest = z
+export const ProxyTest = z
   .union([
     z.object({ ok: z.literal(true), ip: z.string(), country: z.string().nullable() }),
     z.object({ ok: z.literal(false), reason: z.enum(["unreachable", "auth", "refused"]) }),
@@ -34,7 +34,7 @@ const Where = z.object({
 });
 
 /** Tests reach a host a person typed: a few an hour each, so the server is no port scanner. */
-const TESTS_PER_HOUR = { limit: 30, windowMs: 3600_000 };
+export const TESTS_PER_HOUR = { limit: 30, windowMs: 3600_000 };
 
 /**
  * Proxies for agents (ADR 0262): the workspace's and each computer's own. The address (user and password included) is

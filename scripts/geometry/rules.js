@@ -15,6 +15,8 @@
   const GAP_DIFF = 1.5;
   /** The narrowest window a side pane floats in instead of covering the screen (`.thread-panel` in threads.css). */
   const DESKTOP_MIN = 861;
+  /** Scripts written without spaces, which a line may break between any two letters (`midword`). */
+  const ANY_BREAK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u;
   /** What `cascadeorder` compares between two CSS orders: the box, its room, its type and its paint. */
   const ORDER_PROPS = [
     "display",
@@ -962,20 +964,26 @@
     /**
      * Words broken inside themselves: more lines than words, so the box is narrower than its own words. `wordwrap` looks
      * only at text right inside a row; this catches it however deep the row that squeezes it is (a title beside a bar's
-     * buttons, wrapped in a link or an edit-in-place). A box that hyphenates (`hyphens: auto`: a narrow calendar item's
-     * title) breaks a long word at its syllables on purpose.
+     * buttons, wrapped in a link or an edit-in-place). A name alone, one word of up to 30 letters ("Pesquisador" on an
+     * agent's card), on two lines is broken too. A longer word fits no line and wraps, as an address or a code of one
+     * piece does, and Chinese, Japanese, Korean and Thai break between any two letters. A box that hyphenates
+     * (`hyphens: auto`: a narrow calendar item's title) breaks a long word at its syllables on purpose.
      */
     midword(out) {
       for (const el of document.body.querySelectorAll("*")) {
         if (!ownText(el) || !seen(el) || el.closest("svg,pre,code,table") || style(el).hyphens === "auto") continue;
         let count = 0;
+        let text = "";
         const tops = new Set();
         for (const n of el.childNodes) {
           if (n.nodeType !== 3) continue;
           count += n.textContent.trim().split(/\s+/).filter(Boolean).length;
+          text += n.textContent;
           for (const r of textRange(n).getClientRects()) if (r.width > 0) tops.add(Math.round(r.top));
         }
-        if (count >= 2 && tops.size >= 3 && tops.size > count)
+        const word = text.trim();
+        const name = count === 1 && word.length <= 30 && /^\p{L}+$/u.test(word) && !ANY_BREAK.test(word);
+        if ((count >= 2 && tops.size >= 3 && tops.size > count) || (name && tops.size >= 2))
           out.push({ rule: "midword", node: el, el: sig(el), box: placeOf(el), lines: tops.size, text: words(el) });
       }
     },
@@ -1028,7 +1036,8 @@
       }
     },
     plate(out) {
-      const q = ".ac-btn--icon,[class*='__remove'],[class*='tile'],[class*='plate'],[class*='__close']";
+      const q =
+        ".ac-btn--icon,[class*='__remove'],[class*='tile'],[class*='plate'],[class*='__close'],[class*='__clear']";
       for (const el of document.querySelectorAll(q)) {
         if (!seen(el) || el.children.length !== 1 || ownText(el)) continue;
         const icon = el.firstElementChild;
@@ -3529,6 +3538,73 @@
         const spill = el.scrollWidth - el.clientWidth;
         if (spill > 1 && spill > el.clientWidth)
           out.push({ rule: "collapse", node: el, el: sig(el), px: +el.clientWidth.toFixed(1), text: words(el) });
+      }
+    },
+    /**
+     * Rule 10: a conversation header's name and the words on its line beside it (a topic, a call's clock and count)
+     * share one baseline within 1 px. Pinned to one top, a smaller line beside the name sits high. Each one's baseline is
+     * read where its first words start; words a box hides (a topic wrapped out of sight) don't count.
+     */
+    headbase(out) {
+      const baseOf = (el) => {
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+          acceptNode: (n) => (n.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
+        });
+        const text = walk.nextNode();
+        if (!text) return null;
+        const probe = document.createElement("span");
+        probe.style.cssText = "display: inline-block; width: 0; height: 0";
+        text.parentNode.insertBefore(probe, text);
+        const y = probe.getBoundingClientRect().bottom;
+        probe.remove();
+        return y > el.getBoundingClientRect().bottom + 0.5 ? null : y;
+      };
+      for (const head of document.querySelectorAll(".channel__head-text")) {
+        if (!seen(head)) continue;
+        const [name, ...rest] = [...head.children].filter(seen);
+        const base = name && baseOf(name);
+        if (base == null) continue;
+        const foot = name.getBoundingClientRect().bottom;
+        for (const el of rest) {
+          if (el.getBoundingClientRect().top >= foot) continue;
+          const y = baseOf(el);
+          if (y != null && Math.abs(y - base) > 1)
+            out.push({ rule: "headbase", node: el, el: sig(el), box: sig(head), px: +(y - base).toFixed(1) });
+        }
+      }
+    },
+    /**
+     * A call's tile keeps the shape it is drawn to (16:9, or the shape the stage's fit gives it): squeezed by its row
+     * or column (a strip of small tiles that shrinks) it shows its face off-centre and cut.
+     */
+    ratio(out) {
+      for (const el of document.querySelectorAll(".call-tile-slot")) {
+        if (!seen(el)) continue;
+        const m = /^([\d.]+)\s*\/\s*([\d.]+)$/.exec(style(el).aspectRatio ?? "");
+        if (!m) continue;
+        const want = Number(m[1]) / Number(m[2]);
+        const r = el.getBoundingClientRect();
+        if (!(want > 0) || r.width < 4 || r.height < 4) continue;
+        const px = r.width / want - r.height;
+        if (Math.abs(px) / r.height > 0.02 && Math.abs(px) > 1)
+          out.push({ rule: "ratio", node: el, el: sig(el), px: +px.toFixed(1) });
+      }
+    },
+    /**
+     * A call tile's face sits in the tile's middle within 1 px: a person's photo once grew it past its share by the
+     * photo's own size, pushing it down and cutting it.
+     */
+    tileface(out) {
+      for (const tile of document.querySelectorAll(".ac-call-tile")) {
+        const face = tile.querySelector(":scope > .ac-call-tile__face");
+        if (!face || !seen(tile) || !seen(face)) continue;
+        const t = tile.getBoundingClientRect();
+        const f = face.getBoundingClientRect();
+        if (t.width < 4 || t.height < 4) continue;
+        const dx = f.left + f.width / 2 - (t.left + t.width / 2);
+        const dy = f.top + f.height / 2 - (t.top + t.height / 2);
+        const px = Math.max(Math.abs(dx), Math.abs(dy));
+        if (px > 1) out.push({ rule: "tileface", node: face, el: sig(face), box: sig(tile), px: +px.toFixed(1) });
       }
     },
     /**

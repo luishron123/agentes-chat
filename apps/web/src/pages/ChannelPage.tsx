@@ -204,6 +204,7 @@ import { waitingAway, waitingBarOf, waitingOpen } from "@agenteschat/client/lib/
 import { barApp, barStep, makingImage, splitCanceled, type ToolLine } from "@agenteschat/client/lib/work";
 import { CodeConversation, useShowsWork } from "@agenteschat/client/lib/work-context";
 import { isPersonal, modeKey } from "@agenteschat/client/lib/workspace-mode";
+import { slotEnabled } from "@agenteschat/extensions";
 import {
   AffixInput,
   AppMark,
@@ -378,6 +379,7 @@ import { MenuEntries } from "@/components/DesktopMenus";
 import { DeviceWaitCard } from "@/components/devices/DeviceWaitCard";
 import { WaitToolOffAction } from "@/components/devices/ToolOneClick";
 import { useArchiveChannelWithUndo } from "@/components/entity-menus";
+import { useDraftShortcuts } from "@/components/extensions/useDraftShortcuts";
 import { FeedbackOfferRow } from "@/components/FeedbackOffer";
 import { GroupCover, groupWho } from "@/components/GroupCover";
 import { InPlaceProvider } from "@/components/InPlace";
@@ -737,20 +739,25 @@ function DraftComposer({
   const finishing = handed !== undefined && /:\s*$/.test(handed) && text === handed;
   const tooLong = tooLongToSend(text);
   const locked = useLockedMentions(text);
+  const shortcuts = useDraftShortcuts(draft, props.id, !props.disabled && Boolean(props.add), onTyped);
   return (
-    <Composer
-      {...props}
-      header={
-        header || (finishing ? finishingHint : locked.length > 0 ? <TalkComposerHint agents={locked} /> : undefined)
-      }
-      value={text}
-      onChange={(v) => {
-        draft.set(v);
-        onTyped(v);
-      }}
-      sendBlocked={uploading || tooLong}
-      notice={tooLong ? longNotice(text) : undefined}
-    />
+    <>
+      <Composer
+        {...props}
+        add={props.add && shortcuts ? { ...props.add, entries: shortcuts.item } : props.add}
+        header={
+          header || (finishing ? finishingHint : locked.length > 0 ? <TalkComposerHint agents={locked} /> : undefined)
+        }
+        value={text}
+        onChange={(v) => {
+          draft.set(v);
+          onTyped(v);
+        }}
+        sendBlocked={uploading || tooLong}
+        notice={tooLong ? longNotice(text) : undefined}
+      />
+      {shortcuts?.dialog}
+    </>
   );
 }
 
@@ -2390,7 +2397,7 @@ function ChannelView({
   // "/thread" (the server reads it, like `/mission`): in a channel's main timeline or a DM's with an agent (not a DM
   // between people, a code session's or a thread's page, which come with their `chrome`), the agents answer in the
   // thread under the message; in the DM it is a work of its own there.
-  if (!thread && (!chrome || chrome.dmAgentId)) {
+  if (slotEnabled(org.chatPrefs?.extensions, "composer.threadCommand") && !thread && (!chrome || chrome.dmAgentId)) {
     commands.push({
       key: "thread",
       label: "/thread",
@@ -3231,6 +3238,7 @@ function ChannelView({
   // A thread with no composer (archived, read only here) has nothing for "Responder" to do.
   const writes = !(chrome?.composerReplacement || chrome?.locked || channel.can?.post === false || org.deletion);
   const replies = !thread || writes;
+  const extraReplies = slotEnabled(org.chatPrefs?.extensions, "message.threadActions");
   const actions = useMemo<ChannelActions>(() => {
     const now = () => latestActions.current;
     return {
@@ -3247,7 +3255,7 @@ function ChannelView({
       channelName: channel.name,
       reply: replies ? (message) => now().reply(message) : undefined,
       // A conversation's timeline: "Responder" answers an agent's message right here (a thread view has `reply`).
-      replyHere: inThread || !writes ? undefined : (message) => now().replyHere(message),
+      replyHere: !extraReplies || inThread || !writes ? undefined : (message) => now().replyHere(message),
       // A thread view has no panel: its links go to the thread's page.
       openThread: inThread ? undefined : (id, focus) => now().openThread(id, focus),
       openConsultation: (id, group) => now().openConsultation(id, group),
@@ -3256,7 +3264,7 @@ function ChannelView({
       jumpTo: (messageId) => now().jumpTo(messageId),
       replyToMission: (missionId, label) => now().replyToMission(missionId, label),
     };
-  }, [channelAgents, channel.name, inThread, replies, writes, canAttach]);
+  }, [channelAgents, channel.name, inThread, replies, writes, canAttach, extraReplies]);
 
   // A DM with an agent (not one of its threads): its side column.
   const agentDm = Boolean(chrome?.dmAgentId) && !thread;

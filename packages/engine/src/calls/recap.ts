@@ -86,7 +86,7 @@ export function callRecapOf(meta: Record<string, unknown> | null | undefined): C
 }
 
 /** Who was in the call, by speaker id, with their names. */
-async function rosterOf(db: Database, callId: string) {
+export async function callRoster(db: Database, callId: string) {
   const rows = await db
     .select({
       kind: callParticipants.kind,
@@ -123,7 +123,7 @@ export async function recapAuthor(db: Database, orgId: string, firstAgent: strin
 function emptyCard(
   call: typeof calls.$inferSelect,
   title: string,
-  roster: Awaited<ReturnType<typeof rosterOf>>,
+  roster: Awaited<ReturnType<typeof callRoster>>,
   words: number,
   state: CallRecapCard["state"],
   recordings: CallRecapCard["recordings"],
@@ -175,7 +175,7 @@ export async function openCallRecap(deps: Pick<RecapDeps, "db" | "pubsub">, call
   if (words < RECAP_MIN_WORDS) return null;
   const [channel] = await db.select().from(channels).where(eq(channels.id, call.channelId));
   if (!channel) return null;
-  const roster = await rosterOf(db, callId);
+  const roster = await callRoster(db, callId);
   const authorId = await recapAuthor(db, call.orgId, roster.find((r) => r.kind === "agent")?.id ?? null);
   if (!authorId) return null;
   const title = await callRoomTitle(db, channel);
@@ -240,7 +240,7 @@ export async function postCallRecap(deps: RecapDeps, callId: string): Promise<st
     .orderBy(asc(callUtterances.startMs));
   const words = lines.reduce((n, l) => n + wordsIn(l.text), 0);
   if (!waiting && words < RECAP_MIN_WORDS) return null;
-  const roster = await rosterOf(db, callId);
+  const roster = await callRoster(db, callId);
   const names = new Map(roster.map((r) => [r.speaker, r.name]));
   const firstAgent = roster.find((r) => r.kind === "agent")?.id ?? null;
   const transcript = lines

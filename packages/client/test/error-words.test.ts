@@ -151,6 +151,29 @@ describe("a computer that couldn't start an AI account's sign-in", () => {
 });
 
 describe("a failed request in the person's words (errorText)", () => {
+  test("browser proxy refusals use shared translations without the upstream response", () => {
+    for (const [lng, words] of [
+      ["pt-BR", ptBR.browserProxies],
+      ["en", enStrings.browserProxies],
+    ] as const) {
+      const instance = i18next.createInstance();
+      void instance.init({ lng, fallbackLng: "en", resources, initAsync: false });
+      for (const code of [
+        "busy",
+        "archived",
+        "incompatible",
+        "duplicate",
+        "name",
+        "stale",
+        "unavailable",
+        "used",
+      ] as const) {
+        const error = new ApiError(code === "name" ? 400 : 409, `browser_proxy.${code}`, "private response");
+        expect(errorText(instance.t, error)).toBe(words[code === "name" ? "invalidName" : code]);
+      }
+    }
+  });
+
   test("no answer: offline, else the server out of reach; never fetch's or the proxy's own words", () => {
     const network = new NetworkError(new TypeError("Failed to fetch"));
     const proxy = new ApiError(502, "http_502", "Bad Gateway");
@@ -563,9 +586,11 @@ const PLAIN_LINE = new Set([
   "call.not_here",
   "call.agent_not_in",
   "call.no_model",
-  "call.speaker",
   "call.who_failed",
   "call.who_off",
+  // A name an agent was asked aloud to invite: only the voice service meets these, and the agent says the line.
+  "call.invitee_ambiguous",
+  "call.invitee_not_found",
   // Recording a call: the recorder and the voice service meet the token, upload and size codes on their own routes;
   // `recording.already` is adopted by the app as the live recording; a stopped one is gone from the bar.
   "recording.already",
@@ -687,6 +712,9 @@ const PLAIN_LINE = new Set([
   // package is in, and only on the rows the package asked for (`packagePluginRows`).
   "agent_package.not_installed",
   "agent_package.plugin",
+  // What the sender leaves out and edits in the review (ADR 0301, addendum of 2026-12-17): the review sends only what
+  // the package holds and keeps the last agent's box, so other choices are a client fault.
+  "agent_package.choices",
   // Every "Responde a" picker and drag offers only what `mayReportTo` allows, the server's own rules.
   "agent.reports_to",
   "agent_proposal.yours",

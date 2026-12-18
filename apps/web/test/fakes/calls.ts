@@ -6,9 +6,13 @@
  */
 import type {
   ApiClient,
+  CallAudioProvider,
+  CallAudioSettings,
+  CallAudioSupport,
   CallJoinRoom,
   CallRecapCard,
   CallRecordingView,
+  CallSpeechSpeed,
   CallsApi,
   CallTranscriptItem,
   CallView,
@@ -48,6 +52,8 @@ export interface FakeRoom {
   moved?: boolean;
   /** Raised hands: when each went up (ms). */
   hands?: Record<string, number>;
+  /** Agents walking over to another's desk in their shared office: to whom, and how long ago they set off (ms). */
+  walks?: Record<string, { to: string; ago: number }>;
   /** Agents someone stopped from speaking. */
   quiet?: string[];
   /** Who speaks now, said once the room is up (my own identity too): for the small window and my caption line. */
@@ -65,11 +71,15 @@ export interface FakeRoom {
 }
 
 export interface FakeVoiceCalls {
+  support?: CallAudioSupport;
+  settings?: CallAudioSettings;
+  agentVoice?: CallAudioProvider;
   available: boolean;
   room?: FakeRoom;
   live: CallView[];
   voices: CallVoiceOption[];
   transcripts: Record<string, CallTranscriptItem[]>;
+  saveState?: Awaited<ReturnType<CallsApi["saveStatus"]>>;
   /** Recaps by call id: Make tasks numbers their items. */
   recaps: Record<string, CallRecapCard>;
   /**
@@ -121,8 +131,63 @@ export function createFakeCalls(
   const client: CallsApi = {
     available: async () => ({
       available: calls().available,
+      audio: calls().support,
       recording: calls().available && calls().recordable !== false,
     }),
+    audioSettings: async () =>
+      calls().settings ?? {
+        mode: "standard",
+        speed: 1,
+        revision: null,
+        configured: [],
+        agents: [],
+        voices: { openai: "marin", gemini: "Kore" },
+      },
+    editAudio: async (org, change) => {
+      const next = structuredClone(await client.audioSettings(org));
+      if (change.revision !== next.revision) throw new ApiError(409, "call_audio_stale", "changed");
+      next.revision = crypto.randomUUID();
+      if (change.action === "key" || change.action === "remove") {
+        record("calls.audioKey", change.action, change.provider);
+        const p = change.provider;
+        next.configured = next.configured.filter((item) => item !== p);
+        if (change.action === "key") next.configured.push(p);
+        if (next.mode === p) next.mode = "standard";
+        for (const agent of next.agents) if (agent.mode === p) agent.mode = "standard";
+      } else if (change.action === "default") {
+        record("calls.audioMode", change.mode, change.voice);
+        next.mode = change.mode;
+        if (change.speed !== undefined) next.speed = change.speed;
+        if (change.voice && change.mode !== "standard") next.voices[change.mode] = change.voice;
+      } else {
+        record("calls.agentAudio", change.agentId, change.mode, change.voice);
+        const prior = next.agents.find((a) => a.agentId === change.agentId);
+        const speed = change.speed === undefined ? prior?.speed : (change.speed ?? undefined);
+        next.agents = next.agents.filter((a) => a.agentId !== change.agentId);
+        if (change.mode || speed)
+          next.agents.push({
+            agentId: change.agentId,
+            mode: change.mode,
+            speed,
+            voices:
+              change.voice === undefined && prior?.mode === change.mode
+                ? prior.voices
+                : change.voice && change.mode
+                  ? { [change.mode]: change.voice }
+                  : {},
+          });
+      }
+      calls().settings = next;
+      return next;
+    },
+    audioSample: async (_org, selection) => {
+      record("calls.audioSample", selection);
+      return { wav: "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==" };
+    },
+    audioVoices: async () => {
+      record("calls.audioVoices");
+      return [{ id: "abc01234567890ABCxyz", name: "Soft" }];
+    },
     live: async () => calls().live.filter((c) => c.state === "live"),
     presence: async () =>
       calls()
@@ -190,6 +255,11 @@ export function createFakeCalls(
       const call = find(callId);
       return set(call, { participants: call.participants.filter((p) => !(p.kind === "agent" && p.id === agentId)) });
     },
+    setSpeechSpeed: async (_orgId, callId, agentId, speed, revision) => {
+      record("calls.setSpeechSpeed", callId, agentId, speed, revision);
+      const apply = fakeSpeedChanges.get(client);
+      if (!apply?.(callId, agentId, speed, revision)) throw new ApiError(409, "call.speed_changed", "changed");
+    },
     quietAgent: async (_orgId, callId, agentId, quiet) => {
       record("calls.quietAgent", callId, agentId, quiet);
       return find(callId);
@@ -204,6 +274,15 @@ export function createFakeCalls(
       return find(callId);
     },
     transcript: async (_orgId, callId) => ({ items: calls().transcripts[callId] ?? [] }),
+    saveStatus: async (_orgId, callId) => {
+      record("calls.saveStatus", callId);
+      return calls().saveState ?? { state: "ready" };
+    },
+    save: async (_orgId, callId) => {
+      record("calls.save", callId);
+      calls().saveState = { state: "queued" };
+      return { state: "queued" };
+    },
     makeTasks: async (_orgId, callId) => {
       record("calls.makeTasks", callId);
       const card = calls().recaps[callId];
@@ -255,6 +334,11 @@ export function createFakeCalls(
   return client;
 }
 
+const fakeSpeedChanges = new WeakMap<
+  CallsApi,
+  (id: string, agent: string, speed: CallSpeechSpeed, revision: string) => boolean
+>();
+
 const fakeRooms = new WeakMap<CallsApi, { calls: () => FakeVoiceCalls; me: () => string }>();
 
 /** What each test's media did on this device: who it turned down ("Mute for me"). */
@@ -278,6 +362,16 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
     fakeMediaRooms.push(on);
     let speaking = room.speaking ?? [];
     let hands = { ...room.hands };
+    let following = false;
+    let sharing: boolean | undefined;
+    const speeds = new Map<string, NonNullable<CallMember["speechSpeed"]>>();
+    if (calls?.support?.speechSpeed) {
+      for (const p of call.participants) {
+        if (p.kind !== "agent" || p.state !== "in") continue;
+        const saved = calls.settings?.agents.find((a) => a.agentId === p.id)?.speed ?? calls.settings?.speed ?? 1;
+        speeds.set(p.id, { value: saved, saved, revision: crypto.randomUUID() });
+      }
+    }
     const members = (): CallMember[] =>
       call.participants
         .filter((p) => p.state === "in")
@@ -291,13 +385,24 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
             micOn: !room.micOff?.includes(identity),
             cameraOn:
               p.kind === "agent" ? !room.cameraOff?.includes(identity) : (room.camera?.includes(identity) ?? false),
-            screenOn: room.screens?.includes(identity) ?? false,
+            speechSpeed: p.kind === "agent" ? speeds.get(p.id) : undefined,
+            audioProvider: p.kind === "agent" ? calls?.agentVoice : undefined,
+            screenOn: (p.id === fake?.me() ? sharing : undefined) ?? room.screens?.includes(identity) ?? false,
+            followingScreen: p.id === fake?.me() && following,
             activity: p.kind === "agent" ? (room.activity?.[identity] ?? "listening") : null,
             voice: p.kind === "agent" ? (room.capped ? "capped" : "on") : null,
             hand: hands[identity] ?? null,
             quiet: room.quiet?.includes(identity) ?? false,
           };
         });
+    const applySpeed = (id: string, agent: string, speed: CallSpeechSpeed, revision: string) => {
+      const target = speeds.get(agent);
+      if (!target || id !== call.id || target.revision !== revision) return false;
+      speeds.set(agent, { ...target, value: speed, revision: crypto.randomUUID() });
+      on.members(members());
+      return true;
+    };
+    fakeSpeedChanges.set(api.calls, applySpeed);
     queueMicrotask(() => {
       on.members(members());
       for (const caption of room.captions ?? []) on.caption(caption);
@@ -306,6 +411,8 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
         on.members(members());
       }
       for (const [identity, r] of Object.entries(room.reactions ?? {})) on.face(identity, { k: "react", r });
+      for (const [identity, w] of Object.entries(room.walks ?? {}))
+        on.face(identity, { k: "walk", to: w.to, at: Date.now() - w.ago });
     });
     if (room.moved) setTimeout(() => on.status("moved"), 0);
     // After the app took the room as connected (its own mic on first), as a host's action or a drop comes.
@@ -332,7 +439,15 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
       setCamera: async (next) => {
         if (next && room.backgroundFails && savedBackground().kind !== "off") on.backgroundFailed();
       },
-      setScreen: async () => {},
+      setScreen: async (next) => {
+        sharing = next;
+        following = false;
+        on.members(members());
+      },
+      setScreenFollow: async (enabled) => {
+        following = enabled;
+        on.members(members());
+      },
       setBackground: async (b) => {
         if (room.backgroundFails && b.kind !== "off") throw new Error("not supported");
         room.backgrounds = [...(room.backgrounds ?? []), b.id];
@@ -357,7 +472,9 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
         else delete hands[mine];
         on.members(members());
       },
-      disconnect: () => {},
+      disconnect: () => {
+        if (fakeSpeedChanges.get(api.calls) === applySpeed) fakeSpeedChanges.delete(api.calls);
+      },
     };
   };
 }

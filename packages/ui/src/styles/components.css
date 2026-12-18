@@ -4075,12 +4075,46 @@ html:not([data-pointer]) .ac-dialog__navitem:focus-visible {
   padding-inline-start: var(--ring-room);
   padding-bottom: var(--dialog-pad);
 }
+/* A search over the list (`search`): on top of the list's column, its top on the page's first line, the list 12 under
+   it scrolling on its own; the page beside both takes the whole height. */
+.ac-dialog__sections:has(> .ac-dialog__navsearch) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.ac-dialog__navsearch {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  padding-top: var(--dialog-ring);
+}
+.ac-dialog__navsearch + .ac-dialog__nav {
+  grid-column: 1;
+  grid-row: 2;
+  padding-top: var(--space-3);
+}
+.ac-dialog__navsearch ~ .ac-dialog__page {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
 @media (max-width: 640px) {
   .ac-dialog__sections {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     row-gap: var(--space-2);
     padding-inline-start: 0;
+  }
+  /* On a phone the search, then the row, then the page, each over the next. */
+  .ac-dialog__sections:has(> .ac-dialog__navsearch) {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .ac-dialog__navsearch {
+    padding-inline: var(--dialog-pad);
+  }
+  .ac-dialog__navsearch + .ac-dialog__nav {
+    padding-top: var(--dialog-ring);
+  }
+  .ac-dialog__navsearch ~ .ac-dialog__page {
+    grid-column: 1;
+    grid-row: 3;
   }
   .ac-dialog__nav {
     flex-direction: row;
@@ -4552,7 +4586,9 @@ html:not([data-pointer]) .ac-dialog__navitem:focus-visible {
   color: var(--ink);
   text-decoration: none;
 }
-.ac-list__row + .ac-list__row {
+/* Rows of a list, and an item list's (`.ac-itemrow`), stand apart by one hairline. */
+.ac-list__row + .ac-list__row,
+.ac-itemrow + .ac-itemrow {
   border-top: 1px solid var(--line);
 }
 /* A face line in a list (the name risen to its face's top, what ends that line risen with it): the rise takes the
@@ -12348,6 +12384,67 @@ html:not([data-pointer]) .ac-recur__day:focus-visible {
   width: var(--option-face);
   height: var(--option-face);
 }
+/*
+ * SearchSuggest: a search field that suggests as it is typed (the app store's). The field is its anchor, as wide as its
+ * place; the list floats under it at least 360 wide, its corner concentric with its rows' as SearchSelect's. Every row
+ * is a menu's line (32, 40 on touch) led by a square of that line's 20 (an app's tile, or a glyph in its middle), every
+ * row 50 in a list where one has a line under its name (the select lists' rule), that row's lead on its name's line;
+ * the name in the ink with what was typed heavier, quiet words at the end.
+ */
+.ac-searchsuggest {
+  display: block;
+  min-width: 0;
+}
+.ac-searchsuggest__menu.ac-menu {
+  --menu-pad: 6px;
+  width: max(360px, var(--radix-popover-trigger-width, 360px));
+  max-width: calc(100vw - 2 * var(--space-3));
+  max-height: min(440px, var(--radix-popover-content-available-height));
+  padding: 0;
+  overflow: hidden;
+}
+/* A row is a div of the list itself, outside any group, which the list's column rule (`.ac-tz__list > div`) would take. */
+.ac-searchsuggest__option.ac-tz__option {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* As tall as the row's one line (`.ac-tz__option`'s 20), so it never makes the line taller. */
+.ac-searchsuggest__lead {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+}
+.ac-searchsuggest__option:has(> .ac-searchsuggest__label > .ac-menu__desc) > .ac-searchsuggest__lead {
+  align-self: flex-start;
+}
+/* A name or an address too long for the row wraps, never cut. */
+.ac-searchsuggest__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ac-searchsuggest__name b {
+  font-weight: 650;
+}
+.ac-searchsuggest__side {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+/* Every result: its words and glyph as heavy as a link's, so the row reads as the way on. */
+.ac-searchsuggest__all .ac-searchsuggest__name {
+  font-weight: 600;
+}
+.ac-searchsuggest__all .ac-searchsuggest__lead {
+  color: var(--ink);
+}
 .ac-recur__period {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -13071,7 +13168,8 @@ html:not([data-pointer]) .ac-grouphead__title > button:focus-visible {
     display: none;
   }
 }
-/* Its corner the field's less its room. A finger's target past the drawn 22: the field's height, as wide. */
+/* Its corner the field's less its room. A finger's target past the drawn 22: the field's height, as wide. No padding:
+   the browser's own (6 a side) left its 14 glyph 6 from the plate's left and 2 from its right. */
 .ac-searchfield__clear {
   position: absolute;
   right: var(--clear-in);
@@ -13081,6 +13179,7 @@ html:not([data-pointer]) .ac-grouphead__title > button:focus-visible {
   place-items: center;
   width: var(--clear-size);
   height: var(--clear-size);
+  padding: 0;
   border: 0;
   border-radius: calc(var(--tool-r, var(--control-r-md)) - var(--clear-in));
   background: var(--tray, var(--sunken));
@@ -13244,11 +13343,15 @@ html:not([data-pointer]) .ac-filter__clear:focus-visible {
 /* As far from the chip's end as from its top and bottom, its corner the chip's less that room. */
 .ac-filter__clear {
   --in: calc((var(--tool-h, var(--control-h-sm)) - 22px) / 2);
+  /* Square in a squeezed chip too: with no padding a flex item may shrink to its glyph's 14. */
+  flex: none;
   display: inline-grid;
   place-items: center;
   width: 22px;
   height: 22px;
   margin-right: var(--in);
+  /* Its glyph in the plate's middle, not where the browser's own padding puts it. */
+  padding: 0;
   border: 0;
   border-radius: calc(var(--tool-r, var(--control-r-sm)) - var(--in));
   background: transparent;
@@ -16283,37 +16386,55 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
 }
 
 /*
- * An item and whose it is (a call's action item, a task's criterion, a checklist line): its owner (`.ac-itemrow__by`, an
- * `ActorWho` or faces) ends the words' first line, never a line of its own under them, and the words past that line take
- * the row's whole width (a float, so a narrow row never squeezes them into a column beside the owner). The owner comes
- * first in the markup, as a float must. What else the item says (a due date) follows its words, muted.
- *   .ac-itemrow > .ac-itemrow__by, .ac-itemrow__text
+ * Items and whose each is (a call's action items and decisions, a recap's parts): one row an item with a hairline
+ * between rows, the words in the facts' size, and the owner (`.ac-itemrow__by`, an `ActorWho`) in one column at the
+ * rows' end that every row shares, so the faces line up, on the words' first line. A row with no owner leaves that
+ * cell empty. What else the item says (a due date) follows its words, muted.
+ *   .ac-itemlist > .ac-itemrow > .ac-itemrow__text, .ac-itemrow__by
  */
-.ac-itemrow {
-  container: ac-itemrow / inline-size;
-  display: flow-root;
-  min-width: 0;
+.ac-itemlist {
+  container: ac-itemlist / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(35%);
+  column-gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
   line-height: 20px;
+}
+.ac-itemrow {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  min-width: 0;
+  padding-block: var(--space-2);
   overflow-wrap: anywhere;
 }
+.ac-itemrow:first-child {
+  padding-top: 0;
+}
+.ac-itemrow:last-child {
+  padding-bottom: 0;
+}
+.ac-itemrow__text {
+  grid-column: 1;
+  min-width: 0;
+}
 .ac-itemrow__by {
-  float: inline-end;
-  max-width: 45%;
-  margin-inline-start: var(--space-3);
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
   color: var(--muted);
-  font-size: var(--text-sm);
-  /* The words' 20px line: its baseline sits on theirs. */
-  line-height: inherit;
-  text-align: end;
 }
 /* A long name wraps at its spaces inside its own box, never past it, nor inside a word. */
 .ac-itemrow__by > .ac-who {
   white-space: normal;
   overflow-wrap: normal;
 }
-/* A narrow row (a phone, a side panel) keeps the words their width: the owner is its face, its name in its tip and
+/* A narrow list (a phone, a side panel) keeps the words their width: the owner is its face, its name in its tip and
    for screen readers. */
-@container ac-itemrow (max-width: 479px) {
+@container ac-itemlist (max-width: 479px) {
   .ac-itemrow__by > .ac-who > :not(.ac-avatar) {
     position: absolute;
     width: 1px;
@@ -16934,6 +17055,9 @@ html:not([data-pointer]) .ac-resize:focus-visible::after {
   display: grid;
   height: 52%;
   max-height: calc(var(--space-8) * 4);
+  /* A photo's own size is no floor: as a grid item it would grow the face past 52% and push it off the middle. */
+  min-width: 0;
+  min-height: 0;
   aspect-ratio: 1;
   transition: opacity 0.2s ease-out;
 }
@@ -17051,35 +17175,105 @@ html:not([data-pointer]) .ac-call-tile__muted:focus-visible {
 .ac-call-tile__top > * {
   pointer-events: auto;
 }
-.ac-call-tile__hand {
-  display: inline-grid;
-  place-items: center;
-  width: var(--space-6);
+/* A raised hand's mark (`HandChip`), on a tile's corner and a roster's row: white in both themes, as a hand held up
+   reads on any camera or sky, the pixel hand in its owner's tones and its place in line. */
+.ac-hand-chip {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: calc(var(--space-1) * 1.5);
   height: var(--space-6);
-  border-radius: var(--control-r-sm);
-  background: var(--attention);
-  color: var(--on-attention, var(--ink));
+  padding-inline: var(--space-2);
+  border-radius: 999px;
+  background: #fff;
+  color: #17181b;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--space-6);
+}
+.ac-hand-chip:not(:has(.ac-hand-chip__place)) {
+  padding-inline: var(--space-1);
+}
+/* On the capitals' middle, as `.ac-iconline` centres an icon on its line (half the chip's line without lh). */
+.ac-hand-chip__hand {
+  flex: none;
+  width: var(--space-4);
+  aspect-ratio: 12 / 11;
+  translate: 0 calc(12px - var(--cap-mid) - 50%);
+}
+.ac-hand-chip[data-size="sm"] .ac-hand-chip__hand {
+  translate: 0 calc(8px - var(--cap-mid) - 50%);
+}
+@supports (top: 1lh) {
+  .ac-hand-chip .ac-hand-chip__hand {
+    translate: 0 calc(0.5lh - var(--cap-mid) - 50%);
+  }
+}
+/* A roster row's: at its marks' 16 height. */
+.ac-hand-chip[data-size="sm"] {
+  height: var(--space-4);
+  padding-inline: var(--space-1);
+  font-size: var(--text-xs);
+  line-height: var(--space-4);
+}
+.ac-hand-chip[data-size="sm"] .ac-hand-chip__hand {
+  width: var(--space-3);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .ac-call-tile__hand {
-    animation: ac-call-hand 0.6s ease-out;
-    transform-origin: 50% 90%;
+  .ac-hand-chip {
+    animation: ac-hand-chip-in 0.25s ease-out;
   }
 }
-@keyframes ac-call-hand {
-  0% {
-    transform: translateY(4px) rotate(0deg);
+@keyframes ac-hand-chip-in {
+  from {
     opacity: 0;
+    transform: scale(0.6);
   }
-  40% {
-    transform: translateY(0) rotate(-12deg);
-    opacity: 1;
+}
+/* The camera-off tile's raised hand (`HandFace`): the camera's pixel hand slides out from behind the face, stops by
+   the top of its head and bobs a pixel now and then; it slides back behind it as it comes down. */
+.ac-hand-face {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  width: 100%;
+  height: 100%;
+}
+.ac-hand-face > :not(.ac-hand-face__hand) {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+}
+.ac-hand-face__hand {
+  position: absolute;
+  z-index: var(--z-under);
+  left: 91%;
+  top: -18%;
+  width: 54.5%;
+  opacity: 0;
+  translate: -75% 60%;
+  transition:
+    translate 0.4s cubic-bezier(0.3, 1.25, 0.5, 1),
+    opacity 0.2s ease-out;
+}
+.ac-hand-face[data-up] .ac-hand-face__hand {
+  opacity: 1;
+  translate: 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ac-hand-face[data-up] .ac-hand-face__hand {
+    animation: ac-hand-bob 1.4s steps(1) 0.5s infinite;
   }
-  70% {
-    transform: rotate(10deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-hand-face__hand {
+    transition: none;
   }
-  100% {
-    transform: rotate(0deg);
+}
+@keyframes ac-hand-bob {
+  50% {
+    transform: translateY(-9%);
   }
 }
 /* The ⋯ on its dark glass, seen on a pointer's hover or focus, always on a touch screen and while its menu is open. */
@@ -17107,7 +17301,8 @@ html:not([data-pointer]) .ac-call-tile__muted:focus-visible {
     opacity: 1;
   }
 }
-.ac-call-tile__silenced {
+.ac-call-tile__silenced,
+.ac-call-tile__camera {
   display: inline-grid;
   color: var(--on-dark-soft);
 }

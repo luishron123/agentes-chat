@@ -322,7 +322,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
     archive:
       "Comprime el contenido de team con manifest.json en la raíz y guarda `team.agentes`. También puedes ejecutar este código con Python 3 desde la carpeta que contiene team.",
     review:
-      "Adjunta un archivo por mensaje a Lodi o menciona a @lodi en un canal. Pulsa **Revisar contenido** y comprueba instrucciones, scripts, conexiones y horarios. Solo quien lo envía puede elegir **Instalar paquete**. Las rutinas se activan. Si un nombre ya existe, no se instala nada. Corrige el paquete y vuelve a enviarlo.",
+      "Adjunta un archivo por mensaje a Lodi o menciona a @lodi en un canal. Pulsa **Revisar contenido** para ver cada elemento con su texto, desmarcar lo que no quieras y editar los agentes. Solo quien lo envía puede elegir **Instalar paquete**. Las rutinas se activan. Un agente cuyo @ ya está en uso recibe el siguiente libre, como @luma-2. Si el nombre de una habilidad o columna ya existe, no se instala nada. Déjalo fuera o corrige el paquete y vuelve a enviarlo.",
   }),
   import: {
     title: "Trae a tus agentes",

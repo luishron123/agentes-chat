@@ -1,9 +1,14 @@
-import { CAMERA_TOPIC } from "@agenteschat/client/lib/call-faces";
-import { type Rejoiner, rejoinIsOver, startReconnectSounds, startRejoin } from "@agenteschat/client/lib/call-reconnect";
+import { applyFaceEvent, FACE_IDLE } from "@agenteschat/client/lib/call-faces";
+import {
+  dropShown,
+  type Rejoiner,
+  rejoinIsOver,
+  startReconnectSounds,
+  startRejoin,
+} from "@agenteschat/client/lib/call-reconnect";
 import {
   HAND_SPEECH_MS,
   handComesDown,
-  handOf,
   MY_SPEECH_IDLE,
   type MySpeech,
   mySpeechAfter,
@@ -68,6 +73,8 @@ export interface FaceState {
   happyUntil: number;
   /** Its last reaction and when it came (ms since the epoch). */
   reaction?: { id: string; at: number };
+  /** Its walk to another agent's desk in their shared office: when it set off and started back (ms). */
+  walk?: { to: string; at: number; back: number | null } | null;
 }
 
 export interface CallSession {
@@ -117,6 +124,11 @@ let realtime: CallRealtime | null = null;
 let generation = 0;
 let stopDropSounds: ((back: boolean) => void) | null = null;
 let networkWatch: { remove(): void } | null = null;
+/** For the whole call: the phone offline shows Reconnecting at once, though the media may not have noticed yet. */
+let offlineWatch: { remove(): void } | null = null;
+let offline = false;
+/** The media's own last word was Reconnecting: the phone back online doesn't end the drop by itself. */
+let mediaDown = false;
 
 /** The caller's ring, while I wait alone in a DM I called (stops by itself when the server would have given up). */
 function ringBackWhile(on: boolean) {
@@ -205,7 +217,9 @@ function onData(topic: string, from: string, text: string) {
           ? { ...was, happyUntil: now + Math.min(e.ms, 4000) }
           : e.k === "react"
             ? { ...was, reaction: { id: e.r, at: now } }
-            : was;
+            : e.k === "walk"
+              ? { ...was, walk: applyFaceEvent({ ...FACE_IDLE, walk: was.walk ?? null }, e, now).walk }
+              : was;
   if (next !== was) set({ faces: { ...current.faces, [from]: next } });
 }
 
@@ -287,6 +301,8 @@ export async function joinCall(input: {
       return;
     }
     room = joined;
+    mediaDown = false;
+    watchOffline();
     startCallService(i18n.t("mobile.phoneCall.ongoing"), mic.granted, false);
     idleTimer = setInterval(tick, 5_000);
   } catch {
@@ -351,13 +367,31 @@ function connectMedia(join: CallJoin, mic: boolean): Promise<RoomControl> {
   return connectRoom(join.url, join.token, mic, handlers);
 }
 
+/** Reconnecting or connected, from the network and the media's own last word. */
+function showDrop() {
+  if (!current || rejoiner) return;
+  const next = dropShown(current.status, { offline, mediaDown });
+  if (next === "reconnecting") set({ status: "reconnecting", droppedAt: Date.now() });
+  else if (next === "connected") set({ status: "connected", droppedAt: null });
+}
+
+function watchOffline() {
+  offlineWatch?.remove();
+  offline = false;
+  offlineWatch = Network.addNetworkStateListener((state) => {
+    offline = state.isConnected === false;
+    showDrop();
+  });
+}
+
 function onRoomStatus(status: "connected" | "reconnecting" | "lost" | "gone" | "ended") {
   const now = current;
   if (!now) return;
-  if (status === "reconnecting") {
-    if (now.status === "connected") set({ status: "reconnecting", droppedAt: Date.now() });
-  } else if (status === "connected") {
-    set({ status: "connected", droppedAt: null });
+  if (status === "reconnecting" || status === "connected") {
+    mediaDown = status === "reconnecting";
+    // The room's first word: the call is on.
+    if (status === "connected" && now.status === "connecting") set({ status: "connected", droppedAt: null });
+    else showDrop();
   } else if (status === "ended") {
     void leaveCall("ended");
   } else if (status === "lost") {
@@ -420,6 +454,7 @@ function rejoin(since: number) {
     },
     onBack: () => {
       stopRejoin();
+      mediaDown = false;
       set({ status: "connected", droppedAt: null });
     },
     onOver: () => {
@@ -458,6 +493,8 @@ export async function leaveCall(reason: CallEnd = "left") {
   if (idleTimer) clearInterval(idleTimer);
   idleTimer = null;
   stopRejoin();
+  offlineWatch?.remove();
+  offlineWatch = null;
   set({ status: "ended", end: reason, idle: "awake", droppedAt: null });
   const r = room;
   room = null;
@@ -519,7 +556,7 @@ export async function setSpeaker(on: boolean) {
 export async function setAgentCamera(agentId: string, on: boolean) {
   if (!room || !current) return;
   markActive();
-  await room.send(CAMERA_TOPIC, { agentId, on }).catch(() => undefined);
+  await room.setAgentCamera(agentId, on).catch(() => undefined);
 }
 
 export function setCaptions(on: boolean) {
@@ -528,7 +565,7 @@ export function setCaptions(on: boolean) {
 }
 
 /** My hand is up: raised or lowered for everyone in the call. */
-export const myHand = (s: CallSession) => handOf(s.members.find((m) => m.identity === s.me)?.attributes.hand);
+export const myHand = (s: CallSession) => s.members.find((m) => m.identity === s.me)?.marks.hand ?? null;
 
 export async function setHand(up: boolean) {
   if (!room || !current) return;

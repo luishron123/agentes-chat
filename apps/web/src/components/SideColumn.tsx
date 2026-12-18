@@ -3,12 +3,12 @@ import { isLiveFileKind, useArtifacts } from "@agenteschat/client";
 import { relativeTime } from "@agenteschat/client/lib/format";
 import { Button, CloseButton, cx, Icon } from "@agenteschat/ui";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, type RefObject, useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useArtifactViewer, useAuthorName } from "@/components/artifacts/viewer-context";
 import { DrivePreview } from "@/components/drive/DrivePreview";
-import { FilePanelContext, useOpenLive } from "@/components/live/open";
+import { useExtraFilePanel, useOpenLive } from "@/components/live/open";
 import { useOrg } from "@/components/org-context";
 import { PanelGrip, SIDE_COLUMN_DOCK } from "@/components/PanelGrip";
 import { useNow } from "@/hooks/useNow";
@@ -192,7 +192,7 @@ function FileLine({ file: a }: { file: Artifact }) {
   const now = useNow(60_000);
   const live = isLiveFileKind(a.kind);
   // An agent's page opens beside the conversation too, as its card does (fork); its window from there (↗).
-  const beside = useContext(FilePanelContext);
+  const beside = useExtraFilePanel();
   const pageBeside = a.kind === "html" ? beside : null;
   const who =
     a.updatedBy.type === "person" && a.updatedBy.id === me.user.id ? t("sideColumn.you") : authorName(a.updatedBy);

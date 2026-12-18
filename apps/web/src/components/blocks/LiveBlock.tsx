@@ -17,11 +17,11 @@ import { formatTime } from "@agenteschat/client/lib/format";
 import { PAGE_SANDBOX } from "@agenteschat/client/lib/isolated-page";
 import { BoundedMap, Button, MenuItem, MoreMenu, Spinner } from "@agenteschat/ui";
 import { chartRamp } from "@agenteschat/ui/sky/chart";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePageUrl } from "@/components/artifacts/HtmlFrame";
 import { useArtifactViewer } from "@/components/artifacts/viewer-context";
-import { FilePanelContext } from "@/components/live/open";
+import { useExtraFilePanel } from "@/components/live/open";
 import { useOrg } from "@/components/org-context";
 import { CardSky, colorOf } from "@/components/Sky";
 import { useDirectory } from "@/hooks/useDirectory";
@@ -373,7 +373,7 @@ export function LiveBlockCard({ id, version }: { id: string; version?: number })
   const keep = useKeepBlock(org.id, id);
   const toast = useToast();
   // In a conversation, large in the panel beside it; elsewhere (the Drive, a page of its own) in a window.
-  const beside = useContext(FilePanelContext);
+  const beside = useExtraFilePanel();
   const a = query.data;
   if (a?.content.kind !== "block") {
     return (

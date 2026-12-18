@@ -1,6 +1,7 @@
 import {
   type CallWork,
   useAgents,
+  useCallAudioSupport,
   useChannelCall,
   useChannelMembers,
   useChannels,
@@ -29,23 +30,37 @@ import {
   MediaRowButton,
   PixelSpinner,
   ScrollArea,
+  SettingNote,
+  Switch,
   useNow,
 } from "@agenteschat/ui";
 import { matchesWords } from "@agenteschat/ui/search";
-import { type CSSProperties, lazy, type ReactNode, Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { ActorAvatar, AgentAvatar, PersonAvatar } from "@/components/AgentAvatar";
 import { LoadingList } from "@/components/Loading";
 import { FilePanelContext } from "@/components/live/open";
 import { useOrg } from "@/components/org-context";
+import { RecordingMark as VoiceBars } from "@/components/WorkingLine";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useToast } from "@/lib/toast";
 import { BackgroundPicker } from "./BackgroundPicker";
 import { useCallState, useCalls } from "./CallProvider";
+import { CallSpeed } from "./CallSpeed";
 import { CallTile, useCallName } from "./CallTile";
 import { useOpenConversation } from "./conversation";
 import { backgroundsSupported, screenShareSupported } from "./media";
-import { RecordingBadge, useRecordControl } from "./recording";
+import { useRecordControl } from "./recording";
 import { useStageWork } from "./stage-work";
 
 /** An agent's live file on the stage: its editors load only when work comes on. */
@@ -174,7 +189,8 @@ export function CallCaptions() {
   const me = useOrg().me.user.id;
   const box = useRef<HTMLElement>(null);
   const pinned = useRef(true);
-  // My own words on their way: my face and the loader while I speak, until the hearing writes them (agents hear).
+  // My own words on their way: my face and the voice's bars while I speak, until the hearing writes them (agents
+  // hear). Bars, not a loader: nothing is loading, I am speaking.
   const mySpeech = useCallState((s) => s.mySpeech);
   const heard = useCallState((s) => s.members.some((m) => m.kind === "agent"));
   const waiting = on && heard && mySpeech.since !== null && (mySpeech.captionAt ?? 0) < mySpeech.since;
@@ -219,7 +235,9 @@ export function CallCaptions() {
         <p className="call-captions__line ac-iconline" data-pending>
           <ActorAvatar actor={{ type: "person", id: me }} name={name("person", me)} size="xs" />
           <span className="call-captions__words">
-            <b>{t("call.you")}</b> <PixelSpinner size={14} label={t("call.captionPending")} />
+            <b>{t("call.you")}</b>
+            <VoiceBars />
+            <span className="ac-visually-hidden">{t("call.captionPending")}</span>
           </span>
         </p>
       )}
@@ -565,12 +583,71 @@ export function CallStage({
         ) : (
           <CallGrid channelId={channelId} onMore={onMore} plain={!controls} />
         )}
-        <div className="call-stage__mark">
-          <RecordingBadge channelId={channelId} />
-        </div>
       </div>
+      {controls && status === "connected" && <AudioNotice />}
       <CallCaptions />
       {controls && <CallControls />}
     </section>
+  );
+}
+
+/** Publication-bound screen consent and the voice providers of agents actually present. */
+function AudioNotice() {
+  const { t } = useTranslation();
+  const { me, org } = useOrg();
+  const calls = useCalls();
+  const support = useCallAudioSupport(org.id);
+  const callId = useCallState((s) => s.callId);
+  const callOrg = useCallState((s) => s.orgId);
+  const members = useCallState((s) => s.members);
+  const toast = useToast();
+  const switchId = useId();
+  const [saving, setSaving] = useState(false);
+  if (!support || !calls) return null;
+  const agents = members.filter((m) => m.kind === "agent");
+  const mine = members.find((m) => m.kind === "person" && m.id === me.user.id);
+  const following = !!mine?.followingScreen;
+  const sharing = mine?.screenOn && (following || agents.length > 0);
+  const external = agents.filter((m) => !m.quiet && m.voice !== "capped").map((m) => m.audioProvider);
+  const names = [external.includes("gemini") ? "Google" : null, external.includes("openai") ? "OpenAI" : null].filter(
+    Boolean,
+  );
+  const reads = external.includes("elevenlabs");
+  const speed = callOrg === org.id && support.speechSpeed && agents.some((a) => a.speechSpeed && a.voice !== "capped");
+  if (!sharing && !names.length && !reads && !speed) return null;
+  return (
+    <div className="call-audio-notice">
+      {speed && callId && <CallSpeed key={callId} agents={agents} callId={callId} orgId={org.id} />}
+      {(names.length > 0 || reads) && (
+        <SettingNote icon="info" live>
+          {[
+            names.length ? t("callAudio.liveNotice", { name: names.join(", ") }) : "",
+            reads ? t("callAudio.readNotice") : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        </SettingNote>
+      )}
+      {sharing && (
+        <label className="call-audio-notice__follow" htmlFor={switchId}>
+          <Switch
+            id={switchId}
+            checked={following}
+            disabled={saving}
+            aria-label={t("callAudio.watch")}
+            onCheckedChange={(enable) => {
+              setSaving(true);
+              void calls
+                .setScreenFollow(enable)
+                .catch(() => toast.show(t("callAudio.watchError"), "error"))
+                .finally(() => setSaving(false));
+            }}
+          />
+          <span>
+            <strong>{t("callAudio.watch")}</strong> {t(following ? "callAudio.watching" : "callAudio.once")}
+          </span>
+        </label>
+      )}
+    </div>
   );
 }

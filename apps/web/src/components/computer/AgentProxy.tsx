@@ -10,6 +10,7 @@ import { can } from "@agenteschat/client/lib/permissions";
 import { Button, Card, CardHeader, Disclosure, Field, Input, SettingNote } from "@agenteschat/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { BrowserProxyControl } from "../extensions/BrowserProxyControl";
 import { useOrg } from "../org-context";
 
 /**
@@ -105,6 +106,7 @@ export function AgentProxyCard({ machineId, canChange }: { machineId: string | n
           </div>
         </>
       )}
+      {may && <BrowserProxyControl />}
       {test && (
         <SettingNote icon={test.ok ? "check" : "alert"} live>
           {proxyTestLine(t, test, i18n.language)}

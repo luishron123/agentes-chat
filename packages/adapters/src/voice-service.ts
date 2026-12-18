@@ -7,7 +7,18 @@
 import { withoutTrailingSlashes } from "./product-analytics";
 
 /** `recording`: whether it can film calls (absent: no). */
-export type VoiceServiceConfig = { calls: "off" | "on"; orgs: "all" | string[]; recording?: "on" | "off" };
+export type VoiceServiceConfig = {
+  calls: "off" | "on";
+  orgs: "all" | string[];
+  recording?: "on" | "off";
+  /** The service can consume the private, per-turn streaming audio bridge. Absent on older servers. */
+  audioProfiles?: 1;
+  /** Supports an agent's saved tempo and room-only overrides on outgoing speech. */
+  speechSpeed?: 1;
+  /** Public display names only. Never endpoints, identifiers of people or keys. */
+  transcriptionModel?: string;
+  speechModel?: string;
+};
 
 /** What the service needs to film a call: the hidden viewer's page and its secret, and the longest it may run. */
 export type VoiceRecordingStart = { recordingId: string; viewUrl: string; token: string; maxMs: number };
@@ -30,8 +41,25 @@ export type Sdp = { type: "offer" | "answer"; sdp: string };
 
 /** A published track as every device in the call sees it; `gen` changes each time it is published again. */
 export type CallTrack = { identity: string; name: TrackName; gen: number; muted: boolean; layers: Layer[] };
+/**
+ * What someone's tile shows beyond their tracks: a raised hand (ms it went up), and an agent quieted, on its computer's
+ * screen, its camera on or off and the room it moved to. Mirrors `CallMarks` in packages/client/src/lib/call-room.ts.
+ */
+export type CallMarks = {
+  hand?: number | null;
+  quiet?: boolean;
+  screen?: boolean;
+  camera?: boolean;
+  scene?: string | null;
+};
 /** Who has media open in the call and what they publish; a device keeps the list with the highest `version`. */
-export type CallMediaList = { version: number; members: string[]; tracks: CallTrack[] };
+export type CallMediaList = {
+  version: number;
+  members: string[];
+  tracks: CallTrack[];
+  /** Each one's marks, by identity. */
+  marks?: Record<string, CallMarks>;
+};
 
 /** One step of a device's media session (`sfu` joins). Each device runs them one at a time. */
 export type MediaRequest =
@@ -48,7 +76,9 @@ export type MediaRequest =
   | { op: "answer"; sessionId: string; answer: Sdp }
   | { op: "unsubscribe"; sessionId: string; mids: string[] }
   | { op: "layer"; sessionId: string; mid: string; layer: Layer }
-  | { op: "state"; sessionId: string; mic: boolean; camera: boolean; screen: boolean }
+  | { op: "state"; sessionId: string; mic: boolean; camera: boolean; screen: boolean; hand?: number | null }
+  /** Turns an agent's camera on or off for everyone in the call. */
+  | { op: "agent_camera"; sessionId: string; agentId: string; on: boolean }
   | { op: "close"; sessionId?: string };
 
 export type MediaResponse =
@@ -64,6 +94,7 @@ export type MediaResponse =
   | { op: "answer" }
   | { op: "unsubscribe" }
   | { op: "layer" }
+  | { op: "agent_camera" }
   | { op: "close" };
 
 export type MediaInput = {
@@ -143,6 +174,13 @@ export interface VoiceService {
   removePerson(orgId: string, callId: string, identity: string): Promise<void>;
   /** Stops an agent speaking and keeps it quiet (it still listens and answers in the chat), or lets it speak again. */
   quietAgent(orgId: string, callId: string, agentId: string, quiet: boolean): Promise<void>;
+  /** Changes only this agent in this room. The revision comes from its media participant. */
+  setSpeechSpeed?(
+    orgId: string,
+    callId: string,
+    agentId: string,
+    input: { identity: string; speed: number; revision: string },
+  ): Promise<void>;
   /** Turns a person's (`u:<id>`) microphone off for everyone; they turn it back on themselves. A no-op when they aren't in the call. */
   mutePerson(orgId: string, callId: string, identity: string): Promise<void>;
   /**
@@ -248,6 +286,13 @@ export function createVoiceService(options: {
       if (!res.ok && res.status !== 404)
         throw new VoiceServiceError(`voice service remove person: ${res.status}`, res.status);
     },
+    async setSpeechSpeed(orgId, callId, agentId, input) {
+      await json("POST", `${call(callId)}/agents/${encodeURIComponent(agentId)}/speed`, {
+        orgId,
+        body: input,
+        retry: false,
+      });
+    },
     async quietAgent(orgId, callId, agentId, quiet) {
       await json("POST", `${call(callId)}/agents/${encodeURIComponent(agentId)}/quiet`, { orgId, body: { quiet } });
     },
@@ -328,6 +373,7 @@ export type FakeVoiceService = VoiceService & {
   said: { callId: string; agentId: string; text: string; voiceId?: string | null }[];
   /** Agents kept quiet, as `callId:agentId`. */
   quiet: Set<string>;
+  speedChanges: { callId: string; agentId: string; identity: string; speed: number; revision: string }[];
   /** Microphones turned off by `mutePerson`, in order. */
   muted: { callId: string; identity: string }[];
   tokens: { callId: string; identity: string; kind: "person" | "recorder" }[];
@@ -365,6 +411,7 @@ function fakeMedia(room: FakeMediaRoom, input: MediaInput): MediaResponse {
     version: list.version,
     members: [...list.members],
     tracks: list.tracks.map((t) => ({ ...t })),
+    marks: { ...list.marks },
   });
   const changed = () => {
     list.version++;
@@ -379,8 +426,10 @@ function fakeMedia(room: FakeMediaRoom, input: MediaInput): MediaResponse {
   };
   const drop = (sessionIds: string[]) => {
     for (const sid of sessionIds) room.sessions.delete(sid);
-    if (![...room.sessions.values()].includes(identity))
+    if (![...room.sessions.values()].includes(identity)) {
       list.tracks = list.tracks.filter((t) => t.identity !== identity);
+      if (list.marks) delete list.marks[identity];
+    }
   };
   const mine = [...room.sessions].filter(([, who]) => who === identity).map(([sid]) => sid);
   const replaced = () => new VoiceServiceError("taken over by another device", 409, "media_replaced");
@@ -425,6 +474,7 @@ function fakeMedia(room: FakeMediaRoom, input: MediaInput): MediaResponse {
     case "state": {
       const on = { mic: req.mic, camera: req.camera, screen: req.screen };
       for (const t of list.tracks) if (t.identity === identity) t.muted = !on[t.name];
+      if (req.hand !== undefined) list.marks = { ...list.marks, [identity]: { hand: req.hand } };
       changed();
       return { op: "state", ...snapshot() };
     }
@@ -434,6 +484,8 @@ function fakeMedia(room: FakeMediaRoom, input: MediaInput): MediaResponse {
       return { op: "unsubscribe" };
     case "layer":
       return { op: "layer" };
+    case "agent_camera":
+      return { op: "agent_camera" };
   }
 }
 
@@ -453,6 +505,7 @@ export function createFakeVoiceService(initial?: Partial<VoiceServiceConfig>): F
     agentsIn: new Map(),
     said: [],
     quiet: new Set(),
+    speedChanges: [],
     muted: [],
     tokens: [],
     removed: [],
@@ -517,6 +570,10 @@ export function createFakeVoiceService(initial?: Partial<VoiceServiceConfig>): F
     },
     async removePerson(_orgId, callId, identity) {
       fake.removed.push({ callId, identity });
+    },
+    async setSpeechSpeed(_orgId, callId, agentId, input) {
+      if (!fake.agentsIn.get(callId)?.has(agentId)) throw new VoiceServiceError("no such agent in the call", 404);
+      fake.speedChanges.push({ callId, agentId, ...input });
     },
     async quietAgent(_orgId, callId, agentId, quiet) {
       if (!fake.agentsIn.get(callId)?.has(agentId)) throw new VoiceServiceError("no such agent in the call", 404);

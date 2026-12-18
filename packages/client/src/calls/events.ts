@@ -158,9 +158,9 @@ export function callRecordingUpdateOf(event: {
 export function callMediaOf(event: { type: string }, callId: string): CallMediaList | null {
   const e = event as { type: string; callId?: unknown; list?: Partial<CallMediaList> };
   if (e.type !== CALL_MEDIA || e.callId !== callId || !e.list) return null;
-  const { version, members, tracks } = e.list;
+  const { version, members, tracks, marks } = e.list;
   if (typeof version !== "number" || !Array.isArray(members) || !Array.isArray(tracks)) return null;
-  return { version, members, tracks };
+  return { version, members, tracks, ...(marks && typeof marks === "object" ? { marks } : {}) };
 }
 
 /** `call.room` for this call: agents' faces, captions and activity, still to be read one by one. */

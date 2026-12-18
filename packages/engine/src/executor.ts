@@ -3819,7 +3819,8 @@ async function executeRunInner(
     if (t.stuck?.endAt === undefined) delete t.stuck;
     if (!run.background && !t.steeredBy) {
       const authority = await runAuthority(db, { ...run, transcript: t as unknown as Record<string, unknown> });
-      if (authority.kind === "unattended") {
+      // Their DM copy of a held answer (`answerOnly`) is theirs to act in too once they write into it.
+      if (authority.kind === "unattended" || (authority.kind === "person" && authority.answerOnly)) {
         t.steeredBy = person.userId;
         if (!person.typed) t.steeredRelayed = true;
       }

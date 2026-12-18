@@ -30,6 +30,7 @@ import {
   withoutSignIns,
 } from "./accounts";
 import { AcpError } from "./acp";
+import { usePersistentDriver } from "./acp-drivers";
 import { type AcpPool, configureEffort, configureModel, ModelRefused, rpcMessage } from "./acp-pool";
 import { ClaudeStreamParser, LIMIT_TEXT } from "./brain";
 import { type CodexBrainEvent, CodexThreads, chatFolder, codexProfileOf, codexThreadKey } from "./brain-codex";
@@ -499,7 +500,7 @@ export async function runGrokTurn(input: GrokTurnInput, opts: GrokTurnOptions): 
 
   // Only headless init attests the complete native tool list for chat (ADR 0142).
   // A per-run HTTP bearer must never be retained by the stdio pool either.
-  if (opts.acp && !input.chat && !input.mcp.url && process.env.AGENTES_GROK_ACP !== "0") {
+  if (opts.acp && usePersistentDriver("grok", input.chat, input.mcp.url)) {
     const auth = statSync(path.join(input.account.home, "auth.json"), { throwIfNoEntry: false });
     const policy = grokPolicy({ windows, profile: input.profile });
     const effort = grokEffort(input.effort);

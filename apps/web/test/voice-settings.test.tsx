@@ -6,6 +6,7 @@ setupDom();
 import type { SpeechKey } from "@agenteschat/client";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { createFakeApi, type FakeState, ORG_ID, seedState } from "./fake-api";
+import { fakeVoiceCalls } from "./fakes/calls";
 import { renderApp, screen, settle } from "./render";
 
 afterEach(() => cleanup());
@@ -137,5 +138,221 @@ describe("voice messages in Configurações (ADR 0100)", () => {
     await settle(6);
     expect(state.speechKey?.provider).toBeNull();
     expect(field().getAttribute("aria-invalid")).toBe("true");
+  });
+});
+
+describe("optional call models under Voice", () => {
+  const support = { providers: [], transcriptionModel: "Test transcription", speechModel: "Test local voice" };
+  const click = async (element: HTMLElement) => {
+    await act(async () => fireEvent.click(element));
+    await settle(6);
+  };
+  const choose = async (label: string, match: RegExp) => {
+    const field = screen().getByRole("combobox", { name: label });
+    field.focus();
+    await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+    await click(screen().getByRole("option", { name: match }));
+  };
+  test("saving a key is separate from enabling live audio, no password is reflected in the view or fake log", async () => {
+    const state = await go({ voiceCalls: fakeVoiceCalls({ support }) });
+    expect(screen().getByText("Test transcription")).toBeTruthy();
+    expect(screen().getByText("Test local voice")).toBeTruthy();
+    await choose("Modelo da chamada", /Gemini Live 1/);
+    const apply = () => screen().getByRole("button", { name: "Usar Gemini Live 1" }) as HTMLButtonElement;
+    expect(apply().disabled).toBe(true);
+    const key = screen().getByLabelText(/Chave .*Google/) as HTMLInputElement;
+    expect(key.type).toBe("password");
+    const value = "this-key-is-artificial";
+    await act(async () => fireEvent.change(key, { target: { value } }));
+    await click(screen().getByRole("button", { name: "Salvar chave" }));
+    expect(state.voiceCalls?.settings?.mode).toBe("standard");
+    expect(JSON.stringify(state.voiceCalls)).not.toContain(value);
+    expect(document.body.innerHTML).not.toContain(value);
+    await choose("Voz", /^Puck$/);
+    await click(apply());
+    expect(state.voiceCalls?.settings).toMatchObject({
+      mode: "gemini",
+      voices: { gemini: "Puck" },
+      configured: ["gemini"],
+    });
+    await click(screen().getByRole("radio", { name: "Mensagens de voz" }));
+    expect(card()).toBeTruthy();
+    expect(screen().queryByText("Test transcription")).toBeNull();
+  });
+
+  test("save the general speed, override just one agent and reset without choosing a different voice", async () => {
+    const state = await go({ voiceCalls: fakeVoiceCalls({ support: { ...support, speechSpeed: true } }) });
+    const speed = "Velocidade da fala";
+    const save = () => click(screen().getByRole("button", { name: "Salvar" }));
+    await choose(speed, /^1,2×$/);
+    expect(state.voiceCalls?.settings).toBeUndefined();
+    await save();
+    expect(state.voiceCalls?.settings).toMatchObject({ speed: 1.2, mode: "standard", agents: [] });
+    await click(screen().getByRole("radio", { name: "Por agente" }));
+    expect(screen().getByRole("combobox", { name: speed }).textContent).toContain("1,2×");
+    await choose(speed, /^1,5×$/);
+    await save();
+    expect(state.voiceCalls?.settings?.agents).toMatchObject([{ speed: 1.5, mode: null }]);
+    await choose(speed, /^0,9×$/);
+    await click(screen().getByRole("button", { name: "Cancelar" }));
+    expect(screen().getByRole("combobox", { name: speed }).textContent).toContain("1,5×");
+    await choose(speed, /Usar padrão/);
+    await save();
+    expect(state.voiceCalls?.settings).toMatchObject({ speed: 1.2, agents: [] });
+    expect(state.calls.some((c) => c.method === "calls.audioSample")).toBe(false);
+  });
+
+  test("an older voice service leaves the optional speed field out", async () => {
+    await go({ voiceCalls: fakeVoiceCalls({ support }) });
+    expect(screen().queryByRole("combobox", { name: "Velocidade da fala" })).toBeNull();
+  });
+
+  test("samples are opt-in, stop on a voice switch and can be replayed without charging twice", async () => {
+    const realAudio = globalThis.Audio;
+    const stopped: string[] = [];
+    const played: { playbackRate: number; preservesPitch: boolean }[] = [];
+    globalThis.Audio = class {
+      src = "";
+      playbackRate = 1;
+      preservesPitch = false;
+      play = async () => {
+        played.push(this);
+      };
+      pause = () => stopped.push(this.src);
+      removeAttribute = () => {};
+    } as unknown as typeof Audio;
+    try {
+      const state = await go({
+        voiceCalls: fakeVoiceCalls({
+          support: { ...support, speechSpeed: true },
+          settings: {
+            mode: "standard",
+            configured: ["openai"],
+            revision: "rev",
+            voices: { openai: "marin" },
+            agents: [],
+          },
+        }),
+      });
+      const samples = () => state.calls.filter((c) => c.method === "calls.audioSample");
+      const button = (name: string) => screen().getByRole("button", { name });
+      await choose("Modelo da chamada", /GPT-Realtime 2.1/);
+      expect(samples()).toHaveLength(0);
+      expect(screen().getByText(/A prévia usa créditos/)).toBeTruthy();
+      await click(button("Ouvir prévia"));
+      expect(samples().map((c) => c.args)).toEqual([
+        [{ provider: "openai", voice: "marin", revision: "rev", lang: "pt", confirm: true }],
+      ]);
+      expect(played[0]).toMatchObject({ playbackRate: 1, preservesPitch: true });
+      await choose("Velocidade da fala", /^1,3×$/);
+      expect(played[0]?.playbackRate).toBe(1.3);
+      expect(stopped).toHaveLength(0);
+      expect(samples()).toHaveLength(1);
+      await choose("Voz", /^cedar$/);
+      expect(stopped).toHaveLength(1);
+      expect(stopped[0]).toStartWith("blob:");
+      await click(button("Ouvir prévia"));
+      await choose("Voz", /^marin$/);
+      await click(button("Ouvir de novo"));
+      expect(samples()).toHaveLength(2);
+      expect(played.at(-1)?.playbackRate).toBe(1.3);
+      await click(screen().getByRole("radio", { name: "Por agente" }));
+      expect(stopped).toHaveLength(3);
+      expect(state.voiceCalls?.settings?.mode).toBe("standard");
+      await choose("Modelo da chamada", /GPT-Realtime 2.1/);
+      await choose("Voz", /^cedar$/);
+      await click(button("Ouvir prévia"));
+      expect(samples().at(-1)?.args).toMatchObject([{ provider: "openai", voice: "cedar" }]);
+      expect(state.voiceCalls?.settings?.agents).toEqual([]);
+    } finally {
+      globalThis.Audio = realAudio;
+    }
+  });
+
+  test("a late sample from a previous selection cannot play or populate the new voice's cache", async () => {
+    const state = seedState({
+      voiceCalls: fakeVoiceCalls({
+        support,
+        settings: {
+          mode: "standard",
+          configured: ["openai"],
+          revision: "rev",
+          voices: { openai: "marin" },
+          agents: [],
+        },
+      }),
+    });
+    const api = createFakeApi(state);
+    const pending = Promise.withResolvers<{ wav: string }>();
+    const signals: AbortSignal[] = [];
+    api.calls.audioSample = async (_org, _choice, signal) => {
+      signals.push(signal);
+      return pending.promise;
+    };
+    await renderApp(`/org/${ORG_ID}/settings/voice`, { api });
+    await settle(6);
+    await choose("Modelo da chamada", /GPT-Realtime 2.1/);
+    const play = () => screen().getByRole("button", { name: "Ouvir prévia" });
+    await click(play());
+    expect(signals[0]?.aborted).toBe(false);
+    await choose("Voz", /^cedar$/);
+    expect(signals[0]?.aborted).toBe(true);
+    await act(async () => pending.resolve({ wav: "AAAA" }));
+    await settle(6);
+    expect(play()).toBeTruthy();
+    await choose("Voz", /^marin$/);
+    expect(play()).toBeTruthy();
+    expect(signals).toHaveLength(1);
+  });
+
+  test("an agent can override the workspace model and go back to its default without altering chat", async () => {
+    const state = await go({
+      voiceCalls: fakeVoiceCalls({
+        support,
+        settings: {
+          mode: "standard",
+          configured: ["openai"],
+          revision: "rev",
+          voices: { openai: "marin" },
+          agents: [],
+        },
+      }),
+    });
+    const models = state.agents.map((a) => a.model);
+    await click(screen().getByRole("radio", { name: "Por agente" }));
+    expect(screen().getByRole("combobox", { name: "Agente" })).toBeTruthy();
+    await choose("Modelo da chamada", /GPT-Realtime 2.1/);
+    await choose("Voz", /^cedar$/);
+    await click(screen().getByRole("button", { name: "Usar GPT-Realtime 2.1" }));
+    expect(state.voiceCalls?.settings?.agents).toMatchObject([{ mode: "openai", voices: { openai: "cedar" } }]);
+    expect(state.voiceCalls?.settings?.mode).toBe("standard");
+    await choose("Modelo da chamada", /Usar padrão/);
+    await click(screen().getByRole("button", { name: "Salvar" }));
+    expect(state.voiceCalls?.settings?.agents).toEqual([]);
+    expect(state.agents.map((a) => a.model)).toEqual(models);
+  });
+
+  test("ElevenLabs voice discovery needs a click and the selected id is used when saving", async () => {
+    const state = await go({
+      voiceCalls: fakeVoiceCalls({
+        support,
+        settings: {
+          mode: "standard",
+          configured: ["elevenlabs"],
+          revision: "rev",
+          voices: {},
+          agents: [],
+        },
+      }),
+    });
+    await choose("Modelo da chamada", /ElevenLabs v4 Turbo/);
+    expect(screen().queryByRole("combobox", { name: "Voz" })).toBeNull();
+    await click(screen().getByRole("button", { name: "Buscar vozes" }));
+    await choose("Voz", /^Soft$/);
+    await click(screen().getByRole("button", { name: "Usar ElevenLabs v4 Turbo" }));
+    expect(state.voiceCalls?.settings).toMatchObject({
+      mode: "elevenlabs",
+      voices: { elevenlabs: "abc01234567890ABCxyz" },
+    });
   });
 });

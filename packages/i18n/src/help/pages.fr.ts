@@ -322,7 +322,7 @@ export const helpFr: Partial<Record<HelpSlug, HelpDocument>> = {
     archive:
       "Compressez le contenu de team avec manifest.json à la racine et enregistrez `team.agentes`. Vous pouvez aussi exécuter ce code avec Python 3 depuis le dossier parent de team.",
     review:
-      "Joignez un fichier par message à Lodi ou mentionnez @lodi dans un canal. Choisissez **Vérifier le contenu** et relisez les instructions, scripts, connexions et horaires. Seule la personne qui a envoyé le fichier peut choisir **Installer le pack**. Les routines deviennent actives. Si un nom existe déjà, rien n’est installé. Corrigez et renvoyez le fichier.",
+      "Joignez un fichier par message à Lodi ou mentionnez @lodi dans un canal. Choisissez **Vérifier le contenu** pour voir chaque élément avec son texte, décocher ce que vous ne voulez pas et modifier les agents. Seule la personne qui a envoyé le fichier peut choisir **Installer le pack**. Les routines deviennent actives. Un agent dont le @ est déjà pris reçoit le suivant libre, comme @luma-2. Si le nom d’une compétence ou d’une colonne existe déjà, rien n’est installé. Retirez cet élément ou corrigez le fichier et renvoyez-le.",
   }),
   import: {
     title: "Importer vos agents",

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { extensions } from "./extensions.mjs";
 import { manageChats, namedChats } from "./named-conversations.mjs";
 
 const [dir, build] = process.argv.slice(2);
@@ -40,7 +41,9 @@ async function tab(engine, touch = false) {
     colorScheme: "light",
     reducedMotion: "no-preference",
   });
-  await context.addInitScript(() => localStorage.setItem("agentes.locale", "pt-BR"));
+  await context.addInitScript((expected) => {
+    if (location.origin === expected) localStorage.setItem("agentes.locale", "pt-BR");
+  }, origin);
   await context.addCookies(
     ids.cookie
       .split("; ")
@@ -664,6 +667,22 @@ if (!old) {
     const key = touch ? "touch" : "webkit";
     try {
       await check(page, key, () => reading(page, touch, `${key}Offsets`));
+    } finally {
+      await browser.close();
+    }
+  }
+  // Use a fresh browser for each plugin. No form, scroll position or navigation survives between scenarios.
+  for (const [engine, key, touch, browserRoutes] of [
+    [chromium, "chrome", false, false],
+    [webkit, "webkit", true, false],
+    [chromium, "chrome", false, true],
+    [webkit, "webkit", true, true],
+  ]) {
+    const { page, browser } = await tab(engine, touch);
+    try {
+      await check(page, `${browserRoutes ? "browser-proxies" : "extensions"}-${key}`, () =>
+        extensions({ page, ids, here, shot, report, frame: _frame, key, touch, browserRoutes }),
+      );
     } finally {
       await browser.close();
     }

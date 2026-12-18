@@ -63,15 +63,24 @@ export * from "./browser/profiles";
 export * from "./browser/settings";
 export * from "./browser/tools";
 export * from "./browser/types";
+export {
+  addBrowserProxy,
+  listBrowserProxies,
+  removeBrowserProxy,
+  setBrowserProxy,
+  testBrowserProxy,
+} from "./browser-proxies";
 export * from "./cache";
 export * from "./calendar";
 export * from "./calendar-tools";
+export * from "./calls/audio-settings";
 export * from "./calls/bridge";
 export * from "./calls/calls";
 export * from "./calls/camera";
 export * from "./calls/media";
 export * from "./calls/recap";
 export * from "./calls/recordings";
+export * from "./calls/save";
 export * from "./calls/tools";
 export * from "./calls/types";
 export * from "./calls/who";
@@ -179,6 +188,8 @@ export * from "./events";
 export * from "./executor";
 export * from "./explain-tools";
 export * from "./exports";
+export * from "./extension-modules";
+export * from "./extensions";
 export * from "./feedback";
 export * from "./feedback-offers";
 export * from "./feedback-tools";

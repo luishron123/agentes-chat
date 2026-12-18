@@ -19,12 +19,14 @@ import {
   resolveWikiTargets,
   restoreWikiPage,
   retrieveWikiForRun,
+  runAuthorityById,
   searchForUser,
   searchWiki,
   setWikiFolderAudience,
   setWikiPageAudience,
   suggestWikiPages,
   type ToolContext,
+  toolPolicy,
   topWikiReads,
   updateWikiPage,
   ValidationError,
@@ -36,6 +38,7 @@ import {
 } from "../src";
 import { personBehindCall, wikiPersonOf } from "../src/requester";
 import type { RoutineBrief } from "../src/routine-brief";
+import { REFUSALS } from "../src/tools/run-policy";
 import { addMember, adminRoleId, type Fixture, setup } from "./fixtures";
 
 let f: Fixture;
@@ -303,6 +306,32 @@ describe("agents with a restricted page", () => {
     // That run acts for Ana, and there the page is there.
     const inDm = { ...ctx, channelId: dm.id, runId: (woken as { id: string }).id };
     expect(await personBehindCall(inDm)).toBe(ana.id);
+    // It only answers: the channel's run does what was asked, so the two never both act on one request.
+    const write = tools.find((t) => t.name === "update_wiki_page");
+    const create = tools.find((t) => t.name === "create_wiki_page");
+    if (!write || !create) throw new Error("wiki write tools missing");
+    const dmRun = await runAuthorityById(f.db, f.org.id, inDm.runId);
+    expect(dmRun).toMatchObject({ kind: "person", personId: ana.id, answerOnly: { channelId: f.general.id } });
+    expect(toolPolicy(dmRun, create).action).toBe("refuse");
+    expect(toolPolicy(dmRun, write).action).toBe("allow");
+    expect(toolPolicy(dmRun, read).action).toBe("allow");
+    const channelRun = await runAuthorityById(f.db, f.org.id, ctx.runId as string);
+    expect(channelRun).toEqual({ kind: "person", personId: ana.id });
+    expect(toolPolicy(channelRun, write).action).toBe("allow");
+    // A change to the hidden page itself: the channel's run can't open it there, so the DM copy makes it.
+    const edit = { page: "margens", mode: "append", content: "Vale para 2027." };
+    expect((await write.execute(edit, ctx)).isError).toBe(true);
+    expect((await write.execute(edit, inDm)).content).toContain("version 2");
+    // A page the channel sees is the channel run's to change, never the DM copy's too.
+    await createWikiPage(deps, person(f.owner.id), f.org.id, { title: "Processos", body: "Passo a passo." });
+    const open = await write.execute({ page: "processos", mode: "append", content: "Mais um." }, inDm);
+    expect(open).toMatchObject({ isError: true, content: REFUSALS.answerOnly });
+    // Once Ana writes into the DM run, it is hers to act in.
+    await f.db
+      .update(schema.agentRuns)
+      .set({ transcript: { steeredBy: ana.id } })
+      .where(eq(schema.agentRuns.id, inDm.runId));
+    expect(await runAuthorityById(f.db, f.org.id, inDm.runId)).toEqual({ kind: "person", personId: ana.id });
     expect((await read.execute({ page: "margens" }, inDm)).content).toContain("40%");
     // Bia: no line, no DM, the page isn't there.
     const hers = await askIn(bia.id);

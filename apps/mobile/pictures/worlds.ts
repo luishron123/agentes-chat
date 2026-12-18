@@ -18,7 +18,7 @@ import {
   type VaultItemDetail,
   type VaultOverview,
 } from "@agenteschat/client";
-import { MY_SPEECH_IDLE } from "@agenteschat/client/lib/call-room";
+import { type CallMarks, MY_SPEECH_IDLE, NO_MARKS } from "@agenteschat/client/lib/call-room";
 import type { AppLocale } from "@agenteschat/i18n/locale";
 import {
   agentClientId,
@@ -1472,12 +1472,25 @@ const limits = (ownFirst: boolean): World => {
   };
 };
 
+/**
+ * What a call-stage picture changes: each member's marks (hands, cameras), the agents' office groups, faces (walks)
+ * and rooms.
+ */
+interface StageTweaks {
+  marks?: Record<string, Partial<CallMarks>>;
+  offices?: Record<string, string>;
+  faces?: (now: number) => Record<string, unknown>;
+  rooms?: Record<string, string>;
+  speaking?: string;
+}
+
 /** On the stage, connected: the clock reads six minutes from the start, drawn once for the picture. */
-const callStageWorld = (): World => ({
+const callStageWorld = (tweaks: StageTweaks = {}): World => ({
   ...callsWorld,
   state: (state) => {
     const s = callsWorld.state?.(state) ?? state;
     if (!s.agents.some((a) => a.id === LODI_ID)) withRightHand(s);
+    for (const a of s.agents) if (tweaks.rooms?.[a.id]) a.cameraScene = tweaks.rooms[a.id];
     return s;
   },
   prepare: (api) => {
@@ -1497,15 +1510,20 @@ const callStageWorld = (): World => ({
       startedAt: ago(6),
       endedAt: null,
       endReason: null,
-      participants: [...participants],
+      participants: participants.map((p) => ({ ...p, office: tweaks.offices?.[p.id] ?? null })),
     };
     api.calls.get = async () => stage;
+    const marks = (identity: string) => ({ ...NO_MARKS, ...tweaks.marks?.[identity] });
     const agent = (id: string, state: string, speaking = false) => ({
       identity: `a:${id}`,
-      speaking,
+      speaking: tweaks.speaking ? tweaks.speaking === `a:${id}` : speaking,
       mic: true,
       camera: false,
-      attributes: { state, voice: "on" },
+      attributes: {
+        state: tweaks.speaking ? (tweaks.speaking === `a:${id}` ? "speaking" : "listening") : state,
+        voice: "on",
+      },
+      marks: marks(`a:${id}`),
     });
     const now = Date.now();
     // Required here, in the app: the catalog's scripts read these worlds outside React Native.
@@ -1521,18 +1539,25 @@ const callStageWorld = (): World => ({
       droppedAt: null,
       end: null,
       members: [
-        { identity: "u:u-walter", speaking: false, mic: true, camera: false, attributes: {} },
+        {
+          identity: "u:u-walter",
+          speaking: false,
+          mic: true,
+          camera: false,
+          attributes: {},
+          marks: marks("u:u-walter"),
+        },
         agent(ADA_ID, "speaking", true),
         agent(ATLAS_ID, "thinking"),
         agent(LODI_ID, "listening"),
-        { identity: "u:u-joao", speaking: false, mic: false, camera: false, attributes: {} },
+        { identity: "u:u-joao", speaking: false, mic: false, camera: false, attributes: {}, marks: marks("u:u-joao") },
       ],
       mic: true,
       camera: false,
       speaker: true,
       captions: false,
       captionLines: [],
-      faces: {},
+      faces: (tweaks.faces?.(now) ?? {}) as never,
       lastActiveAt: now,
       idle: "awake",
       micBlocked: false,
@@ -1903,6 +1928,29 @@ export const WORLDS: Record<string, World> = {
   "day-greeting": dayGreetingWorld,
   calls: callsWorld,
   "call-stage": callStageWorld(),
+  // Raised hands, the pixel hand: Ada on camera first in line, Atlas with its camera off second, João third.
+  "call-hands": callStageWorld({
+    speaking: "u:u-walter",
+    marks: {
+      [`a:${ADA_ID}`]: { hand: 1 },
+      [`a:${ATLAS_ID}`]: { hand: 2, camera: false },
+      "u:u-joao": { hand: 3 },
+    },
+  }),
+  // The shared office: Ada and Atlas share the channel and work from office rooms; Ada walked over to Atlas's desk.
+  "call-office": callStageWorld({
+    rooms: { [ADA_ID]: "open", [ATLAS_ID]: "tidy" },
+    offices: { [ADA_ID]: ADA_ID, [ATLAS_ID]: ADA_ID },
+    speaking: `a:${ATLAS_ID}`,
+    faces: (now) => ({
+      [`a:${ADA_ID}`]: {
+        gaze: null,
+        nodAt: 0,
+        happyUntil: 0,
+        walk: { to: `a:${ATLAS_ID}`, at: now - 6000, back: null },
+      },
+    }),
+  }),
   // Live work (B10): Ada edits the forecast in the call; it takes the stage, following her, the people in a strip.
   "call-work": {
     ...callStageWorld(),

@@ -1,4 +1,193 @@
 {
+  "callFinish.save": {
+    "value": "Save call"
+  },
+  "callFinish.privacy": {
+    "value": "The recap and transcript go to Drive. Only you and workspace admins can read the copy."
+  },
+  "callFinish.queued": {
+    "value": "Saving to Drive."
+  },
+  "callFinish.saved": {
+    "value": "Saved to Drive"
+  },
+  "callFinish.live": {
+    "value": "You can save after everyone has left."
+  },
+  "callFinish.failed": {
+    "value": "Couldn’t save to Drive. Try again."
+  },
+  "callFinish.trashed": {
+    "value": "This copy is in the Drive trash."
+  },
+  "callFinish.transcriptOnly": {
+    "value": "Transcript only. No recap is available for this call."
+  },
+  "callAudio.speed": {
+    "value": "Speech speed"
+  },
+  "callAudio.savedSpeed": {
+    "value": "{{speed}} (saved)"
+  },
+  "callAudio.currentSpeed": {
+    "value": "Speech speed, {{speed}}"
+  },
+  "callAudio.namedSpeed": {
+    "value": "{{name}} · {{speed}}"
+  },
+  "callAudio.speedFailed": {
+    "value": "Couldn’t change the speed. Open the menu and try again."
+  },
+  "callAudio.roomSpeed": {
+    "value": "Everyone hears this speed for this call only."
+  },
+  "callAudio.localSample": {
+    "value": "Local voice preview"
+  },
+  "callAudio.title": {
+    "value": "Voice settings"
+  },
+  "callAudio.calls": {
+    "value": "Calls"
+  },
+  "callAudio.agents": {
+    "value": "By agent"
+  },
+  "callAudio.defaults": {
+    "value": "Default for calls"
+  },
+  "callAudio.independent": {
+    "value": "The agent keeps its own model for chat and tasks."
+  },
+  "callAudio.local": {
+    "value": "Local transcription and voice"
+  },
+  "callAudio.transcript": {
+    "value": "Call transcription"
+  },
+  "callAudio.synthesis": {
+    "value": "Speech synthesis"
+  },
+  "callAudio.live": {
+    "value": "Real-time conversation"
+  },
+  "callAudio.mode": {
+    "value": "Call model"
+  },
+  "callAudio.standard": {
+    "value": "Standard voice"
+  },
+  "callAudio.agent": {
+    "value": "Agent"
+  },
+  "callAudio.agentInfo": {
+    "value": "Choose an agent to customize its calls or restore the default."
+  },
+  "callAudio.inherit": {
+    "value": "Follow default ({{model}})"
+  },
+  "callAudio.empty": {
+    "value": "No agents to configure."
+  },
+  "callAudio.browse": {
+    "value": "Load voices"
+  },
+  "callAudio.voiceId": {
+    "value": "ElevenLabs voice ID"
+  },
+  "callAudio.activate": {
+    "value": "Use {{model}}"
+  },
+  "callAudio.standardInfo": {
+    "value": "The workspace model writes the answer. The server reads it aloud."
+  },
+  "callAudio.liveInfo": {
+    "value": "{{name}} receives audio, context and any screen images you authorize. It replies by voice and charges for usage."
+  },
+  "callAudio.readInfo": {
+    "value": "The workspace model replies. ElevenLabs only receives the reply text and charges for speech."
+  },
+  "callAudio.localInfo": {
+    "value": "Calls keep a local transcript for captions and summaries. Voice messages have separate settings."
+  },
+  "callAudio.localHint": {
+    "value": "These are the local voices. Choose a call model in Settings › Voice › By agent."
+  },
+  "callAudio.connected": {
+    "value": "{{name}} key saved"
+  },
+  "callAudio.saveKey": {
+    "value": "Save key"
+  },
+  "callAudio.audition": {
+    "value": "Voice preview"
+  },
+  "callAudio.sample": {
+    "value": "Play sample"
+  },
+  "callAudio.replay": {
+    "value": "Play again"
+  },
+  "callAudio.charge": {
+    "value": "A new sample uses provider credits. Your saved voice stays the same."
+  },
+  "callAudio.noCharge": {
+    "value": "Replay this sample at no extra charge."
+  },
+  "callAudio.preparing": {
+    "value": "Preparing audio…"
+  },
+  "callAudio.sampleFailed": {
+    "value": "Could not generate a sample. Check your key and voice."
+  },
+  "callAudio.playFailed": {
+    "value": "Select Play again to hear the existing sample."
+  },
+  "callAudio.keyInfo": {
+    "value": "The key is encrypted. Saving it does not enable paid calls."
+  },
+  "callAudio.replace": {
+    "value": "Removing or replacing the key resets this provider for all agents."
+  },
+  "callAudio.saved": {
+    "value": "Call settings saved."
+  },
+  "callAudio.stored": {
+    "value": "Key saved. Choose Use to activate."
+  },
+  "callAudio.removed": {
+    "value": "Key removed."
+  },
+  "callAudio.locked": {
+    "value": "The server cannot unlock these keys."
+  },
+  "callAudio.incomplete": {
+    "value": "Check the key and voice for this model."
+  },
+  "callAudio.busy": {
+    "value": "Wait for the current calls to end before making changes."
+  },
+  "callAudio.libraryError": {
+    "value": "No voices loaded. Check access or paste a voice ID."
+  },
+  "callAudio.liveNotice": {
+    "value": "{{name}} receives speech and authorized screen images."
+  },
+  "callAudio.readNotice": {
+    "value": "ElevenLabs reads the agent’s reply."
+  },
+  "callAudio.watch": {
+    "value": "Follow my screen"
+  },
+  "callAudio.watching": {
+    "value": "One image each time you speak, until you stop sharing."
+  },
+  "callAudio.once": {
+    "value": "For one image, say “look at my screen”."
+  },
+  "callAudio.watchError": {
+    "value": "Could not change screen access. Stop sharing to revoke it."
+  },
   "conversation.main": {
     "value": "Main"
   },
@@ -5921,6 +6110,9 @@
   },
   "shell.skills": {
     "value": "Skills"
+  },
+  "shell.extensions": {
+    "value": "Extensions"
   },
   "shell.taskManager": {
     "value": "Task manager"
@@ -16251,6 +16443,12 @@
   "agentPage.camera.sub": {
     "value": "The room {{name}} shows on camera in calls."
   },
+  "agentPage.camera.shareOffice": {
+    "value": "Share an office with teammates"
+  },
+  "agentPage.camera.shareOfficeSub": {
+    "value": "When the room is an office, {{name}} sits with teammates in offices too, and they see each other on camera."
+  },
   "agentPage.camera.kinds.home": {
     "value": "Home"
   },
@@ -16274,6 +16472,27 @@
   },
   "agentPage.camera.kinds.weather": {
     "value": "Weather and time"
+  },
+  "agentPage.camera.kinds.home-gear": {
+    "value": "Home: screens and gear"
+  },
+  "agentPage.camera.kinds.home-bright": {
+    "value": "Home: bright and minimal"
+  },
+  "agentPage.camera.kinds.home-cosy": {
+    "value": "Home: cosy"
+  },
+  "agentPage.camera.kinds.home-small": {
+    "value": "Home: small spaces"
+  },
+  "agentPage.camera.kinds.home-family": {
+    "value": "Home: family and pets"
+  },
+  "agentPage.camera.kinds.home-craft": {
+    "value": "Home: makers and artists"
+  },
+  "agentPage.camera.kinds.home-world": {
+    "value": "Home: around the world"
   },
   "agentPage.camera.scenes.office": {
     "value": "Home office"
@@ -16442,6 +16661,111 @@
   },
   "agentPage.camera.scenes.beach-dawn": {
     "value": "Beach hut at sunrise"
+  },
+  "agentPage.camera.scenes.h-rgb": {
+    "value": "Triple-monitor RGB rig"
+  },
+  "agentPage.camera.scenes.h-dark": {
+    "value": "Coder's dark room"
+  },
+  "agentPage.camera.scenes.h-trader": {
+    "value": "Trading desk at dawn"
+  },
+  "agentPage.camera.scenes.h-lab": {
+    "value": "Homelab in the spare room"
+  },
+  "agentPage.camera.scenes.h-stream": {
+    "value": "Streamer corner"
+  },
+  "agentPage.camera.scenes.h-ultra": {
+    "value": "Ultrawide and split keyboard"
+  },
+  "agentPage.camera.scenes.h-scandi": {
+    "value": "Scandinavian birch desk"
+  },
+  "agentPage.camera.scenes.h-stand": {
+    "value": "Standing desk by the window"
+  },
+  "agentPage.camera.scenes.h-loft": {
+    "value": "Concrete loft"
+  },
+  "agentPage.camera.scenes.h-white": {
+    "value": "Laptop on a white table"
+  },
+  "agentPage.camera.scenes.h-sunlit": {
+    "value": "Sunlit loft with skylight"
+  },
+  "agentPage.camera.scenes.h-nook": {
+    "value": "Armchair reading nook"
+  },
+  "agentPage.camera.scenes.h-fire": {
+    "value": "Living room with a fireplace"
+  },
+  "agentPage.camera.scenes.h-window": {
+    "value": "Window seat in the rain"
+  },
+  "agentPage.camera.scenes.h-vintage": {
+    "value": "Vintage study"
+  },
+  "agentPage.camera.scenes.h-cabin": {
+    "value": "Cottage desk, aurora outside"
+  },
+  "agentPage.camera.scenes.h-student": {
+    "value": "Cluttered student desk"
+  },
+  "agentPage.camera.scenes.h-studio": {
+    "value": "Small-apartment corner"
+  },
+  "agentPage.camera.scenes.h-cloffice": {
+    "value": "Desk in a closet"
+  },
+  "agentPage.camera.scenes.h-stairs": {
+    "value": "Desk under the stairs"
+  },
+  "agentPage.camera.scenes.h-dorm": {
+    "value": "Dorm room with a bunk bed"
+  },
+  "agentPage.camera.scenes.h-sofa": {
+    "value": "Laptop on the sofa"
+  },
+  "agentPage.camera.scenes.h-parent": {
+    "value": "Parent's desk with toys"
+  },
+  "agentPage.camera.scenes.h-dog": {
+    "value": "Desk with the dog's bed"
+  },
+  "agentPage.camera.scenes.h-cat": {
+    "value": "Cat on the desk"
+  },
+  "agentPage.camera.scenes.h-shed": {
+    "value": "Shed at the bottom of the garden"
+  },
+  "agentPage.camera.scenes.h-music": {
+    "value": "Musician's home studio"
+  },
+  "agentPage.camera.scenes.h-artist": {
+    "value": "Artist's desk"
+  },
+  "agentPage.camera.scenes.h-maker": {
+    "value": "Maker's bench"
+  },
+  "agentPage.camera.scenes.h-tatami": {
+    "value": "Tatami room, low desk"
+  },
+  "agentPage.camera.scenes.h-riad": {
+    "value": "Tiled room off a courtyard"
+  },
+  "agentPage.camera.scenes.h-greek": {
+    "value": "Whitewashed room by the sea"
+  },
+  "agentPage.camera.scenes.h-veranda": {
+    "value": "Veranda with a hammock"
+  },
+  "agentPage.camera.scenes.h-highrise": {
+    "value": "High-rise flat at night"
+  },
+  "agentPage.camera.scenes.h-van": {
+    "value": "Camper van desk"
   },
   "agentPage.work.cell.label": {
     "value": "How he works",
@@ -36485,6 +36809,24 @@
   "connectors.store.eventsLine": {
     "value": "Events"
   },
+  "connectors.store.suggestions": {
+    "value": "Suggestions"
+  },
+  "connectors.store.apps": {
+    "value": "Apps"
+  },
+  "connectors.store.seeResults": {
+    "value": {
+      "one": "See {{count}} result",
+      "other": "See all {{count}} results"
+    }
+  },
+  "connectors.store.results": {
+    "value": {
+      "one": "{{count}} result for “{{q}}”",
+      "other": "{{count}} results for “{{q}}”"
+    }
+  },
   "connectors.howShort.oneClick": {
     "value": "One click"
   },
@@ -42953,24 +43295,6 @@
   "errors.call.agentNotMember": {
     "value": "{{agentName}} isn't in this channel, and only its owner or an admin can add it. Ask one of them to add it first."
   },
-  "errors.call.notIn": {
-    "value": "Join the call first to record it."
-  },
-  "errors.call.recording.forbidden": {
-    "value": "Your role can't record calls. An admin can allow it in Roles."
-  },
-  "errors.call.recording.busy": {
-    "value": "Recording can't start right now: too many calls are recording. Try again in a few minutes."
-  },
-  "errors.call.recording.storageUnsupported": {
-    "value": "Recording needs file storage that takes direct uploads. An admin can change it in Settings, Storage."
-  },
-  "errors.call.recording.storageFull": {
-    "value": "There's no room left in this workspace's files for a recording. Free some space in the Drive."
-  },
-  "errors.call.recording.off": {
-    "value": "Call recording isn't turned on here."
-  },
   "errors.call.removeForbidden": {
     "value": "Only owners and admins can take someone out of a call."
   },
@@ -42988,6 +43312,24 @@
   },
   "errors.call.personSelf": {
     "value": "You're in this call already."
+  },
+  "errors.call.notIn": {
+    "value": "Join the call first to record it."
+  },
+  "errors.call.recording.forbidden": {
+    "value": "Your role can't record calls. An admin can allow it in Roles."
+  },
+  "errors.call.recording.busy": {
+    "value": "Recording can't start right now: too many calls are recording. Try again in a few minutes."
+  },
+  "errors.call.recording.storageUnsupported": {
+    "value": "Recording needs file storage that takes direct uploads. An admin can change it in Settings, Storage."
+  },
+  "errors.call.recording.storageFull": {
+    "value": "There's no room left in this workspace's files for a recording. Free some space in the Drive."
+  },
+  "errors.call.recording.off": {
+    "value": "Call recording isn't turned on here."
   },
   "errors.surface.off": {
     "value": "Linking chat apps was turned off. Reload to see your settings as they are now."
@@ -44364,7 +44706,7 @@
     "value": "with a user and password"
   },
   "agentProxy.order": {
-    "value": "The order: this computer's proxy, else the workspace's, then a person's lent internet, then the usual way. While a proxy is set, agents' browsers and websites go through it alone: if it's down, those sites fail until it's back or removed."
+    "value": "The default uses the computer proxy, then the workspace proxy, then a shared or regular connection. A browser with its own proxy uses only that selection. If a proxy fails, access through it is blocked."
   },
   "agentProxy.address": {
     "value": "Proxy address"
@@ -48665,7 +49007,7 @@
     "value": "Call start and end"
   },
   "settings.sounds.group.people": {
-    "value": "Someone joins or leaves a call"
+    "value": "Someone joins, leaves or raises their hand in a call"
   },
   "settings.sounds.group.mic": {
     "value": "Mute and unmute"
@@ -56396,6 +56738,351 @@
   "agora.openManager": {
     "value": "Open the task manager"
   },
+  "browserProxies.title": {
+    "value": "Browser proxies"
+  },
+  "browserProxies.workspace": {
+    "value": "For the workspace"
+  },
+  "browserProxies.intro": {
+    "value": "Choose a connection for each agent browser or shared profile."
+  },
+  "browserProxies.rules": {
+    "value": "The default keeps the current connection. If a chosen proxy fails, the browser blocks access. Chats and AI models keep their current connection."
+  },
+  "browserProxies.target": {
+    "value": "Agent or profile"
+  },
+  "browserProxies.search": {
+    "value": "Search agents or profiles"
+  },
+  "browserProxies.none": {
+    "value": "No results"
+  },
+  "browserProxies.agents": {
+    "value": "Individual browsers"
+  },
+  "browserProxies.profiles": {
+    "value": "Shared profiles"
+  },
+  "browserProxies.profileNote": {
+    "value": "Everyone using this profile shares its connection."
+  },
+  "browserProxies.ownNote": {
+    "value": "This choice covers the individual browser only. The {{name}} profile has its own connection."
+  },
+  "browserProxies.route": {
+    "value": "Browser connection"
+  },
+  "browserProxies.inherit": {
+    "value": "Use default"
+  },
+  "browserProxies.saved": {
+    "value": "Saved proxies"
+  },
+  "browserProxies.add": {
+    "value": "Add proxy"
+  },
+  "browserProxies.name": {
+    "value": "Proxy name"
+  },
+  "browserProxies.privacy": {
+    "value": "Use HTTP, HTTPS or SOCKS5. The address is encrypted. Saving leaves every browser unchanged."
+  },
+  "browserProxies.empty": {
+    "value": "Add a proxy, then choose where to use it. Connections stay the same until you save the choice."
+  },
+  "browserProxies.apply": {
+    "value": "Apply connection"
+  },
+  "browserProxies.applied": {
+    "value": "Connection updated for {{name}}."
+  },
+  "browserProxies.inUse": {
+    "value": "Used by {{names}}"
+  },
+  "browserProxies.used": {
+    "value": "In use. To remove it, change the connection for browsers using this proxy."
+  },
+  "browserProxies.remove": {
+    "value": "Remove {{name}}? This deletes the address and password."
+  },
+  "browserProxies.testHint": {
+    "value": "Test checks the exit IP from the server without opening a browser."
+  },
+  "browserProxies.testResult": {
+    "value": "Server test IP · {{ip}}"
+  },
+  "browserProxies.busy": {
+    "value": "Wait for the task to finish and close the browser before changing connections."
+  },
+  "browserProxies.stale": {
+    "value": "Settings changed. Reopen this screen to review the current choice."
+  },
+  "browserProxies.moved": {
+    "value": "This computer changed. Access is blocked until you confirm the connection again."
+  },
+  "browserProxies.incompatible": {
+    "value": "Connect an up-to-date computer with its browser enabled."
+  },
+  "browserProxies.duplicate": {
+    "value": "This name is taken. Choose another one."
+  },
+  "browserProxies.invalidName": {
+    "value": "Use a short name without an address or password."
+  },
+  "browserProxies.unavailable": {
+    "value": "Add the proxy again under a different name and replace the connection."
+  },
+  "browserProxies.invalid": {
+    "value": "Check the address, port and credentials. Use a public server."
+  },
+  "browserProxies.archived": {
+    "value": "Restore the agent before choosing another proxy."
+  },
+  "extensions.plugins": {
+    "value": "Plugins"
+  },
+  "extensions.modules": {
+    "value": "Modules"
+  },
+  "extensions.pluginIntro": {
+    "value": "Personal plugins and shortcuts are just for you. Workspace administrators manage browser connections."
+  },
+  "extensions.moduleIntro": {
+    "value": "Modules are services managed on the server or computer. Their settings can affect everyone in this workspace."
+  },
+  "extensions.pin": {
+    "value": "Pin to sidebar"
+  },
+  "extensions.unpin": {
+    "value": "Move to More"
+  },
+  "extensions.bundled": {
+    "value": "Included in the app"
+  },
+  "extensions.shortcuts": {
+    "value": "Text shortcuts"
+  },
+  "extensions.draftOnly": {
+    "value": "Use + in a conversation to add a shortcut to your draft. Only you can send it."
+  },
+  "extensions.available": {
+    "value": "Ready to reinstall"
+  },
+  "extensions.install": {
+    "value": "Install"
+  },
+  "extensions.reinstall": {
+    "value": "Reinstall"
+  },
+  "extensions.options": {
+    "value": "Options for {{name}}"
+  },
+  "extensions.remove": {
+    "value": "Remove"
+  },
+  "extensions.removeName": {
+    "value": "Remove {{name}}?"
+  },
+  "extensions.removeBuiltin": {
+    "value": "You can reinstall this plugin here. Conversations and files stay intact."
+  },
+  "extensions.removePack": {
+    "value": "This deletes the shortcuts and the previous version. Download a copy first if you want to keep them."
+  },
+  "extensions.version": {
+    "value": "Version {{version}} · Format {{api}}"
+  },
+  "extensions.updates": {
+    "value": "Compatible with this app. Updated with the app."
+  },
+  "extensions.creationOff": {
+    "value": "Creating conversations is turned off. Existing conversations are still available."
+  },
+  "extensions.names.conversations": {
+    "value": "Extra conversations"
+  },
+  "extensions.names.replies": {
+    "value": "Reply shortcuts"
+  },
+  "extensions.names.side-files": {
+    "value": "Files beside chat"
+  },
+  "extensions.names.video-covers": {
+    "value": "Drive video previews"
+  },
+  "extensions.descriptions.conversations": {
+    "value": "Create and switch between chats with the same agent."
+  },
+  "extensions.descriptions.replies": {
+    "value": "Choose a direct reply or a thread from an agent’s message."
+  },
+  "extensions.descriptions.side-files": {
+    "value": "Open pages and interactive blocks next to a conversation."
+  },
+  "extensions.descriptions.video-covers": {
+    "value": "Show a video frame in the file list."
+  },
+  "extensions.off.conversations": {
+    "value": "The plus button, tabs and sidebar list disappear. Use the conversation name to open history, archives and trash."
+  },
+  "extensions.off.replies": {
+    "value": "The regular reply action and existing threads remain. The extra menu action and /thread suggestion disappear."
+  },
+  "extensions.off.side-files": {
+    "value": "Pages and blocks open in the viewer. Open panels and live editors stay in place."
+  },
+  "extensions.off.video-covers": {
+    "value": "Videos show a file icon. You can still play them."
+  },
+  "extensions.whenOff": {
+    "value": "When turned off"
+  },
+  "extensions.add": {
+    "value": "Add shortcuts"
+  },
+  "extensions.edit": {
+    "value": "Edit shortcuts"
+  },
+  "extensions.name": {
+    "value": "Pack name"
+  },
+  "extensions.label": {
+    "value": "Shortcut name"
+  },
+  "extensions.text": {
+    "value": "Text to insert"
+  },
+  "extensions.another": {
+    "value": "Add another shortcut"
+  },
+  "extensions.discard": {
+    "value": "Remove shortcut {{number}}"
+  },
+  "extensions.import": {
+    "value": "Import JSON"
+  },
+  "extensions.example": {
+    "value": "Download example"
+  },
+  "extensions.exampleName": {
+    "value": "Writing"
+  },
+  "extensions.exampleLabel": {
+    "value": "Proofread"
+  },
+  "extensions.exampleText": {
+    "value": "Review this text for clarity and accuracy. Highlight any claim that needs a source."
+  },
+  "extensions.export": {
+    "value": "Download a copy"
+  },
+  "extensions.preview": {
+    "value": "Review shortcuts"
+  },
+  "extensions.onlyText": {
+    "value": "Text only. Review each shortcut before installing. No code runs and no messages are sent."
+  },
+  "extensions.limits": {
+    "value": "Up to {{packs}} packs with {{actions}} shortcuts each. Each file can be up to {{kb}} KB."
+  },
+  "extensions.invalid": {
+    "value": "Check names, text and file size. Use format 1 with plain text and no slash commands."
+  },
+  "extensions.versionError": {
+    "value": "This pack is already installed. Choose a newer version."
+  },
+  "extensions.wrongPack": {
+    "value": "Choose a file from this pack. Use Add shortcuts for a new pack."
+  },
+  "extensions.full": {
+    "value": "Remove a pack before installing another."
+  },
+  "extensions.rollback": {
+    "value": "Restore previous version"
+  },
+  "extensions.update": {
+    "value": "Update"
+  },
+  "extensions.change": {
+    "value": "{{from}} to {{to}}"
+  },
+  "extensions.replace": {
+    "value": "This replaces the current shortcuts. You can restore the last version."
+  },
+  "extensions.rollbackNote": {
+    "value": "The current version will be discarded. Download a copy first to keep it."
+  },
+  "extensions.stale": {
+    "value": "Your plugins changed elsewhere. Reopen the action to use the latest version."
+  },
+  "extensions.insert": {
+    "value": "Insert"
+  },
+  "extensions.insertName": {
+    "value": "Insert {{name}}"
+  },
+  "extensions.module.agy": {
+    "value": "Antigravity"
+  },
+  "extensions.module.grok": {
+    "value": "Grok"
+  },
+  "extensions.module.cli": {
+    "value": "Automatic updates"
+  },
+  "extensions.module.speech": {
+    "value": "Voice transcription"
+  },
+  "extensions.module.meetings": {
+    "value": "Meetings"
+  },
+  "extensions.server": {
+    "value": "Server"
+  },
+  "extensions.drivers": {
+    "value": "Reuses the agent process between compatible tasks. Restricted chat stays separate."
+  },
+  "extensions.services.cli": {
+    "value": "Checks for stable releases of the five tools used by agents."
+  },
+  "extensions.services.speech": {
+    "value": "Converts voice messages to text when needed."
+  },
+  "extensions.services.meetings": {
+    "value": "Allows calls and screen sharing in this workspace."
+  },
+  "extensions.readOnly": {
+    "value": "Configured means the option is on. This page shows the last reported status without starting a service or testing a connection."
+  },
+  "extensions.status.configured": {
+    "value": "Configured"
+  },
+  "extensions.status.available": {
+    "value": "Available"
+  },
+  "extensions.status.disabled": {
+    "value": "Off"
+  },
+  "extensions.status.unknown": {
+    "value": "Not reported"
+  },
+  "extensions.status.offline": {
+    "value": "Computer offline"
+  },
+  "extensions.status.mixed": {
+    "value": "Varies by computer"
+  },
+  "extensions.status.installing": {
+    "value": "Installing"
+  },
+  "extensions.status.failed": {
+    "value": "Needs attention"
+  },
+  "extensions.refresh": {
+    "value": "Refresh status"
+  },
   "taskManager.title": {
     "value": "Task manager"
   },
@@ -58304,6 +58991,9 @@
   "agentPackage.review": {
     "value": "Review contents"
   },
+  "agentPackage.reviewHint": {
+    "value": "Uncheck what you don't want and edit the agents before installing."
+  },
   "agentPackage.decline": {
     "value": "Dismiss"
   },
@@ -58354,6 +59044,42 @@
   },
   "agentPackage.closed": {
     "value": "This package was already confirmed or dismissed."
+  },
+  "agentPackage.agents": {
+    "value": "Agents"
+  },
+  "agentPackage.bring": {
+    "value": "Include {{name}}"
+  },
+  "agentPackage.showText": {
+    "value": "Show the text of {{name}}"
+  },
+  "agentPackage.edit": {
+    "value": "Edit"
+  },
+  "agentPackage.done": {
+    "value": "Done"
+  },
+  "agentPackage.name": {
+    "value": "Name"
+  },
+  "agentPackage.role": {
+    "value": "Role"
+  },
+  "agentPackage.instructions": {
+    "value": "Instructions"
+  },
+  "agentPackage.skillsOf": {
+    "value": "Skills: {{names}}"
+  },
+  "agentPackage.withBoard": {
+    "value": "Comes with the board"
+  },
+  "agentPackage.nobody": {
+    "value": "No one assigned"
+  },
+  "agentPackage.onlyWith": {
+    "value": "Only with {{name}}"
   },
   "publicLink.title": {
     "value": "Public link"
@@ -59373,7 +60099,7 @@
     "value": "{{name}} has no AI to think with yet. Connect one so its first delivery can start."
   },
   "arrival.welcome.ready.feedback": {
-    "value": "Tell us what's missing in {{where}}, at the bottom of the sidebar."
+    "value": "Tell us what's missing in {{where}}, in the menu that opens from your name."
   },
   "arrival.welcome.ready.delivery.done": {
     "value": "{{name}}'s first delivery is ready"
@@ -59486,9 +60212,6 @@
   },
   "supportChat.failed": {
     "value": "The chat didn't open"
-  },
-  "feedback.mark": {
-    "value": "Beta"
   },
   "feedback.open": {
     "value": "Send feedback"
@@ -64416,6 +65139,9 @@
   "call.tile.handRaised": {
     "value": "{{name}} raised a hand"
   },
+  "call.tile.handPlace": {
+    "value": "{{name}} raised a hand, number {{place}} in line"
+  },
   "call.tile.lowerHand": {
     "value": "Lower your hand"
   },
@@ -64463,6 +65189,9 @@
   },
   "call.roster.hand": {
     "value": "Hand raised"
+  },
+  "call.roster.handPlace": {
+    "value": "Hand raised, number {{place}} in line"
   },
   "call.roster.screen": {
     "value": "Sharing their screen"
@@ -64584,6 +65313,18 @@
   "call.voiceNumbered": {
     "value": "{{word}} {{n}}"
   },
+  "call.spoken.question": {
+    "value": "{{question}} You can answer in the chat."
+  },
+  "call.spoken.approval": {
+    "value": "I need your OK in the chat before I go on."
+  },
+  "call.spoken.input": {
+    "value": "I need something from you in the chat before I go on."
+  },
+  "call.spoken.failed": {
+    "value": "I couldn't finish that. Ask me again in a moment."
+  },
   "call.record": {
     "value": "Record"
   },
@@ -64662,18 +65403,6 @@
   "callRecording.failed.other": {
     "value": "The video couldn't be saved."
   },
-  "call.spoken.question": {
-    "value": "{{question}} You can answer in the chat."
-  },
-  "call.spoken.approval": {
-    "value": "I need your OK in the chat before I go on."
-  },
-  "call.spoken.input": {
-    "value": "I need something from you in the chat before I go on."
-  },
-  "call.spoken.failed": {
-    "value": "I couldn't finish that. Ask me again in a moment."
-  },
   "callRecap.title": {
     "value": "{{title}} ended"
   },
@@ -64731,12 +65460,6 @@
   "callRecap.readTranscript": {
     "value": "Read the transcript"
   },
-  "callRecap.recorded": {
-    "value": "Recorded"
-  },
-  "callRecap.watch": {
-    "value": "Watch"
-  },
   "callRecap.downloadText": {
     "value": "Download text"
   },
@@ -64751,5 +65474,11 @@
   },
   "callRecap.csvText": {
     "value": "Words"
+  },
+  "callRecap.recorded": {
+    "value": "Recorded"
+  },
+  "callRecap.watch": {
+    "value": "Watch"
   }
 }

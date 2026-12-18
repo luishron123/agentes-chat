@@ -21,7 +21,13 @@ import {
   callIdleStage,
   callIdleStart,
 } from "@agenteschat/client/lib/call-idle";
-import { type Rejoiner, rejoinIsOver, startReconnectSounds, startRejoin } from "@agenteschat/client/lib/call-reconnect";
+import {
+  dropShown,
+  type Rejoiner,
+  rejoinIsOver,
+  startReconnectSounds,
+  startRejoin,
+} from "@agenteschat/client/lib/call-reconnect";
 import { HAND_SPEECH_MS, handComesDown, mySpeechCaptioned, takenOut } from "@agenteschat/client/lib/call-room";
 import { callMediaReporter } from "@agenteschat/client/lib/call-roster";
 import {
@@ -75,6 +81,7 @@ export interface CallsValue {
   toggleMic(): void;
   toggleCamera(): void;
   toggleScreen(): void;
+  setScreenFollow(on: boolean): Promise<void>;
   toggleCaptions(): void;
   /** Raises or lowers my hand for everyone in the call. */
   toggleHand(): void;
@@ -192,7 +199,14 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
   const rejoiner = useRef<Rejoiner | null>(null);
   /** Each room this tab connects gets the next number: a room let go of can't move the call any more. */
   const generation = useRef(0);
+  const attempt = useRef(0);
   const onMediaStatus = useRef<(status: CallMediaStatus) => void>(() => {});
+  /** The media's own last word was Reconnecting: the browser back online doesn't end the drop by itself. */
+  const mediaDown = useRef(false);
+  /** The browser said it went offline: the call shows Reconnecting, whatever the media says, until it's back. */
+  const offline = useRef(false);
+  /** Reconnecting or connected, from the network and the media's own last word (`dropShown`). */
+  const showDrop = useRef(() => {});
   /** The call's media listens to my user events through here, whatever socket carries them now. */
   const callEvents = useMemo(() => new Set<(event: { type: string }) => void>(), []);
   const idle = useRef<CallIdleState>(callIdleStart(Date.now()));
@@ -263,6 +277,9 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
           micOff: () => {
             if (current()) store.set({ micOn: false });
           },
+          screenOff: () => {
+            if (current()) store.set({ screenOn: false });
+          },
           backgroundFailed: () => toast.show(t("call.background.failed"), "error"),
         },
       });
@@ -272,13 +289,15 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
 
   const finish = useCallback(
     (ended: CallSnapshot["ended"]) => {
+      attempt.current++;
       rejoiner.current?.stop();
       rejoiner.current = null;
       generation.current++;
       media.current?.disconnect();
       media.current = null;
-      const { channelId } = store.get();
-      store.set({ ...CALL_IDLE_SNAPSHOT, channelId: ended ? channelId : null, ended });
+      const { channelId, callId, orgId: workspace, startedAt } = store.get();
+      const finished = ended && callId && workspace && startedAt ? { id: callId, orgId: workspace } : null;
+      store.set({ ...CALL_IDLE_SNAPSHOT, channelId: ended ? channelId : null, ended, finished });
       void qc.invalidateQueries({ queryKey: callKeys.live(orgId) });
     },
     [orgId, qc, store],
@@ -297,29 +316,38 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
   const start = useCallback(
     async (channelId: string) => {
       const now = store.get();
-      if (now.callId && now.channelId === channelId) return;
+      if ((now.callId || now.status === "connecting") && now.channelId === channelId) return;
       if (now.callId) leave();
+      const ticket = ++attempt.current;
+      const current = () => ticket === attempt.current;
       stopVoicePlayback();
       store.set({ ...CALL_IDLE_SNAPSHOT, orgId, channelId, status: "connecting" });
       try {
         const { call, join } = await api.calls.start(orgId, channelId, clientId);
-        if (store.get().channelId !== channelId) {
+        if (!current()) {
           // Left (or moved to another call) while this one was starting.
-          void api.calls.leave(orgId, call.id).catch(() => {});
+          const next = store.get();
+          if (next.channelId !== channelId || (!next.callId && next.status !== "connecting"))
+            void api.calls.leave(orgId, call.id).catch(() => {});
           return;
         }
         store.set({ callId: call.id, kind: call.kind, startedAt: call.startedAt });
         idle.current = callIdleStart(Date.now());
         const handle = await connectMedia(join, call.id);
-        if (store.get().channelId !== channelId) {
+        if (!current()) {
           handle.disconnect();
           return;
         }
         media.current = handle;
+        mediaDown.current = false;
         store.set({ status: "connected" });
         void qc.invalidateQueries({ queryKey: callKeys.live(orgId) });
-        await handle.setMic(true).catch((error) => store.set({ micOn: false, problem: problemOf(error) }));
+        await handle.setMic(true).catch((error) => {
+          if (current() && media.current === handle) store.set({ micOn: false, problem: problemOf(error) });
+        });
       } catch (error) {
+        if (!current()) return;
+        generation.current++;
         media.current?.disconnect();
         media.current = null;
         // Started on the server but never connected here: leave it, or it rings and holds a seat for nobody.
@@ -363,6 +391,7 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
         },
         onBack: () => {
           rejoiner.current = null;
+          mediaDown.current = false;
           store.set({ status: "connected", droppedAt: null });
         },
         onOver: () => finish("ended"),
@@ -375,12 +404,17 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
     [api, connectMedia, finish, orgId, store],
   );
 
+  showDrop.current = () => {
+    const next = dropShown(store.get().status, { offline: offline.current, mediaDown: mediaDown.current });
+    if (next === "reconnecting") store.set({ status: "reconnecting", droppedAt: Date.now() });
+    else if (next === "connected") store.set({ status: "connected", droppedAt: null });
+  };
+
   onMediaStatus.current = (status) => {
     const now = store.get();
-    if (status === "reconnecting") {
-      if (now.status === "connected") store.set({ status: "reconnecting", droppedAt: Date.now() });
-    } else if (status === "connected") {
-      store.set({ status: "connected", droppedAt: null });
+    if (status === "reconnecting" || status === "connected") {
+      mediaDown.current = status === "reconnecting";
+      showDrop.current();
     } else if (status === "ended" || status === "moved") {
       finish(status);
     } else if (status === "removed") {
@@ -414,17 +448,30 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
     }
   };
 
-  // Back online: the next try goes at once instead of waiting out its backoff.
-  const status = useCallSnapshot(store, (s) => s.status);
+  const callId = useCallSnapshot(store, (s) => s.callId);
+  // The browser offline: Reconnecting at once, though the media may not have noticed yet. Back online: a rejoin
+  // tries at once instead of waiting out its backoff, and a call whose media held on is back.
   useEffect(() => {
-    if (status !== "reconnecting") return;
-    const now = () => rejoiner.current?.now();
-    window.addEventListener("online", now);
-    return () => window.removeEventListener("online", now);
-  }, [status]);
+    if (!callId) return;
+    offline.current = navigator.onLine === false;
+    const goOffline = () => {
+      offline.current = true;
+      showDrop.current();
+    };
+    const goOnline = () => {
+      offline.current = false;
+      if (rejoiner.current) rejoiner.current.now();
+      else showDrop.current();
+    };
+    window.addEventListener("offline", goOffline);
+    window.addEventListener("online", goOnline);
+    return () => {
+      window.removeEventListener("offline", goOffline);
+      window.removeEventListener("online", goOnline);
+    };
+  }, [callId]);
 
   // Holds the tab on its version while in a call: an update's reload would drop it.
-  const callId = useCallSnapshot(store, (s) => s.callId);
   useEffect(() => (callId ? holdReload() : undefined), [callId]);
   // Signing out or leaving the workspace's pages ends the call here: never a microphone left on with no screen.
   const leaveRef = useRef(leave);
@@ -594,6 +641,10 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
       },
       toggleCamera: () => toggle("cameraOn", (m, on) => m.setCamera(on)),
       toggleScreen: () => toggle("screenOn", (m, on) => m.setScreen(on)),
+      setScreenFollow: async (on) => {
+        if (!media.current?.setScreenFollow) throw new Error("Unsupported screen control");
+        await media.current.setScreenFollow(on);
+      },
       toggleCaptions: () => store.set((s) => ({ captionsOn: !s.captionsOn })),
       toggleHand: () => {
         const up = store.get().members.find((m) => m.identity === me)?.hand != null;
@@ -619,7 +670,8 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
           .catch((error) => store.set({ micOn: false, problem: problemOf(error) }));
       },
       reconnect: () => rejoin(Date.now()),
-      clearEnded: () => store.set({ ended: null, problem: null, ...(store.get().callId ? {} : { channelId: null }) }),
+      clearEnded: () =>
+        store.set({ ended: null, finished: null, problem: null, ...(store.get().callId ? {} : { channelId: null }) }),
       ringing,
       decline: () => {
         if (!ringing) return;

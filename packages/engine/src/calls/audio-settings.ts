@@ -1,0 +1,282 @@
+import type { KeyWrapper } from "@agenteschat/adapters";
+import { and, type Database, eq, inArray, isNull, schema } from "@agenteschat/db";
+import {
+  CALL_AUDIO_PROVIDERS,
+  type CallAudioMode,
+  type CallAudioProvider,
+  type CallSpeechSpeed,
+  elevenVoices,
+  isCallSpeechSpeed,
+  isCallVoice,
+  LIVE_VOICES,
+} from "@agenteschat/providers";
+import { requireAgentManager } from "../agents";
+import { recordAudit } from "../audit";
+import { openSecret, sealSecret } from "../crypto";
+import { ConflictError, ValidationError } from "../errors";
+import { requireChangePermission, requirePermission } from "../organizations";
+
+export { CALL_AUDIO_MODES, CALL_AUDIO_PROVIDERS, CALL_SPEECH_SPEEDS } from "@agenteschat/providers";
+
+const { callAudioSettings, calls } = schema;
+const aad = (orgId: string, revision: string) => `call-audio|${orgId}|${revision}`;
+const refused = () => new ConflictError("Reopen the call settings first", "call_audio_stale");
+const missing = () => new ValidationError("Set up a voice and a key for this provider", "call_audio_incomplete");
+type Voices = Partial<Record<CallAudioProvider, string>>;
+interface Choice {
+  speed?: CallSpeechSpeed;
+  mode: CallAudioMode | null;
+  voices: Voices;
+}
+interface Preferences {
+  speed?: CallSpeechSpeed;
+  mode: CallAudioMode;
+  profileRevision?: string;
+  voices: Voices;
+  agents: Record<string, Choice>;
+  keys: Partial<Record<CallAudioProvider, string>>;
+}
+interface Snapshot {
+  revision: string | null;
+  prefs: Preferences;
+}
+export type CallAudioChange = { revision: string | null } & (
+  | { action: "key"; provider: CallAudioProvider; apiKey: string }
+  | { action: "remove"; provider: CallAudioProvider }
+  | { action: "default"; mode: CallAudioMode; voice?: string; speed?: CallSpeechSpeed }
+  | {
+      action: "agent";
+      agentId: string;
+      mode: CallAudioMode | null;
+      voice?: string | null;
+      speed?: CallSpeechSpeed | null;
+    }
+);
+export type CallAudioProfile = { provider: CallAudioProvider; revision: string };
+const defaults = (): Preferences => ({
+  mode: "standard",
+  voices: { gemini: LIVE_VOICES.gemini[0], openai: LIVE_VOICES.openai[0] },
+  agents: {},
+  keys: {},
+});
+const view = ({ prefs, revision }: Snapshot) => ({
+  revision,
+  mode: prefs.mode,
+  speed: prefs.speed ?? 1,
+  voices: prefs.voices,
+  agents: Object.entries(prefs.agents).map(([agentId, choice]) => ({ agentId, ...choice })),
+  configured: CALL_AUDIO_PROVIDERS.filter((p) => !!prefs.keys[p]),
+});
+const current = (prefs: Preferences, id: string) => prefs.agents[id]?.mode ?? prefs.mode;
+const selectedVoice = (prefs: Preferences, id: string, mode: CallAudioProvider) =>
+  prefs.agents[id]?.voices[mode] ?? prefs.voices[mode];
+
+function apply(prefs: Preferences, input: CallAudioChange) {
+  if (input.action === "key" || input.action === "remove") {
+    const p = input.provider;
+    if (input.action === "key" && !/^[\x21-\x7e]{10,512}$/.test(input.apiKey)) throw missing();
+    // A replacement key may belong to another account. It must be selected explicitly too.
+    if (prefs.mode === p) prefs.mode = "standard";
+    for (const choice of Object.values(prefs.agents)) {
+      if (choice.mode === p) choice.mode = "standard";
+      if (p === "elevenlabs") delete choice.voices[p];
+    }
+    if (p === "elevenlabs") delete prefs.voices[p];
+    if (input.action === "remove") delete prefs.keys[p];
+    else prefs.keys[p] = input.apiKey;
+    return;
+  }
+  if (
+    input.speed !== undefined &&
+    !(input.action === "agent" && input.speed === null) &&
+    !isCallSpeechSpeed(input.speed)
+  )
+    throw new ValidationError("Invalid speech speed");
+  const mode = input.mode ?? prefs.mode;
+  if (mode !== "standard") {
+    if (!prefs.keys[mode] || (input.voice != null && !isCallVoice(mode, input.voice))) throw missing();
+  } else if (input.voice != null) throw missing();
+  if (input.action === "default") {
+    if (mode !== "standard") {
+      if (input.voice) prefs.voices[mode] = input.voice;
+      if (!prefs.voices[mode]) throw missing();
+    }
+    prefs.mode = mode;
+    if (input.speed !== undefined) prefs.speed = input.speed;
+  } else {
+    // Voice and speed follow the workspace independently. Older clients omit speed.
+    const choice: Choice = prefs.agents[input.agentId] ?? { mode: null, voices: {} };
+    const speedOnly = input.speed !== undefined && input.voice === undefined && choice.mode === input.mode;
+    choice.mode = input.mode;
+    if (input.speed === null) delete choice.speed;
+    else if (input.speed !== undefined) choice.speed = input.speed;
+    if (!speedOnly && input.mode === null && input.voice == null) choice.voices = {};
+    else if (mode !== "standard" && input.voice !== undefined) {
+      if (input.voice === null) delete choice.voices[mode];
+      else choice.voices[mode] = input.voice;
+    }
+    if (choice.mode === null && choice.speed === undefined && !Object.keys(choice.voices).length)
+      delete prefs.agents[input.agentId];
+    else prefs.agents[input.agentId] = choice;
+    if (mode !== "standard" && !selectedVoice(prefs, input.agentId, mode)) throw missing();
+  }
+}
+
+/** A self-hosted workspace's own keys, independent from chat accounts, transcribers and the operator token.
+ * No external network request on read, on key save or on model selection. Never return any secret to either client. */
+export function createCallAudioSettings(db: Database, wrappers: KeyWrapper[]) {
+  const streams = new Map<string, Set<AbortController>>();
+  const read = async (orgId: string): Promise<Snapshot> => {
+    const [row] = await db.select().from(callAudioSettings).where(eq(callAudioSettings.orgId, orgId));
+    if (!row) return { revision: null, prefs: defaults() };
+    try {
+      return { revision: row.revision, prefs: JSON.parse(await openSecret(wrappers, row, aad(orgId, row.revision))) };
+    } catch {
+      throw new ConflictError("Call credentials are locked", "call_audio_locked");
+    }
+  };
+  // Workspace resets keep the credentials and defaults. Never display or carry a deleted agent's
+  // overrides into a new revision. The hot path already checks the live participant in the bridge.
+  const currentSettings = async (orgId: string) => {
+    const snapshot = await read(orgId);
+    const ids = Object.keys(snapshot.prefs.agents);
+    if (!ids.length) return snapshot;
+    const { agents } = schema;
+    const rows = await db
+      .select({ id: agents.id })
+      .from(agents)
+      .where(and(eq(agents.orgId, orgId), inArray(agents.id, ids), isNull(agents.deletedAt)));
+    const active = new Set(rows.map((a) => a.id));
+    for (const id of ids) if (!active.has(id)) delete snapshot.prefs.agents[id];
+    return snapshot;
+  };
+  const playback = async (orgId: string, agentId: string) => {
+    const { prefs, revision } = await read(orgId);
+    const provider = current(prefs, agentId);
+    const audio: CallAudioProfile | undefined =
+      revision && provider !== "standard" ? { provider, revision: prefs.profileRevision ?? revision } : undefined;
+    return { audio, speed: prefs.agents[agentId]?.speed ?? prefs.speed ?? 1 };
+  };
+  return {
+    playback,
+    async view(orgId: string, userId: string) {
+      await requirePermission(db, userId, orgId, "administrator");
+      return view(await currentSettings(orgId));
+    },
+    async change(orgId: string, userId: string, input: CallAudioChange) {
+      await requireChangePermission(db, userId, orgId, "administrator");
+      if (input.action === "agent") await requireAgentManager(db, userId, orgId, input.agentId);
+      const { revision: prior, prefs } = await currentSettings(orgId);
+      if (prior !== input.revision) throw refused();
+      apply(prefs, input);
+      const revision = crypto.randomUUID();
+      // Revoking one key must not silence concurrent calls on a different provider.
+      if (input.action !== "remove") prefs.profileRevision = revision;
+      const wrapper = wrappers[0];
+      if (!wrapper) throw new ConflictError("Call credentials are locked", "call_audio_locked");
+      const values = {
+        revision,
+        updatedAt: new Date(),
+        updatedBy: userId,
+        ...(await sealSecret(wrapper, JSON.stringify(prefs), aad(orgId, revision))),
+      };
+      await db.transaction(async (tx) => {
+        // Never change the destination of an ongoing call. Key removal always works and revokes further requests.
+        if (input.action !== "remove") {
+          // A call insert needs a key share on its workspace. Serialize with it before testing activity.
+          await tx
+            .select({ id: schema.organizations.id })
+            .from(schema.organizations)
+            .where(eq(schema.organizations.id, orgId))
+            .for("update");
+          const [active] = await tx
+            .select({ id: calls.id })
+            .from(calls)
+            .where(and(eq(calls.orgId, orgId), eq(calls.state, "live")))
+            .limit(1);
+          if (active) throw new ConflictError("A call is still in progress", "call_audio_busy");
+        }
+        const [saved] = prior
+          ? await tx
+              .update(callAudioSettings)
+              .set(values)
+              .where(and(eq(callAudioSettings.orgId, orgId), eq(callAudioSettings.revision, prior)))
+              .returning({ revision: callAudioSettings.revision })
+          : await tx
+              .insert(callAudioSettings)
+              .values({ orgId, ...values })
+              .onConflictDoNothing()
+              .returning({ revision: callAudioSettings.revision });
+        if (!saved) throw refused();
+        await recordAudit(tx, {
+          orgId,
+          actor: { type: "person", id: userId },
+          action: "call.audio_updated",
+          target: input.action === "agent" ? { type: "agent", id: input.agentId } : { type: "organization", id: orgId },
+          details: { change: input.action, provider: "provider" in input ? input.provider : input.mode },
+        });
+      });
+      if (input.action === "remove" || input.action === "key") {
+        for (const c of streams.get(`${orgId}:${input.provider}`) ?? []) c.abort();
+      }
+      return view({ revision, prefs });
+    },
+    /** Admin-only audition of a fixed line. It does not enable the provider or change a live profile. */
+    async previewKey(orgId: string, userId: string, profile: CallAudioProfile, voice: string) {
+      await requireChangePermission(db, userId, orgId, "administrator");
+      const { revision, prefs } = await read(orgId);
+      if (!revision || profile.revision !== revision) throw refused();
+      const apiKey = prefs.keys[profile.provider];
+      if (!apiKey || !isCallVoice(profile.provider, voice)) throw missing();
+      return apiKey;
+    },
+    async library(orgId: string, userId: string, revision: string) {
+      await requireChangePermission(db, userId, orgId, "administrator");
+      const snapshot = await read(orgId);
+      if (snapshot.revision !== revision) throw refused();
+      const apiKey = snapshot.prefs.keys.elevenlabs;
+      if (!apiKey) throw missing();
+      try {
+        return await elevenVoices(apiKey);
+      } catch {
+        throw new ConflictError("Could not load voices", "call_audio_library");
+      }
+    },
+    async enabled(orgId: string) {
+      const { prefs } = await currentSettings(orgId);
+      return CALL_AUDIO_PROVIDERS.filter(
+        (p) => p === prefs.mode || Object.values(prefs.agents).some((a) => a.mode === p),
+      );
+    },
+    async profile(orgId: string, agentId: string): Promise<CallAudioProfile | undefined> {
+      return (await playback(orgId, agentId)).audio;
+    },
+    /** Register before resolving the key, so deletion also cancels an in-flight request on this server. */
+    watch(orgId: string, provider: CallAudioProvider, signal?: AbortSignal) {
+      const key = `${orgId}:${provider}`;
+      const controllers = streams.get(key) ?? new Set<AbortController>();
+      const controller = new AbortController();
+      controllers.add(controller);
+      streams.set(key, controllers);
+      return {
+        signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
+        release: () => {
+          controllers.delete(controller);
+          if (!controllers.size) streams.delete(key);
+        },
+      };
+    },
+    /** Only the gateway uses this. A stale room can't charge a new key or pick a provider itself. */
+    async resolve(orgId: string, agentId: string, profile: CallAudioProfile) {
+      const { revision, prefs } = await read(orgId);
+      const { provider } = profile;
+      if (!revision || (prefs.profileRevision ?? revision) !== profile.revision || provider !== current(prefs, agentId))
+        throw refused();
+      const apiKey = prefs.keys[provider];
+      const voice = selectedVoice(prefs, agentId, provider);
+      if (!apiKey || !voice || !isCallVoice(provider, voice)) throw missing();
+      return { apiKey, voice };
+    },
+  };
+}
+export type CallAudioSettings = ReturnType<typeof createCallAudioSettings>;

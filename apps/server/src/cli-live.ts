@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Config } from "@agenteschat/config";
+import type { AgentesModule } from "@agenteschat/modules";
 import { CLI_PINS, type CliPin, type CliPins, type PinPlatform } from "@agenteschat/providers/cli-pins";
 import { LIVE_CLIS, type LiveCli, stablePin, verifiedPin } from "@agenteschat/providers/cli-releases";
 import { cliVersionAtLeast } from "@agenteschat/providers/plans";
@@ -157,5 +158,22 @@ export async function startLivePins(
     clearTimeout(timer);
     clearInterval(interval);
     hub.onCliPlatform(() => {});
+  };
+}
+
+/** Load pinned versions before a socket can connect and stop refreshing before draining active work. */
+export function livePinsModule(hub: Parameters<typeof startLivePins>[1], warn: Options["warn"]): AgentesModule {
+  let stop: (() => void) | undefined;
+  return {
+    name: "cli-live",
+    async onStart({ config }) {
+      if (stop || config.SERVER_ROLE === "worker" || config.NODE_ENV === "test" || config.CLI_LIVE_UPDATE !== "1")
+        return;
+      stop = await startLivePins(config, hub, warn);
+    },
+    onStop() {
+      stop?.();
+      stop = undefined;
+    },
   };
 }

@@ -1,4 +1,4 @@
-import type { PackageCard } from "@agenteschat/tokens/agent-package";
+import type { PackageCard, PackageChoices } from "@agenteschat/tokens/agent-package";
 import { DRIVE_LINK_DEFAULT_MINUTES, type DriveLinkMinutes } from "@agenteschat/tokens/files";
 import { BoundedMap } from "@agenteschat/ui/bounded-map";
 import {
@@ -107,6 +107,7 @@ import { type RealtimeConnection, realtimeOpen } from "../realtime/connection";
 import { readList, readUnknownMembers, setOrgDeletion } from "../realtime/machines";
 import type { ApiClient } from "./client";
 import { type AgentReactionEffect, useAgentReaction, useApi, useCardVia } from "./context";
+import { accountWithConcurrentEdits, keepExtensionRevision } from "./extensions";
 import { ApiError, type UploadOptions } from "./http";
 import { keys, ME_HASH } from "./keys";
 import { keepSending, outbox } from "./outbox";
@@ -486,7 +487,12 @@ export const meQuery = (api: ApiClient) =>
   // Kept for good: the device snapshot (`snapshot.ts`) is dropped when `me` leaves the cache.
   queryOptions({
     queryKey: keys.me,
-    queryFn: () => api.account.me(),
+    queryFn: async ({ client }) => {
+      const read = () => client.getQueryData<Me | null>(keys.me);
+      const before = read();
+      const result = await api.account.me();
+      return accountWithConcurrentEdits(before, read(), result);
+    },
     staleTime: 30_000,
     gcTime: Number.POSITIVE_INFINITY,
   });
@@ -1438,12 +1444,13 @@ export function usePackageReview(orgId: string, messageId: string, enabled: bool
   });
 }
 
+/** Install (with what the sender chose in the review, `package-choices.ts`) or dismiss a package's card. */
 export function useDecidePackage(orgId: string, messageId: string, digest: string) {
   const api = useApi();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (decision: "install" | "decline") =>
-      part(api, "agentPackages").decide(orgId, messageId, decision, digest),
+    mutationFn: ({ decision, choices }: { decision: "install" | "decline"; choices?: PackageChoices }) =>
+      part(api, "agentPackages").decide(orgId, messageId, decision, digest, choices),
     meta: { silent: true },
     onSuccess: ({ channelId, card }) => cacheActionCard(qc, orgId, { channelId, messageId }, card),
   });
@@ -1722,6 +1729,7 @@ function agentPatchOf(input: Partial<AgentInput>, agent: Agent): Partial<Agent> 
   if (input.callLook !== undefined) patch.callLook = input.callLook;
   // Null goes back to the default room: which one that is, the answer says.
   if (input.cameraScene) patch.cameraScene = input.cameraScene;
+  if (input.shareOffice !== undefined) patch.shareOffice = input.shareOffice;
   if (input.brakes !== undefined) patch.brakes = { ...BRAKES_DEFAULTS, ...agent.brakes, ...input.brakes };
   // Null follows the workspace's level again: which one that is, the answer says.
   if (input.approvalsLevel) {
@@ -4721,13 +4729,15 @@ export function useSetChatPrefs(orgId: string) {
         ? {
             ...me,
             organizations: me.organizations.map((o) =>
-              o.id === orgId ? { ...o, chatPrefs: { ...o.chatPrefs, ...patch } } : o,
+              o.id === orgId
+                ? { ...o, chatPrefs: keepExtensionRevision(o.chatPrefs, { ...o.chatPrefs, ...patch }) }
+                : o,
             ),
           }
         : me,
     );
   return useMutation({
-    mutationFn: (patch: ChatPrefs) => api.orgs.setChatPrefs(orgId, patch),
+    mutationFn: (patch: Omit<ChatPrefs, "extensions">) => api.orgs.setChatPrefs(orgId, patch),
     onMutate: async (patch) => {
       await qc.cancelQueries({ queryKey: keys.me });
       const before = qc.getQueryData<Me | null>(keys.me);
@@ -4735,7 +4745,9 @@ export function useSetChatPrefs(orgId: string) {
       return { before };
     },
     onError: (_e, _patch, ctx) => {
-      if (ctx?.before !== undefined) qc.setQueryData(keys.me, ctx.before);
+      const org = ctx?.before?.organizations.find((o) => o.id === orgId);
+      if (org && qc.getQueryData<Me | null>(keys.me)?.user.id === ctx?.before?.user.id)
+        putChatPrefs(qc, orgId, org.chatPrefs ?? {});
     },
     onSuccess: put,
   });
@@ -4744,7 +4756,14 @@ export function useSetChatPrefs(orgId: string) {
 /** My choices here as the server answered them (another device's change, or a conversation's background). */
 function putChatPrefs(qc: QueryClient, orgId: string, chatPrefs: ChatPrefs) {
   qc.setQueryData<Me | null>(keys.me, (me) =>
-    me ? { ...me, organizations: me.organizations.map((o) => (o.id === orgId ? { ...o, chatPrefs } : o)) } : me,
+    me
+      ? {
+          ...me,
+          organizations: me.organizations.map((o) =>
+            o.id === orgId ? { ...o, chatPrefs: keepExtensionRevision(o.chatPrefs, chatPrefs) } : o,
+          ),
+        }
+      : me,
   );
 }
 

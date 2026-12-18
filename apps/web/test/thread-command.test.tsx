@@ -22,6 +22,20 @@ const type = (el: Element, value: string) =>
     fireEvent.change(el, { target: { value, selectionStart: value.length, selectionEnd: value.length } }),
   );
 
+test("disabling the extra reply menu hides the optional thread command only", async () => {
+  const api = createFakeApi(seedState());
+  await api.orgs.editExtensions(ORG_ID, {
+    expectedRevision: 0,
+    command: { kind: "builtin", id: "replies", state: "disabled" },
+  });
+  await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+  await settle(8);
+  await type(screen().getByRole("combobox", { name: "Mensagem para #eng" }), "/");
+  const menu = screen().getByRole("listbox", { name: "Comandos" });
+  expect(menu.textContent).not.toContain("/thread");
+  expect(menu.textContent).toContain("/mission");
+});
+
 test("a channel's '/' commands offer /thread, which starts the message with it", async () => {
   await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(seedState()) });
   await settle(8);

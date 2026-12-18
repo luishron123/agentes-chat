@@ -3,6 +3,7 @@ export * from "./apps";
 export * from "./auth";
 export * from "./browser";
 export * from "./browser-devices";
+export * from "./call-options";
 export * from "./calls";
 export * from "./chat";
 export * from "./code";

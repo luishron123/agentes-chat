@@ -5,6 +5,7 @@ import { Button } from "../src/components/Button";
 import { Dialog, DialogBody, DialogFooter, DialogSearchList, DialogSections } from "../src/components/Dialog";
 import { Field, Input } from "../src/components/Field";
 import { OptionList } from "../src/components/OptionList";
+import { SearchSuggest } from "../src/components/SearchSuggest";
 import { Row, Stack } from "../src/components/Stack";
 
 const footer = (
@@ -253,6 +254,43 @@ export const Sections: Story = {
           { value: "general", label: "General" },
           { value: "members", label: "Members" },
           { value: "billing", label: "Billing and a very long section name that keeps going" },
+        ]}
+      >
+        <Field label="Workspace name">
+          <Input defaultValue="Acme" />
+        </Field>
+      </DialogSections>
+    ),
+  },
+};
+/** A search on top of the sections (the app store's): beside the page on a wide screen, over the sections on a phone. */
+export const SectionsWithSearch: Story = {
+  name: "Sections with a search",
+  args: {
+    size: "xl",
+    title: "App store",
+    description: null,
+    children: (
+      <DialogSections
+        label="Categories"
+        value="featured"
+        onValueChange={fn()}
+        search={
+          <SearchSuggest
+            value=""
+            onValueChange={fn()}
+            options={[]}
+            onPick={fn()}
+            onSubmit={fn()}
+            placeholder="Search apps"
+            labels={{ search: "Search apps", list: "Suggestions", clear: "Clear search" }}
+          />
+        }
+        sections={[
+          { value: "featured", label: "Featured" },
+          { value: "dev", label: "Development" },
+          { value: "docs", label: "Docs" },
+          { value: "payments", label: "Payments" },
         ]}
       >
         <Field label="Workspace name">

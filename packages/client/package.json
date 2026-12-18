@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@agenteschat/analytics": "workspace:*",
+    "@agenteschat/extensions": "workspace:*",
     "@agenteschat/i18n": "workspace:*",
     "@agenteschat/live": "workspace:*",
     "@agenteschat/providers": "workspace:*",

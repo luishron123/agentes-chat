@@ -322,7 +322,7 @@ export const helpNl: Partial<Record<HelpSlug, HelpDocument>> = {
     archive:
       "Zip de inhoud van team met manifest.json bovenaan en sla op als `team.agentes`. Je kunt deze code ook met Python 3 uitvoeren vanuit de map die team bevat.",
     review:
-      "Stuur Lodi één bestand per bericht of vermeld @lodi in een kanaal. Kies **Inhoud controleren** en controleer instructies, scripts, verbindingen en tijden. Alleen de afzender kan **Pakket installeren** kiezen. Routines worden actief. Is een naam bezet, dan wordt niets geïnstalleerd. Pas het pakket aan en stuur het opnieuw.",
+      "Stuur Lodi één bestand per bericht of vermeld @lodi in een kanaal. Kies **Inhoud controleren** om elk onderdeel met zijn tekst te zien, uit te vinken wat je niet wilt en de agents te bewerken. Alleen de afzender kan **Pakket installeren** kiezen. Routines worden actief. Een agent met een bezette @ krijgt de volgende vrije, zoals @luma-2. Is de naam van een skill of kolom bezet, dan wordt niets geïnstalleerd. Laat dat onderdeel weg of pas het pakket aan en stuur het opnieuw.",
   }),
   import: {
     title: "Je agents meenemen",

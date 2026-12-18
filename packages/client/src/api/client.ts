@@ -1,7 +1,15 @@
 import type { TrackerSend } from "@agenteschat/analytics";
+import type {
+  BrowserProxy,
+  BrowserProxyEdit,
+  BrowserProxyPanel,
+  ExtensionEdit,
+  ExtensionShelf,
+  ModuleReport,
+} from "@agenteschat/extensions";
 import type { AppLocale } from "@agenteschat/i18n/locale";
 import type { PlanModel } from "@agenteschat/providers/plans";
-import type { PackageCard, PackageDetails } from "@agenteschat/tokens/agent-package";
+import type { PackageCard, PackageChoices, PackageDetails } from "@agenteschat/tokens/agent-package";
 import type { DriveLinkMinutes } from "@agenteschat/tokens/files";
 import type { CallsApi } from "../calls/api";
 import type { CodeApi } from "../code/api";
@@ -791,7 +799,10 @@ export interface ApiClient {
     setShowActivity(orgId: string, show: boolean): Promise<boolean>;
     /** How agents talk to me here (ADR 0147), for every agent. */
     setAgentStyle(orgId: string, style: AgentStyle): Promise<AgentStyle>;
-    setChatPrefs(orgId: string, patch: ChatPrefs): Promise<ChatPrefs>;
+    extensions(orgId: string): Promise<ExtensionShelf>;
+    editExtensions(orgId: string, edit: ExtensionEdit): Promise<ExtensionShelf>;
+    extensionModules(orgId: string): Promise<ModuleReport>;
+    setChatPrefs(orgId: string, patch: Omit<ChatPrefs, "extensions">): Promise<ChatPrefs>;
     /** A conversation's own background, for me (null: back to the channels' or DMs'); answers with all my choices. */
     setConversationWallpaper(orgId: string, channelId: string, wallpaper: Wallpaper | null): Promise<ChatPrefs>;
     /** A photo for a background, only mine (JSON only: base64), already shrunk; its address goes into a background. */
@@ -2553,6 +2564,8 @@ export interface ApiClient {
       messageId: string,
       decision: "install" | "decline",
       digest: string,
+      /** What the sender left out and changed in the review (ADR 0301, addendum of 2026-12-17). */
+      choices?: PackageChoices,
     ): Promise<{ channelId: string; card: PackageCard }>;
   };
   /** "O que fez por você": what an agent did that involves the viewer (agent profile). */
@@ -2689,6 +2702,13 @@ export interface ApiClient {
      * stay), and every live view gets it again. Resolves once it closed. Only who may drive it (403 otherwise).
      */
     restart(orgId: string, agentId: string): Promise<void>;
+  };
+  browserProxies?: {
+    list(orgId: string): Promise<BrowserProxyPanel>;
+    add(orgId: string, input: { name: string; url: string }): Promise<BrowserProxy>;
+    remove(orgId: string, id: string): Promise<void>;
+    assign(orgId: string, edit: BrowserProxyEdit): Promise<void>;
+    test(orgId: string, id: string): Promise<AgentProxyTest>;
   };
   /**
    * Proxies for agents (ADR 0262): the workspace's and each computer's own, never with their user or password. A

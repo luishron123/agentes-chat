@@ -1,6 +1,7 @@
 {
   "app": {
     "pt-BR": [
+      "connectors.store.apps",
       "call.page.chat",
       "agentPage.voice.looks.natural",
       "artifacts.versionShort",
@@ -290,7 +291,6 @@
       "openOnPhone.appStore",
       "openOnPhone.googlePlay",
       "arrival.welcome.ready.word",
-      "feedback.mark",
       "portrait.sections.blush",
       "portrait.options.lips.nude",
       "portrait.options.mark.piercing",
@@ -378,7 +378,10 @@
       "usageOverview.bar.hours",
       "usageOverview.bar.hoursMinutes",
       "usageOverview.bar.days",
-      "usageOverview.bar.daysHours"
+      "usageOverview.bar.daysHours",
+      "extensions.plugins",
+      "extensions.module.agy",
+      "agentPackage.skillsOf"
     ],
     "es": [
       "call.page.chat",
@@ -603,7 +606,6 @@
       "openOnPhone.appStore",
       "openOnPhone.googlePlay",
       "arrival.welcome.ready.word",
-      "feedback.mark",
       "portrait.sections.color",
       "portrait.options.hair.afro",
       "portrait.options.hair.bob",
@@ -702,9 +704,11 @@
       "usageOverview.bar.hours",
       "usageOverview.bar.hoursMinutes",
       "usageOverview.bar.days",
-      "usageOverview.bar.daysHours"
+      "usageOverview.bar.daysHours",
+      "extensions.module.agy"
     ],
     "fr": [
+      "connectors.store.suggestions",
       "call.page.chat",
       "call.page.agent",
       "agentPage.archive.groups.routines",
@@ -1094,7 +1098,6 @@
       "openOnPhone.appStore",
       "openOnPhone.googlePlay",
       "arrival.welcome.ready.word",
-      "feedback.mark",
       "portrait.sections.mood",
       "portrait.sections.blush",
       "portrait.options.hair.afro",
@@ -1280,9 +1283,16 @@
       "usageOverview.bar.minutes",
       "usageOverview.bar.hours",
       "usageOverview.bar.hoursMinutes",
-      "call.background.choice.agents"
+      "call.background.choice.agents",
+      "shell.extensions",
+      "extensions.modules",
+      "extensions.version",
+      "extensions.module.agy",
+      "agentPackage.agents",
+      "agentPackage.instructions"
     ],
     "de": [
+      "connectors.store.apps",
       "call.page.chat",
       "call.page.agent",
       "call.voiceWords.warm",
@@ -1717,7 +1727,6 @@
       "openOnPhone.appStore",
       "openOnPhone.googlePlay",
       "arrival.welcome.ready.word",
-      "feedback.mark",
       "portrait.options.hair.afro",
       "portrait.options.hair.bob",
       "portrait.options.lips.nude",
@@ -1844,7 +1853,14 @@
       "agentPage.camera.scenes.cafe",
       "wiki.scene.graph",
       "wiki.scene.live",
-      "usageOverview.bar.budget"
+      "usageOverview.bar.budget",
+      "extensions.plugins",
+      "extensions.version",
+      "extensions.module.agy",
+      "extensions.status.offline",
+      "extensions.server",
+      "agentPackage.name",
+      "agentPackage.skillsOf"
     ],
     "it": [
       "call.page.chat",
@@ -2194,7 +2210,6 @@
       "openOnPhone.appStore",
       "openOnPhone.googlePlay",
       "arrival.welcome.ready.word",
-      "feedback.mark",
       "portrait.sections.blush",
       "portrait.options.hair.afro",
       "portrait.options.lips.nude",
@@ -2292,9 +2307,13 @@
       "usageOverview.bar.budget",
       "usageOverview.bar.minutes",
       "usageOverview.bar.hours",
-      "usageOverview.bar.hoursMinutes"
+      "usageOverview.bar.hoursMinutes",
+      "extensions.module.agy",
+      "extensions.status.offline",
+      "extensions.server"
     ],
     "nl": [
+      "connectors.store.apps",
       "call.page.chat",
       "call.page.agent",
       "agentPage.archive.groups.routines",
@@ -2854,7 +2873,6 @@
       "openOnPhone.appStore",
       "openOnPhone.googlePlay",
       "arrival.welcome.ready.word",
-      "feedback.mark",
       "usageViews.accounts.title",
       "portrait.sections.blush",
       "portrait.options.hair.afro",
@@ -3035,7 +3053,13 @@
       "usageOverview.bar.budget",
       "usageOverview.bar.minutes",
       "usageOverview.bar.days",
-      "call.background.choice.agents"
+      "call.background.choice.agents",
+      "extensions.modules",
+      "extensions.module.agy",
+      "extensions.status.offline",
+      "extensions.server",
+      "agentPackage.agents",
+      "agentPackage.skillsOf"
     ],
     "ja": [
       "artifacts.versionShort",
@@ -3191,7 +3215,6 @@
       "openOnPhone.appStore",
       "openOnPhone.googlePlay",
       "arrival.welcome.ready.word",
-      "feedback.mark",
       "devices.android.drivers.samsung",
       "install.page.beta",
       "install.scene.finder",
@@ -3232,7 +3255,8 @@
       "plugins.appStoreConnect.name",
       "plugins.googlePlay.name",
       "plugins.heygen.name",
-      "format.tokensBillions"
+      "format.tokensBillions",
+      "extensions.module.agy"
     ],
     "ko": [
       "artifacts.versionShort",
@@ -3385,7 +3409,6 @@
       "openOnPhone.appStore",
       "openOnPhone.googlePlay",
       "arrival.welcome.ready.word",
-      "feedback.mark",
       "install.page.beta",
       "install.scene.finder",
       "devices.armBuild",
@@ -3423,7 +3446,8 @@
       "plugins.appStoreConnect.name",
       "plugins.googlePlay.name",
       "plugins.heygen.name",
-      "format.tokensBillions"
+      "format.tokensBillions",
+      "extensions.module.agy"
     ],
     "zh-Hans": [
       "artifacts.versionShort",
@@ -3566,7 +3590,6 @@
       "openOnPhone.appStore",
       "openOnPhone.googlePlay",
       "arrival.welcome.ready.word",
-      "feedback.mark",
       "install.page.beta",
       "devices.armBuild",
       "machines.oneClick.tools.claude",
@@ -3604,7 +3627,8 @@
       "plugins.appStoreConnect.name",
       "plugins.googlePlay.name",
       "plugins.heygen.name",
-      "format.tokensBillions"
+      "format.tokensBillions",
+      "extensions.module.agy"
     ],
     "id": [
       "call.page.chat",
@@ -3889,7 +3913,6 @@
       "openOnPhone.appStore",
       "openOnPhone.googlePlay",
       "arrival.welcome.ready.word",
-      "feedback.mark",
       "portrait.options.hair.afro",
       "portrait.options.hair.bob",
       "portrait.options.hair.mohawk",
@@ -3972,7 +3995,10 @@
       "codeSessions.summary.offline",
       "settings.sounds.volume",
       "settings.sounds.volumeNormal",
-      "agentPage.camera.scenes.studio"
+      "agentPage.camera.scenes.studio",
+      "extensions.module.agy",
+      "extensions.server",
+      "agentPackage.edit"
     ],
     "tr": [
       "artifacts.versionShort",
@@ -4154,7 +4180,6 @@
       "openOnPhone.appStore",
       "openOnPhone.googlePlay",
       "arrival.welcome.ready.word",
-      "feedback.mark",
       "portrait.options.hair.afro",
       "portrait.options.hair.mohawk",
       "portrait.options.lips.nude",
@@ -4208,7 +4233,8 @@
       "plugins.appStoreConnect.name",
       "plugins.googlePlay.name",
       "plugins.heygen.name",
-      "settings.sounds.volumeNormal"
+      "settings.sounds.volumeNormal",
+      "extensions.module.agy"
     ],
     "pl": [
       "call.page.agent",
@@ -4467,7 +4493,6 @@
       "openOnPhone.appStore",
       "openOnPhone.googlePlay",
       "arrival.welcome.ready.word",
-      "feedback.mark",
       "portrait.options.hair.afro",
       "portrait.options.hair.bob",
       "portrait.options.lips.nude",
@@ -4571,7 +4596,8 @@
       "live.conversation.what.element",
       "usageOverview.chart.limit",
       "agentPage.camera.scenes.studio",
-      "usageOverview.bar.minutes"
+      "usageOverview.bar.minutes",
+      "extensions.module.agy"
     ],
     "ru": [
       "artifacts.versionShort",
@@ -4724,7 +4750,6 @@
       "openOnPhone.appStore",
       "openOnPhone.googlePlay",
       "arrival.welcome.ready.word",
-      "feedback.mark",
       "devices.android.drivers.samsung",
       "install.page.beta",
       "install.scene.finder",
@@ -4760,7 +4785,8 @@
       "plugins.telegram.name",
       "plugins.appStoreConnect.name",
       "plugins.googlePlay.name",
-      "plugins.heygen.name"
+      "plugins.heygen.name",
+      "extensions.module.agy"
     ]
   },
   "mobile-base": {

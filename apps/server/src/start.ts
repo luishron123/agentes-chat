@@ -125,7 +125,7 @@ import { DRIVE_FILE_BYTES } from "@agenteschat/tokens/files";
 import { createApp } from "./app";
 import { approvalWording } from "./approval-words";
 import { createAuth } from "./auth";
-import { startLivePins } from "./cli-live";
+import { livePinsModule } from "./cli-live";
 import { clientVitals } from "./client-vitals";
 import { buildEngine } from "./engine";
 import { watchEventLoopLag } from "./event-loop-lag";
@@ -644,10 +644,8 @@ async function boot(
   // A worker (`SERVER_ROLE=worker`) runs jobs only: no app, API, sockets or usage report, its health check alone. Its
   // runs reach computers through the process that holds their socket (`machine_rpc`).
   const worker = config.SERVER_ROLE === "worker";
-  const stopLivePins =
-    !worker && config.NODE_ENV !== "test" && config.CLI_LIVE_UPDATE === "1"
-      ? await startLivePins(config, engine.machineHub, (message) => log.warn(message))
-      : undefined;
+  const pins = livePinsModule(engine.machineHub, (message) => log.warn(message));
+  await pins.onStart?.(ctx);
   const slots = { quick: config.OUTBOX_QUICK_SLOTS, long: config.OUTBOX_MAX_IN_FLIGHT - config.OUTBOX_QUICK_SLOTS };
   const memoryBytes = memoryBudget({
     limitBytes: process.constrainedMemory() || totalmem(),
@@ -923,7 +921,7 @@ async function boot(
     stopping = true;
     log.info("shutting down", { signal });
     // No new jobs, from now on: one started during the delay below would be cut by the drain.
-    stopLivePins?.();
+    await pins.onStop?.();
     workers.stop();
     // The switch is the process's: a server started after this one sets its own.
     allowPrivateOutbound(false);

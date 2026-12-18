@@ -51,6 +51,7 @@ import { CLI_PINS, type CliPins, type PinPlatform, pinPlatformOf } from "@agente
 import { proxyForMachine } from "./agent-proxies";
 import { getAgentCached } from "./agents";
 import { UUID } from "./authority";
+import { checkBrowserProxyRequest, resolveBrowserProxy } from "./browser-proxies";
 import { TtlCache } from "./cache";
 import { CLI_OF_KIND, storeCliFetch } from "./cli-fetch";
 import { noticeComputerBack, queueDownChecks } from "./computer-down";
@@ -348,6 +349,8 @@ interface Pending {
 }
 
 export interface MachineConnection {
+  browserProxyRoutes?: boolean;
+  proxyLookups?: number;
   cliPlatform?: PinPlatform | null;
   receivedPins?: boolean;
   readonly connectionId: string;
@@ -461,6 +464,7 @@ export const isLockedTurn = (request: MachineRequest) =>
  */
 export function isNewWork(request: MachineRequest) {
   switch (request.op) {
+    case "browser.proxy.idle":
     case "task.status":
     case "task.cancel":
     case "task.output":
@@ -879,6 +883,8 @@ export function createMachineHub(deps: MachineHubDeps) {
     conn.name = machine.name;
     conn.kind = machine.kind;
     conn.protocol = frame.protocol;
+    conn.browserProxyRoutes =
+      machine.kind !== "managed" && frame.mode !== "system" && frame.browser?.proxyRoutes === true;
     conn.pause = reported;
     const old = local.get(machine.id);
     local.set(machine.id, conn);
@@ -1047,6 +1053,7 @@ export function createMachineHub(deps: MachineHubDeps) {
       name: nextHostName || machine.name,
       heartbeatMs,
       mcpOnce: true,
+      ...(conn.browserProxyRoutes ? { browserProxyRoutes: true as const } : {}),
       observeEgress: machine.kind === "managed",
       ...(relays ? { egressRelay: true } : {}),
       // Without the Cloud's guard (ADR 0237, self-hosted servers): its agents' programs use its loopback proxy.
@@ -1474,11 +1481,22 @@ export function createMachineHub(deps: MachineHubDeps) {
     }
   }
 
-  function callLocal<Op extends MachineOp>(
+  async function callLocal<Op extends MachineOp>(
     conn: MachineConnection,
     request: Extract<MachineRequest, { op: Op }>,
     options: MachineCallOptions = {},
   ): Promise<MachineReplies[Op]> {
+    if (
+      request.op.startsWith("browser.") &&
+      conn.orgId &&
+      conn.machineId &&
+      !(await checkBrowserProxyRequest(db, conn.orgId, conn.machineId, !!conn.browserProxyRoutes, request))
+    ) {
+      throw new MachineRequestError(
+        "not_allowed",
+        "Open this browser on the computer configured for its proxy. Update the runner or review Browser proxies in Extensions.",
+      );
+    }
     return new Promise((resolve, reject) => {
       const { signal } = options;
       if (signal?.aborted) return reject(new MachineRequestError("canceled", "canceled"));
@@ -1902,6 +1920,28 @@ export function createMachineHub(deps: MachineHubDeps) {
       if (frame.type === "hello") return hello(conn, frame);
       if (!conn.machineId) {
         if (!conn.authing) refuse(conn, "invalid_token", "Send hello first.", MACHINE_CLOSE.badFrame);
+        return;
+      }
+      if (frame.type === "browser.proxy.lookup") {
+        // Keep credentials off the persistent RPC queue and away from a replaced connection.
+        const machineId = conn.machineId;
+        if (local.get(machineId) !== conn || conn.closed) return;
+        if (!conn.browserProxyRoutes || !conn.orgId || (conn.proxyLookups ?? 0) >= 32) {
+          send(conn, { type: "browser.proxy.result", id: frame.id, route: { mode: "blocked" } });
+          return;
+        }
+        conn.proxyLookups = (conn.proxyLookups ?? 0) + 1;
+        try {
+          const route = await resolveBrowserProxy(
+            { db, keyWrappers: deps.keyWrappers ?? [] },
+            conn.orgId,
+            machineId,
+            frame.key,
+          );
+          if (local.get(machineId) === conn) send(conn, { type: "browser.proxy.result", id: frame.id, route });
+        } finally {
+          conn.proxyLookups--;
+        }
         return;
       }
       if (frame.type === "output") conn.pending.get(frame.id)?.onOutput?.(frame.stream, frame.chunk);

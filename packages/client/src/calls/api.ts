@@ -1,3 +1,4 @@
+import type { CallAudioProvider } from "@agenteschat/providers/call-voices";
 import { enc, type Requester } from "../api/http";
 import { withoutTrailingSlashes } from "../lib/server";
 import type {
@@ -26,6 +27,11 @@ export interface CallsApi {
   available(orgId: string): Promise<CallAvailability>;
   audioSettings(orgId: string): Promise<CallAudioSettings>;
   editAudio(orgId: string, change: CallAudioEdit & { revision: string | null }): Promise<CallAudioSettings>;
+  audioSample(
+    orgId: string,
+    selection: { revision: string; provider: CallAudioProvider; voice: string; lang: CallPreviewLang; confirm: true },
+    signal: AbortSignal,
+  ): Promise<{ wav: string }>;
   audioVoices(orgId: string, revision: string): Promise<VoiceListing[]>;
   /** Live calls in conversations I can read: the sidebar's rosters. */
   live(orgId: string): Promise<CallView[]>;
@@ -82,6 +88,8 @@ export function createCallsApi(request: Requester, options: { base?: string } = 
     audioSettings: (orgId) => request<CallAudioSettings>(`${org(orgId)}/call-audio`),
     editAudio: (orgId, change) =>
       request<CallAudioSettings>(`${org(orgId)}/call-audio`, { method: "PUT", json: change }),
+    audioSample: (orgId, selection, signal) =>
+      request<{ wav: string }>(`${org(orgId)}/call-audio/preview`, { method: "POST", json: selection, signal }),
     audioVoices: (orgId, revision) =>
       request<VoiceListing[]>(`${org(orgId)}/call-audio/voices`, { json: { revision } }),
     live: (orgId) => request<CallView[]>(`${org(orgId)}/calls/live`),

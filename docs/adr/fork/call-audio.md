@@ -18,9 +18,17 @@ The gateway seals settings per workspace and revision under its existing key wra
 
 Only people can authorize these changes, request a voice library or save personal notes. None is a tool for an agent. A workspace reset preserves the sealed credentials and the workspace default along with the other AI accounts. It erases the calls, their saved files and receipts. Deleted agents disappear from voice settings, and the next edit drops their preferences.
 
+## Hearing and trying voices
+
+In the call settings or an agent override, an administrator can play a short, fixed example in a configured voice before saving. The first request uses the selected provider's credit, even if playback stops early. The app marks replays served from memory. Changing the voice stops playback and closing the editor or changing the settings revision discards the samples. There is no microphone, conversation or custom text in a preview. The API requires an explicit request, limits frequency, checks the saved credential revision and does not store the result.
+
+Desktop and web calls request single-channel capture with echo cancellation and noise suppression. The input device may decline these preferences. Automatic gain is disabled to avoid raising background noise during pauses. The operator decides when an utterance ends and can wait longer for incomplete sentences. A noise spike alone should never stop the speaking agent. A correction can interrupt a reply. Keep only a short approximate excerpt of the audible portion in the current room's working context, excluding queued speech. Never file a completed transcript for an interrupted answer. Recreate recent dialogue as bounded text history per turn. Live 1 uses quoted setup context, Realtime uses separate conversation items. A second person's aside should not cut off an answer or authorize sending that person's audio to every agent.
+
 ## Operator contract
 
 The voice service can opt in through `GET /v1/config` with `audioProfiles` equal to 1 and optional display names `transcriptionModel` and `speechModel`. Hosts without support continue on the original path. The public app never serves the operator's authenticated audio endpoint. See the voice bridge OpenAPI contract for request shapes. The call context includes an optional provider and revision per agent. A bridge cannot choose its own voice, endpoint or credential.
+
+For a known speaker and agent the operator may call the optional private `/audio/prepare` before the end of speech. This opens the provider connection only. A pending connection is claimed once by the same organization, room, agent, microphone owner, provider and revision, or expires after 7.5 seconds. The regular request rechecks permissions and works without preparation.
 
 The operator sends a single utterance, mono signed PCM16LE at 16 kHz for a live model or the reply text for synthesis. The gateway checks the live call and the participant, speaker, microphone and screen permissions as applicable. It opens an isolated stream for each turn. The operator consumes newline-delimited JSON containing base64 `pcm` blocks of 24 kHz PCM16LE, optional `caption` deltas and a final `done` or `error`. Discard partial turns and close the connection on interruption. Never replay a failed turn with a different provider. A selected model is a speaker. Only an explicit user request on the ordinary handoff path can start a task.
 

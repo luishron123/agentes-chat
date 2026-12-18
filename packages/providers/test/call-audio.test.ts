@@ -4,6 +4,8 @@ import {
   type CallAudioChunk,
   type CallAudioRequest,
   type CallAudioSink,
+  callVoiceSample,
+  createCallConnections,
   elevenVoices,
   pcm24,
   streamCallAudio,
@@ -59,6 +61,7 @@ function fake() {
   };
   return {
     net,
+    ws,
     sink,
     chunks,
     usage,
@@ -125,7 +128,12 @@ test("Realtime: per-turn audio commit and one screen. A completed transcript can
   expect(f.sent).toHaveLength(1);
   expect(f.sent[0]).toMatchObject({
     type: "session.update",
-    session: { audio: { input: { turn_detection: null }, output: { voice: "marin" } } },
+    session: {
+      audio: {
+        input: { turn_detection: null, noise_reduction: { type: "far_field", strength: 0.5 } },
+        output: { voice: "marin" },
+      },
+    },
   });
   f.message({ type: "session.updated" });
   expect(f.sent.slice(1).map((e) => e.type)).toEqual([
@@ -239,4 +247,144 @@ test("usage split by modality, cached quantity and Unicode code points", () => {
       thoughtsTokenCount: 1,
     }),
   ).toEqual({ inputTokens: 3, outputTokens: 3, costNanoUsd: 35500 });
+});
+
+test("a handshake can only serve one turn in one scope. A timeout or revocation leaves no reusable socket", async () => {
+  const f = fake();
+  const dials = createCallConnections(f.net);
+  const controller = new AbortController();
+  const dial = dials.prepare("one", "openai", apiKey, controller.signal);
+  await dials.prepare("one", "openai", apiKey, controller.signal);
+  expect(f.requests).toHaveLength(1);
+  expect(f.sent).toHaveLength(0);
+  Object.defineProperty(f.ws, "readyState", { value: 1 });
+  const result = streamCallAudio(openai, f.sink, dials.forTurn("one"));
+  await dial;
+  expect(f.sent).toHaveLength(1);
+  expect(f.sent[0]).toMatchObject({ type: "session.update" });
+  controller.abort();
+  expect(f.closed()).toBe(0);
+  f.message({ type: "session.updated" });
+  f.message({ type: "response.output_audio.delta", delta: "AAA=" });
+  f.message({ type: "response.done", response: { status: "completed" } });
+  await result;
+  expect(f.requests).toHaveLength(1);
+  expect(f.closed()).toBe(1);
+  dials.forTurn("one").socket("next", {});
+  expect(f.requests).toHaveLength(2);
+  const other = new AbortController();
+  const second = dials.prepare("two", "gemini", apiKey, other.signal);
+  dials.forTurn("three").socket("different", {});
+  expect(f.requests).toHaveLength(4);
+  other.abort();
+  await second;
+  expect(f.closed()).toBe(2);
+  dials.forTurn("two").socket("again", {});
+  expect(f.requests).toHaveLength(5);
+});
+
+test("a call sample is a fixed sentence on the chosen engine, never a microphone, context or screen", async () => {
+  for (const turn of [openai, gemini]) {
+    const f = fake();
+    const google = turn.provider === "gemini";
+    const answer = callVoiceSample({ ...turn, lang: "pt", signal: new AbortController().signal }, f.sink.usage, f.net);
+    f.ws.onopen?.(new Event("open"));
+    f.message(google ? { setupComplete: {} } : { type: "session.updated" });
+    const inputs = JSON.stringify(f.sent);
+    expect(inputs).toContain("Olá!");
+    expect(inputs).toContain(turn.voice);
+    for (const token of [
+      apiKey,
+      "input_audio_buffer",
+      "activityStart",
+      "activityEnd",
+      turn.instructions,
+      turn.screen.data,
+    ])
+      expect(inputs).not.toContain(token);
+    if (google) {
+      f.message({
+        serverContent: {
+          modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm", data: "AQI=" } }] },
+          turnComplete: true,
+        },
+        usageMetadata: { promptTokenCount: 1 },
+      });
+    } else {
+      f.message({ type: "response.output_audio.delta", delta: "AQI=" });
+      f.message({ type: "response.done", response: { status: "completed", usage: { input_tokens: 1 } } });
+    }
+    const wav = Buffer.from(await answer, "base64");
+    expect(wav.toString("ascii", 0, 4)).toBe("RIFF");
+    expect(wav.readUInt32LE(24)).toBe(24000);
+    expect(wav.readUInt32LE(40)).toBe(wav.length - 44);
+    expect(wav.subarray(44).toString("base64")).toBe("AQI=");
+    expect(f.usage).toHaveLength(1);
+    expect(f.closed()).toBe(1);
+  }
+});
+
+test("samples reject remote input, cancellation and oversized audio. ElevenLabs gets only the fixed line", async () => {
+  const f = fake();
+  const controller = new AbortController();
+  const request = { ...openai, lang: "pt" as const, signal: controller.signal };
+  await expect(callVoiceSample({ ...request, voice: "foreign" }, f.sink.usage, f.net)).rejects.toThrow();
+  expect(f.requests).toHaveLength(0);
+  const aborted = callVoiceSample(request, f.sink.usage, f.net);
+  controller.abort();
+  await expect(aborted).rejects.toThrow();
+  expect(f.closed()).toBe(1);
+  const sample = { ...eleven, lang: "es" as const, signal: new AbortController().signal };
+  let length = 2;
+  f.net.fetch = async (url, init) => {
+    expect(url).toContain(voice);
+    const text = JSON.parse(String(init.body)).text;
+    expect(text).toContain("Hola");
+    expect(text).not.toBe(eleven.text);
+    return new Response(new Uint8Array(length));
+  };
+  expect(Buffer.from(await callVoiceSample(sample, f.sink.usage, f.net), "base64")).toHaveLength(46);
+  length = 576002;
+  await expect(callVoiceSample(sample, f.sink.usage, f.net)).rejects.toThrow();
+});
+
+test("the last audible exchange survives a correction without replaying the question or requesting a second answer", async () => {
+  const history = [
+    { role: "user", content: "x".repeat(12000) },
+    { role: "user", content: "Sam: Why does the sky look blue?" },
+    { role: "assistant", content: "[interrupted] Blue light" },
+    { role: "user", content: "Sam: [fala atual no áudio]\nAda: Also, it is sunny." },
+  ] as const;
+  for (const req of [openai, gemini]) {
+    const f = fake();
+    const result = f.start({ ...req, history, screen: undefined });
+    if (req.provider === "openai") {
+      f.message({ type: "session.updated" });
+      expect(f.sent.filter((e) => e.type === "conversation.item.create").slice(-3)).toMatchObject([
+        { item: { role: "user", content: [{ type: "input_text", text: history[1].content }] } },
+        { item: { role: "assistant", content: [{ type: "output_text", text: history[2].content }] } },
+        { item: { role: "user", content: [{ type: "input_text", text: "Ada: Also, it is sunny." }] } },
+      ]);
+      expect(JSON.stringify(f.sent[0])).not.toContain("Blue light");
+      expect(f.sent.filter((e) => e.type === "response.create")).toHaveLength(1);
+      f.message({ type: "response.output_audio.delta", delta: "AAA=" });
+      f.message({ type: "response.done", response: { status: "completed" } });
+    } else {
+      f.message({ setupComplete: {} });
+      expect(JSON.stringify(f.sent[0])).toContain("Blue light");
+      expect(f.sent.some((e) => "clientContent" in e)).toBeFalse();
+      f.message({
+        serverContent: {
+          modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: "AQI=" } }] },
+          turnComplete: true,
+        },
+      });
+    }
+    await result;
+    const payload = JSON.stringify(f.sent);
+    expect(payload).not.toContain("[fala atual no áudio]");
+    expect(payload).not.toContain("x".repeat(10000));
+    expect(payload).toContain("Why does the sky look blue?");
+    expect(f.closed()).toBe(1);
+  }
 });

@@ -2,6 +2,7 @@ import {
   applyVoiceEvents,
   type CallRoomEvent,
   type CallsEngine,
+  prepareVoiceAudio,
   recordingUpload,
   relayRoomEvents,
   safeEqual,
@@ -27,6 +28,7 @@ import {
   VoiceHandoff,
   VoiceOk,
   VoicePosted,
+  VoicePrepare,
   VoiceRecordingUpload,
   VoiceRecordingUploadUrl,
   VoiceReply,
@@ -149,6 +151,21 @@ export function createVoiceBridgeApp(calls: CallsEngine, token: string, version:
       return (await replyStream(c.req.raw.signal, (signal, line) =>
         voiceReply(calls, { ...input, signal }, (delta) => line({ delta })),
       )) as never;
+    },
+  );
+
+  api.openapi(
+    createRoute({
+      method: "post",
+      path: "/audio/prepare",
+      tags,
+      summary: "Start only the handshake for one live speaker. Wait for the turn or a short timeout.",
+      request: { body: body(VoicePrepare) },
+      responses: { 200: json(VoiceOk), ...errors },
+    }),
+    async (c) => {
+      await prepareVoiceAudio(calls, { ...c.req.valid("json"), signal: c.req.raw.signal });
+      return c.json({ ok: true as const }, 200);
     },
   );
 

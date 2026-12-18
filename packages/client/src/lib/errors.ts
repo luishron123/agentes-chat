@@ -40,6 +40,7 @@ const KNOWN = {
   call_audio_incomplete: "callAudio.incomplete",
   call_audio_busy: "callAudio.busy",
   call_audio_stale: "errors.said.changed",
+  call_audio_sample: "callAudio.sampleFailed",
   call_audio_library: "callAudio.libraryError",
   "call.agent_not_here": "errors.call.agentNotHere",
   "call.agent_not_member": "errors.call.agentNotMember",

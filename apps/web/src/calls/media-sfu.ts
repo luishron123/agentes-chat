@@ -17,7 +17,14 @@ import { activityOf, type CallAgentActivity, marksOf } from "@agenteschat/client
 import type { CallMember } from "@agenteschat/client/lib/call-store";
 import { followLevel } from "@agenteschat/ui/agent/engine";
 import type { Cutout } from "./backgrounds";
-import { type CallMedia, CallMediaError, type CallMediaOptions, isMicBlocked, savedBackground } from "./media";
+import {
+  type CallMedia,
+  CallMediaError,
+  type CallMediaOptions,
+  callMicrophone,
+  isMicBlocked,
+  savedBackground,
+} from "./media";
 
 /** How often voices' levels are measured (ms). */
 const LEVEL_EVERY_MS = 20;
@@ -205,7 +212,7 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
 
   const getMic = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { ...callMicrophone } });
       const track = stream.getAudioTracks()[0];
       if (!track) throw new CallMediaError("mic_blocked");
       return track;

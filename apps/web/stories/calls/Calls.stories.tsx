@@ -603,6 +603,14 @@ export const CouldntReconnect: StoryObj = screen(ENG, {
   play: () => dropCall(() => press("Join"), true),
 });
 
+/** A narrow DM places its call button under the conversation tools. */
+async function callAda() {
+  await onPage(".ac-msg");
+  const tools = within(document.body).queryByRole("button", { name: "Conversation tools" });
+  if (tools) await userEvent.click(tools);
+  await press("Call Ada");
+}
+
 /** The call as a bar over a DM: Reconnecting… and its time in the clock's place. */
 export const ReconnectingBar: StoryObj = screen(`/org/${ORG_ID}/dm/agent/${ADA_ID}`, {
   state: (s) => {
@@ -610,7 +618,7 @@ export const ReconnectingBar: StoryObj = screen(`/org/${ORG_ID}/dm/agent/${ADA_I
     s.voiceCalls = fakeVoiceCalls();
     return s;
   },
-  play: () => dropCall(() => press("Call Ada")),
+  play: () => dropCall(callAda),
 });
 
 /** The small window while reading elsewhere, after it gave up: Couldn't reconnect with Try again beside Leave. */
@@ -692,7 +700,7 @@ export const DmCall: StoryObj = screen(`/org/${ORG_ID}/dm/agent/${ADA_ID}`, {
     s.voiceCalls = fakeVoiceCalls();
     return s;
   },
-  play: async () => press("Call Ada"),
+  play: callAda,
 });
 
 /** Someone calls me: Decline or Answer. */
@@ -958,6 +966,26 @@ export const RecapTranscript: StoryObj = screen(ENG, {
     await press("Open the recap");
     await dialogOpen("Standup");
     await press("Transcript", "tab");
+  },
+});
+
+/** Voice settings with a saved workspace voice. Opening these settings never creates a paid sample. */
+export const CallVoicePreview: StoryObj = screen(`/org/${ORG_ID}/settings/voice`, {
+  state: (s) => {
+    s.voiceCalls = fakeVoiceCalls({
+      support: { providers: ["openai"], transcriptionModel: "Parakeet TDT", speechModel: "Kokoro" },
+      settings: {
+        mode: "openai",
+        configured: ["openai"],
+        revision: "voice-example",
+        voices: { openai: "marin" },
+        agents: [],
+      },
+    });
+    return s;
+  },
+  play: async () => {
+    await within(document.body).findByRole("button", { name: "Play sample" });
   },
 });
 

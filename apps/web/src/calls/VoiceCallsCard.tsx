@@ -27,7 +27,8 @@ import { useOrg } from "@/components/org-context";
 import { useCalls } from "./CallProvider";
 
 /** The sample's language: the reader's when the voices speak it, else English. */
-const previewLang = (language: string) => (language.startsWith("pt") ? "pt" : language.startsWith("es") ? "es" : "en");
+export const previewLang = (language: string) =>
+  language.startsWith("pt") ? "pt" : language.startsWith("es") ? "es" : "en";
 
 /**
  * Settings › Voice and calls (ADR 0297): the agent's voice, with a sample of each, and how much its face reacts in

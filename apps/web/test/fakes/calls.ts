@@ -169,6 +169,10 @@ export function createFakeCalls(
       calls().settings = next;
       return next;
     },
+    audioSample: async (_org, selection) => {
+      record("calls.audioSample", selection);
+      return { wav: "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==" };
+    },
     audioVoices: async () => {
       record("calls.audioVoices");
       return [{ id: "abc01234567890ABCxyz", name: "Soft" }];

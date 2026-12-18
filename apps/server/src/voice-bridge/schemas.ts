@@ -286,6 +286,16 @@ export const VoiceReply = z
   })
   .openapi("VoiceReply");
 
+export const VoicePrepare = z
+  .object({
+    callId: z.uuid(),
+    agentId: z.uuid(),
+    profile: AudioProfile.extend({ provider: z.enum(["gemini", "openai"]) }),
+    speaker: z.string().regex(/^u:[A-Za-z0-9_-]{1,64}$/),
+  })
+  .strict()
+  .openapi("VoicePrepare");
+
 /** Raw, mono, signed 16-bit PCM at 16 kHz. One human turn, 100 ms to 30 s. */
 export const VoiceAudio = z
   .union([

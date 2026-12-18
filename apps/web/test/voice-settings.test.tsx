@@ -180,6 +180,93 @@ describe("optional call models under Voice", () => {
     expect(screen().queryByText("Test transcription")).toBeNull();
   });
 
+  test("samples are opt-in, stop on a voice switch and can be replayed without charging twice", async () => {
+    const realAudio = globalThis.Audio;
+    const stopped: string[] = [];
+    globalThis.Audio = class {
+      src = "";
+      play = async () => {};
+      pause = () => stopped.push(this.src);
+      removeAttribute = () => {};
+    } as unknown as typeof Audio;
+    try {
+      const state = await go({
+        voiceCalls: fakeVoiceCalls({
+          support,
+          settings: {
+            mode: "standard",
+            configured: ["openai"],
+            revision: "rev",
+            voices: { openai: "marin" },
+            agents: [],
+          },
+        }),
+      });
+      const samples = () => state.calls.filter((c) => c.method === "calls.audioSample");
+      const button = (name: string) => screen().getByRole("button", { name });
+      await choose("Modelo da chamada", /GPT-Realtime 2.1/);
+      expect(samples()).toHaveLength(0);
+      expect(screen().getByText(/A prévia usa créditos/)).toBeTruthy();
+      await click(button("Ouvir prévia"));
+      expect(samples().map((c) => c.args)).toEqual([
+        [{ provider: "openai", voice: "marin", revision: "rev", lang: "pt", confirm: true }],
+      ]);
+      await choose("Voz", /^cedar$/);
+      expect(stopped).toHaveLength(1);
+      expect(stopped[0]).toStartWith("blob:");
+      await click(button("Ouvir prévia"));
+      await choose("Voz", /^marin$/);
+      await click(button("Ouvir de novo"));
+      expect(samples()).toHaveLength(2);
+      await click(screen().getByRole("radio", { name: "Por agente" }));
+      expect(stopped).toHaveLength(3);
+      expect(state.voiceCalls?.settings?.mode).toBe("standard");
+      await choose("Modelo da chamada", /GPT-Realtime 2.1/);
+      await choose("Voz", /^cedar$/);
+      await click(button("Ouvir prévia"));
+      expect(samples().at(-1)?.args).toMatchObject([{ provider: "openai", voice: "cedar" }]);
+      expect(state.voiceCalls?.settings?.agents).toEqual([]);
+    } finally {
+      globalThis.Audio = realAudio;
+    }
+  });
+
+  test("a late sample from a previous selection cannot play or populate the new voice's cache", async () => {
+    const state = seedState({
+      voiceCalls: fakeVoiceCalls({
+        support,
+        settings: {
+          mode: "standard",
+          configured: ["openai"],
+          revision: "rev",
+          voices: { openai: "marin" },
+          agents: [],
+        },
+      }),
+    });
+    const api = createFakeApi(state);
+    const pending = Promise.withResolvers<{ wav: string }>();
+    const signals: AbortSignal[] = [];
+    api.calls.audioSample = async (_org, _choice, signal) => {
+      signals.push(signal);
+      return pending.promise;
+    };
+    await renderApp(`/org/${ORG_ID}/settings/voice`, { api });
+    await settle(6);
+    await choose("Modelo da chamada", /GPT-Realtime 2.1/);
+    const play = () => screen().getByRole("button", { name: "Ouvir prévia" });
+    await click(play());
+    expect(signals[0]?.aborted).toBe(false);
+    await choose("Voz", /^cedar$/);
+    expect(signals[0]?.aborted).toBe(true);
+    await act(async () => pending.resolve({ wav: "AAAA" }));
+    await settle(6);
+    expect(play()).toBeTruthy();
+    await choose("Voz", /^marin$/);
+    expect(play()).toBeTruthy();
+    expect(signals).toHaveLength(1);
+  });
+
   test("an agent can override the workspace model and go back to its default without altering chat", async () => {
     const state = await go({
       voiceCalls: fakeVoiceCalls({

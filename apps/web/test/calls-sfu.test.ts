@@ -68,6 +68,7 @@ mock.module("../src/calls/backgrounds", () => ({
 
 let peers: FakePeer<FakeMediaTrack>[] = [];
 let micDenied = false;
+let capture: MediaStreamConstraints["audio"];
 let made: FakeMediaTrack[] = [];
 const newTrack = (kind: string, id: string) => {
   const t = new FakeMediaTrack(kind, id);
@@ -88,7 +89,8 @@ beforeAll(() => {
   Object.defineProperty(navigator, "mediaDevices", {
     configurable: true,
     value: {
-      getUserMedia: async (c: { audio?: boolean; video?: unknown }) => {
+      getUserMedia: async (c: MediaStreamConstraints) => {
+        if (c.audio) capture = c.audio;
         if (c.audio && micDenied) throw Object.assign(new Error("denied"), { name: "NotAllowedError" });
         return new FakeStream([c.audio ? newTrack("audio", "my-mic") : newTrack("video", "my-camera")]);
       },
@@ -266,6 +268,12 @@ describe("call media through the forwarding unit (web)", () => {
     await expect(media.setMic(true)).rejects.toEqual(new CallMediaError("mic_blocked"));
     micDenied = false;
     await media.setMic(true);
+    expect(capture).toEqual({
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: false,
+      channelCount: 1,
+    });
     expect(server.requests.at(-2)).toMatchObject({ op: "publish", tracks: [{ name: "mic" }] });
     media.disconnect();
   });

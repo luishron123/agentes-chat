@@ -189,10 +189,19 @@ export function createCallAudioSettings(db: Database, wrappers: KeyWrapper[]) {
           details: { change: input.action, provider: "provider" in input ? input.provider : input.mode },
         });
       });
-      if (input.action === "remove") {
+      if (input.action === "remove" || input.action === "key") {
         for (const c of streams.get(`${orgId}:${input.provider}`) ?? []) c.abort();
       }
       return view({ revision, prefs });
+    },
+    /** Admin-only audition of a fixed line. It does not enable the provider or change a live profile. */
+    async previewKey(orgId: string, userId: string, profile: CallAudioProfile, voice: string) {
+      await requireChangePermission(db, userId, orgId, "administrator");
+      const { revision, prefs } = await read(orgId);
+      if (!revision || profile.revision !== revision) throw refused();
+      const apiKey = prefs.keys[profile.provider];
+      if (!apiKey || !isCallVoice(profile.provider, voice)) throw missing();
+      return apiKey;
     },
     async library(orgId: string, userId: string, revision: string) {
       await requireChangePermission(db, userId, orgId, "administrator");

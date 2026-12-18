@@ -11,6 +11,14 @@ import { createContext } from "react";
  * `connect`.
  */
 
+/** Prefer the device's own echo path. Automatic gain can turn keyboard noise into a loud interruption. */
+export const callMicrophone = {
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: false,
+  channelCount: 1,
+} satisfies MediaTrackConstraints;
+
 export type CallMediaStatus = "reconnecting" | "connected" | "lost" | "gone" | "ended" | "removed" | "moved";
 
 export interface CallMediaHandlers {

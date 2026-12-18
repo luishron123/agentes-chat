@@ -492,6 +492,19 @@ test("the OpenAPI document is the committed contract", async () => {
 
 test("audio accepts only the private voice token, validates modality and refuses an old or unconfigured profile", async () => {
   const path = `${VOICE_PREFIX}/audio`;
+  const prepare = `${path}/prepare`;
+  const standby = {
+    callId,
+    agentId: org.agentId,
+    profile: { provider: "openai", revision: crypto.randomUUID() },
+    speaker: "u:test",
+  };
+  for (const token of [null, OPERATOR, SURFACE])
+    expect((await call(prepare, token, { json: standby })).status).toBe(401);
+  for (const extra of [{ audio: "AQI=" }, { apiKey: "disallowed" }, { speaker: "a:agent" }, { screen: {} }]) {
+    expect((await call(prepare, VOICE, { json: { ...standby, ...extra } })).status).toBe(400);
+  }
+  expect((await call(prepare, VOICE, { json: standby })).status).toBe(403);
   const json = {
     callId,
     agentId: org.agentId,

@@ -98,8 +98,32 @@
   "callAudio.saveKey": {
     "value": "Save key"
   },
+  "callAudio.audition": {
+    "value": "Voice preview"
+  },
+  "callAudio.sample": {
+    "value": "Play sample"
+  },
+  "callAudio.replay": {
+    "value": "Play again"
+  },
+  "callAudio.charge": {
+    "value": "A new sample uses provider credits. Your saved voice stays the same."
+  },
+  "callAudio.noCharge": {
+    "value": "Replay this sample at no extra charge."
+  },
+  "callAudio.preparing": {
+    "value": "Preparing audio…"
+  },
+  "callAudio.sampleFailed": {
+    "value": "Could not generate a sample. Check your key and voice."
+  },
+  "callAudio.playFailed": {
+    "value": "Select Play again to hear the existing sample."
+  },
   "callAudio.keyInfo": {
-    "value": "The key is stored encrypted. Only selecting Use enables paid calls."
+    "value": "The key is encrypted. Saving it does not enable paid calls."
   },
   "callAudio.replace": {
     "value": "Removing or replacing the key resets this provider for all agents."

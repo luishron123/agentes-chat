@@ -5,7 +5,9 @@ import {
   type CallAudioChunk,
   type CallAudioRequest,
   type CallAudioUsage,
+  callVoiceSample,
   costNanoUsd,
+  createCallConnections,
   customModelId,
   customModelOf,
   customModelsOf,
@@ -75,7 +77,7 @@ import { caches } from "./cache";
 import type { CallAudioProfile, CallAudioSettings } from "./calls/audio-settings";
 import { decryptCredential, loadListedModels, modelInfoFor, usableCredentialRow } from "./credentials";
 import { loadEndpointModels } from "./endpoints";
-import { BudgetExceededError, MissingCredentialError, NotFoundError, ValidationError } from "./errors";
+import { BudgetExceededError, ConflictError, MissingCredentialError, NotFoundError, ValidationError } from "./errors";
 import { publishUserEvent } from "./events";
 import { getOrMake } from "./format";
 import { maySql, type RolePermission } from "./permissions";
@@ -95,8 +97,21 @@ const {
   modelOutputLimits,
 } = schema;
 
+interface VoiceTurn {
+  orgId: string;
+  agentId: string;
+  profile: CallAudioProfile;
+  callId?: string;
+  speaker?: string;
+  signal?: AbortSignal;
+}
+const voiceScope = (call: VoiceTurn) =>
+  JSON.stringify([call.orgId, call.callId, call.agentId, call.speaker, call.profile.provider, call.profile.revision]);
+
 export interface ModelGatewayDeps {
   callAudio?: typeof streamCallAudio;
+  voiceSample?: typeof callVoiceSample;
+  callConnections?: ReturnType<typeof createCallConnections>;
   db: Database;
   /** Current wrapper first, then legacy ones (rotation). */
   keyWrappers: KeyWrapper[];
@@ -367,6 +382,7 @@ const masked = (
  * Keys exist in memory only for the duration of the call.
  */
 export function createModelGateway(deps: ModelGatewayDeps) {
+  const voiceConnections = deps.callConnections ?? createCallConnections();
   const now = deps.now ?? (() => new Date());
   const { db } = deps;
   let embedFailures = 0;
@@ -1582,14 +1598,68 @@ export function createModelGateway(deps: ModelGatewayDeps) {
       return out;
     },
 
+    async prepareVoice(settings: CallAudioSettings, call: VoiceTurn & { callId: string; speaker: string }) {
+      const { orgId, agentId, profile } = call;
+      const provider = profile.provider;
+      if (provider === "elevenlabs") return;
+      await assertCanWork(db, orgId, agentId);
+      const { signal, release } = settings.watch(orgId, provider, call.signal);
+      try {
+        const credentials = await settings.resolve(orgId, agentId, profile);
+        await voiceConnections.prepare(voiceScope(call), provider, credentials.apiKey, signal);
+      } finally {
+        release();
+      }
+    },
+
+    /** Audition a built-in phrase. Never take a prompt, microphone stream, screen or provider URL here. */
+    async previewVoice(
+      settings: CallAudioSettings,
+      request: {
+        orgId: string;
+        userId: string;
+        profile: CallAudioProfile;
+        voice: string;
+        lang: "pt" | "en" | "es";
+        signal?: AbortSignal;
+      },
+    ) {
+      const { orgId, userId, profile, voice, lang } = request;
+      const { provider } = profile;
+      await assertCanWork(db, orgId);
+      const { signal, release } = settings.watch(orgId, provider, request.signal);
+      let reported: CallAudioUsage | undefined;
+      try {
+        const apiKey = await settings.previewKey(orgId, userId, profile, voice);
+        try {
+          signal.throwIfAborted();
+          return await (deps.voiceSample ?? callVoiceSample)({ apiKey, provider, voice, lang, signal }, (usage) => {
+            reported = usage;
+          });
+        } catch {
+          throw new ConflictError("Could not play this voice", "call_audio_sample");
+        }
+      } finally {
+        release();
+        if (reported)
+          await this.recordExternalUsage({
+            orgId,
+            kind: "voice",
+            provider,
+            model: CALL_AUDIO_MODELS[provider],
+            ...reported,
+          });
+      }
+    },
+
     /** Like spoken text replies, the room's voice allowance and workspace standing apply (ADR 0298).
      * The operator can request audio, never select a key, an endpoint or a different voice. */
     async streamVoice(
       settings: CallAudioSettings,
-      call: { orgId: string; agentId: string; profile: CallAudioProfile; signal?: AbortSignal },
+      call: VoiceTurn,
       content:
         | { text: string }
-        | { pcm16: Uint8Array; instructions: string; screen?: { mediaType: string; data: string } },
+        | Pick<Extract<CallAudioRequest, { pcm16: Uint8Array }>, "pcm16" | "instructions" | "history" | "screen">,
       onChunk: (part: CallAudioChunk) => void,
     ) {
       const { orgId, agentId, profile } = call;
@@ -1606,12 +1676,17 @@ export function createModelGateway(deps: ModelGatewayDeps) {
           request = { provider, ...credentials, signal, ...content };
         else throw new ValidationError("Invalid call audio");
         signal?.throwIfAborted();
-        await (deps.callAudio ?? streamCallAudio)(request, {
-          chunk: onChunk,
-          usage: (usage) => {
-            reported = usage;
+        const connection = call.speaker && call.callId ? voiceConnections.forTurn(voiceScope(call)) : undefined;
+        await (deps.callAudio ?? streamCallAudio)(
+          request,
+          {
+            chunk: onChunk,
+            usage: (usage) => {
+              reported = usage;
+            },
           },
-        });
+          connection,
+        );
         return { costNanoUsd: reported?.costNanoUsd ?? 0 };
       } finally {
         release();

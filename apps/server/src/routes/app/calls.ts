@@ -228,6 +228,49 @@ export function callRoutes(deps: AppDeps) {
   app.openapi(
     createRoute({
       method: "post",
+      path: "/organizations/{orgId}/call-audio/preview",
+      tags,
+      security,
+      summary: "Generate a short, billable sample of a preset line using the workspace's saved voice key",
+      request: {
+        params: OrgParams,
+        body: body(
+          z
+            .object({
+              revision: z.uuid(),
+              provider: Provider,
+              voice: Voice,
+              lang: z.enum(["pt", "en", "es"]),
+              confirm: z.literal(true),
+            })
+            .strict(),
+        ),
+      },
+      responses: { 200: json(z.object({ wav: z.string().max(768060) })), ...errors, ...tooMany },
+    }),
+    async (c) => {
+      const { orgId } = c.req.valid("param");
+      const userId = c.get("user").id;
+      if (!(await allowed("audioSample", userId, { limit: 12, windowMs: 60000 }))) return slow(c);
+      const settings = await audioSettings(userId, orgId);
+      const { gateway } = engine();
+      if (!gateway.previewVoice) throw new NotFoundError();
+      const { provider, voice, revision, lang } = c.req.valid("json");
+      c.header("Cache-Control", "private, no-store");
+      const wav = await gateway.previewVoice(settings, {
+        orgId,
+        userId,
+        profile: { provider, revision },
+        voice,
+        lang,
+        signal: c.req.raw.signal,
+      });
+      return c.json({ wav }, 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: "post",
       path: "/organizations/{orgId}/call-audio/voices",
       tags,
       security,

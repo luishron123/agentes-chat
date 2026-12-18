@@ -321,6 +321,26 @@ test("audio keys require the compatible private service and administrator. Paid 
   const cfg = (await result.json()) as { revision: string };
   expect(cfg).toMatchObject({ configured: ["gemini"], mode: "standard" });
   expect(JSON.stringify(cfg)).not.toContain(json.apiKey);
+  const sample = `${url}/preview`;
+  const selection = { revision: cfg.revision, provider: "gemini", voice: "Kore", lang: "pt", confirm: true };
+  expect((await stranger(sample, { json: selection })).status).toBe(403);
+  expect((await owner(sample, { json: selection, origin: "https://other.example.com" })).status).toBe(403);
+  for (const extra of [{ confirm: false }, { message: "other" }, { audio: "AQI=" }, { apiKey: "never" }]) {
+    expect((await owner(sample, { json: { ...selection, ...extra } })).status).toBe(400);
+  }
+  const gateway = server.engine.calls?.gateway;
+  if (!gateway) throw new Error("missing gateway");
+  let plays = 0;
+  gateway.previewVoice = async (_settings, request) => {
+    plays++;
+    expect(request.voice).toBe("Kore");
+    expect(request.profile).toEqual({ provider: "gemini", revision: cfg.revision });
+    return "AQI=";
+  };
+  const played = await owner(sample, { json: selection });
+  expect(played.headers.get("cache-control")).toContain("no-store");
+  expect(await played.json()).toEqual({ wav: "AQI=" });
+  expect(plays).toBe(1);
   expect(await available()).toMatchObject({
     audio: { providers: [], transcriptionModel: "Test ASR", speechModel: "Test TTS" },
   });

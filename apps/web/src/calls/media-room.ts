@@ -29,6 +29,7 @@ import {
   CallMediaError,
   type CallMediaHandlers,
   type CallMediaStatus,
+  callMicrophone,
   isMicBlocked,
   savedBackground,
 } from "./media";
@@ -81,7 +82,12 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
   const { on } = options;
   // The room's own page-leave also listens to `beforeunload`, which a download's click fires while the page stays:
   // only the page really going (`pagehide`, below) lets go of the room.
-  const room = new Room({ adaptiveStream: true, dynacast: true, disconnectOnPageLeave: false });
+  const room = new Room({
+    adaptiveStream: true,
+    dynacast: true,
+    disconnectOnPageLeave: false,
+    audioCaptureDefaults: { ...callMicrophone },
+  });
   const audio = new Map<string, HTMLMediaElement>();
   const meters = new Map<
     string,

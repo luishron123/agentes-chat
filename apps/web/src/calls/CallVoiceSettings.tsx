@@ -38,6 +38,7 @@ import { AgentAvatar } from "@/components/AgentAvatar";
 import { ErrorState, LoadingList } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
 import { useToast } from "@/lib/toast";
+import { CallVoiceSample } from "./CallVoiceSample";
 import { LocalVoiceOptions } from "./VoiceCallsCard";
 
 type Page = "calls" | "agents" | "messages";
@@ -189,7 +190,7 @@ function ModeEditor({
   const keyReady = mode === "standard" || data.configured.includes(mode);
   const original = mode === "standard" ? "" : agent ? (current?.voices[mode] ?? "") : (data.voices[mode] ?? "");
   const voice = different ?? original;
-  const selected = choice === "inherit" || mode === "standard" ? "" : voice || data.voices[mode];
+  const selected = mode === "standard" ? "" : choice === "inherit" ? data.voices[mode] : voice || data.voices[mode];
   const valid = choice === "inherit" || mode === "standard" || !!(keyReady && selected && isCallVoice(mode, selected));
   const dirty = choice !== saved || (mode !== "standard" && choice !== "inherit" && voice !== original);
   const label = (id: CallAudioMode) => (id === "standard" ? t("callAudio.standard") : engines[id]);
@@ -286,6 +287,9 @@ function ModeEditor({
             />
           )}
         </>
+      )}
+      {mode !== "standard" && keyReady && data.revision && selected && isCallVoice(mode, selected) && (
+        <CallVoiceSample provider={mode} voice={selected} revision={data.revision} busy={busy} />
       )}
       {dirty && (
         <div className="ac-acts">

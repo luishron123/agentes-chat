@@ -477,12 +477,16 @@ test("an agent moves the call's controls when someone asks it aloud, as that per
 
   // Ringing someone in by the name said aloud, case and accents aside; a name nobody has is said back.
   await s.api(s.ana, "/leave", { json: {} });
+  const delayed = await control(s.ids.ana, "invite", "Zelda");
+  expect(delayed.status).toBe(403);
+  expect(await code(delayed)).toBe("call.speaker");
   expect((await control(s.ids.owner, "invite", "Ána")).status).toBe(200);
   const [rung] = await s.server.db
     .select({ state: schema.callParticipants.state })
     .from(schema.callParticipants)
     .where(and(eq(schema.callParticipants.callId, s.callId), eq(schema.callParticipants.userId, s.ids.ana)));
   expect(rung?.state).toBe("ringing");
+  expect((await control(s.ids.ana, "invite", "Zelda")).status).toBe(403);
   // A name heard with another spelling still finds them ("Anna" for "ana").
   expect((await control(s.ids.owner, "invite", "Anna")).status).toBe(200);
   const nobody = await control(s.ids.owner, "invite", "Zelda");

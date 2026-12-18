@@ -1,9 +1,8 @@
 {
   "callFinish": {
-    "back": "Volver a la conversación",
     "save": "Guardar llamada",
     "privacy": "El resumen y la transcripción van a Drive. Solo tú y los administradores del espacio pueden leer la copia.",
-    "queued": "Guardando en Drive. Ya puedes volver a la conversación.",
+    "queued": "Guardando en Drive.",
     "saved": "Guardada en Drive",
     "live": "Puedes guardar cuando termine la llamada para todos.",
     "failed": "No se pudo guardar en Drive. Reinténtalo.",

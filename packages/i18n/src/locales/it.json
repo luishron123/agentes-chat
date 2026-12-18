@@ -1,9 +1,8 @@
 {
   "callFinish": {
-    "back": "Torna alla conversazione",
     "save": "Salva chiamata",
     "privacy": "Riepilogo e trascrizione vanno su Drive. Solo tu e gli amministratori dello spazio potete leggere la copia.",
-    "queued": "Salvataggio su Drive. Puoi tornare alla conversazione.",
+    "queued": "Salvataggio su Drive.",
     "saved": "Salvata su Drive",
     "live": "Puoi salvare quando tutti avranno riagganciato.",
     "failed": "Salvataggio su Drive non riuscito. Riprova.",

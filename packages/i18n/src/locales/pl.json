@@ -1,9 +1,8 @@
 {
   "callFinish": {
-    "back": "Wróć do rozmowy",
     "save": "Zapisz połączenie",
     "privacy": "Podsumowanie i transkrypcja trafią na Drive. Kopię przeczytasz tylko Ty i administratorzy obszaru.",
-    "queued": "Zapisywanie na Drive. Możesz wrócić do rozmowy.",
+    "queued": "Zapisywanie na Drive.",
     "saved": "Zapisano na Drive",
     "live": "Możesz zapisać po zakończeniu rozmowy przez wszystkich.",
     "failed": "Nie udało się zapisać na Drive. Spróbuj ponownie.",

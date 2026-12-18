@@ -136,7 +136,7 @@ export const SharedScreenControls: StoryObj = {
   tags: ["phone-widths"],
 };
 
-export const Finished: StoryObj = screen(ENG, {
+export const ReturnedToChat: StoryObj = screen(ENG, {
   state: standup(speaking),
   play: async () => {
     await press("Join");

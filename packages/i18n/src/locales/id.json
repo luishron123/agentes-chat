@@ -1,9 +1,8 @@
 {
   "callFinish": {
-    "back": "Kembali ke percakapan",
     "save": "Simpan panggilan",
     "privacy": "Ringkasan dan transkrip disimpan di Drive. Hanya Anda dan admin ruang kerja yang dapat membaca salinannya.",
-    "queued": "Menyimpan ke Drive. Anda bisa kembali ke percakapan.",
+    "queued": "Menyimpan ke Drive.",
     "saved": "Tersimpan di Drive",
     "live": "Anda bisa menyimpan setelah semua peserta keluar.",
     "failed": "Gagal menyimpan ke Drive. Coba lagi.",

@@ -1,9 +1,8 @@
 {
   "callFinish": {
-    "back": "返回会话",
     "save": "保存通话内容",
     "privacy": "摘要和文字记录将保存到 Drive。只有你和工作区管理员能查看副本。",
-    "queued": "正在保存到 Drive。你可以返回会话。",
+    "queued": "正在保存到 Drive。",
     "saved": "已保存到 Drive",
     "live": "所有人结束通话后才能保存。",
     "failed": "无法保存到 Drive。请重试。",

@@ -7,7 +7,7 @@ import { useMaybeArtifactViewer } from "@/components/artifacts/viewer-context";
 import { useOrg } from "@/components/org-context";
 
 /** Nothing to download or record here. The server prepares a private Drive file from this participant's call. */
-export function SaveCall({ callId }: { callId: string }) {
+export function SaveCall({ callId, compact = false }: { callId: string; compact?: boolean }) {
   const { org } = useOrg();
   const { t } = useTranslation();
   const api = useApi();
@@ -45,21 +45,25 @@ export function SaveCall({ callId }: { callId: string }) {
         : state && state !== "ready"
           ? t(`callFinish.${state}`)
           : t("callFinish.privacy");
+  // Short calls may not produce a recap card. Offer a quiet shortcut in the conversation's end notice.
+  if (compact && (status.isPending || state === "live" || state === "empty" || state === "trashed")) return null;
+  const size = compact ? "sm" : undefined;
   return (
-    <div className="call-finish__save">
+    <div className={compact ? "call-save-inline" : "call-save"} title={compact ? message : undefined}>
       {status.error ? (
-        <Button icon="drive" loading={status.isFetching} onClick={() => void status.refetch()}>
+        <Button size={size} icon="drive" loading={status.isFetching} onClick={() => void status.refetch()}>
           {t("call.problem.tryAgain")}
         </Button>
       ) : state === "saved" ? (
         viewer &&
         artifactId && (
-          <Button icon="drive" onClick={() => viewer.open(artifactId)}>
+          <Button size={size} icon="drive" onClick={() => viewer.open(artifactId)}>
             {t("callRecording.open")}
           </Button>
         )
       ) : (
         <Button
+          size={size}
           icon="drive"
           loading={save.isPending || status.isPending}
           disabled={state !== "ready" && state !== "failed"}
@@ -68,7 +72,9 @@ export function SaveCall({ callId }: { callId: string }) {
           {t("callFinish.save")}
         </Button>
       )}
-      <p role="status">{message}</p>
+      {(!compact || status.error || save.error || state === "failed" || state === "queued") && (
+        <p role="status">{message}</p>
+      )}
     </div>
   );
 }

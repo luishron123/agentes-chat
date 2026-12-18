@@ -75,7 +75,7 @@ export interface CallSnapshot {
   /** Why the last call ended on this device: shown once, then cleared. */
   ended: "left" | "idle" | "ended" | "moved" | "removed" | null;
   /** Only the receipt, never the media or the captions. Kept until dismissed or another call starts. */
-  finished?: { id: string; orgId: string; durationMs: number } | null;
+  finished?: { id: string; orgId: string } | null;
 }
 
 export const CALL_IDLE_SNAPSHOT: CallSnapshot = {

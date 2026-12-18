@@ -97,20 +97,36 @@ const toEng = async () => {
 };
 
 describe("calls in a conversation", () => {
-  test("the exit card queues the exact call once, then returns to its channel", async () => {
+  test("leaving returns to the channel first, then a participant can save that exact call once", async () => {
     const state = withCall(seedState());
     const { router } = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(state) });
     await settle(6);
     await click(screen().getByRole("button", { name: "Entrar" }));
     await click(within(stage()).getByRole("button", { name: "Sair" }));
+    await settle(6);
+    expect(document.querySelector("main.call-page")).toBeNull();
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
     expect(state.calls.filter((c) => c.method === "calls.save")).toHaveLength(0);
-    await click(callPage().getByRole("button", { name: "Salvar chamada" }));
+    await click(screen().getByRole("button", { name: "Salvar chamada" }));
     expect(state.calls.filter((c) => c.method === "calls.save").map((c) => c.args[0])).toEqual(["call-eng"]);
-    expect(callPage().getByRole("button", { name: "Salvar chamada" }).hasAttribute("disabled")).toBe(true);
-    await click(callPage().getByRole("button", { name: "Voltar à conversa" }));
+    expect(screen().getByRole("button", { name: "Salvar chamada" }).hasAttribute("disabled")).toBe(true);
+    await settle(6);
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
     expect(document.querySelector("main.call-page")).toBeNull();
   });
+
+  for (const wait of ["empty", "live", "trashed"] as const)
+    test(`the chat stays usable without a save shortcut while the notes are ${wait}`, async () => {
+      const state = withCall(seedState());
+      if (state.voiceCalls) state.voiceCalls.saveState = { state: wait };
+      await open(state);
+      await click(screen().getByRole("button", { name: "Entrar" }));
+      await click(within(stage()).getByRole("button", { name: "Sair" }));
+      expect(conversation().getByRole("button", { name: "Ligar de novo" })).toBeTruthy();
+      expect(screen().queryByRole("button", { name: "Salvar chamada" })).toBeNull();
+      expect(state.calls.some((c) => c.method === "calls.saveStatus")).toBe(true);
+      expect(state.calls.some((c) => c.method === "calls.save")).toBe(false);
+    });
 
   for (const extra of [true, false])
     test(`return and redial keep the agent conversation (secondary: ${extra})`, async () => {
@@ -144,9 +160,14 @@ describe("calls in a conversation", () => {
       await settle(8);
       await click(callPage().getByRole("button", { name: "Iniciar chamada" }));
       await click(within(stage()).getByRole("button", { name: "Sair" }));
-      await click(callPage().getByRole("button", { name: "Ligar de novo" }));
+      await settle(6);
+      expect(document.querySelector("main.call-page")).toBeNull();
+      expect(router.state.location.pathname).toBe(
+        extra ? `/org/${ORG_ID}/c/${channelId}` : `/org/${ORG_ID}/dm/agent/${ADA_ID}`,
+      );
+      await click(screen().getByRole("button", { name: "Ligar de novo" }));
       await click(within(stage()).getByRole("button", { name: "Sair" }));
-      await click(callPage().getByRole("button", { name: "Voltar à conversa" }));
+      await settle(6);
       expect(router.state.location.pathname).toBe(
         extra ? `/org/${ORG_ID}/c/${channelId}` : `/org/${ORG_ID}/dm/agent/${ADA_ID}`,
       );
@@ -195,6 +216,7 @@ describe("calls in a conversation", () => {
     await open(state);
     await click(screen().getByRole("button", { name: "Entrar" }));
     expect(conversation().getByText("Você entrou nesta chamada em outro dispositivo.")).toBeTruthy();
+    expect(state.calls.some((c) => c.method === "calls.saveStatus")).toBe(false);
     expect(screen().queryByRole("region", { name: "A chamada" })).toBeNull();
     expect(state.calls.some((c) => c.method === "calls.leave")).toBe(false);
     await click(conversation().getByRole("button", { name: "Entrar aqui" }));

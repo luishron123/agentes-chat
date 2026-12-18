@@ -1,7 +1,4 @@
 {
-  "callFinish.back": {
-    "value": "Back to conversation"
-  },
   "callFinish.save": {
     "value": "Save call"
   },
@@ -9,7 +6,7 @@
     "value": "The recap and transcript go to Drive. Only you and workspace admins can read the copy."
   },
   "callFinish.queued": {
-    "value": "Saving to Drive. You can go back to the conversation."
+    "value": "Saving to Drive."
   },
   "callFinish.saved": {
     "value": "Saved to Drive"

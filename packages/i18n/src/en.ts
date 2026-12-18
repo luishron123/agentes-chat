@@ -8,10 +8,9 @@ import type { Widen } from "./widen";
  */
 export const en = {
   callFinish: {
-    back: "Back to conversation",
     save: "Save call",
     privacy: "The recap and transcript go to Drive. Only you and workspace admins can read the copy.",
-    queued: "Saving to Drive. You can go back to the conversation.",
+    queued: "Saving to Drive.",
     saved: "Saved to Drive",
     live: "You can save after everyone has left.",
     failed: "Couldn’t save to Drive. Try again.",

@@ -8,10 +8,9 @@ import type { LocaleStrings } from "./plurals";
  */
 export const ptBR = {
   callFinish: {
-    back: "Voltar à conversa",
     save: "Salvar chamada",
     privacy: "O resumo e a transcrição vão para o Drive. Só você e os administradores do espaço podem ler a cópia.",
-    queued: "Salvando no Drive. Você já pode voltar à conversa.",
+    queued: "Salvando no Drive.",
     saved: "Salvo no Drive",
     live: "Você pode salvar quando a chamada terminar para todos.",
     failed: "Não deu para salvar no Drive. Tente de novo.",

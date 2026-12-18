@@ -296,10 +296,7 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
       media.current?.disconnect();
       media.current = null;
       const { channelId, callId, orgId: workspace, startedAt } = store.get();
-      const finished =
-        ended && callId && workspace && startedAt
-          ? { id: callId, orgId: workspace, durationMs: Math.max(0, Date.now() - Date.parse(startedAt)) }
-          : null;
+      const finished = ended && callId && workspace && startedAt ? { id: callId, orgId: workspace } : null;
       store.set({ ...CALL_IDLE_SNAPSHOT, channelId: ended ? channelId : null, ended, finished });
       void qc.invalidateQueries({ queryKey: callKeys.live(orgId) });
     },

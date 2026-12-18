@@ -10,6 +10,7 @@ import { CallClock, CallControls, CallDrop, useStageMembers } from "./CallStage"
 import { useCallName } from "./CallTile";
 import { useConversationName, useIsDm, useOpenCall } from "./conversation";
 import { RecordingBadge } from "./recording";
+import { SaveCall } from "./SaveCall";
 
 const PROBLEM_KEY = {
   mic_blocked: "call.problem.micBlocked",
@@ -166,6 +167,9 @@ export function ConversationCall({ channelId, voice = false }: { channelId: stri
       <div className="call-notice" role="status">
         <p>{t(`call.ended.${s.ended}`)}</p>
         <div className="call-notice__acts">
+          {s.finished?.orgId === org.id && s.ended !== "removed" && s.ended !== "moved" && (
+            <SaveCall key={s.finished.id} callId={s.finished.id} compact />
+          )}
           <Button size="sm" icon={"call"} onClick={join}>
             {t(s.ended === "moved" ? "call.ended.joinHere" : "call.ended.again")}
           </Button>

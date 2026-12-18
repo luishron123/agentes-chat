@@ -844,7 +844,13 @@ export async function removeAgent(deps: CallsDeps, userId: string, orgId: string
 }
 
 /** The agent in a live call, for someone who may talk to it there (as `removeAgent` checks). */
-async function requireAgentInCall(deps: CallsDeps, userId: string, orgId: string, callId: string, agentId: string) {
+export async function requireAgentInCall(
+  deps: CallsDeps,
+  userId: string,
+  orgId: string,
+  callId: string,
+  agentId: string,
+) {
   const { call } = await callFor(deps, userId, orgId, callId);
   if (call.state !== "live") throw new ConflictError("This call has ended", "call.ended");
   const { channel, membership } = await requireCaller(deps.db, userId, orgId, call.channelId);

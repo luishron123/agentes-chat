@@ -26,6 +26,10 @@ The operator sends a single utterance, mono signed PCM16LE at 16 kHz for a live 
 
 A human may request one still from a shared screen. On compatible room connections the optional follow control sets the participant's `callScreen` attribute to the current screen track ID. Honor it only on that speaker's current publication, once per spoken turn, and recheck consent before forwarding. A replacement track starts without consent. Each agent advertises the active provider through `callAudio` for the in-call notice. Neither this control nor the notes action starts a recording.
 
+## Spoken room controls
+
+Only a direct request from an active human microphone can change room controls. Before changing an agent's mute, exit or presentation flags, the operator calls `/control` with `check_agent` or, to start presenting the computer, `check_screen`. Both only authorize that request. A refusal, timeout, missing capability, changed speaker or disconnected agent cancels the operation. The app independently checks access for every viewer. Voice invitations use `invite` under the requesting speaker's own permissions. A room with recording disabled must never start it in response to speech.
+
 ## Ending and saving
 
 Leaving returns directly to the exact conversation, including a secondary conversation. The conversation's existing notice offers redial and a shortcut to save available notes, including for short calls without a recap card. A participant with upload permission may save a personal Drive text file once the room ends. The same action is available from the transcript of an existing recap. A per-person receipt and an outbox job handle retries. The worker checks access again, waits for normal recap generation, and commits the file and receipt together. Short calls or failed recaps produce a clearly labeled transcript without a generated summary. Empty calls produce no file. The private file grants agents no access. Workspace administrators retain their normal access.

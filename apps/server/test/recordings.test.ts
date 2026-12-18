@@ -450,6 +450,26 @@ test("an agent moves the call's controls when someone asks it aloud, as that per
     s.voiceApi("/control", { callId: s.callId, agentId: s.agentId, speaker: `u:${speaker}`, action, name });
   const recording = async () => ((await (await s.api(s.owner, "")).json()) as { recording: View | null }).recording;
 
+  // Agent mute and share requests must have reached the room from a live microphone and grant no other access.
+  expect((await control(s.ids.owner, "check_agent")).status).toBe(403);
+  expect((await control(s.ids.owner, "check_screen")).status).toBe(403);
+  const speaking = await s.voiceApi("/events", {
+    events: [s.ids.owner, s.ids.ana].map((id) => ({
+      id: crypto.randomUUID(),
+      type: "media",
+      callId: s.callId,
+      identity: `u:${id}`,
+      micOn: true,
+      screenOn: false,
+      cameraOn: false,
+    })),
+  });
+  expect(speaking.status).toBe(200);
+  expect((await control(s.ids.owner, "check_agent")).status).toBe(200);
+  expect((await control(s.ids.owner, "check_screen")).status).toBe(200);
+  expect((await control(s.ids.ana, "check_screen")).status).toBe(403);
+  expect(await recording()).toBeNull();
+
   // As the person who asked: a role without record_calls can't have an agent record for it either.
   const [everyone] = await s.server.db
     .select()
@@ -478,6 +498,7 @@ test("an agent moves the call's controls when someone asks it aloud, as that per
   // Ringing someone in by the name said aloud, case and accents aside; a name nobody has is said back.
   await s.api(s.ana, "/leave", { json: {} });
   const delayed = await control(s.ids.ana, "invite", "Zelda");
+  expect((await control(s.ids.ana, "check_agent")).status).toBe(403);
   expect(delayed.status).toBe(403);
   expect(await code(delayed)).toBe("call.speaker");
   expect((await control(s.ids.owner, "invite", "Ána")).status).toBe(200);

@@ -6,6 +6,7 @@ import { modelInfo } from "@agenteschat/providers";
 import { CAMERA_SCENES } from "@agenteschat/ui/camera/catalog";
 import { plainLine } from "@agenteschat/ui/markdown";
 import { type ArtifactDeps, createFileArtifact } from "../artifacts";
+import { requireBrowserAccess } from "../browser/handoff";
 import { findMember, plainName } from "../chat-tools";
 import { isConfidential, stubOf } from "../confidential";
 import { nowLine, zoneOf } from "../context";
@@ -34,6 +35,7 @@ import {
   invitePerson,
   personLeft,
   publishCall,
+  requireAgentInCall,
   setCallMedia,
   voiceConfig,
 } from "./calls";
@@ -845,7 +847,7 @@ export async function voiceHandoff(
   return { messageId: delivered.message.id };
 }
 
-export type VoiceControlAction = "record" | "stop_recording" | "invite";
+export type VoiceControlAction = "record" | "stop_recording" | "invite" | "check_agent" | "check_screen";
 
 /**
  * A call control an agent moves when someone in the call asks it to: start or stop the recording, or ring someone into
@@ -862,7 +864,7 @@ export async function voiceControl(
   if (who?.kind !== "person") throw new ForbiddenError("Only a person's ask moves the call's controls", "call.speaker");
   // The voice queue may have heard a request before its speaker left. Channel access alone outlives a call.
   const [person] = await deps.db
-    .select({ id: callParticipants.id })
+    .select({ mic: callParticipants.micOn })
     .from(callParticipants)
     .where(
       and(
@@ -873,6 +875,15 @@ export async function voiceControl(
       ),
     );
   if (!person) throw new ForbiddenError("That person isn't in the call", "call.speaker");
+  // The service owns the room's mute, exit and share flags. Check the app's live permissions before it changes
+  // one, without re-entering the voice service from its own control request. Each viewer still needs access.
+  if (input.action === "check_agent" || input.action === "check_screen") {
+    if (person.mic !== true) throw new ForbiddenError("A live microphone is required", "call.speaker");
+    await requireAgentInCall(deps, who.id, call.orgId, call.id, input.agentId);
+    if (input.action === "check_screen")
+      await requireBrowserAccess(deps.db, who.id, call.orgId, input.agentId, undefined, "desktop");
+    return;
+  }
   if (input.action === "record") {
     await startRecording(deps, who.id, call.orgId, call.id, { captions: true, theme: "dark" }).catch((error) => {
       if (!(error instanceof ConflictError && error.code === "recording.already")) throw error;

@@ -223,7 +223,9 @@ export function createVoiceBridgeApp(calls: CallsEngine, token: string, version:
         "A call control an agent moves when someone asks it out loud: start or stop the recording, invite someone",
       description:
         "Moves as the person who asked, with their permissions: a refusal (`recording.forbidden`, `call.invitee_not_found`, " +
-        "…) comes back with a message the agent can say. Starting a recording already on, or stopping one that is off, is done.",
+        "…) comes back with a message the agent can say. Starting a recording already on, or stopping one that is off, is done. " +
+        "check_agent checks current permissions for agent controls. check_screen also checks computer access. " +
+        "Both checks are read-only and require an active microphone.",
       request: { body: body(VoiceControl) },
       responses: { 200: json(VoiceOk), ...errors },
     }),

@@ -330,7 +330,7 @@ export const VoiceControl = z
       .string()
       .regex(/^u:[A-Za-z0-9_-]{1,64}$/)
       .openapi({ description: "The person who asked: the control moves as them, with their permissions." }),
-    action: z.enum(["record", "stop_recording", "invite"]),
+    action: z.enum(["record", "stop_recording", "invite", "check_agent", "check_screen"]),
     name: z.string().min(1).max(200).optional().openapi({ description: "`invite`: whom, as said aloud." }),
   })
   .openapi("VoiceControl");

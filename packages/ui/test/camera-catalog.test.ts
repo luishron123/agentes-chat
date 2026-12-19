@@ -3,6 +3,8 @@ import {
   CAMERA_KINDS,
   CAMERA_REACTIONS,
   CAMERA_SCENES,
+  cameraRoomIndex,
+  cameraRooms,
   defaultCameraScenes,
   isHomeKind,
   roleTags,
@@ -16,6 +18,17 @@ test("every room in the catalog is drawn, and every drawn room is in the catalog
   expect(CAMERA_SCENES.every((s) => CAMERA_KINDS.includes(s.kind) && s.name && s.line)).toBe(true);
   expect(new Set(CAMERA_SCENES.map((s) => s.id)).size).toBe(91);
   expect(CAMERA_KINDS.every((k) => CAMERA_SCENES.some((s) => s.kind === k))).toBe(true);
+});
+
+test("the pickers walk every room once, kind by kind, and start at the one in use", () => {
+  const rooms = cameraRooms();
+  expect(rooms).toHaveLength(CAMERA_SCENES.length);
+  expect(new Set(rooms.map((s) => s.id)).size).toBe(CAMERA_SCENES.length);
+  const kinds = rooms.map((s) => CAMERA_KINDS.indexOf(s.kind));
+  expect(kinds).toEqual([...kinds].sort((a, b) => a - b));
+  expect(rooms[cameraRoomIndex("lighthouse")]?.id).toBe("lighthouse");
+  expect(cameraRoomIndex(null)).toBe(0);
+  expect(cameraRoomIndex("no-such-room")).toBe(0);
 });
 
 test("every reaction named is drawn", () => {

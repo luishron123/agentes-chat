@@ -293,8 +293,7 @@ html:not([data-pointer]) .side-row--press:focus-visible {
     background: none;
     box-shadow: none;
   }
-  /* A chat column may still be leaving when Code mounts. Its panes already have their own
-     edges, so the departing column must never round or shade the Code page around them. */
+  /* Code can open while the conversation's column is closing. Its panes already have their own edges. */
   .shell__work > .shell__pages[data-side-column] > :is(.shell__main:not(.code-page), .members-side) {
     box-shadow: 0 0 0 1px var(--line);
   }

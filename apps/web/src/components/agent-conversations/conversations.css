@@ -142,14 +142,7 @@ html:not([data-pointer]) .chat-picker__target:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring-inset);
 }
-/* Leave enough space for the full model name at ordinary desktop sizes. When search
-   expands, the selected chat stays put and the secondary shortcuts yield their space. */
-.chat-tools.channel__acts :is(.mp-trigger, .mp-label) {
-  max-width: 13rem;
-}
-.chat-tools.channel__acts .mp-label__text {
-  white-space: nowrap;
-}
+/* DmHeadLine chooses the longest model label that fits. Search also frees room beside the current chat. */
 .channel__line:has(.chat-tools .channel__search) .chat-switch__other {
   display: none;
 }

@@ -223,7 +223,8 @@ describe("inbox items", () => {
     );
     // What it found without a message to open: the routine.
     expect(notificationHref({ ...finished, source: { routineId: "r1", channelId: "c1" } })).toBe("/routines/r1");
-    for (const kind of ["routine_failed", "routine_paused", "routine_stalled"] as const) {
+    // A routine that now runs as a script (ADR 0317) opens too, where "Voltar ao agente" is.
+    for (const kind of ["routine_failed", "routine_paused", "routine_stalled", "routine_script"] as const) {
       const n = notification({ id: "n", kind, actors: dev, source: { routineId: "r1", channelId: "c1" } });
       expect(notificationHref(n)).toBe("/routines/r1");
       // Without the routine's id, Rotinas itself.

@@ -490,25 +490,35 @@ function checkTurn(ids: string[], count: number) {
     );
 }
 
-/** Standalone notices share the date divider's centre, with an action row inside each outline. */
+/** Standalone notices share the date divider's centre. Only a reply request needs a row of buttons. */
 function checkEvents() {
   checkTurn(["merge"], 2);
   const list = document.querySelector(".channel__messages");
   const events = list?.querySelectorAll<HTMLElement>(":scope > .cn-pill > .cn-github");
-  if (!list || events?.length !== 2) throw new Error("Missing the two GitHub events");
+  if (!list || events?.length !== 3) throw new Error("Missing the GitHub comments or merge");
   const centre = list.getBoundingClientRect().left + list.clientLeft + list.clientWidth / 2;
   let bottom: number | undefined;
   for (const event of events) {
     const frame = event.getBoundingClientRect();
     const main = event.querySelector(".cn-github__main")?.getBoundingClientRect();
-    const actions = event.querySelector(".cn-github__actions")?.getBoundingClientRect();
-    const buttons = event.querySelectorAll(".cn-github__actions button");
-    if (!main || !actions || buttons.length !== 2) throw new Error("Missing the event or its actions");
+    const buttons = event.querySelectorAll("button");
+    if (!main) throw new Error("Missing the event summary");
     if (bottom !== undefined && frame.top - bottom < 8) throw new Error("The GitHub cards are too close");
     bottom = frame.bottom;
     if (Math.abs(frame.left + frame.width / 2 - centre) > 1) throw new Error("Off-centre event");
-    if (actions.top < main.bottom || Math.abs(actions.left + actions.width / 2 - centre) > 1)
-      throw new Error("Off-centre or overlapping actions");
+    if (event.parentElement?.dataset.messageId === "pr-merged") {
+      const show = buttons[0]?.getBoundingClientRect();
+      if (!show || buttons.length !== 1 || show.width >= frame.width / 2)
+        throw new Error("The merge needs one small disclosure");
+      if (show.top < main.top || show.bottom > main.bottom) throw new Error("The disclosure left the merge summary");
+      if (main.height <= show.height + 1 && main.right - show.right > 1)
+        throw new Error("The single-line merge card extends past its disclosure");
+    } else {
+      const actions = event.querySelector(".cn-github__actions")?.getBoundingClientRect();
+      if (!actions || buttons.length !== 2) throw new Error("Missing the comment's actions");
+      if (actions.top < main.bottom || Math.abs(actions.left + actions.width / 2 - centre) > 1)
+        throw new Error("Off-centre or overlapping actions");
+    }
     for (const button of buttons) {
       const box = button.getBoundingClientRect();
       if (box.left < frame.left || box.right > frame.right || box.bottom > frame.bottom)

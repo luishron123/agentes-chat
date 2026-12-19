@@ -180,7 +180,11 @@ test("a recording from start to the saved video: everyone told, the viewer's sec
   await s.event(rec.id, { state: "recording", at });
   for (const who of ["owner", "ana"] as const) {
     expect(s.heard[who]).toHaveLength(1);
-    expect(s.heard[who]?.[0]).toMatchObject({ change: "started", by: { id: s.ids.owner }, reason: null });
+    expect(s.heard[who]?.[0]).toMatchObject({
+      change: "started",
+      by: { kind: "person", id: s.ids.owner },
+      reason: null,
+    });
   }
   const live = (await (await s.api(s.owner, "")).json()) as { recording: View };
   expect(live.recording).toMatchObject({ state: "recording", startedAt: at });
@@ -491,8 +495,25 @@ test("an agent moves the call's controls when someone asks it aloud, as that per
   expect((await control(s.ids.owner, "record")).status).toBe(200);
   expect(s.voice.recordings).toHaveLength(1);
   await s.event(rec?.id ?? "", { state: "recording", at: new Date().toISOString() });
+  // Everyone hears that the agent started and stopped it, and its card names the agent, never the person who asked.
+  const agent = { kind: "agent", id: s.agentId };
+  expect(s.heard.owner?.[0]).toMatchObject({ change: "started", by: agent });
   expect((await control(s.ids.owner, "stop_recording")).status).toBe(200);
-  expect((await s.row(rec?.id ?? ""))?.state).toBe("processing");
+  expect(s.heard.ana?.[1]).toMatchObject({ change: "stopped", by: agent, reason: "person" });
+  const stopped = await s.row(rec?.id ?? "");
+  expect(stopped).toMatchObject({ state: "processing", startedByUserId: s.ids.owner, startedByAgentId: s.agentId });
+  const [cardMessage] = await s.server.db
+    .select({ meta: schema.messages.meta })
+    .from(schema.messages)
+    .where(eq(schema.messages.id, stopped?.messageId ?? ""));
+  const [named] = await s.server.db
+    .select({ name: schema.agents.name })
+    .from(schema.agents)
+    .where(eq(schema.agents.id, s.agentId));
+  expect((cardMessage?.meta as { callRecording?: { by: unknown } } | undefined)?.callRecording?.by).toEqual({
+    ...agent,
+    name: named?.name,
+  });
   expect((await control(s.ids.owner, "stop_recording")).status).toBe(200);
 
   // Ringing someone in by the name said aloud, case and accents aside; a name nobody has is said back.

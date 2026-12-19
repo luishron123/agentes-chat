@@ -214,6 +214,7 @@ const WORK: Shot[] = [
   W("Work", "Who sees", "Wiki page", main("who-sees.tsx"), `/who-sees?slug=${WIKI_SLUG}`),
   W("Work", "Routines", "Loaded", main("routines/index.tsx"), "/routines"),
   W("Work", "Routine", "Weekly", main("routines/[id].tsx"), `/routines/${FIXED.routine}`),
+  W("Work", "Routine", "Runs as a script", main("routines/[id].tsx"), `/routines/${FIXED.scriptRoutine}`),
   W("Work", "New routine", "Blank", main("routines/new.tsx"), "/routines/new"),
   W("Work", "New routine", "Editing", main("routines/new.tsx"), `/routines/new?edit=${FIXED.routine}`),
   W("Work", "Routine time zone", "Loaded", main("routines/zone.tsx"), "/routines/zone"),
@@ -1561,6 +1562,8 @@ export const SHOTS: Shot[] = [
   ...CALLS,
   ...STATUS,
   ...DAY_GREETING,
+  inWorld("wiki-git-setup")("Files", "Wiki Git sync", "Setup", main("wiki-git-sync.tsx"), "/wiki-git-sync"),
+  inWorld("wiki-git")("Files", "Wiki Git sync", "Connected", main("wiki-git-sync.tsx"), "/wiki-git-sync"),
   inWorld("gallery")("Chat", "Conversation", "Image mosaic", main("chat/[channelId].tsx"), `/chat/${DM_ADA_ID}`),
   inWorld("gallery")(
     "Files",

@@ -79,6 +79,11 @@ export interface DialogProps {
   className?: string;
   /** A class for the scrim behind it, for a dialog whose backdrop is its own (the welcome tour's sky). */
   scrimClassName?: string;
+  /**
+   * Low behind the dialog, on the page's own ground in place of the dark scrim (a `CalmHorizon`): for a dialog that is a
+   * place of its own, a computer's settings.
+   */
+  backdrop?: ReactNode;
   /** Esc pressed: call `preventDefault()` to keep the dialog open (e.g. close an inner pane first). */
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
   /** Before the title (an avatar). */
@@ -115,6 +120,8 @@ export interface DialogShellProps {
   className: string;
   style?: CSSProperties;
   scrimClassName?: string;
+  /** Low behind the dialog, on the page's own ground (`Dialog`'s `backdrop`). */
+  backdrop?: ReactNode;
   unsaved: boolean;
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
   /** Before a press outside is taken as one: `true` keeps the dialog open with nothing asked (a double click's half). */
@@ -138,6 +145,7 @@ export function DialogShell({
   className,
   style,
   scrimClassName,
+  backdrop,
   unsaved,
   onEscapeKeyDown,
   ignoreOutside,
@@ -177,7 +185,16 @@ export function DialogShell({
   return (
     <RDialog.Root open={open} onOpenChange={onOpenChange}>
       <RDialog.Portal>
-        <RDialog.Overlay className={cx("ac-dialog__scrim", scrimClassName)} {...scrimProps} />
+        <RDialog.Overlay
+          className={cx("ac-dialog__scrim", backdrop != null && "ac-dialog__scrim--ground", scrimClassName)}
+          {...scrimProps}
+        >
+          {backdrop != null && (
+            <div className="ac-dialog__backdrop" aria-hidden="true">
+              {backdrop}
+            </div>
+          )}
+        </RDialog.Overlay>
         <RDialog.Content
           className={className}
           style={style}
@@ -273,6 +290,7 @@ export function Dialog({
   children,
   className,
   scrimClassName,
+  backdrop,
   onEscapeKeyDown,
   leading,
   subtitle,
@@ -288,6 +306,7 @@ export function Dialog({
       onOpenChange={onOpenChange}
       className={cx("ac-dialog", size !== "md" && `ac-dialog--${size}`, className)}
       scrimClassName={scrimClassName}
+      backdrop={backdrop}
       unsaved={unsaved}
       onEscapeKeyDown={onEscapeKeyDown}
       describedBy={!!description}

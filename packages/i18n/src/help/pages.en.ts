@@ -662,7 +662,7 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
               "The page or screen an agent is using, screenshots included",
             ],
           },
-          "TypeSafe runs Jev in the United States and doesn't train its models on what you send. It keeps data as long as it needs to run the service. Zero retention is available on its enterprise plans.",
+          "TypeSafe runs Jev in the United States and other regions where it operates, and doesn't train its models on what you send. It keeps data as long as it needs to run the service. Zero retention is available on its enterprise plans.",
           "TypeSafe's privacy policy: https://typesafe.ai/legal/privacy-policy. Its data processing agreement: https://typesafe.ai/legal/data-processing.",
           "With an OpenRouter key, the same requests pass through OpenRouter on their way to TypeSafe, under OpenRouter's terms and your privacy settings there: https://openrouter.ai/privacy.",
         ],
@@ -1071,6 +1071,15 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
         blocks: [
           "**Create agent** in the sidebar makes a new agent, or you can [bring agents from another app](/help/import). Each agent has its own page, opened from its name: its instructions, the AI it thinks with, who can talk to it and who can edit it, its apps, its computer, its budget and its memory.",
           "An agent uses only what its access allows (**Settings\u00a0›\u00a0Agents and access**), and on [a computer](/help/computers) only what the person at that computer allows.",
+        ],
+      },
+      {
+        id: "skills",
+        heading: "Personal and team skills",
+        blocks: [
+          "Anyone can ask an agent to create a skill. Say “Make this a skill for the team” or “Save this skill just for me”. In a workspace with several people, if you leave that out, the agent asks you to choose **Just me** or **The whole team** before saving.",
+          "To share a personal skill, ask “Share my weekly-report skill with the team”. If you created a team skill, you can ask to make it personal again. The skill keeps its link and current files. Earlier versions and usage history stay private.",
+          "Everyone can see a team skill in **Skills**. Only people who can edit an agent can turn it on for that agent. A personal skill is used only for its owner.",
         ],
       },
       {

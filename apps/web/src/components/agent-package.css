@@ -277,16 +277,18 @@
 }
 .agent-package__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-2);
   min-width: 0;
 }
 /*
  * The name and its quiet line on one line while they fit, the line wrapping under the name after it: its first line in
- * the middle of the face's, the next ones a line of text apart, never a last word alone.
+ * the middle of the face's, the next ones a line of text apart, never a last word alone. Narrower than 10em beside what
+ * ends the line (a phone, a large text), that goes to a line of its own, at the end, and the words keep the width.
  */
 .agent-package__text {
-  flex: 1;
+  flex: 1 1 10em;
   min-width: 0;
   padding-block: calc((var(--pkg-line) - var(--pkg-text)) / 2);
   line-height: var(--pkg-text);
@@ -306,6 +308,7 @@
 /* What ends the line, on the name's line however tall its plate. */
 .agent-package__open {
   flex: none;
+  margin-inline-start: auto;
   margin-block: calc((var(--pkg-line) - var(--control-h-sm)) / 2);
 }
 .agent-package__sections p.agent-package__full {

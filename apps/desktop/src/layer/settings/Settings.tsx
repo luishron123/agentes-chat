@@ -1,13 +1,14 @@
 /**
- * Settings › This computer on the main window's app layer (ADR 0265 §6): the kit's dialog over the workspace's page,
- * its sections (`DialogSections`) in a list beside the page: Overview, Folders and tools, Server on this computer (only
+ * Settings › This computer on the main window's app layer (ADR 0265 §6): the kit's dialog over the workspace's page, on
+ * a ground of its own with a calm horizon low behind it (the workspace menu's, `backdrop`), its sections
+ * (`DialogSections`) in a list beside the page: Overview, Folders and tools, Server on this computer (only
  * while the app runs it), Activity and App settings. The head holds the title, the open section's actions and ×; the
  * page scrolls under it. The workspace's own settings stay on its page. ×, a press outside, Esc and ⌘W close it;
  * without the site behind it (offline, its server down, signed out) it stays, and a row on top says what waits for the
  * connection. Everything about this computer acts
  * through its own runners and the app; nothing is granted from the site.
  */
-import { Button, Dialog, DialogSections, SettingRow } from "@agenteschat/ui";
+import { Button, CalmHorizon, Dialog, DialogSections, SettingRow } from "@agenteschat/ui";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHost, useSnapshot } from "../../app";
@@ -237,6 +238,7 @@ export function Settings({
         onOpenChange={(next) => !next && site.there && void host.hideLayer().catch(() => {})}
         title={t("desktop.settings.nav.thisDevice")}
         size="lg"
+        backdrop={<CalmHorizon />}
         closable={site.there}
         className={site.there ? "dk-sx" : "dk-sx dk-sx--stay"}
         onEscapeKeyDown={(e) => {

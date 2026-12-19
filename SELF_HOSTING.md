@@ -1549,6 +1549,31 @@ your organization. Then it installs a background service
 `--dir <folder>` (where agents work, default `~/agentes`), `--name <name>`, `--no-exec` (files only,
 no commands) and `--no-service`.
 
+**Give your agents a desktop.** Out of the box an agent on a connected computer has its browser, which
+you watch and take control of from its page. A desktop of its own (a whole screen with its browser,
+files and a terminal, that you watch live and take control of) takes one more step, by system:
+
+- **Linux, x64 or ARM (arm64), Debian or Ubuntu.** On that computer, install the desktop's packages
+  as root, then turn the desktop on (`sudo` before `agentes-runner` when it was installed with `--system`):
+
+  ```sh
+  curl -fsSL https://chat.example.com/api/machines/install.sh | sudo sh -s -- --requirements desktop
+  agentes-runner tools enable desktop terminal
+  ```
+
+  The first line installs only the packages (TigerVNC, XFCE and fonts, the same on x64 and ARM) and
+  leaves the runner as it is; on a computer installed with `--system --desktop` they are already there.
+  Within a minute the computer tells your server, and the agent's page shows its screen. The
+  computer's page in **Settings › Devices** says what is still missing there, with the command to
+  copy, and `agentes-runner status` says it on the computer. On other distributions, install the
+  packages listed under Desktops and terminal (below) with their own names.
+- **macOS and Windows.** Agents get no desktop of their own there: they work in their browser, which
+  you watch and take control of. For a desktop, connect a Linux VM instead (UTM, Parallels or
+  OrbStack on a Mac, Hyper-V or VirtualBox on Windows, ARM or x64 to match the computer)
+  and follow the Linux step inside it.
+
+The details (memory, the look, who may take control) are under **Desktops and terminal (Linux)** below.
+
 That computer runs the commands agents execute, the browser they drive (the computer's own Google
 Chrome, which must be installed there: get it from google.com/chrome; it keeps itself up to date, and
 each agent uses a profile of its own, never yours), and Claude Code, Codex, Cursor's, OpenCode's, xAI's Grok

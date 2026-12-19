@@ -10,6 +10,18 @@ test("the latest schema snapshot keeps the private conversation columns, index a
   // Generating the next migration compares against this snapshot, even when all applied SQL is intact.
   const latest = knownMigrations(migrationsFolder).at(-1)?.tag.split("_")[0];
   const snapshot = JSON.parse(readFileSync(`${migrationsFolder}/meta/${latest}_snapshot.json`, "utf8"));
+  for (const name of [
+    "browser_proxies",
+    "browser_proxy_bindings",
+    "call_audio_settings",
+    "call_saves",
+    "routine_scripts",
+    "wiki_git_syncs",
+  ]) {
+    expect(snapshot.tables[`public.${name}`].name).toBe(name);
+  }
+  expect(snapshot.tables["public.skills"].columns.scope_version.default).toBe(1);
+  expect(snapshot.tables["public.call_recordings"].columns.started_by_agent_id.type).toBe("uuid");
   expect(snapshot.tables["public.channels"]).toMatchObject({
     columns: {
       conversation_id: { type: "uuid" },
@@ -59,8 +71,37 @@ test("an installation with cost estimates and threaded hand-offs keeps its histo
       select id, 'draft', 'private', 'dm', gen_random_uuid(), 3 from organizations where name = 'Studio';
       update channels set conversation_id=id, archived_at=now(), conversation_trashed_at=now() where name='draft'
     `);
+    // Before 0.1.32, the proxy and audio additions had already taken two journal slots.
+    // Freeze that boundary and upgrade with real rows in place. Subsequent startup is a no-op.
+    const before = known.findIndex((m) => m.tag === "0471_agent_share_office") + 1;
+    expect(known.slice(before - 3, before + 2).map(({ hash, when }) => [hash, when])).toEqual([
+      ["ce39891d32b2421bba04ae925cc54727b6e2ee313b360b2a63a53adb1cf0fee4", 1797465831341],
+      ["30eca2e5180afd6c1f830c7a259ad37c1c6b046aebcd5456ea132634b043f82d", 1797543632680],
+      ["ac1cc1dc01066402a0b8ed0cee0b023953c1d83760ed0d6cb3aa272db1b607b6", 1797551766443],
+      ["9503b60f43017396ec886372a3f87589cbd3f48ce600f729d938c8601c998c32", 1797583508603],
+      ["0af4b3e999c83f9b4dc11a915445bf803b90a1fcb8c5b1b6f59fb3293bf284f1", 1797590122197],
+    ]);
+    await migrateInSteps(db, migrationsFolder, before);
+    await pg.exec(`
+      insert into browser_proxies (org_id, name, scheme, has_auth, secret_ciphertext, wrapped_data_key, kek_id)
+        select id, 'studio-route', 'https', false, 'opaque', 'wrapped', 'test' from organizations where name='Studio';
+      insert into call_audio_settings (org_id, revision, ciphertext, wrapped_data_key, kek_id)
+        select id, gen_random_uuid(), 'opaque', 'wrapped', 'test' from organizations where name='Studio'
+    `);
     await migrateInSteps(db, migrationsFolder);
     await migrateInSteps(db, migrationsFolder);
+    expect(
+      (
+        await pg.query(`select p.name, a.ciphertext from browser_proxies p
+      join call_audio_settings a on a.org_id=p.org_id where p.name='studio-route'`)
+      ).rows,
+    ).toEqual([{ name: "studio-route", ciphertext: "opaque" }]);
+    await pg.exec(`
+      select started_by_agent_id from call_recordings;
+      select status from routine_scripts;
+      select scope_version, scope_changed_at from skills;
+      select org_id from wiki_git_syncs
+    `);
     expect(
       (
         await pg.query(`select conversation_revision from channels where name='draft' and id=conversation_id

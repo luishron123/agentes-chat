@@ -10,7 +10,7 @@ import { renderApp, screen, settle } from "./render";
 type DesktopWindow = { __agentesDesktop?: unknown; __TAURI_INTERNALS__?: unknown };
 const win = () => window as unknown as DesktopWindow;
 const nav = () => document.getElementById("app-nav") as HTMLElement;
-const gear = () => nav().querySelector<HTMLElement>(".sidebar__col .sidebar__settings");
+const gear = () => nav().querySelector<HTMLElement>(".sidebar__foot .sidebar__voice-row > .sidebar__gear");
 
 afterEach(() => {
   cleanup();
@@ -18,16 +18,17 @@ afterEach(() => {
   delete win().__TAURI_INTERNALS__;
 });
 
-describe("Settings at the tool column's foot (ADR 0260, ADR 0265 §6)", () => {
-  test("in a browser: a tile under Agora that opens the workspace's settings", async () => {
+describe("Settings at the sidebar's foot, beside the person (ADR 0260, ADR 0265 §6)", () => {
+  test("in a browser: a gear after the person's name that opens the workspace's settings, none in the column", async () => {
     await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(seedState()) });
     await settle(8);
     const tile = gear();
     expect(tile?.tagName).toBe("A");
     expect(tile?.getAttribute("aria-label")).toBe("Configurações");
     expect(tile?.getAttribute("href")).toBe(`/org/${ORG_ID}/settings`);
-    // Right under Agora.
-    expect(tile?.previousElementSibling?.getAttribute("aria-label")).toBe("Agora");
+    // The voice panel's gear, as the person's card ends; the column keeps one only on the rail.
+    expect(tile?.closest(".sidebar__me")).not.toBeNull();
+    expect(nav().querySelector(".sidebar__col .sidebar__settings")).toBeNull();
   });
 
   const inTheApp = (local: boolean) => {
@@ -107,8 +108,9 @@ describe("A personal workspace's search and settings (ADR 0159)", () => {
   test("Settings is a gear on a line of its own at the bottom, named in its tip; in a browser it opens the settings", async () => {
     await open();
     const line = nav().querySelector<HTMLElement>(".sidebar__gearline");
-    expect(line?.children).toHaveLength(1);
-    const gear = line?.firstElementChild as HTMLElement | null;
+    // With no calls here, the gear alone on its line (calls put the microphone and the sound before it).
+    expect(line?.querySelectorAll("a, button")).toHaveLength(1);
+    const gear = line?.querySelector<HTMLElement>(".sidebar__gear") ?? null;
     expect(gear?.tagName).toBe("A");
     expect(gear?.getAttribute("aria-label")).toBe("Configurações");
     expect(gear?.getAttribute("title")).toBe("Configurações");
@@ -132,7 +134,7 @@ describe("A personal workspace's search and settings (ADR 0159)", () => {
       },
     };
     await open();
-    const gear = nav().querySelector<HTMLElement>(".sidebar__gearline > .sidebar__gear");
+    const gear = nav().querySelector<HTMLElement>(".sidebar__gearline .sidebar__gear");
     expect(gear?.tagName).toBe("BUTTON");
     await act(async () => fireEvent.click(gear as HTMLElement));
     await settle(4);

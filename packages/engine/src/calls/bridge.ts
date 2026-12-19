@@ -916,8 +916,8 @@ export type VoiceControlAction = "record" | "stop_recording" | "invite" | "check
 /**
  * A call control an agent moves when someone in the call asks it to: start or stop the recording, or ring someone into
  * the call. It acts as the person who asked (`speaker`), with that person's permissions, so an agent never does in a
- * call what the person couldn't do there themselves. Starting a recording that is already on, or stopping one that is
- * off, is done already.
+ * call what the person couldn't do there themselves; everyone is told the agent did it. Starting a recording that is
+ * already on, or stopping one that is off, is done already.
  */
 export async function voiceControl(
   deps: BridgeDeps,
@@ -949,14 +949,15 @@ export async function voiceControl(
     return;
   }
   if (input.action === "record") {
-    await startRecording(deps, who.id, call.orgId, call.id, { captions: true, theme: "dark" }).catch((error) => {
+    const options = { captions: true, theme: "dark", agentId: input.agentId } as const;
+    await startRecording(deps, who.id, call.orgId, call.id, options).catch((error) => {
       if (!(error instanceof ConflictError && error.code === "recording.already")) throw error;
     });
     return;
   }
   if (input.action === "stop_recording") {
     const live = await liveRecordingOf(deps.db, call.id);
-    if (live) await stopRecording(deps, who.id, call.orgId, call.id, live.id);
+    if (live) await stopRecording(deps, who.id, call.orgId, call.id, live.id, input.agentId);
     return;
   }
   const target = await callInvitee(deps.db, call.orgId, input.name ?? "");

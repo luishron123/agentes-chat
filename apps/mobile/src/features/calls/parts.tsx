@@ -98,9 +98,12 @@ export function CallTile({
   onWatch,
   handPlace = 0,
   office = null,
+  backCamera = false,
 }: {
   t: TFunction;
   tile: Tile;
+  /** This phone films with its back camera: its own tile isn't mirrored as a selfie view is. */
+  backCamera?: boolean;
   /** Its raised hand's place in the line of hands (0: none). */
   handPlace?: number;
   /** Its desk in a shared office, when it sits in one. */
@@ -184,7 +187,7 @@ export function CallTile({
       ) : null}
       <View style={[styles.faceRoom, (tile.chip === "joining" || dropped) && styles.joining]}>
         {tile.camera ? (
-          <CallVideo identity={tile.identity} mirror={tile.me} width={width} />
+          <CallVideo identity={tile.identity} mirror={tile.me && !backCamera} width={width} />
         ) : onCamera ? null : tile.kind === "agent" ? (
           <HandFace up={tile.hand !== null} color={look?.color} size={size}>
             <AgentFace

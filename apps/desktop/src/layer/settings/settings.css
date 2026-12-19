@@ -208,27 +208,163 @@
   text-wrap: pretty;
 }
 
-/* The phone's QR code at its row's end, on white so any camera reads it, edged with a hairline. */
-.dk-sx__qr {
-  display: block;
-  flex: none;
-  width: 92px;
-  padding: var(--space-1);
-  border-radius: var(--radius-md);
-  background: #fff;
-  box-shadow: inset 0 0 0 1px var(--line);
+/* ---- Server on this computer: its head (the portrait beside its state and the address for people), then one line on
+   how they get there with its actions, beside it while it fits on one line (centred on it: `.ac-actline--middle`),
+   else under it ---- */
+.dk-sx__top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
-/* Quiet links under a row ("Change", "Turn off", "Back up now"), from the row's edge (ADR 0265 §4). */
-.dk-sx__rowlinks {
+.dk-sx__headtext > .dk-sx__address {
+  font-size: var(--text-base);
+  line-height: 22px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dk-sx__headline {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 20px;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+/* Use on another device: the phone's QR code beside its steps, which go under it where the room runs out; another
+   computer's code over its steps. */
+.dk-sx__device {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  font-size: 13px;
-  line-height: 18px;
+  align-items: flex-start;
+  gap: var(--space-4) var(--space-6);
 }
-.dk-sx__rowlinks .ac-link:disabled {
-  opacity: 0.5;
-  cursor: default;
+.dk-sx__device--computer {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: var(--space-4);
+}
+.dk-sx__devicetext {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+/* The QR code on white so any camera reads it, in both themes, edged with a hairline; the spinner or the alert in its
+   place keeps the square. */
+.dk-sx__qr {
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 148px;
+  aspect-ratio: 1;
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  color: #1e1e1f;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.dk-sx__qr:not([data-state="ready"]) {
+  background: var(--sunken);
+  color: var(--muted);
+}
+.dk-sx__qr > :is(svg, canvas, img) {
+  width: 100%;
+  height: auto;
+}
+/* The steps, numbered in a ring each: the step's words, and its buttons under them. */
+.dk-sx__steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: dk-sx-step;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.dk-sx__steps > li {
+  counter-increment: dk-sx-step;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: var(--space-3);
+  row-gap: var(--space-2);
+  font-size: var(--text-md);
+  line-height: 20px;
+  text-wrap: pretty;
+}
+.dk-sx__steps > li::before {
+  content: counter(dk-sx-step);
+  grid-row: span 2;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: var(--text-xs);
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line2);
+}
+/* A step that is its words alone: the number beside that one line, no empty row under it. */
+.dk-sx__steps > li:not(:has(> :nth-child(2)))::before {
+  grid-row: auto;
+}
+.dk-sx__steps > li > * {
+  grid-column: 2;
+}
+.dk-sx__steps b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dk-sx__stores {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+/* Who can use what's shown, and for how long: a quiet line under the steps. */
+.dk-sx__note {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 18px;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+/* Another computer's sign-in code, read off this screen and typed there: its time over it, then the code drawn as a
+   field with its Copy at the end, 8 from the field's edges (the field's corner its button's plus that 8). */
+.dk-sx__codebox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.dk-sx__codelabel {
+  font-size: var(--text-sm);
+  line-height: 18px;
+  color: var(--muted);
+}
+.dk-sx__code {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-h-lg);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: calc(var(--radius-md) + var(--space-2));
+  background: var(--field-bg);
+  box-shadow: var(--field-inset);
+}
+.dk-sx__code > span {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-h2);
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
 }
 /* How people get here, chosen inline under reach's row: the shared picker, then Cancel and the button that applies
    it. */

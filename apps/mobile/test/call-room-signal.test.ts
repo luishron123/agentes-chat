@@ -6,7 +6,16 @@ import * as mediaLib from "livekit-client";
 class FakeRoom {
   static last: FakeRoom | null = null;
   readonly listeners = new Map<string, ((...args: unknown[]) => void)[]>();
-  readonly localParticipant = { identity: "u:u-me", attributes: {}, isSpeaking: false };
+  readonly camera = {
+    restarts: [] as unknown[],
+    restartTrack: async (o: unknown) => void this.camera.restarts.push(o),
+  };
+  readonly localParticipant = {
+    identity: "u:u-me",
+    attributes: {},
+    isSpeaking: false,
+    getTrackPublication: () => ({ videoTrack: this.camera }),
+  };
   readonly remoteParticipants = new Map();
   constructor() {
     FakeRoom.last = this;
@@ -79,5 +88,13 @@ test("the phone's call: a signal blip shorter than the grace shows nothing", asy
   room.emit(mediaLib.RoomEvent.Reconnected);
   await wait(SIGNAL_GRACE_MS);
   expect(statuses).toEqual(["connected", "connected"]);
+  await control.disconnect();
+});
+
+test("the phone's call: switching camera restarts the track facing the other way (its saved constraints, kept through off and on)", async () => {
+  const control = await connectRoom("wss://media.example.com", "t", false, handlers);
+  const room = FakeRoom.last as FakeRoom;
+  await control.setFacing("environment");
+  expect(room.camera.restarts).toEqual([{ facingMode: "environment" }]);
   await control.disconnect();
 });

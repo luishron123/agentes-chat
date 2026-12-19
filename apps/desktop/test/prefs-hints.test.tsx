@@ -121,7 +121,7 @@ const navItems = (root: ParentNode) =>
   [...root.querySelectorAll(".ac-dialog__navitem")].map(
     (b) => b.querySelector(":scope > span")?.firstChild?.textContent,
   );
-/** The server's ⋯ beside Restart (or Start it here), opened: its items, in order. */
+/** The server's ⋯ on the dialog's head, beside ×, opened: its items, in order. */
 async function serverMenu(el: HTMLElement) {
   const more = el.querySelector<HTMLButtonElement>('.ac-dialog__acts button[aria-label="More options"]');
   more?.focus();
@@ -142,6 +142,31 @@ async function rowMenu(row: HTMLElement | undefined) {
   await until(() => !document.querySelector('[role="menuitem"]'));
   return items;
 }
+/** The server page's head: its state in words, the address for people, the line under them, then its buttons. */
+const head = (root: ParentNode) => {
+  const top = root.querySelector(".dk-sx__top");
+  return {
+    title: top?.querySelector("h2")?.textContent ?? null,
+    address: top?.querySelector(".dk-sx__address")?.textContent ?? null,
+    line: top?.querySelector(".dk-sx__headline")?.textContent ?? null,
+    actions: [...(top?.querySelectorAll(".dk-sx__more .ac-acts button") ?? [])].map((b) => b.textContent),
+  };
+};
+/** What keeps people from the server now, in its head's line. */
+const warning = (root: ParentNode) => root.querySelector(".dk-sx__top .dk-sx__warn")?.textContent ?? null;
+/** The buttons under the ways in, in order. */
+const pickerActs = (root: ParentNode) =>
+  [...root.querySelectorAll(".dk-sx__chooseacts button")].map((b) => b.textContent);
+/** A tab of "Use on another device", pressed: the kit's tabs change on a press of the main button. */
+const pressTab = (root: ParentNode, name: string) =>
+  act(async () => {
+    const tab = [...root.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent === name);
+    tab?.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    tab?.dispatchEvent(new window.MouseEvent("click", { bubbles: true, button: 0 }));
+  });
+/** The open tab's steps, their words in order (the stores' buttons beside the first left out). */
+const steps = (root: ParentNode) =>
+  [...root.querySelectorAll(".dk-sx__steps > li > span:first-child")].map((s) => s.textContent);
 /** Erase and start over, in the server's menu. */
 const eraseItem = async (el: HTMLElement) =>
   (await serverMenu(el)).find((m) => m.textContent === "Erase and start over");
@@ -434,29 +459,38 @@ describe("Settings › This computer › Overview", () => {
 });
 
 describe("Settings › This computer › Server on this computer", () => {
-  test("its state in a word and its menu; reach off is one row with Turn on; backups with their ⋯", () =>
+  test("only here: its state in words beside the portrait, the picker as the way on, backups with their ⋯, its menu", () =>
     pane(
       "here",
       <Settings section="server" />,
       (el) =>
-        el.querySelector(".dk-pagelead .dk-sx__ok") &&
+        el.querySelector(".dk-sx__choose .dk-way") &&
         el.querySelector('.ac-dialog__acts button[aria-label="More options"]'),
       async (el) => {
-        // Its state starts the page; its menu sits on the dialog's head, beside ×.
-        expect(el.querySelector(".dk-pagelead")?.textContent).toBe("Running");
-        // "Only on this Mac" said once: as the row's title.
-        expect(row(el, "Only on this Mac")?.line).toBeNull();
-        expect(buttonIn(rowEl(el, "Only on this Mac") as HTMLElement, "Turn on")).toBeTruthy();
-        // While it runs, Turn on is the screen's one filled button.
-        expect(primaries(el)).toEqual(["Turn on"]);
-        expect(row(el, "A copy also in")?.hint).toBe(
-          "Each new backup is copied to this folder too, like a USB drive or iCloud Drive. The two newest stay there.",
-        );
-        // What is done to the backups, in the nightly backup's ⋯; no line while all is well.
+        // Its state in words, never a pill or a coloured dot: this computer's portrait beside them shows it on.
+        expect(head(el)).toEqual({
+          title: "Running, only on this Mac",
+          address: null,
+          line: "Nobody outside reaches it yet. Turn on access to use it on your phone, on another computer and with your team.",
+          actions: [],
+        });
+        expect(el.querySelector(".dk-sx__top .ac-chip, .dk-sx__ok")).toBeNull();
+        // The ways in, shown at once under it: turning access on is the screen's one filled button, with no Cancel
+        // (there's nothing to go back to).
+        expect(pickerActs(el)).toEqual(["Turn on access"]);
+        expect(primaries(el)).toEqual(["Turn on access"]);
+        // Nobody outside reaches it: no other device to use it on yet.
+        expect(cardUnder(el, "Use on another device")).toBeUndefined();
+        // The nightly backup says the last one; what is done to the backups, in its ⋯.
         const backups = cardUnder(el, "Backups") as HTMLElement;
         const nightly = backups.querySelector("#here-nightly")?.closest<HTMLElement>(".ac-setrow") ?? undefined;
-        expect(nightly?.querySelector(".ac-setrow__text > small")).toBeNull();
+        expect(nightly?.querySelector(".ac-setrow__title")?.textContent).toStartWith("Every night, at ");
+        expect(nightly?.querySelector(".ac-setrow__text > small")?.textContent).toStartWith("Last backup: ");
         expect(await rowMenu(nightly)).toEqual(["Back up now", "Restore", "Show in Finder"]);
+        expect(row(el, "A copy outside this Mac")?.line).toBe(
+          "On a USB drive or a cloud folder, in case this Mac breaks.",
+        );
+        expect(buttonIn(rowEl(el, "A copy outside this Mac") as HTMLElement, "Choose folder")).toBeTruthy();
         // Restart and what stops it, in the head's menu: the two that end it here in the danger colour.
         const items = await serverMenu(el);
         expect(items.map((m) => m.textContent)).toEqual([
@@ -473,87 +507,137 @@ describe("Settings › This computer › Server on this computer", () => {
           true,
           true,
         ]);
-        expect(el.querySelector(".ac-chip")).toBeNull();
       },
     ));
 
-  test("reach on: the address to copy, the phone's QR code from the window's own sign-in, and inviting the team", () =>
+  test("reach on: the address and how people get there in the head, the phone's QR code, and inviting the team", () =>
     pane(
       "here",
       <Settings section="server" />,
       (el) => el.querySelector(".dk-sx__qr svg"),
       async (el, host) => {
-        // Its mark says the way: no line under it.
-        expect(row(el, "ana-mac.tail1234.ts.net")?.line).toBeNull();
-        // Choosing the way again and turning access off: in its row's ⋯ (ADR 0265 §4).
-        expect(await rowMenu(rowEl(el, "ana-mac.tail1234.ts.net"))).toEqual(["Change", "Turn off"]);
-        expect(row(el, "On your phone")?.line).toBe(
-          "Install the agentes.chat app and Tailscale with the same account, and point the camera. It signs in by itself.",
+        // The address for people under its state, the way and Change on the line under them, Copy address beside it.
+        expect(head(el)).toEqual({
+          title: "Running",
+          address: "ana-mac.tail1234.ts.net",
+          line: "Through Tailscale, with a lock: only devices on your network reach it. Change",
+          actions: ["Copy address"],
+        });
+        // Turning access off, in the head's menu with what ends it here (it asks first).
+        const items = await serverMenu(el);
+        expect(items.map((m) => m.textContent)).toEqual([
+          "Restart",
+          "Stop",
+          "Copy details",
+          "Turn off access from other devices",
+          "Stop running it here",
+          "Erase and start over",
+        ]);
+        expect(items.map((m) => m.classList.contains("ac-menu__item--danger"))).toEqual([
+          false,
+          false,
+          false,
+          true,
+          true,
+          true,
+        ]);
+        await act(async () =>
+          document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
         );
+        await until(() => !document.querySelector('[role="menuitem"]'));
+        // The phone first: its QR code, then its steps, Tailscale with the same account among them.
         expect(el.querySelector(".dk-sx__qr svg")?.getAttribute("aria-label")).toBe("QR code to sign in on the phone");
+        expect(steps(el)).toEqual([
+          "Install the agentes.chat app on your phone.",
+          "Install Tailscale and sign in with the same account as this Mac.",
+          "Point the camera at the code. The app opens signed in to your account.",
+        ]);
+        // Someone from the team: invited to the workspace, and given this Mac in Tailscale.
+        await pressTab(el, "Someone from the team");
+        await until(() => rowEl(el, "Invite them to the workspace"));
+        expect(row(el, "Invite them to the workspace")?.line).toBe("They sign in with their own email and password.");
+        expect(row(el, "Share this Mac with them in Tailscale")?.line).toBe(
+          "Without it, the address doesn't open for them.",
+        );
         // The site's invite page, with the layer out of the way.
-        await act(async () => buttonIn(rowEl(el, "Invite someone from the team") as HTMLElement, "Invite")?.click());
+        await act(async () => buttonIn(rowEl(el, "Invite them to the workspace") as HTMLElement, "Invite")?.click());
         expect(host.sitePaths).toEqual(["/org/org_acme/settings/invites"]);
       },
       { here: { reach: true } },
     ));
 
-  test("reach through the person's own address: its host, its way, and the phone and the team without Tailscale", () =>
+  test("reach through the person's own address: its host and way in the head, the devices without Tailscale", () =>
     pane(
       "here",
       <Settings section="server" />,
-      (el) => el.querySelector(".dk-sx__qr svg") && row(el, "agentes.example.com"),
-      (el) => {
-        expect(row(el, "agentes.example.com")?.line).toBeNull();
-        expect(rowEl(el, "agentes.example.com")?.querySelector(".dk-logo .ac-icon")).not.toBeNull();
-        expect(rowEl(el, "agentes.example.com")?.querySelector(".dk-tailscale")).toBeNull();
-        expect(row(el, "On your phone")?.line).toBe(
-          "Install the agentes.chat app and point the camera. It signs in by itself.",
-        );
-        expect(row(el, "Invite someone from the team")?.line).toBe(
-          "Invite them to the workspace. They open it at your address.",
+      (el) => el.querySelector(".dk-sx__qr svg") && head(el).address,
+      async (el) => {
+        expect(head(el)).toEqual({
+          title: "Running",
+          address: "agentes.example.com",
+          line: "Through your own address. Change",
+          actions: ["Copy address"],
+        });
+        expect(steps(el)).toEqual([
+          "Install the agentes.chat app on your phone.",
+          "Point the camera at the code. The app opens signed in to your account.",
+        ]);
+        // Another computer goes straight to the address.
+        await pressTab(el, "Another computer");
+        await until(() => el.querySelector(".dk-sx__code"));
+        expect(steps(el)).toEqual([
+          "Open agentes.chat there and go to agentes.example.com.",
+          "Choose Have a code? and type this code.",
+        ]);
+        // The team signs in at the address: nothing to share in Tailscale.
+        await pressTab(el, "Someone from the team");
+        await until(() => rowEl(el, "Invite them to the workspace"));
+        expect(row(el, "Invite them to the workspace")?.line).toBe(
+          "They sign in with their own email and password, at your address.",
         );
         expect(buttonIn(el, "Share in Tailscale")).toBeUndefined();
       },
       { here: { reach: true, way: "address" } },
     ));
 
-  test("the address down: said on its row with Check again, which turns it back once it leads here", () =>
+  test("the address down: the head says so with Check again, which turns it back once it leads here", () =>
     pane(
       "here",
       <Settings section="server" />,
-      (el) => rowEl(el, "agentes.example.com")?.querySelector(".ac-setrow__end button"),
+      (el) => warning(el),
       async (el) => {
-        expect(row(el, "agentes.example.com")?.line).toBe("Your address doesn't lead here now.");
-        const check = buttonIn(rowEl(el, "agentes.example.com") as HTMLElement, "Check again");
-        expect(check).toBeTruthy();
-        // Change and Turn off are there too, in its ⋯.
-        expect(await rowMenu(rowEl(el, "agentes.example.com"))).toEqual(["Change", "Turn off"]);
-        // The phone's code and inviting would lead nowhere while it's down: only the row with its fix.
-        expect(rowEl(el, "On your phone")).toBeUndefined();
-        expect(rowEl(el, "Invite someone from the team")).toBeUndefined();
-        await act(async () => check?.click());
-        await until(() => buttonIn(rowEl(el, "agentes.example.com") as HTMLElement, "Copy"), 5000);
-        expect(row(el, "agentes.example.com")?.line).toBeNull();
+        // What keeps people from it and its fix, in the head; choosing the way again stays beside it.
+        expect(head(el)).toEqual({
+          title: "Running, but nobody outside reaches it",
+          address: "agentes.example.com",
+          line: "Your address doesn't lead here now. Change",
+          actions: ["Check again"],
+        });
+        expect(warning(el)).toBe("Your address doesn't lead here now.");
+        expect(primaries(el)).toEqual(["Check again"]);
+        // The phone's code and the team's way in would lead nowhere while it's down.
+        expect(cardUnder(el, "Use on another device")).toBeUndefined();
+        await act(async () => buttonIn(el.querySelector(".dk-sx__more") as HTMLElement, "Check again")?.click());
+        await until(() => head(el).title === "Running", 5000);
+        expect(warning(el)).toBeNull();
+        expect(head(el).actions).toEqual(["Copy address"]);
         // Back: the phone and the team with it.
-        await until(() => rowEl(el, "On your phone") && rowEl(el, "Invite someone from the team"));
+        await until(() => cardUnder(el, "Use on another device"));
       },
       { here: { reach: true, way: "address", health: "address" } },
     ));
 
-  test("HTTPS waiting in the Tailscale network: said on its row, with Tailscale's page a button away", () => {
+  test("HTTPS waiting in the Tailscale network: said in the head, with Tailscale's page a button away", () => {
     const opened: string[] = [];
     return pane(
       "here",
       <Settings section="server" />,
-      (el) => rowEl(el, "ana-mac.tail1234.ts.net")?.querySelector(".ac-setrow__end button"),
+      (el) => warning(el),
       async (el) => {
-        expect(row(el, "ana-mac.tail1234.ts.net")?.line).toBe(
-          "Tailscale waits for HTTPS to be turned on in your network.",
-        );
+        expect(warning(el)).toBe("Tailscale waits for HTTPS to be turned on in your network.");
+        expect(head(el).actions).toEqual(["Open Tailscale's page"]);
         // Nothing that leads nowhere until then: no phone code, no invite.
-        expect(rowEl(el, "On your phone")).toBeUndefined();
-        expect(rowEl(el, "Invite someone from the team")).toBeUndefined();
+        expect(cardUnder(el, "Use on another device")).toBeUndefined();
         await act(async () => buttonIn(el, "Open Tailscale's page")?.click());
         await until(() => opened.length > 0);
         expect(opened).toEqual(["https"]);
@@ -569,48 +653,51 @@ describe("Settings › This computer › Server on this computer", () => {
     );
   });
 
-  test("Tailscale not connected here: only reach's row with its fix and its ⋯, no phone code or invite", () =>
+  test("Tailscale not connected here: the head says so with its fix, and no phone code or invite", () =>
     pane(
       "here",
       <Settings section="server" />,
-      (el) => rowEl(el, "ana-mac.tail1234.ts.net")?.querySelector(".ac-setrow__end button"),
+      (el) => warning(el),
       async (el) => {
-        expect(row(el, "ana-mac.tail1234.ts.net")?.line).toBe("Tailscale isn't connected on this Mac.");
-        expect(await rowMenu(rowEl(el, "ana-mac.tail1234.ts.net"))).toEqual(["Change", "Turn off"]);
-        expect(rowEl(el, "On your phone")).toBeUndefined();
-        expect(rowEl(el, "Invite someone from the team")).toBeUndefined();
+        expect(head(el)).toEqual({
+          title: "Running, but nobody outside reaches it",
+          address: "ana-mac.tail1234.ts.net",
+          line: "Tailscale isn't connected on this Mac. Change",
+          actions: ["Open Tailscale"],
+        });
         expect(el.querySelector(".dk-sx__qr")).toBeNull();
+        expect(cardUnder(el, "Use on another device")).toBeUndefined();
+        // Turning access off stays a menu away.
+        expect((await serverMenu(el)).map((m) => m.textContent)).toContain("Turn off access from other devices");
       },
       { here: { reach: true, health: "down" } },
     ));
 
-  test("Turn on opens the picker inline: an address checked by its form, then where it leads, then reach on", () =>
+  test("only here, the picker is the way on: an address checked by its form, then where it leads, then reach on", () =>
     pane(
       "here",
       <Settings section="server" />,
-      (el) => buttonIn(rowEl(el, "Only on this Mac") as HTMLElement, "Turn on"),
+      (el) => el.querySelector(".dk-sx__choose .dk-way"),
       async (el, host) => {
-        await act(async () => buttonIn(rowEl(el, "Only on this Mac") as HTMLElement, "Turn on")?.click());
-        await until(() => el.querySelector(".dk-sx__choose .dk-way"));
-        // Under the row, with no card: the two ways, then Cancel and Turn on.
-        expect(el.querySelector(".ac-setrow__under .dk-sx__choose")).not.toBeNull();
+        // Under the head, with no card of its own.
+        expect(el.querySelector('[data-focus="reach"] > .dk-sx__choose')).not.toBeNull();
         const acts = () => el.querySelector(".dk-sx__chooseacts") as HTMLElement;
-        expect([...acts().querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Cancel", "Turn on"]);
         await act(async () => (el.querySelector("#way-address") as HTMLElement).click());
         // Its form first: no app asked.
         await act(async () => typeInto(el.querySelector("#way-address-url"), "http://agentes.example.com"));
-        await act(async () => buttonIn(acts(), "Turn on")?.click());
+        await act(async () => buttonIn(acts(), "Turn on access")?.click());
         expect(el.querySelector(".ac-field__error")?.textContent).toBe("The address must start with https://");
         expect((await host.localServer()).reach).toBe(false);
         // An https origin: the app checks where it leads, and turns reach on through it.
         await act(async () => typeInto(el.querySelector("#way-address-url"), "https://Agentes.Example.com/"));
         expect(el.querySelector(".ac-field__error")).toBeNull();
-        await act(async () => buttonIn(acts(), "Turn on")?.click());
-        await until(() => rowEl(el, "agentes.example.com"), 5000);
+        await act(async () => buttonIn(acts(), "Turn on access")?.click());
+        await until(() => head(el).address === "agentes.example.com", 5000);
         const now = await host.localServer();
         expect(now.reach).toBe(true);
         expect(now.way).toEqual({ kind: "address", url: "https://agentes.example.com" });
         expect(el.querySelector(".dk-sx__choose")).toBeNull();
+        expect(head(el).title).toBe("Running");
       },
     ));
 
@@ -618,36 +705,83 @@ describe("Settings › This computer › Server on this computer", () => {
     pane(
       "here",
       <Settings section="server" />,
-      (el) => buttonIn(rowEl(el, "Only on this Mac") as HTMLElement, "Turn on"),
+      (el) => el.querySelector("#way-address"),
       async (el, host) => {
-        await act(async () => buttonIn(rowEl(el, "Only on this Mac") as HTMLElement, "Turn on")?.click());
-        await until(() => el.querySelector("#way-address"));
         await act(async () => (el.querySelector("#way-address") as HTMLElement).click());
         // Where the tunnel points, with Copy.
         expect(el.querySelector(".dk-way__tunnel")?.textContent).toContain("http://127.0.0.1:4310");
         await act(async () => typeInto(el.querySelector("#way-address-url"), "https://agentes.example.com"));
-        const acts = el.querySelector(".dk-sx__chooseacts") as HTMLElement;
-        await act(async () => buttonIn(acts, "Turn on")?.click());
+        await act(async () =>
+          buttonIn(el.querySelector(".dk-sx__chooseacts") as HTMLElement, "Turn on access")?.click(),
+        );
         await until(() => el.querySelector(".ac-field__error"), 5000);
         expect(el.querySelector(".ac-field__error")?.textContent).toBe(
           "We couldn't open it. Check that your tunnel is on and points to http://127.0.0.1:4310.",
         );
-        // Said once, under the field: not again as a row.
+        // Said once, under the field: not again in the head or as a row.
         expect(el.querySelector('.dk-sx [role="alert"].dk-fr__problem')).toBeNull();
+        expect(warning(el)).toBeNull();
         expect((await host.localServer()).reach).toBe(false);
-        // Cancel closes the picker; the row is as it was.
-        await act(async () => buttonIn(acts, "Cancel")?.click());
-        expect(el.querySelector(".dk-sx__choose")).toBeNull();
-        expect(row(el, "Only on this Mac")?.line).toBeNull();
+        // The picker stays, still the way on, and the head is as it was.
+        expect(pickerActs(el)).toEqual(["Turn on access"]);
+        expect(head(el).title).toBe("Running, only on this Mac");
       },
       { here: { addr: "unreachable" } },
+    ));
+
+  test("not starting: Start it, with its logs a button away, and no way in while it's down", () => {
+    const revealed: string[] = [];
+    return pane(
+      "here",
+      <Settings section="server" />,
+      (el) => head(el).title,
+      async (el) => {
+        expect(head(el)).toEqual({
+          title: "Not starting",
+          address: null,
+          line: "Start it again. If it keeps stopping, its logs say why.",
+          actions: ["Start it", "Show the logs"],
+        });
+        expect(primaries(el)).toEqual(["Start it"]);
+        expect(el.querySelector(".dk-sx__choose")).toBeNull();
+        expect(cardUnder(el, "Use on another device")).toBeUndefined();
+        await act(async () => buttonIn(el, "Show the logs")?.click());
+        await until(() => revealed.length > 0);
+        expect(revealed).toEqual(["/Users/voce/.agentes/logs"]);
+      },
+      {
+        here: { phase: "failing" },
+        host: (host) => {
+          host.revealFolder = async (dir) => {
+            revealed.push(dir);
+          };
+        },
+      },
+    );
+  });
+
+  test("stopped for now: who can't use it, and Start it beside it", () =>
+    pane(
+      "here",
+      <Settings section="server" />,
+      (el) => head(el).title,
+      (el) => {
+        expect(head(el)).toEqual({
+          title: "Stopped",
+          address: null,
+          line: "Nobody can use it until it starts again.",
+          actions: ["Start it"],
+        });
+        expect(el.querySelector(".dk-sx__choose")).toBeNull();
+      },
+      { here: { phase: "stopped" } },
     ));
 
   test("once erased, its section leaves the list and the first run opens on Run here's form", () =>
     pane(
       "here",
       <Settings section="server" />,
-      (el) => el.querySelector(".dk-pagelead .dk-sx__ok"),
+      (el) => head(el).title === "Running, only on this Mac",
       async (el, host) => {
         const erase = await eraseItem(el);
         expect(erase?.getAttribute("aria-disabled")).toBeNull();
@@ -666,7 +800,7 @@ describe("Settings › This computer › Server on this computer", () => {
     pane(
       "here",
       <Settings section="server" />,
-      (el) => el.querySelector(".dk-pagelead .dk-sx__ok"),
+      (el) => head(el).title === "Running, only on this Mac",
       async (el, host) => {
         const items = await serverMenu(el);
         expect(items.map((m) => m.textContent)).toContain("Stop running it here");
@@ -701,10 +835,15 @@ describe("Settings › This computer › Server on this computer", () => {
     pane(
       "here",
       <Settings section="server" />,
-      (el) => el.querySelector('.ac-dialog__acts button[aria-label="More options"]'),
+      (el) => el.querySelector('.ac-dialog__acts button[aria-label="More options"]') && head(el).title,
       async (el) => {
-        // Start it here in the heading, its menu holding what is left: erasing it.
-        expect(buttonIn(el.querySelector(".ac-dialog__acts") as HTMLElement, "Start it here")).toBeTruthy();
+        // Where its data is, Start it here beside it; its menu holding what is left: erasing it.
+        expect(head(el)).toEqual({
+          title: "Stopped",
+          address: null,
+          line: "Not running here. Its data is still in ~/.agentes.",
+          actions: ["Start it here"],
+        });
         expect(primaries(el)).toEqual(["Start it here"]);
         const items = await serverMenu(el);
         expect(items.map((m) => m.textContent)).toEqual(["Erase and start over"]);
@@ -737,7 +876,7 @@ describe("Settings › This computer › Server on this computer", () => {
     pane(
       "here",
       <Settings section="server" />,
-      (el) => el.querySelector(".dk-pagelead .dk-sx__ok"),
+      (el) => head(el).title === "Running, only on this Mac",
       async (el) => {
         const erase = await eraseItem(el);
         await act(async () => erase?.click());
@@ -772,6 +911,9 @@ describe("Settings › This computer › Server on this computer", () => {
       <Settings section="server" />,
       (el) => el.querySelector('.ac-dialog__acts button[aria-label="More options"]'),
       async (el) => {
+        // Its phase alone in the head meanwhile: nothing to press, no way in to choose.
+        expect(head(el)).toEqual({ title: "Updating", address: null, line: null, actions: [] });
+        expect(el.querySelector(".dk-sx__choose")).toBeNull();
         expect((await eraseItem(el))?.getAttribute("aria-disabled")).toBe("true");
       },
       { here: { phase: "updating" } },

@@ -56,6 +56,12 @@ export interface FakeRoom {
   walks?: Record<string, { to: string; ago: number }>;
   /** Agents someone stopped from speaking. */
   quiet?: string[];
+  /** Each turn of my microphone the app asked for, in order (filled in by the fake). */
+  mics?: boolean[];
+  /** Each device the app moved to, in order (filled in by the fake). */
+  devices?: string[];
+  /** The connection's round trip (ms); 42 when left out. */
+  rtt?: number;
   /** Who speaks now, said once the room is up (my own identity too): for the small window and my caption line. */
   speakingLater?: string[];
   /**
@@ -67,6 +73,11 @@ export interface FakeRoom {
   mutedByHost?: boolean;
   /** Camera backgrounds picked on this device, in order; `backgroundFails`: this browser can't run one. */
   backgrounds?: string[];
+  /** Previews of my camera open now (each a `<video>` shown it), and the cameras picked on this device, in order. */
+  previews?: HTMLVideoElement[];
+  /** How many times a preview was opened, closed ones included. */
+  previewsOpened?: number;
+  cameras?: string[];
   backgroundFails?: boolean;
 }
 
@@ -434,7 +445,13 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
     const volumes: Record<string, number> = {};
     fakeVolumes.set(api, volumes);
     return {
-      setMic: async () => {},
+      setMic: async (on) => {
+        room.mics = [...(room.mics ?? []), on];
+      },
+      setDevice: async (kind, id) => {
+        room.devices = [...(room.devices ?? []), `${kind}:${id ?? "system"}`];
+      },
+      rtt: async () => room.rtt ?? 42,
       // Mirrors the room: a camera turning on with a background this browser can't run comes on plain, said once.
       setCamera: async (next) => {
         if (next && room.backgroundFails && savedBackground().kind !== "off") on.backgroundFailed();
@@ -451,6 +468,16 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
       setBackground: async (b) => {
         if (room.backgroundFails && b.kind !== "off") throw new Error("not supported");
         room.backgrounds = [...(room.backgrounds ?? []), b.id];
+      },
+      previewCamera: async (el) => {
+        room.previews = [...(room.previews ?? []), el];
+        room.previewsOpened = (room.previewsOpened ?? 0) + 1;
+        return () => {
+          room.previews = (room.previews ?? []).filter((x) => x !== el);
+        };
+      },
+      setCameraDevice: async (deviceId) => {
+        room.cameras = [...(room.cameras ?? []), deviceId];
       },
       attachVideo: () => () => {},
       // The voice service turns it and every device hears the new attribute: here, at once.

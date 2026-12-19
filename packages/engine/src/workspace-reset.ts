@@ -258,6 +258,7 @@ export const RESET_ERASES = [
   "routine_hook_calls",
   "routine_hooks",
   "routine_runs",
+  "routine_scripts",
   "routines",
   "routing_decisions",
   "run_tool_tokens",
@@ -278,6 +279,9 @@ export const RESET_ERASES = [
   "video_requests",
   "voice_clips",
   "wiki_folder_audiences",
+  // Keep the team connector, but remove the schedule and comparisons so Git cannot repopulate the reset wiki.
+  "wiki_git_sync_files",
+  "wiki_git_syncs",
   "wiki_links",
   "wiki_page_reads",
   "wiki_page_versions",

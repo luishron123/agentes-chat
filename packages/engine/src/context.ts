@@ -1006,7 +1006,7 @@ export async function buildRunContext(
       : null;
   // What it asked people for and still stands, so it can take back what it no longer needs (`withdraw_request`).
   // This conversation's only, and like the hand-offs not for a routine's task nor between agents. Its approval cards
-  // are listed from the whole workspace, since it has no other way to see them.
+  // span ordinary conversations, while separate chats keep their own cards.
   const openRequests =
     options.toolsAvailable && !options.routine && !run.background && !isAgentOnlyDm(channel)
       ? Promise.all([

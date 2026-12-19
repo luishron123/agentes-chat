@@ -4,12 +4,14 @@ import { systemText } from "@agenteschat/providers";
 import {
   addChannelMember,
   createAgent,
+  createAgentConversation,
   createChannel,
   drainOutbox,
   insertMessage,
   MAX_OPEN_APPROVALS,
   NEW_AGENT_DEFAULTS,
   openApprovalsOf,
+  openDm,
   openRequestsBlock,
   postPersonMessage,
 } from "../src";
@@ -124,6 +126,28 @@ test("the agent reads its own pending cards workspace-wide, newest first; others
     ["Pay the example.com invoice", false],
     ["Send the sealed report", false],
   ]);
+});
+
+test("an agent's pending cards stay with the extra chat, even with the same agent and owner", async () => {
+  f = await setup();
+  const primary = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
+  const another = () =>
+    createAgentConversation(f, f.owner.id, f.org.id, {
+      agentId: f.agent.id,
+      requestId: crypto.randomUUID(),
+    });
+  const a = await another();
+  const b = await another();
+  await card(primary.id, "Primary", { hoursAgo: 4 });
+  await card(a.channelId, "First", { hoursAgo: 3 });
+  await card(f.general.id, "General", { hoursAgo: 2 });
+  // Newer unrelated cards must not push this chat's own request past the cap.
+  for (let i = 0; i < MAX_OPEN_APPROVALS + 1; i++) await card(b.channelId, "Second");
+  const titles = async (id: string) => (await openApprovalsOf(f.db, f.org.id, f.agent.id, id)).map((c) => c.title);
+  expect(await titles(a.channelId)).toEqual(["First"]);
+  expect(await titles(primary.id)).toEqual(["General", "Primary"]);
+  expect(await titles(f.general.id)).toEqual(["General", "Primary"]);
+  expect(await titles(b.channelId)).toEqual(Array(MAX_OPEN_APPROVALS + 1).fill("Second"));
 });
 
 test("past the cap the block says older cards wait too", async () => {

@@ -133,7 +133,7 @@ export const WITHDRAW_REQUEST_TOOL = "withdraw_request";
 export const WITHDRAW_RULE =
   "When the person picks another way, the need goes away, or you got what you needed another way, withdraw the request at once with `withdraw_request`: people stop waiting on it.";
 
-/** An approval card the agent asked for and nobody decided yet, anywhere in the workspace. */
+/** An approval card the agent asked for and nobody decided yet, in this conversation scope. */
 export interface OpenApproval {
   id: string;
   title: string;
@@ -156,7 +156,7 @@ export interface OpenApproval {
 export const MAX_OPEN_APPROVALS = 8;
 
 /**
- * The agent's own pending approval cards across the workspace, newest first: one statement on the approvals'
+ * The agent's own pending approval cards across ordinary rooms or inside one separate chat, newest first: one statement on the approvals'
  * `(org_id, status, created_at)` index. Whether each may be described here is decided in it too, for the few rows read.
  */
 export async function openApprovalsOf(
@@ -192,6 +192,11 @@ export async function openApprovalsOf(
         eq(approvals.orgId, orgId),
         eq(approvals.status, "pending"),
         eq(approvals.agentId, agentId),
+        // Apply the chat boundary before the limit and the audience check. Even the fact that a card
+        // is waiting belongs to that chat. Two ordinary rooms both have a null conversation id.
+        sql`exists (select 1 from ${channels} origin
+          where origin.id = ${channelId}::uuid and origin.org_id = ${approvals.orgId}
+            and origin.conversation_id is not distinct from ${channels.conversationId})`,
         gt(approvals.expiresAt, new Date()),
       ),
     )
@@ -222,7 +227,7 @@ export function openRequestsBlock(rows: OpenRequest[], cards: OpenApproval[] = [
       : []),
     ...(cards.length > 0
       ? [
-          "Your approval cards nobody decided yet, in the whole workspace, newest first. A person decides each on its card and it expires by itself: when someone asks about one, point to it instead of asking for the same action again.",
+          "Your approval cards nobody decided yet, newest first. A person decides each on its card and it expires by itself: when someone asks about one, point to it instead of asking for the same action again.",
           ...cards.slice(0, MAX_OPEN_APPROVALS).map((a) => openApprovalLine(a, now)),
           ...(cards.length > MAX_OPEN_APPROVALS ? ["- and older ones"] : []),
         ]

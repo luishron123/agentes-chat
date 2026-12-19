@@ -61,6 +61,10 @@ beforeAll(async () => {
   });
   callId = ((await started.json()) as { call: { id: string } }).call.id;
   await owner(`/api/app/organizations/${org.orgId}/calls/${callId}/agents`, { json: { agentId: org.agentId } });
+  await t.db
+    .update(schema.callParticipants)
+    .set({ state: "in", micOn: true, screenOn: true })
+    .where(and(eq(schema.callParticipants.callId, callId), eq(schema.callParticipants.kind, "person")));
 });
 afterAll(() => t.close());
 

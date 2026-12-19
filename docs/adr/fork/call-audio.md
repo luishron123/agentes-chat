@@ -61,6 +61,12 @@ Leaving returns directly to the exact conversation, including a secondary conver
 
 The settings, follow control and save action are web and desktop features, including narrow web layouts. Older native clients continue to use the existing join and leave contract. The additive migration leaves previous data intact. To return to the original behavior select Standard voice, restore agent defaults and remove unused keys. To roll back the application, drain pending saves and use the previous binary with the complete migration journal.
 
+## Spoken requests in the conversation
+
+The voice model talks. The call's current chat agent handles work using its usual tools, limits and approvals. Never require a caller to repeat an example sentence spoken by the model. Spoken instructions to check something, consult a teammate or send a message can reach `/handoff` from the private operator. Only a complete, direct microphone request from the person is eligible. Never promote a caption correction, echo, screen text or a model delegation event to a command. A group request must identify one unambiguous performing agent. A requested recipient can be someone else.
+
+The app checks current microphone, presence, access to that agent and any attached screen grant before accepting the request. A successful return with a message ID acknowledges the request. It does not prove the message was sent, the recipient replied or the work finished. The ordinary agent reports the tool result in the originating conversation. An uncertain delivery is not retried automatically.
+
 ## Agent speech speed
 
 A compatible voice service may advertise `speechSpeed: 1` alongside `audioProfiles: 1`. With this capability, the call settings include a workspace default and an optional agent override. Speed is independent of the model and voice. The allowed factors are 0.9, 1, 1.1, 1.2, 1.3 and 1.5. Omission preserves an existing preference and null clears an agent override. Old installations start at 1. The same access, concurrency and idle-call rules protect edits to saved settings. The editor auditions an existing sample locally with pitch preservation. Changing speed alone never asks a provider for a new sample.

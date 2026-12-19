@@ -5,6 +5,7 @@ import {
   applyVoiceEvents,
   CALL_ASK_GUIDANCE,
   type CallsEngine,
+  callMedia,
   createCallVoiceToolSource,
   createChannel,
   createJobHandlers,
@@ -72,10 +73,42 @@ async function callWithAgent(name: string) {
   const { call } = await startOrJoinCall(calls, f.owner.id, f.org.id, room.id);
   await inviteAgent(calls, f.owner.id, f.org.id, call.id, f.agent.id);
   await applyVoiceEvents(calls, [
+    {
+      id: `${name}-caller`,
+      type: "participant",
+      callId: call.id,
+      identity: `u:${f.owner.id}`,
+      joined: true,
+      at: new Date().toISOString(),
+    },
     { id: `${name}-in`, type: "agent_state", callId: call.id, agentId: f.agent.id, state: "joined", voice: "on" },
   ]);
+  await callMedia(calls, f.owner.id, f.org.id, call.id, { micOn: true, screenOn: false, cameraOn: false });
   return { room, call };
 }
+
+test("a late task after mute or departure cannot wake the agent, even with a saved call participant", async () => {
+  const { room, call } = await callWithAgent("asks-late");
+  const request = {
+    callId: call.id,
+    agentId: f.agent.id,
+    speaker: `u:${f.owner.id}`,
+    text: "Ask the editor for an update.",
+  };
+  await callMedia(calls, f.owner.id, f.org.id, call.id, { micOn: false, screenOn: false, cameraOn: false });
+  await expect(voiceHandoff(calls, request)).rejects.toMatchObject({ code: "call.speaker" });
+  await f.db
+    .update(schema.callParticipants)
+    .set({ state: "left", micOn: true })
+    .where(and(eq(schema.callParticipants.callId, call.id), eq(schema.callParticipants.userId, f.owner.id)));
+  await expect(voiceHandoff(calls, request)).rejects.toMatchObject({ code: "call.speaker" });
+  const notices = await f.db
+    .select({ meta: schema.messages.meta })
+    .from(schema.messages)
+    .where(eq(schema.messages.channelId, room.id));
+  expect(notices.some((row) => isAgentOnlyNotice(row.meta as Record<string, unknown>))).toBe(false);
+  await endCall(calls, call.id, "empty");
+});
 
 test("work asked out loud wakes the agent's own run for who said it, and nothing is posted as them", async () => {
   const { room, call } = await callWithAgent("asks-run");
@@ -111,6 +144,7 @@ test("work asked out loud wakes the agent's own run for who said it, and nothing
   expect(notice.text).toContain("[1:01] ");
   expect(notice.text).toContain(": Did the deploy go out?");
   expect(notice.text).toContain(CALL_ASK_GUIDANCE);
+  expect(CALL_ASK_GUIDANCE).toContain("wait for a receipt before saying anything was sent");
   // In a call the agent works as it would anywhere: only posting elsewhere waits for someone to ask.
   expect(CALL_ASK_GUIDANCE).toContain("Don't post in other conversations unless they asked for that.");
   expect(CALL_ASK_GUIDANCE).not.toMatch(/memories|tasks|message people/);

@@ -480,6 +480,7 @@ test("Live keeps the key at the gateway, forbids a channel hot mic and holds the
   );
   const voice = createFakeVoiceService({ audioProfiles: 1, liveSessions: 1 });
   voice.setAgentAnswer({ state: "joined" });
+  let instruction = "";
   let sessions = 0,
     closed = 0;
   const gateway = createModelGateway({
@@ -489,6 +490,7 @@ test("Live keeps the key at the gateway, forbids a channel hot mic and holds the
     keyWrappers: [f.keyWrapper],
     openLive: async (req) => {
       expect(req).toMatchObject({ voice: "tempo", eagerness: "high", apiKey: "local-call-test-key", group: true });
+      instruction = req.instructions;
       sessions++;
       return {
         sdp: "answer",
@@ -564,6 +566,8 @@ test("Live keeps the key at the gateway, forbids a channel hot mic and holds the
     await change({ action: "remove", provider: "openai", revision: v.revision });
     await another;
     expect(closed).toBe(2);
+    expect(instruction).not.toContain("crie uma tarefa");
+    expect(instruction).toContain("Never announce a handoff");
     expect(v.mode).toBe("standard");
     expect(await audio.profile(org, agentId)).toBeUndefined();
     await expect(voiceLive(calls, { ...offer, signal: new AbortController().signal }, ignore)).rejects.toMatchObject({

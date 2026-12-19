@@ -45,6 +45,17 @@ export const ptBR = {
     voiceId: "ID da voz da ElevenLabs",
     activate: "Usar {{model}}",
     standardInfo: "O modelo de respostas do espaço escreve. A voz local lê em voz alta.",
+    responseTiming: "Quando responder",
+    patient: "Esperar nas pausas",
+    balanced: "Equilibrado",
+    quick: "Responder mais cedo",
+    liveLimit: "Limite por agente na chamada",
+    liveCost: "US$ 0,05 por minuto ativo, mais US$ 0,02 com vídeo. Mínimo de 15 segundos por conexão.",
+    livePolicy:
+      "Usa a chave da OpenAI, que recebe fala, contexto e vídeo autorizado. Em grupo, só fala o agente escolhido na vez.",
+    liveDisclosure: "O GPT-Live recebe sua fala e o contexto. Vídeo ao vivo tem custo extra.",
+    liveScreen: "Enviar tela ao vivo ao GPT-Live",
+    liveCamera: "Enviar câmera ao vivo ao GPT-Live",
     liveInfo: "{{name}} recebe áudio, contexto e imagens da tela que você autorizar. Responde por voz e cobra por uso.",
     readInfo: "O modelo do espaço responde. A ElevenLabs recebe só o texto da resposta e cobra pela leitura.",
     localInfo:

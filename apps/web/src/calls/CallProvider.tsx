@@ -106,6 +106,7 @@ export interface CallsValue {
   toggleCamera(): void;
   toggleScreen(): void;
   setScreenFollow(on: boolean): Promise<void>;
+  setLiveVideo(source: "screen" | "camera" | null): Promise<void>;
   toggleCaptions(): void;
   /** Raises or lowers my hand for everyone in the call. */
   toggleHand(): void;
@@ -727,6 +728,10 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
       setScreenFollow: async (on) => {
         if (!media.current?.setScreenFollow) throw new Error("Unsupported screen control");
         await media.current.setScreenFollow(on);
+      },
+      setLiveVideo: async (source) => {
+        if (!media.current?.setLiveVideo) throw new Error("Unsupported video control");
+        await media.current.setLiveVideo(source);
       },
       toggleCaptions: () => store.set((s) => ({ captionsOn: !s.captionsOn })),
       toggleHand: () => {

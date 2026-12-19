@@ -140,6 +140,22 @@ export const SharedScreenControls: StoryObj = {
   tags: ["phone-widths"],
 };
 
+export const LiveVideoControls: StoryObj = {
+  ...screen(ENG, {
+    state: (s: FakeState) => {
+      const person = `u:${s.me?.user.id}`;
+      const state = standup({ screens: [person], camera: [person] })(s);
+      if (state.voiceCalls) {
+        state.voiceCalls.agentVoice = "live";
+        state.voiceCalls.support = { providers: ["live"], speechSpeed: true, liveSessions: true };
+      }
+      return state;
+    },
+    play: async () => press("Join"),
+  }),
+  tags: ["phone-widths", "long-text"],
+};
+
 export const ReturnedToChat: StoryObj = screen(ENG, {
   state: standup(speaking),
   play: async () => {

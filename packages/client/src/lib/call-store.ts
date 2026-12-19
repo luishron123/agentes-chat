@@ -28,6 +28,8 @@ export interface CallMember {
   screenOn: boolean;
   /** Only while this person's publication is explicitly shared with the assistants for each turn. */
   followingScreen?: boolean;
+  /** Only for the current, explicitly shared track. A device toggle by itself never grants access. */
+  liveVideo?: "screen" | "camera";
   audioProvider?: CallAudioProvider;
   /** Set only by agents on rooms supporting live tempo changes. Never local playback of people. */
   speechSpeed?: { value: CallSpeechSpeed; saved: CallSpeechSpeed; revision: string };

@@ -45,6 +45,17 @@ export const en = {
     voiceId: "ElevenLabs voice ID",
     activate: "Use {{model}}",
     standardInfo: "The workspace model writes the answer. The server reads it aloud.",
+    responseTiming: "When to respond",
+    patient: "Wait through pauses",
+    balanced: "Balanced",
+    quick: "Respond sooner",
+    liveLimit: "Limit per agent per call",
+    liveCost: "US$0.05 per active minute, plus US$0.02 for video. Minimum 15 seconds per connection.",
+    livePolicy:
+      "Uses the OpenAI key. OpenAI receives speech, context and video you allow. In groups, only the selected agent replies.",
+    liveDisclosure: "GPT-Live receives speech and context. Live video costs extra.",
+    liveScreen: "Send live screen to GPT-Live",
+    liveCamera: "Send live camera to GPT-Live",
     liveInfo:
       "{{name}} receives audio, context and any screen images you authorize. It replies by voice and charges for usage.",
     readInfo: "The workspace model replies. ElevenLabs only receives the reply text and charges for speech.",

@@ -104,6 +104,36 @@
   "callAudio.standardInfo": {
     "value": "The workspace model writes the answer. The server reads it aloud."
   },
+  "callAudio.responseTiming": {
+    "value": "When to respond"
+  },
+  "callAudio.patient": {
+    "value": "Wait through pauses"
+  },
+  "callAudio.balanced": {
+    "value": "Balanced"
+  },
+  "callAudio.quick": {
+    "value": "Respond sooner"
+  },
+  "callAudio.liveLimit": {
+    "value": "Limit per agent per call"
+  },
+  "callAudio.liveCost": {
+    "value": "US$0.05 per active minute, plus US$0.02 for video. Minimum 15 seconds per connection."
+  },
+  "callAudio.livePolicy": {
+    "value": "Uses the OpenAI key. OpenAI receives speech, context and video you allow. In groups, only the selected agent replies."
+  },
+  "callAudio.liveDisclosure": {
+    "value": "GPT-Live receives speech and context. Live video costs extra."
+  },
+  "callAudio.liveScreen": {
+    "value": "Send live screen to GPT-Live"
+  },
+  "callAudio.liveCamera": {
+    "value": "Send live camera to GPT-Live"
+  },
   "callAudio.liveInfo": {
     "value": "{{name}} receives audio, context and any screen images you authorize. It replies by voice and charges for usage."
   },

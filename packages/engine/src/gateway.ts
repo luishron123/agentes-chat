@@ -35,6 +35,7 @@ import {
   keyCheckRequest,
   keyFailureWords,
   keyRefusalOf,
+  type LiveOffer,
   listedProviderOf,
   looksLikeImageModel,
   MAX_IMAGE_PROMPT_CHARS,
@@ -51,6 +52,7 @@ import {
   maxVideoCostNanoUsd,
   modelInfo,
   modelProvider,
+  openCallLive,
   openRouterListed,
   outputCapRefusal,
   outputTokensWithin,
@@ -111,6 +113,7 @@ const voiceScope = (call: VoiceTurn) =>
 export interface ModelGatewayDeps {
   callAudio?: typeof streamCallAudio;
   voiceSample?: typeof callVoiceSample;
+  openLive?: typeof openCallLive;
   callConnections?: ReturnType<typeof createCallConnections>;
   db: Database;
   /** Current wrapper first, then legacy ones (rotation). */
@@ -1601,12 +1604,48 @@ export function createModelGateway(deps: ModelGatewayDeps) {
     async prepareVoice(settings: CallAudioSettings, call: VoiceTurn & { callId: string; speaker: string }) {
       const { orgId, agentId, profile } = call;
       const provider = profile.provider;
-      if (provider === "elevenlabs") return;
+      if (provider === "elevenlabs" || provider === "live") return;
       await assertCanWork(db, orgId, agentId);
       const { signal, release } = settings.watch(orgId, provider, call.signal);
       try {
         const credentials = await settings.resolve(orgId, agentId, profile);
         await voiceConnections.prepare(voiceScope(call), provider, credentials.apiKey, signal);
+      } finally {
+        release();
+      }
+    },
+
+    /** Keep ownership of the provider session while the authenticated operator streams media. The existing
+     * idempotent speech events report elapsed voice and video cost, including on interrupted sessions. */
+    async liveVoice(
+      settings: CallAudioSettings,
+      call: VoiceTurn,
+      offer: LiveOffer,
+      connected: (sdp: string, seconds: number, signal: AbortSignal) => Promise<void>,
+    ) {
+      const { orgId, agentId, profile } = call;
+      if (profile.provider !== "live") throw new ValidationError("Invalid call profile");
+      await assertCanWork(db, orgId, agentId);
+      const { signal, release } = settings.watch(orgId, "live", call.signal);
+      try {
+        const { apiKey, voice, live } = await settings.resolve(orgId, agentId, profile);
+        if (!live) throw new ValidationError("Incomplete live profile");
+        signal.throwIfAborted();
+        const peer = await (deps.openLive ?? openCallLive)({
+          ...offer,
+          voice,
+          apiKey,
+          signal,
+          eagerness: live.eagerness,
+        }).catch(() => {
+          throw new ConflictError("Live voice unavailable", "call.unavailable");
+        });
+        try {
+          const seconds = live.minutes * 60;
+          await connected(peer.sdp, seconds, AbortSignal.any([signal, AbortSignal.timeout(seconds * 1000)]));
+        } finally {
+          await peer.close();
+        }
       } finally {
         release();
       }
@@ -1645,7 +1684,7 @@ export function createModelGateway(deps: ModelGatewayDeps) {
           await this.recordExternalUsage({
             orgId,
             kind: "voice",
-            provider,
+            provider: provider === "live" ? "openai" : provider,
             model: CALL_AUDIO_MODELS[provider],
             ...reported,
           });
@@ -1672,7 +1711,7 @@ export function createModelGateway(deps: ModelGatewayDeps) {
         let request: CallAudioRequest;
         if (provider === "elevenlabs" && "text" in content)
           request = { provider, ...credentials, signal, text: content.text };
-        else if (provider !== "elevenlabs" && "pcm16" in content)
+        else if ((provider === "openai" || provider === "gemini") && "pcm16" in content)
           request = { provider, ...credentials, signal, ...content };
         else throw new ValidationError("Invalid call audio");
         signal?.throwIfAborted();
@@ -1696,7 +1735,7 @@ export function createModelGateway(deps: ModelGatewayDeps) {
             orgId,
             agentId,
             kind: "voice",
-            provider,
+            provider: provider === "live" ? "openai" : provider,
             model: CALL_AUDIO_MODELS[provider],
             ...reported,
           });

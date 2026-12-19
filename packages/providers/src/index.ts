@@ -10,6 +10,7 @@ import type { ModelProvider } from "./types";
 export * from "./anthropic";
 export * from "./call-audio";
 export * from "./call-audio-usage";
+export * from "./call-live";
 export * from "./call-voices";
 export * from "./catalog";
 export * from "./commandcode";

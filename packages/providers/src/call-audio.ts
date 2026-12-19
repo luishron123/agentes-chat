@@ -1,4 +1,5 @@
 import { type CallAudioUsage, elevenUsage, geminiLiveUsage, realtimeUsage } from "./call-audio-usage";
+import { sampleCallLive } from "./call-live";
 import { CALL_AUDIO_MODELS, type CallAudioProvider, isCallVoice } from "./call-voices";
 
 export type CallAudioRequest = {
@@ -426,7 +427,8 @@ export async function callVoiceSample(
   };
   try {
     signal.throwIfAborted();
-    if (provider === "elevenlabs") await synthesize({ provider, apiKey, voice, text }, sink, signal, net);
+    if (provider === "live") await sampleCallLive(apiKey, voice, text, signal, sink, net);
+    else if (provider === "elevenlabs") await synthesize({ provider, apiKey, voice, text }, sink, signal, net);
     else
       await speak(
         {

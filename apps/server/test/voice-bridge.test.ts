@@ -37,6 +37,7 @@ const WHO_PICKS: Record<string, string> = {
   "Tá, Dev, você consegue compartilhar a tela aí?": "Dev",
   "o Dev me mandou mensagem no privado": "nobody",
   "Bom dia, pessoal!": "everyone",
+  "Todos respondam em ordem": "everyone",
 };
 
 beforeAll(async () => {
@@ -467,7 +468,9 @@ test("who answers a turn: the router's judge, when chosen, picks among the agent
   expect(picks.at(-1)).toMatchObject({ callId, answer: [], reason: expect.stringMatching(/^nobody /) });
   expect(typeof picks.at(-1)?.ms).toBe("number");
   expect(JSON.stringify(picks)).not.toContain("privado");
-  expect(await answer("Bom dia, pessoal!")).toEqual([org.agentId, other]);
+  // Even a broad "everyone" prediction is limited to one for a greeting. Only a requested round gets both.
+  expect(await answer("Bom dia, pessoal!")).toEqual([org.agentId]);
+  expect(await answer("Todos respondam em ordem")).toEqual([org.agentId, other]);
   expect(t.engine.calls?.whoModel).toBe("router");
   // The router's calibrated judge decides, for the workspace and the agent expected to answer, and waits up to 1.4 s.
   expect(whoAsked[0]).toMatchObject({
@@ -514,6 +517,27 @@ test("audio accepts only the private voice token, validates modality and refuses
     expect((await call(prepare, VOICE, { json: { ...standby, ...extra } })).status).toBe(400);
   }
   expect((await call(prepare, VOICE, { json: standby })).status).toBe(403);
+  const live = `${VOICE_PREFIX}/audio/live`;
+  const offer = {
+    ...standby,
+    profile: { provider: "live", revision: crypto.randomUUID() },
+    group: false,
+    messages: [],
+    system: "",
+    sdp: "v=0",
+  };
+  for (const token of [null, OPERATOR, SURFACE]) expect((await call(live, token, { json: offer })).status).toBe(401);
+  for (const extra of [
+    { url: "https://example.com" },
+    { apiKey: "test" },
+    { speaker: "a:agent" },
+    { audio: "AAAA" },
+    { store: true },
+    { group: "true" },
+    { sdp: `v=0${"a".repeat(48000)}` },
+  ])
+    expect((await call(live, VOICE, { json: { ...offer, ...extra } })).status).toBe(400);
+  expect((await call(live, VOICE, { json: offer })).status).toBe(403);
   const json = {
     callId,
     agentId: org.agentId,

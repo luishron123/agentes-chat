@@ -206,7 +206,9 @@ export const VoiceEvents = z.object({ events: z.array(VoiceEventSchema).max(200)
 
 export const VoiceOk = z.object({ ok: z.literal(true) }).openapi("VoiceOk");
 
-const AudioProfile = z.object({ provider: z.enum(["gemini", "openai", "elevenlabs"]), revision: z.uuid() }).strict();
+const AudioProfile = z
+  .object({ provider: z.enum(["gemini", "openai", "live", "elevenlabs"]), revision: z.uuid() })
+  .strict();
 export const VoiceContext = z
   .object({
     audio: AudioProfile.optional(),
@@ -287,6 +289,17 @@ export const VoiceReply = z
       .openapi({ description: "The person whose turn this answers: the turn's date and time are in their zone." }),
   })
   .openapi("VoiceReply");
+
+export const VoiceLive = VoiceReply.pick({ callId: true, agentId: true, system: true, notes: true })
+  .extend({
+    profile: AudioProfile.extend({ provider: z.literal("live") }),
+    speaker: z.string().regex(/^u:[A-Za-z0-9_-]{1,64}$/),
+    group: z.boolean(),
+    messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(4000) })).max(16),
+    sdp: z.string().startsWith("v=0").max(48_000),
+  })
+  .strict()
+  .openapi("VoiceLive");
 
 export const VoicePrepare = z
   .object({

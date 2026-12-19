@@ -11,6 +11,7 @@ import {
   streamCallAudio,
 } from "../src/call-audio";
 import { type CallAudioUsage, elevenUsage, geminiLiveUsage, realtimeUsage } from "../src/call-audio-usage";
+import { openCallLive } from "../src/call-live";
 import { CALL_AUDIO_MODELS } from "../src/call-voices";
 
 const apiKey = "synthetic-voice-credential";
@@ -386,5 +387,135 @@ test("the last audible exchange survives a correction without replaying the ques
     expect(payload).not.toContain("x".repeat(10000));
     expect(payload).toContain("Why does the sky look blue?");
     expect(f.closed()).toBe(1);
+  }
+});
+
+const liveSDP = [
+  "v=0",
+  "o=- 1 1 IN IP4 192.0.2.7",
+  "m=audio 1234 RTP/AVP 96",
+  "c=IN IP4 192.0.2.7",
+  "a=candidate:1 1 UDP 123 192.0.2.7 1234 typ host",
+  "a=end-of-candidates",
+  "m=video 1234 UDP/TLS/RTP/SAVPF 97",
+  "a=rtpmap:97 H264/90000",
+  "m=application 1234 UDP/DTLS/SCTP webrtc-datachannel",
+  "",
+].join("\r\n");
+const offer = {
+  apiKey,
+  voice: "bossa",
+  eagerness: "low" as const,
+  signal: new AbortController().signal,
+  sdp: liveSDP,
+  group: false,
+  instructions: "Keep answers short",
+  history: [
+    { role: "user" as const, content: "One" },
+    { role: "assistant" as const, content: "Two" },
+  ],
+};
+
+test("GPT-Live uses a fixed OpenAI origin, private offer, explicit startup controls and one independent hangup", async () => {
+  for (const group of [false, true]) {
+    const requests: { url: string; args: RequestInit }[] = [];
+    const c = new AbortController();
+    const peer = await openCallLive({ ...offer, group, signal: c.signal }, (async (url: string, args: RequestInit) => {
+      requests.push({ url, args });
+      return requests.length === 1
+        ? Response.json(
+            { session: { id: "fake_session" }, transport: { type: "webrtc", sdp: liveSDP } },
+            { status: 201 },
+          )
+        : new Response(null, { status: 204 });
+    }) as typeof fetch);
+    expect(Object.keys(peer).sort()).toEqual(["close", "sdp"]);
+    const start = requests[0];
+    if (!start) throw new Error("No request");
+    expect(start.url).toBe("https://api.openai.com/v1/live/sessions");
+    expect(start.args).toMatchObject({
+      method: "POST",
+      redirect: "error",
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    const body = JSON.parse(String(start.args.body));
+    expect(body.transport.sdp).not.toContain("192.0.2.7");
+    expect(body.transport.sdp).not.toContain("candidate");
+    expect(body.transport.sdp).toContain("m=video 9 ");
+    expect(body.session).toMatchObject({
+      model: "gpt-live-1.2",
+      store: false,
+      delegation: { type: "client" },
+      audio: { output: { voice: "bossa" } },
+      speech_eagerness: "low",
+      input: [
+        { role: "user", content: [{ type: "input_text", text: "One" }] },
+        { role: "assistant", content: [{ type: "output_text", text: "Two" }] },
+      ],
+    });
+    if (group) expect(body.session.wake_policy).toBeUndefined();
+    else expect(body.session.wake_policy).toEqual({ type: "speech" });
+    expect(JSON.stringify(body)).not.toContain(apiKey);
+    c.abort();
+    await Promise.all([peer.close(), peer.close()]);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]?.url).toBe("https://api.openai.com/v1/live/sessions/fake_session/hangup");
+    expect(requests[1]?.args.signal?.aborted).toBe(false);
+  }
+});
+
+test("Live refuses invalid or cancelled sessions and never reflects provider content or follows a server URL", async () => {
+  const urls: string[] = [];
+  const post = (async (url: string) => {
+    urls.push(url);
+    return Response.json({ session: { id: "example" }, transport: { type: "webrtc", sdp: "v=0" } }, { status: 201 });
+  }) as typeof fetch;
+  for (const input of [
+    { ...offer, voice: "unknown" },
+    { ...offer, sdp: "v=0" },
+    { ...offer, signal: AbortSignal.abort() },
+  ])
+    await expect(openCallLive(input, post)).rejects.toThrow();
+  expect(urls).toHaveLength(0);
+  await expect(openCallLive(offer, post)).rejects.toThrow("Live voice unavailable");
+  expect(urls).toHaveLength(2);
+  expect(urls[1]).toEndWith("/example/hangup");
+  for (const status of [201, 302, 401, 429, 500]) {
+    const refuse = (async (url: string) => {
+      urls.push(url);
+      return Response.json({ session: { id: "../bad" }, error: { message: apiKey } }, { status });
+    }) as typeof fetch;
+    await expect(openCallLive(offer, refuse)).rejects.toThrow("Live voice unavailable");
+  }
+  expect(urls.slice(2)).toEqual(Array(5).fill("https://api.openai.com/v1/live/sessions"));
+});
+
+test("Live preview uses one fixed line without a mic, returns only audible PCM and reports final duration once", async () => {
+  for (const loud of [true, false]) {
+    const f = fake();
+    const sample = callVoiceSample(
+      { provider: "live", voice: "tempo", apiKey, lang: "pt", signal: new AbortController().signal },
+      f.sink.usage,
+      f.net,
+    );
+    f.ws.onopen?.(new Event("open"));
+    expect(f.requests).toEqual([
+      { url: "wss://api.openai.com/v1/live/sessions", headers: { Authorization: `Bearer ${apiKey}` } },
+    ]);
+    expect(f.sent[0]).toMatchObject({
+      type: "session.start",
+      session: { model: "gpt-live-1.2", store: false, audio: { output: { voice: "tempo" } } },
+    });
+    f.message({ type: "session.started" });
+    expect(f.sent[1]).toMatchObject({ type: "session.thinking.append" });
+    expect(JSON.stringify(f.sent)).not.toContain(apiKey);
+    const delta = Buffer.alloc(48_000, loud ? 11 : 0).toString("base64");
+    for (let i = 0; i < 10; i++) f.message({ type: "session.output_audio.delta", delta });
+    expect(f.sent.at(-1)).toEqual({ type: "session.close" });
+    f.message({ type: "session.closed", usage: { seconds: 12 }, reason: "close_requested" });
+    if (loud) expect(Buffer.from(await sample, "base64")).toHaveLength(480044);
+    else await expect(sample).rejects.toThrow();
+    expect(f.closed()).toBe(1);
+    expect(f.usage).toEqual([{ inputTokens: 0, outputTokens: 0, costNanoUsd: 10_000_000 }]);
   }
 });

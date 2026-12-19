@@ -12,6 +12,7 @@ import {
   voiceContext,
   voiceControl,
   voiceHandoff,
+  voiceLive,
   voiceReply,
   voiceWho,
 } from "@agenteschat/engine";
@@ -26,6 +27,7 @@ import {
   VoiceControl,
   VoiceEvents,
   VoiceHandoff,
+  VoiceLive,
   VoiceOk,
   VoicePosted,
   VoicePrepare,
@@ -150,6 +152,28 @@ export function createVoiceBridgeApp(calls: CallsEngine, token: string, version:
       const input = c.req.valid("json");
       return (await replyStream(c.req.raw.signal, (signal, line) =>
         voiceReply(calls, { ...input, signal }, (delta) => line({ delta })),
+      )) as never;
+    },
+  );
+
+  api.openapi(
+    createRoute({
+      method: "post",
+      path: "/audio/live",
+      tags,
+      summary: "Authorize a single WebRTC speaker for this call",
+      description:
+        "Private NDJSON. First line includes the SDP answer and the agent's time limit in seconds. Each line grants a short lease and indicates the speaker's published video sources. The operator also needs explicit per-track consent. Close all media on timeout, revocation or disconnect.",
+      request: { body: body(VoiceLive) },
+      responses: {
+        200: { description: "NDJSON lease", content: { "application/x-ndjson": { schema: z.string() } } },
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const input = c.req.valid("json");
+      return (await replyStream(c.req.raw.signal, (signal, line) =>
+        voiceLive(calls, { ...input, signal }, line),
       )) as never;
     },
   );

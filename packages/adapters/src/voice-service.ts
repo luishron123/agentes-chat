@@ -15,6 +15,8 @@ export type VoiceServiceConfig = {
   audioProfiles?: 1;
   /** Supports an agent's saved tempo and room-only overrides on outgoing speech. */
   speechSpeed?: 1;
+  /** Operator can mediate a single GPT-Live connection, time limits and per-publication video consent. */
+  liveSessions?: 1;
   /** Public display names only. Never endpoints, identifiers of people or keys. */
   transcriptionModel?: string;
   speechModel?: string;

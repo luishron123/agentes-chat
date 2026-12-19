@@ -872,11 +872,14 @@ jobs:
           fi
           previous="$RUNNER_TEMP/previous-code"
           mkdir -p "$previous"
-          git archive "$COMPAT_REVISION" apps/server/src apps/server/runner packages | tar -x -C "$previous"
-          mounts=()
-          for sub in apps/server/src apps/server/runner packages/*/src; do
-            if [ -d "$previous/$sub" ]; then mounts+=(-v "$previous/$sub:/app/$sub:ro"); fi
-          done
+          # Keep the previous manifest, lockfile, dependencies and build as a unit. Mounting just
+          # its sources into the new image breaks when a dependency has since been removed.
+          git archive "$COMPAT_REVISION" | tar -x -C "$previous"
+          journal=packages/db/migrations/meta/_journal.json
+          jq -e --slurpfile old "$previous/$journal" '.entries[:($old[0].entries | length)] == $old[0].entries' "$journal"
+          git diff --exit-code --diff-filter=DMRT "$COMPAT_REVISION" HEAD -- 'packages/db/migrations/*.sql'
+          cp -R packages/db/migrations/. "$previous/packages/db/migrations/"
+          docker buildx build --load --label "org.opencontainers.image.revision=$COMPAT_REVISION" -t agentes:compat "$previous"
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select is_nullable from information_schema.columns where table_name='usage_records' and column_name='cost_estimated'" | grep -x NO
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready from pg_index where indexrelid=to_regclass('public.agent_works_handed_thread_id_channel_id_index')" | grep -x t
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from pg_index where indexrelid in (to_regclass('public.search_documents_fold_tsv_idx'), to_regclass('public.search_documents_fold_pending_idx')) and indisvalid and indisready" | grep -x 2
@@ -895,21 +898,24 @@ jobs:
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.tables where table_schema='public' and table_name in ('browser_proxies','browser_proxy_bindings','call_audio_settings','call_saves','routine_scripts','wiki_git_syncs','wiki_git_sync_files')" | grep -x 7
           docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and (table_name,column_name) in (('agents','share_office'),('call_recordings','started_by_agent_id'),('skills','scope_version'),('skills','scope_changed_at'))" | grep -x 4
           docker compose stop agentes
-          docker compose run --no-deps -d --name previous --service-ports "${mounts[@]}" agentes
+          AGENTES_IMAGE=agentes:compat docker compose run --no-deps --pull never -d --name previous --service-ports agentes
+          test "$(docker inspect previous --format '{{.Image}}')" = "$(docker image inspect agentes:compat --format '{{.Id}}')"
           wait_for_app() {
             for _ in $(seq 60); do
-              if curl -fs --max-time 5 "$URL/api/health" -o health.json && jq -e '.database == "ok" and .status == "ok"' health.json; then
+              if curl -fs --max-time 5 "$URL/api/health" -o health.json &&
+                jq -e --arg v "$1" '.database == "ok" and .status == "ok" and .version == $v' health.json; then
                 return 0
               fi
               sleep 2
             done
+            docker inspect previous --format '{{.State.Status}} ({{.State.ExitCode}})'
             return 1
           }
-          wait_for_app
+          wait_for_app "$(jq -r .version "$previous/apps/server/package.json")"
           curl -fs -b cookies.txt "$URL/api/app/me" | jq -e '.organizations | length == 1'
           docker stop previous
           docker compose start agentes
-          wait_for_app
+          wait_for_app "$(jq -r .version apps/server/package.json)"
           curl -fs -b cookies.txt "$URL/api/app/me" | jq -e '.organizations | length == 1'
       # Export the original image, never a running container or its test data. No registry credentials required.
       - name: Export the tested Linux image and checksum

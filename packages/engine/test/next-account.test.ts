@@ -10,6 +10,7 @@ import {
   type BrainTurn,
   clearPlanLimits,
   createAgent,
+  createAgentConversation,
   createAgentRuns,
   createJobHandlers,
   createRoutine,
@@ -17,7 +18,9 @@ import {
   drainOutbox,
   enqueue,
   executeToolForRun,
+  getApproval,
   insertMessage,
+  listAgentConversations,
   listMessages,
   listRuns,
   type MachineStatus,
@@ -1912,6 +1915,70 @@ test("a run for someone its account doesn't answer asks the plan's owner where t
   // Once: the plan still answers only its owner, so Walter's next ask asks again.
   const [row] = await fx.db.select().from(schema.machineAccounts).where(eq(schema.machineAccounts.id, OWN1));
   expect(row?.replyMode).toBe("owner");
+});
+
+test("a named DM can ask for a plan without sharing history or allowing a second run on one grant", async () => {
+  const { fx, walter } = await world({ audienceMode: "everyone" });
+  const { brain, seen } = scripted(() => answers);
+  const handlers = handlersWith(fx, brain);
+  const open = () =>
+    createAgentConversation(fx, walter.id, fx.org.id, { agentId: fx.agent.id, requestId: crypto.randomUUID() });
+  const first = await open();
+  const other = await open();
+  const send = async (channelId: string) => {
+    await postPersonMessage(fx, walter.id, fx.org.id, channelId, { body: "Check the report." });
+    await drainOutbox(fx.db, handlers);
+    const run = (await runs(fx)).find((r) => r.channelId === channelId);
+    if (!run) throw new Error("Missing DM run");
+    expect(run.status).toBe("waiting_approval");
+    const [ask] = await planAsks(fx, run.id);
+    if (!ask?.runId) throw new Error("Missing plan request");
+    expect(ask).toMatchObject({ channelId, requestedByUserId: walter.id, status: "pending" });
+    return { ...ask, runId: ask.runId };
+  };
+  const ask = await send(first.channelId);
+  const second = await send(other.channelId);
+  expect(seen).toHaveLength(0);
+  expect((await listAgentConversations(fx.db, walter.id, fx.org.id)).length).toBe(2);
+  await expect(listMessages(fx.db, fx.owner.id, fx.org.id, first.channelId)).rejects.toThrow();
+  const decision = await getApproval(fx.db, fx.owner.id, fx.org.id, ask.id);
+  expect(decision).toMatchObject({ canDecide: true, trigger: null });
+  expect(JSON.stringify(decision)).not.toContain("Check the report.");
+  await expect(decideApproval(fx, walter.id, fx.org.id, ask.id, { decision: "approve" })).rejects.toMatchObject({
+    name: "ForbiddenError",
+  });
+  await decideApproval(fx, fx.owner.id, fx.org.id, ask.id, { decision: "approve" });
+  await drainOutbox(fx.db, handlers);
+  expect(seen.map((t) => t.channelId)).toEqual([first.channelId]);
+  expect((await runById(fx, second.runId))?.status).toBe("waiting_approval");
+  expect(
+    (await listMessages(fx.db, walter.id, fx.org.id, first.channelId)).some((m) => m.meta.approvalId === ask.id),
+  ).toBe(true);
+  await decideApproval(fx, fx.owner.id, fx.org.id, second.id, { decision: "refuse" });
+  await drainOutbox(fx.db, handlers);
+  expect(seen).toHaveLength(1);
+  await fx.db.update(schema.agents).set({ audienceMode: "owner" }).where(eq(schema.agents.id, fx.agent.id));
+  await expect(open()).rejects.toThrow();
+  await expect(listMessages(fx.db, walter.id, fx.org.id, first.channelId)).rejects.toThrow();
+  expect(await listAgentConversations(fx.db, walter.id, fx.org.id)).toHaveLength(0);
+}, 30000);
+
+test("a named DM uses its requester's eligible plan before asking the agent's owner", async () => {
+  const { fx, walter, account } = await world({ audienceMode: "everyone" });
+  await account(WALTER_ONLY, walter.id);
+  const { channelId } = await createAgentConversation(fx, walter.id, fx.org.id, {
+    agentId: fx.agent.id,
+    requestId: crypto.randomUUID(),
+  });
+  const { brain, seen } = scripted(() => answers);
+  await postPersonMessage(fx, walter.id, fx.org.id, channelId, { body: "Check the report." });
+  await drainOutbox(fx.db, handlersWith(fx, brain));
+  expect(seen.map((t) => t.channelId)).toEqual([channelId]);
+  const run = (await runs(fx)).find((r) => r.channelId === channelId);
+  if (!run) throw new Error("Missing DM run");
+  expect(run.status).toBe("done");
+  expect(moveOf(await runById(fx, run.id))).toMatchObject({ to: WALTER_ONLY, lentBy: walter.id });
+  expect(await planAsks(fx, run.id)).toEqual([]);
 });
 
 test("a refused plan ask ends the run on that cause, never asking again", async () => {

@@ -14,7 +14,7 @@ export function conversationReaderSql(alias: string, user: SQL, resource: "chat"
     and (${c}.conversation_trashed_at is null ${resource === "drive" ? sql`or ${c}.deleted_at is not null` : sql``})
     and exists (select 1 from ${channelMembers} participant join ${agents} bot on bot.id = participant.agent_id
       where participant.channel_id = ${c}.id and bot.org_id = ${c}.org_id
-        and bot.archived_at is null and ${audienceSql("bot", sql`(${user})::text`)})))`;
+        and bot.archived_at is null and ${audienceSql("bot", sql`(${user})::text`, { plan: false })})))`;
 }
 
 /** Only the run, never a tool argument or the currently selected chat, determines where a helper works. */

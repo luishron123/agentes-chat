@@ -66,7 +66,9 @@ export function waitingAway(
       (!context || item.asker?.type !== "agent" || !context.agents.has(item.asker.id) || !BAR_KINDS[item.kind])
     )
       return;
-    if (origin !== channelId && !context?.channels.has(origin)) return;
+    // Only regular member channels and primary DMs participate in cross-chat requests. A named
+    // conversation is absent from that directory and keeps its own cards, including its threads.
+    if (origin !== channelId && (!context?.channels.has(channelId) || !context.channels.has(origin))) return;
     cards.set(messageId, {
       ...item,
       source: { ...item.source, channelId: origin },

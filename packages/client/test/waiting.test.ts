@@ -77,6 +77,28 @@ test("a channel includes its agents, a thread only its participants and worker, 
   expect([...involved]).toEqual(["a1", "a3", "a4"]);
 });
 
+test("separate conversations keep their own pending cards and questions in both directions", () => {
+  const approvals = [
+    approval("channel", { messageId: "channel-card" }),
+    approval("primary", { channelId: "my-dm", messageId: "primary-card" }),
+    approval("one", { channelId: "chat-a", messageId: "one-card" }),
+    approval("two", { channelId: "chat-b", messageId: "two-card" }),
+  ];
+  const items = [
+    item("channel-q", { channelId: "c1", messageId: "ask" }),
+    item("one-q", { channelId: "chat-a", messageId: "ask-a" }),
+  ];
+  const ids = (channel: string, thread: string | null = null) =>
+    waitingAway(items, channel, thread, new Set(), { ...context, approvals })
+      .map((w) => w.id)
+      .sort();
+  expect(ids("chat-a")).toEqual(["one", "one-q"]);
+  expect(ids("chat-a", "sibling")).toEqual(["one", "one-q"]);
+  expect(ids("chat-b")).toEqual(["two"]);
+  expect(ids("my-dm")).toEqual(["channel", "channel-q", "primary"]);
+  expect(ids("c1")).toEqual(["channel", "channel-q", "primary"]);
+});
+
 test("the current conversation comes first, and an agent's other requests name their source without quoting it", () => {
   const items = [
     item("away", { channelId: "c1", messageId: "here", threadId: "t1" }),

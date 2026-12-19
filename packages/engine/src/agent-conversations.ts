@@ -85,7 +85,7 @@ export async function listAgentConversations(
     left join lateral (select created_at from ${messages} where channel_id = c.id and org_id = c.org_id
       and deleted_at is null and c.archived_at is null order by created_at desc limit 1) last_post on true
     where c.org_id = ${orgId}::uuid and c.conversation_id = c.id and c.created_by_user_id = ${actor}
-      and c.kind = 'dm' and c.deleted_at is null and ${audienceSql("a", sql`${actor}::text`)}
+      and c.kind = 'dm' and c.deleted_at is null and ${audienceSql("a", sql`${actor}::text`, { plan: false })}
       ${only ? sql`and c.id = ${only}::uuid` : sql``}
     order by active_at desc, c.id desc`),
   );
@@ -138,7 +138,7 @@ export async function createAgentConversation(
         eq(agents.orgId, orgId),
         eq(agents.id, input.agentId),
         isNull(agents.archivedAt),
-        audienceSql("agents", sql`${actor}::text`),
+        audienceSql("agents", sql`${actor}::text`, { plan: false }),
       ),
     );
   if (!agent) throw new ForbiddenError();
@@ -273,7 +273,7 @@ export async function changeAgentConversation(
           isNull(channels.deletedAt),
           sql`exists (select 1 from ${channelMembers} m where m.channel_id = ${channels.id} and m.user_id = ${actor})`,
           sql`exists (select 1 from ${channelMembers} p join ${agents} a on a.id = p.agent_id where p.channel_id = ${channels.id}
-        and a.org_id = ${orgId}::uuid and a.archived_at is null and ${audienceSql("a", sql`${actor}::text`)})`,
+        and a.org_id = ${orgId}::uuid and a.archived_at is null and ${audienceSql("a", sql`${actor}::text`, { plan: false })})`,
         ),
       )
       .for("update");
@@ -344,7 +344,7 @@ export async function emptyAgentConversationTrash(
           sql`exists (select 1 from ${channelMembers} m where m.channel_id = ${channels.id} and m.user_id = ${actor})`,
           sql`exists (select 1 from ${channelMembers} p join ${agents} a on a.id = p.agent_id
           where p.channel_id = ${channels.id} and a.id = ${input.agentId}::uuid and a.org_id = ${orgId}::uuid
-          and a.archived_at is null and ${audienceSql("a", sql`${actor}::text`)})`,
+          and a.archived_at is null and ${audienceSql("a", sql`${actor}::text`, { plan: false })})`,
         ),
       )
       .orderBy(channels.id)

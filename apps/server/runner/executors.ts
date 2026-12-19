@@ -1048,8 +1048,8 @@ export interface ExecutorsCache {
   readonly known: boolean;
   /** The list, waiting for the first look when none is known yet. */
   ready(): Promise<Executors>;
-  /** A look now, whatever the TTL says (the app's "Check again" after an install). */
-  fresh(): Promise<Executors>;
+  /** Check again after an install. A verified copy replacing the current binary invalidates a probe in flight. */
+  fresh(reason?: "picked"): Promise<Executors>;
 }
 
 /**
@@ -1084,12 +1084,13 @@ export function cachedExecutors(
   let running: Promise<Executors> | null = null;
   let strikes: Partial<Record<string, number>> = {};
   let refresh = false;
-  // The first probe can start on PATH before CliCopies selects the verified binaries. A refresh during
-  // that probe must supersede its result (including strikes), not share its old list for the entire TTL.
-  // Coalesce all changes during one pass into a single new pass, never two simultaneous CLI probes.
+  let pass = 0;
+  // A copy selected by CliCopies supersedes the probe's paths, including any failure strikes.
+  // Rerun once per burst before publishing. Never probe two sets of binaries concurrently.
   const scan = async (): Promise<Executors> => {
     try {
       do {
+        pass++;
         await Promise.resolve()
           .then(() => opts.before?.())
           .catch(() => undefined);
@@ -1138,7 +1139,14 @@ export function cachedExecutors(
     return value;
   }) as ExecutorsCache;
   get.ready = () => (known ? Promise.resolve(get()) : look());
-  get.fresh = () => {
+  get.fresh = async (reason) => {
+    // A manual check leaves the current caller's result alone. If a new pass already started
+    // while we waited (another check or a binary change), share it instead of probing again.
+    if (running && reason !== "picked") {
+      const pending = pass;
+      await running;
+      if (pass !== pending) return running ?? value;
+    }
     refresh = true;
     return look();
   };

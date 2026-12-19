@@ -159,7 +159,14 @@ import {
 } from "./egress-relay";
 import { EgressShare } from "./egress-share";
 import { NetworkChangingError, RUNNER_VERSION, RunnerError } from "./errors";
-import { cachedExecutors, EXECUTORS_TTL_MS, type ExecutorRun, inHomeDirs, setCodexForAgents } from "./executors";
+import {
+  cachedExecutors,
+  EXECUTORS_TTL_MS,
+  type ExecutorRun,
+  type ExecutorsCache,
+  inHomeDirs,
+  setCodexForAgents,
+} from "./executors";
 import { systemGitCache } from "./git";
 import { closeIdleUnderPressure, type HandlerContext, type RequestObserver, type RequestOutcome } from "./handlers";
 import { Holds } from "./holds";
@@ -462,7 +469,7 @@ export interface DaemonOptions {
   fetch?: FetchFn;
   /** Tests: an address observation without network or a real agent process. */
   probeEgress?: typeof probeEgress;
-  executors?: () => RunnerInfo["executors"];
+  executors?: (() => RunnerInfo["executors"]) & Partial<Pick<ExecutorsCache, "fresh" | "known">>;
   /** App mode: takes the login shell's PATH again before "Check again" looks for the coding CLIs. */
   refreshPath?: () => void;
   /** Tests: how the coding CLIs' looks run (the background cache stays real). */
@@ -623,7 +630,7 @@ export class RunnerDaemon implements RequestObserver {
   private readonly localTools: LocalToolsSeen;
   /** False until the first look on a new install: `hello` then leaves the CLIs out, so the server keeps "unknown". */
   private readonly executorsKnown: () => boolean;
-  private readonly executorsFresh: () => Promise<unknown>;
+  private readonly executorsFresh: ExecutorsCache["fresh"];
   private readonly now: () => number;
   /** The computer brains' accounts (ADR 0041): machine-wide, kept across pairings and sessions. */
   readonly accounts: AccountManager;
@@ -775,8 +782,8 @@ export class RunnerDaemon implements RequestObserver {
       if (found.codex && codexSandbox) found.codex = codexSandbox(found.codex, this.access().tools.codex);
       return found;
     };
-    this.executorsKnown = () => !("known" in exec) || exec.known === true;
-    this.executorsFresh = (exec as { fresh?: () => Promise<unknown> }).fresh ?? (async () => this.executors());
+    this.executorsKnown = () => exec.known ?? true;
+    this.executorsFresh = exec.fresh ?? (async () => this.executors());
     const lent = system
       ? (opts.systemAccounts ?? {
           root: SYSTEM_ACCOUNTS_ROOT,
@@ -808,7 +815,7 @@ export class RunnerDaemon implements RequestObserver {
             if (cli === "codex") this.session?.codexApp.retireBinary();
             this.session?.drivers.binaryChanged(cli);
             this.session?.supervisor?.stateChanged();
-            void this.clisLook().then(() => this.accounts.refresh(true).catch(() => undefined));
+            void this.clisLook("picked").then(() => this.accounts.refresh(true).catch(() => undefined));
           },
           onFetch: (cli, fetch) => this.send({ type: "cli.fetch", cli, fetch }),
           ...(typeof opts.cliCopies === "object" ? opts.cliCopies : {}),
@@ -2875,9 +2882,9 @@ export class RunnerDaemon implements RequestObserver {
   }
 
   /** The PATH read again and the coding CLIs looked up now; a change reaches the server (`executors.changed`). */
-  private async clisLook() {
+  private async clisLook(reason?: "picked") {
     this.refreshPath?.();
-    await this.executorsFresh();
+    await this.executorsFresh(reason);
   }
 
   /** Installing a coding CLI from the apps; once installed, looked up again at once, so the apps move on by themselves. */

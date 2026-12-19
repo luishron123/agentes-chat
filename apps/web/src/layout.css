@@ -10920,7 +10920,7 @@ html:not([data-pointer]) .agp-chipbtn:focus-visible {
 /* One 12px label in a compact row. Balance the bar and its gap below the label with the same
    space above it, so the title, label and arrow share a center. Extra lines keep their own spacing. */
 .ac-setrow__value > .agp-budget > .ac-planmeter--compact:only-child:has(> .ac-meter:last-child) {
-  padding-block-start: 8px;
+  padding-block-start: var(--space-2);
   line-height: 16px;
 }
 .level-row[data-changed] {

@@ -46,6 +46,7 @@ import { browserProfileRoutes } from "./routes/app/browser-profiles";
 import { browserProxyRoutes } from "./routes/app/browser-proxies";
 import { calendarRoutes } from "./routes/app/calendar";
 import { callRoutes } from "./routes/app/calls";
+import { captchaRoutes } from "./routes/app/captcha";
 import { channelRoutes } from "./routes/app/channels";
 import { chatRoutes } from "./routes/app/chat";
 import { codeSessionRoutes } from "./routes/app/code-sessions";
@@ -262,6 +263,7 @@ export function createApp(options: AppOptions) {
     api.route("/app", databaseRoutes(deps));
     api.route("/app", managementRoutes(deps));
     api.route("/app", extensionRoutes(deps));
+    api.route("/app", captchaRoutes(deps));
     api.route("/app", knowledgeRoutes(deps));
     api.route("/app", memoryRoutes(deps));
     api.route("/app", dmRoutes(deps));

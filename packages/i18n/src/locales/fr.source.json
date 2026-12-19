@@ -14384,6 +14384,18 @@
   "ask.bar.see": {
     "value": "See"
   },
+  "approval.planAsk.once": {
+    "value": "Answer {{person}} once"
+  },
+  "approval.planAsk.always": {
+    "value": "Always for {{person}}"
+  },
+  "approval.planAsk.everyone": {
+    "value": "Everyone"
+  },
+  "approval.planAsk.no": {
+    "value": "No"
+  },
   "approval.expiredChip": {
     "value": "Expired · {{when}}"
   },
@@ -14920,6 +14932,12 @@
   },
   "approval.titles.vault_make_password": {
     "value": "Make a password"
+  },
+  "approval.titles.answer_with_plan": {
+    "value": "Answer {{person}} with {{owner}}'s plan"
+  },
+  "approval.titles.answer_with_plan_routine": {
+    "value": "Run the routine “{{routine}}” for {{person}} with {{owner}}'s plan"
   },
   "approval.titles.pg_query": {
     "value": "Query {{target}}"

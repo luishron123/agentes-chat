@@ -385,6 +385,7 @@
       "extensions.module.agy"
     ],
     "es": [
+      "approval.planAsk.no",
       "call.page.chat",
       "agentPage.voice.looks.natural",
       "artifacts.versionShort",
@@ -1866,6 +1867,7 @@
       "extensions.server"
     ],
     "it": [
+      "approval.planAsk.no",
       "call.page.chat",
       "artifacts.versionShort",
       "artifacts.sentIn",
@@ -5482,6 +5484,7 @@
       "tools.claudeName",
       "tools.codexName",
       "tools.cursorName",
+      "tools.installation",
       "tools.grokName",
       "tools.opencodeName",
       "settings.app.version",
@@ -5513,6 +5516,7 @@
       "tools.claudeName",
       "tools.codexName",
       "tools.cursorName",
+      "tools.installation",
       "tools.grokName",
       "tools.opencodeName",
       "settings.app.version",

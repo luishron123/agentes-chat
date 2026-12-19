@@ -6251,6 +6251,12 @@
     }
   },
   "approval": {
+    "planAsk": {
+      "once": "Odpowiedz {{person}} raz",
+      "always": "Zawsze dla {{person}}",
+      "everyone": "Wszyscy",
+      "no": "Nie"
+    },
     "expiredChip": "Wygasło · {{when}}",
     "canceledChip": "Anulowano · {{when}}",
     "line": {
@@ -6515,7 +6521,9 @@
         "pull_request_review_write": "Przejrzyj PR #{{number}} w {{repo}}",
         "actions_run_trigger": "Uruchom {{method}} w {{repo}}",
         "delete_repository": "Usuń repozytorium {{repo}}"
-      }
+      },
+      "answer_with_plan": "Odpowiedz {{person}} z planem należącym do {{owner}}",
+      "answer_with_plan_routine": "Uruchom rutynę „{{routine}}” dla {{person}} z planem należącym do {{owner}}"
     }
   },
   "home": {
@@ -8025,6 +8033,14 @@
       "done": "Gotowe",
       "hidden": "Uruchomienia widzą tylko administratorzy i {{owner}}.",
       "errors": {
+        "captcha_budget_mismatch": "Budżet CAPTCHA zmienił się nieoczekiwanie. Nie pobrano kolejnej opłaty. Próba wymaga przeglądu.",
+        "captcha_cancellation_unsupported": "Ten dostawca CAPTCHA nie może anulować trwającej pracy. Możesz przejąć przeglądarkę.",
+        "captcha_fallback_not_allowed": "Inny dostawca CAPTCHA nie może być użyty dla tej próby.",
+        "captcha_no_fallback": "Żaden dostawca CAPTCHA nie może już rozwiązać tego wyzwania. Przejmij przeglądarkę.",
+        "captcha_provider_unavailable": "Dostawca CAPTCHA jest niedostępny. Przejmij przeglądarkę lub spróbuj ponownie później.",
+        "captcha_reconciliation_required": "Opłata dostawcy CAPTCHA wymaga uzgodnienia przed kolejną próbą.",
+        "captcha_submission_in_flight": "Zgłoszenie do dostawcy CAPTCHA jest nadal sprawdzane. Zaczekaj na wynik zamiast rozpoczynać kolejne.",
+        "invalid_captcha_charge": "Dostawca CAPTCHA zwrócił nieprawidłową opłatę. Próby nie uznano za zaakceptowaną.",
         "budget_exceeded": "Skończył się miesięczny budżet.",
         "too_many_tool_calls": "Przekroczono limit narzędzi w jednym uruchomieniu.",
         "stuck": "Zatrzymano, bo się zawiesiło.",
@@ -21463,7 +21479,8 @@
       "about": "O agentes.chat",
       "generalPersonal": "O tobie",
       "keysPersonal": "AI i aplikacje",
-      "membersPersonal": "Osoby"
+      "membersPersonal": "Osoby",
+      "captcha": "Odzyskiwanie wyzwań"
     },
     "advanced": "Zaawansowane",
     "tab": {
@@ -21498,7 +21515,8 @@
       "usagePersonal": "Ile AI używają twoi agenci, i twój plan.",
       "connectorsPersonal": "Twoje aplikacje i serwery MCP, połączone raz dla twoich agentów.",
       "membersPersonal": "Kto jest tu z tobą.",
-      "rolesPersonal": "Co może robić każda osoba tutaj. Właściciel może wszystko."
+      "rolesPersonal": "Co może robić każda osoba tutaj. Właściciel może wszystko.",
+      "captcha": "Automatyczne odzyskiwanie weryfikacji przeglądarki w witrynach HTTPS, miesięczny limit i udostępniane dane."
     },
     "about": {
       "basedOn": "Oparte na <site>agentes.chat</site> od AGENTESCHAT, LLC",
@@ -21843,6 +21861,11 @@
         "jev": "Agenci wysyłają naklejki sami tylko z Jev.",
         "jevLink": "Skonfiguruj Jev"
       }
+    },
+    "captcha": {
+      "enabled": "Automatyczne rozwiązywanie CAPTCHA",
+      "disclosureText": "Próby mogą udostępniać adres URL strony, publiczny klucz weryfikacji witryny i działanie weryfikacyjne. W razie potrzeby udostępniany jest także user agent zwrócony przez dostawcę. Dane logowania i odpowiedzi dostawcy nigdy nie są tu widoczne.",
+      "saveFailed": "Nie udało się zapisać automatycznej weryfikacji. Spróbuj ponownie."
     }
   },
   "personalMode": {
@@ -23704,6 +23727,10 @@
       "label": "Zmień profil przeglądarki",
       "description": "Przełącza między własną przeglądarką agenta a współdzielonymi profilami, których może używać."
     },
+    "browser_solve": {
+      "label": "Automatyczna weryfikacja",
+      "description": "Sprawdza odpowiedź na stronie docelowej. Rozwiązane CAPTCHA od dostawcy nie oznacza akceptacji."
+    },
     "desktop_ask_person": {
       "label": "Poproś o pomoc na pulpicie",
       "description": "Prosi człowieka o zrobienie czegoś na pulpicie agenta (np. zalogowanie się w aplikacji) i czeka, aż skończy."
@@ -24124,8 +24151,12 @@
         "browser_ask_person": "Poproszono o pomoc",
         "browser_close": "Zamknięto przeglądarkę",
         "browser_profile": "Przełączono na profil {{detail}}",
-        "other": "Użyto przeglądarki"
-      }
+        "other": "Użyto przeglądarki",
+        "browser_solve": "Automatyczna weryfikacja"
+      },
+      "captchaPending": "Automatyczna weryfikacja w toku",
+      "captchaCancelFailed": "Nie udało się anulować automatycznej weryfikacji.",
+      "captchaCancelRefused": "Dostawca nie anulował tej próby. Możesz przejąć przeglądarkę."
     }
   },
   "standing": {

@@ -5632,6 +5632,12 @@
     }
   },
   "approval": {
+    "planAsk": {
+      "once": "今回だけ{{person}}さんに返信",
+      "always": "{{person}}さんには常に",
+      "everyone": "全員",
+      "no": "いいえ"
+    },
     "expiredChip": "期限切れ · {{when}}",
     "canceledChip": "キャンセル済み · {{when}}",
     "line": {
@@ -5862,7 +5868,9 @@
         "pull_request_review_write": "{{repo}}のPR #{{number}}をレビュー",
         "actions_run_trigger": "{{repo}}で{{method}}を実行",
         "delete_repository": "リポジトリ{{repo}}を削除"
-      }
+      },
+      "answer_with_plan": "{{owner}}さんのプランで{{person}}さんに返信",
+      "answer_with_plan_routine": "{{owner}}さんのプランで{{person}}さんのルーティン「{{routine}}」を実行"
     }
   },
   "home": {
@@ -7157,6 +7165,14 @@
       "done": "完了",
       "hidden": "実行履歴を見られるのは管理者と{{owner}}だけです。",
       "errors": {
+        "captcha_budget_mismatch": "CAPTCHA の利用枠が予期せず変更されました。追加料金は発生していません。この試行は確認が必要です。",
+        "captcha_cancellation_unsupported": "この CAPTCHA プロバイダーは進行中の処理をキャンセルできません。ブラウザーを引き継げます。",
+        "captcha_fallback_not_allowed": "この試行では別の CAPTCHA プロバイダーを使用できません。",
+        "captcha_no_fallback": "このチャレンジを解決できる CAPTCHA プロバイダーがありません。ブラウザーで対応してください。",
+        "captcha_provider_unavailable": "CAPTCHA プロバイダーを利用できません。ブラウザーで対応するか、後でもう一度お試しください。",
+        "captcha_reconciliation_required": "別の試行の前に CAPTCHA プロバイダーの料金を照合する必要があります。",
+        "captcha_submission_in_flight": "CAPTCHA プロバイダーへの送信をまだ確認しています。別の送信を始めずに結果をお待ちください。",
+        "invalid_captcha_charge": "CAPTCHA プロバイダーが無効な料金を返しました。この試行は受理されたものとして扱われませんでした。",
         "budget_exceeded": "月間予算を使い切りました。",
         "too_many_tool_calls": "1回の実行でのツール使用上限を超えました。",
         "stuck": "行き詰まったため停止しました。",
@@ -19514,7 +19530,8 @@
       "about": "agentes.chat について",
       "generalPersonal": "あなたについて",
       "keysPersonal": "AIとアプリ",
-      "membersPersonal": "メンバー"
+      "membersPersonal": "メンバー",
+      "captcha": "チャレンジの復旧"
     },
     "advanced": "詳細設定",
     "tab": {
@@ -19549,7 +19566,8 @@
       "usagePersonal": "エージェントが使うAIの量と、あなたのプラン。",
       "connectorsPersonal": "あなたのアプリとMCPサーバー。一度接続すればエージェントが使えます。",
       "membersPersonal": "ここで一緒にいる人。",
-      "rolesPersonal": "ここで各メンバーができること。オーナーはすべてできます。"
+      "rolesPersonal": "ここで各メンバーができること。オーナーはすべてできます。",
+      "captcha": "HTTPS サイトのブラウザ確認の自動復旧、月間利用枠、共有データ。"
     },
     "about": {
       "basedOn": "AGENTESCHAT, LLC の <site>agentes.chat</site> をもとにしています",
@@ -19873,6 +19891,11 @@
         "jev": "エージェントが自分からステッカーを送るのは、Jevを使っている場合だけです。",
         "jevLink": "Jevを設定"
       }
+    },
+    "captcha": {
+      "enabled": "CAPTCHA を自動で解決",
+      "disclosureText": "試行では、ページ URL、サイトの公開確認キー、確認アクションが共有されることがあります。必要な場合は、プロバイダーから返されたユーザーエージェントも共有されます。プロバイダーの認証情報と応答はここに表示されません。",
+      "saveFailed": "自動確認を保存できませんでした。もう一度お試しください。"
     }
   },
   "personalMode": {
@@ -21646,6 +21669,10 @@
       "label": "ブラウザのプロファイルを切り替え",
       "description": "エージェント専用のブラウザと、使える共有プロファイルを切り替えます。"
     },
+    "browser_solve": {
+      "label": "自動確認",
+      "description": "対象ページで回答を確認します。プロバイダーが解決した CAPTCHA は受理とは限りません。"
+    },
     "desktop_ask_person": {
       "label": "デスクトップで助けを求める",
       "description": "エージェントのデスクトップでの操作（アプリへのログインなど）を人に依頼し、終わるまで待ちます。"
@@ -22008,8 +22035,12 @@
         "browser_ask_person": "助けを求めました",
         "browser_close": "ブラウザを閉じました",
         "browser_profile": "プロファイル{{detail}}に切り替えました",
-        "other": "ブラウザを使用しました"
-      }
+        "other": "ブラウザを使用しました",
+        "browser_solve": "自動確認"
+      },
+      "captchaPending": "自動確認を実行中",
+      "captchaCancelFailed": "自動確認をキャンセルできませんでした。",
+      "captchaCancelRefused": "プロバイダーはこの試行をキャンセルしませんでした。ブラウザを引き継げます。"
     }
   },
   "standing": {

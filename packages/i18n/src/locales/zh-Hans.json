@@ -5631,6 +5631,12 @@
     }
   },
   "approval": {
+    "planAsk": {
+      "once": "仅这一次回复 {{person}}",
+      "always": "始终回复 {{person}}",
+      "everyone": "所有人",
+      "no": "不"
+    },
     "expiredChip": "已过期 · {{when}}",
     "canceledChip": "已取消 · {{when}}",
     "line": {
@@ -5862,7 +5868,9 @@
         "pull_request_review_write": "审查 {{repo}} 的 PR #{{number}}",
         "actions_run_trigger": "在 {{repo}} 中运行 {{method}}",
         "delete_repository": "删除仓库 {{repo}}"
-      }
+      },
+      "answer_with_plan": "用 {{owner}} 的套餐回复 {{person}}",
+      "answer_with_plan_routine": "用 {{owner}} 的套餐为 {{person}} 运行例行工作“{{routine}}”"
     }
   },
   "home": {
@@ -7190,6 +7198,14 @@
       "done": "完成",
       "hidden": "只有管理员和 {{owner}} 能看到运行记录。",
       "errors": {
+        "captcha_budget_mismatch": "CAPTCHA 预算发生了意外变化。未产生进一步费用，需要审核此次尝试。",
+        "captcha_cancellation_unsupported": "此 CAPTCHA 提供商无法取消其正在进行的工作。你可以接管浏览器。",
+        "captcha_fallback_not_allowed": "此次尝试不能使用另一个 CAPTCHA 提供商。",
+        "captcha_no_fallback": "没有 CAPTCHA 提供商能够解决此挑战。请接管浏览器。",
+        "captcha_provider_unavailable": "CAPTCHA 提供商不可用。请接管浏览器或稍后重试。",
+        "captcha_reconciliation_required": "在再次尝试之前，需要核对 CAPTCHA 提供商的费用。",
+        "captcha_submission_in_flight": "CAPTCHA 提供商的提交仍在检查中。请等待结果，不要开始另一次提交。",
+        "invalid_captcha_charge": "CAPTCHA 提供商返回了无效费用。此次尝试未被视为已接受。",
         "budget_exceeded": "每月预算已用完。",
         "too_many_tool_calls": "单次运行超出了工具调用上限。",
         "stuck": "因卡住而停止。",
@@ -19583,7 +19599,8 @@
       "about": "关于 agentes.chat",
       "generalPersonal": "关于你",
       "keysPersonal": "AI 和应用",
-      "membersPersonal": "成员"
+      "membersPersonal": "成员",
+      "captcha": "挑战恢复"
     },
     "advanced": "高级",
     "tab": {
@@ -19618,7 +19635,8 @@
       "usagePersonal": "你的智能体用了多少 AI，以及你的套餐。",
       "connectorsPersonal": "你的应用和 MCP 服务器，连接一次即可供智能体使用。",
       "membersPersonal": "谁和你一起在这里。",
-      "rolesPersonal": "这里每个人可以做什么。所有者可以做任何事。"
+      "rolesPersonal": "这里每个人可以做什么。所有者可以做任何事。",
+      "captcha": "HTTPS 网站浏览器验证的自动恢复、月度额度和共享的数据。"
     },
     "about": {
       "basedOn": "基于 AGENTESCHAT, LLC 的 <site>agentes.chat</site>",
@@ -19942,6 +19960,11 @@
         "jev": "只有使用 Jev 时，智能体才会主动发送贴纸。",
         "jevLink": "设置 Jev"
       }
+    },
+    "captcha": {
+      "enabled": "自动解决 CAPTCHA",
+      "disclosureText": "尝试可能会共享页面 URL、网站的公开验证密钥和验证操作。必要时，还会共享提供商返回的用户代理。提供商凭据和响应绝不会显示在这里。",
+      "saveFailed": "无法保存自动验证设置。请重试。"
     }
   },
   "personalMode": {
@@ -21724,6 +21747,10 @@
       "label": "切换浏览器配置文件",
       "description": "在智能体自己的浏览器和它可以使用的共享配置文件之间切换。"
     },
+    "browser_solve": {
+      "label": "自动验证",
+      "description": "检查目标页面上的答案。提供商解决的 CAPTCHA 不等于被接受。"
+    },
     "desktop_ask_person": {
       "label": "在桌面上求助",
       "description": "请成员在智能体的桌面上完成某件事（例如登录某个应用），并等待完成。"
@@ -22132,8 +22159,12 @@
         "browser_ask_person": "请求了帮助",
         "browser_close": "关闭了浏览器",
         "browser_profile": "切换到配置文件 {{detail}}",
-        "other": "使用了浏览器"
-      }
+        "other": "使用了浏览器",
+        "browser_solve": "自动验证"
+      },
+      "captchaPending": "自动验证进行中",
+      "captchaCancelFailed": "无法取消自动验证。",
+      "captchaCancelRefused": "提供商未取消此次尝试。你可以接管浏览器。"
     }
   },
   "standing": {

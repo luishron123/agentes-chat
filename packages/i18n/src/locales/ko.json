@@ -5630,6 +5630,12 @@
     }
   },
   "approval": {
+    "planAsk": {
+      "once": "이번만 {{person}}님에게 답하기",
+      "always": "{{person}}님에게 항상",
+      "everyone": "모두",
+      "no": "아니요"
+    },
     "expiredChip": "만료됨 · {{when}}",
     "canceledChip": "취소됨 · {{when}}",
     "line": {
@@ -5860,7 +5866,9 @@
         "pull_request_review_write": "{{repo}}의 PR #{{number}} 검토",
         "actions_run_trigger": "{{repo}}에서 {{method}} 실행",
         "delete_repository": "저장소 {{repo}} 삭제"
-      }
+      },
+      "answer_with_plan": "{{owner}}님의 플랜으로 {{person}}님에게 답하기",
+      "answer_with_plan_routine": "{{owner}}님의 플랜으로 {{person}}님의 루틴 “{{routine}}” 실행하기"
     }
   },
   "home": {
@@ -7155,6 +7163,14 @@
       "done": "완료",
       "hidden": "실행 내역은 관리자와 {{owner}}님만 볼 수 있어요.",
       "errors": {
+        "captcha_budget_mismatch": "CAPTCHA 허용량이 예상치 못하게 변경되었습니다. 추가 요금은 청구되지 않았으며 이 시도는 검토가 필요합니다.",
+        "captcha_cancellation_unsupported": "이 CAPTCHA 제공업체는 진행 중인 작업을 취소할 수 없습니다. 브라우저를 인계받을 수 있습니다.",
+        "captcha_fallback_not_allowed": "이 시도에는 다른 CAPTCHA 제공업체를 사용할 수 없습니다.",
+        "captcha_no_fallback": "이 챌린지를 해결할 CAPTCHA 제공업체가 남아 있지 않습니다. 브라우저에서 직접 처리하세요.",
+        "captcha_provider_unavailable": "CAPTCHA 제공업체를 사용할 수 없습니다. 브라우저를 인계받거나 나중에 다시 시도하세요.",
+        "captcha_reconciliation_required": "다른 시도를 하기 전에 CAPTCHA 제공업체의 요금을 대조해야 합니다.",
+        "captcha_submission_in_flight": "CAPTCHA 제공업체에 제출한 작업을 아직 확인하고 있습니다. 다른 제출을 시작하지 말고 결과를 기다리세요.",
+        "invalid_captcha_charge": "CAPTCHA 제공업체가 잘못된 요금을 반환했습니다. 이 시도는 수락된 것으로 처리되지 않았습니다.",
         "budget_exceeded": "월 예산을 다 썼어요.",
         "too_many_tool_calls": "한 번의 실행에서 도구 사용 한도를 넘었어요.",
         "stuck": "막혀서 중지했어요.",
@@ -19506,7 +19522,8 @@
       "about": "agentes.chat 정보",
       "generalPersonal": "나에 대해",
       "keysPersonal": "AI와 앱",
-      "membersPersonal": "사람"
+      "membersPersonal": "사람",
+      "captcha": "챌린지 복구"
     },
     "advanced": "고급",
     "tab": {
@@ -19541,7 +19558,8 @@
       "usagePersonal": "에이전트가 쓰는 AI의 양과 내 요금제예요.",
       "connectorsPersonal": "내 앱과 MCP 서버를 한 번 연결해 에이전트가 쓰게 해요.",
       "membersPersonal": "여기에 함께 있는 사람이에요.",
-      "rolesPersonal": "여기 있는 사람마다 할 수 있는 일. 소유자는 모든 걸 할 수 있어요."
+      "rolesPersonal": "여기 있는 사람마다 할 수 있는 일. 소유자는 모든 걸 할 수 있어요.",
+      "captcha": "HTTPS 사이트의 브라우저 확인 자동 복구, 월간 허용량 및 공유 데이터."
     },
     "about": {
       "basedOn": "AGENTESCHAT, LLC의 <site>agentes.chat</site> 기반",
@@ -19865,6 +19883,11 @@
         "jev": "에이전트가 스스로 스티커를 보내는 건 Jev를 쓸 때만 가능해요.",
         "jevLink": "Jev 설정"
       }
+    },
+    "captcha": {
+      "enabled": "CAPTCHA 자동 해결",
+      "disclosureText": "시도는 페이지 URL, 사이트의 공개 확인 키 및 확인 작업을 공유할 수 있습니다. 필요한 경우 제공업체가 반환한 사용자 에이전트도 공유합니다. 제공업체 자격 증명과 응답은 여기에 표시되지 않습니다.",
+      "saveFailed": "자동 확인을 저장하지 못했습니다. 다시 시도하세요."
     }
   },
   "personalMode": {
@@ -21638,6 +21661,10 @@
       "label": "브라우저 프로필 전환",
       "description": "에이전트 자신의 브라우저와 사용할 수 있는 공유 프로필 사이를 전환해요."
     },
+    "browser_solve": {
+      "label": "자동 확인",
+      "description": "대상 페이지에서 응답을 확인합니다. 제공업체가 해결한 CAPTCHA가 수락은 아닙니다."
+    },
     "desktop_ask_person": {
       "label": "데스크톱에서 도움 요청",
       "description": "사람에게 에이전트 데스크톱에서 할 일(앱 로그인 등)을 요청하고 끝날 때까지 기다려요."
@@ -22000,8 +22027,12 @@
         "browser_ask_person": "도움을 요청했어요",
         "browser_close": "브라우저를 닫았어요",
         "browser_profile": "{{detail}} 프로필로 전환했어요",
-        "other": "브라우저를 사용했어요"
-      }
+        "other": "브라우저를 사용했어요",
+        "browser_solve": "자동 확인"
+      },
+      "captchaPending": "자동 확인 진행 중",
+      "captchaCancelFailed": "자동 확인을 취소하지 못했습니다.",
+      "captchaCancelRefused": "제공업체가 이 시도를 취소하지 않았습니다. 브라우저를 인계받을 수 있습니다."
     }
   },
   "standing": {

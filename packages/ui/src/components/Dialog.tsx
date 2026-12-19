@@ -90,6 +90,8 @@ export interface DialogProps {
   leading?: ReactNode;
   /** A live line under the title (`aria-live`): what the dialog shows now. */
   subtitle?: ReactNode;
+  /** With `DialogSections`, keep the dialog's name above the navigation and the current page's heading above its content. */
+  sectionTitle?: string;
   /** The head's own actions, before the close button. */
   actions?: ReactNode;
   /** Art over the head, edge to edge (a service's brand in the connectors store); the close sits on it. */
@@ -294,6 +296,7 @@ export function Dialog({
   onEscapeKeyDown,
   leading,
   subtitle,
+  sectionTitle,
   actions,
   cover,
   initialFocus,
@@ -304,7 +307,12 @@ export function Dialog({
     <DialogShell
       open={open}
       onOpenChange={onOpenChange}
-      className={cx("ac-dialog", size !== "md" && `ac-dialog--${size}`, className)}
+      className={cx(
+        "ac-dialog",
+        size !== "md" && `ac-dialog--${size}`,
+        sectionTitle && "ac-dialog--sectioned",
+        className,
+      )}
       scrimClassName={scrimClassName}
       backdrop={backdrop}
       unsaved={unsaved}
@@ -320,7 +328,14 @@ export function Dialog({
           {leading && <span className="ac-dialog__lead">{leading}</span>}
           {/* Actions that don't fit beside the title go under it, the × stays on the title's line. */}
           <div className="ac-actline">
-            {subtitle === undefined ? (
+            {sectionTitle ? (
+              <div className="ac-dialog__section-titles">
+                <RDialog.Title className="ac-dialog__title">{title}</RDialog.Title>
+                <h3 className="ac-dialog__page-title" aria-live="polite">
+                  {sectionTitle}
+                </h3>
+              </div>
+            ) : subtitle === undefined ? (
               <RDialog.Title className="ac-dialog__title">{title}</RDialog.Title>
             ) : (
               <span className="ac-dialog__titles">

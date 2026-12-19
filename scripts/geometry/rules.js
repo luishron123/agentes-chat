@@ -2163,6 +2163,27 @@
         }
       }
     },
+    /** Optional logos, actions or switches must not move the other columns in an aligned settings section. */
+    settingcols(out) {
+      for (const section of document.querySelectorAll(".ac-section--aligned")) {
+        const rtl = style(section).direction === "rtl";
+        for (const [selector, edge] of [
+          [".ac-setrow__text .ac-setrow__title", rtl ? "right" : "left"],
+          [".ac-setrow__end > :not(.ac-switch, .ac-more, .ac-setrow__value)", rtl ? "left" : "right"],
+          [".ac-setrow__end:has(> .ac-switch) > .ac-setrow__value", rtl ? "left" : "right"],
+          [".ac-setrow__end > .ac-switch", rtl ? "left" : "right"],
+        ]) {
+          let first;
+          for (const el of section.querySelectorAll(`:scope > .ac-setrow > ${selector}`)) {
+            if (!seen(el)) continue;
+            const x = el.getBoundingClientRect()[edge];
+            first ??= x;
+            const px = Math.abs(x - first);
+            if (px > 0.5) out.push({ rule: "settingcols", node: el, el: sig(el), box: sig(section), px });
+          }
+        }
+      }
+    },
     /**
      * A list's row (a settings row, a kit list row, any `-row` or `__row` with a hairline or a plate that holds a
      * control) keeps as much room above what it holds as below, within 1px, and at least 8: its controls, faces, tiles

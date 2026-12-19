@@ -2923,8 +2923,11 @@ async function fireClaimedRun(deps: RoutineDeps, run: RunRow) {
   if (target.type === "channel" || target.type === "conversation") {
     if (!(await personCanPost(db, routine.orgId, creator, target.channelId))) return paused("creator_no_access");
     // Its run is the creator calling the agent there: a channel exception that takes that away pauses it (ADR 0134).
+    // Its plan's "Atender todos" is the run's to check, as for any target: it asks the plan's owner (`insertPlanAsk`).
     const [talks] = await db
-      .select({ ok: audienceSql("agents", sql`${creator}::text`, { channelId: sql`${target.channelId}::uuid` }) })
+      .select({
+        ok: audienceSql("agents", sql`${creator}::text`, { channelId: sql`${target.channelId}::uuid`, plan: false }),
+      })
       .from(agents)
       .where(eq(agents.id, agent.id));
     if (!talks?.ok) return paused("audience");

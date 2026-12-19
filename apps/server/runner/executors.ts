@@ -214,6 +214,21 @@ export function findOnWindowsPath(
   return null;
 }
 
+/** The Windows installer provides python.exe. Skip the Store shortcuts, even if they precede it on PATH. */
+export function windowsPython(
+  pathList = envValue(process.env, "PATH", "win32") ?? "",
+  exists: (file: string) => boolean = isFile,
+) {
+  const find = (name: string) =>
+    findOnWindowsPath(
+      name,
+      pathList,
+      ".exe",
+      (file) => !/[\\/]WindowsApps[\\/]python3?\.exe$/i.test(file) && exists(file),
+    );
+  return find("python3") ?? find("python");
+}
+
 /**
  * In a Windows program's env: neither cmd.exe nor CreateProcess looks for a program in the current folder (a launcher's
  * bare `node`, npm's and Bun's alike), which they search before the PATH otherwise.

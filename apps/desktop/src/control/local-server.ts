@@ -300,12 +300,12 @@ export function failedStep(steps: readonly SetupStep[], states: Record<SetupStep
   );
 }
 
-/** What a failed step says (`computer` and `reach` never fail on their own: the general line if they ever do). */
+/** What a failed step says. Reach reports a warning of its own. */
 export const FAIL_TEXT: Record<SetupStep, string> = {
   database: "desktop.here.fail.database",
   start: "desktop.here.fail.start",
   account: "desktop.here.fail.account",
-  computer: "desktop.common.error",
+  computer: "desktop.here.fail.computer",
   reach: "desktop.common.error",
 };
 

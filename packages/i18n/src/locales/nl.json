@@ -5854,6 +5854,12 @@
     }
   },
   "approval": {
+    "planAsk": {
+      "once": "{{person}} één keer antwoorden",
+      "always": "Altijd voor {{person}}",
+      "everyone": "Iedereen",
+      "no": "Nee"
+    },
     "expiredChip": "Verlopen · {{when}}",
     "canceledChip": "Geannuleerd · {{when}}",
     "line": {
@@ -6096,7 +6102,9 @@
         "pull_request_review_write": "PR #{{number}} in {{repo}} beoordelen",
         "actions_run_trigger": "{{method}} in {{repo}} uitvoeren",
         "delete_repository": "Repository {{repo}} verwijderen"
-      }
+      },
+      "answer_with_plan": "{{person}} antwoorden met het abonnement van {{owner}}",
+      "answer_with_plan_routine": "Routine “{{routine}}” voor {{person}} uitvoeren met het abonnement van {{owner}}"
     }
   },
   "home": {
@@ -7486,6 +7494,14 @@
       "done": "Klaar",
       "hidden": "Alleen beheerders en {{owner}} zien de runs.",
       "errors": {
+        "captcha_budget_mismatch": "Het CAPTCHA-budget is onverwacht gewijzigd. Er is geen verdere kost gemaakt. De poging moet worden beoordeeld.",
+        "captcha_cancellation_unsupported": "Deze CAPTCHA-provider kan zijn lopende werk niet annuleren. Je kunt de browser overnemen.",
+        "captcha_fallback_not_allowed": "De andere CAPTCHA-provider mag niet voor deze poging worden gebruikt.",
+        "captcha_no_fallback": "Geen CAPTCHA-provider kan deze uitdaging meer oplossen. Neem de browser over.",
+        "captcha_provider_unavailable": "De CAPTCHA-provider is niet beschikbaar. Neem de browser over of probeer het later nog eens.",
+        "captcha_reconciliation_required": "De kosten van de CAPTCHA-provider moeten worden afgestemd voor een volgende poging.",
+        "captcha_submission_in_flight": "De inzending bij de CAPTCHA-provider wordt nog gecontroleerd. Wacht op het resultaat in plaats van er nog een te starten.",
+        "invalid_captcha_charge": "De CAPTCHA-provider gaf een ongeldige kost terug. De poging werd niet als geaccepteerd behandeld.",
         "budget_exceeded": "Het maandbudget is op.",
         "too_many_tool_calls": "Over de toollimiet voor één run gegaan.",
         "stuck": "Gestopt omdat hij vastliep.",
@@ -20257,7 +20273,8 @@
       "about": "Over agentes.chat",
       "generalPersonal": "Over jou",
       "keysPersonal": "AI en apps",
-      "membersPersonal": "Mensen"
+      "membersPersonal": "Mensen",
+      "captcha": "Herstel van uitdagingen"
     },
     "advanced": "Geavanceerd",
     "tab": {
@@ -20292,7 +20309,8 @@
       "usagePersonal": "Hoeveel AI je agents gebruiken, en je abonnement.",
       "connectorsPersonal": "Je apps en MCP-servers, één keer verbonden voor je agents.",
       "membersPersonal": "Wie hier met je is.",
-      "rolesPersonal": "Wat ieder hier kan doen. Eigenaren kunnen alles."
+      "rolesPersonal": "Wat ieder hier kan doen. Eigenaren kunnen alles.",
+      "captcha": "Automatisch herstel van browserverificaties op HTTPS-sites, maandelijkse toewijzing en gedeelde gegevens."
     },
     "about": {
       "basedOn": "Gebaseerd op <site>agentes.chat</site> van AGENTESCHAT, LLC",
@@ -20623,6 +20641,11 @@
         "jev": "Agents sturen alleen zelf stickers met Jev.",
         "jevLink": "Jev instellen"
       }
+    },
+    "captcha": {
+      "enabled": "CAPTCHA automatisch oplossen",
+      "disclosureText": "Pogingen kunnen de pagina-URL, de openbare verificatiesleutel van de site en de verificatieactie delen. Indien nodig delen ze ook de door de provider geretourneerde user agent. Inloggegevens en antwoorden van de provider verschijnen hier nooit.",
+      "saveFailed": "Automatische verificatie opslaan is niet gelukt. Probeer opnieuw."
     }
   },
   "personalMode": {
@@ -22431,6 +22454,10 @@
       "label": "Browserprofiel wisselen",
       "description": "Wisselt tussen de eigen browser van de agent en de gedeelde profielen die hij mag gebruiken."
     },
+    "browser_solve": {
+      "label": "Automatische verificatie",
+      "description": "Controleert het antwoord op de doelpagina. Een opgeloste CAPTCHA van de provider is geen acceptatie."
+    },
     "desktop_ask_person": {
       "label": "Om hulp vragen op het bureaublad",
       "description": "Vraagt een mens iets te doen op het bureaublad van de agent (zoals inloggen in een app) en wacht tot die klaar is."
@@ -22843,8 +22870,12 @@
         "browser_ask_person": "Om hulp gevraagd",
         "browser_close": "De browser gesloten",
         "browser_profile": "Overgeschakeld naar het profiel {{detail}}",
-        "other": "De browser gebruikt"
-      }
+        "other": "De browser gebruikt",
+        "browser_solve": "Automatische verificatie"
+      },
+      "captchaPending": "Automatische verificatie bezig",
+      "captchaCancelFailed": "Automatische verificatie annuleren is niet gelukt.",
+      "captchaCancelRefused": "De provider heeft deze poging niet geannuleerd. Je kunt de browser overnemen."
     }
   },
   "standing": {

@@ -447,7 +447,7 @@ function ServerHead({
   return (
     <div className="dk-sx__top">
       <div className="dk-sx__head">
-        <ComputerPortrait kind={host.platform} state={screen} size={96} />
+        <ComputerPortrait className="dk-sx__portrait" kind={host.platform} state={screen} size={96} />
         <div className="dk-sx__headtext">
           <h2>
             <span>{title}</span>

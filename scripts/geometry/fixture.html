@@ -182,6 +182,19 @@
 
 <div class="bad-iconmid--lead" style="display: flex; align-items: flex-start; gap: 8px; width: 160px; font: 15px/22px var(--font-sans)"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M0 0h16v16H0z"/></svg><span>Uma linha que quebra em duas aqui</span></div>
 <div class="good-iconmid--lead ac-iconline" style="width: 160px; font: 15px/22px var(--font-sans)"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M0 0h16v16H0z"/></svg><span>Uma linha que quebra em duas aqui</span></div>
+<!-- A call tile's marks follow the first line of a long name, even with a second mark beside the first. -->
+<div style="width: 160px">
+  <span class="ac-call-tile__name bad-iconmid--call">
+    <span class="ac-call-tile__muted" role="img" aria-label="Muted" style="align-self: center; translate: none"><svg width="16" height="16"></svg></span>
+    <span class="ac-call-tile__camera" role="img" aria-label="Camera on" style="align-self: center; translate: none"><svg width="16" height="16"></svg></span>
+    <span class="ac-call-tile__who">Alexandra Monteiro</span>
+  </span>
+  <span class="ac-call-tile__name good-iconmid--call">
+    <span class="ac-call-tile__muted" role="img" aria-label="Muted"><svg width="16" height="16"></svg></span>
+    <span class="ac-call-tile__camera" role="img" aria-label="Camera on"><svg width="16" height="16"></svg></span>
+    <span class="ac-call-tile__who">Alexandra Monteiro</span>
+  </span>
+</div>
 <p class="bad-iconmid--inline" style="margin: 0; font: 15px/22px var(--font-sans)">Pausado <svg width="16" height="16" viewBox="0 0 16 16"><path d="M0 0h16v16H0z"/></svg></p>
 <p class="good-iconmid--inline" style="margin: 0; font: 15px/22px var(--font-sans)">Pausado <svg class="ac-icon--inline" width="16" height="16" viewBox="0 0 16 16" style="--glyph: 16px"><path d="M0 0h16v16H0z"/></svg></p>
 <div class="bad-iconmid--orbit" style="display: flex; align-items: flex-start; gap: 8px; width: 160px; font: 15px/22px var(--font-sans)"><span style="display: inline-grid; place-items: center; width: 14px; height: 14px"><canvas class="ac-pixspin" style="width: 14px; height: 14px; --mark-size: 14px"></canvas></span><span>Uma linha que quebra em duas aqui</span></div>
@@ -281,6 +294,22 @@
 <div class="settings-rows" style="width: 280px; margin: 0"><div class="settings-row good-rowpad--contents" style="display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 8px 16px"><span style="display: inline-block; width: 28px; height: 28px; border-radius: 8px; background: #eee"></span><div class="settings-row__text" style="display: contents"><span class="settings-row__label">Mensagens de voz</span><span class="settings-row__status" style="grid-column: 1 / -1">As mensagens de voz ainda não estão disponíveis aqui.</span></div><div class="settings-row__end" style="grid-area: 1 / 3"><span style="display: inline-block; width: 36px; height: 20px; border-radius: 10px; background: #ccc"></span></div></div></div>
 <div style="width: 480px; margin: 0"><details class="good-rowpad--fold ac-list__row ac-disclosure ac-disclosure--row" open><summary class="ac-disclosure__summary ac-foldrow__head ac-mediarow"><span class="ac-mediarow__face"><span style="display: inline-block; border-radius: 8px; background: #eee"></span></span><span class="ac-mediarow__head">Gmail</span><svg class="ac-icon ac-disclosure__chevron" viewBox="0 0 20 20" style="width: 16px; height: 16px"><path d="m8 6 4 4-4 4"/></svg></summary><div class="ac-disclosure__body"><span class="small muted">Conectado como ana@example.com</span></div></details></div>
 <div style="width: 480px; margin: 0"><details class="bad-rowpad--fold ac-list__row ac-disclosure ac-disclosure--row" open><summary class="ac-disclosure__summary ac-foldrow__head ac-mediarow"><span class="ac-mediarow__face"><span style="display: inline-block; border-radius: 8px; background: #eee"></span></span><span class="ac-mediarow__head">Gmail</span><svg class="ac-icon ac-disclosure__chevron" viewBox="0 0 20 20" style="width: 16px; height: 16px"><path d="m8 6 4 4-4 4"/></svg></summary><div class="ac-disclosure__body"><span class="small muted" style="margin-block-end: 22px">Conectado como ana@example.com</span></div></details></div>
+
+<section class="ac-section ac-section--aligned bad-settingcols" style="width: 560px">
+  <div class="ac-setrow"><span class="ac-setrow__text"><b class="ac-setrow__title">Navegador</b></span><span class="ac-setrow__end"><button class="ac-more" type="button" aria-label="Mais">⋯</button><button type="button">Instalar</button><span class="ac-setrow__value">Bloqueado</span><button type="button" class="ac-switch" aria-label="Navegador"></button></span></div>
+  <div class="ac-setrow"><span class="ac-setrow__text"><span class="ac-setrow__head"><span class="ac-setrow__lead">A</span><b class="ac-setrow__title">Git</b></span></span><span class="ac-setrow__end"><button type="button" style="margin-inline-end: 16px">Instalar</button></span></div>
+  <div class="ac-setrow"><span class="ac-setrow__text"><b class="ac-setrow__title">Comandos</b></span><span class="ac-setrow__end"><button type="button" disabled>Incluído</button><span class="ac-setrow__value">Permitido</span><button type="button" class="ac-switch" aria-label="Comandos"></button></span></div>
+</section>
+<section class="ac-section ac-section--aligned good-settingcols" style="width: 560px">
+  <div class="ac-setrow"><span class="ac-setrow__text"><b class="ac-setrow__title">Navegador</b></span><span class="ac-setrow__end"><button class="ac-more" type="button" aria-label="Mais">⋯</button><button type="button">Instalar</button><span class="ac-setrow__value">Bloqueado</span><button type="button" class="ac-switch" aria-label="Navegador"></button></span></div>
+  <div class="ac-setrow"><span class="ac-setrow__text"><span class="ac-setrow__head"><span class="ac-setrow__lead">A</span><b class="ac-setrow__title">Git</b></span></span><span class="ac-setrow__end"><button type="button">Instalar</button></span></div>
+  <div class="ac-setrow"><span class="ac-setrow__text"><b class="ac-setrow__title">Comandos</b></span><span class="ac-setrow__end"><button type="button" disabled>Incluído</button><span class="ac-setrow__value">Permitido</span><button type="button" class="ac-switch" aria-label="Comandos"></button></span></div>
+</section>
+<section class="ac-section ac-section--aligned good-settingcols--narrow" style="width: 288px">
+  <div class="ac-setrow"><span class="ac-setrow__text"><b class="ac-setrow__title">Navegador</b></span><span class="ac-setrow__end"><button class="ac-more" type="button" aria-label="Mais">⋯</button><button type="button">Instalar</button><span class="ac-setrow__value">Bloqueado</span><button type="button" class="ac-switch" aria-label="Navegador"></button></span></div>
+  <div class="ac-setrow"><span class="ac-setrow__text"><span class="ac-setrow__head"><span class="ac-setrow__lead">A</span><b class="ac-setrow__title">Git</b></span></span><span class="ac-setrow__end"><button type="button">Instalar</button></span></div>
+  <div class="ac-setrow"><span class="ac-setrow__text"><b class="ac-setrow__title">Comandos</b></span><span class="ac-setrow__end"><button type="button" disabled>Incluído</button><span class="ac-setrow__value">Permitido</span><button type="button" class="ac-switch" aria-label="Comandos"></button></span></div>
+</section>
 
 <div class="ac-select" style="width: 200px"><button type="button" class="ac-select__trigger bad-emptyselect"><span class="ac-select__value"><span></span></span><svg class="ac-select__chev" viewBox="0 0 20 20"><path d="m6 8 4 4 4-4"/></svg></button></div>
 <div class="ac-select" style="width: 200px"><button type="button" class="ac-select__trigger good-emptyselect"><span class="ac-select__value"><span>Sem limite</span></span><svg class="ac-select__chev" viewBox="0 0 20 20"><path d="m6 8 4 4 4-4"/></svg></button></div>
@@ -415,6 +444,19 @@
 <!-- Each single row is the newest. Match markNewest so both badges get a layout even this far down the fixture. -->
 <div class="channel__messages" style="display: flex; flex-direction: column; width: 400px; height: auto; margin: 24px 0; padding: 0; overflow: visible"><article class="ac-msg bad-rowbadge" data-newest style="position: relative; display: block; margin: 0; padding: 1px 16px 1px 52px; font-size: 14px; line-height: 20px"><span style="position: absolute; left: 16px; bottom: 1px; width: 28px; height: 28px; background: #d1fae5"><span class="ac-avatar__badge" style="position: absolute; right: -4px; bottom: -4px; width: 11px; height: 11px; background: #92400e"></span></span><span style="display: block; padding: 4px 12px; border-radius: 18px; background: #e5e7eb">Pronto</span></article></div>
 <div class="channel__messages" style="display: flex; flex-direction: column; width: 400px; height: auto; margin: 24px 0; padding: 0; overflow: visible"><article class="ac-msg good-rowbadge" data-newest style="position: relative; display: block; margin: 0; padding: 1px 16px 4px 52px; font-size: 14px; line-height: 20px"><span style="position: absolute; left: 16px; bottom: 4px; width: 28px; height: 28px; background: #d1fae5"><span class="ac-avatar__badge" style="position: absolute; right: -4px; bottom: -4px; width: 11px; height: 11px; background: #92400e"></span></span><span style="display: block; padding: 4px 12px; border-radius: 18px; background: #e5e7eb">Pronto</span></article></div>
+<!-- While a card loads, the bubble's byline and avatar can be the whole row. Only the bad row clips the badge. -->
+<div class="channel__messages" data-look="bubbles" style="height: auto; margin: 24px 0; overflow: visible">
+  <article class="ac-msg bad-rowbadge--byline" data-newest data-look="bubbles" data-bare data-run="solo" style="--msg-block-end: var(--msg-block)">
+    <div class="ac-msg__body"><div class="ac-msg__head ac-msg__bubble-head">
+      <span class="ac-msg__avatar"><span class="ac-avatar ac-avatar--agent"><span class="ac-avatar__badge"><svg width="11" height="11"></svg></span></span></span>Ada
+    </div></div>
+  </article>
+  <article class="ac-msg good-rowbadge--byline" data-newest data-look="bubbles" data-bare data-run="solo">
+    <div class="ac-msg__body"><div class="ac-msg__head ac-msg__bubble-head">
+      <span class="ac-msg__avatar"><span class="ac-avatar ac-avatar--agent"><span class="ac-avatar__badge"><svg width="11" height="11"></svg></span></span></span>Ada
+    </div></div>
+  </article>
+</div>
 <!-- A line inside a message starts where its words start, its actions wrapped under it too; alone, it is centred. -->
 <article class="ac-msg" style="display: flex; gap: 12px; width: 400px; margin: 24px 0; padding: 4px 16px; font-size: 14px; line-height: 24px"><div class="ac-msg__body" style="flex: 1; min-width: 0">A resposta<div class="bad-pillstart ac-eventpill" style="align-items: center"><span class="ac-eventpill__frame"><span class="ac-eventpill__main"><span class="ac-eventpill__text">Você parou a Ada</span></span><span class="ac-eventpill__actions"><button type="button" class="ac-eventpill__action">Continuar</button><button type="button" class="ac-eventpill__action">Detalhes</button></span></span></div></div></article>
 <article class="ac-msg" style="display: flex; gap: 12px; width: 400px; margin: 24px 0; padding: 4px 16px; font-size: 14px; line-height: 24px"><div class="ac-msg__body" style="flex: 1; min-width: 0">A resposta<div class="good-pillstart ac-eventpill"><span class="ac-eventpill__frame"><span class="ac-eventpill__main"><span class="ac-eventpill__text">Você parou a Ada</span></span><span class="ac-eventpill__actions"><button type="button" class="ac-eventpill__action">Continuar</button><button type="button" class="ac-eventpill__action">Detalhes</button></span></span></div></div></article>

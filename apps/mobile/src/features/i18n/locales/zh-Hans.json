@@ -1023,7 +1023,8 @@
       "computers": "设备, 机器, 电脑, 手机",
       "storage": "文件, S3, 存储",
       "import": "导出, 导入, 迁移",
-      "audit": "日志, 历史"
+      "audit": "日志, 历史",
+      "captcha": "captcha, 验证, 浏览器, HTTPS, 额度"
     }
   },
   "homeLayout": {

@@ -331,7 +331,12 @@ html:not([data-pointer]) .ac-rings-inside :is(.ac-btn, .ac-select__trigger):focu
 .ac-titlecount > :not(:first-child) {
   flex: none;
 }
-.ac-iconline > :first-child {
+/* A call tile can have several marks before a name. All of them lead its first line. */
+.ac-call-tile__name > [role="img"] {
+  align-self: flex-start;
+}
+.ac-iconline > :first-child,
+.ac-call-tile__name > [role="img"] {
   flex: none;
   /* Browsers without the lh unit: the page's 22px line. */
   translate: 0 calc(11px - var(--cap-mid) - 50%);
@@ -339,7 +344,8 @@ html:not([data-pointer]) .ac-rings-inside :is(.ac-btn, .ac-select__trigger):focu
 /* Behind @supports, not a second `translate` in the rule: a declaration holding var() parses even where lh is
    unknown, so it would replace the fallback there and then compute to none. */
 @supports (top: 1lh) {
-  .ac-iconline > :first-child {
+  .ac-iconline > :first-child,
+  .ac-call-tile__name > [role="img"] {
     translate: 0 calc(0.5lh - var(--cap-mid) - 50%);
   }
 }
@@ -3760,6 +3766,7 @@ html:not([data-pointer]) .ac-tab:focus-visible {
   mask-image: linear-gradient(transparent, #000 80%);
 }
 .ac-dialog {
+  --dialog-nav-width: 200px;
   position: fixed;
   z-index: var(--z-dialog);
   left: 50%;
@@ -3838,7 +3845,8 @@ html:not([data-pointer]) .ac-tab:focus-visible {
 }
 /* A title alone is as tall as the small buttons beside it, its 24px line in their middle: under it, actions that went
    to a row of their own stand clear of its words. */
-.ac-actline > .ac-dialog__title {
+.ac-actline > .ac-dialog__title,
+.ac-dialog__section-titles {
   padding-block: var(--dialog-title-pad);
 }
 .ac-dialog__lead {
@@ -3972,12 +3980,15 @@ html:not([data-pointer]) .ac-tab:focus-visible {
 }
 /* Beside a title alone, they sit on its capitals' middle, as an `.ac-iconline` lead does. An app measures that middle
    for its title's face (`--title-cap-mid`): --cap-mid here would resolve in the actions' own font. */
+.ac-dialog__section-titles + .ac-dialog__acts,
+.ac-actline:has(> .ac-dialog__section-titles) + .ac-dialog__close,
 .ac-dialog__title + .ac-dialog__acts,
 .ac-actline:has(> .ac-dialog__title) + .ac-dialog__close {
   translate: 0 calc(-1 * var(--title-cap-mid, var(--cap-mid)));
 }
 /* One title for every dialog, an item's details too. */
 .ac-dialog__title,
+.ac-dialog__page-title,
 .ac-details__title {
   margin: 0;
   /* A long word (an address, a file's name) wraps inside the head instead of pushing the close out. */
@@ -4136,7 +4147,7 @@ html:not([data-pointer]) .ac-tab:focus-visible {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-columns: var(--dialog-nav-width) minmax(0, 1fr);
   column-gap: var(--space-4);
   padding-inline-start: var(--dialog-pad);
 }
@@ -4163,6 +4174,10 @@ html:not([data-pointer]) .ac-tab:focus-visible {
   text-align: start;
   color: var(--muted);
   cursor: pointer;
+}
+.ac-dialog--sectioned .ac-dialog__navitem > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .ac-dialog__navitem:hover {
   color: var(--ink);
@@ -4203,6 +4218,43 @@ html:not([data-pointer]) .ac-dialog__navitem:focus-visible {
 .ac-dialog__navsearch ~ .ac-dialog__page {
   grid-column: 2;
   grid-row: 1 / span 2;
+}
+/* Two fixed headings share the columns below them. The navigation plates extend to either side of their words.
+   When the list becomes a strip, the selected tab itself names the page. */
+.ac-dialog__page-title {
+  display: none;
+}
+@media (min-width: 641px) {
+  .ac-dialog--sectioned {
+    --dialog-sidebar: calc(var(--dialog-nav-width) + 2 * var(--plate-px));
+    --dialog-nav-bg: var(--bg);
+    background: linear-gradient(
+      to right,
+      var(--dialog-nav-bg) var(--dialog-sidebar),
+      var(--raised) var(--dialog-sidebar)
+    );
+  }
+  @supports (background: color-mix(in srgb, black, white)) {
+    .ac-dialog--sectioned {
+      --dialog-nav-bg: color-mix(in srgb, var(--sunken) 65%, var(--raised));
+    }
+  }
+  .ac-dialog__section-titles {
+    display: grid;
+    grid-template-columns: calc(var(--dialog-sidebar) - var(--dialog-pad)) minmax(0, 1fr);
+    column-gap: var(--dialog-pad);
+  }
+  .ac-dialog__page-title {
+    display: block;
+  }
+  .ac-dialog--sectioned > .ac-dialog__sections {
+    padding-inline-start: var(--plate-px);
+    column-gap: calc(var(--plate-px) + var(--dialog-pad));
+  }
+  .ac-dialog--sectioned .ac-dialog__navitem[aria-current="page"] {
+    background: var(--raised);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
 }
 @media (max-width: 640px) {
   .ac-dialog__sections {
@@ -9276,9 +9328,10 @@ article.ac-msg[data-bubble-face]:not(:has(> .ac-msg__bubble-time)) {
   font-size: var(--text-xs);
   line-height: 1;
 }
-/* The face's badge hangs 4 past its corner (`.ac-avatar__badge`), past a bubble's foot: the row holds it in its plate,
-   since a long list skips painting what leaves a row off screen (`content-visibility`), which cut it. */
-article.ac-msg[data-bubble-face]:is([data-run="end"], [data-run="solo"]) {
+/* The badge hangs 4 past the face, beside the last bubble or on a byline waiting for its card.
+   Keep it inside the row so content-visibility never clips it. The list gives the extra padding back. */
+article.ac-msg[data-bubble-face]:is([data-run="end"], [data-run="solo"]),
+article.ac-msg[data-bare]:has(> .ac-msg__body > .ac-msg__bubble-head:only-child > .ac-msg__avatar) {
   --msg-block-end: max(var(--msg-block), var(--space-1));
 }
 /* The face is absolute. Its empty anchor follows the last bubble without adding a gap before the reactions. */
@@ -15172,6 +15225,27 @@ html:not([data-pointer])
   font-weight: 650;
   letter-spacing: -0.015em;
 }
+/* A page with many settings needs a clear step between its groups and the labels of their controls. */
+.ac-dialog--sectioned .ac-section__title {
+  font-size: var(--text-h3);
+  line-height: var(--space-6);
+}
+/* A quiet hover keeps each control connected to its words across a wide settings page. */
+@media (hover: hover) {
+  .ac-dialog--sectioned:not(:has([data-search-target]))
+    :is(.ac-disclosure__summary, .ac-setrow--toggle:not(:has(.ac-switch:disabled))):hover {
+    border-radius: var(--radius-sm);
+    background: var(--plate-soft);
+    box-shadow: 0 0 0 var(--ring-room) var(--plate-soft);
+  }
+}
+/* Picking a search result marks its row until the next interaction, even when the pointer is over another switch. */
+.ac-dialog--sectioned :is(.ac-section__title, .ac-disclosure__summary)[data-search-target],
+.ac-dialog--sectioned .ac-setrow:has(> :is(.ac-setrow__text, .ac-setrow__end) [data-search-target]) {
+  border-radius: var(--radius-sm);
+  background: var(--plate);
+  box-shadow: 0 0 0 var(--ring-room) var(--plate);
+}
 /* Small text's own 13/18 line wherever it sits: a dialog's or a page's 22px line spreads a note's lines apart. */
 .ac-setnote {
   margin: 12px 0 0;
@@ -15476,6 +15550,126 @@ html:not([data-pointer]) .ac-setrow--open:focus-visible {
      account's name in German ran to three lines at 320. */
   .ac-setrow.ac-setrow--lead.ac-setrow--open:has(> .ac-setrow__end > .ac-setrow__value) > .ac-setrow__text {
     flex-basis: content;
+  }
+}
+/* A list of settings with the same action on several rows. Only reserve space for logos and switches
+   when present. The heading, disclosures and anything under a row still take the full width. */
+.ac-section--aligned {
+  container: ac-aligned / inline-size;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) [menu] max-content [action] fit-content(40%) [value] max-content [switch] max-content;
+  column-gap: 0;
+}
+.ac-section--aligned > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.ac-section--aligned > .ac-setrow {
+  display: grid;
+  grid-template-columns: subgrid;
+  column-gap: 0;
+  align-items: center;
+  min-height: var(--control-h-md);
+}
+.ac-section--aligned > .ac-setrow > .ac-setrow__text {
+  grid-column: 1 / action;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: subgrid;
+  column-gap: 0;
+  align-items: center;
+  padding-inline-end: var(--space-3);
+}
+/* A menu takes room from its own title only. */
+.ac-section--aligned > .ac-setrow:has(> .ac-setrow__end > .ac-more) > .ac-setrow__text {
+  grid-column-end: menu;
+}
+.ac-section--aligned > .ac-setrow > .ac-setrow__text > :not(.ac-setrow__head),
+.ac-section--aligned > .ac-setrow > .ac-setrow__text > .ac-setrow__head > :not(.ac-setrow__lead) {
+  grid-column: 2 / -1;
+}
+.ac-section--aligned > .ac-setrow > .ac-setrow__text > .ac-setrow__head,
+.ac-section--aligned > .ac-setrow > .ac-setrow__end {
+  display: contents;
+}
+.ac-section--aligned > .ac-setrow > .ac-setrow__text .ac-setrow__lead {
+  grid-column: 1;
+  justify-self: center;
+  margin-inline-end: var(--space-3);
+}
+.ac-section--aligned > .ac-setrow > .ac-setrow__text:has(> small) .ac-setrow__lead {
+  grid-row: 1 / span 2;
+}
+/* Each control must remain above the switch label's full-row hit area. */
+.ac-section--aligned > .ac-setrow > .ac-setrow__end > * {
+  position: relative;
+  z-index: var(--z-raised);
+  grid-column: action;
+  justify-self: end;
+  min-width: 0;
+  max-width: 100%;
+}
+.ac-section--aligned > .ac-setrow > .ac-setrow__end > .ac-more {
+  grid-column: menu;
+  grid-row: 1;
+  margin-inline-end: var(--space-2);
+}
+/* Reserve the same room for both states, so changing a switch never moves the install buttons. */
+.ac-section--aligned > .ac-setrow > .ac-setrow__end > .ac-setrow__value {
+  grid-column: value;
+  grid-row: 1;
+  margin-inline-start: var(--space-6);
+  inline-size: 7.5em;
+  justify-content: flex-end;
+  text-align: end;
+}
+.ac-section--aligned > .ac-setrow > .ac-setrow__end:not(:has(> .ac-switch)) > .ac-setrow__value {
+  grid-column: value / -1;
+  inline-size: auto;
+  max-inline-size: 10em;
+}
+/* A plain value describes the switch and shares the row label's hit target. */
+.ac-section--aligned > .ac-setrow--toggle > .ac-setrow__end > .ac-setrow__value:not(:has(*)) {
+  pointer-events: none;
+}
+.ac-section--aligned > .ac-setrow > .ac-setrow__end > .ac-switch {
+  grid-column: switch;
+  grid-row: 1;
+  margin-inline-start: var(--space-2);
+}
+.ac-section--aligned > .ac-setrow > .ac-setrow__under {
+  grid-column: 1 / -1;
+}
+@container ac-aligned (max-width: 559px) {
+  .ac-section--aligned > .ac-setrow > .ac-setrow__end > .ac-setrow__value {
+    margin-inline-start: var(--space-3);
+    max-inline-size: 30cqi;
+  }
+}
+/* On narrow rows the menu sits by the title. Keep the action and the labelled switch together below. */
+@container ac-aligned (max-width: 519px) {
+  .ac-section--aligned > .ac-setrow > .ac-setrow__text {
+    grid-column: 1 / -1;
+    padding-inline-end: 0;
+  }
+  .ac-section--aligned > .ac-setrow:has(> .ac-setrow__end > .ac-more) > .ac-setrow__text {
+    grid-column: 1 / switch;
+  }
+  .ac-section--aligned > .ac-setrow > .ac-setrow__end > .ac-more {
+    grid-column: switch;
+    margin-inline-end: 0;
+  }
+  .ac-section--aligned > .ac-setrow > .ac-setrow__end > :not(.ac-more) {
+    grid-row: 2;
+  }
+  .ac-section--aligned > .ac-setrow > .ac-setrow__end > :not(.ac-more, .ac-switch, .ac-setrow__value) {
+    grid-column: 1 / value;
+  }
+  .ac-section--aligned:not(:has(> .ac-setrow > .ac-setrow__end > :is(.ac-switch, .ac-setrow__value)))
+    > .ac-setrow
+    > .ac-setrow__end
+    > :not(.ac-more) {
+    grid-column: 1 / -1;
   }
 }
 /*

@@ -50,6 +50,7 @@ import { groupedMessages } from "../../web/stories/chat/grouped";
 import { lineOf, lodiOffers, OPEN_PAGE_WHY, openPageOffer } from "../../web/stories/chat/open-page";
 import { OVERNIGHT, VISITED_YESTERDAY } from "../../web/stories/chat/overnight";
 import { stoppedReplies } from "../../web/stories/chat/stopped";
+import { nameApprovalThread, threadApproval, threadApprovalsInChannel } from "../../web/stories/chat/thread-approval";
 import { lodiViews, VIEW_TASK_TITLE, viewTask } from "../../web/stories/chat/view-chips";
 import { SCRIPT_RUNS, SCRIPTED, scripted } from "../../web/stories/work/routine-script";
 import { codeSession, codeTerminals } from "../../web/test/code-session-fixture";
@@ -1906,7 +1907,18 @@ const dayGreetingWorld: World = {
   },
 };
 
+const approvalThread: World = {
+  signedIn: true,
+  state: threadApproval,
+  made: async (api) => {
+    await nameApprovalThread(api);
+    return {};
+  },
+};
+
 export const WORLDS: Record<string, World> = {
+  "thread-approval": approvalThread,
+  "thread-approvals-in-channel": { ...approvalThread, state: threadApprovalsInChannel },
   "bubble-requests": bubbleRequests,
   "bubble-work": bubbleWork,
   "bubble-files": bubbleFiles,

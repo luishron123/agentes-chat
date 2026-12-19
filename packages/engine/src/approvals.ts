@@ -19,6 +19,7 @@ import {
   schema,
   sql,
 } from "@agenteschat/db";
+import { PLAN_ANSWER_TOOL } from "./ai-accounts/reply";
 import { type ActiveCover, activeCoversFrom, activeCoversTo } from "./approval-covers";
 import { resumeHeldRuns, wakeLine } from "./approval-order";
 import {
@@ -464,7 +465,7 @@ export async function approvalCardThreads(db: Executor, rows: Pick<Approval, "id
  * agent in the same conversation (`threadRootId`: a thread, which for a run asked in the main timeline is its
  * trigger, so a reply under it lands on its card), or of the same run. Two top-level messages are two conversations,
  * even in one channel's main timeline: their requests never share a card. Each approval keeps its own row, hash and
- * audit; only the card is shared.
+ * audit; only the card is shared. A plan ask (`PLAN_ANSWER_TOOL`, its own buttons) never shares one.
  */
 export async function openApprovalCard(
   db: Executor,
@@ -475,9 +476,11 @@ export async function openApprovalCard(
     threadRootId: string;
     runId: string;
     exceptId: string;
+    tool?: string;
   },
   now = new Date(),
 ): Promise<string | null> {
+  if (at.tool === PLAN_ANSWER_TOOL) return null;
   const [open] = await db
     .select({ messageId: approvals.messageId })
     .from(approvals)
@@ -489,6 +492,7 @@ export async function openApprovalCard(
         eq(approvals.status, "pending"),
         gt(approvals.expiresAt, now),
         ne(approvals.id, at.exceptId),
+        ne(approvals.tool, PLAN_ANSWER_TOOL),
         eq(messages.channelId, at.channelId),
         or(eq(approvals.threadRootId, at.threadRootId), eq(approvals.runId, at.runId)),
         isNull(messages.deletedAt),
@@ -761,6 +765,9 @@ export function decides(
 ) {
   const named = approval.approvers;
   if (named?.required) return named.userIds.includes(actorId);
+  // A plan ask (`insertPlanAsk`): the plan's owner, or an administrator overriding them.
+  if (approval.tool === PLAN_ANSWER_TOOL)
+    return (named?.userIds ?? []).includes(actorId) || can(membership, "administrator");
   if (
     decidingKeys(approval).every((key) => can(membership, key)) &&
     (!adminsDecide(approval) || (!!agent && managesAgent(agent, actorId, membership)))
@@ -797,6 +804,9 @@ async function askingAgents(db: Executor, orgId: string, rows: readonly Pick<App
 export const decidableBySql = (actorId: string) => sql`(case
   when coalesce((${approvals.approvers} ->> 'required')::boolean, false)
     then ${approvals.approvers} -> 'userIds' @> to_jsonb(${actorId}::text)
+  when ${approvals.tool} = ${PLAN_ANSWER_TOOL}
+    then ${approvals.approvers} -> 'userIds' @> to_jsonb(${actorId}::text)
+      or ${maySql(approvals.orgId, actorId, "administrator")}
   when ${approvals.tool} = ${REQUEST_PERMISSION_TOOL}
     then exists (select 1 from ${agents} pa where pa.id = ${approvals.agentId} and pa.org_id = ${approvals.orgId}
         and ${managesAgentSql("pa", sql`${actorId}::text`)})
@@ -1253,6 +1263,13 @@ export async function publishApproval(
   }
 }
 
+/**
+ * A plan ask (`PLAN_ANSWER_TOOL`) has no action to run later: approving it is the whole of it, so it never reads as
+ * an action still to do (`approval-order.ts`) nor as running on its card.
+ */
+const doneOnDecision = (row: Pick<Approval, "tool">, decision: "approve" | "refuse", at: Date) =>
+  row.tool === PLAN_ANSWER_TOOL && decision === "approve" ? { executedAt: at, result: { ok: true, text: "" } } : {};
+
 /** What a decision wakes: the run that asked. */
 async function enqueueResume(tx: Executor, row: Pick<Approval, "id" | "orgId" | "runId">) {
   if (row.runId) {
@@ -1290,6 +1307,8 @@ export async function decideApproval(
     decision: "approve" | "refuse";
     reason?: string;
     always?: boolean;
+    /** A plan ask's "Everyone" (`widenPlanReply`): the plan answers everyone from now on. */
+    everyone?: boolean;
     via?: string;
     surface?: string;
     app?: string;
@@ -1319,6 +1338,22 @@ export async function decideApproval(
               : "Only the agent's owner or an admin can decide this",
     );
   }
+  // A plan ask's "Always for <person>" and "Everyone" change the plan's "Atender todos", then approve it once.
+  if (current.tool === PLAN_ANSWER_TOOL && (input.always || input.everyone)) {
+    if (input.decision !== "approve" || forUserId || current.status !== "pending")
+      throw new ConflictError("This request can't be approved for good", "approval.always_unavailable");
+    const { widenPlanReply } = await import("./ai-accounts/plan-ask");
+    await widenPlanReply(
+      {
+        ...deps,
+        approveOthers: (ids) => decideApprovals(deps, actorId, orgId, { ids, decision: "approve" }).catch(() => null),
+      },
+      actorId,
+      current,
+      input.everyone === true,
+    );
+    return decideApproval(deps, actorId, orgId, approvalId, { ...input, always: false, everyone: false });
+  }
   const via = await approvalCardVia(db, orgId, input.via, approvalId);
   const kind = input.always ? alwaysKindOf(current) : null;
   // Approving for good outlives the cover and changes the agent for everyone: never in someone else's name. A card
@@ -1345,6 +1380,7 @@ export async function decideApproval(
               decidedViaApp: input.app ?? null,
               decidedAt: at,
               reason: input.reason?.trim().slice(0, APPROVAL_REASON_MAX) || null,
+              ...doneOnDecision(row, input.decision, at),
             },
       )
       .where(eq(approvals.id, approvalId))
@@ -1401,7 +1437,8 @@ export async function decideApproval(
   if (outcome.row) await publishApproval(deps, outcome.row, "approval.decided");
   if (outcome.error || !outcome.row) throw new ConflictError(outcome.error ?? "approval vanished");
   // A refusal (with its reason) becomes an outcome and a lesson for the agent.
-  if (outcome.row.status === "refused") await learnFromRefusal(deps, outcome.row).catch(() => null);
+  if (outcome.row.status === "refused" && outcome.row.tool !== PLAN_ANSWER_TOOL)
+    await learnFromRefusal(deps, outcome.row).catch(() => null);
   // The person who decided may decide it: an action they approved ahead, they may still withdraw.
   const [view = approvalView(outcome.row, true)] = await viewsOf(db, [outcome.row], () => true, false, actorId);
   return view;
@@ -1470,6 +1507,7 @@ export async function decideApprovals(
                 decidedViaApp: input.app ?? null,
                 decidedAt: at,
                 reason: input.reason?.trim().slice(0, APPROVAL_REASON_MAX) || null,
+                ...doneOnDecision(row, input.decision, at),
               },
         )
         .where(eq(approvals.id, row.id))
@@ -1490,7 +1528,7 @@ export async function decideApprovals(
   if (theirs) throw new ForbiddenError("Only the agent's owner or an admin can decide this");
   for (const row of decided) await publishApproval(deps, row, "approval.decided");
   for (const row of decided) {
-    if (row.status === "refused") await learnFromRefusal(deps, row).catch(() => null);
+    if (row.status === "refused" && row.tool !== PLAN_ANSWER_TOOL) await learnFromRefusal(deps, row).catch(() => null);
   }
   const done = new Set(decided.map((r) => r.id));
   return {

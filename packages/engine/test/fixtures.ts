@@ -21,6 +21,7 @@ import {
   addChannelMember,
   CHANNEL_JOINED_JOB,
   type ContextDeps,
+  captchaJobHandlers,
   createAgent,
   createAgentGifPoster,
   createArtifactToolSource,
@@ -477,7 +478,20 @@ export async function setup(
     workTickMs: options.workAuto?.tickMs ?? 60_000,
     ...(options.brains ? { brains: options.brains } : {}),
   };
-  const handlers = createJobHandlers(jobDeps);
+  const handlers = {
+    ...createJobHandlers(jobDeps),
+    ...captchaJobHandlers({
+      db,
+      hub: {
+        call: async () => {
+          throw new Error("No CAPTCHA runner in the fixture");
+        },
+      },
+      solvers: {},
+      providerOrder: () => [],
+      freshRead: async () => ({ url: null }),
+    }),
+  };
   // The workspace as it starts: its agents' joins aren't news, so no test meets their lines' jobs.
   await db.delete(schema.outbox).where(eq(schema.outbox.kind, CHANNEL_JOINED_JOB));
 

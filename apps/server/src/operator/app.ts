@@ -20,6 +20,7 @@ import { createSurfaceApp } from "../surface/app";
 import { createVoiceBridgeApp, VOICE_PREFIX } from "../voice-bridge/app";
 import { registerOperatorAccess } from "./access";
 import { registerOperatorAnalytics } from "./analytics";
+import { registerOperatorCaptcha } from "./captcha";
 import { registerOperatorClaudeAuth } from "./claude-auth";
 import { registerOperatorDbHealth } from "./db-health";
 import { registerOperatorEvents } from "./events";
@@ -122,6 +123,7 @@ export function createOperatorApp(deps: OperatorDeps, token: string, readToken?:
   registerOperatorMachines(api, deps);
   registerOperatorAccess(api, deps);
   registerOperatorAnalytics(api, deps);
+  registerOperatorCaptcha(api, deps);
   registerOperatorClaudeAuth(api, deps);
   registerOperatorLookups(api, deps);
   registerOperatorRuns(api, deps);

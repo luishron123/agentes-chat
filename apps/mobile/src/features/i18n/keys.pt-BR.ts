@@ -1165,6 +1165,7 @@ export const featureKeysPtBR = {
       apps: "apps de IA, MCP",
       computers: "dispositivos, máquinas, computador, celular",
       storage: "arquivos, S3, armazenamento",
+      captcha: "captcha, verificação, navegador, HTTPS, franquia, desafio",
       import: "exportar, importar, migrar",
       audit: "registro, histórico, log",
     },

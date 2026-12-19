@@ -17,6 +17,8 @@ export type VoiceServiceConfig = {
   speechSpeed?: 1;
   /** Operator can mediate a single GPT-Live connection, time limits and per-publication video consent. */
   liveSessions?: 1;
+  /** Supports one optional Portuguese microphone caption per Realtime turn, separate from the bot's answer. */
+  captionCheck?: 1;
   /** Public display names only. Never endpoints, identifiers of people or keys. */
   transcriptionModel?: string;
   speechModel?: string;

@@ -436,6 +436,7 @@ export async function voiceContext(deps: BridgeDeps, callId: string, agentId: st
   return {
     ...(playback?.audio ? { audio: playback.audio } : {}),
     ...(playback && config?.speechSpeed === 1 ? { speechSpeed: playback.speed } : {}),
+    ...(playback?.captionCheck && config?.captionCheck === 1 ? { captionCheck: true as const } : {}),
     call: {
       orgId: call.orgId,
       channelId: call.channelId,
@@ -484,6 +485,7 @@ type RoomAudio = {
   | {
       speaker: string;
       audio: string;
+      checkCaption?: true;
       system: string;
       messages: { role: "user" | "assistant"; content: string }[];
       notes?: string;
@@ -695,7 +697,11 @@ export async function prepareVoiceAudio(
 }
 
 /** An authorized turn, never a general-purpose TTS proxy. No command, file or tool is accepted from audio output. */
-export async function voiceAudio(deps: BridgeDeps, input: RoomAudio, chunk: (part: CallAudioChunk) => void) {
+export async function voiceAudio(
+  deps: BridgeDeps,
+  input: RoomAudio,
+  chunk: (part: CallAudioChunk | { heard: string }) => void,
+) {
   const { callId, agentId, profile, signal } = input;
   const { call, audio, stream } = await authorizedVoice(deps, callId, agentId);
   const release = claimVoice(callId, signal);
@@ -713,7 +719,12 @@ export async function voiceAudio(deps: BridgeDeps, input: RoomAudio, chunk: (par
     ].join("\n");
     return await stream(
       audio,
-      { ...request, callId, speaker: input.speaker },
+      {
+        ...request,
+        callId,
+        speaker: input.speaker,
+        ...(profile.provider === "openai" && input.checkCaption ? { heard: (heard: string) => chunk({ heard }) } : {}),
+      },
       {
         instructions,
         history: input.messages,

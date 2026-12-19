@@ -11,6 +11,7 @@ import {
   streamCallAudio,
 } from "../src/call-audio";
 import { type CallAudioUsage, elevenUsage, geminiLiveUsage, realtimeUsage } from "../src/call-audio-usage";
+import { transcribeCallCaption } from "../src/call-caption";
 import { openCallLive } from "../src/call-live";
 import { CALL_AUDIO_MODELS } from "../src/call-voices";
 
@@ -518,4 +519,51 @@ test("Live preview uses one fixed line without a mic, returns only audible PCM a
     expect(f.closed()).toBe(1);
     expect(f.usage).toEqual([{ inputTokens: 0, outputTokens: 0, costNanoUsd: 10_000_000 }]);
   }
+});
+
+test("optional caption verification sends just a bounded PT voice WAV, never a prompt from the caller", async () => {
+  const signal = new AbortController().signal;
+  let requests = 0;
+  const send = async (url: string, init: RequestInit) => {
+    requests++;
+    expect(url).toBe("https://api.openai.com/v1/audio/transcriptions");
+    expect(init.redirect).toBe("error");
+    expect(new Headers(init.headers).get("Authorization")).toBe(`Bearer ${apiKey}`);
+    const form = init.body as FormData;
+    expect(form.get("model")).toBe("gpt-transcribe");
+    expect(form.get("languages[]")).toBe("pt");
+    expect([...form.keys()].sort()).toEqual(["file", "languages[]", "model", "prompt"]);
+    const blob = form.get("file") as Blob;
+    const wave = Buffer.from(await blob.arrayBuffer());
+    expect(wave.toString("ascii", 0, 4)).toBe("RIFF");
+    expect(wave.readUInt16LE(22)).toBe(1);
+    expect(wave.readUInt32LE(24)).toBe(16000);
+    expect(wave.readUInt32LE(40)).toBe(32_000);
+    expect(wave.subarray(44)).toEqual(Buffer.alloc(32_000, 42));
+    return Response.json({ text: "  Me  diz. ", languages: [{ code: "pt" }] });
+  };
+  for (const n of [0, 5998, 31999, 160002])
+    expect(await transcribeCallCaption(apiKey, Buffer.alloc(n), signal, send)).toBeUndefined();
+  expect(requests).toBe(0);
+  expect(await transcribeCallCaption(apiKey, Buffer.alloc(32000, 42), signal, send)).toEqual({
+    text: "Me diz.",
+    costNanoUsd: 75000,
+  });
+  expect(requests).toBe(1);
+  for (const body of [
+    { text: "Guess", languages: [] },
+    { text: "Hello", languages: [{ code: "en" }] },
+    { text: "a".repeat(201), languages: [{ code: "pt" }] },
+    null,
+  ]) {
+    expect(await transcribeCallCaption(apiKey, Buffer.alloc(64000), signal, async () => Response.json(body))).toEqual({
+      text: "",
+      costNanoUsd: 150000,
+    });
+  }
+  expect(
+    await transcribeCallCaption(apiKey, Buffer.alloc(32000), signal, async () => new Response("", { status: 429 })),
+  ).toBeUndefined();
+  await expect(transcribeCallCaption(apiKey, Buffer.alloc(32000), AbortSignal.abort(), send)).rejects.toBeDefined();
+  expect(requests).toBe(1);
 });

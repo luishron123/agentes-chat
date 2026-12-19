@@ -128,6 +128,7 @@ export function CallVoiceSettings({ support, children }: { support: CallAudioSup
                 <CardHeader icon="call" title={t("callAudio.defaults")} subtitle={t("callAudio.independent")} />
                 <ModeEditor
                   canSpeed={support.speechSpeed}
+                  canCaption={support.captionCheck}
                   canLive={support.liveSessions}
                   data={data}
                   commit={commit}
@@ -146,6 +147,7 @@ export function CallVoiceSettings({ support, children }: { support: CallAudioSup
           ) : (
             <AgentChoices
               canSpeed={support.speechSpeed}
+              canCaption={support.captionCheck}
               canLive={support.liveSessions}
               data={data}
               commit={commit}
@@ -164,12 +166,14 @@ function AgentChoices({
   busy,
   canSpeed,
   canLive,
+  canCaption,
 }: {
   data: CallAudioSettings;
   commit: Commit;
   busy: boolean;
   canSpeed?: boolean;
   canLive?: boolean;
+  canCaption?: boolean;
 }) {
   const { org } = useOrg();
   const { t } = useTranslation();
@@ -204,6 +208,7 @@ function AgentChoices({
         key={selected.id}
         canSpeed={canSpeed}
         canLive={canLive}
+        canCaption={canCaption}
         data={data}
         agent={selected}
         commit={commit}
@@ -216,6 +221,7 @@ function AgentChoices({
 function ModeEditor({
   canSpeed,
   canLive,
+  canCaption,
   data,
   agent,
   commit,
@@ -225,6 +231,7 @@ function ModeEditor({
   agent?: Agent;
   canSpeed?: boolean;
   canLive?: boolean;
+  canCaption?: boolean;
   commit: Commit;
   busy: boolean;
 }) {
@@ -241,6 +248,10 @@ function ModeEditor({
   const choice = draft ?? saved;
   const mode = choice === "inherit" ? data.mode : choice;
   const keyReady = mode === "standard" || data.configured.includes(callAudioKey(mode));
+  const [draftCaption, setCaption] = useState<boolean | null>();
+  const savedCaption = agent ? (current?.captionCheck ?? null) : data.captionCheck === true;
+  const caption = draftCaption === undefined ? savedCaption : draftCaption;
+  const captionChanged = canCaption && choice === "openai" && caption !== savedCaption;
   const [draftLive, setLive] = useState<LivePreferences>();
   const savedLive = current?.live ?? data.live ?? LIVE_DEFAULTS;
   const live = draftLive ?? savedLive;
@@ -257,7 +268,7 @@ function ModeEditor({
   const selected = mode === "standard" ? "" : useDefault ? data.voices[mode] : voice;
   const valid = choice === "inherit" || mode === "standard" || !!(keyReady && selected && isCallVoice(mode, selected));
   const voiceChanged = choice !== saved || (mode !== "standard" && choice !== "inherit" && voice !== original);
-  const dirty = voiceChanged || liveChanged || (canSpeed && speed !== savedSpeed);
+  const dirty = voiceChanged || liveChanged || captionChanged || (canSpeed && speed !== savedSpeed);
   const label = (id: CallAudioMode) => (id === "standard" ? t("callAudio.standard") : engines[id]);
   const info =
     mode === "standard"
@@ -274,6 +285,7 @@ function ModeEditor({
         ? {
             action: "agent",
             agentId: agent.id,
+            ...(captionChanged ? { captionCheck: caption } : {}),
             ...(canSpeed ? { speed } : {}),
             ...(liveChanged ? { live } : {}),
             mode: choice === "inherit" ? null : mode,
@@ -282,6 +294,7 @@ function ModeEditor({
         : {
             action: "default",
             mode,
+            ...(captionChanged ? { captionCheck: caption === true } : {}),
             ...(mode === "standard" ? {} : { voice }),
             ...(canSpeed ? { speed: effective } : {}),
             ...(liveChanged ? { live } : {}),
@@ -290,6 +303,7 @@ function ModeEditor({
     if (ok) {
       setSpeed(undefined);
       setLive(undefined);
+      setCaption(undefined);
       setDraft(null);
       setDifferent(null);
     }
@@ -303,6 +317,7 @@ function ModeEditor({
             onValueChange={(v) => {
               setDraft(v);
               setLive(undefined);
+              setCaption(undefined);
               setDifferent(null);
             }}
             options={[
@@ -339,6 +354,31 @@ function ModeEditor({
         {canSpeed && <SpeedField value={speed} set={setSpeed} inherit={agent ? standardSpeed : undefined} />}
       </div>
       {canLive && choice === "live" && <LiveControls value={live} onChange={setLive} />}
+      {canCaption && choice === "openai" && keyReady && (
+        <>
+          <Field label={t("callAudio.captionCheck")} className="voice-setup__which">
+            <Select
+              value={caption === null ? "inherit" : caption ? "pt" : "local"}
+              onValueChange={(v) => setCaption(v === "inherit" ? null : v === "pt")}
+              options={[
+                ...(agent
+                  ? [
+                      {
+                        value: "inherit",
+                        label: t("callAudio.inherit", {
+                          model: data.captionCheck ? "GPT-Transcribe" : t("callAudio.localCheck"),
+                        }),
+                      },
+                    ]
+                  : []),
+                { value: "local", label: t("callAudio.localCheck") },
+                { value: "pt", label: "GPT-Transcribe" },
+              ]}
+            />
+          </Field>
+          <SettingNote icon="info">{t("callAudio.captionCost")}</SettingNote>
+        </>
+      )}
       <SettingNote icon="info" live>
         {info}
       </SettingNote>
@@ -356,6 +396,7 @@ function ModeEditor({
                 if (edit.action === "remove") {
                   setDraft(null);
                   setLive(undefined);
+                  setCaption(undefined);
                 }
               }
               return ok;
@@ -397,6 +438,7 @@ function ModeEditor({
               setDifferent(null);
               setSpeed(undefined);
               setLive(undefined);
+              setCaption(undefined);
             }}
           >
             {t("common.cancel")}

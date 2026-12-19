@@ -244,6 +244,7 @@ export const CallsAvailable = z
       .object({
         providers: z.array(z.enum(["gemini", "openai", "live", "elevenlabs"])).max(4),
         liveSessions: z.boolean().optional(),
+        captionCheck: z.boolean().optional(),
         transcriptionModel: z.string().max(100).optional(),
         speechModel: z.string().max(100).optional(),
         speechSpeed: z.boolean().optional(),

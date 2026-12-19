@@ -40,12 +40,14 @@ type Voices = Partial<Record<CallAudioProvider, string>>;
 interface Choice {
   speed?: CallSpeechSpeed;
   live?: LivePreferences;
+  captionCheck?: boolean;
   mode: CallAudioMode | null;
   voices: Voices;
 }
 interface Preferences {
   speed?: CallSpeechSpeed;
   live?: LivePreferences;
+  captionCheck?: boolean;
   mode: CallAudioMode;
   profileRevision?: string;
   voices: Voices;
@@ -59,7 +61,14 @@ interface Snapshot {
 export type CallAudioChange = { revision: string | null } & (
   | { action: "key"; provider: CallAudioKey; apiKey: string }
   | { action: "remove"; provider: CallAudioKey }
-  | { action: "default"; mode: CallAudioMode; voice?: string; speed?: CallSpeechSpeed; live?: LivePreferences }
+  | {
+      action: "default";
+      mode: CallAudioMode;
+      voice?: string;
+      speed?: CallSpeechSpeed;
+      live?: LivePreferences;
+      captionCheck?: boolean;
+    }
   | {
       action: "agent";
       agentId: string;
@@ -67,6 +76,7 @@ export type CallAudioChange = { revision: string | null } & (
       voice?: string | null;
       speed?: CallSpeechSpeed | null;
       live?: LivePreferences | null;
+      captionCheck?: boolean | null;
     }
 );
 export type CallAudioProfile = { provider: CallAudioProvider; revision: string };
@@ -81,11 +91,14 @@ const view = ({ prefs, revision }: Snapshot) => ({
   mode: prefs.mode,
   speed: prefs.speed ?? 1,
   live: prefs.live ?? LIVE_DEFAULTS,
+  ...(prefs.captionCheck ? { captionCheck: true } : {}),
   voices: { live: LIVE_VOICES.live[0], ...prefs.voices },
   agents: Object.entries(prefs.agents).map(([agentId, choice]) => ({ agentId, ...choice })),
   configured: CALL_AUDIO_KEYS.filter((p) => !!prefs.keys[p]),
 });
 const current = (prefs: Preferences, id: string) => prefs.agents[id]?.mode ?? prefs.mode;
+const captionCheck = (prefs: Preferences, id: string) =>
+  current(prefs, id) === "openai" && (prefs.agents[id]?.captionCheck ?? prefs.captionCheck) === true;
 const selectedVoice = (prefs: Preferences, id: string, mode: CallAudioProvider) =>
   prefs.agents[id]?.voices[mode] ?? prefs.voices[mode] ?? (mode === "live" ? LIVE_VOICES.live[0] : undefined);
 
@@ -98,8 +111,10 @@ function apply(prefs: Preferences, input: CallAudioChange) {
     for (const choice of Object.values(prefs.agents)) {
       if (choice.mode && choice.mode !== "standard" && callAudioKey(choice.mode) === p) choice.mode = "standard";
       if (p === "elevenlabs") delete choice.voices[p];
+      if (p === "openai") delete choice.captionCheck;
     }
     if (p === "elevenlabs") delete prefs.voices[p];
+    if (p === "openai") delete prefs.captionCheck;
     if (input.action === "remove") delete prefs.keys[p];
     else prefs.keys[p] = input.apiKey;
     return;
@@ -111,6 +126,7 @@ function apply(prefs: Preferences, input: CallAudioChange) {
   )
     throw new ValidationError("Invalid speech speed");
   const mode = input.mode ?? prefs.mode;
+  if (input.captionCheck != null && (mode !== "openai" || typeof input.captionCheck !== "boolean")) throw missing();
   if (
     input.live &&
     (mode !== "live" || !LIVE_TIMINGS.includes(input.live.eagerness) || !LIVE_MINUTES.includes(input.live.minutes))
@@ -126,6 +142,8 @@ function apply(prefs: Preferences, input: CallAudioChange) {
       if (!prefs.voices[mode]) throw missing();
     }
     prefs.mode = mode;
+    if (mode !== "openai" || input.captionCheck === false) delete prefs.captionCheck;
+    else if (input.captionCheck === true) prefs.captionCheck = true;
     if (input.live) prefs.live = input.live;
     if (input.speed !== undefined) prefs.speed = input.speed;
   } else {
@@ -133,19 +151,32 @@ function apply(prefs: Preferences, input: CallAudioChange) {
     const choice: Choice = prefs.agents[input.agentId] ?? { mode: null, voices: {} };
     if (input.live === null || (input.mode === null && input.voice === null)) delete choice.live;
     else if (input.live) choice.live = input.live;
-    const speedOnly =
-      (input.speed !== undefined || input.live !== undefined) &&
+    if (
+      input.captionCheck === null ||
+      (input.mode === null && input.voice === null) ||
+      (input.mode && mode !== "openai")
+    )
+      delete choice.captionCheck;
+    else if (input.captionCheck !== undefined) choice.captionCheck = input.captionCheck;
+    const settingsOnly =
+      (input.speed !== undefined || input.live !== undefined || input.captionCheck !== undefined) &&
       input.voice === undefined &&
       choice.mode === input.mode;
     choice.mode = input.mode;
     if (input.speed === null) delete choice.speed;
     else if (input.speed !== undefined) choice.speed = input.speed;
-    if (!speedOnly && input.mode === null && input.voice == null) choice.voices = {};
+    if (!settingsOnly && input.mode === null && input.voice == null) choice.voices = {};
     else if (mode !== "standard" && input.voice !== undefined) {
       if (input.voice === null) delete choice.voices[mode];
       else choice.voices[mode] = input.voice;
     }
-    if (choice.mode === null && choice.speed === undefined && !choice.live && !Object.keys(choice.voices).length)
+    if (
+      choice.mode === null &&
+      choice.speed === undefined &&
+      !choice.live &&
+      choice.captionCheck === undefined &&
+      !Object.keys(choice.voices).length
+    )
       delete prefs.agents[input.agentId];
     else prefs.agents[input.agentId] = choice;
     if (mode !== "standard" && !selectedVoice(prefs, input.agentId, mode)) throw missing();
@@ -185,7 +216,11 @@ export function createCallAudioSettings(db: Database, wrappers: KeyWrapper[]) {
     const provider = current(prefs, agentId);
     const audio: CallAudioProfile | undefined =
       revision && provider !== "standard" ? { provider, revision: prefs.profileRevision ?? revision } : undefined;
-    return { audio, speed: prefs.agents[agentId]?.speed ?? prefs.speed ?? 1 };
+    return {
+      audio,
+      speed: prefs.agents[agentId]?.speed ?? prefs.speed ?? 1,
+      ...(captionCheck(prefs, agentId) ? { captionCheck: true } : {}),
+    };
   };
   return {
     playback,
@@ -308,6 +343,7 @@ export function createCallAudioSettings(db: Database, wrappers: KeyWrapper[]) {
       return {
         apiKey,
         voice,
+        ...(captionCheck(prefs, agentId) ? { captionCheck: true } : {}),
         ...(provider === "live" ? { live: prefs.agents[agentId]?.live ?? prefs.live ?? LIVE_DEFAULTS } : {}),
       };
     },

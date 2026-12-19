@@ -19,6 +19,7 @@ export interface CallAudioSupport {
   providers: CallAudioProvider[];
   speechSpeed?: boolean;
   liveSessions?: boolean;
+  captionCheck?: boolean;
   transcriptionModel?: string;
   speechModel?: string;
 }
@@ -34,6 +35,7 @@ export interface CallAudioSettings {
   speed?: CallSpeechSpeed;
   voices: Voices;
   live?: LivePreferences;
+  captionCheck?: boolean;
   configured: CallAudioKey[];
   agents: {
     agentId: string;
@@ -41,12 +43,20 @@ export interface CallAudioSettings {
     voices: Voices;
     speed?: CallSpeechSpeed;
     live?: LivePreferences;
+    captionCheck?: boolean;
   }[];
 }
 export type CallAudioEdit =
   | { action: "key"; provider: CallAudioKey; apiKey: string }
   | { action: "remove"; provider: CallAudioKey }
-  | { action: "default"; mode: CallAudioMode; voice?: string; speed?: CallSpeechSpeed; live?: LivePreferences }
+  | {
+      action: "default";
+      mode: CallAudioMode;
+      voice?: string;
+      speed?: CallSpeechSpeed;
+      live?: LivePreferences;
+      captionCheck?: boolean;
+    }
   | {
       action: "agent";
       agentId: string;
@@ -54,6 +64,7 @@ export type CallAudioEdit =
       voice?: string | null;
       speed?: CallSpeechSpeed | null;
       live?: LivePreferences | null;
+      captionCheck?: boolean | null;
     };
 export interface VoiceListing {
   id: string;

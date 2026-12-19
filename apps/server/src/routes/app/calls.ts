@@ -94,6 +94,7 @@ const AudioView = z
     speed: Speed.optional(),
     voices: Voices,
     live: Live.optional(),
+    captionCheck: z.boolean().optional(),
     configured: z.array(VoiceKey).max(3),
     agents: z.array(
       z.object({
@@ -102,6 +103,7 @@ const AudioView = z
         voices: Voices,
         speed: Speed.optional(),
         live: Live.optional(),
+        captionCheck: z.boolean().optional(),
       }),
     ),
   })
@@ -125,6 +127,7 @@ const AudioChange = z
         voice: Voice.optional(),
         speed: Speed.optional(),
         live: Live.optional(),
+        captionCheck: z.boolean().optional(),
       })
       .strict(),
     z
@@ -136,6 +139,7 @@ const AudioChange = z
         voice: Voice.nullable().optional(),
         speed: Speed.nullable().optional(),
         live: Live.nullable().optional(),
+        captionCheck: z.boolean().nullable().optional(),
       })
       .strict(),
   ])
@@ -205,6 +209,7 @@ export function callRoutes(deps: AppDeps) {
               providers: await calls.audio.enabled(orgId).catch(() => []),
               transcriptionModel: service.transcriptionModel?.slice(0, 100),
               speechModel: service.speechModel?.slice(0, 100),
+              ...(service.captionCheck === 1 ? { captionCheck: true } : {}),
               ...(service.liveSessions === 1 && calls.gateway.liveVoice ? { liveSessions: true } : {}),
               ...(service.speechSpeed === 1 ? { speechSpeed: true } : {}),
             }
@@ -259,6 +264,8 @@ export function callRoutes(deps: AppDeps) {
       const settings = await audioSettings(userId, orgId);
       c.header("Cache-Control", "no-store");
       const input = c.req.valid("json");
+      if ("mode" in input && input.captionCheck && (await voiceConfig(engine())).captionCheck !== 1)
+        throw new NotFoundError();
       if (
         "mode" in input &&
         (input.mode === "live" || input.live) &&

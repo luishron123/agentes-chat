@@ -165,12 +165,18 @@ export function createFakeCalls(
         next.configured = next.configured.filter((item) => item !== p);
         if (change.action === "key") next.configured.push(p);
         if (next.mode !== "standard" && callAudioKey(next.mode) === p) next.mode = "standard";
+        if (p === "openai") {
+          delete next.captionCheck;
+          for (const agent of next.agents) delete agent.captionCheck;
+        }
         for (const agent of next.agents)
           if (agent.mode && agent.mode !== "standard" && callAudioKey(agent.mode) === p) agent.mode = "standard";
       } else if (change.action === "default") {
         record("calls.audioMode", change.mode, change.voice);
         next.mode = change.mode;
         if (change.live) next.live = change.live;
+        if (change.mode !== "openai" || change.captionCheck === false) delete next.captionCheck;
+        else if (change.captionCheck) next.captionCheck = true;
         if (change.speed !== undefined) next.speed = change.speed;
         if (change.voice && change.mode !== "standard") next.voices[change.mode] = change.voice;
       } else {
@@ -182,6 +188,12 @@ export function createFakeCalls(
           next.agents.push({
             agentId: change.agentId,
             mode: change.mode,
+            captionCheck:
+              change.mode === "openai"
+                ? change.captionCheck === undefined
+                  ? prior?.captionCheck
+                  : (change.captionCheck ?? undefined)
+                : undefined,
             live: change.live === undefined ? (change.mode ? prior?.live : undefined) : (change.live ?? undefined),
             speed,
             voices:

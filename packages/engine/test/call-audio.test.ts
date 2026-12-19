@@ -574,3 +574,79 @@ test("Live keeps the key at the gateway, forbids a channel hot mic and holds the
     await endCall(calls, callId, "empty");
   }
 });
+
+test("only an opted-in Realtime profile checks one short human caption while speaking, and a replaced key resets consent", async () => {
+  const org = f.org.id,
+    admin = f.owner.id,
+    agentId = f.agent.id;
+  const audio = createCallAudioSettings(f.db, [f.keyWrapper]);
+  let v = await audio.view(org, admin);
+  const change = async (input: Parameters<typeof audio.change>[2]) => {
+    v = await audio.change(org, admin, input);
+  };
+  await change({ action: "key", provider: "openai", apiKey: "demo-caption-check", revision: v.revision });
+  await change({ action: "default", mode: "openai", voice: "marin", revision: v.revision });
+  await change({ action: "agent", agentId, mode: null, voice: null, revision: v.revision });
+  expect((await audio.playback(org, agentId)).captionCheck).toBeUndefined();
+  const heard: string[] = [];
+  let checks = 0,
+    spoken = 0;
+  const gateway = createModelGateway({
+    db: f.db,
+    platformCredentials: noPlatformCredentials,
+    providers: {},
+    keyWrappers: [f.keyWrapper],
+    callAudio: async (_req, sink) => {
+      spoken++;
+      sink.chunk({ pcm: "AAA=" });
+    },
+    transcribeCaption: async (key, data) => {
+      expect(key).toBe("demo-caption-check");
+      expect(data.byteLength).toBe(32_000);
+      checks++;
+      if (checks === 2) throw new Error("timeout");
+      return { text: "Me diz.", costNanoUsd: 75000 };
+    },
+  });
+  const turn = async (bytes = 32000, request = true) => {
+    const profile = await audio.profile(org, agentId);
+    if (!profile) throw new Error("unexpected standard mode");
+    return gateway.streamVoice(
+      audio,
+      {
+        orgId: org,
+        agentId,
+        callId: crypto.randomUUID(),
+        profile,
+        speaker: `u:${admin}`,
+        ...(request ? { heard: (text: string) => heard.push(text) } : {}),
+      },
+      { instructions: "demo", history: [], pcm16: Buffer.alloc(bytes) },
+      () => {},
+    );
+  };
+  await turn();
+  await change({ action: "default", mode: "openai", captionCheck: true, revision: v.revision });
+  expect((await audio.playback(org, agentId)).captionCheck).toBe(true);
+  await turn(160002);
+  await turn(32000, false);
+  expect(checks).toBe(0);
+  expect(await turn()).toEqual({ costNanoUsd: 75000 });
+  expect(await turn()).toEqual({ costNanoUsd: 0 });
+  expect(heard).toEqual(["Me diz."]);
+  await change({ action: "agent", agentId, mode: "openai", captionCheck: false, revision: v.revision });
+  await turn();
+  expect(checks).toBe(2);
+  expect(spoken).toBe(6);
+  expect(
+    await f.db.select().from(schema.usageRecords).where(eq(schema.usageRecords.model, "gpt-transcribe")),
+  ).toMatchObject([{ agentId, kind: "voice", provider: "openai", costNanoUsd: 75000 }]);
+  await change({ action: "agent", agentId, mode: null, voice: null, revision: v.revision });
+  expect((await audio.playback(org, agentId)).captionCheck).toBe(true);
+  await expect(
+    change({ action: "default", mode: "standard", captionCheck: true, revision: v.revision }),
+  ).rejects.toBeDefined();
+  await change({ action: "key", provider: "openai", apiKey: "new-demo-caption", revision: v.revision });
+  await change({ action: "default", mode: "openai", revision: v.revision });
+  expect((await audio.playback(org, agentId)).captionCheck).toBeUndefined();
+});

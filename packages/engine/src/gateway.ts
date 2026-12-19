@@ -2,10 +2,12 @@ import type { ErrorReporter, KeyWrapper, PlatformCredentials, PubSub, SearchKind
 import { and, type Database, desc, type Executor, eq, gt, isNull, lt, rowsOf, schema, sql } from "@agenteschat/db";
 import {
   CALL_AUDIO_MODELS,
+  CALL_CAPTION_MODEL,
   type CallAudioChunk,
   type CallAudioRequest,
   type CallAudioUsage,
   callVoiceSample,
+  captionEligible,
   costNanoUsd,
   createCallConnections,
   customModelId,
@@ -65,6 +67,7 @@ import {
   type TokenPrices,
   type ToolSpec,
   tokensCost,
+  transcribeCallCaption,
   VIDEO_CATALOG,
   VIDEO_MODEL_IDS,
   type VideoCheck,
@@ -105,6 +108,7 @@ interface VoiceTurn {
   profile: CallAudioProfile;
   callId?: string;
   speaker?: string;
+  heard?: (text: string) => void;
   signal?: AbortSignal;
 }
 const voiceScope = (call: VoiceTurn) =>
@@ -114,6 +118,7 @@ export interface ModelGatewayDeps {
   callAudio?: typeof streamCallAudio;
   voiceSample?: typeof callVoiceSample;
   openLive?: typeof openCallLive;
+  transcribeCaption?: typeof transcribeCallCaption;
   callConnections?: ReturnType<typeof createCallConnections>;
   db: Database;
   /** Current wrapper first, then legacy ones (rotation). */
@@ -1706,6 +1711,8 @@ export function createModelGateway(deps: ModelGatewayDeps) {
       const provider = profile.provider;
       const { signal, release } = settings.watch(orgId, provider, call.signal);
       let reported: CallAudioUsage | undefined;
+      let caption: Promise<number> | undefined;
+      const end = new AbortController();
       try {
         const credentials = await settings.resolve(orgId, agentId, profile);
         let request: CallAudioRequest;
@@ -1716,6 +1723,26 @@ export function createModelGateway(deps: ModelGatewayDeps) {
         else throw new ValidationError("Invalid call audio");
         signal?.throwIfAborted();
         const connection = call.speaker && call.callId ? voiceConnections.forTurn(voiceScope(call)) : undefined;
+        // The optional check sees the same short microphone turn as Realtime, never the prompt,
+        // the screen, the agent's reply or a second request per caption. Both run concurrently.
+        const heard = call.heard;
+        if (
+          heard &&
+          call.callId &&
+          call.speaker &&
+          request.provider === "openai" &&
+          credentials.captionCheck === true &&
+          captionEligible(request.pcm16)
+        ) {
+          const checkSignal = AbortSignal.any([signal, end.signal]);
+          caption = (deps.transcribeCaption ?? transcribeCallCaption)(credentials.apiKey, request.pcm16, checkSignal)
+            .then((result) => {
+              if (!result) return 0;
+              if (result.text && !checkSignal.aborted) heard(result.text);
+              return result.costNanoUsd;
+            })
+            .catch(() => 0);
+        }
         await (deps.callAudio ?? streamCallAudio)(
           request,
           {
@@ -1726,9 +1753,22 @@ export function createModelGateway(deps: ModelGatewayDeps) {
           },
           connection,
         );
-        return { costNanoUsd: reported?.costNanoUsd ?? 0 };
+        return { costNanoUsd: (reported?.costNanoUsd ?? 0) + ((await caption) ?? 0) };
       } finally {
+        end.abort();
         release();
+        const checked = await caption;
+        if (checked)
+          await this.recordExternalUsage({
+            orgId,
+            agentId,
+            kind: "voice",
+            provider: "openai",
+            model: CALL_CAPTION_MODEL,
+            inputTokens: 0,
+            outputTokens: 0,
+            costNanoUsd: checked,
+          });
         // A stream may be interrupted after usage arrived. Write each final report exactly once.
         if (reported)
           await this.recordExternalUsage({

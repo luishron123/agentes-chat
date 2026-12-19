@@ -202,6 +202,38 @@ describe("optional call models under Voice", () => {
     expect(state.calls.some((c) => c.method === "calls.audioSample")).toBe(false);
   });
 
+  test("checking Portuguese captions is opt-in and an agent can opt out and restore the workspace choice", async () => {
+    const state = await go({
+      voiceCalls: fakeVoiceCalls({
+        support: { ...support, captionCheck: true },
+        settings: {
+          revision: "current",
+          mode: "openai",
+          configured: ["openai"],
+          voices: { openai: "marin" },
+          agents: [],
+        },
+      }),
+    });
+    const field = "Conferir legendas em português";
+    expect(screen().getByRole("combobox", { name: field }).textContent).toContain("Só no servidor");
+    expect(screen().getByText(/0,0045/)).toBeTruthy();
+    await choose(field, /^GPT-Transcribe$/);
+    expect(state.voiceCalls?.settings?.captionCheck).toBeUndefined();
+    await click(screen().getByRole("button", { name: "Salvar" }));
+    expect(state.voiceCalls?.settings?.captionCheck).toBe(true);
+    await click(screen().getByRole("radio", { name: "Por agente" }));
+    await choose("Modelo da chamada", /^GPT-Realtime/);
+    await choose(field, /Só no servidor/);
+    await click(screen().getByRole("button", { name: /Usar GPT-Realtime/ }));
+    expect(state.voiceCalls?.settings?.agents).toMatchObject([{ mode: "openai", captionCheck: false }]);
+    await choose("Modelo da chamada", /Usar padrão/);
+    await click(screen().getByRole("button", { name: "Salvar" }));
+    expect(state.voiceCalls?.settings?.agents).toEqual([]);
+    expect(state.voiceCalls?.settings?.captionCheck).toBe(true);
+    expect(state.calls.some((c) => c.method === "calls.audioSample")).toBe(false);
+  });
+
   test("Live reuses OpenAI only after selection, keeps its own timing and limit, and clears overrides on inherit", async () => {
     const state = await go({
       voiceCalls: fakeVoiceCalls({

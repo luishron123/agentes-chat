@@ -212,6 +212,7 @@ const AudioProfile = z
 export const VoiceContext = z
   .object({
     audio: AudioProfile.optional(),
+    captionCheck: z.literal(true).optional(),
     speechSpeed: z.literal(CALL_SPEECH_SPEEDS).optional(),
     call: z.object({
       orgId: z.uuid(),
@@ -319,6 +320,7 @@ export const VoiceAudio = z
         profile: AudioProfile.extend({ provider: z.enum(["gemini", "openai"]) }),
         speaker: z.string().regex(/^u:[A-Za-z0-9_-]{1,64}$/),
         audio: z.base64().min(4268).max(1_280_000),
+        checkCaption: z.literal(true).optional(),
       })
       .strict(),
     z

@@ -50,6 +50,10 @@ export const en = {
     balanced: "Balanced",
     quick: "Respond sooner",
     liveLimit: "Limit per agent per call",
+    captionCheck: "Check Portuguese captions",
+    localCheck: "Server only",
+    captionCost:
+      "When enabled, GPT-Transcribe receives uncertain clips of up to 5 seconds from speech sent to GPT-Realtime. OpenAI charges US$0.0045 per minute checked.",
     liveCost: "US$0.05 per active minute, plus US$0.02 for video. Minimum 15 seconds per connection.",
     livePolicy:
       "Uses the OpenAI key. OpenAI receives speech, context and video you allow. In groups, only the selected agent replies.",

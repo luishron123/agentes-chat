@@ -356,7 +356,7 @@ function ModeEditor({
       {canLive && choice === "live" && <LiveControls value={live} onChange={setLive} />}
       {canCaption && choice === "openai" && keyReady && (
         <>
-          <Field label={t("callAudio.captionCheck")} className="voice-setup__which">
+          <Field label={t("callAudio.captionCheck")} className="voice-setup__field">
             <Select
               value={caption === null ? "inherit" : caption ? "pt" : "local"}
               onValueChange={(v) => setCaption(v === "inherit" ? null : v === "pt")}

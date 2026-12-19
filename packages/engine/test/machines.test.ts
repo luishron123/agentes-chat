@@ -111,6 +111,39 @@ const within = <T>(p: Promise<T>, ms = 200) =>
     Bun.sleep(ms).then(() => "pending" as const),
   ]);
 
+test("a named conversation requires explicit folder support on the active socket, even across replicas", async () => {
+  f = await setup({ machines: true });
+  const local = f.machineHub as MachineHub;
+  const other = createMachineHub({ db: f.db, pubsub: f.pubsub, replicaId: "other", rpcPollMs: 10 });
+  hubs.push(other);
+  const paired = await pair();
+  const agent = { id: f.agent.id, handle: f.agent.handle };
+  const main = { op: "read" as const, agent, path: "notes.txt", maxBytes: 1024 };
+  const named = { ...main, agent: { ...agent, conversationId: crypto.randomUUID() } };
+  const unsafe = fakeRunner(local);
+  await unsafe.hello(paired.token, { protocol: 114 });
+  await expect(local.call(paired.machineId, main)).resolves.toMatchObject({ size: 0 });
+  await expect(local.call(paired.machineId, named)).rejects.toMatchObject({ code: "not_allowed" });
+  await expect(other.call(paired.machineId, named)).rejects.toMatchObject({ code: "not_allowed" });
+  expect(unsafe.sent.filter((frame) => frame.type === "request" && frame.op === "read")).toHaveLength(1);
+
+  const ready = fakeRunner(local);
+  await ready.hello(paired.token, { namedConversationFolders: true });
+  await expect(local.call(paired.machineId, named)).resolves.toMatchObject({ size: 0 });
+  await expect(other.call(paired.machineId, named)).resolves.toMatchObject({ size: 0 });
+  const reads = ready.sent.filter((frame) => frame.type === "request" && frame.op === "read");
+  expect(reads).toHaveLength(2);
+  for (const frame of reads) expect(frame).toMatchObject({ agent: named.agent });
+
+  // A new connection never inherits the capability, even with a higher version or a truthy string.
+  const replacement = fakeRunner(local);
+  await replacement.hello(paired.token, { protocol: MACHINE_PROTOCOL_VERSION + 1, namedConversationFolders: "true" });
+  await expect(local.call(paired.machineId, named)).rejects.toMatchObject({ code: "not_allowed" });
+  const older = fakeRunner(local);
+  await older.hello(paired.token, { protocol: 113, namedConversationFolders: true });
+  await expect(local.call(paired.machineId, named)).rejects.toMatchObject({ code: "not_allowed" });
+}, 30000);
+
 describe("a runner that dies mid-request (brain turns never stay working)", () => {
   test("a new socket for the same machine fails the old one's requests at once, even if its close never comes", async () => {
     f = await setup({ machines: true });

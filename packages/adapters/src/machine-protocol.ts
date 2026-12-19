@@ -3824,6 +3824,8 @@ export const ACCESS_LIMITS = {
 } as const;
 
 export interface RunnerInfo {
+  /** A fork capability, not implied by the upstream protocol number. Scoped work requires this on every connection. */
+  namedConversationFolders?: true;
   /** Protocol 4: the tasks in the runner's journal (running, and finished ones not yet acknowledged). */
   tasks?: RunnerTask[];
   /** The runner's own version (`0.1.0`). */
@@ -5544,6 +5546,7 @@ export function parseRunnerFrame(raw: string): RunnerFrame | null {
         token: f.token,
         version: f.version.slice(0, 40),
         protocol: f.protocol,
+        ...(f.namedConversationFolders === true ? { namedConversationFolders: true as const } : {}),
         os: (["linux", "darwin", "windows"] as const).find((o) => o === f.os) ?? "other",
         arch: isString(f.arch) ? f.arch.slice(0, 40) : "",
         ...(isString(f.windowsBuild) && /^\d{1,3}\.\d{1,3}\.\d{1,6}$/.test(f.windowsBuild)

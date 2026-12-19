@@ -95,6 +95,7 @@ for (const kind of ["antigravity", "grok"] as const) {
         type: "hello",
         token,
         ...runner,
+        namedConversationFolders: true,
         executors: { [kind]: { version: kind === "grok" ? "1.0.106" : "1.5.30" } },
       });
       const picked = await api(`/agents/${agentId}/brain`, { method: "PUT", json: { brain: kind, account } });

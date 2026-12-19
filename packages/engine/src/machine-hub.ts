@@ -349,6 +349,7 @@ interface Pending {
 }
 
 export interface MachineConnection {
+  namedConversationFolders?: boolean;
   browserProxyRoutes?: boolean;
   proxyLookups?: number;
   cliPlatform?: PinPlatform | null;
@@ -883,6 +884,7 @@ export function createMachineHub(deps: MachineHubDeps) {
     conn.name = machine.name;
     conn.kind = machine.kind;
     conn.protocol = frame.protocol;
+    conn.namedConversationFolders = frame.protocol >= NAMED_CHAT_PROTOCOL && frame.namedConversationFolders === true;
     conn.browserProxyRoutes =
       machine.kind !== "managed" && frame.mode !== "system" && frame.browser?.proxyRoutes === true;
     conn.pause = reported;
@@ -1240,12 +1242,6 @@ export function createMachineHub(deps: MachineHubDeps) {
   ): Promise<R> {
     const scope = request.agent;
     if (!scope || !orgId) return request;
-    if (scope.conversationId && protocol < NAMED_CHAT_PROTOCOL) {
-      throw new MachineRequestError(
-        "not_allowed",
-        "Update this computer's runner before using a separate conversation.",
-      );
-    }
     // A read that fails sends nothing: who the id is must be known before it goes out. An id that is no row's
     // (a seat, a shared browser profile's key) is nobody's to look up.
     const agent = UUID.test(scope.id) ? await getAgentCached(db, orgId, scope.id) : null;
@@ -1486,6 +1482,14 @@ export function createMachineHub(deps: MachineHubDeps) {
     request: Extract<MachineRequest, { op: Op }>,
     options: MachineCallOptions = {},
   ): Promise<MachineReplies[Op]> {
+    // The socket that sends the request has the current hello, including for relayed work and reconnects.
+    // Upstream runners also speak protocol 114, but do not understand the separate folder.
+    if (request.agent?.conversationId && !conn.namedConversationFolders) {
+      throw new MachineRequestError(
+        "not_allowed",
+        "Update this computer's runner before using a separate conversation.",
+      );
+    }
     if (
       request.op.startsWith("browser.") &&
       conn.orgId &&

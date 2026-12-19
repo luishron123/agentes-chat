@@ -122,6 +122,7 @@ test("hello first, ping → pong, request → result, refused → stops with exi
   expect(s.sent[0]).toEqual({
     type: "hello",
     token: "agm_token",
+    namedConversationFolders: true,
     version: "0.1.0",
     protocol: MACHINE_PROTOCOL_VERSION,
     os: "linux",

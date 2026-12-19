@@ -23,7 +23,7 @@ const RULES = `How to decide:
 - Relay: when the speaker asks agent A to ask or tell agent B something ("A, ask B ...", "A pergunta pro B ..."), both answer, A first: A asks B aloud, then B answers aloud. When the speaker tells a person to ask an agent, that agent answers.
 - About an agent: a line about an agent that calls on its knowledge or action ("X set that up, she knows better", "does he still have the numbers") gets that agent; small talk or jokes about it get nobody.
 - A line that names a person (one of the people) is for that person, even when it holds an approval or a question an agent could answer.
-- Everyone: a greeting to the whole room or a roll call gets every agent, in the order they are listed. So does a question each agent must answer for itself.
+- Usually pick a single speaker. Use everyone only for an explicit round, such as "todos os agentes, respondam um de cada vez". Ordinary greetings and room checks get at most one answer. For an explicit list of addressees, keep their spoken order. Never add a second opinion just because another agent could help.
 - Nobody: opening a standup or a round ("let's go, what did everyone do yesterday") is said to the people, who report in turn. So are people talking among themselves, thinking aloud, jokes to the room, recapping the plan to the people, and wrapping up the meeting ("anything else?", thanks and goodbyes).`;
 
 /** Made-up examples, in the three languages calls are heard in most: none taken from a real call. */
@@ -35,7 +35,8 @@ const EXAMPLES: { recent?: string; from: string; line: string; answer: ("Ada" | 
     answer: ["Max"],
   },
   { from: "Luísa", line: "ada pergunta pro max quanto custou o servidor novo", answer: ["Ada", "Max"] },
-  { from: "Tom", line: "morning all can everyone hear me", answer: "everyone" },
+  { from: "Tom", line: "morning all can everyone hear me", answer: ["Ada"] },
+  { from: "Tom", line: "both of you, please take turns", answer: "everyone" },
   { from: "Luísa", line: "bora gente rapidinho cada um fala o que fez ontem", answer: [] },
   { from: "Inés", line: "tom tú revisaste el contrato del proveedor", answer: [] },
   { from: "Inés", line: "oye maks se cayó la web otra vez", answer: ["Max"] },
@@ -193,6 +194,66 @@ export function whoAnswer(answer: JudgeAnswer | undefined, keys: Map<string, str
     .sort(([a], [b]) => (p[b] ?? 0) - (p[a] ?? 0))
     .map(([, id]) => id);
   return { answer: [first, ...also], reason: `agent ${round(p[pick])}${also.length ? ` +${also.length}` : ""}` };
+}
+
+const words = (text: string) =>
+  text
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** Both judges can return multiple close matches. Narrow a choice, never add an agent the judge didn't select.
+ * Only invite multiple voices for an explicit round, a paired address or a direct relay. A bare greeting, a
+ * passing mention of a second name and an indirect quote must not broadcast the microphone to the whole room. */
+export function turnSpeakers(input: WhoInput, proposed: string[]) {
+  const known = new Set(input.agents.map((a) => a.agentId));
+  const ids = [...new Set(proposed.filter((id) => known.has(id)))];
+  const one = ids.slice(0, 1);
+  const line = words(input.turn)
+    .join(" ")
+    .replace(/^(?:(?:oi|ola|hey|please|por favor|oye) )+/, "");
+  const people = new Set(input.people.map((name) => words(name)[0]).filter((name) => name && name.length > 1));
+  if (people.has(line.split(" ")[0])) return [];
+  if (ids.length < 2 || /["“”«»]/.test(input.turn) || /\b(nao|nunca|no|not|don t|never)\b/.test(line)) return one;
+
+  // Match the beginning of the address, including names in a relay. Prefer a unique full name to a first name.
+  const aliases = new Map<string, string | null>();
+  for (const agent of input.agents) {
+    const tokens = words(agent.name);
+    for (const name of new Set([tokens.join(" "), tokens[0]])) {
+      if (name && name.length > 1 && !people.has(name)) aliases.set(name, aliases.has(name) ? null : agent.agentId);
+    }
+  }
+  const named: string[] = [];
+  let rest = line;
+  for (let i = 0; i < ids.length; i++) {
+    const match = [...aliases]
+      .filter(([name]) => rest === name || rest.startsWith(`${name} `))
+      .sort(([a], [b]) => b.length - a.length)[0];
+    if (!match) break;
+    const [name, id] = match;
+    if (!id || !ids.includes(id) || named.includes(id)) return one;
+    named.push(id);
+    rest = rest.slice(name.length).trimStart();
+    const link =
+      /^(?:(?:e|y|and|depois|then|luego|agora) |(?:pergunt[ae]|peca|diga|fala|ask|tell|pregunta|dile) (?:(?:pro|para|pra|ao|a|o|to) )*)/.exec(
+        rest,
+      );
+    if (!link) break;
+    rest = rest.slice(link[0].length);
+  }
+  if (named.length) return named;
+  if (
+    /\b(um (?:de cada|por) vez|um por um|cada um de voces|both of you|one (?:by one|at a time)|take turns|uno por uno|por turnos|cada uno de ustedes)\b/.test(
+      line,
+    ) ||
+    /^(?:(?:quero que |peco que )?(?:tod[ao]s (?:os |as )?(?:agentes |bots )?|ambos |voces dois |everyone |every agent |all agents )(?:respond|dig|fal|opin|coment|give |answer|say |tell |speak |share |conteste)|(?:respondam|digam|falem|opinem|comentem) tod[ao]s\b)/.test(
+      line,
+    )
+  )
+    return ids;
+  return one;
 }
 
 const round = (n: number | undefined) => (n ?? 0).toFixed(2);

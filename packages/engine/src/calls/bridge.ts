@@ -45,6 +45,7 @@ import { applyRecordingEvent, liveRecordingOf, startRecording, stopRecording } f
 import type { CallRoomEvent, VoiceEvent } from "./types";
 import {
   parseWho,
+  turnSpeakers,
   WHO_KIND,
   WHO_MAX_TOKENS,
   WHO_SYSTEM,
@@ -817,7 +818,7 @@ export async function voiceWho(
           : AbortSignal.timeout(WHO_TIMEOUT_MS),
       })
       .catch(failed);
-    const answer = parseWho(result.text, keys);
+    const answer = turnSpeakers(input, parseWho(result.text, keys));
     return { answer, reason: `reply ${answer.length}` };
   }
   if (!deps.judge) throw new ConflictError("No judge for calls on this server", "call.who_off");
@@ -833,11 +834,12 @@ export async function voiceWho(
       timeoutMs: WHO_TIMEOUT_MS,
     })
     .catch(failed);
-  return whoAnswer(
+  const choice = whoAnswer(
     answers.to,
     keys,
     input.agents.map((a) => a.agentId),
   );
+  return { ...choice, answer: turnSpeakers(input, choice.answer) };
 }
 
 /**

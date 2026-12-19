@@ -24,17 +24,27 @@ describe("deep links", () => {
   });
 
   test("an agent's DM opens a waiting approval at the original channel, thread and card", () => {
-    const [wait] = waitingAway([], "dm-agent", null, new Set(), {
+    // Match useConversationWaits: member channels and primary DMs, never named chats.
+    const context = {
       agents: conversationAgents(undefined, "a1", undefined),
-      channels: new Map([["c1", "eng"]]),
+      channels: new Map([
+        ["c1", "eng"],
+        ["dm-agent", null],
+      ]),
       approvals: [approval({ id: "a", threadId: "t1", messageId: "card" })],
       now: Date.now(),
-    });
+    };
+    const [wait] = waitingAway([], "dm-agent", null, new Set(), context);
     if (!wait) throw new Error("Missing approval link");
     expect(wait.fromThread).toBe("t1");
     expect(wait.review?.id).toBe("a");
     expect(notificationHref(waitingNotification(wait))).toBe("/approval/a");
     expect(notificationHref(waitingOpen(wait))).toBe("/chat/c1?thread=t1&m=card");
+    expect(waitingAway([], "named-chat", null, new Set(), context)).toEqual([]);
+    // No cross-chat link while the direct message list is still loading.
+    expect(waitingAway([], "dm-agent", null, new Set(), { ...context, channels: new Map([["c1", "eng"]]) })).toEqual(
+      [],
+    );
   });
 
   test("a conversation at its latest message, with or without its thread", () => {

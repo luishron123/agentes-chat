@@ -662,7 +662,7 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
               "Stronę lub ekran, których używa agent, łącznie ze zrzutami ekranu",
             ],
           },
-          "TypeSafe uruchamia Jeva w Stanach Zjednoczonych i nie trenuje swoich modeli na tym, co wysyłasz. Przechowuje dane tak długo, jak potrzebuje do świadczenia usługi. Zerowa retencja jest dostępna w planach dla firm.",
+          "TypeSafe uruchamia Jeva w Stanach Zjednoczonych i w innych regionach, w których działa, i nie trenuje swoich modeli na tym, co wysyłasz. Przechowuje dane tak długo, jak potrzebuje do świadczenia usługi. Zerowa retencja jest dostępna w planach dla firm.",
           "Polityka prywatności TypeSafe: https://typesafe.ai/legal/privacy-policy. Umowa powierzenia przetwarzania danych: https://typesafe.ai/legal/data-processing.",
           "Z kluczem OpenRouter te same zapytania przechodzą przez OpenRouter w drodze do TypeSafe, na warunkach OpenRouter i według twoich ustawień prywatności w tym serwisie: https://openrouter.ai/privacy.",
         ],
@@ -1072,6 +1072,15 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
         blocks: [
           "**Utwórz agenta** na pasku bocznym tworzy nowego agenta. Możesz też [przenieść agentów z innej aplikacji](/help/import). Każdy agent ma swoją stronę, otwieraną z jego nazwy: instrukcje, AI, którym myśli, kto może z nim rozmawiać i kto może go edytować, aplikacje, komputer, budżet i pamięć.",
           "Agent korzysta tylko z tego, na co pozwala jego dostęp (**Ustawienia\u00a0›\u00a0Agenci i dostęp**), a na [komputerze](/help/computers) tylko z tego, na co pozwala osoba przy tym komputerze.",
+        ],
+      },
+      {
+        id: "skills",
+        heading: "Umiejętności osobiste i zespołowe",
+        blocks: [
+          "Każdy może poprosić agenta „Zrób z tego umiejętność dla zespołu” albo „Zapisz tę umiejętność tylko dla mnie”. Jeśli w przestrzeni roboczej jest kilka osób i tego nie określisz, przed zapisem agent poprosi Cię o wybór **Tylko ja** lub **Cały zespół**.",
+          "Aby udostępnić umiejętność osobistą, poproś „Udostępnij zespołowi moją umiejętność raport-tygodniowy”. Możesz też zmienić stworzoną przez siebie umiejętność zespołową w osobistą. Link i bieżące pliki zostają. Poprzednie wersje i historia użycia pozostają oddzielne.",
+          "Wszyscy widzą umiejętności zespołu w sekcji **Umiejętności**. Tylko osoby, które mogą edytować agenta, mogą je dla niego włączyć. Agent korzysta z umiejętności osobistej tylko dla właściciela.",
         ],
       },
       {

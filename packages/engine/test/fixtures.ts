@@ -51,6 +51,7 @@ import {
   createOrganization,
   createPermissionToolSource,
   createReactToolSource,
+  createRoutineScriptToolSource,
   createSandboxToolSource,
   createSayNowToolSource,
   createScheduleToolSource,
@@ -217,6 +218,8 @@ export async function setup(
     followUps?: boolean;
     /** Add the built-in `hand_off` tool (background runs: routines). */
     handOff?: boolean;
+    /** Add `propose_routine_script` (ADR 0317): a routine's agent writes its work as a script. */
+    routineScripts?: boolean;
     /** Add the Drive tools (create_artifact…). Storage is always wired (memory platform store, fake S3). */
     artifactTools?: boolean;
     /** Live files' documents for the Drive and sandbox tools (`f.live`, the test's to stop): a table sent to a spreadsheet. */
@@ -401,6 +404,9 @@ export async function setup(
             gif: createAgentGifPoster(options.gifs),
           }),
         ]
+      : []),
+    ...(options.routineScripts
+      ? [createRoutineScriptToolSource({ tools: (): ToolGateway | undefined => tools, judge: context.judge })]
       : []),
     ...(options.artifactTools ? [createArtifactToolSource(artifactDeps, live)] : []),
     ...(options.blockTools ? [createBlockToolSource(artifactDeps, options.blockWeb)] : []),

@@ -15,7 +15,7 @@ import {
   createWikiPage,
   getWikiPage,
   recordWikiReads,
-  searchWikiForRun,
+  searchWiki,
   updateWikiPage,
   type WikiActor,
   type WikiDeps,
@@ -148,19 +148,15 @@ export function createWikiToolSource(deps: Omit<WikiDeps, "db">): ToolSource {
       async execute(input, ctx) {
         try {
           const actor = await wikiActorOfCall(ctx);
-          const { pages, held } = await searchWikiForRun(wiki(ctx), actor, ctx.orgId, str(input.query), 8);
-          const note =
-            held && (await sendHeldToDm({ db: ctx.db, pubsub: deps.pubsub }, heldRun(ctx))) ? RESTRICTED_HERE : "";
-          if (pages.length === 0) return { content: note || "No wiki pages match." };
+          // A page this conversation may not read is simply not a match; only naming or opening it goes by DM.
+          const pages = await searchWiki(wiki(ctx), actor, ctx.orgId, str(input.query), 8);
+          if (pages.length === 0) return { content: "No wiki pages match." };
           return {
-            content: [
-              note,
-              ...pages.map(
+            content: pages
+              .map(
                 (p) =>
                   `- [[${p.title}]] (${p.folder ? `${p.folder}/` : ""}${p.slug}, v${p.version}): ${cutText(p.body.replace(/\s+/g, " "), 200)}`,
-              ),
-            ]
-              .filter(Boolean)
+              )
               .join("\n"),
           };
         } catch (error) {

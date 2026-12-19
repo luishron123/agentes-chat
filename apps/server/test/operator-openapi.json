@@ -322,6 +322,22 @@
         },
         "required": ["n", "p50", "p95", "max"]
       },
+      "OperatorJevCheck": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["off", "ok", "invalid", "no_credit"],
+            "description": "`off`: no key. `invalid`: TypeSafe or OpenRouter refused the key. `no_credit`: its account is out of credit. A limit, an outage or no answer within 5 s leaves the state as it was, `ok` until a call said otherwise."
+          },
+          "via": {
+            "type": ["string", "null"],
+            "enum": ["typesafe", "openrouter", null],
+            "description": "Where Jev is called and paid."
+          }
+        },
+        "required": ["state", "via"]
+      },
       "OperatorOrgPage": {
         "type": "object",
         "properties": {
@@ -5920,7 +5936,7 @@
                 },
                 "tool": {
                   "type": ["string", "null"],
-                  "description": "A tool call's and its result's. An error's whose `reason` is `brain_stalled`: the CLI's own tool it hung in."
+                  "description": "A tool call's and its result's. An error's whose `reason` is `brain_stalled`: the CLI's own tool it hung in; `brain_refused`: the tool the CLI refused on its own."
                 },
                 "builtIn": {
                   "type": ["boolean", "null"],
@@ -5940,7 +5956,7 @@
                 },
                 "code": {
                   "type": ["string", "null"],
-                  "description": "An error's, or a tool result's own (`tool.unknown`, `tool.invalid_input`, `tool.failed`, `tool.not_allowed`…). On an error whose `reason` is `no_ai`: why the run had nothing to think with, one of `no_key`, `not_signed_in`, `no_computer`, `cli_missing`, `computer_away`, `computer_failed`, `cli_failed`, `plan_limit`, `model_limit`, `model_region`, `model_off`, `plan_inactive`, `commands_off`, `plan_not_shared`, `plans_not_yours`, `runner_outdated`, `plan_tools`, `account_on_hold`, `plan_hold`, `plan_unattended`; null on a run from before the server kept it. On an error whose `reason` is `brain_stalled` (the computer stopped the CLI after it said nothing for too long): where it was, `model` (waiting for the model's answer), `tool` (in one of its own tools, `tool`) or `compacting`."
+                  "description": "An error's, or a tool result's own (`tool.unknown`, `tool.invalid_input`, `tool.failed`, `tool.not_allowed`…). On an error whose `reason` is `no_ai`: why the run had nothing to think with, one of `no_key`, `not_signed_in`, `no_computer`, `cli_missing`, `computer_away`, `computer_failed`, `cli_failed`, `plan_limit`, `model_limit`, `model_region`, `model_off`, `plan_inactive`, `commands_off`, `plan_not_shared`, `plans_not_yours`, `runner_outdated`, `plan_tools`, `account_on_hold`, `plan_hold`, `plan_unattended`; null on a run from before the server kept it. On an error whose `reason` is `brain_stalled` (the computer stopped the CLI after it said nothing for too long): where it was, `model` (waiting for the model's answer), `tool` (in one of its own tools, `tool`) or `compacting`. On an error whose `reason` is `brain_refused` (the CLI refused a call of its own before it ran or reached the bridge): who refused it, `auto_review` (Codex's automatic approval review) or `codex` (Codex itself, as an MCP call it declined)."
                 },
                 "errorClass": {
                   "type": ["string", "null"],
@@ -5964,7 +5980,7 @@
                 },
                 "reason": {
                   "type": ["string", "null"],
-                  "description": "An error's: `transient`, `provider_outage`, `brain_unavailable`, `brain_stalled`, `usage_wait`, `no_ai`, `canceled`, `gave_up`, `recovered`, `interrupted`… A `context` step's that handed the run's unread messages on to another run (`redispatchedMessageIds`): why, one of `done`, `failed`, `canceled`, `interrupted`, `swept`, `held`. A `context` step with `steerTriage`: how the triage said the agent takes a message sent while it works (`stop`, `interrupt`, `add`, `answer`, `queue`, `elsewhere`). One with `talkerDecision`: what the fast reply decided about that message (`reply`, `pass`, `error`, or why it was skipped)."
+                  "description": "An error's: `transient`, `provider_outage`, `brain_unavailable`, `brain_stalled`, `brain_refused`, `usage_wait`, `no_ai`, `canceled`, `gave_up`, `recovered`, `interrupted`… A `context` step's that handed the run's unread messages on to another run (`redispatchedMessageIds`): why, one of `done`, `failed`, `canceled`, `interrupted`, `swept`, `held`. A `context` step with `steerTriage`: how the triage said the agent takes a message sent while it works (`stop`, `interrupt`, `add`, `answer`, `queue`, `elsewhere`). One with `talkerDecision`: what the fast reply decided about that message (`reply`, `pass`, `error`, or why it was skipped)."
                 },
                 "toRunId": {
                   "type": ["string", "null"],
@@ -9255,6 +9271,12 @@
             "type": "string",
             "description": "The previous page's `next`."
           },
+          "readableBy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "An account the read is held to: the conversation must be one it reads in the app and is in (a channel it joined, a public channel, its own direct conversation, a task or file it reads), never a private channel it reads only as an administrator (403 `reveal.not_readable`). Kept in the `content.viewed` event and the audit entry."
+          },
           "reason": {
             "type": "string",
             "minLength": 20,
@@ -10140,6 +10162,35 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OperatorVitals"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jev/check": {
+      "post": {
+        "tags": ["Operator"],
+        "summary": "Asks Jev with the installation's key now, and says whether the key works",
+        "description": "One tiny real call (about 50 tokens), so out of credit shows whichever process met it: Jev's state is each process's own, in memory. A key found working again is used again at once by this process.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorJevCheck"
                 }
               }
             }

@@ -63,12 +63,15 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 
+/** What the bridge logged at info, by message. */
+const logged: { msg: string; fields: Record<string, unknown> }[] = [];
+
 const listener = () => {
   const fetch = operatorFetch({
     db: t.db,
     config: t.config,
     version: "test",
-    log: createLogger("error"),
+    log: { ...createLogger("error"), info: (msg, fields) => void logged.push({ msg, fields: fields ?? {} }) },
     calls: t.engine.calls,
     surface: t.services,
   });
@@ -458,6 +461,12 @@ test("who answers a turn: the router's judge, when chosen, picks among the agent
   const answer = async (turn: string) => ((await (await who(turn)).json()) as { answer: string[] }).answer;
   expect(await answer("Tá, Dev, você consegue compartilhar a tela aí?")).toEqual([org.agentId]);
   expect(await answer("o Dev me mandou mensagem no privado")).toEqual([]);
+  // Each pick is logged with its reason and time, never the turn's words: a turn nobody answered can be traced here.
+  const picks = logged.filter((l) => l.msg === "voice who").map((l) => l.fields);
+  expect(picks.at(-2)).toMatchObject({ callId, answer: [org.agentId], reason: expect.stringMatching(/^agent /) });
+  expect(picks.at(-1)).toMatchObject({ callId, answer: [], reason: expect.stringMatching(/^nobody /) });
+  expect(typeof picks.at(-1)?.ms).toBe("number");
+  expect(JSON.stringify(picks)).not.toContain("privado");
   expect(await answer("Bom dia, pessoal!")).toEqual([org.agentId, other]);
   expect(t.engine.calls?.whoModel).toBe("router");
   // The router's calibrated judge decides, for the workspace and the agent expected to answer, and waits up to 1.4 s.

@@ -109,9 +109,16 @@ export type AddressCheck = { ok: true; url: string } | { ok: false; why: Address
 export type ReachHealth = "on" | "off" | "approve" | "down" | "address";
 /** Tailscale's pages the app opens: its Mac app, its official download page, where HTTPS is turned on, its admin. */
 export type TailscalePage = "app" | "download" | "https" | "admin";
-/** The phone's QR code: the link it opens, its server (the address for people), and seconds left. */
+/**
+ * A one-time sign-in for another device of the same person (`local_server_phone_link`): the link the phone's QR code
+ * opens, the link that signs a browser in on another computer (`signIn`), the code typed on that computer's sign-in page
+ * (`code`, `ABCD-EFGH`: a server older than it sends none), its server (the address for people), and seconds left.
+ * One sign-in: whichever is used first spends the others.
+ */
 export interface PhoneLink {
   link: string;
+  signIn: string;
+  code?: string;
   server: string;
   expiresIn: number;
 }

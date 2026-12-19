@@ -1143,6 +1143,7 @@ function RowBody({
     m,
     requests,
     summary,
+    meId,
   );
   const hasBubble = inBubble || (bubbled && cardCount > 0);
   const count = Number(inBubble) + cardCount;

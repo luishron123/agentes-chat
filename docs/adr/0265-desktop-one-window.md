@@ -154,3 +154,20 @@ and the desktop window loaded it again and again with no explanation.
   (`cover_moved`; the redirect itself, while the cover is up, is never sent to the browser); something other than
   agentes.chat at the address is said with a way out (another server, Try again), never loaded again and again. The
   phone moves every place, session and account on the old address to the new one when its server check finds the move.
+
+## Addendum 2026-12-18: another computer's code, and the site's language
+
+Someone opening the server here from a second computer met the sign-in page's "Type the code" with nowhere to find
+it: the code lived three pages deep in the site's account settings, and the server's page on the computer that runs it
+showed only the phone's QR code.
+
+- The server's page says how to use it elsewhere in three tabs: the phone (the QR code and the app's stores), another
+  computer (the code its sign-in page asks for under "Have a code?", with the sign-in link to copy) and someone from the
+  team (an invitation, and this computer shared in Tailscale). Each tab makes its own one-time sign-in when it first
+  shows and keeps it while another tab shows; `local_server.rs` passes the server's code along with its link.
+- The site's account menu opens "Open on another device" in one click, and the sign-in page's words say where it is:
+  click your name, then Open on another device › Computer (or Phone, on the phone).
+- The app's own windows speak the language the site shows. The site says it with `this_mac` `locale`, only to an app
+  that says `locale` and only as one of the app's languages (`APP_LOCALES` in `main_window.rs`); the popover keeps it
+  for every window (`agentes.desktop.siteLocale`), and each window follows it while no language is picked in the app's
+  settings (`systemLocale`: the pick, else the site's, else the system's).

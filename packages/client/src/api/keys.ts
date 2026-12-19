@@ -231,6 +231,7 @@ export const keys = {
   routines: (orgId: string) => ["org", orgId, "routines"] as const,
   routineRuns: (orgId: string, id: string) => ["org", orgId, "routines", "runs", id] as const,
   routineHook: (orgId: string, id: string) => ["org", orgId, "routines", "hook", id] as const,
+  routineScript: (orgId: string, id: string) => ["org", orgId, "routines", "script", id] as const,
   routineRunCalls: (orgId: string, id: string, runId: string) =>
     ["org", orgId, "routines", "runs", id, "calls", runId] as const,
   webhookSetup: (orgId: string, provider: string) => ["org", orgId, "routines", "webhook", provider] as const,
@@ -262,6 +263,8 @@ export const keys = {
   sidebarToolOrder: (orgId: string) => ["org", orgId, "sidebar-tool-order"] as const,
   sidebarView: (orgId: string) => ["org", orgId, "sidebar-view"] as const,
   wiki: (orgId: string) => ["org", orgId, "wiki"] as const,
+  wikiGitSync: (orgId: string) => ["org", orgId, "wiki", "git-sync"] as const,
+  wikiGitConflict: (orgId: string, id: string) => ["org", orgId, "wiki-git-conflict", id] as const,
   wikiTree: (orgId: string) => ["org", orgId, "wiki", "tree"] as const,
   wikiPage: (orgId: string, slug: string) => ["org", orgId, "wiki", "page", slug] as const,
   wikiHistory: (orgId: string, slug: string) => ["org", orgId, "wiki", "history", slug] as const,

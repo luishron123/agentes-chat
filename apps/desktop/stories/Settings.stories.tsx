@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { within } from "storybook/test";
+import { userEvent, waitFor, within } from "storybook/test";
 import type { LayerSection } from "../src/host/types";
 import { desktopWindow, NEW_RELEASE, press, routeAt, scrollToEnd, type WindowOptions, words } from "./window";
 
@@ -56,6 +56,54 @@ export const ServerReachOn: StoryObj = settings("server", "&reach=1");
 export const ServerFailing: StoryObj = settings("server", "&phase=failing");
 
 export const ServerBackupFailed: StoryObj = settings("server", "&backup=failed");
+
+/** Reach on, but Tailscale isn't connected here: the head says nobody outside reaches it, and the fix beside. */
+export const ServerReachStuck: StoryObj = settings("server", "&reach=1&health=down");
+
+/** Starting: the portrait's screen coming on, no line under it yet. */
+export const ServerStarting: StoryObj = settings("server", "&phase=starting");
+
+/** Stopped by the person: Start it beside the line. */
+export const ServerStopped: StoryObj = settings("server", "&phase=stopped");
+
+/** Opens one of "Use on another device"'s tabs, in the app's words. */
+const deviceTab = (name: () => string) => ({
+  play: async () => {
+    await userEvent.click(await within(document.body).findByRole("tab", { name: name() }));
+  },
+});
+
+/** Another computer: the code its sign-in page asks for under "Have a code?", with the link. */
+export const ServerAnotherComputer: StoryObj = settings(
+  "server",
+  "&reach=1",
+  deviceTab(() => words().settings.server.tabComputer),
+);
+
+/** Someone from the team: invited to the workspace, then given this Mac in Tailscale. */
+export const ServerSomeoneFromTheTeam: StoryObj = settings(
+  "server",
+  "&reach=1",
+  deviceTab(() => words().settings.server.tabTeam),
+);
+
+/** Change, under the head: the ways in, to choose again, with Cancel. */
+export const ServerChangeWay: StoryObj = settings("server", "&reach=1", {
+  play: () => press(words().settings.server.changeWay),
+});
+
+/** The page's ⋯: restart, stop, copy details, access off and running it elsewhere. */
+export const ServerMenu: StoryObj = settings("server", "&reach=1", {
+  play: async () => {
+    const more = await waitFor(() => {
+      const button = document.querySelector<HTMLElement>(".dk-sx__acts button");
+      if (!button) throw new Error("the page's ⋯ isn't there yet");
+      return button;
+    });
+    await userEvent.click(more);
+    await within(document.body).findByRole("menuitem", { name: words().settings.server.reachOffItem });
+  },
+});
 
 export const Activity: StoryObj = settings("activity", "", { covers: ["settings/activity"] });
 

@@ -15,8 +15,8 @@ export const SEGMENTER_FILES = typeof __SEGMENTER_DIR__ === "string" ? __SEGMENT
 const MODEL_URL = "/segmenter.tflite";
 
 /**
- * The cut-out's runtime and model fetched ahead (about 10 MB, once a page), when the picker opens: a first pick then
- * starts from the browser's cache instead of holding the camera while they download.
+ * The cut-out's runtime and model fetched ahead (about 10 MB, once a page), when the camera's panel opens: a first
+ * pick then starts from the browser's cache instead of holding the camera while they download.
  */
 let warmed = false;
 export function warmBackgrounds() {

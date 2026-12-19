@@ -5,6 +5,7 @@ import { type OfficeView, officeFor, officeScene } from "@agenteschat/ui/camera/
 import { cameraLayers } from "../../src/features/calls/camera-layers";
 import {
   activityDue,
+  agentsBusy,
   answerHref,
   CAPTION_LINES,
   callClock,
@@ -101,6 +102,15 @@ describe("idle", () => {
   test("two or more people are never asked, however quiet", () => {
     expect(idlePhase(2, 0, IDLE_LEAVE_MS * 10)).toBe("awake");
     expect(idlePhase(0, 0, IDLE_LEAVE_MS * 10)).toBe("awake");
+  });
+
+  test("an agent at work for the call, thinking or speaking counts as activity; a listening one doesn't", () => {
+    const me = member("u:me");
+    expect(agentsBusy([me, member("a:ada", { attributes: { state: "working" } })])).toBe(true);
+    expect(agentsBusy([me, member("a:ada", { attributes: { state: "thinking" } })])).toBe(true);
+    expect(agentsBusy([me, member("a:ada", { speaking: true, attributes: { state: "listening" } })])).toBe(true);
+    expect(agentsBusy([me, member("a:ada", { attributes: { state: "listening" } })])).toBe(false);
+    expect(agentsBusy([member("u:me", { speaking: true })])).toBe(false);
   });
 
   test("activity reaches the server at most every 30 s", () => {
@@ -659,6 +669,7 @@ describe("a dropped call", () => {
   test("the line over the tabs says Reconnecting or Couldn't reconnect in place of the clock", () => {
     expect(callDropWords("reconnecting")).toBe("call.drop.title");
     expect(callDropWords("lost")).toBe("call.drop.lost");
+    expect(callDropWords("connecting")).toBe("call.voice.connecting");
     expect(callDropWords("connected")).toBeNull();
   });
 });

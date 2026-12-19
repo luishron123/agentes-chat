@@ -670,7 +670,7 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
               "Bir ajanın kullandığı sayfa ya da ekran, ekran görüntüleri dahil",
             ],
           },
-          "TypeSafe, Jev'i Amerika Birleşik Devletleri'nde çalıştırır ve modellerini gönderdiklerinizle eğitmez. Verileri hizmeti sürdürmek için gerektiği kadar saklar. Kurumsal planlarında sıfır saklama seçeneği vardır.",
+          "TypeSafe, Jev'i Amerika Birleşik Devletleri'nde ve faaliyet gösterdiği diğer bölgelerde çalıştırır ve modellerini gönderdiklerinizle eğitmez. Verileri hizmeti sürdürmek için gerektiği kadar saklar. Kurumsal planlarında sıfır saklama seçeneği vardır.",
           "TypeSafe'in gizlilik politikası: https://typesafe.ai/legal/privacy-policy. Veri işleme sözleşmesi: https://typesafe.ai/legal/data-processing.",
           "OpenRouter anahtarıyla aynı istekler TypeSafe'e giderken OpenRouter'dan geçer. OpenRouter'ın koşulları ve oradaki gizlilik ayarlarınız geçerli olur: https://openrouter.ai/privacy.",
         ],
@@ -1081,6 +1081,15 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
         blocks: [
           "Kenar çubuğundaki **Ajan oluştur** yeni bir ajan oluşturur. Ya da [başka bir uygulamadan ajan getirebilirsiniz](/help/import). Her ajanın adından açılan kendi sayfası vardır: talimatları, düşündüğü yapay zekâ, onunla kimin konuşabileceği ve kimin düzenleyebileceği, uygulamaları, bilgisayarı, bütçesi ve hafızası.",
           "Bir ajan yalnızca erişiminin izin verdiğini kullanır (**Ayarlar\u00a0›\u00a0Ajanlar ve erişim**). [Bir bilgisayarda](/help/computers) ise yalnızca o bilgisayardaki kişinin izin verdiğini kullanır.",
+        ],
+      },
+      {
+        id: "skills",
+        heading: "Kişisel beceriler ve ekip becerileri",
+        blocks: [
+          "Herkes bir ajandan “Bunu ekip için bir beceriye dönüştür” veya “Bu beceriyi yalnızca benim için kaydet” diye isteyebilir. Çalışma alanında birden fazla kişi varsa ve kimin için olduğunu belirtmezsen ajan kaydetmeden önce sorar. **Yalnızca ben** veya **Tüm ekip** seçeneğini seç.",
+          "Kişisel bir beceriyi paylaşmak için “haftalik-rapor becerimi ekiple paylaş” diyebilirsin. Oluşturduğun bir ekip becerisini tekrar kişisel yapabilirsin. Bağlantı ve mevcut dosyalar korunur. Önceki sürümler ve kullanım geçmişi aktarılmaz.",
+          "Ekip becerilerini herkes **Beceriler** bölümünde görebilir. Bir ajan için becerileri yalnızca o ajanı düzenleyebilen kişiler açabilir. Ajan, kişisel beceriyi yalnızca sahibi için kullanır.",
         ],
       },
       {

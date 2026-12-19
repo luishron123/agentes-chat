@@ -1,5 +1,5 @@
 import { useChannelMembers, useChannels, useStageLinger } from "@agenteschat/client";
-import { fitTiles, raisedHands } from "@agenteschat/client/lib/call-grid";
+import { fitSquares, raisedHands } from "@agenteschat/client/lib/call-grid";
 import { callInvitees } from "@agenteschat/client/lib/call-invite";
 import { myCaptionPending } from "@agenteschat/client/lib/call-room";
 import { RING_EVERY_MS } from "@agenteschat/client/lib/call-sounds";
@@ -65,6 +65,7 @@ import { RecordingMark, useRecordingControl, useRecordingJoinNotice } from "./Re
 import { isCapturing, liveRecordingOf } from "./recording";
 import {
   type CallSession,
+  flipCamera,
   forgetCall,
   leaveCall,
   markActive,
@@ -73,6 +74,7 @@ import {
   setAgentCamera,
   setCamera,
   setCaptions,
+  setDeafened,
   setHand,
   setMic,
   setSpeaker,
@@ -329,8 +331,7 @@ function Stage({ session, call }: { session: CallSession; call: CallView | undef
   const work = useStageWork(useStageLinger(call));
   // The tiles as big as the stage allows, six at most: a "+N" tile stands for the rest.
   const { shown, more } = useMemo(() => stageTiles(tiles), [tiles]);
-  const tileWidth =
-    box.width > 0 ? fitTiles(box, shown.length + (more.length ? 1 : 0), { ratio: 1, gap: SPACE[2] }).width : 0;
+  const tileWidth = box.width > 0 ? fitSquares(box, shown.length + (more.length ? 1 : 0), SPACE[2]).width : 0;
   const hasAgent = tiles.some((x) => x.kind === "agent");
   const { org } = useOrg();
   const captions = session.captions ? session.captionLines : [];
@@ -494,7 +495,16 @@ function Stage({ session, call }: { session: CallSession; call: CallView | undef
           label: handUp ? t("call.tile.lowerHand") : t("call.raiseHand"),
           leading: { kind: "icon", name: "hand" },
         },
+        {
+          key: "deafen",
+          label: session.deafened ? t("call.voice.undeafen") : t("call.voice.deafen"),
+          leading: { kind: "icon", name: session.deafened ? "sound" : "mute" },
+        },
         { key: "invite", label: t("mobile.phoneCall.inviteAgent"), leading: { kind: "icon", name: "plus" } },
+        // The phone's side of the web's camera panel: which camera, while it is on (its own tile is the preview).
+        ...(session.camera
+          ? [{ key: "flip", label: t("mobile.plus.flip"), leading: { kind: "icon" as const, name: "replay" as const } }]
+          : []),
         ...(hasAgent
           ? [
               {
@@ -518,8 +528,10 @@ function Stage({ session, call }: { session: CallSession; call: CallView | undef
       ],
     });
     if (key === "hand") void setHand(!handUp);
+    if (key === "deafen") void setDeafened(!session.deafened);
     if (key === "record") record.toggle();
     if (key === "invite") void invite();
+    if (key === "flip") void flipCamera();
     if (key === "captions") setCaptions(!session.captions);
     if (key === "chat") openChat();
   };
@@ -535,6 +547,7 @@ function Stage({ session, call }: { session: CallSession; call: CallView | undef
       width={size}
       face={session.faces[tile.identity]}
       viewer={session.me}
+      backCamera={session.facing === "environment"}
       still={reduced}
       dropped={callDropOf(session.status)}
       silenced={session.silenced.includes(tile.identity)}

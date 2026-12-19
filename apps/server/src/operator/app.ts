@@ -3,6 +3,7 @@ import type { Config } from "@agenteschat/config";
 import type { Database } from "@agenteschat/db";
 import {
   type CallsEngine,
+  type JevKey,
   type MachineHub,
   type SessionScreening,
   SURFACE_PREFIX,
@@ -67,6 +68,8 @@ export interface OperatorDeps {
   surface?: AppDeps;
   /** Calls (ADR 0298): what the voice bridge works with; served only with `VOICE_BRIDGE_TOKEN`. */
   calls?: CallsEngine;
+  /** The installation's Jev key, checked by `POST /jev/check`; absent: `off`. */
+  jev?: Pick<JevKey, "check">;
 }
 
 /**

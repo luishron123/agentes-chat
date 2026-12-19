@@ -30,11 +30,6 @@ export function toolbar() {
   display("windowfocus", win);
   display("key", "--clearmodifiers", "ctrl+shift+y");
 }
-/** Focus the location bar to dismiss Chromium's download bubble. The next click returns focus to
- * the page. Escape would close the pairing dialog when the native bubble has already gone away. */
-export function dismissDownload() {
-  display("key", "--clearmodifiers", "ctrl+l");
-}
 
 export async function allowHost() {
   // Chrome focuses Deny when a site grant is requested. Only the loopback fixtures ask in this test.

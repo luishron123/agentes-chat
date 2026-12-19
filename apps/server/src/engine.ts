@@ -91,6 +91,7 @@ import {
   createProductHelpToolSource,
   createReactToolSource,
   createReleaseAsksToolSource,
+  createRoutineScriptToolSource,
   createSandboxToolSource,
   createSayNowToolSource,
   createScheduleToolSource,
@@ -334,6 +335,8 @@ export function buildEngine(o: EngineOptions) {
         createJevJudge({
           key: jevKey,
           gateway,
+          model: config.JEV_MODEL,
+          memoryModel: config.JEV_MEMORY_MODEL,
           timeoutMs: config.JEV_TIMEOUT_MS,
           visionModel: config.JEV_VISION_MODEL,
           fetch: o.jevFetch,
@@ -570,6 +573,8 @@ export function buildEngine(o: EngineOptions) {
         tools: () => tools,
         gif: createAgentGifPoster(adapters.gifs),
       }),
+      // A routine's agent writes its work as a script, proved against its own firings (ADR 0317).
+      createRoutineScriptToolSource({ tools: () => tools, judge: context.judge }),
       // A webhook routine's run reads one of its calls whole: its text shortens long calls to fit.
       createWebhookCallToolSource(),
       // Runs nobody called by name may stay quiet (reply-policy.ts): listed only for them.
@@ -826,9 +831,11 @@ export function buildEngine(o: EngineOptions) {
    * session's worktree only reads (plan) while another turn or task of the session changes its files (ADR 0215 §15,
    * one writer at a time); every other run works, whoever woke it (ADR 0109: one permission model, the agent's own).
    * Its own branches are agentes/<handle>/… (what the git proxy accepts). It carries how much the agent asks when that
-   * isn't the default (ADR 0173); a mission's turn follows the mission's own setting.
+   * isn't the default (ADR 0173); a mission's turn follows the mission's own setting. A routine's answer about its
+   * script, its firing's work done, has our tools alone (ADR 0317 §1), which the gateway keeps to reads and the script.
    */
   const turnPermissions = async (turn: BrainTurn): Promise<BrainTurnRequest["permissions"]> => {
+    if (turn.scriptAnswer) return RIGHT_HAND_TURN;
     const agent = await getAgentCached(db, turn.orgId, turn.agentId);
     const lock = await turnLock(db, agent, { ...turn, machineId: turn.session?.machineId, computer: true });
     const asks = () => approvalsLevelOf(db, turn.orgId, turn.agentId).then(asksOf);
@@ -1121,7 +1128,7 @@ export function buildEngine(o: EngineOptions) {
       quietMs: o.routerQuietMs ?? ROUTER_QUIET_MS,
       // Jev first whenever the installation has its key, unless ROUTER_STRATEGY=llm.
       ...((config.ROUTER_STRATEGY ?? "jev") === "jev"
-        ? { jev: { key: jevKey, timeoutMs: config.JEV_TIMEOUT_MS, fetch: o.jevFetch } }
+        ? { jev: { key: jevKey, model: config.JEV_ROUTER_MODEL, timeoutMs: config.JEV_TIMEOUT_MS, fetch: o.jevFetch } }
         : {}),
     },
   };

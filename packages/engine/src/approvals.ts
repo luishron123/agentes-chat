@@ -899,12 +899,12 @@ type Askable = Pick<Approval, "orgId" | "ownerUserId"> &
  * left: the admins. One that `required` its people: only them. `notified`: who is told (inbox, push, email),
  * `notifiedIds`.
  */
-export async function approverIds(db: Database, approval: Askable, notified = false) {
+export async function approverIds(db: Executor, approval: Askable, notified = false) {
   return (await askedOf(db, approval, notified)).ids;
 }
 
 /** `approverIds`, with who among them is asked only as someone's cover (ADR 0139): they decide it for that person. */
-async function askedOf(db: Database, approval: Askable, notified: boolean) {
+async function askedOf(db: Executor, approval: Askable, notified: boolean) {
   const keys = decidingKeys({ tool: approval.tool ?? "", params: approval.params ?? {} });
   // An access request's `manage_agents` counts on its own agent only (`managesAgentSql`, ADR 0085 addendum of
   // 2026-11-17): a private agent's request never goes to who merely holds the key.
@@ -959,7 +959,7 @@ async function askedOf(db: Database, approval: Askable, notified: boolean) {
  * neither. Access for good the same, when the responsável may give it on the agent's page; else whoever may. Admins
  * still find it in Aprovações and may decide it, silently.
  */
-export const notifiedIds = (db: Database, approval: Askable) => approverIds(db, approval, true);
+export const notifiedIds = (db: Executor, approval: Askable) => approverIds(db, approval, true);
 
 /** People's names as a card says who decides: "Ana, Bruno e Caio" is the app's; here "Ana, Bruno, Caio +2". */
 export const namesLabel = (names: string[]) =>
@@ -980,6 +980,35 @@ export async function deciderName(db: Executor, byUserId: string, forUserId: str
     forUserId ? namesOf(db, [forUserId]).then((n) => n[0]) : undefined,
   ]);
   return covered ? `${by} (covering ${covered})` : by;
+}
+
+/**
+ * What a resumed run reads about who decided what it waited on (an approval, a question, a secret), and whom its reply
+ * is for. Someone who reads the conversation where the reply lands is answered there, not whoever asked before. Someone
+ * who can't read it is only named. That happens when an owner or an admin decides from Approvals or a connected app on
+ * a card in another person's DM with the agent. The reply stays for whoever asked there, who is the one reading it.
+ * `deciders`: by user id, each name as the run reads it (`deciderName`).
+ */
+export async function decidedByLine(
+  db: Executor,
+  orgId: string,
+  channelId: string,
+  deciders: ReadonlyMap<string, string>,
+) {
+  if (deciders.size === 0) return null;
+  const here = new Set<string>();
+  const away = new Set<string>();
+  for (const [userId, name] of deciders) {
+    ((await readableChannelIds(db, orgId, userId, [channelId])).has(channelId) ? here : away).add(name);
+  }
+  const hereWho = [...here].join(" and ");
+  const awayWho = [...away].join(" and ");
+  const forHere = `Decided by ${hereWho}. Your reply is for ${hereWho}: address them, not whoever asked you before.`;
+  if (away.size === 0) return forHere;
+  if (here.size === 0) {
+    return `Decided by ${awayWho}, who can't read this conversation: don't address them. Your reply is still for whoever asked you here: say who decided, in the third person.`;
+  }
+  return `${forHere} ${awayWho} also decided but can't read this conversation: name them in the third person, never address them.`;
 }
 
 /**

@@ -450,7 +450,7 @@ export function scoreOf(taken: Taken) {
 type Browser = Awaited<ReturnType<typeof launch>>;
 
 /** A tab with the measure installed, a slow network, and the size given. */
-async function openTab(
+export async function openTab(
   browser: Browser,
   size: (typeof SIZES)[number],
   options: { cookies?: string; origin?: string; manualAnchor?: boolean },

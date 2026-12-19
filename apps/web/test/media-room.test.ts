@@ -3,6 +3,7 @@ import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
 
+import { CALL_AUDIO_KEY } from "@agenteschat/client/lib/call-audio";
 import { SIGNAL_GRACE_MS } from "@agenteschat/client/lib/call-reconnect";
 import * as mediaLib from "livekit-client";
 import type { CallMediaHandlers, CallMediaStatus } from "../src/calls/media";
@@ -79,6 +80,26 @@ afterEach(() => {
 });
 
 describe("the call's room", () => {
+  test("a kept microphone keeps voice isolation and echo control, with the chosen speaker", async () => {
+    localStorage.setItem(CALL_AUDIO_KEY, JSON.stringify({ input: "desk", output: "headset" }));
+    const media = await connectRoom(join, { on });
+    try {
+      expect(FakeRoom.last?.options).toMatchObject({
+        audioCaptureDefaults: {
+          deviceId: "desk",
+          voiceIsolation: true,
+          echoCancellation: true,
+          autoGainControl: false,
+          noiseSuppression: true,
+          channelCount: 1,
+        },
+        audioOutput: { deviceId: "headset" },
+      });
+    } finally {
+      media.disconnect();
+    }
+  });
+
   test("a download's beforeunload keeps the call; only the page going lets go of it", async () => {
     const media = await connectRoom(join as never, { on });
     const room = FakeRoom.last as FakeRoom;

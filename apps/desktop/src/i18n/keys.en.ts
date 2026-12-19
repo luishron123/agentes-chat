@@ -572,7 +572,6 @@ export const desktopEn = {
     tailnetDown: "Running · Tailscale isn't connected on this {{device}}",
     address: "Address",
     data: "Data",
-    phone: "On your phone",
     phoneOff: "Turn on reach first.",
     showQr: "Show QR code",
     usageRestart: "Changing it restarts agentes.chat for a moment.",
@@ -626,10 +625,7 @@ export const desktopEn = {
     noBackup: "No backup yet",
     backupFailed: "The last backup didn't finish.",
     copyTo: "Copy to",
-    copyToText:
-      "Each new backup is copied to this folder too, like a USB drive or iCloud Drive. The two newest stay there.",
     copyToStop: "Stop copying",
-    choose: "Choose",
     change: "Change",
     copyFailed: "The last backup didn't reach this folder. Check that it's still there, or choose another.",
     restore: "Restore",
@@ -1184,27 +1180,65 @@ export const desktopEn = {
       powerRestart: "Starts by itself after a power cut",
     },
     server: {
-      /** Under the address for people: how they get here (ADR 0265 §4). */
+      /** Under the switch in App settings while access is on: how people get here (ADR 0265 §4). */
       wayTailscale: "Through Tailscale, with a lock",
       wayAddress: "Through your address",
-      /** Quiet links under it: choose the way again, or turn access off (it asks first). */
+      /** The quiet link after how people get here (ADR 0265 §4): choose the way again. */
       changeWay: "Change",
-      reachOff: "Turn off",
       /** The picker's button while access is on. */
       useWay: "Use this",
-      phoneDesc:
-        "Install the agentes.chat app and Tailscale with the same account, and point the camera. It signs in by itself.",
-      phoneDescAddress: "Install the agentes.chat app and point the camera. It signs in by itself.",
       phoneSignedOut: "Sign in to agentes.chat on this {{device}} in the app to show the code.",
       qrLabel: "QR code to sign in on the phone",
-      invite: "Invite someone from the team",
-      inviteDesc: "Invite them to the workspace, then share this {{device}} with them in Tailscale.",
-      inviteDescAddress: "Invite them to the workspace. They open it at your address.",
       inviteButton: "Invite",
       share: "Share in Tailscale",
       everyNight: "Every night, at {{at}}",
-      copyAlso: "A copy also in",
       backupsOff: "Nightly backups are off",
+      /** The page's head: the server's state beside this computer's portrait, then the address and how people get in. */
+      headLocal: "Running, only on this {{device}}",
+      headStuck: "Running, but nobody outside reaches it",
+      localLine:
+        "Nobody outside reaches it yet. Turn on access to use it on your phone, on another computer and with your team.",
+      wayTailscaleLine: "Through Tailscale, with a lock: only devices on your network reach it.",
+      wayAddressLine: "Through your own address.",
+      failingLine: "Start it again. If it keeps stopping, its logs say why.",
+      copyAddress: "Copy address",
+      /** The picker's button while access is off. */
+      turnOnReach: "Turn on access",
+      /** In the page's ⋯: access from other devices goes off (it asks first). */
+      reachOffItem: "Turn off access from other devices",
+      /** Using it elsewhere, one tab each: the phone, another computer, someone from the team. */
+      devices: "Use on another device",
+      tabPhone: "Phone",
+      tabComputer: "Another computer",
+      tabTeam: "Someone from the team",
+      phoneApp: "Install the agentes.chat app on your phone.",
+      phoneTailscale: "Install Tailscale and sign in with the same account as this {{device}}.",
+      phoneScan: "Point the camera at the code. The app opens signed in to your account.",
+      appStore: "App Store",
+      googlePlay: "Google Play",
+      /** Under the phone's steps, `time` ticking ("2:41"). */
+      scanNote: "Whoever scans it signs in to your account. It works once, for {{time}} more.",
+      /** Over another computer's code, `time` ticking ("2:41"). */
+      codeLabel: "Sign-in code, good for {{time}} more",
+      computerTailscale: "On the other computer, connect Tailscale with the same account as this {{device}}.",
+      computerOpen: "Open agentes.chat there and go to <b>{{server}}</b>.",
+      /** "Have a code?" is the sign-in page's own words (the web's auth.code.ask). */
+      computerCode: "Choose <b>Have a code?</b> and type this code.",
+      /** A server older than the code: the sign-in link alone. */
+      computerLink: "Copy the sign-in link and open it there.",
+      codeNote: "Whoever has the code or the link signs in to your account. It works once.",
+      copyLink: "Copy the sign-in link",
+      signInFailed: "Couldn't make the code.",
+      tooMany: "Too many codes this hour. A new one comes in a few minutes.",
+      teamInvite: "Invite them to the workspace",
+      teamInviteSub: "They sign in with their own email and password.",
+      teamAddressSub: "They sign in with their own email and password, at your address.",
+      teamShare: "Share this {{device}} with them in Tailscale",
+      teamShareSub: "Without it, the address doesn't open for them.",
+      lastBackup: "Last backup: {{time}}",
+      copyOutside: "A copy outside this {{device}}",
+      copyOutsideSub: "On a USB drive or a cloud folder, in case this {{device}} breaks.",
+      chooseFolder: "Choose folder",
     },
     access: {
       title: "Folders and tools",
@@ -1222,8 +1256,6 @@ export const desktopEn = {
       thisApp: "This app",
       servers: "Servers and accounts",
       advanced: "Advanced",
-      /** The server here's reach, from App settings: off, it is only on this computer. */
-      onlyHere: "Only on this {{device}}",
       /** Updates' first row: this app's version. */
       version: "Version {{version}}",
       /** The last row of Servers and accounts, beside Add a server. */

@@ -1223,9 +1223,6 @@
   "server.data": {
     "value": "Data"
   },
-  "server.phone": {
-    "value": "On your phone"
-  },
   "server.phoneOff": {
     "value": "Turn on reach first."
   },
@@ -1373,14 +1370,8 @@
   "server.copyTo": {
     "value": "Copy to"
   },
-  "server.copyToText": {
-    "value": "Each new backup is copied to this folder too, like a USB drive or iCloud Drive. The two newest stay there."
-  },
   "server.copyToStop": {
     "value": "Stop copying"
-  },
-  "server.choose": {
-    "value": "Choose"
   },
   "server.change": {
     "value": "Change"
@@ -2633,32 +2624,14 @@
   "settings.server.changeWay": {
     "value": "Change"
   },
-  "settings.server.reachOff": {
-    "value": "Turn off"
-  },
   "settings.server.useWay": {
     "value": "Use this"
-  },
-  "settings.server.phoneDesc": {
-    "value": "Install the agentes.chat app and Tailscale with the same account, and point the camera. It signs in by itself."
-  },
-  "settings.server.phoneDescAddress": {
-    "value": "Install the agentes.chat app and point the camera. It signs in by itself."
   },
   "settings.server.phoneSignedOut": {
     "value": "Sign in to agentes.chat on this {{device}} in the app to show the code."
   },
   "settings.server.qrLabel": {
     "value": "QR code to sign in on the phone"
-  },
-  "settings.server.invite": {
-    "value": "Invite someone from the team"
-  },
-  "settings.server.inviteDesc": {
-    "value": "Invite them to the workspace, then share this {{device}} with them in Tailscale."
-  },
-  "settings.server.inviteDescAddress": {
-    "value": "Invite them to the workspace. They open it at your address."
   },
   "settings.server.inviteButton": {
     "value": "Invite"
@@ -2669,11 +2642,119 @@
   "settings.server.everyNight": {
     "value": "Every night, at {{at}}"
   },
-  "settings.server.copyAlso": {
-    "value": "A copy also in"
-  },
   "settings.server.backupsOff": {
     "value": "Nightly backups are off"
+  },
+  "settings.server.headLocal": {
+    "value": "Running, only on this {{device}}"
+  },
+  "settings.server.headStuck": {
+    "value": "Running, but nobody outside reaches it"
+  },
+  "settings.server.localLine": {
+    "value": "Nobody outside reaches it yet. Turn on access to use it on your phone, on another computer and with your team."
+  },
+  "settings.server.wayTailscaleLine": {
+    "value": "Through Tailscale, with a lock: only devices on your network reach it."
+  },
+  "settings.server.wayAddressLine": {
+    "value": "Through your own address."
+  },
+  "settings.server.failingLine": {
+    "value": "Start it again. If it keeps stopping, its logs say why."
+  },
+  "settings.server.copyAddress": {
+    "value": "Copy address"
+  },
+  "settings.server.turnOnReach": {
+    "value": "Turn on access"
+  },
+  "settings.server.reachOffItem": {
+    "value": "Turn off access from other devices"
+  },
+  "settings.server.devices": {
+    "value": "Use on another device"
+  },
+  "settings.server.tabPhone": {
+    "value": "Phone"
+  },
+  "settings.server.tabComputer": {
+    "value": "Another computer"
+  },
+  "settings.server.tabTeam": {
+    "value": "Someone from the team"
+  },
+  "settings.server.phoneApp": {
+    "value": "Install the agentes.chat app on your phone."
+  },
+  "settings.server.phoneTailscale": {
+    "value": "Install Tailscale and sign in with the same account as this {{device}}."
+  },
+  "settings.server.phoneScan": {
+    "value": "Point the camera at the code. The app opens signed in to your account."
+  },
+  "settings.server.appStore": {
+    "value": "App Store"
+  },
+  "settings.server.googlePlay": {
+    "value": "Google Play"
+  },
+  "settings.server.scanNote": {
+    "value": "Whoever scans it signs in to your account. It works once, for {{time}} more."
+  },
+  "settings.server.codeLabel": {
+    "value": "Sign-in code, good for {{time}} more"
+  },
+  "settings.server.computerTailscale": {
+    "value": "On the other computer, connect Tailscale with the same account as this {{device}}."
+  },
+  "settings.server.computerOpen": {
+    "value": "Open agentes.chat there and go to <b>{{server}}</b>."
+  },
+  "settings.server.computerCode": {
+    "value": "Choose <b>Have a code?</b> and type this code."
+  },
+  "settings.server.computerLink": {
+    "value": "Copy the sign-in link and open it there."
+  },
+  "settings.server.codeNote": {
+    "value": "Whoever has the code or the link signs in to your account. It works once."
+  },
+  "settings.server.copyLink": {
+    "value": "Copy the sign-in link"
+  },
+  "settings.server.signInFailed": {
+    "value": "Couldn't make the code."
+  },
+  "settings.server.tooMany": {
+    "value": "Too many codes this hour. A new one comes in a few minutes."
+  },
+  "settings.server.teamInvite": {
+    "value": "Invite them to the workspace"
+  },
+  "settings.server.teamInviteSub": {
+    "value": "They sign in with their own email and password."
+  },
+  "settings.server.teamAddressSub": {
+    "value": "They sign in with their own email and password, at your address."
+  },
+  "settings.server.teamShare": {
+    "value": "Share this {{device}} with them in Tailscale"
+  },
+  "settings.server.teamShareSub": {
+    "value": "Without it, the address doesn't open for them."
+  },
+  "settings.server.lastBackup": {
+    "value": "Last backup: {{time}}"
+  },
+  "settings.server.copyOutside": {
+    "value": "A copy outside this {{device}}"
+  },
+  "settings.server.copyOutsideSub": {
+    "value": "On a USB drive or a cloud folder, in case this {{device}} breaks."
+  },
+  "settings.server.chooseFolder": {
+    "value": "Choose folder"
   },
   "settings.access.title": {
     "value": "Folders and tools"
@@ -2710,9 +2791,6 @@
   },
   "settings.app.advanced": {
     "value": "Advanced"
-  },
-  "settings.app.onlyHere": {
-    "value": "Only on this {{device}}"
   },
   "settings.app.version": {
     "value": "Version {{version}}"

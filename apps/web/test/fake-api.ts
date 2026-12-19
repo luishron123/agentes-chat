@@ -127,6 +127,8 @@ import type {
   UsageOverviewNamed,
   UsageOverviewSource,
   UsageQueue,
+  WikiGitConflictDetail,
+  WikiGitSync,
   WorkspaceLimits,
 } from "@agenteschat/client";
 import { ApiError, codeSuggestionOf } from "@agenteschat/client";
@@ -568,6 +570,8 @@ const NO_NOTEBOOK = { shared: EMPTY_PAGE, mine: EMPTY_PAGE };
 
 export interface FakeState {
   me: Me | null;
+  gitSync?: WikiGitSync | null;
+  gitConflict?: WikiGitConflictDetail;
   /** "Ver modelos de time" (`agents.teamTemplates`; default none). */
   teamTemplates?: TeamTemplate[];
   /** What a one-click proposed agent thinks with (default: what its draft suggested). */
@@ -5624,6 +5628,8 @@ export function createFakeApi(state: FakeState = seedState(), options: { seed?: 
   const http = createFakeHttpApi(state);
   const ctx: MockContext = {
     seed: options.seed ?? true,
+    gitSync: state.gitSync,
+    gitConflict: state.gitConflict,
     now: () => new Date(),
     lookup: {
       me: () => http.account.me(),

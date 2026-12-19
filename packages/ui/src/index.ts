@@ -77,6 +77,8 @@ export {
   type CameraKind,
   type CameraReaction,
   type CameraSceneMeta,
+  cameraRoomIndex,
+  cameraRooms,
   cameraSceneMeta,
   defaultCameraScenes,
   isCameraReaction,
@@ -137,7 +139,7 @@ export { CallTile, type CallTileProps, type CallTileState } from "./components/C
 export { CallTileSky } from "./components/CallTileSky";
 export { CardHorizon, horizonCrest, horizonHeight, horizonTones } from "./components/CardHorizon";
 export { type CardCut, CardMore, useCardCut } from "./components/CardMore";
-export { Carousel, type CarouselProps } from "./components/Carousel";
+export { Carousel, type CarouselProps, PictureCarousel, type PictureCarouselProps } from "./components/Carousel";
 export { CHAT_GIF_MAX, ChatGif, type ChatGifProps } from "./components/ChatGif";
 export {
   Checkbox,
@@ -271,6 +273,7 @@ export {
   MenuAt,
   MenuCheckboxItem,
   MenuFace,
+  MenuGroup,
   MenuHeading,
   MenuItem,
   MenuNote,
@@ -280,12 +283,6 @@ export {
   MenuSub,
   MoreMenu,
 } from "./components/Menu";
-export {
-  MenuOverlay,
-  MenuOverlayGroup,
-  MenuOverlayItem,
-  MenuOverlaySeparator,
-} from "./components/MenuOverlay";
 export {
   DayDivider,
   Message,
@@ -316,7 +313,7 @@ export {
   type PixelStopProps,
   pixelCell,
 } from "./components/PixelMarks";
-export { glowOptions, PixelSky, SkyGlow } from "./components/PixelSky";
+export { CalmHorizon, calmHorizonOptions, glowOptions, PixelSky, SkyGlow } from "./components/PixelSky";
 export {
   ORBIT_RING,
   ORBIT_STEP_MS,
@@ -472,6 +469,14 @@ export {
 export { type UsageDay, type UsageDayPart, UsageDays, UsageSwatch } from "./components/UsageDays";
 export { VideoPlayer, type VideoPlayerLabels, type VideoPlayerProps } from "./components/VideoPlayer";
 export {
+  VoiceConnection,
+  type VoiceConnectionProps,
+  type VoiceConnectionState,
+  type VoiceDevice,
+  VoiceToggle,
+  type VoiceToggleProps,
+} from "./components/VoicePanel";
+export {
   stopVoicePlayback,
   VoicePlayer,
   type VoicePlayerLabels,
@@ -605,10 +610,12 @@ export {
   startSky,
 } from "./sky/engine";
 export { FORMING_LOOP_S, formingField } from "./sky/forming";
+export { bayerAt } from "./sky/math";
 export { agentNight, type NightMode, type NightState, nightTones } from "./sky/night";
 export { teamGround, teamSky } from "./sky/team";
 export {
   agentTones,
+  callTones,
   EYE,
   glowTones,
   mix,

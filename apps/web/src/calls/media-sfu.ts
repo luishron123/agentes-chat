@@ -11,19 +11,23 @@ import {
   type SfuState,
   type TrackName,
 } from "@agenteschat/client";
+import { rttOfStats } from "@agenteschat/client/lib/call-audio";
 import { parseCallIdentity } from "@agenteschat/client/lib/call-card";
 import { parseCaption, parseFaceEvent, rmsOfBytes } from "@agenteschat/client/lib/call-faces";
 import { activityOf, type CallAgentActivity, marksOf } from "@agenteschat/client/lib/call-room";
 import type { CallMember } from "@agenteschat/client/lib/call-store";
 import { followLevel } from "@agenteschat/ui/agent/engine";
 import type { Cutout } from "./backgrounds";
+import type { CameraPreview } from "./camera-preview";
 import {
   type CallMedia,
   CallMediaError,
   type CallMediaOptions,
   callMicrophone,
   isMicBlocked,
+  savedAudio,
   savedBackground,
+  savedCamera,
 } from "./media";
 
 /** How often voices' levels are measured (ms). */
@@ -72,6 +76,9 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
   const views = new Map<string, Set<View>>();
   /** "Mute for me": how loud each one plays on this device, kept for a voice that comes back. */
   const volumes = new Map<string, number>();
+  let { input, output } = savedAudio();
+  /** The newest peer connection, for the round trip. */
+  let pc: RTCPeerConnection | null = null;
   let ctx: AudioContext | null = null;
   try {
     ctx = new AudioContext();
@@ -176,6 +183,7 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
     el.hidden = true;
     el.srcObject = new MediaStream([track]);
     el.volume = volumes.get(who) ?? 1;
+    if (output) void el.setSinkId?.(output).catch(() => {});
     document.body.append(el);
     audio.set(who, el);
     void el.play().catch(unlockSoon);
@@ -212,7 +220,10 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
 
   const getMic = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { ...callMicrophone } });
+      // The kept microphone if it is still there, else the system's.
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { ...callMicrophone, ...(input ? { deviceId: input } : {}) },
+      });
       const track = stream.getAudioTracks()[0];
       if (!track) throw new CallMediaError("mic_blocked");
       return track;
@@ -259,7 +270,10 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
     session = await openSfu<MediaStreamTrack>(
       {
         media: options.media,
-        createPeer: (iceServers) => new RTCPeerConnection({ iceServers }) as unknown as SfuPeer<MediaStreamTrack>,
+        createPeer: (iceServers) => {
+          pc = new RTCPeerConnection({ iceServers });
+          return pc as unknown as SfuPeer<MediaStreamTrack>;
+        },
         iceServers: join.iceServers,
         expiresAt: join.expiresAt,
         ...(refresh ? { refresh: () => freshIce(refresh) } : {}),
@@ -306,6 +320,7 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
     members();
   };
 
+  let preview: CameraPreview | null = null;
   const startVideo = async (name: "camera" | "screen", get: () => Promise<MediaStream>, layers: LayerSpec[]) => {
     const track = (await get()).getVideoTracks()[0];
     if (!track) throw new CallMediaError("connect");
@@ -339,6 +354,15 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
       if (local[name] === track) void stopVideo(name);
     });
   };
+  const startCamera = () => {
+    const deviceId = savedCamera();
+    return startVideo(
+      "camera",
+      () =>
+        navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, ...(deviceId ? { deviceId } : {}) } }),
+      CAMERA_LAYERS,
+    );
+  };
   const stopVideo = async (name: "camera" | "screen") => {
     const track = local[name];
     delete local[name];
@@ -368,12 +392,7 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
       cameraWanted = next;
       if (next === Boolean(local.camera)) return;
       // Off unpublishes, so the camera's light goes off too.
-      if (next)
-        await startVideo(
-          "camera",
-          () => navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } }),
-          CAMERA_LAYERS,
-        );
+      if (next) await startCamera();
       else await stopVideo("camera");
     },
     async setScreen(next) {
@@ -431,6 +450,7 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
     level: levelRef,
     async setBackground(next) {
       background = next;
+      await preview?.setBackground(next);
       // A camera that is off takes the pick when it turns on.
       const raw = local.camera;
       if (!raw) return;
@@ -459,6 +479,24 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
       }
       showAll();
     },
+    async previewCamera(el) {
+      const { openCameraPreview } = await import("./camera-preview");
+      const mine = await openCameraPreview(el, savedCamera(), savedBackground());
+      preview = mine;
+      return () => {
+        if (preview === mine) preview = null;
+        mine.stop();
+      };
+    },
+    async setCameraDevice(deviceId) {
+      await preview?.setDevice(deviceId);
+      // ponytail: a live camera goes off and back on with the new device; swapping it in place (`s.replace`, with a
+      // fresh cut-out) would skip the gap.
+      if (local.camera) {
+        await stopVideo("camera");
+        await startCamera();
+      }
+    },
     setVolume(who, volume) {
       volumes.set(who, volume);
       const el = audio.get(who);
@@ -467,12 +505,39 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
     async setHand(up) {
       sendState({ hand: up ? Math.round(Date.now()) : null });
     },
+    async setDevice(kind, deviceId) {
+      if (kind === "audiooutput") {
+        output = deviceId;
+        await Promise.all([...audio.values()].map((el) => el.setSinkId?.(deviceId ?? "").catch(() => {})));
+        return;
+      }
+      input = deviceId;
+      const old = local.mic;
+      if (!old) return;
+      const track = await getMic();
+      track.enabled = old.enabled;
+      await s.unpublish("mic");
+      await s.publish("mic", track).catch(async (error) => {
+        // The old microphone back on the call: a failed switch never leaves the person unheard.
+        track.stop();
+        await s.publish("mic", old).catch(() => {});
+        throw error;
+      });
+      local.mic = track;
+      old.stop();
+      meter(identity, track);
+    },
+    async rtt() {
+      const report = await pc?.getStats().catch(() => null);
+      return report ? rttOfStats(report.values() as Iterable<Record<string, unknown>>) : null;
+    },
     async setAgentCamera(agentId, on) {
       await options.media({ op: "agent_camera", sessionId: s.sessionId, agentId, on });
     },
     disconnect() {
       if (leaving) return;
       leaving = true;
+      preview?.stop();
       cleanup();
       void s.close();
     },

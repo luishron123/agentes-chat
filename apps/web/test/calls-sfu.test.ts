@@ -82,7 +82,7 @@ mock.module("../src/calls/backgrounds", () => ({
 
 let peers: FakePeer<FakeMediaTrack>[] = [];
 let micDenied = false;
-let capture: MediaStreamConstraints["audio"];
+let micAsked: unknown[] = [];
 let made: FakeMediaTrack[] = [];
 const newTrack = (kind: string, id: string) => {
   const t = new FakeMediaTrack(kind, id);
@@ -103,8 +103,8 @@ beforeAll(() => {
   Object.defineProperty(navigator, "mediaDevices", {
     configurable: true,
     value: {
-      getUserMedia: async (c: MediaStreamConstraints) => {
-        if (c.audio) capture = c.audio;
+      getUserMedia: async (c: { audio?: unknown; video?: unknown }) => {
+        if (c.audio) micAsked.push(c.audio);
         if (c.audio && micDenied) throw Object.assign(new Error("denied"), { name: "NotAllowedError" });
         return new FakeStream([c.audio ? newTrack("audio", "my-mic") : newTrack("video", "my-camera")]);
       },
@@ -128,6 +128,7 @@ afterEach(() => {
   peers = [];
   made = [];
   micDenied = false;
+  micAsked = [];
   cutouts = [];
   cutoutReady = Promise.resolve();
   cutoutFails = false;
@@ -201,6 +202,13 @@ describe("call media through the forwarding unit (web)", () => {
     expect(document.querySelectorAll("audio").length).toBe(0);
     expect(made.find((t) => t.id === "my-mic")?.stopped).toBe(true);
     expect(server.requests.at(-1)).toEqual({ op: "close", sessionId: "s1" });
+  });
+
+  test("my mic asks for voice isolation, keeping the browser's echo and noise handling, on the kept device too", async () => {
+    const { media } = await join([mic(ME)]);
+    await media.setDevice?.("audioinput", "desk-mic");
+    expect(micAsked).toMatchObject([{ voiceIsolation: true }, { voiceIsolation: true, deviceId: "desk-mic" }]);
+    media.disconnect();
   });
 
   test("faces, captions and activity come from agents only", async () => {
@@ -282,7 +290,8 @@ describe("call media through the forwarding unit (web)", () => {
     await expect(media.setMic(true)).rejects.toEqual(new CallMediaError("mic_blocked"));
     micDenied = false;
     await media.setMic(true);
-    expect(capture).toEqual({
+    expect(micAsked.at(-1)).toEqual({
+      voiceIsolation: true,
       echoCancellation: true,
       noiseSuppression: true,
       autoGainControl: false,

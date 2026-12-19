@@ -149,6 +149,8 @@ describe("the recording view", () => {
         setCamera: async () => {},
         setScreen: async () => {},
         setBackground: async () => {},
+        previewCamera: async () => () => {},
+        setCameraDevice: async () => {},
         attachVideo: () => () => {},
         level: () => ({ current: 0.4 }),
         setVolume: () => {},
@@ -223,6 +225,8 @@ describe("the recording view", () => {
         setCamera: async () => {},
         setScreen: async () => {},
         setBackground: async () => {},
+        previewCamera: async () => () => {},
+        setCameraDevice: async () => {},
         // Ana's camera: a tile whose drawing throws.
         attachVideo: () => {
           throw new Error("a tile that fails to draw");
@@ -285,6 +289,8 @@ describe("the recording view", () => {
         setCamera: async () => {},
         setScreen: async () => {},
         setBackground: async () => {},
+        previewCamera: async () => () => {},
+        setCameraDevice: async () => {},
         attachVideo: () => () => {},
         level: () => ({ current: 0 }),
         setVolume: () => {},

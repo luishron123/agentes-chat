@@ -209,12 +209,10 @@ function ModeEditor({
   const keyReady = mode === "standard" || data.configured.includes(mode);
   const original = mode === "standard" ? "" : agent ? (current?.voices[mode] ?? "") : (data.voices[mode] ?? "");
   const voice = different ?? original;
-  const selected =
-    mode === "standard"
-      ? ""
-      : choice === "inherit" && saved !== "inherit"
-        ? data.voices[mode]
-        : voice || data.voices[mode];
+  // Only an agent can fall back to the workspace voice. Clearing the workspace id must also
+  // clear its preview and require a new selection before saving.
+  const useDefault = agent && (!voice || (choice === "inherit" && saved !== "inherit"));
+  const selected = mode === "standard" ? "" : useDefault ? data.voices[mode] : voice;
   const valid = choice === "inherit" || mode === "standard" || !!(keyReady && selected && isCallVoice(mode, selected));
   const voiceChanged = choice !== saved || (mode !== "standard" && choice !== "inherit" && voice !== original);
   const dirty = voiceChanged || (canSpeed && speed !== savedSpeed);
@@ -281,6 +279,7 @@ function ModeEditor({
           <Field label={t("agentPage.voice.voice")} className="voice-setup__which">
             <Select
               value={voice}
+              placeholder={t("callAudio.chooseVoice")}
               onValueChange={setDifferent}
               options={[
                 ...(agent ? [{ value: "", label: t("callAudio.inherit", { model: data.voices[mode] }) }] : []),
@@ -459,11 +458,12 @@ function ElevenPicker({
         <Field label={t("agentPage.voice.voice")}>
           <Select
             value={voice}
+            placeholder={t("callAudio.chooseVoice")}
             onValueChange={onChange}
             options={[
               ...(inherit ? [{ value: "", label: t("callAudio.inherit", { model: inherit }) }] : []),
               ...(voice && !options.some((v) => v.id === voice) ? [{ value: voice, label: voice }] : []),
-              ...options.map((v) => ({ value: v.id, label: v.name })),
+              ...options.map((v) => ({ value: v.id, label: v.name.trim() || v.id })),
             ]}
           />
         </Field>

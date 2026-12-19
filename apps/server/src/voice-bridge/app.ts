@@ -203,7 +203,19 @@ export function createVoiceBridgeApp(calls: CallsEngine, token: string, version:
       request: { body: body(VoiceWho) },
       responses: { 200: json(VoiceWhoAnswer), ...errors },
     }),
-    async (c) => c.json(await voiceWho(calls, { ...c.req.valid("json"), signal: c.req.raw.signal }), 200),
+    async (c) => {
+      const input = c.req.valid("json");
+      const asked = performance.now();
+      const result = await voiceWho(calls, { ...input, signal: c.req.raw.signal });
+      // The pick behind a turn no agent answered: the judge's "nobody" from here, or a drop on the service's side.
+      log?.info("voice who", {
+        callId: input.callId,
+        answer: result.answer,
+        reason: result.reason,
+        ms: Math.round(performance.now() - asked),
+      });
+      return c.json(result, 200);
+    },
   );
 
   api.openapi(

@@ -41,6 +41,7 @@ export const en = {
     inherit: "Follow default ({{model}})",
     empty: "No agents to configure.",
     browse: "Load voices",
+    chooseVoice: "Choose a voice",
     voiceId: "ElevenLabs voice ID",
     activate: "Use {{model}}",
     standardInfo: "The workspace model writes the answer. The server reads it aloud.",

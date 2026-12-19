@@ -33,6 +33,7 @@
     "inherit": "Ikuti default ({{model}})",
     "empty": "Tidak ada agen untuk diatur.",
     "browse": "Muat suara",
+    "chooseVoice": "Pilih suara",
     "voiceId": "ID suara ElevenLabs",
     "activate": "Pakai {{model}}",
     "standardInfo": "Model ruang kerja menulis jawaban. Suara lokal membacakannya.",

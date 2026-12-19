@@ -33,6 +33,7 @@
     "inherit": "Standaard ({{model}})",
     "empty": "Geen agenten om in te stellen.",
     "browse": "Stemmen laden",
+    "chooseVoice": "Kies een stem",
     "voiceId": "ElevenLabs-stem-ID",
     "activate": "{{model}} gebruiken",
     "standardInfo": "Het model van de werkruimte schrijft het antwoord. De lokale stem leest het voor.",

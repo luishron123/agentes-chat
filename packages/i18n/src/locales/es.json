@@ -33,6 +33,7 @@
     "inherit": "Usar predeterminado ({{model}})",
     "empty": "No hay agentes que configurar.",
     "browse": "Cargar voces",
+    "chooseVoice": "Elige una voz",
     "voiceId": "ID de voz de ElevenLabs",
     "activate": "Usar {{model}}",
     "standardInfo": "El modelo del espacio escribe y la voz local lee la respuesta.",

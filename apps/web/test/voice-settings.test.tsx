@@ -332,6 +332,53 @@ describe("optional call models under Voice", () => {
     expect(state.agents.map((a) => a.model)).toEqual(models);
   });
 
+  test("clearing a saved workspace voice cannot preview or save the previous id behind a blank choice", async () => {
+    const state = await go({
+      voiceCalls: fakeVoiceCalls({
+        support,
+        settings: {
+          mode: "elevenlabs",
+          configured: ["elevenlabs"],
+          revision: "rev",
+          voices: { elevenlabs: "abc01234567890ABCxyz" },
+          agents: [],
+        },
+      }),
+    });
+    await click(screen().getByRole("button", { name: "Buscar vozes" }));
+    const input = screen().getByRole("textbox", { name: "ID da voz da ElevenLabs" });
+    await act(async () => fireEvent.change(input, { target: { value: "" } }));
+    await settle(6);
+    expect((screen().getByRole("button", { name: "Usar ElevenLabs v4 Turbo" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(screen().queryByRole("button", { name: "Ouvir prévia" })).toBeNull();
+    expect(screen().getByRole("combobox", { name: "Voz" }).textContent).toContain("Escolha uma voz");
+    expect(state.voiceCalls?.settings?.voices.elevenlabs).toBe("abc01234567890ABCxyz");
+  });
+
+  test("an agent with no ElevenLabs override sees the workspace choice when the voice list loads", async () => {
+    await go({
+      voiceCalls: fakeVoiceCalls({
+        support,
+        settings: {
+          mode: "standard",
+          configured: ["elevenlabs"],
+          revision: "rev",
+          voices: { elevenlabs: "abc01234567890ABCxyz" },
+          agents: [],
+        },
+      }),
+    });
+    await click(screen().getByRole("radio", { name: "Por agente" }));
+    await choose("Modelo da chamada", /ElevenLabs v4 Turbo/);
+    await click(screen().getByRole("button", { name: "Buscar vozes" }));
+    expect(screen().getByRole("combobox", { name: "Voz" }).textContent).toContain("Usar padrão");
+    expect((screen().getByRole("button", { name: "Usar ElevenLabs v4 Turbo" }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
   test("ElevenLabs voice discovery needs a click and the selected id is used when saving", async () => {
     const state = await go({
       voiceCalls: fakeVoiceCalls({
@@ -348,7 +395,13 @@ describe("optional call models under Voice", () => {
     await choose("Modelo da chamada", /ElevenLabs v4 Turbo/);
     expect(screen().queryByRole("combobox", { name: "Voz" })).toBeNull();
     await click(screen().getByRole("button", { name: "Buscar vozes" }));
+    const picker = () => screen().getByRole("combobox", { name: "Voz" });
+    expect(picker().textContent).toContain("Escolha uma voz");
+    expect((screen().getByRole("button", { name: "Usar ElevenLabs v4 Turbo" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
     await choose("Voz", /^Soft$/);
+    expect(picker().textContent).toContain("Soft");
     await click(screen().getByRole("button", { name: "Usar ElevenLabs v4 Turbo" }));
     expect(state.voiceCalls?.settings).toMatchObject({
       mode: "elevenlabs",

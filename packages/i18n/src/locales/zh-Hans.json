@@ -33,6 +33,7 @@
     "inherit": "使用默认值（{{model}}）",
     "empty": "没有可配置的智能体。",
     "browse": "加载声音",
+    "chooseVoice": "选择声音",
     "voiceId": "ElevenLabs 声音 ID",
     "activate": "使用 {{model}}",
     "standardInfo": "工作区模型生成回答，本地语音朗读。",

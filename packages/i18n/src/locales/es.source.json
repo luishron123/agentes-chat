@@ -92,6 +92,9 @@
   "callAudio.browse": {
     "value": "Load voices"
   },
+  "callAudio.chooseVoice": {
+    "value": "Choose a voice"
+  },
   "callAudio.voiceId": {
     "value": "ElevenLabs voice ID"
   },

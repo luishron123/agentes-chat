@@ -33,6 +33,7 @@
     "inherit": "デフォルト（{{model}}）",
     "empty": "設定できるエージェントがいません。",
     "browse": "音声を取得",
+    "chooseVoice": "音声を選択",
     "voiceId": "ElevenLabs 音声 ID",
     "activate": "{{model}} を使用",
     "standardInfo": "ワークスペースのモデルが回答を作り、ローカル音声が読み上げます。",

@@ -33,6 +33,7 @@
     "inherit": "Standard nutzen ({{model}})",
     "empty": "Keine Agenten zum Konfigurieren.",
     "browse": "Stimmen laden",
+    "chooseVoice": "Stimme auswählen",
     "voiceId": "ElevenLabs-Stimm-ID",
     "activate": "{{model}} verwenden",
     "standardInfo": "Das Modell des Arbeitsbereichs schreibt die Antwort. Die lokale Stimme liest sie vor.",

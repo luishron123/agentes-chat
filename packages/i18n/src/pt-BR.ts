@@ -41,6 +41,7 @@ export const ptBR = {
     inherit: "Usar padrão ({{model}})",
     empty: "Nenhum agente para configurar.",
     browse: "Buscar vozes",
+    chooseVoice: "Escolha uma voz",
     voiceId: "ID da voz da ElevenLabs",
     activate: "Usar {{model}}",
     standardInfo: "O modelo de respostas do espaço escreve. A voz local lê em voz alta.",

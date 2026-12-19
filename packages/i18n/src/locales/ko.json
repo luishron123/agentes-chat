@@ -33,6 +33,7 @@
     "inherit": "기본값 사용({{model}})",
     "empty": "설정할 에이전트가 없습니다.",
     "browse": "음성 불러오기",
+    "chooseVoice": "음성 선택",
     "voiceId": "ElevenLabs 음성 ID",
     "activate": "{{model}} 사용",
     "standardInfo": "워크스페이스 모델이 작성한 답을 로컬 음성으로 읽습니다.",

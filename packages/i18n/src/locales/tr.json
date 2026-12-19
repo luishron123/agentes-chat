@@ -33,6 +33,7 @@
     "inherit": "Varsayılanı kullan ({{model}})",
     "empty": "Ayarlanacak aracı yok.",
     "browse": "Sesleri yükle",
+    "chooseVoice": "Bir ses seçin",
     "voiceId": "ElevenLabs ses kimliği",
     "activate": "{{model}} kullan",
     "standardInfo": "Çalışma alanı modeli yanıtı yazar, yerel ses okur.",

@@ -33,6 +33,7 @@
     "inherit": "Użyj domyślnego ({{model}})",
     "empty": "Brak agentów do skonfigurowania.",
     "browse": "Pobierz głosy",
+    "chooseVoice": "Wybierz głos",
     "voiceId": "ID głosu ElevenLabs",
     "activate": "Użyj {{model}}",
     "standardInfo": "Model obszaru tworzy odpowiedź, a lokalny głos ją odczytuje.",

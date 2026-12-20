@@ -391,16 +391,20 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
     if (recentUpdate) script({ ...tool("say_now", { text: update }), chunks: [""], hold: speak.promise });
     script({ ...progress("Conferi o roteiro."), chunks: [""], hold: release.promise }, say(done));
     const started = Date.now();
+    const checkpoint = (name: string) => console.log(`[timer] ${name} at ${Date.now() - started} ms`);
     await type("Confere a versão mais longa do roteiro");
+    checkpoint("request received");
     const pending = drain();
     let lastSpoke = started;
     try {
       if (recentUpdate) {
         await wait("first model call never started", async () => f.remaining() === 2);
+        checkpoint("first model call");
         // An update 49 seconds before the original deadline must buy four full minutes from the update.
         await Bun.sleep(191_000);
         speak.resolve();
         await shown(update);
+        checkpoint("progress visible");
         const line = (await rows(dm)).find((m) => m.body === update);
         assert(line?.meta.sayNow && !line.threadId);
         lastSpoke = line.createdAt.getTime();
@@ -409,12 +413,14 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
         await assertSingle(line.id);
         await flat();
         await shot("08-active");
+        checkpoint("initial deadline passed");
       }
       const deadline = lastSpoke + 285_000;
       while (!(await jobs()).some((job) => job.channelId === dm && job.how === "auto" && job.status === "live")) {
         if (Date.now() > deadline) throw new Error("automatic move never arrived");
         await Bun.sleep(1_000);
       }
+      checkpoint("automatic move");
       await tab.settle();
       const auto = (await jobs()).find((job) => job.how === "auto");
       assert(auto && !auto.ownThread);
@@ -427,9 +433,11 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
       await flat();
       await shot(recentUpdate ? "08-after-update" : "08-auto");
     } finally {
+      checkpoint("releasing model");
       speak.resolve();
       release.resolve();
       await pending;
+      checkpoint("drained");
     }
     await shown(done);
     await flat();

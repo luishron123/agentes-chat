@@ -8,6 +8,7 @@ import {
   type CustomDeps,
   connectCustomServer,
   createCalendarEvent,
+  createCredential,
   createImapAccount,
   createOrganization,
   deleteCalendarEvent,
@@ -269,6 +270,129 @@ test("watch only the pinned scheduled report, ignore manual and later firings, a
     "reported",
     "silent",
   ]);
+});
+
+test("analysis uses the approved API model independently of the personal chat, with no cap only by explicit choice", async () => {
+  const { db, orgId, userId, who, fx, p, current, save, add, tick } = await personal({
+    reply: () => ({ chunks: [JSON.stringify({ results: [] })] }),
+  });
+  const google = await createCredential(db, fx.keyWrapper, userId, orgId, {
+    provider: "gemini",
+    label: "Calendar analysis",
+    apiKey: "AQ.gemini-test-key-0000",
+  });
+  await db
+    .update(schema.agents)
+    .set({ brain: "antigravity", brainModel: "gemini-4-neon-medium" })
+    .where(and(eq(schema.agents.id, who.agentId), eq(schema.agents.orgId, orgId)));
+  const panel = panelSchema.parse(await current());
+  expect(panel.chatModel).toContain("Gemini 4 Neon (Medium)");
+  expect(panel.preferences.aiUnlimited).toBe(false);
+  const { aiUnlimited: _omitted, ...legacy } = panel.preferences;
+  expect(panelSchema.parse({ ...panel, preferences: legacy }).preferences.aiUnlimited).toBe(false);
+  expect(panelSchema.safeParse({ ...panel, preferences: { ...legacy, dailyCents: null } }).success).toBe(false);
+  const choices = required(panel.analysisModels);
+  expect(JSON.stringify(choices)).not.toContain(google.id);
+  expect(JSON.stringify(choices)).not.toContain(fx.credential.id);
+  const fast = required(choices.find((m) => m.id === "claude-haiku-5-5"));
+  const neon = required(choices.find((m) => m.id === "gemini-4-neon"));
+  expect(neon.provider).toBe("Gemini");
+  p.ai = true;
+  p.analysisModel = neon.id;
+  p.analysisBinding = fast.binding;
+  await expect(save(p)).rejects.toThrow();
+  p.analysisBinding = neon.binding;
+  p.dailyCents = 0;
+  await save(p);
+  await add("First rehearsal", 3);
+  await tick();
+  expect(fx.provider.calls).toHaveLength(0);
+  p.aiUnlimited = true;
+  await save(p);
+  await tick();
+  expect(fx.provider.calls.map((c) => c.request.model)).toEqual([neon.id]);
+  const currentCost = (await current()).costNanoUsd;
+  expect(currentCost).toBeGreaterThan(0);
+  p.aiUnlimited = false;
+  p.dailyCents = 500;
+  await save(p);
+  await tick(cycle);
+  expect(fx.provider.calls).toHaveLength(1);
+  expect((await current()).costNanoUsd).toBe(currentCost);
+  p.analysisModel = fast.id;
+  p.analysisBinding = fast.binding;
+  p.aiUnlimited = true;
+  await save(p);
+  await add("Dinner", 6);
+  await tick();
+  expect(fx.provider.calls.map((c) => c.request.model)).toEqual([neon.id, fast.id]);
+  expect((await current()).chatModel).toBe(panel.chatModel);
+  expect((await current()).costNanoUsd).toBeGreaterThan(currentCost);
+  const agent = required((await db.select().from(schema.agents).where(eq(schema.agents.id, who.agentId)))[0]);
+  expect(agent.brainModel).toBe("gemini-4-neon-medium");
+  await db
+    .update(schema.providerCredentials)
+    .set({ revokedAt: new Date() })
+    .where(eq(schema.providerCredentials.id, fx.credential.id));
+  await add("Flight", 8);
+  await tick(cycle);
+  expect(fx.provider.calls).toHaveLength(2);
+  await expect(save(p)).rejects.toThrow();
+  expect((await current()).analysisModels?.some((entry) => entry.id === fast.id)).toBe(false);
+});
+
+test("a manual analysis cap rejects a call whose reservation does not fit, and lifting it keeps the alert limits", async () => {
+  const { fx, p, current, save, add, tick } = await personal({
+    reply: () => ({ chunks: [JSON.stringify({ results: [] })] }),
+  });
+  const expensive = required((await current()).analysisModels?.find((m) => m.id === "claude-opus-5-5"));
+  p.ai = true;
+  p.analysisModel = expensive.id;
+  p.analysisBinding = expensive.binding;
+  p.dailyCents = 1;
+  await save(p);
+  await add("Gather the tickets", 4);
+  await tick();
+  expect(fx.provider.calls).toHaveLength(0);
+  expect((await current()).decisions.some((d) => d.reason === "budget")).toBe(true);
+  p.aiUnlimited = true;
+  await save(p);
+  await tick();
+  expect(fx.provider.calls).toHaveLength(1);
+  expect((await current()).preferences).toMatchObject({ daily: 2, quiet: true, dailyCents: 1, aiUnlimited: true });
+});
+
+test("unpriced endpoints require explicit uncapped use, and neither the address nor credential id reaches the panel", async () => {
+  const { db, fx, userId, orgId, current, p, save } = await personal();
+  const local = await createCredential(
+    db,
+    fx.keyWrapper,
+    userId,
+    orgId,
+    {
+      provider: "custom",
+      label: "Private line",
+      apiKey: "gw-key-1234567",
+      endpoint: { style: "openai", baseURL: "https://gw.example/v1", models: [{ id: "workstation" }] },
+    },
+    { net: { allowPrivate: false, resolveHost: async () => ["93.184.216.34"] } },
+  );
+  const choice = required((await current()).analysisModels?.find((m) => m.label === "workstation"));
+  expect(choice.pricing).toBe("unknown");
+  expect(JSON.stringify(choice)).not.toContain(local.id);
+  expect(JSON.stringify(choice)).not.toContain("gw.example");
+  p.ai = true;
+  p.analysisModel = choice.id;
+  p.analysisBinding = choice.binding;
+  p.dailyCents = 100;
+  await expect(save(p)).rejects.toThrow();
+  p.aiUnlimited = true;
+  await save(p);
+  expect((await current()).preferences).toMatchObject({ analysisModel: choice.id, aiUnlimited: true });
+  p.aiUnlimited = false;
+  p.dailyCents = 0;
+  await save(p);
+  expect((await current()).preferences.dailyCents).toBe(0);
 });
 
 const modelPlan = {

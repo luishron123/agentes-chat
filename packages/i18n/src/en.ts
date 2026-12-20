@@ -138,6 +138,12 @@ export const en = {
     limitHelp: "Weeks start on Monday. Removing a limit keeps the other rules in place.",
     urgentHelp: "Urgency never overrides a full pause, manual silence or access restrictions.",
     ai: "Optional AI analysis",
+    chatModel: "Chat model",
+    analysisModel: "Analysis model (API)",
+    aiUnlimited: "No daily AI cap",
+    uncappedHelp: "Usage is charged even in observation mode. Account limits still apply.",
+    uncertainPrice:
+      "Pricing is estimated or unavailable. Use this model only without a daily cap. The total may exclude charges.",
     aiHelp: "Model · {{model}}. Checks context and connections between sources.",
     noAi: "No supported API model is available. Rule-based checks still work.",
     cents: "Daily budget in US cents",
@@ -348,7 +354,7 @@ export const en = {
     project: "Project · {{name}}",
     folder: "Folder · {{name}}",
     changedModel:
-      "Analysis stopped because the model or account changed. Turn AI off and on again to confirm the new choice.",
+      "Analysis paused because the account or model changed. Choose a model again and save, or turn off AI.",
     linkHelp: "Select the item to watch. I will report a verified change and leave the decision to you.",
     linkAction: "Link and follow",
     linkNeed: "Enable a calendar, tasks or documents in Sources to link this proposal.",

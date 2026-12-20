@@ -11,10 +11,10 @@ import { ConflictError, ValidationError } from "../errors";
 import { publishUserEvent } from "../events";
 import { readLodiPrefs } from "../right-hand-prefs";
 import { forPerson, lockOwner, policyOf, readProfile, requireOwner } from "./access";
-import { analysisAgent } from "./analysis";
 import { mayPrepare } from "./detect";
 import { activeItem, itemsOf, ownItem, updateItem } from "./items";
 import { requestCheck } from "./jobs";
+import { analysisAgent } from "./models";
 import {
   detailOf,
   eligible,
@@ -78,9 +78,7 @@ async function save(tx: Database, who: Person, prior: Profile | undefined, edit:
   const restarting = previous.mode === "off" && p.mode !== "off";
   if (p.mode !== "off") {
     if (p.ai) {
-      const model = await analysisAgent(tx, who);
-      if (!model || p.analysisBinding !== model.binding || p.analysisModel !== model.model)
-        throw new ValidationError("Confirm a supported workspace model.");
+      if (!(await analysisAgent(tx, who, p))) throw new ValidationError("Confirm a supported workspace model.");
     }
     if (
       sources.some((s) => needsLearning(s) && p.sources[s].mode !== "off" && previous.sources[s].mode === "off") &&
@@ -117,10 +115,13 @@ async function save(tx: Database, who: Person, prior: Profile | undefined, edit:
       if (cursor) delete cursor.next;
     }
   }
-  if (!p.ai || p.ai !== previous.ai || p.dailyCents !== previous.dailyCents) {
+  if (!p.ai || p.ai !== previous.ai || p.analysisBinding !== previous.analysisBinding) {
     delete state.retry;
     delete state.analysis;
     delete state.evaluated;
+  } else if (p.aiUnlimited !== previous.aiUnlimited || p.dailyCents !== previous.dailyCents) {
+    // A larger allowance unblocks pending work without charging again for material already processed.
+    delete state.retry;
   }
   const fields = {
     mode: p.mode,

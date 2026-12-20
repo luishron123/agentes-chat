@@ -97,6 +97,48 @@ test("a real edit from two to six, overnight weekend, and optional source prepar
   expect(state.calls.filter((c) => c.method === "orgs.saveInitiatives")).toHaveLength(1);
 });
 
+test("pick a separate analysis model, explicitly lift its cap and restore a manual limit on the same account", async () => {
+  const state = await open(true);
+  await click(screen().getByText("Modo proativo"));
+  await selectMode("Ativo");
+  const view = dialog();
+  await click(view.getByText("Ajustar limites", { selector: "b" }));
+  expect(view.getByText(/Antigravity · Gemini 4 Neon/)).toBeTruthy();
+  await click(view.getByRole("switch", { name: "Análise opcional com IA" }));
+  const amount = "Orçamento diário em centavos de dólar";
+  const model = () => view.getByRole("combobox", { name: "Modelo da análise (API)" });
+  const unlimited = () => view.getByRole("switch", { name: "Sem teto diário de IA" });
+  const save = () => view.getByRole("button", { name: "Salvar" });
+  expect(model().textContent).toContain("Claude Haiku 5.5");
+  await fill(amount, "35");
+  await click(model());
+  await click(screen().getByRole("option", { name: /Local · Unpriced/ }));
+  expect(save().hasAttribute("disabled")).toBe(true);
+  await click(unlimited());
+  expect(view.queryByLabelText(amount)).toBeNull();
+  await click(model());
+  await click(screen().getByRole("option", { name: /Gemini · Gemini 4 Neon/ }));
+  await click(save());
+  expect(state.initiativePanel?.preferences).toMatchObject({
+    ai: true,
+    aiUnlimited: true,
+    analysisModel: "gemini-4-neon",
+    analysisBinding: "b".repeat(64),
+    daily: 2,
+    quiet: true,
+  });
+  await click(unlimited());
+  expect((view.getByLabelText(amount) as HTMLInputElement).value).toBe("35");
+  await fill(amount, "10");
+  await click(save());
+  expect(state.initiativePanel?.preferences).toMatchObject({
+    aiUnlimited: false,
+    dailyCents: 10,
+    analysisModel: "gemini-4-neon",
+  });
+  expect(state.initiativePanel?.chatModel).toContain("Antigravity");
+});
+
 test("32–33. An editable question can be claimed once in the same person's main conversation only", () => {
   const seen: string[] = [];
   const bind = (user: string, room: string) =>

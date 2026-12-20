@@ -10,6 +10,7 @@ import {
   Input,
   Locked,
   Row,
+  SearchSelect,
   Select,
   SettingRow,
   SettingRows,
@@ -122,30 +123,31 @@ export function InitiativeDialog({
           </Stack>
         </Locked>
       </DialogSections>
-      <DialogFooter>
-        <Row wrap gap={2}>
-          {c.data && c.data.preferences.mode !== "off" && (
-            <Button size="sm" disabled={busy} onClick={() => c.act({ op: "stop" })}>
-              {w("stop")}
-            </Button>
-          )}
+      <DialogFooter
+        note={
           <span role="status">
             {busy ? w("saving") : c.notice ? w(c.notice) : c.dirty && !c.valid ? w("invalid") : ""}
           </span>
-          {c.dirty && (
-            <Button variant="ghost" disabled={busy} onClick={c.cancel}>
-              {w("cancel")}
-            </Button>
-          )}
-          <Button
-            variant="primary"
-            loading={busy}
-            disabled={!c.data || !c.dirty || !c.valid || c.conflict}
-            onClick={c.submit}
-          >
-            {w("save")}
+        }
+      >
+        {c.data && c.data.preferences.mode !== "off" && (
+          <Button disabled={busy} onClick={() => c.act({ op: "stop" })}>
+            {w("stop")}
           </Button>
-        </Row>
+        )}
+        {c.dirty && (
+          <Button variant="ghost" disabled={busy} onClick={c.cancel}>
+            {w("cancel")}
+          </Button>
+        )}
+        <Button
+          variant="primary"
+          loading={busy}
+          disabled={!c.data || !c.dirty || !c.valid || c.conflict}
+          onClick={c.submit}
+        >
+          {w("save")}
+        </Button>
       </DialogFooter>
     </Dialog>
   );
@@ -160,6 +162,7 @@ function FormField({
   busy: boolean;
   draft: (field: Extract<Field, { kind: "draft" }>) => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const disabled = busy || f.disabled;
   if (f.kind === "actions") {
     const first = f.actions[0];
@@ -233,6 +236,20 @@ function FormField({
         <Button disabled={disabled} onClick={() => void draft(f)}>
           {f.label}
         </Button>
+      ) : f.key === "analysisModel" ? (
+        <SearchSelect
+          aria-label={f.label}
+          value={f.value || undefined}
+          options={f.options}
+          disabled={disabled}
+          onValueChange={f.change}
+          labels={{
+            search: t("models.search"),
+            searchPlaceholder: t("models.searchPlaceholder"),
+            noResults: t("models.noResults"),
+            list: t("models.list"),
+          }}
+        />
       ) : f.key === "zone" ? (
         <ZoneSelect value={f.value} aria-label={f.label} disabled={disabled} onChange={f.change} />
       ) : (

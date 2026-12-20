@@ -193,7 +193,16 @@ export function useInitiatives(orgId: string, browse: Browsing = {}, enabled = t
     }
     return null;
   };
-  const valid = value && preferencesSchema.safeParse(value).success;
+  const chosen = data?.analysisModels?.find(
+    (m) => m.id === value?.analysisModel && m.binding === value.analysisBinding,
+  );
+  const valid =
+    value &&
+    preferencesSchema.safeParse(value).success &&
+    (!value.ai ||
+      value.mode === "off" ||
+      !data?.analysisModels ||
+      (!!chosen && (chosen.pricing === "known" || value.aiUnlimited || value.dailyCents === 0)));
   const submit = () => {
     if (!edit || !valid || conflict) {
       setNotice(conflict ? "conflict" : "invalid");

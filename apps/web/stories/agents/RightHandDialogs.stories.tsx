@@ -42,3 +42,14 @@ export const ProactiveMode: StoryObj = screen(LODI, {
     await dialogOpen("Proactive mode");
   },
 });
+
+export const ProactiveAnalysis: StoryObj = screen(LODI, {
+  state: (s) => ({ ...withRightHand(s), teamWeek: { personalInitiatives: true } }),
+  play: async () => {
+    await press(/^Proactive mode/);
+    await dialogOpen("Proactive mode");
+    await press(/^Adjust limits/);
+    await press("Optional AI analysis", "switch");
+    await press("No daily AI cap", "switch");
+  },
+});

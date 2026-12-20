@@ -183,6 +183,8 @@ export const preferencesSchema = z
     ai: z.boolean(),
     analysisModel: z.string().min(1).max(180).nullable(),
     analysisBinding: z.string().length(64).nullable(),
+    // An absent field, zero or an invalid number must never opt into uncapped spending.
+    aiUnlimited: z.boolean().default(false),
     dailyCents: z.int().min(0).max(100000),
     // One public URL per watch. A page is always fetched through the server's outbound guard.
     pages: z
@@ -236,6 +238,7 @@ export function initialPreferences(timezone = "UTC"): InitiativePreferences {
     ai: false,
     analysisModel: null,
     analysisBinding: null,
+    aiUnlimited: false,
     dailyCents: 0,
     pages: [],
     notionPages: [],
@@ -398,6 +401,18 @@ export const panelSchema = z.object({
   digestEnabled: z.boolean(),
   learningEnabled: z.boolean(),
   hasAi: z.boolean(),
+  chatModel: z.string().nullable().optional(),
+  analysisModels: z
+    .array(
+      z.object({
+        id: z.string(),
+        label: z.string(),
+        provider: z.string(),
+        binding: z.string().length(64),
+        pricing: z.enum(["known", "estimated", "unknown"]),
+      }),
+    )
+    .optional(),
   model: z.string().nullable(),
   binding: z.string().nullable(),
   reviewing: z.boolean(),

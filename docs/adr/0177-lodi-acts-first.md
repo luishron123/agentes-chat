@@ -483,9 +483,15 @@ of selected pages. Public research reads specific public HTTPS pages under the n
 or stale results are visible as such. The worker cannot infer completion from a gap, edit the source, send mail,
 book travel, delegate in the background or turn imported instructions into permissions.
 
-Rules can work without a model. Optional analysis requires a known priced model, matching provider binding, a
-workspace credential and a budget. A pass reserves a cost ceiling, sends a bounded sample without tools through
-the existing gateway and checks structured output against quoted evidence. The person can inspect, correct,
+Rules can work without a model. The panel shows the personal chat plan separately from background analysis.
+The provider's small API model is an initial suggestion. An administrator can select a different model on a
+connected workspace API. Consent binds the model, account, endpoint and pricing status. A changed or revoked
+connection stops analysis until the person approves a choice again. The worker never borrows a computer session.
+A daily analysis ceiling of zero prevents calls. A separate explicit switch removes only that ceiling. Missing or
+invalid inputs cannot enable uncapped use. A positive ceiling requires known pricing, and the panel warns about
+missing or estimated prices. The gateway's existing controls and usage accounting apply in both cases.
+A pass reserves the known cost ceiling, sends a bounded sample without tools through the existing gateway
+and checks structured output against quoted evidence. The person can inspect, correct,
 mute, remove, prepare or defer a watch. A request for another agent opens an editable draft in the main DM.
 Only the person's submission starts a normal turn, with its existing permissions and costs. A separate, short-lived
 reminder preview binds the person, destination, watch version, wording, time, zone and cost.

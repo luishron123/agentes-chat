@@ -323,6 +323,21 @@
   "proactivity.ai": {
     "value": "Optional AI analysis"
   },
+  "proactivity.chatModel": {
+    "value": "Chat model"
+  },
+  "proactivity.analysisModel": {
+    "value": "Analysis model (API)"
+  },
+  "proactivity.aiUnlimited": {
+    "value": "No daily AI cap"
+  },
+  "proactivity.uncappedHelp": {
+    "value": "Usage is charged even in observation mode. Account limits still apply."
+  },
+  "proactivity.uncertainPrice": {
+    "value": "Pricing is estimated or unavailable. Use this model only without a daily cap. The total may exclude charges."
+  },
   "proactivity.aiHelp": {
     "value": "Model · {{model}}. Checks context and connections between sources."
   },
@@ -876,7 +891,7 @@
     "value": "Folder · {{name}}"
   },
   "proactivity.changedModel": {
-    "value": "Analysis stopped because the model or account changed. Turn AI off and on again to confirm the new choice."
+    "value": "Analysis paused because the account or model changed. Choose a model again and save, or turn off AI."
   },
   "proactivity.facts.openChecks": {
     "value": "The task is marked done, but some checks remain open."

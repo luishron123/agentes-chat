@@ -319,17 +319,58 @@ function limits(e: Environment, category: Category, setCategory: (value: Categor
     toggle("allowQuiet", w("allowQuiet"), current.allowQuiet, (allowQuiet) => change({ allowQuiet }), w("urgentOnly")),
     toggle("allowQuota", w("allowQuota"), current.allowQuota, (allowQuota) => change({ allowQuota }), w("urgentOnly")),
   ];
-  const changed = p.ai && p.analysisBinding !== data.binding;
+  const models = data.analysisModels ?? [];
+  const chosen = models.find((m) => m.id === p.analysisModel && m.binding === p.analysisBinding);
+  const changed = p.ai && (data.analysisModels ? !chosen : p.analysisBinding !== data.binding);
+  const name = chosen ? `${chosen.provider} · ${chosen.label}` : (data.model ?? "");
   const ai = [
+    ...(data.chatModel ? [read("chatModel", w("chatModel"), data.chatModel)] : []),
     toggle(
       "ai",
       w("ai"),
       p.ai,
-      (ai) => patch({ ai, analysisModel: ai ? data.model : null, analysisBinding: ai ? data.binding : null }),
-      changed ? w("changedModel") : data.hasAi ? w("aiHelp", { model: data.model ?? "" }) : w("noAi"),
+      (ai) =>
+        patch({
+          ai,
+          analysisModel: ai ? data.model : null,
+          analysisBinding: ai ? data.binding : null,
+          aiUnlimited: false,
+        }),
+      changed ? w("changedModel") : data.hasAi ? w("aiHelp", { model: name }) : w("noAi"),
       !p.ai && !data.hasAi,
     ),
-    ...(p.ai
+    ...(p.ai && models.length
+      ? [
+          pick(
+            "analysisModel",
+            w("analysisModel"),
+            chosen?.binding ?? "",
+            models.map((m) => ({ value: m.binding, label: `${m.provider} · ${m.label}` })),
+            (binding: string) => {
+              const m = models.find((o) => o.binding === binding);
+              if (m) patch({ analysisBinding: m.binding, analysisModel: m.id });
+            },
+            chosen && chosen.pricing !== "known" ? w("uncertainPrice") : undefined,
+          ),
+        ]
+      : []),
+    ...(p.ai && data.analysisModels
+      ? [
+          toggle(
+            "aiUnlimited",
+            w("aiUnlimited"),
+            p.aiUnlimited,
+            (aiUnlimited) =>
+              patch({
+                aiUnlimited,
+                dailyCents:
+                  Number.isInteger(p.dailyCents) && p.dailyCents >= 0 && p.dailyCents <= 100000 ? p.dailyCents : 0,
+              }),
+            p.aiUnlimited ? w("uncappedHelp") : undefined,
+          ),
+        ]
+      : []),
+    ...(p.ai && !p.aiUnlimited
       ? [numeric("cents", w("cents"), p.dailyCents, (dailyCents) => patch({ dailyCents }), w("budgetHint"))]
       : []),
     read(

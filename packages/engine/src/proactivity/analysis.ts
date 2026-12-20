@@ -1,45 +1,15 @@
-import { and, type Database, desc, eq, isNull, schema } from "@agenteschat/db";
+import { and, eq, schema } from "@agenteschat/db";
 import { categories } from "@agenteschat/extensions/proactivity";
-import { isAutoModel, maxCostNanoUsd, modelInfo } from "@agenteschat/providers";
+import { maxCostNanoUsd } from "@agenteschat/providers";
 import { z } from "zod";
-import { getAgent } from "../agents";
-import { autoLine, autoModelFor, orgAutoModels } from "../auto-model";
-import { defaultCredentials } from "../credentials";
 import { mayPrepare, type Observation, event as timedEvent } from "./detect";
-import { type Candidate, cleanText, day, hour, key, type Person, proposal, type Signal, usage } from "./policy";
+import { analysisAgent } from "./models";
+import { type Candidate, cleanText, day, hour, key, proposal, type Signal, usage } from "./policy";
 import { type Claim, clock, history, type InitiativeDeps, record, validClaim } from "./service";
 import { indexOf } from "./state";
 
-const { providerCredentials: keys, initiativeDecisions: decisions } = schema;
+const { initiativeDecisions: decisions } = schema;
 const maxTokens = 1800;
-/** Use the configured API provider's small tier. A computer sign-in is never an API key. */
-export async function analysisAgent(db: Database, who: Person) {
-  const agent = await getAgent(db, who.orgId, who.agentId);
-  if (!agent) return null;
-  const provider = isAutoModel(agent.model) ? (await autoLine(db, agent)).provider : modelInfo(agent.model)?.provider;
-  if (!provider || provider === "custom") return null;
-  const model = autoModelFor(provider, "small", (await orgAutoModels(db, agent.orgId))[provider]);
-  const info = model && modelInfo(model);
-  if (!model || !info || info.estimated || info.provider !== provider) return null;
-  const { legacy, perProvider } = await defaultCredentials(db, who.orgId);
-  const explicit = agent.credentialId ?? perProvider[provider];
-  const options = await db
-    .select({ id: keys.id, workspace: keys.workspaceId })
-    .from(keys)
-    .where(and(eq(keys.orgId, who.orgId), isNull(keys.revokedAt), eq(keys.provider, provider)))
-    .orderBy(desc(keys.createdAt));
-  const credential = explicit
-    ? options.find((c) => c.id === explicit)
-    : (options.find((c) => c.id === legacy) ?? options[0]);
-  return credential
-    ? {
-        ...agent,
-        model,
-        credentialId: credential.id,
-        binding: key(agent.id, provider, model, credential.id, credential.workspace),
-      }
-    : null;
-}
 
 const field = (n: number) => z.string().trim().min(1).max(n);
 const output = z.strictObject({
@@ -206,7 +176,7 @@ export async function analyze(
   const { previous, p } = o;
   const { db, gateway } = deps;
   const none: Candidate[] = [];
-  if (!p.ai || !gateway || !p.analysisModel || !p.dailyCents) return none;
+  if (!p.ai || !gateway || !p.analysisModel || (!p.aiUnlimited && p.dailyCents === 0)) return none;
   const inputs = sample(o);
   if (!inputs.length || (!review && !inputs.some((s) => previous.evaluated?.[indexOf(s)] !== s.version))) return none;
   const hash = key(
@@ -215,8 +185,8 @@ export async function analyze(
     review ? o.now.toISOString().slice(0, 10) : "",
   );
   if (previous.analysis === hash || (previous.retry ?? 0) > +o.now) return none;
-  const agent = await analysisAgent(db, claim.profile);
-  if (!agent || agent.model !== p.analysisModel || agent.binding !== p.analysisBinding || !(await guard())) return none;
+  const agent = await analysisAgent(db, claim.profile, p);
+  if (!agent || !(await guard())) return none;
   const user = JSON.stringify({
     locale: o.locale,
     now: o.now.toISOString(),
@@ -235,13 +205,15 @@ export async function analyze(
     })),
   });
   const cap = Math.ceil(maxCostNanoUsd(agent.model, Buffer.byteLength(instructions + user) + 512, maxTokens, true));
-  if (!Number.isSafeInteger(cap) || cap <= 0) return none;
+  if (!Number.isSafeInteger(cap) || cap < 0) return none;
   const reserve = await db.transaction(async (tx) => {
     const live = await validClaim(tx, deps, claim, true);
     if (!live) return null;
     const { profile, now } = live;
-    const { costNanoUsd } = usage(await history(tx, profile, now), p, now);
-    if (costNanoUsd + cap > p.dailyCents * 10_000_000) {
+    if (
+      !p.aiUnlimited &&
+      usage(await history(tx, profile, now), p, now).costNanoUsd + cap > p.dailyCents * 10_000_000
+    ) {
       await record(tx, profile, now, "budget", hash);
       previous.retry = +now + hour;
       return null;
@@ -252,7 +224,7 @@ export async function analyze(
   let cost = 0;
   let reason: "analysis" | "invalid" | "error" | "restricted" = "restricted";
   try {
-    if (!(await guard())) return none;
+    if (!(await guard()) || !(await analysisAgent(db, claim.profile, p))) return none;
     cost = cap;
     const result = await gateway.stream({
       orgId: agent.orgId,

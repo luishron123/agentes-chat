@@ -138,6 +138,12 @@ export const ptBR = {
     limitHelp: "A semana começa na segunda. Retirar um limite mantém as outras regras.",
     urgentHelp: "Urgências sempre respeitam a pausa total, o silêncio manual e as permissões.",
     ai: "Análise opcional com IA",
+    chatModel: "Modelo da conversa",
+    analysisModel: "Modelo da análise (API)",
+    aiUnlimited: "Sem teto diário de IA",
+    uncappedHelp: "O uso pode gerar cobrança até no modo Só observar. Os limites gerais da conta continuam valendo.",
+    uncertainPrice:
+      "O preço é estimado ou desconhecido. Para usar este modelo, retire o teto diário. O total pode omitir cobranças.",
     aiHelp: "Modelo · {{model}}. Analisa o contexto e as relações entre fontes.",
     noAi: "Nenhum modelo de API compatível disponível. As verificações por regra continuam.",
     cents: "Orçamento diário em centavos de dólar",
@@ -347,7 +353,7 @@ export const ptBR = {
     project: "Projeto · {{name}}",
     folder: "Pasta · {{name}}",
     changedModel:
-      "A análise parou porque a conta ou o modelo mudou. Desligue e religue a IA para confirmar a nova escolha.",
+      "A análise parou porque a conta ou o modelo mudou. Escolha o modelo de novo e salve ou desligue a IA.",
     linkHelp: "Escolha o item a acompanhar. Aviso se houver uma mudança confirmada e deixo a decisão com você.",
     linkAction: "Vincular e acompanhar",
     linkNeed: "Ative a agenda, as tarefas ou os documentos em Fontes para vincular a proposta.",

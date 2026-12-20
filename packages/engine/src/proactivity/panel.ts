@@ -17,10 +17,10 @@ import { rightHandLearnsFrom } from "../context/learn";
 import { readLodiPrefs } from "../right-hand-prefs";
 import { freshGrantedKeys, isAllowed, toolAccess } from "../tools/scopes";
 import { forPerson, policyOf, privateRoom, readProfile, requireOwner, resolveOwner } from "./access";
-import { analysisAgent } from "./analysis";
 import { mayPrepare } from "./detect";
 import { remoteSources } from "./external";
 import { activeItem, itemsOf } from "./items";
+import { analysisChoices } from "./models";
 import { cleanText, detailOf, eligible, key, needsLearning, sourceOf, stamp, usage } from "./policy";
 import { activeRatings, recentReports } from "./reviews";
 import { visibility } from "./scan";
@@ -45,8 +45,8 @@ export async function getInitiativePanel(
   const open = eligible(p, now);
   const state = stateOf(profile);
   const study = await rightHandLearnsFrom(db, orgId, userId);
-  const provider = await analysisAgent(db, who);
-  const model = provider?.model ?? null;
+  const { chatModel, models, defaultChoice } = await analysisChoices(db, who);
+  const model = defaultChoice?.id ?? null;
   const totals = profile ? await history(db, who, now) : [];
   const ledger = schema.initiativeDecisions;
   const records = profile
@@ -237,7 +237,9 @@ export async function getInitiativePanel(
     learningEnabled: study,
     hasAi: !!model,
     model,
-    binding: provider?.binding ?? null,
+    binding: defaultChoice?.binding ?? null,
+    chatModel,
+    analysisModels: models,
     nextCheck: profile?.nextCheck?.toISOString() ?? null,
     nextWindow: p.mode === "off" ? null : (nextOpen(p, now)?.toISOString() ?? null),
     deviceSeenAt: state.deviceSeenAt ?? null,

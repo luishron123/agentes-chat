@@ -501,7 +501,7 @@ export interface ContextBlock extends SystemBlock {
   now?: { zone: string; who: string | null; gapMs: number | null; elsewhere?: string[] };
   /** The agents "# Your teammates now" lists, so a run that resumes reads how they are then (`teammatesNowAgain`). */
   teammates?: { id: string; handle: string }[];
-  /** Re-read after a wait, even if none was pending when the run started. */
+  /** Only the live snapshot, never a tool result or a message, can be replaced on resume. */
   approvalCheck?: boolean;
   /** Where the agent's plan stands from 90% (ADR 0118): replaced on every claim of the run. */
   usage?: boolean;
@@ -788,8 +788,23 @@ export async function teammatesNowAgain(
   return text ? system.map((b) => (b === block ? { ...b, text } : b)) : system.filter((b) => b !== block);
 }
 
+/** Keep the empty state out of the model's prompt. If an earlier card disappeared,
+ * explicitly retire it in a resumed session, even after its message was deleted. */
+export function withApprovalSnapshot(system: ContextBlock[], check: string | null): ContextBlock[] {
+  if (check === null) return system;
+  const previous = system.find((b) => b.approvalCheck);
+  if (!check && !previous) return system;
+  const text =
+    check ||
+    "# Approval check in this conversation\nNo visible approval card is still pending here. Do not infer consent.";
+  const current: ContextBlock = { turn: true, found: true, approvalCheck: true, text };
+  return previous ? system.map((b) => (b === previous ? current : b)) : [...system, current];
+}
+
 export interface RunContext {
   system: ContextBlock[];
+  /** A wait can end with a new card even if this turn started without one. */
+  refreshApprovals?: boolean;
   messages: ModelMessage[];
   /**
    * `truncated`: the thread itself was cut (its summary applies), its history starting at `keptFrom`'s reply;
@@ -1546,7 +1561,7 @@ export async function buildRunContext(
   // Most stable first, so prompt-cache prefixes are shared: the rules are the same for every agent with the same
   // tools, the organization's block for every agent of the organization (a breakpoint after it, token-trim B5),
   // the agent's block per agent.
-  const system: ContextBlock[] = [
+  const initialBlocks: ContextBlock[] = [
     {
       text: [
         options.toolsAvailable
@@ -1847,7 +1862,6 @@ export async function buildRunContext(
     ...(returns ? await returns.then((text) => (text ? [{ turn: true, found: true, text }] : [])) : []),
     ...(heldElsewhere ? await heldElsewhere.then((text) => (text ? [{ turn: true, found: true, text }] : [])) : []),
     ...(openRequests ? await openRequests.then((text) => (text ? [{ turn: true, found: true, text }] : [])) : []),
-    ...(cardCheck ? [{ turn: true, found: true, approvalCheck: true, text: await cardCheck }] : []),
     ...(waitingOnThem ? await waitingOnThem.then((text) => (text ? [{ turn: true, found: true, text }] : [])) : []),
     ...(parkedHere ? await parkedHere.then((text) => (text ? [{ turn: true, found: true, text }] : [])) : []),
     ...(handOffs
@@ -1857,6 +1871,7 @@ export async function buildRunContext(
         })
       : []),
   ];
+  const system = withApprovalSnapshot(initialBlocks, await cardCheck);
   // Breakpoints: after the organization's block (shared by its agents), and after the last block that changes only
   // with settings (the agent's, what it can do, its team, its skills); what follows changes from run to run.
   const settled = system[2 + [capabilities, team, options.skills?.length].filter(Boolean).length];
@@ -1865,6 +1880,7 @@ export async function buildRunContext(
 
   return {
     system,
+    ...(cardCheck ? { refreshApprovals: true } : {}),
     messages: toTurns(history, agent.id, names, trigger.id, {
       origins,
       otherThreadMessages,

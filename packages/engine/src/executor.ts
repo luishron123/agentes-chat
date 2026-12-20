@@ -235,6 +235,7 @@ import {
   teammatesNowAgain,
   thisTurnParts,
   type WorkspaceComputer,
+  withApprovalSnapshot,
   zoneOf,
 } from "./context";
 import { RunCompaction } from "./context/compaction";
@@ -752,6 +753,8 @@ export type RunExecutorDeps = EngineDeps;
  * and prompt caches stay valid.
  */
 export interface Transcript {
+  /** Server-only eligibility for refreshing live approvals, even with an empty first snapshot. */
+  refreshApprovals?: boolean;
   /** Results that expand can reopen after a summary, outside the provider conversation. */
   savedTools?: SavedTool[];
   /** The approval card refused these calls. A tool returning error text cannot supply this mark. */
@@ -3131,7 +3134,7 @@ async function executeRunInner(
     const ai = { db, gateway: deps.gateway, machines: deps.machines };
     const [system, cards] = await Promise.all([
       teammatesNowAgain(ai, run.orgId, transcript.system),
-      transcript.system.some((b: ContextBlock) => b.approvalCheck)
+      transcript.refreshApprovals
         ? approvalContext(db, {
             orgId: run.orgId,
             channelId: run.channelId,
@@ -3140,7 +3143,7 @@ async function executeRunInner(
           }).catch(() => CARD_UNKNOWN)
         : null,
     ]);
-    transcript.system = cards ? system.map((b) => (b.approvalCheck ? { ...b, text: cards } : b)) : system;
+    transcript.system = withApprovalSnapshot(system, cards);
   }
   if (!transcript) {
     const contextDeps = deps.context;
@@ -3462,6 +3465,7 @@ async function executeRunInner(
     transcript = {
       // What doesn't change during the run first (prompt cache), the per-turn blocks last.
       system: stableFirst(system),
+      ...(context.refreshApprovals ? { refreshApprovals: true } : {}),
       messages: context.messages,
       notesAt: context.messages.length - 1,
       ...(toolChoice ? { toolGroups: toolChoice.groups } : every ? { toolGroups: [EVERY_TOOL] } : {}),

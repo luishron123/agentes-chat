@@ -311,8 +311,9 @@ export async function approvalContext(
     .map((r) => asOpen(orgId, r));
   const here = by("here");
   const recent = by("settled");
-  if (!own.length && !here.length && !recent.length)
-    return "# Approval check in this conversation\nNo visible approval card pending here at this check. Do not send someone to approve based on an old report. Only a new tool result can add a card. This is not consent.";
+  // An ordinary turn with no request history needs no extra prompt. The draft check
+  // below is independent and still catches claims about a nonexistent card.
+  if (!own.length && !here.length && !recent.length) return "";
   const lines = here
     .slice(0, MAX_OPEN_APPROVALS)
     .flatMap((row) => (row.asked ? [openApprovalLine(asOpen(orgId, row), now.getTime())] : []));

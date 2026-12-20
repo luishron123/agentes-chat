@@ -16,6 +16,7 @@ import {
   openDm,
   openRequestsBlock,
   postPersonMessage,
+  withApprovalSnapshot,
 } from "../src";
 import { addMember, type Fixture, setup } from "./fixtures";
 
@@ -187,6 +188,25 @@ async function shownCard(title: string, agentId = f.agent.id, expiresIn = 24) {
     .where(eq(schema.messages.id, c.messageId));
   return c;
 }
+
+test("a wait can introduce a new card or retire a deleted one without adding context to ordinary messages", async () => {
+  f = await setup();
+  const initial = [{ text: "Keep this block", turn: true }];
+  const check = () => approvalContext(f.db, place());
+  expect(withApprovalSnapshot(initial, await check())).toBe(initial);
+  const c = await shownCard("Check draft");
+  const resumed = withApprovalSnapshot(initial, await check());
+  expect(resumed).toHaveLength(2);
+  expect(resumed[1]).toMatchObject({ turn: true, found: true, approvalCheck: true });
+  expect(resumed[1]?.text).toContain(c.messageId);
+  await f.db.update(schema.messages).set({ deletedAt: new Date() }).where(eq(schema.messages.id, c.messageId));
+  const retired = withApprovalSnapshot(resumed, await check());
+  expect(retired).toHaveLength(2);
+  expect(retired[0]).toBe(initial[0]);
+  expect(retired[1]?.text).toContain("Do not infer consent");
+  expect(retired[1]?.text).not.toContain(c.messageId);
+  expect(withApprovalSnapshot(initial, null)).toBe(initial);
+});
 
 test("a coordinator checks a colleague's card, its audience and the actual decision just before sending", async () => {
   f = await setup();

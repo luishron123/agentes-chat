@@ -115,6 +115,11 @@ test("a coding update refreshes only the task in that workspace, including one t
   qc.setQueryData(key, { state: "completed" });
   qc.setQueryData(other, { state: "completed" });
   const meta = { codingUpdate: { id: "t1" } };
+  const partial = msg({ id: "partial", meta: { ...meta, codingReply: { id: "t1" } } });
+  Reflect.deleteProperty(partial, "author");
+  cacheMessage(qc, "o1", partial);
+  expect(qc.getQueryState(key)?.isInvalidated).toBe(false);
+  expect(qc.getQueryState(here)?.isInvalidated).toBe(false);
   cacheMessage(qc, "o1", msg({ meta }));
   expect(qc.getQueryState(key)?.isInvalidated).toBe(false);
   cacheMessage(qc, "o1", msg({ id: "a", author: { type: "agent", id: "ada" }, meta }));

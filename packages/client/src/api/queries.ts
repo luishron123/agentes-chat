@@ -2580,7 +2580,10 @@ export function cacheMessage(qc: ReturnType<typeof useQueryClient>, orgId: strin
   // A status line can follow a completed task, whose card has already stopped polling.
   const coding = (landed.meta?.codingTask ?? landed.meta?.codingUpdate) as { id?: unknown } | undefined;
   const reply = landed.meta?.codingReply as { id?: unknown } | undefined;
-  const codingId = landed.author.type === "agent" ? coding?.id : landed.author.type === "person" ? reply?.id : null;
+  // A partial message can arrive before the author. Still cache the message, but never
+  // trust its task metadata without the matching author type.
+  const author = landed.author?.type;
+  const codingId = author === "agent" ? coding?.id : author === "person" ? reply?.id : null;
   if (typeof codingId === "string") {
     void qc.invalidateQueries({ queryKey: keys.codingTask(orgId, codingId) });
     void qc.invalidateQueries({ queryKey: keys.conversationCoding(orgId, landed.channelId) });

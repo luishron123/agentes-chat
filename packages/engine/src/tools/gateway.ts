@@ -1209,7 +1209,10 @@ export function createToolGateway(deps: {
           eq(agentRunSteps.orgId, ctx.orgId),
           eq(agentRunSteps.runId, ctx.runId),
           eq(agentRunSteps.kind, "context"),
-          sql`${agentRunSteps.data} ? ${marker}`,
+          // Keep distinct statements. The habits check can be measured independently of report recovery.
+          marker === "scriptAsked"
+            ? sql`${agentRunSteps.data} ? 'scriptAsked'`
+            : sql`${agentRunSteps.data} ? 'reportOnly'`,
         ),
       )
       .limit(1);

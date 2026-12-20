@@ -62,6 +62,42 @@ test("Anthropic's and Gemini's lists give names and limits; non-chat models, the
   ).toEqual([{ id: "gemini-5-krypton", label: "Gemini 5 Krypton", contextWindow: 1_048_576, maxOutputTokens: 65_536 }]);
 });
 
+test("Google and Anthropic continuations stay on the provider and pages form one list", async () => {
+  for (const provider of ["gemini", "anthropic"] as const) {
+    const asked: URL[] = [];
+    const token = "https://invalid.example/continue?q=1&more=yes";
+    const lookup = (async (url: string, init: RequestInit) => {
+      const endpoint = new URL(url);
+      asked.push(endpoint);
+      expect(init.redirect).toBe("error");
+      if (provider === "gemini") {
+        expect(endpoint.host).toBe("generativelanguage.googleapis.com");
+        if (asked.length === 1) return Response.json({ models: [{ name: "models/gemini-a" }], nextPageToken: token });
+        expect(endpoint.searchParams.get("pageToken")).toBe(token);
+        return Response.json({ models: [{ name: "models/gemini-b", supportedThinkingLevels: ["high"] }] });
+      }
+      expect(endpoint.host).toBe("api.anthropic.com");
+      if (asked.length === 1) return Response.json({ data: [{ id: "claude-a" }], has_more: true, last_id: "claude-a" });
+      expect(endpoint.searchParams.get("after_id")).toBe("claude-a");
+      return Response.json({ data: [{ id: "claude-b", reasoning_efforts: ["high"] }], has_more: false });
+    }) as unknown as typeof fetch;
+    const models = await listProviderModels(provider, { apiKey: "fixture" }, lookup);
+    expect(models).toHaveLength(2);
+    expect(models[1]?.efforts).toEqual(["high"]);
+    expect(asked).toHaveLength(2);
+  }
+});
+
+test("a repeating pagination token leaves the previous model list intact", async () => {
+  let calls = 0;
+  const looping = (async () => {
+    calls++;
+    return Response.json({ models: [{ name: "models/gemini-a" }], nextPageToken: "first" });
+  }) as unknown as typeof fetch;
+  expect(await listProviderModels("gemini", { apiKey: "fixture" }, looping)).toEqual([]);
+  expect(calls).toBe(2);
+});
+
 test("a key's list is asked with that key, as its provider wants it sent", async () => {
   const asked: { url: string; headers: Record<string, string> }[] = [];
   const http = (async (url: string, init: RequestInit) => {

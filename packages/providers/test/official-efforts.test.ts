@@ -108,6 +108,29 @@ test("only a public OpenAI id gets its own official page and no private data is 
   expect(models.map((m) => m.efforts)).toEqual([["low", "high", "xhigh", "max"], undefined, undefined, undefined]);
 });
 
+test("key lists share public pages without losing later batches or starting an unlimited crawl", async () => {
+  const names = ["a", "b", "c", "d", "e", "f"].map((n) => `gpt-${n}-test`);
+  const catalog = (): ListedModel[] => names.map((id) => ({ id }));
+  const asked: string[] = [];
+  const read = officialEfforts((async (url: string) => {
+    asked.push(url);
+    if (url.endsWith("/all.md")) return doc(names.map((id) => `[m](/api/docs/models/${id}.md)`).join("\n"));
+    const id = url.split("/").pop()?.replace(".md", "");
+    return doc(`Model ID: \`${id}\`\n\nReasoning effort supports \`low\`, \`high\`.`);
+  }) as unknown as typeof fetch);
+  const first = catalog();
+  await read("openai", first);
+  expect(first.filter((m) => m.efforts)).toHaveLength(4);
+  const second = catalog();
+  await read("openai", second);
+  expect(second.every((m) => m.efforts?.includes("high"))).toBe(true);
+  expect(asked).toHaveLength(7);
+  const third = catalog();
+  await read("openai", third);
+  expect(third).toEqual(second);
+  expect(asked).toHaveLength(7);
+});
+
 test("an outage, redirect, oversized body or HTML never blocks listing a new model", async () => {
   for (const fetchPage of [
     async () => {

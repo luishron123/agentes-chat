@@ -966,7 +966,7 @@ export function parseClaudeModels(output: string): CursorModelInfo[] {
         );
         return {
           id: m.value,
-          ...(m.supportsEffort === false ? { efforts: [] } : efforts.length ? { efforts } : {}),
+          ...(m.supportsEffort === false ? { efforts: [] } : Array.isArray(offered) ? { efforts } : {}),
           ...(typeof m.displayName === "string" ? { label: m.displayName } : {}),
           ...(typeof m.resolvedModel === "string" && m.resolvedModel !== m.value ? { resolved: m.resolvedModel } : {}),
           ...(m.overflow === true ? { overflow: true } : {}),

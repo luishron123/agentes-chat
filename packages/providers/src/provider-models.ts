@@ -114,5 +114,29 @@ export function parseProviderModels(provider: ListedProvider, body: unknown): Li
 /** The chat models a provider lists for this key (`parseProviderModels`); throws a `ProviderError` when it can't. */
 export async function listProviderModels(provider: ListedProvider, key: ListKey, http: typeof fetch) {
   const { url, headers } = LIST[provider](key);
-  return parseProviderModels(provider, await readModelList(url, { ...headers, accept: "application/json" }, http));
+  // Read pages as one list with one timeout. A bad continuation must never replace the last good result.
+  const signal = AbortSignal.timeout(10_000);
+  const rows: unknown[] = [];
+  const seen = new Set<string>();
+  const endpoint = new URL(url);
+  for (;;) {
+    const page = obj(await readModelList(endpoint.href, { ...headers, accept: "application/json" }, http, signal));
+    const batch = page?.data ?? page?.models;
+    if (!Array.isArray(batch)) return [];
+    for (const row of batch) rows.push(row);
+    const more =
+      provider === "gemini"
+        ? page?.nextPageToken
+        : provider === "anthropic" && page?.has_more === true
+          ? page.last_id
+          : null;
+    if (more == null || more === "") {
+      if (provider === "anthropic" && page?.has_more === true) return [];
+      return parseProviderModels(provider, { data: rows });
+    }
+    if (typeof more !== "string" || more.length > 4096 || seen.has(more) || seen.size >= 3) return [];
+    // Never accept a URL or host from the response, including when a cursor looks like one.
+    endpoint.searchParams.set(provider === "gemini" ? "pageToken" : "after_id", more);
+    seen.add(more);
+  }
 }

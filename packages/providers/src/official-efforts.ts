@@ -91,10 +91,23 @@ export function officialEfforts(http: typeof fetch, now = Date.now) {
       // Favor new entries. Keep each pass bounded even if the provider grows its list substantially.
       const uri = (id: string) => `${OPENAI}${id}.md`;
       candidates.sort((a, b) => (pages.get(uri(a.id))?.at ?? 0) - (pages.get(uri(b.id))?.at ?? 0));
-      const batch = candidates.slice(0, 4);
+      const ttl = 6 * 60 * 60_000;
+      const batch = candidates
+        .filter((m) => {
+          const cached = pages.get(uri(m.id));
+          return !cached || now() - cached.at >= ttl;
+        })
+        .slice(0, 4);
+      // A second workspace may see the same model in a later batch. Reuse the first one's public
+      // documentation, never its private list. Cached pages do not consume this pass's request budget.
+      const available = candidates.filter((m) => batch.includes(m) || pages.has(uri(m.id)));
+      const results = available.map((m) => ({
+        m,
+        text: batch.includes(m) ? read(uri(m.id), ttl) : pages.get(uri(m.id))?.pending,
+      }));
       await Promise.all(
-        batch.map(async (m) => {
-          const found = openaiLevels(m.id, await read(uri(m.id), 6 * 60 * 60_000));
+        results.map(async ({ m, text }) => {
+          const found = openaiLevels(m.id, (await text) ?? "");
           if (found.length) m.efforts = found;
         }),
       );

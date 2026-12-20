@@ -57,13 +57,35 @@ export async function readCodexAccount(opts: {
     );
     client.notify("initialized");
     const signIn = codexAccountOf(await client.request("account/read", { refreshToken: false }, ms));
-    const models = parseCodexModels(await client.request("model/list", {}, ms).catch(() => null));
+    const models = await listedCodexModels(client, ms);
     return signIn && models.length ? { ...signIn, models } : signIn;
   } catch {
     return null;
   } finally {
     client.close();
   }
+}
+
+/** One time budget for all pages. A repeated cursor must not trap a runner on an older app-server. */
+async function listedCodexModels(client: CodexAppClient, ms: number): Promise<CursorModelInfo[]> {
+  const seen = new Set<string>();
+  const models = new Map<string, CursorModelInfo>();
+  const deadline = Date.now() + ms;
+  let cursor: string | undefined;
+  while (models.size < CURSOR_MODEL_LIMITS.models && seen.size < 8) {
+    const left = deadline - Date.now();
+    if (left <= 0) break;
+    const page = await client.request("model/list", cursor ? { cursor } : {}, left).catch(() => null);
+    for (const m of parseCodexModels(page)) {
+      if (!models.has(m.id)) models.set(m.id, m);
+      if (models.size >= CURSOR_MODEL_LIMITS.models) break;
+    }
+    const next = (page as { nextCursor?: unknown } | null)?.nextCursor;
+    if (typeof next !== "string" || !next || next.length > 2048 || seen.has(next)) break;
+    cursor = next;
+    seen.add(next);
+  }
+  return [...models.values()];
 }
 
 /** Codex's `model/list` answer (`data[]`: `model`, `displayName`, `hidden`): the models it offers, hidden ones left out. */
@@ -84,11 +106,13 @@ export function parseCodexModels(result: unknown): CursorModelInfo[] {
     const levels = Array.isArray(advertised)
       ? advertised.map((v) => (typeof v === "string" ? v : v?.reasoningEffort))
       : [];
-    const efforts = BRAIN_EFFORTS.filter((level) => levels.includes(level));
+    const efforts = BRAIN_EFFORTS.filter((level) =>
+      levels.some((e) => typeof e === "string" && e.toLowerCase() === level),
+    );
     out.push({
       id,
       ...(typeof m.displayName === "string" ? { label: m.displayName } : {}),
-      ...(efforts.length ? { efforts } : {}),
+      ...(Array.isArray(advertised) ? { efforts } : {}),
     });
     if (out.length >= CURSOR_MODEL_LIMITS.models) break;
   }

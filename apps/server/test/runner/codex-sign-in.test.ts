@@ -134,6 +134,15 @@ test.if(posix)("readCodexAccount lists Codex's own models in the same session, h
   expect(parseCodexModels({ data: [{ displayName: "no id" }, { model: "gpt-9" }] })).toEqual([{ id: "gpt-9" }]);
 });
 
+test.if(posix)("later Codex pages, explicit empty levels and a repeated cursor", async () => {
+  process.env.FAKE_CODEX_MODELS = "pages";
+  const result = await readCodexAccount({ bin: fakeCodex(), version: "codex-cli 0.179.0" });
+  expect(result?.models).toEqual([
+    { id: "gpt-simple", efforts: [] },
+    { id: "gpt-future", efforts: ["persistent"] },
+  ]);
+});
+
 test("detection: the computer's own Codex says how it is signed in, only when asked", async () => {
   const run = (command: string, args: string[]) => {
     if (command !== "codex") return { ...NOT_FOUND };

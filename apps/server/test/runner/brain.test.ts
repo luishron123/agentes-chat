@@ -222,6 +222,7 @@ test("hello: Claude Code's own models, as its stream-json initialize lists them"
               supportedEffortLevels: ["max", "medium", "ultra"],
             },
             { value: "claude-opus-4-6", displayName: "Opus 4.6", overflow: true },
+            { value: "no-levels", supportedEffortLevels: [] },
             { displayName: "no value" },
           ],
         },
@@ -232,6 +233,7 @@ test("hello: Claude Code's own models, as its stream-json initialize lists them"
     { id: "opus", label: "Opus 5.5", resolved: "claude-opus-5-5" },
     { id: "zephyr", label: "Zephyr 1", resolved: "claude-zephyr-1", efforts: ["medium", "max"] },
     { id: "claude-opus-4-6", label: "Opus 4.6", overflow: true },
+    { id: "no-levels", efforts: [] },
   ];
   expect(parseClaudeModels(answer)).toEqual(models);
   expect(parseClaudeModels("not json\n")).toEqual([]);

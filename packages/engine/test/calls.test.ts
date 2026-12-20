@@ -13,6 +13,7 @@ import {
   callSaveStatus,
   callsAvailable,
   callToken,
+  callTranscript,
   claimJobs,
   createChannel,
   declineCall,
@@ -30,6 +31,7 @@ import {
   JOIN_GRACE_MS,
   leaveCall,
   makeRecapTasks,
+  markedLine,
   mutePerson,
   openDm,
   postCallRecap,
@@ -736,6 +738,33 @@ test("the sweep ends empty calls, a lone silent person's at five minutes, and st
   voice.rooms.delete(pair.id);
   await sweepCalls(calls);
   expect(await state(pair.id)).toBe("stale");
+});
+
+test("a line cut short and a raised hand stay marked in the transcript, and read so in a model's transcript", async () => {
+  const room = await channel("marks-room");
+  const { call } = await startOrJoinCall(calls, f.owner.id, f.org.id, room.id);
+  await arrive(call.id, f.owner.id);
+  await inviteAgent(calls, f.owner.id, f.org.id, call.id, f.agent.id);
+  const agent = `a:${f.agent.id}`;
+  await applyVoiceEvents(calls, [
+    {
+      id: "k1",
+      type: "utterances",
+      callId: call.id,
+      items: [
+        { speaker: agent, startMs: 1000, endMs: 1000, text: "", lang: null, mark: "hand" },
+        { speaker: agent, startMs: 2000, endMs: 3500, text: "The deploy failed because", lang: "en", mark: "cut" },
+        { speaker: `u:${f.owner.id}`, startMs: 3600, endMs: 4000, text: "Wait.", lang: "en" },
+      ],
+    },
+  ]);
+  const lines = await callTranscript(f.db, f.org.id, call.id);
+  expect(lines.map((l) => [l.text, l.mark])).toEqual([
+    ["", "hand"],
+    ["The deploy failed because", "cut"],
+    ["Wait.", null],
+  ]);
+  expect(lines.map(markedLine)).toEqual(["[raised a hand]", "The deploy failed because [cut off]", "Wait."]);
 });
 
 test("the recap: the right hand posts the card once, and Make tasks makes them once, in the call's channel", async () => {

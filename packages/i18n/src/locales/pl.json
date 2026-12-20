@@ -28790,6 +28790,8 @@
     "csvSpeaker": "Kto mówi",
     "csvText": "Wypowiedź",
     "recorded": "Nagrano",
-    "watch": "Obejrzyj"
+    "watch": "Obejrzyj",
+    "handUp": "(ręka w górę)",
+    "handDown": "(ręka w dół)"
   }
 }

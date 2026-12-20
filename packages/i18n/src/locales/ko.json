@@ -26407,6 +26407,8 @@
     "csvSpeaker": "말한 사람",
     "csvText": "내용",
     "recorded": "녹화됨",
-    "watch": "보기"
+    "watch": "보기",
+    "handUp": "(손을 들었습니다)",
+    "handDown": "(손을 내렸습니다)"
   }
 }

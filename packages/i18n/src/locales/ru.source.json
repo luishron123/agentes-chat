@@ -66239,5 +66239,11 @@
   },
   "callRecap.watch": {
     "value": "Watch"
+  },
+  "callRecap.handUp": {
+    "value": "(raised a hand)"
+  },
+  "callRecap.handDown": {
+    "value": "(lowered their hand)"
   }
 }

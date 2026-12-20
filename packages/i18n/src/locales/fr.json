@@ -28051,6 +28051,8 @@
     "csvSpeaker": "Qui parle",
     "csvText": "Propos",
     "recorded": "Enregistré",
-    "watch": "Regarder"
+    "watch": "Regarder",
+    "handUp": "(a levé la main)",
+    "handDown": "(a baissé la main)"
   }
 }

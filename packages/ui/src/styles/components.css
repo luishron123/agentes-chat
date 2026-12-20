@@ -17226,6 +17226,13 @@ html:not([data-pointer]) .ac-resize:focus-visible::after {
   box-shadow: inset 0 0 0 1px var(--line);
   transition: box-shadow 0.15s ease-out;
 }
+/* A raised hand: the same ring in the hand's tones (a person's amber, an agent's own), so it reads across a grid. */
+.ac-call-tile[data-hand]::after {
+  box-shadow: inset 0 0 0 3px var(--call-hand-l);
+}
+[data-theme="dark"] .ac-call-tile[data-hand]::after {
+  box-shadow: inset 0 0 0 3px var(--call-hand-d);
+}
 .ac-call-tile[data-speaking]::after {
   box-shadow: inset 0 0 0 3px var(--call-ring-l);
 }

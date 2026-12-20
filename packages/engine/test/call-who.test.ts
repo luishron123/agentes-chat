@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  parseAside,
   parseWho,
   turnSpeakers,
   WHO_INSTRUCTIONS,
@@ -101,6 +102,7 @@ test("the router's judge: one choice over the agents, everyone and nobody; the t
     "Bruno",
     "everyone",
     "nobody",
+    "aside",
   ]);
   expect(keys.get("Bruno")).toBe("id-bruno");
   expect(state).toEqual({
@@ -171,4 +173,29 @@ test("a second name in a room is not a second authorization", () => {
   expect(turnSpeakers({ ...query, agents: [...agents, { ...ada, agentId: "copy" }] }, ids)).toEqual([ada.agentId]);
   expect(turnSpeakers({ ...query, turn: "Maya, responde pra mim?" }, ids)).toEqual([]);
   expect(turnSpeakers({ ...query, turn: "Maya, pode enviar isso?" }, [ada.agentId])).toEqual([]);
+});
+
+test("a turn keeping the agents out: nobody answers, and both deciders say so", () => {
+  const { keys } = whoQuestion(input);
+  expect(whoAnswer({ choice: "aside", probabilities: { aside: 0.8 } }, keys, ids)).toEqual({
+    answer: [],
+    aside: true,
+    reason: "aside 0.80",
+  });
+  expect(parseAside('{"answer": [], "aside": true}')).toBe(true);
+  for (const no of ['{"answer": ["a1"]}', '{"answer": [], "aside": "yes"}', "", "{aside: true}"])
+    expect(parseAside(no)).toBe(false);
+  for (const text of [WHO_SYSTEM, WHO_INSTRUCTIONS]) {
+    expect(text).toContain("the agents keep out of the talk until someone calls one of them by name");
+    // Someone called by a name no agent has (someone outside the call, another assistant) gets nobody.
+    expect(text).toContain("calls by name someone who is not one of the agents");
+    expect(text).toContain("oscar can you water the plants while I'm on this");
+  }
+  expect(WHO_SYSTEM).toContain('"agentes esta parte la resolvemos nosotros" → {"answer":[],"aside":true}');
+  expect(WHO_INSTRUCTIONS).toContain('"agentes esta parte la resolvemos nosotros" → aside');
+});
+
+test("an agent named like the keep-out option keeps an option of its own", () => {
+  const { keys } = whoQuestion({ ...input, agents: [{ ...ada, name: "aside" }, bruno] });
+  expect([...keys.keys()]).toEqual(["aside (2)", "Bruno"]);
 });

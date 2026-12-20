@@ -5,7 +5,7 @@ import { clockOf } from "../format";
 import type { ToolContext, ToolDefinition, ToolSource } from "../tools/types";
 import { untrustedBlock } from "../untrusted";
 import { CALL_SCREEN_OFF_JOB, callFeature } from "./calls";
-import { callChannel, callTranscript } from "./recap";
+import { callChannel, callTranscript, markedLine } from "./recap";
 
 const { agents, agentRuns, calls, callParticipants, messages } = schema;
 
@@ -35,7 +35,7 @@ export function callTranscriptTool(readable: (ctx: ToolContext) => Promise<{ cha
       if (!channelId || !(await readable(ctx)).channels.includes(channelId)) return notFound;
       const lines = await callTranscript(ctx.db, ctx.orgId, callId);
       if (lines.length === 0) return { content: "Nothing was heard in this call." };
-      const text = lines.map((l) => `[${clockOf(l.startMs / 1000)}] ${l.speaker}: ${l.text}`).join("\n");
+      const text = lines.map((l) => `[${clockOf(l.startMs / 1000)}] ${l.speaker}: ${markedLine(l)}`).join("\n");
       return { content: untrustedBlock("call transcript", text, 60_000) };
     },
   };

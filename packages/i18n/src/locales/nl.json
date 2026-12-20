@@ -27388,6 +27388,8 @@
     "csvSpeaker": "Spreker",
     "csvText": "Gezegd",
     "recorded": "Opgenomen",
-    "watch": "Bekijken"
+    "watch": "Bekijken",
+    "handUp": "(stak een hand op)",
+    "handDown": "(liet de hand zakken)"
   }
 }

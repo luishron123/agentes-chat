@@ -26415,6 +26415,8 @@
     "csvSpeaker": "話した人",
     "csvText": "発言",
     "recorded": "録画済み",
-    "watch": "見る"
+    "watch": "見る",
+    "handUp": "（手を挙げました）",
+    "handDown": "（手を下ろしました）"
   }
 }

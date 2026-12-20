@@ -1,5 +1,17 @@
 import { VoiceServiceError } from "@agenteschat/adapters";
-import { and, type Database, desc, type Executor, eq, inArray, isNull, schema, sql } from "@agenteschat/db";
+import {
+  and,
+  type Database,
+  desc,
+  type Executor,
+  eq,
+  inArray,
+  isNull,
+  notInArray,
+  or,
+  schema,
+  sql,
+} from "@agenteschat/db";
 import { serverText } from "@agenteschat/i18n";
 import { isLiveKind } from "@agenteschat/live";
 import type { CallAudioChunk, ModelMessage } from "@agenteschat/providers";
@@ -43,10 +55,12 @@ import {
   voiceConfig,
 } from "./calls";
 import { agentCamera, officeLinks } from "./camera";
+import { markedLine } from "./recap";
 import { applyRecordingEvent, liveRecordingOf, startRecording, stopRecording } from "./recordings";
 import { callScreenOffJob } from "./tools";
 import type { CallRoomEvent, VoiceEvent } from "./types";
 import {
+  parseAside,
   parseWho,
   turnSpeakers,
   WHO_KIND,
@@ -239,7 +253,8 @@ async function applyOne(deps: BridgeDeps, call: CallRow, event: VoiceEvent): Pro
       const team = new Set(present.flatMap((p) => (p.agentId ? [p.agentId] : [])));
       const rows = event.items.flatMap((item) => {
         const who = identityOf(item.speaker);
-        if (!who || !(who.kind === "person" ? people : team).has(who.id) || !item.text.trim()) return [];
+        const hand = item.mark === "hand" || item.mark === "hand_down";
+        if (!who || !(who.kind === "person" ? people : team).has(who.id) || (!hand && !item.text.trim())) return [];
         return [
           {
             orgId: call.orgId,
@@ -249,8 +264,9 @@ async function applyOne(deps: BridgeDeps, call: CallRow, event: VoiceEvent): Pro
             agentId: who.kind === "agent" ? who.id : null,
             startMs: item.startMs,
             endMs: Math.max(item.startMs, item.endMs),
-            text: item.text.trim(),
+            text: hand ? "" : item.text.trim(),
             lang: item.lang,
+            mark: item.mark ?? null,
           },
         ];
       });
@@ -869,19 +885,33 @@ export const CALL_ASK_GUIDANCE =
 /** How many of the call's last lines the brief carries, so the run knows what "that" and "him" are. */
 const CALL_ASK_LINES = 12;
 
-/** The call's last lines, oldest first, with who said each. */
+/** The call's last lines, oldest first, with who said each. Hands up and down have no words, so they take no slot. */
 async function lastCallLines(db: CallsDeps["db"], callId: string) {
   const rows = await db
-    .select({ startMs: callUtterances.startMs, text: callUtterances.text, person: users.name, agent: agents.name })
+    .select({
+      startMs: callUtterances.startMs,
+      text: callUtterances.text,
+      mark: callUtterances.mark,
+      person: users.name,
+      agent: agents.name,
+    })
     .from(callUtterances)
     .leftJoin(users, eq(users.id, callUtterances.userId))
     .leftJoin(agents, eq(agents.id, callUtterances.agentId))
-    .where(eq(callUtterances.callId, callId))
+    .where(
+      and(
+        eq(callUtterances.callId, callId),
+        or(isNull(callUtterances.mark), notInArray(callUtterances.mark, ["hand", "hand_down"])),
+      ),
+    )
     .orderBy(desc(callUtterances.startMs))
     .limit(CALL_ASK_LINES);
   return rows
     .reverse()
-    .map((l) => `[${clockOf(l.startMs / 1000)}] ${l.person ?? l.agent ?? "Someone"}: ${plainLine(l.text, 400)}`);
+    .map(
+      (l) =>
+        `[${clockOf(l.startMs / 1000)}] ${l.person ?? l.agent ?? "Someone"}: ${markedLine({ text: plainLine(l.text, 400), mark: l.mark })}`,
+    );
 }
 
 /**
@@ -986,6 +1016,7 @@ export async function voiceWho(
           : AbortSignal.timeout(WHO_TIMEOUT_MS),
       })
       .catch(failed);
+    if (parseAside(result.text)) return { answer: [], aside: true, reason: "reply aside" };
     const answer = turnSpeakers(input, parseWho(result.text, keys));
     return { answer, reason: `reply ${answer.length}` };
   }

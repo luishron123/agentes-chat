@@ -27125,6 +27125,8 @@
     "csvSpeaker": "Konuşan",
     "csvText": "Söylenen",
     "recorded": "Kaydedildi",
-    "watch": "İzle"
+    "watch": "İzle",
+    "handUp": "(el kaldırdı)",
+    "handDown": "(elini indirdi)"
   }
 }

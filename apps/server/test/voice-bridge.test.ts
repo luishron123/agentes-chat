@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createFakeVoiceService, userTopic } from "@agenteschat/adapters";
-import { and, eq, schema } from "@agenteschat/db";
+import { and, eq, gte, schema } from "@agenteschat/db";
 import { forgetVoiceConfig, type JudgeRequest, SURFACE_PREFIX, WHO_KIND } from "@agenteschat/engine";
 import type { ModelRequest } from "@agenteschat/providers";
 import { cameraSceneMeta } from "@agenteschat/ui/camera/catalog";
@@ -38,6 +38,7 @@ const WHO_PICKS: Record<string, string> = {
   "o Dev me mandou mensagem no privado": "nobody",
   "Bom dia, pessoal!": "everyone",
   "Todos respondam em ordem": "everyone",
+  "essa parte a gente resolve sozinho": "aside",
 };
 
 beforeAll(async () => {
@@ -527,6 +528,44 @@ test("who answers a turn: the router's judge, when chosen, picks among the agent
   expect(slow.status).toBe(409);
   expect(((await slow.json()) as { error: { code: string } }).error.code).toBe("call.who_failed");
   expect((await who("Bom dia, pessoal!", other)).status).toBe(403);
+  // A turn keeping the agents out: nobody answers, and the service is told to hold them out until one is named.
+  const out = (await (await who("essa parte a gente resolve sozinho")).json()) as { answer: string[]; aside?: boolean };
+  expect(out).toMatchObject({ answer: [], aside: true });
+  expect(logged.filter((l) => l.msg === "voice who").at(-1)?.fields).toMatchObject({ aside: true });
+});
+
+test("a line cut short and a raised hand are kept with their mark, and each line's numbers are logged, never its words", async () => {
+  const agent = `a:${org.agentId}`;
+  const stats = { voice: "f3", model: "tts-x", firstMs: 310, gaps: 2, gapMaxMs: 140, lost: 1, rttMs: 80 };
+  const events = [
+    {
+      id: "m1",
+      type: "utterances",
+      callId,
+      items: [
+        { speaker: agent, startMs: 5000, endMs: 6200, text: "Fechei o relatório de", lang: "pt", mark: "cut", stats },
+        { speaker: agent, startMs: 4000, endMs: 4000, text: "", lang: null, mark: "hand" },
+        { speaker: agent, startMs: 7000, endMs: 7000, text: "", lang: null },
+      ],
+    },
+  ];
+  expect(await (await call(`${VOICE_PREFIX}/events`, VOICE, { json: { events } })).json()).toEqual({ ok: true });
+  const rows = await t.db
+    .select({
+      startMs: schema.callUtterances.startMs,
+      text: schema.callUtterances.text,
+      mark: schema.callUtterances.mark,
+    })
+    .from(schema.callUtterances)
+    .where(and(eq(schema.callUtterances.callId, callId), gte(schema.callUtterances.startMs, 4000)));
+  // A row with no words and no hand is nothing.
+  expect(rows.sort((a, b) => a.startMs - b.startMs)).toEqual([
+    { startMs: 4000, text: "", mark: "hand" },
+    { startMs: 5000, text: "Fechei o relatório de", mark: "cut" },
+  ]);
+  const line = logged.filter((l) => l.msg === "voice line").at(-1)?.fields;
+  expect(line).toMatchObject({ callId, speaker: agent, ms: 1200, mark: "cut", ...stats });
+  expect(JSON.stringify(logged.filter((l) => l.msg === "voice line"))).not.toContain("relatório");
 });
 
 test("the OpenAPI document is the committed contract", async () => {

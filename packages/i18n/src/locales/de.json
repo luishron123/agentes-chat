@@ -27209,6 +27209,8 @@
     "csvSpeaker": "Wer",
     "csvText": "Gesagt",
     "recorded": "Aufgezeichnet",
-    "watch": "Ansehen"
+    "watch": "Ansehen",
+    "handUp": "(hat die Hand gehoben)",
+    "handDown": "(hat die Hand gesenkt)"
   }
 }

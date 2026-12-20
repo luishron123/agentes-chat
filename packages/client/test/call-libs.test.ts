@@ -8,6 +8,7 @@ import {
   RECAP_WRITING_MAX_MS,
   recapCanMakeTasks,
   recapStateOf,
+  transcriptShown,
   transcriptTurns,
 } from "../src/lib/call-card";
 import { applyFaceEvent, FACE_IDLE, gazeToward, parseCaption, parseFaceEvent, rmsOfBytes } from "../src/lib/call-faces";
@@ -169,6 +170,22 @@ describe("call recap card", () => {
       { speaker: "a:1", startMs: 4000, endMs: 5000, text: "On it", lang: null },
     ]);
     expect(turns.map((t) => t.text)).toEqual(["Right now", "On it"]);
+  });
+
+  test("a hand is a row of its own in the reader's words, and a line cut short ends where it was cut", () => {
+    const shown = transcriptShown(
+      [
+        { speaker: "a:1", startMs: 0, endMs: 0, text: "", lang: null, mark: "hand" },
+        { speaker: "a:1", startMs: 500, endMs: 2000, text: "The deploy failed because", lang: "en", mark: "cut" },
+        { speaker: "a:1", startMs: 2100, endMs: 2100, text: "", lang: null, mark: "hand_down" },
+      ],
+      { handUp: "(raised a hand)", handDown: "(lowered their hand)" },
+    );
+    expect(transcriptTurns(shown).map((t) => t.text)).toEqual([
+      "(raised a hand)",
+      "The deploy failed because—",
+      "(lowered their hand)",
+    ]);
   });
 });
 

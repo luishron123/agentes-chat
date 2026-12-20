@@ -1,4 +1,4 @@
-import { CALL_SPEECH_SPEEDS } from "@agenteschat/engine";
+import { CALL_SPEECH_SPEEDS, UTTERANCE_MARKS } from "@agenteschat/engine";
 import { z } from "@hono/zod-openapi";
 import { CallMarks } from "../routes/app/call-schemas";
 
@@ -37,6 +37,14 @@ const Media = z
   })
   .openapi({ description: "What someone's microphone, camera and shared screen do now (an agent's, from its seat)." });
 const Activity = z.object({ id: Id, type: z.literal("activity"), callId: z.uuid(), at: Iso });
+/** How a line was spoken and carried, for the logs only: numbers and short names, never words. */
+const LineStats = z
+  .record(z.string().max(40), z.union([z.number(), z.string().max(80), z.null()]))
+  .refine((r) => Object.keys(r).length <= 30, { message: "at most 30 numbers" })
+  .openapi({
+    description:
+      "How the line was spoken and carried, logged by core with the call: an agent's voice, model, first audio and playout gaps; the media path's packets, loss, jitter and round trip.",
+  });
 const Utterances = z.object({
   id: Id,
   type: z.literal("utterances"),
@@ -49,6 +57,11 @@ const Utterances = z.object({
         endMs: z.number().int().min(0).max(2_147_483_647),
         text: z.string().max(4000),
         lang: z.string().max(16).nullable(),
+        mark: z.enum(UTTERANCE_MARKS).optional().openapi({
+          description:
+            "`cut`: an agent's line cut short by someone talking (its text is what played); `hand`, `hand_down`: a raised hand going up or down (no text).",
+        }),
+        stats: LineStats.optional(),
       }),
     )
     .max(200),
@@ -404,6 +417,10 @@ export const VoiceWho = z
 export const VoiceWhoAnswer = z
   .object({
     answer: z.array(z.uuid()).openapi({ description: "The agents that answer, in order; empty: nobody." }),
+    aside: z.boolean().optional().openapi({
+      description:
+        "True: the turn keeps the agents out (told to stop, or people talking among themselves). Nobody answers it, and the service holds no agent answers until one is called by name.",
+    }),
     reason: z.string(),
   })
   .openapi("VoiceWhoAnswer");

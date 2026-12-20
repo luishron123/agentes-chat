@@ -204,6 +204,29 @@
                     "lang": {
                       "type": ["string", "null"],
                       "maxLength": 16
+                    },
+                    "mark": {
+                      "type": "string",
+                      "enum": ["cut", "hand", "hand_down"],
+                      "description": "`cut`: an agent's line cut short by someone talking (its text is what played); `hand`, `hand_down`: a raised hand going up or down (no text)."
+                    },
+                    "stats": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 80
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "description": "How the line was spoken and carried, logged by core with the call: an agent's voice, model, first audio and playout gaps; the media path's packets, loss, jitter and round trip."
                     }
                   },
                   "required": ["speaker", "startMs", "endMs", "text", "lang"]
@@ -1202,6 +1225,10 @@
               "format": "uuid"
             },
             "description": "The agents that answer, in order; empty: nobody."
+          },
+          "aside": {
+            "type": "boolean",
+            "description": "True: the turn keeps the agents out (told to stop, or people talking among themselves). Nobody answers it, and the service holds no agent answers until one is called by name."
           },
           "reason": {
             "type": "string"

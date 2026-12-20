@@ -26519,6 +26519,8 @@
     "csvSpeaker": "Pembicara",
     "csvText": "Ucapan",
     "recorded": "Direkam",
-    "watch": "Tonton"
+    "watch": "Tonton",
+    "handUp": "(mengangkat tangan)",
+    "handDown": "(menurunkan tangan)"
   }
 }

@@ -14,7 +14,7 @@ import { personLocale } from "../requester";
 import { callVocabulary } from "./bridge";
 import { callRoomTitle } from "./calls";
 import { recapRecordings } from "./recordings";
-import type { CallOwner, CallRecapCard } from "./types";
+import { type CallOwner, type CallRecapCard, UTTERANCE_MARKS, type UtteranceMark } from "./types";
 
 const { calls, callParticipants, callUtterances, channels, agents, users, messages } = schema;
 
@@ -42,7 +42,7 @@ export interface RecapDeps {
 }
 
 const RECAP_SYSTEM = `You write the recap of a call between people and AI agents, from its transcript.
-Each line of the transcript is "[m:ss] <speaker id> <name>: <words>". A line that ends in "—" was cut off there by someone talking over it: what comes before the dash was heard.
+Each line of the transcript is "[m:ss] <speaker id> <name>: <words>". A line that ends in "[cut off]" or "—" was cut off there by someone talking over it: what comes before was heard. "[raised a hand]" and "[lowered the hand]" are someone's raised hand, no words.
 The lines come from speech recognition, which mishears names: a word that sounds like one of the names and products listed before the transcript is that one, written as listed.
 Answer in the language most of the call was spoken in.
 - actionItems: every distinct problem, request, idea to build and to-do raised in the call, each its own item even when nobody took it, at most ${RECAP_ITEMS}, each one short and concrete. Two mentions of the same thing are one item. owner is the speaker id ("u:..." or "a:...") of who said they would do it or agreed when asked, else null: null too when the call says the people in it won't act on it themselves (feedback or reports for someone else). due is a date (YYYY-MM-DD) only when one was said, else null.
@@ -122,8 +122,16 @@ const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
  */
 function worthARecap(lines: { speaker: string; text: string; startMs: number }[], words: number) {
   if (words >= RECAP_MIN_WORDS) return true;
-  const firstPerson = Math.min(...lines.filter((l) => l.speaker.startsWith("u:")).map((l) => l.startMs));
-  return words >= ANSWERED_MIN_WORDS && lines.some((l) => l.speaker.startsWith("a:") && l.startMs > firstPerson);
+  const spoken = lines.filter((l) => l.text);
+  const firstPerson = Math.min(...spoken.filter((l) => l.speaker.startsWith("u:")).map((l) => l.startMs));
+  return words >= ANSWERED_MIN_WORDS && spoken.some((l) => l.speaker.startsWith("a:") && l.startMs > firstPerson);
+}
+
+/** A transcript row's words as a model reads them: a line cut short says so, and a hand is a hand, not words. */
+export function markedLine(l: { text: string; mark: string | null }) {
+  if (l.mark === "hand") return "[raised a hand]";
+  if (l.mark === "hand_down") return "[lowered the hand]";
+  return l.mark === "cut" ? `${l.text} [cut off]` : l.text;
 }
 
 /** Who posts a call's recap (and its recordings' cards): the right hand, else the first agent in the call; null: neither. */
@@ -265,7 +273,7 @@ export async function postCallRecap(deps: RecapDeps, callId: string): Promise<st
   const transcript = [
     `Names and products: ${vocabulary.join(", ")}`,
     "",
-    ...lines.map((l) => `[${clockOf(l.startMs / 1000)}] ${l.speaker} ${names.get(l.speaker) ?? ""}: ${l.text}`),
+    ...lines.map((l) => `[${clockOf(l.startMs / 1000)}] ${l.speaker} ${names.get(l.speaker) ?? ""}: ${markedLine(l)}`),
   ]
     .join("\n")
     .slice(0, TRANSCRIPT_CHARS);
@@ -456,6 +464,7 @@ export async function callTranscript(db: Database, orgId: string, callId: string
     endMs: l.endMs,
     text: l.text,
     lang: l.lang,
+    mark: (UTTERANCE_MARKS as readonly string[]).includes(l.mark ?? "") ? (l.mark as UtteranceMark) : null,
   }));
 }
 

@@ -28071,6 +28071,8 @@
     "csvSpeaker": "Chi parla",
     "csvText": "Parole",
     "recorded": "Registrata",
-    "watch": "Guarda"
+    "watch": "Guarda",
+    "handUp": "(ha alzato la mano)",
+    "handDown": "(ha abbassato la mano)"
   }
 }

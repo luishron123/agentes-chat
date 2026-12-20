@@ -26600,6 +26600,8 @@
     "csvSpeaker": "发言人",
     "csvText": "内容",
     "recorded": "已录制",
-    "watch": "观看"
+    "watch": "观看",
+    "handUp": "（举手了）",
+    "handDown": "（放下了手）"
   }
 }

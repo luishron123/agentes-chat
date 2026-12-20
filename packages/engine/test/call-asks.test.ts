@@ -173,6 +173,43 @@ test("work asked out loud wakes the agent's own run for who said it, and nothing
   await endCall(calls, call.id, "empty");
 });
 
+test("the run's brief carries the call's words, not hands going up and down, and a cut line says so", async () => {
+  const { call } = await callWithAgent("asks-hands");
+  const me = `u:${f.owner.id}`;
+  const hands = Array.from({ length: 14 }, (_, i) => ({
+    speaker: me,
+    startMs: 10_000 + i * 1000,
+    endMs: 10_000 + i * 1000,
+    text: "",
+    lang: null,
+    mark: i % 2 ? ("hand_down" as const) : ("hand" as const),
+  }));
+  await applyVoiceEvents(calls, [
+    {
+      id: "h1",
+      type: "utterances",
+      callId: call.id,
+      items: [
+        { speaker: me, startMs: 5_000, endMs: 6_000, text: "Check the invoice totals.", lang: "en" },
+        { speaker: `a:${f.agent.id}`, startMs: 7_000, endMs: 8_000, text: "On it, the March", lang: "en", mark: "cut" },
+        ...hands,
+      ],
+    },
+  ]);
+  const { messageId } = await voiceHandoff(calls, {
+    callId: call.id,
+    agentId: f.agent.id,
+    speaker: me,
+    text: "And April?",
+  });
+  const [m] = await f.db.select().from(schema.messages).where(eq(schema.messages.id, messageId));
+  const text = (m?.meta as { notice?: { text: string } } | undefined)?.notice?.text ?? "";
+  expect(text).toContain(": Check the invoice totals.");
+  expect(text).toContain(": On it, the March [cut off]");
+  expect(text).not.toMatch(/: \n|: $/m);
+  await endCall(calls, call.id, "empty");
+});
+
 test("its answer is spoken in the agent's voice now; a run that stops short only ends the work", async () => {
   const { call } = await callWithAgent("asks-say");
   const { messageId } = await voiceHandoff(calls, {

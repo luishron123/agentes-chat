@@ -564,6 +564,38 @@ export const listsEveryTool = (ctx: { loadedGroups?: readonly string[] | null })
   ctx.loadedGroups?.includes(EVERY_TOOL) === true;
 
 /**
+ * The groups a run lists so its tools fit `max`, a provider's cap on tools per request: `loaded` itself when they fit
+ * (null too), else its groups dropped from the last (a judge's choice lists the ones the conversation used and its
+ * best picks first), the rest behind `find_tools`. No groups chosen (null, or every tool) counts as every group in the
+ * order they come. When the core groups alone are over, `[]`: `capTools` cuts the rest.
+ */
+export function groupsWithin(
+  tools: ToolDefinition[],
+  sensitive: IsSensitive = (t) => t.sensitive === true,
+  loaded: readonly string[] | null | undefined,
+  max: number,
+): readonly string[] | null | undefined {
+  if (presentTools(tools, sensitive, loaded).length <= max) return loaded;
+  const groups = loaded && !loaded.includes(EVERY_TOOL) ? [...loaded] : deferrableGroups(tools).map((g) => g.key);
+  while (groups.length > 0) {
+    groups.pop();
+    if (presentTools(tools, sensitive, groups).length <= max) return groups;
+  }
+  return groups;
+}
+
+/**
+ * At most `max` of a run's tools, as a provider takes them: `find_tools` / `use_tool` kept, then the others in order.
+ * One cut still runs when called by its name: the gateway resolves a call among every granted tool (`resolveCall`).
+ */
+export function capTools<T extends { name: string }>(tools: T[], max: number): T[] {
+  if (tools.length <= max) return tools;
+  const pair = tools.filter((t) => t.name === ON_DEMAND_FIND || t.name === ON_DEMAND_USE);
+  const rest = tools.filter((t) => t.name !== ON_DEMAND_FIND && t.name !== ON_DEMAND_USE);
+  return [...rest.slice(0, Math.max(0, max - pair.length)), ...pair];
+}
+
+/**
  * The directory of a run's tools not loaded yet: `find_tools` searches them
  * (BM25, no model call) and `use_tool` runs one by its name, through the
  * gateway like any direct call. Its description names every group, so the

@@ -1,4 +1,4 @@
-name: Named chat delivery checks
+name: First chat and media timing
 on:
   workflow_dispatch:
 permissions:
@@ -8,14 +8,14 @@ env:
   REV: a99f3fbcbbdb8e5e6a08e13d4c29923128c89b65
   NO_COLOR: 1
 jobs:
-  interaction:
-    name: Named chats on ${{ matrix.device }}
+  first_chat:
+    name: Conversation video timing on host ${{ matrix.host }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 17
+    timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
-        device: [desktop, phone]
+        host: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -24,262 +24,70 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
-      - name: Set up the reviewed sources
-        run: |
-          test "$(git rev-parse HEAD)" = "$REV"
-          bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: tested-web-runner
+          run-id: 50626705860
+          path: timing/previous
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: tested-web-runner
           run-id: 50653963392
+          path: timing/current
           github-token: ${{ github.token }}
-      - name: Check the released web app
+      - name: Check both immutable builds and prepare identical synthetic media
         run: |
           set -euo pipefail
-          mkdir -p apps/web/dist
-          tar -xf web-runner.tar -C apps/web/dist
-          grep -q '<!doctype\|<!DOCTYPE' apps/web/dist/index.html
-          cat >"$RUNNER_TEMP/session.inc" <<'TEST_SESSIONS'
-            // The app and server under test are unmodified. Pause delivery of one HTTP success
-            // after the transaction has committed, with the real WebSocket still connected.
-            if (process.argv.includes("--siblings")) {
-              step("Session · create two sibling chats and ask the same question", 65_000);
-              const extra = (title: string) => f.read<{channelId:string; revision:number}>("/agent-conversations", {
-                json: { agentId, title, requestId:crypto.randomUUID() },
-              });
-              const a = await extra("Estudo de cor");
-              const b = await extra("Revisão de formato");
-              const room = (id: string) => root+"/c/"+id;
-              const aTitle = "Estudo de cor", bTitle = "Revisão de formato", mainTitle = "Principal";
-              // ConversationPool keeps recent chats mounted under hidden Activity panes.
-              const visible = (selector:string)=>tab.run<number>(
-                '[...document.querySelectorAll('+JSON.stringify(selector)+')].filter(n=>n.getClientRects().length).length');
-              const field = '[...document.querySelectorAll(".ac-composer textarea")].find(n=>n.getClientRects().length)';
-              const select = async (name: string, address: string) => {
-                await wait("conversation menu missing", async () => (await visible(".chat-switch__current")) > 0);
-                await press(".chat-switch__current");
-                await wait("missing conversation", () => tab.run<boolean>(
-                  '[...document.querySelectorAll(".chat-picker__target")].some(node=>node.innerText.includes('+JSON.stringify(name)+'))'));
-                await press(".chat-picker__target",name);
-                await wait("switched to another conversation",() => tab.run<boolean>(
-                  'location.pathname==='+JSON.stringify(new URL(address).pathname)+
-                  ' && [...document.querySelectorAll(".chat-switch__current")].some(b=>b.getClientRects().length && b.textContent.includes('+JSON.stringify(name)+'))'));
-              };
-              const prompt = "Qual opção você escolhe?";
-              const variants = ["Primeira","Segunda"];
-              const seed = async (id: string, title:string) => {
-                script(begin(title),ask(prompt, variants));
-                await f.send(id,title);
-                await drain();
-                const q = (await rows(id)).find(m=>m.meta.questionId);
-                const work = (await jobs()).find(w=>w.title===title && w.channelId===id);
-                assert(q && work);
-                return {q, id, anchor:work.anchorMessageId};
-              };
-              const A=await seed(a.channelId,"Preparar a primeira série");
-              const B=await seed(b.channelId,"Preparar a segunda série");
-              const row=(id:string)=>'[data-message-id="'+id+'"]';
-              const otherChoice=async (id:string)=>assert.equal(await visible(row(id)),0,"a question appeared in the wrong conversation");
-              const check = async (where:string, label:string) => {
-                assert.equal(await tab.run("location.pathname"),new URL(where).pathname);
-                assert.equal(await tab.run('new URLSearchParams(location.search).has("thread")'), false);
-                assert.equal(await visible(".thread-panel"),0);
-                await wait("wrong room",()=>tab.run<boolean>('[...document.querySelectorAll(".chat-switch__current")].find(n=>n.getClientRects().length)?.textContent.includes('+JSON.stringify(label)+')'));
-              };
-              await open(room(A.id));
-              assert.equal(await visible(row(A.q.id)),1);
-              await otherChoice(B.q.id);
-              await shot("named-open");
-              step("Session · receive a delayed move while typing in the other chat");
-              transferGate=Promise.withResolvers<void>();
-              try {
-                await press(row(A.anchor)+" .work-card button","Continuar em uma thread");
-                await wait("the move never committed", async()=>holdingMove);
-                await select(bTitle,room(B.id));
-                await wait("second question missing", async()=>(await visible(row(B.q.id)))===1);
-                await tab.run(field+'.focus()');
-                await tab.insertText("Rascunho da segunda série");
-              } finally {
-                transferGate.resolve();
-              }
-              await tab.settle();
-              await check(room(B.id),bTitle);
-              assert.equal(await visible(row(B.q.id)),1);
-              await otherChoice(A.q.id);
-              assert.equal(await tab.run(field+'.value'),"Rascunho da segunda série");
-              await shot("named-held");
-              step("Session · open and return a pending question to its own chat");
-              await select(aTitle,room(A.id));
-              await tab.settle();
-              await check(room(A.id),aTitle);
-              await otherChoice(B.q.id);
-              await otherChoice(A.q.id);
-              await click(row(A.anchor)+" .work-card button","Abrir thread");
-              await wait("thread lost its question",async()=>(await visible(".thread-panel "+row(A.q.id)))===1);
-              assert.equal(await visible(row(A.q.id)),1);
-              await click(".thread-panel .work-card button","Continuar no chat principal");
-              await check(room(A.id),aTitle);
-              assert.equal(await visible(row(A.q.id)),1);
-              await otherChoice(B.q.id);
-              await shot("named-return");
-              step("Session · deliver the answer without taking the second chat's choice");
-              const doneA = "Primeira série colocada na pasta de teste.";
-              const doneB = "Segunda série colocada na pasta de teste.";
-              script(say(doneA));
-              await click(row(A.q.id)+" .rq__choice","Primeira");
-              await drain();
-              await shown(doneA);
-              await select(bTitle,room(B.id));
-              await tab.settle();
-              await check(room(B.id),bTitle);
-              assert.equal(await visible(row(B.q.id)),1);
-              assert.equal(await text(doneA),false);
-              assert.equal(await tab.run(field+'.value'),"Rascunho da segunda série");
-              await shot("named-draft");
-              step("Session · send a second choice then reload the primary chat");
-              script(say(doneB));
-              await click(row(B.q.id)+" .rq__choice","Primeira");
-              await drain();
-              await shown(doneB);
-              await select(mainTitle,url);
-              await tab.settle();
-              await check(url,mainTitle);
-              await open(url);
-              assert.equal(await text(doneA),false);
-              assert.equal(await text(doneB),false);
-              assert.equal(await text(prompt),false);
-              assert.equal((await rows(dm)).filter(m=>m.meta.workEnd||m.meta.questionId).length,0);
-              for (const [id,answer] of [[A.id,doneA],[B.id,doneB]]){
-                const ends = (await rows(id)).filter(m=>m.meta.workEnd);
-                assert.equal(ends.length,1);
-                assert.equal(ends[0]?.body,answer);
-                assert.equal(ends[0]?.threadId,null);
-              }
-              await shot("named-main");
-              console.log(size+" named conversation routing, delayed move, draft and delivery passed");
-              return;
-            }
-          TEST_SESSIONS
-          python3 - "$RUNNER_TEMP/session.inc" <<'PY'
+          test "$(git rev-parse HEAD)" = "$REV"
+          echo '330ff5506835d9ada952f14bf146ab768e8a4fbfe15505c0bab606ce7fded6c0  timing/previous/web-runner.tar' | sha256sum -c -
+          echo '0f5ab2d1690f004b999bf69d4596453cf8d176fad243582663e58a719e873278  timing/current/web-runner.tar' | sha256sum -c -
+          for app in previous current; do
+            mkdir -p "timing/$app/dist"
+            tar -xf "timing/$app/web-runner.tar" -C "timing/$app/dist"
+            test -s "timing/$app/dist/index.html"
+          done
+          bun install --frozen-lockfile
+          clips="$RUNNER_TEMP/clip-timings"
+          mkdir -p "$clips" measurements
+          npm install --prefix "$clips" --no-audit --no-fund --ignore-scripts playwright@1.56.1
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          ffmpeg -loglevel error -f lavfi -i 'testsrc2=size=960x540:rate=24' -t 12 -pix_fmt yuv420p -c:v libx264 -preset ultrafast "$clips/tail.mp4"
+          ffmpeg -loglevel error -i "$clips/tail.mp4" -c copy -movflags +faststart "$clips/fast.mp4"
+          # Isolate the existing speed scenario with its original assert checks and timing targets.
+          python3 - <<'PY'
           from pathlib import Path
-          import sys
-          src=Path("scripts/work-conversation-e2e.ts").read_text()
-          def change(needle, replacement):
-            global src
-            assert src.count(needle)==1, needle
-            src=src.replace(needle,replacement)
-          change("realTimer ? SIZES.slice(0, 1) : SIZES", "SIZES.filter(s => s.name === '${{ matrix.device }}')")
-          change('  if (transferOnly) return transfer();', Path(sys.argv[1]).read_text()+'  if (transferOnly) return transfer();')
-          change('const profile = mkdtempSync(','''let transferGate: ReturnType<typeof Promise.withResolvers<void>>|undefined;
-          let holdingMove = false;
-          const profile = mkdtempSync(''')
-          change('          return f.t.app.fetch(r);', '''          const actual = await f.t.app.fetch(r);
-                    if(transferGate && !holdingMove && new URL(r.url).pathname.endsWith('/work-thread')){
-                      holdingMove=true;
-                      await transferGate.promise;
-                    }
-                    return actual;''')
-          Path("scripts/chat-qa.ts").write_text(src)
+          p=Path("scripts/geometry")
+          browser=(p/"review-browser.mjs").read_text()
+          entry="const desktop = await tab(chromium);"
+          assert browser.count(entry)==1 and 'async function speed(' in browser
+          (p/"qa-speed.mjs").write_text(browser[:browser.index(entry)]+"""
+          const desktop = await tab(chromium);
+          try { await speed(desktop.page); } finally { await desktop.browser.close(); }
+          """)
+          harness=(p/"review-harness.ts").read_text()
+          assert harness.count('await checkBrowserRoutes(directory);')==1
+          (p/"qa-speed.ts").write_text(harness.replace("review-browser.mjs","qa-speed.mjs").replace('if (version === "candidate") await checkBrowserRoutes(directory);',''))
           PY
-          bun scripts/chat-qa.ts --siblings --shots chat-shots 2>&1 | tee record.log
-          test "$(grep -c '^${{ matrix.device }} · Session ·' record.log)" = 5
-          grep -Fq 'named conversation routing, delayed move, draft and delivery passed' record.log
-      - name: LiveKit and RNNoise on an isolated synthetic microphone
-        if: matrix.device == 'desktop'
-        shell: bash
+      - name: Two fresh profiles per build with alternating order
+        env:
+          HOST: ${{ matrix.host }}
         run: |
           set -euo pipefail
-          mkdir -p apps/web/room-probe
-          cat >apps/web/room-probe/index.html <<'HTML'
-          <!DOCTYPE html><script type="module" src="/mic.ts"></script>
-          HTML
-          cat >apps/web/room-probe/mic.ts <<'TP'
-          import { LocalAudioTrack, Track } from "livekit-client";
-          import { roomNoise } from "../src/calls/room-noise";
-          const check = (ok, label) => { if (!ok) throw new Error(label); };
-          async function probe() {
-            const constraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: false, channelCount: 1 };
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: constraints, video: false });
-            const [raw] = stream.getAudioTracks();
-            const ctx = new AudioContext({ sampleRate: 48000 });
-            await ctx.resume();
-            const local = new LocalAudioTrack(raw, constraints, true, ctx);
-            local.source = Track.Source.Microphone;
-            const pc = new RTCPeerConnection({iceServers: []});
-            const sender = pc.addTrack(raw, stream);
-            local.sender = sender;
-            let fallbacks = 0;
-            const noise = roomNoise("standard", () => local, () => fallbacks++);
-            try {
-              await noise.unmute();
-              check(sender.track === raw, "unmodified input");
-              await noise.choose("strong");
-              const filtered = sender.track;
-              check(fallbacks === 0 && filtered && filtered !== raw && filtered.enabled && filtered.readyState === "live", "strong filter startup");
-              check(local.getProcessor()?.processedTrack === filtered, "outgoing track identity");
-              noise.mute();
-              await local.mute();
-              check(!filtered.enabled && !raw.enabled, "mute both ends");
-              await local.unmute();
-              await noise.unmute();
-              check(sender.track?.enabled && sender.track !== raw, "unmute");
-              await noise.choose("off");
-              check(sender.track === raw && raw.enabled && filtered.readyState === "ended", "release and restore");
-              check(local.constraints.noiseSuppression === false && local.constraints.echoCancellation, "independent capture controls");
-              await noise.choose("strong");
-              const second = sender.track;
-              check(fallbacks === 0 && second !== raw && second !== filtered && second?.enabled, "new filter");
-              noise.close();
-              check(second.readyState === "ended", "release on hangup");
-            } finally {
-              noise.close();
-              pc.close();
-              local.stop();
-              raw.stop();
-              await ctx.close();
-            }
-          }
-          const done = result => fetch("/result", {method:"POST",body:result});
-          probe().then(() => done("pass"), e => done("fail " + String(e).slice(0,130)));
-          TP
-          node apps/web/node_modules/vite/bin/vite.js build apps/web/room-probe --logLevel warn
-          cat >scripts/microphone-check.ts <<'TC'
-          import { findChrome } from "./geometry/check";
-          import { mkdtempSync, rmSync } from "node:fs";
-          const dir = mkdtempSync(process.env.RUNNER_TEMP+"/probe-");
-          const finished = Promise.withResolvers<string>();
-          const server = Bun.serve({
-            hostname:"127.0.0.1", port:0,
-            async fetch(r) {
-              const path = new URL(r.url).pathname;
-              if (path === "/result" && r.method === "POST" && r.headers.get("origin") === server.url.origin) {
-                finished.resolve((await r.text()).slice(0,148));
-                return new Response("ok");
-              }
-              if (path !== "/" && !/^\/assets\/[a-zA-Z0-9_.-]+$/.test(path)) return new Response("",{status:404});
-              const f = Bun.file("apps/web/room-probe/dist"+(path === "/" ? "/index.html" : path));
-              return new Response(f);
-            }
-          });
-          const proc = Bun.spawn([findChrome(), "--headless=new","--disable-background-networking","--no-first-run","--autoplay-policy=no-user-gesture-required","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--user-data-dir="+dir, server.url.href],{stdout:"ignore",stderr:"ignore"});
-          try {
-            const result = await Promise.race([finished.promise,proc.exited.then(code=>"browser exited "+code),Bun.sleep(55000).then(()=>"timeout")]);
-            if(result !== "pass") throw new Error(result);
-            console.log("Synthetic microphone verified: outbound RNNoise, mute, unmute, off, restart and hangup");
-          } finally {
-            proc.kill();
-            await proc.exited;
-            server.stop(true);
-            rmSync(dir, {recursive:true,force:true});
-          }
-          TC
-          bun scripts/microphone-check.ts
+          for sample in 1 2; do
+            order="previous current"
+            if (( (HOST + sample) % 2 )); then order="current previous"; fi
+            for app in $order; do
+              echo "Profile $HOST / $sample / $app"
+              bun scripts/geometry/qa-speed.ts "$RUNNER_TEMP/clip-timings" "$PWD/timing/$app/dist" candidate
+              mv review-checks/candidate/measurements.json "measurements/$HOST-$sample-$app.json"
+            done
+          done
+          git diff --exit-code -- apps/web/src apps/server/src packages/engine/src scripts/geometry/review-browser.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: verified-${{ matrix.device }}
-          path: |
-            chat-shots
-            record.log
-          retention-days: 2
-
+          name: timings-${{ matrix.host }}
+          path: measurements/*.json
+          if-no-files-found: error
+          retention-days: 5

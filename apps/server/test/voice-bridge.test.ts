@@ -543,7 +543,15 @@ test("a line cut short and a raised hand are kept with their mark, and each line
       type: "utterances",
       callId,
       items: [
-        { speaker: agent, startMs: 5000, endMs: 6200, text: "Fechei o relatório de", lang: "pt", mark: "cut", stats },
+        {
+          speaker: agent,
+          startMs: 5000,
+          endMs: 6200,
+          text: "Fechei o relatório de",
+          lang: "pt",
+          mark: "cut",
+          stats: { ...stats, text: "relatório", jitterMs: "relatório", relatório: 21 },
+        },
         { speaker: agent, startMs: 4000, endMs: 4000, text: "", lang: null, mark: "hand" },
         { speaker: agent, startMs: 7000, endMs: 7000, text: "", lang: null },
       ],

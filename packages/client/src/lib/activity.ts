@@ -1,3 +1,4 @@
+import { codingToolBaseName } from "@agenteschat/providers/coding";
 import type { TFunction } from "i18next";
 import type { AgentStatusLine, ConsultationWait, RunConsultation } from "../api/types";
 import type { LiveConsult, LiveConsultStatus } from "../realtime/consults";
@@ -60,6 +61,8 @@ export type ActivityKind =
   | "listingTasks"
   | "checkingTask"
   | "cancelingTask"
+  | "listingProjects"
+  | "sendingInstructions"
   | "keepingRunning"
   | "uploadingArtifact"
   | "gettingContext"
@@ -405,6 +408,15 @@ const BUILTIN: Record<string, ActivityKind> = {
   set_channel_lead: "settingChannelLead",
 };
 
+/** Coding calls keep their app label when available. A saved step without one still says what it did. */
+const CODING_ACTIVITIES = new Map<string, ActivityKind>([
+  ["coding_projects", "listingProjects"],
+  ["start_coding_task", "startingTask"],
+  ["coding_task_status", "checkingTask"],
+  ["send_coding_message", "sendingInstructions"],
+  ["stop_coding_task", "cancelingTask"],
+]);
+
 /** A computer brain's own tools (`agent.step`: Claude Code's, Codex's, OpenCode's, Grok Build's), lower-cased. */
 const OWN_TOOLS: Record<string, ActivityKind> = {
   read: "pcFiles",
@@ -499,7 +511,8 @@ export function toolActivity(
 }
 
 function activityOf(tool: string | null | undefined, connector?: string | null, detail?: string | null): Activity {
-  let name = (tool ?? "").trim().toLowerCase();
+  const raw = (tool ?? "").trim();
+  let name = raw.toLowerCase();
   if (!name) return { kind: "thinking" };
   // An executor's MCP tool (`mcp__agentes__update_plan`): ours by its own name; another server's is that app.
   const mcp = /^mcp__([^_]+(?:_[^_]+)*)__(.+)$/.exec(name);
@@ -532,6 +545,8 @@ function activityOf(tool: string | null | undefined, connector?: string | null, 
     if (isDrive(serviceKey(label))) return { kind: "readingDrive" };
     return { kind: "consulting", app: label };
   }
+  const coding = CODING_ACTIVITIES.get(codingToolBaseName(mcp ? name : raw));
+  if (coding) return { kind: coding };
   // The org's databases (`pg_<slug>_query`, ADR 0039) when the event names no connection.
   if (name.startsWith("pg_")) return { kind: "queryingDatabase" };
   const prefix = name.split(/[_.:]/)[0] ?? "";

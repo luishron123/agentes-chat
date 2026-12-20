@@ -786,6 +786,7 @@ export function applyThreadEvent(
   event: Extract<ChannelEvent, { type: "thread.updated" }>,
 ) {
   const one = keys.threadInfo(orgId, event.threadId);
+  void qc.invalidateQueries({ queryKey: keys.conversationCoding(orgId, event.channelId) });
   if (event.change === "deleted") qc.removeQueries({ queryKey: one });
   else if (event.thread) {
     const fresh = event.thread;

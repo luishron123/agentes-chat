@@ -319,6 +319,7 @@
         "postgres": "^3.4.9",
       },
       "devDependencies": {
+        "@agenteschat/providers": "workspace:*",
         "drizzle-kit": "^0.31.11",
       },
     },

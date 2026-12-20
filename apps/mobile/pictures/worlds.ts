@@ -43,6 +43,7 @@ import {
   studioVideo,
 } from "../../web/stories/chat/agent-package";
 import { views as landscapes, report } from "../../web/stories/chat/album";
+import { codingConversation } from "../../web/stories/chat/coding-task";
 import { dailySummary } from "../../web/stories/chat/daily-summary";
 import { channelEvents } from "../../web/stories/chat/events";
 import { groupFaces } from "../../web/stories/chat/group-faces";
@@ -1970,7 +1971,36 @@ const questionThread: World = {
   },
 };
 
+function codingWorld(...args: Parameters<typeof codingConversation>): World {
+  const { state, prepare } = codingConversation(...args);
+  return {
+    signedIn: true,
+    state,
+    made: async (api) => {
+      await prepare(api);
+      return {};
+    },
+  };
+}
+
 export const WORLDS: Record<string, World> = {
+  "coding-question": codingWorld(),
+  "coding-threads": codingWorld(
+    { state: "working", branch: null, text: "I found where the cart keeps the old shipping price." },
+    true,
+  ),
+  "coding-review": codingWorld({
+    provider: "orca",
+    targetLabel: "Dev workstation",
+    state: "completed",
+    branch: "fix/recalculate-cart-after-removing-coupon",
+    changes: { additions: 1129, deletions: 36 },
+    text: "The change covers guest carts and signed-in users.",
+    url: null,
+    prUrl: "https://example.com/shop/pull/17",
+    prState: "open",
+    ci: "passed",
+  }),
   "thread-question": questionThread,
   "thread-approval": approvalThread,
   "thread-approvals-in-channel": { ...approvalThread, state: threadApprovalsInChannel },

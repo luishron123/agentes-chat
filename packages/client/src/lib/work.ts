@@ -1,3 +1,4 @@
+import { codingToolBaseName } from "@agenteschat/providers/coding";
 import type { TFunction } from "i18next";
 import type { ConnectorDef, Message, OrgSummary, Run, RunStep } from "../api/types";
 import type { LiveCode, LiveOutput, LivePhase, LiveRun, LiveStep, LiveWork } from "../realtime/streams";
@@ -647,7 +648,8 @@ export function toolHint(tool: string, activity: Activity, detail?: string | nul
   // Never what the phrase already says ("Abriu a skill relatorio", "Rodou: Rerun the tests").
   if (detail?.trim()) return detail.trim() === activity.app ? null : detail.trim();
   if (activity.kind !== "consulting") return null;
-  const name = tool.trim().replace(/^mcp__[^_]+(?:_[^_]+)*?__/, "");
+  // Recognize the coding route before the hint turns underscores into spaces.
+  const name = codingToolBaseName(tool.trim()).replace(/^mcp__[^_]+(?:_[^_]+)*?__/, "");
   // A connector may share its service name with a mailbox (Gmail): only `mail_` tools are a mailbox's.
   if (
     activity.service === "mail" ||

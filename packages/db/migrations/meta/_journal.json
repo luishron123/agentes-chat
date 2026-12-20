@@ -3242,6 +3242,13 @@
       "when": 1797738788532,
       "tag": "0479_outbox_open_created",
       "breakpoints": true
+    },
+    {
+      "idx": 480,
+      "version": "7",
+      "when": 1797744398091,
+      "tag": "0480_connected_coding",
+      "breakpoints": true
     }
   ]
 }

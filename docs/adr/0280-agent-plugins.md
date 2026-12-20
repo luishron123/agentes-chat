@@ -83,7 +83,8 @@ goes on one agent, runs on that agent's computer, and asks only for what the per
    connection and routine. Deleting the agent (ADR 0082) removes each of its plugins the same way, before its
    tombstone.
 10. **In the store.** Plugins sit in the store's categories (Messaging and App stores are new) and every entry says
-    what it is beside its name, in words with an icon: "Plugin" or "MCP". A plugin's page opens with what to know
+    what it is beside its name, with an icon and a label. The labels are "Plugin", "MCP" and, for apps that run
+    on a paired machine, ["Computer"](0320-connected-coding.md). A plugin's page opens with what to know
     first when the recipe has a notice (not the service's own app; the person's account pays for the use), says what
     the person will need, and installs on the agent its footer picks.
     The flow shows the agent at work with the service's mark and the steps as bars until the person's part comes.

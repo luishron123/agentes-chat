@@ -242,11 +242,11 @@ export {
   useEndCodeTerminal,
   useKeepCodeSuggestionHere,
   useNewCodeConversation,
-  useOpenCodeSuggestion,
   useRemoveCodeSessionDevice,
   useRetryCodeSession,
   useSaveCodeFile,
 } from "./code";
+export * from "./code/coding";
 export {
   applyDashboardEvent,
   type BarsWidgetSpec,

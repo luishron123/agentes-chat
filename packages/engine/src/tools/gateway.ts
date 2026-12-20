@@ -856,7 +856,15 @@ export function createToolGateway(deps: {
         const current = byName.get(tool.name);
         // A connected MCP server must not shadow one of our own tools just
         // because its source appears earlier in the list.
-        if (!current || (current.connectionId && ownTool(tool))) byName.set(tool.name, tool);
+        if (!current || (current.connectionId && (ownTool(tool) || tool.wraps))) byName.set(tool.name, tool);
+      }
+    }
+    // A managed action owns its raw counterpart for this run. Other connections stay independent.
+    for (const tool of byName.values()) {
+      if (!tool.wraps || !tool.connectionId) continue;
+      for (const name of tool.wraps) {
+        const raw = byName.get(name);
+        if (raw?.connectionId === tool.connectionId && raw.connector?.via === "mcp") byName.delete(name);
       }
     }
     return byName;

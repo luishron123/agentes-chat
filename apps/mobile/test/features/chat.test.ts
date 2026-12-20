@@ -60,6 +60,7 @@ import {
   tableColumnWidths,
   tableHidden,
   threadFaces,
+  threadMenuSubtitle,
   threadTitleFrom,
   turnPhrase,
   workingEntries,
@@ -836,6 +837,15 @@ describe("composer", () => {
     expect(threadTitleFrom("Achei a causa: o Google mudou o endereço de retorno.")).toBe(
       "Achei a causa: o Google mudou",
     );
+  });
+  test("the thread menu shows a public channel name and omits empty or internal names", async () => {
+    const t = await translator("pt-BR");
+    const channel = { channelKind: "channel", channelName: "loja" } as const;
+    expect(threadMenuSubtitle(t, channel, false)).toBe("Thread em #loja");
+    expect(threadMenuSubtitle(t, channel, true)).toBe("Missão em #loja");
+    expect(threadMenuSubtitle(t, { ...channel, channelName: " " }, false)).toBeUndefined();
+    expect(threadMenuSubtitle(t, { channelKind: "dm", channelName: "" }, false)).toBeUndefined();
+    expect(threadMenuSubtitle(t, { channelKind: "dm", channelName: "dm-123" }, true)).toBeUndefined();
   });
   test("thread faces: distinct, known, at most two", () => {
     expect(

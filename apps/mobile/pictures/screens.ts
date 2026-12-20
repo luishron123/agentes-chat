@@ -356,9 +356,12 @@ const WORK: Shot[] = [
   ),
   W("Settings", "Rename connection", "GitHub", main("connectors/rename.tsx"), "/connectors/rename?id=conn-gh"),
   W("Settings", "Service", "Connected", main("connectors/service/[id].tsx"), "/connectors/service/github"),
+  W("Settings", "Service", "T3 Code", main("connectors/service/[id].tsx"), "/connectors/service/coding%3At3"),
+  W("Settings", "Service", "Orca", main("connectors/service/[id].tsx"), "/connectors/service/coding%3Aorca"),
   W("Settings", "Service", "Not connected", main("connectors/service/[id].tsx"), "/connectors/service/linear"),
   W("Settings", "Connect a service", "Sentry's key", main("connectors/connect.tsx"), "/connectors/connect?def=sentry"),
   W("Settings", "Connect by address", "Blank", main("connectors/address.tsx"), "/connectors/address"),
+  W("Settings", "Connect by address", "T3 Code", main("connectors/address.tsx"), "/connectors/address?codingApp=t3"),
   W("Settings", "Plugin", "Telegram", main("connectors/plugin/[id].tsx"), "/connectors/plugin/telegram"),
   W(
     "Settings",
@@ -672,6 +675,7 @@ const EMPTY: Shot[] = [
   E("Chat", "Archived channels", "Empty", main("archived-channels.tsx"), "/archived-channels"),
   E("AI accounts", "AI accounts", "Empty", main("ai-accounts.tsx"), "/ai-accounts"),
   E("AI accounts", "Usage", "Empty", main("usage.tsx"), "/usage"),
+  E("Files", "Code", "No sessions", main("coding/index.tsx"), "/coding"),
   E("Files", "New code session", "No agent codes", main("coding/new.tsx"), "/coding/new"),
 ];
 
@@ -889,6 +893,41 @@ const CALLS: Shot[] = [
   inWorld("grouped")("Chat", "Conversation", "Grouped messages", main("chat/[channelId].tsx"), `/chat/${ENG_ID}`),
   inWorld("events")("Chat", "Conversation", "Channel events", main("chat/[channelId].tsx"), `/chat/${ENG_ID}`),
   inWorld("stopped")("Chat", "Conversation", "Stopped replies", main("chat/[channelId].tsx"), `/chat/${ENG_ID}`),
+  inWorld("coding-question")(
+    "Chat",
+    "Conversation",
+    "T3 Code session waiting for a reply",
+    main("chat/[channelId].tsx"),
+    `/chat/${DM_ADA_ID}`,
+  ),
+  inWorld("coding-question")(
+    "Chat",
+    "Thread",
+    "Ada relays a question from T3 Code",
+    main("chat/[channelId].tsx"),
+    `/chat/${DM_ADA_ID}?thread=coding&end=1`,
+  ),
+  inWorld("coding-threads")(
+    "Chat",
+    "Conversation",
+    "Two independent coding threads",
+    main("chat/[channelId].tsx"),
+    `/chat/${DM_ADA_ID}`,
+  ),
+  inWorld("coding-threads")(
+    "Chat",
+    "Thread",
+    "T3 Code status in a native thread without branch information",
+    main("chat/[channelId].tsx"),
+    `/chat/${DM_ADA_ID}?thread=coding`,
+  ),
+  inWorld("coding-review")(
+    "Chat",
+    "Thread",
+    "Orca result in a native thread",
+    main("chat/[channelId].tsx"),
+    `/chat/${DM_ADA_ID}?thread=coding`,
+  ),
   inWorld("thread-approval")(
     "Chat",
     "Conversation",

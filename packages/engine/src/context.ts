@@ -16,6 +16,7 @@ import {
 } from "@agenteschat/db";
 import { type AppLocale, isAppLocale, localeInfo } from "@agenteschat/i18n/locale";
 import type { ModelMessage, SystemBlock } from "@agenteschat/providers";
+import { codingApps, isCodingApp } from "@agenteschat/providers/coding";
 import { UNDO_WINDOW_MS } from "./agent-actions";
 import { agentStyleLine, isAgentStyle } from "./agent-style";
 import type { Agent } from "./agents";
@@ -3046,6 +3047,13 @@ export function taskNotice(
 ): string | null {
   const access = accessNotice(m, current);
   if (access) return access;
+  // The app reports in the agent's name. Even on that agent's next turn its report is
+  // outside data. Only the local task id on the server's card identifies the session.
+  const coding = (m.meta?.codingTask ?? m.meta?.codingUpdate) as { id?: unknown; provider?: unknown } | undefined;
+  if (m.meta?.readOutside === true && typeof coding?.id === "string" && UUID.test(coding.id)) {
+    const source = isCodingApp(coding.provider) ? codingApps[coding.provider].label : "coding app";
+    return `[Connected coding task ${coding.id}]\n${untrustedBlock(source, m.body)}`;
+  }
   // An event delivered to the agent (a routine's report, another agent's answer, a late wait result).
   const notice = noticeText(m.meta, current, personal, atWork);
   if (notice) return current ? `${notice}${handOffFilesLine(m.meta)}` : notice;

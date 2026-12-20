@@ -30,8 +30,9 @@ import { useStillWhileScrolling } from "@/agent/live";
 import { StickerStageContext } from "@/agent/StickerCanvas";
 import { chatShown, markChatOpening, noteChatOpening, noteChatOpeningValue, PERF_BENCH } from "@/lib/perf-bench";
 import { useScreenReaderOn } from "@/lib/screen-reader";
-import { Text } from "@/ui";
+import { ProviderLogo, Text } from "@/ui";
 import { chatScrollAnchor } from "@/ui/EdgeBlur";
+import { SPACE } from "@/ui/rhythm";
 import { AgentSetupIntro } from "../../agents/setup/SetupCard";
 import { BrowserCard, BrowserRunCard } from "../../browser/BrowserCard";
 import { CodeOrigin } from "../../coding/Origin";
@@ -53,6 +54,7 @@ import { EventLine } from "../EventLine";
 import { IssueTakenLine } from "../issue-work";
 import { dayInView } from "../logic";
 import { RowLookContext, useRhythm } from "../look";
+import { MessageRow } from "../MessageRow";
 import { stickerRowsOnScreen } from "../media";
 import { PinnedLines } from "../PinsSheet";
 import { peekAgentOf } from "../peek";
@@ -942,6 +944,17 @@ export function ChatList({
           return <FileOrigin artifactId={item.artifactId} kind={item.fileKind} />;
         case "codeOrigin":
           return <CodeOrigin sessionId={item.sessionId} />;
+        case "codingRequest":
+          return <MessageRow message={item.message} grouped={false} meId={meId} readOnly inThread />;
+        case "codingProgress":
+          return (
+            <View style={[cardRow, styles.codingProgress]} accessibilityLiveRegion="polite">
+              <ProviderLogo id={item.provider} size="xs" />
+              <Text variant="footnote" tone="muted" style={{ flexShrink: 1 }}>
+                {item.text}
+              </Text>
+            </View>
+          );
         case "wait":
           return <QueueWaitRow channelId={channelId} wait={item.wait} />;
         case "unseen":
@@ -1282,6 +1295,7 @@ function DayPill({ day, ...pill }: Omit<ComponentProps<typeof DatePill>, "day"> 
 const styles = StyleSheet.create({
   // Under the agent's words, like a card on its message.
   browserRow: { paddingRight: 16 },
+  codingProgress: { flexDirection: "row", alignItems: "center", gap: SPACE[2] },
   grow: { flex: 1 },
   day: { alignSelf: "center", textAlign: "center", fontWeight: "600" },
   dayAt: { fontWeight: "400" },

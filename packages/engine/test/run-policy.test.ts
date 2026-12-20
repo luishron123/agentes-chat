@@ -22,7 +22,16 @@ import {
 import { exposedToolName } from "../src/connectors/mcp";
 import { carriesCredential, maskCredentials } from "../src/tool-detail";
 import { CREDENTIAL_REFUSAL } from "../src/tools/gateway";
-import { REFUSALS, takeWhy, toolKind, toolPolicy, WHY_MIN_CHARS, WHY_REFUSAL, withWhy } from "../src/tools/run-policy";
+import {
+  outsideWrite,
+  REFUSALS,
+  takeWhy,
+  toolKind,
+  toolPolicy,
+  WHY_MIN_CHARS,
+  WHY_REFUSAL,
+  withWhy,
+} from "../src/tools/run-policy";
 import { type Fixture, setup } from "./fixtures";
 
 let f: Fixture;
@@ -63,6 +72,19 @@ const app = (name: string, scope: string, sensitive = false) => ({ name, scope, 
 const decide = (authority: RunAuthority, tool: Parameters<typeof toolPolicy>[1]) => toolPolicy(authority, tool).action;
 
 describe("run policy table", () => {
+  test("a coding destination's suffix does not change which operations execute code or require approval", () => {
+    const suffix = "__orca_0123456789abcdef";
+    for (const read of ["coding_projects", "coding_task_status"])
+      expect(toolKind(builtIn(read + suffix, "sandbox:run"))).toEqual({ kind: "read" });
+    const outside: RunAuthority = { kind: "unattended", personId: null, reason: "app", appId: "app_1" };
+    for (const write of ["start_coding_task", "send_coding_message", "stop_coding_task"]) {
+      const tool = builtIn(write + suffix, "sandbox:run");
+      expect(toolPolicy(outside, tool, "risky").action).toBe("approve");
+      // The gateway refuses outside writes at "never" before lifting any approval.
+      expect(outsideWrite(outside, tool)).toBe(true);
+    }
+  });
+
   test("classifies tools by name, scope and whether they are a connected app's", () => {
     expect(toolKind(builtIn("list_issues", "issues:read")).kind).toBe("read");
     expect(toolKind(builtIn("create_issue", "issues:write"))).toEqual({ kind: "internal", area: "issues" });

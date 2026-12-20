@@ -1519,6 +1519,9 @@ export interface RunnerToolchains {
   node?: string;
   /** Podman's version: with the runner in system mode, the agents' containers (ADR 0169). */
   podman?: string;
+  /** Orca CLI on macOS and Linux respectively. Discovery never runs the binary. */
+  orca?: "present";
+  "orca-ide"?: "present";
 }
 
 /** The phone a `phone.*` op is for. */
@@ -5052,13 +5055,15 @@ export function parseHolds(v: Record<string, unknown>): RunnerHolds {
   return { live, ended };
 }
 
-/** `hello.toolchains`: known tools only, each a short version string. */
+/** `hello.toolchains`: known tools only, with bounded versions and explicit presence flags. */
 export function parseToolchains(v: Record<string, unknown>): RunnerToolchains {
   const out: RunnerToolchains = {};
   for (const key of TOOLCHAINS) {
     const value = cut(v[key], 100);
     if (value) (out as Record<string, string>)[key] = value;
   }
+  if (v.orca === "present") out.orca = "present";
+  if (v["orca-ide"] === "present") out["orca-ide"] = "present";
   if (out.appleAccount && !["team", "no_team", "none"].includes(out.appleAccount)) delete out.appleAccount;
   if (out.xcodeBlocked && !(XCODE_BLOCKED as readonly string[]).includes(out.xcodeBlocked)) delete out.xcodeBlocked;
   return out;

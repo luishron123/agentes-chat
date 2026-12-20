@@ -1,8 +1,11 @@
 import {
   browserHandoffOf,
   browserTrailOf,
+  type CodingTask,
   cacheContinued,
   codeSuggestionOf,
+  codingAcknowledged,
+  codingUpdateLabel,
   desktopTrailOf,
   isPinnedSelection,
   keys,
@@ -152,7 +155,7 @@ import { useBubbleCap } from "./bubble-cap";
 import { ChatMedia } from "./ChatMedia";
 import { ClippedMessage, OpenedMessagesContext } from "./ClippedMessage";
 import { ConsultPairRow, useRunConsults } from "./ConsultGroup";
-import { ApprovalInline, QuestionCard, ThreadLink, ThreadReplyingLink } from "./cards";
+import { ApprovalInline, CodingThreadLink, QuestionCard, ThreadLink, ThreadReplyingLink } from "./cards";
 import { ContactOfferRow, FeedbackOfferRow } from "./FeedbackOffer";
 import { useHoldParts } from "./hold/store";
 import { HandedTaskChips, IssueWorkCard, ViewChips } from "./issue-work";
@@ -171,6 +174,7 @@ import {
   CHAT_TEXT_MAX_SCALE,
   chatNameOf,
   chatTimeOf,
+  codingLaunchOf,
   consultationsOf,
   DOUBLE_TAP_MS,
   HEADING_FACE,
@@ -185,6 +189,7 @@ import {
   missionLinkOf,
   missionPlanOf,
   nameInk,
+  postedCardLayout,
   questionOf,
   ROW_BODY_INSET,
   reactionPills,
@@ -291,6 +296,8 @@ interface RowProps {
   seenBy?: string;
   /** Shown where the person can't act on it (two agents' conversation): no long press, reactions or block. */
   readOnly?: boolean;
+  /** Archived threads and people who cannot post may still read a connected task. */
+  canReply?: boolean;
   /** On its thread's own screen: a long message between agents is read whole there. */
   inThread?: boolean;
   /** The works its run handed over whose cards it draws, and its run's questions drawn elsewhere (`placeConsults`). */
@@ -317,6 +324,7 @@ function RowBody({
   receipt,
   seenBy,
   readOnly = false,
+  canReply = false,
   inThread = false,
   run: runAt = "solo",
   above,
@@ -380,6 +388,13 @@ function RowBody({
   };
   const qc = useQueryClient();
   const orgId = useRowOrgId();
+  let source = codingUpdateLabel(m);
+  if (source === "" && meta?.codingUpdate) {
+    // Old relays lack a provider. Reuse only this task's cached label, never another session in the thread.
+    const id = (meta.codingUpdate as { id: string }).id;
+    const task = qc.getQueryData<CodingTask>(keys.codingTask(orgId, id));
+    if (task?.id === id && task.threadId === m.threadId) source = codingUpdateLabel(m, task.provider);
+  }
   const org = useRowOrgSummary();
   const spilled = isAgent ? spilledText(t, meta, org) : null;
   const shows = useShowsWork(org);
@@ -424,6 +439,8 @@ function RowBody({
   // round): its words lose the mentions they open with.
   const reminding = reminder ? reminderOf(meta) : null;
   const reminderRoutine = reminding?.routineId ?? null;
+  const acknowledged = codingAcknowledged(m);
+  const coding = inThread && acknowledged ? null : codingLaunchOf(m);
   const body = reminding && rowBody ? reminderWords(rowBody) : rowBody;
   const workOver = Boolean(m.longWork && workIsOver(m.longWork));
   // The person's picks on a choice card (ADR 0124): compact lines, not a bubble.
@@ -540,14 +557,16 @@ function RowBody({
   const secret = isAgent ? secretRequestOf(meta) : null;
   // The agent needs a person in its browser (ADR 0040): the request, live.
   const handoff = isAgent ? browserHandoffOf(meta) : null;
-  // A card its run posts on the way (Connect, a proposal, an approval, a question, a secret, a handoff), from inside a
-  // call still running: never the run's reply.
-  const postedCard = Boolean(meta?.actionCard || approvalId || question || secret || handoff);
+  const { keepTurn, cardRow } = postedCardLayout(
+    { coding, actionCard: meta?.actionCard, approvalId, question, secret, handoff },
+    body,
+    Boolean(media),
+  );
   // This reply just took its live block's place here: the same tools (and the messages it read) stay, also each time
   // the row comes back into view (`keptTurn`). Only the reply: a card took the work so far, its running call read as
   // stopped, kept it for the whole session, and the reply showed it all again.
   const [kept] = useState(() =>
-    ownWork && m.agentRunId && !postedCard ? keptTurn(m.id, m.agentRunId, Date.now()) : null,
+    ownWork && m.agentRunId && keepTurn ? keptTurn(m.id, m.agentRunId, Date.now()) : null,
   );
   // The line its block opened with stays above the tools, where it was, instead of moving into them (`turnOpener`).
   const opened = kept ? turnOpener(kept.items, body) : null;
@@ -574,8 +593,6 @@ function RowBody({
   const hasFooter = hangsUnder(m, Boolean(thread || replying), cachedReactions, meId);
   const readAsOne = Platform.OS !== "ios" || readMessageAsOne(m, hasFooter, Boolean(works?.length || kept));
   const run = runAround(runAt, above ? hangsUnder(above, aboveThread, aboveReactions, meId) : false, hasFooter);
-  // A card in a row of its own under the same author's words stands as far off them as in the same row.
-  const cardRow = !body && !media && postedCard;
   // Settings it proposes, a workspace action it asks for or a rule to pick: their card (`SettingsProposals`).
   const actionKind = actionCardOf(meta)?.kind;
   const settingsCard =
@@ -694,7 +711,19 @@ function RowBody({
   const foot = (
     <>
       {resolved ? <ResolvedLine resolved={resolved} end={onRight} /> : null}
-      {thread && !meta?.missionStart ? (
+      {coding ? (
+        <CodingThreadLink
+          id={coding}
+          channelId={m.channelId}
+          rootId={m.threadId ?? m.id}
+          thread={thread}
+          agent={agent?.name ?? ""}
+          nameShown={!grouped && (!bubbled || look.names)}
+          inThread={inThread}
+          acknowledged={acknowledged}
+          readOnly={readOnly || !canReply || (!!thread && thread.state !== "open")}
+        />
+      ) : thread && !meta?.missionStart ? (
         <View style={onRight ? styles.meEnd : undefined}>
           <ThreadLink thread={thread} />
         </View>
@@ -944,17 +973,21 @@ function RowBody({
       {when.time(m.createdAt)}
     </Text>
   );
+  // Keep the face with the author's name when a long source wraps onto a second line.
+  const relayFace = source !== null && !look.faces ? <Face who={m.author} size={HEADING_FACE} live={false} /> : null;
   // In channels the first bubble of each turn gets one byline. DMs keep just the tags that carry information.
   const who = (inBubble: boolean) => (
     <View
       style={[
         styles.who,
+        source !== null && styles.relayRow,
         m.author.type === "person" && !inBubble && !compact && styles.whoRoom,
         (inBubble || compact || !words || foldUnderName) && styles.whoTight,
       ]}
     >
-      {inBubble && showBubbleAuthor(look.names, Boolean(helping)) ? (
-        <View style={styles.byline}>
+      {inBubble && (source !== null || showBubbleAuthor(look.names, Boolean(helping))) ? (
+        <View style={[styles.byline, source !== null && styles.relayRow]}>
+          {relayFace}
           {authorName}
           {/* A done reply's work, right after the name (`workPlaceOf`). */}
           {workAt === "name" ? workLine : null}
@@ -962,12 +995,26 @@ function RowBody({
         </View>
       ) : !inBubble ? (
         <>
+          {relayFace}
           {authorName}
           {/* Over a card that comes alone in bubbles, right after the name too. */}
           {workAt === "name" ? workLine : null}
         </>
       ) : workAt === "name" ? (
         workLine
+      ) : null}
+      {source !== null ? (
+        <View style={styles.source}>
+          <Icon name="redo" size={14} color={c.muted} />
+          <Text
+            variant="footnote"
+            tone="muted"
+            style={[styles.shrink, timeSize]}
+            maxFontSizeMultiplier={CHAT_TEXT_MAX_SCALE}
+          >
+            {source ? t("coding.relayed", { app: source }) : t("coding.update")}
+          </Text>
+        </View>
       ) : null}
       {app ? <Tag icon="bolt" label={t("integrations.badge")} hint={t("integrations.appTip", { name })} /> : null}
       {app?.sender ? (
@@ -1085,7 +1132,9 @@ function RowBody({
   const words = said ? <WordsSurfaceContext.Provider value={wordsSurface}>{said}</WordsSurfaceContext.Provider> : null;
   // What a message is says itself on its name's line, quiet (a routine it answers, a reminder, an app, who asked it):
   // a DM's bubbles, which name nobody, show that line for it.
-  const tagged = Boolean(app || (viaText && !bubbled) || asker || reminder || routine || talker || helping || m.pinned);
+  const tagged = Boolean(
+    source !== null || app || (viaText && !bubbled) || asker || reminder || routine || talker || helping || m.pinned,
+  );
   // Whom a reminder is for: me, or someone the workspace names (else the handle its words opened with).
   const remindsMe = reminding?.forUserId ? reminding.forUserId === meId : mentionsMe;
   const reminds = reminding?.forUserId ? dir.nameOf({ type: "person", id: reminding.forUserId }) : "";
@@ -2052,6 +2101,9 @@ const styles = StyleSheet.create({
   slotMark: { marginTop: -1, justifyContent: "center" },
   whoTight: { marginBottom: 0 },
   byline: { flexDirection: "row", alignItems: "baseline", gap: SPACE[2], maxWidth: "100%", flexShrink: 1 },
+  // Faces and the forwarding icon have no text baseline.
+  relayRow: { alignItems: "center" },
+  source: { flexDirection: "row", alignItems: "center", gap: SPACE[1], flexShrink: 1 },
   bubbleEnd: { alignSelf: "flex-end" },
   retry: { fontWeight: "600", textDecorationLine: "underline" },
   // A row of actions on touch: 24 apart.

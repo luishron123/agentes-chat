@@ -31442,6 +31442,210 @@
   "recents.open": {
     "value": "Open"
   },
+  "coding.app": {
+    "value": "Coding app"
+  },
+  "coding.details": {
+    "value": "Coding details"
+  },
+  "coding.branch": {
+    "value": "Branch"
+  },
+  "coding.changes": {
+    "value": "Changes"
+  },
+  "coding.computer": {
+    "value": "Computer"
+  },
+  "coding.projectName": {
+    "value": "Project"
+  },
+  "coding.section": {
+    "value": "Coding"
+  },
+  "coding.copyBranch": {
+    "value": "Copy branch name"
+  },
+  "coding.openThread": {
+    "value": "Open thread"
+  },
+  "coding.followThread": {
+    "value": "Follow progress"
+  },
+  "coding.viewResult": {
+    "value": "View result"
+  },
+  "coding.openThreads": {
+    "value": "Open threads"
+  },
+  "coding.noOpenThreads": {
+    "value": "No open threads."
+  },
+  "coding.acknowledge": {
+    "value": "I’ll take a look and follow up in the thread."
+  },
+  "coding.sessions": {
+    "value": "Coding sessions"
+  },
+  "coding.sessionIn": {
+    "value": "Session in {{app}}"
+  },
+  "coding.workingIn": {
+    "value": "{{agent}} is working in {{app}}"
+  },
+  "coding.waiting": {
+    "value": "Waiting for a reply"
+  },
+  "coding.needsApp": {
+    "value": "Action needed in {{app}}"
+  },
+  "coding.inApp": {
+    "value": "Pending in app"
+  },
+  "coding.reviewInApp": {
+    "value": "Review in app"
+  },
+  "coding.connectionLost": {
+    "value": "Connection lost. Work may still be running in {{app}}."
+  },
+  "coding.checkConnection": {
+    "value": "Check connection"
+  },
+  "coding.retiring": {
+    "value": "Code mode is being retired."
+  },
+  "coding.chat": {
+    "value": "Use T3 Code or Orca in chat."
+  },
+  "coding.project": {
+    "value": "Default project"
+  },
+  "coding.automatic": {
+    "value": "Let the agent choose"
+  },
+  "coding.autoApp": {
+    "value": "Automatic"
+  },
+  "coding.autoHint": {
+    "value": "{{agent}} chooses from authorized apps. To use a specific one, ask in chat."
+  },
+  "coding.preference": {
+    "value": "Preferred app"
+  },
+  "coding.storeT3": {
+    "value": "Ask an agent to work on your T3 Code projects from chat."
+  },
+  "coding.storeOrca": {
+    "value": "Work on local repositories in Orca from chat."
+  },
+  "coding.storeOrcaSetup": {
+    "value": "Open the repository in Orca on a Mac or Linux computer. Connect that computer here and allow commands. The Orca CLI must support Orchestration."
+  },
+  "coding.storeAfter": {
+    "value": "Ask for a change in chat. Your agent will open a thread for questions and results."
+  },
+  "coding.storeManage": {
+    "value": "Manage connection"
+  },
+  "coding.storeDevices": {
+    "value": "Manage computers"
+  },
+  "coding.storeViaMcp": {
+    "value": "MCP address"
+  },
+  "coding.storeViaComputer": {
+    "value": "Paired computer"
+  },
+  "coding.storeWho": {
+    "value": "Authorized agents"
+  },
+  "coding.storeCanT3": {
+    "value": "List T3 Code projects"
+  },
+  "coding.storeCanOrca": {
+    "value": "List repositories open in Orca"
+  },
+  "coding.storeCanCode": {
+    "value": "Request code changes and run tests"
+  },
+  "coding.storeCanFollow": {
+    "value": "Track progress and send instructions"
+  },
+  "coding.t3Setup": {
+    "value": "In T3 Code, open Settings → Sharing & access and copy the MCP URL. If your computer is on a private network, turn on T3 Connect."
+  },
+  "coding.t3Access": {
+    "value": "Connect the app for your team and approve supervised access in T3 Code. Check which agents can use the connection and which tools they can use."
+  },
+  "coding.askExample": {
+    "value": "Use {{app}} to fix the cart total and test the change."
+  },
+  "coding.askHint": {
+    "value": "Example request in chat"
+  },
+  "coding.agentReply": {
+    "value": "You're chatting with {{agent}}, who sends your requests to {{app}} and brings questions and results back to this thread."
+  },
+  "coding.relayed": {
+    "value": "Forwarded from {{app}}"
+  },
+  "coding.via": {
+    "value": "{{agent}} via {{app}}"
+  },
+  "coding.update": {
+    "value": "App update"
+  },
+  "coding.setupAdmin": {
+    "value": "Ask whoever manages apps to add a connection for your team."
+  },
+  "coding.reviewAccess": {
+    "value": "Review access"
+  },
+  "coding.startChat": {
+    "value": "Open chat"
+  },
+  "coding.setupNoProjects": {
+    "value": "No projects available. Open a project in the app and try again."
+  },
+  "coding.orcaSetup": {
+    "value": "Connect the agent to a computer with the Orca CLI and allow it to run code."
+  },
+  "coding.disconnected": {
+    "value": "App disconnected"
+  },
+  "coding.openForDecision": {
+    "value": "Open {{app}} to review the request."
+  },
+  "coding.pr.open": {
+    "value": "PR open"
+  },
+  "coding.pr.merged": {
+    "value": "PR merged"
+  },
+  "coding.pr.closed": {
+    "value": "PR closed"
+  },
+  "coding.ci.pending": {
+    "value": "Checks pending"
+  },
+  "coding.ci.passed": {
+    "value": "Checks passed"
+  },
+  "coding.ci.failed": {
+    "value": "Checks failed"
+  },
+  "coding.audit.destination_changed": {
+    "value": "Changed the agent's coding app or project"
+  },
+  "coding.audit.started": {
+    "value": "Started a coding task"
+  },
+  "coding.audit.sent": {
+    "value": "Sent instructions to a coding task"
+  },
+  "coding.audit.stopped": {
+    "value": "Stopped a coding task"
+  },
   "codeSessions.beta.title": {
     "value": "Coding mode is in beta"
   },
@@ -41056,6 +41260,21 @@
   },
   "toolNames.label.run_code": {
     "value": "Run code"
+  },
+  "toolNames.label.coding_projects": {
+    "value": "List coding projects"
+  },
+  "toolNames.label.start_coding_task": {
+    "value": "Start a coding task"
+  },
+  "toolNames.label.coding_task_status": {
+    "value": "Check coding task status"
+  },
+  "toolNames.label.send_coding_message": {
+    "value": "Send instructions for a coding task"
+  },
+  "toolNames.label.stop_coding_task": {
+    "value": "Stop a coding task"
   },
   "toolNames.label.run_skill_script": {
     "value": "Run skill script"
@@ -52638,6 +52857,12 @@
   "chat.work.step.cancelingTask": {
     "value": "Canceled a task"
   },
+  "chat.work.step.listingProjects": {
+    "value": "Listed projects"
+  },
+  "chat.work.step.sendingInstructions": {
+    "value": "Sent instructions"
+  },
   "chat.work.step.keepingRunning": {
     "value": "Kept a program running"
   },
@@ -53018,6 +53243,12 @@
   },
   "chat.activity.cancelingTask": {
     "value": "canceling a task"
+  },
+  "chat.activity.listingProjects": {
+    "value": "listing projects"
+  },
+  "chat.activity.sendingInstructions": {
+    "value": "sending instructions"
   },
   "chat.activity.keepingRunning": {
     "value": "keeping a program running"

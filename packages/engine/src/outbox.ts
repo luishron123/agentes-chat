@@ -141,6 +141,7 @@ export const LONG_JOB_KINDS = [
   "agent.follow_up",
   "context.consolidate",
   "context.reflect",
+  "coding.poll",
   "search.reindex",
   "storage.migrate",
   "skills.update",

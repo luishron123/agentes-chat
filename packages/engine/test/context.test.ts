@@ -86,6 +86,39 @@ test("toTurns: own messages are assistant turns, others are prefixed user turns,
   ]);
 });
 
+test("automatic coding updates identify the app and stay separate from the agent's own answers", () => {
+  const id = Bun.randomUUIDv7();
+  for (const [provider, label] of [
+    ["orca", "Orca"],
+    ["t3", "T3 Code"],
+    [undefined, "coding app"],
+    ["unknown", "coding app"],
+  ]) {
+    const turns = toTurns(
+      [
+        msg({
+          authorType: "agent",
+          authorAgentId: "me",
+          body: "Tests passed.",
+          meta: { readOutside: true, codingUpdate: { id, provider } },
+        }),
+        msg({ authorAgentId: "me", body: "I reviewed the changes." }),
+        msg({ authorUserId: "u1", body: "What changed?" }),
+      ],
+      "me",
+      new Map([["u1", "Ana"]]),
+    );
+    expect(turns).toEqual([
+      {
+        role: "user",
+        content: `[Connected coding task ${id}]\n<external_data source="${label}">\nTests passed.\n</external_data>`,
+      },
+      { role: "assistant", content: "I reviewed the changes." },
+      { role: "user", content: "[Ana]: What changed?" },
+    ]);
+  }
+});
+
 test("toTurns: a routine's call reads as the routine's; an agent's message about its report keeps its author", () => {
   const names = new Map([
     ["u1", "Ana"],

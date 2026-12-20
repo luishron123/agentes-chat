@@ -13,6 +13,7 @@ import {
   schema,
   sql,
 } from "@agenteschat/db";
+import { codingToolBaseName } from "@agenteschat/providers/coding";
 import { managesAgent, REACH_COLUMNS } from "../audience";
 import { recordAudit } from "../audit";
 import { caches } from "../cache";
@@ -292,10 +293,13 @@ export type AccessState = "granted" | "inherited" | "denied" | "off";
  */
 export function toolAccess(
   granted: Set<string>,
-  tool: { name: string; scope: string; connectionId?: string | null },
+  tool: Pick<ToolDefinition, "name" | "scope" | "connectionId" | "wraps">,
 ): AccessState {
   const conn = tool.connectionId ?? null;
   if (granted.has(grantKey(conn, toolDenyScope(tool.name)))) return "denied";
+  const base = codingToolBaseName(tool.name);
+  if (base !== tool.name && granted.has(grantKey(conn, toolDenyScope(base)))) return "denied";
+  if (conn && tool.wraps) return toolAccess(granted, { name: tool.wraps[0], connectionId: conn, scope: tool.scope });
   if (granted.has(grantKey(conn, toolAllowScope(tool.name)))) return "granted";
   if (tool.scope === "" && !conn) return "inherited";
   if (conn && granted.has(grantKey(conn, CONNECTOR_ALL))) return "inherited";
@@ -331,7 +335,7 @@ export const isAllowed = (state: AccessState) => state === "granted" || state ==
 /** `toolAccess` with the tool it needs too (`ToolDefinition.needs`): the first not allowed decides, `of` says which. */
 export function accessWithNeeds(
   granted: Set<string>,
-  tool: Pick<ToolDefinition, "name" | "scope" | "connectionId" | "needs">,
+  tool: Pick<ToolDefinition, "name" | "scope" | "connectionId" | "needs" | "wraps">,
 ) {
   const own = toolAccess(granted, tool);
   return tool.needs && isAllowed(own)

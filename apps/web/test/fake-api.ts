@@ -6019,6 +6019,30 @@ export function createFakeApi(state: FakeState = seedState(), options: { seed?: 
     calls: createFakeCalls(state, (method, ...args) => state.calls.push({ method, args })),
     // Code sessions (ADR 0215): none in these tests.
     code: {
+      conversationTasks: async () => [],
+      task: async () => {
+        throw new Error("no external coding task");
+      },
+      act: async () => {
+        throw new Error("no external coding task");
+      },
+      agentCoding: async () => ({
+        provider: null,
+        connectionId: null,
+        projectId: null,
+        connections: [],
+        computers: [],
+        defaultComputerId: null,
+        hasComputer: false,
+      }),
+      setAgentCoding: async (_orgId, _agentId, input) => ({
+        ...input,
+        connections: [],
+        computers: [],
+        defaultComputerId: null,
+        hasComputer: false,
+      }),
+      projects: async () => [],
       list: async () => [],
       start: async () => ({ agents: [] }),
       create: async () => {

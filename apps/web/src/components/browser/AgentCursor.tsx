@@ -176,7 +176,7 @@ export function CursorPixels({ rows, className }: { rows: readonly string[]; cla
 /**
  * The cursor's drawing, inside a `.brw-cur` that places it: the pixel arrow in the agent's color (`--cursor`), the
  * mark of the gesture under way beside its head, and the bubble with the agent's face and the gesture's words, or its
- * name with none. Also Lodi's (`LodiCursor`) and the Code home's agent's (`CodeHomeAgent`).
+ * name with none. Also Lodi's (`LodiCursor`).
  */
 export function CursorMark({
   agentId,

@@ -365,7 +365,7 @@ export function presentTools(
   }
   const byConnection = new Map<string, ToolDefinition[]>();
   for (const t of tools) {
-    if (!t.connectionId) continue;
+    if (!t.connectionId || t.wraps) continue;
     const group = byConnection.get(t.connectionId) ?? [];
     group.push(t);
     byConnection.set(t.connectionId, group);
@@ -386,7 +386,7 @@ export function presentTools(
   const out: ToolDefinition[] = [];
   const placed = new Set<string>();
   for (const t of tools) {
-    const pair = t.connectionId ? big.get(t.connectionId) : undefined;
+    const pair = t.connectionId && !t.wraps ? big.get(t.connectionId) : undefined;
     if (!pair) out.push(t);
     else if (t.connectionId && !placed.has(t.connectionId)) {
       placed.add(t.connectionId);

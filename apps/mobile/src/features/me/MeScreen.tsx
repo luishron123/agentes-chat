@@ -277,8 +277,7 @@ function MePage() {
         onPress={() => open("/settings/skills")}
       />
     ) : null,
-    // Code (ADR 0215): the sessions where agents program, as the web's sidebar tool; only where it has anything for me
-    // (§12: an agent that programs on a computer, or an open session of mine).
+    // As in the web sidebar, keep access to existing sessions for their participants.
     code: overview?.code ? (
       <GroupedRow key="code" icon="code" label={t("shell.code")} chevron onPress={() => open("/coding")} />
     ) : null,

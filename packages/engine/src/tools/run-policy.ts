@@ -1,4 +1,5 @@
 import { and, type Executor, eq, schema } from "@agenteschat/db";
+import { codingToolBaseName } from "@agenteschat/providers/coding";
 import { fedByInbound, fedByRoutine, fedByWebhook, fromApp, type RunAuthority } from "../authority";
 import { gitVerbOf } from "../git/hosts/refs";
 import { directoryRole } from "./directory";
@@ -399,6 +400,8 @@ export function toolKind(tool: PolicyTool): ToolKind {
   if (MISSION.has(tool.name)) return { kind: "mission" };
   if (ELSEWHERE.has(tool.name)) return { kind: "elsewhere" };
   if (HERE.has(tool.name)) return { kind: "here" };
+  const codingName = codingToolBaseName(tool.name);
+  if (codingName === "coding_projects" || codingName === "coding_task_status") return { kind: "read" };
   if (READS.has(tool.name)) return { kind: "read" };
   const named = INTERNAL_BY_NAME[tool.name];
   if (named) return { kind: "internal", area: named };
@@ -486,11 +489,15 @@ export const outsideText = (authority: RunAuthority | null): boolean =>
 const RUNS_CODE = new Map([
   ["run_code", "sandbox:run"],
   ["start_task", "sandbox:run"],
+  ["start_coding_task", "sandbox:run"],
+  ["send_coding_message", "sandbox:run"],
+  ["stop_coding_task", "sandbox:run"],
   ["run_skill_script", "sandbox:run"],
   ["desktop_do", "desktop:use"],
   ["apps_act", "desktop:use"],
 ]);
-const runsCode = (tool: PolicyTool) => !tool.connectionId && RUNS_CODE.get(tool.name) === tool.scope;
+const runsCode = (tool: PolicyTool) =>
+  !tool.connectionId && RUNS_CODE.get(codingToolBaseName(tool.name)) === tool.scope;
 
 /**
  * A write to a connected app, or code run on the computer (`runsCode`), on a run outside text feeds (`outsideFed`):

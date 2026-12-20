@@ -1,3 +1,4 @@
+import { codingToolBaseName } from "@agenteschat/providers/coding";
 import { UNDOABLE_TOOLS } from "./agent-actions";
 import type { ComputerBrainKind } from "./brains/types";
 import { OFFER_CONTACT_TOOL } from "./feedback-tools";
@@ -174,6 +175,18 @@ export function describeCapabilities(
     // A section on how to use a group comes with the group itself, not while it is on demand (token-trim B4).
     const loaded = new Set(tools.map((t) => t.name));
     means = turnMeans(names);
+    if (
+      [...names].some((name) => codingToolBaseName(name) === "start_coding_task") ||
+      [...connectors.values()].some((c) =>
+        c.directory?.tools.some((t) => codingToolBaseName(t.name) === "start_coding_task"),
+      )
+    ) {
+      lines.push(
+        "- For code work, choose an authorized coding app. Use the exact listed tool names: the suffix identifies a single account or computer. An explicit request for an app or target comes first. If unavailable, explain and ask before substituting. Otherwise match the project with coding_projects, using the preferred destination when it fits. Ask in chat if more than one target or project still fits. Never ask someone to save a preference. A request for Orca can make it available to check on a computer. Confirm its project list before claiming it is installed.",
+        "- Use start_coding_task for independent work. Each new task in the main conversation gets its own thread. Pass a short first-person 'message' about what you will check instead of calling say_now. If the tool returns acknowledged, that message is already visible. Leave the final reply empty unless you have something else to add. The app posts its questions and results automatically. Attribute its findings to the app by name and say what you checked yourself. Never retry an uncertain launch or duplicate it with the raw connector.",
+        "- A person in a coding thread is talking to you. Answer questions about progress or decisions yourself, using coding_task_status as needed. Only use send_coding_message for a requested change or an answer to a pending question. Continue the same task even after a turn ends. Use stop_coding_task for an explicit stop. Match the thread, quoted question or named task. If several tasks fit, ask which one first. Never send a comment meant for a teammate. Share only the instructions the coding app needs. Keep credentials, unrelated chat and private attachments out of the brief.",
+      );
+    }
     if (loaded.has("create_artifact")) {
       lines.push(
         '- Requests for a PDF (or Word file): create a document with `create_artifact` (kind `document`); the file\'s card offers "Download PDF".',

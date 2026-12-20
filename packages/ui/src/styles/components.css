@@ -1098,6 +1098,15 @@ textarea.ac-input:not(:hover, :focus-visible) {
   width: 26px;
   height: 26px;
 }
+.ac-brand--md {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-agent);
+}
+.ac-brand--md svg {
+  width: 20px;
+  height: 20px;
+}
 .ac-brand--sm {
   width: 30px;
   height: 30px;
@@ -1144,6 +1153,9 @@ textarea.ac-input:not(:hover, :focus-visible) {
   .ac-brand__initial {
     translate: 0 var(--cap-mid);
   }
+}
+.ac-brand--md .ac-brand__initial {
+  font-size: var(--text-base);
 }
 .ac-brand--sm .ac-brand__initial {
   font-size: 13px;

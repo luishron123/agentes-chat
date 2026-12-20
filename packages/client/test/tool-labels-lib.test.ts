@@ -1,15 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { en as enStrings, resources, STRINGS } from "@agenteschat/i18n";
+import { en as enStrings, ptBR, resources, STRINGS } from "@agenteschat/i18n";
 import { type AppLocale, LOCALE_CODES, localeInfo } from "@agenteschat/i18n/locale";
 import { checkLocale } from "@agenteschat/i18n/testing";
 import i18next, { type TFunction } from "i18next";
 import identical from "../../i18n/test/identical.json";
 import type { Approval } from "../src/index";
+import { toolActivity } from "../src/lib/activity";
 import { approvalDetail } from "../src/lib/approval-review";
 import { actionName, approvalRuleWords, approvalTitle, approveAlwaysWords } from "../src/lib/approval-words";
 import { catalogLabel, labelIsName, toolKey } from "../src/lib/tool-labels";
 import { partsOf, toolName } from "../src/lib/tool-review";
-import { stepLabel, toolLineHint } from "../src/lib/work";
+import { stepLabel, toolHint, toolLineHint } from "../src/lib/work";
 
 const tOf = (lng: string): TFunction => {
   const instance = i18next.createInstance();
@@ -146,6 +147,55 @@ describe("the catalog of tool names", () => {
 });
 
 describe("tool names where people see them", () => {
+  test("coding activity and approvals keep their localized words across connections", () => {
+    const operations = [
+      "coding_projects",
+      "start_coding_task",
+      "coding_task_status",
+      "send_coding_message",
+      "stop_coding_task",
+    ] as const;
+    for (const operation of operations) {
+      const label = ptBR.toolNames.label[operation];
+      const step = (tool: string) => stepLabel(pt, { ...toolActivity(tool), tool }, "pt-BR");
+      for (const [provider, app] of [
+        ["t3", "T3 Code"],
+        ["orca", "Orca"],
+      ] as const) {
+        const tool = `${operation}__${provider}_0123456789abcdef`;
+        expect(catalogLabel(pt, tool)).toBe(label);
+        expect(step(tool)).toBe(step(operation));
+        const activity = toolActivity(tool, app);
+        expect(activity).toEqual({ kind: "consulting", app });
+        expect(toolLineHint(pt, { ...activity, hint: toolHint(tool, activity) })).toBe(label);
+        // A sensitive send keeps the same warning as an unrouted send.
+        const request = approval({
+          tool,
+          connector: provider === "t3" ? "custom:c1" : null,
+          title: `${app} · Cart total`,
+          scope: provider === "t3" ? "custom:c1:write" : "sandbox:run",
+        });
+        expect(approvalTitle(pt, request)).toBe(approvalTitle(pt, { ...request, tool: operation }));
+      }
+    }
+  });
+
+  test("similar names and incomplete routes keep their own identity", () => {
+    for (const tool of [
+      "create_issue__t3_0123456789abcdef",
+      "github_start_coding_task__t3_0123456789abcdef",
+      "start_coding_task__other_0123456789abcdef",
+      "start_coding_task__t3_0123456789abcde",
+      "start_coding_task__t3_0123456789ABCDEF",
+      "start_coding_task__t3_0123456789abcdeg",
+      "start_coding_task__t3_0123456789abcdef_extra",
+    ]) {
+      expect(catalogLabel(pt, tool)).toBeNull();
+      expect(toolActivity(tool).kind).not.toBe("startingTask");
+      expect(toolHint(tool, { kind: "consulting" })).toBe(tool.replace(/_+/g, " "));
+    }
+  });
+
   test("an approval card: a risky kind keeps its own words, and the line under it drops the code name", () => {
     const merge = approval({ detail: "github.merge_pull_request · agentes-chat/app · PR 42" });
     expect(approvalTitle(pt, merge)).toBe("Fazer um merge");

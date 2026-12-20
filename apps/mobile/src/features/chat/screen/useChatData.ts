@@ -38,6 +38,7 @@ import { useOrg } from "@/providers/org";
 import type { ComposerWorking } from "@/ui";
 import { useSetupSteps } from "../../agents/setup/SetupCard";
 import { usePlanHold } from "../../ai/parts";
+import { codingRoot } from "../../coding/logic";
 import { type Directory, useConnection } from "../../shared/hooks";
 import { agentLook } from "../../shared/logic";
 import { ownsIn } from "../../shared/owner";
@@ -185,6 +186,16 @@ export function useChatData({
     }
     return mergeTimeline(gap ? olderPinned : [...olderPinned, ...(top.data ?? [])], []);
   }, [isThread, threadId, top.data, threadMessages.data, olderPinned, gap]);
+  const coding = useMemo(
+    () =>
+      threadId && thread.data?.state === "open" && !thread.isError && !mission
+        ? codingRoot(list, channelId, threadId)
+        : null,
+    [list, channelId, threadId, thread.data?.state, thread.isError, mission],
+  );
+  // Keep the agent's name visible on both its own replies and messages relayed from the connected app.
+  const showAuthors = Boolean(coding) && rowLook.style === "bubbles" && !rowLook.names;
+  const threadLook = useMemo(() => (showAuthors ? { ...rowLook, names: true } : rowLook), [rowLook, showAuthors]);
   // Messages said in the channel itself: a "thinking" row the app guessed hangs off one of them.
   const topIds = useMemo(() => new Set(list.flatMap((m) => (m.threadId ? [] : [m.id]))), [list]);
   // A DM with a person: their face beside my latest message once they read it (live: `channel.read`).
@@ -398,6 +409,7 @@ export function useChatData({
     canStop,
     channel,
     channelThreads,
+    coding,
     consults,
     dm,
     dmAgent,
@@ -433,7 +445,7 @@ export function useChatData({
     rightHand,
     rightHandId,
     roster,
-    rowLook,
+    rowLook: threadLook,
     runs,
     seenBy,
     seenId,

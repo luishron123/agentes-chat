@@ -37,6 +37,7 @@ import {
   managesAgent,
   planKeepsOut,
   seesDetails,
+  startsDm,
   writesDm,
 } from "@agenteschat/client/lib/audience";
 import { agentThinks, runCodeNote } from "@agenteschat/client/lib/brain";
@@ -154,6 +155,7 @@ import { useAgentMailboxes } from "./AgentMailSection";
 import { openAgentTools } from "./AgentToolServersScreen";
 import { useAppLevels } from "./AppLevels";
 import { ApprovalsLevelRow } from "./ApprovalsLevelRow";
+import { CodingSettings } from "./CodingSettings";
 import {
   agoOf,
   byPlaybook,
@@ -818,6 +820,11 @@ function Profile({ id, view }: { id: string; view?: ProfileView | undefined }) {
       {agent ? (
         <View style={styles.apart}>
           <ApprovalsLevelRow agent={agent} />
+        </View>
+      ) : null}
+      {managesAgent(agent) ? (
+        <View style={styles.apart}>
+          <CodingSettings agentId={id} agentName={name} onChat={startsDm(org, agent) ? () => openDm() : undefined} />
         </View>
       ) : null}
       {/* Its voice and how it reacts on camera, where the workspace has calls (ADR 0297). */}

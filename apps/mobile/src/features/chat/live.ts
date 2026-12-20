@@ -379,6 +379,7 @@ function applyToCache(qc: QueryClient, orgId: string, channelId: string, event: 
       // The thread lists, which hold the links under their roots (`linkThreads`): a thread made or opened by a reply
       // changes nothing else here (its root comes as a message of its own).
       void qc.invalidateQueries({ queryKey: keys.threads(orgId) });
+      void qc.invalidateQueries({ queryKey: keys.conversationCoding(orgId, channelId) });
       // Messages left the conversation for a thread or came back (moved, returned, a thread taken apart), or a range's
       // root changed: the message lists read again, and the pins, which list messages wherever they are. The rest under
       // the channel's key (members, roster, questions) is untouched by a thread.

@@ -22504,6 +22504,9 @@
       "provider_timeout": "Brak odpowiedzi od {{provider}} na czas.",
       "provider_unreachable": "Połączenie naszego serwera z {{provider}} się nie powiodło."
     },
+    "continueInThread": "Kontynuuj w wątku",
+    "backToMain": "Kontynuuj na czacie głównym",
+    "moveFailed": "Nie można teraz przenieść tego zadania.",
     "viewQuestion": "Zobacz pytanie",
     "viewApproval": "Zobacz prośbę",
     "openThread": "Otwórz wątek",

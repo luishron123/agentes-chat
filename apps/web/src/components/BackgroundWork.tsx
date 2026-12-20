@@ -5,20 +5,25 @@ import {
   useChannels,
   useRoutineAction,
   useRoutineRun,
+  useSetWorkThread,
   type WorkView,
 } from "@agenteschat/client";
 import { ownsAgentAs } from "@agenteschat/client/lib/agent-owner";
 import { managesAgent } from "@agenteschat/client/lib/audience";
 import { type ConsultPairItem, workPairItem } from "@agenteschat/client/lib/consult-group";
+import { errorText } from "@agenteschat/client/lib/errors";
 import { upperFirst } from "@agenteschat/client/lib/format";
 import { heldBack } from "@agenteschat/client/lib/issues";
 import {
   handedLine,
   handedRows,
+  inWorkThread,
   type WorkTone,
   workDestination,
+  workIsOver,
   workLine,
   workPlanProgress,
+  workThreadAction,
   workWaitsOnPerson,
 } from "@agenteschat/client/lib/long-work";
 import { can } from "@agenteschat/client/lib/permissions";
@@ -186,19 +191,40 @@ export function MessageWorkLine({
   message,
   threaded,
   inThread,
+  readOnly,
 }: {
   message: Message;
   threaded?: boolean;
   inThread?: boolean;
+  readOnly?: boolean;
 }) {
   const work = message.longWork;
   if (!work) return null;
-  return <AnchorLine work={work} threaded={Boolean(threaded)} inThread={Boolean(inThread)} />;
+  return (
+    <AnchorLine
+      work={work}
+      threaded={Boolean(threaded)}
+      inThread={Boolean(inThread)}
+      readOnly={readOnly || !!message.threadId || !!message.meta?.confidential}
+    />
+  );
 }
 
 /** The work below a reply keeps its latest question or update alongside its progress and actions. */
-function AnchorLine({ work, threaded, inThread }: { work: WorkView; threaded: boolean; inThread: boolean }) {
-  const { org } = useOrg();
+function AnchorLine({
+  work,
+  threaded,
+  inThread,
+  readOnly,
+}: {
+  work: WorkView;
+  threaded: boolean;
+  inThread: boolean;
+  readOnly: boolean;
+}) {
+  const { org, me } = useOrg();
+  const toast = useToast();
+  const move = useSetWorkThread(org.id, work.channelId);
   const { i18n } = useTranslation();
   const navigate = useNavigate();
   const actions = useChannelActions();
@@ -206,20 +232,45 @@ function AnchorLine({ work, threaded, inThread }: { work: WorkView; threaded: bo
   const state = handed();
   const destination = workDestination(work, inThread);
   const here = !view.threadId || inThread;
+  const movedAway = !inThread && inWorkThread(work);
+  const destinationChange =
+    !readOnly && actions?.canMoveWork && (inThread ? actions.openMain : actions.openThread)
+      ? workThreadAction(work, me.user.id, inThread)
+      : null;
+  const changePlace = async () => {
+    if (!destinationChange || move.isPending) return;
+    // The live event can regroup the messages and unmount this row before the HTTP response.
+    try {
+      const { work: fresh } = await move.mutateAsync(destinationChange);
+      const target = workDestination(fresh);
+      if (target.threadId) actions?.openThread?.(target.threadId, target.pending ?? undefined);
+      else actions?.openMain?.(target.pending ?? fresh.anchorMessageId);
+    } catch (error) {
+      toast.show(errorText(t, error), "error");
+    }
+  };
   // An inline question already has its full card in this conversation. Keep just one copy of the question.
-  const question = here && destination.pending ? null : (view.question?.text ?? null);
+  const question = movedAway || (here && destination.pending) ? null : (view.question?.text ?? null);
   const ways = [
     here && destination.pending && actions?.jumpTo && (
       <WorkLineAction key="pending" onClick={() => actions.jumpTo?.(destination.pending as string)}>
         {t(destination.label)}
       </WorkLineAction>
     ),
-    !inThread && view.threadId && (!threaded || workWaitsOnPerson(work)) && actions?.openThread && (
-      <WorkLineAction
-        key="thread"
-        onClick={() => actions.openThread?.(view.threadId as string, destination.pending ?? undefined)}
-      >
-        {t("work.openThread")}
+    !inThread &&
+      view.threadId &&
+      (movedAway ? !workIsOver(work) : !threaded || workWaitsOnPerson(work)) &&
+      actions?.openThread && (
+        <WorkLineAction
+          key="thread"
+          onClick={() => actions.openThread?.(view.threadId as string, destination.pending ?? undefined)}
+        >
+          {t("work.openThread")}
+        </WorkLineAction>
+      ),
+    destinationChange && (
+      <WorkLineAction key="move" disabled={move.isPending || stop.isPending} onClick={changePlace}>
+        {t(destinationChange.label)}
       </WorkLineAction>
     ),
     view.task && (
@@ -272,7 +323,7 @@ function AnchorLine({ work, threaded, inThread }: { work: WorkView; threaded: bo
           <p className="work-card__question" title={question}>
             {question}
           </p>
-        ) : view.update ? (
+        ) : !movedAway && view.update ? (
           <p className="work-card__update">{view.update}</p>
         ) : null
       }

@@ -1,4 +1,4 @@
-import type { WorkView } from "@agenteschat/client";
+import type { AgentQuestion, WorkView } from "@agenteschat/client";
 import { ADA_ID, ENG_ID, type FakeState, NOW, withChatPrefs } from "../../test/fake-api";
 import { lineOf } from "./open-page";
 
@@ -87,5 +87,20 @@ export function workConversation(state: FakeState) {
       lastUpdate: { text: "Checking the page sizes.", at: at(1), seq: 1 },
     }),
   );
+  return state;
+}
+
+/** A question moved after it was asked. The main card still opens it, even with a long job title. */
+export function workInThread(state: FakeState) {
+  workConversation(state);
+  const job = state.messages.find((m) => m.id === "schedule")?.longWork;
+  const card = state.messages.find((m) => m.id === "recipients");
+  const question = card?.meta?.question as AgentQuestion | undefined;
+  if (!job || !card || !question) throw new Error("Missing the work and its pending question");
+  job.title = "Print versions for the launch announcement in every language";
+  job.homeThreadId = job.anchorMessageId;
+  job.threadId = job.anchorMessageId;
+  card.threadId = job.anchorMessageId;
+  question.threadId = job.anchorMessageId;
   return state;
 }

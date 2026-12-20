@@ -22442,6 +22442,9 @@
       "provider_timeout": "Ответ от {{provider}} не пришёл вовремя.",
       "provider_unreachable": "Не удалось подключить наш сервер к {{provider}}."
     },
+    "continueInThread": "Продолжить в ветке",
+    "backToMain": "Продолжить в основном чате",
+    "moveFailed": "Сейчас эту задачу переместить не удалось.",
     "viewQuestion": "Посмотреть вопрос",
     "viewApproval": "Посмотреть запрос",
     "openThread": "Открыть ветку",

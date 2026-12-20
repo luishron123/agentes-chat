@@ -6,10 +6,12 @@ import {
   useApi,
   useRoutineAction,
   useRoutineRun,
+  useSetWorkThread,
   type WorkView,
 } from "@agenteschat/client";
 import { managesAgent } from "@agenteschat/client/lib/audience";
 import { type ConsultPairItem, workPairItem } from "@agenteschat/client/lib/consult-group";
+import { errorText } from "@agenteschat/client/lib/errors";
 import { relativeTime, upperFirst } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { handedFinished, heldBack } from "@agenteschat/client/lib/issues";
@@ -17,9 +19,12 @@ import {
   blockedText,
   handedLine,
   handedRows,
+  inWorkThread,
   workDestination,
+  workIsOver,
   workLine,
   workPlanProgress,
+  workThreadAction,
   workWaitsOnPerson,
 } from "@agenteschat/client/lib/long-work";
 import { can } from "@agenteschat/client/lib/permissions";
@@ -27,7 +32,7 @@ import { type RoutineRunRef, routineRunLine } from "@agenteschat/client/lib/rout
 import { isRunAtWork } from "@agenteschat/client/lib/routine-view";
 import { plainWords, talkCardFailedFoot, talkCardWorkFoot, talkStateOfWork } from "@agenteschat/client/lib/talk-line";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useNavigation } from "expo-router";
 import { createContext, type ReactNode, useCallback, useContext, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Alert, Pressable, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle } from "react-native";
@@ -110,6 +115,7 @@ function Line({
   onSee,
   below,
   inUpdatesThread,
+  changePlace,
   handed: asHanded,
 }: {
   work: WorkView;
@@ -118,6 +124,7 @@ function Line({
   onSee?: () => void;
   below?: ReactNode;
   inUpdatesThread?: boolean;
+  changePlace?: ReactNode;
   /** Under the reply that handed it: "Handed to Atlas · working on it · step 3 of 5 · 2 min", Stop or the result. */
   handed?: boolean;
 }) {
@@ -150,7 +157,7 @@ function Line({
   if (onThread)
     all.push({
       key: "thread",
-      rank: destination.pending ? 1 : 3,
+      rank: destination.pending || inWorkThread(work) ? 1 : 3,
       label: t(destination.label),
       onPress: () => {
         if (inBody && pendingHere && jump?.(pendingHere)) return;
@@ -239,7 +246,17 @@ function Line({
       handedTo: h ? line.agentName : null,
       pendingHere: Boolean(pendingHere),
     });
-    return <WorkBubble title={title} state={state.state} after={after} go={go} halt={halt} detail={detail} />;
+    return (
+      <WorkBubble
+        title={title}
+        state={state.state}
+        after={after}
+        go={go}
+        halt={halt}
+        detail={!inUpdatesThread && inWorkThread(work) ? null : detail}
+        changePlace={changePlace}
+      />
+    );
   }
   return (
     <View style={[styles.card, surface]} accessibilityRole="summary">
@@ -291,12 +308,14 @@ function WorkBubble({
   go,
   halt,
   detail,
+  changePlace,
 }: {
   title: string;
   state: string;
   after: string;
   go?: WorkAction;
   halt?: WorkAction;
+  changePlace?: ReactNode;
   detail?: { text: string; asks: boolean } | null;
 }) {
   const c = useColors();
@@ -315,51 +334,62 @@ function WorkBubble({
     <View style={cardTop}>
       {card.face}
       <View style={frame}>
-        <Pressable
-          onPress={go?.onPress}
-          disabled={!go}
-          accessibilityRole={go ? "button" : "summary"}
-          accessibilityHint={go && !after.includes(go.label) ? go.label : undefined}
-          style={({ pressed }) => [
-            styles.handedWords,
-            {
-              paddingLeft: edges.x,
-              paddingRight: halt ? SPACE[1] : edges.x,
-              paddingTop: top.title,
-              paddingBottom: edges.y,
-            },
-            pressed && go && styles.pressed,
-          ]}
-        >
-          <View style={styles.handedTitle}>
-            <Text variant="cardTitle" style={[styles.workTitle, titleSize]} maxFontSizeMultiplier={CHAT_TEXT_MAX_SCALE}>
-              {title}
-            </Text>
-            {go && !halt ? (
-              <View style={[styles.workChevron, { height: lineHeight }]}>
-                <Icon name="right" size={16} color={c.faint} />
-              </View>
-            ) : null}
-          </View>
-          <Text
-            variant="footnote"
-            tone="muted"
-            style={text && chatQuietOf(text)}
-            maxFontSizeMultiplier={CHAT_TEXT_MAX_SCALE}
+        <View style={styles.handedWords}>
+          <Pressable
+            onPress={go?.onPress}
+            disabled={!go}
+            accessibilityRole={go ? "button" : "summary"}
+            accessibilityHint={go && !after.includes(go.label) ? go.label : undefined}
+            style={({ pressed }) => [
+              styles.workInfo,
+              {
+                paddingLeft: edges.x,
+                paddingRight: halt ? SPACE[1] : edges.x,
+                paddingTop: top.title,
+                paddingBottom: changePlace ? 0 : edges.y,
+              },
+              pressed && go && styles.pressed,
+            ]}
           >
-            {summary}
-          </Text>
-          {detail ? (
+            <View style={styles.handedTitle}>
+              <Text
+                variant="cardTitle"
+                style={[styles.workTitle, titleSize]}
+                maxFontSizeMultiplier={CHAT_TEXT_MAX_SCALE}
+              >
+                {title}
+              </Text>
+              {go && !halt ? (
+                <View style={[styles.workChevron, { height: lineHeight }]}>
+                  <Icon name="right" size={16} color={c.faint} />
+                </View>
+              ) : null}
+            </View>
             <Text
-              variant="small"
-              tone={detail.asks ? "ink" : "ink2"}
+              variant="footnote"
+              tone="muted"
               style={text && chatQuietOf(text)}
               maxFontSizeMultiplier={CHAT_TEXT_MAX_SCALE}
             >
-              {detail.text}
+              {summary}
             </Text>
+            {detail ? (
+              <Text
+                variant="small"
+                tone={detail.asks ? "ink" : "ink2"}
+                style={text && chatQuietOf(text)}
+                maxFontSizeMultiplier={CHAT_TEXT_MAX_SCALE}
+              >
+                {detail.text}
+              </Text>
+            ) : null}
+          </Pressable>
+          {changePlace ? (
+            <View style={{ paddingHorizontal: edges.x, paddingBottom: SPACE[1], alignItems: "flex-start" }}>
+              {changePlace}
+            </View>
           ) : null}
-        </Pressable>
+        </View>
         {halt ? (
           <View style={[styles.workStop, { marginTop: top.stop }]}>
             <IconButton icon="stop" small label={halt.label} disabled={halt.disabled} onPress={halt.onPress} />
@@ -467,14 +497,64 @@ function Action({ action: a }: { action: WorkAction }) {
  * root whose thread link shows (`threaded`), unless it waits on someone, nor inside that thread, where its updates
  * are the messages under it and the line doesn't repeat the last one.
  */
-export function MessageWorkLine({ message, threaded }: { message: Message; threaded?: boolean }) {
+export function MessageWorkLine({
+  message,
+  threaded,
+  canMove,
+}: {
+  message: Message;
+  threaded?: boolean;
+  canMove: boolean;
+}) {
   const { thread } = useLocalSearchParams<{ thread?: string }>();
+  const me = useRowMeId();
+  const { t } = useTranslation();
+  const toast = useToast();
+  const navigation = useNavigation();
+  const move = useSetWorkThread(useOrgId(), message.channelId);
   const work = message.longWork;
   if (!work) return null;
   const inside = Boolean(work.threadId && thread === work.threadId);
-  const hidden = work.threadId && !inside ? threaded && !workWaitsOnPerson(work) : !workDestination(work).pending;
+  const change =
+    canMove && !message.threadId && !message.meta?.confidential && (!thread || inside)
+      ? workThreadAction(work, me, inside)
+      : null;
+  const hidden =
+    work.threadId && !inside
+      ? inWorkThread(work)
+        ? workIsOver(work)
+        : threaded && !workWaitsOnPerson(work)
+      : !workDestination(work).pending;
+  const changePlace = async () => {
+    if (move.isPending || !change) return;
+    // A live move can unmount the row. Still follow the work unless the person left the screen.
+    try {
+      const { work: fresh } = await move.mutateAsync(change);
+      if (!navigation.isFocused()) return;
+      if (fresh.threadId) router.push(workHref(fresh));
+      else router.dismissTo(workHref(fresh));
+    } catch (error) {
+      toast({ title: errorText(t, error), icon: "x" });
+    }
+  };
   return (
-    <Line work={work} inUpdatesThread={inside} onThread={hidden ? undefined : () => router.push(workHref(work))} />
+    <Line
+      work={work}
+      inUpdatesThread={inside}
+      onThread={hidden ? undefined : () => router.push(workHref(work))}
+      changePlace={
+        change ? (
+          <Button
+            variant="text"
+            size="sm"
+            label={t(change.label)}
+            onPress={changePlace}
+            loading={move.isPending}
+            wrap
+          />
+        ) : null
+      }
+    />
   );
 }
 
@@ -684,6 +764,7 @@ const styles = StyleSheet.create({
   // The shared frame owns the edge. Give the words all the room that remains next to Stop.
   handed: { alignSelf: "flex-start", maxWidth: "100%", flexDirection: "row", alignItems: "flex-start" },
   handedWords: { flexShrink: 1, flexGrow: 1, minWidth: 0, gap: SPACE[1] },
+  workInfo: { gap: SPACE[1] },
   handedTitle: { flexDirection: "row", gap: SPACE[2], alignItems: "flex-start" },
   workTitle: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
   workChevron: { justifyContent: "center" },

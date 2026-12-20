@@ -289,6 +289,7 @@ import type {
   ToolDecision,
   UnreadEvent,
   UsageOverviewPeriod,
+  WaitingList,
   WebhookProvider,
   WebhookSetup,
   WifiPairing,
@@ -5934,6 +5935,74 @@ export function withHandedWork(list: Message[], work: WorkView): Message[] {
   const last = list.findLastIndex((m) => m && m.agentRunId === work.askerRunId);
   if (last < 0) return list;
   return list.map((m, i) => (i === last ? { ...m, handedWorks: [...(m.handedWorks ?? []), work] } : m));
+}
+
+/**
+ * A move is already committed. Drop the old rows before saving another local snapshot and retarget
+ * the composer's links before opening the new conversation, even on a slow connection. Refetch the
+ * destination normally so it never starts with an incomplete thread.
+ */
+export function cacheMovedMessages(
+  qc: QueryClient,
+  orgId: string,
+  channelId: string,
+  root: string,
+  inThread: boolean,
+  ids?: string[],
+) {
+  if (!ids?.length) return;
+  const key = inThread ? keys.messages(orgId, channelId) : keys.thread(orgId, channelId, root);
+  const moved = new Set(ids);
+  qc.setQueryData<Message[]>(key, (list) =>
+    list?.some((m) => moved.has(m.id)) ? list.filter((m) => !moved.has(m.id)) : undefined,
+  );
+  const to = inThread ? root : null;
+  qc.setQueryData<WaitingList>(keys.waiting(orgId), (list) => {
+    if (!list) return;
+    const items = list.items.map((item) => {
+      const { source } = item;
+      if (
+        (source.channelId ?? source.dmId) !== channelId ||
+        !source.messageId ||
+        !moved.has(source.messageId) ||
+        (source.threadId ?? null) === to
+      )
+        return item;
+      return { ...item, source: { ...source, threadId: to ?? undefined } };
+    });
+    return items.some((item, i) => item !== list.items[i]) ? { ...list, items } : undefined;
+  });
+  qc.setQueryData<Approval[]>(keys.approvals(orgId), (list) => {
+    if (!list) return;
+    const items = list.map((a) =>
+      a.status === "pending" && a.channelId === channelId && a.messageId && moved.has(a.messageId) && a.threadId !== to
+        ? { ...a, threadId: to }
+        : a,
+    );
+    return items.some((a, i) => a !== list[i]) ? items : undefined;
+  });
+}
+
+/** Set an explicit destination. An open card moves between two lists and keeps the same message id. */
+export function useSetWorkThread(orgId: string, channelId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ runId, inThread }: { runId: string; inThread: boolean }) =>
+      api.agents.setWorkThread(orgId, runId, inThread),
+    onSuccess: ({ work, messageIds }, { inThread }) => {
+      cacheMovedMessages(qc, orgId, channelId, work.anchorMessageId, inThread, messageIds);
+      cacheMessageWork(qc, orgId, channelId, work);
+    },
+    onSettled: () => {
+      // A stale button can also mean that a different device already moved or finished this job.
+      void qc.invalidateQueries({ queryKey: ["org", orgId, "channel", channelId] });
+      void qc.invalidateQueries({ queryKey: keys.threads(orgId) });
+      void qc.invalidateQueries({ queryKey: keys.notifications(orgId) });
+      void qc.invalidateQueries({ queryKey: keys.approvals(orgId) });
+    },
+    meta: { silent: true },
+  });
 }
 
 /** A long work changed (`agent.work`, ADR 0121): its anchor's cached message carries the new view. */

@@ -1,5 +1,5 @@
 /**
- * bun run --cwd apps/web build && bun run check:work-conversation [--shots <dir>] [--safety-net | --recent-update]
+ * bun run --cwd apps/web build && bun run check:work-conversation [--shots <dir>] [--safety-net | --recent-update | --transfer]
  * The two real-time tests cover an idle run and a run that speaks just before the original deadline.
  * Chromium, the built app, the actual HTTP and WebSocket server, workers and a disposable PostgreSQL database.
  */
@@ -25,6 +25,7 @@ const web = join(import.meta.dir, "../apps/web/dist");
 assert(await Bun.file(join(web, "index.html")).exists(), "Build apps/web first");
 const shots = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : undefined;
 // The real timer runs separately so each suite gets the browser watchdog's full ten minutes.
+const transferOnly = process.argv.includes("--transfer");
 const recentUpdate = process.argv.includes("--recent-update");
 const realTimer = recentUpdate || process.argv.includes("--safety-net");
 // The wall-clock checks can run alongside each other and the interaction suite.
@@ -33,7 +34,23 @@ const origin = `http://localhost:${port}`;
 type Fixture = Awaited<ReturnType<typeof workConversation>>;
 type Tab = Awaited<ReturnType<typeof openTab>>;
 
-async function exercise(f: Fixture, tab: Tab, size: string) {
+function slowReplies() {
+  const read = Promise.withResolvers<void>();
+  let pending = false;
+  return {
+    async hold(req: Request) {
+      const url = new URL(req.url);
+      if (url.pathname.endsWith("/messages") && url.searchParams.has("threadId")) {
+        pending = true;
+        await read.promise;
+      }
+    },
+    pending: () => pending,
+    release: read.resolve,
+  };
+}
+
+async function exercise(f: Fixture, tab: Tab, size: string, firstRead: ReturnType<typeof slowReplies>) {
   const { script, rows, jobs, drain, dm, channelId, orgId, agentId } = f;
   const root = `${origin}/org/${orgId}`;
   const url = `${root}/dm/agent/${agentId}`;
@@ -63,7 +80,7 @@ async function exercise(f: Fixture, tab: Tab, size: string) {
     await wait(`missing text '${s}'`, () => text(s));
     await tab.settle();
   };
-  const click = async (selector: string, label = "") => {
+  const press = async (selector: string, label = "") => {
     const clicked = await tab.run<boolean>(`(() => {
       const el=[...document.querySelectorAll(${JSON.stringify(selector)})].find(b=>!b.disabled && b.getClientRects().length && b.innerText.includes(${JSON.stringify(label)}));
       if (!el) return false;
@@ -72,6 +89,9 @@ async function exercise(f: Fixture, tab: Tab, size: string) {
       return true;
     })()`);
     assert(clicked, `no visible button: ${selector} '${label}'`);
+  };
+  const click = async (selector: string, label = "") => {
+    await press(selector, label);
     await tab.settle();
   };
   const type = async (body: string, id = dm, scope = "") => {
@@ -112,6 +132,158 @@ async function exercise(f: Fixture, tab: Tab, size: string) {
     assert.equal(await count(".thread-line, .thread-panel"), 0);
     assert.equal(await tab.run("document.documentElement.scrollWidth <= innerWidth"), true, "horizontal overflow");
   };
+
+  const transfer = async () => {
+    step("DM · move a live question to a thread, then bring it back without restarting the job", 65_000);
+    await open();
+    const question = "Qual o destino do material impresso?";
+    const title = "Os cartazes para o evento";
+    script(begin(title), ask(question, ["Recepção", "Auditório"]));
+    await type("Prepara os cartazes do nosso evento");
+    await drain();
+    await shown(question);
+    const work = (await jobs()).find((job) => job.title === title);
+    const card = (await rows(dm)).find((m) => m.body === question);
+    assert(work && card);
+    const anchor = work.anchorMessageId;
+    const controls = `[data-message-id="${anchor}"] .work-card button`;
+    const askCard = `[data-message-id="${card.id}"]`;
+    const cardPlace = async () => (await rows(dm)).find((m) => m.id === card.id)?.threadId;
+    const threadCard = `.thread-panel ${askCard}`;
+    assert.equal(await cardPlace(), null);
+    await assertSingle(card.id);
+    await shot("15-move-offer");
+    const observer = await openTab(browser, size === "desktop" ? SIZES[1] : SIZES[0], { origin, cookies: f.cookie });
+    try {
+      await observer.navigate(url);
+      await observer.settle();
+      const checkOther = async (moved: boolean) => {
+        const label = moved ? "Abrir thread" : "Continuar em uma thread";
+        await wait("the other screen lost the card or opened the thread on its own", () =>
+          observer.run<boolean>(`!document.querySelector(".thread-panel") &&
+            document.querySelectorAll('${askCard}').length === ${moved ? 0 : 1} &&
+            [...document.querySelectorAll('${controls}')].some(button => button.innerText.trim() === ${JSON.stringify(label)})`),
+        );
+      };
+      await checkOther(false);
+      // Hold the actual reply request while the new composer is on screen. The inbox can still
+      // have the DM link, but the question is about to appear in this thread.
+      try {
+        await press(controls, "Continuar em uma thread");
+        await wait(
+          "the thread never started loading",
+          async () => firstRead.pending() && (await count(".thread-panel .ac-composer textarea")) === 1,
+        );
+        assert.equal(await count(threadCard), 0);
+        assert.equal(await count('.thread-panel [data-ask="true"]'), 0, "a shortcut appeared before the card loaded");
+        await shot("15-loading");
+      } finally {
+        firstRead.release();
+      }
+      await tab.settle();
+      await wait("the thread did not open at its question", async () => (await count(threadCard)) === 1);
+      await shown("Continuar no chat principal");
+      await wait("the main timeline still has the question", async () => (await count(askCard)) === 1);
+      assert.equal(await cardPlace(), anchor);
+      assert.equal(await count(`[data-message-id="${anchor}"] .work-card__question`), 0);
+      assert.equal(await tab.run("document.documentElement.scrollWidth <= innerWidth"), true);
+      await checkOther(true);
+      await shot("15-moved");
+      await click(`.thread-panel ${controls}`, "Continuar no chat principal");
+      await wait("did not return to the original chat", async () => (await count(".thread-panel")) === 0);
+      await shown(question);
+      await assertSingle(card.id);
+      assert.equal(await cardPlace(), null);
+      const threads = await f.read<{ threads: { id: string }[] }>("/threads");
+      assert(!threads.threads.some((entry) => entry.id === anchor), "returning left an empty thread in the list");
+      await checkOther(false);
+      await shot("15-back");
+    } finally {
+      await observer.close();
+    }
+    step("DM · reopen the selected thread after reload and deliver the answer there only");
+    await click(controls, "Continuar em uma thread");
+    await wait("question missing after the second move", async () => (await count(threadCard)) === 1);
+    await open();
+    await wait("card missing after reload", async () => (await count(controls)) > 0);
+    assert.equal(await count(askCard), 0);
+    assert.equal(await text(question), false, "the main composer repeats the moved question");
+    await shot("15-main");
+    await click(controls, "Abrir thread");
+    await wait("moved question missing after reload", async () => (await count(threadCard)) === 1);
+    const report = "Os cartazes foram preparados para o auditório.";
+    script(say(report));
+    await click(`${threadCard} .rq__choice`, "Auditório");
+    await drain();
+    await shown(report);
+    const reports = (await rows(dm)).filter((m) => m.body === report);
+    assert.equal(reports.length, 1);
+    const [delivery] = reports;
+    assert(delivery);
+    assert.equal(delivery.threadId, anchor);
+    assert.equal(delivery.agentRunId, card.agentRunId);
+    assert.equal((await jobs()).filter((job) => job.id === work.id && job.status === "done").length, 1);
+    assert.equal(await count(`.thread-panel [data-message-id="${delivery.id}"]`), 1);
+    await shot("15-finished");
+    await open();
+    assert.equal(await count(`[data-message-id="${delivery.id}"]`), 0);
+    await click(controls, "Ver resultado");
+    await shown(report);
+    await assertSingle(delivery.id);
+
+    step("Channel · move the job before its first reply, bring an approval back and approve just once", 65_000);
+    await open(`${root}/c/${channelId}`);
+    const held = Promise.withResolvers<void>();
+    const action = "A publicação dos horários";
+    const executions = f.executed.length;
+    script(begin(action), { ...publish(), chunks: [""], hold: held.promise });
+    await type("@dev publica os horários das palestras quando eu aprovar", channelId);
+    const pending = drain();
+    try {
+      await wait("provider did not start the work", async () => f.remaining() === 0);
+      await shown("Continuar em uma thread");
+      const job = (await jobs()).find((j) => j.title === action);
+      assert(job);
+      const button = `[data-message-id="${job.anchorMessageId}"] .work-card button`;
+      await click(button, "Continuar em uma thread");
+      await shown("Continuar no chat principal");
+      assert.equal((await rows(channelId)).filter((m) => m.threadId === job.anchorMessageId).length, 0);
+      await shot("16-no-reply-yet");
+    } finally {
+      held.resolve();
+      await pending;
+    }
+    await drain();
+    const job = (await jobs()).find((j) => j.title === action);
+    assert(job);
+    const request = (await rows(channelId)).find((m) => m.threadId === job.anchorMessageId && m.meta.approvalId);
+    assert(request);
+    const approve = `[data-approve="${request.meta.approvalId}"]`;
+    await wait("approval missing in the thread", async () => (await count(`.thread-panel ${approve}`)) === 1);
+    await assertSingle(request.id);
+    assert.equal(f.executed.length, executions);
+    await shot("16-approval");
+    await click(".thread-panel .work-card button", "Continuar no chat principal");
+    await wait(
+      "approval did not follow the job back",
+      async () => (await count(".thread-panel")) === 0 && (await count(approve)) === 1,
+    );
+    await assertSingle(request.id);
+    assert.equal((await rows(channelId)).find((m) => m.id === request.id)?.threadId, null);
+    assert.equal(f.executed.length, executions);
+    const confirmed = "Os horários das palestras foram publicados.";
+    script(say(confirmed));
+    await click(approve);
+    await drain();
+    await shown(confirmed);
+    const published = (await rows(channelId)).filter((m) => m.body === confirmed);
+    assert.equal(published.length, 1);
+    assert.equal(published[0]?.threadId, null);
+    assert.equal(published[0]?.agentRunId, request.agentRunId);
+    assert.equal(f.executed.length, executions + 1);
+    await shot("16-approved");
+  };
+  if (transferOnly) return transfer();
 
   // Exercise the production timer without editing a clock or database timestamps. One viewport is sufficient.
   if (realTimer) {
@@ -934,20 +1106,28 @@ const browser = await launch(findChrome(), profile);
 try {
   for (const size of realTimer ? SIZES.slice(0, 1) : SIZES) {
     const f = await workConversation(origin, web);
+    const replies = slowReplies();
     const server = Bun.serve({
       port,
       hostname: "127.0.0.1",
-      fetch: (req, srv) => f.t.realtime.fetch(req, srv, (r) => f.t.app.fetch(r)),
+      fetch: (req, srv) =>
+        f.t.realtime.fetch(req, srv, async (r) => {
+          if (transferOnly) await replies.hold(r);
+          return f.t.app.fetch(r);
+        }),
       websocket: f.t.realtime.websocket,
     });
     try {
       const tab = await openTab(browser, size, { origin, cookies: f.cookie });
       try {
-        await tab.guard(exercise(f, tab, size.name));
+        await tab.guard(exercise(f, tab, size.name, replies));
       } catch (error) {
         // A stalled renderer may not answer the capture either. Keep the original failure.
         if (shots)
-          await Promise.race([tab.shot(join(shots, `${size.name}-failure.png`)).catch(() => {}), Bun.sleep(4_000)]);
+          await Promise.race([
+            tab.shot(join(shots, `${size.name}-${transferOnly ? "transfer-" : ""}failure.png`)).catch(() => {}),
+            Bun.sleep(4_000),
+          ]);
         throw error;
       } finally {
         await tab.close();

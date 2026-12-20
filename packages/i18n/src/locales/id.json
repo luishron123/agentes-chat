@@ -20546,6 +20546,9 @@
       "provider_timeout": "Tidak ada jawaban dari {{provider}} tepat waktu.",
       "provider_unreachable": "Koneksi dari server kami ke {{provider}} gagal."
     },
+    "continueInThread": "Lanjutkan di utas",
+    "backToMain": "Lanjutkan di obrolan utama",
+    "moveFailed": "Tugas ini belum bisa dipindahkan.",
     "viewQuestion": "Lihat pertanyaan",
     "viewApproval": "Lihat permintaan",
     "openThread": "Buka utas",

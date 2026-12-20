@@ -153,8 +153,11 @@ import { useHeldWhile } from "@agenteschat/client/lib/hold";
 import { issueTakenOf, issueWorkOf, taskConversationOf } from "@agenteschat/client/lib/issues";
 import {
   handedReportsShown,
+  inWorkThread,
   questionWorkTitle,
   replyToWorkHere,
+  visibleRequestIds,
+  withoutMovedRequests,
   workAnchorBody,
   workContinuable,
   workFailuresShown,
@@ -631,6 +634,8 @@ export interface DmSideControl {
 
 /** Header and empty state of a channel, or of a DM (same layout). */
 export interface ChannelChrome {
+  /** A panel can reveal the original chat without opening a second copy of it. */
+  onSeeInChannel?: (messageId: string, channelId: string) => boolean;
   /** A page's own header; a function gets the header search's way into its results and the sidebar (a DM's). */
   header?:
     | ReactNode
@@ -1725,7 +1730,7 @@ function ChannelView({
   // The channel's messages: only what was said in the channel (agents asked there answer there).
   const channelList = useMemo(() => {
     if (thread) return null;
-    const top = gap ? older : mergeTimeline([...above, ...(channelMessages.data ?? [])], []);
+    const top = withoutMovedRequests(gap ? older : mergeTimeline([...above, ...(channelMessages.data ?? [])], []));
     const hidden = hiddenByThreads(threadList, top);
     // My replies from the panel wait in the channel's page until sent: they belong to the thread.
     const visible = top.filter((m) => !m.threadId && !hidden(m));
@@ -2362,19 +2367,6 @@ function ChannelView({
     letGo();
     showRequest(scroller.current, id, !reducedMotion);
   };
-  // Requests without a loaded card, here or from an agent in this conversation (ADR 0172).
-  const loadedIds = useMemo(
-    () => new Set(timeline.flatMap((i) => (i.kind === "message" ? [i.message.id] : []))),
-    [timeline],
-  );
-  const { waitingHere, waitingOnMe, approvalsAway } = useConversationWaits(org.id, {
-    channelId: channel.id,
-    threadId: thread?.id ?? null,
-    thread,
-    members: members.data,
-    dmAgentId: chrome?.dmAgentId ?? (dmRead?.with.type === "agent" ? dmRead.with.id : undefined),
-    loaded: loadedIds,
-  });
   const openNotification = useNotificationOpener();
   const seeWaiting = (item: WaitingItem) => {
     const { messageId, threadId, channelId } = item.source;
@@ -2607,6 +2599,20 @@ function ChannelView({
   // skeleton, then show landed at it, never first somewhere else to jump from. A jump from here keeps them.
   const seeking = serverRead && !focusDone && !found && !jumping.current;
   const rowsReady = serverRead && !repliesPending && !introPending && !seeking;
+  // Requests without a loaded card, here or from an agent in this conversation (ADR 0172).
+  const loadedIds = useMemo(
+    () => new Set(timeline.flatMap((i) => (i.kind === "message" ? visibleRequestIds(i.message, !!thread) : []))),
+    [timeline, thread],
+  );
+  const { waitingHere, waitingOnMe, approvalsAway } = useConversationWaits(org.id, {
+    channelId: channel.id,
+    threadId: thread?.id ?? null,
+    thread,
+    members: members.data,
+    dmAgentId: chrome?.dmAgentId ?? (dmRead?.with.type === "agent" ? dmRead.with.id : undefined),
+    loaded: loadedIds,
+    loading: !rowsReady && !messages.isError,
+  });
   // A conversation opening at its end draws its last rows (`firstTimelineRow`), and those above only as the person
   // scrolls up to them, `REVEAL_ROWS` at a time (`revealAbove`): a hundred rows drawn at once held the page still, and a
   // conversation kept in the background (`ConversationOutlet`) runs the effects of every row it drew each time it shows
@@ -3209,6 +3215,7 @@ function ChannelView({
   // in the composer must not redraw every message); each call reaches this render's handlers.
   const latestActions = useRef<Required<ChannelActions>>(null as never);
   latestActions.current = {
+    canMoveWork: canAttach,
     insertMention: (handle) => {
       setDraft((d) => `${d.trim() ? `${d.trim()} ` : ""}@${handle} `);
       composer.current?.focus();
@@ -3294,6 +3301,14 @@ function ChannelView({
       setSearchOpen(false);
       setPanel({ id, reply: false, focus });
     },
+    openMain: (messageId) => {
+      if (chrome?.onSeeInChannel?.(messageId, channel.id)) return;
+      void navigateTo({
+        to: "/org/$orgId/c/$channelId",
+        params: { orgId: org.id, channelId: channel.id },
+        search: { m: messageId },
+      });
+    },
     openConsultation: (id, group) => setConsult({ id, group }),
     seeRequest: (id) => seeAsk(id),
     requestCorrection: (message, text) => {
@@ -3336,6 +3351,8 @@ function ChannelView({
       replyHere: !extraReplies || inThread || !writes ? undefined : (message) => now().replyHere(message),
       // A thread view has no panel: its links go to the thread's page.
       openThread: inThread ? undefined : (id, focus) => now().openThread(id, focus),
+      canMoveWork: now().canMoveWork,
+      openMain: inThread ? (id) => now().openMain(id) : undefined,
       openConsultation: (id, group) => now().openConsultation(id, group),
       seeRequest: (id) => now().seeRequest(id),
       requestCorrection: (message, text) => now().requestCorrection(message, text),
@@ -6322,6 +6339,7 @@ export const TimelineMessage = memo(function TimelineMessage({
                 <MessageWorkLine
                   message={m}
                   threaded={Boolean(threadLine)}
+                  readOnly={readOnly}
                   inThread={!inChannel && (m.threadId ?? m.id) === m.longWork.threadId}
                 />
               )}
@@ -6332,7 +6350,7 @@ export const TimelineMessage = memo(function TimelineMessage({
               {!m.local && !readOnly && <MessageReactions reactions={reactions} />}
               {/* A "Responder" thread went on from here: its line (opens the panel). */}
               {acknowledgement && inChannel && codingEntry}
-              {threadLine && !talkFile && !coding && (
+              {threadLine && !talkFile && !coding && (!inWorkThread(m.longWork) || workOver) && (
                 <ThreadReplyLine thread={threadLine.thread} count={threadLine.count} />
               )}
               {/* Its agents answer in its thread (ADR 0214) and no reply is there yet: who is replying. */}

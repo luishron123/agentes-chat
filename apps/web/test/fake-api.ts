@@ -4127,6 +4127,26 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
         log("agents.continueRun", orgId, runId);
         return { runId: `${runId}-continued` };
       },
+      setWorkThread: async (orgId, runId, inThread) => {
+        log("agents.setWorkThread", orgId, runId, inThread);
+        const anchor = state.messages.find((m) => m.longWork?.runId === runId);
+        const work = anchor?.longWork;
+        if (!anchor || !work) throw new Error("No job");
+        const threadId = inThread ? anchor.id : null;
+        const fresh = { ...work, threadId, homeThreadId: threadId };
+        anchor.longWork = fresh;
+        const messageIds: string[] = [];
+        for (const message of state.messages) {
+          if (message.id === work.question?.messageId || message.id === work.approval?.messageId) {
+            messageIds.push(message.id);
+            message.threadId = threadId;
+            const question = message.meta?.question as AgentQuestion | undefined;
+            if (question) question.threadId = threadId;
+          }
+        }
+        if (inThread) await state.openThread?.(orgId, anchor.id, new Date().toISOString());
+        return { work: fresh, messageIds };
+      },
       activeRuns: async (_orgId, channelId) => {
         log("agents.activeRuns", channelId);
         return state.activeRuns ? (state.activeRuns[channelId] ?? []) : null;

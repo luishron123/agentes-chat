@@ -583,6 +583,7 @@ import {
 import { recordWikiReads, retrieveWikiForRun } from "./wiki";
 import { RESTRICTED_HERE, sendHeldToDm } from "./wiki-dm";
 import { withWikiLinks } from "./wiki-links";
+import { lockWorkPlace } from "./work-thread";
 import { autoMovedNote, queuedNote, workMayStart, workStartsNote } from "./work-tools";
 import {
   dropWorkNotices,
@@ -2986,6 +2987,10 @@ async function executeRunInner(
     // The caller read where the run answers before its last tool call may have moved it.
     followThread();
     if (ctx.confidential && threadId === null) threadId = replyThreadId;
+    if (run.workId && !ctx.confidential) {
+      const place = await lockWorkPlace(tx, run);
+      if (place) threadId = place.threadId;
+    }
     const tagged = report && !note ? { routine: report } : {};
     const said = note ? body : await publishable(tx, threadId, body);
     // Team actions (ADR 0064): what the run didn't repeat because the team already did it rides on its reply.

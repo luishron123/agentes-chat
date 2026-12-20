@@ -286,6 +286,10 @@ jobs:
         if: (success() || failure()) && steps.build.outcome == 'success'
         timeout-minutes: 12
         run: bun run check:work-conversation --shots work-conversation-shots
+      - name: Move background work into a thread and back (DM and channel)
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        timeout-minutes: 5
+        run: bun run check:work-conversation --transfer --shots work-conversation-shots
       # A schema change without its migration fails here (drizzle-kit only diffs, no database). The
       # timeout covers drizzle-kit asking whether a column was renamed, which it can't in CI.
       - name: Migrations are up to date with the schema

@@ -1197,7 +1197,8 @@ function threadWork(r: Pick<ThreadSqlRow, "needs_you" | "needs_you_since" | "wor
  * Threads of the channels the actor reads (members only, like the channel's
  * messages; DMs: its participants), built from the messages that have
  * replies plus the `threads` rows (a thread made from a range may have no
- * reply yet). Most recent activity first, paginated by a cursor.
+ * reply yet) and live jobs explicitly moved into their card's thread (ADR 0121).
+ * Most recent activity first, paginated by a cursor.
  *
  * Unread: replies after my read of the thread, or my joining its channel (`unreadReplySql`).
  */
@@ -1260,11 +1261,19 @@ async function queryThreads(
         select t.root_message_id from ${threads} t
         where t.org_id = ${orgId}::uuid and t.channel_id in (select id from visible)
           ${input.rootId ? sql`and t.root_message_id = ${input.rootId}::uuid` : sql``}
+        union
+        select w.anchor_message_id from ${schema.agentWorks} w
+        where w.org_id = ${orgId}::uuid and w.channel_id in (select id from visible)
+          and w.status in ('queued', 'live') and w.home_thread_id = w.anchor_message_id
+          ${input.rootId ? sql`and w.anchor_message_id = ${input.rootId}::uuid` : sql``}
       ), listed as (
         select root.id, root.channel_id, v.name as channel_name, v.kind as channel_kind, v.joined_at, root.created_at,
           root.body, root.meta as root_meta, root.author_type, root.author_user_id, root.author_agent_id,
           coalesce(r.reply_count, 0) as reply_count, coalesce(r.last_at, root.created_at) as last_at,
-          t.title, coalesce(t.state, 'open') as state, t.opened_by_reply_at, t.created_by, t.closed_by, t.closed_at,
+          coalesce(t.title, case when root.meta->'longWork' is not null then
+            (select nullif(w.title, '') from ${schema.agentWorks} w
+              where w.org_id = ${orgId}::uuid and w.channel_id = root.channel_id and w.anchor_message_id = root.id
+                and w.home_thread_id = root.id) end) as title, coalesce(t.state, 'open') as state, t.opened_by_reply_at, t.created_by, t.closed_by, t.closed_at,
           t.archived_by, t.archived_at, t.context_channel_id, t.context_first_message_id,
           t.context_last_message_id, t.context_excluded_message_ids, t.context_moved,
           case when t.context_first_at is null then null else (

@@ -21850,6 +21850,9 @@
       "provider_timeout": "Nessuna risposta in tempo da {{provider}}.",
       "provider_unreachable": "La connessione dal nostro server a {{provider}} non è riuscita."
     },
+    "continueInThread": "Continua in un thread",
+    "backToMain": "Continua nella chat principale",
+    "moveFailed": "Al momento non è possibile spostare questa attività.",
     "viewQuestion": "Vedi la domanda",
     "viewApproval": "Vedi la richiesta",
     "openThread": "Apri thread",

@@ -20552,6 +20552,9 @@
       "provider_timeout": "{{provider}} 没有及时响应。",
       "provider_unreachable": "我们的服务器连接 {{provider}} 失败。"
     },
+    "continueInThread": "在话题中继续",
+    "backToMain": "在主聊天中继续",
+    "moveFailed": "暂时无法移动此任务。",
     "viewQuestion": "查看问题",
     "viewApproval": "查看请求",
     "openThread": "打开话题",

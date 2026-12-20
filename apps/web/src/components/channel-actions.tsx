@@ -40,6 +40,10 @@ export interface ChannelActions {
    * `focusMessageId`, it opens at that message (a pin).
    */
   openThread?: (threadId: string, focusMessageId?: string) => void;
+  /** Whether this is a live, writable conversation. */
+  canMoveWork?: boolean;
+  /** Return to the main chat from its thread, including when opened directly. */
+  openMain?: (messageId: string) => void;
   /**
    * A question an agent asked another from here ("Theo ⇄ Iris" in the reply's block): what the two said for it, in
    * the panel beside the channel, read only (absent in a thread view: the block opens it in place). `group`: the

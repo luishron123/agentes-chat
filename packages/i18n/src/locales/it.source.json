@@ -51793,6 +51793,15 @@
   "work.failure.provider_unreachable": {
     "value": "The connection from our server to {{provider}} failed."
   },
+  "work.continueInThread": {
+    "value": "Continue in a thread"
+  },
+  "work.backToMain": {
+    "value": "Continue in the main chat"
+  },
+  "work.moveFailed": {
+    "value": "This task can't be moved right now."
+  },
   "work.viewQuestion": {
     "value": "View question"
   },

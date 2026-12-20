@@ -198,12 +198,29 @@ in the DM, and click a choice there that sent the next turn back under the progr
 to both places could even produce two answers. The server had coupled freeing the conversation's slot to
 opening a thread. A thread also became a second, implicit address for tools and replies.
 
-**Choose the conversation once.** The existing reply policy selects the main timeline or a thread when a turn
+**Keep the conversation until the requester chooses a different one.** The existing reply policy selects the main timeline or a thread when a turn
 starts. Both voluntary and automatic background work keep that address. An active exchange postpones the
 automatic change until the last line, question, decision or message read from a person is four minutes old.
 Moving a conversation explicitly still works. Keep existing threads, including work already using its own
 thread and hand-offs between agents. No history is copied or rewritten.
 
+- **An optional action on the progress card.** A person who asked for a live or queued job in the main
+  conversation can choose “Continue in a thread”. Nothing waits for this decision. The progress card
+  becomes the root, opens the thread and stays in the main conversation as the way back into the work.
+  Closing the panel only changes what the person sees. “Continue in the main chat” on the thread's
+  root brings the job back. Both clients use the same choices. Work that started in another thread,
+  legacy progress threads, hand-offs and confidential conversations keep their existing rules.
+- **One destination for new messages and open decisions.** The server checks the requester and their
+  current permission to post. Each action sets a destination, so duplicate clicks are safe. The run,
+  work, unanswered questions, pending approvals, secret forms and their inbox links change together.
+  The same message ids keep each decision actionable once. No new notification or agent turn is needed.
+  A card with replies or an approval shared with another run prevents the move. Answered cards, earlier
+  updates and other jobs stay where they were. A live job appears in Threads before its first reply.
+  Returning to the chat leaves no empty entry behind. Existing replies, titles and thread state survive.
+- **A move during generation.** The worker and the move lock the same run before posting a card or
+  report. A delayed worker reads the current destination in that transaction. A delayed notification
+  reads the card's current location. The apps remove moved messages from the old list before refreshing
+  both views, so a saved chat cannot put the question back above the wrong composer.
 - **One progress card.** In the main timeline a progress update refreshes the anchor's latest line and the
   task board. If the anchor is gone, post the update in the conversation. Keep progress messages in real
   threads. The card names the job and opens the pending question or approval, then the result, by its
@@ -256,5 +273,6 @@ the content permitted in a preview unchanged. ADR 0172 covers concurrent questio
 
 The regression suite uses two overlapping jobs, a correction arriving during a model turn, interactive
 reports, old cards and a channel that changes preferences. Run `bun run --cwd apps/web build` followed by
-`bun run check:work-conversation` for the browser flow. Run `bun run check:work-conversation --safety-net`
+`bun run check:work-conversation` for the browser flow and `bun run check:work-conversation --transfer`
+for DM and channel moves, reload, approval and final delivery. Run `bun run check:work-conversation --safety-net`
 separately to exercise the real four-minute timer.

@@ -51,6 +51,7 @@ import { type Approval, type InvokeResult, isSensitive, type ToolGateway } from 
 import { WIDGET_UP_FRONT_MAX, widgetUpFront, withWhy } from "./tools/run-policy";
 import type { ToolContext, ToolDefinition, ToolOutput } from "./tools/types";
 import { withWikiLinks } from "./wiki-links";
+import { lockWorkPlace } from "./work-thread";
 
 const { agentRuns, agents, agentWorks, approvals, agentQuestions, secretRequests, machineTasks, messages } = schema;
 
@@ -1022,7 +1023,12 @@ export async function postPauseCards(tx: Executor, run: RunRow, requests: PauseR
   // A question is answered by a reply where it was asked: in a confidential thread (ADR 0190) that is under its
   // root. The message that asked carries the thread's mark, and only then is the thread's row read.
   const confidential = isConfidential(trigger?.meta) && (await threadIsConfidential(tx, run.orgId, run.threadRootId));
-  const home = brief?.deliverTo ?? { channelId: run.channelId, threadId: replyThreadOf({ ...run, confidential }) };
+  // Whoever acquires the run first either moves these exact cards or posts them at the new destination.
+  const place = !brief && !confidential ? await lockWorkPlace(tx, run) : null;
+  const home = brief?.deliverTo ?? {
+    channelId: run.channelId,
+    threadId: place ? place.threadId : replyThreadOf({ ...run, confidential }),
+  };
   // A consulted run asks from the agents' DM, or a handed task's conversation the person isn't in
   // (`asksThroughAsker`), which no person reads: its questions and secret requests go where the person behind it
   // asked, like its approvals (the gateway already placed those).
@@ -1161,11 +1167,12 @@ export async function postPauseCards(tx: Executor, run: RunRow, requests: PauseR
           }
         : home;
     // Several requests of the agent in one conversation share one card: this one joins it, live.
+    const threadRootId = place && to === home ? place.threadRootId : approval.threadRootId;
     const joined = await openApprovalCard(tx, {
       orgId: run.orgId,
       agentId: run.agentId,
       channelId: to.channelId,
-      threadRootId: approval.threadRootId,
+      threadRootId,
       runId: run.id,
       exceptId: approval.id,
       tool: approval.tool,
@@ -1177,6 +1184,7 @@ export async function postPauseCards(tx: Executor, run: RunRow, requests: PauseR
       .set({
         messageId,
         afterIds,
+        threadRootId,
         // A routine's approval lives where its card is: decided, announced and listed there.
         ...(brief ? { channelId: home.channelId, threadRootId: home.threadId ?? messageId } : {}),
       })

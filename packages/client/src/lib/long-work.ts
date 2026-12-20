@@ -272,6 +272,60 @@ export const replyToWorkHere = (m: Pick<Message, "threadId" | "longWork" | "meta
       (m.meta?.replyTo && (m.meta.questionId || m.meta.approvalId || m.meta.secretRequestId)),
   );
 
+/** A thread the asker chose on a work card. Older jobs only sent progress there and still report in the main chat. */
+export const inWorkThread = (work: WorkView | null | undefined) =>
+  Boolean(
+    work &&
+      work.how !== "handed" &&
+      work.homeThreadId === work.anchorMessageId &&
+      work.threadId === work.anchorMessageId,
+  );
+
+/** Only the asker's live card can move. Show the return action at the root inside the chosen thread. */
+export function workThreadAction(work: WorkView, viewer: string | null | undefined, inside: boolean) {
+  if (!viewer || viewer !== work.requestedByUserId || !work.runId || work.how === "handed" || workIsOver(work))
+    return null;
+  if (inside ? !inWorkThread(work) : work.homeThreadId || work.threadId) return null;
+  return { runId: work.runId, inThread: !inside, label: inside ? "work.backToMain" : "work.continueInThread" } as const;
+}
+
+/**
+ * A saved page, a second device, or an older page joined while the move was in flight can still
+ * contain the original card. The anchor tells us exactly which open requests now live in its thread.
+ * Earlier decisions, local drafts and other work (even with the same question) stay where they are.
+ */
+export function withoutMovedRequests(list: Message[]) {
+  const pending = new Set<string>();
+  const runs = new Set<string>();
+  for (const { longWork: work } of list) {
+    if (!work || !inWorkThread(work) || workIsOver(work)) continue;
+    if (work.runId) runs.add(work.runId);
+    if (work.question?.messageId) pending.add(work.question.messageId);
+    if (work.approval?.messageId) pending.add(work.approval.messageId);
+  }
+  if (!runs.size && !pending.size) return list;
+  return list.filter((m) => {
+    if (m.local || m.threadId) return true;
+    if (pending.has(m.id)) return false;
+    if (!m.agentRunId || !runs.has(m.agentRunId)) return true;
+    const { question, secretRequest } = m.meta ?? {};
+    return !(
+      (question && typeof question === "object" && "status" in question && question.status === "open") ||
+      (secretRequest &&
+        typeof secretRequest === "object" &&
+        "status" in secretRequest &&
+        secretRequest.status === "pending")
+    );
+  });
+}
+
+/** The main card already links to this exact request. Don't repeat it above the other composer. */
+export function visibleRequestIds(message: Pick<Message, "id" | "longWork">, inside: boolean) {
+  const w = message.longWork;
+  const linked = !inside && w && inWorkThread(w) && workDestination(w).pending;
+  return linked ? [message.id, linked] : [message.id];
+}
+
 /** Where to follow a job. Never invent a thread from its anchor. Pending cards take priority over progress. */
 export function workDestination(w: WorkView, inside = false) {
   const question = w.state === "waiting_input" ? w.question?.messageId : null;

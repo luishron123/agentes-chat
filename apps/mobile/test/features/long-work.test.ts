@@ -3,13 +3,17 @@ import type { AgentStatusLine, Message, WorkView } from "@agenteschat/client";
 import {
   autoUpdateText,
   blockedText,
+  inWorkThread,
   replyToWorkHere,
+  visibleRequestIds,
+  withoutMovedRequests,
   workAnchorBody,
   workContinuable,
   workDestination,
   workLine,
   workRequester,
   workStatusText,
+  workThreadAction,
   workWaitsOnPerson,
 } from "@agenteschat/client/lib/long-work";
 import { serverBody } from "@agenteschat/client/lib/message-body";
@@ -49,6 +53,33 @@ const work = (over: Partial<WorkView> = {}): WorkView => ({
 
 const ctx = { locale: "pt-BR", now: NOW, meId: "me", agentName: "Ada", canStop: true, nameOf: () => "Bia" };
 
+test("a restored or older page cannot put a moved request back in the main chat", () => {
+  const moved = work({ homeThreadId: "a1", state: "waiting_input", question: { text: "Who?", messageId: "q1" } });
+  const row = (id: string, over: Partial<Message> = {}) =>
+    ({ id, agentRunId: "r1", threadId: null, ...over }) as Message;
+  const old = row("old", { meta: { question: { status: "answered" } } });
+  const other = row("other", { agentRunId: "r2", meta: { question: { status: "open" } } });
+  const anchor = row("a1", { longWork: moved });
+  const secret = row("secret", { meta: { secretRequest: { status: "pending" } } });
+  const question = row("q1");
+  const thread = row("q1", { threadId: "a1" });
+  const draft = row("draft", { local: "pending" });
+  const restored = [old, other, question, secret, anchor, thread, draft];
+  expect(withoutMovedRequests(restored)).toEqual([old, other, anchor, thread, draft]);
+  const approving = row("a1", {
+    longWork: work({
+      homeThreadId: "a1",
+      state: "waiting_approval",
+      approval: { askedOf: ["me"], messageId: "decision" },
+    }),
+  });
+  expect(withoutMovedRequests([approving, row("decision"), old])).toEqual([approving, old]);
+  const back = [row("a1", { longWork: { ...moved, homeThreadId: null, threadId: null } }), question, secret];
+  expect(withoutMovedRequests(back)).toBe(back);
+  const legacy = [row("a1", { longWork: work() }), question, secret];
+  expect(withoutMovedRequests(legacy)).toBe(legacy);
+});
+
 test("where a tap or swipe goes in the main timeline, a thread and an older work", () => {
   const flat = work({ threadId: null });
   expect(workDestination(flat)).toMatchObject({ threadId: null, messageId: "a1", label: "issues.openConversation" });
@@ -75,6 +106,45 @@ test("where a tap or swipe goes in the main timeline, a thread and an older work
   expect(replyToWorkHere({ threadId: "root", longWork: flat })).toBe(false);
   expect(replyToWorkHere({ threadId: null, longWork: work() })).toBe(false);
   expect(replyToWorkHere({ threadId: null })).toBe(false);
+});
+
+test("only the requester can take live or queued work into its own thread and back from there", () => {
+  const flat = work({ threadId: null });
+  const move = { runId: "r1", inThread: true, label: "work.continueInThread" };
+  expect(workThreadAction(flat, "me", false)).toEqual(move);
+  expect(workThreadAction({ ...flat, status: "queued" }, "me", false)).toEqual(move);
+  expect(workThreadAction(flat, "me", true)).toBeNull();
+  const moved = work({ homeThreadId: "a1" });
+  expect(inWorkThread(moved)).toBe(true);
+  const waiting = {
+    id: "a1",
+    longWork: work({ ...moved, state: "waiting_input", question: { text: "Who?", messageId: "q1" } }),
+  };
+  expect(visibleRequestIds(waiting, false)).toEqual(["a1", "q1"]);
+  expect(visibleRequestIds(waiting, true)).toEqual(["a1"]);
+  expect(visibleRequestIds({ id: "a1", longWork: flat }, false)).toEqual(["a1"]);
+  expect(workThreadAction(moved, "me", true)).toEqual({
+    runId: "r1",
+    inThread: false,
+    label: "work.backToMain",
+  });
+  expect(workThreadAction(moved, "me", false)).toBeNull();
+  for (const other of [null, undefined, "bia"]) {
+    expect(workThreadAction(flat, other, false)).toBeNull();
+    expect(workThreadAction(moved, other, true)).toBeNull();
+  }
+  for (const job of [
+    work(), // Older job with a separate progress thread.
+    work({ threadId: "other", homeThreadId: "other" }),
+    work({ threadId: null, how: "handed" }),
+    work({ threadId: null, runId: null }),
+    work({ threadId: null, status: "failed" }),
+    work({ threadId: null, status: "canceled" }),
+    work({ homeThreadId: "a1", status: "done" }),
+  ]) {
+    expect(workThreadAction(job, "me", false)).toBeNull();
+    expect(workThreadAction(job, "me", true)).toBeNull();
+  }
 });
 
 test("Reply opens an ordinary file's comments but keeps a job, its report and thread replies in place", () => {

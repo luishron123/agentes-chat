@@ -667,11 +667,12 @@ export function approveAlwaysSeveralHint(
  */
 export function approveAlwaysOffWhy(
   t: TFunction,
-  approval: Pick<Approval, "approveAlways" | "approveAlwaysOff"> & Partial<Pick<Approval, "approvers">>,
+  approval: Pick<Approval, "approveAlways" | "approveAlwaysOff"> & Partial<Pick<Approval, "approvers" | "tool">>,
   agentName: string,
 ) {
   const off = approval.approveAlwaysOff ?? (approval.approveAlways ? null : "once");
   if (!off) return null;
+  if (off === "once" && approval.tool === "request_permission") return t("approval.permissionLasts");
   const label = approval.approvers?.label;
   if (off === "named") return label ? t("approval.always.off.named", { label }) : t("approval.always.off.once");
   return t(`approval.always.off.${off}`, { name: agentName });

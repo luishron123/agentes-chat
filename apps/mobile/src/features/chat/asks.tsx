@@ -104,6 +104,7 @@ import { LineStop } from "./LiveRows";
 import {
   approvalIdOf,
   askKey,
+  askReasonLines,
   askTitleOf,
   askWaitingLine,
   CHAT_TEXT_MAX_SCALE,
@@ -555,7 +556,7 @@ export interface AskAnswer {
  * an action, a secret's label), else the agent's words when they are what it asks (a question), else what it is
  * ("Change proposal"), with no mark before it, so it, what is under it and the decision share one edge; at its end on
  * the first line "Details" (`see`) as a chevron. Other approvers have their own line. Under the title, muted, where it acts
- * and the agent's why (two lines; the whole of it in its details), or the agent's words in ink for a card that offers a
+ * and the agent's why (in full for a pending approval), or the agent's words in ink for a card that offers a
  * change. Then what to read or fill in (`notice`, `preview`, `well`, `body`), and the decision last, its main action
  * the one strong button (`DecisionRow`, through `AskButtons`' `request`), 8 from the card's edges. Nothing counts
  * down on it (ADR 0273). In Bolhas the card is the agent's bubble itself, its keys white on the gray; elsewhere a white
@@ -788,12 +789,12 @@ export function AskCard({
         ) : null}
       </View>
     ) : null;
-  // Keep the why readable here, in full when there is no details sheet.
+  const reasonLines = askReasonLines(kind, ended, inRow, Boolean(see));
   const whereLine =
     inRow && heading?.where ? <WhereLine where={heading.where} mark={heading.mark} text={quietSize} /> : null;
   const why =
     inRow && lead && heading ? (
-      <Text variant="footnote" tone="muted" numberOfLines={see ? 3 : undefined} style={quietSize} {...sized}>
+      <Text variant="footnote" tone="muted" numberOfLines={reasonLines} style={quietSize} {...sized}>
         <Spans inline={parseInline(lead)} />
       </Text>
     ) : null;
@@ -862,7 +863,7 @@ export function AskCard({
   const awayLead =
     !inRow && lead ? (
       heading ? (
-        <Text variant="footnote" tone="muted" numberOfLines={1} style={styles.why}>
+        <Text variant="footnote" tone="muted" numberOfLines={reasonLines} style={styles.why}>
           <Spans inline={parseInline(lead)} />
         </Text>
       ) : (
@@ -1676,7 +1677,7 @@ const styles = StyleSheet.create({
   // What it asks for: the action, then where it acts right under it, one block; in a conversation the title line, where
   // it acts and why.
   heading: { gap: 2 },
-  // The why right under what it asks for, one line: closer than the card's gap between parts.
+  // The reason sits closer to the title than the card's gap between parts.
   why: { marginTop: -6 },
   // The service's mark beside where it acts, on the words' first line.
   where: { flexDirection: "row", alignItems: "flex-start", gap: 6 },

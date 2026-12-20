@@ -153,6 +153,12 @@ export function approvalDetail(
   approval: Pick<Approval, "detail" | "tool" | "params" | "connector" | "email">,
   { title = "", service = "", t }: { title?: string; service?: string; t?: TFunction } = {},
 ): string {
+  if (t && approval.tool === "request_permission") {
+    const permission = approval.params?.permission;
+    return typeof permission === "string" && permission.startsWith("connector:")
+      ? t("approval.connectorPermission")
+      : t("approval.permissionLasts");
+  }
   if (t && approval.tool === "request_public_link") {
     const s = approval.params?.snapshot as Record<string, unknown> | undefined;
     const name = s?.name ?? s?.title;

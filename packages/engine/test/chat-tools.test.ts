@@ -134,7 +134,7 @@ test("post_message: from a DM to #general with the file (as a copy); only channe
   });
 });
 
-test("post_message from a consulted agent: never where an agent that asked it answers", async () => {
+test("post_message: none for an agent answering a question; handed work never posts where the agent that asked answers", async () => {
   f = await setup({
     chatTools: true,
     askAgent: true,
@@ -189,6 +189,15 @@ test("post_message from a consulted agent: never where an agent that asked it an
       .from(schema.messages)
       .where(and(eq(schema.messages.channelId, channelId), eq(schema.messages.authorAgentId, nino.id)));
 
+  // Answering a question, Nino has no post_message at all: its answer is what goes out, through @dev.
+  expect((await post("avisos")).content).toBe("Unknown tool post_message");
+  expect(await postsIn(avisos.id)).toHaveLength(0);
+  // Handed work (`tell_agent`) keeps it.
+  await f.db
+    .update(schema.agentConsultations)
+    .set({ kind: "note" })
+    .where(eq(schema.agentConsultations.orgId, f.org.id));
+
   // @dev answers in that thread with what Nino gives it: a post of Nino's would land at the channel's top level.
   const refused = await post("general");
   expect(refused.isError).toBe(true);
@@ -202,7 +211,7 @@ test("post_message from a consulted agent: never where an agent that asked it an
   expect(requests).toHaveLength(2);
   await f.db
     .update(schema.agentConsultations)
-    .set({ targetRunId: consulted.id })
+    .set({ targetRunId: consulted.id, kind: "note" })
     .where(eq(schema.agentConsultations.id, requests[1]?.id as string));
   expect((await post("general")).isError).toBe(true);
   expect((await post("fotos")).isError).toBe(true);

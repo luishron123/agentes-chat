@@ -30,6 +30,7 @@ import { BRAIN_PLAN_NAMES, isComputerBrain } from "./brains/types";
 import { type BrakeOutcome, brakeWakes, callableAgents, endsAsking, LATER_JOB, notCallableText } from "./brakes";
 import { canceledBy, stopRun } from "./cancel";
 import { isConfidential, isConfidentialRun, threadIsConfidential } from "./confidential";
+import { getChannelCached } from "./context";
 import { conversationForRun } from "./conversation-scope";
 import { deliverNotice, publishDelivery } from "./delivery";
 import { INBOX_JOB, startOrJoinRun } from "./dispatch";
@@ -1256,6 +1257,28 @@ export async function answersOpen(db: Executor, run: Pick<AgentRun, "id" | "orgI
         eq(agentConsultations.orgId, run.orgId),
         eq(agentConsultations.targetRunId, run.id),
         eq(agentConsultations.status, "open"),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
+/**
+ * Whether the run answers another agent's question (`ask_agent`): its answer is all that goes out, through the agent
+ * that asked, so it gets no tool that posts on its own (`post_message`, `say_now`). A handed task (`tell_agent`) keeps
+ * them: posting can be the work. Such a run is always in the two agents' DM, so no other run reads the table.
+ */
+export async function answersQuestion(ctx: Pick<ToolContext, "orgId" | "channelId" | "runId"> & { db: Executor }) {
+  const channel = await getChannelCached(ctx.db as Database, ctx.orgId, ctx.channelId);
+  if (!ctx.runId || !channel || !isAgentOnlyDm(channel)) return false;
+  const [row] = await ctx.db
+    .select({ id: agentConsultations.id })
+    .from(agentConsultations)
+    .where(
+      and(
+        eq(agentConsultations.orgId, ctx.orgId),
+        eq(agentConsultations.targetRunId, ctx.runId),
+        eq(agentConsultations.kind, "question"),
       ),
     )
     .limit(1);

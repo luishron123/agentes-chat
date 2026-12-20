@@ -140,3 +140,16 @@ in to the person's own account.
 5. **In the store.** HeyGen sits in Marketing, with no notice. Done says in one line who the agent makes videos as.
 
 Not in this version: HeyGen's MCP server, until HeyGen lists this server's sign-in. An API key. Windows computers.
+
+## Addendum 2026-12-19 — finding a plugin by service or program
+
+A plugin belongs to an agent. A program is one way a plugin works, so a search for a service must find it even
+when there is no tool named after the service. The prompt and `find_tools` use the same readiness rule. A program
+must be ready on the agent's current computer. A plugin with no program can work wherever the agent works.
+An unrelated executable with the same name is insufficient evidence of an installation.
+
+For its own ready program the agent gets the configured path and how to call it. For other agents, `find_tools`
+uses the agents the caller can reach and `find_agent` uses its existing audience. A match gives the service and
+agent names only. Neither lookup reads another agent's signed-in account or keys. Finding a plugin grants
+nothing. The agent respects the person's requested method and explains a missing feature before offering a
+different result.

@@ -17,6 +17,8 @@ export class FakePeer<T = FakeTrack> implements SfuPeer<T> {
   closed = false;
   /** Every `setConfiguration`, newest last. */
   configured: unknown[] = [];
+  /** What `getStats` reports (an `RTCStatsReport`'s values). */
+  stats: Record<string, unknown>[] = [];
   transceivers: (SfuTransceiver<T> & { mid: string | null; stopped: boolean; sent: T | null })[] = [];
   private nextMid = 0;
   private listeners = new Map<string, Set<() => void>>();
@@ -82,6 +84,9 @@ export class FakePeer<T = FakeTrack> implements SfuPeer<T> {
   }
   removeEventListener(type: string, cb: () => void) {
     this.listeners.get(type)?.delete(cb);
+  }
+  async getStats() {
+    return new Map(this.stats.map((s, i) => [String(i), s]));
   }
   setConfiguration(configuration: unknown) {
     this.configured.push(configuration);

@@ -498,7 +498,7 @@ export function accountRoutes(deps: AppDeps) {
               }),
             supportChat: z.object({ url: z.string(), websiteToken: z.string() }).nullable().openapi({
               description:
-                "A Chatwoot-compatible support chat (`SUPPORT_CHAT_*`): the apps offer Chat with us, which opens `{url}/widget` signed in through `GET /api/app/support-chat/identity`. Null: no chat, and nothing loads from it.",
+                "A Chatwoot-compatible support chat (`SUPPORT_CHAT_*`): the apps offer Contact us, which opens `{url}/widget` signed in through `GET /api/app/support-chat/identity`. Null: no chat, and nothing loads from it.",
             }),
             analytics: z
               .object({

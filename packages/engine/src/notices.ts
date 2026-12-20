@@ -201,6 +201,13 @@ const noticeOf = (meta: Record<string, unknown> | null | undefined) => {
   return n as Notice;
 };
 
+/** The call a message asked out loud in (`call_ask`, `calls/bridge.ts`), and who asked; null for any other message. */
+export function callAskOf(meta: Record<string, unknown> | null | undefined) {
+  const n = meta?.notice as { kind?: unknown; refs?: { callId?: unknown; personId?: unknown } } | undefined;
+  if (n?.kind !== "call_ask" || typeof n.refs?.callId !== "string") return null;
+  return { callId: n.refs.callId, personId: typeof n.refs.personId === "string" ? n.refs.personId : null };
+}
+
 /** The routine a report came from, as its agent reads it: "your routine «Sentry diário»". */
 function yourRoutine(n: Notice) {
   const name = n.refs?.routineName;

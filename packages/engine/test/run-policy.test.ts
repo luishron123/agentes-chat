@@ -663,10 +663,11 @@ describe("the gateway applies the run policy", () => {
     const push = (ctx: ToolContext, why?: string) => run(ctx, "git push origin main", why);
     const { ctx, brief } = await runAs("act");
     const unexplained = await push(ctx);
-    if (unexplained.type !== "approval") throw new Error(`expected an approval, got ${JSON.stringify(unexplained)}`);
-    expect(unexplained.approval.why).toBe(
-      "This push goes to the default branch main, so the computer waits for a person's approval before running it.",
-    );
+    expect(unexplained).toMatchObject({
+      type: "result",
+      output: { isError: true, data: { code: "tool.why_missing" } },
+    });
+    expect(await f.db.select().from(schema.approvals)).toEqual([]);
     const result = await push(ctx, WHY);
     if (result.type !== "approval") throw new Error(`expected an approval, got ${JSON.stringify(result)}`);
     expect(result.approval).toMatchObject({
@@ -686,7 +687,7 @@ describe("the gateway applies the run policy", () => {
     expect(await run(read.ctx, "ls -l")).toMatchObject({ type: "result", output: { content: "ran" } });
   });
 
-  test("at the default level the command decides, never the why: the same command gets the same answer with and without it", async () => {
+  test("at the default level only a held command needs an explanation, across run kinds", async () => {
     await gatewaySetup();
     await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "sandbox:run" }]);
     const { run } = heldComputer();
@@ -703,13 +704,16 @@ describe("the gateway applies the run policy", () => {
       for (const code of commands) {
         const without = await run(ctx, code);
         const withWhy = await run(ctx, code, WHY);
-        expect({ kind, code, decided: withWhy.type }).toEqual({ kind, code, decided: without.type });
-        expect({ kind, code, decided: without.type }).toEqual({
-          kind,
-          code,
-          decided: code.startsWith("git push") ? "approval" : "result",
-        });
-        if (withWhy.type === "approval") expect(withWhy.approval.why).toBe(WHY);
+        if (code.startsWith("git push")) {
+          expect(without).toMatchObject({
+            type: "result",
+            output: { isError: true, data: { code: "tool.why_missing" } },
+          });
+          expect(withWhy).toMatchObject({ type: "approval", approval: { why: WHY } });
+        } else {
+          for (const result of [without, withWhy])
+            expect(result).toMatchObject({ type: "result", output: { content: "ran" } });
+        }
       }
     }
   });

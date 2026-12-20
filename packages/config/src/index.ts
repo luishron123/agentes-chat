@@ -250,6 +250,21 @@ export function supportChatOf(
   return url && websiteToken && hmacToken ? { url: new URL(url).origin, websiteToken, hmacToken } : null;
 }
 
+/**
+ * How this server's emails tell people where to get help: its support chat, a reply when replies reach someone
+ * (`EMAIL_REPLY_TO`), else `SUPPORT_EMAIL`.
+ */
+export const emailHelpOf = (
+  config: Pick<
+    Config,
+    "SUPPORT_CHAT_URL" | "SUPPORT_CHAT_WEBSITE_TOKEN" | "SUPPORT_CHAT_HMAC_TOKEN" | "EMAIL_REPLY_TO" | "SUPPORT_EMAIL"
+  >,
+) => ({
+  chat: supportChatOf(config) !== null,
+  replies: Boolean(config.EMAIL_REPLY_TO),
+  email: config.SUPPORT_EMAIL ?? null,
+});
+
 /** What signs the link to the referral service (ADR 0192): its own secret, else the billing link's. */
 export const referralsLinkSecret = (config: Pick<Config, "REFERRALS_LINK_SECRET" | "BILLING_LINK_SECRET">) =>
   config.REFERRALS_LINK_SECRET ?? config.BILLING_LINK_SECRET;

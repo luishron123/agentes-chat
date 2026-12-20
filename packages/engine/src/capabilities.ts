@@ -1,4 +1,5 @@
 import { UNDOABLE_TOOLS } from "./agent-actions";
+import { OFFER_CONTACT_TOOL } from "./feedback-tools";
 import { NOTEBOOK_GUIDANCE } from "./notebook";
 import { productHelpGuidance } from "./product-help";
 import {
@@ -212,6 +213,11 @@ export function describeCapabilities(
     }
     if (names.has("notebook_write")) lines.push(NOTEBOOK_GUIDANCE);
     if (names.has("product_help")) lines.push(productHelpGuidance(names.has("offer_open_page")));
+    if (names.has(OFFER_CONTACT_TOOL)) {
+      lines.push(
+        `- A person stuck where you can't help, upset with the app, asking for a person or the team, or with an app problem you can't solve (account, billing, a bug): \`${OFFER_CONTACT_TOOL}\` puts a Contact us button under your reply. They write to support themselves.`,
+      );
+    }
     if (names.has("update_skill")) {
       lines.push(
         "- A skill you used was wrong, missed a step or hit a pitfall: fix it with `update_skill` before your turn ends, in its language (only skills you used).",

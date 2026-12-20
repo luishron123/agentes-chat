@@ -139,7 +139,7 @@ import { BROWSER_SCOPE } from "./browser/types";
 import { tellBudgetPause } from "./budget-pause";
 import { resolveEarlierBudgetPaused } from "./budget-paused-rows";
 import { typingLogFor, waitWhileTyping } from "./burst";
-import { type CallsEngine, spokenRunEnded } from "./calls/bridge";
+import { type CallsEngine, callHears, saidWhole, spokenRunEnded } from "./calls/bridge";
 import {
   isShutdown,
   REROUTED,
@@ -264,9 +264,9 @@ import {
   heldReplyRead,
   type LearnSignal,
   localPathsCited,
+  readReturns,
   repeatedCalls,
   reportRunFailure,
-  returnIsPause,
   shownNudge,
   type TurnEndDecision,
   toolsNamed,
@@ -302,9 +302,10 @@ import {
 } from "./events";
 import { type Feedback, queueFeedback } from "./feedback";
 import type { PendingFeedbackOffer } from "./feedback-offers";
+import type { ContactOffer } from "./feedback-tools";
 import { deliverySummary } from "./first-delivery";
 import { cancelRunReturns, comesBackHere, FOLLOW_UP_TOOL, runReturns, wakesLater } from "./follow-through";
-import { cutText, hasQuestionMark, withoutShown } from "./format";
+import { cutText, dropRestated, hasQuestionMark, withoutShown } from "./format";
 import type { ModelGateway } from "./gateway";
 import { type CodeSetup, codeStart } from "./git/machine";
 import { agentRepositoryList, repositoriesPrompt } from "./git/repos";
@@ -350,6 +351,7 @@ import {
 import { missionAsksPerson, missionReportSince, scheduleKeepGoing } from "./missions-engine";
 import { type NoAiCardReason, postNoAiCard, postStandInLine } from "./no-ai";
 import { queueNoInternetNotice, resolveAgentsNoInternet } from "./no-internet-notice";
+import { callAskOf } from "./notices";
 import {
   notifyCatchUpClosed,
   notifyCatchUpClosedAsker,
@@ -792,7 +794,7 @@ export interface Transcript {
   held?: string;
   /**
    * Its last message was a reply judged `untried` and posted at once (`shownNudge`): the next words go out below it,
-   * unless they only say there is nothing to add (`heldWords`).
+   * unless they only restate it or say there is nothing to add (`heldWords`).
    */
   addsTo?: true;
   /**
@@ -831,6 +833,8 @@ export interface Transcript {
   routineRuns?: StartedRoutineRun[];
   /** A report it offered about the app, not yet on a posted message (`meta.feedbackOffer`, ADR 0160 §12). */
   feedbackOffer?: PendingFeedbackOffer;
+  /** A Contact us button it offered (`offer_contact_us`), not yet on a posted message (`meta.contactOffer`). */
+  contactOffer?: ContactOffer;
   /** A switch a call found off on its computer, not yet on a posted message (`meta.toolOff`, its one-click card). */
   toolOff?: { machineId: string; tool: string };
   /** The line it told them on the way (`say_now`, ADR 0207), with where it called it: never its reply. */
@@ -1786,12 +1790,13 @@ async function executeRunInner(
   // Long work (ADR 0118) counts the calls of this claim: a person acting on the run starts a new one.
   const turnsAtClaim = run.turns;
   // Asked in the main timeline, the run answers there; asked in a thread, in that thread.
-  // A top-level trigger is read here, together with the channel, and reused for the context below.
+  // The trigger is read here, together with the channel, and reused below (a top-level one for the context too).
   const topLevel = run.threadRootId === run.triggerMessageId;
-  const [firstChannel, topTrigger] = await Promise.all([
+  const [firstChannel, claimedTrigger] = await Promise.all([
     getChannelCached(db, run.orgId, run.channelId),
-    topLevel ? getMessage(db, run.orgId, run.triggerMessageId) : Promise.resolve(null),
+    getMessage(db, run.orgId, run.triggerMessageId),
   ]);
+  const topTrigger = topLevel ? claimedTrigger : null;
   let channelRow = firstChannel;
   // Asked by the root of a confidential thread (ADR 0190): every message of such a thread carries the mark, so the
   // thread's row is read only for a message that carries it (a marked message can also sit outside such a thread).
@@ -1806,7 +1811,11 @@ async function executeRunInner(
     (phase) => void publishChannelEvent(deps.pubsub, { type: "agent.phase", ...where, phase }).catch(() => {}),
   );
   // Background work (a routine's run, or long work) says so: the apps keep it out of the conversation's "working" row.
-  let bg: { background?: true } = run.background || run.workId ? { background: true as const } : {};
+  // So is work asked out loud in a call, from its first event: a device that missed the delivery's mark still hears it.
+  let bg: { background?: true } =
+    run.background || run.workId || callAskOf(claimedTrigger?.meta) ? { background: true as const } : {};
+  /** Its answer kept out of the chat for the call to say (`saidWhole`): `finished` hands it to the call. */
+  let unsaid: string | null = null;
   if (!askingForRoom) {
     await publishChannelEvent(deps.pubsub, { type: "agent.thinking", ...where, ...bg });
     await publishChannelEvent(deps.pubsub, {
@@ -1895,7 +1904,7 @@ async function executeRunInner(
     const onPerson = status === "waiting_approval" || (status === "waiting_input" && !outage && !computer && !usage);
     if ((status !== "waiting_input" || onPerson) && deps.calls && !run.background) {
       const pause = onPerson ? transcript?.pending?.calls[0]?.toolUseId : undefined;
-      if (await spokenRunEnded(db, run, status, pause).catch(() => false)) deps.calls.wake?.();
+      if (await spokenRunEnded(db, run, status, pause, unsaid).catch(() => false)) deps.calls.wake?.();
     }
     // Done in a thread of its own with nothing waiting there: the thread closes itself, after its last line.
     if (status === "done" && run.replyInThread) await closeDoneTurnThread(db, deps.pubsub, run.id).catch(() => null);
@@ -2688,11 +2697,14 @@ async function executeRunInner(
 
   // Started by a routine: its answer carries the routine (the app shows a small tag on the
   // agent's message, since the routine's own call isn't shown), and it may end in silence.
-  const triggerMessage = trigger ?? topTrigger ?? (await getMessage(db, run.orgId, run.triggerMessageId));
+  const triggerMessage = trigger ?? claimedTrigger ?? (await getMessage(db, run.orgId, run.triggerMessageId));
   const triggerNotice = (triggerMessage?.meta?.notice as { kind?: unknown } | undefined)?.kind;
   const wokenByResult = triggerNotice === "proposal_result" || triggerNotice === "wait_result";
   /** Woken by a person's first delivery (`first-delivery.ts`): its replies carry `meta.firstDelivery`. */
   const firstDelivery = triggerNotice === "first_delivery";
+  // Work asked out loud in a call: the call shows it at work (its tile) and hears its answer, so it holds no working
+  // row in the conversation, and the chat gets only what can't be said (`saidWhole`).
+  const callAsk = callAskOf(triggerMessage?.meta);
   if (
     !ctx.confidential &&
     isConfidential(triggerMessage?.meta) &&
@@ -3191,7 +3203,9 @@ async function executeRunInner(
         every ? workMayStart(ctx) : true,
         every ? someoneAnswers(ctx) : true,
         // Listed in every run with an id: the line before slow work is spoken of only where people read it as it goes.
-        tools.some((t) => t.name === SAY_NOW_TOOL) ? sayNowApplies(db, run, sealedAtClaim).catch(() => false) : false,
+        tools.some((t) => t.name === SAY_NOW_TOOL)
+          ? sayNowApplies(db, run, sealedAtClaim, triggerMessage?.meta ?? null).catch(() => false)
+          : false,
         deps.voiceStatus ? deps.voiceStatus(run.orgId).catch(() => null) : null,
       ]);
     // What its servers connected by address say on using their tools: granted, like the repositories above.
@@ -7314,7 +7328,8 @@ async function executeRunInner(
       // A computer brain's turn with nothing to say (its tools ran through the bridge) adds no empty message.
       if (result.content.length > 0) transcript.messages.push({ role: "assistant", content: result.content });
       // Text before tool calls is narration of the work: kept on the model call's step for its activity, never live.
-      const turnText = dropSquashedEcho(`${transcript.cutReply ?? ""}${textOf(result.content)}`.trim());
+      const joined = dropSquashedEcho(`${transcript.cutReply ?? ""}${textOf(result.content)}`.trim());
+      const turnText = isComputerBrain(plan.kind) ? dropRestated(joined) : joined;
       // Text it wrote before its calls, without the line it said on the way in the same response (`say_now`).
       const lines = result.toolCalls.filter((c) => isSayNow(c.name));
       // Notes its API kept apart (Claude's progress updates, a reasoning summary) narrate the same work.
@@ -7949,6 +7964,7 @@ async function executeRunInner(
         state,
         kind: betweenAgents ? "agents_dm" : "conversation",
         relayed,
+        waitsForChoice: t.artifacts?.some((a) => a.waitsForChoice === true),
         openRequest,
         namedTools,
         localPaths,
@@ -7967,17 +7983,20 @@ async function executeRunInner(
           (plan.missionId ? await missionAsksPerson(db, plan.missionId) : false) ||
           wakesLater(db, run, (t as { detachedWaits?: { waitId: string }[] }).detachedWaits),
         returns: () => runReturns(db, run),
-        isPause: checker
-          ? async (returns) =>
-              returnIsPause(checker, {
+        readReturns: checker
+          ? async (returns) => {
+              const [gathered, recent] = await Promise.all([judging.gather(), recentMessages()]);
+              return readReturns(checker, {
                 orgId: run.orgId,
                 agentId: run.agentId,
                 runId: run.id,
                 request,
                 reply: judged,
                 returns,
-                tried: (await judging.gather()).tried,
-              })
+                tried: gathered.tried,
+                recent,
+              });
+            }
           : null,
         comesBack: () => comesBackHere(db, run),
         prepare: () => void judging.gather().catch(() => {}),
@@ -8070,6 +8089,7 @@ async function executeRunInner(
         tool_names: "tool_names",
         local_paths: "local_paths",
         pause: "pause",
+        meanwhile: "meanwhile",
       }[decision.rule];
       const { nudge: _, ...recorded } = { ...decision, count: t.continuation.count };
       later(() =>
@@ -8088,8 +8108,10 @@ async function executeRunInner(
         // A give-up judged untried in a person's conversation goes out now: they read it while the run tries again, and
         // only what that adds goes out below it. In an agents' DM, where nobody waits on it, it is held back (`held`):
         // it reads as unseen, and goes out if nothing better comes.
-        const shown = decision.rule === "untried" && !betweenAgents;
-        if (decision.rule === "untried" && !shown) t.held = text;
+        // Nor in a call: the call hears one answer, its last, and a first try said before it is only noise there.
+        const shown = decision.rule === "untried" && !betweenAgents && !callAsk;
+        // A reply beside a return of its own waits for the work it goes on with now (`RETURN_MEANWHILE_NUDGE`).
+        if ((decision.rule === "untried" && !shown) || decision.rule === "meanwhile") t.held = text;
         // A check that couldn't run says so in its own nudge (`uncheckedNudge`).
         const nudge = shown
           ? shownNudge(decision.nudge)
@@ -8103,11 +8125,13 @@ async function executeRunInner(
         // Nor a secret asked in the chat (ADR 0109 addendum).
         // Nor a result it claims that no call produced (ADR 0167).
         // Nor a reply naming its tools to a person, nor one citing files on its computer, which nobody else can open.
-        // Nor one announcing when it comes back to work it goes on with now (`pause`).
+        // Nor one announcing when it comes back to work it goes on with now (`pause`), nor one beside its return
+        // (`meanwhile`): what the rest adds goes out with it.
         if (
           decision.rule === "decision" ||
           decision.rule === "answer" ||
           (decision.rule === "untried" && !shown) ||
+          decision.rule === "meanwhile" ||
           decision.rule === "secret" ||
           decision.rule === "unbacked" ||
           decision.rule === "missing_card" ||
@@ -8185,6 +8209,13 @@ async function executeRunInner(
           later(() => addRunStep(db, run, "context", { overtaken: t.overtaken }));
           continue;
         }
+        // Asked out loud in a call: the call hears one answer, its last. Words on the way (a promise, an answer before
+        // what came in) are held for it (`held`), never posted in the call's chat; they go out if nothing better comes.
+        if (callAsk && text) {
+          t.held = text;
+          await saveTranscript(db, t);
+          continue;
+        }
         const posted =
           text && !repeatsLastPost(text)
             ? await db.transaction(async (tx) => {
@@ -8222,14 +8253,30 @@ async function executeRunInner(
         const home = workEnd(
           t.stuck?.endAt !== undefined ? "run.stuck" : t.wrapUpNoted ? "run.too_many_tool_calls" : undefined,
         );
-        const message = text
-          ? await post(
-              tx,
-              workThread(),
-              text,
-              withFallback(t, withCode({ ...takeMemoryUpdates(t), ...ended, ...home }, code)),
-            )
-          : null;
+        // Asked out loud in a call that still hears it: an answer said whole stays out of the chat (`saidWhole`).
+        // One that made changes (their receipts), saved files or memory, or stopped short, is posted for what it shows.
+        unsaid =
+          text &&
+          callAsk &&
+          !ctx.confidential &&
+          !t.wrapUpNoted &&
+          t.stuck?.endAt === undefined &&
+          !(t.artifacts ?? []).length &&
+          !(t.memoryUpdates ?? []).length &&
+          saidWhole(text, {}) &&
+          !(await hasUnpostedReceipts(tx, run)) &&
+          (await callHears(tx, callAsk.callId, run.agentId))
+            ? text
+            : null;
+        const message =
+          text && !unsaid
+            ? await post(
+                tx,
+                workThread(),
+                text,
+                withFallback(t, withCode({ ...takeMemoryUpdates(t), ...ended, ...home }, code)),
+              )
+            : null;
         t.postedUpTo = t.messages.length;
         if (message) t.postedCount++;
         if (message) {
@@ -9203,11 +9250,13 @@ function takeMemoryUpdates(t: Transcript): Record<string, unknown> | undefined {
   const tasks = t.tasks ?? [];
   const routineRuns = t.routineRuns ?? [];
   const offer = t.feedbackOffer;
+  const contact = t.contactOffer;
   const textOnly = t.filesTextOnly === true;
   const toolOff = t.toolOff;
   const views = t.views ?? [];
   if (
     !offer &&
+    !contact &&
     !textOnly &&
     !toolOff &&
     updates.length === 0 &&
@@ -9234,6 +9283,7 @@ function takeMemoryUpdates(t: Transcript): Record<string, unknown> | undefined {
   t.tasks = [];
   t.routineRuns = [];
   t.feedbackOffer = undefined;
+  t.contactOffer = undefined;
   t.filesTextOnly = undefined;
   t.toolOff = undefined;
   t.views = [];
@@ -9242,7 +9292,7 @@ function takeMemoryUpdates(t: Transcript): Record<string, unknown> | undefined {
   if (textOnly) meta.filesTextOnly = true;
   if (toolOff) meta.toolOff = toolOff;
   if (updates.length > 0) meta.memoryUpdates = updates;
-  if (files.length > 0) meta.artifacts = files;
+  if (files.length > 0) meta.artifacts = files.map(({ waitsForChoice: _, ...file }) => file);
   if (link) meta.missionLink = link;
   if (suggestion) meta.codeSuggestion = suggestion;
   if (consulted.length > 0) meta.consulted = consulted;
@@ -9253,6 +9303,7 @@ function takeMemoryUpdates(t: Transcript): Record<string, unknown> | undefined {
   if (routineRuns.length > 0) meta.routineRuns = routineRuns;
   // The outside chat sends at most `VIEWS_PER_REPLY` links: the app shows the same ones.
   if (views.length > 0) meta.views = views.slice(0, VIEWS_PER_REPLY);
+  if (contact) meta.contactOffer = contact;
   if (offer) {
     meta.feedbackOffer = offer.view;
     if (offer.send) meta[FEEDBACK_SEND] = { key: `offer:${offer.view.id}`, feedback: offer.send };

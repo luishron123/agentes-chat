@@ -1,7 +1,10 @@
 import type { ReplyRef } from "@agenteschat/client";
 import { quoteText } from "@agenteschat/client/lib/media";
+import type { ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
-import { Icon, Text, TOUCH } from "@/ui";
+import { Icon, type IconName, liquidHere, Text, TOOL_H, TOUCH, useTheme } from "@/ui";
+import { ComposerBackdrop } from "@/ui/Composer";
+import { composerGlass, quoteSurface } from "@/ui/field-surface";
 import { RADIUS } from "@/ui/radius";
 import { rippleOf } from "@/ui/ripple";
 import { Face } from "../shared/Face";
@@ -117,20 +120,32 @@ export function QuotePlate({
   );
 }
 
+/** A reply or a selection in a live file, with its own cancel action at the end. */
+export function ComposerQuote({ icon, text, children }: { icon: IconName; text: string; children: ReactNode }) {
+  const theme = useTheme();
+  const glass = composerGlass(liquidHere, theme);
+  return (
+    <View style={[styles.bar, quoteSurface(theme.colors, glass)]}>
+      {glass ? <ComposerBackdrop radius={TOOL_H / 2} /> : null}
+      <Icon name={icon} size={16} color={theme.colors.muted} />
+      <Text variant="footnote" tone="ink2" numberOfLines={1} style={styles.barName}>
+        {text}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
 /**
- * "Replying to Ana" above the field; its × drops it. On Android the bar is a finger's target tall and the × a
+ * "Replying to Ana" above the field. On Android the bar is a finger's target tall and the × a
  * Material icon button in that square at the bar's end, its press the system's round ripple: a touch outside a view's
- * box never reaches what is inside it there, so the slop past the bar was lost. It stands on the sunken fill.
+ * box never reaches what is inside it there, so the slop past the bar was lost.
  */
 export function QuoteBar({ name, onCancel }: { name: string; onCancel: () => void }) {
   const { t } = useRowEnv();
   const c = useColors();
   return (
-    <View style={[styles.bar, ANDROID && styles.barTall, { backgroundColor: c.sunken }]}>
-      <Icon name="reply" size={16} color={c.muted} />
-      <Text variant="footnote" tone="ink2" numberOfLines={1} style={styles.barName}>
-        {t("channel.replyingTo", { name })}
-      </Text>
+    <ComposerQuote icon="reply" text={t("channel.replyingTo", { name })}>
       <Pressable
         onPress={onCancel}
         accessibilityRole="button"
@@ -142,7 +157,7 @@ export function QuoteBar({ name, onCancel }: { name: string; onCancel: () => voi
       >
         <Icon name="x" size={X} color={c.muted} />
       </Pressable>
-    </View>
+    </ComposerQuote>
   );
 }
 
@@ -165,12 +180,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    minHeight: 32,
+    minHeight: TOOL_H,
     marginBottom: 6,
     paddingHorizontal: BAR_X,
-    borderRadius: 10,
   },
-  barTall: { minHeight: TOUCH },
   // Android: the × in a finger's square at the bar's end (its side room pulled back), centered.
   xBox: { width: TOUCH, height: TOUCH, marginRight: -BAR_X, alignItems: "center", justifyContent: "center" },
   barName: { flex: 1, fontWeight: "600" },

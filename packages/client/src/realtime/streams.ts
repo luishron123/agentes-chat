@@ -1109,6 +1109,10 @@ export function reconcileRuns(
       ...(a.replyInThread !== undefined ? { replyInThread: a.replyInThread } : {}),
     });
   }
+  // Marked here too: its live events after a reload or a reconnect may not say so (`backgroundRun`).
+  const quiet = active.filter((a) => a.background && !s.background?.[a.runId]);
+  if (quiet.length)
+    s = { ...s, background: { ...s.background, ...Object.fromEntries(quiet.map((a) => [a.runId, true as const])) } };
   return s;
 }
 

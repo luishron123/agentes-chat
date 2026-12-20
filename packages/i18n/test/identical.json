@@ -722,6 +722,7 @@
       "agentPage.work.brain.effortsLower.persistent",
       "agentPage.work.brain.efforts.minimal",
       "agentPage.work.brain.effortsLower.minimal",
+      "call.voice.noise.standard",
       "connectors.store.suggestions",
       "call.page.chat",
       "call.page.agent",
@@ -1886,6 +1887,7 @@
       "agentPage.work.brain.efforts.ultra",
       "agentPage.work.brain.effortsLower.ultra",
       "agentPage.work.brain.effortsLower.persistent",
+      "call.voice.noise.standard",
       "approval.planAsk.no",
       "call.page.chat",
       "artifacts.versionShort",
@@ -5195,6 +5197,7 @@
       "files.album.videos"
     ],
     "nl": [
+      "me.help",
       "arrival.tour.live",
       "dashboards.example.rank1",
       "dashboards.example.rank3",

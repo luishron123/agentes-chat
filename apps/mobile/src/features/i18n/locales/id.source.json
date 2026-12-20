@@ -2681,6 +2681,12 @@
   "settingsSearch.words.audit": {
     "value": "log, history"
   },
+  "settingsSearch.words.contact": {
+    "value": "help, support, contact, question, chat"
+  },
+  "settingsSearch.words.feedback": {
+    "value": "bug, problem, idea, suggestion, report"
+  },
   "homeLayout.title": {
     "value": "Customize Chats"
   },
@@ -2863,6 +2869,15 @@
   },
   "me.workspace": {
     "value": "Workspace"
+  },
+  "me.help": {
+    "value": "Help"
+  },
+  "me.helpCenter": {
+    "value": "Help center"
+  },
+  "me.whatsNew": {
+    "value": "What's new"
   },
   "me.workspaceMore": {
     "value": {

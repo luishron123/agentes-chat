@@ -563,7 +563,9 @@ test("the person's app language is a line of the turn", async () => {
   if (!run) throw new Error("no run");
   const { system } = await buildRunContext(f.db, run, f.agent, { maxMessages: 10 });
   const line = system.find((b) => b.text.startsWith("The person's app language"));
-  expect(line?.text).toBe("The person's app language: ja, Japanese. Still reply in the language they write in.");
+  expect(line?.text).toBe(
+    "The person's app language: ja, Japanese. Still reply in the language they write in: the language of their message, which a word or two of another one in it (a product's name, a term, a status the app showed) doesn't change.",
+  );
   expect((line as { turn?: boolean } | undefined)?.turn).toBe(true);
   // What people read follows the person, never the language other agents, notices or tools use.
   const rules = systemText(system);

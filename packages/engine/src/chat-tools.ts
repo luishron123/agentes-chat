@@ -3,7 +3,7 @@ import { and, count, desc, eq, isNull, or, schema, sql } from "@agenteschat/db";
 import { type ArtifactDeps, shareArtifact } from "./artifacts";
 import { recordAudit } from "./audit";
 import { channelNameIs, typedChannelName } from "./channels";
-import { answersAgentsOnly, askerSpeaksIn } from "./consultations";
+import { answersAgentsOnly, answersQuestion, askerSpeaksIn } from "./consultations";
 import { addAgentReaction, isValidReaction, normalizeReaction } from "./context/feedback";
 import { openPersonAgentDm } from "./dms";
 import { publishMessageCreated } from "./events";
@@ -716,7 +716,8 @@ export function createChatToolSource(deps: {
     tools: async (ctx) => {
       const gif = ctx.runId && deps.gif ? await deps.gif.offered(ctx) : false;
       const surface = surfaceOn();
-      const listed = gif ? toolsWithGif : tools;
+      const all = gif ? toolsWithGif : tools;
+      const listed = (await answersQuestion(ctx)) ? all.filter((tool) => tool.name !== POST_MESSAGE_TOOL) : all;
       // The right hand alone may reach a teammate's linked outside chat (ADR 0187 §13), and only while there is one.
       const own =
         surface && (await isRightHandId(ctx.db, ctx.orgId, ctx.agentId))

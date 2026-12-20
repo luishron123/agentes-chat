@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   BROWSER_CAPTCHA_PROTOCOL,
+  BROWSER_CAPTCHA_SUBMIT_PROTOCOL,
   CAPTCHA_DESCRIPTOR_MAX_BYTES,
   MACHINE_OPS,
   MACHINE_PROTOCOL_VERSION,
@@ -16,7 +17,7 @@ const request = {
 
 test("protocol 114 carries the two narrow CAPTCHA operations and their browser capability", () => {
   expect(BROWSER_CAPTCHA_PROTOCOL).toBe(114);
-  expect(MACHINE_PROTOCOL_VERSION).toBe(BROWSER_CAPTCHA_PROTOCOL);
+  expect(MACHINE_PROTOCOL_VERSION).toBeGreaterThanOrEqual(BROWSER_CAPTCHA_PROTOCOL);
   expect(MACHINE_OPS).toContain("browser.captcha.detect");
   expect(MACHINE_OPS).toContain("browser.captcha.apply");
   expect(parseBrowserInfo({ available: true, captcha: true })).toEqual({ available: true, captcha: true });
@@ -51,4 +52,20 @@ test("the descriptor budget is UTF-8 bytes, not JavaScript characters", () => {
   };
   expect(Buffer.byteLength(JSON.stringify(descriptor))).toBeLessThan(CAPTCHA_DESCRIPTOR_MAX_BYTES);
   expect(Buffer.byteLength("é")).toBeGreaterThan("é".length);
+});
+
+test("protocol 115 carries the chosen control of the form a solved challenge is sent with", () => {
+  expect(BROWSER_CAPTCHA_SUBMIT_PROTOCOL).toBe(115);
+  expect(MACHINE_PROTOCOL_VERSION).toBe(BROWSER_CAPTCHA_SUBMIT_PROTOCOL);
+  const apply = JSON.stringify({
+    ...request,
+    op: "browser.captcha.apply",
+    attemptId: "attempt-1",
+    expectedFingerprint: "a".repeat(64),
+    widgetId: "widget-1",
+    token: "solution-text",
+    expiresAt: 2_000,
+    submit: { formFingerprint: "b".repeat(64), control: 0 },
+  });
+  expect(parseServerFrame(apply)).toMatchObject({ submit: { formFingerprint: "b".repeat(64), control: 0 } });
 });

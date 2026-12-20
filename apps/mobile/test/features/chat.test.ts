@@ -826,6 +826,20 @@ describe("composer", () => {
 });
 
 describe("markdown", () => {
+  test("inline quotes keep the surrounding style and the mentions inside them", () => {
+    expect(parseInline('Falha "Sem resposta" e “Tente de novo”.')).toEqual([
+      { kind: "text", text: "Falha “Sem resposta” e “Tente de novo”." },
+    ]);
+    expect(parseInline('**"Aviso"** e _“atenção”_: "@lia chegou".')).toEqual([
+      { kind: "bold", text: "“Aviso”" },
+      { kind: "text", text: " e " },
+      { kind: "italic", text: "“atenção”" },
+      { kind: "text", text: ": “" },
+      { kind: "mention", text: "@lia" },
+      { kind: "text", text: " chegou”." },
+    ]);
+  });
+
   test("inline marks, links, mentions", () => {
     expect(parseInline("Oi @theo, veja **isto** e `npm i` em [docs](https://x)")).toEqual([
       { kind: "text", text: "Oi " },

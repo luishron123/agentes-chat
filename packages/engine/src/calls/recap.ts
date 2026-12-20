@@ -11,6 +11,7 @@ import { insertMessage, messageView } from "../messages";
 import { can } from "../organizations";
 import { PermanentJobError } from "../outbox";
 import { personLocale } from "../requester";
+import { callVocabulary } from "./bridge";
 import { callRoomTitle } from "./calls";
 import { recapRecordings } from "./recordings";
 import type { CallOwner, CallRecapCard } from "./types";
@@ -22,6 +23,8 @@ export const RECAP_MIN_WORDS = 40;
 /** A question and its answer: below this, an exchange with an agent is a greeting. */
 const ANSWERED_MIN_WORDS = 8;
 const TRANSCRIPT_CHARS = 120_000;
+/** Every distinct problem, ask or to-do a call raises: a long working call raises dozens. */
+const RECAP_ITEMS = 40;
 /**
  * Room for the card's JSON, then twice that once: an hour's call filled 3,000 tokens, and a card cut off there is no
  * card at all.
@@ -39,9 +42,10 @@ export interface RecapDeps {
 }
 
 const RECAP_SYSTEM = `You write the recap of a call between people and AI agents, from its transcript.
-Each line of the transcript is "[m:ss] <speaker id> <name>: <words>".
+Each line of the transcript is "[m:ss] <speaker id> <name>: <words>". A line that ends in "—" was cut off there by someone talking over it: what comes before the dash was heard.
+The lines come from speech recognition, which mishears names: a word that sounds like one of the names and products listed before the transcript is that one, written as listed.
 Answer in the language most of the call was spoken in.
-- actionItems: what someone agreed to do, at most 15, each one short and concrete. owner is the speaker id ("u:..." or "a:...") of who will do it, or null when nobody took it. due is a date (YYYY-MM-DD) only when one was said, else null.
+- actionItems: every distinct problem, request, idea to build and to-do raised in the call, each its own item even when nobody took it, at most ${RECAP_ITEMS}, each one short and concrete. Two mentions of the same thing are one item. owner is the speaker id ("u:..." or "a:...") of who said they would do it or agreed when asked, else null: null too when the call says the people in it won't act on it themselves (feedback or reports for someone else). due is a date (YYYY-MM-DD) only when one was said, else null.
 - decisions: what was decided, at most 10, one line each.
 - sections: the call's parts in order, at most 8, each with a short title, two or three sentences, and atMs, the milliseconds of the line where it starts.
 Never invent anything that wasn't said.`;
@@ -255,8 +259,14 @@ export async function postCallRecap(deps: RecapDeps, callId: string): Promise<st
   const roster = await callRoster(db, callId);
   const names = new Map(roster.map((r) => [r.speaker, r.name]));
   const firstAgent = roster.find((r) => r.kind === "agent")?.id ?? null;
-  const transcript = lines
-    .map((l) => `[${clockOf(l.startMs / 1000)}] ${l.speaker} ${names.get(l.speaker) ?? ""}: ${l.text}`)
+  const vocabulary = [...new Set([...roster.map((r) => r.name), ...(await callVocabulary(db, call.orgId))])]
+    .filter(Boolean)
+    .slice(0, 300);
+  const transcript = [
+    `Names and products: ${vocabulary.join(", ")}`,
+    "",
+    ...lines.map((l) => `[${clockOf(l.startMs / 1000)}] ${l.speaker} ${names.get(l.speaker) ?? ""}: ${l.text}`),
+  ]
     .join("\n")
     .slice(0, TRANSCRIPT_CHARS);
   const server = deps.serverModel;
@@ -293,7 +303,7 @@ export async function postCallRecap(deps: RecapDeps, callId: string): Promise<st
   const card: CallRecapCard = {
     ...emptyCard(call, title, roster, words, "posted", await recapRecordings(db, callId)),
     actionItems: list(raw.actionItems)
-      .slice(0, 15)
+      .slice(0, RECAP_ITEMS)
       .flatMap((i, n) => {
         const text = str(i.text, 1000);
         const due = str(i.due, 10);

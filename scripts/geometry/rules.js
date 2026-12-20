@@ -149,7 +149,7 @@
   };
   /**
    * What the eye reads as the content of a box: its words, its icons, and anything with a surface of its own (a key cap,
-   * a count). An icon stands in the kit's square, so it counts as that, except a ✕ whose plate shows only on hover: that
+   * a count, a face's gradient). An icon stands in the kit's square, so it counts as that, except a ✕ whose plate shows only on hover: that
    * one counts as what it draws.
    */
   const contentRect = (box) => {
@@ -178,6 +178,8 @@
         tag === "img" ||
         tag === "canvas" ||
         !node.childNodes.length ||
+        // A person's face is its gradient plate (`background-image`), not the initials centred in it.
+        style(node).backgroundImage !== "none" ||
         (hasSurface(style(node)) && !node.matches("[class*='remove']"))
       ) {
         rects.push(node.getBoundingClientRect());
@@ -2522,6 +2524,16 @@
      * action: it stays beside its title. The fix is the kit's `.ac-actline`, which puts the actions under the words.
      */
     squeeze(out) {
+      // A docked request is itself one button. Its "View" still has to yield to the action's words, even if
+      // only one word would wrap. The control check below deliberately skips words inside buttons.
+      for (const row of document.querySelectorAll(".rq-stub")) {
+        const what = row.querySelector(".rq-stub__what");
+        const view = row.querySelector(".rq-stub__where");
+        if (!what || !view || !seen(what)) continue;
+        const lines = lineCount(textRects(what));
+        if (lines > 1 && sameLine(what.getBoundingClientRect(), view.getBoundingClientRect()))
+          out.push({ rule: "squeeze", node: what, el: sig(what), box: sig(row), lines, text: words(what) });
+      }
       const ACT =
         "button,[role=button],a.ac-btn,a[class*='btn'],select,[role=switch],[role=combobox],[role=menuitem],[role=tab],input[type=checkbox],input[type=radio]";
       // A close, and the ⋯ the kit keeps beside it (`.ac-details__close`), stay beside the title by design.

@@ -20,13 +20,16 @@ import {
   createAgentRuns,
   createArtifact,
   createChannel,
+  createChatToolSource,
   createIssue,
+  createSayNowToolSource,
   decideApproval,
   deleteAgent,
   deleteIssue,
   deliverNoticeToRun,
   deliverSecret,
   drainOutbox,
+  EVERY_TOOL,
   endWork,
   enqueue,
   expireConsultations,
@@ -53,6 +56,7 @@ import {
   startOrJoinRun,
   stretchCardOf,
   type ToolContext,
+  type ToolSource,
   taskNotice,
   updateChannel,
   wakesLater,
@@ -182,6 +186,62 @@ describe("ask_agent", () => {
     expect(events).toContainEqual(
       expect.objectContaining({ type: "agent.consulted", agentId: f.agent.id, consultedAgentId: infra.id }),
     );
+  });
+
+  test("the consulted run has no tool that posts on its own; its answer goes back to the asker, which relays it", async () => {
+    const listed: { dm: boolean; tools: string[]; system: string }[] = [];
+    const reply = consultReply(() => answer("Staging deploys with deploy.sh"));
+    f = await setup({
+      askAgent: true,
+      chatTools: true,
+      sayNow: true,
+      reply: (req) => {
+        listed.push({
+          dm: inAgentDm(req),
+          tools: (req.tools ?? []).map((t) => t.name),
+          system: systemText(req.system),
+        });
+        return reply(req);
+      },
+    });
+    await addInfra();
+    await post("@dev how do we deploy to staging?");
+    await drainOutbox(f.db, f.handlers);
+
+    const consulted = listed.filter((l) => l.dm);
+    const asker = listed.filter((l) => !l.dm);
+    expect(consulted.length).toBeGreaterThan(0);
+    for (const l of consulted) {
+      expect(l.tools).not.toContain("post_message");
+      expect(l.tools).not.toContain("say_now");
+      expect(l.tools).toContain("send_dm");
+      expect(l.system).toContain("which relays it to");
+    }
+    // A run a person started keeps them.
+    expect(asker[0]?.tools).toContain("post_message");
+    expect(asker[0]?.tools).toContain("say_now");
+    expect((await whereAsked()).at(-1)?.body).toBe("Relaying: Staging deploys with deploy.sh");
+
+    // Hidden even where every tool is listed (a computer brain's run), so a call finds none.
+    const [c] = await consultations();
+    const [run] = await f.db
+      .select()
+      .from(schema.agentRuns)
+      .where(eq(schema.agentRuns.id, c?.targetRunId ?? ""));
+    if (!run) throw new Error("no consulted run");
+    const ctx: ToolContext = {
+      db: f.db,
+      orgId: run.orgId,
+      agentId: run.agentId,
+      runId: run.id,
+      channelId: run.channelId,
+      threadRootId: run.threadRootId,
+      triggerMessageId: run.triggerMessageId,
+      loadedGroups: [EVERY_TOOL],
+    };
+    const names = async (source: ToolSource) => (await source.tools(ctx)).map((t) => t.name);
+    expect(await names(createSayNowToolSource({}))).toEqual([]);
+    expect(await names(createChatToolSource({ artifacts: { db: f.db } as never }))).not.toContain("post_message");
   });
 
   for (const place of ["DM", "channel", "existing thread", "channel with threaded replies"]) {

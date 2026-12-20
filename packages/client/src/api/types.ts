@@ -314,7 +314,7 @@ export interface AuthConfig {
   /** The same for the phone app; null or absent (a server from before it): nowhere. */
   mobileErrorReports?: ErrorReportsConfig | null;
   /**
-   * A Chatwoot-compatible support chat (`lib/support-chat.ts`): the apps offer Chat with us, signed in through
+   * A Chatwoot-compatible support chat (`lib/support-chat.ts`): the apps offer Contact us, signed in through
    * `account.supportChatIdentity`. Null or absent: none.
    */
   supportChat?: { url: string; websiteToken: string } | null;

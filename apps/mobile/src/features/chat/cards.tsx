@@ -469,6 +469,7 @@ function ApprovalGroupItem({ approval: a, place }: { approval: Approval; place: 
   const title = approvalHeadline(t, a, i18n.language);
   const where = useApprovalWhere(a, title);
   const answer = useApprovalAnswer(a);
+  const why = approvalWords(a);
   if (answer) {
     // Replaced by the agent's newer request for the same action (on the card under it), its title quiet too.
     const replaced = a.status === "canceled" && Boolean(a.supersededById);
@@ -511,6 +512,11 @@ function ApprovalGroupItem({ approval: a, place }: { approval: Approval; place: 
           where={where.card}
           mark={where.marked ? <ApprovalMark approval={a} size={WHERE_MARK} bare /> : null}
         />
+      ) : null}
+      {why ? (
+        <Text variant="footnote" tone="muted">
+          <Spans inline={parseInline(why)} />
+        </Text>
       ) : null}
     </Pressable>
   );

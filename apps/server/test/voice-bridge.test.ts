@@ -108,7 +108,12 @@ test("the call's context names the agent, the workspace and who is in it", async
   const res = await call(`${VOICE_PREFIX}/calls/${callId}/context?agentId=${org.agentId}`, VOICE);
   const body = (await res.json()) as {
     call: { orgId: string; kind: string };
-    agent: { name: string; computer: boolean; camera: { scene: string; name: string; line: string } };
+    agent: {
+      name: string;
+      computer: boolean;
+      screen: boolean;
+      camera: { scene: string; name: string; line: string };
+    };
     cameraRooms: { id: string; name: string; line: string }[];
     org: { context: string };
     roster: { identity: string; kind: string }[];
@@ -116,6 +121,8 @@ test("the call's context names the agent, the workspace and who is in it", async
   expect(body.call).toMatchObject({ orgId: org.orgId, kind: "channel" });
   expect(body.agent.name).toBe("Dev");
   expect(body.agent.computer).toBe(false);
+  // No browser on a desktop: nothing it does on a computer can show on its tile.
+  expect(body.agent.screen).toBe(false);
   // Where its camera shows it, so it can talk about its room.
   expect(cameraSceneMeta(body.agent.camera.scene)?.line).toBe(body.agent.camera.line);
   expect(body.agent.camera.name.length).toBeGreaterThan(0);
@@ -359,6 +366,32 @@ test("a spoken answer sees the screen a person shares, as a look's result after 
     },
   });
   expect(bad.status).toBe(400);
+});
+
+test("an answer to a person sees their camera as they started speaking, never someone else's", async () => {
+  const userId = await myId();
+  const ask = (camera: object, speaker = `u:${userId}`) =>
+    call(`${VOICE_PREFIX}/reply`, VOICE, {
+      json: {
+        callId,
+        agentId: org.agentId,
+        system: "You are in a call.",
+        messages: [{ role: "user", content: "Owner: what am I holding?" }],
+        maxTokens: 60,
+        speaker,
+        camera,
+      },
+    });
+  const face = { speaker: `u:${userId}`, mediaType: "image/jpeg", data: PNG };
+  await (await ask(face)).text();
+  const seen = t.provider.calls.at(-1)?.request.messages.at(-1);
+  expect(seen?.content).toMatchObject([
+    { type: "tool_result", toolUseId: "call_screen", images: [{ mediaType: "image/jpeg", data: PNG }] },
+  ]);
+  expect(JSON.stringify(seen)).toContain("camera as they started speaking");
+  // Another person's face never goes with an answer to someone else.
+  await (await ask(face, `u:${crypto.randomUUID()}`)).text();
+  expect(t.provider.calls.at(-1)?.request.messages).toHaveLength(1);
 });
 
 /** The request up to its cache point, one line a part: tools, system, then each message's blocks in order. */

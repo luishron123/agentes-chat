@@ -1,5 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import {
+  BROWSER_CAPTCHA_PROTOCOL,
+  BROWSER_CAPTCHA_SUBMIT_PROTOCOL,
   BROWSER_FAST_PROTOCOL,
   BROWSER_VIEWPORT_PROTOCOL,
   BROWSER_WARM_PROTOCOL,
@@ -41,6 +43,7 @@ import {
   warmAgentBrowser,
   wrapPage,
 } from "../src";
+import { CAPTCHA_ADVANCE_JOB } from "../src/browser/captcha-jobs";
 import { actionCommands } from "../src/browser/surface";
 import { addMember, type Fixture, setup } from "./fixtures";
 import { pairMachine, pushFromFolder } from "./machine-fixtures";
@@ -166,6 +169,65 @@ test("offered only with browser:use (never through 'all tools') and a machine th
   await f.db.update(schema.agents).set({ machineId: null }).where(eq(schema.agents.id, f.agent.id));
   expect(await b.names()).toEqual([]);
   expect(await agentBrowserStatus(f.db, b.hub, f.org.id, f.agent.id)).toMatchObject({ code: "no_machine" });
+});
+
+test("browser_solve comes with browser:use alone: an agent with no CAPTCHA grant row starts a verification", async () => {
+  const b = await browserSetup();
+  await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "browser:use" }]);
+  const rows = await f.db.select().from(schema.agentScopes).where(eq(schema.agentScopes.agentId, f.agent.id));
+  expect(rows.map((r) => r.scope)).not.toContain("captcha:solve");
+  expect(await b.names()).toContain("browser_solve");
+
+  const form = {
+    fingerprint: "a".repeat(64),
+    method: "post",
+    action: "https://example.com/form",
+    fields: [{ type: "email", label: "Email" }],
+    submits: [{ label: "Subscribe", enabled: true }],
+    cardFields: false,
+  };
+  let withForm = false;
+  b.s.respond = (request) =>
+    request.op === "browser.captcha.detect"
+      ? {
+          status: "detected",
+          descriptor: {
+            kind: "hcaptcha_standard",
+            origin: "https://example.com",
+            pageUrl: "https://example.com/form",
+            sitekey: "public-test-sitekey",
+            widget: { id: "widget-1", fingerprint: "fingerprint-1", expiresAt: Date.now() + 90_000 },
+          },
+          ...(withForm ? { form } : {}),
+        }
+      : ok();
+  const attempts = () =>
+    f.db.select().from(schema.captchaAttempts).where(eq(schema.captchaAttempts.agentId, f.agent.id));
+  // A runner that would send a form through a control nobody chose, or a challenge outside any form: nothing is paid.
+  b.s.status = { protocol: BROWSER_CAPTCHA_PROTOCOL };
+  expect((await b.call("browser_solve", {})).content).toContain("needs an update");
+  b.s.status = { protocol: BROWSER_CAPTCHA_SUBMIT_PROTOCOL };
+  expect((await b.call("browser_solve", {})).content).toContain("isn't part of a form");
+  expect(await attempts()).toEqual([]);
+
+  withForm = true;
+  const out = await b.call("browser_solve", {});
+  expect(out.isError).toBeFalsy();
+  expect(out.content).toContain("Automatic verification started on https://example.com");
+  const [attempt] = await f.db
+    .select()
+    .from(schema.captchaAttempts)
+    .where(eq(schema.captchaAttempts.agentId, f.agent.id));
+  expect(attempt?.state).toBe("policy_checked");
+  expect(attempt?.descriptor.form).toEqual(form);
+  const jobs = await f.db.select().from(schema.outbox).where(eq(schema.outbox.kind, CAPTCHA_ADVANCE_JOB));
+  expect(jobs.map((j) => j.status)).toEqual(["pending"]);
+
+  // Taking browser:use away takes browser_solve with it.
+  await f.db
+    .delete(schema.agentScopes)
+    .where(and(eq(schema.agentScopes.agentId, f.agent.id), eq(schema.agentScopes.scope, "browser:use")));
+  expect(await b.names()).not.toContain("browser_solve");
 });
 
 test("readPage: null without a browser the agent may use, an empty page when the page doesn't open", async () => {
@@ -761,7 +823,9 @@ test("warmAgentBrowser: the agent's Chrome starts ahead only where its next comm
   expect(warms()).toEqual([]);
   b.s.status = { protocol: BROWSER_WARM_PROTOCOL };
   expect(await warm()).toBe(true);
-  expect(warms()).toEqual([{ op: "browser.warm", agent: { id: f.agent.id, handle: "dev", name: "Dev" } }]);
+  expect(warms()).toEqual([
+    { op: "browser.warm", agent: { id: f.agent.id, handle: "dev", name: "Dev", lang: "pt-BR" } },
+  ]);
   // A person asked to take the browser, or in control of it: nothing.
   const [asked] = await f.db
     .insert(schema.browserHandoffs)

@@ -16232,32 +16232,40 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
   width: auto;
   max-width: 100%;
 }
-/*
- * A value wider than the strip (a long name, "Ana, Bruno e mais 5") wraps inside its control instead of ending in "…":
- * the control is alone on its line by then (a wrapping row moves it down whole first), and grows from its 32.
- */
+/* The field keeps its one-line minimum. Its trigger stretches to fill it and can grow with a longer value. */
+.ac-select--wrap {
+  min-height: var(--control-h-md);
+}
+.ac-select--wrap.ac-select--sm {
+  min-height: var(--control-h-sm);
+}
+.ac-select--wrap .ac-select__trigger {
+  height: auto;
+  padding-block: var(--space-2);
+}
+.ac-select--wrap.ac-select--sm .ac-select__trigger,
 .ac-props :is(.ac-select--sm .ac-select__trigger, .ac-date__trigger--sm) {
   height: auto;
   min-height: var(--control-h-sm);
   padding-block: 5px;
 }
-.ac-props .ac-select__value {
+:is(.ac-props, .ac-select--wrap) .ac-select__value {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.ac-props :is(.ac-select__value, .ac-select__text) {
+:is(.ac-props, .ac-select--wrap) :is(.ac-select__value, .ac-select__text) {
   overflow: visible;
   text-overflow: clip;
 }
 /* Wrapped, its icon or face stays on the first line's capitals (`.ac-iconline`'s rule), never between the lines. */
-.ac-props .ac-select__value > span:has(> .ac-select__lead) {
+:is(.ac-props, .ac-select--wrap) .ac-select__value > span:has(> .ac-select__lead) {
   align-items: flex-start;
 }
-.ac-props .ac-select__lead {
+:is(.ac-props, .ac-select--wrap) .ac-select__lead {
   translate: 0 calc(8px - var(--cap-mid) - 50%);
 }
 @supports (top: 1lh) {
-  .ac-props .ac-select__lead {
+  :is(.ac-props, .ac-select--wrap) .ac-select__lead {
     translate: 0 calc(0.5lh - var(--cap-mid) - 50%);
   }
 }
@@ -17192,7 +17200,8 @@ html:not([data-pointer]) .ac-resize:focus-visible::after {
   display: grid;
   place-items: center;
   min-height: 0;
-  border-radius: var(--radius-section);
+  /* A smaller window sets `--call-tile-r` so its tiles' corners stay concentric with its own. */
+  border-radius: var(--call-tile-r, var(--radius-section));
   background: var(--sunken);
 }
 .ac-call-tile::after {
@@ -17235,6 +17244,10 @@ html:not([data-pointer]) .ac-resize:focus-visible::after {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+/* A shared screen is read, never cropped: whole in the tile, the tile's dark ground around it. */
+.ac-call-tile__video > [data-screen] {
+  object-fit: contain;
 }
 /* An agent's camera (`AgentCamera`): pixel art scaled up crisp. */
 .ac-agent-camera {
@@ -17526,6 +17539,21 @@ html:not([data-pointer]) .ac-call-tile__muted:focus-visible {
 
 /* The voice panel's toggles (VoiceToggle): the toggle and its chevron, one plate in two halves, the chevron narrow.
    Off (muted, deafened), both halves keep the danger tint, a state and not a hover. */
+/* A microphone's level: a thin bar whose fill grows from the start with the voice (`--level`, 0..1). */
+.ac-voice-level {
+  display: block;
+  height: var(--space-1);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.ac-voice-level__fill {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+  transform-origin: left;
+  transform: scaleX(var(--level, 0));
+}
 .ac-voice-toggle {
   flex: none;
   display: flex;
@@ -17571,18 +17599,28 @@ html:not([data-pointer]) .ac-call-tile__muted:focus-visible {
   background: var(--raised);
   box-shadow: var(--e1);
 }
-/* The bars' tile beside two lines (`.ac-faceline`): the state's capitals start at its top; Leave centres on both. */
+/* The bars, the state and Leave on one line, where the call is under them at the card's whole width: in a sidebar's
+   narrow column a state that wraps keeps the bars on its first line. The state's line sits on Leave's middle. */
 .ac-voice-conn__head {
-  gap: var(--space-2);
-}
-.ac-voice-conn__signal {
-  flex: none;
   display: grid;
-  place-items: center;
-  width: var(--control-h-sm);
-  height: var(--control-h-sm);
-  border-radius: var(--control-r-sm);
-  background: var(--plate);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-1) var(--space-2);
+  --voice-conn-line: 18px;
+}
+.ac-voice-conn__words {
+  display: contents;
+}
+.ac-voice-conn__place {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+/* On the state's first line, centred on its capitals as an icon leading words is (`.ac-iconline`). */
+.ac-voice-conn__signal {
+  display: grid;
+  margin-block-start: calc((var(--control-h-sm) - var(--voice-conn-line)) / 2);
+  line-height: var(--voice-conn-line);
+  translate: 0 calc(var(--voice-conn-line) / 2 - var(--cap-mid) - 50%);
   color: var(--ink-muted);
 }
 .ac-voice-conn[data-state="connected"] .ac-voice-conn__signal {
@@ -17603,16 +17641,11 @@ html:not([data-pointer]) .ac-call-tile__muted:focus-visible {
 .ac-voice-conn[data-state="connected"] .ac-voice-conn__signal[data-quality="poor"] .ac-signal__1 {
   opacity: 1;
 }
-.ac-voice-conn__words {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
 .ac-voice-conn__state {
+  padding-block: calc((var(--control-h-sm) - var(--voice-conn-line)) / 2);
   font-size: var(--text-sm);
   font-weight: 600;
-  line-height: 18px;
+  line-height: var(--voice-conn-line);
   color: var(--warn);
 }
 .ac-voice-conn[data-state="connected"] .ac-voice-conn__state {
@@ -17646,8 +17679,7 @@ html:not([data-pointer]) .ac-voice-conn__place:focus-visible {
   box-shadow: var(--focus-ring);
 }
 .ac-voice-conn__leave.ac-btn {
-  flex: none;
-  align-self: center;
+  grid-area: 1 / 3;
   color: var(--danger);
 }
 .ac-voice-conn__acts {
@@ -17665,6 +17697,10 @@ html:not([data-pointer]) .ac-voice-conn__place:focus-visible {
 }
 .ac-voice-conn__acts > .ac-btn[aria-pressed="true"] {
   color: var(--ok);
+}
+/* The microphone and the sound on the same plate, unless off (their danger tint). */
+.ac-voice-conn__acts > .ac-voice-toggle:not([data-off]) {
+  background: var(--plate);
 }
 
 /* The call's bar (CallControls): its start (the time), the toggles in the middle, leave at the end. Narrow, invite and

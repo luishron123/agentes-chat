@@ -676,6 +676,22 @@ describe("one item is worked once, noise waits for a digest, repeats stop (§4�
     );
   });
 
+  test("a recovery note the judge calls news stays news; a freeze still reaches the digest", async () => {
+    f = await setup();
+    const ada = await agentOf("Ada", "ada");
+    const allNews: Judge = {
+      name: "fake",
+      ask: async () => ({ verdict: { choice: "news", probabilities: { news: 0.9 } } }),
+    };
+    const recovered = await alert(f.agent.id, "A fila de relatórios destravou e voltou a andar, @ada.");
+    expect((await brakeWakes({ db: f.db, judge: allNews }, recovered, [ada.id])).held.get(ada.id)).toBe("news");
+    expect(await signalsOf("news")).toHaveLength(1);
+    expect(await postAutonomyDigests(f, new Date(Date.now() + DIGEST_AFTER_MS + 1000))).toBe(0);
+    const stuck = await alert(f.agent.id, "A fila de relatórios travou de novo, @ada.");
+    expect((await brakeWakes({ db: f.db, judge: allNews }, stuck, [ada.id])).held.get(ada.id)).toBe("digest");
+    expect(await postAutonomyDigests(f, new Date(Date.now() + DIGEST_AFTER_MS + 1000))).toBe(1);
+  });
+
   test("a failure report the judge calls news still reaches the digest", async () => {
     f = await setup();
     const ada = await agentOf("Ada", "ada");
@@ -788,6 +804,10 @@ describe("one item is worked once, noise waits for a digest, repeats stop (§4�
     expect(signatureOf("Relatório de vendas — 14h: https://dash.example.com")?.alert).toBe(false);
     expect(signatureOf("Novo erro https://sentry.example.com/issues/42/")?.alert).toBe(true);
     expect(signatureOf("TypeError: x is undefined")?.alert).toBe(true);
+    expect(signatureOf("Build travou no passo de testes")?.alert).toBe(true);
+    expect(signatureOf("O build destravou sozinho")?.alert).toBe(false);
+    expect(signatureOf("Unfreeze done: the release branch is open")?.alert).toBe(false);
+    expect(signatureOf("An exceptional week for signups")?.alert).toBe(false);
     for (let i = 0; i < LOOP_MAX + 2; i++) {
       const m = await alert(f.agent.id, `@ada Relatório de vendas — ${8 + i}h: https://dash.example.com`);
       expect((await brakeWakes({ db: f.db, judge: fakeJudge(0) }, m, [ada.id])).wake).toEqual([ada.id]);

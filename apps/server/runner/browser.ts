@@ -653,7 +653,11 @@ export function chromeVersion(exe: string, platform: string = process.platform):
  * `--enable-unsafe-swiftshader` pages get no WebGL there, and sites that draw
  * with it fail (a photo editor's filter previews stay blank, then the site shows
  * its generic error). With a usable GPU Chrome keeps using it, so the flag
- * changes nothing there.
+ * changes nothing there. The runner stops a Chrome that doesn't close in time
+ * itself, which Chrome reads at its next start as a crash and asks to restore
+ * its pages in a bubble people watching the agent's screen see: that bubble
+ * stays off (`--hide-crash-restore-bubble`, and a clean exit written in the
+ * profile before each start, `prepareProfile`).
  */
 export const CHROME_ARGS = [
   "--no-first-run",
@@ -666,6 +670,7 @@ export const CHROME_ARGS = [
   "--disable-features=SigninPromoOnAvatarPill,MacAppCodeSignClone",
   "--restore-last-session",
   "--enable-unsafe-swiftshader",
+  "--hide-crash-restore-bubble",
 ];
 /** `--screen-info`: without it a headless page's `screen` is 800x600, smaller than its own window. */
 const HEADLESS_ARGS = ["--headless=new", "--window-size=1280,800", "--screen-info={1280x800}"];
@@ -699,11 +704,14 @@ export function chromeUserAgent(version: string | null, platform: string = proce
   return `Mozilla/5.0 (${os}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
 }
 
+/** A language tag Chrome takes (`pt-BR`, `en`). */
+const LANG_TAG = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+
 /** The computer's language for Chrome (`pt-BR`), or null. */
 function osLang(): string | null {
   try {
     const locale = Intl.DateTimeFormat().resolvedOptions().locale;
-    return /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(locale) ? locale : null;
+    return LANG_TAG.test(locale) ? locale : null;
   } catch {
     return null;
   }
@@ -822,10 +830,15 @@ const OLD_START_PAGE_ID = "mbgkclemiokgppkieijlfaoehgdjlhbl";
  * - Downloads go to `downloads` (the agent's `downloads` folder) without
  *   asking where: the runner attaches to this Chrome, so agent-browser's own
  *   `--download-path` doesn't reach it, and Chrome's default is the home's.
+ * - Its last exit reads as clean, so a Chrome the runner had to stop never
+ *   starts with Chrome's "Restore pages?" bubble.
+ * - Its languages (`intl.accept_languages`, what sites read to pick theirs)
+ *   are `lang`'s, when the server names one: the agent's person's, the same for
+ *   every agent of theirs on a computer, never what a profile picked up.
  * A Preferences file that isn't JSON is Chrome's to deal with, and neither is
  * worth failing a start for.
  */
-export function prepareProfile(profile: string, downloads?: string) {
+export function prepareProfile(profile: string, downloads?: string, lang?: string) {
   const file = path.join(profile, "Default", "Preferences");
   try {
     const prefs = existsSync(file) ? readJson<unknown>(file) : {};
@@ -842,9 +855,19 @@ export function prepareProfile(profile: string, downloads?: string) {
       NewTabPage: { ...ntp, FooterVisible: false },
       credentials_enable_service: false,
       credentials_enable_autosignin: false,
-      profile: { ...profilePrefs, password_manager_enabled: false, password_manager_leak_detection: false },
+      profile: {
+        ...profilePrefs,
+        password_manager_enabled: false,
+        password_manager_leak_detection: false,
+        exit_type: "Normal",
+        exited_cleanly: true,
+      },
       autofill: { ...autofill, profile_enabled: false, credit_card_enabled: false },
     };
+    if (lang) {
+      const intl = isRecord(prefs.intl) ? prefs.intl : {};
+      next.intl = { ...intl, accept_languages: acceptLanguages(lang) };
+    }
     if (downloads) {
       const download = isRecord(prefs.download) ? prefs.download : {};
       next.download = { ...download, default_directory: downloads, prompt_for_download: false };
@@ -861,6 +884,12 @@ export function prepareProfile(profile: string, downloads?: string) {
   } catch {
     // Chrome starts with the settings it has.
   }
+}
+
+/** Chrome's list of languages for `lang` (`pt-BR`): it, its base language, then English, as Chrome writes it. */
+export function acceptLanguages(lang: string) {
+  const base = lang.split("-")[0] ?? lang;
+  return [...new Set([lang, base, "en-US", "en"])].join(",");
 }
 
 /**
@@ -3005,7 +3034,8 @@ export class BrowserManager {
         observation: { ...found.observation, descriptor, targetId },
         descriptor,
       });
-      return { status: "detected", descriptor };
+      const form = found.observation.form;
+      return { status: "detected", descriptor, ...(form ? { form } : {}) };
     });
   }
 
@@ -3031,7 +3061,13 @@ export class BrowserManager {
       request.token.length < 1 ||
       request.token.length > 16_384 ||
       (request.userAgent !== undefined && (typeof request.userAgent !== "string" || request.userAgent.length > 512)) ||
-      !Number.isSafeInteger(request.expiresAt)
+      !Number.isSafeInteger(request.expiresAt) ||
+      (request.submit !== undefined &&
+        (!isRecord(request.submit) ||
+          typeof request.submit.formFingerprint !== "string" ||
+          !/^[a-f0-9]{64}$/.test(request.submit.formFingerprint) ||
+          (request.submit.control !== null &&
+            !(Number.isInteger(request.submit.control) && request.submit.control >= 0))))
     ) {
       return bad("attempt");
     }
@@ -3615,6 +3651,8 @@ export class BrowserManager {
       await this.stopChrome(existing);
     } else if (existing) {
       existing.lastUsed = this.now();
+      // The language its next Chrome starts in: the server's latest word (a person changed theirs).
+      if (agent.lang) existing.agent = { ...existing.agent, lang: agent.lang };
       return existing;
     }
     let opening = this.opening.get(agentId);
@@ -3752,6 +3790,7 @@ export class BrowserManager {
       await this.clearStaleLock(profile);
       // A Chrome that only restarts or moves to or from the desktop keeps to its one page.
       const reopened = running || profileSession ? null : this.reopenedTabs(profile, allowed);
+      const lang = session.agent.lang && LANG_TAG.test(session.agent.lang) ? session.agent.lang : undefined;
       const lifetime = Symbol();
       this.browserLifetimes.set(lifetime, session.agentId);
       let relay: Awaited<ReturnType<typeof startBrowserProxy>> | undefined;
@@ -3773,7 +3812,7 @@ export class BrowserManager {
         );
       }
       const launch = async (on: ChromeDisplay | null) => {
-        prepareProfile(profile, path.join(session.folder, "downloads"));
+        prepareProfile(profile, path.join(session.folder, "downloads"), lang);
         const startPage = this.opts.startPageDirectory
           ? path.join(this.opts.startPageDirectory, START_FILE)
           : prepareStartPage(this.startDir(agent, session.folder, exe), agent, this.opts.startPageData?.(agent));
@@ -3782,7 +3821,7 @@ export class BrowserManager {
           version,
           profile,
           process.platform,
-          undefined,
+          lang,
           on !== null,
           reopened ?? page,
           this.opts.fixedPorts?.cdp ?? 0,

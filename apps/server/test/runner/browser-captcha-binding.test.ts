@@ -7,6 +7,14 @@ import { handleRequest, type RequestScope } from "../../runner/handlers";
 import { errorCode, removeDirs, tempDir } from "./helpers";
 
 const agent = { id: "01a142cb-489d-7000-87a3-efb5adb382ca", handle: "agent" };
+const FORM = {
+  fingerprint: "e".repeat(64),
+  method: "post" as const,
+  action: "https://shop.example.com/checkout",
+  fields: [{ type: "email", label: "Email" }],
+  submits: [{ label: "Continue", enabled: true }],
+  cardFields: false,
+};
 const dirs: string[] = [];
 afterEach(() => removeDirs(dirs));
 
@@ -64,6 +72,7 @@ function fixture(initialTab = "a1b2c3d4") {
                 expiresAt: now + 90_000,
               },
             },
+            form: FORM,
           },
         };
       },
@@ -83,6 +92,7 @@ function fixture(initialTab = "a1b2c3d4") {
     token: "solution-artifact-not-for-output",
     userAgent: "Mozilla/5.0 (fixture)",
     expiresAt: now + 60_000,
+    submit: { formFingerprint: FORM.fingerprint, control: 0 },
     ...patch,
   });
   const scope: RequestScope = { signal: new AbortController().signal, output: () => {} };
@@ -115,7 +125,7 @@ test("the manager rejects changed tabs, expired artifacts and duplicate bindings
   await manager.warm(agent, folder, false);
   expect(t.started).toHaveLength(1);
   const first = await manager.captchaDetect(agent);
-  expect(first.status).toBe("detected");
+  expect(first).toMatchObject({ status: "detected", form: FORM });
   if (first.status !== "detected") return;
   const req = t.request({ descriptor: first.descriptor });
   expect(await manager.captchaApply(agent, req)).toEqual({ status: "applied" });
@@ -181,6 +191,13 @@ test("browser CAPTCHA requests require the browser switch and profile sessions k
     status: "refused",
     reason: "attempt",
   });
+  for (const submit of [
+    { formFingerprint: "not-a-hash", control: 0 },
+    { formFingerprint: "f".repeat(64), control: -1 },
+    { formFingerprint: "f".repeat(64), control: 1.5 },
+  ]) {
+    expect(await handleRequest(t.ctx, { ...apply, submit }, t.scope)).toEqual({ status: "refused", reason: "attempt" });
+  }
   const profile = "0b7c6a52-3f4e-4c1d-9a8b-2e5f6d7c8b9a";
   await manager.warm({ ...agent, id: `profile:${profile}` }, t.ctx.workspaceReal, false);
   expect(await handleRequest(t.ctx, { ...detect, profile: { id: profile } }, t.scope)).toMatchObject({

@@ -8,7 +8,7 @@ import type { PageLayout, PageLayoutRequest, PageSnapshot } from "./page-layout"
  */
 
 /** Bumped on breaking changes; the server refuses runners older than `MIN_RUNNER_PROTOCOL`. */
-export const MACHINE_PROTOCOL_VERSION = 114;
+export const MACHINE_PROTOCOL_VERSION = 115;
 /** Named DMs and their hand-offs work in a separate folder, with the agent's normal permissions and process limits. */
 export const NAMED_CHAT_PROTOCOL = 114;
 export const MIN_RUNNER_PROTOCOL = 1;
@@ -1056,6 +1056,15 @@ export const SEARCH_PROTOCOL = 113;
  * never appear in either reply. The server asks no older runner, which retains manual challenge handling.
  */
 export const BROWSER_CAPTCHA_PROTOCOL = 114;
+/**
+ * From this protocol on: `browser.captcha.detect` also answers the structure of the widget's form (`form`, never a
+ * field's value), and `browser.captcha.apply` sends that form only through the control its `submit` names, and only
+ * while the form's structure still hashes to `submit.formFingerprint`. An apply without `submit` is refused (`form`),
+ * so no runner sends a form nobody chose a control for. The server starts no automatic verification on an older runner.
+ */
+export const BROWSER_CAPTCHA_SUBMIT_PROTOCOL = 115;
+/** A form summary's bounds: its fields, its submit controls and one label, in characters. */
+export const CAPTCHA_FORM_LIMITS = { fields: 24, submits: 8, label: 120 } as const;
 /** The most UTF-8 bytes one serialized CAPTCHA challenge takes. */
 export const CAPTCHA_DESCRIPTOR_MAX_BYTES = 4096;
 /** `search`: the most matching lines one call answers, and the most lines of context around each. */
@@ -3962,6 +3971,11 @@ export interface AgentScope {
    * leaving the rest of those folders where they are: the shared seat's, once, when the only person takes the folder.
    */
   mergeNotes?: string[];
+  /**
+   * Its person's language (`pt-BR`), on the requests a tool call makes: its Chrome starts in it and tells sites it.
+   * Absent, the computer's own. A runner that doesn't know it keeps the computer's.
+   */
+  lang?: string;
 }
 
 /** Who a commit is authored as: a name and an address, each one line. */
@@ -3987,6 +4001,21 @@ export interface BrowserCaptchaDescriptor {
     expiresAt: number;
   };
 }
+/**
+ * The structure of the form a challenge's response belongs to, as the page shows it (protocol 115): what a decision to
+ * send it reads. Addresses are an origin and a path only; no field's value is ever in it. `fingerprint`: the SHA-256 of
+ * the rest as the runner read it, which binds a decision to this exact form.
+ */
+export interface CaptchaFormSummary {
+  fingerprint: string;
+  method: "get" | "post" | "dialog";
+  action: string;
+  fields: { type: string; label: string }[];
+  /** In the form's order. `action`: the control's own `formaction`, when it has one. */
+  submits: { label: string; enabled: boolean; action?: string }[];
+  /** A field asks for a payment card (`autocomplete="cc-…"`). */
+  cardFields: boolean;
+}
 /** `browser.captcha.apply`: the engine's attempt and the artifact it made for this exact detection. */
 export interface BrowserCaptchaApplyRequest {
   attemptId: string;
@@ -3995,6 +4024,11 @@ export interface BrowserCaptchaApplyRequest {
   token: string;
   userAgent?: string;
   expiresAt: number;
+  /**
+   * Protocol 115: the one control the form is sent with (its index in `CaptchaFormSummary.submits`; null: the form has
+   * none and is sent as a whole), for the form whose summary hashed to `formFingerprint`.
+   */
+  submit?: { formFingerprint: string; control: number | null };
 }
 
 /** What the server asks. Paths are always relative to the workspace (the agent's folder when `agent` is set). */
@@ -4512,11 +4546,17 @@ export interface MachineReplies {
   "browser.picture": { picture: { data: string; width: number; height: number } | null };
   /** Protocol 114: `unsupported` names only the kind when the page exposes one but its shape isn't supported. */
   "browser.captcha.detect":
-    | { status: "detected"; descriptor: BrowserCaptchaDescriptor }
+    | { status: "detected"; descriptor: BrowserCaptchaDescriptor; form?: CaptchaFormSummary }
     | { status: "none" | "cleared" | "unsupported" | "ambiguous"; kind?: BrowserCaptchaKind | "unknown" };
-  /** Protocol 114: an application reports no token or user-agent text, and a refusal leaves the attempt retryable. */
+  /**
+   * Protocol 114: an application reports no token or user-agent text. `applied`: the widget's one form was sent once,
+   * and `submission` says what the target did within the runner's wait (absent from runners that sent nothing).
+   * `refused` with `form`: no control was chosen for the form, or the chosen one can't send it, and nothing was
+   * written. `stale` with `form` (protocol 115): the form changed since the summary the choice was made on.
+   */
   "browser.captcha.apply": {
     status: "applied" | "stale" | "refused";
+    submission?: "navigated" | "changed" | "unchanged";
     reason?:
       | "expired"
       | "duplicate"
@@ -4528,6 +4568,7 @@ export interface MachineReplies {
       | "sitekey"
       | "widget"
       | "user_agent"
+      | "form"
       | "unavailable";
   };
   /** `started`: it wasn't running (a fresh desktop: whatever the agent saw on it before is gone). */

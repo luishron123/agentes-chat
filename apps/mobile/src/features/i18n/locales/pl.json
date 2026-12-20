@@ -1268,9 +1268,11 @@
       "apps": "aplikacje AI, MCP",
       "computers": "urządzenia, maszyny, komputer, telefon",
       "storage": "pliki, S3, przechowywanie",
+      "captcha": "captcha, weryfikacja, przeglądarka, HTTPS, limit",
       "import": "eksport, import, migracja",
       "audit": "dziennik, historia",
-      "captcha": "captcha, weryfikacja, przeglądarka, HTTPS, limit"
+      "contact": "pomoc, wsparcie, kontakt, pytanie, czat",
+      "feedback": "błąd, problem, pomysł, sugestia, zgłoś"
     }
   },
   "homeLayout": {
@@ -1341,6 +1343,9 @@
     "edit": "Edytuj",
     "status": "Status",
     "workspace": "Przestrzeń robocza",
+    "help": "Pomoc",
+    "helpCenter": "Centrum pomocy",
+    "whatsNew": "Co nowego",
     "workspaceMore_one": "Jeszcze {{count}}",
     "workspaceMore_few": "Jeszcze {{count}}",
     "workspaceMore_many": "Jeszcze {{count}}",

@@ -294,7 +294,7 @@ export interface RunReturn {
 
 /**
  * The returns this run set that are still to come, wherever they wait: a wait, or a pause the turn's end cancels
- * (`returnIsPause`). Found by their queued wakes, as the bar's (`orgReturns`): by the agent alone, the read would be
+ * (`readReturns`). Found by their queued wakes, as the bar's (`orgReturns`): by the agent alone, the read would be
  * all it wrote this month.
  */
 export async function runReturns(
@@ -324,7 +324,7 @@ export async function runReturns(
 }
 
 /**
- * Cancels the returns this run set that are still to come: a pause in work it goes on with (`returnIsPause`), so
+ * Cancels the returns this run set that are still to come: a pause in work it goes on with (`readReturns`), so
  * nothing the person has to hear of (`refs.pause`: the task manager leaves it out).
  */
 export const cancelRunReturns = async (

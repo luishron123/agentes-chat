@@ -383,10 +383,7 @@ describe("small targets", () => {
     expect(quote).toContain("hitSlop={{ top: (TOUCH - LINE) / 2, bottom: (TOUCH - LINE) / 2 }}");
     expect(quote).toContain("const LINE = 20;");
     expect(quote).toContain("const X = 16;");
-    // Android: slop past the bar never reached the ×, so the bar is a finger's target tall and the × a square of it at
-    // the bar's end, pressed with Material's round ripple instead of a fade.
-    expect(quote).toContain("<View style={[styles.bar, ANDROID && styles.barTall, { backgroundColor: c.sunken }]}>");
-    expect(quote).toContain("barTall: { minHeight: TOUCH },");
+    // Android: the × fills a finger's square at the bar's end and sets the bar's minimum height.
     expect(quote).toContain(
       'xBox: { width: TOUCH, height: TOUCH, marginRight: -BAR_X, alignItems: "center", justifyContent: "center" },',
     );

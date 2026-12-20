@@ -213,6 +213,59 @@ export const DockedInBubbles: StoryObj = screen(`/org/${ORG_ID}/dm/agent/${ADA_I
   },
 });
 
+/** A first read needs access that will outlast it. Both the scope and the intended use precede the decision. */
+export const ConnectorAccess: StoryObj = screen(`/org/${ORG_ID}/dm/agent/${ADA_ID}`, {
+  state(s) {
+    const ada = { type: "agent", id: ADA_ID } as const;
+    const dm = seedDm(s, ada, { ago: 5, body: "How can I help?" });
+    const base = s.approvals.find((a) => a.id === "ap-merge");
+    if (!base) throw new Error("Missing approval");
+    s.approvals = s.approvals.filter((a) => a.agentId !== ADA_ID);
+    const title = "Turn on: GitHub";
+    s.approvals.push({
+      ...base,
+      id: "ap-access",
+      runId: "r-access",
+      channelId: dm,
+      threadId: null,
+      messageId: "m-access",
+      tool: "request_permission",
+      scope: "",
+      title,
+      detail: "",
+      params: { permission: "connector:conn-gh" },
+      why: "I'll read the open pull requests in acme/shop and list the ones waiting for your review. I won't change any of them.",
+      createdAt: ago(1),
+    });
+    s.messages.push(
+      said(
+        "m-review",
+        { type: "person", id: s.me?.user.id ?? "" },
+        "Which PRs need my review in acme/shop?",
+        2,
+        {},
+        dm,
+      ),
+      said("m-access", ada, "", 1, { agentRunId: "r-access", meta: { approvalId: "ap-access" } }, dm),
+    );
+    return withChatPrefs(s, { dmStyle: "bubbles", dockRequests: true });
+  },
+  async play() {
+    await waitFor(
+      () => {
+        const card = document.querySelector('.rq--docked[data-ask-id="ap-access"]');
+        if (
+          !card?.querySelector(".rq__where") ||
+          !card.querySelector(".rq__why") ||
+          !card.querySelector("[data-approve]")
+        )
+          throw new Error("Waiting for the scope, first use and decision");
+      },
+      { timeout: 5000 },
+    );
+  },
+});
+
 /** Without bubbles: each request a card's width, under its message's name. */
 export const InComfortable: StoryObj = screen(`/org/${ORG_ID}/dm/agent/${ADA_ID}`, {
   state: asks("comfortable"),

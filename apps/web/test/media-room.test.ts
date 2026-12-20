@@ -68,6 +68,8 @@ const on: CallMediaHandlers = {
   status: (s) => void statuses.push(s),
   speaking: () => {},
   micOff: () => {},
+  mutedSpeech: () => {},
+  link: () => {},
   backgroundFailed: () => {},
 };
 const join = {

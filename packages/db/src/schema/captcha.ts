@@ -112,7 +112,18 @@ export const captchaAttempts = pgTable(
     reconciliationRequired: boolean().notNull().default(false),
     reconciliationReviewedAt: timestamp({ withTimezone: true }),
     maximumChargeNanoUsd: bigint({ mode: "number" }).notNull().default(0),
-    descriptor: jsonb().$type<{ request?: { disclosures?: unknown } }>().notNull().default({}),
+    /**
+     * `form`: the runner's summary of the widget's form (no field values); `decision`: whether it was sent and through
+     * which control, with a bounded reason, never the instruction, Jev's raw answer, a token or a user agent.
+     */
+    descriptor: jsonb()
+      .$type<{
+        request?: { disclosures?: unknown };
+        form?: unknown;
+        decision?: { outcome: "submit_once" | "manual_required"; reason?: string; control?: number | null; at: string };
+      }>()
+      .notNull()
+      .default({}),
     deadlineAt: timestamp({ withTimezone: true }).notNull(),
     submittedAt: timestamp({ withTimezone: true }),
     appliedAt: timestamp({ withTimezone: true }),

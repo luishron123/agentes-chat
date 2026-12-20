@@ -17,6 +17,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActorAvatar, AgentAvatar } from "@/components/AgentAvatar";
 import { useAppStore } from "@/components/app-store-context";
+import { useHelpItems } from "@/components/Help";
 import { useInviteDialog } from "@/components/invite/InviteDialog";
 import { NewChannelDialog } from "@/components/NewChannelDialog";
 import { goToTarget } from "@/components/NotificationOpen";
@@ -88,6 +89,7 @@ function CommandMenuOpen({
   const theme = useTheme();
   const wiki = useWikiTree(org.id, true);
   const recents = useRecents(org.id, true);
+  const help = useHelpItems();
 
   const goTo = t("palette.goTo");
   const items = useMemo<PaletteItem[]>(() => {
@@ -364,8 +366,20 @@ function CommandMenuOpen({
             search: { create: 1 },
           }),
       });
+    // The Help menu's ways to reach us and the docs, found by "help", "support", "contact"…
+    for (const a of help)
+      list.push({
+        key: `help:${a.key}`,
+        group: t("help.title"),
+        label: a.label,
+        keywords: t("help.keywords"),
+        mark: <Icon name={a.icon} size={16} />,
+        searchOnly: true,
+        onSelect: a.run,
+      });
     return list;
   }, [
+    help,
     channels.data,
     recents.data,
     dir.authorName,

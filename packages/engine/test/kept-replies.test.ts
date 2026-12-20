@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { schema } from "@agenteschat/db";
 import { systemText, textOf } from "@agenteschat/providers";
+import { deliverNotice } from "../src/delivery";
 import { closeWorlds, type World, world } from "./autonomy/harness";
 import { assertInvariants } from "./autonomy/invariants";
 
@@ -129,6 +130,56 @@ test("in an agents' DM, where no person waits, a reply judged untried is still h
   await assertInvariants(w);
 });
 
+test("work asked out loud in a call: a reply judged untried is held back, and only the answer goes out", async () => {
+  const GIVE_UP = "Não tenho como ver o relatório de vendas daqui.";
+  const ANSWER = "Achei o relatório: novembro fechou em alta de 4%.";
+  const w = await world({
+    agents: ["rui"],
+    judge: { followThrough: (s) => (s.reply === GIVE_UP ? "untried" : "done") },
+    script: { rui: [{ text: GIVE_UP }, { text: ANSWER }] },
+  });
+  await askInCall(w);
+  await w.settle();
+  expect(await nudges(w, "untried")).toBe(1);
+  // The call hears one answer: a first try said in the chat before it would be one more line there.
+  expect((await w.posts("rui")).map((p) => p.body)).toEqual([ANSWER]);
+  await assertInvariants(w);
+});
+
+test("work asked out loud in a call: a line promising the work is held back, and only the answer goes out", async () => {
+  const PROMISE = "Vou abrir o relatório de vendas agora.";
+  const ANSWER = "Achei o relatório: novembro fechou em alta de 4%.";
+  const w = await world({
+    agents: ["rui"],
+    judge: { followThrough: (s) => (s.reply === PROMISE ? "continue" : "done"), heldReply: () => "reply" },
+    script: { rui: [{ text: PROMISE }, { text: ANSWER }] },
+  });
+  await askInCall(w);
+  await w.settle();
+  expect(await nudges(w, "promise")).toBe(1);
+  expect((await w.posts("rui")).map((p) => p.body)).toEqual([ANSWER]);
+  await assertInvariants(w);
+});
+
+/** Rui asked out loud in a call, as the voice service hands it over (`voiceHandoff`). */
+const askInCall = (w: World) =>
+  w.db.transaction((tx) =>
+    deliverNotice(tx, {
+      orgId: w.org.id,
+      agentId: w.agents.rui?.id as string,
+      channelId: w.channelId,
+      threadId: null,
+      hop: 0,
+      stretchId: null,
+      notice: {
+        kind: "call_ask",
+        from: "Ana",
+        text: 'Ana asked you this out loud just now: "Como fechou novembro?"',
+        refs: { personId: w.owner.id, callId: crypto.randomUUID(), words: "Como fechou novembro?" },
+      },
+    }),
+  );
+
 describe("a promise something already keeps", () => {
   const printPromise = (s: Record<string, unknown>) =>
     /mando o print|volto/.test(String(s.reply)) ? "continue" : "done";
@@ -187,6 +238,61 @@ describe("a promise something already keeps", () => {
       "Vou cuidar do print do app em segundo plano.",
       "Assim que o app abrir, mando o print aqui.",
     ]);
+    await assertInvariants(w);
+  });
+});
+
+describe("a final answer beside a follow-up of its own", () => {
+  const ANSWER = "Fiz o relatório Norte. A exportação do Sul ainda está rodando; volto quando terminar.";
+  const followUp = {
+    name: "follow_up",
+    input: { minutes: 15, note: "Montar o relatório Sul quando a exportação terminar.", about: "o Sul" },
+  };
+
+  test("the extra turn's 'nothing changed' is never posted: the answer goes out once", async () => {
+    const w = await world({
+      agents: ["otto"],
+      judge: {
+        followThrough: () => "done",
+        meanwhile: (s) => (s.reply === ANSWER ? 0.9 : 0),
+        heldReply: (s) => (String(s.reply).startsWith("Nada mudou") ? "held" : "reply"),
+      },
+      script: {
+        otto: [
+          { calls: [{ name: "create_issue", input: { title: "Relatório Norte" } }, followUp] },
+          { text: ANSWER },
+          { text: "Nada mudou desde a última mensagem: sigo esperando a exportação." },
+        ],
+      },
+    });
+    await w.grant("otto", ["issues:write"]);
+    await w.say("@otto faz os relatórios Norte e Sul");
+    await w.settle();
+    expect(await nudges(w, "meanwhile")).toBe(1);
+    expect((await w.posts("otto")).map((p) => p.body)).toEqual([ANSWER]);
+    // The nudged turn read its reply as unseen: nothing went out before it.
+    const after = requestsOf(w, "otto").at(-1) ?? [];
+    expect(textOf(after.at(-1)?.content ?? "")).toContain("Not posted yet: nobody has seen your reply above.");
+    const [run] = await w.runs("otto");
+    expect((run?.transcript as { held?: string } | undefined)?.held).toBeUndefined();
+    await assertInvariants(w);
+  });
+
+  test("a near copy of the answer after the nudge goes out in its place, never as a second message", async () => {
+    const w = await world({
+      agents: ["otto"],
+      judge: { followThrough: () => "done", meanwhile: (s) => (s.reply === ANSWER ? 0.9 : 0) },
+      script: {
+        otto: [
+          { calls: [followUp] },
+          { text: ANSWER },
+          { text: "Relatório Norte feito. A exportação do Sul segue rodando; volto quando terminar." },
+        ],
+      },
+    });
+    await w.say("@otto faz os relatórios Norte e Sul");
+    await w.settle();
+    expect(await w.posts("otto")).toHaveLength(1);
     await assertInvariants(w);
   });
 });

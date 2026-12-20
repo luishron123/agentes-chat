@@ -594,3 +594,23 @@ test("a run whose judge lists the browser starts the agent's browser while it th
   expect(f.provider.calls).toHaveLength(2);
   expect(warmed).toHaveLength(1);
 });
+
+test("afterTool hears each call that worked, never one that failed", async () => {
+  f = await setup();
+  const heard: string[] = [];
+  const gateway = createToolGateway({
+    afterTool: (t) => heard.push(t.name),
+    sources: [
+      {
+        name: "fake",
+        tools: async () => [
+          tool("list_issues", ""),
+          tool("create_issue", "", { execute: async () => ({ content: "no", isError: true }) }),
+        ],
+      },
+    ],
+  });
+  const ctx = await ctxOf(f, []);
+  for (const name of ["list_issues", "create_issue"]) await gateway.invoke(ctx, { toolUseId: name, name, input: {} });
+  expect(heard).toEqual(["list_issues"]);
+});

@@ -14492,6 +14492,12 @@
   "approval.askPlainOther": {
     "value": "I need an OK to go on:"
   },
+  "approval.permissionLasts": {
+    "value": "The agent keeps this access until someone revokes it."
+  },
+  "approval.connectorPermission": {
+    "value": "The agent gets access to every tool on this connector until someone revokes access. Approval rules still apply."
+  },
   "approval.seeDetails": {
     "value": "See details"
   },
@@ -24067,7 +24073,7 @@
     "value": "Saved. Paste a new one to replace it"
   },
   "routines.setup.sentry.save": {
-    "value": "Save"
+    "value": "Save Client Secret"
   },
   "routines.setup.sentry.saved": {
     "value": "Client Secret saved."
@@ -24954,6 +24960,30 @@
   "routines.form.kind.connector": {
     "value": "MillionSend email"
   },
+  "routines.form.start.schedule": {
+    "value": "On a schedule"
+  },
+  "routines.form.start.event": {
+    "value": "When an event happens"
+  },
+  "routines.form.start.email": {
+    "value": "When an email arrives"
+  },
+  "routines.form.example.schedule": {
+    "value": "For example, every Monday at 9 AM."
+  },
+  "routines.form.example.event": {
+    "value": "For example, when someone opens a pull request on GitHub."
+  },
+  "routines.form.example.email": {
+    "value": "Filter by folder, sender or subject."
+  },
+  "routines.form.example.connector": {
+    "value": "Filter by recipient, sender or subject."
+  },
+  "routines.form.example.webhook": {
+    "value": "Another service sends data to the routine’s URL."
+  },
   "routines.form.frequency": {
     "value": "Frequency"
   },
@@ -25509,6 +25539,12 @@
   },
   "routines.script.allow": {
     "value": "Can become a habit"
+  },
+  "routines.script.allowShort": {
+    "value": "Let {{name}} automate repetitive tasks."
+  },
+  "routines.script.stopWhenOff": {
+    "value": "Turning this off stops the habit. {{name}} takes over every run."
   },
   "routines.script.allowLine": {
     "value": "When the work repeats the same way, {{name}} can write code to automate the routine."
@@ -52767,6 +52803,9 @@
   "chat.work.step.settingVoice": {
     "value": "Changed its voice"
   },
+  "chat.work.step.sharingScreen": {
+    "value": "Changed its screen sharing in the call"
+  },
   "chat.work.step.settingCommitLine": {
     "value": "Adjusted the agents' line on commits"
   },
@@ -52775,6 +52814,9 @@
   },
   "chat.work.step.offeringFeedback": {
     "value": "Offered to report a problem"
+  },
+  "chat.work.step.offeringContact": {
+    "value": "Offered Contact us"
   },
   "chat.work.step.deletingRoutine": {
     "value": "Deleted a routine"
@@ -53145,6 +53187,9 @@
   "chat.activity.settingVoice": {
     "value": "changing its voice"
   },
+  "chat.activity.sharingScreen": {
+    "value": "changing its screen sharing in the call"
+  },
   "chat.activity.settingCommitLine": {
     "value": "adjusting the agents' line on commits"
   },
@@ -53153,6 +53198,9 @@
   },
   "chat.activity.offeringFeedback": {
     "value": "preparing a report"
+  },
+  "chat.activity.offeringContact": {
+    "value": "offering Contact us"
   },
   "chat.activity.deletingRoutine": {
     "value": "deleting a routine"
@@ -56036,7 +56084,7 @@
     "value": "Upgrade the plan to bring more people in."
   },
   "limits.members.fullTeam": {
-    "value": "This workspace's plan was set up by the agentes.chat team. To bring more people in, chat with us."
+    "value": "This workspace's plan was set up by the agentes.chat team. To bring more people in, contact us."
   },
   "limits.members.upgrade": {
     "value": "Upgrade plan"
@@ -60426,7 +60474,7 @@
     "value": "{{name}} has no AI to think with yet. Connect one so its first delivery can start."
   },
   "arrival.welcome.ready.feedback": {
-    "value": "Tell us what's missing in {{where}}, in the menu that opens from your name."
+    "value": "Tell us what's missing in {{where}}, in the Help menu (?) at the bottom left."
   },
   "arrival.welcome.ready.delivery.done": {
     "value": "{{name}}'s first delivery is ready"
@@ -60535,10 +60583,25 @@
     "value": "Not now"
   },
   "supportChat.open": {
-    "value": "Chat with us"
+    "value": "Contact us"
   },
   "supportChat.failed": {
     "value": "The chat didn't open"
+  },
+  "supportChat.offer": {
+    "value": "A person on the support team can help with this"
+  },
+  "help.title": {
+    "value": "Help"
+  },
+  "help.center": {
+    "value": "Help center"
+  },
+  "help.whatsNew": {
+    "value": "What's new"
+  },
+  "help.keywords": {
+    "value": "help support contact question docs guide"
   },
   "feedback.open": {
     "value": "Send feedback"
@@ -65430,6 +65493,9 @@
   "call.voice.micOptions": {
     "value": "Microphone options"
   },
+  "call.voice.micSettings": {
+    "value": "Microphone settings"
+  },
   "call.voice.soundOptions": {
     "value": "Sound options"
   },
@@ -65453,6 +65519,33 @@
   },
   "call.voice.deviceFailed": {
     "value": "That device didn't start. The call stays on the one before."
+  },
+  "call.voice.deviceFellBack": {
+    "value": "That microphone didn't start. The call uses the system's microphone."
+  },
+  "call.voice.noiseFailed": {
+    "value": "Strong noise suppression can't run here. The call uses standard."
+  },
+  "call.voice.level": {
+    "value": "Microphone level"
+  },
+  "call.voice.mutedSpeech": {
+    "value": "You're talking with your microphone off."
+  },
+  "call.voice.unmute": {
+    "value": "Unmute"
+  },
+  "call.voice.noise.title": {
+    "value": "Noise suppression"
+  },
+  "call.voice.noise.standard": {
+    "value": "Standard"
+  },
+  "call.voice.noise.strong": {
+    "value": "Strong"
+  },
+  "call.voice.noise.off": {
+    "value": "Off"
   },
   "call.voice.camera": {
     "value": "Camera"
@@ -65555,6 +65648,12 @@
   },
   "call.tile.mutedForYou": {
     "value": "Muted for you"
+  },
+  "call.tile.poorLink": {
+    "value": "Weak connection"
+  },
+  "call.tile.cameraStuck": {
+    "value": "Others can't see your camera"
   },
   "call.tile.remove": {
     "value": "Remove from the call"

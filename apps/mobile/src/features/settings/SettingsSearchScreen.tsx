@@ -24,12 +24,16 @@ export function useFoundSettings(q: string): FoundSetting[] {
   const { org } = useOrg();
   const { others } = usePersonalView();
   const icon = useAppIcon();
-  const about = showsAbout(useAuthConfig().data);
+  const server = useAuthConfig().data;
+  const about = showsAbout(server);
+  const contact = Boolean(server?.supportChat);
+  const feedback = server?.feedback === true;
   const appIcon = icon.supported && icon.icon !== null;
   const active = Boolean(q.trim());
   const index = useMemo(
-    () => (active ? prepareSettings(settingsIndex({ org, others, appIcon, about }), (key) => t(key)) : []),
-    [active, org, others, appIcon, about, t],
+    () =>
+      active ? prepareSettings(settingsIndex({ org, others, appIcon, about, contact, feedback }), (key) => t(key)) : [],
+    [active, org, others, appIcon, about, contact, feedback, t],
   );
   return useMemo(() => findSettings(q, index), [q, index]);
 }

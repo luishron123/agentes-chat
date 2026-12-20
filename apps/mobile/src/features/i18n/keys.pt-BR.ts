@@ -1168,6 +1168,8 @@ export const featureKeysPtBR = {
       captcha: "captcha, verificação, navegador, HTTPS, franquia, desafio",
       import: "exportar, importar, migrar",
       audit: "registro, histórico, log",
+      contact: "ajuda, suporte, contato, dúvida, chat",
+      feedback: "bug, problema, ideia, sugestão, relatar",
     },
   },
   /** Você › Personalizar Conversas: which of Conversas' parts show and in what order (`HomeLayoutPage`). */
@@ -1244,6 +1246,9 @@ export const featureKeysPtBR = {
     edit: "Editar",
     status: "Status",
     workspace: "Workspace",
+    help: "Ajuda",
+    helpCenter: "Central de ajuda",
+    whatsNew: "Novidades",
     workspaceMore_one: "Mais {{count}}",
     workspaceMore_other: "Mais {{count}}",
     workspaceMoreElsewhere_one: "Mais {{count}}, em outro servidor",

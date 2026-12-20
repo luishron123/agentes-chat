@@ -192,6 +192,20 @@ describe("the request dock over the composer", () => {
     expect(store.getDock().front).toBeNull();
   });
 
+  test("an approval arriving before its message stays in front once the local card takes over", () => {
+    const store = new AskStore(true);
+    const approval = ask("a", 1);
+    store.setElsewhere([approval]);
+    expect(store.getDock().front).toBe(approval.messageId);
+    store.put(approval);
+    expect(ids(store)).toEqual([approval.messageId]);
+    store.setElsewhere([]);
+    expect(store.getDock().front).toBe(approval.messageId);
+    expect(store.docked([approval.id])).toBe(true);
+    store.settle(approval.id);
+    expect(ids(store)).toEqual([]);
+  });
+
   test("a single dock steps from local cards to other conversations and back", () => {
     const store = new AskStore(true);
     store.setElsewhere([{ messageId: "other", id: "b" }]);

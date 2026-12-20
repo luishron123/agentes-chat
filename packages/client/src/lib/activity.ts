@@ -122,9 +122,11 @@ export type ActivityKind =
   | "settingStatus"
   | "settingReplyStyle"
   | "settingVoice"
+  | "sharingScreen"
   | "settingCommitLine"
   | "sendingFeedback"
   | "offeringFeedback"
+  | "offeringContact"
   | "deletingRoutine"
   | "runningRoutine"
   | "proposingTeam"
@@ -382,9 +384,11 @@ const BUILTIN: Record<string, ActivityKind> = {
   set_status: "settingStatus",
   set_reply_style: "settingReplyStyle",
   set_call_voice: "settingVoice",
+  share_call_screen: "sharingScreen",
   commit_co_author: "settingCommitLine",
   send_feedback: "sendingFeedback",
   offer_feedback: "offeringFeedback",
+  offer_contact_us: "offeringContact",
   delete_routine: "deletingRoutine",
   run_routine_now: "runningRoutine",
   propose_team: "proposingTeam",

@@ -408,9 +408,13 @@ export async function decideCostlyProposal(
 
 // --- 4–7. One item is worked once, noise waits for a digest, repeats stop, caps -----------------------------
 
-/** A first line that reports a failure: an error, an exception, a crash, a timeout, a freeze. */
+/**
+ * A first line that reports a failure: an error, an exception, a crash, a timeout, a freeze. `error` and `exception`
+ * stay unbounded on the left for names like TypeError; a word that reports the opposite (destravou, unfreeze,
+ * exceptional) is not a failure.
+ */
 const FAILURE_LINE =
-  /error|exception|traceback|panic|fatal|crash|timeout|timed out|\bANR\b|freeze|\bfail|\bfalh|\berro\b|travou/i;
+  /error|exception(?!al)|traceback|panic|fatal|crash|timeout|timed out|\bANR\b|(?<!un)freeze|\bfail|\bfalh|\berro\b|\btravou/i;
 /** A link to one item (an issue, an event, a run, a PR): some segment of its path carries a number. */
 const ITEM_PATH = /\/[^/]*\d[^/]*(?:\/|$)/;
 

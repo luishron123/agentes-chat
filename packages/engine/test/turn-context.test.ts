@@ -215,7 +215,7 @@ describe("the prompt's rules", () => {
     expect(ctx.system.some((b) => b.approvalCheck)).toBe(false);
     expect(perTurn).toEqual([
       "# Now",
-      "The person's app language: pt-BR, Portuguese (Brazil). Still reply in the language they write in.",
+      "The person's app language: pt-BR, Portuguese (Brazil). Still reply in the language they write in: the language of their message, which a word or two of another one in it (a product's name, a term, a status the app showed) doesn't change.",
       "# Where you are",
     ]);
   });

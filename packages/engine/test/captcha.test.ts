@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { CaptchaProviderError, type CaptchaSolver } from "@agenteschat/adapters";
-import { type Database, eq, schema } from "@agenteschat/db";
+import { and, type Database, eq, schema } from "@agenteschat/db";
 import { createTestDatabase } from "@agenteschat/db/testing";
 import {
   advanceCaptchaAttempt,
@@ -9,6 +9,7 @@ import {
   cancelCaptchaAttempt,
   createCaptchaAttempt,
   createCaptchaFallback,
+  getCaptchaAttempt,
   nextCaptchaPollDelay,
   pollCaptchaAttempt,
 } from "../src/browser/captcha";
@@ -16,8 +17,10 @@ import { CaptchaBudgetExceededError, reserveCaptchaBudget, settleCaptchaBudget }
 import {
   captchaBlockedByOperator,
   captchaDomainAllowed,
+  captchaPolicyRefusal,
   setManagedCaptchaBlocklist,
 } from "../src/browser/captcha-policy";
+import { BUILTIN_SCOPES, DEFAULT_AGENT_SCOPES, NOT_IN_ALL } from "../src/tools/scopes";
 import { budgetPeriodOf } from "../src/usage";
 
 let db: Database;
@@ -39,10 +42,8 @@ async function tenant() {
     .values({ orgId: org.id, name: "Browser", handle: "browser", model: "test-model" })
     .returning();
   if (!agent) throw new Error("no agent");
-  await db.insert(schema.agentScopes).values([
-    { orgId: org.id, agentId: agent.id, scope: "browser:use" },
-    { orgId: org.id, agentId: agent.id, scope: "captcha:solve" },
-  ]);
+  // `browser:use` alone: no separate CAPTCHA grant exists (ADR 0040).
+  await db.insert(schema.agentScopes).values({ orgId: org.id, agentId: agent.id, scope: "browser:use" });
   await db.insert(schema.captchaPolicies).values({
     orgId: org.id,
     domains: ["example.com"],
@@ -120,6 +121,7 @@ function deps(primary: CaptchaSolver, overrides: Partial<CaptchaRecoveryDeps> = 
     db,
     solvers: { primary },
     providerOrder: () => ["primary"],
+    decide: async () => ({ outcome: "submit_once", control: 0, formFingerprint: "f".repeat(64) }),
     apply: async () => ({ status: "applied" }),
     verify: async () => ({ status: "accepted" }),
     ...overrides,
@@ -177,6 +179,59 @@ describe("CAPTCHA site policy", () => {
   });
 });
 
+describe("CAPTCHA permission", () => {
+  const check = (org: { id: string }, agent: { id: string }, overrides: { pageUrl?: string; runId?: string } = {}) =>
+    captchaPolicyRefusal(db, {
+      orgId: org.id,
+      agentId: agent.id,
+      runId: overrides.runId ?? null,
+      origin: "https://example.com",
+      pageUrl: overrides.pageUrl ?? "https://example.com/challenge",
+      fingerprint: "fingerprint-1",
+      disclosures: ["page_url", "sitekey", "user_agent"],
+    });
+
+  test("browser:use is the only per-agent grant: no separate CAPTCHA scope exists or is given to new agents", () => {
+    expect(Object.hasOwn(BUILTIN_SCOPES, "captcha:solve")).toBe(false);
+    expect(DEFAULT_AGENT_SCOPES).toContain("browser:use");
+    expect(DEFAULT_AGENT_SCOPES).not.toContain("captcha:solve");
+    expect(NOT_IN_ALL.has("captcha:solve")).toBe(false);
+  });
+
+  test("an agent with browser:use passes; a legacy captcha:solve row neither helps nor hurts", async () => {
+    const { org, agent } = await tenant();
+    expect(await check(org, agent)).toBeNull();
+    await db.insert(schema.agentScopes).values({ orgId: org.id, agentId: agent.id, scope: "captcha:solve" });
+    expect(await check(org, agent)).toBeNull();
+    await db
+      .delete(schema.agentScopes)
+      .where(and(eq(schema.agentScopes.agentId, agent.id), eq(schema.agentScopes.scope, "browser:use")));
+    expect(await check(org, agent)).toBe("browser_scope");
+  });
+
+  test("the workspace switch, operator blocking, disclosures and attempt limits still refuse", async () => {
+    const { org, agent } = await tenant();
+    await db.update(schema.captchaPolicies).set({ enabled: false }).where(eq(schema.captchaPolicies.orgId, org.id));
+    expect(await check(org, agent)).toBe("disabled");
+    await db.update(schema.captchaPolicies).set({ enabled: true }).where(eq(schema.captchaPolicies.orgId, org.id));
+    // An operator-blocked site reads as switched off for that page.
+    setManagedCaptchaBlocklist(["example.com"]);
+    expect(await check(org, agent)).toBe("disabled");
+    setManagedCaptchaBlocklist([]);
+    await db
+      .update(schema.captchaPolicies)
+      .set({ disclosures: ["page_url"] })
+      .where(eq(schema.captchaPolicies.orgId, org.id));
+    expect(await check(org, agent)).toBe("disclosure");
+    await db
+      .update(schema.captchaPolicies)
+      .set({ disclosures: ["page_url", "sitekey", "user_agent"] })
+      .where(eq(schema.captchaPolicies.orgId, org.id));
+    await createCaptchaAttempt(deps(solver("primary").implementation), request(org, agent));
+    expect(await check(org, agent)).toBe("challenge_attempts");
+  });
+});
+
 describe("CAPTCHA provider scheduling", () => {
   test("pending work keeps a bounded default delay and honors a longer provider retry-after", () => {
     expect(nextCaptchaPollDelay({ status: "pending", providerAttemptId: "job" })).toBe(2_000);
@@ -193,6 +248,11 @@ describe("CAPTCHA lifecycle", () => {
     const attempt = await createCaptchaAttempt(deps(fake.implementation), request(org, agent));
     const result = await advanceCaptchaAttempt(
       deps(fake.implementation, {
+        // An instant solve stays `submitted` while the decision runs: `applying` means the decision passed.
+        decide: async (row) => {
+          events.push(`decide:${(await getCaptchaAttempt(db, org.id, row.id)).state}`);
+          return { outcome: "submit_once", control: 0, formFingerprint: "f".repeat(64) };
+        },
         apply: async () => {
           events.push("apply");
           return { status: "applied" };
@@ -206,7 +266,7 @@ describe("CAPTCHA lifecycle", () => {
       attempt.id,
     );
     expect(result.state).toBe("accepted");
-    expect(events).toEqual(["apply", "verify"]);
+    expect(events).toEqual(["decide:submitted", "apply", "verify"]);
     expect(fake.calls).toEqual(["submit"]);
     expect(result.actualNanoUsd).toBe(700_000);
     expect(JSON.stringify(result)).not.toContain("P1_ephemeral-test-token");
@@ -263,6 +323,52 @@ describe("CAPTCHA lifecycle", () => {
     expect(result.state).toBe("rejected");
     expect(result.actualNanoUsd).toBe(700_000);
     expect(await ledger(org.id)).toEqual({ spent: 700_000, reserved: 0 });
+  });
+
+  test("a browser refusal is not a target rejection and skips verification", async () => {
+    const { org, agent } = await tenant();
+    const fake = solver("primary");
+    const attempt = await createCaptchaAttempt(deps(fake.implementation), request(org, agent));
+    let verified = false;
+    const refused = await advanceCaptchaAttempt(
+      deps(fake.implementation, {
+        apply: async () => ({ status: "refused", error: "user_agent" }),
+        verify: async () => {
+          verified = true;
+          return { status: "rejected" };
+        },
+      }),
+      org.id,
+      attempt.id,
+    );
+    expect(refused.state).toBe("manual_required");
+    expect(refused.errorClass).toBe("user_agent");
+    expect(refused.appliedAt).toBeNull();
+    expect(verified).toBe(false);
+    expect(fake.calls).toEqual(["submit"]);
+    expect(await ledger(org.id)).toEqual({ spent: 700_000, reserved: 0 });
+  });
+
+  test("verification receives what the one submission led to", async () => {
+    const { org, agent } = await tenant();
+    const fake = solver("primary");
+    const second = await createCaptchaAttempt(deps(fake.implementation), request(org, agent));
+    const seen: unknown[] = [];
+    const unclear = await advanceCaptchaAttempt(
+      deps(fake.implementation, {
+        apply: async () => ({ status: "applied", submission: "unchanged" }),
+        verify: async (_row, applied) => {
+          seen.push(applied);
+          return { status: "manual_required", error: "verification_unclear" };
+        },
+      }),
+      org.id,
+      second.id,
+    );
+    expect(seen).toEqual([{ status: "applied", submission: "unchanged" }]);
+    expect(unclear.state).toBe("manual_required");
+    expect(unclear.appliedAt).not.toBeNull();
+    expect(fake.calls).toEqual(["submit"]);
   });
 
   test("v3 requires actual target score at or above its action policy", async () => {

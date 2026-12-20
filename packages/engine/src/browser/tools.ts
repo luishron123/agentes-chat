@@ -1,6 +1,6 @@
 import {
   type AgentScope,
-  BROWSER_CAPTCHA_PROTOCOL,
+  BROWSER_CAPTCHA_SUBMIT_PROTOCOL,
   BROWSER_DEVICE_SIZES,
   BROWSER_DEVICES,
   BROWSER_FAST_PROTOCOL,
@@ -16,6 +16,7 @@ import {
   browserSetupOf,
   browserTabsOf,
   browserViewportOf,
+  type CaptchaFormSummary,
   chromeFailureKind,
   type ErrorReporter,
   emulatedOf,
@@ -43,7 +44,7 @@ import { missionOfRun } from "../mission-context";
 import { notifyComputerNoChrome } from "../notification-producers";
 import type { NotificationDeps } from "../notifications";
 import { isRightHand } from "../right-hand";
-import { machineScope, screenKey } from "../right-hand-seats";
+import { agentLang, machineScope, screenKey } from "../right-hand-seats";
 import { getSandboxSettings, SANDBOX_SCOPE, SandboxUnavailableError, withConnectedMachine } from "../sandbox";
 import {
   actsBeforeOpening,
@@ -97,6 +98,7 @@ import {
 } from "../vault";
 import type { BrowserPageReader } from "../web-tools";
 import { createCaptchaAttempt } from "./captcha";
+import { captchaFormOf } from "./captcha-decision";
 import { enqueueCaptchaAttempt } from "./captcha-jobs";
 import { captchaDisclosures } from "./captcha-runner";
 import {
@@ -186,12 +188,20 @@ export async function rememberBrowserMachine(db: Database, orgId: string, agentI
     );
 }
 
-/** The agent as its browser requests name it. */
-const scopeOf = (agentId: string, agent: Awaited<ReturnType<typeof getAgentCached>>): AgentScope => ({
-  id: agentId,
-  handle: agent?.handle ?? "agent",
-  ...(agent?.name ? { name: agent.name } : {}),
-});
+/** The agent as its browser requests name it, with the language its Chrome starts in. */
+const scopeOf = async (
+  db: Database,
+  agentId: string,
+  agent: Awaited<ReturnType<typeof getAgentCached>>,
+): Promise<AgentScope> => {
+  const lang = await agentLang(db, agent);
+  return {
+    id: agentId,
+    handle: agent?.handle ?? "agent",
+    ...(agent?.name ? { name: agent.name } : {}),
+    ...(lang ? { lang } : {}),
+  };
+};
 
 /**
  * Starts the agent's Chrome before its next browser command, on the computer that command goes to (protocol 27,
@@ -223,7 +233,7 @@ export async function warmAgentBrowser(
   const desktop = await browserOnDesktop(db, orgId, agentId, status.machineId);
   const reply = await hub.call<"browser.warm">(status.machineId, {
     op: "browser.warm",
-    agent: scopeOf(agentId, agent),
+    agent: await scopeOf(db, agentId, agent),
     ...(desktop ? { desktop: true } : {}),
   });
   return reply.started === true;
@@ -1550,6 +1560,7 @@ export function createBrowserToolSource(
       runId: string;
       machineId: string;
       descriptor: Extract<MachineReplies["browser.captcha.detect"], { status: "detected" }>["descriptor"];
+      form: CaptchaFormSummary;
     },
   ) {
     const registry = deps.captcha;
@@ -1562,8 +1573,9 @@ export function createBrowserToolSource(
         db,
         solvers: registry?.solvers ?? {},
         providerOrder: registry?.providerOrder ?? (() => []),
+        decide: async () => ({ outcome: "manual_required", reason: "unavailable" }),
         apply: async () => ({ status: "refused", error: "worker_only" }),
-        verify: async () => ({ status: "rejected", error: "worker_only" }),
+        verify: async () => ({ status: "manual_required", error: "worker_only" }),
       },
       {
         orgId: input.orgId,
@@ -1582,6 +1594,7 @@ export function createBrowserToolSource(
         sitekey: input.descriptor.sitekey,
         ...(input.descriptor.action ? { action: input.descriptor.action } : {}),
         ...(input.descriptor.kind === "recaptcha_v3" ? { minScore: policy?.minimumScore ?? 0.9 } : {}),
+        form: input.form,
       },
     );
   }
@@ -1591,13 +1604,14 @@ export function createBrowserToolSource(
       name: "browser_solve",
       description: `${BROWSER_TOOL_INFO.browser_solve.description} Use this when a supported verification challenge blocks the current page. It takes no parameters: the browser supplies the live challenge. If automatic recovery is unavailable or uncertain, ask a person with browser_ask_person instead.`,
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
-      scope: "captcha:solve",
-      needs: { name: "browser_read", scope: BROWSER_SCOPE },
+      // `browser:use` alone (ADR 0040): the workspace's switch and policy gate the provider when it runs.
+      scope: BROWSER_SCOPE,
       execute: async (_input, ctx) => {
         if (!hub) return { content: "Automatic verification is not available on this server.", isError: true };
         const linked = await linkFor(ctx);
         if (!linked.ok) return { content: linked.text, isError: true };
-        if (linked.status.protocol < BROWSER_CAPTCHA_PROTOCOL) {
+        // An older runner sends a form through a control nobody chose: it never gets an artifact.
+        if (linked.status.protocol < BROWSER_CAPTCHA_SUBMIT_PROTOCOL) {
           return {
             content:
               "This computer's browser needs an update for automatic verification. Use browser_ask_person instead.",
@@ -1620,12 +1634,22 @@ export function createBrowserToolSource(
             isError: true,
           };
         }
+        // Nothing is paid for when there is no form the solved artifact could be sent with.
+        const form = captchaFormOf(detected.form);
+        if (!form) {
+          return {
+            content:
+              "The verification on this page isn't part of a form the browser can send. Use browser_ask_person instead.",
+            isError: true,
+          };
+        }
         const attempt = await requestCaptchaRecovery(ctx.db, {
           orgId: ctx.orgId,
           agentId: ctx.agentId,
           runId: ctx.runId,
           machineId: linked.status.machineId,
           descriptor: detected.descriptor,
+          form,
         });
         await enqueueCaptchaAttempt(ctx.db, attempt);
         return {
@@ -2299,7 +2323,7 @@ export function createBrowserToolSource(
     await hub
       .call<"browser.warm">(machineId, {
         op: "browser.warm",
-        agent: scopeOf(ctx.agentId, agent),
+        agent: await scopeOf(ctx.db, ctx.agentId, agent),
         profile: { id: profileId },
       })
       .catch(() => {});

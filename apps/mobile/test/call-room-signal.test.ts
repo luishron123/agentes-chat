@@ -59,6 +59,7 @@ const handlers = {
   onData: () => {},
   onStatus: (s: string) => void statuses.push(s),
   onMicOff: () => {},
+  onLink: () => {},
 };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

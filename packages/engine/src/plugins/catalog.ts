@@ -11,6 +11,16 @@ export const PLUGIN_IDS = ["whatsapp", "x-api", "telegram", "app-store-connect",
 export type PluginId = (typeof PLUGIN_IDS)[number];
 export const isPluginId = (v: unknown): v is PluginId => PLUGIN_IDS.some((id) => id === v);
 
+/** Service names for the agent's prompt and searches, including the name people use for X. */
+export const PLUGIN_NAMES: Record<PluginId, string> = {
+  whatsapp: "WhatsApp",
+  "x-api": "X API (Twitter)",
+  telegram: "Telegram",
+  "app-store-connect": "App Store Connect",
+  "google-play": "Google Play",
+  heygen: "HeyGen",
+};
+
 /** The computers a program has a build for, as `uname -s`-`uname -m` reads them (normalized). */
 export const PLUGIN_PLATFORMS = ["linux-x86_64", "linux-aarch64", "darwin-x86_64", "darwin-arm64"] as const;
 export type PluginPlatform = (typeof PLUGIN_PLATFORMS)[number];
@@ -307,6 +317,7 @@ export const PLUGIN_RECIPES: Record<PluginId, PluginRecipe> = {
     private: [".xurl", pluginDir("x-api")],
     teach: [
       "The X API, through `xurl` (run it as `{cmd}`; below it's written `xurl`), signed in to the person's account with their team's own X app. Every request is paid from that app's X credits: read what you need, no more.",
+      "- Use this program when asked for the X or Twitter plugin. Check that the requested feed is available. If it isn't, explain that limit and ask before spending credits on a different feed. Never ask for session cookies.",
       '- Read: `xurl /2/users/me`, `xurl "/2/tweets/search/recent?query=<words>&max_results=10"`, `xurl "/2/users/<id>/mentions?max_results=10"`, `xurl "/2/users/by/username/<handle>"`.',
       '- Write: `xurl -X POST /2/tweets -d \'{"text":"…"}\'` (a reply adds `"reply":{"in_reply_to_tweet_id":"…"}`), `xurl -X DELETE /2/tweets/<id>`, `xurl media upload <file>`. Every write asks a person first.',
       "- X only lets an app reply where the post's author mentioned the account, and never allows automated likes or unsolicited mentions.",

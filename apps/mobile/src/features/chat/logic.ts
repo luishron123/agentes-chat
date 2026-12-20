@@ -1110,6 +1110,13 @@ export function askTitleOf(card: {
   return card.headless ? null : "kind";
 }
 
+/** Keep the complete reason with an approval's decision, even when its sheet can show more. */
+export function askReasonLines(kind: AskKind, ended: boolean, inRow: boolean, hasDetails: boolean) {
+  if (kind === "approval" && !ended) return undefined;
+  if (!inRow) return 1;
+  return hasDetails ? 3 : undefined;
+}
+
 /** A shared card can offer the decision without saying the agent asked me personally. */
 export function approvalAsksMe(approval: Pick<Approval, "canDecide">, neutral = false) {
   return approval.canDecide && !neutral;
@@ -1484,7 +1491,7 @@ const BULLET_RE = /^\s*(?:[-*•]|(\d+)[.)])\s+(.*)$/;
 const QUOTE_RE = /^>\s?(.*)$/;
 
 /**
- * Quotes first (`splitQuoted`: in italics between typographic marks), then internal ids, `#channel` references and
+ * Quotes keep the surrounding emphasis. Read internal ids, `#channel` references and
  * @mentions in the words between them.
  */
 function mentions(text: string, out: Inline[], kind: "text" | "bold" | "italic") {
@@ -1493,13 +1500,9 @@ function mentions(text: string, out: Inline[], kind: "text" | "bold" | "italic")
     return;
   }
   for (const part of splitQuoted(text)) {
-    if (!part.quoted) {
-      refs(part.text, out, kind);
-      continue;
-    }
-    out.push({ kind: "italic", text: OPEN_QUOTE });
-    refs(part.text, out, "italic");
-    out.push({ kind: "italic", text: CLOSE_QUOTE });
+    if (part.quoted) out.push({ kind, text: OPEN_QUOTE });
+    refs(part.text, out, kind);
+    if (part.quoted) out.push({ kind, text: CLOSE_QUOTE });
   }
 }
 

@@ -52,7 +52,14 @@ import {
   toolPolicy,
   wakeFollowUp,
 } from "../src";
-import { advance, decideTurnEnd, RETURN_PAUSE_NUDGE, type TurnEnd, toolsNamed } from "../src/continuation";
+import {
+  advance,
+  decideTurnEnd,
+  RETURN_MEANWHILE_NUDGE,
+  RETURN_PAUSE_NUDGE,
+  type TurnEnd,
+  toolsNamed,
+} from "../src/continuation";
 import { createLlmJudge, JudgeBudgetError, withJudgeFallback } from "../src/judge";
 import { personCanPost } from "../src/routine-state";
 import { addMember, type Fixture, setup } from "./fixtures";
@@ -1786,25 +1793,46 @@ describe("a turn end's reads and judgment", () => {
     });
   });
 
+  test("a choice awaiting a pick counts as asking, while secrets, unsupported claims and missed hand-offs keep their checks", async () => {
+    const withChoice = (over: Partial<TurnEnd>) =>
+      decideTurnEnd(turn({ waitsForChoice: true, wakesLater: async () => false, ...over }));
+    for (const verdict of ["ask", "continue", "untried"] as const) {
+      expect(await withChoice({ verdict: async () => verdict })).toEqual({
+        outcome: "waiting",
+        rule: "choice_card",
+        verdict,
+      });
+    }
+    for (const verdict of ["secret", "unbacked"] as const) {
+      expect(await withChoice({ verdict: async () => verdict })).toMatchObject({ outcome: "continue", rule: verdict });
+    }
+    expect(await withChoice({ verdict: async () => "continue", unreached: "Pass the task to Ada." })).toMatchObject({
+      outcome: "continue",
+      rule: "unreached",
+    });
+  });
+
   test("its own return to work it could do now goes on in this run; one that waits on something outside it waits", async () => {
     const returns = async () => [
       { id: "r1", at: new Date(Date.now() + 5 * 60_000).toISOString(), note: "Continue the review." },
     ];
     let asked = 0;
-    const pause = (is: boolean) => async () => {
+    const pause = (read: "pause" | "meanwhile" | "wait") => async () => {
       asked++;
-      return is;
+      return read;
     };
     const notJudged = () => Promise.reject(new Error("the turn's own verdict isn't asked"));
-    const paused = await decideTurnEnd(turn({ returns, isPause: pause(true), verdict: notJudged }));
+    const paused = await decideTurnEnd(turn({ returns, readReturns: pause("pause"), verdict: notJudged }));
     expect(paused).toEqual({ outcome: "continue", rule: "pause", nudge: RETURN_PAUSE_NUDGE });
     expect(advance({ count: 0 }, paused, 3)).toEqual({ count: 1, executedAtNudge: 3, paused: 1 });
     // Its reply announced the return: never held for its wording, it isn't posted at all.
-    expect(await decideTurnEnd(turn({ returns, isPause: pause(true), namedTools: ["follow_up"] }))).toMatchObject({
+    expect(
+      await decideTurnEnd(turn({ returns, readReturns: pause("pause"), namedTools: ["follow_up"] })),
+    ).toMatchObject({
       rule: "pause",
     });
     // A wait on something outside it (a build, a reply, an hour) is what every return was.
-    expect(await decideTurnEnd(turn({ returns, isPause: pause(false), verdict: notJudged }))).toEqual({
+    expect(await decideTurnEnd(turn({ returns, readReturns: pause("wait"), verdict: notJudged }))).toEqual({
       outcome: "waiting",
       rule: "wakes_later",
     });
@@ -1815,14 +1843,37 @@ describe("a turn end's reads and judgment", () => {
       { wakesLater: async () => true },
       { judged: "Revisei três capítulos. Sigo pelo manual novo nos outros?" },
       { state: { count: 2, executedAtNudge: 1, paused: 2 }, executed: 4 },
-      { kind: "routine" as const, isPause: null },
-      { isPause: () => Promise.reject(new Error("judge down")) },
+      { kind: "routine" as const, readReturns: null },
+      { readReturns: () => Promise.reject(new Error("judge down")) },
     ])
-      expect(await decideTurnEnd(turn({ returns, isPause: pause(true), ...over }))).toEqual({
+      expect(await decideTurnEnd(turn({ returns, readReturns: pause("pause"), ...over }))).toEqual({
         outcome: "waiting",
         rule: "wakes_later",
       });
     expect(asked).toBe(0);
+  });
+
+  test("a real wait with other parts of the request left goes on with them meanwhile; the return stays", async () => {
+    const returns = async () => [
+      {
+        id: "r1",
+        at: new Date(Date.now() + 15 * 60_000).toISOString(),
+        note: "Montar o relatório Sul quando a exportação terminar.",
+      },
+    ];
+    const meanwhile = async () => "meanwhile" as const;
+    const d = await decideTurnEnd(turn({ returns, readReturns: meanwhile }));
+    expect(d).toEqual({ outcome: "continue", rule: "meanwhile", nudge: RETURN_MEANWHILE_NUDGE });
+    expect(advance({ count: 0 }, d, 3)).toEqual({ count: 1, executedAtNudge: 3, paused: 1 });
+    // Bounded: no new work since its nudge, or two already, and it waits on its return.
+    for (const state of [
+      { count: 1, executedAtNudge: 3, paused: 1 },
+      { count: 2, executedAtNudge: 1, paused: 2 },
+    ])
+      expect(await decideTurnEnd(turn({ returns, readReturns: meanwhile, state, executed: 3 }))).toEqual({
+        outcome: "waiting",
+        rule: "wakes_later",
+      });
   });
 
   test("a promise is nudged on past two continues while the run works between them; one that stopped is told to ask", async () => {
@@ -1835,11 +1886,15 @@ describe("a turn end's reads and judgment", () => {
     const stopped = { state: { count: 2, executedAtNudge: 5 }, executed: 5 };
     expect(await decideTurnEnd(turn(stopped))).toMatchObject({ outcome: "continue", rule: "ask" });
     expect(await decideTurnEnd(turn({ ...stopped, kind: "routine" }))).toEqual({ outcome: "done", rule: "cap" });
-    // The other nudges keep their budget: a give-up past it is posted as it is.
+    // The other nudges keep their budget: a give-up past it is posted, then handed over as its ask once; a routine's
+    // ends as it is.
     expect(await decideTurnEnd(turn({ ...working, verdict: () => slowly("untried" as const) }))).toMatchObject({
-      outcome: "done",
-      rule: "untried_cap",
+      outcome: "continue",
+      rule: "ask",
     });
+    expect(
+      await decideTurnEnd(turn({ ...working, kind: "routine", verdict: () => slowly("untried" as const) })),
+    ).toMatchObject({ outcome: "done", rule: "untried_cap" });
   });
 
   test("a check refused past the platform cap: once per run the agent checks itself, held in an agents' DM; then done", async () => {

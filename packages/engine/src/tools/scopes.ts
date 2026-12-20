@@ -184,11 +184,6 @@ export const BUILTIN_SCOPES: Record<string, { label: string; description: string
     label: "Use a browser",
     description: "Browse in the agent's own browser or in tabs a person shares through the extension.",
   },
-  "captcha:solve": {
-    label: "Automatic verification",
-    description:
-      "Use the workspace's configured verification provider on its approved sites, within its spending allowance.",
-  },
   "desktop:use": {
     label: "Use its desktop",
     description:
@@ -256,7 +251,6 @@ export const DEFAULT_AGENT_SCOPES = [
   "sandbox:run",
   "browser:use",
   "desktop:use",
-  "captcha:solve",
   "vault:read",
   "vault:write",
 ];
@@ -329,14 +323,8 @@ export function impliedByWrite(scope: string) {
   return m ? `${m[1]}:write` : null;
 }
 
-/** Computer access and third-party verification always need separate explicit grants. */
-export const NOT_IN_ALL: ReadonlySet<string> = new Set([
-  "sandbox:run",
-  "sandbox:files",
-  "browser:use",
-  "desktop:use",
-  "captcha:solve",
-]);
+/** Computer access always needs separate explicit grants. */
+export const NOT_IN_ALL: ReadonlySet<string> = new Set(["sandbox:run", "sandbox:files", "browser:use", "desktop:use"]);
 
 export const isAllowed = (state: AccessState) => state === "granted" || state === "inherited";
 
@@ -434,8 +422,11 @@ export async function setAgentScopes(
     orgId,
     grants.map((g) => g.connectionId),
   );
+  const held = await freshGrantedKeys(db, orgId, agentId);
   for (const grant of grants) {
     if (grant.connectionId && mail.has(grant.connectionId)) continue;
+    // A built-in row the catalog has since dropped may be sent back as held (`setAgentAccess`).
+    if (!grant.connectionId && held.has(grantKey(null, grant.scope))) continue;
     const problem =
       (await builtinOnly(db, orgId, grant)) ?? (grant.connectionId ? await validate(db, orgId, grant) : null);
     if (problem) throw new ValidationError(problem);
@@ -454,7 +445,6 @@ export async function setAgentScopes(
           ne(schema.connectorConnections.ownerUserId, actorId),
         ),
       );
-    const held = await freshGrantedKeys(db, orgId, agentId);
     for (const g of grants)
       if (theirs.some((t) => t.id === g.connectionId) && !held.has(grantKey(g.connectionId, g.scope)))
         throw new ForbiddenError("Only its person gives a personal connection to an agent");

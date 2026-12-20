@@ -193,7 +193,8 @@ describe("call store and events", () => {
     off();
     store.set({ micOn: true });
     expect(heard).toBe(2);
-    expect(store.get().captionsOn).toBe(false);
+    // Off until the person turns them on, as on the phone.
+    expect(store.get().captionsOn).toBe(true);
     expect(peopleIn({ members: [] })).toBe(0);
   });
 

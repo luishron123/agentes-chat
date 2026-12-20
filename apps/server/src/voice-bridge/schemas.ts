@@ -226,6 +226,10 @@ export const VoiceContext = z
       role: z.string().max(500),
       persona: z.string().max(20_000),
       computer: z.boolean().openapi({ description: "It has a computer whose screen it may show in the call." }),
+      screen: z.boolean().openapi({
+        description:
+          "Its browser runs on its desktop, which its tile shows: what it does on its computer can show in the call.",
+      }),
       camera: z
         .object({ scene: z.string().max(64), name: z.string().max(200), line: z.string().max(500) })
         .optional()
@@ -283,6 +287,9 @@ export const VoiceReply = z
     notes: z.string().max(8000).optional(),
     maxTokens: z.number().int().min(1).max(300),
     screen: Screen.optional(),
+    camera: Screen.optional().openapi({
+      description: "The speaker's camera as they started speaking, while it is on: the answer to them sees it.",
+    }),
     speaker: z
       .string()
       .regex(/^u:[A-Za-z0-9_-]{1,64}$/)

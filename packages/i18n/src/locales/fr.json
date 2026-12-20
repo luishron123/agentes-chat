@@ -6081,6 +6081,8 @@
     "said": "<b>{{name}} :</b> « {{text}} »",
     "askPlain": "J'ai besoin de votre accord pour continuer :",
     "askPlainOther": "J'ai besoin d'un accord pour continuer :",
+    "permissionLasts": "L’agent conserve cet accès jusqu’à sa révocation.",
+    "connectorPermission": "L’agent a accès à tous les outils de ce connecteur jusqu’à la révocation de cet accès. Les règles d’approbation restent en vigueur.",
     "seeDetails": "Voir les détails",
     "hideDetails": "Masquer les détails",
     "trigger": {
@@ -6274,6 +6276,8 @@
       },
       "deleteNamed": "Supprimer {{target}}",
       "vault_make_password": "Créer un mot de passe",
+      "answer_with_plan": "Répondre à {{person}} avec le forfait de {{owner}}",
+      "answer_with_plan_routine": "Lancer la routine « {{routine}} » pour {{person}} avec le forfait de {{owner}}",
       "pg_query": "Interroger {{target}}",
       "request_approval": {
         "merge": "Faire le merge de {{target}}",
@@ -6303,9 +6307,7 @@
         "pull_request_review_write": "Relire la PR #{{number}} dans {{repo}}",
         "actions_run_trigger": "Lancer {{method}} dans {{repo}}",
         "delete_repository": "Supprimer le dépôt {{repo}}"
-      },
-      "answer_with_plan": "Répondre à {{person}} avec le forfait de {{owner}}",
-      "answer_with_plan_routine": "Lancer la routine « {{routine}} » pour {{person}} avec le forfait de {{owner}}"
+      }
     }
   },
   "home": {
@@ -7762,14 +7764,6 @@
       "done": "Terminée",
       "hidden": "Seuls les admins et {{owner}} voient les exécutions.",
       "errors": {
-        "captcha_budget_mismatch": "Le plafond CAPTCHA a changé de façon inattendue. Aucun autre frais n’a été facturé. La tentative doit être examinée.",
-        "captcha_cancellation_unsupported": "Ce fournisseur CAPTCHA ne peut pas annuler son travail en cours. Vous pouvez prendre le contrôle du navigateur.",
-        "captcha_fallback_not_allowed": "L’autre fournisseur CAPTCHA ne peut pas être utilisé pour cette tentative.",
-        "captcha_no_fallback": "Aucun fournisseur CAPTCHA ne peut plus résoudre ce défi. Prenez le contrôle du navigateur.",
-        "captcha_provider_unavailable": "Le fournisseur CAPTCHA est indisponible. Prenez le contrôle du navigateur ou réessayez plus tard.",
-        "captcha_reconciliation_required": "Les frais du fournisseur CAPTCHA doivent être rapprochés avant une autre tentative.",
-        "captcha_submission_in_flight": "La demande au fournisseur CAPTCHA est encore en cours de vérification. Attendez son résultat au lieu d’en lancer une autre.",
-        "invalid_captcha_charge": "Le fournisseur CAPTCHA a indiqué des frais non valides. La tentative n’a pas été considérée comme acceptée.",
         "budget_exceeded": "Le budget mensuel est épuisé.",
         "too_many_tool_calls": "A dépassé la limite d'outils pour une exécution.",
         "stuck": "Arrêtée car bloquée.",
@@ -7794,6 +7788,14 @@
         "provider_said": "La réponse de {{provider}} : {{detail}}",
         "canceled": "Quelqu'un a arrêté la tâche.",
         "interrupted": "Interrompue par un redémarrage du serveur.",
+        "captcha_budget_mismatch": "Le plafond CAPTCHA a changé de façon inattendue. Aucun autre frais n’a été facturé. La tentative doit être examinée.",
+        "captcha_cancellation_unsupported": "Ce fournisseur CAPTCHA ne peut pas annuler son travail en cours. Vous pouvez prendre le contrôle du navigateur.",
+        "captcha_fallback_not_allowed": "L’autre fournisseur CAPTCHA ne peut pas être utilisé pour cette tentative.",
+        "captcha_no_fallback": "Aucun fournisseur CAPTCHA ne peut plus résoudre ce défi. Prenez le contrôle du navigateur.",
+        "captcha_provider_unavailable": "Le fournisseur CAPTCHA est indisponible. Prenez le contrôle du navigateur ou réessayez plus tard.",
+        "captcha_reconciliation_required": "Les frais du fournisseur CAPTCHA doivent être rapprochés avant une autre tentative.",
+        "captcha_submission_in_flight": "La demande au fournisseur CAPTCHA est encore en cours de vérification. Attendez son résultat au lieu d’en lancer une autre.",
+        "invalid_captcha_charge": "Le fournisseur CAPTCHA a indiqué des frais non valides. La tentative n’a pas été considérée comme acceptée.",
         "missing_credential": "L'espace de travail n'a pas de clé {{provider}}.",
         "credential_revoked": "La clé de cet agent a été révoquée.",
         "credential_unreadable": "La clé d'API enregistrée ne peut pas être ouverte, en général parce que le secret du serveur a changé après son enregistrement. Collez à nouveau la clé dans Clés d'IA.",
@@ -10225,7 +10227,7 @@
         "secret": "Client Secret de l’intégration",
         "secretPlaceholder": "Colle le Client Secret",
         "secretSaved": "Enregistré. Colles-en un autre pour le remplacer",
-        "save": "Enregistrer",
+        "save": "Enregistrer le Client Secret",
         "saved": "Client Secret enregistré."
       }
     },
@@ -10635,6 +10637,18 @@
         "webhook": "Webhook",
         "connector": "E-mail MillionSend"
       },
+      "start": {
+        "schedule": "Selon un horaire",
+        "event": "Quand un événement se produit",
+        "email": "À la réception d’un e-mail"
+      },
+      "example": {
+        "schedule": "Par exemple, tous les lundis à 9 h.",
+        "event": "Par exemple, quand quelqu’un ouvre une pull request sur GitHub.",
+        "email": "Filtrer par dossier, expéditeur ou objet.",
+        "connector": "Filtrer par destinataire, expéditeur ou objet.",
+        "webhook": "Un autre service envoie des données à l’URL de la routine."
+      },
       "frequency": "Fréquence",
       "timezone": "Fuseau horaire",
       "event": "Événement",
@@ -10855,6 +10869,8 @@
       "stopTestBody": "{{agent}} continue de faire chaque exécution, avec l'IA, et n'en fait pas une habitude pendant 30 jours.",
       "testStopped": "Essai de l'habitude arrêté.",
       "allow": "Peut devenir une habitude",
+      "allowShort": "Laissez {{name}} automatiser les tâches répétitives.",
+      "stopWhenOff": "Si vous désactivez cette option, l’habitude s’arrête et {{name}} reprend toutes les exécutions.",
       "allowLine": "Quand le travail se répète de la même façon, {{name}} peut écrire du code pour automatiser la routine."
     }
   },
@@ -13970,6 +13986,61 @@
   "wiki": {
     "title": "Wiki",
     "subtitle": "Ce que sait l'entreprise, en pages liées.",
+    "gitSync": {
+      "open": "Synchronisation Git",
+      "title": "Synchroniser le wiki avec Git",
+      "description": "Les fichiers Markdown de ce dossier seront importés dans le wiki. Toutes les pages sans restriction et déverrouillées seront publiées dans le dépôt.",
+      "noConnection": "Connectez un compte Git d’équipe dans Connecteurs avant de configurer la synchronisation.",
+      "connection": "Compte Git",
+      "chooseConnection": "Choisir un compte d’équipe",
+      "repository": "Dépôt",
+      "repositoryExample": "Saisissez le chemin du dépôt, par exemple acme/manuel.",
+      "enterManually": "Saisir le chemin du dépôt manuellement",
+      "chooseFromList": "Choisir dans la liste des dépôts",
+      "branch": "Branche",
+      "directory": "Dossier",
+      "directoryExample": "Utilisez . pour la racine du dépôt.",
+      "interval": "Synchronisation automatique",
+      "minutes": "Toutes les {{count}} min",
+      "active": "Synchronisation active",
+      "paused": "Synchronisation en pause",
+      "lastSync": "Dernière synchronisation : {{date}}",
+      "syncFailed": "La dernière synchronisation a échoué. Corrigez la connexion ou les paramètres du dépôt, puis réessayez.",
+      "saved": "Paramètres de synchronisation enregistrés.",
+      "finished": "Synchronisation terminée. Reçus {{pulled}}, envoyés {{pushed}}, conflits {{conflicts}}.",
+      "conflicts": "À vérifier",
+      "conflictDescription": "Comparez les deux versions. Les autres fichiers restent synchronisés.",
+      "wikiVersion": "Version du wiki",
+      "gitVersion": "Version du dépôt",
+      "gitDeletedPreview": "Ce fichier a été supprimé du dépôt.",
+      "keepWiki": "Garder la version du wiki",
+      "keepGit": "Garder la version du dépôt",
+      "acceptDeletion": "Mettre la page à la corbeille",
+      "pause": "Mettre en pause",
+      "resume": "Reprendre",
+      "syncNow": "Synchroniser maintenant",
+      "disconnect": "Déconnecter le dépôt",
+      "manual": "Manuelle uniquement",
+      "running": "Synchronisation en cours",
+      "connect": "Connecter et synchroniser",
+      "pending": "À envoyer ({{count}})",
+      "noChanges": "Aucune modification locale",
+      "disconnectHint": "Les pages du wiki et les fichiers du dépôt seront conservés. Les conflits en attente de vérification seront effacés.",
+      "resolution": "Résolution",
+      "merge": "Fusionner et modifier",
+      "base": "Dernière version commune",
+      "resolve": "Résoudre le conflit",
+      "branchError": "Vérifiez le nom et l’existence de la branche.",
+      "folderError": "Vérifiez les noms des fichiers et du dossier. Les chemins masqués sont exclus.",
+      "sizeError": "La limite est de 2 000 fichiers, 200 Ko par fichier et 20 Mo au total.",
+      "changed": "La page ou le fichier a changé. Vérifiez la dernière version et réessayez.",
+      "pushError": "Git a refusé l’envoi. Vérifiez vos droits d’écriture et la protection de la branche, puis synchronisez à nouveau.",
+      "invalidRepository": "Saisissez le chemin du dépôt sur ce serveur Git.",
+      "invalidMarkdown": "Utilisez des fichiers Markdown UTF-8 sans contenu binaire.",
+      "frequency": "Modifier la fréquence",
+      "chooseVersion": "Choisir une version",
+      "finalVersion": "Texte Markdown final"
+    },
     "how": "Comment fonctionne le wiki",
     "nav": "Navigation du wiki",
     "tree": "Pages",
@@ -14491,61 +14562,6 @@
       "saved_message": "a enregistré un message",
       "created_from_message": "créée à partir d'un message",
       "imported": "importée depuis « {{source}} »"
-    },
-    "gitSync": {
-      "open": "Synchronisation Git",
-      "title": "Synchroniser le wiki avec Git",
-      "description": "Les fichiers Markdown de ce dossier seront importés dans le wiki. Toutes les pages sans restriction et déverrouillées seront publiées dans le dépôt.",
-      "noConnection": "Connectez un compte Git d’équipe dans Connecteurs avant de configurer la synchronisation.",
-      "connection": "Compte Git",
-      "chooseConnection": "Choisir un compte d’équipe",
-      "repository": "Dépôt",
-      "repositoryExample": "Saisissez le chemin du dépôt, par exemple acme/manuel.",
-      "enterManually": "Saisir le chemin du dépôt manuellement",
-      "chooseFromList": "Choisir dans la liste des dépôts",
-      "branch": "Branche",
-      "directory": "Dossier",
-      "directoryExample": "Utilisez . pour la racine du dépôt.",
-      "interval": "Synchronisation automatique",
-      "minutes": "Toutes les {{count}} min",
-      "active": "Synchronisation active",
-      "paused": "Synchronisation en pause",
-      "lastSync": "Dernière synchronisation : {{date}}",
-      "syncFailed": "La dernière synchronisation a échoué. Corrigez la connexion ou les paramètres du dépôt, puis réessayez.",
-      "saved": "Paramètres de synchronisation enregistrés.",
-      "finished": "Synchronisation terminée. Reçus {{pulled}}, envoyés {{pushed}}, conflits {{conflicts}}.",
-      "conflicts": "À vérifier",
-      "conflictDescription": "Comparez les deux versions. Les autres fichiers restent synchronisés.",
-      "keepWiki": "Garder la version du wiki",
-      "keepGit": "Garder la version du dépôt",
-      "acceptDeletion": "Mettre la page à la corbeille",
-      "pause": "Mettre en pause",
-      "resume": "Reprendre",
-      "syncNow": "Synchroniser maintenant",
-      "disconnect": "Déconnecter le dépôt",
-      "wikiVersion": "Version du wiki",
-      "gitVersion": "Version du dépôt",
-      "gitDeletedPreview": "Ce fichier a été supprimé du dépôt.",
-      "manual": "Manuelle uniquement",
-      "running": "Synchronisation en cours",
-      "connect": "Connecter et synchroniser",
-      "pending": "À envoyer ({{count}})",
-      "noChanges": "Aucune modification locale",
-      "disconnectHint": "Les pages du wiki et les fichiers du dépôt seront conservés. Les conflits en attente de vérification seront effacés.",
-      "resolution": "Résolution",
-      "merge": "Fusionner et modifier",
-      "base": "Dernière version commune",
-      "resolve": "Résoudre le conflit",
-      "branchError": "Vérifiez le nom et l’existence de la branche.",
-      "folderError": "Vérifiez les noms des fichiers et du dossier. Les chemins masqués sont exclus.",
-      "sizeError": "La limite est de 2 000 fichiers, 200 Ko par fichier et 20 Mo au total.",
-      "changed": "La page ou le fichier a changé. Vérifiez la dernière version et réessayez.",
-      "pushError": "Git a refusé l’envoi. Vérifiez vos droits d’écriture et la protection de la branche, puis synchronisez à nouveau.",
-      "invalidRepository": "Saisissez le chemin du dépôt sur ce serveur Git.",
-      "invalidMarkdown": "Utilisez des fichiers Markdown UTF-8 sans contenu binaire.",
-      "frequency": "Modifier la fréquence",
-      "chooseVersion": "Choisir une version",
-      "finalVersion": "Texte Markdown final"
     }
   },
   "run": {
@@ -20834,6 +20850,7 @@
       "access": "Agents et accès",
       "connectors": "Applications",
       "skills": "Compétences",
+      "captcha": "Récupération des défis",
       "storage": "Stockage",
       "computers": "Ordinateurs",
       "devices": "Appareils",
@@ -20849,8 +20866,12 @@
       "about": "À propos d’agentes.chat",
       "generalPersonal": "À propos de vous",
       "keysPersonal": "IA et applications",
-      "membersPersonal": "Personnes",
-      "captcha": "Récupération des défis"
+      "membersPersonal": "Personnes"
+    },
+    "captcha": {
+      "enabled": "Résolution automatique des CAPTCHA",
+      "disclosureText": "Les tentatives peuvent partager l’URL de la page, la clé publique de vérification du site et l’action de vérification. Si nécessaire, elles partagent aussi l’user agent renvoyé par le fournisseur. Les identifiants et les réponses du fournisseur n’apparaissent jamais ici.",
+      "saveFailed": "Impossible d’enregistrer la vérification automatique. Réessayez."
     },
     "advanced": "Avancé",
     "tab": {
@@ -20870,6 +20891,7 @@
       "access": "Ce que chaque agent peut utiliser : un niveau par app.",
       "connectors": "Apps et serveurs MCP, connectés pour l'équipe ou rien que pour vous.",
       "skills": "Instructions que les agents ouvrent quand ils en ont besoin.",
+      "captcha": "Récupération automatique des vérifications du navigateur sur les sites HTTPS, quota et données partagées.",
       "storage": "Où sont stockés les fichiers de l'espace de travail.",
       "usage": "Les comptes IA de l'espace de travail, et ce que chaque personne et chaque agent utilisent.",
       "audit": "Ce que les agents ont fait hors de la conversation et ce que les gens ont changé.",
@@ -20885,8 +20907,7 @@
       "usagePersonal": "Combien d'IA vos agents utilisent, et votre abonnement.",
       "connectorsPersonal": "Vos applications et serveurs MCP, connectés une fois pour vos agents.",
       "membersPersonal": "Qui est ici avec vous.",
-      "rolesPersonal": "Ce que chaque personne ici peut faire. Les propriétaires peuvent tout faire.",
-      "captcha": "Récupération automatique des vérifications du navigateur sur les sites HTTPS, quota et données partagées."
+      "rolesPersonal": "Ce que chaque personne ici peut faire. Les propriétaires peuvent tout faire."
     },
     "about": {
       "basedOn": "Basé sur <site>agentes.chat</site> de AGENTESCHAT, LLC",
@@ -21224,11 +21245,6 @@
         "jev": "Les agents n'envoient de stickers d'eux-mêmes qu'avec Jev.",
         "jevLink": "Configurer Jev"
       }
-    },
-    "captcha": {
-      "enabled": "Résolution automatique des CAPTCHA",
-      "disclosureText": "Les tentatives peuvent partager l’URL de la page, la clé publique de vérification du site et l’action de vérification. Si nécessaire, elles partagent aussi l’user agent renvoyé par le fournisseur. Les identifiants et les réponses du fournisseur n’apparaissent jamais ici.",
-      "saveFailed": "Impossible d’enregistrer la vérification automatique. Réessayez."
     }
   },
   "personalMode": {
@@ -22231,9 +22247,11 @@
         "settingStatus": "A mis à jour son statut",
         "settingReplyStyle": "A ajusté sa façon de répondre",
         "settingVoice": "A changé de voix",
+        "sharingScreen": "A modifié le partage d'écran dans l'appel",
         "settingCommitLine": "A ajusté la ligne des agents dans les commits",
         "sendingFeedback": "A demandé à envoyer un retour",
         "offeringFeedback": "A proposé de signaler un problème",
+        "offeringContact": "A proposé Nous contacter",
         "deletingRoutine": "A supprimé une routine",
         "runningRoutine": "A lancé une routine maintenant",
         "proposingTeam": "A proposé une équipe",
@@ -22360,9 +22378,11 @@
       "settingStatus": "mise à jour de son statut",
       "settingReplyStyle": "réglage de sa façon de répondre",
       "settingVoice": "change de voix",
+      "sharingScreen": "modifie le partage d'écran dans l'appel",
       "settingCommitLine": "réglage de la ligne des agents dans les commits",
       "sendingFeedback": "prépare un retour",
       "offeringFeedback": "prépare un rapport",
+      "offeringContact": "propose Nous contacter",
       "deletingRoutine": "suppression d'une routine",
       "runningRoutine": "lancement d'une routine maintenant",
       "proposingTeam": "proposition d'une équipe",
@@ -23059,6 +23079,10 @@
       "label": "Demander de l'aide dans le navigateur",
       "description": "Demande à une personne de faire quelque chose sur la page (comme se connecter) et attend qu'elle ait terminé."
     },
+    "browser_solve": {
+      "label": "Vérification automatique",
+      "description": "Vérifie la réponse sur la page cible. Un CAPTCHA résolu par le fournisseur ne vaut pas acceptation."
+    },
     "browser_close": {
       "label": "Fermer le navigateur",
       "description": "Ferme le navigateur de l'agent. Les connexions restent enregistrées."
@@ -23066,10 +23090,6 @@
     "browser_profile": {
       "label": "Changer de profil de navigateur",
       "description": "Passe du navigateur propre à l'agent aux profils partagés qu'il peut utiliser, et inversement."
-    },
-    "browser_solve": {
-      "label": "Vérification automatique",
-      "description": "Vérifie la réponse sur la page cible. Un CAPTCHA résolu par le fournisseur ne vaut pas acceptation."
     },
     "desktop_ask_person": {
       "label": "Demander de l'aide sur le bureau",
@@ -23457,6 +23477,9 @@
       "title": "Dans le navigateur",
       "live": "En direct",
       "takeover": "Prendre la main",
+      "captchaPending": "Vérification automatique en cours",
+      "captchaCancelFailed": "Impossible d’annuler la vérification automatique.",
+      "captchaCancelRefused": "Le fournisseur n’a pas annulé cette tentative. Vous pouvez prendre le contrôle du navigateur.",
       "stop": "Arrêter",
       "stopAsk": "Arrêter {{name}} ?",
       "stopAsk_female": "Arrêter {{name}} ?",
@@ -23484,15 +23507,12 @@
         "browser_make_password": "A créé un mot de passe",
         "browser_wait": "A attendu la page",
         "browser_screenshot": "A pris une capture d'écran",
+        "browser_solve": "Vérification automatique",
         "browser_ask_person": "A demandé de l'aide",
         "browser_close": "A fermé le navigateur",
         "browser_profile": "Est passé au profil {{detail}}",
-        "other": "A utilisé le navigateur",
-        "browser_solve": "Vérification automatique"
-      },
-      "captchaPending": "Vérification automatique en cours",
-      "captchaCancelFailed": "Impossible d’annuler la vérification automatique.",
-      "captchaCancelRefused": "Le fournisseur n’a pas annulé cette tentative. Vous pouvez prendre le contrôle du navigateur."
+        "other": "A utilisé le navigateur"
+      }
     }
   },
   "standing": {
@@ -23725,7 +23745,7 @@
       "full": "Cet espace de travail compte {{members}} personnes sur {{limit}}.",
       "fullOne": "Cet espace de travail peut accueillir 1 personne.",
       "fullAdmin": "Passez à un abonnement supérieur pour faire venir plus de monde.",
-      "fullTeam": "L'abonnement de cet espace de travail a été mis en place par l'équipe agentes.chat. Pour faire venir plus de monde, discutez avec nous.",
+      "fullTeam": "L'abonnement de cet espace de travail a été mis en place par l'équipe agentes.chat. Pour faire venir plus de monde, contactez-nous.",
       "upgrade": "Passer à un abonnement supérieur",
       "approveUpgrade": "Pour approuver, passez à un abonnement supérieur.",
       "approveTeam": "Pour approuver, demandez-nous plus de places.",
@@ -25716,7 +25736,7 @@
         "left_one": "Plus qu'une chose.",
         "left_other": "Encore {{count}} choses.",
         "noAi": "{{name}} n'a pas encore d'IA pour réfléchir. Connectez-en une pour que le premier livrable commence.",
-        "feedback": "Dites-nous ce qui manque dans {{where}}, dans le menu qui s'ouvre depuis votre nom.",
+        "feedback": "Dites-nous ce qui manque dans {{where}}, dans le menu Aide (?) en bas à gauche.",
         "delivery": {
           "done": "Le premier livrable de {{name}} est prêt",
           "working": "{{name}} travaille encore",
@@ -25765,8 +25785,15 @@
     }
   },
   "supportChat": {
-    "open": "Discuter avec nous",
-    "failed": "Le chat ne s'est pas ouvert"
+    "open": "Nous contacter",
+    "failed": "Le chat ne s'est pas ouvert",
+    "offer": "Une personne de l'équipe d'assistance peut vous aider"
+  },
+  "help": {
+    "title": "Aide",
+    "center": "Centre d'aide",
+    "whatsNew": "Nouveautés",
+    "keywords": "aide support contact question documentation guide"
   },
   "feedback": {
     "open": "Envoyer un retour",
@@ -27725,6 +27752,7 @@
       "deafen": "Couper ce que vous entendez",
       "undeafen": "Réentendre l'appel",
       "micOptions": "Options du micro",
+      "micSettings": "Réglages du micro",
       "soundOptions": "Options du son",
       "input": "Périphérique d'entrée",
       "output": "Périphérique de sortie",
@@ -27733,6 +27761,17 @@
       "speakerN": "Haut-parleur {{n}}",
       "outputSystemOnly": "Ce navigateur joue les appels sur le haut-parleur de l'ordinateur.",
       "deviceFailed": "Cet appareil n'a pas démarré. L'appel reste sur le précédent.",
+      "deviceFellBack": "Ce micro n'a pas démarré. L'appel utilise le micro du système.",
+      "noiseFailed": "La suppression de bruit forte ne fonctionne pas ici. L'appel utilise la standard.",
+      "level": "Niveau du micro",
+      "mutedSpeech": "Vous parlez avec le micro coupé.",
+      "unmute": "Activer le micro",
+      "noise": {
+        "title": "Suppression du bruit",
+        "standard": "Standard",
+        "strong": "Forte",
+        "off": "Désactivée"
+      },
       "camera": "Caméra",
       "quality": {
         "good": "Bonne connexion, {{ms}} ms aller-retour",
@@ -27778,6 +27817,8 @@
       "unmuteForMe": "Rétablir le son pour moi",
       "muteForAll": "Couper le micro pour tous",
       "mutedForYou": "Son coupé pour vous",
+      "poorLink": "Connexion instable",
+      "cameraStuck": "Les autres ne voient pas votre caméra",
       "remove": "Retirer de l'appel"
     },
     "joiningSoon": "{{name}} arrive dans un instant",

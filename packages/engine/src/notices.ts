@@ -143,6 +143,18 @@ export const isSelfWake = (
   message.authorAgentId === agentId &&
   SELF_WAKE_NOTICES.includes((message.meta?.notice as { kind?: unknown } | undefined)?.kind as NoticeKind);
 
+/**
+ * How `stretchStop` reads a wake of `agentId` by `message`: `"own"` for its own timer where no other agent hears what
+ * it says then (`refs.own`, set by `follow_up` in the run's own conversation), past the stretch's run limit;
+ * `true` for any other timer of its own (one that answers an agent that asked); `false` for everything else.
+ */
+export const selfWakeOf = (
+  message: { authorAgentId: string | null; meta?: Record<string, unknown> | null },
+  agentId: string,
+): boolean | "own" =>
+  isSelfWake(message, agentId) &&
+  ((message.meta?.notice as { refs?: Record<string, unknown> } | undefined)?.refs?.own === "1" ? "own" : true);
+
 /** The same, in SQL, on a message row `m` for the agent `agentId` (`sql\`r.agent_id\``). */
 export const selfWakeSql = (m: SQL, agentId: SQL): SQL =>
   sql`(${m}.author_agent_id = ${agentId} and coalesce(${m}.meta->'notice'->>'kind', '') in (${sql.join(

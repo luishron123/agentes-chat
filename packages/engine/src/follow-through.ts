@@ -429,6 +429,12 @@ async function patchPending(tx: Executor, line: Pick<Message, "id" | "orgId">, p
 
 const refused = (content: string): ToolOutput => ({ content, isError: true });
 
+/** A refused `follow_up`, said so the agent never tells people it will come back when nothing brings it back. */
+const notSet = (why: string): ToolOutput =>
+  refused(
+    `Follow-up NOT set: ${why} Until one is set, nothing brings you back here: don't say you will come back, and if the people expect it, tell them the check is not set.`,
+  );
+
 /** The line shows up, or changes in place (the apps replace a message they have by its id). */
 const publishLine = async (pubsub: PubSub | undefined, line: Message) => {
   if (pubsub) await publishMessageCreated(pubsub, messageView(line));
@@ -453,21 +459,28 @@ async function conversationRun(ctx: ToolContext) {
  * agent handed work to, in an agents' DM no person reads, comes back where the person behind the hand-off asked
  * (`handedHome`), its agent taking part there; with no such place (nobody behind it, or its agent isn't there) it
  * comes back in the agents' DM itself, so its answer goes to the agent that asked instead of that agent polling.
+ * `own`: it comes back in the run's own conversation, where no other agent hears what it says then.
  */
 async function returnPlaceOf(
   db: Database,
   run: NonNullable<Awaited<ReturnType<typeof conversationRun>>>,
-): Promise<ReturnPlace & { personId: string | null }> {
+): Promise<ReturnPlace & { personId: string | null; own: boolean }> {
   const channel = await getChannelCached(db, run.orgId, run.channelId);
   // A routine's room is no agents' DM: its resume wakes it where it reports.
   if (!channel || !isAgentOnlyDm(channel) || run.background)
-    return { channelId: run.channelId, threadId: replyThreadOf(run), personId: (await runAuthority(db, run)).personId };
+    return {
+      channelId: run.channelId,
+      threadId: replyThreadOf(run),
+      personId: (await runAuthority(db, run)).personId,
+      own: true,
+    };
   const home = await handedHome(db, run);
   const there = home
     ? await eligibleChannelAgents(db, run.orgId, home.channelId, [run.agentId], { requesterUserId: home.personId })
     : [];
-  if (home && there.length > 0) return { channelId: home.channelId, threadId: home.threadId, personId: home.personId };
-  return { channelId: run.channelId, threadId: replyThreadOf(run), personId: null };
+  if (home && there.length > 0)
+    return { channelId: home.channelId, threadId: home.threadId, personId: home.personId, own: false };
+  return { channelId: run.channelId, threadId: replyThreadOf(run), personId: null, own: false };
 }
 
 /**
@@ -497,11 +510,12 @@ export function createFollowUpToolSource(deps: { pubsub?: PubSub }): ToolSource 
       describe: (input) => ({ title: `Follow up: ${str(input.about)}` }),
       async execute(input, ctx) {
         const run = await conversationRun(ctx);
-        if (!run) return refused("Only a conversation's run can come back to it.");
+        if (!run) return notSet("Only a conversation's run can come back to it.");
         const place = await returnPlaceOf(ctx.db, run);
         // Its wake is one more run this agent starts on its own (ADR 0089): past the stretch's limits it would be held.
-        const atLimit = await refusedAtLimit(ctx.db, run, run.agentId);
-        if (atLimit) return atLimit;
+        // Where no other agent hears it (`own`), agents waking each other don't hold it; its own bounds still do.
+        const atLimit = await refusedAtLimit(ctx.db, run, run.agentId, place.own);
+        if (atLimit) return { ...atLimit, content: notSet(atLimit.content).content };
         const now = Date.now();
         const given = str(input.at).trim();
         // A time without its offset would be read in the server's zone, not the person's.
@@ -511,15 +525,15 @@ export function createFollowUpToolSource(deps: { pubsub?: PubSub }): ToolSource 
             : Number.NaN
           : now + Number(input.minutes ?? 0) * 60_000;
         if (!Number.isFinite(due) || (!given && !input.minutes))
-          return refused("Say when: `minutes` from now, or `at` as an ISO 8601 time with its offset.");
+          return notSet("Say when: `minutes` from now, or `at` as an ISO 8601 time with its offset.");
         // A past time is a wrong time (often its offset), not work to do now.
-        if (due <= now) return refused("That time has passed: check it and its offset.");
+        if (due <= now) return notSet("That time has passed: check it and its offset.");
         if (due < now + FOLLOW_UP_LIMITS.minMinutes * 60_000)
-          return refused(
+          return notSet(
             `Too soon: a follow-up waits on something outside you, ${FOLLOW_UP_LIMITS.minMinutes} minutes ahead at least. Nothing outside holds the work? Go on with it now.`,
           );
         if (due > now + FOLLOW_UP_LIMITS.maxMinutes * 60_000)
-          return refused(
+          return notSet(
             "At most 24 hours ahead. For later, schedule_reminder: a plain reminder to the person, or with ask_agent when they asked you to do something then. For recurring checks, a routine.",
           );
         const note = str(input.note).trim();
@@ -547,7 +561,14 @@ export function createFollowUpToolSource(deps: { pubsub?: PubSub }): ToolSource 
               notice: {
                 kind: "follow_up",
                 text: note,
-                refs: { runId: run.id, at, about, state: "pending", ...(personId ? { personId } : {}) },
+                refs: {
+                  runId: run.id,
+                  at,
+                  about,
+                  state: "pending",
+                  ...(personId ? { personId } : {}),
+                  ...(place.own ? { own: "1" } : {}),
+                },
               },
             },
           });
@@ -561,9 +582,9 @@ export function createFollowUpToolSource(deps: { pubsub?: PubSub }): ToolSource 
           });
           return message;
         });
-        if (line === "run") return refused(`This run already set ${FOLLOW_UP_LIMITS.perRun} follow-ups.`);
+        if (line === "run") return notSet(`This run already set ${FOLLOW_UP_LIMITS.perRun} follow-ups.`);
         if (line === "conversation")
-          return refused(
+          return notSet(
             `${FOLLOW_UP_LIMITS.perConversation} follow-ups already wait in this conversation: cancel one first (cancel_follow_up) or do it now.`,
           );
         await publishLine(deps.pubsub, line);
@@ -694,6 +715,8 @@ export async function wakeFollowUp(deps: { db: Database; pubsub?: PubSub }, orgI
           about: refs.about ?? "",
           wake: "1",
           ...(asker ? { askerRunId: asker.runId } : {}),
+          // Its own check where no other agent hears it (`selfWakeOf`): agents waking each other don't hold it.
+          ...(refs.own && !home && !asker ? { own: "1" } : {}),
         },
       },
       home ? { home } : {},

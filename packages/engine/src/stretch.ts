@@ -88,7 +88,9 @@ export type StretchStop = { reason: "runs" | "spend"; limit: number };
  * routine's brief: what a routine's run starts counts like its report's); for a `selfWake` (the wake-up is its
  * own timer), this agent's timer runs in the stretch against `STRETCH.selfWakes`; and this agent's spend on its own
  * such runs, billed to the workspace (a plan costs it nothing), against `STRETCH.budgetShare` of its monthly budget.
- * A wake-up on `triggerId` that already has its run (a redelivered event) is never held.
+ * An `"own"` self-wake (its timer where no other agent hears its answer, `selfWakeOf`) skips the run limit: that limit
+ * stops agents waking each other, and this wakes nobody else. A wake-up on `triggerId` that already has its run (a
+ * redelivered event) is never held.
  */
 export async function stretchStop(
   db: Executor,
@@ -96,7 +98,7 @@ export async function stretchStop(
   stretchId: string,
   agentId: string,
   triggerId: string | null = null,
-  selfWake = false,
+  selfWake: boolean | "own" = false,
 ): Promise<StretchStop | null> {
   const [row] = rowsOf<{
     started: boolean;
@@ -123,7 +125,7 @@ export async function stretchStop(
   if (!row || row.started === true || (row.started as unknown) === "t") return null;
   const yes = (v: unknown) => v === true || v === "t";
   const limit = yes(row.unattended) ? STRETCH.unattendedRuns : STRETCH.runs;
-  if (Number(row.runs) >= limit) return { reason: "runs", limit };
+  if (selfWake !== "own" && Number(row.runs) >= limit) return { reason: "runs", limit };
   if (selfWake && Number(row.self_wakes) >= STRETCH.selfWakes) return { reason: "runs", limit: STRETCH.selfWakes };
   const spent = Number(row.spent ?? 0);
   if (spent <= 0) return null;
@@ -239,11 +241,24 @@ type ToolRun = Pick<
 /**
  * A tool that would wake an agent (`ask_agent`, `tell_agent`: the other one; `follow_up`: this one later) when
  * the stretch is at its limit: the pause card goes out, where the people of this work read (a routine's run: where
- * it reports; its Continuar wakes the agent there again), and the tool is refused. Null: it may go on.
+ * it reports; its Continuar wakes the agent there again), and the tool is refused. Null: it may go on. `own`: the
+ * follow-up wakes this agent where no other agent hears it (`selfWakeOf`'s `"own"`).
  */
-export async function refusedAtLimit(db: Database, run: ToolRun, wakes: string): Promise<ToolOutput | null> {
+export async function refusedAtLimit(
+  db: Database,
+  run: ToolRun,
+  wakes: string,
+  own = false,
+): Promise<ToolOutput | null> {
   const stretchId = runStretchOf(run);
-  const stop = await stretchStop(db, run.orgId, stretchId, wakes, null, wakes === run.agentId);
+  const stop = await stretchStop(
+    db,
+    run.orgId,
+    stretchId,
+    wakes,
+    null,
+    wakes === run.agentId ? (own ? "own" : true) : false,
+  );
   if (!stop) return null;
   const at = await peopleRun(db, run);
   const report = at.background ? (await routineBriefOfRun(db, at))?.deliverTo : undefined;

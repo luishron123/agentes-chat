@@ -44,7 +44,6 @@ import {
   runReturns,
   STRETCH,
   STRETCH_JOB,
-  STRETCH_REFUSAL,
   saveAgentStyle,
   setMemberRoles,
   type ToolSource,
@@ -338,7 +337,7 @@ test("a follow-up a person asked for comes at its time even when the agent's las
   expect(line?.meta.notice).toMatchObject({ refs: { state: "done" } });
 });
 
-test("follow_up bounds: a day ahead at most, two per run, three per conversation, none past the stretch's limit", async () => {
+test("follow_up bounds: a day ahead at most, two per run, three per conversation, also past the stretch's limit", async () => {
   f = await setup({ followUps: true });
   await ask(f, "@dev acompanha o deploy");
   const [run] = await f.db.select().from(schema.agentRuns);
@@ -401,8 +400,8 @@ test("follow_up bounds: a day ahead at most, two per run, three per conversation
   expect((await call(other.id, { minutes: 5 })).result.isError).toBeUndefined();
   expect((await call(other.id, { minutes: 6 })).result.content).toContain("3 follow-ups already wait");
 
-  // Its wake is one more run agents start on their own: with the stretch at its limit (ADR 0089), it is refused
-  // and the pause card goes out, whatever the hop.
+  // Agents waking each other filled the stretch (ADR 0089): its own check here wakes no other agent, so that limit
+  // doesn't hold it, but its own bound still does, and the refusal says plainly that nothing is set.
   await f.db.insert(schema.agentRuns).values(
     Array.from({ length: STRETCH.runs }, () => ({
       orgId: f.org.id,
@@ -416,9 +415,10 @@ test("follow_up bounds: a day ahead at most, two per run, three per conversation
       status: "done" as const,
     })),
   );
-  const refusedAtLimit = await call(other.id, { minutes: 5 });
-  expect(refusedAtLimit.result).toMatchObject({ content: STRETCH_REFUSAL, isError: true });
-  expect((await f.db.select().from(schema.outbox).where(eq(schema.outbox.kind, STRETCH_JOB))).length).toBe(1);
+  const full = await call(other.id, { minutes: 5 });
+  expect(full.result).toMatchObject({ isError: true });
+  expect(full.result.content).toStartWith("Follow-up NOT set: 3 follow-ups already wait");
+  expect((await f.db.select().from(schema.outbox).where(eq(schema.outbox.kind, STRETCH_JOB))).length).toBe(0);
 
   // A routine's background work may set its own resume, for work it is blocked on (`routine-room.test.ts`).
   const tool = { name: FOLLOW_UP_TOOL, scope: "" };
@@ -461,6 +461,7 @@ test("canceled by the agent or by a person, a follow-up wakes nobody; a second c
         about: "ver o deploy",
         state: "canceled",
         personId: f.owner.id,
+        own: "1",
         canceledBy: `agent:${f.agent.id}`,
         canceledAt: expect.any(String),
       },
@@ -470,6 +471,7 @@ test("canceled by the agent or by a person, a follow-up wakes nobody; a second c
         about: "ver o deploy",
         state: "canceled",
         personId: f.owner.id,
+        own: "1",
         canceledBy: f.owner.id,
         canceledAt: expect.any(String),
       },

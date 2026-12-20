@@ -74,16 +74,21 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
   };
   const draftA = `Revisar o texto ${engine}`;
   const draftB = `Separar as fotos ${engine}`;
-  // A two-line release notice used to cover the thread target and composer on a phone. Keep this
-  // interception on the separate touch page so it never disables the cache in the timed switches.
+  // A two-line release notice used to cover the thread target and composer on a phone. Stub only
+  // the public release lookup. Playwright routing would also intercept unrelated WebKit requests.
   const release = "9.9.9";
   if (touch) {
-    await page.route(/^https:\/\/api\.github\.com\/repos\/agentes-chat\/agentes-chat\/releases(?:\?|$)/, (route) =>
-      route.fulfill({
-        headers: { "access-control-allow-origin": "*" },
-        json: [{ tag_name: `v${release}`, draft: false, prerelease: false }],
-      }),
-    );
+    await page.context().addInitScript((version) => {
+      const original = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+        if (url.origin === "https://api.github.com" && url.pathname === "/repos/agentes-chat/agentes-chat/releases") {
+          window.releaseCheck = version;
+          return Promise.resolve(Response.json([{ tag_name: `v${version}`, draft: false, prerelease: false }]));
+        }
+        return original(input, init);
+      };
+    }, release);
   }
   await page.goto(chat(a), { waitUntil: "domcontentloaded", timeout: 20_000 });
   await current.waitFor();
@@ -180,6 +185,7 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
   assert.equal(await message(a.delivery).count(), 0);
   const replies = message(b.threadId).locator(".thread-line").first();
   if (touch) {
+    await page.waitForFunction((version) => window.releaseCheck === version, release);
     assert.equal(await page.getByRole("button", { name: "Como atualizar" }).count(), 0);
     await replies.tap();
   } else await replies.click();
@@ -214,10 +220,24 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
     await enter(a);
     assert.equal(await body.inputValue(), draftA);
     report("touchConversations", { threadReload: true, draft: true });
-    await page.goto(`${here}/settings/about`, { waitUntil: "domcontentloaded", timeout: 20_000 });
-    await page.getByRole("heading", { name: `Atualize para a ${release}` }).waitFor();
-    await page.getByRole("button", { name: "Como atualizar" }).waitFor();
-    report("updateOutsideChat", true);
+    // The notice must still be available in the same browser, even if the chat stays open.
+    assert.notEqual(await page.evaluate(() => localStorage.getItem("agentes.serverUpdate.seen")), release);
+    const about = await page.context().newPage();
+    try {
+      about.setDefaultTimeout(9000);
+      await about.goto(`${here}/settings/about`, { waitUntil: "domcontentloaded", timeout: 20_000 });
+      await Promise.all([
+        about.getByRole("heading", { name: `Atualize para a ${release}` }).waitFor(),
+        about.getByRole("button", { name: "Como atualizar", exact: true }).waitFor(),
+      ]);
+      assert.equal(await about.evaluate(() => localStorage.getItem("agentes.serverUpdate.seen")), release);
+      report("updateOutsideChat", true);
+    } catch (error) {
+      await shot(about, `${engine}-about-failure`).catch(() => {});
+      throw error;
+    } finally {
+      await about.close();
+    }
     return;
   }
 

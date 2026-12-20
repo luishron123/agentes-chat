@@ -375,7 +375,6 @@ jobs:
       - *cache-bun
       - *install
       - name: Build web app
-        id: web
         working-directory: apps/web
         run: bun run build
       # Additional interactive checks only on an explicitly requested full run. No live accounts or external media.
@@ -402,22 +401,6 @@ jobs:
             bun scripts/geometry/review-harness.ts "$check_dir" "$check_dir/previous/apps/web/dist" base
           fi
           bun scripts/geometry/review-harness.ts "$check_dir" "$PWD/apps/web/dist" candidate
-      # Each browser gets a separate profile, a local database, a scripted model and a dedicated port.
-      - name: Idle and recently updated conversations on the real clock
-        if: ${{ !cancelled() && steps.web.outcome == 'success' }}
-        timeout-minutes: 12
-        run: |
-          set -euo pipefail
-          mkdir -p review-checks/timers/{idle,updated}
-          bun run check:work-conversation --safety-net --shots review-checks/timers/idle >review-checks/timers/idle.log 2>&1 &
-          idle=$!
-          bun run check:work-conversation --recent-update --shots review-checks/timers/updated >review-checks/timers/updated.log 2>&1 &
-          updated=$!
-          failed=0
-          wait "$idle" || failed=1
-          wait "$updated" || failed=1
-          cat review-checks/timers/{idle,updated}.log
-          exit "$failed"
       - name: Save measurements and synthetic examples
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -425,6 +408,49 @@ jobs:
           name: ci-logs-reviews
           path: review-checks
           if-no-files-found: ignore
+          retention-days: 3
+
+  # Separate machines keep the two real-clock browsers from competing for frames when both
+  # capture the four-minute boundary. Each check keeps the same deadline and reload assertions.
+  conversation-timers:
+    name: Conversation timer (${{ matrix.scenario }})
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
+    runs-on: ${{ vars.CI_REVIEW_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scenario: idle
+            flag: --safety-net
+          - scenario: updated
+            flag: --recent-update
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - *setup-bun
+      - *cache-bun
+      - *install
+      - name: Build web app
+        working-directory: apps/web
+        run: bun run build
+      # Match the browser used by the other screenshot checks, independent of runner image updates.
+      - uses: ./.github/actions/chrome-for-testing
+      - name: Conversation on the real clock
+        timeout-minutes: 12
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+          FLAG: ${{ matrix.flag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "timers/$SCENARIO"
+          bun run check:work-conversation "$FLAG" --shots "timers/$SCENARIO" 2>&1 | tee "timers/$SCENARIO.log"
+      - name: Save timer logs and synthetic screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-logs-timer-${{ matrix.scenario }}
+          path: timers
+          if-no-files-found: error
           retention-days: 3
 
   browser-extension:
@@ -1322,6 +1348,7 @@ jobs:
         changes,
         check,
         reviews,
+        conversation-timers,
         browser-extension,
         test-backend,
         test-web,

@@ -58,7 +58,10 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
   const root = `${origin}/org/${orgId}`;
   const url = `${root}/dm/agent/${agentId}`;
   const shot = async (name: string) => {
-    if (shots) await tab.shot(join(shots, `${size}-${name}.png`));
+    if (!shots) return;
+    if (realTimer) console.log(`[timer] taking ${name}`);
+    await tab.shot(join(shots, `${size}-${name}.png`));
+    if (realTimer) console.log(`[timer] saved ${name}`);
   };
   const step = (name: string, limit = 45_000) => {
     console.log(`${size} · ${name}`);
@@ -409,6 +412,7 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
         assert(line?.meta.sayNow && !line.threadId);
         lastSpoke = line.createdAt.getTime();
         await Bun.sleep(55_000);
+        checkpoint("checking original deadline");
         assert.equal((await jobs()).length, 0, "the original deadline moved an active conversation");
         await assertSingle(line.id);
         await flat();

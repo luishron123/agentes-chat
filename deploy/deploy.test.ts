@@ -77,7 +77,9 @@ describe("deploy/deploy.sh", () => {
 
     // `compose config` answers as for an .env with AGENTES_IMAGE=agentes:current and no backup profile, or with the
     // services in the checkout's `services`, else the state's. Files in the state make the speech image's build, the
-    // speech service's start or the app's health check fail.
+    // speech service's start or the app's health check fail. An image id's line in the state's `platforms` names its
+    // manifest for the daemon's platform (else the id itself), as with the containerd image store; `no-platform` is a
+    // Docker whose image inspect lacks --platform.
     stub(
       bin,
       "docker",
@@ -87,9 +89,12 @@ state=$STUB_STATE
 printf '%s\\n' "\${AGENTES_IMAGE:+AGENTES_IMAGE=$AGENTES_IMAGE }docker $*" >>"$state/calls"
 id_of() { awk -v tag="$1" '$1 == tag { id = $2 } END { if (id == "") exit 1; print id }' "$state/tags"; }
 tag() { { grep -v "^$1 " "$state/tags" || true; echo "$1 $2"; } >"$state/tags.new" && mv "$state/tags.new" "$state/tags"; }
+platform_of() { { cat "$state/platforms" 2>/dev/null || true; } | awk -v id="$1" '$1 == id { m = $2 } END { print (m == "" ? id : m) }'; }
 case "$*" in
 "compose config --images") printf 'pgvector/pgvector:0.8.7-pg18\\nagentes:current\\n' ;;
 "compose config --services") cat services 2>/dev/null || cat "$state/services" 2>/dev/null || printf 'postgres\\nagentes\\n' ;;
+"version --format "*) echo linux/amd64 ;;
+"image inspect --platform linux/amd64 --format {{.Id}} "*) [[ ! -f $state/no-platform ]] && platform_of "$(id_of "$7")" ;;
 "image inspect --format {{index"*) cat "$state/speech-label" 2>/dev/null ;;
 "image inspect --format "*) id_of "$5" ;;
 "build "*" -") cat >"$state/dockerfile" && tag agentes:next sha256:versioned ;;
@@ -97,7 +102,7 @@ case "$*" in
 "compose ps --quiet postgres") [[ ! -f $state/postgres-hash ]] || echo cafe ;;
 "inspect --format {{index .Config.Labels "*" cafe") echo p1 ;;
 "compose config --hash postgres") echo "postgres $(cat "$state/postgres-hash")" ;;
-"inspect --format {{.Image}} c0ffee") cat "$state/backup-image" ;;
+'inspect --format {{index .Config.Labels "com.docker.compose.image"}} c0ffee') cat "$state/backup-image" ;;
 "inspect --format {{index .Config.Labels "*" c0ffee") echo h1 ;;
 "compose config --hash backup") echo "backup $(cat "$state/backup-hash" 2>/dev/null || echo h1)" ;;
 "build --quiet --tag agentes-backup:current deploy/backup") tag agentes-backup:current "$(cat "$state/backup-build" 2>/dev/null || echo sha256:backup)" ;;
@@ -351,6 +356,18 @@ esac
     const migration = dumping(commits.first, 1000).deploy([commits.second]);
     stopped(migration);
     expect(looks(migration.calls)).toBeGreaterThan(1);
+
+    // The backup image rebuilt from cache with the containerd image store: a new index (its provenance has the build
+    // time), the same manifest for the platform, so compose keeps the container.
+    const rebuilt = dumping(commits.first, 2000, "sha256:rebuilt");
+    writeFileSync(join(rebuilt.state, "platforms"), "sha256:rebuilt sha256:backup\n");
+    const kept = rebuilt.deploy([commits.second]);
+    expect({ code: kept.code, out: kept.out }).toMatchObject({ code: 0 });
+    expect(looks(kept.calls)).toBe(0);
+    // A Docker that can't say the platform's manifest waits, as for a new image.
+    const unsure = dumping(commits.first, 2000);
+    writeFileSync(join(unsure.state, "no-platform"), "");
+    stopped(unsure.deploy([commits.second]));
 
     // A new backup image: compose would recreate the container that runs the dump. A deploy again, once the first
     // stopped, finds the tag on the new image already, and the container still on the old one.

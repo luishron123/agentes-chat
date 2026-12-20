@@ -117,14 +117,19 @@ main() {
   fi
   # Compose recreates the backup container, ending a dump it runs, when the container's image or settings differ
   # from the service's: a new image (deploy/backup changed, a pruned build cache fetched newer packages, or an
-  # earlier deploy built one and failed) or a changed setting. Compared as compose does, with the running container.
-  local backup_kept=1 container
+  # earlier deploy built one and failed) or a changed setting. Compared as compose does, with the running container:
+  # its com.docker.compose.image label against the image's id for the daemon's platform. With the containerd image
+  # store the plain id (and the container's .Image) is the image index's digest, which a rebuild from cache changes
+  # (buildx stamps a provenance attestation with the build time into the index); the platform's manifest stays the
+  # same. With the classic store both are the config digest. A Docker whose image inspect lacks --platform waits.
+  local backup_kept=1 container platform running built
   if docker compose config --services | grep -x backup >/dev/null; then
     docker build --quiet --tag agentes-backup:current deploy/backup
     container=$(docker compose ps --quiet backup 2>/dev/null || true)
-    [[ -n $container &&
-      $(docker inspect --format '{{.Image}}' "$container" 2>/dev/null) == \
-      "$(docker image inspect --format '{{.Id}}' agentes-backup:current)" &&
+    platform=$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}' 2>/dev/null || true)
+    running=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.image"}}' "$container" 2>/dev/null || true)
+    built=$(docker image inspect --platform "$platform" --format '{{.Id}}' agentes-backup:current 2>/dev/null || true)
+    [[ -n $container && -n $running && $running == "$built" &&
       $(docker inspect --format '{{index .Config.Labels "com.docker.compose.config-hash"}}' "$container" 2>/dev/null) == \
       "$(docker compose config --hash backup 2>/dev/null | awk '{ print $2 }')" ]] || backup_kept=
   fi

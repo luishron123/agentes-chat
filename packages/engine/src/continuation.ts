@@ -842,6 +842,8 @@ export interface TurnEnd {
   decided: string | null;
   /** Addressed directly, it wrote nothing (or only the silence word). */
   unanswered: boolean;
+  /** The only public answer so far is a promise. Its continuation produced nothing else to deliver. */
+  promiseOwed?: boolean;
   /** The computer's own command failed. Only mention a workspace command tool this turn is allowed. */
   failedCommand?: { canRunCode: boolean };
   /**
@@ -956,6 +958,24 @@ async function answerTurnEnd(t: TurnEnd): Promise<TurnEndDecision> {
   const canNudge = t.state.count < max;
   // It worked since its last nudge: a call that repeats one that already worked doesn't count (`repeatedCalls`).
   const progressed = t.state.count === 0 || t.executed > (t.state.executedAtNudge ?? 0);
+  if (t.promiseOwed && t.kind === "conversation" && !t.quiet && !t.decided) {
+    // A suppressed restatement is no more a delivery than an empty turn. A real hand-off, return or
+    // active work is different: let it come back once, even when there is no new text to judge.
+    const [wakes, returns, here] = await Promise.all([
+      t.wakesLater().catch(() => false),
+      t.returns?.().catch(() => []),
+      t.comesBack?.().catch(() => false),
+    ]);
+    if (wakes || returns?.length) return { outcome: "waiting", rule: "wakes_later" };
+    if (here) return { outcome: "waiting", rule: "comes_back" };
+    if (t.bound || !canNudge) return { outcome: "done", rule: t.bound ?? "delivery_missing" };
+    return {
+      outcome: "continue",
+      rule: "answer",
+      nudge:
+        "Only your progress message reached the person. Finish the promised answer here from results already verified. Do not repeat actions, run more commands, invent a result or ask for a nonexistent approval. If you could not finish, explain what remains and the actual blocker. Do not just repeat the promise.",
+    };
+  }
   if (t.bound) return { outcome: "done", rule: t.bound };
   // Quiet or not, a widget's run speaks only through update_widget: without it, nobody gets anything.
   if (t.widgetOwed && canNudge) return { outcome: "continue", rule: "widget", nudge: WIDGET_NUDGE };

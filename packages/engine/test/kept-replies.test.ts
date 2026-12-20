@@ -326,6 +326,66 @@ describe("a final answer beside a follow-up of its own", () => {
 describe("a promise it is sent to keep", () => {
   const PROMISE = "Vou rodar a exportação do Sul e te mando o resultado.";
   const RESTATED = "A exportação do Sul está rodando; te mando o resultado quando terminar.";
+  const DELIVERED = "A exportação terminou com 210 registros conferidos.";
+
+  for (const next of ["", PROMISE, RESTATED]) {
+    test(`a public promise is not delivery when the next turn adds ${next || "no words"} and no work`, async () => {
+      const w = await world({
+        agents: ["otto"],
+        judge: {
+          followThrough: (s) => (s.reply === PROMISE ? "continue" : "done"),
+          heldReply: (s) => (s.reply === RESTATED ? "held" : "reply"),
+        },
+        script: { otto: [{ text: PROMISE }, { text: next }, { text: DELIVERED }] },
+      });
+      await w.say("@otto roda a exportação do Sul");
+      await w.settle();
+      expect((await w.posts("otto")).map((p) => p.body)).toEqual([PROMISE, DELIVERED]);
+      expect(await nudges(w, "promise")).toBe(1);
+      expect(await nudges(w, "empty")).toBe(1);
+      expect((await w.runs("otto")).map((r) => r.status)).toEqual(["done"]);
+      await assertInvariants(w);
+    });
+  }
+
+  test("nothing after the last attempt closes the visible promise in the very same thread", async () => {
+    const w = await world({
+      agents: ["otto"],
+      judge: { followThrough: (s) => (s.reply === PROMISE ? "continue" : "done") },
+      script: { otto: [{ text: PROMISE }, {}, {}] },
+    });
+    const anchor = await w.say("@otto roda a exportação do Sul");
+    await w.settle();
+    const [run] = await w.runs("otto");
+    expect(run?.status).toBe("failed");
+    const posts = await w.posts("otto");
+    expect(posts).toHaveLength(2);
+    expect(posts[0]?.body).toBe(PROMISE);
+    expect(posts[1]?.meta).toMatchObject({ bodyCode: "brain_interrupted", replyMissing: { runId: run?.id } });
+    expect(posts[1]?.channelId).toBe(anchor.channelId);
+    expect(posts[1]?.threadId).toBe(posts[0]?.threadId);
+    expect(requestsOf(w, "otto")).toHaveLength(3);
+    await assertInvariants(w);
+  });
+
+  test("a pending follow-up still keeps the promise when the next turn says nothing", async () => {
+    const w = await world({
+      agents: ["otto"],
+      judge: { followThrough: (s) => (s.reply === PROMISE ? "continue" : "done") },
+      script: {
+        otto: [
+          { text: PROMISE },
+          { calls: [{ name: "follow_up", input: { minutes: 15, note: "Ver a exportação do Sul.", about: "o Sul" } }] },
+          {},
+        ],
+      },
+    });
+    await w.say("@otto roda a exportação do Sul");
+    await w.settle();
+    expect((await w.posts("otto")).map((p) => p.body)).toEqual([PROMISE]);
+    expect(await nudges(w, "empty")).toBe(0);
+    await assertInvariants(w);
+  });
 
   test("a nudged turn that only sets a follow-up and restates the promise posts nothing more", async () => {
     const w = await world({

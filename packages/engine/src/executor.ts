@@ -8156,6 +8156,19 @@ async function executeRunInner(
       const work = await workDone(t);
       const checker = turnEndJudge();
       const relayed = channelRow?.kind === "task" && Boolean(await asksThroughAsker(db, run).catch(() => null));
+      // A public promise increments postedCount, as does an actual delivery. Only the former still
+      // owes a result. A delivered file, report or new message stands on its own.
+      const promiseOwed =
+        t.addsTo === "promise" &&
+        !text &&
+        !silent &&
+        !t.mediaSent &&
+        !t.reported &&
+        !viaRoutine &&
+        !betweenAgents &&
+        !run.workId &&
+        !run.background &&
+        !callAsk;
       let decision = await decideTurnEnd({
         state,
         kind: betweenAgents ? "agents_dm" : "conversation",
@@ -8169,6 +8182,7 @@ async function executeRunInner(
         bound: t.stuck?.endAt !== undefined ? "stuck" : t.wrapUpNoted ? "step_limit" : null,
         quiet: silent && !judged,
         decided: decided && !silent && !said && !capped && !closingSummary(t) ? decided : null,
+        promiseOwed,
         unanswered:
           !silent &&
           !viaRoutine &&
@@ -8375,7 +8389,7 @@ async function executeRunInner(
       }
       // No words after being asked for them: a computer brain's CLI answered nothing (`cli_empty`, whose line says to
       // ask again and check that program there); the API's model fails saying how its last call ended.
-      if (!text && !anythingPosted && !silent)
+      if (!text && !silent && (!anythingPosted || (promiseOwed && decision.outcome === "done")))
         return fail(
           isComputerBrain(plan.kind)
             ? `cli_empty: ${BRAIN_NAMES[plan.kind]}`
@@ -8390,7 +8404,7 @@ async function executeRunInner(
             !ctx.confidential &&
             !run.background &&
             !run.workId &&
-            (t.saidNow?.length || triggerNotice === "consult_reply")
+            (promiseOwed || t.saidNow?.length || triggerNotice === "consult_reply")
             ? isComputerBrain(plan.kind)
               ? BRAIN_NAMES[plan.kind]
               : agent.name

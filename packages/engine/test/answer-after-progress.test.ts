@@ -32,7 +32,7 @@ async function returned(
   where: "dm" | "named" | "thread",
   recover: boolean,
   offered = true,
-  options: { quiet?: boolean; grok?: boolean; noFailure?: boolean; connected?: boolean } = {},
+  options: { quiet?: boolean; grok?: boolean; noFailure?: boolean; connected?: boolean; promise?: boolean } = {},
 ) {
   const kind = options.grok ? "grok" : "antigravity";
   const calls: string[] = [];
@@ -52,7 +52,12 @@ async function returned(
       },
     ],
   };
-  f = await setup({ sayNow: true, toolSources: offered ? [source] : [] });
+  f = await setup({
+    sayNow: true,
+    toolSources: offered ? [source] : [],
+    judge: (job, _id, state) =>
+      options.promise && job === "follow_through" ? (state.reply === progress ? "continue" : "done") : undefined,
+  });
   const orgId = f.org.id;
   const agentId = f.agent.id;
   const p = await pairMachine(f, f.owner.id, orgId, {
@@ -106,6 +111,10 @@ async function returned(
     kind,
     async *run(turn, io) {
       turns.push(turn);
+      if (options.promise && (turns.length === 1 || turns.length === 3)) {
+        yield { type: "done", text: turns.length === 1 ? progress : recover ? answer : "" };
+        return;
+      }
       if (turns.length === 1 && !options.quiet) {
         const call = { id: "line", name: SAY_NOW_TOOL, input: { text: progress } };
         yield { type: "tool_call", ...call, executed: await io.executeTool(call) };
@@ -179,6 +188,28 @@ async function returned(
 }
 
 for (const place of ["dm", "named", "thread"] as const) {
+  for (const recover of [true, false]) {
+    test(`returned consultation in a ${place}: public promise then denied command, recovery ${recover}`, async () => {
+      const { run, messages, turns, calls } = await returned(place, recover, true, {
+        promise: true,
+        grok: place === "thread",
+      });
+      expect(turns).toHaveLength(3);
+      expect(turns[2]?.trigger).toContain("Only your progress message reached");
+      expect(turns[2]?.trigger).not.toContain("synthetic private diagnostics");
+      expect(messages).toHaveLength(2);
+      if (recover) {
+        expect(run?.status).toBe("done");
+        expect(messages[1]?.body).toBe(answer);
+      } else {
+        expect(run?.status).toBe("failed");
+        expect(messages[1]?.meta).toMatchObject({ bodyCode: "brain_interrupted", replyMissing: { runId: run?.id } });
+      }
+      expect(calls).toEqual([]);
+      expect(await f.db.select().from(schema.approvals)).toHaveLength(0);
+    });
+  }
+
   test(`a colleague's result in a ${place}: a refused native command uses the offered bridge once, without replay`, async () => {
     const { run, messages, turns, calls } = await returned(place, true);
     expect(run?.status).toBe("done");

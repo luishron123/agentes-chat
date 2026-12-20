@@ -150,7 +150,7 @@ export const agentReplyGroup = (channelId: string, threadId: string | null) =>
  * ADR 0207), whose reply notifies. Outside chat surfaces skip the same messages (ADR 0187).
  */
 export const quietForPeople = (meta: Record<string, unknown>) =>
-  isQuietNotice(meta) || Boolean(meta.workUpdate) || Boolean(meta.sayNow);
+  isQuietNotice(meta) || Boolean(meta.workUpdate) || Boolean(meta.sayNow) || Boolean(meta.replyMissing);
 
 /**
  * A card of one of the agent's own flows that waits on a person (a question, an approval, a secret request): told by

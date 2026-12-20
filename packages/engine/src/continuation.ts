@@ -792,6 +792,8 @@ export interface TurnEnd {
   decided: string | null;
   /** Addressed directly, it wrote nothing (or only the silence word). */
   unanswered: boolean;
+  /** The computer's own command failed. Only mention a workspace command tool this turn is allowed. */
+  failedCommand?: { canRunCode: boolean };
   /**
    * Its answer names agents or people outside the conversation (`unreachedNote`, "" none): the mention reached nobody.
    * Judged: a hand-off or a message by that mention goes on with this note, a mention that only names them ends as
@@ -906,7 +908,21 @@ async function answerTurnEnd(t: TurnEnd): Promise<TurnEndDecision> {
   if (t.widgetOwed && canNudge) return { outcome: "continue", rule: "widget", nudge: WIDGET_NUDGE };
   if (t.quiet) return { outcome: "done", rule: "quiet" };
   if (t.decided && canNudge) return { outcome: "continue", rule: "decision", nudge: decisionNudge(t.decided) };
-  if (t.unanswered && canNudge) return { outcome: "continue", rule: "answer", nudge: ANSWER_NUDGE };
+  if (t.unanswered && canNudge) {
+    if (!t.failedCommand) return { outcome: "continue", rule: "answer", nudge: ANSWER_NUDGE };
+    // Use the existing two answer chances. Never replay a side effect, surface raw errors, or invent a pending card.
+    const next =
+      t.state.count > 0
+        ? "Do not call any more tools."
+        : t.failedCommand.canRunCode
+          ? "For a missing, permitted read only, use the workspace run_code tool via MCP if needed. Respect all restrictions and approvals."
+          : "Use the results you already have.";
+    return {
+      outcome: "continue",
+      rule: "answer",
+      nudge: `The native command failed. Do not repeat it or bypass a refusal. Check existing results first and never repeat completed or uncertain actions. ${next} Answer the person now with the verified result and any limitation. Do not promise work later or ask for a nonexistent approval.`,
+    };
+  }
   if (t.openRequest && !t.state.requestNudged)
     return { outcome: "continue", rule: "open_request", nudge: t.openRequest };
   if (!t.judged || !t.verdict) return { outcome: "done", rule: t.verdict ? "nothing_to_judge" : "no_judge" };

@@ -189,6 +189,19 @@ test("Antigravity: capacity includes reservations before spawn, aborts release o
 });
 
 for (const kind of Object.keys(drivers) as (keyof typeof drivers)[]) {
+  test(`${kind} refuses native permissions, reports the failed tool and keeps the next turn usable`, async () => {
+    const { turn, events, frames, runs } = setup(kind);
+    await turn("DENIED_NATIVE");
+    expect(events.filter((e) => e.type === "tool_call")).toMatchObject([
+      { name: kind === "antigravity" ? "run_command" : "run_terminal_command", executed: { isError: true } },
+    ]);
+    expect(events.at(-1)).toMatchObject({ type: "done", text: "" });
+    expect(runs.size).toBe(0);
+    await turn("Give the verified result");
+    expect(events.at(-1)).toMatchObject({ type: "done", text: "ok" });
+    expect(frames().filter((f) => f.method === "session/prompt")).toHaveLength(2);
+  });
+
   test(`${kind} ACP keeps the process, sends the entire UTF-8 prompt and handles overlapping steers`, async () => {
     const { turn, events, frames, steer, runs } = setup(kind);
     const text = "日本語".repeat(30000);

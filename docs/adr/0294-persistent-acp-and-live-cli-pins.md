@@ -37,3 +37,21 @@ CLI_LIVE_UPDATE=0 restores static pins. With updates enabled, CLI_VERSION_LOCKS 
 as grok=base,codex=0.177.3. A lock selects a verified cached version (five retained per CLI) or the bundled version
 if unavailable. Exact selection requires an updated runner. Change the environment and restart the relevant
 process to apply these switches. A normal vendor release requires neither a server rebuild nor a restart.
+
+## When a command leaves no answer
+
+The ACP permission handler only accepts our bridge. Antigravity must not be told it can open a native command
+prompt. A failed native command and an empty answer from Antigravity or Grok use the existing answer turns
+(ADR 0097). The first can point to a permitted workspace read only if the turn offered the tool. The last
+asks for the verified result with its limits. There is no automatic command replay, permission change, new
+model call budget or raw diagnostic sent to the person.
+
+The progress line in ADR 0207 is a promise, and a colleague returning a consultation can also leave the
+person waiting. On an exhausted empty answer, the worker that transitions the foreground run to failed can
+leave one localized interruption note in its conversation or thread. The note has no reply ID, files, direct
+mentions, approval or separate notification. The usual audience checks still apply. Stopping a run, a routine,
+a private exchange between agents and a sealed thread do not post this note. The run remains failed for the
+history and its normal notification. A closed destination must not cause the job to replay.
+
+Regression checks cover the runner's permission response, an empty result, the same session's next turn,
+normal and named chats, a thread, a successful command, a similarly named external tool and a missing tool.

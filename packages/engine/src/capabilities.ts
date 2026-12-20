@@ -1,4 +1,5 @@
 import { UNDOABLE_TOOLS } from "./agent-actions";
+import type { ComputerBrainKind } from "./brains/types";
 import { OFFER_CONTACT_TOOL } from "./feedback-tools";
 import { NOTEBOOK_GUIDANCE } from "./notebook";
 import { productHelpGuidance } from "./product-help";
@@ -334,16 +335,25 @@ const COMPUTER_CAPABILITIES_LIMIT =
  * hooks folder (ADR 0156, `co-authors.ts`): a hook installer that writes where it points would leave a repository's
  * hooks there.
  */
+const GIT_HOOKS_NOTE =
+  " Your git's `core.hooksPath` is the computer's own hooks folder (it adds your Co-Authored-By line, then runs each repository's own hooks): run a hook installer (pre-commit install, lefthook install, simple-git-hooks, git lfs install or update) with `GIT_CONFIG_PARAMETERS=` before it.";
 export const COMPUTER_TOOLS_NOTE =
-  "# Your computer's tools\nYou also have your computer's own tools (read files, search, shell and git in your folder and allowed folders). They are among your means too. Use them freely to read and investigate; that needs no approval. Actions that change things for others (push, merge, deploy) still follow the rules above. Your git's `core.hooksPath` is the computer's own hooks folder (it adds your Co-Authored-By line, then runs each repository's own hooks): run a hook installer (pre-commit install, lefthook install, simple-git-hooks, git lfs install or update) with `GIT_CONFIG_PARAMETERS=` before it.";
+  "# Your computer's tools\nYou also have your computer's own tools (read files, search, shell and git in your folder and allowed folders). They are among your means too. Use them freely to read and investigate; that needs no approval. Actions that change things for others (push, merge, deploy) still follow the rules above." +
+  GIT_HOOKS_NOTE;
+
+// The ACP host cannot grant a native shell prompt. Never tell this agent to retry it or bypass a denial.
+const AGY_TOOLS_NOTE =
+  "# Your computer's tools\nUse the workspace tools through MCP. Do not use native run_command or wait for its permission dialog. Use only tools offered for this task, respecting their approvals and limits. A refusal is final. If blocked, report what you verified and what is missing." +
+  GIT_HOOKS_NOTE;
 
 /**
  * The system prompt as a computer brain reads it (ADR 0037): the limit line
  * counts its computer's own tools, and a note says it may use them to look.
  * The transcript keeps the model brain's text, since a run can fall back to it.
  */
-export function forComputerBrain(system: string) {
-  return `${withComputerLimit(system)}\n\n${COMPUTER_TOOLS_NOTE}\n${COMPUTER_SECTIONS_LINE}`;
+export function forComputerBrain(system: string, kind?: ComputerBrainKind) {
+  const note = kind === "antigravity" ? AGY_TOOLS_NOTE : COMPUTER_TOOLS_NOTE;
+  return `${withComputerLimit(system)}\n\n${note}\n${COMPUTER_SECTIONS_LINE}`;
 }
 
 /** "What you can do" as a computer brain reads it, wherever it is (its system text, or "# This conversation"). */

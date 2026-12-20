@@ -2123,7 +2123,12 @@ async function executeRunInner(
     await finishBackground(transcript.routineRecord ?? "");
     return true;
   };
-  const fail = async (reason: string, ledger?: { code: string; detail?: string }, model?: string) => {
+  const fail = async (
+    reason: string,
+    ledger?: { code: string; detail?: string },
+    model?: string,
+    missingFrom?: string,
+  ) => {
     if (await endScriptAnswer("failed", reason)) return;
     // A reply its output limit cut whose next call failed: what it wrote so far goes out, then the failure shows.
     if (postCutReply && transcript?.cutReply?.trim() && reason !== "agent_archived" && !standingErrorDetail(reason))
@@ -2144,10 +2149,44 @@ async function executeRunInner(
       reason,
       ...(reason === NO_AI && ledger?.detail ? { code: ledger.detail, ...(model ? { model } : {}) } : {}),
     });
-    const failed = await transitionRun(db, run.id, "running", "failed", {
-      error: reason,
-      ...(brainFailure ? { failure: brainFailure } : {}),
-    });
+    const markFailed = (tx: Executor) =>
+      transitionRun(tx, run.id, "running", "failed", {
+        error: reason,
+        ...(brainFailure ? { failure: brainFailure } : {}),
+      });
+    // The status event disappears on reconnect. Close a public progress line or a returned consultation in
+    // the same place, only if this worker won the transition. This is neither an answer nor another delivery.
+    const { failed, note } = missingFrom
+      ? await db
+          .transaction(async (tx) => {
+            const stopped = await markFailed(tx);
+            if (!stopped || stopped.replyMessageId || !(await sayNowApplies(tx, stopped)))
+              return { failed: stopped, note: null };
+            const note = await insertMessage(tx, {
+              orgId: stopped.orgId,
+              channelId: stopped.channelId,
+              threadId: replyThreadOf(stopped),
+              author: {
+                type: "agent",
+                agentId: stopped.agentId,
+                runId: null,
+                hop: stopped.hop,
+                stretchId: runStretchOf(stopped),
+                forRunId: stopped.id,
+              },
+              body: "The response stopped before finishing. Ask again to continue.",
+              meta: { ...bodyCode("brain_interrupted", { brain: missingFrom }), replyMissing: { runId: stopped.id } },
+            });
+            return { failed: stopped, note };
+          })
+          .catch(async () => {
+            // An unavailable destination (e.g. archived in the meantime) must never cause the work to be replayed.
+            const failed = await markFailed(db);
+            if (failed) await addRunStep(db, run, "error", { reason: "reply_notice_unavailable" }).catch(() => {});
+            return { failed, note: null };
+          })
+      : { failed: await markFailed(db), note: null };
+    if (note) await publishMessageCreated(deps.pubsub, messageView(note));
     if (failed) await closeRoutine({ status: "failed", ...(ledger ?? routineFailureEnd(reason)) });
     await publishChannelEvent(deps.pubsub, event("failed", reason));
     await finished("failed", reason);
@@ -4254,6 +4293,7 @@ async function executeRunInner(
       const own =
         // A locked turn (`locksTurn`): a nudge toward shell or files would get it killed.
         plan.kind === "model" ||
+        plan.kind === "antigravity" ||
         (await locksTurn(db, agent, {
           orgId: run.orgId,
           runId: run.id,
@@ -7975,6 +8015,18 @@ async function executeRunInner(
         decided: decided && !silent && !said && !capped && !closingSummary(t) ? decided : null,
         unanswered:
           !silent && !viaRoutine && !words && (sentinelOnly || Boolean(noReply) || (!text && !anythingPosted)),
+        failedCommand:
+          !betweenAgents &&
+          !callAsk &&
+          !isRightHand(agent) &&
+          own.some(
+            (c) =>
+              c.result?.isError &&
+              ((turnPlan.kind === "antigravity" && c.name === "run_command") ||
+                (turnPlan.kind === "grok" && (c.name === "run_terminal_cmd" || c.name === "run_terminal_command"))),
+          )
+            ? { canRunCode: turnTools.some((tool) => tool.name === "run_code" && !tool.connectionId) }
+            : undefined,
         unreached,
         judged: owesAnswer && !capped ? judged : "",
         mission: Boolean(plan.missionId),
@@ -8172,6 +8224,19 @@ async function executeRunInner(
             : result.stopReason === "max_tokens"
               ? "empty_reply_limit"
               : "empty_reply",
+          undefined,
+          undefined,
+          !betweenAgents &&
+            !viaRoutine &&
+            !callAsk &&
+            !ctx.confidential &&
+            !run.background &&
+            !run.workId &&
+            (t.saidNow?.length || triggerNotice === "consult_reply")
+            ? isComputerBrain(plan.kind)
+              ? BRAIN_NAMES[plan.kind]
+              : agent.name
+            : undefined,
         );
       // Its first short reply, and the person is typing the rest of what they want: it waits for that, so the reply is
       // rewritten with it (overtaken, below) rather than greeting a conversation that has moved on.
@@ -8520,7 +8585,7 @@ function brainTurnOf(
       const text = agentSystemText(t.system);
       // A computer brain has its own tools (read, search, shell, git) besides ours; the right hand's locked turn
       // (ADR 0137 §4) has only ours, so it is never told of a computer's.
-      const computer = isRightHand(agent) ? `${text}\n\n${COMPUTER_SECTIONS_LINE}` : forComputerBrain(text);
+      const computer = isRightHand(agent) ? `${text}\n\n${COMPUTER_SECTIONS_LINE}` : forComputerBrain(text, plan.kind);
       // It also sees `react` as an MCP tool and tends to echo the emoji as its final text; a GIF or a sticker, too.
       // By the agent, not by this run's tools: a conversation without them (a task's, another agent's DM) keeps the
       // text, so the CLI started with the agent's last text is the one this turn takes.

@@ -34,7 +34,7 @@ permissions:
 
 env:
   # The previous app for the full interactive and additive-migration compatibility checks.
-  COMPAT_REVISION: 0df6d54e6d72735e7a6ee7b44e4b1cab6eb7dca3
+  COMPAT_REVISION: a8517bd3c719cdffe239871ca63609ca3697281b
   APP_IMAGE: ghcr.io/agentes-chat/agentes
   BACKUP_IMAGE: ghcr.io/agentes-chat/backup
   SPEECH_IMAGE: ghcr.io/agentes-chat/speech
@@ -364,13 +364,14 @@ jobs:
     name: Conversations and media (Chrome and WebKit)
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
     runs-on: ${{ vars.CI_REVIEW_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 24
+    timeout-minutes: 36
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - *setup-bun
       - *cache-bun
       - *install
       - name: Build web app
+        id: web
         working-directory: apps/web
         run: bun run build
       # Additional interactive checks only on an explicitly requested full run. No live accounts or external media.
@@ -397,6 +398,22 @@ jobs:
             bun scripts/geometry/review-harness.ts "$check_dir" "$check_dir/previous/apps/web/dist" base
           fi
           bun scripts/geometry/review-harness.ts "$check_dir" "$PWD/apps/web/dist" candidate
+      # Each browser gets a separate profile, a local database, a scripted model and a dedicated port.
+      - name: Idle and recently updated conversations on the real clock
+        if: ${{ !cancelled() && steps.web.outcome == 'success' }}
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          mkdir -p review-checks/timers/{idle,updated}
+          bun run check:work-conversation --safety-net --shots review-checks/timers/idle >review-checks/timers/idle.log 2>&1 &
+          idle=$!
+          bun run check:work-conversation --recent-update --shots review-checks/timers/updated >review-checks/timers/updated.log 2>&1 &
+          updated=$!
+          failed=0
+          wait "$idle" || failed=1
+          wait "$updated" || failed=1
+          cat review-checks/timers/{idle,updated}.log
+          exit "$failed"
       - name: Save measurements and synthetic examples
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

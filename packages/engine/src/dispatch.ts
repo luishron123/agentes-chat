@@ -16,7 +16,7 @@ import {
   tryXactLock,
 } from "@agenteschat/db";
 import { audienceSql } from "./audience";
-import { personOfMessage, routinePostRun, runAuthorityById, samePrincipal } from "./authority";
+import { personOfMessage, routinePostRun, runAuthorityById, samePrincipal, UUID } from "./authority";
 import { agentLineRank, frontOfLine } from "./computer-queue";
 import { dmAgents, isAgentOnlyDm } from "./dms";
 import { getMessage, type Message } from "./messages";
@@ -695,8 +695,21 @@ export async function dispatchMentions(
 ): Promise<DispatchResult> {
   const message = await getMessage(db, input.orgId, input.messageId);
   if (!message) return { runs: [], skipped: "message_missing" };
+  // A typed answer already resumed the asking agent's run. Unlike a new run it has a different
+  // trigger message, so deduplication on (trigger, agent) cannot catch its delayed mention.
+  const question = message.meta.answersQuestionId;
+  let resumed: string | undefined;
+  if (message.authorType === "person" && typeof question === "string" && UUID.test(question)) {
+    const q = schema.agentQuestions;
+    const [answered] = await db
+      .select({ agentId: q.agentId })
+      .from(q)
+      .where(and(eq(q.orgId, message.orgId), eq(q.channelId, message.channelId), eq(q.id, question)));
+    resumed = answered?.agentId;
+  }
   const candidates = message.mentionedAgentIds.filter(
-    (id) => id !== message.authorAgentId && (!options.onlyAgentIds || options.onlyAgentIds.includes(id)),
+    (id) =>
+      id !== message.authorAgentId && id !== resumed && (!options.onlyAgentIds || options.onlyAgentIds.includes(id)),
   );
   if (candidates.length === 0) return { runs: [], skipped: "no_mentions" };
   if (await hopLimitReached(db, message, options.maxHops)) return { runs: [], skipped: "hop_limit" };

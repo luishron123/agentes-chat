@@ -221,8 +221,12 @@ thread and hand-offs between agents. No history is copied or rewritten.
   matching typed option when a single asking run has one visible question offering it. A bare reply with
   two asking runs settles neither. A quote of a live progress card narrows the choice to that job. Two
   questions on the same job offering that option still need a specific question. A removed, moved or
-  expired card cannot take an option from the main timeline. Foreground questions and questions inside
-  existing threads still accept free text.
+  expired card cannot take an option. Foreground questions and a single open-ended question inside a
+  thread still accept free text. A check-in in a thread leaves a background choice open. A direct
+  reply to the question can qualify the answer, and a single leading mention can address a typed option.
+  An answer resumes the asking agent once. Other agents explicitly mentioned still receive their turns.
+  An older work that owns a thread must not hold an unrelated message behind an open question. A reply
+  turn answers it in that thread. The work keeps its original report destination.
 - **One report.** A draft reopened by a correction or a turn-end check stays private until the run ends.
   A revised report replaces it. If the agent ends silently the saved wording still goes out with the files.
   For short requests read during the work, check whether the same visible report explicitly covers each one

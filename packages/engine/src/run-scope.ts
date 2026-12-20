@@ -135,7 +135,9 @@ export const workKeepsThread = (r: SQL) =>
  * the background gets an answer now: a running work never takes their message, a reply turn of its own answers it and
  * passes a change on with `steer_work` (ADR 0121 addendum 2026-11-06). Only a work waiting on something a person's
  * message moves (browser help, another agent's answer), never on its computer, line or plan, still takes it, and only
- * from who asked for it. In a shared timeline it must target this work explicitly. Anyone else's runs after the work, as them, so it never acts on the asker's access.
+ * from who asked for it. A question takes its answer through the message's answered CTE. Do not park a different
+ * message behind that question, even in an older job's own thread. In a shared timeline the message must target
+ * this work explicitly. Anyone else's runs after the work, as them, so it never acts on the asker's access.
  */
 export const workTakesPersonMessage = (r: SQL, userId: string | null, target: SQL = sql`null`) =>
   sql`((${r}.work_id is null and (${target} is null or exists (
@@ -143,11 +145,11 @@ export const workTakesPersonMessage = (r: SQL, userId: string | null, target: SQ
         and mt.meta->>'replyToWorkId' = ${target})))
     or (${r}.status = 'waiting_input' and ${r}.waiting_machine_id is null
       and coalesce(${r}.state, ${r}.transcript)->'waitingForBrain' is null
+      and not exists (select 1 from agent_questions q
+        where q.org_id = ${r}.org_id and q.run_id = ${r}.id and q.status = 'open')
       and exists (select 1 from agent_works w where w.org_id = ${r}.org_id and w.id = ${r}.work_id
         and w.requested_by_user_id = ${userId}
-        and ((${target} is null and (w.own_thread or w.how = 'handed'))
-          or (w.id::text = ${target} and not exists (
-            select 1 from agent_questions q where q.org_id = ${r}.org_id and q.run_id = ${r}.id and q.status = 'open'))))))`;
+        and ((${target} is null and (w.own_thread or w.how = 'handed')) or w.id::text = ${target}))))`;
 
 /**
  * SQL: the run `r` waits on its plan's limit or its budget (a conversation's catch-up): like a run waiting for its

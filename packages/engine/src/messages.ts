@@ -968,6 +968,13 @@ export async function insertMessageWithRuns(
   const deliver = speaker && options.deliver !== false && !mediaOnly;
   // A choice or block has its own addressee. It never answers an unrelated open question in the same place.
   const answers = deliver && person && !input.meta?.choiceReply && !input.meta?.blockReply;
+  // In a shared thread people often type "@agent Vertical". Only strip a single leading
+  // address and only for the agent it resolves to. Keep the original words on the message.
+  const addressedOption = answers && !everyone && mentions.length === 1 ? /^@[\w-]+\s+(.+)$/s.exec(body)?.[1] : null;
+  const matchAddressedOption = addressedOption
+    ? sql`or (oq.agent_id in (select id from named) and not exists (select 1 from mentioned_people)
+        and lower(choice) = lower(btrim(${addressedOption})))`
+    : sql``;
   const reply = person ? (input.meta?.replyTo as ReplyRef | undefined) : undefined;
   const replyId = reply?.messageId && UUID.test(reply.messageId) ? reply.messageId : null;
   // Agents the person only referenced (`classifyAddressees`): mentioned, but no run and no steering.
@@ -1113,21 +1120,23 @@ export async function insertMessageWithRuns(
           and w.how <> 'handed' and not ${forAnother(sql`w.agent_id`)}
           and not exists (select 1 from mentioned_people)
       ), candidates as (
-        -- A foreground question or one in a thread keeps accepting text. In a shared timeline a
-        -- background job needs a direct answer to its question or an unambiguous typed option.
+        -- A status check is not a choice, even in a thread. Keep free text for foreground
+        -- questions, open-ended questions in a thread and direct replies to the question itself.
         -- Quoting its live card narrows the options to that job. A report or an unrelated quote cannot.
         select oq.id, oq.run_id, oq.created_at,
-          (oq.thread_id is not null or qr.work_id is null or oq.message_id = ${replyId}::uuid) as accepts_text,
-          exists (select 1 from unnest(oq.choices) choice where lower(choice) = lower(btrim(${body}))) as matches_option
+          (qr.work_id is null or oq.message_id = ${replyId}::uuid) as accepts_text,
+          (oq.thread_id is not null and coalesce(cardinality(oq.choices), 0) = 0) as open_ended,
+          exists (select 1 from unnest(oq.choices) choice where lower(choice) = lower(btrim(${body}))
+            ${matchAddressedOption}) as matches_option
         from ${agentQuestions} oq
         join ${agentRuns} qr on qr.org_id = oq.org_id and qr.id = oq.run_id
         where oq.org_id = ${input.orgId}::uuid and oq.channel_id = ${input.channelId}::uuid
           and ${answers}::boolean and oq.status = 'open' and oq.expires_at > now()
-          and (qr.work_id is null or oq.thread_id is not null or exists (
+          and (qr.work_id is null or exists (
             select 1 from ${messages} qm where qm.org_id = oq.org_id and qm.id = oq.message_id
-              and qm.channel_id = oq.channel_id and qm.thread_id is null and qm.deleted_at is null))
+              and qm.channel_id = oq.channel_id and qm.thread_id is not distinct from oq.thread_id and qm.deleted_at is null))
           and (${replyId}::uuid is null or oq.message_id = ${replyId}::uuid
-            or (oq.thread_id is null and qr.work_id in (select id from work_target where on_card))
+            or qr.work_id in (select id from work_target where on_card)
             -- A mention can answer with evidence quoted from someone else.
             or (oq.agent_id in (select id from named) and oq.agent_id is distinct from ${quotedAgentId}::uuid))
           and not ${forAnother(sql`oq.agent_id`)}
@@ -1149,7 +1158,8 @@ export async function insertMessageWithRuns(
         where q.status = 'open' and not exists (select 1 from archived) and exists (select 1 from fresh)
           and q.id = (select id from candidates
             where (select count(distinct run_id) from candidates) = 1
-              and (accepts_text or (matches_option and (select count(*) from candidates where matches_option) = 1))
+              and (accepts_text or (open_ended and (select count(*) from candidates) = 1)
+                or (matches_option and (select count(*) from candidates where matches_option) = 1))
             order by created_at desc, id desc limit 1)
           and (${threadId}::uuid is null or exists (
             select 1 from ${messages} r where r.id = ${threadId}::uuid and r.org_id = ${input.orgId}::uuid

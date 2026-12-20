@@ -818,6 +818,9 @@ test("a call rings on the web and a newer phone, never on a phone app too old to
   for (const c of sockets) await c.next(heard("call.ringing"));
   await old.next(heard("call.ring_ended"));
   expect(old.frames.some(heard("call.ringing"))).toBe(false);
+  t.config.VOICE_SERVICE_TRANSPORT = "livekit";
+  await publishUserEvent(t.adapters.pubsub, orgId, user.id, { type: "call.ringing", callId, channelId } as never);
+  await old.next(heard("call.ringing"));
   for (const c of [...sockets, old]) c.ws.close();
 });
 

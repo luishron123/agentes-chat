@@ -28,7 +28,6 @@ import {
   managedMachineName,
   markChannelRead,
   markNotificationRead,
-  notePhoneJoinsCalls,
   noticeCategoryOf,
   noticePrefsOf,
   noticePrefsView,
@@ -864,7 +863,7 @@ describe("Android push (FCM)", () => {
     });
     await registerPushDevice(f.db, bia.id, { token: `${FCM_BIA}-old`, platform: "android", locale: "en" });
     const push = createFakePushSender();
-    const ringing = async (kind: "call_incoming" | "call_missed") => {
+    const ringing = async (kind: "call_incoming" | "call_missed", callTransport?: "sfu" | "livekit") => {
       const [n] = await notify(deps(), {
         orgId: f.org.id,
         userIds: [bia.id],
@@ -875,7 +874,7 @@ describe("Android push (FCM)", () => {
         source: { callId: crypto.randomUUID(), channelId: f.general.id },
       });
       push.sent.length = 0;
-      await deliverPush({ db: f.db, push }, n?.id ?? "");
+      await deliverPush({ db: f.db, push, callTransport }, n?.id ?? "");
       return Object.fromEntries(push.sent.map((m) => [m.platform, m]));
     };
     const rung = await ringing("call_incoming");
@@ -888,12 +887,22 @@ describe("Android push (FCM)", () => {
     expect(missed.android).not.toHaveProperty("ring");
     expect(missed.ios).not.toHaveProperty("category");
 
-    // Her phone app, updated since it last registered, asks something: every phone of hers rings again.
-    await notePhoneJoinsCalls(f.db, bia.id, "0.1.34");
+    // A compatible older phone can join a LiveKit room. The unversioned one still cannot.
+    await ringing("call_incoming", "livekit");
+    expect(push.sent.map((m) => m.to).sort()).toEqual([FCM_BIA, TOKEN_BIA, TOKEN_BIA_EN].sort());
+    await ringing("call_incoming", "sfu");
+    expect(push.sent).toHaveLength(2);
+    // Only an updated phone's own registration changes its version.
+    await registerPushDevice(f.db, bia.id, {
+      token: TOKEN_BIA_EN,
+      platform: "ios",
+      locale: "en",
+      appVersion: "0.1.34",
+    });
     await ringing("call_incoming");
-    expect(push.sent).toHaveLength(4);
+    expect(push.sent).toHaveLength(3);
     const versions = (await listPushDevices(f.db, bia.id)).map((d) => d.appVersion);
-    expect(versions.sort()).toEqual(["0.1.30", "0.1.34", "0.1.34", "0.1.34"]);
+    expect(versions.sort()).toEqual(["0.1.30", "0.1.34", "0.1.34", null]);
   });
 
   test("a server that sends no Android push: the phone stays registered, and it is no failure", async () => {

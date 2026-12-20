@@ -12,6 +12,9 @@ const places = [
 describe("the push registration goes to the servers again only when it says something new, or once a day", () => {
   test("the same registration reads the same, whatever order its servers and accounts come in", () => {
     const key = registrationKey(device, places);
+    const prior = registrationKey(device, places, "0.1.28");
+    expect(registrationKey(device, places, "0.1.28")).toBe(prior);
+    expect(registrationKey(device, places, "0.1.30")).not.toBe(prior);
     expect(registrationKey(device, [places[1], places[0]])).toBe(key);
     expect(registrationKey(device, [["https://b.example", ["u1", "u2"]], places[0]])).toBe(key);
     // Anything it says changing makes it another.

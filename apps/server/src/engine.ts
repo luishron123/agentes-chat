@@ -1093,6 +1093,7 @@ export function buildEngine(o: EngineOptions) {
     presence: adapters.presence,
     // Phones signed in to several servers open the push's workspace on this one (ADR 0154).
     pushServer: new URL(config.PUBLIC_URL).origin,
+    callTransport: config.VOICE_SERVICE_TRANSPORT,
     storage,
     artifacts,
     // The numbers people named that a database query reads (`kpis.ts`), when the server has a driver.

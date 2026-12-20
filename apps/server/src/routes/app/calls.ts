@@ -28,7 +28,6 @@ import {
   makeRecapTasks,
   mutePerson,
   NotFoundError,
-  notePhoneJoinsCalls,
   quietAgent,
   recordingAvailable,
   removeAgent,
@@ -63,15 +62,12 @@ import {
   VoiceWord,
 } from "./call-schemas";
 import {
-  APP_CLIENT_HEADER,
   type AppDeps,
-  appVersionOf,
   body,
   createAppRouter,
   errors,
   joinsCalls,
   json,
-  MOBILE_CLIENT,
   noContent,
   OrgParams,
   requireSession,
@@ -180,9 +176,9 @@ export function callRoutes(deps: AppDeps) {
     if (!calls) throw new ConflictError("Calls can't be started in this workspace now", "call.unavailable");
     return calls;
   };
-  // A phone app from before the forwarding unit's call client hears of no calls, and is told to update if it asks.
+  // A phone app without a compatible call client hears of no calls, and is told to update if it asks.
   const updateFirst = (headers: Headers) => {
-    if (!joinsCalls(headers))
+    if (!joinsCalls(headers, deps.config.VOICE_SERVICE_TRANSPORT))
       throw new ConflictError("Update the agentes.chat app on this phone to join calls", "app.update_required");
   };
   const allowed = async (key: string, userId: string, limit: { limit: number; windowMs: number }) =>
@@ -209,10 +205,7 @@ export function callRoutes(deps: AppDeps) {
       if (!(await allowed("read", user.id, READS))) return slow(c);
       const calls = deps.extras?.calls;
       const none = { available: false, recording: false };
-      if (!calls || !joinsCalls(c.req.raw.headers)) return c.json(none, 200);
-      // Each app asks this when it opens: a phone updated since it last registered its push rings from now on.
-      const version = c.req.header(APP_CLIENT_HEADER) === MOBILE_CLIENT ? appVersionOf(c.req.raw.headers) : null;
-      if (version) await notePhoneJoinsCalls(deps.db, user.id, version);
+      if (!calls || !joinsCalls(c.req.raw.headers, deps.config.VOICE_SERVICE_TRANSPORT)) return c.json(none, 200);
       if (!(await getMembership(deps.db, user.id, orgId))) return c.json(none, 200);
       const available = await callsAvailable(calls, orgId);
       const service = await voiceConfig(calls);
@@ -410,7 +403,7 @@ export function callRoutes(deps: AppDeps) {
       description:
         "A new call in a DM rings the other people in it (`call.ringing` on their topic) and invites the DM's agent. " +
         "`join` is what the media client connects with; ask `POST /calls/{callId}/token` for a fresh one. " +
-        "409 `app.update_required` (here and there): a phone app too old to join calls, which `GET /calls/available` " +
+        "409 `app.update_required` (here and there): a phone app too old for the room type, which `GET /calls/available` " +
         "tells none.",
       request: { params: ChannelParams, body: body(CallStart) },
       responses: { 200: json(CallJoined), ...errors, ...tooMany },

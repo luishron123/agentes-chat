@@ -147,27 +147,30 @@ export function appVersionOf(headers: Headers): string | null {
 }
 
 /** This request's app can join calls: anything but a phone app too old to (`phoneJoinsCalls`). */
-export const joinsCalls = (headers: Headers) =>
-  headers.get(APP_CLIENT_HEADER) !== MOBILE_CLIENT || phoneJoinsCalls(appVersionOf(headers));
+export const joinsCalls = (headers: Headers, transport: Config["VOICE_SERVICE_TRANSPORT"]) =>
+  headers.get(APP_CLIENT_HEADER) !== MOBILE_CLIENT || phoneJoinsCalls(appVersionOf(headers), transport);
 
 /**
- * Each phone session's last request, by session token: whether its app joins calls. The app's socket sends no
+ * Each phone session's last request, by session token: the app's version. The app's socket sends no
  * version, so a ring on it reads its session's here (`sessionJoinsCalls`).
  * ponytail: per process and capped, so a session with no request here yet (another replica's, one since a restart,
  * one past the cap) reads as one that joins; keep it on the session row if that ever matters.
  */
-const phoneSessions = new Map<string, boolean>();
+const phoneSessions = new Map<string, string | null>();
 const PHONE_SESSIONS_KEPT = 20_000;
 
 function notePhoneSession(token: string, headers: Headers) {
   if (headers.get(APP_CLIENT_HEADER) !== MOBILE_CLIENT) return;
   phoneSessions.delete(token);
-  phoneSessions.set(token, joinsCalls(headers));
+  phoneSessions.set(token, appVersionOf(headers));
   if (phoneSessions.size > PHONE_SESSIONS_KEPT) phoneSessions.delete(phoneSessions.keys().next().value as string);
 }
 
 /** Whether the app behind this session joins calls, as its last request here said; any session not seen does. */
-export const sessionJoinsCalls = (token: string) => phoneSessions.get(token) ?? true;
+export function sessionJoinsCalls(token: string, transport: Config["VOICE_SERVICE_TRANSPORT"]) {
+  const version = phoneSessions.get(token);
+  return version === undefined || phoneJoinsCalls(version, transport);
+}
 
 /**
  * CSRF rule for state-changing requests and WebSocket upgrades: with an

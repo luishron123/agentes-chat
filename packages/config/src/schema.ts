@@ -1504,6 +1504,13 @@ export const envVars = {
     section: "Chat",
     example: "http://voice.internal:7890",
   },
+  VOICE_SERVICE_TRANSPORT: {
+    schema: z.enum(["sfu", "livekit"]).default("sfu"),
+    description:
+      "Which rooms the voice service actually issues. Keep sfu for the forwarding unit. Set livekit only when every room uses a LiveKit URL and token. Allows compatible phones from 0.1.28 to join and ring. Does not change the media server or enable calls.",
+    section: "Chat",
+    example: "sfu",
+  },
   VOICE_SERVICE_TOKEN: {
     schema: z
       .string()

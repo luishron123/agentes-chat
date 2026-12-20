@@ -119,8 +119,18 @@ export function fakeSfuServer(initial: CallTrack[] = []) {
     failNext: null as null | { op: string; code: string },
     /** The next subscribe's tracks fail on the media server (a track it doesn't know yet). */
     failTracks: false,
-    /** Who this device is: its state's hand becomes its marks. */
+    /** Who this device is: its state's hand becomes its marks, its published tracks join the list. */
     me: "u:me",
+    /** Tracks of mine the next open leaves out of the list, as if the media server lost them. */
+    dropOnOpen: [] as CallTrack["name"][],
+    mids: new Map<string, CallTrack["name"]>(),
+    publish(tracks: { mid: string; name: CallTrack["name"]; layers?: CallTrack["layers"] }[]) {
+      for (const t of tracks) {
+        s.mids.set(t.mid, t.name);
+        s.tracks = s.tracks.filter((x) => !(x.identity === s.me && x.name === t.name));
+        s.tracks.push({ identity: s.me, name: t.name, gen: s.version, muted: false, layers: t.layers ?? [] });
+      }
+    },
     marks: {} as Record<string, Partial<CallMarks>>,
     list(): CallMediaList {
       return {
@@ -144,6 +154,9 @@ export function fakeSfuServer(initial: CallTrack[] = []) {
       switch (req.op) {
         case "open":
           s.sessions++;
+          s.tracks = s.tracks.filter((t) => t.identity !== s.me);
+          s.publish((req.tracks ?? []).filter((t) => !s.dropOnOpen.includes(t.name)));
+          s.dropOnOpen = [];
           return {
             op: "open",
             sessionId: `s${s.sessions}`,
@@ -151,8 +164,13 @@ export function fakeSfuServer(initial: CallTrack[] = []) {
             ...s.list(),
           };
         case "publish":
-        case "unpublish":
+          s.publish(req.tracks);
           return { op: req.op, answer: { type: "answer", sdp: "sfu-answer" } };
+        case "unpublish": {
+          const names = req.mids.flatMap((mid) => s.mids.get(mid) ?? []);
+          s.tracks = s.tracks.filter((t) => !(t.identity === s.me && names.includes(t.name)));
+          return { op: req.op, answer: { type: "answer", sdp: "sfu-answer" } };
+        }
         case "subscribe": {
           if (s.failTracks) {
             s.failTracks = false;

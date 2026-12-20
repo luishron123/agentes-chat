@@ -20,6 +20,7 @@ import {
   linkWarningStep,
   MUTED_SPEECH_START,
   micConstraints,
+  mutedSpeechLoud,
   mutedSpeechStep,
   rttOfStats,
   STUCK_READINGS,
@@ -163,15 +164,14 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
       const ref = levelRef(who);
       ref.current = followLevel(ref.current, rmsOfBytes(m.bytes), LEVEL_EVERY_MS);
       m.floor = followFloor(m.floor, ref.current, LEVEL_EVERY_MS);
-      const loud = ref.current > speakingThreshold(m.floor);
       if (who === identity && !state.mic) {
-        // My microphone's copy still hears me while I'm muted: talking for a while says so.
-        const step = mutedSpeechStep(muted, loud, now);
+        // My microphone's copy still hears me while I'm muted: talking for a while says so, once until I unmute.
+        const step = mutedSpeechStep(muted, mutedSpeechLoud(ref.current, m.floor), now);
         muted = step.next;
         if (step.say) on.mutedSpeech();
       } else {
-        if (who === identity && muted.since !== null) muted = { ...MUTED_SPEECH_START, saidAt: muted.saidAt };
-        if (loud) m.loudAt = now;
+        if (who === identity) muted = MUTED_SPEECH_START;
+        if (ref.current > speakingThreshold(m.floor)) m.loudAt = now;
       }
       const talking = now - m.loudAt < SPEAKING_HOLD_MS;
       if (talking === speaking.has(who)) continue;
@@ -261,10 +261,10 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
   let filter: NoiseFilter | null = null;
   /** A copy of my microphone that stays on while I'm muted: my own level, and speech while muted, read from it. */
   let micCopy: MediaStreamTrack | null = null;
-  type OpenedMic = { raw: MediaStreamTrack; filter: NoiseFilter | null; fellBack: boolean; plain: boolean };
+  type OpenedMic = { raw: MediaStreamTrack; filter: NoiseFilter | null; fellBack: boolean };
   /**
    * My microphone, ready to go out. A kept one that is gone or won't start gives the system's (`fellBack`), never
-   * none; strong suppression that can't start here sends it plain (`plain`).
+   * none; strong suppression that can't start here drops to standard for good and says so (`noiseFellBack`).
    */
   const openMic = async (): Promise<OpenedMic> => {
     let raw: MediaStreamTrack;
@@ -279,8 +279,12 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
     let f: NoiseFilter | null = null;
     if (noise === "strong") {
       f = await import("./noise").then((n) => n.startNoiseFilter(raw)).catch(() => null);
+      if (!f) {
+        noise = "standard";
+        on.noiseFellBack();
+      }
     }
-    return { raw, filter: f, fellBack, plain: noise === "strong" && !f };
+    return { raw, filter: f, fellBack };
   };
   const takeMic = (m: OpenedMic) => {
     local.mic = m.raw;
@@ -703,8 +707,7 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
     },
     async setNoise(next) {
       noise = next;
-      const moved = await moveMic();
-      if (moved?.plain) throw new CallMediaError("noise");
+      await moveMic();
     },
     async rtt() {
       const report = await pc?.getStats().catch(() => null);

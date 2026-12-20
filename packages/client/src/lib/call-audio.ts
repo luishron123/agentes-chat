@@ -128,29 +128,35 @@ export const followFloor = (floor: number, level: number, dtMs: number) =>
  */
 export const speakingThreshold = (floor: number) => Math.min(SPEAKING_MAX, Math.max(SPEAKING_MIN, floor * OVER_FLOOR));
 
-/** Muted speech: this long (ms) of mostly loud readings, so a cough or a laugh never counts. */
+/**
+ * Whether my muted microphone's level reads as someone talking into it: well over its own noise floor, with no cap, so
+ * a loud room's steady noise never counts (the speaking ring caps its line at `SPEAKING_MAX`; this one doesn't).
+ */
+export const mutedSpeechLoud = (level: number, floor: number) => level > Math.max(SPEAKING_MIN, floor * OVER_FLOOR);
+
+/** Muted speech: this long (ms) of readings, most of them loud, so a cough or a laugh never counts. */
 export const MUTED_SPEECH_MS = 1_500;
 const MUTED_SPEECH_SHARE = 0.6;
-/** Once said, not again for this long (ms). */
-export const MUTED_SPEECH_QUIET_MS = 30_000;
+/** Talking pauses between words; a window with no quiet reading at all is a steady noise, not speech. */
+const MUTED_SPEECH_MAX_SHARE = 0.95;
 
-export type MutedSpeech = { since: number | null; loud: number; all: number; saidAt: number };
-export const MUTED_SPEECH_START: MutedSpeech = { since: null, loud: 0, all: 0, saidAt: -Infinity };
+/** `said`: told once already while muted this time; only unmuting starts it over (`MUTED_SPEECH_START`). */
+export type MutedSpeech = { since: number | null; loud: number; all: number; said: boolean };
+export const MUTED_SPEECH_START: MutedSpeech = { since: null, loud: 0, all: 0, said: false };
 
 /**
- * One reading of my microphone while I'm muted: `say` once I have talked for `MUTED_SPEECH_MS`, most of it loud. A
- * silence as long as the window starts it over.
+ * One reading of my microphone while I'm muted (`loud`: `mutedSpeechLoud`): `say` once I have talked for
+ * `MUTED_SPEECH_MS`, most of it loud but with the pauses speech has. Said at most once until I unmute.
  */
 export function mutedSpeechStep(s: MutedSpeech, loud: boolean, now: number): { next: MutedSpeech; say: boolean } {
-  if (now - s.saidAt < MUTED_SPEECH_QUIET_MS) return { next: s, say: false };
+  if (s.said) return { next: s, say: false };
   if (s.since === null) return { next: loud ? { ...s, since: now, loud: 1, all: 1 } : s, say: false };
   const next = { ...s, loud: s.loud + (loud ? 1 : 0), all: s.all + 1 };
   if (now - s.since < MUTED_SPEECH_MS) return { next, say: false };
-  if (next.loud / next.all >= MUTED_SPEECH_SHARE) return { next: { ...MUTED_SPEECH_START, saidAt: now }, say: true };
-  return {
-    next: loud ? { ...s, since: now, loud: 1, all: 1 } : { ...MUTED_SPEECH_START, saidAt: s.saidAt },
-    say: false,
-  };
+  const share = next.loud / next.all;
+  if (share >= MUTED_SPEECH_SHARE && share <= MUTED_SPEECH_MAX_SHARE)
+    return { next: { ...MUTED_SPEECH_START, said: true }, say: true };
+  return { next: loud ? { ...MUTED_SPEECH_START, since: now, loud: 1, all: 1 } : MUTED_SPEECH_START, say: false };
 }
 
 /** Packets lost, or a round trip slower than this (ms), over a stretch: a connection the call suffers on. */
@@ -163,9 +169,10 @@ const LINK_STREAK = 3;
 /** What one reading of a peer connection's stats says, kept for the next one's differences. */
 export type LinkReading = {
   rtt: number | null;
-  /** Audio packets received and lost so far, both ways (inbound, and what the other end reports of mine). */
-  received: number;
-  lost: number;
+  /** My voice going out: packets sent so far, and lost on the way as the media server reports them. */
+  up: { sent: number; lost: number };
+  /** Each voice coming in (by its stats id): packets received and lost so far. */
+  down: Record<string, { received: number; lost: number }>;
   /** Bytes sent so far per local track id, and frames decoded so far per remote video track id. */
   sent: Record<string, number>;
   decoded: Record<string, number>;
@@ -178,17 +185,16 @@ export function linkReading(stats: Iterable<Record<string, unknown>>): LinkReadi
   for (const s of all)
     if (s.type === "media-source" && typeof s.id === "string" && typeof s.trackIdentifier === "string")
       sources.set(s.id, s.trackIdentifier);
-  const out: LinkReading = { rtt: rttOfStats(all), received: 0, lost: 0, sent: {}, decoded: {} };
+  const out: LinkReading = { rtt: rttOfStats(all), up: { sent: 0, lost: 0 }, down: {}, sent: {}, decoded: {} };
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
   for (const s of all) {
     if (s.type === "inbound-rtp" && s.kind === "audio") {
-      out.received += num(s.packetsReceived);
-      out.lost += Math.max(0, num(s.packetsLost));
+      out.down[String(s.id ?? s.ssrc)] = { received: num(s.packetsReceived), lost: Math.max(0, num(s.packetsLost)) };
     } else if (s.type === "remote-inbound-rtp" && s.kind === "audio") {
       // What the media server says of my own voice reaching it.
-      out.lost += Math.max(0, num(s.packetsLost));
+      out.up.lost += Math.max(0, num(s.packetsLost));
     } else if (s.type === "outbound-rtp" && s.kind === "audio") {
-      out.received += num(s.packetsSent);
+      out.up.sent += num(s.packetsSent);
     }
     if (s.type === "outbound-rtp" && typeof s.mediaSourceId === "string") {
       const track = sources.get(s.mediaSourceId);
@@ -200,20 +206,40 @@ export function linkReading(stats: Iterable<Record<string, unknown>>): LinkReadi
   return out;
 }
 
+/**
+ * How much of my own connection loses, between two readings: my voice on its way up, and what comes down. A voice
+ * that comes in broken may be broken on its sender's side, so only loss every voice coming in shares (the least of
+ * them, two or more) is mine.
+ */
+function myLoss(prev: LinkReading, now: LinkReading): { up: number; down: number } {
+  const sent = now.up.sent - prev.up.sent;
+  const lostUp = now.up.lost - prev.up.lost;
+  const up = sent > 0 ? Math.min(1, Math.max(0, lostUp) / sent) : 0;
+  const voices: number[] = [];
+  for (const [id, v] of Object.entries(now.down)) {
+    const before = prev.down[id];
+    if (!before) continue;
+    const got = v.received - before.received;
+    const lost = Math.max(0, v.lost - before.lost);
+    if (got + lost > 0) voices.push(lost / (got + lost));
+  }
+  // ponytail: with one voice coming in, its loss can't be told from its sender's; it counts for nobody's warning.
+  return { up, down: voices.length >= 2 ? Math.min(...voices) : 0 };
+}
+
 /** The link's warning between readings: `bad` readings or `good` ones in a row, and whether it shows. */
 export type LinkWarning = { poor: boolean; streak: number };
 export const LINK_WARNING_START: LinkWarning = { poor: false, streak: 0 };
 
 /**
- * The warning after one more reading: shown after `LINK_STREAK` poor readings in a row (loss over 5% or a round trip
- * over half a second), gone after as many good ones. A single bad moment never shows it.
+ * The warning after one more reading: shown after `LINK_STREAK` poor readings in a row (my own connection losing over
+ * 5% up or down, `myLoss`, or a round trip over half a second), gone after as many good ones. A single bad moment never
+ * shows it, and someone else's bad connection never shows it on mine.
  */
 export function linkWarningStep(w: LinkWarning, prev: LinkReading | null, now: LinkReading): LinkWarning {
   if (!prev) return w;
-  const got = now.received - prev.received;
-  const lost = now.lost - prev.lost;
-  const loss = got + lost > 0 ? lost / (got + lost) : 0;
-  const bad = loss >= POOR_LOSS || (now.rtt !== null && now.rtt >= POOR_RTT_MS);
+  const loss = myLoss(prev, now);
+  const bad = loss.up >= POOR_LOSS || loss.down >= POOR_LOSS || (now.rtt !== null && now.rtt >= POOR_RTT_MS);
   if (bad === w.poor) return { poor: w.poor, streak: 0 };
   const streak = w.streak + 1;
   return streak >= LINK_STREAK ? { poor: bad, streak: 0 } : { poor: w.poor, streak };

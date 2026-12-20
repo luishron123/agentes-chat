@@ -240,6 +240,13 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
     }
   };
 
+  /** A published track as a publishing step names it. */
+  const named = ([name, p]: [TrackName, Published<T>]) => ({
+    mid: p.transceiver?.mid ?? "",
+    name,
+    ...(p.layers ? { layers: p.layers.map((l) => l.rid) } : {}),
+  });
+
   const openSession = async () => {
     const next = deps.createPeer(ice.iceServers);
     next.addEventListener("connectionstatechange", onConnection);
@@ -249,23 +256,26 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
     // A rebuild names the session it replaces: if my other device took the call meanwhile, it says so.
     const replaces = sessionId ? { sessionId } : {};
     let request: MediaRequest = { op: "open", ...replaces };
-    if (mine.length) {
-      const offer = await offerOf(next);
-      request = {
-        op: "open",
-        ...replaces,
-        offer,
-        tracks: mine.map(([name, p]) => ({
-          mid: p.transceiver?.mid ?? "",
-          name,
-          ...(p.layers ? { layers: p.layers.map((l) => l.rid) } : {}),
-        })),
-      };
-    }
+    if (mine.length) request = { op: "open", ...replaces, offer: await offerOf(next), tracks: mine.map(named) };
     const res = (await deps.media(request)) as Extract<MediaResponse, { op: "open" }>;
     sessionId = res.sessionId;
     if (res.answer) await next.setRemoteDescription(res.answer);
     takeList(res);
+    return res;
+  };
+
+  /**
+   * After a rebuild's open, mine that the media list doesn't show (others would never get them, though this device
+   * sends them) are published again on the new connection.
+   */
+  const republishMissing = async (opened: CallMediaList) => {
+    const listed = new Set(opened.tracks.filter((t) => t.identity === deps.identity).map((t) => t.name));
+    const missing = [...published].filter(([name, p]) => !listed.has(name) && p.transceiver?.mid);
+    if (!missing.length) return;
+    const p = peer();
+    const offer = await offerOf(p);
+    const res = (await deps.media({ op: "publish", sessionId, offer, tracks: missing.map(named) })) as { answer: Sdp };
+    await p.setRemoteDescription(res.answer);
   };
 
   const wants = () => {
@@ -440,7 +450,7 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
             if (ENDED.has(String(codeOf(error))) || codeOf(error) === REPLACED) throw error;
           });
         }
-        await openSession();
+        await republishMissing(await openSession());
         await sync();
         const old = held;
         held = null;
@@ -519,14 +529,14 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
         const p: Published<T> = { track, ...(layers ? { layers } : {}), transceiver: null };
         published.set(name, p);
         const pcNow = peer();
-        const t = addTo(pcNow, p);
+        addTo(pcNow, p);
         try {
           const offer = await offerOf(pcNow);
           const res = (await deps.media({
             op: "publish",
             sessionId,
             offer,
-            tracks: [{ mid: t.mid ?? "", name, ...(layers ? { layers: layers.map((l) => l.rid) } : {}) }],
+            tracks: [named([name, p])],
           })) as { answer: Sdp };
           await pcNow.setRemoteDescription(res.answer);
         } catch (error) {

@@ -201,7 +201,7 @@ export function useCallShown(channelId: string | null): boolean {
 }
 
 const problemOf = (error: unknown): CallProblem =>
-  error instanceof CallMediaError && error.problem !== "device" && error.problem !== "noise"
+  error instanceof CallMediaError && error.problem !== "device"
     ? error.problem
     : error instanceof ApiError && error.code === "call.unavailable"
       ? "unavailable"
@@ -331,6 +331,14 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
               undefined,
               "micOff",
             );
+          },
+          noiseFellBack: () => {
+            if (!current()) return;
+            // Kept as standard, so the setting shows what the call uses and the next call doesn't try again.
+            const audio = { ...store.get().audio, noise: "standard" as const };
+            saveAudio(audio);
+            store.set({ audio });
+            toast.show(t("call.voice.noiseFailed"), "error");
           },
           link: ({ poor, cameraStuck }) => {
             if (current()) store.set({ poorLink: poor, cameraStuck });
@@ -764,7 +772,7 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
       },
       setNoise: (noise) => {
         setAudio({ ...store.get().audio, noise });
-        media.current?.setNoise?.(noise).catch(() => toast.show(t("call.voice.noiseFailed"), "error"));
+        media.current?.setNoise?.(noise).catch(() => toast.show(t("call.voice.deviceFailed"), "error"));
       },
       rtt: () => media.current?.rtt?.() ?? Promise.resolve(null),
       toggleCamera: () => toggle("cameraOn", (m, on) => m.setCamera(on)),

@@ -155,6 +155,7 @@ function RecorderCalls({
         micOff: () => {},
         backgroundFailed: () => {},
         mutedSpeech: () => {},
+        noiseFellBack: () => {},
         link: () => {},
       },
     };

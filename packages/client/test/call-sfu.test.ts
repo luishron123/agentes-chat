@@ -182,6 +182,32 @@ describe("one device's media through the forwarding unit", () => {
     await session.close();
   });
 
+  test("a rebuild whose new session doesn't list my camera publishes it again; one that lists everything doesn't", async () => {
+    const { server, peers, session } = await setup();
+    await session.publish("camera", { kind: "video", enabled: true, id: "camera" });
+    server.dropOnOpen = ["camera"];
+    peers[0]?.setConnection("failed");
+    await until(
+      () => server.tracks.some((t) => t.identity === ME && t.name === "camera") && session.sessionId === "s2",
+    );
+    const after = server.requests.slice(server.requests.findLastIndex((r) => r.op === "open"));
+    expect(after[1]).toMatchObject({ op: "publish", sessionId: "s2", tracks: [{ name: "camera", mid: "1" }] });
+    expect(after.filter((r) => r.op === "publish")).toHaveLength(1);
+    expect(
+      server.tracks
+        .filter((t) => t.identity === ME)
+        .map((t) => t.name)
+        .sort(),
+    ).toEqual(["camera", "mic"]);
+    peers[1]?.setConnection("failed");
+    await until(() => session.sessionId === "s3");
+    await settle();
+    expect(server.requests.slice(server.requests.findLastIndex((r) => r.op === "open")).map((r) => r.op)).not.toContain(
+      "publish",
+    );
+    await session.close();
+  });
+
   test("someone coming or going while a subscription step is refused: tried again, the session kept", async () => {
     const { server, peers, got, statuses, session } = await setup([track("u:bo", "mic")]);
     peers[0]?.setConnection("connected");

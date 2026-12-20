@@ -1052,6 +1052,30 @@ describe("calls in a conversation", () => {
     localStorage.removeItem("agentes.call.audio");
   });
 
+  test("strong noise suppression kept from before that can't start here falls back to standard, kept so, said once", async () => {
+    localStorage.setItem("agentes.call.audio", JSON.stringify({ noise: "strong" }));
+    const state = withCall(seedState());
+    await open(state);
+    await click(screen().getByRole("button", { name: "Entrar" }));
+    const room = fakeMediaRooms.at(-1);
+    if (!room) throw new Error("no room");
+    await act(async () => room.noiseFellBack());
+    expect(screen().getAllByText("A supressão forte de ruído não funciona aqui. A chamada usa a padrão.")).toHaveLength(
+      1,
+    );
+    expect(JSON.parse(localStorage.getItem("agentes.call.audio") ?? "{}").noise).toBe("standard");
+    const split = [...stage().querySelectorAll(".ac-call-controls__split")].find((s) =>
+      s.querySelector('[aria-label="Silenciar"]'),
+    );
+    const chevron = split?.querySelector<HTMLElement>('[aria-label="Configurações do microfone"]');
+    if (!chevron) throw new Error("no microphone chevron");
+    await click(chevron);
+    const panel = document.querySelector<HTMLElement>(".call-mic");
+    if (!panel) throw new Error("no microphone panel");
+    expect(within(panel).getByRole("radio", { name: "Padrão" }).getAttribute("aria-checked")).toBe("true");
+    localStorage.removeItem("agentes.call.audio");
+  });
+
   test("talking while muted says so with Unmute; my tile says when my connection is weak or my camera reaches nobody", async () => {
     const state = withCall(seedState());
     await open(state);

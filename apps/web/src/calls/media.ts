@@ -44,6 +44,8 @@ export interface CallMediaHandlers {
   backgroundFailed(): void;
   /** I have been talking with my microphone off. */
   mutedSpeech(): void;
+  /** Strong noise suppression couldn't start on this device: the microphone runs standard suppression from now on. */
+  noiseFellBack(): void;
   /** My connection has been poor for a while (or is fine again); my camera sends nothing though it is on. */
   link(link: { poor: boolean; cameraStuck: boolean }): void;
 }
@@ -78,7 +80,7 @@ export interface CallMedia {
    * won't start leaves the call on the system's one and rejects with `device`.
    */
   setDevice?(kind: "audioinput" | "audiooutput", deviceId: string | null): Promise<void>;
-  /** How much noise my microphone takes out; strong suppression that can't start here stays standard (`noise`). */
+  /** How much noise my microphone takes out; strong suppression that can't start here falls back (`noiseFellBack`). */
   setNoise?(noise: NoiseSuppression): Promise<void>;
   /** The connection's round trip now (ms), or null before one is measured. */
   rtt?(): Promise<number | null>;
@@ -113,7 +115,7 @@ export function createVideoViews() {
 
 /** Why media can't start: each has its own way out on screen. */
 export class CallMediaError extends Error {
-  constructor(readonly problem: "mic_blocked" | "no_webrtc" | "connect" | "device" | "noise") {
+  constructor(readonly problem: "mic_blocked" | "no_webrtc" | "connect" | "device") {
     super(problem);
   }
 }

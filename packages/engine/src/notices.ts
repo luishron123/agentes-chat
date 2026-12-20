@@ -144,9 +144,9 @@ export const isSelfWake = (
   SELF_WAKE_NOTICES.includes((message.meta?.notice as { kind?: unknown } | undefined)?.kind as NoticeKind);
 
 /**
- * How `stretchStop` reads a wake of `agentId` by `message`: `"own"` for its own timer where no other agent hears what
- * it says then (`refs.own`, set by `follow_up` in the run's own conversation), past the stretch's run limit;
- * `true` for any other timer of its own (one that answers an agent that asked); `false` for everything else.
+ * How `stretchStop` reads a wake of `agentId` by `message`: `"own"` for its own timer that answers no agent
+ * (`refs.own`, set by `follow_up` and kept by `wakeFollowUp`), past the stretch's run limit; `true` for any other timer
+ * of its own (one that answers an agent, or where another agent spoke since); `false` for everything else.
  */
 export const selfWakeOf = (
   message: { authorAgentId: string | null; meta?: Record<string, unknown> | null },

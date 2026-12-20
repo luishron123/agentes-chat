@@ -71,6 +71,10 @@ export const STRETCH_JOB = "stretch.paused";
 export const STRETCH_REFUSAL =
   "You and the other agents did what you may do on your own since a person last wrote. Tell the people here what is done and what is left. They can let you go on.";
 
+/** The same for a follow-up that answers no agent: only its own wakes or its own spend hold it (`refusedAtLimit`'s `own`). */
+export const OWN_STRETCH_REFUSAL =
+  "You came back on your own as often, or spent as much, as you may since a person last wrote. Tell the people here what is done and what is left. They can let you go on.";
+
 /** A message's stretch: the one it carries, else (a root: a person's message, a routine's report) its own id. */
 export const stretchOf = (m: Pick<Message, "id" | "stretchId">) => m.stretchId ?? m.id;
 
@@ -88,8 +92,8 @@ export type StretchStop = { reason: "runs" | "spend"; limit: number };
  * routine's brief: what a routine's run starts counts like its report's); for a `selfWake` (the wake-up is its
  * own timer), this agent's timer runs in the stretch against `STRETCH.selfWakes`; and this agent's spend on its own
  * such runs, billed to the workspace (a plan costs it nothing), against `STRETCH.budgetShare` of its monthly budget.
- * An `"own"` self-wake (its timer where no other agent hears its answer, `selfWakeOf`) skips the run limit: that limit
- * stops agents waking each other, and this wakes nobody else. A wake-up on `triggerId` that already has its run (a
+ * An `"own"` self-wake (its timer that answers no agent, `selfWakeOf`) skips the run limit: that limit stops agents
+ * waking each other, and this wakes nobody else. A wake-up on `triggerId` that already has its run (a
  * redelivered event) is never held.
  */
 export async function stretchStop(
@@ -242,7 +246,7 @@ type ToolRun = Pick<
  * A tool that would wake an agent (`ask_agent`, `tell_agent`: the other one; `follow_up`: this one later) when
  * the stretch is at its limit: the pause card goes out, where the people of this work read (a routine's run: where
  * it reports; its Continuar wakes the agent there again), and the tool is refused. Null: it may go on. `own`: the
- * follow-up wakes this agent where no other agent hears it (`selfWakeOf`'s `"own"`).
+ * follow-up wakes this agent only and answers no agent (`selfWakeOf`'s `"own"`).
  */
 export async function refusedAtLimit(
   db: Database,
@@ -277,7 +281,7 @@ export async function refusedAtLimit(
     // Continuar wakes it again where it answered; a routine's run, where the routine reports.
     ...(report ? {} : { after: { threadRootId: at.threadRootId, replyInThread: at.replyInThread } }),
   });
-  return { content: STRETCH_REFUSAL, isError: true, data: { code: "stretch.limit" } };
+  return { content: own ? OWN_STRETCH_REFUSAL : STRETCH_REFUSAL, isError: true, data: { code: "stretch.limit" } };
 }
 
 /**

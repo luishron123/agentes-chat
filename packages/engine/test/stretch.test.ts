@@ -11,6 +11,7 @@ import {
   getMessage,
   insertMessage,
   invokeToolForRun,
+  OWN_STRETCH_REFUSAL,
   openAgentDm,
   postPersonMessage,
   postStretchCard,
@@ -477,7 +478,9 @@ test("an agent's own follow-ups: 50 wakes run, then one card in its own inbox ro
   const runs = await runsOf(f);
   expect(runs.map((r) => r.hop)).toEqual([1, ...Array(STRETCH.selfWakes).fill(2)]);
   expect(runs.every((r) => r.status === "done" && r.stretchId === asked.id)).toBe(true);
-  expect(f.provider.calls.some((c) => lastText(c.request).includes(STRETCH_REFUSAL))).toBe(true);
+  // Its own wakes held it, not other agents: the refusal says so.
+  expect(f.provider.calls.some((c) => lastText(c.request).includes(OWN_STRETCH_REFUSAL))).toBe(true);
+  expect(f.provider.calls.some((c) => lastText(c.request).includes(STRETCH_REFUSAL))).toBe(false);
   const [card, ...more] = await cardsOf(f);
   expect(more).toEqual([]);
   if (!card) throw new Error("no card");
@@ -612,6 +615,41 @@ test("past the limit agents filled, an agent's own check where it answers is set
   // Agents waking each other there still stop at the limit.
   expect(await stretchStop(f.db, f.org.id, root.id, theo.id)).not.toBeNull();
 
+  // Another agent spoke where it answers since it set the next one: its wake could answer that agent on and on, so
+  // the limit holds it.
+  const nudged = await f.db.transaction((tx) =>
+    insertMessage(tx, {
+      orgId: f.org.id,
+      channelId: f.general.id,
+      author: { type: "agent", agentId: theo.id, runId: null, hop: 2, stretchId: root.id },
+      body: "Dev, olha o deploy de novo.",
+    }),
+  );
+  const again = await runAt(f.general.id, nudged.id);
+  expect((await followUp(again.id)).result.isError).toBeUndefined();
+  await f.db.update(schema.agentRuns).set({ status: "done" }).where(eq(schema.agentRuns.id, again.id));
+  const [line] = (await f.db.select().from(schema.messages)).filter(
+    (m) =>
+      (m.meta.notice as { kind?: string; refs?: { state?: string } } | undefined)?.refs?.state === "pending" &&
+      m.authorAgentId === f.agent.id,
+  );
+  await f.db.transaction((tx) =>
+    insertMessage(tx, {
+      orgId: f.org.id,
+      channelId: line?.channelId ?? "",
+      ...(line?.threadId ? { threadId: line.threadId } : {}),
+      author: { type: "agent", agentId: theo.id, runId: null, hop: 2, stretchId: root.id },
+      body: "O deploy de staging ainda roda.",
+    }),
+  );
+  await f.db
+    .update(schema.outbox)
+    .set({ nextAttemptAt: new Date() })
+    .where(and(eq(schema.outbox.kind, FOLLOW_UP_JOB), eq(schema.outbox.status, "pending")));
+  await drain(f);
+  expect((await runsOf(f)).filter((r) => r.agentId === f.agent.id)).toHaveLength(3);
+  expect(await pauses()).toBe(1);
+
   // In the agents' DM what it says then goes to the agent that asked: that loop still stops, and it hears plainly
   // that the check is not set.
   const dm = await openAgentDm(f.db, f.org.id, theo.id, f.agent.id);
@@ -626,7 +664,7 @@ test("past the limit agents filled, an agent's own check where it answers is set
   const between = await followUp((await runAt(dm.id, note.id)).id);
   expect(between.result).toMatchObject({ isError: true });
   expect(between.result.content).toStartWith(`Follow-up NOT set: ${STRETCH_REFUSAL}`);
-  expect(await pauses()).toBe(1);
+  expect(await pauses()).toBe(2);
 });
 
 test("a tool refused at the limit: the agent says what is left, and the run Continuar starts reads that it may go on", async () => {

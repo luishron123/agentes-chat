@@ -13,6 +13,7 @@ import { useLaunched } from "@/features/launch/launched";
 import { STORED, writeValueSync } from "@/lib/storage";
 import { NOW, ORG_ID } from "../../web/test/fake-api";
 import { openForms } from "./forms";
+import { samePictureRoute } from "./route";
 import { timingReport } from "./timing";
 import { busy, current, shotOf, showing } from "./world";
 import { NOT_FOUND_PATH } from "./worlds";
@@ -158,7 +159,7 @@ async function settle(url: string, seen: { current: Seen }, first: boolean) {
   while (performance.now() < until) {
     const { pathname, segments } = seen.current;
     const now = performance.now();
-    if (pathname !== path) why = `path ${pathname}`;
+    if (!samePictureRoute(pathname, path)) why = `path ${pathname}`;
     else if (segments.at(-1) === "+not-found" && path !== NOT_FOUND_PATH) why = "not found";
     else if (busy.calls > 0 || now - busy.last < QUIET_MS) why = `${busy.calls} calls in flight`;
     else if (reading() > 0 && now - (readingSince || now) < READS_MS) {

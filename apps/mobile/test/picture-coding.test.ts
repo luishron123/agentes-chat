@@ -8,6 +8,7 @@ import {
   openConversationThreads,
 } from "@agenteschat/client";
 import { createFakeApi, ORG_ID, seedState } from "../../web/test/fake-api";
+import { samePictureRoute } from "../pictures/route";
 import { SHOTS } from "../pictures/screens";
 import { DM_ADA_ID, WORLDS } from "../pictures/worlds";
 import { rowWordsOf } from "../src/features/chat/row-text";
@@ -21,6 +22,20 @@ import {
 } from "../src/features/coding/logic";
 import { chatEndHref } from "../src/features/links/logic";
 import { translator } from "./features/fixtures";
+
+test("Expo's connector pages settle only for the expected service, including an encoded colon", () => {
+  for (const service of ["t3", "orca"]) {
+    const route = `/connectors/service/coding:${service}`;
+    const shot = SHOTS.find((s) => s.path === route.replace(":", "%3A"));
+    if (!shot) throw new Error("Missing connector shot");
+    expect(samePictureRoute(route, shot.path)).toBe(true);
+    expect(samePictureRoute(shot.path, shot.path)).toBe(true);
+    expect(samePictureRoute(route, shot.path.replace("%3A", "%3a"))).toBe(true);
+    expect(samePictureRoute(route, shot.path.replace("%3A", "%253A"))).toBe(false);
+    expect(samePictureRoute(route.replace(":", "/"), shot.path.replace("%3A", "%2F"))).toBe(false);
+    expect(samePictureRoute("/connectors/service/coding:other", shot.path)).toBe(false);
+  }
+});
 
 test("the Code page has a first visit, a session list and a project picker", async () => {
   const paths = (name: string) => SHOTS.filter((shot) => shot.world === name).map((shot) => shot.path);

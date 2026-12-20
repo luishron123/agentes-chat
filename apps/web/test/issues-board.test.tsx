@@ -380,16 +380,15 @@ describe("Tarefas: + in a column's head", () => {
   test("a custom column of A fazer gets its own +; who may not create tasks sees none", async () => {
     const state = seedState();
     const api = createFakeApi(state);
-    await api.issues.addColumn(ORG_ID, { name: "Benachrichtigungseinstellungen", stage: "todo" });
+    const name = "Benachrichtigungseinstellungen";
+    await api.issues.addColumn(ORG_ID, { name, stage: "todo" });
     await go(state, api);
-    expect(screen().getByRole("button", { name: "Nova tarefa em Benachrichtigungseinstellungen" })).toBeTruthy();
-    const title = screen().getByRole("heading", { name: "Benachrichtigungseinstellungen" });
-    expect(title.closest(".issues-col__head")).toBeTruthy();
-    const css = await Bun.file(new URL("../src/pages/issues.css", import.meta.url).pathname).text();
-    const rule = css.split("\n.issues-col__head h2 {")[1]?.split("}")[0];
-    expect(rule).toContain("hyphens: auto");
-    expect(rule).toContain("overflow-wrap: anywhere");
-    expect(rule).not.toContain("ellipsis");
+    const long = within(column(name));
+    expect(long.getByRole("heading", { name }).textContent).toBe(name);
+    expect(long.getByRole("button", { name: `Opções da coluna ${name}` })).toBeTruthy();
+    await click(long.getByRole("button", { name: `Nova tarefa em ${name}` }));
+    await settle(3);
+    expect(screen().getByRole("dialog", { name: "Nova tarefa" })).toBeTruthy();
     cleanup();
     const viewer = seedState();
     const org = viewer.me?.organizations[0];

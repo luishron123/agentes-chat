@@ -148,7 +148,15 @@ import { dayLabel, formatClock, formatFullDate, formatTime } from "@agenteschat/
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { useHeldWhile } from "@agenteschat/client/lib/hold";
 import { issueTakenOf, issueWorkOf, taskConversationOf } from "@agenteschat/client/lib/issues";
-import { handedReportsShown, workAnchorBody, workContinuable, workIsOver } from "@agenteschat/client/lib/long-work";
+import {
+  handedReportsShown,
+  questionWorkTitle,
+  replyToWorkHere,
+  workAnchorBody,
+  workContinuable,
+  workFailuresShown,
+  workIsOver,
+} from "@agenteschat/client/lib/long-work";
 import { messageToolOff, supersededBrainNotices } from "@agenteschat/client/lib/machine-outages";
 import { hasWideBlock } from "@agenteschat/client/lib/markdown";
 import { isMediaAfterReply, isMediaAlone, messageMediaOf, quoteText } from "@agenteschat/client/lib/media";
@@ -284,7 +292,16 @@ import { useInCall } from "@/calls/CallProvider";
 import { ConversationCall } from "@/calls/ConversationCall";
 import { RecapCard } from "@/calls/RecapCard";
 import { RecordingCard } from "@/calls/RecordingCard";
-import { anchorShift, anchorsScroll, listMover, markDrawn, markNewest, type RowResize, topInList } from "@/chat/anchor";
+import {
+  anchorShift,
+  anchorsScroll,
+  centerChatItem,
+  listMover,
+  markDrawn,
+  markNewest,
+  type RowResize,
+  topInList,
+} from "@/chat/anchor";
 import { tokenizeBody } from "@/chat/body";
 import { ChatMedia } from "@/chat/ChatMedia";
 import { ChatVoice, voicePlays } from "@/chat/ChatVoice";
@@ -433,6 +450,7 @@ import { ProfileTrigger } from "@/components/ProfileCard";
 import { QuoteSelection } from "@/components/QuoteSelection";
 import { ReachLines } from "@/components/ReachLines";
 import { ConversationEmojiLabels, MessageReactions, useEmojiLabels, useMessageReactions } from "@/components/Reactions";
+import { ReportProblem } from "@/components/ReportProblem";
 import {
   type AskRegistry,
   AskRegistryProvider,
@@ -684,16 +702,8 @@ type OlderPages = { pages: MessageType[]; done: boolean; joins?: string };
 /** Scrolls to a message on screen and gives it the soft highlight; false when it isn't there. */
 function highlightMessage(scroller: HTMLElement | null, messageId: string) {
   const el = scroller?.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`);
-  if (!el) return false;
-  // The rows that just landed are laid out before the scroll. When the scroll is what lays them out first, Chromium's
-  // scroll anchoring doesn't hold the message as the rows above it are drawn in the next frame: the list shows rows far
-  // above it until the second centering below jumps back (the Layout shifts check, `open-at-message`).
-  void scroller?.scrollHeight;
-  el.scrollIntoView?.({ block: "center" });
-  // Rows off screen are laid out at an estimated height until drawn (`content-visibility`): once the
-  // ones around it are drawn, center it again. They are drawn by the next frame's rendering, which runs
-  // after its animation callbacks, so the second centering waits for a task after that frame.
-  requestAnimationFrame(() => setTimeout(() => el.scrollIntoView?.({ block: "center" }), 0));
+  if (!scroller || !el) return false;
+  centerChatItem(scroller, el);
   // A soft plate that fades (CSS; static with reduced motion), one at a time: a thread's root the conversation opened
   // at loses it when the thread sends the person on to a message of the conversation.
   // The unread divider can regroup a row after it lands. React replaces its class list then, so the
@@ -2305,6 +2315,10 @@ function ChannelView({
   const [requestDock] = useState(createRequestDock);
   const dockOn = dockRequestsOf(org.chatPrefs);
   const asksOut = useAsksOutOfView(scroller, askRegistry, isMember);
+  const waitingTitle = useMemo(
+    () => questionWorkTitle(consultRows, asksOut[0], thread?.id),
+    [consultRows, asksOut, thread?.id],
+  );
   // …and all of them, in view or not: the bar says a hand-off waits on me from them.
   const pendingAsks = usePendingAsks(askRegistry);
   // "See" on the bar: the view stops following the end first (as `jumpTo` does), or the next row that grows while an
@@ -2338,8 +2352,8 @@ function ChannelView({
   };
   // A DM with an agent: its tasks (ADR 0128), a pill in the header while it has any, opening them in the side panel.
   const tasksAgentId = chrome?.dmAgentId && !thread ? chrome.dmAgentId : null;
-  // Asked every 15 s: a pill beside the conversation (its work there comes live), not the page that follows every
-  // task (3 s). Each ask reads the whole workspace's tasks, and an agent's DM is the screen most often left open.
+  // Run events here update the pill live. Poll every 15 s for changes elsewhere: each read covers the
+  // workspace's tasks, and an agent's DM is the screen most often left open.
   const taskView = useTaskManager(org.id, {
     since: todayStart(),
     enabled: Boolean(tasksAgentId) && isMember,
@@ -3220,23 +3234,20 @@ function ChannelView({
     letGo,
     channelAgents,
     channelName: channel.name,
-    // "Responder": in a thread view the next message answers this one (there are no threads in a thread); in a
-    // channel, the message's thread opens in the panel (a reply there starts it).
-    reply: thread
-      ? (message) => {
-          setMissionReply(null);
-          setQuote(message);
-          composer.current?.focus();
-        }
-      : (message) => {
-          if (profileKeeps()) return;
-          setSearchOpen(false);
-          const file = message.threadId
-            ? null
-            : talkFileOf(artifactRefs(message.meta), (id) => qc.getQueryData(keys.artifact(org.id, id)), message);
-          if (file && viewer) viewer.open(file, undefined, undefined, {});
-          else setPanel({ id: message.threadId ?? message.id, reply: true });
-        },
+    // Reply in place inside a thread and on a work card or report. Opening a separate thread is explicit.
+    reply: (message, mode) => {
+      if (thread || (mode !== "thread" && replyToWorkHere(message))) {
+        latestActions.current.replyHere(message);
+        return;
+      }
+      if (profileKeeps()) return;
+      setSearchOpen(false);
+      const file = message.threadId
+        ? null
+        : talkFileOf(artifactRefs(message.meta), (id) => qc.getQueryData(keys.artifact(org.id, id)), message);
+      if (file && viewer) viewer.open(file, undefined, undefined, {});
+      else setPanel({ id: message.threadId ?? message.id, reply: true });
+    },
     replyHere: (message) => {
       setMissionReply(null);
       setQuote(message);
@@ -3284,7 +3295,7 @@ function ChannelView({
       letGo: () => now().letGo(),
       channelAgents,
       channelName: channel.name,
-      reply: replies ? (message) => now().reply(message) : undefined,
+      reply: replies ? (message, mode) => now().reply(message, mode) : undefined,
       // A conversation's timeline: "Responder" answers an agent's message right here (a thread view has `reply`).
       replyHere: !extraReplies || inThread || !writes ? undefined : (message) => now().replyHere(message),
       // A thread view has no panel: its links go to the thread's page.
@@ -3741,6 +3752,7 @@ function ChannelView({
                             threadId={thread?.id ?? null}
                             visible={runVisible}
                             asks={asksOut}
+                            waitingTitle={waitingTitle}
                             pendingAsks={pendingAsks}
                             onSeeAsk={seeAsk}
                             waiting={waitingHere}
@@ -4233,17 +4245,13 @@ const Timeline = memo(function Timeline({
       ),
     [items],
   );
+  const rowMessages = useMemo(() => items.flatMap((i) => (i.kind === "message" ? [i.message] : [])), [items]);
+  const reported = useMemo(() => workFailuresShown(rowMessages), [rowMessages]);
   // Commands allowed without a card, a minute apart: one line for the run of them.
-  const autoApproved = useMemo(
-    () => groupAutoApproved(items.flatMap((i) => (i.kind === "message" ? [i.message] : []))),
-    [items],
-  );
+  const autoApproved = useMemo(() => groupAutoApproved(rowMessages), [rowMessages]);
   // The milestones the code sessions opened from here told it (ADR 0215 §8, §11): each session's newest is its card,
   // the older ones stay lines.
-  const sessionCards = useMemo(
-    () => newestCodeSessionNotices(items.flatMap((i) => (i.kind === "message" ? [i.message] : []))),
-    [items],
-  );
+  const sessionCards = useMemo(() => newestCodeSessionNotices(rowMessages), [rowMessages]);
   /** A closed thread is one line; the root of a thread made from a range is its marker (or stub). */
   const threadRow = (key: string, m: MessageType) => {
     // A code session's newest milestone told here: the session's card.
@@ -4477,6 +4485,7 @@ const Timeline = memo(function Timeline({
           entering={false}
           modelLabels={modelLabels}
           replyContext={item.context}
+          answeredChoiceId={item.answeredChoiceId}
           lastOfRun={lastByRun.get(m.agentRunId) === item.key}
           run={run}
           answer={answers.has(m.id)}
@@ -4489,6 +4498,8 @@ const Timeline = memo(function Timeline({
           entering={entering}
           modelLabels={modelLabels}
           replyContext={item.context}
+          answeredChoiceId={item.answeredChoiceId}
+          reportedFailures={m.author.type === "person" ? reported : undefined}
           lastOfRun={Boolean(m.agentRunId && lastByRun.get(m.agentRunId) === item.key)}
           dmPersonId={dmPersonId}
           seen={m.id === seenId}
@@ -4598,6 +4609,7 @@ function RunBlock({
   entering: boolean;
   modelLabels: Map<string, string>;
   replyContext?: ReplyRef;
+  answeredChoiceId?: string;
   lastOfRun?: boolean;
   run?: RunPosition;
   answer?: boolean;
@@ -4846,7 +4858,7 @@ function StoppedLine({
   const { org } = useOrg();
   const dir = useDirectory(org.id);
   const { canStop } = useStopRun();
-  const cont = useContinueRun();
+  const cont = useContinueRun(message);
   const continued = useWasContinued(runId, message);
   const stop = useStopNotice(runId);
   // The agent works here again, or wrote after the stop: it went on, so the stop is over and offers nothing.
@@ -4862,16 +4874,27 @@ function StoppedLine({
       : null;
   const said = Boolean(stop || byUserId || fallback);
   // Only a run a person stopped, one at its step limit, or long work its provider cut off, picks up again.
-  const can = Boolean(runId && (byUserId || stop || limit) && owner && !continued && !movedOn && canStop(owner));
-  if (!said && !can) return null;
-  // Nothing to say (its text already says why): Continuar alone.
+  const can = Boolean(
+    runId && (byUserId || stop || limit) && owner && !continued && !movedOn && canStop(owner, message),
+  );
+  if (!said && (continued || !runId || limit !== "failed")) return null;
+  // The report owns the recovery controls, including a key or model change when one is needed.
   if (!said && runId)
     return (
       <p className="ac-msg__activity run-canceled">
-        <button type="button" className="run-continue" disabled={cont.isPending} onClick={() => cont.mutate(runId)}>
-          <Icon name="play" size={14} />
-          {t("run.continueRun")}
-        </button>
+        {can && (
+          <Button size="sm" icon="play" loading={cont.isPending} onClick={() => cont.mutate(runId)}>
+            {t("run.continueRun")}
+          </Button>
+        )}
+        {owner && (
+          <FailedRunFix
+            code={workContinuable(message?.meta)?.code}
+            agentId={owner.agentId}
+            className="ac-receipt__action"
+          />
+        )}
+        <ReportProblem place="run" context={{ runId }} className="ac-receipt__action" />
       </p>
     );
   const go =
@@ -5091,6 +5114,7 @@ function useWorkHere({ channelId, threadId, visible, pendingAsks, consultBlocks,
  */
 function ActivityBar({
   asks,
+  waitingTitle,
   onSeeAsk,
   waiting,
   onSeeWaiting,
@@ -5099,6 +5123,7 @@ function ActivityBar({
 }: WorkHere & {
   /** Requests waiting for the viewer out of view: the bar says the first one. */
   asks: PendingAsk[];
+  waitingTitle: string | null;
   /** "Ver" on a request: scrolls to it and lights it up. */
   onSeeAsk: (id: string) => void;
   /** Requests whose card is outside the loaded messages. */
@@ -5141,20 +5166,25 @@ function ActivityBar({
           </span>
           <WaitMark />
           <span className="ac-typing__text">
-            {/* What it asks is the agent's or a person's own text: shown as written, never read as markup. */}
-            <Trans
-              i18nKey={`ask.bar.${ask.kind}` as const}
-              values={{ name: askName, what: ask.what }}
-              components={{ b: <b /> }}
-              {...TYPED_VALUES}
-            />
+            {waitingTitle ? (
+              <>
+                <b>{askName}</b> · {waitingTitle}
+              </>
+            ) : (
+              <Trans
+                i18nKey={`ask.bar.${ask.kind}` as const}
+                values={{ name: askName, what: ask.what }}
+                components={{ b: <b /> }}
+                {...TYPED_VALUES}
+              />
+            )}
           </span>
           {asks.length + waiting.length > 1 && (
             <span className="ac-typing__more">{t("ask.bar.more", { count: asks.length + waiting.length - 1 })}</span>
           )}
           <span className="ac-typing__sep" aria-hidden="true" />
           <Button variant="bare" className="ac-typing__see" onClick={() => onSeeAsk(ask.id)}>
-            {t("ask.bar.see")}
+            {waitingTitle ? t("work.viewQuestion") : t("ask.bar.see")}
           </Button>
         </>
       )}
@@ -5339,6 +5369,8 @@ export const TimelineMessage = memo(function TimelineMessage({
   entering,
   modelLabels,
   replyContext,
+  answeredChoiceId,
+  reportedFailures,
   live = null,
   failureSaid = false,
   seenLive,
@@ -5356,6 +5388,8 @@ export const TimelineMessage = memo(function TimelineMessage({
   modelLabels: Map<string, string>;
   /** Shown away from the message it answers: that message, quoted above (`buildTimeline`). */
   replyContext?: ReplyRef;
+  answeredChoiceId?: string;
+  reportedFailures?: ReadonlySet<string> | undefined;
   /** The run still at work (the row is its live block; `message` is a placeholder). */
   live?: LiveRun | null;
   /** Its run failed and the line under the message it answers says so (`failureSaidUnder`): the row doesn't. */
@@ -5518,7 +5552,8 @@ export const TimelineMessage = memo(function TimelineMessage({
     [browserTrail, desktopTrail],
   );
   // Files an agent made, or a person attached.
-  const artifacts = artifactRefs(meta);
+  const refs = artifactRefs(meta);
+  const artifacts = answeredChoiceId ? refs.filter((r) => r.id !== answeredChoiceId) : refs;
   // In a code session a phone's recording or screenshot is a line that opens its tab (ADR 0215 §18), not a card.
   const captures = screenPanel ? artifacts.filter(isPhoneCapture) : [];
   const fileCards = captures.length > 0 ? artifacts.filter((r) => !isPhoneCapture(r)) : artifacts;
@@ -5629,6 +5664,7 @@ export const TimelineMessage = memo(function TimelineMessage({
   const menu = useMessageMenu(m, channelName ?? "", {
     reactions,
     fileComments: Boolean(talkFile && inChannel && !m.threadId),
+    replyInThread: !readOnly && inChannel && !talkFile && replyToWorkHere(m),
     feedback,
     readOnly,
     agentName: agent?.name ?? t("channel.unknownAgent"),
@@ -5898,7 +5934,7 @@ export const TimelineMessage = memo(function TimelineMessage({
         aside={
           receipted || seenSlot ? (
             <>
-              {receipted && <MessageReceipts message={m} part="check" />}
+              {receipted && <MessageReceipts message={m} part="check" reportedFailures={reportedFailures} />}
               {seenSlot && <SeenMark personId={seen ? dmPersonId : undefined} />}
             </>
           ) : undefined
@@ -5906,7 +5942,7 @@ export const TimelineMessage = memo(function TimelineMessage({
         foot={
           receipted ? (
             <>
-              <MessageReceipts message={m} part="line" />
+              <MessageReceipts message={m} part="line" reportedFailures={reportedFailures} />
               {m.author.type === "person" && m.mentionedAgentIds.length > 0 && <TalkAskLines message={m} />}
             </>
           ) : undefined
@@ -6142,7 +6178,7 @@ export const TimelineMessage = memo(function TimelineMessage({
                 <MessageWorkLine
                   message={m}
                   threaded={Boolean(threadLine)}
-                  inThread={!inChannel && (m.threadId ?? m.id) === (m.longWork.threadId ?? m.longWork.anchorMessageId)}
+                  inThread={!inChannel && (m.threadId ?? m.id) === m.longWork.threadId}
                 />
               )}
               {/* A routine the agent started from here (`meta.routineRuns`): it works in its own room, its card here. */}

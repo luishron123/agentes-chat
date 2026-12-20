@@ -14,6 +14,7 @@ import {
   NEW_AGENT_DEFAULTS,
   openApprovalsOf,
   openDm,
+  openPersonAgentDm,
   openRequestsBlock,
   postPersonMessage,
   withApprovalSnapshot,
@@ -33,7 +34,13 @@ const HOUR = 3_600_000;
 async function card(
   channelId: string,
   title: string,
-  options: { agentId?: string; status?: "pending" | "approved"; hoursAgo?: number; expiresIn?: number } = {},
+  options: {
+    threadId?: string;
+    agentId?: string;
+    status?: "pending" | "approved";
+    hoursAgo?: number;
+    expiresIn?: number;
+  } = {},
 ) {
   const agentId = options.agentId ?? f.agent.id;
   const message = await insertMessage(f.db, {
@@ -41,6 +48,7 @@ async function card(
     channelId,
     author: { type: "person", userId: f.owner.id },
     body: title,
+    threadId: options.threadId,
   });
   const [row] = await f.db
     .insert(schema.approvals)
@@ -48,7 +56,7 @@ async function card(
       orgId: f.org.id,
       agentId,
       channelId,
-      threadRootId: message.id,
+      threadRootId: options.threadId ?? message.id,
       messageId: message.id,
       toolUseId: crypto.randomUUID(),
       tool: "github_merge_pull_request",
@@ -151,6 +159,37 @@ test("an agent's pending cards stay with the extra chat, even with the same agen
   expect(await titles(primary.id)).toEqual(["General", "Primary"]);
   expect(await titles(f.general.id)).toEqual(["General", "Primary"]);
   expect(await titles(b.channelId)).toEqual(Array(MAX_OPEN_APPROVALS + 1).fill("Second"));
+});
+
+test("a pending approval names the thread and links to the card, with neither detail in a wider conversation", async () => {
+  f = await setup();
+  const dm = await openPersonAgentDm(f.db, f.org.id, f.owner.id, f.agent.id);
+  const agentId = f.agent.id;
+  const root = await insertMessage(f.db, {
+    orgId: f.org.id,
+    channelId: dm.id,
+    author: { type: "person", userId: f.owner.id },
+    body: "A entrega",
+  });
+  const nested = await card(dm.id, "Publish the update", { threadId: root.id });
+  const main = await card(dm.id, "Check the draft");
+  const here = openRequestsBlock([], await openApprovalsOf(f.db, f.org.id, agentId, dm.id));
+  expect(here).toContain("in a DM thread");
+  expect(here).toContain(`/threads/${root.id}?m=${nested.messageId}`);
+  expect(here).toContain("in a DM (");
+  expect(here).toContain(`/c/${dm.id}?m=${main.messageId}`);
+  const other = await addMember(f.db, f.org.id, "member", "Ana");
+  await addChannelMember(f.db, f.owner.id, f.org.id, f.general.id, { userId: other.id });
+  const post = await card(f.general.id, "Review the theme");
+  const reply = await card(f.general.id, "Publish the theme", { threadId: post.messageId });
+  const outside = openRequestsBlock([], await openApprovalsOf(f.db, f.org.id, agentId, f.general.id));
+  expect(outside).toContain("in a thread in #general");
+  expect(outside).toContain(`/threads/${post.messageId}?m=${reply.messageId}`);
+  expect(outside).toContain("a card in a private conversation");
+  expect(outside).not.toContain(root.id);
+  expect(outside).not.toContain(nested.messageId);
+  expect(outside).not.toContain("DM thread");
+  expect(outside).not.toContain("Publish the update");
 });
 
 test("past the cap the block says older cards wait too", async () => {

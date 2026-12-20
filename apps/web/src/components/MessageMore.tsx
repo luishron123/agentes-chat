@@ -45,7 +45,7 @@ export function MessageMoreMenu({ entries }: { entries: MessageEntries }) {
   );
 }
 
-/** "Responder" on the hover bar: the message's thread in the panel (a thread view: the composer). */
+/** The default reply action. Work offers a separate, deliberate thread action in the menu. */
 export function ReplyButton({ message }: { message: Message }) {
   const { t } = useTranslation();
   const actions = useChannelActions();
@@ -103,6 +103,7 @@ export function useMessageMenu(
     agentName?: string;
     readOnly?: boolean;
     fileComments?: boolean;
+    replyInThread?: boolean;
   },
 ) {
   const { t } = useTranslation();
@@ -140,7 +141,8 @@ export function useMessageMenu(
     });
     // An agent's message in a conversation's timeline (a channel's or a DM's): "Responder" answers it right here, linked
     // to it, and goes to that agent with no @. Label the other action by what opens: its thread or the file comments.
-    const here = message.author.type === "agent" && !message.threadId ? actions?.replyHere : undefined;
+    const here =
+      message.author.type === "agent" && !options.replyInThread && !message.threadId ? actions?.replyHere : undefined;
     const reply: MenuEntry[] = [
       ...(here
         ? ([
@@ -160,11 +162,19 @@ export function useMessageMenu(
                     : "contextMenu.reply",
               ),
               icon: here && !options.fileComments ? "thread" : "reply",
-              run: () => actions.reply?.(message),
+              run: () => actions.reply?.(message, here ? "thread" : undefined),
             },
           ] satisfies MenuEntry[])
         : []),
     ];
+    if (options.replyInThread && actions?.reply && actions.openThread)
+      reply.push({
+        kind: "item",
+        id: "reply-in-thread",
+        label: t("threads.view.composer"),
+        icon: "reply",
+        run: () => actions.reply?.(message, "thread"),
+      });
     const copyLink: MenuEntry = {
       kind: "item",
       id: "copy-link",

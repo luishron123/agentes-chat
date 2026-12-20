@@ -16,6 +16,7 @@ import {
   handedLine,
   handedRows,
   type WorkTone,
+  workDestination,
   workLine,
   workPlanProgress,
   workWaitsOnPerson,
@@ -203,12 +204,20 @@ function AnchorLine({ work, threaded, inThread }: { work: WorkView; threaded: bo
   const actions = useChannelActions();
   const { view, handed, stop, t } = useWorkLine(work, inThread);
   const state = handed();
-  const question = view.question?.text ?? null;
+  const destination = workDestination(work, inThread);
+  const here = !view.threadId || inThread;
+  // An inline question already has its full card in this conversation. Keep just one copy of the question.
+  const question = here && destination.pending ? null : (view.question?.text ?? null);
   const ways = [
-    view.threadId && (!threaded || workWaitsOnPerson(work)) && actions?.openThread && (
+    here && destination.pending && actions?.jumpTo && (
+      <WorkLineAction key="pending" onClick={() => actions.jumpTo?.(destination.pending as string)}>
+        {t(destination.label)}
+      </WorkLineAction>
+    ),
+    !inThread && view.threadId && (!threaded || workWaitsOnPerson(work)) && actions?.openThread && (
       <WorkLineAction
         key="thread"
-        onClick={() => actions.openThread?.(view.threadId as string, view.question?.messageId ?? undefined)}
+        onClick={() => actions.openThread?.(view.threadId as string, destination.pending ?? undefined)}
       >
         {t("work.openThread")}
       </WorkLineAction>
@@ -227,7 +236,15 @@ function AnchorLine({ work, threaded, inThread }: { work: WorkView; threaded: bo
       </WorkLineAction>
     ),
     view.result && (
-      <WorkLineAction key="result" onClick={() => actions?.jumpTo?.(view.result?.messageId as string)}>
+      <WorkLineAction
+        key="result"
+        onClick={() => {
+          const id = view.result?.messageId;
+          if (!id) return;
+          if (work.homeThreadId && !inThread) actions?.openThread?.(work.homeThreadId, id);
+          else actions?.jumpTo?.(id);
+        }}
+      >
         {view.result.label}
       </WorkLineAction>
     ),
@@ -236,7 +253,7 @@ function AnchorLine({ work, threaded, inThread }: { work: WorkView; threaded: bo
   return (
     <WorkCard
       tone={state.tone}
-      title={t("work.working")}
+      title={(work.threadId === work.homeThreadId && work.title) || t("work.working")}
       state={upperFirst(state.state, i18n.language)}
       facts={facts}
       ways={ways}
@@ -423,17 +440,18 @@ function CardBlock({ issue, work }: { issue: Issue; work: WorkView }) {
     work.requestedByUserId === me.user.id ||
     (issue.createdBy.type === "person" && issue.createdBy.id === me.user.id) ||
     can(org, "manage_agents");
+  const destination = workDestination(work);
   const openConversation = () =>
-    view.threadId
+    destination.threadId
       ? void navigate({
           to: "/org/$orgId/threads/$threadId",
-          params: { orgId: org.id, threadId: view.threadId },
-          search: view.question?.messageId ? { m: view.question.messageId } : {},
+          params: { orgId: org.id, threadId: destination.threadId },
+          search: destination.messageId ? { m: destination.messageId } : {},
         })
       : void navigate({
           to: "/org/$orgId/c/$channelId",
           params: { orgId: org.id, channelId: work.channelId },
-          search: { m: work.anchorMessageId },
+          search: { m: destination.messageId ?? work.anchorMessageId },
         });
   return (
     <div className="issue-work-block">
@@ -444,7 +462,7 @@ function CardBlock({ issue, work }: { issue: Issue; work: WorkView }) {
         question={view.question?.text}
         actions={
           <>
-            <WorkLineAction onClick={openConversation}>{t("work.openThread")}</WorkLineAction>
+            <WorkLineAction onClick={openConversation}>{t(destination.label)}</WorkLineAction>
             {view.stop && (
               <WorkLineAction danger disabled={stop.isPending} onClick={() => stop.mutate(view.stop?.runId as string)}>
                 {t("work.stop")}

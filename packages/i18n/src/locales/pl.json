@@ -22416,6 +22416,15 @@
     "stop": "Zatrzymaj",
     "result": "Zobacz wynik",
     "whatHappened": "Zobacz, co się stało",
+    "resumed": "Wznowiono pracę.",
+    "failure": {
+      "provider_rate_limit": "Teraz za dużo żądań do {{provider}}.",
+      "provider_down": "AI w {{provider}} nie działa lub jest przeciążona.",
+      "provider_timeout": "Brak odpowiedzi od {{provider}} na czas.",
+      "provider_unreachable": "Połączenie naszego serwera z {{provider}} się nie powiodło."
+    },
+    "viewQuestion": "Zobacz pytanie",
+    "viewApproval": "Zobacz prośbę",
     "openThread": "Otwórz wątek",
     "plan": "Plan agenta",
     "planProgress": "{{done}} z {{total}}",

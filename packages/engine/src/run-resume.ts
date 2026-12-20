@@ -147,9 +147,8 @@ export async function lateNoticeSent(
 const ACTIVE: AgentRun["status"][] = ["queued", "running", "waiting_approval", "waiting_input"];
 
 /**
- * Where a run's background work reported once it ended (ADR 0121): home, the conversation it was asked in. The run
- * itself still points at the work's own thread (the anchor's), where its updates went and nobody looks after the
- * report. Undefined: the run has no work, its work kept the thread it was asked in, or it is still on.
+ * Where a finished background work reported (ADR 0121). For older jobs this can differ from the thread
+ * used for progress. Late answers follow the report. Undefined while the work runs or when there is none.
  */
 async function workHome(tx: Executor, run: Pick<AgentRun, "id" | "orgId">) {
   const { agentWorks } = schema;

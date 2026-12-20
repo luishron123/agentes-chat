@@ -347,7 +347,7 @@ export function noticeText(
         n.refs?.stopped || away
           ? `do what still makes sense of what they asked${n.refs?.stopped ? ", now that it was stopped" : ""}`
           : "do what it asks";
-      return `${head}\n${end} Each of these messages needs your answer now, in this conversation: ${act} and say what came of it, start the work it needs, or say you won't and why. One the report already answered gets a line that says so. pass is refused until each has your answer.`;
+      return `${head}\n${end} For each quoted request, ${act} and say what came of it, start the work it needs, or say you won't and why. Combine the outstanding answers in one reply here. Do not restate the report. pass is refused until each has your answer.`;
     }
     // Work another agent ended in a channel this agent is responsible for (`tellChannelLead`): its report, as data.
     case "channel_work": {

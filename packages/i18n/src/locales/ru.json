@@ -22354,6 +22354,15 @@
     "stop": "Остановить",
     "result": "Посмотреть результат",
     "whatHappened": "Посмотреть, что произошло",
+    "resumed": "Работа возобновлена.",
+    "failure": {
+      "provider_rate_limit": "Сейчас слишком много запросов к {{provider}}.",
+      "provider_down": "ИИ провайдера {{provider}} не работает или перегружен.",
+      "provider_timeout": "Ответ от {{provider}} не пришёл вовремя.",
+      "provider_unreachable": "Не удалось подключить наш сервер к {{provider}}."
+    },
+    "viewQuestion": "Посмотреть вопрос",
+    "viewApproval": "Посмотреть запрос",
     "openThread": "Открыть ветку",
     "plan": "План агента",
     "planProgress": "{{done}} из {{total}}",

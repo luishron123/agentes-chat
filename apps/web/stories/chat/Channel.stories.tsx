@@ -593,6 +593,7 @@ export const BackgroundWork: StoryObj = screen(`/org/${ORG_ID}/c/${ENG_ID}`, {
       () => {
         checkTurn(["import"], 2);
         checkTurn(["covers", "covers-ready"], 3);
+        checkTurn(["schedule", "recipients"], 3);
         checkTurn(["export"], 2);
       },
       { timeout: 5000 },

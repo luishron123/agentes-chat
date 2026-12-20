@@ -31,6 +31,7 @@ import {
   askedThreadSql,
   inChannelRun,
   joinsRun,
+  mainArrival,
   placeAfter,
   repliesInThreadSql,
   waitsOnUsage,
@@ -164,8 +165,8 @@ export async function startOrJoinRun(
     threadRootId !== message.id || place?.replyInThread
       ? null
       : place
-        ? { main: "handed" }
-        : { main: { userId: message.authorUserId, several: Boolean(options.several), asked: askedThread } };
+        ? { main: "inline" }
+        : mainArrival(message.authorUserId, Boolean(options.several), message.meta, askedThread);
   // One active run per agent and conversation (background runs hold no slot): the message goes to it, read at its next step, instead of a second run.
   if (!options.background) {
     // Several runs may be active (in the agents' DM one per person behind them; elsewhere a person's run
@@ -198,7 +199,11 @@ export async function startOrJoinRun(
           eq(agentRuns.background, false),
           // A person's message never goes to background work at work: a reply turn answers it (agents' still join).
           message.authorUserId
-            ? workTakesPersonMessage(sql`${agentRuns}`, message.authorUserId)
+            ? workTakesPersonMessage(
+                sql`${agentRuns}`,
+                message.authorUserId,
+                sql`${message.meta?.replyToWorkId ?? null}::text`,
+              )
             : workKeepsThread(sql`${agentRuns}`),
           // In a DM the main timeline is one conversation; each thread (a mission's) is its own.
           sql`(${joinsRun(sql`${agentRuns}`, { thread: threadRootId })} or ${

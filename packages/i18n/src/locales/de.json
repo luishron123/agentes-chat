@@ -21104,6 +21104,15 @@
     "stop": "Stoppen",
     "result": "Ergebnis ansehen",
     "whatHappened": "Ansehen, was passiert ist",
+    "resumed": "Die Arbeit wurde fortgesetzt.",
+    "failure": {
+      "provider_rate_limit": "Gerade zu viele Anfragen an {{provider}}.",
+      "provider_down": "Die KI von {{provider}} ist ausgefallen oder überlastet.",
+      "provider_timeout": "Keine rechtzeitige Antwort von {{provider}}.",
+      "provider_unreachable": "Die Verbindung von unserem Server zu {{provider}} ist fehlgeschlagen."
+    },
+    "viewQuestion": "Frage ansehen",
+    "viewApproval": "Anfrage ansehen",
     "openThread": "Thread öffnen",
     "plan": "Der Plan des Agenten",
     "planProgress": "{{done}} von {{total}}",

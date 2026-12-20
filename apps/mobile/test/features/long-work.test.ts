@@ -1,16 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import type { AgentStatusLine, WorkView } from "@agenteschat/client";
+import type { AgentStatusLine, Message, WorkView } from "@agenteschat/client";
 import {
   autoUpdateText,
   blockedText,
+  replyToWorkHere,
   workAnchorBody,
   workContinuable,
+  workDestination,
   workLine,
+  workRequester,
   workStatusText,
   workWaitsOnPerson,
 } from "@agenteschat/client/lib/long-work";
 import { serverBody } from "@agenteschat/client/lib/message-body";
 import { workingNow } from "@agenteschat/client/lib/working";
+import { replyTalkFile, workBubbleText } from "../../src/features/chat/logic";
 import { translator } from "./fixtures";
 
 const NOW = new Date("2026-11-02T15:00:00.000Z");
@@ -44,6 +48,86 @@ const work = (over: Partial<WorkView> = {}): WorkView => ({
 });
 
 const ctx = { locale: "pt-BR", now: NOW, meId: "me", agentName: "Ada", canStop: true, nameOf: () => "Bia" };
+
+test("where a tap or swipe goes in the main timeline, a thread and an older work", () => {
+  const flat = work({ threadId: null });
+  expect(workDestination(flat)).toMatchObject({ threadId: null, messageId: "a1", label: "issues.openConversation" });
+  const question = { messageId: "q1", text: "Publico hoje?" };
+  expect(workDestination({ ...flat, state: "waiting_input", question })).toMatchObject({
+    threadId: null,
+    messageId: "q1",
+    label: "work.viewQuestion",
+  });
+  expect(
+    workDestination({ ...flat, state: "waiting_approval", approval: { askedOf: ["me"], messageId: "request" } }),
+  ).toMatchObject({
+    threadId: null,
+    messageId: "request",
+    label: "work.viewApproval",
+  });
+  expect(workDestination({ ...flat, question })).toMatchObject({ messageId: "a1", pending: null });
+  expect(
+    workDestination({ ...flat, threadId: "root", homeThreadId: "root", state: "waiting_input", question }),
+  ).toMatchObject({ threadId: "root", messageId: "q1", label: "work.openThread" });
+  expect(workDestination(work())).toMatchObject({ threadId: "a1", messageId: null, label: "work.openThread" });
+  expect(replyToWorkHere({ threadId: null, longWork: flat })).toBe(true);
+  expect(replyToWorkHere({ threadId: null, meta: { workEnd: { id: flat.id } } })).toBe(true);
+  expect(replyToWorkHere({ threadId: "root", longWork: flat })).toBe(false);
+  expect(replyToWorkHere({ threadId: null, longWork: work() })).toBe(false);
+  expect(replyToWorkHere({ threadId: null })).toBe(false);
+});
+
+test("Reply opens an ordinary file's comments but keeps a job, its report and thread replies in place", () => {
+  const flat = work({ threadId: null });
+  const file = () => "file1";
+  const main = { threadId: null };
+  expect(replyTalkFile(false, main, file)).toBe("file1");
+  expect(replyTalkFile(false, main, () => null)).toBeNull();
+  expect(replyTalkFile(false, { ...main, longWork: work() }, file)).toBe("file1");
+  expect(replyTalkFile(false, { ...main, longWork: flat }, file)).toBeNull();
+  expect(replyTalkFile(false, { ...main, meta: { workEnd: { id: flat.id } } }, file)).toBeNull();
+  expect(replyTalkFile(true, main, file)).toBeNull();
+  expect(replyTalkFile(true, { threadId: "root" }, file)).toBeNull();
+});
+
+describe("a work bubble in the conversation", () => {
+  test("names work in its own conversation and leaves hand-offs and older jobs recognizable", async () => {
+    const t = await translator("pt-BR");
+    const flat = work({ threadId: null });
+    const own = { handedTo: null, pendingHere: false };
+    const bubble = (job: WorkView) => workBubbleText(t, job, workLine(t, job, ctx), own);
+    expect(bubble(flat)).toEqual({
+      title: flat.title,
+      detail: { text: flat.lastUpdate?.text, asks: false },
+    });
+    expect(bubble(work({ threadId: "root", homeThreadId: "root" })).title).toBe(flat.title);
+    expect(bubble(work()).title).toBe("Em segundo plano");
+    expect(bubble({ ...flat, title: "" }).title).toBe("Em segundo plano");
+    expect(workBubbleText(t, flat, workLine(t, flat, ctx), { ...own, handedTo: "Bia" })).toEqual({
+      title: "Passado para a Bia",
+      detail: null,
+    });
+  });
+
+  test("does not repeat a local question or approval, but still shows a question without a local card", async () => {
+    const t = await translator("pt-BR");
+    const job = work({ threadId: null, state: "waiting_input", question: { messageId: "q1", text: "Publico hoje?" } });
+    const view = workLine(t, job, ctx);
+    expect(workBubbleText(t, job, view, { handedTo: null, pendingHere: true }).detail).toBeNull();
+    expect(workBubbleText(t, job, view, { handedTo: null, pendingHere: false }).detail).toEqual({
+      text: "Publico hoje?",
+      asks: true,
+    });
+    const approval = work({
+      threadId: null,
+      state: "waiting_approval",
+      approval: { messageId: "a2", askedOf: ["me"] },
+    });
+    expect(
+      workBubbleText(t, approval, workLine(t, approval, ctx), { handedTo: null, pendingHere: true }).detail,
+    ).toBeNull();
+  });
+});
 
 describe("the line under 'Vou cuidar disso' (phone and web share it)", () => {
   test("every state, in pt-BR", async () => {
@@ -199,6 +283,10 @@ describe("the line under 'Vou cuidar disso' (phone and web share it)", () => {
     expect(serverBody(t, "fallback", failed)).toBe(
       "Esse trabalho em segundo plano não terminou (12 min): o provedor do modelo não respondeu: timeout.\n\nÚltimo update: Tabelas migradas.",
     );
+    const resumed = { ...failed, workEnd: { ...failed.workEnd, continuedRunId: "r2" } };
+    expect(serverBody(t, "fallback", resumed)).toBe("O trabalho foi retomado.");
+    const incomplete = { ...failed, workEnd: { status: "failed", errorCode: "run.provider_down" } };
+    expect(serverBody(t, "fallback", incomplete)).toBe("Esse trabalho em segundo plano não terminou (12 min).");
     const stuck = { ...failed, workEnd: { id: "w1", status: "failed", errorCode: "run.stuck" } };
     expect(serverBody(t, "fallback", stuck)).toBe(
       "Esse trabalho em segundo plano não terminou (12 min): parou porque travou.",
@@ -210,6 +298,7 @@ describe("the line under 'Vou cuidar disso' (phone and web share it)", () => {
     };
     expect(serverBody(t, "fallback", stopped)).toBe("Parado por Bia aos 12 min.");
     const en = await translator("en");
+    expect(serverBody(en, "fallback", resumed)).toBe("Work resumed.");
     expect(serverBody(en, "fallback", stopped)).toBe("Stopped by Bia after 12 min.");
     expect(serverBody(en, "fallback", stuck)).toBe(
       "This background work didn't finish (12 min): stopped because it got stuck.",
@@ -279,16 +368,46 @@ describe("a finished work's anchor (ADR 0121, owner decisions)", () => {
     );
   });
 
+  test("only the request or that report's own work identifies who can resume it", () => {
+    const report = {
+      id: "end",
+      channelId: "c1",
+      threadId: "a1",
+      author: { type: "agent", id: "ada" },
+      agentRunId: "r1",
+      meta: { workEnd: { id: "w1", status: "failed" } },
+    } as Message;
+    const anchor = { id: "a1", channelId: "c1", longWork: work({ resultMessageId: "end" }) } as Message;
+    expect(workRequester(report, [anchor])).toBe("me");
+    expect(workRequester(report, [{ ...anchor, channelId: "other" }])).toBeNull();
+    expect(workRequester(report, [{ ...anchor, longWork: work({ resultMessageId: "later" }) }])).toBeNull();
+    const replyTo = { messageId: "u1", threadId: "a1", author: { type: "person", id: "asker" }, excerpt: "Faz?" };
+    const quoted = { ...report, meta: { ...report.meta, replyTo } };
+    expect(workRequester(quoted, [])).toBe("asker");
+    expect(workRequester({ ...quoted, threadId: null }, [])).toBeNull();
+    expect(
+      workRequester({ ...report, meta: { ...report.meta, replyTo: { ...replyTo, deleted: true } } }, []),
+    ).toBeNull();
+  });
+
   test("Continuar only under the end of a work its AI provider failed, until it was continued", () => {
     const end = (over: Record<string, unknown>) => ({ workEnd: { id: "w1", status: "failed", ...over } });
-    expect(workContinuable(end({ errorCode: "run.provider_error" }))).toEqual({ continuedRunId: null });
-    expect(workContinuable(end({ errorCode: "run.provider_no_credit" }))).toEqual({ continuedRunId: null });
+    expect(workContinuable(end({ errorCode: "run.provider_error" }))).toEqual({
+      code: "run.provider_error",
+      continuedRunId: null,
+    });
+    expect(workContinuable(end({ errorCode: "run.provider_no_credit" }))).toEqual({
+      code: "run.provider_no_credit",
+      continuedRunId: null,
+    });
     // On the server's own key it reads as ours, and it goes on all the same; an error of ours with no provider doesn't.
     expect(workContinuable(end({ errorCode: "run.our_error", errorParams: { provider: "Claude" } }))).toEqual({
+      code: "run.our_error",
       continuedRunId: null,
     });
     expect(workContinuable(end({ errorCode: "run.our_error" }))).toBeNull();
     expect(workContinuable(end({ errorCode: "run.provider_unavailable", continuedRunId: "r2" }))).toEqual({
+      code: "run.provider_unavailable",
       continuedRunId: "r2",
     });
     expect(workContinuable(end({ errorCode: "run.budget_exceeded" }))).toBeNull();

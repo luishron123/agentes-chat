@@ -59,17 +59,33 @@ async function open(view: WorkView) {
   const state = seedState();
   state.messages = state.messages.filter((m) => m.channelId !== ENG_ID);
   state.messages.push(message("anchor", null, "Vou cuidar disso.", { longWork: view }));
-  state.messages.push(message("ask", "anchor", QUESTION));
+  state.messages.push(message("ask", view.threadId, QUESTION));
   const api = createFakeApi(state);
-  await (api.threads as never as { openByReply: (org: string, root: string, at: string) => Promise<void> }).openByReply(
-    ORG_ID,
-    "anchor",
-    new Date().toISOString(),
-  );
+  if (view.threadId)
+    await (
+      api.threads as never as { openByReply: (org: string, root: string, at: string) => Promise<void> }
+    ).openByReply(ORG_ID, "anchor", new Date().toISOString());
   rendered = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
   await settle(8);
   return document.querySelector(".work-card") as HTMLElement;
 }
+
+test("the failure reason and recovery belong to the published report, never a placeholder in the work card", async () => {
+  const line = await open(
+    work({
+      status: "failed",
+      threadId: null,
+      state: null,
+      resultMessageId: "ask",
+      errorCode: "run.provider_down",
+      question: null,
+    }),
+  );
+  expect(line.querySelector(".work-card__label")?.textContent).toBe("Não terminou");
+  expect(line.querySelector(".work-card__facts")).toBeNull();
+  expect(line.textContent).toContain("Ver o que aconteceu");
+  expect(line.textContent).not.toContain("{{");
+});
 
 test("a finished job keeps its status, duration and result link together, without repeating the speaker", async () => {
   const line = await open(
@@ -89,6 +105,46 @@ test("a finished job keeps its status, duration and result link together, withou
 });
 
 describe("Esperando sua resposta, in the chat", () => {
+  test("a main timeline jumps to its single question, without repeating it or opening a panel", async () => {
+    const line = await open(work({ threadId: null }));
+    expect(line.querySelector(".work-card__title")?.textContent).toBe("Migrar os lembretes");
+    expect(line.querySelector(".work-card__question")).toBeNull();
+    expect(within(line).queryByRole("button", { name: "Abrir thread" })).toBeNull();
+    await act(async () => fireEvent.click(within(line).getByRole("button", { name: "Ver pergunta" })));
+    await settle(4);
+    expect(document.querySelector(".thread-panel")).toBeNull();
+    expect(rendered.router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
+    expect(document.querySelector('[data-message-id="ask"]')?.textContent).toContain(QUESTION);
+  });
+
+  test("a pending approval in the timeline opens its request in place", async () => {
+    const line = await open(
+      work({
+        state: "waiting_approval",
+        threadId: null,
+        question: null,
+        approval: { askedOf: ["u-walter"], messageId: "ask" },
+      }),
+    );
+    await act(async () => fireEvent.click(within(line).getByRole("button", { name: "Ver pedido" })));
+    await settle(4);
+    expect(document.querySelector(".thread-panel")).toBeNull();
+    expect(within(line).queryByRole("button", { name: "Abrir thread" })).toBeNull();
+  });
+
+  test("the task opens a flat question in the conversation, focused on the card", async () => {
+    const api = createFakeApi(seedState());
+    const get = api.issues.get;
+    api.issues.get = async (...args) => ({ ...(await get(...args)), backgroundWork: work({ threadId: null }) });
+    rendered = await renderApp(`/org/${ORG_ID}/issues/131`, { api });
+    await settle(8);
+    const line = document.querySelector(".ac-workline") as HTMLElement;
+    await act(async () => fireEvent.click(within(line).getByRole("button", { name: "Ver pergunta" })));
+    await settle(2);
+    expect(rendered.router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
+    expect(rendered.router.state.location.search).toMatchObject({ m: "ask" });
+  });
+
   test("the card says what it asks, in place of the last update, and Abrir thread opens the panel beside the chat", async () => {
     const line = await open(work());
     expect(line.querySelector(".work-card__title")?.textContent).toBe("Em segundo plano");
@@ -185,4 +241,32 @@ test("an anchor in a thread its updates no longer go to keeps the last update on
   await settle(4);
   const line = panel.querySelector(".work-card") as HTMLElement;
   expect(line.querySelector(".work-card__update")?.textContent).toBe(UPDATE);
+});
+
+test("a request started in a thread keeps its own title even when another job runs there", async () => {
+  const state = seedState();
+  state.messages = state.messages.filter((m) => m.channelId !== ENG_ID);
+  state.messages.push(message("root", null, "Revisar a campanha"));
+  for (const [id, title] of [
+    ["job1", "A duração do anúncio"],
+    ["job2", "As cores da campanha"],
+  ] as const) {
+    const longWork = work({
+      id,
+      anchorMessageId: id,
+      threadId: "root",
+      homeThreadId: "root",
+      title,
+      state: "working",
+      question: null,
+    });
+    state.messages.push(message(id, "root", "Vou cuidar disso.", { longWork }));
+  }
+  rendered = await renderApp(`/org/${ORG_ID}/threads/root`, { api: createFakeApi(state) });
+  const panel = await waitFor(() => screen().getByRole("complementary", { name: "Thread" }));
+  await settle(4);
+  expect([...panel.querySelectorAll(".work-card__title")].map((el) => el.textContent).sort()).toEqual([
+    "A duração do anúncio",
+    "As cores da campanha",
+  ]);
 });

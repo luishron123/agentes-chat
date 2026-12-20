@@ -23,7 +23,7 @@ import type { ContactOffer } from "./feedback-tools";
 import { pgSafeStringify } from "./format";
 import type { Judge } from "./judge";
 import { queueLiveActivityRun } from "./live-activity-queue";
-import { insertMessage, type Message, messageView } from "./messages";
+import { insertMessage, type Message, messageView, workRequest } from "./messages";
 import { notifyMissionApproval } from "./mission-tools";
 import { notifyQuestion } from "./notification-producers";
 import {
@@ -1033,6 +1033,11 @@ export async function postPauseCards(tx: Executor, run: RunRow, requests: PauseR
       ? await consultationOrigin(tx, run.orgId, run.id)
       : null;
   const asked = origin ? { channelId: origin.channelId, threadId: origin.threadId } : home;
+  // Several works may ask in the same timeline, out of order. Each card points back to its own request.
+  const request =
+    run.workId && !confidential && !brief && !origin && !home.threadId
+      ? await workRequest(tx, run.orgId, run.channelId, run.workId)
+      : null;
   const card = async (
     to: { channelId: string; threadId: string | null },
     body: string,
@@ -1044,7 +1049,11 @@ export async function postPauseCards(tx: Executor, run: RunRow, requests: PauseR
       threadId: to.threadId,
       author: { type: "agent", agentId: run.agentId, runId: run.id, hop: run.hop },
       body,
-      meta: { ...meta, ...extra },
+      meta: {
+        ...meta,
+        ...extra,
+        ...(request && to.channelId === run.channelId && !to.threadId ? { replyTo: request } : {}),
+      },
     });
     // Act with undo (ADR 0037): what the run changed so far rides on its first message (its receipts).
     if ((await linkRunActions(tx, run.orgId, run.id, message.id)) > 0) out.withReceipts.push(message.id);
@@ -1086,7 +1095,10 @@ export async function postPauseCards(tx: Executor, run: RunRow, requests: PauseR
 
   // A work's question names no one: it is its asker's, or another person's answer would move it on their access.
   const [work] = run.workId
-    ? await tx.select({ asker: agentWorks.requestedByUserId }).from(agentWorks).where(eq(agentWorks.id, run.workId))
+    ? await tx
+        .select({ asker: agentWorks.requestedByUserId })
+        .from(agentWorks)
+        .where(and(eq(agentWorks.orgId, run.orgId), eq(agentWorks.id, run.workId)))
     : [];
   // Someone who can't read where the card goes could never answer it: it waits on the room instead.
   const reader = async (userId: string | null | undefined) =>

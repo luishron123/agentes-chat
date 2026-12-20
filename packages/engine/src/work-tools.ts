@@ -207,6 +207,7 @@ export function createWorkToolSource(deps: { pubsub?: PubSub }): ToolSource {
         : "";
       return {
         content: [out.delivered > 0 ? "Passed on: the work reads it now." : "", kept].filter(Boolean).join(" "),
+        ...(out.delivered === 1 && !kept && { data: { steeredWork: str(input.work_id) } }),
       };
     },
   };
@@ -227,7 +228,7 @@ export function createWorkToolSource(deps: { pubsub?: PubSub }): ToolSource {
       if (!run) return refused("Only a conversation's run can stop background work.");
       const personId = (await runAuthority(ctx.db, run)).personId;
       if (!personId) return refused("No person asked for this stop.");
-      const target = await workRunId(ctx.db, run.orgId, run.agentId, str(input.work_id), run.channelId);
+      const target = await workRunId(ctx.db, run, str(input.work_id));
       if (!target) return refused("No background work of yours here has that id, or it already ended.");
       try {
         await cancelRun({ db: ctx.db, pubsub: deps.pubsub }, personId, run.orgId, target, { tell: false });

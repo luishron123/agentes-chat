@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import type { ApiClient, Message, ThreadInfo } from "../src/index";
 import {
+  cacheContinued,
   cacheMessage,
   cacheReceipts,
   catchUpChannel,
@@ -26,6 +27,28 @@ const msg = (over: Partial<Message>): Message => ({
   meta: {},
   createdAt: "2026-10-16T04:24:00.000Z",
   ...over,
+});
+
+test("Continue updates the right report across lists and devices without rewriting the saved message", () => {
+  const qc = new QueryClient();
+  const workEnd = { id: "w1", status: "failed", errorCode: "run.provider_down" };
+  const meta = { bodyCode: "work_end_failed", workEnd };
+  const report = msg({ id: "report", agentRunId: "r1", author: { type: "agent", id: "a1" }, meta });
+  const other = msg({ id: "other", meta: { ...meta, workEnd: { ...workEnd, id: "w2" } } });
+  const main = keys.messages("o1", "c1");
+  const opened = keys.thread("o1", "c1", "report");
+  const elsewhere = keys.messages("o2", "c1");
+  for (const key of [main, opened, elsewhere]) qc.setQueryData(key, [report, other]);
+  cacheContinued(qc, "o1", "c1", "report", "r2");
+  cacheContinued(qc, "o1", "c1", "report", "r2");
+  for (const key of [main, opened]) {
+    const list = qc.getQueryData<Message[]>(key);
+    expect(list?.[0]).toEqual({ ...report, meta: { ...meta, workEnd: { ...workEnd, continuedRunId: "r2" } } });
+    expect(list?.[1]).toEqual(other);
+  }
+  expect(qc.getQueryData(elsewhere)).toEqual([report, other]);
+  expect(report.meta?.workEnd).not.toHaveProperty("continuedRunId");
+  qc.clear();
 });
 
 test("a reply that starts a thread replaces its 'sending…' copy (which waits in the channel list)", () => {

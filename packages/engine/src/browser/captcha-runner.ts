@@ -2,14 +2,21 @@ import type { AgentScope } from "@agenteschat/adapters";
 import { and, type Database, eq, schema } from "@agenteschat/db";
 import { NotFoundError } from "../errors";
 import type { MachineCaller } from "../machine-hub";
-import type { CaptchaAttemptRow, CaptchaRunnerResult, CaptchaSubmitChoice, CaptchaVerification } from "./captcha";
-import { captchaDisclosuresAllowed } from "./captcha-policy";
+import {
+  type CaptchaAttemptRow,
+  type CaptchaRunnerResult,
+  type CaptchaScore,
+  type CaptchaSubmitChoice,
+  type CaptchaVerification,
+  captchaScoreVerdict,
+} from "./captcha";
+import { CAPTCHA_MIN_SCORE, captchaDisclosuresAllowed } from "./captcha-policy";
 
 const { agents } = schema;
 
 export interface CaptchaFreshRead {
   url: string | null;
-  /** A bounded, structured result. Never provider response bodies or solution artifacts. */
+  /** A bounded, structured result. Never provider response bodies or solution artifacts. Absent: the page gave none. */
   score?: number;
   actionMatches?: boolean;
 }
@@ -23,14 +30,13 @@ export function captchaDisclosures(row: Pick<CaptchaAttemptRow, "kind">): string
   return ["page_url", "sitekey", "user_agent", ...(row.kind === "recaptcha_v3" ? ["action"] : [])];
 }
 
-export function captchaVerificationScore(
-  row: Pick<CaptchaAttemptRow, "kind" | "minScore" | "action">,
-  read: CaptchaFreshRead,
-): boolean {
-  return (
-    row.kind !== "recaptcha_v3" ||
-    (read.actionMatches === true && read.score !== undefined && row.minScore !== null && read.score >= row.minScore)
-  );
+/** The v3 assessment a fresh read gave, as kept on the attempt: never a token, never adjusted. */
+export function captchaScoreOf(row: Pick<CaptchaAttemptRow, "minScore">, read: CaptchaFreshRead): CaptchaScore {
+  return {
+    value: read.score ?? null,
+    minimum: row.minScore ?? CAPTCHA_MIN_SCORE,
+    actionMatched: read.actionMatches ?? null,
+  };
 }
 
 export function captchaRunnerOperations(deps: CaptchaRunnerDeps) {
@@ -99,8 +105,13 @@ export function captchaRunnerOperations(deps: CaptchaRunnerDeps) {
       }
       const read = await deps.freshRead(row, scope);
       if (!read.url || new URL(read.url).origin !== row.origin) return { status: "stale", error: "fresh_read_origin" };
-      if (!captchaVerificationScore(row, read)) return { status: "score_too_low", error: "score_or_action" };
-      return { status: "accepted", ...(read.score === undefined ? {} : { score: read.score }) };
+      if (row.kind !== "recaptcha_v3") return { status: "accepted" };
+      const score = captchaScoreOf(row, read);
+      const verdict = captchaScoreVerdict(row.minScore, score);
+      if (verdict === "low") return { status: "score_too_low", error: "score_too_low", score };
+      // No score to judge: the form went, but whether the site's score met the policy is unknown, not low.
+      if (verdict === "unread") return { status: "manual_required", error: "score_unread", score };
+      return { status: "accepted", score };
     },
   };
 }

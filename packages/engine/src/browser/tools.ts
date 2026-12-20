@@ -100,6 +100,7 @@ import type { BrowserPageReader } from "../web-tools";
 import { createCaptchaAttempt } from "./captcha";
 import { captchaFormOf } from "./captcha-decision";
 import { enqueueCaptchaAttempt } from "./captcha-jobs";
+import { CAPTCHA_MIN_SCORE } from "./captcha-policy";
 import { captchaDisclosures } from "./captcha-runner";
 import {
   ASK_PERSON_TOOL,
@@ -1593,7 +1594,9 @@ export function createBrowserToolSource(
         pageUrl: input.descriptor.pageUrl,
         sitekey: input.descriptor.sitekey,
         ...(input.descriptor.action ? { action: input.descriptor.action } : {}),
-        ...(input.descriptor.kind === "recaptcha_v3" ? { minScore: policy?.minimumScore ?? 0.9 } : {}),
+        ...(input.descriptor.kind === "recaptcha_v3"
+          ? { minScore: Math.max(CAPTCHA_MIN_SCORE, policy?.minimumScore ?? CAPTCHA_MIN_SCORE) }
+          : {}),
         form: input.form,
       },
     );
@@ -1602,7 +1605,7 @@ export function createBrowserToolSource(
   const definitions: ToolDefinition[] = [
     {
       name: "browser_solve",
-      description: `${BROWSER_TOOL_INFO.browser_solve.description} Use this when a supported verification challenge blocks the current page. It takes no parameters: the browser supplies the live challenge. When the instruction behind this task (the person's request, or a routine's brief) asks to send or submit the form, the solving step itself sends the form once, through the submit button that fits, and checks the site's answer: that send is this tool's, made for you, so never press submit again yourself. Otherwise the form is not sent. The result says which happened. If automatic recovery is unavailable or uncertain, ask a person with browser_ask_person instead.`,
+      description: `${BROWSER_TOOL_INFO.browser_solve.description} Use this when a supported verification challenge blocks the current page. It takes no parameters: the browser supplies the live challenge. Nothing is solved unless your person's instruction (or a routine's brief) asks to submit the form: the decision comes first, and when it isn't asked, no provider is paid and the form is not sent. When it is asked, the solving step itself sends the form once, through the submit button that fits, and checks the site's answer: that send is this tool's, made for you, so never press submit again yourself. It makes one attempt: a site that turns the token down (a low score included) gets no second token and no second send. The result says which happened. If automatic recovery is unavailable or uncertain, ask a person with browser_ask_person instead.`,
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       // `browser:use` alone (ADR 0040): the workspace's switch and policy gate the provider when it runs.
       scope: BROWSER_SCOPE,
@@ -1653,7 +1656,7 @@ export function createBrowserToolSource(
         });
         await enqueueCaptchaAttempt(ctx.db, attempt);
         return {
-          content: `Automatic verification started on ${attempt.origin}. If the request behind this task asks to send the form, the solving step sends it once itself: don't press its submit button. It will continue after the target's response is checked.`,
+          content: `Automatic verification started on ${attempt.origin}. It solves the challenge only if the request behind this task asks to send the form, and then sends it once itself: don't press its submit button. It will continue after the target's response is checked.`,
           data: { pause: { kind: "captcha", id: attempt.id }, captchaAttemptId: attempt.id },
         };
       },

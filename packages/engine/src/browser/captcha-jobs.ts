@@ -18,6 +18,7 @@ import {
   type CaptchaAttemptRow,
   type CaptchaRecoveryDeps,
   cancelCaptchaAttempt,
+  captchaProvidersOf,
   createCaptchaFallback,
   endUnsubmittedCaptchaAttempt,
   getCaptchaAttempt,
@@ -43,7 +44,10 @@ export interface CaptchaJobDeps {
     providerAttemptId: string,
     outcome: "accepted" | "rejected" | "unknown" | "unused" | "error",
   ): Promise<void>;
-  /** Jev, which decides whether a solved challenge's form is sent (`decideCaptchaSubmit`); without it, a person does. */
+  /**
+   * Jev, which decides whether the challenge's form is sent (`decideCaptchaSubmit`) before any provider is asked;
+   * without it, a person does and nothing is solved.
+   */
   judge?: Judge;
   /** The decision's bound (`CAPTCHA_DECISION_TIMEOUT_MS` when absent). */
   decisionTimeoutMs?: number;
@@ -91,7 +95,7 @@ export function captchaResultText(row: CaptchaAttemptRow): { content: string; is
   }
   const messages: Record<string, string> = {
     ...(row.state === "manual_required" ? manualText(row) : {}),
-    score_too_low: "The verification score or action did not meet this site's policy.",
+    ...(row.state === "score_too_low" ? { score_too_low: scoreText(row) } : {}),
     rejected: "The target did not accept the automatic verification.",
     stale: row.appliedAt
       ? "The site's answer couldn't be confirmed."
@@ -106,25 +110,53 @@ export function captchaResultText(row: CaptchaAttemptRow): { content: string; is
   };
 }
 
-/** Why a solved challenge's form wasn't sent (`decision_<reason>`), for the agent. */
+/** Why the form wasn't sent (`decision_<reason>`), for the agent. Every reason but the last two ends before solving. */
 const DECISION_TEXT: Record<string, string> = {
   not_asked:
-    "The verification was solved, but the request behind this task doesn't ask to send this form. If sending it is what's wanted, ask the person (browser_ask_person) or get their approval first.",
+    "Nothing was solved or paid for: automatic verification only runs when your person's instruction asks to submit this form, and the request behind this task doesn't. If sending it is what's wanted, ask the person (browser_ask_person) or get their approval first.",
   other_action:
-    "The verification was solved, but this form does something other than what the request behind this task asks. Ask the person before sending it.",
+    "Nothing was solved or paid for: this form does something other than what the request behind this task asks. Ask the person before sending it.",
   ambiguous:
-    "The verification was solved, but the form has more than one way to send it and the request doesn't say which. Ask the person which one.",
+    "Nothing was solved or paid for: the form has more than one way to send it and the request doesn't say which. Ask the person which one.",
   no_instruction:
-    "The verification was solved, but no person's request or routine brief behind this task says to send this form.",
+    "Nothing was solved or paid for: no person's request or routine brief behind this task says to send this form.",
   no_enabled_control:
-    "The verification was solved, but every button that sends this form is disabled. Check the form with browser_read.",
-  cancelled: "The verification was solved, but automatic verification was cancelled or turned off for this attempt.",
+    "Nothing was solved or paid for: every button that sends this form is disabled. Check the form with browser_read.",
+  no_form: "Nothing was solved or paid for: the browser gave no summary of the form to decide on.",
   too_long:
-    "The verification was solved, but the request behind this task is too long to check whether it asks to send this form. Ask the person.",
-  timeout: "The verification was solved, but checking whether the request asks to send this form took too long.",
+    "Nothing was solved or paid for: the request behind this task is too long to check whether it asks to send this form. Ask the person.",
+  timeout: "Nothing was solved or paid for: checking whether the request asks to send this form took too long.",
   unavailable:
-    "The verification was solved, but whether the request asks to send this form couldn't be checked right now.",
+    "Nothing was solved or paid for: whether the request asks to send this form couldn't be checked right now.",
+  unsure:
+    "Nothing was solved or paid for: it isn't clear enough that the request asks to send this form. Ask the person.",
+  invalid: "Nothing was solved or paid for: whether the request asks to send this form couldn't be decided.",
+  cancelled: "Automatic verification was cancelled or turned off for this attempt.",
+  undecided:
+    "The verification was solved, but no decision to send this form was recorded before it, so it wasn't used. Ask the person.",
 };
+
+/**
+ * A reCAPTCHA v3 send whose score or action didn't meet the policy: what the provider and the site did, in words the
+ * agent can pass on, then the same facts structured. No token, no user agent.
+ */
+function scoreText(row: CaptchaAttemptRow): string {
+  const score = row.descriptor.score;
+  const minimum = score?.minimum ?? row.minScore;
+  const why =
+    score?.actionMatched === false
+      ? "the site read the token as made for another action than this page's"
+      : `the site's score was ${typeof score?.value === "number" ? `${score.value}, ` : ""}below this site's minimum of ${minimum}`;
+  const facts = {
+    score: score?.value ?? null,
+    minimum,
+    action_matched: score?.actionMatched ?? null,
+    token_applied: !!row.appliedAt,
+    form_submitted: !!row.appliedAt,
+    further_attempts: 0,
+  };
+  return `The provider returned a token and ${row.appliedAt ? "the form was submitted once with it" : "it was not used"}, but ${why}. No further attempt was made: no new token was asked for and the form was not sent again. Tell your person plainly: the provider returned a token and it was submitted, the site's score or action didn't meet the policy, nothing more was tried, and they need to complete this step themselves. Verification: ${JSON.stringify(facts)}.`;
+}
 
 function manualText(row: CaptchaAttemptRow): Record<string, string> {
   const decided = row.errorClass?.startsWith("decision_") ? row.errorClass.slice("decision_".length) : null;
@@ -133,11 +165,13 @@ function manualText(row: CaptchaAttemptRow): Record<string, string> {
       "The verification was solved, but whether to send the form couldn't be decided automatically.")
     : row.errorClass === "form"
       ? "The browser couldn't send the page's form through the chosen control (it changed or can't be used)."
-      : row.errorClass === "verification_unclear"
-        ? "The page didn't clearly show whether the site accepted it."
-        : row.providerAttemptId && !row.appliedAt
-          ? "The browser couldn't put the verification into the page."
-          : null;
+      : row.errorClass === "score_unread"
+        ? "The form was sent once with the provider's token, but the page gave no verification score, so whether the site's score met this site's policy is unknown. Don't send the form again: tell your person, who checks the result and finishes this step."
+        : row.errorClass === "verification_unclear"
+          ? "The page didn't clearly show whether the site accepted it."
+          : row.providerAttemptId && !row.appliedAt
+            ? "The browser couldn't put the verification into the page."
+            : null;
   return text ? { manual_required: text } : {};
 }
 
@@ -223,12 +257,8 @@ export async function runCaptchaJob(deps: CaptchaJobDeps, attemptId: string, org
       "submit_unknown",
     ].includes(row.state)
   ) {
-    const cancelling: CaptchaRecoveryDeps = {
-      ...(await recoveryDeps(deps, row)),
-      // An artifact the cancellation finds solved is never sent on a site the operator blocked.
-      decide: async () => ({ outcome: "manual_required", reason: "cancelled" }),
-    };
-    row = await cancelCaptchaAttempt(cancelling, orgId, attemptId).catch(async () => {
+    // An artifact the cancellation finds solved is never sent on a site the operator blocked (`captchaSwitchedOff`).
+    row = await cancelCaptchaAttempt(await recoveryDeps(deps, row), orgId, attemptId).catch(async () => {
       const [manual] = await deps.db
         .update(captchaAttempts)
         .set({
@@ -275,7 +305,7 @@ export async function runCaptchaJob(deps: CaptchaJobDeps, attemptId: string, org
     });
   } else row = await advanceCaptchaAttempt(await recoveryDeps(deps, row), orgId, attemptId);
   if (row.state === "submitted") throw new BusyJobError("Verification provider is still working", retryInMs);
-  if ((row.state === "failed" || row.state === "expired") && deps.providerOrder(row.kind)[row.attemptOrdinal + 1]) {
+  if ((row.state === "failed" || row.state === "expired") && captchaProvidersOf(row, deps)[row.attemptOrdinal + 1]) {
     const next = await createCaptchaFallback(await recoveryDeps(deps, row), orgId, row.id);
     await enqueueCaptchaAttempt(deps.db, next);
     return;

@@ -46,6 +46,19 @@ test("a workspace admin can opt out; a member can read but not configure", async
   expect(policy?.enabled).toBe(false);
 });
 
+test("a minimum score saved below the floor doesn't block turning automatic verification off", async () => {
+  await t.db
+    .update(schema.captchaPolicies)
+    .set({ enabled: true, minimumScore: 0.5 })
+    .where(eq(schema.captchaPolicies.orgId, orgId));
+  const response = await owner(`/api/app/organizations/${orgId}/captcha`, {
+    method: "PUT",
+    json: { enabled: false },
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ enabled: false, minimumScore: 0.9 });
+});
+
 test("an unknown cancellation is a tenant-scoped not-found, never a success", async () => {
   const response = await owner(`/api/app/organizations/${orgId}/captcha/${crypto.randomUUID()}/cancel`, {
     method: "POST",

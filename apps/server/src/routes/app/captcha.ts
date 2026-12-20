@@ -145,7 +145,7 @@ export function captchaRoutes(deps: AppDeps) {
               db,
               solvers,
               providerOrder: deps.adapters.captchaRegistry?.providerOrder ?? (() => []),
-              // An artifact a cancellation finds solved is never sent.
+              // A cancellation never decides to send: an attempt it finds not yet decided stops before any provider.
               decide: async () => ({ outcome: "manual_required", reason: "cancelled" }),
               apply: (row, artifact, submit) =>
                 runner && row.machineId

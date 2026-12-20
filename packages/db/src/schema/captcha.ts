@@ -113,16 +113,26 @@ export const captchaAttempts = pgTable(
     reconciliationReviewedAt: timestamp({ withTimezone: true }),
     maximumChargeNanoUsd: bigint({ mode: "number" }).notNull().default(0),
     /**
-     * `form`: the runner's summary of the widget's form (no field values); `decision`: whether it was sent and through
-     * which control, with a bounded reason, never the instruction, Jev's raw answer, a token or a user agent;
-     * `submission`: what the target did after the one send (the runner's observation).
+     * `form`: the runner's summary of the widget's form (no field values); `decision`: whether it is sent and through
+     * which control (and the form's fingerprint it was made on), made before any provider is paid, with a bounded
+     * reason, never the instruction, Jev's raw answer, a token or a user agent; `providers`: the order its ordinals go
+     * through, fixed at its first attempt; `submission`: what the target did after the one send (the runner's
+     * observation); `score`: a reCAPTCHA v3 assessment the fresh read gave (null: not read).
      */
     descriptor: jsonb()
       .$type<{
         request?: { disclosures?: unknown };
         form?: unknown;
-        decision?: { outcome: "submit_once" | "manual_required"; reason?: string; control?: number | null; at: string };
+        decision?: {
+          outcome: "submit_once" | "manual_required";
+          reason?: string;
+          control?: number | null;
+          formFingerprint?: string;
+          at: string;
+        };
+        providers?: string[];
         submission?: "navigated" | "changed" | "unchanged";
+        score?: { value: number | null; minimum: number; actionMatched: boolean | null };
       }>()
       .notNull()
       .default({}),

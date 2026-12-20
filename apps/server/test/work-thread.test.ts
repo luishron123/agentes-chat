@@ -116,7 +116,16 @@ test("moving identical questions in two named chats never takes the primary DM o
   expect((await archive()).status).toBe(409);
 
   // One device brings the second card back. The other answers the first inside its thread.
+  const visit = async (root: string) => expect((await f.api(`/threads/${root}/read`, { json: {} })).status).toBe(204);
+  await visit(first.root);
+  await visit(second.root);
+  expect(await recentThreads(a.channelId)).toContain(first.root);
+  expect(await recentThreads(b.channelId)).toContain(second.root);
   await place(second.run.id, false);
+  await visit(second.root); // A late read from the other device must not revive the empty thread.
+  expect(await recentThreads(a.channelId)).toContain(first.root);
+  expect(await recentThreads(b.channelId)).toEqual([null]);
+  expect(await recentThreads(f.dm)).toEqual([null]);
   expect(await f.threadRoots(f.dm)).toEqual([]);
   expect(await f.threadRoots(a.channelId)).toEqual([first.root]);
   expect(await f.threadRoots(b.channelId)).toEqual([]);
@@ -141,6 +150,8 @@ test("moving identical questions in two named chats never takes the primary DM o
     expect((await f.rows(channelId)).filter((row) => row.meta.workEnd)).toMatchObject([{ body: text, threadId }]);
   }
   expect((await archive()).status).toBe(200);
+  expect(await recentThreads(a.channelId)).toEqual([]);
+  expect(await recentThreads(b.channelId)).toEqual([null]);
 }, 60_000);
 
 test("bringing back the only question leaves no empty thread and never removes a named discussion", async () => {

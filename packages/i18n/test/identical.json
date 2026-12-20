@@ -1,6 +1,9 @@
 {
   "app": {
     "pt-BR": [
+      "agentPage.work.brain.efforts.ultra",
+      "agentPage.work.brain.effortsLower.ultra",
+      "agentPage.work.brain.effortsLower.persistent",
       "connectors.store.apps",
       "call.page.chat",
       "agentPage.voice.looks.natural",
@@ -385,6 +388,9 @@
       "extensions.module.agy"
     ],
     "es": [
+      "agentPage.work.brain.efforts.ultra",
+      "agentPage.work.brain.effortsLower.ultra",
+      "agentPage.work.brain.effortsLower.persistent",
       "approval.planAsk.no",
       "call.page.chat",
       "agentPage.voice.looks.natural",
@@ -711,6 +717,11 @@
       "extensions.module.agy"
     ],
     "fr": [
+      "agentPage.work.brain.efforts.ultra",
+      "agentPage.work.brain.effortsLower.ultra",
+      "agentPage.work.brain.effortsLower.persistent",
+      "agentPage.work.brain.efforts.minimal",
+      "agentPage.work.brain.effortsLower.minimal",
       "connectors.store.suggestions",
       "call.page.chat",
       "call.page.agent",
@@ -1296,6 +1307,11 @@
       "extensions.module.agy"
     ],
     "de": [
+      "agentPage.work.brain.efforts.ultra",
+      "agentPage.work.brain.effortsLower.ultra",
+      "agentPage.work.brain.effortsLower.persistent",
+      "agentPage.work.brain.efforts.minimal",
+      "agentPage.work.brain.effortsLower.minimal",
       "connectors.store.apps",
       "call.page.chat",
       "call.page.agent",
@@ -1867,6 +1883,9 @@
       "extensions.server"
     ],
     "it": [
+      "agentPage.work.brain.efforts.ultra",
+      "agentPage.work.brain.effortsLower.ultra",
+      "agentPage.work.brain.effortsLower.persistent",
       "approval.planAsk.no",
       "call.page.chat",
       "artifacts.versionShort",
@@ -2319,6 +2338,9 @@
       "extensions.server"
     ],
     "nl": [
+      "agentPage.work.brain.efforts.ultra",
+      "agentPage.work.brain.effortsLower.ultra",
+      "agentPage.work.brain.effortsLower.persistent",
       "call.voice.camera",
       "call.camera.device",
       "call.camera.numbered",
@@ -3072,6 +3094,9 @@
       "extensions.server"
     ],
     "ja": [
+      "agentPage.work.brain.efforts.ultra",
+      "agentPage.work.brain.effortsLower.ultra",
+      "agentPage.work.brain.effortsLower.persistent",
       "artifacts.versionShort",
       "live.sheet.args.k",
       "live.sheet.args.x",
@@ -3269,6 +3294,9 @@
       "extensions.module.agy"
     ],
     "ko": [
+      "agentPage.work.brain.efforts.ultra",
+      "agentPage.work.brain.effortsLower.ultra",
+      "agentPage.work.brain.effortsLower.persistent",
       "artifacts.versionShort",
       "live.sheet.args.k",
       "live.sheet.args.x",
@@ -3460,6 +3488,9 @@
       "extensions.module.agy"
     ],
     "zh-Hans": [
+      "agentPage.work.brain.efforts.ultra",
+      "agentPage.work.brain.effortsLower.ultra",
+      "agentPage.work.brain.effortsLower.persistent",
       "artifacts.versionShort",
       "channel.tooLong.fileName",
       "devices.system.android",
@@ -3641,6 +3672,11 @@
       "extensions.module.agy"
     ],
     "id": [
+      "agentPage.work.brain.efforts.ultra",
+      "agentPage.work.brain.effortsLower.ultra",
+      "agentPage.work.brain.effortsLower.persistent",
+      "agentPage.work.brain.efforts.minimal",
+      "agentPage.work.brain.effortsLower.minimal",
       "call.page.chat",
       "artifacts.versionShort",
       "surface.approval.branch",
@@ -4011,6 +4047,9 @@
       "extensions.server"
     ],
     "tr": [
+      "agentPage.work.brain.efforts.ultra",
+      "agentPage.work.brain.effortsLower.ultra",
+      "agentPage.work.brain.effortsLower.persistent",
       "artifacts.versionShort",
       "surface.approval.pullRequest",
       "live.canvas.inspector.model",
@@ -4247,6 +4286,9 @@
       "extensions.module.agy"
     ],
     "pl": [
+      "agentPage.work.brain.efforts.ultra",
+      "agentPage.work.brain.effortsLower.ultra",
+      "agentPage.work.brain.effortsLower.persistent",
       "call.page.agent",
       "artifacts.versionShort",
       "surface.approval.pullRequest",
@@ -4610,6 +4652,9 @@
       "extensions.module.agy"
     ],
     "ru": [
+      "agentPage.work.brain.efforts.ultra",
+      "agentPage.work.brain.effortsLower.ultra",
+      "agentPage.work.brain.effortsLower.persistent",
       "artifacts.versionShort",
       "live.canvas.sizes.short.s",
       "live.canvas.sizes.short.m",

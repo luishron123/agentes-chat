@@ -1171,10 +1171,13 @@ export async function insertMessageWithRuns(
         select oq.id, oq.run_id, oq.created_at,
           (qr.work_id is null or oq.message_id = ${replyId}::uuid) as accepts_text,
           (oq.thread_id is not null and coalesce(cardinality(oq.choices), 0) = 0) as open_ended,
-          exists (select 1 from unnest(oq.choices) choice where lower(choice) = lower(btrim(${body}))
-            ${matchAddressedOption}) as matches_option
+          picked.matches_option
         from ${agentQuestions} oq
         join ${agentRuns} qr on qr.org_id = oq.org_id and qr.id = oq.run_id
+        cross join lateral (
+          select exists (select 1 from unnest(oq.choices) choice where lower(choice) = lower(btrim(${body}))
+            ${matchAddressedOption}) as matches_option
+        ) picked
         where oq.org_id = ${input.orgId}::uuid and oq.channel_id = ${input.channelId}::uuid
           and ${answers}::boolean and oq.status = 'open' and oq.expires_at > now()
           and (qr.work_id is null or exists (
@@ -1189,12 +1192,12 @@ export async function insertMessageWithRuns(
           and exists (select 1 from ${agents} qa where qa.id = oq.agent_id and ${audienceSql("qa", sql`${userId}::text`, inChannel)})
           and oq.thread_id is not distinct from ${threadId}::uuid
           and (oq.requested_for_user_id is null or oq.requested_for_user_id = ${userId})
-          -- In a channel's main timeline many talk at once: who it is for or who asked the agent answers it,
-          -- or whoever addresses it.
+          -- In a shared main timeline a new @agent request from a different person isn't an
+          -- answer. They can still reply to the question itself or name the agent and an option.
           and (${threadId}::uuid is not null or oq.requested_for_user_id = ${userId}
             or not exists (select 1 from ${channels} c where c.id = ${input.channelId}::uuid and c.kind = 'channel')
-            -- Named: a mention of everyone is no answer to whatever each agent asked.
-            or oq.agent_id in (select id from named)
+            or oq.message_id = ${replyId}::uuid
+            or (picked.matches_option and oq.agent_id in (select id from named))
             or exists (select 1 from ${messages} tm where tm.org_id = oq.org_id
               and tm.id = qr.trigger_message_id and tm.author_user_id = ${userId}))
       ), answered as (

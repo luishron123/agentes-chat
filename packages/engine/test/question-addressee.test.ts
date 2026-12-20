@@ -234,8 +234,36 @@ describe("a question that doesn't say who it is for", () => {
   test("it names two people, or nobody: anyone here answers, as ever", async () => {
     const { bia } = await setupRoom();
     await say(bia.id, ask({ question: "Bia e ana, qual foi o combinado?" }));
-    await say(f.owner.id, ask({ question: "Qual ambiente?" }));
+    const next = await say(f.owner.id, ask({ question: "Qual ambiente?" }));
+    expect(next.meta.answersQuestionId).toBeUndefined();
     expect((await questions()).map((q) => q.requestedForUserId)).toEqual([null, null]);
+    expect((await questions()).map((q) => q.status)).toEqual(["open", "open"]);
+  });
+
+  test("another person can quote the room's question and answer once without a mention", async () => {
+    const { bia } = await setupRoom();
+    await say(f.owner.id, ask({ question: "Qual foi o combinado?" }));
+    const [q] = await questions();
+    if (!q?.messageId) throw new Error("Missing question card");
+    const answer = await postPersonMessage(deps(), bia.id, f.org.id, f.general.id, {
+      body: "Na sexta",
+      replyTo: q.messageId,
+    });
+    await drainOutbox(f.db, f.handlers);
+    expect(answer.meta.answersQuestionId).toBe(q.id);
+    expect(await questions()).toMatchObject([{ id: q.id, status: "answered", answeredByUserId: bia.id }]);
+    expect(await f.db.select().from(schema.agentRuns)).toHaveLength(1);
+  });
+
+  test("a named option addresses a shared question without creating a duplicate run", async () => {
+    const { bia } = await setupRoom();
+    await say(f.owner.id, ask({ question: "Qual ambiente?", choices: ["teste", "produção"] }));
+    const [q] = await questions();
+    const answer = await say(bia.id, "@dev teste");
+    expect(q?.requestedForUserId).toBeNull();
+    expect(answer.meta.answersQuestionId).toBe(q?.id);
+    expect(await questions()).toMatchObject([{ status: "answered", answeredByUserId: bia.id }]);
+    expect(await f.db.select().from(schema.agentRuns)).toHaveLength(1);
   });
 
   test("it names who just wrote here: they are who it replies to, even with someone else behind the run", async () => {

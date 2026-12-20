@@ -72,6 +72,7 @@ import { useLatest, useTurnEndTap } from "./screen/hooks";
 import { useSettled } from "./screen/opening";
 import { ChannelGreeting, DockGestureArea, DockRoom, OpeningMark, ReadMark } from "./screen/parts";
 import { firstListFrame, initialListFrame } from "./screen/reach";
+import { threadPageLoading } from "./screen/rows";
 import { useChatData } from "./screen/useChatData";
 import { useChatRows, useRowReceipts } from "./screen/useChatRows";
 import { useChatSend } from "./screen/useChatSend";
@@ -559,10 +560,7 @@ function Chat({
         })
       : null;
   const connectInline = banner === null;
-  // A thread opens on its root the channel holds (`isPlaceholderData`) when it has no replies to wait for.
-  const loading = isThread
-    ? threadMessages.isLoading || (threadMessages.isPlaceholderData && (thread.data?.replyCount ?? 1) > 0)
-    : top.isLoading;
+  const loading = isThread ? threadPageLoading(threadMessages, thread.data?.replyCount, focusId) : top.isLoading;
 
   // ── Asking for notifications where it makes sense ──
   // Right after an agent says it will take a while (a long work it is still on, ADR 0121), once, under that

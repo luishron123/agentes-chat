@@ -609,6 +609,7 @@ import {
   WORK_LIMITS,
   wakeQueuedRun,
   workEligible,
+  workHomeThreadOf,
   workQueued,
   workQueueWaitId,
   workTopic,
@@ -8187,6 +8188,31 @@ async function executeRunInner(
       const work = await workDone(t);
       const checker = turnEndJudge();
       const relayed = channelRow?.kind === "task" && Boolean(await asksThroughAsker(db, run).catch(() => null));
+      // A verbatim repeat can also be a closing note or the status of a check that already succeeded.
+      // In those cases keep the ordinary follow-through rules, including the guard against retrying
+      // the same call. Silence, a failed command and a returned consultation never use this shortcut.
+      const repeatedStatus = async () => {
+        if (!repeatsLastPost(said) || triggerNotice || own.some((c) => c.result?.isError)) return false;
+        if ((t.executedCalls ?? 0) > work && work <= (state.executedAtNudge ?? 0)) return true;
+        if (t.executedCalls || t.saidNow?.length) return false;
+        if (saysNeedsNothing(said)) return true;
+        // A job in a thread can also be mentioned in its parent. Only a literal reference to its
+        // title in the same conversation can explain that status, never another job of this agent.
+        const phrase = (s: string) =>
+          ` ${s
+            .normalize("NFKC")
+            .toLowerCase()
+            .replace(/[^\p{L}\p{N}]+/gu, " ")
+            .trim()} `;
+        const line = phrase(said);
+        const active = await liveWorksHere(db, run).catch(() => []);
+        return active.some((job) => {
+          if (job.requestedByUserId && job.requestedByUserId !== triggerMessage?.authorUserId) return false;
+          if (workHomeThreadOf(job) !== replyThreadId || !job.title) return false;
+          const title = phrase(job.title);
+          return title.trim().length > 0 && line.includes(title);
+        });
+      };
       // A public promise increments postedCount, as does an actual delivery. Only the former still
       // owes a result. A delivered file, report or new message stands on its own.
       const promiseOwed =
@@ -8199,7 +8225,8 @@ async function executeRunInner(
         !betweenAgents &&
         !run.workId &&
         !run.background &&
-        !callAsk;
+        !callAsk &&
+        !(await repeatedStatus());
       let decision = await decideTurnEnd({
         state,
         kind: betweenAgents ? "agents_dm" : "conversation",

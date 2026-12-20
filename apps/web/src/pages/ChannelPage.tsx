@@ -194,7 +194,7 @@ import { can, leavesChannel, makesAgents, managesChannel, setsAutoReply } from "
 import { modelStandInText } from "@agenteschat/client/lib/plan-usage";
 import { draftQuotes, forgetQuotes, insertQuote, MAX_QUOTES, rememberQuote } from "@agenteschat/client/lib/quotes";
 import { reachOf } from "@agenteschat/client/lib/reach";
-import { localMeta, replyOf } from "@agenteschat/client/lib/reply";
+import { localMeta, outsideQuotesOf, replyOf } from "@agenteschat/client/lib/reply";
 import { isRightHand } from "@agenteschat/client/lib/right-hand";
 import {
   isReminderMessage,
@@ -820,6 +820,15 @@ function QuotedMessage({ reply }: { reply: ReplyRef }) {
   // A quoted GIF or sticker has no words: its word stands for it (ADR 0091).
   const excerpt = quoteText(t, reply);
   if (reply.deleted) return <span className="msg-quote msg-quote--gone">{t("channel.quoteGone")}</span>;
+  // Someone else's post from an outside surface (`outsideQuotesOf`): no message of ours to open.
+  if (!reply.messageId) {
+    return (
+      <span className="msg-quote msg-quote--outside">
+        <span className="msg-quote__who">@{name}</span>
+        <span className="msg-quote__excerpt">{excerpt}</span>
+      </span>
+    );
+  }
   return (
     <button
       type="button"
@@ -5707,6 +5716,7 @@ export const TimelineMessage = memo(function TimelineMessage({
   const replyRun = mediaAfter ? null : m.agentRunId;
   // "Responder": the message this one quotes.
   const quoted = useMemo(() => replyOf(m.meta) ?? replyContext ?? null, [m.meta, replyContext]);
+  const outside = useMemo(() => outsideQuotesOf(m.meta), [m.meta]);
   // About part of a live file (ADR 0199): its line in the same place, opening that part in the file.
   const liveRef = useMemo(() => messageLiveRef(m), [m]);
   // A mission's cards (ADR 0029): the plan, a decision, a review; a report says where it ran.
@@ -5994,9 +6004,13 @@ export const TimelineMessage = memo(function TimelineMessage({
         bare={waiting || (!bodyShown && !voiceInBubble)}
         bubbleTail={changes.length > 0 || laterBubble}
         quote={
-          quoted || liveRef ? (
+          quoted || liveRef || outside.length > 0 ? (
             <>
               {quoted && <QuotedMessage reply={quoted} />}
+              {outside.map((post, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: the posts are fixed with the message, in order
+                <QuotedMessage key={i} reply={post} />
+              ))}
               {liveRef && <LiveRefLine liveRef={liveRef} />}
             </>
           ) : undefined

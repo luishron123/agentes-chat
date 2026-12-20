@@ -62,7 +62,7 @@ import { isTalkerReply, routineReportText, talkerWaited } from "@agenteschat/cli
 import { modelStandInText } from "@agenteschat/client/lib/plan-usage";
 import { messageProposalCards } from "@agenteschat/client/lib/proposals";
 import { reachHandoffs, reachOf } from "@agenteschat/client/lib/reach";
-import { replyOf } from "@agenteschat/client/lib/reply";
+import { outsideQuotesOf, replyOf } from "@agenteschat/client/lib/reply";
 import {
   isReminderMessage,
   leadingMention,
@@ -649,7 +649,9 @@ function RowBody({
   const nameColor = roleColor ? nameInk(roleColor as AgentColorName, scheme === "dark") : undefined;
   const voiceColor = bubbled && isAgent ? nameInk(color, scheme === "dark") : nameColor;
   const solidInk = bubbled ? bubbleInk(look.tone, c) : undefined;
-  const quote = replyOf(meta);
+  // ponytail: a message from an outside surface shows the first post it replied to or quoted (`outsideQuotesOf`) in
+  // the reply's place, the web all of them. Several lines here once a surface sends more than one.
+  const quote = replyOf(meta) ?? outsideQuotesOf(meta)[0] ?? null;
   // The picture and caption meet at the speaker's side. Replies still lead with what they answer.
   const captioned =
     bubbled &&

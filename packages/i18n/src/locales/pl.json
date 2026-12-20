@@ -2973,6 +2973,20 @@
       "unlinkTextShared": "{{assistant}} przestanie ci tam odpowiadać dla tego konta. Drugie konto połączone z tym samym nadawcą pozostaje połączone.",
       "unlinked": "{{surface}} rozłączony"
     },
+    "app": {
+      "consent": "Gdy wspomnisz nasze konto we wpisie w {{surface}}, {{assistant}} z agentes.chat odbierze go tutaj i zadziała w twojej przestrzeni roboczej. Odpowiedzi zostają w agentes.chat. W {{surface}} nasze konto odpowiada na twój wpis tylko krótką linijką, że go odebrało, nigdy niczym z twojej przestrzeni roboczej.",
+      "title": "Napisz do {{assistant}} z {{surface}}",
+      "stepOpen": "Otwórz stronę i zaloguj się przez {{surface}}",
+      "stepSignIn": "Pozwól jej odczytać twoją nazwę w {{surface}}",
+      "stepSignInText": "To przejdzie dalej samo, gdy się zalogujesz.",
+      "stepConfirm": "Sprawdź konto i potwierdź tutaj",
+      "sentBy": "To konto zalogowało się twoim kodem",
+      "doneText": "Wspomnij nasze konto we wpisie w {{surface}}, a {{assistant}} zajmie się resztą.",
+      "hint": "{{assistant}} odbiera tutaj wpisy, które wspominają nasze konto w {{surface}}. Odpowiedzi zostają w agentes.chat.",
+      "none": "{{assistant}} może przyjmować prośby z twoich wpisów w {{surface}}",
+      "pending": "Konto czeka na twoje potwierdzenie",
+      "unlinkText": "{{assistant}} przestanie odbierać twoje wpisy w {{surface}}. Możesz połączyć ponownie w każdej chwili."
+    },
     "workspace": {
       "title": "Odpowiada w",
       "hint": "W {{surface}} rozmawiasz z jedną przestrzenią roboczą naraz.",

@@ -2708,6 +2708,20 @@
       "unlinkTextShared": "{{assistant}}将不再在那里为这个账号回复你。关联到同一发送者的另一个账号仍保持关联。",
       "unlinked": "已取消关联{{surface}}"
     },
+    "app": {
+      "consent": "当你在{{surface}}的帖子中提到我们的账号时，agentes.chat 的{{assistant}}会在这里收到它，并在你的工作区中处理。回复会留在 agentes.chat。在{{surface}}上，我们的账号只会用一句简短的话回复你的帖子，表示已收到，绝不会包含你工作区里的任何内容。",
+      "title": "从{{surface}}联系{{assistant}}",
+      "stepOpen": "打开页面并用{{surface}}登录",
+      "stepSignIn": "允许它读取你在{{surface}}上的名字",
+      "stepSignInText": "你一登录，就会自动进入下一步。",
+      "stepConfirm": "核对账号并在这里确认",
+      "sentBy": "这个账号用你的代码登录了",
+      "doneText": "在{{surface}}的帖子中提到我们的账号，其余的交给{{assistant}}。",
+      "hint": "在{{surface}}上提到我们账号的帖子，{{assistant}}会在这里收到。回复会留在 agentes.chat。",
+      "none": "{{assistant}}可以接收你在{{surface}}帖子中的请求",
+      "pending": "有一个账号在等你确认",
+      "unlinkText": "{{assistant}}将不再接收你在{{surface}}上的帖子。你随时可以重新关联。"
+    },
     "workspace": {
       "title": "回复所在的工作区",
       "hint": "在 {{surface}} 中，你一次只与一个工作区对话。",

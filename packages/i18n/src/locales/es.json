@@ -2884,6 +2884,20 @@
       "unlinkTextShared": "{{assistant}} deja de responderte allí para esta cuenta. La otra cuenta vinculada al mismo remitente sigue vinculada.",
       "unlinked": "{{surface}} desvinculado"
     },
+    "app": {
+      "consent": "Cuando mencionas nuestra cuenta en una publicación en {{surface}}, {{assistant}} de agentes.chat la recibe aquí y actúa en tu espacio de trabajo. Sus respuestas se quedan en agentes.chat. En {{surface}} nuestra cuenta solo responde a tu publicación con una línea corta diciendo que la recibió, nunca con nada de tu espacio de trabajo.",
+      "title": "Habla con {{assistant}} desde {{surface}}",
+      "stepOpen": "Abre la página e inicia sesión con {{surface}}",
+      "stepSignIn": "Permite que lea tu nombre en {{surface}}",
+      "stepSignInText": "Esto avanza solo cuando inicies sesión.",
+      "stepConfirm": "Revisa la cuenta y confirma aquí",
+      "sentBy": "Esta cuenta inició sesión con tu código",
+      "doneText": "Menciona nuestra cuenta en una publicación en {{surface}} y {{assistant}} se encarga del resto.",
+      "hint": "{{assistant}} recibe aquí las publicaciones que mencionan nuestra cuenta en {{surface}}. Sus respuestas se quedan en agentes.chat.",
+      "none": "{{assistant}} puede recibir pedidos de tus publicaciones en {{surface}}",
+      "pending": "Una cuenta espera tu confirmación",
+      "unlinkText": "{{assistant}} deja de recibir tus publicaciones en {{surface}}. Puedes vincularlo de nuevo cuando quieras."
+    },
     "workspace": {
       "title": "Responde en",
       "hint": "En {{surface}} hablas con un espacio de trabajo a la vez.",

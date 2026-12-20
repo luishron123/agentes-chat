@@ -3443,6 +3443,8 @@ export const featureKeysPtBR = {
     codeText: "Envie a mensagem que abre lá e depois volte aqui.",
     openFailed: "Não deu para abrir o {{surface}} neste celular. Envie o código abaixo para ele.",
     orType: "Ou envie este código lá",
+    appCodeText: "Entre com o {{surface}} na página que abrir e depois volte aqui.",
+    appOpenFailed: "Não deu para abrir a página neste celular. Tente de novo ou vincule pelo computador.",
   },
   arrival: {
     ai: {

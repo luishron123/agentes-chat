@@ -2884,6 +2884,20 @@
       "unlinkTextShared": "{{assistant}} smette di risponderti lì per questo account. L'altro account collegato allo stesso mittente resta collegato.",
       "unlinked": "{{surface}} scollegato"
     },
+    "app": {
+      "consent": "Quando menzioni il nostro account in un post su {{surface}}, {{assistant}} di agentes.chat lo riceve qui e agisce nel tuo spazio di lavoro. Le risposte restano su agentes.chat. Su {{surface}} il nostro account risponde al tuo post solo con una breve riga per dire che l'ha ricevuto, mai con qualcosa del tuo spazio di lavoro.",
+      "title": "Raggiungi {{assistant}} da {{surface}}",
+      "stepOpen": "Apri la pagina e accedi con {{surface}}",
+      "stepSignIn": "Consentile di leggere il tuo nome su {{surface}}",
+      "stepSignInText": "Si va avanti da solo appena hai fatto l'accesso.",
+      "stepConfirm": "Controlla l'account e conferma qui",
+      "sentBy": "Questo account ha fatto l'accesso con il tuo codice",
+      "doneText": "Menziona il nostro account in un post su {{surface}} e {{assistant}} si occupa del resto.",
+      "hint": "{{assistant}} riceve qui i post che menzionano il nostro account su {{surface}}. Le risposte restano su agentes.chat.",
+      "none": "{{assistant}} può ricevere richieste dai tuoi post su {{surface}}",
+      "pending": "Un account aspetta la tua conferma",
+      "unlinkText": "{{assistant}} smette di ricevere i tuoi post su {{surface}}. Puoi collegarlo di nuovo quando vuoi."
+    },
     "workspace": {
       "title": "Risponde in",
       "hint": "Su {{surface}} parli con uno spazio di lavoro alla volta.",

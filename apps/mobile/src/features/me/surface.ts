@@ -5,6 +5,7 @@ import {
   hourLabel,
   RENEW_BEFORE_MS,
   type SurfaceRow,
+  surfaceEntryOf,
   surfaceMarkUrl,
   surfaceViaName,
 } from "@agenteschat/client/lib/surface-links";
@@ -63,8 +64,9 @@ export function surfaceRowText(
   t: TFunction,
   row: Exclude<SurfaceRow, { kind: "hidden" }>,
   assistant: string | null,
+  chat = true,
 ): { sub?: string; below?: string; hint?: string; value?: string } {
-  if (row.kind === "pending") return { sub: t("surface.row.pending") };
+  if (row.kind === "pending") return { sub: t(chat ? "surface.row.pending" : "surface.app.pending") };
   if (row.kind === "active") {
     const { display, profileName } = row.link;
     return {
@@ -73,7 +75,11 @@ export function surfaceRowText(
       value: t("mobile.surface.on"),
     };
   }
-  return { ...(assistant ? { hint: t("surface.row.none", { assistant }) } : {}), value: t("surface.row.link") };
+  const none = chat ? "surface.row.none" : "surface.app.none";
+  return {
+    ...(assistant ? { hint: t(none, { assistant, surface: row.surface }) } : {}),
+    value: t("surface.row.link"),
+  };
 }
 
 /**
@@ -99,7 +105,7 @@ export function surfaceTagText(
 ): { label: string; hint: string; mark: string | null } | null {
   const via = surfaceVia(meta);
   if (!via) return null;
-  const surface = surfaceViaName(via.surface, data?.surface?.name, locale);
+  const surface = surfaceViaName(via.surface, surfaceEntryOf(data, via.surface)?.surface?.name, locale);
   return via.forwarded
     ? { label: t("surface.forwarded", { surface }), hint: t("surface.forwardedTip", { person, surface }), mark: null }
     : {

@@ -3576,7 +3576,9 @@
     "on": "Włączone",
     "codeText": "Wyślij wiadomość, która się tam otworzy, a potem wróć tutaj.",
     "openFailed": "Nie udało się otworzyć {{surface}} na tym telefonie. Zamiast tego wyślij tam kod poniżej.",
-    "orType": "Albo wyślij tam ten kod"
+    "orType": "Albo wyślij tam ten kod",
+    "appCodeText": "Zaloguj się przez {{surface}} na stronie, która się otworzy, a potem wróć tutaj.",
+    "appOpenFailed": "Nie udało się otworzyć strony na tym telefonie. Spróbuj ponownie albo połącz z komputera."
   },
   "arrival": {
     "ai": {

@@ -103,7 +103,7 @@ describe("the row in Notificações", () => {
     expect(src).toContain('hint: { name: t("common.about", { label: row.surface }), text: text.hint }');
     expect(src).toContain("confirmAction({");
     const page = readFileSync(join(import.meta.dir, "../../src/features/me/PreferencePages.tsx"), "utf8");
-    expect(page).toContain("<SurfaceLinkRow />");
+    expect(page).toContain("<SurfaceLinkRows />");
   });
 
   test("unlink says the web's words, naming the right hand", async () => {
@@ -114,7 +114,7 @@ describe("the row in Notificações", () => {
     );
     const src = readFileSync(join(import.meta.dir, "../../src/features/me/SurfaceLink.tsx"), "utf8");
     expect(src).toContain(
-      'rightHandSays(t, link.shared ? "surface.row.unlinkTextShared" : "surface.row.unlinkText", assistant)',
+      '!chat ? "surface.app.unlinkText" : link.shared ? "surface.row.unlinkTextShared" : "surface.row.unlinkText",',
     );
   });
 });
@@ -153,7 +153,7 @@ describe("the sheet", () => {
 
   test("the consent line sits directly above Confirm, in the recorded words", async () => {
     const src = readFileSync(join(import.meta.dir, "../../src/features/me/SurfaceLink.tsx"), "utf8");
-    const consent = src.indexOf('rightHandSays(t, "surface.link.consent"');
+    const consent = src.indexOf('rightHandSays(t, chat ? "surface.link.consent"');
     const confirm = src.indexOf('label={t("surface.link.confirm")}');
     expect(consent).toBeGreaterThan(0);
     expect(confirm).toBeGreaterThan(consent);
@@ -193,7 +193,7 @@ describe("the sheet", () => {
   test("a link confirmed on another device while the sheet is open ends it as linked", () => {
     const src = readFileSync(join(import.meta.dir, "../../src/features/me/SurfaceLink.tsx"), "utf8");
     expect(src).toContain("const done = linked ?? (before && newlyLinked(data, before));");
-    expect(src).toMatch(/<LinkSteps\s+row=\{row\}\s+linked=\{done\}/);
+    expect(src).toMatch(/<LinkSteps\s+entry=\{entry\}\s+row=\{row\}\s+linked=\{done\}/);
   });
 
   test("Not me drops the refused sender from the cache before the fresh code, so it never flashes back", () => {
@@ -223,7 +223,7 @@ describe("the sheet", () => {
     expect(linkRanOut(pending, NOW)).toBe(false);
     expect(linkRanOut(link({ expiresAt: null }), later)).toBe(false);
     const src = readFileSync(join(import.meta.dir, "../../src/features/me/SurfaceLink.tsx"), "utf8");
-    expect(src).toContain("surfaceRowOf(links.data, now)");
+    expect(src).toContain("surfaceRowOf(entry, now)");
     expect(src).toContain('setError(t("errors.surface.linkGone"))');
     const t = await translator("en");
     expect(t("errors.surface.linkGone")).toContain("Make a new code");

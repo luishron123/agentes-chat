@@ -918,7 +918,9 @@ export async function insertMessageWithRuns(
   const attached = input.meta?.artifacts;
   const files = Array.isArray(attached) && attached.length > 0;
   const media = mediaOf(input.meta);
-  if (body === "" && !files && !media) throw new ValidationError("Message is empty");
+  // A surface post that only pointed at another post (a bare mention under it) carries that post as its content.
+  const shared = Array.isArray(input.meta?.outsideContext) && input.meta.outsideContext.length > 0;
+  if (body === "" && !files && !media && !shared) throw new ValidationError("Message is empty");
   // A GIF or a sticker alone is like a reaction (ADR 0091 §1): it routes to nobody, starts no run, reaches no run in
   // progress (nor answers its question), suggests nothing in a mission and reopens no thread. Agents read it in the
   // conversation later. Nothing to search in it either.

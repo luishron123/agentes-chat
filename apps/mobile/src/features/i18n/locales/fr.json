@@ -3425,7 +3425,9 @@
     "on": "Activé",
     "codeText": "Envoyez le message qui s'ouvre là-bas, puis revenez ici.",
     "openFailed": "Impossible d'ouvrir {{surface}} sur ce téléphone. Envoyez-lui plutôt le code ci-dessous.",
-    "orType": "Ou envoyez ce code là-bas"
+    "orType": "Ou envoyez ce code là-bas",
+    "appCodeText": "Connectez-vous avec {{surface}} sur la page qui s'ouvre, puis revenez ici.",
+    "appOpenFailed": "Impossible d'ouvrir la page sur ce téléphone. Réessayez, ou liez-le depuis un ordinateur."
   },
   "arrival": {
     "ai": {

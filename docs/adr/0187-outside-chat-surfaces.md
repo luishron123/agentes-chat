@@ -1,6 +1,6 @@
 # 0187. Outside chat surfaces: a bridge that lets a separate service carry a person's conversation with the right hand
 
-- Status: Accepted
+- Status: Accepted (several surfaces per server, and surfaces whose replies stay in the app: ADR 0322)
 - Date: 2026-11-16
 - Extends: ADR 0002 (nothing private runs in the server process), ADR 0056 (the operator API's listener; hooks are pulled), ADR 0117 (outside content), ADR 0119 (`meta.via`), ADR 0177 (the right hand acts first)
 - Code: config `packages/config/src/schema.ts` (`SURFACE_BRIDGE_TOKEN`, `SURFACE_NAME`, `SURFACE_OPEN_URL`,
@@ -39,7 +39,8 @@ the `notifications.message` job runs once for every message a run posts; `meta.v
   once: opens a chat with the surface's account with a text typed in) are required with it; `SURFACE_ONLY` (emails)
   limits linking to some accounts while the operator tests. Unset: no route below answers, nothing is written, no row
   shows in the apps, and the right hand never hears of a surface. One surface per server; its id in rows is the
-  lower-cased name.
+  lower-cased name. *Amended by ADR 0322:* `SURFACES` adds more surfaces, each with its own token, and at most one of
+  them (`SURFACE_*` counted) is read on the surface itself.
 - The routes live under `/api/surface/v1` on the operator listener (`OPERATOR_API_PORT`, never published), which now
   starts when either `OPERATOR_API_TOKEN` or `SURFACE_BRIDGE_TOKEN` is set. Each token opens only its own prefix.
   Bearer, constant-time compare, versioned, with a committed OpenAPI document (ADR 0056 §3).

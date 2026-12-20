@@ -3664,6 +3664,9 @@ export const featureKeysEn = {
     codeText: "Send the message that opens there, then come back here.",
     openFailed: "Couldn't open {{surface}} on this phone. Send it the code below instead.",
     orType: "Or send this code there",
+    /** For a surface whose replies stay in the app (ADR 0322): its page takes the code, never typed. */
+    appCodeText: "Sign in with {{surface}} on the page that opens, then come back here.",
+    appOpenFailed: "Couldn't open the page on this phone. Try again, or link from a computer.",
   },
   /**
    * The welcome on the phone right after arriving in a workspace (ADR 0264's addendum): the AI, the photo with the

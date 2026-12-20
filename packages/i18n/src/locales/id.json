@@ -2708,6 +2708,20 @@
       "unlinkTextShared": "{{assistant}} berhenti menjawabmu di sana untuk akun ini. Akun lain yang tertaut ke pengirim yang sama tetap tertaut.",
       "unlinked": "Tautan {{surface}} dilepas"
     },
+    "app": {
+      "consent": "Saat kamu menyebut akun kami di postingan di {{surface}}, {{assistant}} dari agentes.chat menerimanya di sini dan bertindak di ruang kerjamu. Jawabannya tetap di agentes.chat. Di {{surface}}, akun kami hanya membalas postinganmu dengan satu baris singkat bahwa sudah diterima, tidak pernah dengan apa pun dari ruang kerjamu.",
+      "title": "Hubungi {{assistant}} dari {{surface}}",
+      "stepOpen": "Buka halamannya dan masuk dengan {{surface}}",
+      "stepSignIn": "Izinkan halaman itu membaca namamu di {{surface}}",
+      "stepSignInText": "Ini lanjut sendiri begitu kamu masuk.",
+      "stepConfirm": "Periksa akunnya dan konfirmasi di sini",
+      "sentBy": "Akun ini masuk dengan kodemu",
+      "doneText": "Sebut akun kami di postingan di {{surface}}, dan {{assistant}} akan mengurus sisanya.",
+      "hint": "{{assistant}} menerima di sini postingan yang menyebut akun kami di {{surface}}. Jawabannya tetap di agentes.chat.",
+      "none": "{{assistant}} bisa menerima permintaan dari postinganmu di {{surface}}",
+      "pending": "Sebuah akun menunggu konfirmasimu",
+      "unlinkText": "{{assistant}} berhenti menerima postinganmu di {{surface}}. Kamu bisa menautkannya lagi kapan saja."
+    },
     "workspace": {
       "title": "Menjawab di",
       "hint": "Di {{surface}} kamu berbicara dengan satu ruang kerja dalam satu waktu.",

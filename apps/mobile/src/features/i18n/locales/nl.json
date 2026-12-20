@@ -3294,7 +3294,9 @@
     "on": "Aan",
     "codeText": "Stuur het bericht dat daar opent en kom dan hier terug.",
     "openFailed": "{{surface}} kon niet openen op deze telefoon. Stuur de code hieronder er zelf heen.",
-    "orType": "Of stuur deze code daar"
+    "orType": "Of stuur deze code daar",
+    "appCodeText": "Log in met {{surface}} op de pagina die opent en kom dan hier terug.",
+    "appOpenFailed": "De pagina kon niet openen op deze telefoon. Probeer het opnieuw of koppel via een computer."
   },
   "arrival": {
     "ai": {

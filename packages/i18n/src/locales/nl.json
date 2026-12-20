@@ -2796,6 +2796,20 @@
       "unlinkTextShared": "{{assistant}} antwoordt je daar niet meer voor dit account. Het andere account dat aan dezelfde afzender is gekoppeld, blijft gekoppeld.",
       "unlinked": "{{surface}} ontkoppeld"
     },
+    "app": {
+      "consent": "Als je ons account noemt in een bericht op {{surface}}, krijgt {{assistant}} van agentes.chat het hier en handelt in je werkruimte. De antwoorden blijven in agentes.chat. Op {{surface}} reageert ons account alleen met een korte regel dat het is ontvangen, nooit met iets uit je werkruimte.",
+      "title": "Bereik {{assistant}} via {{surface}}",
+      "stepOpen": "Open de pagina en log in met {{surface}}",
+      "stepSignIn": "Sta toe dat die je naam op {{surface}} leest",
+      "stepSignInText": "Dit gaat vanzelf verder zodra je bent ingelogd.",
+      "stepConfirm": "Controleer het account en bevestig hier",
+      "sentBy": "Dit account logde in met je code",
+      "doneText": "Noem ons account in een bericht op {{surface}} en {{assistant}} doet de rest.",
+      "hint": "{{assistant}} krijgt hier de berichten die ons account op {{surface}} noemen. De antwoorden blijven in agentes.chat.",
+      "none": "{{assistant}} kan verzoeken uit je berichten op {{surface}} aannemen",
+      "pending": "Een account wacht op je bevestiging",
+      "unlinkText": "{{assistant}} krijgt je berichten op {{surface}} niet meer. Je kunt het altijd opnieuw koppelen."
+    },
     "workspace": {
       "title": "Antwoordt in",
       "hint": "In {{surface}} praat je met één werkruimte tegelijk.",

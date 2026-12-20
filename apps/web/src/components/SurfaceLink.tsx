@@ -23,8 +23,11 @@ import {
   NUDGE_AFTER_HOURS,
   newlyLinked,
   RENEW_BEFORE_MS,
+  type SurfaceEntry,
+  surfaceEntryOf,
   surfaceMarkUrl,
   surfaceRowOf,
+  surfacesOf,
   surfaceWorkspaceChoice,
   surfaceWorkspacesOf,
 } from "@agenteschat/client/lib/surface-links";
@@ -104,22 +107,34 @@ function useAssistantName(orgId: string): string | null | undefined {
   return agents ? rightHandName(agents) : undefined;
 }
 
+/** Settings › Notifications › Where they arrive: one row per surface the server bridges (ADR 0187, ADR 0322). */
+export function SurfacePrefRows() {
+  const links = useSurfaceLinks();
+  return surfacesOf(links.data).map((entry) => <SurfacePrefRow key={entry.id} entry={entry} />);
+}
+
 /**
- * Settings › Notifications › Where they arrive (ADR 0187): the outside chat surface, only for an account the server
- * lets link it. None: Link. A sender waiting on the person's confirm: the line opens the dialog at that step. Linked:
- * the sender as the surface shows it, with the workspace that answers there (for someone in several) and Unlink.
+ * One outside chat surface, only for an account the server lets link it. None: Link. A sender waiting on the person's
+ * confirm: the line opens the dialog at that step. Linked: the sender as the surface shows it, with the workspace that
+ * answers there (for someone in several) and Unlink. A surface whose replies stay in the app (`reply: "app"`) says so
+ * in its own words and has no unread reminder.
  */
-export function SurfacePrefRow() {
+function SurfacePrefRow({ entry }: { entry: SurfaceEntry }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const links = useSurfaceLinks();
   const remove = useRemoveSurfaceLink();
   const { org } = useOrg();
   const assistant = useAssistantName(org.id) ?? null;
-  const [open, setOpen] = useOpenParam("link");
+  const chat = entry.reply === "chat";
+  // The emailed links (`?link=1`, `?link=asked`) are the chat surface's: only it is asked for from its own chat.
+  const [param, setParam] = useOpenParam("link");
+  const [appOpen, setAppOpen] = useState(false);
+  const open = chat ? param : appOpen ? "1" : null;
+  const setOpen = chat ? setParam : (value: number | null) => setAppOpen(value !== null);
   const [unlinking, setUnlinking] = useState<SurfaceLink | null>(null);
-  const row = surfaceRowOf(links.data);
+  const row = surfaceRowOf(entry);
   if (row.kind === "hidden") return null;
+  const rowId = chat ? "notice-surface" : `notice-surface-${entry.id.replace(/[^\w-]+/g, "-")}`;
   const { surface } = row;
   const sender =
     row.kind === "active"
@@ -129,19 +144,19 @@ export function SurfacePrefRow() {
   return (
     <>
       <SettingRow
-        id="notice-surface"
+        id={rowId}
         lead={<SurfaceMark name={surface} />}
         title={surface}
         hint={
           row.kind === "active"
-            ? rightHandSays(t, "surface.row.hint", assistant, { surface })
+            ? rightHandSays(t, chat ? "surface.row.hint" : "surface.app.hint", assistant, { surface })
             : row.kind === "none"
-              ? rightHandSays(t, "surface.row.none", assistant)
+              ? rightHandSays(t, chat ? "surface.row.none" : "surface.app.none", assistant, { surface })
               : undefined
         }
         status={
           row.kind === "pending" ? (
-            t("surface.row.pending")
+            t(chat ? "surface.row.pending" : "surface.app.pending")
           ) : sender.length > 0 ? (
             <span className="surface-sender__line">
               {sender.map((s, i) => (
@@ -165,9 +180,12 @@ export function SurfacePrefRow() {
           </Button>
         )}
       </SettingRow>
-      {row.kind === "active" && <SurfaceWorkspaceRow link={row.link} surface={surface} data={links.data} />}
-      {row.kind === "active" && <SurfaceNudgeRows link={row.link} surface={surface} assistant={assistant} />}
+      {row.kind === "active" && (
+        <SurfaceWorkspaceRow id={`${rowId}-workspace`} link={row.link} surface={surface} data={entry} />
+      )}
+      {row.kind === "active" && chat && <SurfaceNudgeRows link={row.link} surface={surface} assistant={assistant} />}
       <SurfaceLinkDialog
+        surfaceId={entry.id}
         open={open !== null}
         asked={open === "asked"}
         onStartAgain={() => setOpen(1)}
@@ -179,8 +197,13 @@ export function SurfacePrefRow() {
         title={t("surface.row.unlinkTitle", { surface })}
         description={rightHandSays(
           t,
-          unlinking?.shared ? "surface.row.unlinkTextShared" : "surface.row.unlinkText",
+          !chat
+            ? "surface.app.unlinkText"
+            : unlinking?.shared
+              ? "surface.row.unlinkTextShared"
+              : "surface.row.unlinkText",
           assistant,
+          { surface },
         )}
         closeLabel={t("common.close")}
         size="sm"
@@ -216,10 +239,12 @@ export function SurfacePrefRow() {
  * it answers in. Only the workspaces whose assistant may talk to them are offered (`surfaceWorkspacesOf`).
  */
 function SurfaceWorkspaceRow({
+  id,
   link,
   surface,
   data,
 }: {
+  id: string;
   link: SurfaceLink;
   surface: string;
   data: SurfaceLinks | undefined;
@@ -231,11 +256,7 @@ function SurfaceWorkspaceRow({
   const workspaces = surfaceWorkspacesOf(data, me.organizations);
   if (!surfaceWorkspaceChoice(link, workspaces)) return null;
   return (
-    <SettingRow
-      id="notice-surface-workspace"
-      title={t("surface.workspace.title")}
-      hint={t("surface.workspace.hint", { surface })}
-    >
+    <SettingRow id={id} title={t("surface.workspace.title")} hint={t("surface.workspace.hint", { surface })}>
       <Select
         size="sm"
         // A workspace that is gone, or can no longer answer, is nothing chosen: the select then says to choose one.
@@ -339,11 +360,14 @@ function SurfaceNudgeRows({
  * `onStartAgain` drops `asked`.
  */
 export function SurfaceLinkDialog({
+  surfaceId,
   open,
   asked = false,
   onStartAgain,
   onClose,
 }: {
+  /** The surface's id (`surfacesOf`). */
+  surfaceId: string;
   open: boolean;
   asked?: boolean;
   onStartAgain?: () => void;
@@ -362,7 +386,8 @@ export function SurfaceLinkDialog({
   const [digits, setDigits] = useState("");
   // The active links when the dialog opened: one more, confirmed on another device, ends it as linked.
   const [before, setBefore] = useState<string[] | null>(null);
-  const data = links.data;
+  const data = surfaceEntryOf(links.data, surfaceId);
+  const chat = data?.reply !== "app";
   useEffect(() => {
     if (!open) {
       setSent(false);
@@ -379,19 +404,19 @@ export function SurfaceLinkDialog({
     enabled: open,
     refetchInterval: LINK_POLL_MS,
   });
-  const row = surfaceRowOf(links.data);
+  const row = surfaceRowOf(data);
   const surface = row.kind === "hidden" ? "" : row.surface;
   const pending = row.kind === "pending" ? row.link : null;
-  const done = linked ?? (before && newlyLinked(links.data, before));
+  const done = linked ?? (before && newlyLinked(data, before));
   const step = done ? "done" : failure ? "failed" : pending ? "confirm" : sent ? "wait" : "code";
   // The link answers in its own workspace, which may not be the one these settings are in (a code made elsewhere).
   const assistant = useAssistantName((done ?? pending)?.orgId ?? org.id);
   const named = assistant ?? null;
 
   const code = useQuery({
-    queryKey: ["surfaceLinkCode", org.id],
+    queryKey: ["surfaceLinkCode", org.id, surfaceId],
     queryFn: async () => {
-      const minted = await api.surfaces.mintCode(org.id);
+      const minted = await api.surfaces.mintCode(org.id, surfaceId);
       return { ...minted, endsAt: codeDeadline(minted, Date.now()) };
     },
     enabled: open && (step === "code" || step === "wait"),
@@ -412,7 +437,12 @@ export function SurfaceLinkDialog({
       if (pending)
         qc.setQueryData<SurfaceLinks>(
           keys.surfaceLinks,
-          (d) => d && { ...d, links: d.links.filter((l) => l.id !== pending.id) },
+          (d) =>
+            d && {
+              ...d,
+              links: d.links.filter((l) => l.id !== pending.id),
+              surfaces: d.surfaces?.map((e) => ({ ...e, links: e.links.filter((l) => l.id !== pending.id) })),
+            },
         );
       setFailure(null);
       setSent(false);
@@ -431,16 +461,24 @@ export function SurfaceLinkDialog({
       ? t("surface.link.doneTitle", { surface })
       : step === "confirm"
         ? t("surface.link.confirmTitle", { surface })
-        : rightHandSays(t, "surface.link.title", named, { surface });
+        : rightHandSays(t, chat ? "surface.link.title" : "surface.app.title", named, { surface });
   const steps = (
     <ol className="dv-steps">
-      <Step state={step === "code" ? "current" : "done"} live={false} title={t("surface.link.stepScan")} />
+      <Step
+        state={step === "code" ? "current" : "done"}
+        live={false}
+        title={t(chat ? "surface.link.stepScan" : "surface.app.stepOpen", { surface })}
+      />
       <Step
         state={step === "code" ? "waiting" : step === "wait" ? "current" : "done"}
-        title={t("surface.link.stepSend")}
-        text={step === "wait" ? t("surface.link.stepSendText") : undefined}
+        title={t(chat ? "surface.link.stepSend" : "surface.app.stepSignIn", { surface })}
+        text={step === "wait" ? t(chat ? "surface.link.stepSendText" : "surface.app.stepSignInText") : undefined}
       />
-      <Step state={step === "confirm" ? "current" : "waiting"} live={false} title={t("surface.link.stepConfirm")} />
+      <Step
+        state={step === "confirm" ? "current" : "waiting"}
+        live={false}
+        title={t(chat ? "surface.link.stepConfirm" : "surface.app.stepConfirm")}
+      />
     </ol>
   );
   const openUrl = code.data && isHttpsUrl(code.data.openUrl) ? code.data.openUrl : null;
@@ -456,7 +494,9 @@ export function SurfaceLinkDialog({
       {step === "done" ? (
         <>
           <DialogBody>
-            <p className="surface-link__text">{rightHandSays(t, "surface.link.doneText", named)}</p>
+            <p className="surface-link__text">
+              {rightHandSays(t, chat ? "surface.link.doneText" : "surface.app.doneText", named, { surface })}
+            </p>
           </DialogBody>
           <DialogFooter>
             <Button variant="primary" onClick={onClose}>
@@ -484,7 +524,7 @@ export function SurfaceLinkDialog({
           <DialogBody className="surface-link">
             <div className="surface-sender">
               <span className="small muted">
-                {pending.asked ? t("surface.link.askedBy") : t("surface.link.sentBy")}
+                {pending.asked ? t("surface.link.askedBy") : t(chat ? "surface.link.sentBy" : "surface.app.sentBy")}
               </span>
               {pending.display && (
                 <bdi className="surface-sender__display" dir="auto">
@@ -524,7 +564,7 @@ export function SurfaceLinkDialog({
             )}
             {assistant !== undefined && (
               <p className="small muted surface-link__text">
-                {rightHandSays(t, "surface.link.consent", assistant, { surface })}
+                {rightHandSays(t, chat ? "surface.link.consent" : "surface.app.consent", assistant, { surface })}
               </p>
             )}
           </DialogBody>

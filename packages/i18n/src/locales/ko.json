@@ -2708,6 +2708,20 @@
       "unlinkTextShared": "{{assistant}}가 이 계정으로는 그곳에서 더 이상 답하지 않아요. 같은 보낸 사람에 연결된 다른 계정은 그대로 연결되어 있어요.",
       "unlinked": "{{surface}} 연결을 해제했어요"
     },
+    "app": {
+      "consent": "{{surface}} 게시물에서 저희 계정을 언급하면 agentes.chat의 {{assistant}}가 여기서 받아 워크스페이스에서 처리해요. 답변은 agentes.chat에 남아요. {{surface}}에서 저희 계정은 받았다는 짧은 한 줄로만 게시물에 답하고, 워크스페이스의 내용은 절대 담지 않아요.",
+      "title": "{{surface}}에서 {{assistant}}에게 요청하기",
+      "stepOpen": "페이지를 열고 {{surface}}로 로그인하세요",
+      "stepSignIn": "{{surface}} 이름을 읽도록 허용하세요",
+      "stepSignInText": "로그인하면 자동으로 다음 단계로 넘어가요.",
+      "stepConfirm": "계정을 확인하고 여기서 확인하세요",
+      "sentBy": "이 계정이 내 코드로 로그인했어요",
+      "doneText": "{{surface}} 게시물에서 저희 계정을 언급하면 나머지는 {{assistant}}가 맡아요.",
+      "hint": "{{surface}}에서 저희 계정을 언급한 게시물은 {{assistant}}가 여기서 받아요. 답변은 agentes.chat에 남아요.",
+      "none": "{{assistant}}가 {{surface}} 게시물로 요청을 받을 수 있어요",
+      "pending": "계정이 확인을 기다리고 있어요",
+      "unlinkText": "{{assistant}}가 더 이상 {{surface}} 게시물을 받지 않아요. 언제든 다시 연결할 수 있어요."
+    },
     "workspace": {
       "title": "응답하는 워크스페이스",
       "hint": "{{surface}}에서는 한 번에 워크스페이스 하나와 대화해요.",

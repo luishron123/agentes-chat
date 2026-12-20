@@ -47,7 +47,9 @@ export function QuoteLine({
   return (
     <Pressable
       onPress={() => onJump?.(reply)}
-      accessibilityRole="button"
+      // Someone else's post from an outside surface (`outsideQuotesOf`) has no message of ours to open.
+      disabled={!reply.messageId}
+      accessibilityRole={reply.messageId ? "button" : "text"}
       accessibilityLabel={t("channel.quoteOf", { name, excerpt })}
       // A 20-point line: 12 above and below make the 44 a finger needs (the row under it keeps its own touches).
       hitSlop={{ top: (TOUCH - LINE) / 2, bottom: (TOUCH - LINE) / 2 }}

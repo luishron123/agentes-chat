@@ -3294,7 +3294,9 @@
     "on": "An",
     "codeText": "Sende die Nachricht, die sich dort öffnet, und komm dann hierher zurück.",
     "openFailed": "{{surface}} ließ sich auf diesem Telefon nicht öffnen. Sende stattdessen den Code unten dorthin.",
-    "orType": "Oder sende diesen Code dort"
+    "orType": "Oder sende diesen Code dort",
+    "appCodeText": "Melde dich auf der Seite, die sich öffnet, mit {{surface}} an und komm dann hierher zurück.",
+    "appOpenFailed": "Die Seite ließ sich auf diesem Handy nicht öffnen. Versuch es noch einmal oder verknüpfe am Computer."
   },
   "arrival": {
     "ai": {

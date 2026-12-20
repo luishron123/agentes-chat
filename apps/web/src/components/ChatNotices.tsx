@@ -17,7 +17,7 @@ import {
   stopperOf,
 } from "@agenteschat/client/lib/notices";
 import type { RoutineReply } from "@agenteschat/client/lib/routines";
-import { surfaceViaName } from "@agenteschat/client/lib/surface-links";
+import { surfaceEntryOf, surfaceViaName } from "@agenteschat/client/lib/surface-links";
 import { talkNoticeOf } from "@agenteschat/client/lib/talk-line";
 import type { AppVia, SurfaceVia } from "@agenteschat/client/lib/via";
 import { stopsMovedOn } from "@agenteschat/client/lib/work";
@@ -615,7 +615,11 @@ export function AskedByTag({ person, agent, mine }: { person: string; agent: str
  */
 export function SurfaceViaMark({ via, person }: { via: SurfaceVia; person: string }) {
   const { t, i18n } = useTranslation();
-  const surface = surfaceViaName(via.surface, useSurfaceLinks().data?.surface?.name, i18n.language);
+  const surface = surfaceViaName(
+    via.surface,
+    surfaceEntryOf(useSurfaceLinks().data, via.surface)?.surface?.name,
+    i18n.language,
+  );
   const kind = via.forwarded ? "forwarded" : "via";
   return (
     <MessageVia

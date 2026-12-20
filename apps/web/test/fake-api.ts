@@ -621,6 +621,8 @@ export interface FakeState {
    */
   surface?: {
     name: string;
+    /** `app`: listed as a surface whose replies stay in the app (ADR 0322), alone in `surfaces`. */
+    reply?: "app";
     allowed?: boolean;
     links: SurfaceLink[];
     /** The workspaces the link can answer in; unset: the answer names none, as an older server's. */
@@ -2531,6 +2533,11 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
       list: async () => {
         log("surfaces.list");
         const sf = state.surface;
+        if (sf?.reply === "app") {
+          const { name, reply, links, workspaces = [] } = sf;
+          const entry = { id: name.toLowerCase(), name, reply, allowed: sf.allowed ?? true, links, workspaces };
+          return { surfaces: [entry], surface: null, allowed: false, links: [] };
+        }
         return sf
           ? {
               surface: { name: sf.name },
@@ -2540,8 +2547,8 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
             }
           : { surface: null, allowed: false, links: [] };
       },
-      mintCode: async (orgId) => {
-        log("surfaces.mintCode", orgId);
+      mintCode: async (orgId, surface) => {
+        log("surfaces.mintCode", orgId, ...(state.surface?.reply ? [surface] : []));
         const sf = state.surface;
         if (!sf) throw new ApiError(404, "surface.off", "Outside chat surfaces are off on this server");
         if (sf.mintError) throw sf.mintError;

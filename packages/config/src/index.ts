@@ -87,6 +87,32 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       throw new ConfigError([`SURFACE_BRIDGE_TOKEN must differ from ${other}`]);
     }
   }
+  const extra = config.SURFACES ?? [];
+  const surfaceIds = [config.SURFACE_BRIDGE_TOKEN ? config.SURFACE_NAME : undefined, ...extra.map((s) => s.name)]
+    .filter((name): name is string => Boolean(name))
+    .map((name) => name.toLowerCase());
+  if (new Set(surfaceIds).size !== surfaceIds.length) {
+    throw new ConfigError(["SURFACES: every surface needs its own name (SURFACE_NAME's included), capitals aside"]);
+  }
+  const chats = extra.filter((s) => s.reply !== "app").length + (config.SURFACE_BRIDGE_TOKEN ? 1 : 0);
+  if (chats > 1) {
+    throw new ConfigError([
+      'SURFACES: at most one surface replies on the chat (SURFACE_* counts as one): set "reply": "app"',
+    ]);
+  }
+  // Each surface's token speaks for that surface alone: shared, one service could post as another's senders.
+  const otherTokens = [
+    config.OPERATOR_API_TOKEN,
+    config.OPERATOR_API_READ_TOKEN,
+    config.OPERATOR_API_REVEAL_TOKEN,
+    config.SURFACE_BRIDGE_TOKEN,
+    config.VOICE_SERVICE_TOKEN,
+    config.VOICE_BRIDGE_TOKEN,
+  ].filter(Boolean);
+  const extraTokens = extra.map((s) => s.token);
+  if (new Set(extraTokens).size !== extraTokens.length || extraTokens.some((t) => otherTokens.includes(t))) {
+    throw new ConfigError(["SURFACES: every token must differ from the others and from every other token"]);
+  }
   const voiceSet = [config.VOICE_SERVICE_URL, config.VOICE_SERVICE_TOKEN, config.VOICE_BRIDGE_TOKEN].filter(Boolean);
   if (voiceSet.length > 0 && voiceSet.length < 3) {
     throw new ConfigError([

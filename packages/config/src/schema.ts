@@ -1609,6 +1609,43 @@ export const envVars = {
     section: "Chat surfaces",
     example: "you@example.com",
   },
+  SURFACES: {
+    schema: z
+      .string()
+      .optional()
+      .transform((value, ctx) => {
+        if (value === undefined || !value.trim()) return undefined;
+        try {
+          return JSON.parse(value) as unknown;
+        } catch {
+          ctx.addIssue({ code: "custom", message: "must be a JSON array" });
+          return z.NEVER;
+        }
+      })
+      .pipe(
+        z
+          .array(
+            z
+              .object({
+                token: z.string().min(32, "each token must be at least 32 characters"),
+                name: z.string().trim().min(1).max(32),
+                openUrl: z
+                  .url({ protocol: /^https$/ })
+                  .refine((url) => url.split("{text}").length === 2, "must hold {text} once"),
+                only: z.array(z.email().transform((e) => e.toLowerCase())).optional(),
+                reply: z.enum(["chat", "app"]).optional(),
+              })
+              .strict(),
+          )
+          .optional(),
+      ),
+    description:
+      'More chat surfaces beside the one of `SURFACE_*` (ADR 0322), as a JSON array of `{ "token", "name", "openUrl", "only"?, "reply"? }`: each one\'s own bridge token (at least 32 characters, different from every other token), name, open address and list of who may link it, as `SURFACE_BRIDGE_TOKEN`, `SURFACE_NAME`, `SURFACE_OPEN_URL` and `SURFACE_ONLY` set them for the first one. The token a call to `/api/surface/v1` carries says which surface it speaks for. `reply` says where the assistant\'s answers are read: `chat` (default) on the surface, as for `SURFACE_*`; `app` in the apps alone, for a public place such as a social network: nothing is ever sent there, and its service only links people, posts their messages and ends links. A server bridges at most one `chat` surface, `SURFACE_*` counted. Names must differ in their lower-cased form, which stored links are keyed by. Unset (default): only `SURFACE_*`, if set.',
+    section: "Chat surfaces",
+    example:
+      '[{"token":"<output of openssl rand -base64 48>","name":"Example Social","openUrl":"https://bridge.example.com/link?code={text}","reply":"app"}]',
+    secret: true,
+  },
   SUPPORT_EMAIL: {
     schema: z.email().optional(),
     description:

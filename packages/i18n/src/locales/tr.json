@@ -2795,6 +2795,20 @@
       "unlinkTextShared": "{{assistant}} bu hesap için size orada artık yanıt vermez. Aynı gönderene bağlı diğer hesap bağlı kalır.",
       "unlinked": "{{surface}} bağlantısı kaldırıldı"
     },
+    "app": {
+      "consent": "{{surface}} üzerindeki bir gönderide hesabımızdan bahsettiğinizde agentes.chat'teki {{assistant}} bunu burada alır ve çalışma alanınızda harekete geçer. Yanıtlar agentes.chat'te kalır. {{surface}} üzerinde hesabımız gönderinize yalnızca aldığını söyleyen kısa bir satırla yanıt verir, çalışma alanınızdan hiçbir şey paylaşmaz.",
+      "title": "{{surface}} üzerinden {{assistant}} ile iletişim kurun",
+      "stepOpen": "Sayfayı açın ve {{surface}} ile giriş yapın",
+      "stepSignIn": "{{surface}} adınızı okumasına izin verin",
+      "stepSignInText": "Giriş yaptığınızda bu adım kendiliğinden ilerler.",
+      "stepConfirm": "Hesabı kontrol edin ve burada onaylayın",
+      "sentBy": "Bu hesap kodunuzla giriş yaptı",
+      "doneText": "{{surface}} üzerindeki bir gönderide hesabımızdan bahsedin, gerisini {{assistant}} halleder.",
+      "hint": "{{surface}} üzerinde hesabımızdan bahseden gönderileri {{assistant}} burada alır. Yanıtlar agentes.chat'te kalır.",
+      "none": "{{assistant}}, {{surface}} gönderilerinizden gelen istekleri alabilir",
+      "pending": "Bir hesap onayınızı bekliyor",
+      "unlinkText": "{{assistant}} artık {{surface}} gönderilerinizi almaz. İstediğiniz zaman yeniden bağlayabilirsiniz."
+    },
     "workspace": {
       "title": "Yanıt veren çalışma alanı",
       "hint": "{{surface}} üzerinde aynı anda tek bir çalışma alanıyla konuşursun.",

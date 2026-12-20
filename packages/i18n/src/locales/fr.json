@@ -2885,6 +2885,20 @@
       "unlinkTextShared": "{{assistant}} ne vous répondra plus là-bas pour ce compte. L'autre compte lié au même expéditeur reste lié.",
       "unlinked": "{{surface}} délié"
     },
+    "app": {
+      "consent": "Quand vous mentionnez notre compte dans une publication sur {{surface}}, {{assistant}} d'agentes.chat la reçoit ici et agit dans votre espace de travail. Ses réponses restent dans agentes.chat. Sur {{surface}}, notre compte répond seulement à votre publication par une courte ligne disant qu'il l'a reçue, jamais avec quoi que ce soit de votre espace de travail.",
+      "title": "Joignez {{assistant}} depuis {{surface}}",
+      "stepOpen": "Ouvrez la page et connectez-vous avec {{surface}}",
+      "stepSignIn": "Autorisez-la à lire votre nom sur {{surface}}",
+      "stepSignInText": "Cela avance tout seul dès que vous êtes connecté.",
+      "stepConfirm": "Vérifiez le compte et confirmez ici",
+      "sentBy": "Ce compte s'est connecté avec votre code",
+      "doneText": "Mentionnez notre compte dans une publication sur {{surface}}, et {{assistant}} s'occupe du reste.",
+      "hint": "{{assistant}} reçoit ici les publications qui mentionnent notre compte sur {{surface}}. Ses réponses restent dans agentes.chat.",
+      "none": "{{assistant}} peut recevoir des demandes depuis vos publications sur {{surface}}",
+      "pending": "Un compte attend votre confirmation",
+      "unlinkText": "{{assistant}} ne reçoit plus vos publications sur {{surface}}. Vous pouvez le lier à nouveau quand vous voulez."
+    },
     "workspace": {
       "title": "Répond dans",
       "hint": "Sur {{surface}}, tu parles avec un seul espace de travail à la fois.",

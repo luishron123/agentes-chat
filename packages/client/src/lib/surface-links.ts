@@ -3,6 +3,32 @@ import type { SurfaceLink, SurfaceLinkCode, SurfaceLinks } from "../api/types";
 import { CONNECTOR_MARK } from "./connected";
 import { capitalize } from "./format";
 
+/**
+ * One surface as its settings row reads it: the shape of `GET /me/surface-links` for that surface alone, with its id
+ * and where its replies are read (ADR 0322).
+ */
+export type SurfaceEntry = SurfaceLinks & { id: string; reply: "chat" | "app" };
+
+/** Every surface of the answer, in the server's order. An older server lists none: its one surface is the chat's. */
+export function surfacesOf(data: SurfaceLinks | null | undefined): SurfaceEntry[] {
+  if (!data) return [];
+  if (data.surfaces) {
+    return data.surfaces.map(({ id, name, reply, allowed, links, workspaces }) => ({
+      id,
+      reply,
+      surface: { name },
+      allowed,
+      links,
+      workspaces,
+    }));
+  }
+  return data.surface ? [{ ...data, id: data.surface.name.toLowerCase(), reply: "chat" }] : [];
+}
+
+/** The entry of surface `id`, or null. */
+export const surfaceEntryOf = (data: SurfaceLinks | null | undefined, id: string) =>
+  surfacesOf(data).find((s) => s.id === id) ?? null;
+
 /** What the outside chat surface's settings row shows (ADR 0187). `surface` is the server's name for it. */
 export type SurfaceRow =
   | { kind: "hidden" }

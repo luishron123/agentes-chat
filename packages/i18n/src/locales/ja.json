@@ -2708,6 +2708,20 @@
       "unlinkTextShared": "{{assistant}}はこのアカウントではそちらで返信しなくなります。同じ送信者に連携されている別のアカウントは連携されたままです。",
       "unlinked": "{{surface}}の連携を解除しました"
     },
+    "app": {
+      "consent": "{{surface}}の投稿で私たちのアカウントをメンションすると、agentes.chatの{{assistant}}がここで受け取り、あなたのワークスペースで対応します。返答はagentes.chatに残ります。{{surface}}では、私たちのアカウントは受け取ったことを伝える短い一行であなたの投稿に返信するだけで、ワークスペースの内容は一切含めません。",
+      "title": "{{surface}}から{{assistant}}に頼む",
+      "stepOpen": "ページを開いて{{surface}}でログインします",
+      "stepSignIn": "{{surface}}の名前の読み取りを許可します",
+      "stepSignInText": "ログインすると自動で次に進みます。",
+      "stepConfirm": "アカウントを確認して、ここで確定します",
+      "sentBy": "このアカウントがあなたのコードでログインしました",
+      "doneText": "{{surface}}の投稿で私たちのアカウントをメンションすれば、あとは{{assistant}}が対応します。",
+      "hint": "{{surface}}で私たちのアカウントをメンションした投稿は、ここで{{assistant}}が受け取ります。返答はagentes.chatに残ります。",
+      "none": "{{assistant}}は{{surface}}のあなたの投稿から依頼を受け取れます",
+      "pending": "アカウントがあなたの確認を待っています",
+      "unlinkText": "{{assistant}}は{{surface}}のあなたの投稿を受け取らなくなります。いつでも再び連携できます。"
+    },
     "workspace": {
       "title": "応答するワークスペース",
       "hint": "{{surface}} では、一度に 1 つのワークスペースとやり取りします。",

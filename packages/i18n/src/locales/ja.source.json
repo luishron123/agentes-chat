@@ -6885,6 +6885,42 @@
   "surface.row.unlinked": {
     "value": "{{surface}} unlinked"
   },
+  "surface.app.consent": {
+    "value": "When you mention our account in a post on {{surface}}, {{assistant}} by agentes.chat gets it here and acts in your workspace. Its answers stay in agentes.chat. On {{surface}} our account only replies to your post with a short line that it got it, never with anything from your workspace."
+  },
+  "surface.app.title": {
+    "value": "Reach {{assistant}} from {{surface}}"
+  },
+  "surface.app.stepOpen": {
+    "value": "Open the page and sign in with {{surface}}"
+  },
+  "surface.app.stepSignIn": {
+    "value": "Allow it to read your {{surface}} name"
+  },
+  "surface.app.stepSignInText": {
+    "value": "This moves on by itself once you're signed in."
+  },
+  "surface.app.stepConfirm": {
+    "value": "Check the account and confirm here"
+  },
+  "surface.app.sentBy": {
+    "value": "This account signed in with your code"
+  },
+  "surface.app.doneText": {
+    "value": "Mention our account in a post on {{surface}} and {{assistant}} takes it from there."
+  },
+  "surface.app.hint": {
+    "value": "Posts that mention our account on {{surface}} reach {{assistant}} here. Its answers stay in agentes.chat."
+  },
+  "surface.app.none": {
+    "value": "{{assistant}} can take requests from your posts on {{surface}}"
+  },
+  "surface.app.pending": {
+    "value": "An account is waiting for you to confirm"
+  },
+  "surface.app.unlinkText": {
+    "value": "{{assistant}} stops taking your posts on {{surface}}. You can link it again any time."
+  },
   "surface.workspace.title": {
     "value": "Answering in"
   },

@@ -2799,6 +2799,20 @@
       "unlinkTextShared": "{{assistant}} antwortet dir dort für dieses Konto nicht mehr. Das andere Konto, das mit demselben Absender verknüpft ist, bleibt verknüpft.",
       "unlinked": "{{surface}} getrennt"
     },
+    "app": {
+      "consent": "Wenn du unser Konto in einem Beitrag auf {{surface}} erwähnst, bekommt {{assistant}} von agentes.chat ihn hier und handelt in deinem Workspace. Die Antworten bleiben in agentes.chat. Auf {{surface}} antwortet unser Konto auf deinen Beitrag nur mit einer kurzen Zeile, dass er angekommen ist, nie mit etwas aus deinem Workspace.",
+      "title": "Erreiche {{assistant}} über {{surface}}",
+      "stepOpen": "Öffne die Seite und melde dich mit {{surface}} an",
+      "stepSignIn": "Erlaube ihr, deinen Namen auf {{surface}} zu lesen",
+      "stepSignInText": "Das geht von selbst weiter, sobald du angemeldet bist.",
+      "stepConfirm": "Prüfe das Konto und bestätige hier",
+      "sentBy": "Dieses Konto hat sich mit deinem Code angemeldet",
+      "doneText": "Erwähne unser Konto in einem Beitrag auf {{surface}}, und {{assistant}} übernimmt den Rest.",
+      "hint": "{{assistant}} bekommt hier die Beiträge, die unser Konto auf {{surface}} erwähnen. Die Antworten bleiben in agentes.chat.",
+      "none": "{{assistant}} kann Anfragen aus deinen Beiträgen auf {{surface}} annehmen",
+      "pending": "Ein Konto wartet auf deine Bestätigung",
+      "unlinkText": "{{assistant}} nimmt deine Beiträge auf {{surface}} nicht mehr an. Du kannst es jederzeit wieder verknüpfen."
+    },
     "workspace": {
       "title": "Antwortet in",
       "hint": "In {{surface}} sprichst du immer nur mit einem Workspace.",

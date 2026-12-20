@@ -13,6 +13,10 @@ export type VoiceServiceConfig = {
   recording?: "on" | "off";
   /** The service can consume the private, per-turn streaming audio bridge. Absent on older servers. */
   audioProfiles?: 1;
+  /** The service posts a queued answer to the call chat itself if it cannot finish speaking it. */
+  unsaidToChat?: 1;
+  /** Agent desktop tiles. Independent of a person sharing their own screen with an agent. */
+  agentScreen?: 1;
   /** Supports an agent's saved tempo and room-only overrides on outgoing speech. */
   speechSpeed?: 1;
   /** Operator can mediate a single GPT-Live connection, time limits and per-publication video consent. */
@@ -189,7 +193,7 @@ export interface VoiceService {
    * Shows the agent's computer screen on its tile in the call, or stops showing it: on while its work for the call
    * uses its browser or desktop, off once that work is over or the agent stops sharing. A no-op when it isn't there.
    */
-  shareAgent(orgId: string, callId: string, agentId: string, on: boolean): Promise<void>;
+  shareAgent(orgId: string, callId: string, agentId: string, on: boolean): Promise<boolean>;
   /** Turns a person's (`u:<id>`) microphone off for everyone; they turn it back on themselves. A no-op when they aren't in the call. */
   mutePerson(orgId: string, callId: string, identity: string): Promise<void>;
   /**
@@ -321,6 +325,7 @@ export function createVoiceService(options: {
       });
       if (!res.ok && res.status !== 404)
         throw new VoiceServiceError(`voice service share agent: ${res.status}`, res.status);
+      return res.ok;
     },
     async mutePerson(orgId, callId, identity) {
       const res = await send("POST", `${call(callId)}/people/${encodeURIComponent(identity)}/mute`, { orgId });
@@ -610,7 +615,9 @@ export function createFakeVoiceService(initial?: Partial<VoiceServiceConfig>): F
       else fake.quiet.delete(`${callId}:${agentId}`);
     },
     async shareAgent(_orgId, callId, agentId, on) {
-      if (fake.agentsIn.get(callId)?.has(agentId)) fake.shared.push({ callId, agentId, on });
+      if (!fake.agentsIn.get(callId)?.has(agentId)) return false;
+      fake.shared.push({ callId, agentId, on });
+      return true;
     },
     async mutePerson(_orgId, callId, identity) {
       fake.muted.push({ callId, identity });

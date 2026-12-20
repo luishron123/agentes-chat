@@ -97,6 +97,12 @@ function serviceAnswering(status: number, body?: unknown) {
   });
 }
 
+test("an agent screen that disappeared between the room check and the control is never confirmed", async () => {
+  expect(await serviceAnswering(404)?.shareAgent("org", CALL, "agent", true)).toBe(false);
+  expect(await serviceAnswering(204)?.shareAgent("org", CALL, "agent", true)).toBe(true);
+  await expect(serviceAnswering(403)?.shareAgent("org", CALL, "agent", false)).rejects.toThrow(VoiceServiceError);
+});
+
 test("people: the room's count; no room is nobody; anything unclear is null, never 0", async () => {
   expect(await serviceAnswering(200, { people: 2 })?.people("org", CALL)).toBe(2);
   expect(await serviceAnswering(404, { error: "no such call" })?.people("org", CALL)).toBe(0);

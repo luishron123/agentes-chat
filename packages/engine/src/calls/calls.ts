@@ -106,6 +106,16 @@ export function forgetVoiceConfig() {
   configCache = null;
 }
 
+/** A 204 from a speech queue need not mean the answer will be heard. Check each optional contract explicitly. */
+export async function callFeature(
+  deps: Pick<CallsDeps, "voice" | "now">,
+  orgId: string,
+  feature: "unsaidToChat" | "agentScreen",
+) {
+  const config = await voiceConfig(deps);
+  return config.calls === "on" && config[feature] === 1 && (config.orgs === "all" || config.orgs.includes(orgId));
+}
+
 /** Whether calls here can be recorded: the voice service films them and this server keeps recordings. */
 export async function recordingAvailable(deps: Pick<CallsDeps, "voice" | "now" | "recordings">) {
   return !!deps.recordings && (await voiceConfig(deps)).recording === "on";

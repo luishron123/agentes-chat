@@ -30,6 +30,7 @@ import {
   CALL_RECAP_JOB,
   CALL_SAY_JOB,
   type CallsDeps,
+  callFeature,
   callRoomTitle,
   callsAvailable,
   endCall,
@@ -67,6 +68,7 @@ const {
   channelMembers,
   artifacts,
   agents,
+  agentRuns,
   agentQuestions,
   users,
   organizations,
@@ -474,7 +476,7 @@ export async function voiceContext(deps: BridgeDeps, callId: string, agentId: st
       // It may show its computer's screen in the call when asked (the apps show its live view on its tile).
       computer: (await toolMachineId(db, agent)) !== null,
       // Its browser runs on its desktop, the one view a call's tile shows: else nothing it does there can show.
-      screen: await browserOnDesktop(db, call.orgId, agentId),
+      screen: (await callFeature(deps, call.orgId, "agentScreen")) && (await browserOnDesktop(db, call.orgId, agentId)),
       // The room its camera shows, so it knows where people see it.
       ...(camera ? { camera } : {}),
       // Another agent in the call with a link in common sits in its shared office, when both rooms are offices.
@@ -1296,7 +1298,8 @@ export async function sayRunAnswer(
   if (
     call?.state === "live" &&
     p?.state === "in" &&
-    (status === "done" || status === "failed" || status === "canceled")
+    (status === "done" || status === "failed" || status === "canceled") &&
+    (await callFeature(deps, call.orgId, "agentScreen"))
   )
     await enqueue(
       db,
@@ -1304,7 +1307,7 @@ export async function sayRunAnswer(
     );
   const unsaid = input.text?.trim();
   if (unsaid && call) {
-    if (call.state === "live" && p?.state === "in") {
+    if (call.state === "live" && p?.state === "in" && (await callFeature(deps, call.orgId, "unsaidToChat"))) {
       const said = await deps.voice
         .say(call.orgId, call.id, input.agentId, unsaid, p.voiceId, { unposted: true })
         .then(() => true)
@@ -1359,14 +1362,36 @@ async function postUnsaid(
   runId: string,
   text: string,
 ) {
-  const m = await insertMessage(deps.db, {
-    orgId: call.orgId,
-    channelId: call.channelId,
-    author: { type: "agent", agentId, runId, hop: 1 },
-    body: text,
-    meta: {},
-    origin: "agent",
+  // call.say can be delivered again after a successful insert and a lost acknowledgement. Serialize on
+  // the originating run and claim its empty reply slot. Even a deleted reply must not come back.
+  const m = await deps.db.transaction(async (tx) => {
+    const [run] = await tx
+      .select({ trigger: messages.meta })
+      .from(agentRuns)
+      .innerJoin(messages, and(eq(messages.id, agentRuns.triggerMessageId), eq(messages.orgId, agentRuns.orgId)))
+      .where(
+        and(
+          eq(agentRuns.id, runId),
+          eq(agentRuns.orgId, call.orgId),
+          eq(agentRuns.channelId, call.channelId),
+          eq(agentRuns.agentId, agentId),
+          eq(agentRuns.status, "done"),
+          isNull(agentRuns.replyMessageId),
+        ),
+      )
+      .for("update", { of: agentRuns });
+    if (!run || callAskOf(run.trigger)?.callId !== call.id) return null;
+    const posted = await insertMessage(tx, {
+      orgId: call.orgId,
+      channelId: call.channelId,
+      author: { type: "agent", agentId, runId, hop: 1 },
+      body: text,
+      meta: {},
+      origin: "agent",
+    });
+    await tx.update(agentRuns).set({ replyMessageId: posted.id }).where(eq(agentRuns.id, runId));
+    return posted;
   });
-  await publishMessageCreated(deps.pubsub, messageView(m));
+  if (m) await publishMessageCreated(deps.pubsub, messageView(m));
   return m;
 }

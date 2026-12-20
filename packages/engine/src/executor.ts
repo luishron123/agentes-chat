@@ -140,6 +140,7 @@ import { tellBudgetPause } from "./budget-pause";
 import { resolveEarlierBudgetPaused } from "./budget-paused-rows";
 import { typingLogFor, waitWhileTyping } from "./burst";
 import { type CallsEngine, callHears, saidWhole, spokenRunEnded } from "./calls/bridge";
+import { callFeature } from "./calls/calls";
 import {
   isShutdown,
   REROUTED,
@@ -8308,6 +8309,16 @@ async function executeRunInner(
       }
       // A move made since (a computer brain's tool, through the bridge): the report goes home, or it waits in line.
       if (await workWaitsInLine()) return parkQueuedWork();
+      // Never hold a transaction while fetching the voice contract. Older rooms can drop queued speech on mute,
+      // timeout or departure, so persist the answer before they try to say it.
+      const canKeepOutOfChat =
+        text &&
+        callAsk &&
+        !run.replyMessageId &&
+        !t.postedCount &&
+        !ctx.confidential &&
+        deps.calls &&
+        (await callFeature(deps.calls, run.orgId, "unsaidToChat"));
       const { reply, handOffResult } = await db.transaction(async (tx) => {
         // Told to wrap up near its cap, or found stuck twice: this is where it stands, and Continuar under it goes
         // on from here.
@@ -8323,7 +8334,7 @@ async function executeRunInner(
         unsaid =
           text &&
           callAsk &&
-          !ctx.confidential &&
+          canKeepOutOfChat &&
           !t.wrapUpNoted &&
           t.stuck?.endAt === undefined &&
           !(t.artifacts ?? []).length &&

@@ -21,6 +21,7 @@ export * from "./embeddings";
 export * from "./gemini";
 export * from "./images";
 export * from "./key-check";
+export { officialEfforts } from "./official-efforts";
 export * from "./openai";
 export * from "./openrouter";
 export * from "./provider-models";

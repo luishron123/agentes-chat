@@ -242,6 +242,45 @@ describe("OpenAI adapter (Responses API, scripted transport)", () => {
     expect(result.stopReason).toBe("end_turn");
   });
 
+  test("Responses uses fixed efforts or an explicit persistent clock and replays it only in that mode", async () => {
+    const agenda = [
+      { type: "reasoning_deadline", id: "rd_1", deadline: "2030-01-01T00:00:00Z" },
+      { type: "current_time_reminder", id: "ct_1", current_time: "2029-12-31T12:30:00Z" },
+      { type: "clock_call", id: "cc_1", call_id: "time_1" },
+      { type: "clock_call_output", id: "co_1", call_id: "time_1", output: "12:30" },
+    ];
+    const { fetcher, requests } = scripted(
+      sse([
+        { type: "response.created", response: baseResponse({ status: "in_progress", output: [] }) },
+        { type: "response.completed", response: baseResponse({ output: agenda }) },
+      ]),
+    );
+    const provider = createOpenAIProvider({ fetch: fetcher, maxRetries: 0 });
+    const request = {
+      model: "gpt-6.3-astra",
+      system: "s",
+      maxTokens: 10,
+      effort: "persistent" as const,
+      tools: [{ name: "check", description: "test", inputSchema: { type: "object" } }],
+      messages: [{ role: "user" as const, content: "plan" }],
+    };
+    const ctx = { apiKey: "k", onDelta: () => {} };
+    const reply = await provider.stream(request, ctx);
+    expect(requests[0]?.body.reasoning).toEqual({ experimental: { persistent: { deadline: "24h" } } });
+    expect(requests[0]?.body.tools).toMatchObject([{ type: "function" }, { type: "clock" }]);
+    expect(requests[0]?.body.store).toBe(false);
+    const messages = [...request.messages, { role: "assistant" as const, content: reply.content }];
+    await provider.stream({ ...request, messages }, ctx);
+    expect(requests[1]?.body.input).toEqual([...request.messages, ...agenda]);
+    for (const effort of ["max", "xhigh", "ultra", "persistent"] as const) {
+      await provider.stream({ ...request, model: "gpt-6.2-sol", effort, messages }, ctx);
+      const body = requests.at(-1)?.body;
+      expect(body?.reasoning).toEqual(effort === "max" || effort === "xhigh" ? { effort, summary: "auto" } : undefined);
+      expect(body?.input).toEqual(request.messages);
+      expect(body?.tools).toHaveLength(1);
+    }
+  });
+
   test("effort none: reasoning off on a model that allows it, low on the others", async () => {
     const effortOf = async (model: string) => {
       const { fetcher, requests } = scripted(

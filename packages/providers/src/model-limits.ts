@@ -8,15 +8,18 @@ export interface ModelLimits {
   reasoningContent?: true;
 }
 
-export const REASONING_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+/** Ultra and Persistent require explicit opt-in on a supported first-party connection. */
+export const STANDARD_EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
+export const REASONING_EFFORTS = [...STANDARD_EFFORTS, "ultra", "persistent"] as const;
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
 /** The closest level the endpoint takes. On a tie, medium goes to high and xhigh stays below max. */
 export function listedEffort(wanted: ReasoningEffort, levels: readonly string[]): ReasoningEffort | undefined {
-  const at = REASONING_EFFORTS.indexOf(wanted);
+  if (wanted === "ultra" || wanted === "persistent") return levels.includes(wanted) ? wanted : undefined;
+  const at = STANDARD_EFFORTS.indexOf(wanted);
   let best: ReasoningEffort | undefined;
   let distance = Infinity;
-  for (const [i, level] of REASONING_EFFORTS.entries()) {
+  for (const [i, level] of STANDARD_EFFORTS.entries()) {
     if (!levels.includes(level)) continue;
     const d = Math.abs(at - i);
     if (d < distance || (d === distance && wanted === "medium")) {
@@ -56,14 +59,30 @@ export function readModelLimits(row: unknown): ModelLimits {
     tokens(r.max_tokens) ??
     tokens(r.output_token_limit) ??
     tokens(r.outputTokenLimit);
-  const reasoning = object(object(r.capabilities)?.reasoning) ?? object(r.reasoning);
-  const levels = reasoning?.effort ?? reasoning?.supported_efforts ?? r.reasoning_efforts;
-  const efforts = Array.isArray(levels) ? REASONING_EFFORTS.filter((level) => levels.includes(level)) : [];
+  const capabilities = object(r.capabilities);
+  // Anthropic includes independent support flags in Models API responses.
+  const effort = object(capabilities?.effort);
+  const flags = effort && STANDARD_EFFORTS.filter((e) => e !== "minimal" && object(effort[e])?.supported === true);
+  const reasoning = object(capabilities?.reasoning) ?? object(r.reasoning);
+  const levels =
+    reasoning?.effort ??
+    reasoning?.supported_efforts ??
+    r.reasoning_efforts ??
+    r.supportedReasoningEfforts ??
+    r.supported_reasoning_efforts ??
+    r.supportedThinkingLevels ??
+    (flags?.length ? flags : undefined);
+  const values = Array.isArray(levels)
+    ? levels
+        .map((v) => object(v)?.reasoningEffort ?? object(v)?.effort ?? v)
+        .map((v) => (typeof v === "string" ? v.toLowerCase() : v))
+    : [];
+  const efforts = STANDARD_EFFORTS.filter((level) => values.includes(level));
   const api = object(object(r.api)?.["chat-completions"]);
   return {
     ...(contextWindow ? { contextWindow } : {}),
     ...(output ? { maxOutputTokens: Math.min(contextWindow ?? output, output) } : {}),
-    ...(reasoning?.supported === false || (Array.isArray(levels) && !levels.length)
+    ...(effort?.supported === false || reasoning?.supported === false || (Array.isArray(levels) && !levels.length)
       ? { efforts: [] }
       : efforts.length
         ? { efforts }

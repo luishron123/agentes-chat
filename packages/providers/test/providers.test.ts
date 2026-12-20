@@ -300,7 +300,9 @@ describe("pricing", () => {
 test("effortWithin and agentOutputTokens: a model gets the effort and the output room it takes", () => {
   expect(effortWithin("max", MODEL_CATALOG["claude-opus-5-5"])).toBe("max");
   expect(effortWithin("xhigh", MODEL_CATALOG["claude-sonnet-5-5"])).toBe("xhigh");
-  expect(effortWithin("max", MODEL_CATALOG["gpt-6.2-sol"])).toBe("high");
+  expect(effortWithin("max", MODEL_CATALOG["gpt-6.2-sol"])).toBe("max");
+  expect(effortWithin("persistent", MODEL_CATALOG["gpt-6.3-astra"])).toBeUndefined();
+  expect(effortWithin("ultra", MODEL_CATALOG["claude-opus-5-5"])).toBeUndefined();
   expect(effortWithin("xhigh")).toBe("high");
   expect(effortWithin("medium")).toBe("medium");
   expect(agentOutputTokens("claude-opus-5-5")).toBe(64_000);

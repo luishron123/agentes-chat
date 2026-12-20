@@ -1,4 +1,5 @@
 import type { ImageCallOptions, ImageRequest, ImageResult } from "./images";
+import type { ReasoningEffort } from "./model-limits";
 import type { VideoCallOptions, VideoCheck, VideoJob, VideoRequest } from "./videos";
 
 /**
@@ -162,7 +163,9 @@ export interface ModelRequest {
    * `none`: the least the model allows (its catalog `leastThinking`), else `low`. `xhigh` and `max`: where the model
    * takes them (its catalog `efforts`), else `high` (`effortWithin`).
    */
-  effort?: "none" | "low" | "medium" | "high" | "xhigh" | "max";
+  effort?: "none" | ReasoningEffort;
+  /** Bounded capabilities of the workspace key for a model absent from the catalog. */
+  listedEfforts?: readonly string[];
   /**
    * `1h`: the breakpoints of the stable prefix (stable tools, system blocks marked `cache`) last an hour where the
    * provider offers it (Anthropic's extended TTL, written at 2× the input price); the conversation's tail keeps the

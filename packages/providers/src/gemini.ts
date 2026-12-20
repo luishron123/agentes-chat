@@ -1,4 +1,4 @@
-import { effortWithin, MODEL_CATALOG } from "./catalog";
+import { effortWithin, requestEffortInfo } from "./catalog";
 import {
   decodeImage,
   type ImageRequest,
@@ -457,8 +457,9 @@ async function geminiCheckVideo(
 }
 
 function toBody(request: ModelRequest) {
-  const least = MODEL_CATALOG[request.model]?.leastThinking === "minimal" ? "minimal" : "low";
-  const level = request.effort === "none" ? least : effortWithin(request.effort);
+  const info = requestEffortInfo(request);
+  const least = info?.leastThinking === "minimal" ? "minimal" : "low";
+  const level = request.effort === "none" ? least : effortWithin(request.effort, info);
   const system = systemText(request.system);
   return {
     model: request.model,

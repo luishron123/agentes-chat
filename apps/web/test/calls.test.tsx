@@ -1646,6 +1646,8 @@ describe("a call ringing me from a channel someone invited me to", () => {
     await click(within(dialog).getByRole("button", { name: "Atender" }));
     expect(state.calls.some((c) => c.method === "calls.start" && c.args[0] === "c-just-added")).toBe(true);
     expect(r.router.state.location.pathname).toBe(`/org/${ORG_ID}/call/c-just-added`);
+    expect(callPage().getByRole("heading", { level: 1, name: "Chamada de voz" })).toBeTruthy();
+    expect(document.querySelector("main.call-page")?.getAttribute("aria-label")).toBe("Chamada de voz");
   });
 });
 

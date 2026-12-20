@@ -15,8 +15,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, waitFor, within } from "storybook/test";
 import { type FakeState, fakeLiveOf, seedDm } from "../../test/fake-api";
 import { type FakeRoom, fakeMediaRooms, fakeVoiceCalls } from "../../test/fakes/calls";
-import { ADA_ID, ATLAS_ID, ENG_ID, GENERAL_ID, goTo, NOW, ORG_ID, screen, serverSays } from "../app";
-import { dialogOpen, onPage, openMenu, press } from "../plays";
+import { ADA_ID, ATLAS_ID, ENG_ID, GENERAL_ID, goTo, NOW, ORG_ID, screen, serverSays, storyI18n } from "../app";
+import { dialogOpen, onPage, openMenu, press, showConversationTools } from "../plays";
 import { openNav } from "../shell/shell";
 import "./mini-arrangement-b.css";
 
@@ -160,7 +160,7 @@ export const LiveVideoControls: StoryObj = {
       }
       return state;
     },
-    play: async () => press("Join"),
+    play: async (context) => press(storyI18n(context).t("call.join")),
   }),
   tags: ["phone-widths", "long-text"],
 };
@@ -246,7 +246,7 @@ export const DmCallBesideChat: StoryObj = screen(`/org/${ORG_ID}/dm/agent/${ADA_
     return s;
   },
   play: async () => {
-    await press("Call Ada");
+    await callAda();
     await waitFor(
       () => {
         if (document.querySelectorAll("main.call-page .ac-call-tile").length !== 2)
@@ -723,11 +723,8 @@ export const CouldntReconnect: StoryObj = screen(ENG, {
   play: () => dropCall(() => press("Join"), true),
 });
 
-/** A narrow DM places its call button under the conversation tools. */
 async function callAda() {
-  await onPage(".ac-msg");
-  const tools = within(document.body).queryByRole("button", { name: "Conversation tools" });
-  if (tools) await userEvent.click(tools);
+  await showConversationTools();
   await press("Call Ada");
 }
 

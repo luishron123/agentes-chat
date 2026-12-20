@@ -6,7 +6,7 @@ import { fakeVoiceCalls } from "../../test/fakes/calls";
 import { account, withAccounts } from "../ai-accounts/shared";
 import { ADA_ID, ATLAS_ID, ENG_ID, NOW, ORG_ID, screen } from "../app";
 import { withoutAi } from "../onboarding/setup";
-import { dialogOpen, onPage } from "../plays";
+import { dialogOpen, onPage, showConversationTools } from "../plays";
 
 const meta = {
   title: "Web/Chat/Direct messages",
@@ -100,6 +100,7 @@ export const WithAgentWaitingForPlan: StoryObj = screen(`/org/${ORG_ID}/dm/agent
   },
   play: async () => {
     if (!matchMedia("(min-width: 1100px)").matches) {
+      await showConversationTools();
       const [details] = await within(document.body).findAllByRole("button", { name: "Details" }, { timeout: 5000 });
       await userEvent.click(details as HTMLElement);
     }

@@ -72,7 +72,7 @@ import { type Message, type QuoteRef, type ReplyRef, unreachedNote } from "./mes
 import { missionBrief } from "./mission-brief";
 import { notebookPrompt } from "./notebook";
 import { handoffGuidance, noticeForOthers, noticeText } from "./notices";
-import { openApprovalsOf, openRequestsBlock, openRequestsOf } from "./open-requests";
+import { approvalContext, CARD_UNKNOWN, openRequestsBlock, openRequestsOf } from "./open-requests";
 import { parkedOnBlock } from "./parked-asks";
 import { peopleHere, peoplePrompt } from "./people-here";
 import { placeName } from "./places";
@@ -501,6 +501,8 @@ export interface ContextBlock extends SystemBlock {
   now?: { zone: string; who: string | null; gapMs: number | null; elsewhere?: string[] };
   /** The agents "# Your teammates now" lists, so a run that resumes reads how they are then (`teammatesNowAgain`). */
   teammates?: { id: string; handle: string }[];
+  /** Re-read after a wait, even if none was pending when the run started. */
+  approvalCheck?: boolean;
   /** Where the agent's plan stands from 90% (ADR 0118): replaced on every claim of the run. */
   usage?: boolean;
   /**
@@ -1009,14 +1011,19 @@ export async function buildRunContext(
   // span ordinary conversations, while separate chats keep their own cards.
   const openRequests =
     options.toolsAvailable && !options.routine && !run.background && !isAgentOnlyDm(channel)
-      ? Promise.all([
-          openRequestsOf(db, run.orgId, agent.id, run.channelId),
-          openApprovalsOf(db, run.orgId, agent.id, run.channelId).catch(() => []),
-        ]).then(
-          ([rows, cards]) => openRequestsBlock(rows, cards),
+      ? openRequestsOf(db, run.orgId, agent.id, run.channelId).then(
+          (rows) => openRequestsBlock(rows),
           () => null,
         )
       : null;
+  const cardCheck = openRequests
+    ? approvalContext(db, {
+        orgId: run.orgId,
+        channelId: run.channelId,
+        agentId: agent.id,
+        personId: trigger.authorType === "person" ? trigger.authorUserId : null,
+      }).catch(() => CARD_UNKNOWN)
+    : null;
   // What other agents already asked the person behind this message (ADR 0172), so it doesn't pile a question on
   // theirs. Read where it could ask one, as its own open requests are.
   const waitingOnThem =
@@ -1840,6 +1847,7 @@ export async function buildRunContext(
     ...(returns ? await returns.then((text) => (text ? [{ turn: true, found: true, text }] : [])) : []),
     ...(heldElsewhere ? await heldElsewhere.then((text) => (text ? [{ turn: true, found: true, text }] : [])) : []),
     ...(openRequests ? await openRequests.then((text) => (text ? [{ turn: true, found: true, text }] : [])) : []),
+    ...(cardCheck ? [{ turn: true, found: true, approvalCheck: true, text: await cardCheck }] : []),
     ...(waitingOnThem ? await waitingOnThem.then((text) => (text ? [{ turn: true, found: true, text }] : [])) : []),
     ...(parkedHere ? await parkedHere.then((text) => (text ? [{ turn: true, found: true, text }] : [])) : []),
     ...(handOffs

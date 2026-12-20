@@ -356,7 +356,14 @@ import {
   notifyPlanResetUnknown,
   resolveRunFailed,
 } from "./notification-producers";
-import { openRequestNudge, openRequestsOf, WITHDRAW_REQUEST_TOOL } from "./open-requests";
+import {
+  approvalClaimCheck,
+  approvalContext,
+  CARD_UNKNOWN,
+  openRequestNudge,
+  openRequestsOf,
+  WITHDRAW_REQUEST_TOOL,
+} from "./open-requests";
 import { forgetRunReads, holdsRunReads } from "./outbound";
 import { enqueue, jobsOfRun, PermanentJobError } from "./outbox";
 import { type OutsideMemo, personWords, runReadOutside } from "./outside";
@@ -3122,7 +3129,18 @@ async function executeRunInner(
   // Resumed (its computer back, a decision, an answer): its teammates as they are after the wait.
   if (transcript) {
     const ai = { db, gateway: deps.gateway, machines: deps.machines };
-    transcript.system = await teammatesNowAgain(ai, run.orgId, transcript.system);
+    const [system, cards] = await Promise.all([
+      teammatesNowAgain(ai, run.orgId, transcript.system),
+      transcript.system.some((b: ContextBlock) => b.approvalCheck)
+        ? approvalContext(db, {
+            orgId: run.orgId,
+            channelId: run.channelId,
+            agentId: run.agentId,
+            personId: triggerMessage?.authorType === "person" ? triggerMessage.authorUserId : null,
+          }).catch(() => CARD_UNKNOWN)
+        : null,
+    ]);
+    transcript.system = cards ? system.map((b) => (b.approvalCheck ? { ...b, text: cards } : b)) : system;
   }
   if (!transcript) {
     const contextDeps = deps.context;
@@ -7904,6 +7922,22 @@ async function executeRunInner(
           machine.pairedByUserId === triggerMessage.authorUserId,
       );
       const localPaths = theirs ? [] : cited;
+      // Only a final draft, never the lead of a real card (postPauseCards). Ordinary
+      // replies pay no query. A stale hand-off is rewritten at most once.
+      const staleCard =
+        fresh && !betweenAgents && !ctx.confidential && !run.background && !plan.missionId && !t.repo
+          ? await approvalClaimCheck(
+              db,
+              {
+                orgId: run.orgId,
+                channelId: run.channelId,
+                agentId: run.agentId,
+                personId: triggerMessage?.authorType === "person" ? triggerMessage.authorUserId : null,
+              },
+              fresh,
+              request,
+            )
+          : null;
       const work = await workDone(t);
       const checker = turnEndJudge();
       const relayed = channelRow?.kind === "task" && Boolean(await asksThroughAsker(db, run).catch(() => null));
@@ -7914,6 +7948,7 @@ async function executeRunInner(
         openRequest,
         namedTools,
         localPaths,
+        missingCard: staleCard?.nudge,
         executed: work,
         bound: t.stuck?.endAt !== undefined ? "stuck" : t.wrapUpNoted ? "step_limit" : null,
         quiet: silent && !judged,
@@ -7998,6 +8033,17 @@ async function executeRunInner(
       // A card holds one short question: a longer reply is posted whole, and the person's answer wakes it all the same.
       if (decision.outcome === "ask_card" && (text || judged).length > QUESTION_MAX_CHARS)
         decision = { outcome: "done", rule: "ask_long", verdict: decision.verdict };
+      // If the rewrite repeats the claim or no turn fits, never turn it into an
+      // unrelated ask_user card, or post the person a button that does not exist.
+      if (
+        staleCard &&
+        (state.cardNudged || decision.rule === "stuck" || decision.rule === "step_limit") &&
+        (decision.outcome !== "continue" ||
+          !["secret", "unbacked", "decision", "answer", "pause", "untried"].includes(decision.rule))
+      ) {
+        text = staleCard.fallback;
+        decision = { outcome: "done", rule: "card_not_available" };
+      }
       turnEnd = decision;
       // From the model's answer to the turn's decision (its judgments included): where a run's end waits shows apart.
       prof.mark(`turn_end#${run.turns}`);
@@ -8016,6 +8062,7 @@ async function executeRunInner(
         secret: "secret",
         unbacked: "unbacked",
         open_request: "open_request",
+        missing_card: "missing_card",
         tool_names: "tool_names",
         local_paths: "local_paths",
         pause: "pause",
@@ -8059,6 +8106,7 @@ async function executeRunInner(
           (decision.rule === "untried" && !shown) ||
           decision.rule === "secret" ||
           decision.rule === "unbacked" ||
+          decision.rule === "missing_card" ||
           decision.rule === "tool_names" ||
           decision.rule === "local_paths" ||
           decision.rule === "pause"
@@ -8066,13 +8114,17 @@ async function executeRunInner(
           // Its text is never picked up again as unposted words: as the closing line of a turn that writes nothing, in
           // what a stopped run wrote, or by the restart sweep. A give-up judged untried still goes out if nothing better
           // comes (`held`), and so does a reply held for its wording (`heldWording`).
-          if (["secret", "unbacked", "tool_names", "local_paths", "pause"].includes(decision.rule))
+          if (["secret", "unbacked", "missing_card", "tool_names", "local_paths", "pause"].includes(decision.rule))
             t.postedUpTo = t.messages.length;
           // Held for its wording only, it is still an answer: posted wherever the run ends before its next words. Its
           // text already carries a reply held back before it (`heldWords`). A later reply held for what it says
           // (secret, unbacked) leaves it standing and is never posted itself.
           // Kept as `post` would publish it: a fallback outside this process (a stop while parked, the restart sweep)
           // posts it as it is.
+          if (decision.rule === "missing_card" && staleCard) {
+            t.heldWording = await publishable(db, replyThreadId, staleCard.fallback);
+            delete t.held;
+          }
           if (decision.rule === "tool_names" || decision.rule === "local_paths") {
             t.heldWording = await publishable(db, replyThreadId, text);
             delete t.held;

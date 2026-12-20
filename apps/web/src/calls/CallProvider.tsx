@@ -342,7 +342,7 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
   );
 
   const finish = useCallback(
-    (ended: CallSnapshot["ended"]) => {
+    (ended: CallSnapshot["ended"], leaving?: Promise<unknown>) => {
       attempt.current++;
       rejoiner.current?.stop();
       rejoiner.current = null;
@@ -353,7 +353,10 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
       const { channelId, callId, orgId: workspace, startedAt, audio } = store.get();
       const finished = ended && callId && workspace && startedAt ? { id: callId, orgId: workspace } : null;
       store.set({ ...idleSnapshot(audio), channelId: ended ? channelId : null, ended, finished });
-      void qc.invalidateQueries({ queryKey: callKeys.live(orgId) });
+      // Close the microphone and return to the chat immediately. Read who stayed only after leave commits.
+      const refresh = () => qc.invalidateQueries({ queryKey: callKeys.live(workspace ?? orgId) });
+      if (leaving) void leaving.then(refresh, refresh);
+      else void refresh();
     },
     [orgId, qc, store, videos],
   );
@@ -362,8 +365,7 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
     (reason: "left" | "idle" = "left") => {
       // The call's own workspace: the person may have switched to another one since it started.
       const { callId, orgId: callOrg } = store.get();
-      if (callId) void api.calls.leave(callOrg ?? orgId, callId).catch(() => {});
-      finish(reason);
+      finish(reason, callId ? api.calls.leave(callOrg ?? orgId, callId) : undefined);
     },
     [api, finish, orgId, store],
   );

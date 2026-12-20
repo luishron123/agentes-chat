@@ -619,6 +619,9 @@ export function CallStage({
   const { org } = useOrg();
   const work = useStageWork(useStageLinger(useChannelCall(org.id, channelId)));
   const screen = useSharedScreen(channelId);
+  const connectedHere = useCallState(
+    (s) => s.orgId === org.id && s.channelId === channelId && s.status === "connected",
+  );
   return (
     <section className="call-stage" aria-label={t("call.stage")} data-work={work ? "" : undefined}>
       <CallDrop />
@@ -634,7 +637,7 @@ export function CallStage({
           <CallGrid channelId={channelId} onMore={onMore} plain={!controls} />
         )}
       </div>
-      {controls && status === "connected" && <AudioNotice />}
+      {controls && connectedHere && <AudioNotice />}
       <CallCaptions />
       {controls && <CallControls />}
     </section>

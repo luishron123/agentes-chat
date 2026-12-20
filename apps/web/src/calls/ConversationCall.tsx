@@ -164,9 +164,13 @@ export function ConversationCall({ channelId, voice = false }: { channelId: stri
     void calls.start(channelId);
   };
   // Why it ended here, when that needs saying: moved to another device or taken out, always; ended for quiet or for
-  // everyone, unless a call goes on here now. Never my own leaving: a call still going shows to join, with who is in it.
+  // everyone, unless a call goes on here now. Leaving as the last person keeps redial and the private notes.
+  // A call still going shows who is in it and how to join, never a save button for the live call.
   const ended =
-    mine && (s.ended === "moved" || s.ended === "removed" || ((s.ended === "idle" || s.ended === "ended") && !live))
+    mine &&
+    (s.ended === "moved" ||
+      s.ended === "removed" ||
+      ((s.ended === "idle" || s.ended === "ended" || (s.ended === "left" && s.finished?.orgId === org.id)) && !live))
       ? s.ended
       : null;
   if (ended) {

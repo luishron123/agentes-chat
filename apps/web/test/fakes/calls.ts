@@ -261,7 +261,14 @@ export function createFakeCalls(
     leave: async (_orgId, callId) => {
       record("calls.leave", callId);
       const call = find(callId);
-      set(call, { participants: call.participants.filter((p) => !(p.kind === "person" && p.id === me())) });
+      const participants = call.participants.filter((p) => !(p.kind === "person" && p.id === me()));
+      const ongoing = participants.some((p) => p.kind === "person" && (p.state === "in" || p.state === "joining"));
+      set(
+        call,
+        ongoing
+          ? { participants }
+          : { participants, state: "ended", endReason: "empty", endedAt: new Date().toISOString() },
+      );
     },
     decline: async (_orgId, callId) => void record("calls.decline", callId),
     activity: async (_orgId, callId) => void record("calls.activity", callId),

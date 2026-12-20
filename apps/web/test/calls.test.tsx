@@ -116,6 +116,31 @@ describe("calls in a conversation", () => {
     expect(document.querySelector("main.call-page")).toBeNull();
   });
 
+  test("a slow leave returns to the chat now and reads the ended call when leaving commits", async () => {
+    const state = withCall(seedState());
+    const api = createFakeApi(state);
+    const leave = api.calls.leave;
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    api.calls.leave = async (...args) => {
+      await pending;
+      return leave(...args);
+    };
+    const { router } = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(6);
+    await click(screen().getByRole("button", { name: "Entrar" }));
+    await click(within(stage()).getByRole("button", { name: "Sair" }));
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
+    expect(conversation().queryByRole("button", { name: "Salvar chamada" })).toBeNull();
+    await act(async () => release());
+    await settle(6);
+    expect(conversation().getByRole("button", { name: "Ligar de novo" })).toBeTruthy();
+    expect(conversation().getByRole("button", { name: "Salvar chamada" })).toBeTruthy();
+    expect(state.calls.filter((c) => c.method === "calls.leave")).toHaveLength(1);
+  });
+
   for (const wait of ["empty", "live", "trashed"] as const)
     test(`the chat stays usable without a save shortcut while the notes are ${wait}`, async () => {
       const state = withCall(seedState());
@@ -184,13 +209,18 @@ describe("calls in a conversation", () => {
   });
 
   test("someone's call: Join; in it, the tiles (Ada listening, with no chip for it), captions, and leaving says so", async () => {
-    const state = withCall(seedState(), {
-      // Her camera off: her face on her own sky.
-      cameraOff: [`a:${ADA_ID}`],
-      captions: [
-        { id: "k1", speaker: `a:${ADA_ID}`, text: "O deploy das 10h falhou na migração.", final: true, lang: "pt" },
-      ],
-    });
+    const state = withCall(
+      seedState(),
+      {
+        // Her camera off: her face on her own sky.
+        cameraOff: [`a:${ADA_ID}`],
+        captions: [
+          { id: "k1", speaker: `a:${ADA_ID}`, text: "O deploy das 10h falhou na migração.", final: true, lang: "pt" },
+        ],
+      },
+      [ADA_ID],
+      ["u-joao"],
+    );
     const r = await open(state);
     await click(screen().getByRole("button", { name: "Entrar" }));
     const room = stage();
@@ -213,6 +243,8 @@ describe("calls in a conversation", () => {
     expect(r.router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
     // The call goes on without me: never "You left" with "Call again", but the call to join and who is in it.
     expect(conversation().queryByText("Você saiu da chamada.")).toBeNull();
+    expect(screen().queryByRole("button", { name: "Salvar chamada" })).toBeNull();
+    expect(state.calls.some((c) => c.method === "calls.saveStatus")).toBe(false);
     const bar = document.querySelector<HTMLElement>(".call-strip");
     expect(bar?.textContent).toContain("Chamada em andamento");
     expect(bar?.querySelector(`[aria-label="Ada"]`)).not.toBeNull();

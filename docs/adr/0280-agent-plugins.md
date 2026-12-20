@@ -153,3 +153,18 @@ uses the agents the caller can reach and `find_agent` uses its existing audience
 agent names only. Neither lookup reads another agent's signed-in account or keys. Finding a plugin grants
 nothing. The agent respects the person's requested method and explains a missing feature before offering a
 different result.
+
+## Addendum of 2026-12-20: HeyGen's voices
+
+HeyGen's recipe taught its videos only. An agent asked for a narration or a voice alone could read that as something
+HeyGen doesn't do and propose another voice service, even where the team makes its voices on HeyGen. The pinned
+0.13.0 also speaks text in the account's voices (`heygen model audio tts create`, an audio file's address in its
+answer). The recipe's words now say so:
+
+1. **Voices are HeyGen's too.** The agent makes speech without a video with that command, in a voice
+   `heygen model audio voices list` gives (the account's own; `--type public` lists HeyGen's), and delivers the audio
+   as a file, as it does a video.
+2. **The team picks its service.** An installed plugin tells the agent how to use it. The team's explicit choice
+   of a provider still applies.
+3. **It still asks.** Speech spends the account's credits: `tts create` is a `create`, which asks a person first like
+   every other command that makes something (§4 of the 2026-12-14 addendum).

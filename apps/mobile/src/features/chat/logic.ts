@@ -48,6 +48,7 @@ import type { TalkNotice } from "@agenteschat/client/lib/talk-line";
 import { usagePauseCardOf } from "@agenteschat/client/lib/usage-pause";
 import { sameByline } from "@agenteschat/client/lib/via";
 import { voiceOf } from "@agenteschat/client/lib/voice";
+import { type ConversationWait, waitingBarOf } from "@agenteschat/client/lib/waiting";
 import { space } from "@agenteschat/tokens";
 import { type AgentColorName, gradientOf, mentionTone, mixHex } from "@agenteschat/ui/agent/engine";
 import { WALLPAPER_LIFT } from "@agenteschat/ui/sky/wallpaper";
@@ -1125,6 +1126,33 @@ export function approvalAsksMe(approval: Pick<Approval, "canDecide">, neutral = 
 /** Other approvers belong on their own line. A decision or my own actions already say whose turn it is. */
 export function askWaitingLine(waitsFor: string | null, ended: boolean) {
   return !ended && waitsFor && waitsFor !== "you" ? capitalize(waitsFor) : null;
+}
+
+/**
+ * A request in another conversation is a shortcut below the working line. Its destination is known before its
+ * title loads. Show the origin beside the short title and keep the full question in the accessible name.
+ */
+export function waitingNotice(
+  t: TFunction,
+  item: ConversationWait,
+  count: number,
+  origin: string,
+  nameOf: (id: string) => string | undefined,
+) {
+  const bar = waitingBarOf(item);
+  const agent = bar && nameOf(bar.agentId);
+  const name = agent ?? t("channel.unknownAgent");
+  const elsewhere = Boolean(item.fromThread) || item.fromChannel !== undefined;
+  const title = !bar
+    ? t("ask.bar.here", { count })
+    : elsewhere && bar.kind === "question"
+      ? t("question.group", { agent: name })
+      : t(`ask.bar.${bar.kind}`, { name, interpolation: { escapeValue: false } }).replace(/<\/?b>/g, "");
+  const words = [title, bar?.what].filter(Boolean).join(" · ");
+  const action = item.fromThread ? t("threads.open") : t("ask.bar.see");
+  const label = [words, origin, action].filter(Boolean).join(" · ");
+  if (elsewhere) return { kind: "link", icon: item.fromThread ? "reply" : "chat", title, label } as const;
+  return { kind: "local", avatar: agent ? bar.agentId : null, title: words, label } as const;
 }
 
 /**

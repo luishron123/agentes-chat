@@ -109,7 +109,7 @@ export function AskStub({ store, ids }: { store: AskStore; ids: readonly string[
         store.show(ask.messageId);
       }}
       accessibilityRole="button"
-      accessibilityLabel={`${kind}: ${ask.what}. ${t("ask.dock.below")}`}
+      accessibilityLabel={[kind, ask.what, t("ask.dock.below")].filter(Boolean).join(" · ")}
       fill={false}
       style={styles.stub}
       contentStyle={[styles.stubRow, bubbled ? styles.stubInBubbles : null]}
@@ -117,20 +117,20 @@ export function AskStub({ store, ids }: { store: AskStore; ids: readonly string[
       <View style={styles.stubIcon}>
         <Icon name={STUB_ICONS[ask.kind] ?? "clock"} size={16} color={c.amber} />
       </View>
-      <View style={[ACT_LINE.row, styles.line]}>
-        <Text variant="footnote" tone="ink2" style={[ACT_LINE.text, styles.strong]}>
-          {kind}
-        </Text>
+      <View style={styles.stubWords}>
         <View style={[ACT_LINE.row, styles.line]}>
-          {ask.what ? (
-            <Text variant="footnote" tone="muted" style={ACT_LINE.text}>
-              {ask.what}
-            </Text>
-          ) : null}
+          <Text variant="footnote" tone="ink2" style={styles.strong}>
+            {kind}
+          </Text>
           <Text variant="footnote" tone="muted" style={styles.strong}>
             {`${t("ask.dock.below")} ↓`}
           </Text>
         </View>
+        {ask.what ? (
+          <Text variant="footnote" tone="muted" numberOfLines={2}>
+            {ask.what}
+          </Text>
+        ) : null}
       </View>
     </PressScale>
   );
@@ -178,6 +178,9 @@ const styles = StyleSheet.create({
   stubInBubbles: { paddingHorizontal: BUBBLE_X },
   // The icon on the words' first line: a line's height, centred in it.
   stubIcon: { height: typeStyle(os, "footnote").lineHeight, justifyContent: "center" },
-  line: { flexShrink: 1, minWidth: 0, maxWidth: "100%", rowGap: SPACE[2], columnGap: SPACE[4] },
-  strong: { fontWeight: weightOn(os, weights.semibold) },
+  // Give the preview the whole column. Beside "View", larger text could leave it just one word per line.
+  stubWords: { flexShrink: 1, minWidth: 0, gap: SPACE[1] },
+  // Let the action move below the title before either word would break in the middle.
+  line: { justifyContent: "space-between", rowGap: SPACE[1], columnGap: SPACE[2] },
+  strong: { maxWidth: "100%", fontWeight: weightOn(os, weights.semibold) },
 });

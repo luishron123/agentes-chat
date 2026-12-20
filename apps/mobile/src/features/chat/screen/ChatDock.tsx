@@ -332,7 +332,11 @@ export function ChatDock({
               onStop={stopRun}
             />
           ) : null}
-          {member && waitingFirst ? <WaitingHereBar items={waitingHere} onOpen={seeWaiting} /> : null}
+          {member && waitingFirst ? (
+            <Animated.View style={capsuleRest}>
+              <WaitingHereBar items={waitingHere} onOpen={seeWaiting} />
+            </Animated.View>
+          ) : null}
           {member && !awayAsk && !waitingFirst && !showList ? (
             // As wide as the field under it, its columns the field's.
             <Animated.View style={capsuleRest}>

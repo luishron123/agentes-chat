@@ -903,6 +903,20 @@ const CALLS: Shot[] = [
     main("chat/[channelId].tsx"),
     `/chat/${ENG_ID}`,
   ),
+  inWorld("thread-question")(
+    "Chat",
+    "Conversation",
+    "Working with a question in another thread",
+    main("chat/[channelId].tsx"),
+    `/chat/${ENG_ID}`,
+  ),
+  inWorld("thread-question")(
+    "Chat",
+    "Conversation",
+    "Question with scrolling choices",
+    main("chat/[channelId].tsx"),
+    `/chat/${ENG_ID}?thread=m-1`,
+  ),
   inWorld("bubble-requests")(
     "Chat",
     "Conversation",

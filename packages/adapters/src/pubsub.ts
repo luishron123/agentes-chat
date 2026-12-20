@@ -309,6 +309,9 @@ export async function createPostgresPubSub(
   let beatOut = 0;
   let beatOutAt = 0;
   let beatHeard = 0;
+  // Only a heartbeat queued after this LISTEN was established can show that it is deaf. The old one's
+  // missing echo can outlive it while the new heartbeat is waiting in the NOTIFY queue.
+  let listenAfterBeat = 0;
   // Only the newest LISTEN made here delivers: postgres.js makes an older one again with its connection, and two
   // would deliver every event twice.
   let generation = 0;
@@ -339,6 +342,7 @@ export async function createPostgresPubSub(
       () => {
         // postgres.js listening again once its connection came back: whatever was said meanwhile never came.
         if (!started || mine !== generation) return;
+        listenAfterBeat = beatSeq;
         gap = true;
         broke("deaf", { reason: "listen_reconnected" });
       },
@@ -422,6 +426,8 @@ export async function createPostgresPubSub(
       if (notifier.restart) await within(notifier.restart(), listenTimeoutMs, "dropping the LISTEN").catch(() => {});
       else void within(old(), listenTimeoutMs, "UNLISTEN").catch(() => {});
       unlisten = await within(listen(), listenTimeoutMs, "LISTEN");
+      // Also cover notifiers without the optional onListen callback. Failed retries leave the old gap open.
+      listenAfterBeat = beatSeq;
       // Heard at once when it works: the subscribers read again now, not an interval later.
       beat();
     })()
@@ -436,7 +442,7 @@ export async function createPostgresPubSub(
   const ticker = setInterval(() => {
     if (closed || relistening) return;
     // Out long enough to have come back (half an interval: the statement may have waited in the queue).
-    if (beatOut > beatHeard && Date.now() - beatOutAt >= heartbeatMs / 2) {
+    if (beatOut > listenAfterBeat && beatOut > beatHeard && Date.now() - beatOutAt >= heartbeatMs / 2) {
       gap = true;
       broke("deaf", { reason: "heartbeat_not_heard" });
       relisten();

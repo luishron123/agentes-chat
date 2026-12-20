@@ -7175,29 +7175,38 @@
         "efforts": {
           "auto": "Automatico",
           "none": "Predefinito del modello",
+          "minimal": "Minimo",
           "low": "Basso",
           "medium": "Medio",
           "high": "Alto",
           "xhigh": "Molto alto",
-          "max": "Massimo"
+          "max": "Massimo",
+          "ultra": "Ultra",
+          "persistent": "Persistent · fino a 24 ore"
         },
         "effortsLower": {
           "auto": "automatico",
+          "minimal": "minimo",
           "low": "basso",
           "medium": "medio",
           "high": "alto",
           "xhigh": "molto alto",
-          "max": "massimo"
+          "max": "massimo",
+          "ultra": "ultra",
+          "persistent": "persistent"
         },
         "effortText": {
           "auto": "Il modello Automatico sceglie l'impegno di ogni attività. Scegli un modello per fissare l'impegno.",
+          "minimal": "Usa pochissimo ragionamento per rispondere più in fretta.",
           "low": "Risponde in fretta. Adatto alle domande semplici.",
           "medium": "Il predefinito. Ragiona abbastanza quasi sempre.",
           "mediumKey": "Ragiona abbastanza quasi sempre.",
           "none": "Il modello ragiona quanto fa di solito. Scegli un livello per fissare l'impegno.",
           "high": "Ragiona di più sulle attività difficili. Più lento e costa di più.",
           "xhigh": "Ragiona più che con alto sui compiti più difficili. Ancora più lento e costoso.",
-          "max": "Ragiona il più possibile. Molto più lento e più caro."
+          "max": "Ragiona il più possibile. Molto più lento e più caro.",
+          "ultra": "Può richiedere più tempo e consumare più quota di Massimo.",
+          "persistent": "Può lavorare fino a 24 ore e consumare più crediti o quota del piano."
         },
         "speed": "Velocità",
         "speeds": {

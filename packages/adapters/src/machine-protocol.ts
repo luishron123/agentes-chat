@@ -1687,9 +1687,9 @@ export const USAGE_PROBE_KINDS: readonly AccountKind[] = ["claude_code", "codex"
 export const isAccountId = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
 
-/** How hard a computer brain thinks (Claude Code `--effort`; Codex maps `xhigh`/`max` to `high`). */
-export type BrainEffort = "low" | "medium" | "high" | "xhigh" | "max";
-export const BRAIN_EFFORTS: readonly BrainEffort[] = ["low", "medium", "high", "xhigh", "max"];
+/** The wire vocabulary. Each connection advertises only the levels its model accepts. */
+export const BRAIN_EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"] as const;
+export type BrainEffort = (typeof BRAIN_EFFORTS)[number];
 export const isBrainEffort = (v: unknown): v is BrainEffort =>
   typeof v === "string" && (BRAIN_EFFORTS as readonly string[]).includes(v);
 
@@ -5081,14 +5081,14 @@ const denialList = (v: unknown): TaskDenial[] => {
   return out;
 };
 
-/** A Devin model's levels, its fast variant and its window (protocol 89), checked; its variants never travel. */
-function devinModelFields(m: Record<string, unknown>): Pick<CursorModelInfo, "efforts" | "fast" | "contextWindow"> {
+/** CLI model capabilities. Preserve an explicit lack of reasoning controls. */
+function cliModelFields(m: Record<string, unknown>): Pick<CursorModelInfo, "efforts" | "fast" | "contextWindow"> {
   const efforts = Array.isArray(m.efforts)
     ? [...new Set(m.efforts.filter((e): e is string => isString(e) && /^[a-z]{1,12}$/.test(e)))].slice(0, 10)
     : [];
   const window = typeof m.contextWindow === "number" && Number.isInteger(m.contextWindow) ? m.contextWindow : 0;
   return {
-    ...(efforts.length ? { efforts } : {}),
+    ...(Array.isArray(m.efforts) && (!m.efforts.length || efforts.length) ? { efforts } : {}),
     ...(m.fast === true ? { fast: true } : {}),
     ...(window > 0 && window <= 100_000_000 ? { contextWindow: window } : {}),
   };
@@ -5107,7 +5107,7 @@ export function parseCursorModels(v: unknown): CursorModelInfo[] {
       ...(label ? { label } : {}),
       ...(m.inPlan === true ? { inPlan: true } : {}),
       ...(m.free === true ? { free: true } : {}),
-      ...devinModelFields(m),
+      ...cliModelFields(m),
       ...(isString(m.resolved) && /^[\w.:/-]{1,80}$/.test(m.resolved) ? { resolved: m.resolved } : {}),
       ...(m.overflow === true ? { overflow: true } : {}),
     });

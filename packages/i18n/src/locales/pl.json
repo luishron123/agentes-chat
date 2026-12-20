@@ -7433,29 +7433,38 @@
         "efforts": {
           "auto": "Automatycznie",
           "none": "Domyślny modelu",
+          "minimal": "Minimalny",
           "low": "Niski",
           "medium": "Średni",
           "high": "Wysoki",
           "xhigh": "Bardzo wysoki",
-          "max": "Maksymalny"
+          "max": "Maksymalny",
+          "ultra": "Ultra",
+          "persistent": "Persistent · do 24 godz."
         },
         "effortsLower": {
           "auto": "automatyczny",
+          "minimal": "minimalny",
           "low": "niski",
           "medium": "średni",
           "high": "wysoki",
           "xhigh": "bardzo wysoki",
-          "max": "maksymalny"
+          "max": "maksymalny",
+          "ultra": "ultra",
+          "persistent": "persistent"
         },
         "effortText": {
           "auto": "Model Automatyczny wybiera wysiłek dla każdego zadania. Wybierz model, aby ustawić wysiłek.",
+          "minimal": "Ogranicza rozumowanie, aby szybciej odpowiedzieć.",
           "low": "Odpowiada szybko. Dobre do prostych pytań.",
           "medium": "Domyślny. Zwykle myśli wystarczająco.",
           "mediumKey": "Zwykle myśli wystarczająco.",
           "none": "Model myśli tyle, ile zwykle. Wybierz poziom, aby ustalić wysiłek.",
           "high": "Myśli więcej przy trudnych zadaniach. Wolniej i drożej.",
           "xhigh": "Przy najtrudniejszych zadaniach myśli dłużej niż przy wysokim. Jeszcze wolniej i drożej.",
-          "max": "Myśli tyle, ile się da. Dużo wolniej i drożej."
+          "max": "Myśli tyle, ile się da. Dużo wolniej i drożej.",
+          "ultra": "Może zająć więcej czasu i zużyć więcej limitu niż Maksymalny.",
+          "persistent": "Może pracować do 24 godzin i zużyć więcej środków lub limitu planu."
         },
         "speed": "Szybkość",
         "speeds": {

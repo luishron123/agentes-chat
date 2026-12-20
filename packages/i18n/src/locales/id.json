@@ -6669,29 +6669,38 @@
         "efforts": {
           "auto": "Otomatis",
           "none": "Default model",
+          "minimal": "Minimal",
           "low": "Rendah",
           "medium": "Sedang",
           "high": "Tinggi",
           "xhigh": "Sangat tinggi",
-          "max": "Maksimum"
+          "max": "Maksimum",
+          "ultra": "Ultra",
+          "persistent": "Persistent · hingga 24 jam"
         },
         "effortsLower": {
           "auto": "otomatis",
+          "minimal": "minimal",
           "low": "rendah",
           "medium": "sedang",
           "high": "tinggi",
           "xhigh": "sangat tinggi",
-          "max": "maksimum"
+          "max": "maksimum",
+          "ultra": "ultra",
+          "persistent": "persistent"
         },
         "effortText": {
           "auto": "Model Otomatis memilih upaya tiap tugas. Pilih model untuk menetapkan upayanya.",
+          "minimal": "Sedikit penalaran untuk menjawab lebih cepat.",
           "low": "Menjawab cepat. Cocok untuk pertanyaan sederhana.",
           "medium": "Default. Berpikir cukup hampir setiap saat.",
           "mediumKey": "Berpikir cukup hampir setiap saat.",
           "none": "Model berpikir seperti biasanya. Pilih tingkat untuk menetapkan upaya.",
           "high": "Berpikir lebih banyak untuk tugas sulit. Lebih lambat dan lebih mahal.",
           "xhigh": "Berpikir lebih lama dari tinggi untuk tugas tersulit. Lebih lambat dan lebih mahal lagi.",
-          "max": "Berpikir semaksimal mungkin. Jauh lebih lambat dan lebih mahal."
+          "max": "Berpikir semaksimal mungkin. Jauh lebih lambat dan lebih mahal.",
+          "ultra": "Mungkin lebih lama dan memakai kuota lebih banyak dari Maksimum.",
+          "persistent": "Bisa bekerja hingga 24 jam dan memakai lebih banyak kredit atau kuota."
         },
         "speed": "Kecepatan",
         "speeds": {

@@ -1193,6 +1193,7 @@ export const Model = z
     label: z.string(),
     provider: z.string(),
     contextWindow: z.number().int().openapi({ description: "Its context window in tokens." }),
+    effortsByKey: z.record(z.string(), z.array(z.enum(BRAIN_EFFORTS))).optional(),
     efforts: z.array(z.enum(BRAIN_EFFORTS)).optional().openapi({
       description: "Efforts the workspace endpoint lists, lowest first. An empty list means it takes no effort.",
     }),
@@ -1270,9 +1271,9 @@ export const BrainOption = z
             "OpenCode: a model of OpenCode's free tier (no key, no cost). Devin: one its plan serves at no cost.",
         }),
         efforts: z
-          .array(z.enum(["low", "medium", "high", "xhigh", "max"]))
+          .array(z.enum(BRAIN_EFFORTS))
           .optional()
-          .openapi({ description: "Devin: the effort levels its variants run at (absent: every level)." }),
+          .openapi({ description: "Effort levels reported for this model by the computer." }),
         fast: z
           .boolean()
           .optional()
@@ -1302,7 +1303,7 @@ export const BrainOption = z
   .openapi("BrainOption");
 
 export const BrainEffort = z.enum(BRAIN_EFFORTS).openapi("BrainEffort", {
-  description: "How hard a computer brain thinks (Claude Code `--effort`; Codex maps `xhigh` and `max` to `high`).",
+  description: "Reasoning setting available on this connection and model.",
 });
 
 /** The effort setting: a level, or `auto` (picked per run with the model tier). */

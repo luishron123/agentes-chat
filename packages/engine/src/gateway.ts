@@ -456,6 +456,8 @@ export function createModelGateway(deps: ModelGatewayDeps) {
     workspaceId?: string;
     organization?: string;
     project?: string;
+    /** Levels returned by this key. Never use another key's capabilities for the same id. */
+    listed?: { models: { id: string; efforts?: string[] }[] };
     /** A workspace endpoint's address and API style (ADR 0146). */
     endpoint?: Endpoint;
     credentialId: string | null;
@@ -470,6 +472,7 @@ export function createModelGateway(deps: ModelGatewayDeps) {
           workspaceId: c.workspaceId,
           organization: c.options?.organization,
           project: c.options?.project,
+          listed: c.options?.listed,
           ...(c.options?.endpoint
             ? { endpoint: { style: c.options.endpoint.style, baseURL: c.options.endpoint.baseURL } }
             : {}),
@@ -1165,6 +1168,7 @@ export function createModelGateway(deps: ModelGatewayDeps) {
       const provider = providerFor(providerId);
       const key = await agentKey(agent, providerId);
       const info = await infoFor(agent.orgId, agent.model, key);
+      const listedEfforts = key.listed?.models.find((m) => m.id === agent.model)?.efforts;
 
       const request: ModelRequest = {
         model: agent.model,
@@ -1173,6 +1177,7 @@ export function createModelGateway(deps: ModelGatewayDeps) {
         maxTokens: await capOf(call.maxTokens, info, provider, agent.model, key),
         tools: call.tools,
         ...(call.effort ? { effort: call.effort } : {}),
+        ...(listedEfforts ? { listedEfforts } : {}),
         ...(call.cacheTtl ? { cacheTtl: call.cacheTtl } : {}),
         ...(call.notes ? { notes: call.notes } : {}),
         signal: call.signal,

@@ -190,6 +190,25 @@ describe("Usar em outros agentes", () => {
     expect(again).toEqual([{ agentId: w.dev, status: "same" }]);
   });
 
+  test("applying a fixed API model keeps its effort, changing only the effort works and undo restores it", async () => {
+    const w = await world();
+    const { fx, deps } = w;
+    const pick = (effort: string) =>
+      applyAgentSetup(deps, fx.owner.id, fx.org.id, {
+        setup: { brain: "model", model: "claude-sonnet-5-5", effort },
+        agentIds: [w.dev],
+      });
+    expect((await pick("max"))[0]?.status).toBe("applied");
+    expect((await w.row(w.dev)).brainEffort).toBe("max");
+    const changed = await pick("xhigh");
+    expect((await w.row(w.dev)).brainEffort).toBe("xhigh");
+    const before = changed[0]?.before;
+    if (!before) throw new Error("no before");
+    expect(before.effort).toBe("max");
+    await applyAgentSetup(deps, fx.owner.id, fx.org.id, { setup: before, agentIds: [w.dev], remember: false });
+    expect((await w.row(w.dev)).brainEffort).toBe("max");
+  });
+
   test("each applied agent's AI before, applied again with remember off, puts it back and keeps what new agents start with", async () => {
     const w = await world();
     const { fx, deps } = w;

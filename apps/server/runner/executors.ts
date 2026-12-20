@@ -3,6 +3,7 @@ import { accessSync, constants, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, isAbsolute, join, win32 } from "node:path";
 import {
+  BRAIN_EFFORTS,
   CLI_ERROR_MAX,
   CLI_GIT_MISSING,
   CLI_HOME_ONLY,
@@ -915,7 +916,7 @@ export const CLAUDE_MODELS_ARGS = [
 ];
 const CLAUDE_MODELS_REQUEST = `${JSON.stringify({ type: "control_request", request_id: "models", request: { subtype: "initialize" } })}\n`;
 /** Its list changes with its version or sign-in, and now and then with what Anthropic rolls out: asked again this often. */
-const CLAUDE_MODELS_TTL_MS = 3 * 60 * 60_000;
+const CLAUDE_MODELS_TTL_MS = 30 * 60_000;
 let claudeListed: { key: string; at: number; models: CursorModelInfo[] } | undefined;
 
 async function claudeModels(run: Run, key: string): Promise<CursorModelInfo[]> {
@@ -945,16 +946,32 @@ export function parseClaudeModels(output: string): CursorModelInfo[] {
     if (!Array.isArray(models)) continue;
     return models
       .filter(
-        (m): m is { value: string; displayName?: unknown; resolvedModel?: unknown; overflow?: unknown } =>
-          typeof m?.value === "string" && m.value !== "default",
+        (
+          m,
+        ): m is {
+          value: string;
+          displayName?: unknown;
+          resolvedModel?: unknown;
+          overflow?: unknown;
+          supportsEffort?: unknown;
+          supportedEffortLevels?: unknown;
+        } => typeof m?.value === "string" && m.value !== "default",
       )
       .slice(0, CURSOR_MODEL_LIMITS.models)
-      .map((m) => ({
-        id: m.value,
-        ...(typeof m.displayName === "string" ? { label: m.displayName } : {}),
-        ...(typeof m.resolvedModel === "string" && m.resolvedModel !== m.value ? { resolved: m.resolvedModel } : {}),
-        ...(m.overflow === true ? { overflow: true } : {}),
-      }));
+      .map((m) => {
+        const offered = m.supportedEffortLevels;
+        const efforts = BRAIN_EFFORTS.filter(
+          (e) =>
+            e !== "ultra" && e !== "persistent" && e !== "minimal" && Array.isArray(offered) && offered.includes(e),
+        );
+        return {
+          id: m.value,
+          ...(m.supportsEffort === false ? { efforts: [] } : efforts.length ? { efforts } : {}),
+          ...(typeof m.displayName === "string" ? { label: m.displayName } : {}),
+          ...(typeof m.resolvedModel === "string" && m.resolvedModel !== m.value ? { resolved: m.resolvedModel } : {}),
+          ...(m.overflow === true ? { overflow: true } : {}),
+        };
+      });
   }
   return [];
 }

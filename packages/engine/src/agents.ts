@@ -262,7 +262,14 @@ export const NEW_AGENT_DEFAULTS = { model: AUTO_MODEL } as const;
 export function setupOfAgent(a: Agent): schema.AgentSetup {
   const autonomy = a.missionCommandApproval;
   if (!isComputerBrain(a.brain)) {
-    return { brain: "model", model: a.model, key: a.credentialId, contextTokens: a.contextTokens, autonomy };
+    return {
+      brain: "model",
+      model: a.model,
+      key: a.credentialId,
+      ...(a.brainEffort ? { effort: a.brainEffort } : {}),
+      contextTokens: a.contextTokens,
+      autonomy,
+    };
   }
   return {
     brain: a.brain,

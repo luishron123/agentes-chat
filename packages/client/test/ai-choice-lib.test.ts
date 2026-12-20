@@ -226,6 +226,57 @@ describe("what a row chooses and saves", () => {
       ),
     ).toEqual(["low", "high", "max"]);
     expect(aiChoiceEfforts(k, custom, [], [{ id: custom, efforts: [] }])).toEqual([]);
+    expect(
+      aiChoiceEfforts(
+        k,
+        "claude-a",
+        [],
+        [
+          {
+            id: "claude-a",
+            efforts: ["high"],
+            effortsByKey: { k1: ["medium", "max"], k2: ["low"] },
+          },
+        ],
+      ),
+    ).toEqual(["medium", "max"]);
+    expect(aiChoiceEfforts(k, "claude-a", [], [{ id: "claude-a", effortsByKey: { k1: [] } }])).toEqual([]);
+    const router = { ...k, apiKey: { ...key("k1"), provider: "openrouter" } };
+    expect(
+      aiChoiceModels(t, router, {
+        current: null,
+        options: [],
+        models: [
+          {
+            id: "vendor/future",
+            label: "New",
+            provider: "openrouter",
+            inputUsdPerMTok: 1,
+            outputUsdPerMTok: 2,
+            pick: false,
+          },
+        ],
+      }).map((m) => m.value),
+    ).toEqual(["auto", "vendor/future"]);
+    const google = { ...k, apiKey: { ...key("k1"), provider: "gemini" } };
+    const heliums = ["gemini-helium", "gemini-4-helium"].map((id) => ({
+      id,
+      label: id,
+      provider: "gemini",
+      inputUsdPerMTok: 1,
+      outputUsdPerMTok: 1,
+    }));
+    expect(aiChoiceModels(t, google, { current: null, options: [], models: heliums }).map((m) => m.value)).toEqual([
+      "auto",
+      "gemini-helium",
+    ]);
+    expect(
+      aiChoiceModels(t, google, {
+        current: { brain: "model", model: "gemini-4-helium" },
+        options: [],
+        models: heliums,
+      }).find((m) => m.checked)?.value,
+    ).toBe("gemini-4-helium");
     expect(aiChoiceEfforts(k, custom, [], [{ id: custom }])).toEqual(["low", "medium", "high"]);
   });
 

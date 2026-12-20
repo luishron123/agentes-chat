@@ -109,6 +109,28 @@ test.if(posix)("readCodexAccount lists Codex's own models in the same session, h
     ],
   });
   expect(parseCodexModels(null)).toEqual([]);
+  expect(
+    parseCodexModels({
+      data: [
+        {
+          id: "gpt-new",
+          supportedReasoningEfforts: [
+            { reasoningEffort: "persistent" },
+            { reasoningEffort: "ultra" },
+            { reasoningEffort: "high" },
+            { reasoningEffort: "unknown" },
+            null,
+            "high",
+          ],
+        },
+        { id: "gpt-limited", supportedReasoningEfforts: ["medium"] },
+        { id: "private", hidden: true, supportedReasoningEfforts: ["persistent"] },
+      ],
+    }),
+  ).toEqual([
+    { id: "gpt-new", efforts: ["high", "ultra", "persistent"] },
+    { id: "gpt-limited", efforts: ["medium"] },
+  ]);
   expect(parseCodexModels({ data: [{ displayName: "no id" }, { model: "gpt-9" }] })).toEqual([{ id: "gpt-9" }]);
 });
 

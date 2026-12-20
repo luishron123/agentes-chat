@@ -139,6 +139,9 @@ function readSetup(input: AgentSetupInput): Setup {
     throw new ValidationError("Choose always, low_risk_auto or never", "mission.invalid_command_approval");
   }
   const autonomy = isCommandApproval(input.autonomy) ? { autonomy: input.autonomy } : {};
+  const effort = input.effort ?? null;
+  if (effort !== null && !isBrainEffortSetting(effort))
+    throw new ValidationError("Choose an effort supported by this model", "brain.invalid_effort");
   if (input.brain === "model") {
     if (typeof input.model !== "string" || !input.model) {
       throw new ValidationError("The API brain needs a model", "brain.invalid_model");
@@ -146,6 +149,7 @@ function readSetup(input: AgentSetupInput): Setup {
     return {
       brain: "model",
       model: input.model,
+      ...(input.effort !== undefined ? { effort } : {}),
       ...(input.key !== undefined ? { key: nullableId(input.key, "key") } : {}),
       contextTokens,
       ...autonomy,
@@ -153,10 +157,6 @@ function readSetup(input: AgentSetupInput): Setup {
   }
   const machineId = nullableId(input.machineId, "machineId");
   if (!machineId) throw new ValidationError("A computer brain thinks on a computer", "setup.invalid");
-  const effort = input.effort ?? null;
-  if (effort !== null && !isBrainEffortSetting(effort)) {
-    throw new ValidationError("Choose auto, low, medium, high, xhigh or max", "brain.invalid_effort");
-  }
   if (input.speed !== undefined && !isBrainSpeed(input.speed)) {
     throw new ValidationError("Choose standard or fast", "brain.invalid_speed");
   }
@@ -459,11 +459,14 @@ function planFor(
         : {}),
     };
     const changes = Object.keys(patch).length > 0;
-    if (brainOf(t.brain) === "model" && !changes && t.contextTokens === setup.contextTokens) return { status: "same" };
+    const sameBrain = brainOf(t.brain) === "model";
+    const effort = setup.effort === undefined ? (sameBrain && !changes ? t.brainEffort : null) : setup.effort;
+    if (sameBrain && !changes && t.contextTokens === setup.contextTokens && effort === t.brainEffort)
+      return { status: "same" };
     if (changes && !admin) return skip("admins_only");
     return {
       status: "applied",
-      brain: { brain: "model", contextTokens: setup.contextTokens ?? null },
+      brain: { brain: "model", effort, contextTokens: setup.contextTokens ?? null },
       ...(changes ? { patch } : {}),
     };
   }

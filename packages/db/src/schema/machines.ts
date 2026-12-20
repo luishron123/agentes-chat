@@ -87,7 +87,7 @@ export interface MachineExecutors {
      * The models it lists (runner protocol 110): its stream-json `initialize` answer. `resolved`: what an alias runs now;
      * `overflow`: an older model it lists apart.
      */
-    models?: { id: string; label?: string; resolved?: string; overflow?: boolean }[];
+    models?: { id: string; label?: string; resolved?: string; overflow?: boolean; efforts?: string[] }[];
   };
   /**
    * `path`: the copy its runner starts, the newest it found. `loggedIn`/`authMethod`/`plan`: its own sign-in as its
@@ -104,8 +104,8 @@ export interface MachineExecutors {
     sandbox?: "mxc" | "unelevated" | "none";
     /** As Claude Code's. */
     outSince?: string;
-    /** The models it lists (runner protocol 110): its app-server's `model/list`. */
-    models?: { id: string; label?: string }[];
+    /** Models and supported reasoning efforts from the app-server's `model/list`. */
+    models?: { id: string; label?: string; efforts?: string[] }[];
   };
   /** Cursor's CLI (protocol 36, ADR 0114) and the models its sign-in lists; `inPlan`: the CLI said the plan includes it. */
   cursor?: { version: string; models?: { id: string; label?: string; inPlan?: boolean }[] };

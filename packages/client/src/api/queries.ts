@@ -1356,8 +1356,9 @@ export const useModels = () => {
   const models = useQuery({
     queryKey: keys.models,
     queryFn: () => api.agents.models(),
-    staleTime: 10 * 60_000,
-    refetchInterval: 10 * 60_000,
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+    refetchOnWindowFocus: true,
   });
   if (models.data?.planModels) learnPlanModels(models.data.planModels);
   return models;

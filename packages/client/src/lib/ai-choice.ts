@@ -230,11 +230,16 @@ export function aiChoiceModels(
   if (row.type === "key") {
     const k = row.apiKey;
     const chosen = same ? (ctx.current?.model ?? AUTO) : AUTO;
-    const list = ctx.models.filter((m) =>
+    const available = ctx.models.filter((m) =>
       k?.endpoint
         ? m.endpoint?.credentialId === k.id
-        : m.provider === k?.provider && m.pick !== false && (!m.listedBy || (!!k && m.listedBy.includes(k.id))),
+        : m.provider === k?.provider && (!m.listedBy || (!!k && m.listedBy.includes(k.id))),
     );
+    // Google lists Helium under two ids. Keep an existing selection verbatim.
+    const list =
+      k?.provider === "gemini" && available.some((m) => m.id === "gemini-helium")
+        ? available.filter((m) => m.id !== "gemini-4-helium" || chosen === m.id)
+        : available;
     return [
       { value: AUTO, label: t("brain.auto.label"), sub: t("brain.auto.hint"), checked: isAuto(chosen) },
       ...(!isAuto(chosen) && !list.some((m) => m.id === chosen)
@@ -268,11 +273,11 @@ export const aiChoiceEfforts = (
   row: AiChoiceRow,
   model: string | null | undefined,
   options: readonly BrainOption[],
-  catalog?: readonly Pick<Model, "id" | "efforts">[],
+  catalog?: readonly Pick<Model, "id" | "efforts" | "effortsByKey">[],
 ): readonly EffortLevel[] =>
   row.type === "workspace"
     ? []
-    : effortLevelsFor(row.brain, model, options, { catalog, provider: row.account?.provider });
+    : effortLevelsFor(row.brain, model, options, { catalog, provider: row.account?.provider, keyId: row.apiKey?.id });
 
 /** The choice a row makes, keeping the model and effort when the brain (and API key) stays. */
 export function aiChoiceOf(row: AiChoiceRow, current: AiChoice | null): AiChoice {

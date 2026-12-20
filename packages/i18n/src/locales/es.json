@@ -7141,29 +7141,38 @@
         "efforts": {
           "auto": "Automático",
           "none": "Predeterminado del modelo",
+          "minimal": "Mínimo",
           "low": "Bajo",
           "medium": "Medio",
           "high": "Alto",
           "xhigh": "Muy alto",
-          "max": "Máximo"
+          "max": "Máximo",
+          "ultra": "Ultra",
+          "persistent": "Persistent · hasta 24 h"
         },
         "effortsLower": {
           "auto": "automático",
+          "minimal": "mínimo",
           "low": "bajo",
           "medium": "medio",
           "high": "alto",
           "xhigh": "muy alto",
-          "max": "máximo"
+          "max": "máximo",
+          "ultra": "ultra",
+          "persistent": "persistent"
         },
         "effortText": {
           "auto": "El modelo Automático elige el esfuerzo de cada tarea. Elige un modelo para fijar el esfuerzo.",
+          "minimal": "Usa muy poco razonamiento para responder más rápido.",
           "low": "Responde rápido. Bueno para preguntas simples.",
           "medium": "El predeterminado. Piensa lo suficiente casi siempre.",
           "mediumKey": "Piensa lo suficiente casi siempre.",
           "none": "El modelo piensa lo que suele pensar. Elige un nivel para fijar el esfuerzo.",
           "high": "Piensa más en las tareas difíciles. Más lento y más caro.",
           "xhigh": "Piensa más que en alto en las tareas más difíciles. Aún más lento y caro.",
-          "max": "Piensa todo lo posible. Mucho más lento y caro."
+          "max": "Piensa todo lo posible. Mucho más lento y caro.",
+          "ultra": "Puede tardar más y consumir más del plan que Máximo.",
+          "persistent": "Puede trabajar hasta 24 horas y gastar más créditos o cuota del plan."
         },
         "speed": "Velocidad",
         "speeds": {

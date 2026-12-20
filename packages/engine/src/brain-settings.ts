@@ -183,7 +183,7 @@ export interface BrainModelOption {
   inPlan?: boolean;
   /** OpenCode (ADR 0132): a model of OpenCode's free tier (no key, no cost). Devin (ADR 0253): one its plan serves at no cost. */
   free?: boolean;
-  /** Devin (ADR 0253): the effort levels its variants run at (absent: every level). */
+  /** Effort levels advertised by this computer for this model. */
   efforts?: BrainEffort[];
   /** Devin: it has a faster variant, which Velocidade's "Rápida" runs. */
   fast?: boolean;
@@ -192,7 +192,7 @@ export interface BrainModelOption {
 /**
  * The Devin CLI's models (ADR 0253): the families its accounts listed on the agent's computer (`devin models list`),
  * else `DEVIN_MODELS`; each runs at the level the agent's effort names, on the variant the runner picks. Its levels as
- * the apps' efforts (`none` and `minimal` aren't offered: low is the least), its window, whether the plan serves it at
+ * the apps' efforts (the model default stays separate), its window, whether the plan serves it at
  * no cost, and whether Velocidade has a faster variant to run.
  */
 export function devinModels(
@@ -206,7 +206,10 @@ export function devinModels(
   }[] = [],
 ): BrainModelOption[] {
   return (listed.length ? listed : DEVIN_MODELS).map((m) => {
-    const efforts = "efforts" in m && Array.isArray(m.efforts) ? m.efforts.filter(isBrainEffort) : [];
+    const efforts =
+      "efforts" in m && Array.isArray(m.efforts)
+        ? m.efforts.filter(isBrainEffort).filter((e) => e !== "ultra" && e !== "persistent")
+        : [];
     const window = "contextWindow" in m && typeof m.contextWindow === "number" ? m.contextWindow : 0;
     return {
       value: m.id,
@@ -415,8 +418,17 @@ function modelChoices(
   machine?: { executors?: schema.MachineExecutors | null } | null,
   current?: string | null,
 ) {
-  if (kind === "claude_code") return withListed(CLAUDE_CODE_MODELS, machine?.executors?.claude?.models, current);
-  if (kind === "codex") return withListed(codexModels(), machine?.executors?.codex?.models, current);
+  if (kind === "claude_code" || kind === "codex") {
+    const listed = (kind === "codex" ? machine?.executors?.codex : machine?.executors?.claude)?.models;
+    const fallback = kind === "codex" ? codexModels() : CLAUDE_CODE_MODELS;
+    return withListed(fallback, listed, current).map((option) => {
+      const levels = listed?.find((m) => m.id === option.value)?.efforts;
+      const efforts = levels
+        ?.filter(isBrainEffort)
+        .filter((e) => kind === "codex" || (e !== "ultra" && e !== "persistent" && e !== "minimal"));
+      return efforts ? { ...option, efforts } : option;
+    });
+  }
   if (kind === "cursor") return cursorModels(machine?.executors?.cursor?.models);
   if (kind === "opencode") return opencodeModels(machine?.executors?.opencode?.models);
   if (kind === "grok") return grokModels(machine?.executors?.grok?.models);
@@ -439,6 +451,33 @@ export function defaultBrainModel(kind: BrainKind): string | null {
     return null;
   const options = brainModelOptions(kind);
   return (options.find((o) => o.recommended) ?? options[0])?.value ?? (kind === "codex" ? "gpt-6.2-sol" : "sonnet");
+}
+
+/** A long-running mode is opt-in. A previous selection, a new model or a fallback cannot turn one on. */
+function checkedEffort(
+  kind: BrainKind,
+  model: string | null | undefined,
+  machine: { executors?: schema.MachineExecutors | null } | null | undefined,
+  value: string | null | undefined,
+  explicit: boolean,
+) {
+  if (value !== "ultra" && value !== "persistent" && value !== "minimal") return value ?? null;
+  if (kind === "model" && (value === "minimal" || (value === "persistent" && model === "gpt-6.3-astra"))) return value;
+  if (
+    kind === "codex" &&
+    machine?.executors?.codex?.models?.some(
+      (m) => m.id === (model ?? defaultBrainModel(kind)) && m.efforts?.includes(value),
+    )
+  )
+    return value;
+  if (
+    kind === "devin" &&
+    value === "minimal" &&
+    machine?.executors?.devin?.models?.some((m) => m.id === model && m.efforts?.includes(value))
+  )
+    return value;
+  if (!explicit) return null;
+  throw new ValidationError("Choose an effort supported by this model", "brain.invalid_effort");
 }
 
 /** The model id behind a stored value (an alias resolved; anything else as is). */
@@ -1307,14 +1346,19 @@ async function setPersonalBrain(
         ? carried
         : (current?.brainModel ?? null);
   if (input.effort !== undefined && input.effort !== null && !isBrainEffortSetting(input.effort)) {
-    throw new ValidationError("Choose auto, low, medium, high, xhigh or max", "brain.invalid_effort");
+    throw new ValidationError("Choose an effort supported by this model", "brain.invalid_effort");
   }
-  const effort =
+  const effort = checkedEffort(
+    brain,
+    model,
+    machine,
     input.effort !== undefined
       ? (input.effort as BrainEffortSetting | null)
       : kindChanged
         ? null
-        : current?.brainEffort;
+        : current?.brainEffort,
+    input.effort !== undefined,
+  );
   const accountChanged = current?.brainAccountId !== account.id;
   const lentBy = !lent ? null : accountChanged ? userId : (current?.brainAccountLentBy ?? userId);
   const values = {
@@ -1409,7 +1453,7 @@ async function setPersonalSignIn(
   }
   const kindChanged = current?.brain !== brain;
   if (input.effort !== undefined && input.effort !== null && !isBrainEffortSetting(input.effort)) {
-    throw new ValidationError("Choose auto, low, medium, high, xhigh or max", "brain.invalid_effort");
+    throw new ValidationError("Choose an effort supported by this model", "brain.invalid_effort");
   }
   const model =
     input.model !== undefined
@@ -1419,12 +1463,17 @@ async function setPersonalSignIn(
           ? AUTO_MODEL
           : null
         : (current?.brainModel ?? null);
-  const effort =
+  const effort = checkedEffort(
+    brain,
+    model,
+    machine,
     input.effort !== undefined
       ? (input.effort as BrainEffortSetting | null)
       : kindChanged
         ? null
-        : current?.brainEffort;
+        : current?.brainEffort,
+    input.effort !== undefined,
+  );
   const values = {
     brain,
     brainModel: model,
@@ -1700,9 +1749,15 @@ export async function setAgentBrain(
   // The plan changes hands (someone else's given now, or back from one): it starts as on a new plan.
   const ownerSwitch = accountChanged && (lentBy !== null || agent.brainAccountLentBy != null);
   if (input.effort !== undefined && input.effort !== null && !isBrainEffortSetting(input.effort)) {
-    throw new ValidationError("Choose auto, low, medium, high, xhigh or max", "brain.invalid_effort");
+    throw new ValidationError("Choose an effort supported by this model", "brain.invalid_effort");
   }
-  const effort = input.effort === undefined ? agent.brainEffort : (input.effort as BrainEffortSetting | null);
+  const effort = checkedEffort(
+    brain,
+    brain === "model" ? agent.model : model,
+    machine,
+    input.effort === undefined ? agent.brainEffort : (input.effort as BrainEffortSetting | null),
+    input.effort !== undefined,
+  );
   if (input.speed !== undefined && !isBrainSpeed(input.speed)) {
     throw new ValidationError("Choose standard or fast", "brain.invalid_speed");
   }

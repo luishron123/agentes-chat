@@ -76,6 +76,7 @@ import {
   recoverStaleRuns,
   refreshNativeTokens,
   refreshPlanModels,
+  refreshProviderCatalog,
   releaseJobs,
   runDueWikiGitSyncs,
   type SiteIcons,
@@ -334,6 +335,8 @@ export const WORKER_INTERVALS_MS = {
   rightHand: 10 * 60_000,
   /** The coding plans' public lists of models, each replica for itself: also at boot. */
   planModels: 3600_000,
+  /** Check for due first-party model lists. The per-key timestamp controls actual provider traffic. */
+  providerCatalog: 5 * 60_000,
   /** Plans stuck at their limit, read again on their computers (each at most every 5 or 10 minutes). */
   planRechecks: 60_000,
   /** Phones whose setup sat on one step for 10 minutes, each reported once (`claimStuckPhoneSetups`). */
@@ -460,6 +463,15 @@ export function startWorkers(deps: WorkerDeps) {
     });
   }
   every("planModels", WORKER_INTERVALS_MS.planModels, () => refreshPlanModels());
+  every(
+    "providerCatalog",
+    WORKER_INTERVALS_MS.providerCatalog,
+    async () => {
+      if ((await sweepsHere(db, deps.role)) && (await claimSweep(db, "providerCatalog", 4 * 60_000)))
+        await refreshProviderCatalog(db, () => stopped);
+    },
+    30_000,
+  );
   const machines = deps.machines;
   if (machines)
     every("planRechecks", WORKER_INTERVALS_MS.planRechecks, async () => {

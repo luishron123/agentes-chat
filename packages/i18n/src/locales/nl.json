@@ -6942,29 +6942,38 @@
         "efforts": {
           "auto": "Automatisch",
           "none": "Standaard van het model",
+          "minimal": "Minimaal",
           "low": "Laag",
           "medium": "Gemiddeld",
           "high": "Hoog",
           "xhigh": "Zeer hoog",
-          "max": "Maximaal"
+          "max": "Maximaal",
+          "ultra": "Ultra",
+          "persistent": "Persistent · tot 24 uur"
         },
         "effortsLower": {
           "auto": "automatisch",
+          "minimal": "minimaal",
           "low": "laag",
           "medium": "gemiddeld",
           "high": "hoog",
           "xhigh": "zeer hoog",
-          "max": "maximaal"
+          "max": "maximaal",
+          "ultra": "ultra",
+          "persistent": "persistent"
         },
         "effortText": {
           "auto": "Het automatische model kiest de inspanning per taak. Kies een model om de inspanning vast te zetten.",
+          "minimal": "Denkt heel kort na voor een sneller antwoord.",
           "low": "Antwoordt snel. Goed voor simpele vragen.",
           "medium": "De standaard. Denkt meestal genoeg na.",
           "mediumKey": "Denkt meestal genoeg na.",
           "none": "Het model denkt zoveel als het gewoonlijk doet. Kies een niveau om de inspanning vast te zetten.",
           "high": "Denkt meer na bij moeilijke taken. Trager en duurder.",
           "xhigh": "Denkt bij de moeilijkste taken langer dan bij hoog. Nog trager en duurder.",
-          "max": "Denkt zoveel mogelijk na. Veel trager en duurder."
+          "max": "Denkt zoveel mogelijk na. Veel trager en duurder.",
+          "ultra": "Kan meer tijd en tegoed kosten dan Maximaal.",
+          "persistent": "Kan tot 24 uur werken en meer credits of bundeltegoed gebruiken."
         },
         "speed": "Snelheid",
         "speeds": {

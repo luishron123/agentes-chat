@@ -7166,29 +7166,38 @@
         "efforts": {
           "auto": "Automatique",
           "none": "Par défaut du modèle",
+          "minimal": "Minimal",
           "low": "Faible",
           "medium": "Moyen",
           "high": "Élevé",
           "xhigh": "Très élevé",
-          "max": "Maximal"
+          "max": "Maximal",
+          "ultra": "Ultra",
+          "persistent": "Persistent · jusqu’à 24 h"
         },
         "effortsLower": {
           "auto": "automatique",
+          "minimal": "minimal",
           "low": "faible",
           "medium": "moyen",
           "high": "élevé",
           "xhigh": "très élevé",
-          "max": "maximal"
+          "max": "maximal",
+          "ultra": "ultra",
+          "persistent": "persistent"
         },
         "effortText": {
           "auto": "Le modèle Automatique choisit l'effort de chaque tâche. Choisissez un modèle pour fixer l'effort.",
+          "minimal": "Raisonne très peu pour répondre plus vite.",
           "low": "Répond vite. Idéal pour les questions simples.",
           "medium": "Par défaut. Réfléchit assez la plupart du temps.",
           "mediumKey": "Réfléchit assez la plupart du temps.",
           "none": "Le modèle réfléchit autant que d'habitude. Choisissez un niveau pour fixer l'effort.",
           "high": "Réfléchit davantage sur les tâches difficiles. Plus lent et plus cher.",
           "xhigh": "Réfléchit plus qu'en élevé sur les tâches les plus dures. Encore plus lent et plus cher.",
-          "max": "Réfléchit autant que possible. Bien plus lent et plus cher."
+          "max": "Réfléchit autant que possible. Bien plus lent et plus cher.",
+          "ultra": "Peut prendre plus de temps et consommer plus de forfait que Maximum.",
+          "persistent": "Peut travailler jusqu’à 24 heures et consommer plus de crédits ou de forfait."
         },
         "speed": "Vitesse",
         "speeds": {

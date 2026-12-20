@@ -171,6 +171,40 @@ describe("brain settings", () => {
     expect(brainModelId("codex", "gpt-6.1-codex")).toBe("gpt-6.1-codex");
   });
 
+  test("machine efforts for new models, catalog models and aliases survive discovery", () => {
+    const machine = {
+      executors: {
+        claude: {
+          version: "2.1.0",
+          models: [
+            { id: "opus", resolved: "claude-opus-5-5", efforts: ["medium", "high"] },
+            { id: "zephyr", efforts: [] },
+          ],
+        },
+        codex: {
+          version: "0.179.0",
+          models: [
+            { id: "gpt-6.3-astra", efforts: ["low", "high", "max", "ultra", "persistent", "unknown"] },
+            { id: "gpt-next", efforts: ["low", "xhigh"] },
+          ],
+        },
+      },
+    };
+    const codex = brainModelOptions("codex", machine);
+    expect(codex.find((m) => m.value === "gpt-6.3-astra")?.efforts).toEqual([
+      "low",
+      "high",
+      "max",
+      "ultra",
+      "persistent",
+    ]);
+    expect(codex.find((m) => m.value === "gpt-next")?.efforts).toEqual(["low", "xhigh"]);
+    const claude = brainModelOptions("claude_code", machine);
+    expect(claude.find((m) => m.value === "opus")?.efforts).toEqual(["medium", "high"]);
+    expect(claude.find((m) => m.value === "zephyr")?.efforts).toEqual([]);
+    expect(brainModelOptions("codex").find((m) => m.value === "gpt-6.3-astra")?.efforts).toBeUndefined();
+  });
+
   test("Claude Code and Codex: what the computer's CLI lists joins their own list, so a newer model shows", () => {
     const executors = {
       claude: {

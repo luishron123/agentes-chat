@@ -6924,29 +6924,38 @@
         "efforts": {
           "auto": "Automatisch",
           "none": "Standard des Modells",
+          "minimal": "Minimal",
           "low": "Niedrig",
           "medium": "Mittel",
           "high": "Hoch",
           "xhigh": "Sehr hoch",
-          "max": "Maximal"
+          "max": "Maximal",
+          "ultra": "Ultra",
+          "persistent": "Persistent · bis zu 24 Std."
         },
         "effortsLower": {
           "auto": "automatisch",
+          "minimal": "minimal",
           "low": "niedrig",
           "medium": "mittel",
           "high": "hoch",
           "xhigh": "sehr hoch",
-          "max": "maximal"
+          "max": "maximal",
+          "ultra": "ultra",
+          "persistent": "persistent"
         },
         "effortText": {
           "auto": "Das automatische Modell wählt den Aufwand jeder Aufgabe. Wähle ein Modell, um den Aufwand festzulegen.",
+          "minimal": "Wenig Denkaufwand für schnellere Antworten.",
           "low": "Antwortet schnell. Gut für einfache Fragen.",
           "medium": "Der Standard. Denkt meistens genug nach.",
           "mediumKey": "Denkt meistens genug nach.",
           "none": "Das Modell denkt so viel wie üblich. Wähle eine Stufe, um den Aufwand festzulegen.",
           "high": "Denkt bei schweren Aufgaben mehr nach. Langsamer und teurer.",
           "xhigh": "Denkt bei den schwersten Aufgaben länger als bei hoch. Noch langsamer und teurer.",
-          "max": "Denkt so viel wie möglich nach. Viel langsamer und teurer."
+          "max": "Denkt so viel wie möglich nach. Viel langsamer und teurer.",
+          "ultra": "Kann mehr Zeit und Kontingent als Maximum beanspruchen.",
+          "persistent": "Kann bis zu 24 Stunden arbeiten und mehr Guthaben oder Kontingent verbrauchen."
         },
         "speed": "Geschwindigkeit",
         "speeds": {

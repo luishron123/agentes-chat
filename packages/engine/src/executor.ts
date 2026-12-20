@@ -310,7 +310,7 @@ import { cutText, dropRestated, hasQuestionMark, withoutShown } from "./format";
 import type { ModelGateway } from "./gateway";
 import { type CodeSetup, codeStart } from "./git/machine";
 import { agentRepositoryList, repositoriesPrompt } from "./git/repos";
-import { askVerdict, handOffHolds, repeatedAsk, saysNeedsNothing } from "./hand-off";
+import { askVerdict, HAND_OFF_TOOL, handOffHolds, repeatedAsk, saysNeedsNothing } from "./hand-off";
 import { announceIntent } from "./intent-line";
 import { UPDATE_ISSUE_TOOL } from "./issue-tools";
 import { linkRunToIssue, mirrorReplyToIssue } from "./issues";
@@ -872,6 +872,8 @@ export interface Transcript {
   continuation?: ContinuationState;
   /** A routine run's record of the turns before a continue: its ledger and report keep what they found. */
   routineRecord?: string;
+  /** One final answer to an empty mandatory report. No replay, only hand_off or final text. */
+  reportOnlyEnds?: number;
   /**
    * Its firing's work done, it was asked whether to write the routine's script (`scriptAsk`, ADR 0317): its firing
    * ends with `routineRecord`, whatever this last turn says or however it ends.
@@ -6360,6 +6362,8 @@ async function executeRunInner(
       // with its record, as it would have without the question.
       if (transcript.scriptAsked && run.turns >= (transcript.scriptAnswerEnds ?? maxTurns))
         return finishBackground(transcript.routineRecord ?? "");
+      if (run.background && transcript.reportOnlyEnds !== undefined && run.turns >= transcript.reportOnlyEnds)
+        return finishBackground(transcript.routineRecord ?? "");
       if (run.turns >= maxTurns) {
         const stuck = transcript.stuck?.endAt !== undefined;
         if (run.background) return fail(stuck ? STUCK_ERROR : "too_many_tool_calls");
@@ -6461,7 +6465,11 @@ async function executeRunInner(
           later(() => addRunStep(db, run, "context", { wrapUp: true }));
         }
       }
-      const turnTools = firstTurn ? tools : await listRunTools(deps, ctx);
+      const availableTools = firstTurn ? tools : await listRunTools(deps, ctx);
+      const turnTools =
+        transcript.reportOnlyEnds !== undefined
+          ? availableTools.filter((tool) => tool.name === HAND_OFF_TOOL && !tool.connectionId && tool.scope === "")
+          : availableTools;
       firstTurn = false;
       const toolScope: RunToolScope | null = deps.tools
         ? { deps: { db, pubsub: deps.pubsub, judge }, tools: deps.tools, ctx, where, turnTools }
@@ -7762,9 +7770,10 @@ async function executeRunInner(
         // Its hand_off already spoke (the routine run is `reported`): that was its last act, and it fires again on
         // its own schedule, so a "next time I'll check" in its record is no unkept promise.
         const routineRunId = routineRunIdOf(triggerMessage?.meta);
+        const brief = routineBriefOf(triggerMessage?.meta);
         const [routineRun] = routineRunId
           ? await db
-              .select({ status: routineRuns.status, code: routineRuns.code })
+              .select({ status: routineRuns.status, code: routineRuns.code, finishedAt: routineRuns.finishedAt })
               .from(routineRuns)
               .where(and(eq(routineRuns.id, routineRunId), eq(routineRuns.orgId, run.orgId)))
           : [];
@@ -7778,9 +7787,17 @@ async function executeRunInner(
           bound: run.turns + 1 >= maxTurns ? "turn_cap" : routineRun?.status === "reported" ? "reported" : null,
           // A good update made the run `reported`; one with `failed` left its code (ADR 0135 §5).
           widgetOwed:
-            Boolean(routineBriefOf(triggerMessage?.meta)?.widget) &&
+            Boolean(brief?.widget) &&
             (routineRun?.status === "starting" || routineRun?.status === "started") &&
             routineRun.code !== WIDGET_FAILURES.agentReported,
+          reportOwed:
+            brief?.report === "always" &&
+            !brief.widget &&
+            !ctx.confidential &&
+            !transcript.routineRecord &&
+            !anythingPosted &&
+            (routineRun?.status === "starting" || routineRun?.status === "started") &&
+            !routineRun.finishedAt,
           quiet: !record,
           decided: null,
           unanswered: false,
@@ -7832,7 +7849,10 @@ async function executeRunInner(
               ? {
                   nudged: decision.judgeError
                     ? "unchecked"
-                    : decision.rule === "untried" || decision.rule === "unbacked" || decision.rule === "widget"
+                    : decision.rule === "untried" ||
+                        decision.rule === "unbacked" ||
+                        decision.rule === "widget" ||
+                        decision.rule === "report_owed"
                       ? decision.rule
                       : "promise",
                 }
@@ -7846,6 +7866,12 @@ async function executeRunInner(
           .filter(Boolean)
           .join("\n\n");
         if (decision.outcome === "continue" && nudge) {
+          if (decision.rule === "report_owed") {
+            // Write the restriction before any new bridge token can be issued. Cached directory tools
+            // and calls that ignore the model's list must obey it too.
+            transcript.reportOnlyEnds = run.turns + 1;
+            await addRunStep(db, run, "context", { reportOnly: true });
+          }
           transcript.routineRecord = kept;
           appendUserText(transcript, nudge);
           if (plan.kind !== "model") nextPrompt = nudge;
@@ -7855,6 +7881,7 @@ async function executeRunInner(
         // Its firing's work done, a routine a script could do asks it once whether to write one (ADR 0317 §1), in the
         // same session: the work is fresh and the question is the only thing left. Never past its step cap.
         const ask =
+          transcript.reportOnlyEnds === undefined &&
           decision.rule !== "turn_cap" &&
           run.turns + SCRIPT_ASK_TURNS < maxTurns &&
           !ctx.confidential &&
@@ -8729,6 +8756,7 @@ function brainTurnOf(
     ...(options.personId ? { personId: options.personId } : {}),
     ...(options.personWaiting ? { personWaiting: true } : {}),
     ...(plan.kind !== "model" && t.scriptAsked ? { scriptAnswer: true as const } : {}),
+    ...(plan.kind !== "model" && t.reportOnlyEnds !== undefined ? { reportOnly: true as const } : {}),
   };
 }
 

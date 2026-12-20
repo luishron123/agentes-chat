@@ -181,6 +181,12 @@ if (args[0] === "-p") {
     },
   });
   step({ step_index: 0, state: "DONE", step_type: "user_input" });
+  if (prompt.includes("Only write the report now")) {
+    const response = "Sem alteração confirmada.";
+    step({ step_index: 1, state: "DONE", step_type: "agent_response", text_delta: response });
+    out({ event: "result", result: { conversation_id: conversation, status: "SUCCESS", response, num_turns: 1 } });
+    process.exit(0);
+  }
   if (prompt.includes("LIMIT")) {
     process.stderr.write(
       `AGY_ERROR: ${JSON.stringify({ status: "RESOURCE_EXHAUSTED", code: 429, retryable: true, message: "Quota exceeded for Gemini 4 Argon. Resets in 2h 5m." })}\n`,

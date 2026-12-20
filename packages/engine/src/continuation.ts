@@ -823,6 +823,8 @@ export interface TurnEnd {
   openRequest?: string;
   /** A widget's run whose data `update_widget` hasn't taken (ADR 0135 §5): it is told once (`WIDGET_NUDGE`). */
   widgetOwed?: boolean;
+  /** A still-open, non-widget routine required to deliver a report every time, including on no change. */
+  reportOwed?: boolean;
   /** Something durable other than its own returns brings it back (`wakesLater`), read only when the judgment would run. */
   wakesLater(): Promise<boolean>;
   /** The returns this run set that are still to come (`runReturns`), read beside `wakesLater`. */
@@ -874,6 +876,7 @@ const UNPOSTED = new Set([
   "stuck",
   "step_limit",
   "widget",
+  "report_owed",
   "quiet",
   "decision",
   "answer",
@@ -906,6 +909,13 @@ async function answerTurnEnd(t: TurnEnd): Promise<TurnEndDecision> {
   if (t.bound) return { outcome: "done", rule: t.bound };
   // Quiet or not, a widget's run speaks only through update_widget: without it, nobody gets anything.
   if (t.widgetOwed && canNudge) return { outcome: "continue", rule: "widget", nudge: WIDGET_NUDGE };
+  if (t.kind === "routine" && t.quiet && t.reportOwed && canNudge)
+    return {
+      outcome: "continue",
+      rule: "report_owed",
+      nudge:
+        "This run requires a report every time. None has reached the conversation. Only write the report now: use hand_off once with message alone, or leave the report as your final text. Do not redo any work or start anything else. Use only results verified in this run. If nothing changed, say so briefly; if a result is missing, say what could not be confirmed. Never include private notes, secrets or raw tool output. Do not end in silence.",
+    };
   if (t.quiet) return { outcome: "done", rule: "quiet" };
   if (t.decided && canNudge) return { outcome: "continue", rule: "decision", nudge: decisionNudge(t.decided) };
   if (t.unanswered && canNudge) {

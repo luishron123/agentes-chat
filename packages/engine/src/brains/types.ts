@@ -199,6 +199,8 @@ export interface BrainTurn {
    * keeps those tools to reads and the script (`scriptAnswerAllows`).
    */
   scriptAnswer?: true;
+  /** Only recover a missing required routine report. No native shell or file tools on this turn. */
+  reportOnly?: true;
   /**
    * Computer brains: the IANA zone of "Now" in the context (the person's, else the workspace's, a routine's own), which
    * the CLI's clock reads too, so the date it sees is the one the person lives.

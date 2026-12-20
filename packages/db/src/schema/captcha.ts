@@ -114,13 +114,15 @@ export const captchaAttempts = pgTable(
     maximumChargeNanoUsd: bigint({ mode: "number" }).notNull().default(0),
     /**
      * `form`: the runner's summary of the widget's form (no field values); `decision`: whether it was sent and through
-     * which control, with a bounded reason, never the instruction, Jev's raw answer, a token or a user agent.
+     * which control, with a bounded reason, never the instruction, Jev's raw answer, a token or a user agent;
+     * `submission`: what the target did after the one send (the runner's observation).
      */
     descriptor: jsonb()
       .$type<{
         request?: { disclosures?: unknown };
         form?: unknown;
         decision?: { outcome: "submit_once" | "manual_required"; reason?: string; control?: number | null; at: string };
+        submission?: "navigated" | "changed" | "unchanged";
       }>()
       .notNull()
       .default({}),

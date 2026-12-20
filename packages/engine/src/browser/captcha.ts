@@ -471,7 +471,12 @@ async function applyAndVerify(
   }
   const [verifying] = await deps.db
     .update(captchaAttempts)
-    .set({ state: "verifying", appliedAt: new Date(), updatedAt: new Date() })
+    .set({
+      state: "verifying",
+      appliedAt: new Date(),
+      ...(applied.submission ? { descriptor: { ...applying.descriptor, submission: applied.submission } } : {}),
+      updatedAt: new Date(),
+    })
     .where(and(eq(captchaAttempts.id, applying.id), eq(captchaAttempts.state, "applying")))
     .returning();
   if (!verifying) throw new ConflictError("Verification attempt changed unexpectedly");

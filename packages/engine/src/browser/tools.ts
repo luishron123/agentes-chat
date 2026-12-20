@@ -1602,7 +1602,7 @@ export function createBrowserToolSource(
   const definitions: ToolDefinition[] = [
     {
       name: "browser_solve",
-      description: `${BROWSER_TOOL_INFO.browser_solve.description} Use this when a supported verification challenge blocks the current page. It takes no parameters: the browser supplies the live challenge. If automatic recovery is unavailable or uncertain, ask a person with browser_ask_person instead.`,
+      description: `${BROWSER_TOOL_INFO.browser_solve.description} Use this when a supported verification challenge blocks the current page. It takes no parameters: the browser supplies the live challenge. When the instruction behind this task (the person's request, or a routine's brief) asks to send or submit the form, the solving step itself sends the form once, through the submit button that fits, and checks the site's answer: that send is this tool's, made for you, so never press submit again yourself. Otherwise the form is not sent. The result says which happened. If automatic recovery is unavailable or uncertain, ask a person with browser_ask_person instead.`,
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       // `browser:use` alone (ADR 0040): the workspace's switch and policy gate the provider when it runs.
       scope: BROWSER_SCOPE,
@@ -1653,7 +1653,7 @@ export function createBrowserToolSource(
         });
         await enqueueCaptchaAttempt(ctx.db, attempt);
         return {
-          content: `Automatic verification started on ${attempt.origin}. It will continue after the target's response is checked.`,
+          content: `Automatic verification started on ${attempt.origin}. If the request behind this task asks to send the form, the solving step sends it once itself: don't press its submit button. It will continue after the target's response is checked.`,
           data: { pause: { kind: "captcha", id: attempt.id }, captchaAttemptId: attempt.id },
         };
       },

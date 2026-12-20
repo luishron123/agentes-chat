@@ -338,10 +338,14 @@ describe("application and verification of a solved artifact", () => {
 
   test("each outcome tells the agent what happened without claiming the target rejected a browser failure", () => {
     const row = (patch: Record<string, unknown>) =>
-      captchaResultText({ origin: "https://example.com", providerAttemptId: "provider-job", ...patch } as never)
-        .content;
+      captchaResultText({
+        origin: "https://example.com",
+        providerAttemptId: "provider-job",
+        descriptor: {},
+        ...patch,
+      } as never).content;
     expect(row({ state: "manual_required", errorClass: "user_agent", appliedAt: null })).toContain(
-      "nothing was sent to the site",
+      "The form was not sent.",
     );
     expect(row({ state: "manual_required", errorClass: "form", appliedAt: null })).toContain("chosen control");
     expect(row({ state: "manual_required", errorClass: "verification_unclear", appliedAt: new Date() })).toContain(
@@ -494,6 +498,29 @@ describe("the decision to send the solved challenge's form", () => {
     expect(reports).toEqual(["provider-job:accepted"]);
     expect(seen).toEqual({ submissions: 0, polls: 1 });
     await secretsOut(row);
+    // The agent is told the send was the solving step's own, through which control, and what the site did.
+    const note = captchaResultText(row as never).content;
+    expect(note).toStartWith(
+      "The form was sent once by the solving step through the form's submit button; the site answered by opening a new page and a fresh read confirms the page is still on https://example.com",
+    );
+    expect(note).toContain("don't send the form again");
+    expect(note).not.toContain("Subscribe");
+  });
+
+  test("an outcome after the send says it was sent once; one before it says it was not", () => {
+    const note = (patch: Record<string, unknown>) =>
+      captchaResultText({
+        origin: "https://example.com",
+        descriptor: { form: { ...FORM, submits: [...FORM.submits, FORM.submits[0]] }, decision: { control: 1 } },
+        ...patch,
+      } as never).content;
+    expect(note({ state: "stale", errorClass: "fresh_read_origin", appliedAt: new Date() })).toStartWith(
+      "The form was sent once by the solving step through submit button 2 of 2 in the form. It was not sent again",
+    );
+    expect(note({ state: "stale", errorClass: "document", appliedAt: null })).toStartWith("The form was not sent.");
+    expect(note({ state: "stale", errorClass: "artifact_lost_on_recovery", appliedAt: null })).toStartWith(
+      "The form may have been sent once",
+    );
   });
 
   const never: NonNullable<CaptchaJobDeps["judge"]> = { name: "slow", ask: () => new Promise(() => {}) };
@@ -536,7 +563,7 @@ describe("the decision to send the solved challenge's form", () => {
       expect(reports).toEqual(["provider-job:unused"]);
       expect(seen).toEqual({ submissions: 0, polls: 1 });
       expect(backup.seen).toEqual({ submissions: 0, polls: 0 });
-      expect(captchaResultText(row as never).content).toContain("nothing was sent");
+      expect(captchaResultText(row as never).content).toContain("The form was not sent.");
       const rows = await db.select().from(schema.captchaAttempts).where(eq(schema.captchaAttempts.orgId, orgId));
       expect(rows).toHaveLength(1);
       await secretsOut(row);

@@ -18610,6 +18610,7 @@
     "call": {
       "ended": "Cet appel est terminé. Lancez-en un nouveau pour reparler.",
       "unavailable": "Les appels ne sont pas activés dans cet espace de travail pour le moment. Rechargez pour le voir tel qu'il est maintenant.",
+      "updateApp": "Mettez à jour l'app agentes.chat sur ce téléphone pour rejoindre les appels.",
       "agentNotHere": "Seul l'agent de cette conversation rejoint son appel. Appelez les autres agents depuis leurs propres conversations.",
       "agentNotMember": "{{agentName}} n'est pas dans ce canal, et seul son propriétaire ou un admin peut l'ajouter. Demandez à l'un d'eux de l'ajouter d'abord.",
       "removeForbidden": "Seuls les propriétaires et les admins peuvent retirer quelqu'un d'un appel.",

@@ -27,6 +27,7 @@ import { lookOf } from "@/lib/look";
 import { usePageTitle } from "@/lib/page-title";
 import { STORAGE_KEYS } from "@/lib/storage";
 import { ChannelPage } from "@/pages/ChannelPage";
+import { useChannelRealtime } from "@/realtime/context";
 import { useCallState, useCalls } from "./CallProvider";
 import { CallClock, CallStage, useStageMembers } from "./CallStage";
 import { useCallName, useTileMenu } from "./CallTile";
@@ -191,6 +192,9 @@ export function CallPage({ channelId }: { channelId: string }) {
       s.status !== "connecting" &&
       (s.ended !== null || s.problem !== null),
   );
+  // The conversation's live events while in its call, whatever the column beside it shows: a chat opened later
+  // knows what its agents are doing now (a step's card), which no later read can tell it.
+  useChannelRealtime(org.id, channelId, inCall);
   const openConversation = useOpenConversation();
   useEffect(() => {
     if (left) openConversation(channelId, undefined, { replace: true });

@@ -18766,6 +18766,7 @@ export const ptBR = {
     call: {
       ended: "Esta chamada terminou. Comece outra para conversar de novo.",
       unavailable: "As chamadas não estão ligadas neste workspace agora. Recarregue para ver como ele está agora.",
+      updateApp: "Atualize o app agentes.chat neste celular para entrar em chamadas.",
       agentNotHere: "Só o agente desta conversa entra na chamada dela. Chame outros agentes nas conversas deles.",
       agentNotMember:
         "{{agentName}} não está neste canal, e só quem é dono dele ou um admin pode adicioná-lo. Peça para um deles adicionar antes.",

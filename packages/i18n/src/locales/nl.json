@@ -18083,6 +18083,7 @@
     "call": {
       "ended": "Dit gesprek is beëindigd. Start een nieuw gesprek om weer te praten.",
       "unavailable": "Bellen staat nu niet aan in deze workspace. Laad opnieuw om te zien hoe het er nu voor staat.",
+      "updateApp": "Werk de agentes.chat-app op deze telefoon bij om aan gesprekken deel te nemen.",
       "agentNotHere": "Alleen de eigen agent van dit gesprek komt in de call. Bel andere agents vanuit hun eigen gesprekken.",
       "agentNotMember": "{{agentName}} zit niet in dit kanaal, en alleen de eigenaar of een admin kan hem toevoegen. Vraag een van hen om hem eerst toe te voegen.",
       "removeForbidden": "Alleen eigenaren en admins kunnen iemand uit een gesprek halen.",

@@ -17943,6 +17943,7 @@
     "call": {
       "ended": "Bu arama bitti. Yeniden konuşmak için yeni bir arama başlatın.",
       "unavailable": "Bu çalışma alanında aramalar şu anda açık değil. Şu anki hâlini görmek için yeniden yükleyin.",
+      "updateApp": "Aramalara katılmak için bu telefondaki agentes.chat uygulamasını güncelleyin.",
       "agentNotHere": "Bu konuşmanın aramasına yalnızca kendi ajanı katılır. Diğer ajanları kendi konuşmalarından arayın.",
       "agentNotMember": "{{agentName}} bu kanalda değil ve onu yalnızca sahibi veya bir yönetici ekleyebilir. Önce eklemesi için birinden rica edin.",
       "removeForbidden": "Birini aramadan yalnızca sahipler ve yöneticiler çıkarabilir.",

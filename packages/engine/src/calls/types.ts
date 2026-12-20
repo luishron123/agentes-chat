@@ -255,3 +255,10 @@ export type VoiceRecordingEvent =
       state: "failed";
       reason: "no_start" | "recorder" | "upload" | "disk";
     };
+
+/** The phone app's first release that joins calls through the forwarding unit (`room-sfu.ts`): older ones can't join. */
+const PHONE_CALLS_SINCE = "0.1.30";
+
+/** A phone app at `version` (its `X-Agentes-App-Version`; null: a build from before the header) can join calls. */
+export const phoneJoinsCalls = (version: string | null) =>
+  version !== null && version.localeCompare(PHONE_CALLS_SINCE, "en", { numeric: true }) >= 0;

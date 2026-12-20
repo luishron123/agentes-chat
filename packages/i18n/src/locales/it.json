@@ -18634,6 +18634,7 @@
     "call": {
       "ended": "Questa chiamata è finita. Avviane una nuova per parlare di nuovo.",
       "unavailable": "Le chiamate non sono attive in questo workspace adesso. Ricarica per vederlo com'è ora.",
+      "updateApp": "Aggiorna l'app agentes.chat su questo telefono per entrare nelle chiamate.",
       "agentNotHere": "Solo l'agente di questa conversazione entra nella sua chiamata. Chiama gli altri agenti dalle loro conversazioni.",
       "agentNotMember": "{{agentName}} non è in questo canale, e solo il suo proprietario o un admin può aggiungerlo. Chiedi a uno di loro di aggiungerlo prima.",
       "removeForbidden": "Solo i proprietari e gli admin possono togliere qualcuno da una chiamata.",

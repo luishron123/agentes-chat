@@ -43916,6 +43916,9 @@
   "errors.call.unavailable": {
     "value": "Calls aren't turned on in this workspace right now. Reload to see it as it is now."
   },
+  "errors.call.updateApp": {
+    "value": "Update the agentes.chat app on this phone to join calls."
+  },
   "errors.call.agentNotHere": {
     "value": "Only this conversation's own agent joins its call. Call other agents from their own conversations."
   },

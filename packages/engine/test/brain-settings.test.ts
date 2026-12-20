@@ -776,6 +776,43 @@ describe("Velocidade (ADR 0149)", () => {
   });
 });
 
+test("Codex effort survives a save and reload, is refused where absent and never follows an implicit switch", async () => {
+  const { fx, deps, machineId, row } = await world();
+  const model = "gpt-6.3-astra";
+  const second = "gpt-test-future";
+  await fx.db
+    .update(schema.machines)
+    .set({
+      executors: {
+        codex: {
+          version: "0.179.0",
+          loggedIn: true,
+          models: [
+            { id: model, efforts: ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"] },
+            { id: second, efforts: ["high", "persistent"] },
+            { id: "gpt-test-basic", efforts: ["low", "high"] },
+          ],
+        },
+        detectedAt: new Date().toISOString(),
+      },
+    })
+    .where(eq(schema.machines.id, machineId));
+  const args = [deps, fx.owner.id, fx.org.id, fx.agent.id] as const;
+  const saved = await setAgentBrain(...args, { brain: "codex", model, effort: "persistent" });
+  expect(saved).toMatchObject({ model, effort: "persistent" });
+  expect(await getAgentBrain(...args)).toMatchObject({ model, effort: "persistent" });
+  await expect(setAgentBrain(...args, { model: "gpt-test-basic", effort: "persistent" })).rejects.toBeInstanceOf(
+    ValidationError,
+  );
+  expect(await row()).toMatchObject({ brainModel: model, brainEffort: "persistent" });
+  await setAgentBrain(...args, { model: second });
+  expect((await row()).brainEffort).toBeNull();
+  await setAgentBrain(...args, { effort: "persistent" });
+  expect((await row()).brainEffort).toBe("persistent");
+  await setAgentBrain(...args, { brain: "model" });
+  expect((await row()).brainEffort).toBeNull();
+});
+
 describe("a plan answers its owner until it answers other people (Atende outras pessoas)", () => {
   test("onto a plan it answers only its owner; turning it on asks nothing and is audited as who may talk to it", async () => {
     const { fx, deps, bia, caio, row, audits } = await world();

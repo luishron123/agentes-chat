@@ -453,6 +453,11 @@ export function defaultBrainModel(kind: BrainKind): string | null {
   return (options.find((o) => o.recommended) ?? options[0])?.value ?? (kind === "codex" ? "gpt-6.2-sol" : "sonnet");
 }
 
+/** A long-running request is a choice for one connection and one model. */
+function carriedEffort(value: string | null | undefined, switching: boolean) {
+  return switching && (value === "persistent" || value === "ultra") ? null : value;
+}
+
 /** A long-running mode is opt-in. A previous selection, a new model or a fallback cannot turn one on. */
 function checkedEffort(
   kind: BrainKind,
@@ -1356,7 +1361,7 @@ async function setPersonalBrain(
       ? (input.effort as BrainEffortSetting | null)
       : kindChanged
         ? null
-        : current?.brainEffort,
+        : carriedEffort(current?.brainEffort, changed || current?.brainModel !== model),
     input.effort !== undefined,
   );
   const accountChanged = current?.brainAccountId !== account.id;
@@ -1471,7 +1476,7 @@ async function setPersonalSignIn(
       ? (input.effort as BrainEffortSetting | null)
       : kindChanged
         ? null
-        : current?.brainEffort,
+        : carriedEffort(current?.brainEffort, current?.machineId !== machine.id || current?.brainModel !== model),
     input.effort !== undefined,
   );
   const values = {
@@ -1755,7 +1760,9 @@ export async function setAgentBrain(
     brain,
     brain === "model" ? agent.model : model,
     machine,
-    input.effort === undefined ? agent.brainEffort : (input.effort as BrainEffortSetting | null),
+    input.effort === undefined
+      ? carriedEffort(agent.brainEffort, changed || accountChanged || model !== agent.brainModel)
+      : (input.effort as BrainEffortSetting | null),
     input.effort !== undefined,
   );
   if (input.speed !== undefined && !isBrainSpeed(input.speed)) {

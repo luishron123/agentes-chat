@@ -767,6 +767,12 @@ export async function updateAgent(
     : next?.ownerRoleId
       ? { editorRoleIds: sql`array_remove(${agents.editorRoleIds}, ${next.ownerRoleId}::uuid)` }
       : {};
+  // Updating the API key or model via PATCH must not opt a different endpoint into a long task.
+  const resetExtended =
+    "brain" in handover ||
+    (current.brain === "model" &&
+      ((input.credentialId !== undefined && input.credentialId !== current.credentialId) ||
+        (input.model !== undefined && input.model !== current.model)));
   const { approvalsLevel, ownerUserId: _person, ownerRoleId: _role, ...stored } = input;
   const level = approvalsLevel === undefined ? {} : await approvalsLevelFields(db, orgId, approvalsLevel);
   let agent: Agent | undefined;
@@ -779,6 +785,11 @@ export async function updateAgent(
         ...(next ?? {}),
         ...level,
         ...handover,
+        ...(resetExtended
+          ? {
+              brainEffort: sql`case when ${agents.brainEffort} in ('persistent', 'ultra') then null else ${agents.brainEffort} end`,
+            }
+          : {}),
         ...previous,
         ...editors,
         updatedAt: new Date(),

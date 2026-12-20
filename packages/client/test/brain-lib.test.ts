@@ -251,6 +251,8 @@ describe("Velocidade (ADR 0149)", () => {
     expect(effortWithModel("opus", "auto")).toBe("auto");
     expect(effortWithModel("opus", "high")).toBe("high");
     expect(effortWithModel("auto", "high")).toBe("auto");
+    expect(effortWithModel("gpt-new", "persistent")).toBe("auto");
+    expect(effortWithModel("gpt-new", "ultra")).toBe("auto");
   });
 
   test("each model offers the levels its catalog row lists, else up to high; a stored level shows as stored", () => {

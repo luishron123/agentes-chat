@@ -448,6 +448,7 @@ test("two API keys keep a compatible model and effort, an unlisted model needs a
   expect(accountChange(b, current, [row])).toEqual({
     choice: { brain: "model", key: "b", model: current.model, effort: "high" },
   });
+  expect(accountChange(b, { ...current, effort: "persistent" }, [row]).choice.effort).toBeNull();
   expect(accountChange(b, current, [{ ...row, unlisted: true }])).toEqual({
     choice: { brain: "model", key: "b", model: "auto", effort: "auto" },
     confirm: "auto",

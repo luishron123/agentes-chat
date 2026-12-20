@@ -119,8 +119,9 @@ export function effortChoiceOf(
 /** An Esforço choice as saved: the model's default on a key is `auto` there (its default unless the model is). */
 export const effortToSave = (c: EffortChoice): EffortLevel | typeof AUTO => c || AUTO;
 
-/** Automático as the model picks the effort too; any other model keeps the effort as it was, Automático included. */
-export const effortWithModel = <E>(model: string, effort: E): E | typeof AUTO => (isAuto(model) ? AUTO : effort);
+/** Ordinary levels can follow a change of model. Long tasks need a fresh explicit choice. */
+export const effortWithModel = <E>(model: string, effort: E): E | typeof AUTO =>
+  isAuto(model) || effort === "persistent" || effort === "ultra" ? AUTO : effort;
 
 /** Ask before replacing an explicit level the next model cannot run. */
 export function changedEffort(kind: BrainKind, model: string, levels: readonly EffortLevel[], stored?: string | null) {

@@ -293,8 +293,10 @@ export function aiChoiceOf(row: AiChoiceRow, current: AiChoice | null): AiChoice
     row.account.modelOptions &&
     !row.account.modelOptions.some((m) => m.value === current.model || m.modelId === current.model);
   const keep = current?.brain === row.brain && !unavailable && (row.type !== "key" || sameKey);
+  const extended = current?.effort === "persistent" || current?.effort === "ultra";
+  const accountChanged = row.type !== "key" && (row.account?.id ?? null) !== (current?.account ?? null);
   const rest = keep
-    ? { model: current?.model ?? null, effort: current?.effort ?? null }
+    ? { model: current?.model ?? null, effort: extended && accountChanged ? null : (current?.effort ?? null) }
     : { model: row.type === "key" && current?.brain === "model" ? AUTO : null, effort: null };
   if (row.type === "plan" && row.account)
     return {
@@ -321,7 +323,16 @@ export function accountChange(
   if (row.type === "plan" && choice.model === AUTO) return { choice, confirm: AUTO };
   if (row.type !== "key" || !row.apiKey) return { choice };
   const canKeep = available.some((m) => m.value === current.model && !m.unlisted);
-  if (canKeep) return { choice: { ...choice, model: current.model, effort: current.effort } };
+  if (canKeep) {
+    const extended = current.effort === "persistent" || current.effort === "ultra";
+    return {
+      choice: {
+        ...choice,
+        model: current.model,
+        effort: extended && !keyChosen(current, row.apiKey) ? null : current.effort,
+      },
+    };
+  }
   if (row.apiKey.endpoint) {
     const qualified = modelOnKey(row.apiKey, current.model, []).model;
     const model =

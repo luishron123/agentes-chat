@@ -21,6 +21,7 @@ import {
   pickerModels,
   refreshListedModels,
   refreshProviderCatalog,
+  rotateCredential,
   updateAgent,
   updateOrgSettings,
 } from "../src";
@@ -34,7 +35,7 @@ afterEach(async () => {
 });
 
 /** OpenAI's list as a fake answers it, and every ask it got. */
-function fakeOpenAI(answer: () => Response = () => Response.json({ data: LISTED })) {
+function fakeOpenAI(answer: () => Response | Promise<Response> = () => Response.json({ data: LISTED })) {
   const asked: string[] = [];
   const http = (async (url: string, init: RequestInit) => {
     // The fixture's Claude key is asked too, at Anthropic's address: it lists nothing here.
@@ -276,6 +277,47 @@ test("background refresh discovers a new model and per-key levels with no picker
   await refreshProviderCatalog(f.db);
   expect(provider.asked).toHaveLength(3);
   expect(new Map(await pickerModels(f.db, [f.org.id])).has("gpt-second")).toBe(true);
+});
+
+test("an in-flight response cannot populate a replacement key, even before its first successful read", async () => {
+  f = await setup();
+  const db = f.db;
+  const read = async () =>
+    (await db.select().from(schema.providerCredentials).where(eq(schema.providerCredentials.provider, "openai")))[0];
+  const entered = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  let old = true;
+  const provider = fakeOpenAI(async () => {
+    if (!old) return Response.json({ data: [{ id: "gpt-replacement" }] });
+    entered.resolve();
+    await gate.promise;
+    return Response.json({ data: [{ id: "gpt-stale" }] });
+  });
+  await withOpenAIKey(f, provider.http);
+  const first = await read();
+  if (!first) throw new Error("missing key");
+  const running = refreshProviderCatalog(db);
+  await entered.promise;
+  try {
+    await rotateCredential(
+      db,
+      f.keyWrapper,
+      f.owner.id,
+      f.org.id,
+      first.id,
+      {
+        apiKey: "replacement-fixture-key",
+      },
+      { fetch: provider.http },
+    );
+    old = false;
+  } finally {
+    gate.resolve();
+    await running;
+  }
+  expect((await read())?.options.listed).toBeUndefined();
+  await refreshProviderCatalog(db);
+  expect((await read())?.options.listed?.models.map((m) => m.id)).toEqual(["gpt-replacement"]);
 });
 
 test("refreshing one key is throttled and an empty upstream response keeps its last successful list", async () => {

@@ -1046,7 +1046,12 @@ describe("calls in a conversation", () => {
     if (!panel) throw new Error("no microphone panel");
     expect(within(panel).getByRole("combobox", { name: "Dispositivo de entrada" })).toBeTruthy();
     expect(within(panel).getByRole("img", { name: "Nível do microfone" })).toBeTruthy();
+    const media = fakeMediaRooms.at(-1);
+    if (!media) throw new Error("missing room");
+    await act(async () => media.micOff());
+    const mics = [...(state.voiceCalls?.room?.mics ?? [])];
     await click(within(panel).getByRole("radio", { name: "Desligada" }));
+    expect(state.voiceCalls?.room?.mics).toEqual(mics);
     expect(state.voiceCalls?.room?.noises).toEqual(["off"]);
     expect(JSON.parse(localStorage.getItem("agentes.call.audio") ?? "{}").noise).toBe("off");
     localStorage.removeItem("agentes.call.audio");

@@ -1,4 +1,5 @@
 import { CALL_AUDIO_PROVIDERS, CALL_SPEECH_SPEEDS, type CallJoinRoom } from "@agenteschat/client";
+import { micConstraints } from "@agenteschat/client/lib/call-audio";
 import { parseCallIdentity } from "@agenteschat/client/lib/call-card";
 import {
   CAMERA_TOPIC,
@@ -30,12 +31,12 @@ import {
   CallMediaError,
   type CallMediaHandlers,
   type CallMediaStatus,
-  callMicrophone,
   isMicBlocked,
   savedAudio,
   savedBackground,
   savedCamera,
 } from "./media";
+import { roomNoise } from "./room-noise";
 
 /** How often voices' levels are measured (ms). */
 const LEVEL_EVERY_MS = 20;
@@ -99,12 +100,12 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
   const { on } = options;
   // The room's own page-leave also listens to `beforeunload`, which a download's click fires while the page stays:
   // only the page really going (`pagehide`, below) lets go of the room.
-  const { input, output } = savedAudio();
+  const { input, output, noise } = savedAudio();
   const room = new Room({
     adaptiveStream: true,
     dynacast: true,
     disconnectOnPageLeave: false,
-    audioCaptureDefaults: { ...callMicrophone, ...(input ? { deviceId: input } : {}) },
+    audioCaptureDefaults: { ...micConstraints(noise), ...(input ? { deviceId: input } : {}) },
     ...(output ? { audioOutput: { deviceId: output } } : {}),
     videoCaptureDefaults: { deviceId: savedCamera() ?? undefined },
   });
@@ -116,6 +117,12 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
   const levels = new Map<string, { current: number }>();
   let ctx: AudioContext | null = null;
   let leaving = false;
+  const microphone = roomNoise(
+    noise,
+    () => room.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack,
+    on.noiseFellBack,
+  );
+  let micChange = 0;
 
   const levelRef = (identity: string) => {
     let ref = levels.get(identity);
@@ -169,12 +176,18 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
     .on(RoomEvent.ParticipantDisconnected, publish)
     .on(RoomEvent.ParticipantAttributesChanged, publish)
     .on(RoomEvent.TrackMuted, (pub, p) => {
-      if (p === room.localParticipant && pub.source === Track.Source.Microphone) on.micOff();
+      if (p === room.localParticipant && pub.source === Track.Source.Microphone) {
+        microphone.mute();
+        on.micOff();
+      }
       if (p === room.localParticipant) clearConsent(pub.trackSid);
       publish();
     })
     .on(RoomEvent.TrackUnmuted, publish)
-    .on(RoomEvent.LocalTrackPublished, publish)
+    .on(RoomEvent.LocalTrackPublished, (pub) => {
+      if (pub.source === Track.Source.Microphone) void microphone.refresh();
+      publish();
+    })
     .on(RoomEvent.LocalTrackUnpublished, (pub) => {
       clearConsent(pub.trackSid);
       if (pub.source === Track.Source.ScreenShare && !room.localParticipant.isScreenShareEnabled) on.screenOff?.();
@@ -222,6 +235,7 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
     })
     .on(RoomEvent.Reconnected, () => {
       signalBack();
+      void microphone.refresh();
       on.status("connected");
       publish();
     })
@@ -232,6 +246,7 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
 
   const pageLeave = () => media.disconnect();
   const cleanup = () => {
+    microphone.close();
     window.removeEventListener("pagehide", pageLeave);
     signalBack();
     clearInterval(ticker);
@@ -265,8 +280,11 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
 
   const media: CallMedia = {
     async setMic(next) {
+      const change = ++micChange;
+      if (!next) microphone.mute();
       try {
-        await room.localParticipant.setMicrophoneEnabled(next);
+        await room.localParticipant.setMicrophoneEnabled(next, next ? microphone.constraints() : undefined);
+        if (next && change === micChange && !leaving) await microphone.unmute();
       } catch (error) {
         throw isMicBlocked(error) ? new CallMediaError("mic_blocked") : error;
       } finally {
@@ -361,7 +379,9 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
     },
     async setDevice(kind, deviceId) {
       await room.switchActiveDevice(kind, deviceId ?? "default");
+      if (kind === "audioinput") await microphone.refresh();
     },
+    setNoise: microphone.choose,
     async rtt() {
       const ms = room.localParticipant.engine.client.rtt;
       return ms > 0 ? ms : null;

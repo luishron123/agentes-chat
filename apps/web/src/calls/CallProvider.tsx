@@ -332,13 +332,13 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
               "micOff",
             );
           },
-          noiseFellBack: () => {
+          noiseFellBack: (kept) => {
             if (!current()) return;
-            // Kept as standard, so the setting shows what the call uses and the next call doesn't try again.
-            const audio = { ...store.get().audio, noise: "standard" as const };
+            // Keep what the microphone is actually using, including for the next call.
+            const audio = { ...store.get().audio, noise: kept ?? "standard" };
             saveAudio(audio);
             store.set({ audio });
-            toast.show(t("call.voice.noiseFailed"), "error");
+            toast.show(t(kept ? "call.voice.deviceFailed" : "call.voice.noiseFailed"), "error");
           },
           link: ({ poor, cameraStuck }) => {
             if (current()) store.set({ poorLink: poor, cameraStuck });
@@ -722,10 +722,12 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
 
   /** A new choice of microphone and sound, kept for the next calls and applied to this one. */
   const setAudio = useCallback(
-    (audio: CallAudio) => {
+    (audio: CallAudio, action: "toggle" | "preference" = "toggle") => {
       const was = store.get();
       saveAudio(audio);
       store.set({ audio });
+      // The room can mute someone whose saved preference is on. Only their explicit toggle may turn it back on.
+      if (action === "preference") return;
       if (audio.deafened !== was.audio.deafened) {
         playSound(audio.deafened ? "mute" : "unmute");
         for (const m of was.members)
@@ -756,7 +758,7 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
       toggleDeafen: () => setAudio(withDeafenPressed(store.get().audio)),
       setDevice: (kind, deviceId) => {
         const audio = store.get().audio;
-        setAudio(kind === "audioinput" ? { ...audio, input: deviceId } : { ...audio, output: deviceId });
+        setAudio(kind === "audioinput" ? { ...audio, input: deviceId } : { ...audio, output: deviceId }, "preference");
         media.current
           ?.setDevice?.(kind, deviceId)
           .catch((error) =>
@@ -771,8 +773,15 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
           );
       },
       setNoise: (noise) => {
-        setAudio({ ...store.get().audio, noise });
-        media.current?.setNoise?.(noise).catch(() => toast.show(t("call.voice.deviceFailed"), "error"));
+        const previous = store.get().audio.noise;
+        const put = (value: NoiseSuppression) => setAudio({ ...store.get().audio, noise: value }, "preference");
+        const handle = media.current;
+        put(noise);
+        handle?.setNoise?.(noise).catch(() => {
+          if (media.current !== handle || store.get().audio.noise !== noise) return;
+          put(previous);
+          toast.show(t("call.voice.deviceFailed"), "error");
+        });
       },
       rtt: () => media.current?.rtt?.() ?? Promise.resolve(null),
       toggleCamera: () => toggle("cameraOn", (m, on) => m.setCamera(on)),

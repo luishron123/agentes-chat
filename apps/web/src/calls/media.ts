@@ -1,11 +1,5 @@
 import type { CallJoin, MediaRequest, MediaResponse } from "@agenteschat/client";
-import {
-  CALL_AUDIO_KEY,
-  type CallAudio,
-  callAudioOf,
-  micConstraints,
-  type NoiseSuppression,
-} from "@agenteschat/client/lib/call-audio";
+import { CALL_AUDIO_KEY, type CallAudio, callAudioOf, type NoiseSuppression } from "@agenteschat/client/lib/call-audio";
 import { CALL_BACKGROUND_KEY, type CallBackground, callBackgroundOf } from "@agenteschat/client/lib/call-backgrounds";
 import type { Caption, FaceEvent } from "@agenteschat/client/lib/call-faces";
 import type { CallMember } from "@agenteschat/client/lib/call-store";
@@ -18,8 +12,6 @@ import { createContext } from "react";
  * starts, so the first page load carries none of it; tests and stories pass their own through `CallProvider`'s
  * `connect`.
  */
-
-export const callMicrophone = micConstraints("standard");
 
 export type CallMediaStatus = "reconnecting" | "connected" | "lost" | "gone" | "ended" | "removed" | "moved";
 
@@ -44,8 +36,8 @@ export interface CallMediaHandlers {
   backgroundFailed(): void;
   /** I have been talking with my microphone off. */
   mutedSpeech(): void;
-  /** Strong noise suppression couldn't start on this device: the microphone runs standard suppression from now on. */
-  noiseFellBack(): void;
+  /** Strong filtering could not start, or a rejected device change left the indicated mode in effect. */
+  noiseFellBack(kept?: NoiseSuppression): void;
   /** My connection has been poor for a while (or is fine again); my camera sends nothing though it is on. */
   link(link: { poor: boolean; cameraStuck: boolean }): void;
 }

@@ -32,7 +32,7 @@ import { isRunAtWork } from "@agenteschat/client/lib/routine-view";
 import { talkStateOfWork } from "@agenteschat/client/lib/talk-line";
 import { WorkLine, WorkLineAction, WorkPlan } from "@agenteschat/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
@@ -225,6 +225,7 @@ function AnchorLine({
   const { org, me } = useOrg();
   const toast = useToast();
   const move = useSetWorkThread(org.id, work.channelId);
+  const router = useRouter();
   const { i18n } = useTranslation();
   const navigate = useNavigate();
   const actions = useChannelActions();
@@ -239,14 +240,17 @@ function AnchorLine({
       : null;
   const changePlace = async () => {
     if (!destinationChange || move.isPending) return;
-    // The live event can regroup the messages and unmount this row before the HTTP response.
+    // Live updates can unmount this row without leaving the chat. Follow the work only while
+    // the same conversation and panel are selected, including during a slow route transition.
+    const source = router.history.location.href;
     try {
       const { work: fresh } = await move.mutateAsync(destinationChange);
+      if (router.history.location.href !== source) return;
       const target = workDestination(fresh);
       if (target.threadId) actions?.openThread?.(target.threadId, target.pending ?? undefined);
       else actions?.openMain?.(target.pending ?? fresh.anchorMessageId);
     } catch (error) {
-      toast.show(errorText(t, error), "error");
+      if (router.history.location.href === source) toast.show(errorText(t, error), "error");
     }
   };
   // An inline question already has its full card in this conversation. Keep just one copy of the question.

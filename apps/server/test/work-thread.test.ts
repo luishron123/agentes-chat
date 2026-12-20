@@ -85,6 +85,64 @@ test("the first click takes the live DM question with it, a second click has no 
   expect((await move(run.id, false)).status).toBe(409);
 });
 
+test("moving identical questions in two named chats never takes the primary DM or its sibling along", async () => {
+  const extra = (title: string) =>
+    f.read<{ channelId: string; revision: number }>("/agent-conversations", {
+      json: { agentId: f.agentId, requestId: crypto.randomUUID(), title },
+    });
+  const a = await extra("Capas");
+  const b = await extra("Cartazes");
+  const start = async (channelId: string, title: string) => {
+    f.script(begin(title), ask("Qual cor?", ["Azul", "Verde"]));
+    await f.send(channelId, title);
+    await f.drain();
+    return current(title);
+  };
+  const main = await start(f.dm, "Preparar o texto");
+  const first = await start(a.channelId, "Preparar a capa");
+  const second = await start(b.channelId, "Preparar o cartaz");
+  const [one, two] = await Promise.all([place(first.run.id), place(second.run.id)]);
+  expect(one.work.homeThreadId).toBe(first.root);
+  expect(two.work.homeThreadId).toBe(second.root);
+  const before = await questions();
+  expect(before).toHaveLength(3);
+  const original = before.find((item) => item.runId === main.run.id);
+  expect(original).toMatchObject({ channelId: f.dm, status: "open", threadId: null });
+  const archive = () =>
+    f.api(`/agent-conversations/${a.channelId}`, {
+      method: "PATCH",
+      json: { action: "archive", revision: a.revision },
+    });
+  expect((await archive()).status).toBe(409);
+
+  // One device brings the second card back. The other answers the first inside its thread.
+  await place(second.run.id, false);
+  expect(await f.threadRoots(f.dm)).toEqual([]);
+  expect(await f.threadRoots(a.channelId)).toEqual([first.root]);
+  expect(await f.threadRoots(b.channelId)).toEqual([]);
+  const results = [
+    { channelId: a.channelId, threadId: first.root, run: first.run, text: "Capa pronta." },
+    { channelId: b.channelId, threadId: null, run: second.run, text: "Cartaz pronto." },
+    { channelId: f.dm, threadId: null, run: main.run, text: "Texto pronto." },
+  ];
+  const answered = new Set<string>();
+  for (const { channelId, threadId, run, text } of results) {
+    f.script(say(text));
+    await f.send(channelId, "Azul", threadId ?? undefined);
+    await f.drain();
+    answered.add(run.id);
+    const after = await questions();
+    expect(after).toHaveLength(3);
+    for (const item of after) {
+      expect(item.status).toBe(answered.has(item.runId) ? "answered" : "open");
+      expect(item.threadId).toBe(item.runId === first.run.id ? first.root : null);
+    }
+    expect((await move(run.id, false)).status).toBe(409);
+    expect((await f.rows(channelId)).filter((row) => row.meta.workEnd)).toMatchObject([{ body: text, threadId }]);
+  }
+  expect((await archive()).status).toBe(200);
+}, 60_000);
+
 test("bringing back the only question leaves no empty thread and never removes a named discussion", async () => {
   const { root, run } = await asking(f.dm);
   await place(run.id);

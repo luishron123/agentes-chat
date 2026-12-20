@@ -152,6 +152,43 @@ describe("moving a live job from its progress card", () => {
     expect(document.querySelectorAll('[data-message-id="ask"]')).toHaveLength(1);
   });
 
+  test.each(["thread", "chat"])("a late move to the %s leaves the newly selected conversation alone", async (to) => {
+    const line = await open(work({ threadId: null }));
+    const enter = within(line).getByRole("button", { name: "Continuar em uma thread" });
+    if (to === "chat") {
+      await act(async () => fireEvent.click(enter));
+      await settle(8);
+    }
+    const button =
+      to === "thread"
+        ? enter
+        : within(document.querySelector(".thread-panel") as HTMLElement).getByRole("button", {
+            name: "Continuar no chat principal",
+          });
+    const { api } = rendered.services;
+    const request = api.agents.setWorkThread;
+    const sent = Promise.withResolvers<void>();
+    const response = Promise.withResolvers<void>();
+    api.agents.setWorkThread = async (...args) => {
+      const result = await request(...args);
+      sent.resolve();
+      await response.promise;
+      return result;
+    };
+    await act(async () => {
+      fireEvent.click(button);
+      await sent.promise;
+    });
+    const other = `/org/${ORG_ID}/dm/agent/${ADA_ID}`;
+    await act(async () => rendered.router.history.push(other));
+    await settle(8);
+    expect(rendered.router.state.location.pathname).toBe(other);
+    await act(async () => response.resolve());
+    await settle(8);
+    expect(rendered.router.state.location.href).toBe(other);
+    expect(document.querySelector(".thread-panel")).toBeNull();
+  });
+
   test("a stale button shows the conflict and leaves the decision in its original conversation", async () => {
     const line = await open(work({ threadId: null }));
     rendered.services.api.agents.setWorkThread = async () => {

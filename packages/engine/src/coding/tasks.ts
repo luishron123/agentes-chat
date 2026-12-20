@@ -164,6 +164,16 @@ async function accessOrDisconnect(deps: CodingDeps, task: CodingTask) {
     return await currentAccess(deps, task);
   } catch (error) {
     if (!(error instanceof ForbiddenError || error instanceof NotFoundError)) throw error;
+    // Closing a named chat ends optional PR monitoring, not the completed task.
+    // A late check must leave the recorded result intact for a later restore.
+    if (task.state === "completed" && !task.leaseUntil) {
+      const { channels } = schema;
+      const [room] = await deps.db
+        .select({ archivedAt: channels.archivedAt })
+        .from(channels)
+        .where(and(eq(channels.orgId, task.orgId), eq(channels.id, task.channelId)));
+      if (room?.archivedAt) return null;
+    }
     await deps.db
       .update(tasks)
       .set({ state: "disconnected", revision: task.revision + 1, leaseUntil: null, updatedAt: new Date() })
@@ -402,6 +412,26 @@ async function withChecks(deps: CodingDeps, row: CodingTask, remote: CodingSessi
   }
 }
 
+// Serialize against ensureIdle's room lock. Cached access checks happen before
+// the launch or follow-up and a different device may archive the room meanwhile.
+// Commit the lease before any network call, so there is no lock on remote I/O.
+async function lockOpenRoom(tx: Executor, orgId: string, channelId: string) {
+  const { channels } = schema;
+  const [room] = await tx
+    .select({ id: channels.id })
+    .from(channels)
+    .where(
+      and(
+        eq(channels.orgId, orgId),
+        eq(channels.id, channelId),
+        isNull(channels.deletedAt),
+        isNull(channels.archivedAt),
+      ),
+    )
+    .for("share");
+  if (!room) throw new NotFoundError("Channel not found");
+}
+
 export async function startCodingTask(
   deps: CodingDeps,
   ctx: ToolContext,
@@ -433,6 +463,7 @@ export async function startCodingTask(
   // A model retry can get a new tool use id even though it is the same request in the same run.
   const requestKey = sha256(JSON.stringify([dest.provider, dest.targetId, project.id, input.prompt]));
   const result = await deps.db.transaction(async (tx) => {
+    await lockOpenRoom(tx, orgId, channelId);
     const [row] = await tx
       .insert(tasks)
       .values({
@@ -525,19 +556,22 @@ export async function startCodingTask(
 export type CodingAction = { action: "stop" | "refresh" } | { action: "send"; prompt: string };
 
 async function claim(db: Database, task: CodingTask) {
-  const [claimed] = await db
-    .update(tasks)
-    .set({ leaseUntil: new Date(Date.now() + LEASE_MS) })
-    .where(
-      and(
-        match(task.orgId, task.id),
-        eq(tasks.revision, task.revision),
-        or(isNull(tasks.leaseUntil), lt(tasks.leaseUntil, new Date())),
-      ),
-    )
-    .returning();
-  if (!claimed) throw new ConflictError("The coding task is being updated");
-  return claimed;
+  return db.transaction(async (tx) => {
+    await lockOpenRoom(tx, task.orgId, task.channelId);
+    const [claimed] = await tx
+      .update(tasks)
+      .set({ leaseUntil: new Date(Date.now() + LEASE_MS) })
+      .where(
+        and(
+          match(task.orgId, task.id),
+          eq(tasks.revision, task.revision),
+          or(isNull(tasks.leaseUntil), lt(tasks.leaseUntil, new Date())),
+        ),
+      )
+      .returning();
+    if (!claimed) throw new ConflictError("The coding task is being updated");
+    return claimed;
+  });
 }
 
 async function changeTask(
@@ -609,7 +643,12 @@ export async function pollCodingTask(deps: CodingDeps, orgId: string, id: string
   if (!row.session || (!active(row.state) && !watchesPull(row))) return;
   const access = await accessOrDisconnect(deps, row);
   if (!access) return;
-  await changeTask(deps, row, access, { action: "refresh" }, { type: "agent", id: row.agentId }, true);
+  try {
+    await changeTask(deps, row, access, { action: "refresh" }, { type: "agent", id: row.agentId }, true);
+  } catch (error) {
+    // The archive can win the room lock between the access check and the lease.
+    if (!(error instanceof NotFoundError && watchesPull(row))) throw error;
+  }
 }
 
 type Chat = Pick<ToolContext, "agentId" | "orgId" | "channelId" | "threadRootId" | "triggerMessageId">;

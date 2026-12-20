@@ -198,7 +198,7 @@ function services() {
 }
 
 async function setup(
-  place: "channel" | "dm" | "both" = "channel",
+  place: "channel" | "dm" | "both" | "named" = "channel",
   { afterLaunch = "", offerContact = false }: { afterLaunch?: string; offerContact?: boolean } = {},
 ) {
   const f = services();
@@ -255,10 +255,19 @@ async function setup(
   const member = await joinByInvitation(t, owner, orgId, "reader@example.com", { role: "member" });
   const base = `/api/app/organizations/${orgId}`;
   const api = (path: string, init?: Parameters<typeof owner>[1]) => owner(base + path, init);
+  const named =
+    place === "named"
+      ? ((await (
+          await api("/agent-conversations", {
+            json: { agentId, title: "Private project", requestId: crypto.randomUUID() },
+          })
+        ).json()) as { channelId: string; revision: number })
+      : null;
   const channelId =
-    place === "dm"
+    named?.channelId ??
+    (place === "dm"
       ? ((await (await api("/dms", { json: { agentId } })).json()) as { channelId: string }).channelId
-      : general;
+      : general);
   const settings = `/agents/${agentId}/coding`;
   const path = `/channels/${channelId}/messages`;
   const returnTo = `/org/${orgId}/agents/${agentId}?tab=settings&sec=computer&codingApp=t3`;
@@ -340,7 +349,7 @@ async function setup(
     },
   };
   const body =
-    place === "dm"
+    place === "dm" || place === "named"
       ? "Corrija os cupons no checkout do Shop e abra um PR."
       : "@dev use o T3 Code para corrigir os cupons no checkout do Shop e abrir um PR";
   const trigger = (await (await api(path, { json: { body } })).json()) as { id: string };
@@ -449,6 +458,7 @@ async function setup(
   };
   return {
     ...f,
+    named,
     approveLaunch,
     allowQuestions,
     listed,
@@ -479,6 +489,83 @@ test("repeating the thread acknowledgement keeps a pending contact button on the
   const { allow } = await setup("channel", { afterLaunch: acknowledgement, offerContact: true });
   const { delivered } = await allow();
   expect(delivered.filter((m) => m.meta.contactOffer).map((m) => m.body)).toEqual([supportReply]);
+});
+
+test("a named conversation keeps its coding job separate and cannot disappear while remote work is live", async () => {
+  const { api, agentId, allow, channelId, named, tick, calls, t, remote } = await setup("named", {
+    afterLaunch: acknowledgement,
+  });
+  const { task, view } = await allow();
+  expect(named?.channelId).toBe(channelId);
+  const primary = (await (await api("/dms", { json: { agentId } })).json()) as { channelId: string };
+  const sibling = (await (
+    await api("/agent-conversations", { json: { agentId, title: "Other project", requestId: crypto.randomUUID() } })
+  ).json()) as { channelId: string };
+  const list = async (id: string) => (await api(`/channels/${id}/coding-tasks`)).json();
+  expect(await list(primary.channelId)).toEqual({ tasks: [] });
+  expect(await list(sibling.channelId)).toEqual({ tasks: [] });
+  expect(await list(channelId)).toMatchObject({ tasks: [{ state: "working" }] });
+  const move = (action: "archive" | "trash") =>
+    api(`/agent-conversations/${channelId}`, {
+      method: "PATCH",
+      json: { action, revision: named?.revision },
+    });
+  expect((await move("archive")).status).toBe(409);
+  remote.down = true;
+  await tick();
+  expect(await view()).toMatchObject({ state: "disconnected" });
+  expect((await move("trash")).status).toBe(409);
+  remote.down = false;
+  await tick();
+  expect((await api(task, { json: { action: "stop" } })).status).toBe(200);
+  expect(await view()).toMatchObject({ state: "stopped" });
+  await t.drain();
+  let during: number | undefined;
+  remote.duringRead = async () => {
+    during = (await move("archive")).status;
+  };
+  expect((await api(task, { json: { action: "refresh" } })).status).toBe(200);
+  expect(during).toBe(409);
+  remote.duringRead = undefined;
+  await t.drain();
+  expect((await move("archive")).status).toBe(200);
+  const before = calls.length;
+  expect((await api(task, { json: { action: "send", prompt: "More work" } })).status).toBe(404);
+  await tick();
+  expect(calls).toHaveLength(before);
+});
+
+test("a named conversation can archive finished work without turning its final status into a disconnection", async () => {
+  const { api, allow, channelId, named, tick, calls, remote } = await setup("named", { afterLaunch: acknowledgement });
+  const { view } = await allow();
+  remote.state = "completed";
+  await tick();
+  expect(await view()).toMatchObject({ state: "completed", prState: "open" });
+  const path = `/agent-conversations/${channelId}`;
+  const archived = await api(path, { method: "PATCH", json: { action: "archive", revision: named?.revision } });
+  expect(archived.status).toBe(200);
+  const { revision } = (await archived.json()) as { revision: number };
+  const before = calls.length;
+  await tick();
+  expect(calls).toHaveLength(before);
+  expect((await api(path, { method: "PATCH", json: { action: "restore", revision } })).status).toBe(200);
+  expect(await view()).toMatchObject({ state: "completed" });
+});
+
+test("a named conversation is not locked by obsolete polls after permission is revoked", async () => {
+  const { api, allow, channelId, named, tick, revoke, calls } = await setup("named", { afterLaunch: acknowledgement });
+  const { view } = await allow();
+  await revoke();
+  await tick();
+  expect(await view()).toMatchObject({ state: "disconnected", canControl: false });
+  const before = calls.length;
+  const trash = await api(`/agent-conversations/${channelId}`, {
+    method: "PATCH",
+    json: { action: "trash", revision: named?.revision },
+  });
+  expect(trash.status).toBe(200);
+  await tick();
+  expect(calls).toHaveLength(before);
 });
 
 test("a DM follow-up talks to the agent, which can answer locally or pass just the answer to T3 Code", async () => {

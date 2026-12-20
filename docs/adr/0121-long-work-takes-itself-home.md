@@ -244,7 +244,9 @@ thread and hand-offs between agents. No history is copied or rewritten.
   An answer resumes the asking agent once. Other agents explicitly mentioned still receive their turns.
   In a shared channel, a new request naming the agent from someone else must not answer a room-wide
   question. They can answer the card, reply directly to it or name the agent with one matching option.
-  A question addressed to one person still accepts only that person's answer.
+  A question addressed to one person still accepts only that person's answer. For a legacy foreground
+  question without a card or options, a direct mention is the only way another person can answer.
+  The answer belongs to that person, which revokes access to the original requester's connections.
   An older work that owns a thread must not hold an unrelated message behind an open question. A reply
   turn answers it in that thread. The work keeps its original report destination.
 - **One report.** A draft reopened by a correction or a turn-end check stays private until the run ends.

@@ -1198,6 +1198,10 @@ export async function insertMessageWithRuns(
             or not exists (select 1 from ${channels} c where c.id = ${input.channelId}::uuid and c.kind = 'channel')
             or oq.message_id = ${replyId}::uuid
             or (picked.matches_option and oq.agent_id in (select id from named))
+            -- A legacy open question with no card and no options can only be
+            -- answered by addressing the agent. Still attribute the reply to its real author.
+            or (qr.work_id is null and oq.message_id is null and ${replyId}::uuid is null
+              and coalesce(cardinality(oq.choices), 0) = 0 and oq.agent_id in (select id from named))
             or exists (select 1 from ${messages} tm where tm.org_id = oq.org_id
               and tm.id = qr.trigger_message_id and tm.author_user_id = ${userId}))
       ), answered as (
